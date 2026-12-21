@@ -27,6 +27,7 @@ namespace TaskForce.Rts
         private InputAction moveOrder;
         private InputAction shift;
         private InputAction toggleProne;
+        private InputAction toggleSprint;
         private EventSystem raycastEventSystem;
         private PointerEventData uiPointer;
         private bool targeting;
@@ -60,6 +61,7 @@ namespace TaskForce.Rts
             moveOrder = map.FindAction("MoveOrder", true);
             shift = map.FindAction("Shift", true);
             toggleProne = map.FindAction("ToggleProne", true);
+            toggleSprint = map.FindAction("ToggleSprint", true);
         }
 
         private void OnEnable() => activeActions.Enable();
@@ -89,9 +91,11 @@ namespace TaskForce.Rts
                 cameraController.Zoom(scroll);
 
             bool overUi = IsOverUi(position);
-            if (toggleProne.WasPressedThisFrame() && !overUi &&
-                EventSystem.current?.currentSelectedGameObject?.GetComponentInParent<Selectable>() == null)
-                command.ToggleProneSelected();
+            if (!overUi && EventSystem.current?.currentSelectedGameObject?.GetComponentInParent<Selectable>() == null)
+            {
+                if (toggleProne.WasPressedThisFrame()) command.ToggleProneSelected();
+                else if (toggleSprint.WasPressedThisFrame()) command.ToggleSprintSelected();
+            }
 
             var keys = Keyboard.current;
             if (keys != null && !overUi)

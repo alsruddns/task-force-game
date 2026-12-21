@@ -211,6 +211,93 @@ namespace TaskForce.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator SprintDrainsOnlyWhileRunningAndFallsBackToWalkingUntilToggled()
+        {
+            foreach (var actor in Object.FindObjectsByType<Combatant>(FindObjectsSortMode.None))
+                if (actor.Enemy) actor.gameObject.SetActive(false);
+
+            var unit = selection.Units[0];
+            var movement = unit.Navigation;
+            Assert.That(movement.Agent.Warp(new Vector3(-20, 0, -19)), Is.True);
+            selection.SelectSingle(unit, false);
+            float walkSpeed = movement.Agent.speed;
+
+            yield return PressMovementKey(Key.T);
+            yield return new WaitForSeconds(.15f);
+            Assert.That(movement.SprintRequested, Is.True);
+            Assert.That(movement.SprintPercent, Is.EqualTo(100));
+            Assert.That(movement.Agent.speed, Is.EqualTo(walkSpeed));
+
+            command.MoveSelected(new Vector3(18, 0, -19));
+            yield return new WaitForSeconds(.4f);
+            Assert.That(movement.IsSprinting, Is.True);
+            Assert.That(movement.Agent.speed, Is.GreaterThan(walkSpeed));
+            Assert.That(movement.SprintPercent, Is.LessThan(100));
+            var hud = GameObject.Find("Selected Unit Sprint").GetComponent<Text>();
+            Assert.That(hud.text, Does.Contain("Sprinting").And.Contain($"Stamina {movement.SprintPercent}%"));
+
+            float timeout = Time.time + 4f;
+            while (movement.SprintRequested && Time.time < timeout)
+                yield return null;
+            Assert.That(movement.SprintRequested, Is.False);
+            Assert.That(movement.SprintPercent, Is.Zero);
+            Assert.That(movement.Agent.hasPath, Is.True, "Exhaustion must preserve the active movement order.");
+            Assert.That(movement.Agent.speed, Is.EqualTo(walkSpeed));
+
+            yield return new WaitForSeconds(.3f);
+            Assert.That(movement.SprintPercent, Is.GreaterThan(0));
+            Assert.That(movement.Agent.velocity.sqrMagnitude, Is.GreaterThan(0f));
+            Assert.That(movement.SprintRequested, Is.False);
+            int walkingStamina = movement.SprintPercent;
+
+            command.Issue(Order.Stop);
+            yield return new WaitForSeconds(.3f);
+            Assert.That(movement.SprintPercent, Is.GreaterThan(walkingStamina));
+            Assert.That(movement.Agent.hasPath, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator SprintInputRespectsFocusProneAndPerUnitSelection()
+        {
+            var first = selection.Units[0];
+            var second = selection.Units[1];
+            var rifleman = first.GetComponent<Combatant>();
+            var hud = GameObject.Find("Selected Unit Sprint").GetComponent<Text>();
+            selection.SelectSingle(first, false);
+            var eventSystem = UnityEngine.EventSystems.EventSystem.current;
+            eventSystem.SetSelectedGameObject(GameObject.Find("Reset Camera"));
+            yield return PressMovementKey(Key.T);
+            Assert.That(first.Navigation.SprintRequested, Is.False);
+            eventSystem.SetSelectedGameObject(null);
+
+            yield return PressMovementKey(Key.T);
+            Assert.That(hud.text, Does.Contain("Sprint ready"));
+            selection.SelectSingle(second, false);
+            yield return null;
+            Assert.That(hud.text, Does.Contain("Walking"));
+            Assert.That(second.Navigation.SprintRequested, Is.False);
+
+            selection.SelectSingle(first, true);
+            yield return PressMovementKey(Key.T);
+            Assert.That(first.Navigation.SprintRequested, Is.False);
+            Assert.That(second.Navigation.SprintRequested, Is.True);
+            Assert.That(hud.text, Is.Empty);
+
+            selection.SelectSingle(first, false);
+            yield return PressMovementKey(Key.T);
+            yield return PressProne();
+            Assert.That(rifleman.IsProne, Is.True);
+            Assert.That(rifleman.AttackRange, Is.EqualTo(30));
+            Assert.That(first.Navigation.SprintRequested, Is.False);
+            yield return PressMovementKey(Key.T);
+            Assert.That(first.Navigation.SprintRequested, Is.False);
+
+            rifleman.Damage(int.MaxValue);
+            yield return null;
+            Assert.That(hud.text, Is.Empty);
+        }
+
+        [UnityTest]
         public IEnumerator SharedVisionGatesDirectTargetingAndDamage()
         {
             foreach (var actor in Object.FindObjectsByType<Combatant>(FindObjectsSortMode.None))
@@ -468,9 +555,11 @@ namespace TaskForce.Tests.PlayMode
             yield return null;
         }
 
-        private IEnumerator PressProne()
+        private IEnumerator PressProne() => PressMovementKey(Key.C);
+
+        private IEnumerator PressMovementKey(Key key)
         {
-            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.C));
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));
             yield return null;
             InputSystem.QueueStateEvent(keyboard, new KeyboardState());
             yield return null;

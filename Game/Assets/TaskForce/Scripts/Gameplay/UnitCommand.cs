@@ -139,6 +139,13 @@ namespace TaskForce.Rts
             if (changed) StanceChanged?.Invoke();
         }
 
+        internal void ToggleSprintSelected()
+        {
+            foreach (var unit in selection.Selected)
+                if (unit.TryGetComponent<Combatant>(out var actor))
+                    actor.ToggleSprint();
+        }
+
         public void Issue(Order order, Combatant target = null)
         {
             foreach (var unit in selection.Selected)

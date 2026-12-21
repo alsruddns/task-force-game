@@ -9,6 +9,13 @@ namespace TaskForce.Rts
         [SerializeField] private RtsPrototypeSettings settings;
         private NavMeshAgent agent;
         private bool initialized;
+        private RtsPrototypeSettings.MovementConfiguration config;
+        private float sprintRemaining;
+
+        internal bool SprintRequested { get; private set; }
+        internal bool IsSprinting => SprintRequested && IsReady && !agent.isStopped &&
+            agent.hasPath && agent.velocity.sqrMagnitude > 0.0001f;
+        internal int SprintPercent => Mathf.CeilToInt(100f * (sprintRemaining / config.sprintCapacity));
 
         public bool IsReady => isActiveAndEnabled && agent != null && agent.enabled && agent.isOnNavMesh;
         public NavMeshAgent Agent => agent;
@@ -18,8 +25,9 @@ namespace TaskForce.Rts
         private void Awake()
         {
             agent = GetComponent<NavMeshAgent>();
-            RtsPrototypeSettings.MovementConfiguration config = settings.MovementSettings;
+            config = settings.MovementSettings;
             config.Validate();
+            sprintRemaining = config.sprintCapacity;
             agent.speed = config.speed;
             agent.acceleration = config.acceleration;
             agent.angularSpeed = config.angularSpeed;
@@ -79,6 +87,32 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal void ToggleSprint()
+        {
+            if (SprintRequested) CancelSprint();
+            else if (sprintRemaining > 0f) SprintRequested = true;
+        }
+
+        internal void CancelSprint()
+        {
+            SprintRequested = false;
+            agent.speed = config.speed;
+        }
+
+        private void Update()
+        {
+            if (!IsReady) return;
+            bool runningPath = SprintRequested && !agent.isStopped && (agent.hasPath || agent.pathPending);
+            agent.speed = runningPath ? config.speed * config.sprintSpeedMultiplier : config.speed;
+            if (IsSprinting)
+            {
+                sprintRemaining = Mathf.Max(0f, sprintRemaining - config.sprintDrainPerSecond * Time.deltaTime);
+                if (sprintRemaining == 0f) CancelSprint();
+            }
+            else
+                sprintRemaining = Mathf.Min(config.sprintCapacity, sprintRemaining + config.sprintRecoveryPerSecond * Time.deltaTime);
+        }
+
         public void Stop()
         {
             HasDestination = false;
@@ -92,7 +126,11 @@ namespace TaskForce.Rts
         {
             HasDestination = false;
             if (agent != null)
+            {
+                CancelSprint();
+                sprintRemaining = config.sprintCapacity;
                 agent.enabled = false;
+            }
         }
     }
 }

@@ -28,6 +28,10 @@ MonoBehaviour:
     dragThresholdPixels: 8
   movementSettings:
     speed: 6
+    sprintSpeedMultiplier: 1.5
+    sprintCapacity: 100
+    sprintDrainPerSecond: 40
+    sprintRecoveryPerSecond: 25
     acceleration: 16
     angularSpeed: 540
     radius: 0.45

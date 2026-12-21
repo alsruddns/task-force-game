@@ -14,6 +14,12 @@ namespace TaskForce.Rts
 
         private Text progressionText;
         private Text stanceText;
+        private Text sprintText;
+        private RectTransform sprintBar;
+        private RectTransform sprintFill;
+        private int displayedSprintPercent = -1;
+        private bool displayedSprintRequested;
+        private bool displayedSprinting;
         private Button testFlareButton;
         private Text testFlareText;
         private Button waveButton;
@@ -70,7 +76,29 @@ namespace TaskForce.Rts
             cureText.text = "Use infection cure";
             survivalButton = CreateHudButton(panel, "Survival Preset Button", 441, out var survivalText);
             survivalText.text = "Start 50-minute survival";
-            panel.sizeDelta += new Vector2(0, 308);
+            sprintText = Instantiate(progressionText, panel);
+            sprintText.name = "Selected Unit Sprint";
+            sprintText.rectTransform.anchoredPosition = new Vector2(12, -474);
+            sprintBar = CreateSprintBarPart("Stamina Bar", panel, new Color(.16f, .24f, .26f));
+            sprintBar.anchorMin = sprintBar.anchorMax = sprintBar.pivot = new Vector2(0, 1);
+            sprintBar.anchoredPosition = new Vector2(12, -497);
+            sprintBar.sizeDelta = new Vector2(160, 5);
+            sprintFill = CreateSprintBarPart("Stamina Fill", sprintBar, selectedText.color);
+            sprintFill.anchorMin = Vector2.zero;
+            sprintFill.anchorMax = Vector2.one;
+            sprintFill.offsetMin = sprintFill.offsetMax = Vector2.zero;
+            sprintBar.gameObject.SetActive(false);
+            panel.sizeDelta += new Vector2(0, 345);
+        }
+
+        private static RectTransform CreateSprintBarPart(string name, Transform parent, Color color)
+        {
+            var part = new GameObject(name, typeof(RectTransform), typeof(Image));
+            part.transform.SetParent(parent, false);
+            var image = part.GetComponent<Image>();
+            image.color = color;
+            image.raycastTarget = false;
+            return image.rectTransform;
         }
 
         private Button CreateHudButton(RectTransform panel, string name, float top, out Text label, float left = 12, float width = 312)
@@ -273,6 +301,35 @@ namespace TaskForce.Rts
             var progress = inspectedUnit != null ? inspectedUnit.Progression : null;
             progressionText.text = progress == null ? "" :
                 $"{inspectedUnit.name}  Lv {progress.Level}  XP {progress.Experience}/{progress.NextLevelExperience}  SP {progress.SkillPoints}  AP {progress.AttributePoints}";
+        }
+
+        private void LateUpdate()
+        {
+            if (selection.Selected.Count != 1 || healthSubject == null || !healthSubject.Alive)
+            {
+                if (displayedSprintPercent != -1)
+                {
+                    sprintText.text = "";
+                    sprintBar.gameObject.SetActive(false);
+                }
+                displayedSprintPercent = -1;
+                return;
+            }
+
+            var navigation = inspectedUnit.Navigation;
+            int percent = navigation.SprintPercent;
+            bool requested = navigation.SprintRequested;
+            bool sprinting = navigation.IsSprinting;
+            if (displayedSprintPercent == percent && displayedSprintRequested == requested && displayedSprinting == sprinting)
+                return;
+
+            if (displayedSprintPercent == -1) sprintBar.gameObject.SetActive(true);
+            sprintFill.anchorMax = new Vector2(percent / 100f, 1f);
+            displayedSprintPercent = percent;
+            displayedSprintRequested = requested;
+            displayedSprinting = sprinting;
+            string state = sprinting ? "Sprinting" : requested ? "Sprint ready" : "Walking";
+            sprintText.text = $"{state}   |   Stamina {percent}%   |   T Toggle";
         }
 
         private void RefreshStance()

@@ -59,7 +59,13 @@ namespace TaskForce.Rts
         {
             if (Enemy || !Alive) return false;
             IsProne = !IsProne;
+            if (IsProne) navigation.CancelSprint();
             return true;
+        }
+
+        internal void ToggleSprint()
+        {
+            if (!Enemy && Alive && !IsProne) navigation.ToggleSprint();
         }
 
         private void Halt()
