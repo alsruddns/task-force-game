@@ -49,12 +49,22 @@ namespace TaskForce.Rts
             int count = config.count;
             var args = System.Environment.GetCommandLineArgs();
             int flag = System.Array.IndexOf(args, "-tfBench");
-            bool bench = !Application.isEditor && flag >= 0 && flag + 1 < args.Length &&
-                         (args[flag + 1] == "0" || args[flag + 1] == "50");
-            if (bench) count = int.Parse(args[flag + 1]);
+            int requestedEnemies = 0;
+            bool bench = !Application.isEditor && flag >= 0;
+            if (bench)
+            {
+                if (flag + 1 >= args.Length || !int.TryParse(args[flag + 1], out requestedEnemies) ||
+                    requestedEnemies is not (0 or 50 or 100 or 300 or 500))
+                {
+                    Debug.LogError("Usage: -tfBench 0|50|100|300|500");
+                    Application.Quit(2);
+                    return;
+                }
+                count = requestedEnemies;
+            }
             for (int i = 0; i < count; i++)
             {
-                Vector3 point = bench ? new Vector3(6 + i % 5, 0, -5 + i / 5)
+                Vector3 point = bench ? new Vector3(5 + (i % 25) * .95f, 0, -9 + (i / 25) * .95f)
                     : config.origin + new Vector3(i % config.columns, 0, i / config.columns) * config.spacing;
                 Spawn(point);
             }
@@ -62,7 +72,7 @@ namespace TaskForce.Rts
             {
                 foreach (var actor in Actors)
                     if (actor.Enemy) actor.SetOrder(Order.Hunt, Actors[0]);
-                gameObject.AddComponent<EncounterSample>().Begin(Actors);
+                gameObject.AddComponent<EncounterSample>().Begin(Actors, requestedEnemies);
             }
         }
 

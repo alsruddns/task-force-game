@@ -1,38 +1,76 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Profiling;
 using UnityEngine.AI;
+using UnityEngine.Profiling;
 
 namespace TaskForce.Rts
 {
     public sealed class EncounterSample : MonoBehaviour
     {
-        public void Begin(List<Combatant> actors)
+        internal void Begin(List<Combatant> actors, int requestedEnemies)
         {
             Application.runInBackground = true;
-            StartCoroutine(Measure(actors));
+            StartCoroutine(Measure(actors, requestedEnemies));
         }
 
-        private IEnumerator Measure(List<Combatant> actors)
+        private IEnumerator Measure(List<Combatant> actors, int requestedEnemies)
         {
             yield return new WaitForSecondsRealtime(2);
             var agents = GetComponentsInChildren<NavMeshAgent>();
-            int requests = 0, pending = 0, frames = 0;
-            foreach (var actor in actors) requests -= actor.Requests;
-            int gc = System.GC.CollectionCount(0);
-            long managed = Profiler.GetMonoUsedSizeLong();
+            int activeAtStart = CountActive(agents);
+            var frameTimes = new List<double>(65536);
+            int initialRequests = CountRequests(actors);
+            int initialCollections = GC.CollectionCount(0);
+            long initialManaged = Profiler.GetMonoUsedSizeLong();
+            long pending = 0;
             double start = Time.realtimeSinceStartupAsDouble;
-            while (Time.realtimeSinceStartupAsDouble - start < 6)
+            double now = start;
+
+            while (now - start < 6)
             {
-                foreach (var agent in agents) if (agent.pathPending) pending++;
-                frames++;
+                foreach (var agent in agents)
+                    if (agent.isActiveAndEnabled && agent.isOnNavMesh && agent.pathPending)
+                        pending++;
                 yield return null;
+                double next = Time.realtimeSinceStartupAsDouble;
+                frameTimes.Add((next - now) * 1000);
+                now = next;
             }
-            double elapsed = Time.realtimeSinceStartupAsDouble - start;
-            foreach (var actor in actors) requests += actor.Requests;
-            Debug.Log($"TFBENCH {Screen.width}x{Screen.height} enemies={agents.Length} activeEnd={GetComponentsInChildren<NavMeshAgent>().Length} frames={frames} seconds={elapsed:F3} meanMs={elapsed*1000/frames:F3} allocatedBytes={Profiler.GetTotalAllocatedMemoryLong()} managedBytes={Profiler.GetMonoUsedSizeLong()} managedDelta={Profiler.GetMonoUsedSizeLong()-managed} gc={System.GC.CollectionCount(0)-gc} paths={requests} meanPending={(double)pending/frames:F3}");
-            Application.Quit();
+
+            double elapsed = now - start;
+            int frames = frameTimes.Count;
+            int activeAtEnd = CountActive(agents);
+            int requests = CountRequests(actors) - initialRequests;
+            int collections = GC.CollectionCount(0) - initialCollections;
+            long allocated = Profiler.GetTotalAllocatedMemoryLong();
+            long managed = Profiler.GetMonoUsedSizeLong();
+            frameTimes.Sort();
+            double p95 = frameTimes[(int)Math.Ceiling(frames * .95) - 1];
+            Debug.Log(FormattableString.Invariant(
+                $"TFBENCH {Screen.width}x{Screen.height} requested={requestedEnemies} activeStart={activeAtStart} activeEnd={activeAtEnd} frames={frames} seconds={elapsed:F3} meanMs={elapsed * 1000 / frames:F3} p95Ms={p95:F3} allocatedBytes={allocated} managedBytes={managed} managedDelta={managed - initialManaged} gc={collections} paths={requests} meanPending={(double)pending / frames:F3}"));
+            bool valid = activeAtStart == requestedEnemies && activeAtEnd == requestedEnemies;
+            if (!valid)
+                Debug.LogError("Benchmark did not sustain the requested active NavMesh agent count.");
+            Application.Quit(valid ? 0 : 1);
+        }
+
+        private static int CountActive(NavMeshAgent[] agents)
+        {
+            int active = 0;
+            foreach (var agent in agents)
+                if (agent.isActiveAndEnabled && agent.isOnNavMesh)
+                    active++;
+            return active;
+        }
+
+        private static int CountRequests(List<Combatant> actors)
+        {
+            int total = 0;
+            foreach (var actor in actors)
+                total += actor.Requests;
+            return total;
         }
     }
 }
