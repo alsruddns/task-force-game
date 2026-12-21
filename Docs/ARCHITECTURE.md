@@ -2,7 +2,7 @@
 
 - 작성일: 2026-12-21
 - 기준 문서: GDD 버전 2 (v0.2), AGENTS.md 버전 1
-- 상태: Phase 0 기술 설계안. Unity 프로젝트 생성 및 실행 검증 전.
+- 상태: Phase 0 초기화 및 실행 검증 완료. 이후 모듈 설계는 구현 예정.
 
 ## 1. 엔진과 기술 후보
 
@@ -16,13 +16,15 @@
 | ScriptableObject | 에디터에서 게임 정의 데이터를 작성하고 Unity 에셋 참조와 연결 |
 | Unity Profiler | CPU, GPU, GC와 활성 개체 관련 병목 계측 |
 
-2026-12-21 공식 릴리스 기준 최신 LTS 계열은 Unity 6.7이다. 6000.7.1f1을 검토하되 설치와 기본 빌드 결과를 확인해 실제 패치 및 호환 패키지 버전을 고정한다. 사용자의 최종 엔진 확정 및 성능 검증은 아직 남아 있다. [Unity 6.7 LTS 소개](https://unity.com/blog/unity-6.7-lts-is-now-available), [6000.7.1f1 릴리스](https://unity.com/releases/editor/whats-new/6000.7.1f1)
+2026-12-21 Unity 6.7 LTS 6000.7.1f1로 첫 Universal 3D 프로젝트를 생성했으나 번들 URP 17.7.0의 누락된 .meta 파일 때문에 CS0246 컴파일 오류가 발생했다. Unity 6.3 LTS 6000.3.31f1로 새 프로젝트를 생성하여 컴파일, Edit/Play Mode 테스트, Windows x64 빌드 및 플레이어 시작을 검증했다. 초기 개발 버전을 6000.3.31f1로 고정하고 성능 검증 이후 엔진 후보의 최종 채택을 판단한다. [6000.3.31f1 릴리스](https://unity.com/releases/editor/whats-new/6000.3.31f1)
 
-초기 구현은 GameObject와 C# 컴포넌트 방식으로 시작하고 50/100/300/500 활성 적 시험에서 병목을 측정한 뒤 Jobs, Burst, ECS/DOTS의 비용 대비 효과를 검토한다. Unity 공식 패키지만으로 최소 구성을 우선 검증한다. [URP](https://docs.unity.com/en-us/engine/6000.7/manual/render-pipelines/universal-render-pipeline/urp-introduction), [AI Navigation](https://docs.unity.com/en-us/engine/6000.7/manual/packages-list/packages-all/pack-safe/com-unity-ai-navigation), [Input System](https://docs.unity.com/en-us/engine/6000.7/manual/packages-list/packages-all/pack-core/com-unity-inputsystem)
+현재 패키지는 URP 17.3.0, Input System 1.20.2, AI Navigation 2.0.17, Test Framework 1.6.0이며, 의존성 잠금은 Game/Packages/packages-lock.json에 기록한다. 초기 Windows 빌드는 Mono 스크립팅 백엔드를 사용한다. 프로젝트는 Unity Cloud에 연결하지 않고 템플릿의 멀티플레이·Collaboration·Analytics·Visual Scripting 의존성을 제거했다.
+
+초기 구현은 GameObject와 C# 컴포넌트 방식으로 시작하고 50/100/300/500 활성 적 시험에서 병목을 측정한 뒤 Jobs, Burst, ECS/DOTS의 비용 대비 효과를 검토한다. Unity 공식 패키지만으로 최소 구성을 우선 검증한다. [URP](https://docs.unity.com/en-us/engine/6000.3/manual/render-pipelines/universal-render-pipeline/urp-introduction), [AI Navigation](https://docs.unity.com/en-us/engine/6000.3/manual/packages-list/packages-all/pack-safe/com-unity-ai-navigation), [Input System](https://docs.unity.com/en-us/engine/6000.3/manual/packages-list/packages-all/pack-core/com-unity-inputsystem)
 
 ## 2. 저장소 구조
 
-저장소 루트는 기획 및 개발 문서를 관리한다. Unity Hub로 Universal 3D 프로젝트를 `Game/`에 생성할 예정이다. 에디터가 실제로 생성하는 패키지와 설정을 사용한다.
+저장소 루트는 기획 및 개발 문서를 관리한다. Unity Hub의 Universal 3D 템플릿으로 `Game/` 프로젝트를 생성했다. 템플릿의 기본 씬을 `Assets/TaskForce/Scenes/Bootstrap.unity`로 구성하고 원본 GUID를 유지했다. 아래 Scripts, Data, Prefabs, Art, UI 하위 구조는 구현 단계에 추가할 설계이다.
 
     task-force-game/
     ├── AGENTS.md
@@ -35,18 +37,19 @@
     │   ├── DEVELOPMENT_ROADMAP.md
     │   ├── PERFORMANCE.md
     │   └── ASSET_LICENSES.md
-    └── Game/                         (프로젝트 생성 예정)
+    └── Game/                         (생성 완료)
         ├── Assets/
+        │   ├── Settings/             (템플릿 렌더링 설정)
         │   └── TaskForce/
-        │       ├── Scenes/
-        │       ├── Scripts/
+        │       ├── Scenes/           (Bootstrap.unity)
+        │       ├── Scripts/          (예정)
         │       │   ├── Domain/
         │       │   ├── Gameplay/
         │       │   └── Presentation/
-        │       ├── Data/
-        │       ├── Prefabs/
-        │       ├── Art/
-        │       ├── UI/
+        │       ├── Data/             (예정)
+        │       ├── Prefabs/          (예정)
+        │       ├── Art/              (예정)
+        │       ├── UI/               (예정)
         │       └── Tests/
         │           ├── EditMode/
         │           └── PlayMode/
@@ -62,7 +65,7 @@
 - Presentation — 카메라, 입력 변환, UI, 선택 표시, 모델, 애니메이션, VFX, 사운드. 게임플레이에 명령/의도를 보내고 결과 상태를 표시한다.
 - Editor와 Tests — 정의 데이터 검증 도구와 Edit/Play Mode 테스트. 런타임 빌드와 분리한다.
 
-씬은 초기에는 프로토타입용 단일 테스트 씬으로 구성한다. 필요한 서비스는 씬의 초기화 구성 요소와 Inspector 참조로 조립한다. 물리·NavMesh 등 Unity 기반 상태는 Unity 메인 스레드에서 접근하며, 도메인 규칙을 UI나 애니메이터 상태에 의존시키지 않는다.
+현재 Bootstrap 씬에는 기본 카메라, 방향 광원, 글로벌 볼륨을 배치했고 초기 Build Settings의 활성 씬으로 등록했다. Phase 1부터 실제 RTS 조작과 임시 유닛을 추가한다. 필요한 서비스는 씬의 초기화 구성 요소와 Inspector 참조로 조립한다. 물리·NavMesh 등 Unity 기반 상태는 Unity 메인 스레드에서 접근하며, 도메인 규칙을 UI나 애니메이터 상태에 의존시키지 않는다.
 
 ## 4. 모듈 및 개발 순서
 
@@ -124,7 +127,7 @@ Phase 1의 데이터 흐름 예시
 
 - Edit Mode: 인원 제한, 팀장 여부, 정의 검증, 명령 대상, 수정치 계산, XP/SP/AP 지급, 특성 해금/장착, 세력 관계, 모드 조건 및 저장 마이그레이션. 모듈 구현 단계에 정상·경계·실패 사례를 추가한다.
 - Play Mode: 카메라, 클릭/드래그 선택, 이동 및 장애물, 공격/사망, 파밍, 스폰/웨이브, 탈출·모드 종료를 실제 씬에서 검증한다.
-- Windows Standalone: 초기 컴파일 및 실행, 패키지 잠금, 화면·입력·저장, 성능 로그 확인.
-- 아직 확정되지 않은 엔진 패치, 입력 세부 바인딩, 게임 밸런스, 특성 계산식, 초기 맵·분대 인원 및 저장 정책은 설계/검증 시 결정한다.
+- Windows Standalone: Phase 0에서 초기 컴파일, 패키지 잠금, Windows x64 빌드 및 플레이어 시작을 검증했다. 이후 게임 조작·저장·성능 기능을 구현할 때 검증 범위를 넓힌다.
+- 아직 확정되지 않은 입력 세부 바인딩, 게임 밸런스, 특성 계산식, 초기 맵·분대 인원 및 저장 정책은 설계/검증 시 결정한다.
 
 성능 기준과 측정 방법은 [PERFORMANCE.md](PERFORMANCE.md)를 따른다. Phase별 검증 완료 조건은 [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md)에 기록한다.

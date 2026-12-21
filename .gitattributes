@@ -7,9 +7,13 @@
 *.json text eol=lf
 *.asmdef text eol=lf
 *.asmref text eol=lf
-*.meta text eol=lf
-*.unity text eol=lf
-*.prefab text eol=lf
-*.mat text eol=lf
+*.meta text eol=lf whitespace=-blank-at-eol
+*.unity text eol=lf whitespace=-blank-at-eol
+*.prefab text eol=lf whitespace=-blank-at-eol
+*.mat text eol=lf whitespace=-blank-at-eol
 *.shader text eol=lf
 *.hlsl text eol=lf
+# Unity YAML emits spaces for empty serialized values. Preserve generated formatting.
+*.asset text=auto eol=lf whitespace=-blank-at-eol
+*.inputactions text eol=lf
+Game/ProjectSettings/ProjectVersion.txt text eol=lf

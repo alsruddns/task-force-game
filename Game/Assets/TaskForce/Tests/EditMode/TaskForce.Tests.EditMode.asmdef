@@ -1,0 +1,14 @@
+{
+  "name": "TaskForce.Tests.EditMode",
+  "rootNamespace": "TaskForce.Tests.EditMode",
+  "references": [
+    "Unity.RenderPipelines.Universal.Runtime"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false
+}

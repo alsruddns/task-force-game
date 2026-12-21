@@ -1,7 +1,7 @@
 # 에셋 라이선스 관리
 
 - 작성일: 2026-12-21
-- 상태: 외부 에셋 도입 전
+- 상태: Unity 공식 템플릿 및 패키지 도입, 외부 에셋 도입 전
 - 초기 에셋 구매 비용 목표: 0원
 
 ## 관리 원칙
@@ -22,4 +22,30 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | — | — | — | — | — | — | — | 미등록 |
 
-Unity Editor 및 Personal 라이선스 자격, 공식 템플릿과 패키지 라이선스는 실제 설치 및 패키지 확정 때 별도로 기록한다.
+Unity Personal 라이선스 활성화를 확인했다. 계정의 이용 조건은 Unity의 해당 라이선스 약관을 따른다.
+
+
+## Unity 초기화에 사용한 공식 구성 요소
+
+2026-12-21 Unity 6000.3.31f1과 Universal 3D 공식 템플릿으로 프로젝트를 생성했다. Asset Store의 외부 모델·텍스처나 AI 생성 리소스는 도입하지 않았다. 아래 버전은 실제 Package Manager 의존성 잠금과 설치 패키지의 LICENSE.md를 확인한 값이다.
+
+| 이름 / 버전 | 제작자 | 출처 | 라이선스 | 도입일 |
+| --- | --- | --- | --- | --- |
+| Universal 3D 템플릿 17.0.14 | Unity Technologies ApS | Unity Editor 번들 `com.unity.template.3d-cross-platform-17.0.14.tgz` | Unity Companion License | 2026-12-21 |
+| Universal Render Pipeline 17.3.0 | Unity Technologies ApS | [Unity URP](https://docs.unity.com/en-us/engine/6000.3/manual/render-pipelines/universal-render-pipeline/requirements) | Unity Companion License | 2026-12-21 |
+| AI Navigation 2.0.17 | Unity Technologies ApS | [Unity AI Navigation](https://docs.unity.com/en-us/engine/6000.3/manual/packages-list/packages-all/pack-safe/com-unity-ai-navigation) | Unity Companion License | 2026-12-21 |
+| Input System 1.20.2 | Unity Technologies | Unity Package Manager `com.unity.inputsystem` | Unity Companion License | 2026-12-21 |
+| Test Framework 1.6.0 | Unity Technologies ApS | [Unity Test Framework](https://docs.unity.com/en-us/engine/6000.3/manual/packages-list/packages-all/pack-core/com-unity-test-framework) | Unity Companion License | 2026-12-21 |
+| Timeline 1.8.13 | Unity Technologies | Unity Package Manager `com.unity.timeline` | Unity Companion License | 2026-12-21 |
+| uGUI 2.0.0 | Unity Technologies ApS | Unity Package Manager `com.unity.ugui` | Unity Companion License | 2026-12-21 |
+| Visual Studio Editor 2.0.26 | Unity Technologies / Microsoft Corporation | Unity Package Manager `com.unity.ide.visualstudio` | MIT License | 2026-12-21 |
+
+공식 템플릿에서 생성한 기본 씬, 렌더러 설정 및 입력 액션은 Unity 의존 프로젝트의 일부로 관리한다. Unity Companion License의 사용 범위, 저작권 및 고지 조건은 원문을 따른다. 패키지 원본 캐시는 공개 저장소에 포함하지 않고 잠금 파일로 재설치한다. 차후 출시 전 런타임에 포함되는 종속 패키지의 저작권 및 Third Party Notices도 점검한다. [Unity Companion License v1.4](https://unity.com/legal/licenses/unity-companion-license)
+
+### Unity 템플릿 원본 라이선스 고지
+
+com.unity.template.urp-blank copyright © 2021 Unity Technologies ApS
+
+Licensed under the Unity Companion License for Unity-dependent projects--see [Unity Companion License](http://www.unity3d.com/legal/licenses/Unity_Companion_License).
+
+Unless expressly provided otherwise, the Software under this license is made available strictly on an “AS IS” BASIS WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. Please review the license for details on these and other terms and conditions.

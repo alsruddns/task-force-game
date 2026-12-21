@@ -1,0 +1,11 @@
+{
+  "name": "TaskForce.Tests.PlayMode",
+  "rootNamespace": "TaskForce.Tests.PlayMode",
+  "references": [
+    "Unity.RenderPipelines.Universal.Runtime"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false
+}
