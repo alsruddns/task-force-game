@@ -11,6 +11,16 @@ namespace TaskForce.Rts
         [SerializeField] private SelectionIndicator selectionIndicator;
         [SerializeField] private UnitNavigation navigation;
 
+        [SerializeField, Min(1)] private int sightFloor = 1;
+
+        public int SightFloor => sightFloor;
+
+        internal void SetSightFloor(int floor)
+        {
+            if (floor < 1) throw new ArgumentOutOfRangeException(nameof(floor));
+            sightFloor = floor;
+        }
+
         public string UnitId => unitId;
         public Vector3 SelectionPoint => selectionAnchor.position;
         public UnitNavigation Navigation => navigation;

@@ -25,7 +25,7 @@ namespace TaskForce.Rts
         private UnitNavigation navigation;
         private NavMeshAgent agent;
         private CombatSettings.Stats stats;
-        private float nextHit, nextPath;
+        private float nextHit, nextPath, nextHoldScan;
         private int generation, targetGeneration;
         private int obstacles;
 
@@ -65,11 +65,15 @@ namespace TaskForce.Rts
         public void SetOrder(Order order, Combatant target = null)
         {
             if (!Alive) return;
+            if (!Enemy && order == Order.Attack &&
+                (target == null || !target.Enemy || !target.Alive || !InRange(target) || !encounter.IsSpotted(target)))
+                return;
             if (order != Order.Move) Halt();
             Current = order;
             Target = target;
             targetGeneration = target != null ? target.generation : 0;
             nextPath = 0;
+            nextHoldScan = 0;
         }
 
         public void Damage(int amount)
@@ -96,8 +100,12 @@ namespace TaskForce.Rts
         private void Update()
         {
             if (Current == Order.Stop || Current == Order.Move) return;
-            if (Target == null || !Target.Alive || Target.generation != targetGeneration ||
-                (Current == Order.Hold && (!InRange(Target) || !Visible(Target))))
+            if (!Enemy)
+            {
+                UpdatePlayerAttack();
+                return;
+            }
+            if (Target == null || !Target.Alive || Target.generation != targetGeneration)
             {
                 if (Current == Order.Attack)
                 {
@@ -105,12 +113,12 @@ namespace TaskForce.Rts
                     return;
                 }
                 Target = null;
-                float best = Enemy ? encounter.Config.detection : AttackRange;
+                float best = encounter.Config.detection;
                 foreach (var other in encounter.Actors)
                 {
                     if (!other.Alive || other.Enemy == Enemy) continue;
                     float distance = Vector3.Distance(transform.position, other.transform.position);
-                    if (distance > best || (!Enemy && !Visible(other))) continue;
+                    if (distance > best) continue;
                     best = distance;
                     Target = other;
                     targetGeneration = other.generation;
@@ -138,6 +146,48 @@ namespace TaskForce.Rts
                 agent.isStopped = false;
                 agent.SetDestination(Target.transform.position);
                 Requests++;
+            }
+        }
+
+        private void UpdatePlayerAttack()
+        {
+            if (Time.time < nextHit) return;
+
+            if (Target == null || !Target.Alive || Target.generation != targetGeneration ||
+                !InRange(Target) || !encounter.IsSpotted(Target))
+            {
+                Target = null;
+                if (Current == Order.Attack)
+                {
+                    SetOrder(Order.Stop);
+                    return;
+                }
+            }
+
+            if (Current == Order.Hold && (Target == null || !Visible(Target)))
+            {
+                if (Time.time < nextHoldScan) return;
+                nextHoldScan = Time.time + encounter.VisionSettings.scanInterval;
+                FindHoldTarget();
+            }
+
+            if (Target == null || !Visible(Target)) return;
+            nextHit = Time.time + stats.interval;
+            Target.Damage(stats.damage);
+        }
+
+        private void FindHoldTarget()
+        {
+            Target = null;
+            float best = AttackRange * AttackRange;
+            foreach (var candidate in encounter.Actors)
+            {
+                if (!candidate.Enemy || !candidate.Alive) continue;
+                float distance = (transform.position - candidate.transform.position).sqrMagnitude;
+                if (distance > best || !encounter.IsSpotted(candidate) || !Visible(candidate)) continue;
+                best = distance;
+                Target = candidate;
+                targetGeneration = candidate.generation;
             }
         }
 

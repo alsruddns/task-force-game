@@ -86,3 +86,7 @@ MonoBehaviour:
     - requiredXp: 90
       skillPoints: 1
       attributePoints: 2
+  vision:
+    groundFloorRange: 20
+    extraRangePerFloor: 5
+    scanInterval: 0.2

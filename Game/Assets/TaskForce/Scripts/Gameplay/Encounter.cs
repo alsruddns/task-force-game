@@ -7,6 +7,23 @@ namespace TaskForce.Rts
     public sealed class Encounter : MonoBehaviour
     {
         public CombatSettings Config { get; private set; }
+        internal VisionSettings VisionSettings { get; private set; }
+        private SquadVision squadVision;
+        private readonly HashSet<Combatant> spottedEnemies = new();
+        private float nextMarkerScan;
+
+        public bool IsSpotted(Combatant enemy) =>
+            enemy != null && enemy.Enemy && enemy.Alive && squadVision.CanSee(enemy.transform.position);
+
+        private void LateUpdate()
+        {
+            if (squadVision == null || Time.time < nextMarkerScan) return;
+            nextMarkerScan = Time.time + VisionSettings.scanInterval;
+            spottedEnemies.Clear();
+            foreach (var actor in Actors)
+                if (IsSpotted(actor))
+                    spottedEnemies.Add(actor);
+        }
         internal readonly List<Combatant> Actors = new();
         private readonly Stack<Combatant> pool = new();
         private readonly List<SquadUnit> squad = new();
@@ -22,7 +39,7 @@ namespace TaskForce.Rts
             var previous = GUI.color;
             foreach (var actor in Actors)
             {
-                if (!actor.Alive) continue;
+                if (!actor.Alive || (actor.Enemy && !spottedEnemies.Contains(actor))) continue;
                 Vector3 p = view.WorldToScreenPoint(actor.transform.position + Vector3.up * 2.25f);
                 if (p.z <= 0) continue;
                 Rect bar = new(p.x - 16, Screen.height - p.y, 32, 4);
@@ -35,10 +52,12 @@ namespace TaskForce.Rts
             GUI.color = previous;
         }
 
-        internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression)
+        internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision)
         {
             Config = config;
             config.Validate();
+            VisionSettings = vision;
+            squadVision = new SquadVision(selection, vision);
             experienceSharing = new ExperienceSharing(progression.sharingRadius);
             foreach (var unit in selection.Units)
             {
@@ -120,7 +139,11 @@ namespace TaskForce.Rts
             experienceSharing.Distribute(Config.infected.experienceReward, recipients);
         }
 
-        internal void Recycle(Combatant enemy) => pool.Push(enemy);
+        internal void Recycle(Combatant enemy)
+        {
+            spottedEnemies.Remove(enemy);
+            pool.Push(enemy);
+        }
         private void OnDestroy() => Destroy(skin);
     }
 }

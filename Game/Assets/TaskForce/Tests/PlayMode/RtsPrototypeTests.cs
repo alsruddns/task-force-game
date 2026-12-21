@@ -183,9 +183,10 @@ namespace TaskForce.Tests.PlayMode
             yield return null;
             Assert.That(enemy.Health, Is.EqualTo(enemy.Maximum));
 
+            // A separate spotter isolates weapon range from vision.
+            Assert.That(selection.Units[1].Navigation.Agent.Warp(new Vector3(11, 0, -19)), Is.True);
             Assert.That(enemyAgent.Warp(origin + Vector3.right * 25), Is.True);
-            yield return null;
-            yield return null;
+            yield return new WaitForSeconds(.25f);
             Assert.That(enemy.Health, Is.EqualTo(enemy.Maximum - encounter.Config.soldier.damage));
 
             yield return PressProne();
@@ -207,6 +208,95 @@ namespace TaskForce.Tests.PlayMode
             Assert.That(enemyAgent.Warp(origin + Vector3.right * 27), Is.True);
             yield return new WaitForSeconds(encounter.Config.soldier.interval + .1f);
             Assert.That(enemy.Health, Is.EqualTo(healthAfterProneAttack));
+        }
+
+        [UnityTest]
+        public IEnumerator SharedVisionGatesDirectTargetingAndDamage()
+        {
+            foreach (var actor in Object.FindObjectsByType<Combatant>(FindObjectsSortMode.None))
+                if (actor.Enemy) actor.gameObject.SetActive(false);
+            var encounter = command.GetComponent<Encounter>();
+            var shooter = selection.Units[0];
+            var observer = selection.Units[1];
+            var rifleman = shooter.GetComponent<Combatant>();
+            Assert.That(shooter.Navigation.Agent.Warp(new Vector3(-21, 0, -19)), Is.True);
+            for (int index = 1; index < selection.Units.Count; index++)
+                Assert.That(selection.Units[index].Navigation.Agent.Warp(new Vector3(-24, 0, -19 + index)), Is.True);
+
+            var enemy = encounter.Spawn(new Vector3(1, 0, -19));
+            enemy.SetOrder(Order.Stop);
+            selection.SelectSingle(shooter, false);
+            Vector3 screen = view.WorldToScreenPoint(enemy.transform.position + Vector3.up);
+            Assert.That(screen.z, Is.Positive);
+            Assert.That(new Rect(0, 0, Screen.width, Screen.height).Contains(screen), Is.True);
+            Physics.SyncTransforms();
+            Assert.That(Physics.Raycast(view.ScreenPointToRay(screen), out var hit), Is.True);
+            Assert.That(hit.collider.GetComponentInParent<Combatant>(), Is.SameAs(enemy));
+            Assert.That(encounter.IsSpotted(enemy), Is.False);
+            yield return TargetEnemyAt(screen);
+            Assert.That(rifleman.Target, Is.Null);
+            Assert.That(enemy.Health, Is.EqualTo(enemy.Maximum));
+
+            Assert.That(observer.Navigation.Agent.Warp(new Vector3(0, 0, -18)), Is.True);
+            Assert.That(encounter.IsSpotted(enemy), Is.True);
+            yield return TargetEnemyAt(screen);
+            Assert.That(rifleman.Target, Is.SameAs(enemy));
+            Assert.That(enemy.Health, Is.LessThan(enemy.Maximum));
+
+            int healthAfterFirstShot = enemy.Health;
+            observer.gameObject.SetActive(false);
+            Assert.That(encounter.IsSpotted(enemy), Is.False);
+            yield return new WaitForSeconds(encounter.Config.soldier.interval + .1f);
+            Assert.That(enemy.Health, Is.EqualTo(healthAfterFirstShot));
+            Assert.That(rifleman.Target, Is.Null);
+
+            observer.gameObject.SetActive(true);
+            var enemyAgent = enemy.GetComponent<NavMeshAgent>();
+            Assert.That(enemyAgent.Warp(new Vector3(6, 0, -19)), Is.True);
+            Assert.That(encounter.IsSpotted(enemy), Is.True);
+            command.Issue(Order.Attack, enemy);
+            Assert.That(rifleman.Target, Is.Null, "A spotter does not extend weapon range.");
+
+            observer.GetComponent<Combatant>().Damage(int.MaxValue);
+            Assert.That(encounter.IsSpotted(enemy), Is.False);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator ConfiguredFloorsExtendVisionOnTheSameTestLane()
+        {
+            var encounter = command.GetComponent<Encounter>();
+            var observer = selection.Units[0];
+            Assert.That(observer.Navigation.Agent.Warp(new Vector3(-24, 0, -21)), Is.True);
+            for (int index = 1; index < selection.Units.Count; index++)
+                selection.Units[index].gameObject.SetActive(false);
+            var enemy = encounter.Spawn(new Vector3(-4, 0, -21));
+            enemy.SetOrder(Order.Stop);
+            var agent = enemy.GetComponent<NavMeshAgent>();
+            for (int floor = 1; floor <= 3; floor++)
+            {
+                observer.SetSightFloor(floor);
+                float distance = 20 + (floor - 1) * 5;
+                Assert.That(agent.Warp(observer.transform.position + Vector3.right * distance), Is.True);
+                Assert.That(encounter.IsSpotted(enemy), Is.True, $"Floor {floor} boundary");
+                Assert.That(agent.Warp(observer.transform.position + Vector3.right * (distance + .125f)), Is.True);
+                Assert.That(encounter.IsSpotted(enemy), Is.False, $"Past floor {floor} boundary");
+            }
+
+            Assert.That(agent.Warp(observer.transform.position + Vector3.right * 10), Is.True);
+            selection.Unregister(observer);
+            Assert.That(encounter.IsSpotted(enemy), Is.False, "Removed squad members no longer share vision.");
+            yield return null;
+        }
+
+        private IEnumerator TargetEnemyAt(Vector2 screen)
+        {
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = screen });
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.A));
+            yield return null;
+            yield return Click(screen, MouseButton.Left);
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            yield return null;
         }
 
         private IEnumerator PressProne()

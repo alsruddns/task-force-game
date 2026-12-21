@@ -91,7 +91,7 @@ namespace TaskForce.Rts
             }
             deploymentFrame = Time.frameCount;
             encounterStarted = true;
-            gameObject.AddComponent<Encounter>().Begin(selection, settings.combat, settings.progression);
+            gameObject.AddComponent<Encounter>().Begin(selection, settings.combat, settings.progression, settings.vision);
         }
 
         internal void ToggleProneSelected()
