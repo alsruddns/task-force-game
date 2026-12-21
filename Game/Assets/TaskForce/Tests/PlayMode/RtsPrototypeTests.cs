@@ -39,6 +39,8 @@ namespace TaskForce.Tests.PlayMode
             view = cameraController.ViewCamera;
             selection = Object.FindFirstObjectByType<UnitSelection>();
             command = Object.FindFirstObjectByType<UnitCommand>();
+            GameObject.Find("Use default squad").GetComponent<Button>().onClick.Invoke();
+            yield return null;
             Assert.That(selection.Units.Count, Is.EqualTo(4));
             Assert.That(selection.Units.All(unit => unit.Navigation.IsReady), Is.True);
 

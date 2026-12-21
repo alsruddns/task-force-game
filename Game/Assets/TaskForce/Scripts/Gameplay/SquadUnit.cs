@@ -15,6 +15,9 @@ namespace TaskForce.Rts
         public Vector3 SelectionPoint => selectionAnchor.position;
         public UnitNavigation Navigation => navigation;
         public bool IsSelected { get; private set; }
+        public SquadFormation.Member DeploymentMember { get; internal set; }
+        public bool IsLeader { get; internal set; }
+        public Rank DisplayRank => IsLeader ? Rank.Officer : DeploymentMember?.BaseRank ?? Rank.Unspecified;
 
         public event Action<SquadUnit> Disabled;
         public event Action<SquadUnit> Destroyed;

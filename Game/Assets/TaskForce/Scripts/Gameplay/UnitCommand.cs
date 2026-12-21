@@ -52,7 +52,46 @@ namespace TaskForce.Rts
 
         private void Awake() => settings.MovementSettings.Validate();
 
-        private void Start() => gameObject.AddComponent<Encounter>().Begin(selection, settings.combat);
+        public string TeamName { get; private set; }
+        public bool AcceptsWorldInput => encounterStarted && Time.frameCount > deploymentFrame;
+        private bool encounterStarted;
+        private int deploymentFrame;
+
+        private void Start()
+        {
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-tfBench") >= 0 && !Application.isEditor)
+            {
+                Deploy(null);
+                return;
+            }
+            gameObject.AddComponent<FormationPanel>().Open(this, settings.formation, selection.Units.Count);
+        }
+
+        internal void Deploy(SquadFormation formation)
+        {
+            if (encounterStarted) return;
+            if (formation != null)
+            {
+                TeamName = formation.TeamName.Trim();
+                for (int index = selection.Units.Count - 1; index >= 0; index--)
+                {
+                    var unit = selection.Units[index];
+                    if (index < formation.Members.Count)
+                    {
+                        unit.DeploymentMember = formation.Members[index];
+                        unit.IsLeader = unit.DeploymentMember == formation.Leader;
+                    }
+                    else
+                    {
+                        selection.Unregister(unit);
+                        unit.gameObject.SetActive(false);
+                    }
+                }
+            }
+            deploymentFrame = Time.frameCount;
+            encounterStarted = true;
+            gameObject.AddComponent<Encounter>().Begin(selection, settings.combat);
+        }
 
         public void Issue(Order order, Combatant target = null)
         {

@@ -44,7 +44,8 @@ namespace TaskForce.Rts
 
             unit.Disabled -= DeselectUnavailable;
             unit.Destroyed -= Unregister;
-            DeselectUnavailable(unit);
+            RemoveInternal(unit);
+            SelectionChanged?.Invoke();
         }
 
         public void SelectSingle(SquadUnit unit, bool toggle)

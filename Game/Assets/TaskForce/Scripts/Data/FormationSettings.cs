@@ -1,0 +1,24 @@
+using System;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    public enum Rank { Unspecified, Enlisted, Officer }
+
+    [Serializable]
+    public sealed class FormationSettings
+    {
+        [Serializable]
+        public sealed class Role
+        {
+            public string id;
+            public string label;
+            public Rank baseRank;
+            [Min(1)] public int limit;
+        }
+
+        [Min(1)] public int maxSquadSize;
+        [Min(1)] public int maxNameLength;
+        public Role[] roles = Array.Empty<Role>();
+    }
+}

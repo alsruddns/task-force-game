@@ -64,6 +64,7 @@ namespace TaskForce.Rts
 
         private void Update()
         {
+            if (!command.AcceptsWorldInput) return;
             Vector2 position = pointer.ReadValue<Vector2>();
             cameraController.Pan(pan.ReadValue<Vector2>(), Time.unscaledDeltaTime);
             float scroll = zoom.ReadValue<float>();
