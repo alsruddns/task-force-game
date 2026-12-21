@@ -118,6 +118,63 @@ namespace TaskForce.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator HudKeepsTheCenterClearAndUpdatesSingleAndMultipleSelections()
+        {
+            var objective = GameObject.Find("Control Panel").GetComponent<RectTransform>();
+            var squad = GameObject.Find("Squad HUD").GetComponent<RectTransform>();
+            var tools = GameObject.Find("Camera and Training Tools").GetComponent<RectTransform>();
+            var take = GameObject.Find("Take Treatment Button").GetComponent<Button>();
+            var supplies = GameObject.Find("Selected Treatment Status").GetComponent<Text>();
+            var summary = GameObject.Find("Selected Unit Summary").GetComponent<Text>();
+            var selected = GameObject.Find("Selected").GetComponent<Text>();
+            Assert.That(selected.text, Does.Contain("Selected 0"));
+            Assert.That(summary.text, Is.Empty);
+            Assert.That(take.interactable, Is.False);
+
+            var first = selection.Units[0];
+            selection.SelectSingle(first, false);
+            Assert.That(summary.text, Does.Contain(first.name).And.Contain("Lv 1"));
+            Assert.That(supplies.text, Does.Contain("HP").And.Contain("Treatment"));
+            Assert.That(take.interactable, Is.True);
+            Assert.That(GameObject.Find("Unit Details"), Is.Null);
+
+            var toggle = GameObject.Find("Unit Details Button").GetComponent<RectTransform>();
+            Canvas.ForceUpdateCanvases();
+            yield return Click(RectTransformUtility.WorldToScreenPoint(null, toggle.TransformPoint(toggle.rect.center)),
+                MouseButton.Left);
+            Assert.That(GameObject.Find("Selected Unit Progression"), Is.Not.Null);
+            Assert.That(GameObject.Find("Selected Unit Stance"), Is.Not.Null);
+            Assert.That(selection.Selected[0], Is.SameAs(first));
+
+            var center = new Vector2(Screen.width * .5f, Screen.height * .5f);
+            foreach (var panel in new[] { objective, squad, tools })
+            {
+                Assert.That(RectTransformUtility.RectangleContainsScreenPoint(panel, center), Is.False);
+                var corners = new Vector3[4];
+                panel.GetWorldCorners(corners);
+                foreach (var corner in corners)
+                {
+                    Vector2 point = RectTransformUtility.WorldToScreenPoint(null, corner);
+                    Assert.That(point.x, Is.InRange(0f, Screen.width));
+                    Assert.That(point.y, Is.InRange(0f, Screen.height));
+                }
+            }
+
+            var quickButton = (RectTransform)take.transform;
+            Vector3 buttonCenter = quickButton.TransformPoint(quickButton.rect.center);
+            yield return Click(RectTransformUtility.WorldToScreenPoint(null, buttonCenter), MouseButton.Right);
+            Assert.That(first.Navigation.HasDestination, Is.False, "A right-click over the bottom HUD cannot move a unit.");
+
+            selection.SelectSingle(selection.Units[1], true);
+            yield return null;
+            Assert.That(selected.text, Does.Contain("Selected 2"));
+            Assert.That(summary.text, Is.Empty);
+            Assert.That(supplies.text, Is.Empty);
+            Assert.That(GameObject.Find("Selected Unit Progression"), Is.Null);
+            Assert.That(take.interactable, Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator CombatOrdersDeathAndReuse()
         {
             var squad = selection.Units[0];
@@ -164,6 +221,7 @@ namespace TaskForce.Tests.PlayMode
             Vector3 origin = new(-15, 0, -21);
             Assert.That(squad.Navigation.Agent.Warp(origin), Is.True);
             selection.SelectSingle(squad, false);
+            GameObject.Find("Unit Details Button").GetComponent<Button>().onClick.Invoke();
             var hud = GameObject.Find("Selected Unit Stance").GetComponent<Text>();
             Assert.That(hud.text, Does.Contain("Standing").And.Contain("Range 25"));
 

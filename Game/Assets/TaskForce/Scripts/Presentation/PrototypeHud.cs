@@ -13,6 +13,14 @@ namespace TaskForce.Rts
         [SerializeField] private Button resetCameraButton;
 
         private Text progressionText;
+        private Text memberText;
+        private RectTransform squadPanel;
+        private RectTransform objectivePanel;
+        private RectTransform quickActions;
+        private RectTransform detailsPanel;
+        private Button detailsButton;
+        private Text detailsButtonText;
+        private bool detailsOpen;
         private Text stanceText;
         private Text sprintText;
         private RectTransform sprintBar;
@@ -40,58 +48,78 @@ namespace TaskForce.Rts
 
         private void Awake()
         {
-            var panel = (RectTransform)selectedText.transform.parent;
-            var label = new GameObject("Selected Unit Progression", typeof(RectTransform), typeof(Text));
-            label.transform.SetParent(panel, false);
-            progressionText = label.GetComponent<Text>();
-            progressionText.font = selectedText.font;
-            progressionText.fontSize = 13;
-            progressionText.color = selectedText.color;
-            progressionText.raycastTarget = false;
-            var rect = progressionText.rectTransform;
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
-            rect.anchoredPosition = new Vector2(12, -166);
-            rect.sizeDelta = new Vector2(314, 24);
-            stanceText = Instantiate(progressionText, panel);
-            stanceText.name = "Selected Unit Stance";
-            stanceText.rectTransform.anchoredPosition = new Vector2(12, -188);
+            objectivePanel = (RectTransform)selectedText.transform.parent;
+            var canvas = objectivePanel.parent;
+            var tools = CreatePanel("Camera and Training Tools", canvas, Vector2.one, new Vector2(-16, -16), new Vector2(330, 108));
+            var title = objectivePanel.Find("Title").GetComponent<Text>();
+            title.text = "Survival";
+            title.color = selectedText.color;
+
+            var controls = (RectTransform)objectivePanel.Find("Controls");
+            controls.SetParent(tools, false);
+            PositionTop(controls, 12, 8, 306, 50);
+            ((RectTransform)resetCameraButton.transform).SetParent(tools, false);
+            PositionTop((RectTransform)resetCameraButton.transform, 12, 68, 132, 28);
             input = command.GetComponent<RtsInputController>();
-            testFlareButton = CreateHudButton(panel, "Test Flare Button", 216, out testFlareText);
+            testFlareButton = CreateHudButton(tools, "Test Flare Button", 68, out testFlareText, 152, 166);
             RefreshFlareButton(false);
-            waveButton = CreateHudButton(panel, "Wave Demo Button", 252, out waveText);
+
+            waveButton = CreateHudButton(objectivePanel, "Wave Demo Button", 42, out waveText);
             waveText.text = "Start wave demo";
-            extractionButton = CreateHudButton(panel, "Extraction Demo Button", 288, out extractionText);
+            extractionButton = CreateHudButton(objectivePanel, "Extraction Demo Button", 75, out extractionText);
             extractionText.text = "Start extraction demo";
-            suppliesText = Instantiate(progressionText, panel);
-            suppliesText.name = "Selected Treatment Status";
-            suppliesText.rectTransform.anchoredPosition = new Vector2(12, -322);
-            takeTreatmentButton = CreateHudButton(panel, "Take Treatment Button", 348, out var takeText, 12, 152);
-            takeText.text = "Take nearby supply";
-            useTreatmentButton = CreateHudButton(panel, "Use Treatment Button", 348, out var useText, 172, 152);
-            useText.text = "Use treatment";
-            infectionText = Instantiate(progressionText, panel);
-            infectionText.name = "Selected Infection Status";
-            infectionText.rectTransform.anchoredPosition = new Vector2(12, -381);
-            useCureButton = CreateHudButton(panel, "Use Infection Cure Button", 405, out var cureText);
-            cureText.text = "Use infection cure";
-            survivalButton = CreateHudButton(panel, "Survival Preset Button", 441, out var survivalText);
+            survivalButton = CreateHudButton(objectivePanel, "Survival Preset Button", 108, out var survivalText);
             survivalText.text = "Start 50-minute survival";
-            sprintText = Instantiate(progressionText, panel);
-            sprintText.name = "Selected Unit Sprint";
-            sprintText.rectTransform.anchoredPosition = new Vector2(12, -474);
-            sprintBar = CreateSprintBarPart("Stamina Bar", panel, new Color(.16f, .24f, .26f));
-            sprintBar.anchorMin = sprintBar.anchorMax = sprintBar.pivot = new Vector2(0, 1);
-            sprintBar.anchoredPosition = new Vector2(12, -497);
-            sprintBar.sizeDelta = new Vector2(160, 5);
-            sprintFill = CreateSprintBarPart("Stamina Fill", sprintBar, selectedText.color);
+            objectivePanel.sizeDelta = new Vector2(336, 146);
+
+            squadPanel = CreatePanel("Squad HUD", canvas, new Vector2(.5f, 0), new Vector2(0, 12), new Vector2(520, 74));
+            selectedText.transform.SetParent(squadPanel, false);
+            PositionTop(selectedText.rectTransform, 12, 8, 130, 23);
+            statusText.transform.SetParent(squadPanel, false);
+            PositionTop(statusText.rectTransform, 146, 9, 270, 22);
+            detailsButton = CreateHudButton(squadPanel, "Unit Details Button", 6, out detailsButtonText, 416, 92);
+            memberText = CreateLabel("Selected Unit Summary", squadPanel, 12, 33, 238);
+            memberText.fontStyle = FontStyle.Bold;
+            suppliesText = CreateLabel("Selected Treatment Status", squadPanel, 260, 33, 248);
+            sprintText = CreateLabel("Selected Unit Sprint", squadPanel, 12, 55, 248);
+            infectionText = CreateLabel("Selected Infection Status", squadPanel, 260, 55, 248);
+            sprintBar = CreateBarPart("Stamina Bar", squadPanel, new Color(.16f, .24f, .26f));
+            PositionTop(sprintBar, 12, 76, 172, 4);
+            sprintFill = CreateBarPart("Stamina Fill", sprintBar, selectedText.color);
             sprintFill.anchorMin = Vector2.zero;
             sprintFill.anchorMax = Vector2.one;
             sprintFill.offsetMin = sprintFill.offsetMax = Vector2.zero;
             sprintBar.gameObject.SetActive(false);
-            panel.sizeDelta += new Vector2(0, 345);
+
+            quickActions = new GameObject("Quick Supplies", typeof(RectTransform)).GetComponent<RectTransform>();
+            quickActions.SetParent(squadPanel, false);
+            PositionTop(quickActions, 0, 86, 520, 32);
+            takeTreatmentButton = CreateHudButton(quickActions, "Take Treatment Button", 0, out var takeText, 12, 160);
+            takeText.text = "Take nearby supply";
+            useTreatmentButton = CreateHudButton(quickActions, "Use Treatment Button", 0, out var useText, 180, 160);
+            useText.text = "Use treatment";
+            useCureButton = CreateHudButton(quickActions, "Use Infection Cure Button", 0, out var cureText, 348, 160);
+            cureText.text = "Use infection cure";
+
+            detailsPanel = CreatePanel("Unit Details", squadPanel, new Vector2(0, 1), new Vector2(12, -122), new Vector2(496, 48));
+            progressionText = CreateLabel("Selected Unit Progression", detailsPanel, 8, 3, 480);
+            stanceText = CreateLabel("Selected Unit Stance", detailsPanel, 8, 24, 480);
+            RefreshDetails();
         }
 
-        private static RectTransform CreateSprintBarPart(string name, Transform parent, Color color)
+        private static RectTransform CreatePanel(string name, Transform parent, Vector2 anchor, Vector2 position, Vector2 size)
+        {
+            var panel = new GameObject(name, typeof(RectTransform), typeof(Image));
+            panel.transform.SetParent(parent, false);
+            panel.GetComponent<Image>().color = new Color(.055f, .085f, .095f, .94f);
+            var rect = (RectTransform)panel.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = anchor;
+            rect.anchoredPosition = position;
+            rect.sizeDelta = size;
+            return rect;
+        }
+
+        private static RectTransform CreateBarPart(string name, Transform parent, Color color)
         {
             var part = new GameObject(name, typeof(RectTransform), typeof(Image));
             part.transform.SetParent(parent, false);
@@ -101,21 +129,37 @@ namespace TaskForce.Rts
             return image.rectTransform;
         }
 
+        private static void PositionTop(RectTransform rect, float left, float top, float width, float height)
+        {
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
+            rect.anchoredPosition = new Vector2(left, -top);
+            rect.sizeDelta = new Vector2(width, height);
+        }
+
+        private Text CreateLabel(string name, RectTransform parent, float left, float top, float width)
+        {
+            var element = new GameObject(name, typeof(RectTransform), typeof(Text));
+            element.transform.SetParent(parent, false);
+            var label = element.GetComponent<Text>();
+            label.font = selectedText.font;
+            label.fontSize = 14;
+            label.color = selectedText.color;
+            label.raycastTarget = false;
+            PositionTop(label.rectTransform, left, top, width, 22);
+            return label;
+        }
+
         private Button CreateHudButton(RectTransform panel, string name, float top, out Text label, float left = 12, float width = 312)
         {
             var control = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
             control.transform.SetParent(panel, false);
             var rect = (RectTransform)control.transform;
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
-            rect.anchoredPosition = new Vector2(left, -top);
-            rect.sizeDelta = new Vector2(width, 28);
+            PositionTop(rect, left, top, width, 28);
             var image = control.GetComponent<Image>();
             image.color = new Color(.18f, .32f, .34f);
             var button = control.GetComponent<Button>();
             button.targetGraphic = image;
-            label = Instantiate(stanceText, rect);
-            label.rectTransform.anchoredPosition = new Vector2(8, -2);
-            label.rectTransform.sizeDelta = new Vector2(width - 16, 24);
+            label = CreateLabel("Label", rect, 8, 3, width - 16);
             return button;
         }
 
@@ -149,6 +193,7 @@ namespace TaskForce.Rts
             waveButton.interactable = false;
             extractionButton.interactable = false;
             survivalButton.gameObject.SetActive(false);
+            objectivePanel.sizeDelta = new Vector2(336, 112);
             observedWave.StatusChanged += RefreshWaveStatus;
             RefreshWaveStatus(observedWave.Status);
         }
@@ -180,6 +225,7 @@ namespace TaskForce.Rts
         private void OnEnable()
         {
             selection.SelectionChanged += RefreshSelection;
+            detailsButton.onClick.AddListener(ToggleDetails);
             takeTreatmentButton.onClick.AddListener(TakeTreatment);
             useTreatmentButton.onClick.AddListener(UseTreatment);
             useCureButton.onClick.AddListener(UseInfectionCure);
@@ -201,6 +247,7 @@ namespace TaskForce.Rts
         private void OnDisable()
         {
             selection.SelectionChanged -= RefreshSelection;
+            detailsButton.onClick.RemoveListener(ToggleDetails);
             takeTreatmentButton.onClick.RemoveListener(TakeTreatment);
             useTreatmentButton.onClick.RemoveListener(UseTreatment);
             useCureButton.onClick.RemoveListener(UseInfectionCure);
@@ -220,10 +267,30 @@ namespace TaskForce.Rts
 
         private void RefreshSelection()
         {
-            if (selectedText != null)
-                selectedText.text = $"Selected  {selection.Selected.Count} / {selection.Units.Count}";
-            Inspect(selection.Selected.Count > 0 ? selection.Selected[0] : null);
-            BindSupplies(selection.Selected.Count == 1 ? selection.Selected[0] : null);
+            int count = selection.Selected.Count;
+            selectedText.text = $"Selected {count} / {selection.Units.Count}";
+            Inspect(count == 1 ? selection.Selected[0] : null);
+            BindSupplies(inspectedUnit);
+            if (inspectedUnit == null) detailsOpen = false;
+            RefreshDetails();
+        }
+
+        private void ToggleDetails()
+        {
+            if (inspectedUnit == null) return;
+            detailsOpen = !detailsOpen;
+            RefreshDetails();
+            UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
+        }
+
+        private void RefreshDetails()
+        {
+            bool hasMember = inspectedUnit != null;
+            detailsButton.gameObject.SetActive(hasMember);
+            detailsButtonText.text = detailsOpen ? "Hide details" : "Details";
+            detailsPanel.gameObject.SetActive(hasMember && detailsOpen);
+            PositionTop(quickActions, 0, hasMember ? 86 : 36, 520, 32);
+            squadPanel.sizeDelta = new Vector2(520, hasMember ? (detailsOpen ? 178 : 122) : 74);
         }
 
         private void BindSupplies(SquadUnit unit)
@@ -254,10 +321,11 @@ namespace TaskForce.Rts
                 treatmentCount > 0 && healthSubject.Health < healthSubject.Maximum;
             suppliesText.text = hasMember
                 ? $"HP {healthSubject.Health}/{healthSubject.Maximum}  |  Treatment {treatmentCount}/{inventorySubject.Capacity}"
-                : "Select one living member for supplies";
+                : "";
 
             int cures = hasMember ? inventorySubject.Count(command.InfectionCureId) : 0;
             useCureButton.interactable = hasMember && command.AcceptsWorldInput && cures > 0 && healthSubject.IsInfected;
+            infectionText.color = hasMember && healthSubject.IsInfected ? new Color(1f, .7f, .28f) : selectedText.color;
             infectionText.text = hasMember
                 ? $"Infection: {(healthSubject.IsInfected ? "Active" : "None")}  |  Cure {cures}"
                 : "";
@@ -299,6 +367,8 @@ namespace TaskForce.Rts
         private void RefreshProgression()
         {
             var progress = inspectedUnit != null ? inspectedUnit.Progression : null;
+            memberText.text = progress == null ? "" :
+                $"{inspectedUnit.DeploymentMember?.RoleLabel ?? inspectedUnit.name}  |  Lv {progress.Level}";
             progressionText.text = progress == null ? "" :
                 $"{inspectedUnit.name}  Lv {progress.Level}  XP {progress.Experience}/{progress.NextLevelExperience}  SP {progress.SkillPoints}  AP {progress.AttributePoints}";
         }

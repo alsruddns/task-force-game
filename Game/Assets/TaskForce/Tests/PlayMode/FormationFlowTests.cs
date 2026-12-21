@@ -120,6 +120,9 @@ namespace TaskForce.Tests.PlayMode
             Assert.That(enemy.Alive, Is.False, "The attack order should defeat the infected.");
             Assert.That(rifle.Progression.Experience + medic.Progression.Experience, Is.EqualTo(reward));
             Assert.That(medic.Progression.Experience, Is.Positive, "An ally who did not attack still shares XP.");
+            var summary = GameObject.Find("Selected Unit Summary").GetComponent<Text>();
+            Assert.That(summary.text, Does.Contain(rifle.DeploymentMember.RoleLabel).And.Contain($"Lv {rifle.Progression.Level}"));
+            FindButton("Unit Details Button").onClick.Invoke();
             var hud = GameObject.Find("Selected Unit Progression").GetComponent<Text>();
             Assert.That(hud.text, Does.Contain(rifle.name).And.Contain($"XP {rifle.Progression.Experience}/"));
             selection.SelectSingle(medic, false);

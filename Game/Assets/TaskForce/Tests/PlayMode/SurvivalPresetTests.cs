@@ -38,7 +38,8 @@ namespace TaskForce.Tests.PlayMode
                 session.Update(start + 300 * number - .01);
                 Assert.That(session.Status.Number, Is.EqualTo(number - 1));
                 int before = encounter.Actors.Count;
-                session.Update(start + 300 * number);
+                // Repeated double additions can place the deadline slightly above start + interval * number.
+                session.Update(start + 300 * number + .001);
                 Assert.That(session.Status.Phase, Is.EqualTo(WavePhase.Regular));
                 Assert.That(session.Status.Number, Is.EqualTo(number));
                 Assert.That(session.Status.LastSpawned, Is.EqualTo(waveConfig.pointsPerWave + 1));
