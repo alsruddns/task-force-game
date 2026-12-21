@@ -154,6 +154,70 @@ namespace TaskForce.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator ProneActionRespectsUiFocusAndAppliesLiveRangeBoundaries()
+        {
+            foreach (var actor in Object.FindObjectsByType<Combatant>(FindObjectsSortMode.None))
+                if (actor.Enemy) actor.gameObject.SetActive(false);
+
+            var squad = selection.Units[0];
+            var rifleman = squad.GetComponent<Combatant>();
+            Vector3 origin = new(-15, 0, -21);
+            Assert.That(squad.Navigation.Agent.Warp(origin), Is.True);
+            selection.SelectSingle(squad, false);
+            var hud = GameObject.Find("Selected Unit Stance").GetComponent<Text>();
+            Assert.That(hud.text, Does.Contain("Standing").And.Contain("Range 25"));
+
+            var eventSystem = UnityEngine.EventSystems.EventSystem.current;
+            eventSystem.SetSelectedGameObject(GameObject.Find("Reset Camera"));
+            Assert.That(eventSystem.currentSelectedGameObject, Is.Not.Null);
+            yield return PressProne();
+            Assert.That(rifleman.IsProne, Is.False);
+            eventSystem.SetSelectedGameObject(null);
+
+            var encounter = command.GetComponent<Encounter>();
+            var enemy = encounter.Spawn(origin + Vector3.right * 25.125f);
+            enemy.SetOrder(Order.Stop);
+            var enemyAgent = enemy.GetComponent<NavMeshAgent>();
+            command.Issue(Order.Hold);
+            yield return null;
+            yield return null;
+            Assert.That(enemy.Health, Is.EqualTo(enemy.Maximum));
+
+            Assert.That(enemyAgent.Warp(origin + Vector3.right * 25), Is.True);
+            yield return null;
+            yield return null;
+            Assert.That(enemy.Health, Is.EqualTo(enemy.Maximum - encounter.Config.soldier.damage));
+
+            yield return PressProne();
+            Assert.That(rifleman.IsProne, Is.True);
+            Assert.That(selection.Units[1].GetComponent<Combatant>().IsProne, Is.False);
+            Assert.That(hud.text, Does.Contain("Prone").And.Contain("Range 30"));
+            Assert.That(enemyAgent.Warp(origin + Vector3.right * 30), Is.True);
+            yield return new WaitForSeconds(encounter.Config.soldier.interval + .1f);
+            int healthAfterProneAttack = enemy.Health;
+            Assert.That(healthAfterProneAttack, Is.LessThan(enemy.Maximum - encounter.Config.soldier.damage));
+
+            Assert.That(enemyAgent.Warp(origin + Vector3.right * 30.125f), Is.True);
+            yield return new WaitForSeconds(encounter.Config.soldier.interval + .1f);
+            Assert.That(enemy.Health, Is.EqualTo(healthAfterProneAttack));
+
+            yield return PressProne();
+            Assert.That(rifleman.IsProne, Is.False);
+            Assert.That(hud.text, Does.Contain("Standing").And.Contain("Range 25"));
+            Assert.That(enemyAgent.Warp(origin + Vector3.right * 27), Is.True);
+            yield return new WaitForSeconds(encounter.Config.soldier.interval + .1f);
+            Assert.That(enemy.Health, Is.EqualTo(healthAfterProneAttack));
+        }
+
+        private IEnumerator PressProne()
+        {
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.C));
+            yield return null;
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator HoldTradesDamageWithoutChasing()
         {
             var unit = selection.Units[0];

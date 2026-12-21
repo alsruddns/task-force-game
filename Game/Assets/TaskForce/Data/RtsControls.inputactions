@@ -51,6 +51,15 @@
           "initialStateCheck": false
         },
         {
+          "name": "ToggleProne",
+          "type": "Button",
+          "id": "b8392c5a-e7d3-4f82-9e61-000000000018",
+          "expectedControlType": "Button",
+          "processors": "",
+          "interactions": "",
+          "initialStateCheck": false
+        },
+        {
           "name": "Shift",
           "type": "Button",
           "id": "b8392c5a-e7d3-4f82-9e61-000000000006",
@@ -61,6 +70,17 @@
         }
       ],
       "bindings": [
+        {
+          "name": "",
+          "id": "b8392c5a-e7d3-4f82-9e61-000000000019",
+          "path": "<Keyboard>/c",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "ToggleProne",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
         {
           "name": "2D Vector",
           "id": "b8392c5a-e7d3-4f82-9e61-00000000000c",

@@ -35,6 +35,7 @@ namespace TaskForce.Rts
 
         public MoveCommandResult LastResult { get; private set; }
         public event Action<MoveCommandResult> MoveIssued;
+        public event Action StanceChanged;
 
         private readonly struct PlannedMove
         {
@@ -91,6 +92,15 @@ namespace TaskForce.Rts
             deploymentFrame = Time.frameCount;
             encounterStarted = true;
             gameObject.AddComponent<Encounter>().Begin(selection, settings.combat, settings.progression);
+        }
+
+        internal void ToggleProneSelected()
+        {
+            bool changed = false;
+            foreach (var unit in selection.Selected)
+                if (unit.TryGetComponent<Combatant>(out var actor))
+                    changed |= actor.ToggleProne();
+            if (changed) StanceChanged?.Invoke();
         }
 
         public void Issue(Order order, Combatant target = null)

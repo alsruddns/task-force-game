@@ -13,6 +13,7 @@ namespace TaskForce.Rts
         [SerializeField] private Button resetCameraButton;
 
         private Text progressionText;
+        private Text stanceText;
         private SquadUnit inspectedUnit;
 
         private void Awake()
@@ -29,13 +30,17 @@ namespace TaskForce.Rts
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
             rect.anchoredPosition = new Vector2(12, -166);
             rect.sizeDelta = new Vector2(314, 24);
-            panel.sizeDelta += new Vector2(0, 20);
+            stanceText = Instantiate(progressionText, panel);
+            stanceText.name = "Selected Unit Stance";
+            stanceText.rectTransform.anchoredPosition = new Vector2(12, -188);
+            panel.sizeDelta += new Vector2(0, 44);
         }
 
         private void OnEnable()
         {
             selection.SelectionChanged += RefreshSelection;
             command.MoveIssued += ShowCommand;
+            command.StanceChanged += RefreshStance;
             resetCameraButton.onClick.AddListener(cameraController.ResetCamera);
             RefreshSelection();
             statusText.text = "Ready";
@@ -48,6 +53,7 @@ namespace TaskForce.Rts
             selection.SelectionChanged -= RefreshSelection;
             Inspect(null);
             command.MoveIssued -= ShowCommand;
+            command.StanceChanged -= RefreshStance;
             if (resetCameraButton != null)
                 resetCameraButton.onClick.RemoveListener(cameraController.ResetCamera);
         }
@@ -67,6 +73,7 @@ namespace TaskForce.Rts
             if (inspectedUnit != null && inspectedUnit.Progression != null)
                 inspectedUnit.Progression.Changed += RefreshProgression;
             RefreshProgression();
+            RefreshStance();
         }
 
         private void RefreshProgression()
@@ -74,6 +81,13 @@ namespace TaskForce.Rts
             var progress = inspectedUnit != null ? inspectedUnit.Progression : null;
             progressionText.text = progress == null ? "" :
                 $"{inspectedUnit.name}  Lv {progress.Level}  XP {progress.Experience}/{progress.NextLevelExperience}  SP {progress.SkillPoints}  AP {progress.AttributePoints}";
+        }
+
+        private void RefreshStance()
+        {
+            stanceText.text = inspectedUnit != null && inspectedUnit.TryGetComponent<Combatant>(out var actor)
+                ? $"{(actor.IsProne ? "Prone" : "Standing")}   |   Range {actor.AttackRange:0.##}   |   C Toggle"
+                : "";
         }
 
         private void ShowCommand(MoveCommandResult result)

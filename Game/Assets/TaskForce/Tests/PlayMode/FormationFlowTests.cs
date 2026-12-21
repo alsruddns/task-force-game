@@ -72,6 +72,8 @@ namespace TaskForce.Tests.PlayMode
                 Assert.That(leader.DeploymentMember.BaseRank, Is.EqualTo(Rank.Unspecified));
                 Assert.That(leader.DisplayRank, Is.EqualTo(Rank.Officer));
                 Assert.That(leader.Navigation.IsReady, Is.True);
+                Assert.That(selection.Units[0].GetComponent<Combatant>().AttackRange, Is.EqualTo(25));
+                Assert.That(leader.GetComponent<Combatant>().AttackRange, Is.EqualTo(7));
 
                 selection.SelectSingle(leader, false);
                 Assert.That(command.MoveSelected(new Vector3(-15, 0, -6)).Status, Is.EqualTo(MoveCommandStatus.Success));

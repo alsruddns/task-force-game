@@ -14,6 +14,9 @@ namespace TaskForce.Rts
         public bool Enemy => navigation == null;
         public bool Alive => Health > 0 && isActiveAndEnabled;
         public int Requests { get; private set; }
+        public bool IsProne { get; private set; }
+        public float AttackRange => encounter.Config.riflemanRange.Resolve(hasRiflemanRange, IsProne, stats.range);
+        private bool hasRiflemanRange;
 
         internal event System.Action<Combatant, int> Defeated;
         private readonly DefeatReward reward = new();
@@ -33,11 +36,20 @@ namespace TaskForce.Rts
             navigation = movement;
             agent = GetComponent<NavMeshAgent>();
             stats = Enemy ? owner.Config.infected : owner.Config.soldier;
+            hasRiflemanRange = !Enemy && owner.Config.riflemanRange.AppliesTo(GetComponent<SquadUnit>().DeploymentMember?.RoleId);
+            IsProne = false;
             generation++;
             if (Enemy) reward.BeginLife(generation);
             Health = stats.health;
             nextHit = nextPath = Requests = 0;
             SetOrder(Enemy ? Order.Hunt : Order.Stop);
+        }
+
+        internal bool ToggleProne()
+        {
+            if (Enemy || !Alive) return false;
+            IsProne = !IsProne;
+            return true;
         }
 
         private void Halt()
@@ -93,7 +105,7 @@ namespace TaskForce.Rts
                     return;
                 }
                 Target = null;
-                float best = Enemy ? encounter.Config.detection : stats.range;
+                float best = Enemy ? encounter.Config.detection : AttackRange;
                 foreach (var other in encounter.Actors)
                 {
                     if (!other.Alive || other.Enemy == Enemy) continue;
@@ -129,7 +141,10 @@ namespace TaskForce.Rts
             }
         }
 
-        private bool InRange(Combatant other) =>
-            (transform.position - other.transform.position).sqrMagnitude <= stats.range * stats.range;
+        private bool InRange(Combatant other)
+        {
+            float range = AttackRange;
+            return (transform.position - other.transform.position).sqrMagnitude <= range * range;
+        }
     }
 }

@@ -38,6 +38,10 @@ MonoBehaviour:
     sampleRadius: 0.65
     extraSearchRings: 3
   combat:
+    riflemanRange:
+      roleId: rifleman
+      singleShot: 25
+      proneBonus: 5
     soldier:
       id: soldier
       health: 100
