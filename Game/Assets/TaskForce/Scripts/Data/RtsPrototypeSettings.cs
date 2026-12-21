@@ -71,6 +71,7 @@ namespace TaskForce.Rts
         public WaveSettings waveDemo = new();
         public SurvivalSettings survival = new();
         public SupplySettings supplies = new();
+        public InfectionSettings infection = new();
         public CameraConfiguration CameraSettings => cameraSettings;
         public SelectionConfiguration SelectionSettings => selectionSettings;
         public MovementConfiguration MovementSettings => movementSettings;

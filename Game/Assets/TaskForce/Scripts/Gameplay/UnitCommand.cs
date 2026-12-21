@@ -93,7 +93,7 @@ namespace TaskForce.Rts
             deploymentFrame = Time.frameCount;
             encounterStarted = true;
             ActiveEncounter = gameObject.AddComponent<Encounter>();
-            ActiveEncounter.Begin(selection, settings.combat, settings.progression, settings.vision, settings.supplies);
+            ActiveEncounter.Begin(selection, settings.combat, settings.progression, settings.vision, settings.supplies, settings.infection);
         }
 
         internal Encounter ActiveEncounter { get; private set; }
@@ -108,14 +108,18 @@ namespace TaskForce.Rts
             AcceptsWorldInput && ActiveEncounter.StartWaveDemo(WaveDemoSettings, SurvivalDemoSettings, useDemoTime);
 
         internal string TreatmentId => settings.supplies?.treatment?.id;
+        internal string InfectionCureId => settings.supplies?.infectionCure?.id;
 
-        internal SupplyActionResult TakeNearbyTreatment() =>
+        internal SupplyActionResult TakeNearbySupply() =>
             TryGetSingleLivingMember(out var unit, out _)
-                ? ActiveEncounter.TakeNearbyTreatment(unit) : SupplyActionResult.SelectOneLivingMember;
+                ? ActiveEncounter.TakeNearbySupply(unit) : SupplyActionResult.SelectOneLivingMember;
 
-        internal SupplyActionResult UseTreatment() =>
+        internal SupplyActionResult UseTreatment() => UseSupply(TreatmentId);
+        internal SupplyActionResult UseInfectionCure() => UseSupply(InfectionCureId);
+
+        private SupplyActionResult UseSupply(string itemId) =>
             TryGetSingleLivingMember(out var unit, out var actor) && unit.Inventory != null
-                ? unit.Inventory.UseTreatment(actor, TreatmentId) : SupplyActionResult.SelectOneLivingMember;
+                ? unit.Inventory.UseItem(actor, itemId) : SupplyActionResult.SelectOneLivingMember;
 
         private bool TryGetSingleLivingMember(out SquadUnit unit, out Combatant actor)
         {

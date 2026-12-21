@@ -120,3 +120,12 @@ MonoBehaviour:
     cratePositions:
     - {x: -13, y: 0, z: -4}
     - {x: -18, y: 0, z: -6}
+    infectionCure:
+      id: infection-cure
+    cureCratePositions:
+    - {x: -11, y: 0, z: -5}
+  infection:
+    hitChance: 0.2
+    durationSeconds: 120
+    tickSeconds: 5
+    tickDamage: 1

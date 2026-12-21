@@ -25,7 +25,7 @@ namespace TaskForce.Tests.PlayMode
             var firstActor = first.GetComponent<Combatant>();
             var secondActor = second.GetComponent<Combatant>();
             var crates = encounter.SupplyCrates;
-            Assert.That(crates, Has.Count.EqualTo(2));
+            Assert.That(crates, Has.Count.EqualTo(3));
             string id = command.TreatmentId;
             var take = GameObject.Find("Take Treatment Button").GetComponent<Button>();
             var use = GameObject.Find("Use Treatment Button").GetComponent<Button>();
@@ -49,7 +49,7 @@ namespace TaskForce.Tests.PlayMode
             Assert.That(first.Inventory.Count(id), Is.EqualTo(1), "Full HP cannot consume treatment.");
 
             secondActor.Damage(12);
-            Assert.That(first.Inventory.UseTreatment(secondActor, id), Is.EqualTo(SupplyActionResult.SelectOneLivingMember));
+            Assert.That(first.Inventory.UseItem(secondActor, id), Is.EqualTo(SupplyActionResult.SelectOneLivingMember));
             selection.SelectSingle(second, false);
             use.onClick.Invoke();
             Assert.That(secondActor.Health, Is.EqualTo(secondActor.Maximum - 12));
@@ -68,7 +68,7 @@ namespace TaskForce.Tests.PlayMode
             Assert.That(first.Navigation.Agent.Warp(crates[1].Position), Is.True);
             take.onClick.Invoke();
             firstActor.Damage(int.MaxValue);
-            Assert.That(first.Inventory.UseTreatment(firstActor, id), Is.EqualTo(SupplyActionResult.SelectOneLivingMember));
+            Assert.That(first.Inventory.UseItem(firstActor, id), Is.EqualTo(SupplyActionResult.SelectOneLivingMember));
             Assert.That(first.Inventory.Count(id), Is.EqualTo(1));
             Assert.That(firstActor.Health, Is.Zero);
         }

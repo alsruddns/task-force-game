@@ -17,7 +17,7 @@ namespace TaskForce.Rts
                 GUI.color = crate.IsEmpty ? Color.gray : new Color(1f, .71f, .26f);
                 float y = Screen.height - point.y;
                 GUI.DrawTexture(new Rect(point.x - 5, y - 5, 10, 10), Texture2D.whiteTexture);
-                GUI.Label(new Rect(point.x + 8, y - 12, 120, 24), crate.IsEmpty ? "Empty crate" : "Supply crate");
+                GUI.Label(new Rect(point.x + 8, y - 12, 120, 24), crate.IsEmpty ? "Empty crate" : crate.ContainsInfectionCure ? "Cure crate" : "Supply crate");
             }
             GUI.color = previous;
         }

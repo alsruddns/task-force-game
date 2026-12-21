@@ -28,22 +28,21 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal SupplyActionResult UseTreatment(Combatant actor, string itemId)
+        internal SupplyActionResult UseItem(Combatant actor, string itemId)
         {
             if (actor == null || !actor.Alive || actor.Enemy || !actor.TryGetComponent<SquadUnit>(out var owner) ||
                 !ReferenceEquals(owner.Inventory, this))
                 return SupplyActionResult.SelectOneLivingMember;
-            int slot = Array.FindIndex(generalSlots, item => item is TreatmentDefinition treatment && treatment.id == itemId);
+            int slot = Array.FindIndex(generalSlots, item => item != null && item.id == itemId);
             if (slot < 0) return SupplyActionResult.NoTreatment;
-            var selectedTreatment = (TreatmentDefinition)generalSlots[slot];
+            var item = generalSlots[slot];
             generalSlots[slot] = null;
-            if (!actor.TryHeal(selectedTreatment.healthRestored))
-            {
-                generalSlots[slot] = selectedTreatment;
-                return SupplyActionResult.HealingUnavailable;
-            }
-            Changed?.Invoke();
-            return SupplyActionResult.Healed;
+            var result = item.ApplyTo(actor);
+            if (result is not (SupplyActionResult.Healed or SupplyActionResult.InfectionCured))
+                generalSlots[slot] = item;
+            else
+                Changed?.Invoke();
+            return result;
         }
     }
 }

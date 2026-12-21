@@ -8,6 +8,7 @@ namespace TaskForce.Rts
     {
         public CombatSettings Config { get; private set; }
         internal VisionSettings VisionSettings { get; private set; }
+        internal InfectionSettings InfectionSettings { get; private set; }
         private SquadVision squadVision;
         private readonly HashSet<Combatant> spottedEnemies = new();
         private float nextMarkerScan;
@@ -100,8 +101,10 @@ namespace TaskForce.Rts
                 RescueMarker.Draw(view, rescue, WaveDemo.BoardingRadius, WaveDemo.Status.Phase == WavePhase.Cleared);
         }
 
-        internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision, SupplySettings supplies)
+        internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision, SupplySettings supplies, InfectionSettings infection)
         {
+            InfectionSettings = infection;
+            infection.Validate();
             Config = config;
             config.Validate();
             VisionSettings = vision;
@@ -153,15 +156,22 @@ namespace TaskForce.Rts
 
         private void ConfigureSupplies(SupplySettings settings)
         {
-            if (settings == null || !settings.IsValid || settings.cratePositions == null) return;
+            if (settings == null || !settings.IsValid) return;
 
             var occupied = new HashSet<Vector3>();
-            foreach (var point in settings.cratePositions)
-                if (TryResolveSpawnPoint(point, out var resolved) && occupied.Add(resolved))
-                    supplyCrates.Add(new SupplyCrate(resolved, settings.treatment, settings.pickupDistance));
+            AddSupplyCrates(settings.cratePositions, settings.treatment, settings.pickupDistance, occupied);
+            AddSupplyCrates(settings.cureCratePositions, settings.infectionCure, settings.pickupDistance, occupied);
         }
 
-        internal SupplyActionResult TakeNearbyTreatment(SquadUnit unit)
+        private void AddSupplyCrates(Vector3[] points, GeneralItemDefinition item, float distance, HashSet<Vector3> occupied)
+        {
+            if (points == null) return;
+            foreach (var point in points)
+                if (TryResolveSpawnPoint(point, out var resolved) && occupied.Add(resolved))
+                    supplyCrates.Add(new SupplyCrate(resolved, item, distance));
+        }
+
+        internal SupplyActionResult TakeNearbySupply(SquadUnit unit)
         {
             Vector3 origin = unit.transform.position;
             SupplyCrate nearest = null;

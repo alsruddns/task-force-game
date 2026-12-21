@@ -5,21 +5,22 @@ namespace TaskForce.Rts
     internal enum SupplyActionResult
     {
         SelectOneLivingMember, NoCrateInRange, EmptyCrate, InventoryFull, Collected,
-        NoTreatment, HealingUnavailable, Healed
+        NoTreatment, HealingUnavailable, Healed, InfectionCured, NotInfected
     }
 
     internal sealed class SupplyCrate
     {
-        private readonly TreatmentDefinition treatment;
+        private readonly GeneralItemDefinition item;
         private readonly float rangeSquared;
 
         internal Vector3 Position { get; }
         internal bool IsEmpty { get; private set; }
+        internal bool ContainsInfectionCure => item is InfectionCureDefinition;
 
-        internal SupplyCrate(Vector3 position, TreatmentDefinition treatment, float pickupDistance)
+        internal SupplyCrate(Vector3 position, GeneralItemDefinition item, float pickupDistance)
         {
             Position = position;
-            this.treatment = treatment;
+            this.item = item;
             rangeSquared = pickupDistance * pickupDistance;
         }
 
@@ -31,7 +32,7 @@ namespace TaskForce.Rts
             if (!InRange(origin)) return SupplyActionResult.NoCrateInRange;
             if (IsEmpty) return SupplyActionResult.EmptyCrate;
             IsEmpty = true;
-            if (!inventory.TryStore(treatment))
+            if (!inventory.TryStore(item))
             {
                 IsEmpty = false;
                 return SupplyActionResult.InventoryFull;

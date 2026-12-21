@@ -23,6 +23,8 @@ namespace TaskForce.Rts
         private Text suppliesText;
         private Button takeTreatmentButton;
         private Button useTreatmentButton;
+        private Button useCureButton;
+        private Text infectionText;
         private Combatant healthSubject;
         private UnitInventory inventorySubject;
         private WaveSession observedWave;
@@ -57,10 +59,15 @@ namespace TaskForce.Rts
             suppliesText.name = "Selected Treatment Status";
             suppliesText.rectTransform.anchoredPosition = new Vector2(12, -322);
             takeTreatmentButton = CreateHudButton(panel, "Take Treatment Button", 348, out var takeText, 12, 152);
-            takeText.text = "Take nearby treatment";
+            takeText.text = "Take nearby supply";
             useTreatmentButton = CreateHudButton(panel, "Use Treatment Button", 348, out var useText, 172, 152);
             useText.text = "Use treatment";
-            panel.sizeDelta += new Vector2(0, 216);
+            infectionText = Instantiate(progressionText, panel);
+            infectionText.name = "Selected Infection Status";
+            infectionText.rectTransform.anchoredPosition = new Vector2(12, -381);
+            useCureButton = CreateHudButton(panel, "Use Infection Cure Button", 405, out var cureText);
+            cureText.text = "Use infection cure";
+            panel.sizeDelta += new Vector2(0, 272);
         }
 
         private Button CreateHudButton(RectTransform panel, string name, float top, out Text label, float left = 12, float width = 312)
@@ -138,6 +145,7 @@ namespace TaskForce.Rts
             selection.SelectionChanged += RefreshSelection;
             takeTreatmentButton.onClick.AddListener(TakeTreatment);
             useTreatmentButton.onClick.AddListener(UseTreatment);
+            useCureButton.onClick.AddListener(UseInfectionCure);
             testFlareButton.onClick.AddListener(input.ToggleTestFlarePlacement);
             waveButton.onClick.AddListener(StartRegularDemo);
             extractionButton.onClick.AddListener(StartExtractionDemo);
@@ -157,6 +165,7 @@ namespace TaskForce.Rts
             selection.SelectionChanged -= RefreshSelection;
             takeTreatmentButton.onClick.RemoveListener(TakeTreatment);
             useTreatmentButton.onClick.RemoveListener(UseTreatment);
+            useCureButton.onClick.RemoveListener(UseInfectionCure);
             BindSupplies(null);
             testFlareButton.onClick.RemoveListener(input.ToggleTestFlarePlacement);
             waveButton.onClick.RemoveListener(StartRegularDemo);
@@ -180,11 +189,19 @@ namespace TaskForce.Rts
 
         private void BindSupplies(SquadUnit unit)
         {
-            if (healthSubject != null) healthSubject.HealthChanged -= RefreshSupplies;
+            if (healthSubject != null)
+            {
+                healthSubject.HealthChanged -= RefreshSupplies;
+                healthSubject.InfectionChanged -= RefreshSupplies;
+            }
             if (inventorySubject != null) inventorySubject.Changed -= RefreshSupplies;
             healthSubject = unit != null ? unit.GetComponent<Combatant>() : null;
             inventorySubject = unit != null ? unit.Inventory : null;
-            if (healthSubject != null) healthSubject.HealthChanged += RefreshSupplies;
+            if (healthSubject != null)
+            {
+                healthSubject.HealthChanged += RefreshSupplies;
+                healthSubject.InfectionChanged += RefreshSupplies;
+            }
             if (inventorySubject != null) inventorySubject.Changed += RefreshSupplies;
             RefreshSupplies();
         }
@@ -199,22 +216,31 @@ namespace TaskForce.Rts
             suppliesText.text = hasMember
                 ? $"HP {healthSubject.Health}/{healthSubject.Maximum}  |  Treatment {treatmentCount}/{inventorySubject.Capacity}"
                 : "Select one living member for supplies";
+
+            int cures = hasMember ? inventorySubject.Count(command.InfectionCureId) : 0;
+            useCureButton.interactable = hasMember && command.AcceptsWorldInput && cures > 0 && healthSubject.IsInfected;
+            infectionText.text = hasMember
+                ? $"Infection: {(healthSubject.IsInfected ? "Active" : "None")}  |  Cure {cures}"
+                : "";
         }
 
-        private void TakeTreatment() => ShowSupplyResult(command.TakeNearbyTreatment());
+        private void TakeTreatment() => ShowSupplyResult(command.TakeNearbySupply());
         private void UseTreatment() => ShowSupplyResult(command.UseTreatment());
+        private void UseInfectionCure() => ShowSupplyResult(command.UseInfectionCure());
 
         private void ShowSupplyResult(SupplyActionResult result)
         {
             UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
             statusText.text = result switch
             {
-                SupplyActionResult.Collected => "Treatment collected",
+                SupplyActionResult.Collected => "Supply collected",
+                SupplyActionResult.InfectionCured => "Infection cured",
+                SupplyActionResult.NotInfected => "Member is not infected",
                 SupplyActionResult.Healed => "Treatment used",
                 SupplyActionResult.EmptyCrate => "Nearby supply crate is empty",
                 SupplyActionResult.NoCrateInRange => "No supply crate in reach",
                 SupplyActionResult.InventoryFull => "General inventory is full",
-                SupplyActionResult.NoTreatment => "No treatment in inventory",
+                SupplyActionResult.NoTreatment => "Item unavailable in inventory",
                 SupplyActionResult.HealingUnavailable => "Health is already full",
                 _ => "Select one living member first"
             };

@@ -19,6 +19,10 @@ namespace TaskForce.Rts
         private bool hasRiflemanRange;
 
         internal event System.Action HealthChanged;
+        internal event System.Action InfectionChanged;
+        private InfectionState infection;
+        private bool wasInfected;
+        internal bool IsInfected => Alive && infection.ActiveAt(Time.timeAsDouble);
         internal event System.Action<Combatant, int> Defeated;
         private readonly DefeatReward reward = new();
 
@@ -38,6 +42,8 @@ namespace TaskForce.Rts
             agent = GetComponent<NavMeshAgent>();
             stats = Enemy ? owner.Config.infected : owner.Config.soldier;
             hasRiflemanRange = !Enemy && owner.Config.riflemanRange.AppliesTo(GetComponent<SquadUnit>().DeploymentMember?.RoleId);
+            infection.Clear();
+            wasInfected = false;
             IsProne = false;
             generation++;
             if (Enemy) reward.BeginLife(generation);
@@ -77,6 +83,34 @@ namespace TaskForce.Rts
             nextHoldScan = 0;
         }
 
+        internal bool TryCureInfection()
+        {
+            if (!IsInfected) return false;
+            ClearInfection();
+            return true;
+        }
+
+        internal void ReceiveEnemyHit(int amount)
+        {
+            if (!Alive || Enemy || amount <= 0) return;
+            Damage(amount);
+            if (Alive && infection.TryApply(encounter.InfectionSettings, Time.timeAsDouble, UnityEngine.Random.value))
+            {
+                wasInfected = true;
+                InfectionChanged?.Invoke();
+            }
+        }
+
+        private void OnDisable() => ClearInfection();
+
+        private void ClearInfection()
+        {
+            infection.Clear();
+            if (!wasInfected) return;
+            wasInfected = false;
+            InfectionChanged?.Invoke();
+        }
+
         internal bool TryHeal(int amount)
         {
             if (!Alive || amount <= 0 || Health >= Maximum) return false;
@@ -109,7 +143,12 @@ namespace TaskForce.Rts
 
         private void Update()
         {
-            if (Current == Order.Stop || Current == Order.Move) return;
+            if (wasInfected && encounter.WaveDemo?.Status.Phase != WavePhase.Cleared)
+            {
+                if (!IsInfected) ClearInfection();
+                else Damage(infection.Tick(Time.timeAsDouble));
+            }
+            if (!Alive || Current == Order.Stop || Current == Order.Move) return;
             if (!Enemy)
             {
                 UpdatePlayerAttack();
@@ -147,7 +186,7 @@ namespace TaskForce.Rts
                 if (Time.time >= nextHit)
                 {
                     nextHit = Time.time + stats.interval;
-                    Target.Damage(stats.damage);
+                    Target.ReceiveEnemyHit(stats.damage);
                 }
             }
             else if (Current != Order.Hold && Time.time >= nextPath && agent.isOnNavMesh && !agent.pathPending)

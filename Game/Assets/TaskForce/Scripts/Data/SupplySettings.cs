@@ -8,6 +8,7 @@ namespace TaskForce.Rts
     {
         public string id;
         internal virtual bool IsValid => !string.IsNullOrWhiteSpace(id);
+        internal virtual SupplyActionResult ApplyTo(Combatant actor) => SupplyActionResult.NoTreatment;
     }
 
     [Serializable]
@@ -16,6 +17,16 @@ namespace TaskForce.Rts
         [Min(1)] public int healthRestored = 30;
 
         internal override bool IsValid => base.IsValid && healthRestored > 0;
+
+        internal override SupplyActionResult ApplyTo(Combatant actor) =>
+            actor.TryHeal(healthRestored) ? SupplyActionResult.Healed : SupplyActionResult.HealingUnavailable;
+    }
+
+    [Serializable]
+    public sealed class InfectionCureDefinition : GeneralItemDefinition
+    {
+        internal override SupplyActionResult ApplyTo(Combatant actor) =>
+            actor.TryCureInfection() ? SupplyActionResult.InfectionCured : SupplyActionResult.NotInfected;
     }
 
     [Serializable]
@@ -25,8 +36,11 @@ namespace TaskForce.Rts
         [Min(.01f)] public float pickupDistance = 3.5f;
         public TreatmentDefinition treatment = new() { id = "treatment" };
         public Vector3[] cratePositions = Array.Empty<Vector3>();
+        public InfectionCureDefinition infectionCure = new() { id = "infection-cure" };
+        public Vector3[] cureCratePositions = Array.Empty<Vector3>();
 
         internal bool IsValid => generalSlots > 0 && float.IsFinite(pickupDistance) &&
-            pickupDistance > 0 && treatment != null && treatment.IsValid;
+            pickupDistance > 0 && treatment != null && treatment.IsValid &&
+            infectionCure != null && infectionCure.IsValid && treatment.id != infectionCure.id;
     }
 }
