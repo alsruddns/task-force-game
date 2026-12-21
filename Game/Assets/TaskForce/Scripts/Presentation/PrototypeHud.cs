@@ -12,6 +12,26 @@ namespace TaskForce.Rts
         [SerializeField] private Text statusText;
         [SerializeField] private Button resetCameraButton;
 
+        private Text progressionText;
+        private SquadUnit inspectedUnit;
+
+        private void Awake()
+        {
+            var panel = (RectTransform)selectedText.transform.parent;
+            var label = new GameObject("Selected Unit Progression", typeof(RectTransform), typeof(Text));
+            label.transform.SetParent(panel, false);
+            progressionText = label.GetComponent<Text>();
+            progressionText.font = selectedText.font;
+            progressionText.fontSize = 13;
+            progressionText.color = selectedText.color;
+            progressionText.raycastTarget = false;
+            var rect = progressionText.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
+            rect.anchoredPosition = new Vector2(12, -166);
+            rect.sizeDelta = new Vector2(314, 24);
+            panel.sizeDelta += new Vector2(0, 20);
+        }
+
         private void OnEnable()
         {
             selection.SelectionChanged += RefreshSelection;
@@ -26,6 +46,7 @@ namespace TaskForce.Rts
         private void OnDisable()
         {
             selection.SelectionChanged -= RefreshSelection;
+            Inspect(null);
             command.MoveIssued -= ShowCommand;
             if (resetCameraButton != null)
                 resetCameraButton.onClick.RemoveListener(cameraController.ResetCamera);
@@ -35,6 +56,24 @@ namespace TaskForce.Rts
         {
             if (selectedText != null)
                 selectedText.text = $"Selected  {selection.Selected.Count} / {selection.Units.Count}";
+            Inspect(selection.Selected.Count > 0 ? selection.Selected[0] : null);
+        }
+
+        private void Inspect(SquadUnit unit)
+        {
+            if (inspectedUnit != null && inspectedUnit.Progression != null)
+                inspectedUnit.Progression.Changed -= RefreshProgression;
+            inspectedUnit = unit;
+            if (inspectedUnit != null && inspectedUnit.Progression != null)
+                inspectedUnit.Progression.Changed += RefreshProgression;
+            RefreshProgression();
+        }
+
+        private void RefreshProgression()
+        {
+            var progress = inspectedUnit != null ? inspectedUnit.Progression : null;
+            progressionText.text = progress == null ? "" :
+                $"{inspectedUnit.name}  Lv {progress.Level}  XP {progress.Experience}/{progress.NextLevelExperience}  SP {progress.SkillPoints}  AP {progress.AttributePoints}";
         }
 
         private void ShowCommand(MoveCommandResult result)

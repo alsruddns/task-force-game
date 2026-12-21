@@ -15,6 +15,9 @@ namespace TaskForce.Rts
         public bool Alive => Health > 0 && isActiveAndEnabled;
         public int Requests { get; private set; }
 
+        internal event System.Action<Combatant, int> Defeated;
+        private readonly DefeatReward reward = new();
+
         private Encounter encounter;
         private UnitNavigation navigation;
         private NavMeshAgent agent;
@@ -31,6 +34,7 @@ namespace TaskForce.Rts
             agent = GetComponent<NavMeshAgent>();
             stats = Enemy ? owner.Config.infected : owner.Config.soldier;
             generation++;
+            if (Enemy) reward.BeginLife(generation);
             Health = stats.health;
             nextHit = nextPath = Requests = 0;
             SetOrder(Enemy ? Order.Hunt : Order.Stop);
@@ -64,8 +68,15 @@ namespace TaskForce.Rts
             Halt();
             Target = null;
             gameObject.SetActive(false);
-            if (Enemy) encounter.Recycle(this);
+            if (Enemy)
+            {
+                Defeated?.Invoke(this, generation);
+                encounter.Recycle(this);
+            }
         }
+
+        internal bool TryClaimDefeat(int defeatedGeneration) =>
+            Enemy && Health == 0 && reward.TryClaim(defeatedGeneration);
 
         private bool Visible(Combatant other) =>
             !Physics.Linecast(transform.position + Vector3.up, other.transform.position + Vector3.up, obstacles);

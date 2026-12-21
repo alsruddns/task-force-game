@@ -9,6 +9,8 @@ namespace TaskForce.Rts
         public CombatSettings Config { get; private set; }
         internal readonly List<Combatant> Actors = new();
         private readonly Stack<Combatant> pool = new();
+        private readonly List<SquadUnit> squad = new();
+        private ExperienceSharing experienceSharing;
         private Material skin;
         private Camera view;
 
@@ -33,12 +35,15 @@ namespace TaskForce.Rts
             GUI.color = previous;
         }
 
-        internal void Begin(UnitSelection selection, CombatSettings config)
+        internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression)
         {
             Config = config;
             config.Validate();
+            experienceSharing = new ExperienceSharing(progression.sharingRadius);
             foreach (var unit in selection.Units)
             {
+                unit.Progression = new UnitProgression(progression);
+                squad.Add(unit);
                 var actor = unit.gameObject.AddComponent<Combatant>();
                 actor.Initialize(this, unit.Navigation);
                 Actors.Add(actor);
@@ -92,12 +97,27 @@ namespace TaskForce.Rts
                 var agent = root.AddComponent<NavMeshAgent>();
                 agent.speed = Config.speed;
                 enemy = root.AddComponent<Combatant>();
+                enemy.Defeated += OnEnemyDefeated;
                 Actors.Add(enemy);
             }
             enemy.transform.position = hit.position;
             enemy.gameObject.SetActive(true);
             enemy.Initialize(this, null);
             return enemy;
+        }
+
+        private void OnEnemyDefeated(Combatant enemy, int generation)
+        {
+            if (!enemy.TryClaimDefeat(generation)) return;
+
+            var recipients = new List<UnitProgression>(squad.Count);
+            Vector3 defeatPosition = enemy.transform.position;
+            foreach (var unit in squad)
+            {
+                if (unit != null && experienceSharing.IsEligible(unit.isActiveAndEnabled, unit.transform.position, defeatPosition))
+                    recipients.Add(unit.Progression);
+            }
+            experienceSharing.Distribute(Config.infected.experienceReward, recipients);
         }
 
         internal void Recycle(Combatant enemy) => pool.Push(enemy);

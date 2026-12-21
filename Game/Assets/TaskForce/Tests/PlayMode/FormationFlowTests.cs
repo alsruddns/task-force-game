@@ -89,6 +89,78 @@ namespace TaskForce.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator NearbyLivingMembersShareEachEnemyLifeAndFarMembersReceiveNothing()
+        {
+            yield return SceneManager.LoadSceneAsync("Phase1Rts");
+            yield return null;
+            GameObject.Find("Team Name").GetComponent<InputField>().text = "Growth";
+            FindButton("Add Rifleman (3 max)").onClick.Invoke();
+            FindButton("Add Medic (2 max)").onClick.Invoke();
+            FindButton("Leader 1").onClick.Invoke();
+            FindButton("Start combat").onClick.Invoke();
+            yield return null;
+
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var selection = Object.FindFirstObjectByType<UnitSelection>();
+            var encounter = command.GetComponent<Encounter>();
+            var rifle = selection.Units[0];
+            var medic = selection.Units[1];
+            var origin = rifle.transform.position + Vector3.right * 2;
+            int reward = encounter.Config.infected.experienceReward;
+
+            selection.SelectSingle(rifle, false);
+            var enemy = encounter.Spawn(origin);
+            command.Issue(Order.Attack, enemy);
+            float deadline = Time.realtimeSinceStartup + 6;
+            while (enemy.Alive && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(enemy.Alive, Is.False, "The attack order should defeat the infected.");
+            Assert.That(rifle.Progression.Experience + medic.Progression.Experience, Is.EqualTo(reward));
+            Assert.That(medic.Progression.Experience, Is.Positive, "An ally who did not attack still shares XP.");
+            var hud = GameObject.Find("Selected Unit Progression").GetComponent<Text>();
+            Assert.That(hud.text, Does.Contain(rifle.name).And.Contain($"XP {rifle.Progression.Experience}/"));
+            selection.SelectSingle(medic, false);
+            Assert.That(hud.text, Does.Contain(medic.name).And.Contain($"XP {medic.Progression.Experience}/"));
+
+            int medicXp = medic.Progression.Experience;
+            Assert.That(medic.Navigation.Agent.Warp(new Vector3(27, 0, -20)), Is.True);
+            Assert.That(rifle.Navigation.Agent.Warp(new Vector3(-27, 0, -20)), Is.True);
+            var reused = encounter.Spawn(new Vector3(-25, 0, -20));
+            Assert.That(reused, Is.SameAs(enemy));
+            // Extend weapon range only for this test so an out-of-radius ally can deliver the killing hit.
+            var stats = encounter.Config.soldier;
+            float previousRange = stats.range;
+            int previousDamage = stats.damage;
+            try
+            {
+                stats.range = 60;
+                stats.damage = int.MaxValue;
+                command.Issue(Order.Attack, reused);
+                deadline = Time.realtimeSinceStartup + 3;
+                while (reused.Alive && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                Assert.That(reused.Alive, Is.False, "The distant medic should defeat the pooled enemy.");
+            }
+            finally
+            {
+                stats.range = previousRange;
+                stats.damage = previousDamage;
+            }
+            int rifleXp = rifle.Progression.Experience;
+            Assert.That(rifleXp, Is.EqualTo(reward - medicXp + reward));
+            Assert.That(medic.Progression.Experience, Is.EqualTo(medicXp));
+            reused.Damage(int.MaxValue);
+            Assert.That(rifle.Progression.Experience, Is.EqualTo(rifleXp));
+
+            rifle.GetComponent<Combatant>().Damage(int.MaxValue);
+            var unclaimed = encounter.Spawn(new Vector3(-25, 0, -20));
+            Assert.That(unclaimed, Is.SameAs(enemy));
+            unclaimed.Damage(int.MaxValue);
+            Assert.That(rifle.Progression.Experience, Is.EqualTo(rifleXp));
+            Assert.That(medic.Progression.Experience, Is.EqualTo(medicXp));
+        }
+
         private static Button FindButton(string name) => GameObject.Find(name).GetComponent<Button>();
     }
 }

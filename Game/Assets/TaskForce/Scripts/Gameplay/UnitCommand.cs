@@ -90,7 +90,7 @@ namespace TaskForce.Rts
             }
             deploymentFrame = Time.frameCount;
             encounterStarted = true;
-            gameObject.AddComponent<Encounter>().Begin(selection, settings.combat);
+            gameObject.AddComponent<Encounter>().Begin(selection, settings.combat, settings.progression);
         }
 
         public void Issue(Order order, Combatant target = null)

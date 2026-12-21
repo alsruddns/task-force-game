@@ -66,6 +66,7 @@ namespace TaskForce.Rts
 
         public CombatSettings combat = new();
         public FormationSettings formation = new();
+        public ProgressionSettings progression = new();
         public CameraConfiguration CameraSettings => cameraSettings;
         public SelectionConfiguration SelectionSettings => selectionSettings;
         public MovementConfiguration MovementSettings => movementSettings;

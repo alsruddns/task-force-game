@@ -11,11 +11,12 @@ namespace TaskForce.Rts
         {
             public string id;
             public int health, damage;
+            [Min(0)] public int experienceReward;
             public float range, interval;
 
             public void Validate()
             {
-                if (string.IsNullOrWhiteSpace(id) || health <= 0 || damage <= 0 || !(range > 0 && interval > 0))
+                if (string.IsNullOrWhiteSpace(id) || health <= 0 || damage <= 0 || experienceReward < 0 || !(range > 0 && interval > 0))
                     throw new InvalidOperationException("Invalid combat stats");
             }
         }

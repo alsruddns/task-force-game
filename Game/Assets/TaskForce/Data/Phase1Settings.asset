@@ -46,6 +46,7 @@ MonoBehaviour:
       interval: 0.6
     infected:
       id: infected.lv1
+      experienceReward: 24
       health: 48
       damage: 5
       range: 1.6
@@ -69,3 +70,15 @@ MonoBehaviour:
       label: Medic
       baseRank: 0
       limit: 2
+  progression:
+    sharingRadius: 50
+    steps:
+    - requiredXp: 40
+      skillPoints: 1
+      attributePoints: 2
+    - requiredXp: 65
+      skillPoints: 1
+      attributePoints: 2
+    - requiredXp: 90
+      skillPoints: 1
+      attributePoints: 2
