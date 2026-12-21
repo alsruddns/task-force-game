@@ -7,6 +7,8 @@ namespace TaskForce.Rts
     public sealed class SurvivalSettings
     {
         [Min(.01f)] public float finalAfterSeconds = 3000;
+        [Min(.01f)] public float regularIntervalSeconds = 300;
+        [Min(1)] public int miniBossHealth = 144;
         [Min(.01f)] public float demoFinalAfterSeconds = 20;
         [Min(2)] public int finalEnemiesPerPoint = 2;
         [Min(.01f)] public float boardingRadius = 4;

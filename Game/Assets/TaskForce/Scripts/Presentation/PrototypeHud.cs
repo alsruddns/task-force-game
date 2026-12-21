@@ -20,6 +20,7 @@ namespace TaskForce.Rts
         private Text waveText;
         private Button extractionButton;
         private Text extractionText;
+        private Button survivalButton;
         private Text suppliesText;
         private Button takeTreatmentButton;
         private Button useTreatmentButton;
@@ -67,7 +68,9 @@ namespace TaskForce.Rts
             infectionText.rectTransform.anchoredPosition = new Vector2(12, -381);
             useCureButton = CreateHudButton(panel, "Use Infection Cure Button", 405, out var cureText);
             cureText.text = "Use infection cure";
-            panel.sizeDelta += new Vector2(0, 272);
+            survivalButton = CreateHudButton(panel, "Survival Preset Button", 441, out var survivalText);
+            survivalText.text = "Start 50-minute survival";
+            panel.sizeDelta += new Vector2(0, 308);
         }
 
         private Button CreateHudButton(RectTransform panel, string name, float top, out Text label, float left = 12, float width = 312)
@@ -91,14 +94,16 @@ namespace TaskForce.Rts
         private void RefreshFlareButton(bool placing) =>
             testFlareText.text = placing ? "Click ground to place test flare" : "Place test flare";
 
-        private void StartRegularDemo() => StartWaveDemo(extraction: false);
+        private void StartRegularDemo() => StartWave(command.StartWaveDemo());
 
-        private void StartExtractionDemo() => StartWaveDemo(extraction: true);
+        private void StartExtractionDemo() => StartWave(command.StartSurvival(useDemoTime: true));
 
-        private void StartWaveDemo(bool extraction)
+        private void StartSurvivalPreset() => StartWave(command.StartSurvival());
+
+        private void StartWave(bool started)
         {
-            if (command.ActiveEncounter?.WaveDemo != null) return;
-            if (!(extraction ? command.StartSurvival(useDemoTime: true) : command.StartWaveDemo()))
+            if (!started && command.ActiveEncounter?.WaveDemo != null) return;
+            if (!started)
             {
                 statusText.text = "Wave demo settings are unavailable.";
                 return;
@@ -115,6 +120,7 @@ namespace TaskForce.Rts
 
             waveButton.interactable = false;
             extractionButton.interactable = false;
+            survivalButton.gameObject.SetActive(false);
             observedWave.StatusChanged += RefreshWaveStatus;
             RefreshWaveStatus(observedWave.Status);
         }
@@ -123,10 +129,13 @@ namespace TaskForce.Rts
         {
             if (snapshot.Phase == WavePhase.Regular)
             {
-                string warning = snapshot.Number > 0 && snapshot.LastSpawned < snapshot.RequestedPoints
-                    ? $" ({snapshot.LastSpawned}/{snapshot.RequestedPoints} spawned)" : "";
+                int regularSpawned = snapshot.LastSpawned - (snapshot.SpawnedMiniBoss ? 1 : 0);
+                string warning = snapshot.Number > 0 && regularSpawned < snapshot.RequestedPoints
+                    ? $" ({regularSpawned}/{snapshot.RequestedPoints} spawned)" : "";
                 waveText.text = $"Wave {snapshot.Number} | Next {snapshot.SecondsUntilNext}s | Left {snapshot.RemainingEnemies}{warning}";
-                extractionText.text = snapshot.SecondsUntilFinal is int seconds ? $"Final wave in {seconds}s" : "";
+                extractionText.text = snapshot.SecondsUntilFinal is int seconds
+                    ? observedWave.FullSurvival ? $"Survive | Final wave in {seconds / 60}:{seconds % 60:00}" : $"Final wave in {seconds}s"
+                    : "";
                 return;
             }
 
@@ -149,6 +158,7 @@ namespace TaskForce.Rts
             testFlareButton.onClick.AddListener(input.ToggleTestFlarePlacement);
             waveButton.onClick.AddListener(StartRegularDemo);
             extractionButton.onClick.AddListener(StartExtractionDemo);
+            survivalButton.onClick.AddListener(StartSurvivalPreset);
             BindWave(command.ActiveEncounter?.WaveDemo);
             input.TestFlarePlacementChanged += RefreshFlareButton;
             command.MoveIssued += ShowCommand;
@@ -170,6 +180,7 @@ namespace TaskForce.Rts
             testFlareButton.onClick.RemoveListener(input.ToggleTestFlarePlacement);
             waveButton.onClick.RemoveListener(StartRegularDemo);
             extractionButton.onClick.RemoveListener(StartExtractionDemo);
+            survivalButton.onClick.RemoveListener(StartSurvivalPreset);
             BindWave(null);
             input.TestFlarePlacementChanged -= RefreshFlareButton;
             Inspect(null);

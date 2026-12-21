@@ -7,7 +7,9 @@ namespace TaskForce.Rts
 
     public sealed class Combatant : MonoBehaviour
     {
-        public int Maximum => stats.health;
+        public int Maximum => miniBossHealth > 0 ? miniBossHealth : stats.health;
+        public bool IsMiniBoss => miniBossHealth > 0;
+        private int miniBossHealth;
         public int Health { get; private set; }
         public Combatant Target { get; private set; }
         public Order Current { get; private set; }
@@ -34,7 +36,7 @@ namespace TaskForce.Rts
         private int generation, targetGeneration;
         private int obstacles;
 
-        internal void Initialize(Encounter owner, UnitNavigation movement)
+        internal void Initialize(Encounter owner, UnitNavigation movement, int bossHealth = 0)
         {
             encounter = owner;
             obstacles = LayerMask.GetMask("Obstacle");
@@ -47,7 +49,8 @@ namespace TaskForce.Rts
             IsProne = false;
             generation++;
             if (Enemy) reward.BeginLife(generation);
-            Health = stats.health;
+            miniBossHealth = Enemy ? bossHealth : 0;
+            Health = Maximum;
             nextHit = nextPath = Requests = 0;
             SetOrder(Enemy ? Order.Hunt : Order.Stop);
         }

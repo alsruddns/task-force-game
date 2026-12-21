@@ -103,6 +103,8 @@ MonoBehaviour:
     - {x: -6, y: 0, z: -9}
   survival:
     finalAfterSeconds: 3000
+    regularIntervalSeconds: 300
+    miniBossHealth: 144
     demoFinalAfterSeconds: 20
     finalEnemiesPerPoint: 2
     boardingRadius: 4

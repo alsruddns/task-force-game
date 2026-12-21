@@ -15,10 +15,11 @@ namespace TaskForce.Rts
         internal int RemainingEnemies { get; }
         internal int RequestedPoints { get; }
         internal int LastSpawned { get; }
+        internal bool SpawnedMiniBoss { get; }
         internal ExtractionProgress Boarding { get; }
 
         internal WaveStatus(WavePhase phase, int number, int secondsUntilNext, int? secondsUntilFinal,
-            int remainingEnemies, int requestedPoints, int lastSpawned, ExtractionProgress boarding)
+            int remainingEnemies, int requestedPoints, int lastSpawned, ExtractionProgress boarding, bool spawnedMiniBoss)
         {
             Phase = phase;
             Number = number;
@@ -27,6 +28,7 @@ namespace TaskForce.Rts
             RemainingEnemies = remainingEnemies;
             RequestedPoints = requestedPoints;
             LastSpawned = lastSpawned;
+            SpawnedMiniBoss = spawnedMiniBoss;
             Boarding = boarding;
         }
 
@@ -34,6 +36,7 @@ namespace TaskForce.Rts
             Phase == other.Phase && Number == other.Number && SecondsUntilNext == other.SecondsUntilNext &&
             SecondsUntilFinal == other.SecondsUntilFinal && RemainingEnemies == other.RemainingEnemies &&
             RequestedPoints == other.RequestedPoints && LastSpawned == other.LastSpawned &&
+            SpawnedMiniBoss == other.SpawnedMiniBoss &&
             Boarding.Boarded == other.Boarding.Boarded && Boarding.Required == other.Boarding.Required;
     }
 
@@ -43,6 +46,8 @@ namespace TaskForce.Rts
         private readonly WaveSettings settings;
         private readonly SurvivalSettings survival;
         private readonly double finalAt;
+        internal bool FullSurvival { get; }
+        private bool spawnedMiniBoss;
         private readonly WaveSchedule schedule;
         private readonly System.Random random = new();
         private readonly HashSet<Vector3> uniquePoints = new();
@@ -59,13 +64,14 @@ namespace TaskForce.Rts
         internal event Action<WaveStatus> StatusChanged;
 
         internal WaveSession(Encounter encounter, WaveSettings settings, double now,
-            SurvivalSettings survival = null, float finalSeconds = 0)
+            SurvivalSettings survival = null, float finalSeconds = 0, bool fullSurvival = false)
         {
             this.encounter = encounter;
             this.settings = settings;
             this.survival = survival;
             finalAt = survival == null ? double.PositiveInfinity : now + finalSeconds;
-            schedule = new WaveSchedule(now, settings.intervalSeconds);
+            FullSurvival = fullSurvival;
+            schedule = new WaveSchedule(now, fullSurvival ? survival.regularIntervalSeconds : settings.intervalSeconds);
             requestedPoints = settings.pointsPerWave;
             Update(now);
         }
@@ -115,7 +121,7 @@ namespace TaskForce.Rts
             var next = new WaveStatus(phase, schedule.Number + (regular ? 0 : 1),
                 regular ? ToDisplaySeconds(schedule.SecondsUntilNext(now)) : 0,
                 regular && survival != null ? ToDisplaySeconds(finalAt - now) : null,
-                livingWaveEnemies.Count, requestedPoints, lastSpawned, boarding);
+                livingWaveEnemies.Count, requestedPoints, lastSpawned, boarding, spawnedMiniBoss);
             if (Status.Matches(next)) return;
 
             Status = next;
@@ -145,6 +151,7 @@ namespace TaskForce.Rts
             int count = Math.Min(requestedPoints, eligiblePoints.Count);
             int enemiesPerPoint = final ? survival.finalEnemiesPerPoint : 1;
             lastSpawned = 0;
+            spawnedMiniBoss = false;
             for (int index = 0; index < count; index++)
             {
                 if (!final)
@@ -159,6 +166,14 @@ namespace TaskForce.Rts
                     livingWaveEnemies.Add(encounter.SpawnResolved(point));
                     lastSpawned++;
                 }
+            }
+
+            if (!final && FullSurvival && count > 0)
+            {
+                var point = eligiblePoints[random.Next(count)];
+                livingWaveEnemies.Add(encounter.SpawnResolved(point, survival.miniBossHealth));
+                lastSpawned++;
+                spawnedMiniBoss = true;
             }
         }
     }

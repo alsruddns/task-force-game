@@ -21,7 +21,11 @@ namespace TaskForce.Rts
             if (WaveDemo != null || settings == null || !settings.IsValid) return false;
             float finalSeconds = survival == null ? 0 : useDemoTime ? survival.demoFinalAfterSeconds : survival.finalAfterSeconds;
             if (survival != null && !survival.IsValid(finalSeconds)) return false;
-            WaveDemo = new WaveSession(this, settings, Time.timeAsDouble, survival, finalSeconds);
+            bool fullSurvival = survival != null && !useDemoTime;
+            if (fullSurvival && (!float.IsFinite(survival.regularIntervalSeconds) ||
+                survival.regularIntervalSeconds <= 0 || survival.miniBossHealth <= 0))
+                return false;
+            WaveDemo = new WaveSession(this, settings, Time.timeAsDouble, survival, finalSeconds, fullSurvival);
             return true;
         }
 
@@ -91,8 +95,10 @@ namespace TaskForce.Rts
                 GUI.color = Color.black;
                 GUI.DrawTexture(bar, Texture2D.whiteTexture);
                 bar.width *= (float)actor.Health / actor.Maximum;
-                GUI.color = actor.Enemy ? Color.red : Color.green;
+                GUI.color = actor.IsMiniBoss ? new Color(1f, .74f, .18f) : actor.Enemy ? Color.red : Color.green;
                 GUI.DrawTexture(bar, Texture2D.whiteTexture);
+                if (actor.IsMiniBoss)
+                    GUI.Label(new Rect(p.x - 27, Screen.height - p.y - 23, 78, 22), "Mini-boss");
             }
             GUI.color = previous;
             if (squadVision != null) FlareMarkers.Draw(view, FlareVision, Time.timeAsDouble);
@@ -213,7 +219,7 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal Combatant SpawnResolved(Vector3 point)
+        internal Combatant SpawnResolved(Vector3 point, int miniBossHealth = 0)
         {
             Combatant enemy;
             if (!pool.TryPop(out enemy))
@@ -233,7 +239,7 @@ namespace TaskForce.Rts
             }
             enemy.transform.position = point;
             enemy.gameObject.SetActive(true);
-            enemy.Initialize(this, null);
+            enemy.Initialize(this, null, miniBossHealth);
             return enemy;
         }
 
