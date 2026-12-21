@@ -1,0 +1,47 @@
+# Unity project-local generated directories
+/Game/[Ll]ibrary/
+/Game/[Tt]emp/
+/Game/[Oo]bj/
+/Game/[Ll]ogs/
+/Game/[Uu]ser[Ss]ettings/
+/Game/[Bb]uild/
+/Game/[Bb]uilds/
+/Game/[Mm]emoryCaptures/
+/Game/[Rr]ecordings/
+/Game/[Tt]estResults/
+
+# Local IDE files and generated solutions
+.vs/
+.idea/
+.vscode/
+*.csproj
+*.sln
+*.slnx
+*.user
+*.suo
+*.userprefs
+*.DotSettings.user
+
+# Local artifacts, crash reports, and captures
+/Builds/
+/TestResults/
+/Profiling/
+sysinfo.txt
+*.log
+*.dmp
+*.unitypackage
+
+# Credentials, local Unity licenses, and OS files
+.env
+.env.*
+*.pfx
+*.p12
+*.key
+*.ulf
+*.alf
+*.jks
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Unity .meta files, package manifests and ProjectSettings are versioned.
