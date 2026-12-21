@@ -13,14 +13,19 @@ MonoBehaviour:
   m_Name: Phase1Settings
   m_EditorClassIdentifier: TaskForce.Rts::TaskForce.Rts.RtsPrototypeSettings
   cameraSettings:
-    pitch: 55
+    pitch: 60
+    minPitch: 50
+    maxPitch: 90
+    tiltStep: 5
+    tiltSpeed: 100
     yaw: 35
     distance: 48
     panSpeed: 15
     zoomStep: 2
     minZoom: 10
-    maxZoom: 25
-    initialZoom: 19
+    maxZoom: 32
+    zoomSpeed: 28
+    initialZoom: 24
     initialFocus: {x: 0, y: -2}
     minFocus: {x: -23, y: -19}
     maxFocus: {x: 23, y: 19}

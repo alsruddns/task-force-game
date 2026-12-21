@@ -9,25 +9,34 @@ namespace TaskForce.Rts
         [Serializable]
         public sealed class CameraConfiguration
         {
-            [Range(15f, 80f)] public float pitch = 55f;
+            [Range(15f, 90f)] public float pitch = 60f;
+            [Range(15f, 90f)] public float minPitch = 50f;
+            [Range(15f, 90f)] public float maxPitch = 90f;
+            [Min(0.1f)] public float tiltStep = 5f;
+            [Min(0.1f)] public float tiltSpeed = 100f;
             public float yaw = 35f;
             [Min(1f)] public float distance = 48f;
             [Min(0.1f)] public float panSpeed = 15f;
             [Min(0.1f)] public float zoomStep = 2f;
             [Min(1f)] public float minZoom = 10f;
-            [Min(1f)] public float maxZoom = 25f;
-            public float initialZoom = 19f;
+            [Min(1f)] public float maxZoom = 32f;
+            [Min(0.1f)] public float zoomSpeed = 28f;
+            public float initialZoom = 24f;
             public Vector2 initialFocus = new(0f, -2f);
             public Vector2 minFocus = new(-23f, -19f);
             public Vector2 maxFocus = new(23f, 19f);
 
             public void Validate()
             {
-                if (pitch < 15f || pitch > 80f || distance <= 0f || panSpeed <= 0f || zoomStep <= 0f ||
-                    minZoom <= 0f || maxZoom < minZoom || initialZoom < minZoom || initialZoom > maxZoom ||
+                if (!(minPitch >= 15f && maxPitch <= 90f && pitch >= minPitch && pitch <= maxPitch) ||
+                    !IsPositiveFinite(tiltStep) || !IsPositiveFinite(tiltSpeed) || !IsPositiveFinite(zoomSpeed) ||
+                    !IsPositiveFinite(distance) || !IsPositiveFinite(panSpeed) || !IsPositiveFinite(zoomStep) ||
+                    !(minZoom > 0f && initialZoom >= minZoom && initialZoom <= maxZoom && float.IsFinite(maxZoom)) ||
                     minFocus.x > maxFocus.x || minFocus.y > maxFocus.y)
                     throw new InvalidOperationException("Invalid RTS camera configuration.");
             }
+
+            private static bool IsPositiveFinite(float value) => value > 0f && float.IsFinite(value);
         }
 
         [Serializable]

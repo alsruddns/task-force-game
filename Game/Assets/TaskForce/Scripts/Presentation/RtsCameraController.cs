@@ -10,7 +10,10 @@ namespace TaskForce.Rts
         public Camera ViewCamera => viewCamera;
         public Vector2 Focus { get; private set; }
         public float ZoomSize => viewCamera.orthographicSize;
+        public float Pitch { get; private set; }
 
+        private float targetPitch;
+        private float targetZoom;
         private RtsPrototypeSettings.CameraConfiguration Configuration => settings.CameraSettings;
 
         private void Awake()
@@ -22,8 +25,10 @@ namespace TaskForce.Rts
         public void ResetCamera()
         {
             Focus = ClampFocus(Configuration.initialFocus);
+            Pitch = targetPitch = Configuration.pitch;
+            targetZoom = Configuration.initialZoom;
             viewCamera.orthographic = true;
-            viewCamera.orthographicSize = Configuration.initialZoom;
+            viewCamera.orthographicSize = targetZoom;
             ApplyPose();
         }
 
@@ -39,15 +44,30 @@ namespace TaskForce.Rts
             ApplyPose();
         }
 
-        public void Zoom(float wheelDelta)
+        public void Tilt(float wheelDelta)
         {
-            if (Mathf.Approximately(wheelDelta, 0f))
-                return;
+            if (Mathf.Approximately(wheelDelta, 0f)) return;
+            targetPitch = Mathf.Clamp(targetPitch + Mathf.Sign(wheelDelta) * Configuration.tiltStep,
+                Configuration.minPitch, Configuration.maxPitch);
+        }
 
-            viewCamera.orthographicSize = Mathf.Clamp(
-                viewCamera.orthographicSize - Mathf.Sign(wheelDelta) * Configuration.zoomStep,
-                Configuration.minZoom,
-                Configuration.maxZoom);
+        public void Zoom(int direction)
+        {
+            targetZoom = Mathf.Clamp(targetZoom - direction * Configuration.zoomStep,
+                Configuration.minZoom, Configuration.maxZoom);
+        }
+
+        private void LateUpdate()
+        {
+            float deltaTime = Time.unscaledDeltaTime;
+            if (Pitch != targetPitch)
+            {
+                Pitch = Mathf.MoveTowards(Pitch, targetPitch, Configuration.tiltSpeed * deltaTime);
+                ApplyPose();
+            }
+
+            if (ZoomSize != targetZoom)
+                viewCamera.orthographicSize = Mathf.MoveTowards(ZoomSize, targetZoom, Configuration.zoomSpeed * deltaTime);
         }
 
         private Vector2 ClampFocus(Vector2 value)
@@ -59,7 +79,8 @@ namespace TaskForce.Rts
 
         private void ApplyPose()
         {
-            Quaternion rotation = Quaternion.Euler(Configuration.pitch, Configuration.yaw, 0f);
+            Quaternion rotation = Quaternion.Euler(0f, Configuration.yaw, 0f) *
+                Quaternion.AngleAxis(Pitch, Vector3.right);
             Vector3 target = new(Focus.x, 0f, Focus.y);
             viewCamera.transform.SetPositionAndRotation(
                 target - rotation * Vector3.forward * Configuration.distance, rotation);

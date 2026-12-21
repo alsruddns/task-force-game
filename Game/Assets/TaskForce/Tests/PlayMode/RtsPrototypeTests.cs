@@ -222,7 +222,7 @@ namespace TaskForce.Tests.PlayMode
             selection.SelectSingle(unit, false);
             float walkSpeed = movement.Agent.speed;
 
-            yield return PressMovementKey(Key.T);
+            yield return PressKey(Key.T);
             yield return new WaitForSeconds(.15f);
             Assert.That(movement.SprintRequested, Is.True);
             Assert.That(movement.SprintPercent, Is.EqualTo(100));
@@ -266,11 +266,11 @@ namespace TaskForce.Tests.PlayMode
             selection.SelectSingle(first, false);
             var eventSystem = UnityEngine.EventSystems.EventSystem.current;
             eventSystem.SetSelectedGameObject(GameObject.Find("Reset Camera"));
-            yield return PressMovementKey(Key.T);
+            yield return PressKey(Key.T);
             Assert.That(first.Navigation.SprintRequested, Is.False);
             eventSystem.SetSelectedGameObject(null);
 
-            yield return PressMovementKey(Key.T);
+            yield return PressKey(Key.T);
             Assert.That(hud.text, Does.Contain("Sprint ready"));
             selection.SelectSingle(second, false);
             yield return null;
@@ -278,18 +278,18 @@ namespace TaskForce.Tests.PlayMode
             Assert.That(second.Navigation.SprintRequested, Is.False);
 
             selection.SelectSingle(first, true);
-            yield return PressMovementKey(Key.T);
+            yield return PressKey(Key.T);
             Assert.That(first.Navigation.SprintRequested, Is.False);
             Assert.That(second.Navigation.SprintRequested, Is.True);
             Assert.That(hud.text, Is.Empty);
 
             selection.SelectSingle(first, false);
-            yield return PressMovementKey(Key.T);
+            yield return PressKey(Key.T);
             yield return PressProne();
             Assert.That(rifleman.IsProne, Is.True);
             Assert.That(rifleman.AttackRange, Is.EqualTo(30));
             Assert.That(first.Navigation.SprintRequested, Is.False);
-            yield return PressMovementKey(Key.T);
+            yield return PressKey(Key.T);
             Assert.That(first.Navigation.SprintRequested, Is.False);
 
             rifleman.Damage(int.MaxValue);
@@ -555,9 +555,9 @@ namespace TaskForce.Tests.PlayMode
             yield return null;
         }
 
-        private IEnumerator PressProne() => PressMovementKey(Key.C);
+        private IEnumerator PressProne() => PressKey(Key.C);
 
-        private IEnumerator PressMovementKey(Key key)
+        private IEnumerator PressKey(Key key)
         {
             InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));
             yield return null;
@@ -583,38 +583,143 @@ namespace TaskForce.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator CameraRespondsToKeyboardAndWheelAndClampsBounds()
+        public IEnumerator CameraWheelAndZoomKeysAreIndependentAndClamp()
         {
-            Vector2 start = cameraController.Focus;
-            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.UpArrow));
-            for (int i = 0; i < 5; i++)
-                yield return null;
-            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
-            yield return null;
-            Assert.That(Vector2.Distance(start, cameraController.Focus), Is.GreaterThan(0.001f));
-
             float initialZoom = cameraController.ZoomSize;
+            float initialPitch = cameraController.Pitch;
             Vector2 center = new(Screen.width * 0.5f, Screen.height * 0.5f);
-            InputSystem.QueueStateEvent(mouse, new MouseState { position = center, scroll = new Vector2(0f, 120f) });
-            yield return null;
-            yield return null;
-            Assert.That(cameraController.ZoomSize, Is.LessThan(initialZoom));
+            yield return ScrollCamera(center, 120f);
+            yield return new WaitForSecondsRealtime(.15f);
+            float tilted = cameraController.Pitch;
+            Assert.That(tilted, Is.GreaterThan(initialPitch));
+            Assert.That(cameraController.ZoomSize, Is.EqualTo(initialZoom));
 
-            cameraController.Pan(Vector2.one, 100f);
-            Vector2 bounded = cameraController.Focus;
-            cameraController.Pan(Vector2.one, 100f);
-            Assert.That(cameraController.Focus, Is.EqualTo(bounded));
+            yield return PressKey(Key.Equals);
+            yield return new WaitForSecondsRealtime(.15f);
+            Assert.That(cameraController.ZoomSize, Is.LessThan(initialZoom));
+            Assert.That(cameraController.Pitch, Is.EqualTo(tilted));
+            yield return PressKey(Key.Minus);
+            yield return new WaitForSecondsRealtime(.15f);
+            Assert.That(cameraController.ZoomSize, Is.EqualTo(initialZoom));
+            yield return PressKey(Key.NumpadPlus);
+            yield return new WaitForSecondsRealtime(.15f);
+            Assert.That(cameraController.ZoomSize, Is.LessThan(initialZoom));
+            yield return PressKey(Key.NumpadMinus);
+            yield return new WaitForSecondsRealtime(.15f);
+            Assert.That(cameraController.ZoomSize, Is.EqualTo(initialZoom));
+            Assert.That(cameraController.Pitch, Is.EqualTo(tilted));
+
             for (int i = 0; i < 40; i++)
-                cameraController.Zoom(120);
-            float minimum = cameraController.ZoomSize;
-            cameraController.Zoom(120);
-            Assert.That(cameraController.ZoomSize, Is.EqualTo(minimum));
+            {
+                cameraController.Tilt(120);
+                cameraController.Zoom(1);
+            }
+            yield return new WaitForSecondsRealtime(.7f);
+            Assert.That(cameraController.Pitch, Is.EqualTo(90));
+            Assert.That(cameraController.ZoomSize, Is.EqualTo(10));
             for (int i = 0; i < 40; i++)
-                cameraController.Zoom(-120);
-            float maximum = cameraController.ZoomSize;
-            cameraController.Zoom(-120);
-            Assert.That(cameraController.ZoomSize, Is.EqualTo(maximum));
-            Assert.That(maximum, Is.GreaterThan(minimum));
+            {
+                cameraController.Tilt(-120);
+                cameraController.Zoom(-1);
+            }
+            yield return new WaitForSecondsRealtime(.95f);
+            Assert.That(cameraController.Pitch, Is.EqualTo(50));
+            Assert.That(cameraController.ZoomSize, Is.EqualTo(32));
+            cameraController.ResetCamera();
+            Assert.That(cameraController.Pitch, Is.EqualTo(initialPitch));
+            Assert.That(cameraController.ZoomSize, Is.EqualTo(initialZoom));
+        }
+
+        [UnityTest]
+        public IEnumerator CameraInputRespectsUiHoverAndTextFocus()
+        {
+            float pitch = cameraController.Pitch;
+            float zoom = cameraController.ZoomSize;
+            Vector2 focus = cameraController.Focus;
+            var reset = GameObject.Find("Reset Camera").transform;
+            Vector2 ui = RectTransformUtility.WorldToScreenPoint(null, reset.position);
+            yield return ScrollCamera(ui, 120f);
+            yield return PressKey(Key.Equals);
+            yield return new WaitForSecondsRealtime(.15f);
+            Assert.That(cameraController.Pitch, Is.EqualTo(pitch));
+            Assert.That(cameraController.ZoomSize, Is.EqualTo(zoom));
+
+            var textEntry = new GameObject("Camera test text entry", typeof(RectTransform), typeof(InputField));
+            textEntry.transform.SetParent(reset.parent, false);
+            var field = textEntry.GetComponent<InputField>();
+            field.navigation = new Navigation { mode = Navigation.Mode.None };
+            var text = new GameObject("Text", typeof(RectTransform), typeof(Text));
+            text.transform.SetParent(textEntry.transform, false);
+            field.textComponent = text.GetComponent<Text>();
+            field.textComponent.font = reset.GetComponentInChildren<Text>().font;
+            var eventSystem = UnityEngine.EventSystems.EventSystem.current;
+            eventSystem.SetSelectedGameObject(textEntry);
+            field.ActivateInputField();
+            yield return null;
+            yield return null;
+            Assert.That(field.isFocused, Is.True);
+            Vector2 center = new(Screen.width * .5f, Screen.height * .5f);
+            yield return ScrollCamera(center, 120f);
+            yield return PressKey(Key.NumpadMinus);
+            yield return PressKey(Key.UpArrow);
+            yield return new WaitForSecondsRealtime(.15f);
+            Assert.That(cameraController.Pitch, Is.EqualTo(pitch));
+            Assert.That(cameraController.ZoomSize, Is.EqualTo(zoom));
+            Assert.That(cameraController.Focus, Is.EqualTo(focus));
+            eventSystem.SetSelectedGameObject(null);
+            Object.Destroy(textEntry);
+        }
+
+        [UnityTest]
+        public IEnumerator TopDownKeepsArrowPanClickDragAndMoveUsable()
+        {
+            for (int i = 0; i < 20; i++) cameraController.Tilt(120);
+            yield return new WaitForSecondsRealtime(.45f);
+            Assert.That(cameraController.Pitch, Is.EqualTo(90));
+            Assert.That(Vector3.Dot(view.transform.forward, Vector3.down), Is.EqualTo(1).Within(.0001f));
+
+            Vector2 focus = cameraController.Focus;
+            yield return PressKey(Key.UpArrow);
+            Assert.That(Vector2.Distance(focus, cameraController.Focus), Is.GreaterThan(.001f));
+            cameraController.Pan(Vector2.one, 100f);
+            Vector2 boundary = cameraController.Focus;
+            cameraController.Pan(Vector2.one, 100f);
+            Assert.That(cameraController.Focus, Is.EqualTo(boundary));
+            cameraController.ResetCamera();
+            for (int i = 0; i < 20; i++) cameraController.Tilt(120);
+            yield return new WaitForSecondsRealtime(.45f);
+
+            var first = selection.Units[0];
+            yield return Click(view.WorldToScreenPoint(first.SelectionPoint), MouseButton.Left);
+            Assert.That(selection.Selected, Has.Count.EqualTo(1));
+            Assert.That(selection.Selected[0], Is.SameAs(first));
+
+            Vector2 min = new(float.MaxValue, float.MaxValue);
+            Vector2 max = new(float.MinValue, float.MinValue);
+            foreach (var unit in selection.Units)
+            {
+                Vector2 point = view.WorldToScreenPoint(unit.SelectionPoint);
+                min = Vector2.Min(min, point);
+                max = Vector2.Max(max, point);
+            }
+            yield return SetMouse(min - Vector2.one * 8f, MouseButton.Left);
+            yield return SetMouse(max + Vector2.one * 8f, MouseButton.Left);
+            yield return SetMouse(max + Vector2.one * 8f);
+            Assert.That(selection.Selected, Has.Count.EqualTo(4));
+
+            yield return Click(view.WorldToScreenPoint(new Vector3(12f, 0f, 0f)), MouseButton.Right);
+            Assert.That(command.LastResult.MovedCount, Is.EqualTo(4));
+        }
+
+        private IEnumerator ScrollCamera(Vector2 pointerPosition, float delta)
+        {
+            InputSystem.QueueStateEvent(mouse, new MouseState
+            {
+                position = pointerPosition,
+                scroll = new Vector2(0f, delta)
+            });
+            yield return null;
+            yield return SetMouse(pointerPosition);
         }
 
         [UnityTest]

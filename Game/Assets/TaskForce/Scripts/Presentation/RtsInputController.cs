@@ -21,7 +21,9 @@ namespace TaskForce.Rts
         private readonly List<RaycastResult> uiHits = new();
         private InputActionAsset activeActions;
         private InputAction pan;
-        private InputAction zoom;
+        private InputAction tilt;
+        private InputAction zoomIn;
+        private InputAction zoomOut;
         private InputAction pointer;
         private InputAction select;
         private InputAction moveOrder;
@@ -55,7 +57,9 @@ namespace TaskForce.Rts
             activeActions = Instantiate(inputActions);
             InputActionMap map = activeActions.FindActionMap("RTS", true);
             pan = map.FindAction("Pan", true);
-            zoom = map.FindAction("Zoom", true);
+            tilt = map.FindAction("Tilt", true);
+            zoomIn = map.FindAction("ZoomIn", true);
+            zoomOut = map.FindAction("ZoomOut", true);
             pointer = map.FindAction("Pointer", true);
             select = map.FindAction("Select", true);
             moveOrder = map.FindAction("MoveOrder", true);
@@ -85,14 +89,16 @@ namespace TaskForce.Rts
         {
             if (!command.AcceptsWorldInput) return;
             Vector2 position = pointer.ReadValue<Vector2>();
-            cameraController.Pan(pan.ReadValue<Vector2>(), Time.unscaledDeltaTime);
-            float scroll = zoom.ReadValue<float>();
-            if (!Mathf.Approximately(scroll, 0f) && !IsOverUi(position))
-                cameraController.Zoom(scroll);
+            var focus = EventSystem.current?.currentSelectedGameObject?.GetComponentInParent<Selectable>();
+            if (focus is not InputField)
+                cameraController.Pan(pan.ReadValue<Vector2>(), Time.unscaledDeltaTime);
 
             bool overUi = IsOverUi(position);
-            if (!overUi && EventSystem.current?.currentSelectedGameObject?.GetComponentInParent<Selectable>() == null)
+            if (!overUi && focus == null)
             {
+                cameraController.Tilt(tilt.ReadValue<float>());
+                int zoomDirection = (zoomIn.WasPressedThisFrame() ? 1 : 0) - (zoomOut.WasPressedThisFrame() ? 1 : 0);
+                if (zoomDirection != 0) cameraController.Zoom(zoomDirection);
                 if (toggleProne.WasPressedThisFrame()) command.ToggleProneSelected();
                 else if (toggleSprint.WasPressedThisFrame()) command.ToggleSprintSelected();
             }

@@ -1763,7 +1763,7 @@ Camera:
   far clip plane: 120
   field of view: 60
   orthographic: 1
-  orthographic size: 19
+  orthographic size: 24
   m_Depth: 0
   m_CullingMask:
     serializedVersion: 2
@@ -2527,7 +2527,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: 'Arrows  Pan     Wheel  Zoom
+  m_Text: 'Arrows Pan   Wheel Tilt   + / - Zoom
 
     Left click / Drag  Select    
     Shift  Toggle
