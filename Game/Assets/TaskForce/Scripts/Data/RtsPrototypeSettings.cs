@@ -68,6 +68,7 @@ namespace TaskForce.Rts
         public FormationSettings formation = new();
         public ProgressionSettings progression = new();
         public VisionSettings vision = new();
+        public WaveSettings waveDemo = new();
         public CameraConfiguration CameraSettings => cameraSettings;
         public SelectionConfiguration SelectionSettings => selectionSettings;
         public MovementConfiguration MovementSettings => movementSettings;

@@ -16,6 +16,9 @@ namespace TaskForce.Rts
         private Text stanceText;
         private Button testFlareButton;
         private Text testFlareText;
+        private Button waveButton;
+        private Text waveText;
+        private WaveSession observedWave;
         private RtsInputController input;
         private SquadUnit inspectedUnit;
 
@@ -36,36 +39,72 @@ namespace TaskForce.Rts
             stanceText = Instantiate(progressionText, panel);
             stanceText.name = "Selected Unit Stance";
             stanceText.rectTransform.anchoredPosition = new Vector2(12, -188);
-            CreateTestFlareButton(panel);
-            panel.sizeDelta += new Vector2(0, 80);
+            input = command.GetComponent<RtsInputController>();
+            testFlareButton = CreateHudButton(panel, "Test Flare Button", 216, out testFlareText);
+            RefreshFlareButton(false);
+            waveButton = CreateHudButton(panel, "Wave Demo Button", 252, out waveText);
+            waveText.text = "Start wave demo";
+            panel.sizeDelta += new Vector2(0, 116);
         }
 
-        private void CreateTestFlareButton(RectTransform panel)
+        private Button CreateHudButton(RectTransform panel, string name, float top, out Text label)
         {
-            input = command.GetComponent<RtsInputController>();
-            var control = new GameObject("Test Flare Button", typeof(RectTransform), typeof(Image), typeof(Button));
+            var control = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
             control.transform.SetParent(panel, false);
             var rect = (RectTransform)control.transform;
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
-            rect.anchoredPosition = new Vector2(12, -216);
+            rect.anchoredPosition = new Vector2(12, -top);
             rect.sizeDelta = new Vector2(312, 28);
             var image = control.GetComponent<Image>();
             image.color = new Color(.18f, .32f, .34f);
-            testFlareButton = control.GetComponent<Button>();
-            testFlareButton.targetGraphic = image;
-            testFlareText = Instantiate(stanceText, rect);
-            testFlareText.rectTransform.anchoredPosition = new Vector2(8, -2);
-            testFlareText.rectTransform.sizeDelta = new Vector2(296, 24);
-            RefreshFlareButton(false);
+            var button = control.GetComponent<Button>();
+            button.targetGraphic = image;
+            label = Instantiate(stanceText, rect);
+            label.rectTransform.anchoredPosition = new Vector2(8, -2);
+            label.rectTransform.sizeDelta = new Vector2(296, 24);
+            return button;
         }
 
         private void RefreshFlareButton(bool placing) =>
             testFlareText.text = placing ? "Click ground to place test flare" : "Place test flare";
 
+        private void StartWaveDemo()
+        {
+            if (command.ActiveEncounter?.WaveDemo != null) return;
+            if (!command.StartWaveDemo())
+            {
+                statusText.text = "Wave demo settings are unavailable.";
+                return;
+            }
+            UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
+            BindWave(command.ActiveEncounter.WaveDemo);
+        }
+
+        private void BindWave(WaveSession session)
+        {
+            if (observedWave != null) observedWave.StatusChanged -= RefreshWaveStatus;
+            observedWave = session;
+            if (observedWave == null) return;
+
+            waveButton.interactable = false;
+            observedWave.StatusChanged += RefreshWaveStatus;
+            RefreshWaveStatus(observedWave.Status);
+        }
+
+        private void RefreshWaveStatus(WaveStatus snapshot)
+        {
+            string warning = snapshot.Number > 0 && snapshot.LastSpawned < snapshot.RequestedPoints
+                ? $" ({snapshot.LastSpawned}/{snapshot.RequestedPoints} spawned)" : "";
+            string label = $"Wave {snapshot.Number} | Next {snapshot.SecondsUntilNext}s | Left {snapshot.RemainingEnemies}{warning}";
+            if (waveText.text != label) waveText.text = label;
+        }
+
         private void OnEnable()
         {
             selection.SelectionChanged += RefreshSelection;
             testFlareButton.onClick.AddListener(input.ToggleTestFlarePlacement);
+            waveButton.onClick.AddListener(StartWaveDemo);
+            BindWave(command.ActiveEncounter?.WaveDemo);
             input.TestFlarePlacementChanged += RefreshFlareButton;
             command.MoveIssued += ShowCommand;
             command.StanceChanged += RefreshStance;
@@ -80,6 +119,8 @@ namespace TaskForce.Rts
         {
             selection.SelectionChanged -= RefreshSelection;
             testFlareButton.onClick.RemoveListener(input.ToggleTestFlarePlacement);
+            waveButton.onClick.RemoveListener(StartWaveDemo);
+            BindWave(null);
             input.TestFlarePlacementChanged -= RefreshFlareButton;
             Inspect(null);
             command.MoveIssued -= ShowCommand;

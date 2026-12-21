@@ -93,3 +93,11 @@ MonoBehaviour:
     testFlare:
       radius: 8
       durationSeconds: 8
+  waveDemo:
+    intervalSeconds: 10
+    pointsPerWave: 2
+    spawnPoints:
+    - {x: -21, y: 0, z: -9}
+    - {x: -18, y: 0, z: 5}
+    - {x: -6, y: 0, z: 8}
+    - {x: -6, y: 0, z: -9}

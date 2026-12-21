@@ -11,6 +11,16 @@ namespace TaskForce.Rts
         private SquadVision squadVision;
         private readonly HashSet<Combatant> spottedEnemies = new();
         private float nextMarkerScan;
+        internal WaveSession WaveDemo { get; private set; }
+
+        internal bool StartWaveDemo(WaveSettings settings)
+        {
+            if (WaveDemo != null || settings == null || !settings.IsValid) return false;
+            WaveDemo = new WaveSession(this, settings, Time.timeAsDouble);
+            return true;
+        }
+
+        private void Update() => WaveDemo?.Update(Time.timeAsDouble);
 
         public bool IsSpotted(Combatant enemy) =>
             enemy != null && enemy.Enemy && enemy.Alive && squadVision.CanSee(enemy.transform.position, Time.timeAsDouble);
@@ -112,7 +122,22 @@ namespace TaskForce.Rts
 
         public Combatant Spawn(Vector3 point)
         {
-            if (!NavMesh.SamplePosition(point, out var hit, 1f, NavMesh.AllAreas)) return null;
+            return TryResolveSpawnPoint(point, out var resolved) ? SpawnResolved(resolved) : null;
+        }
+
+        internal static bool TryResolveSpawnPoint(Vector3 point, out Vector3 resolved)
+        {
+            resolved = default;
+            if (!float.IsFinite(point.x) || !float.IsFinite(point.y) || !float.IsFinite(point.z) ||
+                !NavMesh.SamplePosition(point, out var hit, 1f, NavMesh.AllAreas))
+                return false;
+
+            resolved = hit.position;
+            return true;
+        }
+
+        internal Combatant SpawnResolved(Vector3 point)
+        {
             Combatant enemy;
             if (!pool.TryPop(out enemy))
             {
@@ -129,7 +154,7 @@ namespace TaskForce.Rts
                 enemy.Defeated += OnEnemyDefeated;
                 Actors.Add(enemy);
             }
-            enemy.transform.position = hit.position;
+            enemy.transform.position = point;
             enemy.gameObject.SetActive(true);
             enemy.Initialize(this, null);
             return enemy;
@@ -152,6 +177,7 @@ namespace TaskForce.Rts
         internal void Recycle(Combatant enemy)
         {
             spottedEnemies.Remove(enemy);
+            WaveDemo?.Remove(enemy);
             pool.Push(enemy);
         }
         private void OnDestroy() => Destroy(skin);

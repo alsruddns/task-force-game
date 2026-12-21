@@ -91,8 +91,15 @@ namespace TaskForce.Rts
             }
             deploymentFrame = Time.frameCount;
             encounterStarted = true;
-            gameObject.AddComponent<Encounter>().Begin(selection, settings.combat, settings.progression, settings.vision);
+            ActiveEncounter = gameObject.AddComponent<Encounter>();
+            ActiveEncounter.Begin(selection, settings.combat, settings.progression, settings.vision);
         }
+
+        internal Encounter ActiveEncounter { get; private set; }
+        internal WaveSettings WaveDemoSettings => settings.waveDemo;
+
+        internal bool StartWaveDemo() =>
+            AcceptsWorldInput && ActiveEncounter.StartWaveDemo(WaveDemoSettings);
 
         internal void ToggleProneSelected()
         {
