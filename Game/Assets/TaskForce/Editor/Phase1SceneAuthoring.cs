@@ -64,11 +64,11 @@ namespace TaskForce.Rts.Editor
                 new Vector3(0f, -0.3f, 0f), new Vector3(64f, 0.6f, 52f), groundMaterial, ground, true);
             floor.isStatic = true;
             AddBuilding("Central barricade", map.transform, new Vector3(0f, 2.5f, 0f),
-                new Vector3(6f, 5f, 13f), buildingMaterial, roofMaterial, obstacle);
+                new Vector3(6f, 5f, 13f), buildingMaterial, roofMaterial, obstacle, blocksSight: true);
             AddBuilding("North warehouse", map.transform, new Vector3(-14f, 2f, 13f),
-                new Vector3(11f, 4f, 6f), buildingMaterial, roofMaterial, obstacle);
+                new Vector3(11f, 4f, 6f), buildingMaterial, roofMaterial, obstacle, blocksSight: true);
             AddBuilding("East warehouse", map.transform, new Vector3(15f, 2.7f, 14f),
-                new Vector3(9f, 5.4f, 8f), buildingMaterial, roofMaterial, obstacle);
+                new Vector3(9f, 5.4f, 8f), buildingMaterial, roofMaterial, obstacle, blocksSight: true);
             AddBuilding("South storage", map.transform, new Vector3(12f, 1.7f, -14f),
                 new Vector3(8f, 3.4f, 5f), buildingMaterial, roofMaterial, obstacle);
 
@@ -200,10 +200,11 @@ namespace TaskForce.Rts.Editor
         }
 
         private static void AddBuilding(string name, Transform parent, Vector3 center, Vector3 size,
-            Material material, Material roof, int layer)
+            Material material, Material roof, int layer, bool blocksSight = false)
         {
             GameObject building = Primitive(name, parent, PrimitiveType.Cube, center, size, material, layer, true);
             building.isStatic = true;
+            if (blocksSight) building.AddComponent<SightOccluder>();
             NavMeshModifier modifier = building.AddComponent<NavMeshModifier>();
             modifier.overrideArea = true;
             modifier.area = NavMesh.GetAreaFromName("Not Walkable");

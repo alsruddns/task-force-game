@@ -2030,6 +2030,7 @@ GameObject:
   - component: {fileID: 1588847378}
   - component: {fileID: 1588847377}
   - component: {fileID: 1588847376}
+  - component: {fileID: 717003000002}
   m_Layer: 7
   m_Name: North warehouse
   m_TagString: Untagged
@@ -2335,6 +2336,7 @@ GameObject:
   - component: {fileID: 1841644003}
   - component: {fileID: 1841644002}
   - component: {fileID: 1841644001}
+  - component: {fileID: 717003000001}
   m_Layer: 7
   m_Name: Central barricade
   m_TagString: Untagged
@@ -2642,6 +2644,7 @@ GameObject:
   - component: {fileID: 2055831810}
   - component: {fileID: 2055831809}
   - component: {fileID: 2055831808}
+  - component: {fileID: 717003000003}
   m_Layer: 7
   m_Name: East warehouse
   m_TagString: Untagged
@@ -2883,6 +2886,42 @@ RectTransform:
   m_AnchoredPosition: {x: 188, y: -96}
   m_SizeDelta: {x: 134, y: 26}
   m_Pivot: {x: 0, y: 1}
+--- !u!114 &717003000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1841643999}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9dbfaf041d3b4e6c81a2d012f26f08f1, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: TaskForce.Rts::TaskForce.Rts.SightOccluder
+--- !u!114 &717003000002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1588847374}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9dbfaf041d3b4e6c81a2d012f26f08f1, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: TaskForce.Rts::TaskForce.Rts.SightOccluder
+--- !u!114 &717003000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2055831806}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9dbfaf041d3b4e6c81a2d012f26f08f1, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: TaskForce.Rts::TaskForce.Rts.SightOccluder
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

@@ -379,6 +379,85 @@ namespace TaskForce.Tests.PlayMode
             Assert.That(newCommand.GetComponent<Encounter>().FlareVision.Areas, Is.Empty);
         }
 
+        [UnityTest]
+        public IEnumerator MarkedBuildingBlocksOnlyIndividualSight()
+        {
+            var encounter = command.GetComponent<Encounter>();
+            Assert.That(GameObject.Find("Central barricade").GetComponent<SightOccluder>(), Is.Not.Null);
+            Assert.That(GameObject.Find("North warehouse").GetComponent<SightOccluder>(), Is.Not.Null);
+            Assert.That(GameObject.Find("East warehouse").GetComponent<SightOccluder>(), Is.Not.Null);
+            Assert.That(GameObject.Find("South storage").GetComponent<SightOccluder>(), Is.Null);
+            var shooter = selection.Units[0];
+            var ally = selection.Units[1];
+            var rifleman = shooter.GetComponent<Combatant>();
+            foreach (var actor in Object.FindObjectsByType<Combatant>(FindObjectsSortMode.None))
+                if (actor.Enemy) actor.gameObject.SetActive(false);
+            for (int index = 1; index < selection.Units.Count; index++)
+                selection.Units[index].gameObject.SetActive(false);
+
+            Vector3 west = new(-8, 0, -5.8f);
+            Vector3 east = new(6, 0, -5.8f);
+            Assert.That(shooter.Navigation.Agent.Warp(west), Is.True);
+            var enemy = encounter.Spawn(east);
+            enemy.SetOrder(Order.Stop);
+            selection.SelectSingle(shooter, false);
+            Assert.That(encounter.IsSpotted(enemy), Is.False);
+            command.Issue(Order.Attack, enemy);
+            Assert.That(rifleman.Target, Is.Null);
+            Assert.That(enemy.Health, Is.EqualTo(enemy.Maximum));
+
+            Assert.That(shooter.Navigation.Agent.Warp(new Vector3(-4, 0, -12)), Is.True);
+            Assert.That(encounter.IsSpotted(enemy), Is.True, "The route beside the building reveals the enemy.");
+            Assert.That(shooter.Navigation.Agent.Warp(west), Is.True);
+            Assert.That(encounter.IsSpotted(enemy), Is.False);
+
+            ally.transform.position = new Vector3(8, 0, -5.8f);
+            ally.gameObject.SetActive(true);
+            Assert.That(encounter.IsSpotted(enemy), Is.True);
+            command.Issue(Order.Attack, enemy);
+            yield return null;
+            yield return null;
+            Assert.That(enemy.Health, Is.LessThan(enemy.Maximum), "Shared sight permits direct fire across the building.");
+            int allySpottedHealth = enemy.Health;
+
+            ally.GetComponent<Combatant>().Damage(int.MaxValue);
+            Assert.That(encounter.IsSpotted(enemy), Is.False);
+            yield return new WaitForSeconds(encounter.Config.soldier.interval + .1f);
+            Assert.That(enemy.Health, Is.EqualTo(allySpottedHealth));
+            Assert.That(rifleman.Target, Is.Null);
+
+            var flare = encounter.VisionSettings.testFlare;
+            float previousDuration = flare.durationSeconds;
+            try
+            {
+                flare.durationSeconds = .25f;
+                encounter.AddTestFlare(east);
+            }
+            finally
+            {
+                flare.durationSeconds = previousDuration;
+            }
+
+            Assert.That(encounter.IsSpotted(enemy), Is.True);
+            command.Issue(Order.Hold);
+            yield return null;
+            yield return null;
+            Assert.That(enemy.Health, Is.LessThan(allySpottedHealth), "A flare also permits H fire across the building.");
+            int flareSpottedHealth = enemy.Health;
+            yield return new WaitForSeconds(encounter.Config.soldier.interval + .15f);
+            Assert.That(encounter.IsSpotted(enemy), Is.False);
+            Assert.That(enemy.Health, Is.EqualTo(flareSpottedHealth));
+
+            Vector3 outOfRange = new(21, 0, -5.8f);
+            Assert.That(enemy.GetComponent<NavMeshAgent>().Warp(outOfRange), Is.True);
+            encounter.AddTestFlare(outOfRange);
+            Assert.That(encounter.IsSpotted(enemy), Is.True);
+            command.Issue(Order.Stop);
+            command.Issue(Order.Attack, enemy);
+            Assert.That(rifleman.Target, Is.Null);
+            Assert.That(enemy.Health, Is.EqualTo(flareSpottedHealth));
+        }
+
         private IEnumerator TargetEnemyAt(Vector2 screen)
         {
             InputSystem.QueueStateEvent(mouse, new MouseState { position = screen });

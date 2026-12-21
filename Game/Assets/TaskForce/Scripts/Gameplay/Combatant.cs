@@ -94,7 +94,7 @@ namespace TaskForce.Rts
         internal bool TryClaimDefeat(int defeatedGeneration) =>
             Enemy && Health == 0 && reward.TryClaim(defeatedGeneration);
 
-        private bool Visible(Combatant other) =>
+        private bool HasEnemyAttackLine(Combatant other) =>
             !Physics.Linecast(transform.position + Vector3.up, other.transform.position + Vector3.up, obstacles);
 
         private void Update()
@@ -131,7 +131,7 @@ namespace TaskForce.Rts
                 nextPath = 0;
             }
 
-            if (InRange(Target) && Visible(Target))
+            if (InRange(Target) && HasEnemyAttackLine(Target))
             {
                 if (agent.hasPath || agent.pathPending) Halt();
                 if (Time.time >= nextHit)
@@ -164,14 +164,14 @@ namespace TaskForce.Rts
                 }
             }
 
-            if (Current == Order.Hold && (Target == null || !Visible(Target)))
+            if (Current == Order.Hold && Target == null)
             {
                 if (Time.time < nextHoldScan) return;
                 nextHoldScan = Time.time + encounter.VisionSettings.scanInterval;
                 FindHoldTarget();
             }
 
-            if (Target == null || !Visible(Target)) return;
+            if (Target == null) return;
             nextHit = Time.time + stats.interval;
             Target.Damage(stats.damage);
         }
@@ -184,7 +184,7 @@ namespace TaskForce.Rts
             {
                 if (!candidate.Enemy || !candidate.Alive) continue;
                 float distance = (transform.position - candidate.transform.position).sqrMagnitude;
-                if (distance > best || !encounter.IsSpotted(candidate) || !Visible(candidate)) continue;
+                if (distance > best || !encounter.IsSpotted(candidate)) continue;
                 best = distance;
                 Target = candidate;
                 targetGeneration = candidate.generation;
