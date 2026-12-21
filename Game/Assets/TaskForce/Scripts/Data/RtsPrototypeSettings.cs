@@ -64,6 +64,7 @@ namespace TaskForce.Rts
         [SerializeField] private SelectionConfiguration selectionSettings = new();
         [SerializeField] private MovementConfiguration movementSettings = new();
 
+        public CombatSettings combat = new();
         public CameraConfiguration CameraSettings => cameraSettings;
         public SelectionConfiguration SelectionSettings => selectionSettings;
         public MovementConfiguration MovementSettings => movementSettings;

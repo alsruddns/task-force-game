@@ -52,6 +52,14 @@ namespace TaskForce.Rts
 
         private void Awake() => settings.MovementSettings.Validate();
 
+        private void Start() => gameObject.AddComponent<Encounter>().Begin(selection, settings.combat);
+
+        public void Issue(Order order, Combatant target = null)
+        {
+            foreach (var unit in selection.Selected)
+                unit.GetComponent<Combatant>().SetOrder(order, target);
+        }
+
         public MoveCommandResult RejectInvalidDestination()
         {
             int count = selection.Selected.Count;

@@ -2525,12 +2525,12 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: 'WASD / Arrows  Pan     Wheel  Zoom
+  m_Text: 'Arrows  Pan     Wheel  Zoom
 
     Left click / Drag  Select    
     Shift  Toggle
 
-    Right click  Move'
+    RMB Move   A Attack   S Stop   H Hold'
 --- !u!222 &1857926028
 CanvasRenderer:
   m_ObjectHideFlags: 0

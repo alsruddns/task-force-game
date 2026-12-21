@@ -288,7 +288,7 @@ namespace TaskForce.Rts.Editor
             panelImage.color = new Color(0.055f, 0.085f, 0.095f, 0.94f);
             Text label = TextAt("Title", panel, font, "TASK FORCE  |  RTS PROTOTYPE", 18, new Vector2(12f, -9f), new Vector2(314f, 24f));
             label.fontStyle = FontStyle.Bold;
-            TextAt("Controls", panel, font, "WASD / Arrows  Pan     Wheel  Zoom\nLeft click / Drag  Select     Shift  Toggle\nRight click  Move", 13,
+            TextAt("Controls", panel, font, "Arrows  Pan     Wheel  Zoom\nLeft click / Drag  Select     Shift  Toggle\nRMB Move   A Attack   S Stop   H Hold", 13,
                 new Vector2(12f, -37f), new Vector2(314f, 58f));
             Text selectedText = TextAt("Selected", panel, font, "Selected  0 / 4", 15,
                 new Vector2(12f, -100f), new Vector2(150f, 22f));

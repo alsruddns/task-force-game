@@ -63,61 +63,6 @@
       "bindings": [
         {
           "name": "2D Vector",
-          "id": "b8392c5a-e7d3-4f82-9e61-000000000007",
-          "path": "2DVector",
-          "interactions": "",
-          "processors": "",
-          "groups": "",
-          "action": "Pan",
-          "isComposite": true,
-          "isPartOfComposite": false
-        },
-        {
-          "name": "up",
-          "id": "b8392c5a-e7d3-4f82-9e61-000000000008",
-          "path": "<Keyboard>/w",
-          "interactions": "",
-          "processors": "",
-          "groups": "",
-          "action": "Pan",
-          "isComposite": false,
-          "isPartOfComposite": true
-        },
-        {
-          "name": "down",
-          "id": "b8392c5a-e7d3-4f82-9e61-000000000009",
-          "path": "<Keyboard>/s",
-          "interactions": "",
-          "processors": "",
-          "groups": "",
-          "action": "Pan",
-          "isComposite": false,
-          "isPartOfComposite": true
-        },
-        {
-          "name": "left",
-          "id": "b8392c5a-e7d3-4f82-9e61-00000000000a",
-          "path": "<Keyboard>/a",
-          "interactions": "",
-          "processors": "",
-          "groups": "",
-          "action": "Pan",
-          "isComposite": false,
-          "isPartOfComposite": true
-        },
-        {
-          "name": "right",
-          "id": "b8392c5a-e7d3-4f82-9e61-00000000000b",
-          "path": "<Keyboard>/d",
-          "interactions": "",
-          "processors": "",
-          "groups": "",
-          "action": "Pan",
-          "isComposite": false,
-          "isPartOfComposite": true
-        },
-        {
-          "name": "2D Vector",
           "id": "b8392c5a-e7d3-4f82-9e61-00000000000c",
           "path": "2DVector",
           "interactions": "",

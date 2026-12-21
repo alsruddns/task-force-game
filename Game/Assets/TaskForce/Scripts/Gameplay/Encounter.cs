@@ -1,0 +1,96 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace TaskForce.Rts
+{
+    public sealed class Encounter : MonoBehaviour
+    {
+        public CombatSettings Config { get; private set; }
+        internal readonly List<Combatant> Actors = new();
+        private readonly Stack<Combatant> pool = new();
+        private Material skin;
+        private Camera view;
+
+        private void OnGUI()
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            if (view == null) view = Camera.main;
+            if (view == null) return;
+            var previous = GUI.color;
+            foreach (var actor in Actors)
+            {
+                if (!actor.Alive) continue;
+                Vector3 p = view.WorldToScreenPoint(actor.transform.position + Vector3.up * 2.25f);
+                if (p.z <= 0) continue;
+                Rect bar = new(p.x - 16, Screen.height - p.y, 32, 4);
+                GUI.color = Color.black;
+                GUI.DrawTexture(bar, Texture2D.whiteTexture);
+                bar.width *= (float)actor.Health / actor.Maximum;
+                GUI.color = actor.Enemy ? Color.red : Color.green;
+                GUI.DrawTexture(bar, Texture2D.whiteTexture);
+            }
+            GUI.color = previous;
+        }
+
+        internal void Begin(UnitSelection selection, CombatSettings config)
+        {
+            Config = config;
+            config.Validate();
+            foreach (var unit in selection.Units)
+            {
+                var actor = unit.gameObject.AddComponent<Combatant>();
+                actor.Initialize(this, unit.Navigation);
+                Actors.Add(actor);
+            }
+
+            skin = new Material(selection.Units[0].GetComponentInChildren<MeshRenderer>().sharedMaterial);
+            skin.color = new Color(.85f, .14f, .06f);
+            int count = config.count;
+            var args = System.Environment.GetCommandLineArgs();
+            int flag = System.Array.IndexOf(args, "-tfBench");
+            bool bench = !Application.isEditor && flag >= 0 && flag + 1 < args.Length &&
+                         (args[flag + 1] == "0" || args[flag + 1] == "50");
+            if (bench) count = int.Parse(args[flag + 1]);
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 point = bench ? new Vector3(6 + i % 5, 0, -5 + i / 5)
+                    : config.origin + new Vector3(i % config.columns, 0, i / config.columns) * config.spacing;
+                Spawn(point);
+            }
+            if (bench)
+            {
+                foreach (var actor in Actors)
+                    if (actor.Enemy) actor.SetOrder(Order.Hunt, Actors[0]);
+                gameObject.AddComponent<EncounterSample>().Begin(Actors);
+            }
+        }
+
+        public Combatant Spawn(Vector3 point)
+        {
+            if (!NavMesh.SamplePosition(point, out var hit, 1f, NavMesh.AllAreas)) return null;
+            Combatant enemy;
+            if (!pool.TryPop(out enemy))
+            {
+                var root = new GameObject(Config.infected.id);
+                root.SetActive(false);
+                root.transform.SetParent(transform);
+                var model = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                model.transform.SetParent(root.transform, false);
+                model.transform.localPosition = Vector3.up;
+                model.GetComponent<Renderer>().sharedMaterial = skin;
+                var agent = root.AddComponent<NavMeshAgent>();
+                agent.speed = Config.speed;
+                enemy = root.AddComponent<Combatant>();
+                Actors.Add(enemy);
+            }
+            enemy.transform.position = hit.position;
+            enemy.gameObject.SetActive(true);
+            enemy.Initialize(this, null);
+            return enemy;
+        }
+
+        internal void Recycle(Combatant enemy) => pool.Push(enemy);
+        private void OnDestroy() => Destroy(skin);
+    }
+}

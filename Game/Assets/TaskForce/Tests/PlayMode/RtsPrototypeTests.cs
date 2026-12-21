@@ -116,10 +116,63 @@ namespace TaskForce.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator CombatOrdersDeathAndReuse()
+        {
+            var squad = selection.Units[0];
+            selection.SelectSingle(squad, false);
+            var actor = squad.GetComponent<Combatant>();
+            var encounter = command.GetComponent<Encounter>();
+            var enemy = encounter.Spawn(squad.transform.position + Vector3.right * 3);
+            yield return null;
+            Assert.That(enemy.Target, Is.Not.Null);
+            Assert.That(enemy.Requests, Is.Positive);
+            var focus = cameraController.Focus;
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.A, Key.W, Key.D));
+            yield return null;
+            yield return Click(view.WorldToScreenPoint(enemy.transform.position + Vector3.up), MouseButton.Left);
+            Assert.That(actor.Target, Is.EqualTo(enemy));
+            Assert.That(enemy.Health, Is.LessThan(encounter.Config.infected.health));
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.S));
+            yield return null;
+            Assert.That(actor.Current, Is.EqualTo(Order.Stop));
+            Assert.That(actor.Target, Is.Null);
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.H));
+            yield return null;
+            Assert.That(actor.Current, Is.EqualTo(Order.Hold));
+            Assert.That(cameraController.Focus, Is.EqualTo(focus));
+            Assert.That(squad.Navigation.Agent.hasPath, Is.False);
+            enemy.Damage(int.MaxValue);
+            var reused = encounter.Spawn(new Vector3(15, 0, 0));
+            Assert.That(reused, Is.SameAs(enemy));
+            Assert.That(reused.Health, Is.EqualTo(encounter.Config.infected.health));
+            Assert.That(reused.Target, Is.Null);
+            Assert.That(reused.GetComponent<NavMeshAgent>().hasPath, Is.False);
+            actor.Damage(int.MaxValue);
+            Assert.That(selection.Selected, Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator HoldTradesDamageWithoutChasing()
+        {
+            var unit = selection.Units[0];
+            var actor = unit.GetComponent<Combatant>();
+            var enemy = command.GetComponent<Encounter>().Spawn(unit.transform.position + Vector3.right * 1.3f);
+            selection.SelectSingle(unit, false);
+            command.Issue(Order.Hold);
+            yield return null;
+            yield return null;
+            Assert.That(actor.Health, Is.LessThan(actor.Maximum));
+            Assert.That(enemy.Health, Is.LessThan(enemy.Maximum));
+            Assert.That(unit.Navigation.Agent.hasPath, Is.False);
+            command.Issue(Order.Stop);
+            Assert.That(actor.Target, Is.Null);
+        }
+
+        [UnityTest]
         public IEnumerator CameraRespondsToKeyboardAndWheelAndClampsBounds()
         {
             Vector2 start = cameraController.Focus;
-            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.UpArrow));
             for (int i = 0; i < 5; i++)
                 yield return null;
             InputSystem.QueueStateEvent(keyboard, new KeyboardState());

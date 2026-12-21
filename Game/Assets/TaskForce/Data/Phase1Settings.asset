@@ -37,3 +37,23 @@ MonoBehaviour:
     minimumSeparation: 1.35
     sampleRadius: 0.65
     extraSearchRings: 3
+  combat:
+    soldier:
+      id: soldier
+      health: 100
+      damage: 12
+      range: 7
+      interval: 0.6
+    infected:
+      id: infected.lv1
+      health: 48
+      damage: 5
+      range: 1.6
+      interval: 1
+    count: 3
+    origin: {x: -6, y: 0, z: -3}
+    columns: 2
+    spacing: 2
+    speed: 1.6
+    detection: 15
+    repath: 0.4

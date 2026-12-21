@@ -73,9 +73,19 @@ namespace TaskForce.Rts
                 return false;
 
             agent.isStopped = false;
+            GetComponent<Combatant>()?.SetOrder(Order.Move);
             Destination = target;
             HasDestination = true;
             return true;
+        }
+
+        public void Stop()
+        {
+            HasDestination = false;
+            Destination = default;
+            if (!IsReady) return;
+            agent.ResetPath();
+            agent.velocity = Vector3.zero;
         }
 
         private void OnDisable()

@@ -28,6 +28,7 @@ namespace TaskForce.Rts
         private InputAction shift;
         private EventSystem raycastEventSystem;
         private PointerEventData uiPointer;
+        private bool targeting;
         private bool selecting;
         private bool toggleSelection;
         private Vector2 start;
@@ -68,6 +69,32 @@ namespace TaskForce.Rts
             float scroll = zoom.ReadValue<float>();
             if (!Mathf.Approximately(scroll, 0f) && !IsOverUi(position))
                 cameraController.Zoom(scroll);
+
+            var keys = Keyboard.current;
+            if (keys != null && !IsOverUi(position))
+            {
+                if (keys.sKey.wasPressedThisFrame || keys.hKey.wasPressedThisFrame)
+                {
+                    CancelGesture();
+                    command.Issue(keys.sKey.wasPressedThisFrame ? Order.Stop : Order.Hold);
+                }
+                else if (keys.aKey.wasPressedThisFrame && selection.Selected.Count > 0)
+                {
+                    CancelGesture();
+                    targeting = true;
+                }
+            }
+            if (moveOrder.WasPressedThisFrame()) targeting = false;
+            if (targeting && select.WasPressedThisFrame())
+            {
+                targeting = false;
+                if (!IsOverUi(position) && Physics.Raycast(cameraController.ViewCamera.ScreenPointToRay(position), out var hit))
+                {
+                    var target = hit.collider.GetComponentInParent<Combatant>();
+                    if (target != null && target.Enemy && target.Alive) command.Issue(Order.Attack, target);
+                }
+                return;
+            }
 
             if (select.WasPressedThisFrame())
             {
@@ -148,6 +175,7 @@ namespace TaskForce.Rts
 
         private void CancelGesture()
         {
+            targeting = false;
             selecting = false;
             if (selectionBox != null)
                 selectionBox.Hide();

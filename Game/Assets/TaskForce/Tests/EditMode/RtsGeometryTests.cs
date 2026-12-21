@@ -8,6 +8,18 @@ namespace TaskForce.Tests.EditMode
     public sealed class RtsGeometryTests
     {
         [Test]
+        public void CombatConfigRejectsInvalidCooldownAndPoolLayout()
+        {
+            var config = new CombatSettings();
+            config.Validate();
+            config.infected.interval = 0;
+            Assert.Throws<System.InvalidOperationException>(config.Validate);
+            config.infected.interval = 1;
+            config.columns = 0;
+            Assert.Throws<System.InvalidOperationException>(config.Validate);
+        }
+
+        [Test]
         public void DragThresholdAndReverseRectangleIncludeEdges()
         {
             Vector2 start = new(60f, 80f);
