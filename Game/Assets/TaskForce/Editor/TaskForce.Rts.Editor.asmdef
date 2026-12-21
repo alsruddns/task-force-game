@@ -1,0 +1,14 @@
+{
+  "name": "TaskForce.Rts.Editor",
+  "rootNamespace": "TaskForce.Rts.Editor",
+  "references": [
+    "TaskForce.Rts",
+    "Unity.InputSystem",
+    "UnityEngine.UI",
+    "Unity.AI.Navigation"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": false
+}

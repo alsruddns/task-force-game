@@ -2,7 +2,10 @@
   "name": "TaskForce.Tests.PlayMode",
   "rootNamespace": "TaskForce.Tests.PlayMode",
   "references": [
-    "Unity.RenderPipelines.Universal.Runtime"
+    "Unity.RenderPipelines.Universal.Runtime",
+    "TaskForce.Rts",
+    "Unity.InputSystem",
+    "UnityEngine.UI"
   ],
   "optionalUnityReferences": [
     "TestAssemblies"

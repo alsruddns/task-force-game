@@ -1,0 +1,223 @@
+using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using TaskForce.Rts;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+
+namespace TaskForce.Tests.PlayMode
+{
+    public sealed class RtsPrototypeTests
+    {
+        private Camera view;
+        private RtsCameraController cameraController;
+        private UnitSelection selection;
+        private UnitCommand command;
+        private Mouse mouse;
+        private Keyboard keyboard;
+        private InputSettings.BackgroundBehavior originalBackground;
+        private InputSettings.EditorInputBehaviorInPlayMode originalEditorBehavior;
+        private bool originalRunInBackground;
+
+        [UnitySetUp]
+        public IEnumerator LoadPrototype()
+        {
+            originalBackground = InputSystem.settings.backgroundBehavior;
+            originalEditorBehavior = InputSystem.settings.editorInputBehaviorInPlayMode;
+            originalRunInBackground = Application.runInBackground;
+            Application.runInBackground = true;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            yield return SceneManager.LoadSceneAsync("Phase1Rts", LoadSceneMode.Single);
+            yield return null;
+            cameraController = Object.FindFirstObjectByType<RtsCameraController>();
+            view = cameraController.ViewCamera;
+            selection = Object.FindFirstObjectByType<UnitSelection>();
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(selection.Units.Count, Is.EqualTo(4));
+            Assert.That(selection.Units.All(unit => unit.Navigation.IsReady), Is.True);
+
+            mouse = InputSystem.AddDevice<Mouse>();
+            keyboard = InputSystem.AddDevice<Keyboard>();
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f) });
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            Canvas.ForceUpdateCanvases();
+            yield return null;
+        }
+
+        [UnityTearDown]
+        public IEnumerator RemoveVirtualDevices()
+        {
+            if (mouse != null && mouse.added)
+                InputSystem.RemoveDevice(mouse);
+            if (keyboard != null && keyboard.added)
+                InputSystem.RemoveDevice(keyboard);
+            InputSystem.settings.backgroundBehavior = originalBackground;
+            InputSystem.settings.editorInputBehaviorInPlayMode = originalEditorBehavior;
+            Application.runInBackground = originalRunInBackground;
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator ClickShiftDragBlankAndUiFollowSelectionRules()
+        {
+            SquadUnit first = selection.Units[0];
+            SquadUnit second = selection.Units[1];
+            yield return Click(view.WorldToScreenPoint(first.SelectionPoint), MouseButton.Left);
+            Assert.That(selection.Selected, Has.Count.EqualTo(1));
+            Assert.That(selection.Selected[0], Is.SameAs(first));
+            Assert.That(first.GetComponent<SelectionIndicator>().IsVisible, Is.True);
+
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.LeftShift));
+            yield return null;
+            yield return Click(view.WorldToScreenPoint(second.SelectionPoint), MouseButton.Left);
+            Assert.That(selection.Selected, Has.Count.EqualTo(2));
+            yield return Click(view.WorldToScreenPoint(first.SelectionPoint), MouseButton.Left);
+            Assert.That(selection.Selected, Has.Count.EqualTo(1));
+            Assert.That(selection.Selected[0], Is.SameAs(second));
+            Assert.That(first.GetComponent<SelectionIndicator>().IsVisible, Is.False);
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            yield return null;
+
+            Button reset = Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+                .Single(button => button.name == "Reset Camera");
+            Vector2 ui = RectTransformUtility.WorldToScreenPoint(null, reset.transform.position);
+            yield return Click(ui, MouseButton.Left);
+            Assert.That(selection.Selected, Has.Count.EqualTo(1), "A HUD click should preserve the selection.");
+            yield return Click(ui, MouseButton.Right);
+            Assert.That(command.LastResult.MovedCount, Is.Zero);
+
+            Vector2 min = new(float.MaxValue, float.MaxValue);
+            Vector2 max = new(float.MinValue, float.MinValue);
+            foreach (SquadUnit unit in selection.Units)
+            {
+                Vector2 point = view.WorldToScreenPoint(unit.SelectionPoint);
+                min = Vector2.Min(min, point);
+                max = Vector2.Max(max, point);
+            }
+            min -= Vector2.one * 9f;
+            max += Vector2.one * 9f;
+            yield return SetMouse(max, MouseButton.Left);
+            yield return SetMouse(min, MouseButton.Left);
+            Assert.That(Object.FindFirstObjectByType<SelectionBox>().IsVisible, Is.True);
+            yield return SetMouse(min);
+            Assert.That(selection.Selected, Has.Count.EqualTo(4));
+            Assert.That(selection.Selected.All(unit => unit.GetComponent<SelectionIndicator>().IsVisible), Is.True);
+            Assert.That(Object.FindFirstObjectByType<SelectionBox>().IsVisible, Is.False);
+
+            Vector2 blank = view.WorldToScreenPoint(new Vector3(0f, 0f, -14f));
+            yield return Click(blank, MouseButton.Left);
+            Assert.That(selection.Selected, Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator CameraRespondsToKeyboardAndWheelAndClampsBounds()
+        {
+            Vector2 start = cameraController.Focus;
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
+            for (int i = 0; i < 5; i++)
+                yield return null;
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            yield return null;
+            Assert.That(Vector2.Distance(start, cameraController.Focus), Is.GreaterThan(0.001f));
+
+            float initialZoom = cameraController.ZoomSize;
+            Vector2 center = new(Screen.width * 0.5f, Screen.height * 0.5f);
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = center, scroll = new Vector2(0f, 120f) });
+            yield return null;
+            yield return null;
+            Assert.That(cameraController.ZoomSize, Is.LessThan(initialZoom));
+
+            cameraController.Pan(Vector2.one, 100f);
+            Vector2 bounded = cameraController.Focus;
+            cameraController.Pan(Vector2.one, 100f);
+            Assert.That(cameraController.Focus, Is.EqualTo(bounded));
+            for (int i = 0; i < 40; i++)
+                cameraController.Zoom(120);
+            float minimum = cameraController.ZoomSize;
+            cameraController.Zoom(120);
+            Assert.That(cameraController.ZoomSize, Is.EqualTo(minimum));
+            for (int i = 0; i < 40; i++)
+                cameraController.Zoom(-120);
+            float maximum = cameraController.ZoomSize;
+            cameraController.Zoom(-120);
+            Assert.That(cameraController.ZoomSize, Is.EqualTo(maximum));
+            Assert.That(maximum, Is.GreaterThan(minimum));
+        }
+
+        [UnityTest]
+        public IEnumerator RightClickMovesTheSquadAroundObstacleAndRejectsBlockedGround()
+        {
+            Rect screen = new(0, 0, Screen.width, Screen.height);
+            selection.SelectRectangle(view, screen, false);
+            Assert.That(selection.Selected, Has.Count.EqualTo(4));
+
+            Vector3 target = new(12f, 0f, 0f);
+            yield return Click(view.WorldToScreenPoint(target), MouseButton.Right);
+            Assert.That(command.LastResult.Status, Is.EqualTo(MoveCommandStatus.Success));
+            Assert.That(command.LastResult.MovedCount, Is.EqualTo(4));
+            UnitNavigation[] navigations = selection.Selected.Select(unit => unit.Navigation).ToArray();
+            Vector3[] destinations = navigations.Select(navigation => navigation.Destination).ToArray();
+            Assert.That(navigations.Any(navigation => navigation.Agent.path.corners.Length >= 3), Is.True,
+                "At least one route should turn around the central barricade.");
+            for (int i = 0; i < destinations.Length; i++)
+                for (int j = 0; j < i; j++)
+                    Assert.That(Vector3.Distance(destinations[i], destinations[j]), Is.GreaterThanOrEqualTo(1.34f));
+
+            yield return Click(view.WorldToScreenPoint(new Vector3(0f, 5f, 0f)), MouseButton.Right);
+            Assert.That(command.LastResult.Status, Is.EqualTo(MoveCommandStatus.InvalidDestination));
+            Assert.That(command.MoveSelected(new Vector3(1000f, 0f, 1000f)).Status,
+                Is.EqualTo(MoveCommandStatus.InvalidDestination));
+            for (int i = 0; i < destinations.Length; i++)
+                Assert.That(navigations[i].Destination, Is.EqualTo(destinations[i]));
+
+            float deadline = Time.realtimeSinceStartup + 18f;
+            while (Time.realtimeSinceStartup < deadline &&
+                   navigations.Any(navigation => Vector3.Distance(navigation.transform.position, navigation.Destination) > 0.7f))
+                yield return null;
+
+            for (int i = 0; i < navigations.Length; i++)
+            {
+                Assert.That(navigations[i].transform.position.x, Is.GreaterThan(8f));
+                Assert.That(Vector3.Distance(navigations[i].transform.position, destinations[i]), Is.LessThan(0.7f),
+                    $"{navigations[i].name} did not reach its assigned slot.");
+                for (int j = 0; j < i; j++)
+                    Assert.That(Vector3.Distance(navigations[i].transform.position, navigations[j].transform.position),
+                        Is.GreaterThan(0.85f));
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator DisabledUnitIsRemovedFromSelectionImmediately()
+        {
+            SquadUnit unit = selection.Units[0];
+            selection.SelectSingle(unit, false);
+            Assert.That(selection.Selected, Has.Count.EqualTo(1));
+            unit.gameObject.SetActive(false);
+            Assert.That(selection.Selected, Is.Empty);
+            Assert.That(unit.IsSelected, Is.False);
+            yield return null;
+        }
+
+        private IEnumerator Click(Vector2 position, MouseButton button)
+        {
+            yield return SetMouse(position, button);
+            yield return SetMouse(position);
+        }
+
+        private IEnumerator SetMouse(Vector2 position, MouseButton? pressed = null)
+        {
+            MouseState state = new() { position = position };
+            if (pressed.HasValue)
+                state = state.WithButton(pressed.Value);
+            InputSystem.QueueStateEvent(mouse, state);
+            yield return null;
+            yield return null;
+        }
+    }
+}

@@ -1,0 +1,156 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+namespace TaskForce.Rts
+{
+    public sealed class RtsInputController : MonoBehaviour
+    {
+        [SerializeField] private RtsPrototypeSettings settings;
+        [SerializeField] private InputActionAsset inputActions;
+        [SerializeField] private RtsCameraController cameraController;
+        [SerializeField] private UnitSelection selection;
+        [SerializeField] private UnitCommand command;
+        [SerializeField] private SelectionBox selectionBox;
+        [SerializeField] private LayerMask selectionRayMask;
+        [SerializeField] private LayerMask movementRayMask;
+        [SerializeField] private LayerMask groundMask;
+
+        private readonly List<RaycastResult> uiHits = new();
+        private InputActionAsset activeActions;
+        private InputAction pan;
+        private InputAction zoom;
+        private InputAction pointer;
+        private InputAction select;
+        private InputAction moveOrder;
+        private InputAction shift;
+        private EventSystem raycastEventSystem;
+        private PointerEventData uiPointer;
+        private bool selecting;
+        private bool toggleSelection;
+        private Vector2 start;
+
+        private void Awake()
+        {
+            activeActions = Instantiate(inputActions);
+            InputActionMap map = activeActions.FindActionMap("RTS", true);
+            pan = map.FindAction("Pan", true);
+            zoom = map.FindAction("Zoom", true);
+            pointer = map.FindAction("Pointer", true);
+            select = map.FindAction("Select", true);
+            moveOrder = map.FindAction("MoveOrder", true);
+            shift = map.FindAction("Shift", true);
+        }
+
+        private void OnEnable() => activeActions.Enable();
+
+        private void OnDisable()
+        {
+            if (activeActions != null)
+                activeActions.Disable();
+            CancelGesture();
+        }
+
+        private void OnDestroy() => Destroy(activeActions);
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused)
+                CancelGesture();
+        }
+
+        private void Update()
+        {
+            Vector2 position = pointer.ReadValue<Vector2>();
+            cameraController.Pan(pan.ReadValue<Vector2>(), Time.unscaledDeltaTime);
+            float scroll = zoom.ReadValue<float>();
+            if (!Mathf.Approximately(scroll, 0f) && !IsOverUi(position))
+                cameraController.Zoom(scroll);
+
+            if (select.WasPressedThisFrame())
+            {
+                CancelGesture();
+                selecting = !IsOverUi(position);
+                start = position;
+                toggleSelection = shift.IsPressed();
+            }
+
+            if (selecting && select.IsPressed() && IsDrag(position))
+                selectionBox.Show(start, position);
+
+            if (selecting && select.WasReleasedThisFrame())
+            {
+                if (!IsOverUi(position))
+                {
+                    if (IsDrag(position))
+                        selection.SelectRectangle(cameraController.ViewCamera, SelectionGeometry.ScreenRect(start, position), toggleSelection);
+                    else
+                        selection.SelectSingle(PickUnit(position), toggleSelection);
+                }
+
+                CancelGesture();
+            }
+
+            if (moveOrder.WasPressedThisFrame() && !IsOverUi(position))
+                IssueWorldMove(position);
+        }
+
+        private bool IsDrag(Vector2 current)
+        {
+            return SelectionGeometry.IsDrag(start, current, settings.SelectionSettings.dragThresholdPixels);
+        }
+
+        private SquadUnit PickUnit(Vector2 position)
+        {
+            Ray ray = cameraController.ViewCamera.ScreenPointToRay(position);
+            if (Physics.Raycast(ray, out RaycastHit hit, cameraController.ViewCamera.farClipPlane,
+                    selectionRayMask, QueryTriggerInteraction.Ignore))
+                return hit.collider.GetComponentInParent<SquadUnit>();
+
+            return null;
+        }
+
+        private void IssueWorldMove(Vector2 position)
+        {
+            Ray ray = cameraController.ViewCamera.ScreenPointToRay(position);
+            if (Physics.Raycast(ray, out RaycastHit hit, cameraController.ViewCamera.farClipPlane,
+                    movementRayMask, QueryTriggerInteraction.Ignore) &&
+                (groundMask.value & (1 << hit.collider.gameObject.layer)) != 0)
+                command.MoveSelected(hit.point);
+            else
+                command.RejectInvalidDestination();
+        }
+
+        private bool IsOverUi(Vector2 position)
+        {
+            EventSystem eventSystem = EventSystem.current;
+            if (eventSystem == null)
+                return false;
+
+            if (uiPointer == null || raycastEventSystem != eventSystem)
+            {
+                raycastEventSystem = eventSystem;
+                uiPointer = new PointerEventData(eventSystem);
+            }
+
+            uiPointer.Reset();
+            uiPointer.position = position;
+            eventSystem.RaycastAll(uiPointer, uiHits);
+            foreach (RaycastResult hit in uiHits)
+            {
+                if (hit.module is GraphicRaycaster)
+                    return true;
+            }
+            return false;
+        }
+
+        private void CancelGesture()
+        {
+            selecting = false;
+            if (selectionBox != null)
+                selectionBox.Hide();
+        }
+    }
+}

@@ -49,3 +49,7 @@ com.unity.template.urp-blank copyright © 2021 Unity Technologies ApS
 Licensed under the Unity Companion License for Unity-dependent projects--see [Unity Companion License](http://www.unity3d.com/legal/licenses/Unity_Companion_License).
 
 Unless expressly provided otherwise, the Software under this license is made available strictly on an “AS IS” BASIS WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. Please review the license for details on these and other terms and conditions.
+
+## Phase 1 임시 시각 자산
+
+2026-12-21 Phase1Rts 씬의 지형·장애물·군인 모델 및 선택 표시는 Unity 기본 프리미티브, LineRenderer와 직접 생성한 Material 설정으로 제작했다. URP의 기본 Lit/Unlit 셰이더 및 Unity 내장 글꼴을 사용했다. 추가 외부 에셋, Asset Store 구매 또는 생성형 AI 에셋의 사용은 없다.

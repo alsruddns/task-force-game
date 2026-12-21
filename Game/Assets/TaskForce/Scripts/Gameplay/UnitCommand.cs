@@ -1,0 +1,132 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace TaskForce.Rts
+{
+    public enum MoveCommandStatus
+    {
+        Success, NoSelection, InvalidDestination, NoCompletePath, Partial
+    }
+
+    public readonly struct MoveCommandResult
+    {
+        public MoveCommandStatus Status { get; }
+        public int MovedCount { get; }
+        public int RequestedCount { get; }
+
+        public MoveCommandResult(MoveCommandStatus status, int movedCount, int requestedCount)
+        {
+            Status = status;
+            MovedCount = movedCount;
+            RequestedCount = requestedCount;
+        }
+    }
+
+    public sealed class UnitCommand : MonoBehaviour
+    {
+        [SerializeField] private RtsPrototypeSettings settings;
+        [SerializeField] private UnitSelection selection;
+
+        private readonly List<Vector3> candidates = new();
+        private readonly List<Vector3> assigned = new();
+        private readonly List<PlannedMove> plans = new();
+
+        public MoveCommandResult LastResult { get; private set; }
+        public event Action<MoveCommandResult> MoveIssued;
+
+        private readonly struct PlannedMove
+        {
+            public readonly UnitNavigation Navigation;
+            public readonly Vector3 Target;
+            public readonly NavMeshPath Path;
+
+            public PlannedMove(UnitNavigation navigation, Vector3 target, NavMeshPath path)
+            {
+                Navigation = navigation;
+                Target = target;
+                Path = path;
+            }
+        }
+
+        private void Awake() => settings.MovementSettings.Validate();
+
+        public MoveCommandResult RejectInvalidDestination()
+        {
+            int count = selection.Selected.Count;
+            return Publish(count == 0 ? MoveCommandStatus.NoSelection : MoveCommandStatus.InvalidDestination, 0, count);
+        }
+
+        public MoveCommandResult MoveSelected(Vector3 target)
+        {
+            IReadOnlyList<SquadUnit> units = selection.Selected;
+            int count = units.Count;
+            if (count == 0)
+                return Publish(MoveCommandStatus.NoSelection, 0, 0);
+
+            RtsPrototypeSettings.MovementConfiguration config = settings.MovementSettings;
+            if (!units[0].Navigation.IsReady)
+                return Publish(MoveCommandStatus.NoCompletePath, 0, count);
+
+            NavMeshAgent first = units[0].Navigation.Agent;
+            NavMeshQueryFilter filter = new() { agentTypeID = first.agentTypeID, areaMask = first.areaMask };
+            if (!NavMesh.SamplePosition(target, out NavMeshHit center, config.sampleRadius, filter))
+                return Publish(MoveCommandStatus.InvalidDestination, 0, count);
+
+            FormationLayout.FillCandidates(center.position, count, config.formationSpacing, config.extraSearchRings, candidates);
+            assigned.Clear();
+            plans.Clear();
+
+            // Plan every route before applying a valid group order.
+            foreach (SquadUnit unit in units)
+            {
+                if (unit == null || !TryPlanUnit(unit.Navigation, config))
+                {
+                    plans.Clear();
+                    return Publish(MoveCommandStatus.NoCompletePath, 0, count);
+                }
+            }
+
+            int moved = 0;
+            foreach (PlannedMove plan in plans)
+            {
+                if (plan.Navigation.TryApply(plan.Target, plan.Path))
+                    moved++;
+            }
+
+            plans.Clear();
+            return Publish(moved == count ? MoveCommandStatus.Success : MoveCommandStatus.Partial, moved, count);
+        }
+
+        private bool TryPlanUnit(UnitNavigation navigation, RtsPrototypeSettings.MovementConfiguration config)
+        {
+            if (!navigation.IsReady)
+                return false;
+
+            NavMeshAgent agent = navigation.Agent;
+            NavMeshQueryFilter filter = new() { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
+            NavMeshPath path = new();
+            foreach (Vector3 candidate in candidates)
+            {
+                if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, config.sampleRadius, filter) ||
+                    !FormationLayout.IsSeparated(hit.position, assigned, config.minimumSeparation) ||
+                    !navigation.TryPlan(hit.position, path))
+                    continue;
+
+                assigned.Add(hit.position);
+                plans.Add(new PlannedMove(navigation, hit.position, path));
+                return true;
+            }
+
+            return false;
+        }
+
+        private MoveCommandResult Publish(MoveCommandStatus status, int moved, int requested)
+        {
+            LastResult = new MoveCommandResult(status, moved, requested);
+            MoveIssued?.Invoke(LastResult);
+            return LastResult;
+        }
+    }
+}

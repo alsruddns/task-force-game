@@ -1,8 +1,8 @@
 # 기술 아키텍처
 
 - 작성일: 2026-12-21
-- 기준 문서: GDD 버전 2 (v0.2), AGENTS.md 버전 1
-- 상태: Phase 0 초기화 및 실행 검증 완료. 이후 모듈 설계는 구현 예정.
+- 기준 문서: GDD 버전 3 (v0.3), AGENTS.md 버전 2
+- 상태: Phase 0 및 Phase 1 RTS 프로토타입 구현, Play Mode 테스트와 Windows 빌드 검증 완료.
 
 ## 1. 엔진과 기술 후보
 
@@ -16,7 +16,7 @@
 | ScriptableObject | 에디터에서 게임 정의 데이터를 작성하고 Unity 에셋 참조와 연결 |
 | Unity Profiler | CPU, GPU, GC와 활성 개체 관련 병목 계측 |
 
-2026-12-21 Unity 6.7 LTS 6000.7.1f1로 첫 Universal 3D 프로젝트를 생성했으나 번들 URP 17.7.0의 누락된 .meta 파일 때문에 CS0246 컴파일 오류가 발생했다. Unity 6.3 LTS 6000.3.31f1로 새 프로젝트를 생성하여 컴파일, Edit/Play Mode 테스트, Windows x64 빌드 및 플레이어 시작을 검증했다. 초기 개발 버전을 6000.3.31f1로 고정하고 성능 검증 이후 엔진 후보의 최종 채택을 판단한다. [6000.3.31f1 릴리스](https://unity.com/releases/editor/whats-new/6000.3.31f1)
+2026-12-21 Unity 6.7 LTS 6000.7.1f1로 첫 Universal 3D 프로젝트를 생성했으나 번들 URP 17.7.0의 누락된 .meta 파일 때문에 CS0246 컴파일 오류가 발생했다. Unity 6.3 LTS 6000.3.31f1로 새 프로젝트를 생성하여 컴파일, Edit/Play Mode 테스트, Windows x64 빌드 및 플레이어 시작을 검증했다. GDD v0.3 기준 개발 버전은 6000.3.31f1로 고정하며 엔진 및 패키지 업그레이드는 사용자 승인과 별도 호환성 검증이 필요하다. [6000.3.31f1 릴리스](https://unity.com/releases/editor/whats-new/6000.3.31f1)
 
 현재 패키지는 URP 17.3.0, Input System 1.20.2, AI Navigation 2.0.17, Test Framework 1.6.0이며, 의존성 잠금은 Game/Packages/packages-lock.json에 기록한다. 초기 Windows 빌드는 Mono 스크립팅 백엔드를 사용한다. 프로젝트는 Unity Cloud에 연결하지 않고 템플릿의 멀티플레이·Collaboration·Analytics·Visual Scripting 의존성을 제거했다.
 
@@ -24,7 +24,7 @@
 
 ## 2. 저장소 구조
 
-저장소 루트는 기획 및 개발 문서를 관리한다. Unity Hub의 Universal 3D 템플릿으로 `Game/` 프로젝트를 생성했다. 템플릿의 기본 씬을 `Assets/TaskForce/Scenes/Bootstrap.unity`로 구성하고 원본 GUID를 유지했다. 아래 Scripts, Data, Prefabs, Art, UI 하위 구조는 구현 단계에 추가할 설계이다.
+저장소 루트는 기획 및 개발 문서를 관리한다. Unity Hub의 Universal 3D 템플릿으로 `Game/` 프로젝트를 생성했다. 템플릿의 기본 씬을 `Assets/TaskForce/Scenes/Bootstrap.unity`로 구성하고 원본 GUID를 유지했다. Phase 1에서 Phase1Rts 씬과 Scripts, Data, Prefabs, Art 및 Editor 폴더를 추가했다. UI는 현재 씬에 배치했다.
 
     task-force-game/
     ├── AGENTS.md
@@ -41,15 +41,15 @@
         ├── Assets/
         │   ├── Settings/             (템플릿 렌더링 설정)
         │   └── TaskForce/
-        │       ├── Scenes/           (Bootstrap.unity)
-        │       ├── Scripts/          (예정)
-        │       │   ├── Domain/
+        │       ├── Scenes/           (Bootstrap, Phase1Rts)
+        │       ├── Scripts/          (TaskForce.Rts)
+        │       │   ├── Data/
         │       │   ├── Gameplay/
         │       │   └── Presentation/
-        │       ├── Data/             (예정)
-        │       ├── Prefabs/          (예정)
-        │       ├── Art/              (예정)
-        │       ├── UI/               (예정)
+        │       ├── Data/             (Phase1Settings, NavMesh, Input Actions)
+        │       ├── Prefabs/          (PrototypeSoldier)
+        │       ├── Art/              (Prototype 재질)
+        │       ├── Editor/           (Phase1SceneAuthoring)
         │       └── Tests/
         │           ├── EditMode/
         │           └── PlayMode/
@@ -65,7 +65,7 @@
 - Presentation — 카메라, 입력 변환, UI, 선택 표시, 모델, 애니메이션, VFX, 사운드. 게임플레이에 명령/의도를 보내고 결과 상태를 표시한다.
 - Editor와 Tests — 정의 데이터 검증 도구와 Edit/Play Mode 테스트. 런타임 빌드와 분리한다.
 
-현재 Bootstrap 씬에는 기본 카메라, 방향 광원, 글로벌 볼륨을 배치했고 초기 Build Settings의 활성 씬으로 등록했다. Phase 1부터 실제 RTS 조작과 임시 유닛을 추가한다. 필요한 서비스는 씬의 초기화 구성 요소와 Inspector 참조로 조립한다. 물리·NavMesh 등 Unity 기반 상태는 Unity 메인 스레드에서 접근하며, 도메인 규칙을 UI나 애니메이터 상태에 의존시키지 않는다.
+현재 Bootstrap 씬을 보존하고 Phase1Rts 씬을 Build Settings의 첫 번째 활성 씬으로 지정했다. Phase1Rts에는 평면 지형, 임시 장애물과 군인 4명, 카메라와 입력 및 HUD가 배치되어 있다. 필요한 서비스는 씬의 초기화 구성 요소와 Inspector 참조로 조립한다. 물리·NavMesh 등 Unity 기반 상태는 Unity 메인 스레드에서 접근하며, 도메인 규칙을 UI나 애니메이터 상태에 의존시키지 않는다.
 
 ## 4. 모듈 및 개발 순서
 
@@ -83,18 +83,20 @@
 | Wave / GameModes / Maps | 웨이브와 스폰 영역, 모드별 승패 및 보급, 맵 호환 |
 | SaveSystem | 로컬 프로필, 결과, 특성 해금 및 게임 저장 데이터 |
 
-Phase 1의 데이터 흐름 예시
+Phase 1의 실제 데이터 흐름
 
     Input Action → UnitSelection / Camera
     화면 좌표와 Raycast → 선택 대상 ID 또는 지면 목표
     UnitCommand → 유효성 검사 및 목적지 계산 → Navigation
     유닛 이동 상태 / 선택 집합 → Presentation
 
-클릭과 드래그는 화면 좌표로 판정하고 지면 목표는 물리 Raycast로 구한다. 카메라 조작, 지면 명령, 선택 가능 레이어 및 장애물을 구분한다. 유닛 여러 개의 이동 목표는 개별 유효 지점으로 분배하며 경로가 없으면 해당 상태를 명시적으로 전달한다. 사망/비활성 유닛은 선택과 명령 대상에서 제거한다. UI가 입력을 소비하는 경우 월드 명령으로 전달되지 않도록 검사한다. 구체적인 조작 방식과 카메라 각도는 프로토타입에서 조정한다.
+클릭과 드래그는 화면 좌표로 판정하고 지면 목표는 물리 Raycast로 구한다. 카메라 조작, 지면 명령, 선택 가능 레이어 및 장애물을 구분한다. 유닛 여러 개의 이동 목표는 개별 유효 지점으로 분배하며 경로가 없으면 해당 상태를 명시적으로 전달한다. 사망/비활성 유닛은 선택과 명령 대상에서 제거한다. UI가 입력을 소비하는 경우 월드 명령으로 전달되지 않도록 검사한다. 카메라는 RTS Input Action을 카메라 기준 XZ 이동으로 변환하고, Orthographic Size로 줌을 조정한다. 클릭은 Ground/Obstacle/Unit 레이캐스트의 첫 충돌로 판정하고, 드래그는 활성 유닛의 화면 좌표를 사각형과 비교한다. Shift는 클릭·드래그 결과의 선택 상태를 전환한다.
+
+Phase 1은 TaskForce.Rts 어셈블리 내 Gameplay(유닛·선택·명령·경로)와 Presentation(카메라·입력·HUD·선택 표현)으로 구성한다. NavMeshSurface의 저장된 데이터가 활성화된 뒤 UnitNavigation이 에이전트를 활성화한다. 명령은 가능한 목적지와 완전한 경로를 모두 계획한 뒤 적용한다. 실패한 계획은 기존 경로를 유지한다. 선택과 내비게이션 상태는 루트 컴포넌트에 있으며, 시각 모델은 VisualModel 자식으로 교체할 수 있다. 자세한 검증은 [PHASE_1_RTS.md](PHASE_1_RTS.md)에 기록한다.
 
 ## 5. 데이터 기반 설정 계약
 
-정의 자산은 ScriptableObject로 작성하고 게임 시작 전 필요한 데이터를 검증하여 읽기 전용 정의로 구성한다. 정의 ID는 이름 및 파일 경로와 독립적인 영구 문자열이다. 저장 중에는 런타임 인스턴스 ID를 정의 ID와 함께 사용한다. Unity 참조 GUID는 에셋 연결에 사용한다.
+Phase 1은 Phase1Settings.asset(ScriptableObject)과 RtsControls.inputactions에 카메라, 선택 임계값, 이동·목표 분배 및 키 매핑을 정의했다. 게임 설정 정의 자산은 ScriptableObject로 작성하고 게임 시작 전 필요한 데이터를 검증하여 런타임 상태와 분리한다. 정의 ID는 이름 및 파일 경로와 독립적인 영구 문자열이다. 저장 중에는 런타임 인스턴스 ID를 정의 ID와 함께 사용한다. Unity 참조 GUID는 에셋 연결에 사용한다.
 
 | 정의 데이터 | 주요 필드 예시 (수치 미확정) |
 | --- | --- |

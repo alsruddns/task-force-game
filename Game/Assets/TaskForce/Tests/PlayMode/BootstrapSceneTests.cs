@@ -13,7 +13,7 @@ namespace TaskForce.Tests.PlayMode
         [UnityTest]
         public IEnumerator BootstrapLoadsWithAnActiveCameraAndUrp()
         {
-            yield return SceneManager.LoadSceneAsync(0, LoadSceneMode.Single);
+            yield return SceneManager.LoadSceneAsync("Bootstrap", LoadSceneMode.Single);
             yield return null;
 
             Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("Bootstrap"));

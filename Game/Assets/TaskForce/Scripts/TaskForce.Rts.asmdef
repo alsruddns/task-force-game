@@ -1,0 +1,9 @@
+{
+  "name": "TaskForce.Rts",
+  "rootNamespace": "TaskForce.Rts",
+  "references": [
+    "Unity.InputSystem",
+    "UnityEngine.UI"
+  ],
+  "autoReferenced": true
+}
