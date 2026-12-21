@@ -90,3 +90,6 @@ MonoBehaviour:
     groundFloorRange: 20
     extraRangePerFloor: 5
     scanInterval: 0.2
+    testFlare:
+      radius: 8
+      durationSeconds: 8

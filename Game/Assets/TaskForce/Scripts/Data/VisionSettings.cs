@@ -10,6 +10,22 @@ namespace TaskForce.Rts
         [Min(0)] public float extraRangePerFloor = 5f;
         [Min(0.01f)] public float scanInterval = .2f;
 
+        [Serializable]
+        public sealed class FlareSettings
+        {
+            [Min(0.01f)] public float radius = 8f;
+            [Min(0.01f)] public float durationSeconds = 8f;
+
+            internal void Validate()
+            {
+                if (!float.IsFinite(radius) || radius <= 0 ||
+                    !float.IsFinite(durationSeconds) || durationSeconds <= 0)
+                    throw new ArgumentException("Invalid flare vision settings.");
+            }
+        }
+
+        public FlareSettings testFlare = new();
+
         public float RangeAtFloor(int floor)
         {
             if (floor < 1) throw new ArgumentOutOfRangeException(nameof(floor));
@@ -22,6 +38,7 @@ namespace TaskForce.Rts
                 !float.IsFinite(extraRangePerFloor) || extraRangePerFloor < 0 ||
                 !float.IsFinite(scanInterval) || scanInterval <= 0)
                 throw new ArgumentException("Invalid squad vision settings.");
+            testFlare.Validate();
         }
 
         internal bool Covers(Vector3 source, int floor, Vector3 point)

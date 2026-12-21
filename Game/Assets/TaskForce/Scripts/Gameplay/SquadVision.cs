@@ -6,6 +6,7 @@ namespace TaskForce.Rts
     {
         private readonly UnitSelection selection;
         private readonly VisionSettings settings;
+        internal FlareVision Flares { get; } = new();
 
         internal SquadVision(UnitSelection selection, VisionSettings settings)
         {
@@ -14,7 +15,7 @@ namespace TaskForce.Rts
             this.settings = settings;
         }
 
-        internal bool CanSee(Vector3 point)
+        internal bool CanSee(Vector3 point, double now)
         {
             // Query live roster entries only for a candidate in range, a shot, or the periodic HUD refresh.
             foreach (var unit in selection.Units)
@@ -23,7 +24,7 @@ namespace TaskForce.Rts
                     settings.Covers(unit.transform.position, unit.SightFloor, point))
                     return true;
 
-            return false;
+            return Flares.Covers(point, now);
         }
     }
 }

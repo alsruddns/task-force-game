@@ -1,0 +1,25 @@
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    internal static class FlareMarkers
+    {
+        internal static void Draw(Camera camera, FlareVision flares, double now)
+        {
+            Color previous = GUI.color;
+            GUI.color = new Color(1f, .83f, .35f);
+            foreach (var area in flares.Areas)
+            {
+                double remaining = area.ExpiresAt - now;
+                if (remaining <= 0) continue;
+                Vector3 point = camera.WorldToScreenPoint(area.Center + Vector3.up * .4f);
+                if (point.z <= 0 || point.x < 0 || point.x > Screen.width || point.y < 0 || point.y > Screen.height)
+                    continue;
+                float y = Screen.height - point.y;
+                GUI.DrawTexture(new Rect(point.x - 4, y - 4, 8, 8), Texture2D.whiteTexture);
+                GUI.Label(new Rect(point.x + 8, y - 12, 120, 24), $"Test flare  {System.Math.Ceiling(remaining)}s");
+            }
+            GUI.color = previous;
+        }
+    }
+}

@@ -13,12 +13,21 @@ namespace TaskForce.Rts
         private float nextMarkerScan;
 
         public bool IsSpotted(Combatant enemy) =>
-            enemy != null && enemy.Enemy && enemy.Alive && squadVision.CanSee(enemy.transform.position);
+            enemy != null && enemy.Enemy && enemy.Alive && squadVision.CanSee(enemy.transform.position, Time.timeAsDouble);
+
+        internal FlareVision FlareVision => squadVision.Flares;
+
+        internal void AddTestFlare(Vector3 point)
+        {
+            FlareVision.Add(point, Time.timeAsDouble, VisionSettings.testFlare);
+            nextMarkerScan = 0;
+        }
 
         private void LateUpdate()
         {
             if (squadVision == null || Time.time < nextMarkerScan) return;
             nextMarkerScan = Time.time + VisionSettings.scanInterval;
+            FlareVision.RemoveExpired(Time.timeAsDouble);
             spottedEnemies.Clear();
             foreach (var actor in Actors)
                 if (IsSpotted(actor))
@@ -50,6 +59,7 @@ namespace TaskForce.Rts
                 GUI.DrawTexture(bar, Texture2D.whiteTexture);
             }
             GUI.color = previous;
+            if (squadVision != null) FlareMarkers.Draw(view, FlareVision, Time.timeAsDouble);
         }
 
         internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision)

@@ -14,6 +14,9 @@ namespace TaskForce.Rts
 
         private Text progressionText;
         private Text stanceText;
+        private Button testFlareButton;
+        private Text testFlareText;
+        private RtsInputController input;
         private SquadUnit inspectedUnit;
 
         private void Awake()
@@ -33,12 +36,37 @@ namespace TaskForce.Rts
             stanceText = Instantiate(progressionText, panel);
             stanceText.name = "Selected Unit Stance";
             stanceText.rectTransform.anchoredPosition = new Vector2(12, -188);
-            panel.sizeDelta += new Vector2(0, 44);
+            CreateTestFlareButton(panel);
+            panel.sizeDelta += new Vector2(0, 80);
         }
+
+        private void CreateTestFlareButton(RectTransform panel)
+        {
+            input = command.GetComponent<RtsInputController>();
+            var control = new GameObject("Test Flare Button", typeof(RectTransform), typeof(Image), typeof(Button));
+            control.transform.SetParent(panel, false);
+            var rect = (RectTransform)control.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
+            rect.anchoredPosition = new Vector2(12, -216);
+            rect.sizeDelta = new Vector2(312, 28);
+            var image = control.GetComponent<Image>();
+            image.color = new Color(.18f, .32f, .34f);
+            testFlareButton = control.GetComponent<Button>();
+            testFlareButton.targetGraphic = image;
+            testFlareText = Instantiate(stanceText, rect);
+            testFlareText.rectTransform.anchoredPosition = new Vector2(8, -2);
+            testFlareText.rectTransform.sizeDelta = new Vector2(296, 24);
+            RefreshFlareButton(false);
+        }
+
+        private void RefreshFlareButton(bool placing) =>
+            testFlareText.text = placing ? "Click ground to place test flare" : "Place test flare";
 
         private void OnEnable()
         {
             selection.SelectionChanged += RefreshSelection;
+            testFlareButton.onClick.AddListener(input.ToggleTestFlarePlacement);
+            input.TestFlarePlacementChanged += RefreshFlareButton;
             command.MoveIssued += ShowCommand;
             command.StanceChanged += RefreshStance;
             resetCameraButton.onClick.AddListener(cameraController.ResetCamera);
@@ -51,6 +79,8 @@ namespace TaskForce.Rts
         private void OnDisable()
         {
             selection.SelectionChanged -= RefreshSelection;
+            testFlareButton.onClick.RemoveListener(input.ToggleTestFlarePlacement);
+            input.TestFlarePlacementChanged -= RefreshFlareButton;
             Inspect(null);
             command.MoveIssued -= ShowCommand;
             command.StanceChanged -= RefreshStance;

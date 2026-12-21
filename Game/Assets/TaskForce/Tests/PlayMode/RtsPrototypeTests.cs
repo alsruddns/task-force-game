@@ -289,6 +289,96 @@ namespace TaskForce.Tests.PlayMode
             yield return null;
         }
 
+        [UnityTest]
+        public IEnumerator TestFlareButtonRevealsGroundAndExpiryStopsDirectFire()
+        {
+            foreach (var actor in Object.FindObjectsByType<Combatant>(FindObjectsSortMode.None))
+                if (actor.Enemy) actor.gameObject.SetActive(false);
+
+            var encounter = command.GetComponent<Encounter>();
+            var shooter = selection.Units[0];
+            var rifleman = shooter.GetComponent<Combatant>();
+            Assert.That(shooter.Navigation.Agent.Warp(new Vector3(-21, 0, -19)), Is.True);
+            for (int index = 1; index < selection.Units.Count; index++)
+                Assert.That(selection.Units[index].Navigation.Agent.Warp(new Vector3(-24, 0, -19 + index)), Is.True);
+            var enemy = encounter.Spawn(new Vector3(1, 0, -19));
+            enemy.SetOrder(Order.Stop);
+            selection.SelectSingle(shooter, false);
+            Assert.That(encounter.IsSpotted(enemy), Is.False);
+            var button = GameObject.Find("Test Flare Button").GetComponent<Button>();
+            var buttonScreen = RectTransformUtility.WorldToScreenPoint(null,
+                ((RectTransform)button.transform).TransformPoint(((RectTransform)button.transform).rect.center));
+
+            yield return Click(buttonScreen, MouseButton.Left);
+            Assert.That(button.GetComponentInChildren<Text>().text, Does.Contain("Click ground"));
+            Assert.That(encounter.FlareVision.Areas, Is.Empty);
+            Vector3 ground = new(2, 0, -21);
+            Vector2 groundScreen = view.WorldToScreenPoint(ground);
+            Assert.That(new Rect(0, 0, Screen.width, Screen.height).Contains(groundScreen), Is.True);
+            yield return Click(groundScreen, MouseButton.Left);
+            Assert.That(encounter.FlareVision.Areas, Has.Count.EqualTo(1));
+            Assert.That(Vector3.Distance(encounter.FlareVision.Areas[0].Center, ground), Is.LessThan(.1f));
+            Assert.That(selection.Selected[0], Is.SameAs(shooter));
+            Assert.That(encounter.IsSpotted(enemy), Is.True);
+
+            var outsideWeaponRange = encounter.Spawn(new Vector3(6, 0, -19));
+            outsideWeaponRange.SetOrder(Order.Stop);
+            Assert.That(encounter.IsSpotted(outsideWeaponRange), Is.True);
+            command.Issue(Order.Attack, outsideWeaponRange);
+            Assert.That(rifleman.Target, Is.Null);
+            yield return TargetEnemyAt(view.WorldToScreenPoint(enemy.transform.position + Vector3.up));
+            Assert.That(rifleman.Target, Is.SameAs(enemy));
+            Assert.That(enemy.Health, Is.LessThan(enemy.Maximum));
+
+            // Advance to actual expiry with the target alive so stopping is attributable to vision.
+            rifleman.SetOrder(Order.Stop);
+            double expires = encounter.FlareVision.Areas[0].ExpiresAt;
+            while (Time.timeAsDouble < expires - .25)
+                yield return null;
+            command.Issue(Order.Attack, enemy);
+            Assert.That(rifleman.Target, Is.SameAs(enemy));
+            yield return null;
+            int beforeExpiry = enemy.Health;
+            Assert.That(enemy.Alive, Is.True);
+            yield return new WaitForSeconds(1f);
+            Assert.That(encounter.IsSpotted(enemy), Is.False);
+            Assert.That(rifleman.Target, Is.Null);
+            Assert.That(enemy.Health, Is.EqualTo(beforeExpiry));
+            Assert.That(encounter.FlareVision.Areas, Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator AlliedVisionSurvivesExpiryAndSceneReloadClearsFlareSources()
+        {
+            var encounter = command.GetComponent<Encounter>();
+            var enemy = encounter.Spawn(selection.Units[0].transform.position + Vector3.right * 2);
+            enemy.SetOrder(Order.Stop);
+            var settings = encounter.VisionSettings.testFlare;
+            float previousDuration = settings.durationSeconds;
+            try
+            {
+                settings.durationSeconds = .15f;
+                encounter.AddTestFlare(enemy.transform.position);
+            }
+            finally
+            {
+                settings.durationSeconds = previousDuration;
+            }
+            yield return new WaitForSeconds(.4f);
+            Assert.That(encounter.FlareVision.Areas, Is.Empty);
+            Assert.That(encounter.IsSpotted(enemy), Is.True);
+
+            encounter.AddTestFlare(enemy.transform.position);
+            Assert.That(encounter.FlareVision.Areas, Has.Count.EqualTo(1));
+            yield return SceneManager.LoadSceneAsync("Phase1Rts");
+            yield return null;
+            var newCommand = Object.FindFirstObjectByType<UnitCommand>();
+            GameObject.Find("Use default squad").GetComponent<Button>().onClick.Invoke();
+            yield return null;
+            Assert.That(encounter == null, Is.True);
+            Assert.That(newCommand.GetComponent<Encounter>().FlareVision.Areas, Is.Empty);
+        }
+
         private IEnumerator TargetEnemyAt(Vector2 screen)
         {
             InputSystem.QueueStateEvent(mouse, new MouseState { position = screen });

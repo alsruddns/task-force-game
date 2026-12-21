@@ -30,6 +30,21 @@ namespace TaskForce.Rts
         private EventSystem raycastEventSystem;
         private PointerEventData uiPointer;
         private bool targeting;
+        private bool placingTestFlare;
+
+        internal event System.Action<bool> TestFlarePlacementChanged;
+
+        internal void ToggleTestFlarePlacement()
+        {
+            if (!command.AcceptsWorldInput) return;
+            bool begin = !placingTestFlare;
+            CancelGesture();
+            if (!begin) return;
+
+            EventSystem.current?.SetSelectedGameObject(null);
+            placingTestFlare = true;
+            TestFlarePlacementChanged?.Invoke(true);
+        }
         private bool selecting;
         private bool toggleSelection;
         private Vector2 start;
@@ -92,7 +107,21 @@ namespace TaskForce.Rts
                     targeting = true;
                 }
             }
-            if (moveOrder.WasPressedThisFrame()) targeting = false;
+            if (moveOrder.WasPressedThisFrame())
+            {
+                targeting = false;
+                CancelTestFlarePlacement();
+            }
+
+            if (placingTestFlare && select.WasPressedThisFrame())
+            {
+                if (!overUi && TryPickGround(position, out var point))
+                {
+                    command.GetComponent<Encounter>().AddTestFlare(point);
+                    CancelTestFlarePlacement();
+                }
+                return;
+            }
             if (targeting && select.WasPressedThisFrame())
             {
                 targeting = false;
@@ -149,13 +178,20 @@ namespace TaskForce.Rts
 
         private void IssueWorldMove(Vector2 position)
         {
-            Ray ray = cameraController.ViewCamera.ScreenPointToRay(position);
-            if (Physics.Raycast(ray, out RaycastHit hit, cameraController.ViewCamera.farClipPlane,
-                    movementRayMask, QueryTriggerInteraction.Ignore) &&
-                (groundMask.value & (1 << hit.collider.gameObject.layer)) != 0)
-                command.MoveSelected(hit.point);
+            if (TryPickGround(position, out var point))
+                command.MoveSelected(point);
             else
                 command.RejectInvalidDestination();
+        }
+
+        private bool TryPickGround(Vector2 position, out Vector3 point)
+        {
+            Ray ray = cameraController.ViewCamera.ScreenPointToRay(position);
+            bool hitGround = Physics.Raycast(ray, out RaycastHit hit, cameraController.ViewCamera.farClipPlane,
+                movementRayMask, QueryTriggerInteraction.Ignore) &&
+                (groundMask.value & (1 << hit.collider.gameObject.layer)) != 0;
+            point = hit.point;
+            return hitGround;
         }
 
         private bool IsOverUi(Vector2 position)
@@ -181,8 +217,16 @@ namespace TaskForce.Rts
             return false;
         }
 
+        private void CancelTestFlarePlacement()
+        {
+            if (!placingTestFlare) return;
+            placingTestFlare = false;
+            TestFlarePlacementChanged?.Invoke(false);
+        }
+
         private void CancelGesture()
         {
+            CancelTestFlarePlacement();
             targeting = false;
             selecting = false;
             if (selectionBox != null)
