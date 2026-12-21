@@ -111,3 +111,12 @@ MonoBehaviour:
     - {x: -15, y: 0, z: -9}
     - {x: -17, y: 0, z: -3}
     - {x: -14, y: 0, z: 4}
+  supplies:
+    generalSlots: 5
+    pickupDistance: 3.5
+    treatment:
+      id: treatment
+      healthRestored: 30
+    cratePositions:
+    - {x: -13, y: 0, z: -4}
+    - {x: -18, y: 0, z: -6}

@@ -18,6 +18,7 @@ namespace TaskForce.Rts
         public float AttackRange => encounter.Config.riflemanRange.Resolve(hasRiflemanRange, IsProne, stats.range);
         private bool hasRiflemanRange;
 
+        internal event System.Action HealthChanged;
         internal event System.Action<Combatant, int> Defeated;
         private readonly DefeatReward reward = new();
 
@@ -76,10 +77,19 @@ namespace TaskForce.Rts
             nextHoldScan = 0;
         }
 
+        internal bool TryHeal(int amount)
+        {
+            if (!Alive || amount <= 0 || Health >= Maximum) return false;
+            Health += Mathf.Min(amount, Maximum - Health);
+            HealthChanged?.Invoke();
+            return true;
+        }
+
         public void Damage(int amount)
         {
             if (!Alive || amount <= 0) return;
             Health = Mathf.Max(0, Health - amount);
+            HealthChanged?.Invoke();
             if (Health > 0) return;
             Halt();
             Target = null;

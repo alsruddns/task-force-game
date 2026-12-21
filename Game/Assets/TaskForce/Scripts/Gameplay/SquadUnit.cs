@@ -25,6 +25,7 @@ namespace TaskForce.Rts
         public Vector3 SelectionPoint => selectionAnchor.position;
         public UnitNavigation Navigation => navigation;
         public bool IsSelected { get; private set; }
+        internal UnitInventory Inventory { get; set; }
         public UnitProgression Progression { get; internal set; }
         public SquadFormation.Member DeploymentMember { get; internal set; }
         public bool IsLeader { get; internal set; }

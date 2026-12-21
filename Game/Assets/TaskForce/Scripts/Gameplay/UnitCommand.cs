@@ -93,7 +93,7 @@ namespace TaskForce.Rts
             deploymentFrame = Time.frameCount;
             encounterStarted = true;
             ActiveEncounter = gameObject.AddComponent<Encounter>();
-            ActiveEncounter.Begin(selection, settings.combat, settings.progression, settings.vision);
+            ActiveEncounter.Begin(selection, settings.combat, settings.progression, settings.vision, settings.supplies);
         }
 
         internal Encounter ActiveEncounter { get; private set; }
@@ -106,6 +106,25 @@ namespace TaskForce.Rts
 
         internal bool StartSurvival(bool useDemoTime = false) =>
             AcceptsWorldInput && ActiveEncounter.StartWaveDemo(WaveDemoSettings, SurvivalDemoSettings, useDemoTime);
+
+        internal string TreatmentId => settings.supplies?.treatment?.id;
+
+        internal SupplyActionResult TakeNearbyTreatment() =>
+            TryGetSingleLivingMember(out var unit, out _)
+                ? ActiveEncounter.TakeNearbyTreatment(unit) : SupplyActionResult.SelectOneLivingMember;
+
+        internal SupplyActionResult UseTreatment() =>
+            TryGetSingleLivingMember(out var unit, out var actor) && unit.Inventory != null
+                ? unit.Inventory.UseTreatment(actor, TreatmentId) : SupplyActionResult.SelectOneLivingMember;
+
+        private bool TryGetSingleLivingMember(out SquadUnit unit, out Combatant actor)
+        {
+            unit = null;
+            actor = null;
+            if (!AcceptsWorldInput || selection.Selected.Count != 1) return false;
+            unit = selection.Selected[0];
+            return unit != null && unit.TryGetComponent(out actor) && actor.Alive;
+        }
 
         internal void ToggleProneSelected()
         {

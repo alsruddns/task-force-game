@@ -12,6 +12,8 @@ namespace TaskForce.Rts
         private readonly HashSet<Combatant> spottedEnemies = new();
         private float nextMarkerScan;
         internal WaveSession WaveDemo { get; private set; }
+        private readonly List<SupplyCrate> supplyCrates = new();
+        internal IReadOnlyList<SupplyCrate> SupplyCrates => supplyCrates;
 
         internal bool StartWaveDemo(WaveSettings settings, SurvivalSettings survival = null, bool useDemoTime = false)
         {
@@ -93,20 +95,24 @@ namespace TaskForce.Rts
             }
             GUI.color = previous;
             if (squadVision != null) FlareMarkers.Draw(view, FlareVision, Time.timeAsDouble);
+            SupplyMarkers.Draw(view, supplyCrates);
             if (WaveDemo?.RescuePoint is Vector3 rescue)
                 RescueMarker.Draw(view, rescue, WaveDemo.BoardingRadius, WaveDemo.Status.Phase == WavePhase.Cleared);
         }
 
-        internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision)
+        internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision, SupplySettings supplies)
         {
             Config = config;
             config.Validate();
             VisionSettings = vision;
             squadVision = new SquadVision(selection, vision);
             experienceSharing = new ExperienceSharing(progression.sharingRadius);
+            ConfigureSupplies(supplies);
             foreach (var unit in selection.Units)
             {
                 unit.Progression = new UnitProgression(progression);
+                if (supplies != null && supplies.IsValid)
+                    unit.Inventory = new UnitInventory(supplies.generalSlots);
                 squad.Add(unit);
                 var actor = unit.gameObject.AddComponent<Combatant>();
                 actor.Initialize(this, unit.Navigation);
@@ -143,6 +149,42 @@ namespace TaskForce.Rts
                     if (actor.Enemy) actor.SetOrder(Order.Hunt, Actors[0]);
                 gameObject.AddComponent<EncounterSample>().Begin(Actors, requestedEnemies);
             }
+        }
+
+        private void ConfigureSupplies(SupplySettings settings)
+        {
+            if (settings == null || !settings.IsValid || settings.cratePositions == null) return;
+
+            var occupied = new HashSet<Vector3>();
+            foreach (var point in settings.cratePositions)
+                if (TryResolveSpawnPoint(point, out var resolved) && occupied.Add(resolved))
+                    supplyCrates.Add(new SupplyCrate(resolved, settings.treatment, settings.pickupDistance));
+        }
+
+        internal SupplyActionResult TakeNearbyTreatment(SquadUnit unit)
+        {
+            Vector3 origin = unit.transform.position;
+            SupplyCrate nearest = null;
+            bool emptyNearby = false;
+            float distanceSquared = float.PositiveInfinity;
+            foreach (var crate in supplyCrates)
+            {
+                if (!crate.InRange(origin)) continue;
+                if (crate.IsEmpty)
+                {
+                    emptyNearby = true;
+                    continue;
+                }
+
+                float candidateDistance = (crate.Position - origin).sqrMagnitude;
+                if (candidateDistance >= distanceSquared) continue;
+                nearest = crate;
+                distanceSquared = candidateDistance;
+            }
+
+            if (nearest != null)
+                return nearest.Take(unit.Inventory, unit.GetComponent<Combatant>().Alive, origin);
+            return emptyNearby ? SupplyActionResult.EmptyCrate : SupplyActionResult.NoCrateInRange;
         }
 
         public Combatant Spawn(Vector3 point)

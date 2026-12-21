@@ -20,6 +20,11 @@ namespace TaskForce.Rts
         private Text waveText;
         private Button extractionButton;
         private Text extractionText;
+        private Text suppliesText;
+        private Button takeTreatmentButton;
+        private Button useTreatmentButton;
+        private Combatant healthSubject;
+        private UnitInventory inventorySubject;
         private WaveSession observedWave;
         private RtsInputController input;
         private SquadUnit inspectedUnit;
@@ -48,24 +53,31 @@ namespace TaskForce.Rts
             waveText.text = "Start wave demo";
             extractionButton = CreateHudButton(panel, "Extraction Demo Button", 288, out extractionText);
             extractionText.text = "Start extraction demo";
-            panel.sizeDelta += new Vector2(0, 152);
+            suppliesText = Instantiate(progressionText, panel);
+            suppliesText.name = "Selected Treatment Status";
+            suppliesText.rectTransform.anchoredPosition = new Vector2(12, -322);
+            takeTreatmentButton = CreateHudButton(panel, "Take Treatment Button", 348, out var takeText, 12, 152);
+            takeText.text = "Take nearby treatment";
+            useTreatmentButton = CreateHudButton(panel, "Use Treatment Button", 348, out var useText, 172, 152);
+            useText.text = "Use treatment";
+            panel.sizeDelta += new Vector2(0, 216);
         }
 
-        private Button CreateHudButton(RectTransform panel, string name, float top, out Text label)
+        private Button CreateHudButton(RectTransform panel, string name, float top, out Text label, float left = 12, float width = 312)
         {
             var control = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
             control.transform.SetParent(panel, false);
             var rect = (RectTransform)control.transform;
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
-            rect.anchoredPosition = new Vector2(12, -top);
-            rect.sizeDelta = new Vector2(312, 28);
+            rect.anchoredPosition = new Vector2(left, -top);
+            rect.sizeDelta = new Vector2(width, 28);
             var image = control.GetComponent<Image>();
             image.color = new Color(.18f, .32f, .34f);
             var button = control.GetComponent<Button>();
             button.targetGraphic = image;
             label = Instantiate(stanceText, rect);
             label.rectTransform.anchoredPosition = new Vector2(8, -2);
-            label.rectTransform.sizeDelta = new Vector2(296, 24);
+            label.rectTransform.sizeDelta = new Vector2(width - 16, 24);
             return button;
         }
 
@@ -111,6 +123,7 @@ namespace TaskForce.Rts
                 return;
             }
 
+            if (snapshot.Phase == WavePhase.Cleared) RefreshSupplies();
             waveText.text = $"Final wave {snapshot.Number} | Left {snapshot.RemainingEnemies}";
             extractionText.text = snapshot.Phase switch
             {
@@ -123,6 +136,8 @@ namespace TaskForce.Rts
         private void OnEnable()
         {
             selection.SelectionChanged += RefreshSelection;
+            takeTreatmentButton.onClick.AddListener(TakeTreatment);
+            useTreatmentButton.onClick.AddListener(UseTreatment);
             testFlareButton.onClick.AddListener(input.ToggleTestFlarePlacement);
             waveButton.onClick.AddListener(StartRegularDemo);
             extractionButton.onClick.AddListener(StartExtractionDemo);
@@ -140,6 +155,9 @@ namespace TaskForce.Rts
         private void OnDisable()
         {
             selection.SelectionChanged -= RefreshSelection;
+            takeTreatmentButton.onClick.RemoveListener(TakeTreatment);
+            useTreatmentButton.onClick.RemoveListener(UseTreatment);
+            BindSupplies(null);
             testFlareButton.onClick.RemoveListener(input.ToggleTestFlarePlacement);
             waveButton.onClick.RemoveListener(StartRegularDemo);
             extractionButton.onClick.RemoveListener(StartExtractionDemo);
@@ -157,6 +175,49 @@ namespace TaskForce.Rts
             if (selectedText != null)
                 selectedText.text = $"Selected  {selection.Selected.Count} / {selection.Units.Count}";
             Inspect(selection.Selected.Count > 0 ? selection.Selected[0] : null);
+            BindSupplies(selection.Selected.Count == 1 ? selection.Selected[0] : null);
+        }
+
+        private void BindSupplies(SquadUnit unit)
+        {
+            if (healthSubject != null) healthSubject.HealthChanged -= RefreshSupplies;
+            if (inventorySubject != null) inventorySubject.Changed -= RefreshSupplies;
+            healthSubject = unit != null ? unit.GetComponent<Combatant>() : null;
+            inventorySubject = unit != null ? unit.Inventory : null;
+            if (healthSubject != null) healthSubject.HealthChanged += RefreshSupplies;
+            if (inventorySubject != null) inventorySubject.Changed += RefreshSupplies;
+            RefreshSupplies();
+        }
+
+        private void RefreshSupplies()
+        {
+            bool hasMember = healthSubject != null && healthSubject.Alive && inventorySubject != null;
+            int treatmentCount = hasMember ? inventorySubject.Count(command.TreatmentId) : 0;
+            takeTreatmentButton.interactable = hasMember && command.AcceptsWorldInput;
+            useTreatmentButton.interactable = hasMember && command.AcceptsWorldInput &&
+                treatmentCount > 0 && healthSubject.Health < healthSubject.Maximum;
+            suppliesText.text = hasMember
+                ? $"HP {healthSubject.Health}/{healthSubject.Maximum}  |  Treatment {treatmentCount}/{inventorySubject.Capacity}"
+                : "Select one living member for supplies";
+        }
+
+        private void TakeTreatment() => ShowSupplyResult(command.TakeNearbyTreatment());
+        private void UseTreatment() => ShowSupplyResult(command.UseTreatment());
+
+        private void ShowSupplyResult(SupplyActionResult result)
+        {
+            UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
+            statusText.text = result switch
+            {
+                SupplyActionResult.Collected => "Treatment collected",
+                SupplyActionResult.Healed => "Treatment used",
+                SupplyActionResult.EmptyCrate => "Nearby supply crate is empty",
+                SupplyActionResult.NoCrateInRange => "No supply crate in reach",
+                SupplyActionResult.InventoryFull => "General inventory is full",
+                SupplyActionResult.NoTreatment => "No treatment in inventory",
+                SupplyActionResult.HealingUnavailable => "Health is already full",
+                _ => "Select one living member first"
+            };
         }
 
         private void Inspect(SquadUnit unit)
