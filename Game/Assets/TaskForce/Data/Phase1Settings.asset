@@ -101,3 +101,13 @@ MonoBehaviour:
     - {x: -18, y: 0, z: 5}
     - {x: -6, y: 0, z: 8}
     - {x: -6, y: 0, z: -9}
+  survival:
+    finalAfterSeconds: 3000
+    demoFinalAfterSeconds: 20
+    finalEnemiesPerPoint: 2
+    boardingRadius: 4
+    requiredBoarders: 0
+    rescuePoints:
+    - {x: -15, y: 0, z: -9}
+    - {x: -17, y: 0, z: -3}
+    - {x: -14, y: 0, z: 4}

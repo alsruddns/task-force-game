@@ -18,6 +18,8 @@ namespace TaskForce.Rts
         private Text testFlareText;
         private Button waveButton;
         private Text waveText;
+        private Button extractionButton;
+        private Text extractionText;
         private WaveSession observedWave;
         private RtsInputController input;
         private SquadUnit inspectedUnit;
@@ -44,7 +46,9 @@ namespace TaskForce.Rts
             RefreshFlareButton(false);
             waveButton = CreateHudButton(panel, "Wave Demo Button", 252, out waveText);
             waveText.text = "Start wave demo";
-            panel.sizeDelta += new Vector2(0, 116);
+            extractionButton = CreateHudButton(panel, "Extraction Demo Button", 288, out extractionText);
+            extractionText.text = "Start extraction demo";
+            panel.sizeDelta += new Vector2(0, 152);
         }
 
         private Button CreateHudButton(RectTransform panel, string name, float top, out Text label)
@@ -68,10 +72,14 @@ namespace TaskForce.Rts
         private void RefreshFlareButton(bool placing) =>
             testFlareText.text = placing ? "Click ground to place test flare" : "Place test flare";
 
-        private void StartWaveDemo()
+        private void StartRegularDemo() => StartWaveDemo(extraction: false);
+
+        private void StartExtractionDemo() => StartWaveDemo(extraction: true);
+
+        private void StartWaveDemo(bool extraction)
         {
             if (command.ActiveEncounter?.WaveDemo != null) return;
-            if (!command.StartWaveDemo())
+            if (!(extraction ? command.StartSurvival(useDemoTime: true) : command.StartWaveDemo()))
             {
                 statusText.text = "Wave demo settings are unavailable.";
                 return;
@@ -87,23 +95,37 @@ namespace TaskForce.Rts
             if (observedWave == null) return;
 
             waveButton.interactable = false;
+            extractionButton.interactable = false;
             observedWave.StatusChanged += RefreshWaveStatus;
             RefreshWaveStatus(observedWave.Status);
         }
 
         private void RefreshWaveStatus(WaveStatus snapshot)
         {
-            string warning = snapshot.Number > 0 && snapshot.LastSpawned < snapshot.RequestedPoints
-                ? $" ({snapshot.LastSpawned}/{snapshot.RequestedPoints} spawned)" : "";
-            string label = $"Wave {snapshot.Number} | Next {snapshot.SecondsUntilNext}s | Left {snapshot.RemainingEnemies}{warning}";
-            if (waveText.text != label) waveText.text = label;
+            if (snapshot.Phase == WavePhase.Regular)
+            {
+                string warning = snapshot.Number > 0 && snapshot.LastSpawned < snapshot.RequestedPoints
+                    ? $" ({snapshot.LastSpawned}/{snapshot.RequestedPoints} spawned)" : "";
+                waveText.text = $"Wave {snapshot.Number} | Next {snapshot.SecondsUntilNext}s | Left {snapshot.RemainingEnemies}{warning}";
+                extractionText.text = snapshot.SecondsUntilFinal is int seconds ? $"Final wave in {seconds}s" : "";
+                return;
+            }
+
+            waveText.text = $"Final wave {snapshot.Number} | Left {snapshot.RemainingEnemies}";
+            extractionText.text = snapshot.Phase switch
+            {
+                WavePhase.Extraction => $"Board rescue boat | {snapshot.Boarding.Boarded}/{snapshot.Boarding.Required}",
+                WavePhase.Cleared => "Extraction complete",
+                _ => "Setup error: no valid rescue point"
+            };
         }
 
         private void OnEnable()
         {
             selection.SelectionChanged += RefreshSelection;
             testFlareButton.onClick.AddListener(input.ToggleTestFlarePlacement);
-            waveButton.onClick.AddListener(StartWaveDemo);
+            waveButton.onClick.AddListener(StartRegularDemo);
+            extractionButton.onClick.AddListener(StartExtractionDemo);
             BindWave(command.ActiveEncounter?.WaveDemo);
             input.TestFlarePlacementChanged += RefreshFlareButton;
             command.MoveIssued += ShowCommand;
@@ -119,7 +141,8 @@ namespace TaskForce.Rts
         {
             selection.SelectionChanged -= RefreshSelection;
             testFlareButton.onClick.RemoveListener(input.ToggleTestFlarePlacement);
-            waveButton.onClick.RemoveListener(StartWaveDemo);
+            waveButton.onClick.RemoveListener(StartRegularDemo);
+            extractionButton.onClick.RemoveListener(StartExtractionDemo);
             BindWave(null);
             input.TestFlarePlacementChanged -= RefreshFlareButton;
             Inspect(null);

@@ -54,7 +54,8 @@ namespace TaskForce.Rts
         private void Awake() => settings.MovementSettings.Validate();
 
         public string TeamName { get; private set; }
-        public bool AcceptsWorldInput => encounterStarted && Time.frameCount > deploymentFrame;
+        public bool AcceptsWorldInput => encounterStarted && Time.frameCount > deploymentFrame &&
+            ActiveEncounter?.WaveDemo?.Status.Phase != WavePhase.Cleared;
         private bool encounterStarted;
         private int deploymentFrame;
 
@@ -100,6 +101,11 @@ namespace TaskForce.Rts
 
         internal bool StartWaveDemo() =>
             AcceptsWorldInput && ActiveEncounter.StartWaveDemo(WaveDemoSettings);
+
+        internal SurvivalSettings SurvivalDemoSettings => settings.survival;
+
+        internal bool StartSurvival(bool useDemoTime = false) =>
+            AcceptsWorldInput && ActiveEncounter.StartWaveDemo(WaveDemoSettings, SurvivalDemoSettings, useDemoTime);
 
         internal void ToggleProneSelected()
         {

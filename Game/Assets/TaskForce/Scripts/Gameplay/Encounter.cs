@@ -13,14 +13,37 @@ namespace TaskForce.Rts
         private float nextMarkerScan;
         internal WaveSession WaveDemo { get; private set; }
 
-        internal bool StartWaveDemo(WaveSettings settings)
+        internal bool StartWaveDemo(WaveSettings settings, SurvivalSettings survival = null, bool useDemoTime = false)
         {
             if (WaveDemo != null || settings == null || !settings.IsValid) return false;
-            WaveDemo = new WaveSession(this, settings, Time.timeAsDouble);
+            float finalSeconds = survival == null ? 0 : useDemoTime ? survival.demoFinalAfterSeconds : survival.finalAfterSeconds;
+            if (survival != null && !survival.IsValid(finalSeconds)) return false;
+            WaveDemo = new WaveSession(this, settings, Time.timeAsDouble, survival, finalSeconds);
             return true;
         }
 
         private void Update() => WaveDemo?.Update(Time.timeAsDouble);
+
+        internal ExtractionProgress ReadBoarding(Vector3 center, SurvivalSettings settings)
+        {
+            int living = 0;
+            int boarded = 0;
+            foreach (var unit in squad)
+            {
+                if (unit == null || !unit.isActiveAndEnabled ||
+                    !unit.TryGetComponent<Combatant>(out var actor) || !actor.Alive) continue;
+                living++;
+                if (ExtractionProgress.IsInside(unit.transform.position, center, settings.boardingRadius))
+                    boarded++;
+            }
+            return new ExtractionProgress(living, boarded, settings);
+        }
+
+        internal void StopAfterBoarding()
+        {
+            foreach (var actor in Actors)
+                if (actor != null && actor.Alive) actor.SetOrder(Order.Stop);
+        }
 
         public bool IsSpotted(Combatant enemy) =>
             enemy != null && enemy.Enemy && enemy.Alive && squadVision.CanSee(enemy.transform.position, Time.timeAsDouble);
@@ -70,6 +93,8 @@ namespace TaskForce.Rts
             }
             GUI.color = previous;
             if (squadVision != null) FlareMarkers.Draw(view, FlareVision, Time.timeAsDouble);
+            if (WaveDemo?.RescuePoint is Vector3 rescue)
+                RescueMarker.Draw(view, rescue, WaveDemo.BoardingRadius, WaveDemo.Status.Phase == WavePhase.Cleared);
         }
 
         internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision)
