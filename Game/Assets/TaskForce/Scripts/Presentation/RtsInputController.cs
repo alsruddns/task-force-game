@@ -34,6 +34,19 @@ namespace TaskForce.Rts
         private PointerEventData uiPointer;
         private bool targeting;
         private bool placingTestFlare;
+        private bool placingMarker;
+        internal bool PlacingMarker => placingMarker;
+        internal event System.Action<MapPlacementResult> MarkerPlacementResult;
+
+        internal void ToggleMarkerPlacement()
+        {
+            if (!command.AcceptsWorldInput || command.FloorRules == null) return;
+            bool begin = !placingMarker;
+            CancelGesture();
+            if (!begin) return;
+            EventSystem.current?.SetSelectedGameObject(null);
+            placingMarker = true;
+        }
 
         internal event System.Action<bool> TestFlarePlacementChanged;
 
@@ -120,9 +133,21 @@ namespace TaskForce.Rts
             if (moveOrder.WasPressedThisFrame())
             {
                 targeting = false;
+                placingMarker = false;
                 CancelTestFlarePlacement();
             }
 
+            if (placingMarker && select.WasPressedThisFrame())
+            {
+                if (!overUi)
+                {
+                    var result = TryPickGround(position, out var placement)
+                        ? command.FloorRules.RequestPlacement(placement) : MapPlacementResult.UnsupportedFloor;
+                    MarkerPlacementResult?.Invoke(result);
+                    CancelGesture();
+                }
+                return;
+            }
             if (placingTestFlare && select.WasPressedThisFrame())
             {
                 if (!overUi && TryPickGround(position, out var point))
@@ -179,8 +204,7 @@ namespace TaskForce.Rts
         private SquadUnit PickUnit(Vector2 position)
         {
             Ray ray = cameraController.ViewCamera.ScreenPointToRay(position);
-            if (Physics.Raycast(ray, out RaycastHit hit, cameraController.ViewCamera.farClipPlane,
-                    selectionRayMask, QueryTriggerInteraction.Ignore))
+            if (TryPick(ray, selectionRayMask, out var hit))
                 return hit.collider.GetComponentInParent<SquadUnit>();
 
             return null;
@@ -197,12 +221,16 @@ namespace TaskForce.Rts
         private bool TryPickGround(Vector2 position, out Vector3 point)
         {
             Ray ray = cameraController.ViewCamera.ScreenPointToRay(position);
-            bool hitGround = Physics.Raycast(ray, out RaycastHit hit, cameraController.ViewCamera.farClipPlane,
-                movementRayMask, QueryTriggerInteraction.Ignore) &&
+            bool hitGround = TryPick(ray, movementRayMask, out var hit) &&
                 (groundMask.value & (1 << hit.collider.gameObject.layer)) != 0;
             point = hit.point;
             return hitGround;
         }
+
+        private bool TryPick(Ray ray, int mask, out RaycastHit hit) =>
+            command.FloorRules != null
+                ? command.FloorRules.Pick(ray, cameraController.ViewCamera.farClipPlane, mask, out hit)
+                : Physics.Raycast(ray, out hit, cameraController.ViewCamera.farClipPlane, mask, QueryTriggerInteraction.Ignore);
 
         private bool IsOverUi(Vector2 position)
         {
@@ -237,6 +265,7 @@ namespace TaskForce.Rts
         private void CancelGesture()
         {
             CancelTestFlarePlacement();
+            placingMarker = false;
             targeting = false;
             selecting = false;
             if (selectionBox != null)

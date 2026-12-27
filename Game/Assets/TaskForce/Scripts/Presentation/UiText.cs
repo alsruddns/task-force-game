@@ -1,0 +1,222 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    internal static class UiText
+    {
+        internal const string LanguagePreference = "taskforce.ui-language";
+        internal const string EnglishCode = "en";
+        internal const string KoreanCode = "ko";
+        private static string preferredLanguage;
+        private static Font koreanFont;
+        private static bool checkedFont;
+        private static GUIStyle markerStyle;
+
+        private static readonly Dictionary<string, (string English, string Korean)> Catalog = new()
+        {
+            ["FormationTitle"] = ("Squad formation", "분대 편성"),
+            ["TrainingMap"] = ("Training map   |   Capacity {0}", "훈련 맵   |   최대 {0}명"),
+            ["TeamName"] = ("Team name", "팀 이름"),
+            ["AddRole"] = ("Add {0} ({1} max)", "{0} 추가 (최대 {1}명)"),
+            ["DefaultSquad"] = ("Use default squad", "기본 분대 사용"),
+            ["StartCombat"] = ("Start combat", "전투 시작"),
+            ["ReadyDeploy"] = ("Ready to deploy.", "출격 준비 완료"),
+            ["RosterMember"] = ("{0}. {1}   |   {2}", "{0}. {1}   |   {2}"),
+            ["TeamLeader"] = ("Team leader", "팀장"),
+            ["MakeLeader"] = ("Make leader", "팀장 지정"),
+            ["Remove"] = ("Remove", "제거"),
+            ["UnknownRole"] = ("Unknown role.", "알 수 없는 병과입니다."),
+            ["MapFull"] = ("Map capacity reached.", "맵 최대 인원에 도달했습니다."),
+            ["RoleLimit"] = ("Role limit reached.", "병과 최대 인원에 도달했습니다."),
+            ["EnterTeamName"] = ("Enter a team name.", "팀 이름을 입력하세요."),
+            ["TeamNameLength"] = ("Use up to {0} characters with no control characters.", "제어 문자 없이 {0}자까지 입력하세요."),
+            ["AddMember"] = ("Add at least one member.", "대원을 한 명 이상 추가하세요."),
+            ["ChooseLeader"] = ("Choose one leader from the roster.", "명단에서 팀장을 한 명 지정하세요."),
+            ["Rifleman"] = ("Rifleman", "소총수"),
+            ["Medic"] = ("Medic", "의무병"),
+            ["Officer"] = ("Officer", "장교"),
+            ["Enlisted"] = ("Enlisted", "병사"),
+            ["Unspecified"] = ("Unspecified", "미지정"),
+            ["Survival"] = ("Survival", "생존"),
+            ["Controls"] = ("Arrows Pan   Wheel Tilt   + / - Zoom\nLeft click / Drag  Select     Shift  Toggle\nRMB Move   A Attack   S Stop   H Hold", "방향키 이동   휠 각도   + / - 확대·축소\n좌클릭 / 드래그 선택   Shift 선택 전환\n우클릭 이동   A 공격   S 정지   H 대기"),
+            ["ResetCamera"] = ("RESET CAMERA", "카메라 초기화"),
+            ["PlaceFlare"] = ("Place test flare", "시험 조명탄"),
+            ["MapAutoFloor"] = ("Auto floor {0}", "자동 · {0}층"),
+            ["MapFloor"] = ("View floor {0}", "표시 · {0}층"),
+            ["MapAimPlacement"] = ("Click to place", "지면 클릭"),
+            ["MapTestPlacement"] = ("Test placement", "시험 설치"),
+            ["MapMarkerPlaced"] = ("Test marker placed", "시험 표식 설치"),
+            ["MapOutside"] = ("Outside Map01", "맵 경계 밖"),
+            ["MapOccupied"] = ("Placement overlaps", "설치 위치 중복"),
+            ["MapForbidden"] = ("Terrain forbids placement", "설치 금지 지형"),
+            ["MapUnsupported"] = ("No valid floor surface", "유효한 층 바닥 없음"),
+            ["AimFlare"] = ("Click ground to place test flare", "지면 클릭으로 배치"),
+            ["WaveDemo"] = ("Start wave demo", "웨이브 데모 시작"),
+            ["ExtractionDemo"] = ("Start extraction demo", "탈출 데모 시작"),
+            ["SurvivalPreset"] = ("Start 50-minute survival", "50분 생존 시작"),
+            ["TakeSupply"] = ("Take nearby supply", "근처 보급품 획득"),
+            ["UseTreatment"] = ("Use treatment", "치료제 사용"),
+            ["UseCure"] = ("Use infection cure", "감염치료제 사용"),
+            ["WaveUnavailable"] = ("Wave demo settings are unavailable.", "웨이브 설정을 확인하세요."),
+            ["WaveShortage"] = (" ({0}/{1} spawned)", " ({0}/{1} 등장)"),
+            ["Wave"] = ("Wave {0} | Next {1}s | Left {2}{3}", "웨이브 {0} | 다음 {1}초 | 적 {2}{3}"),
+            ["SurviveUntil"] = ("Survive | Final wave in {0}", "생존 | 최종 웨이브까지 {0}"),
+            ["FinalInSeconds"] = ("Final wave in {0}s", "최종 웨이브까지 {0}초"),
+            ["FinalWave"] = ("Final wave {0} | Left {1}", "최종 웨이브 {0} | 적 {1}"),
+            ["Board"] = ("Board rescue boat | {0}/{1}", "구조선 탑승 | {0}/{1}"),
+            ["ExtractionComplete"] = ("Extraction complete", "탈출 완료"),
+            ["MissingRescue"] = ("Setup error: no valid rescue point", "설정 오류: 유효한 구조선 위치 없음"),
+            ["Ready"] = ("Ready", "준비"),
+            ["Growth"] = ("Growth", "성장"),
+            ["HideGrowth"] = ("Hide growth", "성장 닫기"),
+            ["GrowthPoints"] = ("{0}   AP {1}   SP {2}", "{0}   AP {1}   SP {2}"),
+            ["GrowthTrack"] = ("{0}  {1}/4  ·  {2}", "{0}  {1}/4  ·  {2}"),
+            ["GrowthInvest"] = ("Invest", "투자"),
+            ["GrowthMax"] = ("Max rank", "최고 단계"),
+            ["GrowthNextRank"] = ("Next rank {0}", "다음 {0}단계"),
+            ["GrowthSkillLevel"] = ("Next rank {0}, level {1} required", "다음 {0}단계, 레벨 {1} 필요"),
+            ["GrowthSkillNote"] = ("Skill ranks are recorded. Skill actions are pending.", "투자 단계가 기록됩니다. 스킬 사용은 준비 중입니다."),
+            ["GrowthDataNote"] = ("* Stat recorded. Gameplay effect is pending.", "* 수치가 기록됩니다. 게임 효과는 준비 중입니다."),
+            ["GrowthHealth"] = ("Health", "체력"),
+            ["GrowthEnergy"] = ("Energy", "에너지"),
+            ["GrowthMobility"] = ("Mobility", "기동력"),
+            ["GrowthDefense"] = ("Defense", "일반방어"),
+            ["GrowthAccuracy"] = ("Accuracy*", "명중*"),
+            ["GrowthCriticalChance"] = ("Crit chance*", "치명타 확률*"),
+            ["GrowthCriticalDamage"] = ("Crit damage*", "치명타 피해*"),
+            ["GrowthMastery"] = ("Mastery*", "숙련도*"),
+            ["GrowthTraining"] = ("Training", "군사훈련"),
+            ["GrowthVital"] = ("{0:0} max, +{1:0.##}/s", "최대 {0:0}, +{1:0.##}/초"),
+            ["GrowthMobilityValue"] = ("{0:0.##} m/s", "{0:0.##} m/s"),
+            ["GrowthDefenseValue"] = ("{0:0}, status −{1:0.#}%p", "{0:0}, 상태이상 −{1:0.#}%p"),
+            ["GrowthPercent"] = ("{0:P1}", "{0:P1}"),
+            ["GrowthScalar"] = ("×{0:0.##}", "×{0:0.##}"),
+            ["GrowthChange"] = ("{0} → {1}", "{0} → {1}"),
+            ["GrowthCooldown"] = ("−{0:P0} cooldown", "재사용 대기시간 −{0:P0}"),
+            ["GrowthSelection"] = ("Select one living unit to invest.", "투자할 생존 대원 한 명을 선택하세요."),
+            ["Selected"] = ("Selected {0} / {1}", "선택 {0} / {1}"),
+            ["Details"] = ("Details", "상세"),
+            ["HideDetails"] = ("Hide details", "상세 닫기"),
+            ["CoreHealthSupply"] = ("HP {0}/{1}  MP {2}/{3}  Med {4}/{5}", "체력 {0}/{1}  MP {2}/{3}  치료 {4}/{5}"),
+            ["CoreMaxProgression"] = ("{0}  Lv {1} MAX  SP {2}  AP {3}  Extra XP {4}", "{0}  레벨 {1} 최대  SP {2}  AP {3}  추가 XP {4}"),
+            ["HealthSupply"] = ("HP {0}/{1}  |  Treatment {2}/{3}", "체력 {0}/{1}  |  치료제 {2}/{3}"),
+            ["InfectionSupply"] = ("Infection: {0}  |  Cure {1}", "감염 {0}  |  감염치료제 {1}"),
+            ["InfectionActive"] = ("Active", "진행 중"),
+            ["InfectionNone"] = ("None", "없음"),
+            ["SupplyCollected"] = ("Supply collected", "보급품 획득"),
+            ["InfectionCured"] = ("Infection cured", "감염 치료 완료"),
+            ["NotInfected"] = ("Member is not infected", "감염 상태가 아닙니다"),
+            ["TreatmentUsed"] = ("Treatment used", "치료제 사용 완료"),
+            ["EmptyNearby"] = ("Nearby supply crate is empty", "근처 보급 상자가 비었습니다"),
+            ["NoCrate"] = ("No supply crate in reach", "범위 내 보급 상자 없음"),
+            ["InventoryFull"] = ("General inventory is full", "일반 인벤토리가 가득 찼습니다"),
+            ["ItemUnavailable"] = ("Item unavailable in inventory", "인벤토리에 아이템이 없습니다"),
+            ["FullHealth"] = ("Health is already full", "체력이 이미 최대입니다"),
+            ["SelectOne"] = ("Select one living member first", "살아 있는 대원 한 명을 선택하세요"),
+            ["MemberSummary"] = ("{0}  |  Lv {1}", "{0}  |  레벨 {1}"),
+            ["Progression"] = ("{0}  Lv {1}  XP {2}/{3}  SP {4}  AP {5}", "{0}  레벨 {1}  경험치 {2}/{3}  SP {4}  AP {5}"),
+            ["Sprinting"] = ("Sprinting", "달리는 중"),
+            ["SprintReady"] = ("Sprint ready", "달리기 준비"),
+            ["Walking"] = ("Walking", "걷기"),
+            ["SprintStatus"] = ("{0}   |   Stamina {1}%   |   T Toggle", "{0}   |   기력 {1}%   |   T 전환"),
+            ["Prone"] = ("Prone", "포복"),
+            ["Standing"] = ("Standing", "서기"),
+            ["Stance"] = ("{0}   |   Range {1:0.##}   |   C Toggle", "{0}   |   사거리 {1:0.##}   |   C 전환"),
+            ["MoveOrdered"] = ("Move ordered  {0}", "이동 명령  {0}명"),
+            ["SelectUnit"] = ("Select a unit first", "대원을 먼저 선택하세요"),
+            ["InvalidDestination"] = ("Invalid destination", "이동할 수 없는 위치"),
+            ["NoRoute"] = ("No complete route", "이동 경로 없음"),
+            ["MoveApplied"] = ("Move applied  {0} / {1}", "이동 적용  {0} / {1}"),
+            ["RescueBoat"] = ("Rescue boat", "구조선"),
+            ["Boarded"] = ("Boarded", "탑승 완료"),
+            ["EmptyCrate"] = ("Empty crate", "빈 상자"),
+            ["CureCrate"] = ("Cure crate", "감염치료 상자"),
+            ["SupplyCrate"] = ("Supply crate", "보급 상자"),
+            ["SwitchLanguage"] = ("Korean", "English"),
+            ["KoreanUnavailable"] = ("Korean font unavailable", null),
+        };
+
+        internal static event Action Changed;
+        internal static bool KoreanAvailable => KoreanFont != null;
+        internal static bool IsKorean => PreferredLanguage == KoreanCode && KoreanAvailable;
+        internal static string PreferredLanguage => preferredLanguage ??= ReadLanguage();
+        internal static Font DisplayFont => IsKorean ? KoreanFont : EnglishFont;
+        internal static Font UserInputFont => KoreanFont ?? EnglishFont;
+        private static Font EnglishFont => Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+
+        private static Font KoreanFont
+        {
+            get
+            {
+                if (checkedFont) return koreanFont;
+                checkedFont = true;
+                string[] installedFonts = Font.GetOSInstalledFontNames();
+                foreach (string family in new[] { "Malgun Gothic", "맑은 고딕", "Gulim" })
+                {
+                    if (Array.IndexOf(installedFonts, family) < 0) continue;
+                    var candidate = Font.CreateDynamicFontFromOSFont(family, 16);
+                    if (candidate != null && candidate.HasCharacter('한'))
+                    {
+                        koreanFont = candidate;
+                        break;
+                    }
+                }
+                return koreanFont;
+            }
+        }
+
+        internal static string ReadLanguage() =>
+            PlayerPrefs.GetString(LanguagePreference, EnglishCode) == KoreanCode ? KoreanCode : EnglishCode;
+
+        internal static void SetLanguage(string code)
+        {
+            string language = code == KoreanCode ? KoreanCode : EnglishCode;
+            if (preferredLanguage == language) return;
+            preferredLanguage = language;
+            PlayerPrefs.SetString(LanguagePreference, language);
+            PlayerPrefs.Save();
+            Changed?.Invoke();
+        }
+
+        internal static void ToggleLanguage() => SetLanguage(IsKorean ? EnglishCode : KoreanCode);
+
+        internal static string Get(string key, params object[] args) =>
+            Format(key, IsKorean, args);
+
+        internal static string English(string key, params object[] args) =>
+            Format(key, false, args);
+
+        internal static string Format(string key, bool korean, params object[] args)
+        {
+            if (!Catalog.TryGetValue(key, out var entry)) return key;
+            string template = korean && !string.IsNullOrEmpty(entry.Korean) ? entry.Korean : entry.English;
+            return args.Length == 0 ? template : string.Format(CultureInfo.InvariantCulture, template, args);
+        }
+
+        internal static string MinutesSeconds(int seconds) =>
+            string.Format(CultureInfo.InvariantCulture, "{0}:{1:00}", seconds / 60, seconds % 60);
+
+        internal static string Role(string id, string defaultLabel)
+        {
+            if (!IsKorean) return defaultLabel;
+            return id switch
+            {
+                "rifleman" => Get("Rifleman"),
+                "medic" => Get("Medic"),
+                _ => defaultLabel
+            };
+        }
+
+        internal static string LanguageButtonLabel => KoreanAvailable ? Get("SwitchLanguage") : Get("KoreanUnavailable");
+
+        internal static void DrawMarker(Rect rect, string key)
+        {
+            markerStyle ??= new GUIStyle(GUI.skin.label);
+            markerStyle.font = IsKorean ? KoreanFont : GUI.skin.label.font;
+            GUI.Label(rect, Get(key), markerStyle);
+        }
+    }
+}

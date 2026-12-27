@@ -3,7 +3,7 @@ using UnityEngine.UI;
 
 namespace TaskForce.Rts
 {
-    public sealed class PrototypeHud : MonoBehaviour
+    public sealed partial class PrototypeHud : MonoBehaviour
     {
         [SerializeField] private UnitSelection selection;
         [SerializeField] private UnitCommand command;
@@ -13,6 +13,18 @@ namespace TaskForce.Rts
         [SerializeField] private Button resetCameraButton;
 
         private Text progressionText;
+        private Text languageLabel;
+        private Button languageButton;
+        private Text survivalTitle;
+        private Text controlsLabel;
+        private Text survivalPresetLabel;
+        private Text takeSupplyLabel;
+        private Text treatmentLabel;
+        private Text cureLabel;
+        private Text[] hudLabels;
+        private string statusKey = "Ready";
+        private object[] statusArguments = System.Array.Empty<object>();
+        private bool placingFlare;
         private Text memberText;
         private RectTransform squadPanel;
         private RectTransform objectivePanel;
@@ -30,6 +42,10 @@ namespace TaskForce.Rts
         private bool displayedSprinting;
         private Button testFlareButton;
         private Text testFlareText;
+        private MapFloorRules floorRules;
+        private Text floorLabel;
+        private Text markerLabel;
+        private (int Floor, bool Automatic, bool Placing) displayedMapControls;
         private Button waveButton;
         private Text waveText;
         private Button extractionButton;
@@ -51,25 +67,38 @@ namespace TaskForce.Rts
             objectivePanel = (RectTransform)selectedText.transform.parent;
             var canvas = objectivePanel.parent;
             var tools = CreatePanel("Camera and Training Tools", canvas, Vector2.one, new Vector2(-16, -16), new Vector2(330, 108));
-            var title = objectivePanel.Find("Title").GetComponent<Text>();
-            title.text = "Survival";
-            title.color = selectedText.color;
+            survivalTitle = objectivePanel.Find("Title").GetComponent<Text>();
+            survivalTitle.color = selectedText.color;
+            languageButton = CreateHudButton(objectivePanel, "HUD Language Button", 6, out languageLabel, 204, 120);
+            languageButton.onClick.AddListener(ToggleLanguage);
 
             var controls = (RectTransform)objectivePanel.Find("Controls");
             controls.SetParent(tools, false);
             PositionTop(controls, 12, 8, 306, 50);
+            controlsLabel = controls.GetComponent<Text>();
             ((RectTransform)resetCameraButton.transform).SetParent(tools, false);
             PositionTop((RectTransform)resetCameraButton.transform, 12, 68, 132, 28);
             input = command.GetComponent<RtsInputController>();
             testFlareButton = CreateHudButton(tools, "Test Flare Button", 68, out testFlareText, 152, 166);
             RefreshFlareButton(false);
+            floorRules = command.GetComponent<MapFloorRules>();
+            if (floorRules != null)
+            {
+                var floorButton = CreateHudButton(objectivePanel, "Floor View Button", 40, out floorLabel, 12, 150);
+                floorButton.onClick.AddListener(() =>
+                {
+                    UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
+                    floorRules.CycleFloor();
+                });
+                var markerButton = CreateHudButton(objectivePanel, "Placement Test Button", 40, out markerLabel, 170, 154);
+                markerButton.onClick.AddListener(input.ToggleMarkerPlacement);
+            }
 
             waveButton = CreateHudButton(objectivePanel, "Wave Demo Button", 42, out waveText);
-            waveText.text = "Start wave demo";
+
             extractionButton = CreateHudButton(objectivePanel, "Extraction Demo Button", 75, out extractionText);
-            extractionText.text = "Start extraction demo";
-            survivalButton = CreateHudButton(objectivePanel, "Survival Preset Button", 108, out var survivalText);
-            survivalText.text = "Start 50-minute survival";
+
+            survivalButton = CreateHudButton(objectivePanel, "Survival Preset Button", 108, out survivalPresetLabel);
             objectivePanel.sizeDelta = new Vector2(336, 146);
 
             squadPanel = CreatePanel("Squad HUD", canvas, new Vector2(.5f, 0), new Vector2(0, 12), new Vector2(520, 74));
@@ -94,16 +123,15 @@ namespace TaskForce.Rts
             quickActions = new GameObject("Quick Supplies", typeof(RectTransform)).GetComponent<RectTransform>();
             quickActions.SetParent(squadPanel, false);
             PositionTop(quickActions, 0, 86, 520, 32);
-            takeTreatmentButton = CreateHudButton(quickActions, "Take Treatment Button", 0, out var takeText, 12, 160);
-            takeText.text = "Take nearby supply";
-            useTreatmentButton = CreateHudButton(quickActions, "Use Treatment Button", 0, out var useText, 180, 160);
-            useText.text = "Use treatment";
-            useCureButton = CreateHudButton(quickActions, "Use Infection Cure Button", 0, out var cureText, 348, 160);
-            cureText.text = "Use infection cure";
+            takeTreatmentButton = CreateHudButton(quickActions, "Take Treatment Button", 0, out takeSupplyLabel, 12, 160);
+            useTreatmentButton = CreateHudButton(quickActions, "Use Treatment Button", 0, out treatmentLabel, 180, 160);
+            useCureButton = CreateHudButton(quickActions, "Use Infection Cure Button", 0, out cureLabel, 348, 160);
 
             detailsPanel = CreatePanel("Unit Details", squadPanel, new Vector2(0, 1), new Vector2(12, -122), new Vector2(496, 48));
             progressionText = CreateLabel("Selected Unit Progression", detailsPanel, 8, 3, 480);
             stanceText = CreateLabel("Selected Unit Stance", detailsPanel, 8, 24, 480);
+            CreateGrowthPanel(canvas);
+            hudLabels = canvas.GetComponentsInChildren<Text>(true);
             RefreshDetails();
         }
 
@@ -163,8 +191,69 @@ namespace TaskForce.Rts
             return button;
         }
 
-        private void RefreshFlareButton(bool placing) =>
-            testFlareText.text = placing ? "Click ground to place test flare" : "Place test flare";
+        private void RefreshFlareButton(bool placing)
+        {
+            placingFlare = placing;
+            testFlareText.text = UiText.Get(placing ? "AimFlare" : "PlaceFlare");
+        }
+
+        private void ToggleLanguage()
+        {
+            UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
+            UiText.ToggleLanguage();
+        }
+
+        private void RefreshLanguage()
+        {
+            Font font = UiText.DisplayFont;
+            foreach (var label in hudLabels) label.font = font;
+            displayedMapControls = default;
+            survivalTitle.text = command.IsMapPreview ? "Map01" : UiText.Get("Survival");
+            if (command.IsMapPreview)
+            {
+                waveButton.gameObject.SetActive(false);
+                extractionButton.gameObject.SetActive(false);
+                survivalButton.gameObject.SetActive(false);
+                testFlareButton.gameObject.SetActive(floorRules != null);
+                objectivePanel.sizeDelta = new Vector2(336, floorRules != null ? 80 : 42);
+            }
+            controlsLabel.text = UiText.Get("Controls");
+            resetCameraButton.GetComponentInChildren<Text>().text = UiText.Get("ResetCamera");
+            languageLabel.text = UiText.LanguageButtonLabel;
+            languageButton.interactable = UiText.KoreanAvailable;
+            survivalPresetLabel.text = UiText.Get("SurvivalPreset");
+            takeSupplyLabel.text = UiText.Get("TakeSupply");
+            treatmentLabel.text = UiText.Get("UseTreatment");
+            cureLabel.text = UiText.Get("UseCure");
+            RefreshFlareButton(placingFlare);
+            if (observedWave == null)
+            {
+                waveText.text = UiText.Get("WaveDemo");
+                extractionText.text = UiText.Get("ExtractionDemo");
+            }
+            else RefreshWaveStatus(observedWave.Status);
+
+            RefreshSelection();
+            displayedSprintPercent = -1;
+            LateUpdate();
+            statusText.text = UiText.Get(statusKey, statusArguments);
+        }
+
+        private void ShowMarkerResult(MapPlacementResult result) => ShowStatus(result switch
+        {
+            MapPlacementResult.Placed => "MapMarkerPlaced",
+            MapPlacementResult.OutsideMap => "MapOutside",
+            MapPlacementResult.Occupied => "MapOccupied",
+            MapPlacementResult.ForbiddenTerrain => "MapForbidden",
+            _ => "MapUnsupported"
+        });
+
+        private void ShowStatus(string key, params object[] arguments)
+        {
+            statusKey = key;
+            statusArguments = arguments;
+            statusText.text = UiText.Get(key, arguments);
+        }
 
         private void StartRegularDemo() => StartWave(command.StartWaveDemo());
 
@@ -177,7 +266,7 @@ namespace TaskForce.Rts
             if (!started && command.ActiveEncounter?.WaveDemo != null) return;
             if (!started)
             {
-                statusText.text = "Wave demo settings are unavailable.";
+                ShowStatus("WaveUnavailable");
                 return;
             }
             UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
@@ -204,21 +293,21 @@ namespace TaskForce.Rts
             {
                 int regularSpawned = snapshot.LastSpawned - (snapshot.SpawnedMiniBoss ? 1 : 0);
                 string warning = snapshot.Number > 0 && regularSpawned < snapshot.RequestedPoints
-                    ? $" ({regularSpawned}/{snapshot.RequestedPoints} spawned)" : "";
-                waveText.text = $"Wave {snapshot.Number} | Next {snapshot.SecondsUntilNext}s | Left {snapshot.RemainingEnemies}{warning}";
+                    ? UiText.Get("WaveShortage", regularSpawned, snapshot.RequestedPoints) : "";
+                waveText.text = UiText.Get("Wave", snapshot.Number, snapshot.SecondsUntilNext, snapshot.RemainingEnemies, warning);
                 extractionText.text = snapshot.SecondsUntilFinal is int seconds
-                    ? observedWave.FullSurvival ? $"Survive | Final wave in {seconds / 60}:{seconds % 60:00}" : $"Final wave in {seconds}s"
+                    ? observedWave.FullSurvival ? UiText.Get("SurviveUntil", UiText.MinutesSeconds(seconds)) : UiText.Get("FinalInSeconds", seconds)
                     : "";
                 return;
             }
 
             if (snapshot.Phase == WavePhase.Cleared) RefreshSupplies();
-            waveText.text = $"Final wave {snapshot.Number} | Left {snapshot.RemainingEnemies}";
+            waveText.text = UiText.Get("FinalWave", snapshot.Number, snapshot.RemainingEnemies);
             extractionText.text = snapshot.Phase switch
             {
-                WavePhase.Extraction => $"Board rescue boat | {snapshot.Boarding.Boarded}/{snapshot.Boarding.Required}",
-                WavePhase.Cleared => "Extraction complete",
-                _ => "Setup error: no valid rescue point"
+                WavePhase.Extraction => UiText.Get("Board", snapshot.Boarding.Boarded, snapshot.Boarding.Required),
+                WavePhase.Cleared => UiText.Get("ExtractionComplete"),
+                _ => UiText.Get("MissingRescue")
             };
         }
 
@@ -235,17 +324,19 @@ namespace TaskForce.Rts
             survivalButton.onClick.AddListener(StartSurvivalPreset);
             BindWave(command.ActiveEncounter?.WaveDemo);
             input.TestFlarePlacementChanged += RefreshFlareButton;
+            input.MarkerPlacementResult += ShowMarkerResult;
             command.MoveIssued += ShowCommand;
             command.StanceChanged += RefreshStance;
             resetCameraButton.onClick.AddListener(cameraController.ResetCamera);
-            RefreshSelection();
-            statusText.text = "Ready";
+            UiText.Changed += RefreshLanguage;
+            RefreshLanguage();
         }
 
         private void Start() => RefreshSelection();
 
         private void OnDisable()
         {
+            UiText.Changed -= RefreshLanguage;
             selection.SelectionChanged -= RefreshSelection;
             detailsButton.onClick.RemoveListener(ToggleDetails);
             takeTreatmentButton.onClick.RemoveListener(TakeTreatment);
@@ -258,6 +349,7 @@ namespace TaskForce.Rts
             survivalButton.onClick.RemoveListener(StartSurvivalPreset);
             BindWave(null);
             input.TestFlarePlacementChanged -= RefreshFlareButton;
+            input.MarkerPlacementResult -= ShowMarkerResult;
             Inspect(null);
             command.MoveIssued -= ShowCommand;
             command.StanceChanged -= RefreshStance;
@@ -268,7 +360,7 @@ namespace TaskForce.Rts
         private void RefreshSelection()
         {
             int count = selection.Selected.Count;
-            selectedText.text = $"Selected {count} / {selection.Units.Count}";
+            selectedText.text = UiText.Get("Selected", count, selection.Units.Count);
             Inspect(count == 1 ? selection.Selected[0] : null);
             BindSupplies(inspectedUnit);
             if (inspectedUnit == null) detailsOpen = false;
@@ -287,10 +379,12 @@ namespace TaskForce.Rts
         {
             bool hasMember = inspectedUnit != null;
             detailsButton.gameObject.SetActive(hasMember);
-            detailsButtonText.text = detailsOpen ? "Hide details" : "Details";
+            detailsButtonText.text = UiText.Get(detailsOpen ? "HideDetails" : "Details");
             detailsPanel.gameObject.SetActive(hasMember && detailsOpen);
             PositionTop(quickActions, 0, hasMember ? 86 : 36, 520, 32);
-            squadPanel.sizeDelta = new Vector2(520, hasMember ? (detailsOpen ? 178 : 122) : 74);
+            int idleHeight = growthSelectionHint != null && selection.Selected.Count > 1 ? 96 : 74;
+            squadPanel.sizeDelta = new Vector2(520, hasMember ? (detailsOpen ? 178 : 122) : idleHeight);
+            RefreshGrowth();
         }
 
         private void BindSupplies(SquadUnit unit)
@@ -318,16 +412,19 @@ namespace TaskForce.Rts
             int treatmentCount = hasMember ? inventorySubject.Count(command.TreatmentId) : 0;
             takeTreatmentButton.interactable = hasMember && command.AcceptsWorldInput;
             useTreatmentButton.interactable = hasMember && command.AcceptsWorldInput &&
-                treatmentCount > 0 && healthSubject.Health < healthSubject.Maximum;
+                treatmentCount > 0 && healthSubject.CurrentHealth < healthSubject.Maximum;
             suppliesText.text = hasMember
-                ? $"HP {healthSubject.Health}/{healthSubject.Maximum}  |  Treatment {treatmentCount}/{inventorySubject.Capacity}"
+                ? healthSubject.MaximumEnergy > 0
+                    ? UiText.Get("CoreHealthSupply", healthSubject.Health, healthSubject.Maximum,
+                        System.Math.Ceiling(healthSubject.Energy), healthSubject.MaximumEnergy, treatmentCount, inventorySubject.Capacity)
+                    : UiText.Get("HealthSupply", healthSubject.Health, healthSubject.Maximum, treatmentCount, inventorySubject.Capacity)
                 : "";
 
             int cures = hasMember ? inventorySubject.Count(command.InfectionCureId) : 0;
             useCureButton.interactable = hasMember && command.AcceptsWorldInput && cures > 0 && healthSubject.IsInfected;
             infectionText.color = hasMember && healthSubject.IsInfected ? new Color(1f, .7f, .28f) : selectedText.color;
             infectionText.text = hasMember
-                ? $"Infection: {(healthSubject.IsInfected ? "Active" : "None")}  |  Cure {cures}"
+                ? UiText.Get("InfectionSupply", UiText.Get(healthSubject.IsInfected ? "InfectionActive" : "InfectionNone"), cures)
                 : "";
         }
 
@@ -338,19 +435,19 @@ namespace TaskForce.Rts
         private void ShowSupplyResult(SupplyActionResult result)
         {
             UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
-            statusText.text = result switch
+            ShowStatus(result switch
             {
-                SupplyActionResult.Collected => "Supply collected",
-                SupplyActionResult.InfectionCured => "Infection cured",
-                SupplyActionResult.NotInfected => "Member is not infected",
-                SupplyActionResult.Healed => "Treatment used",
-                SupplyActionResult.EmptyCrate => "Nearby supply crate is empty",
-                SupplyActionResult.NoCrateInRange => "No supply crate in reach",
-                SupplyActionResult.InventoryFull => "General inventory is full",
-                SupplyActionResult.NoTreatment => "Item unavailable in inventory",
-                SupplyActionResult.HealingUnavailable => "Health is already full",
-                _ => "Select one living member first"
-            };
+                SupplyActionResult.Collected => "SupplyCollected",
+                SupplyActionResult.InfectionCured => "InfectionCured",
+                SupplyActionResult.NotInfected => "NotInfected",
+                SupplyActionResult.Healed => "TreatmentUsed",
+                SupplyActionResult.EmptyCrate => "EmptyNearby",
+                SupplyActionResult.NoCrateInRange => "NoCrate",
+                SupplyActionResult.InventoryFull => "InventoryFull",
+                SupplyActionResult.NoTreatment => "ItemUnavailable",
+                SupplyActionResult.HealingUnavailable => "FullHealth",
+                _ => "SelectOne"
+            });
         }
 
         private void Inspect(SquadUnit unit)
@@ -367,14 +464,28 @@ namespace TaskForce.Rts
         private void RefreshProgression()
         {
             var progress = inspectedUnit != null ? inspectedUnit.Progression : null;
-            memberText.text = progress == null ? "" :
-                $"{inspectedUnit.DeploymentMember?.RoleLabel ?? inspectedUnit.name}  |  Lv {progress.Level}";
-            progressionText.text = progress == null ? "" :
-                $"{inspectedUnit.name}  Lv {progress.Level}  XP {progress.Experience}/{progress.NextLevelExperience}  SP {progress.SkillPoints}  AP {progress.AttributePoints}";
+            var member = inspectedUnit != null ? inspectedUnit.DeploymentMember : null;
+            memberText.text = progress == null ? "" : UiText.Get("MemberSummary",
+                member == null ? inspectedUnit.name : UiText.Role(member.RoleId, member.RoleLabel), progress.Level);
+            progressionText.text = progress == null ? "" : progress.AtMaximumLevel
+                ? UiText.Get("CoreMaxProgression", inspectedUnit.name, progress.Level, progress.SkillPoints, progress.AttributePoints, progress.PostCapExperience)
+                : UiText.Get("Progression", inspectedUnit.name, progress.Level, progress.Experience, progress.NextLevelExperience,
+                    progress.SkillPoints, progress.AttributePoints);
+            RefreshGrowth();
         }
 
         private void LateUpdate()
         {
+            if (floorRules != null)
+            {
+                var mapControls = (Floor: floorRules.DisplayedFloor, Automatic: floorRules.AutomaticDisplay, Placing: input.PlacingMarker);
+                if (mapControls != displayedMapControls)
+                {
+                    floorLabel.text = UiText.Get(mapControls.Automatic ? "MapAutoFloor" : "MapFloor", mapControls.Floor);
+                    markerLabel.text = UiText.Get(mapControls.Placing ? "MapAimPlacement" : "MapTestPlacement");
+                    displayedMapControls = mapControls;
+                }
+            }
             if (selection.Selected.Count != 1 || healthSubject == null || !healthSubject.Alive)
             {
                 if (displayedSprintPercent != -1)
@@ -398,27 +509,27 @@ namespace TaskForce.Rts
             displayedSprintPercent = percent;
             displayedSprintRequested = requested;
             displayedSprinting = sprinting;
-            string state = sprinting ? "Sprinting" : requested ? "Sprint ready" : "Walking";
-            sprintText.text = $"{state}   |   Stamina {percent}%   |   T Toggle";
+            string state = UiText.Get(sprinting ? "Sprinting" : requested ? "SprintReady" : "Walking");
+            sprintText.text = UiText.Get("SprintStatus", state, percent);
         }
 
         private void RefreshStance()
         {
             stanceText.text = inspectedUnit != null && inspectedUnit.TryGetComponent<Combatant>(out var actor)
-                ? $"{(actor.IsProne ? "Prone" : "Standing")}   |   Range {actor.AttackRange:0.##}   |   C Toggle"
+                ? UiText.Get("Stance", UiText.Get(actor.IsProne ? "Prone" : "Standing"), actor.AttackRange)
                 : "";
         }
 
         private void ShowCommand(MoveCommandResult result)
         {
-            statusText.text = result.Status switch
+            ShowStatus(result.Status switch
             {
-                MoveCommandStatus.Success => $"Move ordered  {result.MovedCount}",
-                MoveCommandStatus.NoSelection => "Select a unit first",
-                MoveCommandStatus.InvalidDestination => "Invalid destination",
-                MoveCommandStatus.NoCompletePath => "No complete route",
-                _ => $"Move applied  {result.MovedCount} / {result.RequestedCount}"
-            };
+                MoveCommandStatus.Success => "MoveOrdered",
+                MoveCommandStatus.NoSelection => "SelectUnit",
+                MoveCommandStatus.InvalidDestination => "InvalidDestination",
+                MoveCommandStatus.NoCompletePath => "NoRoute",
+                _ => "MoveApplied"
+            }, result.MovedCount, result.RequestedCount);
         }
     }
 }

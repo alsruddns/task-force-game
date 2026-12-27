@@ -28,6 +28,9 @@ namespace TaskForce.Rts
     {
         [SerializeField] private RtsPrototypeSettings settings;
         [SerializeField] private UnitSelection selection;
+        [SerializeField] private Map01Layout mapPreview;
+
+        internal bool IsMapPreview => mapPreview != null;
 
         private readonly List<Vector3> candidates = new();
         private readonly List<Vector3> assigned = new();
@@ -51,7 +54,13 @@ namespace TaskForce.Rts
             }
         }
 
-        private void Awake() => settings.MovementSettings.Validate();
+        internal MapFloorRules FloorRules { get; private set; }
+
+        private void Awake()
+        {
+            settings.MovementSettings.Validate();
+            FloorRules = GetComponent<MapFloorRules>();
+        }
 
         public string TeamName { get; private set; }
         public bool AcceptsWorldInput => encounterStarted && Time.frameCount > deploymentFrame &&
@@ -61,7 +70,8 @@ namespace TaskForce.Rts
 
         private void Start()
         {
-            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-tfBench") >= 0 && !Application.isEditor)
+            if (!Application.isEditor && (IsMapPreview ? Map01Probe.Requested :
+                Array.IndexOf(Environment.GetCommandLineArgs(), "-tfBench") >= 0))
             {
                 Deploy(null);
                 return;
@@ -93,19 +103,19 @@ namespace TaskForce.Rts
             deploymentFrame = Time.frameCount;
             encounterStarted = true;
             ActiveEncounter = gameObject.AddComponent<Encounter>();
-            ActiveEncounter.Begin(selection, settings.combat, settings.progression, settings.vision, settings.supplies, settings.infection);
+            ActiveEncounter.Begin(selection, settings.combat, settings.progression, settings.vision, settings.supplies, settings.infection, FloorRules, coreMatch: IsMapPreview);
         }
 
         internal Encounter ActiveEncounter { get; private set; }
         internal WaveSettings WaveDemoSettings => settings.waveDemo;
 
         internal bool StartWaveDemo() =>
-            AcceptsWorldInput && ActiveEncounter.StartWaveDemo(WaveDemoSettings);
+            !IsMapPreview && AcceptsWorldInput && ActiveEncounter.StartWaveDemo(WaveDemoSettings);
 
         internal SurvivalSettings SurvivalDemoSettings => settings.survival;
 
         internal bool StartSurvival(bool useDemoTime = false) =>
-            AcceptsWorldInput && ActiveEncounter.StartWaveDemo(WaveDemoSettings, SurvivalDemoSettings, useDemoTime);
+            !IsMapPreview && AcceptsWorldInput && ActiveEncounter.StartWaveDemo(WaveDemoSettings, SurvivalDemoSettings, useDemoTime);
 
         internal string TreatmentId => settings.supplies?.treatment?.id;
         internal string InfectionCureId => settings.supplies?.infectionCure?.id;
@@ -120,6 +130,21 @@ namespace TaskForce.Rts
         private SupplyActionResult UseSupply(string itemId) =>
             TryGetSingleLivingMember(out var unit, out var actor) && unit.Inventory != null
                 ? unit.Inventory.UseItem(actor, itemId) : SupplyActionResult.SelectOneLivingMember;
+
+        private bool TryGetInvestmentTarget(SquadUnit expected, out Combatant actor)
+        {
+            actor = null;
+            return IsMapPreview && TryGetSingleLivingMember(out var unit, out actor) &&
+                unit == expected && !unit.HasExtracted;
+        }
+
+        internal InvestmentResult InvestAttribute(SquadUnit expected, GrowthAttribute attribute, int rank) =>
+            TryGetInvestmentTarget(expected, out var actor)
+                ? actor.InvestAttribute(attribute, rank) : InvestmentResult.Inactive;
+
+        internal InvestmentResult InvestSkill(SquadUnit expected, GrowthSkill skill, int rank) =>
+            TryGetInvestmentTarget(expected, out _) && expected.Progression != null
+                ? expected.Progression.InvestSkill(skill, rank) : InvestmentResult.Inactive;
 
         private bool TryGetSingleLivingMember(out SquadUnit unit, out Combatant actor)
         {
@@ -171,7 +196,8 @@ namespace TaskForce.Rts
 
             NavMeshAgent first = units[0].Navigation.Agent;
             NavMeshQueryFilter filter = new() { agentTypeID = first.agentTypeID, areaMask = first.areaMask };
-            if (!NavMesh.SamplePosition(target, out NavMeshHit center, config.sampleRadius, filter))
+            if (!NavMesh.SamplePosition(target, out NavMeshHit center, config.sampleRadius, filter) ||
+                (FloorRules != null && !FloorRules.AllowsMoveSnap(target, center.position)))
                 return Publish(MoveCommandStatus.InvalidDestination, 0, count);
 
             FormationLayout.FillCandidates(center.position, count, config.formationSpacing, config.extraSearchRings, candidates);
@@ -210,6 +236,7 @@ namespace TaskForce.Rts
             foreach (Vector3 candidate in candidates)
             {
                 if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, config.sampleRadius, filter) ||
+                    (FloorRules != null && !FloorRules.AllowsMoveSnap(candidate, hit.position)) ||
                     !FormationLayout.IsSeparated(hit.position, assigned, config.minimumSeparation) ||
                     !navigation.TryPlan(hit.position, path))
                     continue;

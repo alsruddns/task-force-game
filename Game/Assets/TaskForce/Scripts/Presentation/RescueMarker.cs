@@ -20,8 +20,8 @@ namespace TaskForce.Rts
 
             Vector3 label = camera.WorldToScreenPoint(center + Vector3.up);
             if (label.z > 0)
-                GUI.Label(new Rect(label.x - 48, Screen.height - label.y - 12, 124, 24),
-                    cleared ? "Boarded" : "Rescue boat");
+                UiText.DrawMarker(new Rect(label.x - 48, Screen.height - label.y - 12, 124, 24),
+                    cleared ? "Boarded" : "RescueBoat");
             GUI.color = previous;
         }
     }

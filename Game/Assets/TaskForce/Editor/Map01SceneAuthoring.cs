@@ -1,0 +1,228 @@
+using System;
+using System.Linq;
+using Unity.AI.Navigation;
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.AI;
+using Object = UnityEngine.Object;
+
+namespace TaskForce.Rts.Editor
+{
+    public static class Map01SceneAuthoring
+    {
+        private const string Root = "Assets/TaskForce";
+        private const string LayoutPath = Root + "/Data/Map01Layout.asset";
+        private const string SettingsPath = Root + "/Data/Map01Settings.asset";
+        private const string NavMeshPath = Root + "/Data/Map01NavMesh.asset";
+        private const string ScenePath = Root + "/Scenes/Map01.unity";
+
+        [MenuItem("Task Force/Create Map01 blockout")]
+        public static void Create()
+        {
+            foreach (string path in new[] { ScenePath, LayoutPath, SettingsPath, NavMeshPath })
+                if (AssetDatabase.LoadMainAssetAtPath(path) != null)
+                    throw new InvalidOperationException("Map01 already exists. Edit the existing scene and assets.");
+
+            var scene = EditorSceneManager.OpenScene(Root + "/Scenes/Phase1Rts.unity");
+            if (!EditorSceneManager.SaveScene(scene, ScenePath, true))
+                throw new InvalidOperationException("Could not copy the training scene.");
+            scene = EditorSceneManager.OpenScene(ScenePath);
+            Object.DestroyImmediate(GameObject.Find("Test Map"));
+
+            var layout = ScriptableObject.CreateInstance<Map01Layout>();
+            AssetDatabase.CreateAsset(layout, LayoutPath);
+            var settings = Object.Instantiate(AssetDatabase.LoadAssetAtPath<RtsPrototypeSettings>(Root + "/Data/Phase1Settings.asset"));
+            settings.name = "Map01Settings";
+            settings.MovementSettings.speed = layout.WalkMetersPerSecond;
+            settings.CameraSettings.distance = 470;
+            settings.CameraSettings.panSpeed = 135;
+            settings.CameraSettings.zoomStep = 24;
+            settings.CameraSettings.zoomSpeed = 240;
+            settings.CameraSettings.minZoom = 75;
+            settings.CameraSettings.maxZoom = 275;
+            settings.CameraSettings.initialZoom = 170;
+            settings.CameraSettings.initialFocus = new Vector2(layout.gate.x, layout.gate.z - 42);
+            settings.CameraSettings.minFocus = layout.playableBounds.min;
+            settings.CameraSettings.maxFocus = layout.playableBounds.max;
+            settings.combat.count = 0;
+            settings.supplies.cratePositions = Array.Empty<Vector3>();
+            settings.supplies.cureCratePositions = Array.Empty<Vector3>();
+            settings.waveDemo.spawnPoints = Array.Empty<Vector3>();
+            settings.survival.rescuePoints = Array.Empty<Vector3>();
+            AssetDatabase.CreateAsset(settings, SettingsPath);
+
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            SetReference(command, "settings", settings);
+            SetReference(command, "mapPreview", layout);
+            SetReference(Object.FindFirstObjectByType<RtsInputController>(), "settings", settings);
+            var camera = Object.FindFirstObjectByType<RtsCameraController>();
+            SetReference(camera, "settings", settings);
+            camera.ViewCamera.farClipPlane = 4200;
+            camera.ResetCamera();
+
+            var units = new SerializedObject(Object.FindFirstObjectByType<UnitSelection>()).FindProperty("initialUnits");
+            for (int i = 0; i < units.arraySize; i++)
+            {
+                var unit = (SquadUnit)units.GetArrayElementAtIndex(i).objectReferenceValue;
+                unit.transform.position = layout.formationStart + new Vector3((i % 2 - .5f) * 6, 0, i / 2 * 6);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(unit.transform);
+                SetReference(unit.Navigation, "settings", settings);
+            }
+
+            var world = new GameObject("Map01 | 6 x 6 sectors").transform;
+            CreateOverview(layout, world);
+            var preview = new GameObject("Playable | Forward base and yard").transform;
+            CreateBase(layout, preview);
+            var surface = preview.gameObject.AddComponent<NavMeshSurface>();
+            surface.collectObjects = CollectObjects.Children;
+            surface.layerMask = LayerMask.GetMask("Ground", "Obstacle");
+            surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
+            surface.agentTypeID = NavMesh.GetSettingsByIndex(0).agentTypeID;
+            surface.BuildNavMesh();
+            if (surface.navMeshData == null)
+                throw new InvalidOperationException("Map01 preview did not produce a navigation mesh.");
+            AssetDatabase.CreateAsset(surface.navMeshData, NavMeshPath);
+
+            var probe = command.gameObject.AddComponent<Map01Probe>();
+            SetReference(probe, "layout", layout);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            EditorBuildSettings.scenes = EditorBuildSettings.scenes
+                .Append(new EditorBuildSettingsScene(ScenePath, true)).ToArray();
+            AssetDatabase.SaveAssets();
+        }
+
+        public static void BuildWindows() => BuildPreview("Builds/TFMAP01A/TaskForce.exe");
+
+        internal static void BuildPreview(string output, string scenePath = ScenePath)
+        {
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(output));
+            var report = BuildPipeline.BuildPlayer(new[] { scenePath }, output, BuildTarget.StandaloneWindows64, BuildOptions.None);
+            if (report.summary.result != BuildResult.Succeeded)
+                throw new InvalidOperationException("Map01 Windows build did not succeed: " + report.summary.result);
+            Debug.Log("Map01 Windows build succeeded: " + output);
+        }
+
+        private static void CreateOverview(Map01Layout data, Transform world)
+        {
+            var grass = MaterialAsset("Map01 Terrain", new Color(.20f, .28f, .21f));
+            var lightGrass = MaterialAsset("Map01 Terrain Light", new Color(.23f, .31f, .23f));
+            var water = MaterialAsset("Map01 River", new Color(.12f, .32f, .39f));
+            var road = MaterialAsset("Map01 Road", new Color(.27f, .30f, .31f));
+            var deck = MaterialAsset("Map01 Bridge", new Color(.53f, .48f, .36f));
+            var concrete = ExistingMaterial("Concrete");
+            for (int row = 0; row < Map01Layout.SectorsPerSide; row++)
+            for (int col = 0; col < Map01Layout.SectorsPerSide; col++)
+            {
+                var tile = data.Sector(col, row);
+                Box($"Sector {col + 1}-{row + 1}", world, At(tile.center, -1),
+                    new Vector3(tile.width - 1, 1, tile.height - 1), (row + col) % 2 == 0 ? grass : lightGrass);
+            }
+
+            Polyline("Main river", world, data.mainRiver, Map01Layout.MainRiverWidth, -.39f, water);
+            Polyline("River branch", world, data.riverBranch, Map01Layout.BranchRiverWidth, -.36f, water);
+
+            // Leave the two crossings open and span them with the outer bridge decks.
+            float e = Map01Layout.Width * .5f - data.ringRoadInset;
+            Vector2 sw = new(-e, -e), nw = new(-e, e), ne = new(e, e), se = new(e, -e);
+            var west = data.outerBridges[0];
+            var south = data.outerBridges[1];
+            Polyline("Outer ring", world, new[] { west.to, nw, ne, se, south.to }, 24, -.27f, road);
+            Polyline("Outer ring southwest", world, new[] { south.from, sw, west.from }, 24, -.27f, road);
+            foreach (var crossing in data.internalBridges.Concat(data.outerBridges))
+                Segment(crossing.id + " bridge", world, crossing.from, crossing.to, Map01Layout.BridgeWidth, -.13f, deck);
+
+            foreach (var region in data.regions)
+            {
+                if (data.playableBounds.Contains(region.center)) continue;
+                var group = new GameObject(region.id + " | schematic").transform;
+                group.SetParent(world);
+                for (int i = 0; i < 3; i++)
+                    Box("Massing " + (i + 1), group, At(region.center + new Vector2(i * 78 - 78, (i % 2) * 62), 6),
+                        new Vector3(58, 12, 49), concrete);
+            }
+        }
+
+        private static void CreateBase(Map01Layout data, Transform parent)
+        {
+            var grass = ExistingMaterial("Ground");
+            var concrete = ExistingMaterial("Concrete");
+            var roof = ExistingMaterial("Roof");
+            var drive = MaterialAsset("Map01 Yard", new Color(.36f, .36f, .31f));
+            var stripe = MaterialAsset("Map01 Gate Marking", new Color(.85f, .66f, .29f));
+            int ground = LayerMask.NameToLayer("Ground");
+            int obstacle = LayerMask.NameToLayer("Obstacle");
+            var bounds = data.playableBounds;
+            Box("Walkable ground", parent, At(bounds.center, -.2f), new Vector3(bounds.width, .4f, bounds.height), grass, ground);
+            Segment("Straight 300 m calibration lane", parent, Flat(data.timingStart), Flat(data.timingEnd), 32, .025f, drive);
+            Box("Courtyard", parent, data.formationStart + new Vector3(0, .018f, 25), new Vector3(150, .035f, 102), drive);
+
+            for (int level = 0; level < data.regions[0].floors; level++)
+                Box($"Forward base | Floor {level + 1} massing", parent,
+                    data.formationStart + new Vector3(-83, 2.5f + 5 * level, 26),
+                    new Vector3(52 - level * 4, 5, 40 - level * 4), level == 2 ? roof : concrete, obstacle);
+
+            Box("Service shed", parent, data.formationStart + new Vector3(62, 3.5f, 38), new Vector3(34, 7, 28), roof, obstacle);
+            foreach (int side in new[] { -1, 1 })
+            {
+                Box("Gate wall", parent, data.gate + new Vector3(side * 58, 2.5f, 0), new Vector3(82, 5, 5), concrete, obstacle);
+                Box("Gate post", parent, data.gate + new Vector3(side * 19, 4.5f, 0), new Vector3(7, 9, 10), roof, obstacle);
+                Box("Gate marking", parent, data.gate + new Vector3(side * 13, .05f, 6), new Vector3(2, .1f, 12), stripe);
+                Box("Yard flank", parent, data.gate + new Vector3(side * 100, 2, -63), new Vector3(4, 4, 122), concrete, obstacle);
+            }
+
+            foreach (var marker in new[] { data.timingStart, data.timingEnd })
+                Box("Calibration line", parent, marker + Vector3.up * .05f, new Vector3(27, .1f, 1), stripe);
+        }
+
+        private static void Polyline(string name, Transform parent, Vector2[] points, float width, float y, Material material)
+        {
+            for (int i = 1; i < points.Length; i++)
+                Segment(name + " " + i, parent, points[i - 1], points[i], width, y, material);
+        }
+
+        private static void Segment(string name, Transform parent, Vector2 a, Vector2 b, float width, float y, Material material)
+        {
+            var strip = Box(name, parent, At((a + b) * .5f, y),
+                new Vector3(width, .04f, Vector2.Distance(a, b) + 1f), material);
+            Vector2 direction = b - a;
+            strip.transform.rotation = Quaternion.Euler(0, Mathf.Atan2(direction.x, direction.y) * Mathf.Rad2Deg, 0);
+        }
+
+        private static Vector3 At(Vector2 point, float y) => new(point.x, y, point.y);
+        private static Vector2 Flat(Vector3 point) => new(point.x, point.z);
+
+        private static GameObject Box(string name, Transform parent, Vector3 point, Vector3 size, Material material, int layer = -1)
+        {
+            var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            box.name = name;
+            box.transform.SetParent(parent, false);
+            box.transform.SetPositionAndRotation(point, Quaternion.identity);
+            box.transform.localScale = size;
+            box.GetComponent<MeshRenderer>().sharedMaterial = material;
+            if (layer < 0) Object.DestroyImmediate(box.GetComponent<Collider>());
+            else box.layer = layer;
+            return box;
+        }
+
+        private static Material ExistingMaterial(string name) =>
+            AssetDatabase.LoadAssetAtPath<Material>(Root + "/Art/Prototype/" + name + ".mat");
+
+        private static Material MaterialAsset(string name, Color color)
+        {
+            var material = new Material(ExistingMaterial("Ground")) { name = name };
+            material.SetColor("_BaseColor", color);
+            AssetDatabase.CreateAsset(material, Root + "/Art/Prototype/" + name + ".mat");
+            return material;
+        }
+
+        private static void SetReference(Object target, string field, Object value)
+        {
+            var serialized = new SerializedObject(target);
+            serialized.FindProperty(field).objectReferenceValue = value;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+    }
+}

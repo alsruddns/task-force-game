@@ -11,6 +11,12 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/TaskForce/Scenes/Bootstrap.unity
     guid: 99c9720ab356a0642a771bea13969a05
+  - enabled: 1
+    path: Assets/TaskForce/Scenes/Map01.unity
+    guid: 56cef108baff4a844b74411163d98a97
+  - enabled: 1
+    path: Assets/TaskForce/Scenes/Map01Floors.unity
+    guid: 5dc2940fb8a52ad40b57f3c4b0d7e81f
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

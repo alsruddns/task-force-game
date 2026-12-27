@@ -4,6 +4,11 @@ using System.Linq;
 
 namespace TaskForce.Rts
 {
+    internal enum FormationIssue
+    {
+        None, UnknownRole, MapFull, RoleLimit, EnterTeamName, TeamNameLength, AddMember, ChooseLeader
+    }
+
     public sealed class SquadFormation
     {
         public sealed class Member
@@ -40,14 +45,16 @@ namespace TaskForce.Rts
             Members = members.AsReadOnly();
         }
 
-        public string Add(string roleId)
+        public string Add(string roleId) => DescribeEnglish(TryAdd(roleId));
+
+        internal FormationIssue TryAdd(string roleId)
         {
             var role = Array.Find(settings.roles, candidate => candidate.id == roleId);
-            if (role == null) return "Unknown role.";
-            if (members.Count >= settings.maxSquadSize) return "Map capacity reached.";
-            if (members.Count(member => member.RoleId == roleId) >= role.limit) return "Role limit reached.";
+            if (role == null) return FormationIssue.UnknownRole;
+            if (members.Count >= settings.maxSquadSize) return FormationIssue.MapFull;
+            if (members.Count(member => member.RoleId == roleId) >= role.limit) return FormationIssue.RoleLimit;
             members.Add(new Member(++nextId, role));
-            return null;
+            return FormationIssue.None;
         }
 
         public void Remove(Member member)
@@ -65,14 +72,19 @@ namespace TaskForce.Rts
 
         public Rank DisplayRank(Member member) => member == Leader ? Rank.Officer : member.BaseRank;
 
-        public string ValidationMessage()
+        public string ValidationMessage() => DescribeEnglish(ValidateRoster());
+
+        private string DescribeEnglish(FormationIssue issue) =>
+            issue == FormationIssue.None ? null : UiText.English(issue.ToString(), settings.maxNameLength);
+
+        internal FormationIssue ValidateRoster()
         {
-            if (string.IsNullOrWhiteSpace(TeamName)) return "Enter a team name.";
+            if (string.IsNullOrWhiteSpace(TeamName)) return FormationIssue.EnterTeamName;
             if (TeamName.Any(char.IsControl) || TeamName.Trim().Length > settings.maxNameLength)
-                return $"Use up to {settings.maxNameLength} characters with no control characters.";
-            if (members.Count == 0) return "Add at least one member.";
-            if (Leader == null) return "Choose one leader from the roster.";
-            return null;
+                return FormationIssue.TeamNameLength;
+            if (members.Count == 0) return FormationIssue.AddMember;
+            if (Leader == null) return FormationIssue.ChooseLeader;
+            return FormationIssue.None;
         }
     }
 }

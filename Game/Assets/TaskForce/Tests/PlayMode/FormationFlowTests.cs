@@ -128,7 +128,7 @@ namespace TaskForce.Tests.PlayMode
             selection.SelectSingle(medic, false);
             Assert.That(hud.text, Does.Contain(medic.name).And.Contain($"XP {medic.Progression.Experience}/"));
 
-            int medicXp = medic.Progression.Experience;
+            decimal medicXp = medic.Progression.Experience;
             Assert.That(medic.Navigation.Agent.Warp(new Vector3(27, 0, -20)), Is.True);
             Assert.That(rifle.Navigation.Agent.Warp(new Vector3(-27, 0, -20)), Is.True);
             var reused = encounter.Spawn(new Vector3(-25, 0, -20));
@@ -152,7 +152,7 @@ namespace TaskForce.Tests.PlayMode
                 stats.range = previousRange;
                 stats.damage = previousDamage;
             }
-            int rifleXp = rifle.Progression.Experience;
+            decimal rifleXp = rifle.Progression.Experience;
             Assert.That(rifleXp, Is.EqualTo(reward - medicXp + reward));
             Assert.That(medic.Progression.Experience, Is.EqualTo(medicXp));
             reused.Damage(int.MaxValue);
@@ -164,6 +164,81 @@ namespace TaskForce.Tests.PlayMode
             unclaimed.Damage(int.MaxValue);
             Assert.That(rifle.Progression.Experience, Is.EqualTo(rifleXp));
             Assert.That(medic.Progression.Experience, Is.EqualTo(medicXp));
+        }
+
+        [UnityTest]
+        public IEnumerator LanguageSwitchKeepsRosterAndLocalizesLiveSurvivalHud()
+        {
+            string previousLanguage = UiText.ReadLanguage();
+            bool hadPreference = PlayerPrefs.HasKey(UiText.LanguagePreference);
+            try
+            {
+                UiText.SetLanguage(UiText.EnglishCode);
+                PlayerPrefs.DeleteKey(UiText.LanguagePreference);
+                Assert.That(UiText.ReadLanguage(), Is.EqualTo(UiText.EnglishCode));
+                Assert.That(UiText.Format("KoreanUnavailable", true), Is.EqualTo("Korean font unavailable"));
+                Assert.That(UiText.MinutesSeconds(125), Is.EqualTo("2:05"));
+
+                yield return SceneManager.LoadSceneAsync("Phase1Rts");
+                yield return null;
+                var field = GameObject.Find("Team Name").GetComponent<InputField>();
+                var start = FindButton("Start combat");
+                var language = FindButton("Formation Language Button");
+                Assert.That(start.GetComponentInChildren<Text>().text, Is.EqualTo("Start combat"));
+                Assert.That(language.interactable, Is.EqualTo(UiText.KoreanAvailable));
+                if (!UiText.KoreanAvailable)
+                {
+                    Assert.That(UiText.IsKorean, Is.False);
+                    Assert.Ignore("This test requires a Windows font with Hangul glyphs.");
+                }
+
+                const string teamName = "한강 Team 7";
+                field.text = teamName;
+                FindButton("Add Medic (2 max)").onClick.Invoke();
+                FindButton("Leader 1").onClick.Invoke();
+                language.onClick.Invoke();
+                Assert.That(field.text, Is.EqualTo(teamName));
+                Assert.That(field.textComponent.font.HasCharacter('강'), Is.True);
+                Assert.That(start.GetComponentInChildren<Text>().text, Is.EqualTo("전투 시작"));
+                Assert.That(UiText.ReadLanguage(), Is.EqualTo(UiText.KoreanCode));
+
+                start.onClick.Invoke();
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var selection = Object.FindFirstObjectByType<UnitSelection>();
+                Assert.That(command.TeamName, Is.EqualTo(teamName));
+                Assert.That(selection.Units, Has.Count.EqualTo(1));
+                selection.SelectSingle(selection.Units[0], false);
+                Assert.That(GameObject.Find("Selected Unit Summary").GetComponent<Text>().text, Does.Contain("의무병"));
+                Assert.That(GameObject.Find("Selected Treatment Status").GetComponent<Text>().text, Does.Contain("치료제 0/5"));
+                Assert.That(GameObject.Find("Selected Infection Status").GetComponent<Text>().text, Does.Contain("감염 없음"));
+
+                double startedAt = Time.timeAsDouble;
+                var preset = FindButton("Survival Preset Button");
+                Assert.That(preset.GetComponentInChildren<Text>().text, Is.EqualTo("50분 생존 시작"));
+                preset.onClick.Invoke();
+                var objective = FindButton("Extraction Demo Button").GetComponentInChildren<Text>();
+                Assert.That(objective.text, Does.Contain("최종 웨이브").And.Contain("50:00"));
+
+                var hudLanguage = FindButton("HUD Language Button");
+                hudLanguage.onClick.Invoke();
+                Assert.That(objective.text, Does.Contain("Final wave in 50:00"));
+                Assert.That(GameObject.Find("Selected Unit Summary").GetComponent<Text>().text, Does.Contain("Medic"));
+                hudLanguage.onClick.Invoke();
+                command.ActiveEncounter.WaveDemo.Update(startedAt + 3000.01);
+                Assert.That(objective.text, Does.Contain("구조선 탑승").And.Contain("0/1"));
+
+                yield return SceneManager.LoadSceneAsync("Phase1Rts");
+                yield return null;
+                Assert.That(FindButton("Start combat").GetComponentInChildren<Text>().text, Is.EqualTo("전투 시작"));
+                Assert.That(UiText.ReadLanguage(), Is.EqualTo(UiText.KoreanCode));
+            }
+            finally
+            {
+                UiText.SetLanguage(previousLanguage);
+                if (!hadPreference) PlayerPrefs.DeleteKey(UiText.LanguagePreference);
+                PlayerPrefs.Save();
+            }
         }
 
         private static Button FindButton(string name) => GameObject.Find(name).GetComponent<Button>();

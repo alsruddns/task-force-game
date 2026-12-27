@@ -64,3 +64,135 @@ Phase 2 이후 일정과 세부 범위는 프로토타입 결과 및 사용자 �
 - Unity 6.3 LTS + URP + C#의 검증된 버전을 사용한다. 변경은 사용자 승인과 별도 검증 후 진행한다.
 - GDD에서 미정으로 지정한 세계관 상세, 맵, 병과 인원, 스탯/스킬 및 특성 수치와 판정 규칙은 해당 개발 시점에 협의한다.
 - 벤치마크 기준 PC와 목표 성능은 50마리 초기 측정을 거쳐 확정한다.
+
+## TF-RESUME-01 및 TF-MAP-01A
+
+- 기준 작업 트리는 `develop`의 `8203d21`이며 훈련장과 Bootstrap 씬, 기존 Windows 빌드, 미커밋 TF-LOC-01 파일을 확인했다. 현지화의 기존 Edit Mode 6건과 Play Mode 11건, Windows 빌드 및 960×720 영어→한국어 편성·한글 팀명 표시는 기록상 검증됐다. Windows 재실행 후 언어 유지와 실제 전투 HUD 수동 전환은 미확인이다.
+- 기획실 AGENTS.md v17과 GAME_DESIGN.md v0.55를 저장소에 동기화했다. 기획실 GDD에 있던 한 칸 끝 공백만 정리했다. 승인된 Map01 배치도와 높은 RTS 시점 컨셉 이미지를 블록아웃 참고로 확인했다.
+- `Map01Layout.cs` 및 `Map01Layout.asset`에 3,000×3,000m, 500m 구획 36개, 7개 지역, 강과 분기, 내부 대교 3곳 및 외곽 연결교 2곳, 웨이브 20곳과 구조선 후보 5곳을 데이터로 둔다. 후보는 맵 좌표 초안이며 개념도의 상세 위치를 정밀 측량한 값이 아니다. 생존 스폰 또는 탑승 로직에 연결하지 않았다.
+- `Map01SceneAuthoring.cs`로 `Map01.unity`, 독립 설정·NavMesh 및 임시 머티리얼을 구성했다. 기존 선택, 편성, 우클릭, 카메라·HUD를 재사용한다. `UnitCommand.cs`와 `PrototypeHud.cs`의 Map01 분기로 생존 데모를 비활성화한다. 기존 훈련장은 프로젝트의 기본 씬이다. Map01 전용 빌드는 `Game/Builds/TFMAP01A/TaskForce.exe`에서 바로 열리고, 편성 후 **Use default squad**로 진입한다.
+- NavMesh가 있는 곳은 남서 전진기지 500×440m 구간의 지상 출입구와 마당이다. 기지 3층은 덩어리 배치만 표현한다. 나머지 지역·강·도로·교량은 시각 블록아웃이다. 50–90° 휠 각도, +/− 줌을 유지하고 직교 카메라 기본 크기 170을 임시값으로 적용했다. 1 Unity 단위를 1m로 쓰며 Map01 기본 이동만 3.0 × 10 = 30m/s다. 훈련장과 기존 전투·시야·XP는 기존 프로토타입 수치 그대로다.
+- 다음 묶음은 맵 에디터 확장, 이동 가능한 지역·층·교량 구성, 7개 지역×5개 구조선 경로 길이·시간 검증이다. 완성 맵 및 2,500개체 부하 수치는 이 작업에서 확인하지 않았다.
+
+### TF-MAP-01A 실행 및 검증
+
+- Play Mode 선별 필터 `TaskForce.Rts.Tests.Map01PreviewTests` 및 `TaskForce.Tests.PlayMode.FormationFlowTests.MenuBlocksWorldInputAndDeploysTheSelectedRosterIntoCombat` 2/2 통과. Map01에서 새 배치, 300m 완전 경로, 선택/우클릭, 실제 출입구 통과를 검증했다. 훈련장 편성 및 이동 진입도 통과했다.
+- Windows x64 빌드 성공. 자동 계측은 Ryzen 5 5600 / Radeon RX 570, 1920×1080 창 모드, VSync 0, 프레임 제한 해제, 대원 4명·활성 적 0명 조건에서 25초 실행했다. 300.0m 직선 도착까지 10.930초(가감속 포함), 순항 30.00m/s, 순항 기준 300m 환산 10.001초였다.
+- 잠긴 Windows 세션의 Unity 게임 루프 샘플 159,746개에서 평균 0.157ms, p95 0.208ms, p99 0.254ms를 기록했다. 디스플레이에 실제 제시된 프레임이나 GPU 프로파일 결과는 아니다. 잠금 상태로 수동 플레이와 20~30초 화면 녹화는 확인하지 못했다. 잠금 해제 상태의 성능 기준 검증은 후속이다.
+- 재현은 Map01 전용 플레이어에 `-screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -popupwindow -tfMap01Measure -logFile MAP01A-Windows-Auto.log`를 전달한다. 이 옵션은 기본 분대를 자동 편성한 뒤 첫 대원을 300m 시험선으로 보내고 로그를 남긴 후 종료한다. 직접 조작할 때는 `-tfMap01Measure`를 빼고 시작한다. 로그는 현재 `Game/Logs/MAP01A-Windows-Auto.log`에 있다.
+- 로컬 작업 트리에 보존했다. 원격 develop 기준은 `8203d21`이며 커밋·푸시·머지는 수행하지 않았다.
+
+## TF-MAP-01B 개발용 편집과 전역 경로
+
+AGENTS v17 및 GAME_DESIGN v0.55 §8.3·§10.5.1 기준. 로컬 `develop` `8203d21` 위의 TF-MAP-01A·TF-LOC-01 변경을 이어받았다. 기존 Phase1 진입점, Map01A 빌드와 지역 NavMesh 자산을 보존했다.
+
+- `Map01LayoutInspector.cs`에서 `Map01Layout.asset`을 선택해 Scene 보기의 36개 구획, 7개 지역, 출격점, 웨이브 20곳, 구조선 5곳을 표시한다. 마커를 눌러 편집하고 **Save layout**으로 저장한다. **Validate data**는 필수값, ID·후보 좌표 중복, 경계를 확인한다. **Audit current NavMesh**는 도달 불가 대상의 좌표와 이유를 표시한다.
+- `Map01NavigationBaker.cs`와 `Map01Audit.cs`가 이전 시각 블록아웃의 강·교량 데이터를 재사용해 500m 구획 단위 지상 메시와 전역 NavMesh를 저장한다. 기존 기지의 건물·출입구 충돌을 사용한다. 이동 금지 구역은 1층 NavMesh 베이크에 반영된다. 층 수·위치 및 차폐·설치 가능 플래그는 편집 데이터다. 고층 이동, 실제 차폐·설치 판정 연결, 강·교량의 시각 메시 자동 재생성은 후속이다.
+- `wave-12`를 (1220, 930)에서 (1220, 1060)으로 130m 북쪽으로 옮겼다. 강을 제외한 첫 베이크에서 유일하게 NavMesh가 없었던 후보였다. 교량·나머지 후보·속도·웨이브·탈출 시각은 유지했다.
+- `MapRoute.cs`의 실제 NavMesh 경로 계산을 편집 감사와 Play Mode가 공유한다. 재베이크 후 35/35 완전 경로, 웨이브 20곳, 직선 교량 구간 5곳과 순환도로 4변, 36개 구획 표본 및 4면 외부 경계 표본에 오류가 없었다. 구획당 9개 후보 중 도달 가능한 지점이 있는지를 확인했다.
+- 직접 영향 필터 `TaskForce.Rts.Tests.Map01WorldRouteTests` 및 `TaskForce.Rts.Tests.Map01PreviewTests` 각 1건 통과. 정상 편성 입구로 진입해 우클릭·출입구 통과를 확인했다. 동일 이동 명령의 8× 테스트 시계에서 `forward-base → rescue-04`는 2,478.8m NavMesh 경로에 게임 시간 80.18초, `forest-checkpoint → rescue-02`는 373.4m에 13.37초가 걸렸다. 아래 표의 예상값은 NavMesh 코너 합계 ÷ 30m/s이며 실제 에이전트 주행에는 코너 조향 및 가감속이 적용된다.
+- 300.0m 계측선은 직선 통과 가능이며 전역 베이크 이후 코너 합산 경로는 304.61m다. 직선 300m의 순항 예상 10.00초와 경로 합계의 10.15초를 구분했다. 훈련장과 Map01의 기본 이동 설정은 바꾸지 않았다.
+- 전용 Windows 빌드 경로는 `Game/Builds/TFMAP01B/TaskForce.exe`다. 실행 후 **Use default squad**, 좌클릭 선택, 우클릭 목적지 지정. 맵 데이터 편집 후에는 **Bake world navigation and audit**로 씬·NavMesh를 다시 저장한다.
+- 확장 시 경로 계산은 맵 ID에 의존하지 않으며 다른 맵의 실제 베이크·Inspector 적용은 미검증이다. 다음 단계 후보는 2~3층 이동, 차폐·설치 속성의 실제 게임 판정 연결, 전역 이동 경계와 복수 대원 혼잡 검증이다. 대규모 활성 개체 성능 검증은 별도다.
+
+### 35개 구조선 경로
+
+출발 45:00 기준 도착 표시는 초 단위 올림. 여유는 초 단위이며 45:00 공개 후 50:00 도착과 55:00 종료, 50:00에 출발하는 경우를 구분한다. 이 표에는 전투·가감속·대기·탑승 소요가 포함되지 않는다.
+
+| Region | Rescue | NavMesh | m | Travel s | Arrive from 45:00 | Slack to 50:00 s | Slack to 55:00 s | Slack if leaving at 50:00 s |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| forward-base | rescue-01 | Complete | 228.3 | 7.6 | 45:08 | 292.4 | 592.4 | 292.4 |
+| forward-base | rescue-02 | Complete | 2402.6 | 80.1 | 46:21 | 219.9 | 519.9 | 219.9 |
+| forward-base | rescue-03 | Complete | 3803.8 | 126.8 | 47:07 | 173.2 | 473.2 | 173.2 |
+| forward-base | rescue-04 | Complete | 2478.8 | 82.6 | 46:23 | 217.4 | 517.4 | 217.4 |
+| forward-base | rescue-05 | Complete | 2116.0 | 70.5 | 46:11 | 229.5 | 529.5 | 229.5 |
+| military | rescue-01 | Complete | 2814.7 | 93.8 | 46:34 | 206.2 | 506.2 | 206.2 |
+| military | rescue-02 | Complete | 959.1 | 32.0 | 45:32 | 268.0 | 568.0 | 268.0 |
+| military | rescue-03 | Complete | 1534.1 | 51.1 | 45:52 | 248.9 | 548.9 | 248.9 |
+| military | rescue-04 | Complete | 3007.4 | 100.2 | 46:41 | 199.8 | 499.8 | 199.8 |
+| military | rescue-05 | Complete | 1866.2 | 62.2 | 46:03 | 237.8 | 537.8 | 237.8 |
+| research | rescue-01 | Complete | 3643.1 | 121.4 | 47:02 | 178.6 | 478.6 | 178.6 |
+| research | rescue-02 | Complete | 2192.3 | 73.1 | 46:14 | 226.9 | 526.9 | 226.9 |
+| research | rescue-03 | Complete | 378.3 | 12.6 | 45:13 | 287.4 | 587.4 | 287.4 |
+| research | rescue-04 | Complete | 2780.2 | 92.7 | 46:33 | 207.3 | 507.3 | 207.3 |
+| research | rescue-05 | Complete | 1610.3 | 53.7 | 45:54 | 246.3 | 546.3 | 246.3 |
+| port | rescue-01 | Complete | 2426.9 | 80.9 | 46:21 | 219.1 | 519.1 | 219.1 |
+| port | rescue-02 | Complete | 3612.8 | 120.4 | 47:01 | 179.6 | 479.6 | 179.6 |
+| port | rescue-03 | Complete | 2389.3 | 79.6 | 46:20 | 220.4 | 520.4 | 220.4 |
+| port | rescue-04 | Complete | 292.1 | 9.7 | 45:10 | 290.3 | 590.3 | 290.3 |
+| port | rescue-05 | Complete | 847.1 | 28.2 | 45:29 | 271.8 | 571.8 | 271.8 |
+| forest-checkpoint | rescue-01 | Complete | 2285.3 | 76.2 | 46:17 | 223.8 | 523.8 | 223.8 |
+| forest-checkpoint | rescue-02 | Complete | 373.4 | 12.4 | 45:13 | 287.6 | 587.6 | 287.6 |
+| forest-checkpoint | rescue-03 | Complete | 2505.2 | 83.5 | 46:24 | 216.5 | 516.5 | 216.5 |
+| forest-checkpoint | rescue-04 | Complete | 3457.9 | 115.3 | 46:56 | 184.7 | 484.7 | 184.7 |
+| forest-checkpoint | rescue-05 | Complete | 2403.4 | 80.1 | 46:21 | 219.9 | 519.9 | 219.9 |
+| city-hospital | rescue-01 | Complete | 2546.6 | 84.9 | 46:25 | 215.1 | 515.1 | 215.1 |
+| city-hospital | rescue-02 | Complete | 2383.9 | 79.5 | 46:20 | 220.5 | 520.5 | 220.5 |
+| city-hospital | rescue-03 | Complete | 1549.1 | 51.6 | 45:52 | 248.4 | 548.4 | 248.4 |
+| city-hospital | rescue-04 | Complete | 1455.2 | 48.5 | 45:49 | 251.5 | 551.5 | 251.5 |
+| city-hospital | rescue-05 | Complete | 318.2 | 10.6 | 45:11 | 289.4 | 589.4 | 289.4 |
+| industry-logistics | rescue-01 | Complete | 1032.9 | 34.4 | 45:35 | 265.6 | 565.6 | 265.6 |
+| industry-logistics | rescue-02 | Complete | 2707.5 | 90.3 | 46:31 | 209.7 | 509.7 | 209.7 |
+| industry-logistics | rescue-03 | Complete | 3122.9 | 104.1 | 46:45 | 195.9 | 495.9 | 195.9 |
+| industry-logistics | rescue-04 | Complete | 1664.1 | 55.5 | 45:56 | 244.5 | 544.5 | 244.5 |
+| industry-logistics | rescue-05 | Complete | 1324.3 | 44.1 | 45:45 | 255.9 | 555.9 | 255.9 |
+
+### Windows 확인 및 미검증
+
+Windows x64 빌드 성공. `-tfMap01Measure`로 실행한 1920×1080 Windows 플레이어에서 자동 편성·이동 명령·도착을 확인했다. 기존 계측 출력의 접두사는 MAP01A로 유지되지만 실행 파일과 로그는 TF-MAP-01B다. 기준 PC Ryzen 5 5600 / Radeon RX 570에서 직선 300m 시험선 도착 10.937초, 순항 30.00m/s를 기록했다. 이 실측은 앞 표의 35개 예상 시간과 별개다.
+
+Windows 잠금 상태로 수동 Unity 편집기 조작, 실제 화면에서 시야각·줌·가독성 비교, 20~30초 영상 및 디스플레이 프레임 성능은 미검증이다. 비시각 게임 루프 수치를 렌더링 결과로 사용하지 않았다. 기존 미커밋 변경과 이번 변경은 로컬에 보존했으며 커밋·푸시·머지하지 않았다.
+
+## TF-MAP-01C 층 이동·공유 시야·설치 판정
+
+AGENTS v17 및 GAME_DESIGN v0.55의 거리·층·시야 규칙 기준. 기존 `Map01.unity`, TF-MAP-01B NavMesh와 빌드, TF-LOC-01 작업을 보존했다. 층 검증은 `Map01Floors.unity`, `Map01FloorSettings.asset`, `Map01LayeredNavMesh.asset`에서 진행한다.
+
+- `Map01FloorAuthoring.cs`로 전진기지 별관의 지면, 2·3층 바닥, 경사로 두 곳, 2층 연결 통로를 구성했다. `Map01NavigationBaker.cs`에서 같은 NavMesh 베이크를 사용하며, `UnitCommand.cs`는 목적지 샘플링이 층을 바꾸는 경우를 거부한다. 기존 우클릭 및 카메라를 재사용한다. 점프 구현은 확인되지 않아 이번 변경에 포함하지 않았다.
+- `MapFloorSurface.cs`, `MapFloorRules.cs`, `SquadVision.cs`, `SightOcclusion.cs`, `FlareVision.cs`에서 층이 지정된 표면과 편집기 차폐 구역을 기존 공유 시야에 연결했다. 일반 시야는 아래층에서 위층을 드러내지 않고, 위에서 아래를 볼 때 차폐를 적용한다. 햇빛·날씨 시뮬레이션 없이 낮 기준 200m와 층마다 +50m를 적용한다. 기존 테스트 조명탄은 Map01 층 씬에서만 수평 반경 300m, 20초이며 층·차폐와 무관하다. 기존 훈련장의 시야와 조명탄 설정을 유지했다.
+- HUD **Auto floor / View floor**를 눌러 자동→1→2→3→자동으로 순환한다. 자동은 첫 선택 대원의 바닥 층을 따른다. 선택한 표시 층 위의 바닥과 지붕은 반투명 소재를 사용하고 지면 선택에서 건너뛴다. 시야 차폐용 콜라이더는 표시층과 별개로 유지한다. 상층 목적지는 해당 층을 표시한 상태에서 우클릭한다.
+- **Test placement**를 누르고 지면을 클릭하면 허용 구역, 바닥 지지·높이, 맵 경계와 기존 표식의 동일 층 겹침을 검사한다. 성공 시 별관의 시험 구역에 비전투 표식 프리팹 하나를 놓는다. 테스트 폭 2m이며 자원·건설 시간·정식 설치물은 연결하지 않았다. 별관 지상과 2층에 허용 구역이 있다.
+- 7개 지역 × 5개 구조선 연결은 **35/35**, 구획·교량·순환도로와 후보 검증은 오류 0건이다. 30경로는 표시 정밀도에서 TF-MAP-01B와 같았다. 경로가 달라진 5건은 모두 rescue-01 방향으로, 전진기지 +1.8m, 군사시설 +40.7m, 연구소 −7.3m, 산림·검문소 +40.6m, 도심·병원 +12.7m다. 가장 큰 증가는 순항 기준 약 1.36초다. 전체 표는 `Game/Logs/MAP01C-Routes.md`에 저장했다.
+- Play Mode 필터 `TaskForce.Rts.Tests.Map01FloorTests` 3건 및 `TaskForce.Tests.PlayMode.RtsPrototypeTests.TestFlareButtonRevealsGroundAndExpiryStopsDirectFire` 1건을 선별했다. 첫 실행의 설치 테스트는 프리팹 이름 단정이 실패했다. 정상/금지/겹침 판정을 통과한 뒤 생성된 표식 개수를 확인하도록 판정 코드를 그대로 두고 테스트를 수정했다.
+- 다음 개발 후보는 계단 전용 패턴과 층 위 임무·보급 데이터, 장비 소비·시전 규칙을 갖춘 정식 설치물, 별관 층 렌더링 실기 검수다. 기존 구획 메시의 일부 긴 삼각형에 대해 Unity 충돌 경고가 표시되며, 블록아웃 장시간 물리 검증은 별도다.
+
+선별 Play Mode 4건이 서로 다른 케이스 기준 모두 통과했다. Windows x64 전용 빌드 `Game/Builds/TFMAP01C/TaskForce.exe`는 **Use default squad**로 진입한다. 재현 옵션은 `-tfMap01Floors -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -logFile MAP01C-Windows.log`이며, 편성 후 기존 이동 명령으로 2·3층에 순서대로 도착하고 시험 표식 설치와 중복 차단을 검사한다. 로컬 `Game/Logs/MAP01C-Windows.log`의 결과는 아래와 같다.
+
+~~~text
+MAP01C: reached floor 2 at 9.69s.
+MAP01C: reached floor 3 at 16.32s.
+MAP01C: 1920x1080; placement=Placed; duplicate=Occupied.
+~~~
+
+잠긴 Windows 세션의 자동 실행 결과다. 실제 화면, 지붕의 투명도 외관, 마우스 직접 조작, 영상 및 화면 렌더링 프레임 성능은 미검증이다. 작업과 문서를 기존 로컬 develop에 남겼으며 커밋·푸시·머지하지 않았다.
+
+## TF-CORE-01A 경기 능력치와 성장
+
+기준 AGENTS v17 및 GDD v0.55 §§3, 6.1, 6.3. 기존 Map01 A/B/C 씬·이동 경로와 미커밋 TF-LOC-01 변경을 보존했다.
+
+- `MatchCoreRules.cs`에 GDD 9병과 HP·MP·기본 이동 스탯을 정의했다. Map01 출격 시 선택 병과의 값을 기존 `Combatant.cs`와 `UnitNavigation.cs`에 적용한다. 기본 분대는 소총수 프로필이며, 편성 UI에서 기존 소총수·의무병을 선택할 수 있다. 나머지 7병과의 데이터는 준비됐으며 해금·편성 선택·병과 스킬은 미연결이다. 기본 이동 3.0은 30m/s로 1회 환산한다. HP/MP는 각 0.5/s로 최대치까지 회복한다. 기존 시야 서비스에는 낮 지상 200m, 층당 +50m를 적용했다.
+- `ExperienceSharing.cs`, `Encounter.cs`, `UnitProgression.cs`에 기존 처치 및 적 풀 세대 중복 차단을 재사용했다. 등급별 0.5/4/12/30 XP를 300m 이내 생존·미탈출 대상에 각각 인원별 비율로 지급한다. 만렙 대원은 인원 보정에서 제외하고 받는 XP는 별도 통계에 기록한다. 성장 가능 대원이 0명인 경우, 범위 내 만렙 대원의 통계에는 기본 XP를 기록한다. 현 Map01 실행 경로에서 LV2~4 적 콘텐츠나 웨이브를 새로 연결하지 않았다.
+- Lv2~20 곡선과 시작 Lv1 SP/AP 각각 1 및 매 레벨 +1을 연결했다. Lv20에서 각각 최대 20이며 남은 XP와 이후 XP는 현재 레벨 진척과 분리한다. HUD는 소수 XP·MP와 최대 레벨 추가 XP를 표시한다. 투자 기능은 기존에 없어 착수하지 않았다. 경기 성장값을 영구 해금에 지급하는 코드도 포함하지 않았다.
+- 기존 훈련장의 50m 균등 분배, 시험 레벨 곡선·전투 값은 별도 프로토타입으로 유지했다. `FormationFlowTests.cs`의 이전 분배 검증은 새 소수형 API와 호환하도록 변수 형식만 바꿨다.
+- Edit Mode `TaskForce.Rts.Tests.MatchCoreTests` 및 `TaskForce.Tests.EditMode.UnitProgressionTests` 29건 통과. Play Mode는 `Map01CoreTests`, `Map01PreviewTests`, `Map01FloorTests.SharedSightRespectsFloorAndSightZonesUntilAFlareRevealsThem`, `FormationFlowTests.NearbyLivingMembersShareEachEnemyLifeAndFarMembersReceiveNothing`, `ExtractionDemoTests.FinalDeadlineSpawnsAllSitesOnceAndBoardingClearsWithEnemiesAlive` 등 서로 다른 5건 통과.
+
+Windows x64 별도 빌드 `Game/Builds/TFCORE01A/TaskForce.exe` 성공. 일반 실행은 Map01 층 검증의 기존 분대 편성으로 진입한다. 자동 검증은 동일 실행 파일에 `-tfCore01A -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -logFile CORE01A-Windows.log`를 전달한다. 기본 분대가 출격하고 기존 적 풀에서 생성한 LV1 테스트 적을 처치해 수치를 검증한다.
+
+~~~text
+TFCORE01A: HP=300; MP=200; walk=30m/s; XP=0.425; SP=1; AP=1; pass=True.
+~~~
+
+Windows 잠금 상태에서 실행 파일의 자동 진입과 경기 규칙을 확인했다. 수동 UI, 화면 영상 및 렌더링 성능은 미검증이다. 다음 후보는 병과 해금/선택의 정식 연결과 SP/AP 사용·영구 해금 저장이다. 커밋이나 푸시 없이 로컬에 보존했다.
+
+## TF-CORE-01B 경기 내 AP/SP 투자
+
+AGENTS v17과 GDD v0.55 §§6.1, 6.3, 6.4를 적용했다. Map01의 TF-CORE-01A 대원별 XP·레벨·포인트를 재사용한다.
+
+- `GrowthInvestment.cs`와 `UnitProgression.cs`에 AP 8항목, SP 5항목과 각 4단계 제한을 추가했다. R은 6/11/16/20레벨에 단계별로 열린다. 잔액 부족, 단계 제한, 이미 처리된 단계 요청은 포인트를 소비하지 않는다. 새 출격에는 대원별 SP 1/AP 1과 투자 단계 0이 적용된다.
+- `Combatant.cs`, `InfectionState.cs`, `UnitCommand.cs`에서 체력·에너지 투자는 현재·최대치 각각 +25와 회복 +0.25/s를 적용한다. 외부 최대치 보정은 현재치를 회복시키지 않고 낮아진 한도로 제한한다. 기동력 1단계는 걷기 30→30.5m/s에 연결된다. 방어 1단계는 일반 방어 +10 및 기존 피격 감염 확률 −2.5%p를 적용한다. 일반 피격 피해 하한은 1이다.
+- 명중·치명타 확률·치명타 배율·숙련도는 투자 단계와 계산값을 제공한다. 해당 전투 판정과 스킬 재사용 대기시간 소비 경로는 후속 작업이다. Q/W/E/R 및 군사훈련은 투자 단계만 기록하며 전투 조작을 열지 않는다.
+- `PrototypeHud.cs`, `PrototypeHud.Growth.cs`, `UiText.cs`에서 생존 대원 한 명을 선택한 경우 **Details → Growth → AP / SP**로 잔액, 현재·다음 단계, R 조건을 확인한다. 투자 버튼을 누르면 즉시 반영된다. 다중 선택 시 한 명을 선택하라는 안내를 표시한다.
+- Edit Mode 필터 `TaskForce.Rts.Tests.GrowthInvestmentTests|TaskForce.Rts.Tests.MatchCoreTests` 24/24 통과. Play Mode 필터 `TaskForce.Rts.Tests.Map01GrowthTests|TaskForce.Rts.Tests.Map01CoreTests` 3/3 통과. 결과는 `Game/TestResults/CORE01B-Edit.xml`과 `CORE01B-Play.xml`에 있다. 실제 편성 버튼, 선택 HUD, HP/MP 회복, 외부 최대치, 피격, 이동 명령 및 NavMeshAgent 설정·이동, 새 출격 초기화와 XP 회귀를 확인했다.
+
+`Map01FloorAuthoring.BuildInvestmentWindows`로 별도 Windows x64 빌드 `Game/Builds/TFCORE01B/TaskForce.exe`를 생성했다. 직접 확인하려면 실행 후 **Use default squad → 대원 한 명 선택 → Details → Growth**로 이동한다. AP 탭에서 체력에 투자하면 소총수 최대 HP가 300에서 325로 바뀐다. SP 탭에서 Q는 1단계가 되고 R은 레벨 6까지 비활성 상태다.
+
+실행 파일에 `-tfCore01B -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -logFile CORE01B-Windows.log`를 전달하면 `Map01Probe.cs`가 기본 분대 출격과 HUD 버튼 투자 경로를 자동 검사한다. 종료 코드 0 및 `TFCORE01B: HP=325; Q rank=1; AP=0; SP=0; pass=True.`를 확인했다. Windows 세션이 잠겨 있어 직접 클릭, 실제 화면 배치·한글 글립 및 렌더 성능은 미검증이다. 변경은 로컬 `develop` 작업 트리에 기록했다.

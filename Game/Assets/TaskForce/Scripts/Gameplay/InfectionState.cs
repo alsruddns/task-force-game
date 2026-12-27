@@ -9,9 +9,10 @@ namespace TaskForce.Rts
 
         internal bool ActiveAt(double now) => now < expiresAt;
 
-        internal bool TryApply(InfectionSettings settings, double now, double roll)
+        internal bool TryApply(InfectionSettings settings, double now, double roll, float reduction = 0)
         {
-            if (ActiveAt(now) || settings.hitChance <= 0 || (settings.hitChance < 1 && roll >= settings.hitChance)) return false;
+            float chance = UnityEngine.Mathf.Clamp01(settings.hitChance - reduction);
+            if (ActiveAt(now) || chance <= 0 || (chance < 1 && roll >= chance)) return false;
             expiresAt = now + settings.durationSeconds;
             period = settings.tickSeconds;
             nextTick = now + period;

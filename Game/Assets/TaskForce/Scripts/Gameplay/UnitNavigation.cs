@@ -11,6 +11,13 @@ namespace TaskForce.Rts
         private bool initialized;
         private RtsPrototypeSettings.MovementConfiguration config;
         private float sprintRemaining;
+        private float walkSpeed;
+
+        internal void SetWalkSpeed(float metersPerSecond)
+        {
+            walkSpeed = metersPerSecond;
+            agent.speed = walkSpeed;
+        }
 
         internal bool SprintRequested { get; private set; }
         internal bool IsSprinting => SprintRequested && IsReady && !agent.isStopped &&
@@ -28,7 +35,7 @@ namespace TaskForce.Rts
             config = settings.MovementSettings;
             config.Validate();
             sprintRemaining = config.sprintCapacity;
-            agent.speed = config.speed;
+            SetWalkSpeed(config.speed);
             agent.acceleration = config.acceleration;
             agent.angularSpeed = config.angularSpeed;
             agent.radius = config.radius;
@@ -96,14 +103,14 @@ namespace TaskForce.Rts
         internal void CancelSprint()
         {
             SprintRequested = false;
-            agent.speed = config.speed;
+            agent.speed = walkSpeed;
         }
 
         private void Update()
         {
             if (!IsReady) return;
             bool runningPath = SprintRequested && !agent.isStopped && (agent.hasPath || agent.pathPending);
-            agent.speed = runningPath ? config.speed * config.sprintSpeedMultiplier : config.speed;
+            agent.speed = runningPath ? walkSpeed * config.sprintSpeedMultiplier : walkSpeed;
             if (IsSprinting)
             {
                 sprintRemaining = Mathf.Max(0f, sprintRemaining - config.sprintDrainPerSecond * Time.deltaTime);

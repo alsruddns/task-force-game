@@ -1,0 +1,166 @@
+
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace TaskForce.Rts
+{
+    public sealed partial class PrototypeHud
+    {
+        private sealed class GrowthRow
+        {
+            internal Text Description, ActionLabel;
+            internal Button Action;
+            internal SquadUnit Unit;
+            internal int Rank;
+        }
+
+        private RectTransform growthPanel;
+        private Text growthToggleLabel, growthPoints, growthNote, growthSelectionHint;
+        private bool growthOpen, growthSkills;
+        private readonly GrowthRow[] attributeRows = new GrowthRow[GrowthInvestment.AttributeCount];
+        private readonly GrowthRow[] skillRows = new GrowthRow[GrowthInvestment.SkillCount];
+
+        private void CreateGrowthPanel(Transform canvas)
+        {
+            if (!command.IsMapPreview) return;
+            var toggle = CreateHudButton(detailsPanel, "Growth Panel Button", 18, out growthToggleLabel, 354, 134);
+            toggle.onClick.AddListener(() =>
+            {
+                growthOpen = !growthOpen;
+                RefreshGrowth();
+                EventSystem.current?.SetSelectedGameObject(null);
+            });
+
+            growthSelectionHint = CreateLabel("Growth Selection Hint", squadPanel, 12, 70, 496);
+            growthPanel = CreatePanel("Unit Growth", canvas, new Vector2(.5f, 0),
+                new Vector2(0, 196), new Vector2(520, 340));
+            growthPanel.pivot = new Vector2(.5f, 0);
+            growthPoints = CreateLabel("Growth Points", growthPanel, 12, 8, 345);
+            var ap = CreateHudButton(growthPanel, "Growth AP Tab", 5, out var apLabel, 368, 65);
+            var sp = CreateHudButton(growthPanel, "Growth SP Tab", 5, out var spLabel, 441, 65);
+            apLabel.text = "AP";
+            spLabel.text = "SP";
+            ap.onClick.AddListener(() => SelectGrowthTab(false));
+            sp.onClick.AddListener(() => SelectGrowthTab(true));
+            growthNote = CreateLabel("Growth Note", growthPanel, 12, 36, 496);
+
+            for (int i = 0; i < attributeRows.Length; i++)
+            {
+                var attribute = (GrowthAttribute)i;
+                var row = attributeRows[i] = CreateGrowthRow(attribute.ToString(), i);
+                row.Action.onClick.AddListener(() =>
+                {
+                    command.InvestAttribute(row.Unit, attribute, row.Rank);
+                    RefreshGrowth();
+                    EventSystem.current?.SetSelectedGameObject(null);
+                });
+            }
+            for (int i = 0; i < skillRows.Length; i++)
+            {
+                var skill = (GrowthSkill)i;
+                var row = skillRows[i] = CreateGrowthRow(skill.ToString(), i);
+                row.Action.onClick.AddListener(() =>
+                {
+                    command.InvestSkill(row.Unit, skill, row.Rank);
+                    RefreshGrowth();
+                    EventSystem.current?.SetSelectedGameObject(null);
+                });
+            }
+            growthPanel.gameObject.SetActive(false);
+        }
+
+        private GrowthRow CreateGrowthRow(string key, int index)
+        {
+            int top = 62 + 34 * index;
+            var row = new GrowthRow { Description = CreateLabel("Growth " + key, growthPanel, 12, top + 3, 402) };
+            row.Action = CreateHudButton(growthPanel, "Invest " + key, top, out row.ActionLabel, 426, 82);
+            return row;
+        }
+
+        private void SelectGrowthTab(bool skills)
+        {
+            growthSkills = skills;
+            RefreshGrowth();
+            EventSystem.current?.SetSelectedGameObject(null);
+        }
+
+        private void RefreshGrowth()
+        {
+            if (growthPanel == null) return;
+            var progress = inspectedUnit != null ? inspectedUnit.Progression : null;
+            bool active = progress != null && !inspectedUnit.HasExtracted && command.AcceptsWorldInput &&
+                inspectedUnit.TryGetComponent<Combatant>(out var actor) && actor.Alive;
+            if (!active) growthOpen = false;
+            growthSelectionHint.text = selection.Selected.Count > 1 ? UiText.Get("GrowthSelection") : "";
+            growthToggleLabel.text = UiText.Get(growthOpen ? "HideGrowth" : "Growth");
+            growthPanel.gameObject.SetActive(active && detailsOpen && growthOpen);
+            if (!growthPanel.gameObject.activeSelf) return;
+
+            growthPanel.sizeDelta = new Vector2(520, growthSkills ? 238 : 340);
+            growthPoints.text = UiText.Get("GrowthPoints", inspectedUnit.name, progress.AttributePoints, progress.SkillPoints);
+            growthNote.text = UiText.Get(growthSkills ? "GrowthSkillNote" : "GrowthDataNote");
+            Combatant subject = inspectedUnit.GetComponent<Combatant>();
+            for (int i = 0; i < attributeRows.Length; i++)
+            {
+                var attribute = (GrowthAttribute)i;
+                int rank = progress.AttributeRank(attribute);
+                string current = AttributeValue(subject, attribute, rank, 0);
+                string values = rank == GrowthInvestment.Limit ? current :
+                    UiText.Get("GrowthChange", current, AttributeValue(subject, attribute, rank + 1, 1));
+                SetRow(attributeRows[i], !growthSkills, rank, UiText.Get("Growth" + attribute), values,
+                    progress.CheckAttribute(attribute, rank));
+            }
+            for (int i = 0; i < skillRows.Length; i++)
+            {
+                var skill = (GrowthSkill)i;
+                int rank = progress.SkillRank(skill);
+                string values = rank == GrowthInvestment.Limit ? UiText.Get("GrowthMax") : skill == GrowthSkill.R
+                    ? UiText.Get("GrowthSkillLevel", rank + 1, GrowthInvestment.RequiredLevel(skill, rank))
+                    : UiText.Get("GrowthNextRank", rank + 1);
+                SetRow(skillRows[i], growthSkills, rank, skill == GrowthSkill.Training ? UiText.Get("GrowthTraining") : skill.ToString(),
+                    values, progress.CheckSkill(skill, rank));
+            }
+        }
+
+        private void SetRow(GrowthRow row, bool visible, int rank, string name, string values, InvestmentResult availability)
+        {
+            row.Description.gameObject.SetActive(visible);
+            row.Action.gameObject.SetActive(visible);
+            if (!visible) return;
+            row.Unit = inspectedUnit;
+            row.Rank = rank;
+            row.Description.text = UiText.Get("GrowthTrack", name, rank, values);
+            row.ActionLabel.text = UiText.Get("GrowthInvest");
+            row.Action.interactable = availability == InvestmentResult.Applied;
+        }
+
+        private static string AttributeValue(Combatant actor, GrowthAttribute attribute, int rank, int increase)
+        {
+            switch (attribute)
+            {
+                case GrowthAttribute.Health:
+                case GrowthAttribute.Energy:
+                    int maximum = attribute == GrowthAttribute.Health ? actor.Maximum : actor.MaximumEnergy;
+                    return UiText.Get("GrowthVital", (long)maximum + increase * GrowthInvestment.VitalPerRank,
+                        MatchCoreRules.RecoveryPerSecond + rank * GrowthInvestment.RecoveryPerRank);
+                case GrowthAttribute.Mobility:
+                    return UiText.Get("GrowthMobilityValue", actor.WalkSpeed +
+                        increase * GrowthInvestment.MovementStatPerRank * Map01Layout.MetersPerSecondPerStat);
+                case GrowthAttribute.Defense:
+                    return UiText.Get("GrowthDefenseValue", actor.Defense + increase * GrowthInvestment.DefensePerRank,
+                        rank * GrowthInvestment.StatusReductionPerRank * 100);
+                case GrowthAttribute.Accuracy:
+                    return UiText.Get("GrowthPercent", GrowthInvestment.AccuracyAt(rank));
+                case GrowthAttribute.CriticalChance:
+                    return UiText.Get("GrowthPercent", GrowthInvestment.CriticalChanceAt(rank));
+                case GrowthAttribute.CriticalDamage:
+                    return UiText.Get("GrowthScalar", GrowthInvestment.CriticalDamageAt(rank));
+                case GrowthAttribute.Mastery:
+                    return UiText.Get("GrowthCooldown", GrowthInvestment.CooldownReductionAt(rank));
+                default:
+                    return "";
+            }
+        }
+    }
+}

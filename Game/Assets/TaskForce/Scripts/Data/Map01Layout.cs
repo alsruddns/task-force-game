@@ -1,0 +1,128 @@
+using System;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    public sealed class Map01Layout : ScriptableObject
+    {
+        [Serializable]
+        public struct Region
+        {
+            public string id;
+            public Vector2 center;
+            public int floors;
+
+            public Region(string id, float x, float z, int floors = 1)
+            {
+                this.id = id;
+                center = new Vector2(x, z);
+                this.floors = floors;
+            }
+        }
+
+        [Serializable]
+        public struct TerrainZone
+        {
+            public string id;
+            public Rect bounds;
+            [Min(1)] public int floor;
+            public bool walkable;
+            public bool blocksSight;
+            public bool allowsPlacement;
+        }
+
+        [Serializable]
+        public struct Crossing
+        {
+            public string id;
+            public Vector2 from, to;
+
+            public Crossing(string id, Vector2 from, Vector2 to)
+            {
+                this.id = id;
+                this.from = from;
+                this.to = to;
+            }
+        }
+
+        public const int SectorSize = 500;
+        public const int SectorsPerSide = 6;
+        public const int Width = SectorSize * SectorsPerSide;
+        public const float MetersPerSecondPerStat = 10f;
+
+        public float movementStat = 3f;
+        public float WalkMetersPerSecond => movementStat * MetersPerSecondPerStat;
+        public Vector3 AnnexOrigin => formationStart + new Vector3(-40, 0, -60);
+        public Rect playableBounds = new(-1300, -1250, 500, 440);
+        public Vector3 formationStart = new(-1050, 0, -1105);
+        public Vector3 gate = new(-1050, 0, -970);
+        public Vector3 timingStart = new(-1050, 0, -1200);
+        public Vector3 timingEnd = new(-1050, 0, -900);
+
+        public Region[] regions =
+        {
+            new("forward-base", -1050, -1030, 3),
+            new("military", -220, 1120),
+            new("research", 1000, 1010),
+            new("port", 1070, -1030),
+            new("forest-checkpoint", -1040, 870),
+            new("city-hospital", 630, 15),
+            new("industry-logistics", -160, -1000)
+        };
+
+        public Vector2[] mainRiver =
+        {
+            new(-1500, 190), new(-1000, 180), new(-400, 290), new(220, 380),
+            new(690, 560), new(1080, 830), new(1360, 1050)
+        };
+
+        public Vector2[] riverBranch =
+        {
+            new(220, 380), new(330, -150), new(370, -680), new(570, -1120), new(610, -1500)
+        };
+
+        public Crossing[] internalBridges =
+        {
+            new("west", new(-895, 115), new(-860, 330)),
+            new("north", new(485, 355), new(455, 560)),
+            new("south", new(255, -620), new(490, -660))
+        };
+
+        public Crossing[] outerBridges =
+        {
+            new("outer-west", new(-1420, 90), new(-1420, 295)),
+            new("outer-south", new(500, -1420), new(715, -1420))
+        };
+
+        public const float MainRiverWidth = 105f;
+        public const float BranchRiverWidth = 90f;
+        public const float BridgeWidth = 28f;
+        public float ringRoadInset = 80f;
+        public TerrainZone[] terrainZones = Array.Empty<TerrainZone>();
+        [Min(1f)] public float floorHeight = 5f;
+        [Min(.1f)] public float previewPlacementWidth = 2f;
+
+        public Rect Bounds => new(-Width * .5f, -Width * .5f, Width, Width);
+
+        public static string WaveId(int index) => $"wave-{index + 1:00}";
+        public static string RescueId(int index) => $"rescue-{index + 1:00}";
+
+        public Vector2[] wavePoints =
+        {
+            new(-1200, -830), new(-825, -1230), new(-805, -905), new(-1200, 740),
+            new(-980, 810), new(-1130, 1100), new(-355, 930), new(-25, 1150),
+            new(200, 990), new(820, 970), new(1100, 1170), new(1220, 1060),
+            new(435, 110), new(830, -140), new(600, -240), new(-300, -860),
+            new(-125, -1070), new(120, -1130), new(940, -965), new(1230, -1100)
+        };
+
+        public Vector2[] rescueCandidates =
+        {
+            new(-1160, -1230), new(-1170, 1220), new(1300, 1240), new(1250, -1260), new(790, -260)
+        };
+
+        public Rect Sector(int column, int row) => new(
+            column * SectorSize - Width * .5f, row * SectorSize - Width * .5f,
+            SectorSize, SectorSize);
+    }
+}

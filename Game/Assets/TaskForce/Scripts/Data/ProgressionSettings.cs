@@ -16,6 +16,7 @@ namespace TaskForce.Rts
 
         // Entry 0 advances level 1 to 2. The final entry repeats in the prototype.
         [Min(0.01f)] public float sharingRadius;
+        internal bool finiteMatch;
         public LevelStep[] steps = Array.Empty<LevelStep>();
 
         internal LevelStep[] ValidateAndCopy()

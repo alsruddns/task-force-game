@@ -5,9 +5,10 @@ namespace TaskForce.Rts
     internal sealed class SightOcclusion
     {
         private readonly int obstacleCandidates = LayerMask.GetMask("Obstacle");
+        private readonly int layeredCandidates = LayerMask.GetMask("Obstacle", "Ground");
         private readonly RaycastHit[] hits = new RaycastHit[8];
 
-        internal bool Blocks(Vector3 source, Vector3 point)
+        internal bool Blocks(Vector3 source, Vector3 point, bool includeGround = false)
         {
             Vector3 delta = point - source;
             float distance = delta.magnitude;
@@ -15,11 +16,12 @@ namespace TaskForce.Rts
 
             // The fixed buffer handles the usual case without allocating.
             Ray ray = new(source + Vector3.up, delta / distance);
-            int count = Physics.RaycastNonAlloc(ray, hits, distance, obstacleCandidates, QueryTriggerInteraction.Ignore);
+            int mask = includeGround ? layeredCandidates : obstacleCandidates;
+            int count = Physics.RaycastNonAlloc(ray, hits, distance, mask, QueryTriggerInteraction.Ignore);
             if (count == hits.Length)
             {
                 // A full buffer may have omitted a tagged collider. Check all hits in that case.
-                foreach (var hit in Physics.RaycastAll(ray, distance, obstacleCandidates, QueryTriggerInteraction.Ignore))
+                foreach (var hit in Physics.RaycastAll(ray, distance, mask, QueryTriggerInteraction.Ignore))
                     if (IsOccluder(hit)) return true;
                 return false;
             }

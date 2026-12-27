@@ -29,6 +29,7 @@ namespace TaskForce.Rts
         public UnitProgression Progression { get; internal set; }
         public SquadFormation.Member DeploymentMember { get; internal set; }
         public bool IsLeader { get; internal set; }
+        public bool HasExtracted { get; internal set; }
         public Rank DisplayRank => IsLeader ? Rank.Officer : DeploymentMember?.BaseRank ?? Rank.Unspecified;
 
         public event Action<SquadUnit> Disabled;

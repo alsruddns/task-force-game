@@ -1,0 +1,133 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eef7f393d87146548b814a1d267a2269, type: 3}
+  m_Name: Map01FloorSettings
+  m_EditorClassIdentifier: TaskForce.Rts::TaskForce.Rts.RtsPrototypeSettings
+  cameraSettings:
+    pitch: 60
+    minPitch: 50
+    maxPitch: 90
+    tiltStep: 5
+    tiltSpeed: 100
+    yaw: 35
+    distance: 470
+    panSpeed: 135
+    zoomStep: 24
+    minZoom: 75
+    maxZoom: 275
+    zoomSpeed: 240
+    initialZoom: 170
+    initialFocus: {x: -1050, y: -1012}
+    minFocus: {x: -1500, y: -1500}
+    maxFocus: {x: 1500, y: 1500}
+  selectionSettings:
+    dragThresholdPixels: 8
+  movementSettings:
+    speed: 30
+    sprintSpeedMultiplier: 1.5
+    sprintCapacity: 100
+    sprintDrainPerSecond: 40
+    sprintRecoveryPerSecond: 25
+    acceleration: 16
+    angularSpeed: 540
+    radius: 0.45
+    height: 1.8
+    stoppingDistance: 0.15
+    formationSpacing: 1.8
+    minimumSeparation: 1.35
+    sampleRadius: 0.65
+    extraSearchRings: 3
+  combat:
+    riflemanRange:
+      roleId: rifleman
+      singleShot: 25
+      proneBonus: 5
+    soldier:
+      id: soldier
+      health: 100
+      damage: 12
+      experienceReward: 0
+      range: 7
+      interval: 0.6
+    infected:
+      id: infected.lv1
+      health: 48
+      damage: 5
+      experienceReward: 24
+      range: 1.6
+      interval: 1
+    count: 0
+    origin: {x: -6, y: 0, z: -3}
+    columns: 2
+    spacing: 2
+    speed: 1.6
+    detection: 15
+    repath: 0.4
+  formation:
+    maxSquadSize: 4
+    maxNameLength: 32
+    roles:
+    - id: rifleman
+      label: Rifleman
+      baseRank: 1
+      limit: 3
+    - id: medic
+      label: Medic
+      baseRank: 0
+      limit: 2
+  progression:
+    sharingRadius: 50
+    steps:
+    - requiredXp: 40
+      skillPoints: 1
+      attributePoints: 2
+    - requiredXp: 65
+      skillPoints: 1
+      attributePoints: 2
+    - requiredXp: 90
+      skillPoints: 1
+      attributePoints: 2
+  vision:
+    groundFloorRange: 200
+    extraRangePerFloor: 50
+    scanInterval: 0.2
+    testFlare:
+      radius: 300
+      durationSeconds: 20
+  waveDemo:
+    intervalSeconds: 10
+    pointsPerWave: 2
+    spawnPoints: []
+  survival:
+    finalAfterSeconds: 3000
+    regularIntervalSeconds: 300
+    miniBossHealth: 144
+    demoFinalAfterSeconds: 20
+    finalEnemiesPerPoint: 2
+    boardingRadius: 4
+    requiredBoarders: 0
+    rescuePoints: []
+  supplies:
+    generalSlots: 5
+    pickupDistance: 3.5
+    treatment:
+      id: treatment
+      healthRestored: 30
+    cratePositions: []
+    infectionCure:
+      id: infection-cure
+    cureCratePositions: []
+  infection:
+    hitChance: 0.2
+    durationSeconds: 120
+    tickSeconds: 5
+    tickDamage: 1

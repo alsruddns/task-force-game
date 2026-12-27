@@ -1,0 +1,196 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace TaskForce.Rts
+{
+    public sealed class Map01Probe : MonoBehaviour
+    {
+        [SerializeField] private Map01Layout layout;
+
+        private static bool CoreSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore01A") >= 0;
+        private static bool LayerSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Floors") >= 0;
+        private static bool GrowthSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore01B") >= 0;
+        internal static bool Requested => GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
+            Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
+
+        private void Start()
+        {
+            if (!Requested || Application.isEditor) return;
+            Application.runInBackground = true;
+            StartCoroutine(GrowthSmokeRequested ? VerifyGrowthPlayer() :
+                CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifyGrowthPlayer()
+        {
+            var command = GetComponent<UnitCommand>();
+            var selection = GetComponent<UnitSelection>();
+            while (!command.AcceptsWorldInput) yield return null;
+            var unit = selection.Units[0];
+            var actor = unit.GetComponent<Combatant>();
+            selection.SelectSingle(unit, false);
+            Press("Unit Details Button");
+            Press("Growth Panel Button");
+            bool ap = Press("Invest Health");
+            Press("Growth SP Tab");
+            bool sp = Press("Invest Q");
+            bool ok = ap && sp && actor.Maximum == 325 &&
+                unit.Progression.AttributeRank(GrowthAttribute.Health) == 1 &&
+                unit.Progression.SkillRank(GrowthSkill.Q) == 1 &&
+                unit.Progression.AttributePoints == 0 && unit.Progression.SkillPoints == 0 &&
+                selection.Units[1].Progression.AttributePoints == 1 && selection.Units[1].Progression.SkillPoints == 1;
+            Debug.Log($"TFCORE01B: HP={actor.Maximum}; Q rank={unit.Progression.SkillRank(GrowthSkill.Q)}; AP={unit.Progression.AttributePoints}; SP={unit.Progression.SkillPoints}; pass={ok}.");
+            Application.Quit(ok ? 0 : 2);
+        }
+
+        private static bool Press(string name)
+        {
+            var control = GameObject.Find(name);
+            if (control == null || !control.TryGetComponent<Button>(out var button) || !button.interactable)
+                return false;
+            button.onClick.Invoke();
+            return true;
+        }
+
+        private IEnumerator VerifyCorePlayer()
+        {
+            var command = GetComponent<UnitCommand>();
+            var selection = GetComponent<UnitSelection>();
+            while (!command.AcceptsWorldInput) yield return null;
+            var unit = selection.Units[0];
+            var actor = unit.GetComponent<Combatant>();
+            var encounter = command.ActiveEncounter;
+            var enemy = encounter.Spawn(layout.formationStart + Vector3.forward * 15);
+            if (enemy == null)
+            {
+                Debug.LogError("TFCORE01A: no ground at the test defeat position.");
+                Application.Quit(2);
+                yield break;
+            }
+
+            enemy.Damage(int.MaxValue);
+            selection.SelectSingle(unit, false);
+            bool ok = actor.Maximum == 300 && actor.MaximumEnergy == 200 &&
+                Mathf.Approximately(unit.Navigation.Agent.speed, 30) && unit.Progression.Experience == .425m &&
+                unit.Progression.SkillPoints == 1 && unit.Progression.AttributePoints == 1;
+            Debug.Log(FormattableString.Invariant($"TFCORE01A: HP={actor.Maximum}; MP={actor.MaximumEnergy}; walk={unit.Navigation.Agent.speed}m/s; XP={unit.Progression.Experience}; SP={unit.Progression.SkillPoints}; AP={unit.Progression.AttributePoints}; pass={ok}."));
+            Application.Quit(ok ? 0 : 2);
+        }
+
+        private IEnumerator VerifyLayeredPlayer()
+        {
+            var command = GetComponent<UnitCommand>();
+            var selection = GetComponent<UnitSelection>();
+            while (!command.AcceptsWorldInput) yield return null;
+            var floors = command.FloorRules;
+            if (floors == null)
+            {
+                Debug.LogError("MAP01C: layer preview is unavailable.");
+                Application.Quit(2);
+                yield break;
+            }
+
+            var unit = selection.Units[0];
+            selection.SelectSingle(unit, false);
+            Vector3 annex = layout.AnnexOrigin;
+            float started = Time.time;
+            for (int floor = 2; floor <= 3; floor++)
+            {
+                Vector3 destination = annex + Vector3.up * ((floor - 1) * layout.floorHeight);
+                if (command.MoveSelected(destination).Status != MoveCommandStatus.Success)
+                {
+                    Debug.LogError($"MAP01C: no complete route to floor {floor}.");
+                    Application.Quit(2);
+                    yield break;
+                }
+
+                float deadline = Time.time + 25;
+                while (Vector3.Distance(unit.transform.position, destination) > .65f && Time.time < deadline)
+                    yield return null;
+                if (Vector3.Distance(unit.transform.position, destination) > .65f || floors.FloorAt(unit.transform.position) != floor)
+                {
+                    Debug.LogError($"MAP01C: floor {floor} was not reached.");
+                    Application.Quit(2);
+                    yield break;
+                }
+                Debug.Log(FormattableString.Invariant($"MAP01C: reached floor {floor} at {Time.time - started:0.00}s."));
+            }
+
+            Vector3 marker = annex + new Vector3(-6, layout.floorHeight, 0);
+            var placement = floors.RequestPlacement(marker);
+            var duplicate = floors.RequestPlacement(marker);
+            Debug.Log($"MAP01C: {Screen.width}x{Screen.height}; placement={placement}; duplicate={duplicate}.");
+            Application.Quit(placement == MapPlacementResult.Placed && duplicate == MapPlacementResult.Occupied ? 0 : 2);
+        }
+
+        private IEnumerator Measure()
+        {
+            var command = GetComponent<UnitCommand>();
+            var selection = GetComponent<UnitSelection>();
+            while (!command.AcceptsWorldInput) yield return null;
+
+            var unit = selection.Units[0];
+            var agent = unit.Navigation.Agent;
+            if (!agent.Warp(layout.timingStart))
+            {
+                Debug.LogError("MAP01A measurement start is not walkable.");
+                Application.Quit(2);
+                yield break;
+            }
+
+            selection.SelectSingle(unit, false);
+            if (command.MoveSelected(layout.timingEnd).Status != MoveCommandStatus.Success)
+            {
+                Debug.LogError("MAP01A measurement route could not be issued.");
+                Application.Quit(2);
+                yield break;
+            }
+
+            var samples = new List<float>(4096);
+            double launched = Time.realtimeSinceStartupAsDouble;
+            float runStart = Time.time;
+            Vector3? firstAtSpeed = null;
+            float atSpeedStart = 0, atSpeedDistance = 0, atSpeedSeconds = 0;
+            float arrivalSeconds = -1;
+            int focusedFrames = 0;
+            while (Time.realtimeSinceStartupAsDouble - launched < 25)
+            {
+                yield return null;
+                samples.Add(Time.unscaledDeltaTime * 1000);
+                if (Application.isFocused) focusedFrames++;
+                if (agent.velocity.magnitude >= layout.WalkMetersPerSecond * .98f)
+                {
+                    if (firstAtSpeed == null)
+                    {
+                        firstAtSpeed = unit.transform.position;
+                        atSpeedStart = Time.time;
+                    }
+
+                    atSpeedDistance = Vector3.Distance(firstAtSpeed.Value, unit.transform.position);
+                    atSpeedSeconds = Time.time - atSpeedStart;
+                }
+                if (arrivalSeconds < 0 && Vector3.Distance(unit.transform.position, layout.timingEnd) <= .35f)
+                    arrivalSeconds = Time.time - runStart;
+            }
+
+            samples.Sort();
+            float speed = atSpeedSeconds > 0 ? atSpeedDistance / atSpeedSeconds : 0;
+            Debug.Log(string.Format(CultureInfo.InvariantCulture,
+                "MAP01A {0}x{1}; {2}; {3}; samples={4}; avg={5:F3} ms; p95={6:F3} ms; p99={7:F3} ms; " +
+                "distance={8:F1} m; arrival={9:F3} s (incl. accel); cruise={10:F2} m/s; normalized300m={11:F3} s; " +
+                "allies={12}; enemies=0; vSync={13}; mode={14}; targetFPS={15}; focusedFrames={16}",
+                Screen.width, Screen.height, SystemInfo.processorType, SystemInfo.graphicsDeviceName, samples.Count, samples.Average(),
+                Percentile(samples, .95f), Percentile(samples, .99f), Vector3.Distance(layout.timingStart, layout.timingEnd),
+                arrivalSeconds, speed, speed > 0 ? 300 / speed : 0, selection.Units.Count, QualitySettings.vSyncCount,
+                Screen.fullScreenMode, Application.targetFrameRate, focusedFrames));
+            Application.Quit(arrivalSeconds < 0 ? 2 : 0);
+        }
+
+        private static float Percentile(List<float> sorted, float p) => sorted[Mathf.CeilToInt(p * sorted.Count) - 1];
+    }
+}

@@ -93,7 +93,7 @@ namespace TaskForce.Rts
                 if (boarding.Complete)
                 {
                     phase = WavePhase.Cleared;
-                    encounter.StopAfterBoarding();
+                    encounter.StopAfterBoarding(RescuePoint.Value, survival);
                 }
             }
 

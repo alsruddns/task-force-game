@@ -1,0 +1,118 @@
+using System.Collections;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+
+namespace TaskForce.Rts.Tests
+{
+    public sealed class Map01FloorTests
+    {
+        private UnitCommand command;
+        private UnitSelection selection;
+        private MapFloorRules floors;
+        private SquadUnit unit;
+        private static readonly Vector3 Anchor = new(-1090, 0, -1165);
+
+        [UnitySetUp]
+        public IEnumerator OpenLayeredPreview()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01Floors");
+            yield return null;
+            GameObject.Find("Use default squad").GetComponent<Button>().onClick.Invoke();
+            yield return null;
+
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            selection = Object.FindFirstObjectByType<UnitSelection>();
+            floors = command.FloorRules;
+            unit = selection.Units[0];
+            for (int i = selection.Units.Count - 1; i > 0; i--)
+                selection.Units[i].gameObject.SetActive(false);
+            selection.SelectSingle(unit, false);
+        }
+
+        [UnityTest]
+        public IEnumerator GroundOrdersTraverseBothRampsAndTheConnectingPassage()
+        {
+            Assert.That(command.AcceptsWorldInput, Is.True);
+            var setup = new NavMeshPath();
+            Assert.That(unit.Navigation.TryPlan(Anchor + Vector3.up * 10, setup), Is.True, "1F to 3F path");
+            float pathLength = 0;
+            for (int i = 1; i < setup.corners.Length; i++)
+                pathLength += Vector3.Distance(setup.corners[i - 1], setup.corners[i]);
+            Assert.That(pathLength, Is.GreaterThan(75), "A complete path must go around via the connectors.");
+
+            yield return MoveTo(Anchor + Vector3.up * 5, 2);
+            yield return MoveTo(Anchor + Vector3.up * 10, 3);
+            Assert.That(floors.DisplayedFloor, Is.EqualTo(3));
+            Ray throughRoof = new(Anchor + Vector3.up * 20, Vector3.down);
+            int mask = LayerMask.GetMask("Ground", "Obstacle");
+            Assert.That(floors.Pick(throughRoof, 25, mask, out var highPick), Is.True);
+            Assert.That(highPick.point.y, Is.EqualTo(10f).Within(.01f));
+            GameObject.Find("Floor View Button").GetComponent<Button>().onClick.Invoke();
+            Assert.That(floors.DisplayedFloor, Is.EqualTo(1));
+            Assert.That(floors.Pick(throughRoof, 25, mask, out var lowPick), Is.True);
+            Assert.That(lowPick.point.y, Is.EqualTo(0f).Within(.01f));
+            Assert.That(floors.FloorAt(unit.transform.position), Is.EqualTo(3), "Presentation does not move the unit.");
+            Assert.That(command.MoveSelected(Anchor + Vector3.up * 18).Status, Is.EqualTo(MoveCommandStatus.InvalidDestination));
+            yield return MoveTo(Anchor, 1);
+        }
+
+        [UnityTest]
+        public IEnumerator SharedSightRespectsFloorAndSightZonesUntilAFlareRevealsThem()
+        {
+            Vector3 upper = Anchor + new Vector3(10, 10, 0);
+            Vector3 clear = Anchor + new Vector3(38, 0, 0);
+            Vector3 obscured = Anchor + new Vector3(38, 0, 10);
+            Assert.That(unit.Navigation.Agent.Warp(clear), Is.True);
+            var encounter = command.ActiveEncounter;
+            Assert.That(encounter.VisionSettings.RangeAtFloor(1), Is.EqualTo(200));
+            Assert.That(encounter.VisionSettings.RangeAtFloor(3), Is.EqualTo(300));
+            Assert.That(encounter.CanSquadSee(upper), Is.False, "1F cannot reveal 3F normally.");
+            Assert.That(unit.Navigation.Agent.Warp(upper), Is.True);
+            Assert.That(floors.FloorAt(unit.transform.position), Is.EqualTo(3));
+            Assert.That(encounter.CanSquadSee(clear), Is.True, "An unobstructed lower floor is visible.");
+            Assert.That(encounter.CanSquadSee(obscured), Is.False, "The editor sight zone occludes the lower floor.");
+            Assert.That(encounter.CanSquadSee(Anchor), Is.False, "The tagged deck occludes ground immediately below it.");
+
+            Assert.That(unit.Navigation.Agent.Warp(clear), Is.True);
+            var flare = GameObject.Find("Test Flare Button").GetComponent<Button>();
+            Assert.That(flare.gameObject.activeInHierarchy, Is.True);
+            encounter.AddTestFlare(Anchor);
+            Assert.That(encounter.CanSquadSee(upper), Is.True);
+            Assert.That(encounter.FlareVision.Covers(Anchor + new Vector3(300, 10, 0), Time.timeAsDouble), Is.True);
+            Assert.That(encounter.FlareVision.Covers(Anchor + new Vector3(300.01f, 10, 0), Time.timeAsDouble), Is.False);
+            Assert.That(encounter.FlareVision.Covers(upper, Time.timeAsDouble + 21), Is.False);
+            yield return null;
+        }
+
+        [Test]
+        public void PlacementChecksFootprintFloorSupportAndExistingMarkers()
+        {
+            int startingMarkers = floors.transform.childCount;
+            var allowed = Anchor + new Vector3(-6, 0, 0);
+            Assert.That(floors.RequestPlacement(allowed), Is.EqualTo(MapPlacementResult.Placed));
+            Assert.That(floors.RequestPlacement(allowed + Vector3.right), Is.EqualTo(MapPlacementResult.Occupied));
+            Assert.That(floors.RequestPlacement(allowed + Vector3.up * 5), Is.EqualTo(MapPlacementResult.Placed));
+            Assert.That(floors.RequestPlacement(allowed + Vector3.up * 5.65f), Is.EqualTo(MapPlacementResult.UnsupportedFloor));
+            Assert.That(floors.RequestPlacement(Anchor + new Vector3(5, 0, 0)), Is.EqualTo(MapPlacementResult.ForbiddenTerrain));
+            Assert.That(floors.RequestPlacement(Anchor + new Vector3(2.5f, 0, 0)), Is.EqualTo(MapPlacementResult.ForbiddenTerrain));
+            Assert.That(floors.RequestPlacement(new Vector3(1499.5f, 0, 0)), Is.EqualTo(MapPlacementResult.OutsideMap));
+            Assert.That(floors.transform.childCount, Is.EqualTo(startingMarkers + 2));
+            Assert.That(GameObject.Find("Placement Test Button"), Is.Not.Null);
+        }
+
+        private IEnumerator MoveTo(Vector3 target, int floor)
+        {
+            Assert.That(command.MoveSelected(target).Status, Is.EqualTo(MoveCommandStatus.Success), $"path to floor {floor}");
+            float deadline = Time.time + 18;
+            while (Vector3.Distance(unit.transform.position, target) > .65f && Time.time < deadline)
+                yield return null;
+            Assert.That(Vector3.Distance(unit.transform.position, target), Is.LessThanOrEqualTo(.65f));
+            yield return null;
+            Assert.That(floors.FloorAt(unit.transform.position), Is.EqualTo(floor));
+        }
+    }
+}

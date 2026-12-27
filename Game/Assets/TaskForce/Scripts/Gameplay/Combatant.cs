@@ -7,10 +7,70 @@ namespace TaskForce.Rts
 
     public sealed class Combatant : MonoBehaviour
     {
-        public int Maximum => miniBossHealth > 0 ? miniBossHealth : stats.health;
+        public int Maximum => roleStats.HasValue
+            ? VitalMaximum(roleStats.Value.Health, GrowthAttribute.Health, externalHealth, 1)
+            : miniBossHealth > 0 ? miniBossHealth : stats.health;
+        public int MaximumEnergy => roleStats.HasValue
+            ? VitalMaximum(roleStats.Value.Energy, GrowthAttribute.Energy, externalEnergy, 0) : 0;
+        private UnitProgression progression;
+        private int externalHealth, externalEnergy;
+
+        private int VitalMaximum(int baseline, GrowthAttribute attribute, int external, int minimum) =>
+            (int)System.Math.Clamp((long)baseline + AttributeRank(attribute) * GrowthInvestment.VitalPerRank + external,
+                minimum, int.MaxValue);
+
+        private int AttributeRank(GrowthAttribute attribute) => progression?.AttributeRank(attribute) ?? 0;
+
+        internal double RecoveryRate(GrowthAttribute attribute) =>
+            MatchCoreRules.RecoveryPerSecond + AttributeRank(attribute) * GrowthInvestment.RecoveryPerRank;
+
+        internal int Defense => roleStats.HasValue
+            ? GrowthInvestment.BaseDefense + AttributeRank(GrowthAttribute.Defense) * GrowthInvestment.DefensePerRank : 0;
+
+        internal float StatusReduction => AttributeRank(GrowthAttribute.Defense) * GrowthInvestment.StatusReductionPerRank;
+
+        internal float WalkSpeed => roleStats.GetValueOrDefault().WalkSpeed +
+            AttributeRank(GrowthAttribute.Mobility) * GrowthInvestment.MovementStatPerRank * Map01Layout.MetersPerSecondPerStat;
+
+        internal InvestmentResult InvestAttribute(GrowthAttribute attribute, int expectedRank)
+        {
+            if (!Alive || progression == null) return InvestmentResult.Inactive;
+            var result = progression.InvestAttribute(attribute, expectedRank);
+            if (result != InvestmentResult.Applied) return result;
+            switch (attribute)
+            {
+                case GrowthAttribute.Health:
+                    health = System.Math.Min(Maximum, health + GrowthInvestment.VitalPerRank);
+                    break;
+                case GrowthAttribute.Energy:
+                    Energy = System.Math.Min(MaximumEnergy, Energy + GrowthInvestment.VitalPerRank);
+                    break;
+                case GrowthAttribute.Mobility:
+                    navigation.SetWalkSpeed(WalkSpeed);
+                    break;
+            }
+            progression.PublishInvestment();
+            if (attribute == GrowthAttribute.Health || attribute == GrowthAttribute.Energy) HealthChanged?.Invoke();
+            return result;
+        }
+
+        internal void SetExternalVitalModifiers(int maximumHealth, int maximumEnergy)
+        {
+            if (!roleStats.HasValue) return;
+            externalHealth = maximumHealth;
+            externalEnergy = maximumEnergy;
+            health = System.Math.Min(Maximum, health);
+            Energy = System.Math.Min(MaximumEnergy, Energy);
+            HealthChanged?.Invoke();
+        }
+        public double CurrentHealth => health;
+        public double Energy { get; private set; }
+        internal int MonsterGrade => stats.monsterGrade;
+        private MatchCoreRules.RoleStats? roleStats;
+        private double health;
         public bool IsMiniBoss => miniBossHealth > 0;
         private int miniBossHealth;
-        public int Health { get; private set; }
+        public int Health => (int)System.Math.Ceiling(health);
         public Combatant Target { get; private set; }
         public Order Current { get; private set; }
         public bool Enemy => navigation == null;
@@ -43,6 +103,11 @@ namespace TaskForce.Rts
             navigation = movement;
             agent = GetComponent<NavMeshAgent>();
             stats = Enemy ? owner.Config.infected : owner.Config.soldier;
+            roleStats = !Enemy && owner.CoreMatch
+                ? MatchCoreRules.ForRole(GetComponent<SquadUnit>().DeploymentMember?.RoleId) : null;
+            progression = roleStats.HasValue ? GetComponent<SquadUnit>().Progression : null;
+            externalHealth = externalEnergy = 0;
+            if (roleStats.HasValue) navigation.SetWalkSpeed(WalkSpeed);
             hasRiflemanRange = !Enemy && owner.Config.riflemanRange.AppliesTo(GetComponent<SquadUnit>().DeploymentMember?.RoleId);
             infection.Clear();
             wasInfected = false;
@@ -50,7 +115,8 @@ namespace TaskForce.Rts
             generation++;
             if (Enemy) reward.BeginLife(generation);
             miniBossHealth = Enemy ? bossHealth : 0;
-            Health = Maximum;
+            health = Maximum;
+            Energy = MaximumEnergy;
             nextHit = nextPath = Requests = 0;
             SetOrder(Enemy ? Order.Hunt : Order.Stop);
         }
@@ -102,8 +168,8 @@ namespace TaskForce.Rts
         internal void ReceiveEnemyHit(int amount)
         {
             if (!Alive || Enemy || amount <= 0) return;
-            Damage(amount);
-            if (Alive && infection.TryApply(encounter.InfectionSettings, Time.timeAsDouble, UnityEngine.Random.value))
+            Damage(Mathf.Max(1, amount - Defense));
+            if (Alive && infection.TryApply(encounter.InfectionSettings, Time.timeAsDouble, UnityEngine.Random.value, StatusReduction))
             {
                 wasInfected = true;
                 InfectionChanged?.Invoke();
@@ -122,8 +188,8 @@ namespace TaskForce.Rts
 
         internal bool TryHeal(int amount)
         {
-            if (!Alive || amount <= 0 || Health >= Maximum) return false;
-            Health += Mathf.Min(amount, Maximum - Health);
+            if (!Alive || amount <= 0 || health >= Maximum) return false;
+            health = System.Math.Min(Maximum, health + amount);
             HealthChanged?.Invoke();
             return true;
         }
@@ -131,7 +197,7 @@ namespace TaskForce.Rts
         public void Damage(int amount)
         {
             if (!Alive || amount <= 0) return;
-            Health = Mathf.Max(0, Health - amount);
+            health = System.Math.Max(0, health - amount);
             HealthChanged?.Invoke();
             if (Health > 0) return;
             Halt();
@@ -150,8 +216,30 @@ namespace TaskForce.Rts
         private bool HasEnemyAttackLine(Combatant other) =>
             !Physics.Linecast(transform.position + Vector3.up, other.transform.position + Vector3.up, obstacles);
 
+        internal bool TrySpendEnergy(int amount)
+        {
+            if (!Alive || amount <= 0 || amount > Energy) return false;
+            Energy -= amount;
+            HealthChanged?.Invoke();
+            return true;
+        }
+
+        internal void Recover(float seconds)
+        {
+            if (!roleStats.HasValue || !Alive || !float.IsFinite(seconds) || seconds <= 0) return;
+            if (health >= Maximum && Energy >= MaximumEnergy) return;
+            int visibleHealth = Health;
+            int visibleEnergy = (int)System.Math.Ceiling(Energy);
+            health = System.Math.Min(Maximum, health + seconds * RecoveryRate(GrowthAttribute.Health));
+            Energy = System.Math.Min(MaximumEnergy, Energy + seconds * RecoveryRate(GrowthAttribute.Energy));
+            if (Health != visibleHealth || (int)System.Math.Ceiling(Energy) != visibleEnergy)
+                HealthChanged?.Invoke();
+        }
+
         private void Update()
         {
+            if (encounter != null && encounter.WaveDemo?.Status.Phase != WavePhase.Cleared)
+                Recover(Time.deltaTime);
             if (wasInfected && encounter.WaveDemo?.Status.Phase != WavePhase.Cleared)
             {
                 if (!IsInfected) ClearInfection();

@@ -1,0 +1,153 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 001450db35031f748ae8f2b0312458fb, type: 3}
+  m_Name: Map01Layout
+  m_EditorClassIdentifier: TaskForce.Rts::TaskForce.Rts.Map01Layout
+  movementStat: 3
+  playableBounds:
+    serializedVersion: 2
+    x: -1300
+    y: -1250
+    width: 500
+    height: 440
+  formationStart: {x: -1050, y: 0, z: -1105}
+  gate: {x: -1050, y: 0, z: -970}
+  timingStart: {x: -1050, y: 0, z: -1200}
+  timingEnd: {x: -1050, y: 0, z: -900}
+  regions:
+  - id: forward-base
+    center: {x: -1050, y: -1030}
+    floors: 3
+  - id: military
+    center: {x: -220, y: 1120}
+    floors: 1
+  - id: research
+    center: {x: 1000, y: 1010}
+    floors: 1
+  - id: port
+    center: {x: 1070, y: -1030}
+    floors: 1
+  - id: forest-checkpoint
+    center: {x: -1040, y: 870}
+    floors: 1
+  - id: city-hospital
+    center: {x: 630, y: 15}
+    floors: 1
+  - id: industry-logistics
+    center: {x: -160, y: -1000}
+    floors: 1
+  mainRiver:
+  - {x: -1500, y: 190}
+  - {x: -1000, y: 180}
+  - {x: -400, y: 290}
+  - {x: 220, y: 380}
+  - {x: 690, y: 560}
+  - {x: 1080, y: 830}
+  - {x: 1360, y: 1050}
+  riverBranch:
+  - {x: 220, y: 380}
+  - {x: 330, y: -150}
+  - {x: 370, y: -680}
+  - {x: 570, y: -1120}
+  - {x: 610, y: -1500}
+  internalBridges:
+  - id: west
+    from: {x: -895, y: 115}
+    to: {x: -860, y: 330}
+  - id: north
+    from: {x: 485, y: 355}
+    to: {x: 455, y: 560}
+  - id: south
+    from: {x: 255, y: -620}
+    to: {x: 490, y: -660}
+  outerBridges:
+  - id: outer-west
+    from: {x: -1420, y: 90}
+    to: {x: -1420, y: 295}
+  - id: outer-south
+    from: {x: 500, y: -1420}
+    to: {x: 715, y: -1420}
+  ringRoadInset: 80
+  terrainZones:
+  - id: annex-floor1-install
+    bounds:
+      serializedVersion: 2
+      x: -1102
+      y: -1182
+      width: 24
+      height: 34
+    floor: 1
+    walkable: 1
+    blocksSight: 0
+    allowsPlacement: 1
+  - id: annex-floor2-install
+    bounds:
+      serializedVersion: 2
+      x: -1100
+      y: -1179
+      width: 20
+      height: 28
+    floor: 2
+    walkable: 1
+    blocksSight: 0
+    allowsPlacement: 1
+  - id: annex-floor1-reserved
+    bounds:
+      serializedVersion: 2
+      x: -1087
+      y: -1169
+      width: 5
+      height: 8
+    floor: 1
+    walkable: 1
+    blocksSight: 0
+    allowsPlacement: 0
+  - id: annex-sight-wall
+    bounds:
+      serializedVersion: 2
+      x: -1063
+      y: -1160
+      width: 4
+      height: 4
+    floor: 1
+    walkable: 1
+    blocksSight: 1
+    allowsPlacement: 0
+  floorHeight: 5
+  previewPlacementWidth: 2
+  wavePoints:
+  - {x: -1200, y: -830}
+  - {x: -825, y: -1230}
+  - {x: -805, y: -905}
+  - {x: -1200, y: 740}
+  - {x: -980, y: 810}
+  - {x: -1130, y: 1100}
+  - {x: -355, y: 930}
+  - {x: -25, y: 1150}
+  - {x: 200, y: 990}
+  - {x: 820, y: 970}
+  - {x: 1100, y: 1170}
+  - {x: 1220, y: 1060}
+  - {x: 435, y: 110}
+  - {x: 830, y: -140}
+  - {x: 600, y: -240}
+  - {x: -300, y: -860}
+  - {x: -125, y: -1070}
+  - {x: 120, y: -1130}
+  - {x: 940, y: -965}
+  - {x: 1230, y: -1100}
+  rescueCandidates:
+  - {x: -1160, y: -1230}
+  - {x: -1170, y: 1220}
+  - {x: 1300, y: 1240}
+  - {x: 1250, y: -1260}
+  - {x: 790, y: -260}

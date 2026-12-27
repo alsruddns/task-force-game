@@ -10,7 +10,15 @@ namespace TaskForce.Rts
         private SquadFormation formation;
         private UnitCommand command;
         private GameObject overlay;
-        private Font font;
+        private FormationSettings settings;
+        private InputField teamName;
+        private Text[] roleButtons;
+        private Text title;
+        private Text capacity;
+        private Text defaultSquad;
+        private Button language;
+        private Text[] labels;
+        private FormationIssue lastFeedback;
         private Text status;
         private Text[] names;
         private Button[] leaders;
@@ -23,7 +31,7 @@ namespace TaskForce.Rts
             if (settings.maxSquadSize > availableSlots)
                 throw new ArgumentException("The map has fewer deployment slots than its formation capacity.");
             formation = new SquadFormation(settings);
-            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            this.settings = settings;
 
             overlay = new GameObject("Squad Formation", typeof(RectTransform), typeof(Canvas),
                 typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -48,11 +56,16 @@ namespace TaskForce.Rts
             card.color = new Color(.065f, .10f, .12f);
 
             var body = card.transform;
-            Label(body, "Squad formation", 24, 24, 520, 38, 27);
-            Label(body, $"Training map   |   Capacity {settings.maxSquadSize}", 24, 63, 520, 22, 15);
+            title = Label(body, "", 24, 24, 390, 38, 27);
+            capacity = Label(body, "", 24, 63, 520, 22, 15);
+            language = ActionButton(body, "Formation Language Button", 426, 26, 130, () =>
+            {
+                EventSystem.current?.SetSelectedGameObject(null);
+                UiText.ToggleLanguage();
+            });
             var fieldBackground = Element<Image>(body, "Team Name", new Vector2(532, 36), new Vector2(24, -100));
             fieldBackground.color = new Color(.14f, .21f, .23f);
-            var field = fieldBackground.gameObject.AddComponent<InputField>();
+            var field = teamName = fieldBackground.gameObject.AddComponent<InputField>();
             field.targetGraphic = fieldBackground;
             field.characterLimit = settings.maxNameLength;
             field.textComponent = Label(field.transform, "", 10, 0, 510, 36, 17);
@@ -60,12 +73,14 @@ namespace TaskForce.Rts
             field.placeholder.color = new Color(.65f, .74f, .75f);
             field.onValueChanged.AddListener(value => { formation.TeamName = value; Refresh(); });
 
+            roleButtons = new Text[settings.roles.Length];
             float roleWidth = 524f / settings.roles.Length;
             for (int index = 0; index < settings.roles.Length; index++)
             {
                 var role = settings.roles[index];
-                ActionButton(body, $"Add {role.label} ({role.limit} max)", 24 + index * roleWidth, 150,
-                    roleWidth - 8, () => Refresh(formation.Add(role.id)));
+                var button = ActionButton(body, UiText.English("AddRole", role.label, role.limit), 24 + index * roleWidth,
+                    150, roleWidth - 8, () => Refresh(formation.TryAdd(role.id)));
+                roleButtons[index] = button.GetComponentInChildren<Text>();
             }
 
             names = new Text[settings.maxSquadSize];
@@ -84,20 +99,48 @@ namespace TaskForce.Rts
 
             status = Label(body, "", 24, height - 69, 530, 26, 16);
             status.color = new Color(.94f, .78f, .43f);
-            ActionButton(body, "Use default squad", 24, height - 38, 190, () => Deploy(null));
+            defaultSquad = ActionButton(body, "Use default squad", 24, height - 38, 190, () => Deploy(null))
+                .GetComponentInChildren<Text>();
             start = ActionButton(body, "Start combat", 374, height - 38, 182, () =>
             {
-                if (formation.ValidationMessage() == null) Deploy(formation);
+                if (formation.ValidateRoster() == FormationIssue.None) Deploy(formation);
                 else Refresh();
             });
-            Refresh();
+            labels = overlay.GetComponentsInChildren<Text>(true);
+            UiText.Changed += RefreshLanguage;
+            RefreshLanguage();
         }
 
-        private void Refresh(string feedback = null)
+        private void OnDestroy() => UiText.Changed -= RefreshLanguage;
+
+        private void RefreshLanguage()
         {
-            var validation = formation.ValidationMessage();
-            status.text = feedback ?? validation ?? "Ready to deploy.";
-            start.interactable = validation == null;
+            Font font = UiText.DisplayFont;
+            foreach (var label in labels) label.font = font;
+            teamName.textComponent.font = UiText.UserInputFont;
+            ((Text)teamName.placeholder).text = UiText.Get("TeamName");
+            title.text = UiText.Get("FormationTitle");
+            capacity.text = UiText.Get("TrainingMap", settings.maxSquadSize);
+            language.GetComponentInChildren<Text>().text = UiText.LanguageButtonLabel;
+            language.interactable = UiText.KoreanAvailable;
+            defaultSquad.text = UiText.Get("DefaultSquad");
+            start.GetComponentInChildren<Text>().text = UiText.Get("StartCombat");
+            for (int index = 0; index < roleButtons.Length; index++)
+            {
+                var role = settings.roles[index];
+                roleButtons[index].text = UiText.Get("AddRole", UiText.Role(role.id, role.label), role.limit);
+            }
+            Refresh(lastFeedback);
+        }
+
+        private void Refresh(FormationIssue feedback = FormationIssue.None)
+        {
+            lastFeedback = feedback;
+            var validation = formation.ValidateRoster();
+            var message = feedback == FormationIssue.None ? validation : feedback;
+            status.text = message == FormationIssue.None ? UiText.Get("ReadyDeploy")
+                : UiText.Get(message.ToString(), settings.maxNameLength);
+            start.interactable = validation == FormationIssue.None;
             for (int index = 0; index < names.Length; index++)
             {
                 bool occupied = index < formation.Members.Count;
@@ -107,16 +150,18 @@ namespace TaskForce.Rts
                 if (!occupied) continue;
                 var member = formation.Members[index];
                 var rank = formation.DisplayRank(member);
-                names[index].text = $"{index + 1}. {member.RoleLabel}   |   {rank}";
+                names[index].text = UiText.Get("RosterMember", index + 1, UiText.Role(member.RoleId, member.RoleLabel),
+                    UiText.Get(rank.ToString()));
                 leaders[index].interactable = formation.Leader != member;
-                leaders[index].GetComponentInChildren<Text>().text = formation.Leader == member ? "Team leader" : "Make leader";
-                remove[index].GetComponentInChildren<Text>().text = "Remove";
+                leaders[index].GetComponentInChildren<Text>().text = UiText.Get(formation.Leader == member ? "TeamLeader" : "MakeLeader");
+                remove[index].GetComponentInChildren<Text>().text = UiText.Get("Remove");
             }
         }
 
         private void Deploy(SquadFormation roster)
         {
             EventSystem.current?.SetSelectedGameObject(null);
+            UiText.Changed -= RefreshLanguage;
             overlay.SetActive(false);
             command.Deploy(roster);
         }
@@ -135,7 +180,7 @@ namespace TaskForce.Rts
         private Text Label(Transform parent, string value, float x, float y, float width, float height, int size)
         {
             var label = Element<Text>(parent, "Label", new Vector2(width, height), new Vector2(x, -y));
-            label.font = font;
+            label.font = UiText.DisplayFont;
             label.fontSize = size;
             label.alignment = TextAnchor.MiddleLeft;
             label.color = new Color(.91f, .96f, .96f);

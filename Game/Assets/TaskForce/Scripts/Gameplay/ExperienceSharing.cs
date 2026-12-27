@@ -16,8 +16,19 @@ namespace TaskForce.Rts
             this.radius = radius;
         }
 
-        internal bool IsEligible(bool alive, Vector3 memberPosition, Vector3 defeatPosition) =>
-            alive && (memberPosition - defeatPosition).sqrMagnitude <= radius * radius;
+        internal bool IsEligible(bool alive, Vector3 memberPosition, Vector3 defeatPosition, bool extracted = false) =>
+            alive && !extracted && (memberPosition - defeatPosition).sqrMagnitude <= radius * radius;
+
+        internal void DistributeMatch(decimal reward, IReadOnlyList<UnitProgression> recipients)
+        {
+            if (reward <= 0 || recipients.Count == 0) return;
+            int growing = 0;
+            foreach (var member in recipients)
+                if (!member.AtMaximumLevel) growing++;
+            decimal amount = reward * MatchCoreRules.Multiplier(growing);
+            foreach (var member in recipients)
+                member.AwardExperience(amount);
+        }
 
         internal void Distribute(int total, IReadOnlyList<UnitProgression> recipients)
         {

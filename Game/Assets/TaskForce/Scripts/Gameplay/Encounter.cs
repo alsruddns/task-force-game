@@ -7,6 +7,7 @@ namespace TaskForce.Rts
     public sealed class Encounter : MonoBehaviour
     {
         public CombatSettings Config { get; private set; }
+        internal bool CoreMatch { get; private set; }
         internal VisionSettings VisionSettings { get; private set; }
         internal InfectionSettings InfectionSettings { get; private set; }
         private SquadVision squadVision;
@@ -46,8 +47,13 @@ namespace TaskForce.Rts
             return new ExtractionProgress(living, boarded, settings);
         }
 
-        internal void StopAfterBoarding()
+        internal void StopAfterBoarding(Vector3 center, SurvivalSettings settings)
         {
+            foreach (var unit in squad)
+                if (unit != null && unit.TryGetComponent<Combatant>(out var member) && member.Alive &&
+                    ExtractionProgress.IsInside(unit.transform.position, center, settings.boardingRadius))
+                    unit.HasExtracted = true;
+
             foreach (var actor in Actors)
                 if (actor != null && actor.Alive) actor.SetOrder(Order.Stop);
         }
@@ -56,10 +62,11 @@ namespace TaskForce.Rts
             enemy != null && enemy.Enemy && enemy.Alive && squadVision.CanSee(enemy.transform.position, Time.timeAsDouble);
 
         internal FlareVision FlareVision => squadVision.Flares;
+        internal bool CanSquadSee(Vector3 point) => squadVision.CanSee(point, Time.timeAsDouble);
 
         internal void AddTestFlare(Vector3 point)
         {
-            FlareVision.Add(point, Time.timeAsDouble, VisionSettings.testFlare);
+            squadVision.AddFlare(point, Time.timeAsDouble);
             nextMarkerScan = 0;
         }
 
@@ -94,7 +101,7 @@ namespace TaskForce.Rts
                 Rect bar = new(p.x - 16, Screen.height - p.y, 32, 4);
                 GUI.color = Color.black;
                 GUI.DrawTexture(bar, Texture2D.whiteTexture);
-                bar.width *= (float)actor.Health / actor.Maximum;
+                bar.width *= (float)(actor.CurrentHealth / actor.Maximum);
                 GUI.color = actor.IsMiniBoss ? new Color(1f, .74f, .18f) : actor.Enemy ? Color.red : Color.green;
                 GUI.DrawTexture(bar, Texture2D.whiteTexture);
                 if (actor.IsMiniBoss)
@@ -107,19 +114,21 @@ namespace TaskForce.Rts
                 RescueMarker.Draw(view, rescue, WaveDemo.BoardingRadius, WaveDemo.Status.Phase == WavePhase.Cleared);
         }
 
-        internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision, SupplySettings supplies, InfectionSettings infection)
+        internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision, SupplySettings supplies, InfectionSettings infection, MapFloorRules floors = null, bool coreMatch = false)
         {
             InfectionSettings = infection;
             infection.Validate();
+            CoreMatch = coreMatch;
             Config = config;
             config.Validate();
-            VisionSettings = vision;
-            squadVision = new SquadVision(selection, vision);
-            experienceSharing = new ExperienceSharing(progression.sharingRadius);
+            VisionSettings = coreMatch ? MatchCoreRules.ForMapVision(vision) : vision;
+            squadVision = new SquadVision(selection, VisionSettings, floors);
+            experienceSharing = new ExperienceSharing(coreMatch ? MatchCoreRules.SharingRadius : progression.sharingRadius);
             ConfigureSupplies(supplies);
             foreach (var unit in selection.Units)
             {
-                unit.Progression = new UnitProgression(progression);
+                unit.Progression = coreMatch ? MatchCoreRules.NewProgression() : new UnitProgression(progression);
+                unit.HasExtracted = false;
                 if (supplies != null && supplies.IsValid)
                     unit.Inventory = new UnitInventory(supplies.generalSlots);
                 squad.Add(unit);
@@ -251,10 +260,12 @@ namespace TaskForce.Rts
             Vector3 defeatPosition = enemy.transform.position;
             foreach (var unit in squad)
             {
-                if (unit != null && experienceSharing.IsEligible(unit.isActiveAndEnabled, unit.transform.position, defeatPosition))
+                if (unit != null && unit.TryGetComponent<Combatant>(out var member) &&
+                    experienceSharing.IsEligible(member.Alive, unit.transform.position, defeatPosition, unit.HasExtracted))
                     recipients.Add(unit.Progression);
             }
-            experienceSharing.Distribute(Config.infected.experienceReward, recipients);
+            if (CoreMatch) experienceSharing.DistributeMatch(MatchCoreRules.Reward(enemy.MonsterGrade), recipients);
+            else experienceSharing.Distribute(Config.infected.experienceReward, recipients);
         }
 
         internal void Recycle(Combatant enemy)
