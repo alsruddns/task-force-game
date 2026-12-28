@@ -1001,3 +1001,11 @@ Map01의 기존 방향 조명 `Sun`을 환경 조명 밝기에 연결했다. 설
 별도의 300/500/1,000/2,500 단계는 모두 같은 수의 실제 비전투 렌더러와 NavMeshAgent 인스턴스를 확인했다. 2,500개 단계의 p95/p99는 16.678/16.855ms, 이동 요청 승인 2,493건, 비활성 풀 반환 2,500개다. 일반 몬스터 AI와 실제 렌더 부하는 각 검증 방식의 범위를 구분한다. 확인한 병목은 실시간 경기의 긴 메인 스레드 프레임 구간이며, 서브시스템별 기여와 GPU/FPS는 미검증이다.
 
 - Edit Mode `PerformanceTraceTests` 2/2, Play Mode `Map01PerformanceTests` 1/1. Windows 실시간·군중 검증 프로세스는 각각 종료 코드 0으로 기록을 완결했다. 자세한 수치와 재현 명령은 PERFORMANCE.md에 있다.
+
+
+## TF-CORE-16B Map01 대원 목록 HUD 텍스트 할당 절감
+
+`PrototypeHud.Roster.cs`에서 그룹 인원·이름·대장 표식·상태·언어 변경 시 텍스트를 갱신한다. Windows x64 `Game/Builds/TFCORE16B/TaskForce.exe`를 빌드해 같은 8인 편성·실제 NPC 8개·시드 3112로 비교했다. HUD 갱신 512회당 Mono 사용 힙 증가량 중앙값 548,864 → 180,224바이트(67.2% 감소). 측정 방식, 양성 대조, 전체 로그와 실행 방법은 [PERFORMANCE.md](PERFORMANCE.md)를 참조한다.
+
+- Play Mode `Map01RosterTextTests|Map01DisplayOptionsTests` 2/2. 실제 편성 진입, 숨김 중 그룹 인원 갱신, 다시 표시한 대원 이름·대장 표식·탈출 상태, 한영 변경과 표시 옵션·월드 입력 차단을 확인했다. 로컬 결과 `Game/Logs/TFCORE16B-PlayMode.xml`.
+- Windows 숨김·BelowNormal 비교 두 번 모두 종료 코드 0. 수동 창 조작, GPU/FPS, 실제 50분 재실행, 2,500개 재측정은 이번 범위에서 미검증.

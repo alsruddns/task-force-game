@@ -11,6 +11,9 @@ namespace TaskForce.Rts
         private Button[] rosterButtons;
         private Text[] rosterNames, rosterStates, rosterGroupLabels;
         private RectTransform[] rosterHealth;
+        private int[] displayedGroupCounts;
+        private (string Name, bool IsLeader)[] displayedNames;
+        private (string Key, string RoleId, string RoleLabel, bool Korean)?[] displayedStates;
 
         private void CreateRosterStrip()
         {
@@ -33,11 +36,13 @@ namespace TaskForce.Rts
             });
 
             rosterGroupLabels = new Text[10];
+            displayedGroupCounts = new int[rosterGroupLabels.Length];
             for (int index = 0; index < rosterGroupLabels.Length; index++)
             {
                 int slot = index;
                 var group = CreateHudButton(rosterPanel, $"Select group {(index + 1) % 10}", 2,
                     out rosterGroupLabels[index], 170 + index * 35, 33);
+                rosterGroupLabels[index].text = ((index + 1) % 10).ToString();
                 group.onClick.AddListener(() =>
                 {
                     if (command.AcceptsWorldInput && selection.GroupCount(slot) > 0) selection.SelectGroup(slot);
@@ -53,6 +58,8 @@ namespace TaskForce.Rts
             rosterNames = new Text[capacity];
             rosterStates = new Text[capacity];
             rosterHealth = new RectTransform[capacity];
+            displayedNames = new (string, bool)[capacity];
+            displayedStates = new (string, string, string, bool)?[capacity];
             float width = 516f / capacity;
             for (int index = 0; index < capacity; index++)
             {
@@ -86,7 +93,7 @@ namespace TaskForce.Rts
             rosterPanel.gameObject.SetActive(false);
         }
 
-        private void RefreshRosterStrip()
+        internal void RefreshRosterStrip()
         {
             if (rosterPanel == null) return;
             var units = command.SquadMembers;
@@ -102,9 +109,12 @@ namespace TaskForce.Rts
             for (int index = 0; index < rosterGroupLabels.Length; index++)
             {
                 int count = selection.GroupCount(index);
+                if (count == displayedGroupCounts[index]) continue;
+                displayedGroupCounts[index] = count;
                 rosterGroupLabels[index].text = count > 0 ? $"{(index + 1) % 10}:{count}" : $"{(index + 1) % 10}";
             }
             if (!showRoster) return;
+            bool korean = UiText.IsKorean;
             for (int index = 0; index < rosterButtons.Length; index++)
             {
                 var button = rosterButtons[index];
@@ -116,14 +126,28 @@ namespace TaskForce.Rts
                 button.image.color = unit.IsSelected
                     ? command.Display.Shows(HudDisplay.Contrast) ? new Color(.16f, .49f, .78f) : new Color(.25f, .54f, .48f)
                     : new Color(.18f, .32f, .34f);
-                rosterNames[index].text = unit.IsLeader ? "★ " + unit.name : unit.name;
-                string role = unit.DeploymentMember?.RoleLabel ?? "";
-                rosterStates[index].text = unit.HasExtracted ? UiText.Get("RosterExtracted") : actor?.Alive != true
-                    ? UiText.Get("RosterDead") : actor.ActionBlocked ? UiText.Get("RosterCritical")
-                    : actor.IsInfected ? UiText.Get("RosterInfected") : UiText.Role(unit.DeploymentMember?.RoleId, role);
+                RefreshRosterCardText(index, unit, actor, korean);
                 float health = actor?.Maximum > 0 ? Mathf.Clamp01((float)(actor.CurrentHealth / actor.Maximum)) : 0;
                 rosterHealth[index].anchorMax = new Vector2(health, 1);
             }
+        }
+
+        private void RefreshRosterCardText(int index, SquadUnit unit, Combatant actor, bool korean)
+        {
+            var name = (Name: unit.name, unit.IsLeader);
+            if (displayedNames[index] != name)
+            {
+                displayedNames[index] = name;
+                rosterNames[index].text = name.IsLeader ? "★ " + name.Name : name.Name;
+            }
+
+            string key = unit.HasExtracted ? "RosterExtracted" : actor?.Alive != true ? "RosterDead"
+                : actor.ActionBlocked ? "RosterCritical" : actor.IsInfected ? "RosterInfected" : null;
+            var member = unit.DeploymentMember;
+            var state = (Key: key, RoleId: member?.RoleId, RoleLabel: member?.RoleLabel ?? "", Korean: korean);
+            if (displayedStates[index] == state) return;
+            displayedStates[index] = state;
+            rosterStates[index].text = key == null ? UiText.Role(state.RoleId, state.RoleLabel) : UiText.Format(key, korean);
         }
     }
 }
