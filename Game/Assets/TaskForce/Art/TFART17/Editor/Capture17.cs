@@ -299,6 +299,69 @@ namespace TaskForce.Art.CompareBodies
             }
             finally{QualitySettings.renderPipeline=previous;}
         }
+        public static void CaptureOutfit21()
+        {
+            const string folder="../Docs/Art/TFART21";
+            ShaderUtil.allowAsyncCompilation=false;if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)throw new Exception("No graphics device");
+            var previous=QualitySettings.renderPipeline;
+            try
+            {
+                EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART21/TFART21_Preview.unity",OpenSceneMode.Single);
+                var camera=UnityEngine.Object.FindFirstObjectByType<Camera>();var light=UnityEngine.Object.FindFirstObjectByType<ArtLightingPreset>();light.Apply(false,false);
+                var actors=UnityEngine.Object.FindObjectsByType<VignetteActor>(FindObjectsSortMode.None);
+                var pair=new[]{GameObject.Find("Ethan20_Before"),GameObject.Find("Ethan21")};
+                var tracks=pair.Select(o=>o.GetComponent<ComparisonGaitPreview>()).ToArray();
+                foreach(var actor in actors){actor.GetComponent<Animator>().runtimeAnimatorController.animationClips.First(c=>c.name=="Idle").SampleAnimation(actor.gameObject,0);actor.GetComponent<DistanceMeshPreview>().Apply(false);}
+                foreach(var t in tracks)t.Idle.SampleAnimation(t.gameObject,0);
+                var all=Proxies(actors.Select(a=>a.gameObject).ToArray());Bake(all);Render(camera,folder+"/ART21_RTS_Day.png",1920,1080);Destroy(all);
+                var pivot=pair[0].transform.position+Vector3.back*3.2f-Vector3.right*3.5f;
+                foreach(var a in actors)a.gameObject.SetActive(pair.Contains(a.gameObject));
+                for(int i=0;i<2;i++)
+                {
+                    var a=tracks[i];var go=pair[i];foreach(var other in pair)other.SetActive(other==go);go.transform.SetPositionAndRotation(pivot,Quaternion.Euler(0,90,0));a.Idle.SampleAnimation(go,0);go.transform.SetPositionAndRotation(pivot,Quaternion.Euler(0,90,0));
+                    var eq=go.GetComponent<ArtEquipmentPreview>();var face=go.GetComponent<FaceAccessoryPreview>();eq.ApplyEquipment("visual.armor.reinforced",null);face.Apply(FaceAccessoryPreview.Style.Hood);
+                    var p=Proxies(new[]{go});Bake(p);var center=pivot+Vector3.up*.91f;string name=go.name;
+                    CameraPose(camera,center,new Vector3(6,1.9f,-4.0f),1.15f);Render(camera,folder+$"/{name}_Armor_Quarter.png",1080,1080);
+                    CameraPose(camera,center,new Vector3(1.2f,1.4f,-6.4f),1.15f);Render(camera,folder+$"/{name}_Armor_Side.png",1080,1080);
+                    CameraPose(camera,pivot+Vector3.up*1.20f,new Vector3(6,1.5f,-4.0f),.68f);Render(camera,folder+$"/{name}_Armor_Detail.png",1080,1080);
+                    a.Walk.SampleAnimation(go,a.Walk.length*.55f);go.transform.SetPositionAndRotation(pivot,Quaternion.Euler(0,90,0));Bake(p);
+                    CameraPose(camera,center,new Vector3(6,1.9f,-4.0f),1.15f);Render(camera,folder+$"/{name}_Walk_Quarter.png",1080,1080);
+                    a.Jog.SampleAnimation(go,a.Jog.length*.30f);go.transform.SetPositionAndRotation(pivot,Quaternion.Euler(0,90,0));Bake(p);Render(camera,folder+$"/{name}_Jog_Quarter.png",1080,1080);
+                    Destroy(p);
+                    if(i==1)
+                    {
+                        a.Idle.SampleAnimation(go,0);go.transform.SetPositionAndRotation(pivot,Quaternion.Euler(0,90,0));
+                        eq.ApplyEquipment(null,null);face.Apply(FaceAccessoryPreview.Style.Hood);
+                        p=Proxies(new[]{go});Bake(p);
+                        CameraPose(camera,center,new Vector3(6,1.9f,-4.0f),1.15f);Render(camera,folder+"/Ethan21_OriginalJacket.png",1080,1080);
+                        CameraPose(camera,center,new Vector3(6.4f,.45f,0),1.15f);Render(camera,folder+"/Ethan21_OriginalJacket_Front.png",1080,1080);Destroy(p);
+                        eq.ApplyEquipment("visual.armor.reinforced",null);face.Apply(FaceAccessoryPreview.Style.Hood);
+                    }
+                }
+                for(int i=0;i<2;i++){pair[i].SetActive(true);pair[i].transform.SetPositionAndRotation(pivot+Vector3.right*(i*1.55f),Quaternion.Euler(0,90,0));tracks[i].Initialize();}
+                var props=Proxies(pair);var stats=pair.Select(o=>new PairMetric{actor=o.name,minLateralFootSpacing=1000,lowestBallRelativeToRoot=1000,bones=o.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r=>r.name=="Base_Combined").bones.Length,nearTriangles=props.Where(p=>p.source.transform.IsChildOf(o.transform)).Sum(p=>p.mesh.triangles.Length/3),farTriangles=o.GetComponent<DistanceMeshPreview>().Parts.Where(p=>props.Any(q=>q.source==p.renderer)).Sum(p=>p.farMesh.triangles.Length/3)}).ToArray();
+                var lr=pair.Select(o=>o.GetComponentsInChildren<Transform>(true).Where(t=>t.name is "foot_l" or "foot_r" or "ball_l" or "ball_r").ToArray()).ToArray();
+                for(int frame=0;frame<420;frame++)
+                {
+                    foreach(var t in tracks)t.Step(1/60f);
+                    for(int i=0;i<2;i++)
+                    {
+                        var heart=pair[i].transform;var left=lr[i].Single(t=>t.name=="foot_l");var right=lr[i].Single(t=>t.name=="foot_r");
+                        stats[i].minLateralFootSpacing=Mathf.Min(stats[i].minLateralFootSpacing,Mathf.Abs(Vector3.Dot(left.position-right.position,heart.right)));
+                        stats[i].lowestBallRelativeToRoot=Mathf.Min(stats[i].lowestBallRelativeToRoot,lr[i].Where(t=>t.name.StartsWith("ball_")).Min(t=>t.position.y-heart.position.y));
+                    }
+                    if(frame==105||frame==260||frame==400)
+                    {
+                        var center=(pair[0].transform.position+pair[1].transform.position)/2+Vector3.up*.91f;
+                        CameraPose(camera,center,new Vector3(6,2.5f,-4.0f),1.8f);Bake(props);Render(camera,folder+$"/Pair_{frame:D3}_Quarter.png",1920,1080);
+                    }
+                }
+                Bake(props);
+                for(int i=0;i<2;i++){var b=new Bounds(pair[i].transform.position,Vector3.zero);foreach(var p in props.Where(p=>p.source.transform.IsChildOf(pair[i].transform)))b.Encapsulate(p.visual.GetComponent<MeshRenderer>().bounds);stats[i].height=b.size.y;stats[i].travel=tracks[i].Travel;stats[i].maxJointDelta=tracks[i].MaxBoneDelta;stats[i].rootStep=tracks[i].MaxRootStep;}
+                var report=new PairReport{graphics=SystemInfo.graphicsDeviceName,actors=stats};File.WriteAllText(folder+"/motion_comparison_metrics.json",JsonUtility.ToJson(report,true));light.RestorePipeline();Debug.Log("TFART21_RENDER_PASS "+JsonUtility.ToJson(report));
+            }
+            finally{QualitySettings.renderPipeline=previous;}
+        }
         static void Render(Camera c,string path,int w,int h)
         {
             var t=new RenderTexture(w,h,24,RenderTextureFormat.ARGB32);t.Create();c.targetTexture=t;

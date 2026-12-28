@@ -1,0 +1,4 @@
+Unity Play Mode TaskForce.Art 24/24 passed, hidden batch exit 0.
+TFART21 Ethan20_Before travel=8.667 joint=14.75
+TFART21 Ethan21 travel=8.667 joint=14.75
+TFART21_RUNTIME_PASS independent pattern meshes, unchanged native body bones, textile maps, LOD, modular equipment and motion.

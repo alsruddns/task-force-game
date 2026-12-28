@@ -1,0 +1,39 @@
+{
+  "bones": 53,
+  "parts": 56,
+  "trianglesAll": 24810,
+  "baseHeadHandsVertices": 1578,
+  "independentClothes": [
+    "Base_JacketClosure",
+    "Base_JacketClosureStitchL",
+    "Base_JacketClosureStitchR",
+    "Base_JacketSideSeam_left",
+    "Base_JacketSideSeam_right",
+    "Base_JacketHemBinding",
+    "Base_JacketStandCollar",
+    "Base_ContinuousJacket",
+    "Base_OriginalTrouser_l",
+    "Base_TrouserOuterSeam_l",
+    "Base_TrouserKneePanel_l",
+    "Base_OriginalTrouser_r",
+    "Base_TrouserOuterSeam_r",
+    "Base_TrouserKneePanel_r",
+    "Light_OriginalVest",
+    "Light_VestLowerBinding",
+    "Light_VestTopBinding",
+    "Light_VestPanelSeam_left",
+    "Light_VestPanelSeam_right",
+    "Heavy_OriginalVest",
+    "Heavy_VestLowerBinding",
+    "Heavy_VestTopBinding",
+    "Heavy_VestPanelSeam_left",
+    "Heavy_VestPanelSeam_right"
+  ],
+  "animationActions": [
+    "MPFB_Idle",
+    "MPFB_NaturalJog",
+    "MPFB_NaturalWalk"
+  ],
+  "textureSize": 1024,
+  "maps": 24
+}

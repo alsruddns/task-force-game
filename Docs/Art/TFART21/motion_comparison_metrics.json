@@ -1,0 +1,29 @@
+{
+    "graphics": "Radeon RX 570 Series",
+    "actors": [
+        {
+            "actor": "Ethan20_Before",
+            "height": 1.9166860580444337,
+            "travel": 8.6670503616333,
+            "minLateralFootSpacing": 0.1676996648311615,
+            "lowestBallRelativeToRoot": -0.00795704871416092,
+            "maxJointDelta": 14.082880973815918,
+            "rootStep": 0.04153919219970703,
+            "bones": 53,
+            "nearTriangles": 16381,
+            "farTriangles": 7778
+        },
+        {
+            "actor": "Ethan21",
+            "height": 1.9164599180221558,
+            "travel": 8.667060852050782,
+            "minLateralFootSpacing": 0.1676996648311615,
+            "lowestBallRelativeToRoot": -0.00795704871416092,
+            "maxJointDelta": 14.082880973815918,
+            "rootStep": 0.04153919219970703,
+            "bones": 53,
+            "nearTriangles": 19222,
+            "farTriangles": 8759
+        }
+    ]
+}

@@ -172,6 +172,48 @@ namespace TaskForce.Art.CompareBodies
             Check(r.staticRenderers==44&&r.staticTriangles==62800&&r.actors==11,"creature preview scene structure changed");
             EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();File.WriteAllText(Report+"/unity_metrics.json",JsonUtility.ToJson(r,true));Debug.Log("TFART16_BUILD_PASS "+JsonUtility.ToJson(r));
         }
+        [MenuItem("Task Force/Art/Build TF-ART-21 original outfit")]
+        public static void BuildOutfit21()
+        {
+            Root="Assets/TaskForce/Art/TFART21";Report="../Docs/Art/TFART21";SceneName="TFART21_Preview";claire=false;stats.Clear();
+            var scene=EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART20/TFART20_Preview.unity",OpenSceneMode.Single);
+            EditorSceneManager.SaveScene(scene,Root+"/"+SceneName+".unity",true);
+            scene=EditorSceneManager.OpenScene(Root+"/"+SceneName+".unity",OpenSceneMode.Single);
+            foreach(var guid in AssetDatabase.FindAssets("t:Mesh",new[]{Root+"/Meshes"}))AssetDatabase.DeleteAsset(AssetDatabase.GUIDToAssetPath(guid));
+            var cam=UnityEngine.Object.FindFirstObjectByType<Camera>();var m=new Metrics();
+            var prior=GameObject.Find("Ethan20");prior.name="Ethan20_Before";
+            var old=GameObject.Find("Ethan18");
+            Directory.CreateDirectory(Root+"/Materials");AssetDatabase.Refresh();
+            foreach(string role in new[]{"Jacket","Trousers","Binding","Stitch","Vest","Panel","Boot","Sole","Helmet","Hood","Glove","Closure"})
+            {
+                string n="Art21_"+role,path=Root+"/Materials/"+n+".mat";
+                string alb=Root+"/Textures/"+n+"_Albedo.png",norm=Root+"/Textures/"+n+"_Normal.png";
+                var importer=(TextureImporter)AssetImporter.GetAtPath(norm);importer.textureType=TextureImporterType.NormalMap;importer.mipmapEnabled=true;importer.SaveAndReimport();
+                var a=(TextureImporter)AssetImporter.GetAtPath(alb);a.mipmapEnabled=true;a.SaveAndReimport();
+                var mat=AssetDatabase.LoadAssetAtPath<Material>(path);if(mat==null){mat=new Material(Shader.Find("Universal Render Pipeline/Lit"));AssetDatabase.CreateAsset(mat,path);}
+                mat.SetColor("_BaseColor",Color.white);mat.SetTexture("_BaseMap",AssetDatabase.LoadAssetAtPath<Texture2D>(alb));mat.SetTexture("_BumpMap",AssetDatabase.LoadAssetAtPath<Texture2D>(norm));mat.EnableKeyword("_NORMALMAP");
+                mat.SetFloat("_BumpScale",role=="Helmet"?.25f:.42f);mat.SetFloat("_Smoothness",role=="Helmet"?.32f:role=="Boot"?.25f:.13f);mat.SetFloat("_Cull",0);
+                EditorUtility.SetDirty(mat);
+            }
+            var prefab=BuildModel(ref m.bindError,ref m.animationError,out m.avatarValid,out m.avatarHuman,out var nativeClips);
+            var native=(GameObject)PrefabUtility.InstantiatePrefab(prefab);native.name="Ethan21";
+            native.transform.SetPositionAndRotation(old.transform.position,old.transform.rotation);native.transform.localScale=old.transform.localScale;
+            var eq=native.GetComponent<ArtEquipmentPreview>();eq.ApplyEquipment("visual.armor.reinforced",null);
+            var face=native.GetComponent<FaceAccessoryPreview>();face.Apply(FaceAccessoryPreview.Style.Hood);
+            native.AddComponent<VignetteActor>().Configure(eq,face,"visual.armor.reinforced",null,FaceAccessoryPreview.Style.Hood,false);
+            var parts=native.GetComponentsInChildren<SkinnedMeshRenderer>(true).Select(s=>new DistanceMeshPreview.Part{renderer=s,nearMesh=s.sharedMesh,farMesh=Reduce(s.sharedMesh,"MPFB")}).ToArray();
+            native.AddComponent<DistanceMeshPreview>().Configure(parts,cam);
+            native.AddComponent<ComparisonGaitPreview>().Configure(ComparisonGaitPreview.Variant.MocapMpfbEthan21,nativeClips["Idle"],nativeClips["Walk"],nativeClips["Run"]);
+            UnityEngine.Object.DestroyImmediate(old);nativeClips["Idle"].SampleAnimation(native,0);
+            m.actors=new[]{Measure(prior),Measure(native)};
+            var rs=GameObject.Find("Map01_EnvironmentModules").GetComponentsInChildren<MeshRenderer>();m.staticRenderers=rs.Length;m.staticTriangles=rs.Sum(r=>r.GetComponent<MeshFilter>().sharedMesh.triangles.Length/3);m.reducedMeshes=stats.ToArray();
+            Check(m.staticRenderers==44&&m.staticTriangles==62800,"static scene changed");
+            Check(m.actors[1].visibleSkins==m.actors[0].visibleSkins,"batching count");
+            Check(m.actors[1].nearTris<m.actors[0].nearTris*1.40f,"geometry budget");
+            Check(m.actors[1].farTris<m.actors[1].nearTris*.88f,"far reduction");
+            Check(m.animationError<.01f&&m.avatarValid&&m.avatarHuman,"rig merge/avatar");
+            EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();File.WriteAllText(Report+"/unity_metrics.json",JsonUtility.ToJson(m,true));Debug.Log("TFART21_BUILD_PASS "+JsonUtility.ToJson(m));
+        }
         static void BuildSelected()
         {
             stats.Clear();
@@ -220,6 +262,7 @@ namespace TaskForce.Art.CompareBodies
         }
         static Material ResolveMaterial(string material)
         {
+            if(material.StartsWith("Art21_")){var m=AssetDatabase.LoadAssetAtPath<Material>("Assets/TaskForce/Art/TFART21/Materials/"+material+".mat");Check(m!=null,"missing original outfit material "+material);return m;}
             string role=material switch{
               "Tailored_Jacket" or "Tailored_Seam" or "Jacket" or "Trousers" or "Field_Textile" or "Fabric_Wear"=>"Olive",
               "Tailored_Trousers"=>"OlivePants",
@@ -253,7 +296,7 @@ namespace TaskForce.Art.CompareBodies
             Check(clipMap.Count==3,"native motions missing");
             var model=UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(path));model.name=claire?"MPFB_Claire":"MPFB_Ethan";
             var skins=model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-            var body=skins.Single(s=>s.name=="Base_MpfbClothedBody");Check(body.bones.Length>=50,"native GameEngine rig missing bones");
+            var body=skins.Single(s=>s.name=="Base_MpfbClothedBody");Check(skins.SelectMany(r=>r.bones).Distinct().Count()>=50,"native GameEngine rig missing bones");
             foreach(var s in skins){var mats=s.sharedMaterials;for(int i=0;i<mats.Length;i++)mats[i]=ResolveMaterial(mats[i].name);s.sharedMaterials=mats;}
             var animator=model.GetComponent<Animator>();if(animator==null)animator=model.AddComponent<Animator>();
             animator.runtimeAnimatorController=BuildController(clipMap);animator.applyRootMotion=false;
