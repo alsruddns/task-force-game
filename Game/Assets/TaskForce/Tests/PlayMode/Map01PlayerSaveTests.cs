@@ -868,6 +868,88 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator NormalRecoveryLoadsLatestWithoutBackupNotice() => VerifyRecoveryNotice(damagePrimary: false, damageBackup: false);
+
+        [UnityTest]
+        public IEnumerator CorruptLatestRecoveryShowsBackupNoticeAfterContinue() => VerifyRecoveryNotice(damagePrimary: true, damageBackup: false);
+
+        [UnityTest]
+        public IEnumerator CorruptRecoveryAndBackupDoNotStartAMatch() => VerifyRecoveryNotice(damagePrimary: true, damageBackup: true);
+
+        private IEnumerator VerifyRecoveryNotice(bool damagePrimary, bool damageBackup)
+        {
+            string originalLanguage = UiText.PreferredLanguage;
+            try
+            {
+                UiText.SetLanguage(UiText.EnglishCode, persist: false);
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var profile = new TraitProfile();
+                command.UseIsolatedSaves(folder);
+                Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+                var encounter = command.ActiveEncounter;
+                var roaming = encounter.Roaming;
+                for (int slot = 0; slot < roaming.Planned && roaming.Skipped < roaming.Planned; slot++)
+                    roaming.Advance(.00001, _ => RoamingBlock.Terrain);
+                Assert.That(roaming.Skipped, Is.EqualTo(roaming.Planned));
+                yield return null;
+                Assert.That(command.PlayerSaves.Save(encounter, MatchSaveType.Recovery, "Earlier"), Is.EqualTo(CheckpointStatus.Ok));
+                command.SquadMembers[0].Progression.AwardExperience(100);
+                Assert.That(command.PlayerSaves.Save(encounter, MatchSaveType.Recovery, "Latest"), Is.EqualTo(CheckpointStatus.Ok));
+
+                string run = encounter.RunId;
+                string primary = Path.Combine(folder, "Recovery", run + ".checkpoint");
+                string backup = primary + ".bak";
+                if (damagePrimary) File.WriteAllText(primary, "fixture: damaged latest");
+                if (damageBackup) File.WriteAllText(backup, "fixture: damaged backup");
+                byte[] primaryBefore = File.ReadAllBytes(primary);
+                byte[] backupBefore = File.ReadAllBytes(backup);
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+                yield return null;
+                Click("Match Save Browser");
+                var resume = GameObject.Find("Continue Slot 0").GetComponent<Button>();
+                Assert.That(resume.interactable, Is.EqualTo(!damageBackup));
+                if (damageBackup)
+                {
+                    Assert.That(GameObject.Find("Save Menu Card").GetComponentsInChildren<Text>()
+                        .Any(label => label.text.Contains(UiText.Get("SaveStatusCorrupt"))), Is.True);
+                    Assert.That(command.ActiveEncounter, Is.Null);
+                }
+                else
+                {
+                    Assert.That(resume.GetComponentInChildren<Text>().text,
+                        Is.EqualTo(UiText.Get(damagePrimary ? "SaveLoadBackup" : "SaveLoad")));
+                    Click("Continue Slot 0");
+                    yield return null;
+                    Assert.That(command.ActiveEncounter.RunId, Is.EqualTo(run));
+                    Assert.That(command.SquadMembers[0].Progression.Level, Is.EqualTo(damagePrimary ? 1 : 2));
+                    var status = GameObject.Find("Status").GetComponent<Text>();
+                    if (damagePrimary)
+                    {
+                        Assert.That(status.text, Is.EqualTo("Resumed from backup."));
+                        if (UiText.KoreanAvailable)
+                        {
+                            UiText.SetLanguage(UiText.KoreanCode, persist: false);
+                            Assert.That(status.text, Is.EqualTo("백업 저장으로 이어했습니다."));
+                        }
+                    }
+                    else Assert.That(status.text, Does.Not.Contain("backup"));
+                }
+
+                Assert.That(File.ReadAllBytes(primary), Is.EqualTo(primaryBefore));
+                Assert.That(File.ReadAllBytes(backup), Is.EqualTo(backupBefore));
+                Assert.That(profile.MatchHistoryCount, Is.Zero);
+            }
+            finally { UiText.SetLanguage(originalLanguage, persist: false); }
+        }
+
+        [UnityTest]
         public IEnumerator CorruptRecoveryOffersBackupAndDeletingConfirmedSlotKeepsOtherSlots()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

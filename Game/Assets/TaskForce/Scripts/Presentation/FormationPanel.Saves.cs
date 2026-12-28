@@ -342,6 +342,7 @@ namespace TaskForce.Rts
             {
                 if (backup) Saves.MarkBackupResumed(saveTab, id, saved);
                 CloseSaveMenu();
+                if (backup) FindFirstObjectByType<PrototypeHud>()?.ShowBackupResumeStatus();
             }
             else if (command.RestoreAttempted)
             {

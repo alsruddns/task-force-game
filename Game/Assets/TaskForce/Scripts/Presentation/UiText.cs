@@ -82,6 +82,8 @@ namespace TaskForce.Rts
             ["SaveEmpty"] = ("No saves in this category.", "이 항목에 저장본이 없습니다."),
             ["SaveSlotDetails"] = ("Map01  |  {0}  |  {1}  |  {2} alive  |  {3}", "Map01  |  {0}  |  {1}  |  생존 {2}명  |  {3}"),
             ["SaveLoadBackup"] = ("Use backup", "백업 사용"),
+            ["SaveResumedFromBackup"] = ("Resumed from backup.", "백업 저장으로 이어했습니다."),
+            ["SaveResumedFromBackupPickupSkipped"] = ("Backup resumed. Pickup skipped.", "백업으로 이어하기 · 습득 예약 취소"),
             ["SaveLoad"] = ("Continue", "이어하기"),
             ["SavePrevious"] = ("Previous", "이전"),
             ["SaveNext"] = ("Next", "다음"),

@@ -306,6 +306,9 @@ namespace TaskForce.Rts
             RefreshStatusText();
         }
 
+        internal void ShowBackupResumeStatus() =>
+            ShowStatus(statusKey == "PickupRestoreSkipped" ? "SaveResumedFromBackupPickupSkipped" : "SaveResumedFromBackup");
+
         private void RefreshStatusText() =>
             statusText.text = input.PreparingJump ? UiText.Get("JumpPreparationUnavailable") : UiText.Get(statusKey, statusArguments);
 
