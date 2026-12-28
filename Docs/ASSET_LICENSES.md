@@ -168,3 +168,7 @@ Original in-project cut-and-sewn textile geometry and non-functional cloth cowl,
 
 ### TF-ART-36 — Scene look and surface detail
 Original deterministic 512×512 detail albedo/normal maps generated in `BuildLook36.cs` from in-project mathematical periodic noise. No external image source, logo, or copied reference art. Previous ART06/23 official CC0 surfaces and all original art/motion/model provenance retained; the isolated URP material/grade variants only reuse existing source textures and new original generated detail.
+
+### TF-ART-37 — North Clinic interior cutaway
+
+All added visual architecture, furniture, railings, stair geometry, and procedural vinyl texture are original Task Force art. Existing ART30/36 material assets retain their prior recorded provenance. No new external assets, medical protected insignia, or functionality were acquired or introduced.

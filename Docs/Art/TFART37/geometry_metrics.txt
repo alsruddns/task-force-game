@@ -1,0 +1,9 @@
+Site: 60 near / 60 far tris; 2 materials
+Level1_Furniture_LowWalls_Stair: 2916 near / 1964 far tris; 12 materials
+Level1_HighWalls_Canopy: 1572 near / 1116 far tris; 7 materials
+Level2_Deck_Furniture_LowWalls: 2544 near / 1612 far tris; 12 materials
+Level2_HighWalls: 1608 near / 1104 far tris; 6 materials
+Roof_Ceiling: 144 near / 96 far tris; 5 materials
+Original static environment 44 renderers / 67775 triangles unchanged; art actors 11
+Annex 6 grouped renderers; all modules 8844 near / 5952 far triangles; optional pools 2, at most 1 active
+No colliders or gameplay components.

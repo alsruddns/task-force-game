@@ -745,6 +745,30 @@ namespace TaskForce.Art.CompareBodies
                 Debug.Log("TFART25_RENDER_PASS "+SystemInfo.graphicsDeviceName);
             }finally{QualitySettings.renderPipeline=previous;}
         }
+        public static void CaptureInterior37()
+        {
+            const string folder="../Docs/Art/TFART37";ShaderUtil.allowAsyncCompilation=false;if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)throw new Exception("No graphics device");var prior=QualitySettings.renderPipeline;
+            try
+            {
+                EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART37/TFART37_Preview.unity",OpenSceneMode.Single);var camera=UnityEngine.Object.FindFirstObjectByType<Camera>();var look=UnityEngine.Object.FindFirstObjectByType<Art36LookPreview>();var interior=UnityEngine.Object.FindFirstObjectByType<Art37InteriorPreview>();
+                var actors=UnityEngine.Object.FindObjectsByType<VignetteActor>(FindObjectsSortMode.None);
+                foreach(var a in actors){a.GetComponent<Animator>().runtimeAnimatorController.animationClips.FirstOrDefault(c=>c.name=="Idle"||c.name=="Ambient")?.SampleAnimation(a.gameObject,0);a.GetComponent<DistanceMeshPreview>().Apply(false);}
+                var all=Proxies(actors.Select(x=>x.gameObject).ToArray());Bake(all);var center=interior.transform.position+new Vector3(0,2.4f,-.25f);var offset=new Vector3(12,22,16);
+                look.Apply(true,false,false);
+                foreach(var mode in new[]{Art37InteriorPreview.Display.Exterior,Art37InteriorPreview.Display.UpperCutaway,Art37InteriorPreview.Display.LowerCutaway})
+                {
+                    interior.Apply(mode,false,false);CameraPose(camera,center,offset,9.25f);warmed=false;Render(camera,folder+"/"+mode+"_Day.png",1920,1080);Render(camera,folder+"/"+mode+"_Day.png",1920,1080);
+                }
+                interior.Apply(Art37InteriorPreview.Display.LowerCutaway,false,false);CameraPose(camera,interior.transform.position+new Vector3(0,1.3f,0),new Vector3(10,16,13),8.5f);Render(camera,folder+"/Lower_Detail.png",1920,1080);
+                look.Apply(true,true,false);
+                foreach(var mode in new[]{Art37InteriorPreview.Display.UpperCutaway,Art37InteriorPreview.Display.LowerCutaway})
+                {
+                    interior.Apply(mode,false,true);CameraPose(camera,center,offset,9.25f);warmed=false;Render(camera,folder+"/"+mode+"_Night.png",1920,1080);Render(camera,folder+"/"+mode+"_Night.png",1920,1080);
+                }
+                look.Apply(true,false,true);interior.Apply(Art37InteriorPreview.Display.UpperCutaway,true,false);CameraPose(camera,center,offset,9.25f);warmed=false;Render(camera,folder+"/UpperCutaway_LowSpec.png",1920,1080);Render(camera,folder+"/UpperCutaway_LowSpec.png",1920,1080);
+                Destroy(all);look.Restore();Debug.Log("TFART37_RENDER_PASS actual matched roof/level states; "+SystemInfo.graphicsDeviceName);
+            }finally{QualitySettings.renderPipeline=prior;}
+        }
         public static void CaptureLook36()
         {
             const string folder="../Docs/Art/TFART36";ShaderUtil.allowAsyncCompilation=false;if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)throw new Exception("No graphics device");var prior=QualitySettings.renderPipeline;
