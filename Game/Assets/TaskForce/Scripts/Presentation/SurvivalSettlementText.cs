@@ -102,7 +102,7 @@ namespace TaskForce.Rts
             matchHistoryNewerLabel = matchHistoryNewer.GetComponentInChildren<Text>();
             matchHistoryCloseLabel = ActionButton(parent, "Close Match History", 420, 422, 127,
                 () => matchHistoryPanel.gameObject.SetActive(false)).GetComponentInChildren<Text>();
-            historyStatisticsPanel = new MatchStatisticsPanel(overlay.transform);
+            historyStatisticsPanel = new MatchStatisticsPanel(overlay.transform, command.Display);
             matchHistoryStatistics = ActionButton(parent, "Open History Statistics", 318, 422, 94,
                 () => historyStatisticsPanel.Show(traitProfile.MatchFromNewest(matchHistoryIndex)?.match));
             matchHistoryStatisticsLabel = matchHistoryStatistics.GetComponentInChildren<Text>();

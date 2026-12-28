@@ -44,7 +44,7 @@ namespace TaskForce.Rts
                 entry.match.outcome == outcome && profile.MatchHistoryCount == 1;
             bool card = settled && Press("Open Result Statistics") && Press("Statistics Next") &&
                 Press("Toggle Operation Return Card") && ReturnRecordBody.Contains(entry.match.members[0].unitId) &&
-                ReturnRecordBody.Contains(UiText.Get(OperationReturnCardText.NoteKey(outcome, EvacuationMemberState.Extracted)));
+                ReturnRecordBody.Contains(UiText.Get(MissionDialogue.ResultLine(entry.match) ?? OperationReturnCardText.NoteKey(outcome, EvacuationMemberState.Extracted)));
             string expectedCard = ReturnRecordBody;
             bool details = card && Press("Toggle Operation Return Card") &&
                 ReturnRecordBody.Contains(UiText.Get("StatisticsRecovery"));

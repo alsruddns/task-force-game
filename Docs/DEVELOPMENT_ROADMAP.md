@@ -886,3 +886,16 @@ GDD v0.86의 12월 26일 야간 기획 012 및 AGENTS.md v29 기준. Map01 경�
 - Play Mode `Map01OperationReturnTests` 1/1. 실제 편성 8인 출격 후 검증용 시간 전진으로 부분 탈출을 만들고, 대원별 카드 선택과 기존 상세 전환, 저장된 프로필에서 카드 재열람 및 정산 중복 없음, 일반 프로필 미변경을 확인했다.
 - Windows x64 `Game/Builds/TFCORE13D/TaskForce.exe` 빌드 성공. 숨김 BelowNormal, `-batchmode -nographics -job-worker-count 2 -tfCore13D -tfFarmSeed 3112`, 1인은 `-tfReturnSolo` 추가. 1인 전원 탈출과 8인 부분 탈출에서 실제 결과 화면, 카드·상세 전환 및 편성 화면 복귀 후 저장 기록 재열람을 확인했다. 두 실행 종료 코드 0. 로그 `Game/Logs/TFCORE13D-Windows-{Solo,Eight}.log`.
 - 실제 화면의 배치·한글 글립과 수동 입력, 50분 실시간 경기 및 대규모 부하는 미검증이다.
+
+## TF-CORE-14A Map01 대사와 자막
+
+기획실 CHARACTER_DIALOGUE_DESIGN.md v0.3 §5·6·8, GDD v0.86 및 AGENTS.md v29 기준. 기존 공격대장의 경기 시작·동료 중상·임무 완료·구조선 도착·전원 탈출·일부 탈출과 통신병·스나이퍼 선택의 승인된 한국어 원문 8종을 연결했다. 영어는 같은 의미를 전달하는 자막 번역으로 추가했다. 대사 정의는 병과 또는 공격대장 직책과 상황 키로 나뉜다. 표시 이름은 현재 공격대장 또는 선택 대원에서 가져오며 플레이어 사령관에게 별도 인물이나 목소리를 부여하지 않는다.
+
+기상·웨이브·지역 경보가 통신창을 우선 사용하고 중요 대사는 순서대로 기다린다. 일반 선택 응답은 대표 대원 한 명만 쓰며 대기열에 넣지 않는다. 같은 대원의 2초 재생 간격과 같은 선택 대사 연속 방지를 적용했다. 표시 시간 4초는 초기 UI 값이다. 중요 자막과 대원 자막을 표시 옵션에서 각각 끌 수 있고 기존 옵션 저장을 유지한다. 이미 처리된 시작·중상·임무·도착과 복원된 선택은 이어하기 때 다시 재생하지 않는다. 진행 중이던 자막과 큐도 복원하지 않는다.
+
+공격대장이 탈출한 경기에서는 전원·일부 탈출의 승인 문구를 결과 화면과 실제 탈출한 대원의 복귀 카드에 사용한다. 사망·미귀환 기록과 그 외 경우에는 기존 개인 카드 문구를 사용한다. 다른 선택·이동·치료 대사와 대사 변형, 음성·음악은 후속이다.
+
+- Edit Mode `MissionDialogueTests` 3/3. 중요 통신 대기·순서·중복, 일반 선택의 제한과 표시 옵션, 한국어 원문 및 영어 문자열, 결과·복귀 카드의 적용 조건 확인.
+- Play Mode 3/3. `Map01MissionDialogueTests`에서 실제 편성·표시 옵션·기상 경보 우선·동료 중상·임무 완료와 수동 저장/이어하기 시 중복 방지를 확인했다. `Map01DisplayOptionsTests` 및 `Map01OperationReturnTests`에서 표시 메뉴와 기존 상세·복귀 카드 회귀를 확인했다.
+- Windows x64 `Game/Builds/TFCORE14A/TaskForce.exe` 빌드 성공. 숨김 BelowNormal, `-batchmode -nographics -noaudio -job-worker-count 2 -tfCore14A -tfFarmSeed 3112`. 실제 편성→기상 경보 우선→경기 시작→통신병 선택→구조선 도착→일부 탈출 자막을 확인했다. 종료 코드 0. 로그 `Game/Logs/TFCORE14A-Windows-Dialogue.log`.
+- 실제 화면의 배치·한글 글립, 수동 입력, 실시간 50분 경기 및 대규모 부하는 미검증이다.

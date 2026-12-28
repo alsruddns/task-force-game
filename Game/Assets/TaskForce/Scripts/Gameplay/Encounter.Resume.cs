@@ -59,6 +59,7 @@ namespace TaskForce.Rts
             SurvivalWaves = resume.Waves;
             Roaming = resume.Roaming;
             Evacuation = resume.Evacuation;
+            rescueAnnouncementHandled = Evacuation.Phase == EvacuationPhase.Boarding;
             SideObjectives = resume.Objectives;
             productionTimeline = saved.evacuation.settings.revealSeconds == 2700 &&
                 saved.evacuation.settings.arrivalSeconds == 3000 && saved.evacuation.settings.closeSeconds == 3300;
@@ -115,6 +116,8 @@ namespace TaskForce.Rts
             checkpointSelection.RestoreGroups(saved.squad.groups, allies);
             checkpointSelection.Clear();
             foreach (var id in saved.squad.selection) checkpointSelection.SelectSingle(allies[id].InstallationOwner, true);
+            if (checkpointSelection.Selected.Count > 0)
+                Subtitles.ObserveSelection(checkpointSelection.Selected[0].UnitId, null, null, null, now, allow: false);
             SyncRegionalWeather();
             return CheckpointStatus.Ok;
         }

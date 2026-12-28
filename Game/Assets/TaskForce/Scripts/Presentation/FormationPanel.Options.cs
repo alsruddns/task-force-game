@@ -13,7 +13,8 @@ namespace TaskForce.Rts
             (HudDisplay.Placement, "DisplayPlacement"), (HudDisplay.CameraHelp, "DisplayCameraHelp"),
             (HudDisplay.Radio, "DisplayRadio"), (HudDisplay.MapObjectives, "DisplayMapObjectives"),
             (HudDisplay.MapWeather, "DisplayMapWeather"), (HudDisplay.MapSquad, "DisplayMapSquad"),
-            (HudDisplay.Contrast, "DisplayContrast"), (HudDisplay.WaveRadio, "DisplayWaveRadio")
+            (HudDisplay.Contrast, "DisplayContrast"), (HudDisplay.WaveRadio, "DisplayWaveRadio"),
+            (HudDisplay.Dialogue, "DisplayDialogue"), (HudDisplay.ImportantDialogue, "DisplayImportantDialogue")
         };
 
         private DisplayCanvasScale formationScaling, menuScaling;
@@ -54,25 +55,25 @@ namespace TaskForce.Rts
                     UiText.Get(row.Key), UiText.Get(display.Shows(row.Layer) ? "DisplayOn" : "DisplayOff"));
             }
 
-            SaveButton(saveCard, "Smaller UI", "DisplaySmaller", 24, 300, 123, () =>
+            SaveButton(saveCard, "Smaller UI", "DisplaySmaller", 24, 331, 123, () =>
             {
                 display.ChangeScale(-10);
                 RefreshDisplayScale();
                 DrawDisplayOptions();
             }).interactable = display.Scale > 80;
-            Label(saveCard, UiText.Get("DisplayScale", display.Scale), 154, 300, 139, 30, 15).alignment = TextAnchor.MiddleCenter;
-            SaveButton(saveCard, "Larger UI", "DisplayLarger", 298, 300, 120, () =>
+            Label(saveCard, UiText.Get("DisplayScale", display.Scale), 154, 331, 139, 30, 15).alignment = TextAnchor.MiddleCenter;
+            SaveButton(saveCard, "Larger UI", "DisplayLarger", 298, 331, 120, () =>
             {
                 display.ChangeScale(10);
                 RefreshDisplayScale();
                 DrawDisplayOptions();
             }).interactable = display.Scale < 120;
-            var language = SaveButton(saveCard, "Display Language", "SwitchLanguage", 430, 300, 224,
+            var language = SaveButton(saveCard, "Display Language", "SwitchLanguage", 430, 331, 224,
                 () => UiText.ToggleLanguage(persist: TraitProfile.RegularProfileAllowed && !Application.isBatchMode));
             language.interactable = UiText.KoreanAvailable;
             language.GetComponentInChildren<Text>().text = UiText.LanguageButtonLabel;
 
-            var resolution = SaveButton(saveCard, "Game Resolution", "DisplayResolution", 24, 356, 230, () =>
+            var resolution = SaveButton(saveCard, "Game Resolution", "DisplayResolution", 24, 374, 230, () =>
             {
                 pendingResolution = pendingResolution == GameResolution.QHD ? GameResolution.Current : pendingResolution + 1;
                 DrawDisplayOptions();
@@ -80,18 +81,18 @@ namespace TaskForce.Rts
             var size = GameDisplayOptions.Size(pendingResolution);
             resolution.GetComponentInChildren<Text>().text = UiText.Get("DisplayResolution",
                 size == Vector2Int.zero ? UiText.Get("DisplayCurrent") : $"{size.x} × {size.y}");
-            var window = SaveButton(saveCard, "Game Window Mode", "DisplayWindow", 266, 356, 204, () =>
+            var window = SaveButton(saveCard, "Game Window Mode", "DisplayWindow", 266, 374, 204, () =>
             {
                 pendingWindow = pendingWindow == GameWindow.Borderless ? GameWindow.Current : pendingWindow + 1;
                 DrawDisplayOptions();
             });
             window.GetComponentInChildren<Text>().text = UiText.Get("DisplayWindow", UiText.Get("Display" + pendingWindow));
-            SaveButton(saveCard, "Apply Game Display", "DisplayApply", 484, 356, 170, () =>
+            SaveButton(saveCard, "Apply Game Display", "DisplayApply", 484, 374, 170, () =>
             {
                 display.SetWindow(pendingResolution, pendingWindow);
                 DrawDisplayOptions();
             }).interactable = pendingResolution != display.Resolution || pendingWindow != display.Window;
-            Label(saveCard, UiText.Get("DisplayScaleFit"), 24, 396, 630, 36, 14);
+            Label(saveCard, UiText.Get("DisplayScaleFit"), 24, 410, 630, 36, 14);
             SaveButton(saveCard, "Back from Display Options", "SaveBack", 24, 448, 182, CloseDisplayOptions);
         }
 

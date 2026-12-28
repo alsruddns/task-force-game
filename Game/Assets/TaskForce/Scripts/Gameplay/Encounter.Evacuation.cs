@@ -57,6 +57,7 @@ namespace TaskForce.Rts
             if (Time.timeScale <= 0 || Evacuation?.CanBoard != true || unit == null || unit.HasExtracted ||
                 !squad.Contains(unit) || !unit.TryGetComponent<Combatant>(out var actor) || !actor.CanUseSkill)
                 return SkillResult.Blocked;
+            AnnounceRescueArrival();
             Vector3 boat = Evacuation.VisibleSite.Value;
             if (!ExtractionProgress.IsInside(unit.transform.position, boat, Evacuation.BoardingRadius) ||
                 !CanReachSupport(unit.Navigation, boat)) return SkillResult.Moving;

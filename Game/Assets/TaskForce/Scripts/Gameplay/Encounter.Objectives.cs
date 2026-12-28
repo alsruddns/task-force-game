@@ -22,7 +22,12 @@ namespace TaskForce.Rts
         {
             if (SideObjectives == null || !CanInteractWithObjective(member, site)) return false;
             foreach (var configured in SideObjectives.Sites)
-                if (ReferenceEquals(configured, site)) return site.Complete(StatisticsTime);
+                if (ReferenceEquals(configured, site))
+                {
+                    if (!site.Complete(StatisticsTime)) return false;
+                    AnnounceMission(MissionDialogueEvent.ObjectiveComplete);
+                    return true;
+                }
             return false;
         }
 

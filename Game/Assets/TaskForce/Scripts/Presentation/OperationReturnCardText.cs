@@ -14,7 +14,7 @@ namespace TaskForce.Rts
             _ => "ReturnCardMissing"
         };
 
-        internal static string Describe(SurvivalMatchRecord match, MatchMemberRecord member, MemberMatchStats stats)
+        internal static string Describe(SurvivalMatchRecord match, MatchMemberRecord member, MemberMatchStats stats, bool showDialogue = true)
         {
             var culture = CultureInfo.GetCultureInfo(UiText.IsKorean ? "ko-KR" : "en-US");
             string date = match.endedUtcTicks > 0 && match.endedUtcTicks <= DateTime.MaxValue.Ticks
@@ -27,7 +27,8 @@ namespace TaskForce.Rts
                 : UiText.Get("ReturnCardIdentity", member.unitId, member.id));
             text.AppendLine(UiText.Get("ReturnCardOutcome",
                 UiText.Get("EvacuationResult" + match.outcome), UiText.Get("EvacuationState" + member.state)));
-            text.AppendLine().AppendLine(UiText.Get(NoteKey(match.outcome, member.state)));
+            string note = showDialogue && member.state == EvacuationMemberState.Extracted ? MissionDialogue.ResultLine(match) : null;
+            text.AppendLine().AppendLine(UiText.Get(note ?? NoteKey(match.outcome, member.state)));
 
             if (stats?.id != member.id || !double.IsFinite(stats.aliveSeconds) || stats.aliveSeconds < 0 ||
                 stats.aliveSeconds > match.elapsedMilliseconds / 1000d + 1)

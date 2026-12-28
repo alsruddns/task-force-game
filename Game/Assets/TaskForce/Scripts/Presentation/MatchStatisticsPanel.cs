@@ -12,13 +12,15 @@ namespace TaskForce.Rts
         private readonly Text title, body;
         private readonly Button previous, next, close, returnCard;
         private readonly ScrollRect scroll;
+        private readonly GameDisplayOptions display;
         private SurvivalMatchRecord match;
         private MatchStatisticsSnapshot snapshot;
         private int index;
         private bool showingReturnCard;
 
-        internal MatchStatisticsPanel(Transform parent)
+        internal MatchStatisticsPanel(Transform parent, GameDisplayOptions display)
         {
+            this.display = display;
             overlay = Rect(parent, "Match Statistics", Vector2.zero, Vector2.zero);
             overlay.anchorMin = Vector2.zero;
             overlay.anchorMax = Vector2.one;
@@ -71,7 +73,7 @@ namespace TaskForce.Rts
                 ? UiText.Get(showingReturnCard ? "ReturnCardHeading" : "StatisticsMember", identity.id,
                     SurvivalSettlementText.MemberName(identity.role, identity.label, identity.name))
                 : UiText.Get("StatisticsTeam");
-            body.text = showingReturnCard ? OperationReturnCardText.Describe(match, identity, row)
+            body.text = showingReturnCard ? OperationReturnCardText.Describe(match, identity, row, display.Shows(HudDisplay.ImportantDialogue))
                 : row == null ? UiText.Get("StatisticsUnavailable") : Describe(row, member ? null : snapshot.environmentMonsters);
             title.font = body.font = UiText.DisplayFont;
             body.rectTransform.sizeDelta = new Vector2(644, Mathf.Max(381, body.preferredHeight + 10));

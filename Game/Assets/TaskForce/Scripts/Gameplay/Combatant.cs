@@ -382,6 +382,7 @@ namespace TaskForce.Rts
             if (!CanReceiveMatchEffects || !UsesInjuries || !injuries.CanApply(injury) ||
                 traits?.TrySpend(CommonTrait.SurvivalInstinct, now) == true || !injuries.Apply(injury, now)) return false;
             RefreshInjuries();
+            if (injury == Injury.Critical) encounter?.AnnounceAllyCritical(this);
             return true;
         }
 

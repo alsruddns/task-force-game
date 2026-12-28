@@ -41,6 +41,7 @@ namespace TaskForce.Rts
         {
             if (MatchEnded || Time.timeScale <= 0) return;
             double step = Evacuation?.Advance(Time.deltaTime) ?? Time.deltaTime;
+            AnnounceRescueArrival();
             double now = Time.timeAsDouble - (Time.deltaTime - step);
             WaveDemo?.Update(now);
             if (WaveDemo?.Status.Phase == WavePhase.Cleared)
@@ -389,6 +390,7 @@ namespace TaskForce.Rts
                     StartMapEvacuation(map);
                     SideObjectives = SurvivalObjectives.FromMap(map, matchSeed);
                     ConfigureSurvivalSettlement(profile, isolatedSettlement, restoring?.runId);
+                    if (restoring == null) AnnounceMission(MissionDialogueEvent.Start);
                 }
             }
             if (restoring != null) return;

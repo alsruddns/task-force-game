@@ -9,7 +9,7 @@ namespace TaskForce.Rts
         private const float MinimapTop = -200;
         private const float RadioPanelHeight = 49;
         private RectTransform weatherRadioPanel;
-        private Text weatherRadioLabel, waveRadioLabel;
+        private Text weatherRadioLabel, waveRadioLabel, dialogueLabel;
         private (bool Korean, int Wave, int Seconds, bool Final)? shownWaveRadio;
         private (bool Korean, WeatherCycle.RadioMessageKind Kind, int Interval, WeatherKind WeatherKind,
             int Level, string Region, int Seconds)? shownRadio;
@@ -28,6 +28,12 @@ namespace TaskForce.Rts
             PositionTop(waveRadioLabel.rectTransform, 10, 4, 316, 41);
             waveRadioLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
             waveRadioLabel.raycastTarget = false;
+            dialogueLabel = CreateLabel("Mission Subtitle", weatherRadioPanel, 10, 3, 316);
+            PositionTop(dialogueLabel.rectTransform, 10, 3, 316, 43);
+            dialogueLabel.fontSize = 13;
+            dialogueLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
+            dialogueLabel.supportRichText = false;
+            dialogueLabel.raycastTarget = false;
             weatherRadioPanel.gameObject.SetActive(false);
         }
 
@@ -41,7 +47,16 @@ namespace TaskForce.Rts
             bool showWeather = command.Display.Shows(HudDisplay.Radio) && message.Kind != WeatherCycle.RadioMessageKind.None;
             bool showWave = wave.HasValue && command.Display.Shows(HudDisplay.WaveRadio) &&
                 !regionalWarning && !(showWeather && message.Kind == WeatherCycle.RadioMessageKind.Current);
-            bool visible = showWave || showWeather;
+            var subtitle = RefreshMissionSubtitle(encounter, showWave || showWeather || regionalWarning);
+            dialogueLabel.gameObject.SetActive(subtitle.HasValue);
+            if (subtitle is { } caption)
+            {
+                string role = caption.Important ? UiText.Get("DialogueLeader") : UiText.Role(caption.RoleId, caption.RoleLabel);
+                dialogueLabel.text = UiText.Get("DialogueCaption", caption.Name, role, UiText.Get(caption.Key));
+                dialogueLabel.font = UiText.DisplayFont;
+                dialogueLabel.color = caption.Important ? new Color(1f, .88f, .6f) : Color.white;
+            }
+            bool visible = showWave || showWeather || subtitle.HasValue;
             waveRadioLabel.gameObject.SetActive(showWave);
             weatherRadioLabel.gameObject.SetActive(showWeather && !showWave);
             if (weatherRadioPanel.gameObject.activeSelf != visible)
@@ -69,6 +84,21 @@ namespace TaskForce.Rts
             if (shownRadio == stamp) return;
             shownRadio = stamp;
             weatherRadioLabel.text = FormatWeatherRadio(message, korean);
+        }
+
+        private MissionSubtitles.Line? RefreshMissionSubtitle(Encounter encounter, bool higherPriority)
+        {
+            if (encounter?.Evacuation == null || encounter.MatchEnded) return null;
+            bool blocked = higherPriority || !command.AcceptsWorldInput || Time.timeScale <= 0;
+            bool ordinary = command.Display.Shows(HudDisplay.Dialogue);
+            bool important = command.Display.Shows(HudDisplay.ImportantDialogue);
+            double now = Time.timeAsDouble;
+            var active = encounter.Subtitles.Advance(now, blocked, ordinary, important);
+            var representative = selection.Selected.Count > 0 ? selection.Selected[0] : null;
+            encounter.Subtitles.ObserveSelection(representative?.UnitId, representative?.DeploymentMember?.RoleId,
+                representative?.name, representative?.DeploymentMember?.RoleLabel, now,
+                ordinary && !blocked && representative?.GetComponent<Combatant>()?.CanUseSkill == true);
+            return active ?? encounter.Subtitles.Advance(now, blocked, ordinary, important);
         }
 
         private void RefreshRadioLayout()

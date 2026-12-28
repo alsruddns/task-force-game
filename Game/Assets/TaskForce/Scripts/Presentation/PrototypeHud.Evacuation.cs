@@ -10,7 +10,7 @@ namespace TaskForce.Rts
         private const float EvacuationPanelHeight = 73;
         private RectTransform evacuationPanel, evacuationResultPanel;
         private Text evacuationTime, evacuationRoster, evacuationResultTitle, evacuationResultRoster, evacuationLocate;
-        private Text settlementDetails, returnToFormationLabel, resultStatsLabel;
+        private Text settlementDetails, returnToFormationLabel, resultStatsLabel, returnDialogueLabel;
         private MatchStatisticsPanel resultStats;
         private Button evacuationLocateButton;
         private (EvacuationPhase Phase, int Seconds, int Boarded, bool Korean, string Site)? shownEvacuation;
@@ -38,6 +38,9 @@ namespace TaskForce.Rts
                 Vector2.zero, new Vector2(568, 421));
             evacuationResultTitle = CreateLabel("Evacuation Result Title", evacuationResultPanel, 16, 12, 536);
             evacuationResultTitle.fontSize = 18;
+            returnDialogueLabel = CreateLabel("Evacuation Return Subtitle", evacuationResultPanel, 16, 31, 536);
+            returnDialogueLabel.fontSize = 13;
+            returnDialogueLabel.raycastTarget = false;
             settlementDetails = CreateLabel("Survival Settlement Details", evacuationResultPanel, 16, 50, 536);
             PositionTop(settlementDetails.rectTransform, 16, 50, 536, 140);
             evacuationResultRoster = CreateLabel("Evacuation Result Roster", evacuationResultPanel, 16, 194, 536);
@@ -52,7 +55,7 @@ namespace TaskForce.Rts
             });
             if (command.HasMapSettlement)
             {
-                resultStats = new MatchStatisticsPanel(canvas);
+                resultStats = new MatchStatisticsPanel(canvas, command.Display);
                 var details = CreateHudButton(evacuationResultPanel, "Open Result Statistics", 380, out resultStatsLabel, 265, 230);
                 details.onClick.AddListener(() => resultStats.Show(command.ActiveEncounter?.CompletedSurvival));
             }
@@ -79,11 +82,15 @@ namespace TaskForce.Rts
             }
             if (result != null)
             {
+                string returnLine = MissionDialogue.ResultLine(encounter.CompletedSurvival);
+                returnDialogueLabel.gameObject.SetActive(returnLine != null && command.Display.Shows(HudDisplay.ImportantDialogue));
                 bool korean = UiText.IsKorean;
                 if (ReferenceEquals(shownEvacuationResult, result) && resultKorean == korean) return;
                 shownEvacuationResult = result;
                 resultKorean = korean;
                 evacuationResultTitle.text = UiText.Get("EvacuationResult" + result.Outcome);
+                returnDialogueLabel.text = returnLine == null ? "" : UiText.Get(returnLine);
+                returnDialogueLabel.font = UiText.DisplayFont;
                 settlementDetails.text = SurvivalSettlementText.Details(encounter.CompletedSurvival, encounter.Settlement);
                 returnToFormationLabel.text = UiText.Get("SettlementReturn");
                 if (resultStatsLabel != null) resultStatsLabel.text = UiText.Get("StatisticsOpen");
