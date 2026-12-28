@@ -1,0 +1,64 @@
+{
+    "graphics": "Radeon RX 570 Series",
+    "variants": [
+        {
+            "name": "Ethan_Before",
+            "bones": 53,
+            "nearTris": 20426,
+            "farTris": 9733,
+            "visualSamples": 0,
+            "transitionGroundSamples": 185,
+            "externalTravel": 8.434367179870606,
+            "maxRootAgreement": 0.0,
+            "maxJointStep": 14.082880973815918,
+            "nearGroundTransitionDrift": 2.35935115814209,
+            "lowestBallHeight": -0.00795704871416092,
+            "meanNearGroundStep": 0.012753249146044255
+        },
+        {
+            "name": "Ethan_After",
+            "bones": 53,
+            "nearTris": 20426,
+            "farTris": 9733,
+            "visualSamples": 455,
+            "transitionGroundSamples": 180,
+            "externalTravel": 8.434367179870606,
+            "maxRootAgreement": 0.0,
+            "maxJointStep": 14.568267822265625,
+            "nearGroundTransitionDrift": 1.503690242767334,
+            "lowestBallHeight": 0.003996007144451141,
+            "meanNearGroundStep": 0.008353834971785546
+        },
+        {
+            "name": "Claire_Before",
+            "bones": 53,
+            "nearTris": 21665,
+            "farTris": 10950,
+            "visualSamples": 0,
+            "transitionGroundSamples": 185,
+            "externalTravel": 8.434367179870606,
+            "maxRootAgreement": 0.0,
+            "maxJointStep": 14.59835147857666,
+            "nearGroundTransitionDrift": 2.3102400302886965,
+            "lowestBallHeight": -0.0030944719910621645,
+            "meanNearGroundStep": 0.012487784028053284
+        },
+        {
+            "name": "Claire_After",
+            "bones": 53,
+            "nearTris": 21665,
+            "farTris": 10950,
+            "visualSamples": 455,
+            "transitionGroundSamples": 184,
+            "externalTravel": 8.434367179870606,
+            "maxRootAgreement": 0.0,
+            "maxJointStep": 15.06561279296875,
+            "nearGroundTransitionDrift": 1.4414722919464112,
+            "lowestBallHeight": 0.015334922820329667,
+            "meanNearGroundStep": 0.007834088988602162
+        }
+    ],
+    "duration": 6.800000190734863,
+    "walkPace": 1.5553061962127686,
+    "jogPace": 2.49233341217041
+}

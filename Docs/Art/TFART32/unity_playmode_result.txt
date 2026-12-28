@@ -1,0 +1,4 @@
+PlayMode filter TaskForce.Art: 35/35, Passed; exit 0.
+TFART32 Ethan26 visual-only root invariant, peak joint step 14.56827 samples 456
+TFART32 Claire26 visual-only root invariant, peak joint step 15.06561 samples 456
+TFART32_RUNTIME_PASS existing clips/rig/mesh, visual transitions, external root untouched

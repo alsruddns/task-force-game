@@ -232,6 +232,22 @@ namespace TaskForce.Art.CompareBodies
             Check(r.staticRenderers==44&&r.staticTriangles==67506&&r.actors==11,"creature preview scene structure changed");
             EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();File.WriteAllText(Report+"/unity_metrics.json",JsonUtility.ToJson(r,true));Debug.Log("TFART27_BUILD_PASS "+JsonUtility.ToJson(r));
         }
+        [MenuItem("Task Force/Art/Build TF-ART-32 visual gait transitions")]
+        public static void BuildTransitions32()
+        {
+            Root="Assets/TaskForce/Art/TFART32";Report="../Docs/Art/TFART32";
+            var scene=EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART31/TFART31_Preview.unity",OpenSceneMode.Single);
+            EditorSceneManager.SaveScene(scene,Root+"/TFART32_Preview.unity",true);
+            scene=EditorSceneManager.OpenScene(Root+"/TFART32_Preview.unity",OpenSceneMode.Single);
+            foreach(string name in new[]{"Ethan26","Claire26"})
+            {
+                var actor=GameObject.Find(name);var old=actor.GetComponent<ComparisonGaitPreview>();old.enabled=false;
+                var visual=actor.AddComponent<VisualGaitTransitionPreview>();visual.Configure(old.Idle,old.Walk,old.Jog);
+                var lod=actor.GetComponent<DistanceMeshPreview>();Check(lod.Parts.Single(x=>x.renderer.name=="Base_Combined").renderer.bones.Length==53,"prior rig unchanged");
+                Debug.Log("TFART32 "+name+" uses prior motion clips "+AssetDatabase.GetAssetPath(old.Walk));
+            }
+            EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();Debug.Log("TFART32_BUILD_PASS visual-only transition component, retained prior animation and meshes");
+        }
         [MenuItem("Task Force/Art/Build TF-ART-29 creature contact walk")]
         public static void BuildCreature29()
         {

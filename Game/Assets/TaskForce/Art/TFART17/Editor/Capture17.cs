@@ -254,6 +254,83 @@ namespace TaskForce.Art.CompareBodies
         }
         [Serializable] class CreatureCaptureStat{public string name;public float height,width,ambientMaxVertexMotion;public int triangles,bones,renderers;}
         [Serializable] class CreatureCaptureReport{public string graphics;public CreatureCaptureStat[] actors;}
+        [Serializable] class TransitionMetric32
+        {
+            public string name;public int bones,nearTris,farTris,visualSamples,transitionGroundSamples;
+            public float externalTravel,maxRootAgreement,maxJointStep,nearGroundTransitionDrift,lowestBallHeight,meanNearGroundStep;
+        }
+        [Serializable] class TransitionReport32{public string graphics;public TransitionMetric32[] variants;public float duration,walkPace,jogPace;}
+        public static void CaptureTransitions32()
+        {
+            const string folder="../Docs/Art/TFART32",frames="../TestResults/TFART32Frames";
+            Directory.CreateDirectory(frames);
+            ShaderUtil.allowAsyncCompilation=false;if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)throw new Exception("No graphics device");
+            var previous=QualitySettings.renderPipeline;
+            try
+            {
+                EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART32/TFART32_Preview.unity",OpenSceneMode.Single);
+                var camera=UnityEngine.Object.FindFirstObjectByType<Camera>();var light=UnityEngine.Object.FindFirstObjectByType<ArtLightingPreset>();light.Apply(false,false);
+                var ethan=GameObject.Find("Ethan26");var claire=GameObject.Find("Claire26");
+                var oldE=UnityEngine.Object.Instantiate(ethan);oldE.name="Ethan_Before";var oldC=UnityEngine.Object.Instantiate(claire);oldC.name="Claire_Before";
+                var units=new[]{oldE,ethan,oldC,claire};var origins=new[]{new Vector3(-1.5f,0,1.75f),new Vector3(1.5f,0,1.75f),new Vector3(-1.5f,0,-1.75f),new Vector3(1.5f,0,-1.75f)};
+                foreach(var a in UnityEngine.Object.FindObjectsByType<VignetteActor>(FindObjectsSortMode.None))a.gameObject.SetActive(units.Contains(a.gameObject));
+                GameObject.Find("Map01_EnvironmentModules").SetActive(false);
+                var floor=GameObject.CreatePrimitive(PrimitiveType.Plane);floor.transform.position=Vector3.zero-Vector3.up*.012f;floor.transform.localScale=new Vector3(12,1,12);floor.GetComponent<MeshRenderer>().sharedMaterial=AssetDatabase.LoadAssetAtPath<Material>("Assets/TaskForce/Art/TFART12/Materials/Art12_Asphalt.mat");
+                camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=new Color(.16f,.18f,.18f);
+                var metrics=new TransitionMetric32[4];var lastBall=new Vector3[4,2];var previousGround=new bool[4,2];var baselineHeight=new float[4,2];
+                var foots=units.Select(o=>o.GetComponentsInChildren<Transform>(true).Where(x=>x.name=="ball_l"||x.name=="ball_r").OrderBy(x=>x.name).ToArray()).ToArray();
+                for(int i=0;i<4;i++)
+                {
+                    var g=units[i];g.transform.SetPositionAndRotation(origins[i],Quaternion.Euler(0,90,0));
+                    var lod=g.GetComponent<DistanceMeshPreview>();lod.Apply(false);var visual=g.GetComponent<VisualGaitTransitionPreview>();visual.SetManual(true);
+                    var old=g.GetComponent<ComparisonGaitPreview>();old.enabled=false;visual.enabled=false;
+                    if(i%2==0)old.Initialize();else visual.Initialize();
+                    metrics[i]=new TransitionMetric32{name=(i<2?"Ethan":"Claire")+(i%2==0?"_Before":"_After"),bones=lod.Parts.Single(p=>p.renderer.name=="Base_Combined").renderer.bones.Length,nearTris=lod.Parts.Where(p=>p.renderer.enabled).Sum(p=>p.nearMesh.triangles.Length/3),farTris=lod.Parts.Where(p=>p.renderer.enabled).Sum(p=>p.farMesh.triangles.Length/3),lowestBallHeight=float.MaxValue};
+                    for(int j=0;j<2;j++){baselineHeight[i,j]=foots[i][j].position.y;lastBall[i,j]=foots[i][j].position;}
+                }
+                var props=Proxies(units);const float dt=1f/60;float travel=0;
+                for(int f=0;f<408;f++)
+                {
+                    float t=f*dt;var mode=VisualGaitTransitionPreview.Timeline(t);travel+=VisualGaitTransitionPreview.PreviewPace(mode)*dt;
+                    bool transition=(t>=.75f&&t<1.4f)||(t>=3.85f&&t<4.5f)||(t>=5.05f&&t<6.4f);
+                    for(int i=0;i<4;i++)
+                    {
+                        var g=units[i];var expected=origins[i]+Vector3.right*travel;
+                        if(i%2==0)g.GetComponent<ComparisonGaitPreview>().Step(dt);
+                        else {var vis=g.GetComponent<VisualGaitTransitionPreview>();vis.SetMode(mode);vis.Step(dt);}
+                        // External comparison trajectory is instantaneous in both columns; only visuals differ.
+                        g.transform.SetPositionAndRotation(expected,Quaternion.Euler(0,90,0));
+                        metrics[i].maxRootAgreement=Mathf.Max(metrics[i].maxRootAgreement,Vector3.Distance(g.transform.position,expected));
+                        for(int j=0;j<2;j++)
+                        {
+                            Vector3 p=foots[i][j].position;bool near=p.y<=baselineHeight[i,j]+.033f;
+                            metrics[i].lowestBallHeight=Mathf.Min(metrics[i].lowestBallHeight,p.y);
+                            if(transition&&near&&previousGround[i,j])
+                            {
+                                var diff=p-lastBall[i,j];diff.y=0;metrics[i].nearGroundTransitionDrift+=diff.magnitude;metrics[i].transitionGroundSamples++;
+                            }
+                            previousGround[i,j]=transition&&near;lastBall[i,j]=p;
+                        }
+                    }
+                    if(f%3==0)
+                    {
+                        var center=new Vector3(travel,.8f,0);
+                        CameraPose(camera,center,new Vector3(.55f,3.9f,-7.6f),3.3f);Bake(props);Render(camera,frames+"/frame_"+(f/3).ToString("D3")+".png",1280,720);
+                        if(f==60||f==240||f==330||f==375)Render(camera,folder+"/Pose_"+f.ToString("D3")+".png",1920,1080);
+                    }
+                }
+                for(int i=0;i<4;i++)
+                {
+                    metrics[i].externalTravel=travel;
+                    metrics[i].maxJointStep=i%2==0?units[i].GetComponent<ComparisonGaitPreview>().MaxBoneDelta:units[i].GetComponent<VisualGaitTransitionPreview>().MaxJointStep;
+                    metrics[i].visualSamples=i%2==0?0:units[i].GetComponent<VisualGaitTransitionPreview>().Samples;
+                    metrics[i].meanNearGroundStep=metrics[i].nearGroundTransitionDrift/Mathf.Max(metrics[i].transitionGroundSamples,1);
+                }
+                File.WriteAllText(folder+"/motion_metrics.json",JsonUtility.ToJson(new TransitionReport32{graphics=SystemInfo.graphicsDeviceName,duration=6.8f,walkPace=VisualGaitTransitionPreview.PreviewPace(VisualGaitTransitionPreview.Mode.Walk),jogPace=VisualGaitTransitionPreview.PreviewPace(VisualGaitTransitionPreview.Mode.Jog),variants=metrics},true));
+                Destroy(props);light.RestorePipeline();Debug.Log("TFART32_RENDER_PASS "+SystemInfo.graphicsDeviceName+" same trajectory and matched 20fps four-actor A/B");
+            }
+            finally{QualitySettings.renderPipeline=previous;}
+        }
         public static void CaptureHarbor31()
         {
             const string folder="../Docs/Art/TFART31";

@@ -153,3 +153,6 @@ Original geometric exterior modules and hand-authored signage glyph geometry, re
 
 ## TF-ART-31 — Original civilian harbor visual modules
 Original geometric wharf, pier, decorative gantry exterior silhouette, generic freight containers and shed; no simulation, functionality, operational design, external named logos or third-party models. Original procedural 512px water color and normal maps created directly by the Unity art tool, static opaque material. Other tints reuse earlier verified CC0/documented original ART06/23/24 surface materials without new external dependencies.
+
+## TF-ART-32 — Original human motion presentation blend
+No new motion assets, model, textures or third-party license. Uses exact prior ART26 native Ethan/Claire visuals and already documented ordinary CMU walk/run plus original idle animation. Independent original Unity visual pose transition script and isolated preview; no production movement or game-state integration. Actual silent comparison video from same-camera offscreen Unity frames.

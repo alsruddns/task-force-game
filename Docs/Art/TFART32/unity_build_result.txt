@@ -1,0 +1,1 @@
+TFART32_BUILD_PASS visual-only transition component, retained prior animation and meshes

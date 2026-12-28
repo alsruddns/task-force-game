@@ -1,0 +1,1 @@
+TFART32_RENDER_PASS Radeon RX 570 Series same trajectory and matched 20fps four-actor A/B
