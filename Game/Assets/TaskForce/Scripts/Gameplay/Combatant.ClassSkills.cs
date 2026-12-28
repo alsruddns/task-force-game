@@ -11,7 +11,7 @@ namespace TaskForce.Rts
         private double lastReconAttack = double.NegativeInfinity;
 
         internal bool StealthEnabled => stealthRequested && EligibleForSupport && CanUseSkill && Energy > 0;
-        internal bool IsConcealed(double now) => StealthEnabled && now - lastReconAttack >= ClassSkills.ReconStealthRecoverySeconds;
+        internal bool IsConcealed(double now) => StealthEnabled && now >= lastReconAttack + ClassSkills.ReconStealthRecoverySeconds;
         internal bool IsStealthDetected(double now) => IsConcealed(now) && encounter.EnemiesDetect(transform.position);
         internal float StealthDetectionRadius { get; private set; }
 

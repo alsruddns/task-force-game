@@ -33,18 +33,68 @@ namespace TaskForce.Rts
         private static bool MagazineSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04I") >= 0;
         private static bool LeaderAuraSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04J") >= 0;
         private static bool TraitSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04K") >= 0;
+        private static bool SharedSkillSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04L") >= 0;
         internal static bool Requested => InjurySmokeRequested || DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            StartCoroutine(TraitSmokeRequested ? VerifyCommonTraitsPlayer() : LeaderAuraSmokeRequested ? VerifyLeaderAuraPlayer() : MagazineSmokeRequested ? VerifyMagazinePlayer() : InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
+            StartCoroutine(SharedSkillSmokeRequested ? VerifySharedSkillPlayer() : TraitSmokeRequested ? VerifyCommonTraitsPlayer() : LeaderAuraSmokeRequested ? VerifyLeaderAuraPlayer() : MagazineSmokeRequested ? VerifyMagazinePlayer() : InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
                 LogisticsSmokeRequested ? VerifyLogisticsPlayer() : InventorySmokeRequested ? VerifyInventoryPlayer() :
                 InjurySmokeRequested ? VerifyInjuryPlayer() : DamageSmokeRequested ? VerifyDamagePlayer() :
                 PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifySharedSkillPlayer()
+        {
+            yield return null;
+            var selection = GetComponent<UnitSelection>();
+            var command = GetComponent<UnitCommand>();
+            var name = GameObject.Find("Team Name")?.GetComponent<InputField>();
+            if (name != null) name.text = "Shared skill probe";
+            bool deployed = name != null && Press("Add Rifleman (3 max)") && Press("Add Scout (4 max)") &&
+                Press("Leader 1") && Press("Start combat");
+            yield return null;
+            if (!deployed || !command.AcceptsWorldInput || selection.Units.Count != 2)
+            {
+                Debug.LogError("TFCORE04L: skill probe formation failed.");
+                Application.Quit(2);
+                yield break;
+            }
+
+            var rifle = selection.Units[0];
+            var scout = selection.Units[1];
+            var first = rifle.GetComponent<Combatant>();
+            var second = scout.GetComponent<Combatant>();
+            first.ReceiveDirectHealthDamage(50);
+            second.ReceiveDirectHealthDamage(50);
+            selection.SelectSingle(rifle, false);
+            bool trained = rifle.Progression.InvestSkill(GrowthSkill.Training, 0) == InvestmentResult.Applied;
+            yield return new WaitForSeconds(.15f);
+
+            bool auxiliary = Press("Toggle Skills");
+            var definition = command.ActiveDefinition(GrowthSkill.Q);
+            double hp1 = first.CurrentHealth;
+            bool cast1 = Press("Skill Q") && rifle.SkillOrders.Result == SkillResult.Applied;
+            double healed1 = first.CurrentHealth - hp1;
+            double now = Time.timeAsDouble;
+            bool locked = scout.SkillOrders.Read(definition, now).Status == SkillResult.Locked;
+            bool trainedSecond = scout.Progression.InvestSkill(GrowthSkill.Training, 0) == InvestmentResult.Applied;
+            selection.SelectSingle(scout, false);
+            bool same = definition != null && definition.Id == "self-aid" && command.ActiveDefinition(GrowthSkill.Q) == definition;
+            bool independent = rifle.SkillOrders.Read(definition, now).Charges == 0 &&
+                scout.SkillOrders.Read(definition, now).Charges == 1;
+            double hp2 = second.CurrentHealth;
+            bool cast2 = Press("Skill Q") && scout.SkillOrders.Result == SkillResult.Applied;
+            double healed2 = second.CurrentHealth - hp2;
+            double cooldown = scout.SkillOrders.Read(definition, now).Seconds;
+            bool ok = auxiliary && trained && locked && trainedSecond && same && independent &&
+                cast1 && cast2 && healed1 == 25 && healed2 == 25 && Math.Abs(cooldown - 30) < .01;
+            Debug.Log($"TFCORE04L: shared={same}; initiallyLocked={locked}; independent={independent}; heal1={healed1:F0}; heal2={healed2:F0}; CD={cooldown:F2}; pass={ok}.");
+            Application.Quit(ok ? 0 : 2);
         }
 
         private IEnumerator VerifyCommonTraitsPlayer()

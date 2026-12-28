@@ -78,6 +78,7 @@ namespace TaskForce.Rts
     internal sealed class SkillDefinition
     {
         internal readonly string Id, LabelKey;
+        internal readonly Sprite Icon;
         internal readonly GrowthSkill Investment;
         internal readonly int RequiredRank;
         internal readonly SkillDelivery Delivery;
@@ -92,9 +93,9 @@ namespace TaskForce.Rts
         internal SkillDefinition(string id, GrowthSkill investment, int requiredRank, SkillDelivery delivery,
             SkillTargetKind target, SkillRankData[] ranks, Action<Combatant, SkillTarget, SkillRankData> apply,
             Func<Combatant, SkillTarget, SkillRankData, bool> hasBenefit = null, bool passive = false, string labelKey = null,
-            Func<Combatant, SkillTarget, SkillRankData, bool> tryCommit = null)
+            Func<Combatant, SkillTarget, SkillRankData, bool> tryCommit = null, Sprite icon = null)
         {
-            if (string.IsNullOrEmpty(id) || requiredRank is < 1 or > 4 || ranks.Length is < 1 or > 4)
+            if (string.IsNullOrWhiteSpace(id) || requiredRank is < 1 or > 4 || ranks.Length is < 1 or > 4)
                 throw new ArgumentException("Invalid skill definition.");
             foreach (var rank in ranks)
             {
@@ -110,6 +111,7 @@ namespace TaskForce.Rts
             }
             Id = id;
             LabelKey = labelKey;
+            Icon = icon;
             Investment = investment;
             RequiredRank = requiredRank;
             Delivery = delivery;
@@ -122,6 +124,11 @@ namespace TaskForce.Rts
             HasBenefit = hasBenefit;
             Passive = passive;
         }
+
+        internal SkillDefinition ForBinding(GrowthSkill investment, int requiredRank) =>
+            investment == Investment && requiredRank == RequiredRank ? this :
+                new SkillDefinition(Id, investment, requiredRank, Delivery, Target, ranks, Apply,
+                    HasBenefit, Passive, LabelKey, TryCommit, Icon);
 
         internal bool TryRank(UnitProgression progress, out SkillRankData data)
         {
@@ -137,27 +144,18 @@ namespace TaskForce.Rts
 
     internal static class SkillCatalog
     {
-        internal static readonly SkillDefinition SelfAid = new("self-aid", GrowthSkill.Training, 1,
-            SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(20, 30, healing: 25) },
-            (actor, _, rank) => actor.ApplySkillTreatment(actor, InjuryTreatment.SelfAid, rank.Healing),
-            (actor, _, _) => actor.NeedsSkillTreatment(InjuryTreatment.SelfAid), labelKey: "SkillSelfAid");
+        internal const string LoadoutsPath = "Skills/RoleSkillLoadouts";
+        private static readonly Lazy<SkillRegistry> Catalog = new(Load);
+        internal static SkillDefinition SelfAid => Catalog.Value.Find("self-aid");
 
-        internal static SkillDefinition Resolve(string role, GrowthSkill slot, bool auxiliary)
+        private static SkillRegistry Load()
         {
-            role ??= MatchCoreRules.DefaultRoleId;
-            if (!auxiliary) return ClassSkills.Resolve(role, slot);
-            return (role, slot) switch
-            {
-                (ClassSkills.Medic, GrowthSkill.W) => ClassSkills.GroupFirstAid,
-                (ClassSkills.Rifleman or ClassSkills.Radio, GrowthSkill.W) => ClassSkills.TrainingFlare,
-                (ClassSkills.Sniper or "javelin", GrowthSkill.W) => ClassSkills.TrainingBinoculars,
-                (ClassSkills.Scout, GrowthSkill.W) => ClassSkills.ReconStealth,
-                (ClassSkills.Scout, GrowthSkill.E) => ClassSkills.ReconBinoculars,
-                (ClassSkills.Engineer, GrowthSkill.W) => ClassSkills.InstallationRepair,
-                ("rifleman" or "medic" or "scout" or "sniper" or "engineer" or "radio-operator" or
-                    "machine-gunner" or "javelin" or "riot-control", GrowthSkill.Q) => SelfAid,
-                _ => null
-            };
+            var asset = Resources.Load<RoleSkillLoadoutsAsset>(LoadoutsPath);
+            if (asset == null) throw new InvalidOperationException("Role skill loadouts resource is missing.");
+            return asset.Build();
         }
+
+        internal static SkillDefinition Resolve(string role, GrowthSkill slot, bool auxiliary) =>
+            Catalog.Value.Resolve(role, slot, auxiliary);
     }
 }

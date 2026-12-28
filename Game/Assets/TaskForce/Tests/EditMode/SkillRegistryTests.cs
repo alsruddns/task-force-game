@@ -1,0 +1,89 @@
+using System;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace TaskForce.Rts.Tests
+{
+    public sealed class SkillRegistryTests
+    {
+        private static readonly string[] Roles =
+        {
+            "rifleman", "medic", "scout", "radio-operator", "machine-gunner", "javelin", "engineer", "riot-control", "sniper"
+        };
+
+        [TestCase("rifleman", "rifle-marksmanship,-,rifle-stimulant,-", "self-aid,training-flare,-,-")]
+        [TestCase("medic", "medic-first-aid,medic-infection-aid,medic-stimulant,medic-resurrection", "self-aid,group-first-aid,-,-")]
+        [TestCase("scout", "scout-marksmanship,recon-radar,scout-item-radar,recon-leap", "self-aid,recon-stealth,training-binoculars,-")]
+        [TestCase("radio-operator", "radio-marksmanship,radio-network,-,-", "self-aid,training-flare,-,-")]
+        [TestCase("machine-gunner", "machine-suppression,machine-ammo-management,machine-firepower,-", "self-aid,-,-,-")]
+        [TestCase("javelin", "-,-,-,-", "self-aid,training-binoculars,-,-")]
+        [TestCase("engineer", "engineer-barricade,-,-,-", "self-aid,engineer-repair,-,-")]
+        [TestCase("riot-control", "riot-suppression,-,-,-", "self-aid,-,-,-")]
+        [TestCase("sniper", "sniper-marksmanship,-,-,-", "self-aid,training-binoculars,-,-")]
+        public void AuthoredRegistryPreservesEveryMappedAndEmptySlot(string role, string main, string auxiliary)
+        {
+            string[] Resolve(bool aux) => Enumerable.Range(0, 4)
+                .Select(i => SkillCatalog.Resolve(role, (GrowthSkill)i, aux)?.Id ?? "-").ToArray();
+            CollectionAssert.AreEqual(main.Split(','), Resolve(false));
+            CollectionAssert.AreEqual(auxiliary.Split(','), Resolve(true));
+            Assert.That(SkillCatalog.Resolve(role, GrowthSkill.Q, true), Is.SameAs(SkillCatalog.SelfAid));
+        }
+
+        [Test]
+        public void AssetAndTestOnlyBindingsShareEffectButKeepTheirOwnGate()
+        {
+            var asset = Resources.Load<SkillDefinitionAsset>("Skills/SelfAid");
+            Assert.That(asset, Is.Not.Null);
+            var definition = asset.Build();
+            var registry = new SkillRegistry(new[] { definition }, Array.Empty<SkillDefinition>(), CreateRoles(
+                (0, Binding("self-aid")), (1, Binding("self-aid", GrowthSkill.E, 2))));
+            var first = registry.Resolve("rifleman", GrowthSkill.Q, true);
+            var second = registry.Resolve("medic", GrowthSkill.E, true);
+            Assert.That(first, Is.SameAs(definition));
+            Assert.That(first.Apply, Is.SameAs(second.Apply));
+            Assert.That(first.Id, Is.EqualTo(second.Id));
+            Assert.That(first.LabelKey, Is.EqualTo(second.LabelKey));
+            Assert.That(first.Icon, Is.SameAs(second.Icon));
+
+            var progress = MatchCoreRules.NewProgression();
+            Assert.That(progress.InvestSkill(GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(first.TryRank(progress, out var rank), Is.True);
+            Assert.That(second.TryRank(progress, out _), Is.False);
+            Assert.That((rank.Energy, rank.Cooldown, rank.Healing), Is.EqualTo((20, 30d, 25)));
+        }
+
+        [Test]
+        public void RejectsMissingAndDuplicateDefinitionsRolesAndSlots()
+        {
+            var definition = SkillCatalog.SelfAid;
+            var other = ClassSkills.FirstAid;
+            Assert.Throws<InvalidOperationException>(() =>
+                new SkillRegistry(new[] { definition }, new[] { definition }, CreateRoles()));
+            Assert.Throws<InvalidOperationException>(() =>
+                new SkillRegistry(new[] { definition }, Array.Empty<SkillDefinition>(), CreateRoles().Skip(1).ToArray()));
+            var repeatedRole = CreateRoles();
+            repeatedRole[1].id = repeatedRole[0].id;
+            Assert.Throws<InvalidOperationException>(() =>
+                new SkillRegistry(new[] { definition }, Array.Empty<SkillDefinition>(), repeatedRole));
+            Assert.Throws<InvalidOperationException>(() =>
+                new SkillRegistry(new[] { definition }, Array.Empty<SkillDefinition>(), CreateRoles((0, Binding("missing")))));
+            Assert.Throws<InvalidOperationException>(() =>
+                new SkillRegistry(new[] { definition, other }, Array.Empty<SkillDefinition>(),
+                    CreateRoles((0, Binding(definition.Id)), (0, Binding(other.Id)))));
+            Assert.Throws<InvalidOperationException>(() =>
+                new SkillRegistry(new[] { definition }, Array.Empty<SkillDefinition>(),
+                    CreateRoles((0, Binding(definition.Id, GrowthSkill.R)))));
+        }
+
+        private static RoleSkillLoadoutsAsset.Binding Binding(string id, GrowthSkill slot = GrowthSkill.Q, int rank = 1) =>
+            new() { definitionId = id, auxiliary = true, slot = slot, investment = GrowthSkill.Training, requiredRank = rank };
+
+        private static RoleSkillLoadoutsAsset.Role[] CreateRoles(params (int Role, RoleSkillLoadoutsAsset.Binding Binding)[] values) =>
+            Roles.Select((id, index) => new RoleSkillLoadoutsAsset.Role
+            {
+                id = id,
+                bindings = values.Where(value => value.Role == index).Select(value => value.Binding).ToArray()
+            }).ToArray();
+    }
+}

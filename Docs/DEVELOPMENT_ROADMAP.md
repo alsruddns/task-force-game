@@ -442,3 +442,16 @@ Windows x64 `Game/Builds/TFCORE04J/TaskForce.exe`에서 `-batchmode -nographics 
 Edit Mode `CommonTraitTests|SquadFormationTests|AutoGrowthTests|InventorySlotTests|SkillTimingTests` 21/21. Play Mode `Map01TraitTests|Map01MagazineTests|Map01InjuryTests|Map01InventoryTests|Map01SkillTests|Map01AutoGrowthTests|FormationFlowTests` 19/19 및 피해 시점의 HP 경계를 보강한 `Map01TraitTests|Map01InjuryTests` 재검증 5/5. 동일 정의를 장착한 별도 대원의 쿨타임 독립, 기존 프리셋 호환, 해금과 장착 검증, 사용 취소·중상·소생, 쿨타임 경계, 중복 탄창박스 차단을 확인했다.
 
 별도 Windows x64 `Game/Builds/TFCORE04K/TaskForce.exe`에서 `-batchmode -nographics -tfCore04K -tfFarmSeed 3103 -logFile TFCORE04K-Windows.log`를 실행했다. 임시 계정으로 편성에서 재빠른 손과 에너지 순환을 해금·장착하여 출격했고, HUD 표시, 즉시 재장전 뒤 예비 7, 자가 응급치료 MP20→10 및 두 특성의 CD60초를 확인했다. 종료 코드 0. Windows 세션이 잠겨 실제 키·마우스 입력과 화면 가독성은 수동 검수하지 않았다. 로그는 `Game/Logs/TFCORE04K-*`에 있다.
+
+
+## TF-CORE-04L 공용 스킬 정의와 병과 슬롯 자산
+
+GDD v0.63 §1.3과 AGENTS v26 기준. 자가 응급치료를 `Resources/Skills/SelfAid.asset`으로 옮겼다. 안정 ID `self-aid`, 효과 유형, MP·CD·충전·랭크 및 회복량, 현지화 키와 선택적 아이콘 참조를 정의에 보관한다. 실제 치료와 상태이상 해제는 기존 게임 효과 함수를 사용한다.
+
+`RoleSkillLoadouts.asset`에서 9개 병과의 QWER/B 슬롯이 안정 ID를 참조하고, 슬롯별 투자 항목과 필요 단계를 지정한다. 자가 응급치료를 제외한 기존 효과 정의는 기존 코드에 유지해 레지스트리에 등록했다. 정찰병·스나이퍼·재블린의 쌍안경은 안정 ID와 효과를 공유하면서 군사훈련 해금 단계를 각 바인딩에서 유지한다. B→R 재장전과 기존 전역 입력도 기존 경로를 사용한다.
+
+레지스트리는 예상 병과가 누락되거나, 정의 ID·병과·슬롯이 중복되거나, 슬롯이 존재하지 않는 정의 또는 잘못된 입력을 참조하면 구성을 거부한다. Play Mode에서는 기존 B→Q로 소총수와 정찰병이 같은 자가 응급치료를 실행했다. Edit Mode의 테스트 전용 배정으로 별도 슬롯·해금 단계에서도 같은 효과를 사용할 수 있는지 검증했다. 런타임 해금·충전·쿨타임·목표·명령 예약은 기존 대원별 상태를 유지한다. 프리셋의 역할 ID 및 슬롯 성장·특성 저장 형식 변경은 없다.
+
+Edit Mode `SkillRegistryTests|SupportSkillDataTests|ClassSkillDataTests|SkillTimingTests|AutoGrowthTests` 27/27. Play Mode `Map01SharedSkillAssetTests|Map01SkillTests|Map01SupportSkillTests|Map01TraitTests|Map01CombatPassiveTests|Map01ReconTests|Map01RevivalTests|Map01InstallationTests|Map01ClassSkillTests` 대상 27개를 검증했다. 최초 선별 실행의 기존 정찰병 재은신 1초 경계 실패를 기한 비교로 수정하고 `Map01ReconTests|Map01SharedSkillAssetTests`를 재실행해 4/4 통과했다.
+
+Windows x64 `Game/Builds/TFCORE04L/TaskForce.exe`에서 `-batchmode -nographics -tfCore04L -tfFarmSeed 3103 -logFile TFCORE04L-Windows.log` 자동 실행으로 Map01 소총수·정찰병 편성 및 출격, 공용 ID·정의 공유, 각 대원의 해금과 충전 독립, 양쪽 HP25 회복 및 CD30초를 확인했다. 종료 코드 0. Windows 세션이 잠겨 실제 키·마우스 입력과 화면 가독성은 수동 검수하지 않았다. 로그는 `Game/Logs/TFCORE04L-*`에 있다.

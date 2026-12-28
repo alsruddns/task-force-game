@@ -67,7 +67,7 @@ namespace TaskForce.Rts
             }, (actor, _, rank) => actor.ApplyFirepower(rank, UnityEngine.Time.timeAsDouble), labelKey: "SkillFirepower");
 
         internal static readonly SkillDefinition TrainingBinoculars = Binoculars(2);
-        internal static readonly SkillDefinition ReconBinoculars = Binoculars(3);
+        internal static SkillDefinition ReconBinoculars => SkillCatalog.Resolve(Scout, GrowthSkill.E, true);
 
         private static SkillDefinition Binoculars(int trainingRank) =>
             new("training-binoculars", GrowthSkill.Training, trainingRank,

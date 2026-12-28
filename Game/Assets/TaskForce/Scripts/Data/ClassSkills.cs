@@ -88,27 +88,15 @@ namespace TaskForce.Rts
             (actor, target, rank) => (target.Ally ?? actor).ApplyStimulant(rank, UnityEngine.Time.timeAsDouble),
             (actor, target, rank) => (target.Ally ?? actor).CanApplyStimulant(rank), labelKey: label);
 
-        internal static SkillDefinition Resolve(string role, GrowthSkill slot) => (role, slot) switch
-        {
-            (Rifleman, GrowthSkill.Q) => RifleTraining,
-            (Rifleman, GrowthSkill.E) => RifleStimulant,
-            (Medic, GrowthSkill.Q) => FirstAid,
-            (Medic, GrowthSkill.W) => InfectionTreatment,
-            (Medic, GrowthSkill.E) => MedicStimulant,
-            (Medic, GrowthSkill.R) => Resurrection,
-            (Scout, GrowthSkill.Q) => ScoutTraining,
-            (Scout, GrowthSkill.W) => ReconRadar,
-            (Scout, GrowthSkill.E) => ItemRadar,
-            (Scout, GrowthSkill.R) => ReconLeap,
-            (Radio, GrowthSkill.Q) => RadioTraining,
-            (Radio, GrowthSkill.W) => RadioNetwork,
-            (MachineGunner, GrowthSkill.Q) => SuppressingFire,
-            (MachineGunner, GrowthSkill.W) => AmmoManagement,
-            (MachineGunner, GrowthSkill.E) => Firepower,
-            (Sniper, GrowthSkill.Q) => SniperMarksmanship,
-            (Riot, GrowthSkill.Q) => RiotTraining,
-            (Engineer, GrowthSkill.Q) => EngineerBarricade,
-            _ => null
-        };
+        internal static System.Collections.Generic.IEnumerable<SkillDefinition> BuiltInDefinitions =>
+            new[]
+            {
+                RifleTraining, RifleStimulant, FirstAid, InfectionTreatment, MedicStimulant, Resurrection,
+                ScoutTraining, ReconRadar, ItemRadar, ReconLeap, RadioTraining, RadioNetwork,
+                SuppressingFire, AmmoManagement, Firepower, SniperMarksmanship, RiotTraining, EngineerBarricade,
+                GroupFirstAid, TrainingFlare, TrainingBinoculars, ReconStealth, InstallationRepair
+            };
+
+        internal static SkillDefinition Resolve(string role, GrowthSkill slot) => SkillCatalog.Resolve(role, slot, auxiliary: false);
     }
 }
