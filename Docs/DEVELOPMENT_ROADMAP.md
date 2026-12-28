@@ -209,3 +209,14 @@ AGENTS v18 및 GDD v0.55 §§3, 6.3, 6.4, 10.4 기반. 기존 Map01의 대원별
 Windows x64 `Game/Builds/TFCORE01C/TaskForce.exe`에서 맵 편성 → 대원 추가 → 팀장 지정 → 대원별 **Plan**으로 진행한다. **Save squad preset / Load squad preset**으로 편성을 재사용한다. 자동 검증은 실행 파일에 `-tfCore01C -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -logFile CORE01C-Windows.log`를 전달한다. 기존 편성 화면에서 Lv1 체력 투자와 자동 ON을 설정해 출격한 뒤 성장 HUD를 확인하며, 종료 코드 0과 `TFCORE01C: HP=325; AP=0; pass=True.`를 확인했다.
 
 Windows 세션이 잠겨 있어 직접 클릭, 한글 글립과 화면 배치는 미검증이다. 프리셋은 Play Mode의 씬 재진입에서 복원을 확인했고, 별도 Windows 프로세스 재실행으로 사용자 프리셋을 저장·복원하는 수동 동선은 확인하지 않았다.
+
+## TF-CORE-02A 공통 피해·방어 판정
+
+AGENTS v19와 GDD v0.56 §§6.1, 7.1.1 적용. Map01 분대·경험치·AP 투자와 훈련장 감염 흐름을 재사용했다.
+
+- `CombatDamage.cs`와 `Combatant.cs`가 명중 → 기본 피해 범위 → 크기·방어 유형 배율 → 독립 치명타 → 일반 방어 차감 또는 치명타 방어율 → 최소 1 → 쉴드·HP의 순서를 적용한다. 소수 피해·HP는 내부에 보존한다. Map01의 명중·치명타 확률/배율·일반 방어 AP가 실제 판정에 연결된다. 기본 공격 피해는 기존 설정값을 유지하고 범위 입력이 설정되면 해당 범위를 사용한다.
+- Map01 기본 일반방어 5와 초기 방어구의 일반방어 40, 쉴드 40, 치명타 방어율 0%를 연결했다. 일반 공격/치명타에서 쉴드가 남아 있는 타격은 초과분을 버린다. 쉴드는 초당 1 회복하고, 고갈되면 2초가 지나야 회복을 시작한다. 고정 범위 피해는 일반·치명타 방어를 건너뛰며 쉴드 초과분이 HP를 감소시킨다. HP 직접 지속 피해는 쉴드와 방어를 건너뛴다. 기존 감염은 일반 피격으로 HP가 감소하고 생존한 경우의 상태 판정만 수행한다.
+- `CombatSettings.cs`와 관련 설정 에셋에 크기·방어 유형 ID와 독립 배율 목록을 둔다. 기존 LV1 일반 감염체는 중형/일반형이다. 실게임 배율은 모두 기본 1.0이다. 고정 범위 피해와 개별 감소율은 판정 경계와 테스트만 제공하며, 해당 피해를 발생시키는 경기 콘텐츠와 장비 인벤토리는 후속 작업이다.
+- Edit Mode `CombatDamageTests|GrowthInvestmentTests|MatchCoreTests` 28/28. Play Mode `Map01CombatDamageTests|Map01GrowthTests|Map01CoreTests|InfectionFlowTests` 5/5. 결과는 `Game/TestResults/CORE02A-Edit.xml`, `CORE02A-Play.xml`. Map01 편성 버튼과 실제 공격 명령으로 전투에 진입하고 중복 처치 XP가 발생하지 않는 경로까지 확인했다.
+
+Windows x64 `Game/Builds/TFCORE02A/TaskForce.exe` 실행 후 **Use default squad → 대원 선택 → Details**에서 시작 쉴드를 볼 수 있다. 자동 재현 옵션은 `-tfCore02A -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -logFile CORE02A-Windows.log`이다. 자동 출격 후 일반 공격과 고정 피해 판정에서 일반방어 45, 쉴드 0, 일반 공격 후 HP 300, 고정 피해 HP 감소 260을 확인했다. 종료 코드 0. 쉴드 50과 HP 300의 지정 예에서는 일반 공격 후 HP 300, 고정 피해 후 HP 50을 Edit Mode에서 검증했다. Windows 잠금으로 직접 조작과 HUD 시각 검수는 남아 있다.

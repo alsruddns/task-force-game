@@ -53,6 +53,8 @@ MonoBehaviour:
       proneBonus: 5
     soldier:
       id: soldier
+      accuracy: 1
+      criticalMultiplier: 2
       health: 100
       damage: 12
       experienceReward: 0
@@ -60,11 +62,20 @@ MonoBehaviour:
       interval: 0.6
     infected:
       id: infected.lv1
+      accuracy: 1
+      criticalMultiplier: 2
+      sizeTypeId: medium
+      defenseTypeId: standard
       health: 48
       damage: 5
       experienceReward: 24
       range: 1.6
       interval: 1
+    coreStartingArmor:
+      defense: 40
+      criticalDefense: 0
+      shield: 40
+      fixedAreaReduction: 0
     count: 0
     origin: {x: -6, y: 0, z: -3}
     columns: 2

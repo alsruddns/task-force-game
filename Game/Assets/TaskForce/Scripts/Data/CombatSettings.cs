@@ -11,6 +11,20 @@ namespace TaskForce.Rts
         {
             public string id;
             public int health, damage;
+            [Min(0)] public float minimumDamage, maximumDamage;
+            [Range(0, 1)] public float accuracy = 1, criticalChance;
+            [Min(1)] public float criticalMultiplier = 2;
+            public string sizeTypeId, defenseTypeId;
+            public DamageAffinity[] sizeAffinities, defenseAffinities;
+            public CombatArmor armor = new();
+
+            internal AttackProfile Attack => new(minimumDamage == 0 && maximumDamage == 0 ? damage : minimumDamage,
+                maximumDamage == 0 ? damage : maximumDamage, accuracy, criticalChance,
+                criticalMultiplier == 0 ? 2 : criticalMultiplier);
+
+            internal double AffinityAgainst(Stats target) =>
+                DamageAffinity.Lookup(sizeAffinities, target.sizeTypeId) *
+                DamageAffinity.Lookup(defenseAffinities, target.defenseTypeId);
             [Range(1, 4)] public int monsterGrade = 1;
             [Min(0)] public int experienceReward;
             public float range, interval;
@@ -19,6 +33,14 @@ namespace TaskForce.Rts
             {
                 if (string.IsNullOrWhiteSpace(id) || health <= 0 || damage <= 0 || experienceReward < 0 || monsterGrade < 1 || monsterGrade > 4 || !(range > 0 && interval > 0))
                     throw new InvalidOperationException("Invalid combat stats");
+                if (!(minimumDamage >= 0 && Attack.Maximum >= Attack.Minimum) ||
+                    !float.IsFinite(maximumDamage + minimumDamage + criticalMultiplier) ||
+                    !(accuracy >= 0 && accuracy <= 1 && criticalChance >= 0 && criticalChance <= 1) ||
+                    (criticalMultiplier != 0 && criticalMultiplier < 1))
+                    throw new InvalidOperationException("Invalid attack profile.");
+                armor?.Validate();
+                DamageAffinity.Validate(sizeAffinities);
+                DamageAffinity.Validate(defenseAffinities);
             }
         }
 
@@ -44,7 +66,9 @@ namespace TaskForce.Rts
 
         public RiflemanRange riflemanRange = new();
         public Stats soldier = new() { id = "soldier", health = 100, damage = 12, range = 7, interval = .6f };
-        public Stats infected = new() { id = "infected.lv1", health = 48, damage = 5, range = 1.6f, interval = 1 };
+        public Stats infected = new() { id = "infected.lv1", health = 48, damage = 5, range = 1.6f, interval = 1,
+            sizeTypeId = CombatTypeId.Medium, defenseTypeId = CombatTypeId.Standard };
+        public CombatArmor coreStartingArmor = new() { defense = 40, shield = 40 };
         public int count = 3;
         public Vector3 origin = new(-6, 0, -3);
         public int columns = 2;
@@ -55,6 +79,7 @@ namespace TaskForce.Rts
             riflemanRange.Validate();
             soldier.Validate();
             infected.Validate();
+            coreStartingArmor?.Validate();
             if (count < 0 || columns < 1 || !(spacing > 0 && speed > 0 && detection >= infected.range && repath > 0))
                 throw new InvalidOperationException("Invalid infected settings");
         }

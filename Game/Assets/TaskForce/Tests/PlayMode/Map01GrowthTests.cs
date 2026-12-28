@@ -58,7 +58,10 @@ namespace TaskForce.Rts.Tests
                 Is.EqualTo(MoveCommandStatus.Success));
             Assert.That(command.InvestAttribute(unit, GrowthAttribute.Defense, 0), Is.EqualTo(InvestmentResult.Applied));
             command.ActiveEncounter.InfectionSettings.hitChance = .025f;
-            actor.ReceiveEnemyHit(25);
+            actor.ReceiveEnemyHit(100);
+            Assert.That(actor.CurrentHealth, Is.EqualTo(278));
+            Assert.That(actor.Shield, Is.Zero);
+            actor.ReceiveEnemyHit(65);
             Assert.That(actor.CurrentHealth, Is.EqualTo(268));
             Assert.That(actor.IsInfected, Is.False);
             actor.ReceiveEnemyHit(1);

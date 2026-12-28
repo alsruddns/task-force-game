@@ -123,8 +123,9 @@ namespace TaskForce.Rts
                 string current = AttributeValue(subject, attribute, rank, 0);
                 string values = rank == GrowthInvestment.Limit ? current :
                     UiText.Get("GrowthChange", current, AttributeValue(subject, attribute, rank + 1, 1));
-                SetRow(attributeRows[i], !growthSkills, rank, UiText.Get("Growth" + attribute), values,
-                    progress.CheckAttribute(attribute, rank));
+                string name = attribute is GrowthAttribute.Accuracy or GrowthAttribute.CriticalChance or GrowthAttribute.CriticalDamage
+                    ? UiText.Get("Plan" + attribute) : UiText.Get("Growth" + attribute);
+                SetRow(attributeRows[i], !growthSkills, rank, name, values, progress.CheckAttribute(attribute, rank));
             }
             for (int i = 0; i < skillRows.Length; i++)
             {

@@ -33,7 +33,7 @@ namespace TaskForce.Rts
         private Button detailsButton;
         private Text detailsButtonText;
         private bool detailsOpen;
-        private Text stanceText;
+        private Text stanceText, shieldText;
         private Text sprintText;
         private RectTransform sprintBar;
         private RectTransform sprintFill;
@@ -130,6 +130,8 @@ namespace TaskForce.Rts
             detailsPanel = CreatePanel("Unit Details", squadPanel, new Vector2(0, 1), new Vector2(12, -122), new Vector2(496, 48));
             progressionText = CreateLabel("Selected Unit Progression", detailsPanel, 8, 3, 480);
             stanceText = CreateLabel("Selected Unit Stance", detailsPanel, 8, 24, 480);
+            if (command.IsMapPreview)
+                shieldText = CreateLabel("Selected Unit Shield", detailsPanel, 230, 24, 120);
             CreateGrowthPanel(canvas);
             hudLabels = canvas.GetComponentsInChildren<Text>(true);
             RefreshDetails();
@@ -409,6 +411,9 @@ namespace TaskForce.Rts
         private void RefreshSupplies()
         {
             bool hasMember = healthSubject != null && healthSubject.Alive && inventorySubject != null;
+            if (shieldText != null)
+                shieldText.text = hasMember && healthSubject.MaximumShield > 0
+                    ? UiText.Get("CoreShield", System.Math.Ceiling(healthSubject.Shield), healthSubject.MaximumShield) : "";
             int treatmentCount = hasMember ? inventorySubject.Count(command.TreatmentId) : 0;
             takeTreatmentButton.interactable = hasMember && command.AcceptsWorldInput;
             useTreatmentButton.interactable = hasMember && command.AcceptsWorldInput &&

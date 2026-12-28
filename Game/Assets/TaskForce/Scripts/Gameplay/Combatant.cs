@@ -24,8 +24,27 @@ namespace TaskForce.Rts
         internal double RecoveryRate(GrowthAttribute attribute) =>
             MatchCoreRules.RecoveryPerSecond + AttributeRank(attribute) * GrowthInvestment.RecoveryPerRank;
 
-        internal int Defense => roleStats.HasValue
-            ? GrowthInvestment.BaseDefense + AttributeRank(GrowthAttribute.Defense) * GrowthInvestment.DefensePerRank : 0;
+        public double Shield => shield.Current;
+        public double MaximumShield => shield.Maximum;
+        internal string SizeTypeId => stats.sizeTypeId;
+        internal string DefenseTypeId => stats.defenseTypeId;
+        private CombatArmor armor;
+        private CombatShield shield;
+
+        internal double Defense => (armor?.defense ?? 0) + (roleStats.HasValue
+            ? GrowthInvestment.BaseDefense + AttributeRank(GrowthAttribute.Defense) * GrowthInvestment.DefensePerRank : 0);
+
+        internal AttackProfile AttackProfile
+        {
+            get
+            {
+                var attack = stats.Attack;
+                return !roleStats.HasValue ? attack : new AttackProfile(attack.Minimum, attack.Maximum,
+                    GrowthInvestment.AccuracyAt(AttributeRank(GrowthAttribute.Accuracy)),
+                    GrowthInvestment.CriticalChanceAt(AttributeRank(GrowthAttribute.CriticalChance)),
+                    GrowthInvestment.CriticalDamageAt(AttributeRank(GrowthAttribute.CriticalDamage)));
+            }
+        }
 
         internal float StatusReduction => AttributeRank(GrowthAttribute.Defense) * GrowthInvestment.StatusReductionPerRank;
 
@@ -123,6 +142,8 @@ namespace TaskForce.Rts
             miniBossHealth = Enemy ? bossHealth : 0;
             health = Maximum;
             Energy = MaximumEnergy;
+            armor = roleStats.HasValue ? owner.Config.coreStartingArmor : stats.armor;
+            shield.Reset(armor?.shield ?? 0);
             nextHit = nextPath = Requests = 0;
             SetOrder(Enemy ? Order.Hunt : Order.Stop);
         }
@@ -173,13 +194,37 @@ namespace TaskForce.Rts
 
         internal void ReceiveEnemyHit(int amount)
         {
-            if (!Alive || Enemy || amount <= 0) return;
-            Damage(Mathf.Max(1, amount - Defense));
-            if (Alive && infection.TryApply(encounter.InfectionSettings, Time.timeAsDouble, UnityEngine.Random.value, StatusReduction))
+            if (!Enemy && amount > 0)
+                ReceiveAttack(new AttackProfile(amount, amount), 1, 0, 0, 1, UnityEngine.Random.value, true);
+        }
+
+        private void Strike(Combatant target) =>
+            target.ReceiveAttack(AttackProfile, stats.AffinityAgainst(target.stats), UnityEngine.Random.value,
+                UnityEngine.Random.value, UnityEngine.Random.value, UnityEngine.Random.value, Enemy && !target.Enemy);
+
+        internal DamageResult ReceiveAttack(AttackProfile attack, double affinity, double hitRoll, double damageRoll,
+            double criticalRoll, double statusRoll, bool carriesInfection = false)
+        {
+            if (!Alive) return default;
+            var result = CombatDamage.Attack(attack, hitRoll, damageRoll, criticalRoll, affinity,
+                Defense, armor?.criticalDefense ?? 0, Shield, health);
+            ApplyDamage(result);
+            if (carriesInfection && result.HealthLoss > 0 && Alive &&
+                infection.TryApply(encounter.InfectionSettings, Time.timeAsDouble, statusRoll, StatusReduction))
             {
                 wasInfected = true;
                 InfectionChanged?.Invoke();
             }
+            return result;
+        }
+
+        internal DamageResult ReceiveFixedAreaDamage(double amount)
+        {
+            if (!Alive) return default;
+            var result = CombatDamage.Route(DamageKind.FixedArea, amount, Shield, health,
+                fixedAreaReduction: armor?.fixedAreaReduction ?? 0);
+            ApplyDamage(result);
+            return result;
         }
 
         private void OnDisable() => ClearInfection();
@@ -200,10 +245,18 @@ namespace TaskForce.Rts
             return true;
         }
 
-        public void Damage(int amount)
+        public void Damage(int amount) => ReceiveDirectHealthDamage(amount);
+
+        internal void ReceiveDirectHealthDamage(double amount)
         {
-            if (!Alive || amount <= 0) return;
-            health = System.Math.Max(0, health - amount);
+            if (Alive) ApplyDamage(CombatDamage.Route(DamageKind.DirectHealth, amount, Shield, health));
+        }
+
+        private void ApplyDamage(DamageResult result)
+        {
+            if (result.ShieldLoss <= 0 && result.HealthLoss <= 0) return;
+            shield.Reduce(result.ShieldLoss, Time.timeAsDouble);
+            health -= result.HealthLoss;
             HealthChanged?.Invoke();
             if (Health > 0) return;
             Halt();
@@ -232,13 +285,19 @@ namespace TaskForce.Rts
 
         internal void Recover(float seconds)
         {
-            if (!roleStats.HasValue || !Alive || !float.IsFinite(seconds) || seconds <= 0) return;
-            if (health >= Maximum && Energy >= MaximumEnergy) return;
+            if (!Alive || !float.IsFinite(seconds) || seconds <= 0) return;
+            if (health >= Maximum && Energy >= MaximumEnergy && Shield >= MaximumShield) return;
             int visibleHealth = Health;
             int visibleEnergy = (int)System.Math.Ceiling(Energy);
-            health = System.Math.Min(Maximum, health + seconds * RecoveryRate(GrowthAttribute.Health));
-            Energy = System.Math.Min(MaximumEnergy, Energy + seconds * RecoveryRate(GrowthAttribute.Energy));
-            if (Health != visibleHealth || (int)System.Math.Ceiling(Energy) != visibleEnergy)
+            double visibleShield = System.Math.Ceiling(Shield);
+            if (roleStats.HasValue)
+            {
+                health = System.Math.Min(Maximum, health + seconds * RecoveryRate(GrowthAttribute.Health));
+                Energy = System.Math.Min(MaximumEnergy, Energy + seconds * RecoveryRate(GrowthAttribute.Energy));
+            }
+            if (Shield < MaximumShield) shield.Recover(Time.timeAsDouble, seconds);
+            if (Health != visibleHealth || (int)System.Math.Ceiling(Energy) != visibleEnergy ||
+                System.Math.Ceiling(Shield) != visibleShield)
                 HealthChanged?.Invoke();
         }
 
@@ -289,7 +348,7 @@ namespace TaskForce.Rts
                 if (Time.time >= nextHit)
                 {
                     nextHit = Time.time + stats.interval;
-                    Target.ReceiveEnemyHit(stats.damage);
+                    Strike(Target);
                 }
             }
             else if (Current != Order.Hold && Time.time >= nextPath && agent.isOnNavMesh && !agent.pathPending)
@@ -325,7 +384,7 @@ namespace TaskForce.Rts
 
             if (Target == null) return;
             nextHit = Time.time + stats.interval;
-            Target.Damage(stats.damage);
+            Strike(Target);
         }
 
         private void FindHoldTarget()

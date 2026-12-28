@@ -16,15 +16,30 @@ namespace TaskForce.Rts
         private static bool LayerSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Floors") >= 0;
         private static bool GrowthSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore01B") >= 0;
         private static bool PresetSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore01C") >= 0;
-        internal static bool Requested => GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
+        private static bool DamageSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore02A") >= 0;
+        internal static bool Requested => DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
             if ((!Requested && !PresetSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            StartCoroutine(PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
+            StartCoroutine(DamageSmokeRequested ? VerifyDamagePlayer() :
+                PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifyDamagePlayer()
+        {
+            var command = GetComponent<UnitCommand>();
+            var selection = GetComponent<UnitSelection>();
+            while (!command.AcceptsWorldInput) yield return null;
+            var actor = selection.Units[0].GetComponent<Combatant>();
+            var attack = actor.ReceiveAttack(new AttackProfile(300, 300), 1, 0, 0, 1, 0);
+            var area = selection.Units[1].GetComponent<Combatant>().ReceiveFixedAreaDamage(300);
+            bool ok = attack.HealthLoss == 0 && actor.CurrentHealth == 300 && actor.Shield == 0 && area.HealthLoss == 260;
+            Debug.Log($"TFCORE02A: defense={actor.Defense}; shield after attack={actor.Shield}; HP after attack={actor.CurrentHealth}; fixed HP loss={area.HealthLoss}; pass={ok}.");
+            Application.Quit(ok ? 0 : 2);
         }
 
         private IEnumerator VerifyPresetPlayer()
