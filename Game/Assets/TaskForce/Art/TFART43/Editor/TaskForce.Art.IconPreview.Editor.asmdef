@@ -1,0 +1,1 @@
+{"name":"TaskForce.Art.IconPreview.Editor","references":["TaskForce.Art.IconPreview","TaskForce.Art.LightingPreview","UnityEngine.UI","Unity.RenderPipelines.Universal.Runtime","Unity.RenderPipelines.Core.Runtime"],"includePlatforms":["Editor"]}

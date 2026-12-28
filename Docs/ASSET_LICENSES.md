@@ -192,3 +192,7 @@ All replaced jacket-only meshes, garment seams, fitted satchel/cap cosmetic deri
 ### TF-ART-42 — Original illustrative weather
 
 Original procedural shader and transient camera-relative quad geometry only. No external image, sound, weather data, texture or model acquisition. Prior ART36/38 source provenance remains unchanged.
+
+### TF-ART-43 — Original noncombat icon atlas
+
+All 16 glyphs, procedural drawing coordinates, palette and UI mockup are original Task Force artwork; no copied icon library, third-party font file, protected symbol or brand acquired. Uses existing Unity built-in preview font and ART36 environment provenance. Atlas source and generated PNG are committed.
