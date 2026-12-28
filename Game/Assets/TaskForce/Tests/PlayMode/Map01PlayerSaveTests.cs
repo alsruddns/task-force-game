@@ -37,6 +37,76 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator EightMemberGrowthPlansRestoreSpentAndHeldStepsWithoutChargingAgain()
+        {
+            string currentPreset = PlayerPrefs.GetString(SquadGrowthPreset.RosterKey);
+            string key = "taskforce.qa-tests." + Guid.NewGuid().ToString("N");
+            var profile = new TraitProfile();
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                Assert.That(Map01Probe.ConfigureGrowthPresetProbe(command, profile, key), Is.True);
+                Click("Load Squad Preset");
+                Click("Start combat");
+                yield return null;
+                yield return null;
+                Assert.That(command.SquadMembers.Count, Is.EqualTo(8));
+                var unit = command.SquadMembers[0];
+                var other = command.SquadMembers[1];
+                Assert.That(unit.AutoGrowth.SkillHold, Is.EqualTo((1, InvestmentResult.LevelLocked)));
+                Assert.That(other.AutoGrowth.Plan.Enabled, Is.False);
+                Assert.That(other.AutoGrowth.Plan.Choice(false, 0), Is.EqualTo((int)GrowthAttribute.Mobility + 1));
+                unit.Progression.AwardExperience(100);
+                Assert.That(unit.Progression.AttributeRank(GrowthAttribute.Energy), Is.EqualTo(1));
+                Assert.That(unit.Progression.SkillPoints, Is.EqualTo(2));
+
+                Click("Pause Match");
+                Click("Save and End Match Session");
+                GameObject.Find("Match Slot Name").GetComponent<InputField>().text = "Held growth";
+                Click("Confirm Match Save");
+                yield return null;
+                yield return null;
+
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+                yield return null;
+                Click("Match Save Browser");
+                Click("Continue Slot 0");
+                yield return null;
+                yield return null;
+                unit = command.SquadMembers[0];
+                Assert.That(unit.AutoGrowth.SkillHold, Is.EqualTo((1, InvestmentResult.LevelLocked)));
+                Assert.That(unit.Progression.SkillPoints, Is.EqualTo(2));
+                Assert.That(unit.AutoGrowth.Spent(false, 0) && unit.AutoGrowth.Spent(false, 1), Is.True);
+                Assert.That(unit.Progression.AttributeRank(GrowthAttribute.Health), Is.EqualTo(1));
+                Assert.That(unit.Progression.AttributeRank(GrowthAttribute.Energy), Is.EqualTo(1));
+                Assert.That(command.SquadMembers[1].AutoGrowth.Plan.Enabled, Is.False);
+                if (GameObject.Find("Select member 1") == null) Click("Toggle squad roster");
+                Click("Select member 1");
+                Click("Unit Details Button");
+                Click("Growth Panel Button");
+                Click("Open Growth Plan");
+                Assert.That(GameObject.Find("Growth Plan Holds").GetComponent<Text>().text, Does.Contain("1"));
+                unit.Progression.AwardExperience(900);
+                Assert.That(unit.Progression.SkillRank(GrowthSkill.R), Is.EqualTo(1));
+                Assert.That(unit.Progression.SkillRank(GrowthSkill.Q), Is.EqualTo(1));
+                Assert.That(unit.Progression.SkillPoints, Is.EqualTo(4));
+                Click("Growth Plan Apply");
+                Assert.That(unit.Progression.SkillPoints, Is.EqualTo(4));
+                Assert.That(PlayerPrefs.GetString(SquadGrowthPreset.RosterKey), Is.EqualTo(currentPreset));
+            }
+            finally
+            {
+                PlayerPrefs.DeleteKey(key);
+                PlayerPrefs.Save();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EightMemberRosterNamesLeaderAndSelectionGroupsSurviveContinue()
         {
             var profile = new TraitProfile();

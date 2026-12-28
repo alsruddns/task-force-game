@@ -74,18 +74,19 @@ namespace TaskForce.Rts
             return squad.ValidateRoster() == FormationIssue.None ? squad : null;
         }
 
-        internal static bool Save(SquadFormation squad, FormationSettings settings, TraitProfile profile = null)
+        internal static bool Save(SquadFormation squad, FormationSettings settings, TraitProfile profile = null,
+            string key = RosterKey)
         {
             if (squad.ValidateRoster() != FormationIssue.None) return false;
             // Leave an unreadable, newer, or map-incompatible stored roster intact.
-            if (PlayerPrefs.HasKey(RosterKey) && Load(settings, profile) == null) return false;
-            PlayerPrefs.SetString(RosterKey, Encode(squad));
+            if (PlayerPrefs.HasKey(key) && Load(settings, profile, key) == null) return false;
+            PlayerPrefs.SetString(key, Encode(squad));
             PlayerPrefs.Save();
             return true;
         }
 
-        internal static SquadFormation Load(FormationSettings settings, TraitProfile profile = null) =>
-            Decode(PlayerPrefs.GetString(RosterKey, ""), settings, profile);
+        internal static SquadFormation Load(FormationSettings settings, TraitProfile profile = null, string key = RosterKey) =>
+            Decode(PlayerPrefs.GetString(key, ""), settings, profile);
 
         internal static GrowthPlan LoadTemplate(string role) =>
             ReadTemplate(PlayerPrefs.GetString(TemplatePrefix + role, ""))?.plan;

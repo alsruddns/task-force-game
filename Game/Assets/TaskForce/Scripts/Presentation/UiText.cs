@@ -128,7 +128,7 @@ namespace TaskForce.Rts
             ["PlanTemplateSaved"] = ("Class template saved locally.", "병과 템플릿을 저장했습니다."),
             ["PlanSavedDataUnavailable"] = ("Saved data is missing or incompatible.", "저장 데이터가 없거나 호환되지 않습니다."),
             ["PlanHint"] = ("Click an AP or SP cell to cycle choices. — skips that level.", "AP/SP 칸을 눌러 선택을 바꿉니다. —는 해당 레벨을 건너뜁니다."),
-            ["PlanPendingSkills"] = ("SP ranks only. Skill actions are pending.", "SP는 단계만 기록됩니다. 스킬 사용은 준비 중입니다."),
+            ["PlanPendingSkills"] = ("SP buys ranks. Requirements vary by skill.", "SP는 스킬 단계에 투자합니다. 조건은 스킬마다 다릅니다."),
             ["PlanHold"] = ("{0} on hold at Lv {1}: {2}", "{0} 레벨 {1} 보류: {2}"),
             ["PlanInactive"] = ("unit or match inactive", "대원 또는 경기 비활성"),
             ["PlanInvalidTarget"] = ("invalid choice", "유효하지 않은 항목"),

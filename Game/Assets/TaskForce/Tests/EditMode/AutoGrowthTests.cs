@@ -68,6 +68,28 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void RestoringRebuildsHoldWithoutCallingTheInvestmentDelegate()
+        {
+            var progress = MatchCoreRules.NewProgression();
+            var plan = new GrowthPlan { Enabled = true };
+            plan.SetChoice(false, 0, (int)GrowthAttribute.Health + 1);
+            plan.SetChoice(true, 0, (int)GrowthSkill.R + 1);
+            var checkpoint = new SquadMemberCheckpoint
+            {
+                spentAp = new bool[GrowthPlan.Levels], spentSp = new bool[GrowthPlan.Levels]
+            };
+            var growth = new AutoGrowth(plan, progress, (_, _) =>
+            {
+                Assert.Fail("Restoring a plan cannot invest points.");
+                return InvestmentResult.Inactive;
+            }, checkpoint);
+            Assert.That(growth.SkillHold, Is.EqualTo((1, InvestmentResult.LevelLocked)));
+            Assert.That(growth.AttributeHold, Is.Null);
+            Assert.That(progress.AttributePoints, Is.EqualTo(1));
+            Assert.That(progress.SkillPoints, Is.EqualTo(1));
+        }
+
+        [Test]
         public void VersionedRosterRoundTripsAndValidatesRoleLimitsAndVersion()
         {
             var settings = new FormationSettings

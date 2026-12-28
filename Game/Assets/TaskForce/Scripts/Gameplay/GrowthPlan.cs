@@ -52,6 +52,11 @@ namespace TaskForce.Rts
             {
                 Array.Copy(restored.spentAp, spent[0], GrowthPlan.Levels);
                 Array.Copy(restored.spentSp, spent[1], GrowthPlan.Levels);
+                if (Plan.Enabled)
+                {
+                    AttributeHold = ApplyTrack(false, investPoints: false);
+                    SkillHold = ApplyTrack(true, investPoints: false);
+                }
             }
         }
 
@@ -84,18 +89,23 @@ namespace TaskForce.Rts
             finally { applying = false; }
         }
 
-        private (int, InvestmentResult)? ApplyTrack(bool skill)
+        private (int, InvestmentResult)? ApplyTrack(bool skill, bool investPoints = true)
         {
             var completed = spent[skill ? 1 : 0];
             for (int step = 0; step < GrowthPlan.Levels && step < progress.Level; step++)
             {
                 int choice = Plan.Choice(skill, step);
                 if (choice == GrowthPlan.Skip || completed[step]) continue;
-                InvestmentResult result = invest(skill, choice - 1);
+                var result = investPoints ? invest(skill, choice - 1) : CheckInvestment(skill, choice - 1);
                 if (result != InvestmentResult.Applied) return (step + 1, result);
+                if (!investPoints) return null;
                 completed[step] = true;
             }
             return null;
         }
+
+        private InvestmentResult CheckInvestment(bool skill, int choice) => skill
+            ? progress.CheckSkill((GrowthSkill)choice, progress.SkillRank((GrowthSkill)choice))
+            : progress.CheckAttribute((GrowthAttribute)choice, progress.AttributeRank((GrowthAttribute)choice));
     }
 }

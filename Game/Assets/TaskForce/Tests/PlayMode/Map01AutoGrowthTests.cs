@@ -12,14 +12,12 @@ namespace TaskForce.Rts.Tests
         [UnityTest]
         public IEnumerator FormationPresetRestoresAndMatchEditsRemainIndependent()
         {
-            string key = SquadGrowthPreset.RosterKey;
-            bool existed = PlayerPrefs.HasKey(key);
-            string previous = PlayerPrefs.GetString(key);
-            PlayerPrefs.DeleteKey(key);
+            string key = "taskforce.qa-tests." + System.Guid.NewGuid().ToString("N");
             try
             {
                 yield return SceneManager.LoadSceneAsync("Map01Floors");
                 yield return null;
+                Object.FindFirstObjectByType<FormationPanel>().GrowthPresetKey = key;
                 var team = GameObject.Find("Team Name").GetComponent<InputField>();
                 team.text = "Planner";
                 Click("Add Rifleman (3 max)");
@@ -43,6 +41,7 @@ namespace TaskForce.Rts.Tests
 
                 yield return SceneManager.LoadSceneAsync("Map01Floors");
                 yield return null;
+                Object.FindFirstObjectByType<FormationPanel>().GrowthPresetKey = key;
                 Click("Load Squad Preset");
                 Assert.That(GameObject.Find("Team Name").GetComponent<InputField>().text, Is.EqualTo("Planner"));
                 Click("Start combat");
@@ -85,6 +84,7 @@ namespace TaskForce.Rts.Tests
 
                 yield return SceneManager.LoadSceneAsync("Map01Floors");
                 yield return null;
+                Object.FindFirstObjectByType<FormationPanel>().GrowthPresetKey = key;
                 Click("Load Squad Preset");
                 Click("Start combat");
                 yield return null;
@@ -96,8 +96,7 @@ namespace TaskForce.Rts.Tests
             }
             finally
             {
-                if (existed) PlayerPrefs.SetString(key, previous);
-                else PlayerPrefs.DeleteKey(key);
+                PlayerPrefs.DeleteKey(key);
                 PlayerPrefs.Save();
             }
         }

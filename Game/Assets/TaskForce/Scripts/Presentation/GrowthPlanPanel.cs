@@ -38,6 +38,9 @@ namespace TaskForce.Rts
 
             title = Label(rect, "Growth Plan Title", 16, 8, 400);
             title.fontSize = 19;
+            title.resizeTextForBestFit = true;
+            title.resizeTextMinSize = 12;
+            title.resizeTextMaxSize = 19;
             closeLabel = Caption(Control(rect, "Growth Plan Close", 464, 8, 100, Close));
             autoLabel = Caption(Control(rect, "Growth Plan Auto", 16, 42, 145, Toggle));
             loadTemplate = Control(rect, "Growth Plan Load Template", 177, 42, 183, LoadTemplate);
@@ -115,7 +118,7 @@ namespace TaskForce.Rts
                 skill ? SkillLabel((GrowthSkill)(value - 1)) : UiText.Get("Plan" + (GrowthAttribute)(value - 1));
             var button = choices[skill ? 1 : 0][step];
             Caption(button).text = $"{(skill ? "SP" : "AP")} {label}{(spent ? " ✓" : "")}";
-            button.interactable = !spent;
+            button.interactable = !spent && Editable();
         }
 
         private static string SkillLabel(GrowthSkill skill) =>
@@ -186,6 +189,9 @@ namespace TaskForce.Rts
             button.targetGraphic = image;
             var label = Label(image.transform, "Label", 3, 0, width - 6);
             label.alignment = TextAnchor.MiddleCenter;
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = 10;
+            label.resizeTextMaxSize = 14;
             button.onClick.AddListener(() =>
             {
                 EventSystem.current?.SetSelectedGameObject(null);

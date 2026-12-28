@@ -29,6 +29,7 @@ namespace TaskForce.Rts
         private Button[] plans, traitButtons;
         private Button savePreset, loadPreset;
         private GrowthPlanPanel planPanel;
+        internal string GrowthPresetKey { get; set; } = SquadGrowthPreset.RosterKey;
         private WeatherDifficulty difficulty = WeatherDifficulty.Normal;
         private Button[] difficultyButtons;
         private Text difficultyStatus;
@@ -208,7 +209,7 @@ namespace TaskForce.Rts
             {
                 savePreset.GetComponentInChildren<Text>().text = UiText.Get("PlanSaveSquad");
                 loadPreset.GetComponentInChildren<Text>().text = UiText.Get("PlanLoadSquad");
-                if (planPanel.IsOpen) planPanel.Refresh(UiText.Role(planMember.RoleId, planMember.RoleLabel));
+                if (planPanel.IsOpen) planPanel.Refresh(PlanMemberName());
             }
             RefreshTraits();
             Refresh(lastFeedback);
@@ -227,19 +228,21 @@ namespace TaskForce.Rts
         {
             if ((uint)slot >= formation.Members.Count) return;
             planMember = formation.Members[slot];
-            planPanel.Open(planMember.Growth, UiText.Role(planMember.RoleId, planMember.RoleLabel), planMember.RoleId);
+            planPanel.Open(planMember.Growth, PlanMemberName(), planMember.RoleId);
         }
+
+        private string PlanMemberName() => SurvivalSettlementText.MemberName(planMember.RoleId, planMember.RoleLabel, planMember.Name);
 
         private void SavePreset()
         {
-            string presetFeedback = SquadGrowthPreset.Save(formation, settings, traitProfile) ? "PlanSquadSaved" : "PlanSavedDataUnavailable";
+            string presetFeedback = SquadGrowthPreset.Save(formation, settings, traitProfile, GrowthPresetKey) ? "PlanSquadSaved" : "PlanSavedDataUnavailable";
             Refresh();
             status.text = UiText.Get(presetFeedback);
         }
 
         private void LoadPreset()
         {
-            var loaded = SquadGrowthPreset.Load(settings, traitProfile);
+            var loaded = SquadGrowthPreset.Load(settings, traitProfile, GrowthPresetKey);
             if (loaded != null)
             {
                 formation = loaded;

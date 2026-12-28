@@ -749,3 +749,13 @@ GDD v0.86 §3·§4·§5 및 AGENTS v29. Map01 싱글 편성의 정원은 맵 설
 - Play Mode `Map01PlayerSaveTests|Map01DifficultyTests|Map01ClassBalanceRefreshTests|Map01SettlementTests|Map01ResumeTests`에서 직접 영향 15개 통과. 8인 저장·이어하기 테스트는 HUD가 다시 활성화된 프레임을 기다리도록 수정 후 재실행했다. 실제 편성, 잠긴 공병, 1/8인 출격, 8인 저장·이어하기의 대원 ID·이름·대장·선택 부대, 동일 웨이브와 결과 XP를 확인했다.
 - Windows x64 `Game/Builds/TFCORE10B/TaskForce.exe`. `-tfCore10B -tfFarmSeed 3112`, 1인 검증에는 `-tfRosterSolo` 추가. 실제 UI로 편성·출격·선택·저장·결과까지 실행해 전원 탈출 시 1명 210 XP, 8명 280 XP를 격리 프로필에서 확인했다. 웨이브 일정만 테스트 시간으로 앞당겼다.
 - RX 570 Direct3D 실행에서 960×720, 1280×720, 1920×1080, 2560×1440의 8인 편성과 HUD 패널이 화면 경계 안에 있음을 확인했다. 네 실행 모두 종료 코드 0. 캡처 PNG가 생성되지 않아 글꼴·텍스트 잘림과 실제 화면의 시각 검수 및 수동 입력은 미검증이다. 로그 `Game/Logs/TFCORE10B-verified-*.log` 및 `Game/Logs/TFCORE10B-Windows-verified-Solo.log`.
+
+## TF-CORE-10C Map01 8인 성장 프리셋 및 이어하기 검증
+
+GDD v0.86 §6.3 · AGENTS v29. TF-CORE-01C의 대원별 Lv1~20 AP/SP 계획, 자동 투자 기본 OFF, 병과 템플릿, 공격대 프리셋과 경기 중 편집을 재사용했다. 편성 계획에 대원 이름과 병과를 함께 표시해 같은 병과를 구분할 수 있게 했고, 전투 성장 창을 대원 선택 HUD 위로 옮겼다. 수동 투자는 버튼을 누르면 즉시 적용된다.
+
+자동 투자는 AP/SP 각각 낮은 레벨부터 처리한다. 궁극기 해금 조건이나 4단계 한도에 걸리면 해당 종류의 포인트를 보류한다. 이어하기에서 기존 포인트와 투자한 칸을 복원하고 보류 사유만 재계산한다. 복원 자체는 자동 투자를 실행하지 않으며 저장 포맷, 스킬 ID, 랭크·해금 조건은 유지한다.
+
+- Edit Mode `AutoGrowthTests|GrowthInvestmentTests|SquadFormationTests|MatchCheckpointStoreTests` 22/22. 한도·해금·수동 투자·중복 방지, 복원 시 투자 함수 미호출 및 기존 프리셋 형식을 확인했다.
+- Play Mode `Map01AutoGrowthTests|Map01GrowthTests|Map01PlayerSaveTests.EightMemberGrowthPlansRestoreSpentAndHeldStepsWithoutChargingAgain|Map01PlayerSaveTests.EightMemberRosterNamesLeaderAndSelectionGroupsSurviveContinue` 5/5. 실제 8인 편성에서 같은 병과 두 대원의 별도 계획을 저장했다. 이어하기 직후 이미 사용한 AP와 보류 중인 SP를 확인했고, 레벨 조건 충족 시 SP가 계획 순서대로 한 번씩 적용됐다.
+- Windows x64 `Game/Builds/TFCORE10C/TaskForce.exe`. `-batchmode -tfCore10C -tfFarmSeed 3112`로 960×720, 1920×1080, 2560×1440을 각각 실행했다. 8인 프리셋 저장·로드, 출격, 자동 전환, 레벨업, 즉시 수동 투자, 수동 저장 UI 및 성장 창의 화면 경계를 확인했다. 세 실행 종료 코드 0. 로그 `Game/Logs/TFCORE10C-Windows-*.log`. XP는 검증용으로 직접 부여했고, 이어하기는 Play Mode에서 확인했다. 수동 조작과 한·영 글자 잘림의 육안 확인은 미검증이다.
