@@ -11,6 +11,7 @@ namespace TaskForce.Rts
         private Renderer surface;
         private Material opaque;
         public int DisplayFloor => floor;
+        internal int? LogicalFloorTag => !transition && floor > 0 ? floor : null;
 
         internal int FloorAt(Vector3 point, float floorHeight) =>
             transition ? Mathf.Clamp(Mathf.RoundToInt(point.y / floorHeight) + 1, floor, floor + 1) : floor;
