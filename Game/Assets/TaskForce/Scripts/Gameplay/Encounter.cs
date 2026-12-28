@@ -227,7 +227,10 @@ namespace TaskForce.Rts
                 bar.width *= (float)(actor.CurrentHealth / actor.Maximum);
                 GUI.color = actor.IsMiniBoss ? new Color(1f, .74f, .18f) : actor.Enemy ? Color.red : Color.green;
                 GUI.DrawTexture(bar, Texture2D.whiteTexture);
-                if (actor.IsMiniBoss)
+                if (actor.Monster is MonsterDefinition monster)
+                    UiText.DrawMarker(new Rect(p.x - 60, Screen.height - p.y - 24, 165, 22),
+                        "MonsterMarker", UiText.Get(monster.LabelKey), monster.Grade);
+                else if (actor.IsMiniBoss)
                     GUI.Label(new Rect(p.x - 27, Screen.height - p.y - 23, 78, 22), "Mini-boss");
                 if (actor.ActionBlocked)
                 {
@@ -453,6 +456,14 @@ namespace TaskForce.Rts
             return TryResolveSpawnPoint(point, out var resolved) ? SpawnResolved(resolved) : null;
         }
 
+        internal Combatant SpawnMonster(Vector3 point, string definitionId)
+        {
+            if (!CoreMatch) return null;
+            var definition = MonsterCatalog.Live.Find(definitionId);
+            return definition?.CanSpawn == true && TryResolveSpawnPoint(point, out var resolved)
+                ? SpawnResolved(resolved, monster: definition) : null;
+        }
+
         internal static bool TryResolveSpawnPoint(Vector3 point, out Vector3 resolved)
         {
             resolved = default;
@@ -464,7 +475,7 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal Combatant SpawnResolved(Vector3 point, int miniBossHealth = 0)
+        internal Combatant SpawnResolved(Vector3 point, int miniBossHealth = 0, MonsterDefinition monster = null)
         {
             Combatant enemy;
             if (!pool.TryPop(out enemy))
@@ -476,15 +487,15 @@ namespace TaskForce.Rts
                 model.transform.SetParent(root.transform, false);
                 model.transform.localPosition = Vector3.up;
                 model.GetComponent<Renderer>().sharedMaterial = skin;
-                var agent = root.AddComponent<NavMeshAgent>();
-                agent.speed = Config.speed;
+                root.AddComponent<NavMeshAgent>();
                 enemy = root.AddComponent<Combatant>();
                 enemy.Defeated += OnEnemyDefeated;
                 Actors.Add(enemy);
             }
             enemy.transform.position = point;
             enemy.gameObject.SetActive(true);
-            enemy.Initialize(this, null, miniBossHealth);
+            enemy.Initialize(this, null, miniBossHealth, monster);
+            enemy.gameObject.name = monster?.Id ?? Config.infected.id;
             if (enemy.StealthDetectionRadius > 0) enemyDetectors.Add(enemy);
             return enemy;
         }
@@ -501,7 +512,7 @@ namespace TaskForce.Rts
                     experienceSharing.IsEligible(member.Alive, unit.transform.position, defeatPosition, unit.HasExtracted))
                     recipients.Add(unit.Progression);
             }
-            if (CoreMatch) experienceSharing.DistributeMatch(MatchCoreRules.Reward(enemy.MonsterGrade), recipients);
+            if (CoreMatch) experienceSharing.DistributeMatch(enemy.Monster?.Experience ?? MatchCoreRules.Reward(enemy.MonsterGrade), recipients);
             else experienceSharing.Distribute(Config.infected.experienceReward, recipients);
         }
 

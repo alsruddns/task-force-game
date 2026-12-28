@@ -41,9 +41,10 @@ namespace TaskForce.Rts
         internal static int Seconds(Injury injury) => Duration[(int)injury];
         internal static bool Ticks(Injury injury) => injury <= Injury.AdvancedBleeding;
 
-        internal static Injury? Roll(int grade, InjuryProfile profile, double chanceRoll, double weightRoll, float reduction)
+        internal static Injury? Roll(int grade, InjuryProfile profile, double chanceRoll, double weightRoll, float reduction,
+            double? gradeChance = null)
         {
-            double chance = Math.Clamp((profile?.overrideChance == true ? profile.chance : GradeChance[grade - 1]) - reduction, 0, 1);
+            double chance = Math.Clamp((profile?.overrideChance == true ? profile.chance : gradeChance ?? GradeChance[grade - 1]) - reduction, 0, 1);
             if (chance <= 0 || (chance < 1 && chanceRoll >= chance)) return null;
             float[] weights = profile?.weights?.Length == Count ? profile.weights : Weight;
             double total = 0;

@@ -24,8 +24,10 @@ namespace TaskForce.Rts
                 criticalMultiplier == 0 ? 2 : criticalMultiplier);
 
             internal double AffinityAgainst(Stats target) =>
-                DamageAffinity.Lookup(sizeAffinities, target.sizeTypeId) *
-                DamageAffinity.Lookup(defenseAffinities, target.defenseTypeId);
+                AffinityAgainst(target.sizeTypeId, target.defenseTypeId);
+
+            internal double AffinityAgainst(string sizeType, string defenseType) =>
+                DamageAffinity.Lookup(sizeAffinities, sizeType) * DamageAffinity.Lookup(defenseAffinities, defenseType);
             [Range(1, 4)] public int monsterGrade = 1;
             [Min(0)] public int experienceReward;
             [Min(0)] public float stealthDetectionRadius;

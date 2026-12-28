@@ -1,0 +1,75 @@
+using System;
+using System.Linq;
+using NUnit.Framework;
+
+namespace TaskForce.Rts.Tests
+{
+    public sealed class MonsterCatalogTests
+    {
+        [TestCase("infected-sprinter", 1, 150, 30, 40, 3.1f, 5, 0)]
+        [TestCase("infected-standard", 1, 200, 50, 60, 2.7f, 5, 0)]
+        [TestCase("infected-hulking", 1, 300, 40, 50, 2.7f, 5, 0)]
+        [TestCase("infected-dog", 1, 90, 20, 30, 4.2f, 0, 0)]
+        [TestCase("infected-boar", 1, 350, 45, 55, 3f, 10, 0)]
+        [TestCase("infected-enhanced", 2, 500, 70, 90, 2.8f, 15, 10)]
+        [TestCase("mutant-hound", 2, 350, 45, 65, 4.5f, 5, 5)]
+        [TestCase("infected-armored", 2, 800, 60, 80, 2f, 35, 15)]
+        [TestCase("infected-toxic", 2, 400, 55, 75, 2.7f, 10, 10)]
+        [TestCase("experiment-giant", 3, 1800, 110, 140, 2.3f, 35, 20)]
+        [TestCase("hunter", 3, 1200, 80, 110, 4f, 20, 15)]
+        [TestCase("carrier", 3, 1500, 90, 120, 2.5f, 25, 20)]
+        [TestCase("titan", 4, 7000, 150, 200, 2f, 70, 35)]
+        [TestCase("alpha-predator", 4, 4500, 140, 180, 3.8f, 40, 25)]
+        [TestCase("hive-mother", 4, 5500, 100, 150, 1.8f, 50, 30)]
+        public void GroundDefinitionMatchesApprovedTable(string id, int grade, int health, int minimum, int maximum,
+            float movement, int defense, int criticalDefense)
+        {
+            var definition = MonsterCatalog.Live.Find(id);
+            var attack = definition.Attack.Value;
+            Assert.That(definition.CanSpawn, Is.True);
+            Assert.That((definition.Grade, definition.Health, definition.MovementStat, definition.Defense.Value),
+                Is.EqualTo((grade, health, movement, defense)));
+            Assert.That((attack.Minimum, attack.Maximum), Is.EqualTo(((double)minimum, (double)maximum)));
+            Assert.That(definition.CriticalDefense.Value, Is.EqualTo(criticalDefense / 100f));
+            Assert.That(definition.AttackInterval, Is.EqualTo(new[] { 1.2f, 1.3f, 1.5f, 2f }[grade - 1]));
+            Assert.That(attack.Accuracy, Is.EqualTo(new[] { .80, .85, .90, .95 }[grade - 1]));
+            Assert.That(attack.CriticalChance, Is.EqualTo(new[] { .05, .10, .15, .20 }[grade - 1]));
+            Assert.That(attack.CriticalMultiplier, Is.EqualTo(2));
+            Assert.That(definition.Experience, Is.EqualTo(new[] { .5m, 4m, 12m, 30m }[grade - 1]));
+            Assert.That(definition.InjuryChance, Is.EqualTo(new[] { .10, .15, .20, .30 }[grade - 1]));
+        }
+
+        [Test]
+        public void AirDefinitionsKeepOnlyApprovedCombatIndependentValues()
+        {
+            var catalog = MonsterCatalog.Live;
+            Assert.That(catalog.Definitions.Count(), Is.EqualTo(19));
+            var air = catalog.Definitions.Where(v => v.Habitat == MonsterHabitat.Air).OrderBy(v => v.Grade).ToArray();
+            Assert.That(air.Select(v => v.Health), Is.EqualTo(new[] { 100, 400, 1200, 5000 }));
+            Assert.That(air.Select(v => v.MovementStat), Is.EqualTo(new[] { 4f, 4.5f, 3.5f, 3f }));
+            Assert.That(air.All(v => !v.CanSpawn && !v.Attack.HasValue && !v.Defense.HasValue), Is.True);
+            Assert.That(catalog.Find("infected-dog").SizeTypeId, Is.EqualTo(CombatTypeId.Small));
+            Assert.That(catalog.Find("infected-armored").DefenseTypeId, Is.EqualTo(CombatTypeId.HeavyArmor));
+            Assert.That(catalog.Find("infected-toxic").SizeTypeId, Is.Null);
+            Assert.That(catalog.Find("missing"), Is.Null);
+        }
+
+        [Test]
+        public void AdditionalGradesDoNotDependOnLegacyArraysAndInvalidDefinitionsFail()
+        {
+            var grade = new MonsterCatalogAsset.Grade { level = 5, attackInterval = 2,
+                accuracyPercent = 90, criticalDamagePercent = 200, injuryPercent = 35, xpHundredths = 3100 };
+            var entry = new MonsterCatalogAsset.Entry { id = "future-fixture", grade = 5,
+                health = 100, movementStat = 3, attackMin = 20, attackMax = 30 };
+            var catalog = new MonsterCatalog(new[] { grade }, new[] { entry });
+            var monster = catalog.Find("future-fixture");
+            Assert.That(monster.Experience, Is.EqualTo(31m));
+            Assert.That(InjuryRules.Roll(5, null, .34, 0, 0, monster.InjuryChance), Is.EqualTo(Injury.Infection));
+            Assert.That(InjuryRules.Roll(5, null, .35, 0, 0, monster.InjuryChance), Is.Null);
+            Assert.Throws<InvalidOperationException>(() => new MonsterCatalog(new[] { grade, grade }, new[] { entry }));
+            Assert.Throws<InvalidOperationException>(() => new MonsterCatalog(new[] { grade }, new[] { entry, entry }));
+            entry.grade = 6;
+            Assert.Throws<InvalidOperationException>(() => new MonsterCatalog(new[] { grade }, new[] { entry }));
+        }
+    }
+}

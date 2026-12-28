@@ -520,3 +520,17 @@ GDD v0.74 §8.5 및 AGENTS v27. 05B의 기상 시드·가중치·10분 발동 �
 Edit Mode `RegionalWeatherTests|WeatherCycleTests|CombatDamageTests` 18/18. Play Mode `Map01RegionalWeatherTests|Map01WeatherTests|Map01WorldClockTests|ItemPlacementCancellationRecoveryAndDestructionPreserveResources` 5/5. 몬스터 접촉 피해 검증을 보강한 `Map01RegionalWeatherTests` 선별 재실행 2/2. 최초 및 정규 사전경보, 180초 경계, 지역·지도 경계, 시드 복원, 토네이도 피해 중첩 방지, 아군·몬스터 접촉과 쉴드·HP, 지진 설치물 파괴와 점유 해제, 일시정지를 검증했다.
 
 Windows x64 `Game/Builds/TFCORE05C/TaskForce.exe`를 `-batchmode -nographics -tfCore05C -tfFarmSeed 3103 -logFile TFCORE05C-Windows.log`로 실행했다. 기본 분대 출격, 설치물 배치, 경보, 일시정지, 지진의 설치 해제, 움직이는 토네이도 네 개의 미니맵 표시와 종료 제거를 확인했다. 종료 코드 0. 기록은 `Game/Logs/TFCORE05C-*`에 있다. 수동 재현은 새 빌드에서 기본 분대로 출격하고 토네이도나 지진이 예고되면 좌상단 미니맵의 경계 및 이동 표식을 확인한다. Windows 잠금 상태로 키보드·마우스 조작과 실제 렌더·한글 화면 배치는 미검수다.
+
+## TF-CORE-06A 몬스터 카탈로그와 인스턴스 생성
+
+GDD v0.77 §7.1·§7.1.1, AGENTS v27. Unity `MonsterCatalog.asset`의 독립 개체 정의와 등급 행을 읽어 Map01의 지정 ID 생성에 연결했다. 지상 15종의 HP, 가상 공격 최소·최대, 이동 스탯, 일반방어, 치명타방어와 등급별 공격 간격·명중·치명타·XP·피격상태 확률을 실제 전투에서 사용한다. 공격거리는 Map01에 이미 작성된 근접 거리 설정을 이 경로의 월드 단위 기본값으로 사용한다.
+
+개체 ID, 등급, 크기, 방어 유형 및 지상·공중을 독립 필드로 관리한다. 기존 승인 예시의 다섯 지상 개체에 크기·방어 ID를 기록했고, 나머지 분류는 미정으로 둔다. 유형 배율은 기존 상성 조회를 사용하며 미지정 배율은 1.0이다. 개체 ID와 등급을 한·영 전장 표식과 처치 XP 메타데이터에서 읽는다.
+
+지정 생성은 기존 풀과 처치 이벤트를 사용한다. 재사용할 때 새 정의에 맞춰 HP·방어·공격·이동을 초기화하고 표적·둔화·쉴드 등 이전 생애 상태를 정리한다. 환경 사망도 기존 처치 XP·중복 방지 경로를 탄다. LV5 추가는 확장 테스트 데이터로 검증했다.
+
+공중 4종은 승인된 HP·이동·등급을 자산에 등록했고, 공중 전투 수치와 행동 확정 후 활성화할 수 있다. 장갑 감염체의 쉴드 수치, 독성 감염체의 특수 감염 및 나머지 개체 고유 능력, 정규 웨이브의 종류별 구성은 후속이다. GDD v0.77의 병과 재검토 사항은 문서에 동기화했다.
+
+Edit Mode `MonsterCatalogTests|CombatDamageTests|InjuryRulesTests` 47/47. Play Mode `Map01MonsterCatalogTests|Map01CombatDamageTests|Map01CoreTests|SuppressionRequiresHitPreservesStrongestAndExpiresOrClearsOnPooling|TornadoContactUsesShieldThenHpAndStopsOutside` 6/6. 승인 표 대조, LV5 데이터 추가, 잘못된 ID·등급 참조 거부, 지상 15종 실제 스폰, 공중 4종 보류, 재사용, LV4 피격 상태, 환경 사망 XP와 중복 방지를 확인했다.
+
+Windows x64 `Game/Builds/TFCORE06A/TaskForce.exe`를 `-batchmode -nographics -tfCore06A -tfFarmSeed 3103 -logFile TFCORE06A-Windows.log`로 자동 실행했다. 기본 분대에서 출격한 뒤 지상 15종(LV1~4), 같은 풀 객체의 초기화, 공중 4종 비활성, 기존 스폰 복귀, 단독 대원 LV2·잔여 XP44.5를 확인했다. 종료 코드 0. 기록은 `Game/Logs/TFCORE06A-*`에 있다. 이번 정의 카탈로그의 ID별 생성은 위 자동 검증 경로에서 재현한다. Windows 잠금 상태로 직접 조작과 실제 한글 표식의 글리프·배치는 미검수다.

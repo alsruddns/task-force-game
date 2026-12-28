@@ -41,7 +41,7 @@ namespace TaskForce.Rts
             if (fraction < suppression && now < suppressionUntil) return;
             suppression = fraction;
             suppressionUntil = now + ClassSkills.SuppressionDuration(MonsterGrade);
-            agent.speed = encounter.Config.speed * (1 - fraction);
+            agent.speed = EnemySpeed * (1 - fraction);
         }
 
         private void AdvanceSuppression(double now)
@@ -51,7 +51,7 @@ namespace TaskForce.Rts
 
         private void ClearSuppression()
         {
-            if (suppression > 0) agent.speed = encounter.Config.speed;
+            if (suppression > 0) agent.speed = EnemySpeed;
             suppression = 0;
             suppressionUntil = 0;
         }

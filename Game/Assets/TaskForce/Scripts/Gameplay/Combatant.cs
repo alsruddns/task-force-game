@@ -10,7 +10,7 @@ namespace TaskForce.Rts
         public int Maximum => roleStats.HasValue
             ? VitalMaximum(roleStats.Value.Health, GrowthAttribute.Health,
                 externalHealth + (int)(Buff(ItemEffect.HealthUp) + Passive(ItemEffect.VitalModule)), 1)
-            : miniBossHealth > 0 ? miniBossHealth : stats.health;
+            : miniBossHealth > 0 ? miniBossHealth : Monster?.Health ?? stats.health;
         public int MaximumEnergy => roleStats.HasValue
             ? VitalMaximum(roleStats.Value.Energy, GrowthAttribute.Energy,
                 externalEnergy + (int)Passive(ItemEffect.VitalModule), 0) : 0;
@@ -34,16 +34,18 @@ namespace TaskForce.Rts
 
         public double Shield => shield.Current;
         public double MaximumShield => shield.Maximum;
-        internal string SizeTypeId => stats.sizeTypeId;
-        internal string DefenseTypeId => stats.defenseTypeId;
+        internal MonsterDefinition Monster { get; private set; }
+        internal string SizeTypeId => Monster == null ? stats.sizeTypeId : Monster.SizeTypeId;
+        internal string DefenseTypeId => Monster == null ? stats.defenseTypeId : Monster.DefenseTypeId;
+        private float EnemySpeed => Monster?.Speed ?? encounter.Config.speed;
         private CombatArmor armor;
         private CombatShield shield;
 
         private ItemDefinition EquippedArmor => squadMember?.Inventory?.At(UnitInventory.ArmorSlot)?.Definition;
         internal double Defense => roleStats.HasValue
             ? GrowthInvestment.BaseDefense + AttributeRank(GrowthAttribute.Defense) * GrowthInvestment.DefensePerRank +
-                (EquippedArmor?.Armor.Defense ?? 0) + Mathf.Max(Buff(ItemEffect.Guard), ActiveLeaderAura.Defense) : armor?.defense ?? 0;
-        internal float CriticalDefense => roleStats.HasValue ? EquippedArmor?.Armor.CriticalDefense ?? 0 : armor?.criticalDefense ?? 0;
+                (EquippedArmor?.Armor.Defense ?? 0) + Mathf.Max(Buff(ItemEffect.Guard), ActiveLeaderAura.Defense) : Monster?.Defense ?? armor?.defense ?? 0;
+        internal float CriticalDefense => roleStats.HasValue ? EquippedArmor?.Armor.CriticalDefense ?? 0 : Monster?.CriticalDefense ?? armor?.criticalDefense ?? 0;
         private float FixedAreaReduction => roleStats.HasValue
             ? EquippedArmor?.Armor.FixedAreaReduction ?? 0 : armor?.fixedAreaReduction ?? 0;
 
@@ -56,7 +58,7 @@ namespace TaskForce.Rts
         {
             get
             {
-                var attack = stats.Attack;
+                var attack = Monster?.Attack ?? stats.Attack;
                 var weapon = PrimaryItem?.Definition.Weapon;
                 var training = roleStats.HasValue ? MarksmanshipBonuses : default;
                 var aura = ActiveLeaderAura;
@@ -91,7 +93,7 @@ namespace TaskForce.Rts
             HasInjury(Injury.Concussion) ? InjuryRules.ConcussionVisionMeters : Mathf.Max(0, baseline + ActiveLeaderAura.Sight);
         private float AccuracyPenalty => (HasInjury(Injury.ArmFracture) ? InjuryRules.ArmAccuracyPenalty : 0) +
             (HasInjury(Injury.Concussion) ? InjuryRules.ConcussionAccuracyPenalty : 0);
-        internal float AttackInterval => Mathf.Max(.1f, ((PrimaryItem?.Definition.Weapon?.Interval ?? stats.interval) -
+        internal float AttackInterval => Mathf.Max(.1f, ((PrimaryItem?.Definition.Weapon?.Interval ?? Monster?.AttackInterval ?? stats.interval) -
             stimulant.IntervalReduction) * (HasInjury(Injury.ArmFracture) ? InjuryRules.ArmInterval : 1));
 
         private bool CanInvest => Alive && progression != null &&
@@ -133,7 +135,7 @@ namespace TaskForce.Rts
         }
         public double CurrentHealth => health;
         public double Energy { get; private set; }
-        internal int MonsterGrade => stats.monsterGrade;
+        internal int MonsterGrade => Monster?.Grade ?? stats.monsterGrade;
         private MatchCoreRules.RoleStats? roleStats;
         private double health;
         public bool IsMiniBoss => miniBossHealth > 0;
@@ -156,7 +158,7 @@ namespace TaskForce.Rts
                     : range.Resolve(hasRiflemanRange, IsProne, stats.range);
                 return Mathf.Max(0, baseline + ((MountedPart(PartClass.Optic)?.Range ?? 0) -
                     (HasInjury(Injury.ArmFracture) ? InjuryRules.ArmRangePenaltyMeters : 0)) /
-                    (roleStats.HasValue ? 1 : PrototypeAttackMetersPerUnit));
+                    (roleStats.HasValue || Monster != null ? 1 : PrototypeAttackMetersPerUnit));
             }
         }
         private bool hasRiflemanRange;
@@ -183,14 +185,16 @@ namespace TaskForce.Rts
         private int generation, targetGeneration;
         private int obstacles;
 
-        internal void Initialize(Encounter owner, UnitNavigation movement, int bossHealth = 0)
+        internal void Initialize(Encounter owner, UnitNavigation movement, int bossHealth = 0, MonsterDefinition monster = null)
         {
             encounter = owner;
             obstacles = LayerMask.GetMask("Obstacle");
             navigation = movement;
             agent = GetComponent<NavMeshAgent>();
             stats = Enemy ? owner.Config.infected : owner.Config.soldier;
-            StealthDetectionRadius = Enemy ? stats.stealthDetectionRadius : 0;
+            Monster = Enemy ? monster : null;
+            StealthDetectionRadius = Enemy && Monster == null ? stats.stealthDetectionRadius : 0;
+            if (Enemy) agent.speed = EnemySpeed;
             squadMember = Enemy ? null : GetComponent<SquadUnit>();
             roleStats = !Enemy && owner.CoreMatch ? MatchCoreRules.ForRole(squadMember.DeploymentMember?.RoleId) : null;
             progression = roleStats.HasValue ? squadMember.Progression : null;
@@ -224,7 +228,7 @@ namespace TaskForce.Rts
             miniBossHealth = Enemy ? bossHealth : 0;
             health = Maximum;
             Energy = MaximumEnergy;
-            armor = roleStats.HasValue ? null : stats.armor;
+            armor = roleStats.HasValue || Monster != null ? null : stats.armor;
             shield.Reset(roleStats.HasValue ? TrainedShieldCapacity : armor?.shield ?? 0);
             if (roleStats.HasValue && squadMember.Inventory != null)
             {
@@ -309,8 +313,9 @@ namespace TaskForce.Rts
             double now = Time.timeAsDouble;
             if (!TrySpendBasicAttackRound(malfunctionRoll, now)) return default;
             if (!Enemy && ClassRole == ClassSkills.Scout) lastReconAttack = Time.timeAsDouble;
-            var result = target.ReceiveAttack(AttackProfile, stats.AffinityAgainst(target.stats), hitRoll, damageRoll,
-                criticalRoll, statusRoll, Enemy && !target.Enemy, stats.monsterGrade, stats.injuries, injuryDraw);
+            double affinity = Monster == null ? stats.AffinityAgainst(target.SizeTypeId, target.DefenseTypeId) : 1;
+            var result = target.ReceiveAttack(AttackProfile, affinity, hitRoll, damageRoll, criticalRoll, statusRoll,
+                Enemy && !target.Enemy, MonsterGrade, Monster == null ? stats.injuries : null, injuryDraw, Monster?.InjuryChance);
             ApplyRoleHitTraits(target, result, now);
             if (result.Hit && target.Enemy && target.Alive && EligibleForSupport)
             {
@@ -323,7 +328,7 @@ namespace TaskForce.Rts
 
         internal DamageResult ReceiveAttack(AttackProfile attack, double affinity, double hitRoll, double damageRoll,
             double criticalRoll, double statusRoll, bool carriesInfection = false, int monsterGrade = 1,
-            InjuryProfile injuryProfile = null, double injuryDraw = 0)
+            InjuryProfile injuryProfile = null, double injuryDraw = 0, double? gradeChance = null)
         {
             if (!Alive) return default;
             var result = CombatDamage.Attack(attack, hitRoll, damageRoll, criticalRoll, affinity,
@@ -333,7 +338,7 @@ namespace TaskForce.Rts
             {
                 if (UsesInjuries)
                 {
-                    var injury = InjuryRules.Roll(monsterGrade, injuryProfile, statusRoll, injuryDraw, StatusReduction);
+                    var injury = InjuryRules.Roll(monsterGrade, injuryProfile, statusRoll, injuryDraw, StatusReduction, gradeChance);
                     double now = Time.timeAsDouble;
                     if (injury.HasValue && injuries.CanApply(injury.Value) &&
                         traits?.TrySpend(CommonTrait.SurvivalInstinct, now) != true && injuries.Apply(injury.Value, now))
