@@ -1,0 +1,98 @@
+{
+  "Claire": {
+    "Day": {
+      "rect_xyxy": [
+        730,
+        200,
+        1180,
+        980
+      ],
+      "mean_absolute_channel_difference": 0.872,
+      "pixels_any_channel_delta_gt_4": 31155,
+      "total_pixels": 351000
+    },
+    "Night": {
+      "rect_xyxy": [
+        730,
+        200,
+        1180,
+        980
+      ],
+      "mean_absolute_channel_difference": 0.743,
+      "pixels_any_channel_delta_gt_4": 30215,
+      "total_pixels": 351000
+    }
+  },
+  "Raven": {
+    "Day": {
+      "rect_xyxy": [
+        730,
+        200,
+        1180,
+        980
+      ],
+      "mean_absolute_channel_difference": 0.975,
+      "pixels_any_channel_delta_gt_4": 41598,
+      "total_pixels": 351000
+    },
+    "Night": {
+      "rect_xyxy": [
+        730,
+        200,
+        1180,
+        980
+      ],
+      "mean_absolute_channel_difference": 0.82,
+      "pixels_any_channel_delta_gt_4": 41309,
+      "total_pixels": 351000
+    }
+  },
+  "RTS_Claire": {
+    "Day": {
+      "rect_xyxy": [
+        974,
+        549,
+        1009,
+        601
+      ],
+      "mean_absolute_channel_difference": 0.94,
+      "pixels_any_channel_delta_gt_4": 164,
+      "total_pixels": 1820
+    },
+    "Night": {
+      "rect_xyxy": [
+        974,
+        549,
+        1009,
+        601
+      ],
+      "mean_absolute_channel_difference": 0.653,
+      "pixels_any_channel_delta_gt_4": 134,
+      "total_pixels": 1820
+    }
+  },
+  "RTS_Raven": {
+    "Day": {
+      "rect_xyxy": [
+        1183,
+        575,
+        1217,
+        625
+      ],
+      "mean_absolute_channel_difference": 1.07,
+      "pixels_any_channel_delta_gt_4": 187,
+      "total_pixels": 1700
+    },
+    "Night": {
+      "rect_xyxy": [
+        1183,
+        575,
+        1217,
+        625
+      ],
+      "mean_absolute_channel_difference": 0.74,
+      "pixels_any_channel_delta_gt_4": 183,
+      "total_pixels": 1700
+    }
+  }
+}

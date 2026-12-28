@@ -1,0 +1,37 @@
+{
+    "actors": [
+        {
+            "actor": "Claire26",
+            "bones": 53,
+            "nearTriangles": 21665,
+            "farTriangles": 10950,
+            "visibleSkins": 3,
+            "nearSubmeshes": 32,
+            "farSubmeshes": 32,
+            "materialsBefore": 27,
+            "materialsAfter": 27,
+            "changedSlots": 4,
+            "textureBytesBefore": 35045820,
+            "textureBytesAfter": 39242892
+        },
+        {
+            "actor": "Raven35",
+            "bones": 53,
+            "nearTriangles": 20151,
+            "farTriangles": 9673,
+            "visibleSkins": 2,
+            "nearSubmeshes": 26,
+            "farSubmeshes": 26,
+            "materialsBefore": 26,
+            "materialsAfter": 26,
+            "changedSlots": 6,
+            "textureBytesBefore": 29795612,
+            "textureBytesAfter": 33992684
+        }
+    ],
+    "environmentRenderers": 44,
+    "environmentTriangles": 72483,
+    "newMaterials": 8,
+    "newTextures": 6,
+    "newTextureBytes": 8394144
+}
