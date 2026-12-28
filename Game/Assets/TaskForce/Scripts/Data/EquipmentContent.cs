@@ -88,6 +88,8 @@ namespace TaskForce.Rts
             ItemDefinition.Passive("gear.vitals", "ItemVitalModule", 3, ItemEffect.VitalModule, 50)
         };
 
+        internal static IEnumerable<ItemDefinition> Definitions => Supplies.Concat(Parts).Concat(Passives);
+
         internal static ItemDefinition Find(string id) =>
             Array.Find(Supplies, item => item.Id == id) ?? Array.Find(Parts, item => item.Id == id) ??
             Array.Find(Passives, item => item.Id == id);

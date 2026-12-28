@@ -158,9 +158,13 @@ namespace TaskForce.Rts
                 settings.infection, FloorRules, coreMatch: IsMapPreview, map: mapPreview,
                 enableRoaming: settings.enableRoaming, enableEvacuation: settings.enableEvacuation,
                 profile: account, isolatedSettlement: isolated, difficulty: difficulty);
+            if (HasMapSettlement) ActiveEncounter.AttachEncyclopedia(account, settings.supplies);
             return true;
         }
 
+        internal (SupplySettings Supplies, CombatArmor Armor) EncyclopediaEquipment =>
+            (settings.supplies, settings.combat.coreStartingArmor);
+        internal FarmPolicy EncyclopediaFarm => mapPreview?.farming;
         internal Encounter ActiveEncounter { get; private set; }
         internal WaveSettings WaveDemoSettings => settings.waveDemo;
 

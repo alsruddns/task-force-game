@@ -844,3 +844,13 @@ Windows x64 `Game/Builds/TFCORE12A/TaskForce.exe`. 숨김 실행, BelowNormal, `
 - Play Mode 7/7. `Map01PassageTests`에서 같은 위치로 Shift+우클릭한 4명이 서로 다른 목적지를 받아 실제 경사로와 통로를 걸어 2층에 도달했다. 맵 바깥 예약 거부 후 기존 예약이 유지됐다. `Map01FloorTests.GroundOrdersTraverseBothRampsAndTheConnectingPassage`, `Map01MovementPickupTests`의 첫 프레임 속도·우클릭 습득·취소 3건, `Map01ResumeTests`의 이동 뒤 치료와 사라진 보급품 취소 2건을 함께 확인했다.
 - Windows x64 `Game/Builds/TFCORE12C/TaskForce.exe`. 숨김 BelowNormal, `-batchmode -nographics -job-worker-count 2 -tfCore12C -tfFarmSeed 3112`로 8인, `-tfPassageSolo` 추가로 1인. 실제 Map01 편성·선택과 월드 우클릭 경로로 전진기지 출입구까지 보행, 예약·범위 밖 명령 거부·정지를 검증했다. 지역–구조선 35/35, 직선 교량 5/5를 baked NavMesh로 확인했다. 로그 `Game/Logs/TFCORE12C-Windows-{Solo,Eight}.log`.
 - 별관 1~3층 교차는 복층 검증 씬에서 확인했다. 일반 Map01의 1·8인 출입구 검증과 별개이며, 수동 입력, 실제 화면의 가독성, 혼잡·대규모 부하와 50분 연속 플레이는 미검증이다.
+## TF-CORE-13A Map01 도감
+
+GDD v0.86 §4·§10.5, AGENTS.md v29. 출격 전 편성 화면과 전장 **≡ 메뉴 → 도감**에서 아이템·몬스터·병과·특성·스킨을 페이지로 열람한다. 아이템은 기본 지급 또는 실제 인벤토리 획득, 몬스터는 기존 분대 공유 시야 발견을 기록한다. 미발견 항목은 이름과 상세를 `?`로 가리며, 미배치 공중 콘텐츠는 준비 중으로 구분한다. 이미 발견한 아이템은 현재 분대 보유 여부를 따로 표시한다. 도감 발견은 계정별 별도 버전 데이터에 남고 기존 프로필 XP, 해금 상태, 경기 저장이나 보상에는 영향이 없다.
+
+등록 데이터에서 병과 능력치·배정 스킬, 특성 효과·해금 XP/헬 조건, 몬스터 등급·기본 수치, 아이템 종류·효과·기본 지급/보급 및 등장 시각을 표시한다. 미구현 스킬은 준비 중으로 표시한다. 스킨은 등록·보유·해금 기능과 실제 외형이 준비 중이다. 확정되지 않은 스킨 해금값, 몬스터 고유 효과, 기타 상태·날씨의 별도 항목과 신규 보상은 이번 범위에 포함되지 않는다.
+
+- Edit Mode `EncyclopediaKnowledgeTests|SurvivalSettlementTests` 11/11. 발견 기록 재열기, 이전 프로필과 XP 유지, 상위 버전 원본 보호, EN/KO 문자열.
+- Play Mode `Map01EncyclopediaTests|Map01DisplayOptionsTests|Map01PlayerSaveTests.PauseSavesAndReturnsToFormationThenRestoresTheSameRun` 3/3. 편성·일시정지에서 도감에 진입, 실제 보급품 획득·분대 시야 발견, 페이지 이동·스킨 준비 상태, 기존 메뉴·이어하기와 월드 입력 차단 확인.
+- Windows x64 `Game/Builds/TFCORE13A/TaskForce.exe`. 숨김 BelowNormal, `-batchmode -nographics -job-worker-count 2 -tfCore13A -tfFarmSeed 3112`로 8인, `-tfGuideSolo` 추가로 1인. 실제 두 메뉴, 발견 전후 항목, 960×720·QHD에 대한 패널 경계 및 입력 차단을 확인했다. 두 실행 종료 코드 0. 로그 `Game/Logs/TFCORE13A-Windows-{Solo,Eight}.log`.
+- 실제 화면 렌더링·한글 글립과 수동 입력, 전체 50분 경기 및 대규모 부하는 미검증이다.

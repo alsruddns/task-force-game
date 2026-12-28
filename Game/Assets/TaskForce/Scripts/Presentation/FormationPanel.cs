@@ -73,7 +73,7 @@ namespace TaskForce.Rts
             card.color = new Color(.065f, .10f, .12f);
 
             var body = card.transform;
-            title = Label(body, "", 24, 24, command.HasMapSettlement ? 342 : 390, 38, 27);
+            title = Label(body, "", 24, 24, command.HasMapSettlement ? 232 : 390, 38, 27);
             capacity = Label(body, "", 24, 63, 520, 22, 15);
             language = ActionButton(body, "Formation Language Button", 426, 26, 130, () =>
             {

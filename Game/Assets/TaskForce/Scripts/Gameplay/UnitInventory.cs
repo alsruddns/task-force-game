@@ -52,6 +52,14 @@ namespace TaskForce.Rts
         internal ItemInstance At(int slot) => (uint)slot < slots.Length && slots[slot].Count > 0 ? slots[slot][0] : null;
         internal int Quantity(int slot) => (uint)slot < slots.Length ? slots[slot].Count : 0;
 
+        internal IEnumerable<string> EncyclopediaItemIds()
+        {
+            foreach (var slot in slots)
+                foreach (var item in slot)
+                    foreach (var id in item.EncyclopediaItemIds())
+                        yield return id;
+        }
+
         internal int Count(string itemId)
         {
             int count = 0;

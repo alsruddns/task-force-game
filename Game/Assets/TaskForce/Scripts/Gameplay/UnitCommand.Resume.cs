@@ -50,6 +50,7 @@ namespace TaskForce.Rts
                 if (status != CheckpointStatus.Ok) return status;
                 TeamName = saved.squad.teamName;
                 ActiveEncounter = staged;
+                staged.AttachEncyclopedia(profile, settings.supplies);
                 encounterStarted = true;
                 deploymentFrame = Time.frameCount;
                 GetComponent<FormationPanel>()?.CloseDeploymentPanel();

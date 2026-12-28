@@ -218,7 +218,11 @@ namespace TaskForce.Rts
             spottedEnemies.Clear();
             foreach (var actor in Actors)
                 if (IsSpotted(actor))
+                {
                     spottedEnemies.Add(actor);
+                    if (actor.Monster != null) encyclopedia?.DiscoverMonster(actor.Monster.Id);
+                }
+            encyclopedia?.Flush();
         }
         internal readonly List<Combatant> Actors = new();
         private readonly Stack<Combatant> pool = new();

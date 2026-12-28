@@ -247,10 +247,16 @@ namespace TaskForce.Rts
             if (roleStats.HasValue && squadMember.Inventory != null)
             {
                 squadMember.Inventory.EquipmentChanged += RefreshEquipment;
-                squadMember.Inventory.Changed += RefreshInventoryWalkSpeed;
+                squadMember.Inventory.Changed += OnSquadInventoryChanged;
             }
             nextHit = nextPath = Requests = 0;
             SetOrder(Enemy ? Order.Hunt : Order.Stop);
+        }
+
+        private void OnSquadInventoryChanged()
+        {
+            RefreshInventoryWalkSpeed();
+            encounter.ObserveEncyclopediaInventory(squadMember.Inventory);
         }
 
         internal bool ToggleProne()
@@ -416,7 +422,7 @@ namespace TaskForce.Rts
             if (squadMember != null && squadMember.Inventory != null)
             {
                 squadMember.Inventory.EquipmentChanged -= RefreshEquipment;
-                squadMember.Inventory.Changed -= RefreshInventoryWalkSpeed;
+                squadMember.Inventory.Changed -= OnSquadInventoryChanged;
             }
         }
 

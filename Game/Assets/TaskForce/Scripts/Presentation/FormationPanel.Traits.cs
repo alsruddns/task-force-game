@@ -99,13 +99,7 @@ namespace TaskForce.Rts
                 traitEquips[i].name = "Equip " + definition.Id;
                 bool unlocked = traitProfile.IsUnlocked(definition.Trait);
                 bool equipped = traitMember.TraitAt(0) == definition.Trait || traitMember.TraitAt(1) == definition.Trait;
-                string info = definition.Trait switch
-                {
-                    CommonTrait.FocusRecharge => UiText.Get(definition.LabelKey + "Info", CommonTraits.FocusDefeatRechargeReductionSeconds),
-                    CommonTrait.RadioSupportEnergy => UiText.Get(definition.LabelKey + "Info", CommonTraits.RadioSupportRecovery),
-                    _ => UiText.Get(definition.LabelKey + "Info")
-                };
-                traitDescriptions[i].text = UiText.Get(definition.LabelKey) + "\n" + info;
+                traitDescriptions[i].text = UiText.Get(definition.LabelKey) + "\n" + TraitDescription(definition);
                 traitPurchases[i].interactable = !definition.RequiresHellClear && !unlocked && traitProfile.CanSave &&
                     traitProfile.Experience >= definition.UnlockExperience;
                 traitPurchases[i].GetComponentInChildren<Text>().text = unlocked ? UiText.Get("TraitUnlocked") :

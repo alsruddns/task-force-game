@@ -159,6 +159,15 @@ namespace TaskForce.Rts
         internal double ShieldRemaining { get; set; }
         private readonly ItemInstance[] parts = new ItemInstance[4];
 
+        internal IEnumerable<string> EncyclopediaItemIds()
+        {
+            yield return Definition.Id;
+            foreach (var part in parts)
+                if (part != null) yield return part.Definition.Id;
+            if (contents != null)
+                foreach (var item in contents) yield return item.Definition.Id;
+        }
+
         internal ItemInstance Attached(PartClass part) => parts[(int)part];
         internal ItemInstance ExchangePart(PartClass part, ItemInstance item)
         {
