@@ -1,0 +1,19 @@
+{
+    "creatures": [
+        {
+            "name": "Carrier39",
+            "bones": 16,
+            "sourceParts": 14,
+            "nearTriangles": 16936,
+            "farTriangles": 8161,
+            "skinRenderers": 1,
+            "materials": 4,
+            "expectedHeight": 4.21999979019165,
+            "bindError": 0.0,
+            "skinError": 0.000002387164158790256
+        }
+    ],
+    "staticRenderers": 44,
+    "staticTriangles": 67775,
+    "actors": 12
+}

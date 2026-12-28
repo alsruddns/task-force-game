@@ -1,0 +1,6 @@
+Ethan26 posed renderer AABB height=1.909m AABB width=0.984m
+Carrier39 posed renderer AABB height=4.800m AABB width=4.979m
+Hive_Mother_Sculpt posed renderer AABB height=5.530m AABB width=8.558m
+Max sampled vertex displacement 0.32618m
+80 frames at 20 fps, 2s walk loop, diagnostic root pace .62m/s; sampled ankle stance max 0.00015m mean 0.00005m; samples 80; posed full mesh minimum height 0.0196m
+Radeon RX 570 Series

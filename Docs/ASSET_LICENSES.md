@@ -176,3 +176,7 @@ All added visual architecture, furniture, railings, stair geometry, and procedur
 ### TF-ART-38 — Map01 district composition
 
 Reuses prior original ART30 clinic, ART31 harbor, ART37 annex meshes and existing ART36 material/grade assets; old assets retain their recorded provenance. All additional low-poly scenic buildings, trees, ribbons and procedural landscape macro image are original Task Force art. No external acquisition or license changes.
+
+### TF-ART-39 — Carrier original fantasy creature
+
+New original Blender mesh, rig, ordinary locomotion, procedural albedo/normal/metallic-smoothness textures and source script. Reuses existing project original art helper code from ART16 and presentation pipeline only. No external creature base, texture, motion, model weights or additional license; earlier ART36 environment provenance unchanged.

@@ -172,6 +172,55 @@ namespace TaskForce.Art.CompareBodies
             Check(r.staticRenderers==44&&r.staticTriangles==62800&&r.actors==11,"creature preview scene structure changed");
             EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();File.WriteAllText(Report+"/unity_metrics.json",JsonUtility.ToJson(r,true));Debug.Log("TFART16_BUILD_PASS "+JsonUtility.ToJson(r));
         }
+        [MenuItem("Task Force/Art/Build TF-ART-39 original Carrier")]
+        public static void BuildCreature39()
+        {
+            Root="Assets/TaskForce/Art/TFART39";Report="../Docs/Art/TFART39";SceneName="TFART39_Preview";claire=false;stats.Clear();
+            var scene=EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART36/TFART36_Preview.unity",OpenSceneMode.Single);
+            EditorSceneManager.SaveScene(scene,Root+"/"+SceneName+".unity",true);scene=EditorSceneManager.OpenScene(Root+"/"+SceneName+".unity",OpenSceneMode.Single);
+            Directory.CreateDirectory(Root+"/Materials");Directory.CreateDirectory(Root+"/Meshes");AssetDatabase.Refresh();foreach(var guid in AssetDatabase.FindAssets("t:Mesh",new[]{Root+"/Meshes"}))AssetDatabase.DeleteAsset(AssetDatabase.GUIDToAssetPath(guid));
+            var palette=new Dictionary<string,Material>();
+            foreach(string name in new[]{"Carrier39_Hide","Carrier39_Mantle","Carrier39_Fold","Carrier39_Eye"})
+            {
+                var path=Root+"/Materials/"+name+".mat";var mat=AssetDatabase.LoadAssetAtPath<Material>(path);if(mat==null){mat=new Material(Shader.Find("Universal Render Pipeline/Lit"));AssetDatabase.CreateAsset(mat,path);}
+                foreach(var (suffix,normal,linear) in new[]{("Albedo",false,false),("Normal",true,true),("Mask",false,true)})
+                {
+                    var texPath=Root+"/Textures/"+name+"_"+suffix+".png";var imp=(TextureImporter)AssetImporter.GetAtPath(texPath);Check(imp!=null,"Carrier map missing "+texPath);
+                    imp.textureType=normal?TextureImporterType.NormalMap:TextureImporterType.Default;imp.sRGBTexture=!linear;imp.mipmapEnabled=true;imp.maxTextureSize=1024;imp.SaveAndReimport();
+                    mat.SetTexture(suffix=="Albedo"?"_BaseMap":suffix=="Normal"?"_BumpMap":"_MetallicGlossMap",AssetDatabase.LoadAssetAtPath<Texture2D>(texPath));
+                }
+                mat.SetColor("_BaseColor",Color.white);mat.EnableKeyword("_NORMALMAP");mat.EnableKeyword("_METALLICSPECGLOSSMAP");mat.SetFloat("_BumpScale",name.EndsWith("Mantle")?.85f:.5f);mat.SetFloat("_Smoothness",1);mat.SetFloat("_Metallic",0);palette[name]=mat;EditorUtility.SetDirty(mat);
+            }
+            var modelPath=Root+"/Models/Carrier39.fbx";var mi=(ModelImporter)AssetImporter.GetAtPath(modelPath);
+            mi.animationType=ModelImporterAnimationType.Generic;mi.importAnimation=true;mi.isReadable=true;mi.importCameras=false;mi.importLights=false;mi.animationCompression=ModelImporterAnimationCompression.Off;mi.SaveAndReimport();
+            var defs=mi.defaultClipAnimations;foreach(var d in defs){d.name=d.takeName.Contains("Walk")?"Walk":"Ambient";d.loopTime=true;d.loopPose=false;}mi.clipAnimations=defs;mi.SaveAndReimport();
+            var clip=AssetDatabase.LoadAllAssetsAtPath(modelPath).OfType<AnimationClip>().Single(c=>c.name=="Ambient");var walkClip=AssetDatabase.LoadAllAssetsAtPath(modelPath).OfType<AnimationClip>().Single(c=>c.name=="Walk");
+            var model=UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(modelPath));model.name="Carrier39";var parts=model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            foreach(var part in parts)part.sharedMaterials=part.sharedMaterials.Select(m=>palette[m.name]).ToArray();
+            var sm=new CreatureStat{name="Carrier39",expectedHeight=4.22f,sourceParts=parts.Length};
+            var merged=MergeSkin(model,parts,"Base",ref sm.bindError);
+            foreach(var c in new[]{clip,walkClip})foreach(float t in new[]{0f,.23f,.61f})
+            {
+                c.SampleAnimation(model,c.length*t);var b=new Mesh();merged.BakeMesh(b);var vs=b.vertices;int off=0;
+                foreach(var p in parts){var tmp=new Mesh();p.BakeMesh(tmp);var matrix=merged.transform.worldToLocalMatrix*p.transform.localToWorldMatrix;foreach(var v in tmp.vertices)sm.skinError=Mathf.Max(sm.skinError,(matrix.MultiplyPoint3x4(v)-vs[off++]).magnitude);UnityEngine.Object.DestroyImmediate(tmp);}
+                UnityEngine.Object.DestroyImmediate(b);
+            }
+            foreach(var p in parts)UnityEngine.Object.DestroyImmediate(p.gameObject);
+            var animator=model.GetComponent<Animator>();if(animator==null)animator=model.AddComponent<Animator>();
+            string cp=Root+"/Models/Carrier39.controller";if(AssetDatabase.LoadAssetAtPath<AnimatorController>(cp)!=null)AssetDatabase.DeleteAsset(cp);
+            var controller=AnimatorController.CreateAnimatorControllerAtPath(cp);controller.AddParameter("Speed",AnimatorControllerParameterType.Float);var state=controller.layers[0].stateMachine.AddState("Ambient");state.motion=clip;var walk=controller.layers[0].stateMachine.AddState("Walk");walk.motion=walkClip;controller.layers[0].stateMachine.defaultState=state;animator.runtimeAnimatorController=controller;animator.applyRootMotion=false;
+            var eq=model.AddComponent<ArtEquipmentPreview>();eq.Configure(AssetDatabase.LoadAssetAtPath<ArtVisualCatalog>("Assets/TaskForce/Art/TFART04/VisualCatalog.asset"),false);eq.ApplyEquipment(null,null);model.AddComponent<VignetteActor>().Configure(eq,null,null,null,FaceAccessoryPreview.Style.Hood,true);
+            var near=merged.sharedMesh;var far=Reduce(near,"Carrier39");var lod=model.AddComponent<DistanceMeshPreview>();clip.SampleAnimation(model,0);
+            var old=GameObject.Find("Hive_Mother_Sculpt");Check(old!=null,"missing ART28 giant");model.transform.SetPositionAndRotation(old.transform.position+new Vector3(5.6f,0,-1.3f),old.transform.rotation);model.transform.localScale=Vector3.one;
+            lod.Configure(new[]{new DistanceMeshPreview.Part{renderer=merged,nearMesh=near,farMesh=far}},UnityEngine.Object.FindFirstObjectByType<Camera>(),4.22f);
+            sm.bones=merged.bones.Length;sm.nearTriangles=near.triangles.Length/3;sm.farTriangles=far.triangles.Length/3;sm.skinRenderers=1;sm.materials=merged.sharedMaterials.Length;
+            Check(sm.skinError<.01f&&sm.bindError<.01f&&sm.bones==16&&sm.nearTriangles<25000&&sm.farTriangles<sm.nearTriangles*.90f,"Carrier mesh/rig");
+            var before=merged.bones.Select(b=>b.position).ToArray();walkClip.SampleAnimation(model,walkClip.length*.34f);Check(before.Zip(merged.bones,(a,b)=>(a-b.position).magnitude).Max()>.05f,"Carrier walk deforms skeleton");clip.SampleAnimation(model,0);
+            PrefabUtility.SaveAsPrefabAsset(model,Root+"/Models/Carrier39.prefab");
+            var rs=GameObject.Find("Map01_EnvironmentModules").GetComponentsInChildren<MeshRenderer>();var r=new CreatureReport{creatures=new[]{sm},staticRenderers=rs.Length,staticTriangles=rs.Sum(x=>x.GetComponent<MeshFilter>().sharedMesh.triangles.Length/3),actors=UnityEngine.Object.FindObjectsByType<VignetteActor>(FindObjectsSortMode.None).Length};
+            Check(r.staticRenderers==44&&r.staticTriangles==67775&&r.actors==12,"Carrier preview environment unchanged");
+            EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();File.WriteAllText(Report+"/unity_metrics.json",JsonUtility.ToJson(r,true));Debug.Log("TFART39_BUILD_PASS "+JsonUtility.ToJson(r));
+        }
         [MenuItem("Task Force/Art/Build TF-ART-27 original creature pilots")]
         public static void BuildCreatures27()
         {

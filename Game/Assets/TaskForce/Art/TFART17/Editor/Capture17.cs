@@ -745,6 +745,41 @@ namespace TaskForce.Art.CompareBodies
                 Debug.Log("TFART25_RENDER_PASS "+SystemInfo.graphicsDeviceName);
             }finally{QualitySettings.renderPipeline=previous;}
         }
+        public static void CaptureCreature39()
+        {
+            const string folder="../Docs/Art/TFART39",frames="../TestResults/TFART39Frames";Directory.CreateDirectory(frames);
+            ShaderUtil.allowAsyncCompilation=false;if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)throw new Exception("No graphics device");var prior=QualitySettings.renderPipeline;
+            try
+            {
+                EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART39/TFART39_Preview.unity",OpenSceneMode.Single);
+                var camera=UnityEngine.Object.FindFirstObjectByType<Camera>();var light=UnityEngine.Object.FindFirstObjectByType<Art36LookPreview>();light.Apply(true,false,false);
+                var actors=UnityEngine.Object.FindObjectsByType<VignetteActor>(FindObjectsSortMode.None);var g=GameObject.Find("Carrier39");
+                foreach(var a in actors){var c=a.GetComponent<Animator>().runtimeAnimatorController.animationClips.First(x=>x.name.EndsWith("Idle")||x.name.EndsWith("Ambient"));c.SampleAnimation(a.gameObject,0);a.GetComponent<DistanceMeshPreview>().Apply(false);}
+                var all=Proxies(actors.Select(a=>a.gameObject).ToArray());Bake(all);var center=g.transform.position+new Vector3(-1,1.7f,0);
+                CameraPose(camera,center,new Vector3(12,22,-16),10.5f);warmed=false;Render(camera,folder+"/Carrier_RTS_World.png",1920,1080);Render(camera,folder+"/Carrier_RTS_World.png",1920,1080);Destroy(all);
+                var pair=new[]{GameObject.Find("Ethan26"),g,GameObject.Find("Hive_Mother_Sculpt")};foreach(var a in actors)a.gameObject.SetActive(pair.Contains(a.gameObject));
+                GameObject.Find("Map01_EnvironmentModules").SetActive(false);var floor=GameObject.CreatePrimitive(PrimitiveType.Plane);floor.name="CaptureOnly_ArtFloor";floor.transform.position=Vector3.down*.02f;floor.transform.localScale=new Vector3(8,1,8);floor.GetComponent<MeshRenderer>().sharedMaterial=AssetDatabase.LoadAssetAtPath<Material>("Assets/TaskForce/Art/TFART36/Materials/Look36_Art23_Asphalt.mat");
+                for(int i=0;i<pair.Length;i++){pair[i].transform.SetPositionAndRotation(new Vector3((i-1)*5.0f,0,0),Quaternion.Euler(0,155,0));pair[i].GetComponent<Animator>().runtimeAnimatorController.animationClips.First(c=>c.name.EndsWith("Idle")||c.name.EndsWith("Ambient")).SampleAnimation(pair[i],0);pair[i].transform.SetPositionAndRotation(new Vector3((i-1)*5f,0,0),Quaternion.Euler(0,155,0));}
+                var props=Proxies(pair);Bake(props);center=Vector3.up*2f;CameraPose(camera,center,new Vector3(3,3.3f,-12),5.5f);Render(camera,folder+"/Creature_Scale_Quarter.png",1920,1080);
+                CameraPose(camera,center,new Vector3(5,14,-11),6.4f);Render(camera,folder+"/Creature_Scale_RTS.png",1920,1080);
+                var metric=pair.Select(go=>{var own=props.Where(p=>p.source.transform.IsChildOf(go.transform)).ToArray();var b=new Bounds(go.transform.position,Vector3.zero);foreach(var p in own)b.Encapsulate(p.visual.GetComponent<MeshRenderer>().bounds);return $"{go.name} posed height={b.size.y:F3}m width={Mathf.Max(b.size.x,b.size.z):F3}m";}).ToList();Destroy(props);
+                foreach(var a in pair)a.SetActive(a==g);g.transform.SetPositionAndRotation(Vector3.zero,Quaternion.Euler(0,155,0));var individual=Proxies(new[]{g});Bake(individual);center=Vector3.up*2.0f;
+                CameraPose(camera,center,new Vector3(5,2.8f,-9),2.65f);Render(camera,folder+"/Carrier_Detail_Quarter.png",1080,1080);
+                CameraPose(camera,center,new Vector3(-7,2.6f,8),2.65f);Render(camera,folder+"/Carrier_Detail_Back.png",1080,1080);
+                var walk=g.GetComponent<Animator>().runtimeAnimatorController.animationClips.Single(c=>c.name=="Walk");var initial=individual[0].mesh.vertices;
+                walk.SampleAnimation(g,walk.length*.35f);g.transform.SetPositionAndRotation(Vector3.zero,Quaternion.Euler(0,155,0));Bake(individual);metric.Add("Max sampled vertex displacement "+initial.Zip(individual[0].mesh.vertices,(a,b)=>(a-b).magnitude).Max().ToString("F5")+"m");CameraPose(camera,center,new Vector3(5,2.8f,-9),2.65f);Render(camera,folder+"/Carrier_Walk_Quarter.png",1080,1080);
+                var feet=g.GetComponentsInChildren<Transform>(true).Where(t=>t.name=="L_foot"||t.name=="R_foot").ToArray();var anchor=new Dictionary<string,Vector3>();var last=new Dictionary<string,int>();float max=0,sum=0;int count=0;float floorMin=float.PositiveInfinity;
+                for(int f=0;f<80;f++)
+                {
+                    float time=f/20f,u=time/2f;walk.SampleAnimation(g,walk.length*(u%1));g.transform.SetPositionAndRotation(Vector3.right*(time*.62f-1.24f),Quaternion.Euler(0,90,0));Bake(individual);
+                    foreach(var foot in feet){float phase=(u+(foot.name[0]=='L'?0:.5f))%1;if(phase<.08f||phase>.58f)continue;var current=foot.position;if(!last.TryGetValue(foot.name,out int prev)||prev!=f-1)anchor[foot.name]=current;float d=(current-anchor[foot.name]).magnitude;max=Mathf.Max(max,d);sum+=d;count++;last[foot.name]=f;}
+                    floorMin=Mathf.Min(floorMin,individual[0].mesh.vertices.Min(v=>individual[0].visual.transform.TransformPoint(v).y));
+                    CameraPose(camera,Vector3.up*2.0f,f<40?new Vector3(1,1.8f,-10):new Vector3(7,7,-10),3.35f);Render(camera,frames+"/"+f.ToString("D3")+".png",1280,720);
+                }
+                metric.Add($"80 frames at 20 fps, 2s walk loop, diagnostic root pace .62m/s; sampled ankle stance max {max:F5}m mean {sum/count:F5}m; samples {count}; posed full mesh minimum height {floorMin:F4}m");metric.Add(SystemInfo.graphicsDeviceName);
+                File.WriteAllLines(folder+"/capture_metrics.txt",metric);Destroy(individual);light.Restore();Debug.Log("TFART39_RENDER_PASS "+string.Join("; ",metric));
+            }finally{QualitySettings.renderPipeline=prior;}
+        }
         public static void CaptureDistrict38()
         {
             const string folder="../Docs/Art/TFART38";ShaderUtil.allowAsyncCompilation=false;if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)throw new Exception("No graphics device");var prior=QualitySettings.renderPipeline;

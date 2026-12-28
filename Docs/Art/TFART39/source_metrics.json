@@ -1,0 +1,27 @@
+{
+  "name": "Carrier39",
+  "bones": 16,
+  "parts": 14,
+  "triangles": 16936,
+  "minZ": 0.02500000037252903,
+  "maxZ": 4.2727203369140625,
+  "catalogId": "carrier",
+  "grade": 3,
+  "cycleSeconds": 2.0,
+  "visualDiagnosticSpeedMps": 0.62,
+  "motion": {
+    "Ambient": {
+      "maxTargetErrorM": 2.2940046069533605e-07,
+      "maxReachClampM": 0,
+      "contactTipDriftM": 0,
+      "nearestSoleDriftM": 0
+    },
+    "Walk": {
+      "maxTargetErrorM": 2.421152116249788e-07,
+      "maxReachClampM": 0,
+      "contactTipDriftM": 3.2098083538618706e-07,
+      "nearestSoleDriftM": 0.001056710131325385
+    }
+  },
+  "textureResolution": 1024
+}
