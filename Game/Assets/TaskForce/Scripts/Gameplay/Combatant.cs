@@ -186,6 +186,10 @@ namespace TaskForce.Rts
             squadMember = Enemy ? null : GetComponent<SquadUnit>();
             roleStats = !Enemy && owner.CoreMatch ? MatchCoreRules.ForRole(squadMember.DeploymentMember?.RoleId) : null;
             progression = roleStats.HasValue ? squadMember.Progression : null;
+            var deployment = squadMember?.DeploymentMember;
+            traits = roleStats.HasValue
+                ? new TraitRun(deployment?.TraitAt(0) ?? CommonTrait.None, deployment?.TraitAt(1) ?? CommonTrait.None)
+                : null;
             trainingRank = ClassRank(GrowthSkill.Training);
             if (roleStats.HasValue)
             {
@@ -321,7 +325,9 @@ namespace TaskForce.Rts
                 if (UsesInjuries)
                 {
                     var injury = InjuryRules.Roll(monsterGrade, injuryProfile, statusRoll, injuryDraw, StatusReduction);
-                    if (injury.HasValue && injuries.Apply(injury.Value, Time.timeAsDouble))
+                    double now = Time.timeAsDouble;
+                    if (injury.HasValue && injuries.CanApply(injury.Value) &&
+                        traits?.TrySpend(CommonTrait.SurvivalInstinct, now) != true && injuries.Apply(injury.Value, now))
                         RefreshInjuries();
                 }
                 else if (infection.TryApply(encounter.InfectionSettings, Time.timeAsDouble, statusRoll, StatusReduction))
@@ -330,6 +336,7 @@ namespace TaskForce.Rts
                     InfectionChanged?.Invoke();
                 }
             }
+            ObserveTraitHealth(Time.timeAsDouble);
             return result;
         }
 
@@ -339,6 +346,7 @@ namespace TaskForce.Rts
             var result = CombatDamage.Route(DamageKind.FixedArea, amount, Shield + TemporaryShield, health,
                 fixedAreaReduction: FixedAreaReduction);
             ApplyDamage(result);
+            ObserveTraitHealth(Time.timeAsDouble);
             return result;
         }
 
@@ -404,7 +412,7 @@ namespace TaskForce.Rts
             if (!Alive || injuries?.HasAny != true) return;
             var result = injuries.Advance(now);
             if (result.ExpiredCritical)
-                ReceiveDirectHealthDamage(health);
+                ReceiveDirectHealthDamage(health, allowLastStand: false);
             else
             {
                 ReceiveDirectHealthDamage(result.Damage);
@@ -430,16 +438,20 @@ namespace TaskForce.Rts
 
         public void Damage(int amount) => ReceiveDirectHealthDamage(amount);
 
-        internal void ReceiveDirectHealthDamage(double amount)
+        internal void ReceiveDirectHealthDamage(double amount, bool allowLastStand = true)
         {
-            if (Alive) ApplyDamage(CombatDamage.Route(DamageKind.DirectHealth, amount, Shield, health));
+            if (!Alive) return;
+            ApplyDamage(CombatDamage.Route(DamageKind.DirectHealth, amount, Shield, health), allowLastStand);
+            ObserveTraitHealth(Time.timeAsDouble);
         }
 
-        private void ApplyDamage(DamageResult result)
+        private void ApplyDamage(DamageResult result, bool allowLastStand = true)
         {
             if (result.ShieldLoss <= 0 && result.HealthLoss <= 0) return;
             SpendProtection(result.ShieldLoss);
             health -= result.HealthLoss;
+            if (health <= 0 && allowLastStand && squadMember?.HasExtracted == false && traits?.TrySaveLife() == true)
+                health = 1;
             HealthChanged?.Invoke();
             if (Health > 0) return;
             squadMember?.SkillOrders?.Cancel();
@@ -503,6 +515,7 @@ namespace TaskForce.Rts
                 squadMember?.Inventory?.AdvanceUse(this, Time.timeAsDouble);
                 if (Time.deltaTime > 0)
                 {
+                    ObserveTraitHealth(Time.timeAsDouble);
                     AdvanceMagazineAction(Time.timeAsDouble);
                     squadMember?.SkillOrders?.Advance(Time.timeAsDouble);
                 }

@@ -18,6 +18,16 @@ namespace TaskForce.Rts
             public string RoleLabel { get; }
             public Rank BaseRank { get; }
             internal GrowthPlan Growth { get; set; } = new();
+            private readonly CommonTrait[] traits = new CommonTrait[CommonTraits.Slots];
+            internal CommonTrait TraitAt(int slot) => traits[slot];
+
+            internal bool TrySetTrait(int slot, CommonTrait trait, TraitProfile profile)
+            {
+                if ((uint)slot >= traits.Length || (trait != CommonTrait.None &&
+                    (profile?.IsUnlocked(trait) != true || traits[1 - slot] == trait))) return false;
+                traits[slot] = trait;
+                return true;
+            }
 
             internal Member(int id, FormationSettings.Role role)
             {

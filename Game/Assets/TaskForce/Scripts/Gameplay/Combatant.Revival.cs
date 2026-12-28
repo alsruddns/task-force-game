@@ -35,6 +35,7 @@ namespace TaskForce.Rts
             itemRadarEnabled = false;
             IsProne = false;
             health = Maximum * (double)healthPercent / 100;
+            traits?.ResetHealthThreshold();
             Energy = 0;
             double now = Time.timeAsDouble;
             shield.Reset(TrainedShieldCapacity);

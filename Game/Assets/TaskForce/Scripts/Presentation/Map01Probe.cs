@@ -32,18 +32,65 @@ namespace TaskForce.Rts
         private static bool InstallationSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04H") >= 0;
         private static bool MagazineSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04I") >= 0;
         private static bool LeaderAuraSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04J") >= 0;
+        private static bool TraitSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04K") >= 0;
         internal static bool Requested => InjurySmokeRequested || DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            StartCoroutine(LeaderAuraSmokeRequested ? VerifyLeaderAuraPlayer() : MagazineSmokeRequested ? VerifyMagazinePlayer() : InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
+            StartCoroutine(TraitSmokeRequested ? VerifyCommonTraitsPlayer() : LeaderAuraSmokeRequested ? VerifyLeaderAuraPlayer() : MagazineSmokeRequested ? VerifyMagazinePlayer() : InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
                 LogisticsSmokeRequested ? VerifyLogisticsPlayer() : InventorySmokeRequested ? VerifyInventoryPlayer() :
                 InjurySmokeRequested ? VerifyInjuryPlayer() : DamageSmokeRequested ? VerifyDamagePlayer() :
                 PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifyCommonTraitsPlayer()
+        {
+            yield return null;
+            var name = GameObject.Find("Team Name")?.GetComponent<InputField>();
+            var panel = FindFirstObjectByType<FormationPanel>();
+            if (name != null) name.text = "Common traits probe";
+            panel?.UseTraitProfile(new TraitProfile(350));
+            bool deployed = name != null && panel != null && Press("Add Rifleman (3 max)") &&
+                Press("Formation Traits 1") && Press("Unlock quick-hands") && Press("Equip quick-hands") &&
+                Press("Unlock energy-cycle") && Press("Equip energy-cycle") &&
+                Press("Close Traits") && Press("Leader 1") && Press("Start combat");
+            yield return null;
+            var command = GetComponent<UnitCommand>();
+            var selection = GetComponent<UnitSelection>();
+            if (!deployed || !command.AcceptsWorldInput || selection.Units.Count != 1)
+            {
+                Debug.LogError("TFCORE04K: trait formation did not deploy.");
+                Application.Quit(2);
+                yield break;
+            }
+
+            var unit = selection.Units[0];
+            var actor = unit.GetComponent<Combatant>();
+            selection.SelectSingle(unit, false);
+            bool equipped = actor.RunTraits.Equipped(CommonTrait.QuickHands) && actor.RunTraits.Equipped(CommonTrait.EnergyCycle);
+            bool trained = unit.Progression.InvestSkill(GrowthSkill.Training, 0) == InvestmentResult.Applied;
+            yield return new WaitForSeconds(.15f);
+
+            var hud = GameObject.Find("Trait Status")?.GetComponent<Text>();
+            bool hudReady = hud != null && hud.text.Contains(UiText.Get("TraitQuickHands")) && hud.text.Contains(UiText.Get("TraitEnergyCycle"));
+            unit.Inventory.At(UnitInventory.PrimarySlot).SpendRound();
+            bool reload = Press("Toggle Skills") && Press("Skill R") && actor.LoadedRounds == 40 &&
+                actor.SpareMagazines == 7 && actor.CurrentMagazineAction == MagazineAction.None;
+            actor.ReceiveDirectHealthDamage(45);
+            double mp = actor.Energy;
+            bool aid = Press("Skill Q") && unit.SkillOrders.Result == SkillResult.Applied;
+            double aidCost = mp - actor.Energy;
+            double now = Time.timeAsDouble;
+            double quickCd = actor.RunTraits.Seconds(CommonTrait.QuickHands, now);
+            double energyCd = actor.RunTraits.Seconds(CommonTrait.EnergyCycle, now);
+            bool ok = equipped && trained && hudReady && reload && aid && aidCost == 10 &&
+                Math.Abs(quickCd - 60) < .01 && Math.Abs(energyCd - 60) < .01;
+            Debug.Log($"TFCORE04K: equipped={equipped}; trained={trained}; HUD={hudReady}; instantReload={reload}; reserve={actor.SpareMagazines}; aid={aid}; MP={aidCost:F0}; reloadCD={quickCd:F2}; energyCD={energyCd:F2}; pass={ok}.");
+            Application.Quit(ok ? 0 : 2);
         }
 
         private IEnumerator VerifyLeaderAuraPlayer()

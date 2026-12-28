@@ -10,6 +10,7 @@ namespace TaskForce.Rts
         private RectTransform skillPanel;
         private Text skillMode, skillStatus, skillCue, magazineStatus, clearMalfunctionLabel;
         private Button clearMalfunction;
+        private Text traitStatus;
         private readonly Text[] skillSlots = new Text[4];
         private double nextSkillRefresh;
 
@@ -37,6 +38,9 @@ namespace TaskForce.Rts
             }
             magazineStatus = CreateLabel("Magazine Status", skillPanel, 12, 88, 295);
             magazineStatus.fontSize = 12;
+            traitStatus = CreateLabel("Trait Status", skillPanel, 12, 116, 422);
+            traitStatus.fontSize = 12;
+            traitStatus.gameObject.SetActive(false);
             clearMalfunction = CreateHudButton(skillPanel, "Clear Malfunction", 85, out clearMalfunctionLabel, 303, 137);
             clearMalfunction.onClick.AddListener(() => input.RequestMagazineAction(MagazineAction.Repair));
             clearMalfunction.gameObject.SetActive(false);
@@ -46,6 +50,25 @@ namespace TaskForce.Rts
             skillCue.color = new Color(.65f, 1f, .8f);
             skillCue.raycastTarget = false;
             skillCue.gameObject.SetActive(false);
+        }
+
+        private void RefreshTraitStatus(TraitRun run, double now)
+        {
+            string display = "";
+            if (run != null)
+                foreach (var definition in CommonTraits.Definitions)
+                {
+                    var trait = definition.Trait;
+                    if (!run.Equipped(trait)) continue;
+                    string name = UiText.Get(definition.LabelKey);
+                    double seconds = run.Seconds(trait, now);
+                    string state = trait == CommonTrait.LastStand && run.LastStandUsed ? UiText.Get("TraitUsed", name) :
+                        seconds > 0 ? UiText.Get("TraitCooldown", name, Math.Ceiling(seconds)) : name;
+                    display = display.Length == 0 ? state : display + " · " + state;
+                }
+            traitStatus.text = display;
+            traitStatus.gameObject.SetActive(display.Length > 0);
+            skillPanel.sizeDelta = new Vector2(448, display.Length > 0 ? 145 : 119);
         }
 
         private void RefreshSkills()
@@ -78,6 +101,7 @@ namespace TaskForce.Rts
                     actor.MagazineActionSeconds(now));
             else if (actor.HasGameMalfunction) magazine += " · " + UiText.Get("MagazineMalfunction");
             magazineStatus.text = magazine;
+            RefreshTraitStatus(actor.RunTraits, now);
             clearMalfunction.gameObject.SetActive(actor.HasGameMalfunction);
             clearMalfunction.interactable = actor.CanRequestMagazineAction(MagazineAction.Repair);
             clearMalfunctionLabel.text = UiText.Get("MagazineClear");

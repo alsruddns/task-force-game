@@ -189,6 +189,17 @@ namespace TaskForce.Rts
         internal UnitInventory Owner { get; set; }
         internal ItemInstance Container { get; private set; }
         private readonly List<ItemInstance> contents;
+        private bool boxAcquired;
+
+        internal void RecordFirstBoxAcquisition(bool recover)
+        {
+            if (Definition.Kind != ItemKind.MagazineBox || boxAcquired) return;
+            boxAcquired = true;
+            if (!recover) return;
+            int bonus = Math.Min(2, UnitInventory.BoxCapacity - BoxCount);
+            for (int i = 0; i < bonus; i++) PutMagazine(new ItemInstance(ItemDefinition.Magazine));
+        }
+
         internal int BoxCount => contents?.Count ?? 0;
         internal IReadOnlyList<ItemInstance> BoxContents => contents == null ? Array.Empty<ItemInstance>() : contents.AsReadOnly();
 

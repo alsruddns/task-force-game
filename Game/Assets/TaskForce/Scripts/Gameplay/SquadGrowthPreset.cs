@@ -23,6 +23,7 @@ namespace TaskForce.Rts
         {
             public string role;
             public GrowthPlan plan;
+            public string[] traits;
         }
 
         [Serializable]
@@ -39,13 +40,17 @@ namespace TaskForce.Rts
             for (int i = 0; i < members.Length; i++)
             {
                 var member = squad.Members[i];
-                members[i] = new Entry { role = member.RoleId, plan = member.Growth };
+                members[i] = new Entry
+                {
+                    role = member.RoleId, plan = member.Growth,
+                    traits = new[] { CommonTraits.Id(member.TraitAt(0)), CommonTraits.Id(member.TraitAt(1)) }
+                };
                 if (squad.Leader == member) leader = i;
             }
             return JsonUtility.ToJson(new Roster { version = Version, teamName = squad.TeamName, leader = leader, members = members });
         }
 
-        internal static SquadFormation Decode(string json, FormationSettings settings)
+        internal static SquadFormation Decode(string json, FormationSettings settings, TraitProfile profile = null)
         {
             var data = Read<Roster>(json);
             if (data?.version != Version || data.members == null || data.members.Length > settings.maxSquadSize ||
@@ -56,24 +61,30 @@ namespace TaskForce.Rts
             {
                 if (member?.plan?.IsValid != true || squad.TryAdd(member.role) != FormationIssue.None)
                     return null;
-                squad.Members[squad.Members.Count - 1].Growth = member.plan;
+                var added = squad.Members[squad.Members.Count - 1];
+                added.Growth = member.plan;
+                if (member.traits == null) continue;
+                if (member.traits.Length > CommonTraits.Slots) return null;
+                for (int i = 0; i < member.traits.Length; i++)
+                    if (!CommonTraits.TryParse(member.traits[i], out var trait) || !added.TrySetTrait(i, trait, profile))
+                        return null;
             }
             squad.SetLeader(squad.Members[data.leader]);
             return squad.ValidateRoster() == FormationIssue.None ? squad : null;
         }
 
-        internal static bool Save(SquadFormation squad, FormationSettings settings)
+        internal static bool Save(SquadFormation squad, FormationSettings settings, TraitProfile profile = null)
         {
             if (squad.ValidateRoster() != FormationIssue.None) return false;
             // Leave an unreadable, newer, or map-incompatible stored roster intact.
-            if (PlayerPrefs.HasKey(RosterKey) && Load(settings) == null) return false;
+            if (PlayerPrefs.HasKey(RosterKey) && Load(settings, profile) == null) return false;
             PlayerPrefs.SetString(RosterKey, Encode(squad));
             PlayerPrefs.Save();
             return true;
         }
 
-        internal static SquadFormation Load(FormationSettings settings) =>
-            Decode(PlayerPrefs.GetString(RosterKey, ""), settings);
+        internal static SquadFormation Load(FormationSettings settings, TraitProfile profile = null) =>
+            Decode(PlayerPrefs.GetString(RosterKey, ""), settings, profile);
 
         internal static GrowthPlan LoadTemplate(string role) =>
             ReadTemplate(PlayerPrefs.GetString(TemplatePrefix + role, ""))?.plan;

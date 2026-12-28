@@ -45,8 +45,9 @@ namespace TaskForce.Rts
             if (!skill.TryRank(unit.Progression, out var data)) return (SkillResult.Locked, 0, 0, 0, 0);
             if (skill.Passive) return (SkillResult.None, 0, 0, 0, 0);
             var state = Recharge(skill, data, now);
+            int energy = actor.SkillEnergyCost(data.Energy, now);
             return (!CanAct ? SkillResult.Blocked : state.Count == 0 ? SkillResult.Cooldown :
-                actor.Energy < data.Energy ? SkillResult.Energy : SkillResult.None, data.Energy,
+                actor.Energy < energy ? SkillResult.Energy : SkillResult.None, energy,
                 state.Count, state.Maximum, Math.Max(0, state.ReadyAt - now));
         }
 
@@ -261,7 +262,7 @@ namespace TaskForce.Rts
             var recharge = Recharge(skill, rank, now);
             if (preparing) rank = preparedRank;
             if (recharge.Count == 0) return RejectCurrent(SkillResult.Cooldown);
-            if (actor.Energy < rank.Energy) return RejectCurrent(SkillResult.Energy);
+            if (actor.Energy < actor.SkillEnergyCost(rank.Energy, now)) return RejectCurrent(SkillResult.Energy);
             if (skill.HasBenefit?.Invoke(actor, current.Target, rank) == false) return RejectCurrent(SkillResult.NoBenefit);
 
             bool self = current.Target.Ally == null || current.Target.Ally == actor;
@@ -285,7 +286,7 @@ namespace TaskForce.Rts
             }
             if (now < prepareUntil) return false;
             if (skill.TryCommit?.Invoke(actor, current.Target, rank) == false) return RejectCurrent(SkillResult.InvalidTarget);
-            if (rank.Energy > 0 && !actor.TrySpendEnergy(rank.Energy)) { Fail(SkillResult.Energy); return true; }
+            if (!actor.PaySkillEnergy(rank.Energy, now)) { Fail(SkillResult.Energy); return true; }
             recharge.Spend(now, Cooldown(rank, now));
             if (skill.TryCommit != null)
             {

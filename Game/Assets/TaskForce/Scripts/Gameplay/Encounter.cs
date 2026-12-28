@@ -158,7 +158,12 @@ namespace TaskForce.Rts
                 unit.Progression = coreMatch ? MatchCoreRules.NewProgression() : new UnitProgression(progression);
                 unit.HasExtracted = false;
                 if (coreMatch)
-                    unit.Inventory = new UnitInventory(unit.DeploymentMember?.RoleId, config.coreStartingArmor);
+                {
+                    var deployment = unit.DeploymentMember;
+                    bool recoverBoxes = deployment?.TraitAt(0) == CommonTrait.ResourceRecovery ||
+                        deployment?.TraitAt(1) == CommonTrait.ResourceRecovery;
+                    unit.Inventory = new UnitInventory(deployment?.RoleId, config.coreStartingArmor, recoverBoxes);
+                }
                 else if (supplies != null && supplies.IsValid)
                     unit.Inventory = new UnitInventory(supplies.generalSlots);
                 squad.Add(unit);

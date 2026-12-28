@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 namespace TaskForce.Rts
 {
-    public sealed class FormationPanel : MonoBehaviour
+    public sealed partial class FormationPanel : MonoBehaviour
     {
         private SquadFormation formation;
         private UnitCommand command;
@@ -24,7 +24,7 @@ namespace TaskForce.Rts
         private Button[] leaders;
         private Button[] remove;
         private Button start;
-        private Button[] plans;
+        private Button[] plans, traitButtons;
         private Button savePreset, loadPreset;
         private GrowthPlanPanel planPanel;
         private SquadFormation.Member planMember;
@@ -96,18 +96,26 @@ namespace TaskForce.Rts
             names = new Text[settings.maxSquadSize];
             leaders = new Button[names.Length];
             remove = new Button[names.Length];
-            if (growthEnabled) plans = new Button[names.Length];
+            if (growthEnabled)
+            {
+                plans = new Button[names.Length];
+                traitButtons = new Button[names.Length];
+                UseTraitProfile(TraitProfile.Load());
+            }
             for (int index = 0; index < names.Length; index++)
             {
                 int slot = index;
                 int top = 192 + additionalRoleHeight + index * 38;
-                names[index] = Label(body, "", 24, top, growthEnabled ? 247 : 300, 34, 16);
+                names[index] = Label(body, "", 24, top, growthEnabled ? 176 : 300, 34, 16);
                 leaders[index] = ActionButton(body, $"Leader {index + 1}", growthEnabled ? 277 : 330, top, 114,
                     () => { formation.SetLeader(formation.Members[slot]); Refresh(); });
                 remove[index] = ActionButton(body, $"Remove {index + 1}", growthEnabled ? 397 : 452, top, growthEnabled ? 72 : 104,
                     () => { formation.Remove(formation.Members[slot]); Refresh(); });
                 if (growthEnabled)
+                {
+                    traitButtons[index] = ActionButton(body, $"Formation Traits {index + 1}", 201, top, 71, () => OpenTraits(slot));
                     plans[index] = ActionButton(body, $"Formation Plan {index + 1}", 475, top, 81, () => OpenPlan(slot));
+                }
             }
 
             if (growthEnabled)
@@ -115,6 +123,7 @@ namespace TaskForce.Rts
                 savePreset = ActionButton(body, "Save Squad Preset", 24, height - 107, 247, SavePreset);
                 loadPreset = ActionButton(body, "Load Squad Preset", 285, height - 107, 271, LoadPreset);
                 planPanel = new GrowthPlanPanel(overlay.transform);
+                CreateTraitPanel();
             }
             status = Label(body, "", 24, height - 69, 530, 26, 16);
             status.color = new Color(.94f, .78f, .43f);
@@ -155,6 +164,7 @@ namespace TaskForce.Rts
                 loadPreset.GetComponentInChildren<Text>().text = UiText.Get("PlanLoadSquad");
                 if (planPanel.IsOpen) planPanel.Refresh(UiText.Role(planMember.RoleId, planMember.RoleLabel));
             }
+            RefreshTraits();
             Refresh(lastFeedback);
         }
 
@@ -175,14 +185,14 @@ namespace TaskForce.Rts
 
         private void SavePreset()
         {
-            string presetFeedback = SquadGrowthPreset.Save(formation, settings) ? "PlanSquadSaved" : "PlanSavedDataUnavailable";
+            string presetFeedback = SquadGrowthPreset.Save(formation, settings, traitProfile) ? "PlanSquadSaved" : "PlanSavedDataUnavailable";
             Refresh();
             status.text = UiText.Get(presetFeedback);
         }
 
         private void LoadPreset()
         {
-            var loaded = SquadGrowthPreset.Load(settings);
+            var loaded = SquadGrowthPreset.Load(settings, traitProfile);
             if (loaded != null)
             {
                 formation = loaded;
@@ -209,6 +219,8 @@ namespace TaskForce.Rts
                 remove[index].gameObject.SetActive(occupied);
                 if (plans != null)
                 {
+                    traitButtons[index].gameObject.SetActive(occupied);
+                    traitButtons[index].GetComponentInChildren<Text>().text = UiText.Get("TraitsShort");
                     plans[index].gameObject.SetActive(occupied);
                     plans[index].GetComponentInChildren<Text>().text = UiText.Get("PlanShort");
                 }

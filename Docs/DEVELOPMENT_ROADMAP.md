@@ -424,3 +424,21 @@ Edit Mode `InventorySlotTests|InventoryLogisticsTests|SkillTimingTests` 16/16. �
 Edit Mode `LeaderAuraTests|SupportSkillDataTests|SkillTimingTests|InventorySlotTests|CombatDamageTests|SquadVisionTests` 19/19. Play Mode `Map01LeaderAuraTests|Map01SupportSkillTests|Map01CombatPassiveTests|Map01ReconTests|Map01InstallationTests|Map01MagazineTests|Map01RevivalTests` 대상 24개를 검증했다. 설치물의 기존 규칙 테스트는 공병 오라와 분리하도록 대장을 변경했고, 통신망 시간 판정에 허용오차를 적용했다. 해당 회귀 필터 4/4 통과. 새 오라 테스트는 편성 지정, 200m·201m, 소생·사망·탈출, 피해와 방어의 최고 효과, 치명·회복·시야 수치, CD·재장전 스냅샷, 설치물 회수 시 임시 HP 제외를 확인했다.
 
 Windows x64 `Game/Builds/TFCORE04J/TaskForce.exe`에서 `-batchmode -nographics -tfCore04J -tfFarmSeed 3103 -logFile TFCORE04J-Windows.log` 자동 실행을 확인했다. Map01 기관총병 대장·소총수 편성과 출격, 오라 HUD, 200m 안의 재장전 1.35초, 201m에서 오라 해제와 시작한 타이머 유지, 예비 탄창 차감, 대장 사망 후 비활성 및 소생 후 재적용을 확인했다. 종료 코드 0. Windows 세션이 잠겨 키·마우스와 HUD 화면은 수동 검수하지 않았다. 로그는 `Game/Logs/TFCORE04J-*`에 있다.
+
+
+## TF-CORE-04K 공통 특성 및 저장 분리
+
+기획실 GDD v0.63·AGENTS v26 원문을 동기화했다. §4의 공통 특성 6종은 불변 정의와 안정 ID를 공유하고, 대원별 장착·발동·쿨타임은 각 경기 상태로 보관한다. 편성의 특성 화면과 기존 분대 프리셋을 재사용했다. 해금 XP 잔액·구매는 별도 버전의 로컬 계정 기록이며, 프리셋은 대원당 최대 두 개의 장착 ID를 저장한다. 중복 및 미해금 선택을 검사하고 기존 특성 없는 프리셋도 읽는다. 경기 XP와 영구 해금 XP는 분리한다. 경기 종료 시 해금 XP 지급은 후속 회차 개입 지점으로 남겼으며, 자동 검증에서는 저장을 건드리지 않는 임시 계정 잔액을 사용했다.
+
+- 구사일생은 치명적 HP 피해에서 HP1을 한 경기 한 번 보장한다. 소생해도 사용 이력을 유지한다. 기존 중상 타이머 만료의 사망 판정은 유지한다.
+- 위기탈출은 HP 20% 이하에 진입했을 때, 중상 상태가 아니고 스태미나가 부족하면 100%로 회복한다. CD120초다. 지속 저체력 상태에 머물 때의 재발동은 경계를 다시 넘은 경우로 제한한 임시 검증 정책이다.
+- 재빠른 손은 유효한 재장전을 즉시 완료하고 CD60초가 시작된다. 가득 찼거나 예비 탄창이 모자란 경우에는 발동하지 않는다. 이후에는 기존 장전 타이머를 사용한다.
+- 에너지 순환은 다음에 실제 MP를 쓰는 성공한 스킬의 MP를 절반으로 적용하고 CD60초가 시작된다. 홀수 MP는 올림을 사용한다. 취소·효과 불가·MP 비용 0 요청은 발동을 소비하지 않는다.
+- 생존 본능은 실제 적용 가능한 상태이상 한 번을 차단하고 CD90초가 시작된다. 이미 적용된 상태이상의 잔여 시간과 피해는 기존 로직이 처리한다.
+- 자원 회수는 새 탄창박스를 처음 인벤토리에 받는 대원에게 탄창 2개를 박스 안에 추가한다. 박스 상한 15를 유지하며, 같은 개체를 양도하거나 주웠을 때 또 지급하지 않는다. F6으로 꺼내기 전까지 예비 수량은 그대로다.
+
+통신병 W의 승인된 설치형 통신타워 지속 오라 전환과 R의 가상 효과는 문서에 반영했다. W의 타워 HP·설치 거리·시전 시간·동시 설치 수·만료 시 외형과 R의 사용 거리·효과 간격·범위 중복 판정·연출은 후속 확인 항목이다. v26의 병과 슬롯과 공용 스킬 정의 자산 분리는 향후 기능 단위로 적용하며, 이번 구현에서는 공통 특성 정의와 개별 런 상태 분리에 적용했다.
+
+Edit Mode `CommonTraitTests|SquadFormationTests|AutoGrowthTests|InventorySlotTests|SkillTimingTests` 21/21. Play Mode `Map01TraitTests|Map01MagazineTests|Map01InjuryTests|Map01InventoryTests|Map01SkillTests|Map01AutoGrowthTests|FormationFlowTests` 19/19 및 피해 시점의 HP 경계를 보강한 `Map01TraitTests|Map01InjuryTests` 재검증 5/5. 동일 정의를 장착한 별도 대원의 쿨타임 독립, 기존 프리셋 호환, 해금과 장착 검증, 사용 취소·중상·소생, 쿨타임 경계, 중복 탄창박스 차단을 확인했다.
+
+별도 Windows x64 `Game/Builds/TFCORE04K/TaskForce.exe`에서 `-batchmode -nographics -tfCore04K -tfFarmSeed 3103 -logFile TFCORE04K-Windows.log`를 실행했다. 임시 계정으로 편성에서 재빠른 손과 에너지 순환을 해금·장착하여 출격했고, HUD 표시, 즉시 재장전 뒤 예비 7, 자가 응급치료 MP20→10 및 두 특성의 CD60초를 확인했다. 종료 코드 0. Windows 세션이 잠겨 실제 키·마우스 입력과 화면 가독성은 수동 검수하지 않았다. 로그는 `Game/Logs/TFCORE04K-*`에 있다.

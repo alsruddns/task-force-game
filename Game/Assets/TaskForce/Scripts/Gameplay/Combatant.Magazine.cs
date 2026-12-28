@@ -40,6 +40,12 @@ namespace TaskForce.Rts
         {
             if (!CanRequestMagazineAction(action)) return false;
             if (manual) SetOrder(Order.Stop);
+            if (action == MagazineAction.Reload && traits?.Ready(CommonTrait.QuickHands, now) == true &&
+                squadMember.Inventory.TryCommitMagazine(PrimaryItem))
+            {
+                traits.TrySpend(CommonTrait.QuickHands, now);
+                return true;
+            }
             magazineActionItem = PrimaryItem;
             magazineActionCapacity = GameMagazineCapacity;
             double baseReload = magazineActionItem.Definition.Weapon.Value.ReloadSeconds;

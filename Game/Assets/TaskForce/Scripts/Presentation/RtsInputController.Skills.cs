@@ -42,7 +42,9 @@ namespace TaskForce.Rts
         {
             CancelGesture();
             EventSystem.current?.SetSelectedGameObject(null);
-            SkillInputResult = command.RequestMagazineAction(action) ? SkillResult.Preparing : SkillResult.NoBenefit;
+            if (!command.RequestMagazineAction(action)) SkillInputResult = SkillResult.NoBenefit;
+            else SkillInputResult = command.ActiveSkillUnit.GetComponent<Combatant>().CurrentMagazineAction == MagazineAction.None
+                ? SkillResult.Applied : SkillResult.Preparing;
         }
 
         internal void ToggleSkillPanel()

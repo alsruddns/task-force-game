@@ -12,12 +12,14 @@ namespace TaskForce.Rts
         internal double Remaining(Injury injury, double now) =>
             Has(injury) ? Math.Max(0, expires[(int)injury] - now) : 0;
 
+        internal bool CanApply(Injury injury) => !(injury == Injury.Critical && Has(injury)) &&
+            !(injury == Injury.Infection && Has(Injury.AdvancedInfection)) &&
+            !(injury == Injury.Bleeding && Has(Injury.AdvancedBleeding));
+
         internal bool Apply(Injury injury, double now)
         {
+            if (!CanApply(injury)) return false;
             bool alreadyActive = Has(injury);
-            if ((alreadyActive && injury == Injury.Critical) ||
-                (injury == Injury.Infection && Has(Injury.AdvancedInfection)) ||
-                (injury == Injury.Bleeding && Has(Injury.AdvancedBleeding))) return false;
             if (injury == Injury.AdvancedInfection) Remove(Injury.Infection);
             if (injury == Injury.AdvancedBleeding) Remove(Injury.Bleeding);
             int index = (int)injury;

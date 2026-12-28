@@ -140,6 +140,10 @@ namespace TaskForce.Rts
                 switch (kind)
                 {
                     case ItemKind.Magazine: StoreMagazine(item); break;
+                    case ItemKind.MagazineBox:
+                        item.RecordFirstBoxAcquisition(recoverNewBoxes);
+                        StoreAt(FindSupplySpace(item.Definition), item);
+                        break;
                     case ItemKind.Primary: StoreAt(PrimarySlot, item); break;
                     case ItemKind.Armor: StoreAt(ArmorSlot, item); break;
                     default: StoreAt(FindSupplySpace(item.Definition), item); break;
