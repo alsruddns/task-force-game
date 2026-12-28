@@ -101,7 +101,7 @@ namespace TaskForce.Rts
         public int magazineCapacity, targetGeneration;
         public bool worldTarget;
         public Vector3 targetPoint;
-        public double magazineRemaining, attackRemaining, stealthRecovery;
+        public double magazineRemaining, attackRemaining, stealthRecovery, generalJumpRemaining;
         public InventoryCheckpoint inventory;
 
         internal bool Valid => balanceRevision is >= 0 and <= CurrentBalanceRevision && memberId > 0 && generation > 0 && floor > 0 && !string.IsNullOrWhiteSpace(unitId) &&
@@ -114,6 +114,7 @@ namespace TaskForce.Rts
             maximumHealth > 0 && CheckpointNumber.Time(maximumHealth) && CheckpointNumber.Time(health) && health <= maximumHealth &&
             CheckpointNumber.Time(maximumEnergy) && CheckpointNumber.Time(energy) && energy <= maximumEnergy &&
             CheckpointNumber.Time(maximumShield) && CheckpointNumber.Time(shield) && shield <= maximumShield &&
+            CheckpointNumber.Time(generalJumpRemaining) && generalJumpRemaining <= UnitNavigation.GeneralJumpCooldownSeconds &&
             CheckpointNumber.Time(shieldDelay) && staminaCapacity > 0 && CheckpointNumber.Time(staminaCapacity) &&
             CheckpointNumber.Time(stamina) && stamina <= staminaCapacity &&
             CheckpointNumber.Time(infection) && CheckpointNumber.Time(infectionTick) && CheckpointNumber.Time(infectionPeriod) &&

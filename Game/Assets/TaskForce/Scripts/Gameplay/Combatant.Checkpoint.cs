@@ -27,6 +27,7 @@ namespace TaskForce.Rts
                 externalHealth = externalHealth, externalEnergy = externalEnergy,
                 stamina = navigation.CheckpointStamina, staminaCapacity = navigation.StaminaCapacity, sprint = navigation.SprintRequested,
                 prone = IsProne, itemRadar = itemRadarEnabled, stealth = stealthRequested,
+                generalJumpRemaining = navigation.GeneralJumpRemaining(now),
                 stealthRecovery = CheckpointNumber.Remaining(lastReconAttack + ClassSkills.ReconStealthRecoverySeconds, now),
                 attackRemaining = CheckpointNumber.Remaining(nextHit, now),
                 progress = progression.CaptureProgress(), plan = squadMember.AutoGrowth.Plan.Copy(),
@@ -104,7 +105,7 @@ namespace TaskForce.Rts
                         break;
                 }
             }
-            navigation.RestoreMovementState(saved);
+            navigation.RestoreMovementState(saved, now);
             RefreshInventoryWalkSpeed();
             squadMember.SkillOrders.RestoreRecharges(restored.Skills);
             return true;

@@ -21,6 +21,8 @@ namespace TaskForce.Rts
         internal float PlacementWidth => layout.previewPlacementWidth;
         private readonly RaycastHit[] hits = new RaycastHit[8];
         private MapFloorSurface[] surfaces;
+        [SerializeField] internal GeneralJumpLink[] generalJumpLinks;
+        internal bool HasGeneralJumpLinks => generalJumpLinks is { Length: > 0 };
         private int groundMask;
         private int displayedFloor;
         private int manualFloor;
@@ -71,6 +73,54 @@ namespace TaskForce.Rts
 
         private bool TrySurface(Vector3 point, out RaycastHit hit) =>
             Physics.Raycast(point + Vector3.up * .75f, Vector3.down, out hit, 1.5f, groundMask, QueryTriggerInteraction.Ignore);
+
+        internal bool TryGeneralJump(SquadUnit unit, Vector3 clicked, double now)
+        {
+            if (!HasGeneralJumpLinks || unit == null || unit.HasExtracted || !unit.Navigation.IsReady ||
+                !unit.Navigation.GeneralJumpReady(now) || !unit.TryGetComponent<Combatant>(out var member)) return false;
+
+            Vector3 from = unit.transform.position;
+            GeneralJumpLink chosen = null;
+            GeneralJumpFallRules.FloorConnection connection = default;
+            foreach (var link in generalJumpLinks)
+            {
+                if (link == null || !link.TryGetConnection(out var candidate) || !link.Matches(from, clicked)) continue;
+                if (chosen != null) return false;
+                chosen = link;
+                connection = candidate;
+            }
+            if (chosen == null || !layout.Bounds.Contains(new Vector2(from.x, from.z)) ||
+                !unit.Navigation.TrySpawnPosition(chosen.landing.position, .2f, out var landing) ||
+                !layout.Bounds.Contains(new Vector2(landing.x, landing.z)) || landing.y >= from.y ||
+                !GeneralJumpLink.WithinRange(from, landing) || !GeneralJumpLink.Supports(chosen.landingSurface, landing) ||
+                !HasJumpClearance(unit.Navigation.Agent, from, landing) ||
+                !GeneralJumpLanding.TryPrepare(member, connection, out var completion) ||
+                !unit.Navigation.Agent.Warp(landing)) return false;
+
+            member.ApplyOrder(Order.Stop, null, replaceSkillOrders: true);
+            unit.SetSightFloor(connection.LandingFloor.Value);
+            unit.Navigation.StartGeneralJumpCooldown(now);
+            return completion.TryComplete();
+        }
+
+        private static bool HasJumpClearance(NavMeshAgent agent, Vector3 from, Vector3 landing)
+        {
+            int mask = LayerMask.GetMask("Ground", "Obstacle", "Unit");
+            float radius = agent.radius;
+            float offset = .05f; // Keep the sweep clear of the supporting ground at each endpoint.
+            Vector3 bottom = Vector3.up * (radius + offset);
+            Vector3 top = Vector3.up * (Mathf.Max(radius, agent.height - radius) + offset);
+            Vector3 aboveLanding = new(landing.x, from.y, landing.z);
+            return !Blocked(from, aboveLanding) && !Blocked(aboveLanding, landing) &&
+                !Physics.CheckCapsule(landing + bottom, landing + top, radius, mask, QueryTriggerInteraction.Ignore);
+
+            bool Blocked(Vector3 start, Vector3 end)
+            {
+                Vector3 delta = end - start;
+                return delta.sqrMagnitude > 0 && Physics.CapsuleCast(start + bottom, start + top, radius,
+                    delta.normalized, delta.magnitude, mask, QueryTriggerInteraction.Ignore);
+            }
+        }
 
         internal bool AllowsMoveSnap(Vector3 requested, Vector3 sampled)
         {

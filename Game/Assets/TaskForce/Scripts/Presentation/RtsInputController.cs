@@ -35,6 +35,8 @@ namespace TaskForce.Rts
         private PointerEventData uiPointer;
         private bool targeting;
         internal bool PreparingJump { get; private set; }
+        private MapFloorRules GeneralJumpFloors => command.FloorRules ?? command.ActiveEncounter?.PlacementFloors;
+        internal bool CanAimGeneralJump => selection.Selected.Count == 1 && GeneralJumpFloors?.HasGeneralJumpLinks == true;
         internal event System.Action JumpPreparationChanged;
         private bool placingTestFlare;
         private bool placingMarker;
@@ -291,8 +293,13 @@ namespace TaskForce.Rts
             }
             if (PreparingJump)
             {
-                if (worldOrderPressed || moveOrder.WasPressedThisFrame() || (select.WasPressedThisFrame() && !overUi))
+                if (worldOrderPressed || moveOrder.WasPressedThisFrame()) CancelGesture();
+                else if (select.WasPressedThisFrame() && !overUi)
+                {
+                    if (CanAimGeneralJump && TryPickGround(position, out var landing))
+                        GeneralJumpFloors.TryGeneralJump(selection.Selected[0], landing, Time.timeAsDouble);
                     CancelGesture();
+                }
                 return;
             }
             if (worldOrderPressed)

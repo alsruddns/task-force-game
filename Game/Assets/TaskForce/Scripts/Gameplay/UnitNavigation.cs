@@ -16,16 +16,23 @@ namespace TaskForce.Rts
         private RtsPrototypeSettings.MovementConfiguration config;
         private float sprintRemaining;
         private float walkSpeed;
+        private double nextGeneralJump;
+        internal const double GeneralJumpCooldownSeconds = 2.5;
+        internal bool GeneralJumpReady(double now) => now >= nextGeneralJump;
+        internal void StartGeneralJumpCooldown(double now) => nextGeneralJump = now + GeneralJumpCooldownSeconds;
+        internal double GeneralJumpRemaining(double now) =>
+            System.Math.Min(GeneralJumpCooldownSeconds, CheckpointNumber.Remaining(nextGeneralJump, now));
         private Combatant combatant;
         internal void BindCombatant(Combatant actor) => combatant = actor;
         internal bool ActionBlocked => combatant != null && combatant.ActionBlocked;
 
         internal float StaminaCapacity { get; private set; }
         internal float CheckpointStamina => sprintRemaining;
-        internal void RestoreMovementState(SquadMemberCheckpoint saved)
+        internal void RestoreMovementState(SquadMemberCheckpoint saved, double now)
         {
             sprintRemaining = Mathf.Min(saved.stamina, StaminaCapacity);
             SprintRequested = saved.sprint;
+            nextGeneralJump = now + saved.generalJumpRemaining;
         }
         internal bool CanRestoreStamina => sprintRemaining < StaminaCapacity;
         internal void RestoreStamina(float amount) => sprintRemaining = Mathf.Min(StaminaCapacity, sprintRemaining + amount);

@@ -311,7 +311,7 @@ namespace TaskForce.Rts
             ShowStatus(statusKey == "PickupRestoreSkipped" ? "SaveResumedFromBackupPickupSkipped" : "SaveResumedFromBackup");
 
         private void RefreshStatusText() =>
-            statusText.text = input.PreparingJump ? UiText.Get("JumpPreparationUnavailable") : UiText.Get(statusKey, statusArguments);
+            statusText.text = input.PreparingJump ? UiText.Get(input.CanAimGeneralJump ? "JumpPreparation" : "JumpPreparationUnavailable") : UiText.Get(statusKey, statusArguments);
 
         private void StartRegularDemo() => StartWave(command.StartWaveDemo());
 
