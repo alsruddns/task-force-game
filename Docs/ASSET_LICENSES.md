@@ -188,3 +188,7 @@ Original Blender mesh/source, noncombat ambient and glide animation poses, rig, 
 ### TF-ART-41 — Original textile and cosmetic accessory alternatives
 
 All replaced jacket-only meshes, garment seams, fitted satchel/cap cosmetic derivatives and material variants are original Task Force assets using the prior recorded ART22/25/26/34/35 sources. No additional models, textures, animation, real-world equipment functionality or license changes. Existing MPFB2/CMU provenance unchanged.
+
+### TF-ART-42 — Original illustrative weather
+
+Original procedural shader and transient camera-relative quad geometry only. No external image, sound, weather data, texture or model acquisition. Prior ART36/38 source provenance remains unchanged.
