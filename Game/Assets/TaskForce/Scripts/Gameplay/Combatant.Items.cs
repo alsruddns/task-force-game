@@ -11,7 +11,8 @@ namespace TaskForce.Rts
         private PartStats? MountedPart(PartClass part) => PrimaryItem?.Attached(part)?.Definition.Part;
         internal float Passive(ItemEffect effect) => squadMember?.Inventory?.Passive(effect) ?? 0;
         private float Buff(ItemEffect effect) => itemBuffs.TryGetValue(effect, out var buff) ? buff.Value : 0;
-        internal float SkillCooldownFactor => 1 - Passive(ItemEffect.Communications);
+        internal float SkillCooldownFactor => Mathf.Clamp01(1 - Passive(ItemEffect.Communications) -
+            GrowthInvestment.CooldownReductionAt(AttributeRank(GrowthAttribute.Mastery)));
         internal int GameMagazineCapacity => (PrimaryItem?.Definition.Weapon?.Capacity ?? 0) + (MountedPart(PartClass.Magazine)?.Capacity ?? 0);
         internal double TemporaryShield => TemporaryShieldAt(Time.timeAsDouble);
         private double TemporaryShieldAt(double now)

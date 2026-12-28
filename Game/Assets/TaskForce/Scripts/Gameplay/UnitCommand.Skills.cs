@@ -1,0 +1,110 @@
+using System;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace TaskForce.Rts
+{
+    public sealed partial class UnitCommand
+    {
+        private SquadUnit activeSkillUnit;
+        internal bool AuxiliarySkills { get; private set; }
+        internal SquadUnit ActiveSkillUnit
+        {
+            get
+            {
+                SquadUnit first = null;
+                foreach (var unit in selection.Selected)
+                {
+                    if (unit == null || unit.HasExtracted || unit.SkillOrders == null ||
+                        !unit.TryGetComponent<Combatant>(out var actor) || !actor.Alive) continue;
+                    first ??= unit;
+                    if (unit == activeSkillUnit) return unit;
+                }
+                return first;
+            }
+        }
+
+        internal void CycleActiveSkillUnit()
+        {
+            var current = ActiveSkillUnit;
+            if (current == null) return;
+            bool next = false;
+            foreach (var unit in selection.Selected)
+            {
+                if (unit == null || unit.HasExtracted || unit.SkillOrders == null ||
+                    !unit.TryGetComponent<Combatant>(out var actor) || !actor.Alive) continue;
+                if (next) { activeSkillUnit = unit; return; }
+                next = unit == current;
+            }
+            activeSkillUnit = null;
+        }
+
+        internal void ToggleAuxiliarySkills() => AuxiliarySkills = !AuxiliarySkills;
+
+        internal SkillDefinition ActiveDefinition(GrowthSkill slot) =>
+            SkillCatalog.Resolve(ActiveSkillUnit?.DeploymentMember?.RoleId, slot, AuxiliarySkills);
+
+        internal SkillResult UseSkill(SquadUnit source, SkillDefinition skill, SkillTarget target, bool append)
+        {
+            if (!IsMapPreview || !AcceptsWorldInput || source == null || source != ActiveSkillUnit || Time.timeScale <= 0)
+                return SkillResult.Blocked;
+            return source.SkillOrders.Submit(skill, target, append, Time.timeAsDouble,
+                (point, range) => TryQueuedMove(source.Navigation, point, range));
+        }
+
+        internal bool CancelSelectedSkills()
+        {
+            bool cancelled = false;
+            foreach (var unit in selection.Selected)
+            {
+                if (unit?.SkillOrders?.Cancel() != true) continue;
+                unit.GetComponent<Combatant>().SetOrder(Order.Stop);
+                cancelled = true;
+            }
+            return cancelled;
+        }
+
+        internal void QueueSelectedMove(Vector3 target)
+        {
+            if (!IsMapPreview || !AcceptsWorldInput || Time.timeScale <= 0) return;
+            var config = settings.MovementSettings;
+            FormationLayout.FillCandidates(target, selection.Selected.Count, config.formationSpacing, config.extraSearchRings, candidates);
+            int offset = 0;
+            foreach (var unit in selection.Selected)
+            {
+                if (unit == null || unit.HasExtracted || unit.SkillOrders == null || unit.Navigation.ActionBlocked) continue;
+                unit.SkillOrders.QueueMove(candidates[offset++], (point, range) => TryQueuedMove(unit.Navigation, point, range));
+            }
+        }
+
+        private bool TryQueuedMove(UnitNavigation navigation, Vector3 target, float range)
+        {
+            if (!navigation.IsReady) return false;
+            var agent = navigation.Agent;
+            var path = new NavMeshPath();
+            var filters = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
+            float snap = settings.MovementSettings.sampleRadius;
+            if (range > 0)
+            {
+                var toward = navigation.transform.position - target;
+                toward.y = 0;
+                if (toward.sqrMagnitude < .001f) toward = Vector3.forward;
+                // Try points close to the edge first, then the destination if a building obstructs them.
+                float offset = Mathf.Max(0, range - agent.stoppingDistance - .2f);
+                for (int i = 0; i < 8; i++)
+                {
+                    int step = i == 0 ? 0 : (i + 1) / 2 * (i % 2 == 0 ? -1 : 1);
+                    Vector3 candidate = target + Quaternion.Euler(0, step * 45, 0) * toward.normalized * offset;
+                    if (TryCandidate(candidate)) return true;
+                }
+            }
+            return TryCandidate(target);
+
+            bool TryCandidate(Vector3 location) =>
+                NavMesh.SamplePosition(location, out var hit, snap, filters) &&
+                (FloorRules == null || FloorRules.AllowsMoveSnap(target, hit.position)) &&
+                (range <= 0 || Vector3.Distance(target, hit.position) <= range) &&
+                navigation.TryPlan(hit.position, path) && navigation.TryApply(hit.position, path, fromQueue: true);
+        }
+    }
+}

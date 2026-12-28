@@ -175,6 +175,7 @@ namespace TaskForce.Rts
             squadMember = Enemy ? null : GetComponent<SquadUnit>();
             roleStats = !Enemy && owner.CoreMatch ? MatchCoreRules.ForRole(squadMember.DeploymentMember?.RoleId) : null;
             progression = roleStats.HasValue ? squadMember.Progression : null;
+            if (roleStats.HasValue) squadMember.InitializeSkills(this);
             injuries = roleStats.HasValue ? new InjuryState() : null;
             if (navigation != null) navigation.BindCombatant(this);
             externalHealth = externalEnergy = 0;
@@ -223,12 +224,15 @@ namespace TaskForce.Rts
             }
         }
 
-        public void SetOrder(Order order, Combatant target = null)
+        public void SetOrder(Order order, Combatant target = null) => ApplyOrder(order, target, replaceSkillOrders: true);
+
+        internal void ApplyOrder(Order order, Combatant target, bool replaceSkillOrders = false)
         {
             if (!Alive || (ActionBlocked && order != Order.Stop)) return;
             if (!Enemy && order == Order.Attack &&
                 (target == null || !target.Enemy || !target.Alive || !InRange(target) || !encounter.IsSpotted(target)))
                 return;
+            if (replaceSkillOrders) squadMember?.SkillOrders?.Cancel();
             squadMember?.Inventory?.CancelUse();
             if (order != Order.Move) Halt();
             Current = order;
@@ -382,6 +386,7 @@ namespace TaskForce.Rts
             health -= result.HealthLoss;
             HealthChanged?.Invoke();
             if (Health > 0) return;
+            squadMember?.SkillOrders?.Cancel();
             Halt();
             Target = null;
             gameObject.SetActive(false);
@@ -438,6 +443,7 @@ namespace TaskForce.Rts
                     else Damage(infection.Tick(Time.timeAsDouble));
                 }
                 squadMember?.Inventory?.AdvanceUse(this, Time.timeAsDouble);
+                if (Time.deltaTime > 0) squadMember?.SkillOrders?.Advance(Time.timeAsDouble);
             }
             if (!Alive || ActionBlocked || Current == Order.Stop || Current == Order.Move) return;
             if (!Enemy)

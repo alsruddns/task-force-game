@@ -5,6 +5,7 @@ namespace TaskForce.Rts
 {
     internal static class MatchCoreRules
     {
+        internal const string DefaultRoleId = "rifleman";
         internal readonly struct RoleStats
         {
             internal readonly int Health;
@@ -54,7 +55,7 @@ namespace TaskForce.Rts
             })
         };
 
-        internal static RoleStats ForRole(string roleId) => Roles[roleId ?? "rifleman"];
+        internal static RoleStats ForRole(string roleId) => Roles[roleId ?? DefaultRoleId];
         internal static decimal Reward(int grade) => DefeatXp[grade - 1];
         internal static decimal Multiplier(int growing) => Share[Math.Clamp(growing - 1, 0, Share.Length - 1)];
         internal static UnitProgression NewProgression() => new(Curve);

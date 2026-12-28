@@ -26,6 +26,8 @@ namespace TaskForce.Rts
         public UnitNavigation Navigation => navigation;
         public bool IsSelected { get; private set; }
         internal UnitInventory Inventory { get; set; }
+        internal UnitSkillOrders SkillOrders { get; private set; }
+        internal void InitializeSkills(Combatant actor) => SkillOrders = new UnitSkillOrders(this, actor);
         internal AutoGrowth AutoGrowth { get; set; }
         public UnitProgression Progression { get; internal set; }
         public SquadFormation.Member DeploymentMember { get; internal set; }

@@ -24,7 +24,7 @@ namespace TaskForce.Rts
         }
     }
 
-    public sealed class UnitCommand : MonoBehaviour
+    public sealed partial class UnitCommand : MonoBehaviour
     {
         [SerializeField] private RtsPrototypeSettings settings;
         [SerializeField] private UnitSelection selection;
@@ -252,6 +252,7 @@ namespace TaskForce.Rts
 
         public MoveCommandResult RejectInvalidDestination()
         {
+            CancelSelectedSkills();
             int count = selection.Selected.Count;
             return Publish(count == 0 ? MoveCommandStatus.NoSelection : MoveCommandStatus.InvalidDestination, 0, count);
         }
@@ -263,6 +264,7 @@ namespace TaskForce.Rts
             if (count == 0)
                 return Publish(MoveCommandStatus.NoSelection, 0, 0);
 
+            CancelSelectedSkills();
             RtsPrototypeSettings.MovementConfiguration config = settings.MovementSettings;
             if (!units[0].Navigation.IsReady)
                 return Publish(MoveCommandStatus.NoCompletePath, 0, count);

@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 namespace TaskForce.Rts
 {
-    public sealed class RtsInputController : MonoBehaviour
+    public sealed partial class RtsInputController : MonoBehaviour
     {
         [SerializeField] private RtsPrototypeSettings settings;
         [SerializeField] private InputActionAsset inputActions;
@@ -136,11 +136,12 @@ namespace TaskForce.Rts
 
             var keys = Keyboard.current;
             if (keys?.escapeKey.wasPressedThisFrame == true && focus is not InputField &&
-                (aimedItem != null || command.CancelSelectedTreatment()))
+                (aimedItem != null || aimedSkill != null || (command.CancelSelectedTreatment() | command.CancelSelectedSkills())))
             {
                 CancelGesture();
                 return;
             }
+            ReadSkillKeys(keys, overUi, focus);
             if (keys != null && command.IsMapPreview && !overUi && focus == null)
             {
                 for (int slot = 0; slot < UnitInventory.SlotCount; slot++)
@@ -165,7 +166,7 @@ namespace TaskForce.Rts
             }
             if (moveOrder.WasPressedThisFrame())
             {
-                if (aimedItem != null)
+                if (aimedItem != null || aimedSkill != null)
                 {
                     CancelGesture();
                     return;
@@ -175,6 +176,11 @@ namespace TaskForce.Rts
                 CancelTestFlarePlacement();
             }
 
+            if (aimedSkill != null && select.WasPressedThisFrame())
+            {
+                if (!overUi) ConfirmAimedSkill(position);
+                return;
+            }
             if (aimedItem != null && select.WasPressedThisFrame())
             {
                 if (!overUi)
@@ -264,7 +270,10 @@ namespace TaskForce.Rts
         private void IssueWorldMove(Vector2 position)
         {
             if (TryPickGround(position, out var point))
-                command.MoveSelected(point);
+            {
+                if (command.IsMapPreview && shift.IsPressed()) command.QueueSelectedMove(point);
+                else command.MoveSelected(point);
+            }
             else
                 command.RejectInvalidDestination();
         }
@@ -319,6 +328,8 @@ namespace TaskForce.Rts
             placingMarker = false;
             aimedItem = null;
             itemSource = null;
+            aimedSkill = null;
+            skillSource = null;
             targeting = false;
             selecting = false;
             if (selectionBox != null)

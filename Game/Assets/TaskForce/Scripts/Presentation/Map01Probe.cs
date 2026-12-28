@@ -22,18 +22,43 @@ namespace TaskForce.Rts
         private static bool LogisticsSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore03B") >= 0;
         private static bool FarmSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore03C") >= 0;
         private static bool EquipmentSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore03D") >= 0;
+        private static bool SkillSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04A") >= 0;
         internal static bool Requested => InjurySmokeRequested || DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            StartCoroutine(EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
+            StartCoroutine(SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
                 LogisticsSmokeRequested ? VerifyLogisticsPlayer() : InventorySmokeRequested ? VerifyInventoryPlayer() :
                 InjurySmokeRequested ? VerifyInjuryPlayer() : DamageSmokeRequested ? VerifyDamagePlayer() :
                 PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifySkillPlayer()
+        {
+            yield return null;
+            var command = GetComponent<UnitCommand>();
+            var selection = GetComponent<UnitSelection>();
+            bool opened = Press("Use default squad");
+            yield return null;
+            var unit = selection.Units[0];
+            var actor = unit.GetComponent<Combatant>();
+            selection.SelectSingle(unit, false);
+            yield return new WaitForSeconds(.15f);
+            bool unlocked = command.InvestSkill(unit, GrowthSkill.Training, 0) == InvestmentResult.Applied;
+            actor.ReceiveDirectHealthDamage(60);
+            double health = actor.CurrentHealth;
+            double energy = actor.Energy;
+            bool activated = Press("Toggle Skills") && Press("Skill Q");
+            var state = unit.SkillOrders.Read(SkillCatalog.SelfAid, Time.timeAsDouble);
+            bool ok = opened && command.AcceptsWorldInput && unlocked && activated &&
+                unit.SkillOrders.Result == SkillResult.Applied && actor.CurrentHealth == health + 25 &&
+                actor.Energy == energy - 20 && state.Charges == 0 && state.Seconds >= 29.9;
+            Debug.Log($"TFCORE04A: formation={opened}; unlocked={unlocked}; activated={activated}; healing={actor.CurrentHealth - health}; MP={energy - actor.Energy}; cooldown={state.Seconds:F2}; pass={ok}.");
+            Application.Quit(ok ? 0 : 2);
         }
 
         private IEnumerator VerifyEquipmentPlayer()

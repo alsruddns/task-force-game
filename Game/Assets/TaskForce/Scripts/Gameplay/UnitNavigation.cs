@@ -88,16 +88,26 @@ namespace TaskForce.Rts
             return IsReady && agent.CalculatePath(target, path) && path.status == NavMeshPathStatus.PathComplete;
         }
 
-        public bool TryApply(Vector3 target, NavMeshPath path)
+        public bool TryApply(Vector3 target, NavMeshPath path) => TryApply(target, path, false);
+
+        internal bool TryApply(Vector3 target, NavMeshPath path, bool fromQueue)
         {
             if (ActionBlocked || !IsReady || path.status != NavMeshPathStatus.PathComplete || !agent.SetPath(path))
                 return false;
 
             agent.isStopped = false;
-            GetComponent<Combatant>()?.SetOrder(Order.Move);
+            combatant?.ApplyOrder(Order.Move, null, replaceSkillOrders: !fromQueue);
             Destination = target;
             HasDestination = true;
             return true;
+        }
+
+        internal bool PathFinished(out bool arrived)
+        {
+            arrived = IsReady && HasDestination &&
+                (transform.position - Destination).sqrMagnitude <= Mathf.Pow(agent.stoppingDistance + .15f, 2);
+            return arrived || !IsReady || !HasDestination || (!agent.pathPending &&
+                (!agent.hasPath || agent.pathStatus != NavMeshPathStatus.PathComplete));
         }
 
         internal void ToggleSprint()

@@ -1,0 +1,84 @@
+using System;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+namespace TaskForce.Rts
+{
+    public sealed partial class PrototypeHud
+    {
+        private RectTransform skillPanel;
+        private Text skillMode, skillStatus, skillCue;
+        private readonly Text[] skillSlots = new Text[4];
+        private double nextSkillRefresh;
+
+        private void CreateSkillPanel(Transform canvas)
+        {
+            if (!command.IsMapPreview) return;
+            skillPanel = CreatePanel("Skills Panel", canvas, new Vector2(.5f, 1), new Vector2(0, -13), new Vector2(448, 91));
+            var toggle = CreateHudButton(skillPanel, "Toggle Skills", 6, out skillMode, 8, 110);
+            toggle.onClick.AddListener(input.ToggleSkillPanel);
+            skillStatus = CreateLabel("Skill Status", skillPanel, 125, 8, 315);
+            PositionTop(skillStatus.rectTransform, 125, 8, 315, 32);
+            for (int i = 0; i < skillSlots.Length; i++)
+            {
+                var slot = (GrowthSkill)i;
+                var button = CreateHudButton(skillPanel, "Skill " + slot, 41, out skillSlots[i], 8 + 109 * i, 104);
+                PositionTop((RectTransform)button.transform, 8 + 109 * i, 41, 104, 41);
+                PositionTop(skillSlots[i].rectTransform, 5, 3, 94, 36);
+                skillSlots[i].fontSize = 12;
+                skillSlots[i].horizontalOverflow = HorizontalWrapMode.Wrap;
+                button.onClick.AddListener(() =>
+                {
+                    var keys = Keyboard.current;
+                    input.PressSkill(slot, keys != null && (keys.leftShiftKey.isPressed || keys.rightShiftKey.isPressed));
+                });
+            }
+            skillCue = CreateLabel("Skill visual cue", (RectTransform)canvas, 0, 0, 30);
+            skillCue.text = "•";
+            skillCue.fontSize = 22;
+            skillCue.color = new Color(.65f, 1f, .8f);
+            skillCue.raycastTarget = false;
+            skillCue.gameObject.SetActive(false);
+        }
+
+        private void RefreshSkills()
+        {
+            if (skillPanel == null) return;
+            var unit = command.ActiveSkillUnit;
+            double now = Time.timeAsDouble;
+            Vector3? cue = unit?.SkillOrders?.VisualPoint(now);
+            Camera view = Camera.main;
+            skillCue.gameObject.SetActive(cue.HasValue && view != null);
+            if (cue.HasValue && view != null)
+            {
+                var screen = view.WorldToScreenPoint(cue.Value + Vector3.up);
+                bool visible = screen.z > 0;
+                if (visible) skillCue.rectTransform.position = new Vector2(screen.x, screen.y);
+                else skillCue.gameObject.SetActive(false);
+            }
+
+            if (Time.unscaledTimeAsDouble < nextSkillRefresh) return;
+            nextSkillRefresh = Time.unscaledTimeAsDouble + .1;
+            skillPanel.gameObject.SetActive(unit != null && command.AcceptsWorldInput);
+            if (unit == null) return;
+            skillMode.text = UiText.Get(command.AuxiliarySkills ? "SkillAux" : "SkillMain");
+            var orders = unit.SkillOrders;
+            var result = orders.Result == SkillResult.None ? input.SkillInputResult : orders.Result;
+            string status = UiText.Get("Skill" + result);
+            if (orders.LastFailure != SkillResult.None && orders.LastFailure != result)
+                status += " · " + UiText.Get("SkillLastFailure", UiText.Get("Skill" + orders.LastFailure));
+            skillStatus.text = input.AimingSkill ? UiText.Get("SkillAim") :
+                UiText.Get("SkillStatus", unit.DeploymentMember?.RoleLabel ?? unit.name, orders.Pending, status);
+            for (int i = 0; i < skillSlots.Length; i++)
+            {
+                var key = (GrowthSkill)i;
+                var definition = command.ActiveDefinition(key);
+                var entry = orders.Read(definition, now);
+                skillSlots[i].text = definition == null || entry.Maximum == 0
+                    ? $"{key} · {UiText.Get("Skill" + entry.Status)}"
+                    : UiText.Get("SkillSlot", key, UiText.Get("SkillSelfAid"), entry.Energy, entry.Charges, entry.Maximum, Math.Ceiling(entry.Seconds));
+            }
+        }
+    }
+}

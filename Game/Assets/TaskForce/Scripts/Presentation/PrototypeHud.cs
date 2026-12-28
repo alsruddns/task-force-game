@@ -143,6 +143,7 @@ namespace TaskForce.Rts
                 injuryPanel.gameObject.SetActive(false);
             }
             CreateInventoryPanel(canvas);
+            CreateSkillPanel(canvas);
             CreateGrowthPanel(canvas);
             hudLabels = canvas.GetComponentsInChildren<Text>(true);
             RefreshDetails();
@@ -546,6 +547,7 @@ namespace TaskForce.Rts
         {
             RefreshInjuryTimers();
             RefreshArmorStatus();
+            RefreshSkills();
             if (floorRules != null)
             {
                 var mapControls = (Floor: floorRules.DisplayedFloor, Automatic: floorRules.AutomaticDisplay, Placing: input.PlacingMarker);

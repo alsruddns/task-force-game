@@ -292,3 +292,16 @@ GDD v0.58 §§9.1–9.6 및 AGENTS v21 기준. 기존 8칸 인벤토리, 피해�
 Edit Mode `EquipmentContentTests|FarmSessionTests|InventorySlotTests|InventoryLogisticsTests` 18/18. Play Mode `Map01EquipmentTests|Map01FarmingTests|Map01InventoryTests|Map01LogisticsTests|Map01CombatDamageTests|Map01InjuryTests` 9/9. 마지막 HUD·상태 수정 후 관련 `Map01EquipmentTests|Map01InventoryTests` 4/4. 파츠 취소·교체·수납 실패·드롭 귀속, 방어구 쉴드·CD, 성장과 상태이상 회귀, 강화 중복·시간·일시정지, 실제 상자 습득 및 조명총 범위·3회 소모를 확인했다. 테스트와 빌드 로그는 로컬 `Game/Logs/TFCORE03D-*`에 있다.
 
 Windows x64 `Game/Builds/TFCORE03D/TaskForce.exe`에서 **Use default squad → 대원 선택 → 보급 상자 근처 Take Supply → 해당 기타 슬롯 사용 또는 F7으로 파츠 드래그**. 자동 재현 인수는 `-batchmode -nographics -tfCore03D -tfFarmSeed 3103 -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -logFile TFCORE03D-Windows.log`이다. 편성 화면과 HUD 버튼을 거쳐 무작위 파츠 획득 및 장착, 방호 강화 소비와 방어 +20을 확인했다. 시드 3103에서 고정 7곳, 랜덤 시작 96곳(소모품 88), 210초 포함 누적 170곳(소모품 156), 소모품 추첨 175회, 미지원 정의 38회(추가 그룹 포함), 위치 부족 0회, 종료 코드 0. 잠금 화면으로 직접 키·마우스 조작, 화면 배치 및 한글 렌더링은 수동 검수가 남았다.
+
+## TF-CORE-04A 공통 스킬 실행과 예약 명령
+
+GDD v0.58 §§5.0, 6.1, 6.3–6.4.1 및 AGENTS v21 기준. Map01의 성장 랭크·MP·상태이상·이동·HUD를 재사용한다.
+
+- `SkillDefinition`에 랭크별 MP·쿨타임·충전수·사거리·준비·지연·지속·틱을 둔다. 자가·지점·생존 아군 대상을 구분한다. 패시브 정의는 액티브 명령에서 제외한다. 궁극기는 기존 성장 랭크와 6/11/16/20 제한을 사용한다. 현재 콘텐츠는 군사훈련 1단계 자가 응급치료이며 기본 분대에는 기존 소총수 역할을 적용한다.
+- `UnitSkillOrders`는 대원별 요청, 시전, 충전과 결과를 관리한다. Shift+우클릭과 Shift+스킬 요청은 순서대로 실행된다. 지점·아군 스킬이 범위 밖이면 NavMesh 경로로 접근한 뒤 재검증한다. 경로나 대상·MP·CD 조건이 실패한 요청을 건너뛰고 다음 예약을 진행한다. 일반 이동·정지·Esc는 해당 대원의 예약과 시전을 취소한다. 다중 선택에서 Tab으로 스킬 실행 대원을 바꾼다.
+- 준비와 예약 단계에서 MP를 차감하지 않고 실제 발동 시 확정한다. 시작한 쿨타임과 충전 간격은 숙련도와 전술 통신 장비의 감소분을 그 시점에 반영한다. 최초 충전은 가득 차며 충전을 한 번에 하나씩 회복한다. 랭크 상승은 진행 중인 타이머와 충전량을 초기화하지 않는다. 실제 발동 이후 중단하면 확정 비용을 유지하며 일시정지 중에는 시뮬레이션 시간이 흐르지 않는다.
+- 즉발·지연·고정 지점으로 이동하는 가상 표시·지속 틱을 `SkillTiming`에서 관리한다. 자가 응급치료는 HP25와 하급 출혈·경상 해제, MP20·CD30이다. 기본 Q/W/E/R과 B 보조 전환, 상태·비용·충전·재사용 시간·실패 이유 표시는 기존 한영 HUD에 연결했다. 나머지 병과 스킬과 새 패시브 효과는 미지원 상태이며 미정 시전 수치·개별 효과는 검증용 데이터로만 다뤘다.
+
+Edit Mode `SkillTimingTests|GrowthInvestmentTests` 8/8, Play Mode `Map01SkillTests|Map01InventoryTests|Map01FloorTests|Map01GrowthTests` 11/11. 충전 순차 회복과 기존 종료 시점 보존, 가상 시각 도달 및 지속 틱 중복 방지, UI 포커스와 F1 분리, NavMesh 예약·실패 후 진행, 일시정지, 발동 전후 취소 비용을 확인했다. 로그와 결과 XML은 로컬 `Game/Logs/TFCORE04A-*`에 있다.
+
+Windows x64 `Game/Builds/TFCORE04A/TaskForce.exe`에서 **기본 분대 사용 → 대원 선택 → 성장의 군사훈련 1단계 투자 → 부상 대원에서 B → Q**. `-batchmode -nographics -tfCore04A -logFile TFCORE04A-Windows.log` 자동 실행은 기존 편성 화면을 거쳐 군사훈련을 해금하고 HUD에서 사용하여 HP +25, MP −20, 쿨타임 30초 및 종료 코드 0을 확인했다. Windows 잠금으로 직접 키·마우스 조작과 한글 렌더링·HUD 배치는 수동 미검수다.
