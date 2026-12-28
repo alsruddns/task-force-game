@@ -1423,3 +1423,11 @@ Map01 Layout Inspector의 **Scene overlay → Regions → Compare two region exp
 숨김 BelowNormal Windows 빌드 및 x64 헤더·포장 파일 확인 완료. 기본 실행은 Null 장치 시작 후 12초 관찰 중 캡처를 생성하지 않았고 검증용 프로세스만 종료했다. 기록 실행의 1인·8인 스모크는 선택·일시정지·격리 저장 읽기와 재개를 통과했다. 신규 v2 JSON·CSV의 FPS/GPU는 N/A였으며 패키지 검토 도구에서도 확인했다. PowerShell 7과 Windows PowerShell 5.1에서 요약 입력 각 9/9 통과. 25C 실행 파일과 제품 정보의 해시는 동일했다. `Game/Logs/TFCORE27C-{Build,DefaultOff,OptIn-1,OptIn-8,Viewer-PS51}.log` 참조.
 
 수동 검수 전 재포장해야 할 결함은 이번 점검에서 확인되지 않았다. 일반 F 점프는 확정된 동작 조건을 기다린다. 우선 수동으로 한·영 화면과 키·마우스, FHD/QHD 및 이어하기를 확인한다. 그 후 별도 실제 경기에서 50분 생존·탈출과 성능을 기록한다. 16A 실시간 경기는 46분 46.5초에 전원 탈락했고 20D의 55분 검증은 분리 타이머였다.
+
+## TF-CORE-28A 그래픽 후보 읽기 전용 호환성 검사
+
+PowerShell 7에서 `./Game/Tools/Test-VisualIntegrationCatalog.ps1 -CatalogPath <VisualIntegrationCatalog.json>`을 실행한다. 특정 후보 누락도 확인하려면 `-ExpectedVisualId`에 후보 ID를 전달한다. 결과는 PowerShell 객체이며 `ConvertTo-Json -Depth 6`으로 보고서를 볼 수 있다. JSON 스키마와 중복 ID, 후보 종류·네임스페이스, 의존성·참조 인덱스, 경로 문자열 및 승인·라이선스 상태를 검토한다. 참조 경로는 문자열로만 검사한다. 자산과 연결 대상의 실재 여부는 후속 확인 사항이다.
+
+`feature/graphics`의 카탈로그 커밋 `3793f9b` 기준 36개 후보, 고유 ID 65개, 인덱스 참조 393개. 검토 범위인 인물 외형·모션, 일반 환경, UI·초상·시각 효과 후보 28개에서 구조 오류 0건. 이 28개는 전부 제작 반영과 라이선스 승인 대기다. 생물 시각 후보 8개는 검토 범위에서 제외했다. 입력 파일의 검사 전후 해시가 일치했다. 합성 입력 3종(정상, 중복·미등록·미승인·경로 오류, 미지원 버전)을 통과했다.
+
+21B 외형 카탈로그는 슬롯별 ID에서 단일 서브메시·재질을 찾고 누락 시 기본 외형을 표시한다. 다중 렌더러 리그와 초상 아틀라스의 연결 방식, `medic` 같은 실제 병과 ID와 `visual.ui.portrait.claire` 같은 후보 ID의 매핑은 승인 대기다. 24C의 `Idle/Walk/Jog`와 대응하는 후보 ID 3개는 존재한다. 점프·저자세·회전 후보는 별도 시각 미리보기이므로 기존 상태 계약으로 적용할 수 있는지 따로 정해야 한다. 7개 Map01 지역은 기존 안정 ID와 배치 manifest를 유지한다. 환경 후보를 어느 지역·좌표에 쓸지는 배치 승인과 별개로 검토한다. 최종 자산 선택, 크기·LOD와 기본 외형 기준, 릴리스 권리·출처 표시를 확정한 후 통합을 검토한다.
