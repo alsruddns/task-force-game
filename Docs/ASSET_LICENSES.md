@@ -208,3 +208,7 @@ Original analytic mesh/vertex-color shader and abstract art motifs only, no addi
 ### TF-ART-46 — Original woodland edge art candidate
 
 Reuses existing original ART24 tree geometry/leaf materials and ART38 schematic cabin/geography, retains prior recorded provenance (including applicable CC0 surface material sources). Original forest-floor texture, scenic branch/stem/rock/understory and mesh grouping code added; no new external texture, asset, model, paid service or package.
+
+### TF-ART-47 — Original decorative water UV movement
+
+Existing original ART31/36 color/normal water maps and prior ART38 geographic/art assets reused with original presentation-only material offset code. No new source textures, shader package, licensed model, audio asset, external service or actual fluid/other gameplay functionality. Existing provenance remains unchanged.

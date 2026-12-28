@@ -1,0 +1,32 @@
+[
+  {
+    "label": "Harbor",
+    "frame_a": 0,
+    "frame_b": 40,
+    "sample_rect": [
+      120,
+      20,
+      330,
+      120
+    ],
+    "mean_a": 92.17096825396825,
+    "mean_b": 92.12669841269842,
+    "mean_abs_rgb_delta": 1.6454761904761905,
+    "fraction_channels_changed_above_3": 0.115
+  },
+  {
+    "label": "River",
+    "frame_a": 50,
+    "frame_b": 90,
+    "sample_rect": [
+      530,
+      300,
+      710,
+      420
+    ],
+    "mean_a": 100.71274691358025,
+    "mean_b": 100.51242283950617,
+    "mean_abs_rgb_delta": 1.4397993827160493,
+    "fraction_channels_changed_above_3": 0.0924537037037037
+  }
+]
