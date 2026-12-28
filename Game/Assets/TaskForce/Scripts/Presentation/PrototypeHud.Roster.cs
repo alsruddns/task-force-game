@@ -74,9 +74,12 @@ namespace TaskForce.Rts
                 name.resizeTextMinSize = 9;
                 name.resizeTextMaxSize = 11;
                 name.horizontalOverflow = HorizontalWrapMode.Wrap;
-                var state = rosterStates[index] = CreateLabel("Member status", (RectTransform)button.transform, 3, 17, width - 8);
-                PositionTop(state.rectTransform, 3, 17, width - 8, 16);
+                var state = rosterStates[index] = CreateLabel("Member status", (RectTransform)button.transform, 2, 17, width - 4);
+                PositionTop(state.rectTransform, 2, 17, width - 4, 16);
                 state.fontSize = 10;
+                state.resizeTextForBestFit = true;
+                state.resizeTextMinSize = 8;
+                state.resizeTextMaxSize = 10;
                 var bar = CreateBarPart("Member health", button.transform, new Color(.12f, .19f, .20f));
                 PositionTop(bar, 3, 34, width - 8, 3);
                 var fill = rosterHealth[index] = CreateBarPart("Health fill", bar, new Color(.30f, .78f, .60f));

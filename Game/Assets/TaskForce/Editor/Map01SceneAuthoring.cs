@@ -22,14 +22,20 @@ namespace TaskForce.Rts.Editor
         public static void BuildMovementDiagnosticsWindows() =>
             BuildPreview("Builds/TFCORE18B/TaskForce.exe", ScenePath, Map01FloorAuthoring.ScenePath);
 
-        public static void BuildInternalQaWindows()
+        public static void BuildInternalQaWindows() =>
+            BuildInternalQaWindows("Builds/TFCORE18A/TaskForce.exe", "Task Force Game QA");
+
+        public static void BuildRosterLegibilityWindows() =>
+            BuildInternalQaWindows("Builds/TFCORE18D/TaskForce.exe", "Task Force Game QA 18D");
+
+        private static void BuildInternalQaWindows(string output, string productName)
         {
             // A separate Windows product name gives this player its own local profiles, settings and saves.
             string originalProduct = PlayerSettings.productName;
             try
             {
-                PlayerSettings.productName = "Task Force Game QA";
-                BuildPreview("Builds/TFCORE18A/TaskForce.exe", ScenePath);
+                PlayerSettings.productName = productName;
+                BuildPreview(output, ScenePath);
             }
             finally
             {

@@ -35,6 +35,7 @@ namespace TaskForce.Rts.Tests
 
                 Assert.That(label.text, Is.EqualTo("0"));
                 Assert.That(state.text, Is.EqualTo(member.DeploymentMember.RoleLabel));
+                AssertSingleLine(state, UiText.English("RadioOperator"));
                 selection.SelectSquad();
                 selection.SetGroup(9);
                 hud.RefreshRosterStrip();
@@ -59,6 +60,7 @@ namespace TaskForce.Rts.Tests
                 hud.RefreshRosterStrip();
                 Assert.That(state.text, Is.EqualTo(UiText.Get("RosterExtracted")));
                 if (UiText.IsKorean) Assert.That(state.text, Is.Not.EqualTo(UiText.English("RosterExtracted")));
+                AssertSingleLine(state, UiText.Get("RadioOperator"));
 
                 member.HasExtracted = false;
                 member.IsLeader = false;
@@ -101,5 +103,13 @@ namespace TaskForce.Rts.Tests
 
         private static Text FindLabel(string control) =>
             GameObject.Find(control).transform.Find("Label").GetComponent<Text>();
+
+        private static void AssertSingleLine(Text label, string expected)
+        {
+            var generator = new TextGenerator();
+            Assert.That(generator.Populate(expected, label.GetGenerationSettings(label.rectTransform.rect.size)), Is.True);
+            Assert.That(generator.lineCount, Is.EqualTo(1));
+            Assert.That(generator.characterCountVisible, Is.GreaterThanOrEqualTo(expected.Length));
+        }
     }
 }
