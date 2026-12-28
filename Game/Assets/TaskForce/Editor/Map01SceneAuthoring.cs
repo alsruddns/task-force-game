@@ -19,6 +19,9 @@ namespace TaskForce.Rts.Editor
         private const string ScenePath = Root + "/Scenes/Map01.unity";
         internal const string OverviewName = "Map01 | 6 x 6 sectors";
 
+        public static void BuildMovementDiagnosticsWindows() =>
+            BuildPreview("Builds/TFCORE18B/TaskForce.exe", ScenePath, Map01FloorAuthoring.ScenePath);
+
         public static void BuildInternalQaWindows()
         {
             // A separate Windows product name gives this player its own local profiles, settings and saves.

@@ -1095,3 +1095,20 @@ QA 빌드의 제품 이름은 **Task Force Game QA**다. Windows에서 일반 �
 - 후보 플레이어 숨김 검증 5/5 통과. 1인 편성·계정/이력은 `-tfCore14B`, 8인 편성·날씨 및 구조선 표시는 `-tfCore11C`, Map01 8인 이동·35개 경로·5개 교량은 `-tfCore12C`, 그래픽 저장/재실행은 `-tfCore15C` 두 번이다. 실제 GPU·FPS, 창 크기와 물리 입력은 미검증이다.
 - 추가로 실행한 기존 `-tfCore04D` 종합 진단은 Map01 후보에서 검증 실패 코드 2를 반환했다. 접근·획득·빈 물자 거부는 통과했으나, Map01Floors 빌드용 300m 및 그룹 속도 기준은 통과하지 않았다. 해당 기준을 후보 통과 건수에 넣지 않았다. 올바른 Map01 이동 진단과 Play Mode 모의 우클릭 테스트가 각각 통과해 이번에는 이동 규칙을 수정하지 않았다.
 - 로그는 `Game/Logs/TFCORE18A-{Build,EditMode,PlayMode}.log`, `Game/Logs/TFCORE18A-Windows-*.log`에 있다. 모든 자동 실행은 숨김·BelowNormal 배치 및 격리된 프로필로 진행했다.
+
+
+## TF-CORE-18B Map01 이동 진단 기준점 보정
+
+18A의 속도 실패는 Map01 후보에서 Map01Floors용 이동 진단을 실행했을 때 발생했다. 같은 Windows 빌드로 두 씬을 따로 열어 재현했다. 시작 표식의 Y는 0m이지만 Map01의 해당 NavMesh 높이는 **0.250m**, Map01Floors는 **0.023m**였다. 기존 0.2m의 3차원 탐색은 Map01에서 실패했고, 진단은 기본 출격 위치에서 약 205m를 이동한 값을 300m 기준과 비교했다. 그룹 검사는 실패 결과의 좌표를 다시 사용해 무효 위치를 에이전트에 전달했다. 원래 Map01Floors 씬은 기존 진단 그대로 30.000m/s와 10.017초로 통과했다.
+
+진단에서 시작·종점·그룹 출발 표식을 기존 경로 감사의 바닥 탐색으로 먼저 해석하고, 해당 에이전트의 NavMesh와 원래 수평 허용 범위 0.2m를 확인한다. 검사 실패 시 이동 명령이나 Warp를 실행하기 전에 중단한다. 기존 첫 이동 속도, 300m 시간, 그룹 분리 기준 및 실제 캐릭터 이동 설정은 그대로다.
+
+| 수정 후 Windows 배치 | 첫 이동 스텝 | 이동 거리 | 게임 시간 | 2인 첫 이동 스텝 |
+|---|---:|---:|---:|---:|
+| Map01 | 30.000 m/s | 299.995 m | 10.017초 | 30.003 / 29.998 m/s |
+| Map01Floors | 30.000 m/s | 299.995 m | 10.017초 | 30.003 / 29.998 m/s |
+
+- 동일 시드 3112, 날씨 안개, 숨김 Null 그래픽·BelowNormal. 두 씬의 수정본 모두 정지, 그룹 목적지 분리, 물자 접근·획득·빈 상자 거부까지 통과했다. 첫 이동은 두 씬 모두 명령 이후 두 번째 시뮬레이션 프레임이며 표는 이동이 시작된 스텝의 속도다.
+- Map01의 별도 `-tfCore12C` 진단은 1인과 8인 모두 이동 명령·도착·목적지 분리·예약·정지를 통과했다. 각각 경로 35/35, 교량 5/5를 확인했다. 수정본 플레이어 네 실행 모두 종료 코드 0.
+- Play Mode 4/4. 진단 기준점, 그룹 첫 스텝, 1→2→3층과 하강 경로, 4인 2층 경사로·통로 우클릭 예약 이동을 확인했다. 로그 `Game/Logs/TFCORE18B-PlayMode.{log,xml}`.
+- 별도 [Windows 진단 빌드](../Game/Builds/TFCORE18B/TaskForce.exe)는 `TaskForce.Rts.Editor.Map01SceneAuthoring.BuildMovementDiagnosticsWindows`로 생성한다. 숨김 배치에서 `-batchmode -nographics -noaudio -tfFarmSeed 3112 -tfCore04D`를 사용하고 Map01Floors는 `-tfMovementFloors`를 추가한다. 전후 로그는 `Game/Logs/TFCORE18B-{Before,Verified}-*.log`. 사용자의 18A 후보는 그대로 보존했다. 수동 입력·화면 및 50분 실시간 재검증은 미실시.

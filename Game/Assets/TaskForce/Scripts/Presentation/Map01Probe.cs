@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace TaskForce.Rts
@@ -1448,15 +1449,26 @@ namespace TaskForce.Rts
         private IEnumerator VerifyMovementPickupPlayer()
         {
             yield return null;
+            if (Environment.GetCommandLineArgs().Contains("-tfMovementFloors") &&
+                SceneManager.GetActiveScene().name != "Map01Floors")
+            {
+                if (Application.CanStreamedLevelBeLoaded("Map01Floors")) SceneManager.LoadScene("Map01Floors");
+                else
+                {
+                    Debug.LogError("TFCORE04D: Map01Floors is not included in this build.");
+                    Application.Quit(2);
+                }
+                yield break;
+            }
             var command = GetComponent<UnitCommand>();
             var selection = GetComponent<UnitSelection>();
             var input = FindFirstObjectByType<RtsInputController>();
             var camera = Camera.main;
             bool opened = Press("Use default squad");
             yield return null;
-            if (!opened || !command.AcceptsWorldInput || input == null || camera == null)
+            if (!opened || !command.AcceptsWorldInput || selection.Units.Count < 2 || input == null || camera == null)
             {
-                Debug.LogError("TFCORE04D: Map01 did not deploy.");
+                Debug.LogError("TFCORE04D: Map01 did not deploy two units for calibration.");
                 Application.Quit(2);
                 yield break;
             }
@@ -1465,12 +1477,23 @@ namespace TaskForce.Rts
             Time.captureDeltaTime = 1f / 60;
             var first = selection.Units[0];
             var second = selection.Units[1];
-            bool warped = first.Navigation.TrySpawnPosition(layout.timingStart, .2f, out var startOnMesh) &&
-                first.Navigation.Agent.Warp(startOnMesh);
+            if (!TryCalibrationGround(first.Navigation, layout.timingStart, out var startOnMesh) ||
+                !TryCalibrationGround(first.Navigation, layout.timingEnd, out var endOnMesh) ||
+                !TryCalibrationGround(second.Navigation, layout.timingStart + Vector3.right * 8, out var groupStart) ||
+                !first.Navigation.Agent.Warp(startOnMesh))
+            {
+                Debug.LogError($"TFCORE04D: invalid calibration start, end or group point in {SceneManager.GetActiveScene().name}.");
+                Application.Quit(2);
+                yield break;
+            }
+
             selection.SelectSingle(first, false);
             yield return null;
             Vector2 start = MapRoute.Flat(first.transform.position);
-            Vector2 destination = FocusProbeCamera(camera, layout.timingEnd);
+            Debug.Log($"TFCORE04D fixture: scene={SceneManager.GetActiveScene().name}; start={startOnMesh:F3}; " +
+                $"actual={first.transform.position:F3}; end={endOnMesh:F3}; weather={command.ActiveEncounter.Weather.Active.Kind}; " +
+                $"cap={first.Navigation.Agent.speed:F3}.");
+            Vector2 destination = FocusProbeCamera(camera, endOnMesh);
             double issuedAt = -1;
             command.MoveIssued += RecordAcceptance;
             double click = Time.realtimeSinceStartupAsDouble;
@@ -1501,13 +1524,13 @@ namespace TaskForce.Rts
                 }
                 previous = current;
                 previousTime = now;
-                if (Vector3.Distance(first.transform.position, layout.timingEnd) <= .35f) break;
+                if (Vector3.Distance(first.transform.position, endOnMesh) <= .35f) break;
             }
 
             double travel = Time.timeAsDouble - started;
             float actualDistance = Vector2.Distance(start, MapRoute.Flat(first.transform.position));
-            float remaining = Vector3.Distance(first.transform.position, layout.timingEnd);
-            bool moved = warped && issuedAt >= click && firstFrames is >= 1 and <= 2 && firstSpeed >= 29.5f &&
+            float remaining = Vector3.Distance(first.transform.position, endOnMesh);
+            bool moved = issuedAt >= click && firstFrames is >= 1 and <= 2 && firstSpeed >= 29.5f &&
                 travel >= 9.8 && travel <= 10.3 && remaining <= .35f;
             command.Issue(Order.Stop);
             Vector3 stoppedAt = first.transform.position;
@@ -1515,9 +1538,13 @@ namespace TaskForce.Rts
             bool stopped = (first.transform.position - stoppedAt).sqrMagnitude < .001f &&
                 first.Navigation.Agent.velocity.sqrMagnitude < .001f;
 
-            bool groupWarp = first.Navigation.Agent.Warp(startOnMesh) &&
-                second.Navigation.TrySpawnPosition(layout.timingStart + Vector3.right * 8, .2f, out var groupStart) &&
-                second.Navigation.Agent.Warp(groupStart);
+            if (!first.Navigation.Agent.Warp(startOnMesh) || !second.Navigation.Agent.Warp(groupStart))
+            {
+                Debug.LogError("TFCORE04D: failed to place the calibration group on the resolved NavMesh points.");
+                Application.Quit(2);
+                yield break;
+            }
+
             selection.SelectSingle(second, true);
             yield return null;
             Vector2 groupFirstBefore = MapRoute.Flat(first.transform.position);
@@ -1540,7 +1567,7 @@ namespace TaskForce.Rts
                 groupSecondBefore = secondPosition;
                 groupTime = now;
             }
-            bool groupMoved = groupWarp && group.MovedCount == 2 && groupFirstSpeed > 29 && groupSecondSpeed > 29 &&
+            bool groupMoved = group.MovedCount == 2 && groupFirstSpeed > 29 && groupSecondSpeed > 29 &&
                 Vector3.Distance(first.Navigation.Destination, second.Navigation.Destination) > 1.3f;
             command.Issue(Order.Stop);
 
@@ -1573,6 +1600,19 @@ namespace TaskForce.Rts
             {
                 if (result.Status == MoveCommandStatus.Success) issuedAt = Time.realtimeSinceStartupAsDouble;
             }
+        }
+
+        internal static bool TryCalibrationGround(UnitNavigation navigation, Vector3 marker, out Vector3 point)
+        {
+            point = default;
+            // Layout markers sit on the authored plane; baked ground can be higher.
+            // Use the route audit's vertical lookup and keep the original 0.2 m horizontal tolerance.
+            Vector2 authored = MapRoute.Flat(marker);
+            if (!MapRoute.TryGround(authored, out var bakedGround) ||
+                !navigation.TrySpawnPosition(bakedGround, .2f, out var candidate) ||
+                (MapRoute.Flat(candidate) - authored).sqrMagnitude > .2f * .2f) return false;
+            point = candidate;
+            return true;
         }
 
         private static Vector2 FocusProbeCamera(Camera camera, Vector3 point)

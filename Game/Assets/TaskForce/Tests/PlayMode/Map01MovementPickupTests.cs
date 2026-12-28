@@ -27,6 +27,31 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator MovementCalibrationResolvesBakedHeightWithoutMovingTheAuthoredMarkers()
+        {
+            AssertCalibration();
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            GameObject.Find("Use default squad").GetComponent<Button>().onClick.Invoke();
+            yield return null;
+            selection = Object.FindFirstObjectByType<UnitSelection>();
+            AssertCalibration();
+
+            void AssertCalibration()
+            {
+                var layout = Resources.FindObjectsOfTypeAll<Map01Layout>()[0];
+                var navigation = selection.Units[0].Navigation;
+                Assert.That(Map01Probe.TryCalibrationGround(navigation, layout.timingStart, out var start), Is.True);
+                Assert.That(Map01Probe.TryCalibrationGround(navigation, layout.timingEnd, out var end), Is.True);
+                Assert.That((MapRoute.Flat(start) - MapRoute.Flat(layout.timingStart)).magnitude, Is.LessThanOrEqualTo(.2f));
+                Assert.That((MapRoute.Flat(end) - MapRoute.Flat(layout.timingEnd)).magnitude, Is.LessThanOrEqualTo(.2f));
+                Assert.That(Vector2.Distance(MapRoute.Flat(start), MapRoute.Flat(end)), Is.EqualTo(300).Within(.4f));
+                Assert.That(Map01Probe.TryCalibrationGround(navigation, Vector3.right * 1600, out var invalid), Is.False);
+                Assert.That(invalid, Is.EqualTo(Vector3.zero));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator FirstMovementStepUsesCurrentSpeedAndGroupRetainsDistinctRoutes()
         {
             var first = selection.Units[0];
