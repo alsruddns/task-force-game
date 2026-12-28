@@ -1207,3 +1207,24 @@ QA 빌드의 제품 이름은 **Task Force Game QA**다. Windows에서 일반 �
 - 20B의 준비 단계 실패를 일반 환경 조명만 사용해 재현했다. 유효한 지면과 슬롯에서 설치 요청은 접수됐지만, 회수용 조명이 아직 설치 중이었다. 사전 배치를 위해 현재 시각에서 설치 시간을 뺀 후 게임에서 다시 더하는 과정에서 완료 시각이 `0.1580571853741497`이 됐다. 테스트가 진행시킨 시각은 `0.15805718537414964`여서 기존 완료 조건을 만족하지 못했다. 좌표는 `(-1096, 0, -1159)`. 재현 로그 `Game/Logs/TFCORE20C-Deadline.log`.
 - 검증용 준비 단계에서 실제 주문과 같은 시작 시각 + 설치 시간으로 진행한 뒤 회수를 시작한다. 동일한 설치 지점에서 기존 게임 판정을 사용하고, 경합·회수도 일반 환경 조명으로 구성한다. 맵, 시설 배치/회수 규칙, 게임 타이머와 저장 데이터는 그대로다.
 - 숨김 Unity Windows Play Mode 3/3, 필터 `PendingInstallationsAndRecoveryResumeIndependentlyFromPlayerMenu|SoloPendingLightResumesFromPlayerMenu|MissingItemReferenceCancelsInstallationWithoutConsumption`. 실제 저장 후 종료 및 편성의 이어하기를 통해 1인 조명 설치, 8인 동일 칸 배치 경합과 별도 조명 회수, 누락된 참조의 안전 취소와 아이템 보존을 확인했다. 로그/XML `Game/Logs/TFCORE20C-PlayMode.{log,xml}`. 실제 사용자 화면 조작 및 별도 Windows 빌드는 수행하지 않았다.
+
+
+## TF-CORE-20D 구조선 상태와 저장의 55분 실시간 진단
+
+별도 Windows x64 [타이머 진단 빌드](../Game/Builds/TFCORE20D/TimerDiagnostic.exe)를 Windows 숨김·BelowNormal, Null 그래픽, 시드 3112, Time.timeScale=1로 실행했다. 빈 진단 씬에 실제 Map01 설정과 `MapEvacuation`·`WorldClock`만 사용한다. 게임 타이머는 Unity의 프레임 델타, 실제 경과는 단조 시계로 독립 기록했다. 화면 표시에서 읽는 상태(공개 위치, 탑승 가능, 남은 시간)와 종료를 승인하는 `TryFinish` 신호를 기록했다.
+
+| 관측 | 실제 경과(초) | 경기 타이머(초) | 결과 |
+| --- | ---: | ---: | --- |
+| 첫 스냅샷 복원 | 1650.014579 | 1650.019171 | 숨김 상태 및 월드 시계 유지 |
+| 구조선 공개 | 2700.005259 | 2700.020451 | rescue-03, 탑승 불가 |
+| 두 번째 스냅샷 복원 | 2879.988871 | 2880.001575 | 같은 구조선 위치와 공개 상태 유지 |
+| 구조선 도착 | 3000.026227 | 3000.041611 | 탑승 가능으로 변경 |
+| 탑승 마감 | 3300.055452 | 3300.000000 | 탑승 불가로 변경 |
+| 종료 신호 | 3300.056351 | 3300.000000 | 1회 |
+| 진단 종료 | 3305.061223 | 3300.000000 | 종료 코드 0, 중복 없음 |
+
+짧은 3/6/9초 예행 및 실제 55분 5.061초 실행 각 1/1. 디스크 스냅샷을 두 번 읽고 같은 프로세스에서 새 시간 서비스 인스턴스로 복원한 뒤 계속 구동했다. 원본은 [타임라인 TSV](../Game/Logs/TFCORE20D-RealTime/timeline.tsv), `Game/Logs/TFCORE20D-RealTime/checkpoint-{1,2}.json`, `finished.json`, `Game/Logs/TFCORE20D-{Build,Preflight,RealTime}.log`에 보존했다.
+
+빌드 진입점은 `TaskForce.Rts.Editor.Map01SceneAuthoring.BuildRealTimeTimerDiagnosticWindows`. 새 절대 경로를 사용해 `-batchmode -nographics -noaudio -job-worker-count 2 -tfCore20DOutput <새 경로> -logFile <로그 파일>`로 실행한다. 예행은 `-tfCore20DPreflight`를 추가한다. 진단 출력 폴더에 `stop.request`를 만들면 부분 스냅샷과 로그를 보존하고 중단한다. 진단 빌드는 별도 제품명과 빈 씬을 사용하며 일반 사용자 저장이나 계정에는 연결되지 않는다.
+
+이번 검증은 장시간 타이머 스냅샷과 종료 신호에 한정된다. NPC 없이 실행했고 실제 경기 저장 전체, 프로세스 재시작 뒤 복원, 실플레이 탑승·탈출 및 계정 XP 정산은 검증하지 않았다. 그래픽 작업이 병행돼 CPU/GPU/FPS 비교는 수행하지 않았다.

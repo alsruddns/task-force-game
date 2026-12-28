@@ -54,6 +54,30 @@ namespace TaskForce.Rts.Editor
 
         public static void BuildRealTimeValidationWindows() =>
             BuildPreview("Builds/TFCORE16A/TaskForce.exe", ScenePath, options: BuildOptions.Development);
+
+        public static void BuildRealTimeTimerDiagnosticWindows()
+        {
+            const string scratch = "Assets/TFCORE20D-Diagnostic.unity";
+            const string output = "Builds/TFCORE20D/TimerDiagnostic.exe";
+            if (System.IO.File.Exists(scratch) || System.IO.File.Exists(output))
+                throw new InvalidOperationException("The timer diagnostic scene or build already exists.");
+            string product = PlayerSettings.productName;
+            try
+            {
+                PlayerSettings.productName = "Task Force Timer Diagnostic 20D";
+                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
+                var fixture = new GameObject("Timer diagnostic").AddComponent<RealTimeEvacuationDiagnostic>();
+                fixture.Configure(AssetDatabase.LoadAssetAtPath<Map01Layout>(LayoutPath));
+                if (!EditorSceneManager.SaveScene(scene, scratch))
+                    throw new InvalidOperationException("Could not save the isolated timer diagnostic scene.");
+                BuildPreview(output, scratch, options: BuildOptions.Development);
+            }
+            finally
+            {
+                PlayerSettings.productName = product;
+                if (System.IO.File.Exists(scratch)) AssetDatabase.DeleteAsset(scratch);
+            }
+        }
         public static void BuildCameraSceneWindows() => BuildPreview("Builds/TFCORE15D/TaskForce.exe", ScenePath);
         public static void BuildGraphicsWindows() => BuildPreview("Builds/TFCORE15C/TaskForce.exe", ScenePath);
         public static void BuildEquipmentAppearanceWindows() => BuildPreview("Builds/TFCORE15B/TaskForce.exe", ScenePath);
