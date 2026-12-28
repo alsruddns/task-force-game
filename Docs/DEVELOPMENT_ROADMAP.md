@@ -899,3 +899,14 @@ GDD v0.86의 12월 26일 야간 기획 012 및 AGENTS.md v29 기준. Map01 경�
 - Play Mode 3/3. `Map01MissionDialogueTests`에서 실제 편성·표시 옵션·기상 경보 우선·동료 중상·임무 완료와 수동 저장/이어하기 시 중복 방지를 확인했다. `Map01DisplayOptionsTests` 및 `Map01OperationReturnTests`에서 표시 메뉴와 기존 상세·복귀 카드 회귀를 확인했다.
 - Windows x64 `Game/Builds/TFCORE14A/TaskForce.exe` 빌드 성공. 숨김 BelowNormal, `-batchmode -nographics -noaudio -job-worker-count 2 -tfCore14A -tfFarmSeed 3112`. 실제 편성→기상 경보 우선→경기 시작→통신병 선택→구조선 도착→일부 탈출 자막을 확인했다. 종료 코드 0. 로그 `Game/Logs/TFCORE14A-Windows-Dialogue.log`.
 - 실제 화면의 배치·한글 글립, 수동 입력, 실시간 50분 경기 및 대규모 부하는 미검증이다.
+
+## TF-CORE-14B 로컬 계정 프로필과 개발 빌드 업데이트 내역
+
+GDD v0.86 §2 및 12월 26일 승인 기준. Map01 편성에서 **계정 프로필**을 열면 기존 저장 데이터로 해금 XP 잔액, 병과·특성 해금 상태, 기록된 싱글플레이 경기 수와 맵01 난이도별 전원 탈출·일부 탈출·실패 기록을 확인할 수 있다. **경기 기록**은 기존 결과·상세 통계로 연결한다. 이전 프로필 저장 형식과 경기 ID 중복 처리 규칙을 유지하며 열람으로 보상이나 저장 항목을 추가하지 않는다. 계정 레벨과 별도 누적 XP 산정은 확정 대기 중이다.
+
+**업데이트 내역**은 프로필 또는 경기 일시정지 메뉴에서 다시 열 수 있다. Unity의 `Application.version`을 사용해 **개발 빌드 0.1.0**으로 표기한다. 이 로드맵에서 확인한 내용만 신규 콘텐츠·기능 변경·밸런스·수정/개선 탭에 작업 번호와 함께 넣었다. 밸런스 탭은 TF-CORE-04B에서 09B로 변경된 의무장교 Q 기본 HP 회복량의 전후 값을 표시한다. 일반 파밍 배치 미확정은 개발 내역에서 구분해 표시하며 공개 출시나 상용 버전을 표기하지 않는다.
+
+- Edit Mode `AccountProfileTests|SurvivalSettlementTests` 12/12. 난이도별 결과 구분, 결과 ID 중복 방지, 구버전 프로필의 잔액·해금 보존, 한·영 개발 버전 및 전후 수치 표시 확인.
+- Play Mode `Map01AccountProfileTests|Map01DisplayOptionsTests|Map01SettlementTests` 4/4. 편성·일시정지 실제 메뉴, 버전·분류 탭 재열람, 로컬 프로필 및 경기 통계 연결, 배경 출격 차단과 일시정지 복귀, 960×720·1920×1080·2560×1440 레이아웃 경계를 확인했다.
+- Windows x64 `Game/Builds/TFCORE14B/TaskForce.exe` 빌드 성공. 숨김 BelowNormal, `-batchmode -nographics -noaudio -job-worker-count 2 -tfCore14B -tfFarmSeed 3112`. 계정 개요·특성·업데이트 재열람, 기존 경기 상세 통계, 일시정지와 복귀를 검증했다. 종료 코드 0. 로그 `Game/Logs/TFCORE14B-Windows-Account.log`.
+- 렌더링 기준 글자·스크롤 가독성, 한글 글립, 수동 입력 및 실시간 50분·대규모 부하는 미검증이다.

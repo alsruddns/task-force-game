@@ -22,6 +22,13 @@ namespace TaskForce.Rts
             {
                 if (!child.gameObject.activeSelf) continue;
                 var bounds = RectTransformUtility.CalculateRelativeRectTransformBounds(card, child);
+                if (child is RectTransform viewportRect && child.GetComponent<RectMask2D>() != null)
+                {
+                    var corners = new Vector3[4];
+                    viewportRect.GetWorldCorners(corners);
+                    bounds = new Bounds(card.InverseTransformPoint(corners[0]), Vector3.zero);
+                    foreach (var corner in corners) bounds.Encapsulate(card.InverseTransformPoint(corner));
+                }
                 if (bounds.min.x < card.rect.xMin || bounds.max.x > card.rect.xMax ||
                     bounds.min.y < card.rect.yMin || bounds.max.y > card.rect.yMax) return false;
             }

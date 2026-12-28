@@ -166,7 +166,7 @@ namespace TaskForce.Rts
                 CreateTraitPanel();
                 if (command.HasMapSettlement) CreateMatchHistory(body, height);
             }
-            status = Label(body, "", 24, height - 69, 530, 26, 16);
+            status = Label(body, "", 24, height - 69, command.HasMapSettlement ? 358 : 530, 26, 16);
             status.color = new Color(.94f, .78f, .43f);
             defaultSquad = ActionButton(body, "Use default squad", 24, height - 38, chooseDifficulty ? 128 : 190, () => Deploy(null))
                 .GetComponentInChildren<Text>();
@@ -324,6 +324,7 @@ namespace TaskForce.Rts
 
         private void Deploy(SquadFormation roster)
         {
+            if (SaveMenuOpen) return;
             if (command.Deploy(roster, traitProfile, difficulty)) CloseDeploymentPanel();
             else Refresh();
         }

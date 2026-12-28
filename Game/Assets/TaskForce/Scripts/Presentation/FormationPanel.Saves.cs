@@ -21,7 +21,7 @@ namespace TaskForce.Rts
         private InputField slotName;
         private CheckpointStatus? saveMessage;
         private static CheckpointStatus? reloadMessage;
-        internal bool SaveMenuOpen => paused || choosingSaves || optionsOpen || encyclopediaOpen;
+        internal bool SaveMenuOpen => paused || choosingSaves || optionsOpen || encyclopediaOpen || accountPage != AccountPage.Closed;
         private Button formationOptions;
 
         private PlayerMatchSaves Saves => command.PlayerSaves;
@@ -33,6 +33,9 @@ namespace TaskForce.Rts
             formationOptions = SaveButton(formationCard, "Formation Display Options", "DisplayMenuIcon", 374, 26, 45, OpenDisplayOptions);
             continueButton = SaveButton(formationCard, "Match Save Browser", "SaveContinue", 294, formationCard.GetComponent<RectTransform>().rect.height - 38, 128, OpenSaveBrowser);
             continueButton.gameObject.SetActive(Saves != null);
+
+            formationProfile = SaveButton(formationCard, "Formation Account Profile", "AccountProfile",
+                394, formationCard.GetComponent<RectTransform>().rect.height - 70, 162, OpenAccountProfile);
 
             var root = new GameObject("Map01 Save UI", typeof(RectTransform), typeof(Canvas),
                 typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -124,7 +127,8 @@ namespace TaskForce.Rts
         internal bool HandleSaveMenuEscape()
         {
             if (!SaveMenuOpen) return false;
-            if (encyclopediaOpen) CloseEncyclopedia();
+            if (accountPage != AccountPage.Closed) CloseAccountPage();
+            else if (encyclopediaOpen) CloseEncyclopedia();
             else if (optionsOpen) CloseDisplayOptions();
             else CloseSaveMenu();
             return true;
@@ -136,6 +140,7 @@ namespace TaskForce.Rts
             saveBackdrop.SetActive(false);
             if (paused) Time.timeScale = previousScale;
             paused = choosingSaves = optionsOpen = encyclopediaOpen = false;
+            accountPage = AccountPage.Closed;
         }
 
         private void RefreshSaveLanguage()
@@ -145,7 +150,9 @@ namespace TaskForce.Rts
             SetCaption(formationOptions, "DisplayMenuIcon");
             SetCaption(continueButton, "SaveContinue");
             SetCaption(formationEncyclopedia, "EncyclopediaTitle");
-            if (encyclopediaOpen) DrawEncyclopedia();
+            SetCaption(formationProfile, "AccountProfile");
+            if (accountPage != AccountPage.Closed) DrawAccountPage();
+            else if (encyclopediaOpen) DrawEncyclopedia();
             else if (optionsOpen) DrawDisplayOptions();
             else if (paused) DrawPause();
             else if (choosingSaves) DrawSaveBrowser();
@@ -169,6 +176,7 @@ namespace TaskForce.Rts
             SaveButton(saveCard, "Resume Match", "SaveResume", 24, 85, 190, CloseSaveMenu);
             SaveButton(saveCard, "Open Display Options", "DisplayOptions", 348, 85, 270, OpenDisplayOptions);
             SaveButton(saveCard, "Open Encyclopedia", "EncyclopediaTitle", 348, 132, 270, OpenEncyclopedia);
+            SaveButton(saveCard, "Pause Update History", "UpdatesTitle", 348, 179, 270, OpenUpdateHistory);
             if (Saves == null) return;
             SaveButton(saveCard, "Create Match Save", "SaveManual", 24, 132, 275, () => DrawSaveName(false));
             SaveButton(saveCard, "Save and End Match Session", "SaveAndExit", 24, 179, 275, () => DrawSaveName(true));

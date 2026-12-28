@@ -67,15 +67,17 @@ namespace TaskForce.Rts
         private MatchStatisticsPanel historyStatisticsPanel;
         private int matchHistoryIndex;
 
+        private void OpenMatchHistory()
+        {
+            matchHistoryIndex = 0;
+            matchHistoryPanel.gameObject.SetActive(true);
+            matchHistoryPanel.transform.SetAsLastSibling();
+            RefreshMatchHistory();
+        }
+
         private void CreateMatchHistory(Transform body, float height)
         {
-            var open = ActionButton(body, "Open Match History", 159, height - 38, 128, () =>
-            {
-                matchHistoryIndex = 0;
-                matchHistoryPanel.gameObject.SetActive(true);
-                matchHistoryPanel.transform.SetAsLastSibling();
-                RefreshMatchHistory();
-            });
+            var open = ActionButton(body, "Open Match History", 159, height - 38, 128, OpenMatchHistory);
             matchHistoryOpenLabel = open.GetComponentInChildren<Text>();
             matchHistoryPanel = Element<Image>(overlay.transform, "Match History", Vector2.zero, Vector2.zero);
             matchHistoryPanel.rectTransform.anchorMin = Vector2.zero;
