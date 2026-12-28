@@ -127,14 +127,7 @@ namespace TaskForce.Rts
         internal void QueueSelectedMove(Vector3 target)
         {
             if (!IsMapPreview || !AcceptsWorldInput || Time.timeScale <= 0) return;
-            var config = settings.MovementSettings;
-            FormationLayout.FillCandidates(target, selection.Selected.Count, config.formationSpacing, config.extraSearchRings, candidates);
-            int offset = 0;
-            foreach (var unit in selection.Selected)
-            {
-                if (unit == null || unit.HasExtracted || unit.SkillOrders == null || unit.Navigation.ActionBlocked) continue;
-                unit.SkillOrders.QueueMove(candidates[offset++], (point, range) => TryQueuedMove(unit.Navigation, point, range));
-            }
+            MoveFormation(target, queued: true);
         }
 
         private bool TryQueuedMove(UnitNavigation navigation, Vector3 target, float range, bool requireContact = false)

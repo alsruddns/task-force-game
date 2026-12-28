@@ -834,3 +834,13 @@ Windows x64 `Game/Builds/TFCORE12A/TaskForce.exe`. 숨김 실행, BelowNormal, `
 - Play Mode 5/5. 설치·회수 8인 이어하기, 참조 유실 취소, 기존 저장 백업 보존, 기존 저장·이어하기, 공병 Q 준비 중 저장과 재개 후 MP·충전 1회 차감을 선별 검증했다.
 - Windows x64 `Game/Builds/TFCORE12B/TaskForce.exe`. 숨김 BelowNormal에서 `-batchmode -nographics -job-worker-count 2 -tfCore12B -tfFarmSeed 3112`로 8인, `-tfInstallSolo`를 추가해 1인. 실제 저장 후 종료와 이어하기 버튼 경로에서 두 실행 모두 종료 코드 0. 로그 `Game/Logs/TFCORE12B-Windows-{Solo,Eight}.log`.
 - 수동 입력과 실제 화면, 50분 연속 플레이, 대규모 부하는 미검증이다.
+## TF-CORE-12C Map01 RTS 이동과 별관 병목
+
+기준 GDD v0.86, AGENTS.md v29. 별관 2층 측면 통로 가장자리의 Shift+우클릭을 가상 입력으로 재현했을 때 기존에는 4명 중 2명만 이동했고 2명은 `NoPath`였다. 기존 예약 이동이 대형의 최초 후보만 사용해 통로 바깥 좌표를 예약하는 경우였다.
+
+예약 이동을 일반 이동과 같은 목적지 후보·NavMesh 샘플·간격 검사에 연결했다. 유효한 대체 좌표를 선택하고 각 예약 경로는 실행 차례의 위치에서 계산한다. 적합한 대형 목적지가 없으면 기존 이동 상태 안내를 표시하며 먼저 예약한 명령은 보존한다. 일반 우클릭 명령의 예약 취소, 정지, 아이템 접근 및 자동 지원보다 수동 명령 우선은 유지한다. 가속 없는 이동과 기존 속도·회피 설정, 맵·NavMesh 자산 및 저장 형식은 그대로다.
+
+- Edit Mode `RtsGeometryTests.FourUnitFormationHasSeparatedCenteredSlotsAndAlternatives|RtsGeometryTests.DragThresholdAndReverseRectangleIncludeEdges` 2/2.
+- Play Mode 7/7. `Map01PassageTests`에서 같은 위치로 Shift+우클릭한 4명이 서로 다른 목적지를 받아 실제 경사로와 통로를 걸어 2층에 도달했다. 맵 바깥 예약 거부 후 기존 예약이 유지됐다. `Map01FloorTests.GroundOrdersTraverseBothRampsAndTheConnectingPassage`, `Map01MovementPickupTests`의 첫 프레임 속도·우클릭 습득·취소 3건, `Map01ResumeTests`의 이동 뒤 치료와 사라진 보급품 취소 2건을 함께 확인했다.
+- Windows x64 `Game/Builds/TFCORE12C/TaskForce.exe`. 숨김 BelowNormal, `-batchmode -nographics -job-worker-count 2 -tfCore12C -tfFarmSeed 3112`로 8인, `-tfPassageSolo` 추가로 1인. 실제 Map01 편성·선택과 월드 우클릭 경로로 전진기지 출입구까지 보행, 예약·범위 밖 명령 거부·정지를 검증했다. 지역–구조선 35/35, 직선 교량 5/5를 baked NavMesh로 확인했다. 로그 `Game/Logs/TFCORE12C-Windows-{Solo,Eight}.log`.
+- 별관 1~3층 교차는 복층 검증 씬에서 확인했다. 일반 Map01의 1·8인 출입구 검증과 별개이며, 수동 입력, 실제 화면의 가독성, 혼잡·대규모 부하와 50분 연속 플레이는 미검증이다.

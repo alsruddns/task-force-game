@@ -43,13 +43,13 @@ namespace TaskForce.Rts
 
         private readonly struct PlannedMove
         {
-            public readonly UnitNavigation Navigation;
+            public readonly SquadUnit Unit;
             public readonly Vector3 Target;
             public readonly NavMeshPath Path;
 
-            public PlannedMove(UnitNavigation navigation, Vector3 target, NavMeshPath path)
+            public PlannedMove(SquadUnit unit, Vector3 target, NavMeshPath path)
             {
-                Navigation = navigation;
+                Unit = unit;
                 Target = target;
                 Path = path;
             }
@@ -323,7 +323,9 @@ namespace TaskForce.Rts
             return Publish(count == 0 ? MoveCommandStatus.NoSelection : MoveCommandStatus.InvalidDestination, 0, count);
         }
 
-        public MoveCommandResult MoveSelected(Vector3 target)
+        public MoveCommandResult MoveSelected(Vector3 target) => MoveFormation(target, queued: false);
+
+        private MoveCommandResult MoveFormation(Vector3 target, bool queued)
         {
             IReadOnlyList<SquadUnit> units = selection.Selected;
             int count = units.Count;
@@ -331,26 +333,25 @@ namespace TaskForce.Rts
             if (count == 0)
                 return Publish(MoveCommandStatus.NoSelection, 0, 0);
 
-            CancelSelectedSkills();
+            if (!queued) CancelSelectedSkills();
             RtsPrototypeSettings.MovementConfiguration config = settings.MovementSettings;
             if (!units[0].Navigation.IsReady)
                 return Publish(MoveCommandStatus.NoCompletePath, 0, count);
 
-            NavMeshAgent first = units[0].Navigation.Agent;
-            NavMeshQueryFilter filter = new() { agentTypeID = first.agentTypeID, areaMask = first.areaMask };
-            if (!NavMesh.SamplePosition(target, out NavMeshHit center, config.sampleRadius, filter) ||
-                (FloorRules != null && !FloorRules.AllowsMoveSnap(target, center.position)))
+            if (!units[0].Navigation.TrySpawnPosition(target, config.sampleRadius, out var center) ||
+                (FloorRules != null && !FloorRules.AllowsMoveSnap(target, center)))
                 return Publish(MoveCommandStatus.InvalidDestination, 0, count);
 
-            FormationLayout.FillCandidates(center.position, count, config.formationSpacing, config.extraSearchRings, candidates);
+            FormationLayout.FillCandidates(center, count, config.formationSpacing, config.extraSearchRings, candidates);
             assigned.Clear();
             plans.Clear();
 
-            // Plan every route before applying a valid group order.
+            // Reserve distinct landing slots for the whole group. Queued routes are planned
+            // from the eventual start position when their turn comes.
             foreach (SquadUnit unit in units)
             {
-                if (unit != null && unit.Navigation.ActionBlocked) continue;
-                if (unit == null || !TryPlanUnit(unit.Navigation, config))
+                if (unit != null && (unit.Navigation.ActionBlocked || (queued && unit.HasExtracted))) continue;
+                if (unit == null || !TryPlanUnit(unit, config, queued))
                 {
                     plans.Clear();
                     return Publish(MoveCommandStatus.NoCompletePath, 0, count);
@@ -361,32 +362,35 @@ namespace TaskForce.Rts
             int moved = 0;
             foreach (PlannedMove plan in plans)
             {
-                if (plan.Navigation.TryApply(plan.Target, plan.Path))
+                var navigation = plan.Unit.Navigation;
+                if (queued)
+                {
+                    plan.Unit.SkillOrders.QueueMove(plan.Target, (point, range) => TryQueuedMove(navigation, point, range));
                     moved++;
+                }
+                else if (navigation.TryApply(plan.Target, plan.Path)) moved++;
             }
 
             plans.Clear();
             return Publish(moved == count ? MoveCommandStatus.Success : MoveCommandStatus.Partial, moved, count);
         }
 
-        private bool TryPlanUnit(UnitNavigation navigation, RtsPrototypeSettings.MovementConfiguration config)
+        private bool TryPlanUnit(SquadUnit unit, RtsPrototypeSettings.MovementConfiguration config, bool queued)
         {
-            if (!navigation.IsReady)
-                return false;
+            var navigation = unit.Navigation;
+            if (!navigation.IsReady || (queued && unit.SkillOrders == null)) return false;
 
-            NavMeshAgent agent = navigation.Agent;
-            NavMeshQueryFilter filter = new() { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
-            NavMeshPath path = new();
+            NavMeshPath path = queued ? null : new NavMeshPath();
             foreach (Vector3 candidate in candidates)
             {
-                if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, config.sampleRadius, filter) ||
-                    (FloorRules != null && !FloorRules.AllowsMoveSnap(candidate, hit.position)) ||
-                    !FormationLayout.IsSeparated(hit.position, assigned, config.minimumSeparation) ||
-                    !navigation.TryPlan(hit.position, path))
+                if (!navigation.TrySpawnPosition(candidate, config.sampleRadius, out var slot) ||
+                    (FloorRules != null && !FloorRules.AllowsMoveSnap(candidate, slot)) ||
+                    !FormationLayout.IsSeparated(slot, assigned, config.minimumSeparation) ||
+                    (!queued && !navigation.TryPlan(slot, path)))
                     continue;
 
-                assigned.Add(hit.position);
-                plans.Add(new PlannedMove(navigation, hit.position, path));
+                assigned.Add(slot);
+                plans.Add(new PlannedMove(unit, slot, path));
                 return true;
             }
 
