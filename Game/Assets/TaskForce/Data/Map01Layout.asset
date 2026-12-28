@@ -115,6 +115,32 @@ MonoBehaviour:
       level3: 0
       level4: 0
     airReplacements: []
+  roaming:
+    initialCount: 300
+    intervalSeconds: 120
+    periodicCount: 100
+    lastAt: 3000
+    slotsPerFrame: 8
+    attemptsPerSlot: 8
+    regionWidth: 500
+    minimumSquadDistance: 30
+    levelTwoUnlockSeconds: 900
+    levelTwoPercent: 0
+    weights:
+    - id: forward-base
+      percent: 0
+    - id: forest-checkpoint
+      percent: 15
+    - id: military
+      percent: 20
+    - id: research
+      percent: 15
+    - id: city-hospital
+      percent: 25
+    - id: industry-logistics
+      percent: 15
+    - id: port
+      percent: 10
   movementStat: 3
   playableBounds:
     serializedVersion: 2

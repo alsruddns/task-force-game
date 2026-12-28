@@ -224,6 +224,7 @@ namespace TaskForce.Rts
             wasInfected = false;
             IsProne = false;
             generation++;
+            ClearRoaming();
             if (Enemy) reward.BeginLife(generation);
             miniBossHealth = Enemy ? bossHealth : 0;
             health = Maximum;
@@ -569,11 +570,12 @@ namespace TaskForce.Rts
                     SetOrder(Order.Stop);
                     return;
                 }
+                if (Target != null && IsRoaming) Halt();
                 Target = null;
                 float best = Mathf.Max(encounter.Config.detection, StealthDetectionRadius);
-                foreach (var other in encounter.Actors)
+                foreach (var other in encounter.SquadCombatants)
                 {
-                    if (!other.Alive || other.Enemy == Enemy) continue;
+                    if (!other.Alive) continue;
                     float distance = Vector3.Distance(transform.position, other.transform.position);
                     if (distance > best || !encounter.CanEnemyTarget(other, now)) continue;
                     best = distance;
@@ -582,6 +584,7 @@ namespace TaskForce.Rts
                 }
                 if (Target == null)
                 {
+                    if (AdvanceRoamingPatrol(now)) return;
                     if (agent.hasPath || agent.pathPending) Halt();
                     return;
                 }

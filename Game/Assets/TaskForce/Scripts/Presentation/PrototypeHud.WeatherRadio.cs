@@ -34,8 +34,7 @@ namespace TaskForce.Rts
             if (weatherRadioPanel.gameObject.activeSelf != visible)
             {
                 weatherRadioPanel.gameObject.SetActive(visible);
-                if (disasterMap != null)
-                    disasterMap.anchoredPosition = new Vector2(0, MinimapTop - (visible ? RadioPanelHeight + 5 : 0));
+                RefreshRadioLayout();
             }
             if (!visible)
             {
@@ -49,6 +48,15 @@ namespace TaskForce.Rts
             if (shownRadio == stamp) return;
             shownRadio = stamp;
             weatherRadioLabel.text = FormatWeatherRadio(message, korean);
+        }
+
+        private void RefreshRadioLayout()
+        {
+            float top = MinimapTop - RoamingHudExtension;
+            if (weatherRadioPanel != null) weatherRadioPanel.anchoredPosition = new Vector2(0, top);
+            if (disasterMap != null)
+                disasterMap.anchoredPosition = new Vector2(0, top -
+                    (weatherRadioPanel != null && weatherRadioPanel.gameObject.activeSelf ? RadioPanelHeight + 5 : 0));
         }
 
         private static int ForecastSeconds(WeatherCycle.RadioMessage message) =>

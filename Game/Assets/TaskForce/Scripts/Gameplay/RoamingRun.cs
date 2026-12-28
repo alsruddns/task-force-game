@@ -1,0 +1,154 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    [Serializable]
+    public sealed class RoamingSettings
+    {
+        [Serializable]
+        public struct RegionWeight
+        {
+            public string id;
+            public int percent;
+        }
+
+        public int initialCount = 300, intervalSeconds = 120, periodicCount = 100, lastAt = 3000;
+        public int slotsPerFrame = 8, attemptsPerSlot = 8;
+        public float regionWidth = Map01Layout.SectorSize, minimumSquadDistance = 30;
+        public int levelTwoUnlockSeconds = 900, levelTwoPercent;
+        public RegionWeight[] weights = Array.Empty<RegionWeight>();
+    }
+
+    internal enum RoamingBlock { None, Terrain, Collision, Unreachable, NearSquad, Visible, OutsideRegion }
+
+    [Serializable]
+    internal struct RoamingState
+    {
+        internal const int CurrentVersion = 1;
+        public int version, seed, processed, spawned, defeated;
+        public double elapsed;
+        public bool stopped;
+        public int[] blocked;
+    }
+
+    internal sealed class RoamingRun
+    {
+        internal readonly struct Request
+        {
+            internal readonly string Region;
+            internal readonly int SiteSeed;
+            internal readonly MonsterDefinition Monster;
+            internal Request(string region, int siteSeed, MonsterDefinition monster)
+            {
+                Region = region;
+                SiteSeed = siteSeed;
+                Monster = monster;
+            }
+        }
+
+        private readonly int initial, interval, increase, lastAt, budget;
+        private readonly RoamingSettings.RegionWeight[] weights;
+        private readonly MonsterDefinition[] ground;
+        private RoamingState state;
+
+        internal RoamingRun(RoamingSettings settings, int seed, MonsterCatalog catalog)
+        {
+            if (settings == null || settings.initialCount <= 0 || settings.intervalSeconds <= 0 ||
+                settings.periodicCount <= 0 || settings.lastAt < settings.intervalSeconds ||
+                settings.slotsPerFrame <= 0 || settings.attemptsPerSlot <= 0 ||
+                settings.levelTwoUnlockSeconds < 0 || settings.levelTwoPercent != 0 ||
+                !float.IsFinite(settings.regionWidth) || settings.regionWidth <= 0 ||
+                !float.IsFinite(settings.minimumSquadDistance) || settings.minimumSquadDistance < 0 ||
+                (long)(settings.lastAt / settings.intervalSeconds) * settings.periodicCount + settings.initialCount > int.MaxValue)
+                throw new ArgumentException("Invalid roaming schedule or unapproved grade-two fraction.");
+            if (settings.weights == null || settings.weights.Length == 0 ||
+                settings.weights.Any(row => string.IsNullOrWhiteSpace(row.id) || row.percent is < 0 or > 100 ||
+                    (row.id == "forward-base" && row.percent != 0)) ||
+                settings.weights.Select(row => row.id).Distinct(StringComparer.Ordinal).Count() != settings.weights.Length ||
+                settings.weights.Sum(row => row.percent) != 100)
+                throw new ArgumentException("Roaming region weights must be unique and total 100.");
+
+            initial = settings.initialCount;
+            interval = settings.intervalSeconds;
+            increase = settings.periodicCount;
+            lastAt = settings.lastAt;
+            budget = settings.slotsPerFrame;
+            weights = (RoamingSettings.RegionWeight[])settings.weights.Clone();
+            ground = catalog.Definitions.Where(monster => monster.Grade == 1 && monster.CanSpawn &&
+                monster.Habitat == MonsterHabitat.Ground).OrderBy(monster => monster.Id, StringComparer.Ordinal).ToArray();
+            if (ground.Length == 0) throw new ArgumentException("Roaming requires grade-one ground definitions.");
+
+            state = new RoamingState { version = RoamingState.CurrentVersion, seed = seed, blocked = new int[(int)RoamingBlock.OutsideRegion + 1] };
+        }
+
+        private int DueAt(double time) => initial + (int)(time / interval) * increase;
+        internal int Planned => DueAt(state.elapsed);
+        internal int Created => state.spawned;
+        internal int Defeated => state.defeated;
+        internal int Active => Created - Defeated;
+        internal int Skipped => state.processed - Created;
+        internal bool Stopped => state.stopped;
+        internal double Elapsed => state.elapsed;
+        internal int Blocked(RoamingBlock reason) => state.blocked[(int)reason];
+
+        internal RoamingState Snapshot
+        {
+            get
+            {
+                var copy = state;
+                copy.blocked = (int[])state.blocked.Clone();
+                return copy;
+            }
+        }
+
+        internal bool TryRestore(RoamingState saved)
+        {
+            if (saved.version != RoamingState.CurrentVersion || !double.IsFinite(saved.elapsed) ||
+                saved.elapsed < 0 || saved.elapsed > lastAt || saved.processed < 0 ||
+                saved.processed > DueAt(saved.elapsed) || saved.spawned < 0 || saved.spawned > saved.processed ||
+                saved.defeated < 0 || saved.defeated > saved.spawned ||
+                saved.blocked == null || saved.blocked.Length != state.blocked.Length ||
+                saved.blocked[0] != 0 || saved.blocked.Any(count => count < 0) ||
+                saved.blocked.Sum(count => (long)count) != saved.processed - saved.spawned) return false;
+            state = saved;
+            state.blocked = (int[])saved.blocked.Clone();
+            return true;
+        }
+
+        internal void Advance(double delta, Func<Request, RoamingBlock> spawn)
+        {
+            if (Stopped || !double.IsFinite(delta) || delta <= 0) return;
+            state.elapsed = Math.Min(lastAt, state.elapsed + delta);
+            int due = Planned;
+            for (int step = 0; step < budget && state.processed < due; step++, state.processed++)
+            {
+                var rng = new System.Random(unchecked(state.seed ^ (state.processed * 0x2ad68a9)));
+                string region = RegionForRoll(rng.Next(100));
+                var monster = ground[rng.Next(ground.Length)];
+                var outcome = spawn(new Request(region, rng.Next(), monster));
+                if (outcome == RoamingBlock.None) state.spawned++;
+                else state.blocked[(int)outcome]++;
+            }
+        }
+
+        internal string RegionForRoll(int roll)
+        {
+            foreach (var entry in weights)
+            {
+                if (roll >= 0 && roll < entry.percent) return entry.id;
+                roll -= entry.percent;
+            }
+            throw new ArgumentOutOfRangeException(nameof(roll));
+        }
+
+        internal void RecordDefeat()
+        {
+            if (Active > 0) state.defeated++;
+        }
+
+        internal void Stop() => state.stopped = true;
+    }
+}

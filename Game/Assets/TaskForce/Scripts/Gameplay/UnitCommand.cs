@@ -103,7 +103,7 @@ namespace TaskForce.Rts
             deploymentFrame = Time.frameCount;
             encounterStarted = true;
             ActiveEncounter = gameObject.AddComponent<Encounter>();
-            ActiveEncounter.Begin(selection, settings.combat, settings.progression, settings.vision, settings.supplies, settings.infection, FloorRules, coreMatch: IsMapPreview, map: mapPreview);
+            ActiveEncounter.Begin(selection, settings.combat, settings.progression, settings.vision, settings.supplies, settings.infection, FloorRules, coreMatch: IsMapPreview, map: mapPreview, enableRoaming: settings.enableRoaming);
         }
 
         internal Encounter ActiveEncounter { get; private set; }

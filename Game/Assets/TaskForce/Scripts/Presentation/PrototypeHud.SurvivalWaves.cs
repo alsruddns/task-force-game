@@ -8,7 +8,9 @@ namespace TaskForce.Rts
     public sealed partial class PrototypeHud
     {
         private RectTransform survivalWavesPanel;
-        private Text survivalWaveTimer, survivalWaveCounts;
+        private Text survivalWaveTimer, survivalWaveCounts, roamingCounts;
+        private (bool Korean, int Planned, int Created, int Defeated, int Skipped)? shownRoaming;
+        private float RoamingHudExtension => roamingCounts != null && roamingCounts.gameObject.activeSelf ? 43 : 0;
         private readonly StringBuilder waveLines = new();
         private (bool Korean, int Wave, int Next, bool Stopped, int Planned, int Created, int Defeated)? shownSurvivalWaves;
 
@@ -22,7 +24,28 @@ namespace TaskForce.Rts
             survivalWaveCounts = CreateLabel("Survival Wave Counts", survivalWavesPanel, 12, 26, 312);
             survivalWaveCounts.fontSize = 12;
             PositionTop(survivalWaveCounts.rectTransform, 12, 26, 312, 83);
+            roamingCounts = CreateLabel("Roaming Enemy Counts", survivalWavesPanel, 12, 113, 312);
+            roamingCounts.fontSize = 12;
+            PositionTop(roamingCounts.rectTransform, 12, 113, 312, 40);
+            roamingCounts.gameObject.SetActive(false);
             survivalWavesPanel.gameObject.SetActive(false);
+        }
+
+        private void RefreshRoamingCounts(RoamingRun roaming)
+        {
+            bool visible = roaming != null;
+            if (roamingCounts.gameObject.activeSelf != visible)
+            {
+                roamingCounts.gameObject.SetActive(visible);
+                survivalWavesPanel.sizeDelta = new Vector2(336, 113 + RoamingHudExtension);
+                RefreshRadioLayout();
+            }
+            if (!visible) return;
+            var stamp = (UiText.IsKorean, roaming.Planned, roaming.Created, roaming.Defeated, roaming.Skipped);
+            if (shownRoaming == stamp) return;
+            shownRoaming = stamp;
+            roamingCounts.text = UiText.Get("RoamingCounts", roaming.Planned, roaming.Created, roaming.Active,
+                roaming.Defeated, roaming.Skipped);
         }
 
         private void RefreshSurvivalWaves()
@@ -30,6 +53,7 @@ namespace TaskForce.Rts
             var encounter = command.ActiveEncounter;
             if (survivalWavesPanel == null || encounter == null) return;
             if (!survivalWavesPanel.gameObject.activeSelf) survivalWavesPanel.gameObject.SetActive(true);
+            RefreshRoamingCounts(encounter.Roaming);
             var run = encounter.SurvivalWaves;
             if (run == null)
             {

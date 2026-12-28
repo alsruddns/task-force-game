@@ -560,3 +560,17 @@ GDD v0.81 §8.5, AGENTS v27. Map01의 첫 기상은 지역 재난을 포함해 �
 Edit Mode `WeatherRadioTests|RegionalWeatherTests|WeatherCycleTests` 20/20. Play Mode `Map01WeatherRadioTests|Map01RegionalWeatherTests|Map01WeatherTests|Map01WorldClockTests` 5/5. 최초 즉시 발동과 한·영 현재 안내, 60초·10초 경계, 전역·지역·고정 기상, 예정 데이터 저장 및 가중치 변경 후 복원, 시간 건너뛰기, 일시정지, 실제 발동·만료를 검증했다.
 
 Windows x64 `Game/Builds/TFCORE05D/TaskForce.exe`에서 `-batchmode -nographics -tfCore05D -tfFarmSeed 3103 -logFile TFCORE05D-Windows.log`로 자동 실행했다. 기본 분대 출격, 최초 안내, 일시정지, 두 언어 메시지 텍스트, 60초 예고와 10초 지역 경보, 복원 뒤 동일 종류·강도·지역·경로 시드 발동 및 예고 제거를 확인했다. 종료 코드 0. 로그는 `Game/Logs/TFCORE05D-*`에 있다. Windows 잠금 상태로 직접 조작과 한글 화면 배치는 미검수다.
+
+## TF-CORE-06C Map01 배회 몬스터
+
+GDD v0.82 §7.5 및 AGENTS v28. 정규 Map01은 출격 시 LV1 300, 이후 120초마다 100개체를 예정하며 50분 경계까지 예정 합계는 2,800이다. 등급과 종은 검증된 지상 LV1 카탈로그에서 선택한다. 전진기지 0%, 산림·검문소 15%, 군사시설 20%, 연구시설 15%, 도심·병원 25%, 산업·물류 15%, 항구 10%를 시드로 추첨한다. 지역별 종 가중치와 15분 이후 LV2의 실제 비율은 후속 확정 사항이다.
+
+생성 후보는 지역·월드 경계, 지형 및 NavMesh 접근성, 충돌, 생존 대원과의 거리, 분대 공유 시야·조명·탐지를 검사한다. 근접 제외 반경 **30m**와 지역 중심 기준 구획 **500m**, 프레임당 최대 8개 슬롯 및 슬롯당 8개 후보는 조정 가능한 프로토타입 값이다. 유효 위치를 찾지 못한 슬롯은 다른 지역에 재배정하지 않으며, 마지막 거부 원인을 지형·충돌·접근 불가·근접·시야·지역 범위로 구분해 실패 수에 집계한다. 게임에서 살아 있는 배회 몬스터는 기존 추적 AI와 지역 안의 NavMesh 배회 경로를 사용한다.
+
+배회 및 웨이브는 시간 상태·예정·생성·처치·생존 집계를 따로 유지하며 HUD에서 구분한다. 같은 풀 객체를 재사용할 때 배회 경로와 출처 태그를 초기화한다. 상태 계약은 경과·시드·생성 커서·집계·실패 원인·정지를 복원할 수 있다. 전체 런 저장에서 생존 개체 및 배회 경로를 재연결하는 작업은 후속이다. 일시정지와 경기 종료 시 새로운 생성은 정지한다.
+
+GDD v0.82와 AGENTS v28을 동기화했다. 쌍안경 슬롯과 최신 병과 변경의 런타임 구현은 개별 기능 단계에서 반영한다.
+
+Edit Mode `RoamingRunTests|SurvivalWaveRunTests|MonsterCatalogTests` 22/22. 가상 시계로 시작 300, 이후 매 120초 100, 50분까지 2,800, 10분 동시 경계, 지역 가중치·시드·복원·실패 집계를 검증했다. Play Mode `Map01RoamingTests|Map01SurvivalWaveTests|Map01FarmingTests|Map01MonsterCatalogTests|Map01CoreTests` 6/6. 실제 Map01에서 근접·조명 시야·지역 밖 후보의 거부, 웨이브와 배회 집계 분리, 처치 후 풀 객체의 배회 태그 해제를 확인했다.
+
+Windows x64 `Game/Builds/TFCORE06C/TaskForce.exe`에서 `-batchmode -nographics -tfCore06C -tfFarmSeed 3103 -logFile TFCORE06C-Windows.log`로 기본 분대부터 자동 실행했다. 시작 300개체가 6개 유효 지역에서 생성됐고 실패는 0이었다. 실제 지역 배회 경로, 일시정지, 독립 처치 집계, 120초 시뮬레이션 경계의 예정 합계 400과 첫 처리 8개체, HUD를 확인했다. 종료 코드 0. 로그는 `Game/Logs/TFCORE06C-*`에 있다. 50분 연속 실플레이·최대 부하는 미측정이며, Windows 잠금 상태로 직접 조작과 한글 화면 배치는 미검수다.

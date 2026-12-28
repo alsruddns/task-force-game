@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: eef7f393d87146548b814a1d267a2269, type: 3}
   m_Name: Map01Settings
   m_EditorClassIdentifier: TaskForce.Rts::TaskForce.Rts.RtsPrototypeSettings
+  enableRoaming: 1
   cameraSettings:
     pitch: 60
     minPitch: 50

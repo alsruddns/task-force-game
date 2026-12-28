@@ -275,6 +275,8 @@ namespace TaskForce.Rts
             ["SkillSniperTraining"] = ("Sniper training", "저격훈련"),
             ["TrainingTooltip"] = ("{0} Lv {1}\nAccuracy +{2:0} pp · Critical +{3:0} pp · Critical damage +{4:0} pp",
                 "{0} Lv {1}\n명중 +{2:0}%p · 치명타율 +{3:0}%p · 치명타 피해 +{4:0}%p"),
+            ["RoamingCounts"] = ("Roaming · planned {0} / spawned {1} / alive {2}\nDefeated {3} / skipped {4}",
+                "배회 · 예정 {0} / 생성 {1} / 생존 {2}\n처치 {3} / 실패 {4}"),
             ["SurvivalWavesNext"] = ("Next wave {0} · {1:00}:{2:00}", "다음 웨이브 {0} · {1:00}:{2:00}"),
             ["SurvivalWavesFinalSpawning"] = ("Final wave spawning", "최종 웨이브 생성 중"),
             ["SurvivalWavesComplete"] = ("Final wave spawned", "최종 웨이브 생성 완료"),

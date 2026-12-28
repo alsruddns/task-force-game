@@ -42,18 +42,82 @@ namespace TaskForce.Rts
         private static bool MonsterCatalogSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore06A") >= 0;
         private static bool SurvivalWavesSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore06B") >= 0;
         private static bool WeatherRadioSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore05D") >= 0;
+        private static bool RoamingSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore06C") >= 0;
         internal static bool Requested => InjurySmokeRequested || DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested && !CombatBalanceSmokeRequested && !WorldTimeSmokeRequested && !WeatherSmokeRequested && !RegionalWeatherSmokeRequested && !MonsterCatalogSmokeRequested && !SurvivalWavesSmokeRequested && !WeatherRadioSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested && !CombatBalanceSmokeRequested && !WorldTimeSmokeRequested && !WeatherSmokeRequested && !RegionalWeatherSmokeRequested && !MonsterCatalogSmokeRequested && !SurvivalWavesSmokeRequested && !WeatherRadioSmokeRequested && !RoamingSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            StartCoroutine(WeatherRadioSmokeRequested ? VerifyWeatherRadioPlayer() : SurvivalWavesSmokeRequested ? VerifySurvivalWavesPlayer() : MonsterCatalogSmokeRequested ? VerifyMonsterCatalogPlayer() : RegionalWeatherSmokeRequested ? VerifyRegionalWeatherPlayer() : WeatherSmokeRequested ? VerifyWeatherPlayer() : WorldTimeSmokeRequested ? VerifyWorldTimePlayer() : CombatBalanceSmokeRequested ? VerifyCombatBalancePlayer() : RoleTraitsSmokeRequested ? VerifyRoleTraitsPlayer() : SharedSkillSmokeRequested ? VerifySharedSkillPlayer() : TraitSmokeRequested ? VerifyCommonTraitsPlayer() : LeaderAuraSmokeRequested ? VerifyLeaderAuraPlayer() : MagazineSmokeRequested ? VerifyMagazinePlayer() : InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
+            StartCoroutine(RoamingSmokeRequested ? VerifyRoamingPlayer() : WeatherRadioSmokeRequested ? VerifyWeatherRadioPlayer() : SurvivalWavesSmokeRequested ? VerifySurvivalWavesPlayer() : MonsterCatalogSmokeRequested ? VerifyMonsterCatalogPlayer() : RegionalWeatherSmokeRequested ? VerifyRegionalWeatherPlayer() : WeatherSmokeRequested ? VerifyWeatherPlayer() : WorldTimeSmokeRequested ? VerifyWorldTimePlayer() : CombatBalanceSmokeRequested ? VerifyCombatBalancePlayer() : RoleTraitsSmokeRequested ? VerifyRoleTraitsPlayer() : SharedSkillSmokeRequested ? VerifySharedSkillPlayer() : TraitSmokeRequested ? VerifyCommonTraitsPlayer() : LeaderAuraSmokeRequested ? VerifyLeaderAuraPlayer() : MagazineSmokeRequested ? VerifyMagazinePlayer() : InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
                 LogisticsSmokeRequested ? VerifyLogisticsPlayer() : InventorySmokeRequested ? VerifyInventoryPlayer() :
                 InjurySmokeRequested ? VerifyInjuryPlayer() : DamageSmokeRequested ? VerifyDamagePlayer() :
                 PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifyRoamingPlayer()
+        {
+            yield return null;
+            var command = GetComponent<UnitCommand>();
+            bool deployed = Press("Use default squad");
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            var roam = encounter?.Roaming;
+            if (!deployed || roam == null)
+            {
+                Debug.LogError("TFCORE06C: formation or roaming setup failed.");
+                Application.Quit(2);
+                yield break;
+            }
+
+            double deadline = Time.realtimeSinceStartupAsDouble + 25;
+            while (roam.Created + roam.Skipped < 300 && Time.realtimeSinceStartupAsDouble < deadline)
+                yield return null;
+
+            int initial = roam.Created, skipped = roam.Skipped;
+            var regions = new System.Collections.Generic.HashSet<string>();
+            Combatant first = null;
+            bool gradeAndRegion = true;
+            foreach (var actor in encounter.Actors)
+            {
+                if (!actor.IsRoaming || !actor.Alive) continue;
+                first ??= actor;
+                regions.Add(actor.RoamingRegion);
+                gradeAndRegion &= actor.MonsterGrade == 1 && actor.RoamingRegion != "forward-base";
+            }
+            bool patrolling = false;
+            double patrolDeadline = Time.realtimeSinceStartupAsDouble + 8;
+            while (!patrolling && Time.realtimeSinceStartupAsDouble < patrolDeadline)
+            {
+                foreach (var actor in encounter.Actors)
+                    if (actor.IsRoaming && actor.Alive && actor.Target == null &&
+                        actor.GetComponent<UnityEngine.AI.NavMeshAgent>().hasPath)
+                    {
+                        patrolling = true;
+                        break;
+                    }
+                if (!patrolling) yield return null;
+            }
+
+            double saved = roam.Elapsed;
+            Time.timeScale = 0;
+            yield return new WaitForSecondsRealtime(.13f);
+            bool paused = roam.Elapsed == saved && roam.Created == initial;
+            Time.timeScale = 1;
+
+            first?.Damage(int.MaxValue);
+            bool independent = roam.Defeated == 1 && encounter.SurvivalWaves.Generated.Total == 0 &&
+                encounter.SurvivalWaves.Defeated.Total == 0;
+            encounter.AdvanceRoaming(120.01 - roam.Elapsed);
+            int added = roam.Created - initial;
+            yield return null;
+            bool hud = GameObject.Find("Roaming Enemy Counts") != null;
+            bool passed = initial + skipped == 300 && initial > 275 && regions.Count == 6 && gradeAndRegion &&
+                paused && independent && patrolling && added > 0 && roam.Planned == 400 && hud;
+            Debug.Log($"TFCORE06C: passed={passed} initial={initial} skipped={skipped} regions={regions.Count} planned={roam.Planned} firstPeriodicTick={added} patrol={patrolling} paused={paused} independent={independent} hud={hud}");
+            Application.Quit(passed ? 0 : 2);
         }
 
         private IEnumerator VerifyWeatherRadioPlayer()
@@ -131,7 +195,7 @@ namespace TaskForce.Rts
             Combatant first = null;
             foreach (var actor in encounter.Actors)
             {
-                if (!actor.Enemy || !actor.Alive || actor.Monster?.CanSpawn != true) continue;
+                if (!actor.Enemy || !actor.Alive || actor.IsRoaming || actor.Monster?.CanSpawn != true) continue;
                 actor.SetOrder(Order.Stop);
                 positions.Add(actor.transform.position);
                 first ??= actor;

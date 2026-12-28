@@ -45,6 +45,7 @@ namespace TaskForce.Rts
             {
                 HideRegionalWeather();
                 SurvivalWaves?.Stop();
+                Roaming?.Stop();
                 Weather?.EndMatch();
             }
             if (Farming != null && WaveDemo?.Status.Phase != WavePhase.Cleared) AdvanceFarm(now - farmStarted);
@@ -69,11 +70,13 @@ namespace TaskForce.Rts
                 if (wasNight != WorldTime.IsNight) nextMarkerScan = 0;
                 RegionalWeatherVisible = true;
                 AdvanceSurvivalWaves(delta);
+                AdvanceRoaming(delta);
                 AdvanceWeather(delta);
                 return;
             }
             HideRegionalWeather();
             SurvivalWaves?.Stop();
+            Roaming?.Stop();
             Weather?.EndMatch();
         }
 
@@ -266,7 +269,7 @@ namespace TaskForce.Rts
                 RescueMarker.Draw(view, rescue, WaveDemo.BoardingRadius, WaveDemo.Status.Phase == WavePhase.Cleared);
         }
 
-        internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision, SupplySettings supplies, InfectionSettings infection, MapFloorRules floors = null, bool coreMatch = false, Map01Layout map = null)
+        internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision, SupplySettings supplies, InfectionSettings infection, MapFloorRules floors = null, bool coreMatch = false, Map01Layout map = null, bool enableRoaming = false)
         {
             InfectionSettings = infection;
             infection.Validate();
@@ -317,6 +320,7 @@ namespace TaskForce.Rts
                 actor.Initialize(this, unit.Navigation);
                 if (coreMatch && unit.IsLeader) squadLeader = actor;
                 Actors.Add(actor);
+                squadCombatants.Add(actor);
                 if (coreMatch)
                 {
                     var progress = unit.Progression;
@@ -330,7 +334,11 @@ namespace TaskForce.Rts
             skin = new Material(selection.Units[0].GetComponentInChildren<MeshRenderer>().sharedMaterial);
             skin.color = new Color(.85f, .14f, .06f);
             installationMaterial = new Material(skin) { color = new Color(.22f, .55f, .58f) };
-            if (coreMatch && map != null) StartSurvivalWaves(map);
+            if (coreMatch && map != null)
+            {
+                StartSurvivalWaves(map);
+                if (enableRoaming) StartRoaming(map);
+            }
             int count = config.count;
             var args = System.Environment.GetCommandLineArgs();
             int flag = System.Array.IndexOf(args, "-tfBench");
@@ -513,6 +521,7 @@ namespace TaskForce.Rts
         {
             if (!enemy.TryClaimDefeat(generation)) return;
             if (survivalWaveActors.Remove(enemy, out int waveGrade)) SurvivalWaves?.RecordDefeat(waveGrade);
+            if (enemy.IsRoaming) Roaming?.RecordDefeat();
 
             var recipients = new List<UnitProgression>(squad.Count);
             Vector3 defeatPosition = enemy.transform.position;

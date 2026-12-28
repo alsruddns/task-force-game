@@ -9,6 +9,7 @@ namespace TaskForce.Rts
         public WeatherSettings weather = new();
         public RegionalWeatherSettings regionalWeather = new();
         public SurvivalWaveSettings survivalWaves = new();
+        public RoamingSettings roaming = new();
 
         [Serializable]
         public struct Region

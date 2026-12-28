@@ -34,24 +34,30 @@ namespace TaskForce.Rts
             start = origin.position;
         }
 
-        public bool TryResolve(Vector3 point, int floor, out Vector3 position)
+        public bool TryResolve(Vector3 point, int floor, out Vector3 position) =>
+            Resolve(point, floor, out position) == RoamingBlock.None;
+
+        internal RoamingBlock Resolve(Vector3 point, int floor, out Vector3 position)
         {
             position = default;
-            if (!hasStart || floor < 1 || !float.IsFinite(point.y) || !layout.Bounds.Contains(new Vector2(point.x, point.z)) ||
-                !NavMesh.SamplePosition(point, out var hit, .7f, NavMesh.AllAreas)) return false;
+            if (!hasStart) return RoamingBlock.Unreachable;
+            if (floor < 1 || !float.IsFinite(point.y) || !layout.Bounds.Contains(new Vector2(point.x, point.z)) ||
+                !NavMesh.SamplePosition(point, out var hit, .7f, NavMesh.AllAreas)) return RoamingBlock.Terrain;
 
             var sample = hit.position;
             var flat = new Vector2(sample.x, sample.z);
             if (!layout.Bounds.Contains(flat) || Mathf.Abs(point.y - sample.y) > .6f ||
                 !FindFloor(sample, out int actualFloor) || floor != actualFloor ||
-                (floor == 1 && (!layout.GroundTraversable(new Vector2(point.x, point.z)) || !layout.GroundTraversable(flat))) ||
-                Physics.CheckSphere(sample + Vector3.up * .4f, .25f, solid, QueryTriggerInteraction.Ignore)) return false;
+                (floor == 1 && (!layout.GroundTraversable(new Vector2(point.x, point.z)) || !layout.GroundTraversable(flat))))
+                return RoamingBlock.Terrain;
+            if (Physics.CheckSphere(sample + Vector3.up * .4f, .25f, solid, QueryTriggerInteraction.Ignore))
+                return RoamingBlock.Collision;
             foreach (var zone in layout.terrainZones)
-                if (zone.floor == floor && !zone.walkable && zone.bounds.Contains(flat)) return false;
+                if (zone.floor == floor && !zone.walkable && zone.bounds.Contains(flat)) return RoamingBlock.Terrain;
             if (!NavMesh.CalculatePath(start, sample, NavMesh.AllAreas, path) || path.status != NavMeshPathStatus.PathComplete)
-                return false;
+                return RoamingBlock.Unreachable;
             position = sample;
-            return true;
+            return RoamingBlock.None;
         }
 
         public bool FindFloor(Vector3 position, out int floor)

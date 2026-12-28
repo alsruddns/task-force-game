@@ -40,7 +40,7 @@ namespace TaskForce.Rts.Tests
             encounter.AdvanceSurvivalWaves(300.05 - run.Snapshot.elapsed);
             Assert.That(run.Planned, Is.EqualTo(new WaveGradeCounts(300, 0, 3, 1)));
             Assert.That(run.Generated.level1, Is.EqualTo(1));
-            var first = encounter.Actors.Single(actor => actor.Enemy && actor.Alive);
+            var first = encounter.Actors.Single(actor => actor.Enemy && actor.Alive && !actor.IsRoaming);
             Assert.That(first.Monster.CanSpawn, Is.True);
             first.Damage(int.MaxValue);
             Assert.That(run.Active.Total, Is.Zero);
@@ -48,7 +48,7 @@ namespace TaskForce.Rts.Tests
 
             encounter.AdvanceSurvivalWaves(.3);
             Assert.That(run.Active.level1, Is.EqualTo(1));
-            Assert.That(encounter.Actors.Single(actor => actor.Enemy && actor.Alive), Is.SameAs(first));
+            Assert.That(encounter.Actors.Single(actor => actor.Enemy && actor.Alive && !actor.IsRoaming), Is.SameAs(first));
             Assert.That(run.Defeated.level1, Is.EqualTo(1));
             Assert.That(run.Generated.level1, Is.EqualTo(2));
             Time.timeScale = 0;
