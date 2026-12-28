@@ -36,7 +36,7 @@ namespace TaskForce.Rts
 
             growthSelectionHint = CreateLabel("Growth Selection Hint", squadPanel, 12, 70, 496);
             growthPanel = CreatePanel("Unit Growth", canvas, new Vector2(.5f, 0),
-                new Vector2(0, command.HasMapSettlement ? 280 : 196), new Vector2(520, 340));
+                new Vector2(0, command.HasMapSettlement ? 312 : 196), new Vector2(520, 340));
             growthPanel.pivot = new Vector2(.5f, 0);
             growthPoints = CreateLabel("Growth Points", growthPanel, 12, 8, 345);
             var ap = CreateHudButton(growthPanel, "Growth AP Tab", 5, out var apLabel, 368, 65);

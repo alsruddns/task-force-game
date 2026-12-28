@@ -759,3 +759,18 @@ GDD v0.86 §6.3 · AGENTS v29. TF-CORE-01C의 대원별 Lv1~20 AP/SP 계획, 자
 - Edit Mode `AutoGrowthTests|GrowthInvestmentTests|SquadFormationTests|MatchCheckpointStoreTests` 22/22. 한도·해금·수동 투자·중복 방지, 복원 시 투자 함수 미호출 및 기존 프리셋 형식을 확인했다.
 - Play Mode `Map01AutoGrowthTests|Map01GrowthTests|Map01PlayerSaveTests.EightMemberGrowthPlansRestoreSpentAndHeldStepsWithoutChargingAgain|Map01PlayerSaveTests.EightMemberRosterNamesLeaderAndSelectionGroupsSurviveContinue` 5/5. 실제 8인 편성에서 같은 병과 두 대원의 별도 계획을 저장했다. 이어하기 직후 이미 사용한 AP와 보류 중인 SP를 확인했고, 레벨 조건 충족 시 SP가 계획 순서대로 한 번씩 적용됐다.
 - Windows x64 `Game/Builds/TFCORE10C/TaskForce.exe`. `-batchmode -tfCore10C -tfFarmSeed 3112`로 960×720, 1920×1080, 2560×1440을 각각 실행했다. 8인 프리셋 저장·로드, 출격, 자동 전환, 레벨업, 즉시 수동 투자, 수동 저장 UI 및 성장 창의 화면 경계를 확인했다. 세 실행 종료 코드 0. 로그 `Game/Logs/TFCORE10C-Windows-*.log`. XP는 검증용으로 직접 부여했고, 이어하기는 Play Mode에서 확인했다. 수동 조작과 한·영 글자 잘림의 육안 확인은 미검증이다.
+
+## TF-CORE-10D Map01 자동 의료 지원
+
+GDD v0.86 §5·§6.4 · AGENTS v29. 대원 상세 HUD에서 응급치료·감염치료·자가 응급치료를 개별 전환하며 초기값은 모두 수동이다. MP 보존은 미설정 또는 0/25/50/75%를 선택한다. 보존율을 지정한 경우 시전 후 MP가 기준 이하가 되면 자동 치료를 보류한다. 수동 치료에는 기존 MP 판정을 적용한다.
+
+응급치료는 같은 층의 실제 접촉 가능 거리 1m 안에서 중상, 다른 비감염 부상, 낮은 HP 비율 순으로 선택한다. 감염치료는 현재 감염된 대원에게만 사용한다. 자가 응급치료는 기존 훈련을 배운 대원이 HP 70% 이하이거나 치료 가능한 부상이 있을 때 사용한다. 기존 스킬 해금·시전 조건·MP·쿨타임·치료 효과를 재사용한다. 여러 의무장교는 같은 자동 검사에서 동일 대상에 일반 치료를 중복 시전하지 않고, 수동 예약 대상과 실제 치료 직전 상태를 검사한다.
+
+자동 지원은 현재 위치의 즉시 치료에 한정한다. 수동 조준·이동·스킬·Shift 예약 및 진행 중인 아이템·설치 행동을 우선한다. 대원별 자동 설정과 MP 보존율을 기존 경기 체크포인트에 보관한다. 이전 저장의 누락 필드는 수동과 미설정으로 읽으며 수동 명령 큐의 저장 형식은 유지한다.
+
+- Edit Mode `AutoMedicineTests|MatchCheckpointStoreTests` 7/7. 우선순위, MP 보존 경계, 기존 저장 검증.
+- Play Mode `Map01AutoMedicineTests|Map01MedicBalanceTests|Map01PlayerSaveTests.EightMemberRosterNamesLeaderAndSelectionGroupsSurviveContinue` 6/6. 실제 Map01 8인 출격, 두 의무장교의 치료 중복 방지, 감염 분리, 1m 경계, MP 보존과 수동 조준·이동·Shift 예약 우선, 기존 재감염·소생 규칙 및 설정의 저장·이어하기를 확인했다. 층 제한은 수동 치료와 같은 검증 경로를 사용한다.
+- Windows x64 `Game/Builds/TFCORE10D/TaskForce.exe`. 숨김 `-batchmode -nographics -tfCore10D -tfFarmSeed 3112`로 8인, `-tfAutoMedicSolo` 추가로 1인 검증. 실제 편성 및 HUD 버튼으로 1인 자가 응급치료와 8인 일반·감염 치료 및 수동 우선을 확인했다. 둘 다 종료 코드 0. 로그 `Game/Logs/TFCORE10D-Windows-{Solo,Eight}.log`. 실제 키·마우스 입력과 화면·포커스 검증은 보류했다.
+
+### 이후 Windows 검증 방식
+소유자 지시에 따라 이 작업의 Unity 테스트, 빌드, 실행은 `Start-Process -WindowStyle Hidden`, `-batchmode -nographics`로만 수행했다. 사용자 게임·활성 창에는 접근하지 않았다. 후속 작업도 같은 방식을 따르며, 숨김 실행에서 창이 나타나는 방식은 보류한다.

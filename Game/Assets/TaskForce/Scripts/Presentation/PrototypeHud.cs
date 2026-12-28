@@ -165,6 +165,7 @@ namespace TaskForce.Rts
             CreateSkillPanel(canvas);
             CreateInstallationPanel(canvas);
             CreateGrowthPanel(canvas);
+            CreateAutoMedicalControls();
             hudLabels = canvas.GetComponentsInChildren<Text>(true);
             RefreshDetails();
         }
@@ -421,7 +422,9 @@ namespace TaskForce.Rts
             detailsPanel.gameObject.SetActive(hasMember && detailsOpen);
             PositionTop(quickActions, 0, hasMember ? 86 : 36, 520, 32);
             int idleHeight = growthSelectionHint != null && selection.Selected.Count > 1 ? 96 : 74;
-            squadPanel.sizeDelta = new Vector2(520, hasMember ? (detailsOpen ? 178 : 122) : idleHeight);
+            bool medical = RefreshAutoMedicalControls();
+            detailsPanel.sizeDelta = new Vector2(496, medical ? 80 : 48);
+            squadPanel.sizeDelta = new Vector2(520, hasMember ? (detailsOpen ? (medical ? 210 : 178) : 122) : idleHeight);
             RefreshGrowth();
         }
 

@@ -15,6 +15,7 @@ namespace TaskForce.Rts
                 memberId = member?.Id ?? fallbackId, unitId = squadMember.UnitId,
                 role = ClassRole, name = squadMember.name, label = member?.RoleLabel ?? squadMember.name,
                 rank = member?.BaseRank ?? Rank.Unspecified, leader = squadMember.IsLeader,
+                autoMedicalSkills = squadMember.AutoMedicalSkills, autoMedicalReserve = squadMember.AutoMedicalReserve,
                 life = squadMember.HasExtracted ? SquadLife.Extracted : health > 0 ? SquadLife.Active : SquadLife.Dead,
                 floor = floor, position = transform.position, facing = transform.eulerAngles, generation = generation,
                 order = Current, hasDestination = navigation.HasDestination, destination = navigation.Destination,
@@ -51,6 +52,8 @@ namespace TaskForce.Rts
             transform.SetPositionAndRotation(saved.position, Quaternion.Euler(saved.facing));
             squadMember.SetSightFloor(saved.floor);
             squadMember.HasExtracted = saved.life == SquadLife.Extracted;
+            squadMember.AutoMedicalSkills = saved.autoMedicalSkills;
+            squadMember.AutoMedicalReserve = saved.autoMedicalReserve;
             health = saved.health;
             Energy = saved.energy;
             shield = restored.Shield;

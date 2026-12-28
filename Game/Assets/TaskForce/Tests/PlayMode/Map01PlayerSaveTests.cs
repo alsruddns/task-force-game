@@ -126,6 +126,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(units.All(unit => unit.Navigation.IsReady), Is.True);
             Assert.That(units[7].IsLeader, Is.True);
             Assert.That(units[7].name, Is.EqualTo("Vanguard"));
+            units[7].AutoMedicalSkills = AutoMedicalSkill.SelfAid;
+            units[7].AutoMedicalReserve = MedicalReserve.Half;
             var ids = units.Select(unit => unit.UnitId).ToArray();
             var names = units.Select(unit => unit.name).ToArray();
             var selection = command.GetComponent<UnitSelection>();
@@ -154,6 +156,9 @@ namespace TaskForce.Rts.Tests
             Assert.That(command.SquadMembers.Select(unit => unit.UnitId), Is.EqualTo(ids));
             Assert.That(command.SquadMembers.Select(unit => unit.name), Is.EqualTo(names));
             Assert.That(command.SquadMembers[7].IsLeader, Is.True);
+            Assert.That(command.SquadMembers[7].AutoMedicalSkills, Is.EqualTo(AutoMedicalSkill.SelfAid));
+            Assert.That(command.SquadMembers[7].AutoMedicalReserve, Is.EqualTo(MedicalReserve.Half));
+            Assert.That(command.SquadMembers[0].AutoMedicalSkills, Is.EqualTo(AutoMedicalSkill.None));
             selection = command.GetComponent<UnitSelection>();
             selection.Clear();
             Click("Select group 1");

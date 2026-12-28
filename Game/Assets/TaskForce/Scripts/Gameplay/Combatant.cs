@@ -280,6 +280,7 @@ namespace TaskForce.Rts
             if (!Enemy && order == Order.Attack &&
                 (target == null || !target.Enemy || !target.Alive || !InRange(target) || !encounter.IsSpotted(target)))
                 return;
+            squadMember?.SkillOrders?.MarkManualOrder();
             if (replaceSkillOrders)
             {
                 squadMember?.SkillOrders?.Cancel();
@@ -350,10 +351,7 @@ namespace TaskForce.Rts
                 if (UsesInjuries)
                 {
                     var injury = InjuryRules.Roll(monsterGrade, injuryProfile, statusRoll, injuryDraw, StatusReduction, gradeChance);
-                    double now = Time.timeAsDouble;
-                    if (injury.HasValue && injuries.CanApply(injury.Value) &&
-                        traits?.TrySpend(CommonTrait.SurvivalInstinct, now) != true && injuries.Apply(injury.Value, now))
-                        RefreshInjuries();
+                    if (injury.HasValue) TryApplyInjury(injury.Value, Time.timeAsDouble);
                 }
                 else if (infection.TryApply(encounter.InfectionSettings, Time.timeAsDouble, statusRoll, StatusReduction))
                 {
@@ -363,6 +361,14 @@ namespace TaskForce.Rts
             }
             ObserveTraitHealth(Time.timeAsDouble);
             return result;
+        }
+
+        internal bool TryApplyInjury(Injury injury, double now)
+        {
+            if (!CanReceiveMatchEffects || !UsesInjuries || !injuries.CanApply(injury) ||
+                traits?.TrySpend(CommonTrait.SurvivalInstinct, now) == true || !injuries.Apply(injury, now)) return false;
+            RefreshInjuries();
+            return true;
         }
 
         internal void ReceiveTornadoDamage(double amount)

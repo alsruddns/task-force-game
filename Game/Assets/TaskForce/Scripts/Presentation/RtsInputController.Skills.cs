@@ -10,6 +10,8 @@ namespace TaskForce.Rts
         private SkillDefinition aimedSkill;
         private SquadUnit skillSource;
         private bool appendSkill;
+        internal bool HasManualAimFor(SquadUnit unit) => skillSource == unit || itemSource == unit ||
+            (targeting && unit.IsSelected);
         internal bool AimingSkill => aimedSkill != null;
         internal bool AimingSupport => aimedSkill?.Target == SkillTargetKind.Support;
         internal SkillResult SkillInputResult { get; private set; }

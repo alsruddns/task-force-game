@@ -210,6 +210,7 @@ namespace TaskForce.Rts
 
         private void LateUpdate()
         {
+            AdvanceAutoMedicine(Time.timeAsDouble);
             if (MatchEnded || squadVision == null || Time.time < nextMarkerScan) return;
             nextMarkerScan = Time.time + VisionSettings.scanInterval;
             FlareVision.RemoveExpired(Time.timeAsDouble);

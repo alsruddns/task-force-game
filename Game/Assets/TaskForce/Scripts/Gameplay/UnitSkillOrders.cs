@@ -21,6 +21,9 @@ namespace TaskForce.Rts
         private const double ApproachStallSeconds = 2;
         private SkillTiming timing;
         private bool pumping;
+        private int lastManualFrame = -1;
+        internal void MarkManualOrder() => lastManualFrame = Time.frameCount;
+        internal bool HandledManualOrderThisFrame => lastManualFrame == Time.frameCount;
 
         private sealed class Request
         {
@@ -100,6 +103,7 @@ namespace TaskForce.Rts
 
         internal void QueueMove(Vector3 point, Func<Vector3, float, bool> move)
         {
+            MarkManualOrder();
             pending.Enqueue(new Request { Target = new SkillTarget(point), Move = move });
             Result = SkillResult.Queued;
         }
@@ -107,6 +111,7 @@ namespace TaskForce.Rts
         internal SkillResult QueueRecovery(SkillTarget target, bool append, double now,
             Func<Vector3, float, bool> move, Func<Combatant, bool> recover)
         {
+            MarkManualOrder();
             if (!CanAct) return Fail(SkillResult.Blocked);
             if (!append) actor.SetOrder(Order.Stop);
             LastFailure = SkillResult.None;
@@ -119,6 +124,7 @@ namespace TaskForce.Rts
         internal SkillResult QueueBoarding(Vector3 point, float radius, bool append, double now,
             Func<Vector3, float, bool> move, Func<SkillResult> board)
         {
+            MarkManualOrder();
             if (!CanAct) return Fail(SkillResult.Blocked);
             if (!append) actor.SetOrder(Order.Stop);
             LastFailure = SkillResult.None;
@@ -131,6 +137,7 @@ namespace TaskForce.Rts
         internal void QueueSupply(SupplyCrate supply, int revision, bool append, double now, Func<Vector3, float, bool> move,
             Func<SupplyActionResult> take, Action<SupplyActionResult> report)
         {
+            MarkManualOrder();
             if (!CanAct)
             {
                 report(SupplyActionResult.ActionBlocked);
@@ -146,6 +153,7 @@ namespace TaskForce.Rts
 
         internal SkillResult Submit(SkillDefinition skill, SkillTarget target, bool append, double now, Func<Vector3, float, bool> move)
         {
+            MarkManualOrder();
             if (skill?.Implemented != true) return Fail(SkillResult.Unsupported);
             if (skill.Passive) return skill.TryRank(unit.Progression, out _) ? SkillResult.None : Fail(SkillResult.Locked);
             if (!CanAct) return Fail(SkillResult.Blocked);
@@ -159,6 +167,40 @@ namespace TaskForce.Rts
             Result = SkillResult.Queued;
             Advance(now);
             return Result;
+        }
+
+        internal bool HasReservedTreatment(SkillDefinition skill, Combatant patient)
+        {
+            if (Matches(current)) return true;
+            foreach (var request in pending)
+                if (Matches(request)) return true;
+            return false;
+
+            bool Matches(Request request) => request?.Skill == skill &&
+                (request.Target.Ally == null ? actor == patient : request.Target.Ally == patient && request.Target.IsCurrent(actor));
+        }
+
+        internal bool CanReachSkillNow(SkillDefinition skill, SkillTarget target, SkillRankData rank) =>
+            target.Resolve(skill.Target, actor, out var point) && InSkillRange(skill, target, point, rank);
+
+        private bool InSkillRange(SkillDefinition skill, SkillTarget target, Vector3 point, SkillRankData rank) =>
+            (skill.Target is SkillTargetKind.Placement or SkillTargetKind.Installation ||
+                (actor.transform.position - point).sqrMagnitude <= rank.Range * rank.Range) &&
+            (!skill.RequiresContact || target.Ally == null || target.Ally == actor || actor.CanReachUnitSupport(point));
+
+        internal bool TryApplyAutomaticMedicine(SkillDefinition skill, SkillTarget target, MedicalReserve reserve, double now)
+        {
+            if ((skill != ClassSkills.FirstAid && skill != ClassSkills.InfectionTreatment && skill != SkillCatalog.SelfAid) ||
+                skill?.Apply == null || skill.Delivery != SkillDelivery.Instant || Time.timeScale <= 0 || !CanAct || Pending != 0 ||
+                HandledManualOrderThisFrame || (skill == ClassSkills.InfectionTreatment && target.Ally?.IsInfected != true) ||
+                !skill.TryRank(unit.Progression, out var rank) || rank.Preparation != 0 ||
+                !CanReachSkillNow(skill, target, rank) || skill.HasBenefit?.Invoke(actor, target, rank) != true ||
+                !AutoMedicineRules.CanSpend(reserve, actor.Energy, actor.MaximumEnergy, actor.SkillEnergyCost(rank.Energy, now)))
+                return false;
+            var recharge = Recharge(skill, rank, now);
+            if (recharge.Count == 0 || !SpendSkill(skill, rank, recharge, now)) return false;
+            skill.Apply(actor, target, rank);
+            return true;
         }
 
         internal void RestoreRecharges(IReadOnlyDictionary<string, SkillRecharge> saved)
@@ -398,10 +440,7 @@ namespace TaskForce.Rts
             if (actor.Energy < actor.SkillEnergyCost(rank.Energy, now)) return RejectCurrent(SkillResult.Energy);
             if (skill.HasBenefit?.Invoke(actor, current.Target, rank) == false) return RejectCurrent(SkillResult.NoBenefit);
 
-            bool self = current.Target.Ally == null || current.Target.Ally == actor;
-            if ((skill.Target is not (SkillTargetKind.Placement or SkillTargetKind.Installation) &&
-                    (actor.transform.position - destination).sqrMagnitude > rank.Range * rank.Range) ||
-                (skill.RequiresContact && !self && !actor.CanReachUnitSupport(destination)))
+            if (!InSkillRange(skill, current.Target, destination, rank))
                 return WaitForApproach(destination, rank.Range, now);
             if (walking)
             {
@@ -420,9 +459,7 @@ namespace TaskForce.Rts
             }
             if (now < prepareUntil) return false;
             if (skill.TryCommit?.Invoke(actor, current.Target, rank) == false) return RejectCurrent(SkillResult.InvalidTarget);
-            if (!actor.PaySkillEnergy(rank.Energy, now)) { Fail(SkillResult.Energy); return true; }
-            recharge.Spend(now, Cooldown(rank, now));
-            actor.RecordUse(skill.Id, skill: true);
+            if (!SpendSkill(skill, rank, recharge, now)) { Fail(SkillResult.Energy); return true; }
             if (skill.TryCommit != null)
             {
                 Result = SkillResult.Applied;
@@ -431,6 +468,14 @@ namespace TaskForce.Rts
             timing = new SkillTiming(skill.Delivery, rank, now, actor.transform.position, destination);
             Result = SkillResult.Active;
             return AdvanceCurrent(now);
+        }
+
+        private bool SpendSkill(SkillDefinition skill, SkillRankData rank, SkillRecharge recharge, double now)
+        {
+            if (!actor.PaySkillEnergy(rank.Energy, now)) return false;
+            recharge.Spend(now, Cooldown(rank, now));
+            actor.RecordUse(skill.Id, skill: true);
+            return true;
         }
 
         private bool RejectCurrent(SkillResult reason)
@@ -472,7 +517,11 @@ namespace TaskForce.Rts
             timing = null;
             current = null;
             preparing = walking = false;
-            if (hadOrder) Result = SkillResult.Cancelled;
+            if (hadOrder)
+            {
+                MarkManualOrder();
+                Result = SkillResult.Cancelled;
+            }
             return hadOrder;
         }
     }

@@ -2,6 +2,9 @@
 
 > v29 · 2026-12-28 18:21 KST · 기준 GAME_DESIGN.md v0.86 및 승인 개발·Git 운영 규칙
 
+## Windows 백그라운드 검증
+- 소유자 지시에 따라 Unity 편집기·플레이어 및 브라우저 GUI는 실행하지 않는다. 포커스 조작이나 수동 입력 검증도 보류한다. Windows 빌드와 자동 테스트는 `Start-Process -WindowStyle Hidden`, `-batchmode -nographics`로 포커스를 가져오지 않는 방식으로만 실행한다. 숨김 실행에서도 창이 나타나면 해당 검증을 보류한다. 사용자의 게임과 창에는 접근하지 않는다.
+
 ## 프로젝트 범위
 - Steam Windows PC 싱글플레이 우선. 싱글 완성 후 온라인 협동을 별도 단계로 개발한다. 현재 P2P, 실서버, 네트워크 동기화 및 Steam 계정 인증 구현은 승인 전 시작하지 않는다. 다만 맵/모드별 정원, 플레이어별 소유권, 명령·상태·표현 분리는 처음부터 확장 가능한 구조로 설계한다.
 - 3D 쿼터뷰 분대 RTS 생존 RPG. 개발 기준은 Unity 6.3 LTS + URP + C#이다. 정확한 패치 버전은 저장소 ProjectSettings/ProjectVersion.txt를 따른다.

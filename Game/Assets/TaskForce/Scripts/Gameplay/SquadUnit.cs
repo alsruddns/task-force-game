@@ -33,6 +33,8 @@ namespace TaskForce.Rts
         public Vector3 SelectionPoint => selectionAnchor.position;
         public UnitNavigation Navigation => navigation;
         public bool IsSelected { get; private set; }
+        internal AutoMedicalSkill AutoMedicalSkills { get; set; }
+        internal MedicalReserve AutoMedicalReserve { get; set; }
         internal UnitInventory Inventory { get; set; }
         internal UnitSkillOrders SkillOrders { get; private set; }
         internal void InitializeSkills(Combatant actor) => SkillOrders = new UnitSkillOrders(this, actor);
