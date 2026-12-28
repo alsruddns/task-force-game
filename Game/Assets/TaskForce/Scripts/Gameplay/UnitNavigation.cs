@@ -7,6 +7,9 @@ namespace TaskForce.Rts
     public sealed class UnitNavigation : MonoBehaviour
     {
         [SerializeField] private RtsPrototypeSettings settings;
+        // The native solver still owns paths, braking and avoidance. A large finite
+        // rate lets it hit the current speed cap in its first movement step.
+        private const float InstantAcceleration = 1_000_000f;
         private NavMeshAgent agent;
         private bool initialized;
         private bool preciseApproach;
@@ -23,7 +26,13 @@ namespace TaskForce.Rts
         internal void SetWalkSpeed(float metersPerSecond)
         {
             walkSpeed = metersPerSecond;
-            agent.speed = walkSpeed;
+            RefreshAgentSpeed();
+        }
+
+        private void RefreshAgentSpeed(bool starting = false)
+        {
+            bool sprintingPath = SprintRequested && IsReady && !agent.isStopped && (starting || agent.hasPath || agent.pathPending);
+            agent.speed = sprintingPath ? walkSpeed * config.sprintSpeedMultiplier : walkSpeed;
         }
 
         internal bool SprintRequested { get; private set; }
@@ -43,7 +52,7 @@ namespace TaskForce.Rts
             config.Validate();
             sprintRemaining = config.sprintCapacity;
             SetWalkSpeed(config.speed);
-            agent.acceleration = config.acceleration;
+            agent.acceleration = InstantAcceleration;
             agent.angularSpeed = config.angularSpeed;
             agent.radius = config.radius;
             agent.height = config.height;
@@ -122,6 +131,7 @@ namespace TaskForce.Rts
             combatant?.ApplyOrder(Order.Move, null, replaceSkillOrders: !fromQueue);
             Destination = target;
             HasDestination = true;
+            RefreshAgentSpeed(starting: true);
             return true;
         }
 
@@ -137,6 +147,7 @@ namespace TaskForce.Rts
         {
             if (SprintRequested) CancelSprint();
             else if (sprintRemaining > 0f) SprintRequested = true;
+            RefreshAgentSpeed();
         }
 
         internal void CancelSprint()
@@ -148,8 +159,7 @@ namespace TaskForce.Rts
         private void Update()
         {
             if (!IsReady) return;
-            bool runningPath = SprintRequested && !agent.isStopped && (agent.hasPath || agent.pathPending);
-            agent.speed = runningPath ? walkSpeed * config.sprintSpeedMultiplier : walkSpeed;
+            RefreshAgentSpeed();
             if (IsSprinting)
             {
                 sprintRemaining = Mathf.Max(0f, sprintRemaining -
@@ -169,6 +179,7 @@ namespace TaskForce.Rts
             agent.ResetPath();
             agent.stoppingDistance = config.stoppingDistance;
             agent.velocity = Vector3.zero;
+            RefreshAgentSpeed();
         }
 
         private void OnDisable()

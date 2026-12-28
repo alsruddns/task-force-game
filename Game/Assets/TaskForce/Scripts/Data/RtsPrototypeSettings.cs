@@ -53,7 +53,6 @@ namespace TaskForce.Rts
             [Min(1f)] public float sprintCapacity = 100f;
             [Min(0.1f)] public float sprintDrainPerSecond = 40f;
             [Min(0.1f)] public float sprintRecoveryPerSecond = 25f;
-            [Min(0.1f)] public float acceleration = 16f;
             [Min(0.1f)] public float angularSpeed = 540f;
             [Min(0.1f)] public float radius = 0.45f;
             [Min(0.1f)] public float height = 1.8f;
@@ -65,7 +64,7 @@ namespace TaskForce.Rts
 
             public void Validate()
             {
-                if (speed <= 0f || acceleration <= 0f || angularSpeed <= 0f || radius <= 0f || height < radius * 2f ||
+                if (speed <= 0f || angularSpeed <= 0f || radius <= 0f || height < radius * 2f ||
                     stoppingDistance < 0f || formationSpacing < minimumSeparation ||
                     minimumSeparation < radius * 2f + stoppingDistance * 2f || sampleRadius <= 0f ||
                     extraSearchRings < 1 || !(sprintSpeedMultiplier >= 1f && float.IsFinite(sprintSpeedMultiplier)) ||

@@ -121,7 +121,7 @@ namespace TaskForce.Rts
             }
             GUI.color = previous;
             if (squadVision != null) FlareMarkers.Draw(view, FlareVision, Time.timeAsDouble);
-            SupplyMarkers.Draw(view, supplyCrates, CoreMatch ? VisibleSupply : null, CoreMatch ? DetectsSupplyWithRadar : null);
+            SupplyMarkers.Draw(view, supplyCrates, SupplyVisibility);
             if (CoreMatch) DrawCorpses(view);
             if (WaveDemo?.RescuePoint is Vector3 rescue)
                 RescueMarker.Draw(view, rescue, WaveDemo.BoardingRadius, WaveDemo.Status.Phase == WavePhase.Cleared);

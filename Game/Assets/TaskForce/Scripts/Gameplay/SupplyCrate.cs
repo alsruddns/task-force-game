@@ -8,7 +8,8 @@ namespace TaskForce.Rts
         NoTreatment, HealingUnavailable, Healed, InfectionCured, NotInfected, Treating, ActionBlocked,
         EmptyInventorySlot, EquipmentPassive, EquipmentUnavailable, EquipmentDropped,
         BoxEmptied, BoxEmpty, ItemsTransferred, TransferTooFar, TransferUnavailable, InventorySorted,
-        ItemApplied, ItemUnavailable, PartChanged, ShieldActivated, AimItem
+        ItemApplied, ItemUnavailable, PartChanged, ShieldActivated, AimItem,
+        ApproachingPickup, PickupUnreachable, PickupCancelled
     }
 
     internal sealed class SupplyCrate
@@ -16,7 +17,8 @@ namespace TaskForce.Rts
         private readonly GeneralItemDefinition item;
         private ItemInstance equipment;
         private ItemInstance[] items;
-        private readonly float rangeSquared;
+        internal float PickupDistance { get; }
+        internal int Revision { get; private set; }
 
         internal Vector3 Position { get; }
         internal bool IsEmpty { get; private set; }
@@ -27,24 +29,24 @@ namespace TaskForce.Rts
         {
             Position = position;
             this.item = item;
-            rangeSquared = pickupDistance * pickupDistance;
+            PickupDistance = pickupDistance;
         }
 
         internal SupplyCrate(Vector3 position, ItemInstance equipment, float pickupDistance)
         {
             Position = position;
             this.equipment = equipment;
-            rangeSquared = pickupDistance * pickupDistance;
+            PickupDistance = pickupDistance;
         }
 
         internal SupplyCrate(Vector3 position, ItemInstance[] items, float pickupDistance)
         {
             Position = position;
             this.items = items;
-            rangeSquared = pickupDistance * pickupDistance;
+            PickupDistance = pickupDistance;
         }
 
-        internal bool InRange(Vector3 origin) => (origin - Position).sqrMagnitude <= rangeSquared;
+        internal bool InRange(Vector3 origin) => (origin - Position).sqrMagnitude <= PickupDistance * PickupDistance;
 
         internal SupplyActionResult Take(UnitInventory inventory, bool alive, Vector3 origin)
         {
@@ -56,6 +58,7 @@ namespace TaskForce.Rts
                 if (!inventory.TryReceiveLoose(items)) return SupplyActionResult.InventoryFull;
                 items = null;
                 IsEmpty = true;
+                Revision++;
                 return SupplyActionResult.Collected;
             }
             if (equipment != null)
@@ -63,6 +66,7 @@ namespace TaskForce.Rts
                 if (!inventory.TryEquip(equipment, out var replaced)) return SupplyActionResult.EquipmentUnavailable;
                 equipment = replaced;
                 IsEmpty = replaced == null;
+                Revision++;
                 return SupplyActionResult.Collected;
             }
             IsEmpty = true;
@@ -71,6 +75,7 @@ namespace TaskForce.Rts
                 IsEmpty = false;
                 return SupplyActionResult.InventoryFull;
             }
+            Revision++;
             return SupplyActionResult.Collected;
         }
     }

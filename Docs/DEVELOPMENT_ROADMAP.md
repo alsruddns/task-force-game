@@ -331,3 +331,13 @@ GDD v0.59와 AGENTS v22 기획실 원문을 동기화했다. 04A의 이동·시�
 Edit Mode `ClassSkillDataTests|SkillTimingTests|InventoryLogisticsTests` 15/15. Play Mode `Map01RevivalTests|Map01SkillTests|Map01ClassSkillTests|Map01FloorTests` 14/14. 정확히 1m와 1m 초과, NavMesh 접근과 목표 이동, Shift, 층 분리, 취소와 MP 부족, 유효하지 않은 시체, 사망 중 쿨타임과 일시정지, 회수 물품 인스턴스 및 소생 후 상태를 확인했다.
 
 사용 중인 기존 빌드와 별개인 Windows x64 `Game/Builds/TFCORE04C/TaskForce.exe`를 생성했다. `-batchmode -nographics -tfCore04C -tfFarmSeed 3103 -logFile TFCORE04C-Windows.log` 자동 실행에서 Map01 편성 → HUD 대상 지정 → 접근 치료 → 시체 표식 선택 및 물품 회수 → 접근 소생을 통과했다. 로그의 3자리 거리 표기는 치료 1.000m, 소생 1.000m이고 소생 직후 HP75, MP0, 쉴드0이다. 종료 코드는 0이었다. 테스트 결과와 빌드 로그는 로컬 `Game/Logs/TFCORE04C-*`에 있다. 이 실행은 비그래픽 자동 검증이며 직접 키·마우스 조작 및 한글·표식 렌더링은 미검수다.
+
+## TF-CORE-04D 이동 반응성과 우클릭 습득
+
+GDD v0.60 및 AGENTS v23 기획실 원문을 동기화했다. 대원의 이동 명령은 기존 NavMesh 경로 적용과 첫 수평 이동 스텝부터 현재 속도 상한을 사용한다. 유한한 높은 가속도로 속도 램프를 없앴고, 보행·달리기 등 기존 능력치 계산과 회전·회피·감속·정지는 NavMesh 경로에서 계속 적용된다. 일반 다중 이동은 기존대로 모든 대상 경로를 먼저 계획한다. 유효 경로를 계획할 수 없는 대상이 있으면 그룹 전체의 새 이동 적용을 보류하는 계약을 유지했다.
+
+Map01 바닥 물품 표식을 우클릭하면 활성 대원만 기존 3.5m 습득 범위로 경로를 따라 접근한다. 이미 범위 안이면 즉시 시도한다. 표식 선택에 기존 시야·아이템 레이더와 표시 층을 적용하고, 실제 습득 때는 층·거리·물품 상태·수납 가능 여부를 다시 확인한다. 같은 상자에서 장비 교체로 내용물이 바뀌었어도 이전 명령은 새 내용물을 가져가지 않는다. 경로 실패·가득 찬 인벤토리·기습득은 기존 물품 소유권을 보존하고, Esc나 같은 대원에 대한 새 수동 명령으로 접근을 취소할 수 있다.
+
+Edit Mode `SupplyCrateTests|InventoryLogisticsTests|InventorySlotTests` 13/13 및 Play Mode `Map01MovementPickupTests|Map01PreviewTests|Map01RevivalTests|Map01InventoryTests|RtsPrototypeTests` 28/28 통과. 실제 입력 시스템으로 우클릭과 Esc, 거리 내 즉시 및 거리 밖 습득, 다중 선택에서 활성 대원만 이동, 레이더·층 표시, 상자 내용 변경, 실패와 취소 후 소유권 보존을 확인했다.
+
+기존 빌드와 별개로 Windows x64 `Game/Builds/TFCORE04D-QA/TaskForce.exe`를 생성했다. `-batchmode -nographics -tfCore04D -tfFarmSeed 3103 -logFile TFCORE04D-QA-Windows.log` 자동 실행에서 60Hz 고정 게임 시간 기준 입력 처리 진입부터 경로 적용까지 벽시계 9.337ms, 첫 수평 이동까지 벽시계 32.618ms·게임 시간 33.333ms(2프레임)를 기록했다. 첫 수평 이동 속도는 30.000m/s였고, 299.995m를 게임 시간 10.017초에 이동했다. 두 대원 이동의 첫 수평 속도는 30.003/29.998m/s였다. 정지·접근 습득·빈 상자 재습득 거부를 포함해 종료 코드 0이었다. 경로 검증과 NavMesh 스텝을 기다리는 시간은 남으며, 이전 설정 30m/s÷16m/s²의 약 1.88초는 가속 구간 계산값이다. Windows 계측에서 수직 NavMesh 스냅을 제외했다. 수치는 헤드리스 게임 입력 처리 기준이며 물리 마우스 입력 지연·수동 조작·화면 표식은 미검수다.

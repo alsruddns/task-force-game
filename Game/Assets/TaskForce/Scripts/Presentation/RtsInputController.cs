@@ -267,13 +267,22 @@ namespace TaskForce.Rts
             return null;
         }
 
-        private void IssueWorldMove(Vector2 position)
+        internal void IssueWorldMove(Vector2 position)
         {
             var corpse = command.IsMapPreview ? command.ActiveEncounter.PickCorpse(cameraController.ViewCamera, position) : null;
             if (corpse != null)
             {
                 SkillInputResult = command.RecoverCorpse(corpse, shift.IsPressed());
                 return;
+            }
+            if (command.IsMapPreview)
+            {
+                var crate = command.ActiveEncounter.PickSupply(cameraController.ViewCamera, position);
+                if (crate != null)
+                {
+                    command.PickupSupply(crate, shift.IsPressed());
+                    return;
+                }
             }
             if (TryPickGround(position, out var point))
             {

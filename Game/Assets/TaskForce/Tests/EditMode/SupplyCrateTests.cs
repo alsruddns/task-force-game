@@ -18,8 +18,10 @@ namespace TaskForce.Tests.EditMode
             Assert.That(crate.Take(first, false, Vector3.zero), Is.EqualTo(SupplyActionResult.SelectOneLivingMember));
             Assert.That(crate.Take(first, true, Vector3.right * 3.01f), Is.EqualTo(SupplyActionResult.NoCrateInRange));
             Assert.That(crate.IsEmpty, Is.False);
+            Assert.That(crate.Revision, Is.Zero);
             Assert.That(crate.Take(first, true, Vector3.right * 3), Is.EqualTo(SupplyActionResult.Collected));
             Assert.That(crate.Take(second, true, Vector3.zero), Is.EqualTo(SupplyActionResult.EmptyCrate));
+            Assert.That(crate.Revision, Is.EqualTo(1));
             Assert.That(first.Count("aid"), Is.EqualTo(1));
             Assert.That(second.Count("aid"), Is.Zero);
         }
@@ -34,6 +36,7 @@ namespace TaskForce.Tests.EditMode
                 Assert.That(full.TryStore(new OtherItem { id = "spare" }), Is.True);
             Assert.That(crate.Take(full, true, Vector3.zero), Is.EqualTo(SupplyActionResult.InventoryFull));
             Assert.That(crate.IsEmpty, Is.False);
+            Assert.That(crate.Revision, Is.Zero);
             Assert.That(full.Count("aid"), Is.Zero);
             Assert.That(crate.Take(new UnitInventory(5), true, Vector3.zero), Is.EqualTo(SupplyActionResult.Collected));
         }

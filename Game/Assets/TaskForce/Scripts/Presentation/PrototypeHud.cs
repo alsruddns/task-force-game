@@ -339,6 +339,7 @@ namespace TaskForce.Rts
             BindWave(command.ActiveEncounter?.WaveDemo);
             input.TestFlarePlacementChanged += RefreshFlareButton;
             input.InventorySlotUsed += ShowSupplyResult;
+            command.TargetedSupplyChanged += ShowSupplyResult;
             input.MarkerPlacementResult += ShowMarkerResult;
             command.MoveIssued += ShowCommand;
             command.StanceChanged += RefreshStance;
@@ -365,6 +366,7 @@ namespace TaskForce.Rts
             BindWave(null);
             input.TestFlarePlacementChanged -= RefreshFlareButton;
             input.InventorySlotUsed -= ShowSupplyResult;
+            command.TargetedSupplyChanged -= ShowSupplyResult;
             input.MarkerPlacementResult -= ShowMarkerResult;
             Inspect(null);
             command.MoveIssued -= ShowCommand;
@@ -463,6 +465,9 @@ namespace TaskForce.Rts
             ShowStatus(result switch
             {
                 SupplyActionResult.Collected => "SupplyCollected",
+                SupplyActionResult.ApproachingPickup => "SupplyApproaching",
+                SupplyActionResult.PickupUnreachable => "SupplyUnreachable",
+                SupplyActionResult.PickupCancelled => "SupplyCancelled",
                 SupplyActionResult.InfectionCured => "InfectionCured",
                 SupplyActionResult.ActionBlocked => "InjuryActionBlocked",
                 SupplyActionResult.EmptyInventorySlot => "InventorySlotEmpty",

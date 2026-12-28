@@ -52,6 +52,25 @@ namespace TaskForce.Rts
                 (point, range) => TryQueuedMove(source.Navigation, point, range, skill?.RequiresContact == true));
         }
 
+        internal event Action<SupplyActionResult> TargetedSupplyChanged;
+
+        internal void PickupSupply(SupplyCrate crate, bool append)
+        {
+            if (!IsMapPreview || !AcceptsWorldInput || Time.timeScale <= 0 || crate == null) return;
+            var source = ActiveSkillUnit;
+            if (source == null)
+            {
+                TargetedSupplyChanged?.Invoke(SupplyActionResult.SelectOneLivingMember);
+                return;
+            }
+
+            int revision = crate.Revision;
+            source.SkillOrders.QueueSupply(crate, append, Time.timeAsDouble,
+                (point, range) => TryQueuedMove(source.Navigation, point, range),
+                () => ActiveEncounter.TakeTargetedSupply(source, crate, revision),
+                result => TargetedSupplyChanged?.Invoke(result));
+        }
+
         internal SkillResult RecoverCorpse(Combatant corpse, bool append)
         {
             var source = ActiveSkillUnit;

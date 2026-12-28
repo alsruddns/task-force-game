@@ -4,29 +4,59 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
+    internal enum SupplyMarkerVisibility { Hidden, Normal, Radar }
+
     internal static class SupplyMarkers
     {
-        internal static void Draw(Camera camera, IReadOnlyList<SupplyCrate> crates, Func<SupplyCrate, bool> visible = null,
-            Func<SupplyCrate, bool> radar = null)
+        internal static void Draw(Camera camera, IReadOnlyList<SupplyCrate> crates,
+            Func<SupplyCrate, SupplyMarkerVisibility> visibility)
         {
             Color previous = GUI.color;
             foreach (var crate in crates)
             {
-                Vector3 point = camera.WorldToScreenPoint(crate.Position + Vector3.up * .5f);
-                if (point.z <= 0 || point.x < 0 || point.x > Screen.width || point.y < 0 || point.y > Screen.height)
-                    continue;
-                bool radarOnly = visible != null && !visible(crate);
-                if (radarOnly && radar?.Invoke(crate) != true) continue;
+                if (!TryProject(camera, crate, out Vector2 point)) continue;
+                SupplyMarkerVisibility kind = visibility(crate);
+                if (kind == SupplyMarkerVisibility.Hidden) continue;
 
+                bool radarOnly = kind == SupplyMarkerVisibility.Radar;
                 GUI.color = radarOnly ? new Color(.35f, .85f, 1f) :
                     crate.IsEmpty ? Color.gray : new Color(1f, .71f, .26f);
                 float y = Screen.height - point.y;
-                GUI.DrawTexture(new Rect(point.x - 5, y - 5, 10, 10), Texture2D.whiteTexture);
-                UiText.DrawMarker(new Rect(point.x + 8, y - 12, 120, 24),
+                GUI.DrawTexture(Icon(new Vector2(point.x, y)), Texture2D.whiteTexture);
+                UiText.DrawMarker(Label(new Vector2(point.x, y)),
                     radarOnly ? "RadarItemMarker" : crate.IsEmpty ? "EmptyCrate" : crate.Equipment?.LabelKey ??
                         (crate.ContainsInfectionCure ? "CureCrate" : "SupplyCrate"));
             }
             GUI.color = previous;
         }
+
+        internal static SupplyCrate Pick(Camera camera, IReadOnlyList<SupplyCrate> crates, Vector2 pointer,
+            Func<SupplyCrate, SupplyMarkerVisibility> visibility)
+        {
+            SupplyCrate picked = null;
+            float best = float.PositiveInfinity;
+            foreach (var crate in crates)
+            {
+                if (!TryProject(camera, crate, out Vector2 point)) continue;
+                if (!Icon(point).Contains(pointer) && !Label(point).Contains(pointer)) continue;
+
+                float distance = (point - pointer).sqrMagnitude;
+                if (distance >= best || visibility(crate) == SupplyMarkerVisibility.Hidden) continue;
+                best = distance;
+                picked = crate;
+            }
+            return picked;
+        }
+
+        private static bool TryProject(Camera camera, SupplyCrate crate, out Vector2 point)
+        {
+            Vector3 screen = camera.WorldToScreenPoint(crate.Position + Vector3.up * .5f);
+            point = screen;
+            return screen.z > 0 && screen.x >= 0 && screen.x <= Screen.width &&
+                screen.y >= 0 && screen.y <= Screen.height;
+        }
+
+        private static Rect Icon(Vector2 point) => new(point.x - 5, point.y - 5, 10, 10);
+        private static Rect Label(Vector2 point) => new(point.x + 8, point.y - 12, 120, 24);
     }
 }

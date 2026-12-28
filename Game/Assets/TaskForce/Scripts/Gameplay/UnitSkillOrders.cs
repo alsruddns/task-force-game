@@ -27,6 +27,9 @@ namespace TaskForce.Rts
             internal SkillTarget Target;
             internal Func<Vector3, float, bool> Move;
             internal Func<Combatant, bool> Recover;
+            internal SupplyCrate Supply;
+            internal Func<SupplyActionResult> TakeSupply;
+            internal Action<SupplyActionResult> ReportSupply;
         }
 
         internal UnitSkillOrders(SquadUnit unit, Combatant actor) { this.unit = unit; this.actor = actor; }
@@ -63,6 +66,22 @@ namespace TaskForce.Rts
             Result = SkillResult.Queued;
             Advance(now);
             return Result;
+        }
+
+        internal void QueueSupply(SupplyCrate supply, bool append, double now, Func<Vector3, float, bool> move,
+            Func<SupplyActionResult> take, Action<SupplyActionResult> report)
+        {
+            if (!CanAct)
+            {
+                report(SupplyActionResult.ActionBlocked);
+                return;
+            }
+
+            if (!append) actor.SetOrder(Order.Stop);
+            LastFailure = SkillResult.None;
+            pending.Enqueue(new Request { Supply = supply, Move = move, TakeSupply = take, ReportSupply = report });
+            Result = SkillResult.Queued;
+            Advance(now);
         }
 
         internal SkillResult Submit(SkillDefinition skill, SkillTarget target, bool append, double now, Func<Vector3, float, bool> move)
@@ -181,8 +200,31 @@ namespace TaskForce.Rts
             return now - approachProgressAt < ApproachStallSeconds;
         }
 
+        private bool AdvanceSupply(double now)
+        {
+            var result = current.TakeSupply();
+            if (result == SupplyActionResult.NoCrateInRange)
+            {
+                bool alreadyApproaching = walking;
+                if (WaitForApproach(current.Supply.Position, current.Supply.PickupDistance, now))
+                {
+                    current.ReportSupply(SupplyActionResult.PickupUnreachable);
+                    return true;
+                }
+                if (!alreadyApproaching) current.ReportSupply(SupplyActionResult.ApproachingPickup);
+                return false;
+            }
+
+            if (walking) actor.ApplyOrder(Order.Stop, null);
+            if (result == SupplyActionResult.Collected) Result = SkillResult.Applied;
+            else Fail(result == SupplyActionResult.EmptyCrate ? SkillResult.InvalidTarget : SkillResult.NoLoot);
+            current.ReportSupply(result);
+            return true;
+        }
+
         private bool AdvanceCurrent(double now)
         {
+            if (current.Supply != null) return AdvanceSupply(now);
             if (current.Recover != null) return AdvanceRecovery(now);
             var skill = current.Skill;
             if (skill == null)
@@ -278,6 +320,9 @@ namespace TaskForce.Rts
         internal bool Cancel()
         {
             bool hadOrder = Pending > 0;
+            current?.ReportSupply?.Invoke(SupplyActionResult.PickupCancelled);
+            foreach (var request in pending)
+                request.ReportSupply?.Invoke(SupplyActionResult.PickupCancelled);
             pending.Clear();
             timing?.Cancel();
             timing = null;

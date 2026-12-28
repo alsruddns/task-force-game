@@ -37,7 +37,6 @@ MonoBehaviour:
     sprintCapacity: 100
     sprintDrainPerSecond: 40
     sprintRecoveryPerSecond: 25
-    acceleration: 16
     angularSpeed: 540
     radius: 0.45
     height: 1.8

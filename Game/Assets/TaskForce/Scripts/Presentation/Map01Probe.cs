@@ -25,18 +25,155 @@ namespace TaskForce.Rts
         private static bool SkillSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04A") >= 0;
         private static bool ClassSkillSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04B") >= 0;
         private static bool RevivalSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04C") >= 0;
+        private static bool MovementPickupSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04D") >= 0;
         internal static bool Requested => InjurySmokeRequested || DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            StartCoroutine(RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
+            StartCoroutine(MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
                 LogisticsSmokeRequested ? VerifyLogisticsPlayer() : InventorySmokeRequested ? VerifyInventoryPlayer() :
                 InjurySmokeRequested ? VerifyInjuryPlayer() : DamageSmokeRequested ? VerifyDamagePlayer() :
                 PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifyMovementPickupPlayer()
+        {
+            yield return null;
+            var command = GetComponent<UnitCommand>();
+            var selection = GetComponent<UnitSelection>();
+            var input = FindFirstObjectByType<RtsInputController>();
+            var camera = Camera.main;
+            bool opened = Press("Use default squad");
+            yield return null;
+            if (!opened || !command.AcceptsWorldInput || input == null || camera == null)
+            {
+                Debug.LogError("TFCORE04D: Map01 did not deploy.");
+                Application.Quit(2);
+                yield break;
+            }
+
+            Application.targetFrameRate = 60;
+            Time.captureDeltaTime = 1f / 60;
+            var first = selection.Units[0];
+            var second = selection.Units[1];
+            bool warped = first.Navigation.TrySpawnPosition(layout.timingStart, .2f, out var startOnMesh) &&
+                first.Navigation.Agent.Warp(startOnMesh);
+            selection.SelectSingle(first, false);
+            yield return null;
+            Vector2 start = MapRoute.Flat(first.transform.position);
+            Vector2 destination = FocusProbeCamera(camera, layout.timingEnd);
+            double issuedAt = -1;
+            command.MoveIssued += RecordAcceptance;
+            double click = Time.realtimeSinceStartupAsDouble;
+            double started = Time.timeAsDouble;
+            int clickFrame = Time.frameCount;
+            input.IssueWorldMove(destination);
+            command.MoveIssued -= RecordAcceptance;
+
+            double firstMotion = -1;
+            double firstMotionSim = -1;
+            float firstSpeed = 0;
+            int firstFrames = -1;
+            Vector2 previous = start;
+            double previousTime = started;
+            while (Time.timeAsDouble - started < 14)
+            {
+                yield return null;
+                var current = MapRoute.Flat(first.transform.position);
+                double now = Time.timeAsDouble;
+                float step = Vector2.Distance(previous, current);
+                if (firstMotion < 0 && step > .01f)
+                {
+                    firstMotion = Time.realtimeSinceStartupAsDouble;
+                    firstMotionSim = now;
+                    // Ignore vertical mesh settling; measure the first horizontal simulation step.
+                    firstSpeed = step / (float)(now - previousTime);
+                    firstFrames = Time.frameCount - clickFrame;
+                }
+                previous = current;
+                previousTime = now;
+                if (Vector3.Distance(first.transform.position, layout.timingEnd) <= .35f) break;
+            }
+
+            double travel = Time.timeAsDouble - started;
+            float actualDistance = Vector2.Distance(start, MapRoute.Flat(first.transform.position));
+            float remaining = Vector3.Distance(first.transform.position, layout.timingEnd);
+            bool moved = warped && issuedAt >= click && firstFrames is >= 1 and <= 2 && firstSpeed >= 29.5f &&
+                travel >= 9.8 && travel <= 10.3 && remaining <= .35f;
+            command.Issue(Order.Stop);
+            Vector3 stoppedAt = first.transform.position;
+            yield return null;
+            bool stopped = (first.transform.position - stoppedAt).sqrMagnitude < .001f &&
+                first.Navigation.Agent.velocity.sqrMagnitude < .001f;
+
+            bool groupWarp = first.Navigation.Agent.Warp(startOnMesh) &&
+                second.Navigation.TrySpawnPosition(layout.timingStart + Vector3.right * 8, .2f, out var groupStart) &&
+                second.Navigation.Agent.Warp(groupStart);
+            selection.SelectSingle(second, true);
+            yield return null;
+            Vector2 groupFirstBefore = MapRoute.Flat(first.transform.position);
+            Vector2 groupSecondBefore = MapRoute.Flat(second.transform.position);
+            double groupTime = Time.timeAsDouble;
+            var group = command.MoveSelected(layout.timingStart + Vector3.forward * 35);
+            float groupFirstSpeed = 0, groupSecondSpeed = 0;
+            for (int frame = 0; frame < 3 && (groupFirstSpeed == 0 || groupSecondSpeed == 0); frame++)
+            {
+                yield return null;
+                double now = Time.timeAsDouble;
+                float stepTime = (float)(now - groupTime);
+                var firstPosition = MapRoute.Flat(first.transform.position);
+                var secondPosition = MapRoute.Flat(second.transform.position);
+                float firstStep = Vector2.Distance(groupFirstBefore, firstPosition);
+                float secondStep = Vector2.Distance(groupSecondBefore, secondPosition);
+                if (groupFirstSpeed == 0 && firstStep > .01f) groupFirstSpeed = firstStep / stepTime;
+                if (groupSecondSpeed == 0 && secondStep > .01f) groupSecondSpeed = secondStep / stepTime;
+                groupFirstBefore = firstPosition;
+                groupSecondBefore = secondPosition;
+                groupTime = now;
+            }
+            bool groupMoved = groupWarp && group.MovedCount == 2 && groupFirstSpeed > 29 && groupSecondSpeed > 29 &&
+                Vector3.Distance(first.Navigation.Destination, second.Navigation.Destination) > 1.3f;
+            command.Issue(Order.Stop);
+
+            var encounter = command.ActiveEncounter;
+            var crate = encounter.SupplyCrates.FirstOrDefault(item => !item.IsEmpty && item.Equipment == null && !item.ContainsInfectionCure);
+            bool pickupWarp = crate != null && first.Navigation.Agent.Warp(crate.Position + Vector3.back * 9);
+            bool picked = false;
+            bool failureReported = false;
+            bool approached = false;
+            if (pickupWarp)
+            {
+                SupplyActionResult latest = default;
+                void TrackPickup(SupplyActionResult result) => latest = result;
+                command.TargetedSupplyChanged += TrackPickup;
+                var marker = FocusProbeCamera(camera, crate.Position + Vector3.up * .5f);
+                input.IssueWorldMove(marker);
+                approached = latest == SupplyActionResult.ApproachingPickup && !crate.IsEmpty && !second.Navigation.HasDestination;
+                for (float limit = Time.time + 6; first.SkillOrders.Pending > 0 && Time.time < limit;) yield return null;
+                picked = latest == SupplyActionResult.Collected && crate.IsEmpty && first.Inventory.Count(command.TreatmentId) == 1 &&
+                    second.Inventory.Count(command.TreatmentId) == 0 && crate.InRange(first.transform.position);
+                input.IssueWorldMove(marker);
+                failureReported = latest == SupplyActionResult.EmptyCrate && first.Inventory.Count(command.TreatmentId) == 1;
+                command.TargetedSupplyChanged -= TrackPickup;
+            }
+            bool ok = moved && stopped && groupMoved && approached && picked && failureReported;
+            Debug.Log(FormattableString.Invariant($"TFCORE04D: commandMs={(issuedAt - click) * 1000:F3}; motionMs={(firstMotion - click) * 1000:F3}; motionSimMs={(firstMotionSim - started) * 1000:F3}; firstMotionFrames={firstFrames}; firstSpeed={firstSpeed:F3}; distance={actualDistance:F3}; travelSim={travel:F3}; stopped={stopped}; group={groupMoved}; groupFirstSpeed={groupFirstSpeed:F3}; groupSecondSpeed={groupSecondSpeed:F3}; approach={approached}; pickup={picked}; emptyRejected={failureReported}; pass={ok}."));
+            Application.Quit(ok ? 0 : 2);
+
+            void RecordAcceptance(MoveCommandResult result)
+            {
+                if (result.Status == MoveCommandStatus.Success) issuedAt = Time.realtimeSinceStartupAsDouble;
+            }
+        }
+
+        private static Vector2 FocusProbeCamera(Camera camera, Vector3 point)
+        {
+            camera.transform.SetPositionAndRotation(point + Vector3.up * 120, Quaternion.Euler(90, 0, 0));
+            return camera.WorldToScreenPoint(point);
         }
 
         private IEnumerator VerifyRevivalPlayer()
