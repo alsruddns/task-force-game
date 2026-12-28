@@ -1,0 +1,16 @@
+{
+    "beforeRenderers": 44,
+    "afterRenderers": 44,
+    "beforeTriangles": 67506,
+    "afterTriangles": 73111,
+    "beforeSubmeshes": 167,
+    "afterSubmeshes": 174,
+    "beforeMaterials": 39,
+    "afterMaterials": 42,
+    "actors": 11,
+    "removedTriangles": 1701,
+    "clinicTriangles": 7210,
+    "storefrontTriangles": 96,
+    "windows": 71,
+    "signGlyphs": 11
+}

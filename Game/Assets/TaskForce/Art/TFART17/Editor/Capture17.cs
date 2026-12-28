@@ -254,6 +254,38 @@ namespace TaskForce.Art.CompareBodies
         }
         [Serializable] class CreatureCaptureStat{public string name;public float height,width,ambientMaxVertexMotion;public int triangles,bones,renderers;}
         [Serializable] class CreatureCaptureReport{public string graphics;public CreatureCaptureStat[] actors;}
+        public static void CaptureClinic30()
+        {
+            const string folder="../Docs/Art/TFART30";
+            ShaderUtil.allowAsyncCompilation=false;if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)throw new Exception("No graphics device");
+            var previous=QualitySettings.renderPipeline;
+            try
+            {
+                for(int i=0;i<2;i++)
+                {
+                    string stage=i==0?"TFART29":"TFART30",suffix=i==0?"Before":"After";
+                    EditorSceneManager.OpenScene("Assets/TaskForce/Art/"+stage+"/"+stage+"_Preview.unity",OpenSceneMode.Single);
+                    var camera=UnityEngine.Object.FindFirstObjectByType<Camera>();var preset=UnityEngine.Object.FindFirstObjectByType<ArtLightingPreset>();preset.Apply(false,false);
+                    var actors=UnityEngine.Object.FindObjectsByType<VignetteActor>(FindObjectsSortMode.None);
+                    foreach(var a in actors){var clip=a.GetComponent<Animator>().runtimeAnimatorController.animationClips.First(c=>c.name.EndsWith("Idle")||c.name.EndsWith("Ambient"));clip.SampleAnimation(a.gameObject,0);a.GetComponent<DistanceMeshPreview>().Apply(false);}
+                    var all=Proxies(actors.Select(a=>a.gameObject).ToArray());Bake(all);
+                    Render(camera,folder+"/Overview_"+suffix+".png",1920,1080);
+                    CameraPose(camera,new Vector3(23f,2.6f,16.2f),new Vector3(-13,24,-15),12.1f);
+                    Render(camera,folder+"/Clinic_RTS_"+suffix+".png",1920,1080);
+                    CameraPose(camera,new Vector3(22.6f,3.45f,15.0f),new Vector3(-8,6.7f,-16),7.0f);
+                    Render(camera,folder+"/Clinic_Front_"+suffix+".png",1920,1080);
+                    if(i==1)
+                    {
+                        preset.Apply(true,false);
+                        CameraPose(camera,new Vector3(23f,2.6f,16.2f),new Vector3(-13,24,-15),12.1f);
+                        Render(camera,folder+"/Clinic_Dusk.png",1920,1080);
+                    }
+                    Destroy(all);preset.RestorePipeline();
+                }
+                Debug.Log("TFART30_RENDER_PASS "+SystemInfo.graphicsDeviceName+" matched high camera and frontage");
+            }
+            finally{QualitySettings.renderPipeline=previous;}
+        }
         public static void CaptureCreature29()
         {
             const string folder="../Docs/Art/TFART29",frames="../TestResults/TFART29Frames";

@@ -147,3 +147,6 @@ Original Task Force high-poly sculpture built from prior original ART27 low mesh
 
 ## TF-ART-29 — Original creature cosmetic animation
 All walk/idle curves authored specifically for Task Force fictional models in Blender, based on existing original ART27/28 rigs. No third-party motion capture, meshes or new materials used. Skeleton-only FBX and standalone animation clips reuse existing approved mesh/LOD assets. No external licence changes. Silent comparison videos use actual Unity offscreen scene frames, not generated imagery.
+
+## TF-ART-30 — Original civic clinic architectural modules
+Original geometric exterior modules and hand-authored signage glyph geometry, reused existing licensed source textures from ART06/23/24 recorded above. No external named font, brand, real medical emblem, new downloaded assets, or third-party changes. Original texture tints and authored model geometry only. Isolated art preview; no production map or functional architecture.

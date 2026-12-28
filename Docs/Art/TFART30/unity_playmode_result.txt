@@ -1,0 +1,2 @@
+PlayMode filter TaskForce.Art: 33/33, Passed; exit 0.
+TFART30_RUNTIME_PASS clinic module material/geometry, spatial batch and previous actors
