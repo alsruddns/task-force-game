@@ -1,0 +1,13 @@
+{
+  "restBoneCount": 53,
+  "restBoneMaxMatrixDelta": 0.0,
+  "retainedHeadHandsCount": 1888,
+  "maxRetainedPointDistance": 0.0,
+  "poseSamples": 15,
+  "maxPoseMatrixDelta": 0.0,
+  "actions": [
+    "MPFB_Idle",
+    "MPFB_NaturalJog",
+    "MPFB_NaturalWalk"
+  ]
+}

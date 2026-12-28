@@ -132,3 +132,6 @@ Reuse already documented official Poly Haven CC0 1.0 asphalt_01, concrete_paveme
 
 ## TF-ART-24 original civilian props and vegetation (2026-12-28)
 Original local scenic low-poly vehicle exterior silhouettes and decorative wheel/glass/trim, original locally shaped tree branches/canopies, no functional design. Reuse verified ART06 Poly Haven CC0 1.0 painted_rusty_metal_gate scanned surface only as low-weight texture input for original matte neglected paint (ArtPipeline/TF-ART-24/make_paint.py); existing licensed bark, leaf and terrain materials reused. Exact source URL, authors and hash in ART06 ledger. No new external assets, raw model packages, paid services or external publishing.
+
+## TF-ART-25 original Claire medical identity wardrobe (2026-12-28)
+Original local independent cloth meshes, fitted decorative pouches, teal/ivory class colour, original geometric diamond insignia (not a protected medical emblem), and 28 original procedural cloth/trim colour and normal textures. Preserved ART19 approved native Claire MPFB2 CC0 body, exact 53-bone rig and existing CMU ordinary-motion retarget (previously licensed and attributed), and ART20/22 Ethan untouched. Original GNM Apache-2.0 and CC0 environment provenance unchanged. No external assets, raw upstream weights, paid service, actual equipment functionality or external publishing.
