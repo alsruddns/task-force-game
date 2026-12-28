@@ -1,0 +1,62 @@
+[
+  {
+    "name": "Rifleman_Ethan",
+    "parts": 55,
+    "groups": {
+      "Base": 8,
+      "Light": 18,
+      "Heavy": 25,
+      "Amber": 2,
+      "Ice": 2
+    },
+    "bones": 22,
+    "clips": {
+      "Rifleman_Ethan_Attack": [
+        1.0,
+        22.0
+      ],
+      "Rifleman_Ethan_Hit": [
+        1.0,
+        22.0
+      ],
+      "Rifleman_Ethan_Idle": [
+        1.0,
+        61.0
+      ],
+      "Rifleman_Ethan_Walk": [
+        1.0,
+        31.0
+      ]
+    }
+  },
+  {
+    "name": "Infected_Grunt",
+    "parts": 15,
+    "groups": {
+      "Base": 15,
+      "Light": 0,
+      "Heavy": 0,
+      "Amber": 0,
+      "Ice": 0
+    },
+    "bones": 22,
+    "clips": {
+      "Infected_Grunt_Attack": [
+        1.0,
+        22.0
+      ],
+      "Infected_Grunt_Hit": [
+        1.0,
+        22.0
+      ],
+      "Infected_Grunt_Idle": [
+        1.0,
+        61.0
+      ],
+      "Infected_Grunt_Walk": [
+        1.0,
+        31.0
+      ]
+    }
+  }
+]

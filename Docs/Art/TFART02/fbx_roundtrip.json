@@ -1,0 +1,72 @@
+[
+  {
+    "file": "Infected_Grunt_Modular.fbx",
+    "bones": 22,
+    "meshes": 15,
+    "clips": {
+      "Idle": {
+        "frames": [
+          1.0,
+          61.0
+        ],
+        "max_local_delta": 0.02231379085772045
+      },
+      "Walk": {
+        "frames": [
+          1.0,
+          31.0
+        ],
+        "max_local_delta": 0.30058737242954536
+      },
+      "Attack": {
+        "frames": [
+          1.0,
+          22.0
+        ],
+        "max_local_delta": 0.7414818984836133
+      },
+      "Hit": {
+        "frames": [
+          1.0,
+          22.0
+        ],
+        "max_local_delta": 0.552250602115333
+      }
+    }
+  },
+  {
+    "file": "Rifleman_Ethan_Modular.fbx",
+    "bones": 22,
+    "meshes": 55,
+    "clips": {
+      "Idle": {
+        "frames": [
+          1.0,
+          61.0
+        ],
+        "max_local_delta": 0.02267465342911639
+      },
+      "Walk": {
+        "frames": [
+          1.0,
+          31.0
+        ],
+        "max_local_delta": 0.30126237699709596
+      },
+      "Attack": {
+        "frames": [
+          1.0,
+          22.0
+        ],
+        "max_local_delta": 0.760363348315097
+      },
+      "Hit": {
+        "frames": [
+          1.0,
+          22.0
+        ],
+        "max_local_delta": 0.5610161990959222
+      }
+    }
+  }
+]

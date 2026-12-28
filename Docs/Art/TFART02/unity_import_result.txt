@@ -1,0 +1,10 @@
+TFART02_SWAP_PASS all=55 base=8 light=18 reinforced=25 amber=2 ice=2 repeated/removal/unknown/cross-slot=pass
+TFART02_CLIP_PASS Rifleman_Ethan Idle seconds=2.000 delta=0.0122m
+TFART02_CLIP_PASS Rifleman_Ethan Walk seconds=1.000 delta=0.3018m
+TFART02_CLIP_PASS Rifleman_Ethan Attack seconds=0.700 delta=0.7573m
+TFART02_CLIP_PASS Rifleman_Ethan Hit seconds=0.700 delta=0.5551m
+TFART02_CLIP_PASS Infected_Grunt Idle seconds=2.000 delta=0.0119m
+TFART02_CLIP_PASS Infected_Grunt Walk seconds=1.000 delta=0.3011m
+TFART02_CLIP_PASS Infected_Grunt Attack seconds=0.700 delta=0.7383m
+TFART02_CLIP_PASS Infected_Grunt Hit seconds=0.700 delta=0.5457m
+TFART02_ALL_PASS

@@ -1,0 +1,5 @@
+Unity 6000.3.31f1 isolated Play Mode run, filter TaskForce.Art.Preview.Tests.Art02PlayMode:
+PASS RiflemanVisualEventsAndEquipmentStayIsolated
+PASS InfectedVisualEvents
+Total 2, passed 2, failed 0, elapsed 4.18s.
+Actual Animator trigger entered AttackAnimation / HitAnimation and returned to Locomotion for both models. Rifleman runtime swap maintained part count and exclusive renderer groups; root motion disabled.
