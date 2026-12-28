@@ -1,0 +1,2 @@
+TFART08_COUNTS {"before":{"staticRenderers":104,"staticSubmeshes":140,"staticTriangles":61958,"visibleSkins":351,"visibleSkinSubmeshes":409,"visibleSkinTriangles":170283,"totalSkins":517},"after":{"staticRenderers":44,"staticSubmeshes":130,"staticTriangles":61958,"visibleSkins":29,"visibleSkinSubmeshes":188,"visibleSkinTriangles":170283,"totalSkins":59},"maxBindPoseDifference":0.0,"maxAnimatedVertexDifference":0.0000022314457055472305}
+TFART08_ALL_PASS

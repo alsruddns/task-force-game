@@ -1,0 +1,11 @@
+{
+  "resolution": [
+    1920,
+    1080
+  ],
+  "mean_abs_channel_difference_0_255": 3.2150205761316875e-07,
+  "max_abs_channel_difference": 1,
+  "pixels_any_channel_diff_gt_5": 0,
+  "pixels_any_channel_diff_gt_20": 0,
+  "pixels": 2073600
+}
