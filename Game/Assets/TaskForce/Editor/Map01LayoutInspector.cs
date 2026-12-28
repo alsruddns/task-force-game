@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -59,6 +61,8 @@ namespace TaskForce.Rts.Editor
             EditorGUILayout.HelpBox("Select a marker in Scene view, then drag it or edit its Inspector fields. " +
                 "Bake after navigation changes. Sight and placement flags are editor metadata.", MessageType.Info);
 
+            if (layer == Layer.Regions && GUILayout.Button("Export region placement JSON"))
+                ExportRegionManifest(data);
             if (layer == Layer.Terrain) DrawTerrainBounds(data);
             if (DraftLayer) DrawPlacementDraft(data);
             EditorGUI.BeginChangeCheck();
@@ -70,6 +74,28 @@ namespace TaskForce.Rts.Editor
                 issues = null;
                 placementIssues = null;
                 SceneView.RepaintAll();
+            }
+        }
+
+        private static void ExportRegionManifest(Map01Layout data)
+        {
+            const string title = "Export Map01 region placement";
+            if (EditorUtility.IsDirty(data))
+            {
+                EditorUtility.DisplayDialog(title, "Save the base layout before exporting its region coordinates.", "OK");
+                return;
+            }
+
+            string path = EditorUtility.SaveFilePanel(title, "", "Map01RegionManifest", "json");
+            if (string.IsNullOrEmpty(path)) return;
+            try
+            {
+                Map01RegionManifest.Write(path, data);
+                Debug.Log("Map01 region placement manifest: " + path);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                EditorUtility.DisplayDialog(title, error.Message, "OK");
             }
         }
 

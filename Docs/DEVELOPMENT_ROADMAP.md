@@ -1272,3 +1272,15 @@ FHD로 실행하려면 해상도 인수에 `1920`, `1080`을 사용한다. 결�
 - Play Mode **18/18**. 1인·8인 편성 및 이름·대장·그룹, 메뉴 입력 차단, 일반 이동·습득·취소, 카메라 복원과 이전 저장 기본값, 저장 손상·백업, 치료제·도감 일치, 웨이브 안내, 한영 편성·대원 표시, 계정 메뉴, 독립 시계와 정산 신호를 확인했다. 첫 묶음은 17/18로 첫 이동 속도가 44.889m/s여서 45±0.1m/s 기준을 벗어났다. 변경 전 단독 실행은 통과했다. 기존 Map01 이동 진단과 같이 해당 테스트에서만 Unity 시뮬레이션 간격을 1/60초로 고정하고 종료 시 복원했다. 게임 이동 코드와 허용 기준은 유지했다.
 - Windows x64 후보 빌드 및 숨김 플레이어 2회 확인. 플래그 없는 실행에는 성능 폴더가 생기지 않았고, 명시적으로 켠 제한 실행은 약 3초간 활성 NPC 최대 8개를 기록한 뒤 요약과 CSV를 저장했다. 배치 모드는 GPU 시간과 FPS가 N/A였다. 실제 창의 글리프·해상도 및 전체 경기 부하는 사용자 수동 확인 범위다.
 - 테스트 필터와 로그는 `Game/Logs/TFCORE22A-{Edit,Play,MovementIsolated,PlayFinal}.{log,xml}`에 있다. 빌드 및 플레이어 로그는 같은 폴더의 `TFCORE22A-{Build,DefaultOff,OptIn}.log`다. 테스트는 숨김·BelowNormal로 실행했다.
+
+## TF-CORE-22B Map01 지역 배치 JSON
+
+Unity에서 저장된 `Map01Layout.asset`을 선택하고 Inspector의 **Scene overlay → Regions → Export region placement JSON**을 누른다. 새 파일 경로를 선택한다. CLI에서는 Unity 6000.3.31f1을 숨김 BelowNormal로 실행하고, `Game` 프로젝트에 아래 인수를 붙인다. 배치 결과는 `Game/Logs/Map01RegionManifest-*.json`에 생성된다.
+
+```text
+-batchmode -nographics -noaudio -quit -executeMethod TaskForce.Rts.Editor.Map01RegionManifest.ExportBatch
+```
+
+- 스키마 1은 원본 ID로 정렬한 7개 지역 중심의 월드 X/Z 좌표, Map01 전체 3,000 × 3,000m 경계, 중심점이 속한 500m 구획 경계 및 0부터 시작하는 열·행 번호를 기록한다. Unity 단위 1은 1m다. 지역의 지리 경계는 별도로 정의되어 있지 않으며, 구획 경계는 배치 참고용이다.
+- ART38의 300 × 300 축소 시안과 비교할 때만 내보낸 좌표를 10으로 나눈다. 내보내기는 레이아웃, 씬, 지형, 원본 아트의 데이터를 수정하지 않는다. 유효하지 않은 ID·중심 좌표·지역 수는 내보내기 전에 차단하며, 기존 JSON 파일을 덮어쓰지 않는다.
+- 숨김 Windows Edit Mode에서 `Map01RegionManifestTests` 9개와 기존 구획·건물·배치 도구 회귀 16개를 통과했다. 실제 배치 진입점으로 저장된 레이아웃의 7개 중심점을 내보냈고, 원본 에셋 변경이 없음을 확인했다. 결과 예시는 `Game/Logs/Map01RegionManifest-20261228-190256-549.json`이다. Inspector 화면과 파일 선택 창은 수동으로 확인하지 않았다.
