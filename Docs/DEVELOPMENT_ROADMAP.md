@@ -1040,3 +1040,13 @@ Map01의 기존 방향 조명 `Sun`을 환경 조명 밝기에 연결했다. 설
 
 - 숨김 Windows Unity Edit Mode `Map01TerrainBoundsDraftTests|Map01PlacementAuthoringTests` 10/10. 테스트용 복제본에서 격자·면적·경계 거부·오래된 초안·선택 구역만 적용·Undo/Redo를 확인했다. 기존 고정 아이템·임무 표식 검사 및 저장/재로딩 회귀도 통과했다.
 - 실제 Inspector 클릭과 Scene 뷰 표시는 수동 미검증이다. Map01 원본 씬·레이아웃 에셋과 저장 형식은 변경되지 않았다. 테스트 로그 `Game/Logs/TFCORE17A-EditMode-Verified.{log,xml}`.
+
+
+## TF-CORE-17B Map01 개별 건물 배치
+
+Map01의 `Map01 | 6 x 6 sectors` 아래 지역별 schematic 그룹에 있는 기존 `Massing` 건물을 편집한다. Unity에서 대상 하나를 선택하고 **Task Force → Map01 → Place schematic building → Use selected scene object**를 사용하거나 도구의 **Building** 필드에 해당 대상을 지정한다. X/Z 위치와 방향을 조절하고 **Snap to 5 m / 15°**로 초안을 정렬한다. 유효한 초안은 Scene 뷰에 윤곽으로 표시된다.
+
+**Apply building placement**는 회전한 건물의 전체 외곽이 맵 안에 있고 초안 작성 이후 대상이나 상위 Transform이 바뀌지 않았을 때 한 건물만 적용한다. 높이와 크기는 유지되고 Unity Undo/Redo 한 단계로 처리된다. Scene의 기존 Transform을 수정하므로 적용 후 저장은 일반 Scene 저장을 사용한다. 충돌체가 있는 오브젝트는 제외한다. 건물 간 겹침과 내비게이션은 이 도구의 검증 범위 밖이다.
+
+- 숨김 Windows Unity Edit Mode `Map01BuildingPlacementTests|Map01TerrainBoundsDraftTests` 10/10. 임시 Preview Scene에서 스냅·회전 시 외곽 경계·오래된 초안 거부·Undo/Redo 및 다른 오브젝트의 위치 보존을 확인했다. 기존 Map01 씬의 대상 18개는 읽기 전용으로 식별했다.
+- 실제 도구 창 조작과 Scene 뷰 미리보기는 수동 미검증이다. Map01 원본 씬·레이아웃 에셋·저장 스키마는 변경되지 않았다. 테스트 로그 `Game/Logs/TFCORE17B-EditMode-Verified.{log,xml}`.

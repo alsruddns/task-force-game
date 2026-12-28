@@ -1,0 +1,126 @@
+using System.Linq;
+using NUnit.Framework;
+using TaskForce.Rts.Editor;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
+
+namespace TaskForce.Rts.Tests
+{
+    public sealed class Map01BuildingPlacementTests
+    {
+        private Scene fixture;
+        private GameObject root;
+        private Transform building;
+        private Map01Layout layout;
+
+        [SetUp]
+        public void CreateFixture()
+        {
+            layout = AssetDatabase.LoadAssetAtPath<Map01Layout>(Map01NavigationBaker.LayoutPath);
+            fixture = EditorSceneManager.NewPreviewScene();
+            root = new GameObject(Map01SceneAuthoring.OverviewName);
+            SceneManager.MoveGameObjectToScene(root, fixture);
+            var group = new GameObject("city-hospital | schematic").transform;
+            group.SetParent(root.transform, false);
+            building = GameObject.CreatePrimitive(PrimitiveType.Cube).transform;
+            building.name = "Massing 1";
+            building.SetParent(group, false);
+            building.localScale = new Vector3(58, 12, 49);
+            building.position = new Vector3(630, 6, 15);
+            Object.DestroyImmediate(building.GetComponent<Collider>());
+        }
+
+        [TearDown]
+        public void CloseFixture()
+        {
+            if (building != null) Undo.ClearUndo(building);
+            if (fixture.IsValid()) EditorSceneManager.ClosePreviewScene(fixture);
+        }
+
+        [Test]
+        public void SnappedDraftAppliesInOneUndoAndPreservesHeightScaleAndOtherObjects()
+        {
+            var neighbor = new GameObject("Neighbor").transform;
+            neighbor.SetParent(building.parent, false);
+            neighbor.position = new Vector3(710, 6, 15);
+            var originalPosition = building.position;
+            var originalScale = building.localScale;
+            var draft = Map01BuildingPlacement.For(building);
+            Assert.That(draft, Is.Not.Null);
+            draft.Location = new Vector2(-132, 47);
+            draft.Yaw = 29;
+            draft.Snap();
+            Assert.That(draft.Location, Is.EqualTo(new Vector2(-130, 45)));
+            Assert.That(draft.Yaw, Is.EqualTo(30));
+            Assert.That(building.position, Is.EqualTo(originalPosition));
+
+            Undo.IncrementCurrentGroup();
+            Assert.That(draft.Apply(layout.Bounds), Is.True);
+            Assert.That(fixture.isDirty, Is.True);
+            Assert.That(building.position, Is.EqualTo(new Vector3(-130, 6, 45)));
+            Assert.That(building.eulerAngles.y, Is.EqualTo(30).Within(.01));
+            Assert.That(building.localScale, Is.EqualTo(originalScale));
+            Assert.That(neighbor.position, Is.EqualTo(new Vector3(710, 6, 15)));
+
+            Undo.PerformUndo();
+            Assert.That(building.position, Is.EqualTo(originalPosition));
+            Assert.That(building.rotation, Is.EqualTo(Quaternion.identity));
+            Undo.PerformRedo();
+            Assert.That(building.position, Is.EqualTo(new Vector3(-130, 6, 45)));
+            Assert.That(building.eulerAngles.y, Is.EqualTo(30).Within(.01));
+        }
+
+        [Test]
+        public void FullRotatedFootprintMustFitAndInvalidOrStaleDraftsCannotApply()
+        {
+            var draft = Map01BuildingPlacement.For(building);
+            var original = building.position;
+            draft.Location = new Vector2(1470, 0);
+            draft.Yaw = 0;
+            Assert.That(draft.Issue(layout.Bounds), Is.Null);
+            draft.Yaw = 45;
+            Assert.That(draft.Issue(layout.Bounds), Does.Contain("footprint"));
+            Assert.That(draft.Apply(layout.Bounds), Is.False);
+            draft.Yaw = float.NaN;
+            Assert.That(draft.Issue(layout.Bounds), Does.Contain("finite"));
+            Assert.That(building.position, Is.EqualTo(original));
+
+            building.parent.position += Vector3.right;
+            var updated = building.position;
+            draft.Yaw = 0;
+            Assert.That(draft.Apply(layout.Bounds), Is.False);
+            Assert.That(draft.Issue(layout.Bounds), Does.Contain("changed"));
+            Assert.That(building.position, Is.EqualTo(updated));
+        }
+
+        [Test]
+        public void SceneGeometryWithCollidersOrOutsideTheSchematicHierarchyIsIneligible()
+        {
+            building.gameObject.AddComponent<BoxCollider>();
+            Assert.That(Map01BuildingPlacement.For(building), Is.Null);
+            building.SetParent(root.transform);
+            Assert.That(Map01BuildingPlacement.For(building), Is.Null);
+        }
+
+        [Test]
+        public void ExistingMap01SchematicObjectsAreRecognizedWithoutEditingThem()
+        {
+            string path = Map01NavigationBaker.ScenePath;
+            var scene = SceneManager.GetSceneByPath(path);
+            bool opened = !scene.isLoaded;
+            if (opened) scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
+            try
+            {
+                var overview = scene.GetRootGameObjects().Single(go => go.name == Map01SceneAuthoring.OverviewName);
+                var eligible = overview.GetComponentsInChildren<MeshFilter>(true)
+                    .Select(filter => Map01BuildingPlacement.For(filter.transform)).Where(draft => draft != null).ToArray();
+                Assert.That(eligible.Length, Is.EqualTo(18));
+                Assert.That(eligible.All(draft => !draft.HasChanges), Is.True);
+            }
+            finally { if (opened) EditorSceneManager.CloseScene(scene, true); }
+        }
+    }
+}

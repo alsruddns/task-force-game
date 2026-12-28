@@ -17,6 +17,7 @@ namespace TaskForce.Rts.Editor
         private const string SettingsPath = Root + "/Data/Map01Settings.asset";
         private const string NavMeshPath = Root + "/Data/Map01NavMesh.asset";
         private const string ScenePath = Root + "/Scenes/Map01.unity";
+        internal const string OverviewName = "Map01 | 6 x 6 sectors";
 
         public static void BuildRosterAllocationsWindows() =>
             BuildPreview("Builds/TFCORE16B/TaskForce.exe", ScenePath);
@@ -149,7 +150,7 @@ namespace TaskForce.Rts.Editor
                 SetReference(unit.Navigation, "settings", settings);
             }
 
-            var world = new GameObject("Map01 | 6 x 6 sectors").transform;
+            var world = new GameObject(OverviewName).transform;
             CreateOverview(layout, world);
             var preview = new GameObject("Playable | Forward base and yard").transform;
             CreateBase(layout, preview);
