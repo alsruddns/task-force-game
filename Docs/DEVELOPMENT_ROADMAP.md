@@ -586,3 +586,19 @@ HUD의 **위치 보기**로 카메라를 구조 지점에 맞춘다. 선택한 �
 - Windows x64 `Game/Builds/TFCORE07A/TaskForce.exe`. 기본 편성으로 출격한 뒤 `-batchmode -nographics -tfCore07A -tfRescueOutcome all|partial|failed -tfFarmSeed 3103`에서 각 시나리오를 개별로 실행했다. 단축 타임라인에서 위치 안내와 카메라 이동, 도착 전 차단, 일시정지, 우클릭 접근 후 탑승, 결과 HUD를 확인했다. 네 명 기준 전원 4명, 부분 1명·미탈출 3명, 실패 0명·미탈출 4명으로 세 실행 모두 종료 코드 0. 로그는 `Game/Logs/TFCORE07A-*`에 있다.
 
 Windows 잠금 상태로 수동 키·마우스와 한글 화면 배치는 미검수다. 실제 50분 동안의 플레이와 2,500개체 동시 부하는 측정하지 않았다. 영구 XP 정산, 장시간 경기 저장과 미처치 패널티는 후속이다.
+
+## TF-CORE-07B Map01 종료 결과와 영구 해금 XP
+
+GDD v0.86 §4.1·§8.1·§10.2·§10.3과 AGENTS v29를 적용했다. 독립 생존의 단일 종료 결과에서 런 ID와 종료 시각, Map01·생존·게임 버전·난이도, 시뮬레이션 경과, 도달 웨이브, 정규 및 배회 몬스터 생성·처치, 대원별 병과·최종 레벨·탈출·사망·미탈출 상태를 기록한다. 결과 화면에서 한/영 XP 내역과 대원 기록을 표시하고 **편성으로 돌아가기** 후 **경기 이력**에서 다시 열 수 있다.
+
+시간 2 XP/분, 탈출 대원당 10 XP, 전원 성공 100 XP 또는 부분 성공 50 XP를 합산하고 난이도별 0.8/1/1.25/1.5/2배를 적용한다. 실패는 생존 시간분만 지급한다. 시간은 밀리초 단위로 내리고 분수 XP를 고정 소수 단위로 보존하는 구현 기준을 사용했다. UI는 소수 여섯 자리까지 표시하고 특성 구매에는 보유 정수 XP를 사용한다. 서브미션은 완료 ID와 확정 보상을 별도 항목으로 전달하는 데이터 계약으로 남기며 현재 지급하지 않는다.
+
+기존 로컬 특성 프로필에 정산·잔액·신규 해금·런 ID·이력을 함께 저장한다. v1 잔액과 해금을 보존하고 v2로 저장한다. 런 ID가 이미 기록됐다면 동일 기록을 반환한다. 샌드박스·단축 타임라인·에디터·디버그·자동 실행은 일반 프로필 지급에서 제외한다. Windows 자동 실행은 고유 임시 프로필 키를 사용하고 재실행 검증이 통과하면 해당 키만 지운다.
+
+50분 최종 웨이브 전원 탈출 기록을 기준으로 어려움→Hell, Hell→Impossible 해금과 해당 Hell 탈출 대원의 병과 특성 평가를 연결했다. 부분 성공과 개인 탈출 예외의 해금 조건이 확정되기 전에는 해금하지 않는다. 현재 실제 Map01은 보통 기준이다. 기상 난이도는 전투 난이도와 분리되어 있으며 라이브 Hard/Hell/Impossible 선택·전투 배율은 후속이다. 상세 대원별 피해·회복·처치·소생·설치물 및 임무 기록은 TF-CORE-07C에서 다룬다.
+
+- Edit Mode `SurvivalSettlementTests|RoleTraitTests|CommonTraitTests|MapEvacuationTests` 18/18. 보통 50분 8인 전원 탈출 280 XP, 다섯 배율, 부분·실패, 소수 보존, 기존 프로필·특성 구매, 중복 정산, 해금 조건, 한/영 문구를 확인.
+- Play Mode `Map01SettlementTests|Map01EvacuationTests|ExtractionDemoTests|Map01SurvivalWaveTests` 7/7. Map01 종료→XP 정산→편성 복귀→이력 재열람과 에디터 일반 프로필 보호를 확인.
+- Windows x64 `Game/Builds/TFCORE07B/TaskForce.exe`. `-batchmode -nographics -tfCore07B -tfFarmSeed 3103 -tfRescueOutcome <all|partial|failed> -tfSettlementFixture <고유 GUID N 형식>`으로 단축 정산하고, 같은 임시 ID로 `-tfSettlementReplay`를 추가해 별도 프로세스에서 재열람했다. 전원 약 140.032033 XP, 부분 약 60.133333 XP, 실패 약 0.133333 XP였다. 정산 및 재실행 여섯 건 모두 종료 코드 0, 일반 프로필 값 유지, 재열람·중복 요청 후 이력 한 건을 확인했다. 로그는 `Game/Logs/TFCORE07B-*`에 있다.
+
+Windows 잠금으로 수동 조작과 한글 화면 배치를 검수하지 못했다. 실제 50분 정주행, 라이브 어려움·Hell·Impossible 클리어, 서브미션과 온라인 정산은 미검증이다.

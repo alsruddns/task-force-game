@@ -278,7 +278,8 @@ namespace TaskForce.Rts
                     Evacuation.CanBoard ? "EvacuationBoardMarker" : "EvacuationIncomingMarker");
         }
 
-        internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision, SupplySettings supplies, InfectionSettings infection, MapFloorRules floors = null, bool coreMatch = false, Map01Layout map = null, bool enableRoaming = false, bool enableEvacuation = false)
+        internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision, SupplySettings supplies, InfectionSettings infection, MapFloorRules floors = null, bool coreMatch = false, Map01Layout map = null, bool enableRoaming = false, bool enableEvacuation = false,
+            TraitProfile profile = null, bool isolatedSettlement = false)
         {
             InfectionSettings = infection;
             infection.Validate();
@@ -347,7 +348,11 @@ namespace TaskForce.Rts
             {
                 StartSurvivalWaves(map);
                 if (enableRoaming) StartRoaming(map);
-                if (enableEvacuation) StartMapEvacuation(map);
+                if (enableEvacuation)
+                {
+                    StartMapEvacuation(map);
+                    ConfigureSurvivalSettlement(profile, isolatedSettlement);
+                }
             }
             int count = config.count;
             var args = System.Environment.GetCommandLineArgs();

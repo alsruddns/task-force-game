@@ -7,9 +7,24 @@ namespace TaskForce.Rts
     {
         internal MapEvacuation Evacuation { get; private set; }
         internal bool MatchEnded => Evacuation?.Result != null;
+        private TraitProfile settlementProfile;
+        private bool isolatedSettlement, productionTimeline;
+        private string runId;
+        internal SurvivalMatchRecord CompletedSurvival { get; private set; }
+        internal SurvivalSettlement Settlement { get; private set; }
+
+        private void ConfigureSurvivalSettlement(TraitProfile profile, bool isolated)
+        {
+            runId = System.Guid.NewGuid().ToString("N");
+            isolatedSettlement = isolated && profile is { IsRegularProfile: false };
+            if (isolatedSettlement || TraitProfile.RegularProfileAllowed) settlementProfile = profile;
+        }
 
         internal void StartMapEvacuation(Map01Layout map, MapEvacuationSettings settings = null)
         {
+            var timeline = settings ?? map.evacuation;
+            productionTimeline = settings == null && timeline.revealSeconds == 2700 &&
+                timeline.arrivalSeconds == 3000 && timeline.closeSeconds == 3300;
             var candidates = new List<(string Id, Vector3 Point)>();
             var unique = new HashSet<Vector3>();
             for (int i = 0; i < map.rescueCandidates.Length; i++)
@@ -22,13 +37,13 @@ namespace TaskForce.Rts
 
             if (candidates.Count == 0)
             {
-                Evacuation = new MapEvacuation(settings ?? map.evacuation, null, null);
+                Evacuation = new MapEvacuation(timeline, null, null);
                 return;
             }
 
             var random = new System.Random(matchSeed ^ 0x2c71aa2);
             var chosen = candidates[random.Next(candidates.Count)];
-            Evacuation = new MapEvacuation(settings ?? map.evacuation, chosen.Point, chosen.Id);
+            Evacuation = new MapEvacuation(timeline, chosen.Point, chosen.Id);
         }
 
         internal SkillResult BoardRescue(SquadUnit unit)
@@ -73,6 +88,13 @@ namespace TaskForce.Rts
                     member?.RoleLabel ?? unit.name, state, progression.Level, progression.Experience, progression.PostCapExperience));
             }
             if (!evacuation.TryFinish(hasLivingUnboarded, roster)) return;
+            if (runId != null)
+            {
+                // The current live Map01 mode uses the Normal baseline. Weather options are independent.
+                CompletedSurvival = SurvivalMatchRecord.From(runId, WeatherDifficulty.Normal, evacuation.Result, SurvivalWaves, Roaming);
+                if (isolatedSettlement || (productionTimeline && SurvivalWaves != null))
+                    Settlement = settlementProfile?.Settle(CompletedSurvival);
+            }
             SurvivalWaves?.Stop();
             Roaming?.Stop();
             Weather?.EndMatch();

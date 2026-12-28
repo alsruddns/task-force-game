@@ -31,6 +31,7 @@ namespace TaskForce.Rts
         [SerializeField] private Map01Layout mapPreview;
 
         internal bool IsMapPreview => mapPreview != null;
+        internal bool HasMapSettlement => IsMapPreview && settings.enableEvacuation;
 
         private readonly List<Vector3> candidates = new();
         private readonly List<Vector3> assigned = new();
@@ -79,7 +80,9 @@ namespace TaskForce.Rts
             gameObject.AddComponent<FormationPanel>().Open(this, settings.formation, selection.Units.Count);
         }
 
-        internal void Deploy(SquadFormation formation)
+        internal TraitProfile ProbeProfile { get; set; }
+
+        internal void Deploy(SquadFormation formation, TraitProfile profile = null)
         {
             if (encounterStarted) return;
             if (formation != null)
@@ -103,7 +106,11 @@ namespace TaskForce.Rts
             deploymentFrame = Time.frameCount;
             encounterStarted = true;
             ActiveEncounter = gameObject.AddComponent<Encounter>();
-            ActiveEncounter.Begin(selection, settings.combat, settings.progression, settings.vision, settings.supplies, settings.infection, FloorRules, coreMatch: IsMapPreview, map: mapPreview, enableRoaming: settings.enableRoaming, enableEvacuation: settings.enableEvacuation);
+            bool isolated = !TraitProfile.RegularProfileAllowed && ProbeProfile is { IsRegularProfile: false };
+            ActiveEncounter.Begin(selection, settings.combat, settings.progression, settings.vision, settings.supplies,
+                settings.infection, FloorRules, coreMatch: IsMapPreview, map: mapPreview,
+                enableRoaming: settings.enableRoaming, enableEvacuation: settings.enableEvacuation,
+                profile: isolated ? ProbeProfile : profile, isolatedSettlement: isolated);
         }
 
         internal Encounter ActiveEncounter { get; private set; }

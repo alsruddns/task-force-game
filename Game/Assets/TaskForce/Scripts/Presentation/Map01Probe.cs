@@ -42,6 +42,7 @@ namespace TaskForce.Rts
         private static bool MonsterCatalogSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore06A") >= 0;
         private static bool SurvivalWavesSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore06B") >= 0;
         private static bool WeatherRadioSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore05D") >= 0;
+        private static bool SettlementSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore07B") >= 0;
         private static bool EvacuationSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore07A") >= 0;
         private static bool RoamingSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore06C") >= 0;
         internal static bool Requested => InjurySmokeRequested || DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
@@ -49,11 +50,13 @@ namespace TaskForce.Rts
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested && !CombatBalanceSmokeRequested && !WorldTimeSmokeRequested && !WeatherSmokeRequested && !RegionalWeatherSmokeRequested && !MonsterCatalogSmokeRequested && !SurvivalWavesSmokeRequested && !WeatherRadioSmokeRequested && !RoamingSmokeRequested && !EvacuationSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested && !CombatBalanceSmokeRequested && !WorldTimeSmokeRequested && !WeatherSmokeRequested && !RegionalWeatherSmokeRequested && !MonsterCatalogSmokeRequested && !SurvivalWavesSmokeRequested && !WeatherRadioSmokeRequested && !RoamingSmokeRequested && !EvacuationSmokeRequested && !SettlementSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            if (EvacuationSmokeRequested)
+            if (SettlementSmokeRequested || EvacuationSmokeRequested)
             {
-                StartCoroutine(VerifyEvacuationPlayer());
+                bool replay = SettlementSmokeRequested &&
+                    Array.IndexOf(Environment.GetCommandLineArgs(), "-tfSettlementReplay") >= 0;
+                StartCoroutine(replay ? VerifySettlementReplay() : VerifyEvacuationPlayer(SettlementSmokeRequested));
                 return;
             }
             StartCoroutine(RoamingSmokeRequested ? VerifyRoamingPlayer() : WeatherRadioSmokeRequested ? VerifyWeatherRadioPlayer() : SurvivalWavesSmokeRequested ? VerifySurvivalWavesPlayer() : MonsterCatalogSmokeRequested ? VerifyMonsterCatalogPlayer() : RegionalWeatherSmokeRequested ? VerifyRegionalWeatherPlayer() : WeatherSmokeRequested ? VerifyWeatherPlayer() : WorldTimeSmokeRequested ? VerifyWorldTimePlayer() : CombatBalanceSmokeRequested ? VerifyCombatBalancePlayer() : RoleTraitsSmokeRequested ? VerifyRoleTraitsPlayer() : SharedSkillSmokeRequested ? VerifySharedSkillPlayer() : TraitSmokeRequested ? VerifyCommonTraitsPlayer() : LeaderAuraSmokeRequested ? VerifyLeaderAuraPlayer() : MagazineSmokeRequested ? VerifyMagazinePlayer() : InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
@@ -63,15 +66,63 @@ namespace TaskForce.Rts
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
         }
 
-        private IEnumerator VerifyEvacuationPlayer()
+        private static string SettlementProbeKey(string[] args)
+        {
+            int index = Array.IndexOf(args, "-tfSettlementFixture");
+            if (index < 0 || index + 1 >= args.Length || !Guid.TryParseExact(args[index + 1], "N", out var id)) return null;
+            return "taskforce.qa-07b." + id.ToString("N");
+        }
+
+        private IEnumerator VerifySettlementReplay()
+        {
+            yield return null;
+            string fixture = SettlementProbeKey(Environment.GetCommandLineArgs());
+            string regular = PlayerPrefs.GetString(TraitProfile.SaveKey);
+            var profile = fixture != null && PlayerPrefs.HasKey(fixture) ? TraitProfile.Load(fixture) : null;
+            var entry = profile?.MatchFromNewest(0);
+            var formation = FindFirstObjectByType<FormationPanel>();
+            if (entry == null || formation == null)
+            {
+                Debug.LogError("TFCORE07B replay: isolated fixture or formation missing.");
+                Application.Quit(2);
+                yield break;
+            }
+            formation.UseTraitProfile(profile);
+            string before = profile.Encode();
+            bool opened = Press("Open Match History") && GameObject.Find("Match History") != null;
+            bool unchanged = ReferenceEquals(profile.Settle(entry.match), entry) && profile.Encode() == before;
+            bool isolated = regular == PlayerPrefs.GetString(TraitProfile.SaveKey);
+            bool passed = opened && unchanged && isolated && profile.MatchHistoryCount == 1;
+            if (passed)
+            {
+                PlayerPrefs.DeleteKey(fixture);
+                PlayerPrefs.Save();
+            }
+            Debug.Log($"TFCORE07B replay={entry.match.outcome} history={opened} duplicateBlocked={unchanged} isolated={isolated} count={profile.MatchHistoryCount} pass={passed}");
+            Application.Quit(passed ? 0 : 2);
+        }
+
+        private IEnumerator VerifyEvacuationPlayer(bool settle)
         {
             yield return null;
             string[] args = Environment.GetCommandLineArgs();
             int outcomeArg = Array.IndexOf(args, "-tfRescueOutcome") + 1;
             string target = outcomeArg > 0 && outcomeArg < args.Length ? args[outcomeArg] : "all";
+            var command = GetComponent<UnitCommand>();
+            string fixture = settle ? SettlementProbeKey(args) : null;
+            string regular = settle ? PlayerPrefs.GetString(TraitProfile.SaveKey) : null;
+            if (settle)
+            {
+                if (fixture == null || PlayerPrefs.HasKey(fixture) || TraitProfile.RegularProfileAllowed)
+                {
+                    Debug.LogError("TFCORE07B: a new isolated profile fixture is required.");
+                    Application.Quit(2);
+                    yield break;
+                }
+                command.ProbeProfile = TraitProfile.Load(fixture);
+            }
             bool deployed = Press("Use default squad");
             yield return null;
-            var command = GetComponent<UnitCommand>();
             var encounter = command.ActiveEncounter;
             if (!deployed || encounter?.Evacuation == null || target is not ("all" or "partial" or "failed"))
             {
@@ -148,6 +199,21 @@ namespace TaskForce.Rts
             bool passed = hidden && located && beforeArrival && paused && arrived && approaching && correct &&
                 overlay && !command.AcceptsWorldInput;
             Debug.Log($"TFCORE07A scenario={target} site={siteId} hidden={hidden} locate={located} earlyBlocked={beforeArrival} pause={paused} arrive={arrived} approach={approaching} outcome={result?.Outcome} boarded={result?.Extracted} dead={result?.Dead} missing={result?.Missing} hud={overlay} pass={passed}");
+            if (settle)
+            {
+                var record = encounter.Settlement;
+                var profile = command.ProbeProfile;
+                bool isolated = regular == PlayerPrefs.GetString(TraitProfile.SaveKey);
+                bool components = record != null && record.match.Extracted == boardedExpected &&
+                    record.bonus == (target == "all" ? 100 : target == "partial" ? 50 : 0) * SurvivalRewards.UnitsPerExperience &&
+                    record.boarding == boardedExpected * 10 * SurvivalRewards.UnitsPerExperience &&
+                    record.time == record.match.elapsedMilliseconds * 20 && profile.MatchHistoryCount == 1;
+                bool shown = record != null && GameObject.Find("Survival Settlement Details")?.GetComponent<Text>().text
+                    .Contains(SurvivalSettlementText.Experience(SurvivalRewards.Experience(record.earned))) == true;
+                passed &= isolated && components && shown;
+                passed &= PlayerPrefs.HasKey(fixture);
+                Debug.Log($"TFCORE07B scenario={target} outcome={record?.match.outcome} xp={record?.earned / (decimal)SurvivalRewards.UnitsPerExperience} balance={profile.ExactExperience} isolated={isolated} components={components} hud={shown} pass={passed}");
+            }
             Application.Quit(passed ? 0 : 2);
         }
 

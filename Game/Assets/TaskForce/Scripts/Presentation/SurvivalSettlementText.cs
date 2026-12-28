@@ -1,0 +1,121 @@
+using System;
+using System.Globalization;
+using System.Text;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace TaskForce.Rts
+{
+    internal static class SurvivalSettlementText
+    {
+        internal static string Experience(decimal experience) => experience.ToString("0.######",
+            CultureInfo.GetCultureInfo(UiText.IsKorean ? "ko-KR" : "en-US"));
+
+        private static string Xp(long units) => Experience(SurvivalRewards.Experience(units));
+
+        internal static string Details(SurvivalMatchRecord match, SurvivalSettlement settlement)
+        {
+            if (match == null) return "";
+            var text = new StringBuilder();
+            var date = new DateTime(match.endedUtcTicks, DateTimeKind.Utc).ToLocalTime();
+            text.AppendLine(UiText.Get("SettlementMap", UiText.Get("Difficulty" + match.difficulty),
+                UiText.MinutesSeconds((int)(match.elapsedMilliseconds / 1000)), match.finalWave));
+            text.AppendLine(UiText.Get("SettlementDate", date.ToString("yyyy-MM-dd HH:mm"), match.gameVersion));
+            text.AppendLine(UiText.Get("SettlementCounts", match.waveCreated, match.waveDefeated, match.roamingCreated, match.roamingDefeated));
+            if (settlement == null) return text.Append(UiText.Get("SettlementNotRecorded")).ToString();
+
+            text.AppendLine(UiText.Get("SettlementComponents", Xp(settlement.time), Xp(settlement.boarding),
+                Xp(settlement.bonus), settlement.multiplierPercent));
+            text.AppendLine(UiText.Get("SettlementAccount", Xp(settlement.earned), Xp(settlement.before), Xp(settlement.after)));
+            var unlocks = new StringBuilder();
+            foreach (var difficulty in settlement.newDifficulties) AppendUnlock(unlocks, UiText.Get("Difficulty" + difficulty));
+            foreach (var id in settlement.newTraits)
+                if (CommonTraits.TryParse(id, out var trait) && CommonTraits.Find(trait) is CommonTraitDefinition definition)
+                    AppendUnlock(unlocks, UiText.Get(definition.LabelKey));
+            text.Append(UiText.Get("SettlementUnlocks", unlocks.Length == 0 ? UiText.Get("SettlementNone") : unlocks.ToString()));
+            return text.ToString();
+        }
+
+        internal static string Member(int id, string role, string label, EvacuationMemberState state, long level) =>
+            UiText.Get("SettlementMember", id, UiText.Role(role, label), UiText.Get("EvacuationState" + state), level);
+
+        private static void AppendUnlock(StringBuilder list, string description)
+        {
+            if (list.Length > 0) list.Append(", ");
+            list.Append(description);
+        }
+    }
+
+    public sealed partial class FormationPanel
+    {
+        private Image matchHistoryPanel;
+        private Text matchHistoryOpenLabel, matchHistoryTitle, matchHistoryText, matchHistoryOlderLabel, matchHistoryNewerLabel, matchHistoryCloseLabel;
+        private Button matchHistoryOlder, matchHistoryNewer;
+        private int matchHistoryIndex;
+
+        private void CreateMatchHistory(Transform body, float height)
+        {
+            var open = ActionButton(body, "Open Match History", 223, height - 38, 142, () =>
+            {
+                matchHistoryIndex = 0;
+                matchHistoryPanel.gameObject.SetActive(true);
+                matchHistoryPanel.transform.SetAsLastSibling();
+                RefreshMatchHistory();
+            });
+            matchHistoryOpenLabel = open.GetComponentInChildren<Text>();
+            matchHistoryPanel = Element<Image>(overlay.transform, "Match History", Vector2.zero, Vector2.zero);
+            matchHistoryPanel.rectTransform.anchorMin = Vector2.zero;
+            matchHistoryPanel.rectTransform.anchorMax = Vector2.one;
+            matchHistoryPanel.color = new Color(.025f, .045f, .055f, .9f);
+            var card = Element<Image>(matchHistoryPanel.transform, "Match History Card", new Vector2(564, 468), Vector2.zero);
+            card.rectTransform.anchorMin = card.rectTransform.anchorMax = card.rectTransform.pivot = Vector2.one * .5f;
+            card.color = new Color(.065f, .10f, .12f, 1);
+            var parent = card.transform;
+            matchHistoryTitle = Label(parent, "", 17, 14, 530, 34, 20);
+            matchHistoryText = Label(parent, "", 17, 54, 530, 352, 15);
+            matchHistoryText.alignment = TextAnchor.UpperLeft;
+            matchHistoryOlder = ActionButton(parent, "Older Result", 17, 422, 140, () =>
+            {
+                matchHistoryIndex++;
+                RefreshMatchHistory();
+            });
+            matchHistoryNewer = ActionButton(parent, "Newer Result", 169, 422, 140, () =>
+            {
+                matchHistoryIndex--;
+                RefreshMatchHistory();
+            });
+            matchHistoryOlderLabel = matchHistoryOlder.GetComponentInChildren<Text>();
+            matchHistoryNewerLabel = matchHistoryNewer.GetComponentInChildren<Text>();
+            matchHistoryCloseLabel = ActionButton(parent, "Close Match History", 401, 422, 146,
+                () => matchHistoryPanel.gameObject.SetActive(false)).GetComponentInChildren<Text>();
+            matchHistoryPanel.gameObject.SetActive(false);
+        }
+
+        private void RefreshMatchHistory()
+        {
+            if (matchHistoryPanel == null) return;
+            matchHistoryOpenLabel.text = UiText.Get("SettlementHistory");
+            if (!matchHistoryPanel.gameObject.activeSelf) return;
+            matchHistoryOlderLabel.text = UiText.Get("SettlementOlder");
+            matchHistoryNewerLabel.text = UiText.Get("SettlementNewer");
+            matchHistoryCloseLabel.text = UiText.Get("PlanClose");
+            matchHistoryOlder.interactable = matchHistoryIndex + 1 < traitProfile.MatchHistoryCount;
+            matchHistoryNewer.interactable = matchHistoryIndex > 0;
+            var entry = traitProfile.MatchFromNewest(matchHistoryIndex);
+            matchHistoryTitle.text = entry == null ? UiText.Get("SettlementHistory") :
+                UiText.Get("SettlementHistoryEntry", matchHistoryIndex + 1, traitProfile.MatchHistoryCount,
+                    UiText.Get("EvacuationResult" + entry.match.outcome));
+            if (entry == null)
+            {
+                matchHistoryText.text = UiText.Get("SettlementNoHistory");
+                return;
+            }
+
+            var text = new StringBuilder(SurvivalSettlementText.Details(entry.match, entry));
+            text.AppendLine().AppendLine();
+            foreach (var member in entry.match.members)
+                text.AppendLine(SurvivalSettlementText.Member(member.id, member.role, member.label, member.state, member.level));
+            matchHistoryText.text = text.ToString();
+        }
+    }
+}

@@ -81,7 +81,7 @@ namespace TaskForce.Rts
             traitTitle.text = UiText.Get("TraitsTitle", UiText.Role(traitMember.RoleId, traitMember.RoleLabel));
             int count = (traitMember.TraitAt(0) == CommonTrait.None ? 0 : 1) +
                 (traitMember.TraitAt(1) == CommonTrait.None ? 0 : 1);
-            traitBalance.text = UiText.Get("TraitBalance", traitProfile.Experience, count);
+            traitBalance.text = UiText.Get("TraitBalance", SurvivalSettlementText.Experience(traitProfile.ExactExperience), count);
             traitClose.text = UiText.Get("PlanClose");
             for (int i = 0; i < traitDescriptions.Length; i++)
             {

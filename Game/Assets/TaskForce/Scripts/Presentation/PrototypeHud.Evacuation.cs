@@ -10,6 +10,7 @@ namespace TaskForce.Rts
         private const float EvacuationPanelHeight = 73;
         private RectTransform evacuationPanel, evacuationResultPanel;
         private Text evacuationTime, evacuationRoster, evacuationResultTitle, evacuationResultRoster, evacuationLocate;
+        private Text settlementDetails, returnToFormationLabel;
         private Button evacuationLocateButton;
         private (EvacuationPhase Phase, int Seconds, int Boarded, bool Korean, string Site)? shownEvacuation;
         private EvacuationResult shownEvacuationResult;
@@ -33,11 +34,21 @@ namespace TaskForce.Rts
             evacuationPanel.gameObject.SetActive(false);
 
             evacuationResultPanel = CreatePanel("Map01 Evacuation Result", canvas, new Vector2(.5f, .5f),
-                Vector2.zero, new Vector2(380, 235));
-            evacuationResultTitle = CreateLabel("Evacuation Result Title", evacuationResultPanel, 14, 10, 352);
+                Vector2.zero, new Vector2(568, 421));
+            evacuationResultTitle = CreateLabel("Evacuation Result Title", evacuationResultPanel, 16, 12, 536);
             evacuationResultTitle.fontSize = 18;
-            evacuationResultRoster = CreateLabel("Evacuation Result Roster", evacuationResultPanel, 14, 43, 352);
-            PositionTop(evacuationResultRoster.rectTransform, 14, 43, 352, 185);
+            settlementDetails = CreateLabel("Survival Settlement Details", evacuationResultPanel, 16, 50, 536);
+            PositionTop(settlementDetails.rectTransform, 16, 50, 536, 140);
+            evacuationResultRoster = CreateLabel("Evacuation Result Roster", evacuationResultPanel, 16, 194, 536);
+            PositionTop(evacuationResultRoster.rectTransform, 16, 194, 536, 180);
+            var returnToFormation = CreateHudButton(evacuationResultPanel, "Return to Formation", 380,
+                out returnToFormationLabel, 16, 210);
+            returnToFormation.onClick.AddListener(() =>
+            {
+                Time.timeScale = 1;
+                var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+                UnityEngine.SceneManagement.SceneManager.LoadScene(scene.name);
+            });
             evacuationResultPanel.gameObject.SetActive(false);
         }
 
@@ -54,7 +65,11 @@ namespace TaskForce.Rts
             }
 
             var result = evacuation?.Result;
-            evacuationResultPanel.gameObject.SetActive(result != null);
+            if (evacuationResultPanel.gameObject.activeSelf != (result != null))
+            {
+                evacuationResultPanel.gameObject.SetActive(result != null);
+                if (result != null) evacuationResultPanel.SetAsLastSibling();
+            }
             if (result != null)
             {
                 bool korean = UiText.IsKorean;
@@ -62,12 +77,11 @@ namespace TaskForce.Rts
                 shownEvacuationResult = result;
                 resultKorean = korean;
                 evacuationResultTitle.text = UiText.Get("EvacuationResult" + result.Outcome);
+                settlementDetails.text = SurvivalSettlementText.Details(encounter.CompletedSurvival, encounter.Settlement);
+                returnToFormationLabel.text = UiText.Get("SettlementReturn");
                 var rows = new StringBuilder();
                 foreach (var member in result.Members)
-                {
-                    rows.AppendLine(UiText.Get("EvacuationMemberLine", member.MemberId,
-                        UiText.Role(member.RoleId, member.RoleLabel), UiText.Get("EvacuationState" + member.State)));
-                }
+                    rows.AppendLine(SurvivalSettlementText.Member(member.MemberId, member.RoleId, member.RoleLabel, member.State, member.Level));
                 evacuationResultRoster.text = rows.ToString().TrimEnd();
                 return;
             }

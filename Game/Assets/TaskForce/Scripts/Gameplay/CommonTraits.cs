@@ -98,12 +98,13 @@ namespace TaskForce.Rts
         }
     }
 
-    internal sealed class TraitProfile
+    internal sealed partial class TraitProfile
     {
         internal const string SaveKey = "taskforce.account-common-traits";
-        private const int Version = 1;
+        private const int Version = 2;
         private readonly System.Collections.Generic.HashSet<CommonTrait> unlocked = new();
-        private bool persist;
+        private string persistenceKey;
+        internal bool IsRegularProfile => persistenceKey == SaveKey;
         internal int Experience { get; private set; }
         internal bool CanSave { get; private set; } = true;
 
@@ -113,6 +114,8 @@ namespace TaskForce.Rts
             public int version;
             public int experience;
             public string[] unlocked;
+            public long fractionalExperience;
+            public SurvivalSettlement[] matchHistory;
         }
 
         internal TraitProfile(int experience = 0) => Experience = Math.Max(0, experience);
@@ -131,13 +134,20 @@ namespace TaskForce.Rts
 
         internal bool RecordRoleClear(TraitClearResult result)
         {
+            if (!TryRecordRoleClear(result, out _)) return false;
+            SaveIfPersistent();
+            return true;
+        }
+
+        private bool TryRecordRoleClear(TraitClearResult result, out CommonTrait unlockedTrait)
+        {
+            unlockedTrait = CommonTrait.None;
             if (!CanSave || !result.Cleared || result.Difficulty != TraitClearDifficulty.Hell ||
                 string.IsNullOrWhiteSpace(result.Role)) return false;
             foreach (var definition in CommonTraits.Definitions)
             {
-                if (definition.RequiredRole != result.Role) continue;
-                if (!unlocked.Add(definition.Trait)) return false;
-                SaveIfPersistent();
+                if (definition.RequiredRole != result.Role || !unlocked.Add(definition.Trait)) continue;
+                unlockedTrait = definition.Trait;
                 return true;
             }
             return false;
@@ -145,8 +155,8 @@ namespace TaskForce.Rts
 
         private void SaveIfPersistent()
         {
-            if (!persist) return;
-            PlayerPrefs.SetString(SaveKey, Encode());
+            if (persistenceKey == null) return;
+            PlayerPrefs.SetString(persistenceKey, Encode());
             PlayerPrefs.Save();
         }
 
@@ -155,7 +165,11 @@ namespace TaskForce.Rts
             var ids = new System.Collections.Generic.List<string>();
             foreach (var definition in CommonTraits.Definitions)
                 if (IsUnlocked(definition.Trait)) ids.Add(definition.Id);
-            return JsonUtility.ToJson(new Data { version = Version, experience = Experience, unlocked = ids.ToArray() });
+            return JsonUtility.ToJson(new Data
+            {
+                version = Version, experience = Experience, unlocked = ids.ToArray(),
+                fractionalExperience = fractionalExperience, matchHistory = history.ToArray()
+            });
         }
 
         internal static TraitProfile Decode(string json)
@@ -164,29 +178,31 @@ namespace TaskForce.Rts
             try
             {
                 var data = JsonUtility.FromJson<Data>(json);
-                if (data?.version != Version || data.experience < 0 || data.unlocked == null) return null;
+                if (data == null || data.version is not (1 or Version) || data.experience < 0 || data.unlocked == null) return null;
                 var profile = new TraitProfile(data.experience);
                 foreach (string id in data.unlocked)
                 {
                     if (!CommonTraits.TryParse(id, out var trait) || trait == CommonTrait.None || profile.IsUnlocked(trait)) return null;
                     profile.unlocked.Add(trait);
                 }
+                if (data.version == Version)
+                {
+                    if (data.fractionalExperience < 0 || data.fractionalExperience >= SurvivalRewards.UnitsPerExperience ||
+                        !profile.RestoreSettlements(data.matchHistory)) return null;
+                    profile.fractionalExperience = data.fractionalExperience;
+                }
                 return profile;
             }
             catch (ArgumentException) { return null; }
         }
 
-        internal static TraitProfile Load()
+        internal static TraitProfile Load(string key = SaveKey)
         {
-            if (!PlayerPrefs.HasKey(SaveKey)) return new TraitProfile { persist = true };
-            return Decode(PlayerPrefs.GetString(SaveKey)) is TraitProfile profile
-                ? profile.EnablePersistence() : new TraitProfile { CanSave = false };
-        }
-
-        private TraitProfile EnablePersistence()
-        {
-            persist = true;
-            return this;
+            if (!PlayerPrefs.HasKey(key)) return new TraitProfile { persistenceKey = key };
+            var profile = Decode(PlayerPrefs.GetString(key));
+            if (profile == null) return new TraitProfile { CanSave = false };
+            profile.persistenceKey = key;
+            return profile;
         }
     }
 

@@ -100,7 +100,7 @@ namespace TaskForce.Rts
             {
                 plans = new Button[names.Length];
                 traitButtons = new Button[names.Length];
-                UseTraitProfile(TraitProfile.Load());
+                UseTraitProfile(TraitProfile.OpenForGame());
             }
             for (int index = 0; index < names.Length; index++)
             {
@@ -124,6 +124,7 @@ namespace TaskForce.Rts
                 loadPreset = ActionButton(body, "Load Squad Preset", 285, height - 107, 271, LoadPreset);
                 planPanel = new GrowthPlanPanel(overlay.transform);
                 CreateTraitPanel();
+                if (command.HasMapSettlement) CreateMatchHistory(body, height);
             }
             status = Label(body, "", 24, height - 69, 530, 26, 16);
             status.color = new Color(.94f, .78f, .43f);
@@ -148,6 +149,7 @@ namespace TaskForce.Rts
             teamName.textComponent.font = UiText.UserInputFont;
             ((Text)teamName.placeholder).text = UiText.Get("TeamName");
             title.text = UiText.Get("FormationTitle");
+            RefreshMatchHistory();
             capacity.text = UiText.Get("TrainingMap", settings.maxSquadSize);
             language.GetComponentInChildren<Text>().text = UiText.LanguageButtonLabel;
             language.interactable = UiText.KoreanAvailable;
@@ -240,7 +242,7 @@ namespace TaskForce.Rts
             EventSystem.current?.SetSelectedGameObject(null);
             UiText.Changed -= RefreshLanguage;
             overlay.SetActive(false);
-            command.Deploy(roster);
+            command.Deploy(roster, traitProfile);
         }
 
         private Button ActionButton(Transform parent, string name, float x, float y, float width, Action action)
