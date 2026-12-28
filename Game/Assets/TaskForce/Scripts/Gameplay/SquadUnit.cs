@@ -35,7 +35,19 @@ namespace TaskForce.Rts
         public bool IsSelected { get; private set; }
         internal AutoMedicalSkill AutoMedicalSkills { get; set; }
         internal MedicalReserve AutoMedicalReserve { get; set; }
-        internal UnitInventory Inventory { get; set; }
+        private UnitInventory inventory;
+        private EquipmentAppearance appearance;
+        internal UnitInventory Inventory
+        {
+            get => inventory;
+            set
+            {
+                inventory = value;
+                if (appearance == null && value?.HasEquipmentSlots == true)
+                    appearance = GetComponent<EquipmentAppearance>() ?? gameObject.AddComponent<EquipmentAppearance>();
+                if (appearance != null) appearance.Bind(value?.HasEquipmentSlots == true ? value : null);
+            }
+        }
         internal UnitSkillOrders SkillOrders { get; private set; }
         internal void InitializeSkills(Combatant actor) => SkillOrders = new UnitSkillOrders(this, actor);
         internal AutoGrowth AutoGrowth { get; set; }

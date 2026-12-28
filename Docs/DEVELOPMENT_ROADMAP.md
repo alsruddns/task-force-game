@@ -955,3 +955,16 @@ GDD v0.86 §2·§10 및 야간 기획의 문맥형 도움말 규칙을 적용했
 - Edit Mode `PerformanceTraceTests` 2/2. 백분위·두 시계·결측 표본·CSV 인용부호·중단 후 부분 기록 보존·기존 파일 보호를 확인했다.
 - Play Mode `Map01PerformanceTests|Map01PlayerSaveTests` 12/12. 실제 편성으로 시작해 가속 시계에서 경보·구조선·정산 기록을 확인했고, 별도 경기 저장/복원 경로를 검증했다.
 - Windows x64 `Game/Builds/TFCORE15A/TaskForce.exe` 빌드 및 저부하 숨김 실행 성공. 1인 편성, 배회 300 예정/8 생성·활성, 실제 3.330초/게임 3.069초, CPU 유효 표본 1,980개. 격리 저장과 부분 기록 종료를 확인했다. GUI·GPU/FPS·실시간 50분·2,500개체 동시 부하는 별도 승인 후 검증한다.
+
+## TF-CORE-15B 장비 외형 연결과 그래픽 팀 인계
+
+Map01 대원은 장비 인벤토리가 할당될 때 `EquipmentAppearance`를 연결한다. 장착·교체·해제의 기존 `EquipmentChanged`를 읽고, 불러올 때 복원된 인벤토리에서 장착 ID를 읽는다. 결과는 대원별 `SkinId`·`ArmorId`·`HeldItemId`와 `AppearanceChanged`로 조회한다. 같은 정의 ID의 다른 아이템 인스턴스로 교체하거나 무관한 부착물이 바뀌면 모델과 외형 이벤트를 다시 적용하지 않는다. 아이템 인스턴스의 저장 형식은 기존 인벤토리가 소유한다.
+
+그래픽 팀은 대원 루트의 `EquipmentAppearance`에 `EquipmentAppearanceCatalog`를 지정하고, 스킨·의상/방어구·들고 있는 장비의 앵커를 대원 하위 Transform에 연결한다. 카탈로그의 키는 **슬롯과 안정 ID**의 조합이다. 장착 슬롯은 기존 아이템 정의 ID를 사용하고 스킨은 프리팹 기본 ID 또는 선택 시스템이 전달하는 `SetSkinId`를 사용한다. `SetSkinId(null)`은 작성된 기본값으로 돌아간다. 장비 관리와 독립된 외형 인터페이스이며, 스킨 선택 UI와 프로필 저장 경로는 향후 선택 시스템이 소유한다.
+
+현재 앵커는 단일 서브메시의 정적 Mesh와 Material을 받는다. 생성되는 자식에는 Transform·MeshFilter·MeshRenderer만 있다. 스킨의 대체 메시가 있을 때만 지정한 기본 외형 렌더러를 숨긴다. 의상/들고 있는 장비는 해당 슬롯의 덧붙이는 모델만 표시한다. 누락·중복 ID 또는 불완전한 데이터는 기본 외형으로 돌아간다. 카탈로그가 없는 현재 회색 폴리곤 대원에는 기존 두 방어구의 상체 색상만 임시로 구분한다. 공유 머티리얼 대신 대원별 속성 블록을 사용한다. 최종 캐릭터 리그, 스킨 선택 화면 및 프로덕션 에셋 적합성은 그래픽 작업에서 검수한다.
+
+- Edit Mode `EquipmentAppearanceTests` 2/2. 슬롯별 ID 조회, 누락·중복 처리, 렌더러 전용 모델, 기본 렌더러 복구와 동일 ID 중복 억제를 확인했다.
+- Play Mode 새 `Map01EquipmentAppearanceTests` 2/2, 기존 `Map01InventoryTests` 2/2. 실제 편성→출격→방어구 습득·교체·해제→수동 저장→편성 화면에서 불러오기를 실행했다. 1인과 8인의 대원 ID, 장비 인스턴스 ID, 색상 상태를 대조했다.
+- Windows x64 `Game/Builds/TFCORE15B/TaskForce.exe` 빌드 성공. 숨김 BelowNormal, `-batchmode -nographics -noaudio -job-worker-count 2 -tfCore15B -tfFarmSeed 3112`에 1인 실행은 `-tfAppearanceSolo`를 추가했다. 두 실행 모두 종료 코드 0. 정규 프로필을 분리하고 실제 편성·장비·저장 메뉴에서 외형 상태 및 인스턴스 복원을 확인했다. 로그 `Game/Logs/TFCORE15B-Windows-Verified-{Solo,Eight}.log`.
+- Edit/Play에서 머티리얼 속성 블록과 메시 바인딩을 확인했다. Null 그래픽 장치의 Windows 실행은 외형 상태와 되돌리기를 확인했다. 실제 화면의 색·모델 렌더링, 최종 캐릭터 아트 및 사용자 수동 조작은 미검증이다.
