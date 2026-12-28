@@ -17,6 +17,7 @@ namespace TaskForce.Rts
             role switch
             {
                 Rifleman => (AccuracyBonus[rank], RifleCritical[rank], RifleCriticalDamage[rank]),
+                Sniper => (.03f * rank, RifleCritical[rank], rank),
                 Scout or Radio => (AccuracyBonus[rank], ScoutCritical[rank], 0),
                 _ => default
             };
@@ -99,6 +100,11 @@ namespace TaskForce.Rts
             (Scout, GrowthSkill.E) => ItemRadar,
             (Radio, GrowthSkill.Q) => RadioTraining,
             (Radio, GrowthSkill.W) => RadioNetwork,
+            (MachineGunner, GrowthSkill.Q) => SuppressingFire,
+            (MachineGunner, GrowthSkill.W) => AmmoManagement,
+            (MachineGunner, GrowthSkill.E) => Firepower,
+            (Sniper, GrowthSkill.Q) => SniperMarksmanship,
+            (Riot, GrowthSkill.Q) => RiotTraining,
             _ => null
         };
     }

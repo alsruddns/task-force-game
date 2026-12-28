@@ -71,6 +71,8 @@ namespace TaskForce.Rts
                 status += " · " + UiText.Get("SkillLastFailure", UiText.Get("Skill" + orders.LastFailure));
             double networkSeconds = actor.RadioNetworkSeconds(now);
             if (networkSeconds > 0) status += " · " + UiText.Get("SkillNetworkRemaining", Math.Ceiling(networkSeconds));
+            double firepowerSeconds = actor.FirepowerSeconds(now);
+            if (firepowerSeconds > 0) status += " · " + UiText.Get("SkillFirepowerRemaining", Math.Ceiling(firepowerSeconds));
             skillStatus.text = input.AimingSkill ? UiText.Get(input.AimingSupport ? "SkillAimSupport" : "SkillAim") :
                 UiText.Get("SkillStatus", UiText.Role(unit.DeploymentMember?.RoleId, unit.DeploymentMember?.RoleLabel ?? unit.name),
                     orders.Pending, status);
@@ -88,6 +90,8 @@ namespace TaskForce.Rts
                 if (entry.Status == SkillResult.Locked || definition.Passive)
                 {
                     string state = UiText.Get(entry.Status == SkillResult.Locked ? "SkillLocked" : "SkillPassive");
+                    if (definition == ClassSkills.AmmoManagement && entry.Status != SkillResult.Locked)
+                        state = UiText.Get("SkillReloadReduction", Math.Round(actor.ReloadReduction * 100));
                     skillSlots[i].text = $"{key} {label}\n{state}";
                 }
                 else if (definition == ClassSkills.ItemRadar)

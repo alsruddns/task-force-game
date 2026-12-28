@@ -50,12 +50,13 @@ namespace TaskForce.Rts
                 var attack = stats.Attack;
                 var weapon = PrimaryItem?.Definition.Weapon;
                 var training = ClassSkills.Marksmanship(ClassRole, ClassRank(GrowthSkill.Q));
-                return !roleStats.HasValue ? attack : new AttackProfile(weapon?.Minimum ?? attack.Minimum,
-                    weapon?.Maximum ?? attack.Maximum,
+                float multiplier = FirepowerMultiplier;
+                return !roleStats.HasValue ? attack : new AttackProfile((weapon?.Minimum ?? attack.Minimum) * multiplier,
+                    (weapon?.Maximum ?? attack.Maximum) * multiplier,
                     GrowthInvestment.AccuracyAt(AttributeRank(GrowthAttribute.Accuracy)) + training.Accuracy - AccuracyPenalty,
                     GrowthInvestment.CriticalChanceAt(AttributeRank(GrowthAttribute.CriticalChance)) +
                         (PrimaryItem?.PartBonuses.Critical ?? 0) + training.Critical,
-                    GrowthInvestment.CriticalDamageAt(AttributeRank(GrowthAttribute.CriticalDamage)) + training.CriticalDamage);
+                    GrowthInvestment.CriticalDamageAt(AttributeRank(GrowthAttribute.CriticalDamage)) + training.CriticalDamage + ProneCriticalBonus);
             }
         }
 
@@ -64,6 +65,7 @@ namespace TaskForce.Rts
         internal float WalkSpeed => UnitInventory.ApplyLoad(
             roleStats.GetValueOrDefault().WalkSpeed / Map01Layout.MetersPerSecondPerStat +
                 AttributeRank(GrowthAttribute.Mobility) * GrowthInvestment.MovementStatPerRank +
+                (EliteTraining ? ClassSkills.EliteMoveBonus : 0) +
                 (EquippedArmor?.Armor.MoveStat ?? 0) + (MountedPart(PartClass.Frame)?.Move ?? 0) + Buff(ItemEffect.Mobility) + stimulant.MovementBonus,
             squadMember?.Inventory?.ReserveCount ?? 0, HasInjury(Injury.LegFracture) ? InjuryRules.LegSpeed : 1, ActionBlocked,
             squadMember?.Inventory?.ReserveLimit ?? UnitInventory.StandardReserveLimit) *
@@ -177,13 +179,20 @@ namespace TaskForce.Rts
             squadMember = Enemy ? null : GetComponent<SquadUnit>();
             roleStats = !Enemy && owner.CoreMatch ? MatchCoreRules.ForRole(squadMember.DeploymentMember?.RoleId) : null;
             progression = roleStats.HasValue ? squadMember.Progression : null;
-            if (roleStats.HasValue) squadMember.InitializeSkills(this);
+            trainingRank = ClassRank(GrowthSkill.Training);
+            if (roleStats.HasValue)
+            {
+                squadMember.InitializeSkills(this);
+                progression.Changed += RefreshTrainingStats;
+                navigation.SetStaminaBonus(EliteTraining ? ClassSkills.EliteStaminaBonus : 0);
+            }
             injuries = roleStats.HasValue ? new InjuryState() : null;
             if (navigation != null) navigation.BindCombatant(this);
             externalHealth = externalEnergy = 0;
             itemBuffs.Clear();
             ClearStimulant();
             ClearRadioNetwork();
+            ClearCombatPassives();
             itemRadarEnabled = false;
             if (roleStats.HasValue) navigation.SetWalkSpeed(WalkSpeed);
             hasRiflemanRange = !Enemy && owner.Config.riflemanRange.AppliesTo(GetComponent<SquadUnit>().DeploymentMember?.RoleId);
@@ -196,7 +205,7 @@ namespace TaskForce.Rts
             health = Maximum;
             Energy = MaximumEnergy;
             armor = roleStats.HasValue ? null : stats.armor;
-            shield.Reset(roleStats.HasValue ? EquippedArmor?.Armor.Shield ?? 0 : armor?.shield ?? 0);
+            shield.Reset(roleStats.HasValue ? TrainedShieldCapacity : armor?.shield ?? 0);
             if (roleStats.HasValue && squadMember.Inventory != null)
             {
                 squadMember.Inventory.EquipmentChanged += RefreshEquipment;
@@ -262,9 +271,21 @@ namespace TaskForce.Rts
         }
 
         private void Strike(Combatant target) =>
-            target.ReceiveAttack(AttackProfile, stats.AffinityAgainst(target.stats), UnityEngine.Random.value,
-                UnityEngine.Random.value, UnityEngine.Random.value, UnityEngine.Random.value, Enemy && !target.Enemy,
-                stats.monsterGrade, stats.injuries, UnityEngine.Random.value);
+            Strike(target, UnityEngine.Random.value, UnityEngine.Random.value, UnityEngine.Random.value,
+                UnityEngine.Random.value, UnityEngine.Random.value);
+
+        internal DamageResult Strike(Combatant target, double hitRoll, double damageRoll, double criticalRoll,
+            double statusRoll, double injuryDraw)
+        {
+            var result = target.ReceiveAttack(AttackProfile, stats.AffinityAgainst(target.stats), hitRoll, damageRoll,
+                criticalRoll, statusRoll, Enemy && !target.Enemy, stats.monsterGrade, stats.injuries, injuryDraw);
+            if (result.Hit && target.Enemy && target.Alive && EligibleForSupport)
+            {
+                float fraction = ClassSkills.SuppressionFraction(ClassRole, ClassRank(GrowthSkill.Q));
+                if (fraction > 0) target.ApplySuppression(fraction, Time.timeAsDouble);
+            }
+            return result;
+        }
 
         internal DamageResult ReceiveAttack(AttackProfile attack, double affinity, double hitRoll, double damageRoll,
             double criticalRoll, double statusRoll, bool carriesInfection = false, int monsterGrade = 1,
@@ -302,7 +323,7 @@ namespace TaskForce.Rts
 
         private void RefreshEquipment()
         {
-            shield.SetMaximum(EquippedArmor?.Armor.Shield ?? 0, Time.timeAsDouble);
+            shield.SetMaximum(TrainedShieldCapacity, Time.timeAsDouble);
             navigation.SetWalkSpeed(WalkSpeed);
             HealthChanged?.Invoke();
         }
@@ -317,6 +338,7 @@ namespace TaskForce.Rts
 
         private void OnDestroy()
         {
+            if (progression != null) progression.Changed -= RefreshTrainingStats;
             if (squadMember != null && squadMember.Inventory != null)
             {
                 squadMember.Inventory.EquipmentChanged -= RefreshEquipment;
@@ -330,6 +352,7 @@ namespace TaskForce.Rts
             injuries?.Clear();
             ClearStimulant();
             ClearRadioNetwork();
+            ClearCombatPassives();
             itemRadarEnabled = false;
             ClearInfection();
         }
@@ -442,6 +465,7 @@ namespace TaskForce.Rts
         {
             if (encounter != null && encounter.WaveDemo?.Status.Phase != WavePhase.Cleared)
             {
+                if (Enemy) AdvanceSuppression(Time.timeAsDouble);
                 if (roleStats.HasValue && itemBuffs.Count > 0) AdvanceItemEffects(Time.timeAsDouble);
                 Recover(Time.deltaTime);
                 if (roleStats.HasValue) AdvanceClassSkills(Time.timeAsDouble, Time.deltaTime);

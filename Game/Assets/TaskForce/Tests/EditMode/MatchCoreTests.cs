@@ -23,6 +23,32 @@ namespace TaskForce.Rts.Tests
             Assert.That(stats.WalkSpeed, Is.EqualTo(speed).Within(.001f));
         }
 
+        [TestCase(1, .05f, .10f)]
+        [TestCase(2, .10f, .15f)]
+        [TestCase(3, .15f, .20f)]
+        [TestCase(4, .20f, .25f)]
+        public void SuppressionStrengthAndFirepowerFollowSkillRank(int rank, float machine, float riot)
+        {
+            Assert.That(ClassSkills.SuppressionFraction(ClassSkills.MachineGunner, rank), Is.EqualTo(machine).Within(.0001));
+            Assert.That(ClassSkills.SuppressionFraction(ClassSkills.Riot, rank), Is.EqualTo(riot).Within(.0001));
+            Assert.That(ClassSkills.SuppressionFraction(ClassSkills.Rifleman, rank), Is.Zero);
+            var build = MatchCoreRules.NewProgression();
+            build.AwardExperience(100000);
+            for (int i = 0; i < rank; i++) Assert.That(build.InvestSkill(GrowthSkill.E, i), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(ClassSkills.Firepower.TryRank(build, out var firepower), Is.True);
+            Assert.That(firepower.AttackBonus, Is.EqualTo(.1f * rank).Within(.0001));
+            Assert.That(firepower.Energy, Is.EqualTo(30));
+            Assert.That(firepower.Cooldown, Is.EqualTo(45));
+            Assert.That(firepower.Duration, Is.EqualTo(10));
+        }
+
+        [TestCase(1, 2)]
+        [TestCase(2, 2)]
+        [TestCase(3, 1)]
+        [TestCase(4, .5)]
+        public void SuppressionKeepsApprovedMonsterGradeDuration(int grade, double seconds) =>
+            Assert.That(ClassSkills.SuppressionDuration(grade), Is.EqualTo(seconds));
+
         [Test]
         public void ExactRadiusAndEligibility()
         {

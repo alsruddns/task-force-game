@@ -102,6 +102,18 @@ MonoBehaviour:
       label: Radio Operator
       baseRank: 0
       limit: 4
+    - id: machine-gunner
+      label: Machine Gunner
+      baseRank: 0
+      limit: 4
+    - id: sniper
+      label: Sniper
+      baseRank: 0
+      limit: 4
+    - id: riot-control
+      label: Riot Control
+      baseRank: 0
+      limit: 4
   progression:
     sharingRadius: 50
     steps:

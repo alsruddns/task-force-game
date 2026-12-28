@@ -353,3 +353,17 @@ GDD v0.60 §6.4와 AGENTS v23 기준. 기존 랭크/보조창, 치료·부상 �
 Edit Mode `SupportSkillDataTests|SkillTimingTests|ClassSkillDataTests|FlareVisionTests` 15/15. Play Mode `Map01SupportSkillTests|Map01SkillTests|Map01ClassSkillTests|Map01RevivalTests|Map01FloorTests|Map01EquipmentTests` 19/19. 범위 경계·해금·부상 구분, 사망/탈출 제외, 통신망 재부여·만료와 기존 쿨타임 유지, 조명탄 취소·일시정지·공유 시야를 검사했다.
 
 기존 빌드와 별개인 Windows x64 `Game/Builds/TFCORE04E/TaskForce.exe`에서 `-batchmode -nographics -tfCore04E -tfFarmSeed 3103 -logFile TFCORE04E-Windows.log`로 자동 실행했다. Map01 편성과 HUD 명령으로 집단 회복 HP48·MP60, 하급 출혈·경상 해제와 감염 유지, 통신망 30초·시전자 첫 CD60초·수신자 배율 .90, 조명탄 공유 시야 및 버프 중 조명탄 CD36초를 확인했다. 종료 코드 0. 실행 결과는 로컬 `Game/Logs/TFCORE04E-*`에 있다. 화면 렌더링과 직접 키·마우스 조작은 수동 미검수다.
+
+
+## TF-CORE-04F 병과 패시브 및 공통 보조 스킬
+
+GDD v0.61 §6.4·§7.4와 AGENTS v24를 적용했다. 기존 명중·피해 판정, 병과별 SP 투자, 이동, 시간, 공유 시야, 한영 HUD를 재사용했다. Map01 편성에 기관총병·스나이퍼·진압병을 추가했다. 병과가 늘어난 편성 버튼은 최대 4열로 배치했다.
+
+- 기관총병 Q는 명중 시 이동속도 5/10/15/20%, 진압병 Q는 10/15/20/25%를 감소시킨다. 기본 지속시간은 2초이고 LV3는 1초, LV4는 0.5초다. 강한 효과를 유지하고 같은 강도의 재명중에서 시간을 갱신한다. 약한 효과는 기존 시간에 영향을 주지 않는다. MISS에는 적용되지 않고 재사용한 적의 이동속도는 초기화된다.
+- 기관총병 W의 재장전 시간 감소 10/20/30/40%는 공통 시간 계산과 HUD에 연결했다. 재장전 실행 기능은 후속이다. E는 일반 공격 기본 피해 10/20/30/40% 증가를 10초간 적용한다. MP30 및 기본 CD45초를 기존 공통 스킬 경로로 처리한다. 2단계 포복 숙련은 포복 중 치명 피해 +50%p다.
+- 스나이퍼 Q는 명중 +3/6/9/12%p, 치명 확률 +5/10/15/20%p, 치명 피해 +100/200/300/400%p다. 군사훈련 2단계 B→W 쌍안경은 지정거리 600m, 공개 반경 200m, 5초, MP20, 기본 CD20초다. 기존 조명탄의 임시 공유 시야를 활용한다.
+- 진압병 군사훈련 2단계는 최대쉴드 +20이다. 기관총병·소총수·진압병 3단계 특급전사는 최대 스태미나 +20 및 이동스탯 +0.1(1m/s)이다. 최대치 증가분은 기존 재생으로 채운다. 공유 성장 데이터에 재블린 3단계와 정찰병 4단계 배정을 반영했다.
+
+Edit Mode `SuppressionStrengthAndFirepowerFollowSkillRank|SuppressionKeepsApprovedMonsterGradeDuration|ClassSkillDataTests|SupportSkillDataTests|FlareVisionTests` 19/19. Play Mode `Map01CombatPassiveTests|Map01SupportSkillTests|Map01ClassSkillTests|Map01RevivalTests`에서 12개 통과 후 HUD 갱신을 기다리도록 테스트 순서를 수정했다. 해당 테스트만 다시 실행해 1/1 통과했으며 전체 대상 13개 중 미통과는 없다. 자동 검증은 타격·MISS, 둔화 강도와 갱신·만료 및 풀 재사용, 포복 해제, 훈련 후 스탯, MP·CD, 일시정지·만료·사망·탈출, 600m 지정 경계 및 공유 시야를 확인했다.
+
+Windows x64 `Game/Builds/TFCORE04F/TaskForce.exe`를 빌드했고 `-batchmode -nographics -tfCore04F -tfFarmSeed 3103 -logFile TFCORE04F-Windows.log` 자동 실행이 종료 코드 0을 반환했다. Map01 편성 및 HUD 스킬 버튼으로 출격하여 MISS, 강한 둔화 10%, 화력 강화 1.10배·MP30·CD45초, 쌍안경 공개, 이동·스태미나·쉴드 증가를 확인했다. 수동으로는 Map01에서 3병과를 편성한 뒤 SP를 투자하고, 기관총병 E 및 스나이퍼 B→W를 사용한다. 로그는 로컬 `Game/Logs/TFCORE04F-*`에 있다. Windows 잠금 상태로 실제 키·마우스 조작, 한글과 QHD 화면 검수는 미검증이다.

@@ -183,6 +183,16 @@ namespace TaskForce.Rts
             ["Scout"] = ("Scout", "정찰병"),
             ["RadioOperator"] = ("Radio Operator", "통신병"),
             ["SkillGroupAid"] = ("Group first aid", "집단 응급처치"),
+            ["SkillSuppression"] = ("Suppressing fire", "제압 사격술"),
+            ["SkillAmmoManagement"] = ("Ammo management", "탄약 관리"),
+            ["SkillReloadReduction"] = ("Reload time −{0}%", "재장전 시간 −{0}%"),
+            ["SkillFirepower"] = ("Firepower", "화력 강화"),
+            ["SkillFirepowerRemaining"] = ("Firepower {0}s", "화력 강화 {0}초"),
+            ["SkillRiotTraining"] = ("Riot training", "진압훈련"),
+            ["SkillTrainingBinoculars"] = ("Binoculars", "쌍안경"),
+            ["MachineGunner"] = ("Machine Gunner", "기관총병"),
+            ["Sniper"] = ("Sniper", "스나이퍼"),
+            ["RiotControl"] = ("Riot Control", "진압병"),
             ["SkillRadioNetwork"] = ("Radio network", "통신망 구축"),
             ["SkillTrainingFlare"] = ("Flare", "조명탄"),
             ["SkillNetworkRemaining"] = ("Radio {0}s", "통신망 {0}초"),
@@ -380,6 +390,9 @@ namespace TaskForce.Rts
                 "medic" => Get("Medic"),
                 "scout" => Get("Scout"),
                 "radio-operator" => Get("RadioOperator"),
+                ClassSkills.MachineGunner => Get("MachineGunner"),
+                ClassSkills.Sniper => Get("Sniper"),
+                ClassSkills.Riot => Get("RiotControl"),
                 _ => defaultLabel
             };
         }

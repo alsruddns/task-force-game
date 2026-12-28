@@ -37,7 +37,7 @@ namespace TaskForce.Rts
             health = Maximum * (double)healthPercent / 100;
             Energy = 0;
             double now = Time.timeAsDouble;
-            shield.Reset(EquippedArmor?.Armor.Shield ?? 0);
+            shield.Reset(TrainedShieldCapacity);
             shield.Reduce(shield.Current, now);
             var armorItem = squadMember.Inventory?.At(UnitInventory.ArmorSlot);
             if (armorItem != null)

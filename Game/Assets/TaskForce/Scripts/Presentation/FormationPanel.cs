@@ -54,7 +54,10 @@ namespace TaskForce.Rts
             shade.rectTransform.offsetMin = shade.rectTransform.offsetMax = Vector2.zero;
             shade.color = new Color(.025f, .045f, .055f, .95f);
             bool growthEnabled = command.IsMapPreview;
-            float height = (growthEnabled ? 305 : 266) + settings.maxSquadSize * 38;
+            int roleColumns = Mathf.Min(4, settings.roles.Length);
+            const int roleRowHeight = 38;
+            int additionalRoleHeight = (Mathf.CeilToInt((float)settings.roles.Length / roleColumns) - 1) * roleRowHeight;
+            float height = (growthEnabled ? 305 : 266) + settings.maxSquadSize * 38 + additionalRoleHeight;
             var card = Element<Image>(overlay.transform, "Formation", new Vector2(580, height), Vector2.zero);
             card.rectTransform.anchorMin = card.rectTransform.anchorMax = new Vector2(.5f, .5f);
             card.rectTransform.pivot = new Vector2(.5f, .5f);
@@ -79,12 +82,14 @@ namespace TaskForce.Rts
             field.onValueChanged.AddListener(value => { formation.TeamName = value; Refresh(); });
 
             roleButtons = new Text[settings.roles.Length];
-            float roleWidth = 524f / settings.roles.Length;
+            float roleWidth = 524f / roleColumns;
             for (int index = 0; index < settings.roles.Length; index++)
             {
                 var role = settings.roles[index];
-                var button = ActionButton(body, UiText.English("AddRole", role.label, role.limit), 24 + index * roleWidth,
-                    150, roleWidth - 8, () => AddMember(role.id));
+                float left = 24 + index % roleColumns * roleWidth;
+                int top = 150 + index / roleColumns * roleRowHeight;
+                var button = ActionButton(body, UiText.English("AddRole", role.label, role.limit), left,
+                    top, roleWidth - 8, () => AddMember(role.id));
                 roleButtons[index] = button.GetComponentInChildren<Text>();
             }
 
@@ -95,7 +100,7 @@ namespace TaskForce.Rts
             for (int index = 0; index < names.Length; index++)
             {
                 int slot = index;
-                int top = 192 + index * 38;
+                int top = 192 + additionalRoleHeight + index * 38;
                 names[index] = Label(body, "", 24, top, growthEnabled ? 247 : 300, 34, 16);
                 leaders[index] = ActionButton(body, $"Leader {index + 1}", growthEnabled ? 277 : 330, top, 114,
                     () => { formation.SetLeader(formation.Members[slot]); Refresh(); });

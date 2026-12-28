@@ -27,18 +27,89 @@ namespace TaskForce.Rts
         private static bool RevivalSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04C") >= 0;
         private static bool MovementPickupSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04D") >= 0;
         private static bool SupportSkillsSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04E") >= 0;
+        private static bool CombatPassivesSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04F") >= 0;
         internal static bool Requested => InjurySmokeRequested || DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            StartCoroutine(SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
+            StartCoroutine(CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
                 LogisticsSmokeRequested ? VerifyLogisticsPlayer() : InventorySmokeRequested ? VerifyInventoryPlayer() :
                 InjurySmokeRequested ? VerifyInjuryPlayer() : DamageSmokeRequested ? VerifyDamagePlayer() :
                 PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifyCombatPassivesPlayer()
+        {
+            yield return null;
+            var command = GetComponent<UnitCommand>();
+            var selection = GetComponent<UnitSelection>();
+            var input = FindFirstObjectByType<RtsInputController>();
+            var name = GameObject.Find("Team Name")?.GetComponent<InputField>();
+            if (name != null) name.text = "Combat passives probe";
+            bool deployed = name != null && Press("Add Machine Gunner (4 max)") &&
+                Press("Add Sniper (4 max)") && Press("Add Riot Control (4 max)") &&
+                Press("Leader 1") && Press("Start combat");
+            yield return null;
+            if (!deployed || !command.AcceptsWorldInput || input == null || selection.Units.Count != 3)
+            {
+                Debug.LogError("TFCORE04F: the three-role formation did not deploy.");
+                Application.Quit(2);
+                yield break;
+            }
+
+            var machine = selection.Units[0];
+            var sniper = selection.Units[1];
+            var riot = selection.Units[2];
+            var gunner = machine.GetComponent<Combatant>();
+            var guard = riot.GetComponent<Combatant>();
+            Vector3 origin = new(-1050, 0, -1200);
+            bool placed = machine.Navigation.Agent.Warp(origin + Vector3.back * 8) &&
+                sniper.Navigation.Agent.Warp(origin) && riot.Navigation.Agent.Warp(origin + Vector3.left * 8);
+            float speed = gunner.WalkSpeed;
+            float stamina = machine.Navigation.StaminaCapacity;
+            double shield = guard.MaximumShield;
+            foreach (var unit in selection.Units) unit.Progression.AwardExperience(100000);
+            bool trained = Train(machine, 3) && Train(sniper, 2) && Train(riot, 2) &&
+                machine.Progression.InvestSkill(GrowthSkill.E, 0) == InvestmentResult.Applied &&
+                machine.Progression.InvestSkill(GrowthSkill.Q, 0) == InvestmentResult.Applied &&
+                riot.Progression.InvestSkill(GrowthSkill.Q, 0) == InvestmentResult.Applied;
+
+            var encounter = command.ActiveEncounter;
+            var foe = encounter.SpawnResolved(origin + Vector3.right * 12, 10000);
+            foe.SetOrder(Order.Stop);
+            var agent = foe.GetComponent<UnityEngine.AI.NavMeshAgent>();
+            float originalSpeed = agent.speed;
+            bool miss = !gunner.Strike(foe, 1, 0, 1, 1, 1).Hit && agent.speed == originalSpeed;
+            guard.Strike(foe, 0, 0, 1, 1, 1);
+            gunner.Strike(foe, 0, 0, 1, 1, 1);
+            float slow = 1 - agent.speed / originalSpeed;
+
+            selection.SelectSingle(machine, false);
+            yield return new WaitForSeconds(.15f);
+            double baseDamage = gunner.AttackProfile.Minimum;
+            double energy = gunner.Energy;
+            bool cast = Press("Skill E") && machine.SkillOrders.Result == SkillResult.Applied;
+            double now = Time.timeAsDouble;
+            double boost = gunner.AttackProfile.Minimum / baseDamage;
+            double firepowerCost = energy - gunner.Energy;
+            double firepowerCd = machine.SkillOrders.Read(ClassSkills.Firepower, now).Seconds;
+
+            selection.SelectSingle(sniper, false);
+            var point = origin + Vector3.forward * 600;
+            bool reveal = Press("Toggle Skills") && Press("Skill W") &&
+                input.SubmitAimedSkill(new SkillTarget(point)) == SkillResult.Applied &&
+                encounter.FlareVision.Covers(point + Vector3.right * 200, now) &&
+                !encounter.FlareVision.Covers(point, now + 5);
+            bool stats = Math.Abs(gunner.WalkSpeed - speed - 1) < .001f &&
+                machine.Navigation.StaminaCapacity == stamina + 20 && guard.MaximumShield == shield + 20;
+            bool ok = placed && trained && miss && Math.Abs(slow - .1) < .001 && cast &&
+                Math.Abs(boost - 1.1) < .001 && firepowerCost == 30 && Math.Abs(firepowerCd - 45) < .01 && reveal && stats;
+            Debug.Log($"TFCORE04F: placed={placed}; trained={trained}; miss={miss}; slow={slow:P0}; firepower={cast}; multiplier={boost:F2}; MP={firepowerCost:F0}; cooldown={firepowerCd:F2}; reveal={reveal}; trainingStats={stats}; pass={ok}.");
+            Application.Quit(ok ? 0 : 2);
         }
 
         private IEnumerator VerifySupportSkillsPlayer()

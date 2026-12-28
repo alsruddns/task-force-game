@@ -20,8 +20,15 @@ namespace TaskForce.Rts
         internal void BindCombatant(Combatant actor) => combatant = actor;
         internal bool ActionBlocked => combatant != null && combatant.ActionBlocked;
 
-        internal bool CanRestoreStamina => sprintRemaining < config.sprintCapacity;
-        internal void RestoreStamina(float amount) => sprintRemaining = Mathf.Min(config.sprintCapacity, sprintRemaining + amount);
+        internal float StaminaCapacity { get; private set; }
+        internal bool CanRestoreStamina => sprintRemaining < StaminaCapacity;
+        internal void RestoreStamina(float amount) => sprintRemaining = Mathf.Min(StaminaCapacity, sprintRemaining + amount);
+
+        internal void SetStaminaBonus(float bonus)
+        {
+            StaminaCapacity = config.sprintCapacity + bonus;
+            sprintRemaining = Mathf.Min(sprintRemaining, StaminaCapacity);
+        }
 
         internal void SetWalkSpeed(float metersPerSecond)
         {
@@ -38,7 +45,7 @@ namespace TaskForce.Rts
         internal bool SprintRequested { get; private set; }
         internal bool IsSprinting => SprintRequested && IsReady && !agent.isStopped &&
             agent.hasPath && agent.velocity.sqrMagnitude > 0.0001f;
-        internal int SprintPercent => Mathf.CeilToInt(100f * (sprintRemaining / config.sprintCapacity));
+        internal int SprintPercent => Mathf.CeilToInt(100f * (sprintRemaining / StaminaCapacity));
 
         public bool IsReady => isActiveAndEnabled && agent != null && agent.enabled && agent.isOnNavMesh;
         public NavMeshAgent Agent => agent;
@@ -50,7 +57,8 @@ namespace TaskForce.Rts
             agent = GetComponent<NavMeshAgent>();
             config = settings.MovementSettings;
             config.Validate();
-            sprintRemaining = config.sprintCapacity;
+            StaminaCapacity = config.sprintCapacity;
+            sprintRemaining = StaminaCapacity;
             SetWalkSpeed(config.speed);
             agent.acceleration = InstantAcceleration;
             agent.angularSpeed = config.angularSpeed;
@@ -110,7 +118,7 @@ namespace TaskForce.Rts
         internal void ResetStamina()
         {
             CancelSprint();
-            sprintRemaining = config.sprintCapacity;
+            sprintRemaining = StaminaCapacity;
         }
 
         public bool TryPlan(Vector3 target, NavMeshPath path)
@@ -167,7 +175,7 @@ namespace TaskForce.Rts
                 if (sprintRemaining == 0f) CancelSprint();
             }
             else
-                sprintRemaining = Mathf.Min(config.sprintCapacity, sprintRemaining + config.sprintRecoveryPerSecond * Time.deltaTime);
+                RestoreStamina(config.sprintRecoveryPerSecond * Time.deltaTime);
         }
 
         public void Stop()
@@ -188,7 +196,7 @@ namespace TaskForce.Rts
             if (agent != null)
             {
                 CancelSprint();
-                if (combatant?.IsSquadCorpse != true) sprintRemaining = config.sprintCapacity;
+                if (combatant?.IsSquadCorpse != true) sprintRemaining = StaminaCapacity;
                 agent.enabled = false;
             }
         }

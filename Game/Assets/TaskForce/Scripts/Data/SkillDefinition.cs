@@ -11,11 +11,11 @@ namespace TaskForce.Rts
     {
         internal readonly int Energy, Charges, Healing, RevivalPercent;
         internal readonly double Cooldown, Preparation, Delay, Duration, Tick;
-        internal readonly float Range, VisualSpeed, MovementBonus, IntervalReduction, AreaRadius, CooldownReduction;
+        internal readonly float Range, VisualSpeed, MovementBonus, IntervalReduction, AreaRadius, CooldownReduction, AttackBonus;
 
         internal SkillRankData(int energy, double cooldown, int charges = 1, float range = 0, double preparation = 0,
             double delay = 0, double duration = 0, double tick = 0, float visualSpeed = 0,
-            int healing = 0, float movementBonus = 0, float intervalReduction = 0, int revivalPercent = 0, float areaRadius = 0, float cooldownReduction = 0)
+            int healing = 0, float movementBonus = 0, float intervalReduction = 0, int revivalPercent = 0, float areaRadius = 0, float cooldownReduction = 0, float attackBonus = 0)
         {
             Energy = energy;
             Cooldown = cooldown;
@@ -32,6 +32,7 @@ namespace TaskForce.Rts
             RevivalPercent = revivalPercent;
             AreaRadius = areaRadius;
             CooldownReduction = cooldownReduction;
+            AttackBonus = attackBonus;
         }
     }
 
@@ -91,7 +92,7 @@ namespace TaskForce.Rts
                     !Valid(rank.Range) || !Valid(rank.Delay) || !Valid(rank.Duration) || !Valid(rank.Tick) ||
                     !Valid(rank.VisualSpeed) || rank.Healing < 0 || !Valid(rank.MovementBonus) ||
                     !Valid(rank.IntervalReduction) || rank.RevivalPercent is < 0 or > 100 ||
-                    !Valid(rank.AreaRadius) || !Valid(rank.CooldownReduction) || rank.CooldownReduction > 1 ||
+                    !Valid(rank.AreaRadius) || !Valid(rank.CooldownReduction) || rank.CooldownReduction > 1 || !Valid(rank.AttackBonus) ||
                     (rank.Charges > 1 && rank.Cooldown == 0) ||
                     (delivery == SkillDelivery.VisualTravel && rank.VisualSpeed == 0) ||
                     (delivery == SkillDelivery.Sustained && (rank.Tick <= 0 || rank.Duration < rank.Tick)))
@@ -139,6 +140,7 @@ namespace TaskForce.Rts
             {
                 (ClassSkills.Medic, GrowthSkill.W) => ClassSkills.GroupFirstAid,
                 (ClassSkills.Rifleman or ClassSkills.Radio, GrowthSkill.W) => ClassSkills.TrainingFlare,
+                (ClassSkills.Sniper or "javelin", GrowthSkill.W) => ClassSkills.TrainingBinoculars,
                 ("rifleman" or "medic" or "scout" or "sniper" or "engineer" or "radio-operator" or
                     "machine-gunner" or "javelin" or "riot-control", GrowthSkill.Q) => SelfAid,
                 _ => null

@@ -6,6 +6,55 @@ namespace TaskForce.Rts
             SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(0, 0) }, null,
             passive: true, labelKey: "SkillMarksmanship");
 
+        internal const string MachineGunner = "machine-gunner", Sniper = "sniper", Riot = "riot-control";
+        internal const double SuppressionSeconds = 2;
+        internal const float EliteStaminaBonus = 20, EliteMoveBonus = .1f, GuardShieldBonus = 20;
+        internal const float ProneCriticalDamageBonus = .5f;
+
+        internal static float SuppressionFraction(string role, int rank) => role switch
+        {
+            MachineGunner => .05f * rank,
+            Riot when rank > 0 => .05f * (rank + 1),
+            _ => 0
+        };
+
+        internal static double SuppressionDuration(int monsterGrade) => SuppressionSeconds * (monsterGrade switch
+        {
+            3 => .5,
+            4 => .25,
+            _ => 1
+        });
+
+        internal static bool HasEliteTraining(string role, int rank) => role switch
+        {
+            Rifleman or MachineGunner or Riot or "javelin" => rank >= 3,
+            Scout => rank >= 4,
+            _ => false
+        };
+
+        private static SkillDefinition CombatPassive(string id, GrowthSkill slot, string label) =>
+            new(id, slot, 1, SkillDelivery.Instant, SkillTargetKind.Self,
+                new[] { new SkillRankData(0, 0) }, null, passive: true, labelKey: label);
+
+        private static readonly SkillDefinition SuppressingFire = CombatPassive("machine-suppression", GrowthSkill.Q, "SkillSuppression");
+        internal static readonly SkillDefinition AmmoManagement = CombatPassive("machine-ammo-management", GrowthSkill.W, "SkillAmmoManagement");
+        private static readonly SkillDefinition SniperMarksmanship = CombatPassive("sniper-marksmanship", GrowthSkill.Q, "SkillMarksmanship");
+        private static readonly SkillDefinition RiotTraining = CombatPassive("riot-suppression", GrowthSkill.Q, "SkillRiotTraining");
+
+        internal static readonly SkillDefinition Firepower = new("machine-firepower", GrowthSkill.E, 1,
+            SkillDelivery.Instant, SkillTargetKind.Self, new[]
+            {
+                new SkillRankData(30, 45, duration: 10, attackBonus: .1f),
+                new SkillRankData(30, 45, duration: 10, attackBonus: .2f),
+                new SkillRankData(30, 45, duration: 10, attackBonus: .3f),
+                new SkillRankData(30, 45, duration: 10, attackBonus: .4f)
+            }, (actor, _, rank) => actor.ApplyFirepower(rank, UnityEngine.Time.timeAsDouble), labelKey: "SkillFirepower");
+
+        internal static readonly SkillDefinition TrainingBinoculars = new("training-binoculars", GrowthSkill.Training, 2,
+            SkillDelivery.Instant, SkillTargetKind.Point, new[] { new SkillRankData(20, 20, range: 600, duration: 5, areaRadius: 200) },
+            null, (actor, target, _) => actor.CanPlaceTrainingFlare(target.Point), labelKey: "SkillTrainingBinoculars",
+            tryCommit: (actor, target, rank) => actor.PlaceTrainingFlare(target.Point, rank));
+
         internal static readonly SkillDefinition GroupFirstAid = new("group-first-aid", GrowthSkill.Training, 4,
             SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(60, 90, healing: 40, areaRadius: 30) },
             (actor, _, rank) => actor.ApplyGroupAid(rank.AreaRadius, rank.Healing),

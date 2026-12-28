@@ -4,6 +4,65 @@ namespace TaskForce.Rts
 {
     public sealed partial class Combatant
     {
+        private double firepowerUntil, suppressionUntil;
+        private float firepowerBonus, suppression;
+        private int trainingRank;
+
+        internal double FirepowerSeconds(double now) =>
+            EligibleForSupport ? System.Math.Max(0, firepowerUntil - now) : 0;
+
+        internal float ReloadReduction => ClassRole == ClassSkills.MachineGunner ? .1f * ClassRank(GrowthSkill.W) : 0;
+        internal double ReloadDuration(double seconds) => seconds * (1 - ReloadReduction);
+
+        private float FirepowerMultiplier => FirepowerSeconds(Time.timeAsDouble) > 0 ? 1 + firepowerBonus : 1;
+        private float ProneCriticalBonus => ClassRole == ClassSkills.MachineGunner && trainingRank >= 2 && IsProne
+            ? ClassSkills.ProneCriticalDamageBonus : 0;
+        private bool EliteTraining => ClassSkills.HasEliteTraining(ClassRole, trainingRank);
+        private float TrainedShieldCapacity => (EquippedArmor?.Armor.Shield ?? 0) +
+            (ClassRole == ClassSkills.Riot && trainingRank >= 2 ? ClassSkills.GuardShieldBonus : 0);
+
+        internal void ApplyFirepower(SkillRankData rank, double now)
+        {
+            firepowerBonus = rank.AttackBonus;
+            firepowerUntil = now + rank.Duration;
+        }
+
+        private void RefreshTrainingStats()
+        {
+            int rank = ClassRank(GrowthSkill.Training);
+            if (rank == trainingRank) return;
+            trainingRank = rank;
+            navigation.SetStaminaBonus(EliteTraining ? ClassSkills.EliteStaminaBonus : 0);
+            RefreshEquipment();
+        }
+
+        private void ApplySuppression(float fraction, double now)
+        {
+            if (fraction < suppression && now < suppressionUntil) return;
+            suppression = fraction;
+            suppressionUntil = now + ClassSkills.SuppressionDuration(MonsterGrade);
+            agent.speed = encounter.Config.speed * (1 - fraction);
+        }
+
+        private void AdvanceSuppression(double now)
+        {
+            if (suppression > 0 && now >= suppressionUntil) ClearSuppression();
+        }
+
+        private void ClearSuppression()
+        {
+            if (suppression > 0) agent.speed = encounter.Config.speed;
+            suppression = 0;
+            suppressionUntil = 0;
+        }
+
+        private void ClearCombatPassives()
+        {
+            firepowerBonus = 0;
+            firepowerUntil = 0;
+            ClearSuppression();
+        }
+
         private double radioNetworkUntil;
         private float radioNetworkReduction;
 
