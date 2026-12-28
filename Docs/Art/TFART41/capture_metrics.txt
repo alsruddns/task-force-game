@@ -1,0 +1,7 @@
+Ethan26 Basic actual near 20426 far 9733 tris, 3 renderers
+Claire26 Basic actual near 21665 far 10950 tris, 3 renderers
+Ethan26 Light actual near 18258 far 8245 tris, 3 renderers
+Claire26 Light actual near 19419 far 9344 tris, 3 renderers
+Ethan26 Padded actual near 18482 far 8381 tris, 4 renderers
+Claire26 Padded actual near 19643 far 9480 tris, 4 renderers
+120 frames 20 fps, original CMU walk sample; instantaneous style/accessory changes pose max local position delta=0.0000000, local angle delta=0.0000000; actual RX570 Radeon RX 570 Series

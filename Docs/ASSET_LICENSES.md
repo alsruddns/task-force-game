@@ -184,3 +184,7 @@ New original Blender mesh, rig, ordinary locomotion, procedural albedo/normal/me
 ### TF-ART-40 — Wraith original fantasy flying-experiment visual
 
 Original Blender mesh/source, noncombat ambient and glide animation poses, rig, and twelve original 1024 albedo/normal/smoothness-mask images. Prior original ART16 mesh helper and ART36/39 preview assets are reused under their recorded provenance. No external asset, biological model, motion capture or license acquired.
+
+### TF-ART-41 — Original textile and cosmetic accessory alternatives
+
+All replaced jacket-only meshes, garment seams, fitted satchel/cap cosmetic derivatives and material variants are original Task Force assets using the prior recorded ART22/25/26/34/35 sources. No additional models, textures, animation, real-world equipment functionality or license changes. Existing MPFB2/CMU provenance unchanged.

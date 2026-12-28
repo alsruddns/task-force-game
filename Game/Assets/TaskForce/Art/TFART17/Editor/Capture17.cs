@@ -745,6 +745,61 @@ namespace TaskForce.Art.CompareBodies
                 Debug.Log("TFART25_RENDER_PASS "+SystemInfo.graphicsDeviceName);
             }finally{QualitySettings.renderPipeline=previous;}
         }
+        public static void CaptureWardrobe41()
+        {
+            const string folder="../Docs/Art/TFART41",frames="../TestResults/TFART41Frames";Directory.CreateDirectory(frames);
+            ShaderUtil.allowAsyncCompilation=false;if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)throw new Exception("No graphics device");var prior=QualitySettings.renderPipeline;
+            try
+            {
+                EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART41/TFART41_Preview.unity",OpenSceneMode.Single);
+                var camera=UnityEngine.Object.FindFirstObjectByType<Camera>();var look=UnityEngine.Object.FindFirstObjectByType<ArtLightingPreset>();look.Apply(false,false);
+                var names=new[]{"Ethan26","Claire26","Noah33","Alex33","Marcus34","Owen34","Victor35","Logan35","Raven35"};var actors=names.Select(GameObject.Find).ToArray();var modes=new[]{Art41WardrobePreview.Basic,Art41WardrobePreview.Light,Art41WardrobePreview.Padded};
+                foreach(var a in actors){var v=a.GetComponent<VisualGaitTransitionPreview>();v.Idle.SampleAnimation(a,0);a.GetComponent<DistanceMeshPreview>().Apply(false);}
+                GameObject.Find("Map01_EnvironmentModules").SetActive(false);var floor=GameObject.CreatePrimitive(PrimitiveType.Plane);floor.name="CaptureOnly_Asphalt";floor.transform.position=Vector3.down*.02f;floor.transform.localScale=new Vector3(8,1,8);floor.GetComponent<MeshRenderer>().sharedMaterial=AssetDatabase.LoadAssetAtPath<Material>("Assets/TaskForce/Art/TFART12/Materials/Art12_Asphalt.mat");
+                var rows=new List<string>();var labels=new[]{"Basic","Light","Padded"};var pair=actors.Take(2).ToArray();
+                for(int i=0;i<actors.Length;i++){var a=actors[i];a.GetComponent<Art41WardrobePreview>().Apply(modes[i%3],Art41WardrobePreview.Hood,i%3==2);a.transform.SetPositionAndRotation(new Vector3((i-4)*1.55f,0,0),Quaternion.Euler(0,170,0));}
+                var all=Proxies(actors);Bake(all);CameraPose(camera,Vector3.up*.9f,new Vector3(5,13,-10),5.4f);warmed=false;Render(camera,folder+"/Nine_RTS_Mixed.png",1920,1080);Render(camera,folder+"/Nine_RTS_Mixed.png",1920,1080);Destroy(all);
+                foreach(var a in actors)a.SetActive(pair.Contains(a));
+                for(int mode=0;mode<3;mode++)
+                {
+                    for(int i=0;i<pair.Length;i++)
+                    {
+                        var a=pair[i];a.GetComponent<VisualGaitTransitionPreview>().Idle.SampleAnimation(a,0);a.transform.SetPositionAndRotation(new Vector3((i==0?-1:1)*.74f,0,0),Quaternion.Euler(0,166,0));
+                        a.GetComponent<Art41WardrobePreview>().Apply(modes[mode],Art41WardrobePreview.Hood,mode==2);
+                    }
+                    var geo=Proxies(pair);Bake(geo);CameraPose(camera,Vector3.up*.95f,new Vector3(1.7f,1.6f,-8),1.16f);Render(camera,folder+"/Pair_"+labels[mode]+".png",1920,1080);Destroy(geo);
+                    foreach(var a in pair){var preview=a.GetComponent<Art41WardrobePreview>();var lod=a.GetComponent<DistanceMeshPreview>();var enabled=lod.Parts.Where(x=>x.renderer.enabled).ToArray();rows.Add($"{a.name} {labels[mode]} actual near {enabled.Sum(x=>x.nearMesh.triangles.Length/3)} far {enabled.Sum(x=>x.farMesh.triangles.Length/3)} tris, {enabled.Length} renderers");}
+                }
+                // Explicit accessory toggles on the same padded coat, no pose reset.
+                foreach(var a in pair)a.GetComponent<Art41WardrobePreview>().Apply(Art41WardrobePreview.Padded,Art41WardrobePreview.Cap,false);
+                var pg=Proxies(pair);Bake(pg);Render(camera,folder+"/Pair_Padded_Cap_NoBag.png",1920,1080);Destroy(pg);
+                float maxBonePosition=0,maxBoneAngle=0;int last=-1;Proxy[] props=null;
+                for(int f=0;f<120;f++)
+                {
+                    float time=f/20f;int phase=time<2?0:time<3?1:time<4?2:time<5?3:4;
+                    for(int i=0;i<pair.Length;i++)
+                    {
+                        var a=pair[i];var gait=a.GetComponent<VisualGaitTransitionPreview>();var clip=gait.Walk;clip.SampleAnimation(a,Mathf.Repeat(time*60f/61f,1)*clip.length);a.transform.SetPositionAndRotation(new Vector3(time*1.50f,(float)0,(i==0?-.8f:.8f)),Quaternion.Euler(0,90,0));
+                    }
+                    if(phase!=last)
+                    {
+                        if(props!=null)Destroy(props);foreach(var a in pair)
+                        {
+                            var wardrobe=a.GetComponent<Art41WardrobePreview>();var bones=wardrobe.BaseRenderer.bones;var pos=bones.Select(b=>b.localPosition).ToArray();var rot=bones.Select(b=>b.localRotation).ToArray();
+                            string style=phase==0?modes[0]:phase<=2?modes[1]:modes[2];string head=phase==2||phase==4?Art41WardrobePreview.Cap:Art41WardrobePreview.Hood;
+                            wardrobe.Apply(style,head,phase==3);for(int j=0;j<bones.Length;j++){maxBonePosition=Mathf.Max(maxBonePosition,(pos[j]-bones[j].localPosition).magnitude);maxBoneAngle=Mathf.Max(maxBoneAngle,Quaternion.Angle(rot[j],bones[j].localRotation));}
+                        }
+                        props=Proxies(pair);last=phase;
+                    }
+                    Bake(props);var center=Vector3.right*time*1.50f+Vector3.up*.96f;
+                    CameraPose(camera,center,new Vector3(6,2.7f,-7),1.42f);
+                    Render(camera,frames+"/"+f.ToString("D3")+".png",1280,720);
+                    if(f==65||f==92||f==108)Render(camera,folder+"/Pose_"+f.ToString("D3")+".png",1920,1080);
+                }
+                Destroy(props);rows.Add($"120 frames 20 fps, original CMU walk sample; instantaneous style/accessory changes pose max local position delta={maxBonePosition:F7}, local angle delta={maxBoneAngle:F7}; actual RX570 {SystemInfo.graphicsDeviceName}");
+                File.WriteAllLines(folder+"/capture_metrics.txt",rows);look.RestorePipeline();Debug.Log("TFART41_RENDER_PASS "+string.Join("; ",rows));
+            }finally{QualitySettings.renderPipeline=prior;}
+        }
         public static void CaptureCreature40()
         {
             const string folder="../Docs/Art/TFART40",frames="../TestResults/TFART40Frames";Directory.CreateDirectory(frames);
