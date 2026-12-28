@@ -1,0 +1,218 @@
+[
+  {
+    "character": "Rifleman_Ethan",
+    "mesh_parts": 63,
+    "triangles_before_all_configs": 17937,
+    "triangles_after_all_configs": 19169,
+    "bones": 22,
+    "maps": [
+      {
+        "name": "Amber_Accent",
+        "albedo": "Rifleman_Ethan_Amber_Accent_Albedo.png",
+        "normal": "Rifleman_Ethan_Amber_Accent_Normal.png",
+        "roughness": 0.65
+      },
+      {
+        "name": "Belt",
+        "albedo": "Rifleman_Ethan_Belt_Albedo.png",
+        "normal": "Rifleman_Ethan_Belt_Normal.png",
+        "roughness": 0.87
+      },
+      {
+        "name": "Boots_Gloves",
+        "albedo": "Rifleman_Ethan_Boots_Gloves_Albedo.png",
+        "normal": "Rifleman_Ethan_Boots_Gloves_Normal.png",
+        "roughness": 0.65
+      },
+      {
+        "name": "Cold_Accent",
+        "albedo": "Rifleman_Ethan_Cold_Accent_Albedo.png",
+        "normal": "Rifleman_Ethan_Cold_Accent_Normal.png",
+        "roughness": 0.65
+      },
+      {
+        "name": "Complexion",
+        "albedo": "Rifleman_Ethan_Complexion_Albedo.png",
+        "normal": "Rifleman_Ethan_Complexion_Normal.png",
+        "roughness": 0.82
+      },
+      {
+        "name": "Dark webbing",
+        "albedo": "Rifleman_Ethan_Dark_webbing_Albedo.png",
+        "normal": "Rifleman_Ethan_Dark_webbing_Normal.png",
+        "roughness": 0.87
+      },
+      {
+        "name": "Fabric_Wear",
+        "albedo": "Rifleman_Ethan_Fabric_Wear_Albedo.png",
+        "normal": "Rifleman_Ethan_Fabric_Wear_Normal.png",
+        "roughness": 0.87
+      },
+      {
+        "name": "Field_Textile",
+        "albedo": "Rifleman_Ethan_Field_Textile_Albedo.png",
+        "normal": "Rifleman_Ethan_Field_Textile_Normal.png",
+        "roughness": 0.65
+      },
+      {
+        "name": "Insignia",
+        "albedo": "Rifleman_Ethan_Insignia_Albedo.png",
+        "normal": "Rifleman_Ethan_Insignia_Normal.png",
+        "roughness": 0.65
+      },
+      {
+        "name": "Iris_Dark",
+        "albedo": "Rifleman_Ethan_Iris_Dark_Albedo.png",
+        "normal": "Rifleman_Ethan_Iris_Dark_Normal.png",
+        "roughness": 0.65
+      },
+      {
+        "name": "Jacket",
+        "albedo": "Rifleman_Ethan_Jacket_Albedo.png",
+        "normal": "Rifleman_Ethan_Jacket_Normal.png",
+        "roughness": 0.87
+      },
+      {
+        "name": "Prop_Shell",
+        "albedo": "Rifleman_Ethan_Prop_Shell_Albedo.png",
+        "normal": "Rifleman_Ethan_Prop_Shell_Normal.png",
+        "roughness": 0.65
+      },
+      {
+        "name": "Pupil_Dark",
+        "albedo": "Rifleman_Ethan_Pupil_Dark_Albedo.png",
+        "normal": "Rifleman_Ethan_Pupil_Dark_Normal.png",
+        "roughness": 0.65
+      },
+      {
+        "name": "RaisedSeam",
+        "albedo": "Rifleman_Ethan_RaisedSeam_Albedo.png",
+        "normal": "Rifleman_Ethan_RaisedSeam_Normal.png",
+        "roughness": 0.87
+      },
+      {
+        "name": "Reinforced_Edge",
+        "albedo": "Rifleman_Ethan_Reinforced_Edge_Albedo.png",
+        "normal": "Rifleman_Ethan_Reinforced_Edge_Normal.png",
+        "roughness": 0.65
+      },
+      {
+        "name": "Reinforced_Slate",
+        "albedo": "Rifleman_Ethan_Reinforced_Slate_Albedo.png",
+        "normal": "Rifleman_Ethan_Reinforced_Slate_Normal.png",
+        "roughness": 0.65
+      },
+      {
+        "name": "Seams",
+        "albedo": "Rifleman_Ethan_Seams_Albedo.png",
+        "normal": "Rifleman_Ethan_Seams_Normal.png",
+        "roughness": 0.87
+      },
+      {
+        "name": "Stitched_Edge",
+        "albedo": "Rifleman_Ethan_Stitched_Edge_Albedo.png",
+        "normal": "Rifleman_Ethan_Stitched_Edge_Normal.png",
+        "roughness": 0.65
+      },
+      {
+        "name": "Trim_Binding",
+        "albedo": "Rifleman_Ethan_Trim_Binding_Albedo.png",
+        "normal": "Rifleman_Ethan_Trim_Binding_Normal.png",
+        "roughness": 0.87
+      },
+      {
+        "name": "Trousers",
+        "albedo": "Rifleman_Ethan_Trousers_Albedo.png",
+        "normal": "Rifleman_Ethan_Trousers_Normal.png",
+        "roughness": 0.87
+      }
+    ]
+  },
+  {
+    "character": "Infected_Grunt",
+    "mesh_parts": 23,
+    "triangles_before_all_configs": 11777,
+    "triangles_after_all_configs": 13009,
+    "bones": 22,
+    "maps": [
+      {
+        "name": "Belt",
+        "albedo": "Infected_Grunt_Belt_Albedo.png",
+        "normal": "Infected_Grunt_Belt_Normal.png",
+        "roughness": 0.87
+      },
+      {
+        "name": "Boots_Gloves",
+        "albedo": "Infected_Grunt_Boots_Gloves_Albedo.png",
+        "normal": "Infected_Grunt_Boots_Gloves_Normal.png",
+        "roughness": 0.65
+      },
+      {
+        "name": "Complexion",
+        "albedo": "Infected_Grunt_Complexion_Albedo.png",
+        "normal": "Infected_Grunt_Complexion_Normal.png",
+        "roughness": 0.82
+      },
+      {
+        "name": "Dark webbing",
+        "albedo": "Infected_Grunt_Dark_webbing_Albedo.png",
+        "normal": "Infected_Grunt_Dark_webbing_Normal.png",
+        "roughness": 0.87
+      },
+      {
+        "name": "Fabric_Wear",
+        "albedo": "Infected_Grunt_Fabric_Wear_Albedo.png",
+        "normal": "Infected_Grunt_Fabric_Wear_Normal.png",
+        "roughness": 0.87
+      },
+      {
+        "name": "Field_Textile",
+        "albedo": "Infected_Grunt_Field_Textile_Albedo.png",
+        "normal": "Infected_Grunt_Field_Textile_Normal.png",
+        "roughness": 0.65
+      },
+      {
+        "name": "Iris_Dark",
+        "albedo": "Infected_Grunt_Iris_Dark_Albedo.png",
+        "normal": "Infected_Grunt_Iris_Dark_Normal.png",
+        "roughness": 0.65
+      },
+      {
+        "name": "Jacket",
+        "albedo": "Infected_Grunt_Jacket_Albedo.png",
+        "normal": "Infected_Grunt_Jacket_Normal.png",
+        "roughness": 0.87
+      },
+      {
+        "name": "Pupil_Dark",
+        "albedo": "Infected_Grunt_Pupil_Dark_Albedo.png",
+        "normal": "Infected_Grunt_Pupil_Dark_Normal.png",
+        "roughness": 0.65
+      },
+      {
+        "name": "RaisedSeam",
+        "albedo": "Infected_Grunt_RaisedSeam_Albedo.png",
+        "normal": "Infected_Grunt_RaisedSeam_Normal.png",
+        "roughness": 0.87
+      },
+      {
+        "name": "Stitched_Edge",
+        "albedo": "Infected_Grunt_Stitched_Edge_Albedo.png",
+        "normal": "Infected_Grunt_Stitched_Edge_Normal.png",
+        "roughness": 0.65
+      },
+      {
+        "name": "Trim_Binding",
+        "albedo": "Infected_Grunt_Trim_Binding_Albedo.png",
+        "normal": "Infected_Grunt_Trim_Binding_Normal.png",
+        "roughness": 0.87
+      },
+      {
+        "name": "Trousers",
+        "albedo": "Infected_Grunt_Trousers_Albedo.png",
+        "normal": "Infected_Grunt_Trousers_Normal.png",
+        "roughness": 0.87
+      }
+    ]
+  }
+]

@@ -1,0 +1,5 @@
+Unity 6000.3.31f1 PlayMode - batchmode -nographics
+Total=3 Passed=3 Failed=0 Duration=1.6396879 seconds
+ActualInventoryEquipmentChangeAndRestore: Passed (1.295812s)
+ActualPreviewSceneStartsWithRealItems: Passed (0.317992s)
+UnsupportedAndEmptyVisualIdsDoNotInventArt: Passed (0.001783s)

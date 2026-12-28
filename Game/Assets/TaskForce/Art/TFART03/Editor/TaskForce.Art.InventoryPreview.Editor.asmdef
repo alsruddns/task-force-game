@@ -1,0 +1,1 @@
+{"name":"TaskForce.Art.InventoryPreview.Editor","references":["TaskForce.Art.InventoryPreview","TaskForce.Art.Preview"],"includePlatforms":["Editor"],"autoReferenced":true}

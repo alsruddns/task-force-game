@@ -63,3 +63,6 @@ Unless expressly provided otherwise, the Software under this license is made ava
 
 ## TF-ART-02 continuation (2026-12-28)
 Derivatives use only the TF-ART-01 GNM v4 generated meshes, our original modular costume/armor geometry, abstract fictional non-functional held props and original skeletal animation. No new upstream assets or external services. GNM license and attribution from TF-ART-01 remain attached. The actual generated Blender source/FBXs reside in ArtPipeline/TF-ART-02 and Game/Assets/TaskForce/Art/TFART02. Artwork-only equipment mappings and animation triggers; no gameplay data or rules.
+
+## TF-ART-03 continuation (2026-12-28)
+The GNM-derived TF-ART-02 models were given original UV projection, deterministic procedural 256px tile albedo/normal textures, original iris/pupil and clothing panel geometry. All maps and geometry are local and original; no external images, paid services, raw GNM weights or new third-party assets. Retain TF-ART-01 attribution and upstream Apache 2.0 LICENSE. Files: ArtPipeline/TF-ART-03 and Game/Assets/TaskForce/Art/TFART03. The separate inventory appearance adapter uses existing item IDs and presentation-only visual mappings, without gameplay behavior changes.
