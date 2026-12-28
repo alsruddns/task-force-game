@@ -1,0 +1,1 @@
+{"name":"TaskForce.Art.SlicePreview.Editor","references":["TaskForce.Art.SlicePreview","TaskForce.Art.CompareBodies","TaskForce.Art.DistancePreview","TaskForce.Art.LightingPreview","TaskForce.Art.EnvironmentPreview","TaskForce.Art.FacePreview","Unity.RenderPipelines.Core.Runtime","UnityEngine.UI"],"includePlatforms":["Editor"]}

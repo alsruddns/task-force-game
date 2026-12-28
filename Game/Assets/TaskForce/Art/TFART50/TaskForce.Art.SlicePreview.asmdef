@@ -1,0 +1,1 @@
+{"name":"TaskForce.Art.SlicePreview","references":["UnityEngine.UI","TaskForce.Art.PortraitPreview","TaskForce.Art.IconPreview","TaskForce.Art.CompareBodies","TaskForce.Art.DistancePreview","TaskForce.Art.LightingPreview","TaskForce.Art.EnvironmentPreview","TaskForce.Art.FacePreview"],"autoReferenced":true}

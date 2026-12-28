@@ -1,0 +1,1 @@
+Visible actors 8, environment static renderers 44, 67775 tris; actor near skin renderers 20, 160362 tris; max 1 active abstract feedback mesh (48 tris low); HUD existing immutable 512² portrait and 256² icon atlases. Actual offscreen visual scene, not FPS.

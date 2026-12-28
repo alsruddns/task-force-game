@@ -1,0 +1,1 @@
+{"name":"TaskForce.Art.SlicePreview.Tests","references":["TaskForce.Art.SlicePreview","TaskForce.Art.LightingPreview","TaskForce.Art.CompareBodies","TaskForce.Art.DistancePreview","UnityEngine.UI"],"optionalUnityReferences":["TestAssemblies"],"autoReferenced":false}

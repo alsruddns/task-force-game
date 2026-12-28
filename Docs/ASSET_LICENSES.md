@@ -220,3 +220,7 @@ Eight actual original ART16 Hollow Runner renders at one existing noncombat ambi
 ### TF-ART-49 — Original Hound two-pose ultra-distance silhouette
 
 Original ART27 Hound and existing ART29 noncombat ContactWalk poses rendered at eight directions in Unity. Original alpha recovery/atlas/quad presentation code; all source provenance unchanged. No external model, textures, motion, music, additional license, real-world biological model or actual functionality.
+
+### TF-ART-50 — Integrated original art study
+
+Reuses existing ART30/36/35/32/43/44/45 original previews and accepted provenance (MPFB2 CC0 core, existing CMU clip terms, prior verified CC0 materials), no extra third-party model, texture, animation, artwork, music or external asset. Original composition code and illustrative HUD values only.
