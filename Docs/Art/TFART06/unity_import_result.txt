@@ -1,0 +1,2 @@
+TFART06_ENV_IMPORT modules=104 triangles=61990 textured=16 width=150.0 xSign=-1 zSign=-1
+TFART06_ALL_PASS

@@ -1,0 +1,12 @@
+Unity 6000.3.31f1 PlayMode - batchmode -nographics
+Total=8 Passed=8 Failed=0 Duration=9.6801336 seconds
+ActualVignetteSceneUsesAnimatedModelsAndDayDusk: Passed (0.563431s)
+ActualPreviewSceneFaceSelectionAndInventoryAreIndependent: Passed (0.669559s)
+ActualInventoryEquipmentChangeAndRestore: Passed (1.262601s)
+ActualPreviewSceneStartsWithRealItems: Passed (0.261195s)
+UnsupportedAndEmptyVisualIdsDoNotInventArt: Passed (0.002485s)
+InfectedVisualEvents: Passed (2.068499s)
+RiflemanVisualEventsAndEquipmentStayIsolated: Passed (2.069510s)
+ActualRealismPreviewTextureCutoutAndFootPlantWalk: Passed (2.741073s)
+TFART06_WALK Infected_00 travel=1.251m samples=2115 horizontalPlantResidual=0.000000m
+TFART06_WALK Operator_02 travel=1.251m samples=2115 horizontalPlantResidual=0.000000m

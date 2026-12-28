@@ -72,3 +72,18 @@ Original nonfunctional cosmetic face styles (opaque shades, goggles and fictiona
 
 ## TF-ART-05 continuation (2026-12-28)
 Original modular urban-quarantine environment meshes, terrain tile maps, original cloth hood cosmetic geometry, scenic props and lighting created locally using Blender. Existing TF-ART-03/04 GNM derivative bodies, materials and clips reused; no assets copied from reference games or outside images, no paid services, no raw GNM weights. Preserve GNM Apache 2.0 attribution and upstream LICENSE as in TF-ART-01. ArtPipeline/TF-ART-05 and Game/Assets/TaskForce/Art/TFART05 contain the editable proof.
+
+## TF-ART-06 (2026-12-28): verified Poly Haven CC0 environment maps
+Official Poly Haven license https://polyhaven.com/license (CC0 1.0 commercial use and redistribution); asset pages below. Exact official CDN filenames, MD5, bytes, authors and license are recorded in Docs/Art/TFART06/cc0_provenance.json, verified at download. Original 1k maps retained, local color/UV/roughness derivatives and original geometry only; no upstream model geometry or restricted reference-game assets.
+
+- https://polyhaven.com/a/asphalt_01 (Dario Barresi, Charlotte Baglioni)
+- https://polyhaven.com/a/road_damaged_clean (Dimitrios Savva, retained source candidate)
+- https://polyhaven.com/a/concrete_pavement (Charlotte Baglioni)
+- https://polyhaven.com/a/concrete_wall_007 (Dario Barresi, Rico Cilliers, Charlotte Baglioni)
+- https://polyhaven.com/a/rusty_painted_metal (Amal Kumar)
+- https://polyhaven.com/a/painted_rusty_metal_gate (Amal Kumar)
+- https://polyhaven.com/a/aerial_grass_rock (Rob Tuytel)
+- https://polyhaven.com/a/forest_floor (eye-candy.xyz)
+- https://polyhaven.com/a/tree_small_02 (Rico Cilliers, leaf color/alpha and bark maps only; model geometry NOT downloaded/used)
+
+Original foliage card crop, branch/tree geometry, building details, road meshes, civilian vehicle silhouette and preview motion created locally. Original GNM-derived character attribution and Apache 2.0 license remain intact in TF-ART-01. No paid service.

@@ -1,0 +1,347 @@
+[
+  {
+    "asset": "road_damaged_clean",
+    "filename": "DamagedAsphalt_Albedo.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/road_damaged_clean/road_damaged_clean_diff_1k.jpg",
+    "md5": "31f5131c8001abc89d8e22582ce20f76",
+    "bytes": 810889,
+    "authors": {
+      "Dimitrios Savva": "All"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/road_damaged_clean"
+  },
+  {
+    "asset": "road_damaged_clean",
+    "filename": "DamagedAsphalt_Normal.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/road_damaged_clean/road_damaged_clean_nor_gl_1k.jpg",
+    "md5": "2ca48cf0a9f8cb84b8f5704b441f549f",
+    "bytes": 1017836,
+    "authors": {
+      "Dimitrios Savva": "All"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/road_damaged_clean"
+  },
+  {
+    "asset": "road_damaged_clean",
+    "filename": "DamagedAsphalt_Rough.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/road_damaged_clean/road_damaged_clean_rough_1k.jpg",
+    "md5": "d109e1e7aa0119412dae597fec8d4230",
+    "bytes": 652417,
+    "authors": {
+      "Dimitrios Savva": "All"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/road_damaged_clean"
+  },
+  {
+    "asset": "concrete_pavement",
+    "filename": "Pavement_Albedo.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_pavement/concrete_pavement_diff_1k.jpg",
+    "md5": "b7a0d071a3406d55a1c3e9a73a06df03",
+    "bytes": 926197,
+    "authors": {
+      "Charlotte Baglioni": "All"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/concrete_pavement"
+  },
+  {
+    "asset": "concrete_pavement",
+    "filename": "Pavement_Normal.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_pavement/concrete_pavement_nor_gl_1k.jpg",
+    "md5": "025a1d4e910cf3e5b3d63ada43a791d8",
+    "bytes": 1184345,
+    "authors": {
+      "Charlotte Baglioni": "All"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/concrete_pavement"
+  },
+  {
+    "asset": "concrete_pavement",
+    "filename": "Pavement_Rough.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_pavement/concrete_pavement_rough_1k.jpg",
+    "md5": "e5a0fc9831bad12c7b3779179aa706f7",
+    "bytes": 475799,
+    "authors": {
+      "Charlotte Baglioni": "All"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/concrete_pavement"
+  },
+  {
+    "asset": "rusty_painted_metal",
+    "filename": "Roof_Albedo.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_painted_metal/rusty_painted_metal_diff_1k.jpg",
+    "md5": "3846f5567b6e7985b275a6b3867a648f",
+    "bytes": 471866,
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/rusty_painted_metal"
+  },
+  {
+    "asset": "rusty_painted_metal",
+    "filename": "Roof_Normal.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_painted_metal/rusty_painted_metal_nor_gl_1k.jpg",
+    "md5": "b5a2c2b08219304dcd4e0b00837f3e2d",
+    "bytes": 484158,
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/rusty_painted_metal"
+  },
+  {
+    "asset": "rusty_painted_metal",
+    "filename": "Roof_Rough.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_painted_metal/rusty_painted_metal_rough_1k.jpg",
+    "md5": "4d1a17deece24665d877f818b59b7d38",
+    "bytes": 318766,
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/rusty_painted_metal"
+  },
+  {
+    "asset": "aerial_grass_rock",
+    "filename": "Ground_Albedo.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_grass_rock/aerial_grass_rock_diff_1k.jpg",
+    "md5": "e920ce36afd0abff000b8366d3d768d3",
+    "bytes": 666655,
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/aerial_grass_rock"
+  },
+  {
+    "asset": "aerial_grass_rock",
+    "filename": "Ground_Normal.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_grass_rock/aerial_grass_rock_nor_gl_1k.jpg",
+    "md5": "c8aa4c4f09b113cc7edef89ddeaccad9",
+    "bytes": 904956,
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/aerial_grass_rock"
+  },
+  {
+    "asset": "aerial_grass_rock",
+    "filename": "Ground_Rough.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_grass_rock/aerial_grass_rock_rough_1k.jpg",
+    "md5": "f78c5cdc565f990299ae7c5a81f68cf7",
+    "bytes": 362214,
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/aerial_grass_rock"
+  },
+  {
+    "asset": "forest_floor",
+    "filename": "Soil_Albedo.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_floor/forest_floor_diff_1k.jpg",
+    "md5": "d67f308e4b8be6a65989e8dc76ec40fe",
+    "bytes": 1329853,
+    "authors": {
+      "eye-candy.xyz": "All"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/forest_floor"
+  },
+  {
+    "asset": "forest_floor",
+    "filename": "Soil_Normal.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_floor/forest_floor_nor_gl_1k.jpg",
+    "md5": "7cb480d082527766acdf3b6c8cba50f4",
+    "bytes": 1380104,
+    "authors": {
+      "eye-candy.xyz": "All"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/forest_floor"
+  },
+  {
+    "asset": "forest_floor",
+    "filename": "Soil_Rough.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_floor/forest_floor_rough_1k.jpg",
+    "md5": "446092b42424c7bcf15994d651949546",
+    "bytes": 736353,
+    "authors": {
+      "eye-candy.xyz": "All"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/forest_floor"
+  },
+  {
+    "asset": "tree_small_02",
+    "filename": "Leaf_Albedo.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/tree_small_02/tree_small_02_leaves_diff_1k.jpg",
+    "md5": "315cbc2cebfb399e649ccd39112c109a",
+    "bytes": 340003,
+    "authors": {
+      "Rico Cilliers": "All"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/tree_small_02"
+  },
+  {
+    "asset": "tree_small_02",
+    "filename": "Leaf_Alpha.png",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/tree_small_02/tree_small_02_leaves_alpha_1k.png",
+    "md5": "63199ba87a9e8928424bd8c3b8017bd0",
+    "bytes": 264711,
+    "authors": {
+      "Rico Cilliers": "All"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/tree_small_02"
+  },
+  {
+    "asset": "tree_small_02",
+    "filename": "Bark_Albedo.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/tree_small_02/tree_small_02_diff_1k.jpg",
+    "md5": "a7287a3f4e7f0d4577cb949b245f5b14",
+    "bytes": 863246,
+    "authors": {
+      "Rico Cilliers": "All"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/tree_small_02"
+  },
+  {
+    "asset": "tree_small_02",
+    "filename": "Bark_Normal.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/tree_small_02/tree_small_02_nor_gl_1k.jpg",
+    "md5": "115a20da8621cd3e034e9b1bbe574746",
+    "bytes": 1228646,
+    "authors": {
+      "Rico Cilliers": "All"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/tree_small_02"
+  },
+  {
+    "asset": "concrete_wall_007",
+    "filename": "WeatheredWall_Albedo.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_007/concrete_wall_007_diff_1k.jpg",
+    "md5": "f8a951200ebe1a42ba57ef331d94f8e2",
+    "bytes": 654485,
+    "authors": {
+      "Dario Barresi": "Processing",
+      "Rico Cilliers": "Tiling",
+      "Charlotte Baglioni": "Photography"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/concrete_wall_007"
+  },
+  {
+    "asset": "concrete_wall_007",
+    "filename": "WeatheredWall_Normal.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_007/concrete_wall_007_nor_gl_1k.jpg",
+    "md5": "7d62088fb4f40833226cdb2a09476a58",
+    "bytes": 602349,
+    "authors": {
+      "Dario Barresi": "Processing",
+      "Rico Cilliers": "Tiling",
+      "Charlotte Baglioni": "Photography"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/concrete_wall_007"
+  },
+  {
+    "asset": "concrete_wall_007",
+    "filename": "WeatheredWall_Rough.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_007/concrete_wall_007_rough_1k.jpg",
+    "md5": "57fc45c0410543a5117bbfab360e040a",
+    "bytes": 563812,
+    "authors": {
+      "Dario Barresi": "Processing",
+      "Rico Cilliers": "Tiling",
+      "Charlotte Baglioni": "Photography"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/concrete_wall_007"
+  },
+  {
+    "asset": "painted_rusty_metal_gate",
+    "filename": "PaintedSteel_Albedo.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/painted_rusty_metal_gate/painted_rusty_metal_gate_diff_1k.jpg",
+    "md5": "0b6bd0693093887aee138df938276877",
+    "bytes": 633171,
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/painted_rusty_metal_gate"
+  },
+  {
+    "asset": "painted_rusty_metal_gate",
+    "filename": "PaintedSteel_Normal.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/painted_rusty_metal_gate/painted_rusty_metal_gate_nor_gl_1k.jpg",
+    "md5": "fe0de973979ee5deca71df896e370e91",
+    "bytes": 477583,
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/painted_rusty_metal_gate"
+  },
+  {
+    "asset": "painted_rusty_metal_gate",
+    "filename": "PaintedSteel_Rough.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/painted_rusty_metal_gate/painted_rusty_metal_gate_rough_1k.jpg",
+    "md5": "a9d5ab2435991adc8897b706583a0a5f",
+    "bytes": 356353,
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/painted_rusty_metal_gate"
+  },
+  {
+    "asset": "asphalt_01",
+    "filename": "FineAsphalt_Albedo.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_01/asphalt_01_diff_1k.jpg",
+    "md5": "43c88946c38109d77a24456686a376f9",
+    "bytes": 739513,
+    "authors": {
+      "Dario Barresi": "Processing ",
+      "Charlotte Baglioni": "Photography"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/asphalt_01"
+  },
+  {
+    "asset": "asphalt_01",
+    "filename": "FineAsphalt_Normal.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_01/asphalt_01_nor_gl_1k.jpg",
+    "md5": "ff3e4a0fc157cfa014fbcac68e662c38",
+    "bytes": 1237059,
+    "authors": {
+      "Dario Barresi": "Processing ",
+      "Charlotte Baglioni": "Photography"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/asphalt_01"
+  },
+  {
+    "asset": "asphalt_01",
+    "filename": "FineAsphalt_Rough.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_01/asphalt_01_rough_1k.jpg",
+    "md5": "92ffad35bc543f59ffd9860c53a98214",
+    "bytes": 344964,
+    "authors": {
+      "Dario Barresi": "Processing ",
+      "Charlotte Baglioni": "Photography"
+    },
+    "license": "CC0 1.0",
+    "assetPage": "https://polyhaven.com/a/asphalt_01"
+  }
+]

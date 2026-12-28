@@ -1,0 +1,137 @@
+{
+  "modules": 104,
+  "triangles": 61990,
+  "materials": 27,
+  "units": [
+    {
+      "name": "Operator_00",
+      "x": -9,
+      "y": -2.9,
+      "angle": -0.35,
+      "armor": "Light",
+      "held": "Amber",
+      "face": "Hood",
+      "infected": false
+    },
+    {
+      "name": "Operator_01",
+      "x": -6.7,
+      "y": -3.1,
+      "angle": -0.14999999999999997,
+      "armor": "Heavy",
+      "held": "Ice",
+      "face": "Goggles",
+      "infected": false
+    },
+    {
+      "name": "Operator_02",
+      "x": -4.8,
+      "y": -1.6,
+      "angle": 0.050000000000000044,
+      "armor": "Light",
+      "held": "Amber",
+      "face": "Shades",
+      "infected": false
+    },
+    {
+      "name": "Operator_03",
+      "x": -8.2,
+      "y": -0.9,
+      "angle": 0.2500000000000001,
+      "armor": "Heavy",
+      "held": "Ice",
+      "face": "Hood",
+      "infected": false
+    },
+    {
+      "name": "Operator_04",
+      "x": -1.8,
+      "y": -3.1,
+      "angle": 0.45000000000000007,
+      "armor": "Light",
+      "held": "Amber",
+      "face": "Hood",
+      "infected": false
+    },
+    {
+      "name": "Operator_05",
+      "x": -11.2,
+      "y": -4.0,
+      "angle": 0.65,
+      "armor": "Light",
+      "held": "Amber",
+      "face": "Goggles",
+      "infected": false
+    },
+    {
+      "name": "Infected_00",
+      "x": 3.8,
+      "y": 3.4,
+      "angle": 2.1,
+      "armor": null,
+      "held": null,
+      "face": null,
+      "infected": true
+    },
+    {
+      "name": "Infected_01",
+      "x": 6.1,
+      "y": 1.8,
+      "angle": 2.38,
+      "armor": null,
+      "held": null,
+      "face": null,
+      "infected": true
+    },
+    {
+      "name": "Infected_02",
+      "x": 9.0,
+      "y": 5.7,
+      "angle": 2.66,
+      "armor": null,
+      "held": null,
+      "face": null,
+      "infected": true
+    },
+    {
+      "name": "Infected_03",
+      "x": 13.7,
+      "y": 6.1,
+      "angle": 2.9400000000000004,
+      "armor": null,
+      "held": null,
+      "face": null,
+      "infected": true
+    },
+    {
+      "name": "Infected_04",
+      "x": 20.5,
+      "y": 4.6,
+      "angle": 3.22,
+      "armor": null,
+      "held": null,
+      "face": null,
+      "infected": true
+    }
+  ],
+  "camera": {
+    "location": [
+      25,
+      -47,
+      54
+    ],
+    "target": [
+      -1,
+      2,
+      0.6
+    ],
+    "ortho_width": 49
+  },
+  "resolution": [
+    1920,
+    1080
+  ],
+  "previous_modules": 46,
+  "original_tree_count": 18,
+  "leaf_card_count": 8820
+}
