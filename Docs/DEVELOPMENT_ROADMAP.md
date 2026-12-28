@@ -1363,3 +1363,11 @@ Map01 편성 화면에서만 보이던 잠긴 난이도의 조건을 계정 프�
 현재 허용 길이인 24자의 한·영 혼용 이름으로 Map01 편성, 격리 저장과 이어하기, 결과 카드 열람을 재현했다. 기존 복귀 카드 제목은 긴 이름에서 두 줄이 되어 제목 영역의 높이를 넘겼다. 경기 통계와 복귀 카드가 공유하는 제목에 14~20pt 자동 맞춤을 적용해 이름과 대원 번호 전체가 제목 영역 안에 표시되도록 했다. 이름 제한, 기본 이름, 저장 형식, 대원 ID와 경기 규칙은 유지했다.
 
 숨김 BelowNormal Play Mode `Map01OperationReturnTests` **3/3**. 1인과 8인 편성에서 대원별 이름과 ID가 저장·이어하기 및 경기 결과에 보존됐다. 8인 편성에서 같은 병과의 두 대원이 같은 혼용 이름을 써도 선택과 복귀 카드가 서로 다른 대원 ID를 가리켰다. 결과와 재로드한 계정 기록에서 제목 전체, 글리프, 한·영 문구(한글 글꼴 사용 가능 시), 960×720/FHD/QHD 카드 경계를 검사했다. 수정 전 제목 영역 초과 2/2 재현, 수정 후 통과. `Game/Logs/TFCORE25B-{Before2,Play}.{xml,log}`에 기록했다. 실제 사용자 화면과 수동 입력은 미검증이다.
+
+## TF-CORE-25C 최신 Windows 내부 QA 후보
+
+`d2e7605`의 게임 코드로 Windows x64 후보를 `Game/Builds/TFCORE25C/TaskForce.exe`에 만들었다. 24B~25B의 선택 대원 층 표시, F 일반 점프 예약, 난이도 해금 안내, 긴 대원 이름 제목 수정이 포함된다. 같은 폴더에 한국어 `README.md`, 일반 `01-Play.cmd`, 로컬 기록 `02-Play-Record.cmd`가 있다. 25C 전용 제품 경로로 설정·프로필·저장을 분리했다. 기존 24A 실행 파일과 제품 식별 파일은 해시가 동일하다. 다시 빌드할 때는 `TaskForce.Rts.Editor.Map01SceneAuthoring.BuildCurrentQaWindows`를 숨김 Unity 배치에서 실행한다.
+
+숨김 BelowNormal Windows Play Mode 2/2. `DuplicateMixedNamesKeepSeparateCardsAfterContinue`와 `ContinueProjectsTheSameWaveNoticeWithoutRevealingTheRescueSiteEarly`로 8인 이름·카드와 1인 이어하기를 실제 메뉴에서 확인했다. Windows x64 빌드와 독립 실행 확인 4/4. 기본 실행에서 기록 파일이 생성되지 않았고, 기록 실행은 NPC 0개인 8인 출격에서 개별·분대 선택, 일시정지, 격리 저장과 읽기, `summary.json`·`trace.csv` 생성을 확인했다. 카메라 설정 및 재실행 두 건에서 설정 복원·초기화, 한·영 메뉴와 960×720/FHD/QHD 경계, 일반 설정 보존을 확인했다. 자동 검증은 실행 파일을 숨김 배치 인자로 직접 실행했다. 로그는 `Game/Logs/TFCORE25C-{Play,Build,DefaultOff,OptIn-8,CameraSetup,CameraReopen}.log`와 `TFCORE25C-Play.xml`에 있다.
+
+실제 F 점프, 실시간 50분 생존·탈출, 수동 화면과 실제 FHD/QHD FPS는 미검증이다. 배치 그래픽 장치는 Null이며 GPU/FPS는 `N/A`다. 20D의 55분 통과는 분리 타이머 검증 결과다.
