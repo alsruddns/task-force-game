@@ -18,6 +18,8 @@ namespace TaskForce.Rts.Editor
         private const string NavMeshPath = Root + "/Data/Map01NavMesh.asset";
         private const string ScenePath = Root + "/Scenes/Map01.unity";
 
+        public static void BuildPerformanceWindows() =>
+            BuildPreview("Builds/TFCORE15A/TaskForce.exe", ScenePath, options: BuildOptions.Development);
         public static void BuildContextHelpWindows() => BuildPreview("Builds/TFCORE14E/TaskForce.exe", ScenePath);
         public static void BuildShortcutsWindows() => BuildPreview("Builds/TFCORE14D/TaskForce.exe", ScenePath);
         public static void BuildPlacementToolsWindows()
@@ -163,11 +165,12 @@ namespace TaskForce.Rts.Editor
 
         public static void BuildWindows() => BuildPreview("Builds/TFMAP01A/TaskForce.exe");
 
-        internal static void BuildPreview(string output, string scenePath = ScenePath, string validationScene = null)
+        internal static void BuildPreview(string output, string scenePath = ScenePath, string validationScene = null,
+            BuildOptions options = BuildOptions.None)
         {
             System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(output));
             var report = BuildPipeline.BuildPlayer(validationScene == null ? new[] { scenePath } :
-                new[] { scenePath, validationScene }, output, BuildTarget.StandaloneWindows64, BuildOptions.None);
+                new[] { scenePath, validationScene }, output, BuildTarget.StandaloneWindows64, options);
             if (report.summary.result != BuildResult.Succeeded)
                 throw new InvalidOperationException("Map01 Windows build did not succeed: " + report.summary.result);
             Debug.Log("Map01 Windows build succeeded: " + output);

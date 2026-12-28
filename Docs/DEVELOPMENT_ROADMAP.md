@@ -947,3 +947,11 @@ GDD v0.86 §2·§10 및 야간 기획의 문맥형 도움말 규칙을 적용했
 - Play Mode `Map01ContextHelpTests|Map01ShortcutTests|Map01EncyclopediaTests` 3/3. 실제 편성에서 출격해 경보 우선·실시간 단축키 갱신·한글 문자열·시간 흐름·미발견 표시·관련 항목 이동과 복귀·입력 지연 차단·성장/부상/구조선 안내를 확인했다.
 - Windows x64 `Game/Builds/TFCORE14E/TaskForce.exe` 빌드 성공. 숨김 BelowNormal, `-batchmode -nographics -noaudio -job-worker-count 2 -tfCore14E -tfFarmSeed 3112`로 8인, `-tfHelpSolo` 추가로 1인을 확인했다. 출격, 도움말 설정, 경보 우선, 바뀐 키 표시, 960×720/FHD/QHD 레이아웃 모델, 도감 마스킹·이동·복귀, 일반 표시 설정 격리까지 두 실행 모두 종료 코드 0. 로그 `Game/Logs/TFCORE14E-Windows-{Solo,Eight}.log`.
 - 수동 키보드·마우스, 실제 화면 렌더와 한글 글립, 실시간 50분 및 대규모 부하는 별도 확인이 필요하다.
+
+## TF-CORE-15A Map01 성능 기록 준비
+
+`-tfPerformance`로 활성화하는 개발용 기록기를 추가했다. 실제 경과와 경기 시계, 메인 스레드 CPU 시간 평균/p95/p99 및 유효 표본, Unity/Mono 메모리와 GC, 활성 대원·NPC·대기 풀, 예정 요청 및 실제 생성 수, 경보·저장·탈출·정산 시각을 CSV와 JSON으로 기록한다. 고정 시드·빌드 ID·격리 저장 폴더·중단 신호의 실행 방법은 [PERFORMANCE.md](PERFORMANCE.md)에 적었다.
+
+- Edit Mode `PerformanceTraceTests` 2/2. 백분위·두 시계·결측 표본·CSV 인용부호·중단 후 부분 기록 보존·기존 파일 보호를 확인했다.
+- Play Mode `Map01PerformanceTests|Map01PlayerSaveTests` 12/12. 실제 편성으로 시작해 가속 시계에서 경보·구조선·정산 기록을 확인했고, 별도 경기 저장/복원 경로를 검증했다.
+- Windows x64 `Game/Builds/TFCORE15A/TaskForce.exe` 빌드 및 저부하 숨김 실행 성공. 1인 편성, 배회 300 예정/8 생성·활성, 실제 3.330초/게임 3.069초, CPU 유효 표본 1,980개. 격리 저장과 부분 기록 종료를 확인했다. GUI·GPU/FPS·실시간 50분·2,500개체 동시 부하는 별도 승인 후 검증한다.

@@ -33,6 +33,7 @@ namespace TaskForce.Rts
         internal static PlayerMatchSaves ForPlayer() =>
             new(Path.Combine(Application.persistentDataPath, "MatchSlots", "Survival"), regular: true);
 
+        internal event Action<Encounter, MatchSaveType> Saved;
         internal int RecoveryMinutes => minutes;
 
         internal void SetRecoveryMinutes(int value)
@@ -59,7 +60,9 @@ namespace TaskForce.Rts
             saved.kind = MapMatchCheckpoint.PlayerKind;
             saved.slotName = name;
             string slot = type == MatchSaveType.Manual ? Guid.NewGuid().ToString("N") : saved.runId;
-            return Store(type).Write(slot, saved);
+            var written = Store(type).Write(slot, saved);
+            if (written == CheckpointStatus.Ok) Saved?.Invoke(encounter, type);
+            return written;
         }
 
         internal CheckpointStatus Read(MatchSaveType type, string id, bool backup, TraitProfile profile,

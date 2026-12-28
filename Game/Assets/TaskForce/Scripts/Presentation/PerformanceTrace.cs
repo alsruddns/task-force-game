@@ -1,0 +1,127 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    internal sealed class PerformanceTrace : IDisposable
+    {
+        private const int FrameCapacity = 1_000_000;
+
+        [Serializable]
+        internal sealed class Summary
+        {
+            public int schemaVersion = 1, seed, logicalProcessors, systemMemoryMiB, width, height, squadSize;
+            public string build, version, unity, os, cpu, graphicsApi, gpu, mode, difficulty, startedUtc, endedUtc, ending;
+            public string cpuMetric = "Unity ProfilerRecorder Main Thread (ns converted to ms)";
+            public string gpuFrameMs = "N/A", fps = "N/A";
+            public double realSeconds, gameStartSeconds, gameEndSeconds;
+            public int observedFrames, cpuSamples, cpuDropped;
+            public double cpuMeanMs, cpuP95Ms, cpuP99Ms;
+            public long allocatedBytes, managedBytes, gcAllocatedSampledBytes;
+            public int gcAllocationSamples, gen0Collections, gen1Collections, gen2Collections;
+            public int activeSquad, activeNpc, pooledNpc, wavePlanned, waveCreated, roamingPlanned, roamingCreated;
+        }
+
+        private readonly List<double> frames = new(8192);
+        private readonly string directory;
+        private readonly StreamWriter csv;
+        private double totalMs;
+        private bool completed;
+        internal Summary Report { get; }
+        internal bool StopRequested => File.Exists(Path.Combine(directory, "stop.request"));
+
+        internal PerformanceTrace(string directory, Summary report)
+        {
+            this.directory = directory;
+            Report = report;
+            Directory.CreateDirectory(directory);
+            csv = new StreamWriter(new FileStream(Path.Combine(directory, "trace.csv"), FileMode.CreateNew, FileAccess.Write, FileShare.Read));
+            try
+            {
+                csv.WriteLine("type,real_seconds,game_seconds,detail,observed_frames,cpu_samples,unity_allocated_bytes,managed_bytes,gc_allocated_sampled_bytes,gc_allocation_samples,gc_gen0,gc_gen1,gc_gen2,active_squad,active_npc,pooled_npc,wave_planned,wave_created,roaming_planned,roaming_created");
+                csv.Flush();
+            }
+            catch
+            {
+                csv.Dispose();
+                throw;
+            }
+        }
+
+        internal void Frame(long cpuNs, long gcBytes)
+        {
+            Report.observedFrames++;
+            if (gcBytes >= 0)
+            {
+                Report.gcAllocatedSampledBytes += gcBytes;
+                Report.gcAllocationSamples++;
+            }
+            if (cpuNs <= 0) return;
+            if (frames.Count == FrameCapacity)
+            {
+                Report.cpuDropped++;
+                return;
+            }
+            double ms = cpuNs / 1_000_000d;
+            totalMs += ms;
+            frames.Add(ms);
+            Report.cpuSamples++;
+        }
+
+        internal void Event(string kind, string detail)
+        {
+            csv.WriteLine(FormattableString.Invariant(
+                $"{kind},{Report.realSeconds:F6},{Report.gameEndSeconds:F6},{CsvField(detail)}{EmptySampleColumns}"));
+        }
+
+        private const string EmptySampleColumns = ",,,,,,,,,,,,,,,,";
+
+        private static string CsvField(string value) => "\"" + (value ?? "").Replace("\"", "\"\"") + "\"";
+
+        internal void Sample()
+        {
+            var r = Report;
+            csv.WriteLine(string.Join(",", new[]
+            {
+                "sample", r.realSeconds.ToString("F6", CultureInfo.InvariantCulture),
+                r.gameEndSeconds.ToString("F6", CultureInfo.InvariantCulture), "",
+                Number(r.observedFrames), Number(r.cpuSamples), Number(r.allocatedBytes), Number(r.managedBytes),
+                Number(r.gcAllocatedSampledBytes), Number(r.gcAllocationSamples), Number(r.gen0Collections),
+                Number(r.gen1Collections), Number(r.gen2Collections), Number(r.activeSquad),
+                Number(r.activeNpc), Number(r.pooledNpc), Number(r.wavePlanned), Number(r.waveCreated),
+                Number(r.roamingPlanned), Number(r.roamingCreated)
+            }));
+            csv.Flush();
+        }
+
+        private static string Number(long value) => value.ToString(CultureInfo.InvariantCulture);
+
+        internal void Finish(string ending)
+        {
+            if (completed) return;
+            Report.ending = ending;
+            Report.endedUtc = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+            if (frames.Count > 0)
+            {
+                frames.Sort();
+                Report.cpuMeanMs = totalMs / frames.Count;
+                Report.cpuP95Ms = Percentile(.95);
+                Report.cpuP99Ms = Percentile(.99);
+            }
+            Event("end", ending);
+            Sample();
+            csv.Dispose();
+            string path = Path.Combine(directory, "summary.json");
+            string temporary = path + ".tmp";
+            File.WriteAllText(temporary, JsonUtility.ToJson(Report, prettyPrint: true));
+            File.Move(temporary, path);
+            completed = true;
+        }
+
+        private double Percentile(double fraction) => frames[(int)Math.Ceiling(frames.Count * fraction) - 1];
+        public void Dispose() => csv.Dispose();
+    }
+}

@@ -60,3 +60,22 @@
 2026-12-21 실행 로그에서 실제 GPU Radeon RX 570 Series, VRAM 4074 MB, 드라이버 31.0.21921.1000 및 Direct3D 11 디바이스 초기화가 확인됐다. 시작 확인만 수행했으며 프레임·메모리 계측은 아직 없다. 로컬 로그는 Game/Logs/bootstrap-windows-build.log 및 Game/Logs/bootstrap-windows-player.log에 있다.
 
 실행 시 커밋, Unity/패키지 버전, 빌드 타입, 장비, 그래픽 API/품질, 테스트 시간, 실제 활성 수, 로그/프로파일 캡처 위치 및 병목을 결과와 함께 기록한다.
+
+## 5. TF-CORE-15A Map01 개발용 성능 기록
+
+Map01 플레이어에 `-tfPerformance`를 넘겨 기록을 켠다. 편성 화면에서 출격한 뒤부터 수집한다. `-tfFarmSeed`는 경기 난수를 고정한다. 빌드 ID를 `-tfPerformanceBuild`, 절대 출력 루트를 `-tfPerformanceOutput`, 새 폴더 이름을 `-tfPerformanceRun`으로 지정한다. 빌드 ID와 폴더 이름에는 영문·숫자·하이픈·밑줄을 최대 64자까지 사용할 수 있다. 실행마다 새 폴더를 사용하며, 경기 저장은 그 폴더 안 `IsolatedSlots`로 격리된다. 일반 계정과 표시 설정을 쓰는 실행은 기존 경로를 따른다.
+
+- `trace.csv`는 초당 약 한 번의 표본과 기상·지역 경보·웨이브 안내/시작·구조선 상태·저장 성공·정산 이벤트의 시각을 담는다. 실제 경과는 단조 시계 기준이고 게임 시간은 Map01 탈출 시계 기준이다. 일시정지 중에도 실제 경과는 늘어난다. 화면과 실시간 경기 입력 없이 가속한 테스트의 경기 시간은 실제 소요 시간으로 해석하지 않는다.
+- `summary.json`은 명시적 중단, 정상 종료 또는 경기 종료 시 작성한다. 실행 중 해당 폴더에 빈 `stop.request`를 만들면 다음 표본에서 기록을 종료한다. 종료 원인과 마지막까지 모은 통계를 저장하며, 수동 경기 자체는 계속할 수 있다. 프로세스가 강제 종료된 경우에는 마지막으로 플러시된 CSV 표본까지 확인할 수 있다.
+- CPU는 Unity ProfilerRecorder의 `Main Thread` 카운터를 ns에서 ms로 변환한다. 평균·p95·p99는 유효 표본에 대해 계산하며 백분위는 순위 올림을 사용한다. 관측 프레임 수와 유효 표본 수를 구분한다. 유효 표본이 0이면 CPU 시간 수치는 미측정이다. 100만 표본을 넘긴 경우 제외 수를 기록한다. GPU 프레임 시간과 FPS는 이 기록에서 `N/A`다.
+- Unity 전체 할당 메모리와 Mono 사용 메모리, 프레임 GC 할당 바이트의 누계와 유효 표본 수, 세대별 수집 횟수의 변화량을 기록한다. 활성 대원·생존 활성 NPC·대기 풀을 구분한다. 웨이브와 배회는 예정 요청 및 실제 생성 누계를 따로 남긴다. 카운터에는 Unity 개발 빌드 및 기록 도구 자체의 비용이 포함될 수 있으므로 같은 빌드와 옵션끼리 비교한다.
+
+별도 Windows x64 개발 빌드는 `TaskForce.Rts.Editor.Map01SceneAuthoring.BuildPerformanceWindows`를 통해 생성한다. 저부하 확인은 숨김 BelowNormal에서 `-batchmode -nographics -noaudio -job-worker-count 2 -tfPerformance -tfPerformanceSmoke -tfFarmSeed 3112 -tfPerformanceBuild TFCORE15A -tfPerformanceOutput <절대-경로> -tfPerformanceRun <새-실행-이름>`으로 실행한다. 자동 스모크는 실제 1인 편성 메뉴를 사용하고, 첫 배회 배치 1회만 허용한 후 격리 저장과 부분 기록 중단을 확인한다. 별도 승인 후 전체 경기 검사에서는 진단 플래그 및 같은 seed를 사용하고, 스모크와 배치 플래그를 빼고 정상 편성·출격으로 진입한다. 화면 조건, 주사율, 품질 설정, 같은 행동 또는 발생 시점을 함께 기록한다.
+
+12A의 웨이브·배회 수량 및 45/50/55분 경계 검증은 가상 시계와 계수 싱크의 결과다. 본 스모크와 합쳐도 50분 실시간 렌더링, 2,500개체 동시 활성 또는 목표 FPS를 검증한 결과는 아니다.
+
+### Windows 저부하 실측
+
+TFCORE15A 개발 빌드 0.1.0, Unity 6000.3.31f1, Windows 11, Ryzen 5 5600, seed 3112, 보통 난이도. 숨김 BelowNormal 및 Null 그래픽 장치. 편성 1명, 배회 300개 예정 중 검증용 한 배치 8개 생성·활성, 대기 풀 0개, 웨이브 0개. 실제 3.330초, 게임 3.069초를 기록했다. 시작 구간을 포함한 유효 메인 스레드 표본 1,980개에서 평균 1.668ms, p95 2.546ms, p99 5.584ms를 측정했다. 종료 시 Unity 할당 176,487,741바이트, Mono 사용 14,704,640바이트, GC 할당 표본 누계 4,229,616바이트였다. 격리 수동 저장 한 번과 `stop_requested` 종료를 확인했고, Windows 실행 종료 코드는 0이었다.
+
+기록은 `Game/Logs/TFCORE15A-Trace/smoke-3112/trace.csv`, `summary.json`, 플레이어 로그는 `Game/Logs/TFCORE15A-Windows.log`에 있다. 실제 GUI, GPU/FPS, 50분 실시간 및 2,500개체 동시 활성은 성능 검증 대기다.
