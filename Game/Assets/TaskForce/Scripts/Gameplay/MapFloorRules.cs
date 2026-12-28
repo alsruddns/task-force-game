@@ -76,10 +76,66 @@ namespace TaskForce.Rts
 
         internal bool TryGeneralJump(SquadUnit unit, Vector3 clicked, double now)
         {
-            if (!HasGeneralJumpLinks || unit == null || unit.HasExtracted || !unit.Navigation.IsReady ||
-                !unit.Navigation.GeneralJumpReady(now) || !unit.TryGetComponent<Combatant>(out var member)) return false;
+            if (unit == null || unit.HasExtracted || !unit.Navigation.IsReady ||
+                !unit.Navigation.GeneralJumpReady(now) || !unit.TryGetComponent<Combatant>(out var member) ||
+                !member.CanReceiveMatchEffects || !member.CanSprintOrJump) return false;
 
             Vector3 from = unit.transform.position;
+            GeneralJumpLanding completion = null;
+            bool sameFloor = TrySameFloorJump(unit.Navigation, from, clicked, out var landing, out int floor);
+            if (!sameFloor && !TryLinkedDrop(member, unit.Navigation, from, clicked, out landing, out floor, out completion))
+                return false;
+            if (!unit.Navigation.Agent.Warp(landing)) return false;
+
+            member.ApplyOrder(Order.Stop, null, replaceSkillOrders: true);
+            unit.SetSightFloor(floor);
+            unit.Navigation.StartGeneralJumpCooldown(now);
+            return completion?.TryComplete() ?? true;
+        }
+
+        private bool TrySameFloorJump(UnitNavigation navigation, Vector3 from, Vector3 clicked,
+            out Vector3 landing, out int floor)
+        {
+            landing = default;
+            floor = 0;
+            if (!InMap(from) || !InMap(clicked) || !GeneralJumpLink.WithinRange(from, clicked) ||
+                // The production NavMesh is baked .25 m above this ground collider.
+                !navigation.TrySpawnPosition(clicked, .3f, out landing) || !InMap(landing) ||
+                (landing - from).sqrMagnitude < .0001f || !GeneralJumpLink.WithinRange(from, landing) ||
+                !TryJumpFloor(from, out floor) || !TryJumpFloor(clicked, out int requestedFloor) ||
+                requestedFloor != floor || !navigation.CanReachDirectly(landing)) return false;
+
+            // Check support along the direct corridor, including the snapped destination.
+            int steps = Mathf.CeilToInt(Vector3.Distance(from, landing) / .5f);
+            for (int step = 1; step <= steps; step++)
+                if (!TryJumpFloor(Vector3.Lerp(from, landing, (float)step / steps), out int along) || along != floor)
+                    return false;
+            return HasJumpClearance(navigation.Agent, from, landing, sameFloor: true);
+        }
+
+        private bool TryJumpFloor(Vector3 point, out int floor)
+        {
+            floor = 0;
+            if (!TrySurface(point, out var hit) || Mathf.Abs(hit.point.y - point.y) > .25f) return false;
+            if (!hit.collider.TryGetComponent<MapFloorSurface>(out var surface))
+            {
+                floor = 1; // Existing Map01 ground is untagged and belongs to floor 1.
+                return true;
+            }
+            if (surface.LogicalFloorTag is not int taggedFloor) return false;
+            floor = taggedFloor;
+            return true;
+        }
+
+        private bool InMap(Vector3 point) => layout.Bounds.Contains(new Vector2(point.x, point.z));
+
+        private bool TryLinkedDrop(Combatant member, UnitNavigation navigation, Vector3 from, Vector3 clicked,
+            out Vector3 landing, out int floor, out GeneralJumpLanding completion)
+        {
+            landing = default;
+            floor = 0;
+            completion = null;
+            if (!HasGeneralJumpLinks || !InMap(from)) return false;
             GeneralJumpLink chosen = null;
             GeneralJumpFallRules.FloorConnection connection = default;
             foreach (var link in generalJumpLinks)
@@ -89,21 +145,17 @@ namespace TaskForce.Rts
                 chosen = link;
                 connection = candidate;
             }
-            if (chosen == null || !layout.Bounds.Contains(new Vector2(from.x, from.z)) ||
-                !unit.Navigation.TrySpawnPosition(chosen.landing.position, .2f, out var landing) ||
-                !layout.Bounds.Contains(new Vector2(landing.x, landing.z)) || landing.y >= from.y ||
-                !GeneralJumpLink.WithinRange(from, landing) || !GeneralJumpLink.Supports(chosen.landingSurface, landing) ||
-                !HasJumpClearance(unit.Navigation.Agent, from, landing) ||
-                !GeneralJumpLanding.TryPrepare(member, connection, out var completion) ||
-                !unit.Navigation.Agent.Warp(landing)) return false;
+            if (chosen == null || !navigation.TrySpawnPosition(chosen.landing.position, .2f, out landing) ||
+                !InMap(landing) || landing.y >= from.y || !GeneralJumpLink.WithinRange(from, landing) ||
+                !GeneralJumpLink.Supports(chosen.landingSurface, landing) ||
+                !HasJumpClearance(navigation.Agent, from, landing) ||
+                !GeneralJumpLanding.TryPrepare(member, connection, out completion)) return false;
 
-            member.ApplyOrder(Order.Stop, null, replaceSkillOrders: true);
-            unit.SetSightFloor(connection.LandingFloor.Value);
-            unit.Navigation.StartGeneralJumpCooldown(now);
-            return completion.TryComplete();
+            floor = connection.LandingFloor.Value;
+            return true;
         }
 
-        private static bool HasJumpClearance(NavMeshAgent agent, Vector3 from, Vector3 landing)
+        private static bool HasJumpClearance(NavMeshAgent agent, Vector3 from, Vector3 landing, bool sameFloor = false)
         {
             int mask = LayerMask.GetMask("Ground", "Obstacle", "Unit");
             float radius = agent.radius;
@@ -111,8 +163,11 @@ namespace TaskForce.Rts
             Vector3 bottom = Vector3.up * (radius + offset);
             Vector3 top = Vector3.up * (Mathf.Max(radius, agent.height - radius) + offset);
             Vector3 aboveLanding = new(landing.x, from.y, landing.z);
-            return !Blocked(from, aboveLanding) && !Blocked(aboveLanding, landing) &&
-                !Physics.CheckCapsule(landing + bottom, landing + top, radius, mask, QueryTriggerInteraction.Ignore);
+            bool blocked = sameFloor ? Blocked(from, landing) : Blocked(from, aboveLanding) || Blocked(aboveLanding, landing);
+            if (blocked) return false;
+            foreach (var collider in Physics.OverlapCapsule(landing + bottom, landing + top, radius, mask, QueryTriggerInteraction.Ignore))
+                if (!collider.transform.IsChildOf(agent.transform)) return false;
+            return true;
 
             bool Blocked(Vector3 start, Vector3 end)
             {

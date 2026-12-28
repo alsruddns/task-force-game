@@ -162,7 +162,7 @@ namespace TaskForce.Rts.Tests
                 yield return Tap(keyboard, Key.F);
                 Assert.That(input.PreparingJump, Is.True);
                 Assert.That(GameObject.Find("Status").GetComponent<Text>().text,
-                    Is.EqualTo(UiText.Get("JumpPreparationUnavailable")));
+                    Is.EqualTo(UiText.Get(members == 1 ? "JumpPreparation" : "JumpPreparationUnavailable")));
                 yield return Tap(keyboard, Key.Escape);
                 Assert.That(input.PreparingJump, Is.False);
                 Assert.That(Time.timeScale, Is.GreaterThan(0));

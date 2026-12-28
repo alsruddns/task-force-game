@@ -17,12 +17,18 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01GeneralJumpLinkTests
     {
         [UnityTest]
-        public IEnumerator LinkedOneFloorDropPreservesCooldownAcrossContinue() => VerifyLinkedDrop(2, resume: true);
+        public IEnumerator LinkedOneFloorDropPreservesCooldownAcrossContinue() => VerifyJump(2, sameFloor: false, resume: true);
 
         [UnityTest]
-        public IEnumerator LinkedTwoFloorDropAppliesDirectHpThroughTheInputPath() => VerifyLinkedDrop(3, resume: false);
+        public IEnumerator LinkedTwoFloorDropAppliesDirectHpThroughTheInputPath() => VerifyJump(3, sameFloor: false, resume: false);
 
-        private static IEnumerator VerifyLinkedDrop(int floor, bool resume)
+        [UnityTest]
+        public IEnumerator Map01GroundAllowsSameFloorJumpWithoutAnAuthoredLink() => VerifyJump(1, sameFloor: true, resume: true);
+
+        [UnityTest]
+        public IEnumerator TaggedSecondFloorAllowsSameFloorJumpWithoutAnAuthoredLink() => VerifyJump(2, sameFloor: true, resume: false);
+
+        private static IEnumerator VerifyJump(int floor, bool sameFloor, bool resume)
         {
             var behavior = InputSystem.settings.backgroundBehavior;
             var editorBehavior = InputSystem.settings.editorInputBehaviorInPlayMode;
@@ -54,31 +60,49 @@ namespace TaskForce.Rts.Tests
                 var floors = command.ActiveEncounter.PlacementFloors;
                 var camera = command.GetComponent<RtsInputController>().CameraController;
                 camera.FocusMapPoint(unit.transform.position);
-                Vector3 landing = unit.transform.position;
-                // Use the same clear test corridor for both logical drops.
-                Vector3 departure = landing - camera.ViewCamera.transform.right * 7 + Vector3.up * 3;
-                fixture = new GameObject("Jump link test geometry");
-                var upper = Surface(fixture.transform, departure, floor, new Vector3(5, 1, 5));
-                var lower = Surface(fixture.transform, landing + Vector3.up * .025f, 1, new Vector3(3, .02f, 3));
-                var link = fixture.AddComponent<GeneralJumpLink>();
-                link.departureSurface = upper;
-                link.landingSurface = lower;
-                link.departure = Endpoint(fixture.transform, departure);
-                link.landing = Endpoint(fixture.transform, landing + Vector3.up * .025f);
-                Physics.SyncTransforms();
-
-                var upperBox = upper.GetComponent<BoxCollider>();
-                var source = new NavMeshBuildSource
+                Vector3 ground = unit.transform.position;
+                Vector3 sideways = camera.ViewCamera.transform.right;
+                Vector3 landing = ground + (sameFloor && floor == 2 ? Vector3.up * 3 : Vector3.zero);
+                Vector3 departure = ground - sideways * 7 + (floor > 1 ? Vector3.up * 3 : Vector3.zero);
+                if (sameFloor && floor == 1)
                 {
-                    shape = NavMeshBuildSourceShape.Box,
-                    size = upperBox.size,
-                    transform = upper.transform.localToWorldMatrix
-                };
-                data = NavMeshBuilder.BuildNavMeshData(NavMesh.GetSettingsByID(unit.Navigation.Agent.agentTypeID),
-                    new List<NavMeshBuildSource> { source }, new Bounds(departure, new Vector3(12, 8, 12)),
-                    Vector3.zero, Quaternion.identity);
-                Assert.That(data, Is.Not.Null);
-                nav = NavMesh.AddNavMeshData(data);
+                    var layout = Resources.FindObjectsOfTypeAll<Map01Layout>()[0];
+                    Vector3 direction = (layout.timingEnd - layout.timingStart).normalized;
+                    Assert.That(Map01Probe.TryCalibrationGround(unit.Navigation, layout.timingStart, out departure), Is.True);
+                    Assert.That(Map01Probe.TryCalibrationGround(unit.Navigation, layout.timingStart + direction * 5,
+                        out landing), Is.True);
+                    camera.FocusMapPoint(landing);
+                    camera.ViewCamera.transform.SetPositionAndRotation(landing + Vector3.up * 120, Quaternion.Euler(90, 0, 0));
+                }
+                fixture = new GameObject("Jump test geometry");
+                GeneralJumpLink link = null;
+                Vector3 clicked = landing;
+                if (floor > 1)
+                {
+                    Vector3 top = sameFloor ? (departure + landing) * .5f : departure;
+                    var upper = Surface(fixture.transform, top, floor, sameFloor ? new Vector3(14, 1, 14) : new Vector3(5, 1, 5));
+                    if (!sameFloor)
+                    {
+                        clicked += Vector3.up * .025f;
+                        link = fixture.AddComponent<GeneralJumpLink>();
+                        link.departureSurface = upper;
+                        link.landingSurface = Surface(fixture.transform, clicked, 1, new Vector3(3, .02f, 3));
+                        link.departure = Endpoint(fixture.transform, departure);
+                        link.landing = Endpoint(fixture.transform, clicked);
+                    }
+                    var source = new NavMeshBuildSource
+                    {
+                        shape = NavMeshBuildSourceShape.Box,
+                        size = upper.GetComponent<BoxCollider>().size,
+                        transform = upper.transform.localToWorldMatrix
+                    };
+                    data = NavMeshBuilder.BuildNavMeshData(NavMesh.GetSettingsByID(unit.Navigation.Agent.agentTypeID),
+                        new List<NavMeshBuildSource> { source }, new Bounds(top, new Vector3(20, 8, 20)),
+                        Vector3.zero, Quaternion.identity);
+                    Assert.That(data, Is.Not.Null);
+                    nav = NavMesh.AddNavMeshData(data);
+                }
+                Physics.SyncTransforms();
                 Assert.That(unit.Navigation.TrySpawnPosition(departure, .2f, out var takeoff), Is.True);
                 Assert.That(unit.Navigation.Agent.Warp(takeoff), Is.True);
                 command.GetComponent<UnitSelection>().SelectSingle(unit, false);
@@ -86,7 +110,7 @@ namespace TaskForce.Rts.Tests
                 keyboard = InputSystem.AddDevice<Keyboard>();
                 mouse = InputSystem.AddDevice<Mouse>();
                 mouse.MakeCurrent();
-                Vector2 cursor = camera.ViewCamera.WorldToScreenPoint(link.landing.position);
+                Vector2 cursor = camera.ViewCamera.WorldToScreenPoint(clicked);
                 InputSystem.QueueStateEvent(mouse, new MouseState { position = cursor });
                 yield return null;
                 var input = command.GetComponent<RtsInputController>();
@@ -94,12 +118,14 @@ namespace TaskForce.Rts.Tests
                 double hp = actor.CurrentHealth;
                 double shield = actor.Shield;
                 float stamina = unit.Navigation.CheckpointStamina;
-                yield return F();
-                yield return MouseClick(MouseButton.Left);
-                Assert.That(unit.transform.position.y, Is.EqualTo(takeoff.y).Within(.2), "No authored connection.");
-
-                floors.generalJumpLinks = new[] { link };
-                Assert.That(link.TryGetConnection(out _), Is.True);
+                if (!sameFloor)
+                {
+                    yield return F();
+                    yield return MouseClick(MouseButton.Left);
+                    Assert.That(unit.transform.position.y, Is.EqualTo(takeoff.y).Within(.2), "No authored connection.");
+                    floors.generalJumpLinks = new[] { link };
+                    Assert.That(link.TryGetConnection(out _), Is.True);
+                }
                 Assert.That(GeneralJumpLink.WithinRange(Vector3.zero, Vector3.right * 9), Is.True);
                 Assert.That(GeneralJumpLink.WithinRange(Vector3.zero, Vector3.right * 9.01f), Is.False);
                 Assert.That(floors.TryGeneralJump(unit, landing + Vector3.right * 9, Time.timeAsDouble), Is.False);
@@ -108,24 +134,35 @@ namespace TaskForce.Rts.Tests
                 obstruction.transform.position = (departure + new Vector3(landing.x, departure.y, landing.z)) * .5f + Vector3.up;
                 obstruction.AddComponent<BoxCollider>().size = new Vector3(2, 2, 2);
                 Physics.SyncTransforms();
-                Assert.That(floors.TryGeneralJump(unit, link.landing.position, Time.timeAsDouble), Is.False);
+                yield return F();
+                yield return MouseClick(MouseButton.Left);
+                Assert.That(Vector3.Distance(unit.transform.position, takeoff), Is.LessThan(.2f), "Blocked corridor.");
+                Assert.That(unit.Navigation.GeneralJumpReady(Time.timeAsDouble), Is.True);
                 Object.DestroyImmediate(obstruction);
                 Physics.SyncTransforms();
-                link.departureSurface = lower;
-                link.landingSurface = upper;
-                Assert.That(link.TryGetConnection(out _), Is.False);
-                link.departureSurface = upper;
-                link.landingSurface = lower;
+                if (link != null)
+                {
+                    (link.departureSurface, link.landingSurface) = (link.landingSurface, link.departureSurface);
+                    Assert.That(link.TryGetConnection(out _), Is.False);
+                    (link.departureSurface, link.landingSurface) = (link.landingSurface, link.departureSurface);
+                }
+                else if (floor == 2)
+                {
+                    Assert.That(unit.Navigation.Agent.Warp(ground), Is.True);
+                    Assert.That(floors.TryGeneralJump(unit, landing, Time.timeAsDouble), Is.False, "Untagged ground cannot jump up to floor 2.");
+                    Assert.That(unit.Navigation.Agent.Warp(takeoff), Is.True);
+                }
 
                 yield return F();
                 yield return MouseClick(MouseButton.Right);
                 Assert.That(input.PreparingJump, Is.False);
-                Assert.That(unit.transform.position.y, Is.EqualTo(takeoff.y).Within(.2), "Right click cancels.");
+                Assert.That(Vector3.Distance(unit.transform.position, takeoff), Is.LessThan(.2f), "Right click cancels.");
                 yield return F();
                 yield return MouseClick(MouseButton.Left);
                 Assert.That(input.PreparingJump, Is.False);
                 Assert.That(Vector3.Distance(unit.transform.position, landing), Is.LessThan(.2f));
-                Assert.That(actor.CurrentHealth, Is.EqualTo(hp - (floor == 3 ? 100 : 0)).Within(.5));
+                Assert.That(actor.CurrentHealth, Is.EqualTo(hp - (!sameFloor && floor == 3 ? 100 : 0)).Within(.5));
+                if (sameFloor) Assert.That(actor.HasInjury(Injury.LegFracture), Is.False);
                 Assert.That(actor.Shield, Is.EqualTo(shield));
                 Assert.That(unit.Navigation.CheckpointStamina, Is.EqualTo(stamina));
                 Assert.That(unit.Navigation.GeneralJumpRemaining(Time.timeAsDouble), Is.InRange(2.3, 2.5));
@@ -134,7 +171,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(unit.Navigation.Agent.Warp(takeoff), Is.True);
                 yield return F();
                 yield return MouseClick(MouseButton.Left);
-                Assert.That(unit.transform.position.y, Is.EqualTo(takeoff.y).Within(.2), "Cooldown rejects another linked drop.");
+                Assert.That(Vector3.Distance(unit.transform.position, takeoff), Is.LessThan(.2f), "Cooldown rejects another jump.");
                 Assert.That(unit.Navigation.Agent.Warp(landing), Is.True);
                 string run = command.ActiveEncounter.RunId;
                 Click("Pause Match");
