@@ -787,3 +787,13 @@ GDD v0.86 §1.2·§10.2·§10.3. Map01 생존에서 세계 시각 5~35분 사이
 - Play Mode `Map01PlayerSaveTests.SideObjectivesUseWorldContactAndPersistThroughContinue|Map01SettlementTests|Map01ResumeTests` 8개 통과. 8인 임무 검증은 이어하기에서 수동 저장 탭을 명시하도록 보완해 다시 실행했다. 월드 구출 표식과 HUD 자료 회수, 350 XP, 이어하기 후 완료 보존, 종료 후 공격력 보너스 종료를 확인했다.
 - Windows x64 `Game/Builds/TFCORE11A/TaskForce.exe`. `-batchmode -nographics -tfCore11A -tfFarmSeed 3112`, 1인 확인에는 `-tfObjectiveSolo` 추가. 실제 편성 UI로 1인·8인 출격, 두 임무, 저장 상태에 포함된 완료 ID 및 결과 HUD를 검증했다. 보통 전원 탈출 정산은 1인 280 XP, 8인 350 XP이며 두 실행 모두 종료 코드 0이다. 로그 `Game/Logs/TFCORE11A-Windows-{Solo,Eight}.log`. 임무 시각은 검증 중 전진시켰다. 실제 전체 경기 시간, 화면, 수동 입력은 미검증이다.
 - 빌드와 자동 검증을 모두 숨김 배치 모드로 실행했다. 사용자 게임과 활성 창은 건드리지 않았다.
+## TF-CORE-11B Map01 표시 옵션 및 HD·FHD·QHD
+
+GDD v0.86 §1.2·§1.3, AGENTS.md v29. 출격 전 **표시 설정**, 전장 **≡ 메뉴 → 표시 설정**에서 분대 카드, 전장 이름·HP바·레벨·진영 식별·중상 타이머, 배치 범위, 카메라 조작 안내, 기상 통신, 미니맵 임무·기상·분대 표식을 개별 전환한다. 색각 보조는 파랑·호박색과 원·마름모를 함께 사용한다. 이름과 레벨 표식은 화면 중첩을 줄이기 위해 기본 OFF다. UI 80~120%는 작은 창에서 패널이 넘치지 않도록 적용 배율을 제한한다. 표시 옵션은 기존 분대 카드 설정을 이어받고 세이브·프로필과 별도로 보관한다.
+
+게임 창에서 1280×720, 1920×1080, 2560×1440, 현재 해상도 및 창·테두리 없는 전체화면을 선택한 뒤 **적용**을 누른다. 일반 Windows 플레이어에서만 Unity 화면 변경 API를 호출한다. 표시 메뉴가 열린 동안 게임을 멈추고 월드 명령을 차단한다. ESC는 표시 설정에서 일시정지 메뉴로, 다시 누르면 게임으로 돌아간다. 미니맵 필터와 표식 토글은 화면에만 영향을 준다.
+
+- Edit Mode `GameDisplayOptionTests|SquadFormationTests|AutoGrowthTests|MatchCheckpointStoreTests` 23/23. 새 옵션 검증 5개와 편성·성장·저장 회귀 18개.
+- Play Mode `Map01DisplayOptionsTests|Map01DifficultyTests|Map01AutoGrowthTests|Map01PlayerSaveTests.PauseSavesAndReturnsToFormationThenRestoresTheSameRun` 5/5. 실제 편성 메뉴, 8인 출격·카드, 모달 입력 차단·재개, 난이도·성장·저장과 이어하기 확인.
+- Windows x64 `Game/Builds/TFCORE11B/TaskForce.exe`. `-batchmode -nographics -tfCore11B -tfFarmSeed 3112`로 8인, `-tfDisplaySolo` 추가로 1인. 실제 UI 버튼 경로와 960×720·FHD·QHD 가상 뷰포트의 설정 패널 경계, 게임 내 출력 크기 선택, 기존 화면 크기 유지와 모달 차단을 확인. 두 실행 종료 코드 0. 로그 `Game/Logs/TFCORE11B-Windows-{Solo,Eight}.log`.
+- 모든 실행은 숨김·비그래픽 모드를 사용했다. 실제 화면 모드 전환, 글립·텍스트 잘림과 렌더링, 카메라·마우스 실입력 및 FHD 60FPS 실측은 미검증이다. 피해 숫자, 진동·번쩍임 강도, 별도 이탈 강조 및 그래픽·오디오 품질 옵션은 후속 표시 작업 범위다.

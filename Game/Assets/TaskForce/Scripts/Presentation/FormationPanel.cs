@@ -65,13 +65,15 @@ namespace TaskForce.Rts
             int additionalRoleHeight = (Mathf.CeilToInt((float)settings.roles.Length / roleColumns) - 1) * roleRowHeight;
             int memberRow = command.HasMapSettlement ? 32 : 38;
             float height = (growthEnabled ? 305 : 266) + settings.maxSquadSize * memberRow + additionalRoleHeight;
+            if (command.HasMapSettlement)
+                formationScaling = new DisplayCanvasScale(scaler, new Vector2(604, height + 16));
             var card = Element<Image>(overlay.transform, "Formation", new Vector2(580, height), Vector2.zero);
             card.rectTransform.anchorMin = card.rectTransform.anchorMax = new Vector2(.5f, .5f);
             card.rectTransform.pivot = new Vector2(.5f, .5f);
             card.color = new Color(.065f, .10f, .12f);
 
             var body = card.transform;
-            title = Label(body, "", 24, 24, 390, 38, 27);
+            title = Label(body, "", 24, 24, command.HasMapSettlement ? 342 : 390, 38, 27);
             capacity = Label(body, "", 24, 63, 520, 22, 15);
             language = ActionButton(body, "Formation Language Button", 426, 26, 130, () =>
             {

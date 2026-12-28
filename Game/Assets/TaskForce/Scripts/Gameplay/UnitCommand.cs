@@ -55,6 +55,8 @@ namespace TaskForce.Rts
             }
         }
 
+        internal GameDisplayOptions Display { get; set; } = new();
+
         internal MapFloorRules FloorRules { get; private set; }
 
         internal PlayerMatchSaves PlayerSaves { get; private set; }
@@ -62,19 +64,25 @@ namespace TaskForce.Rts
 
         private void Awake()
         {
-            if (HasMapSettlement && TraitProfile.RegularProfileAllowed) PlayerSaves = PlayerMatchSaves.ForPlayer();
+            if (HasMapSettlement)
+            {
+                bool regular = TraitProfile.RegularProfileAllowed && !Application.isBatchMode;
+                Display = GameDisplayOptions.Open(GameDisplayOptions.PreferenceKey, regular, migrateRoster: regular);
+                if (regular) PlayerSaves = PlayerMatchSaves.ForPlayer();
+            }
             settings.MovementSettings.Validate();
             FloorRules = GetComponent<MapFloorRules>();
         }
 
         public string TeamName { get; private set; }
-        public bool AcceptsWorldInput => encounterStarted && Time.frameCount > deploymentFrame &&
+        public bool AcceptsWorldInput => encounterStarted && Time.timeScale > 0 && Time.frameCount > deploymentFrame &&
             ActiveEncounter?.WaveDemo?.Status.Phase != WavePhase.Cleared && ActiveEncounter?.MatchEnded != true;
         private bool encounterStarted;
         private int deploymentFrame;
 
         private void Start()
         {
+            Display.ApplyWindow();
             if (!Application.isEditor && (IsMapPreview ? Map01Probe.Requested :
                 Array.IndexOf(Environment.GetCommandLineArgs(), "-tfBench") >= 0))
             {

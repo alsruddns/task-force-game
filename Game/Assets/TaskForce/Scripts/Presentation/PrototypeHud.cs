@@ -68,10 +68,14 @@ namespace TaskForce.Rts
         private (bool Korean, WeatherKind Kind, int Level, string Region, int Remaining)? shownWeather;
         private (bool Korean, bool Night, int Current, int Remaining)? shownWorldTime;
 
+        private DisplayCanvasScale hudScaling;
+
         private void Awake()
         {
             objectivePanel = (RectTransform)selectedText.transform.parent;
             var canvas = objectivePanel.parent;
+            if (command.HasMapSettlement && canvas.TryGetComponent<CanvasScaler>(out var scaler))
+                hudScaling = new DisplayCanvasScale(scaler, new Vector2(1280, 720));
             var tools = CreatePanel("Camera and Training Tools", canvas, Vector2.one, new Vector2(-16, -16), new Vector2(330, 108));
             survivalTitle = objectivePanel.Find("Title").GetComponent<Text>();
             survivalTitle.color = selectedText.color;
@@ -546,6 +550,12 @@ namespace TaskForce.Rts
         private void RefreshInjuryTimers()
         {
             if (injuryPanel == null) return;
+            if (!command.Display.Shows(HudDisplay.Injuries))
+            {
+                injuryPanel.gameObject.SetActive(false);
+                injuryStamp = -1;
+                return;
+            }
             int stamp = Mathf.FloorToInt(Time.time * 4);
             if (stamp == injuryStamp) return;
             injuryStamp = stamp;
@@ -610,6 +620,8 @@ namespace TaskForce.Rts
 
         private void LateUpdate()
         {
+            hudScaling?.Refresh(command.Display.Scale);
+            controlsLabel.gameObject.SetActive(command.Display.Shows(HudDisplay.CameraHelp));
             RefreshWorldTime();
             RefreshWeatherStatus();
             RefreshSurvivalWaves();

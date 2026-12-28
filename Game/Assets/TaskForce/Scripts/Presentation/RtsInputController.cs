@@ -55,7 +55,7 @@ namespace TaskForce.Rts
         private void OnGUI()
         {
             var rules = command.ActiveEncounter?.PlacementFloors;
-            if (rules == null || Event.current.type != EventType.Repaint || !AimingInstallation || pointer == null ||
+            if (rules == null || !command.Display.Shows(HudDisplay.Placement) || Event.current.type != EventType.Repaint || !AimingInstallation || pointer == null ||
                 !TryPickGround(pointer.ReadValue<Vector2>(), out var point)) return;
             var unit = skillSource ?? itemSource;
             if (unit == null) return;

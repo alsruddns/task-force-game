@@ -30,7 +30,7 @@ namespace TaskForce.Rts
         {
             if (weatherRadioPanel == null) return;
             var message = command.ActiveEncounter?.Weather?.Radio ?? default;
-            bool visible = message.Kind != WeatherCycle.RadioMessageKind.None;
+            bool visible = command.Display.Shows(HudDisplay.Radio) && message.Kind != WeatherCycle.RadioMessageKind.None;
             if (weatherRadioPanel.gameObject.activeSelf != visible)
             {
                 weatherRadioPanel.gameObject.SetActive(visible);

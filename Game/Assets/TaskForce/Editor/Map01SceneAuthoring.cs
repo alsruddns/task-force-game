@@ -18,6 +18,8 @@ namespace TaskForce.Rts.Editor
         private const string NavMeshPath = Root + "/Data/Map01NavMesh.asset";
         private const string ScenePath = Root + "/Scenes/Map01.unity";
 
+        public static void BuildDisplayOptionsWindows() => BuildPreview("Builds/TFCORE11B/TaskForce.exe", ScenePath);
+
         public static void BuildSideObjectivesWindows() => BuildPreview("Builds/TFCORE11A/TaskForce.exe", ScenePath);
 
         public static void BuildAutoMedicineWindows() => BuildPreview("Builds/TFCORE10D/TaskForce.exe", ScenePath);

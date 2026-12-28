@@ -76,7 +76,7 @@ namespace TaskForce.Rts
             bool preparing = warning.RegionId != null;
             var shown = preparing ? warning : weather.Active;
             bool found = runtime.TryBounds(shown.RegionId, out var bounds);
-            bool visible = WeatherCycle.IsRegional(shown.Kind) && found;
+            bool visible = command.Display.Shows(HudDisplay.MapWeather) && WeatherCycle.IsRegional(shown.Kind) && found;
             if (sideObjectivePanel == null) disasterMap.gameObject.SetActive(visible);
             if (!visible)
             {
@@ -96,7 +96,7 @@ namespace TaskForce.Rts
             }
 
             var member = command.ActiveSkillUnit;
-            mapSquad.gameObject.SetActive(member != null);
+            mapSquad.gameObject.SetActive(member != null && command.Display.Shows(HudDisplay.MapSquad));
             if (member != null)
             {
                 var position = member.transform.position;

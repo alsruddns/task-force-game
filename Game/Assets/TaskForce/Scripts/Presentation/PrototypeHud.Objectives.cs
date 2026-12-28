@@ -60,7 +60,7 @@ namespace TaskForce.Rts
                 any |= active;
                 objectiveButtons[index].gameObject.SetActive(active);
                 bool visible = active && encounter.ObjectiveVisible(site);
-                objectiveMarkers[index].gameObject.SetActive(visible);
+                objectiveMarkers[index].gameObject.SetActive(visible && command.Display.Shows(HudDisplay.MapObjectives));
                 if (visible) SetMapMarker(objectiveMarkers[index], MapCoordinates(map.MapBounds, MapRoute.Flat(site.Point)), 8);
                 if (!active) continue;
 
@@ -76,7 +76,7 @@ namespace TaskForce.Rts
             if (!any) return;
             if (command.ActiveSkillUnit is SquadUnit member)
             {
-                mapSquad.gameObject.SetActive(true);
+                mapSquad.gameObject.SetActive(command.Display.Shows(HudDisplay.MapSquad));
                 SetMapMarker(mapSquad, MapCoordinates(map.MapBounds, MapRoute.Flat(member.transform.position)), 5);
             }
         }

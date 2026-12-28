@@ -21,13 +21,15 @@ namespace TaskForce.Rts
         private InputField slotName;
         private CheckpointStatus? saveMessage;
         private static CheckpointStatus? reloadMessage;
-        internal bool SaveMenuOpen => paused || choosingSaves;
+        internal bool SaveMenuOpen => paused || choosingSaves || optionsOpen;
+        private Button formationOptions;
 
         private PlayerMatchSaves Saves => command.PlayerSaves;
 
         private void CreateSaveMenus(Transform formationCard)
         {
             if (!command.HasMapSettlement) return;
+            formationOptions = SaveButton(formationCard, "Formation Display Options", "DisplayMenuIcon", 374, 26, 45, OpenDisplayOptions);
             continueButton = SaveButton(formationCard, "Match Save Browser", "SaveContinue", 294, formationCard.GetComponent<RectTransform>().rect.height - 38, 128, OpenSaveBrowser);
             continueButton.gameObject.SetActive(Saves != null);
 
@@ -41,8 +43,9 @@ namespace TaskForce.Rts
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(960, 640);
             scaler.matchWidthOrHeight = .5f;
+            menuScaling = new DisplayCanvasScale(scaler, new Vector2(704, 524));
 
-            pauseButton = SaveButton(root.transform, "Pause Match", "SavePause", 0, 0, 115, () => TogglePause());
+            pauseButton = SaveButton(root.transform, "Pause Match", "DisplayMenu", 0, 0, 115, () => TogglePause());
             var rect = (RectTransform)pauseButton.transform;
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1, 1);
             rect.anchoredPosition = new Vector2(-15, -15);
@@ -72,10 +75,12 @@ namespace TaskForce.Rts
         private void LateUpdate()
         {
             if (saveBackdrop == null) return;
+            RefreshDisplayScale();
             bool available = Saves != null;
             var encounter = command.ActiveEncounter;
             bool playing = encounter?.IsProductionSurvival == true && !encounter.MatchEnded && available;
-            pauseButton.gameObject.SetActive(playing && !paused);
+            pauseButton.gameObject.SetActive(encounter?.IsProductionSurvival == true &&
+                !encounter.MatchEnded && !SaveMenuOpen);
             continueButton.gameObject.SetActive(available);
             if (!available || encounter == null) return;
             if (encounter.MatchEnded)
@@ -101,7 +106,7 @@ namespace TaskForce.Rts
 
         internal bool TogglePause()
         {
-            if (Saves == null || command.ActiveEncounter?.IsProductionSurvival != true ||
+            if (command.ActiveEncounter?.IsProductionSurvival != true ||
                 command.ActiveEncounter.MatchEnded || saveBackdrop == null) return false;
             if (paused) CloseSaveMenu();
             else
@@ -118,7 +123,8 @@ namespace TaskForce.Rts
         internal bool HandleSaveMenuEscape()
         {
             if (!SaveMenuOpen) return false;
-            CloseSaveMenu();
+            if (optionsOpen) CloseDisplayOptions();
+            else CloseSaveMenu();
             return true;
         }
 
@@ -127,15 +133,17 @@ namespace TaskForce.Rts
             EventSystem.current?.SetSelectedGameObject(null);
             saveBackdrop.SetActive(false);
             if (paused) Time.timeScale = previousScale;
-            paused = choosingSaves = false;
+            paused = choosingSaves = optionsOpen = false;
         }
 
         private void RefreshSaveLanguage()
         {
             if (saveCard == null) return;
-            SetCaption(pauseButton, "SavePause");
+            SetCaption(pauseButton, "DisplayMenu");
+            SetCaption(formationOptions, "DisplayMenuIcon");
             SetCaption(continueButton, "SaveContinue");
-            if (paused) DrawPause();
+            if (optionsOpen) DrawDisplayOptions();
+            else if (paused) DrawPause();
             else if (choosingSaves) DrawSaveBrowser();
         }
 
@@ -155,6 +163,8 @@ namespace TaskForce.Rts
         {
             StartSavePage("SavePaused");
             SaveButton(saveCard, "Resume Match", "SaveResume", 24, 85, 190, CloseSaveMenu);
+            SaveButton(saveCard, "Open Display Options", "DisplayOptions", 348, 85, 270, OpenDisplayOptions);
+            if (Saves == null) return;
             SaveButton(saveCard, "Create Match Save", "SaveManual", 24, 132, 275, () => DrawSaveName(false));
             SaveButton(saveCard, "Save and End Match Session", "SaveAndExit", 24, 179, 275, () => DrawSaveName(true));
             SaveButton(saveCard, "Discard Match", "SaveDiscard", 24, 226, 275, () =>

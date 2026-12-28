@@ -7,26 +7,23 @@ namespace TaskForce.Rts
 {
     public sealed partial class PrototypeHud
     {
-        private const string RosterVisibilityKey = "taskforce.hud.roster-visible";
         private RectTransform rosterPanel, rosterCards;
         private Text rosterToggleText, rosterAllText;
         private Button[] rosterButtons;
         private Text[] rosterNames, rosterStates, rosterGroupLabels;
         private RectTransform[] rosterHealth;
-        private bool showRoster;
 
         private void CreateRosterStrip()
         {
             if (!command.HasMapSettlement) return;
-            showRoster = PlayerPrefs.GetInt(RosterVisibilityKey, 1) != 0;
             rosterPanel = CreatePanel("Squad Roster HUD", squadPanel, new Vector2(.5f, 1),
                 new Vector2(0, 4), new Vector2(520, 78));
             rosterPanel.pivot = new Vector2(.5f, 0);
             var toggle = CreateHudButton(rosterPanel, "Toggle squad roster", 2, out rosterToggleText, 2, 94);
             toggle.onClick.AddListener(() =>
             {
-                showRoster = !showRoster;
-                if (TraitProfile.RegularProfileAllowed) PlayerPrefs.SetInt(RosterVisibilityKey, showRoster ? 1 : 0);
+                command.Display.Toggle(HudDisplay.Roster);
+                RefreshRosterStrip();
                 EventSystem.current?.SetSelectedGameObject(null);
             });
             var all = CreateHudButton(rosterPanel, "Select squad", 2, out rosterAllText, 98, 70);
@@ -98,6 +95,7 @@ namespace TaskForce.Rts
             rosterPanel.gameObject.SetActive(visible);
             if (!visible) return;
 
+            bool showRoster = command.Display.Shows(HudDisplay.Roster);
             rosterToggleText.text = UiText.Get(showRoster ? "RosterHide" : "RosterShow");
             rosterAllText.text = UiText.Get("RosterAll");
             rosterCards.gameObject.SetActive(showRoster);
@@ -116,7 +114,9 @@ namespace TaskForce.Rts
                 var unit = units[index];
                 var actor = unit.GetComponent<Combatant>();
                 button.interactable = unit.isActiveAndEnabled && actor != null && actor.Alive;
-                button.image.color = unit.IsSelected ? new Color(.25f, .54f, .48f) : new Color(.18f, .32f, .34f);
+                button.image.color = unit.IsSelected
+                    ? command.Display.Shows(HudDisplay.Contrast) ? new Color(.16f, .49f, .78f) : new Color(.25f, .54f, .48f)
+                    : new Color(.18f, .32f, .34f);
                 rosterNames[index].text = unit.IsLeader ? "★ " + unit.name : unit.name;
                 string role = unit.DeploymentMember?.RoleLabel ?? "";
                 rosterStates[index].text = unit.HasExtracted ? UiText.Get("RosterExtracted") : actor?.Alive != true

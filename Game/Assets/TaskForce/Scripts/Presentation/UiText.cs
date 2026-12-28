@@ -66,6 +66,37 @@ namespace TaskForce.Rts
             ["RosterDead"] = ("Dead", "사망"),
             ["RosterCritical"] = ("Critical", "중상"),
             ["RosterInfected"] = ("Infected", "감염"),
+            ["DisplayOptions"] = ("Display options", "표시 설정"),
+            ["DisplayMenuIcon"] = ("≡", "≡"),
+            ["DisplayMenu"] = ("≡ Menu", "≡ 메뉴"),
+            ["DisplayToggle"] = ("{0}   {1}", "{0}   {1}"),
+            ["DisplayOn"] = ("ON", "켜짐"),
+            ["DisplayOff"] = ("OFF", "꺼짐"),
+            ["DisplayRoster"] = ("Squad cards", "분대 카드"),
+            ["DisplayNames"] = ("World unit names", "전장 대원 이름"),
+            ["DisplayHealth"] = ("World health bars", "전장 체력 바"),
+            ["DisplayLevels"] = ("World levels", "전장 레벨"),
+            ["DisplayIdentity"] = ("Unit identifiers", "유닛 식별 표식"),
+            ["DisplayInjuries"] = ("Injury labels", "부상 표시"),
+            ["DisplayPlacement"] = ("Placement preview", "설치 미리보기"),
+            ["DisplayCameraHelp"] = ("Camera help", "카메라 조작 안내"),
+            ["DisplayRadio"] = ("Weather radio", "기상 통신"),
+            ["DisplayMapObjectives"] = ("Minimap objectives", "미니맵 임무"),
+            ["DisplayMapWeather"] = ("Minimap weather", "미니맵 기상"),
+            ["DisplayMapSquad"] = ("Minimap squad", "미니맵 분대"),
+            ["DisplayContrast"] = ("Shape and color cues", "모양·색상 구분"),
+            ["DisplayWorldCaption"] = ("{0}", "{0}"),
+            ["DisplayElite"] = ("Mini-boss", "미니 보스"),
+            ["DisplaySmaller"] = ("Smaller", "작게"),
+            ["DisplayLarger"] = ("Larger", "크게"),
+            ["DisplayScale"] = ("UI size {0}%", "UI 크기 {0}%"),
+            ["DisplayResolution"] = ("Resolution: {0}", "해상도: {0}"),
+            ["DisplayWindow"] = ("Mode: {0}", "화면 모드: {0}"),
+            ["DisplayCurrent"] = ("Current", "현재"),
+            ["DisplayWindowed"] = ("Windowed", "창 모드"),
+            ["DisplayBorderless"] = ("Borderless", "테두리 없는 전체화면"),
+            ["DisplayApply"] = ("Apply game display", "게임 화면 적용"),
+            ["DisplayScaleFit"] = ("UI growth is limited to fit the game window.", "UI는 게임 창 안에 들어오는 크기까지 확대할 수 있습니다."),
             ["ObjectiveAlphaRescue"] = ("Alpha Team rescue", "알파팀 구출"),
             ["ObjectiveResearch"] = ("Recover research", "연구 자료 회수"),
             ["ObjectiveFacility"] = ("Facility objective", "시설 목표"),
@@ -626,17 +657,21 @@ namespace TaskForce.Rts
         internal static string ReadLanguage() =>
             PlayerPrefs.GetString(LanguagePreference, EnglishCode) == KoreanCode ? KoreanCode : EnglishCode;
 
-        internal static void SetLanguage(string code)
+        internal static void SetLanguage(string code, bool persist = true)
         {
             string language = code == KoreanCode ? KoreanCode : EnglishCode;
             if (preferredLanguage == language) return;
             preferredLanguage = language;
-            PlayerPrefs.SetString(LanguagePreference, language);
-            PlayerPrefs.Save();
+            if (persist)
+            {
+                PlayerPrefs.SetString(LanguagePreference, language);
+                PlayerPrefs.Save();
+            }
             Changed?.Invoke();
         }
 
-        internal static void ToggleLanguage() => SetLanguage(IsKorean ? EnglishCode : KoreanCode);
+        internal static void ToggleLanguage() => ToggleLanguage(persist: true);
+        internal static void ToggleLanguage(bool persist) => SetLanguage(IsKorean ? EnglishCode : KoreanCode, persist);
 
         internal static string Get(string key, params object[] args) =>
             Format(key, IsKorean, args);

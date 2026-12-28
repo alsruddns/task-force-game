@@ -1,0 +1,148 @@
+using System;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace TaskForce.Rts
+{
+    [Flags]
+    internal enum HudDisplay
+    {
+        Roster = 1 << 0, Names = 1 << 1, Health = 1 << 2, Levels = 1 << 3, Identity = 1 << 4,
+        Injuries = 1 << 5, Placement = 1 << 6, CameraHelp = 1 << 7, Radio = 1 << 8,
+        MapObjectives = 1 << 9, MapWeather = 1 << 10, MapSquad = 1 << 11, Contrast = 1 << 12
+    }
+
+    internal enum GameResolution { Current, HD, FHD, QHD }
+    internal enum GameWindow { Current, Windowed, Borderless }
+
+    internal sealed class GameDisplayOptions
+    {
+        internal const string PreferenceKey = "taskforce.display-options";
+        internal const string LegacyRosterKey = "taskforce.hud.roster-visible";
+        private const int Version = 1;
+        private const HudDisplay All = (HudDisplay)((1 << 13) - 1);
+
+        [Serializable]
+        private sealed class Settings
+        {
+            public int version, scale;
+            public HudDisplay visible;
+            public GameResolution resolution;
+            public GameWindow window;
+        }
+
+        private Settings settings;
+        private string preference;
+        internal int Scale => settings.scale;
+        internal GameResolution Resolution => settings.resolution;
+        internal GameWindow Window => settings.window;
+        internal bool Shows(HudDisplay layer) => (settings.visible & layer) != 0;
+
+        internal GameDisplayOptions(bool showRoster = true) => settings = new Settings
+        {
+            version = Version, scale = 100,
+            visible = (All & ~(HudDisplay.Contrast | HudDisplay.Names | HudDisplay.Levels)) & (showRoster ? All : ~HudDisplay.Roster)
+        };
+
+        internal static GameDisplayOptions Open(string key, bool persist, bool migrateRoster)
+        {
+            var display = new GameDisplayOptions(!migrateRoster || PlayerPrefs.GetInt(LegacyRosterKey, 1) != 0);
+            if (!persist) return display;
+            if (PlayerPrefs.HasKey(key) && !display.TryRead(PlayerPrefs.GetString(key))) return display;
+            display.preference = key;
+            return display;
+        }
+
+        private bool TryRead(string json)
+        {
+            try
+            {
+                var value = JsonUtility.FromJson<Settings>(json);
+                if (value?.version != Version || value.scale is < 80 or > 120 || (value.visible & ~All) != 0 ||
+                    !Enum.IsDefined(typeof(GameResolution), value.resolution) || !Enum.IsDefined(typeof(GameWindow), value.window))
+                    return false;
+                settings = value;
+                return true;
+            }
+            catch (ArgumentException) { return false; }
+        }
+
+        internal void Toggle(HudDisplay layer)
+        {
+            settings.visible ^= layer & All;
+            Save();
+        }
+
+        internal void ChangeScale(int step)
+        {
+            settings.scale = Mathf.Clamp(settings.scale + step, 80, 120);
+            Save();
+        }
+
+        internal void SetWindow(GameResolution resolution, GameWindow window)
+        {
+            settings.resolution = resolution;
+            settings.window = window;
+            Save();
+            ApplyWindow();
+        }
+
+        private void Save()
+        {
+            if (preference == null) return;
+            PlayerPrefs.SetString(preference, JsonUtility.ToJson(settings));
+            PlayerPrefs.Save();
+        }
+
+        internal static Vector2Int Size(GameResolution resolution) => resolution switch
+        {
+            GameResolution.HD => new Vector2Int(1280, 720),
+            GameResolution.FHD => new Vector2Int(1920, 1080),
+            GameResolution.QHD => new Vector2Int(2560, 1440),
+            _ => Vector2Int.zero
+        };
+
+        internal void ApplyWindow()
+        {
+            if (Application.isBatchMode || Application.platform != RuntimePlatform.WindowsPlayer ||
+                !TraitProfile.RegularProfileAllowed || (Resolution == GameResolution.Current && Window == GameWindow.Current)) return;
+            var size = Size(Resolution);
+            if (size == Vector2Int.zero) size = new Vector2Int(Screen.width, Screen.height);
+            // The borderless mode renders at the selected size without exclusive display-mode changes.
+            var mode = Window == GameWindow.Windowed ||
+                (Window == GameWindow.Current && Screen.fullScreenMode == FullScreenMode.Windowed)
+                ? FullScreenMode.Windowed : FullScreenMode.FullScreenWindow;
+            Screen.SetResolution(size.x, size.y, mode);
+        }
+
+        internal static float CanvasFactor(int percent, Vector2 view, Vector2 reference, float match, Vector2 minimum)
+        {
+            if (view.x <= 1 || view.y <= 1) return percent / 100f;
+            float nativeScale = Mathf.Pow(view.x / reference.x, 1 - match) * Mathf.Pow(view.y / reference.y, match);
+            return Mathf.Min(percent / 100f, Mathf.Min(view.x / minimum.x, view.y / minimum.y) / nativeScale);
+        }
+    }
+
+    internal sealed class DisplayCanvasScale
+    {
+        private readonly CanvasScaler scaler;
+        private readonly Vector2 reference, minimum;
+        private (int Width, int Height, int Scale) last;
+
+        internal DisplayCanvasScale(CanvasScaler scaler, Vector2 minimum)
+        {
+            this.scaler = scaler;
+            reference = scaler.referenceResolution;
+            this.minimum = minimum;
+        }
+
+        internal void Refresh(int scale)
+        {
+            var key = (Screen.width, Screen.height, scale);
+            if (last == key) return;
+            last = key;
+            scaler.referenceResolution = reference / GameDisplayOptions.CanvasFactor(scale,
+                new Vector2(key.Item1, key.Item2), reference, scaler.matchWidthOrHeight, minimum);
+        }
+    }
+}

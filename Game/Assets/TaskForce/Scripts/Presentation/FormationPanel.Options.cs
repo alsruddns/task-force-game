@@ -1,0 +1,104 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace TaskForce.Rts
+{
+    public sealed partial class FormationPanel
+    {
+        private static readonly (HudDisplay Layer, string Key)[] DisplayRows =
+        {
+            (HudDisplay.Roster, "DisplayRoster"), (HudDisplay.Names, "DisplayNames"),
+            (HudDisplay.Health, "DisplayHealth"), (HudDisplay.Levels, "DisplayLevels"),
+            (HudDisplay.Identity, "DisplayIdentity"), (HudDisplay.Injuries, "DisplayInjuries"),
+            (HudDisplay.Placement, "DisplayPlacement"), (HudDisplay.CameraHelp, "DisplayCameraHelp"),
+            (HudDisplay.Radio, "DisplayRadio"), (HudDisplay.MapObjectives, "DisplayMapObjectives"),
+            (HudDisplay.MapWeather, "DisplayMapWeather"), (HudDisplay.MapSquad, "DisplayMapSquad"),
+            (HudDisplay.Contrast, "DisplayContrast")
+        };
+
+        private DisplayCanvasScale formationScaling, menuScaling;
+        private bool optionsOpen;
+        private GameResolution pendingResolution;
+        private GameWindow pendingWindow;
+
+        private void OpenDisplayOptions()
+        {
+            optionsOpen = true;
+            pendingResolution = command.Display.Resolution;
+            pendingWindow = command.Display.Window;
+            DrawDisplayOptions();
+        }
+
+        private void CloseDisplayOptions()
+        {
+            optionsOpen = false;
+            if (paused) DrawPause();
+            else CloseSaveMenu();
+        }
+
+        private void DrawDisplayOptions()
+        {
+            StartSavePage("DisplayOptions");
+            var display = command.Display;
+            for (int index = 0; index < DisplayRows.Length; index++)
+            {
+                var row = DisplayRows[index];
+                float x = 24 + index % 2 * 321;
+                float y = 67 + index / 2 * 33;
+                var button = SaveButton(saveCard, "Display " + row.Layer, row.Key, x, y, 309, () =>
+                {
+                    display.Toggle(row.Layer);
+                    DrawDisplayOptions();
+                });
+                button.GetComponentInChildren<Text>().text = UiText.Get("DisplayToggle",
+                    UiText.Get(row.Key), UiText.Get(display.Shows(row.Layer) ? "DisplayOn" : "DisplayOff"));
+            }
+
+            SaveButton(saveCard, "Smaller UI", "DisplaySmaller", 24, 300, 123, () =>
+            {
+                display.ChangeScale(-10);
+                RefreshDisplayScale();
+                DrawDisplayOptions();
+            }).interactable = display.Scale > 80;
+            Label(saveCard, UiText.Get("DisplayScale", display.Scale), 154, 300, 139, 30, 15).alignment = TextAnchor.MiddleCenter;
+            SaveButton(saveCard, "Larger UI", "DisplayLarger", 298, 300, 120, () =>
+            {
+                display.ChangeScale(10);
+                RefreshDisplayScale();
+                DrawDisplayOptions();
+            }).interactable = display.Scale < 120;
+            var language = SaveButton(saveCard, "Display Language", "SwitchLanguage", 430, 300, 224,
+                () => UiText.ToggleLanguage(persist: TraitProfile.RegularProfileAllowed && !Application.isBatchMode));
+            language.interactable = UiText.KoreanAvailable;
+            language.GetComponentInChildren<Text>().text = UiText.LanguageButtonLabel;
+
+            var resolution = SaveButton(saveCard, "Game Resolution", "DisplayResolution", 24, 356, 230, () =>
+            {
+                pendingResolution = pendingResolution == GameResolution.QHD ? GameResolution.Current : pendingResolution + 1;
+                DrawDisplayOptions();
+            });
+            var size = GameDisplayOptions.Size(pendingResolution);
+            resolution.GetComponentInChildren<Text>().text = UiText.Get("DisplayResolution",
+                size == Vector2Int.zero ? UiText.Get("DisplayCurrent") : $"{size.x} × {size.y}");
+            var window = SaveButton(saveCard, "Game Window Mode", "DisplayWindow", 266, 356, 204, () =>
+            {
+                pendingWindow = pendingWindow == GameWindow.Borderless ? GameWindow.Current : pendingWindow + 1;
+                DrawDisplayOptions();
+            });
+            window.GetComponentInChildren<Text>().text = UiText.Get("DisplayWindow", UiText.Get("Display" + pendingWindow));
+            SaveButton(saveCard, "Apply Game Display", "DisplayApply", 484, 356, 170, () =>
+            {
+                display.SetWindow(pendingResolution, pendingWindow);
+                DrawDisplayOptions();
+            }).interactable = pendingResolution != display.Resolution || pendingWindow != display.Window;
+            Label(saveCard, UiText.Get("DisplayScaleFit"), 24, 396, 630, 36, 14);
+            SaveButton(saveCard, "Back from Display Options", "SaveBack", 24, 448, 182, CloseDisplayOptions);
+        }
+
+        private void RefreshDisplayScale()
+        {
+            formationScaling?.Refresh(command.Display.Scale);
+            menuScaling?.Refresh(command.Display.Scale);
+        }
+    }
+}

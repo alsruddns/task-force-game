@@ -1,0 +1,64 @@
+using System;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace TaskForce.Rts.Tests
+{
+    public sealed class GameDisplayOptionTests
+    {
+        [Test]
+        public void PresetsPersistAndOlderRosterVisibilityCanBeKept()
+        {
+            var legacy = new GameDisplayOptions(showRoster: false);
+            Assert.That(legacy.Shows(HudDisplay.Roster), Is.False);
+            Assert.That(legacy.Shows(HudDisplay.Health), Is.True);
+            string key = "taskforce.qa-display-" + Guid.NewGuid().ToString("N");
+            try
+            {
+                var options = GameDisplayOptions.Open(key, persist: true, migrateRoster: false);
+                options.Toggle(HudDisplay.Roster);
+                options.Toggle(HudDisplay.MapWeather);
+                options.ChangeScale(100);
+                options.SetWindow(GameResolution.QHD, GameWindow.Borderless);
+                var restored = GameDisplayOptions.Open(key, persist: true, migrateRoster: false);
+                Assert.That(restored.Shows(HudDisplay.Roster), Is.False);
+                Assert.That(restored.Shows(HudDisplay.MapWeather), Is.False);
+                Assert.That(restored.Scale, Is.EqualTo(120));
+                Assert.That(restored.Window, Is.EqualTo(GameWindow.Borderless));
+                Assert.That(GameDisplayOptions.Size(restored.Resolution), Is.EqualTo(new Vector2Int(2560, 1440)));
+                Assert.That(GameDisplayOptions.Size(GameResolution.FHD), Is.EqualTo(new Vector2Int(1920, 1080)));
+            }
+            finally { PlayerPrefs.DeleteKey(key); PlayerPrefs.Save(); }
+        }
+
+        [Test]
+        public void UnknownVersionDoesNotOverwriteExistingPreference()
+        {
+            string key = "taskforce.qa-display-" + Guid.NewGuid().ToString("N");
+            try
+            {
+                const string newer = "{\"version\":99}";
+                PlayerPrefs.SetString(key, newer);
+                var options = GameDisplayOptions.Open(key, persist: true, migrateRoster: false);
+                options.ChangeScale(-100);
+                Assert.That(options.Scale, Is.EqualTo(80));
+                Assert.That(PlayerPrefs.GetString(key), Is.EqualTo(newer));
+            }
+            finally { PlayerPrefs.DeleteKey(key); PlayerPrefs.Save(); }
+        }
+
+        [TestCase(960, 720)]
+        [TestCase(1920, 1080)]
+        [TestCase(2560, 1440)]
+        public void UiScalingRespectsMinimumLayout(int width, int height)
+        {
+            var viewport = new Vector2(width, height);
+            var reference = new Vector2(960, 640);
+            var minimum = new Vector2(704, 653);
+            float native = Mathf.Sqrt(viewport.x / reference.x * viewport.y / reference.y);
+            float actual = native * GameDisplayOptions.CanvasFactor(120, viewport, reference, .5f, minimum);
+            Assert.That(actual * minimum.x, Is.LessThanOrEqualTo(width + .01f));
+            Assert.That(actual * minimum.y, Is.LessThanOrEqualTo(height + .01f));
+        }
+    }
+}

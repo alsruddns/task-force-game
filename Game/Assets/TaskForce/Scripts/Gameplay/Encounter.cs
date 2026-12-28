@@ -234,26 +234,47 @@ namespace TaskForce.Rts
             if (view == null) view = Camera.main;
             if (view == null) return;
             var previous = GUI.color;
+            var display = GetComponent<UnitCommand>()?.Display;
+            bool contrast = display?.Shows(HudDisplay.Contrast) == true;
             foreach (var actor in Actors)
             {
                 if (!actor.Alive || (actor.Enemy && !spottedEnemies.Contains(actor))) continue;
                 Vector3 p = view.WorldToScreenPoint(actor.transform.position + Vector3.up * 2.25f);
                 if (p.z <= 0) continue;
-                Rect bar = new(p.x - 16, Screen.height - p.y, 32, 4);
-                GUI.color = Color.black;
-                GUI.DrawTexture(bar, Texture2D.whiteTexture);
-                bar.width *= (float)(actor.CurrentHealth / actor.Maximum);
-                GUI.color = actor.IsMiniBoss ? new Color(1f, .74f, .18f) : actor.Enemy ? Color.red : Color.green;
-                GUI.DrawTexture(bar, Texture2D.whiteTexture);
-                if (actor.Monster is MonsterDefinition monster)
-                    UiText.DrawMarker(new Rect(p.x - 60, Screen.height - p.y - 24, 165, 22),
-                        "MonsterMarker", UiText.Get(monster.LabelKey), monster.Grade);
-                else if (actor.IsMiniBoss)
-                    GUI.Label(new Rect(p.x - 27, Screen.height - p.y - 23, 78, 22), "Mini-boss");
-                if (actor.ActionBlocked)
+                Color marker = contrast ? (actor.Enemy ? new Color(1f, .76f, .25f) : new Color(.35f, .73f, 1f))
+                    : actor.IsMiniBoss ? new Color(1f, .74f, .18f) : actor.Enemy ? Color.red : Color.green;
+                if (display?.Shows(HudDisplay.Health) != false)
+                {
+                    Rect bar = new(p.x - 16, Screen.height - p.y, 32, 4);
+                    GUI.color = Color.black;
+                    GUI.DrawTexture(bar, Texture2D.whiteTexture);
+                    bar.width *= (float)(actor.CurrentHealth / actor.Maximum);
+                    GUI.color = marker;
+                    GUI.DrawTexture(bar, Texture2D.whiteTexture);
+                }
+
+                string caption = "";
+                if (display?.Shows(HudDisplay.Identity) != false)
+                {
+                    if (actor.Monster is MonsterDefinition monster) caption = UiText.Get(monster.LabelKey);
+                    else if (actor.IsMiniBoss) caption = UiText.Get("DisplayElite");
+                    if (contrast) caption = (actor.Enemy ? "◆ " : "● ") + caption;
+                }
+                if (!actor.Enemy && display?.Shows(HudDisplay.Names) == true)
+                    caption += actor.InstallationOwner?.name ?? "";
+                if (display?.Shows(HudDisplay.Levels) == true)
+                {
+                    long level = actor.Enemy ? actor.Monster?.Grade ?? 1 : actor.InstallationOwner?.Progression?.Level ?? 1;
+                    caption += $" Lv {level}";
+                }
+                GUI.color = marker;
+                if (!string.IsNullOrEmpty(caption))
+                    UiText.DrawMarker(new Rect(p.x - 66, Screen.height - p.y - 24, 170, 22), "DisplayWorldCaption", caption);
+                if (actor.ActionBlocked && display?.Shows(HudDisplay.Injuries) != false)
                 {
                     GUI.color = new Color(1f, .68f, .37f);
-                    UiText.DrawMarker(new Rect(p.x - 40, Screen.height - p.y - 23, 144, 22),
+                    int offset = string.IsNullOrEmpty(caption) ? 23 : 43;
+                    UiText.DrawMarker(new Rect(p.x - 40, Screen.height - p.y - offset, 144, 22),
                         "InjuryTimer", UiText.Get("InjuryCritical"), System.Math.Ceiling(actor.InjuryRemaining(Injury.Critical)));
                 }
             }
