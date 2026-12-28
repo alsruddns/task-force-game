@@ -9,6 +9,8 @@ namespace TaskForce.Rts
 {
     internal sealed class Map01PerformanceMonitor : MonoBehaviour
     {
+        private static int activeCaptures;
+        internal static bool ProfilingCaptureActive => activeCaptures > 0;
         private UnitCommand command;
         private Encounter encounter;
         private PlayerMatchSaves saves;
@@ -101,6 +103,7 @@ namespace TaskForce.Rts
                 cameraSceneAtStart = command.Display.CameraScene,
                 sunIntensityAtStart = command.DiagnosticSunIntensity
             });
+            activeCaptures++;
             cpu = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "Main Thread");
             gc = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame");
             SetClocks();
@@ -171,6 +174,7 @@ namespace TaskForce.Rts
             report.gen1Collections = GC.CollectionCount(1) - gc1;
             report.gen2Collections = GC.CollectionCount(2) - gc2;
             encounter.ReadDiagnosticPopulation(out report.activeSquad, out report.activeNpc, out report.pooledNpc);
+            if (write) trace.ObservePopulationSnapshot(report.activeNpc);
             report.wavePlanned = encounter.SurvivalWaves?.Planned.Total ?? 0;
             report.waveCreated = encounter.SurvivalWaves?.Generated.Total ?? 0;
             report.roamingPlanned = encounter.Roaming?.Planned ?? 0;
@@ -274,6 +278,7 @@ namespace TaskForce.Rts
             if (saves != null) saves.Saved -= OnSaved;
             cpu.Dispose();
             gc.Dispose();
+            if (trace != null) activeCaptures--;
             try { trace?.Dispose(); }
             catch (IOException error) { Debug.LogWarning("Map01 performance trace flush: " + error.Message); }
             trace = null;

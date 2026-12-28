@@ -179,6 +179,43 @@ $result = [pscustomobject][ordered]@{
     '기록된 FPS' = Format-Measure $fps
     'FPS 측정 출처' = if ($null -ne $fps) { 'Unity 전경 업데이트의 실제 경과 시간' } else { $notAvailable }
 }
+$populationBands = [ordered]@{
+    '0–500' = 0
+    '501–1000' = 501
+    '1001–2500' = 1001
+    '2501–5000' = 2501
+    '5001–7500' = 5001
+    '>7500' = 7501
+}
+$hasPopulation = $summary.cpuPopulationSource -ceq 'last_active_npc_snapshot' -and
+    $summary.cpuPopulationBands -is [array] -and $summary.cpuPopulationBucketLimitMs -eq 1000
+$result | Add-Member -NotePropertyName '개체 수 분류 기준' -NotePropertyValue $(if ($hasPopulation) {
+    '최근 활성 NPC 스냅샷 · CPU 백분위는 1ms 구간 상한'
+} else { $notAvailable })
+$unclassified = if ($hasPopulation) { Read-Number $summary.cpuPopulationUnclassifiedSamples -Integer }
+$result | Add-Member -NotePropertyName '개체 수 미분류 CPU 표본' -NotePropertyValue (Format-Measure $unclassified)
+foreach ($label in $populationBands.Keys) {
+    $value = $notAvailable
+    if ($hasPopulation) {
+        $rows = @($summary.cpuPopulationBands | Where-Object { (Read-Number $_.min -Integer) -eq $populationBands[$label] })
+        if ($rows.Count -eq 1) {
+            $band = $rows[0]
+            $count = Read-Number $band.samples -Integer
+            if ($null -ne $count) {
+                $percentiles = foreach ($field in 'p50UpperMs', 'p95UpperMs', 'p99UpperMs') {
+                    $ms = Read-Number $band.$field -Positive -Integer
+                    if ($count -eq 0 -or $null -eq $ms -or $ms -gt 1001) { $notAvailable }
+                    elseif ($ms -eq 1001) { '>1000' }
+                    else { Format-Measure $ms }
+                }
+                $age = if ($count -gt 0) { Read-Number $band.maxSnapshotAgeSeconds }
+                $value = '표본 {0} · p50/p95/p99 {1} ms · 최대 스냅샷 나이 {2} s' -f
+                    (Format-Measure $count), ($percentiles -join '/'), (Format-Measure $age)
+            }
+        }
+    }
+    $result | Add-Member -NotePropertyName "활성 NPC $label CPU" -NotePropertyValue $value
+}
 if ($Csv) {
     if ($PSVersionTable.PSVersion.Major -lt 6) { $result | ConvertTo-Csv -NoTypeInformation }
     else { $result | ConvertTo-Csv }

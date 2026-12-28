@@ -1,3 +1,4 @@
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -687,8 +688,11 @@ namespace TaskForce.Rts
                 shortcuts.KeyLabel(ShortcutAction.QueueModifier), shortcuts.KeyLabel(ShortcutAction.WorldCommand));
         }
 
+        private static readonly ProfilerMarker RefreshMarker = new("TaskForce.QA.HudRefresh");
+
         private void LateUpdate()
         {
+            using var measurement = Map01PerformanceMonitor.ProfilingCaptureActive ? RefreshMarker.Auto() : default;
             var shortcuts = command.Display.Shortcuts;
             if (displayedShortcuts != shortcuts || displayedShortcutRevision != shortcuts.Revision)
             {

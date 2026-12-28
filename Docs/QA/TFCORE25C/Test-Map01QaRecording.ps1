@@ -109,7 +109,17 @@ try {
     Assert-Value $report.'전경 프레임 간격 표본 수' 'N/A'
     Assert-Value $report.'GPU 평균 프레임 시간 (ms)' 'N/A'
 
-    'QA summary fixtures passed (9 cases).'
+    $addedFields = ',"cpuPopulationSource":"last_active_npc_snapshot","cpuPopulationBucketLimitMs":1000,"cpuPopulationUnclassifiedSamples":2,"cpuPopulationBands":[{"min":0,"samples":3,"p50UpperMs":2,"p95UpperMs":7,"p99UpperMs":1001,"maxSnapshotAgeSeconds":1.2},{"min":501,"samples":0,"p50UpperMs":0,"p95UpperMs":0,"p99UpperMs":0}]}'
+    $population = New-Run '20261228-200900-test' ($before.Substring(0, $before.Length - 1) + $addedFields)
+    $report = Read-Report $population
+    Assert-Value $report.'개체 수 미분류 CPU 표본' '2'
+    Assert-Value $report.'활성 NPC 0–500 CPU' '표본 3 · p50/p95/p99 2/7/>1000 ms · 최대 스냅샷 나이 1.2 s'
+    Assert-Value $report.'활성 NPC 501–1000 CPU' '표본 0 · p50/p95/p99 N/A/N/A/N/A ms · 최대 스냅샷 나이 N/A s'
+    Assert-Value $report.'활성 NPC >7500 CPU' 'N/A'
+    $report = Read-Report $prior
+    Assert-Value $report.'활성 NPC 0–500 CPU' 'N/A'
+
+    'QA summary fixtures passed (10 cases).'
 }
 finally {
     foreach ($folder in Get-ChildItem -LiteralPath $root -Directory) {

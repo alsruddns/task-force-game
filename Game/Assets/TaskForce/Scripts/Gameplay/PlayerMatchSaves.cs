@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Unity.Profiling;
 using UnityEngine;
 
 namespace TaskForce.Rts
@@ -49,8 +50,11 @@ namespace TaskForce.Rts
         internal static bool ValidName(string name) =>
             !string.IsNullOrWhiteSpace(name) && name.Length <= 36 && !name.Any(char.IsControl);
 
+        private static readonly ProfilerMarker SaveMarker = new("TaskForce.QA.MatchSave");
+
         internal CheckpointStatus Save(Encounter encounter, MatchSaveType type, string name)
         {
+            using var measurement = Map01PerformanceMonitor.ProfilingCaptureActive ? SaveMarker.Auto() : default;
             if (encounter?.IsProductionSurvival != true || !ValidName(name)) return CheckpointStatus.Unavailable;
             if (encounter.MatchEnded) return CheckpointStatus.Ended;
             if (encounter.HasUnrestorableInstallationOrder) return CheckpointStatus.Unsafe;

@@ -58,6 +58,11 @@ namespace TaskForce.Rts.Tests
                 Assert.That(report.gpuTimingSamples, Is.Zero);
                 Assert.That(report.gpuFrameMs, Is.EqualTo("N/A"));
                 Assert.That(report.gpuTimingSource, Is.Null.Or.Empty);
+                Assert.That(report.cpuPopulationSource, Is.EqualTo("last_active_npc_snapshot"));
+                Assert.That(report.cpuPopulationBands[0].samples + report.cpuPopulationUnclassifiedSamples,
+                    Is.EqualTo(report.cpuSamples));
+                Assert.That(report.cpuPopulationBands.Skip(1).All(b => b.samples == 0), Is.True);
+                Assert.That(Map01PerformanceMonitor.ProfilingCaptureActive, Is.False);
                 Assert.That(report.waveCreated, Is.Zero);
                 Assert.That(report.roamingCreated, Is.Zero);
                 Assert.That(profile.MatchHistoryCount, Is.EqualTo(1));

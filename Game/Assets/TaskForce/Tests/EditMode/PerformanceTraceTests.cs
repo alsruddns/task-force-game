@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -52,6 +53,8 @@ namespace TaskForce.Rts.Tests
                 Assert.That(report.gameEndSeconds - report.gameStartSeconds, Is.EqualTo(45.25));
                 Assert.That(report.observedFrames, Is.EqualTo(101));
                 Assert.That(report.cpuSamples, Is.EqualTo(100));
+                Assert.That(report.cpuPopulationUnclassifiedSamples, Is.EqualTo(100));
+                Assert.That(report.cpuPopulationBands.All(b => b.samples == 0 && b.p50UpperMs == 0), Is.True);
                 Assert.That(report.cpuMeanMs, Is.EqualTo(50.5));
                 Assert.That(report.cpuP50Ms, Is.EqualTo(50));
                 Assert.That(report.cpuP95Ms, Is.EqualTo(95));
@@ -126,6 +129,49 @@ namespace TaskForce.Rts.Tests
         {
             Assert.That(Map01PerformanceMonitor.CanSampleForeground(focused, activeMatch, sameResolution,
                 timeScale, captureDelta), Is.EqualTo(allowed));
+        }
+
+        [Test]
+        public void PopulationBandsUseValidCpuSamplesAndBoundedSnapshotAge()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "tf-performance-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var report = new PerformanceTrace.Summary();
+                using var trace = new PerformanceTrace(folder, report);
+                trace.Frame(1_000_000L, -1); // No population snapshot yet.
+                trace.ObservePopulationSnapshot(500);
+                trace.Frame(-1, -1);
+                trace.Frame(250_000L, -1);
+                report.realSeconds = 1.25;
+                trace.Frame(2_100_000L, -1);
+                report.realSeconds = 2;
+                trace.Frame(1_000_000_000L, -1);
+                report.realSeconds = 2.01;
+                trace.Frame(1_000_000L, -1); // Stale population snapshot.
+                trace.ObservePopulationSnapshot(-1);
+                trace.Frame(1_000_000L, -1); // Invalid population snapshot.
+
+                foreach (int population in new[] { 501, 1000, 1001, 2500, 2501, 5000, 5001, 7500, 7501 })
+                {
+                    trace.ObservePopulationSnapshot(population);
+                    trace.Frame(1_000_000_001L, -1); // Fixed histogram overflow.
+                }
+                trace.Finish("stop_requested");
+
+                Assert.That(report.cpuPopulationSource, Is.EqualTo("last_active_npc_snapshot"));
+                Assert.That(report.cpuSamples, Is.EqualTo(15));
+                Assert.That(report.cpuPopulationUnclassifiedSamples, Is.EqualTo(3));
+                var bands = report.cpuPopulationBands;
+                Assert.That(bands.Select(b => b.samples), Is.EqualTo(new[] { 3, 2, 2, 2, 2, 1 }));
+                Assert.That(bands.Select(b => b.aboveLimitSamples), Is.EqualTo(new[] { 0, 2, 2, 2, 2, 1 }));
+                Assert.That(bands[0].p50UpperMs, Is.EqualTo(3));
+                Assert.That(bands[0].p95UpperMs, Is.EqualTo(1000));
+                Assert.That(bands[0].p99UpperMs, Is.EqualTo(1000));
+                Assert.That(bands[0].maxSnapshotAgeSeconds, Is.EqualTo(2));
+                Assert.That(bands[5].p50UpperMs, Is.EqualTo(1001));
+            }
+            finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
         }
 
         [Test]

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using Unity.Profiling;
 using UnityEngine;
 
 namespace TaskForce.Rts
@@ -11,6 +12,19 @@ namespace TaskForce.Rts
         private const int FrameCapacity = 1_000_000;
         internal const string InteractiveFrameSource = "unity_realtime_foreground_intervals";
         internal const string ForegroundGpuSource = "unity_frame_timing_foreground";
+
+        private const int PopulationCpuLimitMs = 1000;
+        private const double PopulationMaxAgeSeconds = 2;
+        private static readonly int[] PopulationUpperBounds = { 500, 1000, 2500, 5000, 7500, int.MaxValue };
+        private static readonly ProfilerMarker CsvMarker = new("TaskForce.QA.TraceCsv");
+
+        [Serializable]
+        internal sealed class PopulationCpuBand
+        {
+            public int min, max, samples, aboveLimitSamples;
+            public int p50UpperMs, p95UpperMs, p99UpperMs;
+            public double maxSnapshotAgeSeconds;
+        }
 
         [Serializable]
         internal sealed class Summary
@@ -31,12 +45,19 @@ namespace TaskForce.Rts
             public int activeSquad, activeNpc, pooledNpc, wavePlanned, waveCreated, roamingPlanned, roamingCreated;
             public int requestedLoad, instantiatedLoad, rendererObjects, agentsOnNavMesh, pathsAccepted;
             public int activeVisualObjects, verifiedRenderedObjects = -1, gpuTimingSamples;
+            public PopulationCpuBand[] cpuPopulationBands;
+            public int cpuPopulationUnclassifiedSamples, cpuPopulationBucketLimitMs;
+            public string cpuPopulationSource;
+            public double cpuPopulationMaxAgeSeconds;
         }
 
         private readonly List<double> frames = new(8192);
         private readonly string directory;
         private readonly StreamWriter csv;
         private double totalMs, gpuTotalMs;
+        private readonly int[,] populationHistogram = new int[PopulationUpperBounds.Length, PopulationCpuLimitMs + 2];
+        private int populationBand = -1;
+        private double populationSnapshotSeconds;
         private double previousInteractiveFrame = double.NaN;
         private ulong lastTimingTimestamp;
         private bool completed;
@@ -47,6 +68,18 @@ namespace TaskForce.Rts
         {
             this.directory = directory;
             Report = report;
+            report.cpuPopulationSource = "last_active_npc_snapshot";
+            report.cpuPopulationMaxAgeSeconds = PopulationMaxAgeSeconds;
+            report.cpuPopulationBucketLimitMs = PopulationCpuLimitMs;
+            report.cpuPopulationBands = new PopulationCpuBand[PopulationUpperBounds.Length];
+            for (int i = 0; i < report.cpuPopulationBands.Length; i++)
+            {
+                report.cpuPopulationBands[i] = new PopulationCpuBand
+                {
+                    min = i == 0 ? 0 : PopulationUpperBounds[i - 1] + 1,
+                    max = PopulationUpperBounds[i] == int.MaxValue ? -1 : PopulationUpperBounds[i]
+                };
+            }
             Directory.CreateDirectory(directory);
             csv = new StreamWriter(new FileStream(Path.Combine(directory, "trace.csv"), FileMode.CreateNew, FileAccess.Write, FileShare.Read));
             try
@@ -79,6 +112,32 @@ namespace TaskForce.Rts
             totalMs += ms;
             frames.Add(ms);
             Report.cpuSamples++;
+            double age = Report.realSeconds - populationSnapshotSeconds;
+            if (populationBand < 0 || !double.IsFinite(age) || age < 0 || age > PopulationMaxAgeSeconds)
+            {
+                Report.cpuPopulationUnclassifiedSamples++;
+                return;
+            }
+            int upperMs = cpuNs > PopulationCpuLimitMs * 1_000_000L
+                ? PopulationCpuLimitMs + 1 : (int)((cpuNs + 999_999L) / 1_000_000L);
+            populationHistogram[populationBand, upperMs]++;
+            var band = Report.cpuPopulationBands[populationBand];
+            band.samples++;
+            if (upperMs > PopulationCpuLimitMs) band.aboveLimitSamples++;
+            band.maxSnapshotAgeSeconds = Math.Max(band.maxSnapshotAgeSeconds, age);
+        }
+
+        internal void ObservePopulationSnapshot(int activeNpc)
+        {
+            populationBand = -1;
+            if (activeNpc < 0 || !double.IsFinite(Report.realSeconds) || Report.realSeconds < 0) return;
+            populationSnapshotSeconds = Report.realSeconds;
+            for (int i = 0; i < PopulationUpperBounds.Length; i++)
+            {
+                if (activeNpc > PopulationUpperBounds[i]) continue;
+                populationBand = i;
+                break;
+            }
         }
 
         internal bool RecordInteractiveFrame(double wallSeconds, bool eligible)
@@ -112,6 +171,7 @@ namespace TaskForce.Rts
 
         internal void Event(string kind, string detail)
         {
+            using var measurement = CsvMarker.Auto();
             csv.WriteLine(FormattableString.Invariant(
                 $"{kind},{Report.realSeconds:F6},{Report.gameEndSeconds:F6},{CsvField(detail)}{EmptySampleColumns}"));
         }
@@ -122,6 +182,7 @@ namespace TaskForce.Rts
 
         internal void Sample()
         {
+            using var measurement = CsvMarker.Auto();
             var r = Report;
             r.peakActiveNpc = Math.Max(r.peakActiveNpc, r.activeNpc);
             csv.WriteLine(string.Join(",", new[]
@@ -169,6 +230,13 @@ namespace TaskForce.Rts
                 Report.cpuP95Ms = Percentile(.95);
                 Report.cpuP99Ms = Percentile(.99);
             }
+            for (int i = 0; i < Report.cpuPopulationBands.Length; i++)
+            {
+                var band = Report.cpuPopulationBands[i];
+                band.p50UpperMs = PopulationPercentile(i, band.samples, .50);
+                band.p95UpperMs = PopulationPercentile(i, band.samples, .95);
+                band.p99UpperMs = PopulationPercentile(i, band.samples, .99);
+            }
             Event("end", ending);
             Sample();
             csv.Dispose();
@@ -180,6 +248,18 @@ namespace TaskForce.Rts
         }
 
         private double Percentile(double fraction) => frames[(int)Math.Ceiling(frames.Count * fraction) - 1];
+        private int PopulationPercentile(int band, int samples, double quantile)
+        {
+            if (samples == 0) return 0;
+            int rank = (int)Math.Ceiling(samples * quantile);
+            for (int upperMs = 1; upperMs <= PopulationCpuLimitMs; upperMs++)
+            {
+                rank -= populationHistogram[band, upperMs];
+                if (rank <= 0) return upperMs;
+            }
+            return PopulationCpuLimitMs + 1;
+        }
+
         public void Dispose() => csv.Dispose();
     }
 }
