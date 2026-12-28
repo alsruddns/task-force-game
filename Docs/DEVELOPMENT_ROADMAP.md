@@ -1245,3 +1245,30 @@ QA 빌드의 제품 이름은 **Task Force Game QA**다. Windows에서 일반 �
 
 - 내부 Windows QA 빌드 `Game/Builds/TFCORE21C/TaskForce.exe`의 `-tfQaPerformance` 플래그로 기존 기록기를 시작한다. QA 실행과 일반 실행의 데이터가 분리되며 기본값은 OFF다. 종료하면 기존 `summary.json`과 `trace.csv`를 저장한다.
 - 숨김 기본 OFF·명시적 활성화 검증, EditMode 4개와 Map01 PlayMode 1개 통과. 실제 화면의 FPS와 50분·2,500개 부하 확인은 수동 QA에 남겼다. [실행 방법과 기록 항목](PERFORMANCE.md)
+
+## TF-CORE-22A 아침 Map01 QA
+
+실행 파일은 [22A 내부 QA 후보](../Game/Builds/TFCORE22A/TaskForce.exe)다. Unity 6000.3.31f1, Windows x64 싱글 Map01이며 21C 후보도 기존 위치에 있다. 제품 이름은 **Task Force Game QA 22A**다. 첫 실행은 22A 전용 계정과 저장 슬롯으로 시작한다. 성능 기록이 필요할 때만 `-tfQaPerformance`를 붙인다. 이 플래그로 실행하면 일반 QA 슬롯과도 분리된 캡처용 슬롯을 사용한다. [성능 요약 항목](PERFORMANCE.md#10-tf-core-21c-사용자용-map01-성능-기록)
+
+```powershell
+& 'C:\Users\achie\git\task-force-game\Game\Builds\TFCORE22A\TaskForce.exe' -tfQaPerformance -screen-fullscreen 0 -screen-width 2560 -screen-height 1440
+```
+
+FHD로 실행하려면 해상도 인수에 `1920`, `1080`을 사용한다. 결과는 `%USERPROFILE%\AppData\LocalLow\Task Force\Task Force Game QA 22A\QA-Performance`의 실행별 폴더에 있으며, `summary.json`의 `build`는 플레이어 빌드 GUID다. 일반 플레이어 로그는 `Task Force Game QA 22A\Player.log`에 있다. 빌드 진입점은 `TaskForce.Rts.Editor.Map01SceneAuthoring.BuildRegressionQaWindows`다.
+
+### 아침 5~10분 확인
+
+1. 편성에서 1인을 추가하고 대원 이름과 팀명을 바꾼다. 대장을 지정한 뒤 출격하고 하단 선택 패널에서 이름을 확인한다.
+2. 우클릭으로 지면을 이동한다. 보이는 물자를 우클릭하고 접근 중 Esc로 한 번 취소한 뒤 다시 클릭해 습득한다. 해당 대원의 인벤토리 수량을 확인한다.
+3. 방향키 이동, 마우스 휠 각도, `+`/`-` 줌을 확인한다. **≡ → 표시 설정**에서 한영 전환과 현재 해상도에 맞는 가독성을 확인한다. 좁은 창에서 우상단 안내와 메뉴, 하단에서 긴 병과명이 겹치는지 본다. 설정 메뉴를 연 상태의 우클릭으로 대원이 이동하지 않는지 확인한다.
+4. **≡ → 저장 후 편성 화면으로 → 슬롯 저장** 후 **저장한 경기 → 이어하기**로 돌아온다. 팀명·대장·물자·경기 시간·카메라 위치를 확인한다. 새 편성에서 8인으로 출격하고 개별 및 분대 선택, 계정 프로필의 기록과 도감 접근을 확인한다.
+5. 장시간 시험은 별도 경기로 진행한다. 게임 시간과 실제 경과를 따로 적고, 45분 공개·50분 도착·55분 마감 중 도달한 항목만 기록한다. 조기 종료 시 결과와 시간을 그대로 적는다. 성능을 켠 실행의 최신 `summary.json` 및 `trace.csv`를 함께 확인한다. 재현에 필요한 해상도·난이도·인원·저장 슬롯명·직전 조작을 남긴다.
+
+실제 50분 생존·탈출 완주는 사용자 확인이 남아 있다. 16A 실시간 경기는 게임 46분 46.482초에 전원 탈락했고, 20D는 45/50/55분 이벤트를 실시간으로 검증한 분리 타이머 진단이다. 이번 자동 회귀에서 실제 경기 재실행이나 화면 FPS 측정은 수행하지 않았다.
+
+### 자동 회귀 결과
+
+- Edit Mode **57/57**. 편성, 단축키, 화면·그래픽·카메라 설정, 백업·원자 교체, 치료 우선순위, 날씨·월드 시계, 도감·프로필, 외형과 표식, 로컬 기록을 확인했다.
+- Play Mode **18/18**. 1인·8인 편성 및 이름·대장·그룹, 메뉴 입력 차단, 일반 이동·습득·취소, 카메라 복원과 이전 저장 기본값, 저장 손상·백업, 치료제·도감 일치, 웨이브 안내, 한영 편성·대원 표시, 계정 메뉴, 독립 시계와 정산 신호를 확인했다. 첫 묶음은 17/18로 첫 이동 속도가 44.889m/s여서 45±0.1m/s 기준을 벗어났다. 변경 전 단독 실행은 통과했다. 기존 Map01 이동 진단과 같이 해당 테스트에서만 Unity 시뮬레이션 간격을 1/60초로 고정하고 종료 시 복원했다. 게임 이동 코드와 허용 기준은 유지했다.
+- Windows x64 후보 빌드 및 숨김 플레이어 2회 확인. 플래그 없는 실행에는 성능 폴더가 생기지 않았고, 명시적으로 켠 제한 실행은 약 3초간 활성 NPC 최대 8개를 기록한 뒤 요약과 CSV를 저장했다. 배치 모드는 GPU 시간과 FPS가 N/A였다. 실제 창의 글리프·해상도 및 전체 경기 부하는 사용자 수동 확인 범위다.
+- 테스트 필터와 로그는 `Game/Logs/TFCORE22A-{Edit,Play,MovementIsolated,PlayFinal}.{log,xml}`에 있다. 빌드 및 플레이어 로그는 같은 폴더의 `TFCORE22A-{Build,DefaultOff,OptIn}.log`다. 테스트는 숨김·BelowNormal로 실행했다.

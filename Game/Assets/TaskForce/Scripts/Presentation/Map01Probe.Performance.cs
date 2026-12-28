@@ -34,7 +34,7 @@ namespace TaskForce.Rts
                 args = args.Concat(new[]
                 {
                     "-tfPerformanceOutput", Path.Combine(Application.persistentDataPath, "QA-Performance"),
-                    "-tfPerformanceBuild", "TFCORE21C",
+                    "-tfPerformanceBuild", Application.buildGUID,
                     "-tfPerformanceRun", DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")[..8]
                 }).ToArray();
             }

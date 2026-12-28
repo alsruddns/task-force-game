@@ -31,9 +31,13 @@ namespace TaskForce.Rts.Editor
         public static void BuildCameraHelpLayoutWindows() =>
             BuildInternalQaWindows("Builds/TFCORE18E/TaskForce.exe", "Task Force Game QA 18E");
 
-        public static void BuildPerformanceQaWindows()
+        public static void BuildPerformanceQaWindows() => BuildPerformanceQaWindows("TFCORE21C", "Task Force Game QA 21C");
+
+        public static void BuildRegressionQaWindows() => BuildPerformanceQaWindows("TFCORE22A", "Task Force Game QA 22A");
+
+        private static void BuildPerformanceQaWindows(string buildFolder, string productName)
         {
-            const string output = "Builds/TFCORE21C/TaskForce.exe";
+            string output = $"Builds/{buildFolder}/TaskForce.exe";
             if (System.IO.File.Exists(output))
                 throw new InvalidOperationException("The Windows QA build already exists: " + output);
 
@@ -41,7 +45,7 @@ namespace TaskForce.Rts.Editor
             try
             {
                 PlayerSettings.enableFrameTimingStats = true;
-                BuildInternalQaWindows(output, "Task Force Game QA 21C", new[] { "TF_INTERNAL_QA" });
+                BuildInternalQaWindows(output, productName, new[] { "TF_INTERNAL_QA" });
             }
             finally { PlayerSettings.enableFrameTimingStats = frameTiming; }
         }

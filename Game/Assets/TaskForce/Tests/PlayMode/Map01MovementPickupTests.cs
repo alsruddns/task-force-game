@@ -54,34 +54,43 @@ namespace TaskForce.Rts.Tests
         [UnityTest]
         public IEnumerator FirstMovementStepUsesCurrentSpeedAndGroupRetainsDistinctRoutes()
         {
-            var first = selection.Units[0];
-            var second = selection.Units[1];
-            Vector3 start = new(-1050, 0, -1200);
-            Assert.That(first.Navigation.Agent.Warp(start), Is.True);
-            Assert.That(second.Navigation.Agent.Warp(start + Vector3.right * 8), Is.True);
-            selection.SelectSingle(first, false);
-            command.ToggleSprintSelected();
-            Assert.That(command.MoveSelected(start + Vector3.forward * 50).Status, Is.EqualTo(MoveCommandStatus.Success));
-            Assert.That(first.Navigation.Agent.speed, Is.EqualTo(45).Within(.01));
-            yield return FirstMovement(first);
-            Assert.That(first.Navigation.Agent.velocity.magnitude, Is.EqualTo(45).Within(.1));
-            command.Issue(Order.Stop);
-            var stopped = first.transform.position;
-            yield return null;
-            Assert.That(Vector3.Distance(stopped, first.transform.position), Is.LessThan(.03f));
-            Assert.That(first.Navigation.Agent.velocity.sqrMagnitude, Is.Zero.Within(.001));
-            command.ToggleSprintSelected();
+            // Match the existing Map01 calibration step and keep the native
+            // velocity assertion independent of the batch runner frame rate.
+            float previousCaptureDelta = Time.captureDeltaTime;
+            Time.captureDeltaTime = 1f / 60;
+            try
+            {
+                yield return null;
+                var first = selection.Units[0];
+                var second = selection.Units[1];
+                Vector3 start = new(-1050, 0, -1200);
+                Assert.That(first.Navigation.Agent.Warp(start), Is.True);
+                Assert.That(second.Navigation.Agent.Warp(start + Vector3.right * 8), Is.True);
+                selection.SelectSingle(first, false);
+                command.ToggleSprintSelected();
+                Assert.That(command.MoveSelected(start + Vector3.forward * 50).Status, Is.EqualTo(MoveCommandStatus.Success));
+                Assert.That(first.Navigation.Agent.speed, Is.EqualTo(45).Within(.01));
+                yield return FirstMovement(first);
+                Assert.That(first.Navigation.Agent.velocity.magnitude, Is.EqualTo(45).Within(.1));
+                command.Issue(Order.Stop);
+                var stopped = first.transform.position;
+                yield return null;
+                Assert.That(Vector3.Distance(stopped, first.transform.position), Is.LessThan(.03f));
+                Assert.That(first.Navigation.Agent.velocity.sqrMagnitude, Is.Zero.Within(.001));
+                command.ToggleSprintSelected();
 
-            selection.SelectSingle(second, true);
-            var result = command.MoveSelected(start + Vector3.forward * 70);
-            Assert.That(result.Status, Is.EqualTo(MoveCommandStatus.Success));
-            Assert.That(result.MovedCount, Is.EqualTo(2));
-            Assert.That(Vector3.Distance(first.Navigation.Destination, second.Navigation.Destination), Is.GreaterThan(1.3));
-            yield return FirstMovement(first);
-            Assert.That(first.Navigation.Agent.velocity.magnitude, Is.GreaterThan(29.5));
-            Assert.That(second.Navigation.Agent.velocity.magnitude, Is.GreaterThan(29.5));
-            command.Issue(Order.Stop);
-            Assert.That(second.Navigation.HasDestination, Is.False);
+                selection.SelectSingle(second, true);
+                var result = command.MoveSelected(start + Vector3.forward * 70);
+                Assert.That(result.Status, Is.EqualTo(MoveCommandStatus.Success));
+                Assert.That(result.MovedCount, Is.EqualTo(2));
+                Assert.That(Vector3.Distance(first.Navigation.Destination, second.Navigation.Destination), Is.GreaterThan(1.3));
+                yield return FirstMovement(first);
+                Assert.That(first.Navigation.Agent.velocity.magnitude, Is.GreaterThan(29.5));
+                Assert.That(second.Navigation.Agent.velocity.magnitude, Is.GreaterThan(29.5));
+                command.Issue(Order.Stop);
+                Assert.That(second.Navigation.HasDestination, Is.False);
+            }
+            finally { Time.captureDeltaTime = previousCaptureDelta; }
         }
 
         [UnityTest]
