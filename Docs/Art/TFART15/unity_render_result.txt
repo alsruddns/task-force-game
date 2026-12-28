@@ -1,0 +1,3 @@
+TFART15_BUILD_PASS 6 human scene actors. Unity 6000.3.31f1 batchmode return code zero.
+TFART15_RENDER_PASS: Radeon RX 570 Series (D3D11), actual Unity URP offscreen scene render and current posed mesh BakeMesh capture-only proxies with no scene save, verified proper world dimensions. Return code 0.
+ffprobe: H.264 video only, 1920x1080, 24/1, 192 frames, 8.000000s, 2442018 bytes. Decoded image contact sheet inspected. No live display frame timing.

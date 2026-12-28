@@ -1,0 +1,3 @@
+Unity 6000.3.31f1 PlayMode, filter TaskForce.Art: 17 passed, 0 failed, 37.3930167s.
+TFART15_RUNTIME_PASS: 6 human ambient preview actors, 2 continuous gait routes, 4 quiet variants, distance/gear state preserved.
+Actual scene at deterministic 60Hz: Ethan travel 1.9423m, peak root step 0.0133m, peak local rotation 7.07deg, chosen anchor residual 9.5367E-07m, opposite foot 0.0243m, stride 0.348m, lift 0.086m. Claire travel 3.0602m, root step 0.0285m, peak local rotation 13.49deg, chosen anchor residual 4.7684E-07m, opposite foot 0.0257m, stride 0.518m, lift 0.128m.

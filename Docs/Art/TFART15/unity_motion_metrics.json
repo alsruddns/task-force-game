@@ -1,0 +1,39 @@
+{
+    "graphics": "Radeon RX 570 Series",
+    "simulationHz": 60,
+    "videoHz": 24,
+    "actors": [
+        {
+            "name": "Operator_00",
+            "route": "Stroll",
+            "travel": 1.9560399055480958,
+            "peakRootStep": 0.01321842148900032,
+            "peakBoneDegrees": 6.920800685882568,
+            "anchorSlip": 1.4901161193847657e-8,
+            "otherFootDelta": 0.024661172181367875,
+            "minimumHandTorsoDistance": 0.3320225179195404,
+            "lowestAnkleOffset": -0.004297025501728058,
+            "peakAnkleSpan": 0.34771448373794558,
+            "peakAirborneHeight": 0.08624543994665146,
+            "samples": 298,
+            "switches": 9,
+            "settled": true
+        },
+        {
+            "name": "Operator_01",
+            "route": "Jog",
+            "travel": 3.079784870147705,
+            "peakRootStep": 0.028242256492376329,
+            "peakBoneDegrees": 13.416705131530762,
+            "anchorSlip": 9.5367431640625e-7,
+            "otherFootDelta": 0.02614954300224781,
+            "minimumHandTorsoDistance": 0.3121541142463684,
+            "lowestAnkleOffset": -0.010051660239696503,
+            "peakAnkleSpan": 0.5174806118011475,
+            "peakAirborneHeight": 0.12798547744750977,
+            "samples": 298,
+            "switches": 10,
+            "settled": true
+        }
+    ]
+}

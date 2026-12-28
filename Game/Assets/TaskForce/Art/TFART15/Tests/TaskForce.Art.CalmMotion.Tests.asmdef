@@ -1,0 +1,1 @@
+{"name":"TaskForce.Art.CalmMotion.Tests","references":["TaskForce.Art.CalmMotion","TaskForce.Art.EnvironmentPreview","TaskForce.Art.DistancePreview","TaskForce.Art.Preview","TaskForce.Art.FacePreview"],"optionalUnityReferences":["TestAssemblies"],"autoReferenced":false}

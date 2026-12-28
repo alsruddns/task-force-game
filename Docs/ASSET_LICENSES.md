@@ -99,3 +99,6 @@ Ethan_Field and Claire_Field are original locally tailored clothed appearances d
 
 ## TF-ART-14 continuation (2026-12-28)
 Locally authored garment drape geometry and fitted decorative surface layers on existing Ethan_Field/Claire_Field licensed GNM-derived original neutral-base pilots, preserving the original 22-bone skeletal animation and modular cosmetics. New textile, helmet-cover and glove/boot albedo/normal maps are deterministic original local work with no downloaded third-party textures, paid services, external model data or raw GNM weights. Existing Apache 2.0 GNM attribution/LICENSE and Poly Haven CC0 environment metadata unchanged. ArtPipeline/TF-ART-14 and Game/Assets/TaskForce/Art/TFART14 contain editable source and exported art.
+
+## TF-ART-15 continuation (2026-12-28)
+Original local ambient pose offsets, preview-only skeletal locomotion blend and supported foot presentation correction on existing ART14 GNM-derived models and original prior animation clips. Silent actual Unity rendered 8-second diagnostic video; no new external images, music, motion capture or paid services. Existing Google GNM Apache 2.0 and Poly Haven CC0 attribution unchanged.
