@@ -1,0 +1,19 @@
+{
+    "creatures": [
+        {
+            "name": "Wraith40",
+            "bones": 17,
+            "sourceParts": 10,
+            "nearTriangles": 17460,
+            "farTriangles": 6421,
+            "skinRenderers": 1,
+            "materials": 4,
+            "expectedHeight": 3.5,
+            "bindError": 0.0,
+            "skinError": 0.0000021457672119140627
+        }
+    ],
+    "staticRenderers": 44,
+    "staticTriangles": 67775,
+    "actors": 13
+}

@@ -1,0 +1,6 @@
+Ethan26 posed vertex vertical extent=1.807m max horizontal extent=0.653m
+Carrier39 posed vertex vertical extent=4.195m max horizontal extent=3.041m
+Wraith40 posed vertex vertical extent=1.435m max horizontal extent=7.086m
+Max sampled skin vertex motion 1.94830m
+80 frames at 20fps, 2s artistic glide loop, external visual display motion 0.70m/s; outer wing joint max local movement 1.38398m; minimum posed mesh world y 1.5625m
+Radeon RX 570 Series

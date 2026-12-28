@@ -1,0 +1,24 @@
+{
+  "name": "Wraith40",
+  "bones": 17,
+  "parts": 10,
+  "triangles": 17460,
+  "minZ": 2.2643163204193115,
+  "maxZ": 3.3415887355804443,
+  "catalogId": "flying-experiment",
+  "grade": 3,
+  "textureResolution": 1024,
+  "motion": {
+    "Ambient": {
+      "seconds": 4.0,
+      "loopTipDelta": 0.0,
+      "maxTipExcursion": 1.050161252404804
+    },
+    "Glide": {
+      "seconds": 2.0,
+      "loopTipDelta": 0.0,
+      "maxTipExcursion": 2.457362061512965
+    }
+  },
+  "sourceWingSpan": 7.159999847412109
+}

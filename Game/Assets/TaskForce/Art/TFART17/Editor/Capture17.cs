@@ -745,6 +745,43 @@ namespace TaskForce.Art.CompareBodies
                 Debug.Log("TFART25_RENDER_PASS "+SystemInfo.graphicsDeviceName);
             }finally{QualitySettings.renderPipeline=previous;}
         }
+        public static void CaptureCreature40()
+        {
+            const string folder="../Docs/Art/TFART40",frames="../TestResults/TFART40Frames";Directory.CreateDirectory(frames);
+            ShaderUtil.allowAsyncCompilation=false;if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)throw new Exception("No graphics device");var prior=QualitySettings.renderPipeline;
+            try
+            {
+                EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART40/TFART40_Preview.unity",OpenSceneMode.Single);
+                var camera=UnityEngine.Object.FindFirstObjectByType<Camera>();var look=UnityEngine.Object.FindFirstObjectByType<Art36LookPreview>();look.Apply(true,false,false);
+                var actors=UnityEngine.Object.FindObjectsByType<VignetteActor>(FindObjectsSortMode.None);var g=GameObject.Find("Wraith40");
+                foreach(var a in actors){var c=a.GetComponent<Animator>().runtimeAnimatorController.animationClips.First(x=>x.name.EndsWith("Idle")||x.name.EndsWith("Ambient"));c.SampleAnimation(a.gameObject,0);a.GetComponent<DistanceMeshPreview>().Apply(false);}
+                var all=Proxies(actors.Select(a=>a.gameObject).ToArray());Bake(all);var center=g.transform.position+new Vector3(1,1.8f,0);
+                CameraPose(camera,center,new Vector3(12,22,-16),13f);warmed=false;Render(camera,folder+"/Wraith_RTS_World.png",1920,1080);Render(camera,folder+"/Wraith_RTS_World.png",1920,1080);Destroy(all);
+                var pair=new[]{GameObject.Find("Ethan26"),GameObject.Find("Carrier39"),g};foreach(var a in actors)a.gameObject.SetActive(pair.Contains(a.gameObject));GameObject.Find("Map01_EnvironmentModules").SetActive(false);
+                var floor=GameObject.CreatePrimitive(PrimitiveType.Plane);floor.name="CaptureOnly_ArtFloor";floor.transform.position=Vector3.down*.02f;floor.transform.localScale=new Vector3(8,1,8);floor.GetComponent<MeshRenderer>().sharedMaterial=AssetDatabase.LoadAssetAtPath<Material>("Assets/TaskForce/Art/TFART36/Materials/Look36_Art23_Asphalt.mat");
+                for(int i=0;i<pair.Length;i++){var p=new Vector3((i-1)*7f,0,0);pair[i].GetComponent<Animator>().runtimeAnimatorController.animationClips.First(c=>c.name.EndsWith("Idle")||c.name.EndsWith("Ambient")).SampleAnimation(pair[i],0);pair[i].transform.SetPositionAndRotation(p,Quaternion.Euler(0,170,0));}
+                var props=Proxies(pair);Bake(props);center=Vector3.up*1.8f;CameraPose(camera,center,new Vector3(1.5f,5,-12),7.5f);Render(camera,folder+"/Creature_Scale_Quarter.png",1920,1080);
+                CameraPose(camera,center,new Vector3(3,15,-10),7.8f);Render(camera,folder+"/Creature_Scale_RTS.png",1920,1080);
+                var metric=pair.Select(go=>{var own=props.Where(p=>p.source.transform.IsChildOf(go.transform)).ToArray();var points=own.SelectMany(p=>p.mesh.vertices.Select(v=>p.visual.transform.TransformPoint(v))).ToArray();return $"{go.name} posed vertex vertical extent={points.Max(v=>v.y)-points.Min(v=>v.y):F3}m max horizontal extent={Mathf.Max(points.Max(v=>v.x)-points.Min(v=>v.x),points.Max(v=>v.z)-points.Min(v=>v.z)):F3}m";}).ToList();Destroy(props);
+                foreach(var a in pair)a.SetActive(a==g);g.transform.SetPositionAndRotation(Vector3.zero,Quaternion.Euler(0,170,0));var ownProps=Proxies(new[]{g});Bake(ownProps);center=Vector3.up*2.7f;
+                CameraPose(camera,center,new Vector3(5,7,-9),4.1f);Render(camera,folder+"/Wraith_Detail_Quarter.png",1080,1080);
+                CameraPose(camera,center,new Vector3(.2f,12,-2),4.25f);Render(camera,folder+"/Wraith_Detail_Top.png",1080,1080);
+                var motion=g.GetComponent<Animator>().runtimeAnimatorController.animationClips.Single(c=>c.name=="Glide");var initial=ownProps[0].mesh.vertices;
+                motion.SampleAnimation(g,motion.length*.35f);g.transform.SetPositionAndRotation(Vector3.zero,Quaternion.Euler(0,170,0));Bake(ownProps);metric.Add("Max sampled skin vertex motion "+initial.Zip(ownProps[0].mesh.vertices,(a,b)=>(a-b).magnitude).Max().ToString("F5")+"m");
+                CameraPose(camera,center,new Vector3(5,7,-9),4.1f);Render(camera,folder+"/Wraith_Glide_Quarter.png",1080,1080);
+                var tips=g.GetComponentsInChildren<Transform>(true).Where(t=>t.name.EndsWith("_wing3")).OrderBy(t=>t.name).ToArray();Vector3[] b0=null;float max=0,minY=float.PositiveInfinity;
+                for(int f=0;f<80;f++)
+                {
+                    float time=f/20f,u=time/2f;motion.SampleAnimation(g,motion.length*(u%1));g.transform.SetPositionAndRotation(Vector3.right*(time*.70f-1.4f),Quaternion.Euler(0,90,0));Bake(ownProps);
+                    var current=tips.Select(t=>g.transform.InverseTransformPoint(t.position)).ToArray();if(b0==null)b0=current;max=Mathf.Max(max,b0.Zip(current,(a,b)=>(a-b).magnitude).Max());
+                    minY=Mathf.Min(minY,ownProps[0].mesh.vertices.Min(v=>ownProps[0].visual.transform.TransformPoint(v).y));
+                    CameraPose(camera,Vector3.up*2.65f,f<40?new Vector3(0,3,-11):new Vector3(6,12,-10),4.45f);Render(camera,frames+"/"+f.ToString("D3")+".png",1280,720);
+                }
+                metric.Add($"80 frames at 20fps, 2s artistic glide loop, external visual display motion 0.70m/s; outer wing joint max local movement {max:F5}m; minimum posed mesh world y {minY:F4}m");
+                metric.Add(SystemInfo.graphicsDeviceName);File.WriteAllLines(folder+"/capture_metrics.txt",metric);
+                Destroy(ownProps);look.Restore();Debug.Log("TFART40_RENDER_PASS "+string.Join("; ",metric));
+            }finally{QualitySettings.renderPipeline=prior;}
+        }
         public static void CaptureCreature39()
         {
             const string folder="../Docs/Art/TFART39",frames="../TestResults/TFART39Frames";Directory.CreateDirectory(frames);

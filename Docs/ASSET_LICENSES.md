@@ -180,3 +180,7 @@ Reuses prior original ART30 clinic, ART31 harbor, ART37 annex meshes and existin
 ### TF-ART-39 — Carrier original fantasy creature
 
 New original Blender mesh, rig, ordinary locomotion, procedural albedo/normal/metallic-smoothness textures and source script. Reuses existing project original art helper code from ART16 and presentation pipeline only. No external creature base, texture, motion, model weights or additional license; earlier ART36 environment provenance unchanged.
+
+### TF-ART-40 — Wraith original fantasy flying-experiment visual
+
+Original Blender mesh/source, noncombat ambient and glide animation poses, rig, and twelve original 1024 albedo/normal/smoothness-mask images. Prior original ART16 mesh helper and ART36/39 preview assets are reused under their recorded provenance. No external asset, biological model, motion capture or license acquired.
