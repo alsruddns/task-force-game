@@ -1,0 +1,1 @@
+{"name":"TaskForce.Art.MotionPreview.Editor","references":["TaskForce.Art.MotionPreview","TaskForce.Art.Preview","TaskForce.Art.FacePreview","TaskForce.Art.EnvironmentPreview"],"includePlatforms":["Editor"],"autoReferenced":true}

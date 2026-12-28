@@ -87,3 +87,6 @@ Official Poly Haven license https://polyhaven.com/license (CC0 1.0 commercial us
 - https://polyhaven.com/a/tree_small_02 (Rico Cilliers, leaf color/alpha and bark maps only; model geometry NOT downloaded/used)
 
 Original foliage card crop, branch/tree geometry, building details, road meshes, civilian vehicle silhouette and preview motion created locally. Original GNM-derived character attribution and Apache 2.0 license remain intact in TF-ART-01. No paid service.
+
+## TF-ART-07 continuation (2026-12-28)
+Original locally authored idle, walk and run animation curves on the existing GNM 22-bone clothed meshes; all prior ART05/03 geometry, materials, equipment and face accessories reused, and ART06 environment/verified CC0 maps reused. No new external model/texture/motion asset, no paid service, and silent original rendered motion video only. Existing GNM Apache 2.0 license/attribution and Poly Haven CC0 provenance remain intact.

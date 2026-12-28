@@ -1,0 +1,16 @@
+[
+  {
+    "character": "Rifleman_Ethan",
+    "parts_all": 67,
+    "triangles_all": 25913,
+    "active_parts_heavy_hood_or_infected": 44,
+    "active_triangles_heavy_hood_or_infected": 20001
+  },
+  {
+    "character": "Infected_Grunt",
+    "parts_all": 23,
+    "triangles_all": 13009,
+    "active_parts_heavy_hood_or_infected": 23,
+    "active_triangles_heavy_hood_or_infected": 13009
+  }
+]

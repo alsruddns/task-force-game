@@ -1,0 +1,64 @@
+[
+  {
+    "character": "Rifleman_Ethan",
+    "bones": 22,
+    "mesh_parts": 67,
+    "motions": {
+      "Idle": {
+        "frames": 121,
+        "seconds": 4.0,
+        "max_ankle_target_error_m": 9.69291614834792e-08,
+        "stance_samples": 242,
+        "gait_span_m": 0,
+        "stance_ratio": 1
+      },
+      "Walk": {
+        "frames": 34,
+        "seconds": 1.1,
+        "max_ankle_target_error_m": 1.0563021062879134e-07,
+        "stance_samples": 43,
+        "gait_span_m": 0.43,
+        "stance_ratio": 0.62
+      },
+      "Run": {
+        "frames": 24,
+        "seconds": 0.7666666666666667,
+        "max_ankle_target_error_m": 0.001901742237874354,
+        "stance_samples": 21,
+        "gait_span_m": 0.56,
+        "stance_ratio": 0.43
+      }
+    }
+  },
+  {
+    "character": "Infected_Grunt",
+    "bones": 22,
+    "mesh_parts": 23,
+    "motions": {
+      "Idle": {
+        "frames": 121,
+        "seconds": 4.0,
+        "max_ankle_target_error_m": 9.69291614834792e-08,
+        "stance_samples": 242,
+        "gait_span_m": 0,
+        "stance_ratio": 1
+      },
+      "Walk": {
+        "frames": 34,
+        "seconds": 1.1,
+        "max_ankle_target_error_m": 1.0563021062879134e-07,
+        "stance_samples": 43,
+        "gait_span_m": 0.43,
+        "stance_ratio": 0.62
+      },
+      "Run": {
+        "frames": 24,
+        "seconds": 0.7666666666666667,
+        "max_ankle_target_error_m": 0.001901742237874354,
+        "stance_samples": 21,
+        "gait_span_m": 0.56,
+        "stance_ratio": 0.43
+      }
+    }
+  }
+]

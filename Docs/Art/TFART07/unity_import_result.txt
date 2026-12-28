@@ -1,0 +1,7 @@
+TFART07_CLIP Rifleman_Ethan Idle duration=4.000msec_delta=0.0232m loopClosure=0.000000m
+TFART07_CLIP Rifleman_Ethan Walk duration=1.100msec_delta=0.2101m loopClosure=0.000000m
+TFART07_CLIP Rifleman_Ethan Run duration=0.767msec_delta=0.3936m loopClosure=0.000000m
+TFART07_CLIP Infected_Grunt Idle duration=4.000msec_delta=0.0237m loopClosure=0.000000m
+TFART07_CLIP Infected_Grunt Walk duration=1.100msec_delta=0.2103m loopClosure=0.000000m
+TFART07_CLIP Infected_Grunt Run duration=0.767msec_delta=0.3939m loopClosure=0.000000m
+TFART07_ALL_PASS

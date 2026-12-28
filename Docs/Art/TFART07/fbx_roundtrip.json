@@ -1,0 +1,108 @@
+[
+  {
+    "character": "Rifleman_Ethan",
+    "bones": 22,
+    "clips": {
+      "Idle": {
+        "frames": [
+          1.0,
+          121.0
+        ],
+        "skin_delta_m": 0.023145503210060345,
+        "loop_closure_m": 0.0,
+        "idle_ankle_drift_m": 7.318275664930746e-07
+      },
+      "Walk": {
+        "frames": [
+          1.0,
+          34.0
+        ],
+        "skin_delta_m": 0.21071850829442376,
+        "loop_closure_m": 0.0,
+        "stance_ankle_height_range_m": 1.125037670135498e-06,
+        "stance_ankle_back_sweep_m": 0.39931629598140717,
+        "swing_height_m": 0.08470916748046875
+      },
+      "Run": {
+        "frames": [
+          1.0,
+          24.0
+        ],
+        "skin_delta_m": 0.39967786179501136,
+        "loop_closure_m": 0.0,
+        "stance_ankle_height_range_m": 1.1771917343139648e-06,
+        "stance_ankle_back_sweep_m": 0.45298293232917786,
+        "swing_height_m": 0.13385259360074997
+      },
+      "Attack": {
+        "frames": [
+          1.0,
+          22.0
+        ],
+        "skin_delta_m": 0.5064958479405082,
+        "loop_closure_m": 0.0
+      },
+      "Hit": {
+        "frames": [
+          1.0,
+          22.0
+        ],
+        "skin_delta_m": 0.36234427916380174,
+        "loop_closure_m": 0.0
+      }
+    }
+  },
+  {
+    "character": "Infected_Grunt",
+    "bones": 22,
+    "clips": {
+      "Idle": {
+        "frames": [
+          1.0,
+          121.0
+        ],
+        "skin_delta_m": 0.022821919055633882,
+        "loop_closure_m": 0.0,
+        "idle_ankle_drift_m": 7.318275664930746e-07
+      },
+      "Walk": {
+        "frames": [
+          1.0,
+          34.0
+        ],
+        "skin_delta_m": 0.21105893453018496,
+        "loop_closure_m": 0.0,
+        "stance_ankle_height_range_m": 1.125037670135498e-06,
+        "stance_ankle_back_sweep_m": 0.39931629598140717,
+        "swing_height_m": 0.08470916748046875
+      },
+      "Run": {
+        "frames": [
+          1.0,
+          24.0
+        ],
+        "skin_delta_m": 0.3994983913559705,
+        "loop_closure_m": 0.0,
+        "stance_ankle_height_range_m": 1.1771917343139648e-06,
+        "stance_ankle_back_sweep_m": 0.45298293232917786,
+        "swing_height_m": 0.13385259360074997
+      },
+      "Attack": {
+        "frames": [
+          1.0,
+          22.0
+        ],
+        "skin_delta_m": 0.4977909611218394,
+        "loop_closure_m": 0.0
+      },
+      "Hit": {
+        "frames": [
+          1.0,
+          22.0
+        ],
+        "skin_delta_m": 0.3586507069032255,
+        "loop_closure_m": 0.0
+      }
+    }
+  }
+]

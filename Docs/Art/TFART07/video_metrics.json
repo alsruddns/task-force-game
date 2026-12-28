@@ -1,0 +1,15 @@
+{
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 720,
+            "height": 480,
+            "r_frame_rate": "15/1",
+            "nb_frames": "90"
+        }
+    ],
+    "format": {
+        "duration": "6.000000",
+        "size": "299577"
+    }
+}
