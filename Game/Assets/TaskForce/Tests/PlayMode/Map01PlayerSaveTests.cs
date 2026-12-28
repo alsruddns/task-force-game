@@ -345,9 +345,15 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator GroupFirstAidKeepsItsStableIdAndRechargeAfterContinue()
+        public IEnumerator GroupFirstAidKeepsItsStableIdAndRechargeAfterContinue() =>
+            FirstAidRechargeAfterContinue("group-first-aid", group: true, cooldown: 90);
+
+        [UnityTest]
+        public IEnumerator MedicFirstAidKeepsItsStableIdAndRechargeAfterContinue() =>
+            FirstAidRechargeAfterContinue("medic-first-aid", group: false, cooldown: 20);
+
+        private IEnumerator FirstAidRechargeAfterContinue(string id, bool group, double cooldown)
         {
-            const string id = "group-first-aid";
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
             var command = Object.FindFirstObjectByType<UnitCommand>();
@@ -365,14 +371,24 @@ namespace TaskForce.Rts.Tests
             var medic = command.SquadMembers.Single();
             var actor = medic.GetComponent<Combatant>();
             medic.Progression.AwardExperience(450);
-            for (int rank = 0; rank < 4; rank++)
-                Assert.That(medic.Progression.InvestSkill(GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+            for (int rank = 0; rank < (group ? 4 : 1); rank++)
+                Assert.That(medic.Progression.InvestSkill(group ? GrowthSkill.Training : GrowthSkill.Q, rank),
+                    Is.EqualTo(InvestmentResult.Applied));
             actor.ReceiveDirectHealthDamage(90);
             command.GetComponent<UnitSelection>().SelectSingle(medic, false);
             yield return null;
             var input = command.GetComponent<RtsInputController>();
-            input.ToggleSkillPanel();
-            input.PressSkill(GrowthSkill.W, append: false);
+            if (group)
+            {
+                input.ToggleSkillPanel();
+                input.PressSkill(GrowthSkill.W, append: false);
+            }
+            else
+            {
+                input.PressSkill(GrowthSkill.Q, append: false);
+                Assert.That(input.AimingSupport, Is.True);
+                input.PressSkill(GrowthSkill.Q, append: false);
+            }
             Assert.That(medic.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
             double energy = actor.Energy;
             Click("Pause Match");
@@ -390,15 +406,15 @@ namespace TaskForce.Rts.Tests
                 Is.EqualTo(CheckpointStatus.Ok));
             var saved = state.squad.members.Single().skills.Single(row => row.id == id);
             Assert.That((saved.count, saved.maximum), Is.EqualTo((0, 1)));
-            Assert.That(saved.remaining, Is.EqualTo(90).Within(.05));
+            Assert.That(saved.remaining, Is.EqualTo(cooldown).Within(.05));
             Click("Match Save Browser");
             Click("Continue Slot 0");
 
             var restored = command.SquadMembers.Single();
             var definition = SkillCatalog.Assigned("medic", id);
-            var cooldown = restored.SkillOrders.Read(definition, Time.timeAsDouble);
-            Assert.That(cooldown.Status, Is.EqualTo(SkillResult.Cooldown));
-            Assert.That(cooldown.Seconds, Is.EqualTo(saved.remaining).Within(.05));
+            var recovery = restored.SkillOrders.Read(definition, Time.timeAsDouble);
+            Assert.That(recovery.Status, Is.EqualTo(SkillResult.Cooldown));
+            Assert.That(recovery.Seconds, Is.EqualTo(saved.remaining).Within(.05));
             Assert.That(restored.GetComponent<Combatant>().Energy, Is.EqualTo(energy).Within(.01));
         }
 

@@ -77,6 +77,44 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void MedicFirstAidAssetSharesItsEffectAndFourRanksAcrossTestBindings()
+        {
+            const string id = "medic-first-aid";
+            var asset = Resources.Load<SkillDefinitionAsset>("Skills/MedicFirstAid");
+            Assert.That(asset, Is.Not.Null);
+            var definition = asset.Build();
+            var standard = new RoleSkillLoadoutsAsset.Binding
+            {
+                definitionId = id, slot = GrowthSkill.Q, investment = GrowthSkill.Q, requiredRank = 1
+            };
+            var alternate = new RoleSkillLoadoutsAsset.Binding
+            {
+                definitionId = id, slot = GrowthSkill.E, investment = GrowthSkill.E, requiredRank = 1
+            };
+            var registry = new SkillRegistry(Array.Empty<SkillDefinition>(), new[] { definition },
+                CreateRoles((1, standard), (2, alternate)));
+            var medic = registry.Resolve("medic", GrowthSkill.Q, false);
+            var scout = registry.Resolve("scout", GrowthSkill.E, false);
+            Assert.That(medic, Is.SameAs(definition));
+            Assert.That(scout.Id, Is.EqualTo(id));
+            Assert.That(scout.Apply, Is.SameAs(medic.Apply));
+            Assert.That(scout.HasBenefit, Is.SameAs(medic.HasBenefit));
+            Assert.That(scout.RequiresContact && scout.IsHealing, Is.True);
+            var progress = MatchCoreRules.NewProgression();
+            progress.AwardExperience(450);
+            for (int rank = 1; rank <= 4; rank++)
+            {
+                Assert.That(progress.InvestSkill(GrowthSkill.E, rank - 1), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(scout.TryRank(progress, out var data), Is.True);
+                Assert.That((data.Range, data.Healing, data.Energy, data.Cooldown, data.Charges),
+                    Is.EqualTo((1f, 100 + rank * 50, 50 + rank * 10, 20d, 1)));
+            }
+            Assert.That(medic.TryRank(progress, out _), Is.False);
+            Assert.That(SkillCatalog.Assigned("medic", id), Is.SameAs(SkillCatalog.Resolve("medic", GrowthSkill.Q, false)));
+            Assert.That(SkillCatalog.Assigned("scout", id), Is.Null);
+        }
+
+        [Test]
         public void RejectsMissingAndDuplicateDefinitionsRolesAndSlots()
         {
             var definition = SkillCatalog.SelfAid;

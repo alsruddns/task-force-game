@@ -6,7 +6,7 @@ namespace TaskForce.Rts
     [CreateAssetMenu(menuName = "Task Force/Skills/Definition")]
     public sealed class SkillDefinitionAsset : ScriptableObject
     {
-        private enum Effect { Unspecified, SelfAid, Marksmanship, GroupFirstAid }
+        private enum Effect { Unspecified, SelfAid, Marksmanship, GroupFirstAid, MedicFirstAid }
 
         [Serializable]
         internal struct Rank
@@ -16,11 +16,11 @@ namespace TaskForce.Rts
             public int charges;
             public float preparation;
             public int healing;
-            public float areaRadius;
+            public float range, areaRadius;
             public int accuracyPoints, criticalChancePoints, criticalDamagePoints;
 
             internal SkillRankData ToRuntime() =>
-                new(energy, cooldown, charges: charges, preparation: preparation, healing: healing, areaRadius: areaRadius,
+                new(energy, cooldown, charges: charges, range: range, preparation: preparation, healing: healing, areaRadius: areaRadius,
                     accuracyBonus: accuracyPoints / 100d, criticalChanceBonus: criticalChancePoints / 100d,
                     criticalDamageBonus: criticalDamagePoints / 100d);
         }
@@ -51,6 +51,10 @@ namespace TaskForce.Rts
                     SkillTargetKind.Self, data,
                     (actor, _, rank) => actor.ApplyGroupAid(rank.AreaRadius, rank.Healing),
                     (actor, _, rank) => actor.HasGroupAidTarget(rank.AreaRadius), labelKey: labelKey, icon: icon),
+                Effect.MedicFirstAid => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
+                    SkillTargetKind.Support, data,
+                    (actor, target, rank) => actor.ApplySkillTreatment(target.Ally ?? actor, InjuryTreatment.MedicAid, rank.Healing),
+                    (actor, target, _) => (target.Ally ?? actor).NeedsSkillTreatment(InjuryTreatment.MedicAid), labelKey: labelKey, icon: icon),
                 _ => throw new InvalidOperationException($"Skill asset '{name}' has no supported effect.")
             };
         }

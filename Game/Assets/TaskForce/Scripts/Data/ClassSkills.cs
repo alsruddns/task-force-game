@@ -45,13 +45,8 @@ namespace TaskForce.Rts
             RifleStimulantRanks());
         private static readonly SkillDefinition MedicStimulant = Stimulant("medic-stimulant", "SkillMedicStimulant", SkillTargetKind.Support);
 
-        internal static readonly SkillDefinition FirstAid = new("medic-first-aid", GrowthSkill.Q, 1,
-            SkillDelivery.Instant, SkillTargetKind.Support, new SkillRankData[]
-            {
-                new(60, 20, range: MedicContactRange, healing: 150), new(70, 20, range: MedicContactRange, healing: 200),
-                new(80, 20, range: MedicContactRange, healing: 250), new(90, 20, range: MedicContactRange, healing: 300)
-            }, (actor, target, rank) => actor.ApplySkillTreatment(target.Ally ?? actor, InjuryTreatment.MedicAid, rank.Healing),
-            (actor, target, _) => (target.Ally ?? actor).NeedsSkillTreatment(InjuryTreatment.MedicAid), labelKey: "SkillMedicAid");
+        internal const string FirstAidId = "medic-first-aid";
+        internal static SkillDefinition FirstAid => SkillCatalog.Find(FirstAidId);
 
         internal static readonly SkillDefinition InfectionTreatment = new("medic-infection-aid", GrowthSkill.W, 1,
             SkillDelivery.Instant, SkillTargetKind.Support, new SkillRankData[]
@@ -99,7 +94,7 @@ namespace TaskForce.Rts
         internal static System.Collections.Generic.IEnumerable<SkillDefinition> BuiltInDefinitions =>
             new[]
             {
-                RifleStimulant, FirstAid, InfectionTreatment, MedicStimulant, Resurrection,
+                RifleStimulant, InfectionTreatment, MedicStimulant, Resurrection,
                 ReconRadar, ItemRadar, ReconLeap, RadioNetwork,
                 MachineIncendiary, Firepower, RiotTraining, EngineerBarricade, JavelinExplosiveTraining, JavelinAreaRocket,
                 TrainingFlare, TrainingBinoculars, ReconStealth, InstallationRepair, RadioSupply

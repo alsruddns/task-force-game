@@ -1144,3 +1144,11 @@ QA 빌드의 제품 이름은 **Task Force Game QA**다. Windows에서 일반 �
 - 테스트 전용 레지스트리에서 같은 asset을 정찰병 B→E, 군사훈련 2단계 슬롯으로 참조하고 기존 의무장교 배정과 동일한 효과를 사용함을 확인했다. 실제 정찰병 슬롯은 기존 그대로다. 대원별 충전·쿨다운·예약은 `UnitSkillOrders`가 관리한다. 다른 코드 기반 지원 정의는 개별 재사용 요구가 생길 때 같은 방식으로 옮길 수 있다.
 - 숨김 Windows Unity 배치에서 Edit Mode 2/2 (`GroupFirstAidAssetCanUseAnotherRoleSlotWithoutChangingProductionBindings`, `SelfAidOnlyOccupiesTheTrainingSlotForApprovedRoles`), Play Mode 3건 통과. `SharedSelfAidUsesEachUsersRankChargeCooldownAndQueue`는 최초 실행에서 통과했고 `GroupAidHealsAtThirtyMetersAndClearsOnlyTheTwoApprovedInjuries`와 `GroupFirstAidKeepsItsStableIdAndRechargeAfterContinue`는 시나리오 준비를 바로잡은 뒤 재검증했다. Map01의 일시정지→저장 후 종료→이어하기에서 기존 `group-first-aid` ID, 충전 0/1, 남은 쿨다운, MP를 확인했다. 로그 및 XML은 `Game/Logs/TFCORE19A-{EditMode,PlayMode,PlayMode-Verified}.{log,xml}`.
 - 저장 파일 버전은 기존 그대로다. 저장 호환 검증은 기존 직렬화 형식과 ID를 사용하는 격리 테스트 슬롯으로 진행했다. 이전 빌드의 사용자 저장 파일이나 수동 플레이는 검증에 사용하지 않았다. 별도 Windows 플레이어 빌드는 만들지 않았다.
+
+
+## TF-CORE-19B 의무장교 응급치료 정의 분리
+
+- 19A와 같은 자산 구조에 의무장교 응급치료 Q를 옮겼다. `MedicFirstAid.asset`은 단계별 게임 효과와 수치를, `RoleSkillLoadouts.asset`은 병과별 슬롯과 투자 조건을 관리한다. 기존 ID `medic-first-aid`, HP 회복 150/200/250/300, MP 60/70/80/90, 쿨다운 20초, 기본 충전 1, 동일 층 1m 접촉 규칙 및 기존 비감염 부상 해제를 유지했다. 치료 수행 함수와 자동 치료 정책을 재사용한다.
+- 테스트 전용 레지스트리에서 정찰병 E가 같은 효과를 참조하면서 자체 E 투자 단계를 읽는지 네 단계 모두 확인했다. 실제 정찰병 배정은 기존 그대로다. HUD 설명은 스킬 ID로 찾고 기존과 같이 현재 랭크 데이터와 치료숙련 보정을 읽는다. 이후 지원 기능도 개별 필요에 따라 같은 구조를 사용할 수 있다.
+- Windows Unity 숨김 배치 검증. Edit Mode `MedicFirstAidAssetSharesItsEffectAndFourRanksAcrossTestBindings|RankDataKeepsTreatmentAndStimulantSeparate|SelfAidOnlyOccupiesTheTrainingSlotForApprovedRoles` 3/3, Play Mode `Map01AutoMedicineTests|FirstAidKeepsItsStableIdAndRechargeAfterContinue` 5/5. 자동 치료의 우선순위 및 수동·예약 명령 보호, 0.99m와 1.1m 접촉 경계, Map01 저장 후 종료와 이어하기에서 두 응급처치의 기존 ID·충전·남은 쿨다운·MP 복원을 확인했다. 로그 및 XML은 `Game/Logs/TFCORE19B-{EditMode,PlayMode}.{log,xml}`.
+- 저장 형식 버전은 기존과 같다. 격리 슬롯으로 검증했다. 실제 사용자 저장 파일, 수동 플레이 및 별도 Windows 플레이어 빌드는 검증 범위에 포함하지 않았다.

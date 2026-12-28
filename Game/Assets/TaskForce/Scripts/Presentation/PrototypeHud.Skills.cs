@@ -108,7 +108,7 @@ namespace TaskForce.Rts
                         rank.AreaRadius, rank.Duration, rank.Energy, rank.Cooldown);
                 else if (definition == ClassSkills.ReconLeap)
                     details = UiText.Get("SkillReconLeapTooltip", label, rank.Range, rank.Energy, rank.Cooldown);
-                else if (definition == ClassSkills.FirstAid)
+                else if (definition.Id == ClassSkills.FirstAidId)
                     details = UiText.Get("SkillMedicAidTooltip", label,
                         Math.Round(rank.Healing * ClassSkills.HealingMultiplier(actor.ClassRole,
                             actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Training))), rank.Energy, rank.Cooldown);
