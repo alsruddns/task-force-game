@@ -1,0 +1,120 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    [Serializable]
+    public sealed class MapEvacuationSettings
+    {
+        [Min(0)] public float revealSeconds = 2700;
+        [Min(.01f)] public float arrivalSeconds = 3000;
+        [Min(.01f)] public float closeSeconds = 3300;
+        [Min(.01f)] public float boardingRadius = SurvivalSettings.PrototypeBoardingRadius;
+
+        internal bool Valid => float.IsFinite(revealSeconds) && float.IsFinite(arrivalSeconds) &&
+            float.IsFinite(closeSeconds) && float.IsFinite(boardingRadius) && revealSeconds >= 0 &&
+            revealSeconds < arrivalSeconds && arrivalSeconds < closeSeconds && boardingRadius > 0;
+    }
+
+    internal enum EvacuationPhase { Hidden, Incoming, Boarding, Ended }
+    internal enum EvacuationOutcome { All, Partial, Failed }
+    internal enum EvacuationMemberState { Extracted, Dead, Missing }
+
+    internal readonly struct EvacuationMemberResult
+    {
+        internal readonly int MemberId;
+        internal readonly long Level;
+        internal readonly string RoleId, RoleLabel;
+        internal readonly EvacuationMemberState State;
+        internal readonly decimal Experience, PostCapExperience;
+
+        internal EvacuationMemberResult(int memberId, string roleId, string roleLabel, EvacuationMemberState state,
+            long level, decimal experience, decimal postCapExperience)
+        {
+            MemberId = memberId;
+            RoleId = roleId;
+            RoleLabel = roleLabel;
+            State = state;
+            Level = level;
+            Experience = experience;
+            PostCapExperience = postCapExperience;
+        }
+    }
+
+    internal sealed class EvacuationResult
+    {
+        internal EvacuationOutcome Outcome { get; }
+        internal double Elapsed { get; }
+        internal IReadOnlyList<EvacuationMemberResult> Members { get; }
+        internal int Extracted { get; }
+        internal int Dead { get; }
+        internal int Missing => Members.Count - Extracted - Dead;
+
+        internal EvacuationResult(double elapsed, IReadOnlyList<EvacuationMemberResult> roster)
+        {
+            Elapsed = elapsed;
+            var members = new EvacuationMemberResult[roster.Count];
+            for (int i = 0; i < members.Length; i++)
+            {
+                var member = roster[i];
+                members[i] = member;
+                if (member.State == EvacuationMemberState.Extracted) Extracted++;
+                if (member.State == EvacuationMemberState.Dead) Dead++;
+            }
+            Members = Array.AsReadOnly(members);
+            Outcome = Extracted == 0 ? EvacuationOutcome.Failed :
+                Extracted == members.Length ? EvacuationOutcome.All : EvacuationOutcome.Partial;
+        }
+    }
+
+    internal sealed class MapEvacuation
+    {
+        private readonly double reveal, arrival, close;
+        private readonly Vector3? site;
+        private readonly string siteId;
+        internal float BoardingRadius { get; }
+        internal double Elapsed { get; private set; }
+        internal EvacuationResult Result { get; private set; }
+
+        internal MapEvacuation(MapEvacuationSettings settings, Vector3? site, string siteId)
+        {
+            if (settings?.Valid != true) throw new ArgumentException("Invalid extraction timeline.");
+            reveal = settings.revealSeconds;
+            arrival = settings.arrivalSeconds;
+            close = settings.closeSeconds;
+            BoardingRadius = settings.boardingRadius;
+            this.site = site;
+            this.siteId = siteId;
+        }
+
+        internal EvacuationPhase Phase => Result != null ? EvacuationPhase.Ended :
+            Elapsed < reveal ? EvacuationPhase.Hidden : Elapsed < arrival ? EvacuationPhase.Incoming : EvacuationPhase.Boarding;
+        internal Vector3? VisibleSite => Phase is EvacuationPhase.Incoming or EvacuationPhase.Boarding ? site : null;
+        internal string VisibleSiteId => VisibleSite.HasValue ? siteId : null;
+        internal bool CanBoard => site.HasValue && Phase == EvacuationPhase.Boarding && !DeadlineReached;
+        internal bool DeadlineReached => Elapsed >= close;
+        internal double SecondsLeft => Math.Max(0, (Phase switch
+        {
+            EvacuationPhase.Hidden => reveal,
+            EvacuationPhase.Incoming => arrival,
+            EvacuationPhase.Boarding => close,
+            _ => Elapsed
+        }) - Elapsed);
+
+        internal double Advance(double simulationSeconds)
+        {
+            if (Result != null || !double.IsFinite(simulationSeconds) || simulationSeconds <= 0) return 0;
+            double previous = Elapsed;
+            Elapsed = Math.Min(close, Elapsed + simulationSeconds);
+            return Elapsed - previous;
+        }
+
+        internal bool TryFinish(bool hasLivingUnboarded, IReadOnlyList<EvacuationMemberResult> roster)
+        {
+            if (Result != null || (hasLivingUnboarded && !DeadlineReached)) return false;
+            Result = new EvacuationResult(Elapsed, roster);
+            return true;
+        }
+    }
+}

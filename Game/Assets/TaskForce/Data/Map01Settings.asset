@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Map01Settings
   m_EditorClassIdentifier: TaskForce.Rts::TaskForce.Rts.RtsPrototypeSettings
   enableRoaming: 1
+  enableEvacuation: 1
   cameraSettings:
     pitch: 60
     minPitch: 50

@@ -39,7 +39,9 @@ namespace TaskForce.Rts
 
         private void Update()
         {
-            double now = Time.timeAsDouble;
+            if (MatchEnded) return;
+            double step = Evacuation?.Advance(Time.deltaTime) ?? Time.deltaTime;
+            double now = Time.timeAsDouble - (Time.deltaTime - step);
             WaveDemo?.Update(now);
             if (WaveDemo?.Status.Phase == WavePhase.Cleared)
             {
@@ -49,12 +51,16 @@ namespace TaskForce.Rts
                 Weather?.EndMatch();
             }
             if (Farming != null && WaveDemo?.Status.Phase != WavePhase.Cleared) AdvanceFarm(now - farmStarted);
-            if (CoreMatch && Time.deltaTime > 0 && WaveDemo?.Status.Phase != WavePhase.Cleared)
+            if (CoreMatch && step > 0 && WaveDemo?.Status.Phase != WavePhase.Cleared)
             {
-                AdvanceEnvironment(Time.deltaTime);
-                AdvanceCorpseCooldowns(now);
-                AdvanceInstallations(now, Time.deltaTime);
+                AdvanceEnvironment(step);
+                if (!MatchEnded)
+                {
+                    AdvanceCorpseCooldowns(now);
+                    AdvanceInstallations(now, (float)step);
+                }
             }
+            ResolveMapEvacuation();
         }
 
         private void AdvanceEnvironment(double delta)
@@ -204,7 +210,7 @@ namespace TaskForce.Rts
 
         private void LateUpdate()
         {
-            if (squadVision == null || Time.time < nextMarkerScan) return;
+            if (MatchEnded || squadVision == null || Time.time < nextMarkerScan) return;
             nextMarkerScan = Time.time + VisionSettings.scanInterval;
             FlareVision.RemoveExpired(Time.timeAsDouble);
             reconRadar.RemoveExpired(Time.timeAsDouble);
@@ -267,9 +273,12 @@ namespace TaskForce.Rts
                 }
             if (WaveDemo?.RescuePoint is Vector3 rescue)
                 RescueMarker.Draw(view, rescue, WaveDemo.BoardingRadius, WaveDemo.Status.Phase == WavePhase.Cleared);
+            if (Evacuation?.VisibleSite is Vector3 extraction)
+                RescueMarker.Draw(view, extraction, Evacuation.BoardingRadius, false,
+                    Evacuation.CanBoard ? "EvacuationBoardMarker" : "EvacuationIncomingMarker");
         }
 
-        internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision, SupplySettings supplies, InfectionSettings infection, MapFloorRules floors = null, bool coreMatch = false, Map01Layout map = null, bool enableRoaming = false)
+        internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision, SupplySettings supplies, InfectionSettings infection, MapFloorRules floors = null, bool coreMatch = false, Map01Layout map = null, bool enableRoaming = false, bool enableEvacuation = false)
         {
             InfectionSettings = infection;
             infection.Validate();
@@ -338,6 +347,7 @@ namespace TaskForce.Rts
             {
                 StartSurvivalWaves(map);
                 if (enableRoaming) StartRoaming(map);
+                if (enableEvacuation) StartMapEvacuation(map);
             }
             int count = config.count;
             var args = System.Environment.GetCommandLineArgs();
@@ -519,7 +529,7 @@ namespace TaskForce.Rts
 
         private void OnEnemyDefeated(Combatant enemy, int generation)
         {
-            if (!enemy.TryClaimDefeat(generation)) return;
+            if (MatchEnded || !enemy.TryClaimDefeat(generation)) return;
             if (survivalWaveActors.Remove(enemy, out int waveGrade)) SurvivalWaves?.RecordDefeat(waveGrade);
             if (enemy.IsRoaming) Roaming?.RecordDefeat();
 

@@ -330,6 +330,13 @@ namespace TaskForce.Rts
 
         internal void IssueWorldMove(Vector2 position)
         {
+            if (!command.AcceptsWorldInput || Time.timeScale <= 0) return;
+            var evacuation = command.ActiveEncounter?.Evacuation;
+            if (evacuation?.VisibleSite is Vector3 site && RescueMarker.Contains(cameraController.ViewCamera, site, position))
+            {
+                SkillInputResult = command.BoardSelectedRescue(shift.IsPressed());
+                return;
+            }
             var corpse = command.IsMapPreview ? command.ActiveEncounter.PickCorpse(cameraController.ViewCamera, position) : null;
             if (corpse != null)
             {
@@ -347,7 +354,9 @@ namespace TaskForce.Rts
             }
             if (TryPickGround(position, out var point))
             {
-                if (command.IsMapPreview && shift.IsPressed()) command.QueueSelectedMove(point);
+                if (evacuation?.VisibleSite is Vector3 boat && ExtractionProgress.IsInside(point, boat, evacuation.BoardingRadius))
+                    SkillInputResult = command.BoardSelectedRescue(shift.IsPressed());
+                else if (command.IsMapPreview && shift.IsPressed()) command.QueueSelectedMove(point);
                 else command.MoveSelected(point);
             }
             else

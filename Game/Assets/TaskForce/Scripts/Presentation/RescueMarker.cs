@@ -4,7 +4,15 @@ namespace TaskForce.Rts
 {
     internal static class RescueMarker
     {
-        internal static void Draw(Camera camera, Vector3 center, float radius, bool cleared)
+        private static Rect LabelRect(Vector3 screenPoint) => new(screenPoint.x - 48, screenPoint.y - 12, 124, 24);
+
+        internal static bool Contains(Camera camera, Vector3 center, Vector2 screenPosition)
+        {
+            var point = camera.WorldToScreenPoint(center + Vector3.up);
+            return point.z > 0 && LabelRect(point).Contains(screenPosition);
+        }
+
+        internal static void Draw(Camera camera, Vector3 center, float radius, bool cleared, string labelKey = null)
         {
             Color previous = GUI.color;
             GUI.color = new Color(.35f, 1f, .85f);
@@ -20,8 +28,11 @@ namespace TaskForce.Rts
 
             Vector3 label = camera.WorldToScreenPoint(center + Vector3.up);
             if (label.z > 0)
-                UiText.DrawMarker(new Rect(label.x - 48, Screen.height - label.y - 12, 124, 24),
-                    cleared ? "Boarded" : "RescueBoat");
+            {
+                var rect = LabelRect(label);
+                rect.y = Screen.height - rect.yMax;
+                UiText.DrawMarker(rect, labelKey ?? (cleared ? "Boarded" : "RescueBoat"));
+            }
             GUI.color = previous;
         }
     }

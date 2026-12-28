@@ -81,6 +81,7 @@ namespace TaskForce.Rts
         [SerializeField] private MovementConfiguration movementSettings = new();
 
         public bool enableRoaming;
+        public bool enableEvacuation;
         public CombatSettings combat = new();
         public FormationSettings formation = new();
         public ProgressionSettings progression = new();

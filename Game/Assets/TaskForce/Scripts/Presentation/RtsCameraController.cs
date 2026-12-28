@@ -32,6 +32,12 @@ namespace TaskForce.Rts
             ApplyPose();
         }
 
+        internal void FocusMapPoint(Vector3 point)
+        {
+            Focus = ClampFocus(new Vector2(point.x, point.z));
+            ApplyPose();
+        }
+
         public void Pan(Vector2 input, float deltaTime)
         {
             if (input.sqrMagnitude <= 0f || deltaTime <= 0f)

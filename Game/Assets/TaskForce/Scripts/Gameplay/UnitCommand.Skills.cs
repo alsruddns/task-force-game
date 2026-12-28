@@ -88,6 +88,27 @@ namespace TaskForce.Rts
                 target => ActiveEncounter.RecoverCorpseItem(source, target) == SupplyActionResult.ItemsTransferred);
         }
 
+        internal SkillResult BoardSelectedRescue(bool append)
+        {
+            var encounter = ActiveEncounter;
+            var evacuation = encounter?.Evacuation;
+            if (!IsMapPreview || !AcceptsWorldInput || Time.timeScale <= 0 || evacuation?.CanBoard != true)
+                return SkillResult.Blocked;
+
+            var result = SkillResult.Blocked;
+            // Boarding deactivates a unit and removes it from the live selection.
+            foreach (var unit in new System.Collections.Generic.List<SquadUnit>(selection.Selected))
+            {
+                if (unit?.SkillOrders == null) continue;
+                var status = unit.SkillOrders.QueueBoarding(evacuation.VisibleSite.Value, evacuation.BoardingRadius,
+                    append, Time.timeAsDouble,
+                    (point, radius) => TryQueuedMove(unit.Navigation, point, radius, requireContact: true),
+                    () => encounter.BoardRescue(unit));
+                if (status != SkillResult.Blocked) result = status;
+            }
+            return result;
+        }
+
         internal bool CancelSelectedSkills()
         {
             bool cancelled = false;

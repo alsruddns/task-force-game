@@ -50,7 +50,10 @@ namespace TaskForce.Rts
                 ? seed : Environment.TickCount;
         }
 
-        internal void AdvanceFarm(double elapsed) => Farming?.Advance(elapsed, ResolveFarmItem, PlaceFarmItem);
+        internal void AdvanceFarm(double elapsed)
+        {
+            if (!MatchEnded) Farming?.Advance(elapsed, ResolveFarmItem, PlaceFarmItem);
+        }
 
         private FarmSession.Candidate? ResolveFarmItem(FarmSession.Roll roll, int maximumLevel, Random random)
         {

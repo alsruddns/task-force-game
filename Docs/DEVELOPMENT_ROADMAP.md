@@ -574,3 +574,15 @@ GDD v0.82와 AGENTS v28을 동기화했다. 쌍안경 슬롯과 최신 병과 �
 Edit Mode `RoamingRunTests|SurvivalWaveRunTests|MonsterCatalogTests` 22/22. 가상 시계로 시작 300, 이후 매 120초 100, 50분까지 2,800, 10분 동시 경계, 지역 가중치·시드·복원·실패 집계를 검증했다. Play Mode `Map01RoamingTests|Map01SurvivalWaveTests|Map01FarmingTests|Map01MonsterCatalogTests|Map01CoreTests` 6/6. 실제 Map01에서 근접·조명 시야·지역 밖 후보의 거부, 웨이브와 배회 집계 분리, 처치 후 풀 객체의 배회 태그 해제를 확인했다.
 
 Windows x64 `Game/Builds/TFCORE06C/TaskForce.exe`에서 `-batchmode -nographics -tfCore06C -tfFarmSeed 3103 -logFile TFCORE06C-Windows.log`로 기본 분대부터 자동 실행했다. 시작 300개체가 6개 유효 지역에서 생성됐고 실패는 0이었다. 실제 지역 배회 경로, 일시정지, 독립 처치 집계, 120초 시뮬레이션 경계의 예정 합계 400과 첫 처리 8개체, HUD를 확인했다. 종료 코드 0. 로그는 `Game/Logs/TFCORE06C-*`에 있다. 50분 연속 실플레이·최대 부하는 미측정이며, Windows 잠금 상태로 직접 조작과 한글 화면 배치는 미검수다.
+
+## TF-CORE-07A Map01 50분 생존 구조선과 탈출
+
+GDD v0.86 §5.0·§8.1과 AGENTS v29를 동기화했다. Map01 출격 시 NavMesh 도달성이 확인된 구조선 후보에서 경기 시드로 한 곳을 선택한다. 45분에 위치를 공개하고, 50분에 구조선이 도착하며, 55분에 탑승을 마감한다. 50분 최종 웨이브는 기존 스케줄에서만 발생한다. 예정 수량은 20개 지점 LV1 2,500마리다.
+
+HUD의 **위치 보기**로 카메라를 구조 지점에 맞춘다. 선택한 대원은 도착 후 구조선 표식을 우클릭하면 접근하여 개별 탑승한다. 탑승 범위는 기존 탈출 데모의 4m 프로토타입 값을 재사용하고, 같은 층에서 NavMesh 직접 접근을 확인한다. 중상 대원은 기존 행동 불가 규칙을 따른다. 탑승 대원은 선택·피해·경험치 공유에서 제외되며 기존 성장·소지품을 보존한다. 전원 탑승, 더 이상 생존 미탑승자가 없는 경우 또는 마감 시 결과를 한 번 확정한다. 결과에는 탈출·사망·미탈출 대원을 별도 분류하며 마지막 경기 XP와 레벨을 기록한다. 종료 시 이동·교전·기상·웨이브·배회·파밍 진행을 닫는다.
+
+- Edit Mode `MapEvacuationTests|ExtractionProgressTests|SurvivalWaveRunTests` 13/13. 45·50·55분 경계, 마감 및 정산 중복 방지, 후보 없음, 전원/부분/실패, 20개 지점 최종 웨이브 예정량을 검사했다.
+- Play Mode `Map01EvacuationTests|ExtractionDemoTests|Map01SurvivalWaveTests|Map01RevivalTests` 9/9. 실제 Map01에서 구조선 우클릭, 접근 취소와 재요청, 개별 탑승·선택 해제, 기존 소생·웨이브, 전멸 확정과 종료 뒤 피해 차단을 확인했다.
+- Windows x64 `Game/Builds/TFCORE07A/TaskForce.exe`. 기본 편성으로 출격한 뒤 `-batchmode -nographics -tfCore07A -tfRescueOutcome all|partial|failed -tfFarmSeed 3103`에서 각 시나리오를 개별로 실행했다. 단축 타임라인에서 위치 안내와 카메라 이동, 도착 전 차단, 일시정지, 우클릭 접근 후 탑승, 결과 HUD를 확인했다. 네 명 기준 전원 4명, 부분 1명·미탈출 3명, 실패 0명·미탈출 4명으로 세 실행 모두 종료 코드 0. 로그는 `Game/Logs/TFCORE07A-*`에 있다.
+
+Windows 잠금 상태로 수동 키·마우스와 한글 화면 배치는 미검수다. 실제 50분 동안의 플레이와 2,500개체 동시 부하는 측정하지 않았다. 영구 XP 정산, 장시간 경기 저장과 미처치 패널티는 후속이다.

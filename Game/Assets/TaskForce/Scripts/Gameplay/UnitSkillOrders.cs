@@ -27,6 +27,8 @@ namespace TaskForce.Rts
             internal SkillTarget Target;
             internal Func<Vector3, float, bool> Move;
             internal Func<Combatant, bool> Recover;
+            internal Func<SkillResult> Board;
+            internal float BoardingRadius;
             internal SupplyCrate Supply;
             internal Func<SupplyActionResult> TakeSupply;
             internal Action<SupplyActionResult> ReportSupply;
@@ -64,6 +66,18 @@ namespace TaskForce.Rts
             if (!append) actor.SetOrder(Order.Stop);
             LastFailure = SkillResult.None;
             pending.Enqueue(new Request { Target = target, Move = move, Recover = recover });
+            Result = SkillResult.Queued;
+            Advance(now);
+            return Result;
+        }
+
+        internal SkillResult QueueBoarding(Vector3 point, float radius, bool append, double now,
+            Func<Vector3, float, bool> move, Func<SkillResult> board)
+        {
+            if (!CanAct) return Fail(SkillResult.Blocked);
+            if (!append) actor.SetOrder(Order.Stop);
+            LastFailure = SkillResult.None;
+            pending.Enqueue(new Request { Target = new SkillTarget(point), BoardingRadius = radius, Move = move, Board = board });
             Result = SkillResult.Queued;
             Advance(now);
             return Result;
@@ -227,6 +241,18 @@ namespace TaskForce.Rts
         {
             if (current.Supply != null) return AdvanceSupply(now);
             if (current.Recover != null) return AdvanceRecovery(now);
+            if (current.Board != null)
+            {
+                var result = current.Board();
+                if (result == SkillResult.Moving) return WaitForApproach(current.Target.Point, current.BoardingRadius, now);
+                if (result == SkillResult.Applied) Result = result;
+                else
+                {
+                    if (walking) actor.ApplyOrder(Order.Stop, null);
+                    Fail(result);
+                }
+                return true;
+            }
             var skill = current.Skill;
             if (skill == null)
             {

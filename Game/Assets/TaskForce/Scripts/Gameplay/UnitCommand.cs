@@ -64,7 +64,7 @@ namespace TaskForce.Rts
 
         public string TeamName { get; private set; }
         public bool AcceptsWorldInput => encounterStarted && Time.frameCount > deploymentFrame &&
-            ActiveEncounter?.WaveDemo?.Status.Phase != WavePhase.Cleared;
+            ActiveEncounter?.WaveDemo?.Status.Phase != WavePhase.Cleared && ActiveEncounter?.MatchEnded != true;
         private bool encounterStarted;
         private int deploymentFrame;
 
@@ -103,7 +103,7 @@ namespace TaskForce.Rts
             deploymentFrame = Time.frameCount;
             encounterStarted = true;
             ActiveEncounter = gameObject.AddComponent<Encounter>();
-            ActiveEncounter.Begin(selection, settings.combat, settings.progression, settings.vision, settings.supplies, settings.infection, FloorRules, coreMatch: IsMapPreview, map: mapPreview, enableRoaming: settings.enableRoaming);
+            ActiveEncounter.Begin(selection, settings.combat, settings.progression, settings.vision, settings.supplies, settings.infection, FloorRules, coreMatch: IsMapPreview, map: mapPreview, enableRoaming: settings.enableRoaming, enableEvacuation: settings.enableEvacuation);
         }
 
         internal Encounter ActiveEncounter { get; private set; }
@@ -256,6 +256,7 @@ namespace TaskForce.Rts
 
         public void Issue(Order order, Combatant target = null)
         {
+            if (ActiveEncounter?.MatchEnded == true) return;
             foreach (var unit in selection.Selected)
                 unit.GetComponent<Combatant>().SetOrder(order, target);
         }
@@ -271,6 +272,7 @@ namespace TaskForce.Rts
         {
             IReadOnlyList<SquadUnit> units = selection.Selected;
             int count = units.Count;
+            if (ActiveEncounter?.MatchEnded == true) return Publish(MoveCommandStatus.InvalidDestination, 0, count);
             if (count == 0)
                 return Publish(MoveCommandStatus.NoSelection, 0, 0);
 

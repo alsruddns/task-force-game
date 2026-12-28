@@ -90,6 +90,7 @@ namespace TaskForce.Rts
                 CreateSurvivalWavePanel();
                 CreateRegionalWeatherMap();
                 CreateWeatherRadioPanel();
+                CreateEvacuationPanel(canvas);
             }
 
             var controls = (RectTransform)objectivePanel.Find("Controls");
@@ -608,6 +609,7 @@ namespace TaskForce.Rts
             RefreshWorldTime();
             RefreshWeatherStatus();
             RefreshSurvivalWaves();
+            RefreshEvacuation();
             RefreshWeatherRadio();
             RefreshRegionalWeather();
             RefreshInjuryTimers();

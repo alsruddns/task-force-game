@@ -53,6 +53,11 @@ namespace TaskForce.Rts
         private void RefreshRadioLayout()
         {
             float top = MinimapTop - RoamingHudExtension;
+            if (evacuationPanel != null && evacuationPanel.gameObject.activeSelf)
+            {
+                evacuationPanel.anchoredPosition = new Vector2(0, top);
+                top -= EvacuationPanelHeight + 5;
+            }
             if (weatherRadioPanel != null) weatherRadioPanel.anchoredPosition = new Vector2(0, top);
             if (disasterMap != null)
                 disasterMap.anchoredPosition = new Vector2(0, top -

@@ -8,7 +8,7 @@ namespace TaskForce.Rts
         internal bool IsSquadCorpse => !Enemy && roleStats.HasValue && squadMember != null &&
             !squadMember.HasExtracted && health <= 0 && !gameObject.activeSelf;
 
-        internal bool CanRevive => IsSquadCorpse &&
+        internal bool CanRevive => IsSquadCorpse && !encounter.MatchEnded &&
             navigation.TrySpawnPosition(transform.position, .2f, out var point) &&
             encounter.SameSupportFloor(transform.position, point);
 

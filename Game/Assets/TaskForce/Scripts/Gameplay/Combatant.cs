@@ -88,7 +88,8 @@ namespace TaskForce.Rts
         internal float SprintCost => HasInjury(Injury.Minor) ? InjuryRules.MinorSprintCost : 1;
         internal bool ActionBlocked => HasInjury(Injury.Critical);
         internal bool CanSprintOrJump => !ActionBlocked && !HasInjury(Injury.LegFracture);
-        internal bool CanUseSkill => Alive && !ActionBlocked;
+        internal bool CanReceiveMatchEffects => Alive && squadMember?.HasExtracted != true && encounter?.MatchEnded != true;
+        internal bool CanUseSkill => CanReceiveMatchEffects && !ActionBlocked;
         internal float SightRange(float baseline) =>
             HasInjury(Injury.Concussion) ? InjuryRules.ConcussionVisionMeters : Mathf.Max(0, baseline + ActiveLeaderAura.Sight);
         private float AccuracyPenalty => (HasInjury(Injury.ArmFracture) ? InjuryRules.ArmAccuracyPenalty : 0) +
@@ -267,7 +268,7 @@ namespace TaskForce.Rts
 
         internal void ApplyOrder(Order order, Combatant target, bool replaceSkillOrders = false)
         {
-            if (!Alive || (ActionBlocked && order != Order.Stop)) return;
+            if (!Alive || (order != Order.Stop && !CanUseSkill)) return;
             if (!Enemy && order == Order.Attack &&
                 (target == null || !target.Enemy || !target.Alive || !InRange(target) || !encounter.IsSpotted(target)))
                 return;
@@ -312,7 +313,8 @@ namespace TaskForce.Rts
             double statusRoll, double injuryDraw, double malfunctionRoll = 1)
         {
             double now = Time.timeAsDouble;
-            if (!TrySpendBasicAttackRound(malfunctionRoll, now)) return default;
+            if (!CanReceiveMatchEffects || target?.CanReceiveMatchEffects != true ||
+                !TrySpendBasicAttackRound(malfunctionRoll, now)) return default;
             if (!Enemy && ClassRole == ClassSkills.Scout) lastReconAttack = Time.timeAsDouble;
             double affinity = Monster == null ? stats.AffinityAgainst(target.SizeTypeId, target.DefenseTypeId) : 1;
             var result = target.ReceiveAttack(AttackProfile, affinity, hitRoll, damageRoll, criticalRoll, statusRoll,
@@ -331,7 +333,7 @@ namespace TaskForce.Rts
             double criticalRoll, double statusRoll, bool carriesInfection = false, int monsterGrade = 1,
             InjuryProfile injuryProfile = null, double injuryDraw = 0, double? gradeChance = null)
         {
-            if (!Alive) return default;
+            if (!CanReceiveMatchEffects) return default;
             var result = CombatDamage.Attack(attack, hitRoll, damageRoll, criticalRoll, affinity,
                 Defense, CriticalDefense, Shield + TemporaryShield, health);
             ApplyDamage(result);
@@ -357,7 +359,7 @@ namespace TaskForce.Rts
 
         internal void ReceiveTornadoDamage(double amount)
         {
-            if (!Alive || squadMember?.HasExtracted == true) return;
+            if (!CanReceiveMatchEffects) return;
             var result = CombatDamage.Route(DamageKind.FixedArea, amount, Shield + TemporaryShield, health);
             ApplyDamage(result);
             ObserveTraitHealth(Time.timeAsDouble);
@@ -365,7 +367,7 @@ namespace TaskForce.Rts
 
         internal DamageResult ReceiveFixedAreaDamage(double amount)
         {
-            if (!Alive) return default;
+            if (!CanReceiveMatchEffects) return default;
             var result = CombatDamage.Route(DamageKind.FixedArea, amount, Shield + TemporaryShield, health,
                 fixedAreaReduction: FixedAreaReduction);
             ApplyDamage(result);
@@ -455,7 +457,7 @@ namespace TaskForce.Rts
 
         internal bool TryHeal(int amount)
         {
-            if (!Alive || amount <= 0 || health >= Maximum) return false;
+            if (!CanReceiveMatchEffects || amount <= 0 || health >= Maximum) return false;
             health = System.Math.Min(Maximum, health + amount);
             HealthChanged?.Invoke();
             return true;
@@ -465,7 +467,7 @@ namespace TaskForce.Rts
 
         internal void ReceiveDirectHealthDamage(double amount, bool allowLastStand = true)
         {
-            if (!Alive) return;
+            if (!CanReceiveMatchEffects) return;
             ApplyDamage(CombatDamage.Route(DamageKind.DirectHealth, amount, Shield, health), allowLastStand);
             ObserveTraitHealth(Time.timeAsDouble);
         }
@@ -488,6 +490,7 @@ namespace TaskForce.Rts
                 Defeated?.Invoke(this, generation);
                 encounter.Recycle(this);
             }
+            else encounter.ResolveMapEvacuation();
         }
 
         internal bool TryClaimDefeat(int defeatedGeneration) =>
@@ -507,7 +510,7 @@ namespace TaskForce.Rts
 
         internal bool TrySpendEnergy(double amount)
         {
-            if (!Alive || !double.IsFinite(amount) || amount <= 0 || amount > Energy) return false;
+            if (!CanReceiveMatchEffects || !double.IsFinite(amount) || amount <= 0 || amount > Energy) return false;
             Energy -= amount;
             HealthChanged?.Invoke();
             return true;
@@ -515,7 +518,7 @@ namespace TaskForce.Rts
 
         internal void Recover(float seconds)
         {
-            if (!Alive || !float.IsFinite(seconds) || seconds <= 0) return;
+            if (!CanReceiveMatchEffects || !float.IsFinite(seconds) || seconds <= 0) return;
             if (health >= Maximum && Energy >= MaximumEnergy && Shield >= MaximumShield) return;
             int visibleHealth = Health;
             int visibleEnergy = (int)System.Math.Ceiling(Energy);
@@ -534,6 +537,7 @@ namespace TaskForce.Rts
 
         private void Update()
         {
+            if (!CanReceiveMatchEffects) return;
             if (encounter != null && encounter.WaveDemo?.Status.Phase != WavePhase.Cleared)
             {
                 if (Enemy) AdvanceSuppression(Time.timeAsDouble);

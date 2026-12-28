@@ -141,6 +141,11 @@ MonoBehaviour:
       percent: 15
     - id: port
       percent: 10
+  evacuation:
+    revealSeconds: 2700
+    arrivalSeconds: 3000
+    closeSeconds: 3300
+    boardingRadius: 4
   movementStat: 3
   playableBounds:
     serializedVersion: 2

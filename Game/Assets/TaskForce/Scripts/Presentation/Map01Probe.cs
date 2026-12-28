@@ -42,19 +42,113 @@ namespace TaskForce.Rts
         private static bool MonsterCatalogSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore06A") >= 0;
         private static bool SurvivalWavesSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore06B") >= 0;
         private static bool WeatherRadioSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore05D") >= 0;
+        private static bool EvacuationSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore07A") >= 0;
         private static bool RoamingSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore06C") >= 0;
         internal static bool Requested => InjurySmokeRequested || DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested && !CombatBalanceSmokeRequested && !WorldTimeSmokeRequested && !WeatherSmokeRequested && !RegionalWeatherSmokeRequested && !MonsterCatalogSmokeRequested && !SurvivalWavesSmokeRequested && !WeatherRadioSmokeRequested && !RoamingSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested && !CombatBalanceSmokeRequested && !WorldTimeSmokeRequested && !WeatherSmokeRequested && !RegionalWeatherSmokeRequested && !MonsterCatalogSmokeRequested && !SurvivalWavesSmokeRequested && !WeatherRadioSmokeRequested && !RoamingSmokeRequested && !EvacuationSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
+            if (EvacuationSmokeRequested)
+            {
+                StartCoroutine(VerifyEvacuationPlayer());
+                return;
+            }
             StartCoroutine(RoamingSmokeRequested ? VerifyRoamingPlayer() : WeatherRadioSmokeRequested ? VerifyWeatherRadioPlayer() : SurvivalWavesSmokeRequested ? VerifySurvivalWavesPlayer() : MonsterCatalogSmokeRequested ? VerifyMonsterCatalogPlayer() : RegionalWeatherSmokeRequested ? VerifyRegionalWeatherPlayer() : WeatherSmokeRequested ? VerifyWeatherPlayer() : WorldTimeSmokeRequested ? VerifyWorldTimePlayer() : CombatBalanceSmokeRequested ? VerifyCombatBalancePlayer() : RoleTraitsSmokeRequested ? VerifyRoleTraitsPlayer() : SharedSkillSmokeRequested ? VerifySharedSkillPlayer() : TraitSmokeRequested ? VerifyCommonTraitsPlayer() : LeaderAuraSmokeRequested ? VerifyLeaderAuraPlayer() : MagazineSmokeRequested ? VerifyMagazinePlayer() : InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
                 LogisticsSmokeRequested ? VerifyLogisticsPlayer() : InventorySmokeRequested ? VerifyInventoryPlayer() :
                 InjurySmokeRequested ? VerifyInjuryPlayer() : DamageSmokeRequested ? VerifyDamagePlayer() :
                 PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifyEvacuationPlayer()
+        {
+            yield return null;
+            string[] args = Environment.GetCommandLineArgs();
+            int outcomeArg = Array.IndexOf(args, "-tfRescueOutcome") + 1;
+            string target = outcomeArg > 0 && outcomeArg < args.Length ? args[outcomeArg] : "all";
+            bool deployed = Press("Use default squad");
+            yield return null;
+            var command = GetComponent<UnitCommand>();
+            var encounter = command.ActiveEncounter;
+            if (!deployed || encounter?.Evacuation == null || target is not ("all" or "partial" or "failed"))
+            {
+                Debug.LogError("TFCORE07A: deployment or scenario setup failed.");
+                Application.Quit(2);
+                yield break;
+            }
+
+            encounter.StartMapEvacuation(layout, new MapEvacuationSettings
+            {
+                revealSeconds = .25f, arrivalSeconds = .8f, closeSeconds = 4f
+            });
+            var run = encounter.Evacuation;
+            bool hidden = run.VisibleSite == null;
+            var selection = GetComponent<UnitSelection>();
+            var input = GetComponent<RtsInputController>();
+            var camera = FindFirstObjectByType<RtsCameraController>();
+            var first = selection.Units[0];
+            selection.SelectSingle(first, false);
+            double limit = Time.realtimeSinceStartupAsDouble + 8;
+            while (run.Phase == EvacuationPhase.Hidden && Time.realtimeSinceStartupAsDouble < limit)
+                yield return null;
+
+            if (run.VisibleSite is not Vector3 boat)
+            {
+                Debug.LogError("TFCORE07A: no reachable rescue candidate.");
+                Application.Quit(2);
+                yield break;
+            }
+            string siteId = run.VisibleSiteId;
+            // The reveal state is advanced in Update and the HUD enables its button in LateUpdate.
+            yield return null;
+            bool located = Press("Locate Rescue Site") && camera.Focus == MapRoute.Flat(boat);
+            Vector2 marker = camera.ViewCamera.WorldToScreenPoint(boat + Vector3.up);
+            input.IssueWorldMove(marker);
+            bool beforeArrival = !run.CanBoard && first.SkillOrders.Pending == 0 && !first.HasExtracted;
+
+            double pausedAt = run.Elapsed;
+            Time.timeScale = 0;
+            yield return new WaitForSecondsRealtime(.1f);
+            bool paused = run.Elapsed == pausedAt;
+            Time.timeScale = 1;
+            while (run.Phase == EvacuationPhase.Incoming && Time.realtimeSinceStartupAsDouble < limit)
+                yield return null;
+            bool arrived = run.CanBoard && run.VisibleSiteId == siteId;
+            bool approaching = target == "failed";
+            if (target != "failed" && MapRoute.TryGround(MapRoute.Flat(boat) + Vector2.right * 8, out var nearby) &&
+                first.Navigation.Agent.Warp(nearby))
+            {
+                input.IssueWorldMove(marker);
+                approaching = first.SkillOrders.Result == SkillResult.Moving;
+                while (!first.HasExtracted && !encounter.MatchEnded && Time.realtimeSinceStartupAsDouble < limit)
+                    yield return null;
+
+                if (target == "all")
+                    foreach (var unit in selection.Units)
+                    {
+                        if (unit.HasExtracted) continue;
+                        if (!unit.Navigation.Agent.Warp(boat)) break;
+                        selection.SelectSingle(unit, false);
+                        input.IssueWorldMove(marker);
+                    }
+            }
+
+            while (!encounter.MatchEnded && Time.realtimeSinceStartupAsDouble < limit) yield return null;
+            var result = run.Result;
+            yield return null;
+            bool overlay = GameObject.Find("Evacuation Result Title")?.GetComponent<Text>().text ==
+                UiText.Get("EvacuationResult" + result?.Outcome);
+            int boardedExpected = target == "all" ? selection.Units.Count : target == "partial" ? 1 : 0;
+            bool correct = result != null && result.Extracted == boardedExpected && result.Dead == 0 &&
+                result.Missing == selection.Units.Count - boardedExpected &&
+                result.Outcome.ToString().ToLowerInvariant() == target;
+            bool passed = hidden && located && beforeArrival && paused && arrived && approaching && correct &&
+                overlay && !command.AcceptsWorldInput;
+            Debug.Log($"TFCORE07A scenario={target} site={siteId} hidden={hidden} locate={located} earlyBlocked={beforeArrival} pause={paused} arrive={arrived} approach={approaching} outcome={result?.Outcome} boarded={result?.Extracted} dead={result?.Dead} missing={result?.Missing} hud={overlay} pass={passed}");
+            Application.Quit(passed ? 0 : 2);
         }
 
         private IEnumerator VerifyRoamingPlayer()
