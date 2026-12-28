@@ -1,0 +1,1 @@
+{"name":"TaskForce.Art.TailoredGarments.Tests","references":["TaskForce.Art.MotionPreview","TaskForce.Art.Preview","TaskForce.Art.FacePreview","TaskForce.Art.EnvironmentPreview","TaskForce.Art.DistancePreview","TaskForce.Art.LightingPreview"],"optionalUnityReferences":["TestAssemblies"],"autoReferenced":false}

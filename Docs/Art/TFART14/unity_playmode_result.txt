@@ -1,0 +1,2 @@
+Unity 6000.3.31f1, headless PlayMode, filter TaskForce.Art: 16/16 passed; 0 failed, 36.9201044 seconds.
+ART14 actual scene: 11 actors; 22 bones per human, all five clips, both role material palettes and separate glove/trouser/jacket material slots, four independent face variants, light/reinforced swap, far LOD deformation and restore, unchanged 44/62,800 static geometry, all three bounded route actors complete.

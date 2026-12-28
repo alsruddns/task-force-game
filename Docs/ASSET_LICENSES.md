@@ -96,3 +96,6 @@ Original deterministic macro-weathering color maps derived locally from the alre
 
 ## TF-ART-13 continuation (2026-12-28)
 Ethan_Field and Claire_Field are original locally tailored clothed appearances derived from the existing licensed GNM mesh and same 22-bone rig, with previous original animation curves, revised cosmetic geometry/mesh normals and original deterministic textile maps. No raw GNM model weights, outside asset provider or paid service. Source/Unity art files under ArtPipeline/TF-ART-13 and Game/Assets/TaskForce/Art/TFART13. Retain existing Google GNM Apache 2.0 LICENSE and exact attribution and existing Poly Haven CC0 records.
+
+## TF-ART-14 continuation (2026-12-28)
+Locally authored garment drape geometry and fitted decorative surface layers on existing Ethan_Field/Claire_Field licensed GNM-derived original neutral-base pilots, preserving the original 22-bone skeletal animation and modular cosmetics. New textile, helmet-cover and glove/boot albedo/normal maps are deterministic original local work with no downloaded third-party textures, paid services, external model data or raw GNM weights. Existing Apache 2.0 GNM attribution/LICENSE and Poly Haven CC0 environment metadata unchanged. ArtPipeline/TF-ART-14 and Game/Assets/TaskForce/Art/TFART14 contain editable source and exported art.

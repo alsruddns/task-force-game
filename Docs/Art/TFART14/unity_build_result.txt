@@ -1,0 +1,2 @@
+Blender 5.3.1 original source and FBX exports: TFART14_SOURCE_PASS.
+Unity 6000.3.31f1 batchmode: TFART14_BUILD_PASS, return code 0. See unity_geometry_metrics.json for exact mesh metrics. Bind pose difference zero; sampled merged skin animation maximum positional delta 7.166513569245581e-7 local mesh units.

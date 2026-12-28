@@ -1,0 +1,30 @@
+[
+  {
+    "name": "Ethan_Tailored",
+    "parts": 81,
+    "triangles": 25247,
+    "bones": 22,
+    "maxDrape": 0.03198384330470709,
+    "actions": [
+      "Ethan_Tailored_Attack",
+      "Ethan_Tailored_Hit",
+      "Ethan_Tailored_Idle",
+      "Ethan_Tailored_Run",
+      "Ethan_Tailored_Walk"
+    ]
+  },
+  {
+    "name": "Claire_Tailored",
+    "parts": 87,
+    "triangles": 25511,
+    "bones": 22,
+    "maxDrape": 0.03190366862308725,
+    "actions": [
+      "Claire_Tailored_Attack",
+      "Claire_Tailored_Hit",
+      "Claire_Tailored_Idle",
+      "Claire_Tailored_Run",
+      "Claire_Tailored_Walk"
+    ]
+  }
+]
