@@ -993,3 +993,11 @@ Map01의 기존 방향 조명 `Sun`을 환경 조명 밝기에 연결했다. 설
 - Edit Mode `CameraSceneOptionsTests|GameGraphicsOptionsTests|GameDisplayOptionTests` 15/15. 축별 범위, 설정 마이그레이션과 재열기를 확인했다. Play Mode 3/3. 마우스 휠·재지정 줌 키, 카메라 범위, 환경 조명 밝기와 시야 판정 독립성, 기존 그래픽 및 카메라 조작을 검증했다.
 - Windows x64 `Game/Builds/TFCORE15D/TaskForce.exe` 빌드 성공. 숨김 BelowNormal에서 `-batchmode -nographics -noaudio -job-worker-count 2 -tfCore15D -tfCameraSession <임시-GUID>`, 두 번째 프로세스에 `-tfCameraReopen`을 추가해 재실행·복원·기본값을 검증했다. 960×720/FHD/QHD 한·영 레이아웃을 확인했다. 로그 `Game/Logs/TFCORE15D-Windows-{Save,Reopen}.log`.
 - 별도 8 NPC 저부하 진단의 시작·종료 카메라 값 100/100/100%와 조명 1.5는 `Game/Logs/TFCORE15D-Trace/smoke-3112/summary.json`에서 확인했다. 실제 화면 조명과 픽셀 렌더링은 미검증이다.
+
+## TF-CORE-16A 실시간 Map01과 군중 부하
+
+별도 Windows x64 `Game/Builds/TFCORE16A/TaskForce.exe`와 [진단 실행·결과](PERFORMANCE.md)를 보존했다. 숨김, Null 그래픽, 격리 프로필, 게임 속도 1배로 실행했다. 표준 8인 실시간 경기는 구조선 공개·접근 후 게임 46분 46.5초에 8명 사망으로 종료됐다. 정산 1회. 50분 도착·탑승과 55분 경계의 실시간 검증은 미완이다. 활성 NPC 최대 10,693개, CPU p95 62.354ms/p99 107.304ms.
+
+별도의 300/500/1,000/2,500 단계는 모두 같은 수의 실제 비전투 렌더러와 NavMeshAgent 인스턴스를 확인했다. 2,500개 단계의 p95/p99는 16.678/16.855ms, 이동 요청 승인 2,493건, 비활성 풀 반환 2,500개다. 일반 몬스터 AI와 실제 렌더 부하는 각 검증 방식의 범위를 구분한다. 확인한 병목은 실시간 경기의 긴 메인 스레드 프레임 구간이며, 서브시스템별 기여와 GPU/FPS는 미검증이다.
+
+- Edit Mode `PerformanceTraceTests` 2/2, Play Mode `Map01PerformanceTests` 1/1. Windows 실시간·군중 검증 프로세스는 각각 종료 코드 0으로 기록을 완결했다. 자세한 수치와 재현 명령은 PERFORMANCE.md에 있다.

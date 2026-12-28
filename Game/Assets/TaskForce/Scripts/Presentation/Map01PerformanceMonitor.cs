@@ -13,7 +13,7 @@ namespace TaskForce.Rts
         private Encounter encounter;
         private PlayerMatchSaves saves;
         private string directory, build;
-        private bool smoke;
+        private bool smoke, live;
         private PerformanceTrace trace;
         private ProfilerRecorder cpu, gc;
         private double start, nextSample;
@@ -26,12 +26,13 @@ namespace TaskForce.Rts
         internal bool Ended { get; private set; }
         internal bool Failed { get; private set; }
 
-        internal void Configure(UnitCommand commands, string output, string buildId, bool smallSmoke)
+        internal void Configure(UnitCommand commands, string output, string buildId, bool smallSmoke, bool realTime = false)
         {
             command = commands;
             directory = output;
             build = buildId;
             smoke = smallSmoke;
+            live = realTime;
             saves = command.PlayerSaves;
             saves.Saved += OnSaved;
         }
@@ -83,7 +84,7 @@ namespace TaskForce.Rts
                 gpu = graphics ? SystemInfo.graphicsDeviceName : "N/A",
                 width = graphics ? Screen.width : 0,
                 height = graphics ? Screen.height : 0,
-                mode = smoke ? "bounded_headless_smoke" : "map01_survival",
+                mode = smoke ? "bounded_headless_smoke" : live ? "map01_realtime_scripted" : "map01_survival",
                 difficulty = active.Difficulty.ToString(),
                 squadSize = command.SquadMembers.Count,
                 startedUtc = DateTime.UtcNow.ToString("O"),
@@ -163,8 +164,23 @@ namespace TaskForce.Rts
             if (!settlementLogged && encounter.CompletedSurvival != null)
             {
                 settlementLogged = true;
-                trace.Event("settlement", $"{encounter.CompletedSurvival.outcome}; applied={encounter.Settlement != null}");
+                var result = encounter.Evacuation.Result;
+                var recorded = encounter.CompletedSurvival;
+                trace.Event("settlement", $"{recorded.outcome}; extracted={result.Extracted}; dead={result.Dead}; " +
+                    $"missing={result.Missing}; finalWave={recorded.finalWave}; applied={encounter.Settlement != null}");
             }
+        }
+
+        internal void InputEvent(string detail)
+        {
+            if (trace == null) return;
+            try
+            {
+                SetClocks();
+                trace.Event("scripted_input", detail);
+            }
+            catch (IOException error) { Fail(error); }
+            catch (UnauthorizedAccessException error) { Fail(error); }
         }
 
         private void OnSaved(Encounter savedMatch, MatchSaveType type)

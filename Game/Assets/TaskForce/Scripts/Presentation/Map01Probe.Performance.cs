@@ -17,8 +17,10 @@ namespace TaskForce.Rts
             yield return null;
             var args = Environment.GetCommandLineArgs();
             bool smoke = args.Contains("-tfPerformanceSmoke");
-            if (TraitProfile.RegularProfileAllowed || (Application.isBatchMode && !smoke) ||
-                (smoke && (!Application.isBatchMode || SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)) ||
+            bool live = args.Contains("-tfPerformanceLive");
+            if (TraitProfile.RegularProfileAllowed || (Application.isBatchMode && !smoke && !live) || (smoke && live) ||
+                ((smoke || live) && (!Application.isBatchMode || SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)) ||
+                (live && Time.timeScale != 1) ||
                 !int.TryParse(PerformanceArg(args, "-tfFarmSeed"), out _) ||
                 !TryPerformanceDirectory(args, out string folder, out string build))
             {
@@ -32,9 +34,20 @@ namespace TaskForce.Rts
             string settings = PlayerPrefs.GetString(GameDisplayOptions.PreferenceKey);
             command.UseIsolatedSaves(Path.Combine(folder, "IsolatedSlots"));
             if (!smoke) command.Display.BindGraphics(GameGraphicsRuntime.Apply);
+            if (live)
+            {
+                var graphics = command.Display.Graphics;
+                graphics.frameLimit = GameFrameLimit.Fps60;
+                command.Display.SetGraphics(graphics);
+            }
             var monitor = gameObject.AddComponent<Map01PerformanceMonitor>();
-            monitor.Configure(command, folder, build, smoke);
+            monitor.Configure(command, folder, build, smoke, live);
             Debug.Log("Map01 diagnostics: " + folder);
+            if (live)
+            {
+                yield return RunLiveMap01(command, monitor, folder, regular, settings);
+                yield break;
+            }
             if (!smoke) yield break;
 
             // Spawn one existing roaming batch before yielding a frame. Keep the rest of the
