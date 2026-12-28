@@ -18,16 +18,45 @@ namespace TaskForce.Rts
         private static bool PresetSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore01C") >= 0;
         private static bool DamageSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore02A") >= 0;
         private static bool InjurySmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore02B") >= 0;
+        private static bool InventorySmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore03A") >= 0;
         internal static bool Requested => InjurySmokeRequested || DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            StartCoroutine(InjurySmokeRequested ? VerifyInjuryPlayer() : DamageSmokeRequested ? VerifyDamagePlayer() :
+            StartCoroutine(InventorySmokeRequested ? VerifyInventoryPlayer() :
+                InjurySmokeRequested ? VerifyInjuryPlayer() : DamageSmokeRequested ? VerifyDamagePlayer() :
                 PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifyInventoryPlayer()
+        {
+            yield return null;
+            var command = GetComponent<UnitCommand>();
+            var selection = GetComponent<UnitSelection>();
+            bool opened = Press("Use default squad");
+            yield return null;
+            if (!opened || !command.AcceptsWorldInput)
+            {
+                Debug.LogError("TFCORE03A: formation did not deploy.");
+                Application.Quit(2);
+                yield break;
+            }
+            var unit = selection.Units[0];
+            var actor = unit.GetComponent<Combatant>();
+            selection.SelectSingle(unit, false);
+            bool picked = Press("Take Treatment Button") && unit.Inventory.Quantity(0) == 1;
+            actor.ReceiveDirectHealthDamage(50);
+            bool used = Press("Inventory F1") && unit.Inventory.IsUsing;
+            yield return new WaitForSeconds(1.1f);
+            bool ok = picked && used && actor.CurrentHealth == actor.Maximum && unit.Inventory.Quantity(0) == 0 &&
+                unit.Inventory.TotalSlots == 8 && unit.Inventory.Quantity(UnitInventory.ReserveSlot) == 8 &&
+                unit.Inventory.At(UnitInventory.PrimarySlot).LoadedMagazines == 1;
+            Debug.Log($"TFCORE03A: slots={unit.Inventory.TotalSlots}; reserves={unit.Inventory.Quantity(UnitInventory.ReserveSlot)}; pickup={picked}; treatment={used}; pass={ok}.");
+            Application.Quit(ok ? 0 : 2);
         }
 
         private IEnumerator VerifyInjuryPlayer()

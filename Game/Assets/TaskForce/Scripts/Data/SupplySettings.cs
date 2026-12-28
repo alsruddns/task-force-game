@@ -51,6 +51,15 @@ namespace TaskForce.Rts
         public InfectionCureDefinition infectionCure = new() { id = "infection-cure" };
         public Vector3[] cureCratePositions = Array.Empty<Vector3>();
 
+        [Serializable]
+        public sealed class EquipmentPlacement
+        {
+            public string equipmentId;
+            public Vector3 position;
+        }
+
+        public EquipmentPlacement[] equipment = Array.Empty<EquipmentPlacement>();
+
         internal bool IsValid => generalSlots > 0 && float.IsFinite(pickupDistance) &&
             pickupDistance > 0 && treatment != null && treatment.IsValid &&
             infectionCure != null && infectionCure.IsValid && treatment.id != infectionCure.id;

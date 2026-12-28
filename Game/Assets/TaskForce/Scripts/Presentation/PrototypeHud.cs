@@ -142,6 +142,7 @@ namespace TaskForce.Rts
                 injuryList.alignment = TextAnchor.UpperLeft;
                 injuryPanel.gameObject.SetActive(false);
             }
+            CreateInventoryPanel(canvas);
             CreateGrowthPanel(canvas);
             hudLabels = canvas.GetComponentsInChildren<Text>(true);
             RefreshDetails();
@@ -336,6 +337,7 @@ namespace TaskForce.Rts
             survivalButton.onClick.AddListener(StartSurvivalPreset);
             BindWave(command.ActiveEncounter?.WaveDemo);
             input.TestFlarePlacementChanged += RefreshFlareButton;
+            input.InventorySlotUsed += ShowSupplyResult;
             input.MarkerPlacementResult += ShowMarkerResult;
             command.MoveIssued += ShowCommand;
             command.StanceChanged += RefreshStance;
@@ -361,6 +363,7 @@ namespace TaskForce.Rts
             survivalButton.onClick.RemoveListener(StartSurvivalPreset);
             BindWave(null);
             input.TestFlarePlacementChanged -= RefreshFlareButton;
+            input.InventorySlotUsed -= ShowSupplyResult;
             input.MarkerPlacementResult -= ShowMarkerResult;
             Inspect(null);
             command.MoveIssued -= ShowCommand;
@@ -445,6 +448,7 @@ namespace TaskForce.Rts
                     : UiText.Get("InfectionSupply", UiText.Get(healthSubject.IsInfected ? "InfectionActive" : "InfectionNone"), cures)
                 : "";
             RefreshInjuryTimers();
+            RefreshInventoryPanel();
         }
 
         private void TakeTreatment() => ShowSupplyResult(command.TakeNearbySupply());
@@ -460,6 +464,10 @@ namespace TaskForce.Rts
                 SupplyActionResult.Collected => "SupplyCollected",
                 SupplyActionResult.InfectionCured => "InfectionCured",
                 SupplyActionResult.ActionBlocked => "InjuryActionBlocked",
+                SupplyActionResult.EmptyInventorySlot => "InventorySlotEmpty",
+                SupplyActionResult.EquipmentPassive => "InventoryPassive",
+                SupplyActionResult.EquipmentUnavailable => "InventoryEquipmentUnavailable",
+                SupplyActionResult.EquipmentDropped => "InventoryEquipmentDropped",
                 SupplyActionResult.NotInfected => "NotInfected",
                 SupplyActionResult.Healed => "TreatmentUsed",
                 SupplyActionResult.EmptyCrate => "EmptyNearby",

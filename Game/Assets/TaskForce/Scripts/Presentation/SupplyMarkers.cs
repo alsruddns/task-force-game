@@ -18,7 +18,8 @@ namespace TaskForce.Rts
                 float y = Screen.height - point.y;
                 GUI.DrawTexture(new Rect(point.x - 5, y - 5, 10, 10), Texture2D.whiteTexture);
                 UiText.DrawMarker(new Rect(point.x + 8, y - 12, 120, 24),
-                    crate.IsEmpty ? "EmptyCrate" : crate.ContainsInfectionCure ? "CureCrate" : "SupplyCrate");
+                    crate.IsEmpty ? "EmptyCrate" : crate.Equipment?.LabelKey ??
+                        (crate.ContainsInfectionCure ? "CureCrate" : "SupplyCrate"));
             }
             GUI.color = previous;
         }

@@ -133,10 +133,17 @@ MonoBehaviour:
     treatment:
       id: treatment
       healthRestored: 150
-    cratePositions: []
+    cratePositions:
+    - {x: -1053, y: 0, z: -1103}
     infectionCure:
       id: infection-cure
-    cureCratePositions: []
+    cureCratePositions:
+    - {x: -1047, y: 0, z: -1103}
+    equipment:
+    - equipmentId: armor.light
+      position: {x: -1053, y: 0, z: -1097}
+    - equipmentId: armor.reinforced
+      position: {x: -1047, y: 0, z: -1097}
   infection:
     hitChance: 0.2
     durationSeconds: 120

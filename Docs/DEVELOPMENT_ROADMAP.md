@@ -239,3 +239,16 @@ Windows x64 전용 빌드는 `Game/Builds/TFCORE02B/TaskForce.exe`다. 일반 �
 선별 재검증에서 Edit Mode `InjuryRulesTests` 26/26, Play Mode `Map01InjuryTests|Map01CombatDamageTests` 3/3 통과. `Game/TestResults/CORE02B-Refresh-Edit.xml`, `CORE02B-Refresh-Play.xml`에 결과를 남겼다. Windows x64 `Game/Builds/TFCORE02B/TaskForce.exe`의 `-tfCore02B` 실행 검사는 골절 재발로 지속시간이 갱신되고 이동속도 감소가 중첩되지 않으며, 치료 후 30m/s로 복구하는 것을 확인했다. 종료 코드 0. Windows 세션 잠금으로 수동 화면 검수는 진행하지 못했다.
 
 같은 변경 묶음에서 공식 GDD v0.57 §6.4.1과 AGENTS v20을 동기화했다. 스킬 발동 유형과 가상 투사체 이동속도는 문서에 반영했다.
+
+## TF-CORE-03A 대원별 8칸 인벤토리와 장착
+
+AGENTS v20 및 GDD v0.57 §§3, 6.1/6.2, 9.1/9.3/9.6 기준. Map01은 대원별 F1~F5 기타, F6 예비 탄창, F7 주무기, F8 방어구를 사용한다. 기존 훈련장은 보급·치료 흐름을 유지했다.
+
+- `InventoryItems.cs`는 안정 ID·내부 Lv·분류·스택 한도·병과 호환·방어구 속성을 불변 정의에 두고, 각 소모품·탄창·장비의 개별 ID와 현재 소유자·장전 표시 상태를 `ItemInstance`로 분리한다. 같은 소모품은 슬롯당 최대 5개다. 시작 주무기는 장전 탄창 1개, F6은 예비 공통 탄창 8개, F8은 기본 방어구다.
+- 기존 보급 상자와 치료 처리를 재사용한다. Map01 시작 구역에 치료제·감염치료제와 경량·강화 방어구 시험 배치를 두었다. 선택 대원에게 **Take Supply**로 가까운 상자를 습득하고 F1~F5 또는 해당 HUD 칸으로 1초 치료를 시작한다. 이동·Esc로 취소하거나 사용할 수 없는 경우 수량이 보존된다. UI가 포커스를 가진 동안 인벤토리 단축키 입력을 차단한다.
+- 기본·경량·강화·특수 방어구·특수 강화복의 일반/치명 방어, 쉴드 최대치, 이동 보정은 데이터로 정의했다. 장착은 기존 02A와 방어 AP에 반영한다. 교체는 현재 쉴드를 새 최대치 이하로 유지하며 즉시 회복시키지 않는다. 해제 상태에서는 재생할 쉴드가 없다. 교체한 구 장비는 해당 보급 위치에 남기고, **Drop primary / Drop armor**로 내려놓은 장비도 기존 습득 경로로 되찾을 수 있다. 장전 상태는 장비 인스턴스에 남는다.
+- HUD는 F6~F8의 현재 상태를 표시하며, 해당 키와 버튼은 아직 장비 효과를 발동하지 않는다. 주무기 분류·병과 제한·장전 여부는 구현했고, F7 전투 수치/파츠 효과와 F8 특수 활성 효과, 탄약 소모·재장전·사격 모드, 탄창박스·과적, 양도·분할·자동 정리와 전역 파밍은 후속 범위다.
+
+Edit Mode `InventorySlotTests|SupplyCrateTests|CombatDamageTests` 9/9, Play Mode `Map01InventoryTests|Map01InjuryTests|Map01CombatDamageTests|Map01GrowthTests|InfectionFlowTests|SupplyFlowTests` 9/9. 결과는 `Game/TestResults/CORE03A-Edit.xml`, `CORE03A-Play.xml`에 있다. Map01 편성 진입, 상자 습득, 실제 입력 이벤트를 통한 F1과 Esc, UI 포커스 차단, AP와 방어구 교체·드롭·회수 시 현재 쉴드를 확인했다.
+
+Windows x64 `Game/Builds/TFCORE03A/TaskForce.exe`에서 **Use default squad → 대원 한 명 선택 → Take Supply → F1** 경로를 사용한다. 자동 재현은 `-tfCore03A -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -logFile CORE03A-Windows.log`이다. 기존 편성 화면으로 출격하여 8칸, 예비 탄창 8개, 실제 상자 습득과 F1 HUD 칸 치료를 검사했다. Windows 잠금으로 직접 조작, 화면 배치와 한글 글립은 수동 검수가 남았다.

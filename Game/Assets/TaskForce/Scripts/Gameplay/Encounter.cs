@@ -135,7 +135,9 @@ namespace TaskForce.Rts
             {
                 unit.Progression = coreMatch ? MatchCoreRules.NewProgression() : new UnitProgression(progression);
                 unit.HasExtracted = false;
-                if (supplies != null && supplies.IsValid)
+                if (coreMatch)
+                    unit.Inventory = new UnitInventory(unit.DeploymentMember?.RoleId, config.coreStartingArmor);
+                else if (supplies != null && supplies.IsValid)
                     unit.Inventory = new UnitInventory(supplies.generalSlots);
                 squad.Add(unit);
                 var actor = unit.gameObject.AddComponent<Combatant>();
@@ -189,6 +191,15 @@ namespace TaskForce.Rts
             var occupied = new HashSet<Vector3>();
             AddSupplyCrates(settings.cratePositions, settings.treatment, settings.pickupDistance, occupied);
             AddSupplyCrates(settings.cureCratePositions, settings.infectionCure, settings.pickupDistance, occupied);
+            equipmentPickupDistance = settings.pickupDistance;
+            if (!CoreMatch || settings.equipment == null) return;
+            foreach (var placement in settings.equipment)
+            {
+                if (placement == null) continue;
+                var definition = InventoryCatalog.FindEquipment(placement.equipmentId);
+                if (definition != null && TryResolveSpawnPoint(placement.position, out var point) && occupied.Add(point))
+                    supplyCrates.Add(new SupplyCrate(point, new ItemInstance(definition), equipmentPickupDistance));
+            }
         }
 
         private void AddSupplyCrates(Vector3[] points, GeneralItemDefinition item, float distance, HashSet<Vector3> occupied)
@@ -197,6 +208,21 @@ namespace TaskForce.Rts
             foreach (var point in points)
                 if (TryResolveSpawnPoint(point, out var resolved) && occupied.Add(resolved))
                     supplyCrates.Add(new SupplyCrate(resolved, item, distance));
+        }
+
+        private float equipmentPickupDistance = 3.5f;
+
+        internal SupplyActionResult DropEquipment(SquadUnit unit, int slot)
+        {
+            if (unit == null || !unit.TryGetComponent<Combatant>(out var actor) || !actor.Alive)
+                return SupplyActionResult.SelectOneLivingMember;
+            if (actor.ActionBlocked) return SupplyActionResult.ActionBlocked;
+            if (!TryResolveSpawnPoint(unit.transform.position, out var point))
+                return SupplyActionResult.EquipmentUnavailable;
+            var item = unit.Inventory?.Unequip(slot);
+            if (item == null) return SupplyActionResult.EquipmentUnavailable;
+            supplyCrates.Add(new SupplyCrate(point, item, equipmentPickupDistance));
+            return SupplyActionResult.EquipmentDropped;
         }
 
         internal SupplyActionResult TakeNearbySupply(SquadUnit unit)

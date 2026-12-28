@@ -5,22 +5,32 @@ namespace TaskForce.Rts
     internal enum SupplyActionResult
     {
         SelectOneLivingMember, NoCrateInRange, EmptyCrate, InventoryFull, Collected,
-        NoTreatment, HealingUnavailable, Healed, InfectionCured, NotInfected, Treating, ActionBlocked
+        NoTreatment, HealingUnavailable, Healed, InfectionCured, NotInfected, Treating, ActionBlocked,
+        EmptyInventorySlot, EquipmentPassive, EquipmentUnavailable, EquipmentDropped
     }
 
     internal sealed class SupplyCrate
     {
         private readonly GeneralItemDefinition item;
+        private ItemInstance equipment;
         private readonly float rangeSquared;
 
         internal Vector3 Position { get; }
         internal bool IsEmpty { get; private set; }
         internal bool ContainsInfectionCure => item is InfectionCureDefinition;
+        internal ItemDefinition Equipment => equipment?.Definition;
 
         internal SupplyCrate(Vector3 position, GeneralItemDefinition item, float pickupDistance)
         {
             Position = position;
             this.item = item;
+            rangeSquared = pickupDistance * pickupDistance;
+        }
+
+        internal SupplyCrate(Vector3 position, ItemInstance equipment, float pickupDistance)
+        {
+            Position = position;
+            this.equipment = equipment;
             rangeSquared = pickupDistance * pickupDistance;
         }
 
@@ -31,6 +41,13 @@ namespace TaskForce.Rts
             if (!alive || inventory == null) return SupplyActionResult.SelectOneLivingMember;
             if (!InRange(origin)) return SupplyActionResult.NoCrateInRange;
             if (IsEmpty) return SupplyActionResult.EmptyCrate;
+            if (equipment != null)
+            {
+                if (!inventory.TryEquip(equipment, out var replaced)) return SupplyActionResult.EquipmentUnavailable;
+                equipment = replaced;
+                IsEmpty = replaced == null;
+                return SupplyActionResult.Collected;
+            }
             IsEmpty = true;
             if (!inventory.TryStore(item))
             {

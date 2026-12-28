@@ -98,6 +98,8 @@ namespace TaskForce.Rts
                 CancelGesture();
         }
 
+        internal event System.Action<SupplyActionResult> InventorySlotUsed;
+
         private void Update()
         {
             if (!command.AcceptsWorldInput) return;
@@ -121,6 +123,15 @@ namespace TaskForce.Rts
             {
                 CancelGesture();
                 return;
+            }
+            if (keys != null && command.IsMapPreview && !overUi && focus == null)
+            {
+                for (int slot = 0; slot < UnitInventory.SlotCount; slot++)
+                {
+                    if (!keys[(Key)((int)Key.F1 + slot)].wasPressedThisFrame) continue;
+                    InventorySlotUsed?.Invoke(command.UseInventorySlot(slot));
+                    break;
+                }
             }
             if (keys != null && !overUi)
             {

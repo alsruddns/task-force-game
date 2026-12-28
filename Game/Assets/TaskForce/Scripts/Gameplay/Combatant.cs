@@ -31,8 +31,13 @@ namespace TaskForce.Rts
         private CombatArmor armor;
         private CombatShield shield;
 
-        internal double Defense => (armor?.defense ?? 0) + (roleStats.HasValue
-            ? GrowthInvestment.BaseDefense + AttributeRank(GrowthAttribute.Defense) * GrowthInvestment.DefensePerRank : 0);
+        private ItemDefinition EquippedArmor => squadMember?.Inventory?.At(UnitInventory.ArmorSlot)?.Definition;
+        internal double Defense => roleStats.HasValue
+            ? GrowthInvestment.BaseDefense + AttributeRank(GrowthAttribute.Defense) * GrowthInvestment.DefensePerRank +
+                (EquippedArmor?.Armor.Defense ?? 0) : armor?.defense ?? 0;
+        internal float CriticalDefense => roleStats.HasValue ? EquippedArmor?.Armor.CriticalDefense ?? 0 : armor?.criticalDefense ?? 0;
+        private float FixedAreaReduction => roleStats.HasValue
+            ? EquippedArmor?.Armor.FixedAreaReduction ?? 0 : armor?.fixedAreaReduction ?? 0;
 
         internal AttackProfile AttackProfile
         {
@@ -49,7 +54,8 @@ namespace TaskForce.Rts
         internal float StatusReduction => AttributeRank(GrowthAttribute.Defense) * GrowthInvestment.StatusReductionPerRank;
 
         internal float WalkSpeed => (roleStats.GetValueOrDefault().WalkSpeed +
-            AttributeRank(GrowthAttribute.Mobility) * GrowthInvestment.MovementStatPerRank * Map01Layout.MetersPerSecondPerStat) *
+            (AttributeRank(GrowthAttribute.Mobility) * GrowthInvestment.MovementStatPerRank +
+                (EquippedArmor?.Armor.MoveStat ?? 0)) * Map01Layout.MetersPerSecondPerStat) *
             (HasInjury(Injury.LegFracture) ? InjuryRules.LegSpeed : 1);
         internal float SprintCost => HasInjury(Injury.Minor) ? InjuryRules.MinorSprintCost : 1;
         internal bool ActionBlocked => HasInjury(Injury.Critical);
@@ -161,8 +167,10 @@ namespace TaskForce.Rts
             miniBossHealth = Enemy ? bossHealth : 0;
             health = Maximum;
             Energy = MaximumEnergy;
-            armor = roleStats.HasValue ? owner.Config.coreStartingArmor : stats.armor;
-            shield.Reset(armor?.shield ?? 0);
+            armor = roleStats.HasValue ? null : stats.armor;
+            shield.Reset(roleStats.HasValue ? EquippedArmor?.Armor.Shield ?? 0 : armor?.shield ?? 0);
+            if (roleStats.HasValue && squadMember.Inventory != null)
+                squadMember.Inventory.EquipmentChanged += RefreshEquipment;
             nextHit = nextPath = Requests = 0;
             SetOrder(Enemy ? Order.Hunt : Order.Stop);
         }
@@ -230,7 +238,7 @@ namespace TaskForce.Rts
         {
             if (!Alive) return default;
             var result = CombatDamage.Attack(attack, hitRoll, damageRoll, criticalRoll, affinity,
-                Defense, armor?.criticalDefense ?? 0, Shield, health);
+                Defense, CriticalDefense, Shield, health);
             ApplyDamage(result);
             if (carriesInfection && result.HealthLoss > 0 && Alive && !Enemy)
             {
@@ -253,9 +261,22 @@ namespace TaskForce.Rts
         {
             if (!Alive) return default;
             var result = CombatDamage.Route(DamageKind.FixedArea, amount, Shield, health,
-                fixedAreaReduction: armor?.fixedAreaReduction ?? 0);
+                fixedAreaReduction: FixedAreaReduction);
             ApplyDamage(result);
             return result;
+        }
+
+        private void RefreshEquipment()
+        {
+            shield.SetMaximum(EquippedArmor?.Armor.Shield ?? 0, Time.timeAsDouble);
+            navigation.SetWalkSpeed(WalkSpeed);
+            HealthChanged?.Invoke();
+        }
+
+        private void OnDestroy()
+        {
+            if (squadMember != null && squadMember.Inventory != null)
+                squadMember.Inventory.EquipmentChanged -= RefreshEquipment;
         }
 
         private void OnDisable()

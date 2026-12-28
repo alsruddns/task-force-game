@@ -47,8 +47,14 @@ namespace TaskForce.Rts.Editor
             settings.CameraSettings.minFocus = layout.playableBounds.min;
             settings.CameraSettings.maxFocus = layout.playableBounds.max;
             settings.combat.count = 0;
-            settings.supplies.cratePositions = Array.Empty<Vector3>();
-            settings.supplies.cureCratePositions = Array.Empty<Vector3>();
+            settings.supplies.treatment.healthRestored = 150;
+            settings.supplies.cratePositions = new[] { layout.formationStart + new Vector3(-3, 0, 2) };
+            settings.supplies.cureCratePositions = new[] { layout.formationStart + new Vector3(3, 0, 2) };
+            settings.supplies.equipment = new[]
+            {
+                new SupplySettings.EquipmentPlacement { equipmentId = "armor.light", position = layout.formationStart + new Vector3(-3, 0, 8) },
+                new SupplySettings.EquipmentPlacement { equipmentId = "armor.reinforced", position = layout.formationStart + new Vector3(3, 0, 8) }
+            };
             settings.waveDemo.spawnPoints = Array.Empty<Vector3>();
             settings.survival.rescuePoints = Array.Empty<Vector3>();
             AssetDatabase.CreateAsset(settings, SettingsPath);

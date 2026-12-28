@@ -132,6 +132,14 @@ namespace TaskForce.Rts
             return cancelled;
         }
 
+        internal SupplyActionResult UseInventorySlot(int slot) =>
+            IsMapPreview && TryGetSingleLivingMember(out var unit, out var actor) && unit.Inventory != null
+                ? unit.Inventory.UseSlot(actor, slot) : SupplyActionResult.SelectOneLivingMember;
+
+        internal SupplyActionResult DropEquipment(int slot) =>
+            IsMapPreview && TryGetSingleLivingMember(out var unit, out _)
+                ? ActiveEncounter.DropEquipment(unit, slot) : SupplyActionResult.SelectOneLivingMember;
+
         internal SupplyActionResult UseTreatment() => UseSupply(TreatmentId);
         internal SupplyActionResult UseInfectionCure() => UseSupply(InfectionCureId);
 

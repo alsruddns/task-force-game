@@ -125,6 +125,14 @@ namespace TaskForce.Rts
             resumeAt = double.NegativeInfinity;
         }
 
+        internal void SetMaximum(double maximum, double now)
+        {
+            bool wasEquipped = Maximum > 0;
+            Maximum = maximum;
+            Current = Math.Min(Current, maximum);
+            if (!wasEquipped && maximum > 0) resumeAt = now + Delay;
+        }
+
         internal void Reduce(double amount, double now)
         {
             if (amount <= 0) return;
