@@ -44,8 +44,9 @@ namespace TaskForce.Rts.Tests
             }
         }
 
-        [Test]
-        public void SkinMountIsRendererOnlyAndMissingAssetsRestoreTheAuthoredFallback()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void SkinMountIsRendererOnlyAndMissingAssetsRestoreTheAuthoredFallback(bool hasDefault)
         {
             var unit = new GameObject("cosmetic fixture");
             var anchor = new GameObject("skin anchor");
@@ -54,6 +55,7 @@ namespace TaskForce.Rts.Tests
             defaultBody.transform.SetParent(unit.transform, false);
             var fallback = defaultBody.GetComponent<Renderer>();
             var appearance = unit.AddComponent<EquipmentAppearance>();
+            var defaultMesh = new Mesh { subMeshCount = 1 };
             var catalog = ScriptableObject.CreateInstance<EquipmentAppearanceCatalog>();
             var mesh = new Mesh { subMeshCount = 1 };
             var material = new Material(Shader.Find("Hidden/InternalErrorShader"));
@@ -61,12 +63,14 @@ namespace TaskForce.Rts.Tests
             {
                 var data = new SerializedObject(catalog);
                 var entries = data.FindProperty("entries");
-                entries.arraySize = 1;
+                entries.arraySize = hasDefault ? 2 : 1;
                 Set(entries, 0, AppearanceSlot.Skin, "demo", mesh, material);
+                if (hasDefault) Set(entries, 1, AppearanceSlot.Skin, "character-default", defaultMesh, material);
                 data.ApplyModifiedPropertiesWithoutUndo();
 
                 var view = new SerializedObject(appearance);
                 view.FindProperty("catalog").objectReferenceValue = catalog;
+                view.FindProperty("defaultSkinId").stringValue = "character-default";
                 view.FindProperty("skinAnchor").objectReferenceValue = anchor.transform;
                 var renderers = view.FindProperty("fallbackSkin");
                 renderers.arraySize = 1;
@@ -85,14 +89,25 @@ namespace TaskForce.Rts.Tests
                 Assert.That(changed, Is.EqualTo(1));
                 Assert.That(anchor.transform.childCount, Is.EqualTo(1));
                 appearance.SetSkinId("missing");
-                Assert.That(model.gameObject.activeSelf, Is.False);
-                Assert.That(model.sharedMesh, Is.Null);
-                Assert.That(fallback.forceRenderingOff, Is.False);
+                Assert.That(appearance.SkinId, Is.EqualTo("missing"));
+                Assert.That(model.gameObject.activeSelf, Is.EqualTo(hasDefault));
+                Assert.That(model.sharedMesh, Is.EqualTo(hasDefault ? defaultMesh : null));
+                Assert.That(fallback.forceRenderingOff, Is.EqualTo(hasDefault));
                 Assert.That(changed, Is.EqualTo(2));
+
+                appearance.SetSkinId("missing");
+                Assert.That(changed, Is.EqualTo(2));
+                Assert.That(anchor.transform.childCount, Is.EqualTo(1));
+
+                appearance.SetSkinId(null);
+                Assert.That(appearance.SkinId, Is.EqualTo("character-default"));
+                Assert.That(model.sharedMesh, Is.EqualTo(hasDefault ? defaultMesh : null));
+                Assert.That(changed, Is.EqualTo(3));
             }
             finally
             {
                 Object.DestroyImmediate(anchor);
+                Object.DestroyImmediate(defaultMesh);
                 Object.DestroyImmediate(unit);
                 Object.DestroyImmediate(material);
                 Object.DestroyImmediate(mesh);

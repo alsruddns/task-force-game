@@ -55,7 +55,7 @@ namespace TaskForce.Rts
 
             if (!initialized || SkinId != skin)
             {
-                bool replaced = ApplyModel(AppearanceSlot.Skin, skin, skinAnchor, ref skinModel);
+                bool replaced = ApplyModel(AppearanceSlot.Skin, skin, skinAnchor, ref skinModel, defaultSkinId);
                 ApplySkinFallback(replaced);
             }
             if (!initialized || ArmorId != armor)
@@ -73,9 +73,11 @@ namespace TaskForce.Rts
             AppearanceChanged?.Invoke(this);
         }
 
-        private bool ApplyModel(AppearanceSlot slot, string id, Transform anchor, ref MeshFilter model)
+        private bool ApplyModel(AppearanceSlot slot, string id, Transform anchor, ref MeshFilter model, string fallbackId = null)
         {
-            if (catalog == null || anchor == null || !anchor.IsChildOf(transform) || !catalog.TryResolve(slot, id, out var entry))
+            if (catalog == null || anchor == null || !anchor.IsChildOf(transform) ||
+                (!catalog.TryResolve(slot, id, out var entry) &&
+                    (id == fallbackId || !catalog.TryResolve(slot, fallbackId, out entry))))
             {
                 if (model != null)
                 {
