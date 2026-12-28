@@ -210,6 +210,8 @@ namespace TaskForce.Rts
             ["ObjectiveInteract"] = ("Interact", "상호작용"),
             ["ObjectiveLocate"] = ("Locate", "위치 보기"),
             ["ObjectiveCompleted"] = ("Completed", "완료"),
+            ["ObjectiveIncomplete"] = ("Incomplete", "미완료"),
+            ["ObjectiveResultStatus"] = ("{0} ({1})", "{0} ({1})"),
             ["ObjectiveResearchDone"] = ("Completed · +10% squad power", "완료 · 공격력 +10%"),
             ["ObjectiveResult"] = ("Missions: {0} · Base XP +{1}", "임무: {0} · 기본 XP +{1}"),
             ["ObjectiveResearchAchievement"] = ("Research recovery achievement", "연구 자료 회수 업적"),

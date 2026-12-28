@@ -157,6 +157,99 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SoloResultKeepsCompletedAndUnfinishedObjectivesAfterContinue() => ObjectiveResultAfterContinue(1);
+
+        [UnityTest]
+        public IEnumerator EightMemberResultKeepsCompletedAndUnfinishedObjectivesAfterContinue() => ObjectiveResultAfterContinue(8);
+
+        private IEnumerator ObjectiveResultAfterContinue(int squadSize)
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, squadSize), Is.True);
+            var encounter = command.ActiveEncounter;
+            var roaming = encounter.Roaming;
+            for (int batch = 0; batch < 300 && roaming.Created + roaming.Skipped < roaming.Planned; batch++)
+                roaming.Advance(.00001, _ => RoamingBlock.Terrain);
+            Assert.That(roaming.Created, Is.Zero);
+            Assert.That(roaming.Skipped, Is.EqualTo(roaming.Planned));
+            yield return null;
+            yield return null;
+
+            Assert.That(GameObject.Find("Side Objectives HUD"), Is.Null);
+            var sites = encounter.SideObjectives.Sites;
+            var rescue = sites.Single(site => site.Id == SurvivalObjectiveRules.Rescue);
+            encounter.Evacuation.Advance(sites.Max(site => site.AvailableAt) - encounter.StatisticsTime);
+            Assert.That(Map01Probe.ApproachObjective(command, rescue), Is.True);
+            yield return null;
+            Click("Side objective 1");
+            Assert.That(encounter.SideObjectives.Capture(), Is.EqualTo(new[] { rescue.Id }));
+            Assert.That(GameObject.Find("Side objective 1").GetComponentInChildren<Text>().text,
+                Does.Contain(UiText.Get("ObjectiveCompleted")));
+            Assert.That(GameObject.Find("Side objective 2").GetComponentInChildren<Text>().text,
+                Does.Contain(UiText.Get("ObjectiveResearch")));
+
+            var run = encounter.RunId;
+            Click("Pause Match");
+            Click("Save and End Match Session");
+            GameObject.Find("Match Slot Name").GetComponent<InputField>().text = "Partial optional objectives";
+            Click("Confirm Match Save");
+            yield return null;
+            yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            yield return null;
+            Click("Match Save Browser");
+            if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable)
+                Click("Open Manual Saves");
+            Click("Continue Slot 0");
+            yield return null;
+            yield return null;
+
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter.RunId, Is.EqualTo(run));
+            Assert.That(command.SquadMembers.Count, Is.EqualTo(squadSize));
+            Assert.That(encounter.SideObjectives.Capture(), Is.EqualTo(new[] { rescue.Id }));
+            Assert.That(encounter.SideObjectives.Completed(SurvivalObjectiveRules.Research), Is.False);
+            encounter.Evacuation.Advance(3300 - encounter.StatisticsTime);
+            encounter.ResolveMapEvacuation();
+            yield return null;
+
+            var record = encounter.CompletedSurvival;
+            Assert.That(record.completedObjectives, Is.EqualTo(new[] { rescue.Id }));
+            Assert.That(record.outcome, Is.EqualTo(EvacuationOutcome.Failed));
+            Assert.That(SurvivalRewards.Experience(encounter.Settlement.mission), Is.EqualTo(30));
+            Assert.That(profile.NextMapUnlocked, Is.False);
+            Assert.That(profile.HasResearchAchievement, Is.False);
+            var label = GameObject.Find("Survival Settlement Details").GetComponent<Text>();
+            string complete = UiText.Get("ObjectiveResultStatus", UiText.Get("ObjectiveAlphaRescue"), UiText.Get("ObjectiveCompleted"));
+            string incomplete = UiText.Get("ObjectiveResultStatus", UiText.Get("ObjectiveResearch"), UiText.Get("ObjectiveIncomplete"));
+            Assert.That(label.text, Does.Contain(complete).And.Contain(incomplete));
+            Assert.That(label.text, Does.Not.Contain(UiText.Get("ObjectiveNextMap")));
+
+            decimal balance = profile.ExactExperience;
+            Assert.That(profile.Settle(record), Is.SameAs(encounter.Settlement));
+            Assert.That(profile.ExactExperience, Is.EqualTo(balance));
+            Assert.That(profile.MatchHistoryCount, Is.EqualTo(1));
+
+            Click("Return to Formation");
+            yield return null;
+            yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            Click("Formation Account Profile");
+            Click("Profile Match History");
+            var history = GameObject.Find("Match History Card").GetComponentsInChildren<Text>();
+            Assert.That(history.Any(text => text.text.Contains(complete) && text.text.Contains(incomplete)), Is.True);
+            Assert.That(profile.ExactExperience, Is.EqualTo(balance));
+            Assert.That(profile.MatchHistoryCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
         public IEnumerator EightMemberGrowthPlansRestoreSpentAndHeldStepsWithoutChargingAgain()
         {
             string currentPreset = PlayerPrefs.GetString(SquadGrowthPreset.RosterKey);

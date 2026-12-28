@@ -47,6 +47,22 @@ namespace TaskForce.Rts.Tests
                 SurvivalObjectiveRules.Facility }), Is.EqualTo(150));
         }
 
+        [Test]
+        public void ResultDistinguishesAnEmptyMissionRecordFromLegacyMissingData()
+        {
+            var match = Failed(WeatherDifficulty.Normal, SurvivalObjectiveRules.Rescue);
+            match.completedObjectives = Array.Empty<string>();
+            var result = SurvivalSettlementText.Details(match, SurvivalRewards.Calculate(match, 0));
+            string incomplete = UiText.Get("ObjectiveIncomplete");
+            Assert.That(result, Does.Contain(UiText.Get("ObjectiveResultStatus", UiText.Get("ObjectiveAlphaRescue"), incomplete)));
+            Assert.That(result, Does.Contain(UiText.Get("ObjectiveResultStatus", UiText.Get("ObjectiveResearch"), incomplete)));
+
+            match.completedObjectives = null;
+            string legacy = SurvivalSettlementText.Details(match, SurvivalRewards.Calculate(match, 0));
+            Assert.That(legacy, Does.Not.Contain(UiText.Get("ObjectiveAlphaRescue")));
+            Assert.That(legacy, Does.Not.Contain(UiText.Get("ObjectiveResearch")));
+        }
+
         private static SurvivalMatchRecord Failed(WeatherDifficulty difficulty, string objective) => new()
         {
             runId = Guid.NewGuid().ToString("N"), difficulty = difficulty, endedUtcTicks = DateTime.UtcNow.Ticks,
