@@ -44,6 +44,13 @@ namespace TaskForce.Rts
         internal SkillDefinition ActiveDefinition(GrowthSkill slot) =>
             SkillCatalog.Resolve(ActiveSkillUnit?.DeploymentMember?.RoleId, slot, AuxiliarySkills);
 
+        internal bool RequestMagazineAction(MagazineAction action)
+        {
+            var unit = ActiveSkillUnit;
+            return IsMapPreview && AcceptsWorldInput && Time.timeScale > 0 && unit != null &&
+                unit.GetComponent<Combatant>().BeginMagazineAction(action, Time.timeAsDouble, manual: true);
+        }
+
         internal SkillResult UseSkill(SquadUnit source, SkillDefinition skill, SkillTarget target, bool append)
         {
             if (!IsMapPreview || !AcceptsWorldInput || source == null || source != ActiveSkillUnit || Time.timeScale <= 0)

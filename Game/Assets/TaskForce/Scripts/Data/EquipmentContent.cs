@@ -18,11 +18,12 @@ namespace TaskForce.Rts
     {
         internal readonly int Minimum, Maximum, Range, Capacity;
         internal readonly float Interval;
+        internal readonly double ReloadSeconds;
         private readonly PartCompatibility allowedParts;
 
         internal bool Supports(PartClass part) => (allowedParts & (PartCompatibility)(1 << (int)part)) != 0;
 
-        internal WeaponStats(int minimum, int maximum, int range, int capacity, float interval,
+        internal WeaponStats(int minimum, int maximum, int range, int capacity, float interval, double reloadSeconds,
             PartCompatibility parts = PartCompatibility.All)
         {
             Minimum = minimum;
@@ -30,6 +31,7 @@ namespace TaskForce.Rts
             Range = range;
             Capacity = capacity;
             Interval = interval;
+            ReloadSeconds = reloadSeconds;
             allowedParts = parts;
         }
     }

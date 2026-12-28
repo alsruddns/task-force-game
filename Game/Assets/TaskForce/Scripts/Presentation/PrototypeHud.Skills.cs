@@ -8,14 +8,15 @@ namespace TaskForce.Rts
     public sealed partial class PrototypeHud
     {
         private RectTransform skillPanel;
-        private Text skillMode, skillStatus, skillCue;
+        private Text skillMode, skillStatus, skillCue, magazineStatus, clearMalfunctionLabel;
+        private Button clearMalfunction;
         private readonly Text[] skillSlots = new Text[4];
         private double nextSkillRefresh;
 
         private void CreateSkillPanel(Transform canvas)
         {
             if (!command.IsMapPreview) return;
-            skillPanel = CreatePanel("Skills Panel", canvas, new Vector2(.5f, 1), new Vector2(0, -13), new Vector2(448, 91));
+            skillPanel = CreatePanel("Skills Panel", canvas, new Vector2(.5f, 1), new Vector2(0, -13), new Vector2(448, 119));
             var toggle = CreateHudButton(skillPanel, "Toggle Skills", 6, out skillMode, 8, 110);
             toggle.onClick.AddListener(input.ToggleSkillPanel);
             skillStatus = CreateLabel("Skill Status", skillPanel, 125, 8, 315);
@@ -34,6 +35,11 @@ namespace TaskForce.Rts
                     input.PressSkill(slot, keys != null && (keys.leftShiftKey.isPressed || keys.rightShiftKey.isPressed));
                 });
             }
+            magazineStatus = CreateLabel("Magazine Status", skillPanel, 12, 88, 295);
+            magazineStatus.fontSize = 12;
+            clearMalfunction = CreateHudButton(skillPanel, "Clear Malfunction", 85, out clearMalfunctionLabel, 303, 137);
+            clearMalfunction.onClick.AddListener(() => input.RequestMagazineAction(MagazineAction.Repair));
+            clearMalfunction.gameObject.SetActive(false);
             skillCue = CreateLabel("Skill visual cue", (RectTransform)canvas, 0, 0, 30);
             skillCue.text = "•";
             skillCue.fontSize = 22;
@@ -65,6 +71,17 @@ namespace TaskForce.Rts
             skillMode.text = UiText.Get(command.AuxiliarySkills ? "SkillAux" : "SkillMain");
             var orders = unit.SkillOrders;
             var actor = unit.GetComponent<Combatant>();
+            string magazine = UiText.Get("MagazineCounts", actor.LoadedRounds, actor.GameMagazineCapacity, actor.SpareMagazines);
+            var action = actor.CurrentMagazineAction;
+            if (action != MagazineAction.None)
+                magazine += " · " + UiText.Get(action == MagazineAction.Reload ? "MagazineReloading" : "MagazineRepairing",
+                    actor.MagazineActionSeconds(now));
+            else if (actor.HasGameMalfunction) magazine += " · " + UiText.Get("MagazineMalfunction");
+            magazineStatus.text = magazine;
+            clearMalfunction.gameObject.SetActive(actor.HasGameMalfunction);
+            clearMalfunction.interactable = actor.CanRequestMagazineAction(MagazineAction.Repair);
+            clearMalfunctionLabel.text = UiText.Get("MagazineClear");
+
             var result = orders.Result == SkillResult.None ? input.SkillInputResult : orders.Result;
             string status = UiText.Get("Skill" + result);
             if (orders.LastFailure != SkillResult.None && orders.LastFailure != result)
@@ -79,6 +96,11 @@ namespace TaskForce.Rts
             for (int i = 0; i < skillSlots.Length; i++)
             {
                 var key = (GrowthSkill)i;
+                if (key == GrowthSkill.R && command.AuxiliarySkills)
+                {
+                    skillSlots[i].text = UiText.Get("MagazineReload");
+                    continue;
+                }
                 var definition = command.ActiveDefinition(key);
                 var entry = orders.Read(definition, now);
                 if (definition == null)

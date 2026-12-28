@@ -14,7 +14,7 @@ namespace TaskForce.Rts
         internal double SkillCooldownFactorAt(double now) =>
             System.Math.Clamp(1d - Passive(ItemEffect.Communications) - RadioNetworkReductionAt(now) -
                 GrowthInvestment.CooldownReductionAt(AttributeRank(GrowthAttribute.Mastery)), 0, 1);
-        internal int GameMagazineCapacity => (PrimaryItem?.Definition.Weapon?.Capacity ?? 0) + (MountedPart(PartClass.Magazine)?.Capacity ?? 0);
+        internal int GameMagazineCapacity => PrimaryItem?.MagazineCapacity ?? 0;
         internal double TemporaryShield => TemporaryShieldAt(Time.timeAsDouble);
         private double TemporaryShieldAt(double now)
         {

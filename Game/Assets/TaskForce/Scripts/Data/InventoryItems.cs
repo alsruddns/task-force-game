@@ -99,15 +99,15 @@ namespace TaskForce.Rts
     internal static class InventoryCatalog
     {
         private static readonly ItemDefinition Rifle = ItemDefinition.WeaponItem("primary.rifle", "ItemRifle", PrimaryClass.Rifle,
-            new WeaponStats(90, 100, 250, 40, .4f), "rifleman", "medic", "scout", "radio-operator");
+            new WeaponStats(90, 100, 250, 40, .4f, 1.5), "rifleman", "medic", "scout", "radio-operator");
         private static readonly ItemDefinition LightRifle = ItemDefinition.WeaponItem("primary.rifle-light", "ItemRifleLight", PrimaryClass.Rifle,
-            new WeaponStats(75, 90, 200, 40, .35f), "rifleman", "medic", "scout", "radio-operator");
+            new WeaponStats(75, 90, 200, 40, .35f, 1.3), "rifleman", "medic", "scout", "radio-operator");
         private static readonly ItemDefinition Precision = ItemDefinition.WeaponItem("primary.precision", "ItemPrecision", PrimaryClass.Precision,
-            new WeaponStats(180, 220, 600, 10, 1.2f), "sniper");
+            new WeaponStats(180, 220, 600, 10, 1.2f, 2), "sniper");
         private static readonly ItemDefinition Support = ItemDefinition.WeaponItem("primary.support", "ItemSupport", PrimaryClass.Support,
-            new WeaponStats(80, 95, 250, 100, .25f), "machine-gunner");
+            new WeaponStats(80, 95, 250, 100, .25f, 3), "machine-gunner");
         private static readonly ItemDefinition CloseRange = ItemDefinition.WeaponItem("primary.close", "ItemCloseRange", PrimaryClass.CloseRange,
-            new WeaponStats(140, 170, 120, 8, .8f), "engineer", "riot-control", "javelin");
+            new WeaponStats(140, 170, 120, 8, .8f, 2), "engineer", "riot-control", "javelin");
 
         internal static readonly ItemDefinition Light = ItemDefinition.Protective("armor.light", "ItemArmorLight", 1, 30, .05f, 30, .1f);
         internal static readonly ItemDefinition Reinforced = ItemDefinition.Protective("armor.reinforced", "ItemArmorReinforced", 2, 60, .1f, 60, -.05f);
@@ -137,7 +137,18 @@ namespace TaskForce.Rts
     {
         internal Guid InstanceId { get; } = Guid.NewGuid();
         internal ItemDefinition Definition { get; }
-        internal int LoadedMagazines { get; }
+        internal int LoadedMagazines { get; private set; }
+        internal int MagazineCapacity => (Definition.Weapon?.Capacity ?? 0) + (Attached(PartClass.Magazine)?.Definition.Part?.Capacity ?? 0);
+        internal int LoadedRounds { get; private set; }
+        internal bool GameMalfunction { get; set; }
+
+        internal void SpendRound() => LoadedRounds = Math.Max(0, LoadedRounds - 1);
+
+        internal void FillMagazine()
+        {
+            LoadedMagazines = 1;
+            LoadedRounds = MagazineCapacity;
+        }
         internal int Charges { get; set; }
         internal double? InstallationMaximum { get; set; }
         internal double? InstallationHealth { get; set; }
@@ -155,6 +166,7 @@ namespace TaskForce.Rts
             if (previous != null) previous.Container = null;
             parts[index] = item;
             if (item != null) item.Container = this;
+            if (part == PartClass.Magazine) LoadedRounds = Math.Min(LoadedRounds, MagazineCapacity);
             return previous;
         }
 
@@ -201,7 +213,7 @@ namespace TaskForce.Rts
             Definition = definition ?? throw new ArgumentNullException(nameof(definition));
             if (loadedMagazines < 0 || loadedMagazines > (definition.Kind == ItemKind.Primary ? 1 : 0))
                 throw new ArgumentOutOfRangeException(nameof(loadedMagazines));
-            LoadedMagazines = loadedMagazines;
+            if (loadedMagazines == 1) FillMagazine();
             Charges = definition.Effect == ItemEffect.FlareTool ? 3 : 0;
             if (definition.Kind != ItemKind.MagazineBox) return;
             contents = new List<ItemInstance>(UnitInventory.BoxCapacity);

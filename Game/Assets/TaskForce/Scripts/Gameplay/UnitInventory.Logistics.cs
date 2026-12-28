@@ -16,6 +16,16 @@ namespace TaskForce.Rts
             (source - target).sqrMagnitude <= TransferDistance * TransferDistance;
 
         internal int ReserveCount => HasEquipmentSlots ? Quantity(ReserveSlot) : 0;
+        internal bool TryCommitMagazine(ItemInstance primary)
+        {
+            if (!CanRemove(ReserveSlot, 1) || At(PrimarySlot) != primary || primary?.Definition.Weapon == null ||
+                primary.GameMalfunction || primary.LoadedRounds >= primary.MagazineCapacity) return false;
+            RemoveFrom(ReserveSlot, At(ReserveSlot));
+            primary.FillMagazine();
+            Changed?.Invoke();
+            return true;
+        }
+
         internal int ReserveLimit => StandardReserveLimit + (int)Passive(ItemEffect.Backpack);
         internal int Overload => Math.Max(0, ReserveCount - ReserveLimit);
 

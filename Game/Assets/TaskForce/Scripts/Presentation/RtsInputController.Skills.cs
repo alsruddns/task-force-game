@@ -22,6 +22,11 @@ namespace TaskForce.Rts
             bool wasAppending = selfCast && appendSkill;
             CancelGesture();
             EventSystem.current?.SetSelectedGameObject(null);
+            if (command.AuxiliarySkills && slot == GrowthSkill.R)
+            {
+                RequestMagazineAction(MagazineAction.Reload);
+                return;
+            }
             if (definition == null || definition.Target == SkillTargetKind.Self || selfCast || source == null ||
                 source.SkillOrders.Read(definition, Time.timeAsDouble).Status == SkillResult.Locked)
             {
@@ -31,6 +36,13 @@ namespace TaskForce.Rts
             skillSource = source;
             aimedSkill = definition;
             appendSkill = append;
+        }
+
+        internal void RequestMagazineAction(MagazineAction action)
+        {
+            CancelGesture();
+            EventSystem.current?.SetSelectedGameObject(null);
+            SkillInputResult = command.RequestMagazineAction(action) ? SkillResult.Preparing : SkillResult.NoBenefit;
         }
 
         internal void ToggleSkillPanel()
@@ -59,6 +71,7 @@ namespace TaskForce.Rts
             else if (keys.wKey.wasPressedThisFrame) PressSkill(GrowthSkill.W, shift.IsPressed());
             else if (keys.eKey.wasPressedThisFrame) PressSkill(GrowthSkill.E, shift.IsPressed());
             else if (keys.rKey.wasPressedThisFrame) PressSkill(GrowthSkill.R, shift.IsPressed());
+            else if (command.AuxiliarySkills && keys.xKey.wasPressedThisFrame) RequestMagazineAction(MagazineAction.Repair);
         }
 
         internal SkillResult SubmitAimedSkill(SkillTarget target, bool append = false)

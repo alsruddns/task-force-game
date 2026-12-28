@@ -251,10 +251,15 @@ namespace TaskForce.Rts
             if (replaceSkillOrders)
             {
                 squadMember?.SkillOrders?.Cancel();
-                if (!Enemy) encounter.CancelInstallationOrder(this);
+                if (!Enemy)
+                {
+                    CancelMagazineAction();
+                    encounter.CancelInstallationOrder(this);
+                }
             }
             squadMember?.Inventory?.CancelUse();
-            if (order != Order.Move) Halt();
+            if (order == Order.Move) CancelMagazineAction();
+            else Halt();
             Current = order;
             Target = target;
             targetGeneration = target != null ? target.generation : 0;
@@ -278,11 +283,13 @@ namespace TaskForce.Rts
 
         private void Strike(Combatant target) =>
             Strike(target, UnityEngine.Random.value, UnityEngine.Random.value, UnityEngine.Random.value,
-                UnityEngine.Random.value, UnityEngine.Random.value);
+                UnityEngine.Random.value, UnityEngine.Random.value, Enemy ? 1 : UnityEngine.Random.value);
 
         internal DamageResult Strike(Combatant target, double hitRoll, double damageRoll, double criticalRoll,
-            double statusRoll, double injuryDraw)
+            double statusRoll, double injuryDraw, double malfunctionRoll = 1)
         {
+            double now = Time.timeAsDouble;
+            if (!TrySpendBasicAttackRound(malfunctionRoll, now)) return default;
             if (!Enemy && ClassRole == ClassSkills.Scout) lastReconAttack = Time.timeAsDouble;
             var result = target.ReceiveAttack(AttackProfile, stats.AffinityAgainst(target.stats), hitRoll, damageRoll,
                 criticalRoll, statusRoll, Enemy && !target.Enemy, stats.monsterGrade, stats.injuries, injuryDraw);
@@ -291,6 +298,7 @@ namespace TaskForce.Rts
                 float fraction = ClassSkills.SuppressionFraction(ClassRole, ClassRank(GrowthSkill.Q));
                 if (fraction > 0) target.ApplySuppression(fraction, Time.timeAsDouble);
             }
+            if (!Enemy && LoadedRounds == 0) BeginMagazineAction(MagazineAction.Reload, now, manual: false);
             return result;
         }
 
@@ -330,6 +338,7 @@ namespace TaskForce.Rts
 
         private void RefreshEquipment()
         {
+            CancelMagazineActionIfEquipmentChanged();
             shield.SetMaximum(TrainedShieldCapacity, Time.timeAsDouble);
             navigation.SetWalkSpeed(WalkSpeed);
             HealthChanged?.Invoke();
@@ -355,6 +364,7 @@ namespace TaskForce.Rts
 
         private void OnDisable()
         {
+            CancelMagazineAction();
             squadMember?.Inventory?.CancelUse();
             if (squadMember != null) encounter.CancelInstallationOrder(this);
             injuries?.Clear();
@@ -485,9 +495,13 @@ namespace TaskForce.Rts
                     else Damage(infection.Tick(Time.timeAsDouble));
                 }
                 squadMember?.Inventory?.AdvanceUse(this, Time.timeAsDouble);
-                if (Time.deltaTime > 0) squadMember?.SkillOrders?.Advance(Time.timeAsDouble);
+                if (Time.deltaTime > 0)
+                {
+                    AdvanceMagazineAction(Time.timeAsDouble);
+                    squadMember?.SkillOrders?.Advance(Time.timeAsDouble);
+                }
             }
-            if (!Alive || ActionBlocked || Current == Order.Stop || Current == Order.Move) return;
+            if (!Alive || ActionBlocked || Time.deltaTime <= 0 || Current == Order.Stop || Current == Order.Move) return;
             if (!Enemy)
             {
                 UpdatePlayerAttack();
@@ -541,7 +555,7 @@ namespace TaskForce.Rts
 
         private void UpdatePlayerAttack()
         {
-            if (Time.time < nextHit) return;
+            if (Time.time < nextHit || CurrentMagazineAction != MagazineAction.None) return;
 
             if (Target == null || !Target.Alive || Target.generation != targetGeneration ||
                 !InRange(Target) || !encounter.IsSpotted(Target))

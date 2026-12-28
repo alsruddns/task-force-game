@@ -30,18 +30,71 @@ namespace TaskForce.Rts
         private static bool CombatPassivesSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04F") >= 0;
         private static bool ReconSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04G") >= 0;
         private static bool InstallationSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04H") >= 0;
+        private static bool MagazineSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04I") >= 0;
         internal static bool Requested => InjurySmokeRequested || DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            StartCoroutine(InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
+            StartCoroutine(MagazineSmokeRequested ? VerifyMagazinePlayer() : InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
                 LogisticsSmokeRequested ? VerifyLogisticsPlayer() : InventorySmokeRequested ? VerifyInventoryPlayer() :
                 InjurySmokeRequested ? VerifyInjuryPlayer() : DamageSmokeRequested ? VerifyDamagePlayer() :
                 PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifyMagazinePlayer()
+        {
+            yield return null;
+            var selection = GetComponent<UnitSelection>();
+            var command = GetComponent<UnitCommand>();
+            var name = GameObject.Find("Team Name")?.GetComponent<InputField>();
+            if (name != null) name.text = "Magazine probe";
+            bool deployed = name != null && Press("Add Machine Gunner (4 max)") && Press("Leader 1") && Press("Start combat");
+            yield return null;
+            if (!deployed || !command.AcceptsWorldInput || selection.Units.Count != 1)
+            {
+                Debug.LogError("TFCORE04I: machine gunner formation failed.");
+                Application.Quit(2);
+                yield break;
+            }
+
+            var unit = selection.Units[0];
+            var actor = unit.GetComponent<Combatant>();
+            selection.SelectSingle(unit, false);
+            var point = new Vector3(-1050, 0, -1200);
+            bool standing = unit.Navigation.Agent.Warp(point);
+            var target = command.ActiveEncounter.SpawnResolved(point + Vector3.right * 20, 10000);
+            target.SetOrder(Order.Stop);
+            unit.Progression.AwardExperience(100000);
+            bool rank = unit.Progression.InvestSkill(GrowthSkill.W, 0) == InvestmentResult.Applied;
+            yield return new WaitForSeconds(.15f);
+            var hud = GameObject.Find("Magazine Status")?.GetComponent<Text>();
+            bool initial = actor.LoadedRounds == 100 && actor.SpareMagazines == 8 && hud != null && hud.text.Contains("100/100");
+
+            bool shot = actor.Strike(target, 0, 0, 1, 1, 1).Hit && actor.LoadedRounds == 99;
+            bool request = Press("Toggle Skills") && Press("Skill R") && actor.CurrentMagazineAction == MagazineAction.Reload;
+            double reloadSeconds = actor.MagazineActionSeconds(Time.timeAsDouble);
+            bool cancelled = command.CancelSelectedTreatment() && actor.SpareMagazines == 8 && actor.LoadedRounds == 99;
+            bool restarted = Press("Skill R") && actor.CurrentMagazineAction == MagazineAction.Reload;
+            yield return new WaitForSeconds(2.85f);
+            bool reloaded = actor.LoadedRounds == 100 && actor.SpareMagazines == 7 &&
+                hud != null && hud.text.Contains(UiText.Get("MagazineCounts", 100, 100, 7));
+
+            bool jammed = !actor.Strike(target, 0, 0, 1, 1, 1, malfunctionRoll: 0).Hit &&
+                actor.HasGameMalfunction && actor.LoadedRounds == 100;
+            yield return new WaitForSeconds(.15f);
+            bool repairStarted = Press("Clear Malfunction") && actor.CurrentMagazineAction == MagazineAction.Repair;
+            double repairSeconds = actor.MagazineActionSeconds(Time.timeAsDouble);
+            yield return new WaitForSeconds(2.15f);
+            bool repaired = !actor.HasGameMalfunction && actor.SpareMagazines == 7;
+
+            bool ok = standing && rank && initial && shot && request && Math.Abs(reloadSeconds - 2.7) < .001 &&
+                cancelled && restarted && reloaded && jammed && repairStarted && Math.Abs(repairSeconds - 2) < .001 && repaired;
+            Debug.Log($"TFCORE04I: initialHUD={initial}; shot={shot}; reload={reloadSeconds:F2}; cancelled={cancelled}; reloaded={reloaded}; jammed={jammed}; repair={repairSeconds:F2}; repaired={repaired}; reserve={actor.SpareMagazines}; pass={ok}.");
+            Application.Quit(ok ? 0 : 2);
         }
 
         private IEnumerator VerifyInstallationsPlayer()

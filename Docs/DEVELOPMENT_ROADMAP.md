@@ -396,3 +396,17 @@ GDD v0.61 §6.4·§9.7과 AGENTS v24 기준. 기존 Map01 설치 가능 지형, 
 Edit Mode `ClassSkillDataTests|FarmSessionTests|InventorySlotTests|SkillTimingTests` 18/18. Play Mode `Map01InstallationTests|PlacementChecksFootprintFloorSupportAndExistingMarkers|Map01FarmingTests|Map01InventoryTests|Map01ReconTests|Map01SkillTests` 대상 14개 검증을 마쳤다. 최종 실행에서 13개 통과 후 공병 쿨타임 비교에 부동소수점 허용오차만 적용해 해당 케이스를 1/1 재통과했다. 배치 실패·중복, 취소 후 자원 보존, 파괴와 슬롯 복구, 회수·재설치 HP 보존, 수리, 조명 자동 OFF·방향, 발전기 균등 충전 및 소유자 사망 뒤 유지를 확인했다.
 
 Windows x64 `Game/Builds/TFCORE04H/TaskForce.exe`에서 `-batchmode -nographics -tfCore04H -tfFarmSeed 3103 -logFile TFCORE04H-Windows.log`를 실행했다. Map01 공병 편성, Q 준비와 바리케이드 설치, 설치물 HUD 조명 켜기와 정면 시야, HUD 발전기 충전으로 1초간 MP10 전달을 확인했다. 종료 코드 0. 실습 시 Map01 공병을 편성하고 Q에 SP를 투자한 뒤 설치 허용 발판을 조준한다. 파밍으로 획득한 설치 아이템은 해당 F 슬롯을 사용한다. 설치물을 클릭하면 조명, 충전, 회수와 취소 버튼을 확인할 수 있다. 실제 마우스·키 입력 및 회전 프리뷰 화면은 수동 검수하지 않았다. 로그는 로컬 `Game/Logs/TFCORE04H-*`에 있다.
+
+
+## TF-CORE-04I 장전탄·재장전·게임 내 확률 고장
+
+GDD v0.61 §5·§6.1·§9.1·§9.2와 AGENTS v24 기준. 기존 F6 예비 탄창, 장비 인스턴스, 일반 공격 판정, 공통 보조 입력, 선택 대원 HUD를 사용했다. `Combatant.Magazine.cs`에서 재장전·고장 해제의 진행 상태를 관리하며, 장전탄과 고장 여부는 장비 인스턴스가 유지한다.
+
+- 시작 시 가상 장비별 탄창 1개를 가득 장전하고 F6 예비 탄창 8개를 지급한다. 게임 기본 공격은 명중 여부와 무관하게 장전탄 1개를 쓴다. 장전탄이 떨어졌을 때 예비가 있으면 자동으로 재장전한다. 장비 교체·드롭·양도는 같은 인스턴스의 장전 상태와 고장 여부를 보존한다.
+- B→R 수동 재장전은 완료 시 예비 탄창 1개를 교체하며 잔탄은 버린다. 가득 찼거나 예비가 없거나 고장 상태면 시작하지 않는다. 같은 대원의 타이머는 한 번에 하나만 실행한다. 기본 재장전은 게임 데이터 기준 기본 소총 1.5초, 경량소총 1.3초, 기관총 3초, 저격총·샷건 2초다. 기관총병 W 단계별 시간 감소 10/20/30/40%를 시작 시점에 반영한다. 기존 확장 파츠는 장전 용량 +20을 적용하며, 탈착 시 기존 잔탄을 보존하되 용량을 넘는 분량은 제한한다. 기존 AP 숙련과 통신 효과는 스킬 쿨타임에 적용된다. 별도의 확정 재장전 시간 파츠는 현재 게임 데이터에 없다.
+- 공격 시 가상 고장 확률은 3%다. 고장 상태에서는 피해가 발생하지 않으며 B→X 또는 고장 해제 버튼으로 2초 게임 타이머를 진행한다. 내구도나 정비 묘사는 없다.
+- 프로토타입 세부 정책은 고장으로 중단된 공격에서 장전탄을 보존하고, 재장전 교체와 예비 차감을 완료 시점에만 수행하는 방식이다. 새 명령·취소·장비 교체·중상·사망·탈출로 미완료 작업이 취소되며 탄을 그대로 보존한다. 일시정지에서는 타이머가 멈춘다. 점사·연사 전환 및 별도 자동 전투는 후속이다.
+
+Edit Mode `InventorySlotTests|InventoryLogisticsTests|SkillTimingTests` 16/16. 관련 Play Mode `Map01CombatPassiveTests|Map01ReconTests|Map01InventoryTests|Map01LogisticsTests|Map01SkillTests|Map01InstallationTests` 16/16 및 `Map01MagazineTests` 4/4. 신규 테스트는 명중 실패 시 탄소모, 3% 경계, 고장 차단·해제, 일시정지, 자동 장전, 기관총병 W 4단계 1.8초, 장전 전후 취소·부족·가득 찼을 때·동시 요청, 장비 교체·예비 인출·중상·사망·탈출을 확인했다.
+
+별도 Windows x64 `Game/Builds/TFCORE04I/TaskForce.exe`에서 `-batchmode -nographics -tfCore04I -tfFarmSeed 3103 -logFile TFCORE04I-Windows.log`를 실행했다. Map01 기관총병 편성·출격, 시작 HUD 100/100 및 예비 8, 장전탄 소모, B→R 재장전 2.70초, 취소 후 자원 보존, 재실행 완료 후 100/100 및 예비 7, 고장 차단과 버튼 해제 2.00초를 확인했다. 장전 및 해제 완료는 실제 게임 시간 진행으로 검증했고 종료 코드는 0이었다. 수동 실행은 기관총병을 편성해 W에 SP를 투자하고, 기본 공격 후 B→R, 게임 중 고장 시 B→X를 사용한다. Windows 세션이 잠겨 실제 키·마우스 및 HUD 화면은 수동 검수하지 않았다. 로그는 `Game/Logs/TFCORE04I-*`에 있다.

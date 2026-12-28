@@ -180,7 +180,7 @@ namespace TaskForce.Rts
             string name = UiText.Get(item.Definition.LabelKey);
             return item.Definition.Kind switch
             {
-                ItemKind.Primary => UiText.Get("InventoryLoaded", name, item.LoadedMagazines),
+                ItemKind.Primary => UiText.Get("InventoryLoaded", name, item.LoadedRounds, item.MagazineCapacity),
                 ItemKind.MagazineBox => UiText.Get("InventoryBoxContents", name, item.BoxCount, UnitInventory.BoxCapacity),
                 ItemKind.Armor when item.Definition.HasTemporaryShield => DescribeSpecialArmor(item),
                 ItemKind.Active when item.Definition.Effect == ItemEffect.FlareTool => $"{name} ({item.Charges}/3)",

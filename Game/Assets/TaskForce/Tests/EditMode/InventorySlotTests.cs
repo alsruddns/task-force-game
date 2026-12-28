@@ -7,6 +7,38 @@ namespace TaskForce.Rts.Tests
     public sealed class InventorySlotTests
     {
         [Test]
+        public void LoadedRoundsAndMalfunctionFollowTheItemAndMagazineCapacity()
+        {
+            var original = new UnitInventory("rifleman", new CombatArmor());
+            var destination = new UnitInventory("rifleman", new CombatArmor());
+            var primary = original.At(UnitInventory.PrimarySlot);
+            Assert.That(primary.LoadedRounds, Is.EqualTo(40));
+            Assert.That(original.ReserveCount, Is.EqualTo(8));
+            Assert.That(original.TryCommitMagazine(primary), Is.False);
+            primary.SpendRound();
+            var part = new ItemInstance(EquipmentContent.Find("magazine.extended"));
+            primary.ExchangePart(PartClass.Magazine, part);
+            Assert.That(primary.MagazineCapacity, Is.EqualTo(60));
+            Assert.That(primary.LoadedRounds, Is.EqualTo(39));
+            Assert.That(original.TryCommitMagazine(primary), Is.True);
+            Assert.That(original.ReserveCount, Is.EqualTo(7));
+            Assert.That(primary.LoadedRounds, Is.EqualTo(60));
+            primary.ExchangePart(PartClass.Magazine, null);
+            Assert.That(primary.LoadedRounds, Is.EqualTo(40));
+            primary.SpendRound();
+            primary.GameMalfunction = true;
+            Assert.That(original.TryCommitMagazine(primary), Is.False);
+
+            destination.Unequip(UnitInventory.PrimarySlot);
+            Assert.That(original.TransferTo(destination, UnitInventory.PrimarySlot, 1), Is.True);
+            var dropped = destination.Drop(UnitInventory.PrimarySlot, 1)[0];
+            Assert.That(dropped, Is.SameAs(primary));
+            Assert.That(dropped.LoadedRounds, Is.EqualTo(39));
+            Assert.That(dropped.GameMalfunction, Is.True);
+            Assert.That(destination.ReserveCount, Is.EqualTo(8));
+        }
+
+        [Test]
         public void StartingSlotsAndInstancesAreIndependent()
         {
             var first = Create();

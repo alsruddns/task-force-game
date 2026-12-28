@@ -276,6 +276,7 @@ namespace TaskForce.Rts
             }
             if (!preparing)
             {
+                actor.CancelMagazineAction();
                 actor.ApplyOrder(Order.Stop, null);
                 preparing = true;
                 preparedRank = rank;

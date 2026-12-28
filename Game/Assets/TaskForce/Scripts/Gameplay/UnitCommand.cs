@@ -131,7 +131,10 @@ namespace TaskForce.Rts
             {
                 cancelled |= unit.Inventory?.CancelUse() == true;
                 if (unit.TryGetComponent<Combatant>(out var actor))
+                {
+                    cancelled |= actor.CancelMagazineAction();
                     cancelled |= ActiveEncounter?.CancelInstallationOrder(actor) == true;
+                }
             }
             return cancelled;
         }
