@@ -10,7 +10,8 @@ namespace TaskForce.Rts
         private const float EvacuationPanelHeight = 73;
         private RectTransform evacuationPanel, evacuationResultPanel;
         private Text evacuationTime, evacuationRoster, evacuationResultTitle, evacuationResultRoster, evacuationLocate;
-        private Text settlementDetails, returnToFormationLabel;
+        private Text settlementDetails, returnToFormationLabel, resultStatsLabel;
+        private MatchStatisticsPanel resultStats;
         private Button evacuationLocateButton;
         private (EvacuationPhase Phase, int Seconds, int Boarded, bool Korean, string Site)? shownEvacuation;
         private EvacuationResult shownEvacuationResult;
@@ -49,6 +50,12 @@ namespace TaskForce.Rts
                 var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
                 UnityEngine.SceneManagement.SceneManager.LoadScene(scene.name);
             });
+            if (command.HasMapSettlement)
+            {
+                resultStats = new MatchStatisticsPanel(canvas);
+                var details = CreateHudButton(evacuationResultPanel, "Open Result Statistics", 380, out resultStatsLabel, 265, 230);
+                details.onClick.AddListener(() => resultStats.Show(command.ActiveEncounter?.CompletedSurvival));
+            }
             evacuationResultPanel.gameObject.SetActive(false);
         }
 
@@ -79,6 +86,7 @@ namespace TaskForce.Rts
                 evacuationResultTitle.text = UiText.Get("EvacuationResult" + result.Outcome);
                 settlementDetails.text = SurvivalSettlementText.Details(encounter.CompletedSurvival, encounter.Settlement);
                 returnToFormationLabel.text = UiText.Get("SettlementReturn");
+                if (resultStatsLabel != null) resultStatsLabel.text = UiText.Get("StatisticsOpen");
                 var rows = new StringBuilder();
                 foreach (var member in result.Members)
                     rows.AppendLine(SurvivalSettlementText.Member(member.MemberId, member.RoleId, member.RoleLabel, member.State, member.Level));

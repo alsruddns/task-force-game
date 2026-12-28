@@ -42,6 +42,7 @@ namespace TaskForce.Rts
         private static bool MonsterCatalogSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore06A") >= 0;
         private static bool SurvivalWavesSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore06B") >= 0;
         private static bool WeatherRadioSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore05D") >= 0;
+        private static bool StatisticsSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore07C") >= 0;
         private static bool SettlementSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore07B") >= 0;
         private static bool EvacuationSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore07A") >= 0;
         private static bool RoamingSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore06C") >= 0;
@@ -50,13 +51,14 @@ namespace TaskForce.Rts
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested && !CombatBalanceSmokeRequested && !WorldTimeSmokeRequested && !WeatherSmokeRequested && !RegionalWeatherSmokeRequested && !MonsterCatalogSmokeRequested && !SurvivalWavesSmokeRequested && !WeatherRadioSmokeRequested && !RoamingSmokeRequested && !EvacuationSmokeRequested && !SettlementSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested && !CombatBalanceSmokeRequested && !WorldTimeSmokeRequested && !WeatherSmokeRequested && !RegionalWeatherSmokeRequested && !MonsterCatalogSmokeRequested && !SurvivalWavesSmokeRequested && !WeatherRadioSmokeRequested && !RoamingSmokeRequested && !EvacuationSmokeRequested && !SettlementSmokeRequested && !StatisticsSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            if (SettlementSmokeRequested || EvacuationSmokeRequested)
+            if (SettlementSmokeRequested || EvacuationSmokeRequested || StatisticsSmokeRequested)
             {
-                bool replay = SettlementSmokeRequested &&
+                bool settle = SettlementSmokeRequested || StatisticsSmokeRequested;
+                bool replay = settle &&
                     Array.IndexOf(Environment.GetCommandLineArgs(), "-tfSettlementReplay") >= 0;
-                StartCoroutine(replay ? VerifySettlementReplay() : VerifyEvacuationPlayer(SettlementSmokeRequested));
+                StartCoroutine(replay ? VerifySettlementReplay() : VerifyEvacuationPlayer(settle));
                 return;
             }
             StartCoroutine(RoamingSmokeRequested ? VerifyRoamingPlayer() : WeatherRadioSmokeRequested ? VerifyWeatherRadioPlayer() : SurvivalWavesSmokeRequested ? VerifySurvivalWavesPlayer() : MonsterCatalogSmokeRequested ? VerifyMonsterCatalogPlayer() : RegionalWeatherSmokeRequested ? VerifyRegionalWeatherPlayer() : WeatherSmokeRequested ? VerifyWeatherPlayer() : WorldTimeSmokeRequested ? VerifyWorldTimePlayer() : CombatBalanceSmokeRequested ? VerifyCombatBalancePlayer() : RoleTraitsSmokeRequested ? VerifyRoleTraitsPlayer() : SharedSkillSmokeRequested ? VerifySharedSkillPlayer() : TraitSmokeRequested ? VerifyCommonTraitsPlayer() : LeaderAuraSmokeRequested ? VerifyLeaderAuraPlayer() : MagazineSmokeRequested ? VerifyMagazinePlayer() : InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
@@ -93,6 +95,14 @@ namespace TaskForce.Rts
             bool unchanged = ReferenceEquals(profile.Settle(entry.match), entry) && profile.Encode() == before;
             bool isolated = regular == PlayerPrefs.GetString(TraitProfile.SaveKey);
             bool passed = opened && unchanged && isolated && profile.MatchHistoryCount == 1;
+            if (StatisticsSmokeRequested)
+            {
+                bool statistics = VerifyMatchStatistics(entry.match);
+                bool details = Press("Open History Statistics") &&
+                    GameObject.Find("Statistics Text")?.GetComponent<Text>().text.Contains("LV4") == true;
+                passed &= statistics && details;
+                Debug.Log($"TFCORE07C replay statistics={statistics} details={details} isolated={isolated} pass={passed}");
+            }
             if (passed)
             {
                 PlayerPrefs.DeleteKey(fixture);
@@ -100,6 +110,50 @@ namespace TaskForce.Rts
             }
             Debug.Log($"TFCORE07B replay={entry.match.outcome} history={opened} duplicateBlocked={unchanged} isolated={isolated} count={profile.MatchHistoryCount} pass={passed}");
             Application.Quit(passed ? 0 : 2);
+        }
+
+        internal static bool ExerciseMatchStatistics(Encounter encounter)
+        {
+            var first = encounter.SquadCombatants[0];
+            var second = encounter.SquadCombatants[1];
+            var point = first.transform.position;
+            var giant = encounter.SpawnMonster(point + Vector3.right * 6, "experiment-giant");
+            var titan = encounter.SpawnMonster(point + Vector3.right * 8, "titan");
+            var neutral = encounter.SpawnMonster(point + Vector3.right * 10, "infected-standard");
+            if (giant == null || titan == null || neutral == null) return false;
+
+            giant.ReceiveAttack(new AttackProfile(135, 135), 1, 0, 0, 1, 0, source: first);
+            giant.ReceiveAttack(new AttackProfile(9000, 9000), 1, 0, 0, 1, 0, source: second);
+            giant.ReceiveAttack(new AttackProfile(9000, 9000), 1, 0, 0, 1, 0, source: first);
+            titan.ReceiveAttack(new AttackProfile(170, 170), 1, 0, 0, 1, 0, source: first);
+            var source = new GameObject("Statistics ownership fixture").AddComponent<InstalledStructure>();
+            source.Initialize(encounter, InstallationKind.Barricade, first.InstallationOwner, null, 100, _ => { });
+            titan.ReceiveFixedAreaDamage(9000, source);
+            Destroy(source.gameObject);
+            neutral.ReceiveTornadoDamage(9000);
+
+            first.ReceiveAttack(new AttackProfile(50, 50), 1, 0, 0, 1, 0, source: second);
+            first.ReceiveDirectHealthDamage(13);
+            bool healed = first.TryHeal(20, second);
+            bool spent = first.TrySpendEnergy(5);
+            first.ReceiveInstallationEnergy(7, second.InstallationOwner);
+            second.ReceiveDirectHealthDamage(9000, allowLastStand: false);
+            bool revived = second.Revive(25, first);
+            return healed && spent && revived;
+        }
+
+        internal static bool VerifyMatchStatistics(SurvivalMatchRecord record)
+        {
+            var stats = MatchStatistics.Read(record?.detailedStatistics);
+            if (stats?.members.Length < 2 || stats == null) return false;
+            var first = stats.members[0];
+            var second = stats.members[1];
+            return first.direct[3].hp == 100 && first.direct[3].kills == 0 && second.direct[3].kills == 1 &&
+                stats.team.direct[3].hp == 1800 && stats.team.direct[4].hp == 100 &&
+                stats.team.installation[4].hp == 6900 && first.installation[4].kills == 1 &&
+                stats.environmentMonsters[1].kills == 1 && first.friendlyTaken.shield > 0 &&
+                first.environmentTaken.hp == 13 && second.allyHp == 13 && second.installationMp == 5 &&
+                first.revivedOthers == 1 && second.deaths == 1 && second.revivalsReceived == 1;
         }
 
         private IEnumerator VerifyEvacuationPlayer(bool settle)
@@ -131,6 +185,7 @@ namespace TaskForce.Rts
                 yield break;
             }
 
+            bool statisticsSample = !StatisticsSmokeRequested || ExerciseMatchStatistics(encounter);
             encounter.StartMapEvacuation(layout, new MapEvacuationSettings
             {
                 revealSeconds = .25f, arrivalSeconds = .8f, closeSeconds = 4f
@@ -212,6 +267,14 @@ namespace TaskForce.Rts
                     .Contains(SurvivalSettlementText.Experience(SurvivalRewards.Experience(record.earned))) == true;
                 passed &= isolated && components && shown;
                 passed &= PlayerPrefs.HasKey(fixture);
+                if (StatisticsSmokeRequested)
+                {
+                    bool statistics = statisticsSample && VerifyMatchStatistics(record?.match);
+                    bool details = Press("Open Result Statistics") &&
+                        GameObject.Find("Statistics Text")?.GetComponent<Text>().text.Contains("LV3") == true;
+                    passed &= statistics && details;
+                    Debug.Log($"TFCORE07C statistics={statistics} details={details} isolated={isolated} pass={passed}");
+                }
                 Debug.Log($"TFCORE07B scenario={target} outcome={record?.match.outcome} xp={record?.earned / (decimal)SurvivalRewards.UnitsPerExperience} balance={profile.ExactExperience} isolated={isolated} components={components} hud={shown} pass={passed}");
             }
             Application.Quit(passed ? 0 : 2);

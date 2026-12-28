@@ -67,7 +67,7 @@ namespace TaskForce.Rts
                 new(80, 180, range: MedicContactRange, revivalPercent: 25), new(90, 180, range: MedicContactRange, revivalPercent: 40),
                 new(100, 180, range: MedicContactRange, revivalPercent: 55), new(110, 180, range: MedicContactRange, revivalPercent: 70)
             }, null, (actor, target, rank) => target.Ally.CanRevive, labelKey: "SkillResurrection",
-            tryCommit: (actor, target, rank) => target.Ally.Revive(rank.RevivalPercent));
+            tryCommit: (actor, target, rank) => target.Ally.Revive(rank.RevivalPercent, actor));
 
         private static SkillDefinition Stimulant(string id, string label, SkillTargetKind targetKind) => new(id, GrowthSkill.E, 1,
             SkillDelivery.Instant, targetKind, StimulantRanks,

@@ -60,6 +60,7 @@ namespace TaskForce.Rts
         public long Level { get; private set; } = 1;
         public decimal Experience { get; private set; }
         public decimal PostCapExperience { get; private set; }
+        internal decimal TotalEarnedExperience { get; private set; }
         public long SkillPoints { get; private set; }
         public long AttributePoints { get; private set; }
         public bool AtMaximumLevel => finiteMatch && Level > steps.Length;
@@ -79,6 +80,7 @@ namespace TaskForce.Rts
         {
             if (amount <= 0) throw new ArgumentOutOfRangeException(nameof(amount));
 
+            TotalEarnedExperience += amount;
             long previousLevel = Level;
             decimal remaining = Experience + amount;
             while (Level <= steps.Length && remaining >= NextLevelExperience)

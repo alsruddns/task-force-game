@@ -8,6 +8,16 @@ namespace TaskForce.Rts
         private readonly double[] nextTick = new double[InjuryRules.Count];
         private int active;
         internal bool HasAny => active != 0;
+        internal int ActiveCount
+        {
+            get
+            {
+                int count = 0;
+                for (int index = 0; index < InjuryRules.Count; index++)
+                    if (Has((Injury)index)) count++;
+                return count;
+            }
+        }
         internal bool Has(Injury injury) => (active & (1 << (int)injury)) != 0;
         internal double Remaining(Injury injury, double now) =>
             Has(injury) ? Math.Max(0, expires[(int)injury] - now) : 0;

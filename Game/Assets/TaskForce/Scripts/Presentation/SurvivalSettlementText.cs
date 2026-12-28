@@ -50,7 +50,9 @@ namespace TaskForce.Rts
     {
         private Image matchHistoryPanel;
         private Text matchHistoryOpenLabel, matchHistoryTitle, matchHistoryText, matchHistoryOlderLabel, matchHistoryNewerLabel, matchHistoryCloseLabel;
-        private Button matchHistoryOlder, matchHistoryNewer;
+        private Button matchHistoryOlder, matchHistoryNewer, matchHistoryStatistics;
+        private Text matchHistoryStatisticsLabel;
+        private MatchStatisticsPanel historyStatisticsPanel;
         private int matchHistoryIndex;
 
         private void CreateMatchHistory(Transform body, float height)
@@ -86,8 +88,12 @@ namespace TaskForce.Rts
             });
             matchHistoryOlderLabel = matchHistoryOlder.GetComponentInChildren<Text>();
             matchHistoryNewerLabel = matchHistoryNewer.GetComponentInChildren<Text>();
-            matchHistoryCloseLabel = ActionButton(parent, "Close Match History", 401, 422, 146,
+            matchHistoryCloseLabel = ActionButton(parent, "Close Match History", 420, 422, 127,
                 () => matchHistoryPanel.gameObject.SetActive(false)).GetComponentInChildren<Text>();
+            historyStatisticsPanel = new MatchStatisticsPanel(overlay.transform);
+            matchHistoryStatistics = ActionButton(parent, "Open History Statistics", 318, 422, 94,
+                () => historyStatisticsPanel.Show(traitProfile.MatchFromNewest(matchHistoryIndex)?.match));
+            matchHistoryStatisticsLabel = matchHistoryStatistics.GetComponentInChildren<Text>();
             matchHistoryPanel.gameObject.SetActive(false);
         }
 
@@ -102,6 +108,8 @@ namespace TaskForce.Rts
             matchHistoryOlder.interactable = matchHistoryIndex + 1 < traitProfile.MatchHistoryCount;
             matchHistoryNewer.interactable = matchHistoryIndex > 0;
             var entry = traitProfile.MatchFromNewest(matchHistoryIndex);
+            matchHistoryStatisticsLabel.text = UiText.Get("StatisticsShort");
+            matchHistoryStatistics.interactable = entry != null;
             matchHistoryTitle.text = entry == null ? UiText.Get("SettlementHistory") :
                 UiText.Get("SettlementHistoryEntry", matchHistoryIndex + 1, traitProfile.MatchHistoryCount,
                     UiText.Get("EvacuationResult" + entry.match.outcome));

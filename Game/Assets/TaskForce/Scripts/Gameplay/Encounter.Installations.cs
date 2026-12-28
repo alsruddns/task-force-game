@@ -93,6 +93,7 @@ namespace TaskForce.Rts
                     nextMarkerScan = 0;
                 });
             installations.Add(built);
+            Statistics?.InstallationWork(actor.InstallationOwner, placed: true);
             return true;
         }
 
@@ -168,7 +169,12 @@ namespace TaskForce.Rts
                 {
                     double duration = Math.Min(seconds, Math.Min(actor.Energy, (order.Target.MaximumHealth - order.Target.Health) / 50));
                     if (duration <= 0 || !actor.TrySpendEnergy(duration)) installationOrders.Remove(actor);
-                    else order.Target.Heal(50 * duration);
+                    else
+                    {
+                        double before = order.Target.Health;
+                        order.Target.Heal(50 * duration);
+                        Statistics?.InstallationWork(actor.InstallationOwner, placed: false, repaired: order.Target.Health - before);
+                    }
                     continue;
                 }
 
@@ -197,7 +203,7 @@ namespace TaskForce.Rts
             if (value.Charging.Count == 0) return;
             double share = Math.Min(value.Energy, 10 * seconds) / value.Charging.Count;
             foreach (var actor in value.Charging)
-                actor.ReceiveInstallationEnergy(value.TransferEnergy(Math.Min(share, actor.MaximumEnergy - actor.Energy)));
+                actor.ReceiveInstallationEnergy(value.TransferEnergy(Math.Min(share, actor.MaximumEnergy - actor.Energy)), value.Owner);
             if (value.Energy <= 0) value.Charging.Clear();
         }
 

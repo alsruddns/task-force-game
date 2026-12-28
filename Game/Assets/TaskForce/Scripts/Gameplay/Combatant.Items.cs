@@ -58,7 +58,9 @@ namespace TaskForce.Rts
             switch (item.Effect)
             {
                 case ItemEffect.Energy:
+                    double previous = Energy;
                     Energy = System.Math.Min(MaximumEnergy, Energy + item.Magnitude);
+                    encounter.Statistics?.Support(squadMember, squadMember, mp: Energy - previous);
                     break;
                 case ItemEffect.Stamina:
                     navigation.RestoreStamina(item.Magnitude);

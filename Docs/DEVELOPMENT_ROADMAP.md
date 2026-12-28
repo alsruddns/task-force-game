@@ -602,3 +602,15 @@ GDD v0.86 §4.1·§8.1·§10.2·§10.3과 AGENTS v29를 적용했다. 독립 생
 - Windows x64 `Game/Builds/TFCORE07B/TaskForce.exe`. `-batchmode -nographics -tfCore07B -tfFarmSeed 3103 -tfRescueOutcome <all|partial|failed> -tfSettlementFixture <고유 GUID N 형식>`으로 단축 정산하고, 같은 임시 ID로 `-tfSettlementReplay`를 추가해 별도 프로세스에서 재열람했다. 전원 약 140.032033 XP, 부분 약 60.133333 XP, 실패 약 0.133333 XP였다. 정산 및 재실행 여섯 건 모두 종료 코드 0, 일반 프로필 값 유지, 재열람·중복 요청 후 이력 한 건을 확인했다. 로그는 `Game/Logs/TFCORE07B-*`에 있다.
 
 Windows 잠금으로 수동 조작과 한글 화면 배치를 검수하지 못했다. 실제 50분 정주행, 라이브 어려움·Hell·Impossible 클리어, 서브미션과 온라인 정산은 미검증이다.
+
+## TF-CORE-07C Map01 경기 상세 통계
+
+GDD v0.86 §10.2·§10.3 및 AGENTS v29 기준. 경기 종료 화면과 편성의 **경기 이력**에서 **상세 통계**를 연다. 팀 합계에서 대원별 기록으로 이동할 수 있다. 기존 TF-CORE-07B 이력과 정산을 사용하며, 이전 경기에는 상세 통계가 저장되지 않았다는 안내를 표시한다. 끝난 경기의 상세 수치는 스냅샷으로 고정하고, 동일 런 재열람과 다시 실행에서 중복 지급하지 않는다.
+
+- 몬스터 LV1~4별 및 전체에 실제 감소 HP·쉴드·처치를 합산하고 직접/설치물 소유 대원 기여를 각각 남긴다. 마지막 유효 HP 감소 타격에만 처치를 부여하고 초과 피해는 제외한다. 아군 피해와 중립 환경의 몬스터 피해·처치, 대원이 받은 환경·상태 지속 피해를 별도 집계한다.
+- 실제 HP·MP 회복은 자기·아군·받은 회복과 자연 회복으로 구분한다. 상태 해제, 소생, 사망 전후 생존 구간, 경기 XP, 만렙 이후 XP를 기록한다. 기존 설치물 배치·수리 HP·발전기 MP 공급, 확정된 스킬 사용, 실제 소비된 아이템과 탄창은 안정된 ID로 집계한다.
+- 공격 설치물이 만들어내는 피해는 아직 라이브 콘텐츠에 연결되지 않았다. 현재 피해 판정에서 소유권을 전달하는 검증 픽스처로 귀속을 확인했다. PMC·미구현 스킬 및 AI 실적, 서브미션·고급 CSV는 후속이다.
+
+Edit Mode `MatchStatisticsTests|SurvivalSettlementTests|CombatDamageTests` 14/14. Play Mode `Map01MatchStatisticsTests|Map01SettlementTests|Map01MonsterCatalogTests|Map01RevivalTests|Map01InventoryTests` 11/11. 직접 검증 사례는 LV3 실제 HP 1,800을 두 대원에 100과 1,700으로 나눠 집계하고 마지막 타격 대원에게만 1처치, LV4는 직접 HP 100과 설치물 HP 6,900 및 설치물 1처치, 환경 처치 별도, 아군 쉴드와 치료·소생을 포함한다.
+
+Windows x64 `Game/Builds/TFCORE07C/TaskForce.exe`. `-batchmode -nographics -tfCore07C -tfRescueOutcome <all|partial> -tfFarmSeed 3103 -tfSettlementFixture <고유 GUID N 형식>`으로 임시 계정의 결과 화면을 검증하고, 같은 임시 ID와 `-tfSettlementReplay`로 재실행하여 상세 기록과 중복 지급 방지를 확인했다. 전원·부분 탈출 각각 정산 및 재열람 네 실행 모두 종료 코드 0. 일반 프로필은 변경되지 않았다. 로그는 `Game/Logs/TFCORE07C-*`에 있다. Windows 잠금으로 수동 조작 및 한글 화면 배치는 미검수다.

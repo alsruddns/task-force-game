@@ -1,0 +1,272 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    [Serializable]
+    internal struct MatchImpact
+    {
+        public double hp, shield;
+        public int kills;
+
+        internal void Add(double health, double protection, bool defeat = false)
+        {
+            hp += health;
+            shield += protection;
+            if (defeat) kills++;
+        }
+    }
+
+    [Serializable]
+    internal sealed class MatchEventCount
+    {
+        public string id;
+        public int count;
+    }
+
+    [Serializable]
+    internal sealed class MemberMatchStats
+    {
+        public int id;
+        public MatchImpact[] direct = new MatchImpact[MatchStatistics.GradeBuckets];
+        public MatchImpact[] installation = new MatchImpact[MatchStatistics.GradeBuckets];
+        public MatchImpact friendlyDealt, friendlyTaken, received, environmentTaken, statusTaken;
+        public double selfHp, allyHp, receivedHp, selfMp, allyMp, receivedMp, naturalHp, naturalMp;
+        public double installationMp, installationRepair, aliveSeconds;
+        public int selfConditions, allyConditions, conditionsReceived, revivedOthers, revivalsReceived, deaths, installationsPlaced;
+        public string earnedXp = "0", postCapXp = "0";
+        public List<MatchEventCount> skills = new(), items = new();
+
+        internal bool Valid => direct?.Length == MatchStatistics.GradeBuckets &&
+            installation?.Length == MatchStatistics.GradeBuckets && skills != null && items != null;
+
+        internal static void Count(List<MatchEventCount> events, string id)
+        {
+            if (string.IsNullOrWhiteSpace(id)) return;
+            foreach (var entry in events)
+            {
+                if (entry.id != id) continue;
+                entry.count++;
+                return;
+            }
+            events.Add(new MatchEventCount { id = id, count = 1 });
+        }
+    }
+
+    [Serializable]
+    internal sealed class MatchStatisticsSnapshot
+    {
+        public int version = 1;
+        public MemberMatchStats team;
+        public MemberMatchStats[] members;
+        public MatchImpact[] environmentMonsters;
+        internal bool Valid => version == 1 && team?.Valid == true && members is { Length: > 0 and <= 8 } &&
+            members.All(member => member?.Valid == true) && environmentMonsters?.Length == MatchStatistics.GradeBuckets;
+    }
+
+    internal enum MatchDamageOrigin { Actor, Installation, Environment, Status }
+
+    internal sealed class MatchStatistics
+    {
+        internal const int GradeBuckets = 5; // 0 is unclassified or a future grade.
+        private sealed class Member
+        {
+            internal readonly SquadUnit Unit;
+            internal readonly MemberMatchStats Stats;
+            internal double? AliveSince = 0;
+
+            internal Member(SquadUnit unit, int id)
+            {
+                Unit = unit;
+                Stats = new MemberMatchStats { id = id };
+            }
+
+            internal void CloseLife(double now)
+            {
+                if (!AliveSince.HasValue) return;
+                Stats.aliveSeconds += Math.Max(0, now - AliveSince.Value);
+                AliveSince = null;
+            }
+        }
+
+        private readonly Dictionary<SquadUnit, Member> byUnit = new();
+        private readonly List<Member> roster = new();
+        private readonly MemberMatchStats team = new();
+        private readonly MatchImpact[] environmentMonsters = new MatchImpact[GradeBuckets];
+        private string frozen;
+
+        internal MatchStatistics(IReadOnlyList<SquadUnit> units)
+        {
+            for (int i = 0; i < units.Count; i++)
+            {
+                var unit = units[i];
+                var member = new Member(unit, unit.DeploymentMember?.Id ?? i + 1);
+                byUnit.Add(unit, member);
+                roster.Add(member);
+            }
+        }
+
+        private Member Find(SquadUnit unit) => unit != null && byUnit.TryGetValue(unit, out var member) ? member : null;
+        private static int Bucket(int grade) => grade is >= 1 and <= 4 ? grade : 0;
+
+        internal void Damage(SquadUnit source, SquadUnit target, bool monster, int grade, MatchDamageOrigin origin,
+            double hp, double shield, bool lethal, double at)
+        {
+            if (frozen != null || (hp <= 0 && shield <= 0)) return;
+            var attacker = Find(source)?.Stats;
+            var victim = Find(target);
+            if (monster)
+            {
+                int bucket = Bucket(grade);
+                bool defeat = lethal && hp > 0;
+                if (attacker != null)
+                {
+                    var personal = origin == MatchDamageOrigin.Installation ? attacker.installation : attacker.direct;
+                    var total = origin == MatchDamageOrigin.Installation ? team.installation : team.direct;
+                    personal[bucket].Add(hp, shield, defeat);
+                    total[bucket].Add(hp, shield, defeat);
+                }
+                else if (origin == MatchDamageOrigin.Environment) environmentMonsters[bucket].Add(hp, shield, defeat);
+                return;
+            }
+            if (victim == null) return;
+            victim.Stats.received.Add(hp, shield);
+            team.received.Add(hp, shield);
+            if (attacker != null)
+            {
+                attacker.friendlyDealt.Add(hp, shield);
+                team.friendlyDealt.Add(hp, shield);
+                victim.Stats.friendlyTaken.Add(hp, shield);
+                team.friendlyTaken.Add(hp, shield);
+            }
+            else if (origin == MatchDamageOrigin.Environment)
+            {
+                victim.Stats.environmentTaken.Add(hp, shield);
+                team.environmentTaken.Add(hp, shield);
+            }
+            if (origin == MatchDamageOrigin.Status)
+            {
+                victim.Stats.statusTaken.Add(hp, shield);
+                team.statusTaken.Add(hp, shield);
+            }
+            if (!lethal || !victim.AliveSince.HasValue) return;
+            victim.CloseLife(at);
+            victim.Stats.deaths++;
+            team.deaths++;
+        }
+
+        internal void EndLife(SquadUnit unit, double at)
+        {
+            if (frozen == null) Find(unit)?.CloseLife(at);
+        }
+
+        internal void Revive(SquadUnit source, SquadUnit target, double at)
+        {
+            if (frozen != null || Find(target) is not Member patient || patient.AliveSince.HasValue) return;
+            patient.AliveSince = at;
+            patient.Stats.revivalsReceived++;
+            team.revivalsReceived++;
+            if (Find(source) is Member medic)
+            {
+                medic.Stats.revivedOthers++;
+                team.revivedOthers++;
+            }
+        }
+
+        internal void Support(SquadUnit source, SquadUnit target, double hp = 0, double mp = 0, int conditions = 0,
+            bool installation = false)
+        {
+            if (frozen != null || Find(target)?.Stats is not MemberMatchStats recipient) return;
+            recipient.receivedHp += hp;
+            recipient.receivedMp += mp;
+            recipient.conditionsReceived += conditions;
+            team.receivedHp += hp;
+            team.receivedMp += mp;
+            team.conditionsReceived += conditions;
+            if (Find(source)?.Stats is not MemberMatchStats provider) return;
+            AddSupport(provider);
+            AddSupport(team);
+
+            void AddSupport(MemberMatchStats totals)
+            {
+                if (installation) totals.installationMp += mp;
+                else if (source == target)
+                {
+                    totals.selfHp += hp;
+                    totals.selfMp += mp;
+                    totals.selfConditions += conditions;
+                }
+                else
+                {
+                    totals.allyHp += hp;
+                    totals.allyMp += mp;
+                    totals.allyConditions += conditions;
+                }
+            }
+        }
+
+        internal void NaturalRecovery(SquadUnit owner, double hp, double mp)
+        {
+            if (frozen != null || (hp <= 0 && mp <= 0) || Find(owner)?.Stats is not MemberMatchStats member) return;
+            member.naturalHp += hp;
+            member.naturalMp += mp;
+            team.naturalHp += hp;
+            team.naturalMp += mp;
+        }
+
+        internal void InstallationWork(SquadUnit owner, bool placed, double repaired = 0)
+        {
+            if (frozen != null || Find(owner)?.Stats is not MemberMatchStats member) return;
+            member.installationRepair += repaired;
+            team.installationRepair += repaired;
+            if (!placed) return;
+            member.installationsPlaced++;
+            team.installationsPlaced++;
+        }
+
+        internal void CountUse(SquadUnit owner, string id, bool skill)
+        {
+            if (frozen != null || Find(owner)?.Stats is not MemberMatchStats member) return;
+            MemberMatchStats.Count(skill ? member.skills : member.items, id);
+            MemberMatchStats.Count(skill ? team.skills : team.items, id);
+        }
+
+        internal string Freeze(double at)
+        {
+            if (frozen != null) return frozen;
+            decimal earned = 0, postCap = 0;
+            foreach (var member in roster)
+            {
+                member.CloseLife(at);
+                var progression = member.Unit.Progression;
+                team.aliveSeconds += member.Stats.aliveSeconds;
+                decimal xp = progression.TotalEarnedExperience, excess = progression.PostCapExperience;
+                member.Stats.earnedXp = xp.ToString(CultureInfo.InvariantCulture);
+                member.Stats.postCapXp = excess.ToString(CultureInfo.InvariantCulture);
+                earned += xp;
+                postCap += excess;
+            }
+            team.earnedXp = earned.ToString(CultureInfo.InvariantCulture);
+            team.postCapXp = postCap.ToString(CultureInfo.InvariantCulture);
+            frozen = JsonUtility.ToJson(new MatchStatisticsSnapshot
+            {
+                team = team, members = roster.Select(member => member.Stats).ToArray(), environmentMonsters = environmentMonsters
+            });
+            return frozen;
+        }
+
+        internal static MatchStatisticsSnapshot Read(string saved)
+        {
+            if (string.IsNullOrEmpty(saved)) return null;
+            try
+            {
+                var parsed = JsonUtility.FromJson<MatchStatisticsSnapshot>(saved);
+                return parsed?.Valid == true ? parsed : null;
+            }
+            catch (ArgumentException) { return null; }
+        }
+    }
+}

@@ -196,7 +196,11 @@ namespace TaskForce.Rts
             if (At(slot)?.Definition.Kind == ItemKind.Active)
             {
                 var item = At(slot);
-                if (actor.ApplyContent(item.Definition, now)) RemoveFrom(slot, item);
+                if (actor.ApplyContent(item.Definition, now))
+                {
+                    RemoveFrom(slot, item);
+                    actor.RecordUse(item.Definition.Id, skill: false);
+                }
                 Changed?.Invoke();
                 return;
             }
@@ -221,6 +225,7 @@ namespace TaskForce.Rts
             if (result is SupplyActionResult.Healed or SupplyActionResult.InfectionCured)
             {
                 item.Owner = null;
+                actor.RecordUse(item.Definition.Id, skill: false);
                 Changed?.Invoke();
             }
             else slots[slot].Insert(0, item);

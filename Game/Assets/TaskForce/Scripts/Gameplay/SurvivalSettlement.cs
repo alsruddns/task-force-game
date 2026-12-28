@@ -16,6 +16,7 @@ namespace TaskForce.Rts
         public EvacuationOutcome outcome;
         public int finalWave, waveCreated, waveDefeated, roamingCreated, roamingDefeated;
         public MatchMemberRecord[] members;
+        public string detailedStatistics;
 
         internal int Extracted => members.Count(member => member.state == EvacuationMemberState.Extracted);
         internal bool Valid => Guid.TryParseExact(runId, "N", out _) && map == MapId && mode == ModeId &&

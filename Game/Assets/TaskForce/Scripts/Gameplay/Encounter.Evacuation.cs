@@ -12,10 +12,13 @@ namespace TaskForce.Rts
         private string runId;
         internal SurvivalMatchRecord CompletedSurvival { get; private set; }
         internal SurvivalSettlement Settlement { get; private set; }
+        internal MatchStatistics Statistics { get; private set; }
+        internal double StatisticsTime => Evacuation?.Elapsed ?? 0;
 
         private void ConfigureSurvivalSettlement(TraitProfile profile, bool isolated)
         {
             runId = System.Guid.NewGuid().ToString("N");
+            Statistics = new MatchStatistics(squad);
             isolatedSettlement = isolated && profile is { IsRegularProfile: false };
             if (isolatedSettlement || TraitProfile.RegularProfileAllowed) settlementProfile = profile;
         }
@@ -56,6 +59,7 @@ namespace TaskForce.Rts
                 !CanReachSupport(unit.Navigation, boat)) return SkillResult.Moving;
 
             actor.SetOrder(Order.Stop);
+            Statistics?.EndLife(unit, StatisticsTime);
             unit.HasExtracted = true;
             unit.gameObject.SetActive(false);
             ResolveMapEvacuation();
@@ -92,6 +96,7 @@ namespace TaskForce.Rts
             {
                 // The current live Map01 mode uses the Normal baseline. Weather options are independent.
                 CompletedSurvival = SurvivalMatchRecord.From(runId, WeatherDifficulty.Normal, evacuation.Result, SurvivalWaves, Roaming);
+                CompletedSurvival.detailedStatistics = Statistics?.Freeze(evacuation.Result.Elapsed);
                 if (isolatedSettlement || (productionTimeline && SurvivalWaves != null))
                     Settlement = settlementProfile?.Settle(CompletedSurvival);
             }

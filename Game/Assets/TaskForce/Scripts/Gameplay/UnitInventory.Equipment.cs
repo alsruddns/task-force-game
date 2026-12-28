@@ -50,6 +50,7 @@ namespace TaskForce.Rts
                 expected?.Definition.NeedsPoint != true || (expected.Definition.Effect == ItemEffect.FlareTool && expected.Charges == 0))
                 return false;
             if (!place(expected.Definition)) return false;
+            actor.RecordUse(expected.Definition.Id, skill: false);
             if (expected.Definition.Effect != ItemEffect.FlareTool || --expected.Charges == 0)
                 RemoveFrom(slot, expected);
             Changed?.Invoke();

@@ -44,6 +44,7 @@ namespace TaskForce.Rts
                 squadMember.Inventory.TryCommitMagazine(PrimaryItem))
             {
                 traits.TrySpend(CommonTrait.QuickHands, now);
+                RecordUse(ItemDefinition.Magazine.Id, skill: false);
                 return true;
             }
             magazineActionItem = PrimaryItem;
@@ -84,7 +85,7 @@ namespace TaskForce.Rts
                 item.GameMalfunction = false;
                 HealthChanged?.Invoke();
             }
-            else squadMember.Inventory.TryCommitMagazine(item);
+            else if (squadMember.Inventory.TryCommitMagazine(item)) RecordUse(ItemDefinition.Magazine.Id, skill: false);
         }
 
         private bool TrySpendBasicAttackRound(double malfunctionRoll, double now)

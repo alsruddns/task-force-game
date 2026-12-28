@@ -12,7 +12,7 @@ namespace TaskForce.Rts
             navigation.TrySpawnPosition(transform.position, .2f, out var point) &&
             encounter.SameSupportFloor(transform.position, point);
 
-        internal bool Revive(int healthPercent)
+        internal bool Revive(int healthPercent, Combatant source = null)
         {
             if (!CanRevive || healthPercent is <= 0 or > 100)
                 return false;
@@ -52,6 +52,7 @@ namespace TaskForce.Rts
             SetOrder(Order.Stop);
             squadMember.SkillOrders?.AdvanceCooldowns(now);
             RefreshInventoryWalkSpeed();
+            encounter.Statistics?.Revive(source?.squadMember, squadMember, encounter.StatisticsTime);
             return true;
         }
 

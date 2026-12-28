@@ -41,9 +41,11 @@ namespace TaskForce.Rts
         internal bool CanRepairInstallations => ClassRole == ClassSkills.Engineer && ClassRank(GrowthSkill.Training) >= 2;
         internal double InstallationHealthMultiplier => ClassRole == ClassSkills.Engineer && ClassRank(GrowthSkill.Training) >= 3 ? 1.2 : 1;
 
-        internal void ReceiveInstallationEnergy(double amount)
+        internal void ReceiveInstallationEnergy(double amount, SquadUnit owner = null)
         {
+            double previous = Energy;
             Energy = Math.Min(MaximumEnergy, Energy + amount);
+            encounter.Statistics?.Support(owner, squadMember, mp: Energy - previous, installation: true);
             if (amount > 0) HealthChanged?.Invoke();
         }
 
@@ -68,8 +70,8 @@ namespace TaskForce.Rts
             if (!EligibleForSupport || !CanUseSkill || recipient == null || !recipient.NeedsSkillTreatment(treatment))
                 return false;
             int amount = (int)Math.Round(healing * ClassSkills.HealingMultiplier(ClassRole, ClassRank(GrowthSkill.Training)));
-            bool changed = recipient.TryHeal(amount);
-            return recipient.TreatInjuries(treatment) || changed;
+            bool changed = recipient.TryHeal(amount, this);
+            return recipient.TreatInjuries(treatment, this) || changed;
         }
 
         internal bool CanApplyStimulant(SkillRankData rank) => EligibleForSupport &&

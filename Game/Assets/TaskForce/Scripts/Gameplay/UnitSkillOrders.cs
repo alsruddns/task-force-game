@@ -314,6 +314,7 @@ namespace TaskForce.Rts
             if (skill.TryCommit?.Invoke(actor, current.Target, rank) == false) return RejectCurrent(SkillResult.InvalidTarget);
             if (!actor.PaySkillEnergy(rank.Energy, now)) { Fail(SkillResult.Energy); return true; }
             recharge.Spend(now, Cooldown(rank, now));
+            actor.RecordUse(skill.Id, skill: true);
             if (skill.TryCommit != null)
             {
                 Result = SkillResult.Applied;
