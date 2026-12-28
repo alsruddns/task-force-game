@@ -513,6 +513,105 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SoloEscapeCancelsRestoredQueuedMovesBeforePausing() => EscapeCancelsRestoredMoves(1);
+
+        [UnityTest]
+        public IEnumerator EightMemberEscapeCancelsRestoredQueuedMovesBeforePausing() => EscapeCancelsRestoredMoves(8);
+
+        private IEnumerator EscapeCancelsRestoredMoves(int squadSize)
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, squadSize), Is.True);
+            var encounter = command.ActiveEncounter;
+            var roaming = encounter.Roaming;
+            for (int batch = 0; batch < 300 && roaming.Created + roaming.Skipped < roaming.Planned; batch++)
+                roaming.Advance(.00001, _ => RoamingBlock.Terrain);
+            Assert.That(roaming.Created, Is.Zero);
+            Assert.That(roaming.Skipped, Is.EqualTo(roaming.Planned));
+            yield return null;
+            yield return null;
+
+            Assert.That(Map01Probe.AcquireEncyclopediaTreatment(command), Is.True);
+            var treatmentId = command.SquadMembers[0].Inventory.At(0).InstanceId;
+            var selection = command.GetComponent<UnitSelection>();
+            selection.SelectSquad();
+            command.QueueSelectedMove(new Vector3(-1050, 0, -1170));
+            Assert.That(command.LastResult.MovedCount, Is.EqualTo(squadSize));
+            command.QueueSelectedMove(new Vector3(-1050, 0, -1210));
+            Assert.That(command.LastResult.MovedCount, Is.EqualTo(squadSize));
+            var routes = command.SquadMembers.Select(unit => unit.SkillOrders.CaptureDeferred(Time.timeAsDouble)).ToArray();
+            Assert.That(routes.All(route => route.Length == 2 && route.All(order => order.kind == "move")), Is.True);
+
+            string run = encounter.RunId;
+            Click("Pause Match");
+            Click("Save and End Match Session");
+            GameObject.Find("Match Slot Name").GetComponent<InputField>().text = "Queued movement";
+            Click("Confirm Match Save");
+            yield return null;
+            yield return null;
+
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var menu = command.GetComponent<FormationPanel>();
+            menu.UseTraitProfile(profile);
+            yield return null;
+            Click("Match Save Browser");
+            Click("Continue Slot 0");
+            yield return null;
+            yield return null;
+
+            Assert.That(command.ActiveEncounter.RunId, Is.EqualTo(run));
+            selection = command.GetComponent<UnitSelection>();
+            Assert.That(selection.Selected.Count, Is.EqualTo(squadSize));
+            for (int index = 0; index < squadSize; index++)
+            {
+                var restored = command.SquadMembers[index].SkillOrders.CaptureDeferred(Time.timeAsDouble);
+                Assert.That(restored.Select(order => order.kind), Is.EqualTo(new[] { "move", "move" }));
+                for (int step = 0; step < restored.Length; step++)
+                    Assert.That(Vector3.Distance(restored[step].point, routes[index][step].point), Is.LessThan(.01f));
+            }
+            var input = command.GetComponent<RtsInputController>();
+            var energies = command.SquadMembers.Select(unit => unit.GetComponent<Combatant>().Energy).ToArray();
+            Assert.That(command.Display.Shortcuts.IsDefault(ShortcutAction.Pause), Is.True);
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(menu.SaveMenuOpen, Is.False);
+            Assert.That(Time.timeScale, Is.EqualTo(1));
+            Assert.That(selection.Selected.Count, Is.EqualTo(squadSize));
+            Assert.That(command.SquadMembers.All(unit => unit.SkillOrders.Pending == 0 && !unit.Navigation.HasDestination), Is.True);
+            Assert.That(command.SquadMembers.Select(unit => unit.GetComponent<Combatant>().Energy), Is.EqualTo(energies));
+            Assert.That(command.SquadMembers[0].Inventory.At(0).InstanceId, Is.EqualTo(treatmentId));
+            Assert.That(GameObject.Find("Status").GetComponent<Text>().text, Is.EqualTo(UiText.Get("QueuedMoveCancelled")));
+
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(menu.SaveMenuOpen, Is.True);
+            Assert.That(Time.timeScale, Is.Zero);
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(menu.SaveMenuOpen, Is.False);
+
+            var lead = command.SquadMembers[0];
+            selection.SelectSingle(lead, false);
+            var treatment = command.EncyclopediaEquipment.Supplies.treatment;
+            Assert.That(Map01Probe.TryCalibrationGround(lead.Navigation, new Vector3(-1050, 0, -1190), out var point), Is.True);
+            var crate = new SupplyCrate(point, treatment, 3.5f);
+            ((List<SupplyCrate>)command.ActiveEncounter.SupplyCrates).Insert(0, crate);
+            command.PickupSupply(crate, append: false);
+            command.QueueSelectedMove(new Vector3(-1050, 0, -1210));
+            Assert.That(lead.SkillOrders.Pending, Is.EqualTo(2));
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(menu.SaveMenuOpen, Is.True, "A mixed pickup and move queue keeps the existing pause priority.");
+            Assert.That(lead.SkillOrders.Pending, Is.EqualTo(2));
+            Assert.That(input.HandleEscape(), Is.True);
+            command.Issue(Order.Stop);
+            Assert.That(lead.SkillOrders.Pending, Is.Zero);
+            Assert.That(crate.IsEmpty, Is.False);
+            Assert.That(lead.Inventory.Count(treatment.id), Is.EqualTo(1));
+        }
+
+        [UnityTest]
         public IEnumerator SoloReportsMissingPickupOnContinue() => MissingPickupOnContinue(1);
 
         [UnityTest]

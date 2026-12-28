@@ -374,7 +374,8 @@ namespace TaskForce.Rts
         {
             var menu = command.GetComponent<FormationPanel>();
             if (menu?.HandleSaveMenuEscape() == true) return true;
-            bool handled = aimedItem != null || aimedSkill != null || (allowPause && menu?.TogglePause() == true) ||
+            bool handled = aimedItem != null || aimedSkill != null || command.CancelSelectedQueuedMoves() ||
+                (allowPause && menu?.TogglePause() == true) ||
                 (command.CancelSelectedTreatment() | command.CancelSelectedSkills());
             if (handled) CancelGesture();
             return handled;

@@ -7,7 +7,7 @@ namespace TaskForce.Rts
 {
     public enum MoveCommandStatus
     {
-        Success, NoSelection, InvalidDestination, NoCompletePath, Partial
+        Success, NoSelection, InvalidDestination, NoCompletePath, Partial, QueueCancelled
     }
 
     public readonly struct MoveCommandResult

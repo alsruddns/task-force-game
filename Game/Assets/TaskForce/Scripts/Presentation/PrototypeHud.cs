@@ -723,6 +723,7 @@ namespace TaskForce.Rts
             ShowStatus(result.Status switch
             {
                 MoveCommandStatus.Success => "MoveOrdered",
+                MoveCommandStatus.QueueCancelled => "QueuedMoveCancelled",
                 MoveCommandStatus.NoSelection => "SelectUnit",
                 MoveCommandStatus.InvalidDestination => "InvalidDestination",
                 MoveCommandStatus.NoCompletePath => "NoRoute",

@@ -130,6 +130,22 @@ namespace TaskForce.Rts
             return cancelled;
         }
 
+        internal bool CancelSelectedQueuedMoves()
+        {
+            bool any = false;
+            foreach (var unit in selection.Selected)
+            {
+                var orders = unit?.SkillOrders;
+                if (orders == null || orders.Pending == 0) continue;
+                if (!orders.HasOnlyQueuedMoves()) return false;
+                any = true;
+            }
+
+            if (!any || !CancelSelectedSkills()) return false;
+            Publish(MoveCommandStatus.QueueCancelled, 0, selection.Selected.Count);
+            return true;
+        }
+
         internal void QueueSelectedMove(Vector3 target)
         {
             if (!IsMapPreview || !AcceptsWorldInput || Time.timeScale <= 0) return;

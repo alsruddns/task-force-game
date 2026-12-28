@@ -698,6 +698,7 @@ namespace TaskForce.Rts
             ["Standing"] = ("Standing", "서기"),
             ["Stance"] = ("{0}   |   Range {1:0.##}   |   C Toggle", "{0}   |   사거리 {1:0.##}   |   C 전환"),
             ["MoveOrdered"] = ("Move ordered  {0}", "이동 명령  {0}명"),
+            ["QueuedMoveCancelled"] = ("Queued movement cancelled", "이동 예약 취소"),
             ["SelectUnit"] = ("Select a unit first", "대원을 먼저 선택하세요"),
             ["InvalidDestination"] = ("Invalid destination", "이동할 수 없는 위치"),
             ["NoRoute"] = ("No complete route", "이동 경로 없음"),

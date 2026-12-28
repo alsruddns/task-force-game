@@ -54,6 +54,18 @@ namespace TaskForce.Rts
 
         internal int Pending => pending.Count + (current != null ? 1 : 0);
 
+        internal bool HasOnlyQueuedMoves()
+        {
+            if (Pending == 0 || (current != null && !IsMove(current))) return false;
+            foreach (var request in pending)
+                if (!IsMove(request)) return false;
+            return true;
+
+            static bool IsMove(Request request) =>
+                request.Move != null && request.Skill == null && request.Supply == null &&
+                request.Recover == null && request.Board == null;
+        }
+
         internal RechargeCheckpoint[] CaptureRecharges(double now)
         {
             var rows = new List<RechargeCheckpoint>();
