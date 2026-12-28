@@ -1,0 +1,18 @@
+{
+  "modules": 46,
+  "triangles": 56425,
+  "hood_motion": {
+    "Idle": {
+      "movement_m": 0.014224577408809176,
+      "head_local_drift_m": 5.329248797784946e-07
+    },
+    "Walk": {
+      "movement_m": 0.0284296836187115,
+      "head_local_drift_m": 4.172491438565601e-07
+    },
+    "Hit": {
+      "movement_m": 0.24131996603450465,
+      "head_local_drift_m": 3.6532545127290493e-07
+    }
+  }
+}

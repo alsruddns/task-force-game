@@ -1,0 +1,5 @@
+TFART05_HOOD_MOTION Idle move=0.0089m drift=0.000000m
+TFART05_HOOD_MOTION Walk move=0.0283m drift=0.000001m
+TFART05_HOOD_MOTION Hit move=0.2374m drift=0.000001m
+TFART05_ENV_IMPORT modules=46 triangles=56425 textured=15 width=150.0 xSign=-1 zSign=-1
+TFART05_ALL_PASS

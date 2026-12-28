@@ -1,0 +1,1 @@
+{"name":"TaskForce.Art.EnvironmentPreview.Editor","references":["TaskForce.Art.EnvironmentPreview","TaskForce.Art.Preview","TaskForce.Art.FacePreview"],"includePlatforms":["Editor"],"autoReferenced":true}
