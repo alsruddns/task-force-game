@@ -185,6 +185,9 @@ namespace TaskForce.Rts
             ["SkillGroupAid"] = ("Group first aid", "집단 응급처치"),
             ["SkillSuppression"] = ("Suppressing fire", "제압 사격술"),
             ["SkillAmmoManagement"] = ("Ammo management", "탄약 관리"),
+            ["LeaderAuraProvides"] = ("Providing leader aura", "대장 오라 제공 중"),
+            ["LeaderAuraStatus"] = ("Leader aura ({0})", "대장 오라 ({0})"),
+            ["Javelin"] = ("Javelin", "재블린"),
             ["MagazineCounts"] = ("Loaded {0}/{1} · Spare {2}", "장전 {0}/{1} · 예비 {2}"),
             ["MagazineReloading"] = ("Reloading {0:0.0}s", "재장전 {0:0.0}초"),
             ["MagazineRepairing"] = ("Clearing malfunction {0:0.0}s", "고장 해제 {0:0.0}초"),
@@ -425,6 +428,7 @@ namespace TaskForce.Rts
                 ClassSkills.Sniper => Get("Sniper"),
                 ClassSkills.Riot => Get("RiotControl"),
                 ClassSkills.Engineer => Get("Engineer"),
+                "javelin" => Get("Javelin"),
                 _ => defaultLabel
             };
         }

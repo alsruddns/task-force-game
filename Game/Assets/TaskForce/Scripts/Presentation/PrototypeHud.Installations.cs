@@ -68,6 +68,8 @@ namespace TaskForce.Rts
                 UiText.Role(owner?.RoleId, owner?.RoleLabel ?? ""), Mathf.CeilToInt((float)value.Health), value.MaximumHealth,
                 Mathf.CeilToInt((float)value.Energy), value.MaximumEnergy);
             if (action != null) installationStatus.text += "\n" + UiText.Get(action);
+            else if (value.MaximumHealth > value.BaseMaximumHealth)
+                installationStatus.text += "\n" + UiText.Get("LeaderAuraStatus", UiText.Get("Engineer"));
             bool available = encounter.CanUseInstallation(actor, value);
             installationToggle.interactable = actor != null && (value.Kind == InstallationKind.Light || available);
             installationToggleLabel.text = UiText.Get(value.Kind == InstallationKind.Generator

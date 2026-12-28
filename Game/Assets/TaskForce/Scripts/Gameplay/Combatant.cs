@@ -23,10 +23,14 @@ namespace TaskForce.Rts
 
         private int AttributeRank(GrowthAttribute attribute) => progression?.AttributeRank(attribute) ?? 0;
 
+        internal LeaderAura ActiveLeaderAura => roleStats.HasValue && EligibleForSupport ? encounter.AuraFor(this) : default;
+        internal double LeadershipSkillDamageMultiplier => 1d + ActiveLeaderAura.SkillDamage;
+
         internal double RecoveryRate(GrowthAttribute attribute) =>
             MatchCoreRules.RecoveryPerSecond + AttributeRank(attribute) * GrowthInvestment.RecoveryPerRank +
-            Passive(attribute == GrowthAttribute.Energy ? ItemEffect.EnergyPack : ItemEffect.Medical) +
-            (attribute == GrowthAttribute.Energy ? ClassSkills.RecoveryBonus(ClassRole, ClassRank(GrowthSkill.Training)) : 0);
+            (attribute == GrowthAttribute.Energy
+                ? Passive(ItemEffect.EnergyPack) + ClassSkills.RecoveryBonus(ClassRole, ClassRank(GrowthSkill.Training))
+                : Passive(ItemEffect.Medical) + ActiveLeaderAura.HealthRecovery);
 
         public double Shield => shield.Current;
         public double MaximumShield => shield.Maximum;
@@ -38,7 +42,7 @@ namespace TaskForce.Rts
         private ItemDefinition EquippedArmor => squadMember?.Inventory?.At(UnitInventory.ArmorSlot)?.Definition;
         internal double Defense => roleStats.HasValue
             ? GrowthInvestment.BaseDefense + AttributeRank(GrowthAttribute.Defense) * GrowthInvestment.DefensePerRank +
-                (EquippedArmor?.Armor.Defense ?? 0) + Buff(ItemEffect.Guard) : armor?.defense ?? 0;
+                (EquippedArmor?.Armor.Defense ?? 0) + Mathf.Max(Buff(ItemEffect.Guard), ActiveLeaderAura.Defense) : armor?.defense ?? 0;
         internal float CriticalDefense => roleStats.HasValue ? EquippedArmor?.Armor.CriticalDefense ?? 0 : armor?.criticalDefense ?? 0;
         private float FixedAreaReduction => roleStats.HasValue
             ? EquippedArmor?.Armor.FixedAreaReduction ?? 0 : armor?.fixedAreaReduction ?? 0;
@@ -50,13 +54,14 @@ namespace TaskForce.Rts
                 var attack = stats.Attack;
                 var weapon = PrimaryItem?.Definition.Weapon;
                 var training = ClassSkills.Marksmanship(ClassRole, ClassRank(GrowthSkill.Q));
-                float multiplier = FirepowerMultiplier;
+                var aura = ActiveLeaderAura;
+                float multiplier = 1 + Mathf.Max(ActiveFirepowerBonus, aura.BasicDamage);
                 return !roleStats.HasValue ? attack : new AttackProfile((weapon?.Minimum ?? attack.Minimum) * multiplier,
                     (weapon?.Maximum ?? attack.Maximum) * multiplier,
                     GrowthInvestment.AccuracyAt(AttributeRank(GrowthAttribute.Accuracy)) + training.Accuracy - AccuracyPenalty,
                     GrowthInvestment.CriticalChanceAt(AttributeRank(GrowthAttribute.CriticalChance)) +
-                        (PrimaryItem?.PartBonuses.Critical ?? 0) + training.Critical,
-                    GrowthInvestment.CriticalDamageAt(AttributeRank(GrowthAttribute.CriticalDamage)) + training.CriticalDamage + ProneCriticalBonus);
+                        (PrimaryItem?.PartBonuses.Critical ?? 0) + training.Critical + aura.CriticalChance,
+                    GrowthInvestment.CriticalDamageAt(AttributeRank(GrowthAttribute.CriticalDamage)) + training.CriticalDamage + ProneCriticalBonus + aura.CriticalDamage);
             }
         }
 
@@ -74,7 +79,8 @@ namespace TaskForce.Rts
         internal bool ActionBlocked => HasInjury(Injury.Critical);
         internal bool CanSprintOrJump => !ActionBlocked && !HasInjury(Injury.LegFracture);
         internal bool CanUseSkill => Alive && !ActionBlocked;
-        internal float SightRange(float baseline) => HasInjury(Injury.Concussion) ? InjuryRules.ConcussionVisionMeters : baseline;
+        internal float SightRange(float baseline) =>
+            HasInjury(Injury.Concussion) ? InjuryRules.ConcussionVisionMeters : baseline + ActiveLeaderAura.Sight;
         private float AccuracyPenalty => (HasInjury(Injury.ArmFracture) ? InjuryRules.ArmAccuracyPenalty : 0) +
             (HasInjury(Injury.Concussion) ? InjuryRules.ConcussionAccuracyPenalty : 0);
         internal float AttackInterval => Mathf.Max(.1f, ((PrimaryItem?.Definition.Weapon?.Interval ?? stats.interval) -

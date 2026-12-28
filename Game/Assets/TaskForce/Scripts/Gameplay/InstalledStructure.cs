@@ -11,8 +11,11 @@ namespace TaskForce.Rts
         internal InstallationKind Kind { get; private set; }
         internal SquadUnit Owner { get; private set; }
         internal ItemInstance Item { get; private set; }
-        internal double MaximumHealth { get; private set; }
-        internal double Health { get; private set; }
+        internal double BaseMaximumHealth { get; private set; }
+        internal double MaximumHealth => BaseMaximumHealth * (1 + encounter.AuraAt(transform.position).InstallationHealth);
+        internal double Health => Math.Min(health, MaximumHealth);
+        private double health;
+        private Encounter encounter;
         internal double Energy { get; private set; }
         internal double MaximumEnergy => Kind == InstallationKind.Light ? 300 : Kind == InstallationKind.Generator ? 250 : 0;
         internal bool LightOn { get; private set; }
@@ -21,14 +24,15 @@ namespace TaskForce.Rts
         internal readonly List<Combatant> Charging = new();
         private Action<InstalledStructure> remove;
 
-        internal void Initialize(InstallationKind kind, SquadUnit owner, ItemInstance item, double maximumHealth,
+        internal void Initialize(Encounter encounter, InstallationKind kind, SquadUnit owner, ItemInstance item, double maximumHealth,
             Action<InstalledStructure> remove)
         {
+            this.encounter = encounter;
             Kind = kind;
             Owner = owner;
             Item = item;
-            MaximumHealth = item?.InstallationMaximum ?? maximumHealth;
-            Health = item?.InstallationHealth ?? MaximumHealth;
+            BaseMaximumHealth = item?.InstallationMaximum ?? maximumHealth;
+            health = Math.Min(item?.InstallationHealth ?? BaseMaximumHealth, BaseMaximumHealth);
             Energy = item?.InstallationEnergy ?? (kind == InstallationKind.Light ? 300 : kind == InstallationKind.Generator ? 100 : 0);
             this.remove = remove;
             Active = true;
@@ -70,13 +74,15 @@ namespace TaskForce.Rts
                 Vector3.Dot(transform.forward, offset) >= offset.magnitude * cosineOfHalfAngle;
         }
 
-        internal void Heal(double amount) => Health = Math.Min(MaximumHealth, Health + amount);
+        internal void ClampHealthToCurrentMaximum() => health = Health;
+
+        internal void Heal(double amount) => health = Math.Min(MaximumHealth, Health + amount);
 
         internal void Damage(double amount)
         {
             if (!Active || amount <= 0 || !double.IsFinite(amount)) return;
-            Health = Math.Max(0, Health - amount);
-            if (Health == 0) Remove();
+            health = Math.Max(0, Health - amount);
+            if (health == 0) Remove();
         }
 
         internal void Remove()

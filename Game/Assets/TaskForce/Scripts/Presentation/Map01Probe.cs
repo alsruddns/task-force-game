@@ -31,18 +31,71 @@ namespace TaskForce.Rts
         private static bool ReconSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04G") >= 0;
         private static bool InstallationSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04H") >= 0;
         private static bool MagazineSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04I") >= 0;
+        private static bool LeaderAuraSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04J") >= 0;
         internal static bool Requested => InjurySmokeRequested || DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            StartCoroutine(MagazineSmokeRequested ? VerifyMagazinePlayer() : InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
+            StartCoroutine(LeaderAuraSmokeRequested ? VerifyLeaderAuraPlayer() : MagazineSmokeRequested ? VerifyMagazinePlayer() : InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
                 LogisticsSmokeRequested ? VerifyLogisticsPlayer() : InventorySmokeRequested ? VerifyInventoryPlayer() :
                 InjurySmokeRequested ? VerifyInjuryPlayer() : DamageSmokeRequested ? VerifyDamagePlayer() :
                 PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifyLeaderAuraPlayer()
+        {
+            yield return null;
+            var selection = GetComponent<UnitSelection>();
+            var command = GetComponent<UnitCommand>();
+            var name = GameObject.Find("Team Name")?.GetComponent<InputField>();
+            if (name != null) name.text = "Leader aura probe";
+            bool deployed = name != null && Press("Add Machine Gunner (4 max)") && Press("Add Rifleman (3 max)") &&
+                Press("Leader 1") && Press("Start combat");
+            yield return null;
+            if (!deployed || !command.AcceptsWorldInput || selection.Units.Count != 2)
+            {
+                Debug.LogError("TFCORE04J: leader formation failed.");
+                Application.Quit(2);
+                yield break;
+            }
+
+            var leader = selection.Units[0];
+            var source = leader.GetComponent<Combatant>();
+            var recipient = selection.Units[1];
+            var actor = recipient.GetComponent<Combatant>();
+            selection.SelectSingle(recipient, false);
+            var point = new Vector3(-1050, 0, -1200);
+            bool standing = recipient.Navigation.Agent.Warp(point) &&
+                leader.Navigation.Agent.Warp(point + Vector3.left * 200);
+            yield return new WaitForSeconds(.15f);
+            var hud = GameObject.Find("Skill Status")?.GetComponent<Text>();
+            bool hudReported = hud != null &&
+                hud.text.Contains(UiText.Get("LeaderAuraStatus", UiText.Role(ClassSkills.MachineGunner, ClassSkills.MachineGunner)));
+            bool affected = actor.ActiveLeaderAura.Role == ClassSkills.MachineGunner && source.ActiveLeaderAura.Role == null;
+
+            recipient.Inventory.At(UnitInventory.PrimarySlot).SpendRound();
+            bool started = Press("Toggle Skills") && Press("Skill R") && actor.CurrentMagazineAction == MagazineAction.Reload;
+            double now = Time.timeAsDouble;
+            double reload = actor.MagazineActionSeconds(now);
+            bool moved = leader.Navigation.Agent.Warp(point + Vector3.left * 201);
+            bool removed = actor.ActiveLeaderAura.Role == null;
+            bool retained = Math.Abs(actor.MagazineActionSeconds(now) - reload) < .001;
+            yield return new WaitForSeconds(1.5f);
+            bool reloaded = actor.LoadedRounds == 40 && actor.SpareMagazines == 7;
+
+            bool returned = leader.Navigation.Agent.Warp(point + Vector3.left * 10) &&
+                actor.ActiveLeaderAura.Role == ClassSkills.MachineGunner;
+            source.ReceiveDirectHealthDamage(source.CurrentHealth);
+            bool inactiveOnDeath = actor.ActiveLeaderAura.Role == null;
+            bool revived = source.Revive(25) && actor.ActiveLeaderAura.Role == ClassSkills.MachineGunner;
+            bool ok = standing && hudReported && affected && started && Math.Abs(reload - 1.35) < .001 &&
+                moved && removed && retained && reloaded && returned && inactiveOnDeath && revived;
+            Debug.Log($"TFCORE04J: HUD={hudReported}; aura={affected}; reload={reload:F2}; rangeExit={removed}; frozenTimer={retained}; reloaded={reloaded}; death={inactiveOnDeath}; revival={revived}; pass={ok}.");
+            Application.Quit(ok ? 0 : 2);
         }
 
         private IEnumerator VerifyMagazinePlayer()

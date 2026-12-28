@@ -24,7 +24,8 @@ namespace TaskForce.Rts.Tests
             GameObject.Find("Team Name").GetComponent<InputField>().text = "Installation test";
             Press("Add Engineer (4 max)");
             Press("Add Scout (4 max)");
-            Press("Leader 1");
+            // These tests isolate installation rules from the engineer leader aura.
+            Press("Leader 2");
             Press("Start combat");
             yield return null;
             command = Object.FindFirstObjectByType<UnitCommand>();

@@ -12,9 +12,9 @@ namespace TaskForce.Rts
             EligibleForSupport ? System.Math.Max(0, firepowerUntil - now) : 0;
 
         internal float ReloadReduction => ClassRole == ClassSkills.MachineGunner ? .1f * ClassRank(GrowthSkill.W) : 0;
-        internal double ReloadDuration(double seconds) => seconds * (1 - ReloadReduction);
+        internal double ReloadDuration(double seconds) => seconds * (1 - Mathf.Max(ReloadReduction, ActiveLeaderAura.ReloadReduction));
 
-        private float FirepowerMultiplier => FirepowerSeconds(Time.timeAsDouble) > 0 ? 1 + firepowerBonus : 1;
+        private float ActiveFirepowerBonus => FirepowerSeconds(Time.timeAsDouble) > 0 ? firepowerBonus : 0;
         private float ProneCriticalBonus => ClassRole == ClassSkills.MachineGunner && trainingRank >= 2 && IsProne
             ? ClassSkills.ProneCriticalDamageBonus : 0;
         private bool EliteTraining => ClassSkills.HasEliteTraining(ClassRole, trainingRank);

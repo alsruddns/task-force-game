@@ -87,6 +87,11 @@ namespace TaskForce.Rts
             if (orders.LastFailure != SkillResult.None && orders.LastFailure != result)
                 status += " · " + UiText.Get("SkillLastFailure", UiText.Get("Skill" + orders.LastFailure));
             double networkSeconds = actor.RadioNetworkSeconds(now);
+            var leaderAura = actor.ActiveLeaderAura;
+            if (leaderAura.Role != null)
+                status += " · " + UiText.Get("LeaderAuraStatus", UiText.Role(leaderAura.Role, leaderAura.Role));
+            else if (unit.IsLeader && LeaderAura.ForRole(actor.ClassRole).Role != null)
+                status += " · " + UiText.Get("LeaderAuraProvides");
             if (networkSeconds > 0) status += " · " + UiText.Get("SkillNetworkRemaining", Math.Ceiling(networkSeconds));
             double firepowerSeconds = actor.FirepowerSeconds(now);
             if (firepowerSeconds > 0) status += " · " + UiText.Get("SkillFirepowerRemaining", Math.Ceiling(firepowerSeconds));

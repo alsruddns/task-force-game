@@ -81,7 +81,7 @@ namespace TaskForce.Rts
             }
 
             var built = root.AddComponent<InstalledStructure>();
-            built.Initialize(kind, actor.InstallationOwner, item, maximumHealth * actor.InstallationHealthMultiplier,
+            built.Initialize(this, kind, actor.InstallationOwner, item, maximumHealth * actor.InstallationHealthMultiplier,
                 value =>
                 {
                     installations.Remove(value);
@@ -147,6 +147,7 @@ namespace TaskForce.Rts
         internal void AdvanceInstallations(double now, float seconds)
         {
             if (seconds <= 0) return;
+            foreach (var value in installations) value.ClampHealthToCurrentMaximum();
             installationActors.Clear();
             installationActors.AddRange(installationOrders.Keys);
             foreach (var actor in installationActors)
@@ -203,8 +204,8 @@ namespace TaskForce.Rts
             {
                 var item = value.Item;
                 if (!actor.InstallationOwner.Inventory.TryStore(item)) return;
-                item.InstallationHealth = value.Health;
-                item.InstallationMaximum = value.MaximumHealth;
+                item.InstallationHealth = Math.Min(value.Health, value.BaseMaximumHealth);
+                item.InstallationMaximum = value.BaseMaximumHealth;
                 item.InstallationEnergy = value.Energy;
             }
             value.Remove();

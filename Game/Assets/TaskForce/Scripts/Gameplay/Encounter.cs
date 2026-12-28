@@ -164,6 +164,7 @@ namespace TaskForce.Rts
                 squad.Add(unit);
                 var actor = unit.gameObject.AddComponent<Combatant>();
                 actor.Initialize(this, unit.Navigation);
+                if (coreMatch && unit.IsLeader) squadLeader = actor;
                 Actors.Add(actor);
                 if (coreMatch)
                 {

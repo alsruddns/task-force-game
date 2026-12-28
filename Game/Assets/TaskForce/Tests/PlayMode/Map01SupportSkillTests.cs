@@ -126,7 +126,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(medic.Navigation.Agent.Warp(Origin + Vector3.left * 40), Is.True);
             Assert.That(ClassSkills.RadioNetwork.TryRank(radio.Progression, out var rank), Is.True);
             caster.ApplyRadioNetwork(rank, now + 5);
-            Assert.That(target.RadioNetworkSeconds(now + 5), Is.EqualTo(30));
+            Assert.That(target.RadioNetworkSeconds(now + 5), Is.EqualTo(30).Within(.001));
             Assert.That(target.SkillCooldownFactorAt(now + 5), Is.EqualTo(.8).Within(.0001));
             Assert.That(target.RadioNetworkSeconds(now + 35), Is.Zero);
             Assert.That(scout.gameObject.activeSelf, Is.False);

@@ -410,3 +410,17 @@ GDD v0.61 §5·§6.1·§9.1·§9.2와 AGENTS v24 기준. 기존 F6 예비 탄창
 Edit Mode `InventorySlotTests|InventoryLogisticsTests|SkillTimingTests` 16/16. 관련 Play Mode `Map01CombatPassiveTests|Map01ReconTests|Map01InventoryTests|Map01LogisticsTests|Map01SkillTests|Map01InstallationTests` 16/16 및 `Map01MagazineTests` 4/4. 신규 테스트는 명중 실패 시 탄소모, 3% 경계, 고장 차단·해제, 일시정지, 자동 장전, 기관총병 W 4단계 1.8초, 장전 전후 취소·부족·가득 찼을 때·동시 요청, 장비 교체·예비 인출·중상·사망·탈출을 확인했다.
 
 별도 Windows x64 `Game/Builds/TFCORE04I/TaskForce.exe`에서 `-batchmode -nographics -tfCore04I -tfFarmSeed 3103 -logFile TFCORE04I-Windows.log`를 실행했다. Map01 기관총병 편성·출격, 시작 HUD 100/100 및 예비 8, 장전탄 소모, B→R 재장전 2.70초, 취소 후 자원 보존, 재실행 완료 후 100/100 및 예비 7, 고장 차단과 버튼 해제 2.00초를 확인했다. 장전 및 해제 완료는 실제 게임 시간 진행으로 검증했고 종료 코드는 0이었다. 수동 실행은 기관총병을 편성해 W에 SP를 투자하고, 기본 공격 후 B→R, 게임 중 고장 시 B→X를 사용한다. Windows 세션이 잠겨 실제 키·마우스 및 HUD 화면은 수동 검수하지 않았다. 로그는 `Game/Logs/TFCORE04I-*`에 있다.
+
+
+## TF-CORE-04J 대장 오라
+
+기획실 GDD v0.61 §3.1·§6.1과 AGENTS v25를 기준으로 작업했다. Map01 편성에서 지정한 대장 한 명을 기존 분대 상태에 연결한다. 판정은 현재 3D 월드 거리 200m 이하이며, 범위를 벗어나거나 대장·수혜 대원이 사망 또는 탈출하면 해제된다. 대장 소생 후 범위 안에서 다시 적용한다. 새 대장 선출 정책은 추가하지 않았으며, 자기 적용이 미확정이어서 검증판에서는 대장 자신을 수혜 대원에서 제외했다. 판정은 분대 인원 상한에 의존하지 않는다. Map01 기존 편성 상한은 4명이다.
+
+- 소총수 일반 공격력 +20%, 의무병 HP 자연회복 +1.5/s, 스나이퍼 치명타 확률 +5%p·치명타 피해 +20%p, 정찰병 시야 +50m, 진압병 방어 +5를 실제 해당 계산에 적용했다. 재블린 스킬 피해 +20%는 정의와 조회 경로를 추가했다. 현재 재블린 공격 스킬은 구현되어 있지 않아 실제 스킬 피해에는 아직 적용할 실행 경로가 없다.
+- 통신병 스킬 CD −5%와 기관총병 재장전 시간 −10%는 각 타이머를 시작할 때 반영한다. 범위 출입과 사망은 이미 진행 중인 타이머를 변경하지 않는다. 화력 강화·통신망·기관총병 W·방어 강화처럼 같은 수치에 대한 효과는 가장 높은 값만 적용한다. AP·장비의 기존 상시 능력치와 서로 다른 효과는 기존 계산에서 유지한다.
+- 공병 대장 범위의 아군 설치물은 기존 공학 숙련을 포함한 기본 최대 HP를 기준으로 최대 HP +10%를 받는다. 진입 순간 현재 HP는 증가하지 않는다. 범위 이탈 시 기본 최대치로 제한하고 아이템 회수·재설치에는 기본 최대 HP 및 이를 넘지 않는 현재 HP만 보존한다. 오라 출입이나 회수 반복으로 최대치를 중복 얻을 수 없다.
+- 기존 스킬 HUD에 대장 오라 제공·수혜 상태를 표시하고 공병 오라는 설치물 선택 HUD에 표시한다. `LeaderAura.cs`, `Encounter.LeaderAura.cs`, `Combatant`의 기존 능력치 경로, `InstalledStructure.cs`를 사용한다. 재블린을 기존 Map01 편성에 연결했다.
+
+Edit Mode `LeaderAuraTests|SupportSkillDataTests|SkillTimingTests|InventorySlotTests|CombatDamageTests|SquadVisionTests` 19/19. Play Mode `Map01LeaderAuraTests|Map01SupportSkillTests|Map01CombatPassiveTests|Map01ReconTests|Map01InstallationTests|Map01MagazineTests|Map01RevivalTests` 대상 24개를 검증했다. 설치물의 기존 규칙 테스트는 공병 오라와 분리하도록 대장을 변경했고, 통신망 시간 판정에 허용오차를 적용했다. 해당 회귀 필터 4/4 통과. 새 오라 테스트는 편성 지정, 200m·201m, 소생·사망·탈출, 피해와 방어의 최고 효과, 치명·회복·시야 수치, CD·재장전 스냅샷, 설치물 회수 시 임시 HP 제외를 확인했다.
+
+Windows x64 `Game/Builds/TFCORE04J/TaskForce.exe`에서 `-batchmode -nographics -tfCore04J -tfFarmSeed 3103 -logFile TFCORE04J-Windows.log` 자동 실행을 확인했다. Map01 기관총병 대장·소총수 편성과 출격, 오라 HUD, 200m 안의 재장전 1.35초, 201m에서 오라 해제와 시작한 타이머 유지, 예비 탄창 차감, 대장 사망 후 비활성 및 소생 후 재적용을 확인했다. 종료 코드 0. Windows 세션이 잠겨 키·마우스와 HUD 화면은 수동 검수하지 않았다. 로그는 `Game/Logs/TFCORE04J-*`에 있다.
