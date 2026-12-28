@@ -36,26 +36,43 @@ namespace TaskForce.Rts
                 {
                     var second = encounter.SquadCombatants[1];
                     var third = encounter.SquadCombatants[2];
-                    var waiting = new ItemInstance(InventoryCatalog.FindPickup("barricade"));
-                    var recovered = new ItemInstance(InventoryCatalog.FindPickup("barricade"));
+                    var waiting = new ItemInstance(light.Definition);
+                    var recovered = new ItemInstance(light.Definition);
                     waitingId = waiting.InstanceId;
                     recoveredId = recovered.InstanceId;
                     var recoveryPad = Pad + Vector3.forward * 6;
-                    if (!Warp(second, Pad, Vector3.forward) || !Warp(third, recoveryPad, Vector3.back) ||
-                        !third.InstallationOwner.Inventory.TryStore(recovered) ||
-                        !encounter.BeginItemInstallation(third, 0, recovered, recoveryPad, 0, now - recovered.Definition.Duration))
-                        return false;
-                    encounter.AdvanceInstallations(now, .01f);
-                    if (encounter.Installations.Count != 1 || !encounter.BeginRecovery(third, encounter.Installations[0], now))
-                        return false;
+                    if (!Warp(second, Pad, Vector3.forward)) return PreparationFailed("contender spawn", Pad);
+                    if (!Warp(third, recoveryPad, Vector3.back)) return PreparationFailed("recovery spawn", recoveryPad);
+                    if (!third.InstallationOwner.Inventory.TryStore(recovered)) return PreparationFailed("recovery item store", recoveryPad);
+                    double recoveryStarted = now - recovered.Definition.Duration;
+                    if (!encounter.BeginItemInstallation(third, 0, recovered, recoveryPad, 0, recoveryStarted))
+                        return PreparationFailed($"recovery placement ({encounter.PlacementFloors.CheckPlacement(recoveryPad, now)})", recoveryPad);
+                    // Use the same deadline expression as BeginItemInstallation. Backdating and
+                    // adding the duration can round to a value just after the current time.
+                    double recoveryReadyAt = recoveryStarted + recovered.Definition.Duration;
+                    encounter.AdvanceInstallations(recoveryReadyAt, .01f);
+                    if (encounter.Installations.Count != 1)
+                        return PreparationFailed($"recovery item completion ({encounter.Installations.Count} placed, " +
+                            $"{encounter.InstallationActionLabel(third)}, deadline {recoveryReadyAt:R})",
+                            recoveryPad);
+                    if (!encounter.BeginRecovery(third, encounter.Installations[0], recoveryReadyAt))
+                        return PreparationFailed("recovery start", recoveryPad);
                     if (!second.InstallationOwner.Inventory.TryStore(waiting) ||
                         !encounter.BeginItemInstallation(second, 0, waiting, Pad, 0, now))
-                        return false;
+                        return PreparationFailed("contender placement", Pad);
                 }
 
                 // Shorten the first order within the fixture so the original placement wins the shared cell.
-                return Warp(first, Pad, Vector3.back) && first.InstallationOwner.Inventory.TryStore(light) &&
-                    encounter.BeginItemInstallation(first, 0, light, Pad, 90, now - .5);
+                if (!Warp(first, Pad, Vector3.back) || !first.InstallationOwner.Inventory.TryStore(light) ||
+                    !encounter.BeginItemInstallation(first, 0, light, Pad, 90, now - .5))
+                    return PreparationFailed("first placement", Pad);
+                return true;
+            }
+
+            private static bool PreparationFailed(string step, Vector3 point)
+            {
+                Debug.LogWarning($"Installation resume fixture: {step} failed at {point:F2}.");
+                return false;
             }
 
             internal bool CheckResume(UnitCommand command, bool cancelled = false)
@@ -94,7 +111,7 @@ namespace TaskForce.Rts
                     Math.Abs(first.Energy - energy) < .2 &&
                     (!others || (second.InstallationOwner.Inventory.At(0)?.InstanceId == waitingId &&
                         third.InstallationOwner.Inventory.At(0)?.InstanceId == recoveredId &&
-                        third.InstallationOwner.Inventory.Count("barricade") == 1));
+                        third.InstallationOwner.Inventory.Count("placed-light") == 1));
             }
 
             internal static bool WarpForPlacement(SquadUnit unit, Vector3 point, Vector3 direction)

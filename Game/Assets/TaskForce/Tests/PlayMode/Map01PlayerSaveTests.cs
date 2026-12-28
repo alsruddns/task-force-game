@@ -705,6 +705,12 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SoloPendingLightResumesFromPlayerMenu()
+        {
+            yield return ResumeInstallationFixture(1, false);
+        }
+
+        [UnityTest]
         public IEnumerator PreparedBarricadeSkillKeepsItsChargeUntilCompletionAfterContinue()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

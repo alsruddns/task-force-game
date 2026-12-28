@@ -1200,3 +1200,10 @@ QA 빌드의 제품 이름은 **Task Force Game QA**다. Windows에서 일반 �
 - 발전기 수리 중에는 기존 저장 제한을 유지한다. 저장 메뉴에 수리 완료 후 저장하라는 한·영 안내를 표시한다. 격리 테스트에서 수리 중 저장을 시도해 기존 복구 슬롯이 바이트 단위로 그대로였고 새 수동 슬롯이 생기지 않았으며 수리 명령이 남아 있음을 확인했다.
 - Windows Unity 숨김 배치. `GeneratorPreservesPlacementChargeAndRecovery` 필터 2/2, `UnsafeGeneratorRepairPreservesRecoveryAndShowsTheSaveWarning` 및 `MissingItemReferenceCancelsInstallationWithoutConsumption` 통과. 별개의 기존 8인 조명·바리케이드 테스트 `PendingInstallationsAndRecoveryResumeIndependentlyFromPlayerMenu`는 저장 전 환경 준비에서 실패했다. 발전기 허용을 제거한 기존 저장 규칙에서도 같은 준비 실패를 재현했다. 로그/XML은 `Game/Logs/TFCORE20B-{PlayMode,Generator,PriorFixture}.{log,xml}`.
 - 기존 사용자 데이터, 실창 입력, 별도 Windows 플레이어 빌드는 테스트하지 않았다.
+
+
+## TF-CORE-20C 8인 환경 조명 저장 테스트 준비 시각 수정
+
+- 20B의 준비 단계 실패를 일반 환경 조명만 사용해 재현했다. 유효한 지면과 슬롯에서 설치 요청은 접수됐지만, 회수용 조명이 아직 설치 중이었다. 사전 배치를 위해 현재 시각에서 설치 시간을 뺀 후 게임에서 다시 더하는 과정에서 완료 시각이 `0.1580571853741497`이 됐다. 테스트가 진행시킨 시각은 `0.15805718537414964`여서 기존 완료 조건을 만족하지 못했다. 좌표는 `(-1096, 0, -1159)`. 재현 로그 `Game/Logs/TFCORE20C-Deadline.log`.
+- 검증용 준비 단계에서 실제 주문과 같은 시작 시각 + 설치 시간으로 진행한 뒤 회수를 시작한다. 동일한 설치 지점에서 기존 게임 판정을 사용하고, 경합·회수도 일반 환경 조명으로 구성한다. 맵, 시설 배치/회수 규칙, 게임 타이머와 저장 데이터는 그대로다.
+- 숨김 Unity Windows Play Mode 3/3, 필터 `PendingInstallationsAndRecoveryResumeIndependentlyFromPlayerMenu|SoloPendingLightResumesFromPlayerMenu|MissingItemReferenceCancelsInstallationWithoutConsumption`. 실제 저장 후 종료 및 편성의 이어하기를 통해 1인 조명 설치, 8인 동일 칸 배치 경합과 별도 조명 회수, 누락된 참조의 안전 취소와 아이템 보존을 확인했다. 로그/XML `Game/Logs/TFCORE20C-PlayMode.{log,xml}`. 실제 사용자 화면 조작 및 별도 Windows 빌드는 수행하지 않았다.
