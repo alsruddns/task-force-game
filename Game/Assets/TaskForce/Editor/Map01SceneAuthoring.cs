@@ -35,6 +35,21 @@ namespace TaskForce.Rts.Editor
 
         public static void BuildRegressionQaWindows() => BuildPerformanceQaWindows("TFCORE22A", "Task Force Game QA 22A");
 
+        public static void BuildMorningQaWindows()
+        {
+            const string buildFolder = "TFCORE24A";
+            string source = System.IO.Path.Combine(Application.dataPath, "..", "..", "Docs", "QA", buildFolder);
+            string output = System.IO.Path.Combine("Builds", buildFolder);
+            string[] launchFiles = { "README.md", "01-Play.cmd", "02-Play-Record.cmd" };
+            foreach (string file in launchFiles)
+                if (!System.IO.File.Exists(System.IO.Path.Combine(source, file)))
+                    throw new System.IO.FileNotFoundException("Missing QA launch file.", System.IO.Path.Combine(source, file));
+
+            BuildPerformanceQaWindows(buildFolder, "Task Force Game QA 24A");
+            foreach (string file in launchFiles)
+                System.IO.File.Copy(System.IO.Path.Combine(source, file), System.IO.Path.Combine(output, file));
+        }
+
         private static void BuildPerformanceQaWindows(string buildFolder, string productName)
         {
             string output = $"Builds/{buildFolder}/TaskForce.exe";

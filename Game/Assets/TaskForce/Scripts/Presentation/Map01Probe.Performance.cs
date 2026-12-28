@@ -70,10 +70,12 @@ namespace TaskForce.Rts
             }
             if (!smoke) yield break;
 
-            // Spawn one existing roaming batch before yielding a frame. Keep the rest of the
-            // ordinary 300-request startup schedule disabled only in this test fixture.
-            bool deployed = DeployRosterForProbe(command, new TraitProfile(), 1);
-            bool bounded = deployed && command.ActiveEncounter.StartBoundedDiagnosticRoaming();
+            int members = qa && args.Contains("-tfQaRosterEight") ? 8 : 1;
+            bool deployed = DeployRosterForProbe(command, new TraitProfile(), members);
+            // The internal UI smoke skips initial NPC requests. The legacy diagnostic
+            // still samples its existing single NPC batch.
+            bool bounded = deployed && (qa ? SkipQaSmokeRoaming(command.ActiveEncounter.Roaming)
+                : command.ActiveEncounter.StartBoundedDiagnosticRoaming());
             if (!bounded)
             {
                 Debug.LogError("TFCORE15A: could not initialize bounded roaming fixture.");
@@ -82,7 +84,18 @@ namespace TaskForce.Rts
             }
 
             yield return new WaitForSecondsRealtime(.6f);
-            bool saved = SavePerformanceSmoke(command);
+            var selection = command.GetComponent<UnitSelection>();
+            bool prepared = !qa || (command.SquadMembers.Count == members && Press("Select member " + members) &&
+                selection.Selected.Count == 1 && selection.Selected[0] == command.SquadMembers[members - 1] &&
+                Press("Select squad") && selection.Selected.Count == members && Press("Pause Match"));
+            bool saved = prepared && SavePerformanceSmoke(command);
+            if (qa && saved)
+            {
+                saved = command.PlayerSaves.List(MatchSaveType.Manual, out var slots) == CheckpointStatus.Ok &&
+                    slots.Count == 1 && slots[0].CanResume &&
+                    command.PlayerSaves.Read(MatchSaveType.Manual, slots[0].Id, false, null, out var checkpoint) == CheckpointStatus.Ok &&
+                    checkpoint.squad.members.Length == members && Press("Resume Match");
+            }
             yield return new WaitForSecondsRealtime(1.2f);
             File.WriteAllText(Path.Combine(folder, "stop.request"), "");
             double deadline = Time.realtimeSinceStartupAsDouble + 4;
@@ -95,12 +108,20 @@ namespace TaskForce.Rts
                 settings == PlayerPrefs.GetString(GameDisplayOptions.PreferenceKey);
             bool pass = !monitor.Failed && saved && isolated && record is { ending: "stop_requested" } &&
                 record.observedFrames > 0 && record.realSeconds > 0 && record.gameEndSeconds > record.gameStartSeconds &&
-                record.roamingPlanned == 300 && record.roamingCreated is > 0 and <= 16 &&
+                record.roamingPlanned == 300 && (qa ? record.roamingCreated == 0 : record.roamingCreated is > 0 and <= 16) &&
                 record.activeNpc == record.roamingCreated && record.pooledNpc == 0 && record.gpuFrameMs == "N/A" &&
                 File.ReadLines(csv).Any(line => line.StartsWith("save_written,", StringComparison.Ordinal));
-            Debug.Log($"TFCORE15A: saved={saved}; isolated={isolated}; cpuSamples={record?.cpuSamples}; " +
+            Debug.Log($"TFCORE15A: members={members}; prepared={prepared}; saved={saved}; isolated={isolated}; cpuSamples={record?.cpuSamples}; " +
                 $"roamingCreated={record?.roamingCreated}; pass={pass}.");
             Application.Quit(pass ? 0 : 2);
+        }
+
+        private static bool SkipQaSmokeRoaming(RoamingRun roaming)
+        {
+            for (int batch = 0; batch < 300 && roaming.Created + roaming.Skipped < roaming.Planned; batch++)
+                roaming.Advance(.00001, _ => RoamingBlock.Terrain);
+            roaming.Stop();
+            return roaming.Created == 0 && roaming.Skipped == roaming.Planned;
         }
 
         private static bool SavePerformanceSmoke(UnitCommand command)
