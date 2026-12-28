@@ -1,0 +1,39 @@
+{
+    "gpu": "Radeon RX 570 Series",
+    "device": "Direct3D11",
+    "unity": "6000.3.31f1",
+    "frames": 280,
+    "width": 1280,
+    "height": 720,
+    "fps": 20,
+    "stillWidth": 1920,
+    "stillHeight": 1080,
+    "duration": 14.0,
+    "averageCaptureMs": 71.9770278930664,
+    "p95CaptureMs": 90.15760040283203,
+    "maxCaptureMs": 117.54299926757813,
+    "captureWallSeconds": 20.6983695,
+    "baseline": {
+        "backgroundRenderers": 44,
+        "backgroundTriangles": 67775,
+        "backgroundSubmeshes": 192,
+        "backgroundMaterials": 48,
+        "actors": 8,
+        "visibleSkins": 20,
+        "skinTriangles": 160362,
+        "skinSubmeshes": 212,
+        "skinMaterials": 76
+    },
+    "latest": {
+        "backgroundRenderers": 44,
+        "backgroundTriangles": 72483,
+        "backgroundSubmeshes": 196,
+        "backgroundMaterials": 53,
+        "actors": 8,
+        "visibleSkins": 20,
+        "skinTriangles": 160474,
+        "skinSubmeshes": 213,
+        "skinMaterials": 78
+    },
+    "costScope": "Wall-clock batch capture including 60Hz presentation update, skin BakeMesh, offscreen GPU submission, readback and PNG encoding/write. Per-frame timings exclude FHD stills; captureWallSeconds includes the three timeline stills. Initialization, old comparison still, and separately encoded MP4 excluded. Not live FPS or isolated GPU timing."
+}
