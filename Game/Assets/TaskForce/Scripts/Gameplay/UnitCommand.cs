@@ -83,6 +83,7 @@ namespace TaskForce.Rts
         private void Start()
         {
             Display.ApplyWindow();
+            if (HasMapSettlement && TraitProfile.RegularProfileAllowed) Display.BindGraphics(GameGraphicsRuntime.Apply);
             if (!Application.isEditor && (IsMapPreview ? Map01Probe.Requested :
                 Array.IndexOf(Environment.GetCommandLineArgs(), "-tfBench") >= 0))
             {

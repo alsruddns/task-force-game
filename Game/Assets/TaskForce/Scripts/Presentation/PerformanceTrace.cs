@@ -18,6 +18,7 @@ namespace TaskForce.Rts
             public string cpuMetric = "Unity ProfilerRecorder Main Thread (ns converted to ms)";
             public string gpuFrameMs = "N/A", fps = "N/A";
             public double realSeconds, gameStartSeconds, gameEndSeconds;
+            public GameGraphicsRuntime.GraphicsObservation graphicsAtStart, graphicsAtEnd;
             public int observedFrames, cpuSamples, cpuDropped;
             public double cpuMeanMs, cpuP95Ms, cpuP99Ms;
             public long allocatedBytes, managedBytes, gcAllocatedSampledBytes;

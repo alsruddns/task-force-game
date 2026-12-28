@@ -20,7 +20,7 @@ namespace TaskForce.Rts
     {
         internal const string PreferenceKey = "taskforce.display-options";
         internal const string LegacyRosterKey = "taskforce.hud.roster-visible";
-        private const int Version = 5;
+        private const int Version = 6;
         private const HudDisplay All = (HudDisplay)((1 << 17) - 1);
 
         [Serializable]
@@ -32,10 +32,13 @@ namespace TaskForce.Rts
             public GameWindow window;
             public ShortcutSaveData shortcuts;
             public HelpTopic seenHelp;
+            public GameGraphicsOptions graphics;
         }
 
         private Settings settings;
         private string preference;
+        private Action<GameGraphicsOptions> applyGraphics;
+        internal GameGraphicsOptions Graphics => settings.graphics;
         internal ShortcutBindings Shortcuts { get; private set; }
         internal HelpTopic SeenHelp => settings.seenHelp;
         internal int HelpResetRevision { get; private set; }
@@ -75,6 +78,7 @@ namespace TaskForce.Rts
                 if (value.version == 1) value.visible |= HudDisplay.WaveRadio;
                 if (value.version < 3) value.visible |= HudDisplay.Dialogue | HudDisplay.ImportantDialogue;
                 if (value.version < 5) value.visible |= HudDisplay.ContextHelp;
+                if (value.version < 6 || !value.graphics.Valid) value.graphics = default;
                 value.version = Version;
                 settings = value;
                 Shortcuts = new ShortcutBindings(settings.shortcuts, Save);
@@ -114,6 +118,20 @@ namespace TaskForce.Rts
             settings.window = window;
             Save();
             ApplyWindow();
+        }
+
+        internal void BindGraphics(Action<GameGraphicsOptions> apply)
+        {
+            applyGraphics = apply;
+            applyGraphics?.Invoke(Graphics);
+        }
+
+        internal void SetGraphics(GameGraphicsOptions graphics)
+        {
+            if (!graphics.Valid || settings.graphics.Equals(graphics)) return;
+            settings.graphics = graphics;
+            applyGraphics?.Invoke(graphics);
+            Save();
         }
 
         private void Save()

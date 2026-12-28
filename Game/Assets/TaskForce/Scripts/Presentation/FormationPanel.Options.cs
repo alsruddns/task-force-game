@@ -93,9 +93,10 @@ namespace TaskForce.Rts
                 DrawDisplayOptions();
             }).interactable = pendingResolution != display.Resolution || pendingWindow != display.Window;
             Label(saveCard, UiText.Get("DisplayScaleFit"), 24, 410, 630, 36, 14);
-            SaveButton(saveCard, "Back from Display Options", "SaveBack", 24, 448, 182, CloseDisplayOptions);
-            SaveButton(saveCard, "Open Keyboard Shortcuts", "ShortcutsTitle", 221, 448, 224, OpenShortcuts);
-            SaveButton(saveCard, "Open Context Help Options", "HelpTitle", 460, 448, 194, () =>
+            SaveButton(saveCard, "Back from Display Options", "SaveBack", 24, 448, 143, CloseDisplayOptions);
+            SaveButton(saveCard, "Open Graphics Options", "GraphicsOptions", 177, 448, 145, OpenGraphicsOptions);
+            SaveButton(saveCard, "Open Keyboard Shortcuts", "ShortcutsTitle", 332, 448, 164, OpenShortcuts);
+            SaveButton(saveCard, "Open Context Help Options", "HelpTitle", 506, 448, 148, () =>
             {
                 helpOptionsOpen = true;
                 DrawContextHelpOptions();

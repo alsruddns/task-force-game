@@ -79,3 +79,7 @@ Map01 플레이어에 `-tfPerformance`를 넘겨 기록을 켠다. 편성 화면
 TFCORE15A 개발 빌드 0.1.0, Unity 6000.3.31f1, Windows 11, Ryzen 5 5600, seed 3112, 보통 난이도. 숨김 BelowNormal 및 Null 그래픽 장치. 편성 1명, 배회 300개 예정 중 검증용 한 배치 8개 생성·활성, 대기 풀 0개, 웨이브 0개. 실제 3.330초, 게임 3.069초를 기록했다. 시작 구간을 포함한 유효 메인 스레드 표본 1,980개에서 평균 1.668ms, p95 2.546ms, p99 5.584ms를 측정했다. 종료 시 Unity 할당 176,487,741바이트, Mono 사용 14,704,640바이트, GC 할당 표본 누계 4,229,616바이트였다. 격리 수동 저장 한 번과 `stop_requested` 종료를 확인했고, Windows 실행 종료 코드는 0이었다.
 
 기록은 `Game/Logs/TFCORE15A-Trace/smoke-3112/trace.csv`, `summary.json`, 플레이어 로그는 `Game/Logs/TFCORE15A-Windows.log`에 있다. 실제 GUI, GPU/FPS, 50분 실시간 및 2,500개체 동시 활성은 성능 검증 대기다.
+
+### TF-CORE-15C 그래픽 설정 메타데이터
+
+`summary.json`의 `graphicsAtStart`와 `graphicsAtEnd`에는 그래픽 프리셋, 그림자 선택, 저장 FPS 제한, Unity의 실제 렌더링 배율·그림자 거리·VSync 카운트·목표 FPS가 기록된다. 저장 FPS 제한 0은 무제한 선택, Unity 목표 FPS -1은 앱 제한 미지정을 뜻한다. VSync 사용 시 Unity 목표 FPS는 -1이고 저장 제한은 별도로 남는다. 그래픽 장치·FPS·GPU 시간의 측정 가능 여부는 이전과 같이 분리한다. 전체 진단 모드에서는 편성 전에 그래픽을 설정할 수 있고, 그 설정은 진단 세션 내부에만 적용된다.

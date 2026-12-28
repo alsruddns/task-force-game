@@ -968,3 +968,16 @@ Map01 대원은 장비 인벤토리가 할당될 때 `EquipmentAppearance`를 �
 - Play Mode 새 `Map01EquipmentAppearanceTests` 2/2, 기존 `Map01InventoryTests` 2/2. 실제 편성→출격→방어구 습득·교체·해제→수동 저장→편성 화면에서 불러오기를 실행했다. 1인과 8인의 대원 ID, 장비 인스턴스 ID, 색상 상태를 대조했다.
 - Windows x64 `Game/Builds/TFCORE15B/TaskForce.exe` 빌드 성공. 숨김 BelowNormal, `-batchmode -nographics -noaudio -job-worker-count 2 -tfCore15B -tfFarmSeed 3112`에 1인 실행은 `-tfAppearanceSolo`를 추가했다. 두 실행 모두 종료 코드 0. 정규 프로필을 분리하고 실제 편성·장비·저장 메뉴에서 외형 상태 및 인스턴스 복원을 확인했다. 로그 `Game/Logs/TFCORE15B-Windows-Verified-{Solo,Eight}.log`.
 - Edit/Play에서 머티리얼 속성 블록과 메시 바인딩을 확인했다. Null 그래픽 장치의 Windows 실행은 외형 상태와 되돌리기를 확인했다. 실제 화면의 색·모델 렌더링, 최종 캐릭터 아트 및 사용자 수동 조작은 미검증이다.
+
+## TF-CORE-15C Map01 그래픽 프리셋과 프레임 설정
+
+편성 화면 또는 경기 중 일시정지 메뉴의 **표시 옵션 → 그래픽**에서 프리셋, 그림자 표시 거리, FPS 제한, 수직 동기화를 설정한다. 낮음/보통/높음/최고의 기본 렌더링 배율은 각각 75/100/110/125%, 그림자 거리는 25/50/250/450m다. 프리셋 선택 후 그림자 거리를 끄거나 개별 등급으로 바꿀 수 있다. URP 활성 에셋의 런타임 사본에 배율과 거리를 적용하며, 기본값에서는 원래 에셋을 사용한다. 개별 파티클·이펙트 품질과 새 카메라 감도 조절은 후속이다.
+
+FPS 제한은 30/60/120/무제한이다. 수직 동기화를 켜면 Unity가 표시 장치의 주사율에 맞추고, 저장한 제한은 수직 동기화를 끄면 다시 적용된다. 기본값 복원은 보통, 그림자 50m, 무제한, 수직 동기화 끄기로 되돌린다. 표시 설정 저장 형식 v6에는 그래픽 설정을 추가한다. 이전 저장 형식에는 그래픽 기본값을 적용하며 기존 해상도·창 모드·표시 설정을 읽는다. 그래픽 조작은 Unity 렌더링 설정에만 적용한다.
+
+TF-CORE-15A의 `summary.json`에는 기록 시작·종료 시 선택 프리셋과 그림자 옵션, 저장 FPS 제한, Unity의 실제 렌더링 배율·그림자 거리·VSync·목표 FPS 설정을 추가했다. 목표 FPS는 엔진 설정값이다. 측정 GPU 시간과 FPS는 `N/A`로 기록한다.
+
+- Edit Mode `GameGraphicsOptionsTests|GameDisplayOptionTests` 12/12. 네 프리셋·개별 그림자·VSync 및 FPS 우선순위, 이전 설정 마이그레이션, 손상된 그래픽 값의 기본 복원과 기존 표시값 보존을 확인했다.
+- Play Mode `Map01GraphicsOptionsTests` 1/1. 편성·일시정지 메뉴 적용, 960×720/FHD/QHD 한·영 레이아웃, 원본 URP 에셋 복귀, 경기 일시정지·재개와 월드 입력 차단을 확인했다.
+- Windows x64 `Game/Builds/TFCORE15C/TaskForce.exe` 빌드 성공. 숨김 BelowNormal, `-batchmode -nographics -noaudio -job-worker-count 2 -tfCore15C -tfGraphicsSession <임시-GUID>`로 격리 저장, 두 번째 프로세스에 `-tfGraphicsReopen`을 추가해 복원·한글 레이아웃·기본값을 확인했다. 두 실행 종료 코드 0. 로그 `Game/Logs/TFCORE15C-Windows-{Save,Reopen}.log`.
+- 별도 저부하 진단에서 8개 NPC, 시드 3112, 3.341초 구간의 시작·종료 그래픽 설정을 `Game/Logs/TFCORE15C-Trace/smoke-3112/summary.json`에서 확인했다. 실제 픽셀 렌더링·화면 주사율·GPU/FPS·50분 및 대규모 부하는 미검증이다.

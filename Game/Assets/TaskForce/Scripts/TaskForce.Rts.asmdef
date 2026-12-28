@@ -3,7 +3,8 @@
   "rootNamespace": "TaskForce.Rts",
   "references": [
     "Unity.InputSystem",
-    "UnityEngine.UI"
+    "UnityEngine.UI",
+    "Unity.RenderPipelines.Universal.Runtime"
   ],
   "autoReferenced": true
 }

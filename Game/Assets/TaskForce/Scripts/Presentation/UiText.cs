@@ -17,6 +17,23 @@ namespace TaskForce.Rts
 
         private static readonly Dictionary<string, (string English, string Korean)> Catalog = new()
         {
+            ["GraphicsOptions"] = ("Graphics", "그래픽"),
+            ["GraphicsPreset"] = ("Quality preset · {0}", "그래픽 프리셋 · {0}"),
+            ["GraphicsTierLow"] = ("Low", "낮음"),
+            ["GraphicsTierNormal"] = ("Normal", "보통"),
+            ["GraphicsTierHigh"] = ("High", "높음"),
+            ["GraphicsTierUltra"] = ("Ultra", "최고"),
+            ["GraphicsTierOff"] = ("Off", "끄기"),
+            ["GraphicsShadows"] = ("Shadow distance", "그림자 표시 거리"),
+            ["GraphicsRenderState"] = ("Render scale {0:0}%   |   Shadow distance {1:0} m", "렌더링 배율 {0:0}%   |   그림자 표시 거리 {1:0} m"),
+            ["GraphicsFrameLimit"] = ("Frame rate limit", "FPS 제한"),
+            ["GraphicsFps30"] = ("30 FPS", "30 FPS"),
+            ["GraphicsFps60"] = ("60 FPS", "60 FPS"),
+            ["GraphicsFps120"] = ("120 FPS", "120 FPS"),
+            ["GraphicsUnlimited"] = ("Unlimited", "무제한"),
+            ["GraphicsVSync"] = ("VSync", "수직 동기화"),
+            ["GraphicsVSyncNote"] = ("VSync follows the display refresh rate. With VSync off, the saved limit is {0}.", "수직 동기화는 화면 주사율을 따릅니다. 끄면 저장된 제한({0})을 적용합니다."),
+            ["GraphicsReset"] = ("Reset graphics", "그래픽 기본값 복원"),
             ["HelpTitle"] = ("Context help", "상황별 도움말"),
             ["HelpOptionsDescription"] = ("Show each tip once on this PC. Reset to see tips again.", "이 PC에서 도움말을 한 번씩 표시합니다. 다시 보려면 기록을 초기화하세요."),
             ["HelpOn"] = ("Context help: On", "상황별 도움말 켜짐"),

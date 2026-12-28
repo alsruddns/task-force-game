@@ -87,7 +87,8 @@ namespace TaskForce.Rts
                 difficulty = active.Difficulty.ToString(),
                 squadSize = command.SquadMembers.Count,
                 startedUtc = DateTime.UtcNow.ToString("O"),
-                gameStartSeconds = active.StatisticsTime
+                gameStartSeconds = active.StatisticsTime,
+                graphicsAtStart = GameGraphicsRuntime.Observe(command.Display.Graphics)
             });
             cpu = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "Main Thread");
             gc = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame");
@@ -109,6 +110,7 @@ namespace TaskForce.Rts
         private void Sample(bool write = true)
         {
             var report = trace.Report;
+            report.graphicsAtEnd = GameGraphicsRuntime.Observe(command.Display.Graphics);
             report.allocatedBytes = Profiler.GetTotalAllocatedMemoryLong();
             report.managedBytes = Profiler.GetMonoUsedSizeLong();
             report.gen0Collections = GC.CollectionCount(0) - gc0;

@@ -143,6 +143,7 @@ namespace TaskForce.Rts
             }
             else if (accountPage != AccountPage.Closed) CloseAccountPage();
             else if (encyclopediaOpen) CloseEncyclopedia();
+            else if (graphicsOptionsOpen) CloseGraphicsOptions();
             else if (helpOptionsOpen) CloseContextHelpOptions();
             else if (optionsOpen) CloseDisplayOptions();
             else CloseSaveMenu();
@@ -152,7 +153,7 @@ namespace TaskForce.Rts
         private void CloseSaveMenu()
         {
             SuppressWorldInputForFrame();
-            helpOptionsOpen = false;
+            helpOptionsOpen = graphicsOptionsOpen = false;
             EventSystem.current?.SetSelectedGameObject(null);
             saveBackdrop.SetActive(false);
             if (paused) Time.timeScale = previousScale;
@@ -183,6 +184,7 @@ namespace TaskForce.Rts
             if (shortcutsOpen) DrawShortcuts();
             else if (accountPage != AccountPage.Closed) DrawAccountPage();
             else if (encyclopediaOpen) DrawEncyclopedia();
+            else if (graphicsOptionsOpen) DrawGraphicsOptions();
             else if (helpOptionsOpen) DrawContextHelpOptions();
             else if (optionsOpen) DrawDisplayOptions();
             else if (paused) DrawPause();

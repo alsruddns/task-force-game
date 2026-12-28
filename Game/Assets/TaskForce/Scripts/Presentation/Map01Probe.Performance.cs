@@ -31,6 +31,7 @@ namespace TaskForce.Rts
             string regular = PlayerPrefs.GetString(TraitProfile.SaveKey);
             string settings = PlayerPrefs.GetString(GameDisplayOptions.PreferenceKey);
             command.UseIsolatedSaves(Path.Combine(folder, "IsolatedSlots"));
+            if (!smoke) command.Display.BindGraphics(GameGraphicsRuntime.Apply);
             var monitor = gameObject.AddComponent<Map01PerformanceMonitor>();
             monitor.Configure(command, folder, build, smoke);
             Debug.Log("Map01 diagnostics: " + folder);
