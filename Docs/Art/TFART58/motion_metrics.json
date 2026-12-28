@@ -1,0 +1,58 @@
+{
+    "gpu": "Radeon RX 570 Series",
+    "variants": [
+        {
+            "actor": "Ethan_idlePath",
+            "bones": 53,
+            "nearTris": 20426,
+            "farTris": 9733,
+            "rootError": 0.0,
+            "minimumBallHeight": 0.013779425993561745,
+            "minimumHandHeight": 0.8799212574958801,
+            "minimumKneeHeight": 0.48919570446014407,
+            "minimumMeshHeight": -0.0026018861681222917,
+            "peakJointStep": 0.0,
+            "travel": 0.0
+        },
+        {
+            "actor": "Ethan_floor",
+            "bones": 53,
+            "nearTris": 20426,
+            "farTris": 9733,
+            "rootError": 0.0,
+            "minimumBallHeight": 0.0074684713035821919,
+            "minimumHandHeight": 0.6586141586303711,
+            "minimumKneeHeight": 0.355339914560318,
+            "minimumMeshHeight": -0.008421700447797776,
+            "peakJointStep": 6.210903167724609,
+            "travel": 0.0
+        },
+        {
+            "actor": "Claire_idlePath",
+            "bones": 53,
+            "nearTris": 21665,
+            "farTris": 10950,
+            "rootError": 0.0,
+            "minimumBallHeight": 0.01611412689089775,
+            "minimumHandHeight": 0.8373073935508728,
+            "minimumKneeHeight": 0.44240832328796389,
+            "minimumMeshHeight": -0.00207311287522316,
+            "peakJointStep": 0.0,
+            "travel": 0.0
+        },
+        {
+            "actor": "Claire_floor",
+            "bones": 53,
+            "nearTris": 21665,
+            "farTris": 10950,
+            "rootError": 0.0,
+            "minimumBallHeight": 0.010316208004951477,
+            "minimumHandHeight": 0.6036988496780396,
+            "minimumKneeHeight": 0.3229721784591675,
+            "minimumMeshHeight": -0.007291218265891075,
+            "peakJointStep": 6.0522894859313969,
+            "travel": 0.0
+        }
+    ],
+    "duration": 8.0
+}

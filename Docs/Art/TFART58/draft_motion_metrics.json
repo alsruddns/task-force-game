@@ -1,0 +1,58 @@
+{
+    "gpu": "Radeon RX 570 Series",
+    "variants": [
+        {
+            "actor": "Ethan_idlePath",
+            "bones": 53,
+            "nearTris": 20426,
+            "farTris": 9733,
+            "rootError": 0.0,
+            "minimumBallHeight": 0.013779425993561745,
+            "minimumHandHeight": 0.8799212574958801,
+            "minimumKneeHeight": 0.48919570446014407,
+            "minimumMeshHeight": -0.0026018861681222917,
+            "peakJointStep": 0.0,
+            "travel": 0.41999998688697817
+        },
+        {
+            "actor": "Ethan_floor",
+            "bones": 53,
+            "nearTris": 20426,
+            "farTris": 9733,
+            "rootError": 0.0,
+            "minimumBallHeight": -0.019289042800664903,
+            "minimumHandHeight": 0.09999985992908478,
+            "minimumKneeHeight": -0.028316212818026544,
+            "minimumMeshHeight": -0.08679750561714173,
+            "peakJointStep": 33.177490234375,
+            "travel": 0.41999998688697817
+        },
+        {
+            "actor": "Claire_idlePath",
+            "bones": 53,
+            "nearTris": 21665,
+            "farTris": 10950,
+            "rootError": 0.0,
+            "minimumBallHeight": 0.01611412689089775,
+            "minimumHandHeight": 0.8373073935508728,
+            "minimumKneeHeight": 0.44240832328796389,
+            "minimumMeshHeight": -0.00207311287522316,
+            "peakJointStep": 0.0,
+            "travel": 0.41999998688697817
+        },
+        {
+            "actor": "Claire_floor",
+            "bones": 53,
+            "nearTris": 21665,
+            "farTris": 10950,
+            "rootError": 0.0,
+            "minimumBallHeight": -0.013190072029829026,
+            "minimumHandHeight": 0.0999995619058609,
+            "minimumKneeHeight": -0.02802336774766445,
+            "minimumMeshHeight": -0.06645067036151886,
+            "peakJointStep": 30.532243728637697,
+            "travel": 0.41999998688697817
+        }
+    ],
+    "duration": 8.0
+}
