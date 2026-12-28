@@ -23,18 +23,85 @@ namespace TaskForce.Rts
         private static bool FarmSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore03C") >= 0;
         private static bool EquipmentSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore03D") >= 0;
         private static bool SkillSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04A") >= 0;
+        private static bool ClassSkillSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04B") >= 0;
         internal static bool Requested => InjurySmokeRequested || DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            StartCoroutine(SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
+            StartCoroutine(ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
                 LogisticsSmokeRequested ? VerifyLogisticsPlayer() : InventorySmokeRequested ? VerifyInventoryPlayer() :
                 InjurySmokeRequested ? VerifyInjuryPlayer() : DamageSmokeRequested ? VerifyDamagePlayer() :
                 PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifyClassSkillPlayer()
+        {
+            yield return null;
+            var command = GetComponent<UnitCommand>();
+            var selection = GetComponent<UnitSelection>();
+            var nameField = GameObject.Find("Team Name")?.GetComponent<InputField>();
+            if (nameField != null) nameField.text = "Class skill probe";
+            bool chosen = nameField != null && Press("Add Rifleman (3 max)") && Press("Add Medic (2 max)") &&
+                Press("Add Scout (4 max)") && Press("Leader 1") && Press("Start combat");
+            yield return null;
+            if (!chosen || !command.AcceptsWorldInput || selection.Units.Count != 3)
+            {
+                Debug.LogError("TFCORE04B: formation did not deploy with three roles.");
+                Application.Quit(2);
+                yield break;
+            }
+
+            var member = selection.Units[1];
+            var medic = member.GetComponent<Combatant>();
+            member.Progression.AwardExperience(250);
+            bool trained = member.Progression.InvestSkill(GrowthSkill.Q, 0) == InvestmentResult.Applied &&
+                member.Progression.InvestSkill(GrowthSkill.W, 0) == InvestmentResult.Applied &&
+                member.Progression.InvestSkill(GrowthSkill.E, 0) == InvestmentResult.Applied;
+            selection.SelectSingle(member, false);
+            yield return new WaitForSeconds(.15f);
+            medic.ReceiveFixedAreaDamage(140);
+            InflictProbeInjury(medic, Injury.Infection);
+            InflictProbeInjury(medic, Injury.LegFracture);
+            double hp = medic.CurrentHealth;
+            double mp = medic.Energy;
+            bool treated = Press("Skill Q") && medic.HasInjury(Injury.Infection) && !medic.HasInjury(Injury.LegFracture);
+            double healing = medic.CurrentHealth - hp;
+            double aidCost = mp - medic.Energy;
+            double cooldown = member.SkillOrders.Read(ClassSkills.FirstAid, Time.timeAsDouble).Seconds;
+            hp = medic.CurrentHealth;
+            bool cured = Press("Skill W") && !medic.HasInjury(Injury.Infection) && medic.CurrentHealth == hp + 10;
+            float movement = medic.WalkSpeed;
+            float interval = medic.AttackInterval;
+            bool stimulated = Press("Skill E") && Mathf.Approximately(medic.WalkSpeed, movement + .5f) &&
+                Mathf.Approximately(medic.AttackInterval, interval - .05f);
+
+            var scout = selection.Units[2];
+            var scoutActor = scout.GetComponent<Combatant>();
+            bool unlocked = scout.Progression.InvestSkill(GrowthSkill.E, 0) == InvestmentResult.Applied;
+            selection.SelectSingle(scout, false);
+            yield return new WaitForSeconds(.15f);
+            double initial = scoutActor.Energy;
+            bool radar = Press("Skill E") && scoutActor.ItemRadarActive && scoutActor.Energy == initial &&
+                command.ActiveEncounter.SupplyCrates.Any(command.ActiveEncounter.DetectsSupplyWithRadar);
+            scoutActor.AdvanceClassSkills(Time.timeAsDouble, 2);
+            double drained = initial - scoutActor.Energy;
+            bool radarOff = Press("Skill E") && !scoutActor.ItemRadarActive;
+            bool ok = trained && treated && healing == 60 && aidCost == 30 && cooldown >= 19.9 &&
+                cured && stimulated && unlocked && radar && drained == 2 && radarOff;
+            Debug.Log($"TFCORE04B: firstAid={treated}; healing={healing:F0}; MP={aidCost:F0}; CD={cooldown:F2}; infectionSeparate={cured}; stimulant={stimulated}; radar={radar}; radarDrain={drained:F0}; radarOff={radarOff}; pass={ok}.");
+            Application.Quit(ok ? 0 : 2);
+        }
+
+        private static void InflictProbeInjury(Combatant actor, Injury injury)
+        {
+            float[] weights = new float[InjuryRules.Count];
+            weights[(int)injury] = 1;
+            actor.ReceiveAttack(new AttackProfile(1, 1), 1, 0, 0, 1, 0, true,
+                injuryProfile: new InjuryProfile { overrideChance = true, chance = 1, weights = weights });
         }
 
         private IEnumerator VerifySkillPlayer()

@@ -173,6 +173,18 @@ namespace TaskForce.Rts
             ["SkillAux"] = ("B · Training", "B · 군사훈련"),
             ["SkillMain"] = ("B · Class", "B · 병과"),
             ["SkillSelfAid"] = ("Self first aid", "자가 응급치료"),
+            ["Scout"] = ("Scout", "정찰병"),
+            ["SkillMarksmanship"] = ("Marksmanship", "사격술"),
+            ["SkillStimulant"] = ("Stimulant", "각성제"),
+            ["SkillMedicAid"] = ("First aid", "응급치료"),
+            ["SkillMedicInfection"] = ("Infection aid", "감염치료"),
+            ["SkillMedicStimulant"] = ("Stimulant aid", "각성제 투약"),
+            ["SkillItemRadar"] = ("Item radar", "아이템 레이더"),
+            ["SkillRadarOn"] = ("ON", "켜짐"),
+            ["SkillRadarOff"] = ("OFF", "꺼짐"),
+            ["SkillRadarRate"] = ("{0} MP/s", "초당 {0} MP"),
+            ["SkillPassive"] = ("Passive", "패시브"),
+            ["RadarItemMarker"] = ("Radar item", "레이더 탐지 물자"),
             ["SkillStatus"] = ("{0} · {1} queued · {2}", "{0} · 예약 {1} · {2}"),
             ["SkillSlot"] = ("{0} {1}\n{2} MP · {3}/{4} · {5:0}s", "{0} {1}\n{2} MP · {3}/{4} · {5:0}초"),
             ["SkillAim"] = ("Select a target · Esc cancels", "대상 선택 · Esc 취소"),
@@ -354,6 +366,7 @@ namespace TaskForce.Rts
             {
                 "rifleman" => Get("Rifleman"),
                 "medic" => Get("Medic"),
+                "scout" => Get("Scout"),
                 _ => defaultLabel
             };
         }

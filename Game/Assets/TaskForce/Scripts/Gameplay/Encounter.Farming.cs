@@ -136,6 +136,15 @@ namespace TaskForce.Rts
         private bool VisibleSupply(SupplyCrate crate) => squadVision == null ||
             squadVision.CanSee(crate.Position, Time.timeAsDouble);
 
+        internal bool DetectsSupplyWithRadar(SupplyCrate crate)
+        {
+            if (crate == null || crate.IsEmpty) return false;
+            foreach (var unit in squad)
+                if (unit != null && unit.TryGetComponent<Combatant>(out var actor) && actor.DetectsItem(crate.Position))
+                    return true;
+            return false;
+        }
+
         private bool OnSameSupplyFloor(Vector3 member, Vector3 supply) => farmPositions == null ||
             (farmPositions.FindFloor(member, out int a) && farmPositions.FindFloor(supply, out int b) && a == b);
     }

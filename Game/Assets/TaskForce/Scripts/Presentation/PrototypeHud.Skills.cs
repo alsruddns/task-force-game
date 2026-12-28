@@ -69,15 +69,32 @@ namespace TaskForce.Rts
             if (orders.LastFailure != SkillResult.None && orders.LastFailure != result)
                 status += " · " + UiText.Get("SkillLastFailure", UiText.Get("Skill" + orders.LastFailure));
             skillStatus.text = input.AimingSkill ? UiText.Get("SkillAim") :
-                UiText.Get("SkillStatus", unit.DeploymentMember?.RoleLabel ?? unit.name, orders.Pending, status);
+                UiText.Get("SkillStatus", UiText.Role(unit.DeploymentMember?.RoleId, unit.DeploymentMember?.RoleLabel ?? unit.name),
+                    orders.Pending, status);
+            var actor = unit.GetComponent<Combatant>();
             for (int i = 0; i < skillSlots.Length; i++)
             {
                 var key = (GrowthSkill)i;
                 var definition = command.ActiveDefinition(key);
                 var entry = orders.Read(definition, now);
-                skillSlots[i].text = definition == null || entry.Maximum == 0
-                    ? $"{key} · {UiText.Get("Skill" + entry.Status)}"
-                    : UiText.Get("SkillSlot", key, UiText.Get("SkillSelfAid"), entry.Energy, entry.Charges, entry.Maximum, Math.Ceiling(entry.Seconds));
+                if (definition == null)
+                {
+                    skillSlots[i].text = $"{key} · {UiText.Get("SkillUnsupported")}";
+                    continue;
+                }
+                string label = UiText.Get(definition.LabelKey);
+                if (entry.Status == SkillResult.Locked || definition.Passive)
+                {
+                    string state = UiText.Get(entry.Status == SkillResult.Locked ? "SkillLocked" : "SkillPassive");
+                    skillSlots[i].text = $"{key} {label}\n{state}";
+                }
+                else if (definition == ClassSkills.ItemRadar)
+                {
+                    string state = UiText.Get(actor.ItemRadarActive ? "SkillRadarOn" : "SkillRadarOff");
+                    skillSlots[i].text = $"{key} {label}\n{state} · {UiText.Get("SkillRadarRate", ClassSkills.RadarEnergyPerSecond)}";
+                }
+                else
+                    skillSlots[i].text = UiText.Get("SkillSlot", key, label, entry.Energy, entry.Charges, entry.Maximum, Math.Ceiling(entry.Seconds));
             }
         }
     }

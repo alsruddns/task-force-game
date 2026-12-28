@@ -95,6 +95,10 @@ MonoBehaviour:
       label: Medic
       baseRank: 0
       limit: 2
+    - id: scout
+      label: Scout
+      baseRank: 0
+      limit: 4
   progression:
     sharingRadius: 50
     steps:

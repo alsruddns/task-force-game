@@ -1,0 +1,45 @@
+using NUnit.Framework;
+
+namespace TaskForce.Rts.Tests
+{
+    public sealed class ClassSkillDataTests
+    {
+        [Test]
+        public void RifleAndScoutBonusesAndRadarRangeFollowAllFourRanks()
+        {
+            for (int rank = 1; rank <= 4; rank++)
+            {
+                var rifle = ClassSkills.Marksmanship(ClassSkills.Rifleman, rank);
+                var scout = ClassSkills.Marksmanship(ClassSkills.Scout, rank);
+                Assert.That(rifle.Accuracy, Is.EqualTo(.02 * rank).Within(.0001));
+                Assert.That(rifle.Critical, Is.EqualTo(.05 * rank).Within(.0001));
+                Assert.That(rifle.CriticalDamage, Is.EqualTo(.5 * rank).Within(.0001));
+                Assert.That(scout.Accuracy, Is.EqualTo(rifle.Accuracy));
+                Assert.That(scout.Critical, Is.EqualTo(.03 * rank).Within(.0001));
+                Assert.That(scout.CriticalDamage, Is.Zero);
+                Assert.That(ClassSkills.RadarRadius(rank), Is.EqualTo(200 + 50 * rank));
+            }
+        }
+
+        [Test]
+        public void RankDataKeepsTreatmentAndStimulantSeparate()
+        {
+            var progress = MatchCoreRules.NewProgression();
+            progress.AwardExperience(100000);
+            for (int rank = 0; rank < 4; rank++)
+            {
+                Assert.That(progress.InvestSkill(GrowthSkill.Q, rank), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(progress.InvestSkill(GrowthSkill.W, rank), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(progress.InvestSkill(GrowthSkill.E, rank), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(ClassSkills.FirstAid.TryRank(progress, out var firstAid), Is.True);
+                Assert.That(ClassSkills.InfectionTreatment.TryRank(progress, out var infectionAid), Is.True);
+                Assert.That(ClassSkills.Resolve(ClassSkills.Medic, GrowthSkill.E).TryRank(progress, out var stimulant), Is.True);
+                Assert.That((firstAid.Healing, firstAid.Energy, firstAid.Cooldown), Is.EqualTo((60 + 30 * rank, 30 + 5 * rank, 20d)));
+                Assert.That((infectionAid.Healing, infectionAid.Energy, infectionAid.Cooldown), Is.EqualTo((10 + 10 * rank, 25 + 5 * rank, 25d)));
+                Assert.That((stimulant.Duration, stimulant.Energy, stimulant.Cooldown), Is.EqualTo((7d, 30, 45d)));
+                Assert.That(stimulant.MovementBonus, Is.EqualTo(.05 * (rank + 1)).Within(.0001));
+                Assert.That(stimulant.IntervalReduction, Is.EqualTo(new[] { .05, .075, .1, .15 }[rank]).Within(.0001));
+            }
+        }
+    }
+}

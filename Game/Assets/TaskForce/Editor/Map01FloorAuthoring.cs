@@ -26,6 +26,7 @@ namespace TaskForce.Rts.Editor
         public static void BuildFarmingWindows() => Map01SceneAuthoring.BuildPreview("Builds/TFCORE03C/TaskForce.exe", ScenePath);
         public static void BuildEquipmentWindows() => Map01SceneAuthoring.BuildPreview("Builds/TFCORE03D/TaskForce.exe", ScenePath);
         public static void BuildSkillWindows() => Map01SceneAuthoring.BuildPreview("Builds/TFCORE04A/TaskForce.exe", ScenePath);
+        public static void BuildClassSkillWindows() => Map01SceneAuthoring.BuildPreview("Builds/TFCORE04B/TaskForce.exe", ScenePath);
 
         [MenuItem("Task Force/Map01/Create layered preview")]
         public static void Create()

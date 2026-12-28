@@ -25,7 +25,8 @@ namespace TaskForce.Rts
 
         internal double RecoveryRate(GrowthAttribute attribute) =>
             MatchCoreRules.RecoveryPerSecond + AttributeRank(attribute) * GrowthInvestment.RecoveryPerRank +
-            Passive(attribute == GrowthAttribute.Energy ? ItemEffect.EnergyPack : ItemEffect.Medical);
+            Passive(attribute == GrowthAttribute.Energy ? ItemEffect.EnergyPack : ItemEffect.Medical) +
+            (attribute == GrowthAttribute.Energy ? ClassSkills.RecoveryBonus(ClassRole, ClassRank(GrowthSkill.Training)) : 0);
 
         public double Shield => shield.Current;
         public double MaximumShield => shield.Maximum;
@@ -48,12 +49,13 @@ namespace TaskForce.Rts
             {
                 var attack = stats.Attack;
                 var weapon = PrimaryItem?.Definition.Weapon;
+                var training = ClassSkills.Marksmanship(ClassRole, ClassRank(GrowthSkill.Q));
                 return !roleStats.HasValue ? attack : new AttackProfile(weapon?.Minimum ?? attack.Minimum,
                     weapon?.Maximum ?? attack.Maximum,
-                    GrowthInvestment.AccuracyAt(AttributeRank(GrowthAttribute.Accuracy)) - AccuracyPenalty,
+                    GrowthInvestment.AccuracyAt(AttributeRank(GrowthAttribute.Accuracy)) + training.Accuracy - AccuracyPenalty,
                     GrowthInvestment.CriticalChanceAt(AttributeRank(GrowthAttribute.CriticalChance)) +
-                        (PrimaryItem?.PartBonuses.Critical ?? 0),
-                    GrowthInvestment.CriticalDamageAt(AttributeRank(GrowthAttribute.CriticalDamage)));
+                        (PrimaryItem?.PartBonuses.Critical ?? 0) + training.Critical,
+                    GrowthInvestment.CriticalDamageAt(AttributeRank(GrowthAttribute.CriticalDamage)) + training.CriticalDamage);
             }
         }
 
@@ -62,7 +64,7 @@ namespace TaskForce.Rts
         internal float WalkSpeed => UnitInventory.ApplyLoad(
             roleStats.GetValueOrDefault().WalkSpeed / Map01Layout.MetersPerSecondPerStat +
                 AttributeRank(GrowthAttribute.Mobility) * GrowthInvestment.MovementStatPerRank +
-                (EquippedArmor?.Armor.MoveStat ?? 0) + (MountedPart(PartClass.Frame)?.Move ?? 0) + Buff(ItemEffect.Mobility),
+                (EquippedArmor?.Armor.MoveStat ?? 0) + (MountedPart(PartClass.Frame)?.Move ?? 0) + Buff(ItemEffect.Mobility) + stimulant.MovementBonus,
             squadMember?.Inventory?.ReserveCount ?? 0, HasInjury(Injury.LegFracture) ? InjuryRules.LegSpeed : 1, ActionBlocked,
             squadMember?.Inventory?.ReserveLimit ?? UnitInventory.StandardReserveLimit) *
             Map01Layout.MetersPerSecondPerStat;
@@ -73,8 +75,8 @@ namespace TaskForce.Rts
         internal float SightRange(float baseline) => HasInjury(Injury.Concussion) ? InjuryRules.ConcussionVisionMeters : baseline;
         private float AccuracyPenalty => (HasInjury(Injury.ArmFracture) ? InjuryRules.ArmAccuracyPenalty : 0) +
             (HasInjury(Injury.Concussion) ? InjuryRules.ConcussionAccuracyPenalty : 0);
-        internal float AttackInterval => (PrimaryItem?.Definition.Weapon?.Interval ?? stats.interval) *
-            (HasInjury(Injury.ArmFracture) ? InjuryRules.ArmInterval : 1);
+        internal float AttackInterval => Mathf.Max(.1f, ((PrimaryItem?.Definition.Weapon?.Interval ?? stats.interval) -
+            stimulant.IntervalReduction) * (HasInjury(Injury.ArmFracture) ? InjuryRules.ArmInterval : 1));
 
         private bool CanInvest => Alive && progression != null &&
             encounter.WaveDemo?.Status.Phase != WavePhase.Cleared && !GetComponent<SquadUnit>().HasExtracted;
@@ -180,6 +182,8 @@ namespace TaskForce.Rts
             if (navigation != null) navigation.BindCombatant(this);
             externalHealth = externalEnergy = 0;
             itemBuffs.Clear();
+            ClearStimulant();
+            itemRadarEnabled = false;
             if (roleStats.HasValue) navigation.SetWalkSpeed(WalkSpeed);
             hasRiflemanRange = !Enemy && owner.Config.riflemanRange.AppliesTo(GetComponent<SquadUnit>().DeploymentMember?.RoleId);
             infection.Clear();
@@ -323,6 +327,8 @@ namespace TaskForce.Rts
         {
             squadMember?.Inventory?.CancelUse();
             injuries?.Clear();
+            ClearStimulant();
+            itemRadarEnabled = false;
             ClearInfection();
         }
 
@@ -436,6 +442,7 @@ namespace TaskForce.Rts
             {
                 if (roleStats.HasValue && itemBuffs.Count > 0) AdvanceItemEffects(Time.timeAsDouble);
                 Recover(Time.deltaTime);
+                if (roleStats.HasValue) AdvanceClassSkills(Time.timeAsDouble, Time.deltaTime);
                 if (UsesInjuries) AdvanceInjuries(Time.timeAsDouble);
                 else if (wasInfected)
                 {

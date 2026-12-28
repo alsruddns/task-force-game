@@ -33,8 +33,9 @@ namespace TaskForce.Rts
 
         internal (SkillResult Status, int Energy, int Charges, int Maximum, double Seconds) Read(SkillDefinition skill, double now)
         {
-            if (skill == null || skill.Passive) return (SkillResult.Unsupported, 0, 0, 0, 0);
+            if (skill == null) return (SkillResult.Unsupported, 0, 0, 0, 0);
             if (!skill.TryRank(unit.Progression, out var data)) return (SkillResult.Locked, 0, 0, 0, 0);
+            if (skill.Passive) return (SkillResult.None, 0, 0, 0, 0);
             var state = Recharge(skill, data, now);
             return (!CanAct ? SkillResult.Blocked : state.Count == 0 ? SkillResult.Cooldown :
                 actor.Energy < data.Energy ? SkillResult.Energy : SkillResult.None, data.Energy,
@@ -49,7 +50,8 @@ namespace TaskForce.Rts
 
         internal SkillResult Submit(SkillDefinition skill, SkillTarget target, bool append, double now, Func<Vector3, float, bool> move)
         {
-            if (skill == null || skill.Passive) return Fail(SkillResult.Unsupported);
+            if (skill == null) return Fail(SkillResult.Unsupported);
+            if (skill.Passive) return skill.TryRank(unit.Progression, out _) ? SkillResult.None : Fail(SkillResult.Locked);
             if (!CanAct) return Fail(SkillResult.Blocked);
             if (!append)
             {
@@ -127,7 +129,7 @@ namespace TaskForce.Rts
             }
             if (timing != null)
             {
-                timing.Advance(now, () => skill.Apply(actor, current.Target));
+                timing.Advance(now, () => skill.Apply(actor, current.Target, preparedRank));
                 if (!timing.Complete) return false;
                 Result = SkillResult.Applied;
                 return true;
@@ -147,7 +149,7 @@ namespace TaskForce.Rts
             if (preparing) rank = preparedRank;
             if (recharge.Count == 0) { Fail(SkillResult.Cooldown); return true; }
             if (actor.Energy < rank.Energy) { Fail(SkillResult.Energy); return true; }
-            if (skill.HasBenefit?.Invoke(actor, current.Target) == false) { Fail(SkillResult.NoBenefit); return true; }
+            if (skill.HasBenefit?.Invoke(actor, current.Target, rank) == false) { Fail(SkillResult.NoBenefit); return true; }
             if (Vector3.Distance(actor.transform.position, destination) > rank.Range)
             {
                 preparing = false;

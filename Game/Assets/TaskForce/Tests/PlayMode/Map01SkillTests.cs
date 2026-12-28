@@ -63,7 +63,7 @@ namespace TaskForce.Rts.Tests
             int effects = 0;
             var support = new SkillDefinition("test-support", GrowthSkill.Training, 1, SkillDelivery.Instant, SkillTargetKind.Point,
                 new[] { new SkillRankData(20, 5, range: 6) },
-                (caster, aim) =>
+                (caster, aim, _) =>
                 {
                     Assert.That(Vector3.Distance(caster.transform.position, aim.Point), Is.LessThanOrEqualTo(6));
                     effects++;
@@ -92,7 +92,7 @@ namespace TaskForce.Rts.Tests
             unit.Progression.InvestSkill(GrowthSkill.Training, 0);
             int applied = 0;
             var support = new SkillDefinition("test-light", GrowthSkill.Training, 1, SkillDelivery.Delayed, SkillTargetKind.Self,
-                new[] { new SkillRankData(20, 8, preparation: .5, delay: 1) }, (_, _) => applied++);
+                new[] { new SkillRankData(20, 8, preparation: .5, delay: 1) }, (_, _, _) => applied++);
             double energy = actor.Energy;
             Assert.That(command.UseSkill(unit, support, default, false), Is.EqualTo(SkillResult.Preparing));
             float scale = Time.timeScale;
