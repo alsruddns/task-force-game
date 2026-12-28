@@ -875,3 +875,14 @@ GDD v0.86 §4·§10.5, AGENTS.md v29. 출격 전 편성 화면과 전장 **≡ �
 - Play Mode `Map01SupplySupportTests` 1/1. 편성·출격, 보조 스킬 HUD 입력, 유효하지 않은 지정점·취소, 실제 일시정지 저장 및 이어하기, 바뀐 기상에서 착지점 유지, 완료 시 한 번만 생성 및 기본 MP·CD, 세 품목의 실제 인벤토리 수량과 회수 중복 방지를 검증했다.
 - Windows x64 `Game/Builds/TFCORE13C/TaskForce.exe` 별도 빌드 성공. 숨김 BelowNormal, `-batchmode -nographics -job-worker-count 2 -tfCore13C -tfFarmSeed 3112`. Map01 편성에서 통신병 한 명을 출격시키고 B → E의 지정, LV4 20m 착지점, 4.99초에는 미지급, 5초 이후 1회 지급과 MP 차감을 확인했다. 종료 코드 0. 로그 `Game/Logs/TFCORE13C-Windows-Solo.log`.
 - 실제 화면의 낙하산 표식과 한글 가독성, 키보드·마우스 수동 조작, 장시간·대규모 부하는 미검증이다.
+
+## TF-CORE-13D 개인 작전 복귀 기록 카드
+
+GDD v0.86의 12월 26일 야간 기획 012 및 AGENTS.md v29 기준. Map01 경기 결과 또는 편성의 경기 기록에서 **상세 → 다음 대원 → 복귀 기록**으로 열람한다. 카드에서 상세로 돌아가거나 같은 보기에서 대원을 넘길 수 있다. 날짜, 맵, 난이도, 팀 결과, 개인 탈출·사망·미귀환 상태, 이름과 저장된 대원 ID를 보여 준다. 대원별 상세 통계의 생존 시간과 아군 체력 회복을 최대 두 항목까지 재사용한다. 과거 기록에 상세 통계가 없으면 최종 레벨을 보여 주고, 저장된 대원 ID가 없으면 기존 대원 번호를 표시한다.
+
+개별 캐릭터 대사 원본은 확인되지 않아 한·영 공통 결과 문구를 사용한다. 전원 탈출, 부분 탈출에서 귀환한 대원, 사망, 미귀환을 각각 구분한다. 카드는 기존 경기 결과를 읽기만 하며 별도 저장이나 XP 정산을 추가하지 않는다. 기존 상세 통계와 표시 설정을 사용한다.
+
+- Edit Mode `OperationReturnCardTests` 7/7. 전원·부분·실패와 개인 상태 조합, 한·영 문구, 동일 이름·병과의 고유 ID, 날짜·난이도·통계 및 과거 기록 대체 표시를 확인했다.
+- Play Mode `Map01OperationReturnTests` 1/1. 실제 편성 8인 출격 후 검증용 시간 전진으로 부분 탈출을 만들고, 대원별 카드 선택과 기존 상세 전환, 저장된 프로필에서 카드 재열람 및 정산 중복 없음, 일반 프로필 미변경을 확인했다.
+- Windows x64 `Game/Builds/TFCORE13D/TaskForce.exe` 빌드 성공. 숨김 BelowNormal, `-batchmode -nographics -job-worker-count 2 -tfCore13D -tfFarmSeed 3112`, 1인은 `-tfReturnSolo` 추가. 1인 전원 탈출과 8인 부분 탈출에서 실제 결과 화면, 카드·상세 전환 및 편성 화면 복귀 후 저장 기록 재열람을 확인했다. 두 실행 종료 코드 0. 로그 `Game/Logs/TFCORE13D-Windows-{Solo,Eight}.log`.
+- 실제 화면의 배치·한글 글립과 수동 입력, 50분 실시간 경기 및 대규모 부하는 미검증이다.

@@ -10,11 +10,12 @@ namespace TaskForce.Rts
     {
         private readonly RectTransform overlay;
         private readonly Text title, body;
-        private readonly Button previous, next, close;
+        private readonly Button previous, next, close, returnCard;
         private readonly ScrollRect scroll;
         private SurvivalMatchRecord match;
         private MatchStatisticsSnapshot snapshot;
         private int index;
+        private bool showingReturnCard;
 
         internal MatchStatisticsPanel(Transform parent)
         {
@@ -39,6 +40,11 @@ namespace TaskForce.Rts
             scroll.movementType = ScrollRect.MovementType.Clamped;
             previous = Action(card, "Statistics Previous", new Vector2(18, -440), () => { index--; Refresh(); });
             next = Action(card, "Statistics Next", new Vector2(158, -440), () => { index++; Refresh(); });
+            returnCard = Action(card, "Toggle Operation Return Card", new Vector2(298, -440), () =>
+            {
+                showingReturnCard = !showingReturnCard;
+                Refresh();
+            });
             close = Action(card, "Statistics Close", new Vector2(535, -440), () => overlay.gameObject.SetActive(false));
             overlay.gameObject.SetActive(false);
         }
@@ -48,6 +54,7 @@ namespace TaskForce.Rts
             match = entry;
             snapshot = MatchStatistics.Read(entry?.detailedStatistics);
             index = -1;
+            showingReturnCard = false;
             overlay.SetAsLastSibling();
             overlay.gameObject.SetActive(true);
             Refresh();
@@ -55,12 +62,17 @@ namespace TaskForce.Rts
 
         private void Refresh()
         {
-            bool member = snapshot != null && index >= 0 && index < snapshot.members.Length;
-            var row = member ? snapshot.members[index] : snapshot?.team;
+            var members = match?.members;
+            bool member = members != null && index >= 0 && index < members.Length;
+            var identity = member ? members[index] : default;
+            var row = member ? Array.Find(snapshot?.members ?? Array.Empty<MemberMatchStats>(), stats => stats.id == identity.id) : snapshot?.team;
+            if (!member) showingReturnCard = false;
             title.text = member
-                ? UiText.Get("StatisticsMember", row.id, SurvivalSettlementText.MemberName(match.members[index].role, match.members[index].label, match.members[index].name))
+                ? UiText.Get(showingReturnCard ? "ReturnCardHeading" : "StatisticsMember", identity.id,
+                    SurvivalSettlementText.MemberName(identity.role, identity.label, identity.name))
                 : UiText.Get("StatisticsTeam");
-            body.text = row == null ? UiText.Get("StatisticsUnavailable") : Describe(row, member ? null : snapshot.environmentMonsters);
+            body.text = showingReturnCard ? OperationReturnCardText.Describe(match, identity, row)
+                : row == null ? UiText.Get("StatisticsUnavailable") : Describe(row, member ? null : snapshot.environmentMonsters);
             title.font = body.font = UiText.DisplayFont;
             body.rectTransform.sizeDelta = new Vector2(644, Mathf.Max(381, body.preferredHeight + 10));
             Canvas.ForceUpdateCanvases();
@@ -68,7 +80,9 @@ namespace TaskForce.Rts
             scroll.StopMovement();
             scroll.verticalNormalizedPosition = 1;
             previous.interactable = index >= 0;
-            next.interactable = snapshot != null && index + 1 < snapshot.members.Length;
+            next.interactable = members != null && index + 1 < members.Length;
+            returnCard.gameObject.SetActive(member);
+            if (member) SetLabel(returnCard, showingReturnCard ? "StatisticsShort" : "ReturnCardOpen");
             SetLabel(previous, "SettlementOlderMember");
             SetLabel(next, "SettlementNextMember");
             SetLabel(close, "PlanClose");
@@ -151,6 +165,7 @@ namespace TaskForce.Rts
             label.fontSize = fontSize;
             label.color = Color.white;
             label.raycastTarget = false;
+            label.supportRichText = false;
             label.verticalOverflow = VerticalWrapMode.Overflow;
             return label;
         }

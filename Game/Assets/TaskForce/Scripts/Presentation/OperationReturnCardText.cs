@@ -1,0 +1,42 @@
+using System;
+using System.Globalization;
+using System.Text;
+
+namespace TaskForce.Rts
+{
+    internal static class OperationReturnCardText
+    {
+        internal static string NoteKey(EvacuationOutcome outcome, EvacuationMemberState state) => state switch
+        {
+            EvacuationMemberState.Extracted when outcome == EvacuationOutcome.All => "ReturnCardAll",
+            EvacuationMemberState.Extracted => "ReturnCardExtracted",
+            EvacuationMemberState.Dead => "ReturnCardDead",
+            _ => "ReturnCardMissing"
+        };
+
+        internal static string Describe(SurvivalMatchRecord match, MatchMemberRecord member, MemberMatchStats stats)
+        {
+            var culture = CultureInfo.GetCultureInfo(UiText.IsKorean ? "ko-KR" : "en-US");
+            string date = match.endedUtcTicks > 0 && match.endedUtcTicks <= DateTime.MaxValue.Ticks
+                ? new DateTime(match.endedUtcTicks, DateTimeKind.Utc).ToLocalTime().ToString("yyyy-MM-dd HH:mm", culture)
+                : UiText.Get("ReturnCardUnknown");
+            string map = match.map == SurvivalMatchRecord.MapId ? UiText.Get("ReturnCardMap01") : match.map;
+            var text = new StringBuilder(UiText.Get("ReturnCardContext", date, map, UiText.Get("Difficulty" + match.difficulty)));
+            text.AppendLine().AppendLine(string.IsNullOrWhiteSpace(member.unitId)
+                ? UiText.Get("ReturnCardLegacyId", member.id)
+                : UiText.Get("ReturnCardIdentity", member.unitId, member.id));
+            text.AppendLine(UiText.Get("ReturnCardOutcome",
+                UiText.Get("EvacuationResult" + match.outcome), UiText.Get("EvacuationState" + member.state)));
+            text.AppendLine().AppendLine(UiText.Get(NoteKey(match.outcome, member.state)));
+
+            if (stats?.id != member.id || !double.IsFinite(stats.aliveSeconds) || stats.aliveSeconds < 0 ||
+                stats.aliveSeconds > match.elapsedMilliseconds / 1000d + 1)
+                return text.AppendLine().Append(UiText.Get("ReturnCardLevel", member.level)).ToString();
+
+            text.AppendLine().Append(UiText.Get("ReturnCardSurvival", UiText.MinutesSeconds((int)stats.aliveSeconds)));
+            if (stats.allyHp > 0 && double.IsFinite(stats.allyHp))
+                text.AppendLine().Append(UiText.Get("ReturnCardHealing", stats.allyHp.ToString("#,0.##", culture)));
+            return text.ToString();
+        }
+    }
+}
