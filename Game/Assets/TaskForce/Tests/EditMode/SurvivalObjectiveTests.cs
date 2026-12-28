@@ -1,0 +1,57 @@
+using System;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace TaskForce.Rts.Tests
+{
+    public sealed class SurvivalObjectiveTests
+    {
+        [Test]
+        public void CannotCompleteBeforeAvailabilityOrRestoreUnknownAndDuplicateIds()
+        {
+            var site = new SurvivalObjectives.Site(SurvivalObjectiveRules.Rescue, "forest-checkpoint", Vector3.zero, 1, 420);
+            var objectives = new SurvivalObjectives(new[] { site });
+            Assert.That(objectives.TryRestore(new[] { site.Id, site.Id }, 420), Is.False);
+            Assert.That(objectives.TryRestore(new[] { "unknown" }, 420), Is.False);
+            Assert.That(objectives.TryRestore(new[] { site.Id }, 419), Is.False);
+            Assert.That(site.Complete(419), Is.False);
+            Assert.That(site.Complete(420), Is.True);
+            Assert.That(site.Complete(421), Is.False);
+            Assert.That(objectives.Capture(), Is.EqualTo(new[] { site.Id }));
+        }
+
+        [Test]
+        public void FailedExtractionStillAwardsDifficultyScaledObjectivesOnceAndTracksCumulativeUnlock()
+        {
+            var profile = new TraitProfile();
+            var rescue = Failed(WeatherDifficulty.Hard, SurvivalObjectiveRules.Rescue);
+            var first = profile.Settle(rescue);
+            Assert.That(SurvivalRewards.Experience(first.earned), Is.EqualTo(37.5m));
+            Assert.That(first, Is.SameAs(profile.Settle(rescue)));
+            var research = profile.Settle(Failed(WeatherDifficulty.Normal, SurvivalObjectiveRules.Research));
+            Assert.That(research.newResearchAchievement, Is.True);
+            Assert.That(profile.NextMapUnlocked, Is.False);
+            Assert.That(profile.HasResearchAchievement, Is.True);
+            profile = TraitProfile.Decode(profile.Encode());
+            Assert.That(profile.ExactExperience, Is.EqualTo(77.5m));
+            Assert.That(profile.HasResearchAchievement, Is.True);
+            Assert.That(profile.Settle(Failed(WeatherDifficulty.Normal, SurvivalObjectiveRules.Facility)).nextMapUnlocked, Is.True);
+            Assert.That(profile.NextMapUnlocked, Is.True);
+        }
+
+        [Test]
+        public void OnlyAllThreeInOneRunAddCompletionBonus()
+        {
+            Assert.That(SurvivalObjectiveRules.ExperienceFor(new[] { SurvivalObjectiveRules.Rescue, SurvivalObjectiveRules.Research }), Is.EqualTo(70));
+            Assert.That(SurvivalObjectiveRules.ExperienceFor(new[] { SurvivalObjectiveRules.Rescue, SurvivalObjectiveRules.Research,
+                SurvivalObjectiveRules.Facility }), Is.EqualTo(150));
+        }
+
+        private static SurvivalMatchRecord Failed(WeatherDifficulty difficulty, string objective) => new()
+        {
+            runId = Guid.NewGuid().ToString("N"), difficulty = difficulty, endedUtcTicks = DateTime.UtcNow.Ticks,
+            outcome = EvacuationOutcome.Failed, completedObjectives = new[] { objective },
+            members = new[] { new MatchMemberRecord { id = 1, level = 1, role = "medic", state = EvacuationMemberState.Missing } }
+        };
+    }
+}

@@ -262,6 +262,7 @@ namespace TaskForce.Rts
             if (reconRadar.Areas.Count > 0) FlareMarkers.Draw(view, reconRadar, Time.timeAsDouble, radar: true);
             SupplyMarkers.Draw(view, supplyCrates, SupplyVisibility);
             if (CoreMatch) DrawCorpses(view);
+            DrawSideObjectives(view);
             if (RegionalWeatherVisible && RegionalWeather != null)
                 for (int i = 0; i < RegionalWeather.ActiveCount; i++)
                 {
@@ -359,6 +360,7 @@ namespace TaskForce.Rts
                 if (enableEvacuation)
                 {
                     StartMapEvacuation(map);
+                    SideObjectives = SurvivalObjectives.FromMap(map, matchSeed);
                     ConfigureSurvivalSettlement(profile, isolatedSettlement, restoring?.runId);
                 }
             }

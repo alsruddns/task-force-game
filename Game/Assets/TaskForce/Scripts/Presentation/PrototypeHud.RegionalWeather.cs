@@ -40,6 +40,7 @@ namespace TaskForce.Rts
             regionalAlert.fontSize = 12;
             regionalAlert.gameObject.SetActive(false);
             disasterMap.gameObject.SetActive(false);
+            CreateSideObjectiveHud();
         }
 
         private static void SetMapRect(RectTransform transform, Vector2 min, Vector2 max)
@@ -68,7 +69,7 @@ namespace TaskForce.Rts
             var weather = encounter?.Weather;
             if (runtime == null || weather == null || !encounter.RegionalWeatherVisible)
             {
-                disasterMap.gameObject.SetActive(false);
+                HideRegionalMinimap();
                 return;
             }
             var warning = weather.Warning;
@@ -76,8 +77,13 @@ namespace TaskForce.Rts
             var shown = preparing ? warning : weather.Active;
             bool found = runtime.TryBounds(shown.RegionId, out var bounds);
             bool visible = WeatherCycle.IsRegional(shown.Kind) && found;
-            disasterMap.gameObject.SetActive(visible);
-            if (!visible) return;
+            if (sideObjectivePanel == null) disasterMap.gameObject.SetActive(visible);
+            if (!visible)
+            {
+                HideRegionalMinimap();
+                return;
+            }
+            mapDistrict.gameObject.SetActive(true);
             Rect map = runtime.MapBounds;
             SetMapRect(mapDistrict, MapCoordinates(map, bounds.min), MapCoordinates(map, bounds.max));
             var stamp = (UiText.IsKorean, warning.Kind, warning.Level, warning.RegionId, (int)System.Math.Ceiling(warning.Remaining));
@@ -102,6 +108,15 @@ namespace TaskForce.Rts
                 mapHazards[i].gameObject.SetActive(track);
                 if (track) SetMapMarker(mapHazards[i], MapCoordinates(map, runtime.Positions[i]), 5);
             }
+        }
+
+        private void HideRegionalMinimap()
+        {
+            if (sideObjectivePanel == null) disasterMap.gameObject.SetActive(false);
+            mapDistrict.gameObject.SetActive(false);
+            mapSquad.gameObject.SetActive(false);
+            regionalAlert.gameObject.SetActive(false);
+            foreach (var hazard in mapHazards) hazard.gameObject.SetActive(false);
         }
 
         private static string WeatherRegionName(string id, bool korean)

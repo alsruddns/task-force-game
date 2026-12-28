@@ -31,7 +31,7 @@ namespace TaskForce.Rts
                 difficulty = Difficulty, savedUtcTicks = DateTime.UtcNow.Ticks, surviving = surviving, extracted = extracted,
                 matchSeed = matchSeed, elapsed = Evacuation.Elapsed, world = WorldTime.Snapshot, weather = Weather.Snapshot,
                 waves = SurvivalWaves.Snapshot, roaming = Roaming.Snapshot, evacuation = Evacuation.Snapshot,
-                statistics = Statistics.Capture(Evacuation.Elapsed), includesSquad = true, squad = CaptureSquad(),
+                statistics = Statistics.Capture(Evacuation.Elapsed), completedObjectives = SideObjectives?.Capture(), includesSquad = true, squad = CaptureSquad(),
                 includesWorld = true, entities = CaptureWorld(),
                 diagnosticResumeVersion = installationOrders.Count == 0 ? 1 : 0,
                 farmElapsed = Math.Max(0, Time.timeAsDouble - farmStarted)
@@ -68,12 +68,14 @@ namespace TaskForce.Rts
                 !TryRestoreWorld(saved, restoredSquad, out var restoredWorld))
                 return CheckpointStatus.Corrupt;
 
+            var objectives = SurvivalObjectives.FromMap(supportMap, saved.matchSeed);
+            if (!objectives.TryRestore(saved.completedObjectives, saved.elapsed)) return CheckpointStatus.Corrupt;
             var evacuation = new MapEvacuation(saved.evacuation.settings, expected.Point, expected.Id);
             evacuation.Advance(saved.elapsed);
             var active = weather.Active;
             regional.Sample(active, active.Age);
             preview = new MatchCheckpointPreview(saved.runId, world, weather, regional, waves, roaming, evacuation,
-                MatchStatistics.Read(saved.statistics)) { Squad = restoredSquad, Entities = restoredWorld };
+                MatchStatistics.Read(saved.statistics)) { Squad = restoredSquad, Entities = restoredWorld, Objectives = objectives };
             return CheckpointStatus.Ok;
         }
     }

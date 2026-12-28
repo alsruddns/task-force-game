@@ -12,6 +12,9 @@ namespace TaskForce.Rts
         private readonly int solid = LayerMask.GetMask("Obstacle");
         private readonly int ground = LayerMask.GetMask("Ground");
 
+        public static bool CanConfigureObjectivePoint(Map01Layout layout, Map01Layout.ObjectivePoint point) =>
+            SurvivalObjectives.ValidPoint(layout, point);
+
         public static bool CanConfigureFixedItem(SupplySettings settings, SupplySettings.EquipmentPlacement item) =>
             FixedItem(settings, item) != null;
 

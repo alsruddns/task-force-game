@@ -59,6 +59,7 @@ namespace TaskForce.Rts
             SurvivalWaves = resume.Waves;
             Roaming = resume.Roaming;
             Evacuation = resume.Evacuation;
+            SideObjectives = resume.Objectives;
             productionTimeline = saved.evacuation.settings.revealSeconds == 2700 &&
                 saved.evacuation.settings.arrivalSeconds == 3000 && saved.evacuation.settings.closeSeconds == 3300;
             Statistics = new MatchStatistics(squad);

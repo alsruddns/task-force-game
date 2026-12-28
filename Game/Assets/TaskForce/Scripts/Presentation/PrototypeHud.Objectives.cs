@@ -1,0 +1,84 @@
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace TaskForce.Rts
+{
+    public sealed partial class PrototypeHud
+    {
+        private RectTransform sideObjectivePanel;
+        private readonly RectTransform[] objectiveMarkers = new RectTransform[2];
+        private readonly Button[] objectiveButtons = new Button[2];
+        private readonly Text[] objectiveCaptions = new Text[2];
+        private readonly SurvivalObjectives.Site[] displayedObjectives = new SurvivalObjectives.Site[2];
+
+        private void CreateSideObjectiveHud()
+        {
+            if (!command.HasMapSettlement) return;
+            sideObjectivePanel = CreatePanel("Side Objectives HUD", disasterMap, new Vector2(0, 1),
+                new Vector2(186, 0), new Vector2(150, 116));
+            sideObjectivePanel.pivot = new Vector2(0, 1);
+            for (int index = 0; index < objectiveButtons.Length; index++)
+            {
+                int slot = index;
+                objectiveMarkers[index] = CreateBarPart("Side objective marker", disasterMap, new Color(.9f, .82f, .26f));
+                objectiveButtons[index] = CreateHudButton(sideObjectivePanel, "Side objective " + (index + 1),
+                    5 + index * 55, out objectiveCaptions[index], 4, 142);
+                PositionTop((RectTransform)objectiveButtons[index].transform, 4, 5 + index * 55, 142, 50);
+                PositionTop(objectiveCaptions[index].rectTransform, 3, 2, 136, 46);
+                objectiveCaptions[index].fontSize = 12;
+                objectiveCaptions[index].alignment = TextAnchor.MiddleCenter;
+                objectiveButtons[index].onClick.AddListener(() =>
+                {
+                    EventSystem.current?.SetSelectedGameObject(null);
+                    var site = displayedObjectives[slot];
+                    var encounter = command.ActiveEncounter;
+                    if (!command.AcceptsWorldInput || encounter == null ||
+                        site?.Available(encounter.StatisticsTime) != true) return;
+                    if (command.InteractWithObjective(site)) RefreshSideObjectiveHud();
+                    else if (encounter.ObjectiveVisible(site)) cameraController.FocusMapPoint(MapRoute.Flat(site.Point));
+                    else if (encounter.RegionalWeather.TryBounds(site.Region, out var region))
+                        cameraController.FocusMapPoint(region.center);
+                });
+            }
+            sideObjectivePanel.gameObject.SetActive(false);
+        }
+
+        private void RefreshSideObjectiveHud()
+        {
+            if (sideObjectivePanel == null) return;
+            var encounter = command.ActiveEncounter;
+            var objectives = encounter?.SideObjectives;
+            bool any = false;
+            var map = encounter?.RegionalWeather;
+            for (int index = 0; index < objectiveButtons.Length; index++)
+            {
+                var site = objectives != null && index < objectives.Sites.Count ? objectives.Sites[index] : null;
+                displayedObjectives[index] = site;
+                bool active = map != null && encounter.MatchEnded == false && site != null &&
+                    (site.Completed || site.Available(encounter.StatisticsTime));
+                any |= active;
+                objectiveButtons[index].gameObject.SetActive(active);
+                bool visible = active && encounter.ObjectiveVisible(site);
+                objectiveMarkers[index].gameObject.SetActive(visible);
+                if (visible) SetMapMarker(objectiveMarkers[index], MapCoordinates(map.MapBounds, MapRoute.Flat(site.Point)), 8);
+                if (!active) continue;
+
+                bool reachable = encounter.CanInteractWithObjective(command.ActiveSkillUnit, site);
+                string status = UiText.Get(site.Completed
+                    ? site.Id == SurvivalObjectiveRules.Research ? "ObjectiveResearchDone" : "ObjectiveCompleted"
+                    : reachable ? "ObjectiveInteract" : "ObjectiveLocate");
+                objectiveCaptions[index].text = UiText.Get(SurvivalObjectiveRules.Label(site.Id)) + "\n" + status;
+                objectiveButtons[index].interactable = !site.Completed;
+            }
+            sideObjectivePanel.gameObject.SetActive(any);
+            disasterMap.gameObject.SetActive(any || mapDistrict.gameObject.activeSelf);
+            if (!any) return;
+            if (command.ActiveSkillUnit is SquadUnit member)
+            {
+                mapSquad.gameObject.SetActive(true);
+                SetMapMarker(mapSquad, MapCoordinates(map.MapBounds, MapRoute.Flat(member.transform.position)), 5);
+            }
+        }
+    }
+}

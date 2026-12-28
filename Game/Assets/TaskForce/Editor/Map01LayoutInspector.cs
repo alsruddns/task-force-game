@@ -8,7 +8,7 @@ namespace TaskForce.Rts.Editor
     [CustomEditor(typeof(Map01Layout))]
     internal sealed class Map01LayoutInspector : UnityEditor.Editor
     {
-        private enum Layer { Sectors, Regions, Start, Waves, Rescue, Terrain }
+        private enum Layer { Sectors, Regions, Start, Waves, Rescue, SideObjectives, Terrain }
         private Layer layer;
         private int selected = -1;
         private List<string> issues;
@@ -41,6 +41,7 @@ namespace TaskForce.Rts.Editor
                 if (GUILayout.Button("Bake world navigation and audit")) Map01NavigationBaker.Bake();
                 if (GUILayout.Button("Audit current NavMesh")) issues = Map01Audit.Export(data);
                 if (GUILayout.Button("Validate fixed supplies")) issues = CheckFixedSupplies(data, CurrentMapSettings());
+                if (GUILayout.Button("Validate side objectives")) issues = CheckObjectives(data);
                 if (GUILayout.Button("Edit fixed supply data")) Selection.activeObject = CurrentMapSettings();
             }
             EditorGUILayout.HelpBox("Select a marker in Scene view, then drag it or edit its Inspector fields. " +
@@ -59,6 +60,21 @@ namespace TaskForce.Rts.Editor
             string name = scene.EndsWith("Map01Floors.unity", System.StringComparison.Ordinal)
                 ? "Map01FloorSettings" : "Map01Settings";
             return AssetDatabase.LoadAssetAtPath<RtsPrototypeSettings>(Map01NavigationBaker.Root + "/Data/" + name + ".asset");
+        }
+
+        private static List<string> CheckObjectives(Map01Layout layout)
+        {
+            var issues = new List<string>();
+            var validation = new MapSupplyPlacement(layout);
+            var positions = new HashSet<Vector3>();
+            foreach (var point in layout.objectivePoints ?? System.Array.Empty<Map01Layout.ObjectivePoint>())
+            {
+                if (!MapSupplyPlacement.CanConfigureObjectivePoint(layout, point) || !validation.TryResolve(point.position, point.floor, out var position))
+                    issues.Add($"Side objective {point.id} in {point.region}: invalid definition, floor, terrain or route.");
+                else if (!positions.Add(position))
+                    issues.Add($"Side objective {point.id}: duplicate position {position}.");
+            }
+            return issues;
         }
 
         private static List<string> CheckFixedSupplies(Map01Layout layout, RtsPrototypeSettings settings)
@@ -105,8 +121,7 @@ namespace TaskForce.Rts.Editor
 
             for (int i = 0; i < Count(data); i++)
             {
-                Vector2 point = Position(data, i);
-                var p = At(point);
+                var p = MarkerPosition(data, i);
                 Handles.color = selected == i ? Color.yellow : Color.cyan;
                 if (layer == Layer.Sectors)
                 {
@@ -130,12 +145,13 @@ namespace TaskForce.Rts.Editor
             }
 
             if (selected < 0 || layer == Layer.Sectors) return;
-            Vector3 previous = At(Position(data, selected));
+            Vector3 previous = MarkerPosition(data, selected);
             EditorGUI.BeginChangeCheck();
             Vector3 moved = Handles.PositionHandle(previous, Quaternion.identity);
             if (!EditorGUI.EndChangeCheck()) return;
             Undo.RecordObject(data, "Move Map01 layout marker");
-            SetPosition(data, selected, MapRoute.Flat(moved));
+            if (layer == Layer.SideObjectives) data.objectivePoints[selected].position = moved;
+            else SetPosition(data, selected, MapRoute.Flat(moved));
             EditorUtility.SetDirty(data);
             issues = null;
             Repaint();
@@ -148,6 +164,7 @@ namespace TaskForce.Rts.Editor
             Layer.Start => 1,
             Layer.Waves => data.wavePoints.Length,
             Layer.Rescue => data.rescueCandidates.Length,
+            Layer.SideObjectives => data.objectivePoints?.Length ?? 0,
             _ => data.terrainZones.Length
         };
 
@@ -158,6 +175,7 @@ namespace TaskForce.Rts.Editor
             Layer.Start => "Formation start",
             Layer.Waves => Map01Layout.WaveId(i),
             Layer.Rescue => Map01Layout.RescueId(i),
+            Layer.SideObjectives => $"{data.objectivePoints[i].id} ({data.objectivePoints[i].region})",
             _ => $"{data.terrainZones[i].id} (floor {data.terrainZones[i].floor})"
         };
 
@@ -168,6 +186,7 @@ namespace TaskForce.Rts.Editor
             Layer.Start => MapRoute.Flat(data.formationStart),
             Layer.Waves => data.wavePoints[i],
             Layer.Rescue => data.rescueCandidates[i],
+            Layer.SideObjectives => MapRoute.Flat(data.objectivePoints[i].position),
             _ => data.terrainZones[i].bounds.center
         };
 
@@ -186,6 +205,9 @@ namespace TaskForce.Rts.Editor
                     break;
             }
         }
+
+        private Vector3 MarkerPosition(Map01Layout data, int i) => layer == Layer.SideObjectives
+            ? data.objectivePoints[i].position : At(Position(data, i));
 
         private static Vector3 At(Vector2 point) => new(point.x, .1f, point.y);
     }

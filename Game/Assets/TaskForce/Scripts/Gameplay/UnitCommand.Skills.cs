@@ -59,6 +59,9 @@ namespace TaskForce.Rts
                 (point, range) => TryQueuedMove(source.Navigation, point, range, skill?.RequiresContact == true));
         }
 
+        internal bool InteractWithObjective(SurvivalObjectives.Site site) =>
+            AcceptsWorldInput && ActiveEncounter.InteractWithObjective(ActiveSkillUnit, site);
+
         internal event Action<SupplyActionResult> TargetedSupplyChanged;
 
         internal void PickupSupply(SupplyCrate crate, bool append)

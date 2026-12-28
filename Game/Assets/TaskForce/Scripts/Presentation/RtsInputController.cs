@@ -375,6 +375,8 @@ namespace TaskForce.Rts
             }
             if (command.IsMapPreview)
             {
+                var objective = command.ActiveEncounter.PickObjective(cameraController.ViewCamera, position);
+                if (objective != null && command.InteractWithObjective(objective)) return;
                 var crate = command.ActiveEncounter.PickSupply(cameraController.ViewCamera, position);
                 if (crate != null)
                 {

@@ -55,6 +55,9 @@ namespace TaskForce.Rts
         internal int MarksmanshipRank => ClassRank(GrowthSkill.Q);
         internal bool AtNight => encounter?.PlayerCombatAtNight == true;
 
+        internal float SquadObjectivePowerMultiplier => roleStats.HasValue && EligibleForSupport
+            ? encounter.ResearchPowerMultiplier : 1;
+
         internal AttackProfile AttackProfile
         {
             get
@@ -64,7 +67,8 @@ namespace TaskForce.Rts
                 var training = roleStats.HasValue ? MarksmanshipBonuses : default;
                 var aura = ActiveLeaderAura;
                 float instinct = traits?.CombatInstinctBonus(Time.timeAsDouble) ?? 0;
-                float multiplier = 1 + Mathf.Max(ActiveFirepowerBonus, Mathf.Max(aura.BasicDamage, instinct));
+                float multiplier = (1 + Mathf.Max(ActiveFirepowerBonus, Mathf.Max(aura.BasicDamage, instinct))) *
+                    SquadObjectivePowerMultiplier;
                 return !roleStats.HasValue ? attack : new AttackProfile((weapon?.Minimum ?? attack.Minimum) * multiplier,
                     (weapon?.Maximum ?? attack.Maximum) * multiplier,
                     GrowthInvestment.AccuracyAt(AttributeRank(GrowthAttribute.Accuracy), AtNight) + training.Accuracy - AccuracyPenalty +

@@ -59,8 +59,13 @@ namespace TaskForce.Rts
 
         private void Start()
         {
-            if ((!Requested && !AutoMedicineSmokeRequested && !GrowthPresetSmokeRequested && !RosterSmokeRequested && !DifficultySmokeRequested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested && !CombatBalanceSmokeRequested && !WorldTimeSmokeRequested && !WeatherSmokeRequested && !RegionalWeatherSmokeRequested && !MonsterCatalogSmokeRequested && !SurvivalWavesSmokeRequested && !WeatherRadioSmokeRequested && !RoamingSmokeRequested && !EvacuationSmokeRequested && !SettlementSmokeRequested && !StatisticsSmokeRequested && !CheckpointSmokeRequested && !SquadCheckpointSmokeRequested && !WorldCheckpointSmokeRequested && !ResumeSmokeRequested && !SaveSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !SideObjectivesSmokeRequested && !AutoMedicineSmokeRequested && !GrowthPresetSmokeRequested && !RosterSmokeRequested && !DifficultySmokeRequested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested && !CombatBalanceSmokeRequested && !WorldTimeSmokeRequested && !WeatherSmokeRequested && !RegionalWeatherSmokeRequested && !MonsterCatalogSmokeRequested && !SurvivalWavesSmokeRequested && !WeatherRadioSmokeRequested && !RoamingSmokeRequested && !EvacuationSmokeRequested && !SettlementSmokeRequested && !StatisticsSmokeRequested && !CheckpointSmokeRequested && !SquadCheckpointSmokeRequested && !WorldCheckpointSmokeRequested && !ResumeSmokeRequested && !SaveSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
+            if (SideObjectivesSmokeRequested)
+            {
+                StartCoroutine(VerifySideObjectivesPlayer());
+                return;
+            }
             if (AutoMedicineSmokeRequested)
             {
                 StartCoroutine(VerifyAutoMedicinePlayer());

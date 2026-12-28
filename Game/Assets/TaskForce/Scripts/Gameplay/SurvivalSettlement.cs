@@ -17,11 +17,12 @@ namespace TaskForce.Rts
         public int finalWave, waveCreated, waveDefeated, roamingCreated, roamingDefeated;
         public MatchMemberRecord[] members;
         public string detailedStatistics;
+        public string[] completedObjectives;
 
         internal int Extracted => members.Count(member => member.state == EvacuationMemberState.Extracted);
         internal bool Valid => Guid.TryParseExact(runId, "N", out _) && map == MapId && mode == ModeId &&
             endedUtcTicks > 0 && endedUtcTicks <= DateTime.MaxValue.Ticks && elapsedMilliseconds is >= 0 and <= 3300000 &&
-            Enum.IsDefined(typeof(WeatherDifficulty), difficulty) && finalWave is >= 0 and <= 10 &&
+            SurvivalObjectiveRules.ValidCompleted(completedObjectives) && Enum.IsDefined(typeof(WeatherDifficulty), difficulty) && finalWave is >= 0 and <= 10 &&
             waveCreated >= 0 && waveDefeated >= 0 && waveCreated >= waveDefeated &&
             roamingCreated >= 0 && roamingDefeated >= 0 && roamingCreated >= roamingDefeated &&
             members is { Length: > 0 and <= 8 } &&
@@ -63,12 +64,14 @@ namespace TaskForce.Rts
     internal sealed class SurvivalSettlement
     {
         public SurvivalMatchRecord match;
-        public long time, boarding, bonus, earned, before, after;
+        public long time, boarding, bonus, mission, earned, before, after;
+        public bool newResearchAchievement, nextMapUnlocked;
         public int multiplierPercent;
         public string[] newTraits;
         public WeatherDifficulty[] newDifficulties;
 
         internal bool Valid => match?.Valid == true && time >= 0 && boarding >= 0 && bonus >= 0 &&
+            mission == SurvivalObjectiveRules.ExperienceFor(match.completedObjectives) * SurvivalRewards.UnitsPerExperience &&
             earned >= 0 && before >= 0 && after >= before && after - before == earned && after <= SurvivalRewards.WalletLimit &&
             multiplierPercent > 0 && newDifficulties != null && newTraits != null;
     }
@@ -88,10 +91,11 @@ namespace TaskForce.Rts
             long bonus = UnitsPerExperience * (match.outcome == EvacuationOutcome.All ? 100 :
                 match.outcome == EvacuationOutcome.Partial ? 50 : 0);
             int percent = MultiplierPercent[(int)match.difficulty];
-            long earned = (time + boarding + bonus) * percent / 100;
+            long mission = SurvivalObjectiveRules.ExperienceFor(match.completedObjectives) * UnitsPerExperience;
+            long earned = (time + boarding + bonus + mission) * percent / 100;
             return new SurvivalSettlement
             {
-                match = match, time = time, boarding = boarding, bonus = bonus, multiplierPercent = percent,
+                match = match, time = time, boarding = boarding, bonus = bonus, mission = mission, multiplierPercent = percent,
                 before = before, earned = earned, after = before + earned,
                 newTraits = Array.Empty<string>(), newDifficulties = Array.Empty<WeatherDifficulty>()
             };
@@ -112,6 +116,19 @@ namespace TaskForce.Rts
         internal bool HasSettledRun(string runId) => !string.IsNullOrEmpty(runId) && settled.ContainsKey(runId);
         internal SurvivalSettlement MatchFromNewest(int index) => (uint)index < history.Count ? history[history.Count - 1 - index] : null;
 
+        internal bool HasResearchAchievement => history.Any(entry =>
+            entry.match.completedObjectives?.Contains(SurvivalObjectiveRules.Research) == true);
+
+        internal bool NextMapUnlocked => CountObjectives(null) == SurvivalObjectiveRules.RequiredForNextMap;
+
+        private int CountObjectives(string[] additional)
+        {
+            var completed = new HashSet<string>(additional ?? Array.Empty<string>(), StringComparer.Ordinal);
+            foreach (var entry in history)
+                if (entry.match.completedObjectives != null) completed.UnionWith(entry.match.completedObjectives);
+            return completed.Count;
+        }
+
         internal bool DifficultyUnlocked(WeatherDifficulty difficulty)
         {
             if (difficulty is WeatherDifficulty.Easy or WeatherDifficulty.Normal or WeatherDifficulty.Hard) return true;
@@ -128,6 +145,8 @@ namespace TaskForce.Rts
             if (!DifficultyUnlocked(match.difficulty)) return null;
             var result = SurvivalRewards.Calculate(match, BalanceUnits);
             if (result.after > SurvivalRewards.WalletLimit) return null;
+            result.newResearchAchievement = !HasResearchAchievement && match.completedObjectives?.Contains(SurvivalObjectiveRules.Research) == true;
+            result.nextMapUnlocked = !NextMapUnlocked && CountObjectives(match.completedObjectives) == SurvivalObjectiveRules.RequiredForNextMap;
 
             if (match.outcome == EvacuationOutcome.All && match.elapsedMilliseconds >= 3000000 && match.finalWave == 10)
             {

@@ -37,6 +37,74 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SideObjectivesUseWorldContactAndPersistThroughContinue()
+        {
+            var profile = new TraitProfile();
+            string regular = PlayerPrefs.GetString(TraitProfile.SaveKey);
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 8), Is.True);
+            yield return null;
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            var sites = encounter.SideObjectives.Sites;
+            Assert.That(sites.Select(site => site.Id), Is.EquivalentTo(
+                new[] { SurvivalObjectiveRules.Rescue, SurvivalObjectiveRules.Research }));
+            var rescue = sites.Single(site => site.Id == SurvivalObjectiveRules.Rescue);
+            var research = sites.Single(site => site.Id == SurvivalObjectiveRules.Research);
+            Assert.That(command.InteractWithObjective(rescue), Is.False);
+            encounter.Evacuation.Advance(sites.Max(site => site.AvailableAt) - encounter.Evacuation.Elapsed);
+            Assert.That(command.InteractWithObjective(rescue), Is.False, "out of range");
+            Assert.That(Map01Probe.ApproachObjective(command, rescue), Is.True);
+            var camera = Object.FindFirstObjectByType<RtsCameraController>();
+            camera.FocusMapPoint(MapRoute.Flat(rescue.Point));
+            yield return null;
+            Assert.That(encounter.ObjectiveVisible(rescue), Is.True);
+            Vector2 marker = camera.ViewCamera.WorldToScreenPoint(rescue.Point + Vector3.up);
+            Assert.That(encounter.PickObjective(camera.ViewCamera, marker), Is.SameAs(rescue));
+            command.GetComponent<RtsInputController>().IssueWorldMove(marker);
+            Assert.That(rescue.Completed, Is.True);
+            Assert.That(command.InteractWithObjective(rescue), Is.False);
+            Assert.That(research.Completed, Is.False);
+            string run = encounter.RunId;
+
+            Click("Pause Match");
+            Click("Save and End Match Session");
+            GameObject.Find("Match Slot Name").GetComponent<InputField>().text = "Side objectives";
+            Click("Confirm Match Save");
+            yield return null;
+            yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            yield return null;
+            Click("Match Save Browser");
+            Click("Open Manual Saves");
+            Click("Continue Slot 0");
+            yield return null;
+            yield return null;
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter.RunId, Is.EqualTo(run));
+            Assert.That(encounter.SideObjectives.Capture(), Is.EqualTo(new[] { SurvivalObjectiveRules.Rescue }));
+            research = encounter.SideObjectives.Sites.Single(site => site.Id == SurvivalObjectiveRules.Research);
+            Assert.That(Map01Probe.ApproachObjective(command, research), Is.True);
+            yield return null;
+            Click("Side objective 2");
+            Assert.That(research.Completed, Is.True);
+            Assert.That(encounter.ResearchPowerMultiplier, Is.EqualTo(1.10f));
+            Assert.That(Map01Probe.ClearDifficultyProbe(encounter), Is.True);
+            Assert.That(encounter.ResearchPowerMultiplier, Is.EqualTo(1f));
+            Assert.That(profile.ExactExperience, Is.EqualTo(350m));
+            Assert.That(profile.HasResearchAchievement, Is.True);
+            Assert.That(profile.NextMapUnlocked, Is.False);
+            Assert.That(profile.Settle(encounter.CompletedSurvival), Is.SameAs(encounter.Settlement));
+            Assert.That(profile.ExactExperience, Is.EqualTo(350m));
+            Assert.That(PlayerPrefs.GetString(TraitProfile.SaveKey), Is.EqualTo(regular));
+        }
+
+        [UnityTest]
         public IEnumerator EightMemberGrowthPlansRestoreSpentAndHeldStepsWithoutChargingAgain()
         {
             string currentPreset = PlayerPrefs.GetString(SquadGrowthPreset.RosterKey);

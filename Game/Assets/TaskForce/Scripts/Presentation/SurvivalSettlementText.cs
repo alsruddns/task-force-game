@@ -22,12 +22,20 @@ namespace TaskForce.Rts
                 UiText.MinutesSeconds((int)(match.elapsedMilliseconds / 1000)), match.finalWave));
             text.AppendLine(UiText.Get("SettlementDate", date.ToString("yyyy-MM-dd HH:mm"), match.gameVersion));
             text.AppendLine(UiText.Get("SettlementCounts", match.waveCreated, match.waveDefeated, match.roamingCreated, match.roamingDefeated));
+            if (match.completedObjectives is { Length: > 0 })
+            {
+                var objectives = new StringBuilder();
+                foreach (string id in match.completedObjectives) AppendUnlock(objectives, UiText.Get(SurvivalObjectiveRules.Label(id)));
+                text.AppendLine(UiText.Get("ObjectiveResult", objectives.ToString(), SurvivalObjectiveRules.ExperienceFor(match.completedObjectives)));
+            }
             if (settlement == null) return text.Append(UiText.Get("SettlementNotRecorded")).ToString();
 
             text.AppendLine(UiText.Get("SettlementComponents", Xp(settlement.time), Xp(settlement.boarding),
                 Xp(settlement.bonus), settlement.multiplierPercent));
             text.AppendLine(UiText.Get("SettlementAccount", Xp(settlement.earned), Xp(settlement.before), Xp(settlement.after)));
             var unlocks = new StringBuilder();
+            if (settlement.newResearchAchievement) AppendUnlock(unlocks, UiText.Get("ObjectiveResearchAchievement"));
+            if (settlement.nextMapUnlocked) AppendUnlock(unlocks, UiText.Get("ObjectiveNextMap"));
             foreach (var difficulty in settlement.newDifficulties) AppendUnlock(unlocks, UiText.Get("Difficulty" + difficulty));
             foreach (var id in settlement.newTraits)
                 if (CommonTraits.TryParse(id, out var trait) && CommonTraits.Find(trait) is CommonTraitDefinition definition)

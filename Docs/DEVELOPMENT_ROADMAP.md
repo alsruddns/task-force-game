@@ -774,3 +774,16 @@ GDD v0.86 §5·§6.4 · AGENTS v29. 대원 상세 HUD에서 응급치료·감염
 
 ### 이후 Windows 검증 방식
 소유자 지시에 따라 이 작업의 Unity 테스트, 빌드, 실행은 `Start-Process -WindowStyle Hidden`, `-batchmode -nographics`로만 수행했다. 사용자 게임·활성 창에는 접근하지 않았다. 후속 작업도 같은 방식을 따르며, 숨김 실행에서 창이 나타나는 방식은 보류한다.
+
+## TF-CORE-11A Map01 아군 구출 및 연구 자료 회수
+
+GDD v0.86 §1.2·§10.2·§10.3. Map01 생존에서 세계 시각 5~35분 사이에 알파팀 구출과 연구 자료 회수 임무가 각각 한 번 활성화된다. 임무 위치와 시각은 맵 데이터 및 경기 시드에서 정한다. 현재 지정 지점은 산림·검문소와 연구시설의 초기 배치다. 맵 레이아웃 Inspector의 SideObjectives 레이어와 Validate side objectives에서 위치·층·경로를 확인할 수 있다. 기존 고정 물자 배치 검증과 접촉 거리를 재사용한다.
+
+선택한 대원이 같은 층의 도달 가능한 지점에서 표식이나 목표 HUD와 상호작용해 완료한다. 미니맵은 시야에 들어온 표식을 표시한다. 완료 ID를 경기 저장에 보관하고 결과 이력에 반영한다. 구출은 기본 해금 XP +30, 자료 회수는 +40과 연구 회수 업적을 지급한다. 자료 회수 시 생존 대원의 추상 공격력 배율 +10%가 경기 종료까지 적용된다. 계정 XP는 기존 결과 정산에서 난이도 배율을 적용하고, 탈출에 실패해도 완료한 임무는 정산한다. 같은 경기 ID의 중복 정산을 차단한다.
+
+다음 맵 해금은 계정 이력에 세 임무의 완료 ID가 모두 있는지를 평가한다. 세 임무를 한 경기에서 완료한 경우의 +50 XP 규칙도 보상 모델에 포함했다. 이번 범위는 두 임무까지이며, 세 번째 시설 목표와 Map02 콘텐츠 및 임시 합류 대원의 스킬·배치는 후속이다. 두 임무만 완료하면 다음 맵은 잠긴 상태를 유지한다.
+
+- Edit Mode `SurvivalObjectiveTests|SurvivalSettlementTests|MatchCheckpointStoreTests` 17/17. 시작 시각·중복·저장 ID 유효성, 실패 결과의 난이도 배율·정산 1회, 업적 및 누적 해금 조건을 검증했다.
+- Play Mode `Map01PlayerSaveTests.SideObjectivesUseWorldContactAndPersistThroughContinue|Map01SettlementTests|Map01ResumeTests` 8개 통과. 8인 임무 검증은 이어하기에서 수동 저장 탭을 명시하도록 보완해 다시 실행했다. 월드 구출 표식과 HUD 자료 회수, 350 XP, 이어하기 후 완료 보존, 종료 후 공격력 보너스 종료를 확인했다.
+- Windows x64 `Game/Builds/TFCORE11A/TaskForce.exe`. `-batchmode -nographics -tfCore11A -tfFarmSeed 3112`, 1인 확인에는 `-tfObjectiveSolo` 추가. 실제 편성 UI로 1인·8인 출격, 두 임무, 저장 상태에 포함된 완료 ID 및 결과 HUD를 검증했다. 보통 전원 탈출 정산은 1인 280 XP, 8인 350 XP이며 두 실행 모두 종료 코드 0이다. 로그 `Game/Logs/TFCORE11A-Windows-{Solo,Eight}.log`. 임무 시각은 검증 중 전진시켰다. 실제 전체 경기 시간, 화면, 수동 입력은 미검증이다.
+- 빌드와 자동 검증을 모두 숨김 배치 모드로 실행했다. 사용자 게임과 활성 창은 건드리지 않았다.

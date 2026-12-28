@@ -26,6 +26,7 @@ namespace TaskForce.Rts
         public RoamingState roaming;
         public MapEvacuationState evacuation;
         public string statistics;
+        public string[] completedObjectives;
         public bool includesSquad;
         public SquadCheckpoint squad;
         public bool includesWorld;
@@ -54,7 +55,7 @@ namespace TaskForce.Rts
                 surviving < 1 || extracted < 0 || (long)surviving + extracted > 8 ||
                 !Enum.IsDefined(typeof(WeatherDifficulty), difficulty) || weather.options.difficulty != difficulty ||
                 !double.IsFinite(elapsed) || elapsed < 0 || elapsed != evacuation.elapsed ||
-                !WithinRun(weather.elapsed) || !WithinRun(waves.elapsed) || !WithinRun(roaming.elapsed) ||
+                !SurvivalObjectiveRules.ValidCompleted(completedObjectives) || !WithinRun(weather.elapsed) || !WithinRun(waves.elapsed) || !WithinRun(roaming.elapsed) ||
                 !double.IsFinite(world.cycleSeconds) || world.cycleSeconds < 0 ||
                 evacuation.settings?.Valid != true || modifierIds == null || !modifierIds.SequenceEqual(Modifiers(world, weather)) ||
                 !weather.options.IsValid || !weather.hasPlans || weather.plannedSeed != weather.seed ||
@@ -110,6 +111,7 @@ namespace TaskForce.Rts
         internal readonly MapEvacuation Evacuation;
         internal readonly MatchStatisticsSnapshot Statistics;
         internal IReadOnlyList<RestoredSquadMember> Squad { get; set; }
+        internal SurvivalObjectives Objectives { get; set; }
         internal RestoredWorld Entities { get; set; }
 
         internal MatchCheckpointPreview(string id, WorldClock world, WeatherCycle weather, RegionalWeather regional,

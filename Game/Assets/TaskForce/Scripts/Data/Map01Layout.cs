@@ -105,6 +105,15 @@ namespace TaskForce.Rts
         public const float BranchRiverWidth = 90f;
         public const float BridgeWidth = 28f;
         public float ringRoadInset = 80f;
+        [Serializable]
+        public struct ObjectivePoint
+        {
+            public string id, region;
+            public Vector3 position;
+            [Min(1)] public int floor;
+        }
+
+        public ObjectivePoint[] objectivePoints = Array.Empty<ObjectivePoint>();
         public TerrainZone[] terrainZones = Array.Empty<TerrainZone>();
         public FarmPolicy farming = new();
         [Min(1)] public float farmingRegionRadius = 180;

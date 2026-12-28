@@ -157,6 +157,15 @@ MonoBehaviour:
   gate: {x: -1050, y: 0, z: -970}
   timingStart: {x: -1050, y: 0, z: -1200}
   timingEnd: {x: -1050, y: 0, z: -900}
+  objectivePoints:
+  - id: alpha-team-rescue
+    region: forest-checkpoint
+    position: {x: -1010, y: 0, z: 870}
+    floor: 1
+  - id: research-recovery
+    region: research
+    position: {x: 1030, y: 0, z: 1010}
+    floor: 1
   regions:
   - id: forward-base
     center: {x: -1050, y: -1030}
