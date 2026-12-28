@@ -80,7 +80,7 @@ namespace TaskForce.Rts.Tests
         public void SelfAidOnlyOccupiesTheTrainingSlotForApprovedRoles()
         {
             Assert.That(SkillCatalog.Resolve("rifleman", GrowthSkill.Q, true), Is.SameAs(SkillCatalog.SelfAid));
-            Assert.That(SkillCatalog.Resolve("medic", GrowthSkill.W, true), Is.SameAs(ClassSkills.GroupFirstAid));
+            Assert.That(SkillCatalog.Resolve("medic", GrowthSkill.W, true), Is.SameAs(SkillCatalog.Find("group-first-aid")));
             Assert.That(SkillCatalog.Resolve("medic", GrowthSkill.Q, false), Is.SameAs(ClassSkills.FirstAid));
             Assert.That(SkillCatalog.Resolve("unknown", GrowthSkill.Q, true), Is.Null);
         }

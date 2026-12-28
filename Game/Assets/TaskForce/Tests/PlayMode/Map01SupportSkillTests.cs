@@ -48,11 +48,9 @@ namespace TaskForce.Rts.Tests
             Press("Skill W");
             Assert.That(medic.SkillOrders.Result, Is.EqualTo(SkillResult.Locked));
             Train(medic, 4);
-            near.ReceiveFixedAreaDamage(145);
-            Map01ClassSkillTests.Inflict(near, Injury.Bleeding);
-            Map01ClassSkillTests.Inflict(near, Injury.Minor);
-            Map01ClassSkillTests.Inflict(near, Injury.ArmFracture);
-            Map01ClassSkillTests.Inflict(near, Injury.Infection);
+            near.ReceiveDirectHealthDamage(90);
+            foreach (var injury in new[] { Injury.Bleeding, Injury.Minor, Injury.ArmFracture, Injury.Infection })
+                Assert.That(near.TryApplyInjury(injury, Time.timeAsDouble), Is.True, injury.ToString());
             far.ReceiveDirectHealthDamage(90);
             extracted.ReceiveDirectHealthDamage(90);
             double hp = near.CurrentHealth, distantHp = far.CurrentHealth, extractedHp = extracted.CurrentHealth;
@@ -67,7 +65,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(near.HasInjury(Injury.ArmFracture), Is.True);
             Assert.That(near.HasInjury(Injury.Infection), Is.True);
             Assert.That(caster.Energy, Is.EqualTo(mp - 60));
-            Assert.That(medic.SkillOrders.Read(ClassSkills.GroupFirstAid, Time.timeAsDouble).Seconds, Is.EqualTo(90).Within(.01));
+            Assert.That(medic.SkillOrders.Read(SkillCatalog.Find("group-first-aid"), Time.timeAsDouble).Seconds, Is.EqualTo(90).Within(.01));
             Assert.That(command.AuxiliarySkills, Is.True);
             Assert.That(command.ActiveDefinition(GrowthSkill.Q), Is.SameAs(SkillCatalog.SelfAid));
         }

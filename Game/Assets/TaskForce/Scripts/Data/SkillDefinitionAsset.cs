@@ -6,7 +6,7 @@ namespace TaskForce.Rts
     [CreateAssetMenu(menuName = "Task Force/Skills/Definition")]
     public sealed class SkillDefinitionAsset : ScriptableObject
     {
-        private enum Effect { Unspecified, SelfAid, Marksmanship }
+        private enum Effect { Unspecified, SelfAid, Marksmanship, GroupFirstAid }
 
         [Serializable]
         internal struct Rank
@@ -16,10 +16,11 @@ namespace TaskForce.Rts
             public int charges;
             public float preparation;
             public int healing;
+            public float areaRadius;
             public int accuracyPoints, criticalChancePoints, criticalDamagePoints;
 
             internal SkillRankData ToRuntime() =>
-                new(energy, cooldown, charges: charges, preparation: preparation, healing: healing,
+                new(energy, cooldown, charges: charges, preparation: preparation, healing: healing, areaRadius: areaRadius,
                     accuracyBonus: accuracyPoints / 100d, criticalChanceBonus: criticalChancePoints / 100d,
                     criticalDamageBonus: criticalDamagePoints / 100d);
         }
@@ -46,6 +47,10 @@ namespace TaskForce.Rts
                     (actor, _, _) => actor.NeedsSkillTreatment(InjuryTreatment.SelfAid), labelKey: labelKey, icon: icon),
                 Effect.Marksmanship => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
                     SkillTargetKind.Self, data, null, passive: true, labelKey: labelKey, icon: icon, marksmanship: true),
+                Effect.GroupFirstAid => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
+                    SkillTargetKind.Self, data,
+                    (actor, _, rank) => actor.ApplyGroupAid(rank.AreaRadius, rank.Healing),
+                    (actor, _, rank) => actor.HasGroupAidTarget(rank.AreaRadius), labelKey: labelKey, icon: icon),
                 _ => throw new InvalidOperationException($"Skill asset '{name}' has no supported effect.")
             };
         }

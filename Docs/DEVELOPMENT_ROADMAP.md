@@ -1136,3 +1136,11 @@ QA 빌드의 제품 이름은 **Task Force Game QA**다. Windows에서 일반 �
 - Radeon RX 570 D3D11 숨김 배치에서 한·영, 960×720/FHD/QHD, UI 배율 80/90/100/110/120%의 30조합을 실제 RenderTexture에 그렸다. 메뉴·안내·초기화 버튼의 화면 경계, 메뉴와 안내의 간격, 메뉴 및 초기화 버튼의 UI 레이캐스트 대상을 확인했다. 기존 캡처 18장도 함께 재생성했다. 로컬 저장 경로는 `Game/Logs/TFCORE18E/after`. [960×720 영어 수정 전](../Game/Logs/TFCORE18D/after/en-roster-inventory-960x720.png) · [영어 100% 수정 후](../Game/Logs/TFCORE18E/after/en-camera-menu-100-960x720.png) · [한국어 120% 수정 후](../Game/Logs/TFCORE18E/after/ko-camera-menu-120-960x720.png)
 - Play Mode `Map01DisplayOptionsTests|Map01CameraSceneTests` 2/2, GPU Play Mode `Map01UiRenderTests` 1/1. 카메라 안내 숨기기·복원, 메뉴 표시, 일시정지 및 월드 이동 입력 차단을 확인했다. 18C 렌더 명령과 같은 플래그를 사용하고 새 로그·캡처 폴더를 지정한다. 관련 로그는 `Game/Logs/TFCORE18E-{PlayMode,Render,Build,Windows}.log`.
 - Windows x64 [별도 내부 QA 후보](../Game/Builds/TFCORE18E/TaskForce.exe)는 `TaskForce.Rts.Editor.Map01SceneAuthoring.BuildCameraHelpLayoutWindows`로 빌드했다. `-batchmode -nographics -noaudio -tfFarmSeed 3112 -tfCore11B`로 8인 출격, 표시 옵션, 메뉴 입력 차단 및 목록 복귀를 확인했다. 수동 QA는 18E에서 출격 후 우상단 메뉴의 표시 설정에서 카메라 안내와 UI 배율을 바꿔 확인한다. 18E는 별도 로컬 프로필을 사용하고 18A·18D 빌드는 보존했다. 실제 창 조작, GPU 시간 및 FPS는 미검증이다.
+
+
+## TF-CORE-19A 집단 응급처치 스킬 정의 분리
+
+- 04L의 자가 응급치료는 이미 독립 자산이었다. 이번에는 집단 응급처치만 `Game/Assets/TaskForce/Resources/Skills/GroupFirstAid.asset`으로 옮겼다. 자산은 효과 유형과 랭크 수치를, `RoleSkillLoadouts.asset`은 병과별 슬롯과 해금 단계를 가진다. 기존 의무장교 B→W, 군사훈련 4단계, 반경 30m, 기본 회복 40, MP 60, 재사용 대기시간 90초와 기존 치료숙련·부상 처리 규칙을 유지한다.
+- 테스트 전용 레지스트리에서 같은 asset을 정찰병 B→E, 군사훈련 2단계 슬롯으로 참조하고 기존 의무장교 배정과 동일한 효과를 사용함을 확인했다. 실제 정찰병 슬롯은 기존 그대로다. 대원별 충전·쿨다운·예약은 `UnitSkillOrders`가 관리한다. 다른 코드 기반 지원 정의는 개별 재사용 요구가 생길 때 같은 방식으로 옮길 수 있다.
+- 숨김 Windows Unity 배치에서 Edit Mode 2/2 (`GroupFirstAidAssetCanUseAnotherRoleSlotWithoutChangingProductionBindings`, `SelfAidOnlyOccupiesTheTrainingSlotForApprovedRoles`), Play Mode 3건 통과. `SharedSelfAidUsesEachUsersRankChargeCooldownAndQueue`는 최초 실행에서 통과했고 `GroupAidHealsAtThirtyMetersAndClearsOnlyTheTwoApprovedInjuries`와 `GroupFirstAidKeepsItsStableIdAndRechargeAfterContinue`는 시나리오 준비를 바로잡은 뒤 재검증했다. Map01의 일시정지→저장 후 종료→이어하기에서 기존 `group-first-aid` ID, 충전 0/1, 남은 쿨다운, MP를 확인했다. 로그 및 XML은 `Game/Logs/TFCORE19A-{EditMode,PlayMode,PlayMode-Verified}.{log,xml}`.
+- 저장 파일 버전은 기존 그대로다. 저장 호환 검증은 기존 직렬화 형식과 ID를 사용하는 격리 테스트 슬롯으로 진행했다. 이전 빌드의 사용자 저장 파일이나 수동 플레이는 검증에 사용하지 않았다. 별도 Windows 플레이어 빌드는 만들지 않았다.

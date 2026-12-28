@@ -345,6 +345,64 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator GroupFirstAidKeepsItsStableIdAndRechargeAfterContinue()
+        {
+            const string id = "group-first-aid";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = "First aid checkpoint";
+            Click("Add Medic (2 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            yield return null;
+            yield return null;
+
+            var medic = command.SquadMembers.Single();
+            var actor = medic.GetComponent<Combatant>();
+            medic.Progression.AwardExperience(450);
+            for (int rank = 0; rank < 4; rank++)
+                Assert.That(medic.Progression.InvestSkill(GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+            actor.ReceiveDirectHealthDamage(90);
+            command.GetComponent<UnitSelection>().SelectSingle(medic, false);
+            yield return null;
+            var input = command.GetComponent<RtsInputController>();
+            input.ToggleSkillPanel();
+            input.PressSkill(GrowthSkill.W, append: false);
+            Assert.That(medic.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
+            double energy = actor.Energy;
+            Click("Pause Match");
+            Click("Save and End Match Session");
+            Click("Confirm Match Save");
+            yield return null;
+            yield return null;
+
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            yield return null;
+            Assert.That(command.PlayerSaves.List(MatchSaveType.Manual, out var slots), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(command.PlayerSaves.Read(MatchSaveType.Manual, slots.Single().Id, false, profile, out var state),
+                Is.EqualTo(CheckpointStatus.Ok));
+            var saved = state.squad.members.Single().skills.Single(row => row.id == id);
+            Assert.That((saved.count, saved.maximum), Is.EqualTo((0, 1)));
+            Assert.That(saved.remaining, Is.EqualTo(90).Within(.05));
+            Click("Match Save Browser");
+            Click("Continue Slot 0");
+
+            var restored = command.SquadMembers.Single();
+            var definition = SkillCatalog.Assigned("medic", id);
+            var cooldown = restored.SkillOrders.Read(definition, Time.timeAsDouble);
+            Assert.That(cooldown.Status, Is.EqualTo(SkillResult.Cooldown));
+            Assert.That(cooldown.Seconds, Is.EqualTo(saved.remaining).Within(.05));
+            Assert.That(restored.GetComponent<Combatant>().Energy, Is.EqualTo(energy).Within(.01));
+        }
+
+        [UnityTest]
         public IEnumerator CorruptRecoveryOffersBackupAndDeletingConfirmedSlotKeepsOtherSlots()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

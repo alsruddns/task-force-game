@@ -112,11 +112,6 @@ namespace TaskForce.Rts
             }, null, (actor, target, rank) => actor.CanStartReconLeap(target.Point, rank.Range), labelKey: "SkillReconLeap",
             tryCommit: (actor, target, rank) => actor.TryReconLeap(target.Point, rank.Range));
 
-        internal static readonly SkillDefinition GroupFirstAid = new("group-first-aid", GrowthSkill.Training, 4,
-            SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(60, 90, healing: 40, areaRadius: 30) },
-            (actor, _, rank) => actor.ApplyGroupAid(rank.AreaRadius, rank.Healing),
-            (actor, _, rank) => actor.HasGroupAidTarget(rank.AreaRadius), labelKey: "SkillGroupAid");
-
         internal static readonly SkillDefinition RadioNetwork = new("radio-network", GrowthSkill.W, 1,
             SkillDelivery.Instant, SkillTargetKind.Self, new SkillRankData[]
             {

@@ -54,6 +54,29 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void GroupFirstAidAssetCanUseAnotherRoleSlotWithoutChangingProductionBindings()
+        {
+            const string id = "group-first-aid";
+            var asset = Resources.Load<SkillDefinitionAsset>("Skills/GroupFirstAid");
+            Assert.That(asset, Is.Not.Null);
+            var definition = asset.Build();
+            var registry = new SkillRegistry(Array.Empty<SkillDefinition>(), new[] { definition }, CreateRoles(
+                (1, Binding(id, GrowthSkill.W, 4)), (2, Binding(id, GrowthSkill.E, 2))));
+            var medic = registry.Resolve("medic", GrowthSkill.W, true);
+            var scout = registry.Resolve("scout", GrowthSkill.E, true);
+            Assert.That(medic, Is.SameAs(definition));
+            Assert.That(scout.Id, Is.EqualTo(id));
+            Assert.That(scout.Apply, Is.SameAs(medic.Apply));
+            Assert.That(scout.HasBenefit, Is.SameAs(medic.HasBenefit));
+            Assert.That((medic.RequiredRank, scout.RequiredRank), Is.EqualTo((4, 2)));
+            Assert.That(scout.TryGetRank(2, out var rank), Is.True);
+            Assert.That((rank.Energy, rank.Cooldown, rank.Charges, rank.Healing, rank.AreaRadius),
+                Is.EqualTo((60, 90d, 1, 40, 30f)));
+            Assert.That(SkillCatalog.Assigned("medic", id), Is.SameAs(SkillCatalog.Resolve("medic", GrowthSkill.W, true)));
+            Assert.That(SkillCatalog.Assigned("scout", id), Is.Null);
+        }
+
+        [Test]
         public void RejectsMissingAndDuplicateDefinitionsRolesAndSlots()
         {
             var definition = SkillCatalog.SelfAid;
