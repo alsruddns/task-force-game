@@ -1228,3 +1228,8 @@ QA 빌드의 제품 이름은 **Task Force Game QA**다. Windows에서 일반 �
 빌드 진입점은 `TaskForce.Rts.Editor.Map01SceneAuthoring.BuildRealTimeTimerDiagnosticWindows`. 새 절대 경로를 사용해 `-batchmode -nographics -noaudio -job-worker-count 2 -tfCore20DOutput <새 경로> -logFile <로그 파일>`로 실행한다. 예행은 `-tfCore20DPreflight`를 추가한다. 진단 출력 폴더에 `stop.request`를 만들면 부분 스냅샷과 로그를 보존하고 중단한다. 진단 빌드는 별도 제품명과 빈 씬을 사용하며 일반 사용자 저장이나 계정에는 연결되지 않는다.
 
 이번 검증은 장시간 타이머 스냅샷과 종료 신호에 한정된다. NPC 없이 실행했고 실제 경기 저장 전체, 프로세스 재시작 뒤 복원, 실플레이 탑승·탈출 및 계정 XP 정산은 검증하지 않았다. 그래픽 작업이 병행돼 CPU/GPU/FPS 비교는 수행하지 않았다.
+
+## TF-CORE-21A 보급품 화면 표식 투영 비용 개선
+
+- 보급품 2,500개를 경로별 600회 비교한 숨김 EditMode에서 투영·화면 경계 계산 p95 0.9319 → 0.4588ms, p99 1.8335 → 0.8583ms. 기존과 같은 1,514개가 화면 경계 검사를 통과했다.
+- EditMode 4개, Map01Floors 우클릭 습득 PlayMode 1개 통과. GPU/FPS 및 실제 50분 경기 프레임은 미측정. 측정 조건과 로그는 [PERFORMANCE.md](PERFORMANCE.md)의 TF-CORE-21A 참조.

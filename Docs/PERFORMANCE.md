@@ -167,3 +167,28 @@ Null 장치 대조 실행에서도 같은 수의 활성 캡슐과 단계당 Edit
 ```
 
 실행 폴더의 `stop.request`, Unity 할당 메모리 4 GiB 초과, 단계 12초와 실행 75초를 중단 조건으로 검사한다. Unity가 멈추는 경우 실행 도구가 자체 배치 프로세스만 중단하도록 외부 시간 제한을 함께 사용한다. 로컬 원본은 `Game/Logs/TFCORE16C/{fhd-d3d11,qhd-d3d11,fhd-null}/crowd-*/{summary.json,trace.csv}`. 세 프로세스 모두 종료 코드 0.
+
+## 9. TF-CORE-21A 보급품 화면 표식 투영
+
+Map01의 직교 카메라에서 HUD가 보급품 표식마다 호출하던 Unity 화면 좌표 변환을 그리기 패스당 한 번 읽은 카메라 행렬과 뷰포트로 계산한다. 원근 또는 스테레오 카메라, 화면과 카메라 깊이의 경계에 가까운 지점, 우클릭 적중 판정에는 기존 Unity 변환을 사용한다. 층별 표시와 시야 판정 및 습득 조건은 기존 호출을 그대로 사용한다.
+
+Windows 11 / Unity 6000.3.31f1의 숨김 BelowNormal EditMode에서 시드 3112, 보급품 데이터 2,500개, 960×720 계산 영역으로 측정했다. 경로마다 40회 예열한 뒤, 같은 프로세스에서 실행 순서를 교대로 바꿔 각 600회 측정했다. 양쪽 모두 화면 경계 검사까지 1,514개를 통과했다. 아래 수치는 한 패스의 투영·화면 경계 검사에 걸린 CPU 경과 시간이다.
+
+| 경로 | p95 (ms) | p99 (ms) | 600회 스레드 할당 | Gen0 수집 |
+|---|---:|---:|---:|---:|
+| Unity 직접 변환 | 0.9319 | 1.8335 | 0 B | 0 |
+| 패스별 카메라 상태 재사용 | 0.4588 | 0.8583 | 0 B | 0 |
+
+공유 Mono 힙 사용량은 비교 전체의 시작 609,087,488 B, 종료 615,387,136 B였다. 같은 Editor 프로세스 값이므로 경로별 메모리 차이로 귀속할 수 없다. 표식 데이터는 렌더러 2,500개를 생성하지 않는다. 표식 드로잉과 시야 콜백 비용, 실제 50분 경기 프레임 시간은 이번 측정 범위 밖이다. Null Graphics 실행으로 GPU 시간 및 FPS는 N/A다.
+
+숨김 Unity Editor에서 아래 인수와 별도 결과 파일을 사용한다. EditMode 4개는 카메라 각도 50° 및 90°, 원근 폴백, 화면 가장자리·카메라 뒤·빈 상자·보급품 위치 오프셋 및 2,500개 표식을 확인한다.
+
+```text
+-batchmode -nographics -noaudio -job-worker-count 2 -projectPath <Game의 절대 경로>
+-runTests -testPlatform EditMode -testFilter SupplyMarkerProjectionTests -tfMeasureSupplyMarkers
+-testResults <XML 경로> -logFile <로그 경로>
+```
+
+측정 원본은 `Game/Logs/TFCORE21A-EditMode-Final.xml`의 `MeasureSupplyMarkerProjection` 결과와 같은 이름의 `.log`에 있다.
+
+PlayMode의 `ActualRightClickAndEscapeWorkOnlyForActiveMember` 1개를 숨김 배치에서 통과했다. Map01Floors 편성 메뉴를 거쳐 가상 입력으로 활성 대원의 접근·Esc 취소·재시도·습득을 확인했다. 결과는 `Game/Logs/TFCORE21A-PlayMode.xml` 및 같은 이름의 `.log`에 있다. 수동 화면 및 별도 Windows 플레이어 빌드는 이번에 확인하지 않았다.

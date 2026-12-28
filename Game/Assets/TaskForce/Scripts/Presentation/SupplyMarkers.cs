@@ -11,17 +11,19 @@ namespace TaskForce.Rts
         internal static void Draw(Camera camera, IReadOnlyList<SupplyCrate> crates,
             Func<SupplyCrate, SupplyMarkerVisibility> visibility)
         {
+            int screenHeight = Screen.height;
+            var projection = new DrawProjection(camera, Screen.width, screenHeight);
             Color previous = GUI.color;
             foreach (var crate in crates)
             {
-                if (!TryProject(camera, crate, out Vector2 point)) continue;
+                if (!projection.TryProject(crate, out Vector2 point)) continue;
                 SupplyMarkerVisibility kind = visibility(crate);
                 if (kind == SupplyMarkerVisibility.Hidden) continue;
 
                 bool radarOnly = kind == SupplyMarkerVisibility.Radar;
                 GUI.color = radarOnly ? new Color(.35f, .85f, 1f) :
                     crate.IsEmpty ? Color.gray : new Color(1f, .71f, .26f);
-                float y = Screen.height - point.y;
+                float y = screenHeight - point.y;
                 GUI.DrawTexture(Icon(new Vector2(point.x, y)), Texture2D.whiteTexture);
                 UiText.DrawMarker(Label(new Vector2(point.x, y)),
                     radarOnly ? "RadarItemMarker" : crate.IsEmpty ? "EmptyCrate" : crate.Equipment?.LabelKey ??
@@ -67,6 +69,11 @@ namespace TaskForce.Rts
         private static bool TryProject(Camera camera, SupplyCrate crate, out Vector2 point)
         {
             Vector3 screen = camera.WorldToScreenPoint(crate.Position + Vector3.up * .5f);
+            return TryVisiblePoint(crate, screen, Screen.width, Screen.height, out point);
+        }
+
+        private static bool TryVisiblePoint(SupplyCrate crate, Vector3 screen, int width, int height, out Vector2 point)
+        {
             point = screen;
             if (crate.Source == SupplySource.RadioSupport)
             {
@@ -78,8 +85,47 @@ namespace TaskForce.Rts
                     _ => 0
                 };
             }
-            return screen.z > 0 && screen.x >= 0 && screen.x <= Screen.width &&
-                screen.y >= 0 && screen.y <= Screen.height;
+            return screen.z > 0 && screen.x >= 0 && screen.x <= width && screen.y >= 0 && screen.y <= height;
+        }
+
+        internal readonly struct DrawProjection
+        {
+            private readonly Camera camera;
+            private readonly int width, height;
+            private readonly bool orthographic;
+            private readonly Rect viewport;
+            private readonly Matrix4x4 worldToClip;
+            private readonly Vector4 depth;
+
+            internal DrawProjection(Camera camera, int width, int height)
+            {
+                this.camera = camera;
+                this.width = width;
+                this.height = height;
+                orthographic = camera.orthographic && !camera.stereoEnabled;
+                viewport = camera.pixelRect;
+                var worldToCamera = camera.worldToCameraMatrix;
+                worldToClip = camera.projectionMatrix * worldToCamera;
+                depth = -worldToCamera.GetRow(2);
+            }
+
+            internal bool TryProject(SupplyCrate crate, out Vector2 point)
+            {
+                // Read the camera state once per draw pass instead of crossing into Unity for every marker.
+                Vector3 position = crate.Position + Vector3.up * .5f;
+                if (!orthographic) return TryVisiblePoint(crate, camera.WorldToScreenPoint(position), width, height, out point);
+                var clip = worldToClip.MultiplyPoint3x4(position);
+                var screen = new Vector3(viewport.x + (clip.x + 1) * .5f * viewport.width,
+                    viewport.y + (clip.y + 1) * .5f * viewport.height,
+                    Vector4.Dot(depth, new Vector4(position.x, position.y, position.z, 1)));
+                // Match Unity's boundary decision in the narrow region where float rounding can change it.
+                const float pixelMargin = .02f;
+                if (Mathf.Abs(screen.x) <= pixelMargin || Mathf.Abs(screen.x - width) <= pixelMargin ||
+                    Mathf.Abs(screen.y) <= pixelMargin || Mathf.Abs(screen.y - height) <= pixelMargin ||
+                    Mathf.Abs(screen.z) <= .002f)
+                    screen = camera.WorldToScreenPoint(position);
+                return TryVisiblePoint(crate, screen, width, height, out point);
+            }
         }
 
         private static Rect Icon(Vector2 point) => new(point.x - 5, point.y - 5, 10, 10);
