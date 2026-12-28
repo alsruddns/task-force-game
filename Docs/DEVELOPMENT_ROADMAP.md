@@ -1030,3 +1030,13 @@ Map01의 기존 방향 조명 `Sun`을 환경 조명 밝기에 연결했다. 설
 - Windows 11, Unity 6000.3.31f1 배치, `-batchmode -nographics -noaudio`, 숨김·BelowNormal, 테스트별 임시 슬롯. 단일 표본의 최초 쓰기 85ms, 복구 쓰기 175ms, 새 원본 읽기 92ms. 별도 ART31 작업과의 CPU·디스크 경합은 계측하지 않아 성능 비교 기준으로 사용하지 않는다. 실제 전원 차단, 50분 경기 재실행과 수동 화면 검수는 미실시.
 - Edit Mode 8/8. `MatchCheckpointStoreTests|PartialAndFailedRewardsCarryFractionsThroughReloadAndPurchases`. 타 런·다른 백업 시각·호환 불가 원본 거부 및 프로필 재로드 후 동일 런 중복 정산 방지를 확인했다.
 - Edit/Play 로그 `Game/Logs/TFCORE16D-{EditMode,PlayMode}.{log,xml}`. 변경 전 실패는 `Game/Logs/TFCORE16D-PlayMode-Before.xml`.
+
+
+## TF-CORE-17A Map01 지형 구역 경계 편집
+
+기존 Map01 Layout Inspector의 **Scene overlay → Terrain**에서 Scene 표식이나 **Terrain zone** 목록으로 구역 하나를 선택한다. ID와 층을 확인하고 **Minimum X / Z (m)** 및 **Maximum X / Z (m)**로 경계를 편집한다. Inspector에 새 면적이 표시되며, Map01 Scene 뷰에는 현재 경계와 유효한 초안 경계가 함께 표시된다. **Snap draft to 5 m grid**로 두 꼭짓점을 격자에 맞추고, **Reset bounds draft**로 현재 에셋에서 초안을 다시 불러온다.
+
+**Apply terrain bounds**가 기존 레이아웃 검사를 통과하면 선택한 지형 구역의 사각형만 에셋에 반영한다. 범위 밖, 역전, 면적 0, 잘못된 좌표 또는 선택 이후 변경된 구역은 거부한다. 적용은 Unity Undo/Redo 한 단계이며 디스크 저장은 기존 **Save base layout**을 사용한다. 실제 이동 가능 여부는 기존 NavMesh Bake/Audit에서 별도로 확인한다.
+
+- 숨김 Windows Unity Edit Mode `Map01TerrainBoundsDraftTests|Map01PlacementAuthoringTests` 10/10. 테스트용 복제본에서 격자·면적·경계 거부·오래된 초안·선택 구역만 적용·Undo/Redo를 확인했다. 기존 고정 아이템·임무 표식 검사 및 저장/재로딩 회귀도 통과했다.
+- 실제 Inspector 클릭과 Scene 뷰 표시는 수동 미검증이다. Map01 원본 씬·레이아웃 에셋과 저장 형식은 변경되지 않았다. 테스트 로그 `Game/Logs/TFCORE17A-EditMode-Verified.{log,xml}`.

@@ -16,7 +16,15 @@ namespace TaskForce.Rts.Editor
         private const float WindowToArrival = 300;
         private const float WindowToClose = 600;
 
-        internal static List<string> CheckLayout(Map01Layout data)
+        internal static string TerrainBoundsIssue(Rect zone, Rect map)
+        {
+            if (!(zone.width > 0 && zone.height > 0)) return "Terrain bounds must have positive width and depth.";
+            if (!(zone.xMin >= map.xMin && zone.yMin >= map.yMin && zone.xMax <= map.xMax && zone.yMax <= map.yMax))
+                return "Terrain bounds are outside the map.";
+            return null;
+        }
+
+        internal static List<string> CheckLayout(Map01Layout data, int editedTerrain = -1, Rect proposedTerrain = default)
         {
             var errors = new List<string>();
             if (data == null)
@@ -62,13 +70,13 @@ namespace TaskForce.Rts.Editor
                 CheckPoint(bridge.id + " end", bridge.to);
                 if (bridge.from == bridge.to) errors.Add($"{bridge.id} {bridge.from}: crossing has zero length.");
             }
-            foreach (var zone in data.terrainZones)
+            for (int index = 0; index < data.terrainZones.Length; index++)
             {
-                CheckName(zone.id, zone.bounds.center);
-                CheckPoint(zone.id + " minimum", zone.bounds.min);
-                CheckPoint(zone.id + " maximum", zone.bounds.max);
-                if (zone.floor < 1 || zone.bounds.width <= 0 || zone.bounds.height <= 0)
-                    errors.Add($"{zone.id} {zone.bounds.center}: positive bounds and floor required.");
+                var zone = data.terrainZones[index];
+                var bounds = index == editedTerrain ? proposedTerrain : zone.bounds;
+                CheckName(zone.id, bounds.center);
+                if (TerrainBoundsIssue(bounds, data.Bounds) is { } issue) errors.Add($"{zone.id} {bounds.center}: {issue}");
+                if (zone.floor < 1) errors.Add($"{zone.id} {bounds.center}: positive floor required.");
             }
             for (int i = 0; i < data.wavePoints.Length; i++) Candidate(Map01Layout.WaveId(i), data.wavePoints[i]);
             for (int i = 0; i < data.rescueCandidates.Length; i++) Candidate(Map01Layout.RescueId(i), data.rescueCandidates[i]);

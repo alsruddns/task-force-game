@@ -13,6 +13,7 @@ namespace TaskForce.Rts.Editor
         private int selected = -1;
         private List<string> issues;
         private Map01PlacementDraft draft;
+        private Map01TerrainBoundsDraft terrainDraft;
         private List<Map01PlacementIssue> placementIssues;
 
         public override void OnInspectorGUI()
@@ -23,6 +24,7 @@ namespace TaskForce.Rts.Editor
             {
                 layer = chosen;
                 selected = -1;
+                terrainDraft = null;
                 SceneView.RepaintAll();
             }
 
@@ -57,7 +59,8 @@ namespace TaskForce.Rts.Editor
             EditorGUILayout.HelpBox("Select a marker in Scene view, then drag it or edit its Inspector fields. " +
                 "Bake after navigation changes. Sight and placement flags are editor metadata.", MessageType.Info);
 
-            if (layer is Layer.FixedSupplies or Layer.SideObjectives) DrawPlacementDraft(data);
+            if (layer == Layer.Terrain) DrawTerrainBounds(data);
+            if (DraftLayer) DrawPlacementDraft(data);
             EditorGUI.BeginChangeCheck();
             serializedObject.Update();
             DrawPropertiesExcluding(serializedObject, "m_Script", "objectivePoints");
@@ -68,6 +71,66 @@ namespace TaskForce.Rts.Editor
                 placementIssues = null;
                 SceneView.RepaintAll();
             }
+        }
+
+        private void DrawTerrainBounds(Map01Layout data)
+        {
+            if (selected >= data.terrainZones.Length)
+            {
+                selected = -1;
+                terrainDraft = null;
+            }
+            var labels = new string[data.terrainZones.Length + 1];
+            labels[0] = "Select a terrain zone";
+            for (int index = 0; index < data.terrainZones.Length; index++) labels[index + 1] = Label(data, index);
+
+            int picked = EditorGUILayout.Popup("Terrain zone", selected + 1, labels) - 1;
+            if (picked != selected)
+            {
+                selected = picked;
+                terrainDraft = null;
+                SceneView.RepaintAll();
+            }
+            if (selected < 0 || selected >= data.terrainZones.Length) return;
+            if (terrainDraft?.Index != selected || (!terrainDraft.HasChanges && !terrainDraft.Matches(data)))
+                terrainDraft = new Map01TerrainBoundsDraft(data, selected);
+
+            EditorGUILayout.LabelField("Zone ID", data.terrainZones[selected].id);
+            EditorGUI.BeginChangeCheck();
+            terrainDraft.Minimum = EditorGUILayout.Vector2Field("Minimum X / Z (m)", terrainDraft.Minimum);
+            terrainDraft.Maximum = EditorGUILayout.Vector2Field("Maximum X / Z (m)", terrainDraft.Maximum);
+            if (EditorGUI.EndChangeCheck()) SceneView.RepaintAll();
+
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button("Snap draft to 5 m grid"))
+                {
+                    terrainDraft.SnapToGrid();
+                    SceneView.RepaintAll();
+                }
+                if (GUILayout.Button("Reset bounds draft"))
+                {
+                    terrainDraft = new Map01TerrainBoundsDraft(data, selected);
+                    SceneView.RepaintAll();
+                }
+            }
+
+            var proposed = terrainDraft.Proposed;
+            string issue = terrainDraft.Issue(data);
+            if (issue != null) EditorGUILayout.HelpBox(issue, MessageType.Warning);
+            else EditorGUILayout.LabelField("Draft area", $"{proposed.width:0.##} × {proposed.height:0.##} m · {proposed.width * proposed.height:0.##} m²");
+
+            using (new EditorGUI.DisabledScope(issue != null || !terrainDraft.HasChanges))
+                if (GUILayout.Button("Apply terrain bounds"))
+                {
+                    if (terrainDraft.Apply(data, out issues))
+                    {
+                        terrainDraft = new Map01TerrainBoundsDraft(data, selected);
+                        issues = null;
+                        SceneView.RepaintAll();
+                    }
+                    Repaint();
+                }
         }
 
         private bool DraftLayer => layer is Layer.FixedSupplies or Layer.SideObjectives;
@@ -179,12 +242,13 @@ namespace TaskForce.Rts.Editor
                 if (layer == Layer.Terrain)
                 {
                     var zone = data.terrainZones[i];
-                    Handles.color = zone.walkable ? Color.green : Color.red;
+                    Handles.color = selected == i ? Color.yellow : zone.walkable ? Color.green : Color.red;
                     Handles.DrawWireCube(p, new Vector3(zone.bounds.width, 0, zone.bounds.height));
                 }
                 float handleSize = HandleUtility.GetHandleSize(p) * .12f;
                 if (Handles.Button(p, Quaternion.identity, handleSize, handleSize, Handles.DotHandleCap))
                 {
+                    if (selected != i) terrainDraft = null;
                     selected = i;
                     Repaint();
                 }
@@ -193,6 +257,17 @@ namespace TaskForce.Rts.Editor
             }
 
             if (selected < 0 || layer == Layer.Sectors) return;
+            if (layer == Layer.Terrain && terrainDraft?.Index == selected && terrainDraft.HasChanges)
+            {
+                if (terrainDraft.Issue(data) == null)
+                {
+                    var proposed = terrainDraft.Proposed;
+                    Handles.color = Color.cyan;
+                    Handles.DrawWireCube(At(proposed.center) + Vector3.up * .05f, new Vector3(proposed.width, 0, proposed.height));
+                    Handles.Label(At(proposed.center) + Vector3.up * 4, "Terrain bounds draft");
+                }
+                return;
+            }
             Vector3 previous = MarkerPosition(data, selected);
             EditorGUI.BeginChangeCheck();
             Vector3 moved = Handles.PositionHandle(previous, Quaternion.identity);
