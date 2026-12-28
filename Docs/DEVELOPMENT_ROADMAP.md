@@ -196,3 +196,16 @@ AGENTS v17과 GDD v0.55 §§6.1, 6.3, 6.4를 적용했다. Map01의 TF-CORE-01A 
 `Map01FloorAuthoring.BuildInvestmentWindows`로 별도 Windows x64 빌드 `Game/Builds/TFCORE01B/TaskForce.exe`를 생성했다. 직접 확인하려면 실행 후 **Use default squad → 대원 한 명 선택 → Details → Growth**로 이동한다. AP 탭에서 체력에 투자하면 소총수 최대 HP가 300에서 325로 바뀐다. SP 탭에서 Q는 1단계가 되고 R은 레벨 6까지 비활성 상태다.
 
 실행 파일에 `-tfCore01B -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -logFile CORE01B-Windows.log`를 전달하면 `Map01Probe.cs`가 기본 분대 출격과 HUD 버튼 투자 경로를 자동 검사한다. 종료 코드 0 및 `TFCORE01B: HP=325; Q rank=1; AP=0; SP=0; pass=True.`를 확인했다. Windows 세션이 잠겨 있어 직접 클릭, 실제 화면 배치·한글 글립 및 렌더 성능은 미검증이다. 변경은 로컬 `develop` 작업 트리에 기록했다.
+
+## TF-CORE-01C 대원별 자동 성장 프리셋
+
+AGENTS v18 및 GDD v0.55 §§3, 6.3, 6.4, 10.4 기반. 기존 Map01의 대원별 경기 XP·SP/AP 지급과 수동 투자 검증을 재사용한다.
+
+- 편성에서 대원별 **Plan**으로 Lv1~20의 AP/SP를 지정한다. 칸을 눌러 항목을 순환하며 —는 그 레벨에 투자하지 않는다. 병과 템플릿은 대원별 복사본으로 적용한다. 템플릿을 적용한 새 대원의 자동 투자는 기본 OFF다. 버전 1의 로컬 공격대 프리셋 한 슬롯에 팀명·순서·팀장·대원별 계획과 ON/OFF를 보관한다. 경기 중 소비 상태와 계정 XP는 저장하지 않는다. 알 수 없는 버전이나 지원되지 않는 편성은 기존 저장값을 보존하고 불러오기를 거부한다.
+- 자동 ON에서는 출격 시 Lv1 포인트와 이후 레벨업을 각각 처리한다. AP/SP는 각자 낮은 레벨부터 처리하며, 막힌 항목 이후 같은 종류의 포인트는 보류한다. R의 레벨 6/11/16/20 및 최대 4단계는 기존 판정을 사용한다. 레벨 상승·계획 변경·자동 전환 시 다시 확인한다. 이미 적용한 단계와 대기열의 첫 도래 항목을 같은 항목의 수동 투자로 충족한 단계는 다시 차감하지 않는다.
+- 전투에서 생존 대원 한 명 선택 → **Details → Growth → Auto plan**. 남은 칸을 편집하고 **Apply plan**으로 반영한다. 자동 ON/OFF 전환도 화면의 편집값을 반영한다. 적용 전 선택을 순환하는 동안에는 포인트가 소비되지 않는다. 투자 보류 사유를 표시한다. SP는 기존과 같이 스킬 단계만 기록한다.
+- 구현은 `GrowthPlan.cs`, `SquadGrowthPreset.cs`, `GrowthPlanPanel.cs`와 기존 편성·성장·전투 연결점에 있다. Edit Mode 필터 `TaskForce.Rts.Tests.AutoGrowthTests|TaskForce.Rts.Tests.GrowthInvestmentTests` 9/9 통과. Play Mode 필터 `TaskForce.Rts.Tests.Map01AutoGrowthTests|TaskForce.Rts.Tests.Map01GrowthTests|TaskForce.Rts.Tests.Map01CoreTests` 4/4 통과. 결과는 `Game/TestResults/CORE01C-Edit.xml`, `Game/TestResults/CORE01C-Play.xml`에 기록했다.
+
+Windows x64 `Game/Builds/TFCORE01C/TaskForce.exe`에서 맵 편성 → 대원 추가 → 팀장 지정 → 대원별 **Plan**으로 진행한다. **Save squad preset / Load squad preset**으로 편성을 재사용한다. 자동 검증은 실행 파일에 `-tfCore01C -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -logFile CORE01C-Windows.log`를 전달한다. 기존 편성 화면에서 Lv1 체력 투자와 자동 ON을 설정해 출격한 뒤 성장 HUD를 확인하며, 종료 코드 0과 `TFCORE01C: HP=325; AP=0; pass=True.`를 확인했다.
+
+Windows 세션이 잠겨 있어 직접 클릭, 한글 글립과 화면 배치는 미검증이다. 프리셋은 Play Mode의 씬 재진입에서 복원을 확인했고, 별도 Windows 프로세스 재실행으로 사용자 프리셋을 저장·복원하는 수동 동선은 확인하지 않았다.

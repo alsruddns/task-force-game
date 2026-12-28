@@ -32,9 +32,15 @@ namespace TaskForce.Rts
         internal float WalkSpeed => roleStats.GetValueOrDefault().WalkSpeed +
             AttributeRank(GrowthAttribute.Mobility) * GrowthInvestment.MovementStatPerRank * Map01Layout.MetersPerSecondPerStat;
 
+        private bool CanInvest => Alive && progression != null &&
+            encounter.WaveDemo?.Status.Phase != WavePhase.Cleared && !GetComponent<SquadUnit>().HasExtracted;
+
+        internal InvestmentResult InvestSkill(GrowthSkill skill, int expectedRank) =>
+            CanInvest ? progression.InvestSkill(skill, expectedRank) : InvestmentResult.Inactive;
+
         internal InvestmentResult InvestAttribute(GrowthAttribute attribute, int expectedRank)
         {
-            if (!Alive || progression == null) return InvestmentResult.Inactive;
+            if (!CanInvest) return InvestmentResult.Inactive;
             var result = progression.InvestAttribute(attribute, expectedRank);
             if (result != InvestmentResult.Applied) return result;
             switch (attribute)

@@ -24,6 +24,10 @@ namespace TaskForce.Rts
         private Button[] leaders;
         private Button[] remove;
         private Button start;
+        private Button[] plans;
+        private Button savePreset, loadPreset;
+        private GrowthPlanPanel planPanel;
+        private SquadFormation.Member planMember;
 
         internal void Open(UnitCommand owner, FormationSettings settings, int availableSlots)
         {
@@ -49,7 +53,8 @@ namespace TaskForce.Rts
             shade.rectTransform.anchorMax = Vector2.one;
             shade.rectTransform.offsetMin = shade.rectTransform.offsetMax = Vector2.zero;
             shade.color = new Color(.025f, .045f, .055f, .95f);
-            float height = 266 + settings.maxSquadSize * 38;
+            bool growthEnabled = command.IsMapPreview;
+            float height = (growthEnabled ? 305 : 266) + settings.maxSquadSize * 38;
             var card = Element<Image>(overlay.transform, "Formation", new Vector2(580, height), Vector2.zero);
             card.rectTransform.anchorMin = card.rectTransform.anchorMax = new Vector2(.5f, .5f);
             card.rectTransform.pivot = new Vector2(.5f, .5f);
@@ -79,24 +84,33 @@ namespace TaskForce.Rts
             {
                 var role = settings.roles[index];
                 var button = ActionButton(body, UiText.English("AddRole", role.label, role.limit), 24 + index * roleWidth,
-                    150, roleWidth - 8, () => Refresh(formation.TryAdd(role.id)));
+                    150, roleWidth - 8, () => AddMember(role.id));
                 roleButtons[index] = button.GetComponentInChildren<Text>();
             }
 
             names = new Text[settings.maxSquadSize];
             leaders = new Button[names.Length];
             remove = new Button[names.Length];
+            if (growthEnabled) plans = new Button[names.Length];
             for (int index = 0; index < names.Length; index++)
             {
                 int slot = index;
                 int top = 192 + index * 38;
-                names[index] = Label(body, "", 24, top, 300, 34, 16);
-                leaders[index] = ActionButton(body, $"Leader {index + 1}", 330, top, 114,
+                names[index] = Label(body, "", 24, top, growthEnabled ? 247 : 300, 34, 16);
+                leaders[index] = ActionButton(body, $"Leader {index + 1}", growthEnabled ? 277 : 330, top, 114,
                     () => { formation.SetLeader(formation.Members[slot]); Refresh(); });
-                remove[index] = ActionButton(body, $"Remove {index + 1}", 452, top, 104,
+                remove[index] = ActionButton(body, $"Remove {index + 1}", growthEnabled ? 397 : 452, top, growthEnabled ? 72 : 104,
                     () => { formation.Remove(formation.Members[slot]); Refresh(); });
+                if (growthEnabled)
+                    plans[index] = ActionButton(body, $"Formation Plan {index + 1}", 475, top, 81, () => OpenPlan(slot));
             }
 
+            if (growthEnabled)
+            {
+                savePreset = ActionButton(body, "Save Squad Preset", 24, height - 107, 247, SavePreset);
+                loadPreset = ActionButton(body, "Load Squad Preset", 285, height - 107, 271, LoadPreset);
+                planPanel = new GrowthPlanPanel(overlay.transform);
+            }
             status = Label(body, "", 24, height - 69, 530, 26, 16);
             status.color = new Color(.94f, .78f, .43f);
             defaultSquad = ActionButton(body, "Use default squad", 24, height - 38, 190, () => Deploy(null))
@@ -130,7 +144,47 @@ namespace TaskForce.Rts
                 var role = settings.roles[index];
                 roleButtons[index].text = UiText.Get("AddRole", UiText.Role(role.id, role.label), role.limit);
             }
+            if (planPanel != null)
+            {
+                savePreset.GetComponentInChildren<Text>().text = UiText.Get("PlanSaveSquad");
+                loadPreset.GetComponentInChildren<Text>().text = UiText.Get("PlanLoadSquad");
+                if (planPanel.IsOpen) planPanel.Refresh(UiText.Role(planMember.RoleId, planMember.RoleLabel));
+            }
             Refresh(lastFeedback);
+        }
+
+        private void AddMember(string role)
+        {
+            var result = formation.TryAdd(role);
+            if (result == FormationIssue.None && planPanel != null)
+                formation.Members[formation.Members.Count - 1].Growth = SquadGrowthPreset.LoadTemplate(role) ?? new GrowthPlan();
+            Refresh(result);
+        }
+
+        private void OpenPlan(int slot)
+        {
+            if ((uint)slot >= formation.Members.Count) return;
+            planMember = formation.Members[slot];
+            planPanel.Open(planMember.Growth, UiText.Role(planMember.RoleId, planMember.RoleLabel), planMember.RoleId);
+        }
+
+        private void SavePreset()
+        {
+            string presetFeedback = SquadGrowthPreset.Save(formation, settings) ? "PlanSquadSaved" : "PlanSavedDataUnavailable";
+            Refresh();
+            status.text = UiText.Get(presetFeedback);
+        }
+
+        private void LoadPreset()
+        {
+            var loaded = SquadGrowthPreset.Load(settings);
+            if (loaded != null)
+            {
+                formation = loaded;
+                teamName.SetTextWithoutNotify(formation.TeamName);
+            }
+            Refresh();
+            status.text = UiText.Get(loaded == null ? "PlanSavedDataUnavailable" : "PlanSquadLoaded");
         }
 
         private void Refresh(FormationIssue feedback = FormationIssue.None)
@@ -141,12 +195,18 @@ namespace TaskForce.Rts
             status.text = message == FormationIssue.None ? UiText.Get("ReadyDeploy")
                 : UiText.Get(message.ToString(), settings.maxNameLength);
             start.interactable = validation == FormationIssue.None;
+            if (savePreset != null) savePreset.interactable = start.interactable;
             for (int index = 0; index < names.Length; index++)
             {
                 bool occupied = index < formation.Members.Count;
                 names[index].gameObject.SetActive(occupied);
                 leaders[index].gameObject.SetActive(occupied);
                 remove[index].gameObject.SetActive(occupied);
+                if (plans != null)
+                {
+                    plans[index].gameObject.SetActive(occupied);
+                    plans[index].GetComponentInChildren<Text>().text = UiText.Get("PlanShort");
+                }
                 if (!occupied) continue;
                 var member = formation.Members[index];
                 var rank = formation.DisplayRank(member);

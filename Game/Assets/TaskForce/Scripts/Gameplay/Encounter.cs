@@ -135,6 +135,13 @@ namespace TaskForce.Rts
                 var actor = unit.gameObject.AddComponent<Combatant>();
                 actor.Initialize(this, unit.Navigation);
                 Actors.Add(actor);
+                if (coreMatch)
+                {
+                    var progress = unit.Progression;
+                    unit.AutoGrowth = new AutoGrowth(unit.DeploymentMember?.Growth, progress, (skill, choice) => skill
+                        ? actor.InvestSkill((GrowthSkill)choice, progress.SkillRank((GrowthSkill)choice))
+                        : actor.InvestAttribute((GrowthAttribute)choice, progress.AttributeRank((GrowthAttribute)choice)));
+                }
             }
 
             skin = new Material(selection.Units[0].GetComponentInChildren<MeshRenderer>().sharedMaterial);

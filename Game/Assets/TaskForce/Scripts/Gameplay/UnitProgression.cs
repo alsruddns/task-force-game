@@ -66,6 +66,7 @@ namespace TaskForce.Rts
         public int NextLevelExperience => AtMaximumLevel ? 0 : steps[Math.Min(Level - 1, steps.Length - 1)].requiredXp;
 
         public event Action Changed;
+        internal event Action LevelAdvanced;
 
         public UnitProgression(ProgressionSettings settings)
         {
@@ -78,6 +79,7 @@ namespace TaskForce.Rts
         {
             if (amount <= 0) throw new ArgumentOutOfRangeException(nameof(amount));
 
+            long previousLevel = Level;
             decimal remaining = Experience + amount;
             while (Level <= steps.Length && remaining >= NextLevelExperience)
             {
@@ -104,6 +106,7 @@ namespace TaskForce.Rts
             }
 
             Experience = remaining;
+            if (Level != previousLevel) LevelAdvanced?.Invoke();
             Changed?.Invoke();
         }
     }

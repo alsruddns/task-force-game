@@ -15,15 +15,56 @@ namespace TaskForce.Rts
         private static bool CoreSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore01A") >= 0;
         private static bool LayerSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Floors") >= 0;
         private static bool GrowthSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore01B") >= 0;
+        private static bool PresetSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore01C") >= 0;
         internal static bool Requested => GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
-            if (!Requested || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            StartCoroutine(GrowthSmokeRequested ? VerifyGrowthPlayer() :
+            StartCoroutine(PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifyPresetPlayer()
+        {
+            yield return null;
+            var command = GetComponent<UnitCommand>();
+            var selection = GetComponent<UnitSelection>();
+            var input = GameObject.Find("Team Name")?.GetComponent<InputField>();
+            bool ok = input != null;
+            if (ok) input.text = "TF-CORE-01C";
+            ok = ok && Press("Add Rifleman (3 max)") && Press("Add Medic (2 max)") &&
+                Press("Leader 1") && Press("Formation Plan 1") && ChooseHealth() &&
+                Press("Growth Plan Auto") && Press("Growth Plan Close") && Press("Start combat");
+            yield return null;
+            if (ok && command.AcceptsWorldInput)
+            {
+                var unit = selection.Units[0];
+                var actor = unit.GetComponent<Combatant>();
+                selection.SelectSingle(unit, false);
+                ok = actor.Maximum == 325 && unit.Progression.AttributePoints == 0 &&
+                    selection.Units[1].Progression.AttributePoints == 1 && Press("Unit Details Button") &&
+                    Press("Growth Panel Button") && Press("Open Growth Plan") && !Press("Growth Plan AP 1");
+                Debug.Log($"TFCORE01C: HP={actor.Maximum}; AP={unit.Progression.AttributePoints}; pass={ok}.");
+            }
+            else
+            {
+                ok = false;
+                Debug.LogError("TFCORE01C: could not deploy through the formation plan.");
+            }
+            Application.Quit(ok ? 0 : 2);
+        }
+
+        private static bool ChooseHealth()
+        {
+            var control = GameObject.Find("Growth Plan AP 1")?.GetComponent<Button>();
+            if (control == null) return false;
+            var label = control.GetComponentInChildren<Text>();
+            for (int i = 0; i < GrowthInvestment.AttributeCount && !label.text.EndsWith("—"); i++)
+                control.onClick.Invoke();
+            return label.text.EndsWith("—") && Press("Growth Plan AP 1");
         }
 
         private IEnumerator VerifyGrowthPlayer()

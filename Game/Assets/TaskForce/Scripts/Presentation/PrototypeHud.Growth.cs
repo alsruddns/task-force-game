@@ -16,6 +16,8 @@ namespace TaskForce.Rts
         }
 
         private RectTransform growthPanel;
+        private GrowthPlanPanel growthPlanPanel;
+        private Text growthPlanLabel;
         private Text growthToggleLabel, growthPoints, growthNote, growthSelectionHint;
         private bool growthOpen, growthSkills;
         private readonly GrowthRow[] attributeRows = new GrowthRow[GrowthInvestment.AttributeCount];
@@ -43,7 +45,16 @@ namespace TaskForce.Rts
             spLabel.text = "SP";
             ap.onClick.AddListener(() => SelectGrowthTab(false));
             sp.onClick.AddListener(() => SelectGrowthTab(true));
-            growthNote = CreateLabel("Growth Note", growthPanel, 12, 36, 496);
+            growthNote = CreateLabel("Growth Note", growthPanel, 12, 36, 365);
+            growthPlanPanel = new GrowthPlanPanel(canvas);
+            var planButton = CreateHudButton(growthPanel, "Open Growth Plan", 35, out growthPlanLabel, 386, 122);
+            planButton.onClick.AddListener(() =>
+            {
+                var unit = inspectedUnit;
+                if (!command.TryGetInvestmentTarget(unit, out _) || unit.AutoGrowth == null) return;
+                growthPlanPanel.Open(unit.AutoGrowth.Plan, unit.name, null, unit.AutoGrowth, RefreshGrowth,
+                    () => command.TryGetInvestmentTarget(unit, out _));
+            });
 
             for (int i = 0; i < attributeRows.Length; i++)
             {
@@ -72,7 +83,7 @@ namespace TaskForce.Rts
 
         private GrowthRow CreateGrowthRow(string key, int index)
         {
-            int top = 62 + 34 * index;
+            int top = 66 + 33 * index;
             var row = new GrowthRow { Description = CreateLabel("Growth " + key, growthPanel, 12, top + 3, 402) };
             row.Action = CreateHudButton(growthPanel, "Invest " + key, top, out row.ActionLabel, 426, 82);
             return row;
@@ -92,6 +103,10 @@ namespace TaskForce.Rts
             bool active = progress != null && !inspectedUnit.HasExtracted && command.AcceptsWorldInput &&
                 inspectedUnit.TryGetComponent<Combatant>(out var actor) && actor.Alive;
             if (!active) growthOpen = false;
+            if (growthPlanPanel.IsOpen && (!active || !detailsOpen || !growthOpen ||
+                growthPlanPanel.Match != inspectedUnit.AutoGrowth)) growthPlanPanel.Close();
+            growthPlanPanel.Refresh();
+            growthPlanLabel.text = UiText.Get("PlanOpen");
             growthSelectionHint.text = selection.Selected.Count > 1 ? UiText.Get("GrowthSelection") : "";
             growthToggleLabel.text = UiText.Get(growthOpen ? "HideGrowth" : "Growth");
             growthPanel.gameObject.SetActive(active && detailsOpen && growthOpen);
@@ -99,7 +114,7 @@ namespace TaskForce.Rts
 
             growthPanel.sizeDelta = new Vector2(520, growthSkills ? 238 : 340);
             growthPoints.text = UiText.Get("GrowthPoints", inspectedUnit.name, progress.AttributePoints, progress.SkillPoints);
-            growthNote.text = UiText.Get(growthSkills ? "GrowthSkillNote" : "GrowthDataNote");
+            growthNote.text = UiText.Get(growthSkills ? "PlanPendingSkills" : "GrowthDataNote");
             Combatant subject = inspectedUnit.GetComponent<Combatant>();
             for (int i = 0; i < attributeRows.Length; i++)
             {

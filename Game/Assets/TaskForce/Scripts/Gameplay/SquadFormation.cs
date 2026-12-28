@@ -17,6 +17,7 @@ namespace TaskForce.Rts
             public string RoleId { get; }
             public string RoleLabel { get; }
             public Rank BaseRank { get; }
+            internal GrowthPlan Growth { get; set; } = new();
 
             internal Member(int id, FormationSettings.Role role)
             {

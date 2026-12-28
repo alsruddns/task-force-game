@@ -131,20 +131,28 @@ namespace TaskForce.Rts
             TryGetSingleLivingMember(out var unit, out var actor) && unit.Inventory != null
                 ? unit.Inventory.UseItem(actor, itemId) : SupplyActionResult.SelectOneLivingMember;
 
-        private bool TryGetInvestmentTarget(SquadUnit expected, out Combatant actor)
+        internal bool TryGetInvestmentTarget(SquadUnit expected, out Combatant actor)
         {
             actor = null;
             return IsMapPreview && TryGetSingleLivingMember(out var unit, out actor) &&
                 unit == expected && !unit.HasExtracted;
         }
 
-        internal InvestmentResult InvestAttribute(SquadUnit expected, GrowthAttribute attribute, int rank) =>
-            TryGetInvestmentTarget(expected, out var actor)
-                ? actor.InvestAttribute(attribute, rank) : InvestmentResult.Inactive;
+        internal InvestmentResult InvestAttribute(SquadUnit expected, GrowthAttribute attribute, int rank)
+        {
+            if (!TryGetInvestmentTarget(expected, out var actor)) return InvestmentResult.Inactive;
+            var result = actor.InvestAttribute(attribute, rank);
+            if (result == InvestmentResult.Applied) expected.AutoGrowth?.RecordManual(false, (int)attribute);
+            return result;
+        }
 
-        internal InvestmentResult InvestSkill(SquadUnit expected, GrowthSkill skill, int rank) =>
-            TryGetInvestmentTarget(expected, out _) && expected.Progression != null
-                ? expected.Progression.InvestSkill(skill, rank) : InvestmentResult.Inactive;
+        internal InvestmentResult InvestSkill(SquadUnit expected, GrowthSkill skill, int rank)
+        {
+            if (!TryGetInvestmentTarget(expected, out var actor)) return InvestmentResult.Inactive;
+            var result = actor.InvestSkill(skill, rank);
+            if (result == InvestmentResult.Applied) expected.AutoGrowth?.RecordManual(true, (int)skill);
+            return result;
+        }
 
         private bool TryGetSingleLivingMember(out SquadUnit unit, out Combatant actor)
         {

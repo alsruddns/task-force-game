@@ -26,6 +26,7 @@ namespace TaskForce.Rts
         public UnitNavigation Navigation => navigation;
         public bool IsSelected { get; private set; }
         internal UnitInventory Inventory { get; set; }
+        internal AutoGrowth AutoGrowth { get; set; }
         public UnitProgression Progression { get; internal set; }
         public SquadFormation.Member DeploymentMember { get; internal set; }
         public bool IsLeader { get; internal set; }
