@@ -981,3 +981,15 @@ TF-CORE-15A의 `summary.json`에는 기록 시작·종료 시 선택 프리셋�
 - Play Mode `Map01GraphicsOptionsTests` 1/1. 편성·일시정지 메뉴 적용, 960×720/FHD/QHD 한·영 레이아웃, 원본 URP 에셋 복귀, 경기 일시정지·재개와 월드 입력 차단을 확인했다.
 - Windows x64 `Game/Builds/TFCORE15C/TaskForce.exe` 빌드 성공. 숨김 BelowNormal, `-batchmode -nographics -noaudio -job-worker-count 2 -tfCore15C -tfGraphicsSession <임시-GUID>`로 격리 저장, 두 번째 프로세스에 `-tfGraphicsReopen`을 추가해 복원·한글 레이아웃·기본값을 확인했다. 두 실행 종료 코드 0. 로그 `Game/Logs/TFCORE15C-Windows-{Save,Reopen}.log`.
 - 별도 저부하 진단에서 8개 NPC, 시드 3112, 3.341초 구간의 시작·종료 그래픽 설정을 `Game/Logs/TFCORE15C-Trace/smoke-3112/summary.json`에서 확인했다. 실제 픽셀 렌더링·화면 주사율·GPU/FPS·50분 및 대규모 부하는 미검증이다.
+
+## TF-CORE-15D Map01 카메라 감도와 환경 조명
+
+편성·일시정지 메뉴의 **표시 옵션 → 그래픽 → 카메라와 조명**에서 이동·회전·줌 감도를 각각 50~150% 범위의 10% 간격으로 조절한다. 기본 100%는 기존 반응을 사용한다. 이동 감도는 입력당 이동 속도에, 회전·줌 감도는 한 단계의 입력량과 보간 속도에 적용한다. 도움말에는 현재 이동·줌 키와 마우스 휠을 표시하며 설정은 같은 카메라 동작에 적용된다. 카메라 범위는 회전 50~90도, 줌 75~275, 초점 좌표 축별 ±1,500이다.
+
+Map01의 기존 방향 조명 `Sun`을 환경 조명 밝기에 연결했다. 설정은 기준 밝기의 75/100/125%이며, 100%는 씬에 지정된 밝기 1.5를 사용한다. 이 옵션은 조명 밝기에만 적용한다. 부대 시야, 기상 판정, 기존 전장·미니맵 알림은 각 게임 규칙에서 관리한다. 실제 품질을 조절할 장식 안개나 파티클 계층이 현재 Map01에 없으므로 해당 품질 메뉴는 후속으로 남겼다.
+
+표시 설정 v7은 카메라와 조명을 함께 저장하며 이전 저장 형식에는 기본값을 적용한다. **카메라·조명 기본값 복원**은 세 감도를 100%, 환경 조명을 보통으로 돌린다. TF-CORE-15A 진단 기록의 시작·종료 메타데이터에 각 감도, 선택한 조명 단계와 실제 방향 조명 밝기를 추가했다.
+
+- Edit Mode `CameraSceneOptionsTests|GameGraphicsOptionsTests|GameDisplayOptionTests` 15/15. 축별 범위, 설정 마이그레이션과 재열기를 확인했다. Play Mode 3/3. 마우스 휠·재지정 줌 키, 카메라 범위, 환경 조명 밝기와 시야 판정 독립성, 기존 그래픽 및 카메라 조작을 검증했다.
+- Windows x64 `Game/Builds/TFCORE15D/TaskForce.exe` 빌드 성공. 숨김 BelowNormal에서 `-batchmode -nographics -noaudio -job-worker-count 2 -tfCore15D -tfCameraSession <임시-GUID>`, 두 번째 프로세스에 `-tfCameraReopen`을 추가해 재실행·복원·기본값을 검증했다. 960×720/FHD/QHD 한·영 레이아웃을 확인했다. 로그 `Game/Logs/TFCORE15D-Windows-{Save,Reopen}.log`.
+- 별도 8 NPC 저부하 진단의 시작·종료 카메라 값 100/100/100%와 조명 1.5는 `Game/Logs/TFCORE15D-Trace/smoke-3112/summary.json`에서 확인했다. 실제 화면 조명과 픽셀 렌더링은 미검증이다.

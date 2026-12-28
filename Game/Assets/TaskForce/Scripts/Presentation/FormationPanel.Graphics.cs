@@ -77,6 +77,7 @@ namespace TaskForce.Rts
             Label(saveCard, UiText.Get("GraphicsVSyncNote", UiText.Get("Graphics" + graphics.frameLimit)),
                 24, 379, 630, 46, 14);
             SaveButton(saveCard, "Back from Graphics Options", "SaveBack", 24, 448, 182, CloseGraphicsOptions);
+            SaveButton(saveCard, "Open Camera Options", "CameraSceneTitle", 220, 448, 194, OpenCameraOptions);
             SaveButton(saveCard, "Reset Graphics Options", "GraphicsReset", 428, 448, 226,
                 () => ApplyGraphicsChoice(default)).interactable = !graphics.Equals(default(GameGraphicsOptions));
         }

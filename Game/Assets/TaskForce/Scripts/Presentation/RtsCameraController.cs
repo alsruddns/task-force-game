@@ -12,6 +12,10 @@ namespace TaskForce.Rts
         public float ZoomSize => viewCamera.orthographicSize;
         public float Pitch { get; private set; }
 
+        private UnitCommand displaySource;
+        private CameraSceneOptions Options => displaySource != null ? displaySource.Display.CameraScene : CameraSceneOptions.Defaults;
+        internal void BindDisplay(UnitCommand source) => displaySource = source;
+
         private float targetPitch;
         private float targetZoom;
         private RtsPrototypeSettings.CameraConfiguration Configuration => settings.CameraSettings;
@@ -46,34 +50,36 @@ namespace TaskForce.Rts
             input = Vector2.ClampMagnitude(input, 1f);
             Quaternion yaw = Quaternion.Euler(0f, Configuration.yaw, 0f);
             Vector3 direction = yaw * new Vector3(input.x, 0f, input.y);
-            Focus = ClampFocus(Focus + new Vector2(direction.x, direction.z) * (Configuration.panSpeed * deltaTime));
+            Focus = ClampFocus(Focus + new Vector2(direction.x, direction.z) * (Configuration.panSpeed * Options.PanMultiplier * deltaTime));
             ApplyPose();
         }
 
         public void Tilt(float wheelDelta)
         {
             if (Mathf.Approximately(wheelDelta, 0f)) return;
-            targetPitch = Mathf.Clamp(targetPitch + Mathf.Sign(wheelDelta) * Configuration.tiltStep,
+            targetPitch = Mathf.Clamp(targetPitch + Mathf.Sign(wheelDelta) * Configuration.tiltStep * Options.TiltMultiplier,
                 Configuration.minPitch, Configuration.maxPitch);
         }
 
         public void Zoom(int direction)
         {
-            targetZoom = Mathf.Clamp(targetZoom - direction * Configuration.zoomStep,
+            targetZoom = Mathf.Clamp(targetZoom - direction * Configuration.zoomStep * Options.ZoomMultiplier,
                 Configuration.minZoom, Configuration.maxZoom);
         }
 
-        private void LateUpdate()
+        private void LateUpdate() => StepPose(Time.unscaledDeltaTime);
+
+        internal void StepPose(float deltaTime)
         {
-            float deltaTime = Time.unscaledDeltaTime;
+            var options = Options;
             if (Pitch != targetPitch)
             {
-                Pitch = Mathf.MoveTowards(Pitch, targetPitch, Configuration.tiltSpeed * deltaTime);
+                Pitch = Mathf.MoveTowards(Pitch, targetPitch, Configuration.tiltSpeed * options.TiltMultiplier * deltaTime);
                 ApplyPose();
             }
 
             if (ZoomSize != targetZoom)
-                viewCamera.orthographicSize = Mathf.MoveTowards(ZoomSize, targetZoom, Configuration.zoomSpeed * deltaTime);
+                viewCamera.orthographicSize = Mathf.MoveTowards(ZoomSize, targetZoom, Configuration.zoomSpeed * options.ZoomMultiplier * deltaTime);
         }
 
         private Vector2 ClampFocus(Vector2 value)

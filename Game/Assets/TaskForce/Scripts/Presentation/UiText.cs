@@ -17,6 +17,20 @@ namespace TaskForce.Rts
 
         private static readonly Dictionary<string, (string English, string Korean)> Catalog = new()
         {
+            ["CameraSceneTitle"] = ("Camera and lighting", "카메라와 조명"),
+            ["CameraScenePan"] = ("Pan sensitivity", "이동 감도"),
+            ["CameraSceneTilt"] = ("Tilt sensitivity", "회전 감도"),
+            ["CameraSceneZoom"] = ("Zoom sensitivity", "줌 감도"),
+            ["GraphicsCameraMinus"] = ("−", "−"),
+            ["GraphicsCameraPlus"] = ("+", "+"),
+            ["CameraScenePercent"] = ("{0}%", "{0}%"),
+            ["CameraSceneHelp"] = ("Pan: {0} {1} {2} {3}   ·   Tilt: mouse wheel   ·   Zoom: {4} / {5}", "이동: {0} {1} {2} {3}   ·   회전: 마우스 휠   ·   줌: {4} / {5}"),
+            ["CameraSceneDaylight"] = ("Daylight brightness", "환경 조명 밝기"),
+            ["CameraSceneLightSoft"] = ("Soft", "은은하게"),
+            ["CameraSceneLightNormal"] = ("Normal", "보통"),
+            ["CameraSceneLightBright"] = ("Bright", "밝게"),
+            ["CameraSceneLightHelp"] = ("Adjusts scene lighting. Unit vision uses the same rules at every level.", "화면의 조명 밝기를 바꿉니다. 유닛 시야 규칙은 모든 단계에서 같습니다."),
+            ["CameraSceneReset"] = ("Reset camera and lighting", "카메라·조명 기본값 복원"),
             ["GraphicsOptions"] = ("Graphics", "그래픽"),
             ["GraphicsPreset"] = ("Quality preset · {0}", "그래픽 프리셋 · {0}"),
             ["GraphicsTierLow"] = ("Low", "낮음"),

@@ -83,3 +83,7 @@ TFCORE15A 개발 빌드 0.1.0, Unity 6000.3.31f1, Windows 11, Ryzen 5 5600, seed
 ### TF-CORE-15C 그래픽 설정 메타데이터
 
 `summary.json`의 `graphicsAtStart`와 `graphicsAtEnd`에는 그래픽 프리셋, 그림자 선택, 저장 FPS 제한, Unity의 실제 렌더링 배율·그림자 거리·VSync 카운트·목표 FPS가 기록된다. 저장 FPS 제한 0은 무제한 선택, Unity 목표 FPS -1은 앱 제한 미지정을 뜻한다. VSync 사용 시 Unity 목표 FPS는 -1이고 저장 제한은 별도로 남는다. 그래픽 장치·FPS·GPU 시간의 측정 가능 여부는 이전과 같이 분리한다. 전체 진단 모드에서는 편성 전에 그래픽을 설정할 수 있고, 그 설정은 진단 세션 내부에만 적용된다.
+
+### TF-CORE-15D 카메라·조명 메타데이터
+
+`summary.json`의 `cameraSceneAtStart`와 `cameraSceneAtEnd`에는 이동·회전·줌 감도 백분율과 조명 선택이 기록된다. 조명 선택은 보통 0, 은은하게 1, 밝게 2다. `sunIntensityAtStart`와 `sunIntensityAtEnd`는 해당 씬의 실제 방향 조명 밝기 값이며 조명 참조가 없으면 -1이다.

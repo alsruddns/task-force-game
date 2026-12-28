@@ -18,6 +18,7 @@ namespace TaskForce.Rts.Editor
         private const string NavMeshPath = Root + "/Data/Map01NavMesh.asset";
         private const string ScenePath = Root + "/Scenes/Map01.unity";
 
+        public static void BuildCameraSceneWindows() => BuildPreview("Builds/TFCORE15D/TaskForce.exe", ScenePath);
         public static void BuildGraphicsWindows() => BuildPreview("Builds/TFCORE15C/TaskForce.exe", ScenePath);
         public static void BuildEquipmentAppearanceWindows() => BuildPreview("Builds/TFCORE15B/TaskForce.exe", ScenePath);
         public static void BuildPerformanceWindows() =>
@@ -127,6 +128,7 @@ namespace TaskForce.Rts.Editor
             var command = Object.FindFirstObjectByType<UnitCommand>();
             SetReference(command, "settings", settings);
             SetReference(command, "mapPreview", layout);
+            SetReference(command, "environmentSun", GameObject.Find("Sun")?.GetComponent<Light>());
             SetReference(Object.FindFirstObjectByType<RtsInputController>(), "settings", settings);
             var camera = Object.FindFirstObjectByType<RtsCameraController>();
             SetReference(camera, "settings", settings);

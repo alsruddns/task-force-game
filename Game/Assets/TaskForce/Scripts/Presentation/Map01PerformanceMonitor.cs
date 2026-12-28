@@ -88,7 +88,9 @@ namespace TaskForce.Rts
                 squadSize = command.SquadMembers.Count,
                 startedUtc = DateTime.UtcNow.ToString("O"),
                 gameStartSeconds = active.StatisticsTime,
-                graphicsAtStart = GameGraphicsRuntime.Observe(command.Display.Graphics)
+                graphicsAtStart = GameGraphicsRuntime.Observe(command.Display.Graphics),
+                cameraSceneAtStart = command.Display.CameraScene,
+                sunIntensityAtStart = command.DiagnosticSunIntensity
             });
             cpu = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "Main Thread");
             gc = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame");
@@ -111,6 +113,8 @@ namespace TaskForce.Rts
         {
             var report = trace.Report;
             report.graphicsAtEnd = GameGraphicsRuntime.Observe(command.Display.Graphics);
+            report.cameraSceneAtEnd = command.Display.CameraScene;
+            report.sunIntensityAtEnd = command.DiagnosticSunIntensity;
             report.allocatedBytes = Profiler.GetTotalAllocatedMemoryLong();
             report.managedBytes = Profiler.GetMonoUsedSizeLong();
             report.gen0Collections = GC.CollectionCount(0) - gc0;

@@ -19,6 +19,8 @@ namespace TaskForce.Rts
             public string gpuFrameMs = "N/A", fps = "N/A";
             public double realSeconds, gameStartSeconds, gameEndSeconds;
             public GameGraphicsRuntime.GraphicsObservation graphicsAtStart, graphicsAtEnd;
+            public CameraSceneOptions cameraSceneAtStart, cameraSceneAtEnd;
+            public float sunIntensityAtStart, sunIntensityAtEnd;
             public int observedFrames, cpuSamples, cpuDropped;
             public double cpuMeanMs, cpuP95Ms, cpuP99Ms;
             public long allocatedBytes, managedBytes, gcAllocatedSampledBytes;

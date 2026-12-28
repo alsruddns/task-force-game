@@ -5244,6 +5244,7 @@ MonoBehaviour:
   settings: {fileID: 11400000, guid: 0865071a3c7be114e88dc21d67ed5a15, type: 2}
   selection: {fileID: 910654993}
   mapPreview: {fileID: 11400000, guid: 1a21bf987f9cfd74ab25619e9802a0d8, type: 2}
+  environmentSun: {fileID: 1441144658}
 --- !u!114 &910654993
 MonoBehaviour:
   m_ObjectHideFlags: 0

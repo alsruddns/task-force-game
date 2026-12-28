@@ -132,6 +132,7 @@ namespace TaskForce.Rts
 
         private void Awake()
         {
+            cameraController.BindDisplay(command);
             activeActions = Instantiate(inputActions);
             InputActionMap map = activeActions.FindActionMap("RTS", true);
             pan = map.FindAction("Pan", true);

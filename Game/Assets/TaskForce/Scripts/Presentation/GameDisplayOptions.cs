@@ -20,7 +20,7 @@ namespace TaskForce.Rts
     {
         internal const string PreferenceKey = "taskforce.display-options";
         internal const string LegacyRosterKey = "taskforce.hud.roster-visible";
-        private const int Version = 6;
+        private const int Version = 7;
         private const HudDisplay All = (HudDisplay)((1 << 17) - 1);
 
         [Serializable]
@@ -33,12 +33,14 @@ namespace TaskForce.Rts
             public ShortcutSaveData shortcuts;
             public HelpTopic seenHelp;
             public GameGraphicsOptions graphics;
+            public CameraSceneOptions cameraScene;
         }
 
         private Settings settings;
         private string preference;
         private Action<GameGraphicsOptions> applyGraphics;
         internal GameGraphicsOptions Graphics => settings.graphics;
+        internal CameraSceneOptions CameraScene => settings.cameraScene;
         internal ShortcutBindings Shortcuts { get; private set; }
         internal HelpTopic SeenHelp => settings.seenHelp;
         internal int HelpResetRevision { get; private set; }
@@ -51,7 +53,7 @@ namespace TaskForce.Rts
         {
             settings = new Settings
             {
-                version = Version, scale = 100,
+                version = Version, scale = 100, cameraScene = CameraSceneOptions.Defaults,
                 visible = (All & ~(HudDisplay.Contrast | HudDisplay.Names | HudDisplay.Levels)) & (showRoster ? All : ~HudDisplay.Roster)
             };
             Shortcuts = new ShortcutBindings(save: Save);
@@ -79,6 +81,7 @@ namespace TaskForce.Rts
                 if (value.version < 3) value.visible |= HudDisplay.Dialogue | HudDisplay.ImportantDialogue;
                 if (value.version < 5) value.visible |= HudDisplay.ContextHelp;
                 if (value.version < 6 || !value.graphics.Valid) value.graphics = default;
+                value.cameraScene = value.version < 7 ? CameraSceneOptions.Defaults : value.cameraScene.Normalized();
                 value.version = Version;
                 settings = value;
                 Shortcuts = new ShortcutBindings(settings.shortcuts, Save);
@@ -131,6 +134,14 @@ namespace TaskForce.Rts
             if (!graphics.Valid || settings.graphics.Equals(graphics)) return;
             settings.graphics = graphics;
             applyGraphics?.Invoke(graphics);
+            Save();
+        }
+
+        internal void SetCameraScene(CameraSceneOptions options)
+        {
+            options = options.Normalized();
+            if (settings.cameraScene.Equals(options)) return;
+            settings.cameraScene = options;
             Save();
         }
 
