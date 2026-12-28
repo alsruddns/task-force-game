@@ -1,0 +1,1 @@
+RX570 actual offscreen, original model meshes, before/after ankle world drift, declared 1.6s cycle and 0.55 source m/s root preview at model scale 1: old max=0.63148m mean=0.14913m; new max=0.00026m mean=0.00010m; frames=64; stance samples=144/144

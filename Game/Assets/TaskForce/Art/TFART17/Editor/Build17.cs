@@ -232,6 +232,47 @@ namespace TaskForce.Art.CompareBodies
             Check(r.staticRenderers==44&&r.staticTriangles==67506&&r.actors==11,"creature preview scene structure changed");
             EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();File.WriteAllText(Report+"/unity_metrics.json",JsonUtility.ToJson(r,true));Debug.Log("TFART27_BUILD_PASS "+JsonUtility.ToJson(r));
         }
+        [MenuItem("Task Force/Art/Build TF-ART-29 creature contact walk")]
+        public static void BuildCreature29()
+        {
+            Root="Assets/TaskForce/Art/TFART29";Report="../Docs/Art/TFART29";
+            var scene=EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART28/TFART28_Preview.unity",OpenSceneMode.Single);
+            EditorSceneManager.SaveScene(scene,Root+"/TFART29_Preview.unity",true);
+            scene=EditorSceneManager.OpenScene(Root+"/TFART29_Preview.unity",OpenSceneMode.Single);
+            foreach(var spec in new[]{(name:"Mutant_Hound",stem:"Mutant_Hound",count:17),(name:"Hive_Mother_Sculpt",stem:"Hive_Mother",count:23)})
+            {
+                var path=Root+"/Clips/"+spec.stem+"_ContactWalk.fbx";var importer=(ModelImporter)AssetImporter.GetAtPath(path);
+                importer.animationType=ModelImporterAnimationType.Generic;importer.importAnimation=true;importer.animationCompression=ModelImporterAnimationCompression.Off;importer.importCameras=false;importer.importLights=false;importer.preserveHierarchy=true;importer.SaveAndReimport();
+                var defs=importer.defaultClipAnimations;foreach(var d in defs){d.name=d.takeName.Contains("Walk")?"Walk":"Ambient";d.loopTime=true;d.loopPose=false;}importer.clipAnimations=defs;importer.SaveAndReimport();
+                var g=GameObject.Find(spec.name);var skins=g.GetComponent<DistanceMeshPreview>().Parts;var animator=g.GetComponent<Animator>();var old=animator.runtimeAnimatorController;
+                var cp=Root+"/Clips/"+spec.stem+"_ContactWalk.controller";if(AssetDatabase.LoadAssetAtPath<AnimatorController>(cp)!=null)AssetDatabase.DeleteAsset(cp);
+                var controller=AnimatorController.CreateAnimatorControllerAtPath(cp);controller.AddParameter("Speed",AnimatorControllerParameterType.Float);
+                foreach(string role in new[]{"Ambient","Walk"})
+                {
+                    var source=AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().Single(c=>c.name==role);
+                    // Rig-only FBX may collapse its armature object; remap exported curve paths by the
+                    // unique named existing bone, keeping the same original render meshes and animator.
+                    var clip=new AnimationClip{name=role,frameRate=source.frameRate};var all=g.GetComponentsInChildren<Transform>(true);
+                    foreach(var binding in AnimationUtility.GetCurveBindings(source))
+                    {
+                        string name=binding.path.Split('/').Last();var match=all.Where(t=>t.name==name).ToArray();
+                        if(match.Length!=1||match[0]==g.transform)continue;
+                        var mapped=binding;mapped.path=AnimationUtility.CalculateTransformPath(match[0],g.transform);AnimationUtility.SetEditorCurve(clip,mapped,AnimationUtility.GetEditorCurve(source,binding));
+                    }
+                    var settings=AnimationUtility.GetAnimationClipSettings(source);settings.loopTime=true;settings.loopBlend=false;AnimationUtility.SetAnimationClipSettings(clip,settings);
+                    var asset=Root+"/Clips/"+spec.stem+"_"+role+".anim";if(AssetDatabase.LoadAssetAtPath<AnimationClip>(asset)!=null)AssetDatabase.DeleteAsset(asset);AssetDatabase.CreateAsset(clip,asset);clip.name=role;EditorUtility.SetDirty(clip);
+                    var state=controller.layers[0].stateMachine.AddState(role);state.motion=clip;if(role=="Ambient")controller.layers[0].stateMachine.defaultState=state;
+                    Check(AnimationUtility.GetCurveBindings(clip).Length>=spec.count*7,"incomplete creature clip binding "+spec.name+" "+role);
+                }
+                animator.runtimeAnimatorController=controller;animator.applyRootMotion=false;
+                var walk=(AnimationClip)controller.layers[0].stateMachine.states.Single(x=>x.state.name=="Walk").state.motion;walk.SampleAnimation(g,0);var before=skins[0].renderer.bones.Select(b=>b.localPosition).ToArray();
+                var b0=skins[0].renderer.bones.Select(b=>b.position).ToArray();walk.SampleAnimation(g,walk.length*.25f);
+                var motion=b0.Zip(skins[0].renderer.bones,(a,b)=>(a-b.position).magnitude).Max();Check(motion>.03f,"new walk does not deform original rig");
+                ((AnimationClip)controller.layers[0].stateMachine.states.Single(x=>x.state.name=="Ambient").state.motion).SampleAnimation(g,0);Check(skins[0].renderer.bones.Length==spec.count,"rig count");
+                Debug.Log("TFART29_BUILD "+spec.name+" bones="+spec.count+" motion="+motion+" walkSeconds="+walk.length+" near="+skins[0].nearMesh.triangles.Length/3+" far="+skins[0].farMesh.triangles.Length/3);
+            }
+            EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();Debug.Log("TFART29_BUILD_PASS original model/LOD references, independent visual animation");
+        }
         [MenuItem("Task Force/Art/Build TF-ART-28 original creature sculpt")]
         public static void BuildCreature28()
         {

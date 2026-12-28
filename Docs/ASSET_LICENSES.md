@@ -144,3 +144,6 @@ Mutant_Hound and Hive_Mother: original procedural mesh sculpture, 17/23-bone ske
 
 ## TF-ART-28 — Original Hive Mother high-to-low surface
 Original Task Force high-poly sculpture built from prior original ART27 low mesh. Two 2048px independently unwrapped color/normal/roughness textures and URP masks physically baked using Blender Cycles; original procedural spatial color and roughness nodes. No new external artwork, skin images, creature meshes, or third-party licenses. Prior original eye material and previous environment provenance unchanged. Original editable source, high mesh, bakes, scripts and preview present; high sculpt excluded from Unity FBX. Non-graphic purely cosmetic fictional creature.
+
+## TF-ART-29 — Original creature cosmetic animation
+All walk/idle curves authored specifically for Task Force fictional models in Blender, based on existing original ART27/28 rigs. No third-party motion capture, meshes or new materials used. Skeleton-only FBX and standalone animation clips reuse existing approved mesh/LOD assets. No external licence changes. Silent comparison videos use actual Unity offscreen scene frames, not generated imagery.

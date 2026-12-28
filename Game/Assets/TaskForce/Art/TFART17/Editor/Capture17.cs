@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -253,6 +254,62 @@ namespace TaskForce.Art.CompareBodies
         }
         [Serializable] class CreatureCaptureStat{public string name;public float height,width,ambientMaxVertexMotion;public int triangles,bones,renderers;}
         [Serializable] class CreatureCaptureReport{public string graphics;public CreatureCaptureStat[] actors;}
+        public static void CaptureCreature29()
+        {
+            const string folder="../Docs/Art/TFART29",frames="../TestResults/TFART29Frames";
+            Directory.CreateDirectory(frames);
+            ShaderUtil.allowAsyncCompilation=false;if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)throw new Exception("No graphics device");
+            var previous=QualitySettings.renderPipeline;
+            try
+            {
+                foreach(var spec in new[]{(name:"Mutant_Hound",stem:"Hound",controller:"Assets/TaskForce/Art/TFART27/Models/Mutant_Hound.controller",cycle:1.6f,stance:.72f,giant:false),(name:"Hive_Mother_Sculpt",stem:"Hive",controller:"Assets/TaskForce/Art/TFART28/Models/Hive_Mother_Sculpt.controller",cycle:2f,stance:.66f,giant:true)})
+                {
+                    EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART29/TFART29_Preview.unity",OpenSceneMode.Single);
+                    var camera=UnityEngine.Object.FindFirstObjectByType<Camera>();var light=UnityEngine.Object.FindFirstObjectByType<ArtLightingPreset>();light.Apply(false,false);
+                    var g=GameObject.Find(spec.name);var old=UnityEngine.Object.Instantiate(g);old.name="Prior";old.GetComponent<Animator>().runtimeAnimatorController=AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(spec.controller);
+                    foreach(var actor in UnityEngine.Object.FindObjectsByType<VignetteActor>(FindObjectsSortMode.None))actor.gameObject.SetActive(actor.gameObject==g||actor.gameObject==old);
+                    GameObject.Find("Map01_EnvironmentModules").SetActive(false);
+                    var floor=GameObject.CreatePrimitive(PrimitiveType.Plane);floor.transform.position=Vector3.zero-Vector3.up*.02f;floor.transform.localScale=new Vector3(9,1,9);floor.GetComponent<MeshRenderer>().sharedMaterial=AssetDatabase.LoadAssetAtPath<Material>("Assets/TaskForce/Art/TFART12/Materials/Art12_Asphalt.mat");camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=new Color(.16f,.18f,.18f);
+                    float gap=spec.giant?7f:3.5f,scale=Mathf.Abs(g.transform.lossyScale.y);
+                    var actors=new[]{old,g};var clips=actors.Select(x=>x.GetComponent<Animator>().runtimeAnimatorController.animationClips.Single(c=>c.name.EndsWith("Walk"))).ToArray();
+                    foreach(var x in actors)x.GetComponent<DistanceMeshPreview>().Apply(false);
+                    var props=Proxies(actors);var priorAnchors=new Dictionary<string,Vector3>();var prevFrame=new Dictionary<string,int>();var max=new float[2];var sum=new float[2];var count=new int[2];
+                    var foots=actors.Select(a=>a.GetComponentsInChildren<Transform>(true).Where(t=>t.name.EndsWith("_foot")).OrderBy(t=>t.name).ToArray()).ToArray();
+                    int frameCount=Mathf.RoundToInt(spec.cycle*2*20);
+                    for(int f=0;f<frameCount;f++)
+                    {
+                        float time=f/20f,u=time/spec.cycle,travel=time*.55f*scale;
+                        for(int j=0;j<2;j++)
+                        {
+                            var a=actors[j];clips[j].SampleAnimation(a,clips[j].length*(u%1));
+                            a.transform.SetPositionAndRotation(new Vector3((j==0?-gap*.5f:gap*.5f)+travel,0,0),Quaternion.Euler(0,90,0));
+                            foreach(var foot in foots[j])
+                            {
+                                int idx=foot.name[1]-'0';float phase=spec.giant?((idx+(foot.name[0]=='L'?0:1))%2==0?0:.5f):foot.name.StartsWith("L0")?0:foot.name.StartsWith("R1")?.25f:foot.name.StartsWith("R0")?.5f:.75f;
+                                float p=(u+phase)%1;if(p<.08f||p>spec.stance-.08f)continue;
+                                string key=j+foot.name;var current=foot.position;
+                                if(!prevFrame.TryGetValue(key,out int last)||last!=f-1)priorAnchors[key]=current;
+                                float d=(current-priorAnchors[key]).magnitude;max[j]=Mathf.Max(max[j],d);sum[j]+=d;count[j]++;prevFrame[key]=f;
+                            }
+                        }
+                        Bake(props);
+                        var center=Vector3.right*(spec.cycle*.55f*scale)+Vector3.up*(spec.giant?2.3f:.83f);
+                        CameraPose(camera,center,new Vector3(0.8f,2,-10),spec.giant?6.5f:3.3f);
+                        Render(camera,frames+"/"+spec.stem+"_"+f.ToString("D3")+".png",1280,720);
+                        if(f==Mathf.RoundToInt(spec.cycle*20*.25f))Render(camera,folder+"/"+spec.stem+"_Side_AB.png",1920,1080);
+                        if(f==Mathf.RoundToInt(spec.cycle*20*.66f))
+                        {
+                            CameraPose(camera,center,new Vector3(4,7,-8),spec.giant?6.6f:3.3f);
+                            Render(camera,folder+"/"+spec.stem+"_RTS_AB.png",1920,1080);
+                        }
+                    }
+                    Destroy(props);light.RestorePipeline();
+                    File.WriteAllText(folder+"/"+spec.stem+"_unity_contact_metrics.txt",$"RX570 actual offscreen, original model meshes, before/after ankle world drift, declared {spec.cycle}s cycle and 0.55 source m/s root preview at model scale {scale}: old max={max[0]:F5}m mean={sum[0]/count[0]:F5}m; new max={max[1]:F5}m mean={sum[1]/count[1]:F5}m; frames={frameCount}; stance samples={count[0]}/{count[1]}");
+                }
+                Debug.Log("TFART29_RENDER_PASS "+SystemInfo.graphicsDeviceName+" actual 20fps offscreen frame sequence");
+            }
+            finally{QualitySettings.renderPipeline=previous;}
+        }
         public static void CaptureCreature28()
         {
             const string folder="../Docs/Art/TFART28";

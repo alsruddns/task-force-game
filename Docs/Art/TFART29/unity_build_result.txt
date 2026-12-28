@@ -1,0 +1,3 @@
+TFART29_BUILD Mutant_Hound bones=17 motion=0.6134259 walkSeconds=1.6 near=11096 far=5816
+TFART29_BUILD Hive_Mother_Sculpt bones=23 motion=0.2750004 walkSeconds=2 near=17232 far=7578
+TFART29_BUILD_PASS original model/LOD references, independent visual animation

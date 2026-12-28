@@ -1,0 +1,2 @@
+PlayMode filter TaskForce.Art: 32/32, Passed; exit 0.
+TFART29_RUNTIME_PASS original skins/LOD, original creature bones, bound walk and idle, closed animation loop
