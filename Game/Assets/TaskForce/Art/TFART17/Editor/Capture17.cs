@@ -299,21 +299,23 @@ namespace TaskForce.Art.CompareBodies
             }
             finally{QualitySettings.renderPipeline=previous;}
         }
-        public static void CaptureOutfit21()
+        public static void CaptureOutfit21()=>CaptureOutfit(21);
+        public static void CaptureBakedCloth22()=>CaptureOutfit(22);
+        static void CaptureOutfit(int stage)
         {
-            const string folder="../Docs/Art/TFART21";
+            string folder="../Docs/Art/TFART"+stage;
             ShaderUtil.allowAsyncCompilation=false;if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)throw new Exception("No graphics device");
             var previous=QualitySettings.renderPipeline;
             try
             {
-                EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART21/TFART21_Preview.unity",OpenSceneMode.Single);
+                EditorSceneManager.OpenScene($"Assets/TaskForce/Art/TFART{stage}/TFART{stage}_Preview.unity",OpenSceneMode.Single);
                 var camera=UnityEngine.Object.FindFirstObjectByType<Camera>();var light=UnityEngine.Object.FindFirstObjectByType<ArtLightingPreset>();light.Apply(false,false);
                 var actors=UnityEngine.Object.FindObjectsByType<VignetteActor>(FindObjectsSortMode.None);
-                var pair=new[]{GameObject.Find("Ethan20_Before"),GameObject.Find("Ethan21")};
+                var pair=new[]{GameObject.Find("Ethan"+(stage-1)+"_Before"),GameObject.Find("Ethan"+stage)};
                 var tracks=pair.Select(o=>o.GetComponent<ComparisonGaitPreview>()).ToArray();
                 foreach(var actor in actors){actor.GetComponent<Animator>().runtimeAnimatorController.animationClips.First(c=>c.name=="Idle").SampleAnimation(actor.gameObject,0);actor.GetComponent<DistanceMeshPreview>().Apply(false);}
                 foreach(var t in tracks)t.Idle.SampleAnimation(t.gameObject,0);
-                var all=Proxies(actors.Select(a=>a.gameObject).ToArray());Bake(all);Render(camera,folder+"/ART21_RTS_Day.png",1920,1080);Destroy(all);
+                var all=Proxies(actors.Select(a=>a.gameObject).ToArray());Bake(all);Render(camera,folder+"/ART"+stage+"_RTS_Day.png",1920,1080);Destroy(all);
                 var pivot=pair[0].transform.position+Vector3.back*3.2f-Vector3.right*3.5f;
                 foreach(var a in actors)a.gameObject.SetActive(pair.Contains(a.gameObject));
                 for(int i=0;i<2;i++)
@@ -328,13 +330,24 @@ namespace TaskForce.Art.CompareBodies
                     CameraPose(camera,center,new Vector3(6,1.9f,-4.0f),1.15f);Render(camera,folder+$"/{name}_Walk_Quarter.png",1080,1080);
                     a.Jog.SampleAnimation(go,a.Jog.length*.30f);go.transform.SetPositionAndRotation(pivot,Quaternion.Euler(0,90,0));Bake(p);Render(camera,folder+$"/{name}_Jog_Quarter.png",1080,1080);
                     Destroy(p);
-                    if(i==1)
+                    if(i==1||stage==22)
                     {
                         a.Idle.SampleAnimation(go,0);go.transform.SetPositionAndRotation(pivot,Quaternion.Euler(0,90,0));
                         eq.ApplyEquipment(null,null);face.Apply(FaceAccessoryPreview.Style.Hood);
                         p=Proxies(new[]{go});Bake(p);
-                        CameraPose(camera,center,new Vector3(6,1.9f,-4.0f),1.15f);Render(camera,folder+"/Ethan21_OriginalJacket.png",1080,1080);
-                        CameraPose(camera,center,new Vector3(6.4f,.45f,0),1.15f);Render(camera,folder+"/Ethan21_OriginalJacket_Front.png",1080,1080);Destroy(p);
+                        CameraPose(camera,center,new Vector3(6,1.9f,-4.0f),1.15f);Render(camera,folder+"/"+name+"_OriginalJacket.png",1080,1080);
+                        CameraPose(camera,center,new Vector3(6.4f,.45f,0),1.15f);Render(camera,folder+"/"+name+"_OriginalJacket_Front.png",1080,1080);
+                        CameraPose(camera,pivot+Vector3.up*1.20f,new Vector3(6,1.2f,-4.0f),.63f);Render(camera,folder+"/"+name+"_OriginalJacket_Detail.png",1080,1080);
+                        if(stage==22)
+                        {
+                            // Matched close diagnostic only: directional grazing light reveals the baked normal detail.
+                            var sun=UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None).First(l=>l.type==LightType.Directional);
+                            var prevRot=sun.transform.rotation;var prevIntensity=sun.intensity;
+                            sun.transform.rotation=Quaternion.Euler(18,-48,0);sun.intensity=2.0f;
+                            Render(camera,folder+"/"+name+"_RakingLight_Detail.png",1080,1080);
+                            sun.transform.rotation=prevRot;sun.intensity=prevIntensity;
+                        }
+                        Destroy(p);
                         eq.ApplyEquipment("visual.armor.reinforced",null);face.Apply(FaceAccessoryPreview.Style.Hood);
                     }
                 }
@@ -358,7 +371,7 @@ namespace TaskForce.Art.CompareBodies
                 }
                 Bake(props);
                 for(int i=0;i<2;i++){var b=new Bounds(pair[i].transform.position,Vector3.zero);foreach(var p in props.Where(p=>p.source.transform.IsChildOf(pair[i].transform)))b.Encapsulate(p.visual.GetComponent<MeshRenderer>().bounds);stats[i].height=b.size.y;stats[i].travel=tracks[i].Travel;stats[i].maxJointDelta=tracks[i].MaxBoneDelta;stats[i].rootStep=tracks[i].MaxRootStep;}
-                var report=new PairReport{graphics=SystemInfo.graphicsDeviceName,actors=stats};File.WriteAllText(folder+"/motion_comparison_metrics.json",JsonUtility.ToJson(report,true));light.RestorePipeline();Debug.Log("TFART21_RENDER_PASS "+JsonUtility.ToJson(report));
+                var report=new PairReport{graphics=SystemInfo.graphicsDeviceName,actors=stats};File.WriteAllText(folder+"/motion_comparison_metrics.json",JsonUtility.ToJson(report,true));light.RestorePipeline();Debug.Log("TFART"+stage+"_RENDER_PASS "+JsonUtility.ToJson(report));
             }
             finally{QualitySettings.renderPipeline=previous;}
         }

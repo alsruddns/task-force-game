@@ -1,0 +1,4 @@
+Unity Play Mode TaskForce.Art 25/25 passed, hidden batch exit 0.
+TFART22 Ethan21_Before travel=8.667 joint=14.86
+TFART22 Ethan22 travel=8.667 joint=14.86
+TFART22_RUNTIME_PASS real baked maps, unchanged low geometry and native rig, LOD modular equipment and motion.

@@ -123,3 +123,6 @@ Hollow Runner derives from previous licensed GNM original infected mesh/rig; exi
 
 ## TF-ART-21 original fitted costume pilot (2026-12-28)
 Locally authored independent original jacket and trouser meshes, fitted collar/shoulder yoke/closure/seams, original decorative vest surfaces and locally generated procedural 1024px textile/trim/boot/helmet/hood color and normal maps; no new outside assets. Preserved ART20 native CC0 MPFB2 proportions/53-bone rig, existing CMU ordinary locomotion retarget (previously licensed and attributed) and original cosmetic groups. Prior GNM Apache-2.0 and Poly Haven CC0 environment provenance intact. No raw upstream weights, source motion or paid service, actual equipment functionality or external publishing.
+
+## TF-ART-22 original high-to-low jacket bake (2026-12-28)
+Original ART21 continuous garment low mesh, locally generated high-detail cloth fold geometry and fabric shader. Actual Blender Cycles selected-to-active tangent normals, emission albedo and roughness bake, local smoothness mask conversion; new original 1024 maps and editable high source only. Approved ART20 body and prior MPFB CC0/GNM Apache-2.0/CMU ordinary movement provenance unchanged. No external assets, raw weights/motion, paid service, copied reference art or actual equipment functionality.

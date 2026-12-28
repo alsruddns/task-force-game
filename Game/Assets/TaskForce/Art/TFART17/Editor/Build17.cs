@@ -214,6 +214,47 @@ namespace TaskForce.Art.CompareBodies
             Check(m.animationError<.01f&&m.avatarValid&&m.avatarHuman,"rig merge/avatar");
             EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();File.WriteAllText(Report+"/unity_metrics.json",JsonUtility.ToJson(m,true));Debug.Log("TFART21_BUILD_PASS "+JsonUtility.ToJson(m));
         }
+        [MenuItem("Task Force/Art/Build TF-ART-22 high-to-low baked cloth")]
+        public static void BuildBakedCloth22()
+        {
+            Root="Assets/TaskForce/Art/TFART22";Report="../Docs/Art/TFART22";SceneName="TFART22_Preview";claire=false;stats.Clear();
+            var scene=EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART21/TFART21_Preview.unity",OpenSceneMode.Single);
+            EditorSceneManager.SaveScene(scene,Root+"/"+SceneName+".unity",true);
+            scene=EditorSceneManager.OpenScene(Root+"/"+SceneName+".unity",OpenSceneMode.Single);
+            foreach(var guid in AssetDatabase.FindAssets("t:Mesh",new[]{Root+"/Meshes"}))AssetDatabase.DeleteAsset(AssetDatabase.GUIDToAssetPath(guid));
+            var cam=UnityEngine.Object.FindFirstObjectByType<Camera>();var m=new Metrics();
+            var prior=GameObject.Find("Ethan21");prior.name="Ethan21_Before";
+            var old=GameObject.Find("Ethan20_Before");
+            Directory.CreateDirectory(Root+"/Materials");AssetDatabase.Refresh();
+            string n="Art22_JacketBaked",path=Root+"/Materials/"+n+".mat";
+            string alb=Root+"/Textures/"+n+"_Albedo.png",norm=Root+"/Textures/"+n+"_Normal.png",mask=Root+"/Textures/"+n+"_Mask.png";
+            foreach(var (filename,isNormal,linear) in new[]{(alb,false,false),(norm,true,true),(mask,false,true)})
+            {
+                var imp=(TextureImporter)AssetImporter.GetAtPath(filename);Check(imp!=null,"baked texture missing "+filename);
+                imp.textureType=isNormal?TextureImporterType.NormalMap:TextureImporterType.Default;imp.sRGBTexture=!linear;imp.mipmapEnabled=true;imp.maxTextureSize=1024;imp.SaveAndReimport();
+            }
+            var mat=AssetDatabase.LoadAssetAtPath<Material>(path);if(mat==null){mat=new Material(Shader.Find("Universal Render Pipeline/Lit"));AssetDatabase.CreateAsset(mat,path);}
+            mat.SetColor("_BaseColor",new Color(.52f,.56f,.50f,1));mat.SetTexture("_BaseMap",AssetDatabase.LoadAssetAtPath<Texture2D>(alb));mat.SetTexture("_BumpMap",AssetDatabase.LoadAssetAtPath<Texture2D>(norm));mat.EnableKeyword("_NORMALMAP");
+            mat.SetFloat("_BumpScale",.82f);mat.SetTexture("_MetallicGlossMap",AssetDatabase.LoadAssetAtPath<Texture2D>(mask));mat.EnableKeyword("_METALLICSPECGLOSSMAP");mat.SetFloat("_Metallic",0);mat.SetFloat("_Smoothness",1f);mat.SetFloat("_Cull",0);EditorUtility.SetDirty(mat);
+            var prefab=BuildModel(ref m.bindError,ref m.animationError,out m.avatarValid,out m.avatarHuman,out var nativeClips);
+            var native=(GameObject)PrefabUtility.InstantiatePrefab(prefab);native.name="Ethan22";
+            native.transform.SetPositionAndRotation(old.transform.position,old.transform.rotation);native.transform.localScale=old.transform.localScale;
+            var eq=native.GetComponent<ArtEquipmentPreview>();eq.ApplyEquipment("visual.armor.reinforced",null);
+            var face=native.GetComponent<FaceAccessoryPreview>();face.Apply(FaceAccessoryPreview.Style.Hood);
+            native.AddComponent<VignetteActor>().Configure(eq,face,"visual.armor.reinforced",null,FaceAccessoryPreview.Style.Hood,false);
+            var parts=native.GetComponentsInChildren<SkinnedMeshRenderer>(true).Select(s=>new DistanceMeshPreview.Part{renderer=s,nearMesh=s.sharedMesh,farMesh=Reduce(s.sharedMesh,"MPFB")}).ToArray();
+            native.AddComponent<DistanceMeshPreview>().Configure(parts,cam);
+            native.AddComponent<ComparisonGaitPreview>().Configure(ComparisonGaitPreview.Variant.MocapMpfbEthan22,nativeClips["Idle"],nativeClips["Walk"],nativeClips["Run"]);
+            UnityEngine.Object.DestroyImmediate(old);nativeClips["Idle"].SampleAnimation(native,0);
+            m.actors=new[]{Measure(prior),Measure(native)};
+            var rs=GameObject.Find("Map01_EnvironmentModules").GetComponentsInChildren<MeshRenderer>();m.staticRenderers=rs.Length;m.staticTriangles=rs.Sum(r=>r.GetComponent<MeshFilter>().sharedMesh.triangles.Length/3);m.reducedMeshes=stats.ToArray();
+            Check(m.staticRenderers==44&&m.staticTriangles==62800,"static scene changed");
+            Check(m.actors[1].nearTris==m.actors[0].nearTris,"baked geometry near triangle count changed");
+            Check(m.actors[1].visibleSkins==m.actors[0].visibleSkins,"batching count");
+            Check(m.actors[1].farTris<m.actors[1].nearTris*.88f,"far reduction");
+            Check(m.animationError<.01f&&m.avatarValid&&m.avatarHuman,"rig merge/avatar");
+            EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();File.WriteAllText(Report+"/unity_metrics.json",JsonUtility.ToJson(m,true));Debug.Log("TFART22_BUILD_PASS "+JsonUtility.ToJson(m));
+        }
         static void BuildSelected()
         {
             stats.Clear();
@@ -262,6 +303,7 @@ namespace TaskForce.Art.CompareBodies
         }
         static Material ResolveMaterial(string material)
         {
+            if(material.StartsWith("Art22_")){var m=AssetDatabase.LoadAssetAtPath<Material>("Assets/TaskForce/Art/TFART22/Materials/"+material+".mat");Check(m!=null,"missing baked cloth material "+material);return m;}
             if(material.StartsWith("Art21_")){var m=AssetDatabase.LoadAssetAtPath<Material>("Assets/TaskForce/Art/TFART21/Materials/"+material+".mat");Check(m!=null,"missing original outfit material "+material);return m;}
             string role=material switch{
               "Tailored_Jacket" or "Tailored_Seam" or "Jacket" or "Trousers" or "Field_Textile" or "Fabric_Wear"=>"Olive",

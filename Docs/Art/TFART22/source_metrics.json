@@ -1,0 +1,19 @@
+{
+  "lowJacketTris": 5400,
+  "highJacketTris": 129600,
+  "lowVertexCoordinateChange": 0.0,
+  "highDisplacementMaxM": 0.008969712776607179,
+  "mapsSize": 1024,
+  "bakeTimesSeconds": {
+    "Art22_JacketBaked_Normal": 8.6,
+    "Art22_JacketBaked_Albedo": 2.98,
+    "Art22_JacketBaked_Roughness": 7.91
+  },
+  "bakeMethod": "Cycles selected-to-active actual high sculpt tangent normals, emission albedo and roughness",
+  "rigBones": 53,
+  "actions": [
+    "MPFB_Idle",
+    "MPFB_NaturalJog",
+    "MPFB_NaturalWalk"
+  ]
+}
