@@ -64,6 +64,86 @@ namespace TaskForce.Rts.Tests
             Assert.That(File.ReadAllText(output), Is.EqualTo(json));
         }
 
+        [Test]
+        public void ExportedManifestValidatesInAnyRowOrderWithoutChangingEitherInput()
+        {
+            string originalLayout = JsonUtility.ToJson(layout);
+            var candidate = Map01RegionManifest.Create(layout);
+            Array.Reverse(candidate.regions);
+            string json = JsonUtility.ToJson(candidate, true);
+            File.WriteAllText(output, json);
+
+            Assert.That(Map01RegionManifestValidation.CheckFile(output, layout), Is.Empty);
+            Assert.That(File.ReadAllText(output), Is.EqualTo(json));
+            Assert.That(JsonUtility.ToJson(layout), Is.EqualTo(originalLayout));
+        }
+
+        [Test]
+        public void ReportsAnOldOrRescaledManifestWithoutReplacingLayoutData()
+        {
+            string originalLayout = JsonUtility.ToJson(layout);
+            var candidate = Map01RegionManifest.Create(layout);
+            candidate.schemaVersion = 0;
+            candidate.unityUnitsPerMeter = 10;
+            candidate.sectorSizeMeters = 50;
+            candidate.mapBoundsXZ.maxX = 150;
+            candidate.regions[0].centerX /= 10;
+            candidate.regions[0].containingSectorRow = 0;
+            string id = candidate.regions[0].id;
+            File.WriteAllText(output, JsonUtility.ToJson(candidate));
+
+            var issues = Map01RegionManifestValidation.CheckFile(output, layout);
+            Assert.That(issues, Does.Contain("Unsupported manifest schema 0; expected 1."));
+            Assert.That(issues, Does.Contain("Units must be 1 Unity unit per meter."));
+            Assert.That(issues, Has.Some.Contains("500 m sectors"));
+            Assert.That(issues, Does.Contain("Map bounds differ from the current layout."));
+            Assert.That(issues, Has.Some.Contains($"Region '{id}' center differs"));
+            Assert.That(issues, Has.Some.Contains($"Region '{id}' containing sector differs"));
+            Assert.That(JsonUtility.ToJson(layout), Is.EqualTo(originalLayout));
+        }
+
+        [Test]
+        public void ReportsUnknownDuplicateMissingAndOutOfBoundsRegionData()
+        {
+            var candidate = Map01RegionManifest.Create(layout);
+            string missing = candidate.regions[0].id;
+            string duplicate = candidate.regions[1].id;
+            string outside = candidate.regions[2].id;
+            candidate.regions[0].id = "unregistered-region";
+            candidate.regions[2].centerX = 1501;
+            candidate.regions[2].containingSectorBoundsXZ.maxZ = 1501;
+            Array.Resize(ref candidate.regions, 8);
+            candidate.regions[7] = candidate.regions[1];
+            File.WriteAllText(output, JsonUtility.ToJson(candidate));
+
+            var issues = Map01RegionManifestValidation.CheckFile(output, layout);
+            Assert.That(issues, Does.Contain("Unknown region ID 'unregistered-region'."));
+            Assert.That(issues, Does.Contain($"Duplicate region ID '{duplicate}'."));
+            Assert.That(issues, Does.Contain($"Missing region ID '{missing}'."));
+            Assert.That(issues, Does.Contain($"Region '{outside}' center is outside Map01."));
+            Assert.That(issues, Does.Contain($"Region '{outside}' containing sector bounds are invalid or outside Map01."));
+        }
+
+        [TestCase("{}")]
+        [TestCase("{broken")]
+        [TestCase("[]")]
+        public void RejectsMissingSchemaFieldsAndMalformedJson(string json)
+        {
+            File.WriteAllText(output, json);
+            Assert.That(Map01RegionManifestValidation.CheckFile(output, layout), Has.Some.StartsWith("Invalid manifest JSON:"));
+        }
+
+        [Test]
+        public void RejectsOmittedSectorZeroInsteadOfTreatingItAsAValidNumber()
+        {
+            var candidate = Map01RegionManifest.Create(layout);
+            string json = JsonUtility.ToJson(candidate).Replace("\"containingSectorColumn\":0,", "");
+            Assert.That(json, Is.Not.EqualTo(JsonUtility.ToJson(candidate)));
+            File.WriteAllText(output, json);
+
+            Assert.That(Map01RegionManifestValidation.CheckFile(output, layout), Has.Some.Contains("containingSectorColumn"));
+        }
+
         [TestCase(-1500, -1000, 0, 1)]
         [TestCase(1500, 1500, 5, 5)]
         public void MapsOnGridAndOuterEdgesToAnExistingSector(float x, float z, int column, int row)

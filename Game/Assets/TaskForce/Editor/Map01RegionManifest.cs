@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.Serialization;
 using UnityEditor;
 using UnityEngine;
 
@@ -8,22 +9,33 @@ namespace TaskForce.Rts.Editor
 {
     public static class Map01RegionManifest
     {
-        [Serializable]
+        [Serializable, DataContract]
         internal sealed class Manifest
         {
-            public int schemaVersion = 1;
-            public string mapId = "map01";
-            public int unityUnitsPerMeter = 1;
-            public int sectorsPerAxis = Map01Layout.SectorsPerSide;
-            public int sectorSizeMeters = Map01Layout.SectorSize;
-            public XzBounds mapBoundsXZ;
-            public RegionAnchor[] regions;
+            [DataMember(IsRequired = true)] public int schemaVersion = 1;
+            [DataMember(IsRequired = true)] public string mapId = "map01";
+            [DataMember(IsRequired = true)] public int unityUnitsPerMeter = 1;
+            [DataMember(IsRequired = true)] public int sectorsPerAxis = Map01Layout.SectorsPerSide;
+            [DataMember(IsRequired = true)] public int sectorSizeMeters = Map01Layout.SectorSize;
+            [DataMember(IsRequired = true)] public XzBounds mapBoundsXZ;
+            [DataMember(IsRequired = true)] public RegionAnchor[] regions;
         }
 
-        [Serializable]
+        [Serializable, DataContract]
         internal struct XzBounds
         {
-            public float minX, minZ, maxX, maxZ;
+            [DataMember(IsRequired = true)] public float minX;
+            [DataMember(IsRequired = true)] public float minZ;
+            [DataMember(IsRequired = true)] public float maxX;
+            [DataMember(IsRequired = true)] public float maxZ;
+
+            internal bool Contains(float x, float z) => x >= minX && x <= maxX && z >= minZ && z <= maxZ;
+
+            internal bool FitsInside(XzBounds map) =>
+                minX < maxX && minZ < maxZ && map.Contains(minX, minZ) && map.Contains(maxX, maxZ);
+
+            internal bool Matches(XzBounds other) =>
+                minX == other.minX && minZ == other.minZ && maxX == other.maxX && maxZ == other.maxZ;
 
             internal XzBounds(Rect bounds)
             {
@@ -34,13 +46,15 @@ namespace TaskForce.Rts.Editor
             }
         }
 
-        [Serializable]
+        [Serializable, DataContract]
         internal struct RegionAnchor
         {
-            public string id;
-            public float centerX, centerZ;
-            public int containingSectorColumn, containingSectorRow;
-            public XzBounds containingSectorBoundsXZ;
+            [DataMember(IsRequired = true)] public string id;
+            [DataMember(IsRequired = true)] public float centerX;
+            [DataMember(IsRequired = true)] public float centerZ;
+            [DataMember(IsRequired = true)] public int containingSectorColumn;
+            [DataMember(IsRequired = true)] public int containingSectorRow;
+            [DataMember(IsRequired = true)] public XzBounds containingSectorBoundsXZ;
         }
 
         public static void ExportBatch()

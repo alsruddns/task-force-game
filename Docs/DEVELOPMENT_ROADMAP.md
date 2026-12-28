@@ -1284,3 +1284,16 @@ Unity에서 저장된 `Map01Layout.asset`을 선택하고 Inspector의 **Scene o
 - 스키마 1은 원본 ID로 정렬한 7개 지역 중심의 월드 X/Z 좌표, Map01 전체 3,000 × 3,000m 경계, 중심점이 속한 500m 구획 경계 및 0부터 시작하는 열·행 번호를 기록한다. Unity 단위 1은 1m다. 지역의 지리 경계는 별도로 정의되어 있지 않으며, 구획 경계는 배치 참고용이다.
 - ART38의 300 × 300 축소 시안과 비교할 때만 내보낸 좌표를 10으로 나눈다. 내보내기는 레이아웃, 씬, 지형, 원본 아트의 데이터를 수정하지 않는다. 유효하지 않은 ID·중심 좌표·지역 수는 내보내기 전에 차단하며, 기존 JSON 파일을 덮어쓰지 않는다.
 - 숨김 Windows Edit Mode에서 `Map01RegionManifestTests` 9개와 기존 구획·건물·배치 도구 회귀 16개를 통과했다. 실제 배치 진입점으로 저장된 레이아웃의 7개 중심점을 내보냈고, 원본 에셋 변경이 없음을 확인했다. 결과 예시는 `Game/Logs/Map01RegionManifest-20261228-190256-549.json`이다. Inspector 화면과 파일 선택 창은 수동으로 확인하지 않았다.
+
+## TF-CORE-22C Map01 지역 배치 JSON 검증
+
+저장한 `Map01Layout.asset`의 Inspector에서 **Scene overlay → Regions → Validate region placement JSON (read-only)**를 눌러 JSON 보고서를 검사한다. CLI에서는 Unity를 숨김 배치로 실행하고 아래처럼 파일의 절대 경로를 지정한다. 정상 파일은 성공을 기록하고, 불일치가 있으면 오류 목록과 함께 실패 코드로 종료한다.
+
+```text
+-batchmode -nographics -noaudio -quit -executeMethod TaskForce.Rts.Editor.Map01RegionManifestValidation.ValidateBatch
+-tfRegionManifest "<JSON 파일 절대 경로>"
+```
+
+22B의 스키마 1을 그대로 읽는다. 필수 필드, Map01 ID·월드 경계, Unity 단위 1=1m, 6×6의 500m 구획과 7개 지역을 현재 저장된 레이아웃과 대조한다. 잘못된 지역 ID, 중복·누락, 맵 밖 중심점·경계, 이전 레이아웃의 좌표나 구획 차이를 보고한다. 지역 순서는 검증에 영향을 주지 않는다. 원본 에셋이나 후보 JSON을 수정하는 경로는 없으며, 구획 경계는 배치 참고값이다.
+
+숨김 Windows Edit Mode 32개 통과. 22B 원본 JSON 배치 검증은 종료 코드 0, 단위·지역 ID·중심점을 바꾼 임시 JSON은 항목별 오류와 종료 코드 1을 반환했다. 두 실행 전후 Map01 레이아웃 파일이 동일했다. 로그는 `Game/Logs/TFCORE22C-Edit.{xml,log}`, `TFCORE22C-{Valid,Invalid}.log`에 있다. Inspector 및 파일 선택 창의 수동 확인은 남아 있다.

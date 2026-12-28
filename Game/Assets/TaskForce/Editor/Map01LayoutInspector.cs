@@ -61,8 +61,11 @@ namespace TaskForce.Rts.Editor
             EditorGUILayout.HelpBox("Select a marker in Scene view, then drag it or edit its Inspector fields. " +
                 "Bake after navigation changes. Sight and placement flags are editor metadata.", MessageType.Info);
 
-            if (layer == Layer.Regions && GUILayout.Button("Export region placement JSON"))
-                ExportRegionManifest(data);
+            if (layer == Layer.Regions)
+            {
+                if (GUILayout.Button("Export region placement JSON")) ExportRegionManifest(data);
+                if (GUILayout.Button("Validate region placement JSON (read-only)")) ValidateRegionManifest(data);
+            }
             if (layer == Layer.Terrain) DrawTerrainBounds(data);
             if (DraftLayer) DrawPlacementDraft(data);
             EditorGUI.BeginChangeCheck();
@@ -97,6 +100,23 @@ namespace TaskForce.Rts.Editor
             {
                 EditorUtility.DisplayDialog(title, error.Message, "OK");
             }
+        }
+
+        private static void ValidateRegionManifest(Map01Layout data)
+        {
+            const string title = "Validate Map01 region placement";
+            if (EditorUtility.IsDirty(data))
+            {
+                EditorUtility.DisplayDialog(title, "Save or discard layout edits before comparing a manifest.", "OK");
+                return;
+            }
+
+            string path = EditorUtility.OpenFilePanel(title, "", "json");
+            if (string.IsNullOrEmpty(path)) return;
+            var validationIssues = Map01RegionManifestValidation.CheckFile(path, data);
+            EditorUtility.DisplayDialog(title, validationIssues.Count == 0
+                ? "The manifest matches the saved Map01 layout."
+                : string.Join("\n", validationIssues), "OK");
         }
 
         private void DrawTerrainBounds(Map01Layout data)
