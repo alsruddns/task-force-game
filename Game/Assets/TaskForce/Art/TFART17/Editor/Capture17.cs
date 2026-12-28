@@ -745,6 +745,31 @@ namespace TaskForce.Art.CompareBodies
                 Debug.Log("TFART25_RENDER_PASS "+SystemInfo.graphicsDeviceName);
             }finally{QualitySettings.renderPipeline=previous;}
         }
+        public static void CaptureWardrobes33()
+        {
+            const string folder="../Docs/Art/TFART33";
+            ShaderUtil.allowAsyncCompilation=false;if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)throw new Exception("No graphics device");
+            var previous=QualitySettings.renderPipeline;
+            try
+            {
+                EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART33/TFART33_Preview.unity",OpenSceneMode.Single);
+                var camera=UnityEngine.Object.FindFirstObjectByType<Camera>();var light=UnityEngine.Object.FindFirstObjectByType<ArtLightingPreset>();light.Apply(false,false);
+                var actors=UnityEngine.Object.FindObjectsByType<VignetteActor>(FindObjectsSortMode.None);
+                var squad=new[]{GameObject.Find("Ethan26"),GameObject.Find("Noah33"),GameObject.Find("Alex33"),GameObject.Find("Claire26")};
+                foreach(var a in actors){a.GetComponent<Animator>().runtimeAnimatorController.animationClips.FirstOrDefault(c=>c.name=="Idle"||c.name=="Ambient")?.SampleAnimation(a.gameObject,0);a.GetComponent<DistanceMeshPreview>().Apply(false);}
+                foreach(var g in squad){var v=g.GetComponent<VisualGaitTransitionPreview>();v.Idle.SampleAnimation(g,0);}
+                var all=Proxies(actors.Select(a=>a.gameObject).ToArray());Bake(all);Render(camera,folder+"/Squad_RTS_World.png",1920,1080);Destroy(all);
+                var pivot=squad[0].transform.position+Vector3.back*3.2f-Vector3.right*3.5f;
+                foreach(var a in actors)a.gameObject.SetActive(squad.Contains(a.gameObject));
+                for(int i=0;i<squad.Length;i++){var g=squad[i];g.transform.SetPositionAndRotation(pivot+Vector3.forward*(i*1.55f),Quaternion.Euler(0,90,0));g.GetComponent<VisualGaitTransitionPreview>().Idle.SampleAnimation(g,0);}
+                var props=Proxies(squad);var center=pivot+Vector3.forward*2.325f+Vector3.up*.91f;
+                CameraPose(camera,center,new Vector3(7,2.5f,-1.1f),1.93f);Bake(props);Render(camera,folder+"/Squad_Quarter.png",1920,1080);
+                CameraPose(camera,center,new Vector3(7,12,-2.8f),4.9f);Render(camera,folder+"/Squad_RTS_Comparison.png",1920,1080);
+                for(int i=0;i<squad.Length;i++){var g=squad[i];var v=g.GetComponent<VisualGaitTransitionPreview>();v.Walk.SampleAnimation(g,v.Walk.length*.36f);g.transform.SetPositionAndRotation(pivot+Vector3.forward*(i*1.55f),Quaternion.Euler(0,90,0));}
+                CameraPose(camera,center,new Vector3(7,2.5f,-1.1f),1.93f);Bake(props);Render(camera,folder+"/Squad_Walk.png",1920,1080);Destroy(props);
+                light.RestorePipeline();Debug.Log("TFART33_RENDER_PASS "+SystemInfo.graphicsDeviceName);
+            }finally{QualitySettings.renderPipeline=previous;}
+        }
         public static void CaptureCosmetics26()
         {
             const string folder="../Docs/Art/TFART26";

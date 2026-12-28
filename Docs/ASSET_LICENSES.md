@@ -156,3 +156,6 @@ Original geometric wharf, pier, decorative gantry exterior silhouette, generic f
 
 ## TF-ART-32 — Original human motion presentation blend
 No new motion assets, model, textures or third-party license. Uses exact prior ART26 native Ethan/Claire visuals and already documented ordinary CMU walk/run plus original idle animation. Independent original Unity visual pose transition script and isolated preview; no production movement or game-state integration. Actual silent comparison video from same-camera offscreen Unity frames.
+
+### TF-ART-33 — Noah and Alex wardrobe variants
+Original in-project material tints of existing TF-ART-21/22/26 artist-authored textiles; no new external asset, no external insignia, no new texture or model provenance. Exact previously licensed MPFB2 CC0 53-bone male base, original clothing meshes/normal maps and original cosmetic modules reused; CMU motion derivatives as recorded in TF-ART-15B. No new rig, motion or gameplay asset.

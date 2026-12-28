@@ -1,0 +1,3 @@
+Noah33: 53 bones, 2 skins, near 18202 triangles, far 8189, 21 materials, 21 submeshes; variants Art21_Binding,Art21_Panel,Art21_Stitch,Art21_Trousers,Art21_Vest,Art22_JacketBaked,Art26_CapEthan,Art26_HoodEthan
+Alex33: 53 bones, 3 skins, near 20426 triangles, far 9733, 24 materials, 27 submeshes; variants Art21_Binding,Art21_Panel,Art21_Stitch,Art21_Trousers,Art21_Vest,Art22_JacketBaked,Art26_CapEthan,Art26_HoodEthan
+Static renderers 44; triangles 67775; actors 11
