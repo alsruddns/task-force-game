@@ -1,0 +1,18 @@
+# TF-ART-57 — Original noncombat jump/landing silhouette study
+
+Separate visual-only study on approved ART32 Ethan/Claire, both 53-bone native MPFB2 rigs. Existing bodies, wardrobe, near/far meshes, CMU-based idle/walk/jog references, controllers and assets remain unchanged. Local verified CMU cache includes only ordinary walk/run; no additional motion capture or external asset acquired. New jump movement is original authored pose curves and two-bone decorative foot contact solver, not real-world motion training or simulation. No production scene, F input, physics, range, floor, damage, cooldown, game rule, action controller or gameplay integration changed. The actual game F rules remain separate and unapproved. The new component must not own gameplay transforms.
+
+An illustrative external path (0.72 art units horizontal, 0.34 peak vertical) is identical for both pose variants and purely a demo. Before/after compares idle pose following that path against the original jump pose: preparation crouch, backward arm sweep, forward arm lift with elbows bent, airborne leg tuck, knee/pelvis landing flex and settle to exact original idle. This uses a hand-authored sequence from rest rather than mocap, intentionally a small symmetrical standing jump; transitions from real moving gaits, uneven surfaces, foot roll/toe-off and all clothing poses have not been fully tested. The low-cost same rig and materials are retained.
+
+Actual hidden Unity 6000.3.31f1 D3D11 RX570 URP RenderTexture, deterministic pose sampling at 60Hz, existing baked skinned capture technique. 120 rendered frames at 1280x720/20fps, 6.0s silent H264 comparison, 3s side then 3s high RTS view. Six actual 1920x1080 stills at preparation, airborne and landing. Side-by-side labels clarify idle pose is the artificial control group, not footage of an actual earlier game implementation. Decoded key frames inspected; 120-frame complete decode, no audio. No live FPS claim.
+
+| Model | Bones | Near / far triangles | Max external root error | Max grounded ball-marker deviation | Peak per-60Hz joint angle step |
+|---|---:|---:|---:|---:|---:|
+| Ethan | 53 | 20426 / 9733 | 0 | 0.000000391m | 13.0764° |
+| Claire | 53 | 21665 / 10950 | 0 | 0.000000487m | 13.0763° |
+
+Grounded deviation compares foot-ball marker with the original idle relative anchor, not full sole collision/contact, so tiny numerical error is not a physical guarantee. Minimum marker heights .013779m/.016114m remain the original baseline. The first visible version had straight arms during apex; a second angle interpolation attempt produced a peak 24.67° step. Final explicitly interpolated angular curve avoids that abrupt vector interpolation while keeping elbow bend. Final scene footage visually checked at preparation, flight, landing, side and high camera. New PlayMode test verifies original idle local pose return, body/root invariance and foot marker. Existing design remains a prototype until actual user review and eventual separate gameplay integration approval.
+
+Reproduce frames with hidden Unity executeMethod TaskForce.Art.CompareBodies.Capture17.CaptureJump57Movie; source pose VisualJumpPosePreview.cs and renderer CaptureJump57.cs. Label overlay source ArtPipeline/TF-ART-57/labels.py; run from repo root after capture. Encode frame_%03d.png at 20fps with side label first 3 seconds and RTS label next 3, 120 frames, H264 yuv420p, no audio. Existing local Segoe UI is used only for rendered text, not shipped as a font.
+
+PlayMode art regression: 58 passed, 0 failed, 1 separate ART56 GPU-only test intentionally skipped. New jump test passed.

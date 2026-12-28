@@ -1,0 +1,50 @@
+{
+    "gpu": "Radeon RX 570 Series",
+    "variants": [
+        {
+            "actor": "Ethan_idlePath",
+            "bones": 53,
+            "nearTris": 20426,
+            "farTris": 9733,
+            "rootError": 0.0,
+            "groundBallDrift": 0.0,
+            "minimumBallHeight": 0.013779425993561745,
+            "peakJointStep": 0.0,
+            "travel": 0.7200000286102295
+        },
+        {
+            "actor": "Ethan_jump",
+            "bones": 53,
+            "nearTris": 20426,
+            "farTris": 9733,
+            "rootError": 0.0,
+            "groundBallDrift": 3.911377461918164e-7,
+            "minimumBallHeight": 0.013779019936919213,
+            "peakJointStep": 13.076440811157227,
+            "travel": 0.7200000286102295
+        },
+        {
+            "actor": "Claire_idlePath",
+            "bones": 53,
+            "nearTris": 21665,
+            "farTris": 10950,
+            "rootError": 0.0,
+            "groundBallDrift": 0.0,
+            "minimumBallHeight": 0.01611412689089775,
+            "peakJointStep": 0.0,
+            "travel": 0.7200000286102295
+        },
+        {
+            "actor": "Claire_jump",
+            "bones": 53,
+            "nearTris": 21665,
+            "farTris": 10950,
+            "rootError": 0.0,
+            "groundBallDrift": 4.874439696322952e-7,
+            "minimumBallHeight": 0.01611368916928768,
+            "peakJointStep": 13.076260566711426,
+            "travel": 0.7200000286102295
+        }
+    ],
+    "duration": 6.0
+}
