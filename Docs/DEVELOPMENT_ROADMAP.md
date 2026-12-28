@@ -263,3 +263,17 @@ AGENTS v20 및 GDD v0.57 §§9.1/9.6 기준. Map01의 기존 8칸 인벤토리·
 - Edit Mode `InventoryLogisticsTests|InventorySlotTests|SupplyCrateTests` 13/13. Play Mode `Map01LogisticsTests|Map01InventoryTests|Map01InjuryTests|Map01GrowthTests|SupplyFlowTests` 8/8. `Game/TestResults/CORE03B-Edit.xml`, `CORE03B-Play.xml`에 기록했다. Map01 편성부터 HUD 습득·박스 사용·양도·2개 분할 드롭 및 회수까지 검증했다.
 
 Windows x64 `Game/Builds/TFCORE03B/TaskForce.exe`에서 **Use default squad → 대원 선택 → 시험 상자 인근에서 Take Supply**로 시작한다. `-tfCore03B -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -logFile CORE03B-Windows.log` 실행 검사는 박스 습득·사용, F6 17개에서 이동속도 29m/s, 내용물 15개가 든 박스 양도를 확인했다. Windows 잠금으로 직접 조작, 한글 글립 및 최종 화면 배치는 미검수다. 예비 수량은 실제 공격·재장전·고장 시스템과 연결하지 않았다.
+
+## TF-CORE-03C Map01 아이템 생성·파밍
+
+GDD v0.58 §9.4 및 AGENTS v21 기준. Map01 출격 시 기존 고정 상자를 먼저 배치하고 경기 시간 0초에 소모품 100회, 이후 210초마다 75회를 추첨한다. 매 주기에 7개 지역별 5회를 먼저 예약하고 나머지를 맵 전체에서 추첨한다. 지역별 가중치 보너스는 없다. 파츠, 장비, 설치 장비는 각각 독립 10회 판정하며 GDD의 확률·가중치·수량을 유지한다. 경기 시간 900/1800초에 LV2/LV3 후보를 열고, 일반 파밍에서 실제 배치된 LV3와 발전기는 각 경기 누적 2개로 제한한다. 잠금 이후 첫 정규 추첨은 각각 1050/1890초다. LV 상한에 닿으면 남은 하위 LV 장비가 후보가 된다.
+
+- Map01Layout의 파밍 정책과 맵 설정의 고정 보급 데이터를 분리했다. 실제 랜덤 위치는 1층에서 배치하며, 지역 추첨은 우선 지역 중심의 설정 반경 안에서 한다. 에디터의 **Edit fixed supply data / Validate fixed supplies**에서 고정 ID·수량·층·위치를 다룬다. 고정과 랜덤 모두 맵 경계·NavMesh·시작점으로 이어지는 경로·바닥·층·물과 장애물을 검증한다. 고정 장비 한 위치에는 장비 하나를 설정한다. 몬스터 처치 보상은 기존 XP이고, 미획득 물자는 다음 추첨에도 유지된다.
+- 실제로 생성되는 항목은 예비 탄창, 탄창박스, 치료제, 감염치료제, 현재 주무기·방어구 정의다. 탄창박스 초기 내용물은 4개, 신규 주무기는 미장전이다. 파츠·패시브·설치 장비와 나머지 소모품은 GDD 확률표와 생성 계약만 준비했다. 미지원 추첨을 재추첨하거나 가짜 아이템으로 표시하지 않으므로 100/75회와 지역별 5회는 **추첨 보장**이다. 매 주기 실제 획득 가능한 물자 100/75개 및 지역별 5개 보장은 콘텐츠가 채워질 때까지 제한된다. 발전기 상한은 단위 테스트용 정의로 검증했다.
+- Map01 표식은 기존 공유 시야를 사용하며, 습득은 기존 단일 대원·거리·인벤토리 규칙과 같은 층 여부를 확인한다. 다른 모드의 공급과 캠페인 규칙은 구현 범위 밖이다.
+
+Edit Mode `FarmSessionTests|InventoryLogisticsTests|SupplyCrateTests` 15/15, Play Mode `Map01FarmingTests|Map01LogisticsTests|Map01InventoryTests|Map01FloorTests` 7/7. 결과는 `Game/TestResults/CORE03C-Edit.xml`, `CORE03C-Play.xml`에 기록했다. 시드별 추첨 순서, 210초 경계, 그룹 독립성, LV 게이트·누적 상한, 7지역 최소 추첨, 고정과 랜덤 배치 및 습득, 일시정지·미획득 물자 보존을 검증했다.
+
+Windows x64 `Game/Builds/TFCORE03C/TaskForce.exe`에서 **Use default squad → 대원 한 명 선택 → 보급 표시 근처에서 Take Supply**. 자동 확인 옵션은 `-tfCore03C -tfFarmSeed 3103 -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -logFile CORE03C-Windows.log`이다. 시작·210초 구간을 검사하고 두 실행에서 같은 집계를 확인했다. 고정 7곳 외에 랜덤 상자 시작 62곳(소모품 56), 누적 111곳(소모품 102), 소모품 추첨 175회, 정의 미지원 98회(추가 그룹 포함), 유효 위치 부족 0회. 실제 탄창박스 습득 성공, 종료 코드 0. Windows 잠금으로 직접 조작, 화면 배치·한글 글립과 정규 시간 경과를 기다리는 수동 검수는 남아 있다.
+
+공식 GDD v0.58, AGENTS v21, WORLD_STORY_DESIGN v0.5, ONLINE_COOP_DESIGN v0.5는 원문을 별도 문서 커밋에 동기화했다. 스토리 §7은 검토 초안이다.

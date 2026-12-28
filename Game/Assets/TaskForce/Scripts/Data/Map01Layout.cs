@@ -99,6 +99,36 @@ namespace TaskForce.Rts
         public const float BridgeWidth = 28f;
         public float ringRoadInset = 80f;
         public TerrainZone[] terrainZones = Array.Empty<TerrainZone>();
+        public FarmPolicy farming = new();
+        [Min(1)] public float farmingRegionRadius = 180;
+
+        public bool GroundTraversable(Vector2 point)
+        {
+            foreach (var zone in terrainZones)
+                if (zone.floor == 1 && !zone.walkable && zone.bounds.Contains(point)) return false;
+            if (!NearPolyline(mainRiver, point, MainRiverWidth * .5f) &&
+                !NearPolyline(riverBranch, point, BranchRiverWidth * .5f)) return true;
+            foreach (var bridge in internalBridges)
+                if (NearSegment(bridge.from, bridge.to, point, BridgeWidth * .5f)) return true;
+            foreach (var bridge in outerBridges)
+                if (NearSegment(bridge.from, bridge.to, point, BridgeWidth * .5f)) return true;
+            return false;
+        }
+
+        private static bool NearPolyline(Vector2[] line, Vector2 point, float radius)
+        {
+            for (int i = 1; i < line.Length; i++)
+                if (NearSegment(line[i - 1], line[i], point, radius)) return true;
+            return false;
+        }
+
+        private static bool NearSegment(Vector2 a, Vector2 b, Vector2 point, float radius)
+        {
+            Vector2 direction = b - a;
+            float lengthSquared = direction.sqrMagnitude;
+            var nearest = lengthSquared > 0 ? a + Mathf.Clamp01(Vector2.Dot(point - a, direction) / lengthSquared) * direction : a;
+            return (point - nearest).sqrMagnitude < radius * radius;
+        }
         [Min(1f)] public float floorHeight = 5f;
         [Min(.1f)] public float previewPlacementWidth = 2f;
 

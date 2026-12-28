@@ -4,7 +4,7 @@ using UnityEngine.AI;
 
 namespace TaskForce.Rts
 {
-    public sealed class Encounter : MonoBehaviour
+    public sealed partial class Encounter : MonoBehaviour
     {
         public CombatSettings Config { get; private set; }
         internal bool CoreMatch { get; private set; }
@@ -30,7 +30,12 @@ namespace TaskForce.Rts
             return true;
         }
 
-        private void Update() => WaveDemo?.Update(Time.timeAsDouble);
+        private void Update()
+        {
+            double now = Time.timeAsDouble;
+            WaveDemo?.Update(now);
+            if (Farming != null && WaveDemo?.Status.Phase != WavePhase.Cleared) AdvanceFarm(now - farmStarted);
+        }
 
         internal ExtractionProgress ReadBoarding(Vector3 center, SurvivalSettings settings)
         {
@@ -115,12 +120,12 @@ namespace TaskForce.Rts
             }
             GUI.color = previous;
             if (squadVision != null) FlareMarkers.Draw(view, FlareVision, Time.timeAsDouble);
-            SupplyMarkers.Draw(view, supplyCrates);
+            SupplyMarkers.Draw(view, supplyCrates, CoreMatch ? VisibleSupply : null);
             if (WaveDemo?.RescuePoint is Vector3 rescue)
                 RescueMarker.Draw(view, rescue, WaveDemo.BoardingRadius, WaveDemo.Status.Phase == WavePhase.Cleared);
         }
 
-        internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision, SupplySettings supplies, InfectionSettings infection, MapFloorRules floors = null, bool coreMatch = false)
+        internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision, SupplySettings supplies, InfectionSettings infection, MapFloorRules floors = null, bool coreMatch = false, Map01Layout map = null)
         {
             InfectionSettings = infection;
             infection.Validate();
@@ -130,6 +135,7 @@ namespace TaskForce.Rts
             VisionSettings = coreMatch ? MatchCoreRules.ForMapVision(vision) : vision;
             squadVision = new SquadVision(selection, VisionSettings, floors);
             experienceSharing = new ExperienceSharing(coreMatch ? MatchCoreRules.SharingRadius : progression.sharingRadius);
+            PrepareFarm(map, supplies);
             ConfigureSupplies(supplies);
             foreach (var unit in selection.Units)
             {
@@ -152,6 +158,7 @@ namespace TaskForce.Rts
                 }
             }
 
+            StartFarm();
             skin = new Material(selection.Units[0].GetComponentInChildren<MeshRenderer>().sharedMaterial);
             skin.color = new Color(.85f, .14f, .06f);
             int count = config.count;
@@ -195,18 +202,10 @@ namespace TaskForce.Rts
             if (!CoreMatch || settings.equipment == null) return;
             foreach (var placement in settings.equipment)
             {
-                if (placement == null) continue;
-                var definition = InventoryCatalog.FindPickup(placement.equipmentId);
-                if (definition == null || !TryResolveSpawnPoint(placement.position, out var point) || !occupied.Add(point)) continue;
-                if (definition.Kind is ItemKind.Primary or ItemKind.Armor)
-                    supplyCrates.Add(new SupplyCrate(point, new ItemInstance(definition), equipmentPickupDistance));
-                else
-                {
-                    int count = definition.Kind == ItemKind.Magazine ? Mathf.Max(1, placement.quantity) : 1;
-                    var items = new ItemInstance[count];
-                    for (int i = 0; i < count; i++) items[i] = new ItemInstance(definition);
-                    supplyCrates.Add(new SupplyCrate(point, items, equipmentPickupDistance));
-                }
+                var definition = MapSupplyPlacement.FixedItem(settings, placement);
+                if (definition == null || !ResolveFixedSupply(placement.position, placement.floor, out var point) ||
+                    !occupied.Add(point)) continue;
+                AddInventoryCrate(point, definition, placement.quantity);
             }
         }
 
@@ -214,7 +213,7 @@ namespace TaskForce.Rts
         {
             if (points == null) return;
             foreach (var point in points)
-                if (TryResolveSpawnPoint(point, out var resolved) && occupied.Add(resolved))
+                if (ResolveFixedSupply(point, 1, out var resolved) && occupied.Add(resolved))
                     supplyCrates.Add(new SupplyCrate(resolved, item, distance));
         }
 
@@ -269,7 +268,7 @@ namespace TaskForce.Rts
             float distanceSquared = float.PositiveInfinity;
             foreach (var crate in supplyCrates)
             {
-                if (!crate.InRange(origin)) continue;
+                if (!crate.InRange(origin) || !OnSameSupplyFloor(origin, crate.Position)) continue;
                 if (crate.IsEmpty)
                 {
                     emptyNearby = true;

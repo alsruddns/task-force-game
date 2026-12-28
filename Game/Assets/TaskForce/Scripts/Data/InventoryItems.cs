@@ -83,6 +83,8 @@ namespace TaskForce.Rts
 
         private static readonly ItemDefinition[] Equipment = { Rifle, Precision, Support, CloseRange, Light, Reinforced, Special, SpecialSuit };
 
+        internal static IEnumerable<ItemDefinition> FarmEquipment => Array.AsReadOnly(Equipment);
+
         internal static ItemDefinition FindPickup(string id) => id switch
         {
             "ammo.common" => ItemDefinition.Magazine,

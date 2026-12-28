@@ -57,6 +57,7 @@ namespace TaskForce.Rts
             public string equipmentId;
             public Vector3 position;
             [Min(1)] public int quantity = 1;
+            [Min(1)] public int floor = 1;
         }
 
         public EquipmentPlacement[] equipment = Array.Empty<EquipmentPlacement>();

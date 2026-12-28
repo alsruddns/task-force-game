@@ -1,0 +1,87 @@
+using System;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    [Serializable]
+    public sealed class FarmPolicy
+    {
+        [Serializable]
+        public sealed class Entry
+        {
+            public string id;
+            [Min(1)] public int weight, quantity;
+
+            internal Entry(string id, int weight, int quantity = 1)
+            {
+                this.id = id;
+                this.weight = weight;
+                this.quantity = quantity;
+            }
+        }
+
+        [Serializable]
+        public sealed class Group
+        {
+            public string id;
+            [Range(0, 100)] public int earlyChance, lateChance;
+            public Entry[] entries;
+
+            internal Group(string id, int earlyChance, int lateChance, params Entry[] entries)
+            {
+                this.id = id;
+                this.earlyChance = earlyChance;
+                this.lateChance = lateChance;
+                this.entries = entries;
+            }
+        }
+
+        [Min(1)] public int intervalSeconds = 210, startingRolls = 100, repeatRolls = 75, minimumPerRegion = 5, groupAttempts = 10;
+        [Min(1)] public int levelTwoAt = 900, levelThreeAt = 1800;
+        [Min(0)] public int levelThreeLimit = 2, generatorLimit = 2;
+
+        public Entry[] consumables =
+        {
+            new("ammo.common", 22, 2), new("ammo.box", 15), new("aid", 15, 2), new("cure", 10, 2),
+            new("flare", 4, 2), new("flare-tool", 2), new("grenade", 6, 2), new("mine", 4, 2),
+            new("fuel", 2), new("energy", 8, 2), new("health-up", 3), new("mobility-up", 3),
+            new("guard-up", 3), new("stamina", 3, 2)
+        };
+        public Group[] extraGroups =
+        {
+            new("parts", 70, 100, new Entry("optic", 30), new Entry("grip", 25), new Entry("muzzle", 20),
+                new Entry("magazine-part", 15), new Entry("stock-frame", 10)),
+            new("gear", 40, 80, new Entry("primary", 55), new Entry("armor", 30), new Entry("passive-gear", 15)),
+            new("deployables", 60, 80, new Entry("barricade", 45, 2), new Entry("mounted", 20),
+                new Entry("placed-light", 25), new Entry("generator", 10))
+        };
+
+        internal bool ValidFor(int regions)
+        {
+            if (regions < 1 || minimumPerRegion < 1 || intervalSeconds <= 0 ||
+                startingRolls < (long)regions * minimumPerRegion || repeatRolls < (long)regions * minimumPerRegion ||
+                levelTwoAt <= 0 || levelThreeAt <= levelTwoAt || levelThreeLimit < 0 || generatorLimit < 0 ||
+                groupAttempts < 1 || !ValidTable(consumables) || extraGroups == null || extraGroups.Length != 3) return false;
+            var ids = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+            foreach (var group in extraGroups)
+                if (group == null || string.IsNullOrWhiteSpace(group.id) || !ids.Add(group.id) ||
+                    group.earlyChance < 0 || group.lateChance > 100 || group.earlyChance > group.lateChance ||
+                    !ValidTable(group.entries)) return false;
+            return true;
+        }
+
+        private static bool ValidTable(Entry[] table)
+        {
+            if (table == null) return false;
+            var ids = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+            long sum = 0;
+            foreach (var entry in table)
+            {
+                if (entry == null || string.IsNullOrWhiteSpace(entry.id) || !ids.Add(entry.id) ||
+                    entry.weight < 1 || entry.quantity < 1) return false;
+                sum += entry.weight;
+            }
+            return sum == 100;
+        }
+    }
+}

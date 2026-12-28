@@ -50,7 +50,6 @@ namespace TaskForce.Rts.Editor
             if (generated == null) generated = new GameObject(GeneratedRoot);
             generated.transform.SetParent(surface.transform, false);
             var meshAssets = AssetDatabase.LoadAllAssetsAtPath(MeshPath).OfType<Mesh>().ToDictionary(m => m.name);
-            var bridges = layout.internalBridges.Concat(layout.outerBridges).ToArray();
             for (var row = 0; row < Map01Layout.SectorsPerSide; row++)
             for (var column = 0; column < Map01Layout.SectorsPerSide; column++)
             {
@@ -64,7 +63,7 @@ namespace TaskForce.Rts.Editor
                     sector.gameObject.AddComponent<MeshCollider>();
                 }
 
-                Mesh mesh = MakeWalkableMesh(layout, bridges, layout.Sector(column, row), name);
+                Mesh mesh = MakeWalkableMesh(layout, layout.Sector(column, row), name);
                 if (meshAssets.TryGetValue(name, out var persisted))
                 {
                     EditorUtility.CopySerialized(mesh, persisted);
@@ -123,7 +122,7 @@ namespace TaskForce.Rts.Editor
             Map01Audit.Export(layout);
         }
 
-        private static Mesh MakeWalkableMesh(Map01Layout data, Map01Layout.Crossing[] bridges, Rect bounds, string name)
+        private static Mesh MakeWalkableMesh(Map01Layout data, Rect bounds, string name)
         {
             var vertices = new List<Vector3>();
             var triangles = new List<int>();
@@ -132,7 +131,7 @@ namespace TaskForce.Rts.Editor
                 float? start = null;
                 for (float x = bounds.xMin; x <= bounds.xMax; x += Cell)
                 {
-                    bool walkable = x < bounds.xMax && IsWalkable(data, bridges, new Vector2(x + Cell * .5f, z + Cell * .5f));
+                    bool walkable = x < bounds.xMax && data.GroundTraversable(new Vector2(x + Cell * .5f, z + Cell * .5f));
                     if (walkable) start ??= x;
                     else if (start is float west)
                     {
@@ -151,34 +150,6 @@ namespace TaskForce.Rts.Editor
             mesh.SetVertices(vertices);
             mesh.SetTriangles(triangles, 0);
             return mesh;
-        }
-
-        private static bool IsWalkable(Map01Layout data, Map01Layout.Crossing[] bridges, Vector2 point)
-        {
-            foreach (var zone in data.terrainZones)
-                if (zone.floor == 1 && !zone.walkable && zone.bounds.Contains(point)) return false;
-
-            if (!NearPolyline(data.mainRiver, point, Map01Layout.MainRiverWidth * .5f) &&
-                !NearPolyline(data.riverBranch, point, Map01Layout.BranchRiverWidth * .5f))
-                return true;
-
-            foreach (var bridge in bridges)
-                if (NearSegment(bridge.from, bridge.to, point, Map01Layout.BridgeWidth * .5f)) return true;
-            return false;
-        }
-
-        private static bool NearPolyline(Vector2[] line, Vector2 point, float radius)
-        {
-            for (int i = 1; i < line.Length; i++)
-                if (NearSegment(line[i - 1], line[i], point, radius)) return true;
-            return false;
-        }
-
-        private static bool NearSegment(Vector2 a, Vector2 b, Vector2 point, float radius)
-        {
-            Vector2 direction = b - a;
-            float t = Mathf.Clamp01(Vector2.Dot(point - a, direction) / direction.sqrMagnitude);
-            return (point - (a + t * direction)).sqrMagnitude < radius * radius;
         }
     }
 }

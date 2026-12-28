@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -5,7 +6,7 @@ namespace TaskForce.Rts
 {
     internal static class SupplyMarkers
     {
-        internal static void Draw(Camera camera, IReadOnlyList<SupplyCrate> crates)
+        internal static void Draw(Camera camera, IReadOnlyList<SupplyCrate> crates, Func<SupplyCrate, bool> visible = null)
         {
             Color previous = GUI.color;
             foreach (var crate in crates)
@@ -13,6 +14,7 @@ namespace TaskForce.Rts
                 Vector3 point = camera.WorldToScreenPoint(crate.Position + Vector3.up * .5f);
                 if (point.z <= 0 || point.x < 0 || point.x > Screen.width || point.y < 0 || point.y > Screen.height)
                     continue;
+                if (visible != null && !visible(crate)) continue;
 
                 GUI.color = crate.IsEmpty ? Color.gray : new Color(1f, .71f, .26f);
                 float y = Screen.height - point.y;

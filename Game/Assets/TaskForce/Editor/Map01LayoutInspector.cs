@@ -40,6 +40,8 @@ namespace TaskForce.Rts.Editor
             {
                 if (GUILayout.Button("Bake world navigation and audit")) Map01NavigationBaker.Bake();
                 if (GUILayout.Button("Audit current NavMesh")) issues = Map01Audit.Export(data);
+                if (GUILayout.Button("Validate fixed supplies")) issues = CheckFixedSupplies(data, CurrentMapSettings());
+                if (GUILayout.Button("Edit fixed supply data")) Selection.activeObject = CurrentMapSettings();
             }
             EditorGUILayout.HelpBox("Select a marker in Scene view, then drag it or edit its Inspector fields. " +
                 "Bake after navigation changes. Sight and placement flags are editor metadata.", MessageType.Info);
@@ -48,6 +50,46 @@ namespace TaskForce.Rts.Editor
             {
                 issues = null;
                 SceneView.RepaintAll();
+            }
+        }
+
+        private static RtsPrototypeSettings CurrentMapSettings()
+        {
+            string scene = SceneManager.GetActiveScene().path;
+            string name = scene.EndsWith("Map01Floors.unity", System.StringComparison.Ordinal)
+                ? "Map01FloorSettings" : "Map01Settings";
+            return AssetDatabase.LoadAssetAtPath<RtsPrototypeSettings>(Map01NavigationBaker.Root + "/Data/" + name + ".asset");
+        }
+
+        private static List<string> CheckFixedSupplies(Map01Layout layout, RtsPrototypeSettings settings)
+        {
+            var issues = new List<string>();
+            var supplies = settings != null ? settings.supplies : null;
+            if (supplies == null)
+            {
+                issues.Add("Map supply settings are missing.");
+                return issues;
+            }
+            var validation = new MapSupplyPlacement(layout);
+            var points = new HashSet<Vector3>();
+            foreach (var point in supplies.cratePositions ?? System.Array.Empty<Vector3>())
+                Check("Treatment", point, 1);
+            foreach (var point in supplies.cureCratePositions ?? System.Array.Empty<Vector3>())
+                Check("Infection cure", point, 1);
+            foreach (var item in supplies.equipment ?? System.Array.Empty<SupplySettings.EquipmentPlacement>())
+            {
+                if (!MapSupplyPlacement.CanConfigureFixedItem(supplies, item))
+                    issues.Add($"Invalid fixed item ID, quantity or floor: {item?.equipmentId}");
+                else Check(item.equipmentId, item.position, item.floor);
+            }
+            return issues;
+
+            void Check(string label, Vector3 point, int floor)
+            {
+                if (!validation.TryResolve(point, floor, out var position))
+                    issues.Add($"{label} at {point}: terrain, floor or route is unavailable.");
+                else if (!points.Add(position))
+                    issues.Add($"{label} at {point}: duplicate fixed supply position.");
             }
         }
 

@@ -20,17 +20,50 @@ namespace TaskForce.Rts
         private static bool InjurySmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore02B") >= 0;
         private static bool InventorySmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore03A") >= 0;
         private static bool LogisticsSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore03B") >= 0;
+        private static bool FarmSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore03C") >= 0;
         internal static bool Requested => InjurySmokeRequested || DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            StartCoroutine(LogisticsSmokeRequested ? VerifyLogisticsPlayer() : InventorySmokeRequested ? VerifyInventoryPlayer() :
+            StartCoroutine(FarmSmokeRequested ? VerifyFarmPlayer() :
+                LogisticsSmokeRequested ? VerifyLogisticsPlayer() : InventorySmokeRequested ? VerifyInventoryPlayer() :
                 InjurySmokeRequested ? VerifyInjuryPlayer() : DamageSmokeRequested ? VerifyDamagePlayer() :
                 PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifyFarmPlayer()
+        {
+            yield return null;
+            var command = GetComponent<UnitCommand>();
+            var selection = GetComponent<UnitSelection>();
+            bool opened = Press("Use default squad");
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            var farm = encounter?.Farming;
+            if (!opened || !command.AcceptsWorldInput || farm == null)
+            {
+                Debug.LogError("TFCORE03C: formation did not deploy with farming.");
+                Application.Quit(2);
+                yield break;
+            }
+
+            int initial = farm.Spawned;
+            int initialConsumables = farm.SpawnedConsumables;
+            int fixedCount = encounter.SupplyCrates.Count - initial;
+            var crate = encounter.SupplyCrates.Skip(fixedCount).FirstOrDefault(item => item.Equipment == ItemDefinition.MagazineBox);
+            var member = selection.Units[0];
+            selection.SelectSingle(member, false);
+            bool pickup = crate != null && member.Navigation.Agent.Warp(crate.Position) &&
+                Press("Take Treatment Button") && crate.IsEmpty && member.Inventory.At(0)?.BoxCount == 4;
+            encounter.AdvanceFarm(210);
+            bool ok = pickup && fixedCount == 7 && initial > 0 &&
+                farm.GuaranteedRolls == 175 && farm.Spawned > initial && farm.Cycles == 2;
+            Debug.Log($"TFCORE03C: start={initial}; start consumables={initialConsumables}; fixed={fixedCount}; total={farm.Spawned}; total consumables={farm.SpawnedConsumables}; draws={farm.GuaranteedRolls}; missing={farm.MissingDefinitions}; unplaced={farm.Unplaced}; pickup={pickup}; pass={ok}.");
+            Application.Quit(ok ? 0 : 2);
         }
 
         private IEnumerator VerifyLogisticsPlayer()

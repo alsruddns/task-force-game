@@ -1,0 +1,117 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using Random = System.Random;
+
+namespace TaskForce.Rts
+{
+    public sealed partial class Encounter
+    {
+        private Map01Layout farmLayout;
+        private MapSupplyPlacement farmPositions;
+        private SupplySettings farmSupplies;
+        private ItemDefinition[] farmEquipment;
+        private Random positionRandom;
+        private double farmStarted;
+
+        internal FarmSession Farming { get; private set; }
+
+        private void PrepareFarm(Map01Layout layout, SupplySettings supplies)
+        {
+            if (!CoreMatch || layout == null || supplies?.IsValid != true) return;
+            farmLayout = layout;
+            farmPositions = new MapSupplyPlacement(layout);
+            farmSupplies = supplies;
+            farmEquipment = InventoryCatalog.FarmEquipment.Append(InventoryCatalog.StartingArmor(Config.coreStartingArmor)).ToArray();
+        }
+
+        private void StartFarm()
+        {
+            if (farmPositions == null) return;
+            var policy = farmLayout.farming ?? new FarmPolicy();
+            if (!policy.ValidFor(farmLayout.regions.Length))
+            {
+                Debug.LogWarning("Map01 farming disabled because its policy is invalid.");
+                return;
+            }
+            string[] args = Environment.GetCommandLineArgs();
+            int argument = Array.IndexOf(args, "-tfFarmSeed");
+            int seed = argument >= 0 && argument + 1 < args.Length && int.TryParse(args[argument + 1], out var value)
+                ? value : Environment.TickCount;
+            positionRandom = new Random(seed ^ 0x59ea31);
+            Farming = new FarmSession(policy, farmLayout.regions.Length, seed);
+            farmStarted = Time.timeAsDouble;
+            AdvanceFarm(0);
+        }
+
+        internal void AdvanceFarm(double elapsed) => Farming?.Advance(elapsed, ResolveFarmItem, PlaceFarmItem);
+
+        private FarmSession.Candidate? ResolveFarmItem(FarmSession.Roll roll, int maximumLevel, Random random)
+        {
+            ItemDefinition definition;
+            switch (roll.Category)
+            {
+                case "aid": definition = ItemDefinition.ForSupply(farmSupplies.treatment); break;
+                case "cure": definition = ItemDefinition.ForSupply(farmSupplies.infectionCure); break;
+                case "ammo.common": definition = ItemDefinition.Magazine; break;
+                case "ammo.box": definition = ItemDefinition.MagazineBox; break;
+                case "primary":
+                case "armor":
+                    var kind = roll.Category == "primary" ? ItemKind.Primary : ItemKind.Armor;
+                    var eligible = farmEquipment.Where(item => item.Kind == kind && item.Level <= maximumLevel).ToArray();
+                    if (eligible.Length == 0) return null;
+                    definition = eligible[random.Next(eligible.Length)];
+                    break;
+                default: return null;
+            }
+            return new FarmSession.Candidate(definition, definition.Level);
+        }
+
+        private FarmPlacement PlaceFarmItem(FarmSession.Roll roll, FarmSession.Candidate candidate)
+        {
+            Rect area = farmLayout.Bounds;
+            if (roll.Region >= 0)
+            {
+                Vector2 center = farmLayout.regions[roll.Region].center;
+                float radius = farmLayout.farmingRegionRadius;
+                area = Rect.MinMaxRect(Mathf.Max(area.xMin, center.x - radius), Mathf.Max(area.yMin, center.y - radius),
+                    Mathf.Min(area.xMax, center.x + radius), Mathf.Min(area.yMax, center.y + radius));
+            }
+
+            for (int attempt = 0; attempt < 100; attempt++)
+            {
+                var proposed = new Vector3(Mathf.Lerp(area.xMin, area.xMax, (float)positionRandom.NextDouble()), 0,
+                    Mathf.Lerp(area.yMin, area.yMax, (float)positionRandom.NextDouble()));
+                if (!farmPositions.TryResolve(proposed, 1, out var point) ||
+                    (point - farmLayout.formationStart).sqrMagnitude < 100 ||
+                    supplyCrates.Any(crate => !crate.IsEmpty && (crate.Position - point).sqrMagnitude < 16)) continue;
+                AddInventoryCrate(point, candidate.Definition, roll.Quantity);
+                return FarmPlacement.Spawned;
+            }
+            return FarmPlacement.NoPosition;
+        }
+
+        private void AddInventoryCrate(Vector3 point, ItemDefinition definition, int quantity)
+        {
+            if (definition.Kind is ItemKind.Primary or ItemKind.Armor)
+            {
+                supplyCrates.Add(new SupplyCrate(point, new ItemInstance(definition), equipmentPickupDistance));
+                return;
+            }
+
+            var items = new ItemInstance[quantity];
+            for (int i = 0; i < quantity; i++) items[i] = new ItemInstance(definition);
+            supplyCrates.Add(new SupplyCrate(point, items, equipmentPickupDistance));
+        }
+
+        private bool ResolveFixedSupply(Vector3 requested, int floor, out Vector3 point) => farmPositions != null
+            ? farmPositions.TryResolve(requested, floor, out point) : TryResolveSpawnPoint(requested, out point);
+
+        private bool VisibleSupply(SupplyCrate crate) => squadVision == null ||
+            squadVision.CanSee(crate.Position, Time.timeAsDouble);
+
+        private bool OnSameSupplyFloor(Vector3 member, Vector3 supply) => farmPositions == null ||
+            (farmPositions.FindFloor(member, out int a) && farmPositions.FindFloor(supply, out int b) && a == b);
+    }
+}
