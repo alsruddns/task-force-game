@@ -1,0 +1,53 @@
+using NUnit.Framework;
+
+namespace TaskForce.Rts.Tests
+{
+    public sealed class SupportSkillDataTests
+    {
+        [Test]
+        public void AuxiliarySlotsFollowTrainingAndShareTheFlareDefinition()
+        {
+            var progress = MatchCoreRules.NewProgression();
+            var aid = SkillCatalog.Resolve(ClassSkills.Medic, GrowthSkill.W, true);
+            var flare = SkillCatalog.Resolve(ClassSkills.Radio, GrowthSkill.W, true);
+            Assert.That(SkillCatalog.Resolve(ClassSkills.Rifleman, GrowthSkill.W, true), Is.SameAs(flare));
+            Assert.That(aid.TryRank(progress, out _), Is.False);
+            Assert.That(flare.TryRank(progress, out _), Is.False);
+            progress.AwardExperience(450);
+            for (int rank = 0; rank < 4; rank++)
+            {
+                Assert.That(progress.InvestSkill(GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(flare.TryRank(progress, out _), Is.EqualTo(rank >= 1));
+                Assert.That(aid.TryRank(progress, out _), Is.EqualTo(rank == 3));
+            }
+
+            Assert.That(aid.TryRank(progress, out var firstAid), Is.True);
+            Assert.That((firstAid.Energy, firstAid.Cooldown, firstAid.Healing, firstAid.AreaRadius), Is.EqualTo((60, 90d, 40, 30f)));
+            Assert.That(firstAid.Range, Is.Zero);
+            Assert.That(flare.TryRank(progress, out var reveal), Is.True);
+            Assert.That((reveal.Energy, reveal.Cooldown, reveal.Range, reveal.AreaRadius, reveal.Duration),
+                Is.EqualTo((20, 40d, 300f, 300f, 20d)));
+        }
+
+        [Test]
+        public void RadioInvestmentsExposeApprovedPassivesAndRadiusCurve()
+        {
+            var progress = MatchCoreRules.NewProgression();
+            progress.AwardExperience(100000);
+            for (int rank = 1; rank <= 4; rank++)
+            {
+                Assert.That(progress.InvestSkill(GrowthSkill.W, rank - 1), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(ClassSkills.RadioNetwork.TryRank(progress, out var data), Is.True);
+                Assert.That(data.AreaRadius, Is.EqualTo(30 * (rank + 1)));
+                Assert.That(data.CooldownReduction, Is.EqualTo(.1f));
+                Assert.That((data.Energy, data.Cooldown, data.Duration), Is.EqualTo((30, 60d, 30d)));
+                var passive = ClassSkills.Marksmanship(ClassSkills.Radio, rank);
+                Assert.That(passive.Accuracy, Is.EqualTo(.02 * rank).Within(.0001));
+                Assert.That(passive.Critical, Is.EqualTo(.03 * rank).Within(.0001));
+                Assert.That(passive.CriticalDamage, Is.Zero);
+            }
+            Assert.That(ClassSkills.RecoveryBonus(ClassSkills.Radio, 2), Is.Zero);
+            Assert.That(ClassSkills.RecoveryBonus(ClassSkills.Radio, 3), Is.EqualTo(.25));
+        }
+    }
+}

@@ -341,3 +341,15 @@ Map01 바닥 물품 표식을 우클릭하면 활성 대원만 기존 3.5m 습�
 Edit Mode `SupplyCrateTests|InventoryLogisticsTests|InventorySlotTests` 13/13 및 Play Mode `Map01MovementPickupTests|Map01PreviewTests|Map01RevivalTests|Map01InventoryTests|RtsPrototypeTests` 28/28 통과. 실제 입력 시스템으로 우클릭과 Esc, 거리 내 즉시 및 거리 밖 습득, 다중 선택에서 활성 대원만 이동, 레이더·층 표시, 상자 내용 변경, 실패와 취소 후 소유권 보존을 확인했다.
 
 기존 빌드와 별개로 Windows x64 `Game/Builds/TFCORE04D-QA/TaskForce.exe`를 생성했다. `-batchmode -nographics -tfCore04D -tfFarmSeed 3103 -logFile TFCORE04D-QA-Windows.log` 자동 실행에서 60Hz 고정 게임 시간 기준 입력 처리 진입부터 경로 적용까지 벽시계 9.337ms, 첫 수평 이동까지 벽시계 32.618ms·게임 시간 33.333ms(2프레임)를 기록했다. 첫 수평 이동 속도는 30.000m/s였고, 299.995m를 게임 시간 10.017초에 이동했다. 두 대원 이동의 첫 수평 속도는 30.003/29.998m/s였다. 정지·접근 습득·빈 상자 재습득 거부를 포함해 종료 코드 0이었다. 경로 검증과 NavMesh 스텝을 기다리는 시간은 남으며, 이전 설정 30m/s÷16m/s²의 약 1.88초는 가속 구간 계산값이다. Windows 계측에서 수직 NavMesh 스냅을 제외했다. 수치는 헤드리스 게임 입력 처리 기준이며 물리 마우스 입력 지연·수동 조작·화면 표식은 미검수다.
+
+## TF-CORE-04E 집단 응급처치·통신망 구축·공유 조명탄
+
+GDD v0.60 §6.4와 AGENTS v23 기준. 기존 랭크/보조창, 치료·부상 해제, 쿨타임 확정 및 공유 시야 영역을 재사용했다. Map01 편성에 통신병을 추가하고 기존 분대 총원 상한 4명을 적용했다.
+
+- 의무장교 군사훈련 4단계 **B → W**는 발동 순간 30m 안의 생존·미탈출 아군에게 HP40 회복을 적용하고 하급 출혈과 경상을 해제한다. 치료술 숙련 +20%가 함께 적용되면 HP48이다. MP60, 기본 CD90초다. 단일 치료의 1m 접근 경로는 그대로 사용한다.
+- 통신병 Q는 랭크별 명중 +2/4/6/8%p와 치명확률 +3/6/9/12%p다. W는 MP30, 기본 CD60초이며 검증안으로 발동 순간 시전자를 포함한 60/90/120/150m 범위의 생존·미탈출 아군에게 30초간 스킬 CD −10%를 부여한다. 같은 효과를 겹쳐 적용하면 강도를 합산하지 않고 지속시간을 갱신한다. AP 숙련도·통신 장비와의 감소율은 합산하며 발동 시 확정한 쿨타임은 이후 버프 부여·만료로 바뀌지 않는다. 발동 시 수신자 기준의 검증안이며 이동 추적이나 지속 영역 적용 규칙은 후속 확정 대상이다.
+- 통신병·소총수 군사훈련 2단계 **B → W**는 300m 내 지정 지점에 반경 300m, 20초의 평면 공유 시야를 추가한다. MP20, 기본 CD40초이며 인벤토리 물품을 소모하지 않는다. 범위 밖 접근·취소는 공통 스킬 명령을 사용한다. 통신병 군사훈련 1단계 자가 응급치료를 유지하고 3단계에 자연 MP 재생 +.25/s를 연결했다. 통신병 E·R 및 군사훈련 4단계 상세는 이 단계의 범위 밖이다.
+
+Edit Mode `SupportSkillDataTests|SkillTimingTests|ClassSkillDataTests|FlareVisionTests` 15/15. Play Mode `Map01SupportSkillTests|Map01SkillTests|Map01ClassSkillTests|Map01RevivalTests|Map01FloorTests|Map01EquipmentTests` 19/19. 범위 경계·해금·부상 구분, 사망/탈출 제외, 통신망 재부여·만료와 기존 쿨타임 유지, 조명탄 취소·일시정지·공유 시야를 검사했다.
+
+기존 빌드와 별개인 Windows x64 `Game/Builds/TFCORE04E/TaskForce.exe`에서 `-batchmode -nographics -tfCore04E -tfFarmSeed 3103 -logFile TFCORE04E-Windows.log`로 자동 실행했다. Map01 편성과 HUD 명령으로 집단 회복 HP48·MP60, 하급 출혈·경상 해제와 감염 유지, 통신망 30초·시전자 첫 CD60초·수신자 배율 .90, 조명탄 공유 시야 및 버프 중 조명탄 CD36초를 확인했다. 종료 코드 0. 실행 결과는 로컬 `Game/Logs/TFCORE04E-*`에 있다. 화면 렌더링과 직접 키·마우스 조작은 수동 미검수다.

@@ -98,6 +98,10 @@ MonoBehaviour:
       label: Scout
       baseRank: 0
       limit: 4
+    - id: radio-operator
+      label: Radio Operator
+      baseRank: 0
+      limit: 4
   progression:
     sharingRadius: 50
     steps:

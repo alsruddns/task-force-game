@@ -64,14 +64,16 @@ namespace TaskForce.Rts
             if (unit == null) return;
             skillMode.text = UiText.Get(command.AuxiliarySkills ? "SkillAux" : "SkillMain");
             var orders = unit.SkillOrders;
+            var actor = unit.GetComponent<Combatant>();
             var result = orders.Result == SkillResult.None ? input.SkillInputResult : orders.Result;
             string status = UiText.Get("Skill" + result);
             if (orders.LastFailure != SkillResult.None && orders.LastFailure != result)
                 status += " · " + UiText.Get("SkillLastFailure", UiText.Get("Skill" + orders.LastFailure));
+            double networkSeconds = actor.RadioNetworkSeconds(now);
+            if (networkSeconds > 0) status += " · " + UiText.Get("SkillNetworkRemaining", Math.Ceiling(networkSeconds));
             skillStatus.text = input.AimingSkill ? UiText.Get(input.AimingSupport ? "SkillAimSupport" : "SkillAim") :
                 UiText.Get("SkillStatus", UiText.Role(unit.DeploymentMember?.RoleId, unit.DeploymentMember?.RoleLabel ?? unit.name),
                     orders.Pending, status);
-            var actor = unit.GetComponent<Combatant>();
             for (int i = 0; i < skillSlots.Length; i++)
             {
                 var key = (GrowthSkill)i;

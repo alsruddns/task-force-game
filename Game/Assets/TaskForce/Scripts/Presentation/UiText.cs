@@ -181,6 +181,11 @@ namespace TaskForce.Rts
             ["SupplyUnreachable"] = ("No route to the supplies", "물품까지 유효한 경로 없음"),
             ["SupplyCancelled"] = ("Pickup cancelled", "습득 취소"),
             ["Scout"] = ("Scout", "정찰병"),
+            ["RadioOperator"] = ("Radio Operator", "통신병"),
+            ["SkillGroupAid"] = ("Group first aid", "집단 응급처치"),
+            ["SkillRadioNetwork"] = ("Radio network", "통신망 구축"),
+            ["SkillTrainingFlare"] = ("Flare", "조명탄"),
+            ["SkillNetworkRemaining"] = ("Radio {0}s", "통신망 {0}초"),
             ["SkillMarksmanship"] = ("Marksmanship", "사격술"),
             ["SkillStimulant"] = ("Stimulant", "각성제"),
             ["SkillMedicAid"] = ("First aid", "응급치료"),
@@ -374,6 +379,7 @@ namespace TaskForce.Rts
                 "rifleman" => Get("Rifleman"),
                 "medic" => Get("Medic"),
                 "scout" => Get("Scout"),
+                "radio-operator" => Get("RadioOperator"),
                 _ => defaultLabel
             };
         }

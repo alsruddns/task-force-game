@@ -183,6 +183,7 @@ namespace TaskForce.Rts
             externalHealth = externalEnergy = 0;
             itemBuffs.Clear();
             ClearStimulant();
+            ClearRadioNetwork();
             itemRadarEnabled = false;
             if (roleStats.HasValue) navigation.SetWalkSpeed(WalkSpeed);
             hasRiflemanRange = !Enemy && owner.Config.riflemanRange.AppliesTo(GetComponent<SquadUnit>().DeploymentMember?.RoleId);
@@ -328,6 +329,7 @@ namespace TaskForce.Rts
             squadMember?.Inventory?.CancelUse();
             injuries?.Clear();
             ClearStimulant();
+            ClearRadioNetwork();
             itemRadarEnabled = false;
             ClearInfection();
         }

@@ -26,18 +26,92 @@ namespace TaskForce.Rts
         private static bool ClassSkillSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04B") >= 0;
         private static bool RevivalSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04C") >= 0;
         private static bool MovementPickupSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04D") >= 0;
+        private static bool SupportSkillsSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04E") >= 0;
         internal static bool Requested => InjurySmokeRequested || DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            StartCoroutine(MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
+            StartCoroutine(SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
                 LogisticsSmokeRequested ? VerifyLogisticsPlayer() : InventorySmokeRequested ? VerifyInventoryPlayer() :
                 InjurySmokeRequested ? VerifyInjuryPlayer() : DamageSmokeRequested ? VerifyDamagePlayer() :
                 PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifySupportSkillsPlayer()
+        {
+            yield return null;
+            var command = GetComponent<UnitCommand>();
+            var selection = GetComponent<UnitSelection>();
+            var input = FindFirstObjectByType<RtsInputController>();
+            var name = GameObject.Find("Team Name")?.GetComponent<InputField>();
+            if (name != null) name.text = "Support skills probe";
+            bool opened = name != null && Press("Add Medic (2 max)") && Press("Add Radio Operator (4 max)") &&
+                Press("Add Rifleman (3 max)") && Press("Leader 1") && Press("Start combat");
+            yield return null;
+            if (!opened || !command.AcceptsWorldInput || input == null || selection.Units.Count != 3)
+            {
+                Debug.LogError("TFCORE04E: the three-role formation did not deploy.");
+                Application.Quit(2);
+                yield break;
+            }
+
+            var medic = selection.Units[0];
+            var radio = selection.Units[1];
+            var rifle = selection.Units[2];
+            var medicActor = medic.GetComponent<Combatant>();
+            var radioActor = radio.GetComponent<Combatant>();
+            var target = rifle.GetComponent<Combatant>();
+            Vector3 center = new(-1050, 0, -1200);
+            bool placed = medic.Navigation.Agent.Warp(center) &&
+                radio.Navigation.Agent.Warp(center + Vector3.back * 5) &&
+                rifle.Navigation.Agent.Warp(center + Vector3.left * 30);
+            medic.Progression.AwardExperience(450);
+            radio.Progression.AwardExperience(450);
+            bool trained = Train(medic, 4) && Train(radio, 3) &&
+                radio.Progression.InvestSkill(GrowthSkill.W, 0) == InvestmentResult.Applied;
+
+            selection.SelectSingle(medic, false);
+            yield return new WaitForSeconds(.15f);
+            target.ReceiveFixedAreaDamage(150);
+            InflictProbeInjury(target, Injury.Bleeding);
+            InflictProbeInjury(target, Injury.Minor);
+            InflictProbeInjury(target, Injury.Infection);
+            double hp = target.CurrentHealth;
+            double mp = medicActor.Energy;
+            bool aid = Press("Toggle Skills") && Press("Skill W") && medic.SkillOrders.Result == SkillResult.Applied;
+            double healed = target.CurrentHealth - hp;
+            double aidCost = mp - medicActor.Energy;
+            bool injuries = !target.HasInjury(Injury.Bleeding) && !target.HasInjury(Injury.Minor) && target.HasInjury(Injury.Infection);
+
+            selection.SelectSingle(radio, false);
+            bool network = Press("Toggle Skills") && Press("Skill W") && radio.SkillOrders.Result == SkillResult.Applied;
+            double now = Time.timeAsDouble;
+            double networkSeconds = target.RadioNetworkSeconds(now);
+            double sourceCd = radio.SkillOrders.Read(ClassSkills.RadioNetwork, now).Seconds;
+            double factor = target.SkillCooldownFactorAt(now);
+
+            Vector3 point = radio.transform.position + Vector3.forward * 300;
+            int oldAreas = command.ActiveEncounter.FlareVision.Areas.Count;
+            bool flare = Press("Toggle Skills") && Press("Skill W") &&
+                input.SubmitAimedSkill(new SkillTarget(point)) == SkillResult.Applied &&
+                command.ActiveEncounter.FlareVision.Areas.Count == oldAreas + 1;
+            double flareCd = radio.SkillOrders.Read(ClassSkills.TrainingFlare, Time.timeAsDouble).Seconds;
+            bool ok = placed && trained && aid && healed == 48 && aidCost == 60 && injuries && network &&
+                networkSeconds >= 29.9 && sourceCd >= 59.9 && System.Math.Abs(factor - .9) < .001 &&
+                flare && command.ActiveEncounter.CanSquadSee(point) && System.Math.Abs(flareCd - 36) < .01;
+            Debug.Log($"TFCORE04E: aid={aid}; heal={healed:F0}; aidMP={aidCost:F0}; injuries={injuries}; network={network}; seconds={networkSeconds:F2}; castCD={sourceCd:F2}; factor={factor:F2}; flare={flare}; flareCD={flareCd:F2}; pass={ok}.");
+            Application.Quit(ok ? 0 : 2);
+        }
+
+        private static bool Train(SquadUnit unit, int stages)
+        {
+            for (int rank = 0; rank < stages; rank++)
+                if (unit.Progression.InvestSkill(GrowthSkill.Training, rank) != InvestmentResult.Applied) return false;
+            return true;
         }
 
         private IEnumerator VerifyMovementPickupPlayer()

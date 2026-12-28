@@ -3,7 +3,7 @@ using System;
 namespace TaskForce.Rts
 {
     internal enum Injury { Infection, AdvancedInfection, Bleeding, AdvancedBleeding, ArmFracture, LegFracture, Concussion, Minor, Critical }
-    internal enum InjuryTreatment { FirstAidItem, InfectionCure, MedicAid, SelfAid }
+    internal enum InjuryTreatment { FirstAidItem, InfectionCure, MedicAid, SelfAid, GroupAid }
 
     [Serializable]
     public sealed class InjuryProfile
@@ -65,7 +65,7 @@ namespace TaskForce.Rts
             InjuryTreatment.InfectionCure => injury is Injury.Infection or Injury.AdvancedInfection,
             InjuryTreatment.MedicAid => injury >= Injury.Bleeding,
             InjuryTreatment.FirstAidItem => injury is >= Injury.Bleeding and < Injury.Critical,
-            InjuryTreatment.SelfAid => injury is Injury.Bleeding or Injury.Minor,
+            InjuryTreatment.SelfAid or InjuryTreatment.GroupAid => injury is Injury.Bleeding or Injury.Minor,
             _ => false
         };
     }

@@ -141,7 +141,7 @@ namespace TaskForce.Rts
                 Recharge(selfAid, initialRank, now);
             foreach (var pair in recharges)
                 if (pair.Key.TryRank(unit.Progression, out var rank))
-                    pair.Value.Update(now, rank.Charges, Cooldown(rank));
+                    pair.Value.Update(now, rank.Charges, Cooldown(rank, now));
         }
 
         private bool AdvanceRecovery(double now)
@@ -284,7 +284,7 @@ namespace TaskForce.Rts
             if (now < prepareUntil) return false;
             if (skill.TryCommit?.Invoke(actor, current.Target, rank) == false) return RejectCurrent(SkillResult.InvalidTarget);
             if (rank.Energy > 0 && !actor.TrySpendEnergy(rank.Energy)) { Fail(SkillResult.Energy); return true; }
-            recharge.Spend(now, Cooldown(rank));
+            recharge.Spend(now, Cooldown(rank, now));
             if (skill.TryCommit != null)
             {
                 Result = SkillResult.Applied;
@@ -302,7 +302,8 @@ namespace TaskForce.Rts
             return true;
         }
 
-        private double Cooldown(SkillRankData rank) => rank.Cooldown * actor.SkillCooldownFactor;
+        private double Cooldown(SkillRankData rank, double now) =>
+            rank.Cooldown > 0 ? Math.Max(1, rank.Cooldown * actor.SkillCooldownFactorAt(now)) : 0;
 
         private SkillRecharge Recharge(SkillDefinition skill, SkillRankData data, double now)
         {
@@ -311,7 +312,7 @@ namespace TaskForce.Rts
                 recharge = new SkillRecharge();
                 recharges.Add(skill, recharge);
             }
-            recharge.Update(now, data.Charges, Cooldown(data));
+            recharge.Update(now, data.Charges, Cooldown(data, now));
             return recharge;
         }
 

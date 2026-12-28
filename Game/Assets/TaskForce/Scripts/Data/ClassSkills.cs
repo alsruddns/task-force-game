@@ -1,8 +1,8 @@
 namespace TaskForce.Rts
 {
-    internal static class ClassSkills
+    internal static partial class ClassSkills
     {
-        internal const string Rifleman = "rifleman", Medic = "medic", Scout = "scout";
+        internal const string Rifleman = "rifleman", Medic = "medic", Scout = "scout", Radio = "radio-operator";
         private static readonly float[] AccuracyBonus = { 0, .02f, .04f, .06f, .08f };
         private static readonly float[] RifleCritical = { 0, .05f, .10f, .15f, .20f };
         private static readonly float[] ScoutCritical = { 0, .03f, .06f, .09f, .12f };
@@ -17,7 +17,7 @@ namespace TaskForce.Rts
             role switch
             {
                 Rifleman => (AccuracyBonus[rank], RifleCritical[rank], RifleCriticalDamage[rank]),
-                Scout => (AccuracyBonus[rank], ScoutCritical[rank], 0),
+                Scout or Radio => (AccuracyBonus[rank], ScoutCritical[rank], 0),
                 _ => default
             };
 
@@ -27,7 +27,12 @@ namespace TaskForce.Rts
             role == Medic && trainingRank >= 2 ? 1.2 : 1;
 
         internal static double RecoveryBonus(string role, int trainingRank) =>
-            role == Medic && trainingRank >= 3 ? MedicRecovery : 0;
+            trainingRank < 3 ? 0 : role switch
+            {
+                Medic => MedicRecovery,
+                Radio => .25,
+                _ => 0
+            };
 
         private static readonly SkillRankData[] StimulantRanks =
         {
@@ -92,6 +97,8 @@ namespace TaskForce.Rts
             (Medic, GrowthSkill.R) => Resurrection,
             (Scout, GrowthSkill.Q) => ScoutTraining,
             (Scout, GrowthSkill.E) => ItemRadar,
+            (Radio, GrowthSkill.Q) => RadioTraining,
+            (Radio, GrowthSkill.W) => RadioNetwork,
             _ => null
         };
     }

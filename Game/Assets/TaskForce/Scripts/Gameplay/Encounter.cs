@@ -133,6 +133,7 @@ namespace TaskForce.Rts
             infection.Validate();
             CoreMatch = coreMatch;
             supportFloors = floors;
+            supportMap = map;
             Config = config;
             config.Validate();
             VisionSettings = coreMatch ? MatchCoreRules.ForMapVision(vision) : vision;

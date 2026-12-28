@@ -126,10 +126,9 @@ namespace TaskForce.Rts
                 !farmLayout.Bounds.Contains(new Vector2(point.x, point.z)) || offset.sqrMagnitude > range * range)
                 return false;
             if (item.Effect == ItemEffect.FlareTool)
-                FlareVision.Add(point, Time.timeAsDouble, new VisionSettings.FlareSettings { radius = 200, durationSeconds = 45 }, planar: true);
+                AddPlanarReveal(point, 200, 45);
             else
-                squadVision.AddFlare(point, Time.timeAsDouble);
-            nextMarkerScan = 0;
+                AddTestFlare(point);
             return true;
         }
 
