@@ -37,13 +37,14 @@ namespace TaskForce.Rts.Editor
 
         public static void BuildMorningQaWindows() => BuildPackagedQaWindows("TFCORE24A", "Task Force Game QA 24A");
 
-        public static void BuildCurrentQaWindows() => BuildPackagedQaWindows("TFCORE25C", "Task Force Game QA 25C");
+        public static void BuildCurrentQaWindows() => BuildPackagedQaWindows("TFCORE25C", "Task Force Game QA 25C",
+            "03-Review-Recording.cmd", "Show-Map01QaRecording.ps1");
 
-        private static void BuildPackagedQaWindows(string buildFolder, string productName)
+        private static void BuildPackagedQaWindows(string buildFolder, string productName, params string[] additionalFiles)
         {
             string source = System.IO.Path.Combine(Application.dataPath, "..", "..", "Docs", "QA", buildFolder);
             string output = System.IO.Path.Combine("Builds", buildFolder);
-            string[] launchFiles = { "README.md", "01-Play.cmd", "02-Play-Record.cmd" };
+            var launchFiles = new[] { "README.md", "01-Play.cmd", "02-Play-Record.cmd" }.Concat(additionalFiles).ToArray();
             foreach (string file in launchFiles)
                 if (!System.IO.File.Exists(System.IO.Path.Combine(source, file)))
                     throw new System.IO.FileNotFoundException("Missing QA launch file.", System.IO.Path.Combine(source, file));
