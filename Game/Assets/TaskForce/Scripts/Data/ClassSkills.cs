@@ -7,6 +7,10 @@ namespace TaskForce.Rts
 
         internal const double RadarEnergyPerSecond = 1;
         internal const double MedicRecovery = .5;
+        internal const int MedicalKnowledgeEnergy = 100;
+
+        internal static int TrainingEnergyCapacity(string role, int trainingRank) =>
+            role == Medic && trainingRank >= 3 ? MedicalKnowledgeEnergy : 0;
         internal const float MedicContactRange = 1;
 
         internal static (double Accuracy, double Critical, double CriticalDamage) Marksmanship(string role, int rank)
@@ -44,18 +48,21 @@ namespace TaskForce.Rts
         internal static readonly SkillDefinition FirstAid = new("medic-first-aid", GrowthSkill.Q, 1,
             SkillDelivery.Instant, SkillTargetKind.Support, new SkillRankData[]
             {
-                new(30, 20, range: MedicContactRange, healing: 60), new(35, 20, range: MedicContactRange, healing: 90),
-                new(40, 20, range: MedicContactRange, healing: 120), new(45, 20, range: MedicContactRange, healing: 150)
+                new(60, 20, range: MedicContactRange, healing: 150), new(70, 20, range: MedicContactRange, healing: 200),
+                new(80, 20, range: MedicContactRange, healing: 250), new(90, 20, range: MedicContactRange, healing: 300)
             }, (actor, target, rank) => actor.ApplySkillTreatment(target.Ally ?? actor, InjuryTreatment.MedicAid, rank.Healing),
             (actor, target, _) => (target.Ally ?? actor).NeedsSkillTreatment(InjuryTreatment.MedicAid), labelKey: "SkillMedicAid");
 
         internal static readonly SkillDefinition InfectionTreatment = new("medic-infection-aid", GrowthSkill.W, 1,
             SkillDelivery.Instant, SkillTargetKind.Support, new SkillRankData[]
             {
-                new(25, 25, range: MedicContactRange, healing: 10), new(30, 25, range: MedicContactRange, healing: 20),
-                new(35, 25, range: MedicContactRange, healing: 30), new(40, 25, range: MedicContactRange, healing: 40)
-            }, (actor, target, rank) => actor.ApplySkillTreatment(target.Ally ?? actor, InjuryTreatment.InfectionCure, rank.Healing),
-            (actor, target, _) => (target.Ally ?? actor).NeedsSkillTreatment(InjuryTreatment.InfectionCure), labelKey: "SkillMedicInfection");
+                new(60, 25, range: MedicContactRange, duration: 60, healthRecovery: 2),
+                new(70, 25, range: MedicContactRange, duration: 70, healthRecovery: 3),
+                new(80, 25, range: MedicContactRange, duration: 80, healthRecovery: 4),
+                new(90, 25, range: MedicContactRange, duration: 90, healthRecovery: 5)
+            }, (actor, target, rank) => actor.ApplyMedicRecovery(target.Ally ?? actor, rank, UnityEngine.Time.timeAsDouble),
+            (actor, target, rank) => (target.Ally ?? actor).CanReceiveMedicRecovery(rank, UnityEngine.Time.timeAsDouble),
+            labelKey: "SkillMedicInfection");
 
         internal static readonly SkillDefinition ItemRadar = new("scout-item-radar", GrowthSkill.E, 1,
             SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(0, 0) },
@@ -65,8 +72,10 @@ namespace TaskForce.Rts
         internal static readonly SkillDefinition Resurrection = new("medic-resurrection", GrowthSkill.R, 1,
             SkillDelivery.Instant, SkillTargetKind.Corpse, new SkillRankData[]
             {
-                new(80, 180, range: MedicContactRange, revivalPercent: 25), new(90, 180, range: MedicContactRange, revivalPercent: 40),
-                new(100, 180, range: MedicContactRange, revivalPercent: 55), new(110, 180, range: MedicContactRange, revivalPercent: 70)
+                new(80, 180, range: MedicContactRange, preparation: 4, revivalPercent: 25),
+                new(90, 160, range: MedicContactRange, preparation: 3, revivalPercent: 40),
+                new(100, 120, range: MedicContactRange, preparation: 2, revivalPercent: 55),
+                new(110, 90, range: MedicContactRange, preparation: 1.5, revivalPercent: 70)
             }, null, (actor, target, rank) => target.Ally.CanRevive, labelKey: "SkillResurrection",
             tryCommit: (actor, target, rank) => target.Ally.Revive(rank.RevivalPercent, actor));
 

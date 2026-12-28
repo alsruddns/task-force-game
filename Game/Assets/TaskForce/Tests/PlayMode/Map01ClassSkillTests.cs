@@ -20,6 +20,8 @@ namespace TaskForce.Rts.Tests
             var ally = selection.Units[0].GetComponent<Combatant>();
             EarnSkills(unit, GrowthSkill.Q, GrowthSkill.W, GrowthSkill.E, GrowthSkill.Training, GrowthSkill.Training, GrowthSkill.Training);
             Assert.That(medic.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(1));
+            Assert.That(medic.MaximumEnergy, Is.EqualTo(350));
+            Assert.That(medic.Energy, Is.EqualTo(250));
             selection.SelectSingle(unit, false);
             yield return new WaitForSeconds(.15f);
             medic.ReceiveFixedAreaDamage(130);
@@ -31,8 +33,9 @@ namespace TaskForce.Rts.Tests
             Press("Skill W");
             Press("Skill W");
             Assert.That(unit.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
-            Assert.That(medic.CurrentHealth, Is.EqualTo(hp + 12).Within(.001));
-            Assert.That(medic.Energy, Is.EqualTo(mp - 25));
+            Assert.That(medic.CurrentHealth, Is.EqualTo(hp).Within(.001));
+            Assert.That(medic.MedicRecoveryAt(Time.timeAsDouble).Rate, Is.EqualTo(2));
+            Assert.That(medic.Energy, Is.EqualTo(mp - 60));
             Assert.That(medic.HasInjury(Injury.AdvancedInfection), Is.False);
             Assert.That(medic.HasInjury(Injury.LegFracture), Is.True);
             Assert.That(unit.SkillOrders.Read(ClassSkills.InfectionTreatment, Time.timeAsDouble).Seconds, Is.EqualTo(25).Within(.01));
@@ -43,8 +46,8 @@ namespace TaskForce.Rts.Tests
             mp = medic.Energy;
             Press("Skill Q");
             Press("Skill Q");
-            Assert.That(medic.CurrentHealth, Is.EqualTo(hp + 72).Within(.001));
-            Assert.That(medic.Energy, Is.EqualTo(mp - 30));
+            Assert.That(medic.CurrentHealth, Is.EqualTo(System.Math.Min(medic.Maximum, hp + 180)).Within(.001));
+            Assert.That(medic.Energy, Is.EqualTo(mp - 60));
             Assert.That(medic.HasInjury(Injury.Infection), Is.True);
             Assert.That(medic.HasInjury(Injury.LegFracture), Is.False);
             Assert.That(unit.SkillOrders.Read(ClassSkills.FirstAid, Time.timeAsDouble).Seconds, Is.EqualTo(20).Within(.01));

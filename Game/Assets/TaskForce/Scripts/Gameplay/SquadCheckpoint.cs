@@ -57,7 +57,7 @@ namespace TaskForce.Rts
     [Serializable]
     internal sealed class SquadMemberCheckpoint
     {
-        internal const int CurrentBalanceRevision = 1;
+        internal const int CurrentBalanceRevision = 2;
         public int balanceRevision;
         public int memberId, generation, floor;
         public string unitId, role, label, name;

@@ -33,7 +33,7 @@ namespace TaskForce.Rts
                 PositionTop(skillSlots[i].rectTransform, 5, 3, 94, 36);
                 skillSlots[i].fontSize = 12;
                 skillSlots[i].horizontalOverflow = HorizontalWrapMode.Wrap;
-                if (slot is GrowthSkill.Q or GrowthSkill.E) AddSkillTooltipEvents(button.gameObject, slot);
+                AddSkillTooltipEvents(button.gameObject, slot);
                 button.onClick.AddListener(() =>
                 {
                     var keys = Keyboard.current;
@@ -103,6 +103,16 @@ namespace TaskForce.Rts
                 if (definition.Id == ClassSkills.TrainingBinoculars.Id)
                     details = UiText.Get("SkillBinocularsTooltip", label, rank.Range, rank.AreaRadius,
                         rank.Duration, rank.Energy, rank.Cooldown);
+                else if (definition == ClassSkills.FirstAid)
+                    details = UiText.Get("SkillMedicAidTooltip", label,
+                        Math.Round(rank.Healing * ClassSkills.HealingMultiplier(actor.ClassRole,
+                            actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Training))), rank.Energy, rank.Cooldown);
+                else if (definition == ClassSkills.InfectionTreatment)
+                    details = UiText.Get("SkillMedicRecoveryTooltip", label, rank.HealthRecovery, rank.Duration,
+                        rank.Energy, rank.Cooldown);
+                else if (definition == ClassSkills.Resurrection)
+                    details = UiText.Get("SkillMedicReviveTooltip", label, rank.RevivalPercent, rank.Preparation,
+                        rank.Energy, rank.Cooldown);
                 else if (definition == ClassSkills.Firepower || definition.Id is "rifle-stimulant" or "medic-stimulant")
                     details = UiText.Get("SkillTimedBuffTooltip", label, rank.Duration, rank.Energy, rank.Cooldown);
             }
@@ -177,6 +187,9 @@ namespace TaskForce.Rts
                 status += " · " + UiText.Get("LeaderAuraProvides");
             if (actor.ReloadReduction > 0)
                 status += " · " + UiText.Get("SkillVeteran", Math.Round(actor.ReloadReduction * 100));
+            var medicRecovery = actor.MedicRecoveryAt(now);
+            if (medicRecovery.Rate > 0)
+                status += " · " + UiText.Get("SkillMedicRecoveryActive", medicRecovery.Rate, Math.Ceiling(medicRecovery.Remaining));
             if (networkSeconds > 0) status += " · " + UiText.Get("SkillNetworkRemaining", Math.Ceiling(networkSeconds));
             double firepowerSeconds = actor.FirepowerSeconds(now);
             if (firepowerSeconds > 0) status += " · " + UiText.Get("SkillFirepowerRemaining", Math.Ceiling(firepowerSeconds));

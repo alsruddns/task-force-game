@@ -13,7 +13,8 @@ namespace TaskForce.Rts
             : miniBossHealth > 0 ? miniBossHealth : Monster?.Health ?? stats.health;
         public int MaximumEnergy => roleStats.HasValue
             ? VitalMaximum(roleStats.Value.Energy, GrowthAttribute.Energy,
-                externalEnergy + (int)Passive(ItemEffect.VitalModule), 0) : 0;
+                externalEnergy + (int)Passive(ItemEffect.VitalModule) +
+                    ClassSkills.TrainingEnergyCapacity(ClassRole, ClassRank(GrowthSkill.Training)), 0) : 0;
         private UnitProgression progression;
         private int externalHealth, externalEnergy;
 
@@ -30,7 +31,7 @@ namespace TaskForce.Rts
             MatchCoreRules.RecoveryPerSecond + AttributeRank(attribute) * GrowthInvestment.RecoveryPerRank +
             (attribute == GrowthAttribute.Energy
                 ? Passive(ItemEffect.EnergyPack) + ClassSkills.RecoveryBonus(ClassRole, ClassRank(GrowthSkill.Training))
-                : Passive(ItemEffect.Medical) + ActiveLeaderAura.HealthRecovery);
+                : Passive(ItemEffect.Medical) + ActiveLeaderAura.HealthRecovery + MedicRecoveryAt(Time.timeAsDouble).Rate);
 
         public double Shield => shield.Current;
         public double MaximumShield => shield.Maximum;
@@ -215,6 +216,7 @@ namespace TaskForce.Rts
             externalHealth = externalEnergy = 0;
             itemBuffs.Clear();
             ClearStimulant();
+            medicRecoveryUntil = null;
             ClearRadioNetwork();
             ClearCombatPassives();
             ClearReconStealth();
@@ -417,6 +419,7 @@ namespace TaskForce.Rts
             if (squadMember != null) encounter.CancelInstallationOrder(this);
             injuries?.Clear();
             ClearStimulant();
+            medicRecoveryUntil = null;
             ClearRadioNetwork();
             ClearCombatPassives();
             ClearReconStealth();

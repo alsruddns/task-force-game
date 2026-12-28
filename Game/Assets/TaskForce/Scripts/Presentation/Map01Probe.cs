@@ -23,7 +23,9 @@ namespace TaskForce.Rts
         private static bool FarmSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore03C") >= 0;
         private static bool EquipmentSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore03D") >= 0;
         private static bool SkillSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04A") >= 0;
-        private static bool ClassSkillSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04B") >= 0;
+        private static bool MedicBalanceSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore09B") >= 0;
+        private static bool ClassSkillSmokeRequested => MedicBalanceSmokeRequested ||
+            Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04B") >= 0;
         private static bool RevivalSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04C") >= 0;
         private static bool MovementPickupSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04D") >= 0;
         private static bool SupportSkillsSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04E") >= 0;
@@ -1415,7 +1417,7 @@ namespace TaskForce.Rts
             for (float end = Time.time + 8; medic.SkillOrders.Pending > 0 && Time.time < end;) yield return null;
             float treatmentDistance = Vector3.Distance(healer.transform.position, target.transform.position);
             bool treated = aimed && medic.SkillOrders.Result == SkillResult.Applied && !target.ActionBlocked &&
-                target.CurrentHealth >= health + 60 && treatmentDistance <= 1;
+                target.CurrentHealth >= Math.Min(target.Maximum, health + 150) && treatmentDistance <= 1;
 
             target.Damage(99999);
             var position = Camera.main.WorldToScreenPoint(target.transform.position + Vector3.up * .25f);
@@ -1423,14 +1425,22 @@ namespace TaskForce.Rts
             var corpse = new SkillTarget(default, target);
             bool recovered = picked && command.RecoverCorpse(target, false) == SkillResult.Applied && medic.Inventory.At(0) == box;
             bool moved = medic.Navigation.Agent.Warp(new Vector3(-1050, 0, -1200));
+            double reviveMp = healer.Energy;
             bool started = moved && Press("Skill R") && input.SubmitAimedSkill(corpse) == SkillResult.Moving;
-            for (float end = Time.time + 8; medic.SkillOrders.Pending > 0 && Time.time < end;) yield return null;
+            bool prepared = false;
+            for (float end = Time.time + 8; medic.SkillOrders.Pending > 0 && Time.time < end;)
+            {
+                if (medic.SkillOrders.Result == SkillResult.Preparing && target.IsSquadCorpse && healer.Energy >= reviveMp &&
+                    medic.SkillOrders.Read(ClassSkills.Resurrection, Time.timeAsDouble).Seconds == 0)
+                    prepared = true;
+                yield return null;
+            }
             float revivalDistance = Vector3.Distance(healer.transform.position, target.transform.position);
-            bool revived = started && medic.SkillOrders.Result == SkillResult.Applied && target.Alive &&
+            bool revived = started && prepared && medic.SkillOrders.Result == SkillResult.Applied && target.Alive &&
                 System.Math.Abs(target.CurrentHealth - 75) < .2 && target.Shield == 0 && target.Energy < .15 && ally.Inventory.At(0) == null &&
                 medic.Inventory.At(0) == box && revivalDistance <= 1;
             bool ok = treated && recovered && revived;
-            Debug.Log($"TFCORE04C: treatment={treated}; treatmentDistance={treatmentDistance:F3}; corpseMarker={picked}; recovery={recovered}; revival={revived}; revivalDistance={revivalDistance:F3}; HP={target.Health}; MP={target.Energy:F2}; shield={target.Shield:F2}; pass={ok}.");
+            Debug.Log($"TFCORE04C: treatment={treated}; treatmentDistance={treatmentDistance:F3}; corpseMarker={picked}; recovery={recovered}; unpaidCast={prepared}; revival={revived}; revivalDistance={revivalDistance:F3}; HP={target.Health}; MP={target.Energy:F2}; shield={target.Shield:F2}; pass={ok}.");
             Application.Quit(ok ? 0 : 2);
         }
 
@@ -1459,7 +1469,7 @@ namespace TaskForce.Rts
                 member.Progression.InvestSkill(GrowthSkill.E, 0) == InvestmentResult.Applied;
             selection.SelectSingle(member, false);
             yield return new WaitForSeconds(.15f);
-            medic.ReceiveFixedAreaDamage(140);
+            medic.ReceiveFixedAreaDamage(220);
             InflictProbeInjury(medic, Injury.Infection);
             InflictProbeInjury(medic, Injury.LegFracture);
             double hp = medic.CurrentHealth;
@@ -1469,7 +1479,7 @@ namespace TaskForce.Rts
             double aidCost = mp - medic.Energy;
             double cooldown = member.SkillOrders.Read(ClassSkills.FirstAid, Time.timeAsDouble).Seconds;
             hp = medic.CurrentHealth;
-            bool cured = Press("Skill W") && Press("Skill W") && !medic.HasInjury(Injury.Infection) && medic.CurrentHealth == hp + 10;
+            bool cured = Press("Skill W") && Press("Skill W") && !medic.HasInjury(Injury.Infection) && medic.CurrentHealth == hp && medic.MedicRecoveryAt(Time.timeAsDouble).Rate == 2;
             float movement = medic.WalkSpeed;
             float interval = medic.AttackInterval;
             bool stimulated = Press("Skill E") && Press("Skill E") && Mathf.Approximately(medic.WalkSpeed, movement + .5f) &&
@@ -1486,9 +1496,9 @@ namespace TaskForce.Rts
             scoutActor.AdvanceClassSkills(Time.timeAsDouble, 2);
             double drained = initial - scoutActor.Energy;
             bool radarOff = Press("Skill E") && !scoutActor.ItemRadarActive;
-            bool ok = trained && treated && healing == 60 && aidCost == 30 && cooldown >= 19.9 &&
+            bool ok = trained && treated && healing == 150 && aidCost == 60 && cooldown >= 19.9 &&
                 cured && stimulated && unlocked && radar && drained == 2 && radarOff;
-            Debug.Log($"TFCORE04B: firstAid={treated}; healing={healing:F0}; MP={aidCost:F0}; CD={cooldown:F2}; infectionSeparate={cured}; stimulant={stimulated}; radar={radar}; radarDrain={drained:F0}; radarOff={radarOff}; pass={ok}.");
+            Debug.Log($"TFCORE{(MedicBalanceSmokeRequested ? "09B" : "04B")}: firstAid={treated}; healing={healing:F0}; MP={aidCost:F0}; CD={cooldown:F2}; infectionSeparate={cured}; stimulant={stimulated}; radar={radar}; radarDrain={drained:F0}; radarOff={radarOff}; pass={ok}.");
             Application.Quit(ok ? 0 : 2);
         }
 

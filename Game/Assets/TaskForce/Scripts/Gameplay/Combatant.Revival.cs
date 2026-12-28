@@ -32,6 +32,7 @@ namespace TaskForce.Rts
             ClearInfection();
             itemBuffs.Clear();
             ClearStimulant();
+            medicRecoveryUntil = null;
             itemRadarEnabled = false;
             IsProne = false;
             health = Maximum * (double)healthPercent / 100;

@@ -74,6 +74,16 @@ namespace TaskForce.Rts
             foreach (var effect in saved.effects)
             {
                 double until = now + effect.remaining;
+                int medicIndex = Array.IndexOf(MedicRecoveryEffectIds, effect.id);
+                if (medicIndex >= 0)
+                {
+                    if (!ClassSkills.InfectionTreatment.TryGetRank(medicIndex + 1, out var rank) ||
+                        effect.magnitude != rank.HealthRecovery || effect.remaining > rank.Duration + .000001 || effect.secondary != 0)
+                        return false;
+                    medicRecoveryUntil ??= new double[MedicRecoveryEffectIds.Length];
+                    medicRecoveryUntil[medicIndex] = until;
+                    continue;
+                }
                 switch (effect.id)
                 {
                     case "stimulant":
@@ -111,6 +121,9 @@ namespace TaskForce.Rts
             Add("radio-network", radioNetworkUntil, radioNetworkReduction);
             Add("firepower", firepowerUntil, firepowerBonus);
             Add("suppression", suppressionUntil, suppression);
+            if (medicRecoveryUntil != null)
+                for (int index = 0; index < medicRecoveryUntil.Length; index++)
+                    Add(MedicRecoveryEffectIds[index], medicRecoveryUntil[index], index + 2);
             foreach (var entry in itemBuffs)
                 result.Add(new TimedSquadEffect { id = "item:" + entry.Key,
                     remaining = CheckpointNumber.Remaining(entry.Value.Until, now), magnitude = entry.Value.Value });

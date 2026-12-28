@@ -694,3 +694,17 @@ GDD v0.86 및 AGENTS v29. 의무장교 HP280/MP250, 공병 및 재블린 HP320/M
 - Play Mode `Map01ClassBalanceRefreshTests|Map01CombatBalanceTests|Map01CoreTests|Map01CombatPassiveTests|Map01SupportSkillTests|Map01ClassSkillTests|Map01MagazineTests|Map01PlayerSaveTests` 20/20. Map01 실제 편성 및 시작 능력치, B→E 사용, 반경 경계, 베테랑 재장전, 미구현 기술 차단, 08C 형식 이어하기 및 대원별 쿨타임을 검증했다. 레이더 회귀는 시험용 날씨를 고정해 아이템 감지와 일반 시야를 구분했다.
 - Windows x64 `Game/Builds/TFCORE09A/TaskForce.exe`. `-batchmode -nographics -tfCore09A -tfFarmSeed 3103`으로 편성 후 기관총병 E와 스나이퍼 B→E를 실행했다. 기관총병 E는 MP40/CD60, 실험 1단계 배율 1.10, 진압병 둔화 10%를 확인했다. 쌍안경은 실제 시전자 위치에서 590m 지점을 지정하고 공개 반경 안팎과 5초 종료를 확인했다. 종료 코드 0. 로그 `Game/Logs/TFCORE09A-Windows-verified.log`.
 - 수동 키·마우스 조작과 한영 툴팁의 실제 화면 배치를 검수하지 못했다. 기존 사용자 프로필·빌드·그래픽 워크트리는 사용하지 않았다.
+
+## TF-CORE-09B 의무장교 지원 스킬
+
+GDD v0.86 및 AGENTS v29. Q 응급치료는 단계별 HP150/200/250/300과 중상을 포함한 비감염 부상을 치료한다. MP60/70/80/90, CD20초. 군사훈련 2단계의 직접 치유량 +20%는 기존 Q·집단 응급처치 등에서 유지한다. E와 군사훈련 4단계의 기존 정의 및 동작을 유지했다.
+
+W 감염치료는 하급·상급 감염 해제와 단계별 초당 HP +2/3/4/5 및 60/70/80/90초 지속 효과를 적용한다. MP60/70/80/90, CD25초. 같은 강도를 재시전하면 해당 지속 시간이 갱신된다. 강도가 다른 경우 활성 효과 중 가장 높은 회복량만 적용된다. 강한 효과 이후에도 약한 효과의 독립 타이머가 남아 있으면 약한 회복을 적용한다. 재감염에 별도 면역을 추가하지 않았다. 상급 감염의 기존 자연 회복 차단이 우선하며 지속 효과의 타이머는 계속 흐른다. 별도의 재감염 상호작용을 확정하면 후속에서 반영한다.
+
+R 소생은 기존 같은 층 1m 접근 및 선택 대원 수동 명령 경로를 사용한다. 시전4/3/2/1.5초, HP25/40/55/70%, MP80/90/100/110, CD180/160/120/90초. 시전 종료 전 취소 또는 유효성 실패 시 MP·CD를 사용하지 않는다. 완료 시 동일 대원 ID·기존 잔여 장비와 성장 상태를 유지하고 MP·쉴드는 0이다. 군사훈련 3단계 의료 지식의 MP 최대치 +100은 현재 MP를 채우지 않으며 기존 MP 자연재생 +0.5/s를 유지한다.
+
+저장에는 W 강도별 잔여 시간 및 기존 공통 명령 큐의 R 준비 시간을 사용한다. 09A 이전 형식은 해당 저장 당시의 MP 상한으로 검증하고 새 상한을 적용한다. 기존의 저장 불가 작업 정책은 유지한다. 관련 구현은 `ClassSkills.cs`, `Combatant.ClassSkills.cs`, `Combatant.Checkpoint.cs` 및 기존 HUD·스킬 큐에 연결했다.
+
+- Edit Mode `ClassSkillDataTests|SupportSkillDataTests|SkillTimingTests|SkillRegistryTests` 26/26. 새 단계별 수치, 기존 군사훈련·공용 스킬 규칙 및 시전 타이밍을 확인했다.
+- Play Mode 의무장교·소생·지원·선행 저장 호환 관련 17개를 통과했다. 기존 회귀 15개와 `Map01MedicBalanceTests` 2개를 선별 실행했다. 새 테스트에서 재감염 시 회복 차단, 서로 다른 강도의 비중첩 갱신, 최대 MP 변경, 준비 중 취소, 저장·이어하기 후 W 잔여 시간 및 R 완료 1회를 확인했다.
+- Windows x64 `Game/Builds/TFCORE09B/TaskForce.exe`. `-batchmode -nographics -tfFarmSeed 3103`에 `-tfCore09B`와 `-tfCore04C`를 각각 실행했다. 두 실행 종료 코드 0. Q 150HP·60MP·20초, W 감염 해제 및 즉시 HP 변화 없음, 0.952m 치료와 0.997m 시전 완료, 시전 중 미차감 및 소생 HP75·MP0·쉴드0을 확인했다. 로그 `Game/Logs/TFCORE09B-Windows-*`. 물리 키·마우스 조작과 한영 화면 배치는 미검증이다.

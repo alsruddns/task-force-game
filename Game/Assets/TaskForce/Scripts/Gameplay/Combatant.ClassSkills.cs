@@ -8,6 +8,36 @@ namespace TaskForce.Rts
         private double stimulantUntil;
         private SkillRankData stimulant;
         private bool itemRadarEnabled, stealthRequested;
+        private double[] medicRecoveryUntil;
+        private static readonly string[] MedicRecoveryEffectIds =
+            { "medic-recovery-2", "medic-recovery-3", "medic-recovery-4", "medic-recovery-5" };
+
+        internal bool CanReceiveMedicRecovery(SkillRankData rank, double now)
+        {
+            int index = rank.HealthRecovery - 2;
+            return EligibleForSupport && (uint)index < MedicRecoveryEffectIds.Length &&
+                (CanTreat(InjuryTreatment.InfectionCure) ||
+                    (medicRecoveryUntil?[index] ?? 0) < now + rank.Duration);
+        }
+
+        internal bool ApplyMedicRecovery(Combatant recipient, SkillRankData rank, double now)
+        {
+            if (!EligibleForSupport || !CanUseSkill || recipient == null || !recipient.CanReceiveMedicRecovery(rank, now))
+                return false;
+            recipient.TreatInjuries(InjuryTreatment.InfectionCure, this);
+            recipient.medicRecoveryUntil ??= new double[MedicRecoveryEffectIds.Length];
+            int index = rank.HealthRecovery - 2;
+            recipient.medicRecoveryUntil[index] = Math.Max(recipient.medicRecoveryUntil[index], now + rank.Duration);
+            return true;
+        }
+
+        internal (int Rate, double Remaining) MedicRecoveryAt(double now)
+        {
+            if (medicRecoveryUntil == null || !EligibleForSupport) return default;
+            for (int index = medicRecoveryUntil.Length - 1; index >= 0; index--)
+                if (medicRecoveryUntil[index] > now) return (index + 2, medicRecoveryUntil[index] - now);
+            return default;
+        }
         private double lastReconAttack = double.NegativeInfinity;
 
         internal bool StealthEnabled => stealthRequested && EligibleForSupport && CanUseSkill && Energy > 0;

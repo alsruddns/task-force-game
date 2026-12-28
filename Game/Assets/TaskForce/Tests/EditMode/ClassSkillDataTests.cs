@@ -86,7 +86,8 @@ namespace TaskForce.Rts.Tests
                 Assert.That(skill.TryRank(progress, out var data), Is.True);
                 Assert.That(data.Range, Is.EqualTo(1));
                 Assert.That(data.Energy, Is.EqualTo(80 + 10 * rank));
-                Assert.That(data.Cooldown, Is.EqualTo(180));
+                Assert.That(data.Cooldown, Is.EqualTo(new[] { 180d, 160, 120, 90 }[rank]));
+                Assert.That(data.Preparation, Is.EqualTo(new[] { 4d, 3, 2, 1.5 }[rank]));
                 Assert.That(data.RevivalPercent, Is.EqualTo(hp[rank]));
             }
         }
@@ -115,8 +116,9 @@ namespace TaskForce.Rts.Tests
                 Assert.That(ClassSkills.FirstAid.TryRank(progress, out var firstAid), Is.True);
                 Assert.That(ClassSkills.InfectionTreatment.TryRank(progress, out var infectionAid), Is.True);
                 Assert.That(ClassSkills.Resolve(ClassSkills.Medic, GrowthSkill.E).TryRank(progress, out var stimulant), Is.True);
-                Assert.That((firstAid.Healing, firstAid.Energy, firstAid.Cooldown), Is.EqualTo((60 + 30 * rank, 30 + 5 * rank, 20d)));
-                Assert.That((infectionAid.Healing, infectionAid.Energy, infectionAid.Cooldown), Is.EqualTo((10 + 10 * rank, 25 + 5 * rank, 25d)));
+                Assert.That((firstAid.Healing, firstAid.Energy, firstAid.Cooldown), Is.EqualTo((150 + 50 * rank, 60 + 10 * rank, 20d)));
+                Assert.That((infectionAid.Healing, infectionAid.HealthRecovery, infectionAid.Duration, infectionAid.Energy, infectionAid.Cooldown),
+                    Is.EqualTo((0, 2 + rank, 60d + 10 * rank, 60 + 10 * rank, 25d)));
                 Assert.That((stimulant.Duration, stimulant.Energy, stimulant.Cooldown), Is.EqualTo((7d, 30, 45d)));
                 Assert.That(ClassSkills.Resolve(ClassSkills.Rifleman, GrowthSkill.E).TryRank(progress, out var rifle), Is.True);
                 Assert.That((rifle.Duration, rifle.Energy, rifle.Cooldown), Is.EqualTo((7d, 80 + 10 * rank, 45d)));

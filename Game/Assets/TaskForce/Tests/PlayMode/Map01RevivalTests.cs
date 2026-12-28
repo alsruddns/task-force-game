@@ -32,9 +32,9 @@ namespace TaskForce.Rts.Tests
             Press("Skill Q");
             Assert.That(input.AimingSkill, Is.True);
             Assert.That(input.SubmitAimedSkill(new SkillTarget(default, target)), Is.EqualTo(SkillResult.Applied));
-            Assert.That(target.CurrentHealth, Is.EqualTo(hp + 60).Within(.001));
+            Assert.That(target.CurrentHealth, Is.EqualTo(System.Math.Min(target.Maximum, hp + 150)).Within(.001));
             Assert.That(target.ActionBlocked, Is.False);
-            Assert.That(actor.Energy, Is.EqualTo(mp - 30));
+            Assert.That(actor.Energy, Is.EqualTo(mp - 60));
 
             Assert.That(member.Navigation.Agent.Warp(new Vector3(-1050, 0, -1198.95f)), Is.True);
             Map01ClassSkillTests.Inflict(target, Injury.AdvancedInfection);
@@ -57,7 +57,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(medic.SkillOrders.Result, Is.EqualTo(SkillResult.Applied),
                 $"Medic {medic.transform.position}, target {member.transform.position}, range {Vector3.Distance(medic.transform.position, member.transform.position):F4}");
             Assert.That(Vector3.Distance(actor.transform.position, target.transform.position), Is.LessThanOrEqualTo(1));
-            Assert.That(actor.Energy, Is.EqualTo(mp - 25).Within(3));
+            Assert.That(actor.Energy, Is.EqualTo(mp - 60).Within(3));
             Assert.That(target.IsInfected, Is.False);
         }
 
@@ -187,7 +187,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(medic.Navigation.Agent.Warp(new Vector3(-1050, 0, -1200)), Is.True);
             Assert.That(member.Navigation.Agent.Warp(new Vector3(-1050, 0, -1199)), Is.True);
             selection.SelectSingle(medic, false);
-            Assert.That(doctor.TrySpendEnergy(221), Is.True);
+            Assert.That(doctor.TrySpendEnergy(doctor.MaximumEnergy - 79), Is.True);
             target.Damage(10000);
             var corpse = new SkillTarget(default, target);
             Assert.That(command.UseSkill(medic, ClassSkills.Resurrection, corpse, false), Is.EqualTo(SkillResult.Energy));
