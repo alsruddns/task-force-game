@@ -13,7 +13,7 @@ namespace TaskForce.Rts
         private void CreateRegionalWeatherMap()
         {
             disasterMap = CreatePanel("Regional Weather Minimap", objectivePanel, Vector2.zero,
-                new Vector2(0, -200), new Vector2(180, 180));
+                new Vector2(0, MinimapTop), new Vector2(180, 180));
             disasterMap.pivot = new Vector2(0, 1);
             disasterMap.GetComponent<Image>().raycastTarget = false;
             var baseOutline = CreateBarPart("Map01 outline", disasterMap, new Color(.35f, .45f, .47f));
@@ -86,7 +86,7 @@ namespace TaskForce.Rts
             {
                 shownRegionalWarning = stamp;
                 regionalAlert.text = UiText.Get("WeatherRegionalWarning",
-                    UiText.Get("Weather" + warning.Kind), WeatherRegionName(warning.RegionId), stamp.Item5);
+                    UiText.Get("Weather" + warning.Kind), WeatherRegionName(warning.RegionId, UiText.IsKorean), stamp.Item5);
             }
 
             var member = command.ActiveSkillUnit;
@@ -104,7 +104,7 @@ namespace TaskForce.Rts
             }
         }
 
-        private static string WeatherRegionName(string id)
+        private static string WeatherRegionName(string id, bool korean)
         {
             string key = id switch
             {
@@ -117,7 +117,7 @@ namespace TaskForce.Rts
                 "industry-logistics" => "WeatherRegionIndustry",
                 _ => null
             };
-            return key == null ? id : UiText.Get(key);
+            return key == null ? id : UiText.Format(key, korean);
         }
     }
 }

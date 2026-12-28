@@ -89,6 +89,7 @@ namespace TaskForce.Rts
                 clockPanel.gameObject.SetActive(false);
                 CreateSurvivalWavePanel();
                 CreateRegionalWeatherMap();
+                CreateWeatherRadioPanel();
             }
 
             var controls = (RectTransform)objectivePanel.Find("Controls");
@@ -597,10 +598,7 @@ namespace TaskForce.Rts
                 weatherLabel.text = UiText.Get("WeatherWaiting", seconds / 60, seconds % 60);
                 return;
             }
-            string name = UiText.Get("Weather" + active.Kind);
-            if (active.Level > 0) name = UiText.Get("WeatherRank", name, active.Level);
-            if (active.RegionId != null)
-                name = UiText.Get("WeatherLocation", name, WeatherRegionName(active.RegionId));
+            string name = WeatherDisplayName(active, UiText.IsKorean);
             weatherLabel.text = UiText.Get("WeatherActive", name, seconds / 60, seconds % 60);
             if (active.Kind == WeatherKind.Gust) weatherLabel.text += "\n" + UiText.Get("WeatherPendingEffect");
         }
@@ -610,6 +608,7 @@ namespace TaskForce.Rts
             RefreshWorldTime();
             RefreshWeatherStatus();
             RefreshSurvivalWaves();
+            RefreshWeatherRadio();
             RefreshRegionalWeather();
             RefreshInjuryTimers();
             RefreshArmorStatus();

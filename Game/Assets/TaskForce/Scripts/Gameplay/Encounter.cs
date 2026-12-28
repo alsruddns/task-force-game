@@ -45,6 +45,7 @@ namespace TaskForce.Rts
             {
                 HideRegionalWeather();
                 SurvivalWaves?.Stop();
+                Weather?.EndMatch();
             }
             if (Farming != null && WaveDemo?.Status.Phase != WavePhase.Cleared) AdvanceFarm(now - farmStarted);
             if (CoreMatch && Time.deltaTime > 0 && WaveDemo?.Status.Phase != WavePhase.Cleared)
@@ -73,6 +74,7 @@ namespace TaskForce.Rts
             }
             HideRegionalWeather();
             SurvivalWaves?.Stop();
+            Weather?.EndMatch();
         }
 
         private void HideRegionalWeather()

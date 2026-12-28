@@ -11,20 +11,19 @@ namespace TaskForce.Rts.Tests
             { options = new WeatherOptions { fixedKind = kind, fixedLevel = level } }, 123, District);
 
         [Test]
-        public void FirstAndScheduledWarningsLeadByTenSecondsAndEffectsExpire()
+        public void InitialWeatherIsImmediateAndLaterMinimapWarningsLeadByTenSeconds()
         {
             var clock = Fixed(WeatherKind.Earthquake, 3);
-            Assert.That(clock.Warning.Remaining, Is.EqualTo(10));
-            Assert.That(clock.Active.Kind, Is.EqualTo(WeatherKind.None));
-            clock.Advance(9.5);
+            Assert.That(clock.Warning.Kind, Is.EqualTo(WeatherKind.None));
+            Assert.That(clock.Active.Kind, Is.EqualTo(WeatherKind.Earthquake));
             double active = 0;
-            clock.Advance(1, (value, seconds) => active += seconds);
+            clock.Advance(.5, (value, seconds) => active += seconds);
             Assert.That(active, Is.EqualTo(.5));
             Assert.That(clock.Active.Remaining, Is.EqualTo(179.5));
             clock.Advance(179.5, (value, seconds) => active += seconds);
             Assert.That(active, Is.EqualTo(180));
             Assert.That(clock.Active.Kind, Is.EqualTo(WeatherKind.None));
-            clock.Advance(399);
+            clock.Advance(409);
             Assert.That(clock.Warning.Kind, Is.EqualTo(WeatherKind.None));
             clock.Advance(1);
             Assert.That(clock.Warning.Remaining, Is.EqualTo(10));

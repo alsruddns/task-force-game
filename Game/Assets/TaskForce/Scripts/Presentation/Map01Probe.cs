@@ -41,18 +41,69 @@ namespace TaskForce.Rts
         private static bool RegionalWeatherSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore05C") >= 0;
         private static bool MonsterCatalogSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore06A") >= 0;
         private static bool SurvivalWavesSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore06B") >= 0;
+        private static bool WeatherRadioSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore05D") >= 0;
         internal static bool Requested => InjurySmokeRequested || DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested && !CombatBalanceSmokeRequested && !WorldTimeSmokeRequested && !WeatherSmokeRequested && !RegionalWeatherSmokeRequested && !MonsterCatalogSmokeRequested && !SurvivalWavesSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested && !CombatBalanceSmokeRequested && !WorldTimeSmokeRequested && !WeatherSmokeRequested && !RegionalWeatherSmokeRequested && !MonsterCatalogSmokeRequested && !SurvivalWavesSmokeRequested && !WeatherRadioSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            StartCoroutine(SurvivalWavesSmokeRequested ? VerifySurvivalWavesPlayer() : MonsterCatalogSmokeRequested ? VerifyMonsterCatalogPlayer() : RegionalWeatherSmokeRequested ? VerifyRegionalWeatherPlayer() : WeatherSmokeRequested ? VerifyWeatherPlayer() : WorldTimeSmokeRequested ? VerifyWorldTimePlayer() : CombatBalanceSmokeRequested ? VerifyCombatBalancePlayer() : RoleTraitsSmokeRequested ? VerifyRoleTraitsPlayer() : SharedSkillSmokeRequested ? VerifySharedSkillPlayer() : TraitSmokeRequested ? VerifyCommonTraitsPlayer() : LeaderAuraSmokeRequested ? VerifyLeaderAuraPlayer() : MagazineSmokeRequested ? VerifyMagazinePlayer() : InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
+            StartCoroutine(WeatherRadioSmokeRequested ? VerifyWeatherRadioPlayer() : SurvivalWavesSmokeRequested ? VerifySurvivalWavesPlayer() : MonsterCatalogSmokeRequested ? VerifyMonsterCatalogPlayer() : RegionalWeatherSmokeRequested ? VerifyRegionalWeatherPlayer() : WeatherSmokeRequested ? VerifyWeatherPlayer() : WorldTimeSmokeRequested ? VerifyWorldTimePlayer() : CombatBalanceSmokeRequested ? VerifyCombatBalancePlayer() : RoleTraitsSmokeRequested ? VerifyRoleTraitsPlayer() : SharedSkillSmokeRequested ? VerifySharedSkillPlayer() : TraitSmokeRequested ? VerifyCommonTraitsPlayer() : LeaderAuraSmokeRequested ? VerifyLeaderAuraPlayer() : MagazineSmokeRequested ? VerifyMagazinePlayer() : InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
                 LogisticsSmokeRequested ? VerifyLogisticsPlayer() : InventorySmokeRequested ? VerifyInventoryPlayer() :
                 InjurySmokeRequested ? VerifyInjuryPlayer() : DamageSmokeRequested ? VerifyDamagePlayer() :
                 PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifyWeatherRadioPlayer()
+        {
+            yield return null;
+            var command = GetComponent<UnitCommand>();
+            bool deployed = Press("Use default squad");
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            var weather = encounter?.Weather;
+            if (!deployed || weather == null)
+            {
+                Debug.LogError("TFCORE05D: formation failed.");
+                Application.Quit(2);
+                yield break;
+            }
+            bool current = weather.Radio.Kind == WeatherCycle.RadioMessageKind.Current &&
+                weather.Active.Kind == weather.Radio.Weather.Kind && GameObject.Find("Weather Radio Message") != null;
+            var saved = weather.Snapshot;
+            saved.options.fixedKind = WeatherKind.Earthquake;
+            saved.options.fixedLevel = 2;
+            saved.elapsed = 539.94;
+            bool restored = encounter.RestoreWeather(saved);
+            Time.timeScale = 0;
+            yield return new WaitForSecondsRealtime(.13f);
+            bool paused = weather.Snapshot.elapsed == 539.94 && weather.Radio.Kind == WeatherCycle.RadioMessageKind.None;
+            Time.timeScale = 1;
+            yield return new WaitForSeconds(.16f);
+            var forecast = weather.Radio;
+            var radio = GameObject.Find("Weather Radio Message")?.GetComponent<Text>().text;
+            bool announced = forecast.Kind == WeatherCycle.RadioMessageKind.Forecast &&
+                radio == PrototypeHud.FormatWeatherRadio(forecast, UiText.IsKorean) && radio != null;
+            bool translated = PrototypeHud.FormatWeatherRadio(forecast, false).Contains("Prepare.") &&
+                PrototypeHud.FormatWeatherRadio(forecast, true).Contains("\uB300\uBE44\uD558\uB77C");
+            saved = weather.Snapshot;
+            saved.elapsed = 590;
+            restored &= encounter.RestoreWeather(saved);
+            yield return null;
+            bool warning = weather.Warning.RegionId == forecast.Weather.RegionId &&
+                GameObject.Find("Weather Radio Message") != null && GameObject.Find("Regional Weather Alert") != null;
+            saved.elapsed = 599.94;
+            restored &= encounter.RestoreWeather(saved);
+            yield return new WaitForSeconds(.16f);
+            var active = weather.Active;
+            bool same = active.Kind == forecast.Weather.Kind && active.Level == forecast.Weather.Level &&
+                active.RegionId == forecast.Weather.RegionId && active.PathSeed == forecast.Weather.PathSeed;
+            bool cleared = GameObject.Find("Weather Radio Message") == null && GameObject.Find("Regional Weather Alert") == null;
+            bool passed = current && restored && paused && announced && translated && warning && same && cleared;
+            Debug.Log($"TFCORE05D: passed={passed} current={current} paused={paused} forecast={announced} enKo={translated} restored={restored} regional={warning} same={same} cleared={cleared}");
+            Application.Quit(passed ? 0 : 2);
         }
 
         private IEnumerator VerifySurvivalWavesPlayer()
@@ -182,7 +233,7 @@ namespace TaskForce.Rts
             var state = encounter.Weather.Snapshot;
             state.options.fixedKind = WeatherKind.Earthquake;
             state.options.fixedLevel = 4;
-            state.elapsed = 9.72;
+            state.elapsed = 599.72;
             for (int seed = 0; seed < 100; seed++)
             {
                 state.seed = seed;

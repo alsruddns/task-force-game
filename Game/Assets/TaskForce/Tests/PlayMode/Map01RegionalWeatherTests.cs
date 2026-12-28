@@ -53,7 +53,7 @@ namespace TaskForce.Rts.Tests
             Map01WeatherTests.SetWeather(encounter);
             Assert.That(encounter.PlaceSkillBarricade(actor, pad, 0, 50), Is.True);
             var built = encounter.Installations[0];
-            SetForwardBaseWeather(WeatherKind.Earthquake, 9.8, 4);
+            SetForwardBaseWeather(WeatherKind.Earthquake, 599.8, 4);
             yield return null;
             Assert.That(GameObject.Find("Regional Weather Alert"), Is.Not.Null);
             Assert.That(built.Health, Is.EqualTo(50));
@@ -78,7 +78,7 @@ namespace TaskForce.Rts.Tests
             yield return new WaitForSeconds(.35f);
             Assert.That(encounter.Installations, Is.Empty);
             Assert.That(encounter.CanPlaceInstallation(actor, pad), Is.True);
-            Map01WeatherTests.SetWeather(encounter, WeatherKind.Earthquake, 190, 4);
+            Map01WeatherTests.SetWeather(encounter, WeatherKind.Earthquake, 780, 4);
             yield return null;
             Assert.That(GameObject.Find("Regional Weather Minimap"), Is.Null);
         }

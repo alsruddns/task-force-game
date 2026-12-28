@@ -309,6 +309,8 @@ namespace TaskForce.Rts
             ["WeatherTornado"] = ("Tornado", "토네이도"),
             ["WeatherEarthquake"] = ("Earthquake", "지진"),
             ["WeatherGust"] = ("Gust", "돌풍"),
+            ["WeatherRadioCurrent"] = ("Radio · Current battlefield weather: {0}.", "통신 · 현재 전장 기상은 {0}입니다."),
+            ["WeatherRadioForecast"] = ("Radio · {0} expected in {1}s. Prepare.", "통신 · {1}초 후 {0} 발생 예상. 대비하라."),
             ["WeatherWaiting"] = ("Next weather in {0:00}:{1:00}", "다음 기상까지 {0:00}:{1:00}"),
             ["WeatherActive"] = ("{0} · {1:00}:{2:00} left", "{0} · 남은 시간 {1:00}:{2:00}"),
             ["WeatherRank"] = ("{0} Lv {1}", "{0} LV{1}"),

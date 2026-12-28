@@ -1,0 +1,74 @@
+using System;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace TaskForce.Rts
+{
+    public sealed partial class PrototypeHud
+    {
+        private const float MinimapTop = -200;
+        private const float RadioPanelHeight = 49;
+        private RectTransform weatherRadioPanel;
+        private Text weatherRadioLabel;
+        private (bool Korean, WeatherCycle.RadioMessageKind Kind, int Interval, WeatherKind WeatherKind,
+            int Level, string Region, int Seconds)? shownRadio;
+
+        private void CreateWeatherRadioPanel()
+        {
+            weatherRadioPanel = CreatePanel("Weather Radio Panel", objectivePanel, Vector2.zero,
+                new Vector2(0, MinimapTop), new Vector2(336, RadioPanelHeight));
+            weatherRadioPanel.pivot = new Vector2(0, 1);
+            weatherRadioPanel.GetComponent<Image>().raycastTarget = false;
+            weatherRadioLabel = CreateLabel("Weather Radio Message", weatherRadioPanel, 10, 4, 316);
+            PositionTop(weatherRadioLabel.rectTransform, 10, 4, 316, 41);
+            weatherRadioLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
+            weatherRadioLabel.raycastTarget = false;
+            weatherRadioPanel.gameObject.SetActive(false);
+        }
+
+        private void RefreshWeatherRadio()
+        {
+            if (weatherRadioPanel == null) return;
+            var message = command.ActiveEncounter?.Weather?.Radio ?? default;
+            bool visible = message.Kind != WeatherCycle.RadioMessageKind.None;
+            if (weatherRadioPanel.gameObject.activeSelf != visible)
+            {
+                weatherRadioPanel.gameObject.SetActive(visible);
+                if (disasterMap != null)
+                    disasterMap.anchoredPosition = new Vector2(0, MinimapTop - (visible ? RadioPanelHeight + 5 : 0));
+            }
+            if (!visible)
+            {
+                shownRadio = null;
+                return;
+            }
+
+            bool korean = UiText.IsKorean;
+            var weather = message.Weather;
+            var stamp = (korean, message.Kind, message.Interval, weather.Kind, weather.Level, weather.RegionId, ForecastSeconds(message));
+            if (shownRadio == stamp) return;
+            shownRadio = stamp;
+            weatherRadioLabel.text = FormatWeatherRadio(message, korean);
+        }
+
+        private static int ForecastSeconds(WeatherCycle.RadioMessage message) =>
+            message.Kind == WeatherCycle.RadioMessageKind.Forecast ? (int)Math.Ceiling(message.Weather.Remaining) : 0;
+
+        internal static string FormatWeatherRadio(WeatherCycle.RadioMessage message, bool korean)
+        {
+            string name = WeatherDisplayName(message.Weather, korean);
+            return message.Kind == WeatherCycle.RadioMessageKind.Forecast
+                ? UiText.Format("WeatherRadioForecast", korean, name, ForecastSeconds(message))
+                : UiText.Format("WeatherRadioCurrent", korean, name);
+        }
+
+        private static string WeatherDisplayName(WeatherCycle.WeatherEvent weather, bool korean)
+        {
+            string name = UiText.Format("Weather" + weather.Kind, korean);
+            if (weather.Level > 0) name = UiText.Format("WeatherRank", korean, name, weather.Level);
+            if (!string.IsNullOrEmpty(weather.RegionId))
+                name = UiText.Format("WeatherLocation", korean, name, WeatherRegionName(weather.RegionId, korean));
+            return name;
+        }
+    }
+}

@@ -548,3 +548,15 @@ HUD에 다음 웨이브와 등급별 누적 예정·생성·생존·처치를 �
 Edit Mode `SurvivalWaveRunTests|WaveScheduleTests|MonsterCatalogTests` 24/24. 가상 시계와 가상 생성 수신기로 1~8인 테스트 구성을 순회하고, 10개 예정표·정규 5지점·최종 20지점·커서 복원을 검증했다. Play Mode `Map01SurvivalWaveTests|WaveDemoTests|SurvivalPresetTests|Map01PreviewTests` 4/4. 실제 Map01 후보 검증과 소량 생성·풀 재사용·집계·일시정지 및 기존 웨이브 진입 경로를 확인했다.
 
 Windows x64 `Game/Builds/TFCORE06B/TaskForce.exe`를 `-batchmode -nographics -tfCore06B -tfFarmSeed 3103 -logFile TFCORE06B-Windows.log`로 실행했다. 기본 분대 출격 후 자동 시간 전진으로 실제 후보 20곳 검증, 첫 웨이브에서 서로 다른 5곳의 5개체 생성, 처치 1회·일시정지·HUD를 확인했다. 종료 코드 0. 기록은 `Game/Logs/TFCORE06B-*`에 있다. 전체 50분과 2,500개체 실부하, Windows 잠금 상태에서 직접 조작 및 한글 화면 배치는 미검수다.
+
+## TF-CORE-05D 기상 통신과 사전 예고
+
+GDD v0.81 §8.5, AGENTS v27. Map01의 첫 기상은 지역 재난을 포함해 출격과 동시에 시작한다. 현재 기상 통신을 한 번 표시한다. 최초 지역 재난은 출격 전 10초가 없으므로 위험 구역을 즉시 표시한다. 이후 10분 주기의 기상은 60초 전부터 통신으로 예고하며, 예고 중 지역 재난은 발생 10초 전 기존 미니맵 경보도 함께 표시한다. 통신에는 기상 종류와 해당되는 강도·지역, 남은 시간을 표시한다.
+
+기존 난이도 가중치와 고정 기상으로 선택한 다음 기상 계획을 통신과 실제 발동이 함께 사용한다. 저장 계약 v2는 현재·다음 계획의 종류·강도·지역·경로 시드를 포함한다. 복원은 저장된 예고를 이어서 표시하며, 새 기상 추첨이나 통신 재생을 하지 않는다. 60초 창을 통째로 건너뛰어 이미 시작된 기상에 도착하면 최신 활성 기상만 현재 안내로 한 번 표시하며, 이미 끝난 예고는 표시하지 않는다. 현재 안내의 8초 표시는 프로토타입 UI 값이다. 일시정지 중 안내 시간은 멈추고 경기 종료 시 통신을 닫는다. 기존 판본 상태의 복원은 기존 시드·시간·설정을 새 판정에 사용한다. 주야·웨이브 시계는 별도로 진행한다.
+
+기관총병 등 최신 병과 검토는 GDD 문서에 동기화했고 실제 스킬 연동은 후속이다.
+
+Edit Mode `WeatherRadioTests|RegionalWeatherTests|WeatherCycleTests` 20/20. Play Mode `Map01WeatherRadioTests|Map01RegionalWeatherTests|Map01WeatherTests|Map01WorldClockTests` 5/5. 최초 즉시 발동과 한·영 현재 안내, 60초·10초 경계, 전역·지역·고정 기상, 예정 데이터 저장 및 가중치 변경 후 복원, 시간 건너뛰기, 일시정지, 실제 발동·만료를 검증했다.
+
+Windows x64 `Game/Builds/TFCORE05D/TaskForce.exe`에서 `-batchmode -nographics -tfCore05D -tfFarmSeed 3103 -logFile TFCORE05D-Windows.log`로 자동 실행했다. 기본 분대 출격, 최초 안내, 일시정지, 두 언어 메시지 텍스트, 60초 예고와 10초 지역 경보, 복원 뒤 동일 종류·강도·지역·경로 시드 발동 및 예고 제거를 확인했다. 종료 코드 0. 로그는 `Game/Logs/TFCORE05D-*`에 있다. Windows 잠금 상태로 직접 조작과 한글 화면 배치는 미검수다.

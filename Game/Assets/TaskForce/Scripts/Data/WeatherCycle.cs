@@ -41,17 +41,51 @@ namespace TaskForce.Rts
     }
 
     [Serializable]
+    internal struct WeatherPlan
+    {
+        public WeatherKind kind;
+        public int level;
+        public string regionId;
+        public int pathSeed;
+    }
+
+    [Serializable]
     internal struct WeatherState
     {
-        internal const int CurrentVersion = 1;
+        internal const int CurrentVersion = 2;
         public int version;
         public int seed;
         public double elapsed;
         public WeatherOptions options;
+        public bool ended;
+        public int noticeInterval;
+        public double noticeStartedAt;
+        public bool hasPlans;
+        public int plannedInterval, plannedSeed, plannedIntervalSeconds;
+        public WeatherOptions plannedOptions;
+        public WeatherPlan currentPlan, nextPlan;
     }
 
     internal sealed class WeatherCycle
     {
+        private const int ForecastLeadSeconds = 60;
+        private const int CurrentMessageSeconds = 8;
+
+        internal enum RadioMessageKind { None, Current, Forecast }
+
+        internal readonly struct RadioMessage
+        {
+            internal readonly RadioMessageKind Kind;
+            internal readonly int Interval;
+            internal readonly WeatherEvent Weather;
+            internal RadioMessage(RadioMessageKind kind, int interval, WeatherEvent weather)
+            {
+                Kind = kind;
+                Interval = interval;
+                Weather = weather;
+            }
+        }
+
         internal readonly struct WeatherEvent
         {
             internal readonly WeatherKind Kind;
@@ -105,7 +139,7 @@ namespace TaskForce.Rts
         private readonly string[] regions;
         private WeatherState state;
         private int intervalIndex;
-        private (WeatherKind Kind, int Level, string RegionId, int Seed) selected, next;
+        private WeatherPlan selected, next;
         private readonly double warningSeconds;
 
         internal WeatherCycle(WeatherSettings settings, int seed, Map01Layout.Region[] regions, double warningSeconds = 10)
@@ -124,56 +158,110 @@ namespace TaskForce.Rts
         internal static bool IsRanked(WeatherKind kind) => kind is WeatherKind.Tornado or WeatherKind.Earthquake or WeatherKind.Gust;
         private double IntervalStart => (double)intervalIndex * interval;
         internal static bool IsRegional(WeatherKind kind) => kind is WeatherKind.Tornado or WeatherKind.Earthquake;
-        private double EffectStart => IntervalStart + (intervalIndex == 0 && IsRegional(selected.Kind) ? warningSeconds : 0);
-        private double End => EffectStart + Rules[(int)selected.Kind].Duration;
+        private double End => IntervalStart + Rules[(int)selected.kind].Duration;
         private double NextStart => IntervalStart + interval;
         internal double ToNextRoll => NextStart - state.elapsed;
-        internal WeatherKind ActiveKind => state.elapsed >= EffectStart && state.elapsed < End ? selected.Kind : WeatherKind.None;
+        internal WeatherKind ActiveKind => state.elapsed < End ? selected.kind : WeatherKind.None;
         internal WeatherEvent Active => ActiveKind == WeatherKind.None ? default :
-            new(selected.Kind, selected.Level, selected.RegionId, End - state.elapsed, state.elapsed - EffectStart, selected.Seed);
-        internal WeatherEvent Warning
+            new(selected.kind, selected.level, selected.regionId, End - state.elapsed, state.elapsed - IntervalStart, selected.pathSeed);
+        private WeatherEvent Upcoming => new(next.kind, next.level, next.regionId, ToNextRoll, 0, next.pathSeed);
+        internal WeatherEvent Warning => !state.ended && ToNextRoll <= warningSeconds &&
+            IsRegional(next.kind) && next.regionId != null ? Upcoming : default;
+
+        internal RadioMessage Radio
         {
             get
             {
-                if (state.elapsed < EffectStart && selected.RegionId != null)
-                    return new(selected.Kind, selected.Level, selected.RegionId, EffectStart - state.elapsed, 0, selected.Seed);
-                if (ToNextRoll <= warningSeconds && IsRegional(next.Kind) && next.RegionId != null)
-                    return new(next.Kind, next.Level, next.RegionId, ToNextRoll, 0, next.Seed);
-                return default;
+                if (state.ended) return default;
+                if (ToNextRoll <= ForecastLeadSeconds)
+                    return new(RadioMessageKind.Forecast, intervalIndex + 1, Upcoming);
+                bool initial = intervalIndex == 0 && state.elapsed < CurrentMessageSeconds;
+                bool skippedForecast = intervalIndex > 0 && state.noticeInterval == intervalIndex &&
+                    state.elapsed < state.noticeStartedAt + CurrentMessageSeconds;
+                return ActiveKind != WeatherKind.None && (initial || skippedForecast)
+                    ? new(RadioMessageKind.Current, intervalIndex, Active) : default;
             }
         }
         internal float Sight => Rules[(int)ActiveKind].Sight;
         internal float Movement => Rules[(int)ActiveKind].Move;
         internal double Accuracy => Rules[(int)ActiveKind].Accuracy;
-        internal WeatherState Snapshot => state;
+        internal WeatherState Snapshot
+        {
+            get
+            {
+                var snapshot = state;
+                snapshot.hasPlans = true;
+                snapshot.plannedInterval = intervalIndex;
+                snapshot.plannedIntervalSeconds = interval;
+                snapshot.plannedSeed = state.seed;
+                snapshot.plannedOptions = state.options;
+                snapshot.currentPlan = selected;
+                snapshot.nextPlan = next;
+                return snapshot;
+            }
+        }
+
+        internal void EndMatch() => state.ended = true;
 
         internal bool TryRestore(WeatherState saved)
         {
-            if (saved.version != WeatherState.CurrentVersion || !saved.options.IsValid || !double.IsFinite(saved.elapsed) ||
-                saved.elapsed < 0 || saved.elapsed >= (double)int.MaxValue * interval) return false;
+            if (saved.version is not (1 or WeatherState.CurrentVersion) || !saved.options.IsValid ||
+                !double.IsFinite(saved.elapsed) || saved.elapsed < 0 ||
+                saved.elapsed >= (double)int.MaxValue * interval) return false;
+
+            int restoredInterval = (int)(saved.elapsed / interval);
+            bool hasMatchingPlans = saved.version == WeatherState.CurrentVersion && saved.hasPlans &&
+                saved.plannedInterval == restoredInterval && saved.plannedSeed == saved.seed &&
+                saved.plannedOptions.Equals(saved.options);
+            if (hasMatchingPlans && (saved.plannedIntervalSeconds != interval ||
+                !ValidPlan(saved.currentPlan, saved.options) || !ValidPlan(saved.nextPlan, saved.options))) return false;
+            if (saved.version == 1 || saved.noticeInterval != restoredInterval || !double.IsFinite(saved.noticeStartedAt) ||
+                saved.noticeStartedAt < (double)restoredInterval * interval || saved.noticeStartedAt > saved.elapsed)
+            {
+                saved.noticeInterval = 0;
+                saved.noticeStartedAt = 0;
+            }
+
+            saved.version = WeatherState.CurrentVersion;
             state = saved;
-            SelectInterval((int)(state.elapsed / interval));
+            intervalIndex = restoredInterval;
+            selected = hasMatchingPlans ? saved.currentPlan : Choose(restoredInterval);
+            next = hasMatchingPlans ? saved.nextPlan : Choose(restoredInterval + 1);
+            if (string.IsNullOrEmpty(selected.regionId)) selected.regionId = null;
+            if (string.IsNullOrEmpty(next.regionId)) next.regionId = null;
             return true;
+        }
+
+        private bool ValidPlan(WeatherPlan plan, WeatherOptions options)
+        {
+            if (plan.kind is <= WeatherKind.None or > WeatherKind.Gust ||
+                (IsRanked(plan.kind) ? plan.level is < 1 or > 4 : plan.level != 0) ||
+                plan.pathSeed < 0 || (options.fixedKind != WeatherKind.None &&
+                    (options.fixedKind != plan.kind || options.fixedLevel != plan.level))) return false;
+            return IsRegional(plan.kind) && regions.Length > 0
+                ? Array.IndexOf(regions, plan.regionId) >= 0 : plan.regionId == null || plan.regionId.Length == 0;
         }
 
         internal (double HealthLoss, double EnergyLoss) Advance(double delta, Action<WeatherEvent, double> applyRegional = null)
         {
             double target = state.elapsed + delta;
-            if (!double.IsFinite(target) || target <= state.elapsed || target >= (double)int.MaxValue * interval)
+            if (state.ended || !double.IsFinite(target) || target <= state.elapsed || target >= (double)int.MaxValue * interval)
                 return default;
+            int destination = (int)(target / interval);
+            bool skippedForecast = destination > intervalIndex &&
+                state.elapsed < (double)destination * interval - ForecastLeadSeconds;
             double health = 0, energy = 0;
             while (state.elapsed < target)
             {
                 double segmentEnd = Math.Min(target, NextStart);
-                double activeFrom = Math.Max(state.elapsed, EffectStart);
                 double activeUntil = Math.Min(segmentEnd, End);
-                double activeSeconds = Math.Max(0, activeUntil - activeFrom);
-                var rule = Rules[(int)selected.Kind];
+                double activeSeconds = Math.Max(0, activeUntil - state.elapsed);
+                var rule = Rules[(int)selected.kind];
                 health += activeSeconds * rule.HealthLoss;
                 energy += activeSeconds * rule.EnergyLoss;
-                if (activeSeconds > 0 && IsRegional(selected.Kind) && selected.RegionId != null)
-                    applyRegional?.Invoke(new(selected.Kind, selected.Level, selected.RegionId, End - activeUntil,
-                        activeUntil - EffectStart, selected.Seed), activeSeconds);
+                if (activeSeconds > 0 && IsRegional(selected.kind) && selected.regionId != null)
+                    applyRegional?.Invoke(new(selected.kind, selected.level, selected.regionId, End - activeUntil,
+                        activeUntil - IntervalStart, selected.pathSeed), activeSeconds);
                 state.elapsed = segmentEnd;
                 if (state.elapsed == NextStart)
                 {
@@ -182,24 +270,22 @@ namespace TaskForce.Rts
                     next = Choose(intervalIndex + 1);
                 }
             }
+            if (skippedForecast && ActiveKind != WeatherKind.None)
+            {
+                state.noticeInterval = intervalIndex;
+                state.noticeStartedAt = state.elapsed;
+            }
             return (health, energy);
         }
 
-        private void SelectInterval(int index)
-        {
-            intervalIndex = index;
-            selected = Choose(index);
-            next = Choose(index + 1);
-        }
-
-        private (WeatherKind, int, string, int) Choose(int index)
+        private WeatherPlan Choose(int index)
         {
             var random = new System.Random(unchecked(state.seed ^ (0x2492c81 * index)));
             var options = state.options;
             var kind = options.fixedKind != WeatherKind.None ? options.fixedKind : Roll(options.difficulty, random.Next(100));
             int level = IsRanked(kind) ? (options.fixedKind != WeatherKind.None ? options.fixedLevel : random.Next(1, 5)) : 0;
             string regionId = IsRegional(kind) && regions.Length > 0 ? regions[random.Next(regions.Length)] : null;
-            return (kind, level, regionId, random.Next());
+            return new WeatherPlan { kind = kind, level = level, regionId = regionId, pathSeed = random.Next() };
         }
 
         internal WeatherKind Roll(WeatherDifficulty difficulty, int value)
