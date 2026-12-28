@@ -141,6 +141,17 @@ add('visual.ui.portrait_atlas','9인 초상화 아틀라스','ui_atlas',{'type':
 add('visual.vfx.feedback_motifs','장식 피드백 시각 모티프','vfx_visual_set',{'type':'procedural_preview','fixture':scene(45),'script':ref(art(10,'Art45FeedbackPreview.cs')),'shader':ref(art(45,'Feedback45.shader')),'material':ref(art(45,'Feedback45.mat'))},'original_visual_effect',{'standard_triangles':500,'reduced_triangles':206,'visible_renderers':4,'shared_materials':1},docs(45,'README.md','Feedback_Comparison.jpg','Feedback_Motion.mp4'),tests(45),'장식 모티프 비교만. 상태 변화·시스템 효과·입력 연결 없음.',items=[{'id':'visual.vfx.motif.'+x,'source_key':x} for x in ('recovery','acquisition','level','warm_ambience')])
 add('visual.vfx.weather_preview','장식용 날씨 시각층','vfx_visual_set',{'type':'procedural_preview','fixture':scene(42),'script':ref(art(10,'Art42WeatherPreview.cs')),'shader':ref(art(42,'Weather42.shader')),'material':ref(art(42,'Weather42.mat'))},'original_visual_effect',{'snow_triangles':640,'rain_triangles':840,'low_added_triangles':0,'max_additional_renderers':1,'shared_materials':1},docs(42,'README.md','Weather_Comparison.jpg','Weather_Motion.mp4'),tests(42),'카메라 상대 시각층만, 실제 날씨/가시성·효과 규칙 없음.')
 
+# ART65 supplement preserves the original inspection and original test evidence.
+foliage_xml=ROOT/'TestResults/TFART65.xml'
+foliage_run=ET.parse(foliage_xml).getroot()
+assert foliage_run.attrib['failed']=='0' and foliage_run.attrib['passed']=='65' and foliage_run.attrib['skipped']=='1'
+foliage_tests=[{'name':t.attrib['fullname'],'result':'passed'} for t in foliage_run.iter('test-case') if '.Art65PlayMode.' in t.attrib['fullname'] and t.attrib['result']=='Passed']
+assert len(foliage_tests)==1
+all_tests['Art65PlayMode']=foliage_tests
+foliage_metrics=json.loads((ROOT/docs(65,'motion_metrics.json')[0]).read_text(encoding='utf-8-sig'))
+assert len(foliage_metrics['shots'])==4 and all(s['lowStatic'] and s['restored'] and s['solidMaxShift']==0 for s in foliage_metrics['shots'])
+add('visual.environment.foliage_ambient_motion','산림·도시 잎의 잔잔한 시각 움직임','environment_visual_motion',{'type':'opt_in_transient_mesh_preview','fixtures':[scene(46),scene(60)],'script':ref(art(10,'Art65FoliagePreview.cs'))},'environment_cc0',{'added_triangles':0,'added_renderers':0,'added_materials':0,'default_enabled':False,'reduced_static':True,'forest_transient_meshes':1,'city_visible_transient_meshes':11,'forest_uploaded_vertices':78465,'city_visible_uploaded_vertices':60259,'performance_scope':'CPU reference authoring study; no game FPS claim'},docs(65,'README.md','Foliage_Motion_AB.mp4','Matched_Day.jpg','Matched_Night.jpg','motion_metrics.json','pixel_metrics.json'),tests(65),'기존 씬의 특정 시각 재질 정점만 변형. 원본 공유 재질/메시 불변, 임시 복제 비용 존재. 실제 RTS 소폭 움직임, CPU 비용으로 본편 권장 OFF. 날씨/이동 연동 없음.',['visual.environment.woodland_edge','visual.environment.urban_clinic_harbor_combined'])
+
 legacy=[ref(art(n,'VisualCatalog.asset')) for n in (2,3,4)]
 used_tests=sorted({t for e in entries for t in e['test_refs']})
 report={'schema_version':1,'catalog_kind':'read_only_visual_integration_candidates','namespace':'visual.* catalog-only; not production IDs','source_revision':BASE,'source_branch':'feature/graphics','unity':raw['unity'],
@@ -148,5 +159,6 @@ report={'schema_version':1,'catalog_kind':'read_only_visual_integration_candidat
  'legacy_visual_registry':{'references':legacy,'relationship':'Existing TFART02/03/04 ArtVisualCatalog slot lookup remains unchanged. This inventory references it only; no legacy entries copied or repurposed.'},
  'verification':{'unity_inspection':'TaskForce.Art.SlicePreview.Art64CatalogInspection.Inspect','inspection_report_local':'TestResults/TFART64Inspection.json','inspection_sha256':hashlib.sha256(INSPECTION.read_bytes()).hexdigest(),'inspected_active_actors':15,'inspected_mesh_scopes':3,'regression_report_local':'TestResults/TFART63.xml','regression_counts':{'passed':64,'failed':0,'skipped':1},'regression_proof':docs(63,'README.md'),'test_index':{k:all_tests[k] for k in used_tests},'inspection_source':'Game/Assets/TaskForce/Art/TFART50/Editor/Art64CatalogInspection.cs','generic_visual_reel':docs(61,'TaskForce_ART61_Visual_Demo.mp4','ART50_vs_ART61_Same_Angle.jpg')},
  'license_profiles':license_profiles,'entries':entries,'asset_refs':dict(sorted(asset_refs.items()))}
+report['verification']['supplemental_regression']=[{'report_local':'TestResults/TFART65.xml','counts':{'passed':65,'failed':0,'skipped':1},'test_refs':['Art65PlayMode'],'proof':docs(65,'README.md','motion_metrics.json')}]
 OUTPUT.write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
 print(f'Generated {OUTPUT.relative_to(ROOT)}: {len(entries)} entries, {len(asset_refs)} distinct asset/subasset references, {len(used_tests)} test groups')

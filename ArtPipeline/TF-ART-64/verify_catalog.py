@@ -91,6 +91,10 @@ def main():
     require(sum(e['kind']=='human_appearance' for e in entries)==9,'Missing nine-character catalog')
     require(sum(e['kind']=='fantasy_creature_appearance' for e in entries)==6,'Missing creature candidate')
     for f in c['verification']['regression_proof']+c['verification']['generic_visual_reel']+[c['verification']['inspection_source']]:tracked_file(f)
+    supplements=c['verification'].get('supplemental_regression',[])
+    for sup in supplements:
+        require(sup['counts']['failed']==0 and sup['test_refs'] and all(k in test_index for k in sup['test_refs']),'Invalid supplemental regression')
+        for f in sup['proof']:tracked_file(f)
     if args.local_evidence:
         p=ROOT/c['verification']['inspection_report_local'];require(p.is_file(),'Local Unity inspection missing')
         require(hashlib.sha256(p.read_bytes()).hexdigest()==c['verification']['inspection_sha256'],'Inspection report hash mismatch')
@@ -109,6 +113,12 @@ def main():
         run=ET.parse(ROOT/c['verification']['regression_report_local']).getroot()
         for k,v in c['verification']['regression_counts'].items():require(run.attrib[k]==str(v),f'Local regression count differs {k}')
         results={t.attrib['fullname']:t.attrib['result'] for t in run.iter('test-case')}
+        for sup in supplements:
+            run=ET.parse(ROOT/sup['report_local']).getroot()
+            for k,v in sup['counts'].items():require(run.attrib[k]==str(v),f'Supplemental regression count differs {k}')
+            current={t.attrib['fullname']:t.attrib['result'] for t in run.iter('test-case')}
+            require(all(current.get(t['name'])=='Passed' for group in sup['test_refs'] for t in test_index[group]),'Supplemental regression test not passed')
+            results.update(current)
         require(all(results.get(n)=='Passed' for n in test_names),'Referenced test not passed in local XML')
     print(f'ART64_CATALOG_VALIDATION_PASS entries={len(entries)} stable_ids={len(ids)} refs={len(assets)} unique_guid_paths={len(guid_paths)} evidence_test_cases={len(test_names)} local_evidence={args.local_evidence}')
 

@@ -1,0 +1,34 @@
+[
+  {
+    "scope": "forest",
+    "lighting": "day",
+    "frames": 36,
+    "mean_pixels_luma_delta_gt5": 38714.75,
+    "mean_pixels_luma_delta_gt20": 11881.611111111111,
+    "mean_abs_luma": 1.6591878858024691
+  },
+  {
+    "scope": "city",
+    "lighting": "day",
+    "frames": 36,
+    "mean_pixels_luma_delta_gt5": 12801.944444444445,
+    "mean_pixels_luma_delta_gt20": 6861.083333333333,
+    "mean_abs_luma": 0.7667038001543209
+  },
+  {
+    "scope": "forest",
+    "lighting": "night",
+    "frames": 36,
+    "mean_pixels_luma_delta_gt5": 19722.75,
+    "mean_pixels_luma_delta_gt20": 4190,
+    "mean_abs_luma": 0.6611683384773662
+  },
+  {
+    "scope": "city",
+    "lighting": "night",
+    "frames": 36,
+    "mean_pixels_luma_delta_gt5": 9801.833333333334,
+    "mean_pixels_luma_delta_gt20": 3258.8888888888887,
+    "mean_abs_luma": 0.3873581640089163
+  }
+]

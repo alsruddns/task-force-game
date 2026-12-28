@@ -197,12 +197,35 @@
           "name": "TaskForce.Art.SurfacePolish.Tests.Art63PlayMode.OriginalWarehouseKeepsFiveBatchedModulesAndReversibleReducedGeometry",
           "result": "passed"
         }
+      ],
+      "Art65PlayMode": [
+        {
+          "name": "TaskForce.Art.LightingPreview.Tests.Art65PlayMode.DecorativeFoliageMovesLeavesOnlyAndRestoresOriginal",
+          "result": "passed"
+        }
       ]
     },
     "inspection_source": "Game/Assets/TaskForce/Art/TFART50/Editor/Art64CatalogInspection.cs",
     "generic_visual_reel": [
       "Docs/Art/TFART61/TaskForce_ART61_Visual_Demo.mp4",
       "Docs/Art/TFART61/ART50_vs_ART61_Same_Angle.jpg"
+    ],
+    "supplemental_regression": [
+      {
+        "report_local": "TestResults/TFART65.xml",
+        "counts": {
+          "passed": 65,
+          "failed": 0,
+          "skipped": 1
+        },
+        "test_refs": [
+          "Art65PlayMode"
+        ],
+        "proof": [
+          "Docs/Art/TFART65/README.md",
+          "Docs/Art/TFART65/motion_metrics.json"
+        ]
+      }
     ]
   },
   "license_profiles": {
@@ -3346,6 +3369,53 @@
         "candidate_only": true
       },
       "handoff_note": "카메라 상대 시각층만, 실제 날씨/가시성·효과 규칙 없음."
+    },
+    {
+      "id": "visual.environment.foliage_ambient_motion",
+      "label_ko": "산림·도시 잎의 잔잔한 시각 움직임",
+      "kind": "environment_visual_motion",
+      "source": {
+        "type": "opt_in_transient_mesh_preview",
+        "fixtures": [
+          "63c603397beb45a42be18dbc571aa75c",
+          "6f5b5cc5a82fc5442b8be74609ef2090"
+        ],
+        "script": "78c50bad53ddd4e45b564f6317216dc3"
+      },
+      "license_profile": "environment_cc0",
+      "budget": {
+        "added_triangles": 0,
+        "added_renderers": 0,
+        "added_materials": 0,
+        "default_enabled": false,
+        "reduced_static": true,
+        "forest_transient_meshes": 1,
+        "city_visible_transient_meshes": 11,
+        "forest_uploaded_vertices": 78465,
+        "city_visible_uploaded_vertices": 60259,
+        "performance_scope": "CPU reference authoring study; no game FPS claim"
+      },
+      "evidence": [
+        "Docs/Art/TFART65/README.md",
+        "Docs/Art/TFART65/Foliage_Motion_AB.mp4",
+        "Docs/Art/TFART65/Matched_Day.jpg",
+        "Docs/Art/TFART65/Matched_Night.jpg",
+        "Docs/Art/TFART65/motion_metrics.json",
+        "Docs/Art/TFART65/pixel_metrics.json"
+      ],
+      "test_refs": [
+        "Art65PlayMode"
+      ],
+      "depends_on": [
+        "visual.environment.woodland_edge",
+        "visual.environment.urban_clinic_harbor_combined"
+      ],
+      "integration": {
+        "production_integrated": false,
+        "approval": "pending",
+        "candidate_only": true
+      },
+      "handoff_note": "기존 씬의 특정 시각 재질 정점만 변형. 원본 공유 재질/메시 불변, 임시 복제 비용 존재. 실제 RTS 소폭 움직임, CPU 비용으로 본편 권장 OFF. 날씨/이동 연동 없음."
     }
   ],
   "asset_refs": {
@@ -4685,6 +4755,13 @@
       "local_id": "-5656764597540389086",
       "object_name": "Idle",
       "verification": "unity_assetdatabase_and_meta"
+    },
+    "78c50bad53ddd4e45b564f6317216dc3": {
+      "path": "Game/Assets/TaskForce/Art/TFART10/Art65FoliagePreview.cs",
+      "guid": "78c50bad53ddd4e45b564f6317216dc3",
+      "local_id": null,
+      "object_name": null,
+      "verification": "meta_only"
     },
     "78cb67ef30fe89c46b0077440f36a59e": {
       "path": "Game/Assets/TaskForce/Art/TFART48/Meshes/Direction_2.asset",
