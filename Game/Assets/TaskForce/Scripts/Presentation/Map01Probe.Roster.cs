@@ -22,7 +22,7 @@ namespace TaskForce.Rts
         internal static bool DeployRosterForProbe(UnitCommand command, TraitProfile profile, int count) =>
             PrepareRosterProbe(command, profile, count) && Press("Start combat");
 
-        private static bool PrepareRosterProbe(UnitCommand command, TraitProfile profile, int count)
+        internal static bool PrepareRosterProbe(UnitCommand command, TraitProfile profile, int count)
         {
             command.ProbeProfile = profile;
             command.GetComponent<FormationPanel>().UseTraitProfile(profile);

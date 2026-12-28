@@ -30,6 +30,10 @@ namespace TaskForce.Rts
             card.anchorMin = card.anchorMax = card.pivot = Vector2.one * .5f;
             card.gameObject.AddComponent<Image>().color = new Color(.065f, .10f, .12f, 1);
             title = Label(card, "Statistics Heading", new Vector2(645, 34), new Vector2(18, -10), 20);
+            title.resizeTextForBestFit = true;
+            title.resizeTextMinSize = 14;
+            title.resizeTextMaxSize = title.fontSize;
+            title.verticalOverflow = VerticalWrapMode.Truncate;
             var viewport = Rect(card, "Statistics Scroll", new Vector2(654, 381), new Vector2(18, -47));
             viewport.gameObject.AddComponent<Image>().color = new Color(.06f, .09f, .11f, 1);
             viewport.gameObject.AddComponent<RectMask2D>();
