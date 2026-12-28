@@ -28,18 +28,71 @@ namespace TaskForce.Rts
         private static bool MovementPickupSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04D") >= 0;
         private static bool SupportSkillsSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04E") >= 0;
         private static bool CombatPassivesSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04F") >= 0;
+        private static bool ReconSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04G") >= 0;
         internal static bool Requested => InjurySmokeRequested || DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            StartCoroutine(CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
+            StartCoroutine(ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
                 LogisticsSmokeRequested ? VerifyLogisticsPlayer() : InventorySmokeRequested ? VerifyInventoryPlayer() :
                 InjurySmokeRequested ? VerifyInjuryPlayer() : DamageSmokeRequested ? VerifyDamagePlayer() :
                 PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifyReconPlayer()
+        {
+            yield return null;
+            var selection = GetComponent<UnitSelection>();
+            var command = GetComponent<UnitCommand>();
+            var input = FindFirstObjectByType<RtsInputController>();
+            var name = GameObject.Find("Team Name")?.GetComponent<InputField>();
+            if (name != null) name.text = "Recon probe";
+            bool deployed = name != null && Press("Add Scout (4 max)") && Press("Leader 1") && Press("Start combat");
+            yield return null;
+            if (!deployed || !command.AcceptsWorldInput || selection.Units.Count != 1 || input == null)
+            {
+                Debug.LogError("TFCORE04G: scout formation failed.");
+                Application.Quit(2);
+                yield break;
+            }
+
+            var scout = selection.Units[0];
+            var actor = scout.GetComponent<Combatant>();
+            var origin = new Vector3(-1096, 0, -1165);
+            bool placed = scout.Navigation.Agent.Warp(origin);
+            selection.SelectSingle(scout, false);
+            scout.Progression.AwardExperience(100000);
+            bool trained = Train(scout, 4) &&
+                scout.Progression.InvestSkill(GrowthSkill.W, 0) == InvestmentResult.Applied &&
+                scout.Progression.InvestSkill(GrowthSkill.E, 0) == InvestmentResult.Applied &&
+                scout.Progression.InvestSkill(GrowthSkill.R, 0) == InvestmentResult.Applied;
+            yield return new WaitForSeconds(.15f);
+
+            var encounter = command.ActiveEncounter;
+            double mp = actor.Energy;
+            bool radar = Press("Skill W") && scout.SkillOrders.Result == SkillResult.Applied &&
+                encounter.ReconRadar.Areas.Count == 1 &&
+                encounter.ReconRadar.Covers(origin + Vector3.right * 600, Time.timeAsDouble);
+            double radarCost = mp - actor.Energy;
+            bool itemRadar = Press("Skill E") && actor.ItemRadarActive;
+            bool stealth = Press("Toggle Skills") && Press("Skill W") && actor.IsConcealed(Time.timeAsDouble);
+            bool binocular = command.ActiveDefinition(GrowthSkill.E) == ClassSkills.ReconBinoculars;
+
+            mp = actor.Energy;
+            var landing = origin + Vector3.left * 55;
+            bool leap = Press("Toggle Skills") && Press("Skill R") &&
+                input.SubmitAimedSkill(new SkillTarget(landing)) == SkillResult.Applied &&
+                Vector3.Distance(scout.transform.position, landing) < .2f;
+            double leapCost = mp - actor.Energy;
+            double leapCd = scout.SkillOrders.Read(ClassSkills.ReconLeap, Time.timeAsDouble).Seconds;
+            bool ok = placed && trained && radar && radarCost == 30 && itemRadar && stealth && binocular &&
+                leap && leapCost == 40 && Math.Abs(leapCd - 34) < .01;
+            Debug.Log($"TFCORE04G: placement={placed}; ranks={trained}; radar={radar}; radarMP={radarCost:F0}; itemRadar={itemRadar}; stealth={stealth}; binocular={binocular}; leap={leap}; leapMP={leapCost:F0}; leapCD={leapCd:F2}; pass={ok}.");
+            Application.Quit(ok ? 0 : 2);
         }
 
         private IEnumerator VerifyCombatPassivesPlayer()

@@ -50,10 +50,41 @@ namespace TaskForce.Rts
                 new SkillRankData(30, 45, duration: 10, attackBonus: .4f)
             }, (actor, _, rank) => actor.ApplyFirepower(rank, UnityEngine.Time.timeAsDouble), labelKey: "SkillFirepower");
 
-        internal static readonly SkillDefinition TrainingBinoculars = new("training-binoculars", GrowthSkill.Training, 2,
-            SkillDelivery.Instant, SkillTargetKind.Point, new[] { new SkillRankData(20, 20, range: 600, duration: 5, areaRadius: 200) },
-            null, (actor, target, _) => actor.CanPlaceTrainingFlare(target.Point), labelKey: "SkillTrainingBinoculars",
-            tryCommit: (actor, target, rank) => actor.PlaceTrainingFlare(target.Point, rank));
+        internal static readonly SkillDefinition TrainingBinoculars = Binoculars(2);
+        internal static readonly SkillDefinition ReconBinoculars = Binoculars(3);
+
+        private static SkillDefinition Binoculars(int trainingRank) =>
+            new("training-binoculars", GrowthSkill.Training, trainingRank,
+                SkillDelivery.Instant, SkillTargetKind.Point, new[] { new SkillRankData(20, 20, range: 600, duration: 5, areaRadius: 200) },
+                null, (actor, target, _) => actor.CanPlaceTrainingFlare(target.Point), labelKey: "SkillTrainingBinoculars",
+                tryCommit: (actor, target, rank) => actor.PlaceTrainingFlare(target.Point, rank));
+
+        internal const double ReconStealthEnergyPerSecond = 1;
+        internal const double ReconStealthRecoverySeconds = 1;
+
+        internal static readonly SkillDefinition ReconStealth = new("recon-stealth", GrowthSkill.Training, 2,
+            SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(0, 0) },
+            (actor, _, _) => actor.ToggleReconStealth(), (actor, _, _) => actor.StealthEnabled || actor.Energy > 0,
+            labelKey: "SkillReconStealth");
+
+        internal static readonly SkillDefinition ReconRadar = new("recon-radar", GrowthSkill.W, 1,
+            SkillDelivery.Instant, SkillTargetKind.Self, new[]
+            {
+                new SkillRankData(30, 60, duration: 120, areaRadius: 600),
+                new SkillRankData(30, 60, duration: 130, areaRadius: 700),
+                new SkillRankData(30, 60, duration: 150, areaRadius: 800),
+                new SkillRankData(30, 60, duration: 180, areaRadius: 900)
+            }, null, labelKey: "SkillReconRadar", tryCommit: (actor, _, rank) => actor.InstallReconRadar(rank));
+
+        internal static readonly SkillDefinition ReconLeap = new("recon-leap", GrowthSkill.R, 1,
+            SkillDelivery.Instant, SkillTargetKind.Point, new[]
+            {
+                new SkillRankData(40, 34, range: 100),
+                new SkillRankData(40, 34, range: 150),
+                new SkillRankData(40, 34, range: 200),
+                new SkillRankData(40, 34, range: 250)
+            }, null, (actor, target, rank) => actor.CanStartReconLeap(target.Point, rank.Range), labelKey: "SkillReconLeap",
+            tryCommit: (actor, target, rank) => actor.TryReconLeap(target.Point, rank.Range));
 
         internal static readonly SkillDefinition GroupFirstAid = new("group-first-aid", GrowthSkill.Training, 4,
             SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(60, 90, healing: 40, areaRadius: 30) },

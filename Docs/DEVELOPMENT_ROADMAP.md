@@ -367,3 +367,17 @@ GDD v0.61 §6.4·§7.4와 AGENTS v24를 적용했다. 기존 명중·피해 판�
 Edit Mode `SuppressionStrengthAndFirepowerFollowSkillRank|SuppressionKeepsApprovedMonsterGradeDuration|ClassSkillDataTests|SupportSkillDataTests|FlareVisionTests` 19/19. Play Mode `Map01CombatPassiveTests|Map01SupportSkillTests|Map01ClassSkillTests|Map01RevivalTests`에서 12개 통과 후 HUD 갱신을 기다리도록 테스트 순서를 수정했다. 해당 테스트만 다시 실행해 1/1 통과했으며 전체 대상 13개 중 미통과는 없다. 자동 검증은 타격·MISS, 둔화 강도와 갱신·만료 및 풀 재사용, 포복 해제, 훈련 후 스탯, MP·CD, 일시정지·만료·사망·탈출, 600m 지정 경계 및 공유 시야를 확인했다.
 
 Windows x64 `Game/Builds/TFCORE04F/TaskForce.exe`를 빌드했고 `-batchmode -nographics -tfCore04F -tfFarmSeed 3103 -logFile TFCORE04F-Windows.log` 자동 실행이 종료 코드 0을 반환했다. Map01 편성 및 HUD 스킬 버튼으로 출격하여 MISS, 강한 둔화 10%, 화력 강화 1.10배·MP30·CD45초, 쌍안경 공개, 이동·스태미나·쉴드 증가를 확인했다. 수동으로는 Map01에서 3병과를 편성한 뒤 SP를 투자하고, 기관총병 E 및 스나이퍼 B→W를 사용한다. 로그는 로컬 `Game/Logs/TFCORE04F-*`에 있다. Windows 잠금 상태로 실제 키·마우스 조작, 한글과 QHD 화면 검수는 미검증이다.
+
+
+## TF-CORE-04G 정찰병 은신·탐색 레이더·도약
+
+GDD v0.61 §5.0·§6.4·§7.2·§8.4 및 AGENTS v24 기준. 기존 공통 스킬 큐, 피해 판정, 시야 표식, Map01 설치 가능 지형 및 NavMesh를 재사용했다. 주요 변경은 `ClassSkills.Support.cs`, `Combatant.ClassSkills.cs`, `Combatant.cs`, `Encounter.SupportSkills.cs`, `MapFloorRules.cs`와 스킬 HUD·Map01 실행 검증 경로다.
+
+- 군사훈련 2단계 B→W는 은신을 켜고 끈다. 켜진 상태에서 초당 MP 1을 사용한다. 명중 여부와 관계없이 공격 시 드러나며, 마지막 공격 1초 뒤 다시 숨는다. OFF·MP 고갈·사망·탈출 시 해제한다. 일시정지 중에는 소모·재은신 시간이 멈춘다.
+- 적 감지 반경은 개체 정의에 있다. 생존 중인 감지 개체가 은신 대원을 범위 내에서 감지하면 기존 적 진영 표적 판정이 공유한다. 범위 이탈이나 감지 개체 제거 뒤에는 표적 자격을 다시 검사한다. 현재 Map01 일반 감염체에는 감지 능력을 추가 배정하지 않았으며, 공유와 해제는 200m 감지 시험 개체로 검증했다.
+- W 탐색 레이더는 정찰병 현재 위치의 설치 허용 발판에만 배치한다. 별도 거리 수치는 정하지 않았다. 기존 설치 면적과 중복·층 검사를 재사용하며, 만료 시 해당 위치에 다시 설치할 수 있다. 반경 600/700/800/900m, 지속 120/130/150/180초, MP30·기본 CD60초다. 아군 표식에 남은 시간이 표시되며 레이더는 적의 공격 대상으로 등록되지 않는다. 이 탐지로 얻은 적 표적 정보는 분대에 공유한다. 일반 지형 시야와 E 아이템 레이더는 각자 기존 판정을 사용한다.
+- R 도약은 랭크별 100/150/200/250m, MP40·기본 CD34초다. 같은 층의 맵 경계 안에서 평탄한 발판과 NavMesh 착지 지점을 확인한다. 최대 거리 밖은 실패 처리하며 Shift 명령 예약과 취소는 기존 큐를 사용한다. 수직 이동과 낙하 피해 정책은 별도로 남겼다. 군사훈련 3단계 B→E는 600m 이내 지점에 반경 200m 시야를 5초 동안 공개한다. MP20·기본 CD20초다. 4단계는 공통 특급전사 효과를 재사용한다.
+
+Edit Mode `ClassSkillDataTests|SupportSkillDataTests|SkillTimingTests|FlareVisionTests|SquadVisionTests` 20/20. Play Mode `Map01ReconTests|Map01ClassSkillTests|Map01CombatPassiveTests|Map01SupportSkillTests|Map01SkillTests|PlacementChecksFootprintFloorSupportAndExistingMarkers` 17/17. 정찰병 은신·도약 사례를 추가 보강해 탐지 이탈, 사망·탈출, MP 고갈 및 MP 부족 시 무소모를 해당 케이스로 재검증했다.
+
+별도 Windows x64 `Game/Builds/TFCORE04G/TaskForce.exe`에서 `-batchmode -nographics -tfCore04G -tfFarmSeed 3103 -logFile TFCORE04G-Windows.log`를 실행했다. Map01 편성·출격, 탐색 레이더 배치 MP30, 기존 E 아이템 레이더, 은신, 보조 쌍안경 슬롯, 도약 MP40·CD34초를 확인했고 종료 코드는 0이었다. 자동 실행에서는 쌍안경 슬롯 연결을 확인했으며 기존 쌍안경 범위 효과는 선별 Play Mode에서 검증했다. 실제 키·마우스 조작과 화면 표시는 잠긴 Windows 세션으로 미검증이다. 수동 확인은 정찰병을 편성하고 SP를 투자한 뒤, 1층 설치 허용 발판에서 W, 보조 B→W·B→E, 같은 층 유효 지점에서 R을 사용한다. 로그는 `Game/Logs/TFCORE04G-*`에 있다.

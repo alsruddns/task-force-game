@@ -64,8 +64,13 @@ namespace TaskForce.Rts
                 if (actor != null && actor.Alive) actor.SetOrder(Order.Stop);
         }
 
-        public bool IsSpotted(Combatant enemy) =>
-            enemy != null && enemy.Enemy && enemy.Alive && squadVision.CanSee(enemy.transform.position, Time.timeAsDouble);
+        public bool IsSpotted(Combatant enemy)
+        {
+            if (enemy == null || !enemy.Enemy || !enemy.Alive) return false;
+            var point = enemy.transform.position;
+            double now = Time.timeAsDouble;
+            return reconRadar.Covers(point, now) || squadVision.CanSee(point, now);
+        }
 
         internal FlareVision FlareVision => squadVision.Flares;
         internal bool CanSquadSee(Vector3 point) => squadVision.CanSee(point, Time.timeAsDouble);
@@ -81,6 +86,7 @@ namespace TaskForce.Rts
             if (squadVision == null || Time.time < nextMarkerScan) return;
             nextMarkerScan = Time.time + VisionSettings.scanInterval;
             FlareVision.RemoveExpired(Time.timeAsDouble);
+            reconRadar.RemoveExpired(Time.timeAsDouble);
             spottedEnemies.Clear();
             foreach (var actor in Actors)
                 if (IsSpotted(actor))
@@ -121,6 +127,7 @@ namespace TaskForce.Rts
             }
             GUI.color = previous;
             if (squadVision != null) FlareMarkers.Draw(view, FlareVision, Time.timeAsDouble);
+            if (reconRadar.Areas.Count > 0) FlareMarkers.Draw(view, reconRadar, Time.timeAsDouble, radar: true);
             SupplyMarkers.Draw(view, supplyCrates, SupplyVisibility);
             if (CoreMatch) DrawCorpses(view);
             if (WaveDemo?.RescuePoint is Vector3 rescue)
@@ -327,6 +334,7 @@ namespace TaskForce.Rts
             enemy.transform.position = point;
             enemy.gameObject.SetActive(true);
             enemy.Initialize(this, null, miniBossHealth);
+            if (enemy.StealthDetectionRadius > 0) enemyDetectors.Add(enemy);
             return enemy;
         }
 
@@ -349,6 +357,7 @@ namespace TaskForce.Rts
         internal void Recycle(Combatant enemy)
         {
             spottedEnemies.Remove(enemy);
+            enemyDetectors.Remove(enemy);
             WaveDemo?.Remove(enemy);
             pool.Push(enemy);
         }

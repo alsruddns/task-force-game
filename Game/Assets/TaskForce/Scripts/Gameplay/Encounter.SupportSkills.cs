@@ -6,6 +6,49 @@ namespace TaskForce.Rts
     public sealed partial class Encounter
     {
         private Map01Layout supportMap;
+        private readonly FlareVision reconRadar = new();
+        private readonly HashSet<Combatant> enemyDetectors = new();
+
+        internal bool EnemiesDetect(Vector3 point)
+        {
+            foreach (var detector in enemyDetectors)
+            {
+                if (!detector.Alive) continue;
+                float range = detector.StealthDetectionRadius;
+                if ((detector.transform.position - point).sqrMagnitude <= range * range) return true;
+            }
+            return false;
+        }
+
+        internal bool CanEnemyTarget(Combatant target, double now) =>
+            !target.IsConcealed(now) || EnemiesDetect(target.transform.position);
+
+        internal FlareVision ReconRadar => reconRadar;
+
+        internal bool InstallReconRadar(Vector3 point, SkillRankData rank, double now)
+        {
+            if (supportFloors == null ||
+                supportFloors.ReservePlacement(point, now, now + rank.Duration) != MapPlacementResult.Placed)
+                return false;
+            reconRadar.Add(point, now, new VisionSettings.FlareSettings
+            {
+                radius = rank.AreaRadius,
+                durationSeconds = (float)rank.Duration
+            }, planar: true);
+            nextMarkerScan = 0;
+            return true;
+        }
+
+        internal bool TryLandReconLeap(UnitNavigation navigation, Vector3 point, float range)
+        {
+            if (supportFloors == null || supportMap == null || !supportMap.Bounds.Contains(new Vector2(point.x, point.z)) ||
+                !navigation.IsReady || !navigation.TrySpawnPosition(point, .2f, out var landing) ||
+                !supportFloors.AllowsMoveSnap(point, landing) || !supportFloors.SupportsLanding(landing) ||
+                !SameSupportFloor(navigation.transform.position, landing) ||
+                (landing - navigation.transform.position).sqrMagnitude > range * range)
+                return false;
+            return navigation.Agent.Warp(landing);
+        }
 
         internal IEnumerable<Combatant> SupportUnits(Combatant caster, float radius)
         {

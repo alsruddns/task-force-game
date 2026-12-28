@@ -4,10 +4,10 @@ namespace TaskForce.Rts
 {
     internal static class FlareMarkers
     {
-        internal static void Draw(Camera camera, FlareVision flares, double now)
+        internal static void Draw(Camera camera, FlareVision flares, double now, bool radar = false)
         {
             Color previous = GUI.color;
-            GUI.color = new Color(1f, .83f, .35f);
+            GUI.color = radar ? new Color(.45f, .86f, 1f) : new Color(1f, .83f, .35f);
             foreach (var area in flares.Areas)
             {
                 double remaining = area.ExpiresAt - now;
@@ -17,7 +17,9 @@ namespace TaskForce.Rts
                     continue;
                 float y = Screen.height - point.y;
                 GUI.DrawTexture(new Rect(point.x - 4, y - 4, 8, 8), Texture2D.whiteTexture);
-                GUI.Label(new Rect(point.x + 8, y - 12, 120, 24), $"Test flare  {System.Math.Ceiling(remaining)}s");
+                var label = new Rect(point.x + 8, y - 12, 120, 24);
+                if (radar) UiText.DrawMarker(label, "ReconRadarMarker", System.Math.Ceiling(remaining));
+                else GUI.Label(label, $"Test flare  {System.Math.Ceiling(remaining)}s");
             }
             GUI.color = previous;
         }

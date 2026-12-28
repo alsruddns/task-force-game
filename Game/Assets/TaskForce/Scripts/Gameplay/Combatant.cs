@@ -176,6 +176,7 @@ namespace TaskForce.Rts
             navigation = movement;
             agent = GetComponent<NavMeshAgent>();
             stats = Enemy ? owner.Config.infected : owner.Config.soldier;
+            StealthDetectionRadius = Enemy ? stats.stealthDetectionRadius : 0;
             squadMember = Enemy ? null : GetComponent<SquadUnit>();
             roleStats = !Enemy && owner.CoreMatch ? MatchCoreRules.ForRole(squadMember.DeploymentMember?.RoleId) : null;
             progression = roleStats.HasValue ? squadMember.Progression : null;
@@ -193,6 +194,7 @@ namespace TaskForce.Rts
             ClearStimulant();
             ClearRadioNetwork();
             ClearCombatPassives();
+            ClearReconStealth();
             itemRadarEnabled = false;
             if (roleStats.HasValue) navigation.SetWalkSpeed(WalkSpeed);
             hasRiflemanRange = !Enemy && owner.Config.riflemanRange.AppliesTo(GetComponent<SquadUnit>().DeploymentMember?.RoleId);
@@ -277,6 +279,7 @@ namespace TaskForce.Rts
         internal DamageResult Strike(Combatant target, double hitRoll, double damageRoll, double criticalRoll,
             double statusRoll, double injuryDraw)
         {
+            if (!Enemy && ClassRole == ClassSkills.Scout) lastReconAttack = Time.timeAsDouble;
             var result = target.ReceiveAttack(AttackProfile, stats.AffinityAgainst(target.stats), hitRoll, damageRoll,
                 criticalRoll, statusRoll, Enemy && !target.Enemy, stats.monsterGrade, stats.injuries, injuryDraw);
             if (result.Hit && target.Enemy && target.Alive && EligibleForSupport)
@@ -353,6 +356,7 @@ namespace TaskForce.Rts
             ClearStimulant();
             ClearRadioNetwork();
             ClearCombatPassives();
+            ClearReconStealth();
             itemRadarEnabled = false;
             ClearInfection();
         }
@@ -484,7 +488,9 @@ namespace TaskForce.Rts
                 UpdatePlayerAttack();
                 return;
             }
-            if (Target == null || !Target.Alive || Target.generation != targetGeneration)
+            double now = Time.timeAsDouble;
+            if (Target == null || !Target.Alive || Target.generation != targetGeneration ||
+                !encounter.CanEnemyTarget(Target, now))
             {
                 if (Current == Order.Attack)
                 {
@@ -492,12 +498,12 @@ namespace TaskForce.Rts
                     return;
                 }
                 Target = null;
-                float best = encounter.Config.detection;
+                float best = Mathf.Max(encounter.Config.detection, StealthDetectionRadius);
                 foreach (var other in encounter.Actors)
                 {
                     if (!other.Alive || other.Enemy == Enemy) continue;
                     float distance = Vector3.Distance(transform.position, other.transform.position);
-                    if (distance > best) continue;
+                    if (distance > best || !encounter.CanEnemyTarget(other, now)) continue;
                     best = distance;
                     Target = other;
                     targetGeneration = other.generation;

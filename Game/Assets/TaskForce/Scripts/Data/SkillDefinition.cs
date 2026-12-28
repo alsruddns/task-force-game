@@ -141,6 +141,8 @@ namespace TaskForce.Rts
                 (ClassSkills.Medic, GrowthSkill.W) => ClassSkills.GroupFirstAid,
                 (ClassSkills.Rifleman or ClassSkills.Radio, GrowthSkill.W) => ClassSkills.TrainingFlare,
                 (ClassSkills.Sniper or "javelin", GrowthSkill.W) => ClassSkills.TrainingBinoculars,
+                (ClassSkills.Scout, GrowthSkill.W) => ClassSkills.ReconStealth,
+                (ClassSkills.Scout, GrowthSkill.E) => ClassSkills.ReconBinoculars,
                 ("rifleman" or "medic" or "scout" or "sniper" or "engineer" or "radio-operator" or
                     "machine-gunner" or "javelin" or "riot-control", GrowthSkill.Q) => SelfAid,
                 _ => null

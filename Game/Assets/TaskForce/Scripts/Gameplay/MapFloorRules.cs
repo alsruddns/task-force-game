@@ -11,7 +11,7 @@ namespace TaskForce.Rts
         [SerializeField] private Map01Layout layout;
         [SerializeField] private UnitSelection selection;
         [SerializeField] private GameObject placementMarker;
-        private readonly List<(int Floor, Rect Area)> placements = new();
+        private readonly List<(int Floor, Rect Area, double Expires)> placements = new();
         private readonly RaycastHit[] hits = new RaycastHit[8];
         private MapFloorSurface[] surfaces;
         private int groundMask;
@@ -64,6 +64,9 @@ namespace TaskForce.Rts
             return Mathf.Abs(requested.y - sampled.y) <= .7f && FloorAt(requested) == FloorAt(sampled);
         }
 
+        internal bool SupportsLanding(Vector3 point) => TrySurface(point, out var hit) &&
+            Mathf.Abs(point.y - hit.point.y) <= .25f && hit.normal.y >= .98f;
+
         internal bool Pick(Ray ray, float distance, int mask, out RaycastHit nearest)
         {
             int count = Physics.RaycastNonAlloc(ray, hits, distance, mask, QueryTriggerInteraction.Ignore);
@@ -111,6 +114,13 @@ namespace TaskForce.Rts
 
         public MapPlacementResult RequestPlacement(Vector3 point)
         {
+            var result = ReservePlacement(point, Time.timeAsDouble, double.PositiveInfinity);
+            if (result == MapPlacementResult.Placed) Instantiate(placementMarker, point, Quaternion.identity, transform);
+            return result;
+        }
+
+        internal MapPlacementResult ReservePlacement(Vector3 point, double now, double expires)
+        {
             if (!float.IsFinite(point.x) || !float.IsFinite(point.y) || !float.IsFinite(point.z))
                 return MapPlacementResult.OutsideMap;
 
@@ -135,12 +145,12 @@ namespace TaskForce.Rts
                 !Supported(new Vector3(footprint.xMax, y, footprint.yMax)))
                 return MapPlacementResult.UnsupportedFloor;
 
+            placements.RemoveAll(placed => now >= placed.Expires);
             foreach (var placed in placements)
                 if (placed.Floor == floor && placed.Area.Overlaps(footprint))
                     return MapPlacementResult.Occupied;
 
-            placements.Add((floor, footprint));
-            Instantiate(placementMarker, point, Quaternion.identity, transform);
+            placements.Add((floor, footprint, expires));
             return MapPlacementResult.Placed;
 
             bool Supported(Vector3 sample) => TrySurface(sample, out var hit) &&

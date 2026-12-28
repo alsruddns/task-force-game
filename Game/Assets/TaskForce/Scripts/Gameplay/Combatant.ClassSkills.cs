@@ -7,7 +7,36 @@ namespace TaskForce.Rts
     {
         private double stimulantUntil;
         private SkillRankData stimulant;
-        private bool itemRadarEnabled;
+        private bool itemRadarEnabled, stealthRequested;
+        private double lastReconAttack = double.NegativeInfinity;
+
+        internal bool StealthEnabled => stealthRequested && EligibleForSupport && CanUseSkill && Energy > 0;
+        internal bool IsConcealed(double now) => StealthEnabled && now - lastReconAttack >= ClassSkills.ReconStealthRecoverySeconds;
+        internal bool IsStealthDetected(double now) => IsConcealed(now) && encounter.EnemiesDetect(transform.position);
+        internal float StealthDetectionRadius { get; private set; }
+
+        internal void ToggleReconStealth()
+        {
+            if (stealthRequested) stealthRequested = false;
+            else if (EligibleForSupport && CanUseSkill && Energy > 0 && ClassRole == ClassSkills.Scout &&
+                ClassRank(GrowthSkill.Training) >= 2)
+                stealthRequested = true;
+        }
+
+        private void ClearReconStealth()
+        {
+            stealthRequested = false;
+            lastReconAttack = double.NegativeInfinity;
+        }
+
+        internal bool InstallReconRadar(SkillRankData rank) =>
+            encounter.InstallReconRadar(transform.position, rank, Time.timeAsDouble);
+
+        internal bool CanStartReconLeap(Vector3 point, float range) => CanSprintOrJump &&
+            (point - transform.position).sqrMagnitude <= range * range;
+
+        internal bool TryReconLeap(Vector3 point, float range) =>
+            CanStartReconLeap(point, range) && encounter.TryLandReconLeap(navigation, point, range);
         internal string ClassRole => squadMember?.DeploymentMember?.RoleId ?? MatchCoreRules.DefaultRoleId;
         private int ClassRank(GrowthSkill skill) => progression?.SkillRank(skill) ?? 0;
 
@@ -59,15 +88,14 @@ namespace TaskForce.Rts
                 ClearStimulant();
                 RefreshInventoryWalkSpeed();
             }
-            if (!ItemRadarActive)
-            {
-                itemRadarEnabled = false;
-                return;
-            }
-            if (delta <= 0) return;
+            if (!ItemRadarActive) itemRadarEnabled = false;
+            if (!StealthEnabled) stealthRequested = false;
+            if (delta <= 0 || (!itemRadarEnabled && !stealthRequested)) return;
+            double drain = (itemRadarEnabled ? ClassSkills.RadarEnergyPerSecond : 0) +
+                (stealthRequested ? ClassSkills.ReconStealthEnergyPerSecond : 0);
             double visibleEnergy = Math.Ceiling(Energy);
-            Energy = Math.Max(0, Energy - delta * ClassSkills.RadarEnergyPerSecond);
-            if (Energy == 0) itemRadarEnabled = false;
+            Energy = Math.Max(0, Energy - delta * drain);
+            if (Energy == 0) itemRadarEnabled = stealthRequested = false;
             if (Math.Ceiling(Energy) != visibleEnergy) HealthChanged?.Invoke();
         }
 

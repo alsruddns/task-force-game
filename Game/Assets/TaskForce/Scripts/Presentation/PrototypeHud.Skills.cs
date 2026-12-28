@@ -94,6 +94,13 @@ namespace TaskForce.Rts
                         state = UiText.Get("SkillReloadReduction", Math.Round(actor.ReloadReduction * 100));
                     skillSlots[i].text = $"{key} {label}\n{state}";
                 }
+                else if (definition == ClassSkills.ReconStealth)
+                {
+                    string state = !actor.StealthEnabled ? "SkillReconStealthOff" :
+                        !actor.IsConcealed(now) ? "SkillReconStealthRecovering" :
+                        actor.IsStealthDetected(now) ? "SkillReconStealthDetected" : "SkillReconStealthOn";
+                    skillSlots[i].text = $"{key} {label}\n{UiText.Get(state)} · {UiText.Get("SkillRadarRate", ClassSkills.ReconStealthEnergyPerSecond)}";
+                }
                 else if (definition == ClassSkills.ItemRadar)
                 {
                     string state = UiText.Get(actor.ItemRadarActive ? "SkillRadarOn" : "SkillRadarOff");

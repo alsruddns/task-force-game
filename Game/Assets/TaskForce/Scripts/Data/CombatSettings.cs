@@ -28,6 +28,7 @@ namespace TaskForce.Rts
                 DamageAffinity.Lookup(defenseAffinities, target.defenseTypeId);
             [Range(1, 4)] public int monsterGrade = 1;
             [Min(0)] public int experienceReward;
+            [Min(0)] public float stealthDetectionRadius;
             public float range, interval;
 
             public void Validate()
@@ -39,6 +40,8 @@ namespace TaskForce.Rts
                     !(accuracy >= 0 && accuracy <= 1 && criticalChance >= 0 && criticalChance <= 1) ||
                     (criticalMultiplier != 0 && criticalMultiplier < 1))
                     throw new InvalidOperationException("Invalid attack profile.");
+                if (!float.IsFinite(stealthDetectionRadius) || stealthDetectionRadius < 0)
+                    throw new InvalidOperationException("Invalid stealth detection radius.");
                 armor?.Validate();
                 injuries?.Validate();
                 DamageAffinity.Validate(sizeAffinities);

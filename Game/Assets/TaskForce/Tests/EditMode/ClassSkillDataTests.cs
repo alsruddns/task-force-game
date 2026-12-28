@@ -22,6 +22,30 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void ReconSkillRanksKeepPlacedRadarItemRadarAndLeapSeparate()
+        {
+            var progress = MatchCoreRules.NewProgression();
+            Assert.That(ClassSkills.ReconLeap.TryRank(progress, out _), Is.False);
+            Assert.That(progress.InvestSkill(GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.LevelLocked));
+            progress.AwardExperience(100000);
+            double[] durations = { 120, 130, 150, 180 };
+            for (int i = 0; i < 4; i++)
+            {
+                Assert.That(progress.InvestSkill(GrowthSkill.W, i), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(progress.InvestSkill(GrowthSkill.R, i), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(ClassSkills.ReconRadar.TryRank(progress, out var radar), Is.True);
+                Assert.That(ClassSkills.ReconLeap.TryRank(progress, out var leap), Is.True);
+                Assert.That((radar.AreaRadius, radar.Duration, radar.Energy, radar.Cooldown), Is.EqualTo((600f + 100 * i, durations[i], 30, 60d)));
+                Assert.That((leap.Range, leap.Energy, leap.Cooldown), Is.EqualTo((100f + 50 * i, 40, 34d)));
+                Assert.That(progress.InvestSkill(GrowthSkill.Training, i), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(ClassSkills.ReconStealth.TryRank(progress, out _), Is.EqualTo(i >= 1));
+                Assert.That(ClassSkills.ReconBinoculars.TryRank(progress, out _), Is.EqualTo(i >= 2));
+            }
+            Assert.That(ClassSkills.Resolve(ClassSkills.Scout, GrowthSkill.E), Is.SameAs(ClassSkills.ItemRadar));
+            Assert.That(ClassSkills.HasEliteTraining(ClassSkills.Scout, 4), Is.True);
+        }
+
+        [Test]
         public void RevivalUsesOneWorldMeterAndTheApprovedUltimateRanks()
         {
             var progress = MatchCoreRules.NewProgression();
