@@ -42,6 +42,23 @@ namespace TaskForce.Rts
             ApplyPose();
         }
 
+        internal MatchCameraPose CaptureMatchPose() => new() { focus = Focus, pitch = Pitch, zoom = ZoomSize };
+
+        internal void RestoreMatchPose(MatchCameraPose pose)
+        {
+            if (!pose.Usable)
+            {
+                ResetCamera();
+                return;
+            }
+
+            Focus = ClampFocus(pose.focus);
+            Pitch = targetPitch = Mathf.Clamp(pose.pitch, Configuration.minPitch, Configuration.maxPitch);
+            targetZoom = Mathf.Clamp(pose.zoom, Configuration.minZoom, Configuration.maxZoom);
+            viewCamera.orthographicSize = targetZoom;
+            ApplyPose();
+        }
+
         public void Pan(Vector2 input, float deltaTime)
         {
             if (input.sqrMagnitude <= 0f || deltaTime <= 0f)

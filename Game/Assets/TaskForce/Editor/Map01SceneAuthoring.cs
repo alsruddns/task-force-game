@@ -31,6 +31,9 @@ namespace TaskForce.Rts.Editor
         public static void BuildCameraHelpLayoutWindows() =>
             BuildInternalQaWindows("Builds/TFCORE18E/TaskForce.exe", "Task Force Game QA 18E");
 
+        public static void BuildCameraResumeWindows() =>
+            BuildInternalQaWindows("Builds/TFCORE20A/TaskForce.exe", "Task Force Game QA 20A");
+
         private static void BuildInternalQaWindows(string output, string productName)
         {
             // A separate Windows product name gives this player its own local profiles, settings and saves.

@@ -11,6 +11,7 @@ namespace TaskForce.Rts
         [SerializeField] private RtsPrototypeSettings settings;
         [SerializeField] private InputActionAsset inputActions;
         [SerializeField] private RtsCameraController cameraController;
+        internal RtsCameraController CameraController => cameraController;
         [SerializeField] private UnitSelection selection;
         [SerializeField] private UnitCommand command;
         [SerializeField] private SelectionBox selectionBox;

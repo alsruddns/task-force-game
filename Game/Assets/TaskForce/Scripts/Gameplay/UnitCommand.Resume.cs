@@ -51,6 +51,7 @@ namespace TaskForce.Rts
                 TeamName = saved.squad.teamName;
                 ActiveEncounter = staged;
                 staged.AttachEncyclopedia(profile, settings.supplies);
+                GetComponent<RtsInputController>()?.CameraController?.RestoreMatchPose(saved.cameraPose);
                 encounterStarted = true;
                 deploymentFrame = Time.frameCount;
                 GetComponent<FormationPanel>()?.CloseDeploymentPanel();

@@ -36,6 +36,7 @@ namespace TaskForce.Rts
                 includesWorld = true, entities = CaptureWorld(),
                 diagnosticResumeVersion = !resumable ? 0 : pendingInstallations?.Length > 0 ? 2 : 1,
                 installationOrders = pendingInstallations,
+                cameraPose = GetComponent<RtsInputController>()?.CameraController?.CaptureMatchPose() ?? default,
                 farmElapsed = Math.Max(0, Time.timeAsDouble - farmStarted)
             };
             captured.modifierIds = MapMatchCheckpoint.Modifiers(captured.world, captured.weather);

@@ -477,6 +477,77 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator CameraPoseSurvivesSaveAndContinue() => ContinueWithCameraPose(legacy: false);
+
+        [UnityTest]
+        public IEnumerator ContinueWithoutCameraPoseUsesMapDefaults() => ContinueWithCameraPose(legacy: true);
+
+        private IEnumerator ContinueWithCameraPose(bool legacy)
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = "Camera checkpoint";
+            Click("Add Rifleman (3 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            yield return null;
+            yield return null;
+
+            var camera = command.GetComponent<RtsInputController>().CameraController;
+            var defaults = camera.CaptureMatchPose();
+            camera.FocusMapPoint(new Vector3(-700, 0, -900));
+            camera.Tilt(1);
+            camera.Zoom(1);
+            camera.StepPose(10);
+            var changed = camera.CaptureMatchPose();
+            Assert.That(changed.focus, Is.Not.EqualTo(defaults.focus));
+            Assert.That(changed.pitch, Is.Not.EqualTo(defaults.pitch));
+            Assert.That(changed.zoom, Is.Not.EqualTo(defaults.zoom));
+
+            var encounter = command.ActiveEncounter;
+            Assert.That(command.PlayerSaves.Save(encounter, MatchSaveType.Recovery, "Camera recovery"), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(command.PlayerSaves.Read(MatchSaveType.Recovery, encounter.RunId, false, profile, out var recovery),
+                Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(recovery.cameraPose, Is.EqualTo(changed));
+            Click("Pause Match");
+            Click("Save and End Match Session");
+            Click("Confirm Match Save");
+            yield return null;
+            yield return null;
+
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            yield return null;
+            Assert.That(command.PlayerSaves.List(MatchSaveType.Manual, out var slots), Is.EqualTo(CheckpointStatus.Ok));
+            string id = slots.Single().Id;
+            Assert.That(command.PlayerSaves.Read(MatchSaveType.Manual, id, false, profile, out var saved), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(saved.cameraPose, Is.EqualTo(changed));
+            if (legacy)
+            {
+                saved.cameraPose = JsonUtility.FromJson<MapMatchCheckpoint>("{}").cameraPose;
+                var store = new MatchCheckpointStore(Path.Combine(folder, "Manual"));
+                Assert.That(store.Write(id, saved), Is.EqualTo(CheckpointStatus.Ok));
+            }
+
+            Click("Match Save Browser");
+            Click("Open Manual Saves");
+            Click("Continue Slot 0");
+            yield return null;
+            camera = command.GetComponent<RtsInputController>().CameraController;
+            camera.StepPose(10);
+            var expected = legacy ? defaults : changed;
+            Assert.That(camera.Focus, Is.EqualTo(expected.focus));
+            Assert.That(camera.Pitch, Is.EqualTo(expected.pitch));
+            Assert.That(camera.ZoomSize, Is.EqualTo(expected.zoom));
+        }
+
+        [UnityTest]
         public IEnumerator CorruptRecoveryOffersBackupAndDeletingConfirmedSlotKeepsOtherSlots()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

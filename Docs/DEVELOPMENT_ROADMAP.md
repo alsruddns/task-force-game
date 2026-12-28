@@ -1168,3 +1168,26 @@ QA 빌드의 제품 이름은 **Task Force Game QA**다. Windows에서 일반 �
 - Edit Mode `SeparateSupplyAssetReusesTreatmentDefinitionAndRestoresById` 1/1. 독립된 테스트용 설정 자산에서 만든 치료제가 같은 정의 변환과 인벤토리 복원 경로를 재사용하고, 설정 변경 전 만든 정의의 회복량과 복원된 아이템 ID가 보존되는 것을 확인했다.
 - Play Mode `TreatmentGuideMatchesTheItemAfterSavingAndContinuing|MapPickupHotkeyAndCancellationUseTheSameSlot` 2/2. Map01에서 치료제를 획득하고 도감 설명을 확인한 다음 격리 슬롯에 저장 후 종료했다. 이어하기로 같은 아이템을 사용했을 때 설명과 동일한 HP 회복, 경상 해제, 감염 유지 및 한 개 소모를 확인했다. 단축키 입력 포커스와 취소 시 아이템 보존도 확인했다.
 - Unity Windows 숨김 배치 로그 및 XML은 `Game/Logs/TFCORE19D-{EditMode,PlayMode}.{log,xml}`. 별도 Windows 플레이어 빌드 및 실제 창 조작은 수행하지 않았다.
+
+
+## TF-CORE-20A Map01 이어하기의 카메라 상태와 수동 검수 준비
+
+기획실 최신 GAME_DESIGN.md v0.86 §5·§10.4 및 AGENTS.md v29를 로컬과 대조했다. 기존 12A 준비표를 아래 기준으로 갱신한다.
+
+| 영역 | 구현과 검증 | 남은 작업 또는 미확정 |
+|---|---|---|
+| 편성·입력·HUD | 1~8인, 이동·줍기, 키 변경, 메뉴 입력 차단. 18B 이동 진단과 18C~18E 한·영 오프스크린 검증 완료 | 실제 창에서 키·마우스, 화면 크기와 언어 전환 검수 |
+| 저장·이어하기 | 수동·웨이브·복구 슬롯과 동작 복원, 16D 백업 복구, 20A 시점 복원 | 발전기 설치·회수 및 수리 중 저장 제한. 사용자 지정 카메라 북마크는 미구현 |
+| 일반 아이템·환경 | 13B 모닥불과 야간투시경, 19D 치료제 도감 및 사용·저장 일치 확인 | 일부 아이템의 일반 파밍 등록은 승인 가중치 확정 대기 |
+| 임무·정산 | 기본 구출·자료 회수와 결과·계정 기록 검증. 45/50/55분 경계는 가속 검증 완료 | 세 번째 서브미션 미구현, 구출 대원 합류 인원·스킬 미확정. 16A 실제 속도에서는 46분 46.5초 전원 탈락으로 도착·탑승 미검증 |
+
+이어하기에서 시점이 맵 기본 위치로 돌아가던 문제를 수정했다. 공통 체크포인트에 현재 보고 있는 위치·각도·줌을 저장하고, 런 복원에 성공한 뒤 기존 맵 경계 안에서 적용한다. 카메라 정보가 없는 이전 슬롯과 읽을 수 없는 시점 값은 맵 기본값으로 연다. 경기 저장 버전과 사용자 카메라 감도 설정은 기존 그대로다.
+
+- Play Mode 고유 4건 통과. `CameraPoseSurvivesSaveAndContinue|ContinueWithoutCameraPoseUsesMapDefaults` 최종 2/2. 실제 **저장 후 편성으로 → 수동 저장 → 이어하기**와 복구 슬롯의 카메라 값, 이전 슬롯 기본값을 검증했다. 별도로 `Map01CameraSceneTests|RecoveryAndWaveAutosavesUseSeparateSlotsAndKeepOtherRuns` 통과. 로그/XML은 `Game/Logs/TFCORE20A-{PlayMode,CameraContinue}.{log,xml}`.
+- 별도 Windows x64 [20A 내부 QA 후보](../Game/Builds/TFCORE20A/TaskForce.exe)는 `TaskForce.Rts.Editor.Map01SceneAuthoring.BuildCameraResumeWindows`로 생성했다. 8인·표시 설정·월드 입력 차단은 `-batchmode -nographics -noaudio -tfFarmSeed 3112 -tfCore11B`로 숨김 실행 확인. 수동 QA는 18A의 5~10분 체크리스트를 사용하고, 저장 직전 카메라 위치·각도·줌을 바꿔 **수동 저장**에서 이어한 뒤 그대로인지 확인한다. 20A는 별도 QA 프로필을 쓰며 이전 후보는 보존했다. 이번 작업에서 실제 창 조작이나 게임 전체 FPS를 측정하지 않았다.
+
+남은 우선순위
+
+1. 20A에서 1인과 8인 실제 조작으로 이동·획득·표시·저장/이어하기를 5~10분씩 검수한다.
+2. 실시간 경기에서 45/50/55분 구조선 표시·탑승·정산을 실제 도달한 시점까지 확인하고, 실패·미도달 및 렌더 성능은 각기 기록한다.
+3. 수리·발전기 작업 중 저장 제한을 재현해 복원 가능한 항목부터 좁힌다. 세 번째 서브미션과 구출 대원 합류는 세부 승인 후 진행한다.

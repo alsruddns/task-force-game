@@ -34,6 +34,7 @@ namespace TaskForce.Rts
         public int diagnosticResumeVersion;
         public double farmElapsed;
         public InstallationOrderCheckpoint[] installationOrders;
+        public MatchCameraPose cameraPose;
         internal bool CanResume => kind == PlayerKind && HasResumeState;
         internal bool HasResumeState => diagnosticResumeVersion is 1 or 2 && includesSquad && includesWorld &&
             CheckpointNumber.Time(farmElapsed);
@@ -91,6 +92,16 @@ namespace TaskForce.Rts
                 ids.Add("fixed-weather:" + weather.options.fixedKind.ToString().ToLowerInvariant() + ":" + weather.options.fixedLevel);
             return ids.ToArray();
         }
+    }
+
+    [Serializable]
+    internal struct MatchCameraPose
+    {
+        public Vector2 focus;
+        public float pitch, zoom;
+
+        internal bool Usable => float.IsFinite(focus.x) && float.IsFinite(focus.y) &&
+            float.IsFinite(pitch) && float.IsFinite(zoom) && zoom > 0;
     }
 
     [Serializable]
