@@ -40,18 +40,61 @@ namespace TaskForce.Rts
         private static bool WeatherSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore05B") >= 0;
         private static bool RegionalWeatherSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore05C") >= 0;
         private static bool MonsterCatalogSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore06A") >= 0;
+        private static bool SurvivalWavesSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore06B") >= 0;
         internal static bool Requested => InjurySmokeRequested || DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested && !CombatBalanceSmokeRequested && !WorldTimeSmokeRequested && !WeatherSmokeRequested && !RegionalWeatherSmokeRequested && !MonsterCatalogSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested && !CombatBalanceSmokeRequested && !WorldTimeSmokeRequested && !WeatherSmokeRequested && !RegionalWeatherSmokeRequested && !MonsterCatalogSmokeRequested && !SurvivalWavesSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            StartCoroutine(MonsterCatalogSmokeRequested ? VerifyMonsterCatalogPlayer() : RegionalWeatherSmokeRequested ? VerifyRegionalWeatherPlayer() : WeatherSmokeRequested ? VerifyWeatherPlayer() : WorldTimeSmokeRequested ? VerifyWorldTimePlayer() : CombatBalanceSmokeRequested ? VerifyCombatBalancePlayer() : RoleTraitsSmokeRequested ? VerifyRoleTraitsPlayer() : SharedSkillSmokeRequested ? VerifySharedSkillPlayer() : TraitSmokeRequested ? VerifyCommonTraitsPlayer() : LeaderAuraSmokeRequested ? VerifyLeaderAuraPlayer() : MagazineSmokeRequested ? VerifyMagazinePlayer() : InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
+            StartCoroutine(SurvivalWavesSmokeRequested ? VerifySurvivalWavesPlayer() : MonsterCatalogSmokeRequested ? VerifyMonsterCatalogPlayer() : RegionalWeatherSmokeRequested ? VerifyRegionalWeatherPlayer() : WeatherSmokeRequested ? VerifyWeatherPlayer() : WorldTimeSmokeRequested ? VerifyWorldTimePlayer() : CombatBalanceSmokeRequested ? VerifyCombatBalancePlayer() : RoleTraitsSmokeRequested ? VerifyRoleTraitsPlayer() : SharedSkillSmokeRequested ? VerifySharedSkillPlayer() : TraitSmokeRequested ? VerifyCommonTraitsPlayer() : LeaderAuraSmokeRequested ? VerifyLeaderAuraPlayer() : MagazineSmokeRequested ? VerifyMagazinePlayer() : InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
                 LogisticsSmokeRequested ? VerifyLogisticsPlayer() : InventorySmokeRequested ? VerifyInventoryPlayer() :
                 InjurySmokeRequested ? VerifyInjuryPlayer() : DamageSmokeRequested ? VerifyDamagePlayer() :
                 PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifySurvivalWavesPlayer()
+        {
+            yield return null;
+            var command = GetComponent<UnitCommand>();
+            bool deployed = Press("Use default squad");
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            var waves = encounter?.SurvivalWaves;
+            if (!deployed || waves == null)
+            {
+                Debug.LogError($"TFCORE06B: formation or candidate validation failed ({encounter?.ValidSurvivalPoints}).");
+                Application.Quit(2);
+                yield break;
+            }
+
+            double saved = waves.Snapshot.elapsed;
+            Time.timeScale = 0;
+            yield return new WaitForSecondsRealtime(.12f);
+            bool paused = saved == waves.Snapshot.elapsed && waves.Generated.Total == 0;
+            Time.timeScale = 1;
+            encounter.AdvanceSurvivalWaves(301.05 - waves.Snapshot.elapsed);
+            var positions = new System.Collections.Generic.HashSet<Vector3>();
+            Combatant first = null;
+            foreach (var actor in encounter.Actors)
+            {
+                if (!actor.Enemy || !actor.Alive || actor.Monster?.CanSpawn != true) continue;
+                actor.SetOrder(Order.Stop);
+                positions.Add(actor.transform.position);
+                first ??= actor;
+            }
+            bool initial = waves.Generated.level1 == 5 && waves.Planned.Equals(new WaveGradeCounts(300, 0, 3, 1)) &&
+                positions.Count == 5;
+            first?.Damage(int.MaxValue);
+            bool defeat = waves.Defeated.level1 == 1 && waves.Active.level1 == 4;
+            yield return null;
+            var hud = GameObject.Find("Survival Wave Timer")?.GetComponent<Text>().text;
+            bool next = hud?.Contains(UiText.Get("SurvivalWavesNext", 2, 4, 59)) == true;
+            bool passed = encounter.ValidSurvivalPoints == 20 && initial && defeat && paused && next;
+            Debug.Log($"TFCORE06B: passed={passed} candidates={encounter.ValidSurvivalPoints} selected={positions.Count} actual={waves.Generated.Total} defeated={waves.Defeated.Total} paused={paused} hud={next}");
+            Application.Quit(passed ? 0 : 2);
         }
 
         private IEnumerator VerifyMonsterCatalogPlayer()

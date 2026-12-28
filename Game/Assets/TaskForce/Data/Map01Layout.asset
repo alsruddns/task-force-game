@@ -68,6 +68,53 @@ MonoBehaviour:
     tornadoRadius: 15
     tornadoDamage: 100
     earthquakeDamagePerLevel: 50
+  survivalWaves:
+    id: map01-survival
+    intervalSeconds: 300
+    spreadSeconds: 75
+    spawnsPerFrame: 32
+    waves:
+    - level1: 300
+      level2: 0
+      level3: 3
+      level4: 1
+    - level1: 400
+      level2: 105
+      level3: 5
+      level4: 2
+    - level1: 500
+      level2: 100
+      level3: 7
+      level4: 3
+    - level1: 600
+      level2: 150
+      level3: 9
+      level4: 4
+    - level1: 700
+      level2: 180
+      level3: 11
+      level4: 5
+    - level1: 800
+      level2: 220
+      level3: 13
+      level4: 6
+    - level1: 900
+      level2: 250
+      level3: 15
+      level4: 7
+    - level1: 1000
+      level2: 300
+      level3: 17
+      level4: 8
+    - level1: 1200
+      level2: 350
+      level3: 19
+      level4: 9
+    - level1: 2500
+      level2: 0
+      level3: 0
+      level4: 0
+    airReplacements: []
   movementStat: 3
   playableBounds:
     serializedVersion: 2

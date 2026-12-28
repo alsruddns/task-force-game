@@ -41,7 +41,11 @@ namespace TaskForce.Rts
         {
             double now = Time.timeAsDouble;
             WaveDemo?.Update(now);
-            if (WaveDemo?.Status.Phase == WavePhase.Cleared) HideRegionalWeather();
+            if (WaveDemo?.Status.Phase == WavePhase.Cleared)
+            {
+                HideRegionalWeather();
+                SurvivalWaves?.Stop();
+            }
             if (Farming != null && WaveDemo?.Status.Phase != WavePhase.Cleared) AdvanceFarm(now - farmStarted);
             if (CoreMatch && Time.deltaTime > 0 && WaveDemo?.Status.Phase != WavePhase.Cleared)
             {
@@ -63,10 +67,12 @@ namespace TaskForce.Rts
                 WorldTime.Advance(delta);
                 if (wasNight != WorldTime.IsNight) nextMarkerScan = 0;
                 RegionalWeatherVisible = true;
+                AdvanceSurvivalWaves(delta);
                 AdvanceWeather(delta);
                 return;
             }
             HideRegionalWeather();
+            SurvivalWaves?.Stop();
         }
 
         private void HideRegionalWeather()
@@ -322,6 +328,7 @@ namespace TaskForce.Rts
             skin = new Material(selection.Units[0].GetComponentInChildren<MeshRenderer>().sharedMaterial);
             skin.color = new Color(.85f, .14f, .06f);
             installationMaterial = new Material(skin) { color = new Color(.22f, .55f, .58f) };
+            if (coreMatch && map != null) StartSurvivalWaves(map);
             int count = config.count;
             var args = System.Environment.GetCommandLineArgs();
             int flag = System.Array.IndexOf(args, "-tfBench");
@@ -503,6 +510,7 @@ namespace TaskForce.Rts
         private void OnEnemyDefeated(Combatant enemy, int generation)
         {
             if (!enemy.TryClaimDefeat(generation)) return;
+            if (survivalWaveActors.Remove(enemy, out int waveGrade)) SurvivalWaves?.RecordDefeat(waveGrade);
 
             var recipients = new List<UnitProgression>(squad.Count);
             Vector3 defeatPosition = enemy.transform.position;

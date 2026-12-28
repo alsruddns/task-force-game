@@ -1,0 +1,46 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    public sealed partial class Encounter
+    {
+        internal SurvivalWaveRun SurvivalWaves { get; private set; }
+        internal int ValidSurvivalPoints { get; private set; }
+        private readonly Dictionary<Combatant, int> survivalWaveActors = new();
+        private Func<SurvivalWaveRun.SpawnRequest, bool> survivalSpawn;
+
+        private void StartSurvivalWaves(Map01Layout map)
+        {
+            var candidates = new List<SurvivalWaveRun.SpawnPoint>();
+            var unique = new HashSet<Vector3>();
+            for (int i = 0; i < map.wavePoints.Length; i++)
+            {
+                var candidate = map.wavePoints[i];
+                if (map.Bounds.Contains(candidate) && MapRoute.TryGround(candidate, out var point) && unique.Add(point))
+                    candidates.Add(new SurvivalWaveRun.SpawnPoint(Map01Layout.WaveId(i), point));
+            }
+            ValidSurvivalPoints = candidates.Count;
+            if (ValidSurvivalPoints != SurvivalWaveRun.CandidateCount) return;
+            try
+            {
+                SurvivalWaves = new SurvivalWaveRun(map.survivalWaves, matchSeed ^ 0x103ba5,
+                    candidates.ToArray(), MonsterCatalog.Live);
+                survivalSpawn = SpawnSurvivalWaveMonster;
+            }
+            catch (ArgumentException error)
+            {
+                Debug.LogWarning("Map01 survival waves: " + error.Message);
+            }
+        }
+
+        internal void AdvanceSurvivalWaves(double seconds) => SurvivalWaves?.Advance(seconds, survivalSpawn);
+
+        private bool SpawnSurvivalWaveMonster(SurvivalWaveRun.SpawnRequest request)
+        {
+            var enemy = SpawnResolved(request.Point.Position, monster: request.Monster);
+            return enemy != null && survivalWaveActors.TryAdd(enemy, request.Grade);
+        }
+    }
+}

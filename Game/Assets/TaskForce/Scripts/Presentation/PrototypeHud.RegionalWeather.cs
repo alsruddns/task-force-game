@@ -13,7 +13,7 @@ namespace TaskForce.Rts
         private void CreateRegionalWeatherMap()
         {
             disasterMap = CreatePanel("Regional Weather Minimap", objectivePanel, Vector2.zero,
-                new Vector2(0, -82), new Vector2(180, 180));
+                new Vector2(0, -200), new Vector2(180, 180));
             disasterMap.pivot = new Vector2(0, 1);
             disasterMap.GetComponent<Image>().raycastTarget = false;
             var baseOutline = CreateBarPart("Map01 outline", disasterMap, new Color(.35f, .45f, .47f));

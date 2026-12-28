@@ -534,3 +534,17 @@ GDD v0.77 §7.1·§7.1.1, AGENTS v27. Unity `MonsterCatalog.asset`의 독립 개
 Edit Mode `MonsterCatalogTests|CombatDamageTests|InjuryRulesTests` 47/47. Play Mode `Map01MonsterCatalogTests|Map01CombatDamageTests|Map01CoreTests|SuppressionRequiresHitPreservesStrongestAndExpiresOrClearsOnPooling|TornadoContactUsesShieldThenHpAndStopsOutside` 6/6. 승인 표 대조, LV5 데이터 추가, 잘못된 ID·등급 참조 거부, 지상 15종 실제 스폰, 공중 4종 보류, 재사용, LV4 피격 상태, 환경 사망 XP와 중복 방지를 확인했다.
 
 Windows x64 `Game/Builds/TFCORE06A/TaskForce.exe`를 `-batchmode -nographics -tfCore06A -tfFarmSeed 3103 -logFile TFCORE06A-Windows.log`로 자동 실행했다. 기본 분대에서 출격한 뒤 지상 15종(LV1~4), 같은 풀 객체의 초기화, 공중 4종 비활성, 기존 스폰 복귀, 단독 대원 LV2·잔여 XP44.5를 확인했다. 종료 코드 0. 기록은 `Game/Logs/TFCORE06A-*`에 있다. 이번 정의 카탈로그의 ID별 생성은 위 자동 검증 경로에서 재현한다. Windows 잠금 상태로 직접 조작과 실제 한글 표식의 글리프·배치는 미검수다.
+
+## TF-CORE-06B Map01 정규 생존 웨이브
+
+GDD v0.78 §7.3·§7.4·§8.1 및 AGENTS v27. 기본 분대 출격 시 웨이브 시계를 시작한다. Map01 자산에 승인된 5~50분 10개 웨이브를 적용했다. 예정 합계 10,699개체(LV1 8,900, LV2 1,655, LV3 99, LV4 45)이며, 마지막 웨이브는 LV1 2,500개체다. 인원과 난이도는 수량 계산 입력에서 제외된다.
+
+등록된 20개 후보의 NavMesh 위치와 중복을 검증한다. 정규 웨이브는 시드로 후보 5개를 중복 없이 고르고, 최종 웨이브는 20개 전체를 사용한다. 기존 몬스터 정의와 풀을 재사용하고 직전 웨이브 생존 몬스터를 유지한다. 생성 분산 시간 75초와 프레임당 최대 32개는 설정 가능한 프로토타입 값이다. 종별 비율 검수 전에는 해당 등급의 승인된 지상 정의를 균등 순환한다. 공중 대체는 등급별 할당 계약을 마련했으며 실제 활성화는 공중 전투와 비율 확정 이후다.
+
+HUD에 다음 웨이브와 등급별 누적 예정·생성·생존·처치를 표시한다. 일시정지 중에는 시계가 정지하고, 경기 종료 또는 생존·미탈출 대원이 없으면 생성이 중단된다. 스케줄 스냅샷은 시드, 경과, 처리 중인 웨이브·생성 커서, 등급별 집계와 정지 상태를 저장하고 검증해 복원할 수 있다. 전체 경기 저장에서 생존 개체를 복원하고 집계에 다시 연결하는 작업은 후속이다.
+
+2분 배회 스폰, 미처치 패널티, 최종 탈출은 별도 단계다. 기관총병 등 병과 재검토 내용은 GDD 동기화 및 후속 개발 항목으로 기록한다.
+
+Edit Mode `SurvivalWaveRunTests|WaveScheduleTests|MonsterCatalogTests` 24/24. 가상 시계와 가상 생성 수신기로 1~8인 테스트 구성을 순회하고, 10개 예정표·정규 5지점·최종 20지점·커서 복원을 검증했다. Play Mode `Map01SurvivalWaveTests|WaveDemoTests|SurvivalPresetTests|Map01PreviewTests` 4/4. 실제 Map01 후보 검증과 소량 생성·풀 재사용·집계·일시정지 및 기존 웨이브 진입 경로를 확인했다.
+
+Windows x64 `Game/Builds/TFCORE06B/TaskForce.exe`를 `-batchmode -nographics -tfCore06B -tfFarmSeed 3103 -logFile TFCORE06B-Windows.log`로 실행했다. 기본 분대 출격 후 자동 시간 전진으로 실제 후보 20곳 검증, 첫 웨이브에서 서로 다른 5곳의 5개체 생성, 처치 1회·일시정지·HUD를 확인했다. 종료 코드 0. 기록은 `Game/Logs/TFCORE06B-*`에 있다. 전체 50분과 2,500개체 실부하, Windows 잠금 상태에서 직접 조작 및 한글 화면 배치는 미검수다.

@@ -26,6 +26,15 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal static void ShufflePrefix<T>(System.Collections.Generic.IList<T> choices, int count, Random random)
+        {
+            for (int index = 0; index < count; index++)
+            {
+                int chosen = random.Next(index, choices.Count);
+                (choices[index], choices[chosen]) = (choices[chosen], choices[index]);
+            }
+        }
+
         internal double SecondsUntilNext(double now) => Math.Max(0, nextAt - now);
     }
 }

@@ -87,6 +87,7 @@ namespace TaskForce.Rts
                 weatherLabel = CreateLabel("Weather Status", clockPanel, 12, 25, 310);
                 PositionTop(weatherLabel.rectTransform, 12, 25, 310, 44);
                 clockPanel.gameObject.SetActive(false);
+                CreateSurvivalWavePanel();
                 CreateRegionalWeatherMap();
             }
 
@@ -608,6 +609,7 @@ namespace TaskForce.Rts
         {
             RefreshWorldTime();
             RefreshWeatherStatus();
+            RefreshSurvivalWaves();
             RefreshRegionalWeather();
             RefreshInjuryTimers();
             RefreshArmorStatus();

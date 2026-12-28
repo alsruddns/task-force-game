@@ -18,6 +18,8 @@ namespace TaskForce.Rts.Editor
         private const string NavMeshPath = Root + "/Data/Map01NavMesh.asset";
         private const string ScenePath = Root + "/Scenes/Map01.unity";
 
+        public static void BuildSurvivalWavesWindows() => BuildPreview("Builds/TFCORE06B/TaskForce.exe", ScenePath);
+
         [MenuItem("Task Force/Create Map01 blockout")]
         public static void Create()
         {

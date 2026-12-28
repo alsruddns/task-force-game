@@ -152,14 +152,9 @@ namespace TaskForce.Rts
             int enemiesPerPoint = final ? survival.finalEnemiesPerPoint : 1;
             lastSpawned = 0;
             spawnedMiniBoss = false;
+            if (!final) WaveSchedule.ShufflePrefix(eligiblePoints, count, random);
             for (int index = 0; index < count; index++)
             {
-                if (!final)
-                {
-                    int chosen = random.Next(index, eligiblePoints.Count);
-                    (eligiblePoints[index], eligiblePoints[chosen]) = (eligiblePoints[chosen], eligiblePoints[index]);
-                }
-
                 Vector3 point = eligiblePoints[index];
                 for (int enemyIndex = 0; enemyIndex < enemiesPerPoint; enemyIndex++)
                 {
