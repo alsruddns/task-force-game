@@ -136,13 +136,21 @@ namespace TaskForce.Rts
         public string[] charging;
         internal bool Valid => floor > 0 && CheckpointNumber.Vector(position) && float.IsFinite(yaw) &&
             !string.IsNullOrEmpty(owner) && Enum.IsDefined(typeof(InstallationKind), kind) &&
-            CheckpointNumber.Time(maximum) && CheckpointNumber.Time(baseMaximum) && baseMaximum > 0 && maximum >= baseMaximum &&
-            CheckpointNumber.Time(health) && health > 0 && health <= maximum &&
+            HealthStateValid &&
             CheckpointNumber.Time(energy) && energy <= InstalledStructure.EnergyCapacity(kind) &&
             (!lightOn || (kind == InstallationKind.Light && energy > 0)) &&
             (usesItem || kind is InstallationKind.Barricade or InstallationKind.ReconRadar) && charging != null &&
-            RadarStateValid &&
+            TimerStateValid &&
             (charging.Length == 0 || kind == InstallationKind.Generator) && charging.Distinct(StringComparer.Ordinal).Count() == charging.Length;
+
+        private bool HealthStateValid => kind == InstallationKind.Campfire
+            ? usesItem && health == 0 && maximum == 0 && baseMaximum == 0
+            : CheckpointNumber.Time(maximum) && CheckpointNumber.Time(baseMaximum) && baseMaximum > 0 &&
+                maximum >= baseMaximum && CheckpointNumber.Time(health) && health > 0 && health <= maximum;
+
+        private bool TimerStateValid => kind == InstallationKind.Campfire
+            ? revealRadius == 0 && CheckpointNumber.Time(remaining) && remaining > 0 && remaining <= EquipmentContent.CampfireLifetime + .000001
+            : RadarStateValid;
 
         private bool RadarStateValid => kind != InstallationKind.ReconRadar ? remaining == 0 && revealRadius == 0 :
             !usesItem && baseMaximum == 150 && maximum == 150 && CheckpointNumber.Time(remaining) && remaining > 0 &&

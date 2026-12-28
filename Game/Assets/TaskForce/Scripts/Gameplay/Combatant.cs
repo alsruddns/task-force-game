@@ -31,7 +31,8 @@ namespace TaskForce.Rts
             MatchCoreRules.RecoveryPerSecond + AttributeRank(attribute) * GrowthInvestment.RecoveryPerRank +
             (attribute == GrowthAttribute.Energy
                 ? Passive(ItemEffect.EnergyPack) + ClassSkills.RecoveryBonus(ClassRole, ClassRank(GrowthSkill.Training))
-                : Passive(ItemEffect.Medical) + ActiveLeaderAura.HealthRecovery + MedicRecoveryAt(Time.timeAsDouble).Rate);
+                : Passive(ItemEffect.Medical) + ActiveLeaderAura.HealthRecovery + MedicRecoveryAt(Time.timeAsDouble).Rate +
+                    (encounter?.CampfireRecoveryAt(transform.position, Time.timeAsDouble) ?? 0));
 
         public double Shield => shield.Current;
         public double MaximumShield => shield.Maximum;
@@ -54,6 +55,8 @@ namespace TaskForce.Rts
             ClassSkills.Marksmanship(ClassRole, ClassRank(GrowthSkill.Q));
         internal int MarksmanshipRank => ClassRank(GrowthSkill.Q);
         internal bool AtNight => encounter?.PlayerCombatAtNight == true;
+        internal double NightVisionCriticalBonus =>
+            Passive(ItemEffect.NightVision) > 0 ? EquipmentContent.NightVisionCritical : 0;
 
         internal float SquadObjectivePowerMultiplier => roleStats.HasValue && EligibleForSupport
             ? encounter.ResearchPowerMultiplier : 1;
@@ -74,7 +77,7 @@ namespace TaskForce.Rts
                     GrowthInvestment.AccuracyAt(AttributeRank(GrowthAttribute.Accuracy), AtNight) + training.Accuracy - AccuracyPenalty +
                         (encounter.Weather?.Accuracy ?? 0),
                     GrowthInvestment.CriticalChanceAt(AttributeRank(GrowthAttribute.CriticalChance)) +
-                        (PrimaryItem?.PartBonuses.Critical ?? 0) + training.Critical + aura.CriticalChance,
+                        (PrimaryItem?.PartBonuses.Critical ?? 0) + training.Critical + aura.CriticalChance + NightVisionCriticalBonus,
                     GrowthInvestment.CriticalDamageAt(AttributeRank(GrowthAttribute.CriticalDamage)) + training.CriticalDamage + aura.CriticalDamage);
             }
         }
@@ -96,7 +99,8 @@ namespace TaskForce.Rts
         internal bool CanReceiveMatchEffects => Alive && squadMember?.HasExtracted != true && encounter?.MatchEnded != true;
         internal bool CanUseSkill => CanReceiveMatchEffects && !ActionBlocked;
         internal float SightRange(float baseline) =>
-            HasInjury(Injury.Concussion) ? InjuryRules.ConcussionVisionMeters : Mathf.Max(0, baseline + ActiveLeaderAura.Sight);
+            HasInjury(Injury.Concussion) ? InjuryRules.ConcussionVisionMeters :
+                Mathf.Max(0, baseline + ActiveLeaderAura.Sight + (AtNight ? Passive(ItemEffect.NightVision) : 0));
         private float AccuracyPenalty => (HasInjury(Injury.ArmFracture) ? InjuryRules.ArmAccuracyPenalty : 0) +
             (HasInjury(Injury.Concussion) ? InjuryRules.ConcussionAccuracyPenalty : 0);
         internal float AttackInterval => Mathf.Max(.1f, ((PrimaryItem?.Definition.Weapon?.Interval ?? Monster?.AttackInterval ?? stats.interval) -

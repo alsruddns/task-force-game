@@ -83,7 +83,7 @@ namespace TaskForce.Rts
                     }
                     break;
             }
-            return new FarmSession.Candidate(definition, definition.Level);
+            return definition.Level > 0 ? new FarmSession.Candidate(definition, definition.Level) : null;
         }
 
         private FarmPlacement PlaceFarmItem(FarmSession.Roll roll, FarmSession.Candidate candidate)

@@ -95,7 +95,10 @@ namespace TaskForce.Rts
         {
             double now = Time.timeAsDouble;
             bool radar = kind == InstallationKind.ReconRadar;
-            double expiresAt = radar ? now + (restored?.remaining ?? remaining) : double.PositiveInfinity;
+            bool campfire = kind == InstallationKind.Campfire;
+            double expiresAt = radar || campfire
+                ? now + (restored?.remaining ?? (campfire ? EquipmentContent.CampfireLifetime : remaining))
+                : double.PositiveInfinity;
             if (!float.IsFinite(yaw) || supportFloors.ReservePlacement(point, now, expiresAt,
                     out var footprint) != MapPlacementResult.Placed) return false;
             var root = new GameObject(kind.ToString());
@@ -108,6 +111,7 @@ namespace TaskForce.Rts
                 new Vector3(width * .65f, 1, width * .65f);
             body.transform.localPosition = Vector3.up * .5f;
             body.GetComponent<Renderer>().sharedMaterial = installationMaterial;
+            if (campfire) body.transform.localScale = new Vector3(width * .65f, .35f, width * .65f);
             if (kind == InstallationKind.Barricade)
             {
                 var obstacle = root.AddComponent<NavMeshObstacle>();
@@ -132,6 +136,7 @@ namespace TaskForce.Rts
                     nextMarkerScan = 0;
                 });
             installations.Add(built);
+            if (campfire) built.SetExpiry(expiresAt);
             if (restored == null) Statistics?.InstallationWork(actor.InstallationOwner, placed: true);
             else built.RestoreInstallation(restored);
             if (radar)
@@ -205,7 +210,7 @@ namespace TaskForce.Rts
             for (int index = installations.Count - 1; index >= 0; index--)
             {
                 var value = installations[index];
-                if (value.Kind == InstallationKind.ReconRadar && value.ExpiresAt <= now) value.Remove();
+                if (value.Timed && value.ExpiresAt <= now) value.Remove();
                 else value.ClampHealthToCurrentMaximum();
             }
             installationActors.Clear();
@@ -274,6 +279,16 @@ namespace TaskForce.Rts
                 item.InstallationEnergy = value.Energy;
             }
             value.Remove();
+        }
+
+        internal double CampfireRecoveryAt(Vector3 point, double now)
+        {
+            if (MatchEnded || Weather?.ActiveKind != WeatherKind.Snow) return 0;
+            foreach (var value in installations)
+                if (value.Kind == InstallationKind.Campfire && value.Active && value.ExpiresAt > now &&
+                    (value.transform.position - point).sqrMagnitude <= EquipmentContent.CampfireRadius * EquipmentContent.CampfireRadius)
+                    return EquipmentContent.CampfireRecovery;
+            return 0;
         }
 
         private bool InstallationLightCovers(Vector3 point)

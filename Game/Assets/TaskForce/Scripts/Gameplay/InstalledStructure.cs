@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
-    internal enum InstallationKind { Barricade, Light, Generator, ReconRadar }
+    internal enum InstallationKind { Barricade, Light, Generator, ReconRadar, Campfire }
 
     internal sealed partial class InstalledStructure : MonoBehaviour
     {
@@ -16,7 +16,9 @@ namespace TaskForce.Rts
         internal double MaximumHealth => Kind == InstallationKind.ReconRadar ? BaseMaximumHealth :
             BaseMaximumHealth * (1 + encounter.AuraAt(transform.position).InstallationHealth);
         internal float RevealRadius { get; private set; }
-        internal double ExpiresAt { get; private set; }
+        internal double ExpiresAt { get; private set; } = double.PositiveInfinity;
+        internal bool Timed => Kind is InstallationKind.ReconRadar or InstallationKind.Campfire;
+        internal void SetExpiry(double expiresAt) => ExpiresAt = expiresAt;
         internal void SetReveal(float radius, double expiresAt)
         {
             RevealRadius = radius;
@@ -33,7 +35,7 @@ namespace TaskForce.Rts
         internal bool LightOn { get; private set; }
         internal bool Active { get; private set; }
         internal bool WasDestroyed { get; private set; }
-        internal bool Recoverable => Active && Kind != InstallationKind.ReconRadar &&
+        internal bool Recoverable => Active && !Timed &&
             (Item == null || Health >= MaximumHealth * .5);
         internal readonly List<Combatant> Charging = new();
         private Action<InstalledStructure> remove;
@@ -59,7 +61,7 @@ namespace TaskForce.Rts
 
         internal void Advance(float seconds)
         {
-            if (!Active || seconds <= 0 || Kind == InstallationKind.ReconRadar) return;
+            if (!Active || seconds <= 0 || Timed) return;
             Heal(seconds);
             if (Kind == InstallationKind.Light && LightOn)
             {
@@ -95,7 +97,7 @@ namespace TaskForce.Rts
 
         internal void Damage(double amount)
         {
-            if (!Active || amount <= 0 || !double.IsFinite(amount)) return;
+            if (!Active || Kind == InstallationKind.Campfire || amount <= 0 || !double.IsFinite(amount)) return;
             health = Math.Max(0, Health - amount * (1 - DamageReduction));
             if (health == 0)
             {

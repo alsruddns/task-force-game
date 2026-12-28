@@ -55,11 +55,18 @@ namespace TaskForce.Rts
             installationPanel.gameObject.SetActive(command.AcceptsWorldInput && (selected || action != null));
             if (!installationPanel.gameObject.activeSelf) return;
             installationCancelLabel.text = UiText.Get("InstallationCancel");
-            installationRecover.gameObject.SetActive(selected);
+            installationRecover.gameObject.SetActive(selected && value.Kind != InstallationKind.Campfire);
             installationToggle.gameObject.SetActive(selected && value.Kind is InstallationKind.Light or InstallationKind.Generator);
             if (!selected)
             {
                 installationStatus.text = UiText.Get(action);
+                return;
+            }
+
+            if (value.Kind == InstallationKind.Campfire)
+            {
+                installationStatus.text = UiText.Get("CampfireHud", System.Math.Ceiling(System.Math.Max(0, value.ExpiresAt - Time.timeAsDouble)),
+                    UiText.Get(encounter.Weather?.ActiveKind == WeatherKind.Snow ? "CampfireWarming" : "CampfireWaiting"));
                 return;
             }
 

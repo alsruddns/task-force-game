@@ -29,7 +29,7 @@ namespace TaskForce.Rts
                 supplies = supplyCrates.Where(crate => !crate.IsEmpty)
                     .Select(crate => crate.CaptureSupply(now, CheckpointFloor(crate.Position))).ToArray(),
                 installations = installations.Where(value => value != null && value.Active && !value.WasDestroyed &&
-                        (value.Kind != InstallationKind.ReconRadar || value.ExpiresAt > now))
+                        (!value.Timed || value.ExpiresAt > now))
                     .Select(value => value.CaptureInstallation(now, CheckpointFloor(value.transform.position))).ToArray(),
                 flares = FlareVision.CaptureReveal(now), radar = reconRadar.CaptureReveal(now, installedRadars),
                 farm = Farming.Capture(positionRandom)

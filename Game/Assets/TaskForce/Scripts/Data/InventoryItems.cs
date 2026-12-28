@@ -27,6 +27,7 @@ namespace TaskForce.Rts
             ItemEffect.Barricade => InstallationKind.Barricade,
             ItemEffect.PlacedLight => InstallationKind.Light,
             ItemEffect.Generator => InstallationKind.Generator,
+            ItemEffect.Campfire => InstallationKind.Campfire,
             _ => null
         };
         private readonly string[] roles;
@@ -86,8 +87,8 @@ namespace TaskForce.Rts
         internal static ItemDefinition Attachment(string id, string key, int level, PartStats stats) =>
             new(id, key, ItemKind.Part, level, part: stats);
 
-        internal static ItemDefinition Active(string id, string key, ItemEffect effect, float magnitude, float duration = 0, int stack = 5) =>
-            new(id, key, ItemKind.Active, stack: stack, effect: effect, magnitude: magnitude, duration: duration);
+        internal static ItemDefinition Active(string id, string key, ItemEffect effect, float magnitude, float duration = 0, int stack = 5, int level = 1) =>
+            new(id, key, ItemKind.Active, level: level, stack: stack, effect: effect, magnitude: magnitude, duration: duration);
 
         internal static ItemDefinition Passive(string id, string key, int level, ItemEffect effect, float magnitude) =>
             new(id, key, ItemKind.Passive, level, effect: effect, magnitude: magnitude);

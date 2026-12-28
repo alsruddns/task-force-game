@@ -854,3 +854,13 @@ GDD v0.86 §4·§10.5, AGENTS.md v29. 출격 전 편성 화면과 전장 **≡ �
 - Play Mode `Map01EncyclopediaTests|Map01DisplayOptionsTests|Map01PlayerSaveTests.PauseSavesAndReturnsToFormationThenRestoresTheSameRun` 3/3. 편성·일시정지에서 도감에 진입, 실제 보급품 획득·분대 시야 발견, 페이지 이동·스킨 준비 상태, 기존 메뉴·이어하기와 월드 입력 차단 확인.
 - Windows x64 `Game/Builds/TFCORE13A/TaskForce.exe`. 숨김 BelowNormal, `-batchmode -nographics -job-worker-count 2 -tfCore13A -tfFarmSeed 3112`로 8인, `-tfGuideSolo` 추가로 1인. 실제 두 메뉴, 발견 전후 항목, 960×720·QHD에 대한 패널 경계 및 입력 차단을 확인했다. 두 실행 종료 코드 0. 로그 `Game/Logs/TFCORE13A-Windows-{Solo,Eight}.log`.
 - 실제 화면 렌더링·한글 글립과 수동 입력, 전체 50분 경기 및 대규모 부하는 미검증이다.
+## TF-CORE-13B Map01 환경 대응 아이템
+
+기준 GDD v0.86 §8.5·§9.7, AGENTS.md v29. 방한복과 야간 관측복을 대체하는 승인 규칙을 등록했다. 모닥불은 기타 슬롯에서 사용해 기존 1m·같은 층·유효 지면·점유 검증으로 설치한다. 별도 시전 시간이 확정되지 않아 정상 설치 처리 틱에 배치한다. 설치 후 180초 동안 자리를 점유하고 블리자드가 활성인 동안만 반경 100m 안의 아군 대원에게 회복률을 초당 1.5 높인다. 여러 모닥불이 겹쳐도 한 번 적용한다. 기존 눈 피해·감속, HP 상한, 상급 감염의 자연회복 차단을 유지한다. 모닥불의 HP·내구도·회수와 동시 설치 수치 규칙은 보류했다.
+
+야간투시경은 F1~F5 기타 슬롯의 패시브 장비다. 밤에 시야 +100m, 주야간 치명타 확률 +10%p이며 여러 개를 보유해도 효과는 한 번 적용한다. 기존 층·차폐·공유 시야와 뇌진탕의 시야 고정 규칙을 유지한다. 두 품목의 아이템 LV 및 보급 배치·추첨 가중치는 미정이므로 일반 파밍 후보에서 제외했다. 획득 후 도감에서 효과와 획득 경로의 준비 상태를 확인할 수 있다.
+
+- Edit Mode `EnvironmentKitTests|WeatherCycleTests` 10/10. 기존 파밍 후보와 날씨 회귀, 제한 시간 체크포인트 검증.
+- Play Mode `Map01EnvironmentKitTests|Map01WeatherTests.LiveMapWeatherCombinesNightVisionMovementAndResources|Map01PlayerSaveTests.PendingInstallationsAndRecoveryResumeIndependentlyFromPlayerMenu` 4/4. 배치 거리·중복 점유·중첩 회복·상급 감염·HP 상한·만료, 야간 전환과 장비별 상태, 실제 저장 메뉴에서 남은 시간과 인벤토리 이어하기를 검증했다.
+- Windows x64 `Game/Builds/TFCORE13B/TaskForce.exe`. 숨김 BelowNormal에서 `-batchmode -nographics -job-worker-count 2 -tfCore13B -tfFarmSeed 3112` 8인, `-tfKitSolo` 추가 1인. 격리 프로필의 기타 슬롯 설치 경로와 날씨 효과, 도감, 설치물 HUD, 만료 확인. 두 실행 종료 코드 0. 로그 `Game/Logs/TFCORE13B-Windows-{Solo,Eight}.log`.
+- 품목의 일반 경기 획득 수량·가중치는 확정 대기 중이다. 실제 화면·수동 입력, 장시간·대규모 부하는 미검증이다.

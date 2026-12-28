@@ -126,8 +126,9 @@ namespace TaskForce.Rts
                     settings.roles.Any(role => InventoryCatalog.StartingPrimary(role.id) == item);
                 string source = item.Id == "armor.basic" ? "EncyclopediaSourceStarter" :
                     starter ? "EncyclopediaSourceStarterAndLoot" : "EncyclopediaSourceLoot";
-                string detail = UiText.Get("EncyclopediaItemSummary", UiText.Get(group), item.Level,
-                    UiText.Get(carried ? "EncyclopediaCarried" : "EncyclopediaDiscovered"), UiText.Get(source));
+                string status = UiText.Get(carried ? "EncyclopediaCarried" : "EncyclopediaDiscovered");
+                string detail = item.Level <= 0 ? UiText.Get("EncyclopediaUnassignedLoot", UiText.Get(group), status) :
+                    UiText.Get("EncyclopediaItemSummary", UiText.Get(group), item.Level, status, UiText.Get(source));
                 if (command.EncyclopediaFarm is FarmPolicy farm && item.Level > 1)
                     detail += "\n" + UiText.Get("EncyclopediaLootGate",
                         UiText.MinutesSeconds(item.Level == 2 ? farm.levelTwoAt : farm.levelThreeAt));
@@ -135,6 +136,11 @@ namespace TaskForce.Rts
                     detail += "\n\n" + UiText.Get("EncyclopediaArmorStats", item.Armor.Defense, item.Armor.Shield);
                 else if (item.Kind == ItemKind.Treatment)
                     detail += "\n\n" + UiText.Get("EncyclopediaTreatment", supplies.treatment.healthRestored);
+                else if (item.Effect == ItemEffect.Campfire)
+                    detail += "\n\n" + UiText.Get("CampfireGuide", EquipmentContent.CampfireRadius,
+                        EquipmentContent.CampfireLifetime, EquipmentContent.CampfireRecovery);
+                else if (item.Effect == ItemEffect.NightVision)
+                    detail += "\n\n" + UiText.Get("NightVisionGuide", item.Magnitude, EquipmentContent.NightVisionCritical * 100);
                 else if (item.Installation.HasValue)
                     detail += "\n\n" + UiText.Get("EncyclopediaInstallation", item.Magnitude, item.Duration);
                 else if (item.Kind == ItemKind.Primary)

@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace TaskForce.Rts
 {
-    internal enum ItemEffect { None, Energy, HealthUp, Mobility, Guard, Stamina, Flare, FlareTool, Fuel, Backpack, Medical, EnergyPack, Communications, VitalModule, Barricade, PlacedLight, Generator }
+    internal enum ItemEffect { None, Energy, HealthUp, Mobility, Guard, Stamina, Flare, FlareTool, Fuel, Backpack, Medical, EnergyPack, Communications, VitalModule, Barricade, PlacedLight, Generator, Campfire, NightVision }
     internal enum PartClass { Optic, Grip, Magazine, Frame }
 
     [Flags]
@@ -54,6 +54,11 @@ namespace TaskForce.Rts
 
     internal static class EquipmentContent
     {
+        internal const float CampfireRadius = 100;
+        internal const double CampfireLifetime = 180;
+        internal const double CampfireRecovery = 1.5;
+        internal const double NightVisionCritical = .10;
+        internal const float NightVisionSight = 100;
         private static readonly ItemDefinition[] Supplies =
         {
             ItemDefinition.Active("energy", "ItemEnergy", ItemEffect.Energy, 100),
@@ -66,7 +71,8 @@ namespace TaskForce.Rts
             ItemDefinition.Active("fuel", "ItemFuel", ItemEffect.Fuel, 0),
             ItemDefinition.Active("barricade", "InstallationBarricade", ItemEffect.Barricade, 500, 2),
             ItemDefinition.Active("placed-light", "InstallationLight", ItemEffect.PlacedLight, 200, 2, stack: 1),
-            ItemDefinition.Active("generator", "InstallationGenerator", ItemEffect.Generator, 400, 3, stack: 1)
+            ItemDefinition.Active("generator", "InstallationGenerator", ItemEffect.Generator, 400, 3, stack: 1),
+            ItemDefinition.Active("campfire", "InstallationCampfire", ItemEffect.Campfire, 0, stack: 1, level: 0)
         };
 
         private static readonly ItemDefinition[] Parts =
@@ -85,7 +91,8 @@ namespace TaskForce.Rts
             ItemDefinition.Passive("gear.medical", "ItemMedical", 1, ItemEffect.Medical, .25f),
             ItemDefinition.Passive("gear.energy", "ItemEnergyPack", 2, ItemEffect.EnergyPack, .5f),
             ItemDefinition.Passive("gear.communications", "ItemComms", 2, ItemEffect.Communications, .05f),
-            ItemDefinition.Passive("gear.vitals", "ItemVitalModule", 3, ItemEffect.VitalModule, 50)
+            ItemDefinition.Passive("gear.vitals", "ItemVitalModule", 3, ItemEffect.VitalModule, 50),
+            ItemDefinition.Passive("gear.night-vision", "ItemNightVision", 0, ItemEffect.NightVision, NightVisionSight)
         };
 
         internal static IEnumerable<ItemDefinition> Definitions => Supplies.Concat(Parts).Concat(Passives);
@@ -100,7 +107,7 @@ namespace TaskForce.Rts
             "grip" => Parts.Where(item => item.Part.Value.Class == PartClass.Grip),
             "magazine-part" => Parts.Where(item => item.Part.Value.Class == PartClass.Magazine),
             "stock-frame" => Parts.Where(item => item.Part.Value.Class == PartClass.Frame),
-            "passive-gear" => Passives,
+            "passive-gear" => Passives.Where(item => item.Level > 0),
             _ => Array.Empty<ItemDefinition>()
         };
 
