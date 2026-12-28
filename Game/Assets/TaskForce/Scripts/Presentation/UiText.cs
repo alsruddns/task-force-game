@@ -285,6 +285,7 @@ namespace TaskForce.Rts
             ["InstallationGenerator"] = ("Generator", "발전기"),
             ["InventoryInstalling"] = ("Installing…", "설치 중…"),
             ["Engineer"] = ("Engineer", "공병"),
+            ["InstallationDamageReduction"] = ("Incoming damage −{0:P0}", "받는 피해 −{0:P0}"),
             ["InstallationStatus"] = ("{0} · {1}\nHP {2}/{3} · MP {4}/{5}", "{0} · {1}\nHP {2}/{3} · MP {4}/{5}"),
             ["InstallationLightOn"] = ("Turn light on", "조명 켜기"),
             ["InstallationLightOff"] = ("Turn light off", "조명 끄기"),

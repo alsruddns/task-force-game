@@ -42,8 +42,8 @@ namespace TaskForce.Rts.Tests
             {
                 Assert.That(progress.InvestSkill(GrowthSkill.Q, i), Is.EqualTo(InvestmentResult.Applied));
                 Assert.That(ClassSkills.EngineerBarricade.TryRank(progress, out var rank), Is.True);
-                Assert.That((rank.InstallationHealth, rank.Preparation, rank.Energy, rank.Cooldown),
-                    Is.EqualTo((500 + 250 * i, 2d, 25, 15d)));
+                Assert.That((rank.InstallationHealth, rank.Preparation, rank.Energy, rank.Cooldown, rank.Charges),
+                    Is.EqualTo((500 + 250 * i, 1.5d, 40, 15d, 1)));
             }
         }
 

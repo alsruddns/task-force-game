@@ -35,7 +35,9 @@ namespace TaskForce.Rts
         private static bool ReconFloorsSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore09CFloors") >= 0;
         private static bool ReconSmokeRequested => ReconBalanceSmokeRequested || ReconFloorsSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04G") >= 0;
-        private static bool InstallationSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04H") >= 0;
+        private static bool EngineerBalanceSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore09D") >= 0;
+        private static bool InstallationSmokeRequested => EngineerBalanceSmokeRequested ||
+            Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04H") >= 0;
         private static bool MagazineSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04I") >= 0;
         private static bool LeaderAuraSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04J") >= 0;
         private static bool TraitSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04K") >= 0;
@@ -999,13 +1001,46 @@ namespace TaskForce.Rts
             var actor = unit.GetComponent<Combatant>();
             var encounter = command.ActiveEncounter;
             var pad = new Vector3(-1096, 0, -1165);
-            bool standing = unit.Navigation.Agent.Warp(pad + Vector3.back * .8f);
+            bool standing = unit.Navigation.TrySpawnPosition(pad + Vector3.back * .5f, 1, out var position) &&
+                unit.Navigation.Agent.Warp(position);
             selection.SelectSingle(unit, false);
             bool trained = unit.Progression.InvestSkill(GrowthSkill.Q, 0) == InvestmentResult.Applied;
             yield return new WaitForSeconds(.15f);
 
             double now = Time.timeAsDouble;
             bool preparing = Press("Skill Q") && input.SubmitAimedSkill(new SkillTarget(pad, yaw: 45)) == SkillResult.Preparing;
+            if (EngineerBalanceSmokeRequested)
+            {
+                double energy = actor.Energy;
+                unit.SkillOrders.Advance(now + 1.49);
+                bool early = encounter.Installations.Count != 0 || actor.Energy != energy;
+                unit.SkillOrders.Advance(now + 1.5);
+                var structure = encounter.Installations.SingleOrDefault();
+                var recharge = unit.SkillOrders.Read(ClassSkills.EngineerBarricade, now + 1.5);
+                double spent = energy - actor.Energy;
+                unit.Progression.AwardExperience(100000);
+                bool defenseTrained = true;
+                for (int rank = 0; rank < 4; rank++)
+                    defenseTrained &= unit.Progression.InvestSkill(GrowthSkill.Training, rank) == InvestmentResult.Applied;
+                double damage = 0;
+                if (structure != null)
+                {
+                    double before = structure.Health;
+                    structure.Damage(100);
+                    damage = before - structure.Health;
+                    input.SelectInstallation(structure);
+                }
+                yield return null;
+                bool hud = GameObject.Find("Installation status")?.GetComponent<Text>()?.text.Contains(
+                    UiText.Get("InstallationDamageReduction", .15)) == true;
+                bool pass = standing && trained && preparing && !early && structure?.BaseMaximumHealth == 500 &&
+                    spent == 40 && recharge is { Charges: 0, Maximum: 1, Seconds: 15 } &&
+                    defenseTrained && damage == 85 && hud;
+                Debug.Log($"TFCORE09D: warp={standing}; rank={trained}; preparing={preparing}; early={early}; MP={spent}; " +
+                    $"recharge={recharge.Seconds}; damage={damage}; HUD={hud}; pass={pass}.");
+                Application.Quit(pass ? 0 : 2);
+                yield break;
+            }
             unit.SkillOrders.Advance(now + 2);
             bool barricade = encounter.Installations.Count == 1 && encounter.Installations[0].MaximumHealth == 500;
             var lightItem = new ItemInstance(InventoryCatalog.FindPickup("placed-light"));

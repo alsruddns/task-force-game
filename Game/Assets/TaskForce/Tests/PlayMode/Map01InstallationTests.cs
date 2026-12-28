@@ -95,7 +95,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(input.SubmitAimedSkill(new SkillTarget(Pad)), Is.EqualTo(SkillResult.Preparing));
             double now = Time.timeAsDouble;
             double mp = actor.Energy;
-            engineer.SkillOrders.Advance(now + 1.99);
+            engineer.SkillOrders.Advance(now + 1.49);
             Assert.That(actor.Energy, Is.EqualTo(mp));
             Assert.That(command.CancelSelectedSkills(), Is.True);
             engineer.SkillOrders.Advance(now + 2);
@@ -104,11 +104,16 @@ namespace TaskForce.Rts.Tests
 
             Press("Skill Q");
             Assert.That(input.SubmitAimedSkill(new SkillTarget(Pad, yaw: 45)), Is.EqualTo(SkillResult.Preparing));
-            engineer.SkillOrders.Advance(now + 2);
+            engineer.SkillOrders.Advance(now + 1.5);
             var built = encounter.Installations[0];
             Assert.That(built.MaximumHealth, Is.EqualTo(600));
-            Assert.That(actor.Energy, Is.EqualTo(mp - 25));
-            Assert.That(engineer.SkillOrders.Read(ClassSkills.EngineerBarricade, now + 2).Seconds, Is.EqualTo(15).Within(.001));
+            Assert.That(actor.Energy, Is.EqualTo(mp - 40));
+            var recharge = engineer.SkillOrders.Read(ClassSkills.EngineerBarricade, now + 1.5);
+            Assert.That(recharge.Maximum, Is.EqualTo(1));
+            Assert.That(recharge.Charges, Is.Zero);
+            Assert.That(recharge.Seconds, Is.EqualTo(15).Within(.001));
+            Assert.That(engineer.SkillOrders.Read(ClassSkills.EngineerBarricade, now + 16.49).Charges, Is.Zero);
+            Assert.That(engineer.SkillOrders.Read(ClassSkills.EngineerBarricade, now + 16.5).Charges, Is.EqualTo(1));
             Assert.That(!encounter.PlaceSkillBarricade(actor, Pad + Vector3.forward * 3, 0, 500), Is.True);
             Assert.That(engineer.Navigation.Agent.Warp(Pad + Vector3.forward * 3 + Vector3.right * .8f), Is.True);
             Assert.That(encounter.PlaceSkillBarricade(actor, Pad + Vector3.forward * 3, 0, 500), Is.True);
@@ -123,13 +128,13 @@ namespace TaskForce.Rts.Tests
                 new SkillTarget(default, structure: built), false), Is.EqualTo(SkillResult.Applied));
             encounter.AdvanceInstallations(now + 3, 1);
             Assert.That(built.Health, Is.EqualTo(551));
-            Assert.That(actor.Energy, Is.EqualTo(mp - 26));
+            Assert.That(actor.Energy, Is.EqualTo(mp - 41));
             actor.SetOrder(Order.Hold);
             encounter.AdvanceInstallations(now + 4, 1);
             Assert.That(built.Health, Is.EqualTo(552));
             Assert.That(encounter.BeginRecovery(actor, built, now + 4), Is.True);
             encounter.AdvanceInstallations(now + 6, .01f);
-            Assert.That(actor.Energy, Is.EqualTo(mp - 26));
+            Assert.That(actor.Energy, Is.EqualTo(mp - 41));
             Assert.That(encounter.CanPlaceSkillBarricade(actor, Pad), Is.True);
         }
 
@@ -169,6 +174,81 @@ namespace TaskForce.Rts.Tests
             Assert.That(light.Energy, Is.EqualTo(3));
             actor.ReceiveFixedAreaDamage(20000);
             Assert.That(light.Active && built.Active, Is.True);
+        }
+
+        [Test]
+        public void DeathBeforeBarricadeCompletionLeavesChargeAndEnergyUnspent()
+        {
+            Assert.That(engineer.Progression.InvestSkill(GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+            double now = Time.timeAsDouble;
+            var skill = ClassSkills.EngineerBarricade;
+            double energy = actor.Energy;
+            Assert.That(command.UseSkill(engineer, skill, new SkillTarget(Pad), false), Is.EqualTo(SkillResult.Preparing));
+            actor.Damage(int.MaxValue);
+            engineer.SkillOrders.Advance(now + 1.5);
+            Assert.That(encounter.Installations, Is.Empty);
+            Assert.That(actor.Energy, Is.EqualTo(energy));
+            Assert.That(engineer.SkillOrders.Read(skill, now + 1.5).Charges, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator DefensivePositionUsesHighestEffectAndRecomputesAfterResuming()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            GameObject.Find("Team Name").GetComponent<InputField>().text = "Defensive position test";
+            foreach (string label in new[] { "Add Engineer (4 max)", "Add Engineer (4 max)", "Add Scout (4 max)", "Leader 3", "Start combat" })
+                Press(label);
+            yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            encounter = command.ActiveEncounter;
+            engineer = command.SquadMembers[0];
+            partner = command.SquadMembers[1];
+            actor = engineer.GetComponent<Combatant>();
+            ally = partner.GetComponent<Combatant>();
+
+            Assert.That(engineer.Navigation.TrySpawnPosition(Pad + Vector3.back * .5f, 1, out var standing), Is.True);
+            Assert.That(engineer.Navigation.Agent.Warp(standing), Is.True);
+            Assert.That(partner.Navigation.TrySpawnPosition(Pad + Vector3.forward * 3, 1, out var second), Is.True);
+            Assert.That(partner.Navigation.Agent.Warp(second), Is.True);
+            Assert.That(encounter.PlaceSkillBarricade(actor, Pad, 0, 500), Is.True);
+            var built = encounter.Installations[0];
+            Assert.That(built.DamageReduction, Is.Zero);
+
+            Train(engineer);
+            Train(partner);
+            Assert.That(encounter.InstallationDamageReductionAt(actor.transform.position + Vector3.up * 60), Is.EqualTo(.15));
+            Assert.That(encounter.InstallationDamageReductionAt(actor.transform.position + Vector3.up * 60.01f), Is.Zero);
+            built.Damage(100);
+            Assert.That(built.Health, Is.EqualTo(415));
+            var id = built.EntityId;
+            Assert.That(encounter.CaptureCheckpoint(out var checkpoint), Is.EqualTo(CheckpointStatus.Ok));
+            checkpoint = JsonUtility.FromJson<MapMatchCheckpoint>(JsonUtility.ToJson(checkpoint));
+
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(command.ResumeDiagnostic(checkpoint, new TraitProfile()), Is.EqualTo(CheckpointStatus.Ok));
+            encounter = command.ActiveEncounter;
+            built = encounter.Installations[0];
+            Assert.That(built.EntityId, Is.EqualTo(id));
+            Assert.That(built.Health, Is.EqualTo(415));
+            Assert.That(built.DamageReduction, Is.EqualTo(.15));
+            engineer = encounter.SquadCombatants[0].InstallationOwner;
+            partner = encounter.SquadCombatants[1].InstallationOwner;
+            engineer.GetComponent<Combatant>().Damage(int.MaxValue);
+            Assert.That(built.DamageReduction, Is.EqualTo(.15));
+            partner.HasExtracted = true;
+            Assert.That(built.DamageReduction, Is.Zero);
+            built.Damage(100);
+            Assert.That(built.Health, Is.EqualTo(315));
+
+            static void Train(SquadUnit member)
+            {
+                member.Progression.AwardExperience(100000);
+                for (int i = 0; i < 4; i++)
+                    Assert.That(member.Progression.InvestSkill(GrowthSkill.Training, i), Is.EqualTo(InvestmentResult.Applied));
+            }
         }
 
         private InstalledStructure Install(ItemInstance item, Vector3 point, float yaw)

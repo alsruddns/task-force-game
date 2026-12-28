@@ -29,6 +29,18 @@ namespace TaskForce.Rts
         internal const int ReconRadarLimit = 2;
         internal MapFloorRules PlacementFloors => supportFloors;
 
+        internal double InstallationDamageReductionAt(Vector3 point)
+        {
+            const float radius = ClassSkills.DefensivePositionRadius;
+            foreach (var member in squadCombatants)
+                if (member != null && member.isActiveAndEnabled && member.CanReceiveMatchEffects &&
+                    member.ClassRole == ClassSkills.Engineer &&
+                    member.InstallationOwner.Progression.SkillRank(GrowthSkill.Training) >= 4 &&
+                    (member.transform.position - point).sqrMagnitude <= radius * radius)
+                    return ClassSkills.DefensivePositionReduction;
+            return 0;
+        }
+
         internal bool CanPlaceInstallation(Combatant actor, Vector3 point) => actor.CanUseSkill &&
             supportFloors != null && (point - actor.transform.position).sqrMagnitude <= PlacementReach * PlacementReach &&
             SameSupportFloor(actor.transform.position, point) &&

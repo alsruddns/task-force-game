@@ -7,12 +7,15 @@ namespace TaskForce.Rts
         internal static readonly SkillDefinition EngineerBarricade = new("engineer-barricade", GrowthSkill.Q, 1,
             SkillDelivery.Instant, SkillTargetKind.Placement, new[]
             {
-                new SkillRankData(25, 15, preparation: 2, installationHealth: 500),
-                new SkillRankData(25, 15, preparation: 2, installationHealth: 750),
-                new SkillRankData(25, 15, preparation: 2, installationHealth: 1000),
-                new SkillRankData(25, 15, preparation: 2, installationHealth: 1250)
+                new SkillRankData(40, 15, preparation: 1.5, installationHealth: 500),
+                new SkillRankData(40, 15, preparation: 1.5, installationHealth: 750),
+                new SkillRankData(40, 15, preparation: 1.5, installationHealth: 1000),
+                new SkillRankData(40, 15, preparation: 1.5, installationHealth: 1250)
             }, null, (actor, target, _) => actor.CanPlaceSkillBarricade(target.Point), labelKey: "SkillBarricade",
             tryCommit: (actor, target, rank) => actor.PlaceSkillBarricade(target.Point, target.Yaw, rank.InstallationHealth));
+
+        internal const float DefensivePositionRadius = 60;
+        internal const double DefensivePositionReduction = .15;
 
         internal static readonly SkillDefinition InstallationRepair = new("engineer-repair", GrowthSkill.Training, 2,
             SkillDelivery.Instant, SkillTargetKind.Installation, new[] { new SkillRankData(0, 0) },

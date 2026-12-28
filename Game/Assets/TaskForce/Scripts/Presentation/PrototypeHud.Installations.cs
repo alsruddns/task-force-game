@@ -71,6 +71,8 @@ namespace TaskForce.Rts
                 installationStatus.text += "\n" + UiText.Get("InstallationRadarDetail",
                     value.RevealRadius, System.Math.Max(0, value.ExpiresAt - Time.timeAsDouble));
             if (action != null) installationStatus.text += "\n" + UiText.Get(action);
+            else if (value.DamageReduction > 0)
+                installationStatus.text += "\n" + UiText.Get("InstallationDamageReduction", value.DamageReduction);
             else if (value.MaximumHealth > value.BaseMaximumHealth)
                 installationStatus.text += "\n" + UiText.Get("LeaderAuraStatus", UiText.Get("Engineer"));
             bool available = encounter.CanUseInstallation(actor, value);

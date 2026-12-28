@@ -718,3 +718,13 @@ GDD v0.86 및 AGENTS v29. W 탐색 레이더는 기존 가상 공유 공개 영�
 - Edit Mode `ClassSkillDataTests|FlareVisionTests|MatchCheckpointStoreTests` 18/18. 단계별 반경·시간·MP/CD, 공개 영역 및 저장 슬롯 규칙을 확인했다.
 - Play Mode `Map01ReconTests|Map01ReconCheckpointTests|Map01InstallationTests|Map01WorldCheckpointTests|Map01ResumeTests|Map01PlayerSaveTests|Map01RegionalWeatherTests|Map01LeaderAuraTests|Map01RoleTraitTests` 27/27. 설치 거리·취소·중복, 개별 파괴 및 만료, 층간 상하 도약, 손상된 신규 레이더 및 이전 영역형 레이더와 기존 설치물의 저장·이어하기를 확인했다. 배치 시험은 캐릭터를 새 1m 규칙에 맞는 실제 NavMesh 지점으로 이동한 뒤 실행했다.
 - Windows x64 `Game/Builds/TFCORE09C/TaskForce.exe`. `-batchmode -nographics -tfFarmSeed 3103`에 `-tfCore09C`와 `-tfCore09CFloors`를 각각 실행했다. 기본 Map01의 레이더 HP150·MP30 및 유효 평지 도약과, 층 검증 장면의 1층→2층→1층 도약을 확인했다. 두 실행 종료 코드 0. 로그 `Game/Logs/TFCORE09C-Windows-*-verified.log`. 물리 입력과 한영 화면 배치는 미검증이다.
+
+## TF-CORE-09D 공병 바리케이드 및 방어 진지 강화
+
+GDD v0.86 §6.4 · AGENTS v29. 공병 Q 바리케이드의 단계별 HP는 500/750/1000/1250, 대원별 활성 한도는 3개다. 같은 층의 1m 이내 유효 지면을 직접 지정한 후 1.5초 시전이 완료되면 MP40과 충전 1회를 사용한다. 기존 기본값인 최초 및 최대 충전 1회와 기본 충전 간격 15초를 유지한다. 기존 쿨타임 보정, 중복 배치 차단, 시전 취소·사망 시 미소비를 공용 스킬 경로에서 처리한다.
+
+군사훈련 4단계 공병의 3차원 거리 60m 이내 아군 설치물은 받는 피해가 15% 줄어든다. 공병이 여럿이어도 가장 높은 효과만 적용한다. 공병이 죽거나 탈출하거나 범위를 벗어나면 즉시 다시 계산한다. 기존 대장 오라의 최대 HP와 별개 효과다. 지진은 여전히 구조물 HP에 직접 적용하며 실제 HP 감소량에 이 설치물 피해 감소를 적용한다. 선택한 설치물 HUD에 한·영으로 피해 감소를 표시한다. 저장 포맷을 변경하지 않았으며, 복원된 대원의 훈련 단계와 위치에서 효과를 다시 계산한다. 진행 중인 아이템 설치·회수·수리의 기존 저장 차단 정책을 유지한다.
+
+- Edit Mode `ClassSkillDataTests.BarricadeRanksUseApprovedBuildTimeCostCooldownAndHealth` 1/1. 네 랭크 HP와 시전·비용·충전 설정을 확인했다.
+- Play Mode `Map01InstallationTests|Map01RoleTraitTests.OnlyDestructionHalvesEngineerBarricadeRemainingCooldown|Map01PlayerSaveTests.UnsafeInstallationPreservesRecoveryAndStaysInProgress|Map01RegionalWeatherTests.EarthquakeWarnsDamagesOnlyInsideAndReleasesDestroyedPlacement` 8/8. 시전·충전 경계, 취소·사망, 활성 설치 한도, 60m 경계·비중첩·사망·탈출, 설치물 ID와 HP를 보존한 체크포인트 이어하기 및 직접 관련 회귀를 확인했다.
+- Windows x64 `Game/Builds/TFCORE09D/TaskForce.exe`. `-batchmode -nographics -tfCore09D -tfFarmSeed 3103`으로 실제 Map01 편성·출격·Q 배치를 자동 검증했다. MP40, 충전 대기 15초, 피해 입력 100에 실제 HP 감소 85, 선택 HUD 표시를 확인했으며 종료 코드 0이다. 로그는 `Game/Logs/TFCORE09D-Windows-09D.log`. 직접 키보드·마우스 조작과 화면 배치는 미검증이다.

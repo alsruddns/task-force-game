@@ -23,6 +23,7 @@ namespace TaskForce.Rts
             ExpiresAt = expiresAt;
         }
         internal double Health => Math.Min(health, MaximumHealth);
+        internal double DamageReduction => Active ? encounter.InstallationDamageReductionAt(transform.position) : 0;
         private double health;
         private Encounter encounter;
         internal double Energy { get; private set; }
@@ -95,7 +96,7 @@ namespace TaskForce.Rts
         internal void Damage(double amount)
         {
             if (!Active || amount <= 0 || !double.IsFinite(amount)) return;
-            health = Math.Max(0, Health - amount);
+            health = Math.Max(0, Health - amount * (1 - DamageReduction));
             if (health == 0)
             {
                 WasDestroyed = true;
