@@ -745,6 +745,27 @@ namespace TaskForce.Art.CompareBodies
                 Debug.Log("TFART25_RENDER_PASS "+SystemInfo.graphicsDeviceName);
             }finally{QualitySettings.renderPipeline=previous;}
         }
+        public static void CaptureLook36()
+        {
+            const string folder="../Docs/Art/TFART36";ShaderUtil.allowAsyncCompilation=false;if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)throw new Exception("No graphics device");var prior=QualitySettings.renderPipeline;
+            try
+            {
+                EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART36/TFART36_Preview.unity",OpenSceneMode.Single);
+                var camera=UnityEngine.Object.FindFirstObjectByType<Camera>();var look=UnityEngine.Object.FindFirstObjectByType<Art36LookPreview>();
+                var actors=UnityEngine.Object.FindObjectsByType<VignetteActor>(FindObjectsSortMode.None);if(actors.Length!=11)throw new Exception("roster fixture changed");
+                foreach(var a in actors){var clip=a.GetComponent<Animator>().runtimeAnimatorController.animationClips.FirstOrDefault(c=>c.name=="Idle"||c.name=="Ambient");clip?.SampleAnimation(a.gameObject,0);a.GetComponent<DistanceMeshPreview>().Apply(false);}
+                var all=Proxies(actors.Select(a=>a.gameObject).ToArray());Bake(all);
+                var pos=camera.transform.position;var rot=camera.transform.rotation;float size=camera.orthographicSize;
+                foreach(bool night in new[]{false,true})foreach(bool revised in new[]{false,true})
+                {
+                    look.Apply(revised,night,false);string suffix=(night?"Night":"Day")+"_"+(revised?"After":"Before");
+                    camera.transform.SetPositionAndRotation(pos,rot);camera.orthographicSize=size;warmed=false;Render(camera,folder+"/City_"+suffix+".png",1920,1080);Render(camera,folder+"/City_"+suffix+".png",1920,1080);
+                    CameraPose(camera,new Vector3(23,2.8f,17.5f),new Vector3(13,25,-15),11.8f);Render(camera,folder+"/Clinic_"+suffix+".png",1920,1080);
+                    CameraPose(camera,new Vector3(-28,1.6f,24.5f),new Vector3(11,25,-16),12.1f);Render(camera,folder+"/Harbor_"+suffix+".png",1920,1080);
+                }
+                Destroy(all);look.Restore();Debug.Log("TFART36_RENDER_PASS "+SystemInfo.graphicsDeviceName+" actual matched 3 compositions x 4 look states");
+            }finally{QualitySettings.renderPipeline=prior;}
+        }
         public static void CaptureLineup35()
         {
             const string folder="../Docs/Art/TFART35";ShaderUtil.allowAsyncCompilation=false;if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)throw new Exception("No graphics device");var prior=QualitySettings.renderPipeline;

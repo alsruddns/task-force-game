@@ -165,3 +165,6 @@ Original in-project garment triangle partitions and non-functional decorative ca
 
 ### TF-ART-35 — Victor, Logan and Raven wardrobe prototype
 Original in-project cut-and-sewn textile geometry and non-functional cloth cowl, shoulder drape and tapered scarf (`BuildWardrobes34.cs`). Existing ART21/22/25/26 authored textures and previous official MPFB2 CC0 male/female native bodies/rig and permitted CMU-derived noncombat locomotion reused. The self-authored ART25 medical visual marker remains on Claire and is removed only from Raven’s derived visual mesh copies. No external asset or logo acquired.
+
+### TF-ART-36 — Scene look and surface detail
+Original deterministic 512×512 detail albedo/normal maps generated in `BuildLook36.cs` from in-project mathematical periodic noise. No external image source, logo, or copied reference art. Previous ART06/23 official CC0 surfaces and all original art/motion/model provenance retained; the isolated URP material/grade variants only reuse existing source textures and new original generated detail.

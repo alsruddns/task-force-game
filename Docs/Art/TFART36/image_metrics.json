@@ -1,0 +1,81 @@
+{
+  "notes": "Display luma statistics on identical camera captures; descriptive contrast only, not visual quality or performance measurements. Road region fixed pixel crop (1740,210)-(1840,330).",
+  "samples": {
+    "City_Day_Before": {
+      "meanDisplayLuma": 0.30988,
+      "stdDisplayLuma": 0.09747,
+      "darkPixelFractionUnder05": 0.00558,
+      "brightPixelFractionAbove95": 0.0,
+      "roadRegionStd": 0.03899
+    },
+    "City_Day_After": {
+      "meanDisplayLuma": 0.28623,
+      "stdDisplayLuma": 0.09209,
+      "darkPixelFractionUnder05": 0.00656,
+      "brightPixelFractionAbove95": 0.0,
+      "roadRegionStd": 0.04096
+    },
+    "City_Night_Before": {
+      "meanDisplayLuma": 0.1863,
+      "stdDisplayLuma": 0.05122,
+      "darkPixelFractionUnder05": 0.01173,
+      "brightPixelFractionAbove95": 0.0,
+      "roadRegionStd": 0.02294
+    },
+    "City_Night_After": {
+      "meanDisplayLuma": 0.17789,
+      "stdDisplayLuma": 0.05101,
+      "darkPixelFractionUnder05": 0.01098,
+      "brightPixelFractionAbove95": 0.0,
+      "roadRegionStd": 0.02613
+    },
+    "Clinic_Day_Before": {
+      "meanDisplayLuma": 0.32661,
+      "stdDisplayLuma": 0.06896,
+      "darkPixelFractionUnder05": 0.0,
+      "brightPixelFractionAbove95": 0.00033
+    },
+    "Clinic_Day_After": {
+      "meanDisplayLuma": 0.31137,
+      "stdDisplayLuma": 0.0696,
+      "darkPixelFractionUnder05": 0.0,
+      "brightPixelFractionAbove95": 0.0
+    },
+    "Clinic_Night_Before": {
+      "meanDisplayLuma": 0.19508,
+      "stdDisplayLuma": 0.04714,
+      "darkPixelFractionUnder05": 0.00052,
+      "brightPixelFractionAbove95": 0.0
+    },
+    "Clinic_Night_After": {
+      "meanDisplayLuma": 0.18786,
+      "stdDisplayLuma": 0.04458,
+      "darkPixelFractionUnder05": 0.00529,
+      "brightPixelFractionAbove95": 0.0
+    },
+    "Harbor_Day_Before": {
+      "meanDisplayLuma": 0.32456,
+      "stdDisplayLuma": 0.05086,
+      "darkPixelFractionUnder05": 0.0,
+      "brightPixelFractionAbove95": 0.0
+    },
+    "Harbor_Day_After": {
+      "meanDisplayLuma": 0.30067,
+      "stdDisplayLuma": 0.05163,
+      "darkPixelFractionUnder05": 0.0,
+      "brightPixelFractionAbove95": 0.0
+    },
+    "Harbor_Night_Before": {
+      "meanDisplayLuma": 0.21043,
+      "stdDisplayLuma": 0.04754,
+      "darkPixelFractionUnder05": 5e-05,
+      "brightPixelFractionAbove95": 0.0
+    },
+    "Harbor_Night_After": {
+      "meanDisplayLuma": 0.1975,
+      "stdDisplayLuma": 0.04573,
+      "darkPixelFractionUnder05": 0.00172,
+      "brightPixelFractionAbove95": 0.0
+    }
+  }
+}

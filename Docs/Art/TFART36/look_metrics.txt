@@ -1,0 +1,21 @@
+Static renderers: 44
+Static triangles: 67775
+Static submeshes: 192
+Original unique static materials: 48
+Revised unique static materials: 48
+Actor count: 11
+Original point lamps: 6
+Replaced material definitions: 13
+Art23_FacadeDark -> Look36_Art23_FacadeDark
+Art12_Roof -> Look36_Art12_Roof
+Art23_Facade -> Look36_Art23_Facade
+Art31_HarborWater -> Look36_Art31_HarborWater
+Art23_Paving -> Look36_Art23_Paving
+Art31_PortRust -> Look36_Art31_PortRust
+Art31_PortBlue -> Look36_Art31_PortBlue
+Art31_PortOlive -> Look36_Art31_PortOlive
+Art30_ClinicPlaster -> Look36_Art30_ClinicPlaster
+Art23_RoadRepair -> Look36_Art23_RoadRepair
+Art31_FadedCrane -> Look36_Art31_FadedCrane
+Art23_Asphalt -> Look36_Art23_Asphalt
+Art11_RoofCanvas -> Look36_Art11_RoofCanvas
