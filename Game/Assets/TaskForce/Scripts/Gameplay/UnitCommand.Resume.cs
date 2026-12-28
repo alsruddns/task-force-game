@@ -10,6 +10,9 @@ namespace TaskForce.Rts
         private readonly List<string> skippedCheckpointOrders = new();
         internal IReadOnlyList<string> SkippedCheckpointOrders => skippedCheckpointOrders;
 
+        internal void ReportSkippedCheckpointOrder(string unit, string kind) =>
+            skippedCheckpointOrders.Add($"{unit}: {kind}: InvalidTarget");
+
         internal bool RestoreAttempted => restoreAttempted;
 
         internal CheckpointStatus ResumeDiagnostic(MapMatchCheckpoint saved, TraitProfile profile) =>
@@ -98,7 +101,7 @@ namespace TaskForce.Rts
                     result => TargetedSupplyChanged?.Invoke(result), resumedPath))
                 {
                     if (resumedPath) unit.GetComponent<Combatant>().ApplyOrder(Order.Stop, null);
-                    skippedCheckpointOrders.Add($"{unit.UnitId}: {row.kind}: InvalidTarget");
+                    ReportSkippedCheckpointOrder(unit.UnitId, row.kind);
                 }
             }
 

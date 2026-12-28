@@ -63,13 +63,6 @@ namespace TaskForce.Rts
             card.color = new Color(.065f, .10f, .12f);
             saveCard = card.transform;
             UiText.Changed += RefreshSaveLanguage;
-            if (reloadMessage.HasValue)
-            {
-                OpenSaveBrowser();
-                saveMessage = reloadMessage;
-                reloadMessage = null;
-                DrawSaveBrowser();
-            }
         }
 
         private void LateUpdate()
@@ -82,6 +75,13 @@ namespace TaskForce.Rts
             pauseButton.gameObject.SetActive(encounter?.IsProductionSurvival == true &&
                 !encounter.MatchEnded && !SaveMenuOpen);
             continueButton.gameObject.SetActive(available);
+            if (available && reloadMessage.HasValue)
+            {
+                OpenSaveBrowser();
+                saveMessage = reloadMessage;
+                reloadMessage = null;
+                DrawSaveBrowser();
+            }
             if (!available || encounter == null) return;
             if (encounter.MatchEnded)
             {

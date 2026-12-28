@@ -33,8 +33,9 @@ namespace TaskForce.Rts
         public WorldCheckpoint entities;
         public int diagnosticResumeVersion;
         public double farmElapsed;
+        public InstallationOrderCheckpoint[] installationOrders;
         internal bool CanResume => kind == PlayerKind && HasResumeState;
-        internal bool HasResumeState => diagnosticResumeVersion == 1 && includesSquad && includesWorld &&
+        internal bool HasResumeState => diagnosticResumeVersion is 1 or 2 && includesSquad && includesWorld &&
             CheckpointNumber.Time(farmElapsed);
 
         internal CheckpointStatus Validate()
@@ -69,10 +70,16 @@ namespace TaskForce.Rts
                     squad.members.Count(member => member.life == SquadLife.Extracted) != extracted ||
                     !squad.members.Select(member => member.memberId).SequenceEqual(detail.members.Select(member => member.id)))) ||
                 detail.members.Select(member => member.id).Distinct().Count() != detail.members.Length ||
-                (includesWorld && !entities.Valid(this)))
+                (includesWorld && !entities.Valid(this)) || !ValidInstallationOrders())
                 return CheckpointStatus.Corrupt;
             return CheckpointStatus.Ok;
         }
+
+        private bool ValidInstallationOrders() => diagnosticResumeVersion == 2
+            ? HasResumeState && installationOrders is { Length: > 0 and <= 8 } &&
+                installationOrders.All(row => row?.Valid == true && squad.members.Any(member => member.unitId == row.unit)) &&
+                installationOrders.Select(row => row.unit).Distinct(StringComparer.Ordinal).Count() == installationOrders.Length
+            : diagnosticResumeVersion is 0 or 1 && (installationOrders == null || installationOrders.Length == 0);
 
         private bool WithinRun(double seconds) => double.IsFinite(seconds) && seconds >= 0 && seconds <= elapsed + .001;
 

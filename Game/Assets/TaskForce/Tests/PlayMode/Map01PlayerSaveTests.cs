@@ -387,6 +387,107 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator PendingInstallationsAndRecoveryResumeIndependentlyFromPlayerMenu()
+        {
+            yield return ResumeInstallationFixture(8, false);
+        }
+
+        [UnityTest]
+        public IEnumerator PreparedBarricadeSkillKeepsItsChargeUntilCompletionAfterContinue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile(10000);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            Click("Unlock engineer");
+            GameObject.Find("Team Name").GetComponent<InputField>().text = "Barricade checkpoint";
+            Click("Add Engineer (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            yield return null;
+            var unit = command.SquadMembers[0];
+            var skill = ClassSkills.EngineerBarricade;
+            var pad = new Vector3(-1096, 0, -1165);
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, pad, Vector3.back), Is.True);
+            unit.Progression.AwardExperience(100);
+            Assert.That(unit.Progression.InvestSkill(GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            var actor = unit.GetComponent<Combatant>();
+            double before = actor.Energy;
+            Assert.That(command.UseSkill(unit, skill, new SkillTarget(pad), false), Is.EqualTo(SkillResult.Preparing));
+            Click("Pause Match");
+            Click("Save and End Match Session");
+            Click("Confirm Match Save");
+            yield return null;
+            yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            yield return null;
+            Click("Match Save Browser");
+            Click("Continue Slot 0");
+            yield return null;
+            unit = command.SquadMembers[0];
+            actor = unit.GetComponent<Combatant>();
+            double now = Time.timeAsDouble;
+            Assert.That(actor.Energy, Is.EqualTo(before).Within(.2));
+            Assert.That(unit.SkillOrders.Read(skill, now).Charges, Is.EqualTo(1));
+            Assert.That(command.ActiveEncounter.Installations, Is.Empty);
+            unit.SkillOrders.Advance(now + 3);
+            unit.SkillOrders.Advance(now + 4);
+            Assert.That(actor.Energy, Is.EqualTo(before - 40).Within(.2));
+            Assert.That(unit.SkillOrders.Read(skill, now + 4).Charges, Is.Zero);
+            Assert.That(command.ActiveEncounter.Installations.Count, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator MissingItemReferenceCancelsInstallationWithoutConsumption()
+        {
+            yield return ResumeInstallationFixture(1, true);
+        }
+
+        private IEnumerator ResumeInstallationFixture(int count, bool corruptReference)
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, count), Is.True);
+            yield return null;
+            var fixture = new Map01Probe.InstallationResumeFixture();
+            Assert.That(fixture.Prepare(command, count), Is.True, "prepare installations");
+            Click("Pause Match");
+            Click("Save and End Match Session");
+            Click("Confirm Match Save");
+            yield return null;
+            yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            yield return null;
+            Assert.That(command.PlayerSaves.List(MatchSaveType.Manual, out var slots), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(slots.Count, Is.EqualTo(1));
+            var id = slots[0].Id;
+            Assert.That(command.PlayerSaves.Read(MatchSaveType.Manual, id, false, profile, out var saved), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(saved.diagnosticResumeVersion, Is.EqualTo(2));
+            Assert.That(saved.installationOrders.Length, Is.EqualTo(count > 1 ? 3 : 1));
+            if (corruptReference)
+            {
+                saved.installationOrders[0].reference = Guid.NewGuid().ToString("N");
+                var store = new MatchCheckpointStore(Path.Combine(folder, "Manual"));
+                Assert.That(store.Write(id, saved), Is.EqualTo(CheckpointStatus.Ok));
+            }
+            Click("Match Save Browser");
+            Click("Continue Slot 0");
+            yield return null;
+            Assert.That(fixture.CheckResume(command, corruptReference), Is.True, "resume and complete only valid orders");
+        }
+
+        [UnityTest]
         public IEnumerator UnsafeInstallationPreservesRecoveryAndStaysInProgress()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
@@ -403,7 +504,7 @@ namespace TaskForce.Rts.Tests
                 .Select(zone => new Vector3(zone.bounds.center.x, 0, zone.bounds.center.y))
                 .First(point => encounter.PlacementFloors.CheckPlacement(point, Time.timeAsDouble) == MapPlacementResult.Placed);
             Assert.That(unit.Navigation.Agent.Warp(candidate + Vector3.right * .8f), Is.True);
-            var item = new ItemInstance(InventoryCatalog.FindPickup("placed-light"));
+            var item = new ItemInstance(InventoryCatalog.FindPickup("generator"));
             Assert.That(unit.Inventory.TryStore(item), Is.True);
             var saves = command.PlayerSaves;
             Assert.That(saves.Save(encounter, MatchSaveType.Recovery, "Safe"), Is.EqualTo(CheckpointStatus.Ok));

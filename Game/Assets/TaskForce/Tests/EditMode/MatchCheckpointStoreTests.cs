@@ -128,6 +128,38 @@ namespace TaskForce.Rts.Tests
             Assert.That(recovery, Is.EqualTo(3));
         }
 
+        [Test]
+        public void InstallationOrderVersionRejectsMissingRowsAndInvalidLegacyPayload()
+        {
+            var value = Example();
+            Assert.That(value.Validate(), Is.EqualTo(CheckpointStatus.Ok));
+            var row = new InstallationOrderCheckpoint
+            {
+                unit = "unit",
+                reference = Guid.NewGuid().ToString("N"),
+                slot = 0,
+                remaining = .75,
+                point = new Vector3(1, 2, 3),
+                yaw = 90
+            };
+            Assert.That(row.Valid, Is.True);
+            row.slot = UnitInventory.ReserveSlot;
+            Assert.That(row.Valid, Is.False);
+            row.slot = -1;
+            row.recover = true;
+            row.remaining = Encounter.InstallationRecoverySeconds + .01;
+            Assert.That(row.Valid, Is.False);
+            row.remaining = Encounter.InstallationRecoverySeconds;
+            Assert.That(row.Valid, Is.True);
+            row.reference = "";
+            Assert.That(row.Valid, Is.False);
+            value.diagnosticResumeVersion = 2;
+            Assert.That(value.Validate(), Is.EqualTo(CheckpointStatus.Corrupt));
+            value.diagnosticResumeVersion = 1;
+            value.installationOrders = new[] { row };
+            Assert.That(value.Validate(), Is.EqualTo(CheckpointStatus.Corrupt));
+        }
+
         private static MapMatchCheckpoint Example()
         {
             var clock = new WorldTimeState(40);

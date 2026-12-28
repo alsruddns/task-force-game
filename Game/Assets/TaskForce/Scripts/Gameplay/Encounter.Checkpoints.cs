@@ -8,8 +8,6 @@ namespace TaskForce.Rts
         private const int WeatherSeedSalt = 0x48cbe6, WaveSeedSalt = 0x103ba5, RoamingSeedSalt = 0x59b2d1;
         private const int RescueSeedSalt = 0x2c71aa2;
 
-        internal bool HasUnrestorableInstallationOrder => installationOrders.Count != 0;
-
         internal CheckpointStatus CaptureCheckpoint(out MapMatchCheckpoint checkpoint)
         {
             checkpoint = null;
@@ -24,6 +22,9 @@ namespace TaskForce.Rts
                 if (actor.InstallationOwner.HasExtracted) extracted++;
                 else if (actor.Alive) surviving++;
             }
+            bool resumable = !HasUnrestorableInstallationOrder;
+            var pendingInstallations = resumable && installationOrders.Count != 0
+                ? CaptureInstallationOrders(Time.timeAsDouble) : null;
             var captured = new MapMatchCheckpoint
             {
                 version = MapMatchCheckpoint.CurrentVersion, kind = MapMatchCheckpoint.DevelopmentKind, rules = MapMatchCheckpoint.CurrentRules,
@@ -33,7 +34,8 @@ namespace TaskForce.Rts
                 waves = SurvivalWaves.Snapshot, roaming = Roaming.Snapshot, evacuation = Evacuation.Snapshot,
                 statistics = Statistics.Capture(Evacuation.Elapsed), completedObjectives = SideObjectives?.Capture(), includesSquad = true, squad = CaptureSquad(),
                 includesWorld = true, entities = CaptureWorld(),
-                diagnosticResumeVersion = installationOrders.Count == 0 ? 1 : 0,
+                diagnosticResumeVersion = !resumable ? 0 : pendingInstallations?.Length > 0 ? 2 : 1,
+                installationOrders = pendingInstallations,
                 farmElapsed = Math.Max(0, Time.timeAsDouble - farmStarted)
             };
             captured.modifierIds = MapMatchCheckpoint.Modifiers(captured.world, captured.weather);

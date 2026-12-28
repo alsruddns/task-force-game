@@ -23,6 +23,7 @@ namespace TaskForce.Rts
         private readonly Dictionary<Combatant, InstallationOrder> installationOrders = new();
         private readonly List<Combatant> installationActors = new();
         internal IReadOnlyList<InstalledStructure> Installations => installations;
+        internal const double InstallationRecoverySeconds = 2;
         private const float InstallationContact = UnitInventory.TransferDistance;
         private const int BarricadeLimit = 3;
         internal const float PlacementReach = 1f;
@@ -152,7 +153,7 @@ namespace TaskForce.Rts
         {
             if (!CanUseInstallation(actor, value) || !value.Recoverable) return false;
             actor.SetOrder(Order.Stop);
-            installationOrders[actor] = new InstallationOrder { Action = InstallationAction.Recover, Target = value, EndsAt = now + 2 };
+            installationOrders[actor] = new InstallationOrder { Action = InstallationAction.Recover, Target = value, EndsAt = now + InstallationRecoverySeconds };
             return true;
         }
 
@@ -195,6 +196,9 @@ namespace TaskForce.Rts
             return cancelled;
         }
 
+        private static bool CanContinueInstallation(Combatant actor) => actor != null && actor.CanUseSkill &&
+            actor.Current == Order.Stop && actor.InstallationOwner?.HasExtracted == false;
+
         internal void AdvanceInstallations(double now, float seconds)
         {
             if (seconds <= 0) return;
@@ -209,7 +213,7 @@ namespace TaskForce.Rts
             foreach (var actor in installationActors)
             {
                 if (!installationOrders.TryGetValue(actor, out var order)) continue;
-                if (!actor.CanUseSkill || actor.Current != Order.Stop || actor.InstallationOwner.HasExtracted ||
+                if (!CanContinueInstallation(actor) ||
                     (order.Action != InstallationAction.Place && !CanUseInstallation(actor, order.Target)))
                 {
                     installationOrders.Remove(actor);
