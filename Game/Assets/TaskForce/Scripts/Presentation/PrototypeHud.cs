@@ -506,6 +506,7 @@ namespace TaskForce.Rts
                 SupplyActionResult.ApproachingPickup => "SupplyApproaching",
                 SupplyActionResult.PickupUnreachable => "SupplyUnreachable",
                 SupplyActionResult.PickupCancelled => "SupplyCancelled",
+                SupplyActionResult.PickupRestoreSkipped => "SupplyRestoreSkipped",
                 SupplyActionResult.InfectionCured => "InfectionCured",
                 SupplyActionResult.ActionBlocked => "InjuryActionBlocked",
                 SupplyActionResult.EmptyInventorySlot => "InventorySlotEmpty",

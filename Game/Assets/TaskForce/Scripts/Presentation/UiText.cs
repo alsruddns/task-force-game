@@ -413,6 +413,7 @@ namespace TaskForce.Rts
             ["SupplyApproaching"] = ("Moving to pick up supplies", "물품 습득을 위해 이동 중"),
             ["SupplyUnreachable"] = ("No route to the supplies", "물품까지 유효한 경로 없음"),
             ["SupplyCancelled"] = ("Pickup cancelled", "습득 취소"),
+            ["SupplyRestoreSkipped"] = ("Pickup skipped: supplies unavailable", "습득 예약 취소: 물자 없음·변경"),
             ["Scout"] = ("Scout", "정찰병"),
             ["RadioOperator"] = ("Radio Operator", "통신병"),
             ["SkillGroupAid"] = ("Group first aid", "집단 응급처치"),

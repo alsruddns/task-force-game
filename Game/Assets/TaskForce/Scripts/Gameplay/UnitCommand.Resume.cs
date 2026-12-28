@@ -7,6 +7,7 @@ namespace TaskForce.Rts
     public sealed partial class UnitCommand
     {
         private bool restoreAttempted;
+        private bool skippedPickupDuringRestore;
         private readonly List<string> skippedCheckpointOrders = new();
         internal IReadOnlyList<string> SkippedCheckpointOrders => skippedCheckpointOrders;
 
@@ -56,6 +57,8 @@ namespace TaskForce.Rts
                 deploymentFrame = Time.frameCount;
                 GetComponent<FormationPanel>()?.CloseDeploymentPanel();
                 staged.enabled = true;
+                if (skippedPickupDuringRestore)
+                    TargetedSupplyChanged?.Invoke(SupplyActionResult.PickupRestoreSkipped);
                 return CheckpointStatus.Ok;
             }
             catch (InvalidOperationException error)
@@ -104,6 +107,7 @@ namespace TaskForce.Rts
                 {
                     if (resumedPath) unit.GetComponent<Combatant>().ApplyOrder(Order.Stop, null);
                     ReportSkippedCheckpointOrder(unit.UnitId, row.kind);
+                    skippedPickupDuringRestore |= row.kind == "world";
                 }
             }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
@@ -509,6 +510,131 @@ namespace TaskForce.Rts.Tests
             Assert.That(recovery.Status, Is.EqualTo(SkillResult.Cooldown));
             Assert.That(recovery.Seconds, Is.EqualTo(saved.remaining).Within(.05));
             Assert.That(restored.GetComponent<Combatant>().Energy, Is.EqualTo(energy).Within(.01));
+        }
+
+        [UnityTest]
+        public IEnumerator SoloReportsMissingPickupOnContinue() => MissingPickupOnContinue(1);
+
+        [UnityTest]
+        public IEnumerator EightMembersReportMissingPickupOnContinue() => MissingPickupOnContinue(8);
+
+        private IEnumerator MissingPickupOnContinue(int squadSize)
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, squadSize), Is.True);
+            var encounter = command.ActiveEncounter;
+            var roaming = encounter.Roaming;
+            for (int batch = 0; batch < 300 && roaming.Created + roaming.Skipped < roaming.Planned; batch++)
+                roaming.Advance(.00001, _ => RoamingBlock.Terrain);
+            Assert.That(roaming.Created, Is.Zero);
+            Assert.That(roaming.Skipped, Is.EqualTo(roaming.Planned));
+            yield return null;
+            yield return null;
+
+            var selection = command.GetComponent<UnitSelection>();
+            var lead = command.SquadMembers[0];
+            int collectorSlot = squadSize == 1 ? 0 : 1;
+            var collector = command.SquadMembers[collectorSlot];
+            var treatment = command.EncyclopediaEquipment.Supplies.treatment;
+            Assert.That(encounter.CaptureCheckpoint(out _), Is.EqualTo(CheckpointStatus.Ok), "before the pickup requests");
+            Assert.That(Map01Probe.TryCalibrationGround(lead.Navigation, new Vector3(-1050, 0, -1190), out var point), Is.True);
+            Assert.That(lead.Navigation.Agent.Warp(point + Vector3.back * 20), Is.True);
+            var crate = new SupplyCrate(point, treatment, 3.5f);
+            ((List<SupplyCrate>)encounter.SupplyCrates).Insert(0, crate);
+
+            selection.SelectSquad();
+            PickupMarker(command, crate);
+            Assert.That(lead.SkillOrders.Pending, Is.EqualTo(1));
+            command.PickupSupply(crate, append: true);
+            Assert.That(lead.SkillOrders.Pending, Is.EqualTo(2));
+            Assert.That(encounter.CaptureCheckpoint(out _), Is.EqualTo(CheckpointStatus.Ok), "with both pickup requests queued");
+
+            Assert.That(collector.Navigation.Agent.Warp(point), Is.True);
+            selection.SelectSingle(collector, false);
+            if (collector == lead)
+                Assert.That(command.TakeNearbySupply(), Is.EqualTo(SupplyActionResult.Collected));
+            else
+                PickupMarker(command, crate);
+            Assert.That(crate.IsEmpty, Is.True);
+            Assert.That(lead.SkillOrders.Pending, Is.EqualTo(2));
+            Assert.That(command.SquadMembers.Sum(member => member.Inventory.Count(treatment.id)), Is.EqualTo(1));
+            var collectedId = collector.Inventory.At(0).InstanceId;
+            Assert.That(encounter.CaptureCheckpoint(out _), Is.EqualTo(CheckpointStatus.Ok), "after the requested item was collected");
+            var run = encounter.RunId;
+
+            Click("Pause Match");
+            Click("Save and End Match Session");
+            GameObject.Find("Match Slot Name").GetComponent<InputField>().text = "Unavailable pickup";
+            var saves = command.PlayerSaves;
+            Click("Confirm Match Save");
+            Assert.That(saves.List(MatchSaveType.Manual, out var slots), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(slots.Single().CanResume, Is.True);
+            yield return null;
+            yield return null;
+
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            yield return null;
+            Click("Match Save Browser");
+            int skippedNotices = 0;
+            command.TargetedSupplyChanged += _ => skippedNotices++;
+            Click("Continue Slot 0");
+            yield return null;
+            yield return null;
+
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter.RunId, Is.EqualTo(run));
+            Assert.That(command.SquadMembers.Count, Is.EqualTo(squadSize));
+            lead = command.SquadMembers[0];
+            collector = command.SquadMembers[collectorSlot];
+            Assert.That(lead.SkillOrders.Pending, Is.Zero);
+            Assert.That(lead.Navigation.HasDestination, Is.False);
+            Assert.That(command.SkippedCheckpointOrders.Count, Is.EqualTo(2));
+            Assert.That(collector.Inventory.At(0).InstanceId, Is.EqualTo(collectedId));
+            Assert.That(command.SquadMembers.Sum(member => member.Inventory.Count(treatment.id)), Is.EqualTo(1));
+            Assert.That(encounter.SupplyCrates.Any(item => item.EntityId == crate.EntityId), Is.False);
+            Assert.That(GameObject.Find("Status").GetComponent<Text>().text, Is.EqualTo(UiText.Get("SupplyRestoreSkipped")));
+            Assert.That(skippedNotices, Is.EqualTo(1));
+
+            selection = command.GetComponent<UnitSelection>();
+            selection.SelectSquad();
+            var move = command.MoveSelected(point + Vector3.forward * 15);
+            Assert.That(move.Status, Is.EqualTo(MoveCommandStatus.Success));
+            Assert.That(move.MovedCount, Is.EqualTo(squadSize));
+            command.Issue(Order.Stop);
+
+            selection.SelectSingle(collector, false);
+            collector.GetComponent<Combatant>().ReceiveDirectHealthDamage(10);
+            Assert.That(command.UseTreatment(), Is.EqualTo(SupplyActionResult.Treating));
+            Assert.That(command.GetComponent<RtsInputController>().HandleEscape(allowPause: false), Is.True);
+            Assert.That(collector.Inventory.IsUsing, Is.False);
+            Assert.That(collector.Inventory.Count(treatment.id), Is.EqualTo(1));
+
+            int capacity = UnitInventory.GeneralSlots * ItemDefinition.ForSupply(treatment).StackLimit;
+            for (int i = 1; i < capacity; i++) Assert.That(collector.Inventory.TryStore(treatment), Is.True);
+            Assert.That(collector.Navigation.Agent.Warp(point), Is.True);
+            var extra = new SupplyCrate(point, treatment, 3.5f);
+            ((List<SupplyCrate>)encounter.SupplyCrates).Insert(0, extra);
+            PickupMarker(command, extra);
+            Assert.That(GameObject.Find("Status").GetComponent<Text>().text, Is.EqualTo(UiText.Get("InventoryFull")));
+            Assert.That(extra.IsEmpty, Is.False);
+            Assert.That(extra.Revision, Is.Zero);
+            Assert.That(command.SquadMembers.Sum(member => member.Inventory.Count(treatment.id)), Is.EqualTo(capacity));
+        }
+
+        private static void PickupMarker(UnitCommand command, SupplyCrate crate)
+        {
+            var camera = Camera.main;
+            var anchor = crate.Position + Vector3.up * .5f;
+            camera.transform.SetPositionAndRotation(anchor + Vector3.up * 120, Quaternion.Euler(90, 0, 0));
+            Vector2 pointer = camera.WorldToScreenPoint(anchor);
+            Assert.That(command.ActiveEncounter.PickSupply(camera, pointer), Is.SameAs(crate));
+            command.GetComponent<RtsInputController>().IssueWorldMove(pointer);
         }
 
         [UnityTest]
