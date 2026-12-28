@@ -25,8 +25,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(member.Navigation.Agent.Warp(new Vector3(-1050, 0, -1199)), Is.True);
             selection.SelectSingle(medic, false);
             yield return new WaitForSeconds(.15f);
-            target.ReceiveFixedAreaDamage(160);
-            Map01ClassSkillTests.Inflict(target, Injury.Critical);
+            target.ReceiveDirectHealthDamage(115);
+            Assert.That(target.TryApplyInjury(Injury.Critical, Time.timeAsDouble), Is.True);
             double mp = actor.Energy;
             double hp = target.CurrentHealth;
             Press("Skill Q");
@@ -37,7 +37,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(actor.Energy, Is.EqualTo(mp - 60));
 
             Assert.That(member.Navigation.Agent.Warp(new Vector3(-1050, 0, -1198.95f)), Is.True);
-            Map01ClassSkillTests.Inflict(target, Injury.AdvancedInfection);
+            Assert.That(target.TryApplyInjury(Injury.AdvancedInfection, Time.timeAsDouble), Is.True);
             mp = actor.Energy;
             Press("Skill W");
             Assert.That(input.SubmitAimedSkill(new SkillTarget(default, target)), Is.EqualTo(SkillResult.Moving));
@@ -166,7 +166,7 @@ namespace TaskForce.Rts.Tests
                 Is.EqualTo(SkillResult.Moving));
             Assert.That(actor.Energy, Is.EqualTo(mp));
             command.Issue(Order.Stop);
-            target.Damage(10000);
+            target.ReceiveDirectHealthDamage(target.CurrentHealth);
             target.transform.position += Vector3.up * 25;
             Assert.That(command.UseSkill(medic, ClassSkills.Resurrection, new SkillTarget(default, target), false),
                 Is.EqualTo(SkillResult.NoBenefit));

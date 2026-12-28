@@ -115,6 +115,35 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void MedicRecoveryAndRevivalAssetsCanBeReferencedInOtherSlots()
+        {
+            const string recoveryId = "medic-infection-aid", revivalId = "medic-resurrection";
+            var recovery = Resources.Load<SkillDefinitionAsset>("Skills/MedicRecovery").Build();
+            var revival = Resources.Load<SkillDefinitionAsset>("Skills/MedicRevival").Build();
+            var registry = new SkillRegistry(Array.Empty<SkillDefinition>(), new[] { recovery, revival }, CreateRoles(
+                (1, new RoleSkillLoadoutsAsset.Binding
+                    { slot = GrowthSkill.W, definitionId = recoveryId, investment = GrowthSkill.W, requiredRank = 1 }),
+                (1, new RoleSkillLoadoutsAsset.Binding
+                    { slot = GrowthSkill.R, definitionId = revivalId, investment = GrowthSkill.R, requiredRank = 1 }),
+                (2, new RoleSkillLoadoutsAsset.Binding
+                    { slot = GrowthSkill.Q, definitionId = recoveryId, investment = GrowthSkill.W, requiredRank = 1 }),
+                (2, new RoleSkillLoadoutsAsset.Binding
+                    { slot = GrowthSkill.E, definitionId = revivalId, investment = GrowthSkill.R, requiredRank = 1 })));
+
+            Assert.That(registry.Resolve("medic", GrowthSkill.W, false), Is.SameAs(recovery));
+            Assert.That(registry.Resolve("scout", GrowthSkill.Q, false), Is.SameAs(recovery));
+            Assert.That(registry.Resolve("medic", GrowthSkill.R, false), Is.SameAs(revival));
+            Assert.That(registry.Resolve("scout", GrowthSkill.E, false), Is.SameAs(revival));
+            Assert.That(recovery.Apply, Is.Not.Null);
+            Assert.That(revival.TryCommit, Is.Not.Null);
+            Assert.That(recovery.RequiresContact && revival.RequiresContact, Is.True);
+            Assert.That(SkillCatalog.Assigned("medic", recoveryId), Is.SameAs(SkillCatalog.Resolve("medic", GrowthSkill.W, false)));
+            Assert.That(SkillCatalog.Assigned("medic", revivalId), Is.SameAs(SkillCatalog.Resolve("medic", GrowthSkill.R, false)));
+            Assert.That(SkillCatalog.Assigned("scout", recoveryId), Is.Null);
+            Assert.That(SkillCatalog.Assigned("scout", revivalId), Is.Null);
+        }
+
+        [Test]
         public void RejectsMissingAndDuplicateDefinitionsRolesAndSlots()
         {
             var definition = SkillCatalog.SelfAid;

@@ -112,10 +112,10 @@ namespace TaskForce.Rts
                     details = UiText.Get("SkillMedicAidTooltip", label,
                         Math.Round(rank.Healing * ClassSkills.HealingMultiplier(actor.ClassRole,
                             actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Training))), rank.Energy, rank.Cooldown);
-                else if (definition == ClassSkills.InfectionTreatment)
+                else if (definition.Id == ClassSkills.InfectionTreatmentId)
                     details = UiText.Get("SkillMedicRecoveryTooltip", label, rank.HealthRecovery, rank.Duration,
                         rank.Energy, rank.Cooldown);
-                else if (definition == ClassSkills.Resurrection)
+                else if (definition.Id == ClassSkills.ResurrectionId)
                     details = UiText.Get("SkillMedicReviveTooltip", label, rank.RevivalPercent, rank.Preparation,
                         rank.Energy, rank.Cooldown);
                 else if (definition == ClassSkills.Firepower || definition.Id is "rifle-stimulant" or "medic-stimulant")

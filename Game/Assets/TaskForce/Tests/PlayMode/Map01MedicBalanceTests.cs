@@ -23,9 +23,9 @@ namespace TaskForce.Rts.Tests
             var patient = units[1].GetComponent<Combatant>();
             Assert.That(ClassSkills.InfectionTreatment.TryGetRank(4, out var strong), Is.True);
             Assert.That(ClassSkills.InfectionTreatment.TryGetRank(1, out var weak), Is.True);
-            patient.ReceiveFixedAreaDamage(110);
-            Map01ClassSkillTests.Inflict(patient, Injury.AdvancedInfection);
             double now = Time.timeAsDouble;
+            patient.ReceiveDirectHealthDamage(65);
+            Assert.That(patient.TryApplyInjury(Injury.AdvancedInfection, now), Is.True);
             double hp = patient.CurrentHealth;
             Assert.That(caster.ApplyMedicRecovery(patient, strong, now), Is.True);
             Assert.That(patient.IsInfected, Is.False);
@@ -43,7 +43,7 @@ namespace TaskForce.Rts.Tests
             double expectedRate = patient.RecoveryRate(GrowthAttribute.Health);
             patient.Recover(1);
             Assert.That(patient.CurrentHealth, Is.EqualTo(hp + expectedRate).Within(.001));
-            Map01ClassSkillTests.Inflict(patient, Injury.AdvancedInfection);
+            Assert.That(patient.TryApplyInjury(Injury.AdvancedInfection, now), Is.True);
             hp = patient.CurrentHealth;
             patient.Recover(1);
             Assert.That(patient.CurrentHealth, Is.EqualTo(hp));
@@ -77,11 +77,11 @@ namespace TaskForce.Rts.Tests
             Assert.That(medic.Navigation.Agent.Warp(casterPoint), Is.True);
             Assert.That(fallen.Navigation.Agent.Warp(corpsePoint), Is.True);
             command.GetComponent<UnitSelection>().SelectSingle(medic, false);
-            healer.ReceiveFixedAreaDamage(60);
-            Map01ClassSkillTests.Inflict(healer, Injury.Infection);
+            healer.ReceiveDirectHealthDamage(15);
+            Assert.That(healer.TryApplyInjury(Injury.Infection, Time.timeAsDouble), Is.True);
             Assert.That(command.UseSkill(medic, ClassSkills.InfectionTreatment, default, false),
                 Is.EqualTo(SkillResult.Applied));
-            corpse.Damage(10000);
+            corpse.ReceiveDirectHealthDamage(corpse.CurrentHealth);
             Assert.That(corpse.CanRevive, Is.True, corpse.transform.position.ToString("F4"));
             var request = new SkillTarget(default, corpse);
             Assert.That(command.UseSkill(medic, ClassSkills.Resurrection, request, false), Is.EqualTo(SkillResult.Moving));
@@ -101,9 +101,11 @@ namespace TaskForce.Rts.Tests
             Assert.That(active.CaptureCheckpoint(out var saved), Is.EqualTo(CheckpointStatus.Ok));
             Assert.That(saved.squad.members[0].deferred.Single().stage, Is.EqualTo(2));
             Assert.That(saved.squad.members[0].deferred[0].remaining, Is.InRange(0.01, 4));
+            Assert.That(saved.squad.members[0].deferred[0].skill, Is.EqualTo("medic-resurrection"));
+            Assert.That(saved.squad.members[0].skills.Single(row => row.id == "medic-infection-aid").remaining, Is.Positive);
             Assert.That(saved.squad.members[0].effects.Single().id, Is.EqualTo("medic-recovery-2"));
             string unitId = fallen.UnitId;
-            var itemId = fallen.Inventory.At(UnitInventory.PrimarySlot).InstanceId;
+            var itemId = fallen.Inventory.At(UnitInventory.ArmorSlot).InstanceId;
             var priorBalance = JsonUtility.FromJson<MapMatchCheckpoint>(JsonUtility.ToJson(saved));
             priorBalance.squad.members[0].balanceRevision = 1;
             priorBalance.squad.members[0].maximumEnergy -= 100;
@@ -124,6 +126,7 @@ namespace TaskForce.Rts.Tests
             double now = Time.timeAsDouble;
             double remaining = saved.squad.members[0].deferred[0].remaining;
             Assert.That(healer.MedicRecoveryAt(now).Remaining, Is.EqualTo(saved.squad.members[0].effects[0].remaining).Within(.001));
+            Assert.That(healer.MedicRecoveryAt(now).Rate, Is.EqualTo(2));
             Assert.That(healer.MaximumEnergy, Is.EqualTo(350));
             Assert.That(healer.Energy, Is.EqualTo(saved.squad.members[0].energy));
             Assert.That(corpse.IsSquadCorpse, Is.True);
@@ -136,7 +139,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(corpse.Energy, Is.Zero);
             Assert.That(corpse.Shield, Is.Zero);
             Assert.That(fallen.UnitId, Is.EqualTo(unitId));
-            Assert.That(fallen.Inventory.At(UnitInventory.PrimarySlot).InstanceId, Is.EqualTo(itemId));
+            Assert.That(fallen.Inventory.At(UnitInventory.ArmorSlot).InstanceId, Is.EqualTo(itemId));
             Assert.That(healer.Energy, Is.EqualTo(saved.squad.members[0].energy - 80));
             medic.SkillOrders.Advance(now + remaining + 1);
             Assert.That(healer.Energy, Is.EqualTo(saved.squad.members[0].energy - 80));

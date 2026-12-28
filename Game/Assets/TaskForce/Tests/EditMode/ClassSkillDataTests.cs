@@ -117,8 +117,8 @@ namespace TaskForce.Rts.Tests
                 Assert.That(ClassSkills.InfectionTreatment.TryRank(progress, out var infectionAid), Is.True);
                 Assert.That(ClassSkills.Resolve(ClassSkills.Medic, GrowthSkill.E).TryRank(progress, out var stimulant), Is.True);
                 Assert.That((firstAid.Healing, firstAid.Energy, firstAid.Cooldown), Is.EqualTo((150 + 50 * rank, 60 + 10 * rank, 20d)));
-                Assert.That((infectionAid.Healing, infectionAid.HealthRecovery, infectionAid.Duration, infectionAid.Energy, infectionAid.Cooldown),
-                    Is.EqualTo((0, 2 + rank, 60d + 10 * rank, 60 + 10 * rank, 25d)));
+                Assert.That((infectionAid.Range, infectionAid.Healing, infectionAid.HealthRecovery, infectionAid.Duration,
+                    infectionAid.Energy, infectionAid.Cooldown), Is.EqualTo((1f, 0, 2 + rank, 60d + 10 * rank, 60 + 10 * rank, 25d)));
                 Assert.That((stimulant.Duration, stimulant.Energy, stimulant.Cooldown), Is.EqualTo((7d, 30, 45d)));
                 Assert.That(ClassSkills.Resolve(ClassSkills.Rifleman, GrowthSkill.E).TryRank(progress, out var rifle), Is.True);
                 Assert.That((rifle.Duration, rifle.Energy, rifle.Cooldown), Is.EqualTo((7d, 80 + 10 * rank, 45d)));

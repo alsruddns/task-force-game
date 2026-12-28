@@ -1152,3 +1152,11 @@ QA 빌드의 제품 이름은 **Task Force Game QA**다. Windows에서 일반 �
 - 테스트 전용 레지스트리에서 정찰병 E가 같은 효과를 참조하면서 자체 E 투자 단계를 읽는지 네 단계 모두 확인했다. 실제 정찰병 배정은 기존 그대로다. HUD 설명은 스킬 ID로 찾고 기존과 같이 현재 랭크 데이터와 치료숙련 보정을 읽는다. 이후 지원 기능도 개별 필요에 따라 같은 구조를 사용할 수 있다.
 - Windows Unity 숨김 배치 검증. Edit Mode `MedicFirstAidAssetSharesItsEffectAndFourRanksAcrossTestBindings|RankDataKeepsTreatmentAndStimulantSeparate|SelfAidOnlyOccupiesTheTrainingSlotForApprovedRoles` 3/3, Play Mode `Map01AutoMedicineTests|FirstAidKeepsItsStableIdAndRechargeAfterContinue` 5/5. 자동 치료의 우선순위 및 수동·예약 명령 보호, 0.99m와 1.1m 접촉 경계, Map01 저장 후 종료와 이어하기에서 두 응급처치의 기존 ID·충전·남은 쿨다운·MP 복원을 확인했다. 로그 및 XML은 `Game/Logs/TFCORE19B-{EditMode,PlayMode}.{log,xml}`.
 - 저장 형식 버전은 기존과 같다. 격리 슬롯으로 검증했다. 실제 사용자 저장 파일, 수동 플레이 및 별도 Windows 플레이어 빌드는 검증 범위에 포함하지 않았다.
+
+
+## TF-CORE-19C 의무장교 게임 감염치료·소생 정의 분리
+
+- `MedicRecovery.asset`과 `MedicRevival.asset`이 W와 R의 효과 유형과 단계별 수치를 정의한다. 기존 ID `medic-infection-aid`와 `medic-resurrection`, 의무장교 슬롯과 투자 조건, 동일 층 1m 접촉 규칙을 유지했다. W는 감염 해제와 초당 HP 2/3/4/5 재생(60/70/80/90초, MP 60/70/80/90, 쿨다운 25초). R은 4/3/2/1.5초 시전(HP 25/40/55/70%, MP 80/90/100/110, 쿨다운 180/160/120/90초). 기존 게임 효과 실행과 HUD의 랭크 값, 수동·자동 명령 정책을 재사용한다.
+- 테스트 전용 레지스트리의 정찰병 Q/E가 같은 W/R 정의를 참조한다. 실제 정찰병 배정은 유지했다. B/Q 등 다른 스킬은 이전 정의를 그대로 사용한다.
+- Windows Unity 숨김 배치에서 Edit Mode `MedicRecoveryAndRevivalAssetsCanBeReferencedInOtherSlots|RevivalUsesOneWorldMeterAndTheApprovedUltimateRanks|RankDataKeepsTreatmentAndStimulantSeparate` 3/3, Play Mode `Map01MedicBalanceTests|OneMeterContactAndShiftApproachRespectCancellationAndCosts|SeparateFloorsAndUnnavigableCorpseNeverTriggerRemoteSkills|Map01AutoMedicineTests` 7/7. 재감염·강한 재생 우선, 1m·별도 층과 취소, 자동 지원보다 수동 명령 우선, 기존 게임 저장 ID와 W 타이머·R 진행 복원을 확인했다. Map01 체크포인트를 직렬화하고 새 씬에서 복원했을 때 R은 완료 전 MP를 소모하지 않았고, 완료 후 소생과 MP 차감이 한 번만 일어났다.
+- 로그 및 XML `Game/Logs/TFCORE19C-{EditMode,PlayMode}.{log,xml}`. 테스트의 기존 재귀 인벤토리 JSON 복제에서 Unity 직렬화 깊이 경고가 기록됐으나 해당 복원과 재개 검증은 통과했다. 사용자 세이브·수동 입력 및 별도 Windows 플레이어 빌드는 검증 범위에 포함하지 않았다.

@@ -6,7 +6,7 @@ namespace TaskForce.Rts
     [CreateAssetMenu(menuName = "Task Force/Skills/Definition")]
     public sealed class SkillDefinitionAsset : ScriptableObject
     {
-        private enum Effect { Unspecified, SelfAid, Marksmanship, GroupFirstAid, MedicFirstAid }
+        private enum Effect { Unspecified, SelfAid, Marksmanship, GroupFirstAid, MedicFirstAid, MedicRecovery, MedicRevival }
 
         [Serializable]
         internal struct Rank
@@ -14,13 +14,15 @@ namespace TaskForce.Rts
             public int energy;
             public float cooldown;
             public int charges;
-            public float preparation;
+            public float preparation, duration;
+            public int revivalPercent, healthRecovery;
             public int healing;
             public float range, areaRadius;
             public int accuracyPoints, criticalChancePoints, criticalDamagePoints;
 
             internal SkillRankData ToRuntime() =>
-                new(energy, cooldown, charges: charges, range: range, preparation: preparation, healing: healing, areaRadius: areaRadius,
+                new(energy, cooldown, charges: charges, range: range, preparation: preparation, duration: duration,
+                    healing: healing, revivalPercent: revivalPercent, areaRadius: areaRadius, healthRecovery: healthRecovery,
                     accuracyBonus: accuracyPoints / 100d, criticalChanceBonus: criticalChancePoints / 100d,
                     criticalDamageBonus: criticalDamagePoints / 100d);
         }
@@ -55,6 +57,14 @@ namespace TaskForce.Rts
                     SkillTargetKind.Support, data,
                     (actor, target, rank) => actor.ApplySkillTreatment(target.Ally ?? actor, InjuryTreatment.MedicAid, rank.Healing),
                     (actor, target, _) => (target.Ally ?? actor).NeedsSkillTreatment(InjuryTreatment.MedicAid), labelKey: labelKey, icon: icon),
+                Effect.MedicRecovery => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
+                    SkillTargetKind.Support, data,
+                    (actor, target, rank) => actor.ApplyMedicRecovery(target.Ally ?? actor, rank, Time.timeAsDouble),
+                    (actor, target, rank) => (target.Ally ?? actor).CanReceiveMedicRecovery(rank, Time.timeAsDouble),
+                    labelKey: labelKey, icon: icon),
+                Effect.MedicRevival => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
+                    SkillTargetKind.Corpse, data, null, (_, target, _) => target.Ally.CanRevive, labelKey: labelKey,
+                    tryCommit: (actor, target, rank) => target.Ally.Revive(rank.RevivalPercent, actor), icon: icon),
                 _ => throw new InvalidOperationException($"Skill asset '{name}' has no supported effect.")
             };
         }
