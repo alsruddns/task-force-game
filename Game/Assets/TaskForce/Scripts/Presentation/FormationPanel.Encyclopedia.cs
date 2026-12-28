@@ -210,7 +210,7 @@ namespace TaskForce.Rts
                 if (item.Kind == ItemKind.Armor)
                     detail += "\n\n" + UiText.Get("EncyclopediaArmorStats", item.Armor.Defense, item.Armor.Shield);
                 else if (item.Kind == ItemKind.Treatment)
-                    detail += "\n\n" + UiText.Get("EncyclopediaTreatment", supplies.treatment.healthRestored);
+                    detail += "\n\n" + UiText.Get("EncyclopediaTreatment", item.TreatmentHealing);
                 else if (item.Effect == ItemEffect.Campfire)
                     detail += "\n\n" + UiText.Get("CampfireGuide", EquipmentContent.CampfireRadius,
                         EquipmentContent.CampfireLifetime, EquipmentContent.CampfireRecovery);

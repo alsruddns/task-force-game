@@ -1160,3 +1160,11 @@ QA 빌드의 제품 이름은 **Task Force Game QA**다. Windows에서 일반 �
 - 테스트 전용 레지스트리의 정찰병 Q/E가 같은 W/R 정의를 참조한다. 실제 정찰병 배정은 유지했다. B/Q 등 다른 스킬은 이전 정의를 그대로 사용한다.
 - Windows Unity 숨김 배치에서 Edit Mode `MedicRecoveryAndRevivalAssetsCanBeReferencedInOtherSlots|RevivalUsesOneWorldMeterAndTheApprovedUltimateRanks|RankDataKeepsTreatmentAndStimulantSeparate` 3/3, Play Mode `Map01MedicBalanceTests|OneMeterContactAndShiftApproachRespectCancellationAndCosts|SeparateFloorsAndUnnavigableCorpseNeverTriggerRemoteSkills|Map01AutoMedicineTests` 7/7. 재감염·강한 재생 우선, 1m·별도 층과 취소, 자동 지원보다 수동 명령 우선, 기존 게임 저장 ID와 W 타이머·R 진행 복원을 확인했다. Map01 체크포인트를 직렬화하고 새 씬에서 복원했을 때 R은 완료 전 MP를 소모하지 않았고, 완료 후 소생과 MP 차감이 한 번만 일어났다.
 - 로그 및 XML `Game/Logs/TFCORE19C-{EditMode,PlayMode}.{log,xml}`. 테스트의 기존 재귀 인벤토리 JSON 복제에서 Unity 직렬화 깊이 경고가 기록됐으나 해당 복원과 재개 검증은 통과했다. 사용자 세이브·수동 입력 및 별도 Windows 플레이어 빌드는 검증 범위에 포함하지 않았다.
+
+
+## TF-CORE-19D 치료제 도감과 아이템 정의 연결
+
+- 치료제 도감은 씬 보급 설정의 값을 직접 읽던 대신 인벤토리와 사용 효과가 공유하는 아이템 정의에서 회복량을 읽는다. 한·영 설명에 기존 게임 효과인 중상을 제외한 비감염 부상 해제를 표시한다. Map01 치료제 HP 최대 150 회복, 기존 아이템 ID와 8칸 인벤토리, 생성 및 저장 형식은 유지했다.
+- Edit Mode `SeparateSupplyAssetReusesTreatmentDefinitionAndRestoresById` 1/1. 독립된 테스트용 설정 자산에서 만든 치료제가 같은 정의 변환과 인벤토리 복원 경로를 재사용하고, 설정 변경 전 만든 정의의 회복량과 복원된 아이템 ID가 보존되는 것을 확인했다.
+- Play Mode `TreatmentGuideMatchesTheItemAfterSavingAndContinuing|MapPickupHotkeyAndCancellationUseTheSameSlot` 2/2. Map01에서 치료제를 획득하고 도감 설명을 확인한 다음 격리 슬롯에 저장 후 종료했다. 이어하기로 같은 아이템을 사용했을 때 설명과 동일한 HP 회복, 경상 해제, 감염 유지 및 한 개 소모를 확인했다. 단축키 입력 포커스와 취소 시 아이템 보존도 확인했다.
+- Unity Windows 숨김 배치 로그 및 XML은 `Game/Logs/TFCORE19D-{EditMode,PlayMode}.{log,xml}`. 별도 Windows 플레이어 빌드 및 실제 창 조작은 수행하지 않았다.

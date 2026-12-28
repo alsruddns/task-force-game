@@ -419,6 +419,64 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator TreatmentGuideMatchesTheItemAfterSavingAndContinuing()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = "Treatment guide checkpoint";
+            Click("Add Rifleman (3 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            yield return null;
+            yield return null;
+            Assert.That(Map01Probe.AcquireEncyclopediaTreatment(command), Is.True);
+            var item = command.SquadMembers.Single().Inventory.At(0);
+            Assert.That(item.Definition.Id, Is.EqualTo(command.TreatmentId));
+            Assert.That(item.Definition.TreatmentHealing, Is.EqualTo(150));
+            Click("Pause Match");
+            Click("Open Encyclopedia");
+            Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaTreatment", item.Definition.TreatmentHealing)), Is.True);
+            Assert.That(command.GetComponent<RtsInputController>().HandleEscape(), Is.True);
+            Click("Save and End Match Session");
+            Click("Confirm Match Save");
+            yield return null;
+            yield return null;
+
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            yield return null;
+            Click("Match Save Browser");
+            Click("Continue Slot 0");
+            yield return null;
+            var unit = command.SquadMembers.Single();
+            var restored = unit.Inventory.At(0);
+            Assert.That(restored.InstanceId, Is.EqualTo(item.InstanceId));
+            Assert.That(restored.Definition.Id, Is.EqualTo(item.Definition.Id));
+            Assert.That(restored.Definition.TreatmentHealing, Is.EqualTo(150));
+            var actor = unit.GetComponent<Combatant>();
+            actor.ReceiveDirectHealthDamage(170);
+            double now = Time.timeAsDouble;
+            Assert.That(actor.TryApplyInjury(Injury.Minor, now), Is.True);
+            Assert.That(actor.TryApplyInjury(Injury.Infection, now), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            yield return null;
+            double health = actor.CurrentHealth;
+            Click("Use Treatment Button");
+            Assert.That(unit.Inventory.IsUsing, Is.True);
+            unit.Inventory.AdvanceUse(actor, Time.timeAsDouble + 1.01);
+            Assert.That(actor.CurrentHealth, Is.EqualTo(health + restored.Definition.TreatmentHealing).Within(.001));
+            Assert.That(actor.HasInjury(Injury.Minor), Is.False);
+            Assert.That(actor.IsInfected, Is.True);
+            Assert.That(unit.Inventory.Quantity(0), Is.Zero);
+        }
+
+        [UnityTest]
         public IEnumerator CorruptRecoveryOffersBackupAndDeletingConfirmedSlotKeepsOtherSlots()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

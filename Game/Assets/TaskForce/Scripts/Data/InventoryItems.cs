@@ -32,7 +32,7 @@ namespace TaskForce.Rts
         };
         private readonly string[] roles;
         private readonly GeneralItemDefinition supply;
-        private readonly int restore;
+        internal int TreatmentHealing => (supply as TreatmentDefinition)?.healthRestored ?? 0;
 
         private ItemDefinition(string id, string labelKey, ItemKind kind, int level = 1, int stack = 1,
             PrimaryClass category = PrimaryClass.None, string[] roles = null,
@@ -54,13 +54,12 @@ namespace TaskForce.Rts
             Magnitude = magnitude;
             Duration = duration;
             this.supply = supply;
-            restore = (supply as TreatmentDefinition)?.healthRestored ?? 0;
         }
 
         internal bool Compatible(string role) => roles.Length == 0 || Array.IndexOf(roles, role) >= 0;
         internal bool IsSupply => Kind is ItemKind.Treatment or ItemKind.InfectionCure or ItemKind.Other;
         internal bool SameDefinition(ItemDefinition other) => ReferenceEquals(this, other) ||
-            IsSupply && other.IsSupply && Id == other.Id && Kind == other.Kind && restore == other.restore;
+            IsSupply && other.IsSupply && Id == other.Id && Kind == other.Kind && TreatmentHealing == other.TreatmentHealing;
         internal SupplyActionResult CanUse(Combatant actor) => supply?.UnavailableFor(actor) ?? SupplyActionResult.NoTreatment;
         internal SupplyActionResult Use(Combatant actor) => supply?.ApplyTo(actor) ?? SupplyActionResult.NoTreatment;
 
