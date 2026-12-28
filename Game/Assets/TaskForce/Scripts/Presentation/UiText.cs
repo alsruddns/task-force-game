@@ -670,6 +670,8 @@ namespace TaskForce.Rts
             ["GrowthCooldown"] = ("−{0:P0} cooldown", "재사용 대기시간 −{0:P0}"),
             ["GrowthSelection"] = ("Select one living unit to invest.", "투자할 생존 대원 한 명을 선택하세요."),
             ["Selected"] = ("Selected {0} / {1}", "선택 {0} / {1}"),
+            ["SelectionFloor"] = ("{0}/{1} · Floor {2}", "{0}/{1} · {2}층"),
+            ["SelectionMixedFloors"] = ("{0}/{1} · Mixed floors", "{0}/{1} · 여러 층"),
             ["Details"] = ("Details", "상세"),
             ["HideDetails"] = ("Hide details", "상세 닫기"),
             ["CoreHealthSupply"] = ("HP {0}/{1}  MP {2}/{3}  Med {4}/{5}", "체력 {0}/{1}  MP {2}/{3}  치료 {4}/{5}"),

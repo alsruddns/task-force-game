@@ -73,6 +73,8 @@ namespace TaskForce.Rts.Tests
             yield return null;
             encounter = command.ActiveEncounter;
             Assert.That(encounter.Evacuation.Snapshot.siteId, Is.EqualTo(site));
+            command.GetComponent<UnitSelection>().SelectSingle(command.SquadMembers[0], false);
+            Assert.That(GameObject.Find("Selected").GetComponent<Text>().text, Is.EqualTo(UiText.Get("SelectionFloor", 1, 1, 1)));
             Assert.That(encounter.SurvivalWaves.Notice?.Wave, Is.EqualTo(1));
             Assert.That(GameObject.Find("Wave Radio Message"), Is.Not.Null);
             Assert.That(GameObject.Find("Rescue ship marker"), Is.Null);

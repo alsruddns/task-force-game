@@ -40,6 +40,9 @@ namespace TaskForce.Rts.Tests
                 selection.SetGroup(9);
                 hud.RefreshRosterStrip();
                 Assert.That(label.text, Is.EqualTo("0:8"));
+                var selected = GameObject.Find("Selected").GetComponent<Text>();
+                Assert.That(selected.text, Is.EqualTo("8/8 · Floor 1"));
+                AssertSingleLine(selected, selected.text);
 
                 GameObject.Find("Toggle squad roster").GetComponent<Button>().onClick.Invoke();
                 Assert.That(card.activeInHierarchy, Is.False);
@@ -60,6 +63,7 @@ namespace TaskForce.Rts.Tests
                 hud.RefreshRosterStrip();
                 Assert.That(state.text, Is.EqualTo(UiText.Get("RosterExtracted")));
                 if (UiText.IsKorean) Assert.That(state.text, Is.Not.EqualTo(UiText.English("RosterExtracted")));
+                Assert.That(selected.text, Is.EqualTo(UiText.Get("SelectionFloor", 1, 8, 1)));
                 AssertSingleLine(state, UiText.Get("RadioOperator"));
 
                 member.HasExtracted = false;

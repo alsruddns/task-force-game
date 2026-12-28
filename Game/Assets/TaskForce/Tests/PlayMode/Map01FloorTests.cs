@@ -44,6 +44,7 @@ namespace TaskForce.Rts.Tests
                 pathLength += Vector3.Distance(setup.corners[i - 1], setup.corners[i]);
             Assert.That(pathLength, Is.GreaterThan(75), "A complete path must go around via the connectors.");
 
+            AssertSelectionFloor(UiText.Get("SelectionFloor", 1, 4, 1));
             yield return MoveTo(Anchor + Vector3.up * 5, 2);
             yield return MoveTo(Anchor + Vector3.up * 10, 3);
             Assert.That(floors.DisplayedFloor, Is.EqualTo(3));
@@ -56,6 +57,27 @@ namespace TaskForce.Rts.Tests
             Assert.That(floors.Pick(throughRoof, 25, mask, out var lowPick), Is.True);
             Assert.That(lowPick.point.y, Is.EqualTo(0f).Within(.01f));
             Assert.That(floors.FloorAt(unit.transform.position), Is.EqualTo(3), "Presentation does not move the unit.");
+            AssertSelectionFloor(UiText.Get("SelectionFloor", 1, 4, 3));
+
+            var other = selection.Units[1];
+            other.gameObject.SetActive(true);
+            Assert.That(floors.FloorAt(other.transform.position), Is.EqualTo(1));
+            selection.SelectSingle(other, true);
+            AssertSelectionFloor(UiText.Get("SelectionMixedFloors", 2, 4));
+            string language = UiText.PreferredLanguage;
+            try
+            {
+                UiText.SetLanguage(UiText.EnglishCode, persist: false);
+                AssertSelectionFloor("2/4 · Mixed floors");
+                if (UiText.KoreanAvailable)
+                {
+                    UiText.SetLanguage(UiText.KoreanCode, persist: false);
+                    AssertSelectionFloor("2/4 · 여러 층");
+                }
+            }
+            finally { UiText.SetLanguage(language, persist: false); }
+            other.gameObject.SetActive(false);
+            AssertSelectionFloor(UiText.Get("SelectionFloor", 1, 4, 3));
             Assert.That(command.MoveSelected(Anchor + Vector3.up * 18).Status, Is.EqualTo(MoveCommandStatus.InvalidDestination));
             yield return MoveTo(Anchor, 1);
         }
@@ -107,6 +129,16 @@ namespace TaskForce.Rts.Tests
             Assert.That(GameObject.Find("Placement Test Button"), Is.Not.Null);
         }
 
+        private static void AssertSelectionFloor(string expected)
+        {
+            var label = GameObject.Find("Selected").GetComponent<Text>();
+            Assert.That(label.text, Is.EqualTo(expected));
+            var generator = new TextGenerator();
+            Assert.That(generator.Populate(label.text, label.GetGenerationSettings(label.rectTransform.rect.size)), Is.True);
+            Assert.That(generator.lineCount, Is.EqualTo(1));
+            Assert.That(generator.characterCountVisible, Is.GreaterThanOrEqualTo(label.text.Length));
+        }
+
         private IEnumerator MoveTo(Vector3 target, int floor)
         {
             Assert.That(command.MoveSelected(target).Status, Is.EqualTo(MoveCommandStatus.Success), $"path to floor {floor}");
@@ -116,6 +148,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(Vector3.Distance(unit.transform.position, target), Is.LessThanOrEqualTo(.65f));
             yield return null;
             Assert.That(floors.FloorAt(unit.transform.position), Is.EqualTo(floor));
+            yield return new WaitForSecondsRealtime(.12f);
+            AssertSelectionFloor(UiText.Get("SelectionFloor", 1, 4, floor));
         }
     }
 }

@@ -45,6 +45,8 @@ namespace TaskForce.Rts
         private Text testFlareText;
         private MapFloorRules floorRules;
         private Text floorLabel;
+        private float nextSelectionFloorRefresh;
+        private (int Count, int Total, int Floor, bool Korean)? displayedSelection;
         private Text markerLabel;
         private (int Floor, bool Automatic, bool Placing) displayedMapControls;
         private Button waveButton;
@@ -413,11 +415,39 @@ namespace TaskForce.Rts
         private void RefreshSelection()
         {
             int count = selection.Selected.Count;
-            selectedText.text = UiText.Get("Selected", count, selection.Units.Count);
+            RefreshSelectionLabel();
             Inspect(count == 1 ? selection.Selected[0] : null);
             BindSupplies(inspectedUnit);
             if (inspectedUnit == null) detailsOpen = false;
             RefreshDetails();
+        }
+
+        private void RefreshSelectionLabel()
+        {
+            nextSelectionFloorRefresh = Time.unscaledTime + .1f;
+            var units = selection.Selected;
+            var floors = floorRules ?? command.ActiveEncounter?.PlacementFloors;
+            int floor = 0;
+            if (floors != null && units.Count > 0)
+            {
+                floor = floors.FloorAt(units[0].transform.position);
+                for (int index = 1; index < units.Count; index++)
+                {
+                    if (floors.FloorAt(units[index].transform.position) == floor) continue;
+                    floor = -1;
+                    break;
+                }
+            }
+
+            var state = (Count: units.Count, Total: selection.Units.Count, Floor: floor, Korean: UiText.IsKorean);
+            if (displayedSelection == state) return;
+            displayedSelection = state;
+            selectedText.text = floor switch
+            {
+                -1 => UiText.Get("SelectionMixedFloors", state.Count, state.Total),
+                0 => UiText.Get("Selected", state.Count, state.Total),
+                _ => UiText.Get("SelectionFloor", state.Count, state.Total, floor)
+            };
         }
 
         private void ToggleDetails()
@@ -674,6 +704,7 @@ namespace TaskForce.Rts
             RefreshSkills();
             RefreshInstallationPanel();
             RefreshRosterStrip();
+            if (Time.unscaledTime >= nextSelectionFloorRefresh) RefreshSelectionLabel();
             if (floorRules != null)
             {
                 var mapControls = (Floor: floorRules.DisplayedFloor, Automatic: floorRules.AutomaticDisplay, Placing: input.PlacingMarker);
