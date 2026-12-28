@@ -26,7 +26,7 @@ namespace TaskForce.Rts.Tests
 
             Assert.That(actor.Defense, Is.EqualTo(45));
             Assert.That(actor.Shield, Is.EqualTo(40));
-            encounter.InfectionSettings.hitChance = .025f;
+            var lowChance = new InjuryProfile { overrideChance = true, chance = .025f };
             selection.SelectSingle(unit, false);
             unit.Progression.AwardExperience(700);
             Assert.That(command.InvestAttribute(unit, GrowthAttribute.Accuracy, 0), Is.EqualTo(InvestmentResult.Applied));
@@ -49,11 +49,11 @@ namespace TaskForce.Rts.Tests
             Assert.That(throughShield.Amount, Is.EqualTo(45));
             Assert.That(throughShield.HealthLoss, Is.Zero);
             Assert.That(actor.IsInfected, Is.False);
-            actor.ReceiveAttack(incoming, 1, 0, 0, 1, 0, true);
+            actor.ReceiveAttack(incoming, 1, 0, 0, 1, 0, true, injuryProfile: lowChance);
             Assert.That(actor.CurrentHealth, Is.EqualTo(255));
             Assert.That(actor.IsInfected, Is.False);
-            encounter.InfectionSettings.hitChance = 1;
-            actor.ReceiveAttack(incoming, 1, 0, 0, 1, 0, true);
+            actor.ReceiveAttack(incoming, 1, 0, 0, 1, 0, true,
+                injuryProfile: new InjuryProfile { overrideChance = true, chance = 1 });
             Assert.That(actor.IsInfected, Is.True);
 
             double previousHp = other.CurrentHealth;

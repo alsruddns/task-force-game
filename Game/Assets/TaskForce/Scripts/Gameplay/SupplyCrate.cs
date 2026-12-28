@@ -5,7 +5,7 @@ namespace TaskForce.Rts
     internal enum SupplyActionResult
     {
         SelectOneLivingMember, NoCrateInRange, EmptyCrate, InventoryFull, Collected,
-        NoTreatment, HealingUnavailable, Healed, InfectionCured, NotInfected
+        NoTreatment, HealingUnavailable, Healed, InfectionCured, NotInfected, Treating, ActionBlocked
     }
 
     internal sealed class SupplyCrate

@@ -121,8 +121,16 @@ namespace TaskForce.Rts
         internal string InfectionCureId => settings.supplies?.infectionCure?.id;
 
         internal SupplyActionResult TakeNearbySupply() =>
-            TryGetSingleLivingMember(out var unit, out _)
-                ? ActiveEncounter.TakeNearbySupply(unit) : SupplyActionResult.SelectOneLivingMember;
+            TryGetSingleLivingMember(out var unit, out _) ? ActiveEncounter.TakeNearbySupply(unit)
+                : SupplyActionResult.SelectOneLivingMember;
+
+        internal bool CancelSelectedTreatment()
+        {
+            bool cancelled = false;
+            foreach (var unit in selection.Selected)
+                cancelled |= unit.Inventory?.CancelUse() == true;
+            return cancelled;
+        }
 
         internal SupplyActionResult UseTreatment() => UseSupply(TreatmentId);
         internal SupplyActionResult UseInfectionCure() => UseSupply(InfectionCureId);
@@ -215,6 +223,7 @@ namespace TaskForce.Rts
             // Plan every route before applying a valid group order.
             foreach (SquadUnit unit in units)
             {
+                if (unit != null && unit.Navigation.ActionBlocked) continue;
                 if (unit == null || !TryPlanUnit(unit.Navigation, config))
                 {
                     plans.Clear();
@@ -222,6 +231,7 @@ namespace TaskForce.Rts
                 }
             }
 
+            if (plans.Count == 0) return Publish(MoveCommandStatus.NoCompletePath, 0, count);
             int moved = 0;
             foreach (PlannedMove plan in plans)
             {

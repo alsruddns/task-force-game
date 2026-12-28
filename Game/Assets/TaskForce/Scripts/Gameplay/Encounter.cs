@@ -106,6 +106,12 @@ namespace TaskForce.Rts
                 GUI.DrawTexture(bar, Texture2D.whiteTexture);
                 if (actor.IsMiniBoss)
                     GUI.Label(new Rect(p.x - 27, Screen.height - p.y - 23, 78, 22), "Mini-boss");
+                if (actor.ActionBlocked)
+                {
+                    GUI.color = new Color(1f, .68f, .37f);
+                    UiText.DrawMarker(new Rect(p.x - 40, Screen.height - p.y - 23, 144, 22),
+                        "InjuryTimer", UiText.Get("InjuryCritical"), System.Math.Ceiling(actor.InjuryRemaining(Injury.Critical)));
+                }
             }
             GUI.color = previous;
             if (squadVision != null) FlareMarkers.Draw(view, FlareVision, Time.timeAsDouble);
@@ -195,6 +201,8 @@ namespace TaskForce.Rts
 
         internal SupplyActionResult TakeNearbySupply(SquadUnit unit)
         {
+            if (unit.TryGetComponent<Combatant>(out var actor) && actor.ActionBlocked)
+                return SupplyActionResult.ActionBlocked;
             Vector3 origin = unit.transform.position;
             SupplyCrate nearest = null;
             bool emptyNearby = false;

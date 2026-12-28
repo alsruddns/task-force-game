@@ -17,16 +17,38 @@ namespace TaskForce.Rts
         private static bool GrowthSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore01B") >= 0;
         private static bool PresetSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore01C") >= 0;
         private static bool DamageSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore02A") >= 0;
-        internal static bool Requested => DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
+        private static bool InjurySmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore02B") >= 0;
+        internal static bool Requested => InjurySmokeRequested || DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
             if ((!Requested && !PresetSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            StartCoroutine(DamageSmokeRequested ? VerifyDamagePlayer() :
+            StartCoroutine(InjurySmokeRequested ? VerifyInjuryPlayer() : DamageSmokeRequested ? VerifyDamagePlayer() :
                 PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifyInjuryPlayer()
+        {
+            var command = GetComponent<UnitCommand>();
+            var selection = GetComponent<UnitSelection>();
+            while (!command.AcceptsWorldInput) yield return null;
+            var unit = selection.Units[0];
+            var actor = unit.GetComponent<Combatant>();
+            selection.SelectSingle(unit, false);
+            actor.ReceiveFixedAreaDamage(40);
+            actor.ReceiveAttack(new AttackProfile(1, 1), 1, 0, 0, 1, 0, true, injuryDraw: .68);
+            bool injured = actor.HasInjury(Injury.LegFracture) && !actor.CanSprintOrJump;
+            float injuredSpeed = unit.Navigation.Agent.speed;
+            var item = new TreatmentDefinition { id = command.TreatmentId, healthRestored = 150 };
+            bool started = injured && unit.Inventory.TryStore(item) && command.UseTreatment() == SupplyActionResult.Treating;
+            yield return new WaitForSeconds(1.1f);
+            bool ok = started && !actor.HasInjury(Injury.LegFracture) && unit.Inventory.Count(item.id) == 0 &&
+                Mathf.Approximately(injuredSpeed, 27) && Mathf.Approximately(unit.Navigation.Agent.speed, 30);
+            Debug.Log($"TFCORE02B: injured speed={injuredSpeed}; treated speed={unit.Navigation.Agent.speed}; pass={ok}.");
+            Application.Quit(ok ? 0 : 2);
         }
 
         private IEnumerator VerifyDamagePlayer()

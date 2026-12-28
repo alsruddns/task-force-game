@@ -12,6 +12,9 @@ namespace TaskForce.Rts
         private RtsPrototypeSettings.MovementConfiguration config;
         private float sprintRemaining;
         private float walkSpeed;
+        private Combatant combatant;
+        internal void BindCombatant(Combatant actor) => combatant = actor;
+        internal bool ActionBlocked => combatant != null && combatant.ActionBlocked;
 
         internal void SetWalkSpeed(float metersPerSecond)
         {
@@ -84,7 +87,7 @@ namespace TaskForce.Rts
 
         public bool TryApply(Vector3 target, NavMeshPath path)
         {
-            if (!IsReady || path.status != NavMeshPathStatus.PathComplete || !agent.SetPath(path))
+            if (ActionBlocked || !IsReady || path.status != NavMeshPathStatus.PathComplete || !agent.SetPath(path))
                 return false;
 
             agent.isStopped = false;
@@ -113,7 +116,8 @@ namespace TaskForce.Rts
             agent.speed = runningPath ? walkSpeed * config.sprintSpeedMultiplier : walkSpeed;
             if (IsSprinting)
             {
-                sprintRemaining = Mathf.Max(0f, sprintRemaining - config.sprintDrainPerSecond * Time.deltaTime);
+                sprintRemaining = Mathf.Max(0f, sprintRemaining -
+                    config.sprintDrainPerSecond * (combatant != null ? combatant.SprintCost : 1) * Time.deltaTime);
                 if (sprintRemaining == 0f) CancelSprint();
             }
             else

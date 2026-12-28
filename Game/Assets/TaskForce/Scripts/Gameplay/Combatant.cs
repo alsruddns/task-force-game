@@ -40,7 +40,7 @@ namespace TaskForce.Rts
             {
                 var attack = stats.Attack;
                 return !roleStats.HasValue ? attack : new AttackProfile(attack.Minimum, attack.Maximum,
-                    GrowthInvestment.AccuracyAt(AttributeRank(GrowthAttribute.Accuracy)),
+                    GrowthInvestment.AccuracyAt(AttributeRank(GrowthAttribute.Accuracy)) - AccuracyPenalty,
                     GrowthInvestment.CriticalChanceAt(AttributeRank(GrowthAttribute.CriticalChance)),
                     GrowthInvestment.CriticalDamageAt(AttributeRank(GrowthAttribute.CriticalDamage)));
             }
@@ -48,8 +48,17 @@ namespace TaskForce.Rts
 
         internal float StatusReduction => AttributeRank(GrowthAttribute.Defense) * GrowthInvestment.StatusReductionPerRank;
 
-        internal float WalkSpeed => roleStats.GetValueOrDefault().WalkSpeed +
-            AttributeRank(GrowthAttribute.Mobility) * GrowthInvestment.MovementStatPerRank * Map01Layout.MetersPerSecondPerStat;
+        internal float WalkSpeed => (roleStats.GetValueOrDefault().WalkSpeed +
+            AttributeRank(GrowthAttribute.Mobility) * GrowthInvestment.MovementStatPerRank * Map01Layout.MetersPerSecondPerStat) *
+            (HasInjury(Injury.LegFracture) ? InjuryRules.LegSpeed : 1);
+        internal float SprintCost => HasInjury(Injury.Minor) ? InjuryRules.MinorSprintCost : 1;
+        internal bool ActionBlocked => HasInjury(Injury.Critical);
+        internal bool CanSprintOrJump => !ActionBlocked && !HasInjury(Injury.LegFracture);
+        internal bool CanUseSkill => Alive && !ActionBlocked;
+        internal float SightRange(float baseline) => HasInjury(Injury.Concussion) ? InjuryRules.ConcussionVisionMeters : baseline;
+        private float AccuracyPenalty => (HasInjury(Injury.ArmFracture) ? InjuryRules.ArmAccuracyPenalty : 0) +
+            (HasInjury(Injury.Concussion) ? InjuryRules.ConcussionAccuracyPenalty : 0);
+        internal float AttackInterval => stats.interval * (HasInjury(Injury.ArmFracture) ? InjuryRules.ArmInterval : 1);
 
         private bool CanInvest => Alive && progression != null &&
             encounter.WaveDemo?.Status.Phase != WavePhase.Cleared && !GetComponent<SquadUnit>().HasExtracted;
@@ -102,14 +111,22 @@ namespace TaskForce.Rts
         public bool Alive => Health > 0 && isActiveAndEnabled;
         public int Requests { get; private set; }
         public bool IsProne { get; private set; }
-        public float AttackRange => encounter.Config.riflemanRange.Resolve(hasRiflemanRange, IsProne, stats.range);
+        private const float PrototypeAttackMetersPerUnit = 10;
+        public float AttackRange => Mathf.Max(0, encounter.Config.riflemanRange.Resolve(hasRiflemanRange, IsProne, stats.range) -
+            (HasInjury(Injury.ArmFracture) ? InjuryRules.ArmRangePenaltyMeters / PrototypeAttackMetersPerUnit : 0));
         private bool hasRiflemanRange;
 
         internal event System.Action HealthChanged;
         internal event System.Action InfectionChanged;
         private InfectionState infection;
         private bool wasInfected;
-        internal bool IsInfected => Alive && infection.ActiveAt(Time.timeAsDouble);
+        private InjuryState injuries;
+        private SquadUnit squadMember;
+        internal bool UsesInjuries => injuries != null;
+        internal bool HasInjury(Injury injury) => injuries?.Has(injury) == true;
+        internal double InjuryRemaining(Injury injury) => injuries?.Remaining(injury, Time.timeAsDouble) ?? 0;
+        internal bool IsInfected => Alive && (UsesInjuries
+            ? (HasInjury(Injury.Infection) || HasInjury(Injury.AdvancedInfection)) : infection.ActiveAt(Time.timeAsDouble));
         internal event System.Action<Combatant, int> Defeated;
         private readonly DefeatReward reward = new();
 
@@ -128,9 +145,11 @@ namespace TaskForce.Rts
             navigation = movement;
             agent = GetComponent<NavMeshAgent>();
             stats = Enemy ? owner.Config.infected : owner.Config.soldier;
-            roleStats = !Enemy && owner.CoreMatch
-                ? MatchCoreRules.ForRole(GetComponent<SquadUnit>().DeploymentMember?.RoleId) : null;
-            progression = roleStats.HasValue ? GetComponent<SquadUnit>().Progression : null;
+            squadMember = Enemy ? null : GetComponent<SquadUnit>();
+            roleStats = !Enemy && owner.CoreMatch ? MatchCoreRules.ForRole(squadMember.DeploymentMember?.RoleId) : null;
+            progression = roleStats.HasValue ? squadMember.Progression : null;
+            injuries = roleStats.HasValue ? new InjuryState() : null;
+            if (navigation != null) navigation.BindCombatant(this);
             externalHealth = externalEnergy = 0;
             if (roleStats.HasValue) navigation.SetWalkSpeed(WalkSpeed);
             hasRiflemanRange = !Enemy && owner.Config.riflemanRange.AppliesTo(GetComponent<SquadUnit>().DeploymentMember?.RoleId);
@@ -150,7 +169,7 @@ namespace TaskForce.Rts
 
         internal bool ToggleProne()
         {
-            if (Enemy || !Alive) return false;
+            if (Enemy || !Alive || ActionBlocked) return false;
             IsProne = !IsProne;
             if (IsProne) navigation.CancelSprint();
             return true;
@@ -158,7 +177,7 @@ namespace TaskForce.Rts
 
         internal void ToggleSprint()
         {
-            if (!Enemy && Alive && !IsProne) navigation.ToggleSprint();
+            if (!Enemy && Alive && !IsProne && CanSprintOrJump) navigation.ToggleSprint();
         }
 
         private void Halt()
@@ -173,10 +192,11 @@ namespace TaskForce.Rts
 
         public void SetOrder(Order order, Combatant target = null)
         {
-            if (!Alive) return;
+            if (!Alive || (ActionBlocked && order != Order.Stop)) return;
             if (!Enemy && order == Order.Attack &&
                 (target == null || !target.Enemy || !target.Alive || !InRange(target) || !encounter.IsSpotted(target)))
                 return;
+            squadMember?.Inventory?.CancelUse();
             if (order != Order.Move) Halt();
             Current = order;
             Target = target;
@@ -188,6 +208,7 @@ namespace TaskForce.Rts
         internal bool TryCureInfection()
         {
             if (!IsInfected) return false;
+            if (UsesInjuries) return TreatInjuries(InjuryTreatment.InfectionCure);
             ClearInfection();
             return true;
         }
@@ -200,20 +221,30 @@ namespace TaskForce.Rts
 
         private void Strike(Combatant target) =>
             target.ReceiveAttack(AttackProfile, stats.AffinityAgainst(target.stats), UnityEngine.Random.value,
-                UnityEngine.Random.value, UnityEngine.Random.value, UnityEngine.Random.value, Enemy && !target.Enemy);
+                UnityEngine.Random.value, UnityEngine.Random.value, UnityEngine.Random.value, Enemy && !target.Enemy,
+                stats.monsterGrade, stats.injuries, UnityEngine.Random.value);
 
         internal DamageResult ReceiveAttack(AttackProfile attack, double affinity, double hitRoll, double damageRoll,
-            double criticalRoll, double statusRoll, bool carriesInfection = false)
+            double criticalRoll, double statusRoll, bool carriesInfection = false, int monsterGrade = 1,
+            InjuryProfile injuryProfile = null, double injuryDraw = 0)
         {
             if (!Alive) return default;
             var result = CombatDamage.Attack(attack, hitRoll, damageRoll, criticalRoll, affinity,
                 Defense, armor?.criticalDefense ?? 0, Shield, health);
             ApplyDamage(result);
-            if (carriesInfection && result.HealthLoss > 0 && Alive &&
-                infection.TryApply(encounter.InfectionSettings, Time.timeAsDouble, statusRoll, StatusReduction))
+            if (carriesInfection && result.HealthLoss > 0 && Alive && !Enemy)
             {
-                wasInfected = true;
-                InfectionChanged?.Invoke();
+                if (UsesInjuries)
+                {
+                    var injury = InjuryRules.Roll(monsterGrade, injuryProfile, statusRoll, injuryDraw, StatusReduction);
+                    if (injury.HasValue && injuries.Apply(injury.Value, Time.timeAsDouble))
+                        RefreshInjuries();
+                }
+                else if (infection.TryApply(encounter.InfectionSettings, Time.timeAsDouble, statusRoll, StatusReduction))
+                {
+                    wasInfected = true;
+                    InfectionChanged?.Invoke();
+                }
             }
             return result;
         }
@@ -227,7 +258,42 @@ namespace TaskForce.Rts
             return result;
         }
 
-        private void OnDisable() => ClearInfection();
+        private void OnDisable()
+        {
+            squadMember?.Inventory?.CancelUse();
+            injuries?.Clear();
+            ClearInfection();
+        }
+
+        internal bool CanTreat(InjuryTreatment treatment) => Alive && injuries?.CanTreat(treatment) == true;
+
+        internal bool TreatInjuries(InjuryTreatment treatment)
+        {
+            if (!Alive || injuries?.Treat(treatment) != true) return false;
+            RefreshInjuries();
+            return true;
+        }
+
+        private void RefreshInjuries()
+        {
+            navigation.SetWalkSpeed(WalkSpeed);
+            if (!CanSprintOrJump) navigation.CancelSprint();
+            if (ActionBlocked) SetOrder(Order.Stop);
+            InfectionChanged?.Invoke();
+        }
+
+        internal void AdvanceInjuries(double now)
+        {
+            if (!Alive || injuries?.HasAny != true) return;
+            var result = injuries.Advance(now);
+            if (result.ExpiredCritical)
+                ReceiveDirectHealthDamage(health);
+            else
+            {
+                ReceiveDirectHealthDamage(result.Damage);
+                if (Alive && result.Changed) RefreshInjuries();
+            }
+        }
 
         private void ClearInfection()
         {
@@ -292,7 +358,8 @@ namespace TaskForce.Rts
             double visibleShield = System.Math.Ceiling(Shield);
             if (roleStats.HasValue)
             {
-                health = System.Math.Min(Maximum, health + seconds * RecoveryRate(GrowthAttribute.Health));
+                if (!HasInjury(Injury.AdvancedInfection))
+                    health = System.Math.Min(Maximum, health + seconds * RecoveryRate(GrowthAttribute.Health));
                 Energy = System.Math.Min(MaximumEnergy, Energy + seconds * RecoveryRate(GrowthAttribute.Energy));
             }
             if (Shield < MaximumShield) shield.Recover(Time.timeAsDouble, seconds);
@@ -304,13 +371,17 @@ namespace TaskForce.Rts
         private void Update()
         {
             if (encounter != null && encounter.WaveDemo?.Status.Phase != WavePhase.Cleared)
-                Recover(Time.deltaTime);
-            if (wasInfected && encounter.WaveDemo?.Status.Phase != WavePhase.Cleared)
             {
-                if (!IsInfected) ClearInfection();
-                else Damage(infection.Tick(Time.timeAsDouble));
+                Recover(Time.deltaTime);
+                if (UsesInjuries) AdvanceInjuries(Time.timeAsDouble);
+                else if (wasInfected)
+                {
+                    if (!IsInfected) ClearInfection();
+                    else Damage(infection.Tick(Time.timeAsDouble));
+                }
+                squadMember?.Inventory?.AdvanceUse(this, Time.timeAsDouble);
             }
-            if (!Alive || Current == Order.Stop || Current == Order.Move) return;
+            if (!Alive || ActionBlocked || Current == Order.Stop || Current == Order.Move) return;
             if (!Enemy)
             {
                 UpdatePlayerAttack();
@@ -347,7 +418,7 @@ namespace TaskForce.Rts
                 if (agent.hasPath || agent.pathPending) Halt();
                 if (Time.time >= nextHit)
                 {
-                    nextHit = Time.time + stats.interval;
+                    nextHit = Time.time + AttackInterval;
                     Strike(Target);
                 }
             }
@@ -383,7 +454,7 @@ namespace TaskForce.Rts
             }
 
             if (Target == null) return;
-            nextHit = Time.time + stats.interval;
+            nextHit = Time.time + AttackInterval;
             Strike(Target);
         }
 

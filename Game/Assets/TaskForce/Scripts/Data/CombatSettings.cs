@@ -17,6 +17,7 @@ namespace TaskForce.Rts
             public string sizeTypeId, defenseTypeId;
             public DamageAffinity[] sizeAffinities, defenseAffinities;
             public CombatArmor armor = new();
+            public InjuryProfile injuries = new();
 
             internal AttackProfile Attack => new(minimumDamage == 0 && maximumDamage == 0 ? damage : minimumDamage,
                 maximumDamage == 0 ? damage : maximumDamage, accuracy, criticalChance,
@@ -39,6 +40,7 @@ namespace TaskForce.Rts
                     (criticalMultiplier != 0 && criticalMultiplier < 1))
                     throw new InvalidOperationException("Invalid attack profile.");
                 armor?.Validate();
+                injuries?.Validate();
                 DamageAffinity.Validate(sizeAffinities);
                 DamageAffinity.Validate(defenseAffinities);
             }

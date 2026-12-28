@@ -116,6 +116,19 @@ namespace TaskForce.Rts
             ["GrowthSkillLevel"] = ("Next rank {0}, level {1} required", "다음 {0}단계, 레벨 {1} 필요"),
             ["GrowthSkillNote"] = ("Skill ranks are recorded. Skill actions are pending.", "투자 단계가 기록됩니다. 스킬 사용은 준비 중입니다."),
             ["GrowthDataNote"] = ("* Mastery effect is pending.", "* 숙련도 효과는 준비 중입니다."),
+            ["InjuryCritical"] = ("Critical injury", "중상"),
+            ["InjuryInfection"] = ("Infection", "하급 감염"),
+            ["InjuryAdvancedInfection"] = ("Advanced infection", "상급 감염"),
+            ["InjuryBleeding"] = ("Bleeding", "하급 출혈"),
+            ["InjuryAdvancedBleeding"] = ("Severe bleeding", "상급 출혈"),
+            ["InjuryArmFracture"] = ("Arm fracture", "팔 골절"),
+            ["InjuryLegFracture"] = ("Leg fracture", "다리 골절"),
+            ["InjuryConcussion"] = ("Concussion", "뇌진탕"),
+            ["InjuryMinor"] = ("Minor injury", "경상"),
+            ["InjuryTimer"] = ("{0}  {1}s", "{0}  {1}초"),
+            ["InjuryCriticalTimer"] = ("Critical injury · {0}s to death", "중상 · 사망까지 {0}초"),
+            ["InjuryTreating"] = ("Using treatment…", "치료 중…"),
+            ["InjuryActionBlocked"] = ("Unit is critically injured", "중상으로 행동할 수 없습니다."),
             ["CoreShield"] = ("Shield {0:0}/{1:0}", "쉴드 {0:0}/{1:0}"),
             ["GrowthHealth"] = ("Health", "체력"),
             ["GrowthEnergy"] = ("Energy", "에너지"),
@@ -249,11 +262,11 @@ namespace TaskForce.Rts
 
         internal static string LanguageButtonLabel => KoreanAvailable ? Get("SwitchLanguage") : Get("KoreanUnavailable");
 
-        internal static void DrawMarker(Rect rect, string key)
+        internal static void DrawMarker(Rect rect, string key, params object[] args)
         {
             markerStyle ??= new GUIStyle(GUI.skin.label);
             markerStyle.font = IsKorean ? KoreanFont : GUI.skin.label.font;
-            GUI.Label(rect, Get(key), markerStyle);
+            GUI.Label(rect, Get(key, args), markerStyle);
         }
     }
 }

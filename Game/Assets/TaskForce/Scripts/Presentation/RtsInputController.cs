@@ -117,6 +117,11 @@ namespace TaskForce.Rts
             }
 
             var keys = Keyboard.current;
+            if (keys?.escapeKey.wasPressedThisFrame == true && focus is not InputField && command.CancelSelectedTreatment())
+            {
+                CancelGesture();
+                return;
+            }
             if (keys != null && !overUi)
             {
                 if (keys.sKey.wasPressedThisFrame || keys.hKey.wasPressedThisFrame)

@@ -55,7 +55,10 @@ namespace TaskForce.Rts
         private Button takeTreatmentButton;
         private Button useTreatmentButton;
         private Button useCureButton;
-        private Text infectionText;
+        private Text infectionText, injuryList;
+        private RectTransform injuryPanel;
+        private int injuryStamp = -1;
+        private readonly System.Text.StringBuilder injuryLines = new();
         private Combatant healthSubject;
         private UnitInventory inventorySubject;
         private WaveSession observedWave;
@@ -132,6 +135,13 @@ namespace TaskForce.Rts
             stanceText = CreateLabel("Selected Unit Stance", detailsPanel, 8, 24, 480);
             if (command.IsMapPreview)
                 shieldText = CreateLabel("Selected Unit Shield", detailsPanel, 230, 24, 120);
+            if (command.IsMapPreview)
+            {
+                injuryPanel = CreatePanel("Selected Unit Injuries", canvas, Vector2.one, new Vector2(-16, -130), new Vector2(250, 30));
+                injuryList = CreateLabel("Injury Timers", injuryPanel, 10, 5, 230);
+                injuryList.alignment = TextAnchor.UpperLeft;
+                injuryPanel.gameObject.SetActive(false);
+            }
             CreateGrowthPanel(canvas);
             hudLabels = canvas.GetComponentsInChildren<Text>(true);
             RefreshDetails();
@@ -415,9 +425,10 @@ namespace TaskForce.Rts
                 shieldText.text = hasMember && healthSubject.MaximumShield > 0
                     ? UiText.Get("CoreShield", System.Math.Ceiling(healthSubject.Shield), healthSubject.MaximumShield) : "";
             int treatmentCount = hasMember ? inventorySubject.Count(command.TreatmentId) : 0;
-            takeTreatmentButton.interactable = hasMember && command.AcceptsWorldInput;
-            useTreatmentButton.interactable = hasMember && command.AcceptsWorldInput &&
-                treatmentCount > 0 && healthSubject.CurrentHealth < healthSubject.Maximum;
+            bool canUse = hasMember && command.AcceptsWorldInput && !healthSubject.ActionBlocked && !inventorySubject.IsUsing;
+            takeTreatmentButton.interactable = canUse;
+            useTreatmentButton.interactable = canUse && treatmentCount > 0 &&
+                (healthSubject.CurrentHealth < healthSubject.Maximum || healthSubject.CanTreat(InjuryTreatment.FirstAidItem));
             suppliesText.text = hasMember
                 ? healthSubject.MaximumEnergy > 0
                     ? UiText.Get("CoreHealthSupply", healthSubject.Health, healthSubject.Maximum,
@@ -426,11 +437,14 @@ namespace TaskForce.Rts
                 : "";
 
             int cures = hasMember ? inventorySubject.Count(command.InfectionCureId) : 0;
-            useCureButton.interactable = hasMember && command.AcceptsWorldInput && cures > 0 && healthSubject.IsInfected;
+            useCureButton.interactable = canUse && cures > 0 && healthSubject.IsInfected;
+            injuryStamp = -1;
             infectionText.color = hasMember && healthSubject.IsInfected ? new Color(1f, .7f, .28f) : selectedText.color;
             infectionText.text = hasMember
-                ? UiText.Get("InfectionSupply", UiText.Get(healthSubject.IsInfected ? "InfectionActive" : "InfectionNone"), cures)
+                ? inventorySubject.IsUsing ? UiText.Get("InjuryTreating")
+                    : UiText.Get("InfectionSupply", UiText.Get(healthSubject.IsInfected ? "InfectionActive" : "InfectionNone"), cures)
                 : "";
+            RefreshInjuryTimers();
         }
 
         private void TakeTreatment() => ShowSupplyResult(command.TakeNearbySupply());
@@ -440,10 +454,12 @@ namespace TaskForce.Rts
         private void ShowSupplyResult(SupplyActionResult result)
         {
             UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
+            if (result == SupplyActionResult.Treating) return;
             ShowStatus(result switch
             {
                 SupplyActionResult.Collected => "SupplyCollected",
                 SupplyActionResult.InfectionCured => "InfectionCured",
+                SupplyActionResult.ActionBlocked => "InjuryActionBlocked",
                 SupplyActionResult.NotInfected => "NotInfected",
                 SupplyActionResult.Healed => "TreatmentUsed",
                 SupplyActionResult.EmptyCrate => "EmptyNearby",
@@ -479,8 +495,38 @@ namespace TaskForce.Rts
             RefreshGrowth();
         }
 
+        private void RefreshInjuryTimers()
+        {
+            if (injuryPanel == null) return;
+            int stamp = Mathf.FloorToInt(Time.time * 4);
+            if (stamp == injuryStamp) return;
+            injuryStamp = stamp;
+            injuryLines.Clear();
+            int count = 0;
+            if (healthSubject != null && healthSubject.Alive)
+            {
+                for (int i = InjuryRules.Count - 1; i >= 0; i--)
+                {
+                    var injury = (Injury)i;
+                    double remaining = healthSubject.InjuryRemaining(injury);
+                    if (remaining <= 0) continue;
+                    if (count++ > 0) injuryLines.AppendLine();
+                    double seconds = System.Math.Ceiling(remaining);
+                    injuryLines.Append(injury == Injury.Critical ? UiText.Get("InjuryCriticalTimer", seconds)
+                        : UiText.Get("InjuryTimer", UiText.Get("Injury" + injury), seconds));
+                }
+            }
+            injuryPanel.gameObject.SetActive(count > 0);
+            if (count == 0) return;
+            injuryPanel.sizeDelta = new Vector2(250, count * 19 + 12);
+            injuryList.rectTransform.sizeDelta = new Vector2(230, count * 19);
+            injuryList.color = healthSubject.ActionBlocked ? new Color(1f, .68f, .37f) : selectedText.color;
+            injuryList.text = injuryLines.ToString();
+        }
+
         private void LateUpdate()
         {
+            RefreshInjuryTimers();
             if (floorRules != null)
             {
                 var mapControls = (Floor: floorRules.DisplayedFloor, Automatic: floorRules.AutomaticDisplay, Placing: input.PlacingMarker);

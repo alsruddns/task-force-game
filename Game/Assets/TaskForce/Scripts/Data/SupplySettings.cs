@@ -9,6 +9,7 @@ namespace TaskForce.Rts
         public string id;
         internal virtual bool IsValid => !string.IsNullOrWhiteSpace(id);
         internal virtual SupplyActionResult ApplyTo(Combatant actor) => SupplyActionResult.NoTreatment;
+        internal virtual SupplyActionResult UnavailableFor(Combatant actor) => SupplyActionResult.NoTreatment;
     }
 
     [Serializable]
@@ -18,13 +19,24 @@ namespace TaskForce.Rts
 
         internal override bool IsValid => base.IsValid && healthRestored > 0;
 
-        internal override SupplyActionResult ApplyTo(Combatant actor) =>
-            actor.TryHeal(healthRestored) ? SupplyActionResult.Healed : SupplyActionResult.HealingUnavailable;
+        internal override SupplyActionResult UnavailableFor(Combatant actor) =>
+            actor.CurrentHealth < actor.Maximum || actor.CanTreat(InjuryTreatment.FirstAidItem)
+                ? SupplyActionResult.Treating : SupplyActionResult.HealingUnavailable;
+
+        internal override SupplyActionResult ApplyTo(Combatant actor)
+        {
+            bool healed = actor.TryHeal(healthRestored);
+            bool treated = actor.TreatInjuries(InjuryTreatment.FirstAidItem);
+            return healed || treated ? SupplyActionResult.Healed : SupplyActionResult.HealingUnavailable;
+        }
     }
 
     [Serializable]
     public sealed class InfectionCureDefinition : GeneralItemDefinition
     {
+        internal override SupplyActionResult UnavailableFor(Combatant actor) =>
+            actor.IsInfected ? SupplyActionResult.Treating : SupplyActionResult.NotInfected;
+
         internal override SupplyActionResult ApplyTo(Combatant actor) =>
             actor.TryCureInfection() ? SupplyActionResult.InfectionCured : SupplyActionResult.NotInfected;
     }

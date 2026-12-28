@@ -33,7 +33,8 @@ namespace TaskForce.Rts
                     !unit.TryGetComponent<Combatant>(out var observer) || !observer.Alive) continue;
                 Vector3 origin = unit.transform.position;
                 int floor = floors != null ? floors.FloorAt(origin) : unit.SightFloor;
-                if (targetFloor > floor || !settings.Covers(origin, floor, point)) continue;
+                float range = observer.SightRange(settings.RangeAtFloor(floor));
+                if (targetFloor > floor || (point - origin).sqrMagnitude > range * range) continue;
                 if (!occlusion.Blocks(origin, point, includeGround: floors != null) &&
                     (floors == null || !floors.BlocksSight(origin, point))) return true;
             }
