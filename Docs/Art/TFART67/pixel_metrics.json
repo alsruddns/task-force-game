@@ -1,0 +1,338 @@
+[
+  {
+    "scope": "forest",
+    "lighting": "day",
+    "zero_shader_vs_static": {
+      "mean_abs_luma": 2.1219135802469135e-05,
+      "pixels_gt5": 1,
+      "pixels_gt20": 0
+    },
+    "static_repeat_noise": {
+      "mean_abs_luma": 0.0,
+      "pixels_gt5": 0,
+      "pixels_gt20": 0
+    },
+    "animation_pairs": [
+      {
+        "static_cpu": {
+          "mean_abs_luma": 1.3175925925925926,
+          "pixels_gt5": 27582,
+          "pixels_gt20": 12070
+        },
+        "static_shader": {
+          "mean_abs_luma": 1.3176253858024691,
+          "pixels_gt5": 27580,
+          "pixels_gt20": 12070
+        },
+        "cpu_shader": {
+          "mean_abs_luma": 0.0005169753086419753,
+          "pixels_gt5": 8,
+          "pixels_gt20": 5
+        }
+      },
+      {
+        "static_cpu": {
+          "mean_abs_luma": 1.291940586419753,
+          "pixels_gt5": 27249,
+          "pixels_gt20": 11706
+        },
+        "static_shader": {
+          "mean_abs_luma": 1.2919328703703703,
+          "pixels_gt5": 27250,
+          "pixels_gt20": 11707
+        },
+        "cpu_shader": {
+          "mean_abs_luma": 0.0001080246913580247,
+          "pixels_gt5": 2,
+          "pixels_gt20": 0
+        }
+      },
+      {
+        "static_cpu": {
+          "mean_abs_luma": 1.3291203703703705,
+          "pixels_gt5": 27856,
+          "pixels_gt20": 12122
+        },
+        "static_shader": {
+          "mean_abs_luma": 1.3287770061728394,
+          "pixels_gt5": 27853,
+          "pixels_gt20": 12118
+        },
+        "cpu_shader": {
+          "mean_abs_luma": 0.0006597222222222222,
+          "pixels_gt5": 13,
+          "pixels_gt20": 5
+        }
+      },
+      {
+        "static_cpu": {
+          "mean_abs_luma": 1.297145061728395,
+          "pixels_gt5": 27415,
+          "pixels_gt20": 11810
+        },
+        "static_shader": {
+          "mean_abs_luma": 1.2970698302469137,
+          "pixels_gt5": 27415,
+          "pixels_gt20": 11809
+        },
+        "cpu_shader": {
+          "mean_abs_luma": 0.00020640432098765433,
+          "pixels_gt5": 4,
+          "pixels_gt20": 1
+        }
+      }
+    ]
+  },
+  {
+    "scope": "city",
+    "lighting": "day",
+    "zero_shader_vs_static": {
+      "mean_abs_luma": 6.558641975308642e-05,
+      "pixels_gt5": 0,
+      "pixels_gt20": 0
+    },
+    "static_repeat_noise": {
+      "mean_abs_luma": 0.0,
+      "pixels_gt5": 0,
+      "pixels_gt20": 0
+    },
+    "animation_pairs": [
+      {
+        "static_cpu": {
+          "mean_abs_luma": 0.7705343364197531,
+          "pixels_gt5": 12786,
+          "pixels_gt20": 6869
+        },
+        "static_shader": {
+          "mean_abs_luma": 0.7705381944444445,
+          "pixels_gt5": 12786,
+          "pixels_gt20": 6869
+        },
+        "cpu_shader": {
+          "mean_abs_luma": 1.54320987654321e-05,
+          "pixels_gt5": 0,
+          "pixels_gt20": 0
+        }
+      },
+      {
+        "static_cpu": {
+          "mean_abs_luma": 0.7764409722222222,
+          "pixels_gt5": 12981,
+          "pixels_gt20": 6975
+        },
+        "static_shader": {
+          "mean_abs_luma": 0.7766126543209877,
+          "pixels_gt5": 12981,
+          "pixels_gt20": 6976
+        },
+        "cpu_shader": {
+          "mean_abs_luma": 0.00025848765432098764,
+          "pixels_gt5": 3,
+          "pixels_gt20": 3
+        }
+      },
+      {
+        "static_cpu": {
+          "mean_abs_luma": 0.7593132716049382,
+          "pixels_gt5": 12728,
+          "pixels_gt20": 6804
+        },
+        "static_shader": {
+          "mean_abs_luma": 0.7594309413580247,
+          "pixels_gt5": 12730,
+          "pixels_gt20": 6805
+        },
+        "cpu_shader": {
+          "mean_abs_luma": 0.00028935185185185184,
+          "pixels_gt5": 4,
+          "pixels_gt20": 2
+        }
+      },
+      {
+        "static_cpu": {
+          "mean_abs_luma": 0.7567959104938271,
+          "pixels_gt5": 12814,
+          "pixels_gt20": 6793
+        },
+        "static_shader": {
+          "mean_abs_luma": 0.7567804783950617,
+          "pixels_gt5": 12814,
+          "pixels_gt20": 6793
+        },
+        "cpu_shader": {
+          "mean_abs_luma": 2.507716049382716e-05,
+          "pixels_gt5": 0,
+          "pixels_gt20": 0
+        }
+      }
+    ]
+  },
+  {
+    "scope": "forest",
+    "lighting": "night",
+    "zero_shader_vs_static": {
+      "mean_abs_luma": 1.1574074074074073e-05,
+      "pixels_gt5": 0,
+      "pixels_gt20": 0
+    },
+    "static_repeat_noise": {
+      "mean_abs_luma": 0.0,
+      "pixels_gt5": 0,
+      "pixels_gt20": 0
+    },
+    "animation_pairs": [
+      {
+        "static_cpu": {
+          "mean_abs_luma": 0.6669058641975308,
+          "pixels_gt5": 19881,
+          "pixels_gt20": 4289
+        },
+        "static_shader": {
+          "mean_abs_luma": 0.6668942901234568,
+          "pixels_gt5": 19881,
+          "pixels_gt20": 4289
+        },
+        "cpu_shader": {
+          "mean_abs_luma": 0.00025270061728395064,
+          "pixels_gt5": 6,
+          "pixels_gt20": 1
+        }
+      },
+      {
+        "static_cpu": {
+          "mean_abs_luma": 0.656244212962963,
+          "pixels_gt5": 19514,
+          "pixels_gt20": 4197
+        },
+        "static_shader": {
+          "mean_abs_luma": 0.6561979166666667,
+          "pixels_gt5": 19514,
+          "pixels_gt20": 4196
+        },
+        "cpu_shader": {
+          "mean_abs_luma": 0.00012152777777777777,
+          "pixels_gt5": 2,
+          "pixels_gt20": 1
+        }
+      },
+      {
+        "static_cpu": {
+          "mean_abs_luma": 0.6675501543209876,
+          "pixels_gt5": 20060,
+          "pixels_gt20": 4152
+        },
+        "static_shader": {
+          "mean_abs_luma": 0.6674382716049383,
+          "pixels_gt5": 20057,
+          "pixels_gt20": 4151
+        },
+        "cpu_shader": {
+          "mean_abs_luma": 0.00030671296296296295,
+          "pixels_gt5": 9,
+          "pixels_gt20": 1
+        }
+      },
+      {
+        "static_cpu": {
+          "mean_abs_luma": 0.6587345679012345,
+          "pixels_gt5": 19689,
+          "pixels_gt20": 4148
+        },
+        "static_shader": {
+          "mean_abs_luma": 0.6586689814814815,
+          "pixels_gt5": 19686,
+          "pixels_gt20": 4146
+        },
+        "cpu_shader": {
+          "mean_abs_luma": 0.00014660493827160494,
+          "pixels_gt5": 4,
+          "pixels_gt20": 1
+        }
+      }
+    ]
+  },
+  {
+    "scope": "city",
+    "lighting": "night",
+    "zero_shader_vs_static": {
+      "mean_abs_luma": 0.0,
+      "pixels_gt5": 0,
+      "pixels_gt20": 0
+    },
+    "static_repeat_noise": {
+      "mean_abs_luma": 0.0,
+      "pixels_gt5": 0,
+      "pixels_gt20": 0
+    },
+    "animation_pairs": [
+      {
+        "static_cpu": {
+          "mean_abs_luma": 0.3895601851851852,
+          "pixels_gt5": 9827,
+          "pixels_gt20": 3293
+        },
+        "static_shader": {
+          "mean_abs_luma": 0.3895563271604938,
+          "pixels_gt5": 9827,
+          "pixels_gt20": 3293
+        },
+        "cpu_shader": {
+          "mean_abs_luma": 7.71604938271605e-06,
+          "pixels_gt5": 0,
+          "pixels_gt20": 0
+        }
+      },
+      {
+        "static_cpu": {
+          "mean_abs_luma": 0.3926929012345679,
+          "pixels_gt5": 9993,
+          "pixels_gt20": 3286
+        },
+        "static_shader": {
+          "mean_abs_luma": 0.392704475308642,
+          "pixels_gt5": 9993,
+          "pixels_gt20": 3287
+        },
+        "cpu_shader": {
+          "mean_abs_luma": 0.00011959876543209877,
+          "pixels_gt5": 3,
+          "pixels_gt20": 1
+        }
+      },
+      {
+        "static_cpu": {
+          "mean_abs_luma": 0.38049189814814816,
+          "pixels_gt5": 9687,
+          "pixels_gt20": 3155
+        },
+        "static_shader": {
+          "mean_abs_luma": 0.3804417438271605,
+          "pixels_gt5": 9687,
+          "pixels_gt20": 3154
+        },
+        "cpu_shader": {
+          "mean_abs_luma": 0.00013117283950617284,
+          "pixels_gt5": 3,
+          "pixels_gt20": 1
+        }
+      },
+      {
+        "static_cpu": {
+          "mean_abs_luma": 0.3836747685185185,
+          "pixels_gt5": 9736,
+          "pixels_gt20": 3235
+        },
+        "static_shader": {
+          "mean_abs_luma": 0.3836670524691358,
+          "pixels_gt5": 9736,
+          "pixels_gt20": 3235
+        },
+        "cpu_shader": {
+          "mean_abs_luma": 2.507716049382716e-05,
+          "pixels_gt5": 0,
+          "pixels_gt20": 0
+        }
+      }
+    ]
+  }
+]

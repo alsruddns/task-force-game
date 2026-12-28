@@ -249,3 +249,7 @@ Original static model geometry, paint/opaque glazing and wood texture maps. Prio
 - **폰트:** 실제 ART63 창고 표지 `Generic_Warehouse_Sign.png`는 Segoe UI/Bold를 사용한 완성 문구 PNG이며 `Art63_Sign.mat`에 바인딩됐다. 일부 비교 이미지/영상의 Segoe UI·Malgun Gothic은 출력된 픽셀만 사용. [Microsoft 공식 FAQ](https://learn.microsoft.com/typography/fonts/font-faq)는 이러한 고정 문구 그래픽과 글꼴 파일/개별 글리프 변환의 배포를 구별한다. 별도 폰트 파일이나 글리프 아틀라스 배포는 권리 확인 전 BLOCKED. ART43/44/50의 `LegacyRuntime.ttf`는 Unity 내장 미리보기 참조이며 원시 폰트 파일 미포함; [Unity Companion License](https://unity.com/legal/licenses/unity-companion-license) 및 [엔진 조건](https://unity.com/legal/editor-terms-of-service/software)과 실제 출시 UI 폰트/공지 검토 필요.
 
 출시 전 순서: (1) 승인 에셋 및 실제 player 의존성 목록 확정 (2) 추가 외부 팩/권리 미확인 참조 제거 또는 확인 (3) CMU 제품 내 통합·독립 판매 금지와 credit, GNM LICENSE/변경 고지 확인 (4) 폰트·Unity 패키지 Third Party Notices 확인 (5) 배포용 빌드에서 raw capture/weights/generator/font 파일·preview 및 불필요한 자료 제외 확인. 범위 내 art asset 트리에서 원시 glb/amc/asf/bvh/npz/ttf/otf/woff 계열 추적 파일 0개 확인했으나 배포 빌드는 미검사이다. 미확인 원천은 needs_review 또는 금지 범위 BLOCKED로 유지. ART66에서 외부 다운로드, 권리자 연락, Unity import, 게임 파일 또는 에셋 변환은 수행하지 않았다.
+
+
+## ART67 — 시각 shader 대안 출처 (2026-12-29 KST)
+ART65 기존 장식 잎의 자체 작성 vertex 변형 수식을 GPU용 HLSL로 직접 작성했다. 기존 Unity URP 17.3.0 패키지의 Lit lighting, alpha/shadow/depth include를 그대로 참조하며 package 원본/엔진 변경, 다운로드, 추가 라이브러리 또는 신규 외부 에셋 없음. 기존 CC0/원본 재질과 임시 shader variant 사용; 비교 이미지의 Segoe UI는 ART66에 기록한 고정 래스터 문구에 한함. Unity 엔진 라이선스 및 최종 배포 의존성/notice 검토는 기존 needs_review 유지.

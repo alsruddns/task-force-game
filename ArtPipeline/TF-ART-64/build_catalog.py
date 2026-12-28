@@ -152,6 +152,23 @@ foliage_metrics=json.loads((ROOT/docs(65,'motion_metrics.json')[0]).read_text(en
 assert len(foliage_metrics['shots'])==4 and all(s['lowStatic'] and s['restored'] and s['solidMaxShift']==0 for s in foliage_metrics['shots'])
 add('visual.environment.foliage_ambient_motion','산림·도시 잎의 잔잔한 시각 움직임','environment_visual_motion',{'type':'opt_in_transient_mesh_preview','fixtures':[scene(46),scene(60)],'script':ref(art(10,'Art65FoliagePreview.cs'))},'environment_cc0',{'added_triangles':0,'added_renderers':0,'added_materials':0,'default_enabled':False,'reduced_static':True,'forest_transient_meshes':1,'city_visible_transient_meshes':11,'forest_uploaded_vertices':78465,'city_visible_uploaded_vertices':60259,'performance_scope':'CPU reference authoring study; no game FPS claim'},docs(65,'README.md','Foliage_Motion_AB.mp4','Matched_Day.jpg','Matched_Night.jpg','motion_metrics.json','pixel_metrics.json'),tests(65),'기존 씬의 특정 시각 재질 정점만 변형. 원본 공유 재질/메시 불변, 임시 복제 비용 존재. 실제 RTS 소폭 움직임, CPU 비용으로 본편 권장 OFF. 날씨/이동 연동 없음.',['visual.environment.woodland_edge','visual.environment.urban_clinic_harbor_combined'])
 
+# ART67 is an alternative of the SAME visual ID, not a replacement of ART65 or another production candidate.
+shader_run=ET.parse(ROOT/'TestResults/TFART67.xml').getroot()
+assert shader_run.attrib['failed']=='0' and shader_run.attrib['passed']=='66' and shader_run.attrib['skipped']=='1'
+shader_tests=[{'name':t.attrib['fullname'],'result':'passed'} for t in shader_run.iter('test-case') if '.Art67PlayMode.' in t.attrib['fullname'] and t.attrib['result']=='Passed']
+assert len(shader_tests)==1
+all_tests['Art67PlayMode']=shader_tests
+shader_metrics=json.loads((ROOT/docs(67,'metrics.json')[0]).read_text(encoding='utf-8-sig'))
+assert len(shader_metrics['rows'])==4 and all(r['sameMeshRefs'] and r['unchangedNonFoliageMaterials'] and r['lowStatic'] and r['sourceMaterialsRestored'] and r['shaderRejected']==0 for r in shader_metrics['rows'])
+assert all(r['shaderTickP95Ms']<.01 and r['cpuTickP95Ms']>.5 for r in shader_metrics['rows'])
+shader_pixels=json.loads((ROOT/docs(67,'pixel_metrics.json')[0]).read_text(encoding='utf-8-sig'))
+assert len(shader_pixels)==4 and all(r['zero_shader_vs_static']['mean_abs_luma']<.001 and all(p['cpu_shader']['mean_abs_luma']<.005 and p['static_shader']['mean_abs_luma']>.1 for p in r['animation_pairs']) for r in shader_pixels)
+foliage_entry=next(e for e in entries if e['id']=='visual.environment.foliage_ambient_motion')
+foliage_entry['source']['alternative_shader_candidate']={'type':'opt_in_shared_shader_visual_deformation','script':ref(art(10,'Art67FoliagePreview.cs')),'shader':ref(art(67,'Art67Foliage.shader')),'original_deformation_include':ref(art(67,'Art67Wind.hlsl')),'default_enabled':False,'low_static':True,'shared_source_meshes_unchanged':True}
+foliage_entry['shader_alternative_budget']={'added_triangles':0,'added_renderers':0,'transient_meshes':0,'per_tick_uploaded_vertices':0,'forest_scene_unique_materials':[32,32],'city_scene_unique_materials':[53,54],'forest_transient_material_variants':3,'city_visible_transient_material_variants':5,'performance_scope':'CPU Tick only; GPU time N/A; no full FPS improvement claimed'}
+foliage_entry['evidence']+=docs(67,'README.md','Matched_Day.jpg','Matched_Night.jpg','metrics.json','pixel_metrics.json')
+foliage_entry['test_refs']+=tests(67)
+
 legacy=[ref(art(n,'VisualCatalog.asset')) for n in (2,3,4)]
 used_tests=sorted({t for e in entries for t in e['test_refs']})
 report={'schema_version':1,'catalog_kind':'read_only_visual_integration_candidates','namespace':'visual.* catalog-only; not production IDs','source_revision':BASE,'source_branch':'feature/graphics','unity':raw['unity'],
@@ -159,7 +176,7 @@ report={'schema_version':1,'catalog_kind':'read_only_visual_integration_candidat
  'legacy_visual_registry':{'references':legacy,'relationship':'Existing TFART02/03/04 ArtVisualCatalog slot lookup remains unchanged. This inventory references it only; no legacy entries copied or repurposed.'},
  'verification':{'unity_inspection':'TaskForce.Art.SlicePreview.Art64CatalogInspection.Inspect','inspection_report_local':'TestResults/TFART64Inspection.json','inspection_sha256':hashlib.sha256(INSPECTION.read_bytes()).hexdigest(),'inspected_active_actors':15,'inspected_mesh_scopes':3,'regression_report_local':'TestResults/TFART63.xml','regression_counts':{'passed':64,'failed':0,'skipped':1},'regression_proof':docs(63,'README.md'),'test_index':{k:all_tests[k] for k in used_tests},'inspection_source':'Game/Assets/TaskForce/Art/TFART50/Editor/Art64CatalogInspection.cs','generic_visual_reel':docs(61,'TaskForce_ART61_Visual_Demo.mp4','ART50_vs_ART61_Same_Angle.jpg')},
  'license_profiles':license_profiles,'entries':entries,'asset_refs':dict(sorted(asset_refs.items()))}
-report['verification']['supplemental_regression']=[{'report_local':'TestResults/TFART65.xml','counts':{'passed':65,'failed':0,'skipped':1},'test_refs':['Art65PlayMode'],'proof':docs(65,'README.md','motion_metrics.json')}]
+report['verification']['supplemental_regression']=[{'report_local':'TestResults/TFART65.xml','counts':{'passed':65,'failed':0,'skipped':1},'test_refs':['Art65PlayMode'],'proof':docs(65,'README.md','motion_metrics.json')},{'report_local':'TestResults/TFART67.xml','counts':{'passed':66,'failed':0,'skipped':1},'test_refs':['Art67PlayMode'],'proof':docs(67,'README.md','metrics.json','pixel_metrics.json')}]
 import sys
 sys.dont_write_bytecode=True
 from license_audit import attach

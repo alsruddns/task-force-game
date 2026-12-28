@@ -203,6 +203,12 @@
           "name": "TaskForce.Art.LightingPreview.Tests.Art65PlayMode.DecorativeFoliageMovesLeavesOnlyAndRestoresOriginal",
           "result": "passed"
         }
+      ],
+      "Art67PlayMode": [
+        {
+          "name": "TaskForce.Art.LightingPreview.Tests.Art67PlayMode.SharedShaderVariantLeavesMeshAndRigidMaterialsUntouched",
+          "result": "passed"
+        }
       ]
     },
     "inspection_source": "Game/Assets/TaskForce/Art/TFART50/Editor/Art64CatalogInspection.cs",
@@ -224,6 +230,22 @@
         "proof": [
           "Docs/Art/TFART65/README.md",
           "Docs/Art/TFART65/motion_metrics.json"
+        ]
+      },
+      {
+        "report_local": "TestResults/TFART67.xml",
+        "counts": {
+          "passed": 66,
+          "failed": 0,
+          "skipped": 1
+        },
+        "test_refs": [
+          "Art67PlayMode"
+        ],
+        "proof": [
+          "Docs/Art/TFART67/README.md",
+          "Docs/Art/TFART67/metrics.json",
+          "Docs/Art/TFART67/pixel_metrics.json"
         ]
       }
     ]
@@ -3380,7 +3402,16 @@
           "63c603397beb45a42be18dbc571aa75c",
           "6f5b5cc5a82fc5442b8be74609ef2090"
         ],
-        "script": "78c50bad53ddd4e45b564f6317216dc3"
+        "script": "78c50bad53ddd4e45b564f6317216dc3",
+        "alternative_shader_candidate": {
+          "type": "opt_in_shared_shader_visual_deformation",
+          "script": "a0ba744078873a44fa94330cac66f8d7",
+          "shader": "c72a471a9272e8f489dd327ec0808ec9",
+          "original_deformation_include": "50623136c8360754b8407835bf0c16dc",
+          "default_enabled": false,
+          "low_static": true,
+          "shared_source_meshes_unchanged": true
+        }
       },
       "license_profile": "environment_cc0",
       "budget": {
@@ -3401,10 +3432,16 @@
         "Docs/Art/TFART65/Matched_Day.jpg",
         "Docs/Art/TFART65/Matched_Night.jpg",
         "Docs/Art/TFART65/motion_metrics.json",
-        "Docs/Art/TFART65/pixel_metrics.json"
+        "Docs/Art/TFART65/pixel_metrics.json",
+        "Docs/Art/TFART67/README.md",
+        "Docs/Art/TFART67/Matched_Day.jpg",
+        "Docs/Art/TFART67/Matched_Night.jpg",
+        "Docs/Art/TFART67/metrics.json",
+        "Docs/Art/TFART67/pixel_metrics.json"
       ],
       "test_refs": [
-        "Art65PlayMode"
+        "Art65PlayMode",
+        "Art67PlayMode"
       ],
       "depends_on": [
         "visual.environment.woodland_edge",
@@ -3415,7 +3452,24 @@
         "approval": "pending",
         "candidate_only": true
       },
-      "handoff_note": "기존 씬의 특정 시각 재질 정점만 변형. 원본 공유 재질/메시 불변, 임시 복제 비용 존재. 실제 RTS 소폭 움직임, CPU 비용으로 본편 권장 OFF. 날씨/이동 연동 없음."
+      "handoff_note": "기존 씬의 특정 시각 재질 정점만 변형. 원본 공유 재질/메시 불변, 임시 복제 비용 존재. 실제 RTS 소폭 움직임, CPU 비용으로 본편 권장 OFF. 날씨/이동 연동 없음.",
+      "shader_alternative_budget": {
+        "added_triangles": 0,
+        "added_renderers": 0,
+        "transient_meshes": 0,
+        "per_tick_uploaded_vertices": 0,
+        "forest_scene_unique_materials": [
+          32,
+          32
+        ],
+        "city_scene_unique_materials": [
+          53,
+          54
+        ],
+        "forest_transient_material_variants": 3,
+        "city_visible_transient_material_variants": 5,
+        "performance_scope": "CPU Tick only; GPU time N/A; no full FPS improvement claimed"
+      }
     }
   ],
   "asset_refs": {
@@ -4364,6 +4418,13 @@
       "object_name": "Art26_CapClaire",
       "verification": "unity_assetdatabase_and_meta"
     },
+    "50623136c8360754b8407835bf0c16dc": {
+      "path": "Game/Assets/TaskForce/Art/TFART67/Art67Wind.hlsl",
+      "guid": "50623136c8360754b8407835bf0c16dc",
+      "local_id": null,
+      "object_name": null,
+      "verification": "meta_only"
+    },
     "50d30214cc01fd047a187f09c325b87f:4300000": {
       "path": "Game/Assets/TaskForce/Art/TFART08/Meshes/Env_Cell_2_0.asset",
       "guid": "50d30214cc01fd047a187f09c325b87f",
@@ -5225,6 +5286,13 @@
       "object_name": "Hive_Mother_Sculpt_Hive_Mother_Sculpt_Base_Far",
       "verification": "unity_assetdatabase_and_meta"
     },
+    "a0ba744078873a44fa94330cac66f8d7": {
+      "path": "Game/Assets/TaskForce/Art/TFART10/Art67FoliagePreview.cs",
+      "guid": "a0ba744078873a44fa94330cac66f8d7",
+      "local_id": null,
+      "object_name": null,
+      "verification": "meta_only"
+    },
     "a29bea50c47dfb945b6f7054c4680cea:2100000": {
       "path": "Game/Assets/TaskForce/Art/TFART26/Materials/Art26_CapBinding.mat",
       "guid": "a29bea50c47dfb945b6f7054c4680cea",
@@ -5546,6 +5614,13 @@
       "local_id": "9100000",
       "object_name": "Hollow_Runner",
       "verification": "unity_assetdatabase_and_meta"
+    },
+    "c72a471a9272e8f489dd327ec0808ec9": {
+      "path": "Game/Assets/TaskForce/Art/TFART67/Art67Foliage.shader",
+      "guid": "c72a471a9272e8f489dd327ec0808ec9",
+      "local_id": null,
+      "object_name": null,
+      "verification": "meta_only"
     },
     "c8cf996288e7ebb45a17b957221730a5:2100000": {
       "path": "Game/Assets/TaskForce/Art/TFART60/Materials/Art60_Raven_Drape.mat",
@@ -6179,7 +6254,7 @@
     }
   },
   "license_audit": {
-    "audit_revision": "ART66",
+    "audit_revision": "ART66 with ART67 URP include supplement",
     "checked_on": "2026-12-29 (KST)",
     "scope": "Existing graphics catalog and local sources only; no asset source download, mutation, production import, contact or legal clearance. All candidates remain approval pending. No known noncommercial-only source established in this scoped inventory, but unknown dependencies or rights are not cleared.",
     "source_groups": {
@@ -6298,7 +6373,9 @@
           "Docs/Art/TFART40/README.md",
           "Docs/Art/TFART43/README.md",
           "Docs/Art/TFART45/README.md",
-          "Docs/Art/TFART65/README.md"
+          "Docs/Art/TFART65/README.md",
+          "Docs/Art/TFART67/README.md",
+          "Game/Assets/TaskForce/Art/TFART67/Art67Wind.hlsl"
         ],
         "observed": "Candidate-specific proof is already referenced by every catalog entry. No new external acquisition, asset store package, or content creation in ART66.",
         "status": "needs_review"
@@ -6335,9 +6412,10 @@
           "Game/Packages/packages-lock.json",
           "Game/Assets/TaskForce/Art/TFART43/Art43HudPreview.cs",
           "Game/Assets/TaskForce/Art/TFART44/Art44PortraitPreview.cs",
-          "Game/Assets/TaskForce/Art/TFART50/Art50Slice.cs"
+          "Game/Assets/TaskForce/Art/TFART50/Art50Slice.cs",
+          "Game/Assets/TaskForce/Art/TFART67/Art67Foliage.shader"
         ],
-        "observed": "Actual legacy built-in font resource calls in ART43, ART44, ART50 previews; no copied .ttf/.otf in art tree. No font extraction, permission request or software/license modification.",
+        "observed": "Actual ART67 wrapper uses installed URP Lit/shadow/depth include interfaces under existing engine package terms; no package source redistribution or new library. Actual legacy built-in font resource calls in ART43, ART44, ART50 previews; no copied .ttf/.otf in art tree. No font extraction, permission request or software/license modification.",
         "status": "needs_review"
       }
     },
@@ -7504,7 +7582,8 @@
           "scene_dependency_scope"
         ],
         "proof_refs": [
-          "Docs/Art/TFART65/README.md"
+          "Docs/Art/TFART65/README.md",
+          "Docs/Art/TFART67/README.md"
         ],
         "direct_texture_slots": {
           "material_paths_count": 0,
