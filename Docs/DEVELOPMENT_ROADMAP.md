@@ -1128,3 +1128,11 @@ QA 빌드의 제품 이름은 **Task Force Game QA**다. Windows에서 일반 �
 - Unity 6000.3.31f1, Radeon RX 570 D3D11 오프스크린 배치에서 편성·표시 설정·대원/인벤토리의 한·영 960×720/FHD/QHD PNG 18장과 TSV를 `Game/Logs/TFCORE18D/after`에 생성했다. 대원/인벤토리의 수정 대상 줄을 제외한 텍스트 위치·크기는 해당 여섯 캡처 모두 이전과 일치했고 샘플 한국어 텍스트 450행의 글리프 누락은 없었다. 18C와 같은 렌더 방법에서 `-tfUiCaptureOutput` 및 로그 경로만 새 경로로 지정한다.
 - Play Mode `Map01RosterTextTests|Map01DisplayOptionsTests` 3/3, GPU Play Mode `Map01UiRenderTests` 1/1. 별도 Windows x64 [18D 내부 QA 후보](../Game/Builds/TFCORE18D/TaskForce.exe)를 `TaskForce.Rts.Editor.Map01SceneAuthoring.BuildRosterLegibilityWindows`로 생성했다. 숨김 Null 그래픽 배치에서 `-batchmode -nographics -noaudio -tfFarmSeed 3112 -tfCore11B`로 8인 편성·표시 설정·메뉴 입력 차단·카드 표시 복귀를 확인했다(종료 코드 0). 로그 `Game/Logs/TFCORE18D-{PlayMode-Final,Render,Build,Windows}.log`.
 - 수동 QA는 18D 폴더에서 `TaskForce.exe`를 실행하고 영어로 8명을 편성한 뒤 통신병을 선택해 목록의 병과명과 인벤토리를 함께 확인한다. 일반 프로필 및 18A와 분리된 `Task Force Game QA 18D` 로컬 데이터를 사용하므로 첫 실행 시 초기 상태다. 18A 경로 그대로 보존. 실제 창 조작, GPU 프레임 시간 및 FPS는 미검증. 기존 960×720 우상단 메뉴와 카메라 안내 간 겹침은 남아 있다.
+
+
+## TF-CORE-18E 메뉴와 카메라 안내 겹침 수정
+
+- 우상단 일시정지 메뉴 버튼과 카메라 안내를 같은 HUD 캔버스에 배치했다. 메뉴는 오른쪽 모서리에 두고 카메라 안내와 초기화 버튼은 왼쪽에 나란히 뒀다. 메뉴 캡션은 버튼 안에서 크기를 조정하며, 기존 단축키 표기와 카메라 안내 표시 옵션을 사용한다.
+- Radeon RX 570 D3D11 숨김 배치에서 한·영, 960×720/FHD/QHD, UI 배율 80/90/100/110/120%의 30조합을 실제 RenderTexture에 그렸다. 메뉴·안내·초기화 버튼의 화면 경계, 메뉴와 안내의 간격, 메뉴 및 초기화 버튼의 UI 레이캐스트 대상을 확인했다. 기존 캡처 18장도 함께 재생성했다. 로컬 저장 경로는 `Game/Logs/TFCORE18E/after`. [960×720 영어 수정 전](../Game/Logs/TFCORE18D/after/en-roster-inventory-960x720.png) · [영어 100% 수정 후](../Game/Logs/TFCORE18E/after/en-camera-menu-100-960x720.png) · [한국어 120% 수정 후](../Game/Logs/TFCORE18E/after/ko-camera-menu-120-960x720.png)
+- Play Mode `Map01DisplayOptionsTests|Map01CameraSceneTests` 2/2, GPU Play Mode `Map01UiRenderTests` 1/1. 카메라 안내 숨기기·복원, 메뉴 표시, 일시정지 및 월드 이동 입력 차단을 확인했다. 18C 렌더 명령과 같은 플래그를 사용하고 새 로그·캡처 폴더를 지정한다. 관련 로그는 `Game/Logs/TFCORE18E-{PlayMode,Render,Build,Windows}.log`.
+- Windows x64 [별도 내부 QA 후보](../Game/Builds/TFCORE18E/TaskForce.exe)는 `TaskForce.Rts.Editor.Map01SceneAuthoring.BuildCameraHelpLayoutWindows`로 빌드했다. `-batchmode -nographics -noaudio -tfFarmSeed 3112 -tfCore11B`로 8인 출격, 표시 옵션, 메뉴 입력 차단 및 목록 복귀를 확인했다. 수동 QA는 18E에서 출격 후 우상단 메뉴의 표시 설정에서 카메라 안내와 UI 배율을 바꿔 확인한다. 18E는 별도 로컬 프로필을 사용하고 18A·18D 빌드는 보존했다. 실제 창 조작, GPU 시간 및 FPS는 미검증이다.

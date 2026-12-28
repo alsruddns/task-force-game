@@ -17,6 +17,7 @@ namespace TaskForce.Rts
         private Button languageButton;
         private Text survivalTitle;
         private Text controlsLabel;
+        private RectTransform cameraTools;
         private Text survivalPresetLabel;
         private Text takeSupplyLabel;
         private Text treatmentLabel;
@@ -76,7 +77,7 @@ namespace TaskForce.Rts
             var canvas = objectivePanel.parent;
             if (command.HasMapSettlement && canvas.TryGetComponent<CanvasScaler>(out var scaler))
                 hudScaling = new DisplayCanvasScale(scaler, new Vector2(1280, 720));
-            var tools = CreatePanel("Camera and Training Tools", canvas, Vector2.one, new Vector2(-16, -16), new Vector2(330, 108));
+            var tools = cameraTools = CreatePanel("Camera and Training Tools", canvas, Vector2.one, new Vector2(-16, -16), new Vector2(330, 108));
             survivalTitle = objectivePanel.Find("Title").GetComponent<Text>();
             survivalTitle.color = selectedText.color;
             languageButton = CreateHudButton(objectivePanel, "HUD Language Button", 6, out languageLabel, 204, 120);
@@ -172,6 +173,15 @@ namespace TaskForce.Rts
             CreateAutoMedicalControls();
             hudLabels = canvas.GetComponentsInChildren<Text>(true);
             RefreshDetails();
+        }
+
+        internal void PlacePauseButton(RectTransform button)
+        {
+            const float gap = 12;
+            button.SetParent(cameraTools.parent, false);
+            button.anchoredPosition = cameraTools.anchoredPosition;
+            button.sizeDelta = new Vector2(146, 40);
+            cameraTools.anchoredPosition += Vector2.left * (button.rect.width + gap);
         }
 
         private static RectTransform CreatePanel(string name, Transform parent, Vector2 anchor, Vector2 position, Vector2 size)

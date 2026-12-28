@@ -1,9 +1,11 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -64,6 +66,8 @@ namespace TaskForce.Rts.Tests
                     yield return null;
                     Assert.That(GameObject.Find("Inventory Panel"), Is.Not.Null);
                     CapturePage(directory, language, "roster-inventory", "Squad Roster HUD", command.Display.Scale);
+                    foreach (int scale in new[] { 80, 90, 100, 110, 120 })
+                        CapturePage(directory, language, $"camera-menu-{scale}", "Camera and Training Tools", scale);
                 }
             }
             finally { UiText.SetLanguage(originalLanguage, persist: false); }
@@ -109,6 +113,8 @@ namespace TaskForce.Rts.Tests
                 Canvas.ForceUpdateCanvases();
                 var panel = GameObject.Find(panelName)?.GetComponent<RectTransform>();
                 Assert.That(panel, Is.Not.Null, panelName);
+                if (panelName == "Camera and Training Tools")
+                    AssertCameraMenuLayout(panel, camera, size, path);
                 var request = new RenderPipeline.StandardRequest { destination = target };
                 RenderPipeline.SubmitRenderRequest(camera, request);
                 Canvas.ForceUpdateCanvases();
@@ -129,9 +135,50 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        private static void AssertCameraMenuLayout(RectTransform tools, Camera camera, Vector2Int size, string caseName)
+        {
+            var menuButton = GameObject.Find("Pause Match").GetComponent<Button>();
+            var resetButton = GameObject.Find("Reset Camera").GetComponent<Button>();
+            var help = tools.Find("Controls").GetComponent<Text>();
+            var menu = ScreenBounds((RectTransform)menuButton.transform, camera);
+            var guide = ScreenBounds(tools, camera);
+            var helpBounds = ScreenBounds(help.rectTransform, camera);
+            var reset = ScreenBounds((RectTransform)resetButton.transform, camera);
+
+            foreach (var rect in new[] { menu, guide, helpBounds, reset })
+                Assert.That(rect.xMin >= 0 && rect.yMin >= 0 && rect.xMax <= size.x && rect.yMax <= size.y, Is.True, caseName);
+            Assert.That(menu.xMin, Is.GreaterThan(guide.xMax), caseName);
+            Assert.That(helpBounds.Overlaps(reset), Is.False, caseName);
+            var caption = menuButton.GetComponentInChildren<Text>();
+            var captionBounds = ScreenBounds(caption.rectTransform, camera);
+            Assert.That(menu.Contains(captionBounds.min) && menu.Contains(captionBounds.max), Is.True, caseName);
+            foreach (var button in new[] { menuButton, resetButton })
+            {
+                var pointer = new PointerEventData(EventSystem.current)
+                {
+                    position = ScreenBounds((RectTransform)button.transform, camera).center
+                };
+                var hits = new List<RaycastResult>();
+                EventSystem.current.RaycastAll(pointer, hits);
+                Assert.That(hits, Is.Not.Empty, $"{caseName}: {button.name}");
+                Assert.That(hits[0].gameObject.GetComponentInParent<Button>(), Is.SameAs(button), caseName);
+            }
+        }
+
+        private static Rect ScreenBounds(RectTransform element, Camera camera)
+        {
+            var corners = new Vector3[4];
+            element.GetWorldCorners(corners);
+            var min = RectTransformUtility.WorldToScreenPoint(camera, corners[0]);
+            var max = RectTransformUtility.WorldToScreenPoint(camera, corners[2]);
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+
         private static void RecordPanelText(string path, RectTransform panel, Camera camera)
         {
             var rows = panel.GetComponentsInChildren<Text>().Where(text => !string.IsNullOrEmpty(text.text)).ToList();
+            if (panel.name == "Camera and Training Tools")
+                rows.Add(GameObject.Find("Pause Match").GetComponentInChildren<Text>());
             var inventory = GameObject.Find("Inventory Panel");
             if (inventory != null) rows.AddRange(inventory.GetComponentsInChildren<Text>().Where(text => !string.IsNullOrEmpty(text.text)));
             var lines = rows.Select(text =>

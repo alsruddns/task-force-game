@@ -36,8 +36,13 @@ namespace TaskForce.Rts.Tests
                 yield return null;
                 Assert.That(command.SquadMembers.Count, Is.EqualTo(8));
                 Assert.That(GameObject.Find("Member cards"), Is.Null);
+                var tools = GameObject.Find("Camera and Training Tools").transform;
+                Assert.That(tools.Find("Controls").gameObject.activeSelf, Is.False);
+                Assert.That(GameObject.Find("Reset Camera"), Is.Not.Null);
                 Click("Pause Match");
                 Click("Open Display Options");
+                yield return null;
+                Assert.That(GameObject.Find("Pause Match"), Is.Null);
                 Assert.That(Time.timeScale, Is.Zero);
                 Assert.That(command.AcceptsWorldInput, Is.False);
                 var unit = command.SquadMembers[0];
@@ -45,6 +50,7 @@ namespace TaskForce.Rts.Tests
                 command.GetComponent<RtsInputController>().IssueWorldMove(Vector2.one * 100);
                 Assert.That(unit.Navigation.HasDestination, Is.False);
                 Click("Display Roster");
+                Click("Display CameraHelp");
                 var input = command.GetComponent<RtsInputController>();
                 Assert.That(input.HandleEscape(), Is.True);
                 Assert.That(Time.timeScale, Is.Zero);
@@ -53,6 +59,8 @@ namespace TaskForce.Rts.Tests
                 yield return null;
                 Assert.That(command.AcceptsWorldInput, Is.True);
                 Assert.That(GameObject.Find("Select member 8"), Is.Not.Null);
+                Assert.That(tools.Find("Controls").gameObject.activeSelf, Is.True);
+                Assert.That(GameObject.Find("Pause Match"), Is.Not.Null);
                 Assert.That(PlayerPrefs.GetString(GameDisplayOptions.PreferenceKey), Is.EqualTo(realKey));
             }
             finally { Time.timeScale = originalScale; }

@@ -57,9 +57,18 @@ namespace TaskForce.Rts
 
             pauseButton = SaveButton(root.transform, "Pause Match", "DisplayMenu", 0, 0, 115, () => TogglePause());
             pauseCaption = pauseButton.GetComponentInChildren<Text>();
+            var captionRect = pauseCaption.rectTransform;
+            captionRect.anchorMin = Vector2.zero;
+            captionRect.anchorMax = Vector2.one;
+            captionRect.offsetMin = new Vector2(4, 2);
+            captionRect.offsetMax = new Vector2(-4, -2);
+            pauseCaption.resizeTextForBestFit = true;
+            pauseCaption.resizeTextMinSize = 12;
+            pauseCaption.resizeTextMaxSize = pauseCaption.fontSize;
             var rect = (RectTransform)pauseButton.transform;
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1, 1);
             rect.anchoredPosition = new Vector2(-15, -15);
+            FindFirstObjectByType<PrototypeHud>()?.PlacePauseButton(rect);
             pauseButton.gameObject.SetActive(false);
 
             var shade = Element<Image>(root.transform, "Save Menu", Vector2.zero, Vector2.zero);
