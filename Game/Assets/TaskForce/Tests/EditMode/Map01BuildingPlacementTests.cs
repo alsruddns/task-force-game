@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using NUnit.Framework;
 using TaskForce.Rts.Editor;
@@ -94,6 +95,56 @@ namespace TaskForce.Rts.Tests
             Assert.That(draft.Apply(layout.Bounds), Is.False);
             Assert.That(draft.Issue(layout.Bounds), Does.Contain("changed"));
             Assert.That(building.position, Is.EqualTo(updated));
+        }
+
+        [Test]
+        public void GroundCheckComparesCurrentAndProposedFootprintsWithoutChangingSceneOrLayout()
+        {
+            var ground = ScriptableObject.CreateInstance<Map01Layout>();
+            try
+            {
+                ground.mainRiver = ground.riverBranch = Array.Empty<Vector2>();
+                ground.terrainZones = new[]
+                {
+                    new Map01Layout.TerrainZone { floor = 1, bounds = new Rect(-130, 20, 30, 50) },
+                    new Map01Layout.TerrainZone { floor = 2, bounds = new Rect(600, -30, 60, 90) }
+                };
+                var originalPosition = building.position;
+                var originalRotation = building.rotation;
+                bool wasDirty = fixture.isDirty;
+                string before = JsonUtility.ToJson(ground);
+
+                var draft = Map01BuildingPlacement.For(building);
+                draft.Location = new Vector2(-130, 45);
+                Assert.That(draft.Issue(ground.Bounds), Is.Null);
+                Assert.That(draft.SampleGround(ground, proposed: false), Is.EqualTo((9, 0, 0)));
+                Assert.That(draft.SampleGround(ground, proposed: true), Is.EqualTo((3, 6, 0)));
+                Assert.That(building.position, Is.EqualTo(originalPosition));
+                Assert.That(building.rotation, Is.EqualTo(originalRotation));
+                Assert.That(fixture.isDirty, Is.EqualTo(wasDirty));
+                Assert.That(JsonUtility.ToJson(ground), Is.EqualTo(before));
+            }
+            finally { Object.DestroyImmediate(ground); }
+        }
+
+        [Test]
+        public void GroundCheckRotatesSamplePointsWithTheDraft()
+        {
+            var ground = ScriptableObject.CreateInstance<Map01Layout>();
+            try
+            {
+                ground.mainRiver = ground.riverBranch = Array.Empty<Vector2>();
+                ground.terrainZones = new[]
+                {
+                    new Map01Layout.TerrainZone { floor = 1, bounds = new Rect(629, 0, 2, 1) }
+                };
+
+                var draft = Map01BuildingPlacement.For(building);
+                Assert.That(draft.SampleGround(ground, proposed: false), Is.EqualTo((9, 0, 0)));
+                draft.Yaw = 90;
+                Assert.That(draft.SampleGround(ground, proposed: true), Is.EqualTo((8, 1, 0)));
+            }
+            finally { Object.DestroyImmediate(ground); }
         }
 
         [Test]

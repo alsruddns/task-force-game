@@ -1050,3 +1050,12 @@ Map01의 `Map01 | 6 x 6 sectors` 아래 지역별 schematic 그룹에 있는 기
 
 - 숨김 Windows Unity Edit Mode `Map01BuildingPlacementTests|Map01TerrainBoundsDraftTests` 10/10. 임시 Preview Scene에서 스냅·회전 시 외곽 경계·오래된 초안 거부·Undo/Redo 및 다른 오브젝트의 위치 보존을 확인했다. 기존 Map01 씬의 대상 18개는 읽기 전용으로 식별했다.
 - 실제 도구 창 조작과 Scene 뷰 미리보기는 수동 미검증이다. Map01 원본 씬·레이아웃 에셋·저장 스키마는 변경되지 않았다. 테스트 로그 `Game/Logs/TFCORE17B-EditMode-Verified.{log,xml}`.
+
+
+## TF-CORE-17C 건물 배치 바닥 진단
+
+**Task Force → Map01 → Place schematic building**의 **Ground samples**에서 현재 배치와 초안 아래의 이동 가능·이동 불가·맵 외부 표본 수를 나란히 비교한다. 바닥의 3×3 표본은 건물 위치와 방향을 따라 움직인다. 초안 표본이 기존 이동 가능 지형과 겹치면 참고 경고를 표시한다. 초안이 유효하지 않으면 기존 배치 오류를 표시한다.
+
+진단은 `MapRoute.SectorSamples`와 `Map01Layout.GroundTraversable`을 재사용한다. 작성된 1층 지형을 표본으로 확인하는 읽기 전용 검사이며, 배치를 막거나 씬을 변경하지 않는다. 표본 사이, 실제 NavMesh 연결 및 건물끼리의 겹침은 이 검사에 포함되지 않는다. 경로 연결성은 기존 **Audit baked routes**에서 따로 확인한다.
+
+- 숨김 Windows Edit Mode `Map01BuildingPlacementTests|Map01PlacementAuthoringTests` 10/10. 임시 지형에서 9/9 이동 가능 표본이 이동 후 3/9로 바뀌는 결과, 회전 반영, 상층 설정 분리, 원본 Transform과 레이아웃 미변경을 확인했다. 기존 고정 배치·목표 검증 회귀도 통과했다. 창 표시와 수동 조작은 미검증. 로그 `Game/Logs/TFCORE17C-EditMode.{log,xml}`.

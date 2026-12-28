@@ -69,9 +69,26 @@ namespace TaskForce.Rts.Editor
 
             string issue = draft.Issue(layout.Bounds);
             if (issue != null) EditorGUILayout.HelpBox(issue, MessageType.Warning);
+            else DrawGroundCheck();
             using (new EditorGUI.DisabledScope(issue != null || !draft.HasChanges))
                 if (GUILayout.Button("Apply building placement") && draft.Apply(layout.Bounds))
                     UseTarget(selected);
+        }
+
+        private void DrawGroundCheck()
+        {
+            var current = draft.SampleGround(layout, proposed: false);
+            var proposed = draft.HasChanges ? draft.SampleGround(layout, proposed: true) : current;
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Ground samples", "Current → Draft", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Walkable", $"{current.Walkable} → {proposed.Walkable}");
+            EditorGUILayout.LabelField("Non-walkable", $"{current.NonWalkable} → {proposed.NonWalkable}");
+            if (current.Outside != 0 || proposed.Outside != 0)
+                EditorGUILayout.LabelField("Outside map", $"{current.Outside} → {proposed.Outside}");
+
+            if (proposed.Walkable != 0)
+                EditorGUILayout.HelpBox("The draft covers authored walkable ground at one or more sample points.", MessageType.Warning);
+            EditorGUILayout.HelpBox("Nine points under each footprint. Authored terrain only; run the baked route audit for navigation.", MessageType.Info);
         }
 
         private void DrawPreview(SceneView view)
@@ -159,6 +176,23 @@ namespace TaskForce.Rts.Editor
                     return "The rotated building footprint extends outside the map.";
             }
             return null;
+        }
+
+        internal (int Walkable, int NonWalkable, int Outside) SampleGround(Map01Layout layout, bool proposed)
+        {
+            var bounds = MeshBounds;
+            var matrix = proposed ? Matrix : originalMatrix;
+            var footprint = Rect.MinMaxRect(bounds.min.x, bounds.min.z, bounds.max.x, bounds.max.z);
+            int walkable = 0, nonWalkable = 0, outside = 0;
+            var map = layout.Bounds;
+            foreach (var local in MapRoute.SectorSamples(footprint))
+            {
+                var point = MapRoute.Flat(matrix.MultiplyPoint3x4(new Vector3(local.x, bounds.min.y, local.y)));
+                if (!map.Contains(point)) outside++;
+                else if (layout.GroundTraversable(point)) walkable++;
+                else nonWalkable++;
+            }
+            return (walkable, nonWalkable, outside);
         }
 
         internal bool Apply(Rect map)
