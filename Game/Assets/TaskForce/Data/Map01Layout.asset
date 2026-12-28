@@ -15,6 +15,52 @@ MonoBehaviour:
   worldTime:
     daylightSeconds: 180
     nighttimeSeconds: 420
+  weather:
+    intervalSeconds: 600
+    options:
+      difficulty: 1
+      fixedKind: 0
+      fixedLevel: 0
+    easy:
+    - 80
+    - 10
+    - 2
+    - 2
+    - 2
+    - 2
+    - 2
+    normal:
+    - 65
+    - 10
+    - 5
+    - 5
+    - 5
+    - 5
+    - 5
+    hard:
+    - 50
+    - 20
+    - 5
+    - 5
+    - 5
+    - 5
+    - 10
+    hell:
+    - 15
+    - 25
+    - 15
+    - 15
+    - 10
+    - 10
+    - 10
+    impossible:
+    - 5
+    - 15
+    - 15
+    - 15
+    - 20
+    - 15
+    - 15
   movementStat: 3
   playableBounds:
     serializedVersion: 2

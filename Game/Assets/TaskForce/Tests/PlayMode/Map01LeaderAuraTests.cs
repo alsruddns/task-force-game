@@ -53,6 +53,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(recipient.CurrentHealth - hp, Is.EqualTo(recovery + 1.5).Within(.01));
 
             yield return Deploy("Scout (4 max)");
+            Map01WeatherTests.SetWeather(command.ActiveEncounter);
             command.ActiveEncounter.WorldTime.TryRestore(new WorldTimeState(0));
             Assert.That(recipient.SightRange(200), Is.EqualTo(200));
             WarpLeader(10);

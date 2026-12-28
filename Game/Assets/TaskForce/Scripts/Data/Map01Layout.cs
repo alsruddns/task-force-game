@@ -6,6 +6,7 @@ namespace TaskForce.Rts
     public sealed class Map01Layout : ScriptableObject
     {
         public WorldTimeSettings worldTime = new();
+        public WeatherSettings weather = new();
 
         [Serializable]
         public struct Region

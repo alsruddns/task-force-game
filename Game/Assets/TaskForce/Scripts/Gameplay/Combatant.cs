@@ -64,7 +64,8 @@ namespace TaskForce.Rts
                 float multiplier = 1 + Mathf.Max(ActiveFirepowerBonus, Mathf.Max(aura.BasicDamage, instinct));
                 return !roleStats.HasValue ? attack : new AttackProfile((weapon?.Minimum ?? attack.Minimum) * multiplier,
                     (weapon?.Maximum ?? attack.Maximum) * multiplier,
-                    GrowthInvestment.AccuracyAt(AttributeRank(GrowthAttribute.Accuracy), AtNight) + training.Accuracy - AccuracyPenalty,
+                    GrowthInvestment.AccuracyAt(AttributeRank(GrowthAttribute.Accuracy), AtNight) + training.Accuracy - AccuracyPenalty +
+                        (encounter.Weather?.Accuracy ?? 0),
                     GrowthInvestment.CriticalChanceAt(AttributeRank(GrowthAttribute.CriticalChance)) +
                         (PrimaryItem?.PartBonuses.Critical ?? 0) + training.Critical + aura.CriticalChance,
                     GrowthInvestment.CriticalDamageAt(AttributeRank(GrowthAttribute.CriticalDamage)) + training.CriticalDamage + ProneCriticalBonus + aura.CriticalDamage);
@@ -77,7 +78,8 @@ namespace TaskForce.Rts
             roleStats.GetValueOrDefault().WalkSpeed / Map01Layout.MetersPerSecondPerStat +
                 AttributeRank(GrowthAttribute.Mobility) * GrowthInvestment.MovementStatPerRank +
                 (EliteTraining ? ClassSkills.EliteMoveBonus : 0) +
-                (EquippedArmor?.Armor.MoveStat ?? 0) + (MountedPart(PartClass.Frame)?.Move ?? 0) + Buff(ItemEffect.Mobility) + stimulant.MovementBonus,
+                (EquippedArmor?.Armor.MoveStat ?? 0) + (MountedPart(PartClass.Frame)?.Move ?? 0) + Buff(ItemEffect.Mobility) + stimulant.MovementBonus +
+                (encounter?.Weather?.Movement ?? 0),
             squadMember?.Inventory?.ReserveCount ?? 0, HasInjury(Injury.LegFracture) ? InjuryRules.LegSpeed : 1, ActionBlocked,
             squadMember?.Inventory?.ReserveLimit ?? UnitInventory.StandardReserveLimit) *
             Map01Layout.MetersPerSecondPerStat;
@@ -86,7 +88,7 @@ namespace TaskForce.Rts
         internal bool CanSprintOrJump => !ActionBlocked && !HasInjury(Injury.LegFracture);
         internal bool CanUseSkill => Alive && !ActionBlocked;
         internal float SightRange(float baseline) =>
-            HasInjury(Injury.Concussion) ? InjuryRules.ConcussionVisionMeters : baseline + ActiveLeaderAura.Sight;
+            HasInjury(Injury.Concussion) ? InjuryRules.ConcussionVisionMeters : Mathf.Max(0, baseline + ActiveLeaderAura.Sight);
         private float AccuracyPenalty => (HasInjury(Injury.ArmFracture) ? InjuryRules.ArmAccuracyPenalty : 0) +
             (HasInjury(Injury.Concussion) ? InjuryRules.ConcussionAccuracyPenalty : 0);
         internal float AttackInterval => Mathf.Max(.1f, ((PrimaryItem?.Definition.Weapon?.Interval ?? stats.interval) -
@@ -479,6 +481,15 @@ namespace TaskForce.Rts
 
         private bool HasEnemyAttackLine(Combatant other) =>
             !Physics.Linecast(transform.position + Vector3.up, other.transform.position + Vector3.up, obstacles);
+
+        internal void RefreshWeatherMovement() => navigation.SetWalkSpeed(WalkSpeed);
+
+        internal void ApplyWeatherExposure(double healthLoss, double energyLoss)
+        {
+            if (healthLoss > 0) ReceiveDirectHealthDamage(healthLoss);
+            if (!Alive || energyLoss <= 0 || Energy <= 0) return;
+            TrySpendEnergy(System.Math.Min(Energy, energyLoss));
+        }
 
         internal bool TrySpendEnergy(double amount)
         {

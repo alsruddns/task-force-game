@@ -29,6 +29,7 @@ namespace TaskForce.Rts.Tests
             var actor = rifle.GetComponent<Combatant>();
             var scoutCombat = scout.GetComponent<Combatant>();
             var encounter = command.ActiveEncounter;
+            Map01WeatherTests.SetWeather(encounter);
             Assert.That(encounter.WorldTime.TryRestore(new WorldTimeState(0)), Is.True);
             var enemy = encounter.Spawn(rifle.transform.position + Vector3.forward * 15);
             enemy.SetOrder(Order.Stop);

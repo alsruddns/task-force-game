@@ -26,6 +26,7 @@ namespace TaskForce.Rts.Tests
             yield return null;
             var command = Object.FindFirstObjectByType<UnitCommand>();
             var selection = Object.FindFirstObjectByType<UnitSelection>();
+            Map01WeatherTests.SetWeather(command.ActiveEncounter);
             command.ActiveEncounter.WorldTime.TryRestore(new WorldTimeState(0));
             var unit = selection.Units[0];
             selection.SelectSingle(unit, false);

@@ -21,7 +21,7 @@ namespace TaskForce.Rts
         internal void AddFlare(Vector3 point, double now) =>
             Flares.Add(point, now, settings.testFlare, planar: floors != null);
 
-        internal bool CanSee(Vector3 point, double now, bool isNight = false)
+        internal bool CanSee(Vector3 point, double now, bool isNight = false, float weatherSight = 0)
         {
             if (Flares.Covers(point, now)) return true;
 
@@ -33,7 +33,7 @@ namespace TaskForce.Rts
                     !unit.TryGetComponent<Combatant>(out var observer) || !observer.Alive || unit.HasExtracted) continue;
                 Vector3 origin = unit.transform.position;
                 int floor = floors != null ? floors.FloorAt(origin) : unit.SightFloor;
-                float range = observer.SightRange(settings.RangeAtFloor(floor, isNight));
+                float range = observer.SightRange(settings.RangeAtFloor(floor, isNight) + weatherSight);
                 if (targetFloor > floor || (point - origin).sqrMagnitude > range * range) continue;
                 if (!occlusion.Blocks(origin, point, includeGround: floors != null) &&
                     (floors == null || !floors.BlocksSight(origin, point))) return true;

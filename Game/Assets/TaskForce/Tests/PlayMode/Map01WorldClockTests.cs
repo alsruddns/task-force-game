@@ -19,6 +19,7 @@ namespace TaskForce.Rts.Tests
             var command = Object.FindFirstObjectByType<UnitCommand>();
             var selection = Object.FindFirstObjectByType<UnitSelection>();
             var encounter = command.ActiveEncounter;
+            Map01WeatherTests.SetWeather(encounter);
             var clock = encounter.WorldTime;
             var soldier = selection.Units[0];
             selection.SelectSingle(soldier, false);

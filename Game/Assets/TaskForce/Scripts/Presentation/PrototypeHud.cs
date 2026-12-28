@@ -64,7 +64,8 @@ namespace TaskForce.Rts
         private WaveSession observedWave;
         private RtsInputController input;
         private SquadUnit inspectedUnit;
-        private Text worldTimeLabel;
+        private Text worldTimeLabel, weatherLabel;
+        private (bool Korean, WeatherKind Kind, int Level, string Region, int Remaining)? shownWeather;
         private (bool Korean, bool Night, int Current, int Remaining)? shownWorldTime;
 
         private void Awake()
@@ -79,10 +80,12 @@ namespace TaskForce.Rts
             if (command.IsMapPreview)
             {
                 var clockPanel = CreatePanel("World Clock Panel", objectivePanel, Vector2.zero,
-                    new Vector2(0, -5), new Vector2(336, 28));
+                    new Vector2(0, -5), new Vector2(336, 72));
                 clockPanel.pivot = new Vector2(0, 1);
                 clockPanel.GetComponent<Image>().raycastTarget = false;
                 worldTimeLabel = CreateLabel("World Clock", clockPanel, 12, 3, 310);
+                weatherLabel = CreateLabel("Weather Status", clockPanel, 12, 25, 310);
+                PositionTop(weatherLabel.rectTransform, 12, 25, 310, 44);
                 clockPanel.gameObject.SetActive(false);
             }
 
@@ -578,9 +581,45 @@ namespace TaskForce.Rts
                     current / 60, current % 60, remaining / 60, remaining % 60, UiText.Get(night ? "WorldDay" : "WorldNight"));
         }
 
+        private void RefreshWeatherStatus()
+        {
+            var weather = command.ActiveEncounter?.Weather;
+            if (weatherLabel == null || weather == null) return;
+            var active = weather.Active;
+            var seconds = (int)System.Math.Ceiling(active.Kind == WeatherKind.None ? weather.ToNextRoll : active.Remaining);
+            var stamp = (UiText.IsKorean, active.Kind, active.Level, active.RegionId, seconds);
+            if (shownWeather == stamp) return;
+            shownWeather = stamp;
+            if (active.Kind == WeatherKind.None)
+            {
+                weatherLabel.text = UiText.Get("WeatherWaiting", seconds / 60, seconds % 60);
+                return;
+            }
+            string name = UiText.Get("Weather" + active.Kind);
+            if (active.Level > 0) name = UiText.Get("WeatherRank", name, active.Level);
+            if (active.RegionId != null)
+            {
+                string key = active.RegionId switch
+                {
+                    "forward-base" => "WeatherRegionForwardBase",
+                    "military" => "WeatherRegionMilitary",
+                    "research" => "WeatherRegionResearch",
+                    "port" => "WeatherRegionPort",
+                    "forest-checkpoint" => "WeatherRegionForest",
+                    "city-hospital" => "WeatherRegionHospital",
+                    "industry-logistics" => "WeatherRegionIndustry",
+                    _ => null
+                };
+                name = UiText.Get("WeatherLocation", name, key == null ? active.RegionId : UiText.Get(key));
+            }
+            weatherLabel.text = UiText.Get("WeatherActive", name, seconds / 60, seconds % 60);
+            if (WeatherCycle.IsRanked(active.Kind)) weatherLabel.text += "\n" + UiText.Get("WeatherPendingEffect");
+        }
+
         private void LateUpdate()
         {
             RefreshWorldTime();
+            RefreshWeatherStatus();
             RefreshInjuryTimers();
             RefreshArmorStatus();
             RefreshSkills();

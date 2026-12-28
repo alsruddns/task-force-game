@@ -37,18 +37,83 @@ namespace TaskForce.Rts
         private static bool RoleTraitsSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04M") >= 0;
         private static bool CombatBalanceSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04N") >= 0;
         private static bool WorldTimeSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore05A") >= 0;
+        private static bool WeatherSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore05B") >= 0;
         internal static bool Requested => InjurySmokeRequested || DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested && !CombatBalanceSmokeRequested && !WorldTimeSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested && !CombatBalanceSmokeRequested && !WorldTimeSmokeRequested && !WeatherSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            StartCoroutine(WorldTimeSmokeRequested ? VerifyWorldTimePlayer() : CombatBalanceSmokeRequested ? VerifyCombatBalancePlayer() : RoleTraitsSmokeRequested ? VerifyRoleTraitsPlayer() : SharedSkillSmokeRequested ? VerifySharedSkillPlayer() : TraitSmokeRequested ? VerifyCommonTraitsPlayer() : LeaderAuraSmokeRequested ? VerifyLeaderAuraPlayer() : MagazineSmokeRequested ? VerifyMagazinePlayer() : InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
+            StartCoroutine(WeatherSmokeRequested ? VerifyWeatherPlayer() : WorldTimeSmokeRequested ? VerifyWorldTimePlayer() : CombatBalanceSmokeRequested ? VerifyCombatBalancePlayer() : RoleTraitsSmokeRequested ? VerifyRoleTraitsPlayer() : SharedSkillSmokeRequested ? VerifySharedSkillPlayer() : TraitSmokeRequested ? VerifyCommonTraitsPlayer() : LeaderAuraSmokeRequested ? VerifyLeaderAuraPlayer() : MagazineSmokeRequested ? VerifyMagazinePlayer() : InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
                 LogisticsSmokeRequested ? VerifyLogisticsPlayer() : InventorySmokeRequested ? VerifyInventoryPlayer() :
                 InjurySmokeRequested ? VerifyInjuryPlayer() : DamageSmokeRequested ? VerifyDamagePlayer() :
                 PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private static bool ApplyProbeWeather(Encounter encounter, WeatherKind kind, double time)
+        {
+            var state = encounter.Weather.Snapshot;
+            state.options.fixedKind = kind;
+            state.options.fixedLevel = 0;
+            state.elapsed = time;
+            return encounter.RestoreWeather(state);
+        }
+
+        private IEnumerator VerifyWeatherPlayer()
+        {
+            yield return null;
+            var selection = GetComponent<UnitSelection>();
+            var command = GetComponent<UnitCommand>();
+            bool deployed = Press("Use default squad");
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            var weather = encounter?.Weather;
+            if (!deployed || weather == null || selection.Units.Count == 0)
+            {
+                Debug.LogError("TFCORE05B: formation failed.");
+                Application.Quit(2);
+                yield break;
+            }
+            var initial = weather.Active.Kind;
+            var soldier = selection.Units[0];
+            var actor = soldier.GetComponent<Combatant>();
+            for (int i = 1; i < selection.Units.Count; i++) selection.Units[i].gameObject.SetActive(false);
+            var origin = new Vector3(-1050, 0, -1200);
+            bool positioned = soldier.Navigation.Agent.Warp(origin);
+            var target = origin + Vector3.right * 175;
+            encounter.WorldTime.TryRestore(new WorldTimeState(180));
+            ApplyProbeWeather(encounter, WeatherKind.Clear, 0);
+            bool clear = encounter.CanSquadSee(target);
+            ApplyProbeWeather(encounter, WeatherKind.Fog, 0);
+            bool fog = encounter.CanSquadSee(target);
+            encounter.AddTestFlare(target);
+            bool flare = encounter.CanSquadSee(target);
+            float walk = soldier.Navigation.Agent.speed;
+            ApplyProbeWeather(encounter, WeatherKind.Snow, 299.95);
+            bool snow = Math.Abs(soldier.Navigation.Agent.speed - (walk - 1)) < .001;
+            double hp = actor.CurrentHealth, shield = actor.Shield;
+            actor.ApplyWeatherExposure(.5, 0);
+            bool direct = actor.CurrentHealth == hp - .5 && actor.Shield == shield;
+            yield return new WaitForSeconds(.15f);
+            bool expired = weather.Active.Kind == WeatherKind.None && Math.Abs(soldier.Navigation.Agent.speed - walk) < .001;
+            ApplyProbeWeather(encounter, WeatherKind.Thunderstorm, 599.95);
+            double saved = weather.Snapshot.elapsed;
+            double mp = actor.Energy;
+            Time.timeScale = 0;
+            yield return new WaitForSecondsRealtime(.15f);
+            bool paused = weather.Snapshot.elapsed == saved;
+            Time.timeScale = 1;
+            yield return new WaitForSeconds(.3f);
+            double accuracy = actor.AttackProfile.Accuracy;
+            bool thunder = weather.Active.Kind == WeatherKind.Thunderstorm && actor.Energy < mp;
+            string label = GameObject.Find("Weather Status")?.GetComponent<Text>().text;
+            bool hud = label?.Contains(UiText.Get("WeatherThunderstorm")) == true;
+            bool passed = initial != WeatherKind.None && positioned && clear && !fog && flare && snow &&
+                direct && expired && paused && thunder && Math.Abs(accuracy - .65) < .0001 && hud;
+            Debug.Log($"TFCORE05B: passed={passed} initial={initial} sight={clear}/{fog}/{flare} snow={snow}/{direct}/{expired} pause={paused} thunder={thunder} accuracy={accuracy:P0} hud={hud}");
+            Application.Quit(passed ? 0 : 2);
         }
 
         private IEnumerator VerifyWorldTimePlayer()
@@ -67,6 +132,7 @@ namespace TaskForce.Rts
                 yield break;
             }
 
+            ApplyProbeWeather(encounter, WeatherKind.Clear, 400);
             double initial = clock.Snapshot.cycleSeconds;
             var soldier = selection.Units[0];
             var actor = soldier.GetComponent<Combatant>();
@@ -119,6 +185,7 @@ namespace TaskForce.Rts
             selection.SelectSingle(rifle, false);
             var actor = rifle.GetComponent<Combatant>();
             var clock = command.ActiveEncounter.WorldTime;
+            ApplyProbeWeather(command.ActiveEncounter, WeatherKind.Clear, 400);
             clock.TryRestore(new WorldTimeState(0));
             var baseline = actor.AttackProfile;
             clock.TryRestore(new WorldTimeState(180));

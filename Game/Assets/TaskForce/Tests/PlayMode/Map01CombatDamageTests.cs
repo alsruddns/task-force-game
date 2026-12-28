@@ -23,6 +23,7 @@ namespace TaskForce.Rts.Tests
             var actor = unit.GetComponent<Combatant>();
             var other = selection.Units[1].GetComponent<Combatant>();
             var encounter = command.ActiveEncounter;
+            Map01WeatherTests.SetWeather(encounter);
             encounter.WorldTime.TryRestore(new WorldTimeState(0));
 
             Assert.That(actor.Defense, Is.EqualTo(45));

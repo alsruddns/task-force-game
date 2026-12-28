@@ -8,6 +8,7 @@ namespace TaskForce.Rts
     {
         public CombatSettings Config { get; private set; }
         internal WorldClock WorldTime { get; private set; }
+        internal WeatherCycle Weather { get; private set; }
         internal bool PlayerCombatAtNight => WorldTime?.IsNight == true;
         private int matchSeed;
         internal bool CoreMatch { get; private set; }
@@ -40,13 +41,13 @@ namespace TaskForce.Rts
             if (Farming != null && WaveDemo?.Status.Phase != WavePhase.Cleared) AdvanceFarm(now - farmStarted);
             if (CoreMatch && Time.deltaTime > 0 && WaveDemo?.Status.Phase != WavePhase.Cleared)
             {
-                AdvanceWorldTime(Time.deltaTime);
+                AdvanceEnvironment(Time.deltaTime);
                 AdvanceCorpseCooldowns(now);
                 AdvanceInstallations(now, Time.deltaTime);
             }
         }
 
-        private void AdvanceWorldTime(double delta)
+        private void AdvanceEnvironment(double delta)
         {
             if (WorldTime == null) return;
             foreach (var unit in squad)
@@ -57,8 +58,41 @@ namespace TaskForce.Rts
                 bool wasNight = WorldTime.IsNight;
                 WorldTime.Advance(delta);
                 if (wasNight != WorldTime.IsNight) nextMarkerScan = 0;
+                AdvanceWeather(delta);
                 break;
             }
+        }
+
+        private void AdvanceWeather(double delta)
+        {
+            if (Weather == null) return;
+            var previous = Weather.ActiveKind;
+            var exposure = Weather.Advance(delta);
+            RefreshWeather(previous);
+            if (exposure.HealthLoss <= 0 && exposure.EnergyLoss <= 0) return;
+            foreach (var unit in squad)
+                if (unit != null && !unit.HasExtracted && unit.TryGetComponent<Combatant>(out var actor) && actor.Alive)
+                    actor.ApplyWeatherExposure(exposure.HealthLoss, exposure.EnergyLoss);
+        }
+
+        internal bool RestoreWeather(WeatherState snapshot)
+        {
+            if (Weather == null) return false;
+            var previous = Weather.ActiveKind;
+            if (!Weather.TryRestore(snapshot)) return false;
+            RefreshWeather(previous);
+            return true;
+        }
+
+        private void RefreshWeather(WeatherKind previous)
+        {
+            var current = Weather.ActiveKind;
+            if (previous == current) return;
+            nextMarkerScan = 0;
+            if (previous != WeatherKind.Snow && current != WeatherKind.Snow) return;
+            foreach (var unit in squad)
+                if (unit != null && !unit.HasExtracted && unit.TryGetComponent<Combatant>(out var actor) && actor.Alive)
+                    actor.RefreshWeatherMovement();
         }
 
         internal ExtractionProgress ReadBoarding(Vector3 center, SurvivalSettings settings)
@@ -96,7 +130,7 @@ namespace TaskForce.Rts
         }
 
         internal FlareVision FlareVision => squadVision.Flares;
-        internal bool CanSquadSee(Vector3 point) => InstallationLightCovers(point) || squadVision.CanSee(point, Time.timeAsDouble, PlayerCombatAtNight);
+        internal bool CanSquadSee(Vector3 point) => InstallationLightCovers(point) || squadVision.CanSee(point, Time.timeAsDouble, PlayerCombatAtNight, Weather?.Sight ?? 0);
 
         internal void AddTestFlare(Vector3 point)
         {
@@ -168,6 +202,7 @@ namespace TaskForce.Rts
                 matchSeed = ReadMatchSeed();
                 // An independent stream keeps the existing farming sequence stable.
                 WorldTime = new WorldClock(map?.worldTime ?? new WorldTimeSettings(), new System.Random(matchSeed ^ 0x3a6d19));
+                Weather = new WeatherCycle(map?.weather ?? new WeatherSettings(), matchSeed ^ 0x48cbe6, map?.regions);
             }
             supportFloors = floors;
             supportMap = map;

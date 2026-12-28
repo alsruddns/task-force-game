@@ -494,3 +494,16 @@ GDD 소총수 W/E/R 최신 기획은 문서에 동기화했다. 실제 스킬 �
 Edit Mode `WorldClockTests|SquadVisionTests|FlareVisionTests` 12/12. Play Mode `Map01WorldClockTests|Map01CombatBalanceTests|Map01CombatDamageTests|SharedSightRespectsFloorAndSightZonesUntilAFlareRevealsThem|Map01InjuryTests|HealthSightCriticalDefenseAndSkillDamageAurasUseLiveStats|Map01FarmingTests|SharedVisionGatesDirectTargetingAndDamage|ConfiguredFloorsExtendVisionOnTheSameTestLane|TestFlareButtonRevealsGroundAndExpiryStopsDirectFire`에서 10/11 통과했다. 주간 부상의 기존 명중 기대값을 45%로 맞추고, 야간 40%와 양쪽 뇌진탕 시야 50m를 추가 검증했다. `Map01InjuryTests` 선별 재실행 2/2와 합쳐 중복을 제외한 11개 모두 통과했다.
 
 Windows x64 `Game/Builds/TFCORE05A/TaskForce.exe`를 `-batchmode -nographics -tfCore05A -tfFarmSeed 3103 -logFile TFCORE05A-Windows.log`로 실행했다. 기본 분대 편성부터 Map01 출격, 시드 기준 시작 시각 약 191.36초, 일시정지와 재개, 야간 명중 85%, 175m 표적의 주야 시야 차이, 조명 공개, 600초 순환과 HUD를 확인했다. 종료 코드 0. 기록은 `Game/Logs/TFCORE05A-*`에 있다. 수동 재현은 빌드 실행 → 기본 분대 출격 → 좌상단 월드 시각과 전환까지 남은 시간 확인 순서다. Windows 잠금 상태로 마우스·키보드 조작 및 실제 한글 글리프와 화면 배치는 검수하지 못했다.
+
+## TF-CORE-05B Map01 전역 기상
+
+GDD v0.70 §8.5 및 AGENTS v27. Map01 기준 보통 난이도로 시작하며, 맵 설정에서 5개 난이도와 고정 기상 종류·강도를 지정할 수 있다. 기상은 경기 시작과 경기 시뮬레이션 시간 600초 간격으로 결정한다. 효과가 끝나면 다음 발동까지 공백이 있다. 각 가중치 행은 7종 합계 100을 검증하며 시드는 파밍·주야와 독립된 난수 흐름을 사용한다. 상태에는 경과·시드·난이도와 고정 설정이 들어가며 직렬화 후 같은 발동을 복원한다. 일시정지와 탈출 완료 또는 생존·미탈출 대원이 없는 상태에서는 기상 시간이 정지한다.
+
+- 맑음 시야 +100m·300초, 안개 −50m·300초. 주야·층·오라와 합성하며 뇌진탕 시야 50m 및 조명 공개는 기존 규칙을 따른다.
+- 눈은 300초 동안 대원 HP를 초당 0.5 직접 감소시키고 이동 스탯 −0.1을 적용한다. 뇌우는 180초 동안 MP 초당 −1과 명중 −20%p를 적용한다. 기존 자연재생·부상 계산과 함께 작동한다. 환경 피해는 방어·쉴드와 피격 상태 추첨 경로를 거치지 않는다.
+- 토네이도·지진·돌풍은 180초·LV1~4 스케줄과 HUD를 지원한다. 토네이도와 지진은 맵의 지역 ID를 지정하며 실제 지역 효과와 경보는 05C 후속이다. 돌풍의 실제 게임 효과, 난이도·고정 기상 선택 UI, 전체 경기 저장 UI도 후속이다.
+- 기획실 원문에서 GDD v0.70 의무장교 변경을 동기화했다. 의무장교와 소총수의 최근 스킬 수치·효과는 후속 개발 목록이다.
+
+Edit Mode `WeatherCycleTests|WorldClockTests|SquadVisionTests` 14/14. Play Mode `Map01WeatherTests|Map01WorldClockTests|Map01CombatBalanceTests|Map01CombatDamageTests|Map01InjuryTests|HealthSightCriticalDefenseAndSkillDamageAurasUseLiveStats|SharedSightRespectsFloorAndSightZonesUntilAFlareRevealsThem|Map01FarmingTests` 9/9. 같은 시드의 순서·복원, 5개 가중치 행, 만료와 600초 경계, 일시정지·탈출, 주야·시야·조명, 눈 HP 직접 피해와 이동, 뇌우 MP와 명중 조합을 확인했다.
+
+Windows x64 `Game/Builds/TFCORE05B/TaskForce.exe`에서 `-batchmode -nographics -tfCore05B -tfFarmSeed 3103 -logFile TFCORE05B-Windows.log` 자동 실행. 기본 분대 출격, 첫 맑음, 맑음/안개/조명의 시야, 눈의 직접 HP 피해와 이동 변경·만료, 일시정지, 10분 경계의 뇌우, 야간 뇌우 명중 65%, HUD를 확인했고 종료 코드 0. 로그는 `Game/Logs/TFCORE05B-*`에 있다. 수동 경로는 새 빌드에서 기본 분대를 출격시킨 뒤 좌상단 기상 및 남은 시간을 확인한다. Windows 잠금 상태로 실제 조작, 한글 글리프와 화면 배치는 미검수다.
