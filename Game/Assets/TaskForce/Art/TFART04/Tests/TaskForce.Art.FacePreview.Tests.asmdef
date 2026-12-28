@@ -1,0 +1,1 @@
+{"name":"TaskForce.Art.FacePreview.Tests","references":["TaskForce.Art.FacePreview","TaskForce.Art.Preview","TaskForce.Art.InventoryPreview"],"optionalUnityReferences":["TestAssemblies"],"autoReferenced":false}

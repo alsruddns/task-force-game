@@ -1,0 +1,19 @@
+{
+  "bones": 22,
+  "base_parts": 63,
+  "accessories": {
+    "Face_Shades": {
+      "triangles": 848,
+      "materials": 2
+    },
+    "Face_Goggles": {
+      "triangles": 912,
+      "materials": 2
+    },
+    "Face_Cover": {
+      "triangles": 1192,
+      "materials": 5
+    }
+  },
+  "unique_materials": 6
+}

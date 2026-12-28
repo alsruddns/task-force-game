@@ -16,7 +16,7 @@ namespace TaskForce.Art.Preview
         public string ArmorId => armorId;
         public string HeldId => heldId;
         public int ModelPartCount => Parts.Length;
-        private Renderer[] Parts => renderers ??= GetComponentsInChildren<Renderer>(true);
+        private Renderer[] Parts => renderers ??= GetComponentsInChildren<Renderer>(true).Where(r => !r.name.StartsWith("Face_", StringComparison.Ordinal)).ToArray();
         public void Configure(ArtVisualCatalog data, bool controls) { catalog = data; showPreviewControls = controls; }
         private static bool HasPrefix(Renderer r, string prefix) => !string.IsNullOrEmpty(prefix) && r.name.StartsWith(prefix + "_", StringComparison.Ordinal);
         private bool Resolve(string id, ArtVisualCatalog.Slot slot, out string prefix)

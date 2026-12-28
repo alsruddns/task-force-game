@@ -1,0 +1,44 @@
+{
+  "Face_Cover": {
+    "Idle": {
+      "movement_m": 0.013701317611148144,
+      "head_local_drift_m": 5.290436886571864e-07
+    },
+    "Walk": {
+      "movement_m": 0.02748167448466618,
+      "head_local_drift_m": 4.321978989920967e-07
+    },
+    "Hit": {
+      "movement_m": 0.20003040298689562,
+      "head_local_drift_m": 3.207213170831037e-07
+    }
+  },
+  "Face_Goggles": {
+    "Idle": {
+      "movement_m": 0.01395405455623237,
+      "head_local_drift_m": 5.066394805908203e-07
+    },
+    "Walk": {
+      "movement_m": 0.02773742123545062,
+      "head_local_drift_m": 4.4015313830396326e-07
+    },
+    "Hit": {
+      "movement_m": 0.19990684444564857,
+      "head_local_drift_m": 2.8461315400770394e-07
+    }
+  },
+  "Face_Shades": {
+    "Idle": {
+      "movement_m": 0.013501276969182092,
+      "head_local_drift_m": 5.438923835754395e-07
+    },
+    "Walk": {
+      "movement_m": 0.026237248746215826,
+      "head_local_drift_m": 4.104079807014528e-07
+    },
+    "Hit": {
+      "movement_m": 0.19557057139105102,
+      "head_local_drift_m": 2.6034422531211596e-07
+    }
+  }
+}

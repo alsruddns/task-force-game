@@ -1,0 +1,17 @@
+TFART04_MATERIAL_PASS Rifleman_Ethan textured=20/27
+TFART04_SWAP_PASS all=63 base=16 light=18 reinforced=25 amber=2 ice=2 repeated/removal/unknown/cross-slot=pass
+TFART04_CLIP_PASS Rifleman_Ethan Idle seconds=2.000 delta=0.0122m
+TFART04_CLIP_PASS Rifleman_Ethan Walk seconds=1.000 delta=0.3018m
+TFART04_CLIP_PASS Rifleman_Ethan Attack seconds=0.700 delta=0.7573m
+TFART04_CLIP_PASS Rifleman_Ethan Hit seconds=0.700 delta=0.5551m
+TFART04_FACE_MOTION Shades Idle delta=0.0086m headLocalDrift=0.000000m
+TFART04_FACE_MOTION Shades Walk delta=0.0261m headLocalDrift=0.000000m
+TFART04_FACE_MOTION Shades Hit delta=0.1924m headLocalDrift=0.000001m
+TFART04_FACE_MOTION Goggles Idle delta=0.0088m headLocalDrift=0.000000m
+TFART04_FACE_MOTION Goggles Walk delta=0.0276m headLocalDrift=0.000000m
+TFART04_FACE_MOTION Goggles Hit delta=0.1966m headLocalDrift=0.000001m
+TFART04_FACE_MOTION Cover Idle delta=0.0087m headLocalDrift=0.000000m
+TFART04_FACE_MOTION Cover Walk delta=0.0273m headLocalDrift=0.000000m
+TFART04_FACE_MOTION Cover Hit delta=0.1967m headLocalDrift=0.000001m
+TFART04_FACE_SWAP_PASS groups=3 body=63 exclusive/removed/invalid/gear-independent=pass
+TFART04_ALL_PASS

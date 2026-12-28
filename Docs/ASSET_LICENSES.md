@@ -66,3 +66,6 @@ Derivatives use only the TF-ART-01 GNM v4 generated meshes, our original modular
 
 ## TF-ART-03 continuation (2026-12-28)
 The GNM-derived TF-ART-02 models were given original UV projection, deterministic procedural 256px tile albedo/normal textures, original iris/pupil and clothing panel geometry. All maps and geometry are local and original; no external images, paid services, raw GNM weights or new third-party assets. Retain TF-ART-01 attribution and upstream Apache 2.0 LICENSE. Files: ArtPipeline/TF-ART-03 and Game/Assets/TaskForce/Art/TFART03. The separate inventory appearance adapter uses existing item IDs and presentation-only visual mappings, without gameplay behavior changes.
+
+## TF-ART-04 continuation (2026-12-28)
+Original nonfunctional cosmetic face styles (opaque shades, goggles and fictional lower-face covering/visor) created locally on the existing TF-ART-03 GNM-derived mesh and head bone. Existing body and textures reused, no new third-party content or externally generated images; Apache 2.0 GNM attribution/License unchanged. ArtPipeline/TF-ART-04 and Game/Assets/TaskForce/Art/TFART04 contain the editable source/preview.
