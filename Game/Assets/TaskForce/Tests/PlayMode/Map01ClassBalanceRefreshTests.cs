@@ -21,6 +21,7 @@ namespace TaskForce.Rts.Tests
             yield return null;
             GameObject.Find("Team Name").GetComponent<InputField>().text = "Balance checkpoint";
             Press("Add Medic (2 max)");
+            Map01Probe.PurchaseProbeRoles(Object.FindFirstObjectByType<FormationPanel>(), new TraitProfile(400), "engineer", "javelin");
             Press("Add Engineer (4 max)");
             Press("Add Javelin (4 max)");
             Press("Add Scout (4 max)");

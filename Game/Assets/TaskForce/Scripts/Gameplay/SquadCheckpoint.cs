@@ -25,6 +25,7 @@ namespace TaskForce.Rts
         public string teamName;
         public string[] selection;
         public SquadMemberCheckpoint[] members;
+        public SquadGroupCheckpoint[] groups;
         internal bool StructurallyValid => version == CurrentVersion && teamName != null && !teamName.Any(char.IsControl) &&
             selection != null && selection.Distinct(StringComparer.Ordinal).Count() == selection.Length &&
             members is { Length: > 0 and <= 8 } && members.All(member => member?.Valid == true) &&
@@ -32,7 +33,13 @@ namespace TaskForce.Rts
             members.Select(member => member.memberId).Distinct().Count() == members.Length &&
             members.Count(member => member.leader) <= 1 &&
             selection.All(id => members.Any(member => member.unitId == id && member.life == SquadLife.Active)) &&
-            UniqueItems();
+            ValidGroups() && UniqueItems();
+
+        private bool ValidGroups() => groups == null || (groups.All(group => group != null &&
+            group.slot is >= 0 and < 10 && group.members is { Length: > 0 } &&
+            group.members.Distinct(StringComparer.Ordinal).Count() == group.members.Length &&
+            group.members.All(id => members.Any(member => member.unitId == id))) &&
+            groups.Select(group => group.slot).Distinct().Count() == groups.Length);
 
         private bool UniqueItems() => RegisterItemIds(new HashSet<Guid>());
 
@@ -50,6 +57,13 @@ namespace TaskForce.Rts
             }
             return true;
         }
+    }
+
+    [Serializable]
+    internal sealed class SquadGroupCheckpoint
+    {
+        public int slot;
+        public string[] members;
     }
 
     internal enum SquadLife { Active, Dead, Extracted }

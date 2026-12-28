@@ -160,6 +160,7 @@ namespace TaskForce.Rts
                 injuryList.alignment = TextAnchor.UpperLeft;
                 injuryPanel.gameObject.SetActive(false);
             }
+            CreateRosterStrip();
             CreateInventoryPanel(canvas);
             CreateSkillPanel(canvas);
             CreateInstallationPanel(canvas);
@@ -616,6 +617,7 @@ namespace TaskForce.Rts
             RefreshArmorStatus();
             RefreshSkills();
             RefreshInstallationPanel();
+            RefreshRosterStrip();
             if (floorRules != null)
             {
                 var mapControls = (Floor: floorRules.DisplayedFloor, Automatic: floorRules.AutomaticDisplay, Placing: input.PlacingMarker);

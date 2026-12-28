@@ -738,3 +738,14 @@ GDD v0.86 §8.2·§8.5·§10.3 및 AGENTS v29. Map01 싱글 편성에서 이지�
 - Edit Mode `SurvivalSettlementTests|WeatherCycleTests|MatchCheckpointStoreTests|SurvivalWaveRunTests` 24/24.
 - Play Mode 11개 통과. 직접 관련 회귀 9개는 `Map01PlayerSaveTests.PauseSavesAndReturnsToFormationThenRestoresTheSameRun|Map01SettlementTests|Map01ResumeTests|Map01SurvivalWaveTests`. `Map01DifficultyTests` 2개는 기존 4슬롯과 테스트 전용 8명 대형을 구분해 재실행했다. 어려움·헬 클리어와 이어하기, 중복 XP 방지, 보통 1명/8명 웨이브 동일성을 확인했다. 8인 비교에는 테스트 장면에만 대원 4명을 추가했다.
 - Windows x64 `Game/Builds/TFCORE10A/TaskForce.exe`. `-batchmode -nographics -tfCore10A -tfFarmSeed 3112`에 이지용 `-tfDifficultyEasy`를 추가해 두 난이도를 실제 편성 화면에서 선택했다. 이지 맑음·168 XP, 어려움 안개·262.5 XP, 어려움 클리어의 헬 해금과 결과 HUD를 확인했고 두 실행 모두 종료 코드 0이다. 웨이브 전체 개체 생성 대신 일정만 전진시켰고 계정은 격리했다. 로그 `Game/Logs/TFCORE10A-Windows-{Easy,Hard}.log`. 수동 조작·화면 배치와 실시간 50분 플레이는 미검증이다.
+
+## TF-CORE-10B Map01 1~8인 편성과 대원 HUD
+
+GDD v0.86 §3·§4·§5 및 AGENTS v29. Map01 싱글 편성의 정원은 맵 설정 8슬롯이다. 팀명과 대장 1명이 필요하고, 빈 슬롯에 병과를 추가하거나 기존 대원을 제거할 수 있다. 소총수는 최대 4명, 나머지 병과는 각 2명까지 편성한다. 출격 시 필요한 배치 슬롯을 NavMesh에서 확인하고 기존 전투 진입점으로 바로 시작한다. 웨이브 일정과 수량은 그대로다.
+
+기본 병과 4종을 제공하며, 기관총병 100 XP, 재블린 150 XP, 공병 250 XP, 진압병 300 XP, 스나이퍼 400 XP를 기존 계정 XP에서 차감해 해금한다. 기존 특성·난이도 및 성장 프리셋을 재사용한다. 영어 기본 이름과 싱글 이름 편집을 제공하고 프리셋·경기 저장·결과에 이름을 보존한다. 이전 저장과 계정 데이터의 신규 필드는 선택적으로 읽는다. Map01 플레이 HUD 카드의 장식은 임시 병과·이름 표식이며 별도 초상화 자산을 추가하지 않았다. 카드의 대장·체력·상태를 보고 개별 또는 전체 선택할 수 있다. Ctrl+1~0으로 부대를 저장하고 1~0 또는 번호 버튼으로 선택한다. 부대는 안정적인 대원 ID로 저장하며 카드는 표시하거나 접을 수 있다.
+
+- Edit Mode `SquadFormationTests|AutoGrowthTests|SurvivalSettlementTests|MatchCheckpointStoreTests` 26/26. 역할 한도, 구매·중복 차감 방지, 프로필과 이름 있는 프리셋 복원을 확인했다.
+- Play Mode `Map01PlayerSaveTests|Map01DifficultyTests|Map01ClassBalanceRefreshTests|Map01SettlementTests|Map01ResumeTests`에서 직접 영향 15개 통과. 8인 저장·이어하기 테스트는 HUD가 다시 활성화된 프레임을 기다리도록 수정 후 재실행했다. 실제 편성, 잠긴 공병, 1/8인 출격, 8인 저장·이어하기의 대원 ID·이름·대장·선택 부대, 동일 웨이브와 결과 XP를 확인했다.
+- Windows x64 `Game/Builds/TFCORE10B/TaskForce.exe`. `-tfCore10B -tfFarmSeed 3112`, 1인 검증에는 `-tfRosterSolo` 추가. 실제 UI로 편성·출격·선택·저장·결과까지 실행해 전원 탈출 시 1명 210 XP, 8명 280 XP를 격리 프로필에서 확인했다. 웨이브 일정만 테스트 시간으로 앞당겼다.
+- RX 570 Direct3D 실행에서 960×720, 1280×720, 1920×1080, 2560×1440의 8인 편성과 HUD 패널이 화면 경계 안에 있음을 확인했다. 네 실행 모두 종료 코드 0. 캡처 PNG가 생성되지 않아 글꼴·텍스트 잘림과 실제 화면의 시각 검수 및 수동 입력은 미검증이다. 로그 `Game/Logs/TFCORE10B-verified-*.log` 및 `Game/Logs/TFCORE10B-Windows-verified-Solo.log`.

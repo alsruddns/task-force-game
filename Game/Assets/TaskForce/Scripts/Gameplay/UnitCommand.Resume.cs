@@ -29,6 +29,8 @@ namespace TaskForce.Rts
             if (status != CheckpointStatus.Ok) return status;
             if (!saved.HasResumeState)
                 return CheckpointStatus.Incompatible;
+            if (!EnsureDeploymentSlots(saved.squad.members.Length))
+                return CheckpointStatus.Unavailable;
 
             float previousScale = Time.timeScale;
             Time.timeScale = 0;

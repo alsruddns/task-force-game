@@ -25,16 +25,21 @@ namespace TaskForce.Rts
     {
         internal readonly int MemberId;
         internal readonly long Level;
-        internal readonly string RoleId, RoleLabel;
+        internal readonly string RoleId, RoleLabel, Name, UnitId;
+        internal readonly bool Leader;
         internal readonly EvacuationMemberState State;
         internal readonly decimal Experience, PostCapExperience;
 
         internal EvacuationMemberResult(int memberId, string roleId, string roleLabel, EvacuationMemberState state,
-            long level, decimal experience, decimal postCapExperience)
+            long level, decimal experience, decimal postCapExperience, string name = null, string unitId = null,
+            bool leader = false)
         {
             MemberId = memberId;
             RoleId = roleId;
             RoleLabel = roleLabel;
+            Name = name;
+            UnitId = unitId;
+            Leader = leader;
             State = state;
             Level = level;
             Experience = experience;

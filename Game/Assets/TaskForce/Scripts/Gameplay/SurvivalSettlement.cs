@@ -40,7 +40,8 @@ namespace TaskForce.Rts
                 roamingCreated = roam?.Created ?? 0, roamingDefeated = roam?.Defeated ?? 0,
                 members = result.Members.Select(member => new MatchMemberRecord
                 {
-                    id = member.MemberId, role = member.RoleId, label = member.RoleLabel, level = member.Level, state = member.State
+                    id = member.MemberId, role = member.RoleId, label = member.RoleLabel, level = member.Level, state = member.State,
+                    name = member.Name, unitId = member.UnitId, leader = member.Leader
                 }).ToArray()
             };
         }
@@ -51,7 +52,8 @@ namespace TaskForce.Rts
     {
         public int id;
         public long level;
-        public string role, label;
+        public string role, label, name, unitId;
+        public bool leader;
         public EvacuationMemberState state;
         internal bool Valid => id > 0 && level is >= 1 and <= 20 && !string.IsNullOrWhiteSpace(role) &&
             Enum.IsDefined(typeof(EvacuationMemberState), state);

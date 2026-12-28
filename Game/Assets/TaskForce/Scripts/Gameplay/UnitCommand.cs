@@ -81,10 +81,30 @@ namespace TaskForce.Rts
                 Deploy(null);
                 return;
             }
-            gameObject.AddComponent<FormationPanel>().Open(this, settings.formation, selection.Units.Count);
+            gameObject.AddComponent<FormationPanel>().Open(this, settings.formation,
+                HasMapSettlement ? settings.formation.maxSquadSize : selection.Units.Count);
         }
 
         internal TraitProfile ProbeProfile { get; set; }
+        internal int FormationCapacity => settings.formation.maxSquadSize;
+        private readonly List<Vector3> deploymentPositions = new();
+
+        private bool EnsureDeploymentSlots(int count)
+        {
+            if (count <= selection.Units.Count) return true;
+            if (!HasMapSettlement || count > FormationCapacity || selection.Units.Count == 0) return false;
+            var template = selection.Units[0];
+            deploymentPositions.Clear();
+            for (int index = selection.Units.Count; index < count; index++)
+            {
+                var target = mapPreview.formationStart + new Vector3((index % 2 - .5f) * 6, 0, index / 2 * 6);
+                if (!template.Navigation.TrySpawnPosition(target, 1, out var position)) return false;
+                deploymentPositions.Add(position);
+            }
+            foreach (var position in deploymentPositions)
+                selection.Register(template.CreateDeploymentSlot($"map01-squad-{selection.Units.Count + 1:D2}", position));
+            return true;
+        }
 
         internal bool Deploy(SquadFormation formation, TraitProfile profile = null,
             WeatherDifficulty difficulty = WeatherDifficulty.Normal)
@@ -94,8 +114,18 @@ namespace TaskForce.Rts
             var account = isolated ? ProbeProfile : profile;
             if (difficulty != WeatherDifficulty.Normal && (!HasMapSettlement ||
                 account?.DifficultyUnlocked(difficulty) != true)) return false;
+            if (formation == null && HasMapSettlement)
+            {
+                formation = new SquadFormation(settings.formation) { TeamName = "Task Force" };
+                for (int index = 0; index < selection.Units.Count; index++)
+                    if (formation.TryAdd(MatchCoreRules.DefaultRoleId) != FormationIssue.None) break;
+                if (formation.Members.Count == 0) return false;
+                formation.SetLeader(formation.Members[0]);
+            }
             if (formation != null)
             {
+                if (formation.ValidateRoster() != FormationIssue.None || !formation.RolesAvailable(account, settings.formation) ||
+                    !EnsureDeploymentSlots(formation.Members.Count)) return false;
                 TeamName = formation.TeamName.Trim();
                 for (int index = selection.Units.Count - 1; index >= 0; index--)
                 {
@@ -103,6 +133,7 @@ namespace TaskForce.Rts
                     if (index < formation.Members.Count)
                     {
                         unit.DeploymentMember = formation.Members[index];
+                        if (HasMapSettlement) unit.name = unit.DeploymentMember.Name;
                         unit.IsLeader = unit.DeploymentMember == formation.Leader;
                     }
                     else

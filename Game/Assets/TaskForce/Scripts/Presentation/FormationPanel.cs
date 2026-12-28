@@ -13,6 +13,8 @@ namespace TaskForce.Rts
         private FormationSettings settings;
         private InputField teamName;
         private Text[] roleButtons;
+        private Button[] addRoleButtons, unlockRoleButtons;
+        private InputField[] memberNames;
         private Text title;
         private Text capacity;
         private Text defaultSquad;
@@ -49,7 +51,7 @@ namespace TaskForce.Rts
             var scaler = overlay.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(960, 640);
-            scaler.matchWidthOrHeight = .5f;
+            scaler.matchWidthOrHeight = command.HasMapSettlement ? 1 : .5f;
 
             var shade = Element<Image>(overlay.transform, "Backdrop", new Vector2(0, 0), Vector2.zero);
             shade.rectTransform.anchorMin = Vector2.zero;
@@ -60,7 +62,8 @@ namespace TaskForce.Rts
             int roleColumns = Mathf.Min(4, settings.roles.Length);
             const int roleRowHeight = 38;
             int additionalRoleHeight = (Mathf.CeilToInt((float)settings.roles.Length / roleColumns) - 1) * roleRowHeight;
-            float height = (growthEnabled ? 305 : 266) + settings.maxSquadSize * 38 + additionalRoleHeight;
+            int memberRow = command.HasMapSettlement ? 32 : 38;
+            float height = (growthEnabled ? 305 : 266) + settings.maxSquadSize * memberRow + additionalRoleHeight;
             var card = Element<Image>(overlay.transform, "Formation", new Vector2(580, height), Vector2.zero);
             card.rectTransform.anchorMin = card.rectTransform.anchorMax = new Vector2(.5f, .5f);
             card.rectTransform.pivot = new Vector2(.5f, .5f);
@@ -88,15 +91,23 @@ namespace TaskForce.Rts
             if (chooseDifficulty) CreateDifficultySelection(body);
 
             roleButtons = new Text[settings.roles.Length];
+            addRoleButtons = new Button[roleButtons.Length];
+            unlockRoleButtons = new Button[roleButtons.Length];
             float roleWidth = 524f / roleColumns;
             for (int index = 0; index < settings.roles.Length; index++)
             {
                 var role = settings.roles[index];
                 float left = 24 + index % roleColumns * roleWidth;
                 int top = 150 + index / roleColumns * roleRowHeight;
-                var button = ActionButton(body, UiText.English("AddRole", role.label, role.limit), left,
-                    top, roleWidth - 8, () => AddMember(role.id));
+                string buttonName = string.IsNullOrEmpty(role.buttonName) ? UiText.English("AddRole", role.label, role.limit) : role.buttonName;
+                var button = ActionButton(body, buttonName, left, top, roleWidth - 8, () => AddMember(role));
+                addRoleButtons[index] = button;
                 roleButtons[index] = button.GetComponentInChildren<Text>();
+                if (role.unlockExperience > 0)
+                    unlockRoleButtons[index] = ActionButton(body, "Unlock " + role.id, left, top, roleWidth - 8, () =>
+                    {
+                        if (traitProfile.TryPurchaseRole(role)) Refresh();
+                    });
             }
 
             names = new Text[settings.maxSquadSize];
@@ -106,13 +117,33 @@ namespace TaskForce.Rts
             {
                 plans = new Button[names.Length];
                 traitButtons = new Button[names.Length];
+                if (command.HasMapSettlement) memberNames = new InputField[names.Length];
                 UseTraitProfile(TraitProfile.OpenForGame());
             }
             for (int index = 0; index < names.Length; index++)
             {
                 int slot = index;
-                int top = 192 + additionalRoleHeight + index * 38;
+                int top = 192 + additionalRoleHeight + index * memberRow;
                 names[index] = Label(body, "", 24, top, growthEnabled ? 176 : 300, 34, 16);
+                if (memberNames != null)
+                {
+                    names[index].rectTransform.anchoredPosition = new Vector2(24, -top - 18);
+                    names[index].rectTransform.sizeDelta = new Vector2(174, 13);
+                    names[index].fontSize = 11;
+                    var background = Element<Image>(body, "Member name " + (index + 1), new Vector2(168, 17),
+                        new Vector2(24, -top));
+                    background.color = fieldBackground.color;
+                    var name = memberNames[index] = background.gameObject.AddComponent<InputField>();
+                    name.targetGraphic = background;
+                    name.characterLimit = 24;
+                    name.textComponent = Label(background.transform, "", 4, 0, 160, 17, 13);
+                    name.onEndEdit.AddListener(value =>
+                    {
+                        if (slot >= formation.Members.Count) return;
+                        formation.Members[slot].TryRename(value);
+                        Refresh();
+                    });
+                }
                 leaders[index] = ActionButton(body, $"Leader {index + 1}", growthEnabled ? 277 : 330, top, 114,
                     () => { formation.SetLeader(formation.Members[slot]); Refresh(); });
                 remove[index] = ActionButton(body, $"Remove {index + 1}", growthEnabled ? 397 : 452, top, growthEnabled ? 72 : 104,
@@ -138,7 +169,7 @@ namespace TaskForce.Rts
                 .GetComponentInChildren<Text>();
             start = ActionButton(body, "Start combat", chooseDifficulty ? 428 : 374, height - 38, chooseDifficulty ? 128 : 182, () =>
             {
-                if (formation.ValidateRoster() == FormationIssue.None) Deploy(formation);
+                if (formation.ValidateRoster() == FormationIssue.None && formation.RolesAvailable(traitProfile, settings)) Deploy(formation);
                 else Refresh();
             });
             CreateSaveMenus(body);
@@ -158,6 +189,8 @@ namespace TaskForce.Rts
             Font font = UiText.DisplayFont;
             foreach (var label in labels) label.font = font;
             teamName.textComponent.font = UiText.UserInputFont;
+            if (memberNames != null)
+                foreach (var name in memberNames) name.textComponent.font = UiText.UserInputFont;
             ((Text)teamName.placeholder).text = UiText.Get("TeamName");
             title.text = UiText.Get("FormationTitle");
             RefreshMatchHistory();
@@ -181,11 +214,12 @@ namespace TaskForce.Rts
             Refresh(lastFeedback);
         }
 
-        private void AddMember(string role)
+        private void AddMember(FormationSettings.Role role)
         {
-            var result = formation.TryAdd(role);
+            if (role.unlockExperience > 0 && traitProfile?.HasRole(role) != true) return;
+            var result = formation.TryAdd(role.id);
             if (result == FormationIssue.None && planPanel != null)
-                formation.Members[formation.Members.Count - 1].Growth = SquadGrowthPreset.LoadTemplate(role) ?? new GrowthPlan();
+                formation.Members[formation.Members.Count - 1].Growth = SquadGrowthPreset.LoadTemplate(role.id) ?? new GrowthPlan();
             Refresh(result);
         }
 
@@ -223,12 +257,22 @@ namespace TaskForce.Rts
             status.text = message == FormationIssue.None ? UiText.Get("ReadyDeploy")
                 : UiText.Get(message.ToString(), settings.maxNameLength);
             RefreshDifficulty();
-            start.interactable = validation == FormationIssue.None;
+            bool available = formation.RolesAvailable(traitProfile, settings);
+            if (!available) status.text = UiText.Get("FormationLockedRoster");
+            start.interactable = validation == FormationIssue.None && available;
+            RefreshRoleAvailability();
             if (savePreset != null) savePreset.interactable = start.interactable;
             for (int index = 0; index < names.Length; index++)
             {
                 bool occupied = index < formation.Members.Count;
-                names[index].gameObject.SetActive(occupied);
+                names[index].gameObject.SetActive(occupied || memberNames != null);
+                if (!occupied && memberNames != null) names[index].text = UiText.Get("FormationEmptySlot", index + 1);
+                if (memberNames != null)
+                {
+                    memberNames[index].gameObject.SetActive(occupied);
+                    if (occupied && !memberNames[index].isFocused)
+                        memberNames[index].SetTextWithoutNotify(formation.Members[index].Name);
+                }
                 leaders[index].gameObject.SetActive(occupied);
                 remove[index].gameObject.SetActive(occupied);
                 if (plans != null)
@@ -246,6 +290,23 @@ namespace TaskForce.Rts
                 leaders[index].interactable = formation.Leader != member;
                 leaders[index].GetComponentInChildren<Text>().text = UiText.Get(formation.Leader == member ? "TeamLeader" : "MakeLeader");
                 remove[index].GetComponentInChildren<Text>().text = UiText.Get("Remove");
+            }
+        }
+
+        private void RefreshRoleAvailability()
+        {
+            for (int index = 0; index < unlockRoleButtons.Length; index++)
+            {
+                var unlock = unlockRoleButtons[index];
+                if (unlock == null) continue;
+                var role = settings.roles[index];
+                bool owned = traitProfile?.HasRole(role) == true;
+                addRoleButtons[index].gameObject.SetActive(owned);
+                unlock.gameObject.SetActive(!owned);
+                unlock.interactable = traitProfile?.CanSave == true && traitProfile.Experience >= role.unlockExperience;
+                unlock.GetComponentInChildren<Text>().text = UiText.Get("FormationUnlockRole", UiText.Role(role.id, role.label), role.unlockExperience);
+                unlock.GetComponentInChildren<Text>().resizeTextForBestFit = true;
+                unlock.GetComponentInChildren<Text>().resizeTextMinSize = 10;
             }
         }
 

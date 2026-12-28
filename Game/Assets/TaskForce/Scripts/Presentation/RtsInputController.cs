@@ -199,6 +199,21 @@ namespace TaskForce.Rts
             var keys = Keyboard.current;
             if (keys?.escapeKey.wasPressedThisFrame == true && focus is not InputField && HandleEscape()) return;
             ReadSkillKeys(keys, overUi, focus);
+            if (keys != null && command.HasMapSettlement && !overUi && focus == null)
+            {
+                for (int group = 0; group < 10; group++)
+                {
+                    var key = group == 9 ? Key.Digit0 : (Key)((int)Key.Digit1 + group);
+                    if (!keys[key].wasPressedThisFrame) continue;
+                    if (keys.ctrlKey.isPressed) selection.SetGroup(group);
+                    else
+                    {
+                        CancelGesture();
+                        selection.SelectGroup(group);
+                    }
+                    break;
+                }
+            }
             if (keys != null && command.IsMapPreview && !overUi && focus == null)
             {
                 for (int slot = 0; slot < UnitInventory.SlotCount; slot++)

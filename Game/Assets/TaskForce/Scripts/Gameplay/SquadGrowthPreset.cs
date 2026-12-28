@@ -21,7 +21,7 @@ namespace TaskForce.Rts
         [Serializable]
         private sealed class Entry
         {
-            public string role;
+            public string role, name;
             public GrowthPlan plan;
             public string[] traits;
         }
@@ -42,7 +42,7 @@ namespace TaskForce.Rts
                 var member = squad.Members[i];
                 members[i] = new Entry
                 {
-                    role = member.RoleId, plan = member.Growth,
+                    role = member.RoleId, name = member.Name, plan = member.Growth,
                     traits = new[] { CommonTraits.Id(member.TraitAt(0)), CommonTraits.Id(member.TraitAt(1)) }
                 };
                 if (squad.Leader == member) leader = i;
@@ -63,6 +63,7 @@ namespace TaskForce.Rts
                     return null;
                 var added = squad.Members[squad.Members.Count - 1];
                 added.Growth = member.plan;
+                if (member.name != null && !added.TryRename(member.name)) return null;
                 if (member.traits == null) continue;
                 if (member.traits.Length > CommonTraits.Slots) return null;
                 for (int i = 0; i < member.traits.Length; i++)

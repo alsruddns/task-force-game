@@ -103,6 +103,7 @@ namespace TaskForce.Rts
         internal const string SaveKey = "taskforce.account-common-traits";
         private const int Version = 2;
         private readonly System.Collections.Generic.HashSet<CommonTrait> unlocked = new();
+        private readonly System.Collections.Generic.HashSet<string> unlockedRoles = new(StringComparer.Ordinal);
         private string persistenceKey;
         internal bool IsRegularProfile => persistenceKey == SaveKey;
         internal int Experience { get; private set; }
@@ -114,11 +115,24 @@ namespace TaskForce.Rts
             public int version;
             public int experience;
             public string[] unlocked;
+            public string[] unlockedRoles;
             public long fractionalExperience;
             public SurvivalSettlement[] matchHistory;
         }
 
         internal TraitProfile(int experience = 0) => Experience = Math.Max(0, experience);
+
+        internal bool HasRole(FormationSettings.Role role) => role != null &&
+            (role.unlockExperience == 0 || unlockedRoles.Contains(role.id));
+
+        internal bool TryPurchaseRole(FormationSettings.Role role)
+        {
+            if (!CanSave || role == null || role.unlockExperience <= 0 || Experience < role.unlockExperience ||
+                !MatchCoreRules.HasRole(role.id) || !unlockedRoles.Add(role.id)) return false;
+            Experience -= role.unlockExperience;
+            SaveIfPersistent();
+            return true;
+        }
 
         internal bool IsUnlocked(CommonTrait trait) => unlocked.Contains(trait);
 
@@ -168,6 +182,7 @@ namespace TaskForce.Rts
             return JsonUtility.ToJson(new Data
             {
                 version = Version, experience = Experience, unlocked = ids.ToArray(),
+                unlockedRoles = new System.Collections.Generic.List<string>(unlockedRoles).ToArray(),
                 fractionalExperience = fractionalExperience, matchHistory = history.ToArray()
             });
         }
@@ -187,6 +202,8 @@ namespace TaskForce.Rts
                 }
                 if (data.version == Version)
                 {
+                    foreach (string role in data.unlockedRoles ?? Array.Empty<string>())
+                        if (string.IsNullOrEmpty(role) || !MatchCoreRules.HasRole(role) || !profile.unlockedRoles.Add(role)) return null;
                     if (data.fractionalExperience < 0 || data.fractionalExperience >= SurvivalRewards.UnitsPerExperience ||
                         !profile.RestoreSettlements(data.matchHistory)) return null;
                     profile.fractionalExperience = data.fractionalExperience;

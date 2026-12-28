@@ -58,7 +58,7 @@ namespace TaskForce.Rts
             bool member = snapshot != null && index >= 0 && index < snapshot.members.Length;
             var row = member ? snapshot.members[index] : snapshot?.team;
             title.text = member
-                ? UiText.Get("StatisticsMember", row.id, UiText.Role(match.members[index].role, match.members[index].label))
+                ? UiText.Get("StatisticsMember", row.id, SurvivalSettlementText.MemberName(match.members[index].role, match.members[index].label, match.members[index].name))
                 : UiText.Get("StatisticsTeam");
             body.text = row == null ? UiText.Get("StatisticsUnavailable") : Describe(row, member ? null : snapshot.environmentMonsters);
             title.font = body.font = UiText.DisplayFont;

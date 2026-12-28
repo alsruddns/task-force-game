@@ -92,7 +92,8 @@ namespace TaskForce.Rts
                     actor.CurrentHealth <= 0 ? EvacuationMemberState.Dead : EvacuationMemberState.Missing;
                 var progression = unit.Progression;
                 roster.Add(new EvacuationMemberResult(member?.Id ?? i + 1, member?.RoleId ?? MatchCoreRules.DefaultRoleId,
-                    member?.RoleLabel ?? unit.name, state, progression.Level, progression.Experience, progression.PostCapExperience));
+                    member?.RoleLabel ?? unit.name, state, progression.Level, progression.Experience, progression.PostCapExperience,
+                    unit.name, unit.UnitId, unit.IsLeader));
             }
             if (!evacuation.TryFinish(hasLivingUnboarded, roster)) return;
             if (runId != null)

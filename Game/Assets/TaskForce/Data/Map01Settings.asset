@@ -85,45 +85,72 @@ MonoBehaviour:
     detection: 15
     repath: 0.4
   formation:
-    maxSquadSize: 4
+    maxSquadSize: 8
     maxNameLength: 32
     roles:
     - id: rifleman
       label: Rifleman
       baseRank: 1
-      limit: 3
+      limit: 4
+      defaultName: Ethan
+      unlockExperience: 0
+      buttonName: Add Rifleman (3 max)
     - id: medic
       label: Medic
       baseRank: 0
       limit: 2
+      defaultName: Claire
+      unlockExperience: 0
+      buttonName: Add Medic (2 max)
     - id: scout
       label: Scout
       baseRank: 0
-      limit: 4
+      limit: 2
+      defaultName: Noah
+      unlockExperience: 0
+      buttonName: Add Scout (4 max)
     - id: javelin
       label: Javelin
       baseRank: 0
-      limit: 4
+      limit: 2
+      defaultName: Victor
+      unlockExperience: 150
+      buttonName: Add Javelin (4 max)
     - id: engineer
       label: Engineer
       baseRank: 0
-      limit: 4
+      limit: 2
+      defaultName: Owen
+      unlockExperience: 250
+      buttonName: Add Engineer (4 max)
     - id: radio-operator
       label: Radio Operator
       baseRank: 0
-      limit: 4
+      limit: 2
+      defaultName: Alex
+      unlockExperience: 0
+      buttonName: Add Radio Operator (4 max)
     - id: machine-gunner
       label: Machine Gunner
       baseRank: 0
-      limit: 4
+      limit: 2
+      defaultName: Marcus
+      unlockExperience: 100
+      buttonName: Add Machine Gunner (4 max)
     - id: sniper
       label: Sniper
       baseRank: 0
-      limit: 4
+      limit: 2
+      defaultName: Raven
+      unlockExperience: 400
+      buttonName: Add Sniper (4 max)
     - id: riot-control
       label: Riot Control
       baseRank: 0
-      limit: 4
+      limit: 2
+      defaultName: Logan
+      unlockExperience: 300
+      buttonName: Add Riot Control (4 max)
   progression:
     sharingRadius: 50
     steps:

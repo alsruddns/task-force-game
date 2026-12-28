@@ -5,6 +5,33 @@ namespace TaskForce.Tests.EditMode
 {
     public sealed class SquadFormationTests
     {
+        [Test]
+        public void PaidRoleUsesSharedWalletAndPersistsWithNamedRoster()
+        {
+            var engineer = new FormationSettings.Role
+                { id = "engineer", label = "Engineer", limit = 2, defaultName = "Owen", unlockExperience = 250 };
+            var setup = new FormationSettings { maxSquadSize = 8, maxNameLength = 32, roles = new[] { engineer } };
+            var roster = new SquadFormation(setup) { TeamName = "Field team" };
+            Assert.That(roster.TryAdd(engineer.id), Is.EqualTo(FormationIssue.None));
+            Assert.That(roster.TryAdd(engineer.id), Is.EqualTo(FormationIssue.None));
+            Assert.That(roster.TryAdd(engineer.id), Is.EqualTo(FormationIssue.RoleLimit));
+            roster.SetLeader(roster.Members[1]);
+            Assert.That(roster.Members[0].Name, Is.EqualTo("Owen"));
+            Assert.That(roster.Members[1].Name, Is.EqualTo("Owen 2"));
+            Assert.That(roster.Members[1].TryRename("Arden"), Is.True);
+            Assert.That(roster.Members[1].TryRename("A\u0001B"), Is.False);
+            var profile = new TraitProfile(300);
+            Assert.That(roster.RolesAvailable(profile, setup), Is.False);
+            Assert.That(new TraitProfile(249).TryPurchaseRole(engineer), Is.False);
+            Assert.That(profile.TryPurchaseRole(engineer), Is.True);
+            Assert.That(profile.TryPurchaseRole(engineer), Is.False);
+            Assert.That(profile.ExactExperience, Is.EqualTo(50m));
+            var reloaded = TraitProfile.Decode(profile.Encode());
+            var preset = SquadGrowthPreset.Decode(SquadGrowthPreset.Encode(roster), setup, reloaded);
+            Assert.That(preset.RolesAvailable(reloaded, setup), Is.True);
+            Assert.That(preset.Leader.Name, Is.EqualTo("Arden"));
+        }
+
         private SquadFormation roster;
 
         [SetUp]

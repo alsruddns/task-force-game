@@ -75,8 +75,11 @@ namespace TaskForce.Rts
             agent.autoBraking = true;
         }
 
-        private void Start()
+        private void Start() => InitializeDeployment();
+
+        internal void InitializeDeployment()
         {
+            if (initialized) return;
             initialized = true;
             ActivateAgent();
         }

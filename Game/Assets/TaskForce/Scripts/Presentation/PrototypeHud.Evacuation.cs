@@ -89,7 +89,7 @@ namespace TaskForce.Rts
                 if (resultStatsLabel != null) resultStatsLabel.text = UiText.Get("StatisticsOpen");
                 var rows = new StringBuilder();
                 foreach (var member in result.Members)
-                    rows.AppendLine(SurvivalSettlementText.Member(member.MemberId, member.RoleId, member.RoleLabel, member.State, member.Level));
+                    rows.AppendLine(SurvivalSettlementText.Member(member.MemberId, member.RoleId, member.RoleLabel, member.State, member.Level, member.Name, member.Leader));
                 evacuationResultRoster.text = rows.ToString().TrimEnd();
                 return;
             }

@@ -36,8 +36,12 @@ namespace TaskForce.Rts
             return text.ToString();
         }
 
-        internal static string Member(int id, string role, string label, EvacuationMemberState state, long level) =>
-            UiText.Get("SettlementMember", id, UiText.Role(role, label), UiText.Get("EvacuationState" + state), level);
+        internal static string Member(int id, string role, string label, EvacuationMemberState state, long level,
+            string name, bool leader) => UiText.Get("SettlementMember", id,
+                MemberName(role, label, name) + (leader ? " ★" : ""), UiText.Get("EvacuationState" + state), level);
+
+        internal static string MemberName(string role, string label, string name) =>
+            string.IsNullOrWhiteSpace(name) ? UiText.Role(role, label) : $"{name} / {UiText.Role(role, label)}";
 
         private static void AppendUnlock(StringBuilder list, string description)
         {
@@ -122,7 +126,7 @@ namespace TaskForce.Rts
             var text = new StringBuilder(SurvivalSettlementText.Details(entry.match, entry));
             text.AppendLine().AppendLine();
             foreach (var member in entry.match.members)
-                text.AppendLine(SurvivalSettlementText.Member(member.id, member.role, member.label, member.state, member.level));
+                text.AppendLine(SurvivalSettlementText.Member(member.id, member.role, member.label, member.state, member.level, member.name, member.leader));
             matchHistoryText.text = text.ToString();
         }
     }

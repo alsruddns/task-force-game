@@ -22,6 +22,14 @@ namespace TaskForce.Rts
         }
 
         public string UnitId => unitId;
+        internal SquadUnit CreateDeploymentSlot(string id, Vector3 position)
+        {
+            var unit = Instantiate(this, position, transform.rotation, transform.parent);
+            unit.unitId = id;
+            unit.name = id;
+            unit.Navigation.InitializeDeployment();
+            return unit;
+        }
         public Vector3 SelectionPoint => selectionAnchor.position;
         public UnitNavigation Navigation => navigation;
         public bool IsSelected { get; private set; }

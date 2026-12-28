@@ -12,6 +12,54 @@ namespace TaskForce.Rts
         private readonly List<SquadUnit> selected = new();
         private readonly HashSet<SquadUnit> membership = new();
         private readonly List<SquadUnit> matches = new();
+        private readonly SquadUnit[][] groups = new SquadUnit[10][];
+
+        internal void SetGroup(int slot) => groups[slot] = selected.ToArray();
+
+        internal int GroupCount(int slot)
+        {
+            int count = 0;
+            if (groups[slot] != null)
+                foreach (var unit in groups[slot])
+                    if (Selectable(unit)) count++;
+            return count;
+        }
+
+        internal void SelectSquad() => SelectUnits(registered);
+        internal void SelectGroup(int slot) => SelectUnits(groups[slot] ?? Array.Empty<SquadUnit>());
+
+        private bool Selectable(SquadUnit unit) => unit != null && unit.isActiveAndEnabled && registered.Contains(unit);
+
+        private void SelectUnits(IEnumerable<SquadUnit> units)
+        {
+            matches.Clear();
+            foreach (var unit in units)
+                if (Selectable(unit)) matches.Add(unit);
+            ApplyMatches(false);
+        }
+
+        internal SquadGroupCheckpoint[] CaptureGroups()
+        {
+            var result = new List<SquadGroupCheckpoint>();
+            for (int slot = 0; slot < groups.Length; slot++)
+            {
+                var group = groups[slot];
+                if (group == null || group.Length == 0) continue;
+                var ids = new List<string>();
+                foreach (var unit in group)
+                    if (unit != null && registered.Contains(unit)) ids.Add(unit.UnitId);
+                if (ids.Count > 0) result.Add(new SquadGroupCheckpoint { slot = slot, members = ids.ToArray() });
+            }
+            return result.ToArray();
+        }
+
+        internal void RestoreGroups(SquadGroupCheckpoint[] saved, IReadOnlyDictionary<string, Combatant> actors)
+        {
+            Array.Clear(groups, 0, groups.Length);
+            if (saved == null) return;
+            foreach (var group in saved)
+                groups[group.slot] = Array.ConvertAll(group.members, id => actors[id].InstallationOwner);
+        }
 
         public IReadOnlyList<SquadUnit> Units => registered;
         public IReadOnlyList<SquadUnit> Selected => selected;

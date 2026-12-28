@@ -28,6 +28,7 @@ namespace TaskForce.Rts
                 var unit = existing[row.unitId];
                 unit.DeploymentMember = new SquadFormation.Member(row.memberId, row.role, row.label, row.rank) { Growth = row.plan.Copy() };
                 unit.name = row.name;
+                unit.DeploymentMember.TryRename(row.name);
                 unit.IsLeader = row.leader;
                 unit.Progression = restored.Progress;
                 unit.Inventory = restored.Inventory;
@@ -105,6 +106,7 @@ namespace TaskForce.Rts
                 command.RestoreOrders(this, actor.InstallationOwner, row, allies, structures, resume.Entities.Supplies, now);
             }
 
+            checkpointSelection.RestoreGroups(saved.squad.groups, allies);
             checkpointSelection.Clear();
             foreach (var id in saved.squad.selection) checkpointSelection.SelectSingle(allies[id].InstallationOwner, true);
             SyncRegionalWeather();

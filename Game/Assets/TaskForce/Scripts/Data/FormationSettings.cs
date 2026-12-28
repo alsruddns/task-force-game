@@ -15,6 +15,9 @@ namespace TaskForce.Rts
             public string label;
             public Rank baseRank;
             [Min(1)] public int limit;
+            public string defaultName;
+            [Min(0)] public int unlockExperience;
+            public string buttonName;
         }
 
         [Min(1)] public int maxSquadSize;

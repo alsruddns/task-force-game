@@ -37,6 +37,64 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator EightMemberRosterNamesLeaderAndSelectionGroupsSurviveContinue()
+        {
+            var profile = new TraitProfile();
+            string regular = PlayerPrefs.GetString(TraitProfile.SaveKey);
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(GameObject.Find("Add Engineer (4 max)"), Is.Null);
+            Assert.That(GameObject.Find("Unlock engineer").GetComponent<Button>().interactable, Is.False);
+            Assert.That(GameObject.Find("Start combat").GetComponent<Button>().interactable, Is.False);
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 8), Is.True);
+            yield return null;
+            yield return null;
+            var units = command.SquadMembers;
+            Assert.That(units.Count, Is.EqualTo(8));
+            Assert.That(units.All(unit => unit.Navigation.IsReady), Is.True);
+            Assert.That(units[7].IsLeader, Is.True);
+            Assert.That(units[7].name, Is.EqualTo("Vanguard"));
+            var ids = units.Select(unit => unit.UnitId).ToArray();
+            var names = units.Select(unit => unit.name).ToArray();
+            var selection = command.GetComponent<UnitSelection>();
+            Click("Select member 8");
+            Assert.That(selection.Selected.Single().UnitId, Is.EqualTo(ids[7]));
+            Click("Select squad");
+            Assert.That(selection.Selected.Count, Is.EqualTo(8));
+            selection.SetGroup(0);
+            string run = command.ActiveEncounter.RunId;
+            Click("Pause Match");
+            Click("Save and End Match Session");
+            GameObject.Find("Match Slot Name").GetComponent<InputField>().text = "Eight member test";
+            Click("Confirm Match Save");
+            yield return null;
+            yield return null;
+
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            yield return null;
+            Click("Match Save Browser");
+            Click("Continue Slot 0");
+            yield return null;
+            yield return null;
+            Assert.That(command.ActiveEncounter.RunId, Is.EqualTo(run));
+            Assert.That(command.SquadMembers.Select(unit => unit.UnitId), Is.EqualTo(ids));
+            Assert.That(command.SquadMembers.Select(unit => unit.name), Is.EqualTo(names));
+            Assert.That(command.SquadMembers[7].IsLeader, Is.True);
+            selection = command.GetComponent<UnitSelection>();
+            selection.Clear();
+            Click("Select group 1");
+            Assert.That(selection.Selected.Select(unit => unit.UnitId), Is.EqualTo(ids));
+            Assert.That(Map01Probe.ClearDifficultyProbe(command.ActiveEncounter), Is.True);
+            Assert.That(command.ActiveEncounter.Settlement.match.members.Select(member => member.unitId), Is.EqualTo(ids));
+            Assert.That(profile.ExactExperience, Is.EqualTo(280m));
+            Assert.That(regular, Is.EqualTo(PlayerPrefs.GetString(TraitProfile.SaveKey)));
+        }
+
+        [UnityTest]
         public IEnumerator PauseSavesAndReturnsToFormationThenRestoresTheSameRun()
         {
             string regular = PlayerPrefs.GetString(TraitProfile.SaveKey);

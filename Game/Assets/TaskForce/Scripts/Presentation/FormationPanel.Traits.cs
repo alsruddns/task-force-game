@@ -19,6 +19,7 @@ namespace TaskForce.Rts
         {
             traitProfile = profile;
             RefreshDifficulty();
+            if (status != null) Refresh();
         }
 
         private void CreateTraitPanel()

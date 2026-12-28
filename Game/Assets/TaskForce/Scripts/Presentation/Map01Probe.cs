@@ -59,8 +59,13 @@ namespace TaskForce.Rts
 
         private void Start()
         {
-            if ((!Requested && !DifficultySmokeRequested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested && !CombatBalanceSmokeRequested && !WorldTimeSmokeRequested && !WeatherSmokeRequested && !RegionalWeatherSmokeRequested && !MonsterCatalogSmokeRequested && !SurvivalWavesSmokeRequested && !WeatherRadioSmokeRequested && !RoamingSmokeRequested && !EvacuationSmokeRequested && !SettlementSmokeRequested && !StatisticsSmokeRequested && !CheckpointSmokeRequested && !SquadCheckpointSmokeRequested && !WorldCheckpointSmokeRequested && !ResumeSmokeRequested && !SaveSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !RosterSmokeRequested && !DifficultySmokeRequested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested && !CombatBalanceSmokeRequested && !WorldTimeSmokeRequested && !WeatherSmokeRequested && !RegionalWeatherSmokeRequested && !MonsterCatalogSmokeRequested && !SurvivalWavesSmokeRequested && !WeatherRadioSmokeRequested && !RoamingSmokeRequested && !EvacuationSmokeRequested && !SettlementSmokeRequested && !StatisticsSmokeRequested && !CheckpointSmokeRequested && !SquadCheckpointSmokeRequested && !WorldCheckpointSmokeRequested && !ResumeSmokeRequested && !SaveSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
+            if (RosterSmokeRequested)
+            {
+                StartCoroutine(VerifyRosterPlayer());
+                return;
+            }
             if (DifficultySmokeRequested)
             {
                 StartCoroutine(VerifyDifficultyPlayer());
@@ -744,10 +749,10 @@ namespace TaskForce.Rts
             yield return null;
             var name = GameObject.Find("Team Name")?.GetComponent<InputField>();
             var panel = FindFirstObjectByType<FormationPanel>();
-            var profile = new TraitProfile();
+            var profile = new TraitProfile(100);
             bool verified = profile.RecordRoleClear(new TraitClearResult(ClassSkills.MachineGunner, TraitClearDifficulty.Hell, true)) &&
                 profile.RecordRoleClear(new TraitClearResult(ClassSkills.Scout, TraitClearDifficulty.Hell, true));
-            panel?.UseTraitProfile(profile);
+            if (panel != null) PurchaseProbeRoles(panel, profile, ClassSkills.MachineGunner);
             if (name != null) name.text = "Role trait probe";
             bool deployed = name != null && panel != null && Press("Add Machine Gunner (4 max)") &&
                 Press("Add Scout (4 max)") && Press("Formation Traits 1") && Press("Equip machine-bandolier") &&
@@ -887,6 +892,7 @@ namespace TaskForce.Rts
             var command = GetComponent<UnitCommand>();
             var name = GameObject.Find("Team Name")?.GetComponent<InputField>();
             if (name != null) name.text = "Leader aura probe";
+            PurchaseProbeRoles(GetComponent<FormationPanel>(), new TraitProfile(100), ClassSkills.MachineGunner);
             bool deployed = name != null && Press("Add Machine Gunner (4 max)") && Press("Add Rifleman (3 max)") &&
                 Press("Leader 1") && Press("Start combat");
             yield return null;
@@ -939,6 +945,7 @@ namespace TaskForce.Rts
             var command = GetComponent<UnitCommand>();
             var name = GameObject.Find("Team Name")?.GetComponent<InputField>();
             if (name != null) name.text = "Magazine probe";
+            PurchaseProbeRoles(GetComponent<FormationPanel>(), new TraitProfile(100), ClassSkills.MachineGunner);
             bool deployed = name != null && Press("Add Machine Gunner (4 max)") && Press("Leader 1") && Press("Start combat");
             yield return null;
             if (!deployed || !command.AcceptsWorldInput || selection.Units.Count != 1)
@@ -993,6 +1000,7 @@ namespace TaskForce.Rts
             var input = FindFirstObjectByType<RtsInputController>();
             var name = GameObject.Find("Team Name")?.GetComponent<InputField>();
             if (name != null) name.text = "Installation probe";
+            PurchaseProbeRoles(GetComponent<FormationPanel>(), new TraitProfile(250), ClassSkills.Engineer);
             bool deployed = name != null && Press("Add Engineer (4 max)") && Press("Leader 1") && Press("Start combat");
             yield return null;
             if (!deployed || !command.AcceptsWorldInput || selection.Units.Count != 1 || input == null)
@@ -1176,6 +1184,8 @@ namespace TaskForce.Rts
             var input = FindFirstObjectByType<RtsInputController>();
             var name = GameObject.Find("Team Name")?.GetComponent<InputField>();
             if (name != null) name.text = "Combat passives probe";
+            PurchaseProbeRoles(GetComponent<FormationPanel>(), new TraitProfile(800),
+                ClassSkills.MachineGunner, ClassSkills.Sniper, ClassSkills.Riot);
             bool deployed = name != null && Press("Add Machine Gunner (4 max)") &&
                 Press("Add Sniper (4 max)") && Press("Add Riot Control (4 max)") &&
                 Press("Leader 1") && Press("Start combat");

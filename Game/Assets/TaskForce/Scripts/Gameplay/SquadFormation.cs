@@ -17,6 +17,23 @@ namespace TaskForce.Rts
             public string RoleId { get; }
             public string RoleLabel { get; }
             public Rank BaseRank { get; }
+            public string Name { get; private set; }
+            private string defaultName;
+
+            internal void SetDefaultName(string value)
+            {
+                defaultName = value;
+                Name = value;
+            }
+
+            internal bool TryRename(string value)
+            {
+                value = value?.Trim();
+                if (string.IsNullOrEmpty(value)) value = defaultName;
+                if (string.IsNullOrWhiteSpace(value) || value.Length > 24 || value.Any(char.IsControl)) return false;
+                Name = value;
+                return true;
+            }
             internal GrowthPlan Growth { get; set; } = new();
             private readonly CommonTrait[] traits = new CommonTrait[CommonTraits.Slots];
             internal CommonTrait TraitAt(int slot) => traits[slot];
@@ -42,6 +59,7 @@ namespace TaskForce.Rts
                 RoleId = roleId;
                 RoleLabel = label;
                 BaseRank = rank;
+                SetDefaultName(label);
             }
         }
 
@@ -71,8 +89,23 @@ namespace TaskForce.Rts
             if (role == null) return FormationIssue.UnknownRole;
             if (members.Count >= settings.maxSquadSize) return FormationIssue.MapFull;
             if (members.Count(member => member.RoleId == roleId) >= role.limit) return FormationIssue.RoleLimit;
-            members.Add(new Member(++nextId, role));
+            var member = new Member(++nextId, role);
+            string name = string.IsNullOrEmpty(role.defaultName) ? role.label : role.defaultName;
+            member.SetDefaultName(members.Any(other => other.Name == name) ? $"{name} {member.Id}" : name);
+            members.Add(member);
             return FormationIssue.None;
+        }
+
+        internal bool RolesAvailable(TraitProfile profile, FormationSettings current)
+        {
+            if (members.Count > current.maxSquadSize) return false;
+            foreach (var group in members.GroupBy(member => member.RoleId))
+            {
+                var role = Array.Find(current.roles, candidate => candidate.id == group.Key);
+                if (role == null || group.Count() > role.limit ||
+                    (role.unlockExperience > 0 && profile?.HasRole(role) != true)) return false;
+            }
+            return true;
         }
 
         public void Remove(Member member)

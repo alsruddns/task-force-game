@@ -17,6 +17,7 @@ namespace TaskForce.Rts
                 version = SquadCheckpoint.CurrentVersion,
                 teamName = GetComponent<UnitCommand>()?.TeamName ?? "",
                 selection = checkpointSelection.Selected.Select(unit => unit.UnitId).ToArray(),
+                groups = checkpointSelection.CaptureGroups(),
                 members = squadCombatants.Select((actor, i) => actor.CaptureSquadMember(i + 1,
                     supportFloors?.FloorAt(actor.transform.position) ?? 1, now)).ToArray()
             };

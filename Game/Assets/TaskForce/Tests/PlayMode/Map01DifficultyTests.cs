@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -88,7 +87,7 @@ namespace TaskForce.Rts.Tests
                 if (index == 0)
                     SelectAndDeploy(WeatherDifficulty.Normal, solo: true);
                 else
-                    DeployEightMemberFixture(command);
+                    Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 8), Is.True);
                 yield return null;
                 Assert.That(command.ActiveEncounter.SquadCombatants.Count, Is.EqualTo(index == 0 ? 1 : 8));
                 var waves = command.ActiveEncounter.SurvivalWaves.PreviewCopy();
@@ -107,24 +106,6 @@ namespace TaskForce.Rts.Tests
             return command;
         }
 
-        private static void DeployEightMemberFixture(UnitCommand command)
-        {
-            // The shipped preview scene exposes four deployment slots. Extend only this test scene.
-            var selection = command.GetComponent<UnitSelection>();
-            var id = typeof(SquadUnit).GetField("unitId", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.That(id, Is.Not.Null);
-            for (int index = 0; index < 4; index++)
-            {
-                var original = selection.Units[index];
-                var copy = Object.Instantiate(original, original.transform.position + Vector3.right * 2,
-                    original.transform.rotation, original.transform.parent);
-                id.SetValue(copy, $"difficulty-fixture-{index}");
-                selection.Register(copy);
-            }
-            command.GetComponent<FormationPanel>().CloseDeploymentPanel();
-            Assert.That(command.Deploy(null, command.ProbeProfile), Is.True);
-        }
-
         private static Button ButtonFor(WeatherDifficulty difficulty) =>
             GameObject.Find("Difficulty " + difficulty).GetComponent<Button>();
 
@@ -139,7 +120,7 @@ namespace TaskForce.Rts.Tests
             }
             else
             {
-                foreach (string role in new[] { "Rifleman (3 max)", "Medic (2 max)", "Scout (4 max)", "Engineer (4 max)" })
+                foreach (string role in new[] { "Rifleman (3 max)", "Medic (2 max)", "Scout (4 max)", "Radio Operator (4 max)" })
                     Click("Add " + role);
                 GameObject.Find("Team Name").GetComponent<InputField>().text = "Full difficulty";
                 Click("Leader 1");
