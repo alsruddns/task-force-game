@@ -1,0 +1,98 @@
+{
+  "Day": {
+    "Before": {
+      "road": {
+        "mean_luma_255": 69.5,
+        "std_luma_255": 2.33,
+        "rect_xyxy": [
+          1350,
+          700,
+          1400,
+          730
+        ]
+      },
+      "paving": {
+        "mean_luma_255": 91.71,
+        "std_luma_255": 5.92,
+        "rect_xyxy": [
+          792,
+          142,
+          842,
+          182
+        ]
+      },
+      "paving_minus_road_luma_255": 22.21
+    },
+    "After": {
+      "road": {
+        "mean_luma_255": 92.0,
+        "std_luma_255": 1.09,
+        "rect_xyxy": [
+          1350,
+          700,
+          1400,
+          730
+        ]
+      },
+      "paving": {
+        "mean_luma_255": 113.68,
+        "std_luma_255": 2.59,
+        "rect_xyxy": [
+          792,
+          142,
+          842,
+          182
+        ]
+      },
+      "paving_minus_road_luma_255": 21.68
+    }
+  },
+  "Night": {
+    "Before": {
+      "road": {
+        "mean_luma_255": 44.76,
+        "std_luma_255": 1.79,
+        "rect_xyxy": [
+          1350,
+          700,
+          1400,
+          730
+        ]
+      },
+      "paving": {
+        "mean_luma_255": 53.58,
+        "std_luma_255": 3.58,
+        "rect_xyxy": [
+          792,
+          142,
+          842,
+          182
+        ]
+      },
+      "paving_minus_road_luma_255": 8.82
+    },
+    "After": {
+      "road": {
+        "mean_luma_255": 62.27,
+        "std_luma_255": 1.3,
+        "rect_xyxy": [
+          1350,
+          700,
+          1400,
+          730
+        ]
+      },
+      "paving": {
+        "mean_luma_255": 70.15,
+        "std_luma_255": 1.78,
+        "rect_xyxy": [
+          792,
+          142,
+          842,
+          182
+        ]
+      },
+      "paving_minus_road_luma_255": 7.88
+    }
+  }
+}

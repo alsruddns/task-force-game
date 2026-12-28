@@ -1,0 +1,59 @@
+{
+    "standardBefore": {
+        "renderers": 44,
+        "triangles": 72483,
+        "submeshes": 196,
+        "materialCount": 53,
+        "textureRuntimeBytes": 95714919
+    },
+    "standardAfter": {
+        "renderers": 44,
+        "triangles": 72483,
+        "submeshes": 196,
+        "materialCount": 53,
+        "textureRuntimeBytes": 62854055
+    },
+    "lowBefore": {
+        "renderers": 44,
+        "triangles": 72483,
+        "submeshes": 196,
+        "materialCount": 53,
+        "textureRuntimeBytes": 95014023
+    },
+    "lowAfter": {
+        "renderers": 44,
+        "triangles": 72483,
+        "submeshes": 196,
+        "materialCount": 53,
+        "textureRuntimeBytes": 95014023
+    },
+    "roles": [
+        {
+            "source": "Art23_Asphalt",
+            "replacement": "Art59_Road",
+            "slots": 1,
+            "triangles": 6
+        },
+        {
+            "source": "Art23_Paving",
+            "replacement": "Art59_Paving",
+            "slots": 6,
+            "triangles": 642
+        },
+        {
+            "source": "Art23_RoadRepair",
+            "replacement": "Art59_RoadPatch",
+            "slots": 1,
+            "triangles": 66
+        },
+        {
+            "source": "Art12_PavementRepair",
+            "replacement": "Art59_Concrete",
+            "slots": 3,
+            "triangles": 32
+        }
+    ],
+    "changedRenderers": 9,
+    "newTextures": 6,
+    "newTextureRuntimeBytes": 2102688
+}
