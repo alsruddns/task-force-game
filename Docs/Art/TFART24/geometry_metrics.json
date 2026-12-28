@@ -1,0 +1,15 @@
+{
+    "beforeRenderers": 44,
+    "afterRenderers": 44,
+    "beforeTriangles": 64396,
+    "afterTriangles": 67506,
+    "beforeSubmeshes": 152,
+    "afterSubmeshes": 167,
+    "beforeMaterials": 34,
+    "afterMaterials": 39,
+    "actors": 11,
+    "removedTriangles": 5954,
+    "replacedTrees": 3,
+    "newVehicleTriangles": 3640,
+    "newVegetationTriangles": 5424
+}

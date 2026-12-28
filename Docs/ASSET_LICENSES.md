@@ -129,3 +129,6 @@ Original ART21 continuous garment low mesh, locally generated high-detail cloth 
 
 ## TF-ART-23 original industrial block surface/art (2026-12-28)
 Reuse already documented official Poly Haven CC0 1.0 asphalt_01, concrete_pavement, concrete_wall_007 (ART06 provenance ledger, original URLs/hashes and authors retained). New local procedural PBR macro-weathering, original brick mortar courses, original architectural trim and civilian environment geometry; no new third-party downloads, game-reference assets, paid service or external publishing. Existing GNM, MPFB2 and CMU motion provenance unchanged.
+
+## TF-ART-24 original civilian props and vegetation (2026-12-28)
+Original local scenic low-poly vehicle exterior silhouettes and decorative wheel/glass/trim, original locally shaped tree branches/canopies, no functional design. Reuse verified ART06 Poly Haven CC0 1.0 painted_rusty_metal_gate scanned surface only as low-weight texture input for original matte neglected paint (ArtPipeline/TF-ART-24/make_paint.py); existing licensed bark, leaf and terrain materials reused. Exact source URL, authors and hash in ART06 ledger. No new external assets, raw model packages, paid services or external publishing.

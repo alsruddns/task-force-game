@@ -399,6 +399,30 @@ namespace TaskForce.Art.CompareBodies
                 Debug.Log("TFART23_RENDER_PASS "+SystemInfo.graphicsDeviceName);
             }finally{QualitySettings.renderPipeline=previous;}
         }
+        public static void CaptureVehicles24()
+        {
+            const string folder="../Docs/Art/TFART24";
+            ShaderUtil.allowAsyncCompilation=false;if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)throw new Exception("No graphics device");
+            var previous=QualitySettings.renderPipeline;
+            try
+            {
+                foreach(int stage in new[]{23,24})
+                {
+                    EditorSceneManager.OpenScene($"Assets/TaskForce/Art/TFART{stage}/TFART{stage}_Preview.unity",OpenSceneMode.Single);
+                    var camera=UnityEngine.Object.FindFirstObjectByType<Camera>();var light=UnityEngine.Object.FindFirstObjectByType<ArtLightingPreset>();light.Apply(false,false);
+                    var actors=UnityEngine.Object.FindObjectsByType<VignetteActor>(FindObjectsSortMode.None);
+                    foreach(var actor in actors){actor.GetComponent<Animator>().runtimeAnimatorController.animationClips.First(c=>c.name=="Idle").SampleAnimation(actor.gameObject,0);actor.GetComponent<DistanceMeshPreview>().Apply(false);}
+                    foreach(var track in UnityEngine.Object.FindObjectsByType<ComparisonGaitPreview>(FindObjectsSortMode.None))track.Idle.SampleAnimation(track.gameObject,0);
+                    var all=Proxies(actors.Select(a=>a.gameObject).ToArray());Bake(all);
+                    Render(camera,folder+"/ART"+stage+"_Day.png",1920,1080);
+                    light.Apply(true,false);Render(camera,folder+"/ART"+stage+"_Dusk.png",1920,1080);
+                    light.Apply(false,false);
+                    CameraPose(camera,new Vector3(27,.8f,-3.1f),new Vector3(7,5,8),3.1f);
+                    Render(camera,folder+"/ART"+stage+"_Vehicle.png",1920,1080);CameraPose(camera,new Vector3(-3,1.1f,-10.3f),new Vector3(7,8,10),6.4f);Render(camera,folder+"/ART"+stage+"_Trees.png",1920,1080);Destroy(all);light.RestorePipeline();
+                }
+                Debug.Log("TFART24_RENDER_PASS "+SystemInfo.graphicsDeviceName);
+            }finally{QualitySettings.renderPipeline=previous;}
+        }
         static void Render(Camera c,string path,int w,int h)
         {
             var t=new RenderTexture(w,h,24,RenderTextureFormat.ARGB32);t.Create();c.targetTexture=t;

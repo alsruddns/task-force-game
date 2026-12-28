@@ -1,0 +1,3 @@
+Unity 6000.3.31f1 PlayMode, TaskForce.Art: 27 total, 27 passed, 0 failed; exit 0.
+TFART24_RUNTIME static=44 tris=67506 submeshes=167 materials=39 actors=11; material order and maps, foliage cutout, gear/LOD and lighting valid.
+Hidden batchmode -nographics, BelowNormal, MainWindowHandle=0.
