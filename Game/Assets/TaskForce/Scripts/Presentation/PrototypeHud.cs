@@ -488,6 +488,7 @@ namespace TaskForce.Rts
         private void ShowSupplyResult(SupplyActionResult result)
         {
             UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
+            RecordHelpSupplyResult(result);
             if (result == SupplyActionResult.Treating) return;
             ShowStatus(result switch
             {

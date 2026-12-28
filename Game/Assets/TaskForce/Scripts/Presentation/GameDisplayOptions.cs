@@ -10,7 +10,7 @@ namespace TaskForce.Rts
         Roster = 1 << 0, Names = 1 << 1, Health = 1 << 2, Levels = 1 << 3, Identity = 1 << 4,
         Injuries = 1 << 5, Placement = 1 << 6, CameraHelp = 1 << 7, Radio = 1 << 8,
         MapObjectives = 1 << 9, MapWeather = 1 << 10, MapSquad = 1 << 11, Contrast = 1 << 12, WaveRadio = 1 << 13,
-        Dialogue = 1 << 14, ImportantDialogue = 1 << 15
+        Dialogue = 1 << 14, ImportantDialogue = 1 << 15, ContextHelp = 1 << 16
     }
 
     internal enum GameResolution { Current, HD, FHD, QHD }
@@ -20,8 +20,8 @@ namespace TaskForce.Rts
     {
         internal const string PreferenceKey = "taskforce.display-options";
         internal const string LegacyRosterKey = "taskforce.hud.roster-visible";
-        private const int Version = 4;
-        private const HudDisplay All = (HudDisplay)((1 << 16) - 1);
+        private const int Version = 5;
+        private const HudDisplay All = (HudDisplay)((1 << 17) - 1);
 
         [Serializable]
         private sealed class Settings
@@ -31,11 +31,14 @@ namespace TaskForce.Rts
             public GameResolution resolution;
             public GameWindow window;
             public ShortcutSaveData shortcuts;
+            public HelpTopic seenHelp;
         }
 
         private Settings settings;
         private string preference;
         internal ShortcutBindings Shortcuts { get; private set; }
+        internal HelpTopic SeenHelp => settings.seenHelp;
+        internal int HelpResetRevision { get; private set; }
         internal int Scale => settings.scale;
         internal GameResolution Resolution => settings.resolution;
         internal GameWindow Window => settings.window;
@@ -71,6 +74,7 @@ namespace TaskForce.Rts
                 // Earlier preferences did not contain a wave-radio bit; enable it on upgrade.
                 if (value.version == 1) value.visible |= HudDisplay.WaveRadio;
                 if (value.version < 3) value.visible |= HudDisplay.Dialogue | HudDisplay.ImportantDialogue;
+                if (value.version < 5) value.visible |= HudDisplay.ContextHelp;
                 value.version = Version;
                 settings = value;
                 Shortcuts = new ShortcutBindings(settings.shortcuts, Save);
@@ -82,6 +86,19 @@ namespace TaskForce.Rts
         internal void Toggle(HudDisplay layer)
         {
             settings.visible ^= layer & All;
+            Save();
+        }
+
+        internal void RememberHelp(HelpTopic topic)
+        {
+            settings.seenHelp |= topic;
+            Save();
+        }
+
+        internal void ResetHelp()
+        {
+            settings.seenHelp = HelpTopic.None;
+            HelpResetRevision++;
             Save();
         }
 

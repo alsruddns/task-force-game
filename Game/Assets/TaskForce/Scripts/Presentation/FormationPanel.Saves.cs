@@ -24,6 +24,9 @@ namespace TaskForce.Rts
         private InputField slotName;
         private CheckpointStatus? saveMessage;
         private static CheckpointStatus? reloadMessage;
+        private int worldInputSuppressedOn = -1;
+        internal bool BlocksWorldInput => SaveMenuOpen || worldInputSuppressedOn == Time.frameCount;
+        internal void SuppressWorldInputForFrame() => worldInputSuppressedOn = Time.frameCount;
         internal bool SaveMenuOpen => paused || choosingSaves || optionsOpen || encyclopediaOpen || accountPage != AccountPage.Closed;
         private Button formationOptions;
 
@@ -140,6 +143,7 @@ namespace TaskForce.Rts
             }
             else if (accountPage != AccountPage.Closed) CloseAccountPage();
             else if (encyclopediaOpen) CloseEncyclopedia();
+            else if (helpOptionsOpen) CloseContextHelpOptions();
             else if (optionsOpen) CloseDisplayOptions();
             else CloseSaveMenu();
             return true;
@@ -147,6 +151,8 @@ namespace TaskForce.Rts
 
         private void CloseSaveMenu()
         {
+            SuppressWorldInputForFrame();
+            helpOptionsOpen = false;
             EventSystem.current?.SetSelectedGameObject(null);
             saveBackdrop.SetActive(false);
             if (paused) Time.timeScale = previousScale;
@@ -177,6 +183,7 @@ namespace TaskForce.Rts
             if (shortcutsOpen) DrawShortcuts();
             else if (accountPage != AccountPage.Closed) DrawAccountPage();
             else if (encyclopediaOpen) DrawEncyclopedia();
+            else if (helpOptionsOpen) DrawContextHelpOptions();
             else if (optionsOpen) DrawDisplayOptions();
             else if (paused) DrawPause();
             else if (choosingSaves) DrawSaveBrowser();

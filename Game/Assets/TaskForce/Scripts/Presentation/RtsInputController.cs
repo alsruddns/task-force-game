@@ -192,6 +192,11 @@ namespace TaskForce.Rts
                 return;
             }
             menuWasOpen = false;
+            if (menu?.BlocksWorldInput == true)
+            {
+                CancelGesture();
+                return;
+            }
             if (!command.AcceptsWorldInput || Time.timeScale <= 0) return;
             Vector2 position = pointer.ReadValue<Vector2>();
             var focus = EventSystem.current?.currentSelectedGameObject?.GetComponentInParent<Selectable>();
@@ -415,6 +420,7 @@ namespace TaskForce.Rts
 
         internal void IssueWorldMove(Vector2 position)
         {
+            if (command.GetComponent<FormationPanel>()?.BlocksWorldInput == true) return;
             if (!command.AcceptsWorldInput || Time.timeScale <= 0) return;
             var evacuation = command.ActiveEncounter?.Evacuation;
             if (evacuation?.VisibleSite is Vector3 site && RescueMarker.Contains(cameraController.ViewCamera, site, position))

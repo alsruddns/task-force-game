@@ -17,6 +17,21 @@ namespace TaskForce.Rts
 
         private static readonly Dictionary<string, (string English, string Korean)> Catalog = new()
         {
+            ["HelpTitle"] = ("Context help", "상황별 도움말"),
+            ["HelpOptionsDescription"] = ("Show each tip once on this PC. Reset to see tips again.", "이 PC에서 도움말을 한 번씩 표시합니다. 다시 보려면 기록을 초기화하세요."),
+            ["HelpOn"] = ("Context help: On", "상황별 도움말 켜짐"),
+            ["HelpOff"] = ("Context help: Off", "상황별 도움말 꺼짐"),
+            ["HelpReset"] = ("Reset seen tips", "도움말 기록 초기화"),
+            ["HelpSelection"] = ("{0} to move or interact. Hold {1} to queue orders.", "{0}로 이동하거나 상호작용합니다. {1}을 누른 채 명령을 예약하세요."),
+            ["HelpRescue"] = ("The ship has arrived. Select a unit and use {0} on the ship to board.", "구조선이 도착했습니다. 대원을 선택하고 구조선에 {0}을 사용해 탑승하세요."),
+            ["HelpInjury"] = ("Check the unit’s injuries and available treatment in the squad panel.", "분대 패널에서 대원의 부상과 사용할 수 있는 치료제를 확인하세요."),
+            ["HelpInfection"] = ("Check the unit’s infection and available cure in the squad panel.", "분대 패널에서 감염 상태와 사용할 수 있는 감염치료제를 확인하세요."),
+            ["HelpUnspent"] = ("Spend unused SP or AP in the selected unit’s growth panel.", "선택 대원의 성장 패널에서 남은 SP와 AP를 투자하세요."),
+            ["HelpOverload"] = ("Extra supplies in F6 slow this unit. Review the load in the inventory.", "F6 예비 물자가 많아 이동이 느려집니다. 인벤토리에서 적재량을 확인하세요."),
+            ["HelpInventoryFull"] = ("No room for this item. Check the inventory slots before trying again.", "이 아이템을 넣을 자리가 없습니다. 인벤토리 슬롯을 확인하세요."),
+            ["HelpDiscovery"] = ("Check the encyclopedia for supplies you have discovered.", "습득한 물자의 정보는 도감에서 확인할 수 있습니다."),
+            ["HelpDismiss"] = ("Dismiss", "닫기"),
+            ["HelpRelated"] = ("Related entries", "관련 항목"),
             ["SaveContinue"] = ("Saved matches", "저장한 경기"),
             ["SavePause"] = ("Pause", "일시정지"),
             ["SavePaused"] = ("Match paused", "경기 일시정지"),

@@ -34,6 +34,7 @@ namespace TaskForce.Rts
             dialogueLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
             dialogueLabel.supportRichText = false;
             dialogueLabel.raycastTarget = false;
+            CreateContextHelp();
             weatherRadioPanel.gameObject.SetActive(false);
         }
 
@@ -56,11 +57,14 @@ namespace TaskForce.Rts
                 dialogueLabel.font = UiText.DisplayFont;
                 dialogueLabel.color = caption.Important ? new Color(1f, .88f, .6f) : Color.white;
             }
-            bool visible = showWave || showWeather || subtitle.HasValue;
+            bool help = RefreshContextHelp(encounter, showWave || showWeather || regionalWarning || subtitle.HasValue);
+            bool visible = showWave || showWeather || subtitle.HasValue || help;
+            float height = help ? HelpPanelHeight : RadioPanelHeight;
             waveRadioLabel.gameObject.SetActive(showWave);
             weatherRadioLabel.gameObject.SetActive(showWeather && !showWave);
-            if (weatherRadioPanel.gameObject.activeSelf != visible)
+            if (weatherRadioPanel.gameObject.activeSelf != visible || weatherRadioPanel.sizeDelta.y != height)
             {
+                weatherRadioPanel.sizeDelta = new Vector2(336, height);
                 weatherRadioPanel.gameObject.SetActive(visible);
                 RefreshRadioLayout();
             }
@@ -112,7 +116,7 @@ namespace TaskForce.Rts
             if (weatherRadioPanel != null) weatherRadioPanel.anchoredPosition = new Vector2(0, top);
             if (disasterMap != null)
                 disasterMap.anchoredPosition = new Vector2(0, top -
-                    (weatherRadioPanel != null && weatherRadioPanel.gameObject.activeSelf ? RadioPanelHeight + 5 : 0));
+                    (weatherRadioPanel != null && weatherRadioPanel.gameObject.activeSelf ? weatherRadioPanel.sizeDelta.y + 5 : 0));
         }
 
         private static int ForecastSeconds(WeatherCycle.RadioMessage message) =>

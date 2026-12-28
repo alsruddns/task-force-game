@@ -934,3 +934,16 @@ GDD v0.86 §2·§5 및 승인 범위. **편성 또는 일시정지 → 표시 �
 - Play Mode `Map01ShortcutTests|Map01PassageTests|Map01MovementPickupTests|Map01DisplayOptionsTests|Map01LogisticsTests` 8/8. 실제 표시 옵션에서 가상 키보드로 키 등록, 예약·충돌·키 조합 경고 및 취소, 바꾼 카메라 이동·부대 지정/선택·커서 지점 예약 이동·인벤토리 표시·획득·일시정지/재개, 기존 우클릭·물자 전송 및 UI 입력 차단을 확인했다.
 - Windows x64 `Game/Builds/TFCORE14D/TaskForce.exe` 빌드 성공. 숨김 BelowNormal, `-batchmode -nographics -noaudio -job-worker-count 2 -tfCore14D`로 격리된 설정에서 가상 키 입력·프리셋 저장·기본 복원을 확인한 뒤 플레이어를 종료했다. 새 프로세스가 활성 키와 프리셋을 복원했고, 실제 편성·출격 후 바꾼 키로 일시정지와 재개를 확인했다. 두 실행 종료 코드 0. 로그 `Game/Logs/TFCORE14D-Windows-{Save,Reload}.log`.
 - 실제 키보드·마우스 수동 입력, 렌더링된 글자·키 배치별 가독성, 장시간·대규모 부하는 미검증이다.
+
+## TF-CORE-14E Map01 상황별 도움말과 도감 바로가기
+
+GDD v0.86 §2·§10 및 야간 기획의 문맥형 도움말 규칙을 적용했다. 대원 선택, 습득 공간 부족, 과적, 미투자 SP/AP, 부상·감염, 구조선 탑승, 물자 발견에 따라 기존 알림 영역에 한 번에 한 가지 도움말을 표시한다. 기상·웨이브·지역 경보, 임무 자막, 선택 대원의 행동 불가 상태에 우선권을 준다. 이동·상호작용과 명령 예약 문구에는 현재 단축키를 사용한다.
+
+표시 시간 6초와 습득 관련 조건 유지 시간 12초는 초기 UI 값이다. 화면에 표시된 도움말만 열람 기록에 넣는다. 경보에 가려져 한 번도 표시되지 않은 도움말은 이후에도 조건이 맞으면 나타난다. 이미 노출된 도움말은 닫거나 경보가 끼어들어도 반복하지 않는다. 열람 기록은 경기 저장 대신 로컬 표시 설정에 저장한다. 이어하기·새 경기·재실행에서 같은 설정을 사용한다. **표시 옵션 → 상황별 도움말**에서 켜기·끄기와 기록 초기화를 할 수 있다.
+
+도움말의 도감 버튼은 기존 도감을 열고, 발견한 치료제·감염치료제·예비 물자만 관련 상세에 연결한다. 치료제와 의무장교, 예비 물자와 보급 상자의 알려진 항목을 왕복할 수 있다. 미발견 항목은 물음표 표시로 유지한다. 도감 복귀 후 닫기 동작은 같은 프레임의 월드 입력을 차단한다. 경기 시간은 도움말과 이 경로의 도감에서 계속 흐른다.
+
+- Edit Mode `ContextHelpTests|ShortcutBindingTests|GameDisplayOptionTests` 12/12. 우선순위와 시간 경계, 한 번씩 표시, 끄기·초기화 및 v4 설정 마이그레이션, 재열람 방지와 기존 단축키 설정을 확인했다.
+- Play Mode `Map01ContextHelpTests|Map01ShortcutTests|Map01EncyclopediaTests` 3/3. 실제 편성에서 출격해 경보 우선·실시간 단축키 갱신·한글 문자열·시간 흐름·미발견 표시·관련 항목 이동과 복귀·입력 지연 차단·성장/부상/구조선 안내를 확인했다.
+- Windows x64 `Game/Builds/TFCORE14E/TaskForce.exe` 빌드 성공. 숨김 BelowNormal, `-batchmode -nographics -noaudio -job-worker-count 2 -tfCore14E -tfFarmSeed 3112`로 8인, `-tfHelpSolo` 추가로 1인을 확인했다. 출격, 도움말 설정, 경보 우선, 바뀐 키 표시, 960×720/FHD/QHD 레이아웃 모델, 도감 마스킹·이동·복귀, 일반 표시 설정 격리까지 두 실행 모두 종료 코드 0. 로그 `Game/Logs/TFCORE14E-Windows-{Solo,Eight}.log`.
+- 수동 키보드·마우스, 실제 화면 렌더와 한글 글립, 실시간 50분 및 대규모 부하는 별도 확인이 필요하다.

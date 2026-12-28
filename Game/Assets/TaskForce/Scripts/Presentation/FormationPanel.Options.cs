@@ -95,6 +95,11 @@ namespace TaskForce.Rts
             Label(saveCard, UiText.Get("DisplayScaleFit"), 24, 410, 630, 36, 14);
             SaveButton(saveCard, "Back from Display Options", "SaveBack", 24, 448, 182, CloseDisplayOptions);
             SaveButton(saveCard, "Open Keyboard Shortcuts", "ShortcutsTitle", 221, 448, 224, OpenShortcuts);
+            SaveButton(saveCard, "Open Context Help Options", "HelpTitle", 460, 448, 194, () =>
+            {
+                helpOptionsOpen = true;
+                DrawContextHelpOptions();
+            });
         }
 
         private void RefreshDisplayScale()
