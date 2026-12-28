@@ -1,0 +1,5 @@
+Unity Play Mode TaskForce.Art 22/22 passed, hidden batch exit 0.
+TFART20 Ethan18 travel=8.667 joint=14.51
+TFART20 Ethan20 travel=8.667 joint=14.60
+TFART20 Claire19 travel=8.667 joint=15.15
+TFART20_RUNTIME_PASS actual rig shoulder span, garment and armor slot swap, LOD, matched motion and skin

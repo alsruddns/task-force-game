@@ -6,10 +6,10 @@ from pathlib import Path
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
-args=sys.argv[sys.argv.index('--')+1:];root=Path(args[0]);claire=len(args)>1 and args[1]=='claire'
-bpy.ops.wm.open_mainfile(filepath=str(root/('ArtPipeline/TF-ART-19/MPFB_Claire_Base.blend' if claire else 'ArtPipeline/TF-ART-17/MPFB_Ethan_Comparison.blend')))
+args=sys.argv[sys.argv.index('--')+1:];root=Path(args[0]);claire=len(args)>1 and args[1]=='claire'; ethan20=len(args)>1 and args[1]=='ethan20'
+bpy.ops.wm.open_mainfile(filepath=str(root/('ArtPipeline/TF-ART-19/MPFB_Claire_Base.blend' if claire else 'ArtPipeline/TF-ART-20/MPFB_Ethan_Base.blend' if ethan20 else 'ArtPipeline/TF-ART-17/MPFB_Ethan_Comparison.blend')))
 rig=next(o for o in bpy.context.scene.objects if o.type=='ARMATURE')
-body=bpy.data.objects['Base_MpfbClothedBody'];mesh=body.data;h=rig.data.bones['neck_01'].head_local.z/1.4597168 if claire else 1.0
+body=bpy.data.objects['Base_MpfbClothedBody'];mesh=body.data;h=rig.data.bones['neck_01'].head_local.z/1.4597168 if claire or ethan20 else 1.0
 names={g.index:g.name for g in body.vertex_groups}
 def dom(v):
  return names[max(v.groups,key=lambda g:g.weight).group] if len(v.groups) else 'pelvis'
@@ -89,10 +89,10 @@ def skinned(n,p,f,materials,ids=None,weight=None):
 # Foot and ball blend at forefoot; calf blend at shaft keeps trousers tucked on walking and jogging.
 def boot(side):
  s=1 if side=='l' else -1
- n=28;xc=rig.data.bones['foot_'+side].head_local.x if claire else s*.192; yoff=(rig.data.bones['foot_'+side].head_local.y+.0174456) if claire else 0
+ n=28;xc=rig.data.bones['foot_'+side].head_local.x if claire or ethan20 else s*.192; yoff=(rig.data.bones['foot_'+side].head_local.y+.0174456) if claire or ethan20 else 0
  # z, center-y, half-width, front depth, back depth. Outer sole remains at original ground.
  rings=[(0,-.080,.073,.163,.152),(.014,-.080,.075,.163,.152),(.030,-.080,.073,.158,.150),(.061,-.064,.069,.142,.132),(.095,-.034,.062,.088,.098),(.126,-.010,.058,.064,.072),(.175,-.006,.059,.052,.065),(.225,-.004,.061,.051,.063),(.245,-.004,.062,.051,.063),(.252,-.004,.057,.047,.058)]
- if claire:rings[-3:]=[(.225,-.004,.065,.064,.065),(.265,-.004,.067,.060,.065),(.279,-.004,.064,.056,.061)]
+ if claire or ethan20:rings[-3:]=[(.225,-.004,.065,.064,.065),(.265,-.004,.067,.060,.065),(.279,-.004,.064,.056,.061)]
  p=[]
  for j,(z,cy,w,fr,bk) in enumerate(rings):
   for i in range(n):
@@ -101,7 +101,7 @@ def boot(side):
    exp=.72 if j<5 else 1.0
    xx=xc+math.copysign(abs(cx)**exp,cx)*w*h
    yy=yoff+h*(cy+math.copysign(abs(sy)**exp,sy)*(fr if sy<0 else bk))
-   if claire and j>=4:
+   if (claire or ethan20) and j>=4:
     a=rig.data.bones['calf_'+side].head_local;b=rig.data.bones['calf_'+side].tail_local
     cc=b.lerp(a,max(0,min(1,(z*h-b.z)/(a.z-b.z))));blend=smooth((z-.09)/.10)
     xx+=(cc.x-xc)*blend;yy+=(cc.y-yoff-h*cy)*blend
@@ -155,10 +155,10 @@ for s,side in [(1,'l'),(-1,'r')]:
  skinned('Base_FittedCargoFlap_'+side,pp,ff,['Tailored_Hem'])
 rig.data.pose_position='POSE';bpy.context.scene.frame_set(1)
 parts=[o for o in bpy.context.scene.objects if o.type=='MESH']
-bpy.ops.wm.save_as_mainfile(filepath=str(root/('ArtPipeline/TF-ART-19/MPFB_Claire_Fitted.blend' if claire else 'ArtPipeline/TF-ART-18/MPFB_Ethan_Fitted.blend')),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(root/('ArtPipeline/TF-ART-19/MPFB_Claire_Fitted.blend' if claire else 'ArtPipeline/TF-ART-20/MPFB_Ethan_Fitted.blend' if ethan20 else 'ArtPipeline/TF-ART-18/MPFB_Ethan_Fitted.blend')),compress=True)
 bpy.ops.object.select_all(action='DESELECT');rig.select_set(True)
 for o in parts:o.select_set(True)
 bpy.context.view_layer.objects.active=rig
-bpy.ops.export_scene.fbx(filepath=str(root/('Game/Assets/TaskForce/Art/TFART19/Models/MPFB_Claire_Comparison.fbx' if claire else 'Game/Assets/TaskForce/Art/TFART18/Models/MPFB_Ethan_Comparison.fbx')),use_selection=True,object_types={'ARMATURE','MESH'},apply_unit_scale=True,axis_forward='-Z',axis_up='Y',add_leaf_bones=False,bake_anim=True,bake_anim_use_all_actions=True,bake_anim_use_nla_strips=False,bake_anim_simplify_factor=0,path_mode='STRIP')
+bpy.ops.export_scene.fbx(filepath=str(root/('Game/Assets/TaskForce/Art/TFART19/Models/MPFB_Claire_Comparison.fbx' if claire else 'Game/Assets/TaskForce/Art/TFART20/Models/MPFB_Ethan_Comparison.fbx' if ethan20 else 'Game/Assets/TaskForce/Art/TFART18/Models/MPFB_Ethan_Comparison.fbx')),use_selection=True,object_types={'ARMATURE','MESH'},apply_unit_scale=True,axis_forward='-Z',axis_up='Y',add_leaf_bones=False,bake_anim=True,bake_anim_use_all_actions=True,bake_anim_use_nla_strips=False,bake_anim_simplify_factor=0,path_mode='STRIP')
 metrics={'nativeBones':len(rig.data.bones),'trianglesAll':sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in parts),'bootPairTriangles':sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in parts if o.name.startswith('Base_FittedBoot')),'meshParts':len(parts),'originalActions':[a.name for a in bpy.data.actions],'baseGarmentTriangles':sum(len(p.vertices)-2 for p in body.data.polygons)}
-(root/('Docs/Art/TFART19/source_metrics.json' if claire else 'Docs/Art/TFART18/source_metrics.json')).write_text(json.dumps(metrics,indent=2));print('TFART18_SOURCE_PASS',metrics)
+(root/('Docs/Art/TFART19/source_metrics.json' if claire else 'Docs/Art/TFART20/source_metrics.json' if ethan20 else 'Docs/Art/TFART18/source_metrics.json')).write_text(json.dumps(metrics,indent=2));print('TFART18_SOURCE_PASS',metrics)

@@ -78,6 +78,38 @@ namespace TaskForce.Art.CompareBodies
             Check(m.animationError<.01f&&m.avatarValid&&m.avatarHuman,"native rig merge/avatar");
             EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();File.WriteAllText(Report+"/unity_metrics.json",JsonUtility.ToJson(m,true));Debug.Log("TFART19_BUILD_PASS "+JsonUtility.ToJson(m));
         }
+        [MenuItem("Task Force/Art/Build TF-ART-20 revised Ethan silhouette")]
+        public static void BuildEthan20()
+        {
+            Root="Assets/TaskForce/Art/TFART20";Report="../Docs/Art/TFART20";SceneName="TFART20_Preview";claire=false;stats.Clear();
+            var scene=EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART19/TFART19_Preview.unity",OpenSceneMode.Single);
+            EditorSceneManager.SaveScene(scene,Root+"/"+SceneName+".unity",true);
+            scene=EditorSceneManager.OpenScene(Root+"/"+SceneName+".unity",OpenSceneMode.Single);
+            foreach(var guid in AssetDatabase.FindAssets("t:Mesh",new[]{Root+"/Meshes"}))AssetDatabase.DeleteAsset(AssetDatabase.GUIDToAssetPath(guid));
+            var cam=UnityEngine.Object.FindFirstObjectByType<Camera>();var m=new Metrics();
+            var prior=GameObject.Find("Compare_Ethan");prior.name="Ethan18";
+            var medic=GameObject.Find("Compare_Claire");medic.name="Claire19";
+            var old=GameObject.Find("Compare_A_OldGNM");
+            var prefab=BuildModel(ref m.bindError,ref m.animationError,out m.avatarValid,out m.avatarHuman,out var nativeClips);
+            var native=(GameObject)PrefabUtility.InstantiatePrefab(prefab);native.name="Ethan20";
+            native.transform.SetPositionAndRotation(old.transform.position,old.transform.rotation);native.transform.localScale=old.transform.localScale;
+            var eq=native.GetComponent<ArtEquipmentPreview>();eq.ApplyEquipment("visual.armor.reinforced",null);
+            var face=native.GetComponent<FaceAccessoryPreview>();face.Apply(FaceAccessoryPreview.Style.Hood);
+            native.AddComponent<VignetteActor>().Configure(eq,face,"visual.armor.reinforced",null,FaceAccessoryPreview.Style.Hood,false);
+            var parts=native.GetComponentsInChildren<SkinnedMeshRenderer>(true).Select(s=>new DistanceMeshPreview.Part{renderer=s,nearMesh=s.sharedMesh,farMesh=Reduce(s.sharedMesh,"MPFB")}).ToArray();
+            native.AddComponent<DistanceMeshPreview>().Configure(parts,cam);
+            native.AddComponent<ComparisonGaitPreview>().Configure(ComparisonGaitPreview.Variant.MocapMpfbEthan20,nativeClips["Idle"],nativeClips["Walk"],nativeClips["Run"]);
+            UnityEngine.Object.DestroyImmediate(old);
+            nativeClips["Idle"].SampleAnimation(native,0);
+            m.actors=new[]{Measure(prior),Measure(native),Measure(medic)};
+            var rs=GameObject.Find("Map01_EnvironmentModules").GetComponentsInChildren<MeshRenderer>();m.staticRenderers=rs.Length;m.staticTriangles=rs.Sum(r=>r.GetComponent<MeshFilter>().sharedMesh.triangles.Length/3);m.reducedMeshes=stats.ToArray();
+            Check(m.staticRenderers==44&&m.staticTriangles==62800,"static scene changed");
+            Check(m.actors[1].visibleSkins==m.actors[0].visibleSkins,"batching count");
+            Check(m.actors[1].nearTris<m.actors[0].nearTris*1.20f,"geometry budget");
+            Check(m.actors[1].farTris<m.actors[1].nearTris*.8f,"far reduction");
+            Check(m.animationError<.01f&&m.avatarValid&&m.avatarHuman,"rig merge/avatar");
+            EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();File.WriteAllText(Report+"/unity_metrics.json",JsonUtility.ToJson(m,true));Debug.Log("TFART20_BUILD_PASS "+JsonUtility.ToJson(m));
+        }
         static void BuildSelected()
         {
             stats.Clear();

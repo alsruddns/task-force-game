@@ -1,0 +1,12 @@
+{
+  "nativeBones": 53,
+  "trianglesAll": 22737,
+  "bootPairTriangles": 1112,
+  "meshParts": 76,
+  "originalActions": [
+    "MPFB_Idle",
+    "MPFB_NaturalJog",
+    "MPFB_NaturalWalk"
+  ],
+  "baseGarmentTriangles": 6381
+}

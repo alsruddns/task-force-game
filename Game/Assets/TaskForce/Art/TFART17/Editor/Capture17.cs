@@ -159,6 +159,98 @@ namespace TaskForce.Art.CompareBodies
             }
             finally{QualitySettings.renderPipeline=previous;}
         }
+        // Capture-only neutral garment smoothing for a non-anatomical silhouette diagnostic.
+        // This does not alter rig, body dimensions, existing source assets, or production clothes.
+        static void SmoothNeutralChest(Proxy[] proxies,GameObject actor)
+        {
+            foreach(var p in proxies.Where(v=>v.source.name=="Base_Combined"))
+            {
+                var vs=p.mesh.vertices;var local=vs.Select(v=>actor.transform.InverseTransformDirection(p.visual.TransformPoint(v)-actor.transform.position)).ToArray();
+                float height=actor.name=="Claire19"?1.77f:actor.name=="Ethan20"?1.89f:1.87f;
+                // Actual skinned geometry sampling in world metres, only central clothed chest front.
+                var ids=Enumerable.Range(0,vs.Length).Where(i=>local[i].y>height*.55f&&local[i].y<height*.76f&&Mathf.Abs(local[i].x)<.21f&&local[i].z>.02f).ToArray();
+                var q=local.Select(v=>v.z).ToArray();
+                for(int pass=0;pass<5;pass++)
+                {
+                    var next=(float[])q.Clone();
+                    foreach(int i in ids)
+                    {
+                        var a=local[i];double sum=0,total=0;
+                        foreach(int j in ids)
+                        {
+                            var b=local[j];float d2=(a.x-b.x)*(a.x-b.x)+(a.y-b.y)*(a.y-b.y);
+                            if(d2>.0056f)continue;float w=Mathf.Exp(-d2/.0015f);
+                            sum+=w*q[j];total+=w;
+                        }
+                        float edge=Mathf.Clamp01((a.y-height*.55f)/.065f)*Mathf.Clamp01((height*.76f-a.y)/.065f)*Mathf.Clamp01((.21f-Mathf.Abs(a.x))/.045f);
+                        if(total>0)next[i]=Mathf.Lerp(q[i],(float)(sum/total),edge*.75f);
+                    }
+                    q=next;
+                }
+                foreach(int i in ids)
+                {
+                    var delta=actor.transform.forward*(q[i]-local[i].z);
+                    vs[i]+=p.visual.InverseTransformDirection(delta);
+                }
+                p.mesh.vertices=vs;p.mesh.RecalculateNormals();p.mesh.RecalculateBounds();
+            }
+        }
+        public static void CaptureEthan20()
+        {
+            const string folder="../Docs/Art/TFART20";
+            ShaderUtil.allowAsyncCompilation=false;if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)throw new Exception("No graphics device");
+            var previous=QualitySettings.renderPipeline;
+            try
+            {
+                EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART20/TFART20_Preview.unity",OpenSceneMode.Single);
+                var camera=UnityEngine.Object.FindFirstObjectByType<Camera>();var light=UnityEngine.Object.FindFirstObjectByType<ArtLightingPreset>();light.Apply(false,false);
+                var actors=UnityEngine.Object.FindObjectsByType<VignetteActor>(FindObjectsSortMode.None);
+                var pair=new[]{GameObject.Find("Ethan18"),GameObject.Find("Ethan20"),GameObject.Find("Claire19")};
+                var tracks=pair.Select(o=>o.GetComponent<ComparisonGaitPreview>()).ToArray();
+                foreach(var actor in actors){actor.GetComponent<Animator>().runtimeAnimatorController.animationClips.First(c=>c.name=="Idle").SampleAnimation(actor.gameObject,0);actor.GetComponent<DistanceMeshPreview>().Apply(false);}
+                foreach(var t in tracks)t.Idle.SampleAnimation(t.gameObject,0);
+                var all=Proxies(actors.Select(a=>a.gameObject).ToArray());Bake(all);Render(camera,folder+"/ART20_RTS_Day.png",1920,1080);Destroy(all);
+                var pivot=pair[0].transform.position+Vector3.back*3.2f-Vector3.right*3.5f;
+                foreach(var a in actors)a.gameObject.SetActive(pair.Contains(a.gameObject));
+                for(int i=0;i<3;i++)
+                {
+                    var a=tracks[i];var go=pair[i];foreach(var other in pair)other.SetActive(other==go);
+                    go.transform.SetPositionAndRotation(pivot,Quaternion.Euler(0,90,0));a.Idle.SampleAnimation(go,0);go.transform.SetPositionAndRotation(pivot,Quaternion.Euler(0,90,0));
+                    var eq=go.GetComponent<ArtEquipmentPreview>();var face=go.GetComponent<FaceAccessoryPreview>();
+                    // Fully opaque fitted base wardrobe, only removable outer armor/helmet hidden; retain face cosmetic.
+                    eq.ApplyEquipment(null,null);face.Apply(FaceAccessoryPreview.Style.Hood);
+                    var p=Proxies(new[]{go});Bake(p);SmoothNeutralChest(p,go);var silhouette=new Material(Shader.Find("Universal Render Pipeline/Unlit"));silhouette.SetColor("_BaseColor",new Color(.19f,.32f,.37f));silhouette.SetFloat("_Cull",0);foreach(var proxy in p){var rr=proxy.visual.GetComponent<MeshRenderer>();rr.sharedMaterials=Enumerable.Repeat(silhouette,rr.sharedMaterials.Length).ToArray();}var center=pivot+Vector3.up*.91f;string name=go.name;
+                    CameraPose(camera,center,new Vector3(6.4f,.45f,0),1.15f);Render(camera,folder+$"/{name}_Base_Front.png",1080,1080);
+                    CameraPose(camera,center,new Vector3(0,.45f,-6.4f),1.15f);Render(camera,folder+$"/{name}_Base_Side.png",1080,1080);
+                    CameraPose(camera,center,new Vector3(6,1.9f,-4.0f),1.15f);Render(camera,folder+$"/{name}_Base_Quarter.png",1080,1080);Destroy(p);UnityEngine.Object.DestroyImmediate(silhouette);
+                    eq.ApplyEquipment("visual.armor.reinforced",null);face.Apply(FaceAccessoryPreview.Style.Hood);
+                    p=Proxies(new[]{go});Bake(p);Render(camera,folder+$"/{name}_Armor_Quarter.png",1080,1080);
+                    a.Walk.SampleAnimation(go,a.Walk.length*.55f);go.transform.SetPositionAndRotation(pivot,Quaternion.Euler(0,90,0));Bake(p);Render(camera,folder+$"/{name}_Walk_Quarter.png",1080,1080);
+                    Destroy(p);
+                }
+                for(int i=0;i<3;i++){pair[i].SetActive(true);pair[i].transform.SetPositionAndRotation(pivot+Vector3.right*(i*1.55f),Quaternion.Euler(0,90,0));tracks[i].Initialize();}
+                var props=Proxies(pair);var stats=pair.Select(o=>new PairMetric{actor=o.name,minLateralFootSpacing=1000,lowestBallRelativeToRoot=1000,bones=o.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r=>r.name=="Base_Combined").bones.Length,nearTriangles=props.Where(p=>p.source.transform.IsChildOf(o.transform)).Sum(p=>p.mesh.triangles.Length/3),farTriangles=o.GetComponent<DistanceMeshPreview>().Parts.Where(p=>props.Any(q=>q.source==p.renderer)).Sum(p=>p.farMesh.triangles.Length/3)}).ToArray();
+                var lr=pair.Select(o=>o.GetComponentsInChildren<Transform>(true).Where(t=>t.name is "foot_l" or "foot_r" or "ball_l" or "ball_r").ToArray()).ToArray();
+                for(int frame=0;frame<420;frame++)
+                {
+                    foreach(var t in tracks)t.Step(1/60f);
+                    for(int i=0;i<3;i++)
+                    {
+                        var heart=pair[i].transform;var left=lr[i].Single(t=>t.name=="foot_l");var right=lr[i].Single(t=>t.name=="foot_r");
+                        stats[i].minLateralFootSpacing=Mathf.Min(stats[i].minLateralFootSpacing,Mathf.Abs(Vector3.Dot(left.position-right.position,heart.right)));
+                        stats[i].lowestBallRelativeToRoot=Mathf.Min(stats[i].lowestBallRelativeToRoot,lr[i].Where(t=>t.name.StartsWith("ball_")).Min(t=>t.position.y-heart.position.y));
+                    }
+                    if(frame==105||frame==260||frame==400)
+                    {
+                        var center=pair.Select(o=>o.transform.position).Aggregate(Vector3.zero,(a,b)=>a+b)/3+Vector3.up*.91f;
+                        CameraPose(camera,center,new Vector3(6,2.5f,-4.0f),2.2f);Bake(props);Render(camera,folder+$"/Trio_{frame:D3}_Quarter.png",1920,1080);
+                    }
+                }
+                for(int i=0;i<3;i++){var b=new Bounds(pair[i].transform.position,Vector3.zero);foreach(var p in props.Where(p=>p.source.transform.IsChildOf(pair[i].transform)))b.Encapsulate(p.visual.GetComponent<MeshRenderer>().bounds);stats[i].height=b.size.y;stats[i].travel=tracks[i].Travel;stats[i].maxJointDelta=tracks[i].MaxBoneDelta;stats[i].rootStep=tracks[i].MaxRootStep;}
+                var report=new PairReport{graphics=SystemInfo.graphicsDeviceName,actors=stats};File.WriteAllText(folder+"/motion_comparison_metrics.json",JsonUtility.ToJson(report,true));light.RestorePipeline();Debug.Log("TFART20_RENDER_PASS "+JsonUtility.ToJson(report));
+            }
+            finally{QualitySettings.renderPipeline=previous;}
+        }
         static void Render(Camera c,string path,int w,int h)
         {
             var t=new RenderTexture(w,h,24,RenderTextureFormat.ARGB32);t.Create();c.targetTexture=t;

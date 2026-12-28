@@ -1,0 +1,5 @@
+{
+ "nativeMacro":{"gender":0.98,"muscle":0.70,"weight":0.36,"age":0.5,"proportions":0.56},
+ "officialCC0CoreTargets":{"measure-shoulder-dist-incr":0.37,"torso-vshape-incr":0.30,"torso-muscle-pectoral-incr":0.24,"torso-muscle-dorsi-incr":0.24,"neck-scale-horiz-incr":0.18,"neck-scale-depth-incr":0.12,"l-upperarm-shoulder-muscle-incr":0.18,"r-upperarm-shoulder-muscle-incr":0.18},
+ "source":"MPFB2 v2.0.18, official core CC0; provenance unchanged from Docs/Art/TFART17/mpfb_provenance.json"
+}

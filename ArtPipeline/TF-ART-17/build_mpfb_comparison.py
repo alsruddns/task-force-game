@@ -6,8 +6,8 @@ import bpy,bmesh,sys,math,json,addon_utils
 from pathlib import Path
 from mathutils import Vector,Quaternion,Matrix
 from mathutils.bvhtree import BVHTree
-args=sys.argv[sys.argv.index('--')+1:]; root,mpfb,cmu=map(Path,args[:3]); claire=len(args)>3 and args[3]=='claire'
-out=root/('ArtPipeline/TF-ART-19' if claire else 'ArtPipeline/TF-ART-17')
+args=sys.argv[sys.argv.index('--')+1:]; root,mpfb,cmu=map(Path,args[:3]); claire=len(args)>3 and args[3]=='claire'; ethan20=len(args)>3 and args[3]=='ethan20'
+out=root/('ArtPipeline/TF-ART-19' if claire else 'ArtPipeline/TF-ART-20' if ethan20 else 'ArtPipeline/TF-ART-17')
 # Local source extension in process-specific Blender profile; do not save global preferences.
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.preferences.extension_repo_add(name="TaskForce MPFB source",use_custom_directory=True,custom_directory=str(mpfb/'src'),type='LOCAL')
@@ -17,8 +17,15 @@ mod=addon_utils.enable(name,default_set=True,persistent=False)
 if mod is None:raise RuntimeError("MPFB source extension did not enable")
 services=__import__(name+'.services',fromlist=['HumanService','TargetService'])
 H=services.HumanService;T=services.TargetService
-macro=T.get_default_macro_info_dict();macro['gender']=.13 if claire else .84;macro['age']=.5;macro['muscle']=.53 if claire else .61;macro['weight']=.38 if claire else .36;macro['proportions']=.56
+macro=T.get_default_macro_info_dict();macro['gender']=.13 if claire else .98 if ethan20 else .84;macro['age']=.5;macro['muscle']=.53 if claire else .70 if ethan20 else .61;macro['weight']=.38 if claire else .36;macro['proportions']=.56
 body=H.create_human(mask_helpers=True,detailed_helpers=True,extra_vertex_groups=True,feet_on_ground=True,scale=.1,macro_detail_dict=macro)
+if ethan20:
+ # Official CC0 core morphs, moderate upper-body proportions. No ethnicity/race criteria.
+ targets={'measure-shoulder-dist-incr':.37,'torso-vshape-incr':.30,'torso-muscle-pectoral-incr':.24,'torso-muscle-dorsi-incr':.24,'neck-scale-horiz-incr':.18,'neck-scale-depth-incr':.12,'l-upperarm-shoulder-muscle-incr':.18,'r-upperarm-shoulder-muscle-incr':.18}
+ for n,w in targets.items():
+  path=next((mpfb/'src/mpfb/data/targets').rglob(n+'.target.gz'))
+  T.load_target(body,str(path),weight=w)
+ bpy.context.view_layer.update()
 rig=H.add_builtin_rig(body,'game_engine');rig.name='MPFB_GameEngine_Rig'
 sourceBodyVerts=len(body.data.vertices);sourceBodyFaces=len(body.data.polygons);sourceBones=len(rig.data.bones)
 # Append the original ART14 editable clothes and rig as sources, not as new third-party content.
@@ -184,10 +191,10 @@ for a in list(bpy.data.actions):
  if a not in (wa,ja,idle):bpy.data.actions.remove(a)
 rig.animation_data.action=idle;bpy.context.scene.render.fps=60;bpy.context.scene.frame_set(1)
 for o in parts+[body]:o.hide_render=False;o.hide_viewport=False
-bpy.ops.wm.save_as_mainfile(filepath=str(out/('MPFB_Claire_Base.blend' if claire else 'MPFB_Ethan_Comparison.blend')),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(out/('MPFB_Claire_Base.blend' if claire else 'MPFB_Ethan_Base.blend' if ethan20 else 'MPFB_Ethan_Comparison.blend')),compress=True)
 bpy.ops.object.select_all(action='DESELECT');rig.select_set(True)
 for o in parts+[body]:o.select_set(True)
 bpy.context.view_layer.objects.active=rig
-if not claire:bpy.ops.export_scene.fbx(filepath=str(root/'Game/Assets/TaskForce/Art/TFART17/Models/MPFB_Ethan_Comparison.fbx'),use_selection=True,object_types={'ARMATURE','MESH'},apply_unit_scale=True,axis_forward='-Z',axis_up='Y',add_leaf_bones=False,bake_anim=True,bake_anim_use_all_actions=True,bake_anim_use_nla_strips=False,bake_anim_simplify_factor=0,path_mode='STRIP')
+if not claire and not ethan20:bpy.ops.export_scene.fbx(filepath=str(root/'Game/Assets/TaskForce/Art/TFART17/Models/MPFB_Ethan_Comparison.fbx'),use_selection=True,object_types={'ARMATURE','MESH'},apply_unit_scale=True,axis_forward='-Z',axis_up='Y',add_leaf_bones=False,bake_anim=True,bake_anim_use_all_actions=True,bake_anim_use_nla_strips=False,bake_anim_simplify_factor=0,path_mode='STRIP')
 metrics={'sourceTool':'MPFB 2.0.18','sourceBodyVertsIncludingHelpers':sourceBodyVerts,'sourceFacesIncludingHelpers':sourceBodyFaces,'nativeBodyVerts':nativeVerts,'nativeBodyTris':nativeTris,'reducedBodyTris':sum(len(f.vertices)-2 for f in body.data.polygons),'bones':sourceBones,'parts':len(parts)+1,'allConfigurationTris':sum(sum(len(f.vertices)-2 for f in o.data.polygons) for o in parts+[body]),'frontFitM':dyFront,'backFitM':dyBack,'walk':wm,'jog':jm}
-(root/('Docs/Art/TFART19/native_base_metrics.json' if claire else 'Docs/Art/TFART17/source_metrics.json')).write_text(json.dumps(metrics,indent=2));print('TFART17_SOURCE_PASS',metrics)
+(root/('Docs/Art/TFART19/native_base_metrics.json' if claire else 'Docs/Art/TFART20/native_base_metrics.json' if ethan20 else 'Docs/Art/TFART17/source_metrics.json')).write_text(json.dumps(metrics,indent=2));print('TFART17_SOURCE_PASS',metrics)
