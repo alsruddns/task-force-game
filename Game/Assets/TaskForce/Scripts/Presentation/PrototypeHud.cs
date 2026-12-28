@@ -144,6 +144,7 @@ namespace TaskForce.Rts
             }
             CreateInventoryPanel(canvas);
             CreateSkillPanel(canvas);
+            CreateInstallationPanel(canvas);
             CreateGrowthPanel(canvas);
             hudLabels = canvas.GetComponentsInChildren<Text>(true);
             RefreshDetails();
@@ -475,6 +476,7 @@ namespace TaskForce.Rts
                 SupplyActionResult.EquipmentUnavailable => "InventoryEquipmentUnavailable",
                 SupplyActionResult.EquipmentDropped => "InventoryDropped",
                 SupplyActionResult.ItemApplied => "InventoryItemApplied",
+                SupplyActionResult.Installing => "InventoryInstalling",
                 SupplyActionResult.ItemUnavailable => "InventoryItemUnavailable",
                 SupplyActionResult.ShieldActivated => "InventoryShieldActive",
                 SupplyActionResult.AimItem => "InventoryAimItem",
@@ -553,6 +555,7 @@ namespace TaskForce.Rts
             RefreshInjuryTimers();
             RefreshArmorStatus();
             RefreshSkills();
+            RefreshInstallationPanel();
             if (floorRules != null)
             {
                 var mapControls = (Floor: floorRules.DisplayedFloor, Automatic: floorRules.AutomaticDisplay, Placing: input.PlacingMarker);

@@ -4,18 +4,18 @@ using UnityEngine;
 namespace TaskForce.Rts
 {
     internal enum SkillDelivery { Instant, VisualTravel, Delayed, Sustained }
-    internal enum SkillTargetKind { Self, Point, Ally, Support, Corpse }
+    internal enum SkillTargetKind { Self, Point, Ally, Support, Corpse, Placement, Installation }
     internal enum SkillResult { None, Queued, Moving, Preparing, Active, Applied, Cancelled, Unsupported, Locked, Blocked, Energy, Cooldown, InvalidTarget, NoPath, NoBenefit, NoLoot }
 
     internal readonly struct SkillRankData
     {
-        internal readonly int Energy, Charges, Healing, RevivalPercent;
+        internal readonly int Energy, Charges, Healing, RevivalPercent, InstallationHealth;
         internal readonly double Cooldown, Preparation, Delay, Duration, Tick;
         internal readonly float Range, VisualSpeed, MovementBonus, IntervalReduction, AreaRadius, CooldownReduction, AttackBonus;
 
         internal SkillRankData(int energy, double cooldown, int charges = 1, float range = 0, double preparation = 0,
             double delay = 0, double duration = 0, double tick = 0, float visualSpeed = 0,
-            int healing = 0, float movementBonus = 0, float intervalReduction = 0, int revivalPercent = 0, float areaRadius = 0, float cooldownReduction = 0, float attackBonus = 0)
+            int healing = 0, float movementBonus = 0, float intervalReduction = 0, int revivalPercent = 0, float areaRadius = 0, float cooldownReduction = 0, float attackBonus = 0, int installationHealth = 0)
         {
             Energy = energy;
             Cooldown = cooldown;
@@ -33,6 +33,7 @@ namespace TaskForce.Rts
             AreaRadius = areaRadius;
             CooldownReduction = cooldownReduction;
             AttackBonus = attackBonus;
+            InstallationHealth = installationHealth;
         }
     }
 
@@ -40,12 +41,16 @@ namespace TaskForce.Rts
     {
         internal readonly Vector3 Point;
         internal readonly Combatant Ally;
+        internal readonly float Yaw;
+        internal readonly InstalledStructure Structure;
         private readonly int lifeGeneration;
 
-        internal SkillTarget(Vector3 point, Combatant ally = null)
+        internal SkillTarget(Vector3 point, Combatant ally = null, float yaw = 0, InstalledStructure structure = null)
         {
             Point = point;
             Ally = ally;
+            Yaw = yaw;
+            Structure = structure;
             lifeGeneration = ally != null ? ally.LifeGeneration : 0;
         }
 
@@ -53,7 +58,12 @@ namespace TaskForce.Rts
 
         internal bool Resolve(SkillTargetKind kind, Combatant caster, out Vector3 point)
         {
-            point = kind == SkillTargetKind.Point ? Point : caster.transform.position;
+            point = kind is SkillTargetKind.Point or SkillTargetKind.Placement ? Point : caster.transform.position;
+            if (kind == SkillTargetKind.Installation)
+            {
+                if (Structure == null || !Structure.Active) return false;
+                point = Structure.transform.position;
+            }
             if (kind == SkillTargetKind.Self && !ReferenceEquals(Ally, null) && Ally != caster) return false;
             if (kind is SkillTargetKind.Ally or SkillTargetKind.Corpse ||
                 (kind == SkillTargetKind.Support && !ReferenceEquals(Ally, null)))
@@ -90,7 +100,7 @@ namespace TaskForce.Rts
             {
                 if (rank.Energy < 0 || rank.Charges < 1 || !Valid(rank.Cooldown) || !Valid(rank.Preparation) ||
                     !Valid(rank.Range) || !Valid(rank.Delay) || !Valid(rank.Duration) || !Valid(rank.Tick) ||
-                    !Valid(rank.VisualSpeed) || rank.Healing < 0 || !Valid(rank.MovementBonus) ||
+                    !Valid(rank.VisualSpeed) || rank.Healing < 0 || rank.InstallationHealth < 0 || !Valid(rank.MovementBonus) ||
                     !Valid(rank.IntervalReduction) || rank.RevivalPercent is < 0 or > 100 ||
                     !Valid(rank.AreaRadius) || !Valid(rank.CooldownReduction) || rank.CooldownReduction > 1 || !Valid(rank.AttackBonus) ||
                     (rank.Charges > 1 && rank.Cooldown == 0) ||
@@ -143,6 +153,7 @@ namespace TaskForce.Rts
                 (ClassSkills.Sniper or "javelin", GrowthSkill.W) => ClassSkills.TrainingBinoculars,
                 (ClassSkills.Scout, GrowthSkill.W) => ClassSkills.ReconStealth,
                 (ClassSkills.Scout, GrowthSkill.E) => ClassSkills.ReconBinoculars,
+                (ClassSkills.Engineer, GrowthSkill.W) => ClassSkills.InstallationRepair,
                 ("rifleman" or "medic" or "scout" or "sniper" or "engineer" or "radio-operator" or
                     "machine-gunner" or "javelin" or "riot-control", GrowthSkill.Q) => SelfAid,
                 _ => null

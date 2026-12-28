@@ -74,6 +74,24 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void FixedGeneratorsShareTheMatchCapWithRandomPlacements()
+        {
+            var policy = new FarmPolicy();
+            var group = policy.extraGroups[2];
+            group.earlyChance = group.lateChance = 100;
+            group.entries = new[] { new FarmPolicy.Entry("generator", 100) };
+            var session = new FarmSession(policy, 7, 81, fixedGenerators: 1);
+            int placed = 0;
+            session.Advance(630, (_, _, _) => new FarmSession.Candidate(null, 1), (roll, _) =>
+            {
+                if (roll.Category == "generator") placed++;
+                return FarmPlacement.Spawned;
+            });
+            Assert.That(placed, Is.EqualTo(1));
+            Assert.That(session.GeneratorCount, Is.EqualTo(2));
+        }
+
+        [Test]
         public void DefaultPolicyKeepsApprovedVacanciesAndWeights()
         {
             var policy = new FarmPolicy();

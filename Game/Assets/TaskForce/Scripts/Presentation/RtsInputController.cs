@@ -38,6 +38,58 @@ namespace TaskForce.Rts
         private SquadUnit itemSource;
         private int itemSlot;
         private ItemInstance aimedItem;
+        private float placementYaw;
+        internal InstalledStructure SelectedInstallation { get; private set; }
+        internal void SelectInstallation(InstalledStructure value) => SelectedInstallation = value;
+        private bool AimingInstallation => aimedSkill?.Target == SkillTargetKind.Placement ||
+            aimedItem?.Definition.Installation.HasValue == true;
+
+        private InstalledStructure PickInstallation(Vector2 screen)
+        {
+            var ray = cameraController.ViewCamera.ScreenPointToRay(screen);
+            return command.FloorRules != null && command.FloorRules.Pick(ray, float.PositiveInfinity, Physics.DefaultRaycastLayers, out var hit)
+                ? hit.collider.GetComponentInParent<InstalledStructure>() : null;
+        }
+
+        private void OnGUI()
+        {
+            if (Event.current.type != EventType.Repaint || !AimingInstallation || pointer == null ||
+                !TryPickGround(pointer.ReadValue<Vector2>(), out var point)) return;
+            var unit = skillSource ?? itemSource;
+            if (unit == null) return;
+            var actor = unit.GetComponent<Combatant>();
+            bool valid = aimedSkill == ClassSkills.EngineerBarricade ? actor.CanPlaceSkillBarricade(point) :
+                command.ActiveEncounter.CanPlaceInstallation(actor, point);
+            float width = command.FloorRules.PlacementWidth;
+            bool barricade = aimedSkill == ClassSkills.EngineerBarricade ||
+                aimedItem?.Definition.Installation == InstallationKind.Barricade;
+            var dimensions = barricade ? new Vector2(.45f, .2f) : new Vector2(.325f, .325f);
+            var rotation = Quaternion.Euler(0, placementYaw, 0);
+            var camera = cameraController.ViewCamera;
+            var previousColor = GUI.color;
+            var previousMatrix = GUI.matrix;
+            GUI.color = valid ? new Color(.2f, 1, .45f, .68f) : new Color(1, .2f, .2f, .68f);
+            for (int i = 0; i < 4; i++)
+            {
+                Vector2 a = Corner(i);
+                Vector2 b = Corner((i + 1) % 4);
+                var delta = b - a;
+                GUIUtility.RotateAroundPivot(Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg, a);
+                GUI.DrawTexture(new Rect(a.x, a.y, delta.magnitude, 3), Texture2D.whiteTexture);
+                GUI.matrix = previousMatrix;
+            }
+            var label = camera.WorldToScreenPoint(point + Vector3.up * 2);
+            UiText.DrawMarker(new Rect(label.x, Screen.height - label.y, 180, 24), "InstallationRotate");
+            GUI.color = previousColor;
+
+            Vector2 Corner(int i)
+            {
+                float x = i is 0 or 3 ? -dimensions.x : dimensions.x;
+                float z = i < 2 ? -dimensions.y : dimensions.y;
+                var p = camera.WorldToScreenPoint(point + rotation * (width * new Vector3(x, .03f, z)));
+                return new Vector2(p.x, Screen.height - p.y);
+            }
+        }
         internal bool PlacingMarker => placingMarker;
         internal event System.Action<MapPlacementResult> MarkerPlacementResult;
 
@@ -186,7 +238,7 @@ namespace TaskForce.Rts
                 if (!overUi)
                 {
                     var result = TryPickGround(position, out var itemPoint)
-                        ? command.PlaceInventoryFlare(itemSource, itemSlot, aimedItem, itemPoint)
+                        ? command.PlaceInventoryFlare(itemSource, itemSlot, aimedItem, itemPoint, placementYaw)
                         : SupplyActionResult.ItemUnavailable;
                     InventorySlotUsed?.Invoke(result);
                     CancelGesture();
@@ -229,6 +281,15 @@ namespace TaskForce.Rts
             {
                 CancelGesture();
                 selecting = !IsOverUi(position);
+                if (selecting)
+                {
+                    SelectedInstallation = PickInstallation(position);
+                    if (SelectedInstallation != null)
+                    {
+                        selecting = false;
+                        return;
+                    }
+                }
                 start = position;
                 toggleSelection = shift.IsPressed();
             }
@@ -341,6 +402,7 @@ namespace TaskForce.Rts
         {
             CancelTestFlarePlacement();
             placingMarker = false;
+            placementYaw = 0;
             aimedItem = null;
             itemSource = null;
             aimedSkill = null;

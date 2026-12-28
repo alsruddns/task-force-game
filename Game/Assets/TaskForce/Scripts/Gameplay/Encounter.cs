@@ -35,7 +35,11 @@ namespace TaskForce.Rts
             double now = Time.timeAsDouble;
             WaveDemo?.Update(now);
             if (Farming != null && WaveDemo?.Status.Phase != WavePhase.Cleared) AdvanceFarm(now - farmStarted);
-            if (CoreMatch && Time.deltaTime > 0 && WaveDemo?.Status.Phase != WavePhase.Cleared) AdvanceCorpseCooldowns(now);
+            if (CoreMatch && Time.deltaTime > 0 && WaveDemo?.Status.Phase != WavePhase.Cleared)
+            {
+                AdvanceCorpseCooldowns(now);
+                AdvanceInstallations(now, Time.deltaTime);
+            }
         }
 
         internal ExtractionProgress ReadBoarding(Vector3 center, SurvivalSettings settings)
@@ -69,11 +73,11 @@ namespace TaskForce.Rts
             if (enemy == null || !enemy.Enemy || !enemy.Alive) return false;
             var point = enemy.transform.position;
             double now = Time.timeAsDouble;
-            return reconRadar.Covers(point, now) || squadVision.CanSee(point, now);
+            return reconRadar.Covers(point, now) || CanSquadSee(point);
         }
 
         internal FlareVision FlareVision => squadVision.Flares;
-        internal bool CanSquadSee(Vector3 point) => squadVision.CanSee(point, Time.timeAsDouble);
+        internal bool CanSquadSee(Vector3 point) => InstallationLightCovers(point) || squadVision.CanSee(point, Time.timeAsDouble);
 
         internal void AddTestFlare(Vector3 point)
         {
@@ -98,6 +102,7 @@ namespace TaskForce.Rts
         private ExperienceSharing experienceSharing;
         private Material skin;
         private Camera view;
+        private Material installationMaterial;
 
         private void OnGUI()
         {
@@ -172,6 +177,7 @@ namespace TaskForce.Rts
             StartFarm();
             skin = new Material(selection.Units[0].GetComponentInChildren<MeshRenderer>().sharedMaterial);
             skin.color = new Color(.85f, .14f, .06f);
+            installationMaterial = new Material(skin) { color = new Color(.22f, .55f, .58f) };
             int count = config.count;
             var args = System.Environment.GetCommandLineArgs();
             int flag = System.Array.IndexOf(args, "-tfBench");
@@ -211,12 +217,16 @@ namespace TaskForce.Rts
             AddSupplyCrates(settings.cureCratePositions, settings.infectionCure, settings.pickupDistance, occupied);
             equipmentPickupDistance = settings.pickupDistance;
             if (!CoreMatch || settings.equipment == null) return;
+            int generatorLimit = (farmLayout?.farming ?? new FarmPolicy()).generatorLimit;
             foreach (var placement in settings.equipment)
             {
                 var definition = MapSupplyPlacement.FixedItem(settings, placement);
+                bool generator = definition?.Installation == InstallationKind.Generator;
+                if (generator && placement.quantity > generatorLimit - fixedGenerators) continue;
                 if (definition == null || !ResolveFixedSupply(placement.position, placement.floor, out var point) ||
                     !occupied.Add(point)) continue;
                 AddInventoryCrate(point, definition, placement.quantity);
+                if (generator) fixedGenerators += placement.quantity;
             }
         }
 
@@ -361,6 +371,10 @@ namespace TaskForce.Rts
             WaveDemo?.Remove(enemy);
             pool.Push(enemy);
         }
-        private void OnDestroy() => Destroy(skin);
+        private void OnDestroy()
+        {
+            Destroy(skin);
+            Destroy(installationMaterial);
+        }
     }
 }

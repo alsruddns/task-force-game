@@ -6,6 +6,22 @@ namespace TaskForce.Rts
             SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(0, 0) }, null,
             passive: true, labelKey: "SkillMarksmanship");
 
+        internal const string Engineer = "engineer";
+
+        internal static readonly SkillDefinition EngineerBarricade = new("engineer-barricade", GrowthSkill.Q, 1,
+            SkillDelivery.Instant, SkillTargetKind.Placement, new[]
+            {
+                new SkillRankData(25, 15, preparation: 2, installationHealth: 500),
+                new SkillRankData(25, 15, preparation: 2, installationHealth: 750),
+                new SkillRankData(25, 15, preparation: 2, installationHealth: 1000),
+                new SkillRankData(25, 15, preparation: 2, installationHealth: 1250)
+            }, null, (actor, target, _) => actor.CanPlaceSkillBarricade(target.Point), labelKey: "SkillBarricade",
+            tryCommit: (actor, target, rank) => actor.PlaceSkillBarricade(target.Point, target.Yaw, rank.InstallationHealth));
+
+        internal static readonly SkillDefinition InstallationRepair = new("engineer-repair", GrowthSkill.Training, 2,
+            SkillDelivery.Instant, SkillTargetKind.Installation, new[] { new SkillRankData(0, 0) },
+            null, labelKey: "SkillInstallationRepair", tryCommit: (actor, target, _) => actor.StartInstallationRepair(target.Structure));
+
         internal const string MachineGunner = "machine-gunner", Sniper = "sniper", Riot = "riot-control";
         internal const double SuppressionSeconds = 2;
         internal const float EliteStaminaBonus = 20, EliteMoveBonus = .1f, GuardShieldBonus = 20;

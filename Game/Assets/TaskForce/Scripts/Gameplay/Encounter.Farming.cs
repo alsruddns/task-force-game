@@ -14,6 +14,7 @@ namespace TaskForce.Rts
         private ItemDefinition[] farmEquipment;
         private Random positionRandom;
         private double farmStarted;
+        private int fixedGenerators;
 
         internal FarmSession Farming { get; private set; }
 
@@ -40,7 +41,7 @@ namespace TaskForce.Rts
             int seed = argument >= 0 && argument + 1 < args.Length && int.TryParse(args[argument + 1], out var value)
                 ? value : Environment.TickCount;
             positionRandom = new Random(seed ^ 0x59ea31);
-            Farming = new FarmSession(policy, farmLayout.regions.Length, seed);
+            Farming = new FarmSession(policy, farmLayout.regions.Length, seed, fixedGenerators);
             farmStarted = Time.timeAsDouble;
             AdvanceFarm(0);
         }
@@ -133,7 +134,7 @@ namespace TaskForce.Rts
         }
 
         private bool VisibleSupply(SupplyCrate crate) => squadVision == null ||
-            squadVision.CanSee(crate.Position, Time.timeAsDouble);
+            CanSquadSee(crate.Position);
 
         internal bool DetectsSupplyWithRadar(SupplyCrate crate)
         {

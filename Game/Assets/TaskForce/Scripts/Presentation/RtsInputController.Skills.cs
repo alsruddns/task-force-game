@@ -49,6 +49,11 @@ namespace TaskForce.Rts
                 command.CycleActiveSkillUnit();
                 return;
             }
+            if (AimingInstallation && keys.rKey.wasPressedThisFrame)
+            {
+                placementYaw = (placementYaw + 45) % 360;
+                return;
+            }
             if (keys.bKey.wasPressedThisFrame) ToggleSkillPanel();
             if (keys.qKey.wasPressedThisFrame) PressSkill(GrowthSkill.Q, shift.IsPressed());
             else if (keys.wKey.wasPressedThisFrame) PressSkill(GrowthSkill.W, shift.IsPressed());
@@ -67,6 +72,7 @@ namespace TaskForce.Rts
         private void ConfirmAimedSkill(Vector2 position)
         {
             Combatant ally = null;
+            InstalledStructure structure = null;
             Vector3 point = default;
             bool found;
             if (aimedSkill.Target == SkillTargetKind.Corpse)
@@ -74,13 +80,18 @@ namespace TaskForce.Rts
                 ally = command.ActiveEncounter.PickCorpse(cameraController.ViewCamera, position);
                 found = ally != null;
             }
+            else if (aimedSkill.Target == SkillTargetKind.Installation)
+            {
+                structure = PickInstallation(position);
+                found = structure != null;
+            }
             else if (aimedSkill.Target is SkillTargetKind.Ally or SkillTargetKind.Support)
             {
                 var unit = PickUnit(position);
                 found = unit != null && unit.TryGetComponent(out ally);
             }
             else found = TryPickGround(position, out point);
-            if (found) SubmitAimedSkill(new SkillTarget(point, ally), shift.IsPressed());
+            if (found) SubmitAimedSkill(new SkillTarget(point, ally, placementYaw, structure), shift.IsPressed());
             else
             {
                 SkillInputResult = SkillResult.InvalidTarget;

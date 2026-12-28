@@ -47,11 +47,14 @@ namespace TaskForce.Rts
         internal int MissingDefinitions { get; private set; }
         internal int Unplaced { get; private set; }
 
-        internal FarmSession(FarmPolicy policy, int regions, int seed)
+        internal FarmSession(FarmPolicy policy, int regions, int seed, int fixedGenerators = 0)
         {
             if (!policy.ValidFor(regions)) throw new ArgumentException("Invalid farming policy.", nameof(policy));
             this.policy = policy;
             this.regions = regions;
+            if (fixedGenerators < 0 || fixedGenerators > policy.generatorLimit)
+                throw new ArgumentOutOfRangeException(nameof(fixedGenerators));
+            GeneratorCount = fixedGenerators;
             random = new Random(seed);
         }
 

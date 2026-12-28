@@ -29,18 +29,87 @@ namespace TaskForce.Rts
         private static bool SupportSkillsSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04E") >= 0;
         private static bool CombatPassivesSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04F") >= 0;
         private static bool ReconSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04G") >= 0;
+        private static bool InstallationSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04H") >= 0;
         internal static bool Requested => InjurySmokeRequested || DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            StartCoroutine(ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
+            StartCoroutine(InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
                 LogisticsSmokeRequested ? VerifyLogisticsPlayer() : InventorySmokeRequested ? VerifyInventoryPlayer() :
                 InjurySmokeRequested ? VerifyInjuryPlayer() : DamageSmokeRequested ? VerifyDamagePlayer() :
                 PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifyInstallationsPlayer()
+        {
+            yield return null;
+            var selection = GetComponent<UnitSelection>();
+            var command = GetComponent<UnitCommand>();
+            var input = FindFirstObjectByType<RtsInputController>();
+            var name = GameObject.Find("Team Name")?.GetComponent<InputField>();
+            if (name != null) name.text = "Installation probe";
+            bool deployed = name != null && Press("Add Engineer (4 max)") && Press("Leader 1") && Press("Start combat");
+            yield return null;
+            if (!deployed || !command.AcceptsWorldInput || selection.Units.Count != 1 || input == null)
+            {
+                Debug.LogError("TFCORE04H: engineer formation failed.");
+                Application.Quit(2);
+                yield break;
+            }
+
+            var unit = selection.Units[0];
+            var actor = unit.GetComponent<Combatant>();
+            var encounter = command.ActiveEncounter;
+            var pad = new Vector3(-1096, 0, -1165);
+            bool standing = unit.Navigation.Agent.Warp(pad + Vector3.back * 4);
+            selection.SelectSingle(unit, false);
+            bool trained = unit.Progression.InvestSkill(GrowthSkill.Q, 0) == InvestmentResult.Applied;
+            yield return new WaitForSeconds(.15f);
+
+            double now = Time.timeAsDouble;
+            bool preparing = Press("Skill Q") && input.SubmitAimedSkill(new SkillTarget(pad, yaw: 45)) == SkillResult.Preparing;
+            unit.SkillOrders.Advance(now + 2);
+            bool barricade = encounter.Installations.Count == 1 && encounter.Installations[0].MaximumHealth == 500;
+            var lightItem = new ItemInstance(InventoryCatalog.FindPickup("placed-light"));
+            bool storedLight = unit.Inventory.TryStore(lightItem);
+            var lightPoint = pad + Vector3.forward * 3;
+            bool installingLight = command.PlaceInventoryFlare(unit, 0, lightItem, lightPoint, 90) == SupplyActionResult.Installing;
+            encounter.AdvanceInstallations(now + 2, .01f);
+            bool lit = false;
+            if (encounter.Installations.Count == 2)
+            {
+                var light = encounter.Installations[1];
+                input.SelectInstallation(light);
+                yield return null;
+                lit = Press("Operate installation") && light.LightOn &&
+                    encounter.CanSquadSee(light.transform.position + light.transform.forward * 390);
+            }
+
+            var generatorItem = new ItemInstance(InventoryCatalog.FindPickup("generator"));
+            bool storedGenerator = unit.Inventory.TryStore(generatorItem);
+            bool installingGenerator = command.PlaceInventoryFlare(unit, 0, generatorItem, pad + Vector3.back * 3) == SupplyActionResult.Installing;
+            encounter.AdvanceInstallations(Time.timeAsDouble + 3, .01f);
+            bool charging = false;
+            double received = 0;
+            if (encounter.Installations.Count == 3)
+            {
+                var generator = encounter.Installations[2];
+                input.SelectInstallation(generator);
+                actor.TrySpendEnergy(20);
+                yield return null;
+                double before = actor.Energy;
+                charging = Press("Operate installation");
+                encounter.AdvanceInstallations(Time.timeAsDouble, 1);
+                received = actor.Energy - before;
+            }
+            bool ok = standing && trained && preparing && barricade && storedLight && installingLight && lit &&
+                storedGenerator && installingGenerator && charging && Math.Abs(received - 10) < .01;
+            Debug.Log($"TFCORE04H: warp={standing}; rank={trained}; preparing={preparing}; barricade={barricade}; light={lit}; generator={charging}; chargeMP={received:F2}; pass={ok}.");
+            Application.Quit(ok ? 0 : 2);
         }
 
         private IEnumerator VerifyReconPlayer()

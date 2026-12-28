@@ -9,7 +9,7 @@ namespace TaskForce.Rts
         EmptyInventorySlot, EquipmentPassive, EquipmentUnavailable, EquipmentDropped,
         BoxEmptied, BoxEmpty, ItemsTransferred, TransferTooFar, TransferUnavailable, InventorySorted,
         ItemApplied, ItemUnavailable, PartChanged, ShieldActivated, AimItem,
-        ApproachingPickup, PickupUnreachable, PickupCancelled
+        ApproachingPickup, PickupUnreachable, PickupCancelled, Installing
     }
 
     internal sealed class SupplyCrate

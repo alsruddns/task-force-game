@@ -248,7 +248,11 @@ namespace TaskForce.Rts
             if (!Enemy && order == Order.Attack &&
                 (target == null || !target.Enemy || !target.Alive || !InRange(target) || !encounter.IsSpotted(target)))
                 return;
-            if (replaceSkillOrders) squadMember?.SkillOrders?.Cancel();
+            if (replaceSkillOrders)
+            {
+                squadMember?.SkillOrders?.Cancel();
+                if (!Enemy) encounter.CancelInstallationOrder(this);
+            }
             squadMember?.Inventory?.CancelUse();
             if (order != Order.Move) Halt();
             Current = order;
@@ -352,6 +356,7 @@ namespace TaskForce.Rts
         private void OnDisable()
         {
             squadMember?.Inventory?.CancelUse();
+            if (squadMember != null) encounter.CancelInstallationOrder(this);
             injuries?.Clear();
             ClearStimulant();
             ClearRadioNetwork();
@@ -438,9 +443,9 @@ namespace TaskForce.Rts
         private bool HasEnemyAttackLine(Combatant other) =>
             !Physics.Linecast(transform.position + Vector3.up, other.transform.position + Vector3.up, obstacles);
 
-        internal bool TrySpendEnergy(int amount)
+        internal bool TrySpendEnergy(double amount)
         {
-            if (!Alive || amount <= 0 || amount > Energy) return false;
+            if (!Alive || !double.IsFinite(amount) || amount <= 0 || amount > Energy) return false;
             Energy -= amount;
             HealthChanged?.Invoke();
             return true;

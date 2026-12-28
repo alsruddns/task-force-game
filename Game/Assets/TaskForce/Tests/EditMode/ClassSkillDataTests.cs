@@ -22,6 +22,20 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void BarricadeRanksUseApprovedBuildTimeCostCooldownAndHealth()
+        {
+            var progress = MatchCoreRules.NewProgression();
+            progress.AwardExperience(100000);
+            for (int i = 0; i < 4; i++)
+            {
+                Assert.That(progress.InvestSkill(GrowthSkill.Q, i), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(ClassSkills.EngineerBarricade.TryRank(progress, out var rank), Is.True);
+                Assert.That((rank.InstallationHealth, rank.Preparation, rank.Energy, rank.Cooldown),
+                    Is.EqualTo((500 + 250 * i, 2d, 25, 15d)));
+            }
+        }
+
+        [Test]
         public void ReconSkillRanksKeepPlacedRadarItemRadarAndLeapSeparate()
         {
             var progress = MatchCoreRules.NewProgression();

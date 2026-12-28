@@ -265,7 +265,8 @@ namespace TaskForce.Rts
             if (skill.HasBenefit?.Invoke(actor, current.Target, rank) == false) return RejectCurrent(SkillResult.NoBenefit);
 
             bool self = current.Target.Ally == null || current.Target.Ally == actor;
-            if ((actor.transform.position - destination).sqrMagnitude > rank.Range * rank.Range ||
+            if ((skill.Target is not (SkillTargetKind.Placement or SkillTargetKind.Installation) &&
+                    (actor.transform.position - destination).sqrMagnitude > rank.Range * rank.Range) ||
                 (skill.RequiresContact && !self && !actor.CanReachUnitSupport(destination)))
                 return WaitForApproach(destination, rank.Range, now);
             if (walking)

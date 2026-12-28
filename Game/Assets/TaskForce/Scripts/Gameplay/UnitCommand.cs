@@ -128,7 +128,11 @@ namespace TaskForce.Rts
         {
             bool cancelled = false;
             foreach (var unit in selection.Selected)
+            {
                 cancelled |= unit.Inventory?.CancelUse() == true;
+                if (unit.TryGetComponent<Combatant>(out var actor))
+                    cancelled |= ActiveEncounter?.CancelInstallationOrder(actor) == true;
+            }
             return cancelled;
         }
 
@@ -144,10 +148,13 @@ namespace TaskForce.Rts
             return result;
         }
 
-        internal SupplyActionResult PlaceInventoryFlare(SquadUnit source, int slot, ItemInstance item, Vector3 point)
+        internal SupplyActionResult PlaceInventoryFlare(SquadUnit source, int slot, ItemInstance item, Vector3 point, float yaw = 0)
         {
             if (!AcceptsWorldInput || !TryGetInvestmentTarget(source, out var actor))
                 return SupplyActionResult.SelectOneLivingMember;
+            if (item?.Definition.Installation.HasValue == true)
+                return ActiveEncounter.BeginItemInstallation(actor, slot, item, point, yaw, Time.timeAsDouble)
+                    ? SupplyActionResult.Installing : SupplyActionResult.ItemUnavailable;
             return source.Inventory.TryUsePointItem(actor, slot, item, definition => ActiveEncounter.PlaceItemFlare(source.transform.position, point, definition))
                 ? SupplyActionResult.ItemApplied : SupplyActionResult.ItemUnavailable;
         }

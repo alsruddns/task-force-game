@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace TaskForce.Rts
 {
-    internal enum ItemEffect { None, Energy, HealthUp, Mobility, Guard, Stamina, Flare, FlareTool, Fuel, Backpack, Medical, EnergyPack, Communications, VitalModule }
+    internal enum ItemEffect { None, Energy, HealthUp, Mobility, Guard, Stamina, Flare, FlareTool, Fuel, Backpack, Medical, EnergyPack, Communications, VitalModule, Barricade, PlacedLight, Generator }
     internal enum PartClass { Optic, Grip, Magazine, Frame }
 
     [Flags]
@@ -61,7 +61,10 @@ namespace TaskForce.Rts
             ItemDefinition.Active("stamina", "ItemStamina", ItemEffect.Stamina, 50),
             ItemDefinition.Active("flare", "ItemFlare", ItemEffect.Flare, 0),
             ItemDefinition.Active("flare-tool", "ItemFlareTool", ItemEffect.FlareTool, 0, stack: 1),
-            ItemDefinition.Active("fuel", "ItemFuel", ItemEffect.Fuel, 0)
+            ItemDefinition.Active("fuel", "ItemFuel", ItemEffect.Fuel, 0),
+            ItemDefinition.Active("barricade", "InstallationBarricade", ItemEffect.Barricade, 500, 2),
+            ItemDefinition.Active("placed-light", "InstallationLight", ItemEffect.PlacedLight, 200, 2, stack: 1),
+            ItemDefinition.Active("generator", "InstallationGenerator", ItemEffect.Generator, 400, 3, stack: 1)
         };
 
         private static readonly ItemDefinition[] Parts =

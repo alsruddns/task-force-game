@@ -37,6 +37,20 @@ namespace TaskForce.Rts
 
         internal bool TryReconLeap(Vector3 point, float range) =>
             CanStartReconLeap(point, range) && encounter.TryLandReconLeap(navigation, point, range);
+        internal SquadUnit InstallationOwner => squadMember;
+        internal bool CanRepairInstallations => ClassRole == ClassSkills.Engineer && ClassRank(GrowthSkill.Training) >= 2;
+        internal double InstallationHealthMultiplier => ClassRole == ClassSkills.Engineer && ClassRank(GrowthSkill.Training) >= 3 ? 1.2 : 1;
+
+        internal void ReceiveInstallationEnergy(double amount)
+        {
+            Energy = Math.Min(MaximumEnergy, Energy + amount);
+            if (amount > 0) HealthChanged?.Invoke();
+        }
+
+        internal bool CanPlaceSkillBarricade(Vector3 point) => encounter.CanPlaceSkillBarricade(this, point);
+        internal bool PlaceSkillBarricade(Vector3 point, float yaw, int life) => encounter.PlaceSkillBarricade(this, point, yaw, life);
+        internal bool StartInstallationRepair(InstalledStructure target) => encounter.BeginRepair(this, target);
+
         internal string ClassRole => squadMember?.DeploymentMember?.RoleId ?? MatchCoreRules.DefaultRoleId;
         private int ClassRank(GrowthSkill skill) => progression?.SkillRank(skill) ?? 0;
 

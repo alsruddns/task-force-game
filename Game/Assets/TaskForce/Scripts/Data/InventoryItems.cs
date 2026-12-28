@@ -21,7 +21,14 @@ namespace TaskForce.Rts
         internal ItemEffect Effect { get; }
         internal float Magnitude { get; }
         internal float Duration { get; }
-        internal bool NeedsPoint => Effect is ItemEffect.Flare or ItemEffect.FlareTool;
+        internal bool NeedsPoint => Effect is ItemEffect.Flare or ItemEffect.FlareTool || Installation.HasValue;
+        internal InstallationKind? Installation => Effect switch
+        {
+            ItemEffect.Barricade => InstallationKind.Barricade,
+            ItemEffect.PlacedLight => InstallationKind.Light,
+            ItemEffect.Generator => InstallationKind.Generator,
+            _ => null
+        };
         private readonly string[] roles;
         private readonly GeneralItemDefinition supply;
         private readonly int restore;
@@ -132,6 +139,9 @@ namespace TaskForce.Rts
         internal ItemDefinition Definition { get; }
         internal int LoadedMagazines { get; }
         internal int Charges { get; set; }
+        internal double? InstallationMaximum { get; set; }
+        internal double? InstallationHealth { get; set; }
+        internal double? InstallationEnergy { get; set; }
         internal double ShieldReadyAt { get; set; }
         internal double ShieldExpiresAt { get; set; }
         internal double ShieldRemaining { get; set; }

@@ -107,6 +107,7 @@ namespace TaskForce.Rts
             (MachineGunner, GrowthSkill.E) => Firepower,
             (Sniper, GrowthSkill.Q) => SniperMarksmanship,
             (Riot, GrowthSkill.Q) => RiotTraining,
+            (Engineer, GrowthSkill.Q) => EngineerBarricade,
             _ => null
         };
     }

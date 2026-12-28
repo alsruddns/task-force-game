@@ -1,0 +1,220 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace TaskForce.Rts
+{
+    public sealed partial class Encounter
+    {
+        private enum InstallationAction { Place, Recover, Repair }
+        private sealed class InstallationOrder
+        {
+            internal InstallationAction Action;
+            internal ItemInstance Item;
+            internal InstalledStructure Target;
+            internal Vector3 Point;
+            internal float Yaw;
+            internal int Slot;
+            internal double EndsAt;
+        }
+
+        private readonly List<InstalledStructure> installations = new();
+        private readonly Dictionary<Combatant, InstallationOrder> installationOrders = new();
+        private readonly List<Combatant> installationActors = new();
+        internal IReadOnlyList<InstalledStructure> Installations => installations;
+        private const float InstallationContact = UnitInventory.TransferDistance;
+        private const int BarricadeLimit = 3;
+
+        internal bool CanPlaceInstallation(Combatant actor, Vector3 point) => actor.CanUseSkill &&
+            supportFloors != null && SameSupportFloor(actor.transform.position, point) &&
+            supportFloors.CheckPlacement(point, Time.timeAsDouble) == MapPlacementResult.Placed;
+
+        internal bool CanPlaceSkillBarricade(Combatant actor, Vector3 point)
+        {
+            if (!CanPlaceInstallation(actor, point)) return false;
+            int count = 0;
+            foreach (var value in installations)
+                if (value.Kind == InstallationKind.Barricade && value.Item == null && value.Owner == actor.InstallationOwner)
+                    count++;
+            return count < BarricadeLimit;
+        }
+
+        internal bool PlaceSkillBarricade(Combatant actor, Vector3 point, float yaw, int life) =>
+            CanPlaceSkillBarricade(actor, point) && CreateInstallation(actor, InstallationKind.Barricade, point, yaw, life);
+
+        internal bool BeginItemInstallation(Combatant actor, int slot, ItemInstance item, Vector3 point, float yaw, double now)
+        {
+            if (item?.Definition.Installation == null || actor.InstallationOwner?.Inventory?.At(slot) != item ||
+                !CanPlaceInstallation(actor, point) || !float.IsFinite(yaw)) return false;
+            actor.SetOrder(Order.Stop);
+            installationOrders[actor] = new InstallationOrder
+            {
+                Action = InstallationAction.Place, Item = item, Slot = slot, Point = point, Yaw = yaw,
+                EndsAt = now + item.Definition.Duration
+            };
+            return true;
+        }
+
+        private bool CreateInstallation(Combatant actor, InstallationKind kind, Vector3 point, float yaw,
+            double maximumHealth, ItemInstance item = null)
+        {
+            if (!float.IsFinite(yaw) || supportFloors.ReservePlacement(point, Time.timeAsDouble, double.PositiveInfinity,
+                    out var footprint) != MapPlacementResult.Placed) return false;
+            var root = new GameObject(kind.ToString());
+            root.transform.SetParent(transform, false);
+            root.transform.SetPositionAndRotation(point, Quaternion.Euler(0, yaw, 0));
+            var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            body.transform.SetParent(root.transform, false);
+            float width = supportFloors.PlacementWidth;
+            body.transform.localScale = kind == InstallationKind.Barricade ? new Vector3(width * .9f, 1, width * .4f) :
+                new Vector3(width * .65f, 1, width * .65f);
+            body.transform.localPosition = Vector3.up * .5f;
+            body.GetComponent<Renderer>().sharedMaterial = installationMaterial;
+            if (kind == InstallationKind.Barricade)
+            {
+                var obstacle = root.AddComponent<NavMeshObstacle>();
+                obstacle.shape = NavMeshObstacleShape.Box;
+                obstacle.center = body.transform.localPosition;
+                obstacle.size = body.transform.localScale;
+                obstacle.carving = true;
+            }
+
+            var built = root.AddComponent<InstalledStructure>();
+            built.Initialize(kind, actor.InstallationOwner, item, maximumHealth * actor.InstallationHealthMultiplier,
+                value =>
+                {
+                    installations.Remove(value);
+                    supportFloors.ReleasePlacement(footprint);
+                    nextMarkerScan = 0;
+                });
+            installations.Add(built);
+            return true;
+        }
+
+        internal bool CanUseInstallation(Combatant actor, InstalledStructure value) => actor != null && actor.CanUseSkill &&
+            actor.InstallationOwner?.HasExtracted == false &&
+            value != null && value.Active && installations.Contains(value) && SameSupportFloor(actor.transform.position, value.transform.position) &&
+            (actor.transform.position - value.transform.position).sqrMagnitude <= InstallationContact * InstallationContact;
+
+        internal bool BeginRecovery(Combatant actor, InstalledStructure value, double now)
+        {
+            if (!CanUseInstallation(actor, value) || !value.Recoverable) return false;
+            actor.SetOrder(Order.Stop);
+            installationOrders[actor] = new InstallationOrder { Action = InstallationAction.Recover, Target = value, EndsAt = now + 2 };
+            return true;
+        }
+
+        internal bool BeginRepair(Combatant actor, InstalledStructure value)
+        {
+            if (!CanUseInstallation(actor, value) || !actor.CanRepairInstallations || value.Health >= value.MaximumHealth)
+                return false;
+            installationOrders[actor] = new InstallationOrder { Action = InstallationAction.Repair, Target = value };
+            return true;
+        }
+
+        internal bool BeginCharging(Combatant actor, InstalledStructure value)
+        {
+            if (!CanUseInstallation(actor, value) || value.Kind != InstallationKind.Generator ||
+                value.Energy <= 0 || actor.Energy >= actor.MaximumEnergy) return false;
+            actor.SetOrder(Order.Stop);
+            value.Charging.Add(actor);
+            return true;
+        }
+
+        internal string InstallationActionLabel(Combatant actor)
+        {
+            if (actor == null) return null;
+            if (installationOrders.TryGetValue(actor, out var order))
+                return order.Action switch
+                {
+                    InstallationAction.Place => "InventoryInstalling",
+                    InstallationAction.Recover => "InstallationRecovering",
+                    _ => "InstallationRepairing"
+                };
+            foreach (var value in installations)
+                if (value.Charging.Contains(actor)) return "InstallationCharging";
+            return null;
+        }
+
+        internal bool CancelInstallationOrder(Combatant actor)
+        {
+            bool cancelled = installationOrders.Remove(actor);
+            foreach (var value in installations) cancelled |= value.Charging.Remove(actor);
+            return cancelled;
+        }
+
+        internal void AdvanceInstallations(double now, float seconds)
+        {
+            if (seconds <= 0) return;
+            installationActors.Clear();
+            installationActors.AddRange(installationOrders.Keys);
+            foreach (var actor in installationActors)
+            {
+                if (!installationOrders.TryGetValue(actor, out var order)) continue;
+                if (!actor.CanUseSkill || actor.Current != Order.Stop || actor.InstallationOwner.HasExtracted ||
+                    (order.Action != InstallationAction.Place && !CanUseInstallation(actor, order.Target)))
+                {
+                    installationOrders.Remove(actor);
+                    continue;
+                }
+
+                if (order.Action == InstallationAction.Repair)
+                {
+                    double duration = Math.Min(seconds, Math.Min(actor.Energy, (order.Target.MaximumHealth - order.Target.Health) / 50));
+                    if (duration <= 0 || !actor.TrySpendEnergy(duration)) installationOrders.Remove(actor);
+                    else order.Target.Heal(50 * duration);
+                    continue;
+                }
+
+                if (now < order.EndsAt) continue;
+                installationOrders.Remove(actor);
+                if (order.Action == InstallationAction.Place && CanPlaceInstallation(actor, order.Point))
+                {
+                    var item = order.Item;
+                    actor.InstallationOwner.Inventory.TryUsePointItem(actor, order.Slot, item,
+                        definition => CreateInstallation(actor, definition.Installation.Value, order.Point, order.Yaw, definition.Magnitude, item));
+                }
+                else if (order.Action == InstallationAction.Recover) CompleteRecovery(actor, order.Target);
+            }
+
+            foreach (var value in installations)
+            {
+                value.Advance(seconds);
+                if (value.Charging.Count > 0) AdvanceCharging(value, seconds);
+            }
+        }
+
+        private void AdvanceCharging(InstalledStructure value, float seconds)
+        {
+            value.Charging.RemoveAll(actor => !CanUseInstallation(actor, value) || actor.InstallationOwner.HasExtracted ||
+                actor.Current != Order.Stop || actor.Energy >= actor.MaximumEnergy);
+            if (value.Charging.Count == 0) return;
+            double share = Math.Min(value.Energy, 10 * seconds) / value.Charging.Count;
+            foreach (var actor in value.Charging)
+                actor.ReceiveInstallationEnergy(value.TransferEnergy(Math.Min(share, actor.MaximumEnergy - actor.Energy)));
+            if (value.Energy <= 0) value.Charging.Clear();
+        }
+
+        private static void CompleteRecovery(Combatant actor, InstalledStructure value)
+        {
+            if (!value.Recoverable) return;
+            if (value.Item != null)
+            {
+                var item = value.Item;
+                if (!actor.InstallationOwner.Inventory.TryStore(item)) return;
+                item.InstallationHealth = value.Health;
+                item.InstallationMaximum = value.MaximumHealth;
+                item.InstallationEnergy = value.Energy;
+            }
+            value.Remove();
+        }
+
+        private bool InstallationLightCovers(Vector3 point)
+        {
+            foreach (var value in installations)
+                if (value.Illuminates(point) && SameSupportFloor(value.transform.position, point)) return true;
+            return false;
+        }
+    }
+}

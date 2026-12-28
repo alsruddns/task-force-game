@@ -381,3 +381,18 @@ GDD v0.61 §5.0·§6.4·§7.2·§8.4 및 AGENTS v24 기준. 기존 공통 스킬
 Edit Mode `ClassSkillDataTests|SupportSkillDataTests|SkillTimingTests|FlareVisionTests|SquadVisionTests` 20/20. Play Mode `Map01ReconTests|Map01ClassSkillTests|Map01CombatPassiveTests|Map01SupportSkillTests|Map01SkillTests|PlacementChecksFootprintFloorSupportAndExistingMarkers` 17/17. 정찰병 은신·도약 사례를 추가 보강해 탐지 이탈, 사망·탈출, MP 고갈 및 MP 부족 시 무소모를 해당 케이스로 재검증했다.
 
 별도 Windows x64 `Game/Builds/TFCORE04G/TaskForce.exe`에서 `-batchmode -nographics -tfCore04G -tfFarmSeed 3103 -logFile TFCORE04G-Windows.log`를 실행했다. Map01 편성·출격, 탐색 레이더 배치 MP30, 기존 E 아이템 레이더, 은신, 보조 쌍안경 슬롯, 도약 MP40·CD34초를 확인했고 종료 코드는 0이었다. 자동 실행에서는 쌍안경 슬롯 연결을 확인했으며 기존 쌍안경 범위 효과는 선별 Play Mode에서 검증했다. 실제 키·마우스 조작과 화면 표시는 잠긴 Windows 세션으로 미검증이다. 수동 확인은 정찰병을 편성하고 SP를 투자한 뒤, 1층 설치 허용 발판에서 W, 보조 B→W·B→E, 같은 층 유효 지점에서 R을 사용한다. 로그는 `Game/Logs/TFCORE04G-*`에 있다.
+
+
+## TF-CORE-04H 비전투 설치물 기반
+
+GDD v0.61 §6.4·§9.7과 AGENTS v24 기준. 기존 Map01 설치 가능 지형, 공통 스킬 준비·취소, 인벤토리 인스턴스, 파밍 정책과 분대 공유 시야를 사용했다. 설치물 상태는 `InstalledStructure.cs`, 배치·수리·충전·회수는 `Encounter.Installations.cs`, 배치 검사는 `MapFloorRules.cs`, 선택 상태와 조작은 `PrototypeHud.Installations.cs` 및 기존 입력에 연결했다.
+
+- 공병 Q 바리케이드는 2초 준비 후 HP500/750/1000/1250, MP25 및 기본 CD15초를 적용한다. 공병마다 동시에 3개까지 유지하며 해체·파괴 후 자리가 복구된다. 아이템 바리케이드는 HP500, 설치 2초다. 같은 층·유효 지형과 지면 전체 발판·맵 경계·설치물 중복을 검사한다. 미확정 배치 거리는 추가하지 않았다. 설치 조준 중 R로 45°씩 회전하며, 방향과 배치 가능 여부를 표시한다. 이동 또는 Esc로 취소하면 준비 중인 스킬 자원과 아이템을 보존한다.
+- 조명기구는 HP200, 설치 2초, MP300/300이다. ON은 초당 MP1 소모, OFF는 초당 1.5MP 회복이며 잔량 0에서 자동 OFF한다. 같은 층 전방 400m를 공유 시야에 합친다. 전체 부채꼴 각도 90°는 검증용 임시값이다.
+- 발전기는 HP400, 설치 3초, 에너지100/250 및 초당 1.5 회복이다. 충전 명령을 받은 9m 안 대원에게 총 10MP/s를 균등 분배하고, 각 대원의 최대 MP와 발전기 잔량을 넘기지 않는다. 이동·취소·거리 이탈·잔량 고갈에서 충전이 종료된다. 기존 생성 가중치는 유지하며 고정 배치와 파밍을 합산해 경기 중 발전기를 최대 2개 생성한다.
+- 설치물은 자연 HP1/s 회복이며 HP0에서 기능과 배치 점유를 해제한다. 아이템 설치물을 9m 이내에서 회수하는 데 2초가 필요하고 완료 시 HP가 절반 이상이어야 한다. 원래 아이템 인스턴스 및 현재 HP·MP를 보존한다. 공병 스킬 설치물 해체는 MP 반환 없이 끝난다. 독립형 설치물은 소유자가 사망하거나 탈출해도 유지된다.
+- 공병 B→W 수리는 9m 내 아군 설치물에 HP50/s 및 MP1/s를 적용한다. 군사훈련 3단계는 공병이 신규 설치하는 설치물 최대 HP를 20% 높인다. 이미 회수한 아이템의 최대치와 현재치는 재설치할 때 보존한다. 대상 자동 탐색·수리와 전투 AI의 자동 시설물 표적 지정은 후속이다. 피해 및 파괴 처리는 게임 API와 테스트에서 검증했다.
+
+Edit Mode `ClassSkillDataTests|FarmSessionTests|InventorySlotTests|SkillTimingTests` 18/18. Play Mode `Map01InstallationTests|PlacementChecksFootprintFloorSupportAndExistingMarkers|Map01FarmingTests|Map01InventoryTests|Map01ReconTests|Map01SkillTests` 대상 14개 검증을 마쳤다. 최종 실행에서 13개 통과 후 공병 쿨타임 비교에 부동소수점 허용오차만 적용해 해당 케이스를 1/1 재통과했다. 배치 실패·중복, 취소 후 자원 보존, 파괴와 슬롯 복구, 회수·재설치 HP 보존, 수리, 조명 자동 OFF·방향, 발전기 균등 충전 및 소유자 사망 뒤 유지를 확인했다.
+
+Windows x64 `Game/Builds/TFCORE04H/TaskForce.exe`에서 `-batchmode -nographics -tfCore04H -tfFarmSeed 3103 -logFile TFCORE04H-Windows.log`를 실행했다. Map01 공병 편성, Q 준비와 바리케이드 설치, 설치물 HUD 조명 켜기와 정면 시야, HUD 발전기 충전으로 1초간 MP10 전달을 확인했다. 종료 코드 0. 실습 시 Map01 공병을 편성하고 Q에 SP를 투자한 뒤 설치 허용 발판을 조준한다. 파밍으로 획득한 설치 아이템은 해당 F 슬롯을 사용한다. 설치물을 클릭하면 조명, 충전, 회수와 취소 버튼을 확인할 수 있다. 실제 마우스·키 입력 및 회전 프리뷰 화면은 수동 검수하지 않았다. 로그는 로컬 `Game/Logs/TFCORE04H-*`에 있다.

@@ -11,7 +11,14 @@ namespace TaskForce.Rts
         [SerializeField] private Map01Layout layout;
         [SerializeField] private UnitSelection selection;
         [SerializeField] private GameObject placementMarker;
-        private readonly List<(int Floor, Rect Area, double Expires)> placements = new();
+        internal sealed class Footprint
+        {
+            internal int Floor;
+            internal Rect Area;
+            internal double Expires;
+        }
+        private readonly List<Footprint> placements = new();
+        internal float PlacementWidth => layout.previewPlacementWidth;
         private readonly RaycastHit[] hits = new RaycastHit[8];
         private MapFloorSurface[] surfaces;
         private int groundMask;
@@ -119,8 +126,26 @@ namespace TaskForce.Rts
             return result;
         }
 
-        internal MapPlacementResult ReservePlacement(Vector3 point, double now, double expires)
+        internal MapPlacementResult ReservePlacement(Vector3 point, double now, double expires) =>
+            ReservePlacement(point, now, expires, out _);
+
+        internal MapPlacementResult ReservePlacement(Vector3 point, double now, double expires, out Footprint reservation)
         {
+            var result = CheckPlacement(point, now, out reservation);
+            if (result != MapPlacementResult.Placed) return result;
+            placements.RemoveAll(placed => now >= placed.Expires);
+            reservation.Expires = expires;
+            placements.Add(reservation);
+            return result;
+        }
+
+        internal void ReleasePlacement(Footprint reservation) => placements.Remove(reservation);
+
+        internal MapPlacementResult CheckPlacement(Vector3 point, double now) => CheckPlacement(point, now, out _);
+
+        private MapPlacementResult CheckPlacement(Vector3 point, double now, out Footprint reservation)
+        {
+            reservation = null;
             if (!float.IsFinite(point.x) || !float.IsFinite(point.y) || !float.IsFinite(point.z))
                 return MapPlacementResult.OutsideMap;
 
@@ -145,12 +170,11 @@ namespace TaskForce.Rts
                 !Supported(new Vector3(footprint.xMax, y, footprint.yMax)))
                 return MapPlacementResult.UnsupportedFloor;
 
-            placements.RemoveAll(placed => now >= placed.Expires);
             foreach (var placed in placements)
-                if (placed.Floor == floor && placed.Area.Overlaps(footprint))
+                if (now < placed.Expires && placed.Floor == floor && placed.Area.Overlaps(footprint))
                     return MapPlacementResult.Occupied;
 
-            placements.Add((floor, footprint, expires));
+            reservation = new Footprint { Floor = floor, Area = footprint };
             return MapPlacementResult.Placed;
 
             bool Supported(Vector3 sample) => TrySurface(sample, out var hit) &&
