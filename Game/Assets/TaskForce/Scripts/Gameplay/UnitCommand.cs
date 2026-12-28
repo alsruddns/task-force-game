@@ -57,8 +57,12 @@ namespace TaskForce.Rts
 
         internal MapFloorRules FloorRules { get; private set; }
 
+        internal PlayerMatchSaves PlayerSaves { get; private set; }
+        internal void UseIsolatedSaves(string directory) => PlayerSaves = new PlayerMatchSaves(directory);
+
         private void Awake()
         {
+            if (HasMapSettlement && TraitProfile.RegularProfileAllowed) PlayerSaves = PlayerMatchSaves.ForPlayer();
             settings.MovementSettings.Validate();
             FloorRules = GetComponent<MapFloorRules>();
         }

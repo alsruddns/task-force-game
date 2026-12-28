@@ -10,6 +10,8 @@ namespace TaskForce.Rts
         private TraitProfile settlementProfile;
         private bool isolatedSettlement, productionTimeline;
         private string runId;
+        internal string RunId => runId;
+        internal bool IsProductionSurvival => productionTimeline;
         internal SurvivalMatchRecord CompletedSurvival { get; private set; }
         internal SurvivalSettlement Settlement { get; private set; }
         internal MatchStatistics Statistics { get; private set; }

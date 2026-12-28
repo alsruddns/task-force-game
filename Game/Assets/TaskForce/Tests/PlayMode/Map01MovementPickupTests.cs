@@ -191,6 +191,10 @@ namespace TaskForce.Rts.Tests
             Assert.That(command.FloorRules.DisplayedFloor, Is.EqualTo(2));
             Assert.That(command.ActiveEncounter.PickSupply(Camera.main, upperPointer), Is.SameAs(upper));
 
+            var weather = command.ActiveEncounter.Weather.Snapshot;
+            weather.hasPlans = false;
+            weather.options.fixedKind = WeatherKind.Fog;
+            Assert.That(command.ActiveEncounter.RestoreWeather(weather), Is.True);
             Assert.That(scout.Navigation.Agent.Warp(new Vector3(-1050, 0, -1255)), Is.True);
             var hidden = AddCrate(new Vector3(-1050, 0, -1490));
             Vector2 hiddenPointer = Focus(hidden.Position + Vector3.up * .5f);

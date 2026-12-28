@@ -17,7 +17,8 @@ namespace TaskForce.Rts
         internal readonly double Elapsed;
         internal readonly int Surviving;
         internal readonly long SavedUtcTicks;
-        internal bool CanResume => false;
+        internal readonly bool CanResume;
+        internal readonly string RunId, Name;
 
         internal CheckpointSlot(string id, CheckpointStatus status, MapMatchCheckpoint checkpoint)
         {
@@ -28,6 +29,9 @@ namespace TaskForce.Rts
             Elapsed = checkpoint?.elapsed ?? 0;
             Surviving = checkpoint?.surviving ?? 0;
             SavedUtcTicks = checkpoint?.savedUtcTicks ?? 0;
+            CanResume = status == CheckpointStatus.Ok && checkpoint?.CanResume == true;
+            RunId = checkpoint?.runId;
+            Name = checkpoint?.slotName;
         }
     }
 
@@ -95,6 +99,21 @@ namespace TaskForce.Rts
             return ReadFile(previous ? path + ".bak" : path, out checkpoint);
         }
 
+        internal CheckpointStatus Delete(string id)
+        {
+            if (!TryPath(id, out var path)) return CheckpointStatus.InvalidSlot;
+            try
+            {
+                if (!Directory.Exists(directory)) return CheckpointStatus.Ok;
+                using var slotLock = new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
+                File.Delete(path);
+                File.Delete(path + ".bak");
+                return CheckpointStatus.Ok;
+            }
+            catch (IOException) { return CheckpointStatus.IoFailure; }
+            catch (UnauthorizedAccessException) { return CheckpointStatus.IoFailure; }
+        }
+
         internal CheckpointStatus List(out IReadOnlyList<CheckpointSlot> slots)
         {
             slots = Array.Empty<CheckpointSlot>();
@@ -102,10 +121,14 @@ namespace TaskForce.Rts
             {
                 if (!Directory.Exists(directory)) return CheckpointStatus.Ok;
                 var found = new List<CheckpointSlot>();
-                foreach (string path in Directory.EnumerateFiles(directory, "*" + Extension, SearchOption.TopDirectoryOnly))
+                var ids = Directory.EnumerateFiles(directory, "*" + Extension + "*", SearchOption.TopDirectoryOnly)
+                    .Select(Path.GetFileName)
+                    .Select(name => name.EndsWith(Extension, StringComparison.Ordinal) ? name[..^Extension.Length] :
+                        name.EndsWith(Extension + ".bak", StringComparison.Ordinal) ? name[..^(Extension.Length + 4)] : null)
+                    .Where(id => id != null).Distinct(StringComparer.Ordinal);
+                foreach (string id in ids)
                 {
-                    string id = Path.GetFileNameWithoutExtension(path);
-                    if (!TryPath(id, out _)) continue;
+                    if (!TryPath(id, out var path)) continue;
                     var status = ReadFile(path, out var checkpoint);
                     found.Add(new CheckpointSlot(id, status, checkpoint));
                 }

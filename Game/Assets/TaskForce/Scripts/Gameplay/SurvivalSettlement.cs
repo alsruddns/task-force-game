@@ -107,6 +107,7 @@ namespace TaskForce.Rts
         internal decimal ExactExperience => SurvivalRewards.Experience(BalanceUnits);
         private long BalanceUnits => Experience * SurvivalRewards.UnitsPerExperience + fractionalExperience;
         internal int MatchHistoryCount => history.Count;
+        internal bool HasSettledRun(string runId) => !string.IsNullOrEmpty(runId) && settled.ContainsKey(runId);
         internal SurvivalSettlement MatchFromNewest(int index) => (uint)index < history.Count ? history[history.Count - 1 - index] : null;
 
         internal bool DifficultyUnlocked(WeatherDifficulty difficulty)

@@ -135,12 +135,17 @@ namespace TaskForce.Rts
                 if (formation.ValidateRoster() == FormationIssue.None) Deploy(formation);
                 else Refresh();
             });
+            CreateSaveMenus(body);
             labels = overlay.GetComponentsInChildren<Text>(true);
             UiText.Changed += RefreshLanguage;
             RefreshLanguage();
         }
 
-        private void OnDestroy() => UiText.Changed -= RefreshLanguage;
+        private void OnDestroy()
+        {
+            UiText.Changed -= RefreshLanguage;
+            UiText.Changed -= RefreshSaveLanguage;
+        }
 
         private void RefreshLanguage()
         {

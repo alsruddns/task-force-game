@@ -1,0 +1,213 @@
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace TaskForce.Rts.Tests
+{
+    public sealed class Map01PlayerSaveTests
+    {
+        private string folder;
+        private float originalScale;
+
+        [SetUp]
+        public void Configure()
+        {
+            originalScale = Time.timeScale;
+            folder = Path.Combine(Path.GetTempPath(), "TaskForce-PlayerSaveTests-" + Guid.NewGuid().ToString("N"));
+        }
+
+        [TearDown]
+        public void Cleanup()
+        {
+            Time.timeScale = originalScale;
+            if (!Directory.Exists(folder)) return;
+            foreach (string category in Directory.GetDirectories(folder))
+            {
+                foreach (string file in Directory.GetFiles(category)) File.Delete(file);
+                Directory.Delete(category);
+            }
+            Directory.Delete(folder);
+        }
+
+        [UnityTest]
+        public IEnumerator PauseSavesAndReturnsToFormationThenRestoresTheSameRun()
+        {
+            string regular = PlayerPrefs.GetString(TraitProfile.SaveKey);
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            Click("Use default squad");
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            var map = Resources.FindObjectsOfTypeAll<Map01Layout>()[0];
+            Assert.That(Map01Probe.PrepareResumeFixture(command, map, boarded: true), Is.True);
+            var run = encounter.RunId;
+            Click("Pause Match");
+            double elapsed = encounter.StatisticsTime;
+            yield return null;
+            Assert.That(Time.timeScale, Is.Zero);
+            Assert.That(encounter.StatisticsTime, Is.EqualTo(elapsed));
+            Click("Save and End Match Session");
+            GameObject.Find("Match Slot Name").GetComponent<InputField>().text = "Continue test";
+            Click("Confirm Match Save");
+            // SceneManager.LoadScene changes scene on the next frame.
+            yield return null;
+            yield return null;
+
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            yield return null;
+            Assert.That(command.ActiveEncounter, Is.Null);
+            Assert.That(Time.timeScale, Is.EqualTo(1));
+            Click("Match Save Browser");
+            Click("Continue Slot 0");
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter, Is.Not.Null);
+            Assert.That(encounter.RunId, Is.EqualTo(run));
+            Assert.That(encounter.SquadCombatants.Count(actor => actor.InstallationOwner.HasExtracted), Is.EqualTo(1));
+            Assert.That(Map01Probe.FinishResumeFixture(encounter, EvacuationOutcome.Partial), Is.Not.Null);
+            Assert.That(profile.MatchHistoryCount, Is.EqualTo(1));
+            Assert.That(command.PlayerSaves.List(MatchSaveType.Manual, out var slots), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(command.PlayerSaves.Read(MatchSaveType.Manual, slots[0].Id, false, profile, out _),
+                Is.EqualTo(CheckpointStatus.Ended));
+            Assert.That(regular, Is.EqualTo(PlayerPrefs.GetString(TraitProfile.SaveKey)));
+        }
+
+        [UnityTest]
+        public IEnumerator CorruptRecoveryOffersBackupAndDeletingConfirmedSlotKeepsOtherSlots()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Click("Use default squad");
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            var saves = command.PlayerSaves;
+            Assert.That(saves.Save(encounter, MatchSaveType.Recovery, "Recovery"), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(saves.Save(encounter, MatchSaveType.Recovery, "Recovery"), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(saves.Save(encounter, MatchSaveType.Manual, "Manual"), Is.EqualTo(CheckpointStatus.Ok));
+            string run = encounter.RunId;
+            string path = Path.Combine(folder, "Recovery", run + ".checkpoint");
+            File.WriteAllText(path, "damaged");
+            Assert.That(saves.Read(MatchSaveType.Recovery, run, false, null, out _), Is.EqualTo(CheckpointStatus.Corrupt));
+            Assert.That(saves.Save(encounter, MatchSaveType.Recovery, "Recovery"), Is.EqualTo(CheckpointStatus.Corrupt));
+            Assert.That(saves.Read(MatchSaveType.Recovery, run, true, null, out _), Is.EqualTo(CheckpointStatus.Ok));
+
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            yield return null;
+            Click("Match Save Browser");
+            Assert.That(GameObject.Find("Continue Slot 0").GetComponent<Button>().interactable, Is.True);
+            Click("Delete Slot 0");
+            Click("Cancel Save Menu Action");
+            Assert.That(File.Exists(path), Is.True);
+            Click("Delete Slot 0");
+            Click("Confirm Save Menu Action");
+            Assert.That(saves.List(MatchSaveType.Recovery, out var recovery), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(recovery, Is.Empty);
+            Assert.That(saves.List(MatchSaveType.Manual, out var manual), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(manual.Count, Is.EqualTo(1));
+            Assert.That(saves.Discard(run), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(new PlayerMatchSaves(folder).Read(MatchSaveType.Manual, manual[0].Id, false, null, out _),
+                Is.EqualTo(CheckpointStatus.Ended));
+        }
+
+        [UnityTest]
+        public IEnumerator UnsafeInstallationPreservesRecoveryAndStaysInProgress()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Click("Use default squad");
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            encounter.EnableDiagnosticPlacement();
+            var actor = encounter.SquadCombatants[0];
+            var unit = actor.InstallationOwner;
+            var map = Resources.FindObjectsOfTypeAll<Map01Layout>()[0];
+            var candidate = map.terrainZones.Where(zone => zone.floor == 1 && zone.allowsPlacement)
+                .Select(zone => new Vector3(zone.bounds.center.x, 0, zone.bounds.center.y))
+                .First(point => encounter.CanPlaceInstallation(actor, point));
+            var item = new ItemInstance(InventoryCatalog.FindPickup("placed-light"));
+            Assert.That(unit.Inventory.TryStore(item), Is.True);
+            var saves = command.PlayerSaves;
+            Assert.That(saves.Save(encounter, MatchSaveType.Recovery, "Safe"), Is.EqualTo(CheckpointStatus.Ok));
+            string file = Path.Combine(folder, "Recovery", encounter.RunId + ".checkpoint");
+            byte[] original = File.ReadAllBytes(file);
+            Assert.That(encounter.BeginItemInstallation(actor, 0, item, candidate, 0, Time.timeAsDouble), Is.True);
+            var input = Object.FindFirstObjectByType<RtsInputController>();
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(Time.timeScale, Is.Zero);
+            Assert.That(saves.Save(encounter, MatchSaveType.Manual, "Blocked"), Is.EqualTo(CheckpointStatus.Unsafe));
+            Assert.That(saves.Save(encounter, MatchSaveType.Recovery, "Blocked"), Is.EqualTo(CheckpointStatus.Unsafe));
+            Assert.That(File.ReadAllBytes(file), Is.EqualTo(original));
+            Assert.That(encounter.InstallationActionLabel(actor), Is.EqualTo("InventoryInstalling"));
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(Time.timeScale, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator RecoveryAndWaveAutosavesUseSeparateSlotsAndKeepOtherRuns()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            command.ProbeProfile = new TraitProfile();
+            Click("Use default squad");
+            yield return null;
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            var saves = command.PlayerSaves;
+            encounter.Evacuation.Advance(180 - encounter.StatisticsTime);
+            yield return null;
+            yield return null;
+            Assert.That(saves.List(MatchSaveType.Recovery, out var recoveries), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(recoveries.Count, Is.EqualTo(1));
+            Assert.That(recoveries[0].Elapsed, Is.InRange(180, 181));
+            encounter.Evacuation.Advance(300 - encounter.StatisticsTime);
+            encounter.AdvanceSurvivalWaves(300 - encounter.SurvivalWaves.Snapshot.elapsed);
+            yield return null;
+            yield return null;
+            Assert.That(saves.List(MatchSaveType.Wave, out var waves), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(waves.Count, Is.EqualTo(1));
+            Assert.That(waves[0].Elapsed, Is.InRange(300, 301));
+            Assert.That(saves.Read(MatchSaveType.Recovery, encounter.RunId, false, null, out var recovery), Is.EqualTo(CheckpointStatus.Ok));
+            string other = Guid.NewGuid().ToString("N");
+            recovery.runId = other;
+            var store = new MatchCheckpointStore(Path.Combine(folder, "Recovery"));
+            Assert.That(store.Write(other, recovery), Is.EqualTo(CheckpointStatus.Ok));
+            encounter.Evacuation.Advance(3300);
+            encounter.ResolveMapEvacuation();
+            yield return null;
+            yield return null;
+            Assert.That(saves.List(MatchSaveType.Recovery, out var after), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(after.Select(slot => slot.Id), Is.EqualTo(new[] { other }));
+        }
+
+        private static void Click(string name)
+        {
+            var button = GameObject.Find(name)?.GetComponent<Button>();
+            Assert.That(button, Is.Not.Null, name);
+            Assert.That(button.interactable, Is.True, name);
+            button.onClick.Invoke();
+        }
+    }
+}

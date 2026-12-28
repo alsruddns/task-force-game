@@ -82,6 +82,52 @@ namespace TaskForce.Rts.Tests
             Assert.That(store.Read(Slot, out _), Is.EqualTo(CheckpointStatus.Incompatible));
         }
 
+        [Test]
+        public void OnlySelectedSlotAndItsBackupAreDeleted()
+        {
+            const string other = "62c11adf78494754bf5abac41f4f3b38";
+            Assert.That(store.Write(Slot, Example()), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(store.Write(Slot, Example()), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(store.Write(other, Example()), Is.EqualTo(CheckpointStatus.Ok));
+            File.Delete(PathToSlot);
+            Assert.That(store.List(out var entries), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(entries.Count, Is.EqualTo(2));
+            Assert.That(store.Read(Slot, out _, previous: true), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(store.Delete(Slot), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(store.Read(Slot, out _, previous: true), Is.EqualTo(CheckpointStatus.Missing));
+            Assert.That(store.Read(other, out _), Is.EqualTo(CheckpointStatus.Ok));
+        }
+
+        [Test]
+        public void AutosavesSeparatelyRetryUnsafeBoundariesWithoutDuplicatingSuccessfulWrites()
+        {
+            var auto = new MatchAutosaves(0, 0, 3);
+            int wave = 0, recovery = 0;
+            bool safe = false;
+            bool Save(MatchSaveType kind)
+            {
+                if (kind == MatchSaveType.Wave) wave++;
+                if (kind == MatchSaveType.Recovery) recovery++;
+                return safe;
+            }
+
+            auto.Tick(179.99, 0, 3, Save);
+            Assert.That(recovery, Is.Zero);
+            auto.Tick(180, 0, 3, Save);
+            Assert.That(recovery, Is.EqualTo(1));
+            safe = true;
+            auto.Tick(180.5, 0, 3, Save);
+            Assert.That(recovery, Is.EqualTo(1));
+            auto.Tick(181, 0, 3, Save);
+            auto.Tick(300, 1, 3, Save);
+            auto.Tick(300.2, 1, 3, Save);
+            Assert.That(recovery, Is.EqualTo(2));
+            Assert.That(wave, Is.EqualTo(1));
+            auto.Tick(301, 1, 1, Save);
+            auto.Tick(360, 1, 1, Save);
+            Assert.That(recovery, Is.EqualTo(3));
+        }
+
         private static MapMatchCheckpoint Example()
         {
             var clock = new WorldTimeState(40);

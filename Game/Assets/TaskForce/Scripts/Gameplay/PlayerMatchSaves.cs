@@ -1,0 +1,138 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    internal enum MatchSaveType { Manual, Wave, Recovery }
+
+    internal sealed class PlayerMatchSaves
+    {
+        private readonly string abandoned;
+        private readonly MatchCheckpointStore[] stores;
+        private readonly bool regular;
+        private int minutes;
+        private const string IntervalKey = "taskforce.survival.recovery-minutes";
+
+        internal PlayerMatchSaves(string root, bool regular = false)
+        {
+            this.regular = regular;
+            abandoned = Path.Combine(root, "Abandoned");
+            stores = new[]
+            {
+                new MatchCheckpointStore(Path.Combine(root, "Manual")),
+                new MatchCheckpointStore(Path.Combine(root, "Wave")),
+                new MatchCheckpointStore(Path.Combine(root, "Recovery"))
+            };
+            minutes = regular ? PlayerPrefs.GetInt(IntervalKey, 3) : 3;
+            if (minutes is not (1 or 3 or 5)) minutes = 3;
+        }
+
+        internal static PlayerMatchSaves ForPlayer() =>
+            new(Path.Combine(Application.persistentDataPath, "MatchSlots", "Survival"), regular: true);
+
+        internal int RecoveryMinutes => minutes;
+
+        internal void SetRecoveryMinutes(int value)
+        {
+            if (value is not (1 or 3 or 5) || value == minutes) return;
+            minutes = value;
+            if (!regular) return;
+            PlayerPrefs.SetInt(IntervalKey, minutes);
+            PlayerPrefs.Save();
+        }
+
+        internal static bool ValidName(string name) =>
+            !string.IsNullOrWhiteSpace(name) && name.Length <= 36 && !name.Any(char.IsControl);
+
+        internal CheckpointStatus Save(Encounter encounter, MatchSaveType type, string name)
+        {
+            if (encounter?.IsProductionSurvival != true || !ValidName(name)) return CheckpointStatus.Unavailable;
+            if (encounter.MatchEnded) return CheckpointStatus.Ended;
+            if (encounter.HasUnrestorableInstallationOrder) return CheckpointStatus.Unsafe;
+            var status = encounter.CaptureCheckpoint(out var saved);
+            if (status != CheckpointStatus.Ok) return status;
+            if (!saved.HasResumeState) return CheckpointStatus.Unsafe;
+            if (IsAbandoned(saved.runId)) return CheckpointStatus.Ended;
+            saved.kind = MapMatchCheckpoint.PlayerKind;
+            saved.slotName = name;
+            string slot = type == MatchSaveType.Manual ? Guid.NewGuid().ToString("N") : saved.runId;
+            return Store(type).Write(slot, saved);
+        }
+
+        internal CheckpointStatus Read(MatchSaveType type, string id, bool backup, TraitProfile profile,
+            out MapMatchCheckpoint match)
+        {
+            var status = Store(type).Read(id, out match, previous: backup);
+            if (status != CheckpointStatus.Ok) return status;
+            if (!match.CanResume) return CheckpointStatus.Incompatible;
+            return IsClosed(match.runId, profile) ? CheckpointStatus.Ended : CheckpointStatus.Ok;
+        }
+
+        internal CheckpointStatus List(MatchSaveType type, out IReadOnlyList<CheckpointSlot> slots) =>
+            Store(type).List(out slots);
+
+        internal CheckpointStatus Delete(MatchSaveType type, string id) => Store(type).Delete(id);
+
+        internal bool IsClosed(string run, TraitProfile profile) =>
+            profile?.HasSettledRun(run) == true || IsAbandoned(run);
+
+        internal CheckpointStatus Discard(string run)
+        {
+            if (!Guid.TryParseExact(run, "N", out _)) return CheckpointStatus.InvalidSlot;
+            try
+            {
+                Directory.CreateDirectory(abandoned);
+                using var mark = new FileStream(Path.Combine(abandoned, run), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
+                mark.Flush(flushToDisk: true);
+            }
+            catch (IOException) { return CheckpointStatus.IoFailure; }
+            catch (UnauthorizedAccessException) { return CheckpointStatus.IoFailure; }
+            RemoveRecovery(run);
+            return CheckpointStatus.Ok;
+        }
+
+        internal void RemoveRecovery(string run) => Store(MatchSaveType.Recovery).Delete(run);
+        private MatchCheckpointStore Store(MatchSaveType type) => stores[(int)type];
+        private bool IsAbandoned(string run) =>
+            Guid.TryParseExact(run, "N", out _) && File.Exists(Path.Combine(abandoned, run));
+    }
+
+    internal sealed class MatchAutosaves
+    {
+        private int savedWave;
+        private int minutes;
+        private double nextRecovery, retryAt;
+
+        internal MatchAutosaves(double elapsed, int wave, int minutes)
+        {
+            savedWave = wave;
+            ChangeInterval(elapsed, minutes);
+        }
+
+        private void ChangeInterval(double elapsed, int value)
+        {
+            minutes = value;
+            double interval = minutes * 60;
+            nextRecovery = (Math.Floor(elapsed / interval) + 1) * interval;
+        }
+
+        internal void Tick(double elapsed, int wave, int recoveryMinutes, Func<MatchSaveType, bool> save)
+        {
+            if (minutes != recoveryMinutes) ChangeInterval(elapsed, recoveryMinutes);
+            if (elapsed < retryAt) return;
+            if (wave > savedWave)
+            {
+                if (save(MatchSaveType.Wave)) savedWave = wave;
+                else retryAt = elapsed + 1;
+            }
+            if (elapsed >= nextRecovery)
+            {
+                if (save(MatchSaveType.Recovery)) ChangeInterval(elapsed, minutes);
+                else retryAt = elapsed + 1;
+            }
+        }
+    }
+}

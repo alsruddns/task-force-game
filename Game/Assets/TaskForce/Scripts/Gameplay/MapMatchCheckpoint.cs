@@ -5,15 +5,16 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
-    internal enum CheckpointStatus { Ok, InvalidSlot, Missing, Incompatible, Corrupt, Ended, Unavailable, IoFailure }
+    internal enum CheckpointStatus { Ok, InvalidSlot, Missing, Incompatible, Corrupt, Ended, Unavailable, IoFailure, Unsafe }
 
     [Serializable]
     internal sealed class MapMatchCheckpoint
     {
         internal const int CurrentVersion = 1;
         internal const string CurrentRules = "map01-survival-1", DevelopmentKind = "diagnostic-partial";
+        internal const string PlayerKind = "map01-player";
         public int version;
-        public string kind, rules, gameVersion, runId, mapId, modeId;
+        public string kind, rules, gameVersion, runId, mapId, modeId, slotName;
         public WeatherDifficulty difficulty;
         public int matchSeed, surviving, extracted;
         public long savedUtcTicks;
@@ -31,16 +32,19 @@ namespace TaskForce.Rts
         public WorldCheckpoint entities;
         public int diagnosticResumeVersion;
         public double farmElapsed;
-        internal bool CanResume => false; // Public Continue is deferred to 08C.
+        internal bool CanResume => kind == PlayerKind && HasResumeState;
+        internal bool HasResumeState => diagnosticResumeVersion == 1 && includesSquad && includesWorld &&
+            CheckpointNumber.Time(farmElapsed);
 
         internal CheckpointStatus Validate()
         {
-            if (version != CurrentVersion || rules != CurrentRules || kind != DevelopmentKind ||
+            if (version != CurrentVersion || rules != CurrentRules || kind is not (DevelopmentKind or PlayerKind) ||
                 gameVersion != Application.version || mapId != SurvivalMatchRecord.MapId ||
                 modeId != SurvivalMatchRecord.ModeId || world.version != WorldTimeState.CurrentVersion ||
                 weather.version != WeatherState.CurrentVersion || waves.version != SurvivalWaveState.CurrentVersion ||
                 roaming.version != RoamingState.CurrentVersion || evacuation.version != MapEvacuationState.CurrentVersion)
                 return CheckpointStatus.Incompatible;
+            if (kind == PlayerKind && (!HasResumeState || !PlayerMatchSaves.ValidName(slotName))) return CheckpointStatus.Incompatible;
             if ((includesSquad && squad?.version != SquadCheckpoint.CurrentVersion) ||
                 (includesWorld && entities?.version != WorldCheckpoint.CurrentVersion)) return CheckpointStatus.Incompatible;
             if (evacuation.ended || waves.stopped || roaming.stopped || weather.ended ||
@@ -84,6 +88,7 @@ namespace TaskForce.Rts
     internal struct MapEvacuationState
     {
         internal const int CurrentVersion = 1;
+        internal const string PlayerKind = "map01-player";
         public int version;
         public double elapsed;
         public bool ended, hasSite;

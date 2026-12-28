@@ -1,0 +1,323 @@
+using System;
+using System.Globalization;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+namespace TaskForce.Rts
+{
+    public sealed partial class FormationPanel
+    {
+        private Transform saveCard;
+        private GameObject saveBackdrop;
+        private Button pauseButton, continueButton;
+        private MatchAutosaves autosaves;
+        private MatchSaveType saveTab;
+        private Encounter scheduledEncounter;
+        private int savePage;
+        private bool paused, choosingSaves, saveBeforeExit, recoveryRemoved;
+        private float previousScale;
+        private InputField slotName;
+        private CheckpointStatus? saveMessage;
+        private static CheckpointStatus? reloadMessage;
+        internal bool SaveMenuOpen => paused || choosingSaves;
+
+        private PlayerMatchSaves Saves => command.PlayerSaves;
+
+        private void CreateSaveMenus(Transform formationCard)
+        {
+            if (!command.HasMapSettlement) return;
+            continueButton = SaveButton(formationCard, "Match Save Browser", "SaveContinue", 222, formationCard.GetComponent<RectTransform>().rect.height - 38, 145, OpenSaveBrowser);
+            continueButton.gameObject.SetActive(Saves != null);
+
+            var root = new GameObject("Map01 Save UI", typeof(RectTransform), typeof(Canvas),
+                typeof(CanvasScaler), typeof(GraphicRaycaster));
+            root.transform.SetParent(transform, false);
+            var canvas = root.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 18;
+            var scaler = root.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(960, 640);
+            scaler.matchWidthOrHeight = .5f;
+
+            pauseButton = SaveButton(root.transform, "Pause Match", "SavePause", 0, 0, 115, () => TogglePause());
+            var rect = (RectTransform)pauseButton.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1, 1);
+            rect.anchoredPosition = new Vector2(-15, -15);
+            pauseButton.gameObject.SetActive(false);
+
+            var shade = Element<Image>(root.transform, "Save Menu", Vector2.zero, Vector2.zero);
+            shade.rectTransform.anchorMin = Vector2.zero;
+            shade.rectTransform.anchorMax = Vector2.one;
+            shade.rectTransform.offsetMin = shade.rectTransform.offsetMax = Vector2.zero;
+            shade.color = new Color(.023f, .04f, .05f, .94f);
+            saveBackdrop = shade.gameObject;
+            saveBackdrop.SetActive(false);
+            var card = Element<Image>(shade.transform, "Save Menu Card", new Vector2(680, 500), Vector2.zero);
+            card.rectTransform.anchorMin = card.rectTransform.anchorMax = card.rectTransform.pivot = Vector2.one * .5f;
+            card.color = new Color(.065f, .10f, .12f);
+            saveCard = card.transform;
+            UiText.Changed += RefreshSaveLanguage;
+            if (reloadMessage.HasValue)
+            {
+                OpenSaveBrowser();
+                saveMessage = reloadMessage;
+                reloadMessage = null;
+                DrawSaveBrowser();
+            }
+        }
+
+        private void LateUpdate()
+        {
+            if (saveBackdrop == null) return;
+            bool available = Saves != null;
+            var encounter = command.ActiveEncounter;
+            bool playing = encounter?.IsProductionSurvival == true && !encounter.MatchEnded && available;
+            pauseButton.gameObject.SetActive(playing && !paused);
+            continueButton.gameObject.SetActive(available);
+            if (!available || encounter == null) return;
+            if (encounter.MatchEnded)
+            {
+                if (!recoveryRemoved && encounter.Settlement != null)
+                {
+                    Saves.RemoveRecovery(encounter.RunId);
+                    recoveryRemoved = true;
+                }
+                return;
+            }
+            if (!playing || Time.timeScale <= 0) return;
+            double elapsed = encounter.StatisticsTime;
+            int wave = encounter.SurvivalWaves.Wave;
+            if (scheduledEncounter != encounter)
+            {
+                scheduledEncounter = encounter;
+                autosaves = new MatchAutosaves(elapsed, wave, Saves.RecoveryMinutes);
+            }
+            autosaves.Tick(elapsed, wave, Saves.RecoveryMinutes,
+                type => Saves.Save(encounter, type, type == MatchSaveType.Wave ? "Wave autosave" : "Recovery autosave") == CheckpointStatus.Ok);
+        }
+
+        internal bool TogglePause()
+        {
+            if (Saves == null || command.ActiveEncounter?.IsProductionSurvival != true ||
+                command.ActiveEncounter.MatchEnded || saveBackdrop == null) return false;
+            if (paused) CloseSaveMenu();
+            else
+            {
+                paused = true;
+                previousScale = Time.timeScale;
+                Time.timeScale = 0;
+                saveMessage = null;
+                DrawPause();
+            }
+            return true;
+        }
+
+        internal bool HandleSaveMenuEscape()
+        {
+            if (!SaveMenuOpen) return false;
+            CloseSaveMenu();
+            return true;
+        }
+
+        private void CloseSaveMenu()
+        {
+            EventSystem.current?.SetSelectedGameObject(null);
+            saveBackdrop.SetActive(false);
+            if (paused) Time.timeScale = previousScale;
+            paused = choosingSaves = false;
+        }
+
+        private void RefreshSaveLanguage()
+        {
+            if (saveCard == null) return;
+            SetCaption(pauseButton, "SavePause");
+            SetCaption(continueButton, "SaveContinue");
+            if (paused) DrawPause();
+            else if (choosingSaves) DrawSaveBrowser();
+        }
+
+        private void StartSavePage(string titleKey)
+        {
+            EventSystem.current?.SetSelectedGameObject(null);
+            foreach (Transform child in saveCard)
+            {
+                child.gameObject.SetActive(false);
+                Destroy(child.gameObject);
+            }
+            saveBackdrop.SetActive(true);
+            Label(saveCard, UiText.Get(titleKey), 24, 17, 630, 42, 27);
+        }
+
+        private void DrawPause()
+        {
+            StartSavePage("SavePaused");
+            SaveButton(saveCard, "Resume Match", "SaveResume", 24, 85, 190, CloseSaveMenu);
+            SaveButton(saveCard, "Create Match Save", "SaveManual", 24, 132, 275, () => DrawSaveName(false));
+            SaveButton(saveCard, "Save and End Match Session", "SaveAndExit", 24, 179, 275, () => DrawSaveName(true));
+            SaveButton(saveCard, "Discard Match", "SaveDiscard", 24, 226, 275, () =>
+                Confirm("SaveConfirmDiscard", () =>
+                {
+                    saveMessage = Saves.Discard(command.ActiveEncounter.RunId);
+                    if (saveMessage == CheckpointStatus.Ok) ReturnToFormation();
+                    else DrawPause();
+                }, DrawPause));
+            Label(saveCard, UiText.Get("SaveRecoveryInterval"), 24, 300, 520, 30, 17);
+            foreach (int interval in new[] { 1, 3, 5 })
+            {
+                var button = SaveButton(saveCard, "Recovery " + interval, "SaveMinutes", 24 + interval * 80, 341, 124,
+                    () => { Saves.SetRecoveryMinutes(interval); DrawPause(); });
+                button.GetComponentInChildren<Text>().text = UiText.Get("SaveMinutes", interval);
+                button.interactable = Saves.RecoveryMinutes != interval;
+            }
+            DrawSaveStatus();
+        }
+
+        private void DrawSaveName(bool exit)
+        {
+            saveBeforeExit = exit;
+            StartSavePage(exit ? "SaveAndExit" : "SaveManual");
+            var field = Element<Image>(saveCard, "Match Slot Name", new Vector2(600, 39), new Vector2(24, -88));
+            field.color = new Color(.14f, .21f, .23f);
+            slotName = field.gameObject.AddComponent<InputField>();
+            slotName.targetGraphic = field;
+            slotName.textComponent = Label(field.transform, "", 10, 0, 580, 39, 17);
+            slotName.textComponent.font = UiText.UserInputFont;
+            slotName.characterLimit = 36;
+            slotName.text = PlayerMatchSaves.ValidName(command.TeamName) ? command.TeamName : "Map01";
+            SaveButton(saveCard, "Confirm Match Save", "SaveConfirm", 24, 154, 190, SaveNamedSlot);
+            SaveButton(saveCard, "Cancel Match Save", "SaveBack", 232, 154, 138, DrawPause);
+            DrawSaveStatus();
+        }
+
+        private void SaveNamedSlot()
+        {
+            string name = slotName.text.Trim();
+            saveMessage = PlayerMatchSaves.ValidName(name)
+                ? Saves.Save(command.ActiveEncounter, MatchSaveType.Manual, name) : CheckpointStatus.InvalidSlot;
+            if (saveMessage == CheckpointStatus.Ok && saveBeforeExit) ReturnToFormation();
+            else DrawPause();
+        }
+
+        private void OpenSaveBrowser()
+        {
+            if (Saves == null) return;
+            choosingSaves = true;
+            saveTab = MatchSaveType.Recovery;
+            if (Saves.List(saveTab, out var candidates) == CheckpointStatus.Ok && candidates.Count == 0)
+                saveTab = MatchSaveType.Manual;
+            savePage = 0;
+            saveMessage = null;
+            DrawSaveBrowser();
+        }
+
+        private void DrawSaveBrowser()
+        {
+            StartSavePage("SaveContinue");
+            foreach (MatchSaveType type in Enum.GetValues(typeof(MatchSaveType)))
+            {
+                var button = SaveButton(saveCard, "Open " + type + " Saves", "SaveTab" + type,
+                    24 + (int)type * 169, 65, 157, () =>
+                    { saveTab = type; savePage = 0; saveMessage = null; DrawSaveBrowser(); });
+                button.interactable = saveTab != type;
+            }
+            const int perPage = 4;
+            var listStatus = Saves.List(saveTab, out var slots);
+            if (listStatus != CheckpointStatus.Ok) saveMessage = listStatus;
+            savePage = Mathf.Min(savePage, Mathf.Max(0, (slots.Count - 1) / perPage));
+            if (slots.Count == 0) Label(saveCard, UiText.Get("SaveEmpty"), 24, 125, 632, 38, 17);
+            for (int index = 0; index < perPage && savePage * perPage + index < slots.Count; index++)
+            {
+                var slot = slots[savePage * perPage + index];
+                float y = 108 + index * 76;
+                var status = Saves.Read(saveTab, slot.Id, false, traitProfile, out var match);
+                bool backup = false;
+                if (status is CheckpointStatus.Corrupt or CheckpointStatus.Missing or CheckpointStatus.Incompatible)
+                    backup = Saves.Read(saveTab, slot.Id, true, traitProfile, out _) == CheckpointStatus.Ok;
+                string name = saveTab == MatchSaveType.Manual ? slot.Name : UiText.Get("SaveTab" + saveTab);
+                if (string.IsNullOrWhiteSpace(name)) name = slot.Id[..8];
+                string details = status == CheckpointStatus.Ok
+                    ? UiText.Get("SaveSlotDetails", UiText.Get("SaveDifficulty" + match.difficulty),
+                        TimeSpan.FromSeconds(match.elapsed).ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture),
+                        match.surviving, new DateTime(match.savedUtcTicks, DateTimeKind.Utc).ToLocalTime()
+                            .ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture))
+                    : UiText.Get("SaveStatus" + status);
+                var label = Label(saveCard, name + "\n" + details, 24, y, 450, 58, 15);
+                label.font = UiText.UserInputFont;
+                var resume = SaveButton(saveCard, "Continue Slot " + index, backup ? "SaveLoadBackup" : "SaveLoad",
+                    479, y + 8, 104, () => LoadSlot(slot.Id, backup));
+                resume.interactable = status == CheckpointStatus.Ok || backup;
+                SaveButton(saveCard, "Delete Slot " + index, "Remove", 591, y + 8, 67, () =>
+                    Confirm("SaveConfirmDelete", () =>
+                    {
+                        saveMessage = Saves.Delete(saveTab, slot.Id);
+                        DrawSaveBrowser();
+                    }, DrawSaveBrowser));
+            }
+            var prev = SaveButton(saveCard, "Previous Save Page", "SavePrevious", 24, 419, 150,
+                () => { savePage--; DrawSaveBrowser(); });
+            prev.interactable = savePage > 0;
+            var next = SaveButton(saveCard, "Next Save Page", "SaveNext", 185, 419, 150,
+                () => { savePage++; DrawSaveBrowser(); });
+            next.interactable = (savePage + 1) * perPage < slots.Count;
+            SaveButton(saveCard, "Close Save Browser", "SaveBack", 512, 419, 146, CloseSaveMenu);
+            DrawSaveStatus();
+        }
+
+        private void LoadSlot(string id, bool backup)
+        {
+            saveMessage = Saves.Read(saveTab, id, backup, traitProfile, out var saved);
+            if (saveMessage == CheckpointStatus.Ok) saveMessage = command.ResumePlayerCheckpoint(saved, traitProfile);
+            if (saveMessage == CheckpointStatus.Ok) CloseSaveMenu();
+            else if (command.RestoreAttempted)
+            {
+                reloadMessage = saveMessage;
+                ReturnToFormation();
+            }
+            else DrawSaveBrowser();
+        }
+
+        private void Confirm(string key, Action accept, Action back)
+        {
+            StartSavePage("SaveConfirm");
+            Label(saveCard, UiText.Get(key), 24, 65, 625, 75, 19);
+            SaveButton(saveCard, "Confirm Save Menu Action", "SaveConfirm", 24, 160, 196, accept);
+            SaveButton(saveCard, "Cancel Save Menu Action", "SaveBack", 236, 160, 196, back);
+        }
+
+        private void DrawSaveStatus()
+        {
+            if (saveMessage.HasValue)
+                Label(saveCard, UiText.Get("SaveStatus" + saveMessage), 24, 458, 635, 30, 16);
+        }
+
+        private Button SaveButton(Transform parent, string name, string key, float x, float y, float width, Action action)
+        {
+            var button = ActionButton(parent, name, x, y, width, action);
+            if (key != "SaveMinutes") SetCaption(button, key);
+            return button;
+        }
+
+        private static void SetCaption(Button button, string key)
+        {
+            var caption = button.GetComponentInChildren<Text>(true);
+            caption.font = UiText.DisplayFont;
+            caption.text = UiText.Get(key);
+        }
+
+        private static void ReturnToFormation()
+        {
+            Time.timeScale = 0;
+            SceneManager.sceneLoaded += ResumeOnFormationLoad;
+            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+
+            static void ResumeOnFormationLoad(Scene scene, LoadSceneMode mode)
+            {
+                SceneManager.sceneLoaded -= ResumeOnFormationLoad;
+                Time.timeScale = 1;
+            }
+        }
+    }
+}

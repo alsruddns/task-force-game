@@ -8,6 +8,8 @@ namespace TaskForce.Rts
         private const int WeatherSeedSalt = 0x48cbe6, WaveSeedSalt = 0x103ba5, RoamingSeedSalt = 0x59b2d1;
         private const int RescueSeedSalt = 0x2c71aa2;
 
+        internal bool HasUnrestorableInstallationOrder => installationOrders.Count != 0;
+
         internal CheckpointStatus CaptureCheckpoint(out MapMatchCheckpoint checkpoint)
         {
             checkpoint = null;

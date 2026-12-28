@@ -170,7 +170,13 @@ namespace TaskForce.Rts
 
         private void Update()
         {
-            if (!command.AcceptsWorldInput) return;
+            var menu = command.GetComponent<FormationPanel>();
+            if (menu?.SaveMenuOpen == true)
+            {
+                if (Keyboard.current?.escapeKey.wasPressedThisFrame == true) HandleEscape();
+                return;
+            }
+            if (!command.AcceptsWorldInput || Time.timeScale <= 0) return;
             Vector2 position = pointer.ReadValue<Vector2>();
             var focus = EventSystem.current?.currentSelectedGameObject?.GetComponentInParent<Selectable>();
             if (focus is not InputField)
@@ -187,12 +193,7 @@ namespace TaskForce.Rts
             }
 
             var keys = Keyboard.current;
-            if (keys?.escapeKey.wasPressedThisFrame == true && focus is not InputField &&
-                (aimedItem != null || aimedSkill != null || (command.CancelSelectedTreatment() | command.CancelSelectedSkills())))
-            {
-                CancelGesture();
-                return;
-            }
+            if (keys?.escapeKey.wasPressedThisFrame == true && focus is not InputField && HandleEscape()) return;
             ReadSkillKeys(keys, overUi, focus);
             if (keys != null && command.IsMapPreview && !overUi && focus == null)
             {
@@ -312,6 +313,16 @@ namespace TaskForce.Rts
 
             if (moveOrder.WasPressedThisFrame() && !IsOverUi(position))
                 IssueWorldMove(position);
+        }
+
+        internal bool HandleEscape()
+        {
+            var menu = command.GetComponent<FormationPanel>();
+            if (menu?.HandleSaveMenuEscape() == true) return true;
+            bool handled = aimedItem != null || aimedSkill != null || menu?.TogglePause() == true ||
+                (command.CancelSelectedTreatment() | command.CancelSelectedSkills());
+            if (handled) CancelGesture();
+            return handled;
         }
 
         private bool IsDrag(Vector2 current)

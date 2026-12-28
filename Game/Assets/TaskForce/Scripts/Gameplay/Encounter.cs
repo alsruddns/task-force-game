@@ -39,7 +39,7 @@ namespace TaskForce.Rts
 
         private void Update()
         {
-            if (MatchEnded) return;
+            if (MatchEnded || Time.timeScale <= 0) return;
             double step = Evacuation?.Advance(Time.deltaTime) ?? Time.deltaTime;
             double now = Time.timeAsDouble - (Time.deltaTime - step);
             WaveDemo?.Update(now);

@@ -666,3 +666,16 @@ GDD v0.86 §5.0/§10.4 및 AGENTS v29. Map01 편성 화면에서 격리 개발 �
 - Edit Mode `SkillTimingTests|MatchCheckpointStoreTests|SquadCheckpointInventoryTests|AutoGrowthTests` 14/14. 지속 스킬 재개 시 지난 틱을 반복하지 않으며 슬롯과 이전 저장을 보호한다.
 - Play Mode `Map01ResumeTests` 5/5 및 `Map01WorldCheckpointTests|Map01SquadCheckpointTests|Map01CheckpointTests` 4/4. 진행 중 이동과 예약 자가치료를 순서대로 실행하고 MP와 통계가 한 번만 반영되는 것을 확인했다. 사라진 물자 명령을 건너뛴 뒤 후속 이동을 수행하며 전원·부분 탈출과 실패 정산이 동일하다.
 - Windows x64 `Game/Builds/TFCORE08B3/TaskForce.exe`. `-batchmode -nographics -tfCore08B3 -tfFarmSeed 3103 -tfCheckpointSlot <새 GUID N 형식> -tfResumeOutcome <All|Partial|Failed>`로 저장 및 기준 결과를 생성한다. 같은 인수와 슬롯에 `-tfCheckpointReplay`를 추가해 별도 프로세스로 재개한다. 세 결과 각각 두 프로세스 모두 종료 코드 0. 실제 종료 날짜를 제외한 두 결과·XP·통계가 일치하며 일반 프로필은 변경되지 않았다. 로그 `Game/Logs/TFCORE08B3-*`.
+
+## TF-CORE-08C Map01 저장·이어하기
+
+GDD v0.86 §10.4와 AGENTS v29. 일반 Map01 50분 생존에서 일시정지 메뉴로 이름을 지정해 저장하고, 저장 후 편성 화면으로 돌아가거나 확인 후 경기를 포기할 수 있다. 편성의 저장한 경기 메뉴에는 수동·웨이브·복구 저장을 분리해 표시한다. 정상 슬롯의 지도·난이도·경과 시간·생존 인원·저장 날짜를 확인할 수 있다. 삭제는 선택한 슬롯과 백업에만 적용된다. 문제가 있는 원본은 기록을 보존하고 검증된 이전 백업이 있을 때 사용 버튼을 표시한다. 이미 정산되거나 포기한 런을 다시 시작할 수 없다.
+
+웨이브 시작 자동 저장과 별개로 복구용 자동 저장은 기본 3분이며 1·3·5분을 선택할 수 있다. 시간은 경기 시계 기준이다. 설치·회수·수리가 진행 중이면 수동 저장은 사유를 표시하고 자동 저장은 활성 경기 시간으로 1초 이후 다시 시도한다. 기존 파일과 진행 중 작업은 유지된다. 정상 정산 후 해당 경기의 복구본만 정리한다. 수동·웨이브 저장과 기존 결과 이력은 별도다.
+
+플레이어 저장은 `MatchSlots/Survival`의 하위 폴더를 사용하며 이전 개발 진단 저장, 프로필, 프리셋과 분리된다. 플레이어 저장 및 UI는 `PlayerMatchSaves.cs`와 `FormationPanel.Saves.cs`에 연결했다. 08B3 런 복원, 원자적 파일 replacement 및 백업, 기존 런 단위 XP 정산을 재사용한다. 진행 중 설치·회수·수리 복원, Steam/온라인 및 다른 모드 저장은 후속이다.
+
+- Edit Mode `MatchCheckpointStoreTests|SurvivalSettlementTests` 14/14. 직전 정상 백업, 손상·구버전·종료 상태, 선택한 슬롯 삭제, 저장 주기·재시도와 정산 중복을 확인했다.
+- Play Mode `Map01PlayerSaveTests|Map01ResumeTests|Map01MovementPickupTests` 13/13. ESC 처리 경로가 진행 중 설치를 취소하지 않는지, 수동 저장→편성→이어하기, 실제 웨이브·복구 자동 저장과 다른 런의 보호를 확인했다. 물자 표식 회귀 테스트에는 안개를 명시해 랜덤 시야 보정이 기대값에 섞이지 않게 했다.
+- Windows x64 `Game/Builds/TFCORE08C/TaskForce.exe`. `-batchmode -nographics -tfCore08C -tfFarmSeed 3103 -tfSaveFixture <새 GUID N 형식>`으로 UI를 통해 부분 탈출 전 체크포인트를 저장하고 기준 결과를 생성했다. 같은 인수에 `-tfCheckpointReplay`를 추가한 별도 프로세스에서 저장 목록→이어하기→부분 탈출로 진행했다. 두 프로세스 모두 종료 코드 0, 결과·통계·XP 동일 및 정산 1회. 격리 폴더를 사용했고 일반 프로필은 변경되지 않았다. 로그는 `Game/Logs/TFCORE08C-Windows-*`.
+- 수동 키·마우스 및 한영 화면 배치 검수, 실제 50분 연속 플레이는 미검증이다.

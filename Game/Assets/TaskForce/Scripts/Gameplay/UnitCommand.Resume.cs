@@ -10,15 +10,24 @@ namespace TaskForce.Rts
         private readonly List<string> skippedCheckpointOrders = new();
         internal IReadOnlyList<string> SkippedCheckpointOrders => skippedCheckpointOrders;
 
-        internal CheckpointStatus ResumeDiagnostic(MapMatchCheckpoint saved, TraitProfile profile)
+        internal bool RestoreAttempted => restoreAttempted;
+
+        internal CheckpointStatus ResumeDiagnostic(MapMatchCheckpoint saved, TraitProfile profile) =>
+            saved?.kind == MapMatchCheckpoint.DevelopmentKind &&
+            (!TraitProfile.RegularProfileAllowed && profile is { IsRegularProfile: false })
+                ? ResumeCheckpoint(saved, profile, isolated: true) : CheckpointStatus.Unavailable;
+
+        internal CheckpointStatus ResumePlayerCheckpoint(MapMatchCheckpoint saved, TraitProfile profile) =>
+            PlayerSaves != null && profile != null && saved?.CanResume == true &&
+            !PlayerSaves.IsClosed(saved.runId, profile)
+                ? ResumeCheckpoint(saved, profile, isolated: !profile.IsRegularProfile) : CheckpointStatus.Unavailable;
+
+        private CheckpointStatus ResumeCheckpoint(MapMatchCheckpoint saved, TraitProfile profile, bool isolated)
         {
-            if (!HasMapSettlement || encounterStarted || restoreAttempted ||
-                (!Application.isEditor && TraitProfile.RegularProfileAllowed) ||
-                profile is not { IsRegularProfile: false }) return CheckpointStatus.Unavailable;
+            if (!HasMapSettlement || encounterStarted || restoreAttempted) return CheckpointStatus.Unavailable;
             var status = saved?.Validate() ?? CheckpointStatus.Unavailable;
             if (status != CheckpointStatus.Ok) return status;
-            if (saved.diagnosticResumeVersion != 1 || !saved.includesSquad || !saved.includesWorld ||
-                !CheckpointNumber.Time(saved.farmElapsed))
+            if (!saved.HasResumeState)
                 return CheckpointStatus.Incompatible;
 
             float previousScale = Time.timeScale;
@@ -31,7 +40,7 @@ namespace TaskForce.Rts
                 staged.Begin(selection, settings.combat, settings.progression, settings.vision, settings.supplies,
                     settings.infection, FloorRules, coreMatch: true, map: mapPreview,
                     enableRoaming: settings.enableRoaming, enableEvacuation: settings.enableEvacuation,
-                    profile: profile, isolatedSettlement: true, restoring: saved);
+                    profile: profile, isolatedSettlement: isolated, restoring: saved);
                 if (saved.entities.installations.Length > 0 || saved.entities.radar.Length > 0)
                     staged.EnableDiagnosticPlacement();
 

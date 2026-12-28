@@ -559,7 +559,7 @@ namespace TaskForce.Rts
 
         private void Update()
         {
-            if (!CanReceiveMatchEffects) return;
+            if (!CanReceiveMatchEffects || Time.timeScale <= 0) return;
             if (encounter != null && encounter.WaveDemo?.Status.Phase != WavePhase.Cleared)
             {
                 if (Enemy) AdvanceSuppression(Time.timeAsDouble);
