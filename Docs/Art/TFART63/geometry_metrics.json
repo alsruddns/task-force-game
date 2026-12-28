@@ -1,0 +1,53 @@
+{
+    "standard": {
+        "renderers": 5,
+        "triangles": 4284,
+        "submeshes": 26,
+        "materials": 15
+    },
+    "reduced": {
+        "renderers": 5,
+        "triangles": 924,
+        "submeshes": 22,
+        "materials": 14
+    },
+    "modules": [
+        {
+            "name": "Lot",
+            "nearTris": 128,
+            "farTris": 68,
+            "nearSlots": 7,
+            "farSlots": 6
+        },
+        {
+            "name": "Shell",
+            "nearTris": 374,
+            "farTris": 62,
+            "nearSlots": 5,
+            "farSlots": 4
+        },
+        {
+            "name": "Roof",
+            "nearTris": 1096,
+            "farTris": 88,
+            "nearSlots": 3,
+            "farSlots": 3
+        },
+        {
+            "name": "Frontage",
+            "nearTris": 1702,
+            "farTris": 586,
+            "nearSlots": 8,
+            "farSlots": 8
+        },
+        {
+            "name": "Packing_Props",
+            "nearTris": 984,
+            "farTris": 120,
+            "nearSlots": 3,
+            "farSlots": 1
+        }
+    ],
+    "newMaterials": 7,
+    "newTextures": 1
+}
