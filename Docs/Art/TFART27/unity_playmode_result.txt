@@ -1,0 +1,4 @@
+PlayMode filter TaskForce.Art: 30/30, result Passed; exit 0. Initial fixture compared local axes and failed; corrected explicit world-height calculation, final pass.
+TFART27 Mutant_Hound bones=17 near=11096 far=5816 ambientMotion=0.1970
+TFART27 Hive_Mother bones=23 near=17232 far=10542 ambientMotion=0.6101
+TFART27_RUNTIME_PASS creature skins, material textures, ambient deformation, height-aware LOD and scale contrast

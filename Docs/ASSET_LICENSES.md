@@ -138,3 +138,6 @@ Original local independent cloth meshes, fitted decorative pouches, teal/ivory c
 
 ## TF-ART-26 original head/boot visual cosmetics (2026-12-28)
 Original local decorative cloth hood, rounded opaque eye inserts, cap textile panel/rim geometry and boot decorative lace/sole/seam overlays with original procedural colour/normal maps. Existing approved MPFB2 CC0 base face/body, ART25/22 garments, 53-bone native rig, CMU ordinary-motion retarget and attribution unchanged. No functional protective or weapon design, no external assets, no new paid service, no external publishing.
+
+## TF-ART-27 — Original creature visual pilots
+Mutant_Hound and Hive_Mother: original procedural mesh sculpture, 17/23-bone skeletons, original in-place ambient/walking animation, 5 original 512px color and normal texture pairs. All authored within Task Force; shared original helpers from ArtPipeline/TF-ART-16. No imported animal, third-party creature models, protected external reference assets, or external textures used. Existing ART26/ART16 and earlier license entries unchanged. Preview reuses pre-existing licensed scene only; no additional dependencies or gameplay implementation.

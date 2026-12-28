@@ -253,6 +253,52 @@ namespace TaskForce.Art.CompareBodies
         }
         [Serializable] class CreatureCaptureStat{public string name;public float height,width,ambientMaxVertexMotion;public int triangles,bones,renderers;}
         [Serializable] class CreatureCaptureReport{public string graphics;public CreatureCaptureStat[] actors;}
+        public static void CaptureCreatures27()
+        {
+            const string folder="../Docs/Art/TFART27";
+            ShaderUtil.allowAsyncCompilation=false;if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)throw new Exception("No graphics device");
+            var previous=QualitySettings.renderPipeline;
+            try
+            {
+                EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART27/TFART27_Preview.unity",OpenSceneMode.Single);
+                var camera=UnityEngine.Object.FindFirstObjectByType<Camera>();var light=UnityEngine.Object.FindFirstObjectByType<ArtLightingPreset>();light.Apply(false,false);
+                var actors=UnityEngine.Object.FindObjectsByType<VignetteActor>(FindObjectsSortMode.None);
+                foreach(var actor in actors){var clip=actor.GetComponent<Animator>().runtimeAnimatorController.animationClips.First(c=>c.name=="Idle"||c.name=="Ambient");clip.SampleAnimation(actor.gameObject,0);actor.GetComponent<DistanceMeshPreview>().Apply(false);}
+                var all=Proxies(actors.Select(a=>a.gameObject).ToArray());Bake(all);Render(camera,folder+"/ART27_RTS_Day.png",1920,1080);Destroy(all);
+                var pair=new[]{GameObject.Find("Ethan26"),GameObject.Find("Mutant_Hound"),GameObject.Find("Hive_Mother")};
+                var pivot=pair[0].transform.position+Vector3.back*3.2f-Vector3.right*3.5f;
+                // Isolate scale comparison from foreground occlusion after the true RTS image.
+                GameObject.Find("Map01_EnvironmentModules").SetActive(false);
+                var floor=GameObject.CreatePrimitive(PrimitiveType.Plane);floor.name="CaptureOnly_AsphaltFloor";floor.transform.position=pivot-Vector3.up*.01f;floor.transform.localScale=new Vector3(5,1,5);floor.GetComponent<MeshRenderer>().sharedMaterial=AssetDatabase.LoadAssetAtPath<Material>("Assets/TaskForce/Art/TFART12/Materials/Art12_Asphalt.mat");camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=new Color(.16f,.18f,.18f);
+                foreach(var a in actors)a.gameObject.SetActive(pair.Contains(a.gameObject));
+                var clips=pair.Select(go=>go.GetComponent<Animator>().runtimeAnimatorController.animationClips.First(c=>c.name=="Idle"||c.name=="Ambient")).ToArray();
+                for(int i=0;i<pair.Length;i++){var go=pair[i];go.transform.SetPositionAndRotation(pivot+Vector3.right*(i*4.3f),Quaternion.Euler(0,90,0));clips[i].SampleAnimation(go,0);go.transform.SetPositionAndRotation(pivot+Vector3.right*(i*4.3f),Quaternion.Euler(0,90,0));}
+                var props=Proxies(pair);Bake(props);
+                var center=pivot+Vector3.right*4.3f+Vector3.up*2.05f;
+                CameraPose(camera,center,new Vector3(0.7f,2,-10),5.15f);Render(camera,folder+"/Creature_Scale_Quarter.png",1920,1080);
+                CameraPose(camera,center,new Vector3(0.0f,1,-10),5.15f);Render(camera,folder+"/Creature_Scale_Side.png",1920,1080);
+                var report=new CreatureCaptureReport{graphics=SystemInfo.graphicsDeviceName,actors=pair.Select(go=>{
+                    var own=props.Where(p=>p.source.transform.IsChildOf(go.transform)).ToArray();var b=new Bounds(go.transform.position,Vector3.zero);foreach(var p in own)b.Encapsulate(p.visual.GetComponent<MeshRenderer>().bounds);
+                    return new CreatureCaptureStat{name=go.name,height=b.size.y,width=Mathf.Max(b.size.x,b.size.z),triangles=own.Sum(p=>p.mesh.triangles.Length/3),bones=own[0].source.bones.Length,renderers=own.Length};
+                }).ToArray()};
+                Destroy(props);
+                for(int i=1;i<pair.Length;i++)
+                {
+                    var go=pair[i];foreach(var other in pair)other.SetActive(other==go);
+                    go.transform.SetPositionAndRotation(pivot,Quaternion.Euler(0,90,0));clips[i].SampleAnimation(go,0);go.transform.SetPositionAndRotation(pivot,Quaternion.Euler(0,90,0));
+                    var own=Proxies(new[]{go});Bake(own);var height=report.actors[i].height;var c=pivot+Vector3.up*(height*.48f);
+                    CameraPose(camera,c,new Vector3(6,2.1f,-4.0f),Mathf.Max(height*.83f,1.6f));Render(camera,folder+$"/{go.name}_Detail_Quarter.png",1080,1080);
+                    CameraPose(camera,c,new Vector3(0,1.0f,-6.4f),Mathf.Max(height*.83f,1.6f));Render(camera,folder+$"/{go.name}_Detail_Side.png",1080,1080);
+                    var initial=own[0].mesh.vertices;
+                    var walk=go.GetComponent<Animator>().runtimeAnimatorController.animationClips.Single(c=>c.name=="Walk");walk.SampleAnimation(go,walk.length*.38f);go.transform.SetPositionAndRotation(pivot,Quaternion.Euler(0,90,0));Bake(own);
+                    report.actors[i].ambientMaxVertexMotion=initial.Zip(own[0].mesh.vertices,(a,b)=>(a-b).magnitude).Max();
+                    CameraPose(camera,c,new Vector3(6,2.1f,-4.0f),Mathf.Max(height*.83f,1.6f));Render(camera,folder+$"/{go.name}_Walk_Quarter.png",1080,1080);
+                    Destroy(own);
+                }
+                File.WriteAllText(folder+"/capture_metrics.json",JsonUtility.ToJson(report,true));light.RestorePipeline();Debug.Log("TFART27_RENDER_PASS "+JsonUtility.ToJson(report));
+            }
+            finally{QualitySettings.renderPipeline=previous;}
+        }
         public static void CaptureCreatures()
         {
             const string folder="../Docs/Art/TFART16";
