@@ -47,7 +47,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(passive.CriticalDamage, Is.EqualTo(2 * rank));
             }
             Assert.That(ClassSkills.RecoveryBonus(ClassSkills.Radio, 2), Is.Zero);
-            Assert.That(ClassSkills.RecoveryBonus(ClassSkills.Radio, 3), Is.EqualTo(.25));
+            Assert.That(ClassSkills.RecoveryBonus(ClassSkills.Radio, 3), Is.EqualTo(.5));
         }
     }
 }

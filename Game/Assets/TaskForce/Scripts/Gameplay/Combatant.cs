@@ -70,7 +70,7 @@ namespace TaskForce.Rts
                         (encounter.Weather?.Accuracy ?? 0),
                     GrowthInvestment.CriticalChanceAt(AttributeRank(GrowthAttribute.CriticalChance)) +
                         (PrimaryItem?.PartBonuses.Critical ?? 0) + training.Critical + aura.CriticalChance,
-                    GrowthInvestment.CriticalDamageAt(AttributeRank(GrowthAttribute.CriticalDamage)) + training.CriticalDamage + ProneCriticalBonus + aura.CriticalDamage);
+                    GrowthInvestment.CriticalDamageAt(AttributeRank(GrowthAttribute.CriticalDamage)) + training.CriticalDamage + aura.CriticalDamage);
             }
         }
 

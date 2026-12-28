@@ -85,7 +85,7 @@ namespace TaskForce.Rts.Tests
             var dead = Warp(3, Origin + Vector3.right * 10);
             dead.Damage(10000);
             Train(radio, 3);
-            Assert.That(caster.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(.75));
+            Assert.That(caster.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(1));
             radio.Progression.AwardExperience(250);
             Assert.That(radio.Progression.InvestSkill(GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
             var attack = caster.AttackProfile;

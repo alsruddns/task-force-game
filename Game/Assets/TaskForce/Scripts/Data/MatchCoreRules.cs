@@ -29,12 +29,12 @@ namespace TaskForce.Rts
         private static readonly Dictionary<string, RoleStats> Roles = new(StringComparer.Ordinal)
         {
             ["rifleman"] = new(300, 200, 3f),
-            ["medic"] = new(280, 300, 3f),
+            ["medic"] = new(280, 250, 3f),
             ["scout"] = new(260, 220, 3.2f),
             ["radio-operator"] = new(280, 280, 3f),
             ["machine-gunner"] = new(350, 180, 2.8f),
-            ["javelin"] = new(350, 180, 2.8f),
-            ["engineer"] = new(320, 220, 2.9f),
+            ["javelin"] = new(320, 250, 2.8f),
+            ["engineer"] = new(320, 250, 2.9f),
             ["riot-control"] = new(330, 200, 3.1f),
             ["sniper"] = new(250, 200, 2.9f)
         };

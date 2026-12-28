@@ -21,11 +21,10 @@ namespace TaskForce.Rts
         internal const string MachineGunner = "machine-gunner", Sniper = "sniper", Riot = "riot-control";
         internal const double SuppressionSeconds = 2;
         internal const float EliteStaminaBonus = 20, EliteMoveBonus = .1f, GuardShieldBonus = 20;
-        internal const float ProneCriticalDamageBonus = .5f;
+        internal const float VeteranReloadReduction = .3f;
 
         internal static float SuppressionFraction(string role, int rank) => role switch
         {
-            MachineGunner => .05f * rank,
             Riot when rank > 0 => .05f * (rank + 1),
             _ => 0
         };
@@ -48,17 +47,29 @@ namespace TaskForce.Rts
             new(id, slot, 1, SkillDelivery.Instant, SkillTargetKind.Self,
                 new[] { new SkillRankData(0, 0) }, null, passive: true, labelKey: label);
 
-        private static readonly SkillDefinition SuppressingFire = CombatPassive("machine-suppression", GrowthSkill.Q, "SkillSuppression");
-        internal static readonly SkillDefinition AmmoManagement = CombatPassive("machine-ammo-management", GrowthSkill.W, "SkillAmmoManagement");
+        private static readonly SkillDefinition MachineIncendiary = new("machine-incendiary", GrowthSkill.W, 1,
+            SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(0, 0) }, null,
+            labelKey: "SkillMachineIncendiary", implemented: false);
+
+        private static readonly SkillDefinition JavelinExplosiveTraining = new("javelin-explosive-training", GrowthSkill.Q, 1,
+            SkillDelivery.Instant, SkillTargetKind.Self, new[]
+            {
+                new SkillRankData(0, 0, attackBonus: .05f), new SkillRankData(0, 0, attackBonus: .10f),
+                new SkillRankData(0, 0, attackBonus: .15f), new SkillRankData(0, 0, attackBonus: .20f)
+            }, null, passive: true, labelKey: "SkillJavelinExplosiveTraining", implemented: false);
+
+        private static readonly SkillDefinition JavelinAreaRocket = new("javelin-area-rocket", GrowthSkill.E, 1,
+            SkillDelivery.Instant, SkillTargetKind.Point, new[] { new SkillRankData(40, 30, range: 600, areaRadius: 60) }, null,
+            labelKey: "SkillJavelinAreaRocket", implemented: false);
         private static readonly SkillDefinition RiotTraining = CombatPassive("riot-suppression", GrowthSkill.Q, "SkillRiotTraining");
 
         internal static readonly SkillDefinition Firepower = new("machine-firepower", GrowthSkill.E, 1,
             SkillDelivery.Instant, SkillTargetKind.Self, new[]
             {
-                new SkillRankData(30, 45, duration: 10, attackBonus: .1f),
-                new SkillRankData(30, 45, duration: 10, attackBonus: .2f),
-                new SkillRankData(30, 45, duration: 10, attackBonus: .3f),
-                new SkillRankData(30, 45, duration: 10, attackBonus: .4f)
+                new SkillRankData(40, 60, duration: 10, attackBonus: .1f),
+                new SkillRankData(40, 60, duration: 10, attackBonus: .2f),
+                new SkillRankData(40, 60, duration: 10, attackBonus: .3f),
+                new SkillRankData(40, 60, duration: 10, attackBonus: .4f)
             }, (actor, _, rank) => actor.ApplyFirepower(rank, UnityEngine.Time.timeAsDouble), labelKey: "SkillFirepower");
 
         internal static readonly SkillDefinition TrainingBinoculars = Binoculars(2);
@@ -66,7 +77,7 @@ namespace TaskForce.Rts
 
         private static SkillDefinition Binoculars(int trainingRank) =>
             new("training-binoculars", GrowthSkill.Training, trainingRank,
-                SkillDelivery.Instant, SkillTargetKind.Point, new[] { new SkillRankData(20, 20, range: 600, duration: 5, areaRadius: 200) },
+                SkillDelivery.Instant, SkillTargetKind.Point, new[] { new SkillRankData(20, 20, range: 600, duration: 5, areaRadius: 100) },
                 null, (actor, target, _) => actor.CanPlaceTrainingFlare(target.Point), labelKey: "SkillTrainingBinoculars",
                 tryCommit: (actor, target, rank) => actor.PlaceTrainingFlare(target.Point, rank));
 

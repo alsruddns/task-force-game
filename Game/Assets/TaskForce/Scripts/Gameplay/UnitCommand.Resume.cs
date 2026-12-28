@@ -79,8 +79,8 @@ namespace TaskForce.Rts
             }
             foreach (var row in saved.deferred)
             {
-                var skill = string.IsNullOrEmpty(row.skill) ? null : SkillCatalog.Find(row.skill);
-                if (skill != null && !Assigned(skill, saved.role))
+                var skill = SkillCatalog.Assigned(saved.role, row.skill);
+                if (row.kind == "skill" && skill == null)
                     throw new InvalidOperationException("Saved skill is not assigned to its caster.");
                 var ally = Encounter.Find(allies, row.targetUnit);
                 var structure = Encounter.Find(structures, row.targetWorld);
@@ -108,14 +108,6 @@ namespace TaskForce.Rts
                 var path = new UnityEngine.AI.NavMeshPath();
                 return navigation.TryPlan(destination, path) &&
                     navigation.TryApply(destination, path, fromQueue: true, closeContact: contact, restoring: true);
-            }
-
-            static bool Assigned(SkillDefinition skill, string role)
-            {
-                foreach (GrowthSkill slot in Enum.GetValues(typeof(GrowthSkill)))
-                    if (SkillCatalog.Resolve(role, slot, false) == skill || SkillCatalog.Resolve(role, slot, true) == skill)
-                        return true;
-                return false;
             }
         }
     }

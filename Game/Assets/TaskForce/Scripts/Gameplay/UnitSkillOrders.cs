@@ -88,7 +88,7 @@ namespace TaskForce.Rts
 
         internal (SkillResult Status, int Energy, int Charges, int Maximum, double Seconds) Read(SkillDefinition skill, double now)
         {
-            if (skill == null) return (SkillResult.Unsupported, 0, 0, 0, 0);
+            if (skill?.Implemented != true) return (SkillResult.Unsupported, 0, 0, 0, 0);
             if (!skill.TryRank(unit.Progression, out var data)) return (SkillResult.Locked, 0, 0, 0, 0);
             if (skill.Passive) return (SkillResult.None, 0, 0, 0, 0);
             var state = Recharge(skill, data, now);
@@ -146,7 +146,7 @@ namespace TaskForce.Rts
 
         internal SkillResult Submit(SkillDefinition skill, SkillTarget target, bool append, double now, Func<Vector3, float, bool> move)
         {
-            if (skill == null) return Fail(SkillResult.Unsupported);
+            if (skill?.Implemented != true) return Fail(SkillResult.Unsupported);
             if (skill.Passive) return skill.TryRank(unit.Progression, out _) ? SkillResult.None : Fail(SkillResult.Locked);
             if (!CanAct) return Fail(SkillResult.Blocked);
             if (!append)
@@ -163,14 +163,19 @@ namespace TaskForce.Rts
 
         internal void RestoreRecharges(IReadOnlyDictionary<string, SkillRecharge> saved)
         {
-            foreach (var pair in saved) recharges.Add(SkillCatalog.Find(pair.Key), pair.Value);
+            foreach (var pair in saved) recharges.Add(SkillCatalog.Assigned(actor.ClassRole, pair.Key), pair.Value);
         }
 
         internal bool RestoreRequest(PendingSquadAction saved, double now, Combatant ally, InstalledStructure structure,
             SupplyCrate crate, Func<Vector3, float, bool> move, Func<Combatant, bool> recover, Func<SkillResult> board,
             float boardRadius, Func<SupplyActionResult> take, Action<SupplyActionResult> report, bool resumedPath)
         {
-            var skill = string.IsNullOrEmpty(saved.skill) ? null : SkillCatalog.Find(saved.skill);
+            var skill = SkillCatalog.Assigned(actor.ClassRole, saved.skill);
+            if (saved.kind == "skill" && skill?.Implemented != true)
+            {
+                Fail(SkillResult.Unsupported);
+                return false;
+            }
             var request = new Request
             {
                 Skill = skill, Target = new SkillTarget(saved.point, ally, saved.yaw, structure),

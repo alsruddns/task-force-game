@@ -21,6 +21,10 @@ MonoBehaviour:
     definitionId: rifle-marksmanship
   - legacyId: radio-marksmanship
     definitionId: rifle-marksmanship
+  - legacyId: machine-suppression
+    definitionId: rifle-marksmanship
+  - legacyId: machine-ammo-management
+    definitionId: machine-incendiary
   roles:
   - id: rifleman
     bindings:
@@ -139,12 +143,12 @@ MonoBehaviour:
     bindings:
     - auxiliary: 0
       slot: 0
-      definitionId: machine-suppression
+      definitionId: rifle-marksmanship
       investment: 0
       requiredRank: 1
     - auxiliary: 0
       slot: 1
-      definitionId: machine-ammo-management
+      definitionId: machine-incendiary
       investment: 1
       requiredRank: 1
     - auxiliary: 0
@@ -159,13 +163,23 @@ MonoBehaviour:
       requiredRank: 1
   - id: javelin
     bindings:
+    - auxiliary: 0
+      slot: 0
+      definitionId: javelin-explosive-training
+      investment: 0
+      requiredRank: 1
+    - auxiliary: 0
+      slot: 2
+      definitionId: javelin-area-rocket
+      investment: 2
+      requiredRank: 1
     - auxiliary: 1
       slot: 0
       definitionId: self-aid
       investment: 4
       requiredRank: 1
     - auxiliary: 1
-      slot: 1
+      slot: 2
       definitionId: training-binoculars
       investment: 4
       requiredRank: 2
@@ -211,7 +225,7 @@ MonoBehaviour:
       investment: 4
       requiredRank: 1
     - auxiliary: 1
-      slot: 1
+      slot: 2
       definitionId: training-binoculars
       investment: 4
       requiredRank: 2

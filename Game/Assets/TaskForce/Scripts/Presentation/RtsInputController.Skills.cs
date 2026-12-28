@@ -27,7 +27,7 @@ namespace TaskForce.Rts
                 RequestMagazineAction(MagazineAction.Reload);
                 return;
             }
-            if (definition == null || definition.Target == SkillTargetKind.Self || selfCast || source == null ||
+            if (definition?.Implemented != true || definition.Target == SkillTargetKind.Self || selfCast || source == null ||
                 source.SkillOrders.Read(definition, Time.timeAsDouble).Status == SkillResult.Locked)
             {
                 SkillInputResult = command.UseSkill(source, definition, default, append || wasAppending);

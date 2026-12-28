@@ -13,7 +13,7 @@ namespace TaskForce.Rts
         private Button clearMalfunction;
         private Text traitStatus, combatStats, trainingTooltip;
         private RectTransform trainingTooltipPanel;
-        private bool trainingHovered, trainingFocused;
+        private GrowthSkill? tooltipHovered, tooltipFocused;
         private readonly Text[] skillSlots = new Text[4];
         private double nextSkillRefresh;
 
@@ -33,7 +33,7 @@ namespace TaskForce.Rts
                 PositionTop(skillSlots[i].rectTransform, 5, 3, 94, 36);
                 skillSlots[i].fontSize = 12;
                 skillSlots[i].horizontalOverflow = HorizontalWrapMode.Wrap;
-                if (slot == GrowthSkill.Q) AddTrainingTooltipEvents(button.gameObject);
+                if (slot is GrowthSkill.Q or GrowthSkill.E) AddSkillTooltipEvents(button.gameObject, slot);
                 button.onClick.AddListener(() =>
                 {
                     var keys = Keyboard.current;
@@ -67,13 +67,13 @@ namespace TaskForce.Rts
             skillCue.gameObject.SetActive(false);
         }
 
-        private void AddTrainingTooltipEvents(GameObject button)
+        private void AddSkillTooltipEvents(GameObject button, GrowthSkill slot)
         {
             var trigger = button.AddComponent<EventTrigger>();
-            Bind(EventTriggerType.PointerEnter, () => trainingHovered = true);
-            Bind(EventTriggerType.PointerExit, () => trainingHovered = false);
-            Bind(EventTriggerType.Select, () => trainingFocused = true);
-            Bind(EventTriggerType.Deselect, () => trainingFocused = false);
+            Bind(EventTriggerType.PointerEnter, () => tooltipHovered = slot);
+            Bind(EventTriggerType.PointerExit, () => { if (tooltipHovered == slot) tooltipHovered = null; });
+            Bind(EventTriggerType.Select, () => tooltipFocused = slot);
+            Bind(EventTriggerType.Deselect, () => { if (tooltipFocused == slot) tooltipFocused = null; });
 
             void Bind(EventTriggerType type, Action callback)
             {
@@ -88,13 +88,26 @@ namespace TaskForce.Rts
             var profile = actor.AttackProfile;
             combatStats.text = UiText.Get(actor.AtNight ? "CombatStatsNight" : "CombatStatsDay",
                 Math.Clamp(profile.Accuracy, 0, 1), Math.Clamp(profile.CriticalChance, 0, 1), profile.CriticalMultiplier);
-            var definition = command.AuxiliarySkills ? null : command.ActiveDefinition(GrowthSkill.Q);
-            bool show = definition?.IsMarksmanship == true && (trainingHovered || trainingFocused);
-            trainingTooltipPanel.gameObject.SetActive(show);
-            if (!show) return;
-            var bonus = actor.MarksmanshipBonuses;
-            trainingTooltip.text = UiText.Get("TrainingTooltip", UiText.Get(definition.LabelKey),
-                actor.MarksmanshipRank, bonus.Accuracy * 100, bonus.Critical * 100, bonus.CriticalDamage * 100);
+            var slot = tooltipHovered ?? tooltipFocused;
+            var definition = slot.HasValue ? command.ActiveDefinition(slot.Value) : null;
+            string details = null;
+            if (definition?.IsMarksmanship == true)
+            {
+                var bonus = actor.MarksmanshipBonuses;
+                details = UiText.Get("TrainingTooltip", UiText.Get(definition.LabelKey),
+                    actor.MarksmanshipRank, bonus.Accuracy * 100, bonus.Critical * 100, bonus.CriticalDamage * 100);
+            }
+            else if (definition != null && definition.TryRank(actor.InstallationOwner.Progression, out var rank))
+            {
+                string label = UiText.Get(definition.LabelKey);
+                if (definition.Id == ClassSkills.TrainingBinoculars.Id)
+                    details = UiText.Get("SkillBinocularsTooltip", label, rank.Range, rank.AreaRadius,
+                        rank.Duration, rank.Energy, rank.Cooldown);
+                else if (definition == ClassSkills.Firepower || definition.Id is "rifle-stimulant" or "medic-stimulant")
+                    details = UiText.Get("SkillTimedBuffTooltip", label, rank.Duration, rank.Energy, rank.Cooldown);
+            }
+            trainingTooltipPanel.gameObject.SetActive(details != null);
+            if (details != null) trainingTooltip.text = details;
         }
 
         private void RefreshTraitStatus(TraitRun run, double now)
@@ -162,6 +175,8 @@ namespace TaskForce.Rts
                 status += " · " + UiText.Get("LeaderAuraStatus", UiText.Role(leaderAura.Role, leaderAura.Role));
             else if (unit.IsLeader && LeaderAura.ForRole(actor.ClassRole).Role != null)
                 status += " · " + UiText.Get("LeaderAuraProvides");
+            if (actor.ReloadReduction > 0)
+                status += " · " + UiText.Get("SkillVeteran", Math.Round(actor.ReloadReduction * 100));
             if (networkSeconds > 0) status += " · " + UiText.Get("SkillNetworkRemaining", Math.Ceiling(networkSeconds));
             double firepowerSeconds = actor.FirepowerSeconds(now);
             if (firepowerSeconds > 0) status += " · " + UiText.Get("SkillFirepowerRemaining", Math.Ceiling(firepowerSeconds));
@@ -184,11 +199,10 @@ namespace TaskForce.Rts
                     continue;
                 }
                 string label = UiText.Get(definition.LabelKey);
-                if (entry.Status == SkillResult.Locked || definition.Passive)
+                if (!definition.Implemented || entry.Status == SkillResult.Locked || definition.Passive)
                 {
-                    string state = UiText.Get(entry.Status == SkillResult.Locked ? "SkillLocked" : "SkillPassive");
-                    if (definition == ClassSkills.AmmoManagement && entry.Status != SkillResult.Locked)
-                        state = UiText.Get("SkillReloadReduction", Math.Round(actor.ReloadReduction * 100));
+                    string state = UiText.Get(!definition.Implemented ? "SkillUnsupported" :
+                        entry.Status == SkillResult.Locked ? "SkillLocked" : "SkillPassive");
                     skillSlots[i].text = $"{key} {label}\n{state}";
                 }
                 else if (definition == ClassSkills.ReconStealth)

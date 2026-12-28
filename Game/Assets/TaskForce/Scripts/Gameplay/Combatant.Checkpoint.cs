@@ -11,6 +11,7 @@ namespace TaskForce.Rts
             var member = squadMember.DeploymentMember;
             var state = new SquadMemberCheckpoint
             {
+                balanceRevision = SquadMemberCheckpoint.CurrentBalanceRevision,
                 memberId = member?.Id ?? fallbackId, unitId = squadMember.UnitId,
                 role = ClassRole, name = squadMember.name, label = member?.RoleLabel ?? squadMember.name,
                 rank = member?.BaseRank ?? Rank.Unspecified, leader = squadMember.IsLeader,

@@ -7,12 +7,12 @@ namespace TaskForce.Rts.Tests
     public sealed class MatchCoreTests
     {
         [TestCase("rifleman", 300, 200, 30)]
-        [TestCase("medic", 280, 300, 30)]
+        [TestCase("medic", 280, 250, 30)]
         [TestCase("scout", 260, 220, 32)]
         [TestCase("radio-operator", 280, 280, 30)]
         [TestCase("machine-gunner", 350, 180, 28)]
-        [TestCase("javelin", 350, 180, 28)]
-        [TestCase("engineer", 320, 220, 29)]
+        [TestCase("javelin", 320, 250, 28)]
+        [TestCase("engineer", 320, 250, 29)]
         [TestCase("riot-control", 330, 200, 31)]
         [TestCase("sniper", 250, 200, 29)]
         public void RoleMatchesGdd(string id, int hp, int mp, float speed)
@@ -23,13 +23,14 @@ namespace TaskForce.Rts.Tests
             Assert.That(stats.WalkSpeed, Is.EqualTo(speed).Within(.001f));
         }
 
-        [TestCase(1, .05f, .10f)]
-        [TestCase(2, .10f, .15f)]
-        [TestCase(3, .15f, .20f)]
-        [TestCase(4, .20f, .25f)]
-        public void SuppressionStrengthAndFirepowerFollowSkillRank(int rank, float machine, float riot)
+        [TestCase(1, .10f)]
+        [TestCase(2, .15f)]
+        [TestCase(3, .20f)]
+        [TestCase(4, .25f)]
+        public void RiotSuppressionAndMachineFirepowerFollowSkillRank(int rank, float riot)
         {
-            Assert.That(ClassSkills.SuppressionFraction(ClassSkills.MachineGunner, rank), Is.EqualTo(machine).Within(.0001));
+            Assert.That(ClassSkills.SuppressionFraction(ClassSkills.MachineGunner, rank), Is.Zero);
+            Assert.That(ClassSkills.Marksmanship(ClassSkills.MachineGunner, rank), Is.EqualTo(ClassSkills.Marksmanship(ClassSkills.Rifleman, rank)));
             Assert.That(ClassSkills.SuppressionFraction(ClassSkills.Riot, rank), Is.EqualTo(riot).Within(.0001));
             Assert.That(ClassSkills.SuppressionFraction(ClassSkills.Rifleman, rank), Is.Zero);
             var build = MatchCoreRules.NewProgression();
@@ -37,8 +38,8 @@ namespace TaskForce.Rts.Tests
             for (int i = 0; i < rank; i++) Assert.That(build.InvestSkill(GrowthSkill.E, i), Is.EqualTo(InvestmentResult.Applied));
             Assert.That(ClassSkills.Firepower.TryRank(build, out var firepower), Is.True);
             Assert.That(firepower.AttackBonus, Is.EqualTo(.1f * rank).Within(.0001));
-            Assert.That(firepower.Energy, Is.EqualTo(30));
-            Assert.That(firepower.Cooldown, Is.EqualTo(45));
+            Assert.That(firepower.Energy, Is.EqualTo(40));
+            Assert.That(firepower.Cooldown, Is.EqualTo(60));
             Assert.That(firepower.Duration, Is.EqualTo(10));
         }
 

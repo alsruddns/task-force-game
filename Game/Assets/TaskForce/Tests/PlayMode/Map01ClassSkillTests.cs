@@ -100,7 +100,7 @@ namespace TaskForce.Rts.Tests
             Press("Skill E");
             Assert.That(actor.WalkSpeed, Is.EqualTo(speed + .5).Within(.001));
             Assert.That(actor.AttackInterval, Is.EqualTo(interval - .05).Within(.001));
-            Assert.That(actor.Energy, Is.EqualTo(mp - 30));
+            Assert.That(actor.Energy, Is.EqualTo(mp - 80));
             Assert.That(ClassSkills.Resolve(ClassSkills.Medic, GrowthSkill.E).TryRank(unit.Progression, out var repeated), Is.True);
             Assert.That(actor.ApplyStimulant(repeated, started + 1), Is.True);
             Assert.That(actor.WalkSpeed, Is.EqualTo(speed + .5).Within(.001));
@@ -134,6 +134,10 @@ namespace TaskForce.Rts.Tests
             selection.SelectSingle(unit, false);
             yield return new WaitForSeconds(.15f);
             var encounter = command.ActiveEncounter;
+            var weather = encounter.Weather.Snapshot;
+            weather.hasPlans = false;
+            weather.options.fixedKind = WeatherKind.Fog;
+            Assert.That(encounter.RestoreWeather(weather), Is.True);
             var near = new SupplyCrate(unit.transform.position + Vector3.right * 240,
                 new TreatmentDefinition { id = "radar-fixture", healthRestored = 20 }, 9);
             var far = new SupplyCrate(unit.transform.position + Vector3.right * 251,

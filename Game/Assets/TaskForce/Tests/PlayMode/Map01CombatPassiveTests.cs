@@ -48,7 +48,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(machine.Strike(foe, 1, 0, 1, 1, 1).Hit, Is.False);
             Assert.That(agent.speed, Is.EqualTo(original));
             Assert.That(machine.Strike(foe, 0, 0, 1, 1, 1).Hit, Is.True);
-            Assert.That(agent.speed, Is.EqualTo(original * .95f).Within(.001));
+            Assert.That(agent.speed, Is.EqualTo(original).Within(.001));
             riot.Strike(foe, 0, 0, 1, 1, 1);
             machine.Strike(foe, 0, 0, 1, 1, 1);
             Assert.That(agent.speed, Is.EqualTo(original * .90f).Within(.001));
@@ -90,13 +90,13 @@ namespace TaskForce.Rts.Tests
             Assert.That(riot.MaximumShield, Is.EqualTo(shield + 20));
             Assert.That(riot.Shield, Is.EqualTo(shield).Within(.01));
             Assert.That(machine.ToggleProne(), Is.True);
-            Assert.That(machine.AttackProfile.CriticalMultiplier, Is.EqualTo(critical + .5));
+            Assert.That(machine.AttackProfile.CriticalMultiplier, Is.EqualTo(critical));
             Assert.That(machine.ToggleProne(), Is.True);
             Assert.That(machine.AttackProfile.CriticalMultiplier, Is.EqualTo(critical));
 
             Invest(0, GrowthSkill.E, 4);
             Invest(0, GrowthSkill.W, 4);
-            Assert.That(machine.ReloadDuration(2), Is.EqualTo(1.2).Within(.001));
+            Assert.That(machine.ReloadDuration(2), Is.EqualTo(1.4).Within(.001));
             double attack = machine.AttackProfile.Minimum;
             selection.SelectSingle(member, false);
             yield return new WaitForSeconds(.15f);
@@ -105,8 +105,8 @@ namespace TaskForce.Rts.Tests
             double now = Time.timeAsDouble;
             Assert.That(member.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
             Assert.That(machine.AttackProfile.Minimum, Is.EqualTo(attack * 1.4).Within(.001));
-            Assert.That(machine.Energy, Is.EqualTo(energy - 30));
-            Assert.That(member.SkillOrders.Read(ClassSkills.Firepower, now).Seconds, Is.EqualTo(45).Within(.01));
+            Assert.That(machine.Energy, Is.EqualTo(energy - 40));
+            Assert.That(member.SkillOrders.Read(ClassSkills.Firepower, now).Seconds, Is.EqualTo(60).Within(.01));
             Assert.That(machine.FirepowerSeconds(now + 10), Is.Zero);
 
             float scale = Time.timeScale;
@@ -151,22 +151,22 @@ namespace TaskForce.Rts.Tests
             var flares = encounter.FlareVision;
             double mp = actor.Energy;
             Press("Toggle Skills");
-            Assert.That(command.ActiveDefinition(GrowthSkill.W), Is.SameAs(ClassSkills.TrainingBinoculars));
-            Press("Skill W");
+            Assert.That(command.ActiveDefinition(GrowthSkill.E), Is.SameAs(ClassSkills.TrainingBinoculars));
+            Press("Skill E");
             Assert.That(input.SubmitAimedSkill(new SkillTarget(Origin + Vector3.forward * 601)), Is.EqualTo(SkillResult.Moving));
             command.Issue(Order.Stop);
             Assert.That(actor.Energy, Is.EqualTo(mp));
             Assert.That(flares.Areas, Is.Empty);
 
             var point = Origin + Vector3.forward * 600;
-            Press("Skill W");
+            Press("Skill E");
             Assert.That(input.SubmitAimedSkill(new SkillTarget(point)), Is.EqualTo(SkillResult.Applied));
             double now = Time.timeAsDouble;
             Assert.That(actor.Energy, Is.EqualTo(mp - 20));
             Assert.That(sniper.SkillOrders.Read(ClassSkills.TrainingBinoculars, now).Seconds, Is.EqualTo(20).Within(.01));
             Assert.That(flares.Areas.Count, Is.EqualTo(1));
-            Assert.That(flares.Covers(point + Vector3.right * 200, now), Is.True);
-            Assert.That(flares.Covers(point + Vector3.right * 201, now), Is.False);
+            Assert.That(flares.Covers(point + Vector3.right * 100, now), Is.True);
+            Assert.That(flares.Covers(point + Vector3.right * 101, now), Is.False);
             Assert.That(flares.Covers(point, now + 5), Is.False);
         }
 

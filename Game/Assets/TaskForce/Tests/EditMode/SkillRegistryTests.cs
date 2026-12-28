@@ -16,11 +16,11 @@ namespace TaskForce.Rts.Tests
         [TestCase("medic", "medic-first-aid,medic-infection-aid,medic-stimulant,medic-resurrection", "self-aid,group-first-aid,-,-")]
         [TestCase("scout", "rifle-marksmanship,recon-radar,scout-item-radar,recon-leap", "self-aid,recon-stealth,training-binoculars,-")]
         [TestCase("radio-operator", "rifle-marksmanship,radio-network,-,-", "self-aid,training-flare,-,-")]
-        [TestCase("machine-gunner", "machine-suppression,machine-ammo-management,machine-firepower,-", "self-aid,-,-,-")]
-        [TestCase("javelin", "-,-,-,-", "self-aid,training-binoculars,-,-")]
+        [TestCase("machine-gunner", "rifle-marksmanship,machine-incendiary,machine-firepower,-", "self-aid,-,-,-")]
+        [TestCase("javelin", "javelin-explosive-training,-,javelin-area-rocket,-", "self-aid,-,training-binoculars,-")]
         [TestCase("engineer", "engineer-barricade,-,-,-", "self-aid,engineer-repair,-,-")]
         [TestCase("riot-control", "riot-suppression,-,-,-", "self-aid,-,-,-")]
-        [TestCase("sniper", "sniper-marksmanship,-,-,-", "self-aid,training-binoculars,-,-")]
+        [TestCase("sniper", "sniper-marksmanship,-,-,-", "self-aid,-,training-binoculars,-")]
         public void AuthoredRegistryPreservesEveryMappedAndEmptySlot(string role, string main, string auxiliary)
         {
             string[] Resolve(bool aux) => Enumerable.Range(0, 4)

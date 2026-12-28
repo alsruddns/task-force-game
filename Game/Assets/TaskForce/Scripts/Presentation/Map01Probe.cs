@@ -27,7 +27,8 @@ namespace TaskForce.Rts
         private static bool RevivalSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04C") >= 0;
         private static bool MovementPickupSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04D") >= 0;
         private static bool SupportSkillsSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04E") >= 0;
-        private static bool CombatPassivesSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04F") >= 0;
+        private static bool ClassBalanceSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore09A") >= 0;
+        private static bool CombatPassivesSmokeRequested => ClassBalanceSmokeRequested || Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04F") >= 0;
         private static bool ReconSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04G") >= 0;
         private static bool InstallationSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04H") >= 0;
         private static bool MagazineSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04I") >= 0;
@@ -943,7 +944,8 @@ namespace TaskForce.Rts
             var target = command.ActiveEncounter.SpawnResolved(point + Vector3.right * 20, 10000);
             target.SetOrder(Order.Stop);
             unit.Progression.AwardExperience(100000);
-            bool rank = unit.Progression.InvestSkill(GrowthSkill.W, 0) == InvestmentResult.Applied;
+            bool rank = unit.Progression.InvestSkill(GrowthSkill.Training, 0) == InvestmentResult.Applied &&
+                unit.Progression.InvestSkill(GrowthSkill.Training, 1) == InvestmentResult.Applied;
             yield return new WaitForSeconds(.15f);
             var hud = GameObject.Find("Magazine Status")?.GetComponent<Text>();
             bool initial = actor.LoadedRounds == 100 && actor.SpareMagazines == 8 && hud != null && hud.text.Contains("100/100");
@@ -965,7 +967,7 @@ namespace TaskForce.Rts
             yield return new WaitForSeconds(2.15f);
             bool repaired = !actor.HasGameMalfunction && actor.SpareMagazines == 7;
 
-            bool ok = standing && rank && initial && shot && request && Math.Abs(reloadSeconds - 2.7) < .001 &&
+            bool ok = standing && rank && initial && shot && request && Math.Abs(reloadSeconds - 2.1) < .001 &&
                 cancelled && restarted && reloaded && jammed && repairStarted && Math.Abs(repairSeconds - 2) < .001 && repaired;
             Debug.Log($"TFCORE04I: initialHUD={initial}; shot={shot}; reload={reloadSeconds:F2}; cancelled={cancelled}; reloaded={reloaded}; jammed={jammed}; repair={repairSeconds:F2}; repaired={repaired}; reserve={actor.SpareMagazines}; pass={ok}.");
             Application.Quit(ok ? 0 : 2);
@@ -1148,16 +1150,21 @@ namespace TaskForce.Rts
             double firepowerCd = machine.SkillOrders.Read(ClassSkills.Firepower, now).Seconds;
 
             selection.SelectSingle(sniper, false);
-            var point = origin + Vector3.forward * 600;
-            bool reveal = Press("Toggle Skills") && Press("Skill W") &&
-                input.SubmitAimedSkill(new SkillTarget(point)) == SkillResult.Applied &&
-                encounter.FlareVision.Covers(point + Vector3.right * 200, now) &&
-                !encounter.FlareVision.Covers(point, now + 5);
+            var point = sniper.transform.position + Vector3.forward * 590;
+            bool aimed = Press("Toggle Skills") && Press("Skill E") && input.AimingSkill;
+            var binocularResult = aimed ? input.SubmitAimedSkill(new SkillTarget(point)) : SkillResult.Unsupported;
+            double revealedAt = Time.timeAsDouble;
+            var area = encounter.FlareVision.Areas.LastOrDefault();
+            bool reveal = binocularResult == SkillResult.Applied &&
+                encounter.FlareVision.Covers(point + Vector3.right * 99, revealedAt) &&
+                !encounter.FlareVision.Covers(point + Vector3.right * 101, revealedAt) &&
+                !encounter.FlareVision.Covers(point, revealedAt + 5);
+            if (!reveal) Debug.Log($"Binocular probe: aimed={aimed}; result={binocularResult}; areas={encounter.FlareVision.Areas.Count}; area={area}");
             bool stats = Math.Abs(gunner.WalkSpeed - speed - 1) < .001f &&
                 machine.Navigation.StaminaCapacity == stamina + 20 && guard.MaximumShield == shield + 20;
             bool ok = placed && trained && miss && Math.Abs(slow - .1) < .001 && cast &&
-                Math.Abs(boost - 1.1) < .001 && firepowerCost == 30 && Math.Abs(firepowerCd - 45) < .01 && reveal && stats;
-            Debug.Log($"TFCORE04F: placed={placed}; trained={trained}; miss={miss}; slow={slow:P0}; firepower={cast}; multiplier={boost:F2}; MP={firepowerCost:F0}; cooldown={firepowerCd:F2}; reveal={reveal}; trainingStats={stats}; pass={ok}.");
+                Math.Abs(boost - 1.1) < .001 && firepowerCost == 40 && Math.Abs(firepowerCd - 60) < .01 && reveal && stats;
+            Debug.Log($"TFCORE{(ClassBalanceSmokeRequested ? "09A" : "04F")}: placed={placed}; trained={trained}; miss={miss}; slow={slow:P0}; firepower={cast}; multiplier={boost:F2}; MP={firepowerCost:F0}; cooldown={firepowerCd:F2}; reveal={reveal}; trainingStats={stats}; pass={ok}.");
             Application.Quit(ok ? 0 : 2);
         }
 

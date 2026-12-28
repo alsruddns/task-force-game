@@ -36,7 +36,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(actor.Maximum, Is.EqualTo(300));
             Assert.That(actor.MaximumEnergy, Is.EqualTo(200));
             Assert.That(medicActor.Maximum, Is.EqualTo(280));
-            Assert.That(medicActor.MaximumEnergy, Is.EqualTo(300));
+            Assert.That(medicActor.MaximumEnergy, Is.EqualTo(250));
             Assert.That(medic.Navigation.Agent.speed, Is.EqualTo(30));
             actor.Damage(2);
             Assert.That(actor.TrySpendEnergy(2), Is.True);

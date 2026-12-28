@@ -679,3 +679,18 @@ GDD v0.86 §10.4와 AGENTS v29. 일반 Map01 50분 생존에서 일시정지 메
 - Play Mode `Map01PlayerSaveTests|Map01ResumeTests|Map01MovementPickupTests` 13/13. ESC 처리 경로가 진행 중 설치를 취소하지 않는지, 수동 저장→편성→이어하기, 실제 웨이브·복구 자동 저장과 다른 런의 보호를 확인했다. 물자 표식 회귀 테스트에는 안개를 명시해 랜덤 시야 보정이 기대값에 섞이지 않게 했다.
 - Windows x64 `Game/Builds/TFCORE08C/TaskForce.exe`. `-batchmode -nographics -tfCore08C -tfFarmSeed 3103 -tfSaveFixture <새 GUID N 형식>`으로 UI를 통해 부분 탈출 전 체크포인트를 저장하고 기준 결과를 생성했다. 같은 인수에 `-tfCheckpointReplay`를 추가한 별도 프로세스에서 저장 목록→이어하기→부분 탈출로 진행했다. 두 프로세스 모두 종료 코드 0, 결과·통계·XP 동일 및 정산 1회. 격리 폴더를 사용했고 일반 프로필은 변경되지 않았다. 로그는 `Game/Logs/TFCORE08C-Windows-*`.
 - 수동 키·마우스 및 한영 화면 배치 검수, 실제 50분 연속 플레이는 미검증이다.
+
+## TF-CORE-09A 병과 기본 능력치와 공용 슬롯 정합화
+
+GDD v0.86 및 AGENTS v29. 의무장교 HP280/MP250, 공병 및 재블린 HP320/MP250을 적용했다. 통신 숙련의 MP 자연회복 보너스는 +0.5/s다. 소총수 E의 단계별 MP는 80/90/100/110이며 의무장교 E는 기존 30 MP다.
+
+정찰병·스나이퍼·재블린의 쌍안경은 B→E에서 공용 정의를 사용한다. 지정 거리600m, 시야반경100m, 5초, MP20/CD20. 정찰병 군사훈련 3단계와 스나이퍼·재블린 2단계 해금을 유지한다. 정찰병 B→W는 은신이며 스나이퍼·재블린 B→W는 비어 있다. 군사훈련 단계나 쿨타임은 대원별로 독립적이다.
+
+기관총병 Q는 공용 사격술이고 기존 Q 둔화와 W 탄약관리 효과를 제거했다. E MP40/CD60과 기존 10초 버프를 적용했다. 군사훈련 2단계 베테랑의 재장전 시간은 −30%이며 이전 포복 치명타 피해 보정은 제거했다. 베테랑의 기초 탄약 +50은 의미 확정 후 적용한다. 기관총병 W 소이탄, 재블린 Q 폭발물 훈련 및 E 광역 로켓은 슬롯과 미구현 상태만 제공한다. 기존 실행 레지스트리에는 재블린 Q/E 정의가 없어 이 작업에서 새 안정 ID를 부여했다. 광역 로켓의 MP40/CD30을 정의에 기록하고 실제 피해·발동은 연결하지 않았다.
+
+08C 저장본은 저장 당시 능력치 기준으로 검증한다. 이어하기 시 현재 HP/MP를 보존하며 새 최대치가 낮으면 그 상한까지 조정한다. 성장 투자·프리셋 슬롯 인덱스와 기존 ID를 유지하고 기관총병의 구 정의 ID는 별칭으로 읽는다. 동일 스킬 ID는 해당 병과의 해금 단계가 반영된 정의로 연결해 복원 시 다른 대원의 쿨타임이 생성되거나 초기화되지 않도록 했다. 다른 병과 기술 및 미확정 효과는 이후 분할 단계 대상이다.
+
+- Edit Mode `SkillRegistryTests|ClassSkillDataTests|SupportSkillDataTests|MatchCoreTests|GrowthPresetTests` 49/49. 슬롯·해금·수치·한영 툴팁 및 프리셋 호환을 확인했다.
+- Play Mode `Map01ClassBalanceRefreshTests|Map01CombatBalanceTests|Map01CoreTests|Map01CombatPassiveTests|Map01SupportSkillTests|Map01ClassSkillTests|Map01MagazineTests|Map01PlayerSaveTests` 20/20. Map01 실제 편성 및 시작 능력치, B→E 사용, 반경 경계, 베테랑 재장전, 미구현 기술 차단, 08C 형식 이어하기 및 대원별 쿨타임을 검증했다. 레이더 회귀는 시험용 날씨를 고정해 아이템 감지와 일반 시야를 구분했다.
+- Windows x64 `Game/Builds/TFCORE09A/TaskForce.exe`. `-batchmode -nographics -tfCore09A -tfFarmSeed 3103`으로 편성 후 기관총병 E와 스나이퍼 B→E를 실행했다. 기관총병 E는 MP40/CD60, 실험 1단계 배율 1.10, 진압병 둔화 10%를 확인했다. 쌍안경은 실제 시전자 위치에서 590m 지점을 지정하고 공개 반경 안팎과 5초 종료를 확인했다. 종료 코드 0. 로그 `Game/Logs/TFCORE09A-Windows-verified.log`.
+- 수동 키·마우스 조작과 한영 툴팁의 실제 화면 배치를 검수하지 못했다. 기존 사용자 프로필·빌드·그래픽 워크트리는 사용하지 않았다.

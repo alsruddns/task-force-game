@@ -91,6 +91,17 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [TestCase(false, "Reveal radius 100m")]
+        [TestCase(true, "공개 반경 100m")]
+        public void BinocularTooltipUsesTheAuthoredValues(bool korean, string radiusText)
+        {
+            var skill = SkillCatalog.Resolve(ClassSkills.Sniper, GrowthSkill.E, true);
+            Assert.That(skill.TryGetRank(2, out var rank), Is.True);
+            string tooltip = UiText.Format("SkillBinocularsTooltip", korean, "Binoculars",
+                rank.Range, rank.AreaRadius, rank.Duration, rank.Energy, rank.Cooldown);
+            Assert.That(tooltip, Does.Contain(radiusText).And.Contain("600m").And.Contain("20"));
+        }
+
         [Test]
         public void RankDataKeepsTreatmentAndStimulantSeparate()
         {
@@ -107,6 +118,8 @@ namespace TaskForce.Rts.Tests
                 Assert.That((firstAid.Healing, firstAid.Energy, firstAid.Cooldown), Is.EqualTo((60 + 30 * rank, 30 + 5 * rank, 20d)));
                 Assert.That((infectionAid.Healing, infectionAid.Energy, infectionAid.Cooldown), Is.EqualTo((10 + 10 * rank, 25 + 5 * rank, 25d)));
                 Assert.That((stimulant.Duration, stimulant.Energy, stimulant.Cooldown), Is.EqualTo((7d, 30, 45d)));
+                Assert.That(ClassSkills.Resolve(ClassSkills.Rifleman, GrowthSkill.E).TryRank(progress, out var rifle), Is.True);
+                Assert.That((rifle.Duration, rifle.Energy, rifle.Cooldown), Is.EqualTo((7d, 80 + 10 * rank, 45d)));
                 Assert.That(stimulant.MovementBonus, Is.EqualTo(.05 * (rank + 1)).Within(.0001));
                 Assert.That(stimulant.IntervalReduction, Is.EqualTo(new[] { .05, .075, .1, .15 }[rank]).Within(.0001));
             }

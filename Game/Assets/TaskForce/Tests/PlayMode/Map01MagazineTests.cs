@@ -87,19 +87,19 @@ namespace TaskForce.Rts.Tests
         public void LastRoundStartsAutomaticReloadUsingInvestedRankAndSpendsOnlyAtCompletion()
         {
             unit.Progression.AwardExperience(100000);
-            for (int i = 0; i < 4; i++)
-                Assert.That(unit.Progression.InvestSkill(GrowthSkill.W, i), Is.EqualTo(InvestmentResult.Applied));
+            for (int i = 0; i < 2; i++)
+                Assert.That(unit.Progression.InvestSkill(GrowthSkill.Training, i), Is.EqualTo(InvestmentResult.Applied));
             Assert.That(actor.LoadedRounds, Is.EqualTo(100));
             while (primary.LoadedRounds > 1) primary.SpendRound();
             double now = Time.timeAsDouble;
             Assert.That(actor.Strike(target, 0, 0, 1, 1, 1).Hit, Is.True);
             Assert.That(actor.LoadedRounds, Is.Zero);
             Assert.That(actor.CurrentMagazineAction, Is.EqualTo(MagazineAction.Reload));
-            Assert.That(actor.MagazineActionSeconds(now), Is.EqualTo(1.8).Within(.001));
-            actor.AdvanceMagazineAction(now + 1.79);
+            Assert.That(actor.MagazineActionSeconds(now), Is.EqualTo(2.1).Within(.001));
+            actor.AdvanceMagazineAction(now + 2.09);
             Assert.That(actor.SpareMagazines, Is.EqualTo(8));
             Assert.That(actor.LoadedRounds, Is.Zero);
-            actor.AdvanceMagazineAction(now + 1.81);
+            actor.AdvanceMagazineAction(now + 2.11);
             Assert.That(actor.LoadedRounds, Is.EqualTo(100));
             Assert.That(actor.SpareMagazines, Is.EqualTo(7));
 

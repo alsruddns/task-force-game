@@ -53,23 +53,23 @@ namespace TaskForce.Rts
                     return false;
 
                 var recharges = new Dictionary<string, SkillRecharge>(StringComparer.Ordinal);
-                var roleSkills = new HashSet<string>(StringComparer.Ordinal);
-                foreach (GrowthSkill slot in Enum.GetValues(typeof(GrowthSkill)))
-                {
-                    var ability = SkillCatalog.Resolve(row.role, slot, false);
-                    var training = SkillCatalog.Resolve(row.role, slot, true);
-                    if (ability != null) roleSkills.Add(ability.Id);
-                    if (training != null) roleSkills.Add(training.Id);
-                }
                 foreach (var charge in row.skills)
                 {
-                    var skill = string.IsNullOrEmpty(charge?.id) ? null : SkillCatalog.Find(charge.id);
-                    if (skill == null || !roleSkills.Contains(skill.Id) || skill.Passive || !skill.TryRank(progress, out var rank)) return false;
+                    var skill = SkillCatalog.Assigned(row.role, charge?.id);
+                    if (skill?.Implemented != true || skill.Passive || !skill.TryRank(progress, out var rank)) return false;
                     var recharge = SkillRecharge.FromCheckpoint(charge, now);
                     int max = traitRun.Equipped(CommonTrait.HealingCharges) && skill.IsHealing ? Math.Max(rank.Charges, 2) : rank.Charges;
                     if (recharge == null || recharge.Maximum > max || !recharges.TryAdd(skill.Id, recharge)) return false;
                 }
                 var stats = MatchCoreRules.ForRole(row.role);
+                // Validate 08C saves against the original baseline before applying the current caps.
+                var previous = row.balanceRevision == 0 ? row.role switch
+                {
+                    ClassSkills.Medic => (Health: 0, Energy: 50),
+                    ClassSkills.Engineer => (Health: 0, Energy: -30),
+                    "javelin" => (Health: 30, Energy: -70),
+                    _ => (Health: 0, Energy: 0)
+                } : default;
                 float healthBuff = row.effects.FirstOrDefault(effect => effect.id == "item:HealthUp").magnitude;
                 long hp = (long)stats.Health + progress.AttributeRank(GrowthAttribute.Health) * GrowthInvestment.VitalPerRank +
                     row.externalHealth + (int)(healthBuff + inventory.Passive(ItemEffect.VitalModule));
@@ -77,7 +77,8 @@ namespace TaskForce.Rts
                     row.externalEnergy + (int)inventory.Passive(ItemEffect.VitalModule);
                 double shield = (inventory.At(UnitInventory.ArmorSlot)?.Definition.Armor.Shield ?? 0) +
                     (row.role == ClassSkills.Riot && progress.SkillRank(GrowthSkill.Training) >= 2 ? ClassSkills.GuardShieldBonus : 0);
-                if (row.maximumHealth != Math.Clamp(hp, 1, int.MaxValue) || row.maximumEnergy != Math.Clamp(mp, 0, int.MaxValue) ||
+                if (row.maximumHealth != Math.Clamp(hp + previous.Health, 1, int.MaxValue) ||
+                    row.maximumEnergy != Math.Clamp(mp + previous.Energy, 0, int.MaxValue) ||
                     row.maximumShield != shield) return false;
 
                 members.Add(new RestoredSquadMember(row, inventory, progress, traitRun, CombatShield.FromCheckpoint(row, now),

@@ -57,6 +57,8 @@ namespace TaskForce.Rts
     [Serializable]
     internal sealed class SquadMemberCheckpoint
     {
+        internal const int CurrentBalanceRevision = 1;
+        public int balanceRevision;
         public int memberId, generation, floor;
         public string unitId, role, label, name;
         public Rank rank;
@@ -86,7 +88,7 @@ namespace TaskForce.Rts
         public double magazineRemaining, attackRemaining, stealthRecovery;
         public InventoryCheckpoint inventory;
 
-        internal bool Valid => memberId > 0 && generation > 0 && floor > 0 && !string.IsNullOrWhiteSpace(unitId) &&
+        internal bool Valid => balanceRevision is >= 0 and <= CurrentBalanceRevision && memberId > 0 && generation > 0 && floor > 0 && !string.IsNullOrWhiteSpace(unitId) &&
             !unitId.Any(char.IsControl) && !string.IsNullOrWhiteSpace(role) && MatchCoreRules.HasRole(role) && !string.IsNullOrWhiteSpace(label) &&
             !string.IsNullOrWhiteSpace(name) && Enum.IsDefined(typeof(SquadLife), life) && Enum.IsDefined(typeof(Rank), rank) &&
             Enum.IsDefined(typeof(Order), order) && Enum.IsDefined(typeof(MagazineAction), magazineAction) &&

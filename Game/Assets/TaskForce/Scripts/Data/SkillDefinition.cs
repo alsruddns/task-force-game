@@ -93,14 +93,15 @@ namespace TaskForce.Rts
         internal readonly Action<Combatant, SkillTarget, SkillRankData> Apply;
         internal readonly Func<Combatant, SkillTarget, SkillRankData, bool> TryCommit;
         internal bool RequiresContact => Target is SkillTargetKind.Support or SkillTargetKind.Corpse;
-        internal readonly bool Passive, IsMarksmanship;
+        internal readonly bool Passive, IsMarksmanship, Implemented;
         internal bool IsHealing { get; }
         private readonly SkillRankData[] ranks;
 
         internal SkillDefinition(string id, GrowthSkill investment, int requiredRank, SkillDelivery delivery,
             SkillTargetKind target, SkillRankData[] ranks, Action<Combatant, SkillTarget, SkillRankData> apply,
             Func<Combatant, SkillTarget, SkillRankData, bool> hasBenefit = null, bool passive = false, string labelKey = null,
-            Func<Combatant, SkillTarget, SkillRankData, bool> tryCommit = null, Sprite icon = null, bool marksmanship = false)
+            Func<Combatant, SkillTarget, SkillRankData, bool> tryCommit = null, Sprite icon = null, bool marksmanship = false,
+            bool implemented = true)
         {
             if (string.IsNullOrWhiteSpace(id) || requiredRank is < 1 or > 4 || ranks.Length is < 1 or > 4)
                 throw new ArgumentException("Invalid skill definition.");
@@ -130,19 +131,20 @@ namespace TaskForce.Rts
             Target = target;
             this.ranks = (SkillRankData[])ranks.Clone();
             if (tryCommit != null && delivery != SkillDelivery.Instant) throw new ArgumentException("Commit must be immediate.");
-            if (!passive && apply == null && tryCommit == null) throw new ArgumentNullException(nameof(apply));
+            if (implemented && !passive && apply == null && tryCommit == null) throw new ArgumentNullException(nameof(apply));
             Apply = apply;
             TryCommit = tryCommit;
             HasBenefit = hasBenefit;
             Passive = passive;
             IsMarksmanship = marksmanship;
+            Implemented = implemented;
             IsHealing = Array.Exists(ranks, rank => rank.Healing > 0);
         }
 
         internal SkillDefinition ForBinding(GrowthSkill investment, int requiredRank) =>
             investment == Investment && requiredRank == RequiredRank ? this :
                 new SkillDefinition(Id, investment, requiredRank, Delivery, Target, ranks, Apply,
-                    HasBenefit, Passive, LabelKey, TryCommit, Icon, IsMarksmanship);
+                    HasBenefit, Passive, LabelKey, TryCommit, Icon, IsMarksmanship, Implemented);
 
         internal bool TryRank(UnitProgression progress, out SkillRankData data)
         {
@@ -179,6 +181,20 @@ namespace TaskForce.Rts
             var asset = Resources.Load<RoleSkillLoadoutsAsset>(LoadoutsPath);
             if (asset == null) throw new InvalidOperationException("Role skill loadouts resource is missing.");
             return asset.Build();
+        }
+
+        internal static SkillDefinition Assigned(string role, string id)
+        {
+            var registered = Find(id);
+            if (registered == null) return null;
+            for (var slot = GrowthSkill.Q; slot <= GrowthSkill.R; slot++)
+            {
+                var main = Resolve(role, slot, false);
+                if (main?.Id == registered.Id) return main;
+                var auxiliary = Resolve(role, slot, true);
+                if (auxiliary?.Id == registered.Id) return auxiliary;
+            }
+            return null;
         }
 
         internal static SkillDefinition Resolve(string role, GrowthSkill slot, bool auxiliary) =>
