@@ -1,0 +1,4 @@
+Victor: exact original body/53 bones, 2 skins, 19291 near / 8625 far triangles, 24 submeshes, 24 materials, added base triangles 1089 / 436
+Logan: exact original body/53 bones, 3 skins, 21438 near / 10127 far triangles, 30 submeshes, 27 materials, added base triangles 1012 / 394
+Raven: exact original body/53 bones, 2 skins, 20151 near / 9673 far triangles, 26 submeshes, 26 materials, added base triangles 788 / 385
+Static renderers 44, triangles 67775, roster actors 9

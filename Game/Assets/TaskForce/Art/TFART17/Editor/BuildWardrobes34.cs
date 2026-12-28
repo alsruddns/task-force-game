@@ -15,7 +15,7 @@ namespace TaskForce.Art.CompareBodies
     // Original cosmetic textile panels and canvas shoulder bag, independent of game rules.
     public static class BuildWardrobes34
     {
-        const string Root="Assets/TaskForce/Art/TFART34";
+        static string Root="Assets/TaskForce/Art/TFART34";
         static Material Variant(Material origin,string name,Color tint)
         {
             string p=Root+"/Materials/"+name+".mat";var m=AssetDatabase.LoadAssetAtPath<Material>(p);
@@ -79,6 +79,22 @@ namespace TaskForce.Art.CompareBodies
                     Cut(mid,p=>-p.x-x,out var left,out var center);Fill(sleeve,left);Fill(jacket,center);
                 }
                 if(tris[yoke].Count==0||tris[sleeve].Count==0)throw new Exception("empty cut panel");
+            }
+            public void Divide35(int jacket,int cut,int sleeve,int style)
+            {
+                float height=jacketRef.Max(i=>reference[i].z)*100f;float width=jacketRef.Max(i=>Mathf.Abs(reference[i].x))*100f;
+                var initial=tris[jacket].ToArray();tris[jacket].Clear();
+                for(int k=0;k<initial.Length;k+=3)
+                {
+                    var poly=new List<int>{initial[k],initial[k+1],initial[k+2]};
+                    // Three genuinely different cloth tailoring boundaries, not a painted triangle-centroid mask.
+                    Func<Vector3,float> seam=style==0?(p=>p.z-(height-.17f)+p.x*.20f):style==1?(p=>p.z-(height-.12f)-p.x*.25f):(p=>p.z-(height-.18f)+Mathf.Abs(p.x)*.30f);
+                    float edge=width*(style==0?.77f:style==1?.59f:.71f);
+                    Cut(poly,seam,out var top,out var rest);Fill(cut,top);
+                    Cut(rest,p=>p.x-edge,out var r,out var mid);Fill(sleeve,r);
+                    Cut(mid,p=>-p.x-edge,out var l,out var baseCloth);Fill(sleeve,l);Fill(jacket,baseCloth);
+                }
+                if(tris[cut].Count==0||tris[sleeve].Count==0)throw new Exception("empty class garment panel");
             }
             public float Front(float x,float z,bool rear=false)
             {
@@ -147,6 +163,63 @@ namespace TaskForce.Art.CompareBodies
                     for(int k=0;k<count-1;k++)Quad(ribbon,strip[k,0],strip[k,1],strip[k+1,1],strip[k+1,0]);
                 }
             }
+            // Original wind-wrap, shoulder drape and short asymmetric scarf; only decorative fabric.
+            // All samples lie on the existing jacket and use the same native skin influences.
+            public void Drape35(int slot,int style,bool far)
+            {
+                float h=jacketRef.Max(i=>reference[i].z)*100f,scale=h/1.4906f;
+                int count=far?7:13,columns=far?4:8;
+                for(int side=0;side<2;side++)
+                {
+                    bool rear=side==1;
+                    if(style==2&&rear)continue;
+                    var grid=new int[count,columns+1];
+                    for(int row=0;row<count;row++)
+                    {
+                        float t=row/(float)(count-1);
+                        // Victor: low folded cowl spanning both shoulders. Logan: single shoulder cloth.
+                        // Raven: narrow, slanting scarf with tapered lower edge and softly rounded corners.
+                        float center=style==0?0:style==1?Mathf.Lerp(-.11f,-.19f,t):Mathf.Lerp(-.015f,.055f,t);
+                        float width=style==0?Mathf.Lerp(.118f,.158f,t):style==1?Mathf.Lerp(.071f,.060f,t):Mathf.Lerp(.077f,.043f,t);
+                        float length=style==0?.16f:style==1?.145f:.235f;
+                        for(int col=0;col<=columns;col++)
+                        {
+                            float u=(col/(float)columns)*2-1;
+                            float x=(center+u*width)*scale;
+                            float z=h-(.035f+t*length)*scale;
+                            z+=((style==0?.045f:style==1?.017f:.052f)*Mathf.Abs(u)*t)*scale;
+                            // Keep fabric follow offset restrained and add original shallow geometric folds.
+                            float y=Front(x,z,rear);var anchor=new Vector3(x,y,z);
+                            float fold=(.004f+.005f*Mathf.Sin(Mathf.PI*t)*Mathf.Cos(u*5))*scale;
+                            var v=anchor+new Vector3(0,(rear?1:-1)*(.011f+fold),0);
+                            grid[row,col]=Vertex(v,rear?Vector3.up:-Vector3.up,new Vector2(col/(float)columns,t),anchor);
+                        }
+                    }
+                    for(int k=0;k<count-1;k++)for(int c=0;c<columns;c++)Quad(slot,grid[k,c],grid[k,c+1],grid[k+1,c+1],grid[k+1,c]);
+                }
+            }
+            // Claire's original self-authored medical pouch is not Raven's class identity.
+            // Remove only the pouch/mark/flap/seam topology in the copied wardrobe, leaving every vertex intact.
+            public int RemoveMedicalPouch(Material[] materials,string group)
+            {
+                int removed=0;bool baseGroup=group=="Base_Combined";
+                float cy=baseGroup?-.183f:group=="Light_Combined"?-.209f:-.222f;
+                float cz=baseGroup?1.19f:1.17f;
+                for(int slot=0;slot<materials.Length;slot++)
+                {
+                    string n=materials[slot].name;if(n!="Art25_Panel"&&n!="Art25_MedicalTeal"&&n!="Art25_MedicalIvory"&&n!="Art25_Stitch")continue;
+                    var old=tris[slot].ToArray();tris[slot].Clear();
+                    for(int k=0;k<old.Length;k+=3)
+                    {
+                        var v=(points[old[k]]+points[old[k+1]]+points[old[k+2]])*(100f/3f);
+                        bool chest=Mathf.Abs(v.x)>.008f&&Mathf.Abs(v.x)<.151f&&Mathf.Abs(v.z-cz)<.085f;
+                        // The original optional outer sleeves contain no non-pouch teal/ivory surfaces.
+                        bool drop=(n=="Art25_MedicalTeal"||n=="Art25_MedicalIvory")?(baseGroup?chest:true):n=="Art25_Panel"&&baseGroup?v.z>1.04f:chest&&v.y<cy+.007f;
+                        if(drop)removed++;else tris[slot].AddRange(new[]{old[k],old[k+1],old[k+2]});
+                    }
+                }
+                return removed;
+            }
             public Mesh Finish()
             {
                 var m=new Mesh{indexFormat=IndexFormat.UInt32};m.SetVertices(points);m.SetNormals(normals);m.SetTangents(tangents);m.SetUVs(0,uv);m.boneWeights=weights.ToArray();m.bindposes=source.bindposes;m.subMeshCount=tris.Count;
@@ -177,9 +250,72 @@ namespace TaskForce.Art.CompareBodies
             basePart.renderer.sharedMaterials=list.ToArray();basePart.renderer.sharedMesh=basePart.nearMesh;var envelope=basePart.renderer.localBounds;envelope.Encapsulate(basePart.nearMesh.bounds);basePart.renderer.localBounds=envelope;
             var p=lod.Parts.Where(x=>x.renderer.enabled).ToArray();rows.Add($"{who}: 53 bones; {p.Length} skinned renderers; near {p.Sum(x=>x.nearMesh.triangles.Length/3)}, far {p.Sum(x=>x.farMesh.triangles.Length/3)} triangles; {p.Sum(x=>x.nearMesh.subMeshCount)} submeshes, {p.SelectMany(x=>x.renderer.sharedMaterials).Distinct().Count()} materials; base source vertices preserved exactly; garment additions near {basePart.nearMesh.triangles.Length/3-source.triangles.Length/3}, far {basePart.farMesh.triangles.Length/3-far.triangles.Length/3} triangles");
         }
+        static void ApplyWardrobe35(GameObject g,int style,List<string> rows)
+        {
+            string who=new[]{"Victor","Logan","Raven"}[style];bool female=style==2;
+            var lod=g.GetComponent<DistanceMeshPreview>();var part=lod.Parts.Single(p=>p.renderer.name=="Base_Combined");var source=part.nearMesh;var far=part.farMesh;
+            if(source.bindposes.Length!=53||far.bindposes.Length!=53||source.bindposes.Where((p,i)=>p!=far.bindposes[i]).Any())throw new Exception("Approved bind table changed");
+            var mats=part.renderer.sharedMaterials;string jacketName=female?"Art25_Jacket":"Art22_JacketBaked";int jacket=Array.FindIndex(mats,m=>m.name==jacketName);if(jacket<0)throw new Exception("original jacket missing: "+who);
+            var origin=mats[jacket];var hues=new[]{new Color(.94f,.73f,.63f),new Color(.62f,.68f,.73f),new Color(.99f,.82f,.98f)};
+            var yokes=new[]{new Color(.65f,.61f,.54f),new Color(.97f,1.00f,1.05f),new Color(.78f,.72f,.86f)};
+            var cuffs=new[]{new Color(.80f,.77f,.66f),new Color(1.03f,.92f,.78f),new Color(.87f,.75f,1.02f)};
+            var drapes=new[]{new Color(.88f,.67f,.52f),new Color(1.08f,1.15f,1.14f),new Color(.93f,.77f,1.02f)};
+            var list=mats.ToList();list[jacket]=Variant(origin,who+"_Jacket",hues[style]);list.Add(Variant(origin,who+"_CutPanel",yokes[style]));list.Add(Variant(origin,who+"_Sleeve",cuffs[style]));
+            // Overlay cloth uses the existing textile weave rather than jacket UV-dependent sculpt map.
+            var textile=mats.First(m=>m.name==(female?"Art25_Panel":"Art21_Panel"));list.Add(Variant(textile,who+"_Drape",drapes[style]));
+            for(int i=0;i<list.Count-3;i++)
+            {
+                var m=list[i];if(female&&m.name=="Art25_MedicalTeal")list[i]=Variant(m,who+"_NeutralBand",new Color(.87f,.72f,.94f));
+                else if(female&&m.name=="Art25_MedicalIvory")list[i]=Variant(m,who+"_NeutralPiping",new Color(.63f,.61f,.70f));
+                else if(m.name==(female?"Art25_Trousers":"Art21_Trousers"))list[i]=Variant(m,who+"_Trousers",female?new Color(.99f,.84f,1.11f):style==0?new Color(.92f,.78f,.68f):new Color(.66f,.78f,.96f));
+            }
+            foreach(bool low in new[]{false,true})
+            {
+                var original=low?far:source;var t=new TextileMesh(original,source,jacket);if(female){int removed=t.RemoveMedicalPouch(mats,"Base_Combined");if(removed<10)throw new Exception("missing original medical pouch");}int a=t.Group(),b=t.Group(),c=t.Group();t.Divide35(jacket,a,b,style);t.Drape35(c,style,low);
+                var result=t.Finish();if(result.subMeshCount!=list.Count||result.bindposes.Length!=53||!original.vertices.SequenceEqual(result.vertices.Take(original.vertexCount)))throw new Exception("original body data changed");
+                var asset=Save(result,who+"_Base_"+(low?"Far":"Near"));if(low)part.farMesh=asset;else part.nearMesh=asset;
+            }
+            part.renderer.sharedMesh=part.nearMesh;part.renderer.sharedMaterials=list.ToArray();var envelope=part.renderer.localBounds;envelope.Encapsulate(part.nearMesh.bounds);part.renderer.localBounds=envelope;
+            if(female)
+            {
+                foreach(var shell in lod.Parts.Where(x=>x.renderer.name=="Light_Combined"||x.renderer.name=="Heavy_Combined"))
+                {
+                    var shellMaterials=shell.renderer.sharedMaterials;var originalNear=shell.nearMesh;
+                    foreach(bool low in new[]{false,true})
+                    {
+                        var original=low?shell.farMesh:originalNear;var t=new TextileMesh(original,originalNear,0);int removed=t.RemoveMedicalPouch(shellMaterials,shell.renderer.name);if(removed<8)throw new Exception("missing shell medical pouch");
+                        var result=t.Finish();if(!original.vertices.SequenceEqual(result.vertices))throw new Exception("female shell original vertices changed");var asset=Save(result,who+"_"+shell.renderer.name+"_"+(low?"Far":"Near"));if(low)shell.farMesh=asset;else shell.nearMesh=asset;
+                    }
+                    shell.renderer.sharedMesh=shell.nearMesh;
+                }
+            }
+            // Preserve the exact existing hood shape with a subdued character-specific cloth hue.
+            var hood=lod.Parts.Single(x=>x.renderer.name=="Face_Hood").renderer;var hm=hood.sharedMaterials;
+            for(int i=0;i<hm.Length;i++)if(hm[i].name==(female?"Art26_HoodClaire":"Art26_HoodEthan"))hm[i]=Variant(hm[i],who+"_Hood",female?new Color(.96f,.87f,1.06f):style==0?new Color(1.15f,.89f,.75f):new Color(.81f,.92f,1.16f));hood.sharedMaterials=hm;
+            var p=lod.Parts.Where(x=>x.renderer.enabled).ToArray();rows.Add($"{who}: exact original body/53 bones, {p.Length} skins, {p.Sum(x=>x.nearMesh.triangles.Length/3)} near / {p.Sum(x=>x.farMesh.triangles.Length/3)} far triangles, {p.Sum(x=>x.nearMesh.subMeshCount)} submeshes, {p.SelectMany(x=>x.renderer.sharedMaterials).Distinct().Count()} materials, added base triangles {part.nearMesh.triangles.Length/3-source.triangles.Length/3} / {part.farMesh.triangles.Length/3-far.triangles.Length/3}");
+        }
+        public static void BuildAndCapture35(){BuildLineup35();Capture17.CaptureLineup35();}
+        public static void BuildLineup35()
+        {
+            Root="Assets/TaskForce/Art/TFART35";Directory.CreateDirectory(Root+"/Materials");Directory.CreateDirectory(Root+"/Meshes");AssetDatabase.Refresh();
+            var scene=EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART34/TFART34_Preview.unity",OpenSceneMode.Single);EditorSceneManager.SaveScene(scene,Root+"/TFART35_Preview.unity",true);scene=EditorSceneManager.OpenScene(Root+"/TFART35_Preview.unity",OpenSceneMode.Single);
+            var names=new[]{"Ethan26","Claire26","Noah33","Alex33","Marcus34","Owen34"};var six=names.Select(GameObject.Find).ToArray();if(six.Any(x=>x==null))throw new Exception("Missing existing class");
+            // Dedicated roster-only scene; earlier complete environment/creature preview remains untouched.
+            foreach(var a in UnityEngine.Object.FindObjectsByType<VignetteActor>(FindObjectsSortMode.None))if(!six.Contains(a.gameObject))UnityEngine.Object.DestroyImmediate(a.gameObject);
+            var rows=new List<string>();
+            for(int i=0;i<3;i++)
+            {
+                var template=i==2?six[1]:six[0];var g=UnityEngine.Object.Instantiate(template,template.transform.parent);g.name=new[]{"Victor35","Logan35","Raven35"}[i];g.transform.SetPositionAndRotation(template.transform.position+Vector3.right*(i+1)*1.7f,template.transform.rotation);g.transform.localScale=template.transform.localScale;
+                var eq=g.GetComponent<ArtEquipmentPreview>();var face=g.GetComponent<FaceAccessoryPreview>();string shell=i==1?"visual.armor.reinforced":null;eq.ApplyEquipment(shell,null);face.Apply(FaceAccessoryPreview.Style.Hood);g.GetComponent<VignetteActor>().Configure(eq,face,shell,null,FaceAccessoryPreview.Style.Hood,false);
+                ApplyWardrobe35(g,i,rows);
+            }
+            var rs=GameObject.Find("Map01_EnvironmentModules").GetComponentsInChildren<MeshRenderer>();int actors=UnityEngine.Object.FindObjectsByType<VignetteActor>(FindObjectsSortMode.None).Length;if(actors!=9||rs.Length!=44)throw new Exception("Dedicated roster scene count");rows.Add($"Static renderers {rs.Length}, triangles {rs.Sum(r=>r.GetComponent<MeshFilter>().sharedMesh.triangles.Length/3)}, roster actors {actors}");
+            EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();File.WriteAllLines("../Docs/Art/TFART35/wardrobe_metrics.txt",rows);Debug.Log("TFART35_BUILD_PASS "+string.Join("\n",rows));
+        }
         public static void BuildAndCapture(){Build();Capture17.CaptureWardrobes34();}
         public static void Build()
         {
+            Root="Assets/TaskForce/Art/TFART34";
             Directory.CreateDirectory(Root+"/Materials");Directory.CreateDirectory(Root+"/Meshes");AssetDatabase.Refresh();
             var scene=EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART33/TFART33_Preview.unity",OpenSceneMode.Single);EditorSceneManager.SaveScene(scene,Root+"/TFART34_Preview.unity",true);scene=EditorSceneManager.OpenScene(Root+"/TFART34_Preview.unity",OpenSceneMode.Single);
             var ethan=GameObject.Find("Ethan26");var old=GameObject.Find("Operator_05");if(ethan==null||old==null)throw new Exception("Missing approved base");var rows=new List<string>();

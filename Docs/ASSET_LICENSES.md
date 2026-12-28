@@ -162,3 +162,6 @@ Original in-project material tints of existing TF-ART-21/22/26 artist-authored t
 
 ### TF-ART-34 — Marcus and Owen wardrobe design
 Original in-project garment triangle partitions and non-functional decorative canvas satchel/cloth strap mesh (procedural source `BuildWardrobes34.cs`). Existing ART21/22/26 self-authored textile maps and already-licensed MPFB2 CC0 native base/CMU-derived ordinary motion reused; no new external textures, models, protected graphics or real equipment assets.
+
+### TF-ART-35 — Victor, Logan and Raven wardrobe prototype
+Original in-project cut-and-sewn textile geometry and non-functional cloth cowl, shoulder drape and tapered scarf (`BuildWardrobes34.cs`). Existing ART21/22/25/26 authored textures and previous official MPFB2 CC0 male/female native bodies/rig and permitted CMU-derived noncombat locomotion reused. The self-authored ART25 medical visual marker remains on Claire and is removed only from Raven’s derived visual mesh copies. No external asset or logo acquired.
