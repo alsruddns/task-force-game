@@ -15,7 +15,11 @@ namespace TaskForce.Rts
         private readonly Text[] traitDescriptions = new Text[CommonTraits.PanelRows];
         private readonly CommonTraitDefinition[] visibleTraits = new CommonTraitDefinition[CommonTraits.PanelRows];
 
-        internal void UseTraitProfile(TraitProfile profile) => traitProfile = profile;
+        internal void UseTraitProfile(TraitProfile profile)
+        {
+            traitProfile = profile;
+            RefreshDifficulty();
+        }
 
         private void CreateTraitPanel()
         {

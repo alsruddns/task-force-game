@@ -47,6 +47,7 @@ namespace TaskForce.Rts.Tests
             var profile = new TraitProfile();
             command.ProbeProfile = profile;
             command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            Click("Difficulty Hard");
             Click("Use default squad");
             yield return null;
 
@@ -77,8 +78,12 @@ namespace TaskForce.Rts.Tests
             encounter = command.ActiveEncounter;
             Assert.That(encounter, Is.Not.Null);
             Assert.That(encounter.RunId, Is.EqualTo(run));
+            Assert.That(encounter.Difficulty, Is.EqualTo(WeatherDifficulty.Hard));
+            Assert.That(encounter.Weather.Snapshot.options.difficulty, Is.EqualTo(WeatherDifficulty.Hard));
             Assert.That(encounter.SquadCombatants.Count(actor => actor.InstallationOwner.HasExtracted), Is.EqualTo(1));
             Assert.That(Map01Probe.FinishResumeFixture(encounter, EvacuationOutcome.Partial), Is.Not.Null);
+            Assert.That(encounter.Settlement.match.difficulty, Is.EqualTo(WeatherDifficulty.Hard));
+            Assert.That(encounter.Settlement.multiplierPercent, Is.EqualTo(125));
             Assert.That(profile.MatchHistoryCount, Is.EqualTo(1));
             Assert.That(command.PlayerSaves.List(MatchSaveType.Manual, out var slots), Is.EqualTo(CheckpointStatus.Ok));
             Assert.That(command.PlayerSaves.Read(MatchSaveType.Manual, slots[0].Id, false, profile, out _),

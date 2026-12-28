@@ -86,9 +86,14 @@ namespace TaskForce.Rts
 
         internal TraitProfile ProbeProfile { get; set; }
 
-        internal void Deploy(SquadFormation formation, TraitProfile profile = null)
+        internal bool Deploy(SquadFormation formation, TraitProfile profile = null,
+            WeatherDifficulty difficulty = WeatherDifficulty.Normal)
         {
-            if (encounterStarted || restoreAttempted) return;
+            if (encounterStarted || restoreAttempted) return false;
+            bool isolated = !TraitProfile.RegularProfileAllowed && ProbeProfile is { IsRegularProfile: false };
+            var account = isolated ? ProbeProfile : profile;
+            if (difficulty != WeatherDifficulty.Normal && (!HasMapSettlement ||
+                account?.DifficultyUnlocked(difficulty) != true)) return false;
             if (formation != null)
             {
                 TeamName = formation.TeamName.Trim();
@@ -110,11 +115,11 @@ namespace TaskForce.Rts
             deploymentFrame = Time.frameCount;
             encounterStarted = true;
             ActiveEncounter = gameObject.AddComponent<Encounter>();
-            bool isolated = !TraitProfile.RegularProfileAllowed && ProbeProfile is { IsRegularProfile: false };
             ActiveEncounter.Begin(selection, settings.combat, settings.progression, settings.vision, settings.supplies,
                 settings.infection, FloorRules, coreMatch: IsMapPreview, map: mapPreview,
                 enableRoaming: settings.enableRoaming, enableEvacuation: settings.enableEvacuation,
-                profile: isolated ? ProbeProfile : profile, isolatedSettlement: isolated);
+                profile: account, isolatedSettlement: isolated, difficulty: difficulty);
+            return true;
         }
 
         internal Encounter ActiveEncounter { get; private set; }

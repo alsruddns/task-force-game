@@ -142,9 +142,12 @@ namespace TaskForce.Rts
         private WeatherPlan selected, next;
         private readonly double warningSeconds;
 
-        internal WeatherCycle(WeatherSettings settings, int seed, Map01Layout.Region[] regions, double warningSeconds = 10)
+        internal WeatherCycle(WeatherSettings settings, int seed, Map01Layout.Region[] regions, double warningSeconds = 10,
+            WeatherDifficulty? difficulty = null)
         {
-            if (settings == null || settings.intervalSeconds < 300 || !settings.options.IsValid ||
+            var options = settings?.options ?? default;
+            options.difficulty = difficulty ?? options.difficulty;
+            if (settings == null || settings.intervalSeconds < 300 || !options.IsValid ||
                 !double.IsFinite(warningSeconds) || warningSeconds < 0 || warningSeconds > settings.intervalSeconds - 180)
                 throw new ArgumentException("Invalid weather settings.");
             interval = settings.intervalSeconds;
@@ -152,7 +155,7 @@ namespace TaskForce.Rts
             weights = settings.CopyValidatedWeights();
             this.regions = (regions ?? Array.Empty<Map01Layout.Region>()).Select(region => region.id)
                 .Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToArray();
-            TryRestore(new WeatherState { version = WeatherState.CurrentVersion, seed = seed, options = settings.options });
+            TryRestore(new WeatherState { version = WeatherState.CurrentVersion, seed = seed, options = options });
         }
 
         internal static bool IsRanked(WeatherKind kind) => kind is WeatherKind.Tornado or WeatherKind.Earthquake or WeatherKind.Gust;

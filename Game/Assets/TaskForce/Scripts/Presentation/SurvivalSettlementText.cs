@@ -57,7 +57,7 @@ namespace TaskForce.Rts
 
         private void CreateMatchHistory(Transform body, float height)
         {
-            var open = ActionButton(body, "Open Match History", 223, height - 38, 142, () =>
+            var open = ActionButton(body, "Open Match History", 159, height - 38, 128, () =>
             {
                 matchHistoryIndex = 0;
                 matchHistoryPanel.gameObject.SetActive(true);

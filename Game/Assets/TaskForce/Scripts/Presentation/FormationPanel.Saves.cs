@@ -28,7 +28,7 @@ namespace TaskForce.Rts
         private void CreateSaveMenus(Transform formationCard)
         {
             if (!command.HasMapSettlement) return;
-            continueButton = SaveButton(formationCard, "Match Save Browser", "SaveContinue", 222, formationCard.GetComponent<RectTransform>().rect.height - 38, 145, OpenSaveBrowser);
+            continueButton = SaveButton(formationCard, "Match Save Browser", "SaveContinue", 294, formationCard.GetComponent<RectTransform>().rect.height - 38, 128, OpenSaveBrowser);
             continueButton.gameObject.SetActive(Saves != null);
 
             var root = new GameObject("Map01 Save UI", typeof(RectTransform), typeof(Canvas),
@@ -239,7 +239,7 @@ namespace TaskForce.Rts
                 string name = saveTab == MatchSaveType.Manual ? slot.Name : UiText.Get("SaveTab" + saveTab);
                 if (string.IsNullOrWhiteSpace(name)) name = slot.Id[..8];
                 string details = status == CheckpointStatus.Ok
-                    ? UiText.Get("SaveSlotDetails", UiText.Get("SaveDifficulty" + match.difficulty),
+                    ? UiText.Get("SaveSlotDetails", UiText.Get("Difficulty" + match.difficulty),
                         TimeSpan.FromSeconds(match.elapsed).ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture),
                         match.surviving, new DateTime(match.savedUtcTicks, DateTimeKind.Utc).ToLocalTime()
                             .ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture))

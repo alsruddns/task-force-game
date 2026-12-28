@@ -51,7 +51,8 @@ namespace TaskForce.Rts
                 (evacuation.settings?.Valid == true && elapsed >= evacuation.settings.closeSeconds))
                 return CheckpointStatus.Ended;
             if (!Guid.TryParseExact(runId, "N", out _) || savedUtcTicks <= 0 || savedUtcTicks > DateTime.MaxValue.Ticks ||
-                surviving < 1 || extracted < 0 || (long)surviving + extracted > 8 || difficulty != WeatherDifficulty.Normal ||
+                surviving < 1 || extracted < 0 || (long)surviving + extracted > 8 ||
+                !Enum.IsDefined(typeof(WeatherDifficulty), difficulty) || weather.options.difficulty != difficulty ||
                 !double.IsFinite(elapsed) || elapsed < 0 || elapsed != evacuation.elapsed ||
                 !WithinRun(weather.elapsed) || !WithinRun(waves.elapsed) || !WithinRun(roaming.elapsed) ||
                 !double.IsFinite(world.cycleSeconds) || world.cycleSeconds < 0 ||

@@ -278,13 +278,17 @@ namespace TaskForce.Rts
                     Evacuation.CanBoard ? "EvacuationBoardMarker" : "EvacuationIncomingMarker");
         }
 
+        internal WeatherDifficulty Difficulty { get; private set; } = WeatherDifficulty.Normal;
+
         internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision, SupplySettings supplies, InfectionSettings infection, MapFloorRules floors = null, bool coreMatch = false, Map01Layout map = null, bool enableRoaming = false, bool enableEvacuation = false,
-            TraitProfile profile = null, bool isolatedSettlement = false, MapMatchCheckpoint restoring = null)
+            TraitProfile profile = null, bool isolatedSettlement = false, MapMatchCheckpoint restoring = null,
+            WeatherDifficulty difficulty = WeatherDifficulty.Normal)
         {
             checkpointSelection = selection;
             InfectionSettings = infection;
             infection.Validate();
             CoreMatch = coreMatch;
+            Difficulty = restoring?.difficulty ?? difficulty;
             if (coreMatch)
             {
                 matchSeed = restoring?.matchSeed ?? ReadMatchSeed();
@@ -299,7 +303,7 @@ namespace TaskForce.Rts
                     applyRegionalDamage = ApplyRegionalDamage;
                 }
                 Weather = new WeatherCycle(map?.weather ?? new WeatherSettings(), matchSeed ^ WeatherSeedSalt, registered,
-                    regionalSettings.warningSeconds);
+                    regionalSettings.warningSeconds, Difficulty);
                 SyncRegionalWeather();
             }
             supportFloors = floors;

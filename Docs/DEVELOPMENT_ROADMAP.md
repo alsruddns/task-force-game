@@ -728,3 +728,13 @@ GDD v0.86 §6.4 · AGENTS v29. 공병 Q 바리케이드의 단계별 HP는 500/7
 - Edit Mode `ClassSkillDataTests.BarricadeRanksUseApprovedBuildTimeCostCooldownAndHealth` 1/1. 네 랭크 HP와 시전·비용·충전 설정을 확인했다.
 - Play Mode `Map01InstallationTests|Map01RoleTraitTests.OnlyDestructionHalvesEngineerBarricadeRemainingCooldown|Map01PlayerSaveTests.UnsafeInstallationPreservesRecoveryAndStaysInProgress|Map01RegionalWeatherTests.EarthquakeWarnsDamagesOnlyInsideAndReleasesDestroyedPlacement` 8/8. 시전·충전 경계, 취소·사망, 활성 설치 한도, 60m 경계·비중첩·사망·탈출, 설치물 ID와 HP를 보존한 체크포인트 이어하기 및 직접 관련 회귀를 확인했다.
 - Windows x64 `Game/Builds/TFCORE09D/TaskForce.exe`. `-batchmode -nographics -tfCore09D -tfFarmSeed 3103`으로 실제 Map01 편성·출격·Q 배치를 자동 검증했다. MP40, 충전 대기 15초, 피해 입력 100에 실제 HP 감소 85, 선택 HUD 표시를 확인했으며 종료 코드 0이다. 로그는 `Game/Logs/TFCORE09D-Windows-09D.log`. 직접 키보드·마우스 조작과 화면 배치는 미검증이다.
+
+## TF-CORE-10A Map01 난이도 선택 및 저장·정산 연동
+
+GDD v0.86 §8.2·§8.5·§10.3 및 AGENTS v29. Map01 싱글 편성에서 이지·보통·어려움을 선택할 수 있으며 초기값은 보통이다. 어려움 전원 탈출 클리어로 헬, 헬 전원 탈출 클리어로 임파서블이 열린다. 기존 07B의 50분·최종 웨이브 기준과 계정 이력, 경기 ID 중복 정산 방지를 사용한다. 잠금과 해금 조건을 한·영 UI에 표시하고 출격 명령에서도 잠금을 검사한다.
+
+출격 시 선택한 난이도 ID를 런에 유지하고 기존 7종 날씨 가중치 및 결과 XP 배율 0.8/1/1.25/1.5/2에 연결한다. 결과·통계 이력 및 저장 목록에 동일 난이도를 사용한다. 기존 보통 저장 포맷을 유지하며, 난이도 ID와 기상 스냅샷의 난이도가 서로 다르면 저장을 거부한다. 고정 기상은 기존 우선순위를 유지한다. GDD의 난이도별 몬스터 HP·공격·이동·상태 발생 배율은 초기안이어서 보류했다. 기존 웨이브 시간·수량은 인원과 난이도에 따른 보정 없이 적용한다. 제품판 Map01 편성은 기존 4슬롯을 유지했다.
+
+- Edit Mode `SurvivalSettlementTests|WeatherCycleTests|MatchCheckpointStoreTests|SurvivalWaveRunTests` 24/24.
+- Play Mode 11개 통과. 직접 관련 회귀 9개는 `Map01PlayerSaveTests.PauseSavesAndReturnsToFormationThenRestoresTheSameRun|Map01SettlementTests|Map01ResumeTests|Map01SurvivalWaveTests`. `Map01DifficultyTests` 2개는 기존 4슬롯과 테스트 전용 8명 대형을 구분해 재실행했다. 어려움·헬 클리어와 이어하기, 중복 XP 방지, 보통 1명/8명 웨이브 동일성을 확인했다. 8인 비교에는 테스트 장면에만 대원 4명을 추가했다.
+- Windows x64 `Game/Builds/TFCORE10A/TaskForce.exe`. `-batchmode -nographics -tfCore10A -tfFarmSeed 3112`에 이지용 `-tfDifficultyEasy`를 추가해 두 난이도를 실제 편성 화면에서 선택했다. 이지 맑음·168 XP, 어려움 안개·262.5 XP, 어려움 클리어의 헬 해금과 결과 HUD를 확인했고 두 실행 모두 종료 코드 0이다. 웨이브 전체 개체 생성 대신 일정만 전진시켰고 계정은 격리했다. 로그 `Game/Logs/TFCORE10A-Windows-{Easy,Hard}.log`. 수동 조작·화면 배치와 실시간 50분 플레이는 미검증이다.

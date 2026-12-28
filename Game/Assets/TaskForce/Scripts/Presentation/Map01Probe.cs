@@ -59,8 +59,13 @@ namespace TaskForce.Rts
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested && !CombatBalanceSmokeRequested && !WorldTimeSmokeRequested && !WeatherSmokeRequested && !RegionalWeatherSmokeRequested && !MonsterCatalogSmokeRequested && !SurvivalWavesSmokeRequested && !WeatherRadioSmokeRequested && !RoamingSmokeRequested && !EvacuationSmokeRequested && !SettlementSmokeRequested && !StatisticsSmokeRequested && !CheckpointSmokeRequested && !SquadCheckpointSmokeRequested && !WorldCheckpointSmokeRequested && !ResumeSmokeRequested && !SaveSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !DifficultySmokeRequested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested && !CombatBalanceSmokeRequested && !WorldTimeSmokeRequested && !WeatherSmokeRequested && !RegionalWeatherSmokeRequested && !MonsterCatalogSmokeRequested && !SurvivalWavesSmokeRequested && !WeatherRadioSmokeRequested && !RoamingSmokeRequested && !EvacuationSmokeRequested && !SettlementSmokeRequested && !StatisticsSmokeRequested && !CheckpointSmokeRequested && !SquadCheckpointSmokeRequested && !WorldCheckpointSmokeRequested && !ResumeSmokeRequested && !SaveSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
+            if (DifficultySmokeRequested)
+            {
+                StartCoroutine(VerifyDifficultyPlayer());
+                return;
+            }
             if (SaveSmokeRequested)
             {
                 StartCoroutine(VerifyPlayerSaves());

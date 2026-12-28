@@ -28,7 +28,7 @@ namespace TaskForce.Rts
             {
                 version = MapMatchCheckpoint.CurrentVersion, kind = MapMatchCheckpoint.DevelopmentKind, rules = MapMatchCheckpoint.CurrentRules,
                 gameVersion = Application.version, runId = runId, mapId = SurvivalMatchRecord.MapId, modeId = SurvivalMatchRecord.ModeId,
-                difficulty = WeatherDifficulty.Normal, savedUtcTicks = DateTime.UtcNow.Ticks, surviving = surviving, extracted = extracted,
+                difficulty = Difficulty, savedUtcTicks = DateTime.UtcNow.Ticks, surviving = surviving, extracted = extracted,
                 matchSeed = matchSeed, elapsed = Evacuation.Elapsed, world = WorldTime.Snapshot, weather = Weather.Snapshot,
                 waves = SurvivalWaves.Snapshot, roaming = Roaming.Snapshot, evacuation = Evacuation.Snapshot,
                 statistics = Statistics.Capture(Evacuation.Elapsed), includesSquad = true, squad = CaptureSquad(),

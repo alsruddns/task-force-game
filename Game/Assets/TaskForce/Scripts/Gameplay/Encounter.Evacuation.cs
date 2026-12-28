@@ -97,8 +97,7 @@ namespace TaskForce.Rts
             if (!evacuation.TryFinish(hasLivingUnboarded, roster)) return;
             if (runId != null)
             {
-                // The current live Map01 mode uses the Normal baseline. Weather options are independent.
-                CompletedSurvival = SurvivalMatchRecord.From(runId, WeatherDifficulty.Normal, evacuation.Result, SurvivalWaves, Roaming);
+                CompletedSurvival = SurvivalMatchRecord.From(runId, Difficulty, evacuation.Result, SurvivalWaves, Roaming);
                 CompletedSurvival.detailedStatistics = Statistics?.Freeze(evacuation.Result.Elapsed);
                 if (isolatedSettlement || (productionTimeline && SurvivalWaves != null))
                     Settlement = settlementProfile?.Settle(CompletedSurvival);

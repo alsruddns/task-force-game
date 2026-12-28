@@ -27,6 +27,9 @@ namespace TaskForce.Rts
         private Button[] plans, traitButtons;
         private Button savePreset, loadPreset;
         private GrowthPlanPanel planPanel;
+        private WeatherDifficulty difficulty = WeatherDifficulty.Normal;
+        private Button[] difficultyButtons;
+        private Text difficultyStatus;
         private SquadFormation.Member planMember;
 
         internal void Open(UnitCommand owner, FormationSettings settings, int availableSlots)
@@ -71,7 +74,8 @@ namespace TaskForce.Rts
                 EventSystem.current?.SetSelectedGameObject(null);
                 UiText.ToggleLanguage();
             });
-            var fieldBackground = Element<Image>(body, "Team Name", new Vector2(532, 36), new Vector2(24, -100));
+            bool chooseDifficulty = command.HasMapSettlement;
+            var fieldBackground = Element<Image>(body, "Team Name", new Vector2(532, 34), new Vector2(24, chooseDifficulty ? -84 : -100));
             fieldBackground.color = new Color(.14f, .21f, .23f);
             var field = teamName = fieldBackground.gameObject.AddComponent<InputField>();
             field.targetGraphic = fieldBackground;
@@ -80,6 +84,8 @@ namespace TaskForce.Rts
             field.placeholder = Label(field.transform, "Team name", 10, 0, 510, 36, 17);
             field.placeholder.color = new Color(.65f, .74f, .75f);
             field.onValueChanged.AddListener(value => { formation.TeamName = value; Refresh(); });
+
+            if (chooseDifficulty) CreateDifficultySelection(body);
 
             roleButtons = new Text[settings.roles.Length];
             float roleWidth = 524f / roleColumns;
@@ -128,9 +134,9 @@ namespace TaskForce.Rts
             }
             status = Label(body, "", 24, height - 69, 530, 26, 16);
             status.color = new Color(.94f, .78f, .43f);
-            defaultSquad = ActionButton(body, "Use default squad", 24, height - 38, 190, () => Deploy(null))
+            defaultSquad = ActionButton(body, "Use default squad", 24, height - 38, chooseDifficulty ? 128 : 190, () => Deploy(null))
                 .GetComponentInChildren<Text>();
-            start = ActionButton(body, "Start combat", 374, height - 38, 182, () =>
+            start = ActionButton(body, "Start combat", chooseDifficulty ? 428 : 374, height - 38, chooseDifficulty ? 128 : 182, () =>
             {
                 if (formation.ValidateRoster() == FormationIssue.None) Deploy(formation);
                 else Refresh();
@@ -216,6 +222,7 @@ namespace TaskForce.Rts
             var message = feedback == FormationIssue.None ? validation : feedback;
             status.text = message == FormationIssue.None ? UiText.Get("ReadyDeploy")
                 : UiText.Get(message.ToString(), settings.maxNameLength);
+            RefreshDifficulty();
             start.interactable = validation == FormationIssue.None;
             if (savePreset != null) savePreset.interactable = start.interactable;
             for (int index = 0; index < names.Length; index++)
@@ -251,8 +258,48 @@ namespace TaskForce.Rts
 
         private void Deploy(SquadFormation roster)
         {
-            CloseDeploymentPanel();
-            command.Deploy(roster, traitProfile);
+            if (command.Deploy(roster, traitProfile, difficulty)) CloseDeploymentPanel();
+            else Refresh();
+        }
+
+        private void CreateDifficultySelection(Transform body)
+        {
+            difficultyStatus = capacity;
+            difficultyStatus.fontSize = 13;
+            difficultyStatus.gameObject.name = "Difficulty status";
+            var choices = (WeatherDifficulty[])Enum.GetValues(typeof(WeatherDifficulty));
+            difficultyButtons = new Button[choices.Length];
+            for (int index = 0; index < choices.Length; index++)
+            {
+                var choice = choices[index];
+                difficultyButtons[index] = ActionButton(body, "Difficulty " + choice, 24 + index * 108, 119, 100, () =>
+                {
+                    if (traitProfile?.DifficultyUnlocked(choice) != true) return;
+                    difficulty = choice;
+                    RefreshDifficulty();
+                });
+            }
+        }
+
+        private void RefreshDifficulty()
+        {
+            if (difficultyButtons == null) return;
+            if (traitProfile?.DifficultyUnlocked(difficulty) != true) difficulty = WeatherDifficulty.Normal;
+            string selected = UiText.Get("Difficulty" + difficulty);
+            difficultyStatus.text = UiText.Get("FormationDifficulty", selected, settings.maxSquadSize);
+            if (traitProfile?.DifficultyUnlocked(WeatherDifficulty.Hell) != true)
+                difficultyStatus.text += "  ·  " + UiText.Get("DifficultyUnlockHell");
+            if (traitProfile?.DifficultyUnlocked(WeatherDifficulty.Impossible) != true)
+                difficultyStatus.text += "  ·  " + UiText.Get("DifficultyUnlockImpossible");
+            for (int index = 0; index < difficultyButtons.Length; index++)
+            {
+                var choice = (WeatherDifficulty)index;
+                var button = difficultyButtons[index];
+                string label = UiText.Get("Difficulty" + choice);
+                bool unlocked = traitProfile?.DifficultyUnlocked(choice) == true;
+                button.interactable = unlocked;
+                button.GetComponentInChildren<Text>().text = choice == difficulty ? $"[{label}]" : label;
+            }
         }
 
         private Button ActionButton(Transform parent, string name, float x, float y, float width, Action action)
