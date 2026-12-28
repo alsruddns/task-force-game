@@ -1,0 +1,57 @@
+[
+  {
+    "time": "2026-12-28T19:57:56.4251717+09:00",
+    "cpuLoad": 84,
+    "otherUnityProcesses": 0
+  },
+  {
+    "time": "2026-12-28T19:58:00.5585196+09:00",
+    "cpuLoad": 82,
+    "otherUnityProcesses": 0
+  },
+  {
+    "time": "2026-12-28T19:58:04.6227776+09:00",
+    "cpuLoad": 71,
+    "otherUnityProcesses": 0
+  },
+  {
+    "time": "2026-12-28T19:58:08.6890484+09:00",
+    "cpuLoad": 66,
+    "otherUnityProcesses": 0
+  },
+  {
+    "time": "2026-12-28T19:58:12.7472195+09:00",
+    "cpuLoad": 82,
+    "otherUnityProcesses": 0
+  },
+  {
+    "time": "2026-12-28T19:58:16.8155809+09:00",
+    "cpuLoad": 69,
+    "otherUnityProcesses": 0
+  },
+  {
+    "time": "2026-12-28T19:58:20.8754706+09:00",
+    "cpuLoad": 77,
+    "otherUnityProcesses": 0
+  },
+  {
+    "time": "2026-12-28T19:58:24.9496057+09:00",
+    "cpuLoad": 73,
+    "otherUnityProcesses": 0
+  },
+  {
+    "time": "2026-12-28T19:58:29.0182865+09:00",
+    "cpuLoad": 85,
+    "otherUnityProcesses": 0
+  },
+  {
+    "time": "2026-12-28T19:58:33.0784497+09:00",
+    "cpuLoad": 60,
+    "otherUnityProcesses": 0
+  },
+  {
+    "time": "2026-12-28T19:58:37.1396412+09:00",
+    "cpuLoad": 79,
+    "otherUnityProcesses": 0
+  }
+]

@@ -1,0 +1,1 @@
+{"name":"TaskForce.Art.DistancePreview.Tests","references":["TaskForce.Art.DistancePreview","TaskForce.Art.MotionPreview","TaskForce.Art.Preview","TaskForce.Art.FacePreview","TaskForce.Art.EnvironmentPreview"],"optionalUnityReferences":["TestAssemblies"],"autoReferenced":false}

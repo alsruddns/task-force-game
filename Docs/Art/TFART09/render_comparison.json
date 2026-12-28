@@ -1,0 +1,24 @@
+{
+  "RTS": {
+    "resolution": [
+      1920,
+      1080
+    ],
+    "mean_abs_channel_difference_0_255": 0.01474633487654321,
+    "max_abs_channel_difference": 80,
+    "pixels_any_channel_diff_gt_5": 1104,
+    "pixels_any_channel_diff_gt_20": 717,
+    "pixels": 2073600
+  },
+  "Far": {
+    "resolution": [
+      1920,
+      1080
+    ],
+    "mean_abs_channel_difference_0_255": 0.0016229423868312758,
+    "max_abs_channel_difference": 62,
+    "pixels_any_channel_diff_gt_5": 123,
+    "pixels_any_channel_diff_gt_20": 77,
+    "pixels": 2073600
+  }
+}
