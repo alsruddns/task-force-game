@@ -14,6 +14,7 @@ namespace TaskForce.Rts.Editor
         private Layer layer;
         private int selected = -1;
         private List<string> issues;
+        private readonly Dictionary<int, int> terrainIssueRows = new();
         private Map01PlacementDraft draft;
         private Map01TerrainBoundsDraft terrainDraft;
         private List<Map01PlacementIssue> placementIssues;
@@ -34,23 +35,38 @@ namespace TaskForce.Rts.Editor
                 EditorGUILayout.LabelField("Selected in Scene", Label(data, selected));
             using (new EditorGUILayout.HorizontalScope())
             {
-                if (GUILayout.Button("Validate data")) issues = Map01Audit.CheckLayout(data);
+                if (GUILayout.Button("Validate data")) ValidateLayout();
                 if (GUILayout.Button("Save base layout"))
                 {
-                    issues = Map01Audit.CheckLayout(data);
+                    ValidateLayout();
                     if (issues.Count == 0) AssetDatabase.SaveAssetIfDirty(data);
                 }
             }
             if (issues != null)
             {
                 if (issues.Count == 0) EditorGUILayout.HelpBox("Layout data passed. Bake and audit to check real connectivity.", MessageType.Info);
-                foreach (string issue in issues) EditorGUILayout.HelpBox(issue, MessageType.Error);
+                for (int i = 0; i < issues.Count; i++)
+                {
+                    EditorGUILayout.HelpBox(issues[i], MessageType.Error);
+                    if (!terrainIssueRows.TryGetValue(i, out int zone)) continue;
+                    using (new EditorGUI.DisabledScope(HasOtherTerrainDraft(zone)))
+                        if (GUILayout.Button(new GUIContent($"Select terrain zone #{zone + 1}",
+                            "Apply or reset another terrain draft before changing zones.")))
+                        {
+                            SelectTerrainIssue(i);
+                            GUIUtility.ExitGUI();
+                        }
+                }
             }
 
             using (new EditorGUI.DisabledScope(!Map01NavigationBaker.IsMapScene(SceneManager.GetActiveScene().path)))
             {
                 if (GUILayout.Button("Bake world navigation and audit")) Map01NavigationBaker.Bake();
-                if (GUILayout.Button("Audit current NavMesh")) issues = Map01Audit.Export(data);
+                if (GUILayout.Button("Audit current NavMesh"))
+                {
+                    terrainIssueRows.Clear();
+                    issues = Map01Audit.Export(data);
+                }
                 if (GUILayout.Button("Edit supplies and mission points"))
                 {
                     layer = Layer.FixedSupplies;
@@ -79,6 +95,32 @@ namespace TaskForce.Rts.Editor
                 SceneView.RepaintAll();
             }
         }
+
+        internal IReadOnlyList<string> ValidateLayout() =>
+            issues = Map01Audit.CheckLayout((Map01Layout)target, terrainIssueRows: terrainIssueRows);
+
+        internal Map01TerrainBoundsDraft SelectTerrainIssue(int issueIndex)
+        {
+            if (issues == null || !terrainIssueRows.TryGetValue(issueIndex, out int zone) || HasOtherTerrainDraft(zone))
+                return null;
+
+            // An Undo or an edit from another Inspector can invalidate the reported row.
+            string message = issues[issueIndex];
+            ValidateLayout();
+            if (!terrainIssueRows.TryGetValue(issueIndex, out int currentZone) || currentZone != zone || issues[issueIndex] != message)
+                return null;
+
+            layer = Layer.Terrain;
+            selected = zone;
+            var layout = (Map01Layout)target;
+            if (terrainDraft == null || terrainDraft.Index != zone || (!terrainDraft.HasChanges && !terrainDraft.Matches(layout)))
+                terrainDraft = new Map01TerrainBoundsDraft(layout, zone);
+            SceneView.RepaintAll();
+            Repaint();
+            return terrainDraft;
+        }
+
+        private bool HasOtherTerrainDraft(int zone) => terrainDraft is { HasChanges: true } && terrainDraft.Index != zone;
 
         private static void ExportRegionManifest(Map01Layout data)
         {
@@ -169,6 +211,7 @@ namespace TaskForce.Rts.Editor
             using (new EditorGUI.DisabledScope(issue != null || !terrainDraft.HasChanges))
                 if (GUILayout.Button("Apply terrain bounds"))
                 {
+                    terrainIssueRows.Clear();
                     if (terrainDraft.Apply(data, out issues))
                     {
                         terrainDraft = new Map01TerrainBoundsDraft(data, selected);
@@ -279,6 +322,7 @@ namespace TaskForce.Rts.Editor
             for (int i = 0; i < Count(data); i++)
             {
                 var p = MarkerPosition(data, i);
+                if (!CheckpointNumber.Vector(p)) continue;
                 Handles.color = selected == i ? Color.yellow : Color.cyan;
                 if (layer == Layer.Sectors)
                 {
@@ -315,6 +359,7 @@ namespace TaskForce.Rts.Editor
                 return;
             }
             Vector3 previous = MarkerPosition(data, selected);
+            if (!CheckpointNumber.Vector(previous)) return;
             EditorGUI.BeginChangeCheck();
             Vector3 moved = Handles.PositionHandle(previous, Quaternion.identity);
             if (!EditorGUI.EndChangeCheck()) return;

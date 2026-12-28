@@ -24,8 +24,10 @@ namespace TaskForce.Rts.Editor
             return null;
         }
 
-        internal static List<string> CheckLayout(Map01Layout data, int editedTerrain = -1, Rect proposedTerrain = default)
+        internal static List<string> CheckLayout(Map01Layout data, int editedTerrain = -1, Rect proposedTerrain = default,
+            Dictionary<int, int> terrainIssueRows = null)
         {
+            terrainIssueRows?.Clear();
             var errors = new List<string>();
             if (data == null)
             {
@@ -74,9 +76,13 @@ namespace TaskForce.Rts.Editor
             {
                 var zone = data.terrainZones[index];
                 var bounds = index == editedTerrain ? proposedTerrain : zone.bounds;
+                int firstIssue = errors.Count;
                 CheckName(zone.id, bounds.center);
                 if (TerrainBoundsIssue(bounds, data.Bounds) is { } issue) errors.Add($"{zone.id} {bounds.center}: {issue}");
                 if (zone.floor < 1) errors.Add($"{zone.id} {bounds.center}: positive floor required.");
+                if (terrainIssueRows != null)
+                    for (int issueIndex = firstIssue; issueIndex < errors.Count; issueIndex++)
+                        terrainIssueRows.Add(issueIndex, index);
             }
             for (int i = 0; i < data.wavePoints.Length; i++) Candidate(Map01Layout.WaveId(i), data.wavePoints[i]);
             for (int i = 0; i < data.rescueCandidates.Length; i++) Candidate(Map01Layout.RescueId(i), data.rescueCandidates[i]);

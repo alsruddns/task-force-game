@@ -59,6 +59,59 @@ namespace TaskForce.Rts.Tests
             Assert.That(JsonUtility.ToJson(layout), Is.EqualTo(applied));
         }
 
+        [Test]
+        public void InspectorNavigatesAnErrorToItsExactTerrainRowEvenWithDuplicateIds()
+        {
+            var zone = layout.terrainZones[1];
+            zone.id = layout.terrainZones[0].id;
+            layout.terrainZones[1] = zone;
+            layout.floorHeight = 0;
+            string invalid = JsonUtility.ToJson(layout);
+            var inspector = (Map01LayoutInspector)UnityEditor.Editor.CreateEditor(layout);
+            try
+            {
+                var issues = inspector.ValidateLayout();
+                Assert.That(issues.Count, Is.EqualTo(2));
+                Assert.That(issues[0], Does.Contain("Floor height"));
+                Assert.That(issues[1], Does.Contain("duplicate ID"));
+                Assert.That(inspector.SelectTerrainIssue(0), Is.Null);
+                var draft = inspector.SelectTerrainIssue(1);
+                Assert.That(draft.Index, Is.EqualTo(1));
+                Assert.That(draft.Matches(layout), Is.True);
+                Assert.That(JsonUtility.ToJson(layout), Is.EqualTo(invalid));
+            }
+            finally { Object.DestroyImmediate(inspector); }
+        }
+
+        [Test]
+        public void InspectorPreservesADraftAndRejectsAnErrorFromAnOutdatedReport()
+        {
+            var first = layout.terrainZones[1];
+            var second = layout.terrainZones[2];
+            first.floor = second.floor = 0;
+            layout.terrainZones[1] = first;
+            layout.terrainZones[2] = second;
+            var inspector = (Map01LayoutInspector)UnityEditor.Editor.CreateEditor(layout);
+            try
+            {
+                Assert.That(inspector.ValidateLayout().Count, Is.EqualTo(2));
+                var draft = inspector.SelectTerrainIssue(0);
+                draft.Minimum += Vector2.one;
+                Assert.That(inspector.SelectTerrainIssue(1), Is.Null);
+                Assert.That(inspector.SelectTerrainIssue(0), Is.SameAs(draft));
+                Assert.That(draft.HasChanges, Is.True);
+                draft.Minimum = first.bounds.min;
+
+                first.floor = 1;
+                layout.terrainZones[1] = first;
+                Assert.That(inspector.SelectTerrainIssue(0), Is.Null, "An old report must not navigate to a different row.");
+                Assert.That(inspector.SelectTerrainIssue(0).Index, Is.EqualTo(2), "The updated report can locate the remaining issue.");
+                Assert.That(layout.terrainZones[1].bounds, Is.EqualTo(first.bounds));
+                Assert.That(layout.terrainZones[2].bounds, Is.EqualTo(second.bounds));
+            }
+            finally { Object.DestroyImmediate(inspector); }
+        }
+
         [TestCase(-1501, -1180, -1075, -1150)]
         [TestCase(-1075, -1180, -1100, -1150)]
         [TestCase(-1100, -1150, -1075, -1150)]
