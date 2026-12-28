@@ -1,0 +1,36 @@
+{
+  "fold_low_max_m": {
+    "Base_ContinuousJacket": 0.0223116997653016,
+    "Base_OriginalTrouser_l": 0.024486460182682843,
+    "Base_OriginalTrouser_r": 0.024679017514154654
+  },
+  "bakes": {
+    "Jacket": {
+      "low_triangles": 5400,
+      "high_triangles": 129600,
+      "high_fold_max_m": 0.007292949652406126,
+      "bake_seconds": {
+        "Normal": 4.28,
+        "Albedo": 1.78,
+        "Roughness": 4.01,
+        "AO": 9.28
+      }
+    },
+    "Trousers": {
+      "low_triangles": 2160,
+      "high_triangles": 34560,
+      "high_fold_max_m": 0.00632434434510803,
+      "bake_seconds": {
+        "Normal": 3.56,
+        "Albedo": 1.29,
+        "Roughness": 3.23,
+        "AO": 6.57
+      }
+    }
+  },
+  "unchanged_meshes": 38,
+  "unchanged_vertices": 11181,
+  "fixed_delta": 0.0,
+  "rig_bones": 53,
+  "pocket_triangles": 112
+}

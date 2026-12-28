@@ -224,3 +224,7 @@ Original ART27 Hound and existing ART29 noncombat ContactWalk poses rendered at 
 ### TF-ART-50 — Integrated original art study
 
 Reuses existing ART30/36/35/32/43/44/45 original previews and accepted provenance (MPFB2 CC0 core, existing CMU clip terms, prior verified CC0 materials), no extra third-party model, texture, animation, artwork, music or external asset. Original composition code and illustrative HUD values only.
+
+### TF-ART-51 — Original Ethan draped cloth
+
+Derived from approved original ART26 garment meshes and existing body/rig (MPFB2 core CC0, prior ordinary CMU motion licensing); new original sculpt, actual high-to-low normal/albedo/roughness/AO bake and original woven decorative textile. No external assets/texture/model/motion, no additional license or functional equipment design.

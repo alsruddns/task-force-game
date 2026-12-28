@@ -58,6 +58,33 @@ namespace TaskForce.Art.SlicePreview
             c.targetTexture=rt;var req=new RenderPipeline.StandardRequest{destination=rt};RenderPipeline.SubmitRenderRequest(c,req);if(warm)RenderPipeline.SubmitRenderRequest(c,req);
             RenderTexture.active=rt;im.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);im.Apply();File.WriteAllBytes(path,im.EncodeToPNG());RenderTexture.active=null;
         }
+        public static void CaptureCloth51()
+        {
+            ShaderUtil.allowAsyncCompilation=false;if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)throw new Exception("No GPU");var prior=QualitySettings.renderPipeline;
+            const string output="../Docs/Art/TFART51";
+            try{
+                for(int i=0;i<2;i++){
+                    string label=i==0?"Before":"After";EditorSceneManager.OpenScene(i==0?Root+"/TFART50_Preview.unity":"Assets/TaskForce/Art/TFART51/TFART51_Preview.unity");
+                    var study=UnityEngine.Object.FindFirstObjectByType<Art50Slice>();var c=study.View;var look=UnityEngine.Object.FindFirstObjectByType<Art36LookPreview>();look.Apply(true,false,false);
+                    study.SetManual(true);study.Initialize();foreach(var g in study.Actors)g.GetComponent<DistanceMeshPreview>().Apply(false);
+                    var proxies=CaptureProxies(study.Actors);var rt=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);rt.Create();c.targetTexture=rt;var im=new Texture2D(1920,1080,TextureFormat.RGB24,false);
+                    study.BuildHud(1920,1080);Canvas.ForceUpdateCanvases();
+                    for(int f=0;f<=125;f++){
+                        study.Advance(f*.05f,.05f);
+                        if(f==43){
+                            Bake(proxies);var position=study.Actors[0].transform.position+Vector3.up*.94f;
+                            c.transform.position=position+new Vector3(-18,12,-8);c.transform.LookAt(position);c.orthographicSize=1.45f;
+                            study.BuildHud(1920,1080);study.ShowRoster(false);Canvas.ForceUpdateCanvases();Render(c,rt,im,output+"/Walk_"+label+".png",true);
+                        }
+                    }
+                    Bake(proxies);PlaceCamera(c,false);study.BuildHud(1920,1080);Canvas.ForceUpdateCanvases();Render(c,rt,im,output+"/RTS_"+label+".png",true);
+                    var center=study.Actors[0].transform.position+Vector3.up*.91f;c.transform.position=center+new Vector3(-18,10,-8);c.transform.LookAt(center);c.orthographicSize=1.45f;
+                    study.BuildHud(1920,1080);study.ShowRoster(false);Canvas.ForceUpdateCanvases();Render(c,rt,im,output+"/Idle_"+label+".png",true);
+                    c.targetTexture=null;rt.Release();UnityEngine.Object.DestroyImmediate(rt);UnityEngine.Object.DestroyImmediate(im);Dispose(proxies);look.Restore();
+                }
+                Debug.Log("TFART51_CAPTURE_PASS "+SystemInfo.graphicsDeviceName);
+            }finally{QualitySettings.renderPipeline=prior;}
+        }
         public static void Stills()=>Capture(false);
         public static void Movie()=>Capture(true);
         static void Capture(bool movie)

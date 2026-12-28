@@ -1,0 +1,1 @@
+Same source controller and three clip references; 15 samples, 53 bones, max local rotation delta 0 deg, max local position delta 0m.

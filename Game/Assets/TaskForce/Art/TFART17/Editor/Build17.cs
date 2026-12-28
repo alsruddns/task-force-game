@@ -657,8 +657,55 @@ namespace TaskForce.Art.CompareBodies
             Check(m.animationError<.01f,"native merged skin mismatch "+m.animationError);
             EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();File.WriteAllText(Report+"/unity_metrics.json",JsonUtility.ToJson(m,true));Debug.Log("TFART17_BUILD_PASS "+JsonUtility.ToJson(m));
         }
+        public static void BuildCloth51()
+        {
+            Root="Assets/TaskForce/Art/TFART51";Report="../Docs/Art/TFART51";SceneName="TFART51_Preview";claire=false;stats.Clear();
+            var scene=EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART50/TFART50_Preview.unity",OpenSceneMode.Single);
+            EditorSceneManager.SaveScene(scene,Root+"/"+SceneName+".unity",true);scene=EditorSceneManager.OpenScene(Root+"/"+SceneName+".unity",OpenSceneMode.Single);
+            var prior=GameObject.Find("Ethan26");Check(prior!=null,"missing original Ethan");
+            var before=Measure(prior);var oldTrack=prior.GetComponent<VisualGaitTransitionPreview>();var oldAnimator=prior.GetComponent<Animator>();
+            Directory.CreateDirectory(Root+"/Materials");AssetDatabase.Refresh();
+            foreach(string role in new[]{"Jacket","Trousers","Pocket"})
+            {
+                string n="Art51_"+role,path=Root+"/Materials/"+n+".mat";
+                foreach(string map in role=="Pocket"?new[]{"Albedo","Normal"}:new[]{"Albedo","Normal","Mask","AO"})
+                {
+                    var imp=(TextureImporter)AssetImporter.GetAtPath(Root+"/Textures/"+n+"_"+map+".png");Check(imp!=null,"missing bake "+map);
+                    imp.textureType=map=="Normal"?TextureImporterType.NormalMap:TextureImporterType.Default;imp.sRGBTexture=map=="Albedo";imp.mipmapEnabled=true;imp.maxTextureSize=role=="Pocket"?512:1024;imp.SaveAndReimport();
+                }
+                var mat=AssetDatabase.LoadAssetAtPath<Material>(path);if(mat==null){mat=new Material(Shader.Find("Universal Render Pipeline/Lit"));AssetDatabase.CreateAsset(mat,path);}
+                mat.SetColor("_BaseColor",role=="Pocket"?new Color(.73f,.77f,.68f,1):new Color(.57f,.61f,.52f,1));mat.SetTexture("_BaseMap",AssetDatabase.LoadAssetAtPath<Texture2D>(Root+"/Textures/"+n+"_Albedo.png"));
+                mat.SetTexture("_BumpMap",AssetDatabase.LoadAssetAtPath<Texture2D>(Root+"/Textures/"+n+"_Normal.png"));mat.EnableKeyword("_NORMALMAP");mat.SetFloat("_BumpScale",role=="Pocket"?.8f:1.12f);
+                if(role!="Pocket"){mat.SetTexture("_MetallicGlossMap",AssetDatabase.LoadAssetAtPath<Texture2D>(Root+"/Textures/"+n+"_Mask.png"));mat.EnableKeyword("_METALLICSPECGLOSSMAP");mat.SetFloat("_Smoothness",1f);
+                    mat.SetTexture("_OcclusionMap",AssetDatabase.LoadAssetAtPath<Texture2D>(Root+"/Textures/"+n+"_AO.png"));mat.EnableKeyword("_OCCLUSIONMAP");mat.SetFloat("_OcclusionStrength",.7f);}
+                else mat.SetFloat("_Smoothness",.12f);
+                mat.SetFloat("_Metallic",0);mat.SetFloat("_Cull",0);EditorUtility.SetDirty(mat);
+            }
+            var m=new Metrics();var prefab=BuildModel(ref m.bindError,ref m.animationError,out m.avatarValid,out m.avatarHuman,out var clips);
+            var native=(GameObject)PrefabUtility.InstantiatePrefab(prefab);native.name="Ethan51";native.transform.SetPositionAndRotation(prior.transform.position,prior.transform.rotation);native.transform.localScale=prior.transform.localScale;
+            var eq=native.GetComponent<ArtEquipmentPreview>();eq.ApplyEquipment("visual.armor.reinforced",null);
+            var face=native.GetComponent<FaceAccessoryPreview>();face.Apply(FaceAccessoryPreview.Style.Hood);
+            native.AddComponent<VignetteActor>().Configure(eq,face,"visual.armor.reinforced",null,FaceAccessoryPreview.Style.Hood,false);
+            var camera=UnityEngine.Object.FindFirstObjectByType<Camera>();var parts=native.GetComponentsInChildren<SkinnedMeshRenderer>(true).Select(s=>new DistanceMeshPreview.Part{renderer=s,nearMesh=s.sharedMesh,farMesh=Reduce(s.sharedMesh,"Ethan51")}).ToArray();
+            native.AddComponent<DistanceMeshPreview>().Configure(parts,camera);native.GetComponent<Animator>().runtimeAnimatorController=oldAnimator.runtimeAnimatorController;
+            native.AddComponent<VisualGaitTransitionPreview>().Configure(oldTrack.Idle,oldTrack.Walk,oldTrack.Jog);oldTrack.Idle.SampleAnimation(native,0);
+            var oldBones=prior.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(s=>s.name=="Base_Combined").bones.ToDictionary(b=>b.name);
+            var newBones=native.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(s=>s.name=="Base_Combined").bones.ToDictionary(b=>b.name);
+            float pose=0,position=0;foreach(var clip in new[]{oldTrack.Idle,oldTrack.Walk,oldTrack.Jog})foreach(float t in new[]{0f,.25f,.5f,.75f,1f}){clip.SampleAnimation(prior,clip.length*t);clip.SampleAnimation(native,clip.length*t);foreach(var b in oldBones){pose=Mathf.Max(pose,Quaternion.Angle(b.Value.localRotation,newBones[b.Key].localRotation));position=Mathf.Max(position,Vector3.Distance(b.Value.localPosition,newBones[b.Key].localPosition));}}
+            Check(pose<.1f&&position<.001f,"original gait pose mismatch");
+            oldTrack.Idle.SampleAnimation(native,0);
+            var slice=GameObject.Find("ART50 visual-only composition").GetComponents<MonoBehaviour>().Single(x=>x.GetType().Name=="Art50Slice");var so=new SerializedObject(slice);var actors=so.FindProperty("actors");actors.GetArrayElementAtIndex(0).objectReferenceValue=native;so.ApplyModifiedPropertiesWithoutUndo();
+            UnityEngine.Object.DestroyImmediate(prior);
+            var after=Measure(native);m.actors=new[]{before,after};var env=GameObject.Find("Map01_EnvironmentModules").GetComponentsInChildren<MeshRenderer>();m.staticRenderers=env.Length;m.staticTriangles=env.Sum(r=>r.GetComponent<MeshFilter>().sharedMesh.triangles.Length/3);m.reducedMeshes=stats.ToArray();
+            Check(after.bones==53&&after.visibleSkins==before.visibleSkins&&after.nearTris<before.nearTris*1.13f&&after.farTris<after.nearTris*.70f,"cloth LOD budget");
+            Check(m.avatarValid&&m.avatarHuman&&m.animationError<.01f,"native body");
+            EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();
+            File.WriteAllText(Report+"/unity_metrics.json",JsonUtility.ToJson(m,true));File.WriteAllText(Report+"/pose_metrics.txt",$"Same source controller and three clip references; 15 samples, 53 bones, max local rotation delta {pose} deg, max local position delta {position}m.");
+        }
+
         static Material ResolveMaterial(string material)
         {
+            if(material.StartsWith("Art51_")){var m=AssetDatabase.LoadAssetAtPath<Material>("Assets/TaskForce/Art/TFART51/Materials/"+material+".mat");Check(m!=null,"missing original cloth 51 "+material);return m;}
             if(material.StartsWith("Art26_")){var m=AssetDatabase.LoadAssetAtPath<Material>("Assets/TaskForce/Art/TFART26/Materials/"+material+".mat");Check(m!=null,"missing cosmetic material "+material);return m;}
             if(material.StartsWith("Art25_")){var m=AssetDatabase.LoadAssetAtPath<Material>("Assets/TaskForce/Art/TFART25/Materials/"+material+".mat");Check(m!=null,"missing Claire outfit material "+material);return m;}
             if(material.StartsWith("Art22_")){var m=AssetDatabase.LoadAssetAtPath<Material>("Assets/TaskForce/Art/TFART22/Materials/"+material+".mat");Check(m!=null,"missing baked cloth material "+material);return m;}

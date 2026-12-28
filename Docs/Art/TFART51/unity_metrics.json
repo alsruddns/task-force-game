@@ -1,0 +1,88 @@
+{
+    "actors": [
+        {
+            "name": "Ethan26",
+            "bones": 53,
+            "visibleSkins": 3,
+            "nearTris": 20426,
+            "farTris": 9733,
+            "materials": 24,
+            "submeshes": 27,
+            "height": 1.911362886428833
+        },
+        {
+            "name": "Ethan51",
+            "bones": 53,
+            "visibleSkins": 3,
+            "nearTris": 20538,
+            "farTris": 9844,
+            "materials": 25,
+            "submeshes": 28,
+            "height": 1.911362886428833
+        }
+    ],
+    "staticRenderers": 44,
+    "staticTriangles": 67775,
+    "bindError": 0.0,
+    "animationError": 9.652457038100693e-7,
+    "avatarValid": true,
+    "avatarHuman": true,
+    "reducedMeshes": [
+        {
+            "name": "Face_Cover",
+            "nearVerts": 705,
+            "farVerts": 529,
+            "nearTris": 1192,
+            "farTris": 858,
+            "clusterSize": 0.00008764620724832639
+        },
+        {
+            "name": "Face_Goggles",
+            "nearVerts": 501,
+            "farVerts": 255,
+            "nearTris": 912,
+            "farTris": 427,
+            "clusterSize": 0.00009219370258506387
+        },
+        {
+            "name": "Face_Hood",
+            "nearVerts": 1900,
+            "farVerts": 1509,
+            "nearTris": 3072,
+            "farTris": 2517,
+            "clusterSize": 0.0001247366744792089
+        },
+        {
+            "name": "Face_Shades",
+            "nearVerts": 467,
+            "farVerts": 224,
+            "nearTris": 848,
+            "farTris": 369,
+            "clusterSize": 0.00006968987145228311
+        },
+        {
+            "name": "MPFB_Ethan_Base",
+            "nearVerts": 11263,
+            "farVerts": 4597,
+            "nearTris": 15242,
+            "farTris": 5783,
+            "clusterSize": 0.0007601388497278094
+        },
+        {
+            "name": "MPFB_Ethan_Heavy",
+            "nearVerts": 1787,
+            "farVerts": 1085,
+            "nearTris": 2224,
+            "farTris": 1544,
+            "clusterSize": 0.00034837613929994404
+        },
+        {
+            "name": "MPFB_Ethan_Light",
+            "nearVerts": 1790,
+            "farVerts": 1069,
+            "nearTris": 2224,
+            "farTris": 1526,
+            "clusterSize": 0.000345931708579883
+        }
+    ]
+}
