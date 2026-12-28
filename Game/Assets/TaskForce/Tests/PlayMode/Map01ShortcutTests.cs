@@ -122,6 +122,83 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator FLocallyReservesTheNextClickForOneMember() => VerifyJumpPreparation(1);
+
+        [UnityTest]
+        public IEnumerator FEscAndRightClickPreserveEightMemberSelection() => VerifyJumpPreparation(8);
+
+        private static IEnumerator VerifyJumpPreparation(int members)
+        {
+            var background = InputSystem.settings.backgroundBehavior;
+            var editor = InputSystem.settings.editorInputBehaviorInPlayMode;
+            Keyboard keyboard = null;
+            Mouse mouse = null;
+            try
+            {
+                InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), members), Is.True);
+                command.ActiveEncounter.Roaming.Stop();
+                yield return null;
+                yield return null;
+
+                keyboard = InputSystem.AddDevice<Keyboard>();
+                mouse = InputSystem.AddDevice<Mouse>();
+                var input = command.GetComponent<RtsInputController>();
+                var selection = command.GetComponent<UnitSelection>();
+                selection.Clear();
+                Vector2 point = new(Screen.width * .5f, Screen.height * .55f);
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = point });
+                yield return Tap(keyboard, Key.F);
+                Assert.That(input.PreparingJump, Is.False);
+                selection.SelectSquad();
+                Assert.That(selection.Selected.Count, Is.EqualTo(members));
+                yield return Tap(keyboard, Key.Space);
+                Assert.That(input.PreparingJump, Is.False);
+                yield return Tap(keyboard, Key.F);
+                Assert.That(input.PreparingJump, Is.True);
+                Assert.That(GameObject.Find("Status").GetComponent<Text>().text,
+                    Is.EqualTo(UiText.Get("JumpPreparationUnavailable")));
+                yield return Tap(keyboard, Key.Escape);
+                Assert.That(input.PreparingJump, Is.False);
+                Assert.That(Time.timeScale, Is.GreaterThan(0));
+
+                yield return Tap(keyboard, Key.F);
+                yield return MouseClick(MouseButton.Right);
+                Assert.That(input.PreparingJump, Is.False);
+                yield return Tap(keyboard, Key.F);
+                yield return MouseClick(MouseButton.Left);
+                Assert.That(input.PreparingJump, Is.False);
+                Assert.That(selection.Selected.Count, Is.EqualTo(members));
+                foreach (var member in command.SquadMembers)
+                {
+                    Assert.That(member.Navigation.HasDestination, Is.False);
+                    Assert.That(member.Navigation.SprintPercent, Is.EqualTo(100));
+                }
+            }
+            finally
+            {
+                if (mouse != null) InputSystem.RemoveDevice(mouse);
+                if (keyboard != null) InputSystem.RemoveDevice(keyboard);
+                InputSystem.settings.backgroundBehavior = background;
+                InputSystem.settings.editorInputBehaviorInPlayMode = editor;
+            }
+
+            IEnumerator MouseClick(MouseButton button)
+            {
+                Vector2 point = mouse.position.ReadValue();
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = point }.WithButton(button));
+                yield return null;
+                yield return null;
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = point });
+                yield return null;
+            }
+        }
+
         private static string Feedback() => GameObject.Find("Shortcut Feedback")?.GetComponent<Text>().text;
 
         private static IEnumerator Tap(Keyboard keyboard, params Key[] keys)

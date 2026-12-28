@@ -33,6 +33,7 @@ namespace TaskForce.Rts
         private readonly Action save;
         internal int Revision { get; private set; }
         internal bool HasPreset => preset != null;
+        internal bool JumpKeyAvailable => Array.IndexOf(active, Key.F) < 0;
 
         internal ShortcutBindings(ShortcutSaveData data = null, Action save = null)
         {
@@ -86,11 +87,13 @@ namespace TaskForce.Rts
         {
             if (saved?.Length != Defaults.Length) return null;
             for (int i = 0; i < saved.Length; i++)
-                if (Check(saved, (ShortcutAction)i, saved[i], out _) != ShortcutBindResult.Applied) return null;
+                if (Check(saved, (ShortcutAction)i, saved[i], out _, allowLegacyJumpBinding: true) != ShortcutBindResult.Applied)
+                    return null;
             return (Key[])saved.Clone();
         }
 
-        private static ShortcutBindResult Check(Key[] current, ShortcutAction action, Key key, out ShortcutAction conflict)
+        private static ShortcutBindResult Check(Key[] current, ShortcutAction action, Key key,
+            out ShortcutAction conflict, bool allowLegacyJumpBinding = false)
         {
             conflict = default;
             if (key == Key.None)
@@ -100,6 +103,7 @@ namespace TaskForce.Rts
                 return action == ShortcutAction.QueueModifier ? ShortcutBindResult.Applied : ShortcutBindResult.Reserved;
             if (key == Key.Escape)
                 return action == ShortcutAction.Pause ? ShortcutBindResult.Applied : ShortcutBindResult.Reserved;
+            if (key == Key.F && !allowLegacyJumpBinding) return ShortcutBindResult.Reserved;
             if (key is Key.A or Key.S or Key.H or Key.C or Key.T or Key.Q or Key.W or Key.E or Key.R or Key.B or Key.X or
                 Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.Enter or Key.NumpadEnter or Key.Space or
                 >= Key.F1 and <= Key.F8) return ShortcutBindResult.Reserved;

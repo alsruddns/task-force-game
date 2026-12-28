@@ -34,6 +34,8 @@ namespace TaskForce.Rts
         private EventSystem raycastEventSystem;
         private PointerEventData uiPointer;
         private bool targeting;
+        internal bool PreparingJump { get; private set; }
+        internal event System.Action JumpPreparationChanged;
         private bool placingTestFlare;
         private bool placingMarker;
         private SquadUnit itemSource;
@@ -151,6 +153,7 @@ namespace TaskForce.Rts
         private void OnEnable()
         {
             activeActions.Enable();
+            selection.SelectionChanged += CancelJumpPreparation;
             if (command != null) command.ItemAimRequested += BeginItemAim;
         }
 
@@ -165,6 +168,7 @@ namespace TaskForce.Rts
         private void OnDisable()
         {
             if (command != null) command.ItemAimRequested -= BeginItemAim;
+            if (selection != null) selection.SelectionChanged -= CancelJumpPreparation;
             if (activeActions != null)
                 activeActions.Disable();
             CancelGesture();
@@ -199,7 +203,11 @@ namespace TaskForce.Rts
                 CancelGesture();
                 return;
             }
-            if (!command.AcceptsWorldInput || Time.timeScale <= 0) return;
+            if (!command.AcceptsWorldInput || Time.timeScale <= 0)
+            {
+                CancelJumpPreparation();
+                return;
+            }
             Vector2 position = pointer.ReadValue<Vector2>();
             var focus = EventSystem.current?.currentSelectedGameObject?.GetComponentInParent<Selectable>();
             if (focus is not InputField)
@@ -232,6 +240,15 @@ namespace TaskForce.Rts
                 if (Pressed(keys, ShortcutAction.Inventory)) inventoryShown = !inventoryShown;
                 if (Pressed(keys, ShortcutAction.Pickup)) InventorySlotUsed?.Invoke(command.TakeNearbySupply());
             }
+            if (command.IsMapPreview && !overUi && focus == null && keys?.fKey.wasPressedThisFrame == true &&
+                command.Display.Shortcuts.JumpKeyAvailable && selection.Selected.Count > 0)
+            {
+                bool begin = !PreparingJump;
+                CancelGesture();
+                if (begin) SetJumpPreparation(true);
+                return;
+            }
+
             ReadSkillKeys(keys, overUi, focus);
             bool worldOrderPressed = command.Display.Shortcuts.IsDefault(ShortcutAction.WorldCommand)
                 ? moveOrder.WasPressedThisFrame()
@@ -271,6 +288,12 @@ namespace TaskForce.Rts
                     CancelGesture();
                     targeting = true;
                 }
+            }
+            if (PreparingJump)
+            {
+                if (worldOrderPressed || moveOrder.WasPressedThisFrame() || (select.WasPressedThisFrame() && !overUi))
+                    CancelGesture();
+                return;
             }
             if (worldOrderPressed)
             {
@@ -374,7 +397,7 @@ namespace TaskForce.Rts
         {
             var menu = command.GetComponent<FormationPanel>();
             if (menu?.HandleSaveMenuEscape() == true) return true;
-            bool handled = aimedItem != null || aimedSkill != null || command.CancelSelectedQueuedMoves() ||
+            bool handled = PreparingJump || aimedItem != null || aimedSkill != null || command.CancelSelectedQueuedMoves() ||
                 (allowPause && menu?.TogglePause() == true) ||
                 (command.CancelSelectedTreatment() | command.CancelSelectedSkills());
             if (handled) CancelGesture();
@@ -503,8 +526,18 @@ namespace TaskForce.Rts
             TestFlarePlacementChanged?.Invoke(false);
         }
 
+        private void SetJumpPreparation(bool value)
+        {
+            if (PreparingJump == value) return;
+            PreparingJump = value;
+            JumpPreparationChanged?.Invoke();
+        }
+
+        private void CancelJumpPreparation() => SetJumpPreparation(false);
+
         private void CancelGesture()
         {
+            CancelJumpPreparation();
             CancelTestFlarePlacement();
             placingMarker = false;
             placementYaw = 0;

@@ -671,6 +671,7 @@ namespace TaskForce.Rts
             ["GrowthSelection"] = ("Select one living unit to invest.", "투자할 생존 대원 한 명을 선택하세요."),
             ["Selected"] = ("Selected {0} / {1}", "선택 {0} / {1}"),
             ["SelectionFloor"] = ("{0}/{1} · Floor {2}", "{0}/{1} · {2}층"),
+            ["JumpPreparationUnavailable"] = ("F jump unavailable in this build", "이 빌드에서는 F 점프를 사용할 수 없습니다"),
             ["SelectionMixedFloors"] = ("{0}/{1} · Mixed floors", "{0}/{1} · 여러 층"),
             ["Details"] = ("Details", "상세"),
             ["HideDetails"] = ("Hide details", "상세 닫기"),

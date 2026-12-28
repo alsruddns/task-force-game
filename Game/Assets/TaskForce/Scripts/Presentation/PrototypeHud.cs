@@ -287,7 +287,7 @@ namespace TaskForce.Rts
             RefreshSelection();
             displayedSprintPercent = -1;
             LateUpdate();
-            statusText.text = UiText.Get(statusKey, statusArguments);
+            RefreshStatusText();
         }
 
         private void ShowMarkerResult(MapPlacementResult result) => ShowStatus(result switch
@@ -303,8 +303,11 @@ namespace TaskForce.Rts
         {
             statusKey = key;
             statusArguments = arguments;
-            statusText.text = UiText.Get(key, arguments);
+            RefreshStatusText();
         }
+
+        private void RefreshStatusText() =>
+            statusText.text = input.PreparingJump ? UiText.Get("JumpPreparationUnavailable") : UiText.Get(statusKey, statusArguments);
 
         private void StartRegularDemo() => StartWave(command.StartWaveDemo());
 
@@ -378,6 +381,7 @@ namespace TaskForce.Rts
             input.InventorySlotUsed += ShowSupplyResult;
             command.TargetedSupplyChanged += ShowSupplyResult;
             input.MarkerPlacementResult += ShowMarkerResult;
+            input.JumpPreparationChanged += RefreshStatusText;
             command.MoveIssued += ShowCommand;
             command.StanceChanged += RefreshStance;
             resetCameraButton.onClick.AddListener(cameraController.ResetCamera);
@@ -405,6 +409,7 @@ namespace TaskForce.Rts
             input.InventorySlotUsed -= ShowSupplyResult;
             command.TargetedSupplyChanged -= ShowSupplyResult;
             input.MarkerPlacementResult -= ShowMarkerResult;
+            input.JumpPreparationChanged -= RefreshStatusText;
             Inspect(null);
             command.MoveIssued -= ShowCommand;
             command.StanceChanged -= RefreshStance;
