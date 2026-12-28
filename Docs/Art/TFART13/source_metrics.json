@@ -1,0 +1,30 @@
+[
+  {
+    "name": "Ethan_Field",
+    "meshParts": 83,
+    "beforeTriangles": 25913,
+    "allTriangles": 26617,
+    "bones": 22,
+    "actions": [
+      "Ethan_Field_Attack",
+      "Ethan_Field_Hit",
+      "Ethan_Field_Idle",
+      "Ethan_Field_Run",
+      "Ethan_Field_Walk"
+    ]
+  },
+  {
+    "name": "Claire_Field",
+    "meshParts": 89,
+    "beforeTriangles": 25913,
+    "allTriangles": 26881,
+    "bones": 22,
+    "actions": [
+      "Claire_Field_Attack",
+      "Claire_Field_Hit",
+      "Claire_Field_Idle",
+      "Claire_Field_Run",
+      "Claire_Field_Walk"
+    ]
+  }
+]

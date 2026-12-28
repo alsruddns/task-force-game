@@ -1,0 +1,2 @@
+    Renderer: Radeon RX 570 Series (ID=0x67df)
+TFART13_RENDER_PASS Radeon RX 570 Series

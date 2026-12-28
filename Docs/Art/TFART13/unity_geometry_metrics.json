@@ -1,0 +1,131 @@
+{
+    "actors": 11,
+    "beforeVisibleSkins": 29,
+    "afterVisibleSkins": 29,
+    "beforeVisibleTriangles": 170283,
+    "afterVisibleTriangles": 173475,
+    "beforeFarTriangles": 74669,
+    "afterFarTriangles": 68540,
+    "beforeSubmeshes": 188,
+    "afterSubmeshes": 206,
+    "maxBindPoseDifference": 0.0,
+    "maxAnimatedVertexDifference": 7.166513569245581e-7,
+    "appearances": [
+        "Ethan_Field",
+        "Claire_Field"
+    ],
+    "reducedMeshes": [
+        {
+            "name": "Face_Cover",
+            "nearVerts": 705,
+            "farVerts": 537,
+            "nearTris": 1192,
+            "farTris": 880,
+            "clusterSize": 0.00008425628038821742
+        },
+        {
+            "name": "Face_Goggles",
+            "nearVerts": 501,
+            "farVerts": 247,
+            "nearTris": 912,
+            "farTris": 409,
+            "clusterSize": 0.00008953994256444275
+        },
+        {
+            "name": "Face_Hood",
+            "nearVerts": 1974,
+            "farVerts": 1389,
+            "nearTris": 3792,
+            "farTris": 2650,
+            "clusterSize": 0.00010991030285367742
+        },
+        {
+            "name": "Face_Shades",
+            "nearVerts": 467,
+            "farVerts": 221,
+            "nearTris": 848,
+            "farTris": 366,
+            "clusterSize": 0.0000663447572151199
+        },
+        {
+            "name": "Claire_Field_Base",
+            "nearVerts": 10397,
+            "farVerts": 3994,
+            "nearTris": 12229,
+            "farTris": 4349,
+            "clusterSize": 0.0007516891928389669
+        },
+        {
+            "name": "Claire_Field_Heavy",
+            "nearVerts": 3834,
+            "farVerts": 1533,
+            "nearTris": 4124,
+            "farTris": 1261,
+            "clusterSize": 0.0006021820590831339
+        },
+        {
+            "name": "Claire_Field_Light",
+            "nearVerts": 2767,
+            "farVerts": 1208,
+            "nearTris": 2872,
+            "farTris": 943,
+            "clusterSize": 0.0005966066964901984
+        },
+        {
+            "name": "Face_Cover",
+            "nearVerts": 705,
+            "farVerts": 530,
+            "nearTris": 1192,
+            "farTris": 865,
+            "clusterSize": 0.00008686214277986437
+        },
+        {
+            "name": "Face_Goggles",
+            "nearVerts": 501,
+            "farVerts": 240,
+            "nearTris": 912,
+            "farTris": 396,
+            "clusterSize": 0.00009230921568814665
+        },
+        {
+            "name": "Face_Hood",
+            "nearVerts": 1974,
+            "farVerts": 1378,
+            "nearTris": 3792,
+            "farTris": 2632,
+            "clusterSize": 0.00011330959387123585
+        },
+        {
+            "name": "Face_Shades",
+            "nearVerts": 467,
+            "farVerts": 225,
+            "nearTris": 848,
+            "farTris": 375,
+            "clusterSize": 0.0000696898641763255
+        },
+        {
+            "name": "Ethan_Field_Base",
+            "nearVerts": 10204,
+            "farVerts": 3933,
+            "nearTris": 12141,
+            "farTris": 4466,
+            "clusterSize": 0.0007516891928389669
+        },
+        {
+            "name": "Ethan_Field_Heavy",
+            "nearVerts": 3642,
+            "farVerts": 1363,
+            "nearTris": 4036,
+            "farTris": 1165,
+            "clusterSize": 0.0006021820590831339
+        },
+        {
+            "name": "Ethan_Field_Light",
+            "nearVerts": 2574,
+            "farVerts": 1051,
+            "nearTris": 2784,
+            "farTris": 889,
+            "clusterSize": 0.0005966066964901984
+        }
+    ]
+}

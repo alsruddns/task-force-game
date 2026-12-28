@@ -1,0 +1,1 @@
+{"name":"TaskForce.Art.CharacterPolish.Editor","references":["TaskForce.Art.MotionPreview","TaskForce.Art.Preview","TaskForce.Art.FacePreview","TaskForce.Art.EnvironmentPreview","TaskForce.Art.DistancePreview","TaskForce.Art.LightingPreview","Unity.RenderPipelines.Universal.Runtime","Unity.RenderPipelines.Core.Runtime"],"includePlatforms":["Editor"]}

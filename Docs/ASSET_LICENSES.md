@@ -93,3 +93,6 @@ Original locally authored idle, walk and run animation curves on the existing GN
 
 ## TF-ART-12 continuation (2026-12-28)
 Original deterministic macro-weathering color maps derived locally from the already verified TF-ART-06 Poly Haven CC0 photographs: FineAsphalt, Pavement, WeatheredWall, Ground and Roof. No new external retrieval or provider. Exact local input and output map relationships in Docs/Art/TFART12/weathering_provenance.json; upstream authors, asset pages, hashes and CC0 license retained in Docs/Art/TFART06/cc0_provenance.json. The new facade/roof decorative elements and plaza repairs/pallets are locally authored geometry. Retain existing GNM Apache 2.0 and CC0 records.
+
+## TF-ART-13 continuation (2026-12-28)
+Ethan_Field and Claire_Field are original locally tailored clothed appearances derived from the existing licensed GNM mesh and same 22-bone rig, with previous original animation curves, revised cosmetic geometry/mesh normals and original deterministic textile maps. No raw GNM model weights, outside asset provider or paid service. Source/Unity art files under ArtPipeline/TF-ART-13 and Game/Assets/TaskForce/Art/TFART13. Retain existing Google GNM Apache 2.0 LICENSE and exact attribution and existing Poly Haven CC0 records.
