@@ -22,6 +22,26 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void RevivalUsesOneWorldMeterAndTheApprovedUltimateRanks()
+        {
+            var progress = MatchCoreRules.NewProgression();
+            var skill = ClassSkills.Resurrection;
+            Assert.That(skill.TryRank(progress, out _), Is.False);
+            Assert.That(progress.InvestSkill(GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.LevelLocked));
+            progress.AwardExperience(100000m);
+            int[] hp = { 25, 40, 55, 70 };
+            for (int rank = 0; rank < 4; rank++)
+            {
+                Assert.That(progress.InvestSkill(GrowthSkill.R, rank), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(skill.TryRank(progress, out var data), Is.True);
+                Assert.That(data.Range, Is.EqualTo(1));
+                Assert.That(data.Energy, Is.EqualTo(80 + 10 * rank));
+                Assert.That(data.Cooldown, Is.EqualTo(180));
+                Assert.That(data.RevivalPercent, Is.EqualTo(hp[rank]));
+            }
+        }
+
+        [Test]
         public void RankDataKeepsTreatmentAndStimulantSeparate()
         {
             var progress = MatchCoreRules.NewProgression();

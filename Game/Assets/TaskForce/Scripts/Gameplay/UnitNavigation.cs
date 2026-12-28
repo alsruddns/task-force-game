@@ -9,6 +9,7 @@ namespace TaskForce.Rts
         [SerializeField] private RtsPrototypeSettings settings;
         private NavMeshAgent agent;
         private bool initialized;
+        private bool preciseApproach;
         private RtsPrototypeSettings.MovementConfiguration config;
         private float sprintRemaining;
         private float walkSpeed;
@@ -67,20 +68,40 @@ namespace TaskForce.Rts
         {
             // The prefab starts with its native agent disabled. Start happens
             // after the baked NavMeshSurface has registered its data.
-            NavMeshQueryFilter filter = new() { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
-            if (!NavMesh.SamplePosition(transform.position, out NavMeshHit hit, settings.MovementSettings.sampleRadius, filter))
+            if (!TrySpawnPosition(transform.position, settings.MovementSettings.sampleRadius, out var snapped))
             {
                 Debug.LogError($"No walkable NavMesh at {name}'s spawn position.", this);
                 return;
             }
 
-            transform.position = hit.position;
+            transform.position = snapped;
             agent.enabled = true;
             if (!agent.isOnNavMesh)
             {
                 agent.enabled = false;
                 Debug.LogError($"Unable to activate the NavMeshAgent for {name}.", this);
             }
+        }
+
+        internal bool TrySpawnPosition(Vector3 point, float radius, out Vector3 destination)
+        {
+            bool found = NavMesh.SamplePosition(point, out var hit, radius, Filter);
+            destination = hit.position;
+            return found;
+        }
+
+        internal bool CanReachDirectly(Vector3 point) => IsReady &&
+            TrySpawnPosition(point, .2f, out var target) &&
+            !NavMesh.Raycast(transform.position, target, out _, Filter) &&
+            !Physics.Linecast(transform.position + Vector3.up * .45f, point + Vector3.up * .45f,
+                LayerMask.GetMask("Obstacle"), QueryTriggerInteraction.Ignore);
+
+        private NavMeshQueryFilter Filter => new() { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
+
+        internal void ResetStamina()
+        {
+            CancelSprint();
+            sprintRemaining = config.sprintCapacity;
         }
 
         public bool TryPlan(Vector3 target, NavMeshPath path)
@@ -90,12 +111,14 @@ namespace TaskForce.Rts
 
         public bool TryApply(Vector3 target, NavMeshPath path) => TryApply(target, path, false);
 
-        internal bool TryApply(Vector3 target, NavMeshPath path, bool fromQueue)
+        internal bool TryApply(Vector3 target, NavMeshPath path, bool fromQueue, bool closeContact = false)
         {
             if (ActionBlocked || !IsReady || path.status != NavMeshPathStatus.PathComplete || !agent.SetPath(path))
                 return false;
 
             agent.isStopped = false;
+            preciseApproach = closeContact;
+            agent.stoppingDistance = closeContact ? .02f : config.stoppingDistance;
             combatant?.ApplyOrder(Order.Move, null, replaceSkillOrders: !fromQueue);
             Destination = target;
             HasDestination = true;
@@ -105,7 +128,7 @@ namespace TaskForce.Rts
         internal bool PathFinished(out bool arrived)
         {
             arrived = IsReady && HasDestination &&
-                (transform.position - Destination).sqrMagnitude <= Mathf.Pow(agent.stoppingDistance + .15f, 2);
+                (transform.position - Destination).sqrMagnitude <= Mathf.Pow(agent.stoppingDistance + (preciseApproach ? .01f : .15f), 2);
             return arrived || !IsReady || !HasDestination || (!agent.pathPending &&
                 (!agent.hasPath || agent.pathStatus != NavMeshPathStatus.PathComplete));
         }
@@ -140,9 +163,11 @@ namespace TaskForce.Rts
         public void Stop()
         {
             HasDestination = false;
+            preciseApproach = false;
             Destination = default;
             if (!IsReady) return;
             agent.ResetPath();
+            agent.stoppingDistance = config.stoppingDistance;
             agent.velocity = Vector3.zero;
         }
 
@@ -152,7 +177,7 @@ namespace TaskForce.Rts
             if (agent != null)
             {
                 CancelSprint();
-                sprintRemaining = config.sprintCapacity;
+                if (combatant?.IsSquadCorpse != true) sprintRemaining = config.sprintCapacity;
                 agent.enabled = false;
             }
         }

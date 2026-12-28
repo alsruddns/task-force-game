@@ -11,6 +11,7 @@ namespace TaskForce.Rts
 
         internal const double RadarEnergyPerSecond = 1;
         internal const double MedicRecovery = .5;
+        internal const float MedicContactRange = 1;
 
         internal static (float Accuracy, float Critical, float CriticalDamage) Marksmanship(string role, int rank) =>
             role switch
@@ -30,10 +31,10 @@ namespace TaskForce.Rts
 
         private static readonly SkillRankData[] StimulantRanks =
         {
-            new(30, 45, duration: 7, movementBonus: .05f, intervalReduction: .05f),
-            new(30, 45, duration: 7, movementBonus: .1f, intervalReduction: .075f),
-            new(30, 45, duration: 7, movementBonus: .15f, intervalReduction: .1f),
-            new(30, 45, duration: 7, movementBonus: .2f, intervalReduction: .15f)
+            new(30, 45, range: MedicContactRange, duration: 7, movementBonus: .05f, intervalReduction: .05f),
+            new(30, 45, range: MedicContactRange, duration: 7, movementBonus: .1f, intervalReduction: .075f),
+            new(30, 45, range: MedicContactRange, duration: 7, movementBonus: .15f, intervalReduction: .1f),
+            new(30, 45, range: MedicContactRange, duration: 7, movementBonus: .2f, intervalReduction: .15f)
         };
 
         private static readonly SkillDefinition RifleTraining = new("rifle-marksmanship", GrowthSkill.Q, 1,
@@ -44,20 +45,22 @@ namespace TaskForce.Rts
             SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(0, 0) }, null,
             passive: true, labelKey: "SkillMarksmanship");
 
-        private static readonly SkillDefinition RifleStimulant = Stimulant("rifle-stimulant", "SkillStimulant");
-        private static readonly SkillDefinition MedicStimulant = Stimulant("medic-stimulant", "SkillMedicStimulant");
+        private static readonly SkillDefinition RifleStimulant = Stimulant("rifle-stimulant", "SkillStimulant", SkillTargetKind.Self);
+        private static readonly SkillDefinition MedicStimulant = Stimulant("medic-stimulant", "SkillMedicStimulant", SkillTargetKind.Support);
 
         internal static readonly SkillDefinition FirstAid = new("medic-first-aid", GrowthSkill.Q, 1,
-            SkillDelivery.Instant, SkillTargetKind.Self, new SkillRankData[]
+            SkillDelivery.Instant, SkillTargetKind.Support, new SkillRankData[]
             {
-                new(30, 20, healing: 60), new(35, 20, healing: 90), new(40, 20, healing: 120), new(45, 20, healing: 150)
+                new(30, 20, range: MedicContactRange, healing: 60), new(35, 20, range: MedicContactRange, healing: 90),
+                new(40, 20, range: MedicContactRange, healing: 120), new(45, 20, range: MedicContactRange, healing: 150)
             }, (actor, target, rank) => actor.ApplySkillTreatment(target.Ally ?? actor, InjuryTreatment.MedicAid, rank.Healing),
             (actor, target, _) => (target.Ally ?? actor).NeedsSkillTreatment(InjuryTreatment.MedicAid), labelKey: "SkillMedicAid");
 
         internal static readonly SkillDefinition InfectionTreatment = new("medic-infection-aid", GrowthSkill.W, 1,
-            SkillDelivery.Instant, SkillTargetKind.Self, new SkillRankData[]
+            SkillDelivery.Instant, SkillTargetKind.Support, new SkillRankData[]
             {
-                new(25, 25, healing: 10), new(30, 25, healing: 20), new(35, 25, healing: 30), new(40, 25, healing: 40)
+                new(25, 25, range: MedicContactRange, healing: 10), new(30, 25, range: MedicContactRange, healing: 20),
+                new(35, 25, range: MedicContactRange, healing: 30), new(40, 25, range: MedicContactRange, healing: 40)
             }, (actor, target, rank) => actor.ApplySkillTreatment(target.Ally ?? actor, InjuryTreatment.InfectionCure, rank.Healing),
             (actor, target, _) => (target.Ally ?? actor).NeedsSkillTreatment(InjuryTreatment.InfectionCure), labelKey: "SkillMedicInfection");
 
@@ -66,8 +69,16 @@ namespace TaskForce.Rts
             (actor, _, _) => actor.ToggleItemRadar(), (actor, _, _) => actor.ItemRadarActive || actor.Energy > 0,
             labelKey: "SkillItemRadar");
 
-        private static SkillDefinition Stimulant(string id, string label) => new(id, GrowthSkill.E, 1,
-            SkillDelivery.Instant, SkillTargetKind.Self, StimulantRanks,
+        internal static readonly SkillDefinition Resurrection = new("medic-resurrection", GrowthSkill.R, 1,
+            SkillDelivery.Instant, SkillTargetKind.Corpse, new SkillRankData[]
+            {
+                new(80, 180, range: MedicContactRange, revivalPercent: 25), new(90, 180, range: MedicContactRange, revivalPercent: 40),
+                new(100, 180, range: MedicContactRange, revivalPercent: 55), new(110, 180, range: MedicContactRange, revivalPercent: 70)
+            }, null, (actor, target, rank) => target.Ally.CanRevive, labelKey: "SkillResurrection",
+            tryCommit: (actor, target, rank) => target.Ally.Revive(rank.RevivalPercent));
+
+        private static SkillDefinition Stimulant(string id, string label, SkillTargetKind targetKind) => new(id, GrowthSkill.E, 1,
+            SkillDelivery.Instant, targetKind, StimulantRanks,
             (actor, target, rank) => (target.Ally ?? actor).ApplyStimulant(rank, UnityEngine.Time.timeAsDouble),
             (actor, target, rank) => (target.Ally ?? actor).CanApplyStimulant(rank), labelKey: label);
 
@@ -78,6 +89,7 @@ namespace TaskForce.Rts
             (Medic, GrowthSkill.Q) => FirstAid,
             (Medic, GrowthSkill.W) => InfectionTreatment,
             (Medic, GrowthSkill.E) => MedicStimulant,
+            (Medic, GrowthSkill.R) => Resurrection,
             (Scout, GrowthSkill.Q) => ScoutTraining,
             (Scout, GrowthSkill.E) => ItemRadar,
             _ => null

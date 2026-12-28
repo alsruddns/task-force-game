@@ -29,6 +29,7 @@ namespace TaskForce.Rts.Tests
             double hp = medic.CurrentHealth;
             double mp = medic.Energy;
             Press("Skill W");
+            Press("Skill W");
             Assert.That(unit.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
             Assert.That(medic.CurrentHealth, Is.EqualTo(hp + 12).Within(.001));
             Assert.That(medic.Energy, Is.EqualTo(mp - 25));
@@ -41,6 +42,7 @@ namespace TaskForce.Rts.Tests
             hp = medic.CurrentHealth;
             mp = medic.Energy;
             Press("Skill Q");
+            Press("Skill Q");
             Assert.That(medic.CurrentHealth, Is.EqualTo(hp + 72).Within(.001));
             Assert.That(medic.Energy, Is.EqualTo(mp - 30));
             Assert.That(medic.HasInjury(Injury.Infection), Is.True);
@@ -48,6 +50,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(unit.SkillOrders.Read(ClassSkills.FirstAid, Time.timeAsDouble).Seconds, Is.EqualTo(20).Within(.01));
 
             float walk = medic.WalkSpeed;
+            Press("Skill E");
             Press("Skill E");
             Assert.That(medic.WalkSpeed, Is.EqualTo(walk + .5).Within(.001));
             Press("Toggle Skills");
@@ -60,7 +63,7 @@ namespace TaskForce.Rts.Tests
             Inflict(ally, Injury.Critical);
             Inflict(ally, Injury.Infection);
             Assert.That(ally.ActionBlocked, Is.True);
-            Assert.That(command.UseSkill(unit, ClassSkills.FirstAid, new SkillTarget(default, ally), false), Is.EqualTo(SkillResult.InvalidTarget));
+            Assert.That(command.UseSkill(unit, ClassSkills.FirstAid, new SkillTarget(default, ally), false), Is.EqualTo(SkillResult.Cooldown));
             Assert.That(ally.ActionBlocked, Is.True);
             Assert.That(medic.ApplySkillTreatment(ally, InjuryTreatment.MedicAid, 60), Is.True);
             Assert.That(ally.ActionBlocked, Is.False);

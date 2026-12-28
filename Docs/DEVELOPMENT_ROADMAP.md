@@ -319,3 +319,15 @@ GDD v0.58 §§6.1, 6.3–6.4 및 AGENTS v21 기준. TF-CORE-04A 스킬 실행과
 Edit Mode `ClassSkillDataTests|SkillTimingTests` 6/6, Play Mode `Map01ClassSkillTests|Map01SkillTests|Map01AutoGrowthTests|Map01InjuryTests` 10/10. 랭크별 수치, Q·W 치료 범주, 훈련 효과, 자동 투자, 각성제 재부여·만료, 레이더 거리·토글·일시정지·고갈, QWER/B와 기존 단축키 분리를 확인했다.
 
 Windows x64 `Game/Builds/TFCORE04B/TaskForce.exe`에서 Map01 출격 후 성장에서 해당 스킬을 투자한다. 자동 실행 인수는 `-batchmode -nographics -tfCore04B -tfFarmSeed 3103 -logFile TFCORE04B-Windows.log`이다. 세 병과를 편성해 의무병 Q HP +60·MP −30·CD20, Q/W의 부상·감염 분리, E 이동·공격간격 보정, 정찰병 E 실제 보급 탐지와 토글, 시뮬레이션 2초간 MP2 소모를 확인했다. Windows 실행 종료 코드 0. 결과 XML과 로그는 로컬 `Game/Logs/TFCORE04B-*`에 보관했다. 잠금 상태에서 직접 키·마우스 조작과 한글·표식 렌더링은 수동 미검수다.
+
+## TF-CORE-04C 의무장교 1m 아군 치료·소생
+
+GDD v0.59와 AGENTS v22 기획실 원문을 동기화했다. 04A의 이동·시전 예약, 04B의 치료·각성제 효과와 인벤토리 이전을 재사용했다.
+
+- 의무장교 Q·W·E는 키 입력 후 생존 아군을 클릭하면 지정된다. 키를 다시 누르거나 자신을 클릭해 자기 대상으로 사용할 수 있다. R은 시체 표식을 지정한다. Shift로 이동과 스킬을 예약한다. 아군과 시체의 실제 월드 거리 1m 이내, 같은 층, 직접 접근 가능한 구간에서만 발동한다. 범위 밖에서는 NavMesh 경로로 이동하고 대상 위치가 바뀌면 재검사한다. 취소, 경로 실패, MP 부족, 이미 소생했거나 탈출한 대상은 비용을 확정하지 않는다. 기존 스킬 타이밍을 사용했으며 새 시전 준비값은 지정하지 않았다.
+- Q는 중상을 포함한 비감염 부상을 해제하고 HP를 회복한다. W는 감염을 해제하고 해당 HP를 회복한다. E는 기존 각성제 규칙을 유지한다. R은 기존 Lv6/11/16/20 해금, MP80/90/100/110, 기본 CD180초, 최대 HP의 25/40/55/70%를 적용한다. 소생 시 MP·쉴드 0, 스태미나 최대, 상태이상 해제로 시작한다. 동일 대원 객체와 ID, 편성, 성장, 남은 인벤토리를 유지한다. 사망 중에는 게임 시간으로 스킬 충전 및 기존 장비 쿨타임이 흐르고 자연재생은 중지된다. 경기 일시정지 중에는 게임 시간이 멈춘다.
+- 시체 표식과 남은 물품은 소생할 때까지 유지한다. 시체를 우클릭하면 기존 인벤토리 이전 범위인 9m로 접근하여 호환 물품 하나를 실제로 옮긴다. 수신 슬롯이 가득 찼거나 호환되지 않으면 시체에 남는다. 옮겨진 인벤토리 인스턴스는 소생 시 되돌아오지 않는다. Map01의 분대 등록은 유지하며 별도 숫자키 부대 저장 기능은 이 단계의 구현·검증 범위 밖이다.
+
+Edit Mode `ClassSkillDataTests|SkillTimingTests|InventoryLogisticsTests` 15/15. Play Mode `Map01RevivalTests|Map01SkillTests|Map01ClassSkillTests|Map01FloorTests` 14/14. 정확히 1m와 1m 초과, NavMesh 접근과 목표 이동, Shift, 층 분리, 취소와 MP 부족, 유효하지 않은 시체, 사망 중 쿨타임과 일시정지, 회수 물품 인스턴스 및 소생 후 상태를 확인했다.
+
+사용 중인 기존 빌드와 별개인 Windows x64 `Game/Builds/TFCORE04C/TaskForce.exe`를 생성했다. `-batchmode -nographics -tfCore04C -tfFarmSeed 3103 -logFile TFCORE04C-Windows.log` 자동 실행에서 Map01 편성 → HUD 대상 지정 → 접근 치료 → 시체 표식 선택 및 물품 회수 → 접근 소생을 통과했다. 로그의 3자리 거리 표기는 치료 1.000m, 소생 1.000m이고 소생 직후 HP75, MP0, 쉴드0이다. 종료 코드는 0이었다. 테스트 결과와 빌드 로그는 로컬 `Game/Logs/TFCORE04C-*`에 있다. 이 실행은 비그래픽 자동 검증이며 직접 키·마우스 조작 및 한글·표식 렌더링은 미검수다.

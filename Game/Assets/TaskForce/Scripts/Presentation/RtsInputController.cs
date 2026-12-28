@@ -269,6 +269,12 @@ namespace TaskForce.Rts
 
         private void IssueWorldMove(Vector2 position)
         {
+            var corpse = command.IsMapPreview ? command.ActiveEncounter.PickCorpse(cameraController.ViewCamera, position) : null;
+            if (corpse != null)
+            {
+                SkillInputResult = command.RecoverCorpse(corpse, shift.IsPressed());
+                return;
+            }
             if (TryPickGround(position, out var point))
             {
                 if (command.IsMapPreview && shift.IsPressed()) command.QueueSelectedMove(point);

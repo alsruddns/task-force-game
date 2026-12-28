@@ -68,7 +68,7 @@ namespace TaskForce.Rts
             string status = UiText.Get("Skill" + result);
             if (orders.LastFailure != SkillResult.None && orders.LastFailure != result)
                 status += " · " + UiText.Get("SkillLastFailure", UiText.Get("Skill" + orders.LastFailure));
-            skillStatus.text = input.AimingSkill ? UiText.Get("SkillAim") :
+            skillStatus.text = input.AimingSkill ? UiText.Get(input.AimingSupport ? "SkillAimSupport" : "SkillAim") :
                 UiText.Get("SkillStatus", UiText.Role(unit.DeploymentMember?.RoleId, unit.DeploymentMember?.RoleLabel ?? unit.name),
                     orders.Pending, status);
             var actor = unit.GetComponent<Combatant>();

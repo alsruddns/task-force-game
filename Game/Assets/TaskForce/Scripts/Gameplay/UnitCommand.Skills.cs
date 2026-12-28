@@ -49,7 +49,17 @@ namespace TaskForce.Rts
             if (!IsMapPreview || !AcceptsWorldInput || source == null || source != ActiveSkillUnit || Time.timeScale <= 0)
                 return SkillResult.Blocked;
             return source.SkillOrders.Submit(skill, target, append, Time.timeAsDouble,
-                (point, range) => TryQueuedMove(source.Navigation, point, range));
+                (point, range) => TryQueuedMove(source.Navigation, point, range, skill?.RequiresContact == true));
+        }
+
+        internal SkillResult RecoverCorpse(Combatant corpse, bool append)
+        {
+            var source = ActiveSkillUnit;
+            if (!IsMapPreview || !AcceptsWorldInput || source == null || Time.timeScale <= 0)
+                return SkillResult.Blocked;
+            return source.SkillOrders.QueueRecovery(new SkillTarget(default, corpse), append, Time.timeAsDouble,
+                (point, range) => TryQueuedMove(source.Navigation, point, range, requireContact: true),
+                target => ActiveEncounter.RecoverCorpseItem(source, target) == SupplyActionResult.ItemsTransferred);
         }
 
         internal bool CancelSelectedSkills()
@@ -77,7 +87,7 @@ namespace TaskForce.Rts
             }
         }
 
-        private bool TryQueuedMove(UnitNavigation navigation, Vector3 target, float range)
+        private bool TryQueuedMove(UnitNavigation navigation, Vector3 target, float range, bool requireContact = false)
         {
             if (!navigation.IsReady) return false;
             var agent = navigation.Agent;
@@ -90,7 +100,7 @@ namespace TaskForce.Rts
                 toward.y = 0;
                 if (toward.sqrMagnitude < .001f) toward = Vector3.forward;
                 // Try points close to the edge first, then the destination if a building obstructs them.
-                float offset = Mathf.Max(0, range - agent.stoppingDistance - .2f);
+                float offset = Mathf.Max(0, range - (requireContact ? .06f : agent.stoppingDistance + .2f));
                 for (int i = 0; i < 8; i++)
                 {
                     int step = i == 0 ? 0 : (i + 1) / 2 * (i % 2 == 0 ? -1 : 1);
@@ -103,8 +113,11 @@ namespace TaskForce.Rts
             bool TryCandidate(Vector3 location) =>
                 NavMesh.SamplePosition(location, out var hit, snap, filters) &&
                 (FloorRules == null || FloorRules.AllowsMoveSnap(target, hit.position)) &&
-                (range <= 0 || Vector3.Distance(target, hit.position) <= range) &&
-                navigation.TryPlan(hit.position, path) && navigation.TryApply(hit.position, path, fromQueue: true);
+                (range <= 0 || (target - hit.position).sqrMagnitude <= range * range) &&
+                (!requireContact || (!NavMesh.Raycast(hit.position, target, out _, filters) &&
+                    !Physics.Linecast(hit.position + Vector3.up * .45f, target + Vector3.up * .45f,
+                        LayerMask.GetMask("Obstacle"), QueryTriggerInteraction.Ignore))) &&
+                navigation.TryPlan(hit.position, path) && navigation.TryApply(hit.position, path, fromQueue: true, closeContact: requireContact);
         }
     }
 }

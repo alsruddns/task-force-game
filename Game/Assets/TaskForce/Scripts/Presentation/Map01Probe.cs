@@ -24,18 +24,76 @@ namespace TaskForce.Rts
         private static bool EquipmentSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore03D") >= 0;
         private static bool SkillSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04A") >= 0;
         private static bool ClassSkillSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04B") >= 0;
+        private static bool RevivalSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04C") >= 0;
         internal static bool Requested => InjurySmokeRequested || DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            StartCoroutine(ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
+            StartCoroutine(RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
                 LogisticsSmokeRequested ? VerifyLogisticsPlayer() : InventorySmokeRequested ? VerifyInventoryPlayer() :
                 InjurySmokeRequested ? VerifyInjuryPlayer() : DamageSmokeRequested ? VerifyDamagePlayer() :
                 PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifyRevivalPlayer()
+        {
+            yield return null;
+            var command = GetComponent<UnitCommand>();
+            var selection = GetComponent<UnitSelection>();
+            var input = FindFirstObjectByType<RtsInputController>();
+            var nameField = GameObject.Find("Team Name")?.GetComponent<InputField>();
+            if (nameField != null) nameField.text = "Revival probe";
+            bool chosen = nameField != null && Press("Add Medic (2 max)") && Press("Add Rifleman (3 max)") &&
+                Press("Leader 1") && Press("Start combat");
+            yield return null;
+            if (!chosen || !command.AcceptsWorldInput || selection.Units.Count != 2)
+            {
+                Debug.LogError("TFCORE04C: formation did not deploy.");
+                Application.Quit(2);
+                yield break;
+            }
+
+            var medic = selection.Units[0];
+            var ally = selection.Units[1];
+            var target = ally.GetComponent<Combatant>();
+            var healer = medic.GetComponent<Combatant>();
+            var box = new ItemInstance(ItemDefinition.MagazineBox);
+            medic.Progression.AwardExperience(1000);
+            bool setup = medic.Progression.InvestSkill(GrowthSkill.Q, 0) == InvestmentResult.Applied &&
+                medic.Progression.InvestSkill(GrowthSkill.R, 0) == InvestmentResult.Applied &&
+                medic.Navigation.Agent.Warp(new Vector3(-1050, 0, -1200)) &&
+                ally.Navigation.Agent.Warp(new Vector3(-1050, 0, -1194)) && ally.Inventory.TryStore(box);
+            selection.SelectSingle(medic, false);
+            yield return new WaitForSeconds(.15f);
+            target.ReceiveFixedAreaDamage(130);
+            InflictProbeInjury(target, Injury.Critical);
+            double health = target.CurrentHealth;
+            bool aimed = setup && input != null && Press("Skill Q") &&
+                input.SubmitAimedSkill(new SkillTarget(default, target)) == SkillResult.Moving;
+            for (float end = Time.time + 8; medic.SkillOrders.Pending > 0 && Time.time < end;) yield return null;
+            float treatmentDistance = Vector3.Distance(healer.transform.position, target.transform.position);
+            bool treated = aimed && medic.SkillOrders.Result == SkillResult.Applied && !target.ActionBlocked &&
+                target.CurrentHealth >= health + 60 && treatmentDistance <= 1;
+
+            target.Damage(99999);
+            var position = Camera.main.WorldToScreenPoint(target.transform.position + Vector3.up * .25f);
+            bool picked = command.ActiveEncounter.PickCorpse(Camera.main, position) == target;
+            var corpse = new SkillTarget(default, target);
+            bool recovered = picked && command.RecoverCorpse(target, false) == SkillResult.Applied && medic.Inventory.At(0) == box;
+            bool moved = medic.Navigation.Agent.Warp(new Vector3(-1050, 0, -1200));
+            bool started = moved && Press("Skill R") && input.SubmitAimedSkill(corpse) == SkillResult.Moving;
+            for (float end = Time.time + 8; medic.SkillOrders.Pending > 0 && Time.time < end;) yield return null;
+            float revivalDistance = Vector3.Distance(healer.transform.position, target.transform.position);
+            bool revived = started && medic.SkillOrders.Result == SkillResult.Applied && target.Alive &&
+                System.Math.Abs(target.CurrentHealth - 75) < .2 && target.Shield == 0 && target.Energy < .15 && ally.Inventory.At(0) == null &&
+                medic.Inventory.At(0) == box && revivalDistance <= 1;
+            bool ok = treated && recovered && revived;
+            Debug.Log($"TFCORE04C: treatment={treated}; treatmentDistance={treatmentDistance:F3}; corpseMarker={picked}; recovery={recovered}; revival={revived}; revivalDistance={revivalDistance:F3}; HP={target.Health}; MP={target.Energy:F2}; shield={target.Shield:F2}; pass={ok}.");
+            Application.Quit(ok ? 0 : 2);
         }
 
         private IEnumerator VerifyClassSkillPlayer()
@@ -68,15 +126,15 @@ namespace TaskForce.Rts
             InflictProbeInjury(medic, Injury.LegFracture);
             double hp = medic.CurrentHealth;
             double mp = medic.Energy;
-            bool treated = Press("Skill Q") && medic.HasInjury(Injury.Infection) && !medic.HasInjury(Injury.LegFracture);
+            bool treated = Press("Skill Q") && Press("Skill Q") && medic.HasInjury(Injury.Infection) && !medic.HasInjury(Injury.LegFracture);
             double healing = medic.CurrentHealth - hp;
             double aidCost = mp - medic.Energy;
             double cooldown = member.SkillOrders.Read(ClassSkills.FirstAid, Time.timeAsDouble).Seconds;
             hp = medic.CurrentHealth;
-            bool cured = Press("Skill W") && !medic.HasInjury(Injury.Infection) && medic.CurrentHealth == hp + 10;
+            bool cured = Press("Skill W") && Press("Skill W") && !medic.HasInjury(Injury.Infection) && medic.CurrentHealth == hp + 10;
             float movement = medic.WalkSpeed;
             float interval = medic.AttackInterval;
-            bool stimulated = Press("Skill E") && Mathf.Approximately(medic.WalkSpeed, movement + .5f) &&
+            bool stimulated = Press("Skill E") && Press("Skill E") && Mathf.Approximately(medic.WalkSpeed, movement + .5f) &&
                 Mathf.Approximately(medic.AttackInterval, interval - .05f);
 
             var scout = selection.Units[2];

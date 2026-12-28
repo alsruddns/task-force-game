@@ -4,18 +4,18 @@ using UnityEngine;
 namespace TaskForce.Rts
 {
     internal enum SkillDelivery { Instant, VisualTravel, Delayed, Sustained }
-    internal enum SkillTargetKind { Self, Point, Ally }
-    internal enum SkillResult { None, Queued, Moving, Preparing, Active, Applied, Cancelled, Unsupported, Locked, Blocked, Energy, Cooldown, InvalidTarget, NoPath, NoBenefit }
+    internal enum SkillTargetKind { Self, Point, Ally, Support, Corpse }
+    internal enum SkillResult { None, Queued, Moving, Preparing, Active, Applied, Cancelled, Unsupported, Locked, Blocked, Energy, Cooldown, InvalidTarget, NoPath, NoBenefit, NoLoot }
 
     internal readonly struct SkillRankData
     {
-        internal readonly int Energy, Charges, Healing;
+        internal readonly int Energy, Charges, Healing, RevivalPercent;
         internal readonly double Cooldown, Preparation, Delay, Duration, Tick;
         internal readonly float Range, VisualSpeed, MovementBonus, IntervalReduction;
 
         internal SkillRankData(int energy, double cooldown, int charges = 1, float range = 0, double preparation = 0,
             double delay = 0, double duration = 0, double tick = 0, float visualSpeed = 0,
-            int healing = 0, float movementBonus = 0, float intervalReduction = 0)
+            int healing = 0, float movementBonus = 0, float intervalReduction = 0, int revivalPercent = 0)
         {
             Energy = energy;
             Cooldown = cooldown;
@@ -29,6 +29,7 @@ namespace TaskForce.Rts
             Healing = healing;
             MovementBonus = movementBonus;
             IntervalReduction = intervalReduction;
+            RevivalPercent = revivalPercent;
         }
     }
 
@@ -36,15 +37,25 @@ namespace TaskForce.Rts
     {
         internal readonly Vector3 Point;
         internal readonly Combatant Ally;
-        internal SkillTarget(Vector3 point, Combatant ally = null) { Point = point; Ally = ally; }
+        private readonly int lifeGeneration;
+
+        internal SkillTarget(Vector3 point, Combatant ally = null)
+        {
+            Point = point;
+            Ally = ally;
+            lifeGeneration = ally != null ? ally.LifeGeneration : 0;
+        }
+
+        internal bool IsCurrent(Combatant caster) => caster.IsValidSupportTarget(Ally) && Ally.LifeGeneration == lifeGeneration;
 
         internal bool Resolve(SkillTargetKind kind, Combatant caster, out Vector3 point)
         {
-            point = kind == SkillTargetKind.Self ? caster.transform.position : Point;
+            point = kind == SkillTargetKind.Point ? Point : caster.transform.position;
             if (kind == SkillTargetKind.Self && !ReferenceEquals(Ally, null) && Ally != caster) return false;
-            if (kind == SkillTargetKind.Ally)
+            if (kind is SkillTargetKind.Ally or SkillTargetKind.Corpse ||
+                (kind == SkillTargetKind.Support && !ReferenceEquals(Ally, null)))
             {
-                if (Ally == null || !Ally.Alive || Ally.Enemy || Ally.GetComponent<SquadUnit>().HasExtracted) return false;
+                if (!IsCurrent(caster) || !(kind == SkillTargetKind.Corpse ? Ally.IsSquadCorpse : Ally.Alive)) return false;
                 point = Ally.transform.position;
             }
             return float.IsFinite(point.x) && float.IsFinite(point.y) && float.IsFinite(point.z);
@@ -60,12 +71,15 @@ namespace TaskForce.Rts
         internal readonly SkillTargetKind Target;
         internal readonly Func<Combatant, SkillTarget, SkillRankData, bool> HasBenefit;
         internal readonly Action<Combatant, SkillTarget, SkillRankData> Apply;
+        internal readonly Func<Combatant, SkillTarget, SkillRankData, bool> TryCommit;
+        internal bool RequiresContact => Target is SkillTargetKind.Support or SkillTargetKind.Corpse;
         internal readonly bool Passive;
         private readonly SkillRankData[] ranks;
 
         internal SkillDefinition(string id, GrowthSkill investment, int requiredRank, SkillDelivery delivery,
             SkillTargetKind target, SkillRankData[] ranks, Action<Combatant, SkillTarget, SkillRankData> apply,
-            Func<Combatant, SkillTarget, SkillRankData, bool> hasBenefit = null, bool passive = false, string labelKey = null)
+            Func<Combatant, SkillTarget, SkillRankData, bool> hasBenefit = null, bool passive = false, string labelKey = null,
+            Func<Combatant, SkillTarget, SkillRankData, bool> tryCommit = null)
         {
             if (string.IsNullOrEmpty(id) || requiredRank is < 1 or > 4 || ranks.Length is < 1 or > 4)
                 throw new ArgumentException("Invalid skill definition.");
@@ -74,7 +88,8 @@ namespace TaskForce.Rts
                 if (rank.Energy < 0 || rank.Charges < 1 || !Valid(rank.Cooldown) || !Valid(rank.Preparation) ||
                     !Valid(rank.Range) || !Valid(rank.Delay) || !Valid(rank.Duration) || !Valid(rank.Tick) ||
                     !Valid(rank.VisualSpeed) || rank.Healing < 0 || !Valid(rank.MovementBonus) ||
-                    !Valid(rank.IntervalReduction) || (rank.Charges > 1 && rank.Cooldown == 0) ||
+                    !Valid(rank.IntervalReduction) || rank.RevivalPercent is < 0 or > 100 ||
+                    (rank.Charges > 1 && rank.Cooldown == 0) ||
                     (delivery == SkillDelivery.VisualTravel && rank.VisualSpeed == 0) ||
                     (delivery == SkillDelivery.Sustained && (rank.Tick <= 0 || rank.Duration < rank.Tick)))
                     throw new ArgumentException("Invalid skill rank timing or cost.");
@@ -86,7 +101,10 @@ namespace TaskForce.Rts
             Delivery = delivery;
             Target = target;
             this.ranks = (SkillRankData[])ranks.Clone();
-            Apply = passive ? null : apply ?? throw new ArgumentNullException(nameof(apply));
+            if (tryCommit != null && delivery != SkillDelivery.Instant) throw new ArgumentException("Commit must be immediate.");
+            if (!passive && apply == null && tryCommit == null) throw new ArgumentNullException(nameof(apply));
+            Apply = apply;
+            TryCommit = tryCommit;
             HasBenefit = hasBenefit;
             Passive = passive;
         }

@@ -35,6 +35,7 @@ namespace TaskForce.Rts
             double now = Time.timeAsDouble;
             WaveDemo?.Update(now);
             if (Farming != null && WaveDemo?.Status.Phase != WavePhase.Cleared) AdvanceFarm(now - farmStarted);
+            if (CoreMatch && Time.deltaTime > 0 && WaveDemo?.Status.Phase != WavePhase.Cleared) AdvanceCorpseCooldowns(now);
         }
 
         internal ExtractionProgress ReadBoarding(Vector3 center, SurvivalSettings settings)
@@ -121,6 +122,7 @@ namespace TaskForce.Rts
             GUI.color = previous;
             if (squadVision != null) FlareMarkers.Draw(view, FlareVision, Time.timeAsDouble);
             SupplyMarkers.Draw(view, supplyCrates, CoreMatch ? VisibleSupply : null, CoreMatch ? DetectsSupplyWithRadar : null);
+            if (CoreMatch) DrawCorpses(view);
             if (WaveDemo?.RescuePoint is Vector3 rescue)
                 RescueMarker.Draw(view, rescue, WaveDemo.BoardingRadius, WaveDemo.Status.Phase == WavePhase.Cleared);
         }
@@ -130,6 +132,7 @@ namespace TaskForce.Rts
             InfectionSettings = infection;
             infection.Validate();
             CoreMatch = coreMatch;
+            supportFloors = floors;
             Config = config;
             config.Validate();
             VisionSettings = coreMatch ? MatchCoreRules.ForMapVision(vision) : vision;

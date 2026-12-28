@@ -11,17 +11,21 @@ namespace TaskForce.Rts
         private SquadUnit skillSource;
         private bool appendSkill;
         internal bool AimingSkill => aimedSkill != null;
+        internal bool AimingSupport => aimedSkill?.Target == SkillTargetKind.Support;
         internal SkillResult SkillInputResult { get; private set; }
 
         internal void PressSkill(GrowthSkill slot, bool append)
         {
             var source = command.ActiveSkillUnit;
             var definition = command.ActiveDefinition(slot);
+            bool selfCast = aimedSkill != null && aimedSkill == definition && definition.Target == SkillTargetKind.Support && skillSource == source;
+            bool wasAppending = selfCast && appendSkill;
             CancelGesture();
             EventSystem.current?.SetSelectedGameObject(null);
-            if (definition == null || definition.Target == SkillTargetKind.Self)
+            if (definition == null || definition.Target == SkillTargetKind.Self || selfCast || source == null ||
+                source.SkillOrders.Read(definition, Time.timeAsDouble).Status == SkillResult.Locked)
             {
-                SkillInputResult = command.UseSkill(source, definition, default, append);
+                SkillInputResult = command.UseSkill(source, definition, default, append || wasAppending);
                 return;
             }
             skillSource = source;
@@ -52,20 +56,36 @@ namespace TaskForce.Rts
             else if (keys.rKey.wasPressedThisFrame) PressSkill(GrowthSkill.R, shift.IsPressed());
         }
 
+        internal SkillResult SubmitAimedSkill(SkillTarget target, bool append = false)
+        {
+            if (aimedSkill == null) return SkillResult.InvalidTarget;
+            SkillInputResult = command.UseSkill(skillSource, aimedSkill, target, appendSkill || append);
+            CancelGesture();
+            return SkillInputResult;
+        }
+
         private void ConfirmAimedSkill(Vector2 position)
         {
             Combatant ally = null;
             Vector3 point = default;
             bool found;
-            if (aimedSkill.Target == SkillTargetKind.Ally)
+            if (aimedSkill.Target == SkillTargetKind.Corpse)
+            {
+                ally = command.ActiveEncounter.PickCorpse(cameraController.ViewCamera, position);
+                found = ally != null;
+            }
+            else if (aimedSkill.Target is SkillTargetKind.Ally or SkillTargetKind.Support)
             {
                 var unit = PickUnit(position);
                 found = unit != null && unit.TryGetComponent(out ally);
             }
             else found = TryPickGround(position, out point);
-            SkillInputResult = found ? command.UseSkill(skillSource, aimedSkill, new SkillTarget(point, ally),
-                appendSkill || shift.IsPressed()) : SkillResult.InvalidTarget;
-            CancelGesture();
+            if (found) SubmitAimedSkill(new SkillTarget(point, ally), shift.IsPressed());
+            else
+            {
+                SkillInputResult = SkillResult.InvalidTarget;
+                CancelGesture();
+            }
         }
     }
 }

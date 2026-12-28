@@ -14,6 +14,10 @@ namespace TaskForce.Rts
         private double prepareUntil;
         private SkillRankData preparedRank;
         private bool walking, preparing;
+        private Vector3 approachAnchor;
+        private float approachRemaining;
+        private double approachProgressAt;
+        private const double ApproachStallSeconds = 2;
         private SkillTiming timing;
         private bool pumping;
 
@@ -22,6 +26,7 @@ namespace TaskForce.Rts
             internal SkillDefinition Skill;
             internal SkillTarget Target;
             internal Func<Vector3, float, bool> Move;
+            internal Func<Combatant, bool> Recover;
         }
 
         internal UnitSkillOrders(SquadUnit unit, Combatant actor) { this.unit = unit; this.actor = actor; }
@@ -46,6 +51,18 @@ namespace TaskForce.Rts
         {
             pending.Enqueue(new Request { Target = new SkillTarget(point), Move = move });
             Result = SkillResult.Queued;
+        }
+
+        internal SkillResult QueueRecovery(SkillTarget target, bool append, double now,
+            Func<Vector3, float, bool> move, Func<Combatant, bool> recover)
+        {
+            if (!CanAct) return Fail(SkillResult.Blocked);
+            if (!append) actor.SetOrder(Order.Stop);
+            LastFailure = SkillResult.None;
+            pending.Enqueue(new Request { Target = target, Move = move, Recover = recover });
+            Result = SkillResult.Queued;
+            Advance(now);
+            return Result;
         }
 
         internal SkillResult Submit(SkillDefinition skill, SkillTarget target, bool append, double now, Func<Vector3, float, bool> move)
@@ -73,12 +90,7 @@ namespace TaskForce.Rts
             pumping = true;
             try
             {
-                var selfAid = SkillCatalog.Resolve(unit.DeploymentMember?.RoleId, GrowthSkill.Q, true);
-                if (selfAid != null && !recharges.ContainsKey(selfAid) && selfAid.TryRank(unit.Progression, out var initialRank))
-                    Recharge(selfAid, initialRank, now);
-                foreach (var pair in recharges)
-                    if (pair.Key.TryRank(unit.Progression, out var rank))
-                        pair.Value.Update(now, rank.Charges, Cooldown(rank));
+                AdvanceCooldowns(now);
 
                 if (!CanAct)
                 {
@@ -103,8 +115,75 @@ namespace TaskForce.Rts
             finally { pumping = false; }
         }
 
+        internal void AdvanceCooldowns(double now)
+        {
+            var selfAid = SkillCatalog.Resolve(unit.DeploymentMember?.RoleId, GrowthSkill.Q, true);
+            if (selfAid != null && !recharges.ContainsKey(selfAid) && selfAid.TryRank(unit.Progression, out var initialRank))
+                Recharge(selfAid, initialRank, now);
+            foreach (var pair in recharges)
+                if (pair.Key.TryRank(unit.Progression, out var rank))
+                    pair.Value.Update(now, rank.Charges, Cooldown(rank));
+        }
+
+        private bool AdvanceRecovery(double now)
+        {
+            if (!current.Target.Resolve(SkillTargetKind.Corpse, actor, out var point))
+            {
+                if (walking) actor.ApplyOrder(Order.Stop, null);
+                Fail(SkillResult.InvalidTarget);
+                return true;
+            }
+            if (!UnitInventory.InTransferRange(actor.transform.position, point) || !actor.CanReachUnitSupport(point))
+                return WaitForApproach(point, UnitInventory.TransferDistance, now);
+            actor.ApplyOrder(Order.Stop, null);
+            if (current.Recover(current.Target.Ally)) Result = SkillResult.Applied;
+            else Fail(SkillResult.NoLoot);
+            return true;
+        }
+
+        // True means the request failed and the next order can advance, false means we are still moving.
+        private bool WaitForApproach(Vector3 destination, float range, double now)
+        {
+            if (walking)
+            {
+                bool finished = unit.Navigation.PathFinished(out _);
+                float drift = (destination - approachAnchor).sqrMagnitude;
+                if (drift <= (finished ? .0004f : .25f))
+                {
+                    if (!finished && HasApproachProgress(now)) return false;
+                    return RejectCurrent(SkillResult.NoPath);
+                }
+            }
+            preparing = false;
+            if (current.Move == null || !current.Move(destination, range))
+            {
+                if (walking) actor.ApplyOrder(Order.Stop, null);
+                Fail(SkillResult.NoPath);
+                return true;
+            }
+            approachAnchor = destination;
+            approachRemaining = float.PositiveInfinity;
+            approachProgressAt = now;
+            Result = SkillResult.Moving;
+            walking = true;
+            return false;
+        }
+
+        private bool HasApproachProgress(double now)
+        {
+            var agent = unit.Navigation.Agent;
+            float remaining = agent.remainingDistance;
+            if (agent.pathPending || remaining < approachRemaining - .02f)
+            {
+                approachRemaining = remaining;
+                approachProgressAt = now;
+            }
+            return now - approachProgressAt < ApproachStallSeconds;
+        }
+
         private bool AdvanceCurrent(double now)
         {
+            if (current.Recover != null) return AdvanceRecovery(now);
             var skill = current.Skill;
             if (skill == null)
             {
@@ -121,6 +200,8 @@ namespace TaskForce.Rts
                 return true;
             }
 
+            SkillRankData rank = default;
+            if (timing == null && !skill.TryRank(unit.Progression, out rank)) return RejectCurrent(SkillResult.Locked);
             if (!current.Target.Resolve(skill.Target, actor, out Vector3 destination))
             {
                 if (walking) actor.ApplyOrder(Order.Stop, null);
@@ -129,34 +210,26 @@ namespace TaskForce.Rts
             }
             if (timing != null)
             {
-                timing.Advance(now, () => skill.Apply(actor, current.Target, preparedRank));
+                timing.Advance(now, () => skill.Apply?.Invoke(actor, current.Target, preparedRank));
                 if (!timing.Complete) return false;
                 Result = SkillResult.Applied;
                 return true;
             }
 
-            if (walking)
-            {
-                bool reachedRange = skill.TryRank(unit.Progression, out var approach) &&
-                    Vector3.Distance(actor.transform.position, destination) <= approach.Range;
-                if (!reachedRange && !unit.Navigation.PathFinished(out _)) return false;
-                actor.ApplyOrder(Order.Stop, null);
-                walking = false;
-                if (!reachedRange) { Fail(SkillResult.NoPath); return true; }
-            }
-            if (!skill.TryRank(unit.Progression, out var rank)) { Fail(SkillResult.Locked); return true; }
             var recharge = Recharge(skill, rank, now);
             if (preparing) rank = preparedRank;
-            if (recharge.Count == 0) { Fail(SkillResult.Cooldown); return true; }
-            if (actor.Energy < rank.Energy) { Fail(SkillResult.Energy); return true; }
-            if (skill.HasBenefit?.Invoke(actor, current.Target, rank) == false) { Fail(SkillResult.NoBenefit); return true; }
-            if (Vector3.Distance(actor.transform.position, destination) > rank.Range)
+            if (recharge.Count == 0) return RejectCurrent(SkillResult.Cooldown);
+            if (actor.Energy < rank.Energy) return RejectCurrent(SkillResult.Energy);
+            if (skill.HasBenefit?.Invoke(actor, current.Target, rank) == false) return RejectCurrent(SkillResult.NoBenefit);
+
+            bool self = current.Target.Ally == null || current.Target.Ally == actor;
+            if ((actor.transform.position - destination).sqrMagnitude > rank.Range * rank.Range ||
+                (skill.RequiresContact && !self && !actor.CanReachUnitSupport(destination)))
+                return WaitForApproach(destination, rank.Range, now);
+            if (walking)
             {
-                preparing = false;
-                if (current.Move == null || !current.Move(destination, rank.Range)) { Fail(SkillResult.NoPath); return true; }
-                Result = SkillResult.Moving;
-                walking = true;
-                return false;
+                actor.ApplyOrder(Order.Stop, null);
+                walking = false;
             }
             if (!preparing)
             {
@@ -167,11 +240,24 @@ namespace TaskForce.Rts
                 Result = SkillResult.Preparing;
             }
             if (now < prepareUntil) return false;
+            if (skill.TryCommit?.Invoke(actor, current.Target, rank) == false) return RejectCurrent(SkillResult.InvalidTarget);
             if (rank.Energy > 0 && !actor.TrySpendEnergy(rank.Energy)) { Fail(SkillResult.Energy); return true; }
             recharge.Spend(now, Cooldown(rank));
+            if (skill.TryCommit != null)
+            {
+                Result = SkillResult.Applied;
+                return true;
+            }
             timing = new SkillTiming(skill.Delivery, rank, now, actor.transform.position, destination);
             Result = SkillResult.Active;
             return AdvanceCurrent(now);
+        }
+
+        private bool RejectCurrent(SkillResult reason)
+        {
+            if (walking) actor.ApplyOrder(Order.Stop, null);
+            Fail(reason);
+            return true;
         }
 
         private double Cooldown(SkillRankData rank) => rank.Cooldown * actor.SkillCooldownFactor;
