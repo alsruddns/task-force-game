@@ -1,0 +1,17 @@
+{
+    "beforeRenderers": 44,
+    "afterRenderers": 44,
+    "beforeTriangles": 73111,
+    "afterTriangles": 67775,
+    "beforeSubmeshes": 174,
+    "afterSubmeshes": 192,
+    "beforeMaterials": 42,
+    "afterMaterials": 48,
+    "actors": 11,
+    "removedTriangles": 8318,
+    "harborTriangles": 2982,
+    "craneTriangles": 348,
+    "containerTriangles": 1248,
+    "warehouseTriangles": 668,
+    "waterTriangles": 2
+}

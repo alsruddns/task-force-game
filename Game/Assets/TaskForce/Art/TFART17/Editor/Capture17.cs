@@ -254,6 +254,32 @@ namespace TaskForce.Art.CompareBodies
         }
         [Serializable] class CreatureCaptureStat{public string name;public float height,width,ambientMaxVertexMotion;public int triangles,bones,renderers;}
         [Serializable] class CreatureCaptureReport{public string graphics;public CreatureCaptureStat[] actors;}
+        public static void CaptureHarbor31()
+        {
+            const string folder="../Docs/Art/TFART31";
+            ShaderUtil.allowAsyncCompilation=false;if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)throw new Exception("No graphics device");
+            var previous=QualitySettings.renderPipeline;
+            try
+            {
+                for(int i=0;i<2;i++)
+                {
+                    string stage=i==0?"TFART30":"TFART31",suffix=i==0?"Before":"After";
+                    EditorSceneManager.OpenScene("Assets/TaskForce/Art/"+stage+"/"+stage+"_Preview.unity",OpenSceneMode.Single);
+                    var camera=UnityEngine.Object.FindFirstObjectByType<Camera>();var preset=UnityEngine.Object.FindFirstObjectByType<ArtLightingPreset>();preset.Apply(false,false);
+                    var actors=UnityEngine.Object.FindObjectsByType<VignetteActor>(FindObjectsSortMode.None);
+                    foreach(var a in actors){var clip=a.GetComponent<Animator>().runtimeAnimatorController.animationClips.First(c=>c.name.EndsWith("Idle")||c.name.EndsWith("Ambient"));clip.SampleAnimation(a.gameObject,0);a.GetComponent<DistanceMeshPreview>().Apply(false);}
+                    var all=Proxies(actors.Select(a=>a.gameObject).ToArray());Bake(all);
+                    CameraPose(camera,new Vector3(-28,1.6f,24.5f),new Vector3(11,25,-16),12.1f);
+                    Render(camera,folder+"/Harbor_RTS_"+suffix+".png",1920,1080);
+                    CameraPose(camera,new Vector3(-28.0f,2.4f,22.5f),new Vector3(8,9,-17),11.8f);
+                    Render(camera,folder+"/Harbor_Detail_"+suffix+".png",1920,1080);
+                    if(i==1){preset.Apply(true,false);CameraPose(camera,new Vector3(-28,1.6f,24.5f),new Vector3(11,25,-16),12.1f);Render(camera,folder+"/Harbor_Dusk.png",1920,1080);}
+                    Destroy(all);preset.RestorePipeline();
+                }
+                Debug.Log("TFART31_RENDER_PASS "+SystemInfo.graphicsDeviceName+" matched high camera, detail and dusk");
+            }
+            finally{QualitySettings.renderPipeline=previous;}
+        }
         public static void CaptureClinic30()
         {
             const string folder="../Docs/Art/TFART30";

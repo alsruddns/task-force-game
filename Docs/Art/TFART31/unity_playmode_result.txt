@@ -1,0 +1,2 @@
+PlayMode filter TaskForce.Art: 34/34, Passed; exit 0.
+TFART31_RUNTIME_PASS harbor textures, static budget, clinic and prior actors preserved

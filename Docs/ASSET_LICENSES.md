@@ -150,3 +150,6 @@ All walk/idle curves authored specifically for Task Force fictional models in Bl
 
 ## TF-ART-30 — Original civic clinic architectural modules
 Original geometric exterior modules and hand-authored signage glyph geometry, reused existing licensed source textures from ART06/23/24 recorded above. No external named font, brand, real medical emblem, new downloaded assets, or third-party changes. Original texture tints and authored model geometry only. Isolated art preview; no production map or functional architecture.
+
+## TF-ART-31 — Original civilian harbor visual modules
+Original geometric wharf, pier, decorative gantry exterior silhouette, generic freight containers and shed; no simulation, functionality, operational design, external named logos or third-party models. Original procedural 512px water color and normal maps created directly by the Unity art tool, static opaque material. Other tints reuse earlier verified CC0/documented original ART06/23/24 surface materials without new external dependencies.
