@@ -1,0 +1,35 @@
+{
+  "sourceTool": "MPFB 2.0.18",
+  "sourceBodyVertsIncludingHelpers": 19158,
+  "sourceFacesIncludingHelpers": 18486,
+  "nativeBodyVerts": 13380,
+  "nativeBodyTris": 26756,
+  "reducedBodyTris": 9500,
+  "bones": 53,
+  "parts": 76,
+  "allConfigurationTris": 25832,
+  "frontFitM": 0.041331824329164296,
+  "backFitM": -0.03592760364214579,
+  "walk": {
+    "maxIKResidual": 1.0133885226201597e-07,
+    "maxHandClearance": 0,
+    "minHandToTorso": 0.3254129237288613,
+    "maxStride": 0.675288200378418,
+    "minToe": 0.020112447440624237,
+    "maxToe": 0.14482344686985016,
+    "rootTravel": 1.581228129863739,
+    "seconds": 1.0166666666666666,
+    "maxArmSwing": 0.13537240028381348
+  },
+  "jog": {
+    "maxIKResidual": 9.424321830774485e-08,
+    "maxHandClearance": 0,
+    "minHandToTorso": 0.28640350599191905,
+    "maxStride": 0.7871587574481964,
+    "minToe": 0.023422181606292725,
+    "maxToe": 0.43213850259780884,
+    "rootTravel": 2.6110160684585573,
+    "seconds": 0.7333333333333333,
+    "maxArmSwing": 0.1829175502061844
+  }
+}

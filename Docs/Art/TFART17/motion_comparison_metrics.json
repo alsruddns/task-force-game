@@ -1,0 +1,35 @@
+{
+    "graphics": "Radeon RX 570 Series",
+    "variants": [
+        {
+            "variant": "OldGnm",
+            "travel": 8.667062759399414,
+            "rootStep": 0.04153919219970703,
+            "boneDelta": 9.762605667114258,
+            "clothedHeight": 1.901069164276123,
+            "bodyBones": 22,
+            "skinRenderers": 3,
+            "triangles": 18891
+        },
+        {
+            "variant": "MocapGnm",
+            "travel": 8.667062759399414,
+            "rootStep": 0.04153919219970703,
+            "boneDelta": 12.418734550476075,
+            "clothedHeight": 1.901069164276123,
+            "bodyBones": 22,
+            "skinRenderers": 3,
+            "triangles": 18891
+        },
+        {
+            "variant": "MocapMpfb",
+            "travel": 8.667057991027832,
+            "rootStep": 0.04153919219970703,
+            "boneDelta": 13.993227005004883,
+            "clothedHeight": 1.9443376064300538,
+            "bodyBones": 53,
+            "skinRenderers": 3,
+            "triangles": 19476
+        }
+    ]
+}

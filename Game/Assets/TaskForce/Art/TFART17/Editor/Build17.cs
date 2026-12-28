@@ -1,0 +1,274 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using TaskForce.Art.Preview;
+using TaskForce.Art.FacePreview;
+using TaskForce.Art.EnvironmentPreview;
+using TaskForce.Art.MotionPreview;
+using TaskForce.Art.CalmMotion;
+using TaskForce.Art.MocapMotion;
+using TaskForce.Art.DistancePreview;
+namespace TaskForce.Art.CompareBodies
+{
+    public static class Build17
+    {
+        const string Root="Assets/TaskForce/Art/TFART17",Report="../Docs/Art/TFART17";
+        static void Check(bool ok,string message){if(!ok)throw new Exception("TFART17 "+message);}
+        [Serializable] class Stat{public string name;public int nearVerts,farVerts,nearTris,farTris;public float clusterSize;}
+        static List<Stat> stats=new();
+        [Serializable] class ActorStat{public string name;public int bones,visibleSkins,nearTris,farTris,materials,submeshes;public float height;}
+        [Serializable] class Metrics{public ActorStat[] actors;public int staticRenderers,staticTriangles;public float bindError,animationError;public bool avatarValid,avatarHuman;public Stat[] reducedMeshes;}
+        static ActorStat Measure(GameObject model)
+        {
+            var lod=model.GetComponent<DistanceMeshPreview>();
+            var parts=lod.Parts.Where(p=>p.renderer.enabled).ToArray();
+            var b=new Bounds(model.transform.position,Vector3.zero);
+            foreach(var p in parts)b.Encapsulate(p.renderer.bounds);
+            return new ActorStat{name=model.name,bones=parts.Single(p=>p.renderer.name=="Base_Combined").renderer.bones.Length,visibleSkins=parts.Length,nearTris=parts.Sum(p=>p.nearMesh.triangles.Length/3),farTris=parts.Sum(p=>p.farMesh.triangles.Length/3),materials=parts.SelectMany(p=>p.renderer.sharedMaterials).Distinct().Count(),submeshes=parts.Sum(p=>p.nearMesh.subMeshCount),height=b.size.y};
+        }
+        [MenuItem("Task Force/Art/Build TF-ART-17 MPFB comparable body")]
+        public static void Build()
+        {
+            var scene=EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART15B/TFART15B_Preview.unity",OpenSceneMode.Single);
+            EditorSceneManager.SaveScene(scene,Root+"/TFART17_Preview.unity",true);
+            scene=EditorSceneManager.OpenScene(Root+"/TFART17_Preview.unity",OpenSceneMode.Single);
+            foreach(var guid in AssetDatabase.FindAssets("t:Mesh",new[]{Root+"/Meshes"}))AssetDatabase.DeleteAsset(AssetDatabase.GUIDToAssetPath(guid));
+            var cam=UnityEngine.Object.FindFirstObjectByType<Camera>();
+            var m=new Metrics();
+            var existing=GameObject.Find("Operator_04");
+            var oldA=GameObject.Find("Operator_02");var oldB=GameObject.Find("Operator_00");
+            var oldClips=oldA.GetComponent<Animator>().runtimeAnimatorController.animationClips;
+            var gnmMocap=oldB.GetComponent<MocapMotionPreview>();
+            var prefab=BuildModel(ref m.bindError,ref m.animationError,out m.avatarValid,out m.avatarHuman,out var nativeClips);
+            var native=(GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            native.name="Compare_C_MPFB";
+            native.transform.SetPositionAndRotation(existing.transform.position,existing.transform.rotation);
+            native.transform.localScale=existing.transform.localScale;
+            var eq=native.GetComponent<ArtEquipmentPreview>();eq.ApplyEquipment("visual.armor.reinforced",null);
+            var face=native.GetComponent<FaceAccessoryPreview>();face.Apply(FaceAccessoryPreview.Style.Hood);
+            native.AddComponent<VignetteActor>().Configure(eq,face,"visual.armor.reinforced",null,FaceAccessoryPreview.Style.Hood,false);
+            var parts=native.GetComponentsInChildren<SkinnedMeshRenderer>(true).Select(s=>new DistanceMeshPreview.Part{renderer=s,nearMesh=s.sharedMesh,farMesh=Reduce(s.sharedMesh,"MPFB")}).ToArray();
+            native.AddComponent<DistanceMeshPreview>().Configure(parts,cam);
+            UnityEngine.Object.DestroyImmediate(existing);
+            var a=oldA.AddComponent<ComparisonGaitPreview>();a.Configure(ComparisonGaitPreview.Variant.OldGnm,oldClips.Single(c=>c.name=="Idle"),oldClips.Single(c=>c.name=="Walk"),oldClips.Single(c=>c.name=="Run"));
+            var b=oldB.AddComponent<ComparisonGaitPreview>();b.Configure(ComparisonGaitPreview.Variant.MocapGnm,oldB.GetComponent<Animator>().runtimeAnimatorController.animationClips.Single(c=>c.name=="Idle"),gnmMocap.WalkClip,gnmMocap.JogClip);
+            var c=native.AddComponent<ComparisonGaitPreview>();c.Configure(ComparisonGaitPreview.Variant.MocapMpfb,nativeClips["Idle"],nativeClips["Walk"],nativeClips["Run"]);
+            UnityEngine.Object.DestroyImmediate(oldA.GetComponent<AmbientMotionPreview>());UnityEngine.Object.DestroyImmediate(gnmMocap);
+            foreach(var pair in new[]{oldA,oldB,native})
+            {
+                pair.GetComponent<ArtEquipmentPreview>().ApplyEquipment("visual.armor.reinforced",null);pair.GetComponent<FaceAccessoryPreview>().Apply(FaceAccessoryPreview.Style.Hood);
+            }
+            oldA.name="Compare_A_OldGNM";oldB.name="Compare_B_MocapGNM";
+            // Native prefab height match is measured from actual baked clothed skin, not arbitrary crop.
+            var nativeIdle=nativeClips["Idle"];nativeIdle.SampleAnimation(native,0);
+            var nativeStat=Measure(native);var bStat=Measure(oldB);
+            m.actors=new[]{Measure(oldA),bStat,nativeStat};
+            var rs=GameObject.Find("Map01_EnvironmentModules").GetComponentsInChildren<MeshRenderer>();m.staticRenderers=rs.Length;m.staticTriangles=rs.Sum(r=>r.GetComponent<MeshFilter>().sharedMesh.triangles.Length/3);
+            m.reducedMeshes=stats.ToArray();
+            Check(m.staticRenderers==44&&m.staticTriangles==62800,"static scene changed");
+            Check(nativeStat.visibleSkins==bStat.visibleSkins,"native batching count");
+            Check(nativeStat.nearTris<bStat.nearTris*1.20f,"native geometry budget");
+            Check(nativeStat.farTris<nativeStat.nearTris*.8f,"native far mesh reduction");
+            Check(m.animationError<.01f,"native merged skin mismatch "+m.animationError);
+            EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();File.WriteAllText(Report+"/unity_metrics.json",JsonUtility.ToJson(m,true));Debug.Log("TFART17_BUILD_PASS "+JsonUtility.ToJson(m));
+        }
+        static Material ResolveMaterial(string material)
+        {
+            string role=material switch{
+              "Tailored_Jacket" or "Tailored_Seam" or "Jacket" or "Trousers" or "Field_Textile" or "Fabric_Wear"=>"Olive",
+              "Tailored_Trousers"=>"OlivePants",
+              "Tailored_Hem" or "Dark webbing" or "Seams" or "Trim_Binding" or "RaisedSeam" or "Stitched_Edge" or "Reinforced_Edge"=>"Webbing",
+              "Tailored_HelmetCover" or "Belt" or "Reinforced_Slate" or "Boots_Gloves"=>"Helmet",
+              "Tailored_Boot"=>"Boot","Tailored_Glove"=>"Glove","Face_HoodCloth"=>"Hood",_=>null};
+            if(role!=null)
+            {
+                var p=AssetDatabase.LoadAssetAtPath<Material>($"Assets/TaskForce/Art/TFART14/Materials/Ethan_{role}.mat");Check(p!=null,"missing palette "+role);return p;
+            }
+            foreach(var p in new[]{$"Assets/TaskForce/Art/TFART05/{material}.mat",$"Assets/TaskForce/Art/TFART04/Rifleman_Ethan_{material}.mat",$"Assets/TaskForce/Art/TFART03/Rifleman_Ethan_{material}.mat"})
+            {var a=AssetDatabase.LoadAssetAtPath<Material>(p);if(a!=null)return a;}
+            throw new Exception("Missing existing material "+material);
+        }
+        static GameObject BuildModel(ref float bindError,ref float animationError,out bool valid,out bool human,out Dictionary<string,AnimationClip> clipMap)
+        {
+            string path=Root+"/Models/MPFB_Ethan_Comparison.fbx";var mi=(ModelImporter)AssetImporter.GetAtPath(path);
+            mi.animationType=ModelImporterAnimationType.Generic;mi.importAnimation=true;mi.isReadable=true;mi.importCameras=false;mi.importLights=false;mi.animationCompression=ModelImporterAnimationCompression.Off;mi.SaveAndReimport();
+            var clipDefs=mi.defaultClipAnimations;
+            foreach(var c in clipDefs){c.name=c.name.EndsWith("NaturalWalk")?"Walk":c.name.EndsWith("NaturalJog")?"Run":"Idle";c.loopTime=true;c.loopPose=false;}
+            mi.clipAnimations=clipDefs;mi.SaveAndReimport();
+            clipMap=AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().Where(c=>c.name is "Walk" or "Run" or "Idle").ToDictionary(c=>c.name);
+            Check(clipMap.Count==3,"native motions missing");
+            var model=UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(path));model.name="MPFB_Ethan";
+            var skins=model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            var body=skins.Single(s=>s.name=="Base_MpfbClothedBody");Check(body.bones.Length>=50,"native GameEngine rig missing bones");
+            foreach(var s in skins){var mats=s.sharedMaterials;for(int i=0;i<mats.Length;i++)mats[i]=ResolveMaterial(mats[i].name);s.sharedMaterials=mats;}
+            var animator=model.GetComponent<Animator>();if(animator==null)animator=model.AddComponent<Animator>();
+            animator.runtimeAnimatorController=BuildController(clipMap);animator.applyRootMotion=false;
+            // Generic animation is kept for identical comparison; build and validate separate Unity human avatar.
+            var avatar=BuildAvatar(model);valid=avatar!=null&&avatar.isValid;human=avatar!=null&&avatar.isHuman;
+            if(avatar!=null)
+            {
+                string av=Root+"/Models/MPFB_GameEngine_Humanoid.asset";
+                if(AssetDatabase.LoadAssetAtPath<Avatar>(av)!=null)AssetDatabase.DeleteAsset(av);
+                avatar.name="MPFB GameEngine Humanoid";AssetDatabase.CreateAsset(avatar,av);
+            }
+            foreach(var group in skins.Where(s=>!s.name.StartsWith("Face_")).GroupBy(s=>s.name.Split('_')[0]))
+            {
+                var pieces=group.ToArray();if(pieces.Length<2)continue;
+                var merged=MergeSkin(model,pieces,group.Key,ref bindError);
+                foreach(var clip in clipMap.Values)
+                {
+                    clip.SampleAnimation(model,clip.length*.31f);var baked=new Mesh();merged.BakeMesh(baked);var vs=baked.vertices;int off=0;
+                    foreach(var p in pieces){var tmp=new Mesh();p.BakeMesh(tmp);var matrix=merged.transform.worldToLocalMatrix*p.transform.localToWorldMatrix;foreach(var v in tmp.vertices)animationError=Mathf.Max(animationError,(matrix.MultiplyPoint3x4(v)-vs[off++]).magnitude);UnityEngine.Object.DestroyImmediate(tmp);}
+                    UnityEngine.Object.DestroyImmediate(baked);
+                }
+                foreach(var p in pieces)UnityEngine.Object.DestroyImmediate(p);
+            }
+            model.AddComponent<ArtEquipmentPreview>().Configure(AssetDatabase.LoadAssetAtPath<ArtVisualCatalog>("Assets/TaskForce/Art/TFART04/VisualCatalog.asset"),false);
+            var face=model.AddComponent<FaceAccessoryPreview>();face.Configure(false);Check(face.Apply(FaceAccessoryPreview.Style.Hood),"hood");
+            Check(model.GetComponent<ArtEquipmentPreview>().ApplyEquipment("visual.armor.reinforced",null),"armor");
+            clipMap["Idle"].SampleAnimation(model,0);
+            var prefab=PrefabUtility.SaveAsPrefabAsset(model,Root+"/Models/MPFB_Ethan.prefab");UnityEngine.Object.DestroyImmediate(model);return prefab;
+        }
+        static AnimatorController BuildController(Dictionary<string,AnimationClip> clips)
+        {
+            var p=Root+"/Models/MPFB_Comparison.controller";if(AssetDatabase.LoadAssetAtPath<AnimatorController>(p)!=null)AssetDatabase.DeleteAsset(p);
+            var c=AnimatorController.CreateAnimatorControllerAtPath(p);c.AddParameter("Speed",AnimatorControllerParameterType.Float);
+            var state=c.CreateBlendTreeInController("Locomotion",out var tree);tree.blendType=BlendTreeType.Simple1D;tree.blendParameter="Speed";tree.useAutomaticThresholds=false;
+            tree.AddChild(clips["Idle"],0);tree.AddChild(clips["Walk"],1);tree.AddChild(clips["Run"],2);c.layers[0].stateMachine.defaultState=state;return c;
+        }
+        static Avatar BuildAvatar(GameObject model)
+        {
+            var names=new Dictionary<string,string>{{"Hips","pelvis"},{"Spine","spine_01"},{"Chest","spine_02"},{"UpperChest","spine_03"},{"Neck","neck_01"},{"Head","head"}};
+            foreach(var (side,suffix) in new[]{("Left","l"),("Right","r")})
+            {
+                foreach(var (h,b) in new[]{("Shoulder","clavicle"),("UpperArm","upperarm"),("LowerArm","lowerarm"),("Hand","hand"),("UpperLeg","thigh"),("LowerLeg","calf"),("Foot","foot"),("Toes","ball")})names[side+h]=b+"_"+suffix;
+                foreach(var (f,b) in new[]{("Thumb","thumb"),("Index","index"),("Middle","middle"),("Ring","ring"),("Little","pinky")})
+                    for(int n=0;n<3;n++)names[side+f+new[]{"Proximal","Intermediate","Distal"}[n]]=b+"_0"+(n+1)+"_"+suffix;
+            }
+            var desc=new HumanDescription{human=names.Select(x=>new HumanBone{humanName=x.Key,boneName=x.Value,limit=new HumanLimit{useDefaultValues=true}}).ToArray(),skeleton=model.GetComponentsInChildren<Transform>(true).Select(x=>new SkeletonBone{name=x.name,position=x.localPosition,rotation=x.localRotation,scale=x.localScale}).ToArray(),upperArmTwist=.5f,lowerArmTwist=.5f,upperLegTwist=.5f,lowerLegTwist=.5f,armStretch=.05f,legStretch=.05f,feetSpacing=0,hasTranslationDoF=false};
+            var a=AvatarBuilder.BuildHumanAvatar(model,desc);
+            Debug.Log($"TFART17_NATIVE_AVATAR valid={a.isValid} human={a.isHuman}");
+            return a;
+        }
+        static Mesh SaveMesh(Mesh mesh,string name)
+        {
+            string path=Root+"/Meshes/"+name+".asset";mesh.name=name;var old=AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if(old!=null){EditorUtility.CopySerialized(mesh,old);UnityEngine.Object.DestroyImmediate(mesh);return old;}
+            AssetDatabase.CreateAsset(mesh,path);return mesh;
+        }
+        static SkinnedMeshRenderer MergeSkin(GameObject unit,SkinnedMeshRenderer[] pieces,string group,ref float bindDifference)
+        {
+            var first=pieces[0];var go=new GameObject(group+"_Combined");go.transform.SetParent(first.transform.parent,false);
+            go.transform.localPosition=first.transform.localPosition;go.transform.localRotation=first.transform.localRotation;go.transform.localScale=first.transform.localScale;
+            var dest=go.AddComponent<SkinnedMeshRenderer>();
+            var bones=new List<Transform>();var binds=new List<Matrix4x4>();var vertices=new List<Vector3>();var normals=new List<Vector3>();var tangents=new List<Vector4>();var uv=new List<Vector2>();var weights=new List<BoneWeight>();
+            var materials=new List<Material>();var indices=new List<List<int>>();
+            foreach(var src in pieces)
+            {
+                var mesh=src.sharedMesh;var matrix=dest.transform.worldToLocalMatrix*src.transform.localToWorldMatrix;var normalMatrix=matrix.inverse.transpose;
+                var remap=new int[src.bones.Length];
+                for(int i=0;i<remap.Length;i++)
+                {
+                    var bone=src.bones[i];var bind=mesh.bindposes[i]*matrix.inverse;
+                    int found=bones.IndexOf(bone);
+                    if(found<0){found=bones.Count;bones.Add(bone);binds.Add(bind);}
+                    else for(int k=0;k<16;k++)bindDifference=Mathf.Max(bindDifference,Mathf.Abs(binds[found][k]-bind[k]));
+                    remap[i]=found;
+                }
+                int start=vertices.Count;
+                foreach(var v in mesh.vertices)vertices.Add(matrix.MultiplyPoint3x4(v));
+                foreach(var n in mesh.normals)normals.Add(normalMatrix.MultiplyVector(n).normalized);
+                foreach(var t in mesh.tangents){var v=matrix.MultiplyVector(new Vector3(t.x,t.y,t.z)).normalized;tangents.Add(new Vector4(v.x,v.y,v.z,t.w));}
+                uv.AddRange(mesh.uv);
+                foreach(var w0 in mesh.boneWeights){var w=w0;w.boneIndex0=remap[w0.boneIndex0];w.boneIndex1=remap[w0.boneIndex1];w.boneIndex2=remap[w0.boneIndex2];w.boneIndex3=remap[w0.boneIndex3];weights.Add(w);}
+                for(int i=0;i<mesh.subMeshCount;i++)
+                {
+                    var material=src.sharedMaterials[i];int mi=materials.IndexOf(material);
+                    if(mi<0){mi=materials.Count;materials.Add(material);indices.Add(new List<int>());}
+                    indices[mi].AddRange(mesh.GetIndices(i).Select(x=>x+start));
+                }
+            }
+            Check(bindDifference<.001f,"incompatible bind pose "+group+" "+bindDifference);
+            var merged=new Mesh{indexFormat=IndexFormat.UInt32};merged.SetVertices(vertices);merged.SetNormals(normals);
+            if(tangents.Count==vertices.Count)merged.SetTangents(tangents);
+            if(uv.Count==vertices.Count)merged.SetUVs(0,uv);
+            merged.boneWeights=weights.ToArray();merged.bindposes=binds.ToArray();merged.subMeshCount=indices.Count;
+            for(int i=0;i<indices.Count;i++)merged.SetTriangles(indices[i],i);
+            merged.RecalculateBounds();
+            string tag=unit.name;
+            dest.sharedMesh=SaveMesh(merged,tag+"_"+group);dest.sharedMaterials=materials.ToArray();dest.bones=bones.ToArray();dest.rootBone=first.rootBone;
+            var bounds=dest.sharedMesh.bounds; foreach(var src in pieces){var m=dest.transform.worldToLocalMatrix*src.transform.localToWorldMatrix;var b=src.localBounds;for(int i=0;i<8;i++)bounds.Encapsulate(m.MultiplyPoint3x4(b.center+Vector3.Scale(b.extents,new Vector3((i&1)==0?-1:1,(i&2)==0?-1:1,(i&4)==0?-1:1))));} dest.localBounds=bounds;dest.updateWhenOffscreen=first.updateWhenOffscreen;dest.shadowCastingMode=first.shadowCastingMode;dest.receiveShadows=first.receiveShadows;dest.enabled=first.enabled;
+            return dest;
+        }
+
+        static Mesh Reduce(Mesh src,string tag)
+        {
+            var bounds=src.bounds;float cell=Mathf.Max(bounds.size.x,bounds.size.y,bounds.size.z)*.044f;
+            if(cell<=0||src.vertexCount<100)return src;
+            var v=src.vertices;var n=src.normals;var t=src.tangents;var uv=src.uv;var bw=src.boneWeights;
+            var positions=new List<Vector3>();var norms=new List<Vector3>();var tangents=new List<Vector4>();var tex=new List<Vector2>();var weights=new List<BoneWeight>();
+            var groups=new List<int[]>();
+            // Preserve independent material boundaries; coarse grouping only for projected height <24px.
+            for(int sub=0;sub<src.subMeshCount;sub++)
+            {
+                var map=new Dictionary<(int,int,int,int,int,int,int),int>();var output=new List<int>();var faces=new HashSet<(int,int,int)>();
+                int[] old=src.GetTriangles(sub);int[] remap=new int[v.Length];Array.Fill(remap,-1);
+                for(int i=0;i<old.Length;i++)
+                {
+                    int k=old[i];if(remap[k]>=0)continue;
+                    var p=(v[k]-bounds.min)/cell;var normal=n[k];var q=uv[k];
+                    int direction=(normal.x>0?1:0)|(normal.y>0?2:0)|(normal.z>0?4:0);
+                    var key=(Mathf.RoundToInt(p.x),Mathf.RoundToInt(p.y),Mathf.RoundToInt(p.z),bw[k].boneIndex0,direction,Mathf.FloorToInt(q.x*4),Mathf.FloorToInt(q.y*4));
+                    if(!map.TryGetValue(key,out int index))
+                    {
+                        index=positions.Count;map.Add(key,index);positions.Add(v[k]);norms.Add(n[k]);if(t.Length==v.Length)tangents.Add(t[k]);tex.Add(uv[k]);weights.Add(bw[k]);
+                    }
+                    remap[k]=index;
+                }
+                for(int i=0;i<old.Length;i+=3)
+                {
+                    int a=remap[old[i]],b=remap[old[i+1]],c=remap[old[i+2]];
+                    if(a==b||b==c||a==c)continue;
+                    var sorted=new[]{a,b,c};Array.Sort(sorted);
+                    if(!faces.Add((sorted[0],sorted[1],sorted[2])))continue;
+                    output.Add(a);output.Add(b);output.Add(c);
+                }
+                // Never remove an entire cosmetic/material group.
+                if(output.Count==0)
+                {
+                    // Preserve tiny isolated medical patch/material group at full geometry instead of cancelling entire actor LOD.
+                    var exact=new Dictionary<int,int>();
+                    foreach(int k in old)
+                    {
+                        if(!exact.TryGetValue(k,out int index))
+                        {
+                            index=positions.Count;exact.Add(k,index);positions.Add(v[k]);norms.Add(n[k]);if(t.Length==v.Length)tangents.Add(t[k]);tex.Add(uv[k]);weights.Add(bw[k]);
+                        }
+                        output.Add(index);
+                    }
+                }
+                groups.Add(output.ToArray());
+            }
+            var mesh=new Mesh{indexFormat=positions.Count<65535?IndexFormat.UInt16:IndexFormat.UInt32};
+            mesh.SetVertices(positions);mesh.SetNormals(norms);if(tangents.Count==positions.Count)mesh.SetTangents(tangents);
+            mesh.SetUVs(0,tex);mesh.boneWeights=weights.ToArray();mesh.bindposes=src.bindposes;mesh.subMeshCount=groups.Count;
+            for(int i=0;i<groups.Count;i++)mesh.SetTriangles(groups[i],i);mesh.bounds=src.bounds;
+            int original=src.triangles.Length/3,reduced=mesh.triangles.Length/3;
+            // Keep existing geometry if the reduction does not justify the extra asset.
+            if(reduced>=original*.85f){UnityEngine.Object.DestroyImmediate(mesh);return src;}
+            string name=tag+"_"+src.name+"_Far";var path=Root+"/Meshes/"+name+".asset";
+            var existing=AssetDatabase.LoadAssetAtPath<Mesh>(path);mesh.name=name;
+            if(existing!=null){EditorUtility.CopySerialized(mesh,existing);UnityEngine.Object.DestroyImmediate(mesh);mesh=existing;}
+            else AssetDatabase.CreateAsset(mesh,path);
+            stats.Add(new Stat{name=src.name,nearVerts=src.vertexCount,farVerts=mesh.vertexCount,nearTris=original,farTris=reduced,clusterSize=cell});
+            return mesh;
+        }
+
+    }
+}

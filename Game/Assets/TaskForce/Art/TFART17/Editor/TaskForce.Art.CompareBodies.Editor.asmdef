@@ -1,0 +1,1 @@
+{"name":"TaskForce.Art.CompareBodies.Editor","references":["TaskForce.Art.CompareBodies","TaskForce.Art.CalmMotion","TaskForce.Art.MocapMotion","TaskForce.Art.EnvironmentPreview","TaskForce.Art.MotionPreview","TaskForce.Art.Preview","TaskForce.Art.FacePreview","TaskForce.Art.DistancePreview","TaskForce.Art.LightingPreview"],"includePlatforms":["Editor"],"autoReferenced":true}

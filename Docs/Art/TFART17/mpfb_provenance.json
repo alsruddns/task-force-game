@@ -1,0 +1,17 @@
+{
+  "generator": "MakeHuman MPFB 2.0.18",
+  "officialRepository": "https://github.com/makehumancommunity/mpfb2",
+  "tag": "v2.0.18",
+  "commit": "d0a32e57a7f915cb2f2b95410e2117648c7bbb7e",
+  "toolSourceLicense": "GPL; external generator not redistributed",
+  "assetLicense": "CC0 core base mesh, targets, builtin rig; locally generated asset; no external asset packs",
+  "license": "https://static.makehumancommunity.org/about/license.html",
+  "documentation": [
+    "https://static.makehumancommunity.org/mpfb/about.html",
+    "https://static.makehumancommunity.org/mpfb/docs/characters/rig.html",
+    "https://static.makehumancommunity.org/mpfb/docs/exporting/index.html"
+  ],
+  "sourceMacro": {"gender": 0.84, "muscle": 0.61, "weight": 0.36, "proportions": 0.56, "age": 0.5},
+  "motion": "Existing CMU ordinary walk/run exact same clips in Docs/Art/TFART15B/mocap_provenance.json; no raw motion redistributed",
+  "wardrobe": "Local opaque procedural clothing and fitted prior original wardrobe, GNM Apache-2.0 provenance retained for prior reused assets"
+}
