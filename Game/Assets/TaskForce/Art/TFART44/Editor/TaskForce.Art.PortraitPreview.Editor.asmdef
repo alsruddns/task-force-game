@@ -1,0 +1,1 @@
+{"name":"TaskForce.Art.PortraitPreview.Editor","references":["TaskForce.Art.PortraitPreview","UnityEngine.UI","Unity.RenderPipelines.Universal.Runtime","Unity.RenderPipelines.Core.Runtime"],"includePlatforms":["Editor"]}

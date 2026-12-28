@@ -13,7 +13,7 @@ using TaskForce.Art.Preview;
 using TaskForce.Art.FacePreview;
 namespace TaskForce.Art.CompareBodies
 {
-    public static class Capture17
+    public static partial class Capture17
     {
         static string Folder="../Docs/Art/TFART17",Frames="../TestResults/art17-frames",ScenePath="Assets/TaskForce/Art/TFART17/TFART17_Preview.unity"; static bool fitted;
         [Serializable] class Metric{public string variant;public float travel,rootStep,boneDelta,clothedHeight;public int bodyBones,skinRenderers,triangles;}

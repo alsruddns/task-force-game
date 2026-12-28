@@ -196,3 +196,7 @@ Original procedural shader and transient camera-relative quad geometry only. No 
 ### TF-ART-43 — Original noncombat icon atlas
 
 All 16 glyphs, procedural drawing coordinates, palette and UI mockup are original Task Force artwork; no copied icon library, third-party font file, protected symbol or brand acquired. Uses existing Unity built-in preview font and ART36 environment provenance. Atlas source and generated PNG are committed.
+
+### TF-ART-44 — Original roster portrait derivatives
+
+Actual Unity render derivatives of the prior approved ART35 MPFB2 bodies, original costume, existing CMU idle reference and original materials. Existing licenses retain their recorded provenance; no new source model, animation, font, artwork, external service or licensed portrait acquired. Original packing and native UI fixture code created for Task Force.

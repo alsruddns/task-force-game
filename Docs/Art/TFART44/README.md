@@ -1,0 +1,18 @@
+# TF-ART-44 — approved roster portrait assets
+
+Nine actual Unity RenderTexture portraits: Ethan, Claire, Noah, Alex, Marcus, Owen, Victor, Logan, Raven, from the existing ART35 scene and already approved male/female MPFB2 source bodies. Same idle sample, 53-bone native rig, same 90-degree actor rotation and camera-relative three-quarter pose. Same orthographic camera (.37 world-unit half-height, head anchor - .048m), solid slate backdrop, identical key/fill/rim and 384×384 render per actor. All retain existing original hood; helmets and class-specific colors/cuts remain as previously approved. No new face, costume, body, rig, protected equipment design or animation. Render only; original scene not saved or modified.
+
+First matched pass was rejected because dark head coverings merged into background. Increased portrait-only slate background contrast and key/fill/rim intensity, then regenerated all nine. Visually checked all nine in `Portrait_Study.jpg`: helmets/head tops/eye coverings and jaw silhouettes in frame; upper chest retained to show the existing character-specific color and panel trims. These are portraits of the current original prototype, not final character art. Some similarly colored masked figures (especially Ethan/Marcus) remain hard to distinguish on tiny icons without labels. This is expected from the approved shared team design, not a claim of new unique facial features.
+
+## Shared UI asset
+- `Game/Assets/TaskForce/Art/TFART44/PortraitAtlas.png` 512×512, single RGBA PNG, no mipmaps, bilinear/clamp, uncompressed default platform. 512×512×4 = 1,048,576 bytes (1 MiB uncompressed RGBA32 estimate; engine overhead excluded).
+- 3×3 cells of 160px, 144×144 image interior and 8px replicated edge padding each side. Unused last 32px strip on right/bottom; no neighbor bleed at 48/96px samples. All individual 384px source captures retained for rebuild.
+- `ArtPipeline/TF-ART-44/pack_portraits.py` packs source renders and deterministic edge extrusion. `Art44PortraitPreview.Names` and `Uv(name)` expose stable presentation names and exact cell coordinates, null unknown fallback; no gameplay IDs or save schema.
+- 19 portrait instances in art fixture (10 × 96px including one sample record, nine × 48px), all reference same atlas; ART43 heart/journal use existing shared icon texture. No extra models or renderers in this UI scene. Draw calls/FPS not assessed.
+
+## Actual visual verification
+`Personnel_960.png` 960×720 and `Personnel_FHD.png` 1920×1080 captured in actual Unity D3D11 on Radeon RX 570. Both show nine representative names/roles, a static Claire example personal record and a small HUD-size strip. English role labels and example values are illustrative; no rank translation or approved game data change. Original account/player/character naming settings, inventory, mission records, actual HUD, accessible font/localization, clicks or gameplay integration not implemented. Mockup uses native UGUI and existing ART43 vocabulary without adding packages. User-facing actual production UX and additional resolutions still require integration and testing.
+
+Scene: `Game/Assets/TaskForce/Art/TFART44/TFART44_Preview.unity`; capture source `CapturePortrait44.cs` within existing ART17 editor assembly. All renders hidden/offscreen. No real-world function or new third-party assets. See license ledger for existing MPFB2, CMU and original texture provenance.
+
+Full art PlayMode 47/47 (TestResults/TFART44.xml). Independent original atlas check: nine unique opaque interiors, exact eight-pixel edge extrusion on each side; source/atlas SHA-256 and coordinates in atlas_validation.json.

@@ -1,0 +1,128 @@
+{
+  "size": [
+    512,
+    512
+  ],
+  "raw_rgba_bytes": 1048576,
+  "atlas_sha256": "1896ebc7239b7aac53767411c2a8d08e4da705e9be68860735788df6c782de22",
+  "unique_interiors": 9,
+  "cells": [
+    {
+      "name": "Ethan",
+      "source_sha256": "0928707468e925b8bddf0e82776da064c2603c34eb5ea169cbc2913950e8fdd8",
+      "pixel_bounds": [
+        8,
+        8,
+        152,
+        152
+      ],
+      "padding_matches": true,
+      "opaque": true,
+      "cell_sha256": "e7eae06385b9904d643b8afa2700b37bbf1c42dd7448a52e7554eba4b8aa9383"
+    },
+    {
+      "name": "Claire",
+      "source_sha256": "8c0a688ff8560427710d71c6b189a9da1ab8bd5ec386ae3e78b1486dcd519ae5",
+      "pixel_bounds": [
+        168,
+        8,
+        312,
+        152
+      ],
+      "padding_matches": true,
+      "opaque": true,
+      "cell_sha256": "53bd681fb5a1dd1cc02ed859607a0b280dd239d6513f6f489b918f638334e406"
+    },
+    {
+      "name": "Noah",
+      "source_sha256": "e41e765961fa90d7013635f2a64498aef26158a35113dc9f36bd94fce2a42298",
+      "pixel_bounds": [
+        328,
+        8,
+        472,
+        152
+      ],
+      "padding_matches": true,
+      "opaque": true,
+      "cell_sha256": "78311492142fa99c94c9dd3726808a86e6a7199ed02039945b13b457740d53d0"
+    },
+    {
+      "name": "Alex",
+      "source_sha256": "60b3c50075ec37277a3eb68256197577cfecf01bc5669c35b4d44b3491f64208",
+      "pixel_bounds": [
+        8,
+        168,
+        152,
+        312
+      ],
+      "padding_matches": true,
+      "opaque": true,
+      "cell_sha256": "0e13e33e1b638a87c087cdef32f6f584b891ee7d1e941a64fd254e73c7647e9d"
+    },
+    {
+      "name": "Marcus",
+      "source_sha256": "1749bfbbdb911a2ec7a375e156019da324c82ffc3d466b90629bd9625d35da81",
+      "pixel_bounds": [
+        168,
+        168,
+        312,
+        312
+      ],
+      "padding_matches": true,
+      "opaque": true,
+      "cell_sha256": "995d710e2466a6caa80b4f5bb885fca08010cc17002db7a9dfff7e69aa91731f"
+    },
+    {
+      "name": "Owen",
+      "source_sha256": "7d4a5a76fc7ec644b61d2e8f7d14f37c3ace64645dc851c9f2582a925e0bb7ca",
+      "pixel_bounds": [
+        328,
+        168,
+        472,
+        312
+      ],
+      "padding_matches": true,
+      "opaque": true,
+      "cell_sha256": "c8e3d8556dc17216d379cfe6e9a5f383323a377b94a13d311c31ae03b7f44767"
+    },
+    {
+      "name": "Victor",
+      "source_sha256": "0f6ecf18c09b7e16fdd62bc90ff2386da5c53e24dfaf8353d7f160349079f235",
+      "pixel_bounds": [
+        8,
+        328,
+        152,
+        472
+      ],
+      "padding_matches": true,
+      "opaque": true,
+      "cell_sha256": "51c1a2a68b5ae10f19cc72c21e65db2219feddbaf47f273b3915fb79a0b5665c"
+    },
+    {
+      "name": "Logan",
+      "source_sha256": "386291619ef95bc9e23e2e6b0e489a9f5b938f64ff6eefea6f11d31e45f75c22",
+      "pixel_bounds": [
+        168,
+        328,
+        312,
+        472
+      ],
+      "padding_matches": true,
+      "opaque": true,
+      "cell_sha256": "ace6b6bef1ab57c76020c39f3d114426fe6fba90a50b7f6be1b853ec2951bac0"
+    },
+    {
+      "name": "Raven",
+      "source_sha256": "939948813d453d0562b332018819bebeb1d7db8763ae23b618807d457e6c164e",
+      "pixel_bounds": [
+        328,
+        328,
+        472,
+        472
+      ],
+      "padding_matches": true,
+      "opaque": true,
+      "cell_sha256": "2ce4fd1ffa310ae64ceea53c25bc1ae75064104ce2c67741655a00ab2cb3eaf8"
+    }
+  ]
+}
