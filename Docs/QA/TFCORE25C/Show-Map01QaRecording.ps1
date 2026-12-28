@@ -55,7 +55,7 @@ if ($RunDirectory -and (Test-Path -LiteralPath $RunDirectory -PathType Container
             $raw = Get-Content -LiteralPath $summaryPath -Raw -Encoding UTF8 -ErrorAction Stop
             if (!$raw -or !$raw.TrimStart().StartsWith('{')) { throw 'Invalid JSON root' }
             $summary = ConvertFrom-Json -InputObject $raw -ErrorAction Stop
-            if ($null -ne $summary.schemaVersion -and $summary.schemaVersion -notin @(0, 1)) {
+            if ($null -ne $summary.schemaVersion -and $summary.schemaVersion -notin @(0, 1, 2)) {
                 $summary = $null
                 $state = '지원하지 않는 요약 형식'
             }

@@ -15,7 +15,7 @@ namespace TaskForce.Rts
         [Serializable]
         internal sealed class Summary
         {
-            public int schemaVersion = 1, seed, logicalProcessors, systemMemoryMiB, width, height, squadSize;
+            public int schemaVersion = 2, seed, logicalProcessors, systemMemoryMiB, width, height, squadSize;
             public string build, version, unity, os, cpu, graphicsApi, gpu, mode, difficulty, startedUtc, endedUtc, ending;
             public string cpuMetric = "Unity ProfilerRecorder Main Thread (ns converted to ms)";
             public string gpuFrameMs = "N/A", fps = "N/A", fpsSource, gpuTimingSource, endingStatus, matchOutcome;

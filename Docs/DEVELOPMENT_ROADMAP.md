@@ -1415,3 +1415,11 @@ Map01 Layout Inspector의 **Scene overlay → Regions → Compare two region exp
 비가시 배치·Null 그래픽·자동 진단·가속/고정 시간 캡처와 포커스 상실·일시정지 구간은 프레임 간격 표본에서 제외한다. GPU는 Unity FrameTimingManager 기능이 활성이고 유효한 새 표본이 있을 때 평균 시간과 표본 수를 남긴다. v1 JSON을 계속 읽으며 측정 출처가 없는 기존 FPS/GPU는 갱신된 요약 도구에서 `N/A`다. 기록은 로컬에만 남는다.
 
 숨김 BelowNormal Windows Edit Mode 11/11과 Map01 Play Mode 1/1. 요약 도구 입력 9종은 PowerShell 7과 Windows PowerShell 5.1에서 각각 통과했다. `Game/Logs/TFCORE27B-{Edit,Play}.{xml,log}`에 기록했다. 기존 25C 실행 파일과 도우미를 보존했다. 새 QA 패키지, 수동 FHD/QHD FPS, 지원 GPU의 실측, 50분 탈출은 이번 단계에서 확인하지 않았다.
+
+## TF-CORE-27C 수동 검수용 Windows 후보
+
+`Game/Builds/TFCORE27C`에 Windows x64 후보를 생성했다. **01-일반 실행.cmd**, **02-성능 기록 실행.cmd**, **03-기록 검토.cmd**와 한국어 빠른 확인 절차를 함께 제공한다. 26A 성장 화면 Esc와 26D 백업 복구 알림이 포함된 develop에서 빌드했다. 27B 성능 기록은 v2로 저장하며 요약 도구는 v1과 이전 기록도 읽는다. 새 제품 이름 **Task Force Game QA 27C**로 로컬 프로필을 분리했고 기존 세이브를 옮기지 않았다.
+
+숨김 BelowNormal Windows 빌드 및 x64 헤더·포장 파일 확인 완료. 기본 실행은 Null 장치 시작 후 12초 관찰 중 캡처를 생성하지 않았고 검증용 프로세스만 종료했다. 기록 실행의 1인·8인 스모크는 선택·일시정지·격리 저장 읽기와 재개를 통과했다. 신규 v2 JSON·CSV의 FPS/GPU는 N/A였으며 패키지 검토 도구에서도 확인했다. PowerShell 7과 Windows PowerShell 5.1에서 요약 입력 각 9/9 통과. 25C 실행 파일과 제품 정보의 해시는 동일했다. `Game/Logs/TFCORE27C-{Build,DefaultOff,OptIn-1,OptIn-8,Viewer-PS51}.log` 참조.
+
+수동 검수 전 재포장해야 할 결함은 이번 점검에서 확인되지 않았다. 일반 F 점프는 확정된 동작 조건을 기다린다. 우선 수동으로 한·영 화면과 키·마우스, FHD/QHD 및 이어하기를 확인한다. 그 후 별도 실제 경기에서 50분 생존·탈출과 성능을 기록한다. 16A 실시간 경기는 46분 46.5초에 전원 탈락했고 20D의 55분 검증은 분리 타이머였다.

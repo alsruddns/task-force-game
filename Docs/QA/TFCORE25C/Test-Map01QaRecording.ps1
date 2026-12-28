@@ -31,7 +31,7 @@ try {
         'end,18.250,12000,"quit, early",,,,,'
         'sample,unfinished,,,,100000,100000,100000'
     )
-    $full = New-Run '20261228-200100-test' '{"schemaVersion":1,"build":"qa-build-25C","endedUtc":"2026-12-28T20:01:22Z","endingStatus":"capture_stopped_early","graphicsApi":"Direct3D11","mode":"map01_survival","width":1920,"height":1080,"observedFrames":145,"cpuSamples":138,"cpuP50Ms":2.125,"cpuP95Ms":9.25,"cpuP99Ms":16.75,"peakActiveNpc":9,"peakVisibleObjects":201,"activeVisualObjects":235,"verifiedRenderedObjects":196,"realSeconds":18.25,"gpuFrameMs":"12.300","gpuTimingSamples":22,"fps":"55.25","fpsSamples":93,"fpsSource":"unity_realtime_foreground_intervals","interactiveFrameSeconds":1.683258,"interactiveFrameMeanMs":18.099548,"gpuTimingSource":"unity_frame_timing_foreground"}' $trace
+    $full = New-Run '20261228-200100-test' '{"schemaVersion":2,"build":"qa-build-25C","endedUtc":"2026-12-28T20:01:22Z","endingStatus":"capture_stopped_early","graphicsApi":"Direct3D11","mode":"map01_survival","width":1920,"height":1080,"observedFrames":145,"cpuSamples":138,"cpuP50Ms":2.125,"cpuP95Ms":9.25,"cpuP99Ms":16.75,"peakActiveNpc":9,"peakVisibleObjects":201,"activeVisualObjects":235,"verifiedRenderedObjects":196,"realSeconds":18.25,"gpuFrameMs":"12.300","gpuTimingSamples":22,"fps":"55.25","fpsSamples":93,"fpsSource":"unity_realtime_foreground_intervals","interactiveFrameSeconds":1.683258,"interactiveFrameMeanMs":18.099548,"gpuTimingSource":"unity_frame_timing_foreground"}' $trace
     $before = [IO.File]::ReadAllText((Join-Path $full 'summary.json'))
     $rawTrace = [IO.File]::ReadAllText((Join-Path $full 'trace.csv'))
     $report = Read-Report $full
@@ -67,7 +67,7 @@ try {
     Assert-Value $report.'렌더 확인 오브젝트 수 (기록값)' 'N/A'
     Assert-Value $report.'활성 시각 오브젝트 수 (기록값)' 'N/A'
 
-    $prior = New-Run '20261228-200300-test' '{"build":"legacy","cpuSamples":45,"cpuP95Ms":12.125,"graphicsApi":"Direct3D11","mode":"map01_survival","width":1920,"height":1080,"gpuFrameMs":"4.0","gpuTimingSamples":20,"fps":"60","fpsSamples":60}'
+    $prior = New-Run '20261228-200300-test' '{"schemaVersion":1,"build":"legacy","cpuSamples":45,"cpuP95Ms":12.125,"graphicsApi":"Direct3D11","mode":"map01_survival","width":1920,"height":1080,"gpuFrameMs":"4.0","gpuTimingSamples":20,"fps":"60","fpsSamples":60}'
     $report = Read-Report $prior
     Assert-Value $report.'기록 상태' '일부 필드가 없는 요약'
     Assert-Value $report.'빌드 ID' 'legacy'

@@ -35,23 +35,27 @@ namespace TaskForce.Rts.Editor
 
         public static void BuildRegressionQaWindows() => BuildPerformanceQaWindows("TFCORE22A", "Task Force Game QA 22A");
 
-        public static void BuildMorningQaWindows() => BuildPackagedQaWindows("TFCORE24A", "Task Force Game QA 24A");
+        public static void BuildMorningQaWindows() => BuildPackagedQaWindows("TFCORE24A", "Task Force Game QA 24A",
+            "01-Play.cmd", "02-Play-Record.cmd");
 
         public static void BuildCurrentQaWindows() => BuildPackagedQaWindows("TFCORE25C", "Task Force Game QA 25C",
-            "03-Review-Recording.cmd", "Show-Map01QaRecording.ps1");
+            "01-Play.cmd", "02-Play-Record.cmd", "03-Review-Recording.cmd", "Show-Map01QaRecording.ps1");
+
+        public static void BuildFrameCadenceQaWindows() => BuildPackagedQaWindows("TFCORE27C", "Task Force Game QA 27C",
+            "01-일반 실행.cmd", "02-성능 기록 실행.cmd", "03-기록 검토.cmd", "../TFCORE25C/Show-Map01QaRecording.ps1");
 
         private static void BuildPackagedQaWindows(string buildFolder, string productName, params string[] additionalFiles)
         {
             string source = System.IO.Path.Combine(Application.dataPath, "..", "..", "Docs", "QA", buildFolder);
             string output = System.IO.Path.Combine("Builds", buildFolder);
-            var launchFiles = new[] { "README.md", "01-Play.cmd", "02-Play-Record.cmd" }.Concat(additionalFiles).ToArray();
+            var launchFiles = new[] { "README.md" }.Concat(additionalFiles).ToArray();
             foreach (string file in launchFiles)
                 if (!System.IO.File.Exists(System.IO.Path.Combine(source, file)))
                     throw new System.IO.FileNotFoundException("Missing QA launch file.", System.IO.Path.Combine(source, file));
 
             BuildPerformanceQaWindows(buildFolder, productName);
             foreach (string file in launchFiles)
-                System.IO.File.Copy(System.IO.Path.Combine(source, file), System.IO.Path.Combine(output, file));
+                System.IO.File.Copy(System.IO.Path.Combine(source, file), System.IO.Path.Combine(output, System.IO.Path.GetFileName(file)));
         }
 
         private static void BuildPerformanceQaWindows(string buildFolder, string productName)
