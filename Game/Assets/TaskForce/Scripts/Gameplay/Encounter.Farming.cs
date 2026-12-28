@@ -36,14 +36,18 @@ namespace TaskForce.Rts
                 Debug.LogWarning("Map01 farming disabled because its policy is invalid.");
                 return;
             }
-            string[] args = Environment.GetCommandLineArgs();
-            int argument = Array.IndexOf(args, "-tfFarmSeed");
-            int seed = argument >= 0 && argument + 1 < args.Length && int.TryParse(args[argument + 1], out var value)
-                ? value : Environment.TickCount;
-            positionRandom = new Random(seed ^ 0x59ea31);
-            Farming = new FarmSession(policy, farmLayout.regions.Length, seed, fixedGenerators);
+            positionRandom = new Random(matchSeed ^ 0x59ea31);
+            Farming = new FarmSession(policy, farmLayout.regions.Length, matchSeed, fixedGenerators);
             farmStarted = Time.timeAsDouble;
             AdvanceFarm(0);
+        }
+
+        private static int ReadMatchSeed()
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            int argument = Array.IndexOf(args, "-tfFarmSeed");
+            return argument >= 0 && argument + 1 < args.Length && int.TryParse(args[argument + 1], out int seed)
+                ? seed : Environment.TickCount;
         }
 
         internal void AdvanceFarm(double elapsed) => Farming?.Advance(elapsed, ResolveFarmItem, PlaceFarmItem);

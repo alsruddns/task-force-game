@@ -482,3 +482,15 @@ GDD v0.64 및 AGENTS v27 기준. Map01 대원의 기본 명중 90%, 치명타율
 Edit Mode `GrowthInvestmentTests|ClassSkillDataTests|SupportSkillDataTests|SkillRegistryTests|SkillTimingTests|CombatDamageTests` 31/31 통과. Play Mode `Map01CombatBalanceTests|Map01CombatDamageTests|Map01ClassSkillTests|Map01CombatPassiveTests|Map01SupportSkillTests|Map01ReconTests|Map01LeaderAuraTests|Map01SharedSkillAssetTests|Map01AutoGrowthTests`에서 20개 중 18개가 첫 실행에 통과했다. 통신병의 기대값과 HUD 테스트의 표시 대기 및 확률 경계 픽스처를 수정한 뒤 `Map01SupportSkillTests` 3/3 및 `Map01CombatBalanceTests` 1/1을 선별 재실행해 20개 모두의 통과를 확인했다.
 
 Windows x64 `Game/Builds/TFCORE04N/TaskForce.exe`를 `-batchmode -nographics -tfCore04N -tfFarmSeed 3103 -logFile TFCORE04N-Windows.log`로 실행했다. 편성 화면에서 소총수와 정찰병으로 Map01 출격, 주간 90%/5%/150%, 야간 명중 85%, 소총수 Q 4단계 후 야간 95%/25%/950%, 다른 대원의 독립 상태와 HUD 수치를 확인했다. 종료 코드 0. 로그·테스트 기록은 `Game/Logs/TFCORE04N-*`에 있다. 수동 재현은 새 빌드에서 소총수와 정찰병을 편성하고, 출격 후 선택 대원의 Q 슬롯에 포인터를 올려 툴팁과 전투 수치를 확인한다. Windows 잠금 상태로 실제 키보드·마우스 조작 및 한글 글리프·화면 배치는 수동 확인하지 못했다.
+
+## TF-CORE-05A Map01 월드 주야 시계
+
+GDD v0.68 §8.3·§8.4, AGENTS v27. Map01에서 경기 시작 시 시드로 0~600초 사이의 시작 시각을 선택한다. 낮 180초·밤 420초를 반복한다. 파밍 시드 입력을 재사용하고 시계의 난수 스트림을 파밍과 분리했다. 월드 시각은 웨이브 및 파밍 경과의 기준으로 사용되지 않는다. 시뮬레이션의 시간 배율이 0이거나 탈출 완료, 또는 생존·미탈출 대원이 없으면 시계가 정지한다. 경기 HUD는 현재 주야, 주기 내 시각, 다음 전환까지 남은 시간을 한·영으로 표시한다.
+
+야간에는 대원 명중 −5%p, 기본 시야 200→150m가 실제 판정에 적용된다. 층당 +50m, 정찰병 대장 오라, 뇌진탕 고정 시야 50m, 층간 차폐, 조명과 레이더 공개 규칙은 기존 계산을 사용한다. 월드 시계의 버전·시각·영구 야간 플래그를 직렬화하고 직접 복원할 수 있다. 영구 야간 프리셋과 전체 경기 저장/불러오기 UI는 후속이다. 환경 렌더링과 날씨는 이번 검증 범위 밖이다.
+
+GDD 소총수 W/E/R 최신 기획은 문서에 동기화했다. 실제 스킬 밸런스와 효과는 별도 검토 항목이다.
+
+Edit Mode `WorldClockTests|SquadVisionTests|FlareVisionTests` 12/12. Play Mode `Map01WorldClockTests|Map01CombatBalanceTests|Map01CombatDamageTests|SharedSightRespectsFloorAndSightZonesUntilAFlareRevealsThem|Map01InjuryTests|HealthSightCriticalDefenseAndSkillDamageAurasUseLiveStats|Map01FarmingTests|SharedVisionGatesDirectTargetingAndDamage|ConfiguredFloorsExtendVisionOnTheSameTestLane|TestFlareButtonRevealsGroundAndExpiryStopsDirectFire`에서 10/11 통과했다. 주간 부상의 기존 명중 기대값을 45%로 맞추고, 야간 40%와 양쪽 뇌진탕 시야 50m를 추가 검증했다. `Map01InjuryTests` 선별 재실행 2/2와 합쳐 중복을 제외한 11개 모두 통과했다.
+
+Windows x64 `Game/Builds/TFCORE05A/TaskForce.exe`를 `-batchmode -nographics -tfCore05A -tfFarmSeed 3103 -logFile TFCORE05A-Windows.log`로 실행했다. 기본 분대 편성부터 Map01 출격, 시드 기준 시작 시각 약 191.36초, 일시정지와 재개, 야간 명중 85%, 175m 표적의 주야 시야 차이, 조명 공개, 600초 순환과 HUD를 확인했다. 종료 코드 0. 기록은 `Game/Logs/TFCORE05A-*`에 있다. 수동 재현은 빌드 실행 → 기본 분대 출격 → 좌상단 월드 시각과 전환까지 남은 시간 확인 순서다. Windows 잠금 상태로 마우스·키보드 조작 및 실제 한글 글리프와 화면 배치는 검수하지 못했다.

@@ -23,6 +23,7 @@ namespace TaskForce.Rts.Tests
             var actor = unit.GetComponent<Combatant>();
             var other = selection.Units[1].GetComponent<Combatant>();
             var encounter = command.ActiveEncounter;
+            encounter.WorldTime.TryRestore(new WorldTimeState(0));
 
             Assert.That(actor.Defense, Is.EqualTo(45));
             Assert.That(actor.Shield, Is.EqualTo(40));

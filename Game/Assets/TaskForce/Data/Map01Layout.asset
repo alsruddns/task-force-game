@@ -12,6 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 001450db35031f748ae8f2b0312458fb, type: 3}
   m_Name: Map01Layout
   m_EditorClassIdentifier: TaskForce.Rts::TaskForce.Rts.Map01Layout
+  worldTime:
+    daylightSeconds: 180
+    nighttimeSeconds: 420
   movementStat: 3
   playableBounds:
     serializedVersion: 2

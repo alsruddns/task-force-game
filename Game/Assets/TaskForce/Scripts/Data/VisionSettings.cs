@@ -7,6 +7,7 @@ namespace TaskForce.Rts
     public sealed class VisionSettings
     {
         [Min(0.01f)] public float groundFloorRange = 20f;
+        [Min(0.01f)] public float nightGroundFloorRange = 20f;
         [Min(0)] public float extraRangePerFloor = 5f;
         [Min(0.01f)] public float scanInterval = .2f;
 
@@ -26,15 +27,16 @@ namespace TaskForce.Rts
 
         public FlareSettings testFlare = new();
 
-        public float RangeAtFloor(int floor)
+        public float RangeAtFloor(int floor, bool isNight = false)
         {
             if (floor < 1) throw new ArgumentOutOfRangeException(nameof(floor));
-            return groundFloorRange + (floor - 1) * extraRangePerFloor;
+            return (isNight ? nightGroundFloorRange : groundFloorRange) + (floor - 1) * extraRangePerFloor;
         }
 
         internal void Validate()
         {
             if (!float.IsFinite(groundFloorRange) || groundFloorRange <= 0 ||
+                !float.IsFinite(nightGroundFloorRange) || nightGroundFloorRange <= 0 ||
                 !float.IsFinite(extraRangePerFloor) || extraRangePerFloor < 0 ||
                 !float.IsFinite(scanInterval) || scanInterval <= 0)
                 throw new ArgumentException("Invalid squad vision settings.");

@@ -7,8 +7,9 @@ namespace TaskForce.Rts
     public sealed partial class Encounter : MonoBehaviour
     {
         public CombatSettings Config { get; private set; }
-        // The future world clock supplies this state. The current Map01 preview uses daylight.
-        internal bool PlayerCombatAtNight { get; set; }
+        internal WorldClock WorldTime { get; private set; }
+        internal bool PlayerCombatAtNight => WorldTime?.IsNight == true;
+        private int matchSeed;
         internal bool CoreMatch { get; private set; }
         internal VisionSettings VisionSettings { get; private set; }
         internal InfectionSettings InfectionSettings { get; private set; }
@@ -39,8 +40,24 @@ namespace TaskForce.Rts
             if (Farming != null && WaveDemo?.Status.Phase != WavePhase.Cleared) AdvanceFarm(now - farmStarted);
             if (CoreMatch && Time.deltaTime > 0 && WaveDemo?.Status.Phase != WavePhase.Cleared)
             {
+                AdvanceWorldTime(Time.deltaTime);
                 AdvanceCorpseCooldowns(now);
                 AdvanceInstallations(now, Time.deltaTime);
+            }
+        }
+
+        private void AdvanceWorldTime(double delta)
+        {
+            if (WorldTime == null) return;
+            foreach (var unit in squad)
+            {
+                if (unit == null || !unit.isActiveAndEnabled || unit.HasExtracted ||
+                    !unit.TryGetComponent<Combatant>(out var actor) ||
+                    !actor.Alive) continue;
+                bool wasNight = WorldTime.IsNight;
+                WorldTime.Advance(delta);
+                if (wasNight != WorldTime.IsNight) nextMarkerScan = 0;
+                break;
             }
         }
 
@@ -79,7 +96,7 @@ namespace TaskForce.Rts
         }
 
         internal FlareVision FlareVision => squadVision.Flares;
-        internal bool CanSquadSee(Vector3 point) => InstallationLightCovers(point) || squadVision.CanSee(point, Time.timeAsDouble);
+        internal bool CanSquadSee(Vector3 point) => InstallationLightCovers(point) || squadVision.CanSee(point, Time.timeAsDouble, PlayerCombatAtNight);
 
         internal void AddTestFlare(Vector3 point)
         {
@@ -146,6 +163,12 @@ namespace TaskForce.Rts
             InfectionSettings = infection;
             infection.Validate();
             CoreMatch = coreMatch;
+            if (coreMatch)
+            {
+                matchSeed = ReadMatchSeed();
+                // An independent stream keeps the existing farming sequence stable.
+                WorldTime = new WorldClock(map?.worldTime ?? new WorldTimeSettings(), new System.Random(matchSeed ^ 0x3a6d19));
+            }
             supportFloors = floors;
             supportMap = map;
             Config = config;

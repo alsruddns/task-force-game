@@ -64,6 +64,8 @@ namespace TaskForce.Rts
         private WaveSession observedWave;
         private RtsInputController input;
         private SquadUnit inspectedUnit;
+        private Text worldTimeLabel;
+        private (bool Korean, bool Night, int Current, int Remaining)? shownWorldTime;
 
         private void Awake()
         {
@@ -74,6 +76,15 @@ namespace TaskForce.Rts
             survivalTitle.color = selectedText.color;
             languageButton = CreateHudButton(objectivePanel, "HUD Language Button", 6, out languageLabel, 204, 120);
             languageButton.onClick.AddListener(ToggleLanguage);
+            if (command.IsMapPreview)
+            {
+                var clockPanel = CreatePanel("World Clock Panel", objectivePanel, Vector2.zero,
+                    new Vector2(0, -5), new Vector2(336, 28));
+                clockPanel.pivot = new Vector2(0, 1);
+                clockPanel.GetComponent<Image>().raycastTarget = false;
+                worldTimeLabel = CreateLabel("World Clock", clockPanel, 12, 3, 310);
+                clockPanel.gameObject.SetActive(false);
+            }
 
             var controls = (RectTransform)objectivePanel.Find("Controls");
             controls.SetParent(tools, false);
@@ -550,8 +561,26 @@ namespace TaskForce.Rts
             injuryList.text = injuryLines.ToString();
         }
 
+        private void RefreshWorldTime()
+        {
+            var clock = command.ActiveEncounter?.WorldTime;
+            if (worldTimeLabel == null || clock == null) return;
+            var stamp = (UiText.IsKorean, clock.IsNight, (int)clock.Snapshot.cycleSeconds,
+                (int)System.Math.Ceiling(clock.SecondsToTransition ?? -1));
+            if (shownWorldTime == stamp) return;
+            shownWorldTime = stamp;
+            var (_, night, current, remaining) = stamp;
+            worldTimeLabel.transform.parent.gameObject.SetActive(true);
+            if (remaining < 0)
+                worldTimeLabel.text = UiText.Get("WorldClockPermanent", UiText.Get("WorldPermanentNight"), current / 60, current % 60);
+            else
+                worldTimeLabel.text = UiText.Get("WorldClock", UiText.Get(night ? "WorldNight" : "WorldDay"),
+                    current / 60, current % 60, remaining / 60, remaining % 60, UiText.Get(night ? "WorldDay" : "WorldNight"));
+        }
+
         private void LateUpdate()
         {
+            RefreshWorldTime();
             RefreshInjuryTimers();
             RefreshArmorStatus();
             RefreshSkills();

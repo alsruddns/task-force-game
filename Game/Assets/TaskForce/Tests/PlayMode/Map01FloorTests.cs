@@ -68,7 +68,10 @@ namespace TaskForce.Rts.Tests
             Vector3 obscured = Anchor + new Vector3(38, 0, 10);
             Assert.That(unit.Navigation.Agent.Warp(clear), Is.True);
             var encounter = command.ActiveEncounter;
+            encounter.WorldTime.TryRestore(new WorldTimeState(180));
             Assert.That(encounter.VisionSettings.RangeAtFloor(1), Is.EqualTo(200));
+            Assert.That(encounter.VisionSettings.RangeAtFloor(1, true), Is.EqualTo(150));
+            Assert.That(encounter.VisionSettings.RangeAtFloor(3, true), Is.EqualTo(250));
             Assert.That(encounter.VisionSettings.RangeAtFloor(3), Is.EqualTo(300));
             Assert.That(encounter.CanSquadSee(upper), Is.False, "1F cannot reveal 3F normally.");
             Assert.That(unit.Navigation.Agent.Warp(upper), Is.True);

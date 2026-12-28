@@ -29,6 +29,7 @@ namespace TaskForce.Rts.Tests
             var actor = rifle.GetComponent<Combatant>();
             var scoutCombat = scout.GetComponent<Combatant>();
             var encounter = command.ActiveEncounter;
+            Assert.That(encounter.WorldTime.TryRestore(new WorldTimeState(0)), Is.True);
             var enemy = encounter.Spawn(rifle.transform.position + Vector3.forward * 15);
             enemy.SetOrder(Order.Stop);
             var enemyDay = enemy.AttackProfile;
@@ -38,7 +39,7 @@ namespace TaskForce.Rts.Tests
             var day = actor.Strike(enemy, .875, 0, .05, 0, 0);
             Assert.That(day.Hit, Is.True);
             Assert.That(day.Critical, Is.False);
-            encounter.PlayerCombatAtNight = true;
+            encounter.WorldTime.TryRestore(new WorldTimeState(180));
             Assert.That(actor.AttackProfile.Accuracy, Is.EqualTo(.85).Within(.0001));
             Assert.That(actor.Strike(enemy, .875, 0, 0, 0, 0).Hit, Is.False);
             Assert.That(enemy.AttackProfile, Is.EqualTo(enemyDay));
@@ -65,7 +66,7 @@ namespace TaskForce.Rts.Tests
                 UiText.Get("CombatStatsNight", .95, .25, 9.5)));
 
             EventSystem.current.SetSelectedGameObject(null);
-            encounter.PlayerCombatAtNight = false;
+            encounter.WorldTime.TryRestore(new WorldTimeState(0));
             yield return new WaitForSeconds(.2f);
             Assert.That(GameObject.Find("Training Tooltip"), Is.Null);
             Assert.That(GameObject.Find("Combat Stats").GetComponent<Text>().text, Is.EqualTo(

@@ -26,6 +26,7 @@ namespace TaskForce.Rts.Tests
             yield return null;
             var command = Object.FindFirstObjectByType<UnitCommand>();
             var selection = Object.FindFirstObjectByType<UnitSelection>();
+            command.ActiveEncounter.WorldTime.TryRestore(new WorldTimeState(0));
             var unit = selection.Units[0];
             selection.SelectSingle(unit, false);
             var actor = unit.GetComponent<Combatant>();
@@ -55,9 +56,13 @@ namespace TaskForce.Rts.Tests
             Assert.That(actor.SprintCost, Is.EqualTo(1.15).Within(.001));
             Assert.That(actor.AttackRange, Is.EqualTo(150));
             Assert.That(actor.AttackInterval, Is.EqualTo(.52).Within(.001));
-            Assert.That(actor.AttackProfile.Accuracy, Is.EqualTo(.40).Within(.001));
+            Assert.That(actor.AttackProfile.Accuracy, Is.EqualTo(.45).Within(.001));
             Assert.That(actor.SightRange(200), Is.EqualTo(50));
             Assert.That(vision.CanSee(distantPoint.Value, Time.timeAsDouble), Is.False);
+            command.ActiveEncounter.WorldTime.TryRestore(new WorldTimeState(180));
+            Assert.That(actor.AttackProfile.Accuracy, Is.EqualTo(.40).Within(.001));
+            Assert.That(actor.SightRange(150), Is.EqualTo(50));
+            Assert.That(vision.CanSee(distantPoint.Value, Time.timeAsDouble, isNight: true), Is.False);
 
             double hp = actor.CurrentHealth;
             actor.Recover(10);

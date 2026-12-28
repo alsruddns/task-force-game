@@ -24,6 +24,7 @@ namespace TaskForce.Rts
         internal const float RecoveryPerSecond = .5f;
         internal const float SharingRadius = 300f;
         internal const float GroundVision = 200f;
+        internal const float NightGroundVision = 150f;
         internal const float VisionPerFloor = 50f;
         private static readonly Dictionary<string, RoleStats> Roles = new(StringComparer.Ordinal)
         {
@@ -65,6 +66,7 @@ namespace TaskForce.Rts
         internal static VisionSettings ForMapVision(VisionSettings original) => new()
         {
             groundFloorRange = GroundVision,
+            nightGroundFloorRange = NightGroundVision,
             extraRangePerFloor = VisionPerFloor,
             scanInterval = original.scanInterval,
             testFlare = original.testFlare

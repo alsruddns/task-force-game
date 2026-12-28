@@ -36,18 +36,65 @@ namespace TaskForce.Rts
         private static bool SharedSkillSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04L") >= 0;
         private static bool RoleTraitsSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04M") >= 0;
         private static bool CombatBalanceSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04N") >= 0;
+        private static bool WorldTimeSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore05A") >= 0;
         internal static bool Requested => InjurySmokeRequested || DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested && !CombatBalanceSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested && !CombatBalanceSmokeRequested && !WorldTimeSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            StartCoroutine(CombatBalanceSmokeRequested ? VerifyCombatBalancePlayer() : RoleTraitsSmokeRequested ? VerifyRoleTraitsPlayer() : SharedSkillSmokeRequested ? VerifySharedSkillPlayer() : TraitSmokeRequested ? VerifyCommonTraitsPlayer() : LeaderAuraSmokeRequested ? VerifyLeaderAuraPlayer() : MagazineSmokeRequested ? VerifyMagazinePlayer() : InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
+            StartCoroutine(WorldTimeSmokeRequested ? VerifyWorldTimePlayer() : CombatBalanceSmokeRequested ? VerifyCombatBalancePlayer() : RoleTraitsSmokeRequested ? VerifyRoleTraitsPlayer() : SharedSkillSmokeRequested ? VerifySharedSkillPlayer() : TraitSmokeRequested ? VerifyCommonTraitsPlayer() : LeaderAuraSmokeRequested ? VerifyLeaderAuraPlayer() : MagazineSmokeRequested ? VerifyMagazinePlayer() : InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
                 LogisticsSmokeRequested ? VerifyLogisticsPlayer() : InventorySmokeRequested ? VerifyInventoryPlayer() :
                 InjurySmokeRequested ? VerifyInjuryPlayer() : DamageSmokeRequested ? VerifyDamagePlayer() :
                 PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifyWorldTimePlayer()
+        {
+            yield return null;
+            var selection = GetComponent<UnitSelection>();
+            var command = GetComponent<UnitCommand>();
+            bool deployed = Press("Use default squad");
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            var clock = encounter?.WorldTime;
+            if (!deployed || clock == null || selection.Units.Count == 0)
+            {
+                Debug.LogError("TFCORE05A: formation failed.");
+                Application.Quit(2);
+                yield break;
+            }
+
+            double initial = clock.Snapshot.cycleSeconds;
+            var soldier = selection.Units[0];
+            var actor = soldier.GetComponent<Combatant>();
+            for (int i = 1; i < selection.Units.Count; i++) selection.Units[i].gameObject.SetActive(false);
+            var origin = new Vector3(-1050, 0, -1200);
+            bool positioned = soldier.Navigation.Agent.Warp(origin);
+            var target = origin + Vector3.right * 175;
+            bool restored = clock.TryRestore(new WorldTimeState(179.95));
+            double daylightAccuracy = actor.AttackProfile.Accuracy;
+            bool daylightSight = encounter.CanSquadSee(target);
+            Time.timeScale = 0;
+            yield return new WaitForSecondsRealtime(.15f);
+            bool paused = clock.Snapshot.cycleSeconds == 179.95;
+            Time.timeScale = 1;
+            yield return new WaitForSeconds(.15f);
+            double nightAccuracy = actor.AttackProfile.Accuracy;
+            bool nightSight = encounter.CanSquadSee(target);
+            var display = GameObject.Find("World Clock")?.GetComponent<Text>().text;
+            bool hud = display == UiText.Get("WorldClock", UiText.Get("WorldNight"), 3, 0, 7, 0, UiText.Get("WorldDay"));
+            encounter.AddTestFlare(target);
+            bool flare = encounter.CanSquadSee(target);
+            clock.TryRestore(new WorldTimeState(599.95));
+            yield return new WaitForSeconds(.15f);
+            bool wrapped = !clock.IsNight && clock.Snapshot.cycleSeconds < 1;
+            bool passed = initial >= 0 && initial < 600 && positioned && restored && paused && wrapped &&
+                daylightAccuracy == .90 && Math.Abs(nightAccuracy - .85) < .0001 && daylightSight && !nightSight && flare && hud;
+            Debug.Log($"TFCORE05A: passed={passed} initial={initial:F2} day={daylightAccuracy:P0} night={nightAccuracy:P0} sight={daylightSight}/{nightSight} flare={flare} paused={paused} wrapped={wrapped} hud={hud}");
+            Application.Quit(passed ? 0 : 2);
         }
 
         private IEnumerator VerifyCombatBalancePlayer()
@@ -71,8 +118,10 @@ namespace TaskForce.Rts
             var scout = selection.Units[1].GetComponent<Combatant>();
             selection.SelectSingle(rifle, false);
             var actor = rifle.GetComponent<Combatant>();
+            var clock = command.ActiveEncounter.WorldTime;
+            clock.TryRestore(new WorldTimeState(0));
             var baseline = actor.AttackProfile;
-            command.ActiveEncounter.PlayerCombatAtNight = true;
+            clock.TryRestore(new WorldTimeState(180));
             var night = actor.AttackProfile;
             rifle.Progression.AwardExperience(100000);
             bool invested = true;
