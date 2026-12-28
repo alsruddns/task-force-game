@@ -1407,3 +1407,11 @@ Map01 Layout Inspector의 **Scene overlay → Regions → Compare two region exp
 빌드 ID, 기록 유형, 실제 경과 시간, 시작 해상도, 프레임·CPU 표본 수, 메인 스레드 p50/p95/p99와 기록된 개체 수를 표시한다. 전체 활성 개체 정점은 같은 CSV 표본에서 대원과 NPC를 더한다. 기존 25C에 없는 CPU p50·화면에 보인 정점은 `N/A`다. GPU/FPS는 각 유효 표본과 실제 기록값이 있는 경우에만 표시한다. 손상·미완료 요약은 가능한 CSV 관측값과 구분하고, 마지막 CSV 시간은 관측 구간으로 표시한다.
 
 격리 입력 7건 통과. 기록 없음, 정상 및 구형 요약, 비가시 기록, 손상 JSON, 미완료 파일, 미지원 형식을 확인했다. PowerShell 7과 Windows PowerShell에서 검증했다. 실제 기존 25C 숨김 기록의 한글 출력과 원본 파일 해시 불변, Unity 배치 컴파일을 확인했다. 로그는 `Game/Logs/TFCORE27A-{Fixtures,LocalQA,Compile}.log`에 있다. 실제 수동 화면·50분 생존·탈출·FHD/QHD FPS는 미검증이다.
+
+## TF-CORE-27B QA 프레임 시간과 측정 출처
+
+내부 QA 빌드를 `-tfQaPerformance`로 직접 실행하는 경우에만 기록한다. Unity 메인 스레드의 유효한 CPU 표본으로 p50/p95/p99를 계산한다. FPS는 전경의 정상 속도 플레이 중 연속된 Unity 프레임 업데이트의 실제 경과 시간으로 계산한다. 요약에는 간격 표본 수, 합계 초, 평균 간격, FPS와 측정 출처를 남긴다. 화면 표시 장치가 실제로 표시한 프레임 수는 별도 계측이 필요하다. 측정 중 해상도를 바꾸면 시작 해상도로 돌아올 때까지 프레임 간격을 집계하지 않으므로 FHD와 QHD는 각각 별도로 실행한다.
+
+비가시 배치·Null 그래픽·자동 진단·가속/고정 시간 캡처와 포커스 상실·일시정지 구간은 프레임 간격 표본에서 제외한다. GPU는 Unity FrameTimingManager 기능이 활성이고 유효한 새 표본이 있을 때 평균 시간과 표본 수를 남긴다. v1 JSON을 계속 읽으며 측정 출처가 없는 기존 FPS/GPU는 갱신된 요약 도구에서 `N/A`다. 기록은 로컬에만 남는다.
+
+숨김 BelowNormal Windows Edit Mode 11/11과 Map01 Play Mode 1/1. 요약 도구 입력 9종은 PowerShell 7과 Windows PowerShell 5.1에서 각각 통과했다. `Game/Logs/TFCORE27B-{Edit,Play}.{xml,log}`에 기록했다. 기존 25C 실행 파일과 도우미를 보존했다. 새 QA 패키지, 수동 FHD/QHD FPS, 지원 GPU의 실측, 50분 탈출은 이번 단계에서 확인하지 않았다.

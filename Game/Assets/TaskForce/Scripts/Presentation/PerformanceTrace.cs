@@ -9,6 +9,8 @@ namespace TaskForce.Rts
     internal sealed class PerformanceTrace : IDisposable
     {
         private const int FrameCapacity = 1_000_000;
+        internal const string InteractiveFrameSource = "unity_realtime_foreground_intervals";
+        internal const string ForegroundGpuSource = "unity_frame_timing_foreground";
 
         [Serializable]
         internal sealed class Summary
@@ -16,14 +18,14 @@ namespace TaskForce.Rts
             public int schemaVersion = 1, seed, logicalProcessors, systemMemoryMiB, width, height, squadSize;
             public string build, version, unity, os, cpu, graphicsApi, gpu, mode, difficulty, startedUtc, endedUtc, ending;
             public string cpuMetric = "Unity ProfilerRecorder Main Thread (ns converted to ms)";
-            public string gpuFrameMs = "N/A", fps = "N/A", endingStatus, matchOutcome;
+            public string gpuFrameMs = "N/A", fps = "N/A", fpsSource, gpuTimingSource, endingStatus, matchOutcome;
             public int frameTimingSamples, fpsSamples, peakActiveNpc, matchFinalWave;
-            public double realSeconds, gameStartSeconds, gameEndSeconds;
+            public double realSeconds, gameStartSeconds, gameEndSeconds, interactiveFrameSeconds, interactiveFrameMeanMs;
             public GameGraphicsRuntime.GraphicsObservation graphicsAtStart, graphicsAtEnd;
             public CameraSceneOptions cameraSceneAtStart, cameraSceneAtEnd;
             public float sunIntensityAtStart, sunIntensityAtEnd;
             public int observedFrames, cpuSamples, cpuDropped;
-            public double cpuMeanMs, cpuP95Ms, cpuP99Ms;
+            public double cpuMeanMs, cpuP50Ms, cpuP95Ms, cpuP99Ms;
             public long allocatedBytes, managedBytes, gcAllocatedSampledBytes;
             public int gcAllocationSamples, gen0Collections, gen1Collections, gen2Collections;
             public int activeSquad, activeNpc, pooledNpc, wavePlanned, waveCreated, roamingPlanned, roamingCreated;
@@ -34,7 +36,8 @@ namespace TaskForce.Rts
         private readonly List<double> frames = new(8192);
         private readonly string directory;
         private readonly StreamWriter csv;
-        private double totalMs, renderedSeconds, gpuTotalMs;
+        private double totalMs, gpuTotalMs;
+        private double previousInteractiveFrame = double.NaN;
         private ulong lastTimingTimestamp;
         private bool completed;
         internal Summary Report { get; }
@@ -78,12 +81,23 @@ namespace TaskForce.Rts
             Report.cpuSamples++;
         }
 
-        internal void RenderedFrame(double seconds)
+        internal bool RecordInteractiveFrame(double wallSeconds, bool eligible)
         {
-            if (!double.IsFinite(seconds) || seconds <= 0) return;
-            renderedSeconds += seconds;
+            if (!eligible || !double.IsFinite(wallSeconds) || wallSeconds < 0)
+            {
+                BreakInteractiveTiming();
+                return false;
+            }
+
+            double seconds = wallSeconds - previousInteractiveFrame;
+            previousInteractiveFrame = wallSeconds;
+            if (!double.IsFinite(seconds) || seconds <= 0) return false;
+            Report.interactiveFrameSeconds += seconds;
             Report.fpsSamples++;
+            return true;
         }
+
+        internal void BreakInteractiveTiming() => previousInteractiveFrame = double.NaN;
 
         internal void UnityFrameTiming(ulong timestamp, double cpuMs, double gpuMs)
         {
@@ -136,14 +150,22 @@ namespace TaskForce.Rts
                 _ => null
             };
             if (Report.fpsSamples > 0)
-                Report.fps = (Report.fpsSamples / renderedSeconds).ToString("F2", CultureInfo.InvariantCulture);
-            if (gpuTotalMs > 0)
-                Report.gpuFrameMs = (gpuTotalMs / Report.gpuTimingSamples).ToString("F3", CultureInfo.InvariantCulture);
+            {
+                Report.fpsSource = InteractiveFrameSource;
+                Report.interactiveFrameMeanMs = 1000 * (Report.interactiveFrameSeconds / Report.fpsSamples);
+                Report.fps = (Report.fpsSamples / Report.interactiveFrameSeconds).ToString("F6", CultureInfo.InvariantCulture);
+            }
+            if (Report.gpuTimingSamples > 0)
+            {
+                Report.gpuTimingSource = ForegroundGpuSource;
+                Report.gpuFrameMs = (gpuTotalMs / Report.gpuTimingSamples).ToString("F6", CultureInfo.InvariantCulture);
+            }
             Report.endedUtc = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
             if (frames.Count > 0)
             {
                 frames.Sort();
                 Report.cpuMeanMs = totalMs / frames.Count;
+                Report.cpuP50Ms = Percentile(.50);
                 Report.cpuP95Ms = Percentile(.95);
                 Report.cpuP99Ms = Percentile(.99);
             }

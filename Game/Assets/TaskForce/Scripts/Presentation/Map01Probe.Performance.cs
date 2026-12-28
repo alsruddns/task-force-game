@@ -61,7 +61,7 @@ namespace TaskForce.Rts
                 command.Display.SetGraphics(graphics);
             }
             var monitor = gameObject.AddComponent<Map01PerformanceMonitor>();
-            monitor.Configure(command, folder, build, smoke, live);
+            monitor.Configure(command, folder, build, smoke, live, interactiveQa: qa);
             Debug.Log("Map01 diagnostics: " + folder);
             if (live)
             {

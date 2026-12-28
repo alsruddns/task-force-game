@@ -53,6 +53,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(report.observedFrames, Is.EqualTo(101));
                 Assert.That(report.cpuSamples, Is.EqualTo(100));
                 Assert.That(report.cpuMeanMs, Is.EqualTo(50.5));
+                Assert.That(report.cpuP50Ms, Is.EqualTo(50));
                 Assert.That(report.cpuP95Ms, Is.EqualTo(95));
                 Assert.That(report.cpuP99Ms, Is.EqualTo(99));
                 Assert.That(report.gcAllocationSamples, Is.EqualTo(100));
@@ -84,22 +85,47 @@ namespace TaskForce.Rts.Tests
                 trace.UnityFrameTiming(1, 8, 4);
                 trace.UnityFrameTiming(2, 8, 5);
                 trace.UnityFrameTiming(3, double.NaN, double.PositiveInfinity);
-                trace.RenderedFrame(.01);
-                trace.RenderedFrame(.03);
-                trace.RenderedFrame(0);
+                Assert.That(trace.RecordInteractiveFrame(0, true), Is.False);
+                Assert.That(trace.RecordInteractiveFrame(.01, true), Is.True);
+                Assert.That(trace.RecordInteractiveFrame(400, false), Is.False);
+                Assert.That(trace.RecordInteractiveFrame(1, true), Is.False);
+                Assert.That(trace.RecordInteractiveFrame(1.03, true), Is.True);
+                Assert.That(trace.RecordInteractiveFrame(1.03, true), Is.False);
+                Assert.That(trace.RecordInteractiveFrame(double.NaN, true), Is.False);
+                Assert.That(trace.RecordInteractiveFrame(50, true), Is.False);
+                trace.BreakInteractiveTiming();
+                Assert.That(trace.RecordInteractiveFrame(60, true), Is.False);
                 trace.Finish("match_ended");
 
                 Assert.That(report.frameTimingSamples, Is.EqualTo(2));
                 Assert.That(report.gpuTimingSamples, Is.EqualTo(1));
-                Assert.That(report.gpuFrameMs, Is.EqualTo("5.000"));
+                Assert.That(report.gpuFrameMs, Is.EqualTo("5.000000"));
+                Assert.That(report.gpuTimingSource, Is.EqualTo(PerformanceTrace.ForegroundGpuSource));
                 Assert.That(report.fpsSamples, Is.EqualTo(2));
-                Assert.That(report.fps, Is.EqualTo("50.00"));
+                Assert.That(report.fps, Is.EqualTo("50.000000"));
+                Assert.That(report.fpsSource, Is.EqualTo(PerformanceTrace.InteractiveFrameSource));
+                Assert.That(report.interactiveFrameSeconds, Is.EqualTo(.04).Within(1e-9));
+                Assert.That(report.interactiveFrameMeanMs, Is.EqualTo(20).Within(1e-9));
                 Assert.That(report.endingStatus, Is.EqualTo("match_resolved"));
             }
             finally
             {
                 if (Directory.Exists(folder)) Directory.Delete(folder, true);
             }
+        }
+
+        [TestCase(true, true, true, 1f, 0f, true)]
+        [TestCase(false, true, true, 1f, 0f, false)]
+        [TestCase(true, false, true, 1f, 0f, false)]
+        [TestCase(true, true, false, 1f, 0f, false)]
+        [TestCase(true, true, true, 0f, 0f, false)]
+        [TestCase(true, true, true, 10f, 0f, false)]
+        [TestCase(true, true, true, 1f, .02f, false)]
+        public void ForegroundTimingRequiresLiveUncapturedPlay(bool focused, bool activeMatch,
+            bool sameResolution, float timeScale, float captureDelta, bool allowed)
+        {
+            Assert.That(Map01PerformanceMonitor.CanSampleForeground(focused, activeMatch, sameResolution,
+                timeScale, captureDelta), Is.EqualTo(allowed));
         }
 
         [Test]

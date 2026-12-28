@@ -25,7 +25,7 @@ namespace TaskForce.Rts.Tests
                 const string build = "TFCORE15A-test";
                 command.UseIsolatedSaves(Path.Combine(folder, "slots"));
                 monitor = command.gameObject.AddComponent<Map01PerformanceMonitor>();
-                monitor.Configure(command, folder, build, smallSmoke: true);
+                monitor.Configure(command, folder, build, smallSmoke: true, interactiveQa: true);
                 var profile = new TraitProfile();
                 Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
                 var encounter = command.ActiveEncounter;
@@ -52,6 +52,12 @@ namespace TaskForce.Rts.Tests
                 Assert.That(report.build, Is.EqualTo(build));
                 Assert.That(report.gameEndSeconds, Is.EqualTo(3300));
                 Assert.That(report.realSeconds, Is.LessThan(report.gameEndSeconds));
+                Assert.That(report.fpsSamples, Is.Zero);
+                Assert.That(report.fps, Is.EqualTo("N/A"));
+                Assert.That(report.fpsSource, Is.Null.Or.Empty);
+                Assert.That(report.gpuTimingSamples, Is.Zero);
+                Assert.That(report.gpuFrameMs, Is.EqualTo("N/A"));
+                Assert.That(report.gpuTimingSource, Is.Null.Or.Empty);
                 Assert.That(report.waveCreated, Is.Zero);
                 Assert.That(report.roamingCreated, Is.Zero);
                 Assert.That(profile.MatchHistoryCount, Is.EqualTo(1));

@@ -115,12 +115,25 @@ if ($null -eq $frames) { $frames = $maxFrames }
 $peakNpc = Highest $peakNpc $maxNpc
 $canUseRenderMetrics = $summary.graphicsApi -is [string] -and $summary.graphicsApi -notin @('', 'Null', 'N/A') -and
     $summary.mode -ne 'bounded_headless_smoke'
-$gpu = $fps = $visible = $verifiedRender = $null
+$gpu = $fps = $visible = $verifiedRender = $frameMean = $null
 $gpuSamples = Read-Number $summary.gpuTimingSamples -Integer
 $fpsSamples = Read-Number $summary.fpsSamples -Integer
+$foregroundPlayer = $canUseRenderMetrics -and $summary.mode -ceq 'map01_survival' -and
+    $null -ne $width -and $null -ne $height
+if ($foregroundPlayer -and $summary.fpsSource -ceq 'unity_realtime_foreground_intervals' -and $fpsSamples -gt 0) {
+    $frameSeconds = Read-Number $summary.interactiveFrameSeconds -Positive
+    $frameMean = Read-Number $summary.interactiveFrameMeanMs -Positive
+    if ($null -ne $frameSeconds -and $null -ne $frameMean) { $fps = Read-Number $summary.fps -Positive }
+}
+if ($foregroundPlayer -and $summary.gpuTimingSource -ceq 'unity_frame_timing_foreground' -and $gpuSamples -gt 0) {
+    $gpu = Read-Number $summary.gpuFrameMs -Positive
+}
+if ($null -eq $fps) {
+    $frameMean = $null
+    if ($fpsSamples -gt 0) { $fpsSamples = $null }
+}
+if ($null -eq $gpu -and $gpuSamples -gt 0) { $gpuSamples = $null }
 if ($canUseRenderMetrics) {
-    if ($gpuSamples -gt 0) { $gpu = Read-Number $summary.gpuFrameMs -Positive }
-    if ($fpsSamples -gt 0) { $fps = Read-Number $summary.fps -Positive }
     $visible = Read-Number $summary.peakVisibleObjects -Integer
     $verifiedRender = Read-Number $summary.verifiedRenderedObjects -Integer
 }
@@ -160,8 +173,11 @@ $result = [pscustomobject][ordered]@{
     '렌더 확인 오브젝트 수 (기록값)' = Format-Measure $verifiedRender
     'GPU 프레임 표본 수' = Format-Measure $gpuSamples
     'GPU 평균 프레임 시간 (ms)' = Format-Measure $gpu
-    '렌더 프레임 표본 수' = Format-Measure $fpsSamples
+    'GPU 측정 출처' = if ($null -ne $gpu) { 'Unity FrameTimingManager' } else { $notAvailable }
+    '전경 프레임 간격 표본 수' = Format-Measure $fpsSamples
+    '전경 프레임 평균 간격 (ms)' = Format-Measure $frameMean
     '기록된 FPS' = Format-Measure $fps
+    'FPS 측정 출처' = if ($null -ne $fps) { 'Unity 전경 업데이트의 실제 경과 시간' } else { $notAvailable }
 }
 if ($Csv) {
     if ($PSVersionTable.PSVersion.Major -lt 6) { $result | ConvertTo-Csv -NoTypeInformation }

@@ -13,7 +13,8 @@ namespace TaskForce.Rts
         private Encounter encounter;
         private PlayerMatchSaves saves;
         private string directory, build;
-        private bool smoke, live;
+        private bool smoke, live, interactivePlayer, applicationPaused;
+        private int captureFrames;
         private PerformanceTrace trace;
         private ProfilerRecorder cpu, gc;
         private FrameTiming[] renderTiming;
@@ -27,13 +28,16 @@ namespace TaskForce.Rts
         internal bool Ended { get; private set; }
         internal bool Failed { get; private set; }
 
-        internal void Configure(UnitCommand commands, string output, string buildId, bool smallSmoke, bool realTime = false)
+        internal void Configure(UnitCommand commands, string output, string buildId, bool smallSmoke, bool realTime = false,
+            bool interactiveQa = false)
         {
             command = commands;
             directory = output;
             build = buildId;
             smoke = smallSmoke;
             live = realTime;
+            interactivePlayer = interactiveQa && !smoke && !live && !Application.isBatchMode && !Application.isEditor &&
+                SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null;
             saves = command.PlayerSaves;
             saves.Saved += OnSaved;
         }
@@ -50,16 +54,7 @@ namespace TaskForce.Rts
                 }
                 SetClocks();
                 trace.Frame(Value(cpu), Value(gc));
-                if (renderTiming != null)
-                {
-                    trace.RenderedFrame(Time.unscaledDeltaTime);
-                    FrameTimingManager.CaptureFrameTimings();
-                    if (FrameTimingManager.GetLatestTimings(1, renderTiming) == 1)
-                    {
-                        var timing = renderTiming[0];
-                        trace.UnityFrameTiming(timing.frameStartTimestamp, timing.cpuFrameTime, timing.gpuFrameTime);
-                    }
-                }
+                if (interactivePlayer) RecordForegroundTiming();
                 ObserveEvents();
                 if (trace.Report.realSeconds >= nextSample)
                 {
@@ -82,7 +77,7 @@ namespace TaskForce.Rts
             gc1 = GC.CollectionCount(1);
             gc2 = GC.CollectionCount(2);
             bool graphics = SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null;
-            if (graphics && !Application.isBatchMode) renderTiming = new FrameTiming[1];
+            if (interactivePlayer && FrameTimingManager.IsFeatureEnabled()) renderTiming = new FrameTiming[1];
             trace = new PerformanceTrace(directory, new PerformanceTrace.Summary
             {
                 seed = active.DiagnosticSeed,
@@ -113,6 +108,47 @@ namespace TaskForce.Rts
             ObserveEvents();
             Sample();
             nextSample = 1;
+        }
+
+        internal static bool CanSampleForeground(bool focused, bool activeMatch, bool sameResolution, float timeScale, float captureDelta) =>
+            focused && activeMatch && sameResolution && timeScale == 1 && captureDelta == 0;
+
+        private void RecordForegroundTiming()
+        {
+            bool eligible = CanSampleForeground(Application.isFocused && !applicationPaused,
+                command.ActiveEncounter == encounter && command.AcceptsWorldInput,
+                trace.Report.width > 0 && trace.Report.height > 0 &&
+                    Screen.width == trace.Report.width && Screen.height == trace.Report.height,
+                Time.timeScale, Time.captureDeltaTime);
+            if (!trace.RecordInteractiveFrame(Time.realtimeSinceStartupAsDouble, eligible))
+            {
+                captureFrames = 0;
+                return;
+            }
+            if (renderTiming == null) return;
+            FrameTimingManager.CaptureFrameTimings();
+            // GPU timing arrives several frames late. Do not read across a focus or pause gap.
+            if (captureFrames < 5) captureFrames++;
+            if (captureFrames < 5 || FrameTimingManager.GetLatestTimings(1, renderTiming) != 1) return;
+            var timing = renderTiming[0];
+            trace.UnityFrameTiming(timing.frameStartTimestamp, timing.cpuFrameTime, timing.gpuFrameTime);
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused) InterruptForegroundTiming();
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            applicationPaused = paused;
+            if (paused) InterruptForegroundTiming();
+        }
+
+        private void InterruptForegroundTiming()
+        {
+            trace?.BreakInteractiveTiming();
+            captureFrames = 0;
         }
 
         private static long Value(ProfilerRecorder recorder) => recorder.Valid && recorder.Count > 0 ? recorder.LastValue : -1;
