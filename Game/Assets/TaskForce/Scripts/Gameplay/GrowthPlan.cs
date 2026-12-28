@@ -40,13 +40,19 @@ namespace TaskForce.Rts
         internal (int Level, InvestmentResult Reason)? AttributeHold { get; private set; }
         internal (int Level, InvestmentResult Reason)? SkillHold { get; private set; }
 
-        internal AutoGrowth(GrowthPlan source, UnitProgression progress, Func<bool, int, InvestmentResult> invest)
+        internal AutoGrowth(GrowthPlan source, UnitProgression progress, Func<bool, int, InvestmentResult> invest,
+            SquadMemberCheckpoint restored = null)
         {
             Plan = source?.Copy() ?? new GrowthPlan();
             this.progress = progress;
             this.invest = invest;
             progress.LevelAdvanced += Apply;
-            Apply();
+            if (restored == null) Apply();
+            else
+            {
+                Array.Copy(restored.spentAp, spent[0], GrowthPlan.Levels);
+                Array.Copy(restored.spentSp, spent[1], GrowthPlan.Levels);
+            }
         }
 
         internal bool[] CaptureSpent(bool skill) => (bool[])spent[skill ? 1 : 0].Clone();

@@ -11,6 +11,37 @@ namespace TaskForce.Rts
         internal int SpawnWave { get; set; }
         internal string SpawnPointId { get; set; }
 
+        internal bool RestoreMonster(RestoredMonster restored, double now)
+        {
+            var saved = restored.State;
+            if (!agent.isOnNavMesh) return false;
+            WorldEntityId = Guid.ParseExact(saved.id, "N");
+            SpawnWave = saved.wave;
+            SpawnPointId = saved.spawnPoint;
+            generation = saved.generation;
+            reward.BeginLife(generation);
+            health = saved.health;
+            shield = restored.Shield;
+            transform.rotation = Quaternion.Euler(saved.facing);
+            if (restored.PatrolRandom != null)
+            {
+                RoamingRegion = saved.region;
+                roamingRegionBounds = saved.regionBounds;
+                roamingRandom = restored.PatrolRandom;
+                nextPatrol = now + saved.patrol;
+            }
+            Current = saved.order;
+            nextHit = (float)(now + saved.attackRemaining);
+            nextPath = (float)(now + saved.repathRemaining);
+            nextHoldScan = (float)(now + saved.holdRemaining);
+            stunnedUntil = now + saved.stun;
+            suppressionUntil = now + saved.suppression;
+            suppression = saved.suppressionFraction;
+            if (saved.hasDestination && !agent.SetDestination(saved.destination)) return false;
+            agent.isStopped = saved.stopped;
+            return true;
+        }
+
         internal MonsterCheckpoint CaptureMonster(double now, int floor)
         {
             bool onMesh = agent.isOnNavMesh;
@@ -70,6 +101,15 @@ namespace TaskForce.Rts
 
     internal sealed partial class InstalledStructure
     {
+        internal void RestoreInstallation(InstallationCheckpoint saved)
+        {
+            EntityId = Guid.ParseExact(saved.id, "N");
+            BaseMaximumHealth = saved.baseMaximum;
+            health = saved.health;
+            Energy = saved.energy;
+            LightOn = saved.lightOn;
+        }
+
         internal InstallationCheckpoint CaptureInstallation(double now, int floor) => new()
         {
             id = EntityId.ToString("N"), kind = Kind, owner = Owner?.UnitId, floor = floor, position = transform.position,
@@ -81,6 +121,12 @@ namespace TaskForce.Rts
 
     internal sealed partial class FlareVision
     {
+        internal void RestoreFrom(FlareVision restored)
+        {
+            active.Clear();
+            active.AddRange(restored.active);
+        }
+
         internal RevealCheckpoint[] CaptureReveal(double now) => active.Where(area => area.ExpiresAt > now)
             .Select(area => new RevealCheckpoint
             {

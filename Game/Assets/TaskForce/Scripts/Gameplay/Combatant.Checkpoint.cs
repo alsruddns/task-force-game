@@ -18,6 +18,7 @@ namespace TaskForce.Rts
                 floor = floor, position = transform.position, facing = transform.eulerAngles, generation = generation,
                 order = Current, hasDestination = navigation.HasDestination, destination = navigation.Destination,
                 targetUnit = Target?.squadMember?.UnitId, targetGeneration = Target != null ? targetGeneration : 0,
+                worldTargetId = Target?.Enemy == true ? Target.WorldEntityId.ToString("N") : null,
                 worldTarget = Target != null && Target.squadMember == null, targetPoint = Target != null ? Target.transform.position : default,
                 health = Math.Max(0, health), energy = Energy, shield = Shield, maximumHealth = Maximum,
                 maximumEnergy = MaximumEnergy, maximumShield = MaximumShield, shieldDelay = shield.CaptureDelay(now),
@@ -38,6 +39,68 @@ namespace TaskForce.Rts
             };
             infection.Capture(state, now);
             return state;
+        }
+
+        internal bool RestoreSquadState(RestoredSquadMember restored, double now)
+        {
+            var saved = restored.State;
+            if (saved.life == SquadLife.Active && (!navigation.TrySpawnPosition(saved.position, .2f, out var landing) ||
+                !encounter.SameSupportFloor(saved.position, landing) || !agent.Warp(landing))) return false;
+            if (saved.life != SquadLife.Active) gameObject.SetActive(false);
+            transform.SetPositionAndRotation(saved.position, Quaternion.Euler(saved.facing));
+            squadMember.SetSightFloor(saved.floor);
+            squadMember.HasExtracted = saved.life == SquadLife.Extracted;
+            health = saved.health;
+            Energy = saved.energy;
+            shield = restored.Shield;
+            traits = restored.Traits;
+            injuries = restored.Injuries;
+            infection = restored.Infection;
+            wasInfected = IsInfected;
+            externalHealth = saved.externalHealth;
+            externalEnergy = saved.externalEnergy;
+            generation = saved.generation;
+            IsProne = saved.prone;
+            itemRadarEnabled = saved.itemRadar;
+            stealthRequested = saved.stealth;
+            lastReconAttack = now + saved.stealthRecovery - ClassSkills.ReconStealthRecoverySeconds;
+            nextHit = (float)(now + saved.attackRemaining);
+            Current = saved.order;
+            CurrentMagazineAction = saved.magazineAction;
+            magazineActionItem = saved.magazineAction == MagazineAction.None ? null : PrimaryItem;
+            magazineActionCapacity = saved.magazineCapacity;
+            magazineActionEndsAt = now + saved.magazineRemaining;
+            foreach (var effect in saved.effects)
+            {
+                double until = now + effect.remaining;
+                switch (effect.id)
+                {
+                    case "stimulant":
+                        stimulant = new SkillRankData(0, 0, movementBonus: effect.magnitude, intervalReduction: effect.secondary);
+                        stimulantUntil = until;
+                        break;
+                    case "radio-network": radioNetworkReduction = effect.magnitude; radioNetworkUntil = until; break;
+                    case "firepower": firepowerBonus = effect.magnitude; firepowerUntil = until; break;
+                    case "suppression": suppression = effect.magnitude; suppressionUntil = until; break;
+                    default:
+                        if (!effect.id.StartsWith("item:", StringComparison.Ordinal) ||
+                            !Enum.TryParse<ItemEffect>(effect.id.Substring(5), out var item) ||
+                            item is not (ItemEffect.HealthUp or ItemEffect.Mobility or ItemEffect.Guard)) return false;
+                        itemBuffs.Add(item, (until, effect.magnitude));
+                        break;
+                }
+            }
+            navigation.RestoreMovementState(saved);
+            RefreshInventoryWalkSpeed();
+            squadMember.SkillOrders.RestoreRecharges(restored.Skills);
+            return true;
+        }
+
+        internal void RestoreTarget(Combatant target, int savedGeneration)
+        {
+            Target = target != null && target.Alive && target.LifeGeneration == savedGeneration ? target : null;
+            targetGeneration = Target != null ? savedGeneration : 0;
+            if (Target == null && Current == Order.Attack) Current = Order.Stop;
         }
 
         private TimedSquadEffect[] CaptureSquadEffects(double now)

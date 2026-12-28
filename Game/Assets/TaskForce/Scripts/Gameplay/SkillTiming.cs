@@ -77,6 +77,20 @@ namespace TaskForce.Rts
             };
         }
 
+        internal static SkillTiming Restore(SkillDelivery delivery, SkillRankData rank, PendingSquadAction saved, double now) =>
+            new SkillTiming(delivery, rank, saved, now);
+
+        private SkillTiming(SkillDelivery delivery, SkillRankData rank, PendingSquadAction saved, double now)
+        {
+            this.delivery = delivery;
+            this.rank = rank;
+            origin = saved.effectOrigin;
+            destination = saved.effectDestination;
+            started = now - saved.effectAge;
+            end = now + saved.effectEnd;
+            next = now + saved.nextTick;
+        }
+
         internal void Advance(double now, Action effect)
         {
             if (Complete) return;

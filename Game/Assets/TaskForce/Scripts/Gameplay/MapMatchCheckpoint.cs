@@ -29,7 +29,9 @@ namespace TaskForce.Rts
         public SquadCheckpoint squad;
         public bool includesWorld;
         public WorldCheckpoint entities;
-        internal bool CanResume => false;
+        public int diagnosticResumeVersion;
+        public double farmElapsed;
+        internal bool CanResume => false; // Public Continue is deferred to 08C.
 
         internal CheckpointStatus Validate()
         {

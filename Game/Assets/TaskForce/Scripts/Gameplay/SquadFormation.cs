@@ -34,12 +34,14 @@ namespace TaskForce.Rts
                 return true;
             }
 
-            internal Member(int id, FormationSettings.Role role)
+            internal Member(int id, FormationSettings.Role role) : this(id, role.id, role.label, role.baseRank) { }
+
+            internal Member(int id, string roleId, string label, Rank rank)
             {
                 Id = id;
-                RoleId = role.id;
-                RoleLabel = role.label;
-                BaseRank = role.baseRank;
+                RoleId = roleId;
+                RoleLabel = label;
+                BaseRank = rank;
             }
         }
 

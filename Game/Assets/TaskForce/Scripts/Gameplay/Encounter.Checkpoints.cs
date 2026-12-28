@@ -30,7 +30,9 @@ namespace TaskForce.Rts
                 matchSeed = matchSeed, elapsed = Evacuation.Elapsed, world = WorldTime.Snapshot, weather = Weather.Snapshot,
                 waves = SurvivalWaves.Snapshot, roaming = Roaming.Snapshot, evacuation = Evacuation.Snapshot,
                 statistics = Statistics.Capture(Evacuation.Elapsed), includesSquad = true, squad = CaptureSquad(),
-                includesWorld = true, entities = CaptureWorld()
+                includesWorld = true, entities = CaptureWorld(),
+                diagnosticResumeVersion = installationOrders.Count == 0 ? 1 : 0,
+                farmElapsed = Math.Max(0, Time.timeAsDouble - farmStarted)
             };
             captured.modifierIds = MapMatchCheckpoint.Modifiers(captured.world, captured.weather);
             var status = captured.Validate();

@@ -279,7 +279,7 @@ namespace TaskForce.Rts
         }
 
         internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision, SupplySettings supplies, InfectionSettings infection, MapFloorRules floors = null, bool coreMatch = false, Map01Layout map = null, bool enableRoaming = false, bool enableEvacuation = false,
-            TraitProfile profile = null, bool isolatedSettlement = false)
+            TraitProfile profile = null, bool isolatedSettlement = false, MapMatchCheckpoint restoring = null)
         {
             checkpointSelection = selection;
             InfectionSettings = infection;
@@ -287,7 +287,7 @@ namespace TaskForce.Rts
             CoreMatch = coreMatch;
             if (coreMatch)
             {
-                matchSeed = ReadMatchSeed();
+                matchSeed = restoring?.matchSeed ?? ReadMatchSeed();
                 // An independent stream keeps the existing farming sequence stable.
                 WorldTime = new WorldClock(map?.worldTime ?? new WorldTimeSettings(), new System.Random(matchSeed ^ 0x3a6d19));
                 var registered = map?.regions ?? System.Array.Empty<Map01Layout.Region>();
@@ -310,8 +310,9 @@ namespace TaskForce.Rts
             squadVision = new SquadVision(selection, VisionSettings, floors);
             experienceSharing = new ExperienceSharing(coreMatch ? MatchCoreRules.SharingRadius : progression.sharingRadius);
             PrepareFarm(map, supplies);
-            ConfigureSupplies(supplies);
-            foreach (var unit in selection.Units)
+            if (restoring == null) ConfigureSupplies(supplies);
+            else if (supplies?.IsValid == true) equipmentPickupDistance = supplies.pickupDistance;
+            foreach (var unit in restoring == null ? selection.Units : System.Array.Empty<SquadUnit>())
             {
                 unit.Progression = coreMatch ? MatchCoreRules.NewProgression() : new UnitProgression(progression);
                 unit.HasExtracted = false;
@@ -341,7 +342,7 @@ namespace TaskForce.Rts
                 }
             }
 
-            StartFarm();
+            StartFarm(restoring != null);
             skin = new Material(selection.Units[0].GetComponentInChildren<MeshRenderer>().sharedMaterial);
             skin.color = new Color(.85f, .14f, .06f);
             installationMaterial = new Material(skin) { color = new Color(.22f, .55f, .58f) };
@@ -352,9 +353,10 @@ namespace TaskForce.Rts
                 if (enableEvacuation)
                 {
                     StartMapEvacuation(map);
-                    ConfigureSurvivalSettlement(profile, isolatedSettlement);
+                    ConfigureSurvivalSettlement(profile, isolatedSettlement, restoring?.runId);
                 }
             }
+            if (restoring != null) return;
             int count = config.count;
             var args = System.Environment.GetCommandLineArgs();
             int flag = System.Array.IndexOf(args, "-tfBench");

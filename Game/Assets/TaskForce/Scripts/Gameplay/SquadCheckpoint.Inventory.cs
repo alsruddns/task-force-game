@@ -142,7 +142,14 @@ namespace TaskForce.Rts
                     result.StoreAt(slot, item);
                 }
             }
-            return data.pendingSlot >= 0 && result.At(data.pendingSlot) == null ? null : result;
+            if (data.pendingSlot >= 0)
+            {
+                if (result.At(data.pendingSlot) == null) return null;
+                result.pendingSlot = data.pendingSlot;
+                result.completesAt = now + data.useRemaining;
+                result.detaching = data.detachingPart < 0 ? null : (PartClass)data.detachingPart;
+            }
+            return result;
         }
     }
 }

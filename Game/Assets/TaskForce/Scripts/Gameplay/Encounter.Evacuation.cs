@@ -15,9 +15,9 @@ namespace TaskForce.Rts
         internal MatchStatistics Statistics { get; private set; }
         internal double StatisticsTime => Evacuation?.Elapsed ?? 0;
 
-        private void ConfigureSurvivalSettlement(TraitProfile profile, bool isolated)
+        private void ConfigureSurvivalSettlement(TraitProfile profile, bool isolated, string restoredRunId = null)
         {
-            runId = System.Guid.NewGuid().ToString("N");
+            runId = restoredRunId ?? System.Guid.NewGuid().ToString("N");
             Statistics = new MatchStatistics(squad);
             isolatedSettlement = isolated && profile is { IsRegularProfile: false };
             if (isolatedSettlement || TraitProfile.RegularProfileAllowed) settlementProfile = profile;

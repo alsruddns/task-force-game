@@ -75,7 +75,7 @@ namespace TaskForce.Rts
         private sealed class Member
         {
             internal readonly SquadUnit Unit;
-            internal readonly MemberMatchStats Stats;
+            internal MemberMatchStats Stats;
             internal double? AliveSince = 0;
 
             internal Member(SquadUnit unit, int id)
@@ -94,7 +94,7 @@ namespace TaskForce.Rts
 
         private readonly Dictionary<SquadUnit, Member> byUnit = new();
         private readonly List<Member> roster = new();
-        private readonly MemberMatchStats team = new();
+        private MemberMatchStats team = new();
         private readonly MatchImpact[] environmentMonsters = new MatchImpact[GradeBuckets];
         private string frozen;
 
@@ -106,6 +106,18 @@ namespace TaskForce.Rts
                 var member = new Member(unit, unit.DeploymentMember?.Id ?? i + 1);
                 byUnit.Add(unit, member);
                 roster.Add(member);
+            }
+        }
+
+        internal void Restore(MatchStatisticsSnapshot snapshot, IReadOnlyList<RestoredSquadMember> restored, double elapsed)
+        {
+            team = Copy(snapshot.team);
+            team.aliveSeconds = 0; // Capture derives this from the roster.
+            System.Array.Copy(snapshot.environmentMonsters, environmentMonsters, GradeBuckets);
+            for (int i = 0; i < roster.Count; i++)
+            {
+                roster[i].Stats = Copy(snapshot.members[i]);
+                roster[i].AliveSince = restored[i].State.life == SquadLife.Active ? elapsed : null;
             }
         }
 

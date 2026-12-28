@@ -654,3 +654,15 @@ GDD v0.86 §7·§8·§9·§10.4와 AGENTS v29 기준. 08A·08B1 체크포인트 
 - Windows x64 `Game/Builds/TFCORE08B2/TaskForce.exe`. `-batchmode -nographics -tfCore08B2 -tfFarmSeed 3103 -tfCheckpointSlot <고유 GUID N 형식>`으로 임시 슬롯을 작성하고, 같은 ID에 `-tfCheckpointReplay`를 추가해 별도 프로세스에서 복원했다. 두 실행 모두 종료 코드 0으로 일반 프로필을 유지했다. 로그는 `Game/Logs/TFCORE08B2-*`에 있다.
 
 Windows 잠금으로 수동 조작과 화면은 미검수다.
+
+## TF-CORE-08B3 Map01 경기 재개 및 명령 복원
+
+GDD v0.86 §5.0/§10.4 및 AGENTS v29. Map01 편성 화면에서 격리 개발 모드로 진입한다. 저장 데이터 검사와 대원·월드 개체·명령 연결을 한 번에 수행한 뒤 게임 시계를 이전 일시정지 상태에 맞춰 재개한다. 기존 경기 ID·개체 ID·결과 정산 ID를 보존한다. 새 경기용 초기 적·아이템 생성과 초기 성장 투자는 건너뛴다. 이전 진단 파일은 미리보기로 읽을 수 있으며 명령 복원 버전 정보가 없는 파일은 재개 요청 시 호환 오류를 반환한다.
+
+`Encounter.Resume.cs`와 `UnitCommand.Resume.cs`가 08A~08B2 검증 모델을 실제 Map01에 적용한다. 대원과 적의 이동 목적지, 활성/예약 스킬의 준비·효과·충전 시간, 바닥 물자·시체·구조선 접근을 기존 주문 실행 경로로 연결한다. 소멸하거나 생명 세대·물자 개정 번호가 달라진 대상의 명령만 취소하고 사유를 기록한다. 이미 적용된 스킬 효과와 소비를 중복 실행하지 않으며 통계의 생존 시간을 재집계한다. 워크트리의 그 밖의 변경은 체크포인트 세부 적용 코드·개발용 검증 및 빌드 진입점이다.
+
+개발 전용 제한: 설치/회수/수리 자체가 진행 중인 체크포인트는 진단 저장·미리보기만 지원한다. 지원하지 않는 복원은 재개 성공으로 표시하지 않는다. 실패한 재개 시도는 해당 개발 세션을 계속 진행하지 않으며 저장 슬롯과 프로필을 수정하지 않는다. 계속하기 UI, 일반 저장 메뉴 및 자동 저장은 08C에서 다룬다. 테스트는 49분 전후 및 첫 탑승 후의 시간을 가상으로 전진한다. 정규 웨이브 누적 요청은 대역으로 처리하고 실제 Map01에서는 최종 웨이브 첫 개체 1회 생성과 기존 일부 개체를 검증한다. 수동 키·마우스, 실제 50분 연속 플레이, 최대 개체 부하는 이 검증 범위에 포함되지 않는다.
+
+- Edit Mode `SkillTimingTests|MatchCheckpointStoreTests|SquadCheckpointInventoryTests|AutoGrowthTests` 14/14. 지속 스킬 재개 시 지난 틱을 반복하지 않으며 슬롯과 이전 저장을 보호한다.
+- Play Mode `Map01ResumeTests` 5/5 및 `Map01WorldCheckpointTests|Map01SquadCheckpointTests|Map01CheckpointTests` 4/4. 진행 중 이동과 예약 자가치료를 순서대로 실행하고 MP와 통계가 한 번만 반영되는 것을 확인했다. 사라진 물자 명령을 건너뛴 뒤 후속 이동을 수행하며 전원·부분 탈출과 실패 정산이 동일하다.
+- Windows x64 `Game/Builds/TFCORE08B3/TaskForce.exe`. `-batchmode -nographics -tfCore08B3 -tfFarmSeed 3103 -tfCheckpointSlot <새 GUID N 형식> -tfResumeOutcome <All|Partial|Failed>`로 저장 및 기준 결과를 생성한다. 같은 인수와 슬롯에 `-tfCheckpointReplay`를 추가해 별도 프로세스로 재개한다. 세 결과 각각 두 프로세스 모두 종료 코드 0. 실제 종료 날짜를 제외한 두 결과·XP·통계가 일치하며 일반 프로필은 변경되지 않았다. 로그 `Game/Logs/TFCORE08B3-*`.

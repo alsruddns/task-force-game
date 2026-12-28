@@ -79,7 +79,7 @@ namespace TaskForce.Rts
         public int infectionDamage;
         public TimedSquadEffect[] effects;
         public MagazineAction magazineAction;
-        public string magazineItem, targetUnit;
+        public string magazineItem, targetUnit, worldTargetId;
         public int magazineCapacity, targetGeneration;
         public bool worldTarget;
         public Vector3 targetPoint;
@@ -136,8 +136,11 @@ namespace TaskForce.Rts
     [Serializable]
     internal sealed class PendingSquadAction
     {
-        public string kind, skill, targetUnit;
-        public Vector3 point, effectOrigin, effectDestination;
+        public string kind, skill, targetUnit, targetWorld;
+        public int targetRevision, preparedRank;
+        public Vector3 point, effectOrigin, effectDestination, approachAnchor;
+        public double approachAge;
+        public float approachDistance;
         public float yaw;
         public int stage, targetGeneration;
         public double remaining, effectAge, nextTick, effectEnd;
@@ -145,6 +148,8 @@ namespace TaskForce.Rts
             (kind != "skill" || (!string.IsNullOrEmpty(skill) && SkillCatalog.Find(skill) != null)) &&
             stage is >= 0 and <= 3 && CheckpointNumber.Vector(point) && float.IsFinite(yaw) &&
             CheckpointNumber.Vector(effectOrigin) && CheckpointNumber.Vector(effectDestination) && targetGeneration >= 0 &&
+            CheckpointNumber.Vector(approachAnchor) && CheckpointNumber.Time(approachAge) &&
+            float.IsFinite(approachDistance) && approachDistance >= -1 &&
             CheckpointNumber.Time(remaining) && CheckpointNumber.Time(effectAge) &&
             CheckpointNumber.Time(nextTick) && CheckpointNumber.Time(effectEnd);
     }

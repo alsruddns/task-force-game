@@ -84,7 +84,7 @@ namespace TaskForce.Rts
 
         internal void Deploy(SquadFormation formation, TraitProfile profile = null)
         {
-            if (encounterStarted) return;
+            if (encounterStarted || restoreAttempted) return;
             if (formation != null)
             {
                 TeamName = formation.TeamName.Trim();

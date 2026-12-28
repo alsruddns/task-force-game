@@ -22,6 +22,11 @@ namespace TaskForce.Rts
 
         internal float StaminaCapacity { get; private set; }
         internal float CheckpointStamina => sprintRemaining;
+        internal void RestoreMovementState(SquadMemberCheckpoint saved)
+        {
+            sprintRemaining = Mathf.Min(saved.stamina, StaminaCapacity);
+            SprintRequested = saved.sprint;
+        }
         internal bool CanRestoreStamina => sprintRemaining < StaminaCapacity;
         internal void RestoreStamina(float amount) => sprintRemaining = Mathf.Min(StaminaCapacity, sprintRemaining + amount);
 
@@ -129,7 +134,7 @@ namespace TaskForce.Rts
 
         public bool TryApply(Vector3 target, NavMeshPath path) => TryApply(target, path, false);
 
-        internal bool TryApply(Vector3 target, NavMeshPath path, bool fromQueue, bool closeContact = false)
+        internal bool TryApply(Vector3 target, NavMeshPath path, bool fromQueue, bool closeContact = false, bool restoring = false)
         {
             if (ActionBlocked || !IsReady || path.status != NavMeshPathStatus.PathComplete || !agent.SetPath(path))
                 return false;
@@ -137,7 +142,7 @@ namespace TaskForce.Rts
             agent.isStopped = false;
             preciseApproach = closeContact;
             agent.stoppingDistance = closeContact ? .02f : config.stoppingDistance;
-            combatant?.ApplyOrder(Order.Move, null, replaceSkillOrders: !fromQueue);
+            if (!restoring) combatant?.ApplyOrder(Order.Move, null, replaceSkillOrders: !fromQueue);
             Destination = target;
             HasDestination = true;
             RefreshAgentSpeed(starting: true);

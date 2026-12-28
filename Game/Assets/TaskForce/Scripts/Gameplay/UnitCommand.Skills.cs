@@ -72,7 +72,7 @@ namespace TaskForce.Rts
             }
 
             int revision = crate.Revision;
-            source.SkillOrders.QueueSupply(crate, append, Time.timeAsDouble,
+            source.SkillOrders.QueueSupply(crate, revision, append, Time.timeAsDouble,
                 (point, range) => TryQueuedMove(source.Navigation, point, range),
                 () => ActiveEncounter.TakeTargetedSupply(source, crate, revision),
                 result => TargetedSupplyChanged?.Invoke(result));

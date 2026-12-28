@@ -8,7 +8,7 @@ namespace TaskForce.Rts
 
     internal sealed partial class InstalledStructure : MonoBehaviour
     {
-        internal Guid EntityId { get; } = Guid.NewGuid();
+        internal Guid EntityId { get; private set; } = Guid.NewGuid();
         internal InstallationKind Kind { get; private set; }
         internal SquadUnit Owner { get; private set; }
         internal ItemInstance Item { get; private set; }

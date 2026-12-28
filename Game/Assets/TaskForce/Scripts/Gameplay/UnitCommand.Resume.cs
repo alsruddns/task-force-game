@@ -1,0 +1,113 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    public sealed partial class UnitCommand
+    {
+        private bool restoreAttempted;
+        private readonly List<string> skippedCheckpointOrders = new();
+        internal IReadOnlyList<string> SkippedCheckpointOrders => skippedCheckpointOrders;
+
+        internal CheckpointStatus ResumeDiagnostic(MapMatchCheckpoint saved, TraitProfile profile)
+        {
+            if (!HasMapSettlement || encounterStarted || restoreAttempted ||
+                (!Application.isEditor && TraitProfile.RegularProfileAllowed) ||
+                profile is not { IsRegularProfile: false }) return CheckpointStatus.Unavailable;
+            var status = saved?.Validate() ?? CheckpointStatus.Unavailable;
+            if (status != CheckpointStatus.Ok) return status;
+            if (saved.diagnosticResumeVersion != 1 || !saved.includesSquad || !saved.includesWorld ||
+                !CheckpointNumber.Time(saved.farmElapsed))
+                return CheckpointStatus.Incompatible;
+
+            float previousScale = Time.timeScale;
+            Time.timeScale = 0;
+            var staged = gameObject.AddComponent<Encounter>();
+            staged.enabled = false;
+            restoreAttempted = true;
+            try
+            {
+                staged.Begin(selection, settings.combat, settings.progression, settings.vision, settings.supplies,
+                    settings.infection, FloorRules, coreMatch: true, map: mapPreview,
+                    enableRoaming: settings.enableRoaming, enableEvacuation: settings.enableEvacuation,
+                    profile: profile, isolatedSettlement: true, restoring: saved);
+                if (saved.entities.installations.Length > 0 || saved.entities.radar.Length > 0)
+                    staged.EnableDiagnosticPlacement();
+
+                status = staged.Resume(saved, this, settings.formation);
+                if (status != CheckpointStatus.Ok) return status;
+                TeamName = saved.squad.teamName;
+                ActiveEncounter = staged;
+                encounterStarted = true;
+                deploymentFrame = Time.frameCount;
+                GetComponent<FormationPanel>()?.CloseDeploymentPanel();
+                staged.enabled = true;
+                return CheckpointStatus.Ok;
+            }
+            catch (InvalidOperationException error)
+            {
+                Debug.LogWarning($"Map01 checkpoint rejected: {error.Message}");
+                return CheckpointStatus.Corrupt;
+            }
+            finally
+            {
+                if (!encounterStarted) staged.DisableFailedResume();
+                Time.timeScale = previousScale;
+            }
+        }
+
+        internal void RestoreOrders(Encounter encounter, SquadUnit unit, SquadMemberCheckpoint saved,
+            IReadOnlyDictionary<string, Combatant> allies, IReadOnlyDictionary<string, InstalledStructure> structures,
+            IReadOnlyDictionary<string, SupplyCrate> supplies, double now)
+        {
+            var queue = unit.SkillOrders;
+            if (saved.hasDestination && (saved.deferred.Length == 0 || saved.deferred[0].stage != 1) &&
+                !RestorePath(unit.Navigation, saved.destination))
+            {
+                unit.GetComponent<Combatant>().ApplyOrder(Order.Stop, null);
+                skippedCheckpointOrders.Add($"{unit.UnitId}: move: NoPath");
+            }
+            foreach (var row in saved.deferred)
+            {
+                var skill = string.IsNullOrEmpty(row.skill) ? null : SkillCatalog.Find(row.skill);
+                if (skill != null && !Assigned(skill, saved.role))
+                    throw new InvalidOperationException("Saved skill is not assigned to its caster.");
+                var ally = Encounter.Find(allies, row.targetUnit);
+                var structure = Encounter.Find(structures, row.targetWorld);
+                var supply = Encounter.Find(supplies, row.targetWorld);
+                var evacuation = encounter.Evacuation;
+                bool validBoard = row.kind == "boarding" && evacuation.CanBoard &&
+                    evacuation.VisibleSite == row.point;
+                bool contact = row.kind is "boarding" or "recovery" || skill?.RequiresContact == true;
+                bool resumedPath = row.stage == 1 && saved.hasDestination &&
+                    RestorePath(unit.Navigation, saved.destination, contact);
+                if (!queue.RestoreRequest(row, now, ally, structure, supply,
+                    (point, radius) => TryQueuedMove(unit.Navigation, point, radius, contact),
+                    row.kind == "recovery" ? target => encounter.RecoverCorpseItem(unit, target) == SupplyActionResult.ItemsTransferred : null,
+                    validBoard ? () => encounter.BoardRescue(unit) : null, evacuation.BoardingRadius,
+                    supply != null ? () => encounter.TakeTargetedSupply(unit, supply, row.targetRevision) : null,
+                    result => TargetedSupplyChanged?.Invoke(result), resumedPath))
+                {
+                    if (resumedPath) unit.GetComponent<Combatant>().ApplyOrder(Order.Stop, null);
+                    skippedCheckpointOrders.Add($"{unit.UnitId}: {row.kind}: InvalidTarget");
+                }
+            }
+
+            static bool RestorePath(UnitNavigation navigation, Vector3 destination, bool contact = false)
+            {
+                var path = new UnityEngine.AI.NavMeshPath();
+                return navigation.TryPlan(destination, path) &&
+                    navigation.TryApply(destination, path, fromQueue: true, closeContact: contact, restoring: true);
+            }
+
+            static bool Assigned(SkillDefinition skill, string role)
+            {
+                foreach (GrowthSkill slot in Enum.GetValues(typeof(GrowthSkill)))
+                    if (SkillCatalog.Resolve(role, slot, false) == skill || SkillCatalog.Resolve(role, slot, true) == skill)
+                        return true;
+                return false;
+            }
+        }
+    }
+}

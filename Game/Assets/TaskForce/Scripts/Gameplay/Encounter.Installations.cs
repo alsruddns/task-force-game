@@ -57,7 +57,7 @@ namespace TaskForce.Rts
         }
 
         private bool CreateInstallation(Combatant actor, InstallationKind kind, Vector3 point, float yaw,
-            double maximumHealth, ItemInstance item = null)
+            double maximumHealth, ItemInstance item = null, InstallationCheckpoint restored = null)
         {
             if (!float.IsFinite(yaw) || supportFloors.ReservePlacement(point, Time.timeAsDouble, double.PositiveInfinity,
                     out var footprint) != MapPlacementResult.Placed) return false;
@@ -93,7 +93,8 @@ namespace TaskForce.Rts
                     nextMarkerScan = 0;
                 });
             installations.Add(built);
-            Statistics?.InstallationWork(actor.InstallationOwner, placed: true);
+            if (restored == null) Statistics?.InstallationWork(actor.InstallationOwner, placed: true);
+            else built.RestoreInstallation(restored);
             return true;
         }
 

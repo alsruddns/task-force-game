@@ -237,11 +237,16 @@ namespace TaskForce.Rts
             }
         }
 
-        private void Deploy(SquadFormation roster)
+        internal void CloseDeploymentPanel()
         {
             EventSystem.current?.SetSelectedGameObject(null);
             UiText.Changed -= RefreshLanguage;
             overlay.SetActive(false);
+        }
+
+        private void Deploy(SquadFormation roster)
+        {
+            CloseDeploymentPanel();
             command.Deploy(roster, traitProfile);
         }
 

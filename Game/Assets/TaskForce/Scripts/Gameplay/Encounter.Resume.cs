@@ -1,0 +1,122 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    public sealed partial class Encounter
+    {
+        internal CheckpointStatus Resume(MapMatchCheckpoint saved, UnitCommand command, FormationSettings formation)
+        {
+            var status = PreviewCheckpoint(saved, out var resume);
+            if (status != CheckpointStatus.Ok) return status;
+
+            var existing = checkpointSelection.Units.ToDictionary(unit => unit.UnitId, StringComparer.Ordinal);
+            foreach (var member in resume.Squad)
+            {
+                if (!existing.ContainsKey(member.State.unitId) ||
+                    !formation.roles.Any(role => role.id == member.State.role) ||
+                    member.State.deferred.Skip(1).Any(order => order.stage != 0)) return CheckpointStatus.Corrupt;
+            }
+
+            double now = Time.timeAsDouble;
+            var allies = new Dictionary<string, Combatant>(StringComparer.Ordinal);
+            foreach (var restored in resume.Squad)
+            {
+                var row = restored.State;
+                var unit = existing[row.unitId];
+                unit.DeploymentMember = new SquadFormation.Member(row.memberId, row.role, row.label, row.rank) { Growth = row.plan.Copy() };
+                unit.name = row.name;
+                unit.IsLeader = row.leader;
+                unit.Progression = restored.Progress;
+                unit.Inventory = restored.Inventory;
+                squad.Add(unit);
+                var actor = unit.gameObject.AddComponent<Combatant>();
+                actor.Initialize(this, unit.Navigation);
+                squadCombatants.Add(actor);
+                Actors.Add(actor);
+                allies.Add(row.unitId, actor);
+                if (!actor.RestoreSquadState(restored, now)) return CheckpointStatus.Corrupt;
+                if (row.leader) squadLeader = actor;
+                var progress = restored.Progress;
+                unit.AutoGrowth = new AutoGrowth(row.plan, progress, (skill, choice) => skill
+                    ? actor.InvestSkill((GrowthSkill)choice, progress.SkillRank((GrowthSkill)choice))
+                    : actor.InvestAttribute((GrowthAttribute)choice, progress.AttributeRank((GrowthAttribute)choice)), row);
+            }
+            foreach (var pair in existing)
+            {
+                if (allies.ContainsKey(pair.Key)) continue;
+                checkpointSelection.Unregister(pair.Value);
+                pair.Value.gameObject.SetActive(false);
+            }
+
+            WorldTime = resume.World;
+            Weather = resume.Weather;
+            RegionalWeather = resume.Regional;
+            SurvivalWaves = resume.Waves;
+            Roaming = resume.Roaming;
+            Evacuation = resume.Evacuation;
+            productionTimeline = saved.evacuation.settings.revealSeconds == 2700 &&
+                saved.evacuation.settings.arrivalSeconds == 3000 && saved.evacuation.settings.closeSeconds == 3300;
+            Statistics = new MatchStatistics(squad);
+            Statistics.Restore(resume.Statistics, resume.Squad, saved.elapsed);
+
+            Farming = resume.Entities.Farm;
+            positionRandom = resume.Entities.FarmPosition;
+            farmStarted = now - saved.farmElapsed;
+            supplyCrates.AddRange(resume.Entities.Supplies.Values);
+            FlareVision.RestoreFrom(resume.Entities.Flares);
+            reconRadar.RestoreFrom(resume.Entities.Radar);
+            var structures = new Dictionary<string, InstalledStructure>(StringComparer.Ordinal);
+            foreach (var entry in resume.Entities.Installations.Values)
+            {
+                var row = entry.State;
+                if (supportFloors == null || !CreateInstallation(allies[row.owner], row.kind, row.position, row.yaw,
+                    row.baseMaximum, entry.Item, row)) return CheckpointStatus.Corrupt;
+                var structure = installations[^1];
+                structures.Add(row.id, structure);
+                foreach (var charger in row.charging)
+                    if (CanUseInstallation(allies[charger], structure)) structure.Charging.Add(allies[charger]);
+            }
+            foreach (var area in saved.entities.radar)
+                if (supportFloors == null || supportFloors.ReservePlacement(area.point, now, now + area.remaining) !=
+                    MapPlacementResult.Placed) return CheckpointStatus.Corrupt;
+
+            var monsters = new Dictionary<string, Combatant>(StringComparer.Ordinal);
+            foreach (var entry in resume.Entities.Monsters.Values)
+            {
+                var row = entry.State;
+                var actor = SpawnResolved(row.position, row.miniBossHealth, entry.Definition);
+                if (!actor.RestoreMonster(entry, now)) return CheckpointStatus.Corrupt;
+                if (row.source == MonsterSpawnSource.Wave) survivalWaveActors.Add(actor, row.grade);
+                monsters.Add(row.id, actor);
+                actor.RestoreTarget(Find(allies, row.targetUnit), row.targetGeneration);
+            }
+            foreach (var restored in resume.Squad)
+            {
+                var row = restored.State;
+                var actor = allies[row.unitId];
+                actor.RestoreTarget(row.worldTarget ? Find(monsters, row.worldTargetId) :
+                    Find(allies, row.targetUnit), row.targetGeneration);
+                if (row.life != SquadLife.Active) continue;
+                command.RestoreOrders(this, actor.InstallationOwner, row, allies, structures, resume.Entities.Supplies, now);
+            }
+
+            checkpointSelection.Clear();
+            foreach (var id in saved.squad.selection) checkpointSelection.SelectSingle(allies[id].InstallationOwner, true);
+            SyncRegionalWeather();
+            return CheckpointStatus.Ok;
+        }
+
+        internal static T Find<T>(IReadOnlyDictionary<string, T> byId, string id) where T : class =>
+            !string.IsNullOrEmpty(id) && byId.TryGetValue(id, out var target) ? target : null;
+
+        internal void DisableFailedResume()
+        {
+            enabled = false;
+            foreach (var actor in Actors) if (actor != null) actor.gameObject.SetActive(false);
+            foreach (var installation in installations) if (installation != null) installation.gameObject.SetActive(false);
+        }
+    }
+}

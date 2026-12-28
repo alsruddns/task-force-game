@@ -13,6 +13,7 @@ namespace TaskForce.Rts
         private Request current;
         private double prepareUntil;
         private SkillRankData preparedRank;
+        private int preparedRankIndex;
         private bool walking, preparing;
         private Vector3 approachAnchor;
         private float approachRemaining;
@@ -30,6 +31,7 @@ namespace TaskForce.Rts
             internal Func<SkillResult> Board;
             internal float BoardingRadius;
             internal SupplyCrate Supply;
+            internal int SupplyRevision;
             internal Func<SupplyActionResult> TakeSupply;
             internal Action<SupplyActionResult> ReportSupply;
         }
@@ -55,6 +57,13 @@ namespace TaskForce.Rts
                 var row = Describe(current);
                 row.stage = timing != null ? 3 : preparing ? 2 : walking ? 1 : 0;
                 row.remaining = preparing ? CheckpointNumber.Remaining(prepareUntil, now) : 0;
+                row.preparedRank = row.stage >= 2 ? preparedRankIndex : 0;
+                if (row.stage == 1)
+                {
+                    row.approachAnchor = approachAnchor;
+                    row.approachAge = CheckpointNumber.Remaining(now, approachProgressAt);
+                    row.approachDistance = float.IsFinite(approachRemaining) ? approachRemaining : -1;
+                }
                 timing?.Capture(row, now);
                 rows.Add(row);
             }
@@ -68,6 +77,8 @@ namespace TaskForce.Rts
                 request.Skill != null ? "skill" : "move",
             skill = request.Skill?.Id, targetUnit = request.Target.Ally?.InstallationOwner?.UnitId,
             targetGeneration = request.Target.CapturedLifeGeneration,
+            targetWorld = request.Supply?.EntityId.ToString("N") ?? request.Target.Structure?.EntityId.ToString("N"),
+            targetRevision = request.SupplyRevision,
             point = request.Supply != null ? request.Supply.Position : request.Target.Structure != null
                 ? request.Target.Structure.transform.position : request.Target.Point,
             yaw = request.Target.Yaw
@@ -117,7 +128,7 @@ namespace TaskForce.Rts
             return Result;
         }
 
-        internal void QueueSupply(SupplyCrate supply, bool append, double now, Func<Vector3, float, bool> move,
+        internal void QueueSupply(SupplyCrate supply, int revision, bool append, double now, Func<Vector3, float, bool> move,
             Func<SupplyActionResult> take, Action<SupplyActionResult> report)
         {
             if (!CanAct)
@@ -128,7 +139,7 @@ namespace TaskForce.Rts
 
             if (!append) actor.SetOrder(Order.Stop);
             LastFailure = SkillResult.None;
-            pending.Enqueue(new Request { Supply = supply, Move = move, TakeSupply = take, ReportSupply = report });
+            pending.Enqueue(new Request { Supply = supply, SupplyRevision = revision, Move = move, TakeSupply = take, ReportSupply = report });
             Result = SkillResult.Queued;
             Advance(now);
         }
@@ -148,6 +159,63 @@ namespace TaskForce.Rts
             Result = SkillResult.Queued;
             Advance(now);
             return Result;
+        }
+
+        internal void RestoreRecharges(IReadOnlyDictionary<string, SkillRecharge> saved)
+        {
+            foreach (var pair in saved) recharges.Add(SkillCatalog.Find(pair.Key), pair.Value);
+        }
+
+        internal bool RestoreRequest(PendingSquadAction saved, double now, Combatant ally, InstalledStructure structure,
+            SupplyCrate crate, Func<Vector3, float, bool> move, Func<Combatant, bool> recover, Func<SkillResult> board,
+            float boardRadius, Func<SupplyActionResult> take, Action<SupplyActionResult> report, bool resumedPath)
+        {
+            var skill = string.IsNullOrEmpty(saved.skill) ? null : SkillCatalog.Find(saved.skill);
+            var request = new Request
+            {
+                Skill = skill, Target = new SkillTarget(saved.point, ally, saved.yaw, structure),
+                Supply = crate, SupplyRevision = saved.targetRevision, Move = move,
+                Recover = recover, Board = board, BoardingRadius = boardRadius, TakeSupply = take, ReportSupply = report
+            };
+            if ((!string.IsNullOrEmpty(saved.targetUnit) && (ally == null || ally.LifeGeneration != saved.targetGeneration)) ||
+                (saved.kind == "world" && (crate == null || crate.Revision != saved.targetRevision)) ||
+                (saved.kind == "boarding" && board == null) ||
+                (saved.kind == "recovery" && !request.Target.Resolve(SkillTargetKind.Corpse, actor, out _)) ||
+                (skill != null && !request.Target.Resolve(skill.Target, actor, out _)))
+            {
+                Fail(SkillResult.InvalidTarget);
+                return false;
+            }
+
+            if (saved.stage >= 2)
+            {
+                if (skill == null || saved.preparedRank is < 1 or > 4 ||
+                    saved.preparedRank > unit.Progression.SkillRank(skill.Investment) ||
+                    !skill.TryGetRank(saved.preparedRank, out preparedRank))
+                    throw new InvalidOperationException("Unsupported prepared skill in checkpoint.");
+                current = request;
+                preparedRankIndex = saved.preparedRank;
+                preparing = true;
+                prepareUntil = now + saved.remaining;
+                if (saved.stage == 3)
+                    timing = SkillTiming.Restore(skill.Delivery, preparedRank, saved, now);
+                Result = saved.stage == 3 ? SkillResult.Active : SkillResult.Preparing;
+            }
+            else if (resumedPath)
+            {
+                current = request;
+                walking = true;
+                approachAnchor = saved.approachAnchor;
+                approachProgressAt = now - saved.approachAge;
+                approachRemaining = saved.approachDistance < 0 ? float.PositiveInfinity : saved.approachDistance;
+                Result = SkillResult.Moving;
+            }
+            else
+            {
+                pending.Enqueue(request);
+                if (LastFailure == SkillResult.None) Result = SkillResult.Queued;
+            }
+            return true;
         }
 
         private bool CanAct => actor.CanUseSkill && !unit.HasExtracted;
@@ -341,6 +409,7 @@ namespace TaskForce.Rts
                 actor.ApplyOrder(Order.Stop, null);
                 preparing = true;
                 preparedRank = rank;
+                preparedRankIndex = unit.Progression.SkillRank(skill.Investment);
                 prepareUntil = now + rank.Preparation;
                 Result = SkillResult.Preparing;
             }

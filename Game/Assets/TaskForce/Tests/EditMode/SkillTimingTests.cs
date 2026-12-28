@@ -6,6 +6,27 @@ namespace TaskForce.Rts.Tests
     public sealed class SkillTimingTests
     {
         [Test]
+        public void RestoredSustainedSkillDoesNotRepeatPastTicks()
+        {
+            var rank = new SkillRankData(5, 20, duration: 6, tick: 2);
+            var live = new SkillTiming(SkillDelivery.Sustained, rank, 10, UnityEngine.Vector3.zero, UnityEngine.Vector3.one);
+            int ticks = 0;
+            live.Advance(13, () => ticks++);
+            Assert.That(ticks, Is.EqualTo(1));
+
+            var saved = new PendingSquadAction();
+            live.Capture(saved, 13);
+            var restored = SkillTiming.Restore(SkillDelivery.Sustained, rank, saved, 100);
+            restored.Advance(100, () => ticks++);
+            Assert.That(ticks, Is.EqualTo(1));
+            restored.Advance(101, () => ticks++);
+            restored.Advance(103, () => ticks++);
+            restored.Advance(104, () => ticks++);
+            Assert.That(ticks, Is.EqualTo(3));
+            Assert.That(restored.Complete, Is.True);
+        }
+
+        [Test]
         public void ChargesRecoverSequentiallyWithFixedStartedInterval()
         {
             var state = new SkillRecharge();
