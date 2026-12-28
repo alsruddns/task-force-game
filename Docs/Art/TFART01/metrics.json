@@ -1,0 +1,34 @@
+[
+  {
+    "name": "Rifleman_Ethan",
+    "verts": 5823,
+    "triangles": 11485,
+    "bones": 22,
+    "actions": {
+      "Rifleman_Ethan_Idle": [
+        1.0,
+        61.0
+      ],
+      "Rifleman_Ethan_Walk": [
+        1.0,
+        31.0
+      ]
+    }
+  },
+  {
+    "name": "Infected_Grunt",
+    "verts": 4935,
+    "triangles": 9761,
+    "bones": 22,
+    "actions": {
+      "Infected_Grunt_Idle": [
+        1.0,
+        61.0
+      ],
+      "Infected_Grunt_Walk": [
+        1.0,
+        31.0
+      ]
+    }
+  }
+]

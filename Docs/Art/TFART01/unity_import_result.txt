@@ -1,0 +1,6 @@
+Unity 6000.3.31f1 batch import, isolated feature/graphics worktree:
+TFART01_PASS Rifleman_Ethan verts=6111 tris=11465 bones=22 clips=2.00/1.00s deformation=0.0122/0.3018m
+TFART01_PASS Infected_Grunt verts=5031 tris=9761 bones=22 clips=2.00/1.00s deformation=0.0119/0.3011m
+TFART01_ALL_PASS
+Exiting batchmode successfully now; return code 0.
+Verified two Speed-blend Generic Animator controllers, URP material assets, standalone source preview, and skin deformations. Rendering in Unity GUI was not checked.

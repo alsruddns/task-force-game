@@ -1,0 +1,257 @@
+[
+  {
+    "file": "Infected_Grunt.blend",
+    "parts": {
+      "Infected_Grunt_BodyAndBaseClothes": {
+        "slot": "BodyAndBaseClothes",
+        "visualPart": "GNM_Derived_ClothedShell",
+        "bones": [
+          "hips",
+          "spine_1",
+          "spine_2",
+          "spine_3",
+          "neck",
+          "head",
+          "right_shoulder",
+          "right_arm",
+          "right_elbow",
+          "right_hand",
+          "left_shoulder",
+          "left_arm",
+          "left_elbow",
+          "left_hand",
+          "right_leg",
+          "right_knee",
+          "right_foot",
+          "right_toe_base",
+          "left_leg",
+          "left_knee",
+          "left_foot",
+          "left_toe_base"
+        ]
+      },
+      "ShortHair": {
+        "slot": "Costume",
+        "visualPart": "ShortHair",
+        "bones": [
+          "head"
+        ]
+      },
+      "JacketPocket": {
+        "slot": "Costume",
+        "visualPart": "JacketPocket",
+        "bones": [
+          "spine_3"
+        ]
+      },
+      "JacketPlacket": {
+        "slot": "Costume",
+        "visualPart": "JacketPlacket",
+        "bones": [
+          "spine_3"
+        ]
+      },
+      "FoldedCollarL": {
+        "slot": "Costume",
+        "visualPart": "FoldedCollarL",
+        "bones": [
+          "neck"
+        ]
+      },
+      "FoldedCollarR": {
+        "slot": "Costume",
+        "visualPart": "FoldedCollarR",
+        "bones": [
+          "neck"
+        ]
+      },
+      "TatteredBelt": {
+        "slot": "Costume",
+        "visualPart": "TatteredBelt",
+        "bones": [
+          "hips"
+        ]
+      },
+      "CargoPocket": {
+        "slot": "Costume",
+        "visualPart": "CargoPocket",
+        "bones": [
+          "left_leg"
+        ]
+      }
+    }
+  },
+  {
+    "file": "Rifleman_Ethan.blend",
+    "parts": {
+      "Rifleman_Ethan_BodyAndBaseClothes": {
+        "slot": "BodyAndBaseClothes",
+        "visualPart": "GNM_Derived_ClothedShell",
+        "bones": [
+          "hips",
+          "spine_1",
+          "spine_2",
+          "spine_3",
+          "neck",
+          "head",
+          "right_shoulder",
+          "right_arm",
+          "right_elbow",
+          "right_hand",
+          "left_shoulder",
+          "left_arm",
+          "left_elbow",
+          "left_hand",
+          "right_leg",
+          "right_knee",
+          "right_foot",
+          "right_toe_base",
+          "left_leg",
+          "left_knee",
+          "left_foot",
+          "left_toe_base"
+        ]
+      },
+      "HelmetShell": {
+        "slot": "Armor",
+        "visualPart": "HelmetShell",
+        "bones": [
+          "head"
+        ]
+      },
+      "HelmetBrim": {
+        "slot": "Armor",
+        "visualPart": "HelmetBrim",
+        "bones": [
+          "head"
+        ]
+      },
+      "ChestPanel": {
+        "slot": "Armor",
+        "visualPart": "ChestPanel",
+        "bones": [
+          "spine_3"
+        ]
+      },
+      "BackPanel": {
+        "slot": "Armor",
+        "visualPart": "BackPanel",
+        "bones": [
+          "spine_3"
+        ]
+      },
+      "CompactPack": {
+        "slot": "Armor",
+        "visualPart": "CompactPack",
+        "bones": [
+          "spine_3"
+        ]
+      },
+      "ShoulderStrap_left": {
+        "slot": "Armor",
+        "visualPart": "ShoulderStrap_left",
+        "bones": [
+          "spine_3"
+        ]
+      },
+      "UtilityPouchleft0": {
+        "slot": "Armor",
+        "visualPart": "UtilityPouchleft0",
+        "bones": [
+          "spine_3"
+        ]
+      },
+      "UtilityPouchleft1": {
+        "slot": "Armor",
+        "visualPart": "UtilityPouchleft1",
+        "bones": [
+          "spine_3"
+        ]
+      },
+      "BeltPouch_left": {
+        "slot": "Armor",
+        "visualPart": "BeltPouch_left",
+        "bones": [
+          "hips"
+        ]
+      },
+      "KneePad_left": {
+        "slot": "Armor",
+        "visualPart": "KneePad_left",
+        "bones": [
+          "left_leg"
+        ]
+      },
+      "BootCuff_left": {
+        "slot": "Armor",
+        "visualPart": "BootCuff_left",
+        "bones": [
+          "left_foot"
+        ]
+      },
+      "ShoulderStrap_right": {
+        "slot": "Armor",
+        "visualPart": "ShoulderStrap_right",
+        "bones": [
+          "spine_3"
+        ]
+      },
+      "UtilityPouchright0": {
+        "slot": "Armor",
+        "visualPart": "UtilityPouchright0",
+        "bones": [
+          "spine_3"
+        ]
+      },
+      "UtilityPouchright1": {
+        "slot": "Armor",
+        "visualPart": "UtilityPouchright1",
+        "bones": [
+          "spine_3"
+        ]
+      },
+      "BeltPouch_right": {
+        "slot": "Armor",
+        "visualPart": "BeltPouch_right",
+        "bones": [
+          "hips"
+        ]
+      },
+      "KneePad_right": {
+        "slot": "Armor",
+        "visualPart": "KneePad_right",
+        "bones": [
+          "right_leg"
+        ]
+      },
+      "BootCuff_right": {
+        "slot": "Armor",
+        "visualPart": "BootCuff_right",
+        "bones": [
+          "right_foot"
+        ]
+      },
+      "WaistBelt": {
+        "slot": "Armor",
+        "visualPart": "WaistBelt",
+        "bones": [
+          "hips"
+        ]
+      },
+      "Patch": {
+        "slot": "Armor",
+        "visualPart": "Patch",
+        "bones": [
+          "spine_3"
+        ]
+      },
+      "PackFlap": {
+        "slot": "Armor",
+        "visualPart": "PackFlap",
+        "bones": [
+          "spine_3"
+        ]
+      }
+    }
+  }
+]

@@ -53,3 +53,10 @@ Unless expressly provided otherwise, the Software under this license is made ava
 ## Phase 1 임시 시각 자산
 
 2026-12-21 Phase1Rts 씬의 지형·장애물·군인 모델 및 선택 표시는 Unity 기본 프리미티브, LineRenderer와 직접 생성한 Material 설정으로 제작했다. URP의 기본 Lit/Unlit 셰이더 및 Unity 내장 글꼴을 사용했다. 추가 외부 에셋, Asset Store 구매 또는 생성형 AI 에셋의 사용은 없다.
+
+## TF-ART-01 · Google GNM Body pilot (2026-12-28)
+
+- Base: Google LLC GNM Body v4 preview (synthetic parametric body data), official source https://github.com/google/GNM at `69a73d4e70c0daacdb2af9e71cc8e52260868781`; model registry https://huggingface.co/google/gnm-v4. Code/model license: Apache License 2.0. The full upstream LICENSE is preserved at `Docs/Art/TFART01/GNM-LICENSE.txt`; the checked out upstream root included no separate NOTICE file.
+- Changes: generated default synthetic bind-pose, converted axes, selected exterior skin/eye faces, conformed and expanded garment regions, reduced topology, consolidated skin weights to 22 bones, added original fictional equipment, materials and original procedural idle/walk animation. Both characters are visibly clothed. Rights & attribution are not an endorsement by Google. Distribution includes derivative meshes, not the raw model weights, GNM program or Python environment.
+- Asset paths: `ArtPipeline/TF-ART-01/*.blend` and `Game/Assets/TaskForce/Art/TFART01/*.fbx`. Tools: Blender 5.3.1 for asset creation, Python 3.12/GNM for offline extraction, Unity 6000.3.31f1 for preview. No Mixamo, Tripo or marketplace assets, external uploads or paid services were used.
+- Keep the GNM license and this attribution with any redistributed pilot assets, including a future release that incorporates them.

@@ -1,0 +1,48 @@
+[
+  {
+    "file": "Infected_Grunt.fbx",
+    "triangles": 9761,
+    "bones": 22,
+    "clips": {
+      "Infected_Grunt_Rig|Infected_Grunt_Rig|Infected_Grunt_Idle": {
+        "frames": [
+          1.0,
+          61.0
+        ],
+        "vertices_moved": 4935,
+        "max_local_delta": 0.022313926946907214
+      },
+      "Infected_Grunt_Rig|Infected_Grunt_Rig|Infected_Grunt_Walk": {
+        "frames": [
+          1.0,
+          31.0
+        ],
+        "vertices_moved": 4935,
+        "max_local_delta": 0.30058737242954536
+      }
+    }
+  },
+  {
+    "file": "Rifleman_Ethan.fbx",
+    "triangles": 11485,
+    "bones": 22,
+    "clips": {
+      "Rifleman_Ethan_Rig|Rifleman_Ethan_Rig|Rifleman_Ethan_Idle": {
+        "frames": [
+          1.0,
+          61.0
+        ],
+        "vertices_moved": 5823,
+        "max_local_delta": 0.022674493375413902
+      },
+      "Rifleman_Ethan_Rig|Rifleman_Ethan_Rig|Rifleman_Ethan_Walk": {
+        "frames": [
+          1.0,
+          31.0
+        ],
+        "vertices_moved": 5823,
+        "max_local_delta": 0.30126237699709596
+      }
+    }
+  }
+]

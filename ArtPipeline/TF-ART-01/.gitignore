@@ -1,0 +1,4 @@
+# Local generated intermediates; game FBX copies are versioned in Game/Assets.
+*.fbx
+*.blend1
+*.blend2
