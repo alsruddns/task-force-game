@@ -221,6 +221,12 @@
           "name": "TaskForce.Art.SurfacePolish.Tests.Art69PlayMode.ReversibleCivilianVisualSamplesPreserveOriginalRegionAndGeographyReferences",
           "result": "passed"
         }
+      ],
+      "Art70PlayMode": [
+        {
+          "name": "TaskForce.Art.CompareBodies.Tests.Art70PlayMode.OrdinaryIdleVariationDesynchronizesSharedSourceAndKeepsRootAndContact",
+          "result": "passed"
+        }
       ]
     },
     "inspection_source": "Game/Assets/TaskForce/Art/TFART50/Editor/Art64CatalogInspection.cs",
@@ -290,6 +296,21 @@
           "Docs/Art/TFART69/README.md",
           "Docs/Art/TFART69/geometry_metrics.json",
           "Docs/Art/TFART69/asset_bindings.json"
+        ]
+      },
+      {
+        "report_local": "TestResults/TFART70.xml",
+        "counts": {
+          "passed": 69,
+          "failed": 0,
+          "skipped": 1
+        },
+        "test_refs": [
+          "Art70PlayMode"
+        ],
+        "proof": [
+          "Docs/Art/TFART70/README.md",
+          "Docs/Art/TFART70/motion_metrics.json"
         ]
       }
     ],
@@ -1575,7 +1596,25 @@
           "7829065ee0642fd4e9be0cbc40ad8cb0:-5656764597540389086"
         ],
         "preview_script": "3f62920668074f0459953338d123c7ee",
-        "fixture": "6f5b5cc5a82fc5442b8be74609ef2090"
+        "fixture": "6f5b5cc5a82fc5442b8be74609ef2090",
+        "ordinary_idle_variation_study": {
+          "type": "optional_original_procedural_idle_pose_preview",
+          "fixture": "6f5b5cc5a82fc5442b8be74609ef2090",
+          "script": "83220083f486f22478e15ec0a59d8169",
+          "variants": [
+            "Relaxed",
+            "GentleSettle",
+            "CasualGlance"
+          ],
+          "representatives": [
+            "Ethan51",
+            "Claire26",
+            "Noah33"
+          ],
+          "source_clips_unchanged": true,
+          "externally_owned_root_preserved": true,
+          "new_motion_source": false
+        }
       },
       "license_profile": "human_mpfb_cmu",
       "budget": {
@@ -1585,22 +1624,37 @@
       "evidence": [
         "Docs/Art/TFART32/README.md",
         "Docs/Art/TFART32/Visual_Transition_AB.mp4",
-        "Docs/Art/TFART32/unity_playmode_result.txt"
+        "Docs/Art/TFART32/unity_playmode_result.txt",
+        "Docs/Art/TFART70/README.md",
+        "Docs/Art/TFART70/Idle_Variation_AB.mp4",
+        "Docs/Art/TFART70/Comparison_035.jpg",
+        "Docs/Art/TFART70/Comparison_122.jpg",
+        "Docs/Art/TFART70/Comparison_151.jpg",
+        "Docs/Art/TFART70/motion_metrics.json"
       ],
       "test_refs": [
         "Art32PlayMode",
-        "Art60PlayMode"
+        "Art60PlayMode",
+        "Art70PlayMode"
       ],
       "depends_on": [
         "visual.human.ethan",
-        "visual.human.claire"
+        "visual.human.claire",
+        "visual.human.noah"
       ],
       "integration": {
         "production_integrated": false,
         "approval": "pending",
         "candidate_only": true
       },
-      "handoff_note": "Run이라는 imported clip 이름을 일반 jog 시각 루프에 사용. CMU 원본 standalone 재판매 금지. 본편 이동과 분리."
+      "handoff_note": "Run이라는 imported clip 이름을 일반 jog 시각 루프에 사용. CMU 원본 standalone 재판매 금지. 본편 이동과 분리.",
+      "idle_variation_budget": {
+        "bones": 53,
+        "additional_meshes": 0,
+        "additional_materials": 0,
+        "new_clip_assets": 0,
+        "production_default_enabled": false
+      }
     },
     {
       "id": "visual.motion.human.walk",
@@ -5371,6 +5425,13 @@
       "object_name": null,
       "verification": "meta_only"
     },
+    "83220083f486f22478e15ec0a59d8169": {
+      "path": "Game/Assets/TaskForce/Art/TFART17/VisualIdleVariationPreview.cs",
+      "guid": "83220083f486f22478e15ec0a59d8169",
+      "local_id": null,
+      "object_name": null,
+      "verification": "meta_only"
+    },
     "83e15ccc430cc2f43b57d4a01aaf65a0:2100000": {
       "path": "Game/Assets/TaskForce/Art/TFART40/Materials/Wraith40_Veil.mat",
       "guid": "83e15ccc430cc2f43b57d4a01aaf65a0",
@@ -6773,7 +6834,7 @@
     }
   },
   "license_audit": {
-    "audit_revision": "ART66 with ART67/ART68/ART69 source supplements",
+    "audit_revision": "ART66 with ART67/ART68/ART69/ART70 source supplements",
     "checked_on": "2026-12-29 (KST)",
     "scope": "Existing graphics catalog and local sources only; no asset source download, mutation, production import, contact or legal clearance. All candidates remain approval pending. No known noncommercial-only source established in this scoped inventory, but unknown dependencies or rights are not cleared.",
     "source_groups": {
@@ -6898,7 +6959,9 @@
           "Docs/Art/TFART68/README.md",
           "Docs/Art/TFART68/asset_bindings.json",
           "Docs/Art/TFART69/README.md",
-          "Docs/Art/TFART69/asset_bindings.json"
+          "Docs/Art/TFART69/asset_bindings.json",
+          "Docs/Art/TFART70/README.md",
+          "Game/Assets/TaskForce/Art/TFART17/VisualIdleVariationPreview.cs"
         ],
         "observed": "Candidate-specific proof is already referenced by every catalog entry. No new external acquisition, asset store package, or content creation in ART66.",
         "status": "needs_review"
@@ -7482,7 +7545,8 @@
           "scene_dependency_scope"
         ],
         "proof_refs": [
-          "Docs/Art/TFART32/README.md"
+          "Docs/Art/TFART32/README.md",
+          "Docs/Art/TFART70/README.md"
         ],
         "direct_texture_slots": {
           "material_paths_count": 0,

@@ -261,3 +261,7 @@ ART65 기존 장식 잎의 자체 작성 vertex 변형 수식을 GPU용 HLSL로 
 
 ## ART69 — 독립 도심/산업/항만 모형 출처 (2026-12-29 KST)
 기존 ART38 지형과 원본 region anchor 및 전체 원본 mesh/material 참조를 그대로 사용. ART68 상가/아파트/박공, ART63 민간 창고 외관, 기존 ART31 항만 표면 및 색별 cargo/pier 단순화, ART59 포장 공유 재질의 로컬 시각 파생. 새 material/texture 파일, 외부 모델, 신규 글꼴 파일 및 출처 없음. ART63 고정 래스터 간판 및 ART69 비교 JPG의 Segoe UI 픽셀 출력에는 기존 ART66 폰트 범위 적용. 승인/최종 배포 검토 상태 유지. 실제 맵·게임플레이 변경 없음.
+
+
+## ART70 — 일반 idle 자체 작성 변주 출처 (2026-12-29 KST)
+기존 MPFB2 체형·53-bone rig 및 TFART26 원본 자체 idle clip 그대로. Ethan/Claire/Noah의 독립 시간 및 호흡·몸/목/어깨의 미세한 시각 자세 변주는 Task Force 자체 작성 코드. 새 motion capture, 외부 모델·clip·재질·texture, 추가 원천 라이선스 없음. 기존 GNM 계열 원본 idle 및 MPFB2 provenance 유지; 본편 연동/출시 승인 pending. 비교 영상 Segoe UI raster 문구는 ART66 조건 범위.

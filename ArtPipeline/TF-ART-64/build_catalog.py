@@ -197,6 +197,22 @@ region_entry['regional_visual_budget']={k:region_metrics[k] for k in ('baselineO
 region_entry['evidence']+=docs(69,'README.md','Overview_Summary.jpg','Overview_Comparison.jpg','City_Comparison.jpg','Industry_Comparison.jpg','Harbor_Comparison.jpg','geometry_metrics.json','asset_bindings.json','capture_metrics.json')
 region_entry['test_refs']+=tests(69)
 
+# ART70 original idle variants are optional alternatives of the existing idle visual ID.
+idle_run=ET.parse(ROOT/'TestResults/TFART70.xml').getroot()
+assert idle_run.attrib['failed']=='0' and idle_run.attrib['passed']=='69' and idle_run.attrib['skipped']=='1'
+idle_tests=[{'name':t.attrib['fullname'],'result':'passed'} for t in idle_run.iter('test-case') if '.Art70PlayMode.' in t.attrib['fullname'] and t.attrib['result']=='Passed']
+assert len(idle_tests)==1
+all_tests['Art70PlayMode']=idle_tests
+idle_metrics=json.loads((ROOT/docs(70,'motion_metrics.json')[0]).read_text(encoding='utf-8-sig'))
+assert idle_metrics['baselineDistinctFrames']==0 and idle_metrics['candidateDistinctFrames']==540 and idle_metrics['candidateEthanNoahMaxJointDifference']>2
+assert len(idle_metrics['variants'])==6 and all(v['bones']==53 and v['maxFootResidual']<.002 and v['rootPositionError']<.00001 and v['rootAngleError']<.001 and v['maxJointStep']<1.5 for v in idle_metrics['variants'])
+idle_entry=next(e for e in entries if e['id']=='visual.motion.human.idle')
+idle_entry['source']['ordinary_idle_variation_study']={'type':'optional_original_procedural_idle_pose_preview','fixture':scene(60),'script':ref(art(17,'VisualIdleVariationPreview.cs')),'variants':['Relaxed','GentleSettle','CasualGlance'],'representatives':['Ethan51','Claire26','Noah33'],'source_clips_unchanged':True,'externally_owned_root_preserved':True,'new_motion_source':False}
+idle_entry['idle_variation_budget']={'bones':53,'additional_meshes':0,'additional_materials':0,'new_clip_assets':0,'production_default_enabled':False}
+idle_entry['evidence']+=docs(70,'README.md','Idle_Variation_AB.mp4','Comparison_035.jpg','Comparison_122.jpg','Comparison_151.jpg','motion_metrics.json')
+idle_entry['test_refs']+=tests(70)
+idle_entry['depends_on'].append('visual.human.noah')
+
 legacy=[ref(art(n,'VisualCatalog.asset')) for n in (2,3,4)]
 used_tests=sorted({t for e in entries for t in e['test_refs']})
 report={'schema_version':1,'catalog_kind':'read_only_visual_integration_candidates','namespace':'visual.* catalog-only; not production IDs','source_revision':BASE,'source_branch':'feature/graphics','unity':raw['unity'],
@@ -204,7 +220,7 @@ report={'schema_version':1,'catalog_kind':'read_only_visual_integration_candidat
  'legacy_visual_registry':{'references':legacy,'relationship':'Existing TFART02/03/04 ArtVisualCatalog slot lookup remains unchanged. This inventory references it only; no legacy entries copied or repurposed.'},
  'verification':{'unity_inspection':'TaskForce.Art.SlicePreview.Art64CatalogInspection.Inspect','inspection_report_local':'TestResults/TFART64Inspection.json','inspection_sha256':hashlib.sha256(INSPECTION.read_bytes()).hexdigest(),'inspected_active_actors':15,'inspected_mesh_scopes':3,'regression_report_local':'TestResults/TFART63.xml','regression_counts':{'passed':64,'failed':0,'skipped':1},'regression_proof':docs(63,'README.md'),'test_index':{k:all_tests[k] for k in used_tests},'inspection_source':'Game/Assets/TaskForce/Art/TFART50/Editor/Art64CatalogInspection.cs','generic_visual_reel':docs(61,'TaskForce_ART61_Visual_Demo.mp4','ART50_vs_ART61_Same_Angle.jpg')},
  'license_profiles':license_profiles,'entries':entries,'asset_refs':dict(sorted(asset_refs.items()))}
-report['verification']['supplemental_regression']=[{'report_local':'TestResults/TFART65.xml','counts':{'passed':65,'failed':0,'skipped':1},'test_refs':['Art65PlayMode'],'proof':docs(65,'README.md','motion_metrics.json')},{'report_local':'TestResults/TFART67.xml','counts':{'passed':66,'failed':0,'skipped':1},'test_refs':['Art67PlayMode'],'proof':docs(67,'README.md','metrics.json','pixel_metrics.json')},{'report_local':'TestResults/TFART68.xml','counts':{'passed':67,'failed':0,'skipped':1},'test_refs':['Art68PlayMode'],'proof':docs(68,'README.md','geometry_metrics.json','asset_bindings.json')},{'report_local':'TestResults/TFART69.xml','counts':{'passed':68,'failed':0,'skipped':1},'test_refs':['Art69PlayMode'],'proof':docs(69,'README.md','geometry_metrics.json','asset_bindings.json')}]
+report['verification']['supplemental_regression']=[{'report_local':'TestResults/TFART65.xml','counts':{'passed':65,'failed':0,'skipped':1},'test_refs':['Art65PlayMode'],'proof':docs(65,'README.md','motion_metrics.json')},{'report_local':'TestResults/TFART67.xml','counts':{'passed':66,'failed':0,'skipped':1},'test_refs':['Art67PlayMode'],'proof':docs(67,'README.md','metrics.json','pixel_metrics.json')},{'report_local':'TestResults/TFART68.xml','counts':{'passed':67,'failed':0,'skipped':1},'test_refs':['Art68PlayMode'],'proof':docs(68,'README.md','geometry_metrics.json','asset_bindings.json')},{'report_local':'TestResults/TFART69.xml','counts':{'passed':68,'failed':0,'skipped':1},'test_refs':['Art69PlayMode'],'proof':docs(69,'README.md','geometry_metrics.json','asset_bindings.json')},{'report_local':'TestResults/TFART70.xml','counts':{'passed':69,'failed':0,'skipped':1},'test_refs':['Art70PlayMode'],'proof':docs(70,'README.md','motion_metrics.json')}]
 report['verification']['supplemental_bindings']=[{'candidate_id':'visual.environment.civilian_lowrise_street','binding_report':docs(68,'asset_bindings.json')[0],'geometry_report':docs(68,'geometry_metrics.json')[0]},{'candidate_id':'visual.environment.district_overview','variant_source':'civilian_region_visual_alternative','binding_report':docs(69,'asset_bindings.json')[0],'geometry_report':docs(69,'geometry_metrics.json')[0]}]
 import sys
 sys.dont_write_bytecode=True
