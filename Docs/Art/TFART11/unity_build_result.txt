@@ -1,0 +1,1 @@
+TFART11_BUILD_PASS {"beforeRenderers":44,"afterRenderers":44,"beforeTriangles":61958,"afterTriangles":62184,"beforeSubmeshes":130,"afterSubmeshes":137,"replacedCells":["Env_Markings","Env_Road","0_1","-1_1"]}

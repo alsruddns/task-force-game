@@ -1,0 +1,1 @@
+{"name":"TaskForce.Art.EnvironmentPolish.Editor","references":["TaskForce.Art.LightingPreview","TaskForce.Art.DistancePreview","TaskForce.Art.EnvironmentPreview","Unity.RenderPipelines.Universal.Runtime","Unity.RenderPipelines.Core.Runtime"],"includePlatforms":["Editor"]}
