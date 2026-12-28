@@ -1385,3 +1385,11 @@ Map01 Layout Inspector에서 **Validate data**를 누르면 지형 구역에 연
 다른 구역에 미적용 경계 초안이 있으면 해당 초안을 처리할 때까지 이동 버튼을 비활성화한다. 버튼을 누를 때 현재 오류를 다시 검사하므로 보고서 이후 Undo나 편집으로 오류 행이 바뀌었으면 갱신된 보고서를 보여준다. 선택은 에셋에 값을 기록하지 않으며 기존 적용·Undo·Redo 흐름을 유지한다.
 
 숨김 BelowNormal Windows Edit Mode **24/24**. `Map01TerrainBoundsDraftTests` 8/8, `Map01RegionManifestTests` 16/16. 원본 복제본에서 중복 ID의 정확한 행 선택, 일반 오류 분리, 미적용 초안 보호, 오래된 보고서의 잘못된 행 이동 거부, 선택 전후 데이터 동일성을 확인했다. 로그는 `Game/Logs/TFCORE26B-Edit.{xml,log}`에 있다. 원본 Map01 씬·레이아웃과 25C QA 빌드를 보존했다. Inspector 클릭과 Scene 뷰 하이라이트는 수동 미검증이다.
+
+## TF-CORE-26C Map01 지역 JSON 두 버전 비교
+
+Map01 Layout Inspector의 **Scene overlay → Regions → Compare two region exports (read-only)**에서 이전 JSON과 이후 JSON을 순서대로 선택한다. Unity Console 보고서가 안정적인 지역 ID로 두 파일을 대조해 추가·제거·중심 좌표 이동·소속 구획·층 수·표시 이름 차이를 보여준다. 신규 내보내기는 기존 ID에서 만든 표시 이름과 레이아웃의 층 수를 선택 필드로 포함한다. 이전 v1 JSON도 읽으며 누락된 층 수는 미기록으로 표시한다. 가로·세로 크기는 기존 Map01 고정 지도·구획 규격이며 독립적인 지역 면적 데이터는 없다.
+
+비교는 각 파일의 버전, 단위, 지도 범위, 7개 행, 중복 ID와 중심에 맞는 구획 값을 검사한다. 지역 수가 고정되어 있어 유효한 두 파일 사이의 ID 교체는 제거와 추가로 표시된다. 현재 저장된 레이아웃과 한 파일을 대조하는 기존 22C 버튼은 별도로 유지했다. 비교는 JSON 및 맵 에셋을 읽고 변경 사항을 자동 적용하지 않는다.
+
+숨김 BelowNormal Windows Edit Mode `Map01RegionManifestTests` **24/24**. 임시 내보내기 파일로 순서만 다를 때 동일 판정, ID 변경 및 좌표·구획·층 수·표시 이름 차이, 이전 v1 호환, 양쪽 파일의 구버전·단위·중복 ID·구획·잘못된 JSON 거부, 입력 불변을 확인했다. `Game/Logs/TFCORE26C-Edit.{xml,log}`에 기록했다. 원본 Map01과 25C QA 빌드는 보존했고 실제 파일 선택 창은 수동 미검증이다.

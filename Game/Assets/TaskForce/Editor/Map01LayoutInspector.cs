@@ -81,6 +81,7 @@ namespace TaskForce.Rts.Editor
             {
                 if (GUILayout.Button("Export region placement JSON")) ExportRegionManifest(data);
                 if (GUILayout.Button("Validate region placement JSON (read-only)")) ValidateRegionManifest(data);
+                if (GUILayout.Button("Compare two region exports (read-only)")) CompareRegionExports();
             }
             if (layer == Layer.Terrain) DrawTerrainBounds(data);
             if (DraftLayer) DrawPlacementDraft(data);
@@ -142,6 +143,21 @@ namespace TaskForce.Rts.Editor
             {
                 EditorUtility.DisplayDialog(title, error.Message, "OK");
             }
+        }
+
+        private static void CompareRegionExports()
+        {
+            const string title = "Compare Map01 region exports";
+            string before = EditorUtility.OpenFilePanel("Select the earlier Map01 region export", "", "json");
+            if (string.IsNullOrEmpty(before)) return;
+            string after = EditorUtility.OpenFilePanel("Select the later Map01 region export", Path.GetDirectoryName(before), "json");
+            if (string.IsNullOrEmpty(after)) return;
+
+            var result = Map01RegionManifestComparison.CompareFiles(before, after);
+            if (result.Valid) Debug.Log(result.Report);
+            else Debug.LogWarning(result.Report);
+            EditorUtility.DisplayDialog(title, result.Valid ? "Comparison ready in the Unity Console." :
+                "Comparison rejected. See the Unity Console for file errors.", "OK");
         }
 
         private static void ValidateRegionManifest(Map01Layout data)

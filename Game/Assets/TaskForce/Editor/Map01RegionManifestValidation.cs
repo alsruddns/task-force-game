@@ -27,27 +27,37 @@ namespace TaskForce.Rts.Editor
 
         internal static List<string> CheckFile(string path, Map01Layout layout)
         {
-            Map01RegionManifest.Manifest expected, candidate;
+            Map01RegionManifest.Manifest expected;
             try { expected = Map01RegionManifest.Create(layout); }
             catch (InvalidDataException error) { return new() { "Current layout: " + error.Message }; }
+            return TryRead(path, out var candidate, out string issue) ? Compare(candidate, expected) : new() { issue };
+        }
 
+        internal static bool TryRead(string path, out Map01RegionManifest.Manifest candidate, out string issue)
+        {
+            candidate = null;
             try
             {
                 using var file = File.OpenRead(path);
                 var serializer = new DataContractJsonSerializer(typeof(Map01RegionManifest.Manifest));
                 candidate = (Map01RegionManifest.Manifest)serializer.ReadObject(file);
             }
-            catch (SerializationException error) { return new() { "Invalid manifest JSON: " + error.Message }; }
+            catch (SerializationException error)
+            {
+                issue = "Invalid manifest JSON: " + error.Message;
+                return false;
+            }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                return new() { "Cannot read manifest: " + error.Message };
+                issue = "Cannot read manifest: " + error.Message;
+                return false;
             }
 
-            if (candidate == null) return new() { "Manifest is missing its root object." };
-            return Compare(candidate, expected);
+            issue = candidate == null ? "Manifest is missing its root object." : null;
+            return candidate != null;
         }
 
-        private static List<string> Compare(Map01RegionManifest.Manifest candidate, Map01RegionManifest.Manifest expected)
+        internal static List<string> CheckHeader(Map01RegionManifest.Manifest candidate, Map01RegionManifest.Manifest expected)
         {
             var issues = new List<string>();
             if (candidate.schemaVersion != expected.schemaVersion)
@@ -58,6 +68,12 @@ namespace TaskForce.Rts.Editor
                 issues.Add($"Units must be {expected.unityUnitsPerMeter} Unity unit per meter.");
             if (candidate.sectorsPerAxis != expected.sectorsPerAxis || candidate.sectorSizeMeters != expected.sectorSizeMeters)
                 issues.Add($"Expected a {expected.sectorsPerAxis} × {expected.sectorsPerAxis} grid of {expected.sectorSizeMeters} m sectors.");
+            return issues;
+        }
+
+        private static List<string> Compare(Map01RegionManifest.Manifest candidate, Map01RegionManifest.Manifest expected)
+        {
+            var issues = CheckHeader(candidate, expected);
             if (!candidate.mapBoundsXZ.Matches(expected.mapBoundsXZ))
                 issues.Add("Map bounds differ from the current layout.");
 

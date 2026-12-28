@@ -12,13 +12,14 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01RegionManifestTests
     {
         private Map01Layout layout;
-        private string output;
+        private string output, comparison;
 
         [SetUp]
         public void UseCopyOfAuthoredLayout()
         {
             layout = Object.Instantiate(AssetDatabase.LoadAssetAtPath<Map01Layout>(Map01NavigationBaker.LayoutPath));
             output = Path.Combine(Path.GetTempPath(), $"tf-region-manifest-{Guid.NewGuid():N}.json");
+            comparison = Path.Combine(Path.GetTempPath(), $"tf-region-review-{Guid.NewGuid():N}.json");
         }
 
         [TearDown]
@@ -26,6 +27,7 @@ namespace TaskForce.Rts.Tests
         {
             Object.DestroyImmediate(layout);
             File.Delete(output);
+            File.Delete(comparison);
         }
 
         [Test]
@@ -76,6 +78,89 @@ namespace TaskForce.Rts.Tests
             Assert.That(Map01RegionManifestValidation.CheckFile(output, layout), Is.Empty);
             Assert.That(File.ReadAllText(output), Is.EqualTo(json));
             Assert.That(JsonUtility.ToJson(layout), Is.EqualTo(originalLayout));
+        }
+
+        [Test]
+        public void ComparisonIgnoresRowOrderAndReadsBothExportsWithoutChangingThem()
+        {
+            string originalLayout = JsonUtility.ToJson(layout);
+            Map01RegionManifest.Write(output, layout);
+            var reordered = Map01RegionManifest.Create(layout);
+            Array.Reverse(reordered.regions);
+            string reorderedJson = JsonUtility.ToJson(reordered);
+            File.WriteAllText(comparison, reorderedJson);
+            string originalJson = File.ReadAllText(output);
+
+            var result = Map01RegionManifestComparison.CompareFiles(output, comparison);
+            Assert.That(result.Valid, Is.True, result.Report);
+            Assert.That(result.Report, Does.EndWith("No region differences."));
+            Assert.That(File.ReadAllText(output), Is.EqualTo(originalJson));
+            Assert.That(File.ReadAllText(comparison), Is.EqualTo(reorderedJson));
+            Assert.That(JsonUtility.ToJson(layout), Is.EqualTo(originalLayout));
+        }
+
+        [Test]
+        public void ComparisonReportsAddedRemovedMovedSizeAndLabelByStableId()
+        {
+            Map01RegionManifest.Write(output, layout);
+            string moved = layout.regions[0].id;
+            string removed = layout.regions[6].id;
+            layout.regions[0].center.x += 600;
+            layout.regions[0].floors++;
+            layout.regions[6].id = "review-region";
+            var edited = Map01RegionManifest.Create(layout);
+            int index = Array.FindIndex(edited.regions, row => row.id == moved);
+            edited.regions[index].label = "Review label";
+            File.WriteAllText(comparison, JsonUtility.ToJson(edited));
+
+            var result = Map01RegionManifestComparison.CompareFiles(output, comparison);
+            Assert.That(result.Valid, Is.True, result.Report);
+            Assert.That(result.Report, Does.Contain("Added review-region:").And.Contain($"Removed {removed}:")
+                .And.Contain($"Changed {moved}: moved from").And.Contain("sector 1-1 to 3-1")
+                .And.Contain("floor count 3 to 4").And.Contain("label 'forward base' to 'Review label'"));
+            Assert.That(result.Report, Does.EndWith("Regions with differences: 3."));
+        }
+
+        [Test]
+        public void ComparisonAcceptsEarlierExportsWithoutDescriptiveFields()
+        {
+            Map01RegionManifest.Write(output, layout);
+            string current = JsonUtility.ToJson(Map01RegionManifest.Create(layout));
+            string previous = System.Text.RegularExpressions.Regex.Replace(current, @",""label"":""[^""]*"",""floorCount"":\d+", "");
+            Assert.That(previous, Does.Not.Contain("floorCount"));
+            File.WriteAllText(comparison, previous);
+
+            var result = Map01RegionManifestComparison.CompareFiles(comparison, output);
+            Assert.That(result.Valid, Is.True, result.Report);
+            Assert.That(result.Report, Does.Contain("floor count unrecorded to").And.Not.Contain("label '"));
+            Assert.That(Map01RegionManifestValidation.CheckFile(comparison, layout), Is.Empty);
+        }
+
+        [TestCase("schema", "Unsupported manifest schema")]
+        [TestCase("units", "Units must be 1")]
+        [TestCase("duplicate", "Duplicate region ID")]
+        [TestCase("sector", "containing sector does not match")]
+        [TestCase("json", "Invalid manifest JSON")]
+        public void ComparisonRejectsInvalidInputsOnEitherSide(string defect, string expected)
+        {
+            Map01RegionManifest.Write(output, layout);
+            var invalid = Map01RegionManifest.Create(layout);
+            switch (defect)
+            {
+                case "schema": invalid.schemaVersion = 99; break;
+                case "units": invalid.unityUnitsPerMeter = 100; break;
+                case "duplicate": invalid.regions[1].id = invalid.regions[0].id.ToUpperInvariant(); break;
+                case "sector": invalid.regions[0].containingSectorRow++; break;
+            }
+            string json = defect == "json" ? "{broken" : JsonUtility.ToJson(invalid);
+            File.WriteAllText(comparison, json);
+
+            var left = Map01RegionManifestComparison.CompareFiles(comparison, output);
+            var right = Map01RegionManifestComparison.CompareFiles(output, comparison);
+            Assert.That(left.Valid || right.Valid, Is.False);
+            Assert.That(left.Report, Does.StartWith("Before (").And.Contain(expected));
+            Assert.That(right.Report, Does.StartWith("After (").And.Contain(expected));
+            Assert.That(File.ReadAllText(comparison), Is.EqualTo(json));
         }
 
         [Test]

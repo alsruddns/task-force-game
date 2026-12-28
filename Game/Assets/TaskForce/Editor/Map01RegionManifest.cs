@@ -9,6 +9,7 @@ namespace TaskForce.Rts.Editor
 {
     public static class Map01RegionManifest
     {
+        internal const int RegionCount = 7;
         [Serializable, DataContract]
         internal sealed class Manifest
         {
@@ -50,6 +51,8 @@ namespace TaskForce.Rts.Editor
         internal struct RegionAnchor
         {
             [DataMember(IsRequired = true)] public string id;
+            [DataMember(EmitDefaultValue = false)] public string label;
+            [DataMember(EmitDefaultValue = false)] public int floorCount;
             [DataMember(IsRequired = true)] public float centerX;
             [DataMember(IsRequired = true)] public float centerZ;
             [DataMember(IsRequired = true)] public int containingSectorColumn;
@@ -75,7 +78,7 @@ namespace TaskForce.Rts.Editor
 
         internal static Manifest Create(Map01Layout layout)
         {
-            if (layout == null || layout.regions?.Length != 7)
+            if (layout == null || layout.regions?.Length != RegionCount)
                 throw new InvalidDataException("Map01 must have seven region anchors.");
 
             var bounds = layout.Bounds;
@@ -97,6 +100,8 @@ namespace TaskForce.Rts.Editor
                 rows[i] = new RegionAnchor
                 {
                     id = region.id,
+                    label = region.id.Replace('-', ' '),
+                    floorCount = region.floors,
                     centerX = center.x,
                     centerZ = center.y,
                     containingSectorColumn = column,
@@ -109,7 +114,7 @@ namespace TaskForce.Rts.Editor
             return new Manifest { mapBoundsXZ = new XzBounds(bounds), regions = rows };
         }
 
-        private static int SectorIndex(float offset) =>
+        internal static int SectorIndex(float offset) =>
             Mathf.Min(Map01Layout.SectorsPerSide - 1, Mathf.FloorToInt(offset / Map01Layout.SectorSize));
     }
 }
