@@ -160,5 +160,9 @@ report={'schema_version':1,'catalog_kind':'read_only_visual_integration_candidat
  'verification':{'unity_inspection':'TaskForce.Art.SlicePreview.Art64CatalogInspection.Inspect','inspection_report_local':'TestResults/TFART64Inspection.json','inspection_sha256':hashlib.sha256(INSPECTION.read_bytes()).hexdigest(),'inspected_active_actors':15,'inspected_mesh_scopes':3,'regression_report_local':'TestResults/TFART63.xml','regression_counts':{'passed':64,'failed':0,'skipped':1},'regression_proof':docs(63,'README.md'),'test_index':{k:all_tests[k] for k in used_tests},'inspection_source':'Game/Assets/TaskForce/Art/TFART50/Editor/Art64CatalogInspection.cs','generic_visual_reel':docs(61,'TaskForce_ART61_Visual_Demo.mp4','ART50_vs_ART61_Same_Angle.jpg')},
  'license_profiles':license_profiles,'entries':entries,'asset_refs':dict(sorted(asset_refs.items()))}
 report['verification']['supplemental_regression']=[{'report_local':'TestResults/TFART65.xml','counts':{'passed':65,'failed':0,'skipped':1},'test_refs':['Art65PlayMode'],'proof':docs(65,'README.md','motion_metrics.json')}]
+import sys
+sys.dont_write_bytecode=True
+from license_audit import attach
+attach(report)
 OUTPUT.write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
 print(f'Generated {OUTPUT.relative_to(ROOT)}: {len(entries)} entries, {len(asset_refs)} distinct asset/subasset references, {len(used_tests)} test groups')

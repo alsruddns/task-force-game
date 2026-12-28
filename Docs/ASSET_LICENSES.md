@@ -236,3 +236,16 @@ Original deterministic masonry/roof albedo/normal maps, opaque glass/interior-hi
 ### TF-ART-53 — Original civilian van and wooden scenery
 
 Original static model geometry, paint/opaque glazing and wood texture maps. Prior authored/verified CC0 environment texture and material provenance unchanged. No new third-party asset, actual functional vehicle model, music or license.
+
+
+## ART66 — 상업 출시 전 출처 증빙 감사 (2026-12-29 KST)
+
+현재 그래픽 카탈로그 37개 전체를 읽기 전용으로 교차 확인했다. 상세 기계 판독 결과는 기존 `Docs/Art/VisualIntegrationCatalog.json`의 `license_audit`에 추가했다. **모든 후보의 본편 연동/상업 출시 승인 상태는 여전히 대기**이며 이 기록은 법률 자문 또는 포괄적 권리 승인서가 아니다.
+
+- **MPFB2:** 로컬 v2.0.18 checkout과 기록된 commit이 일치하고 manifest에서 GPL-3.0-or-later 확인. [고정된 원문](https://github.com/makehumancommunity/mpfb2/blob/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/LICENSE.md), [공식 폐쇄소스 게임 FAQ](https://static.makehumancommunity.org/mpfb/faq/use_in_closed_source.html): 도구 코드와 CC0-1.0 기본 그래픽 자산/내보낸 결과는 구분된다. 실제 생성 스크립트는 bundled base/targets/`game_engine` rig와 기존 직접 제작 의복을 사용한다. 별도 애드온 설치 증거 없음. 제3자 팩·스킨·의상은 향후 각각 확인하며 도구 GPL 코드를 결과물과 함께 배포할 필요가 있다고 가정하지 않는다.
+- **CMU:** [공식 홈](https://mocap.cs.cmu.edu/), [공식 FAQ](https://mocap.cs.cmu.edu/faqs.php), [실제 변환 제공자 CodePawl](https://huggingface.co/datasets/codepawl/cmu-mocap-glb). 직접 페이지 열기는 실패했으나 공식 검색 인덱스 및 제공자 카드에서 조건 확인. 상업 제품 안에 포함 가능하다는 원문이 있으나 변환된 데이터 포함 직접 재판매 금지. 기존 `TFART15B/mocap_provenance.json`에 CMU 및 NSF EIA-0196217 권고 credit 원문 보존. 실제 `08_01`/`09_01` skeleton GLB 2개는 기록 byte/SHA256과 일치하며 각 mesh 0 / animation 1. Quaternius 캐릭터 파일은 사용하지 않았다. 공식 원본 AMC/ASF 대조 및 변환 제공자 다운로드 revision은 미확인; 최종 제품 통합 형태·credit 검토 필요. Idle은 자체 제작 동작, CMU 3번째 clip 아님.
+- **GNM Body v4:** [Google 코드](https://github.com/google/GNM), [공식 모델 카드](https://huggingface.co/google/gnm-v4) Apache-2.0. 로컬 checkout과 기록 commit 일치, 보존 LICENSE 해시 일치. 로컬 body 가중치 SHA256 확인(공식 원격 가중치 hash 비교는 미수행). Hollow Runner 및 이전 GNM 계열 의복/idle에서 파생된 기존 인간 외형에 attribution, LICENSE 및 필요한 변경/NOTICE 유지. 원시 weight·generator의 제품 재배포 전제 없음.
+- **Poly Haven:** [공식 CC0 정책](https://polyhaven.com/license), 기존 9개 원천 ID / 28개 로컬 map의 크기·MD5 28/28 일치. ART06 derivation recipe, ART12 5개 원본/출력 경로 확인. 원본 나무 모델을 사용하지 않고 잎/나무껍질 텍스처만 원본 메시 제작에 활용했다. 직접 재질 슬롯의 texture GUID 미해결 0. 다른 씬/스크립트 의존성까지 최종 배포 검증했다는 뜻은 아니다.
+- **폰트:** 실제 ART63 창고 표지 `Generic_Warehouse_Sign.png`는 Segoe UI/Bold를 사용한 완성 문구 PNG이며 `Art63_Sign.mat`에 바인딩됐다. 일부 비교 이미지/영상의 Segoe UI·Malgun Gothic은 출력된 픽셀만 사용. [Microsoft 공식 FAQ](https://learn.microsoft.com/typography/fonts/font-faq)는 이러한 고정 문구 그래픽과 글꼴 파일/개별 글리프 변환의 배포를 구별한다. 별도 폰트 파일이나 글리프 아틀라스 배포는 권리 확인 전 BLOCKED. ART43/44/50의 `LegacyRuntime.ttf`는 Unity 내장 미리보기 참조이며 원시 폰트 파일 미포함; [Unity Companion License](https://unity.com/legal/licenses/unity-companion-license) 및 [엔진 조건](https://unity.com/legal/editor-terms-of-service/software)과 실제 출시 UI 폰트/공지 검토 필요.
+
+출시 전 순서: (1) 승인 에셋 및 실제 player 의존성 목록 확정 (2) 추가 외부 팩/권리 미확인 참조 제거 또는 확인 (3) CMU 제품 내 통합·독립 판매 금지와 credit, GNM LICENSE/변경 고지 확인 (4) 폰트·Unity 패키지 Third Party Notices 확인 (5) 배포용 빌드에서 raw capture/weights/generator/font 파일·preview 및 불필요한 자료 제외 확인. 범위 내 art asset 트리에서 원시 glb/amc/asf/bvh/npz/ttf/otf/woff 계열 추적 파일 0개 확인했으나 배포 빌드는 미검사이다. 미확인 원천은 needs_review 또는 금지 범위 BLOCKED로 유지. ART66에서 외부 다운로드, 권리자 연락, Unity import, 게임 파일 또는 에셋 변환은 수행하지 않았다.

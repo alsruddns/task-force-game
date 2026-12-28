@@ -6177,5 +6177,1345 @@
       "object_name": "Logan_Hood",
       "verification": "unity_assetdatabase_and_meta"
     }
+  },
+  "license_audit": {
+    "audit_revision": "ART66",
+    "checked_on": "2026-12-29 (KST)",
+    "scope": "Existing graphics catalog and local sources only; no asset source download, mutation, production import, contact or legal clearance. All candidates remain approval pending. No known noncommercial-only source established in this scoped inventory, but unknown dependencies or rights are not cleared.",
+    "source_groups": {
+      "mpfb_core": {
+        "provider": "MakeHuman Community",
+        "version": "MPFB 2.0.18",
+        "revision": "d0a32e57a7f915cb2f2b95410e2117648c7bbb7e",
+        "terms": "GPL-3.0-or-later applies to extension program code; bundled core graphical resources CC0-1.0. The publisher distinguishes graphical outputs from code and accepts closed-source game use. Independently licensed third-party additions are not covered.",
+        "source_urls": [
+          "https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.md",
+          "https://github.com/makehumancommunity/mpfb2/blob/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/LICENSE.md",
+          "https://static.makehumancommunity.org/mpfb/faq/use_in_closed_source.html"
+        ],
+        "evidence": [
+          "Docs/Art/TFART17/mpfb_provenance.json",
+          "Docs/Art/TFART20/body_morph_provenance.json",
+          "ArtPipeline/TF-ART-17/build_mpfb_comparison.py",
+          "ArtPipeline/TF-ART-17/MPFB_Ethan_Comparison.blend",
+          "ArtPipeline/TF-ART-19/MPFB_Claire_Fitted.blend",
+          "ArtPipeline/TF-ART-20/MPFB_Ethan_Fitted.blend"
+        ],
+        "observed": "Local generator checkout HEAD matches pinned revision; tracked status clean, blender_manifest.toml version 2.0.18 and SPDX GPL-3.0-or-later. Authoring recipe calls bundled base, core targets and built-in game_engine rig; prior locally authored wardrobe fitted; native mesh baked and FBX exported. Dedicated generator data directory yielded no separately installed asset files. No third-party asset pack indicated in recipe or provenance. Generator code not a shipped visual asset.",
+        "status": "needs_review"
+      },
+      "cmu_ordinary_motion": {
+        "provider": "CMU Graphics Lab; CodePawl converted skeleton via Hugging Face",
+        "version": "CMU 08_01 walk / 09_01 run; 60 Hz",
+        "terms": "Commercially sold products may contain the data; direct sale of the capture data is prohibited, including converted forms. Preserve credit to CMU and NSF EIA-0196217. Not CC0 or a blanket open-source motion license.",
+        "source_urls": [
+          "https://mocap.cs.cmu.edu/",
+          "https://mocap.cs.cmu.edu/faqs.php",
+          "https://huggingface.co/datasets/codepawl/cmu-mocap-glb"
+        ],
+        "source_access": "Official home and FAQ indexed search excerpts were available; direct page open failed. Commercial terms and credit confirmed in indexed home and provider card. Exact original AMC/ASF binary comparison not performed.",
+        "evidence": [
+          "Docs/Art/TFART15B/mocap_provenance.json",
+          "ArtPipeline/TF-ART-15B/retarget_mocap.py",
+          "ArtPipeline/TF-ART-17/build_mpfb_comparison.py",
+          "Game/Assets/TaskForce/Art/TFART15B/Clips/RetargetedLocomotion.fbx",
+          "Docs/Art/TFART32/README.md"
+        ],
+        "observed": "Local two cached GLBs matched recorded SHA256 and size; GLB metadata each contains one animation and zero meshes. Provider card describes skeleton tier retaining source joint rotations, with ASF/AMC to BVH to GLB conversion and downsampling; Quaternius character tiers not used. Local project retarget scripts reuse only these two skeleton clips. Idle is authored locally, not a third CMU clip. Provider download revision not pinned; exact local hashes retained.",
+        "verified_inputs": [
+          {
+            "trial": "08_01",
+            "filename": "08_01-walk_skeleton.glb",
+            "bytes": 84384,
+            "sha256": "1b6c45a03c568fbc53a581fe3399df60db31c918d532bfae9d5276229ff77566",
+            "meshes": 0,
+            "animations": 1
+          },
+          {
+            "trial": "09_01",
+            "filename": "09_01-run_skeleton.glb",
+            "bytes": 51000,
+            "sha256": "86e14f09bce3daea5bcca9a6a1bace69c0e50d1a2938cbfd6f48407d93604146",
+            "meshes": 0,
+            "animations": 1
+          }
+        ],
+        "status": "needs_review"
+      },
+      "gnm_v4": {
+        "provider": "Google LLC",
+        "version": "GNM Body v4 preview",
+        "revision": "69a73d4e70c0daacdb2af9e71cc8e52260868781",
+        "terms": "Apache-2.0 code and published model weights. Keep license, applicable copyright/NOTICE and modification attribution for redistributed derivatives; do not imply endorsement.",
+        "source_urls": [
+          "https://github.com/google/GNM",
+          "https://huggingface.co/google/gnm-v4",
+          "https://www.apache.org/licenses/LICENSE-2.0"
+        ],
+        "evidence": [
+          "Docs/Art/TFART01/GNM-LICENSE.txt",
+          "Docs/Art/TFART01/README.md",
+          "ArtPipeline/TF-ART-01/extract_gnm.py",
+          "ArtPipeline/TF-ART-16/build_creatures.py",
+          "Docs/Art/TFART17/mpfb_provenance.json"
+        ],
+        "observed": "Local source checkout revision matches ledger; source license SHA256 exactly matches retained GNM-LICENSE.txt. Local cached gnm_body.npz SHA256 measured; not independently compared with remote weight hash/revision. GNM-derived Hollow Runner and inherited original wardrobe/idle from GNM-era human art retain upstream attribution. Body weight and generator not shipped. Colossus recipe is separately sculpted original geometry.",
+        "local_weight": {
+          "filename": "gnm_body.npz",
+          "bytes": 78725750,
+          "sha256": "262c7a3ff1a3b28926b3b251324a58c465eace7a8d1950c9da28f41db3556353"
+        },
+        "license_sha256": "40c4eb506541489bfa77cc4004acfb53cbc4973b9c55e42302ddff7f58e01f39",
+        "status": "needs_review"
+      },
+      "polyhaven_maps": {
+        "provider": "Poly Haven and named contributing artists in cc0_provenance.json",
+        "version": "28 local 1k source maps, 9 source asset IDs",
+        "terms": "Official site states its downloadable art assets are CC0; website content/branding is not automatically under the same terms. Reuse original maps and locally derived masks; source credit retained as provenance.",
+        "source_urls": [
+          "https://polyhaven.com/license"
+        ],
+        "evidence": [
+          "Docs/Art/TFART06/cc0_provenance.json",
+          "Docs/Art/TFART06/README.md",
+          "Game/Assets/TaskForce/Art/TFART06/MaterialRecipes.json",
+          "Docs/Art/TFART12/weathering_provenance.json",
+          "ArtPipeline/TF-ART-06/build_realism.py",
+          "Docs/Art/TFART59/README.md"
+        ],
+        "observed": "All 28 existing source texture bytes and MD5 matched records; no upstream tree model geometry used. LeafCard and MetalSmooth are local derivations; ART12 inputs and outputs present. Later ART59 originals and reused trim derive from documented prior environment. Exact per-material texture links below are limited to serialized direct slots; some candidate source references are script/scene scope only.",
+        "status": "needs_review"
+      },
+      "local_art": {
+        "provider": "Task Force local authoring pipeline",
+        "terms": "Local source recipes and prior art ledgers document procedurally authored geometry, textures, poses, raster atlases and effects. Derivatives retain their upstream terms; authorship evidence is not an independent rights opinion.",
+        "source_urls": [],
+        "evidence": [
+          "Docs/ASSET_LICENSES.md",
+          "Docs/Art/TFART16/README.md",
+          "Docs/Art/TFART27/README.md",
+          "Docs/Art/TFART39/README.md",
+          "Docs/Art/TFART40/README.md",
+          "Docs/Art/TFART43/README.md",
+          "Docs/Art/TFART45/README.md",
+          "Docs/Art/TFART65/README.md"
+        ],
+        "observed": "Candidate-specific proof is already referenced by every catalog entry. No new external acquisition, asset store package, or content creation in ART66.",
+        "status": "needs_review"
+      },
+      "windows_raster_font": {
+        "provider": "Microsoft Windows fonts; Segoe UI/Segoe UI Bold, Malgun Gothic",
+        "terms": "Microsoft distinguishes finished word/phrase bitmap artwork and video captions from redistributing font files or converting fonts into per-glyph bitmap fonts. The latter require separate rights; application/product usage conditions still apply.",
+        "source_urls": [
+          "https://learn.microsoft.com/typography/fonts/font-faq",
+          "https://learn.microsoft.com/en-us/typography/font-list/segoe-ui"
+        ],
+        "evidence": [
+          "ArtPipeline/TF-ART-63/sign.py",
+          "Game/Assets/TaskForce/Art/TFART63/Textures/Generic_Warehouse_Sign.png",
+          "Game/Assets/TaskForce/Art/TFART63/Materials/Art63_Sign.mat",
+          "ArtPipeline/TF-ART-65/compose.py",
+          "ArtPipeline/TF-ART-49/build_comparison.py",
+          "ArtPipeline/TF-ART-60/compare.py"
+        ],
+        "observed": "ART63 warehouse sign is an actual 512x256 baked graphic using Segoe UI and Bold, bound through Art63_Sign.mat. Other discovered OS font uses in Python are raster proof labels, not game font files; Malgun Gothic present in prior comparison scripts. No font binaries tracked under art asset tree. Do not extract or distribute font files or glyph atlases.",
+        "status": "needs_review"
+      },
+      "unity_builtin_preview": {
+        "provider": "Unity engine/runtime; built-in LegacyRuntime.ttf",
+        "version": "Unity 6000.3.31f1 / URP 17.3.0",
+        "terms": "Unity companion works are limited to authorized Unity-dependent uses, including valid engine license and applicable notices. Built-in font is referenced by preview code; standalone font rights not established. Runtime package/embedded font terms require review at build stage.",
+        "source_urls": [
+          "https://unity.com/legal/licenses/unity-companion-license",
+          "https://unity.com/legal/editor-terms-of-service/software"
+        ],
+        "evidence": [
+          "Docs/ASSET_LICENSES.md",
+          "Game/Packages/manifest.json",
+          "Game/Packages/packages-lock.json",
+          "Game/Assets/TaskForce/Art/TFART43/Art43HudPreview.cs",
+          "Game/Assets/TaskForce/Art/TFART44/Art44PortraitPreview.cs",
+          "Game/Assets/TaskForce/Art/TFART50/Art50Slice.cs"
+        ],
+        "observed": "Actual legacy built-in font resource calls in ART43, ART44, ART50 previews; no copied .ttf/.otf in art tree. No font extraction, permission request or software/license modification.",
+        "status": "needs_review"
+      }
+    },
+    "release_gates": {
+      "release_inventory": {
+        "status": "needs_review",
+        "action": "Export only selected approved visual assets, inventory final player dependency closure and third-party notices; exclude previews, raw generator/intermediate files, and unrelated source assets. No production build was inspected."
+      },
+      "mpfb_addon_scope": {
+        "status": "needs_review",
+        "action": "Keep exact core source provenance; check any new external skin, hair, clothes, target or other addon separately. Do not ship the GPL generator code as if it were CC0 output."
+      },
+      "cmu_distribution": {
+        "status": "needs_review",
+        "action": "Retain exact CMU credit, converter origin and clip hashes; before public release verify distribution of project-specific retargeted clips as integrated product, not separately sold animation packs. No official raw AMC/ASF comparison, and conversion fetch revision unpinned."
+      },
+      "cmu_standalone_resale": {
+        "status": "BLOCKED",
+        "action": "Do not sell captured motion directly, including reformatted/retargeted motion data as a standalone product."
+      },
+      "gnm_notices": {
+        "status": "needs_review",
+        "action": "Carry Apache-2.0 license and relevant attribution/change notices with affected derivatives; verify final selected outputs and upstream NOTICE applicability; retain local weight provenance."
+      },
+      "polyhaven_derivatives": {
+        "status": "needs_review",
+        "action": "Keep verified CC0 source ID/author/recipe evidence and audit any new texture or material dependency; do not infer license for arbitrary website content."
+      },
+      "font_packaging": {
+        "status": "BLOCKED",
+        "action": "Do not ship extracted Windows or Unity built-in font files or per-glyph conversions without established rights. Fixed raster words and preview labels are a separate use; verify final runtime font approach and valid terms."
+      },
+      "warehouse_raster_sign": {
+        "status": "needs_review",
+        "action": "Existing sign is pre-rasterized text, not an individually encoded glyph atlas. Keep source recipe and conditions; verify final graphic/authoring product terms or replace with approved original lettering."
+      },
+      "scene_dependency_scope": {
+        "status": "needs_review",
+        "action": "Catalog sources include isolated whole-scene fixtures or procedural scripts, not exact final asset-only dependency closure. Recheck actual selected exports and references before integration."
+      }
+    },
+    "local_repo_check": {
+      "polyhaven_records": 28,
+      "verified_md5_and_size": 28,
+      "distinct_provider_asset_ids": 9,
+      "weathered_recipe_pairs": 5,
+      "tracked_raw_font_or_capture_or_weight_ext_count": 0,
+      "unresolved_direct_texture_guids": [],
+      "candidate_count": 37
+    },
+    "candidate_evidence": {
+      "visual.human.ethan": {
+        "status": "needs_review",
+        "source_groups": [
+          "cmu_ordinary_motion",
+          "gnm_v4",
+          "local_art",
+          "mpfb_core",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "cmu_distribution",
+          "cmu_standalone_resale",
+          "gnm_notices",
+          "mpfb_addon_scope",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART51/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 25,
+          "unique_resolved_asset_count": 54,
+          "resolved_stage_counts": {
+            "TFART03": 6,
+            "TFART14": 2,
+            "TFART21": 14,
+            "TFART26": 22,
+            "TFART51": 10
+          },
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.human.claire": {
+        "status": "needs_review",
+        "source_groups": [
+          "cmu_ordinary_motion",
+          "gnm_v4",
+          "local_art",
+          "mpfb_core",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "cmu_distribution",
+          "cmu_standalone_resale",
+          "gnm_notices",
+          "mpfb_addon_scope",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART60/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 27,
+          "unique_resolved_asset_count": 54,
+          "resolved_stage_counts": {
+            "TFART03": 6,
+            "TFART14": 2,
+            "TFART25": 16,
+            "TFART26": 24,
+            "TFART60": 6
+          },
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.human.noah": {
+        "status": "needs_review",
+        "source_groups": [
+          "cmu_ordinary_motion",
+          "gnm_v4",
+          "local_art",
+          "mpfb_core",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "cmu_distribution",
+          "cmu_standalone_resale",
+          "gnm_notices",
+          "mpfb_addon_scope",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART33/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 21,
+          "unique_resolved_asset_count": 43,
+          "resolved_stage_counts": {
+            "TFART03": 6,
+            "TFART14": 2,
+            "TFART21": 14,
+            "TFART22": 3,
+            "TFART26": 18
+          },
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.human.alex": {
+        "status": "needs_review",
+        "source_groups": [
+          "cmu_ordinary_motion",
+          "gnm_v4",
+          "local_art",
+          "mpfb_core",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "cmu_distribution",
+          "cmu_standalone_resale",
+          "gnm_notices",
+          "mpfb_addon_scope",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART33/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 24,
+          "unique_resolved_asset_count": 49,
+          "resolved_stage_counts": {
+            "TFART03": 6,
+            "TFART14": 2,
+            "TFART21": 16,
+            "TFART22": 3,
+            "TFART26": 22
+          },
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.human.marcus": {
+        "status": "needs_review",
+        "source_groups": [
+          "cmu_ordinary_motion",
+          "gnm_v4",
+          "local_art",
+          "mpfb_core",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "cmu_distribution",
+          "cmu_standalone_resale",
+          "gnm_notices",
+          "mpfb_addon_scope",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART34/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 26,
+          "unique_resolved_asset_count": 49,
+          "resolved_stage_counts": {
+            "TFART03": 6,
+            "TFART14": 2,
+            "TFART21": 16,
+            "TFART22": 3,
+            "TFART26": 22
+          },
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.human.owen": {
+        "status": "needs_review",
+        "source_groups": [
+          "cmu_ordinary_motion",
+          "gnm_v4",
+          "local_art",
+          "mpfb_core",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "cmu_distribution",
+          "cmu_standalone_resale",
+          "gnm_notices",
+          "mpfb_addon_scope",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART34/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 26,
+          "unique_resolved_asset_count": 43,
+          "resolved_stage_counts": {
+            "TFART03": 6,
+            "TFART14": 2,
+            "TFART21": 14,
+            "TFART22": 3,
+            "TFART26": 18
+          },
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.human.victor": {
+        "status": "needs_review",
+        "source_groups": [
+          "cmu_ordinary_motion",
+          "gnm_v4",
+          "local_art",
+          "mpfb_core",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "cmu_distribution",
+          "cmu_standalone_resale",
+          "gnm_notices",
+          "mpfb_addon_scope",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART35/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 24,
+          "unique_resolved_asset_count": 43,
+          "resolved_stage_counts": {
+            "TFART03": 6,
+            "TFART14": 2,
+            "TFART21": 14,
+            "TFART22": 3,
+            "TFART26": 18
+          },
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.human.raven": {
+        "status": "needs_review",
+        "source_groups": [
+          "cmu_ordinary_motion",
+          "gnm_v4",
+          "local_art",
+          "mpfb_core",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "cmu_distribution",
+          "cmu_standalone_resale",
+          "gnm_notices",
+          "mpfb_addon_scope",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART60/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 26,
+          "unique_resolved_asset_count": 46,
+          "resolved_stage_counts": {
+            "TFART03": 6,
+            "TFART14": 2,
+            "TFART25": 14,
+            "TFART26": 18,
+            "TFART60": 6
+          },
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.human.logan": {
+        "status": "needs_review",
+        "source_groups": [
+          "cmu_ordinary_motion",
+          "gnm_v4",
+          "local_art",
+          "mpfb_core",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "cmu_distribution",
+          "cmu_standalone_resale",
+          "gnm_notices",
+          "mpfb_addon_scope",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART35/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 27,
+          "unique_resolved_asset_count": 49,
+          "resolved_stage_counts": {
+            "TFART03": 6,
+            "TFART14": 2,
+            "TFART21": 16,
+            "TFART22": 3,
+            "TFART26": 22
+          },
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.creature.hollow_runner": {
+        "status": "needs_review",
+        "source_groups": [
+          "gnm_v4",
+          "local_art",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "gnm_notices",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART16/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 6,
+          "unique_resolved_asset_count": 12,
+          "resolved_stage_counts": {
+            "TFART16": 12
+          },
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.creature.bulwark_colossus": {
+        "status": "needs_review",
+        "source_groups": [
+          "local_art",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART16/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 4,
+          "unique_resolved_asset_count": 8,
+          "resolved_stage_counts": {
+            "TFART16": 8
+          },
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.creature.mutant_hound": {
+        "status": "needs_review",
+        "source_groups": [
+          "local_art",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART29/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 3,
+          "unique_resolved_asset_count": 6,
+          "resolved_stage_counts": {
+            "TFART27": 6
+          },
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.creature.hive_mother": {
+        "status": "needs_review",
+        "source_groups": [
+          "local_art",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART29/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 3,
+          "unique_resolved_asset_count": 8,
+          "resolved_stage_counts": {
+            "TFART27": 2,
+            "TFART28": 6
+          },
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.creature.carrier": {
+        "status": "needs_review",
+        "source_groups": [
+          "local_art",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART39/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 4,
+          "unique_resolved_asset_count": 12,
+          "resolved_stage_counts": {
+            "TFART39": 12
+          },
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.creature.wraith": {
+        "status": "needs_review",
+        "source_groups": [
+          "local_art",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART40/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 4,
+          "unique_resolved_asset_count": 12,
+          "resolved_stage_counts": {
+            "TFART40": 12
+          },
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.motion.human.idle": {
+        "status": "needs_review",
+        "source_groups": [
+          "gnm_v4",
+          "local_art",
+          "mpfb_core",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "gnm_notices",
+          "mpfb_addon_scope",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART32/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 0,
+          "unique_resolved_asset_count": 0,
+          "resolved_stage_counts": {},
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.motion.human.walk": {
+        "status": "needs_review",
+        "source_groups": [
+          "cmu_ordinary_motion",
+          "gnm_v4",
+          "local_art",
+          "mpfb_core",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "cmu_distribution",
+          "cmu_standalone_resale",
+          "gnm_notices",
+          "mpfb_addon_scope",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART32/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 0,
+          "unique_resolved_asset_count": 0,
+          "resolved_stage_counts": {},
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.motion.human.jog": {
+        "status": "needs_review",
+        "source_groups": [
+          "cmu_ordinary_motion",
+          "gnm_v4",
+          "local_art",
+          "mpfb_core",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "cmu_distribution",
+          "cmu_standalone_resale",
+          "gnm_notices",
+          "mpfb_addon_scope",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART32/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 0,
+          "unique_resolved_asset_count": 0,
+          "resolved_stage_counts": {},
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.motion.human.jump": {
+        "status": "needs_review",
+        "source_groups": [
+          "cmu_ordinary_motion",
+          "gnm_v4",
+          "local_art",
+          "mpfb_core",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "cmu_distribution",
+          "cmu_standalone_resale",
+          "gnm_notices",
+          "mpfb_addon_scope",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART57/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 0,
+          "unique_resolved_asset_count": 0,
+          "resolved_stage_counts": {},
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.motion.human.low_pose": {
+        "status": "needs_review",
+        "source_groups": [
+          "cmu_ordinary_motion",
+          "gnm_v4",
+          "local_art",
+          "mpfb_core",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "cmu_distribution",
+          "cmu_standalone_resale",
+          "gnm_notices",
+          "mpfb_addon_scope",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART58/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 0,
+          "unique_resolved_asset_count": 0,
+          "resolved_stage_counts": {},
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.motion.human.turn": {
+        "status": "needs_review",
+        "source_groups": [
+          "cmu_ordinary_motion",
+          "gnm_v4",
+          "local_art",
+          "mpfb_core",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "cmu_distribution",
+          "cmu_standalone_resale",
+          "gnm_notices",
+          "mpfb_addon_scope",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART62/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 0,
+          "unique_resolved_asset_count": 0,
+          "resolved_stage_counts": {},
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.environment.urban_clinic_harbor_combined": {
+        "status": "needs_review",
+        "source_groups": [
+          "local_art",
+          "polyhaven_maps",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "polyhaven_derivatives",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART59/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 67,
+          "unique_resolved_asset_count": 65,
+          "resolved_stage_counts": {
+            "TFART05": 8,
+            "TFART06": 18,
+            "TFART11": 1,
+            "TFART12": 3,
+            "TFART23": 12,
+            "TFART24": 3,
+            "TFART31": 2,
+            "TFART36": 2,
+            "TFART52": 5,
+            "TFART53": 5,
+            "TFART59": 6
+          },
+          "retained_polyhaven_source_paths": [
+            "Game/Assets/TaskForce/Art/TFART06/Textures/Bark_Albedo.jpg",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/Bark_Normal.jpg",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/FineAsphalt_Albedo.jpg",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/FineAsphalt_Normal.jpg",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/Ground_Normal.jpg",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/PaintedSteel_Albedo.jpg",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/PaintedSteel_Normal.jpg",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/Pavement_Normal.jpg",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/Roof_Normal.jpg",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/Soil_Albedo.jpg",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/Soil_Normal.jpg"
+          ],
+          "local_polyhaven_stage_derivative_paths": [
+            "Game/Assets/TaskForce/Art/TFART06/Textures/FineAsphalt_MetalSmooth.png",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/Ground_MetalSmooth.png",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/LeafCard_Albedo.png",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/PaintedSteel_MetalSmooth.png",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/Pavement_MetalSmooth.png",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/Roof_MetalSmooth.png",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/Soil_MetalSmooth.png"
+          ],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.environment.woodland_edge": {
+        "status": "needs_review",
+        "source_groups": [
+          "local_art",
+          "polyhaven_maps",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "polyhaven_derivatives",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART46/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 11,
+          "unique_resolved_asset_count": 15,
+          "resolved_stage_counts": {
+            "TFART06": 8,
+            "TFART12": 1,
+            "TFART23": 3,
+            "TFART36": 2,
+            "TFART46": 1
+          },
+          "retained_polyhaven_source_paths": [
+            "Game/Assets/TaskForce/Art/TFART06/Textures/Bark_Albedo.jpg",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/Bark_Normal.jpg",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/Ground_Albedo.jpg",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/Ground_Normal.jpg",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/Roof_Normal.jpg"
+          ],
+          "local_polyhaven_stage_derivative_paths": [
+            "Game/Assets/TaskForce/Art/TFART06/Textures/Ground_MetalSmooth.png",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/LeafCard_Albedo.png",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/Roof_MetalSmooth.png"
+          ],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.environment.civilian_warehouse": {
+        "status": "needs_review",
+        "source_groups": [
+          "local_art",
+          "polyhaven_maps",
+          "unity_builtin_preview",
+          "windows_raster_font"
+        ],
+        "review_gates": [
+          "font_packaging",
+          "polyhaven_derivatives",
+          "release_inventory",
+          "scene_dependency_scope",
+          "warehouse_raster_sign"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART63/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 15,
+          "unique_resolved_asset_count": 23,
+          "resolved_stage_counts": {
+            "TFART05": 2,
+            "TFART06": 5,
+            "TFART11": 1,
+            "TFART12": 1,
+            "TFART52": 4,
+            "TFART53": 3,
+            "TFART59": 6,
+            "TFART63": 1
+          },
+          "retained_polyhaven_source_paths": [
+            "Game/Assets/TaskForce/Art/TFART06/Textures/Ground_Normal.jpg",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/PaintedSteel_Albedo.jpg",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/PaintedSteel_Normal.jpg"
+          ],
+          "local_polyhaven_stage_derivative_paths": [
+            "Game/Assets/TaskForce/Art/TFART06/Textures/Ground_MetalSmooth.png",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/PaintedSteel_MetalSmooth.png"
+          ],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.environment.clinic": {
+        "status": "needs_review",
+        "source_groups": [
+          "local_art",
+          "polyhaven_maps",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "polyhaven_derivatives",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART52/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 3,
+          "unique_resolved_asset_count": 5,
+          "resolved_stage_counts": {
+            "TFART52": 5
+          },
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.environment.civilian_harbor": {
+        "status": "needs_review",
+        "source_groups": [
+          "local_art",
+          "polyhaven_maps",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "polyhaven_derivatives",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART31/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 1,
+          "unique_resolved_asset_count": 2,
+          "resolved_stage_counts": {
+            "TFART31": 2
+          },
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.environment.civilian_props": {
+        "status": "needs_review",
+        "source_groups": [
+          "local_art",
+          "polyhaven_maps",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "polyhaven_derivatives",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART53/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 0,
+          "unique_resolved_asset_count": 0,
+          "resolved_stage_counts": {},
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.environment.road_paving": {
+        "status": "needs_review",
+        "source_groups": [
+          "local_art",
+          "polyhaven_maps",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "polyhaven_derivatives",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART59/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 4,
+          "unique_resolved_asset_count": 6,
+          "resolved_stage_counts": {
+            "TFART59": 6
+          },
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.environment.district_overview": {
+        "status": "needs_review",
+        "source_groups": [
+          "local_art",
+          "polyhaven_maps",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "polyhaven_derivatives",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART38/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 0,
+          "unique_resolved_asset_count": 0,
+          "resolved_stage_counts": {},
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.environment.water_surface": {
+        "status": "needs_review",
+        "source_groups": [
+          "local_art",
+          "polyhaven_maps",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "polyhaven_derivatives",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART47/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 0,
+          "unique_resolved_asset_count": 0,
+          "resolved_stage_counts": {},
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.creature.ultra.runner": {
+        "status": "needs_review",
+        "source_groups": [
+          "gnm_v4",
+          "local_art",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "gnm_notices",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART48/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 1,
+          "unique_resolved_asset_count": 1,
+          "resolved_stage_counts": {
+            "TFART48": 1
+          },
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.creature.ultra.hound": {
+        "status": "needs_review",
+        "source_groups": [
+          "local_art",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART49/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 1,
+          "unique_resolved_asset_count": 1,
+          "resolved_stage_counts": {
+            "TFART49": 1
+          },
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.ui.icon_atlas": {
+        "status": "needs_review",
+        "source_groups": [
+          "local_art",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "font_packaging",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART43/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 0,
+          "unique_resolved_asset_count": 0,
+          "resolved_stage_counts": {},
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.ui.portrait_atlas": {
+        "status": "needs_review",
+        "source_groups": [
+          "gnm_v4",
+          "local_art",
+          "mpfb_core",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "font_packaging",
+          "gnm_notices",
+          "mpfb_addon_scope",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART44/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 0,
+          "unique_resolved_asset_count": 0,
+          "resolved_stage_counts": {},
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.vfx.feedback_motifs": {
+        "status": "needs_review",
+        "source_groups": [
+          "local_art",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART45/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 1,
+          "unique_resolved_asset_count": 0,
+          "resolved_stage_counts": {},
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.vfx.weather_preview": {
+        "status": "needs_review",
+        "source_groups": [
+          "local_art",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART42/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 1,
+          "unique_resolved_asset_count": 0,
+          "resolved_stage_counts": {},
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.environment.foliage_ambient_motion": {
+        "status": "needs_review",
+        "source_groups": [
+          "local_art",
+          "polyhaven_maps",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "polyhaven_derivatives",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART65/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 0,
+          "unique_resolved_asset_count": 0,
+          "resolved_stage_counts": {},
+          "retained_polyhaven_source_paths": [],
+          "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      }
+    }
   }
 }

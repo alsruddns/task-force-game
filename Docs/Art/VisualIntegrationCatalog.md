@@ -5,6 +5,8 @@
 - 승인·출시: 모두 본편 미통합 후보이며 연동 승인 대기 상태이다. 출처/라이선스 문서 및 확인 상태는 JSON에 있다. 출시 전 재배포 조건과 의존성 검토가 필요하다. 기존 `ArtVisualCatalog` 및 장식 슬롯 레지스트리는 그대로 유지한다.
 - 검증: Unity 6000.3.31f1 읽기 전용 검사에서 15개 리그 및 3개 환경 집합 확인(PASS). 기존 ART63 실제 회귀 결과 64 PASS / 0 FAIL / 1 SKIP 중 관련 28개 테스트가 연결된다. ART64 자체 검증은 등록 ID, 파일과 meta GUID, 바인딩, 테스트 증빙, 승인 상태를 확인한다. ART64는 새 전체 게임 회귀를 주장하지 않는다. ART65의 선택적 잎 움직임은 별도 실제 art 회귀 65 PASS / 0 FAIL / 1 SKIP 및 렌더 증빙을 추가 기록했으며, 본편은 OFF 권장이다.
 
+ART66 출처 감사(2026-12-29 KST): 기존 37개 후보에 `license_audit`를 연결했다. MPFB2/CMU/GNM/Poly Haven 및 실제 폰트 사용·현지 증빙, 28개 source map 해시 합치, 미확인 사항 및 배포 전 조치가 포함된다. 모두 needs_review로 유지하고 독립 CMU 데이터 판매 및 권리 미확인 폰트 배포는 BLOCKED. 상세 조건은 [`Docs/ASSET_LICENSES.md`](../ASSET_LICENSES.md) 참조.
+
 재검증(이 그래픽 작업트리 루트):
 
 ```powershell

@@ -120,6 +120,10 @@ def main():
             require(all(current.get(t['name'])=='Passed' for group in sup['test_refs'] for t in test_index[group]),'Supplemental regression test not passed')
             results.update(current)
         require(all(results.get(n)=='Passed' for n in test_names),'Referenced test not passed in local XML')
+    import sys
+    sys.dont_write_bytecode=True
+    from license_audit import validate
+    validate(c,tracked_file)
     print(f'ART64_CATALOG_VALIDATION_PASS entries={len(entries)} stable_ids={len(ids)} refs={len(assets)} unique_guid_paths={len(guid_paths)} evidence_test_cases={len(test_names)} local_evidence={args.local_evidence}')
 
 if __name__=='__main__':main()
