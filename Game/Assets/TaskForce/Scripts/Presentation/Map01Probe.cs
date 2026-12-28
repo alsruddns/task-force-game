@@ -41,13 +41,17 @@ namespace TaskForce.Rts
             actor.ReceiveFixedAreaDamage(40);
             actor.ReceiveAttack(new AttackProfile(1, 1), 1, 0, 0, 1, 0, true, injuryDraw: .68);
             bool injured = actor.HasInjury(Injury.LegFracture) && !actor.CanSprintOrJump;
+            yield return new WaitForSeconds(.15f);
+            double before = actor.InjuryRemaining(Injury.LegFracture);
+            actor.ReceiveAttack(new AttackProfile(1, 1), 1, 0, 0, 1, 0, true, injuryDraw: .68);
+            bool refreshed = actor.InjuryRemaining(Injury.LegFracture) > before;
             float injuredSpeed = unit.Navigation.Agent.speed;
             var item = new TreatmentDefinition { id = command.TreatmentId, healthRestored = 150 };
             bool started = injured && unit.Inventory.TryStore(item) && command.UseTreatment() == SupplyActionResult.Treating;
             yield return new WaitForSeconds(1.1f);
-            bool ok = started && !actor.HasInjury(Injury.LegFracture) && unit.Inventory.Count(item.id) == 0 &&
+            bool ok = started && refreshed && !actor.HasInjury(Injury.LegFracture) && unit.Inventory.Count(item.id) == 0 &&
                 Mathf.Approximately(injuredSpeed, 27) && Mathf.Approximately(unit.Navigation.Agent.speed, 30);
-            Debug.Log($"TFCORE02B: injured speed={injuredSpeed}; treated speed={unit.Navigation.Agent.speed}; pass={ok}.");
+            Debug.Log($"TFCORE02B: same injury refreshed={refreshed}; injured speed={injuredSpeed}; treated speed={unit.Navigation.Agent.speed}; pass={ok}.");
             Application.Quit(ok ? 0 : 2);
         }
 

@@ -14,13 +14,15 @@ namespace TaskForce.Rts
 
         internal bool Apply(Injury injury, double now)
         {
-            if (Has(injury) || (injury == Injury.Infection && Has(Injury.AdvancedInfection)) ||
+            bool alreadyActive = Has(injury);
+            if ((alreadyActive && injury == Injury.Critical) ||
+                (injury == Injury.Infection && Has(Injury.AdvancedInfection)) ||
                 (injury == Injury.Bleeding && Has(Injury.AdvancedBleeding))) return false;
             if (injury == Injury.AdvancedInfection) Remove(Injury.Infection);
             if (injury == Injury.AdvancedBleeding) Remove(Injury.Bleeding);
             int index = (int)injury;
             expires[index] = now + InjuryRules.Seconds(injury);
-            nextTick[index] = now + 1;
+            if (!alreadyActive) nextTick[index] = now + 1;
             active |= 1 << index;
             return true;
         }

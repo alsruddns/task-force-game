@@ -225,9 +225,17 @@ Windows x64 `Game/Builds/TFCORE02A/TaskForce.exe` 실행 후 **Use default squad
 
 AGENTS v19 및 GDD v0.56 §§6.1, 6.2, 9.6 기반. Map01은 02A 피해 결과의 HP 감소와 생존을 확인한 뒤 몬스터 등급별 10/15/20/30%로 부상을 추첨한다. 방어 AP 단계마다 2.5%p 감소하며 개별 몬스터 정의가 확률과 9종 가중치를 재정의할 수 있다. 쉴드만 맞거나 빗나가거나 즉사한 경우는 추첨하지 않는다. HP 직접 지속 피해도 새 부상을 발생시키지 않는다. 기존 훈련장 감염·치료 동작은 유지했다.
 
-- `InjuryRules.cs`, `InjuryState.cs`에 9종의 가중치·시간·치료 정책을 구현했다. 동일 상태 재발은 09:45 승인 지시대로 중첩·시간 갱신 없이 처리한다. 이는 기존 GDD v0.56 §6.2의 동일 상태 갱신 문구와 차이가 있다. 각 계열 상급은 하급을 대체하고 별개 상태는 공존한다.
+- `InjuryRules.cs`, `InjuryState.cs`에 9종의 가중치·시간·치료 정책을 구현했다. GDD §6.2에 따라 동일 상태 재발 시 효과는 중첩되지 않고 지속시간만 갱신한다. 지속 피해의 기존 틱 주기는 유지한다. 중상 사망 타이머와 상급 상태에 하급이 재발했을 때의 상급 타이머는 갱신하지 않는다. 각 계열 상급은 하급을 대체하고 별개 상태는 공존한다.
 - 감염과 출혈은 초당 HP 1 직접 피해, 상급 감염은 HP 자연재생을 중단한다. 팔 골절은 공격 간격·명중·사거리, 다리 골절은 이동속도·달리기, 뇌진탕은 개별 시야·명중, 경상은 달리기 스태미나 소모에 연결했다. 팔 골절 사거리 100m 감소는 현재 프로토타입의 25/30 사거리 기준에서 10단위로 환산했다. 뇌진탕은 Map01의 실제 시야 거리 50으로 고정한다. 중상은 경로와 공격 명령을 끊고 이동·공격·치료제 사용을 막는다. 기존 감염·출혈은 계속 진행하며, 180초 만료 또는 HP 0에서 사망한다.
 - 치료제는 HP 150과 치료 가능한 비감염 부상 전체를 회복하고 중상은 유지한다. 감염치료제는 감염 계열만 해제한다. Map01에서 두 약품 모두 시뮬레이션 시간 1초 후 성공할 때만 소비된다. 이동, 정지 명령, Esc, 중상 또는 사망으로 도중 취소하면 약품이 남는다. 의무병 치료의 비감염 부상 및 중상 해제와 감염 치료 분리, 점프·스킬 사용 가능 여부는 도메인 정책으로 제공한다. 실제 의무병 스킬 시전, 점프, 시체·소생·회수 및 정식 소모품 배치는 후속 작업이다.
 - 선택 대원의 HUD에 상태명과 남은 시간을 표시하고 중상은 대원 위에도 타이머를 표시한다. Edit Mode `InjuryRulesTests|GrowthInvestmentTests|CombatDamageTests` 25/25. Play Mode `Map01InjuryTests|Map01CombatDamageTests|Map01GrowthTests|InfectionFlowTests|SupplyFlowTests` 7/7. XML은 `Game/TestResults/CORE02B-Edit.xml`, `CORE02B-Play.xml`에 있다.
 
 Windows x64 전용 빌드는 `Game/Builds/TFCORE02B/TaskForce.exe`다. 일반 실행에서 **Use default squad**가 진입점이며, 자동 검사는 `-tfCore02B -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -logFile CORE02B-Windows.log`를 이용한다. 출격 후 골절·1초 치료·약품 차감으로 이동속도 27→30m/s를 확인했고 종료 코드는 0이다. Windows 세션 잠금으로 실제 마우스·키보드 조작, 상태 타이머의 화면 배치와 한글 글립은 미검증이다.
+
+### TF-CORE-02B 동일 상태 재발 정정
+
+초기 TF-CORE-02B 보고와 구현은 동일 상태의 시간 갱신을 막았다. GDD §6.2에 맞춰 중상 이외의 동일 상태는 재발 시 지속시간을 전체 길이로 갱신한다. 스탯 수정과 지속 피해는 중첩하지 않으며 이미 진행 중인 피해 틱 주기를 유지한다. 중상의 180초 사망 기한과 상급 감염·출혈에 하급이 재발했을 때의 상급 기한은 그대로 유지한다. 이 정정은 Map01 부상 시스템에 적용했다.
+
+선별 재검증에서 Edit Mode `InjuryRulesTests` 26/26, Play Mode `Map01InjuryTests|Map01CombatDamageTests` 3/3 통과. `Game/TestResults/CORE02B-Refresh-Edit.xml`, `CORE02B-Refresh-Play.xml`에 결과를 남겼다. Windows x64 `Game/Builds/TFCORE02B/TaskForce.exe`의 `-tfCore02B` 실행 검사는 골절 재발로 지속시간이 갱신되고 이동속도 감소가 중첩되지 않으며, 치료 후 30m/s로 복구하는 것을 확인했다. 종료 코드 0. Windows 세션 잠금으로 수동 화면 검수는 진행하지 못했다.
+
+같은 변경 묶음에서 공식 GDD v0.57 §6.4.1과 AGENTS v20을 동기화했다. 스킬 발동 유형과 가상 투사체 이동속도는 문서에 반영했다.
