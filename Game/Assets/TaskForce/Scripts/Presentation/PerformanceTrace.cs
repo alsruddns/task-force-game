@@ -27,6 +27,7 @@ namespace TaskForce.Rts
             public int gcAllocationSamples, gen0Collections, gen1Collections, gen2Collections;
             public int activeSquad, activeNpc, pooledNpc, wavePlanned, waveCreated, roamingPlanned, roamingCreated;
             public int requestedLoad, instantiatedLoad, rendererObjects, agentsOnNavMesh, pathsAccepted;
+            public int activeVisualObjects, verifiedRenderedObjects = -1, gpuTimingSamples;
         }
 
         private readonly List<double> frames = new(8192);

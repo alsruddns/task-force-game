@@ -136,3 +136,34 @@ Windows x64 Unity 6000.3.31f1 일반 빌드를 같은 PC에서 두 번 실행했
 ```
 
 그래픽 작업 담당이 대기한 뒤 같은 빌드로 한 번 더 순차 실행해 표의 수치를 그대로 재현했다. 로컬 원본은 `Game/Logs/TFCORE16B/{before-idle,after-idle}/roster-allocations.json`이다. 두 플레이어 종료 코드 0.
+
+
+## 8. TF-CORE-16C 숨김 RenderTexture 렌더 진단
+
+Unity 6000.3.31f1, Windows, Radeon RX 570과 Direct3D 11에서 FHD(1920×1080)와 QHD(2560×1440)를 별도 숨김 Editor 배치 프로세스로 순차 실행했다. 그래픽 작업은 대기 상태였다. 빈 임시 씬에 16A와 같은 단계 수의 기본 캡슐을 추가했다. 직교 카메라 1개, 공용 URP Unlit 재질, ARGB32와 깊이 24비트, MSAA 1, 그림자·충돌·NavMesh·게임 로직 없음. 카메라는 꺼 둔 채 지정된 RenderTexture로만 URP 렌더 요청을 보냈다.
+
+활성 오브젝트와 활성 렌더러를 셌다. 단계마다 예열 직후 렌더 타깃을 한 번 읽어 검정 배경과 캡슐별 흰색 중심 픽셀을 확인했다. 아래 CPU 시간은 예열 요청 12회에 이어 80회의 각 URP 렌더 요청 호출에 걸린 CPU 벽시계 시간이다. 이미지 읽기와 오브젝트 생성은 80개 표본에서 제외했다.
+
+| 활성 / 픽셀 확인 | FHD 평균 / p95 / p99 (ms) | QHD 평균 / p95 / p99 (ms) |
+|---:|---:|---:|
+| 300 / 300 | 0.906 / 1.145 / 1.432 | 0.910 / 1.250 / 1.931 |
+| 500 / 500 | 1.054 / 1.321 / 1.614 | 1.242 / 1.900 / 3.032 |
+| 1,000 / 1,000 | 1.593 / 1.887 / 2.449 | 1.769 / 2.287 / 3.820 |
+| 2,500 / 2,500 | 3.644 / 6.630 / 15.829 | 4.134 / 6.424 / 23.998 |
+
+두 해상도에서 픽셀 검증을 통과했다. Unity FrameTimingManager가 유효 GPU 시간 표본을 반환하지 않아 GPU 프레임 시간과 FPS는 N/A다. 프로젝트의 Frame Timing Stats 설정은 그대로 유지했다. 해상도 간 p95 차이는 단일 짧은 실행의 결과이며 해상도별 우열 판단에는 사용하지 않는다. 16A의 NavMesh 부하, 전체 게임 프레임, 50분 실경기와는 별도 계측이다.
+
+Null 장치 대조 실행에서도 같은 수의 활성 캡슐과 단계당 Editor 업데이트 80회를 확인했다. 픽셀 확인은 N/A(JSON `verifiedRenderedObjects=-1`), GPU 시간과 FPS도 N/A다. Null의 CPU 값은 렌더 요청 시간이 아닌 Editor 업데이트 간격으로 구분해 기록한다.
+
+### 재현
+
+`Game` 프로젝트에서 숨김·BelowNormal로 Unity Editor를 실행한다. `-quit`은 생략한다. 진단이 마지막 단계 또는 오류에서 종료한다. QHD는 해상도 인수를 `2560x1440`으로 바꾸고 새 실행 이름을 사용한다. Null 대조는 `-force-d3d11` 대신 `-nographics`를 사용한다.
+
+```text
+-batchmode -force-d3d11 -noaudio -job-worker-count 2 -projectPath <Game의 절대 경로>
+-executeMethod TaskForce.Rts.Editor.OffscreenCrowdValidation.Run
+-tfOffscreenResolution 1920x1080 -tfPerformanceBuild <빌드 ID>
+-tfPerformanceOutput <절대 로그 경로> -tfPerformanceRun <새 실행 이름> -logFile <절대 로그 파일 경로>
+```
+
+실행 폴더의 `stop.request`, Unity 할당 메모리 4 GiB 초과, 단계 12초와 실행 75초를 중단 조건으로 검사한다. Unity가 멈추는 경우 실행 도구가 자체 배치 프로세스만 중단하도록 외부 시간 제한을 함께 사용한다. 로컬 원본은 `Game/Logs/TFCORE16C/{fhd-d3d11,qhd-d3d11,fhd-null}/crowd-*/{summary.json,trace.csv}`. 세 프로세스 모두 종료 코드 0.

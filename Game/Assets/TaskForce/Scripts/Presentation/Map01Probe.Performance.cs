@@ -96,13 +96,13 @@ namespace TaskForce.Rts
             finally { encounter.Roaming.Stop(); }
         }
 
-        private static string PerformanceArg(string[] args, string name)
+        internal static string PerformanceArg(string[] args, string name)
         {
             int index = Array.IndexOf(args, name);
             return index >= 0 && index + 1 < args.Length ? args[index + 1] : null;
         }
 
-        private static bool TryPerformanceDirectory(string[] args, out string directory, out string build)
+        internal static bool TryPerformanceDirectory(string[] args, out string directory, out string build)
         {
             directory = null;
             build = PerformanceArg(args, "-tfPerformanceBuild");

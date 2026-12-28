@@ -14,7 +14,7 @@ namespace TaskForce.Rts
     {
         private static bool CrowdPerformanceRequested =>
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfPerformanceCrowd") >= 0;
-        private static readonly int[] LoadStages = { 300, 500, 1000, 2500 };
+        internal static readonly int[] LoadStages = { 300, 500, 1000, 2500 };
         private const long AllocationCeiling = 12L * 1024 * 1024 * 1024;
 
         private IEnumerator RunCrowdPerformance()

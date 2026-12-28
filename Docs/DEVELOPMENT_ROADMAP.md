@@ -1009,3 +1009,11 @@ Map01의 기존 방향 조명 `Sun`을 환경 조명 밝기에 연결했다. 설
 
 - Play Mode `Map01RosterTextTests|Map01DisplayOptionsTests` 2/2. 실제 편성 진입, 숨김 중 그룹 인원 갱신, 다시 표시한 대원 이름·대장 표식·탈출 상태, 한영 변경과 표시 옵션·월드 입력 차단을 확인했다. 로컬 결과 `Game/Logs/TFCORE16B-PlayMode.xml`.
 - Windows 숨김·BelowNormal 비교 두 번 모두 종료 코드 0. 수동 창 조작, GPU/FPS, 실제 50분 재실행, 2,500개 재측정은 이번 범위에서 미검증.
+
+
+## TF-CORE-16C 비전투 캡슐 오프스크린 렌더 계측
+
+16A의 300/500/1,000/2,500 단계와 성능 기록 형식을 재사용해, 빈 임시 씬의 캡슐을 URP 카메라와 RenderTexture로 그리는 개발용 Editor 배치 진단을 추가했다. Windows Radeon RX 570/D3D11에서 FHD·QHD별 모든 활성 캡슐의 중심 픽셀을 확인했다. 2,500개 CPU 렌더 요청 p95는 FHD 6.630ms, QHD 6.424ms다. 두 해상도에서 GPU 시간 표본이 없어 GPU/FPS는 N/A다. Null 대조에서 렌더 결과 미측정 표시도 확인했다. 게임 전체 프레임 시간과 50분 수동 플레이는 이번 범위 밖이다.
+
+- Edit Mode `OffscreenCrowdValidationTests|PerformanceTraceTests` 8/8. Windows 숨김·BelowNormal Editor 배치 실제 진단 FHD/QHD/Null 3회 모두 종료 코드 0. 별도 플레이어 빌드 없이 Editor 전용 진입점을 검증했다.
+- [PERFORMANCE.md](PERFORMANCE.md)의 전체 표, 장비와 계측 한계, 재현 인수 및 원본 경로 참조.
