@@ -559,7 +559,7 @@ namespace TaskForce.Rts
             ["WeatherActive"] = ("{0} · {1:00}:{2:00} left", "{0} · 남은 시간 {1:00}:{2:00}"),
             ["WeatherRank"] = ("{0} Lv {1}", "{0} LV{1}"),
             ["WeatherLocation"] = ("{0} · {1}", "{0} · {1}"),
-            ["WeatherRegionalWarning"] = ("{0} · {1} · {2}s", "{0} · {1} · {2}초 후"),
+            ["WeatherRegionalWarning"] = ("{0} · {1}s", "{0} · {1}초 후"),
             ["SkillRadioSupply"] = ("Supply Drop", "보급지원"),
             ["SupplyDropIncoming"] = ("Supply drop in {0:0}s", "보급 도착까지 {0:0}초"),
             ["WeatherSupplyGust"] = ("Gust offsets supply drops", "돌풍이 보급 착지점에 영향을 줍니다"),

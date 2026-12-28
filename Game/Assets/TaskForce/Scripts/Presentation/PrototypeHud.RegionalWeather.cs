@@ -96,7 +96,7 @@ namespace TaskForce.Rts
             {
                 shownRegionalWarning = stamp;
                 regionalAlert.text = UiText.Get("WeatherRegionalWarning",
-                    UiText.Get("Weather" + warning.Kind), WeatherRegionName(warning.RegionId, UiText.IsKorean), stamp.Item5);
+                    WeatherDisplayName(warning, stamp.Item1), stamp.Item5);
             }
 
             for (int i = 0; i < mapHazards.Length; i++)
