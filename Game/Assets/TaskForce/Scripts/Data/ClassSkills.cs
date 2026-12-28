@@ -3,24 +3,18 @@ namespace TaskForce.Rts
     internal static partial class ClassSkills
     {
         internal const string Rifleman = "rifleman", Medic = "medic", Scout = "scout", Radio = "radio-operator";
-        private static readonly float[] AccuracyBonus = { 0, .02f, .04f, .06f, .08f };
-        private static readonly float[] RifleCritical = { 0, .05f, .10f, .15f, .20f };
-        private static readonly float[] ScoutCritical = { 0, .03f, .06f, .09f, .12f };
-        private static readonly float[] RifleCriticalDamage = { 0, .5f, 1, 1.5f, 2 };
         private static readonly float[] RadarRadii = { 0, 250, 300, 350, 400 };
 
         internal const double RadarEnergyPerSecond = 1;
         internal const double MedicRecovery = .5;
         internal const float MedicContactRange = 1;
 
-        internal static (float Accuracy, float Critical, float CriticalDamage) Marksmanship(string role, int rank) =>
-            role switch
-            {
-                Rifleman => (AccuracyBonus[rank], RifleCritical[rank], RifleCriticalDamage[rank]),
-                Sniper => (.03f * rank, RifleCritical[rank], rank),
-                Scout or Radio => (AccuracyBonus[rank], ScoutCritical[rank], 0),
-                _ => default
-            };
+        internal static (double Accuracy, double Critical, double CriticalDamage) Marksmanship(string role, int rank)
+        {
+            var skill = Resolve(role, GrowthSkill.Q);
+            return skill?.IsMarksmanship == true && skill.TryGetRank(rank, out var data)
+                ? (data.AccuracyBonus, data.CriticalChanceBonus, data.CriticalDamageBonus) : default;
+        }
 
         internal static float RadarRadius(int rank) => RadarRadii[rank];
 
@@ -42,14 +36,6 @@ namespace TaskForce.Rts
             new(30, 45, range: MedicContactRange, duration: 7, movementBonus: .15f, intervalReduction: .1f),
             new(30, 45, range: MedicContactRange, duration: 7, movementBonus: .2f, intervalReduction: .15f)
         };
-
-        private static readonly SkillDefinition RifleTraining = new("rifle-marksmanship", GrowthSkill.Q, 1,
-            SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(0, 0) }, null,
-            passive: true, labelKey: "SkillMarksmanship");
-
-        private static readonly SkillDefinition ScoutTraining = new("scout-marksmanship", GrowthSkill.Q, 1,
-            SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(0, 0) }, null,
-            passive: true, labelKey: "SkillMarksmanship");
 
         private static readonly SkillDefinition RifleStimulant = Stimulant("rifle-stimulant", "SkillStimulant", SkillTargetKind.Self);
         private static readonly SkillDefinition MedicStimulant = Stimulant("medic-stimulant", "SkillMedicStimulant", SkillTargetKind.Support);
@@ -91,9 +77,9 @@ namespace TaskForce.Rts
         internal static System.Collections.Generic.IEnumerable<SkillDefinition> BuiltInDefinitions =>
             new[]
             {
-                RifleTraining, RifleStimulant, FirstAid, InfectionTreatment, MedicStimulant, Resurrection,
-                ScoutTraining, ReconRadar, ItemRadar, ReconLeap, RadioTraining, RadioNetwork,
-                SuppressingFire, AmmoManagement, Firepower, SniperMarksmanship, RiotTraining, EngineerBarricade,
+                RifleStimulant, FirstAid, InfectionTreatment, MedicStimulant, Resurrection,
+                ReconRadar, ItemRadar, ReconLeap, RadioNetwork,
+                SuppressingFire, AmmoManagement, Firepower, RiotTraining, EngineerBarricade,
                 GroupFirstAid, TrainingFlare, TrainingBinoculars, ReconStealth, InstallationRepair
             };
 

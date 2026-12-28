@@ -14,8 +14,8 @@ namespace TaskForce.Rts.Tests
 
         [TestCase("rifleman", "rifle-marksmanship,-,rifle-stimulant,-", "self-aid,training-flare,-,-")]
         [TestCase("medic", "medic-first-aid,medic-infection-aid,medic-stimulant,medic-resurrection", "self-aid,group-first-aid,-,-")]
-        [TestCase("scout", "scout-marksmanship,recon-radar,scout-item-radar,recon-leap", "self-aid,recon-stealth,training-binoculars,-")]
-        [TestCase("radio-operator", "radio-marksmanship,radio-network,-,-", "self-aid,training-flare,-,-")]
+        [TestCase("scout", "rifle-marksmanship,recon-radar,scout-item-radar,recon-leap", "self-aid,recon-stealth,training-binoculars,-")]
+        [TestCase("radio-operator", "rifle-marksmanship,radio-network,-,-", "self-aid,training-flare,-,-")]
         [TestCase("machine-gunner", "machine-suppression,machine-ammo-management,machine-firepower,-", "self-aid,-,-,-")]
         [TestCase("javelin", "-,-,-,-", "self-aid,training-binoculars,-,-")]
         [TestCase("engineer", "engineer-barricade,-,-,-", "self-aid,engineer-repair,-,-")]
@@ -74,6 +74,25 @@ namespace TaskForce.Rts.Tests
             Assert.Throws<InvalidOperationException>(() =>
                 new SkillRegistry(new[] { definition }, Array.Empty<SkillDefinition>(),
                     CreateRoles((0, Binding(definition.Id, GrowthSkill.R)))));
+        }
+
+        [Test]
+        public void RejectsInvalidMarksmanshipRanksAndLegacyIdCollisions()
+        {
+            var definition = ClassSkills.Resolve(ClassSkills.Rifleman, GrowthSkill.Q);
+            var shadow = new RoleSkillLoadoutsAsset.Alias { legacyId = definition.Id, definitionId = definition.Id };
+            var missing = new RoleSkillLoadoutsAsset.Alias { legacyId = "old-q", definitionId = "missing-q" };
+            foreach (var alias in new[] { shadow, missing })
+                Assert.Throws<InvalidOperationException>(() => new SkillRegistry(new[] { definition },
+                    Array.Empty<SkillDefinition>(), CreateRoles(), new[] { alias }));
+            var legacy = new RoleSkillLoadoutsAsset.Alias { legacyId = "old-q", definitionId = definition.Id };
+            Assert.Throws<InvalidOperationException>(() => new SkillRegistry(new[] { definition },
+                Array.Empty<SkillDefinition>(), CreateRoles(), new[] { legacy, legacy }));
+            foreach (var invalid in new[] { new SkillRankData(0, 0, accuracyBonus: 1.01),
+                         new SkillRankData(0, 0, criticalDamageBonus: double.NaN) })
+                Assert.Throws<ArgumentException>(() => new SkillDefinition("invalid-q", GrowthSkill.Q, 1,
+                    SkillDelivery.Instant, SkillTargetKind.Self, Enumerable.Repeat(invalid, 4).ToArray(),
+                    null, passive: true, marksmanship: true));
         }
 
         private static RoleSkillLoadoutsAsset.Binding Binding(string id, GrowthSkill slot = GrowthSkill.Q, int rank = 1) =>

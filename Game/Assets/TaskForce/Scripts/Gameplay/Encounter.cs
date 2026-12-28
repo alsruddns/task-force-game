@@ -7,6 +7,8 @@ namespace TaskForce.Rts
     public sealed partial class Encounter : MonoBehaviour
     {
         public CombatSettings Config { get; private set; }
+        // The future world clock supplies this state. The current Map01 preview uses daylight.
+        internal bool PlayerCombatAtNight { get; set; }
         internal bool CoreMatch { get; private set; }
         internal VisionSettings VisionSettings { get; private set; }
         internal InfectionSettings InfectionSettings { get; private set; }

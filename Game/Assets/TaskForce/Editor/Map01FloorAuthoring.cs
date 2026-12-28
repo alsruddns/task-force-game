@@ -46,6 +46,8 @@ namespace TaskForce.Rts.Editor
 
         public static void BuildRoleTraitsWindows() => Map01SceneAuthoring.BuildPreview("Builds/TFCORE04M/TaskForce.exe", ScenePath);
 
+        public static void BuildCombatBalanceWindows() => Map01SceneAuthoring.BuildPreview("Builds/TFCORE04N/TaskForce.exe", ScenePath);
+
         [MenuItem("Task Force/Map01/Create layered preview")]
         public static void Create()
         {

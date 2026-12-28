@@ -56,12 +56,12 @@ namespace TaskForce.Rts.Tests
         [Test]
         public void DeferredAttributesUseGddValuesAtBaseAndCap()
         {
-            Assert.That(GrowthInvestment.AccuracyAt(0), Is.EqualTo(.85f).Within(.0001f));
-            Assert.That(GrowthInvestment.AccuracyAt(4), Is.EqualTo(.95f).Within(.0001f));
-            Assert.That(GrowthInvestment.CriticalChanceAt(0), Is.EqualTo(.10f).Within(.0001f));
-            Assert.That(GrowthInvestment.CriticalChanceAt(4), Is.EqualTo(.30f).Within(.0001f));
-            Assert.That(GrowthInvestment.CriticalDamageAt(0), Is.EqualTo(2f));
-            Assert.That(GrowthInvestment.CriticalDamageAt(4), Is.EqualTo(3f));
+            Assert.That(GrowthInvestment.AccuracyAt(0), Is.EqualTo(.90d).Within(.0001f));
+            Assert.That(GrowthInvestment.AccuracyAt(4), Is.EqualTo(1d).Within(.0001f));
+            Assert.That(GrowthInvestment.CriticalChanceAt(0), Is.EqualTo(.05d).Within(.0001f));
+            Assert.That(GrowthInvestment.CriticalChanceAt(4), Is.EqualTo(.25d).Within(.0001f));
+            Assert.That(GrowthInvestment.CriticalDamageAt(0), Is.EqualTo(1.5d));
+            Assert.That(GrowthInvestment.CriticalDamageAt(4), Is.EqualTo(2.5d));
             Assert.That(GrowthInvestment.CooldownReductionAt(4), Is.EqualTo(.20f).Within(.0001f));
         }
 

@@ -14,6 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   definitions:
   - {fileID: 11400000, guid: 7825a6fd0d134330b11268fc9b440635, type: 2}
+  - {fileID: 11400000, guid: 86fbc9f70ef44ab2800d6c136a51d079, type: 2}
+  - {fileID: 11400000, guid: 2c78eb86558d42eb813798009c86b20e, type: 2}
+  aliases:
+  - legacyId: scout-marksmanship
+    definitionId: rifle-marksmanship
+  - legacyId: radio-marksmanship
+    definitionId: rifle-marksmanship
   roles:
   - id: rifleman
     bindings:
@@ -73,7 +80,7 @@ MonoBehaviour:
     bindings:
     - auxiliary: 0
       slot: 0
-      definitionId: scout-marksmanship
+      definitionId: rifle-marksmanship
       investment: 0
       requiredRank: 1
     - auxiliary: 0
@@ -110,7 +117,7 @@ MonoBehaviour:
     bindings:
     - auxiliary: 0
       slot: 0
-      definitionId: radio-marksmanship
+      definitionId: rifle-marksmanship
       investment: 0
       requiredRank: 1
     - auxiliary: 0

@@ -15,14 +15,15 @@ namespace TaskForce.Rts
         internal const int DefensePerRank = 10;
         internal const int BaseDefense = 5;
         internal const float StatusReductionPerRank = .025f;
-        internal const float Accuracy = .85f, AccuracyPerRank = .025f;
-        internal const float CriticalChance = .10f, CriticalChancePerRank = .05f;
-        internal const float CriticalDamage = 2f, CriticalDamagePerRank = .25f;
+        internal const double Accuracy = .90, AccuracyPerRank = .025, NightAccuracyPenalty = .05;
+        internal const double CriticalChance = .05, CriticalChancePerRank = .05;
+        internal const double CriticalDamage = 1.5, CriticalDamagePerRank = .25;
         internal const float MasteryPerRank = .05f;
 
-        internal static float AccuracyAt(int rank) => Accuracy + rank * AccuracyPerRank;
-        internal static float CriticalChanceAt(int rank) => CriticalChance + rank * CriticalChancePerRank;
-        internal static float CriticalDamageAt(int rank) => CriticalDamage + rank * CriticalDamagePerRank;
+        internal static double AccuracyAt(int rank, bool atNight = false) =>
+            Accuracy + rank * AccuracyPerRank - (atNight ? NightAccuracyPenalty : 0);
+        internal static double CriticalChanceAt(int rank) => CriticalChance + rank * CriticalChancePerRank;
+        internal static double CriticalDamageAt(int rank) => CriticalDamage + rank * CriticalDamagePerRank;
         internal static float CooldownReductionAt(int rank) => rank * MasteryPerRank;
 
         private static readonly int[] UltimateLevels = { 6, 11, 16, 20 };

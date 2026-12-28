@@ -85,9 +85,9 @@ namespace TaskForce.Rts.Tests
             unit.AutoGrowth.Plan.SetChoice(true, 0, (int)GrowthSkill.Q + 1);
             unit.AutoGrowth.Plan.Enabled = true;
             unit.AutoGrowth.Apply();
-            Assert.That(actor.AttackProfile.Accuracy, Is.EqualTo(previous.Accuracy + .02).Within(.001));
+            Assert.That(actor.AttackProfile.Accuracy, Is.EqualTo(previous.Accuracy).Within(.001));
             Assert.That(actor.AttackProfile.CriticalChance, Is.EqualTo(previous.CriticalChance + .05).Within(.001));
-            Assert.That(actor.AttackProfile.CriticalMultiplier, Is.EqualTo(previous.CriticalMultiplier + .5).Within(.001));
+            Assert.That(actor.AttackProfile.CriticalMultiplier, Is.EqualTo(previous.CriticalMultiplier + 2).Within(.001));
 
             unit.Progression.AwardExperience(100);
             Assert.That(unit.Progression.InvestSkill(GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
@@ -128,8 +128,8 @@ namespace TaskForce.Rts.Tests
             var actor = unit.GetComponent<Combatant>();
             var previous = actor.AttackProfile;
             EarnSkills(unit, GrowthSkill.Q, GrowthSkill.E);
-            Assert.That(actor.AttackProfile.Accuracy, Is.EqualTo(previous.Accuracy + .02).Within(.001));
-            Assert.That(actor.AttackProfile.CriticalChance, Is.EqualTo(previous.CriticalChance + .03).Within(.001));
+            Assert.That(actor.AttackProfile.Accuracy, Is.EqualTo(previous.Accuracy).Within(.001));
+            Assert.That(actor.AttackProfile.CriticalChance, Is.EqualTo(previous.CriticalChance + .05).Within(.001));
 
             selection.SelectSingle(unit, false);
             yield return new WaitForSeconds(.15f);

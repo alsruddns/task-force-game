@@ -470,3 +470,15 @@ Windows x64 `Game/Builds/TFCORE04L/TaskForce.exe`에서 `-batchmode -nographics 
 기획실 GDD v0.64와 AGENTS v27을 문서에 동기화했다. 새 공통 명중률·야간 보정·치명 수치와 소총수·정찰병·통신병 공용 Q 및 스나이퍼 Q 밸런스의 구현·검증은 TF-CORE-04N 항목이다. 04M Windows 빌드와 검증은 기존 전투 밸런스를 사용했다.
 
 Edit Mode `RoleTraitTests|CommonTraitTests|InventorySlotTests|InventoryLogisticsTests|SkillRegistryTests|SkillTimingTests` 31/31. Play Mode `Map01RoleTraitTests|Map01TraitTests|Map01ClassSkillTests|Map01MagazineTests|Map01ReconTests|Map01InstallationTests|Map01CombatPassiveTests` 23/23. Windows x64 `Game/Builds/TFCORE04M/TaskForce.exe`에서 `-batchmode -nographics -tfCore04M -tfFarmSeed 3103 -logFile TFCORE04M-Windows.log` 자동 실행을 확인했다. 메모리의 Hell 시험 정산 결과로 두 전용 특성을 장착해 Map01에 출격했고, HUD와 시작 장전탄 150·예비 한도 20, 정찰병 아이템 레이더 2초당 MP1 소모를 확인했다. 종료 코드 0. Windows 세션이 잠겨 실제 키·마우스 조작 및 화면 수동 검수는 진행하지 못했다. 로그는 `Game/Logs/TFCORE04M-*`에 있다.
+
+## TF-CORE-04N 명중과 치명타 밸런스
+
+GDD v0.64 및 AGENTS v27 기준. Map01 대원의 기본 명중 90%, 치명타율 5%, 치명타 피해 150%를 전투 판정에 적용했다. 야간 명중은 5%p 차감하며 AP·기존 장비·부상·버프·오라 및 확률 상한 계산과 함께 적용한다. 몬스터의 개별 공격 정의는 유지한다. 현재 월드에 주야 시계가 없어 Map01은 주간으로 시작하며, 야간 판정은 경기 상태 입력 `PlayerCombatAtNight`에서 검증했다. 사격 모드와 날씨 보정은 런타임에 아직 연결되어 있지 않다.
+
+- 소총수·정찰병·통신병 Q는 같은 사격술 훈련 자산을 공유한다. 1~4단계 명중 +0/5/5/10%p, 치명타율 +5/10/15/20%p, 치명타 피해 합계 350/550/750/950%.
+- 스나이퍼 Q는 별도 저격훈련 자산을 사용한다. 1~4단계 명중 +5/10/15/20%p, 치명타율 +5/10/15/20%p, 치명타 피해 합계 450/750/1050/1350%. 각 합계는 기본값과 해당 Q만 적용한 값이다.
+- 기존 스나이퍼 ID는 그대로 사용한다. 정찰병 및 통신병의 기존 스킬 ID는 공용 사격술 ID의 별칭이다. 프리셋의 Q 슬롯과 대원별 투자 상태는 유지한다. Q 슬롯 포인터 또는 포커스에서 한·영 패시브 보너스를 표시하고 스킬 패널에 현재 전투 판정 수치를 표시한다.
+
+Edit Mode `GrowthInvestmentTests|ClassSkillDataTests|SupportSkillDataTests|SkillRegistryTests|SkillTimingTests|CombatDamageTests` 31/31 통과. Play Mode `Map01CombatBalanceTests|Map01CombatDamageTests|Map01ClassSkillTests|Map01CombatPassiveTests|Map01SupportSkillTests|Map01ReconTests|Map01LeaderAuraTests|Map01SharedSkillAssetTests|Map01AutoGrowthTests`에서 20개 중 18개가 첫 실행에 통과했다. 통신병의 기대값과 HUD 테스트의 표시 대기 및 확률 경계 픽스처를 수정한 뒤 `Map01SupportSkillTests` 3/3 및 `Map01CombatBalanceTests` 1/1을 선별 재실행해 20개 모두의 통과를 확인했다.
+
+Windows x64 `Game/Builds/TFCORE04N/TaskForce.exe`를 `-batchmode -nographics -tfCore04N -tfFarmSeed 3103 -logFile TFCORE04N-Windows.log`로 실행했다. 편성 화면에서 소총수와 정찰병으로 Map01 출격, 주간 90%/5%/150%, 야간 명중 85%, 소총수 Q 4단계 후 야간 95%/25%/950%, 다른 대원의 독립 상태와 HUD 수치를 확인했다. 종료 코드 0. 로그·테스트 기록은 `Game/Logs/TFCORE04N-*`에 있다. 수동 재현은 새 빌드에서 소총수와 정찰병을 편성하고, 출격 후 선택 대원의 Q 슬롯에 포인터를 올려 툴팁과 전투 수치를 확인한다. Windows 잠금 상태로 실제 키보드·마우스 조작 및 한글 글리프·화면 배치는 수동 확인하지 못했다.

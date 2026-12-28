@@ -47,19 +47,24 @@ namespace TaskForce.Rts
         private float FixedAreaReduction => roleStats.HasValue
             ? EquippedArmor?.Armor.FixedAreaReduction ?? 0 : armor?.fixedAreaReduction ?? 0;
 
+        internal (double Accuracy, double Critical, double CriticalDamage) MarksmanshipBonuses =>
+            ClassSkills.Marksmanship(ClassRole, ClassRank(GrowthSkill.Q));
+        internal int MarksmanshipRank => ClassRank(GrowthSkill.Q);
+        internal bool AtNight => encounter?.PlayerCombatAtNight == true;
+
         internal AttackProfile AttackProfile
         {
             get
             {
                 var attack = stats.Attack;
                 var weapon = PrimaryItem?.Definition.Weapon;
-                var training = ClassSkills.Marksmanship(ClassRole, ClassRank(GrowthSkill.Q));
+                var training = roleStats.HasValue ? MarksmanshipBonuses : default;
                 var aura = ActiveLeaderAura;
                 float instinct = traits?.CombatInstinctBonus(Time.timeAsDouble) ?? 0;
                 float multiplier = 1 + Mathf.Max(ActiveFirepowerBonus, Mathf.Max(aura.BasicDamage, instinct));
                 return !roleStats.HasValue ? attack : new AttackProfile((weapon?.Minimum ?? attack.Minimum) * multiplier,
                     (weapon?.Maximum ?? attack.Maximum) * multiplier,
-                    GrowthInvestment.AccuracyAt(AttributeRank(GrowthAttribute.Accuracy)) + training.Accuracy - AccuracyPenalty,
+                    GrowthInvestment.AccuracyAt(AttributeRank(GrowthAttribute.Accuracy), AtNight) + training.Accuracy - AccuracyPenalty,
                     GrowthInvestment.CriticalChanceAt(AttributeRank(GrowthAttribute.CriticalChance)) +
                         (PrimaryItem?.PartBonuses.Critical ?? 0) + training.Critical + aura.CriticalChance,
                     GrowthInvestment.CriticalDamageAt(AttributeRank(GrowthAttribute.CriticalDamage)) + training.CriticalDamage + ProneCriticalBonus + aura.CriticalDamage);

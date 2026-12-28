@@ -90,8 +90,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(radio.Progression.InvestSkill(GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
             var attack = caster.AttackProfile;
             Assert.That(radio.Progression.InvestSkill(GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
-            Assert.That(caster.AttackProfile.Accuracy, Is.EqualTo(attack.Accuracy + .02).Within(.0001));
-            Assert.That(caster.AttackProfile.CriticalChance, Is.EqualTo(attack.CriticalChance + .03).Within(.0001));
+            Assert.That(caster.AttackProfile.Accuracy, Is.EqualTo(attack.Accuracy).Within(.0001));
+            Assert.That(caster.AttackProfile.CriticalChance, Is.EqualTo(attack.CriticalChance + .05).Within(.0001));
 
             Train(medic, 1);
             medic.Progression.AwardExperience(150);

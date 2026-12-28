@@ -140,9 +140,9 @@ namespace TaskForce.Rts.Tests
             var profile = actor.AttackProfile;
             Invest(1, GrowthSkill.Q, 4);
             Invest(1, GrowthSkill.Training, 2);
-            Assert.That(actor.AttackProfile.Accuracy - profile.Accuracy, Is.EqualTo(.12).Within(.001));
+            Assert.That(actor.AttackProfile.Accuracy - profile.Accuracy, Is.EqualTo(.20).Within(.001));
             Assert.That(actor.AttackProfile.CriticalChance - profile.CriticalChance, Is.EqualTo(.20).Within(.001));
-            Assert.That(actor.AttackProfile.CriticalMultiplier - profile.CriticalMultiplier, Is.EqualTo(4));
+            Assert.That(actor.AttackProfile.CriticalMultiplier - profile.CriticalMultiplier, Is.EqualTo(12));
 
             selection.SelectSingle(sniper, false);
             yield return new WaitForSeconds(.15f);

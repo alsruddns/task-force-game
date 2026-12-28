@@ -7,16 +7,28 @@ namespace TaskForce.Rts.Tests
         [Test]
         public void RifleAndScoutBonusesAndRadarRangeFollowAllFourRanks()
         {
+            double[] sharedAccuracy = { 0, .05, .05, .10 };
+            var shared = ClassSkills.Resolve(ClassSkills.Rifleman, GrowthSkill.Q);
+            Assert.That(ClassSkills.Resolve(ClassSkills.Scout, GrowthSkill.Q), Is.SameAs(shared));
+            Assert.That(ClassSkills.Resolve(ClassSkills.Radio, GrowthSkill.Q), Is.SameAs(shared));
+            Assert.That(SkillCatalog.Find("scout-marksmanship"), Is.SameAs(shared));
+            Assert.That(SkillCatalog.Find("radio-marksmanship"), Is.SameAs(shared));
+            var sniperTraining = ClassSkills.Resolve(ClassSkills.Sniper, GrowthSkill.Q);
+            Assert.That(sniperTraining.Id, Is.EqualTo("sniper-marksmanship"));
+            Assert.That(sniperTraining.LabelKey, Is.EqualTo("SkillSniperTraining"));
+            Assert.That(sniperTraining, Is.Not.SameAs(shared));
             for (int rank = 1; rank <= 4; rank++)
             {
                 var rifle = ClassSkills.Marksmanship(ClassSkills.Rifleman, rank);
                 var scout = ClassSkills.Marksmanship(ClassSkills.Scout, rank);
-                Assert.That(rifle.Accuracy, Is.EqualTo(.02 * rank).Within(.0001));
+                Assert.That(rifle.Accuracy, Is.EqualTo(sharedAccuracy[rank - 1]));
                 Assert.That(rifle.Critical, Is.EqualTo(.05 * rank).Within(.0001));
-                Assert.That(rifle.CriticalDamage, Is.EqualTo(.5 * rank).Within(.0001));
-                Assert.That(scout.Accuracy, Is.EqualTo(rifle.Accuracy));
-                Assert.That(scout.Critical, Is.EqualTo(.03 * rank).Within(.0001));
-                Assert.That(scout.CriticalDamage, Is.Zero);
+                Assert.That(GrowthInvestment.CriticalDamageAt(0) + rifle.CriticalDamage, Is.EqualTo(1.5 + 2 * rank));
+                Assert.That(scout, Is.EqualTo(rifle));
+                var sniper = ClassSkills.Marksmanship(ClassSkills.Sniper, rank);
+                Assert.That(sniper.Accuracy, Is.EqualTo(.05 * rank).Within(.0001));
+                Assert.That(sniper.Critical, Is.EqualTo(.05 * rank).Within(.0001));
+                Assert.That(GrowthInvestment.CriticalDamageAt(0) + sniper.CriticalDamage, Is.EqualTo(1.5 + 3 * rank));
                 Assert.That(ClassSkills.RadarRadius(rank), Is.EqualTo(200 + 50 * rank));
             }
         }

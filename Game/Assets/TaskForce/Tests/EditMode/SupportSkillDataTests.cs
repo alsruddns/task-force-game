@@ -42,9 +42,9 @@ namespace TaskForce.Rts.Tests
                 Assert.That(data.CooldownReduction, Is.EqualTo(.1f));
                 Assert.That((data.Energy, data.Cooldown, data.Duration), Is.EqualTo((30, 60d, 30d)));
                 var passive = ClassSkills.Marksmanship(ClassSkills.Radio, rank);
-                Assert.That(passive.Accuracy, Is.EqualTo(.02 * rank).Within(.0001));
-                Assert.That(passive.Critical, Is.EqualTo(.03 * rank).Within(.0001));
-                Assert.That(passive.CriticalDamage, Is.Zero);
+                Assert.That(passive.Accuracy, Is.EqualTo(new[] { 0d, .05, .05, .10 }[rank - 1]).Within(.0001));
+                Assert.That(passive.Critical, Is.EqualTo(.05 * rank).Within(.0001));
+                Assert.That(passive.CriticalDamage, Is.EqualTo(2 * rank));
             }
             Assert.That(ClassSkills.RecoveryBonus(ClassSkills.Radio, 2), Is.Zero);
             Assert.That(ClassSkills.RecoveryBonus(ClassSkills.Radio, 3), Is.EqualTo(.25));

@@ -38,15 +38,15 @@ namespace TaskForce.Rts.Tests
             Assert.That(enemy.SizeTypeId, Is.EqualTo(CombatTypeId.Medium));
             Assert.That(enemy.DefenseTypeId, Is.EqualTo(CombatTypeId.Standard));
             enemy.SetOrder(Order.Stop);
-            var baseHit = enemy.ReceiveAttack(other.AttackProfile, 1, .86, 0, .12, 0);
+            var baseHit = enemy.ReceiveAttack(other.AttackProfile, 1, .91, 0, .075, 0);
             var profile = actor.AttackProfile;
             Assert.That(profile.Minimum, Is.EqualTo(90));
             // Use a controlled hit so the target survives for the real attack and XP path below.
             var upgraded = enemy.ReceiveAttack(new AttackProfile(12, 12, profile.Accuracy, profile.CriticalChance,
-                profile.CriticalMultiplier), 1, .86, 0, .12, 0);
+                profile.CriticalMultiplier), 1, .91, 0, .075, 0);
             Assert.That(baseHit.Hit, Is.False);
             Assert.That(upgraded.Critical, Is.True);
-            Assert.That(upgraded.HealthLoss, Is.EqualTo(27));
+            Assert.That(upgraded.HealthLoss, Is.EqualTo(21));
 
             var incoming = new AttackProfile(100, 100);
             var throughShield = actor.ReceiveAttack(incoming, 1, 0, 0, 1, 0, true);

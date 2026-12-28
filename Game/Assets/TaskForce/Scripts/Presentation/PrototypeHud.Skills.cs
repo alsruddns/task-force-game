@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace TaskForce.Rts
@@ -10,14 +11,16 @@ namespace TaskForce.Rts
         private RectTransform skillPanel;
         private Text skillMode, skillStatus, skillCue, magazineStatus, clearMalfunctionLabel;
         private Button clearMalfunction;
-        private Text traitStatus;
+        private Text traitStatus, combatStats, trainingTooltip;
+        private RectTransform trainingTooltipPanel;
+        private bool trainingHovered, trainingFocused;
         private readonly Text[] skillSlots = new Text[4];
         private double nextSkillRefresh;
 
         private void CreateSkillPanel(Transform canvas)
         {
             if (!command.IsMapPreview) return;
-            skillPanel = CreatePanel("Skills Panel", canvas, new Vector2(.5f, 1), new Vector2(0, -13), new Vector2(448, 119));
+            skillPanel = CreatePanel("Skills Panel", canvas, new Vector2(.5f, 1), new Vector2(0, -13), new Vector2(448, 142));
             var toggle = CreateHudButton(skillPanel, "Toggle Skills", 6, out skillMode, 8, 110);
             toggle.onClick.AddListener(input.ToggleSkillPanel);
             skillStatus = CreateLabel("Skill Status", skillPanel, 125, 8, 315);
@@ -30,6 +33,7 @@ namespace TaskForce.Rts
                 PositionTop(skillSlots[i].rectTransform, 5, 3, 94, 36);
                 skillSlots[i].fontSize = 12;
                 skillSlots[i].horizontalOverflow = HorizontalWrapMode.Wrap;
+                if (slot == GrowthSkill.Q) AddTrainingTooltipEvents(button.gameObject);
                 button.onClick.AddListener(() =>
                 {
                     var keys = Keyboard.current;
@@ -38,18 +42,59 @@ namespace TaskForce.Rts
             }
             magazineStatus = CreateLabel("Magazine Status", skillPanel, 12, 88, 295);
             magazineStatus.fontSize = 12;
-            traitStatus = CreateLabel("Trait Status", skillPanel, 12, 116, 422);
+            combatStats = CreateLabel("Combat Stats", skillPanel, 12, 115, 420);
+            combatStats.fontSize = 12;
+            traitStatus = CreateLabel("Trait Status", skillPanel, 12, 139, 422);
             traitStatus.fontSize = 12;
             traitStatus.gameObject.SetActive(false);
             clearMalfunction = CreateHudButton(skillPanel, "Clear Malfunction", 85, out clearMalfunctionLabel, 303, 137);
             clearMalfunction.onClick.AddListener(() => input.RequestMagazineAction(MagazineAction.Repair));
             clearMalfunction.gameObject.SetActive(false);
+            trainingTooltipPanel = CreatePanel("Training Tooltip Panel", skillPanel, Vector2.zero,
+                new Vector2(0, -6), new Vector2(448, 55));
+            trainingTooltipPanel.pivot = new Vector2(0, 1);
+            trainingTooltipPanel.GetComponent<Image>().raycastTarget = false;
+            trainingTooltip = CreateLabel("Training Tooltip", trainingTooltipPanel, 10, 5, 426);
+            PositionTop(trainingTooltip.rectTransform, 10, 5, 426, 45);
+            trainingTooltip.fontSize = 13;
+            trainingTooltip.raycastTarget = false;
+            trainingTooltipPanel.gameObject.SetActive(false);
             skillCue = CreateLabel("Skill visual cue", (RectTransform)canvas, 0, 0, 30);
             skillCue.text = "•";
             skillCue.fontSize = 22;
             skillCue.color = new Color(.65f, 1f, .8f);
             skillCue.raycastTarget = false;
             skillCue.gameObject.SetActive(false);
+        }
+
+        private void AddTrainingTooltipEvents(GameObject button)
+        {
+            var trigger = button.AddComponent<EventTrigger>();
+            Bind(EventTriggerType.PointerEnter, () => trainingHovered = true);
+            Bind(EventTriggerType.PointerExit, () => trainingHovered = false);
+            Bind(EventTriggerType.Select, () => trainingFocused = true);
+            Bind(EventTriggerType.Deselect, () => trainingFocused = false);
+
+            void Bind(EventTriggerType type, Action callback)
+            {
+                var entry = new EventTrigger.Entry { eventID = type };
+                entry.callback.AddListener(_ => callback());
+                trigger.triggers.Add(entry);
+            }
+        }
+
+        private void RefreshCombatStats(Combatant actor)
+        {
+            var profile = actor.AttackProfile;
+            combatStats.text = UiText.Get(actor.AtNight ? "CombatStatsNight" : "CombatStatsDay",
+                Math.Clamp(profile.Accuracy, 0, 1), Math.Clamp(profile.CriticalChance, 0, 1), profile.CriticalMultiplier);
+            var definition = command.AuxiliarySkills ? null : command.ActiveDefinition(GrowthSkill.Q);
+            bool show = definition?.IsMarksmanship == true && (trainingHovered || trainingFocused);
+            trainingTooltipPanel.gameObject.SetActive(show);
+            if (!show) return;
+            var bonus = actor.MarksmanshipBonuses;
+            trainingTooltip.text = UiText.Get("TrainingTooltip", UiText.Get(definition.LabelKey),
+                actor.MarksmanshipRank, bonus.Accuracy * 100, bonus.Critical * 100, bonus.CriticalDamage * 100);
         }
 
         private void RefreshTraitStatus(TraitRun run, double now)
@@ -68,7 +113,7 @@ namespace TaskForce.Rts
                 }
             traitStatus.text = display;
             traitStatus.gameObject.SetActive(display.Length > 0);
-            skillPanel.sizeDelta = new Vector2(448, display.Length > 0 ? 145 : 119);
+            skillPanel.sizeDelta = new Vector2(448, display.Length > 0 ? 168 : 142);
         }
 
         private void RefreshSkills()
@@ -102,6 +147,7 @@ namespace TaskForce.Rts
             else if (actor.HasGameMalfunction) magazine += " · " + UiText.Get("MagazineMalfunction");
             magazineStatus.text = magazine;
             RefreshTraitStatus(actor.RunTraits, now);
+            RefreshCombatStats(actor);
             clearMalfunction.gameObject.SetActive(actor.HasGameMalfunction);
             clearMalfunction.interactable = actor.CanRequestMagazineAction(MagazineAction.Repair);
             clearMalfunctionLabel.text = UiText.Get("MagazineClear");

@@ -23,7 +23,15 @@ namespace TaskForce.Rts
             public int requiredRank;
         }
 
+        [Serializable]
+        internal struct Alias
+        {
+            public string legacyId;
+            public string definitionId;
+        }
+
         [SerializeField] private SkillDefinitionAsset[] definitions;
+        [SerializeField] private Alias[] aliases;
         [SerializeField] private Role[] roles;
 
         internal SkillRegistry Build()
@@ -32,7 +40,7 @@ namespace TaskForce.Rts
                 throw new InvalidOperationException($"Skill loadouts '{name}' have a missing definition asset.");
 
             var assetDefinitions = Array.ConvertAll(definitions, definition => definition.Build());
-            return new SkillRegistry(ClassSkills.BuiltInDefinitions, assetDefinitions, roles);
+            return new SkillRegistry(ClassSkills.BuiltInDefinitions, assetDefinitions, roles, aliases);
         }
     }
 }

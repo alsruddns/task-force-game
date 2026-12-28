@@ -11,11 +11,13 @@ namespace TaskForce.Rts
     {
         internal readonly int Energy, Charges, Healing, RevivalPercent, InstallationHealth;
         internal readonly double Cooldown, Preparation, Delay, Duration, Tick;
+        internal readonly double AccuracyBonus, CriticalChanceBonus, CriticalDamageBonus;
         internal readonly float Range, VisualSpeed, MovementBonus, IntervalReduction, AreaRadius, CooldownReduction, AttackBonus;
 
         internal SkillRankData(int energy, double cooldown, int charges = 1, float range = 0, double preparation = 0,
             double delay = 0, double duration = 0, double tick = 0, float visualSpeed = 0,
-            int healing = 0, float movementBonus = 0, float intervalReduction = 0, int revivalPercent = 0, float areaRadius = 0, float cooldownReduction = 0, float attackBonus = 0, int installationHealth = 0)
+            int healing = 0, float movementBonus = 0, float intervalReduction = 0, int revivalPercent = 0, float areaRadius = 0, float cooldownReduction = 0, float attackBonus = 0, int installationHealth = 0,
+            double accuracyBonus = 0, double criticalChanceBonus = 0, double criticalDamageBonus = 0)
         {
             Energy = energy;
             Cooldown = cooldown;
@@ -34,6 +36,9 @@ namespace TaskForce.Rts
             CooldownReduction = cooldownReduction;
             AttackBonus = attackBonus;
             InstallationHealth = installationHealth;
+            AccuracyBonus = accuracyBonus;
+            CriticalChanceBonus = criticalChanceBonus;
+            CriticalDamageBonus = criticalDamageBonus;
         }
     }
 
@@ -87,17 +92,19 @@ namespace TaskForce.Rts
         internal readonly Action<Combatant, SkillTarget, SkillRankData> Apply;
         internal readonly Func<Combatant, SkillTarget, SkillRankData, bool> TryCommit;
         internal bool RequiresContact => Target is SkillTargetKind.Support or SkillTargetKind.Corpse;
-        internal readonly bool Passive;
+        internal readonly bool Passive, IsMarksmanship;
         internal bool IsHealing { get; }
         private readonly SkillRankData[] ranks;
 
         internal SkillDefinition(string id, GrowthSkill investment, int requiredRank, SkillDelivery delivery,
             SkillTargetKind target, SkillRankData[] ranks, Action<Combatant, SkillTarget, SkillRankData> apply,
             Func<Combatant, SkillTarget, SkillRankData, bool> hasBenefit = null, bool passive = false, string labelKey = null,
-            Func<Combatant, SkillTarget, SkillRankData, bool> tryCommit = null, Sprite icon = null)
+            Func<Combatant, SkillTarget, SkillRankData, bool> tryCommit = null, Sprite icon = null, bool marksmanship = false)
         {
             if (string.IsNullOrWhiteSpace(id) || requiredRank is < 1 or > 4 || ranks.Length is < 1 or > 4)
                 throw new ArgumentException("Invalid skill definition.");
+            if (marksmanship && (!passive || ranks.Length != GrowthInvestment.Limit))
+                throw new ArgumentException("Marksmanship requires four passive ranks.");
             foreach (var rank in ranks)
             {
                 if (rank.Energy < 0 || rank.Charges < 1 || !Valid(rank.Cooldown) || !Valid(rank.Preparation) ||
@@ -105,6 +112,9 @@ namespace TaskForce.Rts
                     !Valid(rank.VisualSpeed) || rank.Healing < 0 || rank.InstallationHealth < 0 || !Valid(rank.MovementBonus) ||
                     !Valid(rank.IntervalReduction) || rank.RevivalPercent is < 0 or > 100 ||
                     !Valid(rank.AreaRadius) || !Valid(rank.CooldownReduction) || rank.CooldownReduction > 1 || !Valid(rank.AttackBonus) ||
+                    !Valid(rank.AccuracyBonus) || rank.AccuracyBonus > 1 ||
+                    !Valid(rank.CriticalChanceBonus) || rank.CriticalChanceBonus > 1 || !Valid(rank.CriticalDamageBonus) ||
+                    (marksmanship && (rank.Energy != 0 || rank.Cooldown != 0 || rank.Charges != 1)) ||
                     (rank.Charges > 1 && rank.Cooldown == 0) ||
                     (delivery == SkillDelivery.VisualTravel && rank.VisualSpeed == 0) ||
                     (delivery == SkillDelivery.Sustained && (rank.Tick <= 0 || rank.Duration < rank.Tick)))
@@ -124,19 +134,31 @@ namespace TaskForce.Rts
             TryCommit = tryCommit;
             HasBenefit = hasBenefit;
             Passive = passive;
+            IsMarksmanship = marksmanship;
             IsHealing = Array.Exists(ranks, rank => rank.Healing > 0);
         }
 
         internal SkillDefinition ForBinding(GrowthSkill investment, int requiredRank) =>
             investment == Investment && requiredRank == RequiredRank ? this :
                 new SkillDefinition(Id, investment, requiredRank, Delivery, Target, ranks, Apply,
-                    HasBenefit, Passive, LabelKey, TryCommit, Icon);
+                    HasBenefit, Passive, LabelKey, TryCommit, Icon, IsMarksmanship);
 
         internal bool TryRank(UnitProgression progress, out SkillRankData data)
         {
-            data = default;
             int rank = progress?.SkillRank(Investment) ?? 0;
-            if (rank < RequiredRank || (Investment == GrowthSkill.R && progress.Level < GrowthInvestment.RequiredLevel(GrowthSkill.R, rank - 1))) return false;
+            if (Investment == GrowthSkill.R && rank >= RequiredRank &&
+                progress.Level < GrowthInvestment.RequiredLevel(GrowthSkill.R, rank - 1))
+            {
+                data = default;
+                return false;
+            }
+            return TryGetRank(rank, out data);
+        }
+
+        internal bool TryGetRank(int rank, out SkillRankData data)
+        {
+            data = default;
+            if (rank < RequiredRank) return false;
             data = ranks[Math.Min(rank - 1, ranks.Length - 1)];
             return true;
         }
@@ -148,7 +170,8 @@ namespace TaskForce.Rts
     {
         internal const string LoadoutsPath = "Skills/RoleSkillLoadouts";
         private static readonly Lazy<SkillRegistry> Catalog = new(Load);
-        internal static SkillDefinition SelfAid => Catalog.Value.Find("self-aid");
+        internal static SkillDefinition SelfAid => Find("self-aid");
+        internal static SkillDefinition Find(string id) => Catalog.Value.Find(id);
 
         private static SkillRegistry Load()
         {

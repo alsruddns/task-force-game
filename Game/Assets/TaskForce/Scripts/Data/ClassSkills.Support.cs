@@ -2,10 +2,6 @@ namespace TaskForce.Rts
 {
     internal static partial class ClassSkills
     {
-        private static readonly SkillDefinition RadioTraining = new("radio-marksmanship", GrowthSkill.Q, 1,
-            SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(0, 0) }, null,
-            passive: true, labelKey: "SkillMarksmanship");
-
         internal const string Engineer = "engineer";
 
         internal static readonly SkillDefinition EngineerBarricade = new("engineer-barricade", GrowthSkill.Q, 1,
@@ -54,7 +50,6 @@ namespace TaskForce.Rts
 
         private static readonly SkillDefinition SuppressingFire = CombatPassive("machine-suppression", GrowthSkill.Q, "SkillSuppression");
         internal static readonly SkillDefinition AmmoManagement = CombatPassive("machine-ammo-management", GrowthSkill.W, "SkillAmmoManagement");
-        private static readonly SkillDefinition SniperMarksmanship = CombatPassive("sniper-marksmanship", GrowthSkill.Q, "SkillMarksmanship");
         private static readonly SkillDefinition RiotTraining = CombatPassive("riot-suppression", GrowthSkill.Q, "SkillRiotTraining");
 
         internal static readonly SkillDefinition Firepower = new("machine-firepower", GrowthSkill.E, 1,

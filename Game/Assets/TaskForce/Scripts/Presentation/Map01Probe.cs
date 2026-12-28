@@ -35,18 +35,59 @@ namespace TaskForce.Rts
         private static bool TraitSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04K") >= 0;
         private static bool SharedSkillSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04L") >= 0;
         private static bool RoleTraitsSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04M") >= 0;
+        private static bool CombatBalanceSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04N") >= 0;
         internal static bool Requested => InjurySmokeRequested || DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested && !CombatBalanceSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            StartCoroutine(RoleTraitsSmokeRequested ? VerifyRoleTraitsPlayer() : SharedSkillSmokeRequested ? VerifySharedSkillPlayer() : TraitSmokeRequested ? VerifyCommonTraitsPlayer() : LeaderAuraSmokeRequested ? VerifyLeaderAuraPlayer() : MagazineSmokeRequested ? VerifyMagazinePlayer() : InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
+            StartCoroutine(CombatBalanceSmokeRequested ? VerifyCombatBalancePlayer() : RoleTraitsSmokeRequested ? VerifyRoleTraitsPlayer() : SharedSkillSmokeRequested ? VerifySharedSkillPlayer() : TraitSmokeRequested ? VerifyCommonTraitsPlayer() : LeaderAuraSmokeRequested ? VerifyLeaderAuraPlayer() : MagazineSmokeRequested ? VerifyMagazinePlayer() : InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
                 LogisticsSmokeRequested ? VerifyLogisticsPlayer() : InventorySmokeRequested ? VerifyInventoryPlayer() :
                 InjurySmokeRequested ? VerifyInjuryPlayer() : DamageSmokeRequested ? VerifyDamagePlayer() :
                 PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifyCombatBalancePlayer()
+        {
+            yield return null;
+            var selection = GetComponent<UnitSelection>();
+            var command = GetComponent<UnitCommand>();
+            var name = GameObject.Find("Team Name")?.GetComponent<InputField>();
+            if (name != null) name.text = "Combat balance probe";
+            bool deployed = name != null && Press("Add Rifleman (3 max)") && Press("Add Scout (4 max)") &&
+                Press("Leader 1") && Press("Start combat");
+            yield return null;
+            if (!deployed || !command.AcceptsWorldInput || selection.Units.Count != 2)
+            {
+                Debug.LogError("TFCORE04N: formation failed.");
+                Application.Quit(2);
+                yield break;
+            }
+
+            var rifle = selection.Units[0];
+            var scout = selection.Units[1].GetComponent<Combatant>();
+            selection.SelectSingle(rifle, false);
+            var actor = rifle.GetComponent<Combatant>();
+            var baseline = actor.AttackProfile;
+            command.ActiveEncounter.PlayerCombatAtNight = true;
+            var night = actor.AttackProfile;
+            rifle.Progression.AwardExperience(100000);
+            bool invested = true;
+            for (int i = 0; i < 4; i++)
+                invested &= command.InvestSkill(rifle, GrowthSkill.Q, i) == InvestmentResult.Applied;
+            yield return new WaitForSeconds(.25f);
+            var trained = actor.AttackProfile;
+            var display = GameObject.Find("Combat Stats")?.GetComponent<Text>().text;
+            bool hud = display == UiText.Get("CombatStatsNight", .95, .25, 9.5);
+            bool independent = scout.MarksmanshipRank == 0 && scout.AttackProfile.CriticalMultiplier == 1.5;
+            bool passed = (baseline.Accuracy, baseline.CriticalChance, baseline.CriticalMultiplier) == (.90, .05, 1.5) &&
+                Math.Abs(night.Accuracy - .85) < .0001 && invested && independent && hud &&
+                Math.Abs(trained.Accuracy - .95) < .0001 && trained.CriticalChance == .25 && trained.CriticalMultiplier == 9.5;
+            Debug.Log($"TFCORE04N: passed={passed} day={baseline.Accuracy:P0}/{baseline.CriticalChance:P0}/{baseline.CriticalMultiplier:P0} night={night.Accuracy:P0} ranked={trained.Accuracy:P0}/{trained.CriticalChance:P0}/{trained.CriticalMultiplier:P0} independent={independent} hud={hud}");
+            Application.Quit(passed ? 0 : 2);
         }
 
         private IEnumerator VerifyRoleTraitsPlayer()
