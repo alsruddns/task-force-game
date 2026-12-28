@@ -1371,3 +1371,9 @@ Map01 편성 화면에서만 보이던 잠긴 난이도의 조건을 계정 프�
 숨김 BelowNormal Windows Play Mode 2/2. `DuplicateMixedNamesKeepSeparateCardsAfterContinue`와 `ContinueProjectsTheSameWaveNoticeWithoutRevealingTheRescueSiteEarly`로 8인 이름·카드와 1인 이어하기를 실제 메뉴에서 확인했다. Windows x64 빌드와 독립 실행 확인 4/4. 기본 실행에서 기록 파일이 생성되지 않았고, 기록 실행은 NPC 0개인 8인 출격에서 개별·분대 선택, 일시정지, 격리 저장과 읽기, `summary.json`·`trace.csv` 생성을 확인했다. 카메라 설정 및 재실행 두 건에서 설정 복원·초기화, 한·영 메뉴와 960×720/FHD/QHD 경계, 일반 설정 보존을 확인했다. 자동 검증은 실행 파일을 숨김 배치 인자로 직접 실행했다. 로그는 `Game/Logs/TFCORE25C-{Play,Build,DefaultOff,OptIn-8,CameraSetup,CameraReopen}.log`와 `TFCORE25C-Play.xml`에 있다.
 
 실제 F 점프, 실시간 50분 생존·탈출, 수동 화면과 실제 FHD/QHD FPS는 미검증이다. 배치 그래픽 장치는 Null이며 GPU/FPS는 `N/A`다. 20D의 55분 통과는 분리 타이머 검증 결과다.
+
+## TF-CORE-26A 경기 중 성장 계획 Esc 닫기
+
+TF-CORE-01C·10C의 대원별 Lv1~20 AP/SP 계획, 기본 자동 투자 OFF, 수동 즉시 투자, 편성 프리셋과 경기 체크포인트의 저장 구조를 검토했다. 경기 중 성장 계획 편집창에서 Esc를 누르면 기존에는 편집창이 남은 채 경기 일시정지로 넘어갔다. 열린 성장 계획을 먼저 닫게 수정해 경기를 계속 진행하고 미적용 편집을 버릴 수 있다. 이미 적용한 투자, 대원 선택, 다른 Esc 취소 처리와 저장 형식은 그대로다.
+
+숨김 Windows BelowNormal Play Mode **2/2**. 수정 전 1인·8인 모두에서 편집창이 남는 현상을 재현했다. 수정 후에는 편성 프리셋으로 저장한 Lv20 MP 계획과 기본 OFF를 확인하고, 경기 중 수동 HP 투자 직후 AP가 차감된 상태에서 Esc로 미적용 MP 편집을 버렸다. 격리 수동 저장과 이어하기로 동일 대원 ID·개별 계획·완료 칸을 확인했다. 복원 뒤 Lv2에서 자동 투자를 켜도 기존 HP가 다시 차감되지 않았고 미적용 MP에도 배정되지 않았다. `Game/Logs/TFCORE26A-{Before,Play}.{xml,log}`에 기록했다. 기존 25C QA 후보는 보존했으며 실제 수동 입력은 미검증이다.

@@ -1,4 +1,6 @@
 using System.Collections;
+using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -99,6 +101,140 @@ namespace TaskForce.Rts.Tests
                 PlayerPrefs.DeleteKey(key);
                 PlayerPrefs.Save();
             }
+        }
+
+        [UnityTest]
+        public IEnumerator SoloEscDiscardsUnappliedGrowthDraftAndPreservesManualPoint() => VerifyGrowthEscape(1);
+
+        [UnityTest]
+        public IEnumerator EightMemberGrowthDraftClosesWithoutPausingOrChangingOtherPlans() => VerifyGrowthEscape(8);
+
+        private static IEnumerator VerifyGrowthEscape(int members)
+        {
+            string suffix = System.Guid.NewGuid().ToString("N");
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-26A-" + suffix);
+            string presetKey = "taskforce.qa-26a." + suffix;
+            float scale = Time.timeScale;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var profile = new TraitProfile();
+                command.UseIsolatedSaves(folder);
+                command.GetComponent<FormationPanel>().GrowthPresetKey = presetKey;
+                Assert.That(Map01Probe.PrepareRosterProbe(command, profile, members), Is.True);
+                Click("Formation Plan 1");
+                Assert.That(Button("Growth Plan Auto").GetComponentInChildren<Text>().text, Is.EqualTo(UiText.Get("PlanOff")));
+                SetAttributeCell(1, GrowthAttribute.Health);
+                SetAttributeCell(20, GrowthAttribute.Energy);
+                ResetFirstCell("Growth Plan AP 2", GrowthInvestment.AttributeCount);
+                ResetFirstCell("Growth Plan SP 1", GrowthInvestment.SkillCount);
+                ResetFirstCell("Growth Plan SP 2", GrowthInvestment.SkillCount);
+                Click("Growth Plan Close");
+                if (members == 8)
+                {
+                    Click("Formation Plan 2");
+                    SetAttributeCell(1, GrowthAttribute.Energy);
+                    Click("Growth Plan Close");
+                }
+                Click("Save Squad Preset");
+                Click("Load Squad Preset");
+                Click("Start combat");
+                var roaming = command.ActiveEncounter.Roaming;
+                for (int slot = 0; slot < roaming.Planned && roaming.Skipped < roaming.Planned; slot++)
+                    roaming.Advance(.00001, _ => RoamingBlock.Terrain);
+                Assert.That(roaming.Skipped, Is.EqualTo(roaming.Planned));
+                yield return null;
+                yield return null;
+
+                var ids = command.SquadMembers.Select(member => member.UnitId).ToArray();
+                var unit = command.SquadMembers[0];
+                var progress = unit.Progression;
+                Assert.That(unit.AutoGrowth.Plan.Enabled, Is.False);
+                Assert.That(progress.AttributePoints, Is.EqualTo(1));
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                Click("Unit Details Button");
+                Click("Growth Panel Button");
+                Click("Invest Health");
+                Assert.That(progress.AttributeRank(GrowthAttribute.Health), Is.EqualTo(1));
+                Assert.That(progress.AttributePoints, Is.Zero);
+
+                Click("Open Growth Plan");
+                Assert.That(Button("Growth Plan AP 1").interactable, Is.False, "The manual investment completes the matching cell.");
+                SetAttributeCell(2, GrowthAttribute.Energy);
+                Assert.That(command.GetComponent<RtsInputController>().HandleEscape(), Is.True);
+                Assert.That(GameObject.Find("Growth Plan Card"), Is.Null, "Escape must dismiss the growth plan.");
+                Assert.That(Time.timeScale, Is.EqualTo(scale), "Closing the growth plan must leave the match running.");
+                Assert.That(unit.AutoGrowth.Plan.Choice(false, 1), Is.EqualTo(GrowthPlan.Skip));
+
+                Click("Pause Match");
+                Click("Save and End Match Session");
+                Click("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+                yield return null;
+                Click("Match Save Browser");
+                if (Button("Open Manual Saves").interactable) Click("Open Manual Saves");
+                Click("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                Assert.That(command.SquadMembers.Select(member => member.UnitId), Is.EqualTo(ids));
+                unit = command.SquadMembers[0];
+                progress = unit.Progression;
+                Assert.That(unit.AutoGrowth.Plan.Enabled, Is.False);
+                Assert.That(unit.AutoGrowth.Spent(false, 0), Is.True);
+                Assert.That(unit.AutoGrowth.Plan.Choice(false, 1), Is.EqualTo(GrowthPlan.Skip));
+                Assert.That(unit.AutoGrowth.Plan.Choice(false, 19), Is.EqualTo((int)GrowthAttribute.Energy + 1));
+                Assert.That(progress.AttributePoints, Is.Zero);
+                if (members == 8)
+                {
+                    var other = command.SquadMembers[1];
+                    Assert.That(other.AutoGrowth.Plan.Choice(false, 0), Is.EqualTo((int)GrowthAttribute.Energy + 1));
+                    Assert.That(other.Progression.AttributePoints, Is.EqualTo(1));
+                }
+
+                progress.AwardExperience(100);
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                Click("Unit Details Button");
+                Click("Growth Panel Button");
+                Click("Open Growth Plan");
+                Click("Growth Plan Auto");
+                Assert.That(unit.AutoGrowth.Plan.Enabled, Is.True);
+                Assert.That(progress.AttributeRank(GrowthAttribute.Health), Is.EqualTo(1));
+                Assert.That(progress.AttributeRank(GrowthAttribute.Energy), Is.Zero);
+                Assert.That(progress.AttributePoints, Is.EqualTo(1));
+            }
+            finally
+            {
+                Time.timeScale = scale;
+                PlayerPrefs.DeleteKey(presetKey);
+                if (Directory.Exists(folder))
+                {
+                    foreach (var category in Directory.GetDirectories(folder))
+                    {
+                        foreach (var file in Directory.GetFiles(category)) File.Delete(file);
+                        Directory.Delete(category);
+                    }
+                    Directory.Delete(folder);
+                }
+            }
+        }
+
+        private static void SetAttributeCell(int level, GrowthAttribute attribute)
+        {
+            string name = $"Growth Plan AP {level}";
+            string label = "AP " + UiText.Get("Plan" + attribute);
+            for (int i = 0; i <= GrowthInvestment.AttributeCount; i++)
+            {
+                if (Button(name).GetComponentInChildren<Text>().text == label) return;
+                Click(name);
+            }
+            Assert.Fail(label);
         }
 
         private static void ResetFirstCell(string name, int count)

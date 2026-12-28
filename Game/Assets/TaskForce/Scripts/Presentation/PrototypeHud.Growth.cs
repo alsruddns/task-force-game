@@ -89,6 +89,13 @@ namespace TaskForce.Rts
             return row;
         }
 
+        internal bool CloseLiveGrowthPlan()
+        {
+            if (growthPlanPanel?.IsOpen != true) return false;
+            growthPlanPanel.Close();
+            return true;
+        }
+
         private void SelectGrowthTab(bool skills)
         {
             growthSkills = skills;

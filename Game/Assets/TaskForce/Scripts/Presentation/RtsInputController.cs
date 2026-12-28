@@ -397,6 +397,11 @@ namespace TaskForce.Rts
         {
             var menu = command.GetComponent<FormationPanel>();
             if (menu?.HandleSaveMenuEscape() == true) return true;
+            if (FindFirstObjectByType<PrototypeHud>()?.CloseLiveGrowthPlan() == true)
+            {
+                menu?.SuppressWorldInputForFrame();
+                return true;
+            }
             bool handled = PreparingJump || aimedItem != null || aimedSkill != null || command.CancelSelectedQueuedMoves() ||
                 (allowPause && menu?.TogglePause() == true) ||
                 (command.CancelSelectedTreatment() | command.CancelSelectedSkills());
