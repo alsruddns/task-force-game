@@ -349,6 +349,14 @@ namespace TaskForce.Rts
             return result;
         }
 
+        internal void ReceiveTornadoDamage(double amount)
+        {
+            if (!Alive || squadMember?.HasExtracted == true) return;
+            var result = CombatDamage.Route(DamageKind.FixedArea, amount, Shield + TemporaryShield, health);
+            ApplyDamage(result);
+            ObserveTraitHealth(Time.timeAsDouble);
+        }
+
         internal DamageResult ReceiveFixedAreaDamage(double amount)
         {
             if (!Alive) return default;

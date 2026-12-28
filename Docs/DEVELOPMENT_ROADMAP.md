@@ -507,3 +507,16 @@ GDD v0.70 §8.5 및 AGENTS v27. Map01 기준 보통 난이도로 시작하며, �
 Edit Mode `WeatherCycleTests|WorldClockTests|SquadVisionTests` 14/14. Play Mode `Map01WeatherTests|Map01WorldClockTests|Map01CombatBalanceTests|Map01CombatDamageTests|Map01InjuryTests|HealthSightCriticalDefenseAndSkillDamageAurasUseLiveStats|SharedSightRespectsFloorAndSightZonesUntilAFlareRevealsThem|Map01FarmingTests` 9/9. 같은 시드의 순서·복원, 5개 가중치 행, 만료와 600초 경계, 일시정지·탈출, 주야·시야·조명, 눈 HP 직접 피해와 이동, 뇌우 MP와 명중 조합을 확인했다.
 
 Windows x64 `Game/Builds/TFCORE05B/TaskForce.exe`에서 `-batchmode -nographics -tfCore05B -tfFarmSeed 3103 -logFile TFCORE05B-Windows.log` 자동 실행. 기본 분대 출격, 첫 맑음, 맑음/안개/조명의 시야, 눈의 직접 HP 피해와 이동 변경·만료, 일시정지, 10분 경계의 뇌우, 야간 뇌우 명중 65%, HUD를 확인했고 종료 코드 0. 로그는 `Game/Logs/TFCORE05B-*`에 있다. 수동 경로는 새 빌드에서 기본 분대를 출격시킨 뒤 좌상단 기상 및 남은 시간을 확인한다. Windows 잠금 상태로 실제 조작, 한글 글리프와 화면 배치는 미검수다.
+
+## TF-CORE-05C Map01 지역 기상과 미니맵 경보
+
+GDD v0.74 §8.5 및 AGENTS v27. 05B의 기상 시드·가중치·10분 발동 주기에 지역 재난의 사전 경보를 연결했다. 최초 기상에서 지역 재난이 뽑히면 출격과 동시에 10초 경보를 시작하고, 이후에는 해당 발동 10초 전에 경보한다. 경보에는 지역 이름을 표시하며 활성 중에는 미니맵에 위험 경계와 토네이도 위치를 표시한다. 180초가 지나거나 경기가 종료되면 지역 위험 표시가 사라진다.
+
+- 지역 판정은 Map01 등록 중심점의 500m 사각형을 월드 경계로 자른 프로토타입 구획을 사용한다. 토네이도는 LV1~4에 따라 1~4개가 구획 내부를 30m/s로 움직인다. 반경 15m 안 아군·몬스터에 초당 100 피해를 한 번 적용한다. 접촉은 게임 월드의 수평 좌표에서 최대 0.05초 간격으로 평가한다. 방어·피격 상태 추첨 없이 쉴드를 먼저 소모하고 초과분을 HP에 적용한다.
+- 지진은 지역에 등록된 파괴 가능 설치물에 LV별 초당 50/100/150/200 HP 피해를 준다. 파괴 시 기존 설치 해제 경로로 점유와 수량을 반환한다. 현재 Map01의 일반 지형과 건물 골격에는 파괴 가능 등록이 없다.
+- 지역, 강도, 토네이도 경로는 기상 시드와 경과 시간으로 재계산한다. 경보와 활성 시점을 복원할 수 있으며, 전체 경기 저장과 돌풍의 실제 효과는 후속이다.
+- 기획실의 GDD v0.74를 동기화했다. 재검토된 병과 상세 수치, 쌍안경·집중사격 및 공통 설치 거리 규칙은 각 기능 후속 작업에 적용한다.
+
+Edit Mode `RegionalWeatherTests|WeatherCycleTests|CombatDamageTests` 18/18. Play Mode `Map01RegionalWeatherTests|Map01WeatherTests|Map01WorldClockTests|ItemPlacementCancellationRecoveryAndDestructionPreserveResources` 5/5. 몬스터 접촉 피해 검증을 보강한 `Map01RegionalWeatherTests` 선별 재실행 2/2. 최초 및 정규 사전경보, 180초 경계, 지역·지도 경계, 시드 복원, 토네이도 피해 중첩 방지, 아군·몬스터 접촉과 쉴드·HP, 지진 설치물 파괴와 점유 해제, 일시정지를 검증했다.
+
+Windows x64 `Game/Builds/TFCORE05C/TaskForce.exe`를 `-batchmode -nographics -tfCore05C -tfFarmSeed 3103 -logFile TFCORE05C-Windows.log`로 실행했다. 기본 분대 출격, 설치물 배치, 경보, 일시정지, 지진의 설치 해제, 움직이는 토네이도 네 개의 미니맵 표시와 종료 제거를 확인했다. 종료 코드 0. 기록은 `Game/Logs/TFCORE05C-*`에 있다. 수동 재현은 새 빌드에서 기본 분대로 출격하고 토네이도나 지진이 예고되면 좌상단 미니맵의 경계 및 이동 표식을 확인한다. Windows 잠금 상태로 키보드·마우스 조작과 실제 렌더·한글 화면 배치는 미검수다.

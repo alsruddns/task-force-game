@@ -38,18 +38,81 @@ namespace TaskForce.Rts
         private static bool CombatBalanceSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04N") >= 0;
         private static bool WorldTimeSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore05A") >= 0;
         private static bool WeatherSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore05B") >= 0;
+        private static bool RegionalWeatherSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore05C") >= 0;
         internal static bool Requested => InjurySmokeRequested || DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested && !CombatBalanceSmokeRequested && !WorldTimeSmokeRequested && !WeatherSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested && !CombatBalanceSmokeRequested && !WorldTimeSmokeRequested && !WeatherSmokeRequested && !RegionalWeatherSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            StartCoroutine(WeatherSmokeRequested ? VerifyWeatherPlayer() : WorldTimeSmokeRequested ? VerifyWorldTimePlayer() : CombatBalanceSmokeRequested ? VerifyCombatBalancePlayer() : RoleTraitsSmokeRequested ? VerifyRoleTraitsPlayer() : SharedSkillSmokeRequested ? VerifySharedSkillPlayer() : TraitSmokeRequested ? VerifyCommonTraitsPlayer() : LeaderAuraSmokeRequested ? VerifyLeaderAuraPlayer() : MagazineSmokeRequested ? VerifyMagazinePlayer() : InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
+            StartCoroutine(RegionalWeatherSmokeRequested ? VerifyRegionalWeatherPlayer() : WeatherSmokeRequested ? VerifyWeatherPlayer() : WorldTimeSmokeRequested ? VerifyWorldTimePlayer() : CombatBalanceSmokeRequested ? VerifyCombatBalancePlayer() : RoleTraitsSmokeRequested ? VerifyRoleTraitsPlayer() : SharedSkillSmokeRequested ? VerifySharedSkillPlayer() : TraitSmokeRequested ? VerifyCommonTraitsPlayer() : LeaderAuraSmokeRequested ? VerifyLeaderAuraPlayer() : MagazineSmokeRequested ? VerifyMagazinePlayer() : InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
                 LogisticsSmokeRequested ? VerifyLogisticsPlayer() : InventorySmokeRequested ? VerifyInventoryPlayer() :
                 InjurySmokeRequested ? VerifyInjuryPlayer() : DamageSmokeRequested ? VerifyDamagePlayer() :
                 PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifyRegionalWeatherPlayer()
+        {
+            yield return null;
+            var command = GetComponent<UnitCommand>();
+            var selection = GetComponent<UnitSelection>();
+            bool deployed = Press("Use default squad");
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            if (!deployed || encounter?.RegionalWeather == null || selection.Units.Count == 0)
+            {
+                Debug.LogError("TFCORE05C: formation failed.");
+                Application.Quit(2);
+                yield break;
+            }
+
+            var unit = selection.Units[0];
+            var actor = unit.GetComponent<Combatant>();
+            var pad = new Vector3(-1096, 0, -1165);
+            ApplyProbeWeather(encounter, WeatherKind.Clear, 400);
+            bool installed = unit.Navigation.Agent.Warp(pad + Vector3.back * 4) &&
+                encounter.PlaceSkillBarricade(actor, pad, 0, 40);
+
+            var state = encounter.Weather.Snapshot;
+            state.options.fixedKind = WeatherKind.Earthquake;
+            state.options.fixedLevel = 4;
+            state.elapsed = 9.72;
+            for (int seed = 0; seed < 100; seed++)
+            {
+                state.seed = seed;
+                encounter.RestoreWeather(state);
+                if (encounter.Weather.Warning.RegionId == "forward-base") break;
+            }
+            yield return null;
+            bool warning = GameObject.Find("Regional Weather Alert") != null &&
+                encounter.Weather.Warning.RegionId == "forward-base";
+            double pausedAt = encounter.Weather.Snapshot.elapsed;
+            Time.timeScale = 0;
+            yield return new WaitForSecondsRealtime(.15f);
+            bool paused = encounter.Weather.Snapshot.elapsed == pausedAt;
+            Time.timeScale = 1;
+            yield return new WaitForSeconds(.68f);
+            bool quake = encounter.Weather.Active.Kind == WeatherKind.Earthquake &&
+                GameObject.Find("Regional Weather Extent") != null && encounter.Installations.Count == 0 &&
+                encounter.CanPlaceInstallation(actor, pad);
+
+            state.options.fixedKind = WeatherKind.Tornado;
+            state.elapsed = 30;
+            encounter.RestoreWeather(state);
+            var runtime = encounter.RegionalWeather;
+            var position = runtime.Positions[0];
+            yield return new WaitForSeconds(.12f);
+            bool tornado = runtime.ActiveCount == 4 && runtime.Positions[0] != position &&
+                GameObject.Find("Tornado 4") != null;
+            state.elapsed = 190;
+            encounter.RestoreWeather(state);
+            yield return null;
+            bool cleared = GameObject.Find("Regional Weather Minimap") == null && runtime.ActiveCount == 0;
+            bool passed = installed && warning && paused && quake && tornado && cleared;
+            Debug.Log($"TFCORE05C: passed={passed} installation={installed} warning={warning} pause={paused} quake={quake} tornado={tornado} cleared={cleared}");
+            Application.Quit(passed ? 0 : 2);
         }
 
         private static bool ApplyProbeWeather(Encounter encounter, WeatherKind kind, double time)

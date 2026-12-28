@@ -58,13 +58,17 @@ namespace TaskForce.Rts
             internal readonly int Level;
             internal readonly string RegionId;
             internal readonly double Remaining;
+            internal readonly double Age;
+            internal readonly int PathSeed;
 
-            internal WeatherEvent(WeatherKind kind, int level, string regionId, double remaining)
+            internal WeatherEvent(WeatherKind kind, int level, string regionId, double remaining, double age, int pathSeed)
             {
                 Kind = kind;
                 Level = level;
                 RegionId = regionId;
                 Remaining = remaining;
+                Age = age;
+                PathSeed = pathSeed;
             }
         }
 
@@ -101,15 +105,16 @@ namespace TaskForce.Rts
         private readonly string[] regions;
         private WeatherState state;
         private int intervalIndex;
-        private WeatherKind kind;
-        private int level;
-        private string regionId;
+        private (WeatherKind Kind, int Level, string RegionId, int Seed) selected, next;
+        private readonly double warningSeconds;
 
-        internal WeatherCycle(WeatherSettings settings, int seed, Map01Layout.Region[] regions)
+        internal WeatherCycle(WeatherSettings settings, int seed, Map01Layout.Region[] regions, double warningSeconds = 10)
         {
-            if (settings == null || settings.intervalSeconds < 300 || !settings.options.IsValid)
+            if (settings == null || settings.intervalSeconds < 300 || !settings.options.IsValid ||
+                !double.IsFinite(warningSeconds) || warningSeconds < 0 || warningSeconds > settings.intervalSeconds - 180)
                 throw new ArgumentException("Invalid weather settings.");
             interval = settings.intervalSeconds;
+            this.warningSeconds = warningSeconds;
             weights = settings.CopyValidatedWeights();
             this.regions = (regions ?? Array.Empty<Map01Layout.Region>()).Select(region => region.id)
                 .Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToArray();
@@ -118,11 +123,25 @@ namespace TaskForce.Rts
 
         internal static bool IsRanked(WeatherKind kind) => kind is WeatherKind.Tornado or WeatherKind.Earthquake or WeatherKind.Gust;
         private double IntervalStart => (double)intervalIndex * interval;
-        private double End => IntervalStart + Rules[(int)kind].Duration;
+        internal static bool IsRegional(WeatherKind kind) => kind is WeatherKind.Tornado or WeatherKind.Earthquake;
+        private double EffectStart => IntervalStart + (intervalIndex == 0 && IsRegional(selected.Kind) ? warningSeconds : 0);
+        private double End => EffectStart + Rules[(int)selected.Kind].Duration;
         private double NextStart => IntervalStart + interval;
         internal double ToNextRoll => NextStart - state.elapsed;
-        internal WeatherKind ActiveKind => state.elapsed < End ? kind : WeatherKind.None;
-        internal WeatherEvent Active => ActiveKind == WeatherKind.None ? default : new(kind, level, regionId, End - state.elapsed);
+        internal WeatherKind ActiveKind => state.elapsed >= EffectStart && state.elapsed < End ? selected.Kind : WeatherKind.None;
+        internal WeatherEvent Active => ActiveKind == WeatherKind.None ? default :
+            new(selected.Kind, selected.Level, selected.RegionId, End - state.elapsed, state.elapsed - EffectStart, selected.Seed);
+        internal WeatherEvent Warning
+        {
+            get
+            {
+                if (state.elapsed < EffectStart && selected.RegionId != null)
+                    return new(selected.Kind, selected.Level, selected.RegionId, EffectStart - state.elapsed, 0, selected.Seed);
+                if (ToNextRoll <= warningSeconds && IsRegional(next.Kind) && next.RegionId != null)
+                    return new(next.Kind, next.Level, next.RegionId, ToNextRoll, 0, next.Seed);
+                return default;
+            }
+        }
         internal float Sight => Rules[(int)ActiveKind].Sight;
         internal float Movement => Rules[(int)ActiveKind].Move;
         internal double Accuracy => Rules[(int)ActiveKind].Accuracy;
@@ -137,7 +156,7 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal (double HealthLoss, double EnergyLoss) Advance(double delta)
+        internal (double HealthLoss, double EnergyLoss) Advance(double delta, Action<WeatherEvent, double> applyRegional = null)
         {
             double target = state.elapsed + delta;
             if (!double.IsFinite(target) || target <= state.elapsed || target >= (double)int.MaxValue * interval)
@@ -146,12 +165,22 @@ namespace TaskForce.Rts
             while (state.elapsed < target)
             {
                 double segmentEnd = Math.Min(target, NextStart);
-                double activeSeconds = Math.Max(0, Math.Min(segmentEnd, End) - state.elapsed);
-                var rule = Rules[(int)kind];
+                double activeFrom = Math.Max(state.elapsed, EffectStart);
+                double activeUntil = Math.Min(segmentEnd, End);
+                double activeSeconds = Math.Max(0, activeUntil - activeFrom);
+                var rule = Rules[(int)selected.Kind];
                 health += activeSeconds * rule.HealthLoss;
                 energy += activeSeconds * rule.EnergyLoss;
+                if (activeSeconds > 0 && IsRegional(selected.Kind) && selected.RegionId != null)
+                    applyRegional?.Invoke(new(selected.Kind, selected.Level, selected.RegionId, End - activeUntil,
+                        activeUntil - EffectStart, selected.Seed), activeSeconds);
                 state.elapsed = segmentEnd;
-                if (state.elapsed == NextStart) SelectInterval(intervalIndex + 1);
+                if (state.elapsed == NextStart)
+                {
+                    intervalIndex++;
+                    selected = next;
+                    next = Choose(intervalIndex + 1);
+                }
             }
             return (health, energy);
         }
@@ -159,12 +188,18 @@ namespace TaskForce.Rts
         private void SelectInterval(int index)
         {
             intervalIndex = index;
+            selected = Choose(index);
+            next = Choose(index + 1);
+        }
+
+        private (WeatherKind, int, string, int) Choose(int index)
+        {
             var random = new System.Random(unchecked(state.seed ^ (0x2492c81 * index)));
             var options = state.options;
-            kind = options.fixedKind != WeatherKind.None ? options.fixedKind : Roll(options.difficulty, random.Next(100));
-            level = IsRanked(kind) ? (options.fixedKind != WeatherKind.None ? options.fixedLevel : random.Next(1, 5)) : 0;
-            regionId = (kind is WeatherKind.Tornado or WeatherKind.Earthquake) && regions.Length > 0
-                ? regions[random.Next(regions.Length)] : null;
+            var kind = options.fixedKind != WeatherKind.None ? options.fixedKind : Roll(options.difficulty, random.Next(100));
+            int level = IsRanked(kind) ? (options.fixedKind != WeatherKind.None ? options.fixedLevel : random.Next(1, 5)) : 0;
+            string regionId = IsRegional(kind) && regions.Length > 0 ? regions[random.Next(regions.Length)] : null;
+            return (kind, level, regionId, random.Next());
         }
 
         internal WeatherKind Roll(WeatherDifficulty difficulty, int value)

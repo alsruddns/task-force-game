@@ -78,10 +78,10 @@ namespace TaskForce.Rts.Tests
             }
             finally { Time.timeScale = previousScale; }
 
-            SetWeather(encounter, WeatherKind.Tornado, 0, 3);
+            SetWeather(encounter, WeatherKind.Tornado, 10, 3);
             yield return null;
             Assert.That(encounter.Weather.Active.RegionId, Is.Not.Null);
-            Assert.That(GameObject.Find("Weather Status").GetComponent<Text>().text, Does.Contain(UiText.Get("WeatherPendingEffect")));
+            Assert.That(GameObject.Find("Regional Weather Minimap"), Is.Not.Null);
             soldier.HasExtracted = true;
             double stop = encounter.Weather.Snapshot.elapsed;
             yield return new WaitForSeconds(.12f);

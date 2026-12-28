@@ -52,6 +52,8 @@ namespace TaskForce.Rts.Editor
 
         public static void BuildWeatherWindows() => Map01SceneAuthoring.BuildPreview("Builds/TFCORE05B/TaskForce.exe", ScenePath);
 
+        public static void BuildRegionalWeatherWindows() => Map01SceneAuthoring.BuildPreview("Builds/TFCORE05C/TaskForce.exe", ScenePath);
+
         [MenuItem("Task Force/Map01/Create layered preview")]
         public static void Create()
         {

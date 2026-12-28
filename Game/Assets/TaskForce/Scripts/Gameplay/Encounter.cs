@@ -9,6 +9,9 @@ namespace TaskForce.Rts
         public CombatSettings Config { get; private set; }
         internal WorldClock WorldTime { get; private set; }
         internal WeatherCycle Weather { get; private set; }
+        internal RegionalWeather RegionalWeather { get; private set; }
+        internal bool RegionalWeatherVisible { get; private set; }
+        private System.Action<WeatherCycle.WeatherEvent, double> applyRegionalDamage;
         internal bool PlayerCombatAtNight => WorldTime?.IsNight == true;
         private int matchSeed;
         internal bool CoreMatch { get; private set; }
@@ -38,6 +41,7 @@ namespace TaskForce.Rts
         {
             double now = Time.timeAsDouble;
             WaveDemo?.Update(now);
+            if (WaveDemo?.Status.Phase == WavePhase.Cleared) HideRegionalWeather();
             if (Farming != null && WaveDemo?.Status.Phase != WavePhase.Cleared) AdvanceFarm(now - farmStarted);
             if (CoreMatch && Time.deltaTime > 0 && WaveDemo?.Status.Phase != WavePhase.Cleared)
             {
@@ -58,16 +62,26 @@ namespace TaskForce.Rts
                 bool wasNight = WorldTime.IsNight;
                 WorldTime.Advance(delta);
                 if (wasNight != WorldTime.IsNight) nextMarkerScan = 0;
+                RegionalWeatherVisible = true;
                 AdvanceWeather(delta);
-                break;
+                return;
             }
+            HideRegionalWeather();
+        }
+
+        private void HideRegionalWeather()
+        {
+            if (!RegionalWeatherVisible) return;
+            RegionalWeatherVisible = false;
+            RegionalWeather?.Sample(default, 0);
         }
 
         private void AdvanceWeather(double delta)
         {
             if (Weather == null) return;
             var previous = Weather.ActiveKind;
-            var exposure = Weather.Advance(delta);
+            var exposure = Weather.Advance(delta, applyRegionalDamage);
+            SyncRegionalWeather();
             RefreshWeather(previous);
             if (exposure.HealthLoss <= 0 && exposure.EnergyLoss <= 0) return;
             foreach (var unit in squad)
@@ -80,8 +94,47 @@ namespace TaskForce.Rts
             if (Weather == null) return false;
             var previous = Weather.ActiveKind;
             if (!Weather.TryRestore(snapshot)) return false;
+            SyncRegionalWeather();
             RefreshWeather(previous);
             return true;
+        }
+
+        private void SyncRegionalWeather()
+        {
+            if (RegionalWeather == null) return;
+            var weather = Weather.Active;
+            RegionalWeather.Sample(weather, weather.Age);
+        }
+
+        private void ApplyRegionalDamage(WeatherCycle.WeatherEvent weather, double seconds)
+        {
+            if (!RegionalWeather.TryBounds(weather.RegionId, out var bounds)) return;
+            if (weather.Kind == WeatherKind.Earthquake)
+            {
+                double amount = RegionalWeather.EarthquakeDamage(weather.Level, seconds);
+                for (int i = installations.Count - 1; i >= 0; i--)
+                {
+                    var installation = installations[i];
+                    Vector3 point = installation.transform.position;
+                    if (bounds.Contains(new Vector2(point.x, point.z))) installation.Damage(amount);
+                }
+                return;
+            }
+
+            double remaining = seconds;
+            while (remaining > .0000001)
+            {
+                double step = RegionalWeather.SampleStep(remaining);
+                RegionalWeather.Sample(weather, weather.Age - remaining + step * .5);
+                foreach (var actor in Actors)
+                {
+                    if (actor == null || !actor.Alive) continue;
+                    Vector3 point = actor.transform.position;
+                    double amount = RegionalWeather.ContactDamage(new Vector2(point.x, point.z), bounds, step);
+                    if (amount > 0) actor.ReceiveTornadoDamage(amount);
+                }
+                remaining -= step;
+            }
         }
 
         private void RefreshWeather(WeatherKind previous)
@@ -188,6 +241,16 @@ namespace TaskForce.Rts
             if (reconRadar.Areas.Count > 0) FlareMarkers.Draw(view, reconRadar, Time.timeAsDouble, radar: true);
             SupplyMarkers.Draw(view, supplyCrates, SupplyVisibility);
             if (CoreMatch) DrawCorpses(view);
+            if (RegionalWeatherVisible && RegionalWeather != null)
+                for (int i = 0; i < RegionalWeather.ActiveCount; i++)
+                {
+                    var position = RegionalWeather.Positions[i];
+                    var projected = view.WorldToScreenPoint(new Vector3(position.x, 2.5f, position.y));
+                    if (projected.z <= 0) continue;
+                    GUI.color = new Color(1f, .55f, .2f);
+                    UiText.DrawMarker(new Rect(projected.x - 42, Screen.height - projected.y - 12, 100, 24), "WeatherTornado");
+                    GUI.color = previous;
+                }
             if (WaveDemo?.RescuePoint is Vector3 rescue)
                 RescueMarker.Draw(view, rescue, WaveDemo.BoardingRadius, WaveDemo.Status.Phase == WavePhase.Cleared);
         }
@@ -202,7 +265,17 @@ namespace TaskForce.Rts
                 matchSeed = ReadMatchSeed();
                 // An independent stream keeps the existing farming sequence stable.
                 WorldTime = new WorldClock(map?.worldTime ?? new WorldTimeSettings(), new System.Random(matchSeed ^ 0x3a6d19));
-                Weather = new WeatherCycle(map?.weather ?? new WeatherSettings(), matchSeed ^ 0x48cbe6, map?.regions);
+                var registered = map?.regions ?? System.Array.Empty<Map01Layout.Region>();
+                var regionalSettings = map?.regionalWeather ?? new RegionalWeatherSettings();
+                if (map != null)
+                {
+                    RegionalWeather = new RegionalWeather(regionalSettings, map.Bounds, registered);
+                    registered = System.Array.FindAll(registered, region => RegionalWeather.TryBounds(region.id, out _));
+                    applyRegionalDamage = ApplyRegionalDamage;
+                }
+                Weather = new WeatherCycle(map?.weather ?? new WeatherSettings(), matchSeed ^ 0x48cbe6, registered,
+                    regionalSettings.warningSeconds);
+                SyncRegionalWeather();
             }
             supportFloors = floors;
             supportMap = map;

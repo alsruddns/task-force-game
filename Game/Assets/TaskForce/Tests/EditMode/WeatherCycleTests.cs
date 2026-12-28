@@ -44,6 +44,8 @@ namespace TaskForce.Rts.Tests
             var regions = new[] { new Map01Layout.Region("port", 0, 0), new Map01Layout.Region("research", 1, 0) };
             var first = new WeatherCycle(settings, 112, regions);
             var second = new WeatherCycle(settings, 112, regions);
+            first.Advance(10);
+            second.Advance(10);
             var seen = new System.Collections.Generic.HashSet<WeatherKind>();
             for (int i = 0; i < 10; i++)
             {
@@ -57,7 +59,7 @@ namespace TaskForce.Rts.Tests
                 second.Advance(600);
             }
             Assert.That(seen.Count, Is.EqualTo(3));
-            first.Advance(179);
+            first.Advance(169);
             var saved = JsonUtility.FromJson<WeatherState>(JsonUtility.ToJson(first.Snapshot));
             var restored = new WeatherCycle(settings, 53, regions);
             Assert.That(restored.TryRestore(saved), Is.True);

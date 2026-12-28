@@ -286,6 +286,7 @@ namespace TaskForce.Rts
             ["WeatherActive"] = ("{0} · {1:00}:{2:00} left", "{0} · 남은 시간 {1:00}:{2:00}"),
             ["WeatherRank"] = ("{0} Lv {1}", "{0} LV{1}"),
             ["WeatherLocation"] = ("{0} · {1}", "{0} · {1}"),
+            ["WeatherRegionalWarning"] = ("{0} · {1} · {2}s", "{0} · {1} · {2}초 후"),
             ["WeatherPendingEffect"] = ("Gameplay effect pending", "게임 효과 연동 예정"),
             ["WeatherRegionForwardBase"] = ("Forward base", "전진기지"),
             ["WeatherRegionMilitary"] = ("Military", "군사시설"),

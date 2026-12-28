@@ -87,6 +87,7 @@ namespace TaskForce.Rts
                 weatherLabel = CreateLabel("Weather Status", clockPanel, 12, 25, 310);
                 PositionTop(weatherLabel.rectTransform, 12, 25, 310, 44);
                 clockPanel.gameObject.SetActive(false);
+                CreateRegionalWeatherMap();
             }
 
             var controls = (RectTransform)objectivePanel.Find("Controls");
@@ -598,28 +599,16 @@ namespace TaskForce.Rts
             string name = UiText.Get("Weather" + active.Kind);
             if (active.Level > 0) name = UiText.Get("WeatherRank", name, active.Level);
             if (active.RegionId != null)
-            {
-                string key = active.RegionId switch
-                {
-                    "forward-base" => "WeatherRegionForwardBase",
-                    "military" => "WeatherRegionMilitary",
-                    "research" => "WeatherRegionResearch",
-                    "port" => "WeatherRegionPort",
-                    "forest-checkpoint" => "WeatherRegionForest",
-                    "city-hospital" => "WeatherRegionHospital",
-                    "industry-logistics" => "WeatherRegionIndustry",
-                    _ => null
-                };
-                name = UiText.Get("WeatherLocation", name, key == null ? active.RegionId : UiText.Get(key));
-            }
+                name = UiText.Get("WeatherLocation", name, WeatherRegionName(active.RegionId));
             weatherLabel.text = UiText.Get("WeatherActive", name, seconds / 60, seconds % 60);
-            if (WeatherCycle.IsRanked(active.Kind)) weatherLabel.text += "\n" + UiText.Get("WeatherPendingEffect");
+            if (active.Kind == WeatherKind.Gust) weatherLabel.text += "\n" + UiText.Get("WeatherPendingEffect");
         }
 
         private void LateUpdate()
         {
             RefreshWorldTime();
             RefreshWeatherStatus();
+            RefreshRegionalWeather();
             RefreshInjuryTimers();
             RefreshArmorStatus();
             RefreshSkills();

@@ -61,6 +61,13 @@ MonoBehaviour:
     - 20
     - 15
     - 15
+  regionalWeather:
+    regionWidth: 500
+    warningSeconds: 10
+    tornadoMoveStat: 3
+    tornadoRadius: 15
+    tornadoDamage: 100
+    earthquakeDamagePerLevel: 50
   movementStat: 3
   playableBounds:
     serializedVersion: 2
