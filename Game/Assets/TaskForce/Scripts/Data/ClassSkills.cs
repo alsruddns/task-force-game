@@ -102,7 +102,7 @@ namespace TaskForce.Rts
                 RifleStimulant, FirstAid, InfectionTreatment, MedicStimulant, Resurrection,
                 ReconRadar, ItemRadar, ReconLeap, RadioNetwork,
                 MachineIncendiary, Firepower, RiotTraining, EngineerBarricade, JavelinExplosiveTraining, JavelinAreaRocket,
-                GroupFirstAid, TrainingFlare, TrainingBinoculars, ReconStealth, InstallationRepair
+                GroupFirstAid, TrainingFlare, TrainingBinoculars, ReconStealth, InstallationRepair, RadioSupply
             };
 
         internal static SkillDefinition Resolve(string role, GrowthSkill slot) => SkillCatalog.Resolve(role, slot, auxiliary: false);

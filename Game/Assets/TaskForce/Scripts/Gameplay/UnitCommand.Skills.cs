@@ -55,6 +55,12 @@ namespace TaskForce.Rts
         {
             if (!IsMapPreview || !AcceptsWorldInput || source == null || source != ActiveSkillUnit || Time.timeScale <= 0)
                 return SkillResult.Blocked;
+            if (skill?.Id == ClassSkills.RadioSupplyId)
+            {
+                if (!skill.TryRank(source.Progression, out _)) return SkillResult.Locked;
+                if (!ActiveEncounter.TryAimSupply(target, out var landing)) return SkillResult.InvalidTarget;
+                target = landing;
+            }
             return source.SkillOrders.Submit(skill, target, append, Time.timeAsDouble,
                 (point, range) => TryQueuedMove(source.Navigation, point, range, skill?.RequiresContact == true));
         }

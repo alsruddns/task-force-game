@@ -615,7 +615,7 @@ namespace TaskForce.Rts
             }
             string name = WeatherDisplayName(active, UiText.IsKorean);
             weatherLabel.text = UiText.Get("WeatherActive", name, seconds / 60, seconds % 60);
-            if (active.Kind == WeatherKind.Gust) weatherLabel.text += "\n" + UiText.Get("WeatherPendingEffect");
+            if (active.Kind == WeatherKind.Gust) weatherLabel.text += "\n" + UiText.Get("WeatherSupplyGust");
         }
 
         private void LateUpdate()

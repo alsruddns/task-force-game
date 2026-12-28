@@ -100,6 +100,15 @@ namespace TaskForce.Rts
             radioNetworkReduction = 0;
         }
 
+        internal bool TrySupplyPreview(double now, out Vector3 point, out double remaining)
+        {
+            point = default;
+            remaining = 0;
+            return squadMember?.SkillOrders?.TrySupplyPreview(now, out point, out remaining) == true;
+        }
+
+        internal bool DeliverRadioSupplies(Vector3 point) => encounter.DeliverRadioSupplies(point);
+
         internal bool CanPlaceTrainingFlare(Vector3 point) => encounter.CanPlaceTrainingFlare(point);
 
         internal bool PlaceTrainingFlare(Vector3 point, SkillRankData rank) =>

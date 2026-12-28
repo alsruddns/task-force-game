@@ -81,6 +81,12 @@ namespace TaskForce.Rts
         internal SkillResult SubmitAimedSkill(SkillTarget target, bool append = false)
         {
             if (aimedSkill == null) return SkillResult.InvalidTarget;
+            if (aimedSkill.Id == ClassSkills.RadioSupplyId)
+            {
+                var right = cameraController.ViewCamera.transform.right;
+                float yaw = Mathf.Atan2(-right.z, right.x) * Mathf.Rad2Deg;
+                target = new SkillTarget(target.Point, yaw: yaw);
+            }
             SkillInputResult = command.UseSkill(skillSource, aimedSkill, target, appendSkill || append);
             CancelGesture();
             return SkillInputResult;

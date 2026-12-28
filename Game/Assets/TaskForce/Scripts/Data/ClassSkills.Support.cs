@@ -127,6 +127,12 @@ namespace TaskForce.Rts
             }, (actor, _, rank) => actor.ApplyRadioNetwork(rank, UnityEngine.Time.timeAsDouble),
             labelKey: "SkillRadioNetwork");
 
+        internal const string RadioSupplyId = "training-supply-support";
+        internal static readonly SkillDefinition RadioSupply = new(RadioSupplyId, GrowthSkill.Training, 4,
+            SkillDelivery.Instant, SkillTargetKind.Point, new[] { new SkillRankData(50, 120, preparation: 5) },
+            null, labelKey: "SkillRadioSupply",
+            tryCommit: (actor, target, _) => actor.DeliverRadioSupplies(target.Point));
+
         internal static readonly SkillDefinition TrainingFlare = new("training-flare", GrowthSkill.Training, 2,
             SkillDelivery.Instant, SkillTargetKind.Point, new[] { new SkillRankData(20, 40, range: 300, duration: 20, areaRadius: 300) },
             null, (actor, target, _) => actor.CanPlaceTrainingFlare(target.Point), labelKey: "SkillTrainingFlare",

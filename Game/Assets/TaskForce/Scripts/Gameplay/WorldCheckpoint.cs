@@ -6,7 +6,7 @@ using UnityEngine;
 namespace TaskForce.Rts
 {
     internal enum MonsterSpawnSource { Independent, Wave, Roaming }
-    internal enum SupplySource { Fixed, Farm, Dropped }
+    internal enum SupplySource { Fixed, Farm, Dropped, RadioSupport }
     internal enum SupplyStorage { Treatment, Equipment, Loose }
 
     [Serializable]

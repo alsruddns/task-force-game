@@ -864,3 +864,14 @@ GDD v0.86 §4·§10.5, AGENTS.md v29. 출격 전 편성 화면과 전장 **≡ �
 - Play Mode `Map01EnvironmentKitTests|Map01WeatherTests.LiveMapWeatherCombinesNightVisionMovementAndResources|Map01PlayerSaveTests.PendingInstallationsAndRecoveryResumeIndependentlyFromPlayerMenu` 4/4. 배치 거리·중복 점유·중첩 회복·상급 감염·HP 상한·만료, 야간 전환과 장비별 상태, 실제 저장 메뉴에서 남은 시간과 인벤토리 이어하기를 검증했다.
 - Windows x64 `Game/Builds/TFCORE13B/TaskForce.exe`. 숨김 BelowNormal에서 `-batchmode -nographics -job-worker-count 2 -tfCore13B -tfFarmSeed 3112` 8인, `-tfKitSolo` 추가 1인. 격리 프로필의 기타 슬롯 설치 경로와 날씨 효과, 도감, 설치물 HUD, 만료 확인. 두 실행 종료 코드 0. 로그 `Game/Logs/TFCORE13B-Windows-{Solo,Eight}.log`.
 - 품목의 일반 경기 획득 수량·가중치는 확정 대기 중이다. 실제 화면·수동 입력, 장시간·대규모 부하는 미검증이다.
+
+## TF-CORE-13C Map01 통신병 보급지원
+
+기준 GDD v0.86 §6.4·§8.5, AGENTS.md v29 및 이번 단계 승인. 통신병 군사훈련 4단계에서 B → E로 착지점을 지정한다. 5초 동안 착지점에 낙하산 표식과 남은 시간을 표시하고, 완료 시 게임 공통 탄창 8개·치료제 2개·감염치료제 2개를 기존 바닥 아이템 흐름으로 배치한다. 기존 B → R은 재장전 입력이다. 물품은 종류별로 표시하며 회수하지 않으면 남는다. 기본 소모량은 MP 50, 기본 재사용 대기시간은 120초다. 완료 전 수동 취소나 착지 실패는 비용을 차감하지 않는다. 기존 예약 순서와 일시정지 규칙을 따른다.
+
+돌풍은 지정 시점에 경기 시드·기상 이벤트·경기 시간·지정 위치를 사용해 화면의 상하좌우 한 방향을 선택한다. 이번 보급지원에만 승인된 LV1~4 오프셋 5/10/15/20m를 적용한다. §8.5의 기존 15/30/45/60m 수치는 다른 효과에 적용하거나 수정하지 않았다. 기존 보급품 배치의 같은 층·유효 지면·도달 가능성 검사를 사용하며 지정점이나 오프셋 착지점이 유효하지 않으면 요청을 거절한다. 대기 중 저장은 결정된 착지점과 남은 시간을 기존 명령 큐에 저장하고 기상이 달라져도 다시 추첨하지 않는다. 완료된 미회수 물품은 기존 월드 아이템 저장 형식을 따른다. 별도 최대 지정 거리는 확정 대기 중이다.
+
+- Edit Mode `SupplySupportTests` 5/5, `SkillRegistryTests` 12/12. 새 보조 슬롯과 기존 스킬 배정, 네 등급의 오프셋과 화면 축·결정론, 평상시 오프셋 없음, 군사훈련 해금 및 기본 MP·CD·대기시간을 확인했다.
+- Play Mode `Map01SupplySupportTests` 1/1. 편성·출격, 보조 스킬 HUD 입력, 유효하지 않은 지정점·취소, 실제 일시정지 저장 및 이어하기, 바뀐 기상에서 착지점 유지, 완료 시 한 번만 생성 및 기본 MP·CD, 세 품목의 실제 인벤토리 수량과 회수 중복 방지를 검증했다.
+- Windows x64 `Game/Builds/TFCORE13C/TaskForce.exe` 별도 빌드 성공. 숨김 BelowNormal, `-batchmode -nographics -job-worker-count 2 -tfCore13C -tfFarmSeed 3112`. Map01 편성에서 통신병 한 명을 출격시키고 B → E의 지정, LV4 20m 착지점, 4.99초에는 미지급, 5초 이후 1회 지급과 MP 차감을 확인했다. 종료 코드 0. 로그 `Game/Logs/TFCORE13C-Windows-Solo.log`.
+- 실제 화면의 낙하산 표식과 한글 가독성, 키보드·마우스 수동 조작, 장시간·대규모 부하는 미검증이다.

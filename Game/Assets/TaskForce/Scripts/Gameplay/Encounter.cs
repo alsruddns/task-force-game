@@ -243,6 +243,8 @@ namespace TaskForce.Rts
             foreach (var actor in Actors)
             {
                 if (!actor.Alive || (actor.Enemy && !spottedEnemies.Contains(actor))) continue;
+                if (actor.TrySupplyPreview(Time.timeAsDouble, out var landing, out double remaining))
+                    SupplyMarkers.DrawIncoming(view, landing, remaining);
                 Vector3 p = view.WorldToScreenPoint(actor.transform.position + Vector3.up * 2.25f);
                 if (p.z <= 0) continue;
                 Color marker = contrast ? (actor.Enemy ? new Color(1f, .76f, .25f) : new Color(.35f, .73f, 1f))

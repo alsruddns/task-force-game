@@ -30,6 +30,22 @@ namespace TaskForce.Rts
             GUI.color = previous;
         }
 
+        internal static void DrawIncoming(Camera camera, Vector3 landing, double remaining)
+        {
+            var point = camera.WorldToScreenPoint(landing);
+            if (point.z <= 0) return;
+            Color previous = GUI.color;
+            GUI.color = new Color(.55f, .88f, 1f);
+            float y = Screen.height - point.y;
+            GUI.DrawTexture(new Rect(point.x - 8, y - 27, 16, 4), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(point.x - 11, y - 23, 22, 3), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(point.x - 6, y - 20, 2, 7), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(point.x + 4, y - 20, 2, 7), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(point.x - 4, y - 13, 8, 5), Texture2D.whiteTexture);
+            UiText.DrawMarker(new Rect(point.x + 14, y - 30, 170, 24), "SupplyDropIncoming", Math.Ceiling(remaining));
+            GUI.color = previous;
+        }
+
         internal static SupplyCrate Pick(Camera camera, IReadOnlyList<SupplyCrate> crates, Vector2 pointer,
             Func<SupplyCrate, SupplyMarkerVisibility> visibility)
         {
@@ -52,6 +68,16 @@ namespace TaskForce.Rts
         {
             Vector3 screen = camera.WorldToScreenPoint(crate.Position + Vector3.up * .5f);
             point = screen;
+            if (crate.Source == SupplySource.RadioSupport)
+            {
+                if (crate.IsEmpty) return false;
+                point.y -= crate.Equipment?.Kind switch
+                {
+                    ItemKind.Treatment => 25,
+                    ItemKind.InfectionCure => 50,
+                    _ => 0
+                };
+            }
             return screen.z > 0 && screen.x >= 0 && screen.x <= Screen.width &&
                 screen.y >= 0 && screen.y <= Screen.height;
         }

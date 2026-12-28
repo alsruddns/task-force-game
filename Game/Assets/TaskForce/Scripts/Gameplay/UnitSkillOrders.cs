@@ -42,6 +42,16 @@ namespace TaskForce.Rts
         internal UnitSkillOrders(SquadUnit unit, Combatant actor) { this.unit = unit; this.actor = actor; }
         internal SkillResult Result { get; private set; }
         internal SkillResult LastFailure { get; private set; }
+        internal bool TrySupplyPreview(double now, out Vector3 point, out double remaining)
+        {
+            point = default;
+            remaining = 0;
+            if (!preparing || current?.Skill?.Id != ClassSkills.RadioSupplyId) return false;
+            point = current.Target.Point;
+            remaining = Math.Max(0, prepareUntil - now);
+            return true;
+        }
+
         internal int Pending => pending.Count + (current != null ? 1 : 0);
 
         internal RechargeCheckpoint[] CaptureRecharges(double now)
@@ -184,7 +194,7 @@ namespace TaskForce.Rts
             target.Resolve(skill.Target, actor, out var point) && InSkillRange(skill, target, point, rank);
 
         private bool InSkillRange(SkillDefinition skill, SkillTarget target, Vector3 point, SkillRankData rank) =>
-            (skill.Target is SkillTargetKind.Placement or SkillTargetKind.Installation ||
+            (skill.Target is SkillTargetKind.Placement or SkillTargetKind.Installation || skill.Id == ClassSkills.RadioSupplyId ||
                 (actor.transform.position - point).sqrMagnitude <= rank.Range * rank.Range) &&
             (!skill.RequiresContact || target.Ally == null || target.Ally == actor || actor.CanReachUnitSupport(point));
 

@@ -139,6 +139,11 @@ MonoBehaviour:
       definitionId: training-flare
       investment: 4
       requiredRank: 2
+    - auxiliary: 1
+      slot: 2
+      definitionId: training-supply-support
+      investment: 4
+      requiredRank: 4
   - id: machine-gunner
     bindings:
     - auxiliary: 0
