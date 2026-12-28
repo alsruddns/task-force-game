@@ -18,7 +18,7 @@ namespace TaskForce.Art.CompareBodies
 {
     public static class Build17
     {
-        const string Root="Assets/TaskForce/Art/TFART17",Report="../Docs/Art/TFART17";
+        static string Root="Assets/TaskForce/Art/TFART17",Report="../Docs/Art/TFART17",SceneName="TFART17_Preview";
         static void Check(bool ok,string message){if(!ok)throw new Exception("TFART17 "+message);}
         [Serializable] class Stat{public string name;public int nearVerts,farVerts,nearTris,farTris;public float clusterSize;}
         static List<Stat> stats=new();
@@ -35,9 +35,19 @@ namespace TaskForce.Art.CompareBodies
         [MenuItem("Task Force/Art/Build TF-ART-17 MPFB comparable body")]
         public static void Build()
         {
+            Root="Assets/TaskForce/Art/TFART17";Report="../Docs/Art/TFART17";SceneName="TFART17_Preview";BuildSelected();
+        }
+        [MenuItem("Task Force/Art/Build TF-ART-18 fitted native body")]
+        public static void BuildFitted()
+        {
+            Root="Assets/TaskForce/Art/TFART18";Report="../Docs/Art/TFART18";SceneName="TFART18_Preview";BuildSelected();
+        }
+        static void BuildSelected()
+        {
+            stats.Clear();
             var scene=EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART15B/TFART15B_Preview.unity",OpenSceneMode.Single);
-            EditorSceneManager.SaveScene(scene,Root+"/TFART17_Preview.unity",true);
-            scene=EditorSceneManager.OpenScene(Root+"/TFART17_Preview.unity",OpenSceneMode.Single);
+            EditorSceneManager.SaveScene(scene,Root+"/"+SceneName+".unity",true);
+            scene=EditorSceneManager.OpenScene(Root+"/"+SceneName+".unity",OpenSceneMode.Single);
             foreach(var guid in AssetDatabase.FindAssets("t:Mesh",new[]{Root+"/Meshes"}))AssetDatabase.DeleteAsset(AssetDatabase.GUIDToAssetPath(guid));
             var cam=UnityEngine.Object.FindFirstObjectByType<Camera>();
             var m=new Metrics();

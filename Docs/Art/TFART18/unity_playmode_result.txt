@@ -1,0 +1,5 @@
+Unity Play Mode TaskForce.Art 20/20 passed, hidden batch exit 0.
+TFART18 OldGnm travel=8.667 root=0.0415 maxJoint=9.49
+TFART18 MocapGnm travel=8.667 root=0.0415 maxJoint=12.77
+TFART18 MocapMpfb travel=8.667 root=0.0415 maxJoint=14.49
+TFART18_RUNTIME_PASS three matched comparison models, native avatar, actual deformation, LOD and wardrobe

@@ -1,0 +1,2 @@
+TFART18_RENDER_PASS matched static, walk and jog poses
+Exiting batchmode successfully now!

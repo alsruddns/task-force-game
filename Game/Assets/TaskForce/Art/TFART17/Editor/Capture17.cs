@@ -14,7 +14,7 @@ namespace TaskForce.Art.CompareBodies
 {
     public static class Capture17
     {
-        const string Folder="../Docs/Art/TFART17",Frames="../TestResults/art17-frames";
+        static string Folder="../Docs/Art/TFART17",Frames="../TestResults/art17-frames",ScenePath="Assets/TaskForce/Art/TFART17/TFART17_Preview.unity"; static bool fitted;
         [Serializable] class Metric{public string variant;public float travel,rootStep,boneDelta,clothedHeight;public int bodyBones,skinRenderers,triangles;}
         [Serializable] class Report{public string graphics;public Metric[] variants;}
         class Proxy{public SkinnedMeshRenderer source;public Mesh mesh;public Transform visual;}
@@ -32,20 +32,21 @@ namespace TaskForce.Art.CompareBodies
         static void Destroy(Proxy[] p){foreach(var v in p){v.source.enabled=true;UnityEngine.Object.DestroyImmediate(v.visual.gameObject);UnityEngine.Object.DestroyImmediate(v.mesh);}}
         static void CameraPose(Camera c,Vector3 center,Vector3 offset,float size){c.orthographicSize=size;c.transform.position=center+offset;c.transform.LookAt(center);}
         static bool warmed;
-        public static void Capture()
-        {
+        public static void Capture(){Folder="../Docs/Art/TFART17";Frames="../TestResults/art17-frames";ScenePath="Assets/TaskForce/Art/TFART17/TFART17_Preview.unity";fitted=false;CaptureSelected();}
+        public static void CaptureFitted(){Folder="../Docs/Art/TFART18";Frames="../TestResults/art18-frames";ScenePath="Assets/TaskForce/Art/TFART18/TFART18_Preview.unity";fitted=true;CaptureSelected();}
+        static void CaptureSelected(){
             ShaderUtil.allowAsyncCompilation=false;if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)throw new Exception("No graphics device");
             Directory.CreateDirectory(Frames);var previous=QualitySettings.renderPipeline;
             try
             {
-                EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART17/TFART17_Preview.unity",OpenSceneMode.Single);
+                EditorSceneManager.OpenScene(ScenePath,OpenSceneMode.Single);
                 var camera=UnityEngine.Object.FindFirstObjectByType<Camera>();var light=UnityEngine.Object.FindFirstObjectByType<ArtLightingPreset>();light.Apply(false,false);
                 var tracks=UnityEngine.Object.FindObjectsByType<ComparisonGaitPreview>(FindObjectsSortMode.None).OrderBy(a=>a.Style).ToArray();
                 var actors=UnityEngine.Object.FindObjectsByType<VignetteActor>(FindObjectsSortMode.None);
                 if(tracks.Length!=3)throw new Exception("Comparison tracks missing");
                 foreach(var a in actors){a.GetComponent<Animator>().runtimeAnimatorController.animationClips.First(c=>c.name=="Idle").SampleAnimation(a.gameObject,0);a.GetComponent<DistanceMeshPreview>().Apply(false);}
                 foreach(var a in tracks)a.Idle.SampleAnimation(a.gameObject,0);
-                var pAll=Proxies(actors.Select(a=>a.gameObject).ToArray());Bake(pAll);Render(camera,Folder+"/ART17_RTS_Day.png",1920,1080);Destroy(pAll);
+                var pAll=Proxies(actors.Select(a=>a.gameObject).ToArray());Bake(pAll);Render(camera,Folder+(fitted?"/ART18_RTS_Day.png":"/ART17_RTS_Day.png"),1920,1080);Destroy(pAll);
                 var pivot=tracks[1].transform.position+Vector3.back*3.2f-Vector3.right*3.5f;
                 foreach(var a in actors)a.gameObject.SetActive(tracks.Any(t=>t.gameObject==a.gameObject));
                 foreach(var a in tracks)
@@ -56,6 +57,7 @@ namespace TaskForce.Art.CompareBodies
                 // Body-only fair framing: one unit at a time, exact same position and same fixed lighting.
                 foreach(var a in tracks)
                 {
+                    if(fitted && a.Style!=ComparisonGaitPreview.Variant.MocapMpfb)continue;
                     foreach(var t in tracks)t.gameObject.SetActive(t==a);
                     a.Idle.SampleAnimation(a.gameObject,0);a.transform.SetPositionAndRotation(pivot,Quaternion.Euler(0,90,0));
                     var p=Proxies(new[]{a.gameObject});Bake(p);var center=pivot+Vector3.up*.90f;
@@ -65,8 +67,10 @@ namespace TaskForce.Art.CompareBodies
                     CameraPose(camera,center,new Vector3(1.2f,1.4f,-6.4f),1.15f);Render(camera,Folder+$"/{a.Style}_Walk_Side.png",1080,1080);
                     a.Walk.SampleAnimation(a.gameObject,a.Walk.length*.55f);a.transform.SetPositionAndRotation(pivot,Quaternion.Euler(0,90,0));Bake(p);
                     CameraPose(camera,center,new Vector3(6,1.9f,-4.0f),1.15f);Render(camera,Folder+$"/{a.Style}_Walk_Quarter.png",1080,1080);
+                    if(fitted){a.Jog.SampleAnimation(a.gameObject,a.Jog.length*.3f);Bake(p);Render(camera,Folder+"/MocapMpfb_Jog_Quarter.png",1080,1080);}
                     Destroy(p);
                 }
+                if(fitted){light.RestorePipeline();Debug.Log("TFART18_RENDER_PASS matched static, walk and jog poses");return;}
                 // Same path, speed, cadence, pose phase and stop. A/B/C from left to right in side view.
                 for(int n=0;n<tracks.Length;n++)
                 {
