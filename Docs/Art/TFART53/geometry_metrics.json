@@ -1,0 +1,15 @@
+{
+    "beforeRenderers": 44,
+    "afterRenderers": 44,
+    "beforeTriangles": 70747,
+    "afterTriangles": 72483,
+    "beforeSubmeshes": 195,
+    "afterSubmeshes": 196,
+    "beforeMaterials": 51,
+    "afterMaterials": 53,
+    "removedVehicle": 1812,
+    "removedProps": 96,
+    "vehicleTriangles": 2964,
+    "propTriangles": 680,
+    "actors": 8
+}

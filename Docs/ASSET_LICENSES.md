@@ -232,3 +232,7 @@ Derived from approved original ART26 garment meshes and existing body/rig (MPFB2
 ### TF-ART-52 — Original clinic materials and detail
 
 Original deterministic masonry/roof albedo/normal maps, opaque glass/interior-hint atlas and original thin decorative meshes. Existing authored clinic and verified earlier CC0 environment textures/props retained, no new third-party assets, models, audio, asset licenses or functionality.
+
+### TF-ART-53 — Original civilian van and wooden scenery
+
+Original static model geometry, paint/opaque glazing and wood texture maps. Prior authored/verified CC0 environment texture and material provenance unchanged. No new third-party asset, actual functional vehicle model, music or license.

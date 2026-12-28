@@ -107,6 +107,27 @@ namespace TaskForce.Art.SlicePreview
                 Debug.Log("TFART52_CAPTURE_PASS "+SystemInfo.graphicsDeviceName);
             }finally{QualitySettings.renderPipeline=prior;}
         }
+        public static void CaptureProps53()
+        {
+            ShaderUtil.allowAsyncCompilation=false;if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)throw new Exception("No GPU");var prior=QualitySettings.renderPipeline;
+            const string output="../Docs/Art/TFART53";
+            try{
+                for(int j=0;j<2;j++){
+                    string label=j==0?"Before":"After";EditorSceneManager.OpenScene(j==0?"Assets/TaskForce/Art/TFART52/TFART52_Preview.unity":"Assets/TaskForce/Art/TFART53/TFART53_Preview.unity");
+                    var study=UnityEngine.Object.FindFirstObjectByType<Art50Slice>();var c=study.View;var look=UnityEngine.Object.FindFirstObjectByType<Art36LookPreview>();look.Apply(true,false,false);
+                    study.SetManual(true);study.Initialize();foreach(var a in study.Actors)a.GetComponent<DistanceMeshPreview>().Apply(false);
+                    for(int f=0;f<=126;f++)study.Advance(f*.05f,.05f);
+                    var proxies=CaptureProxies(study.Actors);Bake(proxies);var rt=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);rt.Create();c.targetTexture=rt;var im=new Texture2D(1920,1080,TextureFormat.RGB24,false);
+                    PlaceCamera(c,false);study.BuildHud(1920,1080);Canvas.ForceUpdateCanvases();Render(c,rt,im,output+"/RTS_"+label+".png",true);
+                    var center=new Vector3(27,.95f,-3.1f);c.transform.position=center+new Vector3(19,18,14);c.transform.LookAt(center);c.orthographicSize=3.7f;
+                    study.BuildHud(1920,1080);study.ShowRoster(false);Canvas.ForceUpdateCanvases();Render(c,rt,im,output+"/Van_"+label+".png",true);
+                    center=new Vector3(5.65f,.39f,8.75f);c.transform.position=center+new Vector3(10,16,-13);c.transform.LookAt(center);c.orthographicSize=1.65f;
+                    study.BuildHud(1920,1080);study.ShowRoster(false);Canvas.ForceUpdateCanvases();Render(c,rt,im,output+"/Props_"+label+".png",true);
+                    c.targetTexture=null;rt.Release();UnityEngine.Object.DestroyImmediate(rt);UnityEngine.Object.DestroyImmediate(im);Dispose(proxies);look.Restore();
+                }
+                Debug.Log("TFART53_CAPTURE_PASS "+SystemInfo.graphicsDeviceName);
+            }finally{QualitySettings.renderPipeline=prior;}
+        }
         public static void Stills()=>Capture(false);
         public static void Movie()=>Capture(true);
         static void Capture(bool movie)
