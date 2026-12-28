@@ -1,0 +1,72 @@
+{
+    "gpu": "Radeon RX 570 Series",
+    "frames": 144,
+    "width": 1280,
+    "height": 720,
+    "fps": 20,
+    "duration": 7.199999809265137,
+    "avgCaptureMs": 71.11740112304688,
+    "p95CaptureMs": 84.78500366210938,
+    "variants": [
+        {
+            "actor": "Ethan_rigidIdle",
+            "bones": 53,
+            "nearTriangles": 20538,
+            "farTriangles": 9844,
+            "skinRenderers": 3,
+            "materials": 25,
+            "maxPlantError": 0.12212278693914414,
+            "minBallHeight": 0.013779375702142716,
+            "peakTurnStep": 0.0,
+            "peakWalkStep": 14.568052291870118,
+            "rootError": 0.0,
+            "rootRotationError": 0.0,
+            "minimumMeshHeight": -0.0026019513607025148
+        },
+        {
+            "actor": "Ethan_plantedTurn",
+            "bones": 53,
+            "nearTriangles": 20538,
+            "farTriangles": 9844,
+            "skinRenderers": 3,
+            "materials": 25,
+            "maxPlantError": 6.123996740825532e-7,
+            "minBallHeight": 0.013778820633888245,
+            "peakTurnStep": 3.744415521621704,
+            "peakWalkStep": 14.568052291870118,
+            "rootError": 0.0,
+            "rootRotationError": 0.0,
+            "minimumMeshHeight": -0.00260220468044281
+        },
+        {
+            "actor": "Claire_rigidIdle",
+            "bones": 53,
+            "nearTriangles": 21665,
+            "farTriangles": 10950,
+            "skinRenderers": 3,
+            "materials": 27,
+            "maxPlantError": 0.11154051870107651,
+            "minBallHeight": 0.01611415110528469,
+            "peakTurnStep": 0.0,
+            "peakWalkStep": 15.065300941467286,
+            "rootError": 0.0,
+            "rootRotationError": 0.0,
+            "minimumMeshHeight": -0.00207311799749732
+        },
+        {
+            "actor": "Claire_plantedTurn",
+            "bones": 53,
+            "nearTriangles": 21665,
+            "farTriangles": 10950,
+            "skinRenderers": 3,
+            "materials": 27,
+            "maxPlantError": 4.6566128730773928e-7,
+            "minBallHeight": 0.016113754361867906,
+            "peakTurnStep": 4.076529502868652,
+            "peakWalkStep": 15.065300941467286,
+            "rootError": 0.0,
+            "rootRotationError": 0.0,
+            "minimumMeshHeight": -0.0020735382568091156
+        }
+    ]
+}
