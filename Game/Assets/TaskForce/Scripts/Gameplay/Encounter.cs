@@ -304,6 +304,7 @@ namespace TaskForce.Rts
             }
             supportFloors = floors;
             supportMap = map;
+            if (coreMatch) EnsurePlacementRules();
             Config = config;
             config.Validate();
             VisionSettings = coreMatch ? MatchCoreRules.ForMapVision(vision) : vision;

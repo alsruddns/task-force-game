@@ -126,7 +126,7 @@ namespace TaskForce.Rts.Tests
             yield return Deploy("Engineer (4 max)");
             var encounter = command.ActiveEncounter;
             var pad = new Vector3(-1096, 0, -1165);
-            Assert.That(member.Navigation.Agent.Warp(pad + Vector3.back * 4), Is.True);
+            Assert.That(member.Navigation.Agent.Warp(pad + Vector3.back * .8f), Is.True);
             Assert.That(leader.Navigation.Agent.Warp(pad + Vector3.left * 225), Is.True);
             var item = new ItemInstance(InventoryCatalog.FindPickup("barricade"));
             Assert.That(member.Inventory.TryStore(item), Is.True);

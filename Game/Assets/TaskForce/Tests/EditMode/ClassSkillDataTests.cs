@@ -61,8 +61,8 @@ namespace TaskForce.Rts.Tests
                 Assert.That(progress.InvestSkill(GrowthSkill.R, i), Is.EqualTo(InvestmentResult.Applied));
                 Assert.That(ClassSkills.ReconRadar.TryRank(progress, out var radar), Is.True);
                 Assert.That(ClassSkills.ReconLeap.TryRank(progress, out var leap), Is.True);
-                Assert.That((radar.AreaRadius, radar.Duration, radar.Energy, radar.Cooldown), Is.EqualTo((600f + 100 * i, durations[i], 30, 60d)));
-                Assert.That((leap.Range, leap.Energy, leap.Cooldown), Is.EqualTo((100f + 50 * i, 40, 34d)));
+                Assert.That((radar.AreaRadius, radar.Duration, radar.Energy, radar.Cooldown), Is.EqualTo((300f + 100 * i, durations[i], 30, 60d)));
+                Assert.That((leap.Range, leap.Energy, leap.Cooldown), Is.EqualTo((50f + 10 * i, 40, 45d)));
                 Assert.That(progress.InvestSkill(GrowthSkill.Training, i), Is.EqualTo(InvestmentResult.Applied));
                 Assert.That(ClassSkills.ReconStealth.TryRank(progress, out _), Is.EqualTo(i >= 1));
                 Assert.That(ClassSkills.ReconBinoculars.TryRank(progress, out _), Is.EqualTo(i >= 2));

@@ -90,21 +90,22 @@ namespace TaskForce.Rts
             labelKey: "SkillReconStealth");
 
         internal static readonly SkillDefinition ReconRadar = new("recon-radar", GrowthSkill.W, 1,
-            SkillDelivery.Instant, SkillTargetKind.Self, new[]
+            SkillDelivery.Instant, SkillTargetKind.Placement, new[]
             {
-                new SkillRankData(30, 60, duration: 120, areaRadius: 600),
-                new SkillRankData(30, 60, duration: 130, areaRadius: 700),
-                new SkillRankData(30, 60, duration: 150, areaRadius: 800),
-                new SkillRankData(30, 60, duration: 180, areaRadius: 900)
-            }, null, labelKey: "SkillReconRadar", tryCommit: (actor, _, rank) => actor.InstallReconRadar(rank));
+                new SkillRankData(30, 60, range: 1, duration: 120, areaRadius: 300, installationHealth: 150),
+                new SkillRankData(30, 60, range: 1, duration: 130, areaRadius: 400, installationHealth: 150),
+                new SkillRankData(30, 60, range: 1, duration: 150, areaRadius: 500, installationHealth: 150),
+                new SkillRankData(30, 60, range: 1, duration: 180, areaRadius: 600, installationHealth: 150)
+            }, null, labelKey: "SkillReconRadar",
+            tryCommit: (actor, target, rank) => actor.InstallReconRadar(target.Point, target.Yaw, rank));
 
         internal static readonly SkillDefinition ReconLeap = new("recon-leap", GrowthSkill.R, 1,
             SkillDelivery.Instant, SkillTargetKind.Point, new[]
             {
-                new SkillRankData(40, 34, range: 100),
-                new SkillRankData(40, 34, range: 150),
-                new SkillRankData(40, 34, range: 200),
-                new SkillRankData(40, 34, range: 250)
+                new SkillRankData(40, 45, range: 50),
+                new SkillRankData(40, 45, range: 60),
+                new SkillRankData(40, 45, range: 70),
+                new SkillRankData(40, 45, range: 80)
             }, null, (actor, target, rank) => actor.CanStartReconLeap(target.Point, rank.Range), labelKey: "SkillReconLeap",
             tryCommit: (actor, target, rank) => actor.TryReconLeap(target.Point, rank.Range));
 

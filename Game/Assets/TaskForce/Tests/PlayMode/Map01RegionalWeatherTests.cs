@@ -49,7 +49,7 @@ namespace TaskForce.Rts.Tests
         public IEnumerator EarthquakeWarnsDamagesOnlyInsideAndReleasesDestroyedPlacement()
         {
             var pad = new Vector3(-1096, 0, -1165);
-            Assert.That(unit.Navigation.Agent.Warp(pad + Vector3.back * 4), Is.True);
+            Assert.That(unit.Navigation.Agent.Warp(pad + Vector3.back * .8f), Is.True);
             Map01WeatherTests.SetWeather(encounter);
             Assert.That(encounter.PlaceSkillBarricade(actor, pad, 0, 50), Is.True);
             var built = encounter.Installations[0];

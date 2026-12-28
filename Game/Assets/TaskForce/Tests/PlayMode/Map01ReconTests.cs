@@ -123,34 +123,58 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
-        public void RadarReservesGroundTemporarilyAndSharesDetectionWithoutChangingVision()
+        public void RadarIsTargetedHasTwoIndependentSlotsAndReleasesReservedGround()
         {
             Train(GrowthSkill.W, 1);
-            Assert.That(scout.Navigation.Agent.Warp(Anchor + Vector3.right * 5), Is.True);
+            Assert.That(scout.Navigation.Agent.Warp(RadarGround + Vector3.right * 1.05f), Is.True);
             double energy = actor.Energy;
             Press("Skill W");
-            Assert.That(scout.SkillOrders.Result, Is.EqualTo(SkillResult.InvalidTarget));
+            Assert.That(input.AimingSkill, Is.True);
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(actor.Energy, Is.EqualTo(energy));
+            Press("Skill W");
+            Assert.That(input.SubmitAimedSkill(new SkillTarget(RadarGround)), Is.EqualTo(SkillResult.InvalidTarget));
             Assert.That(actor.Energy, Is.EqualTo(energy));
             Assert.That(encounter.ReconRadar.Areas, Is.Empty);
 
-            Assert.That(scout.Navigation.Agent.Warp(RadarGround), Is.True);
+            Assert.That(scout.Navigation.Agent.Warp(RadarGround + Vector3.right * .8f), Is.True);
             Press("Skill W");
+            Assert.That(input.SubmitAimedSkill(new SkillTarget(RadarGround)), Is.EqualTo(SkillResult.Applied));
             double now = Time.timeAsDouble;
-            Assert.That(scout.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
+            var first = encounter.Installations[0];
+            Assert.That(first.Health, Is.EqualTo(150));
             Assert.That(actor.Energy, Is.EqualTo(energy - 30));
             Assert.That(scout.SkillOrders.Read(ClassSkills.ReconRadar, now).Seconds, Is.EqualTo(60).Within(.01));
-            Assert.That(encounter.ReconRadar.Areas.Count, Is.EqualTo(1));
-            Assert.That(encounter.ReconRadar.Covers(RadarGround + Vector3.right * 600, now), Is.True);
-            Assert.That(encounter.ReconRadar.Covers(RadarGround + Vector3.right * 601, now), Is.False);
-            var point = RadarGround + Vector3.right * 450;
+            Assert.That(encounter.ReconRadar.Covers(RadarGround + Vector3.right * 300, now), Is.True);
+            Assert.That(encounter.ReconRadar.Covers(RadarGround + Vector3.right * 301, now), Is.False);
+            var weather = encounter.Weather.Snapshot;
+            weather.hasPlans = false;
+            weather.options.fixedKind = WeatherKind.Fog;
+            Assert.That(encounter.RestoreWeather(weather), Is.True);
+            var point = RadarGround + Vector3.right * 250;
             var target = encounter.SpawnResolved(point, 10000);
             target.SetOrder(Order.Stop);
             Assert.That(encounter.CanSquadSee(point), Is.False);
             Assert.That(encounter.IsSpotted(target), Is.True);
-            Assert.That(ClassSkills.ReconRadar.TryRank(scout.Progression, out var rank), Is.True);
-            Assert.That(encounter.InstallReconRadar(RadarGround, rank, now), Is.False);
-            Assert.That(encounter.ReconRadar.Covers(point, now + 120), Is.False);
-            Assert.That(encounter.InstallReconRadar(RadarGround, rank, now + 120), Is.True);
+
+            Assert.That(ClassSkills.ReconRadar.TryGetRank(2, out var rank), Is.True);
+            Assert.That(encounter.PlaceReconRadar(actor, RadarGround, 0, rank), Is.False);
+            var secondPoint = RadarGround + Vector3.forward * 3;
+            Assert.That(scout.Navigation.Agent.Warp(secondPoint + Vector3.right * .8f), Is.True);
+            Assert.That(encounter.PlaceReconRadar(actor, secondPoint, 0, rank), Is.True);
+            var second = encounter.Installations[1];
+            var thirdPoint = RadarGround + Vector3.back * 3;
+            Assert.That(scout.Navigation.Agent.Warp(thirdPoint + Vector3.right * .8f), Is.True);
+            Assert.That(encounter.PlaceReconRadar(actor, thirdPoint, 0, rank), Is.False);
+            encounter.AdvanceInstallations(now + 120.01, .01f);
+            Assert.That(first.Active, Is.False);
+            Assert.That(second.Active, Is.True);
+            Assert.That(encounter.ReconRadar.Areas.Count, Is.EqualTo(1));
+            Assert.That(encounter.PlaceReconRadar(actor, thirdPoint, 0, rank), Is.True);
+            second.Damage(150);
+            Assert.That(second.Active, Is.False);
+            Assert.That(encounter.ReconRadar.Areas.Count, Is.EqualTo(1));
+            Assert.That(encounter.PlacementFloors.CheckPlacement(secondPoint, now), Is.EqualTo(MapPlacementResult.Placed));
         }
 
         [UnityTest]
@@ -159,11 +183,11 @@ namespace TaskForce.Rts.Tests
             Train(GrowthSkill.R, 1);
             double mp = actor.Energy;
             var start = scout.transform.position;
-            var landing = RadarGround + Vector3.left * 55;
+            var landing = Anchor + Vector3.up * 5;
             Press("Skill R");
-            Assert.That(input.SubmitAimedSkill(new SkillTarget(start + Vector3.left * 101)), Is.EqualTo(SkillResult.NoBenefit));
+            Assert.That(input.SubmitAimedSkill(new SkillTarget(start + Vector3.left * 51)), Is.EqualTo(SkillResult.NoBenefit));
             Press("Skill R");
-            Assert.That(input.SubmitAimedSkill(new SkillTarget(RadarGround + Vector3.up * 5)), Is.EqualTo(SkillResult.InvalidTarget));
+            Assert.That(input.SubmitAimedSkill(new SkillTarget(RadarGround + Vector3.up * 18)), Is.EqualTo(SkillResult.InvalidTarget));
             Assert.That(actor.Energy, Is.EqualTo(mp));
             Assert.That(scout.transform.position, Is.EqualTo(start));
 
@@ -182,7 +206,14 @@ namespace TaskForce.Rts.Tests
             Assert.That(input.SubmitAimedSkill(new SkillTarget(landing)), Is.EqualTo(SkillResult.Applied));
             Assert.That(Vector3.Distance(scout.transform.position, landing), Is.LessThan(.2));
             Assert.That(actor.Energy, Is.EqualTo(mp - 40));
-            Assert.That(scout.SkillOrders.Read(ClassSkills.ReconLeap, Time.timeAsDouble).Seconds, Is.EqualTo(34).Within(.01));
+            double now = Time.timeAsDouble;
+            Assert.That(scout.SkillOrders.Read(ClassSkills.ReconLeap, now).Seconds, Is.EqualTo(45).Within(.01));
+            Assert.That(command.FloorRules.FloorAt(scout.transform.position), Is.EqualTo(2));
+            scout.SkillOrders.AdvanceCooldowns(now + 45.01);
+            Press("Skill R");
+            Assert.That(input.SubmitAimedSkill(new SkillTarget(start)), Is.EqualTo(SkillResult.Applied));
+            Assert.That(command.FloorRules.FloorAt(scout.transform.position), Is.EqualTo(1));
+            Assert.That(actor.Energy, Is.EqualTo(mp - 80));
             yield return null;
         }
 

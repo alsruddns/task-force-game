@@ -138,13 +138,13 @@ namespace TaskForce.Rts.Tests
             Click("Use default squad");
             yield return null;
             var encounter = command.ActiveEncounter;
-            encounter.EnableDiagnosticPlacement();
             var actor = encounter.SquadCombatants[0];
             var unit = actor.InstallationOwner;
             var map = Resources.FindObjectsOfTypeAll<Map01Layout>()[0];
             var candidate = map.terrainZones.Where(zone => zone.floor == 1 && zone.allowsPlacement)
                 .Select(zone => new Vector3(zone.bounds.center.x, 0, zone.bounds.center.y))
-                .First(point => encounter.CanPlaceInstallation(actor, point));
+                .First(point => encounter.PlacementFloors.CheckPlacement(point, Time.timeAsDouble) == MapPlacementResult.Placed);
+            Assert.That(unit.Navigation.Agent.Warp(candidate + Vector3.right * .8f), Is.True);
             var item = new ItemInstance(InventoryCatalog.FindPickup("placed-light"));
             Assert.That(unit.Inventory.TryStore(item), Is.True);
             var saves = command.PlayerSaves;

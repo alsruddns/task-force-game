@@ -47,20 +47,24 @@ namespace TaskForce.Rts
         private InstalledStructure PickInstallation(Vector2 screen)
         {
             var ray = cameraController.ViewCamera.ScreenPointToRay(screen);
-            return command.FloorRules != null && command.FloorRules.Pick(ray, float.PositiveInfinity, Physics.DefaultRaycastLayers, out var hit)
+            var floors = command.ActiveEncounter?.PlacementFloors;
+            return floors != null && floors.Pick(ray, float.PositiveInfinity, Physics.DefaultRaycastLayers, out var hit)
                 ? hit.collider.GetComponentInParent<InstalledStructure>() : null;
         }
 
         private void OnGUI()
         {
-            if (Event.current.type != EventType.Repaint || !AimingInstallation || pointer == null ||
+            var rules = command.ActiveEncounter?.PlacementFloors;
+            if (rules == null || Event.current.type != EventType.Repaint || !AimingInstallation || pointer == null ||
                 !TryPickGround(pointer.ReadValue<Vector2>(), out var point)) return;
             var unit = skillSource ?? itemSource;
             if (unit == null) return;
             var actor = unit.GetComponent<Combatant>();
+            var encounter = command.ActiveEncounter;
             bool valid = aimedSkill == ClassSkills.EngineerBarricade ? actor.CanPlaceSkillBarricade(point) :
-                command.ActiveEncounter.CanPlaceInstallation(actor, point);
-            float width = command.FloorRules.PlacementWidth;
+                aimedSkill == ClassSkills.ReconRadar ? encounter.CanPlaceReconRadar(actor, point) :
+                encounter.CanPlaceInstallation(actor, point);
+            float width = rules.PlacementWidth;
             bool barricade = aimedSkill == ClassSkills.EngineerBarricade ||
                 aimedItem?.Definition.Installation == InstallationKind.Barricade;
             var dimensions = barricade ? new Vector2(.45f, .2f) : new Vector2(.325f, .325f);

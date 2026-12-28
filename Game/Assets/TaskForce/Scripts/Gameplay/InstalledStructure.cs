@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
-    internal enum InstallationKind { Barricade, Light, Generator }
+    internal enum InstallationKind { Barricade, Light, Generator, ReconRadar }
 
     internal sealed partial class InstalledStructure : MonoBehaviour
     {
@@ -13,7 +13,15 @@ namespace TaskForce.Rts
         internal SquadUnit Owner { get; private set; }
         internal ItemInstance Item { get; private set; }
         internal double BaseMaximumHealth { get; private set; }
-        internal double MaximumHealth => BaseMaximumHealth * (1 + encounter.AuraAt(transform.position).InstallationHealth);
+        internal double MaximumHealth => Kind == InstallationKind.ReconRadar ? BaseMaximumHealth :
+            BaseMaximumHealth * (1 + encounter.AuraAt(transform.position).InstallationHealth);
+        internal float RevealRadius { get; private set; }
+        internal double ExpiresAt { get; private set; }
+        internal void SetReveal(float radius, double expiresAt)
+        {
+            RevealRadius = radius;
+            ExpiresAt = expiresAt;
+        }
         internal double Health => Math.Min(health, MaximumHealth);
         private double health;
         private Encounter encounter;
@@ -24,7 +32,8 @@ namespace TaskForce.Rts
         internal bool LightOn { get; private set; }
         internal bool Active { get; private set; }
         internal bool WasDestroyed { get; private set; }
-        internal bool Recoverable => Active && (Item == null || Health >= MaximumHealth * .5);
+        internal bool Recoverable => Active && Kind != InstallationKind.ReconRadar &&
+            (Item == null || Health >= MaximumHealth * .5);
         internal readonly List<Combatant> Charging = new();
         private Action<InstalledStructure> remove;
 
@@ -49,7 +58,7 @@ namespace TaskForce.Rts
 
         internal void Advance(float seconds)
         {
-            if (!Active || seconds <= 0) return;
+            if (!Active || seconds <= 0 || Kind == InstallationKind.ReconRadar) return;
             Heal(seconds);
             if (Kind == InstallationKind.Light && LightOn)
             {

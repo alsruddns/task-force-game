@@ -25,9 +25,13 @@ namespace TaskForce.Rts
         internal IReadOnlyList<InstalledStructure> Installations => installations;
         private const float InstallationContact = UnitInventory.TransferDistance;
         private const int BarricadeLimit = 3;
+        internal const float PlacementReach = 1f;
+        internal const int ReconRadarLimit = 2;
+        internal MapFloorRules PlacementFloors => supportFloors;
 
         internal bool CanPlaceInstallation(Combatant actor, Vector3 point) => actor.CanUseSkill &&
-            supportFloors != null && SameSupportFloor(actor.transform.position, point) &&
+            supportFloors != null && (point - actor.transform.position).sqrMagnitude <= PlacementReach * PlacementReach &&
+            SameSupportFloor(actor.transform.position, point) &&
             supportFloors.CheckPlacement(point, Time.timeAsDouble) == MapPlacementResult.Placed;
 
         internal bool CanPlaceSkillBarricade(Combatant actor, Vector3 point)
@@ -56,10 +60,30 @@ namespace TaskForce.Rts
             return true;
         }
 
-        private bool CreateInstallation(Combatant actor, InstallationKind kind, Vector3 point, float yaw,
-            double maximumHealth, ItemInstance item = null, InstallationCheckpoint restored = null)
+        internal bool CanPlaceReconRadar(Combatant actor, Vector3 point)
         {
-            if (!float.IsFinite(yaw) || supportFloors.ReservePlacement(point, Time.timeAsDouble, double.PositiveInfinity,
+            if (!CanPlaceInstallation(actor, point)) return false;
+            double now = Time.timeAsDouble;
+            int count = 0;
+            foreach (var area in reconRadar.Areas)
+                if (area.Owner == actor.InstallationOwner.UnitId && area.ExpiresAt > now &&
+                    ++count >= ReconRadarLimit) return false;
+            return true;
+        }
+
+        internal bool PlaceReconRadar(Combatant actor, Vector3 point, float yaw, SkillRankData rank) =>
+            CanPlaceReconRadar(actor, point) &&
+            CreateInstallation(actor, InstallationKind.ReconRadar, point, yaw, rank.InstallationHealth,
+                revealRadius: rank.AreaRadius, remaining: rank.Duration);
+
+        private bool CreateInstallation(Combatant actor, InstallationKind kind, Vector3 point, float yaw,
+            double maximumHealth, ItemInstance item = null, InstallationCheckpoint restored = null,
+            float revealRadius = 0, double remaining = 0)
+        {
+            double now = Time.timeAsDouble;
+            bool radar = kind == InstallationKind.ReconRadar;
+            double expiresAt = radar ? now + (restored?.remaining ?? remaining) : double.PositiveInfinity;
+            if (!float.IsFinite(yaw) || supportFloors.ReservePlacement(point, now, expiresAt,
                     out var footprint) != MapPlacementResult.Placed) return false;
             var root = new GameObject(kind.ToString());
             root.transform.SetParent(transform, false);
@@ -81,7 +105,8 @@ namespace TaskForce.Rts
             }
 
             var built = root.AddComponent<InstalledStructure>();
-            built.Initialize(this, kind, actor.InstallationOwner, item, maximumHealth * actor.InstallationHealthMultiplier,
+            built.Initialize(this, kind, actor.InstallationOwner, item,
+                radar ? maximumHealth : maximumHealth * actor.InstallationHealthMultiplier,
                 value =>
                 {
                     if (value.WasDestroyed && item == null && kind == InstallationKind.Barricade &&
@@ -89,12 +114,20 @@ namespace TaskForce.Rts
                         actor.InstallationOwner.SkillOrders.ReduceRemainingCooldown(
                             ClassSkills.EngineerBarricade, Time.timeAsDouble, .5);
                     installations.Remove(value);
+                    if (radar) reconRadar.Remove(value.EntityId);
                     supportFloors.ReleasePlacement(footprint);
                     nextMarkerScan = 0;
                 });
             installations.Add(built);
             if (restored == null) Statistics?.InstallationWork(actor.InstallationOwner, placed: true);
             else built.RestoreInstallation(restored);
+            if (radar)
+            {
+                built.SetReveal(restored?.revealRadius ?? revealRadius, expiresAt);
+                reconRadar.Add(new FlareVision.RevealArea(point, built.RevealRadius, expiresAt, true,
+                    actor.InstallationOwner.UnitId, built.EntityId));
+                nextMarkerScan = 0;
+            }
             return true;
         }
 
@@ -153,7 +186,12 @@ namespace TaskForce.Rts
         internal void AdvanceInstallations(double now, float seconds)
         {
             if (seconds <= 0) return;
-            foreach (var value in installations) value.ClampHealthToCurrentMaximum();
+            for (int index = installations.Count - 1; index >= 0; index--)
+            {
+                var value = installations[index];
+                if (value.Kind == InstallationKind.ReconRadar && value.ExpiresAt <= now) value.Remove();
+                else value.ClampHealthToCurrentMaximum();
+            }
             installationActors.Clear();
             installationActors.AddRange(installationOrders.Keys);
             foreach (var actor in installationActors)

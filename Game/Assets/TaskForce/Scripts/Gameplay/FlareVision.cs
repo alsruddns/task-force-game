@@ -41,6 +41,9 @@ namespace TaskForce.Rts
             active.Add(new RevealArea(center, settings.radius, now + settings.durationSeconds, planar, owner));
         }
 
+        internal void Add(RevealArea area) => active.Add(area);
+        internal void Remove(System.Guid id) => active.RemoveAll(area => area.Id == id);
+
         internal bool Covers(Vector3 point, double now)
         {
             foreach (var area in active)

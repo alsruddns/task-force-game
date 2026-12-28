@@ -54,6 +54,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(unit.SkillOrders.Read(ClassSkills.FirstAid, now).Charges, Is.EqualTo(2));
             Assert.That(command.UseSkill(unit, ClassSkills.FirstAid, default, false), Is.EqualTo(SkillResult.Applied));
             Assert.That(unit.SkillOrders.Read(ClassSkills.FirstAid, now).Charges, Is.EqualTo(1));
+            actor.ReceiveDirectHealthDamage(20);
             Assert.That(command.UseSkill(unit, ClassSkills.FirstAid, default, false), Is.EqualTo(SkillResult.Applied));
             Assert.That(unit.SkillOrders.Read(ClassSkills.FirstAid, now).Charges, Is.Zero);
             Assert.That(unit.SkillOrders.Read(ClassSkills.FirstAid, now + 20.01).Charges, Is.EqualTo(1));
@@ -97,7 +98,7 @@ namespace TaskForce.Rts.Tests
             yield return Deploy(ClassSkills.Engineer, "Engineer (4 max)", CommonTrait.EngineerRebuild);
             Assert.That(unit.Progression.InvestSkill(GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
             var pad = new Vector3(-1096, 0, -1165);
-            Assert.That(unit.Navigation.Agent.Warp(pad + Vector3.back * 4), Is.True);
+            Assert.That(unit.Navigation.Agent.Warp(pad + Vector3.back * .8f), Is.True);
             var skill = ClassSkills.EngineerBarricade;
             double now = Time.timeAsDouble;
             Assert.That(command.UseSkill(unit, skill, new SkillTarget(pad), false), Is.EqualTo(SkillResult.Preparing));
@@ -105,6 +106,7 @@ namespace TaskForce.Rts.Tests
             var encounter = command.ActiveEncounter;
             double before = unit.SkillOrders.Read(skill, now).Seconds;
 
+            Assert.That(unit.Navigation.Agent.Warp(pad + Vector3.forward * 4 + Vector3.right * .8f), Is.True);
             Assert.That(encounter.PlaceSkillBarricade(actor, pad + Vector3.forward * 4, 0, 500), Is.True);
             encounter.Installations[1].Remove();
             Assert.That(unit.SkillOrders.Read(skill, now).Seconds, Is.EqualTo(before).Within(.001));

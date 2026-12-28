@@ -36,7 +36,7 @@ namespace TaskForce.Rts.Tests
             partner = selection.Units[1];
             actor = engineer.GetComponent<Combatant>();
             ally = partner.GetComponent<Combatant>();
-            Assert.That(engineer.Navigation.Agent.Warp(Pad + Vector3.back * 4), Is.True);
+            Assert.That(engineer.Navigation.Agent.Warp(Pad + Vector3.back * .8f), Is.True);
             Assert.That(partner.Navigation.Agent.Warp(Pad + Vector3.forward * 4), Is.True);
             selection.SelectSingle(engineer, false);
             yield return new WaitForSeconds(.15f);
@@ -109,9 +109,14 @@ namespace TaskForce.Rts.Tests
             Assert.That(built.MaximumHealth, Is.EqualTo(600));
             Assert.That(actor.Energy, Is.EqualTo(mp - 25));
             Assert.That(engineer.SkillOrders.Read(ClassSkills.EngineerBarricade, now + 2).Seconds, Is.EqualTo(15).Within(.001));
+            Assert.That(!encounter.PlaceSkillBarricade(actor, Pad + Vector3.forward * 3, 0, 500), Is.True);
+            Assert.That(engineer.Navigation.Agent.Warp(Pad + Vector3.forward * 3 + Vector3.right * .8f), Is.True);
             Assert.That(encounter.PlaceSkillBarricade(actor, Pad + Vector3.forward * 3, 0, 500), Is.True);
+            Assert.That(engineer.Navigation.Agent.Warp(Pad + Vector3.back * 3 + Vector3.right * .8f), Is.True);
             Assert.That(encounter.PlaceSkillBarricade(actor, Pad + Vector3.back * 3, 0, 500), Is.True);
+            Assert.That(engineer.Navigation.Agent.Warp(Pad + Vector3.forward * 6 + Vector3.right * .8f), Is.True);
             Assert.That(encounter.CanPlaceSkillBarricade(actor, Pad + Vector3.forward * 6), Is.False);
+            Assert.That(engineer.Navigation.Agent.Warp(Pad + Vector3.back * .8f), Is.True);
 
             built.Damage(100);
             Assert.That(command.UseSkill(engineer, ClassSkills.InstallationRepair,
@@ -169,6 +174,7 @@ namespace TaskForce.Rts.Tests
         private InstalledStructure Install(ItemInstance item, Vector3 point, float yaw)
         {
             int count = encounter.Installations.Count;
+            Assert.That(engineer.Navigation.Agent.Warp(point + Vector3.right * .8f), Is.True);
             double now = Time.timeAsDouble;
             Assert.That(command.PlaceInventoryFlare(engineer, 0, item, point, yaw), Is.EqualTo(SupplyActionResult.Installing));
             encounter.AdvanceInstallations(now + item.Definition.Duration, .01f);

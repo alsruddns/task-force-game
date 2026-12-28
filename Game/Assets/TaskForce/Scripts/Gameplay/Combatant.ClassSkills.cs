@@ -59,8 +59,8 @@ namespace TaskForce.Rts
             lastReconAttack = double.NegativeInfinity;
         }
 
-        internal bool InstallReconRadar(SkillRankData rank) =>
-            encounter.InstallReconRadar(transform.position, rank, Time.timeAsDouble, squadMember?.UnitId);
+        internal bool InstallReconRadar(Vector3 point, float yaw, SkillRankData rank) =>
+            encounter.PlaceReconRadar(this, point, yaw, rank);
 
         internal bool CanStartReconLeap(Vector3 point, float range) => CanSprintOrJump &&
             (point - transform.position).sqrMagnitude <= range * range;

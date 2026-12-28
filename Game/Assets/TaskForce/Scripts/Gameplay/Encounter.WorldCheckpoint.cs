@@ -9,9 +9,9 @@ namespace TaskForce.Rts
     {
         private const int FarmPositionSeedSalt = 0x59ea31;
 
-        internal void EnableDiagnosticPlacement()
+        private void EnsurePlacementRules()
         {
-            if (supportFloors != null || TraitProfile.RegularProfileAllowed) return;
+            if (supportFloors != null || supportMap == null) return;
             supportFloors = gameObject.AddComponent<MapFloorRules>();
             supportFloors.BindLayout(supportMap, checkpointSelection);
         }
@@ -19,6 +19,8 @@ namespace TaskForce.Rts
         private WorldCheckpoint CaptureWorld()
         {
             double now = Time.timeAsDouble;
+            var installedRadars = installations.Where(value => value.Kind == InstallationKind.ReconRadar)
+                .Select(value => value.EntityId).ToHashSet();
             return new WorldCheckpoint
             {
                 version = WorldCheckpoint.CurrentVersion,
@@ -26,9 +28,10 @@ namespace TaskForce.Rts
                     .Select(actor => actor.CaptureMonster(now, CheckpointFloor(actor.transform.position))).ToArray(),
                 supplies = supplyCrates.Where(crate => !crate.IsEmpty)
                     .Select(crate => crate.CaptureSupply(now, CheckpointFloor(crate.Position))).ToArray(),
-                installations = installations.Where(value => value != null && value.Active && !value.WasDestroyed)
+                installations = installations.Where(value => value != null && value.Active && !value.WasDestroyed &&
+                        (value.Kind != InstallationKind.ReconRadar || value.ExpiresAt > now))
                     .Select(value => value.CaptureInstallation(now, CheckpointFloor(value.transform.position))).ToArray(),
-                flares = FlareVision.CaptureReveal(now), radar = reconRadar.CaptureReveal(now),
+                flares = FlareVision.CaptureReveal(now), radar = reconRadar.CaptureReveal(now, installedRadars),
                 farm = Farming.Capture(positionRandom)
             };
         }

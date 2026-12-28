@@ -115,6 +115,8 @@ namespace TaskForce.Rts
             id = EntityId.ToString("N"), kind = Kind, owner = Owner?.UnitId, floor = floor, position = transform.position,
             yaw = transform.eulerAngles.y, health = Health, maximum = MaximumHealth, baseMaximum = BaseMaximumHealth,
             energy = Energy, lightOn = LightOn, usesItem = Item != null, item = Item?.CaptureItem(now),
+            revealRadius = RevealRadius, remaining = Kind == InstallationKind.ReconRadar ?
+                CheckpointNumber.Remaining(ExpiresAt, now) : 0,
             charging = Charging.Where(actor => actor != null).Select(actor => actor.InstallationOwner.UnitId).ToArray()
         };
     }
@@ -127,7 +129,8 @@ namespace TaskForce.Rts
             active.AddRange(restored.active);
         }
 
-        internal RevealCheckpoint[] CaptureReveal(double now) => active.Where(area => area.ExpiresAt > now)
+        internal RevealCheckpoint[] CaptureReveal(double now, HashSet<Guid> exclude = null) =>
+            active.Where(area => area.ExpiresAt > now && exclude?.Contains(area.Id) != true)
             .Select(area => new RevealCheckpoint
             {
                 id = area.Id.ToString("N"), owner = area.Owner, point = area.Center, radius = area.Radius,

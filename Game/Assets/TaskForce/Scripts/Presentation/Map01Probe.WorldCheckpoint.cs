@@ -13,10 +13,10 @@ namespace TaskForce.Rts
         {
             var encounter = command.ActiveEncounter;
             if (!PrepareCheckpointFixture(encounter, map)) return Failed("timeline");
-            encounter.EnableDiagnosticPlacement();
             var actor = encounter.SquadCombatants[0];
             var unit = actor.InstallationOwner;
             var origin = new Vector3(-1050, 0, -1200);
+            Vector3 previousPosition = unit.transform.position;
 
             var obsolete = encounter.SpawnMonster(origin + Vector3.right * 6, "infected-standard");
             if (obsolete == null) return Failed("initial monster");
@@ -52,10 +52,11 @@ namespace TaskForce.Rts
             string removedInstallation = destroyed.EntityId.ToString("N");
             destroyed.Damage(int.MaxValue);
 
-            if (!TryPlacement(out var radarPoint) || !encounter.InstallReconRadar(radarPoint,
+            if (!TryPlacement(out var radarPoint) || !encounter.InstallLegacyReconReveal(radarPoint,
                 new SkillRankData(0, 0, duration: 35, areaRadius: 250), Time.timeAsDouble, unit.UnitId) ||
                 !encounter.PlaceTrainingFlare(origin, 120, 30)) return Failed("vision");
 
+            if (!unit.Navigation.Agent.Warp(previousPosition)) return Failed("restore fixture position");
             if (encounter.CaptureCheckpoint(out var saved) != CheckpointStatus.Ok) return Failed("snapshot");
             return saved.entities.monsters.All(monster => monster.id != removedMonster) &&
                 saved.entities.supplies.All(supply => supply.id != removedSupply) &&
@@ -67,7 +68,9 @@ namespace TaskForce.Rts
             {
                 result = null;
                 var item = new ItemInstance(InventoryCatalog.FindPickup(definition));
-                if (!TryPlacement(out var position) || !unit.Inventory.TryStore(item)) return false;
+                if (!TryPlacement(out var position) ||
+                    !unit.Navigation.Agent.Warp(position + Vector3.right * .8f) ||
+                    !unit.Inventory.TryStore(item)) return false;
                 int slot = Enumerable.Range(0, UnitInventory.GeneralSlots).Single(index => unit.Inventory.At(index) == item);
                 double now = Time.timeAsDouble;
                 if (!encounter.BeginItemInstallation(actor, slot, item, position, 0, now)) return false;
@@ -85,7 +88,7 @@ namespace TaskForce.Rts
                     for (float z = zone.bounds.yMin + 2; z < zone.bounds.yMax - 1; z += 4)
                     {
                         var candidate = new Vector3(x, 0, z);
-                        if (encounter.CanPlaceInstallation(actor, candidate))
+                        if (encounter.PlacementFloors.CheckPlacement(candidate, Time.timeAsDouble) == MapPlacementResult.Placed)
                         {
                             point = candidate;
                             return true;

@@ -41,9 +41,6 @@ namespace TaskForce.Rts
                     settings.infection, FloorRules, coreMatch: true, map: mapPreview,
                     enableRoaming: settings.enableRoaming, enableEvacuation: settings.enableEvacuation,
                     profile: profile, isolatedSettlement: isolated, restoring: saved);
-                if (saved.entities.installations.Length > 0 || saved.entities.radar.Length > 0)
-                    staged.EnableDiagnosticPlacement();
-
                 status = staged.Resume(saved, this, settings.formation);
                 if (status != CheckpointStatus.Ok) return status;
                 TeamName = saved.squad.teamName;

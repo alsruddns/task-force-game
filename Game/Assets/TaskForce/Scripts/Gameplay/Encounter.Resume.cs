@@ -37,7 +37,8 @@ namespace TaskForce.Rts
                 squadCombatants.Add(actor);
                 Actors.Add(actor);
                 allies.Add(row.unitId, actor);
-                if (!actor.RestoreSquadState(restored, now)) return CheckpointStatus.Corrupt;
+                if (!actor.RestoreSquadState(restored, now))
+                    return ResumeGeometryError("squad member", row.unitId, row.position);
                 if (row.leader) squadLeader = actor;
                 var progress = restored.Progress;
                 unit.AutoGrowth = new AutoGrowth(row.plan, progress, (skill, choice) => skill
@@ -73,7 +74,7 @@ namespace TaskForce.Rts
             {
                 var row = entry.State;
                 if (supportFloors == null || !CreateInstallation(allies[row.owner], row.kind, row.position, row.yaw,
-                    row.baseMaximum, entry.Item, row)) return CheckpointStatus.Corrupt;
+                    row.baseMaximum, entry.Item, row)) return ResumeGeometryError("installation", row.id, row.position);
                 var structure = installations[^1];
                 structures.Add(row.id, structure);
                 foreach (var charger in row.charging)
@@ -81,14 +82,15 @@ namespace TaskForce.Rts
             }
             foreach (var area in saved.entities.radar)
                 if (supportFloors == null || supportFloors.ReservePlacement(area.point, now, now + area.remaining) !=
-                    MapPlacementResult.Placed) return CheckpointStatus.Corrupt;
+                    MapPlacementResult.Placed) return ResumeGeometryError("legacy reveal", area.id, area.point);
 
             var monsters = new Dictionary<string, Combatant>(StringComparer.Ordinal);
             foreach (var entry in resume.Entities.Monsters.Values)
             {
                 var row = entry.State;
                 var actor = SpawnResolved(row.position, row.miniBossHealth, entry.Definition);
-                if (!actor.RestoreMonster(entry, now)) return CheckpointStatus.Corrupt;
+                if (!actor.RestoreMonster(entry, now))
+                    return ResumeGeometryError("monster", row.id, row.position);
                 if (row.source == MonsterSpawnSource.Wave) survivalWaveActors.Add(actor, row.grade);
                 monsters.Add(row.id, actor);
                 actor.RestoreTarget(Find(allies, row.targetUnit), row.targetGeneration);
@@ -107,6 +109,12 @@ namespace TaskForce.Rts
             foreach (var id in saved.squad.selection) checkpointSelection.SelectSingle(allies[id].InstallationOwner, true);
             SyncRegionalWeather();
             return CheckpointStatus.Ok;
+        }
+
+        private static CheckpointStatus ResumeGeometryError(string kind, string id, Vector3 position)
+        {
+            Debug.LogWarning($"Map01 could not restore {kind} {id} at {position:F3}.");
+            return CheckpointStatus.Corrupt;
         }
 
         internal static T Find<T>(IReadOnlyDictionary<string, T> byId, string id) where T : class =>

@@ -58,6 +58,8 @@ namespace TaskForce.Rts
             foreach (var row in installations)
                 if (row?.Valid != true || !WorldIdentity.Add(row.id, ids) || !units.Contains(row.owner) ||
                     (row.usesItem && !ItemCheckpoint.RegisterIds(row.item, ids))) return false;
+            if (installations.Where(row => row.kind == InstallationKind.ReconRadar)
+                .GroupBy(row => row.owner).Any(group => group.Count() > Encounter.ReconRadarLimit)) return false;
             foreach (var area in flares.Concat(radar))
                 if (area?.Valid != true || !WorldIdentity.Add(area.id, ids) ||
                     (!string.IsNullOrEmpty(area.owner) && !units.Contains(area.owner))) return false;
@@ -127,7 +129,8 @@ namespace TaskForce.Rts
         public int floor;
         public Vector3 position;
         public float yaw;
-        public double health, maximum, baseMaximum, energy;
+        public double health, maximum, baseMaximum, energy, remaining;
+        public float revealRadius;
         public bool lightOn, usesItem;
         public ItemCheckpoint item;
         public string[] charging;
@@ -137,8 +140,13 @@ namespace TaskForce.Rts
             CheckpointNumber.Time(health) && health > 0 && health <= maximum &&
             CheckpointNumber.Time(energy) && energy <= InstalledStructure.EnergyCapacity(kind) &&
             (!lightOn || (kind == InstallationKind.Light && energy > 0)) &&
-            (usesItem || kind == InstallationKind.Barricade) && charging != null &&
+            (usesItem || kind is InstallationKind.Barricade or InstallationKind.ReconRadar) && charging != null &&
+            RadarStateValid &&
             (charging.Length == 0 || kind == InstallationKind.Generator) && charging.Distinct(StringComparer.Ordinal).Count() == charging.Length;
+
+        private bool RadarStateValid => kind != InstallationKind.ReconRadar ? remaining == 0 && revealRadius == 0 :
+            !usesItem && baseMaximum == 150 && maximum == 150 && CheckpointNumber.Time(remaining) && remaining > 0 &&
+            remaining <= (revealRadius switch { 300 => 120.000001, 400 => 130.000001, 500 => 150.000001, 600 => 180.000001, _ => 0 });
     }
 
     [Serializable]

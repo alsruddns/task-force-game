@@ -31,7 +31,10 @@ namespace TaskForce.Rts
         private static bool SupportSkillsSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04E") >= 0;
         private static bool ClassBalanceSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore09A") >= 0;
         private static bool CombatPassivesSmokeRequested => ClassBalanceSmokeRequested || Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04F") >= 0;
-        private static bool ReconSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04G") >= 0;
+        private static bool ReconBalanceSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore09C") >= 0;
+        private static bool ReconFloorsSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore09CFloors") >= 0;
+        private static bool ReconSmokeRequested => ReconBalanceSmokeRequested || ReconFloorsSmokeRequested ||
+            Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04G") >= 0;
         private static bool InstallationSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04H") >= 0;
         private static bool MagazineSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04I") >= 0;
         private static bool LeaderAuraSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04J") >= 0;
@@ -996,7 +999,7 @@ namespace TaskForce.Rts
             var actor = unit.GetComponent<Combatant>();
             var encounter = command.ActiveEncounter;
             var pad = new Vector3(-1096, 0, -1165);
-            bool standing = unit.Navigation.Agent.Warp(pad + Vector3.back * 4);
+            bool standing = unit.Navigation.Agent.Warp(pad + Vector3.back * .8f);
             selection.SelectSingle(unit, false);
             bool trained = unit.Progression.InvestSkill(GrowthSkill.Q, 0) == InvestmentResult.Applied;
             yield return new WaitForSeconds(.15f);
@@ -1008,7 +1011,8 @@ namespace TaskForce.Rts
             var lightItem = new ItemInstance(InventoryCatalog.FindPickup("placed-light"));
             bool storedLight = unit.Inventory.TryStore(lightItem);
             var lightPoint = pad + Vector3.forward * 3;
-            bool installingLight = command.PlaceInventoryFlare(unit, 0, lightItem, lightPoint, 90) == SupplyActionResult.Installing;
+            bool installingLight = unit.Navigation.Agent.Warp(lightPoint + Vector3.right * .8f) &&
+                command.PlaceInventoryFlare(unit, 0, lightItem, lightPoint, 90) == SupplyActionResult.Installing;
             encounter.AdvanceInstallations(now + 2, .01f);
             bool lit = false;
             if (encounter.Installations.Count == 2)
@@ -1022,7 +1026,8 @@ namespace TaskForce.Rts
 
             var generatorItem = new ItemInstance(InventoryCatalog.FindPickup("generator"));
             bool storedGenerator = unit.Inventory.TryStore(generatorItem);
-            bool installingGenerator = command.PlaceInventoryFlare(unit, 0, generatorItem, pad + Vector3.back * 3) == SupplyActionResult.Installing;
+            bool installingGenerator = unit.Navigation.Agent.Warp(pad + Vector3.back * 3 + Vector3.right * .8f) &&
+                command.PlaceInventoryFlare(unit, 0, generatorItem, pad + Vector3.back * 3) == SupplyActionResult.Installing;
             encounter.AdvanceInstallations(Time.timeAsDouble + 3, .01f);
             bool charging = false;
             double received = 0;
@@ -1045,6 +1050,11 @@ namespace TaskForce.Rts
 
         private IEnumerator VerifyReconPlayer()
         {
+            if (ReconFloorsSmokeRequested && gameObject.scene.name != "Map01Floors")
+            {
+                UnityEngine.SceneManagement.SceneManager.LoadScene("Map01Floors");
+                yield break;
+            }
             yield return null;
             var selection = GetComponent<UnitSelection>();
             var command = GetComponent<UnitCommand>();
@@ -1063,7 +1073,8 @@ namespace TaskForce.Rts
             var scout = selection.Units[0];
             var actor = scout.GetComponent<Combatant>();
             var origin = new Vector3(-1096, 0, -1165);
-            bool placed = scout.Navigation.Agent.Warp(origin);
+            bool placed = scout.Navigation.TrySpawnPosition(origin + Vector3.right * .5f, 1, out var standing) &&
+                scout.Navigation.Agent.Warp(standing);
             selection.SelectSingle(scout, false);
             scout.Progression.AwardExperience(100000);
             bool trained = Train(scout, 4) &&
@@ -1074,24 +1085,46 @@ namespace TaskForce.Rts
 
             var encounter = command.ActiveEncounter;
             double mp = actor.Energy;
-            bool radar = Press("Skill W") && scout.SkillOrders.Result == SkillResult.Applied &&
-                encounter.ReconRadar.Areas.Count == 1 &&
-                encounter.ReconRadar.Covers(origin + Vector3.right * 600, Time.timeAsDouble);
+            bool radar = Press("Skill W") && input.AimingSkill &&
+                input.SubmitAimedSkill(new SkillTarget(origin)) == SkillResult.Applied &&
+                encounter.Installations.Count == 1 && encounter.Installations[0].Health == 150 &&
+                encounter.ReconRadar.Covers(origin + Vector3.right * 300, Time.timeAsDouble) &&
+                !encounter.ReconRadar.Covers(origin + Vector3.right * 301, Time.timeAsDouble);
             double radarCost = mp - actor.Energy;
             bool itemRadar = Press("Skill E") && actor.ItemRadarActive;
             bool stealth = Press("Toggle Skills") && Press("Skill W") && actor.IsConcealed(Time.timeAsDouble);
             bool binocular = command.ActiveDefinition(GrowthSkill.E) == ClassSkills.ReconBinoculars;
 
             mp = actor.Energy;
-            var landing = origin + Vector3.left * 55;
-            bool leap = Press("Toggle Skills") && Press("Skill R") &&
+            bool layered = command.FloorRules != null;
+            var landing = origin + new Vector3(6, 5, 0);
+            bool landingFound = layered;
+            if (!layered)
+            {
+                foreach (var direction in new[] { Vector3.forward, Vector3.right, Vector3.back, Vector3.left })
+                {
+                    if (!scout.Navigation.TrySpawnPosition(standing + direction * 12, 2, out landing) ||
+                        !encounter.PlacementFloors.SupportsLanding(landing)) continue;
+                    landingFound = true;
+                    break;
+                }
+            }
+            bool leap = landingFound && Press("Toggle Skills") && Press("Skill R") &&
                 input.SubmitAimedSkill(new SkillTarget(landing)) == SkillResult.Applied &&
                 Vector3.Distance(scout.transform.position, landing) < .2f;
+            if (!leap) Debug.Log($"Recon leap probe: validLanding={landingFound}; result={input.SkillInputResult}; point={landing:F3}");
             double leapCost = mp - actor.Energy;
             double leapCd = scout.SkillOrders.Read(ClassSkills.ReconLeap, Time.timeAsDouble).Seconds;
+            bool down = !layered;
+            if (layered && leap && command.FloorRules.FloorAt(scout.transform.position) == 2)
+            {
+                scout.SkillOrders.AdvanceCooldowns(Time.timeAsDouble + 45.01);
+                down = Press("Skill R") && input.SubmitAimedSkill(new SkillTarget(origin)) == SkillResult.Applied &&
+                    command.FloorRules.FloorAt(scout.transform.position) == 1;
+            }
             bool ok = placed && trained && radar && radarCost == 30 && itemRadar && stealth && binocular &&
-                leap && leapCost == 40 && Math.Abs(leapCd - 34) < .01;
-            Debug.Log($"TFCORE04G: placement={placed}; ranks={trained}; radar={radar}; radarMP={radarCost:F0}; itemRadar={itemRadar}; stealth={stealth}; binocular={binocular}; leap={leap}; leapMP={leapCost:F0}; leapCD={leapCd:F2}; pass={ok}.");
+                leap && down && leapCost == 40 && Math.Abs(leapCd - 45) < .01;
+            Debug.Log($"TFCORE{(ReconBalanceSmokeRequested || ReconFloorsSmokeRequested ? "09C" : "04G")}: placement={placed}; ranks={trained}; radar={radar}; radarMP={radarCost:F0}; itemRadar={itemRadar}; stealth={stealth}; binocular={binocular}; leap={leap}; layered={layered}; returned={down}; leapMP={leapCost:F0}; leapCD={leapCd:F2}; pass={ok}.");
             Application.Quit(ok ? 0 : 2);
         }
 

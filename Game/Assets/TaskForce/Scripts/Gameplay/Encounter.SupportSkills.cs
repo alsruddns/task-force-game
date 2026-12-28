@@ -25,7 +25,8 @@ namespace TaskForce.Rts
 
         internal FlareVision ReconRadar => reconRadar;
 
-        internal bool InstallReconRadar(Vector3 point, SkillRankData rank, double now, string owner = null)
+        // Retained for pre-09C checkpoint fixtures. New casts create an installation.
+        internal bool InstallLegacyReconReveal(Vector3 point, SkillRankData rank, double now, string owner = null)
         {
             if (supportFloors == null ||
                 supportFloors.ReservePlacement(point, now, now + rank.Duration) != MapPlacementResult.Placed)
@@ -44,7 +45,6 @@ namespace TaskForce.Rts
             if (supportFloors == null || supportMap == null || !supportMap.Bounds.Contains(new Vector2(point.x, point.z)) ||
                 !navigation.IsReady || !navigation.TrySpawnPosition(point, .2f, out var landing) ||
                 !supportFloors.AllowsMoveSnap(point, landing) || !supportFloors.SupportsLanding(landing) ||
-                !SameSupportFloor(navigation.transform.position, landing) ||
                 (landing - navigation.transform.position).sqrMagnitude > range * range)
                 return false;
             return navigation.Agent.Warp(landing);

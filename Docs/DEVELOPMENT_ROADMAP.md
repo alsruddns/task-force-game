@@ -708,3 +708,13 @@ R 소생은 기존 같은 층 1m 접근 및 선택 대원 수동 명령 경로�
 - Edit Mode `ClassSkillDataTests|SupportSkillDataTests|SkillTimingTests|SkillRegistryTests` 26/26. 새 단계별 수치, 기존 군사훈련·공용 스킬 규칙 및 시전 타이밍을 확인했다.
 - Play Mode 의무장교·소생·지원·선행 저장 호환 관련 17개를 통과했다. 기존 회귀 15개와 `Map01MedicBalanceTests` 2개를 선별 실행했다. 새 테스트에서 재감염 시 회복 차단, 서로 다른 강도의 비중첩 갱신, 최대 MP 변경, 준비 중 취소, 저장·이어하기 후 W 잔여 시간 및 R 완료 1회를 확인했다.
 - Windows x64 `Game/Builds/TFCORE09B/TaskForce.exe`. `-batchmode -nographics -tfFarmSeed 3103`에 `-tfCore09B`와 `-tfCore04C`를 각각 실행했다. 두 실행 종료 코드 0. Q 150HP·60MP·20초, W 감염 해제 및 즉시 HP 변화 없음, 0.952m 치료와 0.997m 시전 완료, 시전 중 미차감 및 소생 HP75·MP0·쉴드0을 확인했다. 로그 `Game/Logs/TFCORE09B-Windows-*`. 물리 키·마우스 조작과 한영 화면 배치는 미검증이다.
+
+## TF-CORE-09C 정찰병 탐색 레이더·층간 도약
+
+GDD v0.86 및 AGENTS v29. W 탐색 레이더는 기존 가상 공유 공개 영역과 공통 설치물 수명주기를 사용한다. 대원 직접 지정 1m, HP150, 대원별 동시 최대 2개, 공개 반경 300/400/500/600m, 지속 120/130/150/180초, MP30/CD60. 파괴 또는 만료 때 해당 공개 영역과 배치 점유를 제거한다. 새 레이더는 ID, 소유자, HP, 공개 반경 및 잔여 시간을 설치물에 함께 저장한다. 이전 저장의 영역형 레이더는 당시 반경과 잔여 시간으로 복원되며 HP가 있는 새 설치물로 바뀌지 않는다. E 아이템 레이더와 일반 시야는 기존 효과를 유지한다.
+
+공통 직접 배치의 1m 규칙은 실게임 설치 스킬 및 설치 아이템에 적용한다. 기존 층·유효 지면·중복 검사 및 MP/아이템 소비 순서를 재사용한다. 원거리 배치 자동 접근은 보류했다. R은 지정 위치까지 위·아래로 50/60/70/80m, MP40/CD45. 목적지 자체의 유효 지면·층과 NavMesh 확인을 유지한다. 낙하 피해 및 새 이동 연출은 후속이다.
+
+- Edit Mode `ClassSkillDataTests|FlareVisionTests|MatchCheckpointStoreTests` 18/18. 단계별 반경·시간·MP/CD, 공개 영역 및 저장 슬롯 규칙을 확인했다.
+- Play Mode `Map01ReconTests|Map01ReconCheckpointTests|Map01InstallationTests|Map01WorldCheckpointTests|Map01ResumeTests|Map01PlayerSaveTests|Map01RegionalWeatherTests|Map01LeaderAuraTests|Map01RoleTraitTests` 27/27. 설치 거리·취소·중복, 개별 파괴 및 만료, 층간 상하 도약, 손상된 신규 레이더 및 이전 영역형 레이더와 기존 설치물의 저장·이어하기를 확인했다. 배치 시험은 캐릭터를 새 1m 규칙에 맞는 실제 NavMesh 지점으로 이동한 뒤 실행했다.
+- Windows x64 `Game/Builds/TFCORE09C/TaskForce.exe`. `-batchmode -nographics -tfFarmSeed 3103`에 `-tfCore09C`와 `-tfCore09CFloors`를 각각 실행했다. 기본 Map01의 레이더 HP150·MP30 및 유효 평지 도약과, 층 검증 장면의 1층→2층→1층 도약을 확인했다. 두 실행 종료 코드 0. 로그 `Game/Logs/TFCORE09C-Windows-*-verified.log`. 물리 입력과 한영 화면 배치는 미검증이다.

@@ -56,7 +56,7 @@ namespace TaskForce.Rts
             if (!installationPanel.gameObject.activeSelf) return;
             installationCancelLabel.text = UiText.Get("InstallationCancel");
             installationRecover.gameObject.SetActive(selected);
-            installationToggle.gameObject.SetActive(selected && value.Kind != InstallationKind.Barricade);
+            installationToggle.gameObject.SetActive(selected && value.Kind is InstallationKind.Light or InstallationKind.Generator);
             if (!selected)
             {
                 installationStatus.text = UiText.Get(action);
@@ -67,6 +67,9 @@ namespace TaskForce.Rts
             installationStatus.text = UiText.Get("InstallationStatus", UiText.Get("Installation" + value.Kind),
                 UiText.Role(owner?.RoleId, owner?.RoleLabel ?? ""), Mathf.CeilToInt((float)value.Health), value.MaximumHealth,
                 Mathf.CeilToInt((float)value.Energy), value.MaximumEnergy);
+            if (value.Kind == InstallationKind.ReconRadar)
+                installationStatus.text += "\n" + UiText.Get("InstallationRadarDetail",
+                    value.RevealRadius, System.Math.Max(0, value.ExpiresAt - Time.timeAsDouble));
             if (action != null) installationStatus.text += "\n" + UiText.Get(action);
             else if (value.MaximumHealth > value.BaseMaximumHealth)
                 installationStatus.text += "\n" + UiText.Get("LeaderAuraStatus", UiText.Get("Engineer"));
