@@ -1,0 +1,2 @@
+TFART16_BUILD_PASS {"creatures":[{"name":"Hollow_Runner","bones":22,"sourceParts":10,"nearTriangles":10821,"farTriangles":4492,"skinRenderers":1,"materials":6,"expectedHeight":1.5499999523162842,"bindError":0.0,"skinError":7.257339689203945e-7},{"name":"Bulwark_Colossus","bones":22,"sourceParts":24,"nearTriangles":19848,"farTriangles":10093,"skinRenderers":1,"materials":4,"expectedHeight":4.429999828338623,"bindError":0.0,"skinError":0.0000028635440685320647}],"staticRenderers":44,"staticTriangles":62800,"actors":11}
+Exiting batchmode successfully now!

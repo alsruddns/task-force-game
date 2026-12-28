@@ -10,10 +10,10 @@ namespace TaskForce.Art.DistancePreview
         [SerializeField] Part[] parts;
         [SerializeField] Camera view;
         [SerializeField] bool allowFar=true;
-        [SerializeField] float enterPixels=24,exitPixels=30;
+        [SerializeField] float enterPixels=24,exitPixels=30; [SerializeField] float projectedHeight=1.8f; public float ProjectedHeight=>projectedHeight>0?projectedHeight:1.8f;
         public bool IsFar {get;private set;}
         public Part[] Parts=>parts;
-        public void Configure(Part[] data,Camera camera){parts=data;view=camera;}
+        public void Configure(Part[] data,Camera camera,float height=1.8f){parts=data;view=camera;projectedHeight=Mathf.Max(.1f,height);}
         public void SetAllowed(bool allowed){allowFar=allowed;if(!allowed)Apply(false);}
         public void Evaluate(float pixelHeight)
         {
@@ -26,7 +26,7 @@ namespace TaskForce.Art.DistancePreview
             if(view==null||parts==null)return;
             // Project the fixed model's physical art height, not gameplay range or any individual equipped cosmetic.
             var a=view.WorldToScreenPoint(transform.position);
-            var b=view.WorldToScreenPoint(transform.position+Vector3.up*1.8f);
+            var b=view.WorldToScreenPoint(transform.position+Vector3.up*ProjectedHeight);
             Evaluate(Vector2.Distance(a,b));
         }
         public void Apply(bool far)

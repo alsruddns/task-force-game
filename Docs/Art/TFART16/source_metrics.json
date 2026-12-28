@@ -1,0 +1,18 @@
+[
+  {
+    "name": "Hollow_Runner",
+    "bones": 22,
+    "parts": 10,
+    "triangles": 10821,
+    "minZ": -0.000132040077005513,
+    "maxZ": 1.5337375402450562
+  },
+  {
+    "name": "Bulwark_Colossus",
+    "bones": 22,
+    "parts": 24,
+    "triangles": 19848,
+    "minZ": 0.009999999776482582,
+    "maxZ": 4.394595146179199
+  }
+]

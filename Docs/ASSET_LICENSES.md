@@ -117,3 +117,6 @@ Original generated neutral adult female MPFB2 v2.0.18 core CC0 mesh/targets/nati
 
 ## TF-ART-20 revised native male proportion pilot (2026-12-28)
 Original generated native male MPFB2 v2.0.18 core CC0 body, moderately adjusted original core shoulder/torso/neck morphs and native rig, original opaque placeholder garment refits; exact macro and morph weights Docs/Art/TFART20/body_morph_provenance.json. Original Claire and previous Ethan visuals preserved. Existing CMU original ordinary motion source, exact prior clip bounds and attribution maintained; no raw motion redistribution. Existing Apache-2.0 GNM, MPFB2 CC0, Poly Haven CC0 and CMU provenance intact. No new third-party external asset or paid service.
+
+## TF-ART-16 original infected silhouettes (2026-12-28)
+Hollow Runner derives from previous licensed GNM original infected mesh/rig; existing Google GNM Apache-2.0 licence and attribution retained. Bulwark Colossus continuous organic sculpture and generic 22-bone rig are locally authored original non-graphic fictional art. Both ambient animations and 512px colour/normal maps are original local work; no new external assets, actual weapons, raw upstream weights, or paid service. Existing Poly Haven environment CC0 and native human body/motion metadata unchanged. Editable source ArtPipeline/TF-ART-16 and Unity art assets Game/Assets/TaskForce/Art/TFART16.

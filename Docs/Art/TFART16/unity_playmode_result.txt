@@ -1,0 +1,4 @@
+Unity Play Mode TaskForce.Art 23/23 passed, hidden batch exit 0.
+TFART16 Hollow_Runner bones=22 near=10821 far=4492 ambientMotion=0.0481
+TFART16 Bulwark_Colossus bones=22 near=19848 far=10093 ambientMotion=0.1242
+TFART16_RUNTIME_PASS creature skins, material textures, ambient deformation, height-aware LOD and scale contrast
