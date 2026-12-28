@@ -7,7 +7,7 @@ namespace TaskForce.Art.CompareBodies
     [DefaultExecutionOrder(180)]
     public sealed class ComparisonGaitPreview : MonoBehaviour
     {
-        public enum Variant{OldGnm,MocapGnm,MocapMpfb}
+        public enum Variant{OldGnm,MocapGnm,MocapMpfb,MocapMpfbClaire}
         [SerializeField] Variant variant;
         [SerializeField] AnimationClip idle,walk,jog;
         Transform[] bones;

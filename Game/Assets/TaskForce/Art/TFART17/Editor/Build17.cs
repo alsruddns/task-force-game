@@ -19,7 +19,7 @@ namespace TaskForce.Art.CompareBodies
     public static class Build17
     {
         static string Root="Assets/TaskForce/Art/TFART17",Report="../Docs/Art/TFART17",SceneName="TFART17_Preview";
-        static void Check(bool ok,string message){if(!ok)throw new Exception("TFART17 "+message);}
+        static bool claire; static void Check(bool ok,string message){if(!ok)throw new Exception("TFART17 "+message);}
         [Serializable] class Stat{public string name;public int nearVerts,farVerts,nearTris,farTris;public float clusterSize;}
         static List<Stat> stats=new();
         [Serializable] class ActorStat{public string name;public int bones,visibleSkins,nearTris,farTris,materials,submeshes;public float height;}
@@ -35,12 +35,48 @@ namespace TaskForce.Art.CompareBodies
         [MenuItem("Task Force/Art/Build TF-ART-17 MPFB comparable body")]
         public static void Build()
         {
-            Root="Assets/TaskForce/Art/TFART17";Report="../Docs/Art/TFART17";SceneName="TFART17_Preview";BuildSelected();
+            Root="Assets/TaskForce/Art/TFART17";Report="../Docs/Art/TFART17";SceneName="TFART17_Preview";claire=false;BuildSelected();
         }
         [MenuItem("Task Force/Art/Build TF-ART-18 fitted native body")]
         public static void BuildFitted()
         {
-            Root="Assets/TaskForce/Art/TFART18";Report="../Docs/Art/TFART18";SceneName="TFART18_Preview";BuildSelected();
+            Root="Assets/TaskForce/Art/TFART18";Report="../Docs/Art/TFART18";SceneName="TFART18_Preview";claire=false;BuildSelected();
+        }
+        [MenuItem("Task Force/Art/Build TF-ART-19 Claire native body")]
+        public static void BuildClaire()
+        {
+            Root="Assets/TaskForce/Art/TFART19";Report="../Docs/Art/TFART19";SceneName="TFART19_Preview";claire=true;stats.Clear();
+            var scene=EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART18/TFART18_Preview.unity",OpenSceneMode.Single);
+            EditorSceneManager.SaveScene(scene,Root+"/"+SceneName+".unity",true);
+            scene=EditorSceneManager.OpenScene(Root+"/"+SceneName+".unity",OpenSceneMode.Single);
+            foreach(var guid in AssetDatabase.FindAssets("t:Mesh",new[]{Root+"/Meshes"}))AssetDatabase.DeleteAsset(AssetDatabase.GUIDToAssetPath(guid));
+            var cam=UnityEngine.Object.FindFirstObjectByType<Camera>();
+            var m=new Metrics();
+            var male=GameObject.Find("Compare_C_MPFB");male.name="Compare_Ethan";
+            var old=GameObject.Find("Compare_B_MocapGNM");
+            var oldA=GameObject.Find("Compare_A_OldGNM");
+            UnityEngine.Object.DestroyImmediate(oldA.GetComponent<ComparisonGaitPreview>());
+            var prefab=BuildModel(ref m.bindError,ref m.animationError,out m.avatarValid,out m.avatarHuman,out var nativeClips);
+            var native=(GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            native.name="Compare_Claire";
+            native.transform.SetPositionAndRotation(old.transform.position,old.transform.rotation);native.transform.localScale=old.transform.localScale;
+            var eq=native.GetComponent<ArtEquipmentPreview>();eq.ApplyEquipment("visual.armor.reinforced",null);
+            var face=native.GetComponent<FaceAccessoryPreview>();face.Apply(FaceAccessoryPreview.Style.Hood);
+            native.AddComponent<VignetteActor>().Configure(eq,face,"visual.armor.reinforced",null,FaceAccessoryPreview.Style.Hood,false);
+            var parts=native.GetComponentsInChildren<SkinnedMeshRenderer>(true).Select(s=>new DistanceMeshPreview.Part{renderer=s,nearMesh=s.sharedMesh,farMesh=Reduce(s.sharedMesh,"MPFB")}).ToArray();
+            native.AddComponent<DistanceMeshPreview>().Configure(parts,cam);
+            native.AddComponent<ComparisonGaitPreview>().Configure(ComparisonGaitPreview.Variant.MocapMpfbClaire,nativeClips["Idle"],nativeClips["Walk"],nativeClips["Run"]);
+            UnityEngine.Object.DestroyImmediate(old);
+            nativeClips["Idle"].SampleAnimation(native,0);
+            m.actors=new[]{Measure(male),Measure(native)};
+            var rs=GameObject.Find("Map01_EnvironmentModules").GetComponentsInChildren<MeshRenderer>();m.staticRenderers=rs.Length;m.staticTriangles=rs.Sum(r=>r.GetComponent<MeshFilter>().sharedMesh.triangles.Length/3);
+            m.reducedMeshes=stats.ToArray();
+            Check(m.staticRenderers==44&&m.staticTriangles==62800,"static scene changed");
+            Check(m.actors[1].visibleSkins==m.actors[0].visibleSkins,"native batching count");
+            Check(m.actors[1].nearTris<m.actors[0].nearTris*1.20f,"native geometry budget");
+            Check(m.actors[1].farTris<m.actors[1].nearTris*.8f,"native far mesh reduction");
+            Check(m.animationError<.01f&&m.avatarValid&&m.avatarHuman,"native rig merge/avatar");
+            EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();File.WriteAllText(Report+"/unity_metrics.json",JsonUtility.ToJson(m,true));Debug.Log("TFART19_BUILD_PASS "+JsonUtility.ToJson(m));
         }
         static void BuildSelected()
         {
@@ -96,9 +132,17 @@ namespace TaskForce.Art.CompareBodies
               "Tailored_Hem" or "Dark webbing" or "Seams" or "Trim_Binding" or "RaisedSeam" or "Stitched_Edge" or "Reinforced_Edge"=>"Webbing",
               "Tailored_HelmetCover" or "Belt" or "Reinforced_Slate" or "Boots_Gloves"=>"Helmet",
               "Tailored_Boot"=>"Boot","Tailored_Glove"=>"Glove","Face_HoodCloth"=>"Hood",_=>null};
+            if(material is "MedicalTeal" or "MedicalIvory")role=material;
+            if(claire && material.StartsWith("Claire_")){
+                foreach(var path in new[]{"Assets/TaskForce/Art/TFART14/Materials/","Assets/TaskForce/Art/TFART13/Materials/"}){
+                    var exact=AssetDatabase.LoadAssetAtPath<Material>(path+material+".mat");if(exact!=null)return exact;
+                }
+            }
+            if(claire && role=="Olive")role="Slate";
+            if(claire && role=="OlivePants")role="SlatePants";
             if(role!=null)
             {
-                var p=AssetDatabase.LoadAssetAtPath<Material>($"Assets/TaskForce/Art/TFART14/Materials/Ethan_{role}.mat");Check(p!=null,"missing palette "+role);return p;
+                var p=AssetDatabase.LoadAssetAtPath<Material>($"Assets/TaskForce/Art/TFART14/Materials/{(claire?"Claire":"Ethan")}_{role}.mat");Check(p!=null,"missing palette "+role);return p;
             }
             foreach(var p in new[]{$"Assets/TaskForce/Art/TFART05/{material}.mat",$"Assets/TaskForce/Art/TFART04/Rifleman_Ethan_{material}.mat",$"Assets/TaskForce/Art/TFART03/Rifleman_Ethan_{material}.mat"})
             {var a=AssetDatabase.LoadAssetAtPath<Material>(p);if(a!=null)return a;}
@@ -106,14 +150,14 @@ namespace TaskForce.Art.CompareBodies
         }
         static GameObject BuildModel(ref float bindError,ref float animationError,out bool valid,out bool human,out Dictionary<string,AnimationClip> clipMap)
         {
-            string path=Root+"/Models/MPFB_Ethan_Comparison.fbx";var mi=(ModelImporter)AssetImporter.GetAtPath(path);
+            string path=Root+"/Models/"+(claire?"MPFB_Claire_Comparison.fbx":"MPFB_Ethan_Comparison.fbx");var mi=(ModelImporter)AssetImporter.GetAtPath(path);
             mi.animationType=ModelImporterAnimationType.Generic;mi.importAnimation=true;mi.isReadable=true;mi.importCameras=false;mi.importLights=false;mi.animationCompression=ModelImporterAnimationCompression.Off;mi.SaveAndReimport();
             var clipDefs=mi.defaultClipAnimations;
             foreach(var c in clipDefs){c.name=c.name.EndsWith("NaturalWalk")?"Walk":c.name.EndsWith("NaturalJog")?"Run":"Idle";c.loopTime=true;c.loopPose=false;}
             mi.clipAnimations=clipDefs;mi.SaveAndReimport();
             clipMap=AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().Where(c=>c.name is "Walk" or "Run" or "Idle").ToDictionary(c=>c.name);
             Check(clipMap.Count==3,"native motions missing");
-            var model=UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(path));model.name="MPFB_Ethan";
+            var model=UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(path));model.name=claire?"MPFB_Claire":"MPFB_Ethan";
             var skins=model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             var body=skins.Single(s=>s.name=="Base_MpfbClothedBody");Check(body.bones.Length>=50,"native GameEngine rig missing bones");
             foreach(var s in skins){var mats=s.sharedMaterials;for(int i=0;i<mats.Length;i++)mats[i]=ResolveMaterial(mats[i].name);s.sharedMaterials=mats;}
@@ -143,7 +187,7 @@ namespace TaskForce.Art.CompareBodies
             var face=model.AddComponent<FaceAccessoryPreview>();face.Configure(false);Check(face.Apply(FaceAccessoryPreview.Style.Hood),"hood");
             Check(model.GetComponent<ArtEquipmentPreview>().ApplyEquipment("visual.armor.reinforced",null),"armor");
             clipMap["Idle"].SampleAnimation(model,0);
-            var prefab=PrefabUtility.SaveAsPrefabAsset(model,Root+"/Models/MPFB_Ethan.prefab");UnityEngine.Object.DestroyImmediate(model);return prefab;
+            var prefab=PrefabUtility.SaveAsPrefabAsset(model,Root+"/Models/"+(claire?"MPFB_Claire.prefab":"MPFB_Ethan.prefab"));UnityEngine.Object.DestroyImmediate(model);return prefab;
         }
         static AnimatorController BuildController(Dictionary<string,AnimationClip> clips)
         {

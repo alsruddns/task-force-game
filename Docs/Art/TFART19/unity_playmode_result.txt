@@ -1,0 +1,4 @@
+Unity Play Mode TaskForce.Art 21/21 passed, hidden batch exit 0.
+TFART19 Compare_Ethan travel=8.667 root=0.0415 joint=14.76
+TFART19 Compare_Claire travel=8.667 root=0.0415 joint=15.40
+TFART19_RUNTIME_PASS two distinct native rigs, palette, actual deformation, LOD and matching gait

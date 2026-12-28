@@ -111,3 +111,6 @@ MakeHuman MPFB2 v2.0.18 official source https://github.com/makehumancommunity/mp
 
 ## TF-ART-18 native fitted wardrobe (2026-12-28)
 Original local closed footwear mesh, fabric cuffs/collar/hem, fitted pockets and cloth geometry offsets generated from the ART17 CC0 MPFB2 native pilot; pre-existing original wardrobe, textile materials, 53-bone rig, and the exact previously documented CMU ordinary gait preserved. No new external asset or service. Retain prior GNM Apache-2.0, MPFB2 CC0 core asset, CMU product use/non-resale acknowledgement and Poly Haven CC0 provenance.
+
+## TF-ART-19 native Claire pilot (2026-12-28)
+Original generated neutral adult female MPFB2 v2.0.18 core CC0 mesh/targets/native rig, original fitted opaque wardrobe and prior original Claire cosmetic medical accents. Exact upstream commit, licensing and attribution remain as TF-ART-17. Existing CMU ordinary walk/run source data (same frames) independently retargeted on native bones; retain TF-ART-15B CMU product-use and non-resale attribution. No raw source data, new external assets, paid service or new licence shipped. GNM and prior original Ethan wardrobe remain untouched.

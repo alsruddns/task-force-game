@@ -1,0 +1,88 @@
+{
+    "actors": [
+        {
+            "name": "Compare_Ethan",
+            "bones": 53,
+            "visibleSkins": 3,
+            "nearTris": 16394,
+            "farTris": 7786,
+            "materials": 13,
+            "submeshes": 14,
+            "height": 1.8913836479187012
+        },
+        {
+            "name": "Compare_Claire",
+            "bones": 53,
+            "visibleSkins": 3,
+            "nearTris": 16767,
+            "farTris": 8320,
+            "materials": 15,
+            "submeshes": 18,
+            "height": 1.8036179542541505
+        }
+    ],
+    "staticRenderers": 44,
+    "staticTriangles": 62800,
+    "bindError": 0.0,
+    "animationError": 7.283300078597677e-7,
+    "avatarValid": true,
+    "avatarHuman": true,
+    "reducedMeshes": [
+        {
+            "name": "Face_Cover",
+            "nearVerts": 705,
+            "farVerts": 522,
+            "nearTris": 1192,
+            "farTris": 852,
+            "clusterSize": 0.0000851825752761215
+        },
+        {
+            "name": "Face_Goggles",
+            "nearVerts": 501,
+            "farVerts": 250,
+            "nearTris": 912,
+            "farTris": 421,
+            "clusterSize": 0.00008943425200413913
+        },
+        {
+            "name": "Face_Hood",
+            "nearVerts": 1974,
+            "farVerts": 1390,
+            "nearTris": 3792,
+            "farTris": 2655,
+            "clusterSize": 0.0001100534136639908
+        },
+        {
+            "name": "Face_Shades",
+            "nearVerts": 467,
+            "farVerts": 223,
+            "nearTris": 848,
+            "farTris": 367,
+            "clusterSize": 0.0000663447572151199
+        },
+        {
+            "name": "MPFB_Claire_Base",
+            "nearVerts": 5723,
+            "farVerts": 2727,
+            "nearTris": 9087,
+            "farTris": 4456,
+            "clusterSize": 0.0007082417723722756
+        },
+        {
+            "name": "MPFB_Claire_Heavy",
+            "nearVerts": 3646,
+            "farVerts": 1458,
+            "nearTris": 3888,
+            "farTris": 1209,
+            "clusterSize": 0.0005865504499524832
+        },
+        {
+            "name": "MPFB_Claire_Light",
+            "nearVerts": 2577,
+            "farVerts": 1117,
+            "nearTris": 2636,
+            "farTris": 881,
+            "clusterSize": 0.0005810215370729566
+        }
+    ]
+}
