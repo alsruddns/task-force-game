@@ -5,12 +5,12 @@ namespace TaskForce.Rts
     public sealed partial class Combatant
     {
         private Rect roamingRegionBounds;
-        private System.Random roamingRandom;
+        private CheckpointRandom roamingRandom;
         private double nextPatrol;
         internal string RoamingRegion { get; private set; }
         internal bool IsRoaming => RoamingRegion != null;
 
-        internal void BeginRoaming(string regionId, Rect region, System.Random random)
+        internal void BeginRoaming(string regionId, Rect region, CheckpointRandom random)
         {
             RoamingRegion = regionId;
             roamingRegionBounds = region;

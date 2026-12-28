@@ -83,7 +83,9 @@ namespace TaskForce.Rts
             }
             string id = key.ToString("N");
             bool squadMode = SquadCheckpointSmokeRequested;
-            string temp = Path.Combine(Path.GetTempPath(), (squadMode ? "TaskForce-squad-" : "TaskForce-checkpoint-") + id);
+            bool worldMode = WorldCheckpointSmokeRequested;
+            string prefix = worldMode ? "TaskForce-world-" : squadMode ? "TaskForce-squad-" : "TaskForce-checkpoint-";
+            string temp = Path.Combine(Path.GetTempPath(), prefix + id);
             bool reopen = Array.IndexOf(args, "-tfCheckpointReplay") >= 0;
             string regular = PlayerPrefs.GetString(TraitProfile.SaveKey);
             var profile = new TraitProfile();
@@ -96,7 +98,8 @@ namespace TaskForce.Rts
             var store = new MatchCheckpointStore(temp);
             bool saved = reopen;
             if (!reopen && deployed && !Directory.Exists(temp) &&
-                (squadMode ? PrepareSquadCheckpointFixture(command, layout) : PrepareCheckpointFixture(encounter, layout)))
+                (worldMode ? PrepareWorldCheckpointFixture(command, layout) :
+                    squadMode ? PrepareSquadCheckpointFixture(command, layout) : PrepareCheckpointFixture(encounter, layout)))
                 saved = encounter.CaptureCheckpoint(out var checkpoint) == CheckpointStatus.Ok &&
                     store.Write(id, checkpoint) == CheckpointStatus.Ok;
             var read = store.Read(id, out var loaded);
@@ -104,7 +107,8 @@ namespace TaskForce.Rts
             bool metadata = store.List(out var entries) == CheckpointStatus.Ok && entries.Count == 1 &&
                 entries[0].Map == SurvivalMatchRecord.MapId && entries[0].Surviving == expectedSurvivors && !entries[0].CanResume;
             bool preview = deployed && read == CheckpointStatus.Ok &&
-                (squadMode ? SquadCheckpointMatches(encounter, loaded) : CheckpointPreviewMatches(encounter, loaded));
+                (worldMode ? WorldCheckpointMatches(encounter, loaded) :
+                    squadMode ? SquadCheckpointMatches(encounter, loaded) : CheckpointPreviewMatches(encounter, loaded));
             bool rewardOnce = reopen;
             if (!reopen && preview)
             {
@@ -116,7 +120,7 @@ namespace TaskForce.Rts
             }
             bool isolated = regular == PlayerPrefs.GetString(TraitProfile.SaveKey);
             bool passed = saved && metadata && preview && rewardOnce && isolated;
-            Debug.Log($"TFCORE{(squadMode ? "08B1" : "08A")} replay={reopen} saved={saved} metadata={metadata} preview={preview} rewardOnce={rewardOnce} isolated={isolated} pass={passed}");
+            Debug.Log($"TFCORE{(worldMode ? "08B2" : squadMode ? "08B1" : "08A")} replay={reopen} saved={saved} metadata={metadata} preview={preview} rewardOnce={rewardOnce} isolated={isolated} pass={passed}");
             Application.Quit(passed ? 0 : 2);
         }
     }

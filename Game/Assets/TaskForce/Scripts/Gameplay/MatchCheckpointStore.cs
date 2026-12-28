@@ -33,7 +33,7 @@ namespace TaskForce.Rts
 
     internal sealed class MatchCheckpointStore
     {
-        private const int EnvelopeVersion = 1, MaxBytes = 4 * 1024 * 1024;
+        private const int EnvelopeVersion = 1, MaxBytes = 24 * 1024 * 1024;
         private const string Extension = ".checkpoint";
         private static readonly UTF8Encoding EncodingUtf8 = new(false, true);
         private readonly string directory;

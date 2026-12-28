@@ -640,3 +640,17 @@ GDD v0.86 §6·§9·§10.4와 AGENTS v29 기준. 08A 진단 슬롯에 버전이 
 - Windows x64 `Game/Builds/TFCORE08B1/TaskForce.exe`. `-batchmode -nographics -tfCore08B1 -tfFarmSeed 3103 -tfCheckpointSlot <고유 GUID N 형식>`과 동일 임시 ID의 `-tfCheckpointReplay`로 저장과 별도 프로세스 복원을 검증했다. 두 실행 모두 종료 코드 0. 일반 프로필은 변경 없이 임시 진단 파일을 정리했다.
 
 실제 플레이 재개, 명령 큐·월드 대상 연결, 몬스터·설치물·드롭 아이템 복원과 일반 저장 UI는 후속이다. Windows 잠금으로 수동 검수는 하지 못했다.
+
+## TF-CORE-08B2 Map01 개발용 월드 체크포인트
+
+GDD v0.86 §7·§8·§9·§10.4와 AGENTS v29 기준. 08A·08B1 체크포인트 뒤에 버전이 있는 월드 데이터를 추가했다. 기존 슬롯은 계속 열 수 있다. 살아 있는 몬스터만 정의 ID·개체 ID·풀 세대·등급·위치·층·HP/쉴드·상태 타이머·AI 목적지·웨이브 또는 배회 분류와 함께 보존한다. 풀 객체가 재사용되면 새 생명 ID를 받는다. 정규·배회 생존 수를 저장된 생성·처치 기록과 대조한다.
+
+고정·무작위 보급과 대원이 떨어뜨린 아이템은 원본 ID·수량·장착 부품·잔여 상태를 보존한다. 대원·시체·바닥·설치물 및 상자 내부까지 ID 중복을 검사한다. 설치물은 소유 대원, 배치 면적, 회전, HP/MP와 활성 상태를 기록하고, 조명탄·정찰 레이더는 위치와 공개 범위 및 남은 시간을 복원한다. 파괴·습득·소멸된 개체는 저장에서 제외한다. 파밍 카운터 및 정규·배회·보급 난수 진행을 읽을 수 있다.
+
+복원은 저장에 포함된 개체로 격리 검증 모델을 구성한다. 현재 씬에 추가 생성하거나 피해·정산 이벤트를 발행하지 않는다. 일반 Map01에는 설치물 배치 진입점이 없어, 자동 검증에서만 기존 지형·점유 판정을 연결해 실제 설치물 생성·파괴 경로를 이용했다. 현행 몬스터는 사망 즉시 풀로 반납되므로 별도의 사망 후 소멸 타이머는 없다. 일반 이어하기, AI 행동 재개, 명령 큐·대상 연결은 후속이다.
+
+- Edit Mode `CheckpointRandomTests|MatchCheckpointStoreTests|FarmSessionTests|RoamingRunTests|SurvivalWaveRunTests|SquadCheckpointInventoryTests` 16/16. 기존 시드와 난수 연속성, 이전 형식 및 정상 파일 보호를 확인했다.
+- Play Mode `Map01WorldCheckpointTests|Map01SquadCheckpointTests|Map01CheckpointTests|Map01FarmingTests|Map01InstallationTests|Map01MonsterCatalogTests|Map01FloorTests` 13/13. 풀 재사용과 LV3·LV4 HP, 정규·배회, 고정·랜덤 보급과 양도 후 드롭, 습득·파괴 제외, 조명 ON/OFF, 발전기 및 레이더, 중복 ID 거부를 확인했다.
+- Windows x64 `Game/Builds/TFCORE08B2/TaskForce.exe`. `-batchmode -nographics -tfCore08B2 -tfFarmSeed 3103 -tfCheckpointSlot <고유 GUID N 형식>`으로 임시 슬롯을 작성하고, 같은 ID에 `-tfCheckpointReplay`를 추가해 별도 프로세스에서 복원했다. 두 실행 모두 종료 코드 0으로 일반 프로필을 유지했다. 로그는 `Game/Logs/TFCORE08B2-*`에 있다.
+
+Windows 잠금으로 수동 조작과 화면은 미검수다.

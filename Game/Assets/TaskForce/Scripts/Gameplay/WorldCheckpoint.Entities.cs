@@ -1,0 +1,100 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    public sealed partial class Combatant
+    {
+        internal Guid WorldEntityId { get; private set; }
+        internal int SpawnWave { get; set; }
+        internal string SpawnPointId { get; set; }
+
+        internal MonsterCheckpoint CaptureMonster(double now, int floor)
+        {
+            bool onMesh = agent.isOnNavMesh;
+            bool destination = onMesh && (agent.hasPath || agent.pathPending) && CheckpointNumber.Vector(agent.destination);
+            return new MonsterCheckpoint
+            {
+                id = WorldEntityId.ToString("N"), definition = Monster?.Id ?? stats.id, usesCatalog = Monster != null,
+                grade = MonsterGrade, generation = generation, miniBossHealth = miniBossHealth,
+                floor = floor, position = transform.position, facing = transform.eulerAngles,
+                source = IsRoaming ? MonsterSpawnSource.Roaming : SpawnWave > 0 ? MonsterSpawnSource.Wave : MonsterSpawnSource.Independent,
+                wave = SpawnWave, spawnPoint = SpawnPointId, region = RoamingRegion, regionBounds = roamingRegionBounds,
+                hasDestination = destination, destination = destination ? agent.destination : default,
+                stopped = onMesh && agent.isStopped, order = Current, targetUnit = Target?.InstallationOwner?.UnitId,
+                targetGeneration = Target != null ? targetGeneration : 0,
+                health = health, maximum = Maximum, shield = Shield, shieldMaximum = MaximumShield, shieldDelay = shield.CaptureDelay(now),
+                attackRemaining = CheckpointNumber.Remaining(nextHit, now), repathRemaining = CheckpointNumber.Remaining(nextPath, now),
+                holdRemaining = CheckpointNumber.Remaining(nextHoldScan, now), stun = CheckpointNumber.Remaining(stunnedUntil, now),
+                suppression = CheckpointNumber.Remaining(suppressionUntil, now),
+                suppressionFraction = suppressionUntil > now ? suppression : 0,
+                patrol = CheckpointNumber.Remaining(nextPatrol, now), patrolRandom = roamingRandom?.Snapshot ?? default
+            };
+        }
+    }
+
+    internal sealed partial class SupplyCrate
+    {
+        internal SupplyCheckpoint CaptureSupply(double now, int floor) => new()
+        {
+            id = EntityId.ToString("N"), source = Source, floor = floor, revision = Revision, position = Position,
+            pickupDistance = PickupDistance, storage = equipment != null ? SupplyStorage.Equipment :
+                items != null ? SupplyStorage.Loose : SupplyStorage.Treatment,
+            items = items != null ? items.Select(item => item.CaptureItem(now)).ToArray() :
+                new[] { (equipment ?? treatment).CaptureItem(now) }
+        };
+
+        internal static SupplyCrate RestorePreview(SupplyCheckpoint saved, ItemInstance[] items)
+        {
+            var crate = saved.storage switch
+            {
+                SupplyStorage.Equipment => new SupplyCrate(saved.position, items[0], saved.pickupDistance, saved.source),
+                SupplyStorage.Loose => new SupplyCrate(saved.position, items, saved.pickupDistance, saved.source),
+                _ => new SupplyCrate(saved.position, saved.pickupDistance, items[0], saved.source)
+            };
+            crate.EntityId = Guid.ParseExact(saved.id, "N");
+            crate.Revision = saved.revision;
+            return crate;
+        }
+
+        private SupplyCrate(Vector3 position, float pickupDistance, ItemInstance restoredTreatment, SupplySource source)
+        {
+            Position = position;
+            PickupDistance = pickupDistance;
+            treatment = restoredTreatment;
+            Source = source;
+        }
+    }
+
+    internal sealed partial class InstalledStructure
+    {
+        internal InstallationCheckpoint CaptureInstallation(double now, int floor) => new()
+        {
+            id = EntityId.ToString("N"), kind = Kind, owner = Owner?.UnitId, floor = floor, position = transform.position,
+            yaw = transform.eulerAngles.y, health = Health, maximum = MaximumHealth, baseMaximum = BaseMaximumHealth,
+            energy = Energy, lightOn = LightOn, usesItem = Item != null, item = Item?.CaptureItem(now),
+            charging = Charging.Where(actor => actor != null).Select(actor => actor.InstallationOwner.UnitId).ToArray()
+        };
+    }
+
+    internal sealed partial class FlareVision
+    {
+        internal RevealCheckpoint[] CaptureReveal(double now) => active.Where(area => area.ExpiresAt > now)
+            .Select(area => new RevealCheckpoint
+            {
+                id = area.Id.ToString("N"), owner = area.Owner, point = area.Center, radius = area.Radius,
+                remaining = area.ExpiresAt - now, planar = area.Planar
+            }).ToArray();
+
+        internal static FlareVision RestorePreview(IEnumerable<RevealCheckpoint> saved, double now)
+        {
+            var vision = new FlareVision();
+            foreach (var area in saved)
+                vision.active.Add(new RevealArea(area.point, area.radius, now + area.remaining, area.planar,
+                    area.owner, Guid.ParseExact(area.id, "N")));
+            return vision;
+        }
+    }
+}

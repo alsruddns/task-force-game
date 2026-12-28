@@ -27,6 +27,8 @@ namespace TaskForce.Rts
         public string statistics;
         public bool includesSquad;
         public SquadCheckpoint squad;
+        public bool includesWorld;
+        public WorldCheckpoint entities;
         internal bool CanResume => false;
 
         internal CheckpointStatus Validate()
@@ -37,7 +39,8 @@ namespace TaskForce.Rts
                 weather.version != WeatherState.CurrentVersion || waves.version != SurvivalWaveState.CurrentVersion ||
                 roaming.version != RoamingState.CurrentVersion || evacuation.version != MapEvacuationState.CurrentVersion)
                 return CheckpointStatus.Incompatible;
-            if (includesSquad && squad?.version != SquadCheckpoint.CurrentVersion) return CheckpointStatus.Incompatible;
+            if ((includesSquad && squad?.version != SquadCheckpoint.CurrentVersion) ||
+                (includesWorld && entities?.version != WorldCheckpoint.CurrentVersion)) return CheckpointStatus.Incompatible;
             if (evacuation.ended || waves.stopped || roaming.stopped || weather.ended ||
                 (evacuation.settings?.Valid == true && elapsed >= evacuation.settings.closeSeconds))
                 return CheckpointStatus.Ended;
@@ -57,7 +60,8 @@ namespace TaskForce.Rts
                     squad.members.Length != detail.members.Length || squad.members.Count(member => member.life == SquadLife.Active) != surviving ||
                     squad.members.Count(member => member.life == SquadLife.Extracted) != extracted ||
                     !squad.members.Select(member => member.memberId).SequenceEqual(detail.members.Select(member => member.id)))) ||
-                detail.members.Select(member => member.id).Distinct().Count() != detail.members.Length)
+                detail.members.Select(member => member.id).Distinct().Count() != detail.members.Length ||
+                (includesWorld && !entities.Valid(this)))
                 return CheckpointStatus.Corrupt;
             return CheckpointStatus.Ok;
         }
@@ -98,6 +102,7 @@ namespace TaskForce.Rts
         internal readonly MapEvacuation Evacuation;
         internal readonly MatchStatisticsSnapshot Statistics;
         internal IReadOnlyList<RestoredSquadMember> Squad { get; set; }
+        internal RestoredWorld Entities { get; set; }
 
         internal MatchCheckpointPreview(string id, WorldClock world, WeatherCycle weather, RegionalWeather regional,
             SurvivalWaveRun waves, RoamingRun roaming, MapEvacuation evacuation, MatchStatisticsSnapshot statistics)

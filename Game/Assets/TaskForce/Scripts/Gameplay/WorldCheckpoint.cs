@@ -1,0 +1,209 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    internal enum MonsterSpawnSource { Independent, Wave, Roaming }
+    internal enum SupplySource { Fixed, Farm, Dropped }
+    internal enum SupplyStorage { Treatment, Equipment, Loose }
+
+    [Serializable]
+    internal sealed class WorldCheckpoint
+    {
+        internal const int CurrentVersion = 1;
+        public int version;
+        public MonsterCheckpoint[] monsters;
+        public SupplyCheckpoint[] supplies;
+        public InstallationCheckpoint[] installations;
+        public RevealCheckpoint[] flares, radar;
+        public FarmCheckpoint farm;
+
+        internal bool Valid(MapMatchCheckpoint match)
+        {
+            if (!match.includesSquad || monsters == null || supplies == null || installations == null ||
+                flares == null || radar == null || farm?.Valid != true) return false;
+            var units = new HashSet<string>(match.squad.members.Select(member => member.unitId), StringComparer.Ordinal);
+            var ids = new HashSet<Guid>();
+            if (!match.squad.RegisterItemIds(ids)) return false;
+
+            WaveGradeCounts aliveWave = default;
+            int aliveRoam = 0;
+            foreach (var row in monsters)
+            {
+                if (row?.Valid != true || !WorldIdentity.Add(row.id, ids) ||
+                    (!string.IsNullOrEmpty(row.targetUnit) && !units.Contains(row.targetUnit))) return false;
+                if (row.source == MonsterSpawnSource.Wave)
+                {
+                    switch (row.grade)
+                    {
+                        case 1: aliveWave.level1++; break;
+                        case 2: aliveWave.level2++; break;
+                        case 3: aliveWave.level3++; break;
+                        case 4: aliveWave.level4++; break;
+                    }
+                }
+                if (row.source == MonsterSpawnSource.Roaming) aliveRoam++;
+            }
+            if (!aliveWave.Equals(match.waves.generated.Subtract(match.waves.defeated)) ||
+                aliveRoam != match.roaming.spawned - match.roaming.defeated) return false;
+
+            foreach (var row in supplies)
+            {
+                if (row?.Valid != true || !WorldIdentity.Add(row.id, ids)) return false;
+                foreach (var item in row.items)
+                    if (!ItemCheckpoint.RegisterIds(item, ids)) return false;
+            }
+            foreach (var row in installations)
+                if (row?.Valid != true || !WorldIdentity.Add(row.id, ids) || !units.Contains(row.owner) ||
+                    (row.usesItem && !ItemCheckpoint.RegisterIds(row.item, ids))) return false;
+            foreach (var area in flares.Concat(radar))
+                if (area?.Valid != true || !WorldIdentity.Add(area.id, ids) ||
+                    (!string.IsNullOrEmpty(area.owner) && !units.Contains(area.owner))) return false;
+            return true;
+        }
+    }
+
+    internal static class WorldIdentity
+    {
+        internal static bool Add(string text, HashSet<Guid> ids) =>
+            Guid.TryParseExact(text, "N", out var id) && id != Guid.Empty && ids.Add(id);
+    }
+
+    [Serializable]
+    internal sealed class MonsterCheckpoint
+    {
+        public string id, definition, region, targetUnit;
+        public MonsterSpawnSource source;
+        public int floor, grade, generation, targetGeneration, miniBossHealth, wave;
+        public string spawnPoint;
+        public bool usesCatalog;
+        public Vector3 position, facing, destination;
+        public bool hasDestination, stopped;
+        public Order order;
+        public double health, maximum, shield, shieldMaximum, shieldDelay;
+        public double attackRemaining, repathRemaining, holdRemaining, stun, suppression, patrol;
+        public float suppressionFraction;
+        public Rect regionBounds;
+        public RandomCheckpoint patrolRandom;
+        internal bool Valid => floor > 0 && grade is >= 1 and <= 4 && generation > 0 && targetGeneration >= 0 && miniBossHealth >= 0 &&
+            !string.IsNullOrWhiteSpace(definition) && Enum.IsDefined(typeof(Order), order) &&
+            Enum.IsDefined(typeof(MonsterSpawnSource), source) && CheckpointNumber.Vector(position) &&
+            CheckpointNumber.Vector(facing) && CheckpointNumber.Vector(destination) && CheckpointNumber.Time(maximum) &&
+            CheckpointNumber.Time(health) && health > 0 && health <= maximum &&
+            CheckpointNumber.Time(shield) && CheckpointNumber.Time(shieldMaximum) && shield <= shieldMaximum &&
+            CheckpointNumber.Time(shieldDelay) && CheckpointNumber.Time(attackRemaining) &&
+            CheckpointNumber.Time(repathRemaining) && CheckpointNumber.Time(holdRemaining) &&
+            CheckpointNumber.Time(stun) && CheckpointNumber.Time(suppression) && CheckpointNumber.Time(patrol) &&
+            float.IsFinite(suppressionFraction) && suppressionFraction is >= 0 and <= 1 &&
+            (source == MonsterSpawnSource.Wave ? wave > 0 && !string.IsNullOrEmpty(spawnPoint) :
+                wave == 0 && string.IsNullOrEmpty(spawnPoint)) &&
+            (source == MonsterSpawnSource.Roaming ? !string.IsNullOrEmpty(region) && patrolRandom.Valid :
+                string.IsNullOrEmpty(region));
+    }
+
+    [Serializable]
+    internal sealed class SupplyCheckpoint
+    {
+        public string id;
+        public int floor, revision;
+        public Vector3 position;
+        public float pickupDistance;
+        public SupplySource source;
+        public SupplyStorage storage;
+        public ItemCheckpoint[] items;
+        internal bool Valid => floor > 0 && revision >= 0 && CheckpointNumber.Vector(position) &&
+            float.IsFinite(pickupDistance) && pickupDistance > 0 &&
+            Enum.IsDefined(typeof(SupplySource), source) && Enum.IsDefined(typeof(SupplyStorage), storage) &&
+            items is { Length: > 0 } && (storage == SupplyStorage.Loose || items.Length == 1);
+    }
+
+    [Serializable]
+    internal sealed class InstallationCheckpoint
+    {
+        public string id, owner;
+        public InstallationKind kind;
+        public int floor;
+        public Vector3 position;
+        public float yaw;
+        public double health, maximum, baseMaximum, energy;
+        public bool lightOn, usesItem;
+        public ItemCheckpoint item;
+        public string[] charging;
+        internal bool Valid => floor > 0 && CheckpointNumber.Vector(position) && float.IsFinite(yaw) &&
+            !string.IsNullOrEmpty(owner) && Enum.IsDefined(typeof(InstallationKind), kind) &&
+            CheckpointNumber.Time(maximum) && CheckpointNumber.Time(baseMaximum) && baseMaximum > 0 && maximum >= baseMaximum &&
+            CheckpointNumber.Time(health) && health > 0 && health <= maximum &&
+            CheckpointNumber.Time(energy) && energy <= InstalledStructure.EnergyCapacity(kind) &&
+            (!lightOn || (kind == InstallationKind.Light && energy > 0)) &&
+            (usesItem || kind == InstallationKind.Barricade) && charging != null &&
+            (charging.Length == 0 || kind == InstallationKind.Generator) && charging.Distinct(StringComparer.Ordinal).Count() == charging.Length;
+    }
+
+    [Serializable]
+    internal sealed class RevealCheckpoint
+    {
+        public string id, owner;
+        public Vector3 point;
+        public float radius;
+        public double remaining;
+        public bool planar;
+        internal bool Valid => CheckpointNumber.Vector(point) && float.IsFinite(radius) && radius > 0 &&
+            CheckpointNumber.Time(remaining) && remaining > 0;
+    }
+
+    [Serializable]
+    internal sealed class FarmCheckpoint
+    {
+        public int cycles, next, levelThree, generators, guaranteed, spawned, consumables, missing, unplaced;
+        public RandomCheckpoint choice, position;
+        internal bool Valid => cycles >= 0 && next >= 0 && levelThree >= 0 && generators >= 0 && guaranteed >= 0 &&
+            spawned >= 0 && consumables >= 0 && consumables <= spawned && consumables <= guaranteed &&
+            missing >= 0 && unplaced >= 0 && choice.Valid && position.Valid;
+    }
+
+    internal sealed class RestoredWorld
+    {
+        internal readonly Dictionary<string, RestoredMonster> Monsters = new(StringComparer.Ordinal);
+        internal readonly Dictionary<string, SupplyCrate> Supplies = new(StringComparer.Ordinal);
+        internal readonly Dictionary<string, RestoredInstallation> Installations = new(StringComparer.Ordinal);
+        internal FlareVision Flares, Radar;
+        internal FarmSession Farm;
+        internal CheckpointRandom FarmPosition;
+    }
+
+    internal sealed class RestoredMonster
+    {
+        internal readonly MonsterCheckpoint State;
+        internal readonly MonsterDefinition Definition;
+        internal readonly CombatShield Shield;
+        internal readonly CheckpointRandom PatrolRandom;
+        internal RestoredMonster(MonsterCheckpoint state, MonsterDefinition definition, double now)
+        {
+            State = state;
+            Definition = definition;
+            Shield = CombatShield.FromCheckpoint(state.shieldMaximum, state.shield, state.shieldDelay, now);
+            if (state.source == MonsterSpawnSource.Roaming) PatrolRandom = CheckpointRandom.FromCheckpoint(state.patrolRandom);
+        }
+    }
+
+    internal sealed class RestoredInstallation
+    {
+        internal readonly InstallationCheckpoint State;
+        internal readonly RestoredSquadMember Owner;
+        internal readonly ItemInstance Item;
+        internal readonly Rect Footprint;
+        internal RestoredInstallation(InstallationCheckpoint state, RestoredSquadMember owner, ItemInstance item, Rect footprint)
+        {
+            State = state;
+            Owner = owner;
+            Item = item;
+            Footprint = footprint;
+        }
+
+        internal bool Illuminates(Vector3 point) =>
+            State.kind == InstallationKind.Light && State.lightOn &&
+            InstalledStructure.InLight(State.position, Quaternion.Euler(0, State.yaw, 0) * Vector3.forward, point);
+    }
+}

@@ -3,27 +3,31 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
-    internal sealed class FlareVision
+    internal sealed partial class FlareVision
     {
         internal readonly struct RevealArea
         {
             public Vector3 Center { get; }
             public float Radius { get; }
             public double ExpiresAt { get; }
-            private readonly bool planar;
+            internal bool Planar { get; }
+            internal System.Guid Id { get; }
+            internal string Owner { get; }
 
-            internal RevealArea(Vector3 center, float radius, double expiresAt, bool planar)
+            internal RevealArea(Vector3 center, float radius, double expiresAt, bool planar, string owner = null, System.Guid? id = null)
             {
                 Center = center;
                 Radius = radius;
                 ExpiresAt = expiresAt;
-                this.planar = planar;
+                Planar = planar;
+                Owner = owner;
+                Id = id ?? System.Guid.NewGuid();
             }
 
             internal bool Covers(Vector3 point, double now)
             {
                 Vector3 offset = point - Center;
-                if (planar) offset.y = 0;
+                if (Planar) offset.y = 0;
                 return now < ExpiresAt && offset.sqrMagnitude <= Radius * Radius;
             }
         }
@@ -31,10 +35,10 @@ namespace TaskForce.Rts
         private readonly List<RevealArea> active = new();
         internal IReadOnlyList<RevealArea> Areas => active;
 
-        internal void Add(Vector3 center, double now, VisionSettings.FlareSettings settings, bool planar = false)
+        internal void Add(Vector3 center, double now, VisionSettings.FlareSettings settings, bool planar = false, string owner = null)
         {
             settings.Validate();
-            active.Add(new RevealArea(center, settings.radius, now + settings.durationSeconds, planar));
+            active.Add(new RevealArea(center, settings.radius, now + settings.durationSeconds, planar, owner));
         }
 
         internal bool Covers(Vector3 point, double now)

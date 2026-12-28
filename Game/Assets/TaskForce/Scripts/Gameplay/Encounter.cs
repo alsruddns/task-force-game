@@ -439,7 +439,7 @@ namespace TaskForce.Rts
                 return SupplyActionResult.TransferUnavailable;
             var items = unit.Inventory.Drop(slot, quantity);
             if (items == null) return SupplyActionResult.TransferUnavailable;
-            supplyCrates.Add(new SupplyCrate(point, items, equipmentPickupDistance));
+            supplyCrates.Add(new SupplyCrate(point, items, equipmentPickupDistance, SupplySource.Dropped));
             return SupplyActionResult.EquipmentDropped;
         }
 
@@ -452,7 +452,7 @@ namespace TaskForce.Rts
                 return SupplyActionResult.EquipmentUnavailable;
             var item = unit.Inventory?.Unequip(slot);
             if (item == null) return SupplyActionResult.EquipmentUnavailable;
-            supplyCrates.Add(new SupplyCrate(point, item, equipmentPickupDistance));
+            supplyCrates.Add(new SupplyCrate(point, item, equipmentPickupDistance, SupplySource.Dropped));
             return SupplyActionResult.EquipmentDropped;
         }
 

@@ -1,0 +1,133 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    public sealed partial class Encounter
+    {
+        private const int FarmPositionSeedSalt = 0x59ea31;
+
+        internal void EnableDiagnosticPlacement()
+        {
+            if (supportFloors != null || TraitProfile.RegularProfileAllowed) return;
+            supportFloors = gameObject.AddComponent<MapFloorRules>();
+            supportFloors.BindLayout(supportMap, checkpointSelection);
+        }
+
+        private WorldCheckpoint CaptureWorld()
+        {
+            double now = Time.timeAsDouble;
+            return new WorldCheckpoint
+            {
+                version = WorldCheckpoint.CurrentVersion,
+                monsters = Actors.Where(actor => actor != null && actor.Enemy && actor.Alive)
+                    .Select(actor => actor.CaptureMonster(now, CheckpointFloor(actor.transform.position))).ToArray(),
+                supplies = supplyCrates.Where(crate => !crate.IsEmpty)
+                    .Select(crate => crate.CaptureSupply(now, CheckpointFloor(crate.Position))).ToArray(),
+                installations = installations.Where(value => value != null && value.Active && !value.WasDestroyed)
+                    .Select(value => value.CaptureInstallation(now, CheckpointFloor(value.transform.position))).ToArray(),
+                flares = FlareVision.CaptureReveal(now), radar = reconRadar.CaptureReveal(now),
+                farm = Farming.Capture(positionRandom)
+            };
+        }
+
+        private int CheckpointFloor(Vector3 point) => supportFloors?.FloorAt(point) ?? 1;
+
+        private bool TryRestoreWorld(MapMatchCheckpoint checkpoint, IReadOnlyList<RestoredSquadMember> squadMembers, out RestoredWorld restored)
+        {
+            restored = null;
+            if (!checkpoint.includesWorld) return true;
+            var saved = checkpoint.entities;
+            if (Farming == null || saved.farm.choice.seed != checkpoint.matchSeed ||
+                saved.farm.position.seed != (checkpoint.matchSeed ^ FarmPositionSeedSalt)) return false;
+            var result = new RestoredWorld
+            {
+                Farm = Farming.RestorePreview(saved.farm), FarmPosition = CheckpointRandom.FromCheckpoint(saved.farm.position)
+            };
+            if (result.Farm == null || result.FarmPosition == null) return false;
+
+            var owners = squadMembers.ToDictionary(member => member.State.unitId, StringComparer.Ordinal);
+            var itemIds = new HashSet<Guid>();
+            if (!checkpoint.squad.RegisterItemIds(itemIds)) return false;
+            var resolve = CheckpointItemLookup();
+            double now = Time.timeAsDouble;
+            foreach (var monster in saved.monsters)
+            {
+                if (!TryRestoreMonster(monster, result, checkpoint.waves, now)) return false;
+            }
+            foreach (var supply in saved.supplies)
+            {
+                if (!CheckpointPoint(supply.position, supply.floor)) return false;
+                var items = new ItemInstance[supply.items.Length];
+                for (int i = 0; i < items.Length; i++)
+                {
+                    // An ownerless primary keeps its rounds until the next equip can apply that owner's limit.
+                    int heldBonus = supply.storage == SupplyStorage.Equipment ? 50 : 0;
+                    var item = items[i] = ItemInstance.FromCheckpoint(supply.items[i], resolve, itemIds, now, heldBonus);
+                    if (item == null || (i > 0 && !items[0].Definition.SameDefinition(item.Definition))) return false;
+                }
+                var kind = items[0].Definition.Kind;
+                if (supply.storage == SupplyStorage.Equipment ? kind is not (ItemKind.Primary or ItemKind.Armor) :
+                    supply.storage == SupplyStorage.Treatment ? !items[0].Definition.IsSupply :
+                    kind is ItemKind.Primary or ItemKind.Armor) return false;
+                result.Supplies.Add(supply.id, SupplyCrate.RestorePreview(supply, items));
+            }
+
+            var occupied = new List<(int Floor, Rect Footprint)>();
+            foreach (var placed in saved.installations)
+            {
+                if (!CheckpointPoint(placed.position, placed.floor) || !ReservePreview(placed.position, placed.floor, occupied) ||
+                    placed.charging.Any(unit => !owners.ContainsKey(unit))) return false;
+                var owner = owners[placed.owner];
+                var item = placed.usesItem ? ItemInstance.FromCheckpoint(placed.item, resolve, itemIds, now, 0) : null;
+                if (placed.usesItem && item?.Definition.Installation != placed.kind) return false;
+                result.Installations.Add(placed.id, new RestoredInstallation(placed, owner, item, occupied[^1].Footprint));
+            }
+            foreach (var area in saved.radar)
+                if (!area.planar || !ReservePreview(area.point, CheckpointFloor(area.point), occupied)) return false;
+            foreach (var area in saved.flares)
+                if (!supportMap.Bounds.Contains(MapRoute.Flat(area.point))) return false;
+
+            result.Flares = FlareVision.RestorePreview(saved.flares, now);
+            result.Radar = FlareVision.RestorePreview(saved.radar, now);
+            restored = result;
+            return true;
+        }
+
+        private bool TryRestoreMonster(MonsterCheckpoint row, RestoredWorld restored, SurvivalWaveState waves, double now)
+        {
+            if (!CheckpointPoint(row.position, row.floor) ||
+                (row.hasDestination && !supportMap.Bounds.Contains(MapRoute.Flat(row.destination)))) return false;
+            var definition = row.usesCatalog ? MonsterCatalog.Live.Find(row.definition) : null;
+            if (row.usesCatalog ? definition?.CanSpawn != true || definition.Grade != row.grade :
+                row.definition != Config.infected.id || row.grade != Config.infected.monsterGrade ||
+                row.source != MonsterSpawnSource.Independent) return false;
+            double maximum = row.miniBossHealth > 0 ? row.miniBossHealth : definition?.Health ?? Config.infected.health;
+            double shieldMaximum = definition != null ? 0 : Config.infected.armor?.shield ?? 0;
+            if (row.maximum != maximum || row.shieldMaximum != shieldMaximum) return false;
+            if (row.source == MonsterSpawnSource.Roaming &&
+                (!roamingRegions.TryGetValue(row.region, out var region) || region != row.regionBounds)) return false;
+            if (row.source == MonsterSpawnSource.Wave && (row.wave > waves.nextRow + (waves.issued > 0 ? 1 : 0) ||
+                !Enumerable.Range(0, supportMap.wavePoints.Length).Any(index => Map01Layout.WaveId(index) == row.spawnPoint)))
+                return false;
+            restored.Monsters.Add(row.id, new RestoredMonster(row, definition, now));
+            return true;
+        }
+
+        private bool CheckpointPoint(Vector3 point, int floor) =>
+            supportMap.Bounds.Contains(MapRoute.Flat(point)) && CheckpointFloor(point) == floor;
+
+        private bool ReservePreview(Vector3 point, int floor, List<(int Floor, Rect Footprint)> occupied)
+        {
+            float width = supportMap.previewPlacementWidth;
+            var footprint = new Rect(point.x - width / 2, point.z - width / 2, width, width);
+            if (!supportMap.Bounds.Contains(footprint.min) || !supportMap.Bounds.Contains(footprint.max) ||
+                !MapFloorRules.AllowsPlacement(supportMap, floor, footprint) ||
+                occupied.Any(other => other.Floor == floor && other.Footprint.Overlaps(footprint))) return false;
+            occupied.Add((floor, footprint));
+            return true;
+        }
+    }
+}

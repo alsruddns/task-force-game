@@ -25,7 +25,7 @@ namespace TaskForce.Rts
 
         internal FlareVision ReconRadar => reconRadar;
 
-        internal bool InstallReconRadar(Vector3 point, SkillRankData rank, double now)
+        internal bool InstallReconRadar(Vector3 point, SkillRankData rank, double now, string owner = null)
         {
             if (supportFloors == null ||
                 supportFloors.ReservePlacement(point, now, now + rank.Duration) != MapPlacementResult.Placed)
@@ -34,7 +34,7 @@ namespace TaskForce.Rts
             {
                 radius = rank.AreaRadius,
                 durationSeconds = (float)rank.Duration
-            }, planar: true);
+            }, planar: true, owner: owner);
             nextMarkerScan = 0;
             return true;
         }

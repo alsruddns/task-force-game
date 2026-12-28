@@ -28,6 +28,12 @@ namespace TaskForce.Rts
         internal bool AutomaticDisplay => manualFloor == 0;
         internal int DisplayedFloor => displayedFloor;
 
+        internal void BindLayout(Map01Layout map, UnitSelection units)
+        {
+            layout = map;
+            selection = units;
+        }
+
         private void Awake()
         {
             groundMask = LayerMask.GetMask("Ground");
@@ -153,14 +159,7 @@ namespace TaskForce.Rts
             Rect footprint = new(point.x - half, point.z - half, half * 2, half * 2);
             if (!Contains(layout.Bounds, footprint)) return MapPlacementResult.OutsideMap;
             int floor = FloorAt(point);
-            bool allowed = false;
-            foreach (var zone in layout.terrainZones)
-            {
-                if (zone.floor != floor || !zone.bounds.Overlaps(footprint)) continue;
-                if (!zone.allowsPlacement || !zone.walkable) return MapPlacementResult.ForbiddenTerrain;
-                if (Contains(zone.bounds, footprint)) allowed = true;
-            }
-            if (!allowed) return MapPlacementResult.ForbiddenTerrain;
+            if (!AllowsPlacement(layout, floor, footprint)) return MapPlacementResult.ForbiddenTerrain;
 
             float y = point.y;
             if (!Supported(point) ||
@@ -181,6 +180,18 @@ namespace TaskForce.Rts
                 Mathf.Abs(sample.y - hit.point.y) <= .25f && hit.normal.y >= .98f &&
                 FloorAt(hit.point) == floor && NavMesh.SamplePosition(hit.point, out var nav, .5f, NavMesh.AllAreas) &&
                 Mathf.Abs(hit.point.y - nav.position.y) <= .5f;
+        }
+
+        internal static bool AllowsPlacement(Map01Layout map, int floor, Rect footprint)
+        {
+            bool allowed = false;
+            foreach (var zone in map.terrainZones)
+            {
+                if (zone.floor != floor || !zone.bounds.Overlaps(footprint)) continue;
+                if (!zone.allowsPlacement || !zone.walkable) return false;
+                if (Contains(zone.bounds, footprint)) allowed = true;
+            }
+            return allowed;
         }
 
         private static bool Contains(Rect outer, Rect inner) =>

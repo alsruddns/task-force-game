@@ -93,7 +93,7 @@ namespace TaskForce.Rts
                 roamingFrameSpawns.Clear();
                 Physics.SyncTransforms();
             }
-            var random = new System.Random(request.SiteSeed);
+            var random = new CheckpointRandom(request.SiteSeed);
             var outcome = RoamingBlock.Terrain;
             for (int i = 0; i < roamingAttempts; i++)
             {

@@ -34,9 +34,10 @@ namespace TaskForce.Rts
             selection.All(id => members.Any(member => member.unitId == id && member.life == SquadLife.Active)) &&
             UniqueItems();
 
-        private bool UniqueItems()
+        private bool UniqueItems() => RegisterItemIds(new HashSet<Guid>());
+
+        internal bool RegisterItemIds(HashSet<Guid> ids)
         {
-            var ids = new HashSet<Guid>();
             foreach (var member in members)
             {
                 if (member.inventory.slots?.Length != UnitInventory.SlotCount) return false;
@@ -44,19 +45,10 @@ namespace TaskForce.Rts
                 {
                     if (slot?.items == null) return false;
                     foreach (var item in slot.items)
-                        if (!Visit(item, nested: false)) return false;
+                        if (!ItemCheckpoint.RegisterIds(item, ids)) return false;
                 }
             }
             return true;
-
-            bool Visit(ItemCheckpoint item, bool nested)
-            {
-                if (item == null || !Guid.TryParseExact(item.id, "N", out var id) || id == Guid.Empty || !ids.Add(id) ||
-                    string.IsNullOrWhiteSpace(item.definition) || item.parts == null || item.contents == null) return false;
-                if (nested) return item.parts.Length == 0 && item.contents.Length == 0;
-                return item.parts.Length <= 4 && item.contents.Length <= UnitInventory.BoxCapacity &&
-                    item.parts.All(part => Visit(part, nested: true)) && item.contents.All(content => Visit(content, nested: true));
-            }
         }
     }
 

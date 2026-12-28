@@ -30,9 +30,7 @@ namespace TaskForce.Rts
             if (!saved.StructurallyValid) return false;
             var ids = new HashSet<Guid>();
             var members = new List<RestoredSquadMember>(saved.members.Length);
-            var basicArmor = InventoryCatalog.StartingArmor(Config.coreStartingArmor);
-            var aid = ItemDefinition.ForSupply(farmSupplies?.treatment);
-            var infectionCure = ItemDefinition.ForSupply(farmSupplies?.infectionCure);
+            var resolve = CheckpointItemLookup();
             double now = Time.timeAsDouble;
             foreach (var row in saved.members)
             {
@@ -47,7 +45,7 @@ namespace TaskForce.Rts
                     row.spentAp.Skip((int)progress.Level).Any(value => value) ||
                     row.spentSp.Skip((int)progress.Level).Any(value => value)) return false;
                 var inventory = UnitInventory.FromCheckpoint(row.inventory, row.role, traitRun.Equipped(CommonTrait.ResourceRecovery),
-                    traitRun.Equipped(CommonTrait.Bandolier), Resolve, ids, now);
+                    traitRun.Equipped(CommonTrait.Bandolier), resolve, ids, now);
                 if (inventory == null) return false;
                 var magazines = inventory.At(UnitInventory.PrimarySlot);
                 if (row.magazineAction != MagazineAction.None &&
@@ -89,7 +87,14 @@ namespace TaskForce.Rts
             return true;
 
             bool KnownUnit(string id) => string.IsNullOrEmpty(id) || saved.members.Any(member => member.unitId == id);
-            ItemDefinition Resolve(string id) => id == aid?.Id ? aid : id == infectionCure?.Id ? infectionCure :
+        }
+
+        private Func<string, ItemDefinition> CheckpointItemLookup()
+        {
+            var basicArmor = InventoryCatalog.StartingArmor(Config.coreStartingArmor);
+            var aid = ItemDefinition.ForSupply(farmSupplies?.treatment);
+            var infectionCure = ItemDefinition.ForSupply(farmSupplies?.infectionCure);
+            return id => id == aid?.Id ? aid : id == infectionCure?.Id ? infectionCure :
                 id == basicArmor.Id ? basicArmor : InventoryCatalog.FindPickup(id);
         }
     }

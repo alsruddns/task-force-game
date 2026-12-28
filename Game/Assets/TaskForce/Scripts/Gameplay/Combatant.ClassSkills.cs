@@ -30,7 +30,7 @@ namespace TaskForce.Rts
         }
 
         internal bool InstallReconRadar(SkillRankData rank) =>
-            encounter.InstallReconRadar(transform.position, rank, Time.timeAsDouble);
+            encounter.InstallReconRadar(transform.position, rank, Time.timeAsDouble, squadMember?.UnitId);
 
         internal bool CanStartReconLeap(Vector3 point, float range) => CanSprintOrJump &&
             (point - transform.position).sqrMagnitude <= range * range;

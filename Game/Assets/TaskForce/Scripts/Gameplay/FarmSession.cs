@@ -36,7 +36,7 @@ namespace TaskForce.Rts
 
         private readonly FarmPolicy policy;
         private readonly int regions;
-        private readonly Random random;
+        private CheckpointRandom random;
         private int next;
         internal int Cycles { get; private set; }
         internal int LevelThreeCount { get; private set; }
@@ -55,7 +55,34 @@ namespace TaskForce.Rts
             if (fixedGenerators < 0 || fixedGenerators > policy.generatorLimit)
                 throw new ArgumentOutOfRangeException(nameof(fixedGenerators));
             GeneratorCount = fixedGenerators;
-            random = new Random(seed);
+            random = new CheckpointRandom(seed);
+        }
+
+        internal FarmCheckpoint Capture(CheckpointRandom positions) => new()
+        {
+            cycles = Cycles, next = next, levelThree = LevelThreeCount, generators = GeneratorCount,
+            guaranteed = GuaranteedRolls, spawned = Spawned, consumables = SpawnedConsumables,
+            missing = MissingDefinitions, unplaced = Unplaced, choice = random.Snapshot, position = positions.Snapshot
+        };
+
+        internal FarmSession RestorePreview(FarmCheckpoint saved)
+        {
+            if (saved?.Valid != true || saved.next != (long)saved.cycles * policy.intervalSeconds ||
+                saved.guaranteed != (saved.cycles == 0 ? 0 :
+                    policy.startingRolls + (long)(saved.cycles - 1) * policy.repeatRolls) ||
+                saved.generators > policy.generatorLimit || saved.levelThree > policy.levelThreeLimit) return null;
+            var restored = (FarmSession)MemberwiseClone();
+            restored.random = CheckpointRandom.FromCheckpoint(saved.choice);
+            restored.next = saved.next;
+            restored.Cycles = saved.cycles;
+            restored.LevelThreeCount = saved.levelThree;
+            restored.GeneratorCount = saved.generators;
+            restored.GuaranteedRolls = saved.guaranteed;
+            restored.Spawned = saved.spawned;
+            restored.SpawnedConsumables = saved.consumables;
+            restored.MissingDefinitions = saved.missing;
+            restored.Unplaced = saved.unplaced;
+            return restored;
         }
 
         internal bool Advance(double elapsed, Func<Roll, int, Random, Candidate?> resolve,

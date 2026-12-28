@@ -226,7 +226,13 @@ namespace TaskForce.Rts
             IsProne = false;
             generation++;
             ClearRoaming();
-            if (Enemy) reward.BeginLife(generation);
+            if (Enemy)
+            {
+                WorldEntityId = System.Guid.NewGuid();
+                SpawnWave = 0;
+                SpawnPointId = null;
+                reward.BeginLife(generation);
+            }
             miniBossHealth = Enemy ? bossHealth : 0;
             health = Maximum;
             Energy = MaximumEnergy;

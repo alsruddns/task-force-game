@@ -27,6 +27,16 @@ namespace TaskForce.Rts
         public double installationMaximum, installationHealth, installationEnergy;
         public double shieldReady, shieldExpires, shieldRemaining;
         public ItemCheckpoint[] parts, contents;
+
+        internal static bool RegisterIds(ItemCheckpoint item, HashSet<Guid> ids, bool nested = false)
+        {
+            if (item == null || !WorldIdentity.Add(item.id, ids) || string.IsNullOrWhiteSpace(item.definition) ||
+                item.parts == null || item.contents == null) return false;
+            if (nested) return item.parts.Length == 0 && item.contents.Length == 0;
+            return item.parts.Length <= 4 && item.contents.Length <= UnitInventory.BoxCapacity &&
+                item.parts.All(part => RegisterIds(part, ids, nested: true)) &&
+                item.contents.All(content => RegisterIds(content, ids, nested: true));
+        }
     }
 
     internal sealed partial class ItemInstance

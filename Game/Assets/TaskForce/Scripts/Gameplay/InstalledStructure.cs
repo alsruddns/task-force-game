@@ -6,8 +6,9 @@ namespace TaskForce.Rts
 {
     internal enum InstallationKind { Barricade, Light, Generator }
 
-    internal sealed class InstalledStructure : MonoBehaviour
+    internal sealed partial class InstalledStructure : MonoBehaviour
     {
+        internal Guid EntityId { get; } = Guid.NewGuid();
         internal InstallationKind Kind { get; private set; }
         internal SquadUnit Owner { get; private set; }
         internal ItemInstance Item { get; private set; }
@@ -17,7 +18,9 @@ namespace TaskForce.Rts
         private double health;
         private Encounter encounter;
         internal double Energy { get; private set; }
-        internal double MaximumEnergy => Kind == InstallationKind.Light ? 300 : Kind == InstallationKind.Generator ? 250 : 0;
+        internal double MaximumEnergy => EnergyCapacity(Kind);
+        internal static double EnergyCapacity(InstallationKind kind) =>
+            kind == InstallationKind.Light ? 300 : kind == InstallationKind.Generator ? 250 : 0;
         internal bool LightOn { get; private set; }
         internal bool Active { get; private set; }
         internal bool WasDestroyed { get; private set; }
@@ -64,15 +67,16 @@ namespace TaskForce.Rts
         }
 
         // Existing shared sight only uses this while the light is running.
-        internal bool Illuminates(Vector3 point)
+        internal bool Illuminates(Vector3 point) => Active && LightOn && InLight(transform.position, transform.forward, point);
+
+        internal static bool InLight(Vector3 origin, Vector3 direction, Vector3 point)
         {
-            if (!Active || !LightOn) return false;
-            Vector3 offset = point - transform.position;
+            Vector3 offset = point - origin;
             offset.y = 0;
             const float radius = 400;
             const float cosineOfHalfAngle = .70710678f; // 90° prototype cone, pending design.
             return offset.sqrMagnitude <= radius * radius &&
-                Vector3.Dot(transform.forward, offset) >= offset.magnitude * cosineOfHalfAngle;
+                Vector3.Dot(direction, offset) >= offset.magnitude * cosineOfHalfAngle;
         }
 
         internal void ClampHealthToCurrentMaximum() => health = Health;

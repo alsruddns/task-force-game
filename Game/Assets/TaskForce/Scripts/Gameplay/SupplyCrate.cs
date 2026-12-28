@@ -12,38 +12,43 @@ namespace TaskForce.Rts
         ApproachingPickup, PickupUnreachable, PickupCancelled, Installing
     }
 
-    internal sealed class SupplyCrate
+    internal sealed partial class SupplyCrate
     {
-        private readonly GeneralItemDefinition item;
+        private readonly ItemInstance treatment;
         private ItemInstance equipment;
         private ItemInstance[] items;
+        internal System.Guid EntityId { get; private set; } = System.Guid.NewGuid();
+        internal SupplySource Source { get; }
         internal float PickupDistance { get; }
         internal int Revision { get; private set; }
 
         internal Vector3 Position { get; }
         internal bool IsEmpty { get; private set; }
-        internal bool ContainsInfectionCure => item is InfectionCureDefinition;
+        internal bool ContainsInfectionCure => treatment?.Definition.Kind == ItemKind.InfectionCure;
         internal ItemDefinition Equipment => equipment?.Definition ?? (items?.Length > 0 ? items[0].Definition : null);
 
         internal SupplyCrate(Vector3 position, GeneralItemDefinition item, float pickupDistance)
         {
             Position = position;
-            this.item = item;
+            var definition = ItemDefinition.ForSupply(item);
+            if (definition != null) treatment = new ItemInstance(definition);
             PickupDistance = pickupDistance;
         }
 
-        internal SupplyCrate(Vector3 position, ItemInstance equipment, float pickupDistance)
+        internal SupplyCrate(Vector3 position, ItemInstance equipment, float pickupDistance, SupplySource source = SupplySource.Fixed)
         {
             Position = position;
             this.equipment = equipment;
             PickupDistance = pickupDistance;
+            Source = source;
         }
 
-        internal SupplyCrate(Vector3 position, ItemInstance[] items, float pickupDistance)
+        internal SupplyCrate(Vector3 position, ItemInstance[] items, float pickupDistance, SupplySource source = SupplySource.Fixed)
         {
             Position = position;
             this.items = items;
             PickupDistance = pickupDistance;
+            Source = source;
         }
 
         internal bool InRange(Vector3 origin) => (origin - Position).sqrMagnitude <= PickupDistance * PickupDistance;
@@ -70,7 +75,7 @@ namespace TaskForce.Rts
                 return SupplyActionResult.Collected;
             }
             IsEmpty = true;
-            if (!inventory.TryStore(item))
+            if (!inventory.TryStore(treatment))
             {
                 IsEmpty = false;
                 return SupplyActionResult.InventoryFull;

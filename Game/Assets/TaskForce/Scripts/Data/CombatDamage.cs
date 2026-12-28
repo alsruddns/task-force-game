@@ -120,10 +120,11 @@ namespace TaskForce.Rts
         internal double Maximum { get; private set; }
 
         internal double CaptureDelay(double now) => CheckpointNumber.Remaining(resumeAt, now);
-        internal static CombatShield FromCheckpoint(SquadMemberCheckpoint saved, double now) => new()
+        internal static CombatShield FromCheckpoint(SquadMemberCheckpoint saved, double now) =>
+            FromCheckpoint(saved.maximumShield, saved.shield, saved.shieldDelay, now);
+        internal static CombatShield FromCheckpoint(double maximum, double current, double delay, double now) => new()
         {
-            Maximum = saved.maximumShield, Current = saved.shield,
-            resumeAt = saved.shieldDelay > 0 ? now + saved.shieldDelay : double.NegativeInfinity
+            Maximum = maximum, Current = current, resumeAt = delay > 0 ? now + delay : double.NegativeInfinity
         };
 
         internal void Reset(double maximum)

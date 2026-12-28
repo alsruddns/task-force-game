@@ -12,7 +12,7 @@ namespace TaskForce.Rts
         private MapSupplyPlacement farmPositions;
         private SupplySettings farmSupplies;
         private ItemDefinition[] farmEquipment;
-        private Random positionRandom;
+        private CheckpointRandom positionRandom;
         private double farmStarted;
         private int fixedGenerators;
 
@@ -36,7 +36,7 @@ namespace TaskForce.Rts
                 Debug.LogWarning("Map01 farming disabled because its policy is invalid.");
                 return;
             }
-            positionRandom = new Random(matchSeed ^ 0x59ea31);
+            positionRandom = new CheckpointRandom(matchSeed ^ FarmPositionSeedSalt);
             Farming = new FarmSession(policy, farmLayout.regions.Length, matchSeed, fixedGenerators);
             farmStarted = Time.timeAsDouble;
             AdvanceFarm(0);
@@ -104,23 +104,23 @@ namespace TaskForce.Rts
                 if (!farmPositions.TryResolve(proposed, 1, out var point) ||
                     (point - farmLayout.formationStart).sqrMagnitude < 100 ||
                     supplyCrates.Any(crate => !crate.IsEmpty && (crate.Position - point).sqrMagnitude < 16)) continue;
-                AddInventoryCrate(point, candidate.Definition, roll.Quantity);
+                AddInventoryCrate(point, candidate.Definition, roll.Quantity, SupplySource.Farm);
                 return FarmPlacement.Spawned;
             }
             return FarmPlacement.NoPosition;
         }
 
-        private void AddInventoryCrate(Vector3 point, ItemDefinition definition, int quantity)
+        private void AddInventoryCrate(Vector3 point, ItemDefinition definition, int quantity, SupplySource source = SupplySource.Fixed)
         {
             if (definition.Kind is ItemKind.Primary or ItemKind.Armor)
             {
-                supplyCrates.Add(new SupplyCrate(point, new ItemInstance(definition), equipmentPickupDistance));
+                supplyCrates.Add(new SupplyCrate(point, new ItemInstance(definition), equipmentPickupDistance, source));
                 return;
             }
 
             var items = new ItemInstance[quantity];
             for (int i = 0; i < quantity; i++) items[i] = new ItemInstance(definition);
-            supplyCrates.Add(new SupplyCrate(point, items, equipmentPickupDistance));
+            supplyCrates.Add(new SupplyCrate(point, items, equipmentPickupDistance, source));
         }
 
         private bool ResolveFixedSupply(Vector3 requested, int floor, out Vector3 point) => farmPositions != null
