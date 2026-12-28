@@ -1,0 +1,1 @@
+{"name":"TaskForce.Art.MocapMotion.Editor","references":["TaskForce.Art.MocapMotion","TaskForce.Art.CalmMotion","TaskForce.Art.EnvironmentPreview","TaskForce.Art.MotionPreview","TaskForce.Art.Preview","TaskForce.Art.FacePreview","TaskForce.Art.DistancePreview","TaskForce.Art.LightingPreview"],"includePlatforms":["Editor"],"autoReferenced":true}

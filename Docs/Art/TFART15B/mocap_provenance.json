@@ -1,0 +1,15 @@
+{
+  "upstream": "Carnegie Mellon University Graphics Lab Motion Capture Database",
+  "official_license": "https://mocap.cs.cmu.edu/",
+  "official_faq": "https://mocap.cs.cmu.edu/faqs.php",
+  "commercial_terms": "May include the data in commercially sold products; may not resell motion data directly even converted.",
+  "acknowledgment": "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.",
+  "conversion": "CodePawl CMU source skeleton GLB, unchanged CMU joint rotations at 60 Hz. LicenseRef-CMU-Mocap, skeleton-only, no character mesh.",
+  "conversion_card": "https://huggingface.co/datasets/codepawl/cmu-mocap-glb",
+  "inputs": [
+    {"source":"08_01 walk","url":"https://huggingface.co/datasets/codepawl/cmu-mocap-glb/resolve/main/skeleton/08_01-walk/08_01-walk_skeleton.glb","bytes":84384,"sha256":"1b6c45a03c568fbc53a581fe3399df60db31c918d532bfae9d5276229ff77566","source_frames_60hz":[42,103]},
+    {"source":"09_01 run","url":"https://huggingface.co/datasets/codepawl/cmu-mocap-glb/resolve/main/skeleton/09_01-run/09_01-run_skeleton.glb","bytes":51000,"sha256":"86e14f09bce3daea5bcca9a6a1bace69c0e50d1a2938cbfd6f48407d93604146","source_frames_60hz":[5,49]}
+  ],
+  "source_server_note":"Official HTTPS binary downloads timed out on the user's Windows machine; the documented original-joint conversion was fetched instead.",
+  "redistribution":"Only the project-specific locally retargeted GNM animation and original clothed ART14 source are stored. Raw GLBs, original AMC/ASF, third-party model/character/skins and tools are not stored in Git. Do not resell or distribute captured motion as standalone assets."
+}

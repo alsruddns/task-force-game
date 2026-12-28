@@ -1,0 +1,2 @@
+Unity 6000.3.31f1, hidden batchmode -nographics PlayMode filter TaskForce.Art. All 18 tests passed, 0 failed, 41.5601991 seconds.
+Final ART15B scene test: two actual original GNM ART14 meshes, 22 bones with 220 curve imported clips, skinned far deformation, LOD restoration, gear/hood state, ordinary stride, elbow swing, hand spacing and near/ground/pose continuity bounds, 44 original static renderers.

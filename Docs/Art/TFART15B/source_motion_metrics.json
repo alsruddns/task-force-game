@@ -1,0 +1,25 @@
+{
+  "walk": {
+    "maxIKResidual": 9.685754776000977e-08,
+    "maxHandClearance": 0,
+    "minHandToTorso": 0.3264994061814775,
+    "maxStride": 0.6666492521762848,
+    "minToe": 0.020112231373786926,
+    "maxToe": 0.14482343196868896,
+    "rootTravel": 1.581228129863739,
+    "seconds": 1.0166666666666666,
+    "maxArmSwing": 0.14102913439273834
+  },
+  "jog": {
+    "maxIKResidual": 9.424321830774485e-08,
+    "maxHandClearance": 0,
+    "minHandToTorso": 0.2596345065055334,
+    "maxStride": 0.770138144493103,
+    "minToe": 0.023421742022037506,
+    "maxToe": 0.43213847279548645,
+    "rootTravel": 2.6110160684585573,
+    "seconds": 0.7333333333333333,
+    "maxArmSwing": 0.19048422574996948
+  },
+  "bones": 22
+}

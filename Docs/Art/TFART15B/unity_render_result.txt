@@ -1,0 +1,5 @@
+TFART15B_SOURCE_PASS Blender 5.3.1, animation-only FBX export with 22 bones.
+TFART15B_CLIP NaturalJog curves=220 bones=22 duration=0.7333333 vertexDelta=0.7294816.
+TFART15B_CLIP NaturalWalk curves=220 bones=22 duration=1.016667 vertexDelta=0.8076693.
+TFART15B_BUILD_PASS Unity 6000.3.31f1 batchmode return code 0.
+TFART15B_RENDER_PASS Radeon RX 570 D3D11 actual hidden batchmode offscreen rendering, return code 0. Matched old/new close side and quarter stills, RTS camera, 192 baked actual animation frames. ffprobe 1080p/24fps H.264 192 frames 8.000s video only 3505626 bytes. Decoded contact sheet inspected. No foreground window interaction.

@@ -1,0 +1,37 @@
+{
+    "graphics": "Radeon RX 570 Series",
+    "actors": [
+        {
+            "name": "Operator_00",
+            "travel": 7.206532955169678,
+            "rootStep": 0.02985042706131935,
+            "boneDelta": 12.418734550476075,
+            "stride": 0.6665679216384888,
+            "lift": 0.13081321120262147,
+            "minGround": -0.025049883872270585,
+            "contactStep": 0.0339835062623024,
+            "handLateral": 0.22661679983139039,
+            "handTorso": 0.326764851808548,
+            "upperArmSwing": 0.1408395916223526,
+            "elbowFlex": 66.50028991699219,
+            "contacts": 326,
+            "settled": true
+        },
+        {
+            "name": "Operator_01",
+            "travel": 8.812139511108399,
+            "rootStep": 0.04828966036438942,
+            "boneDelta": 13.07979965209961,
+            "stride": 0.7229366898536682,
+            "lift": 0.39339590072631838,
+            "minGround": -0.01814103126525879,
+            "contactStep": 0.041829921305179599,
+            "handLateral": 0.14142613112926484,
+            "handTorso": 0.24406221508979798,
+            "upperArmSwing": 0.17844773828983308,
+            "elbowFlex": 96.14769744873047,
+            "contacts": 284,
+            "settled": true
+        }
+    ]
+}
