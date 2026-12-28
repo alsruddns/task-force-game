@@ -94,6 +94,7 @@ namespace TaskForce.Rts
             }).interactable = pendingResolution != display.Resolution || pendingWindow != display.Window;
             Label(saveCard, UiText.Get("DisplayScaleFit"), 24, 410, 630, 36, 14);
             SaveButton(saveCard, "Back from Display Options", "SaveBack", 24, 448, 182, CloseDisplayOptions);
+            SaveButton(saveCard, "Open Keyboard Shortcuts", "ShortcutsTitle", 221, 448, 224, OpenShortcuts);
         }
 
         private void RefreshDisplayScale()

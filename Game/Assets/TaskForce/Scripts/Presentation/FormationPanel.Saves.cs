@@ -12,6 +12,9 @@ namespace TaskForce.Rts
         private Transform saveCard;
         private GameObject saveBackdrop;
         private Button pauseButton, continueButton;
+        private Text pauseCaption;
+        private int pauseCaptionRevision = -1;
+        private ShortcutBindings pauseCaptionBindings;
         private MatchAutosaves autosaves;
         private MatchSaveType saveTab;
         private Encounter scheduledEncounter;
@@ -50,6 +53,7 @@ namespace TaskForce.Rts
             menuScaling = new DisplayCanvasScale(scaler, new Vector2(704, 524));
 
             pauseButton = SaveButton(root.transform, "Pause Match", "DisplayMenu", 0, 0, 115, () => TogglePause());
+            pauseCaption = pauseButton.GetComponentInChildren<Text>();
             var rect = (RectTransform)pauseButton.transform;
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1, 1);
             rect.anchoredPosition = new Vector2(-15, -15);
@@ -73,6 +77,8 @@ namespace TaskForce.Rts
         {
             if (saveBackdrop == null) return;
             RefreshDisplayScale();
+            var bindings = command.Display.Shortcuts;
+            if (pauseCaptionBindings != bindings || pauseCaptionRevision != bindings.Revision) RefreshPauseCaption();
             bool available = Saves != null;
             var encounter = command.ActiveEncounter;
             bool playing = encounter?.IsProductionSurvival == true && !encounter.MatchEnded && available;
@@ -127,7 +133,12 @@ namespace TaskForce.Rts
         internal bool HandleSaveMenuEscape()
         {
             if (!SaveMenuOpen) return false;
-            if (accountPage != AccountPage.Closed) CloseAccountPage();
+            if (shortcutsOpen)
+            {
+                if (capturing.HasValue) CancelShortcutCapture();
+                else CloseShortcuts();
+            }
+            else if (accountPage != AccountPage.Closed) CloseAccountPage();
             else if (encyclopediaOpen) CloseEncyclopedia();
             else if (optionsOpen) CloseDisplayOptions();
             else CloseSaveMenu();
@@ -141,17 +152,30 @@ namespace TaskForce.Rts
             if (paused) Time.timeScale = previousScale;
             paused = choosingSaves = optionsOpen = encyclopediaOpen = false;
             accountPage = AccountPage.Closed;
+            shortcutsOpen = false;
+            capturing = null;
+            pauseHome = false;
+        }
+
+        private void RefreshPauseCaption()
+        {
+            pauseCaptionBindings = command.Display.Shortcuts;
+            pauseCaptionRevision = pauseCaptionBindings.Revision;
+            pauseCaption.font = UiText.DisplayFont;
+            pauseCaption.text = pauseCaptionBindings.IsDefault(ShortcutAction.Pause) ? UiText.Get("DisplayMenu") :
+                UiText.Get("ShortcutLabelKey", UiText.Get("DisplayMenu"), pauseCaptionBindings.KeyLabel(ShortcutAction.Pause));
         }
 
         private void RefreshSaveLanguage()
         {
             if (saveCard == null) return;
-            SetCaption(pauseButton, "DisplayMenu");
+            RefreshPauseCaption();
             SetCaption(formationOptions, "DisplayMenuIcon");
             SetCaption(continueButton, "SaveContinue");
             SetCaption(formationEncyclopedia, "EncyclopediaTitle");
             SetCaption(formationProfile, "AccountProfile");
-            if (accountPage != AccountPage.Closed) DrawAccountPage();
+            if (shortcutsOpen) DrawShortcuts();
+            else if (accountPage != AccountPage.Closed) DrawAccountPage();
             else if (encyclopediaOpen) DrawEncyclopedia();
             else if (optionsOpen) DrawDisplayOptions();
             else if (paused) DrawPause();
@@ -160,6 +184,7 @@ namespace TaskForce.Rts
 
         private void StartSavePage(string titleKey)
         {
+            pauseHome = titleKey == "SavePaused";
             EventSystem.current?.SetSelectedGameObject(null);
             foreach (Transform child in saveCard)
             {

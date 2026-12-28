@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace TaskForce.Rts
@@ -54,8 +53,7 @@ namespace TaskForce.Rts
             lastDragFrame = Time.frameCount;
             var item = inventorySubject?.At(slot);
             if (item == null || pendingMove != null || healthSubject.ActionBlocked || inventorySubject.IsUsing) return;
-            var keyboard = Keyboard.current;
-            bool split = keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
+            bool split = input.QueueModifierHeld;
             inventoryDrag = new InventoryMove { Source = inspectedUnit, Item = item, Slot = slot, SelectQuantity = split };
         }
 

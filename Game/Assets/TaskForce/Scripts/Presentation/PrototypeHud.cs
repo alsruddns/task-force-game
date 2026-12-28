@@ -256,12 +256,12 @@ namespace TaskForce.Rts
                 testFlareButton.gameObject.SetActive(floorRules != null);
                 objectivePanel.sizeDelta = new Vector2(336, floorRules != null ? 80 : 42);
             }
-            controlsLabel.text = UiText.Get("Controls");
+            controlsLabel.text = ShortcutHelp();
             resetCameraButton.GetComponentInChildren<Text>().text = UiText.Get("ResetCamera");
             languageLabel.text = UiText.LanguageButtonLabel;
             languageButton.interactable = UiText.KoreanAvailable;
             survivalPresetLabel.text = UiText.Get("SurvivalPreset");
-            takeSupplyLabel.text = UiText.Get("TakeSupply");
+            RefreshPickupShortcut();
             treatmentLabel.text = UiText.Get("UseTreatment");
             cureLabel.text = UiText.Get("UseCure");
             RefreshFlareButton(placingFlare);
@@ -618,8 +618,35 @@ namespace TaskForce.Rts
             if (active.Kind == WeatherKind.Gust) weatherLabel.text += "\n" + UiText.Get("WeatherSupplyGust");
         }
 
+        private void RefreshPickupShortcut()
+        {
+            var shortcuts = command.Display.Shortcuts;
+            takeSupplyLabel.text = shortcuts.IsDefault(ShortcutAction.Pickup) ? UiText.Get("TakeSupply") :
+                UiText.Get("ShortcutLabelKey", UiText.Get("TakeSupply"), shortcuts.KeyLabel(ShortcutAction.Pickup));
+        }
+
+        private int displayedShortcutRevision = -1;
+        private ShortcutBindings displayedShortcuts;
+
+        private string ShortcutHelp()
+        {
+            var shortcuts = command.Display.Shortcuts;
+            return UiText.Get("Controls", shortcuts.KeyLabel(ShortcutAction.PanUp), shortcuts.KeyLabel(ShortcutAction.PanDown),
+                shortcuts.KeyLabel(ShortcutAction.PanLeft), shortcuts.KeyLabel(ShortcutAction.PanRight),
+                shortcuts.KeyLabel(ShortcutAction.ZoomIn), shortcuts.KeyLabel(ShortcutAction.ZoomOut),
+                shortcuts.KeyLabel(ShortcutAction.QueueModifier), shortcuts.KeyLabel(ShortcutAction.WorldCommand));
+        }
+
         private void LateUpdate()
         {
+            var shortcuts = command.Display.Shortcuts;
+            if (displayedShortcuts != shortcuts || displayedShortcutRevision != shortcuts.Revision)
+            {
+                displayedShortcuts = shortcuts;
+                displayedShortcutRevision = shortcuts.Revision;
+                controlsLabel.text = ShortcutHelp();
+                RefreshPickupShortcut();
+            }
             hudScaling?.Refresh(command.Display.Scale);
             controlsLabel.gameObject.SetActive(command.Display.Shows(HudDisplay.CameraHelp));
             RefreshWorldTime();

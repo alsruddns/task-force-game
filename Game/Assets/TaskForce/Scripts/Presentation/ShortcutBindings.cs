@@ -1,0 +1,172 @@
+using System;
+using UnityEngine.InputSystem;
+
+namespace TaskForce.Rts
+{
+    internal enum ShortcutAction
+    {
+        PanUp, PanDown, PanLeft, PanRight, ZoomIn, ZoomOut, CycleUnit, WorldCommand, QueueModifier,
+        Pause, Inventory, Pickup, Group1, Group2, Group3, Group4, Group5, Group6, Group7, Group8, Group9, Group0
+    }
+
+    internal enum ShortcutBindResult { Applied, Unsupported, Reserved, Conflict }
+
+    [Serializable]
+    internal sealed class ShortcutSaveData
+    {
+        public Key[] active;
+        public Key[] preset;
+    }
+
+    internal sealed class ShortcutBindings
+    {
+        private static readonly Key[] Defaults =
+        {
+            Key.UpArrow, Key.DownArrow, Key.LeftArrow, Key.RightArrow, Key.Equals, Key.Minus, Key.Tab, Key.None,
+            Key.LeftShift, Key.Escape, Key.None, Key.None, Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4,
+            Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0
+        };
+        internal const int GroupCount = 10;
+
+        private Key[] active;
+        private Key[] preset;
+        private readonly Action save;
+        internal int Revision { get; private set; }
+        internal bool HasPreset => preset != null;
+
+        internal ShortcutBindings(ShortcutSaveData data = null, Action save = null)
+        {
+            active = Read(data?.active) ?? (Key[])Defaults.Clone();
+            preset = Read(data?.preset);
+            this.save = save;
+        }
+
+        internal Key this[ShortcutAction action] => active[(int)action];
+        internal bool IsDefault(ShortcutAction action) => this[action] == Defaults[(int)action];
+        internal static ShortcutAction Group(int index) => (ShortcutAction)((int)ShortcutAction.Group1 + index);
+
+        internal ShortcutBindResult Bind(ShortcutAction action, Key key, out ShortcutAction conflict)
+        {
+            var result = Check(active, action, key, out conflict);
+            if (result != ShortcutBindResult.Applied || this[action] == key) return result;
+            active[(int)action] = key;
+            Changed();
+            return result;
+        }
+
+        internal void RestoreDefaults()
+        {
+            active = (Key[])Defaults.Clone();
+            Changed();
+        }
+
+        internal void SavePreset()
+        {
+            preset = (Key[])active.Clone();
+            save?.Invoke();
+        }
+
+        internal void LoadPreset()
+        {
+            if (preset == null) return;
+            active = (Key[])preset.Clone();
+            Changed();
+        }
+
+        internal ShortcutSaveData Capture() =>
+            new() { active = (Key[])active.Clone(), preset = preset == null ? null : (Key[])preset.Clone() };
+
+        private void Changed()
+        {
+            Revision++;
+            save?.Invoke();
+        }
+
+        private static Key[] Read(Key[] saved)
+        {
+            if (saved?.Length != Defaults.Length) return null;
+            for (int i = 0; i < saved.Length; i++)
+                if (Check(saved, (ShortcutAction)i, saved[i], out _) != ShortcutBindResult.Applied) return null;
+            return (Key[])saved.Clone();
+        }
+
+        private static ShortcutBindResult Check(Key[] current, ShortcutAction action, Key key, out ShortcutAction conflict)
+        {
+            conflict = default;
+            if (key == Key.None)
+                return action is ShortcutAction.WorldCommand or ShortcutAction.Inventory or ShortcutAction.Pickup
+                    ? ShortcutBindResult.Applied : ShortcutBindResult.Unsupported;
+            if (key is Key.LeftShift or Key.RightShift)
+                return action == ShortcutAction.QueueModifier ? ShortcutBindResult.Applied : ShortcutBindResult.Reserved;
+            if (key == Key.Escape)
+                return action == ShortcutAction.Pause ? ShortcutBindResult.Applied : ShortcutBindResult.Reserved;
+            if (key is Key.A or Key.S or Key.H or Key.C or Key.T or Key.Q or Key.W or Key.E or Key.R or Key.B or Key.X or
+                Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.Enter or Key.NumpadEnter or Key.Space or
+                >= Key.F1 and <= Key.F8) return ShortcutBindResult.Reserved;
+            if (key is not (>= Key.A and <= Key.Z or >= Key.Digit1 and <= Key.Digit0 or
+                >= Key.Numpad0 and <= Key.Numpad9 or Key.NumpadPlus or Key.NumpadMinus or
+                Key.UpArrow or Key.DownArrow or Key.LeftArrow or Key.RightArrow or Key.Equals or Key.Minus or
+                Key.Tab or Key.Backquote or Key.PageUp or Key.PageDown or Key.Home or Key.End or >= Key.F9 and <= Key.F12))
+                return ShortcutBindResult.Unsupported;
+
+            if (key == Key.NumpadPlus && current[(int)ShortcutAction.ZoomIn] == Key.Equals)
+            {
+                conflict = ShortcutAction.ZoomIn;
+                if (action != conflict) return ShortcutBindResult.Conflict;
+            }
+            if (key == Key.NumpadMinus && current[(int)ShortcutAction.ZoomOut] == Key.Minus)
+            {
+                conflict = ShortcutAction.ZoomOut;
+                if (action != conflict) return ShortcutBindResult.Conflict;
+            }
+            if ((action == ShortcutAction.ZoomIn && key == Key.Equals) ||
+                (action == ShortcutAction.ZoomOut && key == Key.Minus))
+            {
+                Key alias = action == ShortcutAction.ZoomIn ? Key.NumpadPlus : Key.NumpadMinus;
+                int owner = Array.IndexOf(current, alias);
+                if (owner >= 0 && owner != (int)action)
+                {
+                    conflict = (ShortcutAction)owner;
+                    return ShortcutBindResult.Conflict;
+                }
+            }
+            for (int i = 0; i < current.Length; i++)
+            {
+                if (i == (int)action || current[i] != key) continue;
+                conflict = (ShortcutAction)i;
+                return ShortcutBindResult.Conflict;
+            }
+            return ShortcutBindResult.Applied;
+        }
+
+        internal static string ActionLabel(ShortcutAction action) => action >= ShortcutAction.Group1
+            ? UiText.Get("ShortcutGroup", action == ShortcutAction.Group0 ? 0 : (int)action - (int)ShortcutAction.Group1 + 1)
+            : UiText.Get("Shortcut" + action);
+
+        internal string KeyLabel(ShortcutAction action)
+        {
+            if (action == ShortcutAction.WorldCommand && IsDefault(action)) return UiText.Get("ShortcutRightClick");
+            if (action == ShortcutAction.QueueModifier && IsDefault(action)) return "Shift";
+            if (action == ShortcutAction.ZoomIn && IsDefault(action)) return "+";
+            if (action == ShortcutAction.ZoomOut && IsDefault(action)) return "−";
+            return KeyLabel(this[action]);
+        }
+
+        private static string KeyLabel(Key key) => key switch
+        {
+            Key.None => UiText.Get("ShortcutUnbound"),
+            Key.Escape => "Esc",
+            Key.UpArrow => "↑",
+            Key.DownArrow => "↓",
+            Key.LeftArrow => "←",
+            Key.RightArrow => "→",
+            Key.NumpadPlus => UiText.Get("ShortcutNumpad", "+"),
+            Key.NumpadMinus => UiText.Get("ShortcutNumpad", "−"),
+            Key.LeftShift => UiText.Get("ShortcutLeftShift"),
+            Key.RightShift => UiText.Get("ShortcutRightShift"),
+            _ when key >= Key.Digit1 && key <= Key.Digit0 => key.ToString().Substring("Digit".Length),
+            _ when key >= Key.Numpad0 && key <= Key.Numpad9 => UiText.Get("ShortcutNumpad", key.ToString().Substring("Numpad".Length)),
+            _ => Keyboard.current?[key].displayName ?? key.ToString()
+        };
+    }
+}

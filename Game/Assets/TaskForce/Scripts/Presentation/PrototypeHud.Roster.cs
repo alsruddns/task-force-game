@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace TaskForce.Rts
@@ -80,7 +79,7 @@ namespace TaskForce.Rts
                 button.onClick.AddListener(() =>
                 {
                     if (command.AcceptsWorldInput && slot < command.SquadMembers.Count)
-                        selection.SelectSingle(command.SquadMembers[slot], Keyboard.current?.shiftKey.isPressed == true);
+                        selection.SelectSingle(command.SquadMembers[slot], input.QueueModifierHeld);
                     EventSystem.current?.SetSelectedGameObject(null);
                 });
             }

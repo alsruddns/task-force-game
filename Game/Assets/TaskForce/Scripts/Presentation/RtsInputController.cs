@@ -39,6 +39,12 @@ namespace TaskForce.Rts
         private int itemSlot;
         private ItemInstance aimedItem;
         private float placementYaw;
+        private bool inventoryShown = true;
+        private bool menuWasOpen;
+        internal bool InventoryShown => inventoryShown || command.Display.Shortcuts[ShortcutAction.Inventory] == Key.None;
+        internal bool QueueModifierHeld => command.Display.Shortcuts.IsDefault(ShortcutAction.QueueModifier)
+            ? shift?.IsPressed() == true : Held(Keyboard.current, ShortcutAction.QueueModifier);
+
         internal InstalledStructure SelectedInstallation { get; private set; }
         internal void SelectInstallation(InstalledStructure value) => SelectedInstallation = value;
         private bool AimingInstallation => aimedSkill?.Target == SkillTargetKind.Placement ||
@@ -175,36 +181,59 @@ namespace TaskForce.Rts
         private void Update()
         {
             var menu = command.GetComponent<FormationPanel>();
+            var keys = Keyboard.current;
             if (menu?.SaveMenuOpen == true)
             {
-                if (Keyboard.current?.escapeKey.wasPressedThisFrame == true) HandleEscape();
+                if (!menuWasOpen) CancelGesture();
+                menuWasOpen = true;
+                if (menu.ReadShortcutCapture(keys)) return;
+                if (keys?.escapeKey.wasPressedThisFrame == true) HandleEscape();
+                else if (Pressed(keys, ShortcutAction.Pause)) menu.ResumeByShortcut();
                 return;
             }
+            menuWasOpen = false;
             if (!command.AcceptsWorldInput || Time.timeScale <= 0) return;
             Vector2 position = pointer.ReadValue<Vector2>();
             var focus = EventSystem.current?.currentSelectedGameObject?.GetComponentInParent<Selectable>();
             if (focus is not InputField)
-                cameraController.Pan(pan.ReadValue<Vector2>(), Time.unscaledDeltaTime);
+                cameraController.Pan(ReadPan(keys), Time.unscaledDeltaTime);
 
             bool overUi = IsOverUi(position);
             if (!overUi && focus == null)
             {
                 cameraController.Tilt(tilt.ReadValue<float>());
-                int zoomDirection = (zoomIn.WasPressedThisFrame() ? 1 : 0) - (zoomOut.WasPressedThisFrame() ? 1 : 0);
+                int zoomDirection = (ZoomPressed(keys, ShortcutAction.ZoomIn, zoomIn) ? 1 : 0) -
+                    (ZoomPressed(keys, ShortcutAction.ZoomOut, zoomOut) ? 1 : 0);
                 if (zoomDirection != 0) cameraController.Zoom(zoomDirection);
                 if (toggleProne.WasPressedThisFrame()) command.ToggleProneSelected();
                 else if (toggleSprint.WasPressedThisFrame()) command.ToggleSprintSelected();
             }
 
-            var keys = Keyboard.current;
-            if (keys?.escapeKey.wasPressedThisFrame == true && focus is not InputField && HandleEscape()) return;
+            if (focus is not InputField)
+            {
+                if (keys?.escapeKey.wasPressedThisFrame == true &&
+                    HandleEscape(command.Display.Shortcuts.IsDefault(ShortcutAction.Pause))) return;
+                if (!command.Display.Shortcuts.IsDefault(ShortcutAction.Pause) && Pressed(keys, ShortcutAction.Pause) &&
+                    menu?.TogglePause() == true)
+                {
+                    CancelGesture();
+                    return;
+                }
+            }
+            if (command.IsMapPreview && !overUi && focus == null)
+            {
+                if (Pressed(keys, ShortcutAction.Inventory)) inventoryShown = !inventoryShown;
+                if (Pressed(keys, ShortcutAction.Pickup)) InventorySlotUsed?.Invoke(command.TakeNearbySupply());
+            }
             ReadSkillKeys(keys, overUi, focus);
+            bool worldOrderPressed = command.Display.Shortcuts.IsDefault(ShortcutAction.WorldCommand)
+                ? moveOrder.WasPressedThisFrame()
+                : focus == null && Pressed(keys, ShortcutAction.WorldCommand);
             if (keys != null && command.HasMapSettlement && !overUi && focus == null)
             {
-                for (int group = 0; group < 10; group++)
+                for (int group = 0; group < ShortcutBindings.GroupCount; group++)
                 {
-                    var key = group == 9 ? Key.Digit0 : (Key)((int)Key.Digit1 + group);
-                    if (!keys[key].wasPressedThisFrame) continue;
+                    if (!Pressed(keys, ShortcutBindings.Group(group))) continue;
                     if (keys.ctrlKey.isPressed) selection.SetGroup(group);
                     else
                     {
@@ -236,7 +265,7 @@ namespace TaskForce.Rts
                     targeting = true;
                 }
             }
-            if (moveOrder.WasPressedThisFrame())
+            if (worldOrderPressed)
             {
                 if (aimedItem != null || aimedSkill != null)
                 {
@@ -311,7 +340,7 @@ namespace TaskForce.Rts
                     }
                 }
                 start = position;
-                toggleSelection = shift.IsPressed();
+                toggleSelection = QueueModifierHeld;
             }
 
             if (selecting && select.IsPressed() && IsDrag(position))
@@ -330,19 +359,45 @@ namespace TaskForce.Rts
                 CancelGesture();
             }
 
-            if (moveOrder.WasPressedThisFrame() && !IsOverUi(position))
+            if (worldOrderPressed && !IsOverUi(position))
                 IssueWorldMove(position);
         }
 
-        internal bool HandleEscape()
+        internal bool HandleEscape(bool allowPause = true)
         {
             var menu = command.GetComponent<FormationPanel>();
             if (menu?.HandleSaveMenuEscape() == true) return true;
-            bool handled = aimedItem != null || aimedSkill != null || menu?.TogglePause() == true ||
+            bool handled = aimedItem != null || aimedSkill != null || (allowPause && menu?.TogglePause() == true) ||
                 (command.CancelSelectedTreatment() | command.CancelSelectedSkills());
             if (handled) CancelGesture();
             return handled;
         }
+
+        private bool Pressed(Keyboard keyboard, ShortcutAction action)
+        {
+            Key key = command.Display.Shortcuts[action];
+            return keyboard != null && key != Key.None && keyboard[key].wasPressedThisFrame;
+        }
+
+        private bool Held(Keyboard keyboard, ShortcutAction action)
+        {
+            Key key = command.Display.Shortcuts[action];
+            return keyboard != null && key != Key.None && keyboard[key].isPressed;
+        }
+
+        private Vector2 ReadPan(Keyboard keyboard)
+        {
+            var shortcuts = command.Display.Shortcuts;
+            if (shortcuts.IsDefault(ShortcutAction.PanUp) && shortcuts.IsDefault(ShortcutAction.PanDown) &&
+                shortcuts.IsDefault(ShortcutAction.PanLeft) && shortcuts.IsDefault(ShortcutAction.PanRight))
+                return pan.ReadValue<Vector2>();
+
+            return new Vector2((Held(keyboard, ShortcutAction.PanRight) ? 1 : 0) - (Held(keyboard, ShortcutAction.PanLeft) ? 1 : 0),
+                (Held(keyboard, ShortcutAction.PanUp) ? 1 : 0) - (Held(keyboard, ShortcutAction.PanDown) ? 1 : 0));
+        }
+
+        private bool ZoomPressed(Keyboard keyboard, ShortcutAction action, InputAction defaultAction) =>
+            command.Display.Shortcuts.IsDefault(action) ? defaultAction.WasPressedThisFrame() : Pressed(keyboard, action);
 
         private bool IsDrag(Vector2 current)
         {
@@ -364,13 +419,13 @@ namespace TaskForce.Rts
             var evacuation = command.ActiveEncounter?.Evacuation;
             if (evacuation?.VisibleSite is Vector3 site && RescueMarker.Contains(cameraController.ViewCamera, site, position))
             {
-                SkillInputResult = command.BoardSelectedRescue(shift.IsPressed());
+                SkillInputResult = command.BoardSelectedRescue(QueueModifierHeld);
                 return;
             }
             var corpse = command.IsMapPreview ? command.ActiveEncounter.PickCorpse(cameraController.ViewCamera, position) : null;
             if (corpse != null)
             {
-                SkillInputResult = command.RecoverCorpse(corpse, shift.IsPressed());
+                SkillInputResult = command.RecoverCorpse(corpse, QueueModifierHeld);
                 return;
             }
             if (command.IsMapPreview)
@@ -380,15 +435,15 @@ namespace TaskForce.Rts
                 var crate = command.ActiveEncounter.PickSupply(cameraController.ViewCamera, position);
                 if (crate != null)
                 {
-                    command.PickupSupply(crate, shift.IsPressed());
+                    command.PickupSupply(crate, QueueModifierHeld);
                     return;
                 }
             }
             if (TryPickGround(position, out var point))
             {
                 if (evacuation?.VisibleSite is Vector3 boat && ExtractionProgress.IsInside(point, boat, evacuation.BoardingRadius))
-                    SkillInputResult = command.BoardSelectedRescue(shift.IsPressed());
-                else if (command.IsMapPreview && shift.IsPressed()) command.QueueSelectedMove(point);
+                    SkillInputResult = command.BoardSelectedRescue(QueueModifierHeld);
+                else if (command.IsMapPreview && QueueModifierHeld) command.QueueSelectedMove(point);
                 else command.MoveSelected(point);
             }
             else

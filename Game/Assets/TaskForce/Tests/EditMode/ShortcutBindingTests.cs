@@ -1,0 +1,66 @@
+using System;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace TaskForce.Rts.Tests
+{
+    public sealed class ShortcutBindingTests
+    {
+        [Test]
+        public void DefaultsAndReservationsKeepOriginalMapControlsAndExistingSkillKeys()
+        {
+            var bindings = new ShortcutBindings();
+            Assert.That(bindings[ShortcutAction.PanUp], Is.EqualTo(Key.UpArrow));
+            Assert.That(bindings[ShortcutAction.Pause], Is.EqualTo(Key.Escape));
+            Assert.That(bindings[ShortcutAction.QueueModifier], Is.EqualTo(Key.LeftShift));
+            Assert.That(bindings[ShortcutBindings.Group(9)], Is.EqualTo(Key.Digit0));
+            foreach (var key in new[] { Key.Q, Key.W, Key.E, Key.R, Key.B, Key.A, Key.S, Key.H, Key.C, Key.T, Key.X,
+                Key.LeftCtrl, Key.F1, Key.F8, Key.Escape, Key.RightShift, Key.Enter, Key.Space })
+                Assert.That(bindings.Bind(ShortcutAction.Pickup, key, out _), Is.EqualTo(ShortcutBindResult.Reserved), key.ToString());
+            Assert.That(bindings.Bind(ShortcutAction.Pickup, Key.None, out _), Is.EqualTo(ShortcutBindResult.Applied));
+            Assert.That(bindings.Bind(ShortcutAction.PanLeft, Key.None, out _), Is.EqualTo(ShortcutBindResult.Unsupported));
+            Assert.That(bindings.Bind(ShortcutAction.PanUp, Key.NumpadPlus, out var owner), Is.EqualTo(ShortcutBindResult.Conflict));
+            Assert.That(owner, Is.EqualTo(ShortcutAction.ZoomIn));
+        }
+
+        [Test]
+        public void ConflictsKeepPreviousBindingsAndDefaultAliasesAreCheckedBothWays()
+        {
+            var bindings = new ShortcutBindings();
+            Assert.That(bindings.Bind(ShortcutAction.Pause, Key.LeftArrow, out var owner), Is.EqualTo(ShortcutBindResult.Conflict));
+            Assert.That(owner, Is.EqualTo(ShortcutAction.PanLeft));
+            Assert.That(bindings[ShortcutAction.Pause], Is.EqualTo(Key.Escape));
+            Assert.That(bindings.Bind(ShortcutAction.ZoomIn, Key.I, out _), Is.EqualTo(ShortcutBindResult.Applied));
+            Assert.That(bindings.Bind(ShortcutAction.Pickup, Key.NumpadPlus, out _), Is.EqualTo(ShortcutBindResult.Applied));
+            Assert.That(bindings.Bind(ShortcutAction.ZoomIn, Key.Equals, out owner), Is.EqualTo(ShortcutBindResult.Conflict));
+            Assert.That(owner, Is.EqualTo(ShortcutAction.Pickup));
+            Assert.That(bindings.Bind(ShortcutAction.QueueModifier, Key.RightShift, out _), Is.EqualTo(ShortcutBindResult.Applied));
+        }
+
+        [Test]
+        public void ExistingSettingsMigrateAndActiveBindingsAndPresetSurviveReloadSeparately()
+        {
+            string key = "taskforce.shortcut-test." + Guid.NewGuid().ToString("N");
+            try
+            {
+                PlayerPrefs.SetString(key, "{\"version\":3,\"scale\":90,\"visible\":4,\"resolution\":2,\"window\":1}");
+                var display = GameDisplayOptions.Open(key, true, migrateRoster: false);
+                Assert.That(display.Scale, Is.EqualTo(90));
+                Assert.That(display.Shows(HudDisplay.Roster), Is.False);
+                Assert.That(display.Shortcuts[ShortcutAction.Pause], Is.EqualTo(Key.Escape));
+                display.Shortcuts.Bind(ShortcutAction.Pause, Key.P, out _);
+                display.Shortcuts.SavePreset();
+                display.Shortcuts.Bind(ShortcutAction.Pause, Key.J, out _);
+                display = GameDisplayOptions.Open(key, true, migrateRoster: false);
+                Assert.That(display.Scale, Is.EqualTo(90));
+                Assert.That(display.Shortcuts[ShortcutAction.Pause], Is.EqualTo(Key.J));
+                display.Shortcuts.RestoreDefaults();
+                Assert.That(display.Shortcuts[ShortcutAction.Pause], Is.EqualTo(Key.Escape));
+                display.Shortcuts.LoadPreset();
+                Assert.That(GameDisplayOptions.Open(key, true, migrateRoster: false).Shortcuts[ShortcutAction.Pause], Is.EqualTo(Key.P));
+            }
+            finally { PlayerPrefs.DeleteKey(key); }
+        }
+    }
+}

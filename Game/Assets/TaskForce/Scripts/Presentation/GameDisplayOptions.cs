@@ -20,7 +20,7 @@ namespace TaskForce.Rts
     {
         internal const string PreferenceKey = "taskforce.display-options";
         internal const string LegacyRosterKey = "taskforce.hud.roster-visible";
-        private const int Version = 3;
+        private const int Version = 4;
         private const HudDisplay All = (HudDisplay)((1 << 16) - 1);
 
         [Serializable]
@@ -30,20 +30,26 @@ namespace TaskForce.Rts
             public HudDisplay visible;
             public GameResolution resolution;
             public GameWindow window;
+            public ShortcutSaveData shortcuts;
         }
 
         private Settings settings;
         private string preference;
+        internal ShortcutBindings Shortcuts { get; private set; }
         internal int Scale => settings.scale;
         internal GameResolution Resolution => settings.resolution;
         internal GameWindow Window => settings.window;
         internal bool Shows(HudDisplay layer) => (settings.visible & layer) != 0;
 
-        internal GameDisplayOptions(bool showRoster = true) => settings = new Settings
+        internal GameDisplayOptions(bool showRoster = true)
         {
-            version = Version, scale = 100,
-            visible = (All & ~(HudDisplay.Contrast | HudDisplay.Names | HudDisplay.Levels)) & (showRoster ? All : ~HudDisplay.Roster)
-        };
+            settings = new Settings
+            {
+                version = Version, scale = 100,
+                visible = (All & ~(HudDisplay.Contrast | HudDisplay.Names | HudDisplay.Levels)) & (showRoster ? All : ~HudDisplay.Roster)
+            };
+            Shortcuts = new ShortcutBindings(save: Save);
+        }
 
         internal static GameDisplayOptions Open(string key, bool persist, bool migrateRoster)
         {
@@ -67,6 +73,7 @@ namespace TaskForce.Rts
                 if (value.version < 3) value.visible |= HudDisplay.Dialogue | HudDisplay.ImportantDialogue;
                 value.version = Version;
                 settings = value;
+                Shortcuts = new ShortcutBindings(settings.shortcuts, Save);
                 return true;
             }
             catch (ArgumentException) { return false; }
@@ -95,6 +102,7 @@ namespace TaskForce.Rts
         private void Save()
         {
             if (preference == null) return;
+            settings.shortcuts = Shortcuts.Capture();
             PlayerPrefs.SetString(preference, JsonUtility.ToJson(settings));
             PlayerPrefs.Save();
         }

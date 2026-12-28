@@ -923,3 +923,14 @@ GDD v0.86·AGENTS.md v29. Unity에서 맵01 또는 복층 검증 씬의 `Map01La
 - Play Mode `Map01PlacementToolsTests|Map01FarmingTests|Map01MissionDialogueTests` 3/3. 실제 출격으로 고정 배치와 기존 초기 랜덤 생성, 복층 테스트 맵 물품 습득, 임무 상호작용 및 저장/이어하기 회귀를 확인했다.
 - Windows x64 `Game/Builds/TFCORE14C/TaskForce.exe` 빌드 전 배치 검사 7/7·2/2 통과. 숨김 BelowNormal에서 `-batchmode -nographics -noaudio -job-worker-count 2 -tfCore14C -tfFarmSeed 3112`로 출격해 기존 고정·랜덤 보급 생성 및 첫 가상 임무의 HUD 상호작용을 확인했다. 종료 코드 0. 로그 `Game/Logs/TFCORE14C-Windows-Placement.log`.
 - Unity Inspector·Scene 마커의 화면 표시와 수동 드래그, 장시간·대규모 부하 검사는 수행하지 않았다.
+
+## TF-CORE-14D 맵01 비전투 단축키 설정
+
+GDD v0.86 §2·§5 및 승인 범위. **편성 또는 일시정지 → 표시 옵션 → 단축키 설정**에서 현재 키를 확인하고, 항목을 누른 뒤 새 키를 등록한다. Esc로 입력을 취소한다. 예약 키와 다른 동작에서 사용 중인 키는 이유를 표시하고 이전 값을 유지한다. 기본값 복원, 사용자 프리셋 한 벌 저장·불러오기, 활성 설정의 재실행 복원을 기존 로컬 표시 설정 저장소에 연결했다. 이전 설정은 기존 UI 설정을 보존하고 현재 기본 바인딩을 사용한다.
+
+범위는 카메라 이동 4방향과 줌, 선택 대원 순환, 숫자 부대 10개, 커서 지점 이동·상호작용, 선택 추가·이동 예약·수량 분할 보조키, 일시정지·재개, 인벤토리 패널 표시와 주변 보급품 획득이다. 기본 우클릭 이동은 키보드 단축키로 바꿀 수 있다. 인벤토리와 주변 획득 키는 기본 미지정이며 기존 자동 패널 표시와 UI 버튼을 유지한다. Ctrl+부대 키로 지정하는 방식, 좌클릭·드래그 선택, 휠 시야각, Esc의 메뉴 뒤로·진행 중 명령 취소 역할, QWER/B와 기타 전투 키 및 F1~F8 슬롯 사용 키는 기존과 같다. 카메라·이동 안내와 인벤토리·일시정지·획득 표시에는 현재 값을 사용한다. 마우스 버튼이나 키 조합을 새로 등록하는 방식은 이번 설정에서 지원하지 않는다.
+
+- Edit Mode `ShortcutBindingTests|GameDisplayOptionTests` 9/9. 기본값·예약 키·확대/축소 보조 키 충돌, 저장 설정 이행, 활성 설정과 프리셋 분리 검증.
+- Play Mode `Map01ShortcutTests|Map01PassageTests|Map01MovementPickupTests|Map01DisplayOptionsTests|Map01LogisticsTests` 8/8. 실제 표시 옵션에서 가상 키보드로 키 등록, 예약·충돌·키 조합 경고 및 취소, 바꾼 카메라 이동·부대 지정/선택·커서 지점 예약 이동·인벤토리 표시·획득·일시정지/재개, 기존 우클릭·물자 전송 및 UI 입력 차단을 확인했다.
+- Windows x64 `Game/Builds/TFCORE14D/TaskForce.exe` 빌드 성공. 숨김 BelowNormal, `-batchmode -nographics -noaudio -job-worker-count 2 -tfCore14D`로 격리된 설정에서 가상 키 입력·프리셋 저장·기본 복원을 확인한 뒤 플레이어를 종료했다. 새 프로세스가 활성 키와 프리셋을 복원했고, 실제 편성·출격 후 바꾼 키로 일시정지와 재개를 확인했다. 두 실행 종료 코드 0. 로그 `Game/Logs/TFCORE14D-Windows-{Save,Reload}.log`.
+- 실제 키보드·마우스 수동 입력, 렌더링된 글자·키 배치별 가독성, 장시간·대규모 부하는 미검증이다.

@@ -1,0 +1,146 @@
+using System.Collections;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+
+namespace TaskForce.Rts.Tests
+{
+    public sealed class Map01ShortcutTests
+    {
+        [UnityTest]
+        public IEnumerator CaptureProtectsTheWorldAndRemappedKeysReachTheirExistingCommands()
+        {
+            var background = InputSystem.settings.backgroundBehavior;
+            var editor = InputSystem.settings.editorInputBehaviorInPlayMode;
+            float scale = Time.timeScale;
+            Keyboard keyboard = null;
+            Mouse mouse = null;
+            try
+            {
+                InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                keyboard = InputSystem.AddDevice<Keyboard>();
+                mouse = InputSystem.AddDevice<Mouse>();
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var keys = command.Display.Shortcuts;
+                Click("Formation Display Options");
+                Click("Open Keyboard Shortcuts");
+                Assert.That(Map01Probe.DisplayMenuFits(new Vector2(960, 720)), Is.True);
+                Click("Bind PanUp");
+                yield return Tap(keyboard, Key.Q);
+                Assert.That(Feedback(), Is.EqualTo(UiText.Get("ShortcutReserved")));
+                yield return Tap(keyboard, Key.LeftCtrl, Key.I);
+                Assert.That(Feedback(), Is.EqualTo(UiText.Get("ShortcutUnsupported")));
+                yield return Tap(keyboard, Key.LeftArrow);
+                Assert.That(Feedback(), Is.EqualTo(UiText.Get("ShortcutConflict", ShortcutBindings.ActionLabel(ShortcutAction.PanLeft))));
+                Assert.That(keys[ShortcutAction.PanUp], Is.EqualTo(Key.UpArrow));
+                yield return Tap(keyboard, Key.Escape);
+                Assert.That(keys[ShortcutAction.PanUp], Is.EqualTo(Key.UpArrow));
+                Click("Bind PanUp");
+                yield return Tap(keyboard, Key.I);
+                Assert.That(keys[ShortcutAction.PanUp], Is.EqualTo(Key.I));
+                Click("Shortcut Next");
+                Click("Bind Pause");
+                yield return Tap(keyboard, Key.P);
+                Click("Bind Inventory");
+                yield return Tap(keyboard, Key.Y);
+                Click("Bind Group1");
+                yield return Tap(keyboard, Key.G);
+                Click("Back from Shortcuts");
+                Click("Back from Display Options");
+                Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+                yield return null;
+                yield return null;
+
+                var selection = command.GetComponent<UnitSelection>();
+                var member = command.SquadMembers[0];
+                var camera = Object.FindFirstObjectByType<RtsCameraController>();
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = new Vector2(Screen.width * .5f, Screen.height * .55f) });
+                selection.SelectSingle(member, false);
+                yield return null;
+                Vector2 focus = camera.Focus;
+                yield return Tap(keyboard, Key.UpArrow);
+                Assert.That(camera.Focus, Is.EqualTo(focus));
+                yield return Tap(keyboard, Key.I);
+                Assert.That(camera.Focus, Is.Not.EqualTo(focus));
+                yield return Tap(keyboard, Key.LeftCtrl, Key.G);
+                Assert.That(selection.GroupCount(0), Is.EqualTo(1));
+                selection.Clear();
+                yield return Tap(keyboard, Key.G);
+                Assert.That(selection.Selected[0], Is.SameAs(member));
+                var input = command.GetComponent<RtsInputController>();
+                Assert.That(input.InventoryShown, Is.True);
+                yield return Tap(keyboard, Key.Y);
+                Assert.That(input.InventoryShown, Is.False);
+                yield return Tap(keyboard, Key.Y);
+                Assert.That(input.InventoryShown, Is.True);
+
+                yield return Tap(keyboard, Key.Escape);
+                Assert.That(Time.timeScale, Is.GreaterThan(0), "Old pause shortcut relinquished gameplay pause.");
+                yield return Tap(keyboard, Key.P);
+                Assert.That(Time.timeScale, Is.Zero);
+                focus = camera.Focus;
+                yield return Tap(keyboard, Key.I);
+                Assert.That(camera.Focus, Is.EqualTo(focus));
+                yield return Tap(keyboard, Key.P);
+                Assert.That(command.AcceptsWorldInput, Is.True);
+
+                Assert.That(keys.Bind(ShortcutAction.WorldCommand, Key.M, out _), Is.EqualTo(ShortcutBindResult.Applied));
+                Assert.That(keys.Bind(ShortcutAction.QueueModifier, Key.J, out _), Is.EqualTo(ShortcutBindResult.Applied));
+                Assert.That(keys.Bind(ShortcutAction.Pickup, Key.U, out _), Is.EqualTo(ShortcutBindResult.Applied));
+                Vector3 destination = new(-1050, 0, -1190);
+                camera.ViewCamera.transform.SetPositionAndRotation(destination + Vector3.up * 120, Quaternion.Euler(90, 0, 0));
+                Vector2 pointer = camera.ViewCamera.WorldToScreenPoint(destination);
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer }.WithButton(MouseButton.Right));
+                yield return null;
+                Assert.That(member.Navigation.HasDestination, Is.False);
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer });
+                yield return Tap(keyboard, Key.J, Key.M);
+                Assert.That(member.Navigation.HasDestination, Is.True);
+                Assert.That(member.SkillOrders.Pending, Is.GreaterThan(0), "The configured modifier queues the movement.");
+
+                var supply = command.ActiveEncounter.SupplyCrates[0];
+                Assert.That(member.Navigation.Agent.Warp(supply.Position), Is.True);
+                yield return Tap(keyboard, Key.U);
+                Assert.That(supply.IsEmpty, Is.True, "The new pickup key invokes the existing inventory flow.");
+            }
+            finally
+            {
+                Time.timeScale = scale;
+                if (mouse != null) InputSystem.RemoveDevice(mouse);
+                if (keyboard != null) InputSystem.RemoveDevice(keyboard);
+                InputSystem.settings.backgroundBehavior = background;
+                InputSystem.settings.editorInputBehaviorInPlayMode = editor;
+            }
+        }
+
+        private static string Feedback() => GameObject.Find("Shortcut Feedback")?.GetComponent<Text>().text;
+
+        private static IEnumerator Tap(Keyboard keyboard, params Key[] keys)
+        {
+            yield return null;
+            keyboard.MakeCurrent();
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(keys));
+            yield return null;
+            Assert.That(keyboard[keys[0]].isPressed, Is.True, "The virtual keyboard must deliver the input.");
+            yield return null;
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            yield return null;
+        }
+
+        private static void Click(string name)
+        {
+            var button = GameObject.Find(name)?.GetComponent<Button>();
+            Assert.That(button != null && button.interactable, Is.True, name);
+            button.onClick.Invoke();
+        }
+    }
+}

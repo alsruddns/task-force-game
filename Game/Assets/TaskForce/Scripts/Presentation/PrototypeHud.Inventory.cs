@@ -86,8 +86,10 @@ namespace TaskForce.Rts
             if (inventoryPanel == null) return;
             bool active = inventorySubject?.HasEquipmentSlots == true && healthSubject != null && healthSubject.Alive;
             if (!active || pendingMove?.Source != inspectedUnit) pendingMove = null;
-            inventoryPanel.gameObject.SetActive(selection.Selected.Count > 0 && command.AcceptsWorldInput);
-            inventoryTitle.text = UiText.Get("InventoryTitle");
+            var shortcuts = command.Display.Shortcuts;
+            inventoryPanel.gameObject.SetActive(selection.Selected.Count > 0 && command.AcceptsWorldInput && input.InventoryShown);
+            inventoryTitle.text = shortcuts.IsDefault(ShortcutAction.Inventory) ? UiText.Get("InventoryTitle") :
+                UiText.Get("ShortcutLabelKey", UiText.Get("InventoryTitle"), shortcuts.KeyLabel(ShortcutAction.Inventory));
             int total = 0, reserves = 0;
             foreach (var unit in command.SquadMembers)
             {
@@ -118,7 +120,7 @@ namespace TaskForce.Rts
             recipientLabel.text = RecipientLabel();
             dropLabel.text = UiText.Get("InventoryDropStack");
             sortLabel.text = UiText.Get("InventorySort");
-            dragHint.text = UiText.Get("InventoryDragHint");
+            dragHint.text = UiText.Get("InventoryDragHint", shortcuts.KeyLabel(ShortcutAction.QueueModifier));
             quantityHint.text = UiText.Get("InventoryQuantity");
             applyLabel.text = UiText.Get("InventoryConfirm");
             cancelLabel.text = UiText.Get("InventoryCancel");
