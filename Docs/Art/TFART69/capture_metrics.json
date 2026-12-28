@@ -1,0 +1,42 @@
+{
+    "gpu": "Radeon RX 570 Series",
+    "device": "Direct3D11",
+    "unity": "6000.3.31f1",
+    "scope": "Actual same-camera isolated visual captures, original/revised. Wall time includes two render submissions, readback and PNG write; not GPU timing or game FPS.",
+    "width": 1920,
+    "height": 1080,
+    "shots": [
+        {
+            "name": "Overview_Original",
+            "wallMs": 563.5
+        },
+        {
+            "name": "Overview_Revised",
+            "wallMs": 136.7184
+        },
+        {
+            "name": "City_Original",
+            "wallMs": 199.6446
+        },
+        {
+            "name": "City_Revised",
+            "wallMs": 172.0538
+        },
+        {
+            "name": "Industry_Original",
+            "wallMs": 157.92690000000003
+        },
+        {
+            "name": "Industry_Revised",
+            "wallMs": 141.3538
+        },
+        {
+            "name": "Harbor_Original",
+            "wallMs": 146.10680000000003
+        },
+        {
+            "name": "Harbor_Revised",
+            "wallMs": 138.3997
+        }
+    ]
+}

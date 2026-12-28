@@ -1,0 +1,168 @@
+{
+    "baselineOverview": {
+        "renderers": 17,
+        "triangles": 15558,
+        "slots": 119,
+        "materials": 27
+    },
+    "revisedOverview": {
+        "renderers": 17,
+        "triangles": 18598,
+        "slots": 140,
+        "materials": 46
+    },
+    "baselineCity": {
+        "renderers": 17,
+        "triangles": 27550,
+        "slots": 134,
+        "materials": 35
+    },
+    "revisedCity": {
+        "renderers": 17,
+        "triangles": 31892,
+        "slots": 154,
+        "materials": 53
+    },
+    "baselineIndustry": {
+        "renderers": 17,
+        "triangles": 16258,
+        "slots": 121,
+        "materials": 27
+    },
+    "revisedIndustry": {
+        "renderers": 17,
+        "triangles": 23958,
+        "slots": 142,
+        "materials": 46
+    },
+    "baselineHarbor": {
+        "renderers": 17,
+        "triangles": 18286,
+        "slots": 128,
+        "materials": 31
+    },
+    "revisedHarbor": {
+        "renderers": 17,
+        "triangles": 20774,
+        "slots": 143,
+        "materials": 46
+    },
+    "swaps": [
+        {
+            "region": "Civilian_City",
+            "sample": "Terrace_Apartments",
+            "oldNearTriangles": 130,
+            "oldFarTriangles": 24,
+            "newNearTriangles": 1502,
+            "newFarTriangles": 550,
+            "proxyCenter": {
+                "x": -18.0,
+                "y": 3.192499876022339,
+                "z": 7.0
+            },
+            "proxySize": {
+                "x": 8.349998474121094,
+                "y": 6.324999809265137,
+                "z": 11.350000381469727
+            }
+        },
+        {
+            "region": "Civilian_City",
+            "sample": "Gabled_Corner_Row",
+            "oldNearTriangles": 82,
+            "oldFarTriangles": 24,
+            "newNearTriangles": 544,
+            "newFarTriangles": 264,
+            "proxyCenter": {
+                "x": 17.0,
+                "y": 2.192499876022339,
+                "z": -16.0
+            },
+            "proxySize": {
+                "x": 9.34999942779541,
+                "y": 4.324999809265137,
+                "z": 6.34999942779541
+            }
+        },
+        {
+            "region": "Civilian_City",
+            "sample": "Stepped_Shops",
+            "oldNearTriangles": 70,
+            "oldFarTriangles": 24,
+            "newNearTriangles": 602,
+            "newFarTriangles": 322,
+            "proxyCenter": {
+                "x": -19.0,
+                "y": 1.6924999952316285,
+                "z": -16.0
+            },
+            "proxySize": {
+                "x": 7.349998474121094,
+                "y": 3.3249998092651369,
+                "z": 6.34999942779541
+            }
+        },
+        {
+            "region": "Civilian_Industry",
+            "sample": "Warehouse_A",
+            "oldNearTriangles": 130,
+            "oldFarTriangles": 24,
+            "newNearTriangles": 3172,
+            "newFarTriangles": 736,
+            "proxyCenter": {
+                "x": -13.0,
+                "y": 3.1353142261505129,
+                "z": -12.0
+            },
+            "proxySize": {
+                "x": 8.979557037353516,
+                "y": 6.210628509521484,
+                "z": 8.333580017089844
+            }
+        },
+        {
+            "region": "Civilian_Industry",
+            "sample": "Warehouse_B",
+            "oldNearTriangles": 130,
+            "oldFarTriangles": 24,
+            "newNearTriangles": 3172,
+            "newFarTriangles": 736,
+            "proxyCenter": {
+                "x": 13.0,
+                "y": 2.559126615524292,
+                "z": 12.0
+            },
+            "proxySize": {
+                "x": 9.685840606689454,
+                "y": 5.058253288269043,
+                "z": 8.457748413085938
+            }
+        },
+        {
+            "region": "Civilian_Harbor",
+            "sample": "Overview from existing ART31 surface, material-bounded cargo/pier shapes, unchanged near",
+            "oldNearTriangles": 2580,
+            "oldFarTriangles": 48,
+            "newNearTriangles": 2580,
+            "newFarTriangles": 600,
+            "proxyCenter": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "proxySize": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            }
+        }
+    ],
+    "sourceGeographyMeshSame": true,
+    "sourceGeographyTransformSame": true,
+    "allRegionCentersSame": true,
+    "otherRegionMeshesSame": true,
+    "newMaterials": 0,
+    "newTextures": 0,
+    "activeComparisonRenderers": 17,
+    "sourceScene": "Assets/TaskForce/Art/TFART38/TFART38_Preview.unity"
+}

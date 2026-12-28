@@ -215,6 +215,12 @@
           "name": "TaskForce.Art.SurfacePolish.Tests.Art68PlayMode.CivilianStreetModulesPreserveDistinctReducedSilhouettesAndSharedMaterials",
           "result": "passed"
         }
+      ],
+      "Art69PlayMode": [
+        {
+          "name": "TaskForce.Art.SurfacePolish.Tests.Art69PlayMode.ReversibleCivilianVisualSamplesPreserveOriginalRegionAndGeographyReferences",
+          "result": "passed"
+        }
       ]
     },
     "inspection_source": "Game/Assets/TaskForce/Art/TFART50/Editor/Art64CatalogInspection.cs",
@@ -269,6 +275,22 @@
           "Docs/Art/TFART68/geometry_metrics.json",
           "Docs/Art/TFART68/asset_bindings.json"
         ]
+      },
+      {
+        "report_local": "TestResults/TFART69.xml",
+        "counts": {
+          "passed": 68,
+          "failed": 0,
+          "skipped": 1
+        },
+        "test_refs": [
+          "Art69PlayMode"
+        ],
+        "proof": [
+          "Docs/Art/TFART69/README.md",
+          "Docs/Art/TFART69/geometry_metrics.json",
+          "Docs/Art/TFART69/asset_bindings.json"
+        ]
       }
     ],
     "supplemental_bindings": [
@@ -276,6 +298,12 @@
         "candidate_id": "visual.environment.civilian_lowrise_street",
         "binding_report": "Docs/Art/TFART68/asset_bindings.json",
         "geometry_report": "Docs/Art/TFART68/geometry_metrics.json"
+      },
+      {
+        "candidate_id": "visual.environment.district_overview",
+        "variant_source": "civilian_region_visual_alternative",
+        "binding_report": "Docs/Art/TFART69/asset_bindings.json",
+        "geometry_report": "Docs/Art/TFART69/geometry_metrics.json"
       }
     ]
   },
@@ -2856,7 +2884,135 @@
       "source": {
         "type": "scene_only_schematic",
         "fixture": "61333ec6bd87e7d4b8c2f460466edee3",
-        "script": "440517b01f1a0844a858cfbbc793b151"
+        "script": "440517b01f1a0844a858cfbbc793b151",
+        "civilian_region_visual_alternative": {
+          "type": "reversible_isolated_scene_comparison",
+          "fixture": "fecc30bd33324884a9cfd8990387292e",
+          "script": "a32a44bb04505264a958b35c797f5ee8",
+          "patch_bindings": [
+            {
+              "renderer_selector": "District_city-hospital_Near",
+              "near_mesh": "62c22c1aea3c67441939cea83fa5fac2:4300000",
+              "far_mesh": "0089a3bed30c7f641b009538f4d437ce:4300000",
+              "standard_material_slots": [
+                "d161c13f1bba94f41a2894aee000f19a:2100000",
+                "017f40f960a198b4ba2f6edcd2c14b24:2100000",
+                "c20e41fb51e9e7244ab3944fab7697b7:2100000",
+                "99b1c5e144d153641ac2c46a9ecd1e74:2100000",
+                "8aef90b5a0bbe1248877cb21a13dbdfb:2100000",
+                "f26024214d3173e409ecd335a50437f2:2100000",
+                "daf3540b89f136844a2fa6dcd4833595:2100000",
+                "95a58e361edc0a2409f17d9950f2cc78:2100000",
+                "140b23d193478834ab838e3a20b376f7:2100000",
+                "1f9cc08f56be3a04abf2f63aee0d15e5:2100000",
+                "71ae7f90999d98842b947a052637a6e9:2100000",
+                "cd0c37993350c1841b9d4de1c919e501:2100000",
+                "133a51a1430e22d49913494fccf927b9:2100000",
+                "14165a7dbfb22a74da8b3b959c7ab6f0:2100000",
+                "2a5888740a910db4a803faf5472f2c78:2100000",
+                "d4c09b06f78b1ab408d9bad688620b0f:2100000"
+              ],
+              "reduced_material_slots": [
+                "d161c13f1bba94f41a2894aee000f19a:2100000",
+                "017f40f960a198b4ba2f6edcd2c14b24:2100000",
+                "99b1c5e144d153641ac2c46a9ecd1e74:2100000",
+                "f26024214d3173e409ecd335a50437f2:2100000",
+                "8aef90b5a0bbe1248877cb21a13dbdfb:2100000",
+                "daf3540b89f136844a2fa6dcd4833595:2100000",
+                "95a58e361edc0a2409f17d9950f2cc78:2100000",
+                "140b23d193478834ab838e3a20b376f7:2100000",
+                "1f9cc08f56be3a04abf2f63aee0d15e5:2100000",
+                "71ae7f90999d98842b947a052637a6e9:2100000",
+                "cd0c37993350c1841b9d4de1c919e501:2100000",
+                "133a51a1430e22d49913494fccf927b9:2100000",
+                "14165a7dbfb22a74da8b3b959c7ab6f0:2100000",
+                "2a5888740a910db4a803faf5472f2c78:2100000",
+                "d4c09b06f78b1ab408d9bad688620b0f:2100000"
+              ],
+              "reduced_materials_same_as_standard": false
+            },
+            {
+              "renderer_selector": "District_industry-logistics_Near",
+              "near_mesh": "ebce15eec1e8a9c4299f99597ab6c132:4300000",
+              "far_mesh": "990a90c7f3aa17f4b87879582be0c832:4300000",
+              "standard_material_slots": [
+                "a35510055e829be49b03051862aa9ca4:2100000",
+                "017f40f960a198b4ba2f6edcd2c14b24:2100000",
+                "2d5d8025a6bef4848b486471b5b81c3f:2100000",
+                "58fb7d651b66725478031294ebd0e38f:2100000",
+                "c96f03b2087450047adc1acaa95498bd:2100000",
+                "c20e41fb51e9e7244ab3944fab7697b7:2100000",
+                "21e57550e1cc2804e84b6ebbb98c0d65:2100000",
+                "9dae6c08b03b68b48a9e82ec87dd7a53:2100000",
+                "99b1c5e144d153641ac2c46a9ecd1e74:2100000",
+                "8aef90b5a0bbe1248877cb21a13dbdfb:2100000",
+                "f26024214d3173e409ecd335a50437f2:2100000",
+                "2a5888740a910db4a803faf5472f2c78:2100000",
+                "abcdce3a0e9b49c4eb5c92dfa04f9a4f:2100000",
+                "d79507e942d7cef488cc00bc998be6a3:2100000",
+                "d4c09b06f78b1ab408d9bad688620b0f:2100000",
+                "cd0c37993350c1841b9d4de1c919e501:2100000",
+                "14165a7dbfb22a74da8b3b959c7ab6f0:2100000",
+                "f8e3787f889df944e8455577b7558d73:2100000",
+                "29a53926ef4fe8744aa09ea24d57df7d:2100000",
+                "2040c70182cc42e42821bb470feaf7c8:2100000"
+              ],
+              "reduced_material_slots": [
+                "a35510055e829be49b03051862aa9ca4:2100000",
+                "017f40f960a198b4ba2f6edcd2c14b24:2100000",
+                "2d5d8025a6bef4848b486471b5b81c3f:2100000",
+                "58fb7d651b66725478031294ebd0e38f:2100000",
+                "21e57550e1cc2804e84b6ebbb98c0d65:2100000",
+                "9dae6c08b03b68b48a9e82ec87dd7a53:2100000",
+                "99b1c5e144d153641ac2c46a9ecd1e74:2100000",
+                "f26024214d3173e409ecd335a50437f2:2100000",
+                "8aef90b5a0bbe1248877cb21a13dbdfb:2100000",
+                "2a5888740a910db4a803faf5472f2c78:2100000",
+                "abcdce3a0e9b49c4eb5c92dfa04f9a4f:2100000",
+                "d79507e942d7cef488cc00bc998be6a3:2100000",
+                "d4c09b06f78b1ab408d9bad688620b0f:2100000",
+                "cd0c37993350c1841b9d4de1c919e501:2100000",
+                "14165a7dbfb22a74da8b3b959c7ab6f0:2100000",
+                "f8e3787f889df944e8455577b7558d73:2100000",
+                "29a53926ef4fe8744aa09ea24d57df7d:2100000",
+                "2040c70182cc42e42821bb470feaf7c8:2100000"
+              ],
+              "reduced_materials_same_as_standard": false
+            },
+            {
+              "renderer_selector": "Harbor31_ReusedSurface",
+              "near_mesh": "a88d6b76ce2f77e4185c031debab4cbb:4300000",
+              "far_mesh": "687f80e8b6377634baeacd8659af5e47:4300000",
+              "standard_material_slots": [
+                "153d776ae237c454c969ba4a673a9050:2100000",
+                "c20e41fb51e9e7244ab3944fab7697b7:2100000",
+                "7552f3fe7ee82b549b35c6eeb2b1a8ac:2100000",
+                "8f8f0469c377fdc4b91d807db2343d81:2100000",
+                "6a68d283d443f91459742139adb4c040:2100000",
+                "1bccf694dca885a4c99a9447016aa62c:2100000",
+                "a6dd26941627818418b0d2773a0a92b7:2100000",
+                "341c0b08c608e1a44973aa19ee28a741:2100000",
+                "e7b66dd51c783fb48b97e303388c0161:2100000",
+                "c96f03b2087450047adc1acaa95498bd:2100000",
+                "58fb7d651b66725478031294ebd0e38f:2100000"
+              ],
+              "reduced_material_slots": [
+                "153d776ae237c454c969ba4a673a9050:2100000",
+                "c20e41fb51e9e7244ab3944fab7697b7:2100000",
+                "7552f3fe7ee82b549b35c6eeb2b1a8ac:2100000",
+                "e7b66dd51c783fb48b97e303388c0161:2100000",
+                "58fb7d651b66725478031294ebd0e38f:2100000",
+                "6a68d283d443f91459742139adb4c040:2100000",
+                "1bccf694dca885a4c99a9447016aa62c:2100000",
+                "a6dd26941627818418b0d2773a0a92b7:2100000",
+                "341c0b08c608e1a44973aa19ee28a741:2100000"
+              ],
+              "reduced_materials_same_as_standard": false
+            }
+          ],
+          "original_geography_and_region_anchors_preserved": true,
+          "production_layout_approved": false
+        }
       },
       "license_profile": "environment_cc0",
       "budget": {
@@ -2867,10 +3023,20 @@
       },
       "evidence": [
         "Docs/Art/TFART38/README.md",
-        "Docs/Art/TFART38/Overview.png"
+        "Docs/Art/TFART38/Overview.png",
+        "Docs/Art/TFART69/README.md",
+        "Docs/Art/TFART69/Overview_Summary.jpg",
+        "Docs/Art/TFART69/Overview_Comparison.jpg",
+        "Docs/Art/TFART69/City_Comparison.jpg",
+        "Docs/Art/TFART69/Industry_Comparison.jpg",
+        "Docs/Art/TFART69/Harbor_Comparison.jpg",
+        "Docs/Art/TFART69/geometry_metrics.json",
+        "Docs/Art/TFART69/asset_bindings.json",
+        "Docs/Art/TFART69/capture_metrics.json"
       ],
       "test_refs": [
-        "Art38PlayMode"
+        "Art38PlayMode",
+        "Art69PlayMode"
       ],
       "depends_on": [],
       "integration": {
@@ -2878,7 +3044,59 @@
         "approval": "pending",
         "candidate_only": true
       },
-      "handoff_note": "실제 Map01 배치 확정/전용 prefab 아님. 개념 시각 참고용으로만 사용."
+      "handoff_note": "실제 Map01 배치 확정/전용 prefab 아님. 개념 시각 참고용으로만 사용.",
+      "regional_visual_budget": {
+        "baselineOverview": {
+          "renderers": 17,
+          "triangles": 15558,
+          "slots": 119,
+          "materials": 27
+        },
+        "revisedOverview": {
+          "renderers": 17,
+          "triangles": 18598,
+          "slots": 140,
+          "materials": 46
+        },
+        "baselineCity": {
+          "renderers": 17,
+          "triangles": 27550,
+          "slots": 134,
+          "materials": 35
+        },
+        "revisedCity": {
+          "renderers": 17,
+          "triangles": 31892,
+          "slots": 154,
+          "materials": 53
+        },
+        "baselineIndustry": {
+          "renderers": 17,
+          "triangles": 16258,
+          "slots": 121,
+          "materials": 27
+        },
+        "revisedIndustry": {
+          "renderers": 17,
+          "triangles": 23958,
+          "slots": 142,
+          "materials": 46
+        },
+        "baselineHarbor": {
+          "renderers": 17,
+          "triangles": 18286,
+          "slots": 128,
+          "materials": 31
+        },
+        "revisedHarbor": {
+          "renderers": 17,
+          "triangles": 20774,
+          "slots": 143,
+          "materials": 46
+        },
+        "newMaterials": 0,
+        "newTextures": 0
+      }
     },
     {
       "id": "visual.environment.water_surface",
@@ -3627,6 +3845,20 @@
       "object_name": "Env_Cell_0_-3",
       "verification": "unity_assetdatabase_and_meta"
     },
+    "0089a3bed30c7f641b009538f4d437ce:4300000": {
+      "path": "Game/Assets/TaskForce/Art/TFART69/Meshes/Civilian_City_Far.asset",
+      "guid": "0089a3bed30c7f641b009538f4d437ce",
+      "local_id": "4300000",
+      "object_name": "Civilian_City_Far",
+      "verification": "unity_assetdatabase_and_meta"
+    },
+    "017f40f960a198b4ba2f6edcd2c14b24:2100000": {
+      "path": "Game/Assets/TaskForce/Art/TFART36/Materials/Look36_Art23_Asphalt.mat",
+      "guid": "017f40f960a198b4ba2f6edcd2c14b24",
+      "local_id": "2100000",
+      "object_name": "Look36_Art23_Asphalt",
+      "verification": "unity_assetdatabase_and_meta"
+    },
     "01c31376ae3d7e941b16a990132a271d:2100000": {
       "path": "Game/Assets/TaskForce/Art/TFART21/Materials/Art21_Vest.mat",
       "guid": "01c31376ae3d7e941b16a990132a271d",
@@ -3891,6 +4123,13 @@
       "guid": "142af1f1e95ca0042acca812e265f401",
       "local_id": "4300000",
       "object_name": "Env_Cell_1_-3",
+      "verification": "unity_assetdatabase_and_meta"
+    },
+    "153d776ae237c454c969ba4a673a9050:2100000": {
+      "path": "Game/Assets/TaskForce/Art/TFART36/Materials/Look36_Art23_Paving.mat",
+      "guid": "153d776ae237c454c969ba4a673a9050",
+      "local_id": "2100000",
+      "object_name": "Look36_Art23_Paving",
       "verification": "unity_assetdatabase_and_meta"
     },
     "15d7ec12557ca374d95b5dae2f9932f0:2100000": {
@@ -4754,6 +4993,13 @@
       "object_name": null,
       "verification": "meta_only"
     },
+    "62c22c1aea3c67441939cea83fa5fac2:4300000": {
+      "path": "Game/Assets/TaskForce/Art/TFART69/Meshes/Civilian_City_Near.asset",
+      "guid": "62c22c1aea3c67441939cea83fa5fac2",
+      "local_id": "4300000",
+      "object_name": "Civilian_City_Near",
+      "verification": "unity_assetdatabase_and_meta"
+    },
     "63c3100c2cf6d06488f66c69c61eafc4:2100000": {
       "path": "Game/Assets/TaskForce/Art/TFART33/Materials/Noah_Art21_Trousers.mat",
       "guid": "63c3100c2cf6d06488f66c69c61eafc4",
@@ -4809,6 +5055,13 @@
       "local_id": null,
       "object_name": null,
       "verification": "meta_only"
+    },
+    "687f80e8b6377634baeacd8659af5e47:4300000": {
+      "path": "Game/Assets/TaskForce/Art/TFART69/Meshes/Civilian_Harbor_Reduced.asset",
+      "guid": "687f80e8b6377634baeacd8659af5e47",
+      "local_id": "4300000",
+      "object_name": "Civilian_Harbor_Reduced",
+      "verification": "unity_assetdatabase_and_meta"
     },
     "694291fff7471be46939cb5847af634a:2100000": {
       "path": "Game/Assets/TaskForce/Art/TFART35/Materials/Raven_Hood.mat",
@@ -5167,6 +5420,13 @@
       "object_name": null,
       "verification": "meta_only"
     },
+    "8aef90b5a0bbe1248877cb21a13dbdfb:2100000": {
+      "path": "Game/Assets/TaskForce/Art/TFART38/Materials/Canopy.mat",
+      "guid": "8aef90b5a0bbe1248877cb21a13dbdfb",
+      "local_id": "2100000",
+      "object_name": "Canopy",
+      "verification": "unity_assetdatabase_and_meta"
+    },
     "8b427a57c2f674b4fa5a464cab99c1a7:2100000": {
       "path": "Game/Assets/TaskForce/Art/TFART35/Materials/Logan_Trousers.mat",
       "guid": "8b427a57c2f674b4fa5a464cab99c1a7",
@@ -5370,6 +5630,13 @@
       "object_name": "Alex_Art21_Vest",
       "verification": "unity_assetdatabase_and_meta"
     },
+    "990a90c7f3aa17f4b87879582be0c832:4300000": {
+      "path": "Game/Assets/TaskForce/Art/TFART69/Meshes/Civilian_Industry_Far.asset",
+      "guid": "990a90c7f3aa17f4b87879582be0c832",
+      "local_id": "4300000",
+      "object_name": "Civilian_Industry_Far",
+      "verification": "unity_assetdatabase_and_meta"
+    },
     "99b1c5e144d153641ac2c46a9ecd1e74:2100000": {
       "path": "Game/Assets/TaskForce/Art/TFART06/Real_Bark.mat",
       "guid": "99b1c5e144d153641ac2c46a9ecd1e74",
@@ -5482,6 +5749,20 @@
       "object_name": "Art26_CapBinding",
       "verification": "unity_assetdatabase_and_meta"
     },
+    "a32a44bb04505264a958b35c797f5ee8": {
+      "path": "Game/Assets/TaskForce/Art/TFART10/Art69DistrictComparison.cs",
+      "guid": "a32a44bb04505264a958b35c797f5ee8",
+      "local_id": null,
+      "object_name": null,
+      "verification": "meta_only"
+    },
+    "a35510055e829be49b03051862aa9ca4:2100000": {
+      "path": "Game/Assets/TaskForce/Art/TFART38/Materials/GravelLot.mat",
+      "guid": "a35510055e829be49b03051862aa9ca4",
+      "local_id": "2100000",
+      "object_name": "GravelLot",
+      "verification": "unity_assetdatabase_and_meta"
+    },
     "a49743f1df1410443b23c0f89c7c466a:4300000": {
       "path": "Game/Assets/TaskForce/Art/TFART63/Meshes/Shell_Standard.asset",
       "guid": "a49743f1df1410443b23c0f89c7c466a",
@@ -5543,6 +5824,13 @@
       "guid": "a7e055280579328418d6c7b3262ed619",
       "local_id": "4300000",
       "object_name": "Owen_Base_Far",
+      "verification": "unity_assetdatabase_and_meta"
+    },
+    "a88d6b76ce2f77e4185c031debab4cbb:4300000": {
+      "path": "Game/Assets/TaskForce/Art/TFART38/Meshes/Harbor31_ReusedSurface.asset",
+      "guid": "a88d6b76ce2f77e4185c031debab4cbb",
+      "local_id": "4300000",
+      "object_name": "Harbor31_ReusedSurface",
       "verification": "unity_assetdatabase_and_meta"
     },
     "a9f62afe00ef11945861d4cf94eb1e99": {
@@ -6224,6 +6512,13 @@
       "object_name": "Art23_Paving",
       "verification": "unity_assetdatabase_and_meta"
     },
+    "ebce15eec1e8a9c4299f99597ab6c132:4300000": {
+      "path": "Game/Assets/TaskForce/Art/TFART69/Meshes/Civilian_Industry_Near.asset",
+      "guid": "ebce15eec1e8a9c4299f99597ab6c132",
+      "local_id": "4300000",
+      "object_name": "Civilian_Industry_Near",
+      "verification": "unity_assetdatabase_and_meta"
+    },
     "ec764b3cf8f213648953af2016c67381:2100000": {
       "path": "Game/Assets/TaskForce/Art/TFART60/Materials/Art60_Raven_Trousers.mat",
       "guid": "ec764b3cf8f213648953af2016c67381",
@@ -6299,6 +6594,13 @@
       "guid": "f02238e2eb974614abb9d6ae5e32b3f4",
       "local_id": "3552407142833701280",
       "object_name": "MPFB_Ethan",
+      "verification": "unity_assetdatabase_and_meta"
+    },
+    "f26024214d3173e409ecd335a50437f2:2100000": {
+      "path": "Game/Assets/TaskForce/Art/TFART38/Materials/CanopyOchre.mat",
+      "guid": "f26024214d3173e409ecd335a50437f2",
+      "local_id": "2100000",
+      "object_name": "CanopyOchre",
       "verification": "unity_assetdatabase_and_meta"
     },
     "f348225776d35fd49ac97383532b2b04": {
@@ -6461,10 +6763,17 @@
       "local_id": "2100000",
       "object_name": "Logan_Hood",
       "verification": "unity_assetdatabase_and_meta"
+    },
+    "fecc30bd33324884a9cfd8990387292e": {
+      "path": "Game/Assets/TaskForce/Art/TFART69/TFART69_Preview.unity",
+      "guid": "fecc30bd33324884a9cfd8990387292e",
+      "local_id": null,
+      "object_name": null,
+      "verification": "meta_only"
     }
   },
   "license_audit": {
-    "audit_revision": "ART66 with ART67/ART68 source supplements",
+    "audit_revision": "ART66 with ART67/ART68/ART69 source supplements",
     "checked_on": "2026-12-29 (KST)",
     "scope": "Existing graphics catalog and local sources only; no asset source download, mutation, production import, contact or legal clearance. All candidates remain approval pending. No known noncommercial-only source established in this scoped inventory, but unknown dependencies or rights are not cleared.",
     "source_groups": {
@@ -6587,7 +6896,9 @@
           "Docs/Art/TFART67/README.md",
           "Game/Assets/TaskForce/Art/TFART67/Art67Wind.hlsl",
           "Docs/Art/TFART68/README.md",
-          "Docs/Art/TFART68/asset_bindings.json"
+          "Docs/Art/TFART68/asset_bindings.json",
+          "Docs/Art/TFART69/README.md",
+          "Docs/Art/TFART69/asset_bindings.json"
         ],
         "observed": "Candidate-specific proof is already referenced by every catalog entry. No new external acquisition, asset store package, or content creation in ART66.",
         "status": "needs_review"
@@ -7586,22 +7897,48 @@
         "source_groups": [
           "local_art",
           "polyhaven_maps",
-          "unity_builtin_preview"
+          "unity_builtin_preview",
+          "windows_raster_font"
         ],
         "review_gates": [
+          "font_packaging",
           "polyhaven_derivatives",
           "release_inventory",
-          "scene_dependency_scope"
+          "scene_dependency_scope",
+          "warehouse_raster_sign"
         ],
         "proof_refs": [
-          "Docs/Art/TFART38/README.md"
+          "Docs/Art/TFART38/README.md",
+          "Docs/Art/TFART69/README.md"
         ],
         "direct_texture_slots": {
-          "material_paths_count": 0,
-          "unique_resolved_asset_count": 0,
-          "resolved_stage_counts": {},
-          "retained_polyhaven_source_paths": [],
-          "local_polyhaven_stage_derivative_paths": [],
+          "material_paths_count": 35,
+          "unique_resolved_asset_count": 39,
+          "resolved_stage_counts": {
+            "TFART05": 2,
+            "TFART06": 10,
+            "TFART12": 1,
+            "TFART23": 12,
+            "TFART36": 2,
+            "TFART52": 4,
+            "TFART53": 3,
+            "TFART59": 4,
+            "TFART63": 1
+          },
+          "retained_polyhaven_source_paths": [
+            "Game/Assets/TaskForce/Art/TFART06/Textures/Bark_Albedo.jpg",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/Bark_Normal.jpg",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/Ground_Albedo.jpg",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/Ground_Normal.jpg",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/PaintedSteel_Albedo.jpg",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/PaintedSteel_Normal.jpg",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/Roof_Normal.jpg"
+          ],
+          "local_polyhaven_stage_derivative_paths": [
+            "Game/Assets/TaskForce/Art/TFART06/Textures/Ground_MetalSmooth.png",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/PaintedSteel_MetalSmooth.png",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/Roof_MetalSmooth.png"
+          ],
           "unresolved_texture_guids": [],
           "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
         }

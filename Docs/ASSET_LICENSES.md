@@ -257,3 +257,7 @@ ART65 기존 장식 잎의 자체 작성 vertex 변형 수식을 GPU용 HLSL로 
 
 ## ART68 — 민간 저층 외관 출처 (2026-12-29 KST)
 원본 자체 제작 저층 상가/아파트/박공 병렬 외관 geometry와 저디테일 메시를 추가했다. ART23/30/52/53/59/63에서 기존 검증된 원본/CC0 파생 재질 12개 재사용, 새로운 외부 에셋·texture·재질·폰트 파일·브랜드 없음. 실제 재질/메시 GUID/local ID 기록은 `Docs/Art/TFART68/asset_bindings.json`. 비교 JPG Segoe UI는 고정 raster label만 사용. 기존 ART66 출처 검토 및 배포 승인 pending 유지.
+
+
+## ART69 — 독립 도심/산업/항만 모형 출처 (2026-12-29 KST)
+기존 ART38 지형과 원본 region anchor 및 전체 원본 mesh/material 참조를 그대로 사용. ART68 상가/아파트/박공, ART63 민간 창고 외관, 기존 ART31 항만 표면 및 색별 cargo/pier 단순화, ART59 포장 공유 재질의 로컬 시각 파생. 새 material/texture 파일, 외부 모델, 신규 글꼴 파일 및 출처 없음. ART63 고정 래스터 간판 및 ART69 비교 JPG의 Segoe UI 픽셀 출력에는 기존 ART66 폰트 범위 적용. 승인/최종 배포 검토 상태 유지. 실제 맵·게임플레이 변경 없음.

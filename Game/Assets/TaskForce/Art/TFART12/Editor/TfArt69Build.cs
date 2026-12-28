@@ -1,0 +1,64 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.IO;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using TaskForce.Art.LightingPreview;
+namespace TaskForce.Art.SurfacePolish
+{
+    public static class TfArt69Build
+    {
+        const string Root="Assets/TaskForce/Art/TFART69";
+        const string Base="Assets/TaskForce/Art/TFART38/TFART38_Preview.unity";
+        [Serializable] sealed class Budget{public int renderers,triangles,slots,materials;}
+        [Serializable] sealed class Swap{public string region,sample;public int oldNearTriangles,oldFarTriangles,newNearTriangles,newFarTriangles;public Vector3 proxyCenter,proxySize;}
+        [Serializable] sealed class Metrics{public Budget baselineOverview,revisedOverview,baselineCity,revisedCity,baselineIndustry,revisedIndustry,baselineHarbor,revisedHarbor;public Swap[] swaps;public bool sourceGeographyMeshSame,sourceGeographyTransformSame,allRegionCentersSame,otherRegionMeshesSame;public int newMaterials,newTextures,activeComparisonRenderers;public string sourceScene;}
+        sealed class Piece{public Mesh mesh;public Material[] mats;}
+        sealed class Set{public Piece[] near,far;}
+        sealed class Geo
+        {
+            readonly List<Vector3> v=new(),n=new();readonly List<Vector2> uv=new();readonly Dictionary<Material,List<int>> inds=new();public Material[] Mats=>inds.Keys.ToArray();public int Tris=>v.Count/3;
+            public void Tri(Material m,Vector3 a,Vector3 b,Vector3 c,Vector3 na,Vector3 nb,Vector3 nc,Vector2 u,Vector2 w,Vector2 z){int k=v.Count;v.Add(a);v.Add(b);v.Add(c);n.Add(na);n.Add(nb);n.Add(nc);uv.Add(u);uv.Add(w);uv.Add(z);if(!inds.TryGetValue(m,out var t))inds[m]=t=new();t.AddRange(new[]{k,k+1,k+2});}
+            public void Box(Material m,Bounds b){var a=b.min;var z=b.max;Vector3 P(bool x,bool y,bool q)=>new Vector3(x?z.x:a.x,y?z.y:a.y,q?z.z:a.z);void Face(Vector3 p,Vector3 q,Vector3 r,Vector3 t,Vector3 n){Tri(m,p,q,r,n,n,n,Vector2.zero,Vector2.right,Vector2.one);Tri(m,p,r,t,n,n,n,Vector2.zero,Vector2.one,Vector2.up);}Face(P(false,false,false),P(false,true,false),P(true,true,false),P(true,false,false),Vector3.back);Face(P(false,false,true),P(true,false,true),P(true,true,true),P(false,true,true),Vector3.forward);Face(P(false,false,false),P(false,false,true),P(false,true,true),P(false,true,false),Vector3.left);Face(P(true,false,false),P(true,true,false),P(true,true,true),P(true,false,true),Vector3.right);Face(P(false,true,false),P(false,true,true),P(true,true,true),P(true,true,false),Vector3.up);Face(P(false,false,false),P(true,false,false),P(true,false,true),P(false,false,true),Vector3.down);}
+            public Mesh Mesh(string name){var m=new Mesh{name=name,indexFormat=IndexFormat.UInt32};m.SetVertices(v);m.SetNormals(n);m.SetUVs(0,uv);m.subMeshCount=inds.Count;int s=0;foreach(var t in inds.Values)m.SetTriangles(t,s++);m.RecalculateTangents();m.RecalculateBounds();return m;}
+        }
+        sealed class Sample{public string name;public Bounds target;public Set art;public Vector2 center;public float extent;public int nearRemoved,farRemoved;}
+        static void Walk(Piece p,Action<Material,Vector3[],Vector3[],Vector2[]> visit){var v=p.mesh.vertices;var n=p.mesh.normals;var uv=p.mesh.uv;for(int s=0;s<p.mesh.subMeshCount;s++){var t=p.mesh.GetTriangles(s);for(int j=0;j<t.Length;j+=3){int a=t[j],b=t[j+1],c=t[j+2];visit(p.mats[s],new[]{v[a],v[b],v[c]},new[]{n[a],n[b],n[c]},new[]{uv[a],uv[b],uv[c]});}}}
+        static Mesh Save(Geo g,string name){var m=g.Mesh(name);string path=Root+"/Meshes/"+name+".asset";var old=AssetDatabase.LoadAssetAtPath<Mesh>(path);if(old==null){AssetDatabase.CreateAsset(m,path);return m;}EditorUtility.CopySerialized(m,old);UnityEngine.Object.DestroyImmediate(m);return old;}
+        static Material M(string name)=>AssetDatabase.FindAssets(name+" t:Material",new[]{"Assets/TaskForce/Art"}).Select(AssetDatabase.GUIDToAssetPath).Where(p=>Path.GetFileNameWithoutExtension(p)==name).Select(AssetDatabase.LoadAssetAtPath<Material>).FirstOrDefault()??throw new Exception("Missing "+name);
+        static readonly HashSet<string> ProxyMaterials=new(){"WarmPlaster","Look36_Art30_ClinicPlaster","SlateRoof","Look36_Art12_Roof","Look36_Art23_FacadeDark","Real_Window"};
+        static bool Belongs(Sample s,Material m,Vector3[] v){if(!ProxyMaterials.Contains(m.name))return false;var c=(v[0]+v[1]+v[2])/3;return c.y>.11f&&Mathf.Abs(c.x-s.center.x)<s.extent&&Mathf.Abs(c.z-s.center.y)<s.extent;}
+        static Bounds GetBounds(Piece[] set){var b=set[0].mesh.bounds;foreach(var p in set.Skip(1))b.Encapsulate(p.mesh.bounds);return b;}
+        static void Fit(Geo g,Piece[] set,Bounds target,bool preserveWarehouseProportion){var source=GetBounds(set);var q=new Vector3(target.size.x/source.size.x,target.size.y/source.size.y,target.size.z/source.size.z);if(preserveWarehouseProportion){float xz=Mathf.Min(q.x,q.z);q.x=q.z=xz;q.y=Mathf.Min(q.y,xz*1.35f);}var inverse=new Vector3(1/q.x,1/q.y,1/q.z);Vector3 V(Vector3 p)=>new Vector3(target.center.x+(p.x-source.center.x)*q.x,target.min.y+(p.y-source.min.y)*q.y,target.center.z+(p.z-source.center.z)*q.z);Vector3 N(Vector3 p)=>Vector3.Scale(p,inverse).normalized;foreach(var p in set)Walk(p,(m,v,n,u)=>g.Tri(m,V(v[0]),V(v[1]),V(v[2]),N(n[0]),N(n[1]),N(n[2]),u[0],u[1],u[2]));}
+        static void SelectBounds(Piece p,Sample s){bool init=false;int count=0;Bounds b=default;Walk(p,(m,v,n,u)=>{if(!Belongs(s,m,v))return;foreach(var x in v){if(!init){b=new Bounds(x,Vector3.zero);init=true;}else b.Encapsulate(x);}count++;});if(!init||count<12||b.size.x<3||b.size.z<3||b.size.y<2)throw new Exception("No valid original proxy "+s.name);s.target=b;s.nearRemoved=count;}
+        static Art69DistrictComparison.Patch Replace(Art38DistrictPreview.Part part,Sample[] samples,string name,Dictionary<Material,Material> materials,List<Swap> report)
+        {
+            var n=new Piece{mesh=part.near,mats=part.nearMats};var f=new Piece{mesh=part.far,mats=part.farMats};foreach(var s in samples)SelectBounds(n,s);
+            Geo Make(Piece src,bool low){var g=new Geo();Walk(src,(m,v,ns,uv)=>{var sample=samples.FirstOrDefault(s=>Belongs(s,m,v));if(sample!=null){if(low)sample.farRemoved++;return;}if(materials.TryGetValue(m,out var alt))m=alt;g.Tri(m,v[0],v[1],v[2],ns[0],ns[1],ns[2],uv[0],uv[1],uv[2]);});foreach(var s in samples)Fit(g,low?s.art.far:s.art.near,s.target,s.name.StartsWith("Warehouse_"));return g;}
+            var a=Make(n,false);var b=Make(f,true);foreach(var s in samples){if(s.farRemoved<12)throw new Exception("Missing far proxy "+s.name);report.Add(new Swap{region=name,sample=s.name,oldNearTriangles=s.nearRemoved,oldFarTriangles=s.farRemoved,newNearTriangles=s.art.near.Sum(x=>x.mesh.triangles.Length/3),newFarTriangles=s.art.far.Sum(x=>x.mesh.triangles.Length/3),proxyCenter=s.target.center,proxySize=s.target.size});}
+            return new Art69DistrictComparison.Patch{filter=part.filter,near=Save(a,name+"_Near"),far=Save(b,name+"_Far"),nearMats=a.Mats,farMats=b.Mats};
+        }
+        public static void Build()
+        {
+            EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART68/TFART68_Preview.unity");var street=UnityEngine.Object.FindFirstObjectByType<Art68UrbanPreview>();var streetSets=street.Parts.Where(p=>p.filter.name!="Lot").ToDictionary(p=>p.filter.name,p=>new Set{near=new[]{new Piece{mesh=p.standard,mats=p.standardMats}},far=new[]{new Piece{mesh=p.reduced,mats=p.reducedMats}}});
+            EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART63/TFART63_Preview.unity");var warehouse=UnityEngine.Object.FindFirstObjectByType<Art63WarehousePreview>();var wh=warehouse.Parts.Where(p=>new[]{"Shell","Roof","Frontage"}.Contains(p.filter.name)).ToArray();var warehouseSet=new Set{near=wh.Select(p=>new Piece{mesh=p.near,mats=p.nearMats}).ToArray(),far=wh.Select(p=>new Piece{mesh=p.far,mats=p.farMats}).ToArray()};
+            var original=EditorSceneManager.OpenScene(Base);var ctrl=UnityEngine.Object.FindFirstObjectByType<Art38DistrictPreview>();var positions=ctrl.Districts.Select(d=>d.position).ToArray();var geo=GameObject.Find("Landscape_River_Ring_5Crossings").GetComponent<MeshFilter>();var geoMesh=geo.sharedMesh;var geoMatrix=geo.transform.localToWorldMatrix;
+            EditorSceneManager.SaveScene(original,Root+"/TFART69_Preview.unity",true);var scene=EditorSceneManager.OpenScene(Root+"/TFART69_Preview.unity");ctrl=UnityEngine.Object.FindFirstObjectByType<Art38DistrictPreview>();Camera c=UnityEngine.Object.FindFirstObjectByType<Camera>();geo=GameObject.Find("Landscape_River_Ring_5Crossings").GetComponent<MeshFilter>();
+            var patches=new List<Art69DistrictComparison.Patch>();var swaps=new List<Swap>();var map=new Dictionary<Material,Material>{{M("Look36_Art23_Paving"),M("Art59_Paving")}};
+            Art38DistrictPreview.Part Part(string name)=>ctrl.Parts.Single(x=>x.filter.name==name);
+            Sample S(string name,float x,float z,Set art)=>new Sample{name=name,center=new Vector2(x,z),extent=6.15f,art=art};
+            patches.Add(Replace(Part("District_city-hospital_Near"),new[]{S("Terrace_Apartments",-18,7,streetSets["Terrace_Apartments"]),S("Gabled_Corner_Row",17,-16,streetSets["Gabled_Corner_Row"]),S("Stepped_Shops",-19,-16,streetSets["Stepped_Shops"])},"Civilian_City",map,swaps));
+            patches.Add(Replace(Part("District_industry-logistics_Near"),new[]{S("Warehouse_A",-13,-12,warehouseSet),S("Warehouse_B",13,12,warehouseSet)},"Civilian_Industry",map,swaps));
+            var harbor=Part("Harbor31_ReusedSurface");var reducedHarbor=new Geo();var boxes=new Dictionary<Material,Bounds>();var boxNames=new HashSet<string>{"Look36_Art31_PortRust","Look36_Art31_PortBlue","Look36_Art31_PortOlive","Env_Wood"};Walk(new Piece{mesh=harbor.near,mats=harbor.nearMats},(m,v,n,u)=>{if(boxNames.Contains(m.name)){if(!boxes.TryGetValue(m,out var b))b=new Bounds(v[0],Vector3.zero);foreach(var q in v)b.Encapsulate(q);boxes[m]=b;return;}if(m.name=="Real_Frame"||m.name=="Real_Window")return;reducedHarbor.Tri(m,v[0],v[1],v[2],n[0],n[1],n[2],u[0],u[1],u[2]);});foreach(var b in boxes)reducedHarbor.Box(b.Key,b.Value);if(boxes.Count!=4||reducedHarbor.Tris>=harbor.near.triangles.Length/3*.4f)throw new Exception("Harbor simplification incomplete");var harborFar=Save(reducedHarbor,"Civilian_Harbor_Reduced");patches.Add(new Art69DistrictComparison.Patch{filter=harbor.filter,near=harbor.near,far=harborFar,nearMats=harbor.nearMats,farMats=reducedHarbor.Mats});swaps.Add(new Swap{region="Civilian_Harbor",sample="Overview from existing ART31 surface, material-bounded cargo/pier shapes, unchanged near",oldNearTriangles=harbor.near.triangles.Length/3,oldFarTriangles=harbor.far.triangles.Length/3,newNearTriangles=harbor.near.triangles.Length/3,newFarTriangles=harborFar.triangles.Length/3});
+            var view=ctrl.gameObject.AddComponent<Art69DistrictComparison>();view.Configure(ctrl,c,patches.ToArray());
+            Budget Count(bool revised,int region){view.Apply(revised,region);var rr=UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None);return new Budget{renderers=rr.Length,triangles=rr.Sum(r=>r.GetComponent<MeshFilter>().sharedMesh.triangles.Length/3),slots=rr.Sum(r=>r.sharedMaterials.Length),materials=rr.SelectMany(r=>r.sharedMaterials).Distinct().Count()};}
+            var metrics=new Metrics{sourceScene=Base,baselineOverview=Count(false,-1),revisedOverview=Count(true,-1),baselineCity=Count(false,5),revisedCity=Count(true,5),baselineIndustry=Count(false,6),revisedIndustry=Count(true,6),baselineHarbor=Count(false,3),revisedHarbor=Count(true,3),swaps=swaps.ToArray(),sourceGeographyMeshSame=geo.sharedMesh==geoMesh,sourceGeographyTransformSame=geo.transform.localToWorldMatrix==geoMatrix,allRegionCentersSame=positions.SequenceEqual(ctrl.Districts.Select(d=>d.position)),newMaterials=0,newTextures=0,activeComparisonRenderers=17};
+            view.Apply(true,-1);metrics.otherRegionMeshesSame=ctrl.Parts.Where(p=>!patches.Any(q=>q.filter==p.filter)).All(p=>p.filter.sharedMesh==p.far&&p.filter.GetComponent<MeshRenderer>().sharedMaterials.SequenceEqual(p.farMats));
+            if(!metrics.allRegionCentersSame||!metrics.sourceGeographyMeshSame||!metrics.sourceGeographyTransformSame||!metrics.otherRegionMeshesSame||metrics.revisedOverview.renderers!=17||metrics.baselineOverview.renderers!=17||metrics.revisedOverview.triangles>metrics.baselineOverview.triangles*1.55f)throw new Exception("ART69 validation/budget failed "+JsonUtility.ToJson(metrics));
+            File.WriteAllText("../Docs/Art/TFART69/geometry_metrics.json",JsonUtility.ToJson(metrics,true));EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();Debug.Log("ART69_BUILD_PASS "+JsonUtility.ToJson(metrics));
+        }
+    }
+}

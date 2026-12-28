@@ -181,6 +181,22 @@ assert len(urban_rows)==4 and urban_metrics['newMaterials']==0 and urban_metrics
 assert urban_metrics['standard']=={'renderers':4,'triangles':2744,'submeshes':28,'sharedMaterials':12} and urban_metrics['reduced']=={'renderers':4,'triangles':1232,'submeshes':28,'sharedMaterials':12}
 add('visual.environment.civilian_lowrise_street','민간 저층 상가·아파트 외관','environment_module',{'type':'scene_module_scope','fixture':scene(68),'scope_selector':'Art68UrbanPreview: three street exterior modules and lot','script':ref(art(10,'Art68UrbanPreview.cs')),'mesh_material_bindings':bindings(urban_rows)},'environment_cc0',{'renderers':4,'nearTriangles':2744,'farTriangles':1232,'nearSubmeshes':28,'farSubmeshes':28,'nearMaterials':12,'farMaterials':12,'new_materials':0,'new_textures':0,'reduced_default':True},docs(68,'README.md','RTS_Comparison.jpg','Close_Comparison.jpg','geometry_metrics.json','asset_bindings.json','capture_metrics.json'),tests(68),'실제 독립 시각 스터디 세 가지 민간 외관. 승인 지도 배치 아님; 공유 재질 재사용, 저디테일 기본. 자동 LOD/전체 게임 성능/실제 내장 기능은 미검증.',['visual.environment.urban_clinic_harbor_combined','visual.environment.road_paving'])
 
+# ART69 visual alternative keeps the original district overview visual ID and baseline evidence.
+region_run=ET.parse(ROOT/'TestResults/TFART69.xml').getroot()
+assert region_run.attrib['failed']=='0' and region_run.attrib['passed']=='68' and region_run.attrib['skipped']=='1'
+region_tests=[{'name':t.attrib['fullname'],'result':'passed'} for t in region_run.iter('test-case') if '.Art69PlayMode.' in t.attrib['fullname'] and t.attrib['result']=='Passed']
+assert len(region_tests)==1
+all_tests['Art69PlayMode']=region_tests
+region_metrics=json.loads((ROOT/docs(69,'geometry_metrics.json')[0]).read_text(encoding='utf-8-sig'))
+region_rows=json.loads((ROOT/docs(69,'asset_bindings.json')[0]).read_text(encoding='utf-8-sig'))['rows']
+assert len(region_rows)==3 and all(region_metrics[k] for k in ('sourceGeographyMeshSame','sourceGeographyTransformSame','allRegionCentersSame','otherRegionMeshesSame'))
+assert region_metrics['baselineOverview']['triangles']==15558 and region_metrics['revisedOverview']['triangles']==18598 and region_metrics['revisedOverview']['renderers']==17
+region_entry=next(e for e in entries if e['id']=='visual.environment.district_overview')
+region_entry['source']['civilian_region_visual_alternative']={'type':'reversible_isolated_scene_comparison','fixture':scene(69),'script':ref(art(10,'Art69DistrictComparison.cs')),'patch_bindings':bindings(region_rows),'original_geography_and_region_anchors_preserved':True,'production_layout_approved':False}
+region_entry['regional_visual_budget']={k:region_metrics[k] for k in ('baselineOverview','revisedOverview','baselineCity','revisedCity','baselineIndustry','revisedIndustry','baselineHarbor','revisedHarbor','newMaterials','newTextures')}
+region_entry['evidence']+=docs(69,'README.md','Overview_Summary.jpg','Overview_Comparison.jpg','City_Comparison.jpg','Industry_Comparison.jpg','Harbor_Comparison.jpg','geometry_metrics.json','asset_bindings.json','capture_metrics.json')
+region_entry['test_refs']+=tests(69)
+
 legacy=[ref(art(n,'VisualCatalog.asset')) for n in (2,3,4)]
 used_tests=sorted({t for e in entries for t in e['test_refs']})
 report={'schema_version':1,'catalog_kind':'read_only_visual_integration_candidates','namespace':'visual.* catalog-only; not production IDs','source_revision':BASE,'source_branch':'feature/graphics','unity':raw['unity'],
@@ -188,8 +204,8 @@ report={'schema_version':1,'catalog_kind':'read_only_visual_integration_candidat
  'legacy_visual_registry':{'references':legacy,'relationship':'Existing TFART02/03/04 ArtVisualCatalog slot lookup remains unchanged. This inventory references it only; no legacy entries copied or repurposed.'},
  'verification':{'unity_inspection':'TaskForce.Art.SlicePreview.Art64CatalogInspection.Inspect','inspection_report_local':'TestResults/TFART64Inspection.json','inspection_sha256':hashlib.sha256(INSPECTION.read_bytes()).hexdigest(),'inspected_active_actors':15,'inspected_mesh_scopes':3,'regression_report_local':'TestResults/TFART63.xml','regression_counts':{'passed':64,'failed':0,'skipped':1},'regression_proof':docs(63,'README.md'),'test_index':{k:all_tests[k] for k in used_tests},'inspection_source':'Game/Assets/TaskForce/Art/TFART50/Editor/Art64CatalogInspection.cs','generic_visual_reel':docs(61,'TaskForce_ART61_Visual_Demo.mp4','ART50_vs_ART61_Same_Angle.jpg')},
  'license_profiles':license_profiles,'entries':entries,'asset_refs':dict(sorted(asset_refs.items()))}
-report['verification']['supplemental_regression']=[{'report_local':'TestResults/TFART65.xml','counts':{'passed':65,'failed':0,'skipped':1},'test_refs':['Art65PlayMode'],'proof':docs(65,'README.md','motion_metrics.json')},{'report_local':'TestResults/TFART67.xml','counts':{'passed':66,'failed':0,'skipped':1},'test_refs':['Art67PlayMode'],'proof':docs(67,'README.md','metrics.json','pixel_metrics.json')},{'report_local':'TestResults/TFART68.xml','counts':{'passed':67,'failed':0,'skipped':1},'test_refs':['Art68PlayMode'],'proof':docs(68,'README.md','geometry_metrics.json','asset_bindings.json')}]
-report['verification']['supplemental_bindings']=[{'candidate_id':'visual.environment.civilian_lowrise_street','binding_report':docs(68,'asset_bindings.json')[0],'geometry_report':docs(68,'geometry_metrics.json')[0]}]
+report['verification']['supplemental_regression']=[{'report_local':'TestResults/TFART65.xml','counts':{'passed':65,'failed':0,'skipped':1},'test_refs':['Art65PlayMode'],'proof':docs(65,'README.md','motion_metrics.json')},{'report_local':'TestResults/TFART67.xml','counts':{'passed':66,'failed':0,'skipped':1},'test_refs':['Art67PlayMode'],'proof':docs(67,'README.md','metrics.json','pixel_metrics.json')},{'report_local':'TestResults/TFART68.xml','counts':{'passed':67,'failed':0,'skipped':1},'test_refs':['Art68PlayMode'],'proof':docs(68,'README.md','geometry_metrics.json','asset_bindings.json')},{'report_local':'TestResults/TFART69.xml','counts':{'passed':68,'failed':0,'skipped':1},'test_refs':['Art69PlayMode'],'proof':docs(69,'README.md','geometry_metrics.json','asset_bindings.json')}]
+report['verification']['supplemental_bindings']=[{'candidate_id':'visual.environment.civilian_lowrise_street','binding_report':docs(68,'asset_bindings.json')[0],'geometry_report':docs(68,'geometry_metrics.json')[0]},{'candidate_id':'visual.environment.district_overview','variant_source':'civilian_region_visual_alternative','binding_report':docs(69,'asset_bindings.json')[0],'geometry_report':docs(69,'geometry_metrics.json')[0]}]
 import sys
 sys.dont_write_bytecode=True
 from license_audit import attach
