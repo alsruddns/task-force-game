@@ -1,0 +1,1 @@
+{"name":"TaskForce.Art.LightingPreview","references":["Unity.RenderPipelines.Universal.Runtime","Unity.RenderPipelines.Core.Runtime","TaskForce.Art.DistancePreview","TaskForce.Art.EnvironmentPreview"],"autoReferenced":true}

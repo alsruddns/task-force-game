@@ -1,0 +1,1 @@
+TFART10_BUILD_PASS standard=115/2/2048 low=115/2/1024 lamps=6

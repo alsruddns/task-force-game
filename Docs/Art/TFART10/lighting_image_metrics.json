@@ -1,0 +1,67 @@
+{
+  "ART09_Day": {
+    "resolution": [
+      1920,
+      1080
+    ],
+    "luma_mean": 0.4274,
+    "luma_std": 0.0595,
+    "luma_p05": 0.2844,
+    "luma_p95": 0.4762,
+    "chroma_mean": 0.0377,
+    "pixels_luma_below_0p05_percent": 0.0,
+    "pixels_luma_above_0p95_percent": 0.0
+  },
+  "ART09_Dusk": {
+    "resolution": [
+      1920,
+      1080
+    ],
+    "luma_mean": 0.2252,
+    "luma_std": 0.031,
+    "luma_p05": 0.153,
+    "luma_p95": 0.2498,
+    "chroma_mean": 0.0588,
+    "pixels_luma_below_0p05_percent": 0.0,
+    "pixels_luma_above_0p95_percent": 0.0
+  },
+  "ART10_Day": {
+    "resolution": [
+      1920,
+      1080
+    ],
+    "luma_mean": 0.3757,
+    "luma_std": 0.1158,
+    "luma_p05": 0.1258,
+    "luma_p95": 0.4638,
+    "chroma_mean": 0.051,
+    "pixels_luma_below_0p05_percent": 0.7108,
+    "pixels_luma_above_0p95_percent": 0.0033
+  },
+  "ART10_Dusk": {
+    "resolution": [
+      1920,
+      1080
+    ],
+    "luma_mean": 0.2209,
+    "luma_std": 0.0538,
+    "luma_p05": 0.1048,
+    "luma_p95": 0.2759,
+    "chroma_mean": 0.0503,
+    "pixels_luma_below_0p05_percent": 1.2354,
+    "pixels_luma_above_0p95_percent": 0.0
+  },
+  "ART10_LowSpec_Day": {
+    "resolution": [
+      1920,
+      1080
+    ],
+    "luma_mean": 0.3785,
+    "luma_std": 0.1156,
+    "luma_p05": 0.1258,
+    "luma_p95": 0.4641,
+    "chroma_mean": 0.0517,
+    "pixels_luma_below_0p05_percent": 0.7107,
+    "pixels_luma_above_0p95_percent": 0.0033
+  }
+}

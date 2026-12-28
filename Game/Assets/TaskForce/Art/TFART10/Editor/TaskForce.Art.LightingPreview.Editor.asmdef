@@ -1,0 +1,1 @@
+{"name":"TaskForce.Art.LightingPreview.Editor","references":["TaskForce.Art.LightingPreview","Unity.RenderPipelines.Universal.Runtime","Unity.RenderPipelines.Core.Runtime","TaskForce.Art.DistancePreview","TaskForce.Art.EnvironmentPreview"],"includePlatforms":["Editor"]}
