@@ -1,0 +1,2 @@
+Claire26: travel=8.6671m maxBoneDelta=14.5984 maxRootStep=0.04154
+Ethan26: travel=8.6671m maxBoneDelta=14.0829 maxRootStep=0.04154

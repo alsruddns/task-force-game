@@ -1,0 +1,36 @@
+[
+  {
+    "character": "Ethan",
+    "bones": 53,
+    "beforeAllTriangles": 24810,
+    "afterAllTriangles": 26354,
+    "hoodTri": 3072,
+    "oldHoodTri": 3792,
+    "bootDetailsTri": 1584,
+    "helmetTriangles": 2568,
+    "oldHelmetTriangles": 1888,
+    "eyeOpeningFaces": 68,
+    "actions": [
+      "MPFB_Idle",
+      "MPFB_NaturalJog",
+      "MPFB_NaturalWalk"
+    ]
+  },
+  {
+    "character": "Claire",
+    "bones": 53,
+    "beforeAllTriangles": 26119,
+    "afterAllTriangles": 27671,
+    "hoodTri": 3072,
+    "oldHoodTri": 3792,
+    "bootDetailsTri": 1584,
+    "helmetTriangles": 2576,
+    "oldHelmetTriangles": 1888,
+    "eyeOpeningFaces": 68,
+    "actions": [
+      "MPFB_Idle",
+      "MPFB_NaturalJog",
+      "MPFB_NaturalWalk"
+    ]
+  }
+]

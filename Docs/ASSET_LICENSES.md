@@ -135,3 +135,6 @@ Original local scenic low-poly vehicle exterior silhouettes and decorative wheel
 
 ## TF-ART-25 original Claire medical identity wardrobe (2026-12-28)
 Original local independent cloth meshes, fitted decorative pouches, teal/ivory class colour, original geometric diamond insignia (not a protected medical emblem), and 28 original procedural cloth/trim colour and normal textures. Preserved ART19 approved native Claire MPFB2 CC0 body, exact 53-bone rig and existing CMU ordinary-motion retarget (previously licensed and attributed), and ART20/22 Ethan untouched. Original GNM Apache-2.0 and CC0 environment provenance unchanged. No external assets, raw upstream weights, paid service, actual equipment functionality or external publishing.
+
+## TF-ART-26 original head/boot visual cosmetics (2026-12-28)
+Original local decorative cloth hood, rounded opaque eye inserts, cap textile panel/rim geometry and boot decorative lace/sole/seam overlays with original procedural colour/normal maps. Existing approved MPFB2 CC0 base face/body, ART25/22 garments, 53-bone native rig, CMU ordinary-motion retarget and attribution unchanged. No functional protective or weapon design, no external assets, no new paid service, no external publishing.

@@ -1,0 +1,22 @@
+[
+  {
+    "character": "Ethan",
+    "bones": 53,
+    "fixedMeshCount": 46,
+    "fixedVertexCount": 10076,
+    "fixedMeshMaxCoordinateDelta": 0.0,
+    "restBoneMaxDelta": 0.0,
+    "poseSamples": 15,
+    "poseMaxDelta": 0.0
+  },
+  {
+    "character": "Claire",
+    "bones": 53,
+    "fixedMeshCount": 65,
+    "fixedVertexCount": 10888,
+    "fixedMeshMaxCoordinateDelta": 0.0,
+    "restBoneMaxDelta": 0.0,
+    "poseSamples": 15,
+    "poseMaxDelta": 0.0
+  }
+]
