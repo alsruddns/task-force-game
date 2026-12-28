@@ -1,0 +1,26 @@
+{
+  "Far_48": {
+    "crop_size": 64,
+    "pixels_delta_gt_8": 73,
+    "max_channel_delta": 66,
+    "mean_abs_channel_delta": 0.506591796875
+  },
+  "Ultra_48": {
+    "crop_size": 64,
+    "pixels_delta_gt_8": 36,
+    "max_channel_delta": 70,
+    "mean_abs_channel_delta": 0.3037923177083333
+  },
+  "Far_6": {
+    "crop_size": 256,
+    "pixels_delta_gt_8": 4343,
+    "max_channel_delta": 97,
+    "mean_abs_channel_delta": 1.7627360026041667
+  },
+  "Ultra_6": {
+    "crop_size": 256,
+    "pixels_delta_gt_8": 2800,
+    "max_channel_delta": 136,
+    "mean_abs_channel_delta": 1.2952626546223958
+  }
+}

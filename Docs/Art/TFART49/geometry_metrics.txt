@@ -1,0 +1,1 @@
+Original 11096/5816 tris, 17 bones, optional ultra 2 tris / 4 vertices, 16 shared quads, one 512x512 RGBA atlas, no live FPS test.

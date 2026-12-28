@@ -216,3 +216,7 @@ Existing original ART31/36 color/normal water maps and prior ART38 geographic/ar
 ### TF-ART-48 — Original Hollow Runner ultra-distance silhouette
 
 Eight actual original ART16 Hollow Runner renders at one existing noncombat ambient pose, compiled into a padded original RGBA atlas and shared cutout meshes. Existing original model/material/animation provenance unchanged. No external texture, generated copyrighted model, motion source, service or additional license. No real-world biological model or functionality.
+
+### TF-ART-49 — Original Hound two-pose ultra-distance silhouette
+
+Original ART27 Hound and existing ART29 noncombat ContactWalk poses rendered at eight directions in Unity. Original alpha recovery/atlas/quad presentation code; all source provenance unchanged. No external model, textures, motion, music, additional license, real-world biological model or actual functionality.
