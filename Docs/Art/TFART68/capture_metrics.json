@@ -1,0 +1,42 @@
+{
+    "gpu": "Radeon RX 570 Series",
+    "device": "Direct3D11",
+    "unity": "6000.3.31f1",
+    "scope": "Each offscreen capture includes two render submissions, readback, PNG encode/write. Not live FPS or isolated GPU timing. Identical standard pipeline for both geometry variants.",
+    "width": 1920,
+    "height": 1080,
+    "shots": [
+        {
+            "name": "RTS_Day_Standard",
+            "wallMs": 726.663
+        },
+        {
+            "name": "Close_Day_Standard",
+            "wallMs": 125.92360000000001
+        },
+        {
+            "name": "RTS_Night_Standard",
+            "wallMs": 97.3802
+        },
+        {
+            "name": "Close_Night_Standard",
+            "wallMs": 113.34960000000001
+        },
+        {
+            "name": "RTS_Day_Reduced",
+            "wallMs": 100.7363
+        },
+        {
+            "name": "Close_Day_Reduced",
+            "wallMs": 120.4826
+        },
+        {
+            "name": "RTS_Night_Reduced",
+            "wallMs": 115.7052
+        },
+        {
+            "name": "Close_Night_Reduced",
+            "wallMs": 106.5407
+        }
+    ]
+}

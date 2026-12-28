@@ -1,0 +1,86 @@
+{
+    "standard": {
+        "renderers": 4,
+        "triangles": 2744,
+        "submeshes": 28,
+        "sharedMaterials": 12
+    },
+    "reduced": {
+        "renderers": 4,
+        "triangles": 1232,
+        "submeshes": 28,
+        "sharedMaterials": 12
+    },
+    "modules": [
+        {
+            "name": "Lot",
+            "standardTriangles": 96,
+            "reducedTriangles": 96,
+            "standardSlots": 4,
+            "reducedSlots": 4,
+            "standardBounds": {
+                "x": 42.0,
+                "y": 0.5,
+                "z": 22.0
+            },
+            "reducedBounds": {
+                "x": 42.0,
+                "y": 0.5,
+                "z": 22.0
+            }
+        },
+        {
+            "name": "Stepped_Shops",
+            "standardTriangles": 602,
+            "reducedTriangles": 322,
+            "standardSlots": 8,
+            "reducedSlots": 8,
+            "standardBounds": {
+                "x": 10.579999923706055,
+                "y": 6.5,
+                "z": 7.947500228881836
+            },
+            "reducedBounds": {
+                "x": 10.519998550415039,
+                "y": 6.335000038146973,
+                "z": 7.9375
+            }
+        },
+        {
+            "name": "Terrace_Apartments",
+            "standardTriangles": 1502,
+            "reducedTriangles": 550,
+            "standardSlots": 8,
+            "reducedSlots": 8,
+            "standardBounds": {
+                "x": 11.550000190734864,
+                "y": 9.300000190734864,
+                "z": 9.03499984741211
+            },
+            "reducedBounds": {
+                "x": 11.550000190734864,
+                "y": 9.300000190734864,
+                "z": 9.03499984741211
+            }
+        },
+        {
+            "name": "Gabled_Corner_Row",
+            "standardTriangles": 544,
+            "reducedTriangles": 264,
+            "standardSlots": 8,
+            "reducedSlots": 8,
+            "standardBounds": {
+                "x": 9.500001907348633,
+                "y": 6.055000305175781,
+                "z": 7.867500305175781
+            },
+            "reducedBounds": {
+                "x": 9.500001907348633,
+                "y": 6.055000305175781,
+                "z": 7.867500305175781
+            }
+        }
+    ],
+    "newMaterials": 0,
+    "newTextures": 0
+}

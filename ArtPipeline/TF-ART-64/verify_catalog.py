@@ -91,6 +91,18 @@ def main():
     require(sum(e['kind']=='human_appearance' for e in entries)==9,'Missing nine-character catalog')
     require(sum(e['kind']=='fantasy_creature_appearance' for e in entries)==6,'Missing creature candidate')
     for f in c['verification']['regression_proof']+c['verification']['generic_visual_reel']+[c['verification']['inspection_source']]:tracked_file(f)
+    # Separate captured Unity binding reports do not alter the original ART64 inspector baseline.
+    for sup in c['verification'].get('supplemental_bindings',[]):
+        ent=next(e for e in entries if e['id']==sup['candidate_id']);b=ent['budget'];raw=load(tracked_file(sup['binding_report']))['rows'];geo=load(tracked_file(sup['geometry_report']));registered=ent['source']['mesh_material_bindings']
+        require(len(raw)==len(registered)==b['renderers'],'Supplemental binding count mismatch')
+        for a,r in zip(raw,registered):
+            require(a['rendererName']==r['renderer_selector'],'Supplemental renderer mismatch')
+            def rid(x):return x['guid']+':'+x['localId']
+            require(rid(a['near'])==r['near_mesh'] and rid(a['far'])==r['far_mesh'],'Supplemental mesh reference mismatch')
+            require([rid(x) for x in a['standardMaterials']]==r['standard_material_slots'],'Supplemental near material mismatch')
+            require([rid(x) for x in a['reducedMaterials']]==(r['standard_material_slots'] if r['reduced_materials_same_as_standard'] else r['reduced_material_slots']),'Supplemental far material mismatch')
+        for lod,prefix in [('standard','near'),('reduced','far')]:
+            require(geo[lod]['triangles']==b[prefix+'Triangles'] and geo[lod]['submeshes']==b[prefix+'Submeshes'] and geo[lod]['sharedMaterials']==b[prefix+'Materials'] and geo[lod]['renderers']==b['renderers'],'Supplemental geometry budget mismatch')
     supplements=c['verification'].get('supplemental_regression',[])
     for sup in supplements:
         require(sup['counts']['failed']==0 and sup['test_refs'] and all(k in test_index for k in sup['test_refs']),'Invalid supplemental regression')

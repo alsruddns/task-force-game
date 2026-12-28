@@ -253,3 +253,7 @@ Original static model geometry, paint/opaque glazing and wood texture maps. Prio
 
 ## ART67 — 시각 shader 대안 출처 (2026-12-29 KST)
 ART65 기존 장식 잎의 자체 작성 vertex 변형 수식을 GPU용 HLSL로 직접 작성했다. 기존 Unity URP 17.3.0 패키지의 Lit lighting, alpha/shadow/depth include를 그대로 참조하며 package 원본/엔진 변경, 다운로드, 추가 라이브러리 또는 신규 외부 에셋 없음. 기존 CC0/원본 재질과 임시 shader variant 사용; 비교 이미지의 Segoe UI는 ART66에 기록한 고정 래스터 문구에 한함. Unity 엔진 라이선스 및 최종 배포 의존성/notice 검토는 기존 needs_review 유지.
+
+
+## ART68 — 민간 저층 외관 출처 (2026-12-29 KST)
+원본 자체 제작 저층 상가/아파트/박공 병렬 외관 geometry와 저디테일 메시를 추가했다. ART23/30/52/53/59/63에서 기존 검증된 원본/CC0 파생 재질 12개 재사용, 새로운 외부 에셋·texture·재질·폰트 파일·브랜드 없음. 실제 재질/메시 GUID/local ID 기록은 `Docs/Art/TFART68/asset_bindings.json`. 비교 JPG Segoe UI는 고정 raster label만 사용. 기존 ART66 출처 검토 및 배포 승인 pending 유지.

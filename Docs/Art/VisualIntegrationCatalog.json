@@ -209,6 +209,12 @@
           "name": "TaskForce.Art.LightingPreview.Tests.Art67PlayMode.SharedShaderVariantLeavesMeshAndRigidMaterialsUntouched",
           "result": "passed"
         }
+      ],
+      "Art68PlayMode": [
+        {
+          "name": "TaskForce.Art.SurfacePolish.Tests.Art68PlayMode.CivilianStreetModulesPreserveDistinctReducedSilhouettesAndSharedMaterials",
+          "result": "passed"
+        }
       ]
     },
     "inspection_source": "Game/Assets/TaskForce/Art/TFART50/Editor/Art64CatalogInspection.cs",
@@ -247,6 +253,29 @@
           "Docs/Art/TFART67/metrics.json",
           "Docs/Art/TFART67/pixel_metrics.json"
         ]
+      },
+      {
+        "report_local": "TestResults/TFART68.xml",
+        "counts": {
+          "passed": 67,
+          "failed": 0,
+          "skipped": 1
+        },
+        "test_refs": [
+          "Art68PlayMode"
+        ],
+        "proof": [
+          "Docs/Art/TFART68/README.md",
+          "Docs/Art/TFART68/geometry_metrics.json",
+          "Docs/Art/TFART68/asset_bindings.json"
+        ]
+      }
+    ],
+    "supplemental_bindings": [
+      {
+        "candidate_id": "visual.environment.civilian_lowrise_street",
+        "binding_report": "Docs/Art/TFART68/asset_bindings.json",
+        "geometry_report": "Docs/Art/TFART68/geometry_metrics.json"
       }
     ]
   },
@@ -3470,6 +3499,117 @@
         "city_visible_transient_material_variants": 5,
         "performance_scope": "CPU Tick only; GPU time N/A; no full FPS improvement claimed"
       }
+    },
+    {
+      "id": "visual.environment.civilian_lowrise_street",
+      "label_ko": "민간 저층 상가·아파트 외관",
+      "kind": "environment_module",
+      "source": {
+        "type": "scene_module_scope",
+        "fixture": "e40a420708a9f6e45b1788e5dcf98ee1",
+        "scope_selector": "Art68UrbanPreview: three street exterior modules and lot",
+        "script": "addba4ca3b8b6964796e27df5682c131",
+        "mesh_material_bindings": [
+          {
+            "renderer_selector": "Lot",
+            "near_mesh": "4acee4f2cbb25df47b490d8303044d0b:4300000",
+            "far_mesh": "97f80e789746b0841ba6e1e26b2b79be:4300000",
+            "standard_material_slots": [
+              "2a5888740a910db4a803faf5472f2c78:2100000",
+              "135c2e3c58d942b45be4dde519f6086a:2100000",
+              "d161c13f1bba94f41a2894aee000f19a:2100000",
+              "daf3540b89f136844a2fa6dcd4833595:2100000"
+            ],
+            "reduced_material_slots": null,
+            "reduced_materials_same_as_standard": true
+          },
+          {
+            "renderer_selector": "Stepped_Shops",
+            "near_mesh": "315a43ee53c4dae48b9849dc73a08fe6:4300000",
+            "far_mesh": "edab3096d32e6b64c8ab859c66d4d1c9:4300000",
+            "standard_material_slots": [
+              "daf3540b89f136844a2fa6dcd4833595:2100000",
+              "140b23d193478834ab838e3a20b376f7:2100000",
+              "95a58e361edc0a2409f17d9950f2cc78:2100000",
+              "71ae7f90999d98842b947a052637a6e9:2100000",
+              "cd0c37993350c1841b9d4de1c919e501:2100000",
+              "1f9cc08f56be3a04abf2f63aee0d15e5:2100000",
+              "14165a7dbfb22a74da8b3b959c7ab6f0:2100000",
+              "133a51a1430e22d49913494fccf927b9:2100000"
+            ],
+            "reduced_material_slots": null,
+            "reduced_materials_same_as_standard": true
+          },
+          {
+            "renderer_selector": "Terrace_Apartments",
+            "near_mesh": "4ccd18321a9b619448f9e81cfe92b7a9:4300000",
+            "far_mesh": "d9c33ab03f3431e428ea2a8b52321a55:4300000",
+            "standard_material_slots": [
+              "daf3540b89f136844a2fa6dcd4833595:2100000",
+              "95a58e361edc0a2409f17d9950f2cc78:2100000",
+              "140b23d193478834ab838e3a20b376f7:2100000",
+              "1f9cc08f56be3a04abf2f63aee0d15e5:2100000",
+              "71ae7f90999d98842b947a052637a6e9:2100000",
+              "cd0c37993350c1841b9d4de1c919e501:2100000",
+              "133a51a1430e22d49913494fccf927b9:2100000",
+              "14165a7dbfb22a74da8b3b959c7ab6f0:2100000"
+            ],
+            "reduced_material_slots": null,
+            "reduced_materials_same_as_standard": true
+          },
+          {
+            "renderer_selector": "Gabled_Corner_Row",
+            "near_mesh": "61cc13a5b5cad7b448bddca2ebf473c3:4300000",
+            "far_mesh": "60174274cc1553e4a997b7672f860157:4300000",
+            "standard_material_slots": [
+              "2a5888740a910db4a803faf5472f2c78:2100000",
+              "140b23d193478834ab838e3a20b376f7:2100000",
+              "d4c09b06f78b1ab408d9bad688620b0f:2100000",
+              "cd0c37993350c1841b9d4de1c919e501:2100000",
+              "1f9cc08f56be3a04abf2f63aee0d15e5:2100000",
+              "133a51a1430e22d49913494fccf927b9:2100000",
+              "14165a7dbfb22a74da8b3b959c7ab6f0:2100000",
+              "daf3540b89f136844a2fa6dcd4833595:2100000"
+            ],
+            "reduced_material_slots": null,
+            "reduced_materials_same_as_standard": true
+          }
+        ]
+      },
+      "license_profile": "environment_cc0",
+      "budget": {
+        "renderers": 4,
+        "nearTriangles": 2744,
+        "farTriangles": 1232,
+        "nearSubmeshes": 28,
+        "farSubmeshes": 28,
+        "nearMaterials": 12,
+        "farMaterials": 12,
+        "new_materials": 0,
+        "new_textures": 0,
+        "reduced_default": true
+      },
+      "evidence": [
+        "Docs/Art/TFART68/README.md",
+        "Docs/Art/TFART68/RTS_Comparison.jpg",
+        "Docs/Art/TFART68/Close_Comparison.jpg",
+        "Docs/Art/TFART68/geometry_metrics.json",
+        "Docs/Art/TFART68/asset_bindings.json",
+        "Docs/Art/TFART68/capture_metrics.json"
+      ],
+      "test_refs": [
+        "Art68PlayMode"
+      ],
+      "depends_on": [
+        "visual.environment.urban_clinic_harbor_combined",
+        "visual.environment.road_paving"
+      ],
+      "integration": {
+        "production_integrated": false,
+        "approval": "pending",
+        "candidate_only": true
+      },
+      "handoff_note": "실제 독립 시각 스터디 세 가지 민간 외관. 승인 지도 배치 아님; 공유 재질 재사용, 저디테일 기본. 자동 LOD/전체 게임 성능/실제 내장 기능은 미검증."
     }
   ],
   "asset_refs": {
@@ -4061,6 +4201,13 @@
       "object_name": "InfectedCloth",
       "verification": "unity_assetdatabase_and_meta"
     },
+    "315a43ee53c4dae48b9849dc73a08fe6:4300000": {
+      "path": "Game/Assets/TaskForce/Art/TFART68/Meshes/Stepped_Shops_Standard.asset",
+      "guid": "315a43ee53c4dae48b9849dc73a08fe6",
+      "local_id": "4300000",
+      "object_name": "Stepped_Shops_Standard",
+      "verification": "unity_assetdatabase_and_meta"
+    },
     "319d4e4f793e3a14a9948fab2a01f9e8:2100000": {
       "path": "Game/Assets/TaskForce/Art/TFART34/Materials/Owen_Flap.mat",
       "guid": "319d4e4f793e3a14a9948fab2a01f9e8",
@@ -4341,6 +4488,13 @@
       "object_name": null,
       "verification": "meta_only"
     },
+    "4acee4f2cbb25df47b490d8303044d0b:4300000": {
+      "path": "Game/Assets/TaskForce/Art/TFART68/Meshes/Lot_Standard.asset",
+      "guid": "4acee4f2cbb25df47b490d8303044d0b",
+      "local_id": "4300000",
+      "object_name": "Lot_Standard",
+      "verification": "unity_assetdatabase_and_meta"
+    },
     "4afe3e9f4dbae2c4d987f16ca1321331:4300000": {
       "path": "Game/Assets/TaskForce/Art/TFART26/Meshes/Ethan26_MPFB_Ethan_Base_Far.asset",
       "guid": "4afe3e9f4dbae2c4d987f16ca1321331",
@@ -4360,6 +4514,13 @@
       "guid": "4be7392d34043c240ab5c6b7d30dbc95",
       "local_id": "2100000",
       "object_name": "Art23_Asphalt",
+      "verification": "unity_assetdatabase_and_meta"
+    },
+    "4ccd18321a9b619448f9e81cfe92b7a9:4300000": {
+      "path": "Game/Assets/TaskForce/Art/TFART68/Meshes/Terrace_Apartments_Standard.asset",
+      "guid": "4ccd18321a9b619448f9e81cfe92b7a9",
+      "local_id": "4300000",
+      "object_name": "Terrace_Apartments_Standard",
       "verification": "unity_assetdatabase_and_meta"
     },
     "4d3bcce91dd31164ab817f84719afa88": {
@@ -4530,6 +4691,13 @@
       "object_name": "Bulwark_Colossus_Bulwark_Colossus_Base_Far",
       "verification": "unity_assetdatabase_and_meta"
     },
+    "60174274cc1553e4a997b7672f860157:4300000": {
+      "path": "Game/Assets/TaskForce/Art/TFART68/Meshes/Gabled_Corner_Row_Reduced.asset",
+      "guid": "60174274cc1553e4a997b7672f860157",
+      "local_id": "4300000",
+      "object_name": "Gabled_Corner_Row_Reduced",
+      "verification": "unity_assetdatabase_and_meta"
+    },
     "60228c4105de01842a6db0c9771276db:2100000": {
       "path": "Game/Assets/TaskForce/Art/TFART30/Materials/Art30_SignInk.mat",
       "guid": "60228c4105de01842a6db0c9771276db",
@@ -4571,6 +4739,13 @@
       "local_id": null,
       "object_name": null,
       "verification": "meta_only"
+    },
+    "61cc13a5b5cad7b448bddca2ebf473c3:4300000": {
+      "path": "Game/Assets/TaskForce/Art/TFART68/Meshes/Gabled_Corner_Row_Standard.asset",
+      "guid": "61cc13a5b5cad7b448bddca2ebf473c3",
+      "local_id": "4300000",
+      "object_name": "Gabled_Corner_Row_Standard",
+      "verification": "unity_assetdatabase_and_meta"
     },
     "61e80dc366152154ba67e7de49b62327": {
       "path": "Game/Assets/TaskForce/Art/TFART10/Art45FeedbackPreview.cs",
@@ -5174,6 +5349,13 @@
       "object_name": "Wraith40_Face",
       "verification": "unity_assetdatabase_and_meta"
     },
+    "97f80e789746b0841ba6e1e26b2b79be:4300000": {
+      "path": "Game/Assets/TaskForce/Art/TFART68/Meshes/Lot_Reduced.asset",
+      "guid": "97f80e789746b0841ba6e1e26b2b79be",
+      "local_id": "4300000",
+      "object_name": "Lot_Reduced",
+      "verification": "unity_assetdatabase_and_meta"
+    },
     "988b360717ac1aa4ba24c5348d2fca12:4300000": {
       "path": "Game/Assets/TaskForce/Art/TFART08/Meshes/Env_Cell_Env_RealDetails_Cement.asset",
       "guid": "988b360717ac1aa4ba24c5348d2fca12",
@@ -5404,6 +5586,13 @@
       "local_id": "2100000",
       "object_name": "Alex_Art26_HoodEthan",
       "verification": "unity_assetdatabase_and_meta"
+    },
+    "addba4ca3b8b6964796e27df5682c131": {
+      "path": "Game/Assets/TaskForce/Art/TFART10/Art68UrbanPreview.cs",
+      "guid": "addba4ca3b8b6964796e27df5682c131",
+      "local_id": null,
+      "object_name": null,
+      "verification": "meta_only"
     },
     "afb1c49f99500144ea52564c2f0c46f5": {
       "path": "Game/Assets/TaskForce/Art/TFART45/Feedback45.mat",
@@ -5832,6 +6021,13 @@
       "object_name": "Victor_CutPanel",
       "verification": "unity_assetdatabase_and_meta"
     },
+    "d9c33ab03f3431e428ea2a8b52321a55:4300000": {
+      "path": "Game/Assets/TaskForce/Art/TFART68/Meshes/Terrace_Apartments_Reduced.asset",
+      "guid": "d9c33ab03f3431e428ea2a8b52321a55",
+      "local_id": "4300000",
+      "object_name": "Terrace_Apartments_Reduced",
+      "verification": "unity_assetdatabase_and_meta"
+    },
     "daed656ef8d1af849a1a7c6f066ab4f9:4300000": {
       "path": "Game/Assets/TaskForce/Art/TFART08/Meshes/Env_Cell_-1_-3.asset",
       "guid": "daed656ef8d1af849a1a7c6f066ab4f9",
@@ -5901,6 +6097,13 @@
       "local_id": "2100000",
       "object_name": "Rifleman_Ethan_Pupil_Dark",
       "verification": "unity_assetdatabase_and_meta"
+    },
+    "e40a420708a9f6e45b1788e5dcf98ee1": {
+      "path": "Game/Assets/TaskForce/Art/TFART68/TFART68_Preview.unity",
+      "guid": "e40a420708a9f6e45b1788e5dcf98ee1",
+      "local_id": null,
+      "object_name": null,
+      "verification": "meta_only"
     },
     "e480914333ec33a4eb4875da4925e901": {
       "path": "Game/Assets/TaskForce/Art/TFART52/TFART52_Preview.unity",
@@ -6054,6 +6257,13 @@
       "guid": "ed837824d8f64a04cae4ccf7510c2a7c",
       "local_id": "2100000",
       "object_name": "Env_FoliageGold",
+      "verification": "unity_assetdatabase_and_meta"
+    },
+    "edab3096d32e6b64c8ab859c66d4d1c9:4300000": {
+      "path": "Game/Assets/TaskForce/Art/TFART68/Meshes/Stepped_Shops_Reduced.asset",
+      "guid": "edab3096d32e6b64c8ab859c66d4d1c9",
+      "local_id": "4300000",
+      "object_name": "Stepped_Shops_Reduced",
       "verification": "unity_assetdatabase_and_meta"
     },
     "eddb103607160304b8fddfc673311963:4300000": {
@@ -6254,7 +6464,7 @@
     }
   },
   "license_audit": {
-    "audit_revision": "ART66 with ART67 URP include supplement",
+    "audit_revision": "ART66 with ART67/ART68 source supplements",
     "checked_on": "2026-12-29 (KST)",
     "scope": "Existing graphics catalog and local sources only; no asset source download, mutation, production import, contact or legal clearance. All candidates remain approval pending. No known noncommercial-only source established in this scoped inventory, but unknown dependencies or rights are not cleared.",
     "source_groups": {
@@ -6375,7 +6585,9 @@
           "Docs/Art/TFART45/README.md",
           "Docs/Art/TFART65/README.md",
           "Docs/Art/TFART67/README.md",
-          "Game/Assets/TaskForce/Art/TFART67/Art67Wind.hlsl"
+          "Game/Assets/TaskForce/Art/TFART67/Art67Wind.hlsl",
+          "Docs/Art/TFART68/README.md",
+          "Docs/Art/TFART68/asset_bindings.json"
         ],
         "observed": "Candidate-specific proof is already referenced by every catalog entry. No new external acquisition, asset store package, or content creation in ART66.",
         "status": "needs_review"
@@ -6464,7 +6676,7 @@
       "weathered_recipe_pairs": 5,
       "tracked_raw_font_or_capture_or_weight_ext_count": 0,
       "unresolved_direct_texture_guids": [],
-      "candidate_count": 37
+      "candidate_count": 38
     },
     "candidate_evidence": {
       "visual.human.ethan": {
@@ -7591,6 +7803,42 @@
           "resolved_stage_counts": {},
           "retained_polyhaven_source_paths": [],
           "local_polyhaven_stage_derivative_paths": [],
+          "unresolved_texture_guids": [],
+          "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
+        }
+      },
+      "visual.environment.civilian_lowrise_street": {
+        "status": "needs_review",
+        "source_groups": [
+          "local_art",
+          "polyhaven_maps",
+          "unity_builtin_preview"
+        ],
+        "review_gates": [
+          "polyhaven_derivatives",
+          "release_inventory",
+          "scene_dependency_scope"
+        ],
+        "proof_refs": [
+          "Docs/Art/TFART68/README.md"
+        ],
+        "direct_texture_slots": {
+          "material_paths_count": 12,
+          "unique_resolved_asset_count": 22,
+          "resolved_stage_counts": {
+            "TFART06": 3,
+            "TFART23": 6,
+            "TFART52": 4,
+            "TFART53": 3,
+            "TFART59": 6
+          },
+          "retained_polyhaven_source_paths": [
+            "Game/Assets/TaskForce/Art/TFART06/Textures/PaintedSteel_Albedo.jpg",
+            "Game/Assets/TaskForce/Art/TFART06/Textures/PaintedSteel_Normal.jpg"
+          ],
+          "local_polyhaven_stage_derivative_paths": [
+            "Game/Assets/TaskForce/Art/TFART06/Textures/PaintedSteel_MetalSmooth.png"
+          ],
           "unresolved_texture_guids": [],
           "scope": "serialized direct material bindings only; zero does not imply candidate has no textures or dependencies"
         }

@@ -1,0 +1,416 @@
+{
+    "rows": [
+        {
+            "rendererName": "Lot",
+            "near": {
+                "path": "Game/Assets/TaskForce/Art/TFART68/Meshes/Lot_Standard.asset",
+                "guid": "4acee4f2cbb25df47b490d8303044d0b",
+                "localId": "4300000",
+                "name": "Lot_Standard"
+            },
+            "far": {
+                "path": "Game/Assets/TaskForce/Art/TFART68/Meshes/Lot_Reduced.asset",
+                "guid": "97f80e789746b0841ba6e1e26b2b79be",
+                "localId": "4300000",
+                "name": "Lot_Reduced"
+            },
+            "standardMaterials": [
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART59/Materials/Art59_Concrete.mat",
+                    "guid": "2a5888740a910db4a803faf5472f2c78",
+                    "localId": "2100000",
+                    "name": "Art59_Concrete"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART59/Materials/Art59_Road.mat",
+                    "guid": "135c2e3c58d942b45be4dde519f6086a",
+                    "localId": "2100000",
+                    "name": "Art59_Road"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART59/Materials/Art59_Paving.mat",
+                    "guid": "d161c13f1bba94f41a2894aee000f19a",
+                    "localId": "2100000",
+                    "name": "Art59_Paving"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART52/Materials/Art52_Masonry.mat",
+                    "guid": "daf3540b89f136844a2fa6dcd4833595",
+                    "localId": "2100000",
+                    "name": "Art52_Masonry"
+                }
+            ],
+            "reducedMaterials": [
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART59/Materials/Art59_Concrete.mat",
+                    "guid": "2a5888740a910db4a803faf5472f2c78",
+                    "localId": "2100000",
+                    "name": "Art59_Concrete"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART59/Materials/Art59_Road.mat",
+                    "guid": "135c2e3c58d942b45be4dde519f6086a",
+                    "localId": "2100000",
+                    "name": "Art59_Road"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART59/Materials/Art59_Paving.mat",
+                    "guid": "d161c13f1bba94f41a2894aee000f19a",
+                    "localId": "2100000",
+                    "name": "Art59_Paving"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART52/Materials/Art52_Masonry.mat",
+                    "guid": "daf3540b89f136844a2fa6dcd4833595",
+                    "localId": "2100000",
+                    "name": "Art52_Masonry"
+                }
+            ]
+        },
+        {
+            "rendererName": "Stepped_Shops",
+            "near": {
+                "path": "Game/Assets/TaskForce/Art/TFART68/Meshes/Stepped_Shops_Standard.asset",
+                "guid": "315a43ee53c4dae48b9849dc73a08fe6",
+                "localId": "4300000",
+                "name": "Stepped_Shops_Standard"
+            },
+            "far": {
+                "path": "Game/Assets/TaskForce/Art/TFART68/Meshes/Stepped_Shops_Reduced.asset",
+                "guid": "edab3096d32e6b64c8ab859c66d4d1c9",
+                "localId": "4300000",
+                "name": "Stepped_Shops_Reduced"
+            },
+            "standardMaterials": [
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART52/Materials/Art52_Masonry.mat",
+                    "guid": "daf3540b89f136844a2fa6dcd4833595",
+                    "localId": "2100000",
+                    "name": "Art52_Masonry"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART23/Materials/Art23_Brick.mat",
+                    "guid": "140b23d193478834ab838e3a20b376f7",
+                    "localId": "2100000",
+                    "name": "Art23_Brick"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART23/Materials/Art23_Facade.mat",
+                    "guid": "95a58e361edc0a2409f17d9950f2cc78",
+                    "localId": "2100000",
+                    "name": "Art23_Facade"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART52/Materials/Art52_Roof.mat",
+                    "guid": "71ae7f90999d98842b947a052637a6e9",
+                    "localId": "2100000",
+                    "name": "Art52_Roof"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART63/Materials/Art63_Trim.mat",
+                    "guid": "cd0c37993350c1841b9d4de1c919e501",
+                    "localId": "2100000",
+                    "name": "Art63_Trim"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART30/Materials/Art30_WeatheredTeal.mat",
+                    "guid": "1f9cc08f56be3a04abf2f63aee0d15e5",
+                    "localId": "2100000",
+                    "name": "Art30_WeatheredTeal"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART63/Materials/Art63_OpaqueGlazing.mat",
+                    "guid": "14165a7dbfb22a74da8b3b959c7ab6f0",
+                    "localId": "2100000",
+                    "name": "Art63_OpaqueGlazing"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART53/Materials/Art53_Wood.mat",
+                    "guid": "133a51a1430e22d49913494fccf927b9",
+                    "localId": "2100000",
+                    "name": "Art53_Wood"
+                }
+            ],
+            "reducedMaterials": [
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART52/Materials/Art52_Masonry.mat",
+                    "guid": "daf3540b89f136844a2fa6dcd4833595",
+                    "localId": "2100000",
+                    "name": "Art52_Masonry"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART23/Materials/Art23_Brick.mat",
+                    "guid": "140b23d193478834ab838e3a20b376f7",
+                    "localId": "2100000",
+                    "name": "Art23_Brick"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART23/Materials/Art23_Facade.mat",
+                    "guid": "95a58e361edc0a2409f17d9950f2cc78",
+                    "localId": "2100000",
+                    "name": "Art23_Facade"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART52/Materials/Art52_Roof.mat",
+                    "guid": "71ae7f90999d98842b947a052637a6e9",
+                    "localId": "2100000",
+                    "name": "Art52_Roof"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART63/Materials/Art63_Trim.mat",
+                    "guid": "cd0c37993350c1841b9d4de1c919e501",
+                    "localId": "2100000",
+                    "name": "Art63_Trim"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART30/Materials/Art30_WeatheredTeal.mat",
+                    "guid": "1f9cc08f56be3a04abf2f63aee0d15e5",
+                    "localId": "2100000",
+                    "name": "Art30_WeatheredTeal"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART63/Materials/Art63_OpaqueGlazing.mat",
+                    "guid": "14165a7dbfb22a74da8b3b959c7ab6f0",
+                    "localId": "2100000",
+                    "name": "Art63_OpaqueGlazing"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART53/Materials/Art53_Wood.mat",
+                    "guid": "133a51a1430e22d49913494fccf927b9",
+                    "localId": "2100000",
+                    "name": "Art53_Wood"
+                }
+            ]
+        },
+        {
+            "rendererName": "Terrace_Apartments",
+            "near": {
+                "path": "Game/Assets/TaskForce/Art/TFART68/Meshes/Terrace_Apartments_Standard.asset",
+                "guid": "4ccd18321a9b619448f9e81cfe92b7a9",
+                "localId": "4300000",
+                "name": "Terrace_Apartments_Standard"
+            },
+            "far": {
+                "path": "Game/Assets/TaskForce/Art/TFART68/Meshes/Terrace_Apartments_Reduced.asset",
+                "guid": "d9c33ab03f3431e428ea2a8b52321a55",
+                "localId": "4300000",
+                "name": "Terrace_Apartments_Reduced"
+            },
+            "standardMaterials": [
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART52/Materials/Art52_Masonry.mat",
+                    "guid": "daf3540b89f136844a2fa6dcd4833595",
+                    "localId": "2100000",
+                    "name": "Art52_Masonry"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART23/Materials/Art23_Facade.mat",
+                    "guid": "95a58e361edc0a2409f17d9950f2cc78",
+                    "localId": "2100000",
+                    "name": "Art23_Facade"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART23/Materials/Art23_Brick.mat",
+                    "guid": "140b23d193478834ab838e3a20b376f7",
+                    "localId": "2100000",
+                    "name": "Art23_Brick"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART30/Materials/Art30_WeatheredTeal.mat",
+                    "guid": "1f9cc08f56be3a04abf2f63aee0d15e5",
+                    "localId": "2100000",
+                    "name": "Art30_WeatheredTeal"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART52/Materials/Art52_Roof.mat",
+                    "guid": "71ae7f90999d98842b947a052637a6e9",
+                    "localId": "2100000",
+                    "name": "Art52_Roof"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART63/Materials/Art63_Trim.mat",
+                    "guid": "cd0c37993350c1841b9d4de1c919e501",
+                    "localId": "2100000",
+                    "name": "Art63_Trim"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART53/Materials/Art53_Wood.mat",
+                    "guid": "133a51a1430e22d49913494fccf927b9",
+                    "localId": "2100000",
+                    "name": "Art53_Wood"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART63/Materials/Art63_OpaqueGlazing.mat",
+                    "guid": "14165a7dbfb22a74da8b3b959c7ab6f0",
+                    "localId": "2100000",
+                    "name": "Art63_OpaqueGlazing"
+                }
+            ],
+            "reducedMaterials": [
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART52/Materials/Art52_Masonry.mat",
+                    "guid": "daf3540b89f136844a2fa6dcd4833595",
+                    "localId": "2100000",
+                    "name": "Art52_Masonry"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART23/Materials/Art23_Facade.mat",
+                    "guid": "95a58e361edc0a2409f17d9950f2cc78",
+                    "localId": "2100000",
+                    "name": "Art23_Facade"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART23/Materials/Art23_Brick.mat",
+                    "guid": "140b23d193478834ab838e3a20b376f7",
+                    "localId": "2100000",
+                    "name": "Art23_Brick"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART30/Materials/Art30_WeatheredTeal.mat",
+                    "guid": "1f9cc08f56be3a04abf2f63aee0d15e5",
+                    "localId": "2100000",
+                    "name": "Art30_WeatheredTeal"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART52/Materials/Art52_Roof.mat",
+                    "guid": "71ae7f90999d98842b947a052637a6e9",
+                    "localId": "2100000",
+                    "name": "Art52_Roof"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART63/Materials/Art63_Trim.mat",
+                    "guid": "cd0c37993350c1841b9d4de1c919e501",
+                    "localId": "2100000",
+                    "name": "Art63_Trim"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART53/Materials/Art53_Wood.mat",
+                    "guid": "133a51a1430e22d49913494fccf927b9",
+                    "localId": "2100000",
+                    "name": "Art53_Wood"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART63/Materials/Art63_OpaqueGlazing.mat",
+                    "guid": "14165a7dbfb22a74da8b3b959c7ab6f0",
+                    "localId": "2100000",
+                    "name": "Art63_OpaqueGlazing"
+                }
+            ]
+        },
+        {
+            "rendererName": "Gabled_Corner_Row",
+            "near": {
+                "path": "Game/Assets/TaskForce/Art/TFART68/Meshes/Gabled_Corner_Row_Standard.asset",
+                "guid": "61cc13a5b5cad7b448bddca2ebf473c3",
+                "localId": "4300000",
+                "name": "Gabled_Corner_Row_Standard"
+            },
+            "far": {
+                "path": "Game/Assets/TaskForce/Art/TFART68/Meshes/Gabled_Corner_Row_Reduced.asset",
+                "guid": "60174274cc1553e4a997b7672f860157",
+                "localId": "4300000",
+                "name": "Gabled_Corner_Row_Reduced"
+            },
+            "standardMaterials": [
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART59/Materials/Art59_Concrete.mat",
+                    "guid": "2a5888740a910db4a803faf5472f2c78",
+                    "localId": "2100000",
+                    "name": "Art59_Concrete"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART23/Materials/Art23_Brick.mat",
+                    "guid": "140b23d193478834ab838e3a20b376f7",
+                    "localId": "2100000",
+                    "name": "Art23_Brick"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART63/Materials/Art63_Roof.mat",
+                    "guid": "d4c09b06f78b1ab408d9bad688620b0f",
+                    "localId": "2100000",
+                    "name": "Art63_Roof"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART63/Materials/Art63_Trim.mat",
+                    "guid": "cd0c37993350c1841b9d4de1c919e501",
+                    "localId": "2100000",
+                    "name": "Art63_Trim"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART30/Materials/Art30_WeatheredTeal.mat",
+                    "guid": "1f9cc08f56be3a04abf2f63aee0d15e5",
+                    "localId": "2100000",
+                    "name": "Art30_WeatheredTeal"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART53/Materials/Art53_Wood.mat",
+                    "guid": "133a51a1430e22d49913494fccf927b9",
+                    "localId": "2100000",
+                    "name": "Art53_Wood"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART63/Materials/Art63_OpaqueGlazing.mat",
+                    "guid": "14165a7dbfb22a74da8b3b959c7ab6f0",
+                    "localId": "2100000",
+                    "name": "Art63_OpaqueGlazing"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART52/Materials/Art52_Masonry.mat",
+                    "guid": "daf3540b89f136844a2fa6dcd4833595",
+                    "localId": "2100000",
+                    "name": "Art52_Masonry"
+                }
+            ],
+            "reducedMaterials": [
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART59/Materials/Art59_Concrete.mat",
+                    "guid": "2a5888740a910db4a803faf5472f2c78",
+                    "localId": "2100000",
+                    "name": "Art59_Concrete"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART23/Materials/Art23_Brick.mat",
+                    "guid": "140b23d193478834ab838e3a20b376f7",
+                    "localId": "2100000",
+                    "name": "Art23_Brick"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART63/Materials/Art63_Roof.mat",
+                    "guid": "d4c09b06f78b1ab408d9bad688620b0f",
+                    "localId": "2100000",
+                    "name": "Art63_Roof"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART63/Materials/Art63_Trim.mat",
+                    "guid": "cd0c37993350c1841b9d4de1c919e501",
+                    "localId": "2100000",
+                    "name": "Art63_Trim"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART30/Materials/Art30_WeatheredTeal.mat",
+                    "guid": "1f9cc08f56be3a04abf2f63aee0d15e5",
+                    "localId": "2100000",
+                    "name": "Art30_WeatheredTeal"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART53/Materials/Art53_Wood.mat",
+                    "guid": "133a51a1430e22d49913494fccf927b9",
+                    "localId": "2100000",
+                    "name": "Art53_Wood"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART63/Materials/Art63_OpaqueGlazing.mat",
+                    "guid": "14165a7dbfb22a74da8b3b959c7ab6f0",
+                    "localId": "2100000",
+                    "name": "Art63_OpaqueGlazing"
+                },
+                {
+                    "path": "Game/Assets/TaskForce/Art/TFART52/Materials/Art52_Masonry.mat",
+                    "guid": "daf3540b89f136844a2fa6dcd4833595",
+                    "localId": "2100000",
+                    "name": "Art52_Masonry"
+                }
+            ]
+        }
+    ]
+}
