@@ -172,3 +172,7 @@ Original deterministic 512×512 detail albedo/normal maps generated in `BuildLoo
 ### TF-ART-37 — North Clinic interior cutaway
 
 All added visual architecture, furniture, railings, stair geometry, and procedural vinyl texture are original Task Force art. Existing ART30/36 material assets retain their prior recorded provenance. No new external assets, medical protected insignia, or functionality were acquired or introduced.
+
+### TF-ART-38 — Map01 district composition
+
+Reuses prior original ART30 clinic, ART31 harbor, ART37 annex meshes and existing ART36 material/grade assets; old assets retain their recorded provenance. All additional low-poly scenic buildings, trees, ribbons and procedural landscape macro image are original Task Force art. No external acquisition or license changes.

@@ -745,6 +745,20 @@ namespace TaskForce.Art.CompareBodies
                 Debug.Log("TFART25_RENDER_PASS "+SystemInfo.graphicsDeviceName);
             }finally{QualitySettings.renderPipeline=previous;}
         }
+        public static void CaptureDistrict38()
+        {
+            const string folder="../Docs/Art/TFART38";ShaderUtil.allowAsyncCompilation=false;if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)throw new Exception("No graphics device");var prior=QualitySettings.renderPipeline;
+            try
+            {
+                EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART38/TFART38_Preview.unity",OpenSceneMode.Single);
+                var preview=UnityEngine.Object.FindFirstObjectByType<Art38DistrictPreview>();var camera=UnityEngine.Object.FindFirstObjectByType<Camera>();preview.Begin();
+                preview.Frame(-1);warmed=false;Render(camera,folder+"/Overview.png",1920,1080);Render(camera,folder+"/Overview.png",1920,1080);
+                preview.Frame(5);warmed=false;Render(camera,folder+"/City_Hospital.png",1920,1080);Render(camera,folder+"/City_Hospital.png",1920,1080);
+                preview.Frame(3);Render(camera,folder+"/Port.png",1920,1080);
+                preview.Frame(-1);preview.SetOverview(false);Render(camera,folder+"/Overview_Near.png",1920,1080);
+                preview.Restore();Debug.Log("TFART38_RENDER_PASS actual district preview "+SystemInfo.graphicsDeviceName);
+            }finally{QualitySettings.renderPipeline=prior;}
+        }
         public static void CaptureInterior37()
         {
             const string folder="../Docs/Art/TFART37";ShaderUtil.allowAsyncCompilation=false;if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)throw new Exception("No graphics device");var prior=QualitySettings.renderPipeline;

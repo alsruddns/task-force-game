@@ -1,0 +1,11 @@
+District_forward-base: 1028 near/436 far, 11/9 material slots
+District_military: 956 near/436 far, 11/9 material slots
+District_research: 1016 near/436 far, 11/9 material slots
+District_port: 548 near/352 far, 11/10 material slots
+District_forest-checkpoint: 2440 near/2028 far, 8/6 material slots
+District_city-hospital: 632 near/364 far, 11/9 material slots
+District_industry-logistics: 1136 near/436 far, 11/9 material slots
+Geography: 300 x 300 scene study units = 3000 x 3000 map m. Region centers, river control points, five crossing endpoints and ring inset exactly 1:10 from origin/develop 06572ee9a44192b05a47171c14c65b192e6309ad. All widths, district footprints, local streets, buildings and harbor decorative water candidate only.
+Near/far switched geometry (all listed): 28036/10512 triangles, 15 same renderer slots; geography 294
+Natural grove scenic triangles 4752; no gameplay actors, colliders or game navigation. No production scene used or amended.
+Runtime material cost: 144/110 near/far slots, 37/25 unique (15 switched renderers); city-only detail 22504 switched triangles, overview 10512. Fixed geography/grove 5046 triangles.
