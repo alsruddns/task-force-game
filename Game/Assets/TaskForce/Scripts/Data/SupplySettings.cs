@@ -55,6 +55,8 @@ namespace TaskForce.Rts
         public sealed class EquipmentPlacement
         {
             public string equipmentId;
+            [Tooltip("Optional Map01 editor region. Empty uses the existing regional area at the position.")]
+            public string region;
             public Vector3 position;
             [Min(1)] public int quantity = 1;
             [Min(1)] public int floor = 1;

@@ -3,7 +3,8 @@
   "rootNamespace": "TaskForce.Tests.EditMode",
   "references": [
     "Unity.RenderPipelines.Universal.Runtime",
-    "TaskForce.Rts"
+    "TaskForce.Rts",
+    "TaskForce.Rts.Editor"
   ],
   "includePlatforms": [
     "Editor"

@@ -910,3 +910,16 @@ GDD v0.86 §2 및 12월 26일 승인 기준. Map01 편성에서 **계정 프로�
 - Play Mode `Map01AccountProfileTests|Map01DisplayOptionsTests|Map01SettlementTests` 4/4. 편성·일시정지 실제 메뉴, 버전·분류 탭 재열람, 로컬 프로필 및 경기 통계 연결, 배경 출격 차단과 일시정지 복귀, 960×720·1920×1080·2560×1440 레이아웃 경계를 확인했다.
 - Windows x64 `Game/Builds/TFCORE14B/TaskForce.exe` 빌드 성공. 숨김 BelowNormal, `-batchmode -nographics -noaudio -job-worker-count 2 -tfCore14B -tfFarmSeed 3112`. 계정 개요·특성·업데이트 재열람, 기존 경기 상세 통계, 일시정지와 복귀를 검증했다. 종료 코드 0. 로그 `Game/Logs/TFCORE14B-Windows-Account.log`.
 - 렌더링 기준 글자·스크롤 가독성, 한글 글립, 수동 입력 및 실시간 50분·대규모 부하는 미검증이다.
+
+## TF-CORE-14C 맵01 고정 배치 편집과 검증
+
+GDD v0.86·AGENTS.md v29. Unity에서 맵01 또는 복층 검증 씬의 `Map01Layout`을 선택하고 **Edit supplies and mission points**를 누른다. **Fixed Supplies**와 **Side Objectives** 레이어에서 항목을 직접 수정하거나 Scene 마커를 옮길 수 있다. 고정 아이템은 기존 설정의 종류 ID, 수량, 층·좌표를 사용하며 지역을 직접 지정하거나 기존 지역 범위에서 자동 판정한다. 이전 치료제·감염치료제 항목은 기존 1층 단일 수량 배치를 유지한다.
+
+변경은 초안에만 적용한다. **Validate draft**에서 항목 번호·좌표·오류를 확인하고, **Validate, apply and save**로 통과한 배치만 기존 에셋에 저장한다. 이전에 읽은 에셋이 바뀌었으면 다시 불러오기 전 적용을 막는다. 적용은 Unity Undo 한 동작으로 되돌릴 수 있다. **Reload draft from assets**는 변경하지 않은 원본을 읽어 재검증한다. 편집 중 Inspector를 닫으면 저장하지 않은 초안은 소멸한다. 숨김 배치 실행에서는 `TaskForce.Rts.Editor.Map01PlacementAudit.Run`으로 현재 맵의 배치를 읽기 전용 검사할 수 있다.
+
+검증 항목은 카탈로그 및 임무 ID, 지원 수량, 발전기 기존 한도, 맵 경계·지역 참조와 층, 물·장애물·지면, 동일 층의 작성 좌표 및 NavMesh 보정 좌표 중복, 출격 지점에서 완전한 경로다. 맵의 기존 지역 범위는 편집 검증에만 사용한다. 이번 변경에서 고정 배치 에셋과 두 임무의 ID·위치, 웨이브·구조선 지점, 랜덤 스폰의 수량·가중치를 변경하지 않았다.
+
+- Edit Mode `Map01PlacementAuthoringTests` 4/4. 원본 7개 보급 지점·2개 임무 지점과 NavMesh, 잘못된 ID·수량·지역·층·좌표 및 동일 위치 충돌, 임시 에셋의 검증 차단·Undo·저장·재로드를 확인했다.
+- Play Mode `Map01PlacementToolsTests|Map01FarmingTests|Map01MissionDialogueTests` 3/3. 실제 출격으로 고정 배치와 기존 초기 랜덤 생성, 복층 테스트 맵 물품 습득, 임무 상호작용 및 저장/이어하기 회귀를 확인했다.
+- Windows x64 `Game/Builds/TFCORE14C/TaskForce.exe` 빌드 전 배치 검사 7/7·2/2 통과. 숨김 BelowNormal에서 `-batchmode -nographics -noaudio -job-worker-count 2 -tfCore14C -tfFarmSeed 3112`로 출격해 기존 고정·랜덤 보급 생성 및 첫 가상 임무의 HUD 상호작용을 확인했다. 종료 코드 0. 로그 `Game/Logs/TFCORE14C-Windows-Placement.log`.
+- Unity Inspector·Scene 마커의 화면 표시와 수동 드래그, 장시간·대규모 부하 검사는 수행하지 않았다.

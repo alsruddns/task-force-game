@@ -8,10 +8,12 @@ namespace TaskForce.Rts.Editor
     [CustomEditor(typeof(Map01Layout))]
     internal sealed class Map01LayoutInspector : UnityEditor.Editor
     {
-        private enum Layer { Sectors, Regions, Start, Waves, Rescue, SideObjectives, Terrain }
+        private enum Layer { Sectors, Regions, Start, Waves, Rescue, SideObjectives, FixedSupplies, Terrain }
         private Layer layer;
         private int selected = -1;
         private List<string> issues;
+        private Map01PlacementDraft draft;
+        private List<Map01PlacementIssue> placementIssues;
 
         public override void OnInspectorGUI()
         {
@@ -24,11 +26,16 @@ namespace TaskForce.Rts.Editor
                 SceneView.RepaintAll();
             }
 
-            if (selected >= 0) EditorGUILayout.LabelField("Selected in Scene", Label(data, selected));
+            if (selected >= 0 && selected < Count(data))
+                EditorGUILayout.LabelField("Selected in Scene", Label(data, selected));
             using (new EditorGUILayout.HorizontalScope())
             {
                 if (GUILayout.Button("Validate data")) issues = Map01Audit.CheckLayout(data);
-                if (GUILayout.Button("Save layout")) AssetDatabase.SaveAssetIfDirty(data);
+                if (GUILayout.Button("Save base layout"))
+                {
+                    issues = Map01Audit.CheckLayout(data);
+                    if (issues.Count == 0) AssetDatabase.SaveAssetIfDirty(data);
+                }
             }
             if (issues != null)
             {
@@ -40,81 +47,122 @@ namespace TaskForce.Rts.Editor
             {
                 if (GUILayout.Button("Bake world navigation and audit")) Map01NavigationBaker.Bake();
                 if (GUILayout.Button("Audit current NavMesh")) issues = Map01Audit.Export(data);
-                if (GUILayout.Button("Validate fixed supplies")) issues = CheckFixedSupplies(data, CurrentMapSettings());
-                if (GUILayout.Button("Validate side objectives")) issues = CheckObjectives(data);
-                if (GUILayout.Button("Edit fixed supply data")) Selection.activeObject = CurrentMapSettings();
+                if (GUILayout.Button("Edit supplies and mission points"))
+                {
+                    layer = Layer.FixedSupplies;
+                    selected = -1;
+                    SceneView.RepaintAll();
+                }
             }
             EditorGUILayout.HelpBox("Select a marker in Scene view, then drag it or edit its Inspector fields. " +
                 "Bake after navigation changes. Sight and placement flags are editor metadata.", MessageType.Info);
 
-            if (DrawDefaultInspector())
+            if (layer is Layer.FixedSupplies or Layer.SideObjectives) DrawPlacementDraft(data);
+            EditorGUI.BeginChangeCheck();
+            serializedObject.Update();
+            DrawPropertiesExcluding(serializedObject, "m_Script", "objectivePoints");
+            serializedObject.ApplyModifiedProperties();
+            if (EditorGUI.EndChangeCheck())
             {
                 issues = null;
+                placementIssues = null;
                 SceneView.RepaintAll();
             }
         }
 
-        private static RtsPrototypeSettings CurrentMapSettings()
+        private bool DraftLayer => layer is Layer.FixedSupplies or Layer.SideObjectives;
+
+        private void DrawPlacementDraft(Map01Layout data)
         {
             string scene = SceneManager.GetActiveScene().path;
-            string name = scene.EndsWith("Map01Floors.unity", System.StringComparison.Ordinal)
-                ? "Map01FloorSettings" : "Map01Settings";
-            return AssetDatabase.LoadAssetAtPath<RtsPrototypeSettings>(Map01NavigationBaker.Root + "/Data/" + name + ".asset");
+            if (AssetDatabase.GetAssetPath(data) != Map01NavigationBaker.LayoutPath ||
+                !Map01NavigationBaker.IsMapScene(scene))
+            {
+                EditorGUILayout.HelpBox("Select the Map01 layout asset with Map01 or Map01Floors active. Placement drafts stay separate from the asset until applied.", MessageType.Warning);
+                return;
+            }
+
+            var settings = Map01PlacementAudit.SceneSettings(scene);
+            if (settings?.supplies == null)
+            {
+                EditorGUILayout.HelpBox("The active scene's supply settings could not be loaded.", MessageType.Error);
+                return;
+            }
+
+            if (draft == null)
+            {
+                draft = CreateInstance<Map01PlacementDraft>();
+                draft.hideFlags = HideFlags.HideAndDontSave;
+                draft.Reload(data, settings);
+                placementIssues = Map01PlacementAudit.Check(data, settings.supplies, draft.placements, true);
+            }
+            if (draft.Source != settings)
+            {
+                EditorGUILayout.HelpBox("This draft belongs to another Map01 scene. Reload to edit the active scene's placements.", MessageType.Warning);
+                if (GUILayout.Button("Reload draft for active scene")) ReloadPlacementDraft(data, settings);
+                return;
+            }
+
+            EditorGUILayout.HelpBox("Draft changes stay in this Inspector until applied. Drag markers in the Scene view or edit the fields below. " +
+                "An empty item region is inferred from the existing map region areas. Two mission IDs are supported. The random spawn rules are separate.", MessageType.Info);
+            EditorGUILayout.LabelField("Allowed regions", string.Join(", ", System.Array.ConvertAll(data.regions, region => region.id)), EditorStyles.wordWrappedLabel);
+            var editable = new SerializedObject(draft);
+            var placements = editable.FindProperty("placements");
+            if (layer == Layer.SideObjectives)
+                EditorGUILayout.PropertyField(placements.FindPropertyRelative("objectivePoints"), true);
+            else
+            {
+                EditorGUILayout.PropertyField(placements.FindPropertyRelative("cratePositions"), new GUIContent("Treatment points (floor 1)"), true);
+                EditorGUILayout.PropertyField(placements.FindPropertyRelative("cureCratePositions"), new GUIContent("Infection cure points (floor 1)"), true);
+                EditorGUILayout.PropertyField(placements.FindPropertyRelative("equipment"), new GUIContent("Items by region, quantity and floor"), true);
+            }
+            if (editable.ApplyModifiedProperties())
+            {
+                placementIssues = null;
+                SceneView.RepaintAll();
+            }
+
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button("Validate draft"))
+                    placementIssues = Map01PlacementAudit.Check(data, settings.supplies, draft.placements, true);
+                if (GUILayout.Button("Reload draft from assets")) ReloadPlacementDraft(data, settings);
+                using (new EditorGUI.DisabledScope(!draft.HasChanges))
+                    if (GUILayout.Button("Validate, apply and save") && draft.Apply(data, settings, true, out placementIssues))
+                    {
+                        AssetDatabase.SaveAssetIfDirty(data);
+                        AssetDatabase.SaveAssetIfDirty(settings);
+                    }
+            }
+
+            if (placementIssues == null) return;
+            if (placementIssues.Count == 0)
+                EditorGUILayout.HelpBox("Fixed supplies and mission points passed validation.", MessageType.Info);
+            foreach (var issue in placementIssues)
+                EditorGUILayout.HelpBox(issue.Message, issue.Error ? MessageType.Error : MessageType.Warning);
         }
 
-        private static List<string> CheckObjectives(Map01Layout layout)
+        private void ReloadPlacementDraft(Map01Layout data, RtsPrototypeSettings settings)
         {
-            var issues = new List<string>();
-            var validation = new MapSupplyPlacement(layout);
-            var positions = new HashSet<Vector3>();
-            foreach (var point in layout.objectivePoints ?? System.Array.Empty<Map01Layout.ObjectivePoint>())
-            {
-                if (!MapSupplyPlacement.CanConfigureObjectivePoint(layout, point) || !validation.TryResolve(point.position, point.floor, out var position))
-                    issues.Add($"Side objective {point.id} in {point.region}: invalid definition, floor, terrain or route.");
-                else if (!positions.Add(position))
-                    issues.Add($"Side objective {point.id}: duplicate position {position}.");
-            }
-            return issues;
-        }
-
-        private static List<string> CheckFixedSupplies(Map01Layout layout, RtsPrototypeSettings settings)
-        {
-            var issues = new List<string>();
-            var supplies = settings != null ? settings.supplies : null;
-            if (supplies == null)
-            {
-                issues.Add("Map supply settings are missing.");
-                return issues;
-            }
-            var validation = new MapSupplyPlacement(layout);
-            var points = new HashSet<Vector3>();
-            foreach (var point in supplies.cratePositions ?? System.Array.Empty<Vector3>())
-                Check("Treatment", point, 1);
-            foreach (var point in supplies.cureCratePositions ?? System.Array.Empty<Vector3>())
-                Check("Infection cure", point, 1);
-            foreach (var item in supplies.equipment ?? System.Array.Empty<SupplySettings.EquipmentPlacement>())
-            {
-                if (!MapSupplyPlacement.CanConfigureFixedItem(supplies, item))
-                    issues.Add($"Invalid fixed item ID, quantity or floor: {item?.equipmentId}");
-                else Check(item.equipmentId, item.position, item.floor);
-            }
-            return issues;
-
-            void Check(string label, Vector3 point, int floor)
-            {
-                if (!validation.TryResolve(point, floor, out var position))
-                    issues.Add($"{label} at {point}: terrain, floor or route is unavailable.");
-                else if (!points.Add(position))
-                    issues.Add($"{label} at {point}: duplicate fixed supply position.");
-            }
+            Undo.RecordObject(draft, "Reload Map01 placement draft");
+            draft.Reload(data, settings);
+            selected = -1;
+            placementIssues = Map01PlacementAudit.Check(data, settings.supplies, draft.placements, true);
+            SceneView.RepaintAll();
         }
 
         private void OnEnable() => SceneView.duringSceneGui += DrawScene;
-        private void OnDisable() => SceneView.duringSceneGui -= DrawScene;
+
+        private void OnDisable()
+        {
+            SceneView.duringSceneGui -= DrawScene;
+            if (draft != null) DestroyImmediate(draft);
+        }
 
         private void DrawScene(SceneView view)
         {
             if (target is not Map01Layout data || !Map01NavigationBaker.IsMapScene(SceneManager.GetActiveScene().path)) return;
+            if (DraftLayer && (draft == null || draft.Source != Map01PlacementAudit.SceneSettings(SceneManager.GetActiveScene().path))) return;
             if (selected >= Count(data)) selected = -1;
             Handles.color = new Color(.35f, .9f, .95f);
             Handles.DrawWireCube(At(data.Bounds.center), new Vector3(data.Bounds.width, 0, data.Bounds.height));
@@ -149,11 +197,20 @@ namespace TaskForce.Rts.Editor
             EditorGUI.BeginChangeCheck();
             Vector3 moved = Handles.PositionHandle(previous, Quaternion.identity);
             if (!EditorGUI.EndChangeCheck()) return;
-            Undo.RecordObject(data, "Move Map01 layout marker");
-            if (layer == Layer.SideObjectives) data.objectivePoints[selected].position = moved;
-            else SetPosition(data, selected, MapRoute.Flat(moved));
-            EditorUtility.SetDirty(data);
-            issues = null;
+            if (DraftLayer)
+            {
+                Undo.RecordObject(draft, "Move Map01 draft marker");
+                if (layer == Layer.SideObjectives) draft.placements.objectivePoints[selected].position = moved;
+                else draft.placements.MoveSupply(selected, moved);
+                placementIssues = null;
+            }
+            else
+            {
+                Undo.RecordObject(data, "Move Map01 layout marker");
+                SetPosition(data, selected, MapRoute.Flat(moved));
+                EditorUtility.SetDirty(data);
+                issues = null;
+            }
             Repaint();
         }
 
@@ -164,7 +221,8 @@ namespace TaskForce.Rts.Editor
             Layer.Start => 1,
             Layer.Waves => data.wavePoints.Length,
             Layer.Rescue => data.rescueCandidates.Length,
-            Layer.SideObjectives => data.objectivePoints?.Length ?? 0,
+            Layer.SideObjectives => draft?.placements.objectivePoints.Length ?? 0,
+            Layer.FixedSupplies => draft?.placements.SupplyCount ?? 0,
             _ => data.terrainZones.Length
         };
 
@@ -175,7 +233,8 @@ namespace TaskForce.Rts.Editor
             Layer.Start => "Formation start",
             Layer.Waves => Map01Layout.WaveId(i),
             Layer.Rescue => Map01Layout.RescueId(i),
-            Layer.SideObjectives => $"{data.objectivePoints[i].id} ({data.objectivePoints[i].region})",
+            Layer.SideObjectives => $"{draft.placements.objectivePoints[i].id} ({draft.placements.objectivePoints[i].region})",
+            Layer.FixedSupplies => FixedLabel(data, i),
             _ => $"{data.terrainZones[i].id} (floor {data.terrainZones[i].floor})"
         };
 
@@ -186,7 +245,7 @@ namespace TaskForce.Rts.Editor
             Layer.Start => MapRoute.Flat(data.formationStart),
             Layer.Waves => data.wavePoints[i],
             Layer.Rescue => data.rescueCandidates[i],
-            Layer.SideObjectives => MapRoute.Flat(data.objectivePoints[i].position),
+
             _ => data.terrainZones[i].bounds.center
         };
 
@@ -206,8 +265,19 @@ namespace TaskForce.Rts.Editor
             }
         }
 
-        private Vector3 MarkerPosition(Map01Layout data, int i) => layer == Layer.SideObjectives
-            ? data.objectivePoints[i].position : At(Position(data, i));
+        private Vector3 MarkerPosition(Map01Layout data, int i) => layer switch
+        {
+            Layer.SideObjectives => draft.placements.objectivePoints[i].position,
+            Layer.FixedSupplies => draft.placements.SupplyAt(i).Point,
+            _ => At(Position(data, i))
+        };
+
+        private string FixedLabel(Map01Layout data, int index)
+        {
+            var row = draft.placements.SupplyAt(index);
+            string region = string.IsNullOrEmpty(row.Region) ? Map01PlacementAudit.InferredRegion(data, row.Point) : row.Region;
+            return $"{row.Item} ×{row.Quantity} · {region ?? "No region"} · floor {row.Floor}";
+        }
 
         private static Vector3 At(Vector2 point) => new(point.x, .1f, point.y);
     }
