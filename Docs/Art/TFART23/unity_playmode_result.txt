@@ -1,0 +1,3 @@
+Unity 6000.3.31f1 PlayMode, TaskForce.Art: 26 total, 26 passed, 0 failed; exit 0.
+TFART23_RUNTIME static=44 tris=64396 submeshes=152 materials=34 actors=11; PBR texture binding, equipment, LOD and lighting valid.
+Hidden batchmode -nographics, BelowNormal, MainWindowHandle=0.

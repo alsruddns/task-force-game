@@ -126,3 +126,6 @@ Locally authored independent original jacket and trouser meshes, fitted collar/s
 
 ## TF-ART-22 original high-to-low jacket bake (2026-12-28)
 Original ART21 continuous garment low mesh, locally generated high-detail cloth fold geometry and fabric shader. Actual Blender Cycles selected-to-active tangent normals, emission albedo and roughness bake, local smoothness mask conversion; new original 1024 maps and editable high source only. Approved ART20 body and prior MPFB CC0/GNM Apache-2.0/CMU ordinary movement provenance unchanged. No external assets, raw weights/motion, paid service, copied reference art or actual equipment functionality.
+
+## TF-ART-23 original industrial block surface/art (2026-12-28)
+Reuse already documented official Poly Haven CC0 1.0 asphalt_01, concrete_pavement, concrete_wall_007 (ART06 provenance ledger, original URLs/hashes and authors retained). New local procedural PBR macro-weathering, original brick mortar courses, original architectural trim and civilian environment geometry; no new third-party downloads, game-reference assets, paid service or external publishing. Existing GNM, MPFB2 and CMU motion provenance unchanged.

@@ -1,0 +1,2 @@
+TFART23_BUILD_PASS {"beforeRenderers":44,"afterRenderers":44,"beforeTriangles":62800,"afterTriangles":64396,"beforeSubmeshes":144,"afterSubmeshes":152,"beforeMaterials":31,"afterMaterials":34,"actors":11,"patchedCells":["1_-2","0_1","1_0","0_-1"]}
+Exiting without the bug reporter. Application will terminate with return code 0
