@@ -196,9 +196,17 @@ namespace TaskForce.Rts
             foreach (var placement in settings.equipment)
             {
                 if (placement == null) continue;
-                var definition = InventoryCatalog.FindEquipment(placement.equipmentId);
-                if (definition != null && TryResolveSpawnPoint(placement.position, out var point) && occupied.Add(point))
+                var definition = InventoryCatalog.FindPickup(placement.equipmentId);
+                if (definition == null || !TryResolveSpawnPoint(placement.position, out var point) || !occupied.Add(point)) continue;
+                if (definition.Kind is ItemKind.Primary or ItemKind.Armor)
                     supplyCrates.Add(new SupplyCrate(point, new ItemInstance(definition), equipmentPickupDistance));
+                else
+                {
+                    int count = definition.Kind == ItemKind.Magazine ? Mathf.Max(1, placement.quantity) : 1;
+                    var items = new ItemInstance[count];
+                    for (int i = 0; i < count; i++) items[i] = new ItemInstance(definition);
+                    supplyCrates.Add(new SupplyCrate(point, items, equipmentPickupDistance));
+                }
             }
         }
 
@@ -212,9 +220,35 @@ namespace TaskForce.Rts
 
         private float equipmentPickupDistance = 3.5f;
 
+        internal SupplyActionResult TransferInventory(SquadUnit source, SquadUnit target, int slot, int quantity)
+        {
+            if (!CanHandleInventory(source) || !CanHandleInventory(target) || source == target)
+                return SupplyActionResult.TransferUnavailable;
+            if (!UnitInventory.InTransferRange(source.transform.position, target.transform.position))
+                return SupplyActionResult.TransferTooFar;
+            return source.Inventory.TransferTo(target.Inventory, slot, quantity) ? SupplyActionResult.ItemsTransferred :
+                SupplyActionResult.TransferUnavailable;
+        }
+
+        private bool CanHandleInventory(SquadUnit unit) => unit != null && squad.Contains(unit) &&
+            !unit.HasExtracted && unit.Inventory?.HasEquipmentSlots == true &&
+            unit.TryGetComponent<Combatant>(out var actor) && actor.Alive && !actor.ActionBlocked;
+
+        internal SupplyActionResult DropInventory(SquadUnit unit, int slot, int quantity)
+        {
+            if (slot is UnitInventory.PrimarySlot or UnitInventory.ArmorSlot)
+                return quantity == 1 ? DropEquipment(unit, slot) : SupplyActionResult.TransferUnavailable;
+            if (!CanHandleInventory(unit) || !TryResolveSpawnPoint(unit.transform.position, out var point))
+                return SupplyActionResult.TransferUnavailable;
+            var items = unit.Inventory.Drop(slot, quantity);
+            if (items == null) return SupplyActionResult.TransferUnavailable;
+            supplyCrates.Add(new SupplyCrate(point, items, equipmentPickupDistance));
+            return SupplyActionResult.EquipmentDropped;
+        }
+
         internal SupplyActionResult DropEquipment(SquadUnit unit, int slot)
         {
-            if (unit == null || !unit.TryGetComponent<Combatant>(out var actor) || !actor.Alive)
+            if (unit == null || unit.HasExtracted || !unit.TryGetComponent<Combatant>(out var actor) || !actor.Alive)
                 return SupplyActionResult.SelectOneLivingMember;
             if (actor.ActionBlocked) return SupplyActionResult.ActionBlocked;
             if (!TryResolveSpawnPoint(unit.transform.position, out var point))

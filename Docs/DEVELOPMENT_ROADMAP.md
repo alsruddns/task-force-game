@@ -252,3 +252,14 @@ AGENTS v20 및 GDD v0.57 §§3, 6.1/6.2, 9.1/9.3/9.6 기준. Map01은 대원별 
 Edit Mode `InventorySlotTests|SupplyCrateTests|CombatDamageTests` 9/9, Play Mode `Map01InventoryTests|Map01InjuryTests|Map01CombatDamageTests|Map01GrowthTests|InfectionFlowTests|SupplyFlowTests` 9/9. 결과는 `Game/TestResults/CORE03A-Edit.xml`, `CORE03A-Play.xml`에 있다. Map01 편성 진입, 상자 습득, 실제 입력 이벤트를 통한 F1과 Esc, UI 포커스 차단, AP와 방어구 교체·드롭·회수 시 현재 쉴드를 확인했다.
 
 Windows x64 `Game/Builds/TFCORE03A/TaskForce.exe`에서 **Use default squad → 대원 한 명 선택 → Take Supply → F1** 경로를 사용한다. 자동 재현은 `-tfCore03A -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -logFile CORE03A-Windows.log`이다. 기존 편성 화면으로 출격하여 8칸, 예비 탄창 8개, 실제 상자 습득과 F1 HUD 칸 치료를 검사했다. Windows 잠금으로 직접 조작, 화면 배치와 한글 글립은 수동 검수가 남았다.
+
+## TF-CORE-03B 탄창박스·양도·드롭·정리
+
+AGENTS v20 및 GDD v0.57 §§9.1/9.6 기준. Map01의 기존 8칸 인벤토리·보급 상자·치료·장비 경로를 재사용했다.
+
+- F1~F5 탄창박스는 개별 아이템이며 처음에 4개, 최대 15개를 담는다. 예비 물자는 빈 박스를 포함한 박스에 슬롯 순서대로 먼저 들어가고, 남는 수량은 F6으로 들어간다. 박스 사용은 내용물의 ID를 유지해 F6으로 옮기고 빈 박스를 남긴다. F6 수량만 과적을 계산한다. 기본 15개 초과분당 이동 스탯 −0.05(−0.5m/s), 가동 상태의 하한은 0.5(5m/s)다. 기동 AP·방어구·다리 골절과 합성하고 중상은 이동 불가가 우선한다. 특성 연결용 기준 20을 코드에 분리했으며 현재 적용 기준은 15다.
+- 생존·미탈출 상태인 대원끼리 9m 이내에서 양도한다. 받는 대원의 호환·공간·사용 중 상태, 수량을 먼저 검증한다. F6 양도분도 받는 대원의 박스를 먼저 채운다. 장비 양도는 받는 대원의 호환 슬롯이 비어 있을 때만 처리하며 기존 바닥 장비 습득·교체는 유지한다. 드롭·양도·회수에서 개별 ID, 박스 내용물, 장전 상태를 보존한다.
+- 한 대원 선택 후 슬롯을 **Give to**(클릭해 수신 대원 변경), **Drop here**, 또는 F1~F5 대상 칸으로 드래그한다. **Shift+드래그**는 수량 입력을 연다. **Sort supplies**는 요청 시에만 F1~F5를 합치고 정렬하며 F6~F8은 그대로 둔다. HUD에 분대 보유량, 예비 탄창, 과적, 빈칸을 표시한다. Map01 출격 지점 주변에 시험용 박스 두 곳과 예비 물자 한 곳을 배치했다.
+- Edit Mode `InventoryLogisticsTests|InventorySlotTests|SupplyCrateTests` 13/13. Play Mode `Map01LogisticsTests|Map01InventoryTests|Map01InjuryTests|Map01GrowthTests|SupplyFlowTests` 8/8. `Game/TestResults/CORE03B-Edit.xml`, `CORE03B-Play.xml`에 기록했다. Map01 편성부터 HUD 습득·박스 사용·양도·2개 분할 드롭 및 회수까지 검증했다.
+
+Windows x64 `Game/Builds/TFCORE03B/TaskForce.exe`에서 **Use default squad → 대원 선택 → 시험 상자 인근에서 Take Supply**로 시작한다. `-tfCore03B -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -logFile CORE03B-Windows.log` 실행 검사는 박스 습득·사용, F6 17개에서 이동속도 29m/s, 내용물 15개가 든 박스 양도를 확인했다. Windows 잠금으로 직접 조작, 한글 글립 및 최종 화면 배치는 미검수다. 예비 수량은 실제 공격·재장전·고장 시스템과 연결하지 않았다.

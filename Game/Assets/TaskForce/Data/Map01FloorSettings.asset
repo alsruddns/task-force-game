@@ -144,6 +144,13 @@ MonoBehaviour:
       position: {x: -1053, y: 0, z: -1097}
     - equipmentId: armor.reinforced
       position: {x: -1047, y: 0, z: -1097}
+    - equipmentId: ammo.box
+      position: {x: -1055, y: 0, z: -1106}
+    - equipmentId: ammo.box
+      position: {x: -1045, y: 0, z: -1106}
+    - equipmentId: ammo.common
+      quantity: 20
+      position: {x: -1053, y: 0, z: -1112}
   infection:
     hitChance: 0.2
     durationSeconds: 120

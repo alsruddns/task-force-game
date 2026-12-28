@@ -53,7 +53,10 @@ namespace TaskForce.Rts.Editor
             settings.supplies.equipment = new[]
             {
                 new SupplySettings.EquipmentPlacement { equipmentId = "armor.light", position = layout.formationStart + new Vector3(-3, 0, 8) },
-                new SupplySettings.EquipmentPlacement { equipmentId = "armor.reinforced", position = layout.formationStart + new Vector3(3, 0, 8) }
+                new SupplySettings.EquipmentPlacement { equipmentId = "armor.reinforced", position = layout.formationStart + new Vector3(3, 0, 8) },
+                new SupplySettings.EquipmentPlacement { equipmentId = "ammo.box", position = layout.formationStart + new Vector3(-5, 0, -1) },
+                new SupplySettings.EquipmentPlacement { equipmentId = "ammo.box", position = layout.formationStart + new Vector3(5, 0, -1) },
+                new SupplySettings.EquipmentPlacement { equipmentId = "ammo.common", quantity = 20, position = layout.formationStart + new Vector3(-3, 0, -7) }
             };
             settings.waveDemo.spawnPoints = Array.Empty<Vector3>();
             settings.survival.rescuePoints = Array.Empty<Vector3>();

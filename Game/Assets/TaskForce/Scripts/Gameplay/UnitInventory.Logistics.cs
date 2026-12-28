@@ -1,0 +1,168 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace TaskForce.Rts
+{
+    internal sealed partial class UnitInventory
+    {
+        internal const float TransferDistance = 9;
+        internal const int StandardReserveLimit = 15, BandolierReserveLimit = 20;
+        internal const int BoxCapacity = 15, StartingBoxQuantity = 4;
+        private const float PenaltyPerReserve = .05f;
+        private const float MinimumMoveStat = .5f;
+
+        internal static bool InTransferRange(UnityEngine.Vector3 source, UnityEngine.Vector3 target) =>
+            (source - target).sqrMagnitude <= TransferDistance * TransferDistance;
+
+        internal int ReserveCount => HasEquipmentSlots ? Quantity(ReserveSlot) : 0;
+        internal int Overload => Math.Max(0, ReserveCount - StandardReserveLimit);
+        internal int StoredSupplyCount => HasEquipmentSlots ? ReserveCount + slots.Take(generalCount).Sum(
+            slot => slot.Sum(item => item.BoxCount)) : 0;
+
+        internal static float ApplyLoad(float moveStat, int reserve, float movementFactor, bool blocked,
+            int reserveLimit = StandardReserveLimit)
+        {
+            if (blocked) return 0;
+            return Math.Max(MinimumMoveStat, (moveStat - Math.Max(0, reserve - reserveLimit) * PenaltyPerReserve) * movementFactor);
+        }
+
+        internal IReadOnlyList<ItemInstance> ItemsAt(int slot) => slots[slot].AsReadOnly();
+
+        private bool CanRemove(int slot, int quantity) =>
+            HasEquipmentSlots && !IsUsing && quantity > 0 && quantity <= Quantity(slot);
+
+        internal bool TransferTo(UnitInventory target, int slot, int quantity)
+        {
+            if (target == null || target == this || !CanRemove(slot, quantity) ||
+                !target.CanReceive(At(slot).Definition, quantity, allowEquipment: true)) return false;
+            target.Receive(RemoveBatch(slot, quantity));
+            NotifyMoved(slot);
+            return true;
+        }
+
+        internal bool MoveGeneral(int source, int target, int quantity)
+        {
+            if ((uint)source >= generalCount || (uint)target >= generalCount || source == target ||
+                !CanRemove(source, quantity)) return false;
+            var definition = At(source).Definition;
+            var destination = At(target);
+            if (destination != null && !destination.Definition.SameDefinition(definition)) return false;
+            if (quantity > StackLimit(definition) - Quantity(target)) return false;
+            foreach (var item in RemoveBatch(source, quantity)) StoreAt(target, item);
+            Changed?.Invoke();
+            return true;
+        }
+
+        internal ItemInstance[] Drop(int slot, int quantity)
+        {
+            if (!CanRemove(slot, quantity)) return null;
+            var items = RemoveBatch(slot, quantity);
+            NotifyMoved(slot);
+            return items;
+        }
+
+        internal bool SortGeneral()
+        {
+            if (!HasEquipmentSlots || IsUsing) return false;
+            var ordered = slots.Take(generalCount).SelectMany(items => items)
+                .OrderBy(item => item.Definition.Id, StringComparer.Ordinal).ToArray();
+            for (int i = 0; i < generalCount; i++) slots[i].Clear();
+            foreach (var item in ordered) slots[FindSupplySpace(item.Definition)].Add(item);
+            Changed?.Invoke();
+            return true;
+        }
+
+        internal bool TryReceiveLoose(ItemInstance[] items)
+        {
+            if (items == null || items.Length == 0 || items[0] == null) return false;
+            var definition = items[0].Definition;
+            if (items.Any(item => item == null || item.Owner != null || item.Container != null ||
+                !item.Definition.SameDefinition(definition)) || items.Distinct().Count() != items.Length ||
+                !CanReceive(definition, items.Length)) return false;
+            Receive(items);
+            return true;
+        }
+
+        private bool CanReceive(ItemDefinition definition, int quantity, bool allowEquipment = false)
+        {
+            if (!definition.Compatible(role) || IsUsing) return false;
+            switch (definition.Kind)
+            {
+                case ItemKind.Magazine: return HasEquipmentSlots;
+                case ItemKind.Primary: return allowEquipment && HasEquipmentSlots && At(PrimarySlot) == null;
+                case ItemKind.Armor: return allowEquipment && HasEquipmentSlots && At(ArmorSlot) == null;
+                case ItemKind.MagazineBox:
+                    if (!HasEquipmentSlots) return false;
+                    break;
+            }
+            long space = 0;
+            int limit = StackLimit(definition);
+            for (int slot = 0; slot < generalCount; slot++)
+            {
+                var existing = At(slot)?.Definition;
+                if (existing == null) space += limit;
+                else if (existing.Id == definition.Id)
+                {
+                    if (!existing.SameDefinition(definition)) return false;
+                    space += limit - Quantity(slot);
+                }
+            }
+            return space >= quantity;
+        }
+
+        private void Receive(ItemInstance[] items)
+        {
+            var kind = items[0].Definition.Kind;
+            foreach (var item in items)
+            {
+                switch (kind)
+                {
+                    case ItemKind.Magazine: StoreMagazine(item); break;
+                    case ItemKind.Primary: StoreAt(PrimarySlot, item); break;
+                    case ItemKind.Armor: StoreAt(ArmorSlot, item); break;
+                    default: StoreAt(FindSupplySpace(item.Definition), item); break;
+                }
+            }
+            if (kind is ItemKind.Primary or ItemKind.Armor) EquipmentChanged?.Invoke();
+            Changed?.Invoke();
+        }
+
+        private int StackLimit(ItemDefinition definition) => HasEquipmentSlots ? definition.StackLimit : 1;
+
+        private void StoreMagazine(ItemInstance item)
+        {
+            for (int slot = 0; slot < generalCount; slot++)
+            {
+                var box = At(slot);
+                if (box?.Definition.Kind != ItemKind.MagazineBox || box.BoxCount == BoxCapacity) continue;
+                box.PutMagazine(item);
+                return;
+            }
+            StoreAt(ReserveSlot, item);
+        }
+
+        internal bool EmptyMagazineBox(int slot)
+        {
+            var item = At(slot);
+            if (!HasEquipmentSlots || IsUsing || item?.Definition.Kind != ItemKind.MagazineBox || item.BoxCount == 0) return false;
+            foreach (var magazine in item.EmptyBox()) StoreAt(ReserveSlot, magazine);
+            Changed?.Invoke();
+            return true;
+        }
+
+        private ItemInstance[] RemoveBatch(int slot, int quantity)
+        {
+            var batch = slots[slot].GetRange(0, quantity).ToArray();
+            slots[slot].RemoveRange(0, quantity);
+            foreach (var item in batch) item.Owner = null;
+            return batch;
+        }
+
+        private void NotifyMoved(int slot)
+        {
+            if (slot is PrimarySlot or ArmorSlot) EquipmentChanged?.Invoke();
+            Changed?.Invoke();
+        }
+    }
+}

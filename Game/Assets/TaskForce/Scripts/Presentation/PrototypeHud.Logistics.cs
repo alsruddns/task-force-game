@@ -1,0 +1,114 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+namespace TaskForce.Rts
+{
+    public sealed partial class PrototypeHud
+    {
+        private sealed class InventoryMove
+        {
+            internal SquadUnit Source, Recipient;
+            internal ItemInstance Item;
+            internal int Slot, TargetSlot = -1;
+            internal bool SelectQuantity, IsTransfer;
+        }
+
+        private SquadUnit recipient;
+        private InventoryMove inventoryDrag, pendingMove;
+        private int lastDragFrame = -1;
+
+        private static bool EligibleRecipient(SquadUnit unit) => unit != null && !unit.HasExtracted &&
+            unit.Inventory != null && unit.TryGetComponent<Combatant>(out var actor) && actor.Alive;
+
+        private SquadUnit NextRecipient(SquadUnit current)
+        {
+            var units = command.SquadMembers;
+            int index = -1;
+            for (int i = 0; i < units.Count; i++) if (units[i] == current) index = i;
+            for (int offset = 1; offset <= units.Count; offset++)
+            {
+                var unit = units[(index + offset) % units.Count];
+                if (unit != inspectedUnit && EligibleRecipient(unit)) return unit;
+            }
+            return null;
+        }
+
+        private string RecipientLabel()
+        {
+            for (int i = 0; i < command.SquadMembers.Count; i++)
+                if (command.SquadMembers[i] == recipient && recipient != null)
+                    return UiText.Get("InventoryCycleRecipient", $"{i + 1} · {recipient.UnitId}");
+            return UiText.Get("InventoryNoRecipient");
+        }
+
+        private void CycleRecipient()
+        {
+            recipient = NextRecipient(recipient);
+            RefreshInventoryPanel();
+            UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
+        }
+
+        private void BeginInventoryDrag(int slot)
+        {
+            lastDragFrame = Time.frameCount;
+            var item = inventorySubject?.At(slot);
+            if (item == null || pendingMove != null || healthSubject.ActionBlocked || inventorySubject.IsUsing) return;
+            var keyboard = Keyboard.current;
+            bool split = keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
+            inventoryDrag = new InventoryMove { Source = inspectedUnit, Item = item, Slot = slot, SelectQuantity = split };
+        }
+
+        private void EndInventoryDrag(Vector2 position)
+        {
+            lastDragFrame = Time.frameCount;
+            var request = inventoryDrag;
+            inventoryDrag = null;
+            if (request == null || request.Source != inspectedUnit) return;
+            if (Contains(recipientZone, position))
+            {
+                if (recipient == null) return;
+                request.Recipient = recipient;
+                request.IsTransfer = true;
+            }
+            else if (!Contains(dropZone, position))
+            {
+                for (int i = 0; i < UnitInventory.GeneralSlots; i++)
+                    if (Contains(inventoryButtons[i], position)) { request.TargetSlot = i; break; }
+                if (request.TargetSlot < 0 || request.TargetSlot == request.Slot) return;
+            }
+            pendingMove = request;
+            int quantity = inventorySubject.Quantity(request.Slot);
+            if (!request.SelectQuantity || quantity == 1) FinishInventoryMove(quantity);
+            else
+            {
+                RefreshInventoryPanel();
+                quantityField.SetTextWithoutNotify("1");
+                quantityField.ActivateInputField();
+            }
+        }
+
+        private static bool Contains(Button button, Vector2 point) =>
+            RectTransformUtility.RectangleContainsScreenPoint((RectTransform)button.transform, point);
+
+        private void FinishInventoryMove(int quantity)
+        {
+            var request = pendingMove;
+            pendingMove = null;
+            if (request == null) return;
+            if (request.Source != inspectedUnit || inventorySubject?.At(request.Slot) != request.Item)
+            {
+                ShowSupplyResult(SupplyActionResult.TransferUnavailable);
+                RefreshInventoryPanel();
+                return;
+            }
+            var result = request.IsTransfer
+                ? command.TransferInventory(request.Source, request.Recipient, request.Slot, quantity)
+                : request.TargetSlot >= 0
+                    ? command.MoveInventory(request.Source, request.Slot, request.TargetSlot, quantity)
+                    : command.DropInventory(request.Source, request.Slot, quantity);
+            ShowSupplyResult(result);
+            RefreshInventoryPanel();
+        }
+    }
+}

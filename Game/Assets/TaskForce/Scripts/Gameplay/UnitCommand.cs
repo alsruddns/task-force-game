@@ -136,6 +136,33 @@ namespace TaskForce.Rts
             IsMapPreview && TryGetSingleLivingMember(out var unit, out var actor) && unit.Inventory != null
                 ? unit.Inventory.UseSlot(actor, slot) : SupplyActionResult.SelectOneLivingMember;
 
+        internal IReadOnlyList<SquadUnit> SquadMembers => selection.Units;
+
+        internal SupplyActionResult TransferInventory(SquadUnit source, SquadUnit target, int slot, int quantity) =>
+            IsMapPreview && TryGetSingleLivingMember(out var selected, out _) && selected == source
+                ? ActiveEncounter.TransferInventory(source, target, slot, quantity) : SupplyActionResult.SelectOneLivingMember;
+
+        internal SupplyActionResult DropInventory(SquadUnit source, int slot, int quantity) =>
+            IsMapPreview && TryGetSingleLivingMember(out var selected, out _) && selected == source
+                ? ActiveEncounter.DropInventory(source, slot, quantity) : SupplyActionResult.SelectOneLivingMember;
+
+        internal SupplyActionResult MoveInventory(SquadUnit source, int slot, int targetSlot, int quantity)
+        {
+            if (!IsMapPreview || !TryGetSingleLivingMember(out var selected, out var actor) || selected != source)
+                return SupplyActionResult.SelectOneLivingMember;
+            if (actor.ActionBlocked || source.HasExtracted) return SupplyActionResult.ActionBlocked;
+            return source.Inventory.MoveGeneral(slot, targetSlot, quantity) ? SupplyActionResult.ItemsTransferred :
+                SupplyActionResult.TransferUnavailable;
+        }
+
+        internal SupplyActionResult SortInventory()
+        {
+            if (!IsMapPreview || !TryGetSingleLivingMember(out var unit, out var actor))
+                return SupplyActionResult.SelectOneLivingMember;
+            if (actor.ActionBlocked || unit.HasExtracted) return SupplyActionResult.ActionBlocked;
+            return unit.Inventory.SortGeneral() ? SupplyActionResult.InventorySorted : SupplyActionResult.TransferUnavailable;
+        }
+
         internal SupplyActionResult DropEquipment(int slot) =>
             IsMapPreview && TryGetSingleLivingMember(out var unit, out _)
                 ? ActiveEncounter.DropEquipment(unit, slot) : SupplyActionResult.SelectOneLivingMember;

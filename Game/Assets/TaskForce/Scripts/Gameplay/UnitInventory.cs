@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace TaskForce.Rts
 {
-    internal sealed class UnitInventory
+    internal sealed partial class UnitInventory
     {
         internal const int GeneralSlots = 5, ReserveSlot = 5, PrimarySlot = 6, ArmorSlot = 7, SlotCount = 8;
         private const double UseSeconds = 1;
@@ -58,18 +58,8 @@ namespace TaskForce.Rts
 
         internal bool TryStore(ItemInstance item)
         {
-            if (item == null || item.Owner != null || !item.Definition.Compatible(role)) return false;
-            var definition = item.Definition;
-            int slot;
-            if (definition.Kind == ItemKind.Magazine && HasEquipmentSlots)
-                slot = ReserveSlot;
-            else if (definition.IsSupply)
-                slot = FindSupplySpace(definition);
-            else
-                return false;
-            if (slot < 0) return false;
-            StoreAt(slot, item);
-            Changed?.Invoke();
+            if (item == null || item.Owner != null || item.Container != null || !CanReceive(item.Definition, 1)) return false;
+            Receive(new[] { item });
             return true;
         }
 
@@ -86,7 +76,7 @@ namespace TaskForce.Rts
                 }
                 if (current.Id != definition.Id) continue;
                 if (!current.SameDefinition(definition)) return -1;
-                if (stack < 0 && slots[i].Count < (HasEquipmentSlots ? definition.StackLimit : 1)) stack = i;
+                if (stack < 0 && slots[i].Count < StackLimit(definition)) stack = i;
             }
             return stack >= 0 ? stack : open;
         }
@@ -150,6 +140,8 @@ namespace TaskForce.Rts
             var item = At(slot);
             if (item == null) return SupplyActionResult.EmptyInventorySlot;
             if ((uint)slot >= generalCount) return SupplyActionResult.EquipmentPassive;
+            if (item.Definition.Kind == ItemKind.MagazineBox)
+                return EmptyMagazineBox(slot) ? SupplyActionResult.BoxEmptied : SupplyActionResult.BoxEmpty;
             if (!actor.UsesInjuries) return Complete(actor, slot);
             var availability = item.Definition.CanUse(actor);
             if (availability != SupplyActionResult.Treating) return availability;

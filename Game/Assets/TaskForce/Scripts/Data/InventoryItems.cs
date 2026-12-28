@@ -1,8 +1,9 @@
 using System;
+using System.Collections.Generic;
 
 namespace TaskForce.Rts
 {
-    internal enum ItemKind { Treatment, InfectionCure, Other, Magazine, Primary, Armor }
+    internal enum ItemKind { Treatment, InfectionCure, Other, Magazine, Primary, Armor, MagazineBox }
     internal enum PrimaryClass { None, Rifle, Precision, Support, CloseRange }
 
     internal sealed class ItemDefinition
@@ -61,6 +62,7 @@ namespace TaskForce.Rts
             new(id, key, ItemKind.Primary, category: category, roles: roles);
 
         internal static ItemDefinition Magazine { get; } = new("ammo.common", "ItemMagazine", ItemKind.Magazine, stack: int.MaxValue);
+        internal static ItemDefinition MagazineBox { get; } = new("ammo.box", "ItemMagazineBox", ItemKind.MagazineBox);
     }
 
     internal static class InventoryCatalog
@@ -81,7 +83,12 @@ namespace TaskForce.Rts
 
         private static readonly ItemDefinition[] Equipment = { Rifle, Precision, Support, CloseRange, Light, Reinforced, Special, SpecialSuit };
 
-        internal static ItemDefinition FindEquipment(string id) => Array.Find(Equipment, item => item.Id == id);
+        internal static ItemDefinition FindPickup(string id) => id switch
+        {
+            "ammo.common" => ItemDefinition.Magazine,
+            "ammo.box" => ItemDefinition.MagazineBox,
+            _ => Array.Find(Equipment, item => item.Id == id)
+        };
 
         internal static ItemDefinition StartingPrimary(string role) =>
             Array.Find(Equipment, item => item.Kind == ItemKind.Primary && item.Compatible(role));
@@ -97,6 +104,26 @@ namespace TaskForce.Rts
         internal ItemDefinition Definition { get; }
         internal int LoadedMagazines { get; }
         internal UnitInventory Owner { get; set; }
+        internal ItemInstance Container { get; private set; }
+        private readonly List<ItemInstance> contents;
+        internal int BoxCount => contents?.Count ?? 0;
+        internal IReadOnlyList<ItemInstance> BoxContents => contents == null ? Array.Empty<ItemInstance>() : contents.AsReadOnly();
+
+        internal void PutMagazine(ItemInstance magazine)
+        {
+            if (contents == null || BoxCount >= UnitInventory.BoxCapacity || magazine.Definition.Kind != ItemKind.Magazine ||
+                magazine.Owner != null || magazine.Container != null) throw new InvalidOperationException("Invalid magazine deposit.");
+            magazine.Container = this;
+            contents.Add(magazine);
+        }
+
+        internal ItemInstance[] EmptyBox()
+        {
+            var magazines = contents.ToArray();
+            contents.Clear();
+            foreach (var magazine in magazines) magazine.Container = null;
+            return magazines;
+        }
 
         internal ItemInstance(ItemDefinition definition, int loadedMagazines = 0)
         {
@@ -104,6 +131,10 @@ namespace TaskForce.Rts
             if (loadedMagazines < 0 || loadedMagazines > (definition.Kind == ItemKind.Primary ? 1 : 0))
                 throw new ArgumentOutOfRangeException(nameof(loadedMagazines));
             LoadedMagazines = loadedMagazines;
+            if (definition.Kind != ItemKind.MagazineBox) return;
+            contents = new List<ItemInstance>(UnitInventory.BoxCapacity);
+            for (int i = 0; i < UnitInventory.StartingBoxQuantity; i++)
+                PutMagazine(new ItemInstance(ItemDefinition.Magazine));
         }
     }
 }

@@ -53,10 +53,12 @@ namespace TaskForce.Rts
 
         internal float StatusReduction => AttributeRank(GrowthAttribute.Defense) * GrowthInvestment.StatusReductionPerRank;
 
-        internal float WalkSpeed => (roleStats.GetValueOrDefault().WalkSpeed +
-            (AttributeRank(GrowthAttribute.Mobility) * GrowthInvestment.MovementStatPerRank +
-                (EquippedArmor?.Armor.MoveStat ?? 0)) * Map01Layout.MetersPerSecondPerStat) *
-            (HasInjury(Injury.LegFracture) ? InjuryRules.LegSpeed : 1);
+        internal float WalkSpeed => UnitInventory.ApplyLoad(
+            roleStats.GetValueOrDefault().WalkSpeed / Map01Layout.MetersPerSecondPerStat +
+                AttributeRank(GrowthAttribute.Mobility) * GrowthInvestment.MovementStatPerRank +
+                (EquippedArmor?.Armor.MoveStat ?? 0),
+            squadMember?.Inventory?.ReserveCount ?? 0, HasInjury(Injury.LegFracture) ? InjuryRules.LegSpeed : 1, ActionBlocked) *
+            Map01Layout.MetersPerSecondPerStat;
         internal float SprintCost => HasInjury(Injury.Minor) ? InjuryRules.MinorSprintCost : 1;
         internal bool ActionBlocked => HasInjury(Injury.Critical);
         internal bool CanSprintOrJump => !ActionBlocked && !HasInjury(Injury.LegFracture);
@@ -170,7 +172,10 @@ namespace TaskForce.Rts
             armor = roleStats.HasValue ? null : stats.armor;
             shield.Reset(roleStats.HasValue ? EquippedArmor?.Armor.Shield ?? 0 : armor?.shield ?? 0);
             if (roleStats.HasValue && squadMember.Inventory != null)
+            {
                 squadMember.Inventory.EquipmentChanged += RefreshEquipment;
+                squadMember.Inventory.Changed += RefreshInventoryWalkSpeed;
+            }
             nextHit = nextPath = Requests = 0;
             SetOrder(Enemy ? Order.Hunt : Order.Stop);
         }
@@ -273,10 +278,15 @@ namespace TaskForce.Rts
             HealthChanged?.Invoke();
         }
 
+        private void RefreshInventoryWalkSpeed() => navigation.SetWalkSpeed(WalkSpeed);
+
         private void OnDestroy()
         {
             if (squadMember != null && squadMember.Inventory != null)
+            {
                 squadMember.Inventory.EquipmentChanged -= RefreshEquipment;
+                squadMember.Inventory.Changed -= RefreshInventoryWalkSpeed;
+            }
         }
 
         private void OnDisable()

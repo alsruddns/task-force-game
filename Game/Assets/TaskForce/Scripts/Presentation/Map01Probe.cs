@@ -19,17 +19,50 @@ namespace TaskForce.Rts
         private static bool DamageSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore02A") >= 0;
         private static bool InjurySmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore02B") >= 0;
         private static bool InventorySmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore03A") >= 0;
+        private static bool LogisticsSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore03B") >= 0;
         internal static bool Requested => InjurySmokeRequested || DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            StartCoroutine(InventorySmokeRequested ? VerifyInventoryPlayer() :
+            StartCoroutine(LogisticsSmokeRequested ? VerifyLogisticsPlayer() : InventorySmokeRequested ? VerifyInventoryPlayer() :
                 InjurySmokeRequested ? VerifyInjuryPlayer() : DamageSmokeRequested ? VerifyDamagePlayer() :
                 PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifyLogisticsPlayer()
+        {
+            yield return null;
+            var command = GetComponent<UnitCommand>();
+            var selection = GetComponent<UnitSelection>();
+            bool opened = Press("Use default squad");
+            yield return null;
+            if (!opened || !command.AcceptsWorldInput)
+            {
+                Debug.LogError("TFCORE03B: formation did not deploy.");
+                Application.Quit(2);
+                yield break;
+            }
+
+            var source = selection.Units[0];
+            var target = selection.Units[1];
+            selection.SelectSingle(source, false);
+            bool picked = source.Navigation.Agent.Warp(new Vector3(-1055, 0, -1106)) &&
+                Press("Take Treatment Button") && source.Inventory.At(0)?.BoxCount == 4;
+            bool used = picked && Press("Inventory F1") && source.Inventory.ReserveCount == 12 &&
+                source.Inventory.At(0).BoxCount == 0;
+            bool stocked = used && source.Navigation.Agent.Warp(new Vector3(-1053, 0, -1112)) &&
+                Press("Take Treatment Button") && source.Inventory.At(0).BoxCount == 15;
+            float speed = source.Navigation.Agent.speed;
+            target.Navigation.Agent.Warp(source.transform.position + Vector3.right * 7);
+            bool moved = stocked && command.TransferInventory(source, target, 0, 1) == SupplyActionResult.ItemsTransferred &&
+                target.Inventory.At(0)?.BoxCount == 15;
+            bool ok = moved && source.Inventory.ReserveCount == 17 && Mathf.Approximately(speed, 29);
+            Debug.Log($"TFCORE03B: box picked={picked}; used={used}; reserve={source.Inventory.ReserveCount}; speed={speed}; transferred={moved}; pass={ok}.");
+            Application.Quit(ok ? 0 : 2);
         }
 
         private IEnumerator VerifyInventoryPlayer()
