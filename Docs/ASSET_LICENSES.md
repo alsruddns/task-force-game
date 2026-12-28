@@ -159,3 +159,6 @@ No new motion assets, model, textures or third-party license. Uses exact prior A
 
 ### TF-ART-33 — Noah and Alex wardrobe variants
 Original in-project material tints of existing TF-ART-21/22/26 artist-authored textiles; no new external asset, no external insignia, no new texture or model provenance. Exact previously licensed MPFB2 CC0 53-bone male base, original clothing meshes/normal maps and original cosmetic modules reused; CMU motion derivatives as recorded in TF-ART-15B. No new rig, motion or gameplay asset.
+
+### TF-ART-34 — Marcus and Owen wardrobe design
+Original in-project garment triangle partitions and non-functional decorative canvas satchel/cloth strap mesh (procedural source `BuildWardrobes34.cs`). Existing ART21/22/26 self-authored textile maps and already-licensed MPFB2 CC0 native base/CMU-derived ordinary motion reused; no new external textures, models, protected graphics or real equipment assets.
