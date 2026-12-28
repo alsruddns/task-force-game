@@ -16,7 +16,8 @@ namespace TaskForce.Rts
             public int schemaVersion = 1, seed, logicalProcessors, systemMemoryMiB, width, height, squadSize;
             public string build, version, unity, os, cpu, graphicsApi, gpu, mode, difficulty, startedUtc, endedUtc, ending;
             public string cpuMetric = "Unity ProfilerRecorder Main Thread (ns converted to ms)";
-            public string gpuFrameMs = "N/A", fps = "N/A";
+            public string gpuFrameMs = "N/A", fps = "N/A", endingStatus, matchOutcome;
+            public int frameTimingSamples, fpsSamples, peakActiveNpc, matchFinalWave;
             public double realSeconds, gameStartSeconds, gameEndSeconds;
             public GameGraphicsRuntime.GraphicsObservation graphicsAtStart, graphicsAtEnd;
             public CameraSceneOptions cameraSceneAtStart, cameraSceneAtEnd;
@@ -33,7 +34,8 @@ namespace TaskForce.Rts
         private readonly List<double> frames = new(8192);
         private readonly string directory;
         private readonly StreamWriter csv;
-        private double totalMs;
+        private double totalMs, renderedSeconds, gpuTotalMs;
+        private ulong lastTimingTimestamp;
         private bool completed;
         internal Summary Report { get; }
         internal bool StopRequested => File.Exists(Path.Combine(directory, "stop.request"));
@@ -76,6 +78,24 @@ namespace TaskForce.Rts
             Report.cpuSamples++;
         }
 
+        internal void RenderedFrame(double seconds)
+        {
+            if (!double.IsFinite(seconds) || seconds <= 0) return;
+            renderedSeconds += seconds;
+            Report.fpsSamples++;
+        }
+
+        internal void UnityFrameTiming(ulong timestamp, double cpuMs, double gpuMs)
+        {
+            if (timestamp == 0 || timestamp <= lastTimingTimestamp) return;
+            lastTimingTimestamp = timestamp;
+            bool gpuValid = double.IsFinite(gpuMs) && gpuMs > 0;
+            if (gpuValid || (double.IsFinite(cpuMs) && cpuMs > 0)) Report.frameTimingSamples++;
+            if (!gpuValid) return;
+            gpuTotalMs += gpuMs;
+            Report.gpuTimingSamples++;
+        }
+
         internal void Event(string kind, string detail)
         {
             csv.WriteLine(FormattableString.Invariant(
@@ -89,6 +109,7 @@ namespace TaskForce.Rts
         internal void Sample()
         {
             var r = Report;
+            r.peakActiveNpc = Math.Max(r.peakActiveNpc, r.activeNpc);
             csv.WriteLine(string.Join(",", new[]
             {
                 "sample", r.realSeconds.ToString("F6", CultureInfo.InvariantCulture),
@@ -108,6 +129,16 @@ namespace TaskForce.Rts
         {
             if (completed) return;
             Report.ending = ending;
+            Report.endingStatus = ending switch
+            {
+                "match_ended" => "match_resolved",
+                "stop_requested" or "application_quit" or "scene_closed" or "match_left" => "capture_stopped_early",
+                _ => null
+            };
+            if (Report.fpsSamples > 0)
+                Report.fps = (Report.fpsSamples / renderedSeconds).ToString("F2", CultureInfo.InvariantCulture);
+            if (gpuTotalMs > 0)
+                Report.gpuFrameMs = (gpuTotalMs / Report.gpuTimingSamples).ToString("F3", CultureInfo.InvariantCulture);
             Report.endedUtc = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
             if (frames.Count > 0)
             {

@@ -9,19 +9,39 @@ namespace TaskForce.Rts
 {
     public sealed partial class Map01Probe
     {
-        private static bool PerformanceRequested =>
-            Array.IndexOf(Environment.GetCommandLineArgs(), "-tfPerformance") >= 0;
+#if TF_INTERNAL_QA
+        private const bool QaPerformanceBuild = true;
+#else
+        private const bool QaPerformanceBuild = false;
+#endif
+        private const string QaPerformanceFlag = "-tfQaPerformance";
+        private static bool PerformanceRequested => PerformanceEnabled(Environment.GetCommandLineArgs(), QaPerformanceBuild);
+
+        internal static bool PerformanceEnabled(string[] args, bool internalQa) =>
+            (internalQa && args.Contains(QaPerformanceFlag)) ||
+            (args.Contains("-tfPerformance") &&
+                (args.Contains("-tfPerformanceSmoke") || args.Contains("-tfPerformanceLive")));
 
         private IEnumerator RunPerformancePlayer()
         {
             yield return null;
             var args = Environment.GetCommandLineArgs();
+            bool qa = QaPerformanceBuild && args.Contains(QaPerformanceFlag);
             bool smoke = args.Contains("-tfPerformanceSmoke");
             bool live = args.Contains("-tfPerformanceLive");
+            if (qa && !args.Contains("-tfPerformanceOutput"))
+            {
+                args = args.Concat(new[]
+                {
+                    "-tfPerformanceOutput", Path.Combine(Application.persistentDataPath, "QA-Performance"),
+                    "-tfPerformanceBuild", "TFCORE21C",
+                    "-tfPerformanceRun", DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")[..8]
+                }).ToArray();
+            }
             if (TraitProfile.RegularProfileAllowed || (Application.isBatchMode && !smoke && !live) || (smoke && live) ||
                 ((smoke || live) && (!Application.isBatchMode || SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)) ||
                 (live && Time.timeScale != 1) ||
-                !int.TryParse(PerformanceArg(args, "-tfFarmSeed"), out _) ||
+                ((!qa || smoke || live) && !int.TryParse(PerformanceArg(args, "-tfFarmSeed"), out _)) ||
                 !TryPerformanceDirectory(args, out string folder, out string build))
             {
                 Debug.LogError("Map01 diagnostics require a new run directory, explicit seed/build, and headless batch mode for bounded smoke.");

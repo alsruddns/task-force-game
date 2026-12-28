@@ -9,6 +9,17 @@ namespace TaskForce.Rts.Tests
     public sealed class PerformanceTraceTests
     {
         [Test]
+        public void ManualPerformanceFlagRequiresTheInternalQaBuildAndIsOffByDefault()
+        {
+            Assert.That(Map01Probe.PerformanceEnabled(Array.Empty<string>(), true), Is.False);
+            Assert.That(Map01Probe.PerformanceEnabled(Array.Empty<string>(), false), Is.False);
+            Assert.That(Map01Probe.PerformanceEnabled(new[] { "-tfQaPerformance" }, false), Is.False);
+            Assert.That(Map01Probe.PerformanceEnabled(new[] { "-tfQaPerformance" }, true), Is.True);
+            Assert.That(Map01Probe.PerformanceEnabled(new[] { "-tfPerformance" }, false), Is.False);
+            Assert.That(Map01Probe.PerformanceEnabled(new[] { "-tfPerformance", "-tfPerformanceSmoke" }, false), Is.True);
+        }
+
+        [Test]
         public void RecordsCpuPercentilesMissingCountersAndBothClocks()
         {
             string folder = Path.Combine(Path.GetTempPath(), "tf-performance-" + Guid.NewGuid().ToString("N"));
@@ -33,6 +44,10 @@ namespace TaskForce.Rts.Tests
                 Assert.That(lines[3].Split(','), Has.Length.EqualTo(lines[0].Split(',').Length));
                 var report = JsonUtility.FromJson<PerformanceTrace.Summary>(File.ReadAllText(Path.Combine(folder, "summary.json")));
                 Assert.That(report.ending, Is.EqualTo("stop_requested"));
+                Assert.That(report.endingStatus, Is.EqualTo("capture_stopped_early"));
+                Assert.That(report.peakActiveNpc, Is.EqualTo(9));
+                Assert.That(report.frameTimingSamples, Is.Zero);
+                Assert.That(report.fpsSamples, Is.Zero);
                 Assert.That(report.realSeconds, Is.EqualTo(2.5));
                 Assert.That(report.gameEndSeconds - report.gameStartSeconds, Is.EqualTo(45.25));
                 Assert.That(report.observedFrames, Is.EqualTo(101));
@@ -52,6 +67,37 @@ namespace TaskForce.Rts.Tests
             finally
             {
                 CultureInfo.CurrentCulture = previous;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [Test]
+        public void OnlyCountsFreshValidTimingAndObservedFrames()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "tf-performance-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var report = new PerformanceTrace.Summary();
+                using var trace = new PerformanceTrace(folder, report);
+                trace.UnityFrameTiming(0, 8, 4);
+                trace.UnityFrameTiming(1, 8, 0);
+                trace.UnityFrameTiming(1, 8, 4);
+                trace.UnityFrameTiming(2, 8, 5);
+                trace.UnityFrameTiming(3, double.NaN, double.PositiveInfinity);
+                trace.RenderedFrame(.01);
+                trace.RenderedFrame(.03);
+                trace.RenderedFrame(0);
+                trace.Finish("match_ended");
+
+                Assert.That(report.frameTimingSamples, Is.EqualTo(2));
+                Assert.That(report.gpuTimingSamples, Is.EqualTo(1));
+                Assert.That(report.gpuFrameMs, Is.EqualTo("5.000"));
+                Assert.That(report.fpsSamples, Is.EqualTo(2));
+                Assert.That(report.fps, Is.EqualTo("50.00"));
+                Assert.That(report.endingStatus, Is.EqualTo("match_resolved"));
+            }
+            finally
+            {
                 if (Directory.Exists(folder)) Directory.Delete(folder, true);
             }
         }

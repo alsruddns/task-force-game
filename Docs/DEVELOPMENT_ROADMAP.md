@@ -1240,3 +1240,8 @@ QA 빌드의 제품 이름은 **Task Force Game QA**다. Windows에서 일반 �
 - `feature/graphics`의 원본 경로와 키를 읽기 전용으로 확인했다. `Game/Assets/TaskForce/Art/` 아래 ART35의 `TFART35/TFART35_Preview.unity`와 `TFART35/Meshes/Victor_Base_Near.asset`, ART41의 `TFART41/Meshes/Male_Light_Near.asset`·`Cap_Male_Near.asset`·`Satchel_Male_Near.asset`, ART43의 `TFART43/IconAtlas.png`, ART44의 `TFART44/PortraitAtlas.png`를 확인했다. 후속 데이터 매핑에는 예를 들어 게임의 병과 ID `medic`와 ART44 초상화 키 `Claire`를 명시적으로 연결할 수 있다. 플레이어가 변경할 수 있는 표시 이름이나 배열 순서는 식별자로 사용하지 않는다.
 - 기존 카탈로그는 단일 서브메시와 재질을 받는다. ART41의 복합 의상·부착물과 ART44의 초상화 아틀라스는 승인 후 별도 표시 연결이 필요하다. 현재 저장 복원 범위는 인벤토리에 저장된 장착 아이템으로부터 외형을 재구성하는 부분이다. 사용자 스킨 선택 저장과 실제 아트 렌더링은 후속 범위다.
 - Windows 숨김·BelowNormal 검증에서 `EquipmentAppearanceTests` EditMode 3개와 `Map01EquipmentAppearanceTests` PlayMode 2개 통과. 기본 카탈로그 스킨이 있는 경우의 EditMode 테스트는 수정 전 실패했다. Map01의 1인·8인 편성에서 외형 이벤트, 장착 아이템 ID 유지, 격리 슬롯의 수동 저장 UI와 이어하기를 확인했다. 로그는 `Game/Logs/TFCORE21B-{Before,EditMode,PlayMode}.{xml,log}`에 있다. 별도 플레이어 빌드 및 수동 화면 확인은 수행하지 않았다.
+
+## TF-CORE-21C 사용자용 Map01 성능 요약
+
+- 내부 Windows QA 빌드 `Game/Builds/TFCORE21C/TaskForce.exe`의 `-tfQaPerformance` 플래그로 기존 기록기를 시작한다. QA 실행과 일반 실행의 데이터가 분리되며 기본값은 OFF다. 종료하면 기존 `summary.json`과 `trace.csv`를 저장한다.
+- 숨김 기본 OFF·명시적 활성화 검증, EditMode 4개와 Map01 PlayMode 1개 통과. 실제 화면의 FPS와 50분·2,500개 부하 확인은 수동 QA에 남겼다. [실행 방법과 기록 항목](PERFORMANCE.md)

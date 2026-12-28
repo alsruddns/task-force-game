@@ -192,3 +192,26 @@ Windows 11 / Unity 6000.3.31f1의 숨김 BelowNormal EditMode에서 시드 3112,
 측정 원본은 `Game/Logs/TFCORE21A-EditMode-Final.xml`의 `MeasureSupplyMarkerProjection` 결과와 같은 이름의 `.log`에 있다.
 
 PlayMode의 `ActualRightClickAndEscapeWorkOnlyForActiveMember` 1개를 숨김 배치에서 통과했다. Map01Floors 편성 메뉴를 거쳐 가상 입력으로 활성 대원의 접근·Esc 취소·재시도·습득을 확인했다. 결과는 `Game/Logs/TFCORE21A-PlayMode.xml` 및 같은 이름의 `.log`에 있다. 수동 화면 및 별도 Windows 플레이어 빌드는 이번에 확인하지 않았다.
+
+## 10. TF-CORE-21C 사용자용 Map01 성능 기록
+
+Windows 내부 QA 빌드 `Game/Builds/TFCORE21C/TaskForce.exe`에서만 수동 캡처 플래그를 사용할 수 있다. 일반 실행과 출시용 빌드에서는 성능 기록이 기본 OFF다. QA 실행은 별도 제품 이름과 전용 저장 경로를 사용한다.
+
+### 시작과 종료
+
+1. PowerShell에서 아래 실행 파일을 시작한다. FHD는 `1920`, `1080`을 각각 사용한다. 두 해상도를 비교할 때는 실행을 분리하고 같은 편성·그래픽 설정을 사용한다.
+2. 기존 편성 메뉴에서 Map01 생존 경기를 시작하면 기록이 시작된다. 정상 경기 결과가 확정되거나 게임 창을 정상 종료하면 요약을 저장한다. 경기 중 기록만 끝내려면 해당 실행 폴더에 빈 `stop.request` 파일을 만든다. 최대 약 1초 뒤 기록이 종료되며 게임은 계속된다.
+3. `%USERPROFILE%\AppData\LocalLow\Task Force\Task Force Game QA 21C\QA-Performance` 아래 가장 최근 실행 폴더를 연다. 공유할 경우 먼저 `summary.json`을 확인하고, 시간대별 개체 수가 필요하면 `trace.csv`를 함께 사용한다. 강제 종료 등으로 요약이 없으면 마지막으로 기록한 CSV까지 남을 수 있다.
+
+```powershell
+& 'C:\Users\achie\git\task-force-game\Game\Builds\TFCORE21C\TaskForce.exe' -tfQaPerformance -screen-fullscreen 0 -screen-width 2560 -screen-height 1440
+```
+
+- `summary.json`은 실제 경과와 게임 시작·종료 시각, 시작·종료 시점의 표시 설정, 1초 표본에서 본 최대 활성 NPC, 마지막 대원·NPC·풀 수, CPU 메인 스레드 평균·p95·p99, Unity 메모리와 GC를 기록한다. NPC 수는 생성 요청 수와 구분한다. CPU와 GC 값은 해당 표본 수가 0이면 관측되지 않았다.
+- `frameTimingSamples`는 Unity가 유효한 CPU 또는 GPU 프레임 시간을 반환한 고유 표본 수다. `gpuTimingSamples`가 있을 때만 GPU 평균 시간이 표시된다. FPS는 렌더링이 있는 일반 플레이어에서 관측된 프레임 수와 해당 프레임의 실제 시간으로 계산한다. 유효한 관측이 없으면 N/A다.
+- `endingStatus`는 경기 결과가 확정된 경우(`match_resolved`)와 기록을 먼저 종료한 경우(`capture_stopped_early`)를 구분한다. 결과가 확정된 경우 `matchOutcome`과 `matchFinalWave`를 함께 읽으면 50분 도달 전 탈락과 최종 웨이브 도달을 구분할 수 있다.
+- 기록은 로컬에 저장한다. 사용자 화면, 입력 내용, 다른 앱의 데이터는 수집하지 않는다.
+
+### 검증
+
+Windows 숨김·BelowNormal 실행에서 플래그 없는 QA 플레이어는 캡처 폴더를 만들지 않았다. 같은 빌드의 opt-in 제한 검증은 약 3초 동안 활성 NPC 최대 8개를 기록하고 `stop_requested`로 요약과 CSV를 남겼다. Null Graphics에서 읽은 메인 스레드 CPU 표본은 3,207개였다. Unity 프레임 타이밍·GPU·FPS 및 프레임별 GC 할당 표본은 얻지 못했다. `PerformanceTraceTests` EditMode 4개와 `Map01PerformanceTests` PlayMode 1개를 통과했다. 플레이어 및 빌드 로그는 `Game/Logs/TFCORE21C-*.log`에 있다. 실제 화면에서의 FHD/QHD, NPC 2,500개 부하 및 실시간 50분 플레이는 이번 작업에서 재측정하지 않았다.

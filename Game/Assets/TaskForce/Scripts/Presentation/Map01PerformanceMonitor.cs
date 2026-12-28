@@ -16,6 +16,7 @@ namespace TaskForce.Rts
         private bool smoke, live;
         private PerformanceTrace trace;
         private ProfilerRecorder cpu, gc;
+        private FrameTiming[] renderTiming;
         private double start, nextSample;
         private int gc0, gc1, gc2;
         private (WeatherCycle.RadioMessageKind Kind, int Interval) weatherRadio;
@@ -49,6 +50,16 @@ namespace TaskForce.Rts
                 }
                 SetClocks();
                 trace.Frame(Value(cpu), Value(gc));
+                if (renderTiming != null)
+                {
+                    trace.RenderedFrame(Time.unscaledDeltaTime);
+                    FrameTimingManager.CaptureFrameTimings();
+                    if (FrameTimingManager.GetLatestTimings(1, renderTiming) == 1)
+                    {
+                        var timing = renderTiming[0];
+                        trace.UnityFrameTiming(timing.frameStartTimestamp, timing.cpuFrameTime, timing.gpuFrameTime);
+                    }
+                }
                 ObserveEvents();
                 if (trace.Report.realSeconds >= nextSample)
                 {
@@ -57,6 +68,7 @@ namespace TaskForce.Rts
                     if (trace.StopRequested) Stop("stop_requested");
                 }
                 if (trace != null && encounter.MatchEnded) Stop("match_ended");
+                else if (trace != null && command.ActiveEncounter != encounter) Stop("match_left");
             }
             catch (IOException error) { Fail(error); }
             catch (UnauthorizedAccessException error) { Fail(error); }
@@ -70,6 +82,7 @@ namespace TaskForce.Rts
             gc1 = GC.CollectionCount(1);
             gc2 = GC.CollectionCount(2);
             bool graphics = SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null;
+            if (graphics && !Application.isBatchMode) renderTiming = new FrameTiming[1];
             trace = new PerformanceTrace(directory, new PerformanceTrace.Summary
             {
                 seed = active.DiagnosticSeed,
@@ -166,6 +179,8 @@ namespace TaskForce.Rts
                 settlementLogged = true;
                 var result = encounter.Evacuation.Result;
                 var recorded = encounter.CompletedSurvival;
+                trace.Report.matchOutcome = recorded.outcome.ToString();
+                trace.Report.matchFinalWave = recorded.finalWave;
                 trace.Event("settlement", $"{recorded.outcome}; extracted={result.Extracted}; dead={result.Dead}; " +
                     $"missing={result.Missing}; finalWave={recorded.finalWave}; applied={encounter.Settlement != null}");
             }

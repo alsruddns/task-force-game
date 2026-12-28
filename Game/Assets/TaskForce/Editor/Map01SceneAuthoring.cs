@@ -31,17 +31,32 @@ namespace TaskForce.Rts.Editor
         public static void BuildCameraHelpLayoutWindows() =>
             BuildInternalQaWindows("Builds/TFCORE18E/TaskForce.exe", "Task Force Game QA 18E");
 
+        public static void BuildPerformanceQaWindows()
+        {
+            const string output = "Builds/TFCORE21C/TaskForce.exe";
+            if (System.IO.File.Exists(output))
+                throw new InvalidOperationException("The Windows QA build already exists: " + output);
+
+            bool frameTiming = PlayerSettings.enableFrameTimingStats;
+            try
+            {
+                PlayerSettings.enableFrameTimingStats = true;
+                BuildInternalQaWindows(output, "Task Force Game QA 21C", new[] { "TF_INTERNAL_QA" });
+            }
+            finally { PlayerSettings.enableFrameTimingStats = frameTiming; }
+        }
+
         public static void BuildCameraResumeWindows() =>
             BuildInternalQaWindows("Builds/TFCORE20A/TaskForce.exe", "Task Force Game QA 20A");
 
-        private static void BuildInternalQaWindows(string output, string productName)
+        private static void BuildInternalQaWindows(string output, string productName, string[] defines = null)
         {
             // A separate Windows product name gives this player its own local profiles, settings and saves.
             string originalProduct = PlayerSettings.productName;
             try
             {
                 PlayerSettings.productName = productName;
-                BuildPreview(output, ScenePath);
+                BuildPreview(output, ScenePath, extraDefines: defines);
             }
             finally
             {
@@ -230,11 +245,17 @@ namespace TaskForce.Rts.Editor
         public static void BuildWindows() => BuildPreview("Builds/TFMAP01A/TaskForce.exe");
 
         internal static void BuildPreview(string output, string scenePath = ScenePath, string validationScene = null,
-            BuildOptions options = BuildOptions.None)
+            BuildOptions options = BuildOptions.None, string[] extraDefines = null)
         {
             System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(output));
-            var report = BuildPipeline.BuildPlayer(validationScene == null ? new[] { scenePath } :
-                new[] { scenePath, validationScene }, output, BuildTarget.StandaloneWindows64, options);
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = validationScene == null ? new[] { scenePath } : new[] { scenePath, validationScene },
+                locationPathName = output,
+                target = BuildTarget.StandaloneWindows64,
+                options = options,
+                extraScriptingDefines = extraDefines ?? Array.Empty<string>()
+            });
             if (report.summary.result != BuildResult.Succeeded)
                 throw new InvalidOperationException("Map01 Windows build did not succeed: " + report.summary.result);
             Debug.Log("Map01 Windows build succeeded: " + output);
