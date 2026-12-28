@@ -221,6 +221,39 @@ namespace TaskForce.Rts
             this.second = second;
         }
 
+        internal TraitCheckpoint CaptureTraits(double now) => new()
+        {
+            equipped = new[] { CommonTraits.Id(first), CommonTraits.Id(second) },
+            cooldowns = new[] { Seconds(first, now), Seconds(second, now) }, lastStand = savedLife, wasLow = wasLow,
+            instinctStacks = now < combatInstinctExpires ? combatInstinctStacks : 0,
+            instinctRemaining = CheckpointNumber.Remaining(combatInstinctExpires, now)
+        };
+
+        internal static TraitRun FromCheckpoint(TraitCheckpoint saved, string role, double now)
+        {
+            if (saved?.equipped?.Length != CommonTraits.Slots || saved.cooldowns?.Length != CommonTraits.Slots ||
+                !CommonTraits.TryParse(saved.equipped[0], out var first) || !CommonTraits.TryParse(saved.equipped[1], out var second) ||
+                (first != CommonTrait.None && first == second) || saved.instinctStacks is < 0 or > 50 ||
+                !CheckpointNumber.Time(saved.instinctRemaining)) return null;
+            var run = new TraitRun(first, second);
+            if ((saved.lastStand && !run.Equipped(CommonTrait.LastStand)) ||
+                (saved.instinctStacks != 0 && !run.Equipped(CommonTrait.CombatInstinct))) return null;
+            for (int slot = 0; slot < CommonTraits.Slots; slot++)
+            {
+                var trait = slot == 0 ? first : second;
+                var definition = CommonTraits.Find(trait);
+                double cd = saved.cooldowns[slot];
+                if (!CheckpointNumber.Time(cd) || cd > (definition?.Cooldown ?? 0) ||
+                    (trait != CommonTrait.None && (definition?.RuntimeAvailable != true || !definition.Fits(role)))) return null;
+                if (cd > 0) run.ready[trait] = now + cd;
+            }
+            run.savedLife = saved.lastStand;
+            run.wasLow = saved.wasLow;
+            run.combatInstinctStacks = saved.instinctStacks;
+            run.combatInstinctExpires = CheckpointNumber.Deadline(saved.instinctRemaining, now);
+            return run;
+        }
+
         internal bool Equipped(CommonTrait trait) => trait != CommonTrait.None && (trait == first || trait == second);
         internal bool Ready(CommonTrait trait, double now) => Equipped(trait) && Seconds(trait, now) == 0;
         internal double Seconds(CommonTrait trait, double now) =>

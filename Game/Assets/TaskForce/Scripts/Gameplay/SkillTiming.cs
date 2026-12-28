@@ -9,6 +9,19 @@ namespace TaskForce.Rts
         internal int Maximum { get; private set; }
         internal double ReadyAt { get; private set; }
 
+        internal RechargeCheckpoint Capture(string id, double now) => new()
+        {
+            id = id, count = Count, maximum = Maximum, remaining = CheckpointNumber.Remaining(ReadyAt, now)
+        };
+
+        internal static SkillRecharge FromCheckpoint(RechargeCheckpoint state, double now)
+        {
+            if (state == null || state.maximum <= 0 || state.count < 0 || state.count > state.maximum ||
+                !CheckpointNumber.Time(state.remaining) || (state.maximum == state.count && state.remaining != 0)) return null;
+            return new SkillRecharge { Count = state.count, Maximum = state.maximum,
+                ReadyAt = state.maximum == state.count ? 0 : now + state.remaining };
+        }
+
         internal void Update(double now, int max, double interval)
         {
             if (Maximum == 0) Count = max;
@@ -82,6 +95,15 @@ namespace TaskForce.Rts
                 effect();
             }
             if (now >= end) Complete = true;
+        }
+
+        internal void Capture(PendingSquadAction action, double now)
+        {
+            action.effectOrigin = origin;
+            action.effectDestination = destination;
+            action.effectAge = CheckpointNumber.Remaining(now, started);
+            action.nextTick = CheckpointNumber.Remaining(next, now);
+            action.effectEnd = CheckpointNumber.Remaining(end, now);
         }
 
         internal void Cancel() => Complete = true;

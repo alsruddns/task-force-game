@@ -28,7 +28,7 @@ namespace TaskForce.Rts
                 difficulty = WeatherDifficulty.Normal, savedUtcTicks = DateTime.UtcNow.Ticks, surviving = surviving, extracted = extracted,
                 matchSeed = matchSeed, elapsed = Evacuation.Elapsed, world = WorldTime.Snapshot, weather = Weather.Snapshot,
                 waves = SurvivalWaves.Snapshot, roaming = Roaming.Snapshot, evacuation = Evacuation.Snapshot,
-                statistics = Statistics.Capture(Evacuation.Elapsed)
+                statistics = Statistics.Capture(Evacuation.Elapsed), includesSquad = true, squad = CaptureSquad()
             };
             captured.modifierIds = MapMatchCheckpoint.Modifiers(captured.world, captured.weather);
             var status = captured.Validate();
@@ -57,7 +57,8 @@ namespace TaskForce.Rts
                 (expected.Point.HasValue && (saved.evacuation.site - expected.Point.Value).sqrMagnitude > .000001f) ||
                 !float.IsFinite(saved.evacuation.site.x) || !float.IsFinite(saved.evacuation.site.y) || !float.IsFinite(saved.evacuation.site.z) ||
                 !world.TryRestore(saved.world) || !weather.TryRestore(saved.weather) ||
-                !waves.TryRestore(saved.waves) || !roaming.TryRestore(saved.roaming))
+                !waves.TryRestore(saved.waves) || !roaming.TryRestore(saved.roaming) ||
+                !TryRestoreSquad(saved.includesSquad ? saved.squad : null, out var restoredSquad))
                 return CheckpointStatus.Corrupt;
 
             var evacuation = new MapEvacuation(saved.evacuation.settings, expected.Point, expected.Id);
@@ -65,7 +66,7 @@ namespace TaskForce.Rts
             var active = weather.Active;
             regional.Sample(active, active.Age);
             preview = new MatchCheckpointPreview(saved.runId, world, weather, regional, waves, roaming, evacuation,
-                MatchStatistics.Read(saved.statistics));
+                MatchStatistics.Read(saved.statistics)) { Squad = restoredSquad };
             return CheckpointStatus.Ok;
         }
     }

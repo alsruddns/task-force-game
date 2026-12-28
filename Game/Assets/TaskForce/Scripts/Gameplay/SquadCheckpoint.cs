@@ -1,0 +1,202 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    internal static class CheckpointNumber
+    {
+        internal static double Remaining(double at, double now) => double.IsFinite(at) ? Math.Max(0, at - now) : 0;
+        internal static double Deadline(double remaining, double now) => remaining > 0 ? now + remaining : 0;
+        internal static bool Time(double value) => double.IsFinite(value) && value >= 0;
+        internal static bool Vector(Vector3 value) => float.IsFinite(value.x) && float.IsFinite(value.y) && float.IsFinite(value.z);
+        internal static string Xp(decimal value) => value.ToString(CultureInfo.InvariantCulture);
+        internal static bool Xp(string text, out decimal value) =>
+            decimal.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value) && value >= 0;
+    }
+
+    [Serializable]
+    internal sealed class SquadCheckpoint
+    {
+        internal const int CurrentVersion = 1;
+        public int version;
+        public string teamName;
+        public string[] selection;
+        public SquadMemberCheckpoint[] members;
+        internal bool StructurallyValid => version == CurrentVersion && teamName != null && !teamName.Any(char.IsControl) &&
+            selection != null && selection.Distinct(StringComparer.Ordinal).Count() == selection.Length &&
+            members is { Length: > 0 and <= 8 } && members.All(member => member?.Valid == true) &&
+            members.Select(member => member.unitId).Distinct(StringComparer.Ordinal).Count() == members.Length &&
+            members.Select(member => member.memberId).Distinct().Count() == members.Length &&
+            members.Count(member => member.leader) <= 1 &&
+            selection.All(id => members.Any(member => member.unitId == id && member.life == SquadLife.Active)) &&
+            UniqueItems();
+
+        private bool UniqueItems()
+        {
+            var ids = new HashSet<Guid>();
+            foreach (var member in members)
+            {
+                if (member.inventory.slots?.Length != UnitInventory.SlotCount) return false;
+                foreach (var slot in member.inventory.slots)
+                {
+                    if (slot?.items == null) return false;
+                    foreach (var item in slot.items)
+                        if (!Visit(item, nested: false)) return false;
+                }
+            }
+            return true;
+
+            bool Visit(ItemCheckpoint item, bool nested)
+            {
+                if (item == null || !Guid.TryParseExact(item.id, "N", out var id) || id == Guid.Empty || !ids.Add(id) ||
+                    string.IsNullOrWhiteSpace(item.definition) || item.parts == null || item.contents == null) return false;
+                if (nested) return item.parts.Length == 0 && item.contents.Length == 0;
+                return item.parts.Length <= 4 && item.contents.Length <= UnitInventory.BoxCapacity &&
+                    item.parts.All(part => Visit(part, nested: true)) && item.contents.All(content => Visit(content, nested: true));
+            }
+        }
+    }
+
+    internal enum SquadLife { Active, Dead, Extracted }
+
+    [Serializable]
+    internal sealed class SquadMemberCheckpoint
+    {
+        public int memberId, generation, floor;
+        public string unitId, role, label, name;
+        public Rank rank;
+        public bool leader;
+        public SquadLife life;
+        public Vector3 position, facing, destination;
+        public bool hasDestination, prone, sprint, itemRadar, stealth;
+        public Order order;
+        public double health, energy, shield, maximumHealth, maximumEnergy, maximumShield, shieldDelay;
+        public int externalHealth, externalEnergy;
+        public float stamina, staminaCapacity;
+        public ProgressCheckpoint progress;
+        public GrowthPlan plan;
+        public bool[] spentAp, spentSp;
+        public TraitCheckpoint traits;
+        public RechargeCheckpoint[] skills;
+        public PendingSquadAction[] deferred;
+        public InjuryCheckpoint[] injuries;
+        public double infection, infectionTick, infectionPeriod;
+        public int infectionDamage;
+        public TimedSquadEffect[] effects;
+        public MagazineAction magazineAction;
+        public string magazineItem, targetUnit;
+        public int magazineCapacity, targetGeneration;
+        public bool worldTarget;
+        public Vector3 targetPoint;
+        public double magazineRemaining, attackRemaining, stealthRecovery;
+        public InventoryCheckpoint inventory;
+
+        internal bool Valid => memberId > 0 && generation > 0 && floor > 0 && !string.IsNullOrWhiteSpace(unitId) &&
+            !unitId.Any(char.IsControl) && !string.IsNullOrWhiteSpace(role) && MatchCoreRules.HasRole(role) && !string.IsNullOrWhiteSpace(label) &&
+            !string.IsNullOrWhiteSpace(name) && Enum.IsDefined(typeof(SquadLife), life) && Enum.IsDefined(typeof(Rank), rank) &&
+            Enum.IsDefined(typeof(Order), order) && Enum.IsDefined(typeof(MagazineAction), magazineAction) &&
+            (life == SquadLife.Dead ? health == 0 : health > 0) && CheckpointNumber.Vector(position) &&
+            CheckpointNumber.Vector(facing) && CheckpointNumber.Vector(destination) && CheckpointNumber.Vector(targetPoint) &&
+            maximumHealth > 0 && CheckpointNumber.Time(maximumHealth) && CheckpointNumber.Time(health) && health <= maximumHealth &&
+            CheckpointNumber.Time(maximumEnergy) && CheckpointNumber.Time(energy) && energy <= maximumEnergy &&
+            CheckpointNumber.Time(maximumShield) && CheckpointNumber.Time(shield) && shield <= maximumShield &&
+            CheckpointNumber.Time(shieldDelay) && staminaCapacity > 0 && CheckpointNumber.Time(staminaCapacity) &&
+            CheckpointNumber.Time(stamina) && stamina <= staminaCapacity &&
+            CheckpointNumber.Time(infection) && CheckpointNumber.Time(infectionTick) && CheckpointNumber.Time(infectionPeriod) &&
+            infectionDamage >= 0 && (infection == 0 || infectionPeriod > 0) &&
+            CheckpointNumber.Time(magazineRemaining) && CheckpointNumber.Time(attackRemaining) &&
+            CheckpointNumber.Time(stealthRecovery) && progress != null && plan?.IsValid == true &&
+            spentAp?.Length == GrowthPlan.Levels && spentSp?.Length == GrowthPlan.Levels &&
+            effects != null && effects.All(effect => effect.Valid) && effects.Select(effect => effect.id).Distinct().Count() == effects.Length &&
+            traits != null && skills != null && injuries != null && inventory != null && deferred != null &&
+            deferred.All(request => request?.Valid == true);
+    }
+
+    [Serializable]
+    internal sealed class ProgressCheckpoint
+    {
+        public long level, sp, ap;
+        public string xp, postCap, total;
+        public int[] attributes, skills;
+    }
+
+    [Serializable]
+    internal sealed class TraitCheckpoint
+    {
+        public string[] equipped;
+        public double[] cooldowns;
+        public bool lastStand, wasLow;
+        public int instinctStacks;
+        public double instinctRemaining;
+    }
+
+    [Serializable]
+    internal sealed class RechargeCheckpoint
+    {
+        public string id;
+        public int count, maximum;
+        public double remaining;
+    }
+
+    [Serializable]
+    internal sealed class PendingSquadAction
+    {
+        public string kind, skill, targetUnit;
+        public Vector3 point, effectOrigin, effectDestination;
+        public float yaw;
+        public int stage, targetGeneration;
+        public double remaining, effectAge, nextTick, effectEnd;
+        internal bool Valid => kind is "skill" or "world" or "move" or "recovery" or "boarding" &&
+            (kind != "skill" || (!string.IsNullOrEmpty(skill) && SkillCatalog.Find(skill) != null)) &&
+            stage is >= 0 and <= 3 && CheckpointNumber.Vector(point) && float.IsFinite(yaw) &&
+            CheckpointNumber.Vector(effectOrigin) && CheckpointNumber.Vector(effectDestination) && targetGeneration >= 0 &&
+            CheckpointNumber.Time(remaining) && CheckpointNumber.Time(effectAge) &&
+            CheckpointNumber.Time(nextTick) && CheckpointNumber.Time(effectEnd);
+    }
+
+    [Serializable]
+    internal struct InjuryCheckpoint
+    {
+        public Injury kind;
+        public double remaining, nextTick;
+    }
+
+    [Serializable]
+    internal struct TimedSquadEffect
+    {
+        public string id;
+        public double remaining;
+        public float magnitude, secondary;
+        internal bool Valid => !string.IsNullOrEmpty(id) && CheckpointNumber.Time(remaining) &&
+            float.IsFinite(magnitude) && float.IsFinite(secondary);
+    }
+
+    // Rehydrated in isolation: no agents, callbacks, accounts, or world targets are attached.
+    internal sealed class RestoredSquadMember
+    {
+        internal readonly SquadMemberCheckpoint State;
+        internal readonly UnitInventory Inventory;
+        internal readonly UnitProgression Progress;
+        internal readonly TraitRun Traits;
+        internal readonly CombatShield Shield;
+        internal readonly InjuryState Injuries;
+        internal readonly InfectionState Infection;
+        internal readonly IReadOnlyDictionary<string, SkillRecharge> Skills;
+
+        internal RestoredSquadMember(SquadMemberCheckpoint state, UnitInventory inventory, UnitProgression progress,
+            TraitRun traits, CombatShield shield, InjuryState injuries, InfectionState infection, Dictionary<string, SkillRecharge> skills)
+        {
+            State = state;
+            Inventory = inventory;
+            Progress = progress;
+            Traits = traits;
+            Shield = shield;
+            Injuries = injuries;
+            Infection = infection;
+            Skills = skills;
+        }
+    }
+}

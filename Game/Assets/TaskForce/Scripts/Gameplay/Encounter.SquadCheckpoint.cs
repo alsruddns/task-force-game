@@ -1,0 +1,96 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    public sealed partial class Encounter
+    {
+        private UnitSelection checkpointSelection;
+
+        private SquadCheckpoint CaptureSquad()
+        {
+            double now = Time.timeAsDouble;
+            return new SquadCheckpoint
+            {
+                version = SquadCheckpoint.CurrentVersion,
+                teamName = GetComponent<UnitCommand>()?.TeamName ?? "",
+                selection = checkpointSelection.Selected.Select(unit => unit.UnitId).ToArray(),
+                members = squadCombatants.Select((actor, i) => actor.CaptureSquadMember(i + 1,
+                    supportFloors?.FloorAt(actor.transform.position) ?? 1, now)).ToArray()
+            };
+        }
+
+        private bool TryRestoreSquad(SquadCheckpoint saved, out IReadOnlyList<RestoredSquadMember> restored)
+        {
+            restored = Array.Empty<RestoredSquadMember>();
+            // 08A files remain readable and have no squad payload.
+            if (saved == null) return true;
+            if (!saved.StructurallyValid) return false;
+            var ids = new HashSet<Guid>();
+            var members = new List<RestoredSquadMember>(saved.members.Length);
+            var basicArmor = InventoryCatalog.StartingArmor(Config.coreStartingArmor);
+            var aid = ItemDefinition.ForSupply(farmSupplies?.treatment);
+            var infectionCure = ItemDefinition.ForSupply(farmSupplies?.infectionCure);
+            double now = Time.timeAsDouble;
+            foreach (var row in saved.members)
+            {
+                if (!supportMap.Bounds.Contains(MapRoute.Flat(row.position)) ||
+                    (supportFloors != null && supportFloors.FloorAt(row.position) != row.floor) ||
+                    !KnownUnit(row.targetUnit) || row.deferred.Any(request => !KnownUnit(request.targetUnit)))
+                    return false;
+                var progress = UnitProgression.FromCheckpoint(row.progress);
+                var traitRun = TraitRun.FromCheckpoint(row.traits, row.role, now);
+                var injuries = InjuryState.FromCheckpoint(row.injuries, now);
+                if (progress == null || traitRun == null || injuries == null ||
+                    row.spentAp.Skip((int)progress.Level).Any(value => value) ||
+                    row.spentSp.Skip((int)progress.Level).Any(value => value)) return false;
+                var inventory = UnitInventory.FromCheckpoint(row.inventory, row.role, traitRun.Equipped(CommonTrait.ResourceRecovery),
+                    traitRun.Equipped(CommonTrait.Bandolier), Resolve, ids, now);
+                if (inventory == null) return false;
+                var magazines = inventory.At(UnitInventory.PrimarySlot);
+                if (row.magazineAction != MagazineAction.None &&
+                    (magazines == null || magazines.InstanceId.ToString("N") != row.magazineItem || magazines.MagazineCapacity != row.magazineCapacity))
+                    return false;
+
+                var recharges = new Dictionary<string, SkillRecharge>(StringComparer.Ordinal);
+                var roleSkills = new HashSet<string>(StringComparer.Ordinal);
+                foreach (GrowthSkill slot in Enum.GetValues(typeof(GrowthSkill)))
+                {
+                    var ability = SkillCatalog.Resolve(row.role, slot, false);
+                    var training = SkillCatalog.Resolve(row.role, slot, true);
+                    if (ability != null) roleSkills.Add(ability.Id);
+                    if (training != null) roleSkills.Add(training.Id);
+                }
+                foreach (var charge in row.skills)
+                {
+                    var skill = string.IsNullOrEmpty(charge?.id) ? null : SkillCatalog.Find(charge.id);
+                    if (skill == null || !roleSkills.Contains(skill.Id) || skill.Passive || !skill.TryRank(progress, out var rank)) return false;
+                    var recharge = SkillRecharge.FromCheckpoint(charge, now);
+                    int max = traitRun.Equipped(CommonTrait.HealingCharges) && skill.IsHealing ? Math.Max(rank.Charges, 2) : rank.Charges;
+                    if (recharge == null || recharge.Maximum > max || !recharges.TryAdd(skill.Id, recharge)) return false;
+                }
+                var stats = MatchCoreRules.ForRole(row.role);
+                float healthBuff = row.effects.FirstOrDefault(effect => effect.id == "item:HealthUp").magnitude;
+                long hp = (long)stats.Health + progress.AttributeRank(GrowthAttribute.Health) * GrowthInvestment.VitalPerRank +
+                    row.externalHealth + (int)(healthBuff + inventory.Passive(ItemEffect.VitalModule));
+                long mp = (long)stats.Energy + progress.AttributeRank(GrowthAttribute.Energy) * GrowthInvestment.VitalPerRank +
+                    row.externalEnergy + (int)inventory.Passive(ItemEffect.VitalModule);
+                double shield = (inventory.At(UnitInventory.ArmorSlot)?.Definition.Armor.Shield ?? 0) +
+                    (row.role == ClassSkills.Riot && progress.SkillRank(GrowthSkill.Training) >= 2 ? ClassSkills.GuardShieldBonus : 0);
+                if (row.maximumHealth != Math.Clamp(hp, 1, int.MaxValue) || row.maximumEnergy != Math.Clamp(mp, 0, int.MaxValue) ||
+                    row.maximumShield != shield) return false;
+
+                members.Add(new RestoredSquadMember(row, inventory, progress, traitRun, CombatShield.FromCheckpoint(row, now),
+                    injuries, InfectionState.FromCheckpoint(row, now), recharges));
+            }
+            restored = members.AsReadOnly();
+            return true;
+
+            bool KnownUnit(string id) => string.IsNullOrEmpty(id) || saved.members.Any(member => member.unitId == id);
+            ItemDefinition Resolve(string id) => id == aid?.Id ? aid : id == infectionCure?.Id ? infectionCure :
+                id == basicArmor.Id ? basicArmor : InventoryCatalog.FindPickup(id);
+        }
+    }
+}

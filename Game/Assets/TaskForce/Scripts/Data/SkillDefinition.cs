@@ -49,6 +49,7 @@ namespace TaskForce.Rts
         internal readonly float Yaw;
         internal readonly InstalledStructure Structure;
         private readonly int lifeGeneration;
+        internal int CapturedLifeGeneration => lifeGeneration;
 
         internal SkillTarget(Vector3 point, Combatant ally = null, float yaw = 0, InstalledStructure structure = null)
         {

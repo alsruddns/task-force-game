@@ -1,0 +1,64 @@
+using System;
+using System.Collections;
+using System.IO;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+
+namespace TaskForce.Rts.Tests
+{
+    public sealed class Map01SquadCheckpointTests
+    {
+        [UnityTest]
+        public IEnumerator LayeredMapMemberPreservesThirdFloorPose()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01Floors");
+            yield return null;
+            GameObject.Find("Use default squad").GetComponent<Button>().onClick.Invoke();
+            yield return null;
+            var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+            var actor = command.ActiveEncounter.SquadCombatants[0];
+            Assert.That(actor.InstallationOwner.Navigation.Agent.Warp(new Vector3(-1090, 10, -1165)), Is.True);
+            int floor = command.FloorRules.FloorAt(actor.transform.position);
+            var original = actor.CaptureSquadMember(1, floor, Time.timeAsDouble);
+            var restored = JsonUtility.FromJson<SquadMemberCheckpoint>(JsonUtility.ToJson(original));
+            Assert.That(restored.Valid, Is.True);
+            Assert.That(restored.floor, Is.EqualTo(3));
+            Assert.That(command.FloorRules.FloorAt(restored.position), Is.EqualTo(3));
+        }
+
+        [UnityTest]
+        public IEnumerator RoundTripKeepsSeparateSquadLivesSkillAndTransferredItems()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+            string realProfile = PlayerPrefs.GetString(TraitProfile.SaveKey);
+            GameObject.Find("Use default squad").GetComponent<Button>().onClick.Invoke();
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            var layout = Resources.FindObjectsOfTypeAll<Map01Layout>()[0];
+            Assert.That(Map01Probe.PrepareSquadCheckpointFixture(command, layout), Is.True, "Map01 squad fixture setup");
+            Assert.That(encounter.CaptureCheckpoint(out var value), Is.EqualTo(CheckpointStatus.Ok));
+            string id = Guid.NewGuid().ToString("N");
+            string root = Path.Combine(Path.GetTempPath(), "TaskForce-Squad-" + id);
+            var store = new MatchCheckpointStore(root);
+            Assert.That(store.Write(id, value), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(store.Read(id, out var saved), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(Map01Probe.SquadCheckpointMatches(encounter, saved), Is.True, "Restored domain state");
+            var first = encounter.SquadCombatants[0];
+            var oldItem = first.InstallationOwner.Inventory.At(0);
+            saved.squad.members[1].inventory.slots[UnitInventory.ReserveSlot].items[0].id =
+                saved.squad.members[0].inventory.slots[0].items[0].contents[0].id;
+            Assert.That(encounter.PreviewCheckpoint(saved, out _), Is.EqualTo(CheckpointStatus.Corrupt));
+            Assert.That(first.InstallationOwner.Inventory.At(0), Is.SameAs(oldItem));
+            saved.squad.members[1].unitId = saved.squad.members[0].unitId;
+            Assert.That(store.Write(id, saved), Is.EqualTo(CheckpointStatus.Corrupt));
+            Assert.That(store.Read(id, out var unchanged), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(Map01Probe.SquadCheckpointMatches(encounter, unchanged), Is.True);
+            Assert.That(PlayerPrefs.GetString(TraitProfile.SaveKey), Is.EqualTo(realProfile));
+        }
+    }
+}

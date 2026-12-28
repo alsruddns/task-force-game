@@ -76,6 +76,55 @@ namespace TaskForce.Rts
             if (finiteMatch) SkillPoints = AttributePoints = 1;
         }
 
+        internal ProgressCheckpoint CaptureProgress() => new()
+        {
+            level = Level, xp = CheckpointNumber.Xp(Experience), postCap = CheckpointNumber.Xp(PostCapExperience),
+            total = CheckpointNumber.Xp(TotalEarnedExperience), sp = SkillPoints, ap = AttributePoints,
+            attributes = (int[])attributes.Clone(), skills = (int[])skills.Clone()
+        };
+
+        internal static UnitProgression FromCheckpoint(ProgressCheckpoint data)
+        {
+            var progress = MatchCoreRules.NewProgression();
+            if (data == null || data.level < 1 || data.level > progress.steps.Length + 1 || data.ap < 0 || data.sp < 0 ||
+                data.attributes?.Length != progress.attributes.Length || data.skills?.Length != progress.skills.Length ||
+                !CheckpointNumber.Xp(data.xp, out decimal xp) || !CheckpointNumber.Xp(data.postCap, out decimal postCap) ||
+                !CheckpointNumber.Xp(data.total, out decimal total)) return null;
+            long ap = 1, sp = 1;
+            decimal required = 0;
+            for (int i = 0; i < data.level - 1; i++)
+            {
+                var step = progress.steps[i];
+                required += step.requiredXp;
+                ap += step.attributePoints;
+                sp += step.skillPoints;
+            }
+            for (int i = 0; i < data.attributes.Length; i++)
+            {
+                if (data.attributes[i] is < 0 or > GrowthInvestment.Limit) return null;
+                ap -= data.attributes[i];
+            }
+            for (int i = 0; i < data.skills.Length; i++)
+            {
+                int rank = data.skills[i];
+                if (rank is < 0 or > GrowthInvestment.Limit ||
+                    (rank > 0 && data.level < GrowthInvestment.RequiredLevel((GrowthSkill)i, rank - 1))) return null;
+                sp -= rank;
+            }
+            bool capped = data.level > progress.steps.Length;
+            if (ap != data.ap || sp != data.sp || xp > total || postCap > total - xp || total - xp - postCap != required ||
+                (capped ? xp != 0 : postCap != 0 || xp >= progress.steps[data.level - 1].requiredXp)) return null;
+            progress.Level = data.level;
+            progress.SkillPoints = sp;
+            progress.AttributePoints = ap;
+            progress.Experience = xp;
+            progress.PostCapExperience = postCap;
+            progress.TotalEarnedExperience = total;
+            Array.Copy(data.attributes, progress.attributes, data.attributes.Length);
+            Array.Copy(data.skills, progress.skills, data.skills.Length);
+            return progress;
+        }
+
         internal void AwardExperience(decimal amount)
         {
             if (amount <= 0) throw new ArgumentOutOfRangeException(nameof(amount));

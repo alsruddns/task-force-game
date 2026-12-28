@@ -7,6 +7,19 @@ namespace TaskForce.Rts
         private float period;
         private int damage;
 
+        internal void Capture(SquadMemberCheckpoint saved, double now)
+        {
+            if (!ActiveAt(now)) return;
+            saved.infection = CheckpointNumber.Remaining(expiresAt, now);
+            saved.infectionTick = CheckpointNumber.Remaining(nextTick, now);
+            saved.infectionPeriod = period;
+            saved.infectionDamage = damage;
+        }
+
+        internal static InfectionState FromCheckpoint(SquadMemberCheckpoint saved, double now) => saved.infection == 0 ? default :
+            new InfectionState { expiresAt = now + saved.infection, nextTick = now + saved.infectionTick,
+                period = (float)saved.infectionPeriod, damage = saved.infectionDamage };
+
         internal bool ActiveAt(double now) => now < expiresAt;
 
         internal bool TryApply(InfectionSettings settings, double now, double roll, float reduction = 0)

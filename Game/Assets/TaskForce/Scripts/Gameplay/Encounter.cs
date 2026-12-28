@@ -281,6 +281,7 @@ namespace TaskForce.Rts
         internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision, SupplySettings supplies, InfectionSettings infection, MapFloorRules floors = null, bool coreMatch = false, Map01Layout map = null, bool enableRoaming = false, bool enableEvacuation = false,
             TraitProfile profile = null, bool isolatedSettlement = false)
         {
+            checkpointSelection = selection;
             InfectionSettings = infection;
             infection.Validate();
             CoreMatch = coreMatch;

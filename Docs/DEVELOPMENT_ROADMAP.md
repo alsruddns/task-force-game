@@ -628,3 +628,15 @@ GDD v0.86 §10.4 및 AGENTS v29 기준. 정식 경기 이어하기와 분리된 
 - Windows x64 `Game/Builds/TFCORE08A/TaskForce.exe`. `-batchmode -nographics -tfCore08A -tfFarmSeed 3103 -tfCheckpointSlot <고유 GUID N 형식>`으로 기본 편성 출격 후 임시 슬롯을 작성했다. 같은 임시 ID와 `-tfCheckpointReplay`로 새 프로세스에서 파일을 재열람했다. 두 실행 종료 코드 0. 일반 프로필 값 유지와 임시 파일 정리를 확인했다. 로그는 `Game/Logs/TFCORE08A-*`에 있다.
 
 유닛, 적, 설치물, 인벤토리, 개인 상태와 명령 큐의 전체 복원 및 일반 수동·자동 저장 UI는 후속이다. 이번 진단 슬롯은 정식 이어하기 목록에 제공하지 않는다. 단축 검증을 사용했으며 Windows 잠금으로 수동 조작과 화면을 검수하지 못했다.
+
+## TF-CORE-08B1 Map01 대원과 인벤토리 체크포인트
+
+GDD v0.86 §6·§9·§10.4와 AGENTS v29 기준. 08A 진단 슬롯에 버전이 있는 대원 페이로드를 추가했다. 이전 08A 슬롯은 계속 읽을 수 있다. 런·대원·병과·아이템 ID, 팀명·대장·현재 선택, 대원 이름·위치·층·방향, 생존·시체·탈출 상태 및 세대, HP·MP·쉴드·스태미나, 부상·감염과 남은 시간, XP·레벨·SP/AP·투자 단계·성장 계획 및 소비 여부를 기록한다. 특성의 기존 사용 상태·쿨다운, 스킬 정의 ID별 충전·쿨다운과 토글·효과도 포함한다. 8슬롯, 스택, 장비·파츠·상자 내부 아이템, 게임 장전 상태와 아이템 쉴드 시간은 동일 인스턴스 ID로 보존한다.
+
+복원 검증은 별도 대원 데이터와 인벤토리·성장·스킬 충전·특성·부상·쉴드 인스턴스를 만든다. 새 장비 지급, 상자 초기 내용물 삽입, 스킬 재시전 및 경기 정산을 호출하지 않는다. 잘못된 대원 또는 아이템 ID, 상자 내부까지 이어지는 중복 ID, 잘못된 슬롯·장비·파츠를 검사한다. 보류 중인 이동·스킬·장전·아이템 작업과 월드 대상은 저장 데이터로 유지하고 실행은 보류한다. 현재 게임에 별도 번호 선택 그룹 시스템은 없으며 현재 선택만 저장한다.
+
+- Edit Mode `SquadCheckpointInventoryTests|MatchCheckpointStoreTests|AutoGrowthTests|GrowthInvestmentTests|InfectionStateTests|SkillTimingTests|RoleTraitTests` 20/20. 구버전 저장 호환, 복원 시 초기 장비 재지급 방지, 상자와 장착 파츠 ID, 손상·중복 ID 및 백업 보호를 확인했다.
+- Play Mode `Map01SquadCheckpointTests|Map01CheckpointTests|Map01RevivalTests|Map01InventoryTests` 9/9. Map01에서 다른 HP·쉴드·부상과 공용 스킬 충전, 시체 및 탈출 상태, 시체에서 옮긴 상자의 보유자와 ID, 실패 시 원본 보존을 확인했다. 3층 위치와 층 번호는 기존 `Map01Floors` 검증 씬에서 따로 확인했다.
+- Windows x64 `Game/Builds/TFCORE08B1/TaskForce.exe`. `-batchmode -nographics -tfCore08B1 -tfFarmSeed 3103 -tfCheckpointSlot <고유 GUID N 형식>`과 동일 임시 ID의 `-tfCheckpointReplay`로 저장과 별도 프로세스 복원을 검증했다. 두 실행 모두 종료 코드 0. 일반 프로필은 변경 없이 임시 진단 파일을 정리했다.
+
+실제 플레이 재개, 명령 큐·월드 대상 연결, 몬스터·설치물·드롭 아이템 복원과 일반 저장 UI는 후속이다. Windows 잠금으로 수동 검수는 하지 못했다.

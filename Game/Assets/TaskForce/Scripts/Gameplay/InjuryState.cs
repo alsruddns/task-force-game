@@ -22,6 +22,33 @@ namespace TaskForce.Rts
         internal double Remaining(Injury injury, double now) =>
             Has(injury) ? Math.Max(0, expires[(int)injury] - now) : 0;
 
+        internal InjuryCheckpoint[] CaptureInjuries(double now)
+        {
+            var values = new System.Collections.Generic.List<InjuryCheckpoint>();
+            for (int i = 0; i < InjuryRules.Count; i++)
+                if (Has((Injury)i)) values.Add(new InjuryCheckpoint { kind = (Injury)i,
+                    remaining = CheckpointNumber.Remaining(expires[i], now), nextTick = CheckpointNumber.Remaining(nextTick[i], now) });
+            return values.ToArray();
+        }
+
+        internal static InjuryState FromCheckpoint(InjuryCheckpoint[] values, double now)
+        {
+            var state = new InjuryState();
+            if (values == null) return null;
+            foreach (var value in values)
+            {
+                int i = (int)value.kind;
+                if ((uint)i >= InjuryRules.Count || state.Has(value.kind) || !CheckpointNumber.Time(value.remaining) ||
+                    !CheckpointNumber.Time(value.nextTick) || value.remaining > InjuryRules.Seconds(value.kind)) return null;
+                state.active |= 1 << i;
+                state.expires[i] = now + value.remaining;
+                state.nextTick[i] = now + value.nextTick;
+            }
+            if ((state.Has(Injury.Infection) && state.Has(Injury.AdvancedInfection)) ||
+                (state.Has(Injury.Bleeding) && state.Has(Injury.AdvancedBleeding))) return null;
+            return state;
+        }
+
         internal bool CanApply(Injury injury) => !(injury == Injury.Critical && Has(injury)) &&
             !(injury == Injury.Infection && Has(Injury.AdvancedInfection)) &&
             !(injury == Injury.Bleeding && Has(Injury.AdvancedBleeding));

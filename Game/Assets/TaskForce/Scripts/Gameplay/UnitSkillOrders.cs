@@ -38,6 +38,40 @@ namespace TaskForce.Rts
         internal SkillResult Result { get; private set; }
         internal SkillResult LastFailure { get; private set; }
         internal int Pending => pending.Count + (current != null ? 1 : 0);
+
+        internal RechargeCheckpoint[] CaptureRecharges(double now)
+        {
+            var rows = new List<RechargeCheckpoint>();
+            foreach (var pair in recharges) rows.Add(pair.Value.Capture(pair.Key.Id, now));
+            rows.Sort((a, b) => StringComparer.Ordinal.Compare(a.id, b.id));
+            return rows.ToArray();
+        }
+
+        internal PendingSquadAction[] CaptureDeferred(double now)
+        {
+            var rows = new List<PendingSquadAction>();
+            if (current != null)
+            {
+                var row = Describe(current);
+                row.stage = timing != null ? 3 : preparing ? 2 : walking ? 1 : 0;
+                row.remaining = preparing ? CheckpointNumber.Remaining(prepareUntil, now) : 0;
+                timing?.Capture(row, now);
+                rows.Add(row);
+            }
+            foreach (var request in pending) rows.Add(Describe(request));
+            return rows.ToArray();
+        }
+
+        private static PendingSquadAction Describe(Request request) => new()
+        {
+            kind = request.Board != null ? "boarding" : request.Supply != null ? "world" : request.Recover != null ? "recovery" :
+                request.Skill != null ? "skill" : "move",
+            skill = request.Skill?.Id, targetUnit = request.Target.Ally?.InstallationOwner?.UnitId,
+            targetGeneration = request.Target.CapturedLifeGeneration,
+            point = request.Supply != null ? request.Supply.Position : request.Target.Structure != null
+                ? request.Target.Structure.transform.position : request.Target.Point,
+            yaw = request.Target.Yaw
+        };
         internal Vector3? VisualPoint(double now) =>
             current?.Skill?.Delivery == SkillDelivery.VisualTravel && timing?.Complete == false ? timing.VisualPosition(now) : null;
 

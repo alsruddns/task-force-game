@@ -1,0 +1,138 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace TaskForce.Rts
+{
+    [Serializable]
+    internal sealed class InventoryCheckpoint
+    {
+        public InventorySlotCheckpoint[] slots;
+        public int pendingSlot, detachingPart;
+        public double useRemaining;
+    }
+
+    [Serializable]
+    internal sealed class InventorySlotCheckpoint
+    {
+        public ItemCheckpoint[] items;
+    }
+
+    [Serializable]
+    internal sealed class ItemCheckpoint
+    {
+        public string id, definition;
+        public int loaded, rounds, charges;
+        public bool malfunction, boxAcquired, installationState;
+        public double installationMaximum, installationHealth, installationEnergy;
+        public double shieldReady, shieldExpires, shieldRemaining;
+        public ItemCheckpoint[] parts, contents;
+    }
+
+    internal sealed partial class ItemInstance
+    {
+        internal ItemCheckpoint CaptureItem(double now) => new()
+        {
+            id = InstanceId.ToString("N"), definition = Definition.Id, loaded = LoadedMagazines, rounds = LoadedRounds,
+            charges = Charges, malfunction = GameMalfunction, boxAcquired = boxAcquired,
+            installationState = InstallationMaximum.HasValue, installationMaximum = InstallationMaximum ?? 0,
+            installationHealth = InstallationHealth ?? 0, installationEnergy = InstallationEnergy ?? 0,
+            shieldReady = CheckpointNumber.Remaining(ShieldReadyAt, now), shieldExpires = CheckpointNumber.Remaining(ShieldExpiresAt, now),
+            shieldRemaining = ShieldExpiresAt > now ? ShieldRemaining : 0,
+            parts = parts.Where(item => item != null).Select(item => item.CaptureItem(now)).ToArray(),
+            contents = BoxContents.Select(item => item.CaptureItem(now)).ToArray()
+        };
+
+        internal static ItemInstance FromCheckpoint(ItemCheckpoint data, Func<string, ItemDefinition> resolve,
+            HashSet<Guid> ids, double now, int magazineBonus, bool nested = false)
+        {
+            if (data == null || string.IsNullOrEmpty(data.definition) || !Guid.TryParseExact(data.id, "N", out var id) ||
+                id == Guid.Empty || !ids.Add(id) || data.parts == null || data.contents == null ||
+                data.parts.Length > 4 || data.contents.Length > UnitInventory.BoxCapacity ||
+                (nested && (data.parts.Length > 0 || data.contents.Length > 0))) return null;
+            var definition = resolve(data.definition);
+            if (definition == null) return null;
+            bool primary = definition.Kind == ItemKind.Primary;
+            bool box = definition.Kind == ItemKind.MagazineBox;
+            if ((!primary && (data.parts.Length != 0 || data.loaded != 0 || data.rounds != 0 || data.malfunction)) ||
+                (!box && (data.boxAcquired || data.contents.Length != 0)) || data.loaded is < 0 or > 1 ||
+                data.rounds < 0 || (data.loaded == 0 && data.rounds != 0) ||
+                (definition.Effect == ItemEffect.FlareTool ? data.charges is < 1 or > 3 : data.charges != 0) ||
+                !CheckpointNumber.Time(data.shieldReady) || !CheckpointNumber.Time(data.shieldExpires) ||
+                !CheckpointNumber.Time(data.shieldRemaining) || (data.shieldExpires == 0 && data.shieldRemaining != 0) ||
+                (!definition.HasTemporaryShield && (data.shieldReady != 0 || data.shieldExpires != 0 || data.shieldRemaining != 0)) ||
+                !CheckpointNumber.Time(data.installationMaximum) || !CheckpointNumber.Time(data.installationHealth) ||
+                !CheckpointNumber.Time(data.installationEnergy) ||
+                (data.installationState ? !definition.Installation.HasValue || data.installationMaximum <= 0 ||
+                    data.installationHealth > data.installationMaximum : data.installationMaximum != 0 ||
+                    data.installationHealth != 0 || data.installationEnergy != 0))
+                return null;
+
+            var item = new ItemInstance(definition, restoredId: id)
+            {
+                Charges = data.charges, GameMalfunction = data.malfunction, boxAcquired = data.boxAcquired,
+                ShieldReadyAt = CheckpointNumber.Deadline(data.shieldReady, now),
+                ShieldExpiresAt = CheckpointNumber.Deadline(data.shieldExpires, now), ShieldRemaining = data.shieldRemaining,
+                InstallationMaximum = data.installationState ? data.installationMaximum : null,
+                InstallationHealth = data.installationState ? data.installationHealth : null,
+                InstallationEnergy = data.installationState ? data.installationEnergy : null
+            };
+            foreach (var partData in data.parts)
+            {
+                var part = FromCheckpoint(partData, resolve, ids, now, 0, nested: true);
+                if (part?.Definition.Part is not PartStats stats || item.Attached(stats.Class) != null ||
+                    item.Definition.Weapon?.Supports(stats.Class) != true) return null;
+                item.ExchangePart(stats.Class, part);
+            }
+            foreach (var magazineData in data.contents)
+            {
+                var magazine = FromCheckpoint(magazineData, resolve, ids, now, 0, nested: true);
+                if (magazine?.Definition.Kind != ItemKind.Magazine) return null;
+                item.PutMagazine(magazine);
+            }
+            if (data.rounds > item.MagazineCapacity + magazineBonus) return null;
+            item.LoadedMagazines = data.loaded;
+            item.LoadedRounds = data.rounds;
+            return item;
+        }
+    }
+
+    internal sealed partial class UnitInventory
+    {
+        internal InventoryCheckpoint CaptureInventory(double now) => new()
+        {
+            slots = slots.Select(slot => new InventorySlotCheckpoint { items = slot.Select(item => item.CaptureItem(now)).ToArray() }).ToArray(),
+            pendingSlot = pendingSlot, useRemaining = IsUsing ? CheckpointNumber.Remaining(completesAt, now) : 0,
+            detachingPart = detaching.HasValue ? (int)detaching.Value : -1
+        };
+
+        internal static UnitInventory FromCheckpoint(InventoryCheckpoint data, string role, bool recover, bool bandolier,
+            Func<string, ItemDefinition> resolve, HashSet<Guid> ids, double now)
+        {
+            if (data?.slots?.Length != SlotCount || data.pendingSlot is < -1 or >= SlotCount ||
+                data.detachingPart is < -1 or > 3 || (data.detachingPart >= 0 && data.pendingSlot != PrimarySlot) ||
+                !CheckpointNumber.Time(data.useRemaining) || (data.pendingSlot < 0 && data.useRemaining != 0)) return null;
+            var result = new UnitInventory(GeneralSlots, SlotCount, role, recover, bandolier);
+            for (int slot = 0; slot < SlotCount; slot++)
+            {
+                var saved = data.slots[slot]?.items;
+                if (saved == null || (slot >= PrimarySlot && saved.Length > 1)) return null;
+                foreach (var itemData in saved)
+                {
+                    var item = ItemInstance.FromCheckpoint(itemData, resolve, ids, now,
+                        slot == PrimarySlot && bandolier ? 50 : 0);
+                    var definition = item?.Definition;
+                    if (definition == null || !definition.Compatible(role)) return null;
+                    if (slot == ReserveSlot ? definition.Kind != ItemKind.Magazine :
+                        slot == PrimarySlot ? definition.Kind != ItemKind.Primary :
+                        slot == ArmorSlot ? definition.Kind != ItemKind.Armor :
+                        (definition.Kind is ItemKind.Primary or ItemKind.Armor or ItemKind.Magazine) ||
+                        saved.Length > result.StackLimit(definition) || (result.At(slot) is ItemInstance first &&
+                            !first.Definition.SameDefinition(definition))) return null;
+                    result.StoreAt(slot, item);
+                }
+            }
+            return data.pendingSlot >= 0 && result.At(data.pendingSlot) == null ? null : result;
+        }
+    }
+}

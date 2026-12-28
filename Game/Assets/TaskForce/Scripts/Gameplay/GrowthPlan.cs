@@ -49,6 +49,8 @@ namespace TaskForce.Rts
             Apply();
         }
 
+        internal bool[] CaptureSpent(bool skill) => (bool[])spent[skill ? 1 : 0].Clone();
+
         internal bool Spent(bool skill, int step) => spent[skill ? 1 : 0][step];
 
         internal void RecordManual(bool skill, int choice)

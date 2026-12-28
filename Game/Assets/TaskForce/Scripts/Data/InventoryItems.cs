@@ -133,9 +133,9 @@ namespace TaskForce.Rts
                 data?.criticalDefense ?? 0, data?.shield ?? 0, 0, data?.fixedAreaReduction ?? 0);
     }
 
-    internal sealed class ItemInstance
+    internal sealed partial class ItemInstance
     {
-        internal Guid InstanceId { get; } = Guid.NewGuid();
+        internal Guid InstanceId { get; }
         internal ItemDefinition Definition { get; }
         internal int LoadedMagazines { get; private set; }
         internal int MagazineCapacity => (Definition.Weapon?.Capacity ?? 0) +
@@ -230,8 +230,9 @@ namespace TaskForce.Rts
             return magazines;
         }
 
-        internal ItemInstance(ItemDefinition definition, int loadedMagazines = 0)
+        internal ItemInstance(ItemDefinition definition, int loadedMagazines = 0, Guid? restoredId = null)
         {
+            InstanceId = restoredId ?? Guid.NewGuid();
             Definition = definition ?? throw new ArgumentNullException(nameof(definition));
             if (loadedMagazines < 0 || loadedMagazines > (definition.Kind == ItemKind.Primary ? 1 : 0))
                 throw new ArgumentOutOfRangeException(nameof(loadedMagazines));
@@ -239,6 +240,7 @@ namespace TaskForce.Rts
             Charges = definition.Effect == ItemEffect.FlareTool ? 3 : 0;
             if (definition.Kind != ItemKind.MagazineBox) return;
             contents = new List<ItemInstance>(UnitInventory.BoxCapacity);
+            if (restoredId.HasValue) return;
             for (int i = 0; i < UnitInventory.StartingBoxQuantity; i++)
                 PutMagazine(new ItemInstance(ItemDefinition.Magazine));
         }

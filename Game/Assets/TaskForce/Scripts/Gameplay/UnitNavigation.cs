@@ -21,6 +21,7 @@ namespace TaskForce.Rts
         internal bool ActionBlocked => combatant != null && combatant.ActionBlocked;
 
         internal float StaminaCapacity { get; private set; }
+        internal float CheckpointStamina => sprintRemaining;
         internal bool CanRestoreStamina => sprintRemaining < StaminaCapacity;
         internal void RestoreStamina(float amount) => sprintRemaining = Mathf.Min(StaminaCapacity, sprintRemaining + amount);
 
