@@ -277,3 +277,18 @@ Edit Mode `FarmSessionTests|InventoryLogisticsTests|SupplyCrateTests` 15/15, Pla
 Windows x64 `Game/Builds/TFCORE03C/TaskForce.exe`에서 **Use default squad → 대원 한 명 선택 → 보급 표시 근처에서 Take Supply**. 자동 확인 옵션은 `-tfCore03C -tfFarmSeed 3103 -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -logFile CORE03C-Windows.log`이다. 시작·210초 구간을 검사하고 두 실행에서 같은 집계를 확인했다. 고정 7곳 외에 랜덤 상자 시작 62곳(소모품 56), 누적 111곳(소모품 102), 소모품 추첨 175회, 정의 미지원 98회(추가 그룹 포함), 유효 위치 부족 0회. 실제 탄창박스 습득 성공, 종료 코드 0. Windows 잠금으로 직접 조작, 화면 배치·한글 글립과 정규 시간 경과를 기다리는 수동 검수는 남아 있다.
 
 공식 GDD v0.58, AGENTS v21, WORLD_STORY_DESIGN v0.5, ONLINE_COOP_DESIGN v0.5는 원문을 별도 문서 커밋에 동기화했다. 스토리 §7은 검토 초안이다.
+
+## TF-CORE-03D 장비·파츠·소모품과 Map01 파밍
+
+GDD v0.58 §§9.1–9.6 및 AGENTS v21 기준. 기존 8칸 인벤토리, 피해·쉴드, 이동, 공유 시야와 보급 습득을 재사용했다.
+
+- 주무기 4분류·5개 정의에 병과 호환 및 개별 공격력·간격·사거리·탄창 용량을 연결했다. Map01의 사거리는 1m 월드 단위를 적용하고 기존 훈련 맵의 거리 체계를 유지한다. 장비 추첨에서 소총/근접/지원/정밀 분류에 40/30/15/15 가중치를 적용한다.
+- 방어구 5종의 기존 장착 보정에 특수 방어구 F8을 연결했다. 독립 임시 쉴드 300을 3초 동안 먼저 소모하고, 재사용 대기 60초는 아이템 인스턴스에 유지한다. 기존 일반 쉴드는 교체로 충전하지 않는다.
+- 조준경·배율 스코프·고급 조준 장치·손잡이·확장 탄창·경량 프레임에 분류별 1개 제한을 적용한다. 기타 슬롯에서 클릭하거나 F7으로 드래그해 1초 후 장착한다. 이동 또는 Esc로 취소할 수 있다. 교체 시 기존 파츠가 빈 원래 칸으로 돌아오며, 해제 시 수납 공간이 필요하다. F7 아래 장착 목록과 용량을 보여준다. 해제 버튼은 표시 순서의 첫 파츠에 적용된다. 장착 파츠는 주무기와 함께 양도·드롭된다. 무기별 호환 설정은 분리했고 현재 초기 주무기는 승인된 네 분류의 파츠를 허용한다.
+- 전술 배낭·응급 의료 키트·에너지 팩·전술 통신 장비·강화 장비 모듈은 기타 슬롯을 각각 차지하고 동일 효과를 한 번만 적용한다. 과적 기준·HP/MP 재생·최대 HP/MP를 연결했다. 전술 통신 장비의 스킬 쿨타임 보정과 확장 탄창 용량은 각각 스킬 타이머/탄약 소모가 구현되기 전까지 데이터와 표시 범위다.
+- 에너지 회복, 체력 강화, 기동 촉진, 방호 강화, 스태미나 회복은 0.5초 사용이다. 중복 강화 및 사용 취소·실패 시 수량을 보존한다. 기존 치료제와 감염치료제는 기존 경로를 사용한다. 조명탄과 조명총은 기타 슬롯 사용 후 지면 클릭으로 현재 공유 시야에 공개 영역을 추가한다. Map01 조명탄은 기존 설정인 반경 300m/20초, 조명총은 지정 거리 300m·반경 200m·45초·3회 소모를 적용한다. 조명총 시전 시간은 미정이어서 이 검증 경로는 유효 지점 클릭 시 적용한다. 연료는 수납만 지원한다.
+- 기존 소모품/그룹 추첨, LV 게이트, LV3 누적 상한, 고정 배치 및 유효 위치 검사를 재사용한다. 수류탄·지뢰·미정 총구·설치 장비는 여전히 미지원으로 집계하며 해당 추첨을 반복하지 않는다. 설치 효과·보류 아이템, 정식 스킬/탄약 소비·재장전·사격 모드 및 온라인은 이 단계의 검증 범위 밖이다.
+
+Edit Mode `EquipmentContentTests|FarmSessionTests|InventorySlotTests|InventoryLogisticsTests` 18/18. Play Mode `Map01EquipmentTests|Map01FarmingTests|Map01InventoryTests|Map01LogisticsTests|Map01CombatDamageTests|Map01InjuryTests` 9/9. 마지막 HUD·상태 수정 후 관련 `Map01EquipmentTests|Map01InventoryTests` 4/4. 파츠 취소·교체·수납 실패·드롭 귀속, 방어구 쉴드·CD, 성장과 상태이상 회귀, 강화 중복·시간·일시정지, 실제 상자 습득 및 조명총 범위·3회 소모를 확인했다. 테스트와 빌드 로그는 로컬 `Game/Logs/TFCORE03D-*`에 있다.
+
+Windows x64 `Game/Builds/TFCORE03D/TaskForce.exe`에서 **Use default squad → 대원 선택 → 보급 상자 근처 Take Supply → 해당 기타 슬롯 사용 또는 F7으로 파츠 드래그**. 자동 재현 인수는 `-batchmode -nographics -tfCore03D -tfFarmSeed 3103 -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -logFile TFCORE03D-Windows.log`이다. 편성 화면과 HUD 버튼을 거쳐 무작위 파츠 획득 및 장착, 방호 강화 소비와 방어 +20을 확인했다. 시드 3103에서 고정 7곳, 랜덤 시작 96곳(소모품 88), 210초 포함 누적 170곳(소모품 156), 소모품 추첨 175회, 미지원 정의 38회(추가 그룹 포함), 위치 부족 0회, 종료 코드 0. 잠금 화면으로 직접 키·마우스 조작, 화면 배치 및 한글 렌더링은 수동 검수가 남았다.

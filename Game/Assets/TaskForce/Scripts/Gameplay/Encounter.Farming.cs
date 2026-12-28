@@ -59,11 +59,21 @@ namespace TaskForce.Rts
                 case "primary":
                 case "armor":
                     var kind = roll.Category == "primary" ? ItemKind.Primary : ItemKind.Armor;
-                    var eligible = farmEquipment.Where(item => item.Kind == kind && item.Level <= maximumLevel).ToArray();
+                    var primaryClass = kind == ItemKind.Primary ? EquipmentContent.RollPrimaryClass(random.Next(100)) : PrimaryClass.None;
+                    var eligible = farmEquipment.Where(item => item.Kind == kind && item.Level <= maximumLevel &&
+                        (kind != ItemKind.Primary || item.Category == primaryClass)).ToArray();
                     if (eligible.Length == 0) return null;
                     definition = eligible[random.Next(eligible.Length)];
                     break;
-                default: return null;
+                default:
+                    definition = EquipmentContent.Find(roll.Category);
+                    if (definition == null)
+                    {
+                        var candidates = EquipmentContent.Candidates(roll.Category).Where(item => item.Level <= maximumLevel).ToArray();
+                        if (candidates.Length == 0) return null;
+                        definition = candidates[random.Next(candidates.Length)];
+                    }
+                    break;
             }
             return new FarmSession.Candidate(definition, definition.Level);
         }
@@ -107,6 +117,21 @@ namespace TaskForce.Rts
 
         private bool ResolveFixedSupply(Vector3 requested, int floor, out Vector3 point) => farmPositions != null
             ? farmPositions.TryResolve(requested, floor, out point) : TryResolveSpawnPoint(requested, out point);
+
+        internal bool PlaceItemFlare(Vector3 origin, Vector3 point, ItemDefinition item)
+        {
+            const float range = 300;
+            var offset = new Vector2(point.x - origin.x, point.z - origin.z);
+            if (squadVision == null || farmLayout == null || !float.IsFinite(point.y) ||
+                !farmLayout.Bounds.Contains(new Vector2(point.x, point.z)) || offset.sqrMagnitude > range * range)
+                return false;
+            if (item.Effect == ItemEffect.FlareTool)
+                FlareVision.Add(point, Time.timeAsDouble, new VisionSettings.FlareSettings { radius = 200, durationSeconds = 45 }, planar: true);
+            else
+                squadVision.AddFlare(point, Time.timeAsDouble);
+            nextMarkerScan = 0;
+            return true;
+        }
 
         private bool VisibleSupply(SupplyCrate crate) => squadVision == null ||
             squadVision.CanSee(crate.Position, Time.timeAsDouble);

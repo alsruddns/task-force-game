@@ -14,6 +14,7 @@ namespace TaskForce.Rts
         private double completesAt;
 
         internal bool IsUsing => pendingSlot >= 0;
+        internal bool IsTreating => IsUsing && At(pendingSlot)?.Definition.Kind is ItemKind.Treatment or ItemKind.InfectionCure;
         internal int Capacity => generalCount;
         internal int TotalSlots => slots.Length;
         internal bool HasEquipmentSlots => slots.Length == SlotCount && generalCount == GeneralSlots;
@@ -84,7 +85,7 @@ namespace TaskForce.Rts
         internal bool TryEquip(ItemInstance item, out ItemInstance replaced)
         {
             replaced = null;
-            if (!HasEquipmentSlots || IsUsing || item == null || item.Owner != null || !item.Definition.Compatible(role)) return false;
+            if (!HasEquipmentSlots || IsUsing || item == null || item.Owner != null || item.Container != null || !item.Definition.Compatible(role)) return false;
             int slot = item.Definition.Kind switch { ItemKind.Primary => PrimarySlot, ItemKind.Armor => ArmorSlot, _ => -1 };
             if (slot < 0) return false;
             replaced = At(slot);
@@ -130,7 +131,7 @@ namespace TaskForce.Rts
 
         private bool CanUseInventory(Combatant actor) =>
             actor != null && actor.Alive && !actor.Enemy && actor.TryGetComponent<SquadUnit>(out var owner) &&
-            ReferenceEquals(owner.Inventory, this);
+            !owner.HasExtracted && ReferenceEquals(owner.Inventory, this);
 
         internal SupplyActionResult UseSlot(Combatant actor, int slot)
         {
@@ -139,15 +140,32 @@ namespace TaskForce.Rts
             if (IsUsing) return SupplyActionResult.Treating;
             var item = At(slot);
             if (item == null) return SupplyActionResult.EmptyInventorySlot;
+            var definition = item.Definition;
+            if (slot == ArmorSlot && definition.HasTemporaryShield)
+                return actor.ActivateTemporaryShield(UnityEngine.Time.timeAsDouble)
+                    ? SupplyActionResult.ShieldActivated : SupplyActionResult.ItemUnavailable;
             if ((uint)slot >= generalCount) return SupplyActionResult.EquipmentPassive;
+            if (definition.Kind == ItemKind.Passive || definition.Effect == ItemEffect.Fuel)
+                return SupplyActionResult.EquipmentPassive;
+            if (definition.NeedsPoint) return SupplyActionResult.AimItem;
+            if (definition.Kind == ItemKind.Part)
+                return At(PrimarySlot)?.Definition.Weapon?.Supports(definition.Part.Value.Class) == true
+                    ? QueueUse(actor, slot, UseSeconds) : SupplyActionResult.EquipmentUnavailable;
+            if (definition.Kind == ItemKind.Active)
+                return actor.CanUseContent(definition) ? QueueUse(actor, slot, .5) : SupplyActionResult.ItemUnavailable;
             if (item.Definition.Kind == ItemKind.MagazineBox)
                 return EmptyMagazineBox(slot) ? SupplyActionResult.BoxEmptied : SupplyActionResult.BoxEmpty;
             if (!actor.UsesInjuries) return Complete(actor, slot);
             var availability = item.Definition.CanUse(actor);
             if (availability != SupplyActionResult.Treating) return availability;
+            return QueueUse(actor, slot, UseSeconds);
+        }
+
+        private SupplyActionResult QueueUse(Combatant actor, int slot, double seconds)
+        {
             actor.SetOrder(Order.Stop);
             pendingSlot = slot;
-            completesAt = UnityEngine.Time.timeAsDouble + UseSeconds;
+            completesAt = UnityEngine.Time.timeAsDouble + seconds;
             Changed?.Invoke();
             return SupplyActionResult.Treating;
         }
@@ -163,6 +181,18 @@ namespace TaskForce.Rts
             if (now < completesAt) return;
             int slot = pendingSlot;
             pendingSlot = -1;
+            if (detaching.HasValue || At(slot)?.Definition.Kind == ItemKind.Part)
+            {
+                CompletePartChange(slot);
+                return;
+            }
+            if (At(slot)?.Definition.Kind == ItemKind.Active)
+            {
+                var item = At(slot);
+                if (actor.ApplyContent(item.Definition, now)) RemoveFrom(slot, item);
+                Changed?.Invoke();
+                return;
+            }
             if (Complete(actor, slot) is not (SupplyActionResult.Healed or SupplyActionResult.InfectionCured))
                 Changed?.Invoke();
         }
@@ -171,6 +201,7 @@ namespace TaskForce.Rts
         {
             if (!IsUsing) return false;
             pendingSlot = -1;
+            detaching = null;
             Changed?.Invoke();
             return true;
         }

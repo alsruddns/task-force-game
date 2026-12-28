@@ -1,0 +1,104 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace TaskForce.Rts
+{
+    internal enum ItemEffect { None, Energy, HealthUp, Mobility, Guard, Stamina, Flare, FlareTool, Fuel, Backpack, Medical, EnergyPack, Communications, VitalModule }
+    internal enum PartClass { Optic, Grip, Magazine, Frame }
+
+    [Flags]
+    internal enum PartCompatibility
+    {
+        None = 0, Optic = 1, Grip = 2, Magazine = 4, Frame = 8,
+        All = Optic | Grip | Magazine | Frame
+    }
+
+    internal readonly struct WeaponStats
+    {
+        internal readonly int Minimum, Maximum, Range, Capacity;
+        internal readonly float Interval;
+        private readonly PartCompatibility allowedParts;
+
+        internal bool Supports(PartClass part) => (allowedParts & (PartCompatibility)(1 << (int)part)) != 0;
+
+        internal WeaponStats(int minimum, int maximum, int range, int capacity, float interval,
+            PartCompatibility parts = PartCompatibility.All)
+        {
+            Minimum = minimum;
+            Maximum = maximum;
+            Range = range;
+            Capacity = capacity;
+            Interval = interval;
+            allowedParts = parts;
+        }
+    }
+
+    internal readonly struct PartStats
+    {
+        internal readonly PartClass Class;
+        internal readonly int Range, Capacity;
+        internal readonly float Critical, Move;
+
+        internal PartStats(PartClass @class, int range = 0, float critical = 0, int capacity = 0, float move = 0)
+        {
+            Class = @class;
+            Range = range;
+            Critical = critical;
+            Capacity = capacity;
+            Move = move;
+        }
+    }
+
+    internal static class EquipmentContent
+    {
+        private static readonly ItemDefinition[] Supplies =
+        {
+            ItemDefinition.Active("energy", "ItemEnergy", ItemEffect.Energy, 100),
+            ItemDefinition.Active("health-up", "ItemHealthUp", ItemEffect.HealthUp, 50, 60),
+            ItemDefinition.Active("mobility-up", "ItemMobilityUp", ItemEffect.Mobility, .2f, 20),
+            ItemDefinition.Active("guard-up", "ItemGuardUp", ItemEffect.Guard, 20, 30),
+            ItemDefinition.Active("stamina", "ItemStamina", ItemEffect.Stamina, 50),
+            ItemDefinition.Active("flare", "ItemFlare", ItemEffect.Flare, 0),
+            ItemDefinition.Active("flare-tool", "ItemFlareTool", ItemEffect.FlareTool, 0, stack: 1),
+            ItemDefinition.Active("fuel", "ItemFuel", ItemEffect.Fuel, 0)
+        };
+
+        private static readonly ItemDefinition[] Parts =
+        {
+            ItemDefinition.Attachment("optic.basic", "PartSight", 1, new PartStats(PartClass.Optic, range: 100)),
+            ItemDefinition.Attachment("optic.scope", "PartScope", 2, new PartStats(PartClass.Optic, critical: .10f)),
+            ItemDefinition.Attachment("optic.advanced", "PartAdvanced", 3, new PartStats(PartClass.Optic, range: 200, critical: .05f)),
+            ItemDefinition.Attachment("grip.basic", "PartGrip", 1, new PartStats(PartClass.Grip, critical: .05f)),
+            ItemDefinition.Attachment("magazine.extended", "PartMagazine", 2, new PartStats(PartClass.Magazine, capacity: 20)),
+            ItemDefinition.Attachment("frame.light", "PartFrame", 2, new PartStats(PartClass.Frame, move: .1f))
+        };
+
+        private static readonly ItemDefinition[] Passives =
+        {
+            ItemDefinition.Passive("gear.backpack", "ItemBackpack", 1, ItemEffect.Backpack, 5),
+            ItemDefinition.Passive("gear.medical", "ItemMedical", 1, ItemEffect.Medical, .25f),
+            ItemDefinition.Passive("gear.energy", "ItemEnergyPack", 2, ItemEffect.EnergyPack, .5f),
+            ItemDefinition.Passive("gear.communications", "ItemComms", 2, ItemEffect.Communications, .05f),
+            ItemDefinition.Passive("gear.vitals", "ItemVitalModule", 3, ItemEffect.VitalModule, 50)
+        };
+
+        internal static ItemDefinition Find(string id) =>
+            Array.Find(Supplies, item => item.Id == id) ?? Array.Find(Parts, item => item.Id == id) ??
+            Array.Find(Passives, item => item.Id == id);
+
+        internal static IEnumerable<ItemDefinition> Candidates(string category) => category switch
+        {
+            "optic" => Parts.Where(item => item.Part.Value.Class == PartClass.Optic),
+            "grip" => Parts.Where(item => item.Part.Value.Class == PartClass.Grip),
+            "magazine-part" => Parts.Where(item => item.Part.Value.Class == PartClass.Magazine),
+            "stock-frame" => Parts.Where(item => item.Part.Value.Class == PartClass.Frame),
+            "passive-gear" => Passives,
+            _ => Array.Empty<ItemDefinition>()
+        };
+
+        internal static PrimaryClass RollPrimaryClass(int ticket) =>
+            ticket < 40 ? PrimaryClass.Rifle : ticket < 70 ? PrimaryClass.CloseRange :
+            ticket < 85 ? PrimaryClass.Support : PrimaryClass.Precision;
+    }
+}

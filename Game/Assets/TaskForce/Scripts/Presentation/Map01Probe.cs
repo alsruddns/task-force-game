@@ -21,18 +21,58 @@ namespace TaskForce.Rts
         private static bool InventorySmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore03A") >= 0;
         private static bool LogisticsSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore03B") >= 0;
         private static bool FarmSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore03C") >= 0;
+        private static bool EquipmentSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore03D") >= 0;
         internal static bool Requested => InjurySmokeRequested || DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            StartCoroutine(FarmSmokeRequested ? VerifyFarmPlayer() :
+            StartCoroutine(EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
                 LogisticsSmokeRequested ? VerifyLogisticsPlayer() : InventorySmokeRequested ? VerifyInventoryPlayer() :
                 InjurySmokeRequested ? VerifyInjuryPlayer() : DamageSmokeRequested ? VerifyDamagePlayer() :
                 PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifyEquipmentPlayer()
+        {
+            yield return null;
+            var command = GetComponent<UnitCommand>();
+            var selection = GetComponent<UnitSelection>();
+            bool opened = Press("Use default squad");
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            var farm = encounter?.Farming;
+            if (!opened || !command.AcceptsWorldInput || farm == null)
+            {
+                Debug.LogError("TFCORE03D: formation did not deploy with farming.");
+                Application.Quit(2);
+                yield break;
+            }
+
+            int initial = farm.Spawned;
+            int initialConsumables = farm.SpawnedConsumables;
+            int fixedCount = encounter.SupplyCrates.Count - initial;
+            var unit = selection.Units[0];
+            var actor = unit.GetComponent<Combatant>();
+            selection.SelectSingle(unit, false);
+            var crate = encounter.SupplyCrates.Skip(fixedCount).FirstOrDefault(item => item.Equipment?.Kind == ItemKind.Part);
+            bool pickup = crate != null && unit.Navigation.Agent.Warp(crate.Position) && Press("Take Treatment Button") && crate.IsEmpty;
+            var part = unit.Inventory.At(0);
+            bool started = pickup && part?.Definition.Part != null && Press("Inventory F1") && unit.Inventory.IsUsing;
+            yield return new WaitForSeconds(1.1f);
+            bool mounted = started && part == unit.Inventory.At(UnitInventory.PrimarySlot).Attached(part.Definition.Part.Value.Class);
+            var boost = new ItemInstance(EquipmentContent.Find("guard-up"));
+            double baseline = actor.Defense;
+            bool used = unit.Inventory.TryStore(boost) && Press("Inventory F1") && unit.Inventory.IsUsing;
+            yield return new WaitForSeconds(.6f);
+            bool boosted = used && actor.Defense == baseline + 20 && boost.Owner == null;
+            encounter.AdvanceFarm(210);
+            bool ok = mounted && boosted && fixedCount == 7 && farm.GuaranteedRolls == 175 && farm.Cycles == 2;
+            Debug.Log($"TFCORE03D: start={initial}; start consumables={initialConsumables}; fixed={fixedCount}; total={farm.Spawned}; total consumables={farm.SpawnedConsumables}; draws={farm.GuaranteedRolls}; missing={farm.MissingDefinitions}; unplaced={farm.Unplaced}; pickup={pickup}; mounted={mounted}; boosted={boosted}; pass={ok}.");
+            Application.Quit(ok ? 0 : 2);
         }
 
         private IEnumerator VerifyFarmPlayer()

@@ -35,6 +35,9 @@ namespace TaskForce.Rts
         private bool targeting;
         private bool placingTestFlare;
         private bool placingMarker;
+        private SquadUnit itemSource;
+        private int itemSlot;
+        private ItemInstance aimedItem;
         internal bool PlacingMarker => placingMarker;
         internal event System.Action<MapPlacementResult> MarkerPlacementResult;
 
@@ -81,10 +84,23 @@ namespace TaskForce.Rts
             toggleSprint = map.FindAction("ToggleSprint", true);
         }
 
-        private void OnEnable() => activeActions.Enable();
+        private void OnEnable()
+        {
+            activeActions.Enable();
+            if (command != null) command.ItemAimRequested += BeginItemAim;
+        }
+
+        private void BeginItemAim(SquadUnit source, int slot, ItemInstance item)
+        {
+            CancelGesture();
+            itemSource = source;
+            itemSlot = slot;
+            aimedItem = item;
+        }
 
         private void OnDisable()
         {
+            if (command != null) command.ItemAimRequested -= BeginItemAim;
             if (activeActions != null)
                 activeActions.Disable();
             CancelGesture();
@@ -119,7 +135,8 @@ namespace TaskForce.Rts
             }
 
             var keys = Keyboard.current;
-            if (keys?.escapeKey.wasPressedThisFrame == true && focus is not InputField && command.CancelSelectedTreatment())
+            if (keys?.escapeKey.wasPressedThisFrame == true && focus is not InputField &&
+                (aimedItem != null || command.CancelSelectedTreatment()))
             {
                 CancelGesture();
                 return;
@@ -148,9 +165,27 @@ namespace TaskForce.Rts
             }
             if (moveOrder.WasPressedThisFrame())
             {
+                if (aimedItem != null)
+                {
+                    CancelGesture();
+                    return;
+                }
                 targeting = false;
                 placingMarker = false;
                 CancelTestFlarePlacement();
+            }
+
+            if (aimedItem != null && select.WasPressedThisFrame())
+            {
+                if (!overUi)
+                {
+                    var result = TryPickGround(position, out var itemPoint)
+                        ? command.PlaceInventoryFlare(itemSource, itemSlot, aimedItem, itemPoint)
+                        : SupplyActionResult.ItemUnavailable;
+                    InventorySlotUsed?.Invoke(result);
+                    CancelGesture();
+                }
+                return;
             }
 
             if (placingMarker && select.WasPressedThisFrame())
@@ -282,6 +317,8 @@ namespace TaskForce.Rts
         {
             CancelTestFlarePlacement();
             placingMarker = false;
+            aimedItem = null;
+            itemSource = null;
             targeting = false;
             selecting = false;
             if (selectionBox != null)

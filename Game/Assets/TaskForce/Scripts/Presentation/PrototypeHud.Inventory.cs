@@ -10,6 +10,11 @@ namespace TaskForce.Rts
         private Button dropPrimary, dropArmor, recipientZone, dropZone, sortSupplies, applyQuantity, cancelQuantity;
         private Text summary, burden, recipientLabel, dropLabel, sortLabel, dragHint, applyLabel, cancelLabel, quantityHint;
         private InputField quantityField;
+        private Button detachPart;
+        private Text detachLabel, partsLabel;
+        private PartClass? displayedPart;
+        private (ItemInstance Item, int Temporary, int Cooldown) armorStatus;
+        private static readonly PartClass[] PartSlots = (PartClass[])System.Enum.GetValues(typeof(PartClass));
         private readonly Button[] inventoryButtons = new Button[UnitInventory.SlotCount];
         private readonly Text[] inventoryLabels = new Text[UnitInventory.SlotCount];
 
@@ -44,7 +49,15 @@ namespace TaskForce.Rts
             dropZone = CreateHudButton(inventoryPanel, "Inventory Ground Drop", 236, out dropLabel, 180, 162);
             sortSupplies = CreateHudButton(inventoryPanel, "Inventory Sort", 268, out sortLabel, 12, 162);
             sortSupplies.onClick.AddListener(() => ShowSupplyResult(command.SortInventory()));
+            detachPart = CreateHudButton(inventoryPanel, "Detach Mounted Part", 268, out detachLabel, 180, 162);
+            detachPart.onClick.AddListener(() =>
+            {
+                if (displayedPart is PartClass part) ShowSupplyResult(command.DetachPart(inspectedUnit, part));
+            });
             dragHint = CreateLabel("Inventory Drag Hint", inventoryPanel, 12, 301, 337);
+            partsLabel = CreateLabel("Mounted parts", inventoryPanel, 12, 331, 330);
+            partsLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
+            PositionTop(partsLabel.rectTransform, 12, 331, 330, 37);
             CreateQuantityControls();
             inventoryPanel.gameObject.SetActive(false);
         }
@@ -97,7 +110,9 @@ namespace TaskForce.Rts
             quantityField.gameObject.SetActive(splitting);
             applyQuantity.gameObject.SetActive(splitting);
             cancelQuantity.gameObject.SetActive(splitting);
-            inventoryPanel.sizeDelta = new Vector2(354, active ? 340 : 75);
+            inventoryPanel.sizeDelta = new Vector2(354, active ? 374 : 75);
+            detachPart.gameObject.SetActive(false);
+            partsLabel.gameObject.SetActive(false);
             if (!active) return;
             if (!EligibleRecipient(recipient) || recipient == inspectedUnit) recipient = NextRecipient(null);
             recipientLabel.text = RecipientLabel();
@@ -114,6 +129,48 @@ namespace TaskForce.Rts
             dropArmor.interactable = canDrop && inventorySubject.At(UnitInventory.ArmorSlot) != null;
             for (int slot = 0; slot < inventoryLabels.Length; slot++)
                 inventoryLabels[slot].text = $"F{slot + 1}  {DescribeInventorySlot(slot)}";
+
+            displayedPart = null;
+            var primary = inventorySubject.At(UnitInventory.PrimarySlot);
+            var names = new System.Collections.Generic.List<string>();
+            foreach (var part in PartSlots)
+            {
+                var mounted = primary?.Attached(part);
+                if (mounted == null) continue;
+                displayedPart ??= part;
+                names.Add(UiText.Get(mounted.Definition.LabelKey));
+            }
+            if (primary?.Definition.Weapon != null)
+            {
+                partsLabel.gameObject.SetActive(true);
+                partsLabel.text = UiText.Get("InventoryPrimaryDetail", healthSubject.GameMagazineCapacity,
+                    names.Count == 0 ? UiText.Get("InventoryEmpty") : string.Join(" · ", names));
+            }
+            if (names.Count > 0)
+            {
+                detachPart.gameObject.SetActive(true);
+                detachPart.interactable = canDrop && selection.Selected.Count == 1;
+                detachLabel.text = UiText.Get("InventoryPartDetach", names[0]);
+            }
+        }
+
+        private void RefreshArmorStatus()
+        {
+            if (inventoryPanel == null || !inventoryPanel.gameObject.activeSelf || healthSubject?.Alive != true) return;
+            var item = inventorySubject?.At(UnitInventory.ArmorSlot);
+            if (item?.Definition.HasTemporaryShield != true) { armorStatus = default; return; }
+            var status = (item, (int)System.Math.Ceiling(healthSubject.TemporaryShield),
+                (int)System.Math.Ceiling(System.Math.Max(0, item.ShieldReadyAt - Time.timeAsDouble)));
+            if (status != armorStatus) inventoryLabels[UnitInventory.ArmorSlot].text = "F8  " + DescribeInventorySlot(UnitInventory.ArmorSlot);
+            armorStatus = status;
+        }
+
+        private string DescribeSpecialArmor(ItemInstance item)
+        {
+            if (healthSubject.TemporaryShield > 0)
+                return UiText.Get("InventoryArmorShield", System.Math.Ceiling(healthSubject.TemporaryShield));
+            double cooldown = System.Math.Ceiling(item.ShieldReadyAt - Time.timeAsDouble);
+            return cooldown > 0 ? UiText.Get("InventoryArmorCooldown", cooldown) : UiText.Get("InventoryArmorActive");
         }
 
         private string DescribeInventorySlot(int slot)
@@ -125,7 +182,8 @@ namespace TaskForce.Rts
             {
                 ItemKind.Primary => UiText.Get("InventoryLoaded", name, item.LoadedMagazines),
                 ItemKind.MagazineBox => UiText.Get("InventoryBoxContents", name, item.BoxCount, UnitInventory.BoxCapacity),
-                ItemKind.Armor when item.Definition.ActiveEffectPending => UiText.Get("InventoryArmorPending", name),
+                ItemKind.Armor when item.Definition.HasTemporaryShield => DescribeSpecialArmor(item),
+                ItemKind.Active when item.Definition.Effect == ItemEffect.FlareTool => $"{name} ({item.Charges}/3)",
                 ItemKind.Armor => UiText.Get("InventoryArmor", name, item.Definition.Level),
                 _ => UiText.Get("InventoryStack", name, inventorySubject.Quantity(slot))
             };

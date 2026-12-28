@@ -7,7 +7,8 @@ namespace TaskForce.Rts
         SelectOneLivingMember, NoCrateInRange, EmptyCrate, InventoryFull, Collected,
         NoTreatment, HealingUnavailable, Healed, InfectionCured, NotInfected, Treating, ActionBlocked,
         EmptyInventorySlot, EquipmentPassive, EquipmentUnavailable, EquipmentDropped,
-        BoxEmptied, BoxEmpty, ItemsTransferred, TransferTooFar, TransferUnavailable, InventorySorted
+        BoxEmptied, BoxEmpty, ItemsTransferred, TransferTooFar, TransferUnavailable, InventorySorted,
+        ItemApplied, ItemUnavailable, PartChanged, ShieldActivated, AimItem
     }
 
     internal sealed class SupplyCrate

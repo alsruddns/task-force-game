@@ -132,9 +132,29 @@ namespace TaskForce.Rts
             return cancelled;
         }
 
-        internal SupplyActionResult UseInventorySlot(int slot) =>
-            IsMapPreview && TryGetSingleLivingMember(out var unit, out var actor) && unit.Inventory != null
-                ? unit.Inventory.UseSlot(actor, slot) : SupplyActionResult.SelectOneLivingMember;
+        internal event System.Action<SquadUnit, int, ItemInstance> ItemAimRequested;
+
+        internal SupplyActionResult UseInventorySlot(int slot)
+        {
+            if (!IsMapPreview || !TryGetSingleLivingMember(out var unit, out var actor) || unit.Inventory == null)
+                return SupplyActionResult.SelectOneLivingMember;
+            if (unit.HasExtracted) return SupplyActionResult.ActionBlocked;
+            var result = unit.Inventory.UseSlot(actor, slot);
+            if (result == SupplyActionResult.AimItem) ItemAimRequested?.Invoke(unit, slot, unit.Inventory.At(slot));
+            return result;
+        }
+
+        internal SupplyActionResult PlaceInventoryFlare(SquadUnit source, int slot, ItemInstance item, Vector3 point)
+        {
+            if (!AcceptsWorldInput || !TryGetInvestmentTarget(source, out var actor))
+                return SupplyActionResult.SelectOneLivingMember;
+            return source.Inventory.TryUsePointItem(actor, slot, item, definition => ActiveEncounter.PlaceItemFlare(source.transform.position, point, definition))
+                ? SupplyActionResult.ItemApplied : SupplyActionResult.ItemUnavailable;
+        }
+
+        internal SupplyActionResult DetachPart(SquadUnit source, PartClass part) =>
+            TryGetInvestmentTarget(source, out var actor) ? source.Inventory.DetachPart(actor, part) :
+                SupplyActionResult.SelectOneLivingMember;
 
         internal IReadOnlyList<SquadUnit> SquadMembers => selection.Units;
 
@@ -151,6 +171,8 @@ namespace TaskForce.Rts
             if (!IsMapPreview || !TryGetSingleLivingMember(out var selected, out var actor) || selected != source)
                 return SupplyActionResult.SelectOneLivingMember;
             if (actor.ActionBlocked || source.HasExtracted) return SupplyActionResult.ActionBlocked;
+            if (targetSlot == UnitInventory.PrimarySlot && quantity == 1 && source.Inventory.At(slot)?.Definition.Kind == ItemKind.Part)
+                return source.Inventory.UseSlot(actor, slot);
             return source.Inventory.MoveGeneral(slot, targetSlot, quantity) ? SupplyActionResult.ItemsTransferred :
                 SupplyActionResult.TransferUnavailable;
         }

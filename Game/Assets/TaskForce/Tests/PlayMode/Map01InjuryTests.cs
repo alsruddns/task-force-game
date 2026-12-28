@@ -53,8 +53,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(unit.Navigation.Agent.speed, Is.EqualTo(27.45).Within(.001));
             Assert.That(actor.CanSprintOrJump, Is.False);
             Assert.That(actor.SprintCost, Is.EqualTo(1.15).Within(.001));
-            Assert.That(actor.AttackRange, Is.EqualTo(15));
-            Assert.That(actor.AttackInterval, Is.EqualTo(.78).Within(.001));
+            Assert.That(actor.AttackRange, Is.EqualTo(150));
+            Assert.That(actor.AttackInterval, Is.EqualTo(.52).Within(.001));
             Assert.That(actor.AttackProfile.Accuracy, Is.EqualTo(.40).Within(.001));
             Assert.That(actor.SightRange(200), Is.EqualTo(50));
             Assert.That(vision.CanSee(distantPoint.Value, Time.timeAsDouble), Is.False);

@@ -444,7 +444,7 @@ namespace TaskForce.Rts
             injuryStamp = -1;
             infectionText.color = hasMember && healthSubject.IsInfected ? new Color(1f, .7f, .28f) : selectedText.color;
             infectionText.text = hasMember
-                ? inventorySubject.IsUsing ? UiText.Get("InjuryTreating")
+                ? inventorySubject.IsUsing ? UiText.Get(inventorySubject.IsTreating ? "InjuryTreating" : "InventoryUsing")
                     : UiText.Get("InfectionSupply", UiText.Get(healthSubject.IsInfected ? "InfectionActive" : "InfectionNone"), cures)
                 : "";
             RefreshInjuryTimers();
@@ -468,6 +468,10 @@ namespace TaskForce.Rts
                 SupplyActionResult.EquipmentPassive => "InventoryPassive",
                 SupplyActionResult.EquipmentUnavailable => "InventoryEquipmentUnavailable",
                 SupplyActionResult.EquipmentDropped => "InventoryDropped",
+                SupplyActionResult.ItemApplied => "InventoryItemApplied",
+                SupplyActionResult.ItemUnavailable => "InventoryItemUnavailable",
+                SupplyActionResult.ShieldActivated => "InventoryShieldActive",
+                SupplyActionResult.AimItem => "InventoryAimItem",
                 SupplyActionResult.BoxEmpty => "InventoryBoxEmpty",
                 SupplyActionResult.BoxEmptied => "InventoryBoxUsed",
                 SupplyActionResult.ItemsTransferred => "InventoryMoved",
@@ -541,6 +545,7 @@ namespace TaskForce.Rts
         private void LateUpdate()
         {
             RefreshInjuryTimers();
+            RefreshArmorStatus();
             if (floorRules != null)
             {
                 var mapControls = (Floor: floorRules.DisplayedFloor, Automatic: floorRules.AutomaticDisplay, Placing: input.PlacingMarker);

@@ -73,6 +73,8 @@ namespace TaskForce.Rts
             }
             else if (!Contains(dropZone, position))
             {
+                if (request.Item.Definition.Kind == ItemKind.Part && Contains(inventoryButtons[UnitInventory.PrimarySlot], position))
+                    request.TargetSlot = UnitInventory.PrimarySlot;
                 for (int i = 0; i < UnitInventory.GeneralSlots; i++)
                     if (Contains(inventoryButtons[i], position)) { request.TargetSlot = i; break; }
                 if (request.TargetSlot < 0 || request.TargetSlot == request.Slot) return;

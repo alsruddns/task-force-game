@@ -1,0 +1,81 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    public sealed partial class Combatant
+    {
+        private const double TemporaryShieldAmount = 300, TemporaryShieldDuration = 3, TemporaryShieldCooldown = 60;
+        private readonly Dictionary<ItemEffect, (double Until, float Value)> itemBuffs = new();
+        private ItemInstance PrimaryItem => squadMember?.Inventory?.At(UnitInventory.PrimarySlot);
+        private PartStats? MountedPart(PartClass part) => PrimaryItem?.Attached(part)?.Definition.Part;
+        internal float Passive(ItemEffect effect) => squadMember?.Inventory?.Passive(effect) ?? 0;
+        private float Buff(ItemEffect effect) => itemBuffs.TryGetValue(effect, out var buff) ? buff.Value : 0;
+        internal float SkillCooldownFactor => 1 - Passive(ItemEffect.Communications);
+        internal int GameMagazineCapacity => (PrimaryItem?.Definition.Weapon?.Capacity ?? 0) + (MountedPart(PartClass.Magazine)?.Capacity ?? 0);
+        internal double TemporaryShield => TemporaryShieldAt(Time.timeAsDouble);
+        private double TemporaryShieldAt(double now)
+        {
+            var item = squadMember?.Inventory?.At(UnitInventory.ArmorSlot);
+            return item != null && now < item.ShieldExpiresAt ? item.ShieldRemaining : 0;
+        }
+
+        internal bool ActivateTemporaryShield(double now)
+        {
+            var item = squadMember?.Inventory?.At(UnitInventory.ArmorSlot);
+            if (!Alive || ActionBlocked || item?.Definition.HasTemporaryShield != true || now < item.ShieldReadyAt) return false;
+            item.ShieldReadyAt = now + TemporaryShieldCooldown;
+            item.ShieldExpiresAt = now + TemporaryShieldDuration;
+            item.ShieldRemaining = TemporaryShieldAmount;
+            HealthChanged?.Invoke();
+            return true;
+        }
+
+        private void SpendProtection(double amount)
+        {
+            double temporary = System.Math.Min(TemporaryShield, amount);
+            if (temporary > 0) squadMember.Inventory.At(UnitInventory.ArmorSlot).ShieldRemaining -= temporary;
+            shield.Reduce(amount - temporary, Time.timeAsDouble);
+        }
+
+        internal bool CanUseContent(ItemDefinition item)
+        {
+            if (!Alive || ActionBlocked) return false;
+            return item.Effect switch
+            {
+                ItemEffect.Energy => Energy < MaximumEnergy,
+                ItemEffect.Stamina => navigation != null && navigation.CanRestoreStamina,
+                ItemEffect.HealthUp or ItemEffect.Mobility or ItemEffect.Guard => !itemBuffs.ContainsKey(item.Effect),
+                _ => false
+            };
+        }
+
+        internal bool ApplyContent(ItemDefinition item, double now)
+        {
+            if (!CanUseContent(item)) return false;
+            switch (item.Effect)
+            {
+                case ItemEffect.Energy:
+                    Energy = System.Math.Min(MaximumEnergy, Energy + item.Magnitude);
+                    break;
+                case ItemEffect.Stamina:
+                    navigation.RestoreStamina(item.Magnitude);
+                    break;
+                default:
+                    itemBuffs.Add(item.Effect, (now + item.Duration, item.Magnitude));
+                    break;
+            }
+            RefreshInventoryWalkSpeed();
+            return true;
+        }
+
+        internal void AdvanceItemEffects(double now)
+        {
+            bool changed = Expire(ItemEffect.HealthUp) | Expire(ItemEffect.Mobility) | Expire(ItemEffect.Guard);
+            if (changed) RefreshInventoryWalkSpeed();
+
+            bool Expire(ItemEffect effect) => itemBuffs.TryGetValue(effect, out var buff) &&
+                now >= buff.Until && itemBuffs.Remove(effect);
+        }
+    }
+}

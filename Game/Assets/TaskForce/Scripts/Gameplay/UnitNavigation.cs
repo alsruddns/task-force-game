@@ -16,6 +16,9 @@ namespace TaskForce.Rts
         internal void BindCombatant(Combatant actor) => combatant = actor;
         internal bool ActionBlocked => combatant != null && combatant.ActionBlocked;
 
+        internal bool CanRestoreStamina => sprintRemaining < config.sprintCapacity;
+        internal void RestoreStamina(float amount) => sprintRemaining = Mathf.Min(config.sprintCapacity, sprintRemaining + amount);
+
         internal void SetWalkSpeed(float metersPerSecond)
         {
             walkSpeed = metersPerSecond;

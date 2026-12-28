@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace TaskForce.Rts
 {
-    internal enum ItemKind { Treatment, InfectionCure, Other, Magazine, Primary, Armor, MagazineBox }
+    internal enum ItemKind { Treatment, InfectionCure, Other, Magazine, Primary, Armor, MagazineBox, Active, Passive, Part }
     internal enum PrimaryClass { None, Rifle, Precision, Support, CloseRange }
 
     internal sealed class ItemDefinition
@@ -15,14 +15,21 @@ namespace TaskForce.Rts
         internal int StackLimit { get; }
         internal PrimaryClass Category { get; }
         internal (int Defense, float CriticalDefense, float Shield, float MoveStat, float FixedAreaReduction) Armor { get; }
-        internal bool ActiveEffectPending { get; }
+        internal bool HasTemporaryShield { get; }
+        internal WeaponStats? Weapon { get; }
+        internal PartStats? Part { get; }
+        internal ItemEffect Effect { get; }
+        internal float Magnitude { get; }
+        internal float Duration { get; }
+        internal bool NeedsPoint => Effect is ItemEffect.Flare or ItemEffect.FlareTool;
         private readonly string[] roles;
         private readonly GeneralItemDefinition supply;
         private readonly int restore;
 
         private ItemDefinition(string id, string labelKey, ItemKind kind, int level = 1, int stack = 1,
             PrimaryClass category = PrimaryClass.None, string[] roles = null,
-            (int, float, float, float, float) armor = default, bool pending = false, GeneralItemDefinition supply = null)
+            (int, float, float, float, float) armor = default, bool temporaryShield = false, GeneralItemDefinition supply = null,
+            WeaponStats? weapon = null, PartStats? part = null, ItemEffect effect = ItemEffect.None, float magnitude = 0, float duration = 0)
         {
             Id = id;
             LabelKey = labelKey;
@@ -32,7 +39,12 @@ namespace TaskForce.Rts
             Category = category;
             this.roles = roles == null ? Array.Empty<string>() : (string[])roles.Clone();
             Armor = armor;
-            ActiveEffectPending = pending;
+            HasTemporaryShield = temporaryShield;
+            Weapon = weapon;
+            Part = part;
+            Effect = effect;
+            Magnitude = magnitude;
+            Duration = duration;
             this.supply = supply;
             restore = (supply as TreatmentDefinition)?.healthRestored ?? 0;
         }
@@ -55,11 +67,23 @@ namespace TaskForce.Rts
         };
 
         internal static ItemDefinition Protective(string id, string key, int level,
-            int defense, float criticalDefense, float shield, float move, float fixedAreaReduction = 0, bool pending = false) =>
-            new(id, key, ItemKind.Armor, level, armor: (defense, criticalDefense, shield, move, fixedAreaReduction), pending: pending);
+            int defense, float criticalDefense, float shield, float move, float fixedAreaReduction = 0, bool temporaryShield = false) =>
+            new(id, key, ItemKind.Armor, level, armor: (defense, criticalDefense, shield, move, fixedAreaReduction), temporaryShield: temporaryShield);
 
         internal static ItemDefinition Primary(string id, string key, PrimaryClass category, params string[] roles) =>
             new(id, key, ItemKind.Primary, category: category, roles: roles);
+
+        internal static ItemDefinition WeaponItem(string id, string key, PrimaryClass category, WeaponStats data, params string[] roles) =>
+            new(id, key, ItemKind.Primary, category: category, roles: roles, weapon: data);
+
+        internal static ItemDefinition Attachment(string id, string key, int level, PartStats stats) =>
+            new(id, key, ItemKind.Part, level, part: stats);
+
+        internal static ItemDefinition Active(string id, string key, ItemEffect effect, float magnitude, float duration = 0, int stack = 5) =>
+            new(id, key, ItemKind.Active, stack: stack, effect: effect, magnitude: magnitude, duration: duration);
+
+        internal static ItemDefinition Passive(string id, string key, int level, ItemEffect effect, float magnitude) =>
+            new(id, key, ItemKind.Passive, level, effect: effect, magnitude: magnitude);
 
         internal static ItemDefinition Magazine { get; } = new("ammo.common", "ItemMagazine", ItemKind.Magazine, stack: int.MaxValue);
         internal static ItemDefinition MagazineBox { get; } = new("ammo.box", "ItemMagazineBox", ItemKind.MagazineBox);
@@ -67,21 +91,23 @@ namespace TaskForce.Rts
 
     internal static class InventoryCatalog
     {
-        private static readonly ItemDefinition Rifle = ItemDefinition.Primary("primary.rifle", "ItemRifle", PrimaryClass.Rifle,
-            "rifleman", "medic", "scout", "radio-operator");
-        private static readonly ItemDefinition Precision = ItemDefinition.Primary("primary.precision", "ItemPrecision", PrimaryClass.Precision,
-            "sniper");
-        private static readonly ItemDefinition Support = ItemDefinition.Primary("primary.support", "ItemSupport", PrimaryClass.Support,
-            "machine-gunner");
-        private static readonly ItemDefinition CloseRange = ItemDefinition.Primary("primary.close", "ItemCloseRange", PrimaryClass.CloseRange,
-            "engineer", "riot-control", "javelin");
+        private static readonly ItemDefinition Rifle = ItemDefinition.WeaponItem("primary.rifle", "ItemRifle", PrimaryClass.Rifle,
+            new WeaponStats(90, 100, 250, 40, .4f), "rifleman", "medic", "scout", "radio-operator");
+        private static readonly ItemDefinition LightRifle = ItemDefinition.WeaponItem("primary.rifle-light", "ItemRifleLight", PrimaryClass.Rifle,
+            new WeaponStats(75, 90, 200, 40, .35f), "rifleman", "medic", "scout", "radio-operator");
+        private static readonly ItemDefinition Precision = ItemDefinition.WeaponItem("primary.precision", "ItemPrecision", PrimaryClass.Precision,
+            new WeaponStats(180, 220, 600, 10, 1.2f), "sniper");
+        private static readonly ItemDefinition Support = ItemDefinition.WeaponItem("primary.support", "ItemSupport", PrimaryClass.Support,
+            new WeaponStats(80, 95, 250, 100, .25f), "machine-gunner");
+        private static readonly ItemDefinition CloseRange = ItemDefinition.WeaponItem("primary.close", "ItemCloseRange", PrimaryClass.CloseRange,
+            new WeaponStats(140, 170, 120, 8, .8f), "engineer", "riot-control", "javelin");
 
         internal static readonly ItemDefinition Light = ItemDefinition.Protective("armor.light", "ItemArmorLight", 1, 30, .05f, 30, .1f);
         internal static readonly ItemDefinition Reinforced = ItemDefinition.Protective("armor.reinforced", "ItemArmorReinforced", 2, 60, .1f, 60, -.05f);
-        internal static readonly ItemDefinition Special = ItemDefinition.Protective("armor.special", "ItemArmorSpecial", 2, 45, .05f, 100, 0, pending: true);
+        internal static readonly ItemDefinition Special = ItemDefinition.Protective("armor.special", "ItemArmorSpecial", 2, 45, .05f, 100, 0, temporaryShield: true);
         internal static readonly ItemDefinition SpecialSuit = ItemDefinition.Protective("armor.special-suit", "ItemArmorSpecialSuit", 3, 90, .2f, 100, .15f);
 
-        private static readonly ItemDefinition[] Equipment = { Rifle, Precision, Support, CloseRange, Light, Reinforced, Special, SpecialSuit };
+        private static readonly ItemDefinition[] Equipment = { Rifle, LightRifle, Precision, Support, CloseRange, Light, Reinforced, Special, SpecialSuit };
 
         internal static IEnumerable<ItemDefinition> FarmEquipment => Array.AsReadOnly(Equipment);
 
@@ -89,7 +115,7 @@ namespace TaskForce.Rts
         {
             "ammo.common" => ItemDefinition.Magazine,
             "ammo.box" => ItemDefinition.MagazineBox,
-            _ => Array.Find(Equipment, item => item.Id == id)
+            _ => Array.Find(Equipment, item => item.Id == id) ?? EquipmentContent.Find(id)
         };
 
         internal static ItemDefinition StartingPrimary(string role) =>
@@ -105,6 +131,39 @@ namespace TaskForce.Rts
         internal Guid InstanceId { get; } = Guid.NewGuid();
         internal ItemDefinition Definition { get; }
         internal int LoadedMagazines { get; }
+        internal int Charges { get; set; }
+        internal double ShieldReadyAt { get; set; }
+        internal double ShieldExpiresAt { get; set; }
+        internal double ShieldRemaining { get; set; }
+        private readonly ItemInstance[] parts = new ItemInstance[4];
+
+        internal ItemInstance Attached(PartClass part) => parts[(int)part];
+        internal ItemInstance ExchangePart(PartClass part, ItemInstance item)
+        {
+            int index = (int)part;
+            var previous = parts[index];
+            if (previous != null) previous.Container = null;
+            parts[index] = item;
+            if (item != null) item.Container = this;
+            return previous;
+        }
+
+        internal (int Range, float Critical, int Capacity, float Move) PartBonuses
+        {
+            get
+            {
+                (int range, float critical, int capacity, float move) result = default;
+                foreach (var item in parts)
+                {
+                    if (item?.Definition.Part is not PartStats stats) continue;
+                    result.range += stats.Range;
+                    result.critical += stats.Critical;
+                    result.capacity += stats.Capacity;
+                    result.move += stats.Move;
+                }
+                return result;
+            }
+        }
         internal UnitInventory Owner { get; set; }
         internal ItemInstance Container { get; private set; }
         private readonly List<ItemInstance> contents;
@@ -133,6 +192,7 @@ namespace TaskForce.Rts
             if (loadedMagazines < 0 || loadedMagazines > (definition.Kind == ItemKind.Primary ? 1 : 0))
                 throw new ArgumentOutOfRangeException(nameof(loadedMagazines));
             LoadedMagazines = loadedMagazines;
+            Charges = definition.Effect == ItemEffect.FlareTool ? 3 : 0;
             if (definition.Kind != ItemKind.MagazineBox) return;
             contents = new List<ItemInstance>(UnitInventory.BoxCapacity);
             for (int i = 0; i < UnitInventory.StartingBoxQuantity; i++)
