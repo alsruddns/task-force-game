@@ -3,28 +3,58 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
-    internal enum CommonTrait { None, LastStand, Escape, QuickHands, EnergyCycle, SurvivalInstinct, ResourceRecovery }
+    internal enum CommonTrait
+    {
+        None, LastStand, Escape, QuickHands, EnergyCycle, SurvivalInstinct, ResourceRecovery,
+        CombatInstinct, HealingCharges, Bandolier, RiotStun, JavelinEfficiency, EfficientRadar,
+        FocusRecharge, EngineerRebuild, RadioSupportEnergy
+    }
+
+    internal enum TraitClearDifficulty { Unspecified, Hell }
+
+    internal readonly struct TraitClearResult
+    {
+        internal readonly string Role;
+        internal readonly TraitClearDifficulty Difficulty;
+        internal readonly bool Cleared;
+
+        internal TraitClearResult(string role, TraitClearDifficulty difficulty, bool cleared)
+        {
+            Role = role;
+            Difficulty = difficulty;
+            Cleared = cleared;
+        }
+    }
 
     internal sealed class CommonTraitDefinition
     {
         internal readonly CommonTrait Trait;
-        internal readonly string Id, LabelKey;
+        internal readonly string Id, LabelKey, RequiredRole;
+        internal readonly bool RuntimeAvailable;
+        internal bool RequiresHellClear => RequiredRole != null;
+        internal bool Fits(string role) => RequiredRole == null || RequiredRole == role;
         internal readonly int UnlockExperience;
         internal readonly double Cooldown;
 
-        internal CommonTraitDefinition(CommonTrait trait, string id, int experience, double cooldown = 0)
+        internal CommonTraitDefinition(CommonTrait trait, string id, int experience = 0, double cooldown = 0,
+            string requiredRole = null, bool runtimeAvailable = true)
         {
             Trait = trait;
             Id = id;
             LabelKey = "Trait" + trait;
             UnlockExperience = experience;
             Cooldown = cooldown;
+            RequiredRole = requiredRole;
+            RuntimeAvailable = runtimeAvailable;
         }
     }
 
     internal static class CommonTraits
     {
         internal const int Slots = 2;
+        internal const int PanelRows = 7;
+        internal const int FocusDefeatRechargeReductionSeconds = 10;
+        internal const int RadioSupportRecovery = 15;
         internal static readonly System.Collections.Generic.IReadOnlyList<CommonTraitDefinition> Definitions =
             Array.AsReadOnly(new[]
             {
@@ -33,7 +63,16 @@ namespace TaskForce.Rts
                 new CommonTraitDefinition(CommonTrait.QuickHands, "quick-hands", 150, 60),
                 new CommonTraitDefinition(CommonTrait.EnergyCycle, "energy-cycle", 200, 60),
                 new CommonTraitDefinition(CommonTrait.SurvivalInstinct, "survival-instinct", 200, 90),
-                new CommonTraitDefinition(CommonTrait.ResourceRecovery, "resource-recovery", 100)
+                new CommonTraitDefinition(CommonTrait.ResourceRecovery, "resource-recovery", 100),
+                new CommonTraitDefinition(CommonTrait.CombatInstinct, "rifle-combat-instinct", requiredRole: ClassSkills.Rifleman),
+                new CommonTraitDefinition(CommonTrait.HealingCharges, "medic-healing-charges", requiredRole: ClassSkills.Medic),
+                new CommonTraitDefinition(CommonTrait.Bandolier, "machine-bandolier", requiredRole: ClassSkills.MachineGunner),
+                new CommonTraitDefinition(CommonTrait.RiotStun, "riot-stun", requiredRole: ClassSkills.Riot),
+                new CommonTraitDefinition(CommonTrait.JavelinEfficiency, "javelin-efficiency", requiredRole: "javelin"),
+                new CommonTraitDefinition(CommonTrait.EfficientRadar, "scout-efficient-radar", requiredRole: ClassSkills.Scout),
+                new CommonTraitDefinition(CommonTrait.FocusRecharge, "sniper-focus-recharge", requiredRole: ClassSkills.Sniper, runtimeAvailable: false),
+                new CommonTraitDefinition(CommonTrait.EngineerRebuild, "engineer-rebuild", requiredRole: ClassSkills.Engineer),
+                new CommonTraitDefinition(CommonTrait.RadioSupportEnergy, "radio-support-energy", requiredRole: ClassSkills.Radio, runtimeAvailable: false)
             });
 
         internal static CommonTraitDefinition Find(CommonTrait trait)
@@ -86,12 +125,29 @@ namespace TaskForce.Rts
             if (!CanSave || cost <= 0 || Experience < cost || IsUnlocked(trait)) return false;
             Experience -= cost;
             unlocked.Add(trait);
-            if (persist)
-            {
-                PlayerPrefs.SetString(SaveKey, Encode());
-                PlayerPrefs.Save();
-            }
+            SaveIfPersistent();
             return true;
+        }
+
+        internal bool RecordRoleClear(TraitClearResult result)
+        {
+            if (!CanSave || !result.Cleared || result.Difficulty != TraitClearDifficulty.Hell ||
+                string.IsNullOrWhiteSpace(result.Role)) return false;
+            foreach (var definition in CommonTraits.Definitions)
+            {
+                if (definition.RequiredRole != result.Role) continue;
+                if (!unlocked.Add(definition.Trait)) return false;
+                SaveIfPersistent();
+                return true;
+            }
+            return false;
+        }
+
+        private void SaveIfPersistent()
+        {
+            if (!persist) return;
+            PlayerPrefs.SetString(SaveKey, Encode());
+            PlayerPrefs.Save();
         }
 
         internal string Encode()
@@ -139,6 +195,8 @@ namespace TaskForce.Rts
         private readonly CommonTrait first, second;
         private readonly System.Collections.Generic.Dictionary<CommonTrait, double> ready = new();
         private bool savedLife;
+        private int combatInstinctStacks;
+        private double combatInstinctExpires;
         private bool wasLow;
 
         internal TraitRun(CommonTrait first, CommonTrait second)
@@ -176,5 +234,15 @@ namespace TaskForce.Rts
         }
 
         internal void ResetHealthThreshold() => wasLow = false;
+
+        internal void RecordCombatInstinctDefeat(double now)
+        {
+            if (!Equipped(CommonTrait.CombatInstinct)) return;
+            combatInstinctStacks = Math.Min(50, now >= combatInstinctExpires ? 1 : combatInstinctStacks + 1);
+            combatInstinctExpires = now + 60;
+        }
+
+        internal float CombatInstinctBonus(double now) => now < combatInstinctExpires ? combatInstinctStacks * .01f : 0;
+        internal void ClearCombatInstinct() => combatInstinctExpires = 0;
     }
 }

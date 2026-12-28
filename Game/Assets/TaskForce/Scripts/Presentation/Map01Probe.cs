@@ -34,18 +34,65 @@ namespace TaskForce.Rts
         private static bool LeaderAuraSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04J") >= 0;
         private static bool TraitSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04K") >= 0;
         private static bool SharedSkillSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04L") >= 0;
+        private static bool RoleTraitsSmokeRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "-tfCore04M") >= 0;
         internal static bool Requested => InjurySmokeRequested || DamageSmokeRequested || GrowthSmokeRequested || LayerSmokeRequested || CoreSmokeRequested ||
             Array.IndexOf(Environment.GetCommandLineArgs(), "-tfMap01Measure") >= 0;
 
         private void Start()
         {
-            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested) || Application.isEditor) return;
+            if ((!Requested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
-            StartCoroutine(SharedSkillSmokeRequested ? VerifySharedSkillPlayer() : TraitSmokeRequested ? VerifyCommonTraitsPlayer() : LeaderAuraSmokeRequested ? VerifyLeaderAuraPlayer() : MagazineSmokeRequested ? VerifyMagazinePlayer() : InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
+            StartCoroutine(RoleTraitsSmokeRequested ? VerifyRoleTraitsPlayer() : SharedSkillSmokeRequested ? VerifySharedSkillPlayer() : TraitSmokeRequested ? VerifyCommonTraitsPlayer() : LeaderAuraSmokeRequested ? VerifyLeaderAuraPlayer() : MagazineSmokeRequested ? VerifyMagazinePlayer() : InstallationSmokeRequested ? VerifyInstallationsPlayer() : ReconSmokeRequested ? VerifyReconPlayer() : CombatPassivesSmokeRequested ? VerifyCombatPassivesPlayer() : SupportSkillsSmokeRequested ? VerifySupportSkillsPlayer() : MovementPickupSmokeRequested ? VerifyMovementPickupPlayer() : RevivalSmokeRequested ? VerifyRevivalPlayer() : ClassSkillSmokeRequested ? VerifyClassSkillPlayer() : SkillSmokeRequested ? VerifySkillPlayer() : EquipmentSmokeRequested ? VerifyEquipmentPlayer() : FarmSmokeRequested ? VerifyFarmPlayer() :
                 LogisticsSmokeRequested ? VerifyLogisticsPlayer() : InventorySmokeRequested ? VerifyInventoryPlayer() :
                 InjurySmokeRequested ? VerifyInjuryPlayer() : DamageSmokeRequested ? VerifyDamagePlayer() :
                 PresetSmokeRequested ? VerifyPresetPlayer() : GrowthSmokeRequested ? VerifyGrowthPlayer() :
                 CoreSmokeRequested ? VerifyCorePlayer() : LayerSmokeRequested ? VerifyLayeredPlayer() : Measure());
+        }
+
+        private IEnumerator VerifyRoleTraitsPlayer()
+        {
+            yield return null;
+            var name = GameObject.Find("Team Name")?.GetComponent<InputField>();
+            var panel = FindFirstObjectByType<FormationPanel>();
+            var profile = new TraitProfile();
+            bool verified = profile.RecordRoleClear(new TraitClearResult(ClassSkills.MachineGunner, TraitClearDifficulty.Hell, true)) &&
+                profile.RecordRoleClear(new TraitClearResult(ClassSkills.Scout, TraitClearDifficulty.Hell, true));
+            panel?.UseTraitProfile(profile);
+            if (name != null) name.text = "Role trait probe";
+            bool deployed = name != null && panel != null && Press("Add Machine Gunner (4 max)") &&
+                Press("Add Scout (4 max)") && Press("Formation Traits 1") && Press("Equip machine-bandolier") &&
+                Press("Close Traits") && Press("Formation Traits 2") && Press("Equip scout-efficient-radar") &&
+                Press("Close Traits") && Press("Leader 1") && Press("Start combat");
+            yield return null;
+            var command = GetComponent<UnitCommand>();
+            var selection = GetComponent<UnitSelection>();
+            if (!deployed || !command.AcceptsWorldInput || selection.Units.Count != 2)
+            {
+                Debug.LogError("TFCORE04M: specialization loadout failed.");
+                Application.Quit(2);
+                yield break;
+            }
+
+            var machine = selection.Units[0];
+            var scout = selection.Units[1];
+            var gunner = machine.GetComponent<Combatant>();
+            var observer = scout.GetComponent<Combatant>();
+            selection.SelectSingle(machine, false);
+            yield return new WaitForSeconds(.15f);
+            var hud = GameObject.Find("Trait Status")?.GetComponent<Text>();
+            bool bandolier = gunner.HasTrait(CommonTrait.Bandolier) && !observer.HasTrait(CommonTrait.Bandolier) &&
+                gunner.LoadedRounds == 150 && machine.Inventory.ReserveLimit == 20 && hud != null &&
+                hud.text.Contains(UiText.Get("TraitBandolier"));
+
+            selection.SelectSingle(scout, false);
+            bool trained = scout.Progression.InvestSkill(GrowthSkill.E, 0) == InvestmentResult.Applied;
+            bool radar = Press("Skill E") && observer.ItemRadarActive;
+            double mp = observer.Energy;
+            observer.AdvanceClassSkills(Time.timeAsDouble, 2);
+            double spent = mp - observer.Energy;
+            bool ok = verified && bandolier && trained && radar && Math.Abs(spent - 1) < .01;
+            Debug.Log($"TFCORE04M: fixtureClear={verified}; bandolier={bandolier}; magazine={gunner.LoadedRounds}; reserveLimit={machine.Inventory.ReserveLimit}; radar={radar}; twoSecondMP={spent:F2}; pass={ok}.");
+            Application.Quit(ok ? 0 : 2);
         }
 
         private IEnumerator VerifySharedSkillPlayer()

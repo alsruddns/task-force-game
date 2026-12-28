@@ -142,7 +142,7 @@ namespace TaskForce.Rts
                 Recharge(selfAid, initialRank, now);
             foreach (var pair in recharges)
                 if (pair.Key.TryRank(unit.Progression, out var rank))
-                    pair.Value.Update(now, rank.Charges, Cooldown(rank, now));
+                    pair.Value.Update(now, actor.EffectiveCharges(pair.Key, rank.Charges), Cooldown(rank, now));
         }
 
         private bool AdvanceRecovery(double now)
@@ -306,7 +306,7 @@ namespace TaskForce.Rts
         }
 
         private double Cooldown(SkillRankData rank, double now) =>
-            rank.Cooldown > 0 ? Math.Max(1, rank.Cooldown * actor.SkillCooldownFactorAt(now)) : 0;
+            rank.Cooldown > 0 ? Math.Max(1, actor.EffectiveSkillCooldown(rank.Cooldown) * actor.SkillCooldownFactorAt(now)) : 0;
 
         private SkillRecharge Recharge(SkillDefinition skill, SkillRankData data, double now)
         {
@@ -315,11 +315,16 @@ namespace TaskForce.Rts
                 recharge = new SkillRecharge();
                 recharges.Add(skill, recharge);
             }
-            recharge.Update(now, data.Charges, Cooldown(data, now));
+            recharge.Update(now, actor.EffectiveCharges(skill, data.Charges), Cooldown(data, now));
             return recharge;
         }
 
         private SkillResult Fail(SkillResult reason) => Result = LastFailure = reason;
+
+        internal void ReduceRemainingCooldown(SkillDefinition definition, double now, double multiplier)
+        {
+            if (recharges.TryGetValue(definition, out var recharge)) recharge.ScaleRemaining(now, multiplier);
+        }
 
         internal bool Cancel()
         {

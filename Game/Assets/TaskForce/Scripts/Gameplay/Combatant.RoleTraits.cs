@@ -1,0 +1,35 @@
+using System;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    public sealed partial class Combatant
+    {
+        private double stunnedUntil;
+
+        internal bool HasTrait(CommonTrait trait) => traits?.Equipped(trait) == true;
+
+        internal bool IsStunned(double now) => Enemy && now < stunnedUntil;
+
+        private void ApplyRoleHitTraits(Combatant target, DamageResult result, double now)
+        {
+            if (!result.Hit || !target.Enemy || !EligibleForSupport) return;
+            if (target.Alive && HasTrait(CommonTrait.RiotStun)) target.ApplyGameStun(now);
+            else if (!target.Alive && result.HealthLoss > 0) traits?.RecordCombatInstinctDefeat(now);
+        }
+
+        private void ApplyGameStun(double now)
+        {
+            stunnedUntil = Math.Max(stunnedUntil, now + .5);
+            Halt();
+            nextPath = 0;
+        }
+
+        internal int EffectiveSkillEnergy(int amount) => HasTrait(CommonTrait.JavelinEfficiency) ? Math.Max(0, amount - 20) : amount;
+        internal double EffectiveSkillCooldown(double seconds) =>
+            HasTrait(CommonTrait.JavelinEfficiency) ? Math.Max(0, seconds - 10) : seconds;
+        internal int EffectiveCharges(SkillDefinition skill, int charges) =>
+            skill.IsHealing && HasTrait(CommonTrait.HealingCharges) ? Math.Max(2, charges) : charges;
+        internal double ItemRadarEnergyRate => ClassSkills.RadarEnergyPerSecond * (HasTrait(CommonTrait.EfficientRadar) ? .5 : 1);
+    }
+}

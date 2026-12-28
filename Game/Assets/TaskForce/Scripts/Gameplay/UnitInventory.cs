@@ -10,7 +10,8 @@ namespace TaskForce.Rts
         private readonly List<ItemInstance>[] slots;
         private readonly string role;
         private readonly int generalCount;
-        private readonly bool recoverNewBoxes;
+        private readonly bool recoverNewBoxes, bandolier;
+        internal int MagazineCapacityBonus => bandolier ? 50 : 0;
         private int pendingSlot = -1;
         private double completesAt;
 
@@ -24,13 +25,16 @@ namespace TaskForce.Rts
 
         internal UnitInventory(int capacity) : this(capacity, capacity, null) { }
 
-        internal UnitInventory(string role, CombatArmor startingArmor, bool recoverNewBoxes = false) :
+        internal UnitInventory(string role, CombatArmor startingArmor, bool recoverNewBoxes = false, bool bandolier = false) :
             this(GeneralSlots, SlotCount, role ?? "rifleman")
         {
             this.recoverNewBoxes = recoverNewBoxes;
+            this.bandolier = bandolier;
             var primary = InventoryCatalog.StartingPrimary(this.role) ??
                 throw new InvalidOperationException("No starting equipment for " + this.role);
-            StoreAt(PrimarySlot, new ItemInstance(primary, loadedMagazines: 1));
+            var starter = new ItemInstance(primary);
+            StoreAt(PrimarySlot, starter);
+            starter.FillMagazine();
             StoreAt(ArmorSlot, new ItemInstance(InventoryCatalog.StartingArmor(startingArmor)));
             for (int i = 0; i < 8; i++) StoreAt(ReserveSlot, new ItemInstance(ItemDefinition.Magazine));
         }

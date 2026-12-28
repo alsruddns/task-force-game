@@ -88,6 +88,7 @@ namespace TaskForce.Rts
         internal readonly Func<Combatant, SkillTarget, SkillRankData, bool> TryCommit;
         internal bool RequiresContact => Target is SkillTargetKind.Support or SkillTargetKind.Corpse;
         internal readonly bool Passive;
+        internal bool IsHealing { get; }
         private readonly SkillRankData[] ranks;
 
         internal SkillDefinition(string id, GrowthSkill investment, int requiredRank, SkillDelivery delivery,
@@ -123,6 +124,7 @@ namespace TaskForce.Rts
             TryCommit = tryCommit;
             HasBenefit = hasBenefit;
             Passive = passive;
+            IsHealing = Array.Exists(ranks, rank => rank.Healing > 0);
         }
 
         internal SkillDefinition ForBinding(GrowthSkill investment, int requiredRank) =>

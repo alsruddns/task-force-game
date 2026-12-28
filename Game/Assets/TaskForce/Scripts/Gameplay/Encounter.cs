@@ -162,7 +162,9 @@ namespace TaskForce.Rts
                     var deployment = unit.DeploymentMember;
                     bool recoverBoxes = deployment?.TraitAt(0) == CommonTrait.ResourceRecovery ||
                         deployment?.TraitAt(1) == CommonTrait.ResourceRecovery;
-                    unit.Inventory = new UnitInventory(deployment?.RoleId, config.coreStartingArmor, recoverBoxes);
+                    bool bandolier = deployment?.TraitAt(0) == CommonTrait.Bandolier ||
+                        deployment?.TraitAt(1) == CommonTrait.Bandolier;
+                    unit.Inventory = new UnitInventory(deployment?.RoleId, config.coreStartingArmor, recoverBoxes, bandolier);
                 }
                 else if (supplies != null && supplies.IsValid)
                     unit.Inventory = new UnitInventory(supplies.generalSlots);

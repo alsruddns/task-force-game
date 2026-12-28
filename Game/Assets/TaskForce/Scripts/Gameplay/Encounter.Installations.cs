@@ -84,6 +84,10 @@ namespace TaskForce.Rts
             built.Initialize(this, kind, actor.InstallationOwner, item, maximumHealth * actor.InstallationHealthMultiplier,
                 value =>
                 {
+                    if (value.WasDestroyed && item == null && kind == InstallationKind.Barricade &&
+                        actor.HasTrait(CommonTrait.EngineerRebuild))
+                        actor.InstallationOwner.SkillOrders.ReduceRemainingCooldown(
+                            ClassSkills.EngineerBarricade, Time.timeAsDouble, .5);
                     installations.Remove(value);
                     supportFloors.ReleasePlacement(footprint);
                     nextMarkerScan = 0;

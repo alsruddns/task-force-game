@@ -20,6 +20,7 @@ namespace TaskForce.Rts
         internal double MaximumEnergy => Kind == InstallationKind.Light ? 300 : Kind == InstallationKind.Generator ? 250 : 0;
         internal bool LightOn { get; private set; }
         internal bool Active { get; private set; }
+        internal bool WasDestroyed { get; private set; }
         internal bool Recoverable => Active && (Item == null || Health >= MaximumHealth * .5);
         internal readonly List<Combatant> Charging = new();
         private Action<InstalledStructure> remove;
@@ -82,7 +83,11 @@ namespace TaskForce.Rts
         {
             if (!Active || amount <= 0 || !double.IsFinite(amount)) return;
             health = Math.Max(0, Health - amount);
-            if (health == 0) Remove();
+            if (health == 0)
+            {
+                WasDestroyed = true;
+                Remove();
+            }
         }
 
         internal void Remove()

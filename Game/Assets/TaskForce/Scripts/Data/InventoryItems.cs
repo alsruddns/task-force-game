@@ -138,7 +138,8 @@ namespace TaskForce.Rts
         internal Guid InstanceId { get; } = Guid.NewGuid();
         internal ItemDefinition Definition { get; }
         internal int LoadedMagazines { get; private set; }
-        internal int MagazineCapacity => (Definition.Weapon?.Capacity ?? 0) + (Attached(PartClass.Magazine)?.Definition.Part?.Capacity ?? 0);
+        internal int MagazineCapacity => (Definition.Weapon?.Capacity ?? 0) +
+            (Attached(PartClass.Magazine)?.Definition.Part?.Capacity ?? 0) + (Owner?.MagazineCapacityBonus ?? 0);
         internal int LoadedRounds { get; private set; }
         internal bool GameMalfunction { get; set; }
 
@@ -186,7 +187,17 @@ namespace TaskForce.Rts
                 return result;
             }
         }
-        internal UnitInventory Owner { get; set; }
+        private UnitInventory owner;
+        internal UnitInventory Owner
+        {
+            get => owner;
+            set
+            {
+                owner = value;
+                if (owner != null && Definition.Kind == ItemKind.Primary)
+                    LoadedRounds = Math.Min(LoadedRounds, MagazineCapacity);
+            }
+        }
         internal ItemInstance Container { get; private set; }
         private readonly List<ItemInstance> contents;
         private bool boxAcquired;

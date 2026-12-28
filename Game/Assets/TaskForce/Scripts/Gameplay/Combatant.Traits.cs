@@ -5,14 +5,18 @@ namespace TaskForce.Rts
         private TraitRun traits;
         internal TraitRun RunTraits => traits;
 
-        internal int SkillEnergyCost(int normalCost, double now) =>
-            normalCost > 0 && traits?.Ready(CommonTrait.EnergyCycle, now) == true
-                ? normalCost / 2 + normalCost % 2 : normalCost;
+        internal int SkillEnergyCost(int normalCost, double now)
+        {
+            int baseCost = EffectiveSkillEnergy(normalCost);
+            return baseCost > 0 && traits?.Ready(CommonTrait.EnergyCycle, now) == true
+                ? baseCost / 2 + baseCost % 2 : baseCost;
+        }
 
         internal bool PaySkillEnergy(int normalCost, double now)
         {
             if (normalCost <= 0) return true;
             int cost = SkillEnergyCost(normalCost, now);
+            if (cost == 0) return true;
             if (!TrySpendEnergy(cost)) return false;
             traits?.TrySpend(CommonTrait.EnergyCycle, now);
             return true;

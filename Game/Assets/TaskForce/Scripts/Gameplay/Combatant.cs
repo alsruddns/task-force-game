@@ -55,7 +55,8 @@ namespace TaskForce.Rts
                 var weapon = PrimaryItem?.Definition.Weapon;
                 var training = ClassSkills.Marksmanship(ClassRole, ClassRank(GrowthSkill.Q));
                 var aura = ActiveLeaderAura;
-                float multiplier = 1 + Mathf.Max(ActiveFirepowerBonus, aura.BasicDamage);
+                float instinct = traits?.CombatInstinctBonus(Time.timeAsDouble) ?? 0;
+                float multiplier = 1 + Mathf.Max(ActiveFirepowerBonus, Mathf.Max(aura.BasicDamage, instinct));
                 return !roleStats.HasValue ? attack : new AttackProfile((weapon?.Minimum ?? attack.Minimum) * multiplier,
                     (weapon?.Maximum ?? attack.Maximum) * multiplier,
                     GrowthInvestment.AccuracyAt(AttributeRank(GrowthAttribute.Accuracy)) + training.Accuracy - AccuracyPenalty,
@@ -303,6 +304,7 @@ namespace TaskForce.Rts
             if (!Enemy && ClassRole == ClassSkills.Scout) lastReconAttack = Time.timeAsDouble;
             var result = target.ReceiveAttack(AttackProfile, stats.AffinityAgainst(target.stats), hitRoll, damageRoll,
                 criticalRoll, statusRoll, Enemy && !target.Enemy, stats.monsterGrade, stats.injuries, injuryDraw);
+            ApplyRoleHitTraits(target, result, now);
             if (result.Hit && target.Enemy && target.Alive && EligibleForSupport)
             {
                 float fraction = ClassSkills.SuppressionFraction(ClassRole, ClassRank(GrowthSkill.Q));
@@ -378,6 +380,8 @@ namespace TaskForce.Rts
 
         private void OnDisable()
         {
+            stunnedUntil = 0;
+            traits?.ClearCombatInstinct();
             CancelMagazineAction();
             squadMember?.Inventory?.CancelUse();
             if (squadMember != null) encounter.CancelInstallationOrder(this);
@@ -527,6 +531,7 @@ namespace TaskForce.Rts
                 return;
             }
             double now = Time.timeAsDouble;
+            if (IsStunned(now)) return;
             if (Target == null || !Target.Alive || Target.generation != targetGeneration ||
                 !encounter.CanEnemyTarget(Target, now))
             {

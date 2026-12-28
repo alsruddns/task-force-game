@@ -105,7 +105,7 @@ namespace TaskForce.Rts
             if (!ItemRadarActive) itemRadarEnabled = false;
             if (!StealthEnabled) stealthRequested = false;
             if (delta <= 0 || (!itemRadarEnabled && !stealthRequested)) return;
-            double drain = (itemRadarEnabled ? ClassSkills.RadarEnergyPerSecond : 0) +
+            double drain = (itemRadarEnabled ? ItemRadarEnergyRate : 0) +
                 (stealthRequested ? ClassSkills.ReconStealthEnergyPerSecond : 0);
             double visibleEnergy = Math.Ceiling(Energy);
             Energy = Math.Max(0, Energy - delta * drain);

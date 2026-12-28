@@ -23,6 +23,11 @@ namespace TaskForce.Rts
             }
         }
 
+        internal void ScaleRemaining(double now, double multiplier)
+        {
+            if (ReadyAt > now && Count < Maximum) ReadyAt = now + (ReadyAt - now) * multiplier;
+        }
+
         internal void Spend(double now, double interval)
         {
             Count--;

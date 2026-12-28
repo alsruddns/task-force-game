@@ -23,8 +23,13 @@ namespace TaskForce.Rts
 
             internal bool TrySetTrait(int slot, CommonTrait trait, TraitProfile profile)
             {
-                if ((uint)slot >= traits.Length || (trait != CommonTrait.None &&
-                    (profile?.IsUnlocked(trait) != true || traits[1 - slot] == trait))) return false;
+                if ((uint)slot >= traits.Length) return false;
+                if (trait != CommonTrait.None)
+                {
+                    var definition = CommonTraits.Find(trait);
+                    if (profile?.IsUnlocked(trait) != true || definition?.RuntimeAvailable != true ||
+                        !definition.Fits(RoleId) || traits[1 - slot] == trait) return false;
+                }
                 traits[slot] = trait;
                 return true;
             }

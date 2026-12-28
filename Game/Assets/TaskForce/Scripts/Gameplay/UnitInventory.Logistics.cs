@@ -26,7 +26,8 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal int ReserveLimit => StandardReserveLimit + (int)Passive(ItemEffect.Backpack);
+        internal int ReserveLimit => StandardReserveLimit +
+            Math.Max(bandolier ? BandolierReserveLimit - StandardReserveLimit : 0, (int)Passive(ItemEffect.Backpack));
         internal int Overload => Math.Max(0, ReserveCount - ReserveLimit);
 
         internal float Passive(ItemEffect effect)

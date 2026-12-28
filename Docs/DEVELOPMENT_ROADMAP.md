@@ -455,3 +455,18 @@ GDD v0.63 §1.3과 AGENTS v26 기준. 자가 응급치료를 `Resources/Skills/S
 Edit Mode `SkillRegistryTests|SupportSkillDataTests|ClassSkillDataTests|SkillTimingTests|AutoGrowthTests` 27/27. Play Mode `Map01SharedSkillAssetTests|Map01SkillTests|Map01SupportSkillTests|Map01TraitTests|Map01CombatPassiveTests|Map01ReconTests|Map01RevivalTests|Map01InstallationTests|Map01ClassSkillTests` 대상 27개를 검증했다. 최초 선별 실행의 기존 정찰병 재은신 1초 경계 실패를 기한 비교로 수정하고 `Map01ReconTests|Map01SharedSkillAssetTests`를 재실행해 4/4 통과했다.
 
 Windows x64 `Game/Builds/TFCORE04L/TaskForce.exe`에서 `-batchmode -nographics -tfCore04L -tfFarmSeed 3103 -logFile TFCORE04L-Windows.log` 자동 실행으로 Map01 소총수·정찰병 편성 및 출격, 공용 ID·정의 공유, 각 대원의 해금과 충전 독립, 양쪽 HP25 회복 및 CD30초를 확인했다. 종료 코드 0. Windows 세션이 잠겨 실제 키·마우스 입력과 화면 가독성은 수동 검수하지 않았다. 로그는 `Game/Logs/TFCORE04L-*`에 있다.
+
+
+## TF-CORE-04M 병과 전용 특성
+
+런타임은 GDD v0.63 §4.1의 승인값으로 검증했다. 병과별 Hell 클리어 조건을 기존 로컬 특성 프로필과 편성에 연결했다. 역할·난이도·클리어 결과를 검증하는 정산 인터페이스를 마련했다. 실제 Hell 경기 정산은 후속이며, 현재 일반 출격이나 다른 난이도의 결과로는 전용 특성을 해금하지 않는다. 검증은 메모리의 시험 정산 결과를 사용한다. 전용 특성도 공통 특성과 같은 대원당 2칸을 사용한다. 기존 안정 ID·저장 형식, 중복 금지와 병과 호환 검사 및 대원별 런타임 분리를 유지한다.
+
+- 소총수 전투 본능은 자신의 유효 처치마다 일반 공격 피해 +1%를 최대 +50%까지 올린다. 유효 처치에서 전체 중첩의 60초 기한을 갱신하고 만료·사망 시 해제한다. 기존 동일 공격력 효과와는 높은 값만 사용한다. 이 갱신 방식은 공통 버프 갱신 규칙을 따르는 검증 처리다.
+- 의무장교의 기존 HP 회복 스킬은 최대 2충전이다. 기관총병 탄띠 장착은 예비 과적 기준 +5와 게임 탄창 용량 +50을 적용한다. 같은 과적 완화 보정과는 높은 값만 사용한다. 해당 특성을 장착한 기관총병의 기본 시작 장전탄은 150, 과적 없는 예비 한도는 20이다.
+- 진압병의 일반 공격 명중은 생존 적 몬스터에게 0.5초 스턴을 준다. 그동안 적은 공격·이동 명령 진행을 멈추며 사망이나 풀 재사용 시 초기화된다. 재블린의 기존 가상 스킬 실행에는 MP −20, 기본 CD −10초를 반영한다. MP 하한은 0이며, 쿨타임은 기존 최소치와 퍼센트 보정 순서를 따른다.
+- 정찰병은 아이템 레이더의 MP 소모가 절반이다. 공병은 자신의 스킬 설치물이 피해로 파괴될 때 해당 스킬의 남은 쿨타임을 절반으로 줄인다. 아이템 설치물·수동 회수·해체에서는 적용되지 않고, 이미 지난 시간은 되돌리지 않는다. 쿨타임 절반의 기준은 이번 검증판에서 파괴 시 남은 시간이다.
+- 스나이퍼 집중사격 처치 후 다음 충전 −10초와 통신병 지원 스킬의 아군 MP15 회복은 정의와 편성 상태에 반영했다. 집중사격 실행 경로와 통신 지원 범위·대상은 후속이다.
+
+기획실 GDD v0.64와 AGENTS v27을 문서에 동기화했다. 새 공통 명중률·야간 보정·치명 수치와 소총수·정찰병·통신병 공용 Q 및 스나이퍼 Q 밸런스의 구현·검증은 TF-CORE-04N 항목이다. 04M Windows 빌드와 검증은 기존 전투 밸런스를 사용했다.
+
+Edit Mode `RoleTraitTests|CommonTraitTests|InventorySlotTests|InventoryLogisticsTests|SkillRegistryTests|SkillTimingTests` 31/31. Play Mode `Map01RoleTraitTests|Map01TraitTests|Map01ClassSkillTests|Map01MagazineTests|Map01ReconTests|Map01InstallationTests|Map01CombatPassiveTests` 23/23. Windows x64 `Game/Builds/TFCORE04M/TaskForce.exe`에서 `-batchmode -nographics -tfCore04M -tfFarmSeed 3103 -logFile TFCORE04M-Windows.log` 자동 실행을 확인했다. 메모리의 Hell 시험 정산 결과로 두 전용 특성을 장착해 Map01에 출격했고, HUD와 시작 장전탄 150·예비 한도 20, 정찰병 아이템 레이더 2초당 MP1 소모를 확인했다. 종료 코드 0. Windows 세션이 잠겨 실제 키·마우스 조작 및 화면 수동 검수는 진행하지 못했다. 로그는 `Game/Logs/TFCORE04M-*`에 있다.

@@ -155,7 +155,7 @@ namespace TaskForce.Rts
                 else if (definition == ClassSkills.ItemRadar)
                 {
                     string state = UiText.Get(actor.ItemRadarActive ? "SkillRadarOn" : "SkillRadarOff");
-                    skillSlots[i].text = $"{key} {label}\n{state} · {UiText.Get("SkillRadarRate", ClassSkills.RadarEnergyPerSecond)}";
+                    skillSlots[i].text = $"{key} {label}\n{state} · {UiText.Get("SkillRadarRate", actor.ItemRadarEnergyRate)}";
                 }
                 else
                     skillSlots[i].text = UiText.Get("SkillSlot", key, label, entry.Energy, entry.Charges, entry.Maximum, Math.Ceiling(entry.Seconds));

@@ -10,9 +10,10 @@ namespace TaskForce.Rts
         private SquadFormation.Member traitMember;
         private GameObject traitOverlay;
         private Text traitTitle, traitBalance, traitClose;
-        private readonly Button[] traitPurchases = new Button[CommonTraits.Definitions.Count];
-        private readonly Button[] traitEquips = new Button[CommonTraits.Definitions.Count];
-        private readonly Text[] traitDescriptions = new Text[CommonTraits.Definitions.Count];
+        private readonly Button[] traitPurchases = new Button[CommonTraits.PanelRows];
+        private readonly Button[] traitEquips = new Button[CommonTraits.PanelRows];
+        private readonly Text[] traitDescriptions = new Text[CommonTraits.PanelRows];
+        private readonly CommonTraitDefinition[] visibleTraits = new CommonTraitDefinition[CommonTraits.PanelRows];
 
         internal void UseTraitProfile(TraitProfile profile) => traitProfile = profile;
 
@@ -23,7 +24,7 @@ namespace TaskForce.Rts
             shade.rectTransform.anchorMin = Vector2.zero;
             shade.rectTransform.anchorMax = Vector2.one;
             shade.color = new Color(.025f, .045f, .055f, .9f);
-            var card = Element<Image>(shade.transform, "Trait Card", new Vector2(530, 350), Vector2.zero);
+            var card = Element<Image>(shade.transform, "Trait Card", new Vector2(530, 389), Vector2.zero);
             card.rectTransform.anchorMin = card.rectTransform.anchorMax = card.rectTransform.pivot = new Vector2(.5f, .5f);
             card.color = new Color(.065f, .10f, .12f);
             traitTitle = Label(card.transform, "", 16, 12, 396, 36, 20);
@@ -36,17 +37,17 @@ namespace TaskForce.Rts
 
             for (int i = 0; i < traitDescriptions.Length; i++)
             {
-                var definition = CommonTraits.Definitions[i];
+                int row = i;
                 int top = 95 + i * 39;
                 traitDescriptions[i] = Label(card.transform, "", 16, top - 2, 226, 35, 13);
-                traitPurchases[i] = ActionButton(card.transform, "Unlock " + definition.Id, 250, top, 126, () =>
+                traitPurchases[i] = ActionButton(card.transform, "Unlock Trait", 250, top, 126, () =>
                 {
-                    traitProfile.TryPurchase(definition.Trait);
+                    if (visibleTraits[row] != null) traitProfile.TryPurchase(visibleTraits[row].Trait);
                     RefreshTraits();
                 });
-                traitEquips[i] = ActionButton(card.transform, "Equip " + definition.Id, 388, top, 126, () =>
+                traitEquips[i] = ActionButton(card.transform, "Equip Trait", 388, top, 126, () =>
                 {
-                    ToggleTrait(definition.Trait);
+                    if (visibleTraits[row] != null) ToggleTrait(visibleTraits[row].Trait);
                     RefreshTraits();
                 });
             }
@@ -57,6 +58,10 @@ namespace TaskForce.Rts
         {
             if ((uint)index >= formation.Members.Count) return;
             traitMember = formation.Members[index];
+            System.Array.Clear(visibleTraits, 0, visibleTraits.Length);
+            int row = 0;
+            foreach (var definition in CommonTraits.Definitions)
+                if (definition.Fits(traitMember.RoleId)) visibleTraits[row++] = definition;
             traitOverlay.transform.SetAsLastSibling();
             traitOverlay.SetActive(true);
             RefreshTraits();
@@ -80,15 +85,29 @@ namespace TaskForce.Rts
             traitClose.text = UiText.Get("PlanClose");
             for (int i = 0; i < traitDescriptions.Length; i++)
             {
-                var definition = CommonTraits.Definitions[i];
+                var definition = visibleTraits[i];
+                traitDescriptions[i].gameObject.SetActive(definition != null);
+                traitPurchases[i].gameObject.SetActive(definition != null);
+                traitEquips[i].gameObject.SetActive(definition != null);
+                if (definition == null) continue;
+                traitPurchases[i].name = "Unlock " + definition.Id;
+                traitEquips[i].name = "Equip " + definition.Id;
                 bool unlocked = traitProfile.IsUnlocked(definition.Trait);
                 bool equipped = traitMember.TraitAt(0) == definition.Trait || traitMember.TraitAt(1) == definition.Trait;
-                traitDescriptions[i].text = UiText.Get(definition.LabelKey) + "\n" + UiText.Get(definition.LabelKey + "Info");
-                traitPurchases[i].interactable = !unlocked && traitProfile.CanSave && traitProfile.Experience >= definition.UnlockExperience;
-                traitPurchases[i].GetComponentInChildren<Text>().text =
-                    unlocked ? UiText.Get("TraitUnlocked") : UiText.Get("TraitUnlock", definition.UnlockExperience);
-                traitEquips[i].interactable = unlocked && (equipped || count < CommonTraits.Slots);
-                traitEquips[i].GetComponentInChildren<Text>().text = UiText.Get(equipped ? "TraitUnequip" : "TraitEquip");
+                string info = definition.Trait switch
+                {
+                    CommonTrait.FocusRecharge => UiText.Get(definition.LabelKey + "Info", CommonTraits.FocusDefeatRechargeReductionSeconds),
+                    CommonTrait.RadioSupportEnergy => UiText.Get(definition.LabelKey + "Info", CommonTraits.RadioSupportRecovery),
+                    _ => UiText.Get(definition.LabelKey + "Info")
+                };
+                traitDescriptions[i].text = UiText.Get(definition.LabelKey) + "\n" + info;
+                traitPurchases[i].interactable = !definition.RequiresHellClear && !unlocked && traitProfile.CanSave &&
+                    traitProfile.Experience >= definition.UnlockExperience;
+                traitPurchases[i].GetComponentInChildren<Text>().text = unlocked ? UiText.Get("TraitUnlocked") :
+                    definition.RequiresHellClear ? UiText.Get("TraitHellClear") : UiText.Get("TraitUnlock", definition.UnlockExperience);
+                traitEquips[i].interactable = unlocked && (equipped || (definition.RuntimeAvailable && count < CommonTraits.Slots));
+                traitEquips[i].GetComponentInChildren<Text>().text = UiText.Get(
+                    equipped ? "TraitUnequip" : definition.RuntimeAvailable ? "TraitEquip" : "TraitPending");
             }
         }
     }
