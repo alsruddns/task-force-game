@@ -93,7 +93,7 @@ namespace TaskForce.Rts
             ["SaveStatusEnded"] = ("This run has ended or was abandoned.", "종료되었거나 포기한 경기입니다."),
             ["SaveStatusUnavailable"] = ("Saving or continuing is unavailable here.", "현재 저장하거나 이어할 수 없습니다."),
             ["SaveStatusIoFailure"] = ("Could not read or update the save file.", "저장 파일을 읽거나 변경하지 못했습니다."),
-            ["SaveStatusUnsafe"] = ("Wait for installation, recovery or repair to finish before saving.", "설치·회수·수리가 끝난 뒤 저장할 수 있습니다."),
+            ["SaveStatusUnsafe"] = ("Finish the structure repair before saving.", "설치물 수리를 마친 뒤 저장하세요."),
             ["FormationTitle"] = ("Squad formation", "분대 편성"),
             ["FormationEmptySlot"] = ("#{0} Empty", "#{0} 빈 슬롯"),
             ["FormationUnlockRole"] = ("{0} · {1} XP", "{0} · {1} XP"),

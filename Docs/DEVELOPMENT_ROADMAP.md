@@ -1191,3 +1191,12 @@ QA 빌드의 제품 이름은 **Task Force Game QA**다. Windows에서 일반 �
 1. 20A에서 1인과 8인 실제 조작으로 이동·획득·표시·저장/이어하기를 5~10분씩 검수한다.
 2. 실시간 경기에서 45/50/55분 구조선 표시·탑승·정산을 실제 도달한 시점까지 확인하고, 실패·미도달 및 렌더 성능은 각기 기록한다.
 3. 수리·발전기 작업 중 저장 제한을 재현해 복원 가능한 항목부터 좁힌다. 세 번째 서브미션과 구출 대원 합류는 세부 승인 후 진행한다.
+
+
+## TF-CORE-20B 발전기 설치·충전·회수 이어하기
+
+- 기존 체크포인트는 배치된 발전기의 게임 에너지와 충전 대원 ID를 저장했지만, 설치·회수 진행 중인 발전기는 저장 제한으로 분류했다. 발전기 설치·회수에 기존 설치물 체크포인트를 재사용해 대상 ID, 대원, 위치·회전과 남은 시간을 복원한다. 기존 완료 검증을 거쳐 설치와 회수를 한 번만 처리한다. 아이템 ID, 배치·충전·회수 수치와 체크포인트 형식은 유지했다.
+- 1인·8인 Map01에서 각각 실제 저장 메뉴로 설치 중, 충전 중, 회수 중 세 번 저장 후 이어하기를 실행했다. 저장한 작업 완료 전후 경계, 같은 발전기·개별 아이템 ID, 1명 또는 2명 충전량, 저장된 에너지 보존 및 최종 수납 한 개를 확인했다. 8인에서는 발전기 에너지의 이전량이 대원 두 명에게 나뉘는 기존 규칙을 검증했다.
+- 발전기 수리 중에는 기존 저장 제한을 유지한다. 저장 메뉴에 수리 완료 후 저장하라는 한·영 안내를 표시한다. 격리 테스트에서 수리 중 저장을 시도해 기존 복구 슬롯이 바이트 단위로 그대로였고 새 수동 슬롯이 생기지 않았으며 수리 명령이 남아 있음을 확인했다.
+- Windows Unity 숨김 배치. `GeneratorPreservesPlacementChargeAndRecovery` 필터 2/2, `UnsafeGeneratorRepairPreservesRecoveryAndShowsTheSaveWarning` 및 `MissingItemReferenceCancelsInstallationWithoutConsumption` 통과. 별개의 기존 8인 조명·바리케이드 테스트 `PendingInstallationsAndRecoveryResumeIndependentlyFromPlayerMenu`는 저장 전 환경 준비에서 실패했다. 발전기 허용을 제거한 기존 저장 규칙에서도 같은 준비 실패를 재현했다. 로그/XML은 `Game/Logs/TFCORE20B-{PlayMode,Generator,PriorFixture}.{log,xml}`.
+- 기존 사용자 데이터, 실창 입력, 별도 Windows 플레이어 빌드는 테스트하지 않았다.

@@ -800,13 +800,159 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator UnsafeInstallationPreservesRecoveryAndStaysInProgress()
+        public IEnumerator SoloGeneratorPreservesPlacementChargeAndRecovery() => GeneratorRoundTrip(1);
+
+        [UnityTest]
+        public IEnumerator EightMemberGeneratorPreservesPlacementChargeAndRecovery() => GeneratorRoundTrip(8);
+
+        private IEnumerator GeneratorRoundTrip(int count)
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var profile = new TraitProfile();
+            command.UseIsolatedSaves(folder);
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, count), Is.True);
+            yield return null;
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            var owner = command.SquadMembers[count - 1];
+            var pad = new Vector3(-1096, 0, -1165);
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(owner, pad, Vector3.back), Is.True);
+            var item = new ItemInstance(InventoryCatalog.FindPickup("generator"));
+            Assert.That(owner.Inventory.TryStore(item), Is.True);
+            var itemId = item.InstanceId;
+            string ownerId = owner.UnitId;
+            string runId = encounter.RunId;
+            Assert.That(encounter.BeginItemInstallation(owner.GetComponent<Combatant>(), 0, item, pad, 90, Time.timeAsDouble), Is.True);
+            yield return SaveGeneratorAndReturn(profile, "Generator placement");
+            MapMatchCheckpoint placedSave;
+            (command, placedSave) = ContinueGeneratorSave(profile, "Generator placement");
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter.RunId, Is.EqualTo(runId));
+            Assert.That(command.SquadMembers.Count, Is.EqualTo(count));
+            owner = command.SquadMembers.Single(unit => unit.UnitId == ownerId);
+            var order = placedSave.installationOrders.Single();
+            Assert.That(order.reference, Is.EqualTo(itemId.ToString("N")));
+            Assert.That(order.remaining, Is.InRange(2.5, 3));
+            AdvanceBeforeAndAfter(order, before: () =>
+            {
+                Assert.That(encounter.Installations, Is.Empty);
+                Assert.That(owner.Inventory.At(0).InstanceId, Is.EqualTo(itemId));
+            });
+            var generator = encounter.Installations.Single();
+            var generatorId = generator.EntityId;
+            Assert.That(generator.Kind, Is.EqualTo(InstallationKind.Generator));
+            Assert.That(generator.Owner, Is.SameAs(owner));
+            Assert.That(generator.Item.InstanceId, Is.EqualTo(itemId));
+            Assert.That(owner.Inventory.At(0), Is.Null);
+
+            var chargers = count == 1 ? new[] { owner } : new[] { owner, command.SquadMembers[0] };
+            if (count > 1)
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(chargers[1], pad, Vector3.forward), Is.True);
+            foreach (var unit in chargers)
+            {
+                var actor = unit.GetComponent<Combatant>();
+                Assert.That(actor.TrySpendEnergy(40), Is.True);
+                Assert.That(encounter.BeginCharging(actor, generator), Is.True);
+            }
+            yield return null;
+            yield return SaveGeneratorAndReturn(profile, "Generator charging");
+            MapMatchCheckpoint chargingSave;
+            (command, chargingSave) = ContinueGeneratorSave(profile, "Generator charging");
+            encounter = command.ActiveEncounter;
+            generator = encounter.Installations.Single();
+            Assert.That(generator.EntityId, Is.EqualTo(generatorId));
+            Assert.That(generator.Item.InstanceId, Is.EqualTo(itemId));
+            var charge = chargingSave.entities.installations.Single();
+            Assert.That(charge.charging.Length, Is.EqualTo(chargers.Length));
+            Assert.That(generator.Energy, Is.EqualTo(charge.energy));
+            Assert.That(generator.Charging.Select(actor => actor.InstallationOwner.UnitId), Is.EquivalentTo(charge.charging));
+            double beforeCharge = generator.Energy;
+            encounter.AdvanceInstallations(Time.timeAsDouble + 1, 1);
+            Assert.That(generator.Energy, Is.EqualTo(beforeCharge - 8.5).Within(.001));
+            foreach (var actor in generator.Charging.ToArray())
+            {
+                var savedMember = chargingSave.squad.members.Single(member => member.unitId == actor.InstallationOwner.UnitId);
+                Assert.That(actor.Energy, Is.EqualTo(savedMember.energy + 10d / chargers.Length).Within(.001));
+                encounter.CancelInstallationOrder(actor);
+            }
+            owner = command.SquadMembers.Single(unit => unit.UnitId == ownerId);
+            Assert.That(encounter.BeginRecovery(owner.GetComponent<Combatant>(), generator, Time.timeAsDouble), Is.True);
+            yield return null;
+            yield return SaveGeneratorAndReturn(profile, "Generator recovery");
+            MapMatchCheckpoint recoveredSave;
+            (command, recoveredSave) = ContinueGeneratorSave(profile, "Generator recovery");
+            encounter = command.ActiveEncounter;
+            owner = command.SquadMembers.Single(unit => unit.UnitId == ownerId);
+            order = recoveredSave.installationOrders.Single();
+            Assert.That(order.recover, Is.True);
+            Assert.That(order.reference, Is.EqualTo(generatorId.ToString("N")));
+            Assert.That(order.remaining, Is.InRange(1.5, 2));
+            AdvanceBeforeAndAfter(order, before: () =>
+            {
+                Assert.That(encounter.Installations.Single().Item.InstanceId, Is.EqualTo(itemId));
+                Assert.That(owner.Inventory.At(0), Is.Null);
+            });
+            Assert.That(encounter.Installations, Is.Empty);
+            Assert.That(owner.Inventory.At(0).InstanceId, Is.EqualTo(itemId));
+            Assert.That(owner.Inventory.At(0).InstallationEnergy, Is.EqualTo(recoveredSave.entities.installations.Single().energy + .015).Within(.001));
+            Assert.That(command.SquadMembers.Sum(unit => unit.Inventory.Count("generator")), Is.EqualTo(1));
+
+            void AdvanceBeforeAndAfter(InstallationOrderCheckpoint checkpoint, Action before)
+            {
+                double now = Time.timeAsDouble;
+                encounter.AdvanceInstallations(now + checkpoint.remaining - .25, .01f);
+                before();
+                encounter.AdvanceInstallations(now + checkpoint.remaining + .25, .01f);
+                encounter.AdvanceInstallations(now + checkpoint.remaining + 1, .01f);
+            }
+        }
+
+        private IEnumerator SaveGeneratorAndReturn(TraitProfile profile, string name)
+        {
+            Click("Pause Match");
+            Click("Save and End Match Session");
+            GameObject.Find("Match Slot Name").GetComponent<InputField>().text = name;
+            Click("Confirm Match Save");
+            yield return null;
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            yield return null;
+        }
+
+        private (UnitCommand, MapMatchCheckpoint) ContinueGeneratorSave(TraitProfile profile, string name)
+        {
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(command.ActiveEncounter, Is.Null);
+            Assert.That(command.PlayerSaves.List(MatchSaveType.Manual, out var slots), Is.EqualTo(CheckpointStatus.Ok));
+            var slot = slots.Single(row => row.Name == name);
+            Assert.That(command.PlayerSaves.Read(MatchSaveType.Manual, slot.Id, false, profile, out var saved),
+                Is.EqualTo(CheckpointStatus.Ok));
+            Click("Match Save Browser");
+            if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable) Click("Open Manual Saves");
+            Click("Continue Slot " + Array.IndexOf(slots.ToArray(), slot));
+            return (command, saved);
+        }
+
+        [UnityTest]
+        public IEnumerator UnsafeGeneratorRepairPreservesRecoveryAndShowsTheSaveWarning()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
             var command = Object.FindFirstObjectByType<UnitCommand>();
             command.UseIsolatedSaves(folder);
-            Click("Use default squad");
+            var profile = new TraitProfile(1000);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = "Generator repair";
+            Click("Unlock engineer");
+            Click("Add Engineer (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            yield return null;
             yield return null;
             var encounter = command.ActiveEncounter;
             var actor = encounter.SquadCombatants[0];
@@ -818,18 +964,32 @@ namespace TaskForce.Rts.Tests
             Assert.That(unit.Navigation.Agent.Warp(candidate + Vector3.right * .8f), Is.True);
             var item = new ItemInstance(InventoryCatalog.FindPickup("generator"));
             Assert.That(unit.Inventory.TryStore(item), Is.True);
+            unit.Progression.AwardExperience(450);
+            Assert.That(unit.Progression.InvestSkill(GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(unit.Progression.InvestSkill(GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
+            double now = Time.timeAsDouble;
+            Assert.That(encounter.BeginItemInstallation(actor, 0, item, candidate, 0, now - item.Definition.Duration), Is.True);
+            encounter.AdvanceInstallations(now, .01f);
+            var generator = encounter.Installations.Single();
+            generator.Damage(50);
             var saves = command.PlayerSaves;
             Assert.That(saves.Save(encounter, MatchSaveType.Recovery, "Safe"), Is.EqualTo(CheckpointStatus.Ok));
             string file = Path.Combine(folder, "Recovery", encounter.RunId + ".checkpoint");
             byte[] original = File.ReadAllBytes(file);
-            Assert.That(encounter.BeginItemInstallation(actor, 0, item, candidate, 0, Time.timeAsDouble), Is.True);
+            Assert.That(encounter.BeginRepair(actor, generator), Is.True);
             var input = Object.FindFirstObjectByType<RtsInputController>();
             Assert.That(input.HandleEscape(), Is.True);
             Assert.That(Time.timeScale, Is.Zero);
             Assert.That(saves.Save(encounter, MatchSaveType.Manual, "Blocked"), Is.EqualTo(CheckpointStatus.Unsafe));
             Assert.That(saves.Save(encounter, MatchSaveType.Recovery, "Blocked"), Is.EqualTo(CheckpointStatus.Unsafe));
+            Click("Create Match Save");
+            Click("Confirm Match Save");
+            Assert.That(GameObject.Find("Save Menu Card").GetComponentsInChildren<Text>()
+                .Any(label => label.text == UiText.Get("SaveStatusUnsafe")), Is.True);
+            Assert.That(saves.List(MatchSaveType.Manual, out var slots), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(slots, Is.Empty);
             Assert.That(File.ReadAllBytes(file), Is.EqualTo(original));
-            Assert.That(encounter.InstallationActionLabel(actor), Is.EqualTo("InventoryInstalling"));
+            Assert.That(encounter.InstallationActionLabel(actor), Is.EqualTo("InstallationRepairing"));
             Assert.That(input.HandleEscape(), Is.True);
             Assert.That(Time.timeScale, Is.EqualTo(1));
         }
