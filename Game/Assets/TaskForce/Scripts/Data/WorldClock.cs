@@ -40,6 +40,7 @@ namespace TaskForce.Rts
             state = new WorldTimeState(random.NextDouble() * duration, permanentNight);
         }
 
+        internal WorldClock PreviewCopy() => (WorldClock)MemberwiseClone();
         internal WorldTimeState Snapshot => state;
         internal bool IsNight => state.permanentNight || state.cycleSeconds >= daylightSeconds;
         internal double? SecondsToTransition => state.permanentNight ? null : (IsNight ? duration : daylightSeconds) - state.cycleSeconds;

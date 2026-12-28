@@ -185,6 +185,7 @@ namespace TaskForce.Rts
         internal float Sight => Rules[(int)ActiveKind].Sight;
         internal float Movement => Rules[(int)ActiveKind].Move;
         internal double Accuracy => Rules[(int)ActiveKind].Accuracy;
+        internal WeatherCycle PreviewCopy() => (WeatherCycle)MemberwiseClone();
         internal WeatherState Snapshot
         {
             get

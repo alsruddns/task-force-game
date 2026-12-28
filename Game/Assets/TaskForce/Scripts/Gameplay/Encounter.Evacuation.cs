@@ -28,6 +28,12 @@ namespace TaskForce.Rts
             var timeline = settings ?? map.evacuation;
             productionTimeline = settings == null && timeline.revealSeconds == 2700 &&
                 timeline.arrivalSeconds == 3000 && timeline.closeSeconds == 3300;
+            var chosen = SelectMapRescue(map, matchSeed);
+            Evacuation = new MapEvacuation(timeline, chosen.Point, chosen.Id);
+        }
+
+        private static (string Id, Vector3? Point) SelectMapRescue(Map01Layout map, int seed)
+        {
             var candidates = new List<(string Id, Vector3 Point)>();
             var unique = new HashSet<Vector3>();
             for (int i = 0; i < map.rescueCandidates.Length; i++)
@@ -38,15 +44,10 @@ namespace TaskForce.Rts
                     candidates.Add((Map01Layout.RescueId(i), point));
             }
 
-            if (candidates.Count == 0)
-            {
-                Evacuation = new MapEvacuation(timeline, null, null);
-                return;
-            }
-
-            var random = new System.Random(matchSeed ^ 0x2c71aa2);
+            if (candidates.Count == 0) return (null, null);
+            var random = new System.Random(seed ^ RescueSeedSalt);
             var chosen = candidates[random.Next(candidates.Count)];
-            Evacuation = new MapEvacuation(timeline, chosen.Point, chosen.Id);
+            return (chosen.Id, chosen.Point);
         }
 
         internal SkillResult BoardRescue(SquadUnit unit)

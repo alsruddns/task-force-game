@@ -25,7 +25,7 @@ namespace TaskForce.Rts
             try
             {
                 var settings = map.roaming;
-                var run = new RoamingRun(settings, matchSeed ^ 0x59b2d1, MonsterCatalog.Live);
+                var run = new RoamingRun(settings, matchSeed ^ RoamingSeedSalt, MonsterCatalog.Live);
                 roamingPlacement = new MapSupplyPlacement(map);
                 roamingPatrolPath = new NavMeshPath();
                 roamingProximitySquared = settings.minimumSquadDistance * settings.minimumSquadDistance;

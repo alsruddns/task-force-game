@@ -1,0 +1,72 @@
+using System;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    public sealed partial class Encounter
+    {
+        private const int WeatherSeedSalt = 0x48cbe6, WaveSeedSalt = 0x103ba5, RoamingSeedSalt = 0x59b2d1;
+        private const int RescueSeedSalt = 0x2c71aa2;
+
+        internal CheckpointStatus CaptureCheckpoint(out MapMatchCheckpoint checkpoint)
+        {
+            checkpoint = null;
+            if (MatchEnded || Evacuation?.DeadlineReached == true) return CheckpointStatus.Ended;
+            if (runId == null || WorldTime == null || Weather == null || SurvivalWaves == null || Roaming == null ||
+                Statistics == null || Evacuation == null || supportMap == null) return CheckpointStatus.Unavailable;
+
+            int surviving = 0, extracted = 0;
+            foreach (var actor in squadCombatants)
+            {
+                if (actor.InstallationOwner.HasExtracted) extracted++;
+                else if (actor.Alive) surviving++;
+            }
+            var captured = new MapMatchCheckpoint
+            {
+                version = MapMatchCheckpoint.CurrentVersion, kind = MapMatchCheckpoint.DevelopmentKind, rules = MapMatchCheckpoint.CurrentRules,
+                gameVersion = Application.version, runId = runId, mapId = SurvivalMatchRecord.MapId, modeId = SurvivalMatchRecord.ModeId,
+                difficulty = WeatherDifficulty.Normal, savedUtcTicks = DateTime.UtcNow.Ticks, surviving = surviving, extracted = extracted,
+                matchSeed = matchSeed, elapsed = Evacuation.Elapsed, world = WorldTime.Snapshot, weather = Weather.Snapshot,
+                waves = SurvivalWaves.Snapshot, roaming = Roaming.Snapshot, evacuation = Evacuation.Snapshot,
+                statistics = Statistics.Capture(Evacuation.Elapsed)
+            };
+            captured.modifierIds = MapMatchCheckpoint.Modifiers(captured.world, captured.weather);
+            var status = captured.Validate();
+            if (status == CheckpointStatus.Ok) checkpoint = captured;
+            return status;
+        }
+
+        internal CheckpointStatus PreviewCheckpoint(MapMatchCheckpoint saved, out MatchCheckpointPreview preview)
+        {
+            preview = null;
+            var status = saved?.Validate() ?? CheckpointStatus.Unavailable;
+            if (status != CheckpointStatus.Ok) return status;
+            if (WorldTime == null || Weather == null || SurvivalWaves == null || Roaming == null || supportMap == null)
+                return CheckpointStatus.Unavailable;
+            if (saved.weather.seed != (saved.matchSeed ^ WeatherSeedSalt) || saved.waves.seed != (saved.matchSeed ^ WaveSeedSalt) ||
+                saved.roaming.seed != (saved.matchSeed ^ RoamingSeedSalt)) return CheckpointStatus.Corrupt;
+
+            var regional = new RegionalWeather(supportMap.regionalWeather, supportMap.Bounds, supportMap.regions);
+            var world = WorldTime.PreviewCopy();
+            var weather = Weather.PreviewCopy();
+            var waves = SurvivalWaves.PreviewCopy();
+            var roaming = Roaming.PreviewCopy();
+            var expected = SelectMapRescue(supportMap, saved.matchSeed);
+            if (saved.evacuation.hasSite != expected.Point.HasValue ||
+                !string.Equals(saved.evacuation.siteId ?? "", expected.Id ?? "", StringComparison.Ordinal) ||
+                (expected.Point.HasValue && (saved.evacuation.site - expected.Point.Value).sqrMagnitude > .000001f) ||
+                !float.IsFinite(saved.evacuation.site.x) || !float.IsFinite(saved.evacuation.site.y) || !float.IsFinite(saved.evacuation.site.z) ||
+                !world.TryRestore(saved.world) || !weather.TryRestore(saved.weather) ||
+                !waves.TryRestore(saved.waves) || !roaming.TryRestore(saved.roaming))
+                return CheckpointStatus.Corrupt;
+
+            var evacuation = new MapEvacuation(saved.evacuation.settings, expected.Point, expected.Id);
+            evacuation.Advance(saved.elapsed);
+            var active = weather.Active;
+            regional.Sample(active, active.Age);
+            preview = new MatchCheckpointPreview(saved.runId, world, weather, regional, waves, roaming, evacuation,
+                MatchStatistics.Read(saved.statistics));
+            return CheckpointStatus.Ok;
+        }
+    }
+}

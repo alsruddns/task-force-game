@@ -234,29 +234,36 @@ namespace TaskForce.Rts
             MemberMatchStats.Count(skill ? team.skills : team.items, id);
         }
 
-        internal string Freeze(double at)
+        internal string Freeze(double at) => frozen ??= Capture(at);
+
+        internal string Capture(double at)
         {
             if (frozen != null) return frozen;
-            decimal earned = 0, postCap = 0;
-            foreach (var member in roster)
+            var snapshot = new MatchStatisticsSnapshot
             {
-                member.CloseLife(at);
+                team = Copy(team), members = new MemberMatchStats[roster.Count], environmentMonsters = environmentMonsters
+            };
+            decimal earned = 0, postCap = 0;
+            for (int i = 0; i < roster.Count; i++)
+            {
+                var member = roster[i];
+                var row = snapshot.members[i] = Copy(member.Stats);
+                if (member.AliveSince is double since) row.aliveSeconds += Math.Max(0, at - since);
                 var progression = member.Unit.Progression;
-                team.aliveSeconds += member.Stats.aliveSeconds;
+                snapshot.team.aliveSeconds += row.aliveSeconds;
                 decimal xp = progression.TotalEarnedExperience, excess = progression.PostCapExperience;
-                member.Stats.earnedXp = xp.ToString(CultureInfo.InvariantCulture);
-                member.Stats.postCapXp = excess.ToString(CultureInfo.InvariantCulture);
+                row.earnedXp = xp.ToString(CultureInfo.InvariantCulture);
+                row.postCapXp = excess.ToString(CultureInfo.InvariantCulture);
                 earned += xp;
                 postCap += excess;
             }
-            team.earnedXp = earned.ToString(CultureInfo.InvariantCulture);
-            team.postCapXp = postCap.ToString(CultureInfo.InvariantCulture);
-            frozen = JsonUtility.ToJson(new MatchStatisticsSnapshot
-            {
-                team = team, members = roster.Select(member => member.Stats).ToArray(), environmentMonsters = environmentMonsters
-            });
-            return frozen;
+            snapshot.team.earnedXp = earned.ToString(CultureInfo.InvariantCulture);
+            snapshot.team.postCapXp = postCap.ToString(CultureInfo.InvariantCulture);
+            return JsonUtility.ToJson(snapshot);
         }
+
+        private static MemberMatchStats Copy(MemberMatchStats source) =>
+            JsonUtility.FromJson<MemberMatchStats>(JsonUtility.ToJson(source));
 
         internal static MatchStatisticsSnapshot Read(string saved)
         {

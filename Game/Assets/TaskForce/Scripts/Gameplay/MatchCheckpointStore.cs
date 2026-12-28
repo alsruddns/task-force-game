@@ -1,0 +1,159 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    internal readonly struct CheckpointSlot
+    {
+        internal readonly string Id;
+        internal readonly CheckpointStatus Status;
+        internal readonly string Map;
+        internal readonly WeatherDifficulty Difficulty;
+        internal readonly double Elapsed;
+        internal readonly int Surviving;
+        internal readonly long SavedUtcTicks;
+        internal bool CanResume => false;
+
+        internal CheckpointSlot(string id, CheckpointStatus status, MapMatchCheckpoint checkpoint)
+        {
+            Id = id;
+            Status = status;
+            Map = checkpoint?.mapId;
+            Difficulty = checkpoint?.difficulty ?? default;
+            Elapsed = checkpoint?.elapsed ?? 0;
+            Surviving = checkpoint?.surviving ?? 0;
+            SavedUtcTicks = checkpoint?.savedUtcTicks ?? 0;
+        }
+    }
+
+    internal sealed class MatchCheckpointStore
+    {
+        private const int EnvelopeVersion = 1, MaxBytes = 4 * 1024 * 1024;
+        private const string Extension = ".checkpoint";
+        private static readonly UTF8Encoding EncodingUtf8 = new(false, true);
+        private readonly string directory;
+
+        [Serializable]
+        private sealed class Envelope
+        {
+            public int version;
+            public string payload, digest;
+        }
+
+        internal MatchCheckpointStore(string directory) => this.directory = Path.GetFullPath(directory);
+        internal static MatchCheckpointStore DevelopmentSlots() =>
+            new(Path.Combine(Application.persistentDataPath, "MatchSlots", "Development"));
+
+        internal CheckpointStatus Write(string id, MapMatchCheckpoint checkpoint)
+        {
+            if (!TryPath(id, out string target)) return CheckpointStatus.InvalidSlot;
+            CheckpointStatus state = checkpoint?.Validate() ?? CheckpointStatus.Unavailable;
+            if (state != CheckpointStatus.Ok) return state;
+
+            string payload = JsonUtility.ToJson(checkpoint);
+            string encoded = JsonUtility.ToJson(new Envelope
+            {
+                version = EnvelopeVersion, payload = payload, digest = Digest(payload)
+            });
+            if (EncodingUtf8.GetByteCount(encoded) > MaxBytes) return CheckpointStatus.IoFailure;
+            string pending = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                Directory.CreateDirectory(directory);
+                using var slotLock = new FileStream(target + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
+                var previous = ReadFile(target, out _);
+                if (previous is not (CheckpointStatus.Ok or CheckpointStatus.Missing)) return previous;
+                using (var stream = new FileStream(pending, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    byte[] bytes = EncodingUtf8.GetBytes(encoded);
+                    stream.Write(bytes, 0, bytes.Length);
+                    stream.Flush(flushToDisk: true);
+                }
+                if (previous == CheckpointStatus.Ok) File.Replace(pending, target, target + ".bak");
+                else File.Move(pending, target);
+                return CheckpointStatus.Ok;
+            }
+            catch (IOException) { return CheckpointStatus.IoFailure; }
+            catch (UnauthorizedAccessException) { return CheckpointStatus.IoFailure; }
+            finally
+            {
+                try { File.Delete(pending); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+        }
+
+        internal CheckpointStatus Read(string id, out MapMatchCheckpoint checkpoint, bool previous = false)
+        {
+            checkpoint = null;
+            if (!TryPath(id, out string path)) return CheckpointStatus.InvalidSlot;
+            return ReadFile(previous ? path + ".bak" : path, out checkpoint);
+        }
+
+        internal CheckpointStatus List(out IReadOnlyList<CheckpointSlot> slots)
+        {
+            slots = Array.Empty<CheckpointSlot>();
+            try
+            {
+                if (!Directory.Exists(directory)) return CheckpointStatus.Ok;
+                var found = new List<CheckpointSlot>();
+                foreach (string path in Directory.EnumerateFiles(directory, "*" + Extension, SearchOption.TopDirectoryOnly))
+                {
+                    string id = Path.GetFileNameWithoutExtension(path);
+                    if (!TryPath(id, out _)) continue;
+                    var status = ReadFile(path, out var checkpoint);
+                    found.Add(new CheckpointSlot(id, status, checkpoint));
+                }
+                slots = found.OrderByDescending(slot => slot.SavedUtcTicks)
+                    .ThenBy(slot => slot.Id, StringComparer.Ordinal).ToArray();
+                return CheckpointStatus.Ok;
+            }
+            catch (IOException) { return CheckpointStatus.IoFailure; }
+            catch (UnauthorizedAccessException) { return CheckpointStatus.IoFailure; }
+        }
+
+        private bool TryPath(string id, out string path)
+        {
+            path = null;
+            if (!Guid.TryParseExact(id, "N", out var slot) || slot.ToString("N") != id) return false;
+            path = Path.Combine(directory, id + Extension);
+            return true;
+        }
+
+        private static CheckpointStatus ReadFile(string path, out MapMatchCheckpoint checkpoint)
+        {
+            checkpoint = null;
+            try
+            {
+                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                if (stream.Length <= 0 || stream.Length > MaxBytes) return CheckpointStatus.Corrupt;
+                using var reader = new StreamReader(stream, EncodingUtf8, detectEncodingFromByteOrderMarks: false);
+                var wrapper = JsonUtility.FromJson<Envelope>(reader.ReadToEnd());
+                if (wrapper == null || wrapper.version <= 0) return CheckpointStatus.Corrupt;
+                if (wrapper.version != EnvelopeVersion) return CheckpointStatus.Incompatible;
+                if (string.IsNullOrEmpty(wrapper.payload) || wrapper.digest != Digest(wrapper.payload)) return CheckpointStatus.Corrupt;
+
+                var decoded = JsonUtility.FromJson<MapMatchCheckpoint>(wrapper.payload);
+                var status = decoded?.Validate() ?? CheckpointStatus.Corrupt;
+                if (status == CheckpointStatus.Ok) checkpoint = decoded;
+                return status;
+            }
+            catch (FileNotFoundException) { return CheckpointStatus.Missing; }
+            catch (DirectoryNotFoundException) { return CheckpointStatus.Missing; }
+            catch (ArgumentException) { return CheckpointStatus.Corrupt; }
+            catch (IOException) { return CheckpointStatus.IoFailure; }
+            catch (UnauthorizedAccessException) { return CheckpointStatus.IoFailure; }
+        }
+
+        private static string Digest(string payload)
+        {
+            using var sha = SHA256.Create();
+            return Convert.ToBase64String(sha.ComputeHash(EncodingUtf8.GetBytes(payload)));
+        }
+    }
+}

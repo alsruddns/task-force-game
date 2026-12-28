@@ -1,0 +1,106 @@
+using System;
+using System.IO;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace TaskForce.Rts.Tests
+{
+    public sealed class MatchCheckpointStoreTests
+    {
+        private const string Slot = "62c11adf78494754bf5abac41f4f3b39";
+        private string location;
+        private MatchCheckpointStore store;
+        private string PathToSlot => Path.Combine(location, Slot + ".checkpoint");
+
+        [SetUp]
+        public void Setup()
+        {
+            location = Path.Combine(Path.GetTempPath(), "TaskForce-Edit-" + Guid.NewGuid().ToString("N"));
+            store = new MatchCheckpointStore(location);
+        }
+
+        [TearDown]
+        public void CleanFixture()
+        {
+            if (!Directory.Exists(location)) return;
+            foreach (string file in Directory.GetFiles(location)) File.Delete(file);
+            Directory.Delete(location);
+        }
+
+        [Test]
+        public void AtomicReplacementListsCurrentMetadataAndRetainsPriorVersion()
+        {
+            var value = Example();
+            Assert.That(store.Write(Slot, value), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(store.Read(Slot, out var read), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(read.runId, Is.EqualTo(value.runId));
+            Assert.That(read.CanResume, Is.False);
+            value.savedUtcTicks += 1;
+            value.surviving = 2;
+            Assert.That(store.Write(Slot, value), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(store.List(out var entries), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(entries.Count, Is.EqualTo(1));
+            Assert.That(entries[0].Map, Is.EqualTo(SurvivalMatchRecord.MapId));
+            Assert.That(entries[0].CanResume, Is.False);
+            Assert.That(entries[0].Surviving, Is.EqualTo(2));
+            Assert.That(store.Read(Slot, out var previous, previous: true), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(previous.surviving, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void FailedReplacementPreservesCurrentAndPriorBytes()
+        {
+            Assert.That(store.Write(Slot, Example()), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(store.Write(Slot, Example()), Is.EqualTo(CheckpointStatus.Ok));
+            string before = File.ReadAllText(PathToSlot);
+            string backup = File.ReadAllText(PathToSlot + ".bak");
+            using (new FileStream(PathToSlot, FileMode.Open, FileAccess.Read, FileShare.Read))
+                Assert.That(store.Write(Slot, Example()), Is.EqualTo(CheckpointStatus.IoFailure));
+            Assert.That(File.ReadAllText(PathToSlot), Is.EqualTo(before));
+            Assert.That(File.ReadAllText(PathToSlot + ".bak"), Is.EqualTo(backup));
+            Assert.That(Directory.GetFiles(location, "*.tmp"), Is.Empty);
+        }
+
+        [Test]
+        public void CorruptIncompatibleInvalidAndEndedAreDistinct()
+        {
+            Assert.That(store.Read("../elsewhere", out _), Is.EqualTo(CheckpointStatus.InvalidSlot));
+            Assert.That(store.Read(Slot, out _), Is.EqualTo(CheckpointStatus.Missing));
+            var value = Example();
+            value.evacuation.ended = true;
+            Assert.That(store.Write(Slot, value), Is.EqualTo(CheckpointStatus.Ended));
+            value.evacuation.ended = false;
+            value.version = 0;
+            Assert.That(store.Write(Slot, value), Is.EqualTo(CheckpointStatus.Incompatible));
+            value.version = MapMatchCheckpoint.CurrentVersion;
+            Assert.That(store.Write(Slot, value), Is.EqualTo(CheckpointStatus.Ok));
+            string original = File.ReadAllText(PathToSlot);
+            File.WriteAllText(PathToSlot, original.Replace("diagnostic-partial", "damaged"));
+            Assert.That(store.Read(Slot, out _), Is.EqualTo(CheckpointStatus.Corrupt));
+            Assert.That(store.Write(Slot, value), Is.EqualTo(CheckpointStatus.Corrupt));
+            File.WriteAllText(PathToSlot, original.Replace("{\"version\":1", "{\"version\":2"));
+            Assert.That(store.Read(Slot, out _), Is.EqualTo(CheckpointStatus.Incompatible));
+        }
+
+        private static MapMatchCheckpoint Example()
+        {
+            var clock = new WorldTimeState(40);
+            var weather = new WeatherCycle(new WeatherSettings(), 2, Array.Empty<Map01Layout.Region>()).Snapshot;
+            return new MapMatchCheckpoint
+            {
+                version = MapMatchCheckpoint.CurrentVersion, kind = MapMatchCheckpoint.DevelopmentKind, rules = MapMatchCheckpoint.CurrentRules,
+                gameVersion = Application.version, mapId = SurvivalMatchRecord.MapId, modeId = SurvivalMatchRecord.ModeId,
+                runId = Guid.NewGuid().ToString("N"), difficulty = WeatherDifficulty.Normal, savedUtcTicks = DateTime.UtcNow.Ticks,
+                modifierIds = Array.Empty<string>(), surviving = 1, world = clock, weather = weather,
+                waves = new SurvivalWaveState { version = SurvivalWaveState.CurrentVersion, scheduleId = "map01-test" },
+                roaming = new RoamingState { version = RoamingState.CurrentVersion, blocked = new int[7] },
+                evacuation = new MapEvacuationState { version = MapEvacuationState.CurrentVersion, settings = new MapEvacuationSettings() },
+                statistics = JsonUtility.ToJson(new MatchStatisticsSnapshot
+                {
+                    team = new MemberMatchStats(), members = new[] { new MemberMatchStats { id = 1 }, new MemberMatchStats { id = 2 } },
+                    environmentMonsters = new MatchImpact[MatchStatistics.GradeBuckets]
+                })
+            };
+        }
+    }
+}

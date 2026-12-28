@@ -94,6 +94,13 @@ namespace TaskForce.Rts
         internal double Elapsed => state.elapsed;
         internal int Blocked(RoamingBlock reason) => state.blocked[(int)reason];
 
+        internal RoamingRun PreviewCopy()
+        {
+            var copy = (RoamingRun)MemberwiseClone();
+            copy.state = Snapshot;
+            return copy;
+        }
+
         internal RoamingState Snapshot
         {
             get

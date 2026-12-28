@@ -25,7 +25,7 @@ namespace TaskForce.Rts
             if (ValidSurvivalPoints != SurvivalWaveRun.CandidateCount) return;
             try
             {
-                SurvivalWaves = new SurvivalWaveRun(map.survivalWaves, matchSeed ^ 0x103ba5,
+                SurvivalWaves = new SurvivalWaveRun(map.survivalWaves, matchSeed ^ WaveSeedSalt,
                     candidates.ToArray(), MonsterCatalog.Live);
                 survivalSpawn = SpawnSurvivalWaveMonster;
             }

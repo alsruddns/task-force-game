@@ -1,0 +1,115 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    internal enum CheckpointStatus { Ok, InvalidSlot, Missing, Incompatible, Corrupt, Ended, Unavailable, IoFailure }
+
+    [Serializable]
+    internal sealed class MapMatchCheckpoint
+    {
+        internal const int CurrentVersion = 1;
+        internal const string CurrentRules = "map01-survival-1", DevelopmentKind = "diagnostic-partial";
+        public int version;
+        public string kind, rules, gameVersion, runId, mapId, modeId;
+        public WeatherDifficulty difficulty;
+        public int matchSeed, surviving, extracted;
+        public long savedUtcTicks;
+        public string[] modifierIds;
+        public double elapsed;
+        public WorldTimeState world;
+        public WeatherState weather;
+        public SurvivalWaveState waves;
+        public RoamingState roaming;
+        public MapEvacuationState evacuation;
+        public string statistics;
+        internal bool CanResume => false;
+
+        internal CheckpointStatus Validate()
+        {
+            if (version != CurrentVersion || rules != CurrentRules || kind != DevelopmentKind ||
+                gameVersion != Application.version || mapId != SurvivalMatchRecord.MapId ||
+                modeId != SurvivalMatchRecord.ModeId || world.version != WorldTimeState.CurrentVersion ||
+                weather.version != WeatherState.CurrentVersion || waves.version != SurvivalWaveState.CurrentVersion ||
+                roaming.version != RoamingState.CurrentVersion || evacuation.version != MapEvacuationState.CurrentVersion)
+                return CheckpointStatus.Incompatible;
+            if (evacuation.ended || waves.stopped || roaming.stopped || weather.ended ||
+                (evacuation.settings?.Valid == true && elapsed >= evacuation.settings.closeSeconds))
+                return CheckpointStatus.Ended;
+            if (!Guid.TryParseExact(runId, "N", out _) || savedUtcTicks <= 0 || savedUtcTicks > DateTime.MaxValue.Ticks ||
+                surviving < 1 || extracted < 0 || (long)surviving + extracted > 8 || difficulty != WeatherDifficulty.Normal ||
+                !double.IsFinite(elapsed) || elapsed < 0 || elapsed != evacuation.elapsed ||
+                !WithinRun(weather.elapsed) || !WithinRun(waves.elapsed) || !WithinRun(roaming.elapsed) ||
+                !double.IsFinite(world.cycleSeconds) || world.cycleSeconds < 0 ||
+                evacuation.settings?.Valid != true || modifierIds == null || !modifierIds.SequenceEqual(Modifiers(world, weather)) ||
+                !weather.options.IsValid || !weather.hasPlans || weather.plannedSeed != weather.seed ||
+                !weather.plannedOptions.Equals(weather.options) || weather.plannedIntervalSeconds <= 0 ||
+                weather.plannedInterval != (int)(weather.elapsed / weather.plannedIntervalSeconds) ||
+                string.IsNullOrEmpty(waves.scheduleId) || !waves.generated.Valid || !waves.defeated.Valid ||
+                !waves.generated.Subtract(waves.defeated).Valid || roaming.blocked == null ||
+                MatchStatistics.Read(statistics) is not MatchStatisticsSnapshot detail ||
+                surviving + extracted > detail.members.Length ||
+                detail.members.Select(member => member.id).Distinct().Count() != detail.members.Length)
+                return CheckpointStatus.Corrupt;
+            return CheckpointStatus.Ok;
+        }
+
+        private bool WithinRun(double seconds) => double.IsFinite(seconds) && seconds >= 0 && seconds <= elapsed + .001;
+
+        internal static string[] Modifiers(WorldTimeState time, WeatherState weather)
+        {
+            var ids = new List<string>();
+            if (time.permanentNight) ids.Add("permanent-night");
+            if (weather.options.fixedKind != WeatherKind.None)
+                ids.Add("fixed-weather:" + weather.options.fixedKind.ToString().ToLowerInvariant() + ":" + weather.options.fixedLevel);
+            return ids.ToArray();
+        }
+    }
+
+    [Serializable]
+    internal struct MapEvacuationState
+    {
+        internal const int CurrentVersion = 1;
+        public int version;
+        public double elapsed;
+        public bool ended, hasSite;
+        public string siteId;
+        public Vector3 site;
+        public MapEvacuationSettings settings;
+    }
+
+    // A detached set of systems for verification only. It has no entity, reward, or spawn callbacks.
+    internal sealed class MatchCheckpointPreview
+    {
+        internal readonly string RunId;
+        internal readonly WorldClock World;
+        internal readonly WeatherCycle Weather;
+        internal readonly RegionalWeather Regional;
+        internal readonly SurvivalWaveRun Waves;
+        internal readonly RoamingRun Roaming;
+        internal readonly MapEvacuation Evacuation;
+        internal readonly MatchStatisticsSnapshot Statistics;
+
+        internal MatchCheckpointPreview(string id, WorldClock world, WeatherCycle weather, RegionalWeather regional,
+            SurvivalWaveRun waves, RoamingRun roaming, MapEvacuation evacuation, MatchStatisticsSnapshot statistics)
+        {
+            RunId = id;
+            World = world;
+            Weather = weather;
+            Regional = regional;
+            Waves = waves;
+            Roaming = roaming;
+            Evacuation = evacuation;
+            Statistics = statistics;
+        }
+
+        internal void AdvanceWeather(double seconds)
+        {
+            Weather.Advance(seconds);
+            var active = Weather.Active;
+            Regional.Sample(active, active.Age);
+        }
+    }
+}

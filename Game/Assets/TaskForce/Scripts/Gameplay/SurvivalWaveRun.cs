@@ -96,7 +96,7 @@ namespace TaskForce.Rts
         private readonly WaveGradeCounts[] rows, prefixes;
         private readonly SpawnPoint[] candidates;
         private readonly MonsterDefinition[][] groundByGrade;
-        private readonly int[] monsterOffsets = new int[4];
+        private int[] monsterOffsets = new int[4];
         private SpawnPoint[] selected;
         private SurvivalWaveState state;
 
@@ -141,6 +141,13 @@ namespace TaskForce.Rts
                     throw new ArgumentException($"No eligible ground definitions for grade {grade}.");
 
             state = new SurvivalWaveState { version = SurvivalWaveState.CurrentVersion, scheduleId = id, seed = seed };
+        }
+
+        internal SurvivalWaveRun PreviewCopy()
+        {
+            var copy = (SurvivalWaveRun)MemberwiseClone();
+            copy.monsterOffsets = (int[])monsterOffsets.Clone();
+            return copy;
         }
 
         internal SurvivalWaveState Snapshot => state;

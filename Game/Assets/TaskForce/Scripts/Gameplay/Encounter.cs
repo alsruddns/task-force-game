@@ -297,7 +297,7 @@ namespace TaskForce.Rts
                     registered = System.Array.FindAll(registered, region => RegionalWeather.TryBounds(region.id, out _));
                     applyRegionalDamage = ApplyRegionalDamage;
                 }
-                Weather = new WeatherCycle(map?.weather ?? new WeatherSettings(), matchSeed ^ 0x48cbe6, registered,
+                Weather = new WeatherCycle(map?.weather ?? new WeatherSettings(), matchSeed ^ WeatherSeedSalt, registered,
                     regionalSettings.warningSeconds);
                 SyncRegionalWeather();
             }

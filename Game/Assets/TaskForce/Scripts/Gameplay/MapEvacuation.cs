@@ -88,6 +88,17 @@ namespace TaskForce.Rts
             this.siteId = siteId;
         }
 
+        internal MapEvacuationState Snapshot => new()
+        {
+            version = MapEvacuationState.CurrentVersion, elapsed = Elapsed, ended = Result != null,
+            hasSite = site.HasValue, site = site.GetValueOrDefault(), siteId = siteId,
+            settings = new MapEvacuationSettings
+            {
+                revealSeconds = (float)reveal, arrivalSeconds = (float)arrival,
+                closeSeconds = (float)close, boardingRadius = BoardingRadius
+            }
+        };
+
         internal EvacuationPhase Phase => Result != null ? EvacuationPhase.Ended :
             Elapsed < reveal ? EvacuationPhase.Hidden : Elapsed < arrival ? EvacuationPhase.Incoming : EvacuationPhase.Boarding;
         internal Vector3? VisibleSite => Phase is EvacuationPhase.Incoming or EvacuationPhase.Boarding ? site : null;

@@ -614,3 +614,17 @@ GDD v0.86 §10.2·§10.3 및 AGENTS v29 기준. 경기 종료 화면과 편성�
 Edit Mode `MatchStatisticsTests|SurvivalSettlementTests|CombatDamageTests` 14/14. Play Mode `Map01MatchStatisticsTests|Map01SettlementTests|Map01MonsterCatalogTests|Map01RevivalTests|Map01InventoryTests` 11/11. 직접 검증 사례는 LV3 실제 HP 1,800을 두 대원에 100과 1,700으로 나눠 집계하고 마지막 타격 대원에게만 1처치, LV4는 직접 HP 100과 설치물 HP 6,900 및 설치물 1처치, 환경 처치 별도, 아군 쉴드와 치료·소생을 포함한다.
 
 Windows x64 `Game/Builds/TFCORE07C/TaskForce.exe`. `-batchmode -nographics -tfCore07C -tfRescueOutcome <all|partial> -tfFarmSeed 3103 -tfSettlementFixture <고유 GUID N 형식>`으로 임시 계정의 결과 화면을 검증하고, 같은 임시 ID와 `-tfSettlementReplay`로 재실행하여 상세 기록과 중복 지급 방지를 확인했다. 전원·부분 탈출 각각 정산 및 재열람 네 실행 모두 종료 코드 0. 일반 프로필은 변경되지 않았다. 로그는 `Game/Logs/TFCORE07C-*`에 있다. Windows 잠금으로 수동 조작 및 한글 화면 배치는 미검수다.
+
+## TF-CORE-08A Map01 개발용 경기 체크포인트
+
+GDD v0.86 §10.4 및 AGENTS v29 기준. 정식 경기 이어하기와 분리된 `diagnostic-partial` 체크포인트 v1이다. 기본 저장 위치는 앱 로컬 데이터의 `MatchSlots/Development`이며, 자동 검증은 고유 임시 경로와 격리 프로필만 사용한다. 슬롯 목록에는 맵·난이도·경과 시간·남은 생존 인원·저장 시각과 상태가 표시될 데이터가 있다. 이전 형식, 규칙·게임 버전 불일치, 데이터 손상, 잘못된 슬롯 ID와 종료된 런을 별도 상태로 반환한다.
+
+런 ID·맵·모드·난이도·모디파이어·규칙 버전·시드, 경기 경과, 독립 주야 시계, 현재·예정 날씨 및 예고, 지역 재난 경로 시드, 정규·배회 웨이브의 진행·생성·처치·난수 재현 상태, 구조선 위치·공개·도착 시간, 저장 시점 통계를 담는다. 읽은 시스템은 별도 검증 인스턴스에서 기존 복원 로직으로 복구한다. 이 경로에는 라이브 개체 생성과 전투·보상 콜백이 연결되어 있지 않다. 기존 경기 통계 기록은 캡처 후에도 계속 누적된다.
+
+슬롯마다 무결성 확인값을 저장한다. 동일 디렉터리에서 임시 파일 쓰기와 디스크 반영이 끝난 뒤 원본을 교체해 직전 정상본을 백업한다. 파일을 교체할 수 없거나 기존 슬롯이 손상·비호환 상태이면 원본을 보존한다. 기존 개인 프로필, 편성 프리셋, 경기 이력과 설정 저장 방식을 그대로 사용한다.
+
+- Edit Mode `MatchCheckpointStoreTests|MatchStatisticsTests|SurvivalWaveRunTests|RoamingRunTests|WeatherCycleTests|WorldClockTests|MapEvacuationTests|SurvivalSettlementTests` 33/33. 파일 교체·백업, 잠금 상태 쓰기 실패, 데이터 손상과 버전 거부, 부적절한 슬롯과 종료된 런 검증.
+- Play Mode `Map01CheckpointTests|Map01EvacuationTests|Map01SettlementTests|Map01MatchStatisticsTests|Map01WeatherRadioTests` 7/7. 실제 Map01에서 별도 복원 인스턴스의 592초 기상 예고, 600초 지역 재난·구조선 전환, 다음 정규·배회 생성 선택, 통계 독립성과 같은 런 ID 중복 정산 방지 확인.
+- Windows x64 `Game/Builds/TFCORE08A/TaskForce.exe`. `-batchmode -nographics -tfCore08A -tfFarmSeed 3103 -tfCheckpointSlot <고유 GUID N 형식>`으로 기본 편성 출격 후 임시 슬롯을 작성했다. 같은 임시 ID와 `-tfCheckpointReplay`로 새 프로세스에서 파일을 재열람했다. 두 실행 종료 코드 0. 일반 프로필 값 유지와 임시 파일 정리를 확인했다. 로그는 `Game/Logs/TFCORE08A-*`에 있다.
+
+유닛, 적, 설치물, 인벤토리, 개인 상태와 명령 큐의 전체 복원 및 일반 수동·자동 저장 UI는 후속이다. 이번 진단 슬롯은 정식 이어하기 목록에 제공하지 않는다. 단축 검증을 사용했으며 Windows 잠금으로 수동 조작과 화면을 검수하지 못했다.
