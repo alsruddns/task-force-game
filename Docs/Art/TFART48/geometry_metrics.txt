@@ -1,0 +1,1 @@
+Existing near 10821, far 4492 tris; ultra 2 triangles, 4 vertices; 8 shared direction meshes; 1 shared 512x256 RGBA atlas; no live game model count test.

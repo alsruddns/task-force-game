@@ -212,3 +212,7 @@ Reuses existing original ART24 tree geometry/leaf materials and ART38 schematic 
 ### TF-ART-47 — Original decorative water UV movement
 
 Existing original ART31/36 color/normal water maps and prior ART38 geographic/art assets reused with original presentation-only material offset code. No new source textures, shader package, licensed model, audio asset, external service or actual fluid/other gameplay functionality. Existing provenance remains unchanged.
+
+### TF-ART-48 — Original Hollow Runner ultra-distance silhouette
+
+Eight actual original ART16 Hollow Runner renders at one existing noncombat ambient pose, compiled into a padded original RGBA atlas and shared cutout meshes. Existing original model/material/animation provenance unchanged. No external texture, generated copyrighted model, motion source, service or additional license. No real-world biological model or functionality.
