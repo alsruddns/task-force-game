@@ -358,10 +358,7 @@ namespace TaskForce.Rts
             if (traitProfile?.DifficultyUnlocked(difficulty) != true) difficulty = WeatherDifficulty.Normal;
             string selected = UiText.Get("Difficulty" + difficulty);
             difficultyStatus.text = UiText.Get("FormationDifficulty", selected, settings.maxSquadSize);
-            if (traitProfile?.DifficultyUnlocked(WeatherDifficulty.Hell) != true)
-                difficultyStatus.text += "  ·  " + UiText.Get("DifficultyUnlockHell");
-            if (traitProfile?.DifficultyUnlocked(WeatherDifficulty.Impossible) != true)
-                difficultyStatus.text += "  ·  " + UiText.Get("DifficultyUnlockImpossible");
+
             for (int index = 0; index < difficultyButtons.Length; index++)
             {
                 var choice = (WeatherDifficulty)index;
@@ -370,8 +367,16 @@ namespace TaskForce.Rts
                 bool unlocked = traitProfile?.DifficultyUnlocked(choice) == true;
                 button.interactable = unlocked;
                 button.GetComponentInChildren<Text>().text = choice == difficulty ? $"[{label}]" : label;
+                if (!unlocked && DifficultyUnlockHint(choice) is string hint) difficultyStatus.text += "  ·  " + hint;
             }
         }
+
+        private static string DifficultyUnlockHint(WeatherDifficulty difficulty) => difficulty switch
+        {
+            WeatherDifficulty.Hell => UiText.Get("DifficultyUnlockHell"),
+            WeatherDifficulty.Impossible => UiText.Get("DifficultyUnlockImpossible"),
+            _ => null
+        };
 
         private Button ActionButton(Transform parent, string name, float x, float y, float width, Action action)
         {

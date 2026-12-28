@@ -27,8 +27,24 @@ namespace TaskForce.Rts.Tests
             Assert.That(command.Deploy(null, profile, WeatherDifficulty.Hell), Is.False);
             Assert.That(command.Deploy(null, profile, (WeatherDifficulty)99), Is.False);
             Assert.That(command.ActiveEncounter, Is.Null);
+            foreach (string role in new[] { "Rifleman (3 max)", "Medic (2 max)", "Scout (4 max)", "Radio Operator (4 max)" })
+                Assert.That(GameObject.Find("Add " + role).GetComponent<Button>().interactable, Is.True, role);
 
-            SelectAndDeploy(WeatherDifficulty.Hard, solo: true);
+            string language = UiText.PreferredLanguage;
+            try
+            {
+                UiText.SetLanguage(UiText.EnglishCode, persist: false);
+                AssertAccount(profile, "Hell: clear Hard", "Impossible: clear Hell");
+                if (UiText.KoreanAvailable)
+                {
+                    UiText.SetLanguage(UiText.KoreanCode, persist: false);
+                    AssertAccount(profile, "헬: 어려움 클리어", "임파서블: 헬 클리어");
+                }
+            }
+            finally { UiText.SetLanguage(language, persist: false); }
+
+            DeploySolo(WeatherDifficulty.Hard);
+            command.ActiveEncounter.Roaming.Stop();
             yield return null;
             var hard = command.ActiveEncounter;
             Assert.That(hard.SquadCombatants.Count, Is.EqualTo(1));
@@ -49,18 +65,22 @@ namespace TaskForce.Rts.Tests
             command = BeginFormation(profile);
             Assert.That(ButtonFor(WeatherDifficulty.Hell).interactable, Is.True);
             Assert.That(ButtonFor(WeatherDifficulty.Impossible).interactable, Is.False);
-            SelectAndDeploy(WeatherDifficulty.Hell, solo: false);
+            AssertAccount(profile, null, UiText.Get("DifficultyUnlockImpossible"));
+            ButtonFor(WeatherDifficulty.Hell).onClick.Invoke();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 8), Is.True);
+            command.ActiveEncounter.Roaming.Stop();
             yield return null;
             var hell = command.ActiveEncounter;
-            Assert.That(hell.SquadCombatants.Count, Is.EqualTo(4));
+            Assert.That(hell.SquadCombatants.Count, Is.EqualTo(8));
             Assert.That(hell.Weather.Snapshot.options.difficulty, Is.EqualTo(WeatherDifficulty.Hell));
             Assert.That(Map01Probe.ClearDifficultyProbe(hell), Is.True);
             Assert.That(hell.SurvivalWaves.Planned, Is.EqualTo(planned));
             Assert.That(hell.Settlement.newDifficulties, Is.EqualTo(new[] { WeatherDifficulty.Impossible }));
             Assert.That(hell.Settlement.match.difficulty, Is.EqualTo(WeatherDifficulty.Hell));
-            Assert.That(profile.ExactExperience, Is.EqualTo(622.5m));
+            Assert.That(profile.ExactExperience, Is.EqualTo(682.5m));
+            Assert.That(profile.Settle(hell.CompletedSurvival), Is.SameAs(hell.Settlement));
             Assert.That(profile.MatchHistoryCount, Is.EqualTo(2));
-            Assert.That(MatchStatistics.Read(hell.Settlement.match.detailedStatistics).members.Length, Is.EqualTo(4));
+            Assert.That(MatchStatistics.Read(hell.Settlement.match.detailedStatistics).members.Length, Is.EqualTo(8));
 
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
@@ -68,7 +88,9 @@ namespace TaskForce.Rts.Tests
             command = BeginFormation(profile);
             Assert.That(ButtonFor(WeatherDifficulty.Hell).interactable, Is.True);
             Assert.That(ButtonFor(WeatherDifficulty.Impossible).interactable, Is.True);
-            SelectAndDeploy(WeatherDifficulty.Impossible, solo: true);
+            AssertAccount(profile, null, null);
+            DeploySolo(WeatherDifficulty.Impossible);
+            command.ActiveEncounter.Roaming.Stop();
             yield return null;
             Assert.That(command.ActiveEncounter.Difficulty, Is.EqualTo(WeatherDifficulty.Impossible));
             Assert.That(PlayerPrefs.GetString(TraitProfile.SaveKey), Is.EqualTo(regular));
@@ -85,7 +107,7 @@ namespace TaskForce.Rts.Tests
                 yield return null;
                 var command = BeginFormation(profile);
                 if (index == 0)
-                    SelectAndDeploy(WeatherDifficulty.Normal, solo: true);
+                    DeploySolo(WeatherDifficulty.Normal);
                 else
                     Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 8), Is.True);
                 yield return null;
@@ -109,23 +131,27 @@ namespace TaskForce.Rts.Tests
         private static Button ButtonFor(WeatherDifficulty difficulty) =>
             GameObject.Find("Difficulty " + difficulty).GetComponent<Button>();
 
-        private static void SelectAndDeploy(WeatherDifficulty difficulty, bool solo)
+        private static void DeploySolo(WeatherDifficulty difficulty)
         {
             ButtonFor(difficulty).onClick.Invoke();
-            if (solo)
-            {
-                GameObject.Find("Team Name").GetComponent<InputField>().text = "Solo difficulty";
-                Click("Add Rifleman (3 max)");
-                Click("Leader 1");
-            }
-            else
-            {
-                foreach (string role in new[] { "Rifleman (3 max)", "Medic (2 max)", "Scout (4 max)", "Radio Operator (4 max)" })
-                    Click("Add " + role);
-                GameObject.Find("Team Name").GetComponent<InputField>().text = "Full difficulty";
-                Click("Leader 1");
-            }
+            GameObject.Find("Team Name").GetComponent<InputField>().text = "Solo difficulty";
+            Click("Add Rifleman (3 max)");
+            Click("Leader 1");
             Click("Start combat");
+        }
+
+        private static void AssertAccount(TraitProfile profile, string hellHint, string impossibleHint)
+        {
+            Click("Formation Account Profile");
+            string overview = Map01Probe.AccountText("Account Profile Text");
+            Assert.That(overview, Does.Contain(UiText.Get("AccountXp", SurvivalSettlementText.Experience(profile.ExactExperience))));
+            Assert.That(overview, Does.Contain(UiText.Get("AccountRecordedMatches", profile.MatchHistoryCount)));
+            if (hellHint != null) Assert.That(overview, Does.Contain(hellHint));
+            else Assert.That(overview, Does.Not.Contain(UiText.Get("DifficultyUnlockHell")));
+            if (impossibleHint != null) Assert.That(overview, Does.Contain(impossibleHint));
+            else Assert.That(overview, Does.Not.Contain(UiText.Get("DifficultyUnlockImpossible")));
+            Assert.That(Map01Probe.AccountPageFits(), Is.True);
+            Click("Account Back");
         }
 
         private static void Click(string name) => GameObject.Find(name).GetComponent<Button>().onClick.Invoke();

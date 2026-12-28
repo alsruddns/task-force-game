@@ -131,8 +131,11 @@ namespace TaskForce.Rts
                 foreach (WeatherDifficulty difficulty in Enum.GetValues(typeof(WeatherDifficulty)))
                 {
                     var result = results[(int)difficulty];
+                    bool unlocked = traitProfile.DifficultyUnlocked(difficulty);
                     text.AppendLine(UiText.Get("AccountDifficultyRow", UiText.Get("Difficulty" + difficulty),
-                        UnlockLabel(traitProfile.DifficultyUnlocked(difficulty)), result.All, result.Partial, result.Failed));
+                        UnlockLabel(unlocked), result.All, result.Partial, result.Failed));
+                    if (!unlocked && DifficultyUnlockHint(difficulty) is string hint)
+                        text.Append("  ").AppendLine(hint);
                 }
             }
 
