@@ -90,3 +90,6 @@ Original foliage card crop, branch/tree geometry, building details, road meshes,
 
 ## TF-ART-07 continuation (2026-12-28)
 Original locally authored idle, walk and run animation curves on the existing GNM 22-bone clothed meshes; all prior ART05/03 geometry, materials, equipment and face accessories reused, and ART06 environment/verified CC0 maps reused. No new external model/texture/motion asset, no paid service, and silent original rendered motion video only. Existing GNM Apache 2.0 license/attribution and Poly Haven CC0 provenance remain intact.
+
+## TF-ART-12 continuation (2026-12-28)
+Original deterministic macro-weathering color maps derived locally from the already verified TF-ART-06 Poly Haven CC0 photographs: FineAsphalt, Pavement, WeatheredWall, Ground and Roof. No new external retrieval or provider. Exact local input and output map relationships in Docs/Art/TFART12/weathering_provenance.json; upstream authors, asset pages, hashes and CC0 license retained in Docs/Art/TFART06/cc0_provenance.json. The new facade/roof decorative elements and plaza repairs/pallets are locally authored geometry. Retain existing GNM Apache 2.0 and CC0 records.

@@ -1,0 +1,1 @@
+{"name":"TaskForce.Art.SurfacePolish.Tests","references":["TaskForce.Art.LightingPreview","TaskForce.Art.DistancePreview","TaskForce.Art.EnvironmentPreview","TaskForce.Art.Preview","TaskForce.Art.FacePreview","Unity.RenderPipelines.Universal.Runtime","Unity.RenderPipelines.Core.Runtime"],"optionalUnityReferences":["TestAssemblies"],"autoReferenced":false}

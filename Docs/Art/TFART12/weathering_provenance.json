@@ -1,0 +1,52 @@
+{
+  "Asphalt": {
+    "local_source": "Game/Assets/TaskForce/Art/TFART06/Textures/FineAsphalt_Albedo.jpg",
+    "output": "Game/Assets/TaskForce/Art/TFART12/Textures/Asphalt_Weathered.jpg",
+    "resolution": [
+      1024,
+      1024
+    ],
+    "derived_from": "existing CC0 photograph; original deterministic macro weathering and color variation",
+    "texture_scale": 0.3333333333333333
+  },
+  "Pavement": {
+    "local_source": "Game/Assets/TaskForce/Art/TFART06/Textures/Pavement_Albedo.jpg",
+    "output": "Game/Assets/TaskForce/Art/TFART12/Textures/Pavement_Weathered.jpg",
+    "resolution": [
+      1024,
+      1024
+    ],
+    "derived_from": "existing CC0 photograph; original deterministic macro weathering and color variation",
+    "texture_scale": 0.3333333333333333
+  },
+  "Wall": {
+    "local_source": "Game/Assets/TaskForce/Art/TFART06/Textures/WeatheredWall_Albedo.jpg",
+    "output": "Game/Assets/TaskForce/Art/TFART12/Textures/Wall_Weathered.jpg",
+    "resolution": [
+      1024,
+      1024
+    ],
+    "derived_from": "existing CC0 photograph; original deterministic macro weathering and color variation",
+    "texture_scale": 0.3333333333333333
+  },
+  "Ground": {
+    "local_source": "Game/Assets/TaskForce/Art/TFART06/Textures/Ground_Albedo.jpg",
+    "output": "Game/Assets/TaskForce/Art/TFART12/Textures/Ground_Weathered.jpg",
+    "resolution": [
+      1024,
+      1024
+    ],
+    "derived_from": "existing CC0 photograph; original deterministic macro weathering and color variation",
+    "texture_scale": 0.3333333333333333
+  },
+  "Roof": {
+    "local_source": "Game/Assets/TaskForce/Art/TFART06/Textures/Roof_Albedo.jpg",
+    "output": "Game/Assets/TaskForce/Art/TFART12/Textures/Roof_Weathered.jpg",
+    "resolution": [
+      1024,
+      1024
+    ],
+    "derived_from": "existing CC0 photograph; original deterministic macro weathering and color variation",
+    "texture_scale": 0.3333333333333333
+  }
+}

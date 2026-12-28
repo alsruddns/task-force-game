@@ -1,0 +1,16 @@
+{
+    "beforeRenderers": 44,
+    "afterRenderers": 44,
+    "beforeTriangles": 62184,
+    "afterTriangles": 62800,
+    "beforeSubmeshes": 137,
+    "afterSubmeshes": 144,
+    "beforeMaterials": 30,
+    "afterMaterials": 31,
+    "patchedCells": [
+        "0_1",
+        "1_0",
+        "-1_1",
+        "1_-2"
+    ]
+}
