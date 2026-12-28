@@ -219,6 +219,7 @@ namespace TaskForce.Rts
             ["TrainingMap"] = ("Training map   |   Capacity {0}", "훈련 맵   |   최대 {0}명"),
             ["TeamName"] = ("Team name", "팀 이름"),
             ["AddRole"] = ("Add {0} ({1} max)", "{0} 추가 (최대 {1}명)"),
+            ["AddRoleButton"] = ("Add {0}\nMax {1}", "{0} 추가\n최대 {1}명"),
             ["DefaultSquad"] = ("Use default squad", "기본 분대 사용"),
             ["StartCombat"] = ("Start combat", "전투 시작"),
             ["ReadyDeploy"] = ("Ready to deploy.", "출격 준비 완료"),

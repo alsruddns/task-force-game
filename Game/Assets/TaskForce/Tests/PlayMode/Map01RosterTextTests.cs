@@ -69,6 +69,36 @@ namespace TaskForce.Rts.Tests
             finally { UiText.SetLanguage(originalLanguage, persist: false); }
         }
 
+        [UnityTest]
+        public IEnumerator FormationAddRoleCaptionsShowTheFullLimitOnASecondLine()
+        {
+            string originalLanguage = UiText.PreferredLanguage;
+            try
+            {
+                UiText.SetLanguage(UiText.EnglishCode, persist: false);
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                AssertCaption("Add Radio Operator\nMax 2");
+                if (UiText.KoreanAvailable)
+                {
+                    UiText.SetLanguage(UiText.KoreanCode, persist: false);
+                    yield return null;
+                    AssertCaption("통신병 추가\n최대 2명");
+                }
+            }
+            finally { UiText.SetLanguage(originalLanguage, persist: false); }
+
+            static void AssertCaption(string expected)
+            {
+                var caption = FindLabel("Add Radio Operator (4 max)");
+                Assert.That(caption.text, Is.EqualTo(expected));
+                var generator = new TextGenerator();
+                Assert.That(generator.Populate(caption.text, caption.GetGenerationSettings(caption.rectTransform.rect.size)), Is.True);
+                Assert.That(generator.lineCount, Is.EqualTo(2));
+                Assert.That(generator.characterCountVisible, Is.GreaterThanOrEqualTo(expected.Length - 1));
+            }
+        }
+
         private static Text FindLabel(string control) =>
             GameObject.Find(control).transform.Find("Label").GetComponent<Text>();
     }

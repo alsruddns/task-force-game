@@ -105,7 +105,11 @@ namespace TaskForce.Rts
                 string buttonName = string.IsNullOrEmpty(role.buttonName) ? UiText.English("AddRole", role.label, role.limit) : role.buttonName;
                 var button = ActionButton(body, buttonName, left, top, roleWidth - 8, () => AddMember(role));
                 addRoleButtons[index] = button;
-                roleButtons[index] = button.GetComponentInChildren<Text>();
+                var caption = roleButtons[index] = button.GetComponentInChildren<Text>();
+                caption.fontSize = 13;
+                caption.resizeTextForBestFit = true;
+                caption.resizeTextMinSize = 10;
+                caption.resizeTextMaxSize = 13;
                 if (role.unlockExperience > 0)
                     unlockRoleButtons[index] = ActionButton(body, "Unlock " + role.id, left, top, roleWidth - 8, () =>
                     {
@@ -205,7 +209,7 @@ namespace TaskForce.Rts
             for (int index = 0; index < roleButtons.Length; index++)
             {
                 var role = settings.roles[index];
-                roleButtons[index].text = UiText.Get("AddRole", UiText.Role(role.id, role.label), role.limit);
+                roleButtons[index].text = UiText.Get("AddRoleButton", UiText.Role(role.id, role.label), role.limit);
             }
             if (planPanel != null)
             {

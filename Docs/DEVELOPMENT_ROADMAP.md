@@ -1112,3 +1112,11 @@ QA 빌드의 제품 이름은 **Task Force Game QA**다. Windows에서 일반 �
 - Map01의 별도 `-tfCore12C` 진단은 1인과 8인 모두 이동 명령·도착·목적지 분리·예약·정지를 통과했다. 각각 경로 35/35, 교량 5/5를 확인했다. 수정본 플레이어 네 실행 모두 종료 코드 0.
 - Play Mode 4/4. 진단 기준점, 그룹 첫 스텝, 1→2→3층과 하강 경로, 4인 2층 경사로·통로 우클릭 예약 이동을 확인했다. 로그 `Game/Logs/TFCORE18B-PlayMode.{log,xml}`.
 - 별도 [Windows 진단 빌드](../Game/Builds/TFCORE18B/TaskForce.exe)는 `TaskForce.Rts.Editor.Map01SceneAuthoring.BuildMovementDiagnosticsWindows`로 생성한다. 숨김 배치에서 `-batchmode -nographics -noaudio -tfFarmSeed 3112 -tfCore04D`를 사용하고 Map01Floors는 `-tfMovementFloors`를 추가한다. 전후 로그는 `Game/Logs/TFCORE18B-{Before,Verified}-*.log`. 사용자의 18A 후보는 그대로 보존했다. 수동 입력·화면 및 50분 실시간 재검증은 미실시.
+
+## TF-CORE-18C Map01 한·영 UI 오프스크린 검증
+
+- 8인 공격대 편성, 편성 햄버거 메뉴의 표시 설정, 출격 후 대원 목록과 인벤토리를 960×720·FHD·QHD에서 각각 한·영으로 렌더했다. Windows Unity 6.3.31f1, Radeon RX 570, D3D11 배치에서 실제 씬 UI를 전용 카메라와 RenderTexture에 그렸다. 수정 전후 각 18장과 UI 텍스트 TSV를 남겼다. 한국어 캡처마다 사용한 맑은 고딕의 한글 글리프 조회에서 누락이 없었다(수정 전후 각 활성 텍스트 450행).
+- 960×720에서 편성의 병과 추가 버튼이 정원 안내를 잘랐다. 영문 통신병 추가 버튼의 텍스트 요구 크기는 180.5×31.7이었고 영역은 123×30이었다. 병과 추가 버튼에 한해 명칭과 정원을 두 줄로 표시하고 글꼴 맞춤 범위를 10~13으로 제한했다. 같은 버튼의 영문 요구 크기는 115.2×29.0이 됐다. 수정 후 한·영 960×720 이미지에서 정원이 표시됨을 확인했다.
+- 캡처 예시 · 한국어 편성 [수정 전](../Game/Logs/TFCORE18C/before/ko-formation-960x720.png) 및 [수정 후](../Game/Logs/TFCORE18C/after/ko-formation-960x720.png), [영어 편성](../Game/Logs/TFCORE18C/after/en-formation-960x720.png), [한국어 표시 설정](../Game/Logs/TFCORE18C/after/ko-display-1920x1080.png), [영어 대원 목록과 인벤토리](../Game/Logs/TFCORE18C/after/en-roster-inventory-2560x1440.png). 로그와 이미지는 로컬 `Game/Logs/TFCORE18C` 아래에 보관한다.
+- 검증 · GPU Play Mode `Map01UiRenderTests` 수정 전후 각각 1/1, Null 그래픽 Play Mode `Map01RosterTextTests|Map01DisplayOptionsTests` 3/3. 재현 인자 `-batchmode -force-d3d11 -noaudio -job-worker-count 2 -tfFarmSeed 3112 -projectPath <Game> -runTests -testPlatform PlayMode -testFilter Map01UiRenderTests -tfUiCaptureOutput <새 절대 경로> -testResults <XML 경로> -logFile <로그 경로>`. Unity를 숨김 및 BelowNormal로 실행한다.
+- 960×720 영어 대원 HUD에서 `Radio Operator` 표시가 일부 잘리는 현상은 남아 있다. 실제 창 조작 및 GPU 프레임 시간/FPS는 측정하지 않았다. 이번 캡처는 에디터 배치 테스트에서 생성했고 18A Windows QA 후보는 이전 빌드 그대로다.
