@@ -204,3 +204,7 @@ Actual Unity render derivatives of the prior approved ART35 MPFB2 bodies, origin
 ### TF-ART-45 — Original noncombat visual feedback
 
 Original analytic mesh/vertex-color shader and abstract art motifs only, no additional asset, texture, recording, music, brand, protected medical symbol, physical illumination/medical system or external source. Reuses the ART36 original art scene with existing recorded provenance; no production game data changes.
+
+### TF-ART-46 — Original woodland edge art candidate
+
+Reuses existing original ART24 tree geometry/leaf materials and ART38 schematic cabin/geography, retains prior recorded provenance (including applicable CC0 surface material sources). Original forest-floor texture, scenic branch/stem/rock/understory and mesh grouping code added; no new external texture, asset, model, paid service or package.

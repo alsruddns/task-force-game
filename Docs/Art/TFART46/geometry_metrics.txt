@@ -1,0 +1,2 @@
+Extracted source tree triangles 1735,1719,1691; trees 32
+Baseline 2440/2028; revised 26155/4854; material slots 11/8; one replaced renderer
