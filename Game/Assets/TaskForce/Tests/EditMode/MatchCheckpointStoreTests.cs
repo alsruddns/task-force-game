@@ -83,6 +83,29 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void RepairRejectsChangedBackupIdentityAndIncompatiblePrimary()
+        {
+            var saved = Example();
+            Assert.That(store.Write(Slot, saved), Is.EqualTo(CheckpointStatus.Ok));
+            long backupTicks = saved.savedUtcTicks++;
+            Assert.That(store.Write(Slot, saved), Is.EqualTo(CheckpointStatus.Ok));
+            byte[] goodBackup = File.ReadAllBytes(PathToSlot + ".bak");
+            string original = File.ReadAllText(PathToSlot);
+            string incompatible = original.Replace("{\"version\":1", "{\"version\":2");
+            Assert.That(incompatible, Is.Not.EqualTo(original));
+            File.WriteAllText(PathToSlot, incompatible);
+            Assert.That(store.Write(Slot, saved, backupTicks), Is.EqualTo(CheckpointStatus.Incompatible));
+            Assert.That(File.ReadAllText(PathToSlot), Is.EqualTo(incompatible));
+
+            File.WriteAllText(PathToSlot, "bad primary");
+            Assert.That(store.Write(Slot, saved, backupTicks + 1), Is.EqualTo(CheckpointStatus.Corrupt));
+            var anotherRun = Example();
+            Assert.That(store.Write(Slot, anotherRun, backupTicks), Is.EqualTo(CheckpointStatus.Corrupt));
+            Assert.That(File.ReadAllText(PathToSlot), Is.EqualTo("bad primary"));
+            Assert.That(File.ReadAllBytes(PathToSlot + ".bak"), Is.EqualTo(goodBackup));
+        }
+
+        [Test]
         public void OnlySelectedSlotAndItsBackupAreDeleted()
         {
             const string other = "62c11adf78494754bf5abac41f4f3b38";

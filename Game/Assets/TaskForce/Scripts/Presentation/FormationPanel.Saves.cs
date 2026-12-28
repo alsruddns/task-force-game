@@ -329,7 +329,11 @@ namespace TaskForce.Rts
         {
             saveMessage = Saves.Read(saveTab, id, backup, traitProfile, out var saved);
             if (saveMessage == CheckpointStatus.Ok) saveMessage = command.ResumePlayerCheckpoint(saved, traitProfile);
-            if (saveMessage == CheckpointStatus.Ok) CloseSaveMenu();
+            if (saveMessage == CheckpointStatus.Ok)
+            {
+                if (backup) Saves.MarkBackupResumed(saveTab, id, saved);
+                CloseSaveMenu();
+            }
             else if (command.RestoreAttempted)
             {
                 reloadMessage = saveMessage;

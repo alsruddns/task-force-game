@@ -387,6 +387,115 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ResumingRecoveryBackupAllowsFreshRecoveryAndKeepsLastGoodBytes()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Click("Use default squad");
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            string run = encounter.RunId;
+            var saves = command.PlayerSaves;
+            Assert.That(saves.Save(encounter, MatchSaveType.Recovery, "Recovery"), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(saves.Save(encounter, MatchSaveType.Recovery, "Recovery"), Is.EqualTo(CheckpointStatus.Ok));
+            string path = Path.Combine(folder, "Recovery", run + ".checkpoint");
+            byte[] previous = File.ReadAllBytes(path + ".bak");
+            File.WriteAllText(path, "interrupted primary");
+            Assert.That(saves.Save(encounter, MatchSaveType.Recovery, "Recovery"), Is.EqualTo(CheckpointStatus.Corrupt));
+
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            yield return null;
+            Click("Match Save Browser");
+            Click("Continue Slot 0");
+            yield return null;
+
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter, Is.Not.Null);
+            Assert.That(encounter.RunId, Is.EqualTo(run));
+            Assert.That(File.ReadAllText(path), Is.EqualTo("interrupted primary"));
+            Assert.That(command.PlayerSaves.Save(encounter, MatchSaveType.Recovery, "Resumed recovery"),
+                Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(command.PlayerSaves.Read(MatchSaveType.Recovery, run, false, null, out var current),
+                Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(current.runId, Is.EqualTo(run));
+            Assert.That(current.slotName, Is.EqualTo("Resumed recovery"));
+            Assert.That(File.ReadAllBytes(path + ".bak"), Is.EqualTo(previous));
+
+            File.WriteAllText(path, "second interruption");
+            Assert.That(command.PlayerSaves.Save(encounter, MatchSaveType.Recovery, "Recovery"),
+                Is.EqualTo(CheckpointStatus.Corrupt));
+            Assert.That(File.ReadAllBytes(path + ".bak"), Is.EqualTo(previous));
+        }
+
+        [UnityTest]
+        public IEnumerator LargeDetachedMetadataCheckpointKeepsHealthyBackupThroughFailedAndSuccessfulRepair()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Click("Use default squad");
+            yield return null;
+            Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var saved), Is.EqualTo(CheckpointStatus.Ok));
+            saved.kind = MapMatchCheckpoint.PlayerKind;
+            saved.slotName = "Large metadata baseline";
+            const int count = 10693;
+            var metadata = new RevealCheckpoint[count];
+            for (int index = 0; index < count; index++)
+                metadata[index] = new RevealCheckpoint
+                {
+                    id = Guid.NewGuid().ToString("N"), point = new Vector3(index % 100, 0, index / 100),
+                    remaining = 15, radius = 2, planar = true
+                };
+            saved.entities.flares = metadata;
+
+            string directory = Path.Combine(folder, "Stress");
+            var store = new MatchCheckpointStore(directory);
+            string slot = saved.runId;
+            string primary = Path.Combine(directory, slot + ".checkpoint");
+            var elapsed = System.Diagnostics.Stopwatch.StartNew();
+            Assert.That(store.Write(slot, saved), Is.EqualTo(CheckpointStatus.Ok));
+            long firstWriteMs = elapsed.ElapsedMilliseconds;
+            long backupTicks = saved.savedUtcTicks;
+            saved.savedUtcTicks++;
+            saved.slotName = "Second snapshot";
+            Assert.That(store.Write(slot, saved), Is.EqualTo(CheckpointStatus.Ok));
+            byte[] goodBackup = File.ReadAllBytes(primary + ".bak");
+            File.WriteAllText(primary, "incomplete");
+
+            using (new FileStream(primary, FileMode.Open, FileAccess.Read, FileShare.Read))
+                Assert.That(store.Write(slot, saved, backupTicks), Is.EqualTo(CheckpointStatus.IoFailure));
+            Assert.That(File.ReadAllText(primary), Is.EqualTo("incomplete"));
+            Assert.That(File.ReadAllBytes(primary + ".bak"), Is.EqualTo(goodBackup));
+            Assert.That(Directory.GetFiles(directory, "*.tmp"), Is.Empty);
+
+            elapsed.Restart();
+            saved.slotName = "Repaired snapshot";
+            Assert.That(store.Write(slot, saved, backupTicks), Is.EqualTo(CheckpointStatus.Ok));
+            long repairMs = elapsed.ElapsedMilliseconds;
+            elapsed.Restart();
+            var reopened = new MatchCheckpointStore(directory);
+            Assert.That(reopened.Read(slot, out var current), Is.EqualTo(CheckpointStatus.Ok));
+            long readMs = elapsed.ElapsedMilliseconds;
+            Assert.That(current.slotName, Is.EqualTo("Repaired snapshot"));
+            Assert.That(current.runId, Is.EqualTo(slot));
+            Assert.That(current.squad.teamName, Is.EqualTo(saved.squad.teamName));
+            Assert.That(current.elapsed, Is.EqualTo(saved.elapsed));
+            Assert.That(current.entities.flares.Select(row => row.id), Is.EqualTo(metadata.Select(row => row.id)));
+            Assert.That(File.ReadAllBytes(primary + ".bak"), Is.EqualTo(goodBackup));
+            Assert.That(reopened.Read(slot, out var previous, previous: true), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(previous.entities.flares.Length, Is.EqualTo(count));
+            Assert.That(previous.slotName, Is.EqualTo("Large metadata baseline"));
+            Debug.Log($"TFCORE16D detached metadata count={count}, primaryBytes={new FileInfo(primary).Length}, " +
+                $"backupBytes={goodBackup.Length}, firstWriteMs={firstWriteMs}, repairMs={repairMs}, readMs={readMs}");
+        }
+
+        [UnityTest]
         public IEnumerator PendingInstallationsAndRecoveryResumeIndependentlyFromPlayerMenu()
         {
             yield return ResumeInstallationFixture(8, false);

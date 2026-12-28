@@ -53,7 +53,7 @@ namespace TaskForce.Rts
         internal static MatchCheckpointStore DevelopmentSlots() =>
             new(Path.Combine(Application.persistentDataPath, "MatchSlots", "Development"));
 
-        internal CheckpointStatus Write(string id, MapMatchCheckpoint checkpoint)
+        internal CheckpointStatus Write(string id, MapMatchCheckpoint checkpoint, long? resumedBackupTicks = null)
         {
             if (!TryPath(id, out string target)) return CheckpointStatus.InvalidSlot;
             CheckpointStatus state = checkpoint?.Validate() ?? CheckpointStatus.Unavailable;
@@ -71,14 +71,19 @@ namespace TaskForce.Rts
                 Directory.CreateDirectory(directory);
                 using var slotLock = new FileStream(target + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
                 var previous = ReadFile(target, out _);
-                if (previous is not (CheckpointStatus.Ok or CheckpointStatus.Missing)) return previous;
+                bool repair = previous == CheckpointStatus.Corrupt && resumedBackupTicks.HasValue &&
+                    ReadFile(target + ".bak", out var backup) == CheckpointStatus.Ok &&
+                    backup.runId == checkpoint.runId && backup.kind == checkpoint.kind && backup.savedUtcTicks == resumedBackupTicks;
+                if (!repair && previous is not (CheckpointStatus.Ok or CheckpointStatus.Missing)) return previous;
                 using (var stream = new FileStream(pending, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {
                     byte[] bytes = EncodingUtf8.GetBytes(encoded);
                     stream.Write(bytes, 0, bytes.Length);
                     stream.Flush(flushToDisk: true);
                 }
-                if (previous == CheckpointStatus.Ok) File.Replace(pending, target, target + ".bak");
+                // A damaged primary must never replace the backup that the player resumed.
+                if (repair) File.Replace(pending, target, null);
+                else if (previous == CheckpointStatus.Ok) File.Replace(pending, target, target + ".bak");
                 else File.Move(pending, target);
                 return CheckpointStatus.Ok;
             }

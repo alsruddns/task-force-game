@@ -14,6 +14,7 @@ namespace TaskForce.Rts
         private readonly MatchCheckpointStore[] stores;
         private readonly bool regular;
         private int minutes;
+        private (MatchSaveType Type, string Run, long SavedUtcTicks)? resumedBackup;
         private const string IntervalKey = "taskforce.survival.recovery-minutes";
 
         internal PlayerMatchSaves(string root, bool regular = false)
@@ -60,9 +61,21 @@ namespace TaskForce.Rts
             saved.kind = MapMatchCheckpoint.PlayerKind;
             saved.slotName = name;
             string slot = type == MatchSaveType.Manual ? Guid.NewGuid().ToString("N") : saved.runId;
-            var written = Store(type).Write(slot, saved);
-            if (written == CheckpointStatus.Ok) Saved?.Invoke(encounter, type);
+            long? backupTicks = resumedBackup is { } backup && backup.Type == type && backup.Run == slot
+                ? backup.SavedUtcTicks : null;
+            var written = Store(type).Write(slot, saved, backupTicks);
+            if (written == CheckpointStatus.Ok)
+            {
+                if (backupTicks.HasValue) resumedBackup = null;
+                Saved?.Invoke(encounter, type);
+            }
             return written;
+        }
+
+        internal void MarkBackupResumed(MatchSaveType type, string slot, MapMatchCheckpoint saved)
+        {
+            if (type != MatchSaveType.Manual && saved.CanResume && slot == saved.runId)
+                resumedBackup = (type, slot, saved.savedUtcTicks);
         }
 
         internal CheckpointStatus Read(MatchSaveType type, string id, bool backup, TraitProfile profile,

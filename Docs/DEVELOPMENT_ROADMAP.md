@@ -1017,3 +1017,16 @@ Map01의 기존 방향 조명 `Sun`을 환경 조명 밝기에 연결했다. 설
 
 - Edit Mode `OffscreenCrowdValidationTests|PerformanceTraceTests` 8/8. Windows 숨김·BelowNormal Editor 배치 실제 진단 FHD/QHD/Null 3회 모두 종료 코드 0. 별도 플레이어 빌드 없이 Editor 전용 진입점을 검증했다.
 - [PERFORMANCE.md](PERFORMANCE.md)의 전체 표, 장비와 계측 한계, 재현 인수 및 원본 경로 참조.
+
+
+## TF-CORE-16D 백업 재개 후 자동 저장 복구
+
+손상된 자동 저장 원본을 두고 **이전 저장으로 이어하기**를 선택하면 경기는 재개됐지만, 다음 자동 저장이 같은 손상 파일 때문에 `Corrupt`로 거절됐다. Windows Play Mode의 Map01 저장 메뉴에서 변경 전 실패를 재현했다.
+
+백업에서 경기 복원이 성공해야 해당 자동 저장 유형과 슬롯에 대한 복구가 허용된다. 이후 저장할 때 정상 백업의 런 ID·저장 종류·저장 시각을 슬롯 잠금 안에서 다시 확인한다. 조건에 맞으면 새 임시 파일을 디스크에 플러시한 뒤 손상 원본을 원자적으로 교체한다. 정상 `.bak`는 유지하며 복구 권한은 저장 성공 후 소진한다. 공유 잠금 등으로 교체가 실패하면 원본과 정상 백업을 보존한다. 수동 슬롯, 저장 포맷과 정산 규칙은 기존 흐름을 사용한다.
+
+- Play Mode 3/3. `ResumingRecoveryBackupAllowsFreshRecoveryAndKeepsLastGoodBytes`, `LargeDetachedMetadataCheckpointKeepsHealthyBackupThroughFailedAndSuccessfulRepair`, `CorruptRecoveryOffersBackupAndDeletingConfirmedSlotKeepsOtherSlots`. 실제 메뉴로 같은 런을 재개하고 새 원본·이전 백업을 각각 확인했다.
+- 일반 시야 영역 메타데이터 10,693건을 실제 월드 개체 생성 없이 저장했다. 새 원본은 1,817,745바이트, 이전 정상 백업은 1,817,751바이트였다. 파일 공유 잠금으로 교체를 실패시킨 뒤 양쪽 파일의 보존과 임시 파일 정리를 확인했고, 잠금 해제 후 재시도 및 전체 ID 로드가 성공했다.
+- Windows 11, Unity 6000.3.31f1 배치, `-batchmode -nographics -noaudio`, 숨김·BelowNormal, 테스트별 임시 슬롯. 단일 표본의 최초 쓰기 85ms, 복구 쓰기 175ms, 새 원본 읽기 92ms. 별도 ART31 작업과의 CPU·디스크 경합은 계측하지 않아 성능 비교 기준으로 사용하지 않는다. 실제 전원 차단, 50분 경기 재실행과 수동 화면 검수는 미실시.
+- Edit Mode 8/8. `MatchCheckpointStoreTests|PartialAndFailedRewardsCarryFractionsThroughReloadAndPurchases`. 타 런·다른 백업 시각·호환 불가 원본 거부 및 프로필 재로드 후 동일 런 중복 정산 방지를 확인했다.
+- Edit/Play 로그 `Game/Logs/TFCORE16D-{EditMode,PlayMode}.{log,xml}`. 변경 전 실패는 `Game/Logs/TFCORE16D-PlayMode-Before.xml`.
