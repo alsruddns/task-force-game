@@ -246,3 +246,11 @@ GC 할당 표본당 바이트가 후반에 늘었다. 이는 누적 할당량을
 Unity Profiler 마커 `TaskForce.QA.HudRefresh`는 HUD 갱신 코드, `TaskForce.QA.TraceCsv`는 CSV 이벤트 쓰기 및 샘플 쓰기·flush, `TaskForce.QA.MatchSave`는 저장 호출 전체를 나타낸다. 저장 성공 콜백 내부의 CSV 기록 등 범위가 겹칠 수 있어 합산하면 안 된다. 마커 시간은 별도 Profiler 캡처 대상이며 요약에서는 측정하지 않는다. 실제 대량 경기의 구간별 CPU, 마커 비용, GPU와 FPS는 후속 측정 사항이다.
 
 숨김 BelowNormal Windows Edit Mode 12/12와 Map01 Play Mode 1/1을 통과했다. `Game/Logs/TFCORE28C-{Edit,Play}.{xml,log}` 참조. PowerShell 7과 Windows PowerShell 5.1 요약 입력 각 10/10. 이전 27C 후보를 보존했고 새 패키지나 장시간 검증은 실행하지 않았다.
+
+### TF-CORE-28D 6개 구간 기록이 포함된 수동 검수 후보
+
+`Game/Builds/TFCORE28D` Windows x64. **01-일반 실행.cmd**는 성능 기록 OFF, **02-성능 기록 실행.cmd**는 로컬 기록, **03-기록 검토.cmd**는 최신 기록의 한글 요약이다. 별도 제품 이름 **Task Force Game QA 28D**를 사용한다. 27C 실행 파일·제품 정보 해시는 그대로였고 기존 일반·27C 저장 경로는 검사 전후 동일했다.
+
+숨김 BelowNormal 기본 실행에서 캡처 폴더가 생성되지 않았다. 1인·NPC 0개 조건의 짧은 기록 스모크는 선택, 일시정지, 격리 저장 읽기·재개를 통과했다. 실제 v2 JSON/CSV의 CPU 유효 표본 25,914개는 모두 0–500 구간에 기록됐고, 나머지 다섯 구간과 FPS·GPU는 요약 도구에서 N/A였다. PowerShell 7과 Windows PowerShell 5.1 요약 입력 10/10씩 통과. 로그는 `Game/Logs/TFCORE28D-{Build,DefaultOff,OptIn-1,Viewer-PS51}.log`에 있다.
+
+기본 실행과 기록 스모크는 공통 시간 계측으로 동일 화면을 비교하는 경로가 아니어서 기록 오버헤드는 미측정이다. 사용자 실제 화면 FPS, 대량 NPC 부하, 50분 탈출 결과도 이 후보에서 아직 확인되지 않았다.
