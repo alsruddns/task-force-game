@@ -1,0 +1,15 @@
+{
+    "renderersBefore": 44,
+    "renderersAfter": 44,
+    "trianglesBefore": 67775,
+    "trianglesAfter": 70747,
+    "submeshesBefore": 192,
+    "submeshesAfter": 195,
+    "materialsBefore": 48,
+    "materialsAfter": 51,
+    "roofTriangles": 62,
+    "wallTriangles": 3280,
+    "windows": 71,
+    "addedTriangles": 2972,
+    "actors": 8
+}

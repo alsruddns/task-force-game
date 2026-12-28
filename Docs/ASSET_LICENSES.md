@@ -228,3 +228,7 @@ Reuses existing ART30/36/35/32/43/44/45 original previews and accepted provenanc
 ### TF-ART-51 — Original Ethan draped cloth
 
 Derived from approved original ART26 garment meshes and existing body/rig (MPFB2 core CC0, prior ordinary CMU motion licensing); new original sculpt, actual high-to-low normal/albedo/roughness/AO bake and original woven decorative textile. No external assets/texture/model/motion, no additional license or functional equipment design.
+
+### TF-ART-52 — Original clinic materials and detail
+
+Original deterministic masonry/roof albedo/normal maps, opaque glass/interior-hint atlas and original thin decorative meshes. Existing authored clinic and verified earlier CC0 environment textures/props retained, no new third-party assets, models, audio, asset licenses or functionality.

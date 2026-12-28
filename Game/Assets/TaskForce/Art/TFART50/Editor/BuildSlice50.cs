@@ -85,6 +85,28 @@ namespace TaskForce.Art.SlicePreview
                 Debug.Log("TFART51_CAPTURE_PASS "+SystemInfo.graphicsDeviceName);
             }finally{QualitySettings.renderPipeline=prior;}
         }
+        public static void CaptureClinic52()
+        {
+            ShaderUtil.allowAsyncCompilation=false;if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)throw new Exception("No GPU");var prior=QualitySettings.renderPipeline;
+            const string output="../Docs/Art/TFART52";
+            try{
+                for(int j=0;j<2;j++){
+                    string label=j==0?"Before":"After";EditorSceneManager.OpenScene(j==0?"Assets/TaskForce/Art/TFART51/TFART51_Preview.unity":"Assets/TaskForce/Art/TFART52/TFART52_Preview.unity");
+                    var study=UnityEngine.Object.FindFirstObjectByType<Art50Slice>();var c=study.View;var look=UnityEngine.Object.FindFirstObjectByType<Art36LookPreview>();
+                    study.SetManual(true);study.Initialize();foreach(var a in study.Actors)a.GetComponent<DistanceMeshPreview>().Apply(false);
+                    for(int f=0;f<=126;f++)study.Advance(f*.05f,.05f);
+                    var proxies=CaptureProxies(study.Actors);Bake(proxies);var rt=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);rt.Create();c.targetTexture=rt;var im=new Texture2D(1920,1080,TextureFormat.RGB24,false);
+                    for(int i=0;i<2;i++){
+                        bool night=i==1;string mode=night?"Night":"Day";look.Apply(true,night,false);
+                        PlaceCamera(c,false);study.BuildHud(1920,1080,night);Canvas.ForceUpdateCanvases();Render(c,rt,im,output+"/RTS_"+mode+"_"+label+".png",true);
+                        var center=new Vector3(22.0f,3.8f,15.1f);c.transform.position=center+new Vector3(-18,27,-31);c.transform.LookAt(center);c.orthographicSize=8.8f;
+                        study.BuildHud(1920,1080,night);study.ShowRoster(false);Canvas.ForceUpdateCanvases();Render(c,rt,im,output+"/Clinic_"+mode+"_"+label+".png",true);
+                    }
+                    c.targetTexture=null;rt.Release();UnityEngine.Object.DestroyImmediate(rt);UnityEngine.Object.DestroyImmediate(im);Dispose(proxies);look.Restore();
+                }
+                Debug.Log("TFART52_CAPTURE_PASS "+SystemInfo.graphicsDeviceName);
+            }finally{QualitySettings.renderPipeline=prior;}
+        }
         public static void Stills()=>Capture(false);
         public static void Movie()=>Capture(true);
         static void Capture(bool movie)

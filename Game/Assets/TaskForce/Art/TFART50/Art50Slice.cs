@@ -67,7 +67,7 @@ namespace TaskForce.Art.SlicePreview
         void ImageAt(RectTransform p,string id,bool portrait,float x,float y,float size,Color tint)
         {var r=Box((portrait?"Portrait ":"Icon ")+id,p,x,y,size,size);var i=r.gameObject.AddComponent<RawImage>();i.texture=portrait?portraits:icons;i.uvRect=portrait?Art44PortraitPreview.Uv(id).Value:Art43HudPreview.Uv(id).Value;i.color=tint;i.raycastTarget=false;}
         public void ShowRoster(bool visible){if(roster!=null)roster.gameObject.SetActive(visible);}
-        public void BuildHud(int w,int h)
+        public void BuildHud(int w,int h,bool night=false)
         {
             width=w;height=h;
             if(root!=null){root.gameObject.SetActive(false);if(Application.isPlaying)Destroy(root.gameObject);else DestroyImmediate(root.gameObject);}
@@ -82,7 +82,7 @@ namespace TaskForce.Art.SlicePreview
             TextLabel(root,"VISUAL STUDY  •  NOT GAMEPLAY",margin+12*s,margin+29*s,268*s,19*s,Mathf.RoundToInt(12*s),Mint);
             float right=w-margin-195*s;
             var status=Panel(root,right,margin,195*s,57*s,PanelColor);
-            ImageAt(status,"sun",false,9*s,8*s,22*s,Gold);TextLabel(status,"DAYLIGHT",36*s,7*s,100*s,24*s,Mathf.RoundToInt(13*s),Fg);
+            if(!night)ImageAt(status,"sun",false,9*s,8*s,22*s,Gold);TextLabel(status,night?"NIGHT":"DAYLIGHT",36*s,7*s,100*s,24*s,Mathf.RoundToInt(13*s),Fg);
             ImageAt(status,"clock",false,9*s,31*s,18*s,Muted);TextLabel(status,"00:12  /  SAMPLE",35*s,30*s,155*s,18*s,Mathf.RoundToInt(11*s),Muted);
             roster=Box("Personnel illustrative strip",root,0,0,w,h);
             float cw=103*s,gap=6*s,strip=(cw+gap)*8-gap,left=(w-strip)/2,top=h-margin-57*s;
