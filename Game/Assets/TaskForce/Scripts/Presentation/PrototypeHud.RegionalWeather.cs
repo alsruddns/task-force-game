@@ -5,7 +5,8 @@ namespace TaskForce.Rts
 {
     public sealed partial class PrototypeHud
     {
-        private RectTransform disasterMap, mapDistrict, mapSquad;
+        private RectTransform disasterMap, mapDistrict, mapSquad, mapEvacuation;
+        private Text mapEvacuationLabel;
         private readonly RectTransform[] mapHazards = new RectTransform[4];
         private Text regionalAlert;
         private (bool Korean, WeatherKind Kind, int Level, string Region, int Remaining)? shownRegionalWarning;
@@ -36,6 +37,10 @@ namespace TaskForce.Rts
             mapSquad = CreateBarPart("Squad position", disasterMap, Color.cyan);
             for (int i = 0; i < mapHazards.Length; i++)
                 mapHazards[i] = CreateBarPart("Tornado " + (i + 1), disasterMap, new Color(1f, .65f, .26f));
+            mapEvacuation = CreateBarPart("Rescue ship marker", disasterMap, new Color(.27f, .83f, .69f));
+            mapEvacuationLabel = CreateLabel("Rescue ship map label", disasterMap, 190, 120, 142);
+            mapEvacuationLabel.fontSize = 11;
+            mapEvacuationLabel.raycastTarget = false;
             regionalAlert = CreateLabel("Regional Weather Alert", disasterMap, 0, 184, 310);
             regionalAlert.fontSize = 12;
             regionalAlert.gameObject.SetActive(false);
@@ -76,14 +81,13 @@ namespace TaskForce.Rts
             bool preparing = warning.RegionId != null;
             var shown = preparing ? warning : weather.Active;
             bool found = runtime.TryBounds(shown.RegionId, out var bounds);
-            bool visible = command.Display.Shows(HudDisplay.MapWeather) && WeatherCycle.IsRegional(shown.Kind) && found;
-            if (sideObjectivePanel == null) disasterMap.gameObject.SetActive(visible);
-            if (!visible)
+            if (!WeatherCycle.IsRegional(shown.Kind) || !found)
             {
                 HideRegionalMinimap();
                 return;
             }
-            mapDistrict.gameObject.SetActive(true);
+            bool showWeatherMap = command.Display.Shows(HudDisplay.MapWeather);
+            mapDistrict.gameObject.SetActive(showWeatherMap);
             Rect map = runtime.MapBounds;
             SetMapRect(mapDistrict, MapCoordinates(map, bounds.min), MapCoordinates(map, bounds.max));
             var stamp = (UiText.IsKorean, warning.Kind, warning.Level, warning.RegionId, (int)System.Math.Ceiling(warning.Remaining));
@@ -95,16 +99,9 @@ namespace TaskForce.Rts
                     UiText.Get("Weather" + warning.Kind), WeatherRegionName(warning.RegionId, UiText.IsKorean), stamp.Item5);
             }
 
-            var member = command.ActiveSkillUnit;
-            mapSquad.gameObject.SetActive(member != null && command.Display.Shows(HudDisplay.MapSquad));
-            if (member != null)
-            {
-                var position = member.transform.position;
-                SetMapMarker(mapSquad, MapCoordinates(map, new Vector2(position.x, position.z)), 5);
-            }
             for (int i = 0; i < mapHazards.Length; i++)
             {
-                bool track = !preparing && i < runtime.ActiveCount;
+                bool track = showWeatherMap && !preparing && i < runtime.ActiveCount;
                 mapHazards[i].gameObject.SetActive(track);
                 if (track) SetMapMarker(mapHazards[i], MapCoordinates(map, runtime.Positions[i]), 5);
             }
@@ -112,11 +109,34 @@ namespace TaskForce.Rts
 
         private void HideRegionalMinimap()
         {
-            if (sideObjectivePanel == null) disasterMap.gameObject.SetActive(false);
             mapDistrict.gameObject.SetActive(false);
-            mapSquad.gameObject.SetActive(false);
             regionalAlert.gameObject.SetActive(false);
             foreach (var hazard in mapHazards) hazard.gameObject.SetActive(false);
+        }
+
+        private void RefreshMinimap()
+        {
+            if (disasterMap == null) return;
+            var encounter = command.ActiveEncounter;
+            var map = encounter?.RegionalWeather;
+            bool showSite = false;
+            if (map != null && command.Display.Shows(HudDisplay.MapObjectives) &&
+                encounter.Evacuation?.VisibleSite is Vector3 site)
+            {
+                showSite = true;
+                SetMapMarker(mapEvacuation, MapCoordinates(map.MapBounds, MapRoute.Flat(site)), 9);
+                mapEvacuationLabel.text = UiText.Get("EvacuationMarker");
+            }
+            mapEvacuation.gameObject.SetActive(showSite);
+            mapEvacuationLabel.gameObject.SetActive(showSite);
+            bool visible = showSite || mapDistrict.gameObject.activeSelf || regionalAlert.gameObject.activeSelf ||
+                sideObjectivePanel?.gameObject.activeSelf == true;
+            disasterMap.gameObject.SetActive(visible);
+            var member = command.ActiveSkillUnit;
+            bool showSquad = visible && map != null && member != null && command.Display.Shows(HudDisplay.MapSquad);
+            mapSquad.gameObject.SetActive(showSquad);
+            if (showSquad)
+                SetMapMarker(mapSquad, MapCoordinates(map.MapBounds, MapRoute.Flat(member.transform.position)), 5);
         }
 
         private static string WeatherRegionName(string id, bool korean)

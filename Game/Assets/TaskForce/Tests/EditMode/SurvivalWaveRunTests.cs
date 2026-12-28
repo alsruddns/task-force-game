@@ -74,6 +74,27 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void ThirtySecondNoticeFollowsOnlyTheCurrentUnstartedWaveAcrossRestore()
+        {
+            var run = new SurvivalWaveRun(Settings, 52, Points(), MonsterCatalog.Live);
+            run.Advance(269.5, _ => false);
+            Assert.That(run.Notice, Is.Null);
+            run.Advance(.5, _ => false);
+            Assert.That(run.Notice, Is.EqualTo((1, 30, false)));
+            var restored = new SurvivalWaveRun(Settings, 52, Points(), MonsterCatalog.Live);
+            Assert.That(restored.TryRestore(run.Snapshot), Is.True);
+            Assert.That(restored.Notice, Is.EqualTo(run.Notice));
+            restored.Advance(30, _ => false);
+            Assert.That(restored.Notice, Is.Null);
+            Assert.That(restored.Spawning, Is.True);
+            var jump = new SurvivalWaveRun(Settings, 52, Points(), MonsterCatalog.Live);
+            jump.Advance(2970, _ => false);
+            Assert.That(jump.Notice, Is.EqualTo((10, 30, true)));
+            jump.Stop();
+            Assert.That(jump.Notice, Is.Null);
+        }
+
+        [Test]
         public void PauseFailureRetryBudgetAndRestorePreserveTheNextRequestAndCounts()
         {
             var settings = Settings;

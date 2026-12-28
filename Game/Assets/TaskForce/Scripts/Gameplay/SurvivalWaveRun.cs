@@ -152,10 +152,17 @@ namespace TaskForce.Rts
 
         internal SurvivalWaveState Snapshot => state;
         internal bool Complete => state.nextRow == rows.Length;
+        internal bool Spawning => state.nextRow < Wave;
         internal bool Stopped => state.stopped;
         internal int Wave => Math.Min(rows.Length, (int)(state.elapsed / interval));
         internal int WaveCount => rows.Length;
         internal double? SecondsUntilNext => Wave == rows.Length ? null : (Wave + 1d) * interval - state.elapsed;
+        // A stable projection of the saved wave clock. No notification is replayed on restore.
+        internal (int Wave, int Seconds, bool Final)? Notice =>
+            !Stopped && SecondsUntilNext is double remaining && remaining > 0 && remaining <= 30
+                ? (Wave + 1, (int)Math.Ceiling(remaining), Wave + 1 == WaveCount)
+                : null;
+
         internal WaveGradeCounts Planned => prefixes[Wave];
         internal WaveGradeCounts Generated => state.generated;
         internal WaveGradeCounts Defeated => state.defeated;

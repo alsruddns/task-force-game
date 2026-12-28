@@ -12,7 +12,7 @@ namespace TaskForce.Rts
         private (bool Korean, int Planned, int Created, int Defeated, int Skipped)? shownRoaming;
         private float RoamingHudExtension => roamingCounts != null && roamingCounts.gameObject.activeSelf ? 43 : 0;
         private readonly StringBuilder waveLines = new();
-        private (bool Korean, int Wave, int Next, bool Stopped, int Planned, int Created, int Defeated)? shownSurvivalWaves;
+        private (bool Korean, int Wave, int Next, bool Stopped, bool Spawning, int Planned, int Created, int Defeated)? shownSurvivalWaves;
 
         private void CreateSurvivalWavePanel()
         {
@@ -64,11 +64,12 @@ namespace TaskForce.Rts
             }
 
             int seconds = (int)Math.Ceiling(run.SecondsUntilNext ?? -1);
-            var stamp = (UiText.IsKorean, run.Wave, seconds, run.Stopped, run.Planned.Total, run.Generated.Total, run.Defeated.Total);
+            var stamp = (UiText.IsKorean, run.Wave, seconds, run.Stopped, run.Spawning, run.Planned.Total, run.Generated.Total, run.Defeated.Total);
             if (shownSurvivalWaves == stamp) return;
             shownSurvivalWaves = stamp;
             survivalWaveTimer.text = run.Stopped ? UiText.Get("SurvivalWavesStopped") :
-                seconds >= 0 ? UiText.Get("SurvivalWavesNext", run.Wave + 1, seconds / 60, seconds % 60) :
+                seconds >= 0 ? UiText.Get(run.Spawning ? "SurvivalWavesSpawning" : "SurvivalWavesNext",
+                    run.Wave + 1, seconds / 60, seconds % 60, run.Wave) :
                 UiText.Get(run.Complete ? "SurvivalWavesComplete" : "SurvivalWavesFinalSpawning");
 
             waveLines.Clear();

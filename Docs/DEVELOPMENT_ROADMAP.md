@@ -797,3 +797,13 @@ GDD v0.86 §1.2·§1.3, AGENTS.md v29. 출격 전 **표시 설정**, 전장 **�
 - Play Mode `Map01DisplayOptionsTests|Map01DifficultyTests|Map01AutoGrowthTests|Map01PlayerSaveTests.PauseSavesAndReturnsToFormationThenRestoresTheSameRun` 5/5. 실제 편성 메뉴, 8인 출격·카드, 모달 입력 차단·재개, 난이도·성장·저장과 이어하기 확인.
 - Windows x64 `Game/Builds/TFCORE11B/TaskForce.exe`. `-batchmode -nographics -tfCore11B -tfFarmSeed 3112`로 8인, `-tfDisplaySolo` 추가로 1인. 실제 UI 버튼 경로와 960×720·FHD·QHD 가상 뷰포트의 설정 패널 경계, 게임 내 출력 크기 선택, 기존 화면 크기 유지와 모달 차단을 확인. 두 실행 종료 코드 0. 로그 `Game/Logs/TFCORE11B-Windows-{Solo,Eight}.log`.
 - 모든 실행은 숨김·비그래픽 모드를 사용했다. 실제 화면 모드 전환, 글립·텍스트 잘림과 렌더링, 카메라·마우스 실입력 및 FHD 60FPS 실측은 미검증이다. 피해 숫자, 진동·번쩍임 강도, 별도 이탈 강조 및 그래픽·오디오 품질 옵션은 후속 표시 작업 범위다.
+## TF-CORE-11C Map01 웨이브 통신 및 미니맵
+
+GDD v0.86 §8.1·§8.5·§10.1·§10.4, AGENTS.md v29. 정규·최종 웨이브 시작 30초 전부터 한·영 통신 문구가 남은 초를 표시한다. 웨이브 시작 시 통신 안내를 내리고 기존 웨이브 패널에 진행 상태를 표시한다. 경기 시간과 웨이브 상태로 안내를 계산하므로 저장·이어하기에서 안내 시간이 남아 있으면 그 시점부터 표시하고, 지난 안내는 표시하지 않는다. 경기 저장 형식과 웨이브 수량표는 기존과 같다.
+
+구조선 위치는 기존 45분 공개부터 임무용 미니맵에 표시된다. 50분 도착과 55분 마감은 기존 탈출 HUD를 사용한다. 구출·자료 회수 표식은 기존 시야 규칙을 따른다. 표시 설정에 웨이브 통신을 추가했고, 기존 미니맵 임무 토글은 구조선 표식에도 적용한다. 표시 설정 v1에서 웨이브 통신을 기본 ON으로 추가한다. 선택적 통신이 겹치면 지역 재난의 사전 경보가 우선이며, 나머지에는 첫 기상 안내, 웨이브 예고, 일반 기상 예고 순으로 공간을 사용한다. 재난 경계 필터가 꺼져 있어도 10초 경고 문구는 남는다. 웨이브 타이머·탈출 단계는 표식과 통신 토글에 관계없이 확인할 수 있다.
+
+- Edit Mode `SurvivalWaveRunTests|WeatherRadioTests|MapEvacuationTests|GameDisplayOptionTests` 20/20.
+- Play Mode 6/6. `Map01WeatherRadioTests|Map01EvacuationTests|Map01DisplayOptionsTests|Map01PlayerSaveTests.SideObjectivesUseWorldContactAndPersistThroughContinue` 5개 통과. `Map01PlayerSaveTests.ContinueProjectsTheSameWaveNoticeWithoutRevealingTheRescueSiteEarly`는 정규 타임라인으로 픽스처를 수정하여 별도로 실행했다. 실제 저장 메뉴에서 웨이브 예고 중 저장 후 이어하기, 구조선 후보 유지 및 공개 이후 표식, 필터를 검증했다.
+- Windows x64 `Game/Builds/TFCORE11C/TaskForce.exe`. `-batchmode -nographics -tfCore11C -tfFarmSeed 3112`로 8인, `-tfAlertSolo`를 추가해 1인. 경기 시간을 전진시켜 실제 편성/표시 메뉴, 웨이브 통신→진행 상태, 지역 재난 우선, 구조선 표식 및 필터를 확인. 두 실행 종료 코드 0. 로그 `Game/Logs/TFCORE11C-Windows-{Solo,Eight}.log`.
+- 모든 실행은 숨김·비그래픽 모드였다. 실제 화면 가독성·한글 글립·수동 입력·FPS·50분 연속 플레이는 미검증이다. 새 경고음 및 미확정 알림 시간은 적용하지 않았다.

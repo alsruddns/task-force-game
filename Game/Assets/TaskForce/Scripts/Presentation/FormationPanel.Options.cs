@@ -13,7 +13,7 @@ namespace TaskForce.Rts
             (HudDisplay.Placement, "DisplayPlacement"), (HudDisplay.CameraHelp, "DisplayCameraHelp"),
             (HudDisplay.Radio, "DisplayRadio"), (HudDisplay.MapObjectives, "DisplayMapObjectives"),
             (HudDisplay.MapWeather, "DisplayMapWeather"), (HudDisplay.MapSquad, "DisplayMapSquad"),
-            (HudDisplay.Contrast, "DisplayContrast")
+            (HudDisplay.Contrast, "DisplayContrast"), (HudDisplay.WaveRadio, "DisplayWaveRadio")
         };
 
         private DisplayCanvasScale formationScaling, menuScaling;

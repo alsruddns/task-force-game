@@ -37,6 +37,58 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ContinueProjectsTheSameWaveNoticeWithoutRevealingTheRescueSiteEarly()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            Assert.That(GameObject.Find("Rescue ship marker"), Is.Null);
+            Assert.That(GameObject.Find("Wave Radio Message"), Is.Null);
+
+            Map01Probe.PrepareAlertFixture(encounter);
+            yield return null;
+            string site = encounter.Evacuation.Snapshot.siteId;
+            Assert.That(GameObject.Find("Rescue ship marker"), Is.Null);
+            Assert.That(GameObject.Find("Wave Radio Message").GetComponent<Text>().text, Does.Contain("28"));
+            Click("Pause Match");
+            Click("Save and End Match Session");
+            GameObject.Find("Match Slot Name").GetComponent<InputField>().text = "Alert window";
+            Click("Confirm Match Save");
+            yield return null;
+            yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            yield return null;
+            Click("Match Save Browser");
+            Click("Open Manual Saves");
+            Click("Continue Slot 0");
+            yield return null;
+            yield return null;
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter.Evacuation.Snapshot.siteId, Is.EqualTo(site));
+            Assert.That(encounter.SurvivalWaves.Notice?.Wave, Is.EqualTo(1));
+            Assert.That(GameObject.Find("Wave Radio Message"), Is.Not.Null);
+            Assert.That(GameObject.Find("Rescue ship marker"), Is.Null);
+            encounter.Evacuation.Advance(2700 - encounter.Evacuation.Elapsed);
+            yield return null;
+            Assert.That(encounter.Evacuation.VisibleSiteId, Is.EqualTo(site));
+            Assert.That(GameObject.Find("Rescue ship marker"), Is.Not.Null);
+            command.Display.Toggle(HudDisplay.MapObjectives);
+            command.Display.Toggle(HudDisplay.WaveRadio);
+            yield return null;
+            Assert.That(GameObject.Find("Wave Radio Message"), Is.Null);
+            Assert.That(GameObject.Find("Rescue ship marker"), Is.Null);
+            Assert.That(GameObject.Find("Evacuation Timing"), Is.Not.Null);
+            Assert.That(GameObject.Find("Survival Wave Timer"), Is.Not.Null);
+        }
+
+        [UnityTest]
         public IEnumerator SideObjectivesUseWorldContactAndPersistThroughContinue()
         {
             var profile = new TraitProfile();

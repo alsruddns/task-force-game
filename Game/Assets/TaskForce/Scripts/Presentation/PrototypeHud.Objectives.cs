@@ -72,13 +72,6 @@ namespace TaskForce.Rts
                 objectiveButtons[index].interactable = !site.Completed;
             }
             sideObjectivePanel.gameObject.SetActive(any);
-            disasterMap.gameObject.SetActive(any || mapDistrict.gameObject.activeSelf);
-            if (!any) return;
-            if (command.ActiveSkillUnit is SquadUnit member)
-            {
-                mapSquad.gameObject.SetActive(command.Display.Shows(HudDisplay.MapSquad));
-                SetMapMarker(mapSquad, MapCoordinates(map.MapBounds, MapRoute.Flat(member.transform.position)), 5);
-            }
         }
     }
 }

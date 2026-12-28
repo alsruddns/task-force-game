@@ -32,6 +32,26 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void WaveRadioDefaultsOnForVersionOneAndItsTogglePersists()
+        {
+            string key = "taskforce.qa-display-" + Guid.NewGuid().ToString("N");
+            try
+            {
+                PlayerPrefs.SetString(key, "{\"version\":1,\"scale\":90,\"visible\":4,\"resolution\":2,\"window\":1}");
+                var options = GameDisplayOptions.Open(key, persist: true, migrateRoster: false);
+                Assert.That(options.Shows(HudDisplay.Roster), Is.False);
+                Assert.That(options.Shows(HudDisplay.Health), Is.True);
+                Assert.That(options.Shows(HudDisplay.WaveRadio), Is.True);
+                Assert.That(options.Scale, Is.EqualTo(90));
+                Assert.That(options.Resolution, Is.EqualTo(GameResolution.FHD));
+                options.Toggle(HudDisplay.WaveRadio);
+                var restored = GameDisplayOptions.Open(key, persist: true, migrateRoster: false);
+                Assert.That(restored.Shows(HudDisplay.WaveRadio), Is.False);
+            }
+            finally { PlayerPrefs.DeleteKey(key); PlayerPrefs.Save(); }
+        }
+
+        [Test]
         public void UnknownVersionDoesNotOverwriteExistingPreference()
         {
             string key = "taskforce.qa-display-" + Guid.NewGuid().ToString("N");

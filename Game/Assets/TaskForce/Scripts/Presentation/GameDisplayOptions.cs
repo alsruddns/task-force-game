@@ -9,7 +9,7 @@ namespace TaskForce.Rts
     {
         Roster = 1 << 0, Names = 1 << 1, Health = 1 << 2, Levels = 1 << 3, Identity = 1 << 4,
         Injuries = 1 << 5, Placement = 1 << 6, CameraHelp = 1 << 7, Radio = 1 << 8,
-        MapObjectives = 1 << 9, MapWeather = 1 << 10, MapSquad = 1 << 11, Contrast = 1 << 12
+        MapObjectives = 1 << 9, MapWeather = 1 << 10, MapSquad = 1 << 11, Contrast = 1 << 12, WaveRadio = 1 << 13
     }
 
     internal enum GameResolution { Current, HD, FHD, QHD }
@@ -19,8 +19,8 @@ namespace TaskForce.Rts
     {
         internal const string PreferenceKey = "taskforce.display-options";
         internal const string LegacyRosterKey = "taskforce.hud.roster-visible";
-        private const int Version = 1;
-        private const HudDisplay All = (HudDisplay)((1 << 13) - 1);
+        private const int Version = 2;
+        private const HudDisplay All = (HudDisplay)((1 << 14) - 1);
 
         [Serializable]
         private sealed class Settings
@@ -58,9 +58,12 @@ namespace TaskForce.Rts
             try
             {
                 var value = JsonUtility.FromJson<Settings>(json);
-                if (value?.version != Version || value.scale is < 80 or > 120 || (value.visible & ~All) != 0 ||
+                if (value == null || (value.version != 1 && value.version != Version) || value.scale is < 80 or > 120 || (value.visible & ~All) != 0 ||
                     !Enum.IsDefined(typeof(GameResolution), value.resolution) || !Enum.IsDefined(typeof(GameWindow), value.window))
                     return false;
+                // Earlier preferences did not contain a wave-radio bit; enable it on upgrade.
+                if (value.version == 1) value.visible |= HudDisplay.WaveRadio;
+                value.version = Version;
                 settings = value;
                 return true;
             }

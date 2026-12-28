@@ -629,6 +629,7 @@ namespace TaskForce.Rts
             RefreshWeatherRadio();
             RefreshRegionalWeather();
             RefreshSideObjectiveHud();
+            RefreshMinimap();
             RefreshInjuryTimers();
             RefreshArmorStatus();
             RefreshSkills();
