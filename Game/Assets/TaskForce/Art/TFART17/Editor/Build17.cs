@@ -232,6 +232,66 @@ namespace TaskForce.Art.CompareBodies
             Check(r.staticRenderers==44&&r.staticTriangles==67506&&r.actors==11,"creature preview scene structure changed");
             EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();File.WriteAllText(Report+"/unity_metrics.json",JsonUtility.ToJson(r,true));Debug.Log("TFART27_BUILD_PASS "+JsonUtility.ToJson(r));
         }
+        [MenuItem("Task Force/Art/Build TF-ART-28 original creature sculpt")]
+        public static void BuildCreature28()
+        {
+            Root="Assets/TaskForce/Art/TFART28";Report="../Docs/Art/TFART28";SceneName="TFART28_Preview";claire=false;stats.Clear();
+            var scene=EditorSceneManager.OpenScene("Assets/TaskForce/Art/TFART27/TFART27_Preview.unity",OpenSceneMode.Single);
+            EditorSceneManager.SaveScene(scene,Root+"/"+SceneName+".unity",true);
+            scene=EditorSceneManager.OpenScene(Root+"/"+SceneName+".unity",OpenSceneMode.Single);
+            foreach(var guid in AssetDatabase.FindAssets("t:Mesh",new[]{Root+"/Meshes"}))AssetDatabase.DeleteAsset(AssetDatabase.GUIDToAssetPath(guid));
+            var cam=UnityEngine.Object.FindFirstObjectByType<Camera>();var r=new CreatureReport();
+            Directory.CreateDirectory(Root+"/Materials");AssetDatabase.Refresh();
+            var palette=new Dictionary<string,Material>();
+            foreach(string name in new[]{"Hive28_Hide","Hive28_Shell"})
+            {
+                string color=Root+"/Textures/"+name+"_Albedo.png",normal=Root+"/Textures/"+name+"_Normal.png";
+                var importer=(TextureImporter)AssetImporter.GetAtPath(normal);importer.textureType=TextureImporterType.NormalMap;importer.mipmapEnabled=true;importer.SaveAndReimport();
+                var path=Root+"/Materials/"+name+".mat";var mat=AssetDatabase.LoadAssetAtPath<Material>(path);
+                if(mat==null){mat=new Material(Shader.Find("Universal Render Pipeline/Lit"));AssetDatabase.CreateAsset(mat,path);}
+                mat.SetColor("_BaseColor",name=="Hive28_Shell"?new Color(.53f,.44f,.32f,1):new Color(.59f,.64f,.59f,1));mat.SetTexture("_BaseMap",AssetDatabase.LoadAssetAtPath<Texture2D>(color));mat.SetTexture("_BumpMap",AssetDatabase.LoadAssetAtPath<Texture2D>(normal));mat.EnableKeyword("_NORMALMAP");mat.SetFloat("_BumpScale",.68f);mat.SetFloat("_Smoothness",1f);
+                var maskPath=Root+"/Textures/"+name+"_Mask.png";var maskImporter=(TextureImporter)AssetImporter.GetAtPath(maskPath);maskImporter.sRGBTexture=false;maskImporter.alphaSource=TextureImporterAlphaSource.FromInput;maskImporter.SaveAndReimport();mat.SetTexture("_MetallicGlossMap",AssetDatabase.LoadAssetAtPath<Texture2D>(maskPath));mat.EnableKeyword("_METALLICSPECGLOSSMAP");mat.SetFloat("_Metallic",0);palette[name]=mat;EditorUtility.SetDirty(mat);
+            }
+            palette["CreatureEye"]=AssetDatabase.LoadAssetAtPath<Material>("Assets/TaskForce/Art/TFART27/Materials/CreatureEye.mat");var specs=new[]{(name:"Hive_Mother_Sculpt",old:"Hive_Mother",height:3.94f,bones:23)};
+            var measures=new List<CreatureStat>();
+            foreach(var spec in specs)
+            {
+                var modelPath=Root+"/Models/"+spec.name+".fbx";var mi=(ModelImporter)AssetImporter.GetAtPath(modelPath);
+                mi.animationType=ModelImporterAnimationType.Generic;mi.importAnimation=true;mi.isReadable=true;mi.importCameras=false;mi.importLights=false;mi.animationCompression=ModelImporterAnimationCompression.Off;mi.SaveAndReimport();
+                var defs=mi.defaultClipAnimations;foreach(var d in defs){d.name=d.takeName.Contains("Walk")?"Walk":"Ambient";d.loopTime=true;d.loopPose=false;}mi.clipAnimations=defs;mi.SaveAndReimport();
+                var clip=AssetDatabase.LoadAllAssetsAtPath(modelPath).OfType<AnimationClip>().Single(c=>c.name=="Ambient");
+                var model=UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(modelPath));model.name=spec.name;
+                var parts=model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                foreach(var part in parts)part.sharedMaterials=part.sharedMaterials.Select(m=>palette[m.name]).ToArray();
+                var sm=new CreatureStat{name=spec.name,expectedHeight=spec.height,sourceParts=parts.Length};
+                var merged=MergeSkin(model,parts,"Base",ref sm.bindError);
+                foreach(float t in new[]{0f,.23f,.61f})
+                {
+                    clip.SampleAnimation(model,clip.length*t);var b=new Mesh();merged.BakeMesh(b);var vs=b.vertices;int off=0;
+                    foreach(var p in parts){var tmp=new Mesh();p.BakeMesh(tmp);var matrix=merged.transform.worldToLocalMatrix*p.transform.localToWorldMatrix;foreach(var v in tmp.vertices)sm.skinError=Mathf.Max(sm.skinError,(matrix.MultiplyPoint3x4(v)-vs[off++]).magnitude);UnityEngine.Object.DestroyImmediate(tmp);}
+                    UnityEngine.Object.DestroyImmediate(b);
+                }
+                foreach(var p in parts)UnityEngine.Object.DestroyImmediate(p.gameObject);
+                var animator=model.GetComponent<Animator>();if(animator==null)animator=model.AddComponent<Animator>();
+                string cp=Root+"/Models/"+spec.name+".controller";if(AssetDatabase.LoadAssetAtPath<AnimatorController>(cp)!=null)AssetDatabase.DeleteAsset(cp);
+                var controller=AnimatorController.CreateAnimatorControllerAtPath(cp);controller.AddParameter("Speed",AnimatorControllerParameterType.Float);var state=controller.layers[0].stateMachine.AddState("Ambient");state.motion=clip;var walk=controller.layers[0].stateMachine.AddState("Walk");walk.motion=AssetDatabase.LoadAllAssetsAtPath(modelPath).OfType<AnimationClip>().Single(c=>c.name=="Walk");controller.layers[0].stateMachine.defaultState=state;animator.runtimeAnimatorController=controller;animator.applyRootMotion=false;
+                var eq=model.AddComponent<ArtEquipmentPreview>();eq.Configure(AssetDatabase.LoadAssetAtPath<ArtVisualCatalog>("Assets/TaskForce/Art/TFART04/VisualCatalog.asset"),false);eq.ApplyEquipment(null,null);
+                model.AddComponent<VignetteActor>().Configure(eq,null,null,null,FaceAccessoryPreview.Style.Hood,true);
+                var near=merged.sharedMesh;var far=Reduce(near,spec.name);
+                var lod=model.AddComponent<DistanceMeshPreview>();
+                clip.SampleAnimation(model,0);
+                var old=GameObject.Find(spec.old);model.transform.SetPositionAndRotation(old.transform.position,old.transform.rotation);model.transform.localScale=old.transform.localScale;
+                sm.expectedHeight=spec.height*Mathf.Abs(model.transform.lossyScale.y);lod.Configure(new[]{new DistanceMeshPreview.Part{renderer=merged,nearMesh=near,farMesh=far}},cam,sm.expectedHeight);
+                var oldAnim=old.GetComponent<Animator>();var oldBones=old.GetComponent<DistanceMeshPreview>().Parts[0].renderer.bones.ToDictionary(x=>x.name);var newBones=merged.bones.ToDictionary(x=>x.name);float poseDelta=0;foreach(var clipName in new[]{"Ambient","Walk"}){var a=oldAnim.runtimeAnimatorController.animationClips.First(x=>x.name==clipName);var c=controller.animationClips.First(x=>x.name==clipName);foreach(var t in new[]{0f,.23f,.61f,.9f}){a.SampleAnimation(old,a.length*t);c.SampleAnimation(model,c.length*t);foreach(var n in oldBones.Keys){var x=old.transform.worldToLocalMatrix.MultiplyPoint3x4(oldBones[n].position);var y=model.transform.worldToLocalMatrix.MultiplyPoint3x4(newBones[n].position);poseDelta=Mathf.Max(poseDelta,(x-y).magnitude);}}}Check(poseDelta<.001f,"preserved prior creature bone poses "+poseDelta);Debug.Log("TFART28_POSE_DELTA "+poseDelta);clip.SampleAnimation(model,0);UnityEngine.Object.DestroyImmediate(old);
+                sm.bones=merged.bones.Length;sm.nearTriangles=near.triangles.Length/3;sm.farTriangles=far.triangles.Length/3;sm.skinRenderers=1;sm.materials=merged.sharedMaterials.Length;
+                Check(sm.skinError<.01f&&sm.bones==spec.bones&&sm.nearTriangles==17232&&sm.farTriangles<sm.nearTriangles*.90f,"creature mesh/rig "+spec.name);
+                measures.Add(sm);
+                var prefab=PrefabUtility.SaveAsPrefabAsset(model,Root+"/Models/"+spec.name+".prefab");
+            }
+            r.creatures=measures.ToArray();var rs=GameObject.Find("Map01_EnvironmentModules").GetComponentsInChildren<MeshRenderer>();r.staticRenderers=rs.Length;r.staticTriangles=rs.Sum(x=>x.GetComponent<MeshFilter>().sharedMesh.triangles.Length/3);r.actors=UnityEngine.Object.FindObjectsByType<VignetteActor>(FindObjectsSortMode.None).Length;
+            Check(r.staticRenderers==44&&r.staticTriangles==67506&&r.actors==11,"creature preview scene structure changed");
+            EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();File.WriteAllText(Report+"/unity_metrics.json",JsonUtility.ToJson(r,true));Debug.Log("TFART28_BUILD_PASS "+JsonUtility.ToJson(r));
+        }
         [MenuItem("Task Force/Art/Build TF-ART-21 original outfit")]
         public static void BuildOutfit21()
         {

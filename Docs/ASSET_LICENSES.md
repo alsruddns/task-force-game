@@ -141,3 +141,6 @@ Original local decorative cloth hood, rounded opaque eye inserts, cap textile pa
 
 ## TF-ART-27 — Original creature visual pilots
 Mutant_Hound and Hive_Mother: original procedural mesh sculpture, 17/23-bone skeletons, original in-place ambient/walking animation, 5 original 512px color and normal texture pairs. All authored within Task Force; shared original helpers from ArtPipeline/TF-ART-16. No imported animal, third-party creature models, protected external reference assets, or external textures used. Existing ART26/ART16 and earlier license entries unchanged. Preview reuses pre-existing licensed scene only; no additional dependencies or gameplay implementation.
+
+## TF-ART-28 — Original Hive Mother high-to-low surface
+Original Task Force high-poly sculpture built from prior original ART27 low mesh. Two 2048px independently unwrapped color/normal/roughness textures and URP masks physically baked using Blender Cycles; original procedural spatial color and roughness nodes. No new external artwork, skin images, creature meshes, or third-party licenses. Prior original eye material and previous environment provenance unchanged. Original editable source, high mesh, bakes, scripts and preview present; high sculpt excluded from Unity FBX. Non-graphic purely cosmetic fictional creature.

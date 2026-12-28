@@ -253,6 +253,39 @@ namespace TaskForce.Art.CompareBodies
         }
         [Serializable] class CreatureCaptureStat{public string name;public float height,width,ambientMaxVertexMotion;public int triangles,bones,renderers;}
         [Serializable] class CreatureCaptureReport{public string graphics;public CreatureCaptureStat[] actors;}
+        public static void CaptureCreature28()
+        {
+            const string folder="../Docs/Art/TFART28";
+            ShaderUtil.allowAsyncCompilation=false;if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)throw new Exception("No graphics device");
+            var previous=QualitySettings.renderPipeline;
+            try
+            {
+                for(int i=0;i<2;i++)
+                {
+                    string stage=i==0?"TFART27":"TFART28",suffix=i==0?"Before":"After";
+                    EditorSceneManager.OpenScene("Assets/TaskForce/Art/"+stage+"/"+stage+"_Preview.unity",OpenSceneMode.Single);
+                    var camera=UnityEngine.Object.FindFirstObjectByType<Camera>();var light=UnityEngine.Object.FindFirstObjectByType<ArtLightingPreset>();light.Apply(false,false);
+                    var actors=UnityEngine.Object.FindObjectsByType<VignetteActor>(FindObjectsSortMode.None);
+                    foreach(var actor in actors){var clip=actor.GetComponent<Animator>().runtimeAnimatorController.animationClips.First(c=>c.name=="Idle"||c.name=="Ambient");clip.SampleAnimation(actor.gameObject,0);actor.GetComponent<DistanceMeshPreview>().Apply(false);}
+                    var all=Proxies(actors.Select(a=>a.gameObject).ToArray());Bake(all);Render(camera,folder+"/RTS_"+suffix+".png",1920,1080);Destroy(all);
+                    var go=GameObject.Find(i==0?"Hive_Mother":"Hive_Mother_Sculpt");
+                    var pivot=GameObject.Find("Ethan26").transform.position+Vector3.back*3.2f-Vector3.right*3.5f;
+                    foreach(var a in actors)a.gameObject.SetActive(a.gameObject==go);
+                    GameObject.Find("Map01_EnvironmentModules").SetActive(false);
+                    var floor=GameObject.CreatePrimitive(PrimitiveType.Plane);floor.transform.position=pivot-Vector3.up*.01f;floor.transform.localScale=new Vector3(9,1,9);floor.GetComponent<MeshRenderer>().sharedMaterial=AssetDatabase.LoadAssetAtPath<Material>("Assets/TaskForce/Art/TFART12/Materials/Art12_Asphalt.mat");camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=new Color(.16f,.18f,.18f);
+                    var anim=go.GetComponent<Animator>();var idle=anim.runtimeAnimatorController.animationClips.First(c=>c.name=="Ambient");var walk=anim.runtimeAnimatorController.animationClips.First(c=>c.name=="Walk");
+                    go.transform.SetPositionAndRotation(pivot,Quaternion.Euler(0,90,0));idle.SampleAnimation(go,0);go.transform.SetPositionAndRotation(pivot,Quaternion.Euler(0,90,0));
+                    var own=Proxies(new[]{go});Bake(own);var c=pivot+Vector3.up*2.64f;
+                    CameraPose(camera,c,new Vector3(6,2.1f,-4.0f),4.56f);Render(camera,folder+"/Detail_"+suffix+".png",1080,1080);
+                    CameraPose(camera,c,new Vector3(1.4f,7,-6.4f),4.65f);Render(camera,folder+"/Dorsal_"+suffix+".png",1080,1080);
+                    walk.SampleAnimation(go,walk.length*.38f);go.transform.SetPositionAndRotation(pivot,Quaternion.Euler(0,90,0));Bake(own);
+                    CameraPose(camera,c,new Vector3(6,2.1f,-4.0f),4.56f);Render(camera,folder+"/Walk_"+suffix+".png",1080,1080);
+                    Destroy(own);light.RestorePipeline();
+                }
+                Debug.Log("TFART28_RENDER_PASS "+SystemInfo.graphicsDeviceName+" matched ART27/28 high, detail, dorsal and walk");
+            }
+            finally{QualitySettings.renderPipeline=previous;}
+        }
         public static void CaptureCreatures27()
         {
             const string folder="../Docs/Art/TFART27";

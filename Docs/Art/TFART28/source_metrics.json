@@ -1,0 +1,35 @@
+{
+  "mapsSize": 2048,
+  "surfaces": [
+    {
+      "role": "Hide",
+      "lowTriangles": 10500,
+      "highTriangles": 252000,
+      "maxDisplacementM": 0.05443093876428873,
+      "lowVertexDelta": 0.0,
+      "bakeSeconds": {
+        "Normal": 10.35,
+        "Albedo": 4.45,
+        "Roughness": 13.79
+      }
+    },
+    {
+      "role": "Shell",
+      "lowTriangles": 5148,
+      "highTriangles": 86112,
+      "maxDisplacementM": 0.06952024442755886,
+      "lowVertexDelta": 0.0,
+      "bakeSeconds": {
+        "Normal": 14.41,
+        "Albedo": 6.93,
+        "Roughness": 13.54
+      }
+    }
+  ],
+  "bones": 23,
+  "actions": [
+    "Ambient",
+    "Walk"
+  ],
+  "totalLowTriangles": 17232
+}

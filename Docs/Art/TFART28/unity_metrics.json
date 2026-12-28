@@ -1,0 +1,19 @@
+{
+    "creatures": [
+        {
+            "name": "Hive_Mother_Sculpt",
+            "bones": 23,
+            "sourceParts": 6,
+            "nearTriangles": 17232,
+            "farTriangles": 7578,
+            "skinRenderers": 1,
+            "materials": 3,
+            "expectedHeight": 3.940000057220459,
+            "bindError": 0.0,
+            "skinError": 0.000001922192041092785
+        }
+    ],
+    "staticRenderers": 44,
+    "staticTriangles": 67506,
+    "actors": 11
+}

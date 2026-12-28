@@ -1,0 +1,2 @@
+PlayMode filter TaskForce.Art: 31/31, Passed; exit 0.
+TFART28_RUNTIME_PASS original 23 bones, 17232 near tris, UV bake maps, far/near switching, animated deformation
