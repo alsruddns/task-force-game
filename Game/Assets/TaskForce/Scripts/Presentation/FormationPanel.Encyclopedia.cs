@@ -194,6 +194,7 @@ namespace TaskForce.Rts
                     ItemKind.Armor => "EncyclopediaItemArmor",
                     ItemKind.Part => "EncyclopediaItemPart",
                     ItemKind.Passive => "EncyclopediaItemPassive",
+                    ItemKind.Active when item.Reusable => "EncyclopediaReusableGear",
                     ItemKind.Magazine or ItemKind.MagazineBox => "EncyclopediaItemSupply",
                     _ => "EncyclopediaItemConsumable"
                 };
@@ -240,6 +241,15 @@ namespace TaskForce.Rts
                     };
                     if (effect != null) detail += "\n\n" + UiText.Get(effect, item.Magnitude, item.Duration);
                 }
+                string supportInfo = item.Effect switch
+                {
+                    ItemEffect.Medical => UiText.Get("EncyclopediaMedicalKit", item.Magnitude, item.Duration, item.Cooldown),
+                    ItemEffect.EnergyPack => UiText.Get("EncyclopediaEnergyPack", item.BonusCapacity, item.Magnitude),
+                    ItemEffect.Communications => UiText.Get("EncyclopediaCommsGear", item.Magnitude * 100),
+                    ItemEffect.Backpack => UiText.Get("EncyclopediaBackpackGear", item.Magnitude),
+                    _ => null
+                };
+                if (supportInfo != null) detail += "\n\n" + supportInfo;
                 if (item.HasRevisedStackLimit)
                     detail += "\n" + UiText.Get("EncyclopediaConsumableLimits", item.UseTime, item.StackLimit);
                 if (item.Effect == ItemEffect.Guard && item.Level == 0)

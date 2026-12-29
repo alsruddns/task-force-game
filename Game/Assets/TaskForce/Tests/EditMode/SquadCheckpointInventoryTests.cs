@@ -9,6 +9,45 @@ namespace TaskForce.Rts.Tests
     public sealed class SquadCheckpointInventoryTests
     {
         [Test]
+        public void SupportGearKeepsDistinctItemsAndRejectsInvalidReuseTimers()
+        {
+            var gear = EquipmentContent.Find("gear.medical");
+            Assert.That(gear.Level, Is.EqualTo(2));
+            Assert.That(gear.Reusable, Is.True);
+            var source = new UnitInventory("rifleman", new CombatArmor());
+            var recipient = new UnitInventory("rifleman", new CombatArmor());
+            var used = new ItemInstance(gear) { ReuseReadyAt = 180 };
+            var spare = new ItemInstance(gear);
+            Assert.That(source.TryStore(used), Is.True);
+            Assert.That(recipient.TryStore(spare), Is.True);
+            Assert.That(source.TransferTo(recipient, 0, 1), Is.True);
+            var saved = recipient.CaptureInventory(20);
+            var restored = UnitInventory.FromCheckpoint(saved, "rifleman", false, false, Find, new HashSet<Guid>(), 100);
+            Assert.That(restored, Is.Not.Null);
+            Assert.That(restored.At(0).InstanceId, Is.EqualTo(spare.InstanceId));
+            Assert.That(restored.At(0).ReuseReadyAt, Is.Zero);
+            Assert.That(restored.At(1).InstanceId, Is.EqualTo(used.InstanceId));
+            Assert.That(restored.At(1).ReuseReadyAt, Is.EqualTo(260));
+            saved.slots[1].items[0].reuseRemaining = 181;
+            Assert.That(UnitInventory.FromCheckpoint(saved, "rifleman", false, false, Find,
+                new HashSet<Guid>(), 100), Is.Null);
+        }
+
+        [Test]
+        public void SupportBackpacksRetainExistingNonstackingOverloadThreshold()
+        {
+            var backpack = EquipmentContent.Find("gear.backpack");
+            Assert.That(backpack.Level, Is.EqualTo(1));
+            var inventory = new UnitInventory("rifleman", new CombatArmor());
+            int baseline = inventory.ReserveLimit;
+            Assert.That(inventory.TryStore(new ItemInstance(backpack)), Is.True);
+            Assert.That(inventory.TryStore(new ItemInstance(backpack)), Is.True);
+            Assert.That(inventory.ReserveLimit, Is.EqualTo(baseline + 5));
+            Assert.That(inventory.Drop(0, 1), Is.Not.Null);
+            Assert.That(inventory.ReserveLimit, Is.EqualTo(baseline + 5));
+        }
+
+        [Test]
         public void SeparateSupplyAssetReusesTreatmentDefinitionAndRestoresById()
         {
             var asset = ScriptableObject.CreateInstance<RtsPrototypeSettings>();

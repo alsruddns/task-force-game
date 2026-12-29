@@ -85,21 +85,21 @@ namespace TaskForce.Rts
             ItemDefinition.Attachment("frame.light", "PartFrame", 2, new PartStats(PartClass.Frame, move: .1f))
         };
 
-        private static readonly ItemDefinition[] Passives =
+        private static readonly ItemDefinition[] CarriedGear =
         {
             ItemDefinition.Passive("gear.backpack", "ItemBackpack", 1, ItemEffect.Backpack, 5),
-            ItemDefinition.Passive("gear.medical", "ItemMedical", 1, ItemEffect.Medical, .25f),
-            ItemDefinition.Passive("gear.energy", "ItemEnergyPack", 2, ItemEffect.EnergyPack, .5f),
-            ItemDefinition.Passive("gear.communications", "ItemComms", 2, ItemEffect.Communications, .05f),
+            ItemDefinition.Active("gear.medical", "ItemMedical", ItemEffect.Medical, 3, 60, stack: 1, level: 2, cooldown: 180),
+            ItemDefinition.Passive("gear.energy", "ItemEnergyPack", 2, ItemEffect.EnergyPack, 1.5f, bonusCapacity: 100),
+            ItemDefinition.Passive("gear.communications", "ItemComms", 2, ItemEffect.Communications, .10f),
             ItemDefinition.Passive("gear.vitals", "ItemVitalModule", 3, ItemEffect.VitalModule, 50),
             ItemDefinition.Passive("gear.night-vision", "ItemNightVision", 0, ItemEffect.NightVision, NightVisionSight)
         };
 
-        internal static IEnumerable<ItemDefinition> Definitions => Supplies.Concat(Parts).Concat(Passives);
+        internal static IEnumerable<ItemDefinition> Definitions => Supplies.Concat(Parts).Concat(CarriedGear);
 
         internal static ItemDefinition Find(string id) =>
             Array.Find(Supplies, item => item.Id == id) ?? Array.Find(Parts, item => item.Id == id) ??
-            Array.Find(Passives, item => item.Id == id);
+            Array.Find(CarriedGear, item => item.Id == id);
 
         internal static IEnumerable<ItemDefinition> Candidates(string category) => category switch
         {
@@ -107,7 +107,7 @@ namespace TaskForce.Rts
             "grip" => Parts.Where(item => item.Part.Value.Class == PartClass.Grip),
             "magazine-part" => Parts.Where(item => item.Part.Value.Class == PartClass.Magazine),
             "stock-frame" => Parts.Where(item => item.Part.Value.Class == PartClass.Frame),
-            "passive-gear" => Passives.Where(item => item.Level > 0),
+            "passive-gear" => CarriedGear.Where(item => item.Level > 0),
             _ => Array.Empty<ItemDefinition>()
         };
 

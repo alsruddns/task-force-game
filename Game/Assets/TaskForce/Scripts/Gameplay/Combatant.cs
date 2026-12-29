@@ -14,6 +14,7 @@ namespace TaskForce.Rts
         public int MaximumEnergy => roleStats.HasValue
             ? VitalMaximum(roleStats.Value.Energy, GrowthAttribute.Energy,
                 externalEnergy + (int)Passive(ItemEffect.VitalModule) +
+                    (squadMember?.Inventory?.PassiveCapacity(ItemEffect.EnergyPack) ?? 0) +
                     ClassSkills.TrainingEnergyCapacity(ClassRole, ClassRank(GrowthSkill.Training)), 0) : 0;
         private UnitProgression progression;
         private int externalHealth, externalEnergy;
@@ -31,7 +32,7 @@ namespace TaskForce.Rts
             MatchCoreRules.RecoveryPerSecond + AttributeRank(attribute) * GrowthInvestment.RecoveryPerRank +
             (attribute == GrowthAttribute.Energy
                 ? Passive(ItemEffect.EnergyPack) + ClassSkills.RecoveryBonus(ClassRole, ClassRank(GrowthSkill.Training))
-                : Passive(ItemEffect.Medical) + ActiveLeaderAura.HealthRecovery + MedicRecoveryAt(Time.timeAsDouble).Rate +
+                : MedicalKitRecoveryAt(Time.timeAsDouble) + ActiveLeaderAura.HealthRecovery + MedicRecoveryAt(Time.timeAsDouble).Rate +
                     (encounter?.CampfireRecoveryAt(transform.position, Time.timeAsDouble) ?? 0));
 
         public double Shield => shield.Current;

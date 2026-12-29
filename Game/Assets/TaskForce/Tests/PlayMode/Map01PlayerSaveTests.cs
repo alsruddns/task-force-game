@@ -800,6 +800,138 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SupportEquipmentAppliesThroughHudAndContinuesWithIndependentTimers()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = "Support equipment checkpoint";
+            Click("Add Medic (2 max)");
+            Click("Add Rifleman (3 max)");
+            Click("Leader 2");
+            Click("Start combat");
+            yield return null;
+            yield return null;
+
+            var medic = command.SquadMembers[0];
+            var recipient = command.SquadMembers[1];
+            var actor = medic.GetComponent<Combatant>();
+            var other = recipient.GetComponent<Combatant>();
+            var inventory = medic.Inventory;
+            var kit = new ItemInstance(EquipmentContent.Find("gear.medical"));
+            var spare = new ItemInstance(kit.Definition);
+            var pack = new ItemInstance(EquipmentContent.Find("gear.energy"));
+            var radio = new ItemInstance(EquipmentContent.Find("gear.communications"));
+            medic.Progression.AwardExperience(450);
+            Assert.That(medic.Progression.InvestSkill(GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(actor.TrySpendEnergy(100), Is.True);
+            double mp = actor.Energy, maximum = actor.MaximumEnergy, mpRate = actor.RecoveryRate(GrowthAttribute.Energy);
+            Assert.That(inventory.TryStore(kit), Is.True);
+            Assert.That(inventory.TryStore(spare), Is.True);
+            Assert.That(inventory.TryStore(pack), Is.True);
+            Assert.That(inventory.TryStore(radio), Is.True);
+            Assert.That(actor.MaximumEnergy, Is.EqualTo(maximum + 100));
+            Assert.That(actor.Energy, Is.EqualTo(mp));
+            Assert.That(actor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(mpRate + 1.5));
+
+            var roaming = command.ActiveEncounter.Roaming;
+            for (int batch = 0; batch < 300 && roaming.Created + roaming.Skipped < roaming.Planned; batch++)
+                roaming.Advance(.00001, _ => RoamingBlock.Terrain);
+            Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var legacy), Is.EqualTo(CheckpointStatus.Ok));
+            legacy.squad.members[0].balanceRevision = 2;
+            legacy.squad.members[0].maximumEnergy -= 100;
+            Assert.That(command.ActiveEncounter.PreviewCheckpoint(legacy, out _), Is.EqualTo(CheckpointStatus.Ok));
+
+            actor.ReceiveDirectHealthDamage(150);
+            double healthRate = actor.RecoveryRate(GrowthAttribute.Health);
+            double otherHealthRate = other.RecoveryRate(GrowthAttribute.Health);
+            command.GetComponent<UnitSelection>().SelectSingle(medic, false);
+            yield return null;
+            var button = GameObject.Find("Inventory F1").GetComponentInChildren<Text>();
+            string itemName = UiText.Get(kit.Definition.LabelKey);
+            Assert.That(button.text, Does.Contain(UiText.Get("InventorySupportReady", itemName)));
+            Click("Inventory F1");
+            Assert.That(command.CancelSelectedTreatment(), Is.True);
+            Assert.That(inventory.At(0), Is.SameAs(kit));
+            Assert.That(kit.ReuseReadyAt, Is.Zero);
+            Click("Inventory F1");
+            Assert.That(inventory.IsUsing, Is.True);
+            yield return new WaitForSeconds(.6f);
+            Assert.That(inventory.At(0), Is.SameAs(kit));
+            Assert.That(actor.RecoveryRate(GrowthAttribute.Health), Is.EqualTo(healthRate + 3));
+            Assert.That(other.RecoveryRate(GrowthAttribute.Health), Is.EqualTo(otherHealthRate));
+            Assert.That(kit.ReuseReadyAt - Time.timeAsDouble, Is.InRange(178d, 180d));
+            Assert.That(button.text, Does.Not.Contain(UiText.Get("InventorySupportReady", itemName)));
+            Click("Inventory F2");
+            Assert.That(inventory.IsUsing, Is.False);
+            Assert.That(spare.ReuseReadyAt, Is.Zero);
+            Assert.That(GameObject.Find("Inventory F2").GetComponentInChildren<Text>().text,
+                Does.Contain(UiText.Get("InventorySupportEffectActive", itemName)));
+
+            Assert.That(command.TransferInventory(medic, recipient, 0, 1), Is.EqualTo(SupplyActionResult.ItemsTransferred));
+            Assert.That(recipient.Inventory.At(0), Is.SameAs(kit));
+            Assert.That(other.CanReuseContent(kit, Time.timeAsDouble), Is.False);
+            Assert.That(actor.RecoveryRate(GrowthAttribute.Health), Is.EqualTo(healthRate + 3));
+
+            profile.Encyclopedia.DiscoverItem(kit.Definition.Id);
+            var panel = command.GetComponent<FormationPanel>();
+            Assert.That(panel.OpenContextEncyclopedia(kit.Definition.Id), Is.True);
+            Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaMedicalKit", 3, 60, 180)), Is.True);
+            Click("Encyclopedia Back");
+
+            var input = command.GetComponent<RtsInputController>();
+            input.PressSkill(GrowthSkill.Q, append: false);
+            Assert.That(input.AimingSupport, Is.True);
+            input.PressSkill(GrowthSkill.Q, append: false);
+            Assert.That(medic.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
+            Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var current), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(current.squad.members[0].skills.Single(row => row.id == "medic-first-aid").remaining,
+                Is.EqualTo(18d).Within(.001));
+            var runId = command.ActiveEncounter.RunId;
+            Click("Pause Match");
+            Click("Save and End Match Session");
+            Click("Confirm Match Save");
+            yield return null;
+            yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            yield return null;
+            Click("Match Save Browser");
+            Click("Continue Slot 0");
+            yield return null;
+
+            Assert.That(command.ActiveEncounter.RunId, Is.EqualTo(runId));
+            medic = command.SquadMembers[0];
+            recipient = command.SquadMembers[1];
+            actor = medic.GetComponent<Combatant>();
+            other = recipient.GetComponent<Combatant>();
+            var restored = recipient.Inventory.At(0);
+            Assert.That(restored.InstanceId, Is.EqualTo(kit.InstanceId));
+            Assert.That(restored.ReuseReadyAt - Time.timeAsDouble, Is.InRange(176d, 180d));
+            Assert.That(other.CanReuseContent(restored, Time.timeAsDouble), Is.False);
+            Assert.That(medic.Inventory.At(1).InstanceId, Is.EqualTo(spare.InstanceId));
+            Assert.That(medic.Inventory.At(1).ReuseReadyAt, Is.Zero);
+            Assert.That(actor.MaximumEnergy, Is.EqualTo(maximum + 100));
+            Assert.That(actor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(mpRate + 1.5));
+            Assert.That(actor.RecoveryRate(GrowthAttribute.Health), Is.EqualTo(healthRate + 3));
+            Assert.That(other.RecoveryRate(GrowthAttribute.Health), Is.EqualTo(otherHealthRate));
+
+            double otherMp = other.Energy;
+            int otherMax = other.MaximumEnergy;
+            Assert.That(command.TransferInventory(medic, recipient, 2, 1), Is.EqualTo(SupplyActionResult.ItemsTransferred));
+            Assert.That(recipient.Inventory.At(1).InstanceId, Is.EqualTo(pack.InstanceId));
+            Assert.That(actor.MaximumEnergy, Is.EqualTo(maximum));
+            Assert.That(actor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(mpRate));
+            Assert.That(other.MaximumEnergy, Is.EqualTo(otherMax + 100));
+            Assert.That(other.Energy, Is.EqualTo(otherMp));
+        }
+
+        [UnityTest]
         public IEnumerator LegacySupportInventoryContinuesAndUsesCurrentRules()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

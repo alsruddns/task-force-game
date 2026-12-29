@@ -30,14 +30,17 @@ namespace TaskForce.Rts
             Math.Max(bandolier ? BandolierReserveLimit - StandardReserveLimit : 0, (int)Passive(ItemEffect.Backpack));
         internal int Overload => Math.Max(0, ReserveCount - ReserveLimit);
 
-        internal float Passive(ItemEffect effect)
+        internal float Passive(ItemEffect effect) => FindPassive(effect)?.Magnitude ?? 0;
+        internal int PassiveCapacity(ItemEffect effect) => FindPassive(effect)?.BonusCapacity ?? 0;
+
+        private ItemDefinition FindPassive(ItemEffect effect)
         {
             for (int slot = 0; slot < generalCount; slot++)
             {
                 var definition = At(slot)?.Definition;
-                if (definition?.Kind == ItemKind.Passive && definition.Effect == effect) return definition.Magnitude;
+                if (definition?.Kind == ItemKind.Passive && definition.Effect == effect) return definition;
             }
-            return 0;
+            return null;
         }
         internal int StoredSupplyCount => HasEquipmentSlots ? ReserveCount + slots.Take(generalCount).Sum(
             slot => slot.Sum(item => item.BoxCount)) : 0;

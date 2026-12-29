@@ -15,6 +15,7 @@ namespace TaskForce.Rts
         private PartClass? displayedPart;
         private (ItemInstance Item, int Temporary, int Cooldown) armorStatus;
         private static readonly PartClass[] PartSlots = (PartClass[])System.Enum.GetValues(typeof(PartClass));
+        private readonly int[] supportCooldowns = new int[UnitInventory.GeneralSlots];
         private readonly Button[] inventoryButtons = new Button[UnitInventory.SlotCount];
         private readonly Text[] inventoryLabels = new Text[UnitInventory.SlotCount];
 
@@ -163,6 +164,37 @@ namespace TaskForce.Rts
             }
         }
 
+        private void RefreshSupportCooldowns()
+        {
+            if (inventoryPanel == null || !inventoryPanel.gameObject.activeSelf || healthSubject?.Alive != true) return;
+            for (int slot = 0; slot < supportCooldowns.Length; slot++)
+            {
+                var item = inventorySubject?.At(slot);
+                if (item?.Definition.Reusable != true) { supportCooldowns[slot] = 0; continue; }
+                int seconds = SupportStatus(item);
+                if (seconds != supportCooldowns[slot])
+                    inventoryLabels[slot].text = $"F{slot + 1}  {DescribeInventorySlot(slot)}";
+                supportCooldowns[slot] = seconds;
+            }
+        }
+
+        private int SupportStatus(ItemInstance item)
+        {
+            int seconds = (int)System.Math.Ceiling(CheckpointNumber.Remaining(item.ReuseReadyAt, Time.timeAsDouble));
+            return seconds == 0 && healthSubject?.MedicalKitActive == true ? -1 : seconds;
+        }
+
+        private string DescribeReusableSupport(ItemInstance item, string name)
+        {
+            int status = SupportStatus(item);
+            return status switch
+            {
+                < 0 => UiText.Get("InventorySupportEffectActive", name),
+                > 0 => UiText.Get("InventorySupportCooldown", name, status),
+                _ => UiText.Get("InventorySupportReady", name)
+            };
+        }
+
         private void RefreshArmorStatus()
         {
             if (inventoryPanel == null || !inventoryPanel.gameObject.activeSelf || healthSubject?.Alive != true) return;
@@ -192,6 +224,7 @@ namespace TaskForce.Rts
                 ItemKind.Primary => UiText.Get("InventoryLoaded", name, item.LoadedRounds, item.MagazineCapacity),
                 ItemKind.MagazineBox => UiText.Get("InventoryBoxContents", name, item.BoxCount, UnitInventory.BoxCapacity),
                 ItemKind.Armor when item.Definition.HasTemporaryShield => DescribeSpecialArmor(item),
+                ItemKind.Active when item.Definition.Reusable => DescribeReusableSupport(item, name),
                 ItemKind.Active when item.Definition.Effect == ItemEffect.FlareTool => $"{name} ({item.Charges}/3)",
                 ItemKind.Armor => UiText.Get("InventoryArmor", name, item.Definition.Level),
                 _ when item.Definition.HasRevisedStackLimit => UiText.Get("InventoryCappedStack", name,

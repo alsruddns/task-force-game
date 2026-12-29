@@ -168,6 +168,9 @@ namespace TaskForce.Rts
             if (definition.Kind == ItemKind.Part)
                 return At(PrimarySlot)?.Definition.Weapon?.Supports(definition.Part.Value.Class) == true
                     ? QueueUse(actor, slot, UseSeconds) : SupplyActionResult.EquipmentUnavailable;
+            if (definition.Reusable)
+                return actor.CanReuseContent(item, UnityEngine.Time.timeAsDouble) ? QueueUse(actor, slot, definition.UseTime) :
+                    SupplyActionResult.ItemUnavailable;
             if (definition.Kind == ItemKind.Active)
                 return actor.CanUseContent(definition) ? QueueUse(actor, slot, definition.UseTime) : SupplyActionResult.ItemUnavailable;
             if (item.Definition.Kind == ItemKind.MagazineBox)
@@ -206,9 +209,11 @@ namespace TaskForce.Rts
             if (At(slot)?.Definition.Kind == ItemKind.Active)
             {
                 var item = At(slot);
-                if (actor.ApplyContent(item.Definition, now))
+                bool reusable = item.Definition.Reusable;
+                bool applied = reusable ? actor.TryUseReusableContent(item, now) : actor.ApplyContent(item.Definition, now);
+                if (applied)
                 {
-                    RemoveFrom(slot, item);
+                    if (!reusable) RemoveFrom(slot, item);
                     actor.RecordUse(item.Definition.Id, skill: false);
                 }
                 Changed?.Invoke();

@@ -25,7 +25,7 @@ namespace TaskForce.Rts
         public int loaded, rounds, charges;
         public bool malfunction, boxAcquired, installationState;
         public double installationMaximum, installationHealth, installationEnergy;
-        public double shieldReady, shieldExpires, shieldRemaining;
+        public double shieldReady, shieldExpires, shieldRemaining, reuseRemaining;
         public ItemCheckpoint[] parts, contents;
 
         internal static bool RegisterIds(ItemCheckpoint item, HashSet<Guid> ids, bool nested = false)
@@ -47,6 +47,7 @@ namespace TaskForce.Rts
             charges = Charges, malfunction = GameMalfunction, boxAcquired = boxAcquired,
             installationState = InstallationMaximum.HasValue, installationMaximum = InstallationMaximum ?? 0,
             installationHealth = InstallationHealth ?? 0, installationEnergy = InstallationEnergy ?? 0,
+            reuseRemaining = CheckpointNumber.Remaining(ReuseReadyAt, now),
             shieldReady = CheckpointNumber.Remaining(ShieldReadyAt, now), shieldExpires = CheckpointNumber.Remaining(ShieldExpiresAt, now),
             shieldRemaining = ShieldExpiresAt > now ? ShieldRemaining : 0,
             parts = parts.Where(item => item != null).Select(item => item.CaptureItem(now)).ToArray(),
@@ -68,6 +69,7 @@ namespace TaskForce.Rts
                 (!box && (data.boxAcquired || data.contents.Length != 0)) || data.loaded is < 0 or > 1 ||
                 data.rounds < 0 || (data.loaded == 0 && data.rounds != 0) ||
                 (definition.Effect == ItemEffect.FlareTool ? data.charges is < 1 or > 3 : data.charges != 0) ||
+                !CheckpointNumber.Time(data.reuseRemaining) || (definition.Reusable ? data.reuseRemaining > definition.Cooldown + .000001 : data.reuseRemaining != 0) ||
                 !CheckpointNumber.Time(data.shieldReady) || !CheckpointNumber.Time(data.shieldExpires) ||
                 !CheckpointNumber.Time(data.shieldRemaining) || (data.shieldExpires == 0 && data.shieldRemaining != 0) ||
                 (!definition.HasTemporaryShield && (data.shieldReady != 0 || data.shieldExpires != 0 || data.shieldRemaining != 0)) ||
@@ -81,6 +83,7 @@ namespace TaskForce.Rts
             var item = new ItemInstance(definition, restoredId: id)
             {
                 Charges = data.charges, GameMalfunction = data.malfunction, boxAcquired = data.boxAcquired,
+                ReuseReadyAt = CheckpointNumber.Deadline(data.reuseRemaining, now),
                 ShieldReadyAt = CheckpointNumber.Deadline(data.shieldReady, now),
                 ShieldExpiresAt = CheckpointNumber.Deadline(data.shieldExpires, now), ShieldRemaining = data.shieldRemaining,
                 InstallationMaximum = data.installationState ? data.installationMaximum : null,

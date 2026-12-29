@@ -713,6 +713,7 @@ namespace TaskForce.Rts
             RefreshMinimap();
             RefreshInjuryTimers();
             RefreshInventoryVisibility();
+            RefreshSupportCooldowns();
             RefreshArmorStatus();
             RefreshSkills();
             RefreshInstallationPanel();

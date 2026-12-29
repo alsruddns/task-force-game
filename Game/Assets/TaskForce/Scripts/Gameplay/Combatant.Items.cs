@@ -40,6 +40,23 @@ namespace TaskForce.Rts
             shield.Reduce(amount - temporary, Time.timeAsDouble);
         }
 
+        private float MedicalKitRecoveryAt(double now) =>
+            itemBuffs.TryGetValue(ItemEffect.Medical, out var buff) && now < buff.Until ? buff.Value : 0;
+
+        internal bool MedicalKitActive => MedicalKitRecoveryAt(Time.timeAsDouble) > 0;
+
+        internal bool CanReuseContent(ItemInstance item, double now) =>
+            Alive && !ActionBlocked && item.Definition.Effect == ItemEffect.Medical &&
+            now >= item.ReuseReadyAt && MedicalKitRecoveryAt(now) == 0;
+
+        internal bool TryUseReusableContent(ItemInstance item, double now)
+        {
+            if (!CanReuseContent(item, now)) return false;
+            itemBuffs[ItemEffect.Medical] = (now + item.Definition.Duration, item.Definition.Magnitude);
+            item.ReuseReadyAt = now + item.Definition.Cooldown;
+            return true;
+        }
+
         internal bool CanUseContent(ItemDefinition item)
         {
             if (!Alive || ActionBlocked) return false;
@@ -76,7 +93,7 @@ namespace TaskForce.Rts
 
         internal void AdvanceItemEffects(double now)
         {
-            bool changed = Expire(ItemEffect.HealthUp) | Expire(ItemEffect.Mobility) | Expire(ItemEffect.Guard);
+            bool changed = Expire(ItemEffect.HealthUp) | Expire(ItemEffect.Mobility) | Expire(ItemEffect.Guard) | Expire(ItemEffect.Medical);
             if (changed) RefreshInventoryWalkSpeed();
 
             bool Expire(ItemEffect effect) => itemBuffs.TryGetValue(effect, out var buff) &&

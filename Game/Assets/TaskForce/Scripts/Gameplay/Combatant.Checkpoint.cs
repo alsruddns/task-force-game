@@ -100,7 +100,13 @@ namespace TaskForce.Rts
                     default:
                         if (!effect.id.StartsWith("item:", StringComparison.Ordinal) ||
                             !Enum.TryParse<ItemEffect>(effect.id.Substring(5), out var item) ||
-                            item is not (ItemEffect.HealthUp or ItemEffect.Mobility or ItemEffect.Guard)) return false;
+                            item is not (ItemEffect.HealthUp or ItemEffect.Mobility or ItemEffect.Guard or ItemEffect.Medical)) return false;
+                        if (item == ItemEffect.Medical)
+                        {
+                            var kit = EquipmentContent.Find("gear.medical");
+                            if (effect.magnitude != kit.Magnitude || effect.remaining > kit.Duration + .000001 || effect.secondary != 0)
+                                return false;
+                        }
                         itemBuffs.Add(item, (until, effect.magnitude));
                         break;
                 }

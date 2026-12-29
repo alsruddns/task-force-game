@@ -16,6 +16,9 @@ namespace TaskForce.Rts
         internal int CheckpointStackLimit { get; }
         internal bool HasRevisedStackLimit => CheckpointStackLimit > StackLimit;
         internal float UseTime { get; }
+        internal float Cooldown { get; }
+        internal int BonusCapacity { get; }
+        internal bool Reusable => Cooldown > 0;
         internal PrimaryClass Category { get; }
         internal (int Defense, float CriticalDefense, float Shield, float MoveStat, float FixedAreaReduction) Armor { get; }
         internal bool HasTemporaryShield { get; }
@@ -40,7 +43,7 @@ namespace TaskForce.Rts
         private ItemDefinition(string id, string labelKey, ItemKind kind, int level = 1, int stack = 1,
             PrimaryClass category = PrimaryClass.None, string[] roles = null,
             (int, float, float, float, float) armor = default, bool temporaryShield = false, GeneralItemDefinition supply = null,
-            WeaponStats? weapon = null, PartStats? part = null, ItemEffect effect = ItemEffect.None, float magnitude = 0, float duration = 0, int previousStack = 0, float useTime = 1)
+            WeaponStats? weapon = null, PartStats? part = null, ItemEffect effect = ItemEffect.None, float magnitude = 0, float duration = 0, int previousStack = 0, float useTime = 1, float cooldown = 0, int bonusCapacity = 0)
         {
             Id = id;
             LabelKey = labelKey;
@@ -49,6 +52,8 @@ namespace TaskForce.Rts
             StackLimit = stack;
             CheckpointStackLimit = Math.Max(stack, previousStack);
             UseTime = useTime;
+            Cooldown = cooldown;
+            BonusCapacity = bonusCapacity;
             Category = category;
             this.roles = roles == null ? Array.Empty<string>() : (string[])roles.Clone();
             Armor = armor;
@@ -93,11 +98,11 @@ namespace TaskForce.Rts
         internal static ItemDefinition Attachment(string id, string key, int level, PartStats stats) =>
             new(id, key, ItemKind.Part, level, part: stats);
 
-        internal static ItemDefinition Active(string id, string key, ItemEffect effect, float magnitude, float duration = 0, int stack = 5, int level = 1, int previousStack = 0) =>
-            new(id, key, ItemKind.Active, level: level, stack: stack, effect: effect, magnitude: magnitude, duration: duration, previousStack: previousStack, useTime: .5f);
+        internal static ItemDefinition Active(string id, string key, ItemEffect effect, float magnitude, float duration = 0, int stack = 5, int level = 1, int previousStack = 0, float cooldown = 0) =>
+            new(id, key, ItemKind.Active, level: level, stack: stack, effect: effect, magnitude: magnitude, duration: duration, previousStack: previousStack, useTime: .5f, cooldown: cooldown);
 
-        internal static ItemDefinition Passive(string id, string key, int level, ItemEffect effect, float magnitude) =>
-            new(id, key, ItemKind.Passive, level, effect: effect, magnitude: magnitude);
+        internal static ItemDefinition Passive(string id, string key, int level, ItemEffect effect, float magnitude, int bonusCapacity = 0) =>
+            new(id, key, ItemKind.Passive, level, effect: effect, magnitude: magnitude, bonusCapacity: bonusCapacity);
 
         internal static ItemDefinition Magazine { get; } = new("ammo.common", "ItemMagazine", ItemKind.Magazine, stack: int.MaxValue);
         internal static ItemDefinition MagazineBox { get; } = new("ammo.box", "ItemMagazineBox", ItemKind.MagazineBox);
@@ -162,6 +167,7 @@ namespace TaskForce.Rts
         internal double? InstallationHealth { get; set; }
         internal double? InstallationEnergy { get; set; }
         internal double ShieldReadyAt { get; set; }
+        internal double ReuseReadyAt { get; set; }
         internal double ShieldExpiresAt { get; set; }
         internal double ShieldRemaining { get; set; }
         private readonly ItemInstance[] parts = new ItemInstance[4];
