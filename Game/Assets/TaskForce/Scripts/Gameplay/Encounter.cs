@@ -244,7 +244,8 @@ namespace TaskForce.Rts
             if (view == null) view = Camera.main;
             if (view == null) return;
             var previous = GUI.color;
-            var display = GetComponent<UnitCommand>()?.Display;
+            var command = GetComponent<UnitCommand>();
+            var display = command?.Display;
             bool contrast = display?.Shows(HudDisplay.Contrast) == true;
             foreach (var actor in Actors)
             {
@@ -293,7 +294,11 @@ namespace TaskForce.Rts
             GUI.color = previous;
             if (squadVision != null) FlareMarkers.Draw(view, FlareVision, Time.timeAsDouble);
             if (reconRadar.Areas.Count > 0) FlareMarkers.Draw(view, reconRadar, Time.timeAsDouble, radar: true);
-            int markers = SupplyMarkers.Draw(view, supplyCrates, supplyMarkerLayout, SupplyVisibility, CapturePickupMarkers);
+            Vector2 cursor = Event.current.mousePosition;
+            Vector2 pointer = new(cursor.x, Screen.height - cursor.y);
+            var receiver = IsProductionSurvival && command?.AcceptsWorldInput == true ? command.ActiveSkillUnit : null;
+            var (markers, hoveredSupply) = SupplyMarkers.Draw(view, supplyCrates, supplyMarkerLayout, SupplyVisibility,
+                CapturePickupMarkers, receiver != null && Application.isFocused ? pointer : null);
             if (CapturePickupMarkers)
             {
                 drawnPickupMarkers = markers;
@@ -316,6 +321,8 @@ namespace TaskForce.Rts
             if (Evacuation?.VisibleSite is Vector3 extraction)
                 RescueMarker.Draw(view, extraction, Evacuation.BoardingRadius, false,
                     Evacuation.CanBoard ? "EvacuationBoardMarker" : "EvacuationIncomingMarker");
+            if (hoveredSupply?.MarkerItem != null && command.GetComponent<RtsInputController>()?.AllowsSupplyPreview(pointer) == true)
+                SupplyMarkers.DrawSupportPreview(cursor, DescribeSupportPickup(receiver, hoveredSupply));
         }
 
         internal WeatherDifficulty Difficulty { get; private set; } = WeatherDifficulty.Normal;

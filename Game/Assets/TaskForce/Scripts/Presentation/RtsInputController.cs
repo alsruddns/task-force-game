@@ -650,6 +650,9 @@ namespace TaskForce.Rts
                 ? floors.Pick(ray, cameraController.ViewCamera.farClipPlane, mask, out hit)
                 : Physics.Raycast(ray, out hit, cameraController.ViewCamera.farClipPlane, mask, QueryTriggerInteraction.Ignore);
 
+        internal bool AllowsSupplyPreview(Vector2 position) => !selecting && !targeting && !PreparingJump &&
+            aimedSkill == null && aimedItem == null && !placingMarker && !placingTestFlare && !IsOverUi(position);
+
         private bool IsOverUi(Vector2 position)
         {
             EventSystem eventSystem = EventSystem.current;

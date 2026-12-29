@@ -15,6 +15,10 @@ namespace TaskForce.Rts
         internal SupplyCrate PickSupply(Camera camera, Vector2 pointer) =>
             SupplyMarkers.Pick(camera, supplyCrates, pointer, SupplyVisibility);
 
+        internal string DescribeSupportPickup(SquadUnit receiver, SupplyCrate crate) =>
+            crate != null && CanHandleInventory(receiver) && SupplyVisibility(crate) == SupplyMarkerVisibility.Normal
+                ? SupplyMarkers.DescribeSupportPickup(crate, receiver.Inventory) : null;
+
         internal SupplyActionResult? CheckTargetedSupply(SquadUnit receiver, SupplyCrate crate, int expectedRevision)
         {
             if (!CanHandleInventory(receiver)) return SupplyActionResult.ActionBlocked;

@@ -257,6 +257,8 @@ namespace TaskForce.Rts
                 "HP를 최대 {0} 회복하고 중상을 제외한 비감염 부상을 해제합니다."),
             ["EncyclopediaConsumableLimits"] = ("Use: {0} s. Max per slot: {1}.", "사용 {0}초 · 슬롯당 최대 {1}개."),
             ["EncyclopediaLegacyGuard"] = ("Retained in earlier saves. No new loot.", "이전 저장에 있던 아이템입니다. 새 파밍에서는 나오지 않습니다."),
+            ["SupplyPreviewCounts"] = ("On ground {0} · Carried {1} · Max per slot {2}", "바닥 {0}개 · 보유 {1}개 · 슬롯당 최대 {2}개"),
+            ["SupplyPreviewFits"] = ("Fits in current inventory", "현재 인벤토리에 보관 가능"),
             ["InventoryCappedStack"] = ("{0} ({1}/{2})", "{0} ({1}/{2})"),
             ["EncyclopediaEnergy"] = ("Restores up to {0} MP.", "MP를 최대 {0} 회복합니다."),
             ["EncyclopediaStamina"] = ("Restores up to {0} stamina.", "스태미나를 최대 {0} 회복합니다."),

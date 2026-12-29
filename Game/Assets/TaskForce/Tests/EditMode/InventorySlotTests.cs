@@ -96,6 +96,47 @@ namespace TaskForce.Rts.Tests
             Assert.That(rifleman.Unequip(UnitInventory.ReserveSlot), Is.Null);
         }
 
+        [Test]
+        public void SupportPickupPreviewDistinguishesCarriedTotalFromCapacityPerSlot()
+        {
+            var inventory = Create();
+            var treatment = ItemDefinition.ForSupply(new TreatmentDefinition { id = "treatment", healthRestored = 200 });
+            Assert.That(inventory.TryStore(new ItemInstance(treatment)), Is.True);
+            Assert.That(inventory.TryStore(new ItemInstance(treatment)), Is.True);
+            var crate = new SupplyCrate(Vector3.zero,
+                new[] { new ItemInstance(treatment), new ItemInstance(treatment) }, 1);
+            string counts = UiText.Get("SupplyPreviewCounts", 2, 2, treatment.StackLimit);
+            Assert.That(SupplyMarkers.DescribeSupportPickup(crate, inventory), Does.Contain(counts)
+                .And.Contain(UiText.Get("EncyclopediaTreatment", treatment.TreatmentHealing))
+                .And.Contain(UiText.Get("SupplyPreviewFits")));
+
+            var storage = EquipmentContent.Find("supply-storage");
+            for (int i = 1; i < UnitInventory.GeneralSlots; i++)
+                Assert.That(inventory.TryStore(new ItemInstance(storage)), Is.True);
+            Assert.That(SupplyMarkers.DescribeSupportPickup(crate, inventory), Does.Contain(counts)
+                .And.Contain(UiText.Get("InventoryFull")));
+            Assert.That(inventory.Count(treatment.Id), Is.EqualTo(2));
+            Assert.That(crate.ItemCount, Is.EqualTo(2));
+            Assert.That(crate.Revision, Is.Zero);
+        }
+
+        [TestCase("gear.backpack")]
+        [TestCase("gear.medical")]
+        [TestCase("gear.energy")]
+        public void SupportPickupPreviewUsesRegisteredGearDefinition(string id)
+        {
+            var item = EquipmentContent.Find(id);
+            var pile = new SupplyCrate(Vector3.zero, new[] { new ItemInstance(item) }, 1);
+            string effect = id switch
+            {
+                "gear.backpack" => UiText.Get("EncyclopediaBackpackGear", item.Magnitude),
+                "gear.medical" => UiText.Get("EncyclopediaMedicalKit", item.Magnitude, item.Duration, item.Cooldown),
+                _ => UiText.Get("EncyclopediaEnergyPack", item.BonusCapacity, item.Magnitude)
+            };
+            Assert.That(SupplyMarkers.DescribeSupportPickup(pile, Create()), Does.Contain(effect)
+                .And.Contain(UiText.Get("SupplyPreviewCounts", 1, 0, item.StackLimit)));
+        }
+
         private static UnitInventory Create() => new("rifleman", new CombatArmor { defense = 40, shield = 40 });
     }
 }

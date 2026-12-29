@@ -8,10 +8,14 @@ namespace TaskForce.Rts
 
     internal static class SupplyMarkers
     {
-        internal static int Draw(Camera camera, IReadOnlyList<SupplyCrate> crates, Layout layout,
-            Func<SupplyCrate, SupplyMarkerVisibility> visibility, bool countPickups = false)
+        private static GUIStyle supportPreviewStyle;
+
+        internal static (int Pickups, SupplyCrate Hovered) Draw(Camera camera, IReadOnlyList<SupplyCrate> crates, Layout layout,
+            Func<SupplyCrate, SupplyMarkerVisibility> visibility, bool countPickups = false, Vector2? pointer = null)
         {
             int pickups = 0;
+            SupplyCrate hovered = null;
+            float nearest = float.PositiveInfinity;
             int screenHeight = Screen.height;
             layout.Refresh(camera, crates, Screen.width, screenHeight);
             Color previous = GUI.color;
@@ -25,6 +29,15 @@ namespace TaskForce.Rts
 
                 if (countPickups && !crate.IsEmpty) pickups++;
                 bool radarOnly = kind == SupplyMarkerVisibility.Radar;
+                if (pointer is Vector2 screen && HitsMarker(point, screen))
+                {
+                    float distance = (point - screen).sqrMagnitude;
+                    if (distance < nearest)
+                    {
+                        nearest = distance;
+                        hovered = radarOnly ? null : crate;
+                    }
+                }
                 GUI.color = radarOnly ? new Color(.35f, .85f, 1f) :
                     crate.IsEmpty ? Color.gray : new Color(1f, .71f, .26f);
                 float y = screenHeight - point.y;
@@ -34,7 +47,51 @@ namespace TaskForce.Rts
                         (crate.ContainsInfectionCure ? "CureCrate" : "SupplyCrate"));
             }
             GUI.color = previous;
-            return pickups;
+            return (pickups, hovered);
+        }
+
+        internal static void DrawSupportPreview(Vector2 cursor, string caption)
+        {
+            if (caption == null) return;
+            supportPreviewStyle ??= new GUIStyle(GUI.skin.box)
+            {
+                alignment = TextAnchor.UpperLeft, wordWrap = true, richText = false,
+                padding = new RectOffset(10, 10, 8, 8), fontSize = 14
+            };
+            supportPreviewStyle.font = UiText.DisplayFont;
+            var content = new GUIContent(caption);
+            float width = Mathf.Min(320, Screen.width);
+            float height = supportPreviewStyle.CalcHeight(content, width);
+            float x = Mathf.Clamp(cursor.x + 16, 0, Screen.width - width);
+            float y = Mathf.Clamp(cursor.y + 18, 0, Mathf.Max(0, Screen.height - height));
+            GUI.Box(new Rect(x, y, width, height), content, supportPreviewStyle);
+        }
+
+        internal static string DescribeSupportPickup(SupplyCrate crate, UnitInventory inventory)
+        {
+            if (crate?.IsLooseSupply != true || crate.MarkerItem?.Definition is not ItemDefinition item || inventory == null)
+                return null;
+            string effect = item.Kind switch
+            {
+                ItemKind.Treatment => UiText.Get("EncyclopediaTreatment", item.TreatmentHealing),
+                ItemKind.InfectionCure => UiText.Get("EncyclopediaCure"),
+                _ => item.Effect switch
+                {
+                    ItemEffect.Energy => UiText.Get("EncyclopediaEnergy", item.Magnitude),
+                    ItemEffect.Stamina => UiText.Get("EncyclopediaStamina", item.Magnitude),
+                    ItemEffect.HealthUp => UiText.Get("EncyclopediaHealthUp", item.Magnitude, item.Duration),
+                    ItemEffect.Mobility => UiText.Get("EncyclopediaMobility", item.Magnitude, item.Duration),
+                    ItemEffect.Medical => UiText.Get("EncyclopediaMedicalKit", item.Magnitude, item.Duration, item.Cooldown),
+                    ItemEffect.EnergyPack => UiText.Get("EncyclopediaEnergyPack", item.BonusCapacity, item.Magnitude),
+                    ItemEffect.Backpack => UiText.Get("EncyclopediaBackpackGear", item.Magnitude),
+                    _ => null
+                }
+            };
+            if (effect == null) return null;
+
+            string counts = UiText.Get("SupplyPreviewCounts", crate.ItemCount, inventory.Count(item.Id), item.StackLimit);
+            string capacity = UiText.Get(crate.CanFitLoosePickup(inventory) ? "SupplyPreviewFits" : "InventoryFull");
+            return UiText.Get(item.LabelKey) + "\n" + counts + "\n" + effect + "\n" + capacity;
         }
 
         internal static void DrawIncoming(Camera camera, Vector3 landing, double remaining)
@@ -64,7 +121,7 @@ namespace TaskForce.Rts
                 var crate = crates[i];
                 var native = camera.WorldToScreenPoint(crate.Position + Vector3.up * .5f);
                 if (!InScreen(native, width, height) || !TryMarkerPoint(crate, native, out var point)) continue;
-                if (!Icon(point).Contains(pointer) && !Label(point).Contains(pointer)) continue;
+                if (!HitsMarker(point, pointer)) continue;
 
                 float distance = (point - pointer).sqrMagnitude;
                 if (distance >= best || visibility(crate) == SupplyMarkerVisibility.Hidden) continue;
@@ -173,6 +230,8 @@ namespace TaskForce.Rts
                 return InScreen(screen, width, height);
             }
         }
+
+        private static bool HitsMarker(Vector2 point, Vector2 pointer) => Icon(point).Contains(pointer) || Label(point).Contains(pointer);
 
         private static Rect Icon(Vector2 point) => new(point.x - 5, point.y - 5, 10, 10);
         private static Rect Label(Vector2 point) => new(point.x + 8, point.y - 12, 120, 24);

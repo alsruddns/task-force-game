@@ -2917,6 +2917,8 @@ namespace TaskForce.Rts.Tests
                 var crate = new SupplyCrate(ground, items, 3.5f, SupplySource.Dropped);
                 crateList.Add(crate);
 
+                Assert.That(encounter.DescribeSupportPickup(unit, crate), Does.Contain(UiText.Get("SupplyPreviewCounts", 2, 0, definition.StackLimit))
+                    .And.Contain(UiText.Get("InventoryFull")));
                 Assert.That(command.MoveSelected(start + Vector3.forward * 15).Status, Is.EqualTo(MoveCommandStatus.Success));
                 var original = unit.Navigation.Destination;
                 command.QueueSelectedMove(start + Vector3.forward * 25);
@@ -2942,6 +2944,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(unit.SkillOrders.Pending, Is.EqualTo(2));
 
                 Assert.That(command.DropInventory(unit, 0, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+                Assert.That(encounter.DescribeSupportPickup(unit, crate), Does.Contain(UiText.Get("SupplyPreviewFits")));
                 PickupMarker(command, crate);
                 Assert.That(GameObject.Find("Status").GetComponent<Text>().text, Is.EqualTo(UiText.Get("SupplyApproaching")));
                 Assert.That(unit.SkillOrders.Pending, Is.EqualTo(1));
@@ -2964,6 +2967,9 @@ namespace TaskForce.Rts.Tests
                 var restoredCrate = encounter.SupplyCrates.Single(pile => pile.EntityId == crate.EntityId);
                 Assert.That(restoredCrate.IsEmpty, Is.True);
                 Assert.That(restoredCrate.Revision, Is.EqualTo(1));
+                Assert.That(encounter.DescribeSupportPickup(unit, restoredCrate), Is.Null);
+                Assert.That(GameObject.Find("Inventory F1").GetComponentInChildren<Text>().text,
+                    Does.Contain(UiText.Get("InventoryCappedStack", UiText.Get(definition.LabelKey), 2, definition.StackLimit)));
                 Assert.That(unit.SkillOrders.Pending, Is.Zero);
                 Debug.Log("TFCORE40C: full and vanished requests kept the active and queued route; the saved retry collected both original item IDs once.");
             }
