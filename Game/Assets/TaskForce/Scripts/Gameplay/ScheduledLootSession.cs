@@ -10,15 +10,17 @@ namespace TaskForce.Rts
     {
         internal readonly string Id;
         internal readonly LootGroup Group;
-        internal readonly int Tier;
+        internal readonly int Tier, Weight, Quantity;
         internal readonly bool IsGenerator;
 
-        internal LootCandidate(string id, LootGroup group, int tier = 0, bool isGenerator = false)
+        internal LootCandidate(string id, LootGroup group, int tier = 0, bool isGenerator = false, int weight = 1, int quantity = 1)
         {
             Id = id;
             Group = group;
             Tier = tier;
             IsGenerator = isGenerator;
+            Weight = weight;
+            Quantity = quantity;
         }
     }
 
@@ -59,7 +61,7 @@ namespace TaskForce.Rts
 
         public int version, cycles, regions, minimumPerRegion, fixedGenerators, randomGenerators;
         public RandomCheckpoint choice;
-        public ItemSuccess[] tierThree;
+        public ItemSuccess[] tierThree, successful;
         public LootGroupTally[] groups;
     }
 
@@ -70,11 +72,12 @@ namespace TaskForce.Rts
         internal const int IntervalSeconds = 210;
         internal const int TierTwoAt = 900, TierThreeAt = 1800;
         internal const int TierThreePerId = 2, GeneratorLimit = 2;
-        private const int Version = 1, GroupCount = 6;
+        private const int Version = 2, GroupCount = 6;
         private readonly int regions, minimumPerRegion, fixedGenerators;
         private readonly LootCandidate[][] candidates;
         private readonly LootGroupTally[] groups = new LootGroupTally[GroupCount];
         private readonly Dictionary<string, int> tierThree = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> successful = new(StringComparer.Ordinal);
         private CheckpointRandom random;
         private int randomGenerators;
         private bool advancing, faulted;
@@ -82,6 +85,7 @@ namespace TaskForce.Rts
         internal long NextSeconds => (long)Cycles * IntervalSeconds;
         internal int GeneratorCount => fixedGenerators + randomGenerators;
         internal LootGroupTally Tally(LootGroup group) => groups[(int)group];
+        internal int SuccessfulItems(string id) => successful.TryGetValue(id, out int count) ? count : 0;
         internal int SuccessfulTierThree(string id) => tierThree.TryGetValue(id, out int count) ? count : 0;
 
         internal ScheduledLootSession(IEnumerable<LootCandidate> catalog, int regions, int minimumPerRegion,
@@ -102,7 +106,9 @@ namespace TaskForce.Rts
             {
                 if (string.IsNullOrWhiteSpace(entry.Id) || !ids.Add(entry.Id) || (uint)entry.Group >= GroupCount ||
                     (HasTiers(entry.Group) ? entry.Tier is < 1 or > 3 : entry.Tier != 0) ||
-                    (entry.IsGenerator && entry.Group != LootGroup.Installation))
+                    entry.Weight is < 1 or > 100 || entry.Quantity is < 1 or > 100 ||
+                    (HasTiers(entry.Group) && entry.Weight != 1) ||
+                    (entry.IsGenerator && (entry.Group != LootGroup.Installation || entry.Quantity != 1)))
                     throw new ArgumentException("Invalid or duplicate scheduled loot candidate.", nameof(catalog));
             }
             candidates = new LootCandidate[GroupCount * 4][];
@@ -180,19 +186,22 @@ namespace TaskForce.Rts
                 int available = 0;
                 foreach (var entry in table)
                     if (Capped(entry)) hasCappedCandidate = true;
-                    else available++;
+                    else available += entry.Weight;
                 if (available == 0) continue;
 
                 int index = random.Next(available);
                 foreach (var entry in table)
                 {
-                    if (Capped(entry) || index-- != 0) continue;
+                    if (Capped(entry)) continue;
+                    index -= entry.Weight;
+                    if (index >= 0) continue;
                     if (tier < slot.Tier) tally.fallback++;
                     switch (place(slot, entry))
                     {
                         case FarmPlacement.Spawned:
                             tally.succeeded++;
-                            if (entry.Tier == 3) tierThree[entry.Id] = SuccessfulTierThree(entry.Id) + 1;
+                            successful[entry.Id] = SuccessfulItems(entry.Id) + entry.Quantity;
+                            if (entry.Tier == 3) tierThree[entry.Id] = successful[entry.Id];
                             if (entry.IsGenerator) randomGenerators++;
                             break;
                         case FarmPlacement.NoPosition: tally.noPosition++; break;
@@ -210,7 +219,7 @@ namespace TaskForce.Rts
 
         private bool Capped(LootCandidate entry) =>
             (entry.IsGenerator && GeneratorCount >= GeneratorLimit) ||
-            (entry.Tier == 3 && SuccessfulTierThree(entry.Id) >= TierThreePerId);
+            (entry.Tier == 3 && entry.Quantity > TierThreePerId - SuccessfulTierThree(entry.Id));
 
         internal ScheduledLootCheckpoint Capture()
         {
@@ -221,6 +230,8 @@ namespace TaskForce.Rts
                 fixedGenerators = fixedGenerators, randomGenerators = randomGenerators, choice = random.Snapshot,
                 tierThree = tierThree.OrderBy(entry => entry.Key, StringComparer.Ordinal)
                     .Select(entry => new ScheduledLootCheckpoint.ItemSuccess { id = entry.Key, count = entry.Value }).ToArray(),
+                successful = successful.OrderBy(entry => entry.Key, StringComparer.Ordinal)
+                    .Select(entry => new ScheduledLootCheckpoint.ItemSuccess { id = entry.Key, count = entry.Value }).ToArray(),
                 groups = (LootGroupTally[])groups.Clone()
             };
         }
@@ -228,7 +239,7 @@ namespace TaskForce.Rts
         internal static ScheduledLootSession Restore(ScheduledLootCheckpoint saved, IEnumerable<LootCandidate> catalog)
         {
             const int earlyBundles = (TierThreeAt + IntervalSeconds - 1) / IntervalSeconds;
-            if (saved == null || saved.version != Version || saved.cycles < 0 || saved.tierThree == null ||
+            if (saved == null || saved.version != Version || saved.cycles < 0 || saved.tierThree == null || saved.successful == null ||
                 saved.regions <= 0 || saved.minimumPerRegion <= 0 ||
                 (long)saved.regions * saved.minimumPerRegion > SlotCount(LootGroup.Basic, 0) ||
                 saved.groups?.Length != GroupCount || saved.fixedGenerators is < 0 or > GeneratorLimit ||
@@ -248,7 +259,8 @@ namespace TaskForce.Rts
             }
             if (saved.randomGenerators > saved.groups[(int)LootGroup.Installation].succeeded) return null;
 
-            var result = new ScheduledLootSession(catalog, saved.regions, saved.minimumPerRegion, saved.choice.seed,
+            var entries = catalog.ToArray();
+            var result = new ScheduledLootSession(entries, saved.regions, saved.minimumPerRegion, saved.choice.seed,
                 saved.fixedGenerators);
             long recordedTierThree = 0;
             foreach (var row in saved.tierThree)
@@ -258,6 +270,29 @@ namespace TaskForce.Rts
                 recordedTierThree += row.count;
             }
             if (recordedTierThree > tieredSuccesses || (late == 0 && recordedTierThree != 0)) return null;
+            var byId = entries.ToDictionary(entry => entry.Id, StringComparer.Ordinal);
+            var recordedBundles = new long[GroupCount];
+            int generatorSuccesses = 0, tierThreeIds = 0;
+            foreach (var row in saved.successful)
+            {
+                if (string.IsNullOrEmpty(row.id) || !byId.TryGetValue(row.id, out var entry) || row.count <= 0 ||
+                    row.count % entry.Quantity != 0 || !result.successful.TryAdd(row.id, row.count)) return null;
+                if (entry.Tier == 3)
+                {
+                    if (result.SuccessfulTierThree(row.id) != row.count) return null;
+                    tierThreeIds++;
+                }
+                if (entry.IsGenerator)
+                {
+                    if (row.count > GeneratorLimit - generatorSuccesses) return null;
+                    generatorSuccesses += row.count;
+                }
+                recordedBundles[(int)entry.Group] += row.count / entry.Quantity;
+            }
+            if (tierThreeIds != result.tierThree.Count || generatorSuccesses != saved.randomGenerators ||
+                Enumerable.Range(0, GroupCount).Any(index => recordedBundles[index] != saved.groups[index].succeeded))
+                return null;
+
             result.Cycles = saved.cycles;
             result.randomGenerators = saved.randomGenerators;
             result.random = CheckpointRandom.FromCheckpoint(saved.choice);

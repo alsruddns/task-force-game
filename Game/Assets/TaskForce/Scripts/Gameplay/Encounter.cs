@@ -316,7 +316,7 @@ namespace TaskForce.Rts
 
         internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision, SupplySettings supplies, InfectionSettings infection, MapFloorRules floors = null, bool coreMatch = false, Map01Layout map = null, bool enableRoaming = false, bool enableEvacuation = false,
             TraitProfile profile = null, bool isolatedSettlement = false, MapMatchCheckpoint restoring = null,
-            WeatherDifficulty difficulty = WeatherDifficulty.Normal)
+            WeatherDifficulty difficulty = WeatherDifficulty.Normal, bool scheduledLootQa = false)
         {
             checkpointSelection = selection;
             InfectionSettings = infection;
@@ -392,7 +392,7 @@ namespace TaskForce.Rts
                 }
             }
 
-            StartFarm(restoring != null);
+            StartFarm(restoring != null, scheduledLootQa && isolatedSettlement && Application.isBatchMode);
             skin = new Material(selection.Units[0].GetComponentInChildren<MeshRenderer>().sharedMaterial);
             skin.color = new Color(.85f, .14f, .06f);
             installationMaterial = new Material(skin) { color = new Color(.22f, .55f, .58f) };

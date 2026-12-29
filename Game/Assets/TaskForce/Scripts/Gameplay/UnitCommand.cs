@@ -60,7 +60,14 @@ namespace TaskForce.Rts
         internal MapFloorRules FloorRules { get; private set; }
 
         internal PlayerMatchSaves PlayerSaves { get; private set; }
-        internal void UseIsolatedSaves(string directory) => PlayerSaves = new PlayerMatchSaves(directory);
+        private bool scheduledLootQa;
+        internal void UseIsolatedSaves(string directory, bool scheduledLootQa = false)
+        {
+            if (scheduledLootQa && !Application.isBatchMode)
+                throw new System.InvalidOperationException("Scheduled loot QA requires an isolated batch session.");
+            this.scheduledLootQa = scheduledLootQa;
+            PlayerSaves = new PlayerMatchSaves(directory);
+        }
 
         private void Awake()
         {
@@ -159,7 +166,7 @@ namespace TaskForce.Rts
             ActiveEncounter.Begin(selection, settings.combat, settings.progression, settings.vision, settings.supplies,
                 settings.infection, FloorRules, coreMatch: IsMapPreview, map: mapPreview,
                 enableRoaming: settings.enableRoaming, enableEvacuation: settings.enableEvacuation,
-                profile: account, isolatedSettlement: isolated, difficulty: difficulty);
+                profile: account, isolatedSettlement: isolated, difficulty: difficulty, scheduledLootQa: scheduledLootQa);
             if (HasMapSettlement) ActiveEncounter.AttachEncyclopedia(account, settings.supplies);
             return true;
         }

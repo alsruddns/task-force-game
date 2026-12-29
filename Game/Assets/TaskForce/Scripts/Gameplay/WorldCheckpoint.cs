@@ -6,7 +6,7 @@ using UnityEngine;
 namespace TaskForce.Rts
 {
     internal enum MonsterSpawnSource { Independent, Wave, Roaming }
-    internal enum SupplySource { Fixed, Farm, Dropped, RadioSupport }
+    internal enum SupplySource { Fixed, Farm, Dropped, RadioSupport, ScheduledFarmQa }
     internal enum SupplyStorage { Treatment, Equipment, Loose }
 
     [Serializable]
@@ -21,6 +21,7 @@ namespace TaskForce.Rts
         public TreeVariantCheckpoint[] treeVariants;
         public RevealCheckpoint[] flares, radar;
         public FarmCheckpoint farm;
+        public ScheduledLootCheckpoint scheduledLoot;
 
         internal bool Valid(MapMatchCheckpoint match)
         {
@@ -208,6 +209,7 @@ namespace TaskForce.Rts
         internal readonly Dictionary<string, RestoredInstallation> Installations = new(StringComparer.Ordinal);
         internal FlareVision Flares, Radar;
         internal FarmSession Farm;
+        internal ScheduledLootSession ScheduledLoot;
         internal CheckpointRandom FarmPosition;
     }
 

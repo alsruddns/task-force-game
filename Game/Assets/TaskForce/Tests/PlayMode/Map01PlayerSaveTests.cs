@@ -1464,6 +1464,146 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ScheduledLootQaPlacesAndContinuesRealMapBundlesWithoutDuplicates()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder, scheduledLootQa: true);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            yield return null;
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var schedule = encounter.ScheduledLoot;
+            Assert.That(schedule, Is.Not.Null);
+            Assert.That(encounter.Farming.Cycles, Is.Zero, "The QA schedule replaces only random farming.");
+            Assert.That(schedule.Cycles, Is.EqualTo(1));
+            Assert.That(schedule.NextSeconds, Is.EqualTo(210));
+            var fixedIds = encounter.SupplyCrates.Where(crate => crate.Source == SupplySource.Fixed)
+                .Select(crate => crate.EntityId).ToArray();
+            Assert.That(fixedIds, Is.Not.Empty);
+
+            var layout = Resources.FindObjectsOfTypeAll<Map01Layout>().Single(asset => asset.name == "Map01Layout");
+            var placement = new MapSupplyPlacement(layout);
+            var baseQuantities = new Dictionary<string, int>
+            {
+                ["ammo.common"] = 2, ["ammo.box"] = 1, ["treatment"] = 2, ["infection-cure"] = 2,
+                ["energy"] = 2, ["health-up"] = 1, ["mobility-up"] = 1, ["stamina"] = 2
+            };
+            var supportQuantities = new Dictionary<string, int>
+            {
+                ["barricade"] = 2, ["placed-light"] = 1, ["generator"] = 1, ["campfire"] = 1,
+                ["rest-site"] = 1, ["field-infirmary"] = 1, ["supply-storage"] = 1
+            };
+            var atStart = GroundBundles();
+            Assert.That(atStart.Count(row => baseQuantities.ContainsKey(row.items[0].definition)), Is.EqualTo(70));
+            Assert.That(atStart.Count(row => supportQuantities.ContainsKey(row.items[0].definition)), Is.GreaterThan(0));
+            foreach (var region in layout.regions)
+            {
+                int regional = atStart.Count(row => baseQuantities.ContainsKey(row.items[0].definition) &&
+                    Mathf.Abs(row.position.x - region.center.x) <= layout.farmingRegionRadius &&
+                    Mathf.Abs(row.position.z - region.center.y) <= layout.farmingRegionRadius);
+                Assert.That(regional, Is.GreaterThanOrEqualTo(layout.farming.minimumPerRegion), region.id);
+            }
+            VerifyGround(atStart, allStillPresent: true);
+            LogTallies("start", atStart.Length);
+
+            // Pick up only an ordinary treatment so the saved ledger is proven independent of surviving ground bundles.
+            var treatment = atStart.First(row => row.items[0].definition == "treatment");
+            var picked = encounter.SupplyCrates.Single(crate => crate.EntityId.ToString("N") == treatment.id);
+            var member = command.SquadMembers.Single();
+            Assert.That(member.Navigation.Agent.Warp(treatment.position), Is.True);
+            Assert.That(encounter.TakeTargetedSupply(member, picked, picked.Revision), Is.EqualTo(SupplyActionResult.Collected));
+            var remaining = GroundBundles();
+            Assert.That(remaining.Length, Is.EqualTo(atStart.Length - 1));
+            var initialLedger = Ledger();
+            Assert.That(initialLedger["treatment"], Is.EqualTo(atStart.Where(row => row.items[0].definition == "treatment")
+                .Sum(row => row.items.Length)));
+
+            // Return to a verified save point, while preserving the acquired instances.
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, Map01Probe.CampfirePad, Vector3.back), Is.True);
+            yield return SaveGeneratorAndReturn(profile, "Scheduled loot QA");
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(command.PlayerSaves.List(MatchSaveType.Manual, out var slots), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(command.PlayerSaves.Read(MatchSaveType.Manual, slots.Single().Id, false, profile, out var saved),
+                Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(command.ResumePlayerCheckpoint(saved, profile), Is.EqualTo(CheckpointStatus.Incompatible),
+                "A QA checkpoint cannot be loaded into the ordinary farming mode.");
+
+            command.UseIsolatedSaves(folder, scheduledLootQa: true);
+            (command, saved) = ContinueGeneratorSave(profile, "Scheduled loot QA");
+            yield return null;
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter, Is.Not.Null);
+            schedule = encounter.ScheduledLoot;
+            Assert.That(schedule.Cycles, Is.EqualTo(1));
+            Assert.That(schedule.NextSeconds, Is.EqualTo(210));
+            Assert.That(Ledger(), Is.EquivalentTo(initialLedger));
+            Assert.That(GroundIds(GroundBundles()), Is.EquivalentTo(GroundIds(remaining)));
+            Assert.That(encounter.SupplyCrates.Where(crate => crate.Source == SupplySource.Fixed)
+                .Select(crate => crate.EntityId), Is.EquivalentTo(fixedIds));
+
+            encounter.AdvanceFarm(209.99);
+            Assert.That(GroundIds(GroundBundles()), Is.EquivalentTo(GroundIds(remaining)));
+            encounter.AdvanceFarm(210);
+            var next = GroundBundles();
+            Assert.That(schedule.Cycles, Is.EqualTo(2));
+            Assert.That(schedule.NextSeconds, Is.EqualTo(420));
+            var additional = next.Where(row => remaining.All(old => old.id != row.id)).ToArray();
+            Assert.That(additional.Count(row => baseQuantities.ContainsKey(row.items[0].definition)), Is.EqualTo(70));
+            VerifyGround(additional, allStillPresent: false);
+            LogTallies("03:30", additional.Length);
+            encounter.AdvanceFarm(210);
+            Assert.That(GroundIds(GroundBundles()), Is.EquivalentTo(GroundIds(next)));
+            Assert.That(schedule.GeneratorCount, Is.LessThanOrEqualTo(2));
+            if (saved.matchSeed == 5)
+            {
+                Assert.That(schedule.GeneratorCount, Is.EqualTo(2));
+                Assert.That(schedule.Tally(LootGroup.Installation).unsupported, Is.EqualTo(1));
+                Assert.That(schedule.Tally(LootGroup.Installation).succeeded, Is.EqualTo(9));
+            }
+
+            SupplyCheckpoint[] GroundBundles() => encounter.SupplyCrates
+                .Where(crate => !crate.IsEmpty && crate.Source == SupplySource.ScheduledFarmQa)
+                .Select(crate => crate.CaptureSupply(Time.timeAsDouble, 1)).ToArray();
+
+            Dictionary<string, int> Ledger() => schedule.Capture().successful.ToDictionary(row => row.id, row => row.count);
+
+            static string[] GroundIds(IEnumerable<SupplyCheckpoint> rows) =>
+                rows.SelectMany(row => row.items.Select(item => $"{row.id}/{item.id}/{item.definition}")).ToArray();
+
+            void VerifyGround(SupplyCheckpoint[] rows, bool allStillPresent)
+            {
+                foreach (var row in rows)
+                {
+                    string id = row.items[0].definition;
+                    int quantity = baseQuantities.TryGetValue(id, out int count) ? count : supportQuantities[id];
+                    Assert.That(row.items.Length, Is.EqualTo(quantity), id);
+                    if (id == "ammo.box") Assert.That(row.items[0].contents.Length, Is.EqualTo(4));
+                    Assert.That(placement.TryResolve(row.position, 1, out var trusted), Is.True, row.position.ToString());
+                    Assert.That(Vector3.Distance(trusted, row.position), Is.LessThan(.02f));
+                }
+                var ids = rows.SelectMany(row => row.items).Select(item => item.id).ToArray();
+                Assert.That(ids.Distinct().Count(), Is.EqualTo(ids.Length));
+                if (allStillPresent)
+                    foreach (var definition in rows.SelectMany(row => row.items).GroupBy(item => item.definition))
+                        Assert.That(schedule.SuccessfulItems(definition.Key), Is.EqualTo(definition.Count()));
+            }
+
+            void LogTallies(string phase, int actualGround)
+            {
+                var basic = schedule.Tally(LootGroup.Basic);
+                var support = schedule.Tally(LootGroup.Installation);
+                Debug.Log($"CORE35B {phase}: new ground bundles={actualGround}; cumulative base={basic.succeeded}/{basic.Scheduled}, " +
+                    $"support={support.succeeded}/{support.Scheduled}, unsupported={support.unsupported}, " +
+                    $"location failures={basic.noPosition + support.noPosition}, generators={schedule.GeneratorCount}.");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RawWindMeasurementHeightIsRejectedByContinueWithoutChangingTheSlot()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

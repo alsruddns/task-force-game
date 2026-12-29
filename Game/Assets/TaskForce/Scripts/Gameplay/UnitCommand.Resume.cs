@@ -31,7 +31,7 @@ namespace TaskForce.Rts
             if (!HasMapSettlement || encounterStarted || restoreAttempted) return CheckpointStatus.Unavailable;
             var status = saved?.Validate() ?? CheckpointStatus.Unavailable;
             if (status != CheckpointStatus.Ok) return status;
-            if (!saved.HasResumeState)
+            if (!saved.HasResumeState || (saved.entities?.scheduledLoot != null) != scheduledLootQa)
                 return CheckpointStatus.Incompatible;
             if (!EnsureDeploymentSlots(saved.squad.members.Length))
                 return CheckpointStatus.Unavailable;
@@ -47,7 +47,7 @@ namespace TaskForce.Rts
                 staged.Begin(selection, settings.combat, settings.progression, settings.vision, settings.supplies,
                     settings.infection, FloorRules, coreMatch: true, map: mapPreview,
                     enableRoaming: settings.enableRoaming, enableEvacuation: settings.enableEvacuation,
-                    profile: profile, isolatedSettlement: isolated, restoring: saved);
+                    profile: profile, isolatedSettlement: isolated, restoring: saved, scheduledLootQa: scheduledLootQa);
                 previousParts = staged.CaptureEnvironmentParts();
                 status = staged.Resume(saved, this, settings.formation);
                 if (status != CheckpointStatus.Ok) return status;

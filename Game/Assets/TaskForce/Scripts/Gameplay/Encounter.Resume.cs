@@ -68,6 +68,7 @@ namespace TaskForce.Rts
             Statistics.Restore(resume.Statistics, resume.Squad, saved.elapsed);
 
             Farming = resume.Entities.Farm;
+            ScheduledLoot = resume.Entities.ScheduledLoot;
             positionRandom = resume.Entities.FarmPosition;
             farmStarted = now - saved.farmElapsed;
             supplyCrates.AddRange(resume.Entities.Supplies.Values);

@@ -27,7 +27,7 @@ namespace TaskForce.Rts
             farmEquipment = InventoryCatalog.FarmEquipment.Append(InventoryCatalog.StartingArmor(Config.coreStartingArmor)).ToArray();
         }
 
-        private void StartFarm(bool deferPopulation = false)
+        private void StartFarm(bool deferPopulation, bool scheduledLootQa)
         {
             if (farmPositions == null) return;
             var policy = farmLayout.farming ?? new FarmPolicy();
@@ -39,6 +39,7 @@ namespace TaskForce.Rts
             positionRandom = new CheckpointRandom(matchSeed ^ FarmPositionSeedSalt);
             Farming = new FarmSession(policy, farmLayout.regions.Length, matchSeed, fixedGenerators);
             farmStarted = Time.timeAsDouble;
+            if (scheduledLootQa) PrepareScheduledLoot(policy);
             if (!deferPopulation) AdvanceFarm(0);
         }
 
@@ -52,7 +53,9 @@ namespace TaskForce.Rts
 
         internal void AdvanceFarm(double elapsed)
         {
-            if (!MatchEnded) Farming?.Advance(elapsed, ResolveFarmItem, PlaceFarmItem);
+            if (MatchEnded) return;
+            if (ScheduledLoot != null) ScheduledLoot.Advance(elapsed, PlaceScheduledLoot);
+            else Farming?.Advance(elapsed, ResolveFarmItem, PlaceFarmItem);
         }
 
         private FarmSession.Candidate? ResolveFarmItem(FarmSession.Roll roll, int maximumLevel, Random random)
@@ -86,12 +89,15 @@ namespace TaskForce.Rts
             return definition.Level > 0 ? new FarmSession.Candidate(definition, definition.Level) : null;
         }
 
-        private FarmPlacement PlaceFarmItem(FarmSession.Roll roll, FarmSession.Candidate candidate)
+        private FarmPlacement PlaceFarmItem(FarmSession.Roll roll, FarmSession.Candidate candidate) =>
+            PlaceFarmBundle(roll.Region, candidate.Definition, roll.Quantity, SupplySource.Farm);
+
+        private FarmPlacement PlaceFarmBundle(int region, ItemDefinition definition, int quantity, SupplySource source)
         {
             Rect area = farmLayout.Bounds;
-            if (roll.Region >= 0)
+            if (region >= 0)
             {
-                Vector2 center = farmLayout.regions[roll.Region].center;
+                Vector2 center = farmLayout.regions[region].center;
                 float radius = farmLayout.farmingRegionRadius;
                 area = Rect.MinMaxRect(Mathf.Max(area.xMin, center.x - radius), Mathf.Max(area.yMin, center.y - radius),
                     Mathf.Min(area.xMax, center.x + radius), Mathf.Min(area.yMax, center.y + radius));
@@ -104,7 +110,7 @@ namespace TaskForce.Rts
                 if (!farmPositions.TryResolve(proposed, 1, out var point) ||
                     (point - farmLayout.formationStart).sqrMagnitude < 100 ||
                     supplyCrates.Any(crate => !crate.IsEmpty && (crate.Position - point).sqrMagnitude < 16)) continue;
-                AddInventoryCrate(point, candidate.Definition, roll.Quantity, SupplySource.Farm);
+                AddInventoryCrate(point, definition, quantity, source);
                 return FarmPlacement.Spawned;
             }
             return FarmPlacement.NoPosition;

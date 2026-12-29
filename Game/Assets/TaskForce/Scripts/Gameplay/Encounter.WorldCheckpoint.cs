@@ -34,7 +34,7 @@ namespace TaskForce.Rts
                 flares = FlareVision.CaptureReveal(now), radar = reconRadar.CaptureReveal(now, installedRadars),
                 environmentParts = CaptureEnvironmentParts(),
                 treeVariants = CaptureTreeVariants(),
-                farm = Farming.Capture(positionRandom)
+                farm = Farming.Capture(positionRandom), scheduledLoot = ScheduledLoot?.Capture()
             };
         }
 
@@ -52,7 +52,13 @@ namespace TaskForce.Rts
             {
                 Farm = Farming.RestorePreview(saved.farm), FarmPosition = CheckpointRandom.FromCheckpoint(saved.farm.position)
             };
-            if (result.Farm == null || result.FarmPosition == null) return false;
+            if (result.Farm == null || result.FarmPosition == null || (saved.scheduledLoot != null) != (ScheduledLoot != null))
+                return false;
+            if (saved.scheduledLoot != null)
+            {
+                result.ScheduledLoot = RestoreScheduledLoot(checkpoint, farmLayout.farming ?? new FarmPolicy());
+                if (result.ScheduledLoot == null) return false;
+            }
 
             var owners = squadMembers.ToDictionary(member => member.State.unitId, StringComparer.Ordinal);
             var itemIds = new HashSet<Guid>();
@@ -63,9 +69,18 @@ namespace TaskForce.Rts
             {
                 if (!TryRestoreMonster(monster, result, checkpoint.waves, now)) return false;
             }
+            var survivingScheduled = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (var supply in saved.supplies)
             {
                 if (!CheckpointPoint(supply.position, supply.floor)) return false;
+                if (supply.source == SupplySource.ScheduledFarmQa)
+                {
+                    if (result.ScheduledLoot == null || !ValidScheduledGroundBundle(supply)) return false;
+                    string id = supply.items[0].definition;
+                    survivingScheduled.TryGetValue(id, out int remaining);
+                    if (supply.items.Length > result.ScheduledLoot.SuccessfulItems(id) - remaining) return false;
+                    survivingScheduled[id] = remaining + supply.items.Length;
+                }
                 var items = new ItemInstance[supply.items.Length];
                 for (int i = 0; i < items.Length; i++)
                 {
