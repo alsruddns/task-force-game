@@ -45,11 +45,17 @@ namespace TaskForce.Rts
         }
 
         internal bool TryUsePointItem(Combatant actor, int slot, ItemInstance expected, System.Func<ItemDefinition, bool> place)
+            => expected?.Definition.NeedsPoint == true && TryApplySceneItem(actor, slot, expected, place);
+
+        internal bool TryUseLightTool(Combatant actor, int slot, ItemInstance expected, System.Func<ItemDefinition, bool> apply)
+            => expected?.Definition.Effect == ItemEffect.FlareTool && expected.Charges > 0 &&
+                TryApplySceneItem(actor, slot, expected, apply);
+
+        private bool TryApplySceneItem(Combatant actor, int slot, ItemInstance expected, System.Func<ItemDefinition, bool> apply)
         {
-            if (!CanUseInventory(actor) || actor.ActionBlocked || IsUsing || At(slot) != expected ||
-                expected?.Definition.NeedsPoint != true || (expected.Definition.Effect == ItemEffect.FlareTool && expected.Charges == 0))
+            if (!CanUseInventory(actor) || actor.ActionBlocked || IsUsing || (uint)slot >= generalCount ||
+                At(slot) != expected || !apply(expected.Definition))
                 return false;
-            if (!place(expected.Definition)) return false;
             actor.RecordUse(expected.Definition.Id, skill: false);
             if (expected.Definition.Effect != ItemEffect.FlareTool || --expected.Charges == 0)
                 RemoveFrom(slot, expected);

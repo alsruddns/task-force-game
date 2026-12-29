@@ -228,7 +228,7 @@ namespace TaskForce.Rts
                 ItemKind.MagazineBox => UiText.Get("InventoryBoxContents", name, item.BoxCount, UnitInventory.BoxCapacity),
                 ItemKind.Armor when item.Definition.HasTemporaryShield => DescribeSpecialArmor(item),
                 ItemKind.Active when item.Definition.Reusable => DescribeReusableSupport(item, name),
-                ItemKind.Active when item.Definition.Effect == ItemEffect.FlareTool => $"{name} ({item.Charges}/3)",
+                ItemKind.Active when item.Definition.Effect == ItemEffect.FlareTool => $"{name} ({item.Charges}/{EquipmentContent.LightToolCharges})",
                 ItemKind.Armor => UiText.Get("InventoryArmor", name, item.Definition.Level),
                 _ when item.Definition.HasRevisedStackLimit => UiText.Get("InventoryCappedStack", name,
                     inventorySubject.Quantity(slot), item.Definition.StackLimit),

@@ -217,6 +217,11 @@ namespace TaskForce.Rts
             if (!IsMapPreview || !TryGetSingleLivingMember(out var unit, out var actor) || unit.Inventory == null)
                 return SupplyActionResult.SelectOneLivingMember;
             if (unit.HasExtracted) return SupplyActionResult.ActionBlocked;
+            var item = unit.Inventory.At(slot);
+            if (item?.Definition.Effect == ItemEffect.FlareTool)
+                return AcceptsWorldInput && unit.Inventory.TryUseLightTool(actor, slot, item,
+                    definition => ActiveEncounter.RevealWithLightTool(unit.transform.position, definition))
+                    ? SupplyActionResult.ItemApplied : SupplyActionResult.ItemUnavailable;
             var result = unit.Inventory.UseSlot(actor, slot);
             if (result == SupplyActionResult.AimItem) ItemAimRequested?.Invoke(unit, slot, unit.Inventory.At(slot));
             return result;
@@ -229,7 +234,7 @@ namespace TaskForce.Rts
             if (item?.Definition.Installation.HasValue == true)
                 return ActiveEncounter.BeginItemInstallation(actor, slot, item, point, yaw, Time.timeAsDouble)
                     ? SupplyActionResult.Installing : SupplyActionResult.ItemUnavailable;
-            return source.Inventory.TryUsePointItem(actor, slot, item, definition => ActiveEncounter.PlaceItemFlare(source.transform.position, point, definition))
+            return source.Inventory.TryUsePointItem(actor, slot, item, definition => ActiveEncounter.PlaceLightMarker(source.transform.position, point, definition))
                 ? SupplyActionResult.ItemApplied : SupplyActionResult.ItemUnavailable;
         }
 

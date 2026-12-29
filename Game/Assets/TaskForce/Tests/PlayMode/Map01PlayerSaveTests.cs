@@ -2774,6 +2774,88 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator InventoryLightsUseMapHudAndContinueWithSharedAreasAndRemainingCharges()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            yield return null;
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var unit = command.SquadMembers[0];
+            var actor = unit.GetComponent<Combatant>();
+            string unitId = unit.UnitId;
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, Map01Probe.CampfirePad, Vector3.back), Is.True);
+            var marker = new ItemInstance(EquipmentContent.Find("flare"));
+            var tool = new ItemInstance(EquipmentContent.Find("flare-tool"));
+            Assert.That(unit.Inventory.TryStore(marker), Is.True);
+            Assert.That(unit.Inventory.TryStore(tool), Is.True);
+            Click("Select member 1");
+            yield return null;
+
+            var input = Object.FindFirstObjectByType<RtsInputController>();
+            Click("Inventory F1");
+            Assert.That(input.HandleEscape(allowPause: false), Is.True);
+            Assert.That(unit.Inventory.At(0), Is.SameAs(marker));
+            Assert.That(encounter.FlareVision.Areas, Is.Empty);
+            var point = unit.transform.position + Vector3.right;
+            Click("Inventory F1");
+            Assert.That(command.PlaceInventoryFlare(unit, 0, marker, point + Vector3.right * 301),
+                Is.EqualTo(SupplyActionResult.ItemUnavailable));
+            Assert.That(unit.Inventory.At(0), Is.SameAs(marker));
+            double mp = actor.Energy;
+            Assert.That(command.PlaceInventoryFlare(unit, 0, marker, point), Is.EqualTo(SupplyActionResult.ItemApplied));
+            Assert.That(input.HandleEscape(allowPause: false), Is.True);
+            Assert.That(unit.Inventory.At(0), Is.Null);
+            var markerArea = encounter.FlareVision.Areas.Single();
+            Assert.That(markerArea.Center, Is.EqualTo(point));
+            Assert.That(markerArea.Radius, Is.EqualTo(300));
+            Assert.That(markerArea.ExpiresAt - Time.timeAsDouble, Is.EqualTo(120).Within(.1));
+
+            Click("Inventory F2");
+            Assert.That(actor.Energy, Is.EqualTo(mp));
+            Assert.That(tool.Charges, Is.EqualTo(2));
+            Assert.That(unit.Inventory.IsUsing, Is.False);
+            var toolArea = encounter.FlareVision.Areas.Last();
+            Assert.That(toolArea.Center, Is.EqualTo(unit.transform.position));
+            Assert.That(toolArea.Radius, Is.EqualTo(200));
+            Assert.That(toolArea.ExpiresAt - Time.timeAsDouble, Is.EqualTo(60).Within(.1));
+            Assert.That(markerArea.Planar && toolArea.Planar, Is.True);
+            Click("Select member 2");
+            Assert.That(encounter.CanSquadSee(point + Vector3.right * 299 + Vector3.up * 100), Is.True);
+
+            yield return SaveGeneratorAndReturn(profile, "Shared inventory lights");
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, "Shared inventory lights");
+            yield return null;
+            encounter = command.ActiveEncounter;
+            unit = command.SquadMembers.Single(member => member.UnitId == unitId);
+            Assert.That(unit.Inventory.At(0), Is.Null);
+            var restoredTool = unit.Inventory.At(1);
+            Assert.That(restoredTool.InstanceId, Is.EqualTo(tool.InstanceId));
+            Assert.That(restoredTool.Charges, Is.EqualTo(2));
+            var restoredAreas = encounter.FlareVision.Areas;
+            Assert.That(restoredAreas.Select(area => area.Id), Is.EqualTo(new[] { markerArea.Id, toolArea.Id }));
+            Assert.That(restoredAreas.Select(area => area.Center), Is.EqualTo(new[] { markerArea.Center, toolArea.Center }));
+            for (int i = 0; i < restoredAreas.Count; i++)
+                Assert.That(restoredAreas[i].ExpiresAt - Time.timeAsDouble, Is.EqualTo(saved.entities.flares[i].remaining).Within(.5));
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            yield return null;
+            yield return null;
+            Assert.That(GameObject.Find("Inventory F2").GetComponentInChildren<Text>().text, Does.Contain("2/3"));
+            Click("Inventory F2");
+            Assert.That(restoredTool.Charges, Is.EqualTo(1));
+            Click("Inventory F2");
+            Assert.That(unit.Inventory.At(1), Is.Null);
+            Assert.That(encounter.FlareVision.Areas, Has.Count.EqualTo(4));
+        }
+
+        [UnityTest]
         public IEnumerator SupplyStorageUsesMapHudAndPersistsTransfersAndRecovery()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

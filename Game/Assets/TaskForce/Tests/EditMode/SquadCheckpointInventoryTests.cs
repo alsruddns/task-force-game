@@ -279,6 +279,7 @@ namespace TaskForce.Rts.Tests
         [TestCase("stamina", 2, 50, 0)]
         [TestCase("health-up", 2, 150, 90)]
         [TestCase("mobility-up", 2, .2f, 90)]
+        [TestCase("flare", 3, 300, 120)]
         public void SupportItemsEnforcePerSlotLimitsAndKeepFiveItemCheckpoints(string id, int limit, float amount, float duration)
         {
             var definition = id switch
@@ -289,7 +290,7 @@ namespace TaskForce.Rts.Tests
             };
             Assert.That(definition.StackLimit, Is.EqualTo(limit));
             Assert.That(definition.CheckpointStackLimit, Is.EqualTo(5));
-            Assert.That(definition.UseTime, Is.EqualTo(.5f));
+            Assert.That(definition.UseTime, Is.EqualTo(id == "flare" ? 0f : .5f));
             Assert.That(id == "treatment" ? definition.TreatmentHealing : definition.Magnitude, Is.EqualTo(amount));
             Assert.That(definition.Duration, Is.EqualTo(duration));
 

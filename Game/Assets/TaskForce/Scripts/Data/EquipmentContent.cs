@@ -54,6 +54,7 @@ namespace TaskForce.Rts
 
     internal static class EquipmentContent
     {
+        internal const int LightToolCharges = 3;
         internal const float CampfireRadius = 100;
         internal const double CampfireLifetime = 180;
         internal const double CampfireRecovery = 1.5;
@@ -75,8 +76,8 @@ namespace TaskForce.Rts
             ItemDefinition.Active("mobility-up", "ItemMobilityUp", ItemEffect.Mobility, .2f, 90, stack: 2, previousStack: 5),
             ItemDefinition.Active("guard-up", "ItemGuardUp", ItemEffect.Guard, 20, 30, level: 0),
             ItemDefinition.Active("stamina", "ItemStamina", ItemEffect.Stamina, 50, stack: 2, previousStack: 5),
-            ItemDefinition.Active("flare", "ItemFlare", ItemEffect.Flare, 0),
-            ItemDefinition.Active("flare-tool", "ItemFlareTool", ItemEffect.FlareTool, 0, stack: 1),
+            ItemDefinition.Active("flare", "ItemFlare", ItemEffect.Flare, 300, 120, stack: 3, previousStack: 5, useTime: 0),
+            ItemDefinition.Active("flare-tool", "ItemFlareTool", ItemEffect.FlareTool, 200, 60, stack: 1, useTime: 0),
             ItemDefinition.Active("fuel", "ItemFuel", ItemEffect.Fuel, 0),
             ItemDefinition.Active("barricade", "InstallationBarricade", ItemEffect.Barricade, 500, 2),
             ItemDefinition.Active("placed-light", "InstallationLight", ItemEffect.PlacedLight, 200, 2, stack: 1),

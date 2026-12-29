@@ -68,7 +68,7 @@ namespace TaskForce.Rts
             if ((!primary && (data.parts.Length != 0 || data.loaded != 0 || data.rounds != 0 || data.malfunction)) ||
                 (!box && (data.boxAcquired || data.contents.Length != 0)) || data.loaded is < 0 or > 1 ||
                 data.rounds < 0 || (data.loaded == 0 && data.rounds != 0) ||
-                (definition.Effect == ItemEffect.FlareTool ? data.charges is < 1 or > 3 : data.charges != 0) ||
+                (definition.Effect == ItemEffect.FlareTool ? data.charges is < 1 or > EquipmentContent.LightToolCharges : data.charges != 0) ||
                 !CheckpointNumber.Time(data.reuseRemaining) || (definition.Reusable ? data.reuseRemaining > definition.Cooldown + .000001 : data.reuseRemaining != 0) ||
                 !CheckpointNumber.Time(data.shieldReady) || !CheckpointNumber.Time(data.shieldExpires) ||
                 !CheckpointNumber.Time(data.shieldRemaining) || (data.shieldExpires == 0 && data.shieldRemaining != 0) ||

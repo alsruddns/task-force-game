@@ -253,7 +253,6 @@ namespace TaskForce.Rts
                         ItemEffect.HealthUp => "EncyclopediaHealthUp",
                         ItemEffect.Mobility => "EncyclopediaMobility",
                         ItemEffect.Guard => "EncyclopediaGuard",
-                        ItemEffect.Flare or ItemEffect.FlareTool => "EncyclopediaLightEffect",
                         ItemEffect.Fuel => "EncyclopediaFuel",
                         _ => null
                     };
@@ -261,6 +260,8 @@ namespace TaskForce.Rts
                 }
                 string supportInfo = item.Effect switch
                 {
+                    ItemEffect.Flare => UiText.Get("EncyclopediaLightMarker", item.Magnitude, item.Duration, item.StackLimit),
+                    ItemEffect.FlareTool => UiText.Get("EncyclopediaLightTool", item.Magnitude, item.Duration, EquipmentContent.LightToolCharges),
                     ItemEffect.Medical => UiText.Get("EncyclopediaMedicalKit", item.Magnitude, item.Duration, item.Cooldown),
                     ItemEffect.EnergyPack => UiText.Get("EncyclopediaEnergyPack", item.BonusCapacity, item.Magnitude),
                     ItemEffect.Communications => UiText.Get("EncyclopediaCommsGear", item.Magnitude * 100),
@@ -268,7 +269,7 @@ namespace TaskForce.Rts
                     _ => null
                 };
                 if (supportInfo != null) detail += "\n\n" + supportInfo;
-                if (item.HasRevisedStackLimit)
+                if (item.HasRevisedStackLimit && item.Effect != ItemEffect.Flare)
                     detail += "\n" + UiText.Get("EncyclopediaConsumableLimits", item.UseTime, item.StackLimit);
                 if (item.Effect == ItemEffect.Guard && item.Level == 0)
                     detail += "\n" + UiText.Get("EncyclopediaLegacyGuard");

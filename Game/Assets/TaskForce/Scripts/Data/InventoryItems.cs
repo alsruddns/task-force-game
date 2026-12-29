@@ -28,7 +28,7 @@ namespace TaskForce.Rts
         internal ItemEffect Effect { get; }
         internal float Magnitude { get; }
         internal float Duration { get; }
-        internal bool NeedsPoint => Effect is ItemEffect.Flare or ItemEffect.FlareTool || Installation.HasValue;
+        internal bool NeedsPoint => Effect == ItemEffect.Flare || Installation.HasValue;
         internal InstallationKind? Installation => Effect switch
         {
             ItemEffect.Barricade => InstallationKind.Barricade,
@@ -106,8 +106,8 @@ namespace TaskForce.Rts
         internal static ItemDefinition Attachment(string id, string key, int level, PartStats stats) =>
             new(id, key, ItemKind.Part, level, part: stats);
 
-        internal static ItemDefinition Active(string id, string key, ItemEffect effect, float magnitude, float duration = 0, int stack = 5, int level = 1, int previousStack = 0, float cooldown = 0) =>
-            new(id, key, ItemKind.Active, level: level, stack: stack, effect: effect, magnitude: magnitude, duration: duration, previousStack: previousStack, useTime: .5f, cooldown: cooldown);
+        internal static ItemDefinition Active(string id, string key, ItemEffect effect, float magnitude, float duration = 0, int stack = 5, int level = 1, int previousStack = 0, float cooldown = 0, float useTime = .5f) =>
+            new(id, key, ItemKind.Active, level: level, stack: stack, effect: effect, magnitude: magnitude, duration: duration, previousStack: previousStack, useTime: useTime, cooldown: cooldown);
 
         internal static ItemDefinition Passive(string id, string key, int level, ItemEffect effect, float magnitude, int bonusCapacity = 0) =>
             new(id, key, ItemKind.Passive, level, effect: effect, magnitude: magnitude, bonusCapacity: bonusCapacity);
@@ -285,7 +285,7 @@ namespace TaskForce.Rts
             if (loadedMagazines < 0 || loadedMagazines > (definition.Kind == ItemKind.Primary ? 1 : 0))
                 throw new ArgumentOutOfRangeException(nameof(loadedMagazines));
             if (loadedMagazines == 1) FillMagazine();
-            Charges = definition.Effect == ItemEffect.FlareTool ? 3 : 0;
+            Charges = definition.Effect == ItemEffect.FlareTool ? EquipmentContent.LightToolCharges : 0;
             if (definition.Kind != ItemKind.MagazineBox) return;
             contents = new List<ItemInstance>(UnitInventory.BoxCapacity);
             if (restoredId.HasValue) return;

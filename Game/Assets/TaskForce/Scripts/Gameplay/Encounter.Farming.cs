@@ -164,17 +164,23 @@ namespace TaskForce.Rts
         private bool ResolveFixedSupply(Vector3 requested, int floor, out Vector3 point) => farmPositions != null
             ? farmPositions.TryResolve(requested, floor, out point) : TryResolveSpawnPoint(requested, out point);
 
-        internal bool PlaceItemFlare(Vector3 origin, Vector3 point, ItemDefinition item)
+        internal bool PlaceLightMarker(Vector3 origin, Vector3 point, ItemDefinition item)
         {
-            const float range = 300;
+            const float placementRange = 300;
             var offset = new Vector2(point.x - origin.x, point.z - origin.z);
+            return item.Effect == ItemEffect.Flare && offset.sqrMagnitude <= placementRange * placementRange &&
+                RevealInventoryArea(point, item);
+        }
+
+        internal bool RevealWithLightTool(Vector3 position, ItemDefinition item) =>
+            item.Effect == ItemEffect.FlareTool && RevealInventoryArea(position, item);
+
+        private bool RevealInventoryArea(Vector3 point, ItemDefinition item)
+        {
             if (squadVision == null || farmLayout == null || !float.IsFinite(point.y) ||
-                !farmLayout.Bounds.Contains(new Vector2(point.x, point.z)) || offset.sqrMagnitude > range * range)
+                !farmLayout.Bounds.Contains(new Vector2(point.x, point.z)))
                 return false;
-            if (item.Effect == ItemEffect.FlareTool)
-                AddPlanarReveal(point, 200, 45);
-            else
-                AddTestFlare(point);
+            AddPlanarReveal(point, item.Magnitude, item.Duration);
             return true;
         }
 

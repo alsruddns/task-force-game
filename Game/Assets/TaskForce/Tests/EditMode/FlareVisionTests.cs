@@ -35,6 +35,30 @@ namespace TaskForce.Tests.EditMode
             Assert.That(flares.Covers(Vector3.right * 6, 7), Is.False);
         }
 
+        [Test]
+        public void InventoryLightsPreservePlanarUnionAndRelativeExpiryOnRestore()
+        {
+            var flares = new FlareVision();
+            var marker = EquipmentContent.Find("flare");
+            var tool = EquipmentContent.Find("flare-tool");
+            Assert.That(marker.StackLimit, Is.EqualTo(3));
+            Assert.That(marker.CheckpointStackLimit, Is.EqualTo(5));
+            Assert.That(tool.StackLimit, Is.EqualTo(1));
+            Assert.That(marker.Cooldown, Is.Zero);
+            Assert.That(tool.Cooldown, Is.Zero);
+            flares.Add(Vector3.zero, 0, new VisionSettings.FlareSettings
+                { radius = marker.Magnitude, durationSeconds = marker.Duration }, planar: true);
+            flares.Add(Vector3.right * 250, 0, new VisionSettings.FlareSettings
+                { radius = tool.Magnitude, durationSeconds = tool.Duration }, planar: true);
+            var restored = FlareVision.RestorePreview(flares.CaptureReveal(10), 1000);
+            Assert.That(restored.Covers(new Vector3(-300, 25, 0), 1000), Is.True);
+            Assert.That(restored.Covers(new Vector3(450, 40, 0), 1049.99), Is.True);
+            Assert.That(restored.Covers(new Vector3(451, 40, 0), 1000), Is.False);
+            Assert.That(restored.Covers(new Vector3(450, 40, 0), 1050), Is.False);
+            Assert.That(restored.Covers(new Vector3(200, 40, 0), 1050), Is.True);
+            Assert.That(restored.Covers(new Vector3(200, 40, 0), 1110), Is.False);
+        }
+
         [TestCase(0, 1)]
         [TestCase(1, 0)]
         [TestCase(-1, 1)]
