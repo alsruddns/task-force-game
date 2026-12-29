@@ -3963,6 +3963,145 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator BarricadeTooltipSeparatesChargesFromActivePlacementsAcrossContinue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile(10000);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            Click("Unlock engineer");
+            GameObject.Find("Team Name").GetComponent<InputField>().text = "Placement status";
+            Click("Add Engineer (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            yield return null;
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var member = command.SquadMembers.Single();
+            var actor = member.GetComponent<Combatant>();
+            var skill = ClassSkills.EngineerBarricade;
+            var input = command.GetComponent<RtsInputController>();
+            Assert.That(member.Progression.InvestSkill(GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            yield return InspectStatus(0, 1);
+
+            var layout = Resources.FindObjectsOfTypeAll<Map01Layout>().Single();
+            var pads = layout.terrainZones.Where(zone => zone.floor == 1 && zone.allowsPlacement)
+                .Select(zone => new Vector3(zone.bounds.center.x, 0, zone.bounds.center.y))
+                .Select(center => new[] { center + Vector3.back * 9, center + Vector3.back * 3,
+                    center + Vector3.forward * 3, center + Vector3.forward * 9 })
+                .First(points => points.All(point =>
+                    encounter.PlacementFloors.CheckPlacement(point, Time.timeAsDouble) == MapPlacementResult.Placed));
+
+            StandNear(pads[0]);
+            double initial = actor.Energy;
+            Assert.That(StartPlacement(pads[0]), Is.EqualTo(SkillResult.Preparing));
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(member.SkillOrders.Result, Is.EqualTo(SkillResult.Cancelled));
+            Assert.That(actor.Energy, Is.EqualTo(initial));
+            Assert.That(member.SkillOrders.Read(skill, Time.timeAsDouble).Charges, Is.EqualTo(1));
+            Assert.That(encounter.SkillBarricadesOwned(member), Is.Zero);
+
+            for (int i = 0; i < 3; i++)
+            {
+                StandNear(pads[i]);
+                double start = Time.timeAsDouble;
+                double energy = actor.Energy;
+                Assert.That(StartPlacement(pads[i]), Is.EqualTo(SkillResult.Preparing));
+                member.SkillOrders.Advance(start + 1.49);
+                Assert.That(encounter.SkillBarricadesOwned(member), Is.EqualTo(i));
+                Assert.That(member.SkillOrders.Read(skill, start + 1.49).Charges, Is.EqualTo(1));
+                Assert.That(actor.Energy, Is.EqualTo(energy));
+                member.SkillOrders.Advance(start + 1.5);
+                Assert.That(member.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.Energy, Is.EqualTo(energy - 40));
+                Assert.That(encounter.SkillBarricadesOwned(member), Is.EqualTo(i + 1));
+                var status = member.SkillOrders.Read(skill, start + 1.5);
+                Assert.That(status.Charges, Is.Zero);
+                Assert.That(status.Seconds, Is.EqualTo(15).Within(.001));
+                Assert.That(encounter.Installations.Last().BaseMaximumHealth, Is.EqualTo(500));
+                if (i < 2)
+                {
+                    Assert.That(member.SkillOrders.Read(skill, start + 16.49).Charges, Is.Zero);
+                    Assert.That(member.SkillOrders.Read(skill, start + 16.5).Charges, Is.EqualTo(1));
+                }
+            }
+            yield return InspectStatus(3, 0);
+            var stored = encounter.Installations.ToDictionary(item => item.EntityId, item => item.Health);
+            yield return SaveGeneratorAndReturn(profile, "Placement status");
+            MapMatchCheckpoint save;
+            (command, save) = ContinueGeneratorSave(profile, "Placement status");
+            encounter = command.ActiveEncounter;
+            member = command.SquadMembers.Single();
+            actor = member.GetComponent<Combatant>();
+            input = command.GetComponent<RtsInputController>();
+            Assert.That(encounter.SkillBarricadesOwned(member), Is.EqualTo(3));
+            Assert.That(encounter.Installations.Select(item => item.EntityId), Is.EquivalentTo(stored.Keys));
+            Assert.That(encounter.Installations.All(item => item.Health == stored[item.EntityId]), Is.True);
+            var restored = member.SkillOrders.Read(skill, Time.timeAsDouble);
+            Assert.That(restored.Charges, Is.Zero);
+            Assert.That(restored.Seconds, Is.EqualTo(save.squad.members[0].skills.Single(row => row.id == skill.Id).remaining).Within(.001));
+            yield return null;
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            yield return InspectStatus(3, 0);
+
+            member.SkillOrders.ReduceRemainingCooldown(skill, Time.timeAsDouble, 0);
+            StandNear(pads[3]);
+            double beforeCap = actor.Energy;
+            Assert.That(StartPlacement(pads[3]), Is.Not.EqualTo(SkillResult.Preparing));
+            Assert.That(actor.Energy, Is.EqualTo(beforeCap));
+            Assert.That(encounter.SkillBarricadesOwned(member), Is.EqualTo(3));
+            Assert.That(member.SkillOrders.Read(skill, Time.timeAsDouble).Charges, Is.EqualTo(1));
+            yield return InspectStatus(3, 1);
+
+            SkillResult StartPlacement(Vector3 point)
+            {
+                Click("Skill Q");
+                Assert.That(input.AimingSkill, Is.True);
+                return input.SubmitAimedSkill(new SkillTarget(point));
+            }
+
+            void StandNear(Vector3 point)
+            {
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, point, Vector3.right), Is.True);
+                Assert.That(Vector3.Distance(member.transform.position, point), Is.LessThanOrEqualTo(1));
+            }
+
+            static IEnumerator InspectStatus(int active, int charges)
+            {
+                var button = GameObject.Find("Skill Q");
+                double deadline = Time.realtimeSinceStartupAsDouble + 2;
+                while (button == null && Time.realtimeSinceStartupAsDouble < deadline)
+                {
+                    yield return null;
+                    button = GameObject.Find("Skill Q");
+                }
+                Assert.That(button, Is.Not.Null);
+                var events = button.GetComponent<UnityEngine.EventSystems.EventTrigger>();
+                events.OnPointerEnter(null);
+                yield return new WaitForSecondsRealtime(.15f);
+                var label = GameObject.Find("Training Tooltip").GetComponent<Text>();
+                Assert.That(label.text, Does.Contain(UiText.Get("SkillBarricadeActive", active, 3)));
+                Assert.That(label.text, Does.Contain(UiText.Get("SkillBarricadeCharges", 40, charges, 1)));
+                Assert.That(label.text.Contains(UiText.Get("SkillBarricadeAtLimit")), Is.EqualTo(active == 3));
+                if (charges == 0)
+                {
+                    var command = Object.FindFirstObjectByType<UnitCommand>();
+                    double remaining = command.ActiveSkillUnit.SkillOrders.Read(ClassSkills.EngineerBarricade, Time.timeAsDouble).Seconds;
+                    double seconds = Math.Ceiling(remaining);
+                    Assert.That(label.text, Does.Contain(UiText.Get("SkillBarricadeNextCharge", seconds))
+                        .Or.Contain(UiText.Get("SkillBarricadeNextCharge", seconds + 1)));
+                }
+                Assert.That(label.preferredHeight, Is.LessThanOrEqualTo(label.rectTransform.rect.height));
+                events.OnPointerExit(null);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PreparedBarricadeSkillKeepsItsChargeUntilCompletionAfterContinue()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

@@ -91,7 +91,7 @@ namespace TaskForce.Rts
             var slot = tooltipHovered ?? tooltipFocused;
             var definition = slot.HasValue ? command.ActiveDefinition(slot.Value) : null;
             string details = null;
-            bool radarDetails = false;
+            bool expandedDetails = false;
             if (definition?.IsMarksmanship == true)
             {
                 var bonus = actor.MarksmanshipBonuses;
@@ -106,13 +106,27 @@ namespace TaskForce.Rts
                         rank.Duration, rank.Energy, rank.Cooldown);
                 else if (definition == ClassSkills.ReconRadar)
                 {
-                    radarDetails = true;
+                    expandedDetails = true;
                     var (active, nextExpiry) = command.ActiveEncounter.ReconRadarStatus(actor.InstallationOwner, now);
                     details = UiText.Get("SkillReconRadarTooltip", label, rank.InstallationHealth, rank.Range,
                         rank.AreaRadius, rank.Duration, rank.Energy, rank.Cooldown) + "\n" +
                         UiText.Get("SkillReconRadarActive", active, Encounter.ReconRadarLimit);
                     if (active > 0)
                         details += " · " + UiText.Get("SkillReconRadarNextExpiry", Math.Ceiling(nextExpiry));
+                }
+                else if (definition == ClassSkills.EngineerBarricade)
+                {
+                    expandedDetails = true;
+                    var state = actor.InstallationOwner.SkillOrders.Read(definition, now);
+                    int active = command.ActiveEncounter.SkillBarricadesOwned(actor.InstallationOwner);
+                    details = UiText.Get("SkillBarricadeTooltip", label, rank.InstallationHealth, rank.Preparation,
+                        Encounter.PlacementReach) + "\n" +
+                        UiText.Get("SkillBarricadeCharges", state.Energy, state.Charges, state.Maximum);
+                    if (state.Seconds > 0)
+                        details += " · " + UiText.Get("SkillBarricadeNextCharge", Math.Ceiling(state.Seconds));
+                    details += "\n" + UiText.Get("SkillBarricadeActive", active, Encounter.BarricadeLimit);
+                    if (active >= Encounter.BarricadeLimit)
+                        details += " · " + UiText.Get("SkillBarricadeAtLimit");
                 }
                 else if (definition.Id == ClassSkills.RadioNetworkId)
                     details = UiText.Get("SkillRadioNetworkTooltip", label, rank.Range, rank.AreaRadius,
@@ -134,8 +148,8 @@ namespace TaskForce.Rts
             }
             trainingTooltipPanel.gameObject.SetActive(details != null);
             if (details == null) return;
-            trainingTooltipPanel.sizeDelta = new Vector2(448, radarDetails ? 71 : 55);
-            trainingTooltip.rectTransform.sizeDelta = new Vector2(426, radarDetails ? 61 : 45);
+            trainingTooltipPanel.sizeDelta = new Vector2(448, expandedDetails ? 71 : 55);
+            trainingTooltip.rectTransform.sizeDelta = new Vector2(426, expandedDetails ? 61 : 45);
             trainingTooltip.text = details;
         }
 

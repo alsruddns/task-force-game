@@ -46,7 +46,7 @@ namespace TaskForce.Rts
             excludedNpcDestinationTypes.Contains(item.Item?.Definition.Id);
         internal const double InstallationRecoverySeconds = 2;
         private const float InstallationContact = UnitInventory.TransferDistance;
-        private const int BarricadeLimit = 3;
+        internal const int BarricadeLimit = 3;
         internal const float PlacementReach = 1f;
         internal const int ReconRadarLimit = 2;
         internal MapFloorRules PlacementFloors => supportFloors;
@@ -159,15 +159,17 @@ namespace TaskForce.Rts
             }
         }
 
-        internal bool CanPlaceSkillBarricade(Combatant actor, Vector3 point)
+        internal int SkillBarricadesOwned(SquadUnit owner)
         {
-            if (!CanPlaceInstallation(actor, point)) return false;
             int count = 0;
             foreach (var value in installations)
-                if (value.Kind == InstallationKind.Barricade && value.Item == null && value.Owner == actor.InstallationOwner)
+                if (value.Kind == InstallationKind.Barricade && value.Item == null && value.Owner == owner)
                     count++;
-            return count < BarricadeLimit;
+            return count;
         }
+
+        internal bool CanPlaceSkillBarricade(Combatant actor, Vector3 point) =>
+            CanPlaceInstallation(actor, point) && SkillBarricadesOwned(actor.InstallationOwner) < BarricadeLimit;
 
         internal bool PlaceSkillBarricade(Combatant actor, Vector3 point, float yaw, int life) =>
             CanPlaceSkillBarricade(actor, point) && CreateInstallation(actor, InstallationKind.Barricade, point, yaw, life);
