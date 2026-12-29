@@ -38,7 +38,8 @@ namespace TaskForce.Rts
             }
             positionRandom = new CheckpointRandom(matchSeed ^ FarmPositionSeedSalt);
             Farming = new FarmSession(policy, farmLayout.regions.Length, matchSeed, fixedGenerators,
-                approvedBasicSupply: !scheduledLootQa, approvedInstallations: !scheduledLootQa);
+                approvedBasicSupply: !scheduledLootQa, approvedInstallations: !scheduledLootQa,
+                approvedOtherEquipment: !scheduledLootQa);
             farmStarted = Time.timeAsDouble;
             if (scheduledLootQa) PrepareScheduledLoot(policy, scheduledGearQa);
             if (!deferPopulation) AdvanceFarm(0);

@@ -24,10 +24,6 @@ namespace TaskForce.Rts
 
         private static readonly LootCandidate[] QaGearCatalog =
         {
-            new("gear.backpack", LootGroup.OtherEquipment, tier: 1),
-            new("gear.energy", LootGroup.OtherEquipment, tier: 2),
-            new("gear.communications", LootGroup.OtherEquipment, tier: 2),
-            new("gear.medical", LootGroup.OtherEquipment, tier: 2),
             new("armor.basic", LootGroup.Equipment, tier: 1, isArmor: true),
             new("armor.light", LootGroup.Equipment, tier: 1, isArmor: true),
             new("armor.reinforced", LootGroup.Equipment, tier: 2, isArmor: true),
@@ -44,7 +40,9 @@ namespace TaskForce.Rts
         private void PrepareScheduledLoot(FarmPolicy policy, bool gearQa)
         {
             scheduledGearQa = gearQa;
-            scheduledCatalog = gearQa ? ApprovedBasicAndInstallationLoot.Concat(QaGearCatalog)
+            scheduledCatalog = gearQa ? ApprovedBasicAndInstallationLoot
+                .Concat(EquipmentContent.ApprovedOtherGear.Select(item => new LootCandidate(item.Id, LootGroup.OtherEquipment, tier: item.Level)))
+                .Concat(QaGearCatalog)
                 .Concat(ApprovedEquipmentCatalog.Entries.Where(entry => entry.Status == EquipmentCatalogStatus.QaPart)
                     .Select(entry => new LootCandidate(entry.Id, LootGroup.Parts, tier: entry.Tier))).ToArray() : ApprovedBasicAndInstallationLoot;
             var resolve = CheckpointItemLookup();

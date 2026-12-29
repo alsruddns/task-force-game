@@ -1738,6 +1738,8 @@ namespace TaskForce.Rts.Tests
             encounter.AdvanceFarm(840);
             Assert.That(CountGear("gear.energy") + CountGear("gear.medical"), Is.Zero);
             int earlyBackpacks = CountGear("gear.backpack");
+            Assert.That(earlyBackpacks, Is.EqualTo(25));
+            Assert.That(encounter.Farming.OtherEquipmentPlaced, Is.EqualTo(25));
             encounter.AdvanceFarm(899.99);
             Assert.That(CountGear("gear.backpack"), Is.EqualTo(earlyBackpacks));
             Assert.That(CountGear("gear.energy") + CountGear("gear.medical"), Is.Zero);
@@ -1759,6 +1761,13 @@ namespace TaskForce.Rts.Tests
             var kit = unit.Inventory.At(0);
             Assert.That(kit.Definition.Id, Is.EqualTo("gear.medical"));
             int cycles = encounter.Farming.Cycles;
+            int placed = encounter.Farming.OtherEquipmentPlaced;
+            Assert.That(placed, Is.EqualTo(cycles * 5));
+            var approvedGear = EquipmentContent.ApprovedOtherGear.Select(definition => definition.Id).ToArray();
+            Assert.That(encounter.SupplyCrates.Where(crate => crate.Source == SupplySource.Farm && !crate.IsEmpty &&
+                crate.Equipment?.Id.StartsWith("gear.", StringComparison.Ordinal) == true).All(crate =>
+                    approvedGear.Contains(crate.Equipment.Id) && crate.CaptureSupply(Time.timeAsDouble, 1).items.Length == 1), Is.True);
+            Debug.Log($"TFCORE38F: placed={placed}/{cycles * 5}; backpacks={earlyBackpacks}; energy={CountGear("gear.energy")}; cycles={cycles}.");
             var remaining = ExistingFarmIds();
 
             Click("Inventory F1");
@@ -1779,6 +1788,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.ItemUnavailable));
             encounter.AdvanceFarm((cycles - 1) * 210);
             Assert.That(encounter.Farming.Cycles, Is.EqualTo(cycles));
+            Assert.That(encounter.Farming.OtherEquipmentPlaced, Is.EqualTo(placed));
             Assert.That(ExistingFarmIds(), Is.EquivalentTo(remaining));
 
             int CountGear(string id) => encounter.SupplyCrates.Count(crate =>

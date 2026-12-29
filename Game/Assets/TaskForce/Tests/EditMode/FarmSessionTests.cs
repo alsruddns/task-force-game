@@ -7,6 +7,47 @@ namespace TaskForce.Rts.Tests
 {
     public sealed class FarmSessionTests
     {
+        [Test]
+        public void ApprovedOtherEquipmentReplacesLegacyDrawsAndRestoresItsOwnPolicy()
+        {
+            var policy = new FarmPolicy();
+            var gear = policy.extraGroups.Single(group => group.id == "gear");
+            gear.earlyChance = gear.lateChance = 100;
+            gear.entries = new[] { new FarmPolicy.Entry("passive-gear", 100) };
+            int legacyAttempts = 0;
+            var legacy = new FarmSession(policy, 7, 123);
+            legacy.Advance(0, Resolve, Place);
+            Assert.That(legacyAttempts, Is.EqualTo(10));
+            var fresh = new FarmSession(policy, 7, 123, approvedOtherEquipment: true);
+            var old = fresh.RestorePreview(legacy.Capture(new CheckpointRandom(1)));
+            Assert.That(old.Advance(210, Resolve, Place), Is.True);
+            Assert.That(legacyAttempts, Is.EqualTo(20));
+            fresh.Advance(0, Resolve, Place);
+            Assert.That(legacyAttempts, Is.EqualTo(20));
+            Assert.That(fresh.OtherEquipmentPlaced, Is.EqualTo(5));
+            var resumed = legacy.RestorePreview(fresh.Capture(new CheckpointRandom(1)));
+            Assert.That(resumed.Advance(0, Resolve, Place), Is.False);
+            resumed.Advance(210, Resolve, Place);
+            Assert.That(resumed.OtherEquipmentPlaced, Is.EqualTo(10));
+            Assert.That(legacyAttempts, Is.EqualTo(20));
+            Assert.That(EquipmentContent.ApprovedOtherGear.Select(item => item.Id), Is.EquivalentTo(new[]
+                { "gear.backpack", "gear.energy", "gear.medical", "gear.communications" }));
+            Assert.That(EquipmentContent.PickApprovedOtherGear(3, new Random(9), _ => true).Level, Is.EqualTo(2));
+
+            FarmSession.Candidate? Resolve(FarmSession.Roll roll, int level, Random choices)
+            {
+                if (roll.Category == "passive-gear") legacyAttempts++;
+                return null;
+            }
+
+            FarmPlacement Place(FarmSession.Roll roll, FarmSession.Candidate item)
+            {
+                Assert.That(roll.Group, Is.EqualTo("other-equipment"));
+                Assert.That(roll.Quantity, Is.EqualTo(1));
+                Assert.That(item.Definition.Id, Is.EqualTo("gear.backpack"));
+                return FarmPlacement.Spawned;
+            }
+        }
         [TestCase(899, 99, 1, .99, "gear.backpack")]
         [TestCase(900, 69, 2, .99, "gear.backpack")]
         [TestCase(900, 70, 2, .10, "gear.medical")]

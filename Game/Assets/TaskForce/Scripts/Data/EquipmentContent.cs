@@ -107,6 +107,20 @@ namespace TaskForce.Rts
             ItemDefinition.Passive("gear.night-vision", "ItemNightVision", 0, ItemEffect.NightVision, NightVisionSight)
         };
 
+        internal static readonly IReadOnlyList<ItemDefinition> ApprovedOtherGear = Array.AsReadOnly(CarriedGear
+            .Where(item => item.Id is "gear.backpack" or "gear.energy" or "gear.medical" or "gear.communications")
+            .ToArray());
+
+        internal static ItemDefinition PickApprovedOtherGear(int requestedLevel, Random choices, Func<string, bool> capped)
+        {
+            for (int level = requestedLevel; level >= 1; level--)
+            {
+                var eligible = ApprovedOtherGear.Where(item => item.Level == level && (level != 3 || !capped(item.Id))).ToArray();
+                if (eligible.Length > 0) return eligible[choices.Next(eligible.Length)];
+            }
+            return null;
+        }
+
         private static readonly ItemDefinition[][] CarriedGearByLevel = Enumerable.Range(0, 4)
             .Select(level => CarriedGear.Where(item => item.Level == level).ToArray()).ToArray();
 
