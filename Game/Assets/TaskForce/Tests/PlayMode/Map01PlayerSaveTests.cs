@@ -643,7 +643,14 @@ namespace TaskForce.Rts.Tests
         private static string RescueRoster() => GameObject.Find("Evacuation Boarding Roster").GetComponent<Text>().text;
 
         [UnityTest]
-        public IEnumerator WorldObjectiveApproachCancelsAndContinuesToOneCompletion()
+        public IEnumerator WorldObjectiveApproachCancelsAndContinuesToOneCompletion() =>
+            WorldObjectiveApproachAndContinue(SurvivalObjectiveRules.Research, "ObjectiveResearchReceived");
+
+        [UnityTest]
+        public IEnumerator AlphaTeamApproachContinuesToOneContactConfirmation() =>
+            WorldObjectiveApproachAndContinue(SurvivalObjectiveRules.Rescue, "ObjectiveConfirmed");
+
+        private IEnumerator WorldObjectiveApproachAndContinue(string objectiveId, string completionNotice)
         {
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
@@ -654,7 +661,7 @@ namespace TaskForce.Rts.Tests
             var encounter = command.ActiveEncounter;
             SkipRoamingFixture(encounter);
             yield return null;
-            var site = encounter.SideObjectives.Sites.Single(value => value.Id == SurvivalObjectiveRules.Research);
+            var site = encounter.SideObjectives.Sites.Single(value => value.Id == objectiveId);
             encounter.Evacuation.Advance(site.AvailableAt - encounter.Evacuation.Elapsed);
             Assert.That(Map01Probe.ApproachObjective(command, site), Is.True);
 
@@ -676,8 +683,12 @@ namespace TaskForce.Rts.Tests
             }
             Assert.That(movedAway, Is.True);
             var camera = Object.FindFirstObjectByType<RtsCameraController>();
-            camera.FocusMapPoint(MapRoute.Flat(site.Point));
+            camera.FocusMapPoint(Vector3.zero);
             yield return null;
+            int objectiveButton = encounter.SideObjectives.Sites.ToList().IndexOf(site) + 1;
+            Click("Side objective " + objectiveButton);
+            Assert.That(camera.CaptureMatchPose().focus, Is.EqualTo(MapRoute.Flat(site.Point)));
+            Assert.That(member.SkillOrders.Pending, Is.Zero);
             Vector2 marker = camera.ViewCamera.WorldToScreenPoint(site.Point + Vector3.up);
             Assert.That(encounter.PickObjective(camera.ViewCamera, marker), Is.SameAs(site));
             var input = command.GetComponent<RtsInputController>();
@@ -692,8 +703,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Moving));
             command.ApproachObjective(site, append: true);
             Assert.That(member.SkillOrders.Pending, Is.EqualTo(2));
-            yield return SaveGeneratorAndReturn(profile, "Approaching research objective");
-            var continued = ContinueGeneratorSave(profile, "Approaching research objective");
+            yield return SaveGeneratorAndReturn(profile, "Approaching side objective");
+            var continued = ContinueGeneratorSave(profile, "Approaching side objective");
             command = continued.Item1;
             var saved = continued.Item2;
             Assert.That(saved.completedObjectives, Is.Empty);
@@ -701,7 +712,7 @@ namespace TaskForce.Rts.Tests
                 Is.EqualTo(new[] { site.Id, site.Id }));
 
             encounter = command.ActiveEncounter;
-            site = encounter.SideObjectives.Sites.Single(value => value.Id == SurvivalObjectiveRules.Research);
+            site = encounter.SideObjectives.Sites.Single(value => value.Id == objectiveId);
             member = command.SquadMembers.Single();
             var outcomes = new List<SkillResult>();
             command.ObjectiveInteractionChanged += (_, result) => outcomes.Add(result);
@@ -710,7 +721,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(encounter.SideObjectives.Capture(), Is.EqualTo(new[] { site.Id }));
             Assert.That(member.SkillOrders.Pending, Is.Zero);
             Assert.That(outcomes, Is.EqualTo(new[] { SkillResult.Applied, SkillResult.NoBenefit }));
-            Assert.That(HudStatus(), Is.EqualTo(UiText.Get("ObjectiveResearchReceived")));
+            Assert.That(HudStatus(), Is.EqualTo(UiText.Get(completionNotice)));
             Assert.That(command.InteractWithObjective(site), Is.False);
             Assert.That(profile.MatchHistoryCount, Is.Zero);
         }
@@ -810,12 +821,26 @@ namespace TaskForce.Rts.Tests
             var sites = encounter.SideObjectives.Sites;
             var rescue = sites.Single(site => site.Id == SurvivalObjectiveRules.Rescue);
             encounter.Evacuation.Advance(sites.Max(site => site.AvailableAt) - encounter.StatisticsTime);
+            yield return null;
+            Assert.That(encounter.ObjectiveVisible(rescue), Is.False);
+            string region = UiText.Get("WeatherRegionForest");
+            string knownFloor = UiText.Get("ObjectiveKnownFloor", region, rescue.Floor);
+            Assert.That(RescueCaption(), Does.Contain(region).And.Contain(UiText.Get("ObjectiveSearchArea")));
+            Assert.That(RescueCaption(), Does.Not.Contain(knownFloor));
+            var camera = Object.FindFirstObjectByType<RtsCameraController>();
+            Vector3 initialUnitPosition = command.SquadMembers[0].transform.position;
+            Assert.That(encounter.RegionalWeather.TryBounds(rescue.Region, out var searchArea), Is.True);
+            Click("Side objective 1");
+            Assert.That(camera.CaptureMatchPose().focus, Is.EqualTo(searchArea.center));
+            Assert.That(command.SquadMembers[0].transform.position, Is.EqualTo(initialUnitPosition));
+
             Assert.That(Map01Probe.ApproachObjective(command, rescue), Is.True);
             yield return null;
+            Assert.That(encounter.ObjectiveVisible(rescue), Is.True);
+            Assert.That(RescueCaption(), Does.Contain(knownFloor).And.Contain(UiText.Get("ObjectiveInteract")));
             Click("Side objective 1");
             Assert.That(encounter.SideObjectives.Capture(), Is.EqualTo(new[] { rescue.Id }));
-            Assert.That(GameObject.Find("Side objective 1").GetComponentInChildren<Text>().text,
-                Does.Contain(UiText.Get("ObjectiveCompleted")));
+            Assert.That(RescueCaption(), Does.Contain(UiText.Get("ObjectiveCompleted")).And.Not.Contain(knownFloor));
             Assert.That(GameObject.Find("Side objective 2").GetComponentInChildren<Text>().text,
                 Does.Contain(UiText.Get("ObjectiveResearch")));
 
@@ -842,6 +867,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(command.SquadMembers.Count, Is.EqualTo(squadSize));
             Assert.That(encounter.SideObjectives.Capture(), Is.EqualTo(new[] { rescue.Id }));
             Assert.That(encounter.SideObjectives.Completed(SurvivalObjectiveRules.Research), Is.False);
+            Assert.That(RescueCaption(), Does.Contain(UiText.Get("ObjectiveCompleted")).And.Not.Contain(knownFloor));
+            Assert.That(GameObject.Find("Side objective 1").GetComponent<Button>().interactable, Is.False);
             encounter.Evacuation.Advance(3300 - encounter.StatisticsTime);
             encounter.ResolveMapEvacuation();
             yield return null;
@@ -874,6 +901,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(history.Any(text => text.text.Contains(complete) && text.text.Contains(incomplete)), Is.True);
             Assert.That(profile.ExactExperience, Is.EqualTo(balance));
             Assert.That(profile.MatchHistoryCount, Is.EqualTo(1));
+
+            static string RescueCaption() => GameObject.Find("Side objective 1").GetComponentInChildren<Text>().text;
         }
 
         [UnityTest]

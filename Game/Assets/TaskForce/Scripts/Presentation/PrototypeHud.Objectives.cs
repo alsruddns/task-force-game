@@ -27,6 +27,9 @@ namespace TaskForce.Rts
                 PositionTop((RectTransform)objectiveButtons[index].transform, 4, 5 + index * 55, 142, 50);
                 PositionTop(objectiveCaptions[index].rectTransform, 3, 2, 136, 46);
                 objectiveCaptions[index].fontSize = 12;
+                objectiveCaptions[index].resizeTextForBestFit = true;
+                objectiveCaptions[index].resizeTextMinSize = 10;
+                objectiveCaptions[index].resizeTextMaxSize = 12;
                 objectiveCaptions[index].alignment = TextAnchor.MiddleCenter;
                 objectiveButtons[index].onClick.AddListener(() =>
                 {
@@ -36,9 +39,9 @@ namespace TaskForce.Rts
                     if (!command.AcceptsWorldInput || encounter == null ||
                         site?.Available(encounter.StatisticsTime) != true) return;
                     if (command.InteractWithObjective(site)) RefreshSideObjectiveHud();
-                    else if (encounter.ObjectiveVisible(site)) cameraController.FocusMapPoint(MapRoute.Flat(site.Point));
+                    else if (encounter.ObjectiveVisible(site)) cameraController.FocusMapPoint(site.Point);
                     else if (encounter.RegionalWeather.TryBounds(site.Region, out var region))
-                        cameraController.FocusMapPoint(region.center);
+                        cameraController.FocusMapPoint(new Vector3(region.center.x, 0f, region.center.y));
                 });
             }
             sideObjectivePanel.gameObject.SetActive(false);
@@ -84,8 +87,19 @@ namespace TaskForce.Rts
                 bool reachable = encounter.CanInteractWithObjective(activeUnit, site);
                 string status = UiText.Get(site.Completed
                     ? site.Id == SurvivalObjectiveRules.Research ? "ObjectiveResearchDone" : "ObjectiveCompleted"
-                    : approaching ? "ObjectiveApproaching" : reachable ? "ObjectiveInteract" : "ObjectiveLocate");
-                objectiveCaptions[index].text = UiText.Get(SurvivalObjectiveRules.Label(site.Id)) + "\n" + status;
+                    : approaching ? "ObjectiveApproaching" : reachable ? "ObjectiveInteract" :
+                        visible ? "ObjectiveLocate" : "ObjectiveSearchArea");
+                string title = UiText.Get(SurvivalObjectiveRules.Label(site.Id));
+                if (site.Completed)
+                {
+                    objectiveCaptions[index].text = title + "\n" + status;
+                }
+                else
+                {
+                    string region = WeatherRegionName(site.Region, UiText.IsKorean);
+                    string location = visible ? UiText.Get("ObjectiveKnownFloor", region, site.Floor) : region;
+                    objectiveCaptions[index].text = title + "\n" + location + "\n" + status;
+                }
                 objectiveButtons[index].interactable = !site.Completed;
             }
             sideObjectivePanel.gameObject.SetActive(any);

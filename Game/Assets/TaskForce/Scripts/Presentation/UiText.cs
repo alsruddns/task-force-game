@@ -296,6 +296,8 @@ namespace TaskForce.Rts
             ["ObjectiveResearch"] = ("Recover research", "연구 자료 회수"),
             ["ObjectiveFacility"] = ("Facility objective", "시설 목표"),
             ["ObjectiveInteract"] = ("Interact", "상호작용"),
+            ["ObjectiveSearchArea"] = ("Show search area", "수색 지역 보기"),
+            ["ObjectiveKnownFloor"] = ("{0} · F{1}", "{0} · {1}층"),
             ["ObjectiveLocate"] = ("Locate", "위치 보기"),
             ["ObjectiveCompleted"] = ("Completed", "완료"),
             ["ObjectiveApproaching"] = ("Approaching", "접근 중"),
