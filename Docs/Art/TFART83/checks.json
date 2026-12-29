@@ -1,0 +1,808 @@
+{
+  "status": "VISUAL CANDIDATE ONLY",
+  "source_sha256": {
+    "MPFB_Claire_Comparison.fbx": "688d38e11d93221e83b6c8515cd5343a653e15ecdb081e13080a210cb5116430",
+    "MPFB_Ethan_Comparison.fbx": "5d9cf551f05453c32b15a84dd22e1ad09ea41450856c7a804d649ae687bdd115",
+    "ART81_Cloud_Kneel_Candidate.blend": "393e5ea3f3c3b8bcbcd98108092ad0897136af57416995d3e0523999a7a7ba4e"
+  },
+  "bones": [
+    53,
+    53
+  ],
+  "mesh_counts": [
+    53,
+    39
+  ],
+  "source_samples": [
+    {
+      "frame": 1,
+      "claire_mesh_min_z": 0.005999999586492777,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.6836654567718505,
+      "pouch_hand_handle_gap_m": 0.03967365594195159,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.29786208271980286,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 3,
+      "claire_mesh_min_z": 0.006000008899718523,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.7421043539047241,
+      "pouch_hand_handle_gap_m": 0.03967362916624501,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.29786208271980286,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 5,
+      "claire_mesh_min_z": 0.005999997723847628,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.7211207771301269,
+      "pouch_hand_handle_gap_m": 0.03967366034343587,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.29786208271980286,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 7,
+      "claire_mesh_min_z": 0.0059999991208314896,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.7055082941055297,
+      "pouch_hand_handle_gap_m": 0.03967366034343587,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.29786208271980286,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 9,
+      "claire_mesh_min_z": 0.0060000005178153515,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.769557180404663,
+      "pouch_hand_handle_gap_m": 0.039673633567732264,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.29786208271980286,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 11,
+      "claire_mesh_min_z": 0.006000000052154064,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.8255091333389282,
+      "pouch_hand_handle_gap_m": 0.039673647505772014,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.29786208271980286,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 13,
+      "claire_mesh_min_z": 0.006000014953315258,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.8724187040328979,
+      "pouch_hand_handle_gap_m": 0.039673674281466204,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.29786208271980286,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 15,
+      "claire_mesh_min_z": 0.006000000052154064,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.854059042930603,
+      "pouch_hand_handle_gap_m": 0.039673674281466204,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.29786208271980286,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 17,
+      "claire_mesh_min_z": 0.006000000052154064,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.7899782085418701,
+      "pouch_hand_handle_gap_m": 0.039673674281466204,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.29786208271980286,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 19,
+      "claire_mesh_min_z": 0.006000000052154064,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.7419458055496215,
+      "pouch_hand_handle_gap_m": 0.039673674281466204,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.29786208271980286,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 21,
+      "claire_mesh_min_z": 0.006000000983476639,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.7344928407669067,
+      "pouch_hand_handle_gap_m": 0.039673674281466204,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.29786208271980286,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 23,
+      "claire_mesh_min_z": 0.0060000005178153515,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.711558403968811,
+      "pouch_hand_handle_gap_m": 0.039673674281466204,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.29786208271980286,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 25,
+      "claire_mesh_min_z": 0.005999999586492777,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.6836654567718505,
+      "pouch_hand_handle_gap_m": 0.039673674281466204,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.29786208271980286,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 27,
+      "claire_mesh_min_z": 0.0060000005178153515,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.6776618385314941,
+      "pouch_hand_handle_gap_m": 0.039673647505772014,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.29786208271980286,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 29,
+      "claire_mesh_min_z": 0.006000000052154064,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.6591720008850097,
+      "pouch_hand_handle_gap_m": 0.039673674281466204,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.29786208271980286,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 31,
+      "claire_mesh_min_z": 0.006000000052154064,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.6439434909820556,
+      "pouch_hand_handle_gap_m": 0.039673674281466204,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.29786208271980286,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 33,
+      "claire_mesh_min_z": 0.006000000052154064,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.6374103450775146,
+      "pouch_hand_handle_gap_m": 0.039673647505772014,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.29786208271980286,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 35,
+      "claire_mesh_min_z": 0.006000000052154064,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.6208154582977294,
+      "pouch_hand_handle_gap_m": 0.039673674281466204,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.29786208271980286,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 37,
+      "claire_mesh_min_z": 0.005999998189508915,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.596137466430664,
+      "pouch_hand_handle_gap_m": 0.039673674281466204,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.29786208271980286,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 39,
+      "claire_mesh_min_z": 0.006000000052154064,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.5907552862167358,
+      "pouch_hand_handle_gap_m": 0.039673674281466204,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.29786208271980286,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 41,
+      "claire_mesh_min_z": 0.005999992601573467,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.5882863426208496,
+      "pouch_hand_handle_gap_m": 0.03967367868294845,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.29786208271980286,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 43,
+      "claire_mesh_min_z": 0.006000000052154064,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.5799890184402465,
+      "pouch_hand_handle_gap_m": 0.03967365190725723,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.29786208271980286,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 45,
+      "claire_mesh_min_z": 0.006000000052154064,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.557685317993164,
+      "pouch_hand_handle_gap_m": 0.039673647505772014,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.29786208271980286,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 47,
+      "claire_mesh_min_z": 0.006000000052154064,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.5238484764099121,
+      "pouch_hand_handle_gap_m": 0.039673647505772014,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.29786208271980286,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 49,
+      "claire_mesh_min_z": 0.006000014953315258,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.4921146059036255,
+      "pouch_hand_handle_gap_m": 0.039673647505772014,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.29786208271980286,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 51,
+      "claire_mesh_min_z": 0.006000014953315258,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.46560651302337647,
+      "pouch_hand_handle_gap_m": 0.03759596962327172,
+      "pouch_rest_weight": 0.028000000000000004,
+      "ethan_pelvis_z": 0.29786208271980286,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 53,
+      "claire_mesh_min_z": 0.006000014953315258,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.368985595703125,
+      "pouch_hand_handle_gap_m": 0.1646686431291863,
+      "pouch_rest_weight": 0.216,
+      "ethan_pelvis_z": 0.29786208271980286,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 55,
+      "claire_mesh_min_z": 0.0060000005178153515,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.2273634696006775,
+      "pouch_hand_handle_gap_m": 0.3837642655600346,
+      "pouch_rest_weight": 0.5,
+      "ethan_pelvis_z": 0.2983274757862091,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 57,
+      "claire_mesh_min_z": 0.0060000005178153515,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.09710128843784332,
+      "pouch_hand_handle_gap_m": 0.5934980086729656,
+      "pouch_rest_weight": 0.7839999999999999,
+      "ethan_pelvis_z": 0.3015210032463074,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 59,
+      "claire_mesh_min_z": 0.0060000005178153515,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.018465476632118227,
+      "pouch_hand_handle_gap_m": 0.7319838511063885,
+      "pouch_rest_weight": 0.972,
+      "ethan_pelvis_z": 0.30658677220344543,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 61,
+      "claire_mesh_min_z": 0.0060000005178153515,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.007000001668930056,
+      "pouch_hand_handle_gap_m": 0.7528403621286365,
+      "pouch_rest_weight": 1,
+      "ethan_pelvis_z": 0.31216979026794434,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 63,
+      "claire_mesh_min_z": 0.0060000005178153515,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.007000001668930056,
+      "pouch_hand_handle_gap_m": 0.7528403621286365,
+      "pouch_rest_weight": 1,
+      "ethan_pelvis_z": 0.3167797327041626,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 65,
+      "claire_mesh_min_z": 0.0060000005178153515,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.007000001668930056,
+      "pouch_hand_handle_gap_m": 0.7524131482441815,
+      "pouch_rest_weight": 1,
+      "ethan_pelvis_z": 0.31871145963668823,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 67,
+      "claire_mesh_min_z": 0.0060000005178153515,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.007000001668930056,
+      "pouch_hand_handle_gap_m": 0.7524131482441815,
+      "pouch_rest_weight": 1,
+      "ethan_pelvis_z": 0.3317214250564575,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 69,
+      "claire_mesh_min_z": 0.0060000005178153515,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.007000001668930056,
+      "pouch_hand_handle_gap_m": 0.7517277032913272,
+      "pouch_rest_weight": 1,
+      "ethan_pelvis_z": 0.36379632353782654,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 71,
+      "claire_mesh_min_z": 0.0060000005178153515,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.007000001668930056,
+      "pouch_hand_handle_gap_m": 0.7517277032913272,
+      "pouch_rest_weight": 1,
+      "ethan_pelvis_z": 0.4047515392303467,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 73,
+      "claire_mesh_min_z": 0.0060000005178153515,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.007000001668930056,
+      "pouch_hand_handle_gap_m": 0.7509441443144194,
+      "pouch_rest_weight": 1,
+      "ethan_pelvis_z": 0.44515588879585266,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 75,
+      "claire_mesh_min_z": 0.0060000005178153515,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.007000001668930056,
+      "pouch_hand_handle_gap_m": 0.7509441443144194,
+      "pouch_rest_weight": 1,
+      "ethan_pelvis_z": 0.47601911425590515,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 77,
+      "claire_mesh_min_z": 0.0060000005178153515,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.007000001668930056,
+      "pouch_hand_handle_gap_m": 0.7499260269878294,
+      "pouch_rest_weight": 1,
+      "ethan_pelvis_z": 0.4883342981338501,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 79,
+      "claire_mesh_min_z": 0.0060000005178153515,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.007000001668930056,
+      "pouch_hand_handle_gap_m": 0.7499260269878294,
+      "pouch_rest_weight": 1,
+      "ethan_pelvis_z": 0.5048585534095764,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 81,
+      "claire_mesh_min_z": 0.0060000005178153515,
+      "ethan_mesh_min_z": 0.0060000005178153515,
+      "pouch_bottom_z": 0.007000001668930056,
+      "pouch_hand_handle_gap_m": 0.7487310239133795,
+      "pouch_rest_weight": 1,
+      "ethan_pelvis_z": 0.5463830232620239,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 83,
+      "claire_mesh_min_z": 0.0060000005178153515,
+      "ethan_mesh_min_z": 0.0060000005178153515,
+      "pouch_bottom_z": 0.007000001668930056,
+      "pouch_hand_handle_gap_m": 0.7487310239133795,
+      "pouch_rest_weight": 1,
+      "ethan_pelvis_z": 0.6006564497947693,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 85,
+      "claire_mesh_min_z": 0.0060000005178153515,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.007000001668930056,
+      "pouch_hand_handle_gap_m": 0.7479766185227883,
+      "pouch_rest_weight": 1,
+      "ethan_pelvis_z": 0.6553280353546143,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 87,
+      "claire_mesh_min_z": 0.0060000005178153515,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.007000001668930056,
+      "pouch_hand_handle_gap_m": 0.7479766185227883,
+      "pouch_rest_weight": 1,
+      "ethan_pelvis_z": 0.6979950666427612,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 89,
+      "claire_mesh_min_z": 0.0060000005178153515,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.007000001668930056,
+      "pouch_hand_handle_gap_m": 0.7484016846905374,
+      "pouch_rest_weight": 1,
+      "ethan_pelvis_z": 0.7150530219078064,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 91,
+      "claire_mesh_min_z": 0.0060000005178153515,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.007000001668930056,
+      "pouch_hand_handle_gap_m": 0.7514212535586602,
+      "pouch_rest_weight": 1,
+      "ethan_pelvis_z": 0.7216941714286804,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 93,
+      "claire_mesh_min_z": 0.006000014953315258,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.007000001668930056,
+      "pouch_hand_handle_gap_m": 0.7769066777545562,
+      "pouch_rest_weight": 1,
+      "ethan_pelvis_z": 0.7396107912063599,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 95,
+      "claire_mesh_min_z": 0.006000000052154064,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.007000001668930056,
+      "pouch_hand_handle_gap_m": 0.79401151561734,
+      "pouch_rest_weight": 1,
+      "ethan_pelvis_z": 0.7657924294471741,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 97,
+      "claire_mesh_min_z": 0.006000000052154064,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.007000001668930056,
+      "pouch_hand_handle_gap_m": 0.8008308465066744,
+      "pouch_rest_weight": 1,
+      "ethan_pelvis_z": 0.7972280383110046,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 99,
+      "claire_mesh_min_z": 0.006000000052154064,
+      "ethan_mesh_min_z": 0.0060000005178153515,
+      "pouch_bottom_z": 0.007000001668930056,
+      "pouch_hand_handle_gap_m": 0.80369349538387,
+      "pouch_rest_weight": 1,
+      "ethan_pelvis_z": 0.8327794671058655,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 101,
+      "claire_mesh_min_z": 0.006000000052154064,
+      "ethan_mesh_min_z": 0.0060000005178153515,
+      "pouch_bottom_z": 0.018484907746315005,
+      "pouch_hand_handle_gap_m": 0.7933770981653909,
+      "pouch_rest_weight": 0.976709241172051,
+      "ethan_pelvis_z": 0.8727197647094727,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 103,
+      "claire_mesh_min_z": 0.006000000052154064,
+      "ethan_mesh_min_z": 0.0060000005178153515,
+      "pouch_bottom_z": 0.0997176343202591,
+      "pouch_hand_handle_gap_m": 0.6653198200613087,
+      "pouch_rest_weight": 0.8174305033809166,
+      "ethan_pelvis_z": 0.9024847149848938,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 105,
+      "claire_mesh_min_z": 0.006000000052154064,
+      "ethan_mesh_min_z": 0.0060000005178153515,
+      "pouch_bottom_z": 0.23911276698112488,
+      "pouch_hand_handle_gap_m": 0.46948225834189516,
+      "pouch_rest_weight": 0.5679939894815929,
+      "ethan_pelvis_z": 0.9179953336715698,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 107,
+      "claire_mesh_min_z": 0.006000000052154064,
+      "ethan_mesh_min_z": 0.006000000052154064,
+      "pouch_bottom_z": 0.39023074746131897,
+      "pouch_hand_handle_gap_m": 0.24766823550657696,
+      "pouch_rest_weight": 0.3005259203606311,
+      "ethan_pelvis_z": 0.9223829507827759,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 109,
+      "claire_mesh_min_z": 0.006000000052154064,
+      "ethan_mesh_min_z": 0.005999998189508915,
+      "pouch_bottom_z": 0.5230339789390563,
+      "pouch_hand_handle_gap_m": 0.07690888610649638,
+      "pouch_rest_weight": 0.08715251690458292,
+      "ethan_pelvis_z": 0.9213502407073975,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 111,
+      "claire_mesh_min_z": 0.006000000052154064,
+      "ethan_mesh_min_z": 0.005999998189508915,
+      "pouch_bottom_z": 0.5998137617111206,
+      "pouch_hand_handle_gap_m": 0.039673674281466204,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.9199391603469849,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 113,
+      "claire_mesh_min_z": 0.006000000983476639,
+      "ethan_mesh_min_z": 0.005999998189508915,
+      "pouch_bottom_z": 0.6371224546432495,
+      "pouch_hand_handle_gap_m": 0.039673674281466204,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.9197195172309875,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 115,
+      "claire_mesh_min_z": 0.006000000052154064,
+      "ethan_mesh_min_z": 0.005999998189508915,
+      "pouch_bottom_z": 0.6503893756866455,
+      "pouch_hand_handle_gap_m": 0.039673647505772014,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.9197195172309875,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 117,
+      "claire_mesh_min_z": 0.006000000052154064,
+      "ethan_mesh_min_z": 0.005999998189508915,
+      "pouch_bottom_z": 0.6569475555419921,
+      "pouch_hand_handle_gap_m": 0.039673674281466204,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.9197195172309875,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 119,
+      "claire_mesh_min_z": 0.006000000052154064,
+      "ethan_mesh_min_z": 0.005999998189508915,
+      "pouch_bottom_z": 0.6614722633361816,
+      "pouch_hand_handle_gap_m": 0.039673674281466204,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.9197195172309875,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 121,
+      "claire_mesh_min_z": 0.005999999586492777,
+      "ethan_mesh_min_z": 0.005999998189508915,
+      "pouch_bottom_z": 0.6689625406265258,
+      "pouch_hand_handle_gap_m": 0.039673674281466204,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.9197195172309875,
+      "gold_scale": 0.35199999809265137
+    },
+    {
+      "frame": 123,
+      "claire_mesh_min_z": 0.005999999586492777,
+      "ethan_mesh_min_z": 0.005999998189508915,
+      "pouch_bottom_z": 0.6760507249832153,
+      "pouch_hand_handle_gap_m": 0.039673647505772014,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.9197195172309875,
+      "gold_scale": 0.8960000276565552
+    },
+    {
+      "frame": 125,
+      "claire_mesh_min_z": 0.005999999586492777,
+      "ethan_mesh_min_z": 0.005999998189508915,
+      "pouch_bottom_z": 0.6831615591049194,
+      "pouch_hand_handle_gap_m": 0.039673674281466204,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.9197195172309875,
+      "gold_scale": 1.0
+    },
+    {
+      "frame": 127,
+      "claire_mesh_min_z": 0.005999999586492777,
+      "ethan_mesh_min_z": 0.005999998189508915,
+      "pouch_bottom_z": 0.6836654567718505,
+      "pouch_hand_handle_gap_m": 0.039673674281466204,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.9197195172309875,
+      "gold_scale": 1.0
+    },
+    {
+      "frame": 129,
+      "claire_mesh_min_z": 0.005999999586492777,
+      "ethan_mesh_min_z": 0.005999998189508915,
+      "pouch_bottom_z": 0.6836654567718505,
+      "pouch_hand_handle_gap_m": 0.039673674281466204,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.9197195172309875,
+      "gold_scale": 0.873799741268158
+    },
+    {
+      "frame": 131,
+      "claire_mesh_min_z": 0.005999999586492777,
+      "ethan_mesh_min_z": 0.005999998189508915,
+      "pouch_bottom_z": 0.6836654567718505,
+      "pouch_hand_handle_gap_m": 0.039673674281466204,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.9197195172309875,
+      "gold_scale": 0.5829904079437256
+    },
+    {
+      "frame": 133,
+      "claire_mesh_min_z": 0.005999999586492777,
+      "ethan_mesh_min_z": 0.005999998189508915,
+      "pouch_bottom_z": 0.6836654567718505,
+      "pouch_hand_handle_gap_m": 0.039673674281466204,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.9197195172309875,
+      "gold_scale": 0.25925925374031067
+    },
+    {
+      "frame": 135,
+      "claire_mesh_min_z": 0.005999999586492777,
+      "ethan_mesh_min_z": 0.005999998189508915,
+      "pouch_bottom_z": 0.6836654567718505,
+      "pouch_hand_handle_gap_m": 0.039673674281466204,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.9197195172309875,
+      "gold_scale": 0.03429355099797249
+    },
+    {
+      "frame": 137,
+      "claire_mesh_min_z": 0.005999999586492777,
+      "ethan_mesh_min_z": 0.005999998189508915,
+      "pouch_bottom_z": 0.6836654567718505,
+      "pouch_hand_handle_gap_m": 0.039673674281466204,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.9197195172309875,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 139,
+      "claire_mesh_min_z": 0.005999999586492777,
+      "ethan_mesh_min_z": 0.005999998189508915,
+      "pouch_bottom_z": 0.6836654567718505,
+      "pouch_hand_handle_gap_m": 0.039673674281466204,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.9197195172309875,
+      "gold_scale": 0.0010000000474974513
+    },
+    {
+      "frame": 141,
+      "claire_mesh_min_z": 0.005999999586492777,
+      "ethan_mesh_min_z": 0.005999998189508915,
+      "pouch_bottom_z": 0.6836654567718505,
+      "pouch_hand_handle_gap_m": 0.039673674281466204,
+      "pouch_rest_weight": 0,
+      "ethan_pelvis_z": 0.9197195172309875,
+      "gold_scale": 0.0010000000474974513
+    }
+  ],
+  "render_frames": [
+    1,
+    5,
+    9,
+    13,
+    17,
+    21,
+    25,
+    29,
+    33,
+    37,
+    41,
+    45,
+    49,
+    53,
+    57,
+    61,
+    65,
+    69,
+    73,
+    77,
+    81,
+    85,
+    89,
+    93,
+    97,
+    101,
+    105,
+    109,
+    113,
+    117,
+    121,
+    125,
+    129,
+    133,
+    137,
+    141
+  ],
+  "near_frames": [
+    25,
+    59,
+    81,
+    109,
+    125
+  ],
+  "device": "CPU",
+  "threads": 2,
+  "samples": 12,
+  "clinical_or_gameplay": false,
+  "missing_texture_fallback_materials": [
+    "Art22_JacketBaked",
+    "Complexion",
+    "Complexion.001",
+    "Iris_Dark",
+    "Iris_Dark.001",
+    "Pupil_Dark",
+    "Pupil_Dark.001",
+    "Tailored_Boot",
+    "Tailored_Boot.001",
+    "Tailored_Jacket",
+    "Tailored_Jacket.001",
+    "Tailored_Trousers",
+    "Tailored_Trousers.001"
+  ],
+  "video": {
+    "frames": 44,
+    "fps": 8,
+    "duration": 5.5,
+    "codec": "h264",
+    "audio": false,
+    "sha256": "9994e4fb0740b8c8912099d59daf0a8c070038df66d8688411067c6005777682",
+    "decode": "PASS"
+  },
+  "floor_min_z": [
+    0.005999992601573467,
+    0.005999998189508915
+  ],
+  "rest_pouch_bottom_min_z": 0.007000001668930056,
+  "carry_handle_gap_max_m": 0.03967367868294845,
+  "first_gold_frame": 121
+}
