@@ -959,6 +959,7 @@ namespace TaskForce.Rts
                 "이 실행의 프리셋은 종료하면 사라집니다.\n불러오면 임시 오브젝트를 지우고 초기화 기준으로 사용합니다."),
             ["SandboxPresetNone"] = ("No saved presets", "저장된 프리셋 없음"),
             ["SandboxPresetSelection"] = ("{0} · {1}/{2}", "{0} · {1}/{2}"),
+            ["SandboxPresetWeather"] = ("Weather: {0}", "기상: {0}"),
             ["SandboxPresetName"] = ("New preset name", "새 프리셋 이름"),
             ["SandboxPresetSave"] = ("Save current setup as new", "현재 설정을 새 이름으로 저장"),
             ["SandboxPresetCopy"] = ("Copy selected preset", "선택 프리셋 복제"),

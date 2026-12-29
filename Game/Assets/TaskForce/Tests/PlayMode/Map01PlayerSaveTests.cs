@@ -1723,11 +1723,40 @@ namespace TaskForce.Rts.Tests
             yield return null;
             AssertReset();
 
+            Click("Sandbox Blizzard Weather");
+            Click("Open Sandbox Presets");
+            GameObject.Find("Sandbox Preset Name").GetComponent<InputField>().text = "Blizzard baseline";
+            Click("Save Sandbox Preset");
+            Click("Close Sandbox Presets");
+            yield return null;
+            Click("Sandbox Clear Weather");
+            Click("Open Sandbox Presets");
+            Click("Load Sandbox Preset");
+            Click("Close Sandbox Presets");
+            yield return null;
+            AssertReset(WeatherKind.Snow);
+            Assert.That(GameObject.Find("Sandbox Blizzard Weather").GetComponent<Button>().interactable, Is.False);
+            Assert.That(GameObject.Find("Sandbox Clear Weather").GetComponent<Button>().interactable, Is.True);
+
+            Click("Sandbox Clear Weather");
+            Click("Reset Sandbox Session");
+            yield return null;
+            AssertReset(WeatherKind.Snow);
+
             Click("Select Sandbox Campfire");
             Click("Grant Sandbox Storage");
             yield return FocusPad();
-            Click("Sandbox Blizzard Weather");
             yield return Place();
+            hp = command.SandboxRecovery.Health;
+            yield return new WaitForSeconds(.3f);
+            Assert.That(command.SandboxRecovery.Health, Is.GreaterThan(hp));
+
+            Click("Open Sandbox Presets");
+            Click("Previous Sandbox Preset");
+            Click("Load Sandbox Preset");
+            Click("Close Sandbox Presets");
+            yield return null;
+            AssertReset();
             Click("Exit Sandbox Session");
             Assert.That(command.SandboxInstallation, Is.Null);
             Assert.That(command.SandboxWeather, Is.EqualTo(WeatherKind.None));
@@ -1751,9 +1780,9 @@ namespace TaskForce.Rts.Tests
                 Assert.That(command.SandboxInstallation, Is.Not.Null);
             }
 
-            void AssertReset()
+            void AssertReset(WeatherKind weather = WeatherKind.None)
             {
-                Assert.That(command.SandboxWeather, Is.EqualTo(WeatherKind.None));
+                Assert.That(command.SandboxWeather, Is.EqualTo(weather));
                 Assert.That(command.SandboxInstallation, Is.Null);
                 Assert.That(command.SandboxRecovery, Is.EqualTo((1d, 0d, 0d, true)));
                 Assert.That(member.Inventory.Count(id), Is.Zero);

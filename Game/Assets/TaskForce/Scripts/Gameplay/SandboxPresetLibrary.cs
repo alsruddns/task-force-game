@@ -19,6 +19,8 @@ namespace TaskForce.Rts
         public MatchCameraPose camera;
         public double health, energy, stamina;
         public bool affected;
+        // Presets saved before weather support omit this field and default to None.
+        public WeatherKind weather;
         public Supply[] supplies;
 
         internal bool Valid
@@ -28,6 +30,7 @@ namespace TaskForce.Rts
                 if (!CheckpointNumber.Vector(position) || !float.IsFinite(yaw) || !camera.Usable ||
                     (camera.hasYaw && !float.IsFinite(camera.yaw)) ||
                     !CheckpointNumber.Time(health) || !CheckpointNumber.Time(energy) || !CheckpointNumber.Time(stamina) ||
+                    weather is not (WeatherKind.None or WeatherKind.Snow) ||
                     supplies == null || supplies.Length > UnitInventory.GeneralSlots) return false;
                 int occupied = 0;
                 foreach (var item in supplies)

@@ -44,6 +44,14 @@ namespace TaskForce.Rts
                 selected ? sandboxPresetIndex + 1 : 0, count), 138, 139, 400, 34, 17);
             selectedLabel.alignment = TextAnchor.MiddleCenter;
             selectedLabel.supportRichText = false;
+            if (selected)
+            {
+                var weather = sandboxPresets.Entries[sandboxPresetIndex].settings.weather;
+                var weatherLabel = Label(saveCard, UiText.Get("SandboxPresetWeather",
+                    UiText.Get(weather == WeatherKind.Snow ? "SandboxWeatherBlizzard" : "SandboxWeatherClear")),
+                    138, 175, 400, 24, 15);
+                weatherLabel.alignment = TextAnchor.MiddleCenter;
+            }
             SaveButton(saveCard, "Previous Sandbox Preset", "SavePrevious", 24, 139, 106, () => BrowseSandboxPresets(-1))
                 .interactable = sandboxPresetIndex > 0;
             SaveButton(saveCard, "Next Sandbox Preset", "SaveNext", 548, 139, 106, () => BrowseSandboxPresets(1))

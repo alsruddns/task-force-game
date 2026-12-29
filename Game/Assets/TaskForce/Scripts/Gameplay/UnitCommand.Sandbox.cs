@@ -207,7 +207,8 @@ namespace TaskForce.Rts
             return new SandboxPreset
             {
                 position = position, yaw = member.transform.eulerAngles.y, camera = camera,
-                health = health, energy = energy, stamina = stamina, affected = affected, supplies = items.ToArray()
+                health = health, energy = energy, stamina = stamina, affected = affected,
+                weather = SandboxWeather, supplies = items.ToArray()
             };
         }
 
@@ -220,7 +221,7 @@ namespace TaskForce.Rts
             if (!TrySandboxPresetPosition(preset.position, out var target)) return false;
             var pack = UnitInventory.RestoreSandboxPack(preset.supplies, FindSandboxSupply);
             return pack != null && RestartSandboxAt(new Pose(target, Quaternion.Euler(0f, preset.yaw, 0f)), pack,
-                (preset.health, preset.energy, preset.stamina, preset.affected));
+                (preset.health, preset.energy, preset.stamina, preset.affected), preset.weather);
 
             ItemDefinition FindSandboxSupply(string id)
             {
@@ -245,10 +246,11 @@ namespace TaskForce.Rts
             if (!AcceptsSandboxInput) return false;
             var maximum = SandboxRecoveryMaximum;
             return RestartSandboxAt(sandboxInitialPose, UnitInventory.CreateSandboxPack(),
-                (maximum.Health, maximum.Energy, maximum.Stamina, false));
+                (maximum.Health, maximum.Energy, maximum.Stamina, false), WeatherKind.None);
         }
 
-        private bool RestartSandboxAt(Pose pose, UnitInventory pack, (double Health, double Energy, double Stamina, bool Affected) recovery)
+        private bool RestartSandboxAt(Pose pose, UnitInventory pack,
+            (double Health, double Energy, double Stamina, bool Affected) recovery, WeatherKind weather)
         {
             var member = SandboxMember;
             var navigation = member.Navigation;
@@ -266,7 +268,7 @@ namespace TaskForce.Rts
             SandboxPiles = Array.Empty<SupplyCrate>();
             ResetSandboxInstallation();
             ClearSandboxMonsterPreview();
-            SandboxWeather = WeatherKind.None;
+            SandboxWeather = weather;
             SandboxRecovery = recovery;
             selection.SelectSingle(member, false);
             sandboxEnteredFrame = Time.frameCount;

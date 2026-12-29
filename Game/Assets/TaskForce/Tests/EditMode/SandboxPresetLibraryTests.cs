@@ -11,6 +11,7 @@ namespace TaskForce.Rts.Tests
             string json = "";
             var library = new SandboxPresetLibrary(persist: value => json = value);
             var settings = Setup();
+            settings.weather = WeatherKind.Snow;
             Assert.That(library.Add("   ", settings), Is.EqualTo(SandboxPresetResult.InvalidName));
             Assert.That(json, Is.Empty);
             Assert.That(library.Add("  Recovery  ", settings), Is.EqualTo(SandboxPresetResult.Saved));
@@ -23,6 +24,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(restored.Entries[1].settings.position, Is.EqualTo(settings.position));
             Assert.That(restored.Entries[1].settings.camera, Is.EqualTo(settings.camera));
             Assert.That(restored.Entries[1].settings.health, Is.EqualTo(settings.health));
+            Assert.That(restored.Entries[0].settings.weather, Is.EqualTo(WeatherKind.Snow));
+            Assert.That(restored.Entries[1].settings.weather, Is.EqualTo(WeatherKind.Snow));
             Assert.That(restored.Entries[1].settings.supplies[0].quantity, Is.EqualTo(2));
             Assert.That(restored.Delete(0), Is.EqualTo(SandboxPresetResult.Deleted));
             Assert.That(new SandboxPresetLibrary(json).Entries[0].name, Is.EqualTo("Second"));
@@ -46,6 +49,24 @@ namespace TaskForce.Rts.Tests
             Assert.That(pack.Quantity(3), Is.EqualTo(2));
             Assert.That(pack.Quantity(0), Is.Zero);
             Assert.That(UnitInventory.RestoreSandboxPack(setup.supplies, _ => null), Is.Null);
+        }
+
+        [Test]
+        public void PresetWithoutWeatherDefaultsToClearAndUnsupportedWeatherIsRejected()
+        {
+            string json = "";
+            var library = new SandboxPresetLibrary(persist: value => json = value);
+            Assert.That(library.Add("Clear", Setup()), Is.EqualTo(SandboxPresetResult.Saved));
+            Assert.That(json, Does.Contain("\"weather\":0,"));
+            var legacy = new SandboxPresetLibrary(json.Replace("\"weather\":0,", ""));
+            Assert.That(legacy.Available, Is.True);
+            Assert.That(legacy.Entries[0].settings.weather, Is.EqualTo(WeatherKind.None));
+
+            string unsupported = json.Replace("\"weather\":0,", $"\"weather\":{(int)WeatherKind.Fog},");
+            var invalid = new SandboxPresetLibrary(unsupported, value => unsupported = value);
+            Assert.That(invalid.Available, Is.False);
+            Assert.That(invalid.Add("Other", Setup()), Is.EqualTo(SandboxPresetResult.Unavailable));
+            Assert.That(unsupported, Does.Contain($"\"weather\":{(int)WeatherKind.Fog},"));
         }
 
         private static SandboxPreset Setup() => new()
