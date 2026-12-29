@@ -17,7 +17,7 @@ namespace TaskForce.Rts
         private void CreateSurvivalWavePanel()
         {
             survivalWavesPanel = CreatePanel("Survival Wave Panel", objectivePanel, Vector2.zero,
-                new Vector2(0, -82), new Vector2(336, 113));
+                new Vector2(0, -82 - WindRowHeight), new Vector2(336, 113));
             survivalWavesPanel.pivot = new Vector2(0, 1);
             survivalWavesPanel.GetComponent<Image>().raycastTarget = false;
             survivalWaveTimer = CreateLabel("Survival Wave Timer", survivalWavesPanel, 12, 4, 310);

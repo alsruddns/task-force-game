@@ -9,6 +9,9 @@ namespace TaskForce.Rts
         public CombatSettings Config { get; private set; }
         internal WorldClock WorldTime { get; private set; }
         internal WeatherCycle Weather { get; private set; }
+        private WindCycle wind;
+        private double windElapsed;
+        internal WindState? Wind => wind?.At(Evacuation?.Elapsed ?? windElapsed);
         internal RegionalWeather RegionalWeather { get; private set; }
         internal bool RegionalWeatherVisible { get; private set; }
         private System.Action<WeatherCycle.WeatherEvent, double> applyRegionalDamage;
@@ -54,6 +57,7 @@ namespace TaskForce.Rts
             if (Farming != null && WaveDemo?.Status.Phase != WavePhase.Cleared) AdvanceFarm(now - farmStarted);
             if (CoreMatch && step > 0 && WaveDemo?.Status.Phase != WavePhase.Cleared)
             {
+                windElapsed += step;
                 AdvanceEnvironment(step);
                 if (!MatchEnded)
                 {
@@ -322,6 +326,7 @@ namespace TaskForce.Rts
             if (coreMatch)
             {
                 matchSeed = restoring?.matchSeed ?? ReadMatchSeed();
+                wind = new WindCycle(matchSeed);
                 // An independent stream keeps the existing farming sequence stable.
                 WorldTime = new WorldClock(map?.worldTime ?? new WorldTimeSettings(), new System.Random(matchSeed ^ 0x3a6d19));
                 var registered = map?.regions ?? System.Array.Empty<Map01Layout.Region>();

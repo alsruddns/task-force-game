@@ -16,6 +16,7 @@ namespace TaskForce.Rts
         private RtsPrototypeSettings.MovementConfiguration config;
         private float sprintRemaining;
         private float walkSpeed;
+        private readonly Vector3[] firstSegment = new Vector3[2];
         private double nextGeneralJump;
         internal const double GeneralJumpCooldownSeconds = 2.5;
         internal bool GeneralJumpReady(double now) => now >= nextGeneralJump;
@@ -49,10 +50,16 @@ namespace TaskForce.Rts
             RefreshAgentSpeed();
         }
 
-        private void RefreshAgentSpeed(bool starting = false)
+        private void RefreshAgentSpeed(bool starting = false, Vector3 plannedHeading = default)
         {
-            bool sprintingPath = SprintRequested && IsReady && !agent.isStopped && (starting || agent.hasPath || agent.pathPending);
-            agent.speed = sprintingPath ? walkSpeed * config.sprintSpeedMultiplier : walkSpeed;
+            bool onPath = IsReady && !agent.isStopped && (starting || agent.hasPath || agent.pathPending);
+            float speed = walkSpeed;
+            if (onPath && HasDestination && combatant != null)
+            {
+                var heading = starting ? plannedHeading : agent.steeringTarget - transform.position;
+                speed = combatant.WalkSpeedIntoWind(speed, heading);
+            }
+            agent.speed = SprintRequested && onPath ? speed * config.sprintSpeedMultiplier : speed;
         }
 
         internal bool SprintRequested { get; private set; }
@@ -155,7 +162,9 @@ namespace TaskForce.Rts
             if (!restoring) combatant?.ApplyOrder(Order.Move, null, replaceSkillOrders: !fromQueue);
             Destination = target;
             HasDestination = true;
-            RefreshAgentSpeed(starting: true);
+            int corners = path.GetCornersNonAlloc(firstSegment);
+            var heading = (corners >= 2 ? firstSegment[1] : target) - transform.position;
+            RefreshAgentSpeed(starting: true, plannedHeading: heading);
             return true;
         }
 
@@ -177,7 +186,7 @@ namespace TaskForce.Rts
         internal void CancelSprint()
         {
             SprintRequested = false;
-            agent.speed = walkSpeed;
+            RefreshAgentSpeed();
         }
 
         private void Update()

@@ -6,7 +6,7 @@ namespace TaskForce.Rts
 {
     public sealed partial class PrototypeHud
     {
-        private const float MinimapTop = -200;
+        private const float MinimapTop = -200 - WindRowHeight;
         private const float RadioPanelHeight = 49;
         private RectTransform weatherRadioPanel;
         private Text weatherRadioLabel, waveRadioLabel, dialogueLabel;

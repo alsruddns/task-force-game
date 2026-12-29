@@ -68,7 +68,9 @@ namespace TaskForce.Rts
         private WaveSession observedWave;
         private RtsInputController input;
         private SquadUnit inspectedUnit;
-        private Text worldTimeLabel, weatherLabel;
+        private const int WindRowHeight = 22;
+        private Text worldTimeLabel, weatherLabel, windLabel;
+        private (bool Korean, WindDirection Direction, int Speed)? shownWind;
         private (bool Korean, WeatherKind Kind, int Level, string Region, int Remaining)? shownWeather;
         private (bool Korean, bool Night, int Current, int Remaining)? shownWorldTime;
 
@@ -88,12 +90,13 @@ namespace TaskForce.Rts
             if (command.IsMapPreview)
             {
                 var clockPanel = CreatePanel("World Clock Panel", objectivePanel, Vector2.zero,
-                    new Vector2(0, -5), new Vector2(336, 72));
+                    new Vector2(0, -5), new Vector2(336, 72 + WindRowHeight));
                 clockPanel.pivot = new Vector2(0, 1);
                 clockPanel.GetComponent<Image>().raycastTarget = false;
                 worldTimeLabel = CreateLabel("World Clock", clockPanel, 12, 3, 310);
                 weatherLabel = CreateLabel("Weather Status", clockPanel, 12, 25, 310);
                 PositionTop(weatherLabel.rectTransform, 12, 25, 310, 44);
+                windLabel = CreateLabel("Wind Status", clockPanel, 12, 69, 310);
                 clockPanel.gameObject.SetActive(false);
                 CreateSurvivalWavePanel();
                 CreateRegionalWeatherMap();
@@ -669,6 +672,16 @@ namespace TaskForce.Rts
             if (active.Kind == WeatherKind.Gust) weatherLabel.text += "\n" + UiText.Get("WeatherSupplyGust");
         }
 
+        private void RefreshWindStatus()
+        {
+            if (windLabel == null || command.ActiveEncounter?.Wind is not WindState wind) return;
+            var stamp = (UiText.IsKorean, wind.direction, wind.speed);
+            if (shownWind == stamp) return;
+            shownWind = stamp;
+            windLabel.text = UiText.Get("WindStatus", UiText.Get("Wind" + wind.direction), wind.speed,
+                UiText.Get("Wind" + wind.Tier));
+        }
+
         private void RefreshPickupShortcut()
         {
             var shortcuts = command.Display.Shortcuts;
@@ -705,6 +718,7 @@ namespace TaskForce.Rts
             controlsLabel.gameObject.SetActive(command.Display.Shows(HudDisplay.CameraHelp));
             RefreshWorldTime();
             RefreshWeatherStatus();
+            RefreshWindStatus();
             RefreshSurvivalWaves();
             RefreshEvacuation();
             RefreshWeatherRadio();

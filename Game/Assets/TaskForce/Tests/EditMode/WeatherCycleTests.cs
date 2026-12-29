@@ -7,6 +7,59 @@ namespace TaskForce.Rts.Tests
 {
     public sealed class WeatherCycleTests
     {
+        [TestCase(0, "Normal", 0f)]
+        [TestCase(14, "Normal", 0f)]
+        [TestCase(15, "Advisory", .05f)]
+        [TestCase(21, "Advisory", .05f)]
+        [TestCase(22, "Warning", .1f)]
+        [TestCase(30, "Warning", .1f)]
+        [TestCase(31, "Storm", .15f)]
+        [TestCase(40, "Storm", .15f)]
+        [TestCase(41, "Extreme", .2f)]
+        [TestCase(55, "Extreme", .2f)]
+        public void WindTiersAndCardinalMovementMatchThresholds(int speed, string tier, float penalty)
+        {
+            var headings = new[] { Vector3.forward, Vector3.right, Vector3.back, Vector3.left };
+            for (int i = 0; i < headings.Length; i++)
+            {
+                var state = new WindState { direction = (WindDirection)i, speed = speed };
+                Assert.That(state.Tier.ToString(), Is.EqualTo(tier));
+                var incoming = headings[i];
+                Assert.That(state.IncomingDirection, Is.EqualTo(incoming));
+                Assert.That(state.MovementPenalty(incoming), Is.EqualTo(penalty).Within(.0001));
+                Assert.That(state.MovementPenalty(-incoming), Is.Zero);
+                var across = headings[(i + 1) % headings.Length];
+                Assert.That(state.MovementPenalty(across), Is.Zero);
+                Assert.That(state.MovementPenalty(incoming + across), Is.Zero);
+                Assert.That(state.MovementPenalty(Vector3.zero), Is.Zero);
+            }
+        }
+
+        [Test]
+        public void WindBoundariesAreDeterministicAndDoNotShareTheWeatherStream()
+        {
+            var wind = new WindCycle(651);
+            var otherWind = new WindCycle(651);
+            var weather = new WeatherCycle(new WeatherSettings(), 651, null);
+            var untouchedWeather = new WeatherCycle(new WeatherSettings(), 651, null);
+
+            foreach (int interval in Enumerable.Range(0, 20))
+            {
+                double start = interval * 180;
+                var state = wind.At(start);
+                Assert.That(state.interval, Is.EqualTo(interval));
+                Assert.That(state.speed, Is.InRange(0, 55));
+                Assert.That((int)state.direction, Is.InRange(0, 3));
+                Assert.That(wind.At(start + 179.999).Matches(state), Is.True);
+                Assert.That(otherWind.At(start).Matches(state), Is.True);
+                weather.Advance(180);
+                untouchedWeather.Advance(180);
+                Assert.That(weather.ActiveKind, Is.EqualTo(untouchedWeather.ActiveKind));
+                Assert.That(weather.Snapshot.plannedInterval, Is.EqualTo(untouchedWeather.Snapshot.plannedInterval));
+            }
+            Assert.That(wind.At(180).Matches(new WindCycle(651).At(180)), Is.True);
+        }
+
         [TestCase(WeatherDifficulty.Easy, 80, 10, 2, 2, 2, 2, 2)]
         [TestCase(WeatherDifficulty.Normal, 65, 10, 5, 5, 5, 5, 5)]
         [TestCase(WeatherDifficulty.Hard, 50, 20, 5, 5, 5, 5, 10)]

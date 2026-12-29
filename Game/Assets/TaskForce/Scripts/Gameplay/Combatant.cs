@@ -89,12 +89,21 @@ namespace TaskForce.Rts
 
         internal float StatusReduction => AttributeRank(GrowthAttribute.Defense) * GrowthInvestment.StatusReductionPerRank;
 
-        internal float WalkSpeed => UnitInventory.ApplyLoad(
+        internal float WalkSpeed => CalculateWalkSpeed(0);
+
+        internal float WalkSpeedIntoWind(float normalSpeed, Vector3 travel)
+        {
+            if (squadMember == null || !CanReceiveMatchEffects) return normalSpeed;
+            float penalty = encounter?.Wind?.MovementPenalty(travel) ?? 0;
+            return penalty == 0 ? normalSpeed : CalculateWalkSpeed(penalty);
+        }
+
+        private float CalculateWalkSpeed(float penalty) => UnitInventory.ApplyLoad(
             roleStats.GetValueOrDefault().WalkSpeed / Map01Layout.MetersPerSecondPerStat +
                 AttributeRank(GrowthAttribute.Mobility) * GrowthInvestment.MovementStatPerRank +
                 (EliteTraining ? ClassSkills.EliteMoveBonus : 0) +
                 (EquippedArmor?.Armor.MoveStat ?? 0) + (MountedPart(PartClass.Frame)?.Move ?? 0) + Buff(ItemEffect.Mobility) + stimulant.MovementBonus +
-                (encounter?.Weather?.Movement ?? 0),
+                (encounter?.Weather?.Movement ?? 0) - penalty,
             squadMember?.Inventory?.ReserveCount ?? 0, HasInjury(Injury.LegFracture) ? InjuryRules.LegSpeed : 1, ActionBlocked,
             squadMember?.Inventory?.ReserveLimit ?? UnitInventory.StandardReserveLimit) *
             Map01Layout.MetersPerSecondPerStat;

@@ -22,6 +22,7 @@ namespace TaskForce.Rts
         public double elapsed;
         public WorldTimeState world;
         public WeatherState weather;
+        public WindState wind;
         public SurvivalWaveState waves;
         public RoamingState roaming;
         public MapEvacuationState evacuation;
@@ -44,7 +45,8 @@ namespace TaskForce.Rts
             if (version != CurrentVersion || rules != CurrentRules || kind is not (DevelopmentKind or PlayerKind) ||
                 gameVersion != Application.version || mapId != SurvivalMatchRecord.MapId ||
                 modeId != SurvivalMatchRecord.ModeId || world.version != WorldTimeState.CurrentVersion ||
-                weather.version != WeatherState.CurrentVersion || waves.version != SurvivalWaveState.CurrentVersion ||
+                weather.version != WeatherState.CurrentVersion || (wind.version != 0 && wind.version != WindState.CurrentVersion) ||
+                waves.version != SurvivalWaveState.CurrentVersion ||
                 roaming.version != RoamingState.CurrentVersion || evacuation.version != MapEvacuationState.CurrentVersion)
                 return CheckpointStatus.Incompatible;
             if (kind == PlayerKind && (!HasResumeState || !PlayerMatchSaves.ValidName(slotName))) return CheckpointStatus.Incompatible;
@@ -57,6 +59,7 @@ namespace TaskForce.Rts
                 surviving < 1 || extracted < 0 || (long)surviving + extracted > 8 ||
                 !Enum.IsDefined(typeof(WeatherDifficulty), difficulty) || weather.options.difficulty != difficulty ||
                 !double.IsFinite(elapsed) || elapsed < 0 || elapsed != evacuation.elapsed ||
+                (wind.version != 0 && !wind.Matches(new WindCycle(matchSeed).At(elapsed))) ||
                 !SurvivalObjectiveRules.ValidCompleted(completedObjectives) || !WithinRun(weather.elapsed) || !WithinRun(waves.elapsed) || !WithinRun(roaming.elapsed) ||
                 !double.IsFinite(world.cycleSeconds) || world.cycleSeconds < 0 ||
                 evacuation.settings?.Valid != true || modifierIds == null || !modifierIds.SequenceEqual(Modifiers(world, weather)) ||

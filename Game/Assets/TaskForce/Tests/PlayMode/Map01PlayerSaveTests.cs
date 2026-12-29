@@ -1464,6 +1464,93 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator MapWindAffectsCardinalMoveAndContinuesWithoutResampling()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            yield return null;
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            var roaming = encounter.Roaming;
+            for (int batch = 0; batch < 300 && roaming.Created + roaming.Skipped < roaming.Planned; batch++)
+                roaming.Advance(.00001, _ => RoamingBlock.Terrain);
+            Assert.That(Map01Probe.SetEnvironmentFixture(encounter, false, WeatherKind.Clear), Is.True);
+            Assert.That(encounter.CaptureCheckpoint(out var started), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(started.wind.interval, Is.Zero);
+            var sequence = new WindCycle(started.matchSeed);
+            int interval = Enumerable.Range(1, 18)
+                .First(index => sequence.At(index * 180).direction == WindDirection.North && sequence.At(index * 180).speed >= 15);
+            double boundary = interval * 180;
+            encounter.Evacuation.Advance(boundary - encounter.Evacuation.Elapsed);
+            var windy = encounter.Wind.Value;
+            Assert.That(windy.interval, Is.EqualTo(interval));
+            Assert.That(windy.Matches(sequence.At(boundary)), Is.True);
+            Assert.That(encounter.Weather.ActiveKind, Is.EqualTo(WeatherKind.Clear));
+            Assert.That(encounter.Weather.Snapshot.elapsed, Is.EqualTo(started.weather.elapsed));
+            var member = command.SquadMembers.Single();
+            var actor = member.GetComponent<Combatant>();
+            var nav = member.Navigation;
+            var anchor = new Vector3(-1050, 0, -1200);
+            Assert.That(nav.Agent.Warp(anchor), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            float normal = actor.WalkSpeed;
+            float lostSpeed = windy.MovementPenalty(Vector3.forward) * Map01Layout.MetersPerSecondPerStat;
+            Assert.That(command.MoveSelected(anchor + Vector3.forward * 30).Status, Is.EqualTo(MoveCommandStatus.Success));
+            Assert.That(nav.Agent.speed, Is.EqualTo(normal - lostSpeed).Within(.001));
+            yield return null;
+            Assert.That(nav.Agent.speed, Is.EqualTo(normal - lostSpeed).Within(.001));
+            var status = GameObject.Find("Wind Status").GetComponent<Text>();
+            Assert.That(status.text, Is.EqualTo(UiText.Get("WindStatus", UiText.Get("WindNorth"), windy.speed,
+                UiText.Get("Wind" + windy.Tier))));
+            command.Issue(Order.Stop);
+            Assert.That(nav.Agent.Warp(anchor + Vector3.forward * 10), Is.True);
+            Assert.That(command.MoveSelected(anchor).Status, Is.EqualTo(MoveCommandStatus.Success));
+            Assert.That(nav.Agent.speed, Is.EqualTo(normal).Within(.001));
+            command.Issue(Order.Stop);
+
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, Map01Probe.CampfirePad, Vector3.back), Is.True);
+            Assert.That(encounter.CaptureCheckpoint(out var legacy), Is.EqualTo(CheckpointStatus.Ok));
+            var expected = legacy.wind;
+            legacy.wind.speed = (expected.speed + 1) % 56;
+            Assert.That(encounter.PreviewCheckpoint(legacy, out _), Is.EqualTo(CheckpointStatus.Corrupt));
+            legacy.wind = default;
+            Assert.That(encounter.PreviewCheckpoint(legacy, out _), Is.EqualTo(CheckpointStatus.Ok));
+
+            Click("Pause Match");
+            double pausedAt = encounter.Evacuation.Elapsed;
+            yield return new WaitForSecondsRealtime(.1f);
+            Assert.That(encounter.Evacuation.Elapsed, Is.EqualTo(pausedAt));
+            Assert.That(encounter.Wind.Value.Matches(windy), Is.True);
+            Click("Save and End Match Session");
+            GameObject.Find("Match Slot Name").GetComponent<InputField>().text = "Wind checkpoint";
+            Click("Confirm Match Save");
+            yield return null;
+            yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            yield return null;
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, "Wind checkpoint");
+            yield return null;
+            encounter = command.ActiveEncounter;
+            Assert.That(saved.wind.Matches(windy), Is.True);
+            Assert.That(encounter, Is.Not.Null, "Continue must restore the match.");
+            Assert.That(encounter.Wind.Value.Matches(windy), Is.True);
+            Assert.That(encounter.Weather.ActiveKind, Is.EqualTo(WeatherKind.Clear));
+            double next = (interval + 1) * 180;
+            encounter.Evacuation.Advance(next - encounter.Evacuation.Elapsed - .01);
+            Assert.That(encounter.Wind.Value.Matches(windy), Is.True);
+            encounter.Evacuation.Advance(next - encounter.Evacuation.Elapsed);
+            Assert.That(encounter.Wind.Value.Matches(sequence.At(next)), Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator RecoverySitesAndCampfireUseMapHudAndContinue()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
