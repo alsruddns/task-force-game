@@ -2175,3 +2175,22 @@ Map01의 기존 B→Q 자가 응급치료 슬롯에서 해금·사용 가능 여
 - 1인은 게임 시각 50:00.55에 1/1 전원 탑승으로 완료했다. 8인은 54:59까지 정산되지 않았고 55:00부터 추가 탑승이 거절되며 1명 탑승·7명 미탑승으로 부분 정산됐다. 두 경우 모두 결과 화면에서 편성으로 돌아가 계정 기록이 한 건이고 재정산해도 XP가 중복되지 않음을 확인했다.
 - Unity 숨김 Play Mode 2/2 통과. 실행 인자는 `-batchmode -nographics -noaudio -job-worker-count 2 -projectPath Game -tfFarmSeed 123 -runTests -testPlatform PlayMode -testFilter "SoloMap01SessionRunsFromFormationThroughReturn|EightMemberMap01SessionRunsFromFormationThroughReturn" -testResults Game/Logs/TFCORE47F-PlayMode.xml -logFile Game/Logs/TFCORE47F-PlayMode.log`였다. 각 파일의 경로는 저장소 기준이다.
 - 이동·탑승 시 NavMesh 이동은 실행했다. 먼 구출·탑승 구간의 시작 위치만 테스트로 지정했고, 45·50·55분은 구조선 경기 시계를 앞당겨 검사했다. 이 흐름에서 운영 코드 결함은 재현되지 않았다. 실제 화면·물리 입력, 실시간 50분 생존·탈출 및 FPS는 미검증이다. 새 빌드는 생성하지 않았고 QA46F 원본 176개 파일은 기존 목록과 일치했다.
+
+### CORE47G — 실시간 비전투 Map01 구조선 진단
+
+- 숨김 Unity Play Mode에서 `-batchmode -nographics -noaudio -job-worker-count 2 -tfFarmSeed 123 -runTests -testPlatform PlayMode -testFilter TaskForce.Rts.Tests.Map01PlayerSaveTests.SoloMap01RealTimeDiagnostic -tfCore47GOutput <새 절대 경로>`로 실행했다. `-tfCore47GPreflight`를 추가한 별도 실행은 빠른 가속 사전 점검이다. 전용 옵션이 없는 일반 실행에서는 장기 진단을 실행하지 않는다.
+- 격리 1인 편성과 실제 Map01의 일반 우클릭 보행·고정 치료제 수령, 성장과 가상 회복, 보관함 설치·보관, 알파팀 목표 완료를 연결했다. 먼 두 구간의 접근 시작점은 시험용으로 정했다. 경기 업데이트를 정지해 적 생성과 전투가 실행되지 않도록 했고, 구조선 시계와 일반 보관함 설치에 필요한 기존 처리만 시험이 직접 진행했다. 실행 프레임은 `timeScale=1`이며 메뉴 저장·복원 구간은 활성 경기 시간에서 제외했다.
+- 실제 1인 전원 탑승은 도착 이후 즉시 정산되는 기존 규칙을 사용한다. 정산 뒤에는 함께 시작한 별도 미탑승 타이머로 55분 마감과 종료 신호를 확인했다. 계정 경기 기록은 격리 메모리 프로필에서 한 건이어야 한다.
+- 일시와 벽시계·경기 시각은 `timeline.tsv`에 남긴다. 중단 요청은 출력 디렉터리의 `stop.request`로 받고, 미완료는 `incomplete.txt` 및 Unity 결과에 남긴다. 외부 감시 타이머는 시작한 Unity 프로세스만 65분에서 중지하고 별도 중단 로그를 남긴다.
+
+실시간 진단 1/1, 가속 사전 점검 1/1, 기존 1인·8인 가속 통합 회귀 2/2가 통과했다. QA46F 파일 176개는 기존 체크섬과 일치했다. 2026-12-30 03:13:33 KST에 숨김 Unity PID 20544 (BelowNormal)를 시작했고, 진단 구간은 03:13:46.905~04:08:48.207 KST로 총 55분 1.301초였다.
+
+| 이벤트 | 벽시계 경과 | 경기/진단 시계 |
+| --- | ---: | ---: |
+| 구조선 공개 1회 | 45:00.286 | 45:00.075 |
+| 구조선 도착 1회 | 50:00.286 | 50:00.075 |
+| 메뉴 이어하기 완료 | 50:00.988 | 50:00.075 |
+| 추가 클릭 없이 1/1 탑승·정산 | 50:01.411 | 50:00.590 |
+| 별도 마감 타이머 종료 신호 1회 | 55:00.820 | 55:00.000 |
+
+이어하기에서 경기·대원·보관함·보관 아이템 ID, 알파팀 완료 및 탑승 접근 명령을 확인했다. 정산 결과와 XP는 마감 및 재정산 시 중복되지 않았다. 마감 전 56개 정기 기록에서 벽시계와 별도 타이머의 최대 차이는 0.729초였다. 로그와 Unity XML의 로컬 경로 접두사는 `Game/Logs/TFCORE47G-realtime-20261229T181333544Z`다. 실제 수동 입력·전투 포함 생존·FPS/GPU는 미검증이며 새 패키지를 만들지 않았다.

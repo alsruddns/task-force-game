@@ -542,7 +542,22 @@ namespace TaskForce.Rts.Tests
         [UnityTest]
         public IEnumerator EightMemberMap01SessionRunsFromFormationThroughReturn() => Map01SessionThroughReturn(8);
 
-        private IEnumerator Map01SessionThroughReturn(int squadSize)
+        [UnityTest, Timeout(65 * 60 * 1000)]
+        public IEnumerator SoloMap01RealTimeDiagnostic()
+        {
+            var args = Environment.GetCommandLineArgs();
+            int index = Array.IndexOf(args, "-tfCore47GOutput");
+            Assume.That(index >= 0 && index + 1 < args.Length, "Run this opt-in diagnostic in a dedicated batch.");
+            Assert.That(Application.isBatchMode && !TraitProfile.RegularProfileAllowed &&
+                SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null, Is.True);
+            string output = args[index + 1];
+            Assert.That(Path.IsPathFullyQualified(output) && !Directory.Exists(output), Is.True, "Use a fresh output path.");
+            Directory.CreateDirectory(output);
+            using var diagnostic = new RealTimeMap01Run(output, args.Contains("-tfCore47GPreflight"));
+            yield return Map01SessionThroughReturn(1, diagnostic);
+        }
+
+        private IEnumerator Map01SessionThroughReturn(int squadSize, RealTimeMap01Run diagnostic = null)
         {
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
@@ -552,7 +567,8 @@ namespace TaskForce.Rts.Tests
             var profile = new TraitProfile();
             Assert.That(Map01Probe.DeployRosterForProbe(command, profile, squadSize), Is.True);
             var encounter = command.ActiveEncounter;
-            SkipRoamingFixture(encounter);
+            if (diagnostic != null) diagnostic.Start(encounter);
+            else SkipRoamingFixture(encounter);
             Assert.That(encounter.Roaming.Created, Is.Zero);
             Assert.That(encounter.IsProductionSurvival, Is.True);
             Assert.That(encounter.Weather.Radio.Kind, Is.EqualTo(WeatherCycle.RadioMessageKind.Current));
@@ -599,23 +615,47 @@ namespace TaskForce.Rts.Tests
             Assert.That(actor.CurrentHealth, Is.EqualTo(actor.Maximum));
             Debug.Log($"TFCORE47F {squadSize}: ground move, fixed pickup, training spend and support item consumed");
 
+            Guid lockerId = Guid.Empty;
+            Guid storedId = Guid.Empty;
+            if (diagnostic != null)
+            {
+                var pad = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, pad, Vector3.back), Is.True);
+                var lockerItem = new ItemInstance(InventoryCatalog.FindPickup("supply-storage"));
+                var energy = new ItemInstance(EquipmentContent.Find("energy"));
+                Assert.That(member.Inventory.TryStore(lockerItem) && member.Inventory.TryStore(energy), Is.True);
+                Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.AimItem));
+                Assert.That(command.PlaceInventoryFlare(member, 0, lockerItem, pad), Is.EqualTo(SupplyActionResult.Installing));
+                yield return Until(() => encounter.Installations.Count > 0, "ordinary three-second storage placement");
+                var locker = encounter.Installations.Single();
+                input.SelectInstallation(locker);
+                yield return null;
+                Click("Operate installation");
+                Click("Supply storage deposit 1");
+                Assert.That(locker.Storage.At(0), Is.SameAs(energy));
+                lockerId = locker.EntityId;
+                storedId = energy.InstanceId;
+                diagnostic.Trace("storage_deposited");
+            }
+
             var evacuation = encounter.Evacuation;
             var rescue = encounter.SideObjectives.Sites.Single(site => site.Id == SurvivalObjectiveRules.Rescue);
             Assert.That(GameObject.Find("Side Objectives HUD"), Is.Null);
-            evacuation.Advance(rescue.AvailableAt - evacuation.Elapsed);
+            yield return Reach(rescue.AvailableAt);
             Assert.That(Map01Probe.ApproachObjective(command, rescue), Is.True);
             yield return null;
             Click("Side objective 1");
             Assert.That(encounter.SideObjectives.Capture(), Is.EqualTo(new[] { rescue.Id }));
             Assert.That(command.InteractWithObjective(rescue), Is.False);
 
-            evacuation.Advance(2699 - evacuation.Elapsed);
+            yield return Reach(2699);
             Assert.That(evacuation.VisibleSite, Is.Null);
-            evacuation.Advance(1);
+            yield return Reach(2700);
+            diagnostic?.Trace("revealed");
             Assert.That(evacuation.Phase, Is.EqualTo(EvacuationPhase.Incoming));
             Vector3 boat = evacuation.VisibleSite.Value;
             Assert.That(evacuation.CanBoard, Is.False);
-            evacuation.Advance(2999 - evacuation.Elapsed);
+            yield return Reach(diagnostic == null ? 2999 : 2970);
             var path = new NavMeshPath();
             Vector3 approach = default;
             bool hasApproach = new[] { Vector2.right, Vector2.left, Vector2.up, Vector2.down }.Any(direction =>
@@ -628,16 +668,20 @@ namespace TaskForce.Rts.Tests
             Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Blocked));
             Assert.That(member.HasExtracted, Is.False);
 
-            evacuation.Advance(1);
+            yield return Reach(3000);
+            diagnostic?.Trace("arrived");
             Assert.That(evacuation.Phase, Is.EqualTo(EvacuationPhase.Boarding));
-            input.IssueWorldMove(shipMarker);
+            PointCameraAt(boat);
+            input.IssueWorldMove(camera.WorldToScreenPoint(boat + Vector3.up));
             Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Moving));
             Debug.Log($"TFCORE47F {squadSize}: Alpha complete once; 45m reveal; 49:59 blocked; 50m boarding order");
 
             const string saveName = "Map01 full player flow";
+            diagnostic?.Trace("checkpoint_started");
             yield return SaveGeneratorAndReturn(profile, saveName);
             var (restoredCommand, saved) = ContinueGeneratorSave(profile, saveName);
             command = restoredCommand;
+            diagnostic?.Resume(command.ActiveEncounter, saved.elapsed);
             yield return null;
             encounter = command.ActiveEncounter;
             evacuation = encounter.Evacuation;
@@ -653,6 +697,12 @@ namespace TaskForce.Rts.Tests
                 (pile.Source == SupplySource.Fixed && !pile.IsEmpty && pile.Position == fixedTreatment.Position)), Is.False);
             Assert.That(encounter.SideObjectives.Capture(), Is.EqualTo(new[] { rescue.Id }));
             Assert.That(command.SkippedCheckpointOrders, Is.Empty);
+            if (diagnostic != null)
+            {
+                var restoredLocker = encounter.Installations.Single(item => item.EntityId == lockerId);
+                Assert.That(restoredLocker.Storage.At(0).InstanceId, Is.EqualTo(storedId));
+                diagnostic.Trace("checkpoint_restored");
+            }
             yield return Until(() => member.HasExtracted, "restored boarding order without a second click");
 
             if (squadSize > 1)
@@ -677,6 +727,14 @@ namespace TaskForce.Rts.Tests
             Assert.That(encounter.CompletedSurvival.completedObjectives, Is.EqualTo(new[] { rescue.Id }));
             Assert.That(profile.MatchHistoryCount, Is.EqualTo(1));
             decimal balance = profile.ExactExperience;
+            diagnostic?.Trace("boarded_and_settled");
+            if (diagnostic != null)
+            {
+                yield return diagnostic.ReachDeadline();
+                Assert.That(profile.MatchHistoryCount, Is.EqualTo(1));
+                Assert.That(evacuation.Result, Is.SameAs(result));
+                Assert.That(profile.ExactExperience, Is.EqualTo(balance));
+            }
             encounter.ResolveMapEvacuation();
             Assert.That(evacuation.Result, Is.SameAs(result));
             Assert.That(profile.Settle(encounter.CompletedSurvival), Is.SameAs(encounter.Settlement));
@@ -691,14 +749,158 @@ namespace TaskForce.Rts.Tests
             Assert.That(profile.MatchHistoryCount, Is.EqualTo(1));
             Debug.Log($"TFCORE47F {squadSize}: same run and single settlement; result={result.Outcome}; time={result.Elapsed:0.00}; boarded={result.Extracted}; missing={result.Missing}");
 
+            diagnostic?.Complete();
+
             void PointCameraAt(Vector3 point) =>
                 camera.transform.SetPositionAndRotation(point + Vector3.up * 120, Quaternion.Euler(90, 0, 0));
 
-            static IEnumerator Until(System.Func<bool> condition, string description)
+            IEnumerator Reach(double seconds)
+            {
+                if (diagnostic == null) evacuation.Advance(seconds - evacuation.Elapsed);
+                else yield return diagnostic.Reach(seconds);
+            }
+
+            IEnumerator Until(System.Func<bool> condition, string description)
             {
                 double timeout = Time.realtimeSinceStartupAsDouble + 10;
-                while (!condition() && Time.realtimeSinceStartupAsDouble < timeout) yield return null;
+                while (!condition() && Time.realtimeSinceStartupAsDouble < timeout)
+                {
+                    diagnostic?.Tick();
+                    yield return null;
+                }
                 Assert.That(condition(), Is.True, description);
+            }
+        }
+
+        private sealed class RealTimeMap01Run : IDisposable
+        {
+            private readonly string output;
+            private readonly bool preflight;
+            private readonly StreamWriter trace;
+            private readonly System.Diagnostics.Stopwatch wall = new();
+            private readonly int originalFrameRate = Application.targetFrameRate;
+            private Encounter encounter;
+            private MapEvacuation deadlineClock;
+            private double nextHeartbeat;
+            private int lastFrame = -1;
+            private bool complete;
+
+            internal RealTimeMap01Run(string output, bool preflight)
+            {
+                this.output = output;
+                this.preflight = preflight;
+                trace = new StreamWriter(Path.Combine(output, "timeline.tsv")) { AutoFlush = true };
+                trace.WriteLine("utc\tevent\twall_s\tmap_s\tdeadline_probe_s\tmap_phase\tmap_can_board\tresult");
+            }
+
+            internal void Start(Encounter current)
+            {
+                // The isolation switch is set before yielding to any gameplay update.
+                encounter = current;
+                encounter.enabled = false;
+                var initial = encounter.Evacuation.Snapshot;
+                Assert.That(initial.hasSite, Is.True);
+                Assert.That(initial.elapsed, Is.Zero);
+                deadlineClock = new MapEvacuation(initial.settings, initial.site, initial.siteId);
+                Application.targetFrameRate = 12;
+                wall.Start();
+                Trace(preflight ? "preflight_started" : "started");
+            }
+
+            internal void Resume(Encounter current, double savedTime)
+            {
+                encounter = current;
+                encounter.enabled = false;
+                Assert.That(encounter.Evacuation.Elapsed, Is.EqualTo(savedTime));
+                Assert.That(savedTime, Is.InRange(3000d, 3002d));
+            }
+
+            internal void Tick()
+            {
+                if (lastFrame == Time.frameCount) return;
+                lastFrame = Time.frameCount;
+                Assert.That(Time.timeScale, Is.EqualTo(1));
+                Assert.That(encounter.enabled, Is.False, "Only the isolated clock and ordinary installations may tick.");
+                Assert.That(wall.Elapsed.TotalMinutes, Is.LessThan(64), "Diagnostic wall-clock limit.");
+                double step = Time.deltaTime;
+                encounter.Evacuation.Advance(step);
+                if (!preflight) deadlineClock.Advance(step);
+                if (!encounter.MatchEnded && encounter.Evacuation.Elapsed < 60)
+                    encounter.AdvanceInstallations(Time.timeAsDouble, (float)step);
+                if (wall.Elapsed.TotalSeconds < nextHeartbeat) return;
+                nextHeartbeat += 60;
+                Assert.That(encounter.Roaming.Created, Is.Zero);
+                Assert.That(encounter.Actors.Any(actor => actor != null && actor.Enemy), Is.False);
+                Assert.That(preflight || Math.Abs(wall.Elapsed.TotalSeconds - deadlineClock.Elapsed) < 8 ||
+                    deadlineClock.DeadlineReached, Is.True, "Game and wall clocks diverged.");
+                Assert.That(File.Exists(Path.Combine(output, "stop.request")), Is.False, "Diagnostic stop requested.");
+                Trace("heartbeat");
+            }
+
+            internal IEnumerator Reach(double seconds)
+            {
+                if (preflight) encounter.Evacuation.Advance(seconds - encounter.Evacuation.Elapsed);
+                while (encounter.Evacuation.Elapsed < seconds)
+                {
+                    Tick();
+                    if (encounter.Evacuation.Elapsed < seconds) yield return null;
+                }
+            }
+
+            internal IEnumerator ReachDeadline()
+            {
+                // A fully boarded solo run has settled. Check the same approved cutoff on a
+                // second timer with an unboarded test roster, running alongside this run.
+                if (preflight) deadlineClock.Advance(3299);
+                else
+                {
+                    while (deadlineClock.Elapsed < 3299)
+                    {
+                        Tick();
+                        yield return null;
+                    }
+                }
+                Assert.That(deadlineClock.CanBoard, Is.True);
+                if (preflight) deadlineClock.Advance(1);
+                else
+                {
+                    while (!deadlineClock.DeadlineReached)
+                    {
+                        Tick();
+                        yield return null;
+                    }
+                    while (wall.Elapsed.TotalSeconds < 3300) yield return null;
+                }
+                Assert.That(deadlineClock.Elapsed, Is.EqualTo(3300));
+                Assert.That(deadlineClock.CanBoard, Is.False);
+                var roster = new[] { new EvacuationMemberResult(1, "fixture", "Fixture",
+                    EvacuationMemberState.Missing, 1, 0, 0) };
+                Assert.That(deadlineClock.TryFinish(true, roster), Is.True);
+                Assert.That(deadlineClock.TryFinish(true, roster), Is.False);
+                Trace("deadline_probe_closed_once");
+            }
+
+            internal void Trace(string name)
+            {
+                var timeline = encounter.Evacuation;
+                trace.WriteLine(FormattableString.Invariant(
+                    $"{DateTime.UtcNow:O}\t{name}\t{wall.Elapsed.TotalSeconds:F3}\t{timeline.Elapsed:F3}\t{deadlineClock.Elapsed:F3}\t{timeline.Phase}\t{timeline.CanBoard}\t{timeline.Result?.Outcome}"));
+            }
+
+            internal void Complete()
+            {
+                Assert.That(encounter.Actors.Any(actor => actor != null && actor.Enemy), Is.False);
+                Trace(preflight ? "preflight_complete" : "complete");
+                complete = true;
+            }
+
+            public void Dispose()
+            {
+                trace.Dispose();
+                Application.targetFrameRate = originalFrameRate;
+                if (!complete)
+                    File.WriteAllText(Path.Combine(output, "incomplete.txt"),
+                        $"Diagnostic incomplete at {wall.Elapsed.TotalSeconds:F3}s. See the Unity test result and last timeline event.");
             }
         }
 
