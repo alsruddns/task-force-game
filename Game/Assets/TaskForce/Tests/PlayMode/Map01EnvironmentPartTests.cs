@@ -6,6 +6,8 @@ using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.AI;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -270,6 +272,155 @@ namespace TaskForce.Rts.Tests
                     }
                     Directory.Delete(folder);
                 }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator RightClickPassageMoveReachesDestinationAfterContinue()
+        {
+            const string passageId = "d80f9d7f5a424996a395d6432f9ccfb7";
+            Vector3 start = Origin + Vector3.left * 18, end = Origin + Vector3.right * 18;
+            Vector3 floorSize = new(48, 1, 3);
+            Vector3 floorCenter = Origin - Vector3.up * .5f;
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-PassageMove-" + Guid.NewGuid().ToString("N"));
+            var profile = new TraitProfile();
+            float previousDelta = Time.captureDeltaTime, previousScale = Time.timeScale;
+            var previousBackground = InputSystem.settings.backgroundBehavior;
+            var previousEditorInput = InputSystem.settings.editorInputBehaviorInPlayMode;
+            NavMeshData data = null;
+            NavMeshDataInstance nav = default;
+            Mouse mouse = null;
+            Keyboard keyboard = null;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                mouse = InputSystem.AddDevice<Mouse>();
+                keyboard = InputSystem.AddDevice<Keyboard>();
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                Time.captureDeltaTime = 1f / 120;
+
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                var door = MakePart(passageId, EnvironmentPartKind.PassageDoor, Origin);
+                CreateFloor();
+                var settings = NavMesh.GetSettingsByIndex(0);
+                var filter = new NavMeshQueryFilter { agentTypeID = settings.agentTypeID, areaMask = NavMesh.AllAreas };
+                var source = new NavMeshBuildSource
+                {
+                    shape = NavMeshBuildSourceShape.Box, size = floorSize, transform = Matrix4x4.Translate(floorCenter)
+                };
+                data = NavMeshBuilder.BuildNavMeshData(settings, new List<NavMeshBuildSource> { source },
+                    new Bounds(Origin, new Vector3(50, 8, 6)), Vector3.zero, Quaternion.identity);
+                Assert.That(data, Is.Not.Null);
+                nav = NavMesh.AddNavMeshData(data);
+
+                Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+                var encounter = command.ActiveEncounter;
+                var roaming = encounter.Roaming;
+                for (int batch = 0; batch < 300 && roaming.Skipped < roaming.Planned; batch++)
+                    roaming.Advance(.00001, _ => RoamingBlock.Terrain);
+                var selection = Object.FindFirstObjectByType<UnitSelection>();
+                var unit = selection.Units.Single();
+                yield return WaitFor(() => NavMesh.SamplePosition(start, out _, .3f, filter) &&
+                    NavMesh.SamplePosition(end, out _, .3f, filter) && !NavMesh.Raycast(start, end, out _, filter),
+                    "both endpoints and the open corridor are ready");
+                Assert.That(unit.Navigation.Agent.Warp(start), Is.True);
+                selection.SelectSingle(unit, false);
+                string unitId = unit.UnitId;
+
+                Assert.That(door.TrySetPassageClosed(true), Is.True);
+                yield return WaitFor(() => NavMesh.Raycast(start, end, out _, filter), "closed carving is ready");
+                yield return RightClick();
+                Assert.That(command.LastResult.Status, Is.EqualTo(MoveCommandStatus.NoCompletePath));
+                Assert.That(unit.Navigation.HasDestination, Is.False);
+                Assert.That(Vector3.Distance(unit.transform.position, start), Is.LessThan(.5f));
+
+                Assert.That(door.TrySetPassageClosed(false), Is.True);
+                yield return WaitFor(() => !NavMesh.Raycast(start, end, out _, filter), "open carving is ready");
+                yield return RightClick();
+                Assert.That(command.LastResult.Status, Is.EqualTo(MoveCommandStatus.Success));
+                Assert.That(unit.Navigation.HasDestination, Is.True);
+                var orderedDestination = unit.Navigation.Destination;
+                Assert.That(Vector3.Distance(orderedDestination, end), Is.LessThan(.5f));
+                yield return WaitFor(() => unit.transform.position.x > start.x + .5f, "starts moving after right click");
+                Assert.That(unit.transform.position.x, Is.LessThan(Origin.x - 1));
+                Assert.That(encounter.CaptureCheckpoint(out var moving), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(moving.squad.members.Single().hasDestination, Is.True);
+
+                string runId = encounter.RunId;
+                Click("Pause Match");
+                Click("Save and End Match Session");
+                GameObject.Find("Match Slot Name").GetComponent<InputField>().text = "Moving through passage";
+                Click("Confirm Match Save");
+                yield return null;
+                yield return null;
+
+                door = MakePart(passageId, EnvironmentPartKind.PassageDoor, Origin);
+                CreateFloor();
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+                yield return null;
+                yield return WaitFor(() => !NavMesh.Raycast(start, end, out _, filter), "reloaded corridor is ready");
+                Click("Match Save Browser");
+                Click("Continue Slot 0");
+                Assert.That(command.ActiveEncounter, Is.Not.Null);
+                Assert.That(command.ActiveEncounter.RunId, Is.EqualTo(runId));
+                Assert.That(door.PassageClosed, Is.False);
+                var restored = Object.FindFirstObjectByType<UnitSelection>().Units.Single();
+                Assert.That(restored.UnitId, Is.EqualTo(unitId));
+                Assert.That(restored.transform.position.x, Is.LessThan(Origin.x - 1));
+                Assert.That(restored.Navigation.HasDestination, Is.True);
+                Assert.That(restored.Navigation.Destination, Is.EqualTo(orderedDestination));
+                Assert.That(command.SkippedCheckpointOrders, Is.Empty);
+                yield return WaitFor(() => Vector3.Distance(restored.transform.position, orderedDestination) <=
+                    restored.Navigation.Agent.stoppingDistance + .25f, "arrives after Continue with no additional move");
+                Assert.That(restored.transform.position.x, Is.GreaterThan(Origin.x + 1));
+            }
+            finally
+            {
+                if (mouse != null) InputSystem.RemoveDevice(mouse);
+                if (keyboard != null) InputSystem.RemoveDevice(keyboard);
+                InputSystem.settings.backgroundBehavior = previousBackground;
+                InputSystem.settings.editorInputBehaviorInPlayMode = previousEditorInput;
+                Time.captureDeltaTime = previousDelta;
+                Time.timeScale = previousScale;
+                if (nav.valid) nav.Remove();
+                if (data != null) Object.DestroyImmediate(data);
+                if (Directory.Exists(folder))
+                {
+                    foreach (string directory in Directory.GetDirectories(folder))
+                    {
+                        foreach (string file in Directory.GetFiles(directory)) File.Delete(file);
+                        Directory.Delete(directory);
+                    }
+                    Directory.Delete(folder);
+                }
+            }
+
+            void CreateFloor()
+            {
+                var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                floor.name = "Passage move test floor";
+                floor.layer = LayerMask.NameToLayer("Ground");
+                floor.transform.position = floorCenter;
+                floor.transform.localScale = floorSize;
+                Physics.SyncTransforms();
+            }
+
+            IEnumerator RightClick()
+            {
+                var camera = Camera.main;
+                camera.transform.SetPositionAndRotation(end + Vector3.up * 120, Quaternion.Euler(90, 0, 0));
+                Vector2 pointer = camera.WorldToScreenPoint(end);
+                Canvas.ForceUpdateCanvases();
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer }.WithButton(MouseButton.Right));
+                yield return null;
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer });
+                yield return null;
             }
         }
 
