@@ -9183,6 +9183,142 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator MatchHistoryComparesTwoPersistedNoncombatResultsWithoutChangingAccount()
+        {
+            var profile = new TraitProfile();
+            AddOlderFixture(WeatherDifficulty.Hard, "earlier", "earlier");
+            AddOlderFixture(WeatherDifficulty.Normal, "earlier", "earlier");
+            AddOlderFixture(WeatherDifficulty.Normal, null, Application.version);
+            yield return FinishOrdinaryMatch(8);
+            yield return FinishOrdinaryMatch(1);
+            string original = profile.Encode();
+            var decoded = TraitProfile.Decode(original);
+            var formation = Object.FindFirstObjectByType<FormationPanel>();
+            formation.UseTraitProfile(decoded);
+            Click("Open Match History");
+            Click("Compare History Record");
+            Click("Compare History Record");
+            Assert.That(GameObject.Find("Match Comparison"), Is.Null);
+            Assert.That(TextOf("Match Comparison Selection"), Is.EqualTo(UiText.Get("CompareSameRecord")));
+
+            Click("Older Result");
+            Click("Compare History Record");
+            AssertCondition("CompareComparable");
+            Assert.That(TextOf("Match Comparison A"), Does.Contain("1/1").And.Contain("50:00"));
+            Assert.That(TextOf("Match Comparison B"), Does.Contain("1/8").And.Contain("55:00"));
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(UiText.IsKorean ? "ko-KR" : "en-US");
+            Assert.That(TextOf("Match Comparison B"), Does.Contain(UiText.Get("CompareHealingTotal", 80d.ToString("N1", culture)))
+                .And.Contain(UiText.Get("CompareHealingPerMember", 10d.ToString("N1", culture))));
+            string previousLanguage = UiText.PreferredLanguage;
+            try
+            {
+                UiText.SetLanguage("en", persist: false);
+                Assert.That(TextOf("Match Comparison Conditions"), Is.EqualTo(UiText.English("CompareComparable")));
+                VerifyCardFits();
+                if (UiText.KoreanAvailable)
+                {
+                    UiText.SetLanguage("ko", persist: false);
+                    Assert.That(TextOf("Match Comparison Conditions"), Is.EqualTo(UiText.Format("CompareComparable", true)));
+                    VerifyCardFits();
+                    TestContext.WriteLine("English and Korean comparison layouts checked.");
+                }
+            }
+            finally { UiText.SetLanguage(previousLanguage, persist: false); }
+            Click("Close Match Comparison");
+            Assert.That(GameObject.Find("Open History Memorial"), Is.Not.Null);
+
+            Click("Older Result");
+            Click("Compare History Record");
+            AssertCondition("CompareUnknownVersion");
+            Assert.That(TextOf("Match Comparison B"), Does.Contain(UiText.Get("CompareHealingTotal", UiText.Get("CompareUnknown"))));
+            Click("Close Match Comparison");
+            Click("Older Result");
+            Click("Compare History Record");
+            AssertCondition("CompareDifferentVersion");
+            Click("Close Match Comparison");
+            Click("Older Result");
+            Click("Compare History Record");
+            AssertCondition("CompareDifferentConditions");
+            Click("Close Match Comparison");
+            Click("Cancel Comparison Selection");
+            Assert.That(GameObject.Find("Cancel Comparison Selection"), Is.Null);
+            Assert.That(decoded.Encode(), Is.EqualTo(original));
+
+            IEnumerator FinishOrdinaryMatch(int members)
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                Assert.That(Map01Probe.DeployRosterForProbe(command, profile, members), Is.True);
+                var encounter = command.ActiveEncounter;
+                SkipRoamingFixture(encounter);
+                yield return null;
+                if (members == 8)
+                {
+                    encounter.Statistics.Support(command.SquadMembers[0], command.SquadMembers[1], hp: 80);
+                    const string slot = "Before comparison result";
+                    yield return SaveGeneratorAndReturn(profile, slot);
+                    var (restored, saved) = ContinueGeneratorSave(profile, slot);
+                    command = restored;
+                    Assert.That(saved.balanceVersion, Is.EqualTo(SurvivalMatchRecord.CurrentBalanceVersion));
+                    encounter = command.ActiveEncounter;
+                    SkipRoamingFixture(encounter);
+                    yield return null;
+                }
+
+                encounter.Evacuation.Advance(3000 - encounter.Evacuation.Elapsed);
+                var first = command.SquadMembers[0];
+                Assert.That(first.Navigation.Agent.Warp(encounter.Evacuation.VisibleSite.Value), Is.True);
+                Assert.That(encounter.BoardRescue(first), Is.EqualTo(SkillResult.Applied));
+                if (members > 1) encounter.Evacuation.Advance(3300 - encounter.Evacuation.Elapsed);
+                encounter.ResolveMapEvacuation();
+                Assert.That(encounter.Settlement, Is.Not.Null);
+                Assert.That(encounter.CompletedSurvival.balanceVersion, Is.EqualTo(SurvivalMatchRecord.CurrentBalanceVersion));
+                Assert.That(encounter.CompletedSurvival.Extracted, Is.EqualTo(1));
+                yield return null;
+                Click("Return to Formation");
+                yield return null;
+                yield return null;
+            }
+
+            void AddOlderFixture(WeatherDifficulty difficulty, string balanceVersion, string gameVersion)
+            {
+                var entry = new SurvivalMatchRecord
+                {
+                    runId = Guid.NewGuid().ToString("N"), endedUtcTicks = DateTime.UtcNow.Ticks,
+                    elapsedMilliseconds = 3300000, difficulty = difficulty, outcome = EvacuationOutcome.Failed,
+                    members = new[] { new MatchMemberRecord { id = 1, role = "medic", level = 1, state = EvacuationMemberState.Missing } },
+                    gameVersion = gameVersion, balanceVersion = balanceVersion
+                };
+                Assert.That(profile.Settle(entry), Is.Not.Null);
+            }
+
+            static string TextOf(string name) => GameObject.Find(name).GetComponent<Text>().text;
+
+            static void AssertCondition(string key) =>
+                Assert.That(TextOf("Match Comparison Conditions"), Is.EqualTo(UiText.Get(key)));
+
+            static void VerifyCardFits()
+            {
+                Canvas.ForceUpdateCanvases();
+                var card = GameObject.Find("Match Comparison Card").GetComponent<RectTransform>();
+                var scaler = card.GetComponentInParent<CanvasScaler>();
+                var reference = scaler.referenceResolution;
+                foreach (var view in new[] { new Vector2(1280, 720), new Vector2(1920, 1080), new Vector2(2560, 1440) })
+                {
+                    float scale = Mathf.Pow(view.x / reference.x, 1 - scaler.matchWidthOrHeight) *
+                        Mathf.Pow(view.y / reference.y, scaler.matchWidthOrHeight);
+                    Assert.That(card.rect.width * scale, Is.LessThanOrEqualTo(view.x), $"Width at {view}");
+                    Assert.That(card.rect.height * scale, Is.LessThanOrEqualTo(view.y), $"Height at {view}");
+                }
+                foreach (var label in card.GetComponentsInChildren<Text>())
+                    Assert.That(label.preferredHeight, Is.LessThanOrEqualTo(label.rectTransform.rect.height),
+                        $"Text fits: {label.text}");
+            }
+        }
+
         private IEnumerator SaveGeneratorAndReturn(TraitProfile profile, string name)
         {
             Click("Pause Match");

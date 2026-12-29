@@ -77,6 +77,7 @@ namespace TaskForce.Rts
         private void OpenMatchHistory()
         {
             matchHistoryIndex = 0;
+            ResetMatchComparison();
             matchHistoryPanel.gameObject.SetActive(true);
             matchHistoryPanel.transform.SetAsLastSibling();
             RefreshMatchHistory();
@@ -90,34 +91,37 @@ namespace TaskForce.Rts
             matchHistoryPanel.rectTransform.anchorMin = Vector2.zero;
             matchHistoryPanel.rectTransform.anchorMax = Vector2.one;
             matchHistoryPanel.color = new Color(.025f, .045f, .055f, .9f);
-            var card = Element<Image>(matchHistoryPanel.transform, "Match History Card", new Vector2(564, 468), Vector2.zero);
+            var card = Element<Image>(matchHistoryPanel.transform, "Match History Card", new Vector2(564, 500), Vector2.zero);
             card.rectTransform.anchorMin = card.rectTransform.anchorMax = card.rectTransform.pivot = Vector2.one * .5f;
             card.color = new Color(.065f, .10f, .12f, 1);
             var parent = card.transform;
             matchHistoryTitle = Label(parent, "", 17, 14, 530, 34, 20);
             matchHistoryText = Label(parent, "", 17, 54, 530, 352, 15);
             matchHistoryText.alignment = TextAnchor.UpperLeft;
-            matchHistoryOlder = ActionButton(parent, "Older Result", 17, 422, 96, () =>
+            matchHistoryOlder = ActionButton(parent, "Older Result", 17, 452, 96, () =>
             {
                 matchHistoryIndex++;
+                comparisonFeedback = null;
                 RefreshMatchHistory();
             });
-            matchHistoryNewer = ActionButton(parent, "Newer Result", 120, 422, 96, () =>
+            matchHistoryNewer = ActionButton(parent, "Newer Result", 120, 452, 96, () =>
             {
                 matchHistoryIndex--;
+                comparisonFeedback = null;
                 RefreshMatchHistory();
             });
             matchHistoryOlderLabel = matchHistoryOlder.GetComponentInChildren<Text>();
             matchHistoryNewerLabel = matchHistoryNewer.GetComponentInChildren<Text>();
-            matchHistoryCloseLabel = ActionButton(parent, "Close Match History", 441, 422, 106,
+            matchHistoryCloseLabel = ActionButton(parent, "Close Match History", 441, 452, 106,
                 () => matchHistoryPanel.gameObject.SetActive(false)).GetComponentInChildren<Text>();
             historyStatisticsPanel = new MatchStatisticsPanel(overlay.transform, command.Display);
-            matchHistoryStatistics = ActionButton(parent, "Open History Statistics", 223, 422, 103,
+            matchHistoryStatistics = ActionButton(parent, "Open History Statistics", 223, 452, 103,
                 () => historyStatisticsPanel.Show(traitProfile.MatchFromNewest(matchHistoryIndex)?.match));
             matchHistoryStatisticsLabel = matchHistoryStatistics.GetComponentInChildren<Text>();
-            matchHistoryMemorial = ActionButton(parent, "Open History Memorial", 333, 422, 101,
+            matchHistoryMemorial = ActionButton(parent, "Open History Memorial", 333, 452, 101,
                 () => historyStatisticsPanel.Show(traitProfile.MatchFromNewest(matchHistoryIndex)?.match, memorial: true));
             matchHistoryMemorialLabel = matchHistoryMemorial.GetComponentInChildren<Text>();
+            CreateMatchComparison(parent);
             matchHistoryPanel.gameObject.SetActive(false);
         }
 
@@ -132,6 +136,7 @@ namespace TaskForce.Rts
             matchHistoryOlder.interactable = matchHistoryIndex + 1 < traitProfile.MatchHistoryCount;
             matchHistoryNewer.interactable = matchHistoryIndex > 0;
             var entry = traitProfile.MatchFromNewest(matchHistoryIndex);
+            RefreshMatchComparison(entry?.match);
             matchHistoryStatisticsLabel.text = UiText.Get("StatisticsShort");
             matchHistoryStatistics.interactable = entry != null;
             matchHistoryMemorial.gameObject.SetActive(command.Display.Shows(HudDisplay.Memorial) &&

@@ -9,8 +9,10 @@ namespace TaskForce.Rts
     internal sealed class SurvivalMatchRecord
     {
         internal const string MapId = "map-01", ModeId = "survival";
+        // Advance this independently of the app version when Map01 survival balance changes.
+        internal const string CurrentBalanceVersion = "map01-balance-1";
         public string runId;
-        public string map = MapId, mode = ModeId, gameVersion;
+        public string map = MapId, mode = ModeId, gameVersion, balanceVersion;
         public long endedUtcTicks, elapsedMilliseconds;
         public WeatherDifficulty difficulty;
         public EvacuationOutcome outcome;

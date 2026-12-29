@@ -100,6 +100,7 @@ namespace TaskForce.Rts
             if (runId != null)
             {
                 CompletedSurvival = SurvivalMatchRecord.From(runId, Difficulty, evacuation.Result, SurvivalWaves, Roaming);
+                CompletedSurvival.balanceVersion = balanceVersion;
                 CompletedSurvival.completedObjectives = SideObjectives?.Capture();
                 CompletedSurvival.detailedStatistics = Statistics?.Freeze(evacuation.Result.Elapsed);
                 if (isolatedSettlement || (productionTimeline && SurvivalWaves != null))

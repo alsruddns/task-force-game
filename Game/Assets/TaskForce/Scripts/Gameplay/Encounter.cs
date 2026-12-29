@@ -351,6 +351,8 @@ namespace TaskForce.Rts
             if (coreMatch)
             {
                 matchSeed = restoring?.matchSeed ?? ReadMatchSeed();
+                balanceVersion = restoring == null || restoring.balanceVersion == SurvivalMatchRecord.CurrentBalanceVersion
+                    ? SurvivalMatchRecord.CurrentBalanceVersion : null;
                 wind = new WindCycle(matchSeed);
                 // An independent stream keeps the existing farming sequence stable.
                 WorldTime = new WorldClock(map?.worldTime ?? new WorldTimeSettings(), new System.Random(matchSeed ^ 0x3a6d19));

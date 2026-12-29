@@ -85,6 +85,29 @@ namespace TaskForce.Rts.Tests
             Assert.That(UiText.Format("SettlementAccount", true, 280, 11, 291), Is.EqualTo("획득 280 XP · 잔액 11 → 291 XP"));
         }
 
+        [Test]
+        public void ComparisonDistinguishesVersionMetadataAndDoesNotTreatLegacyStatsAsZero()
+        {
+            var left = Record(WeatherDifficulty.Normal, 1, 1, 3000000);
+            var right = Record(WeatherDifficulty.Normal, 8, 1, 3300000);
+            left.gameVersion = right.gameVersion = "0.1.0";
+            Assert.That(MatchComparison.Conditions(left, right), Is.EqualTo(MatchComparisonStatus.UnknownVersion));
+            Assert.That(MatchComparison.AllyHealing(right), Is.Null);
+            Assert.That(MatchComparison.Column(right, "B"), Does.Contain("1/8").And.Contain(UiText.Get("CompareUnknown")));
+            left.balanceVersion = right.balanceVersion = SurvivalMatchRecord.CurrentBalanceVersion;
+            Assert.That(MatchComparison.Conditions(left, right), Is.EqualTo(MatchComparisonStatus.Comparable));
+            right.balanceVersion = "earlier";
+            Assert.That(MatchComparison.Conditions(left, right), Is.EqualTo(MatchComparisonStatus.DifferentVersion));
+            right.map = "fixture-map";
+            Assert.That(MatchComparison.Conditions(left, right), Is.EqualTo(MatchComparisonStatus.DifferentConditions));
+            right.map = left.map;
+            right.mode = "fixture-mode";
+            Assert.That(MatchComparison.Conditions(left, right), Is.EqualTo(MatchComparisonStatus.DifferentConditions));
+            Assert.That(MatchComparison.Conditions(left, left), Is.EqualTo(MatchComparisonStatus.SameRecord));
+            Assert.That(UiText.Format("CompareTitle", true), Is.EqualTo("경기 비교"));
+            Assert.That(UiText.English("CompareTitle"), Is.EqualTo("Compare matches"));
+        }
+
         private static SurvivalMatchRecord Record(WeatherDifficulty difficulty, int count, int extracted, long elapsed) => new()
         {
             runId = Guid.NewGuid().ToString("N"), difficulty = difficulty, elapsedMilliseconds = elapsed,

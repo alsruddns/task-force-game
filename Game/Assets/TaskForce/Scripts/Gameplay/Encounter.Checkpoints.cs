@@ -7,6 +7,7 @@ namespace TaskForce.Rts
     {
         private const int WeatherSeedSalt = 0x48cbe6, WaveSeedSalt = 0x103ba5, RoamingSeedSalt = 0x59b2d1;
         private const int RescueSeedSalt = 0x2c71aa2;
+        private string balanceVersion;
 
         internal CheckpointStatus CaptureCheckpoint(out MapMatchCheckpoint checkpoint)
         {
@@ -31,6 +32,7 @@ namespace TaskForce.Rts
                 version = MapMatchCheckpoint.CurrentVersion, kind = MapMatchCheckpoint.DevelopmentKind, rules = MapMatchCheckpoint.CurrentRules,
                 gameVersion = Application.version, runId = runId, mapId = SurvivalMatchRecord.MapId, modeId = SurvivalMatchRecord.ModeId,
                 difficulty = Difficulty, savedUtcTicks = DateTime.UtcNow.Ticks, surviving = surviving, extracted = extracted,
+                balanceVersion = balanceVersion,
                 matchSeed = matchSeed, elapsed = Evacuation.Elapsed, world = WorldTime.Snapshot, weather = Weather.Snapshot,
                 wind = Wind.GetValueOrDefault(),
                 waves = SurvivalWaves.Snapshot, roaming = Roaming.Snapshot, evacuation = Evacuation.Snapshot,

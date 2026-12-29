@@ -14,7 +14,7 @@ namespace TaskForce.Rts
         internal const string CurrentRules = "map01-survival-1", DevelopmentKind = "diagnostic-partial";
         internal const string PlayerKind = "map01-player";
         public int version;
-        public string kind, rules, gameVersion, runId, mapId, modeId, slotName;
+        public string kind, rules, gameVersion, runId, mapId, modeId, slotName, balanceVersion;
         public WeatherDifficulty difficulty;
         public int matchSeed, surviving, extracted;
         public long savedUtcTicks;
