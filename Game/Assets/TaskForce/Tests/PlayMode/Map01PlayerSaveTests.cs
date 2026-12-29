@@ -1721,6 +1721,77 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator InvalidPointerMovePreservesActiveAndQueuedMovesThroughRecoveryAndContinue()
+        {
+            float previousDelta = Time.captureDeltaTime;
+            try
+            {
+                Time.captureDeltaTime = 1f / 120;
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                var profile = new TraitProfile();
+                Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+                yield return null;
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                SkipRoamingFixture(encounter);
+                ((List<SupplyCrate>)encounter.SupplyCrates).Clear();
+                var unitSelection = command.GetComponent<UnitSelection>();
+                Click("Select squad");
+                var input = command.GetComponent<RtsInputController>();
+                var units = command.SquadMembers.ToArray();
+
+                IssuePointer(new Vector3(-1050, 0, -950));
+                Assert.That(command.LastResult.Status, Is.EqualTo(MoveCommandStatus.Success));
+                Assert.That(command.LastResult.MovedCount, Is.EqualTo(2));
+                var original = units.Select(unit => unit.Navigation.Destination).ToArray();
+                Assert.That(original.Distinct().Count(), Is.EqualTo(2));
+
+                command.QueueSelectedMove(new Vector3(-1050, 0, -910));
+                Assert.That(units.All(unit => unit.SkillOrders.Pending == 1), Is.True);
+                IssuePointer(new Vector3(1550, 0, 1550));
+                Assert.That(command.LastResult.Status, Is.EqualTo(MoveCommandStatus.InvalidDestination));
+                Assert.That(GameObject.Find("Status").GetComponent<Text>().text, Is.EqualTo(UiText.Get("InvalidDestination")));
+                Assert.That(units.All(unit => unit.Navigation.HasDestination && unit.SkillOrders.Pending == 1), Is.True);
+                Assert.That(units.Select(unit => unit.Navigation.Destination), Is.EqualTo(original));
+                Assert.That(unitSelection.Selected.Count, Is.EqualTo(2));
+
+                Assert.That(input.HandleEscape(allowPause: false), Is.True);
+                Assert.That(command.LastResult.Status, Is.EqualTo(MoveCommandStatus.QueueCancelled));
+                Assert.That(units.All(unit => !unit.Navigation.HasDestination && unit.SkillOrders.Pending == 0), Is.True);
+
+                IssuePointer(new Vector3(-1050, 0, -970));
+                Assert.That(command.LastResult.Status, Is.EqualTo(MoveCommandStatus.Success));
+                Assert.That(command.LastResult.MovedCount, Is.EqualTo(2));
+                var expected = units.ToDictionary(unit => unit.UnitId, unit => unit.Navigation.Destination);
+                Assert.That(expected.Values.Distinct().Count(), Is.EqualTo(2));
+
+                yield return SaveGeneratorAndReturn(profile, "Recovered formation move");
+                (command, _) = ContinueGeneratorSave(profile, "Recovered formation move");
+                yield return null;
+                Assert.That(command.SkippedCheckpointOrders, Is.Empty);
+                Assert.That(command.SquadMembers.Select(unit => unit.UnitId), Is.EquivalentTo(expected.Keys));
+                foreach (var unit in command.SquadMembers)
+                {
+                    Assert.That(unit.Navigation.HasDestination, Is.True);
+                    Assert.That(unit.Navigation.Destination, Is.EqualTo(expected[unit.UnitId]));
+                    Assert.That(unit.SkillOrders.Pending, Is.Zero);
+                }
+                Debug.Log("TFCORE40B: rejected pointer kept the two active and queued destinations; cancel and replacement saved and restored.");
+
+                void IssuePointer(Vector3 target)
+                {
+                    var camera = Camera.main;
+                    camera.transform.SetPositionAndRotation(target + Vector3.up * 120, Quaternion.Euler(90, 0, 0));
+                    input.IssueWorldMove(camera.WorldToScreenPoint(target));
+                }
+            }
+            finally { Time.captureDeltaTime = previousDelta; }
+        }
+
+        [UnityTest]
         public IEnumerator HospitalExteriorSupplyRouteResumesWithoutRegisteringADoor()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

@@ -331,6 +331,19 @@ namespace TaskForce.Rts.Tests
                 Assert.That(unit.Navigation.HasDestination, Is.False);
                 Assert.That(Vector3.Distance(unit.transform.position, start), Is.LessThan(.5f));
 
+                Assert.That(command.MoveSelected(start + Vector3.right * 6).Status, Is.EqualTo(MoveCommandStatus.Success));
+                var priorDestination = unit.Navigation.Destination;
+                command.QueueSelectedMove(start + Vector3.right * 10);
+                Assert.That(unit.SkillOrders.Pending, Is.EqualTo(1));
+                IssuePointerMove(command);
+                Assert.That(command.LastResult.Status, Is.EqualTo(MoveCommandStatus.NoCompletePath));
+                Assert.That(GameObject.Find("Status").GetComponent<Text>().text, Is.EqualTo(UiText.Get("NoRoute")));
+                Assert.That(unit.Navigation.HasDestination, Is.True);
+                Assert.That(unit.Navigation.Destination, Is.EqualTo(priorDestination));
+                Assert.That(unit.SkillOrders.Pending, Is.EqualTo(1));
+                Assert.That(command.CancelSelectedQueuedMoves(), Is.True);
+                Assert.That(unit.Navigation.HasDestination, Is.False);
+
                 Assert.That(door.TrySetPassageClosed(false), Is.True);
                 yield return WaitFor(() => !NavMesh.Raycast(start, end, out _, filter), "open carving is ready");
                 IssuePointerMove(command);

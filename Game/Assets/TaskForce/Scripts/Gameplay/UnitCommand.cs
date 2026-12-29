@@ -334,7 +334,6 @@ namespace TaskForce.Rts
 
         public MoveCommandResult RejectInvalidDestination()
         {
-            CancelSelectedSkills();
             int count = selection.Selected.Count;
             return Publish(count == 0 ? MoveCommandStatus.NoSelection : MoveCommandStatus.InvalidDestination, 0, count);
         }
@@ -349,7 +348,7 @@ namespace TaskForce.Rts
             if (count == 0)
                 return Publish(MoveCommandStatus.NoSelection, 0, 0);
 
-            if (!queued) CancelSelectedSkills();
+            // TryApply replaces orders only after the new path has been accepted.
             RtsPrototypeSettings.MovementConfiguration config = settings.MovementSettings;
             if (!units[0].Navigation.IsReady)
                 return Publish(MoveCommandStatus.NoCompletePath, 0, count);
@@ -388,7 +387,9 @@ namespace TaskForce.Rts
             }
 
             plans.Clear();
-            return Publish(moved == count ? MoveCommandStatus.Success : MoveCommandStatus.Partial, moved, count);
+            var status = moved == count ? MoveCommandStatus.Success :
+                moved == 0 ? MoveCommandStatus.NoCompletePath : MoveCommandStatus.Partial;
+            return Publish(status, moved, count);
         }
 
         private bool TryPlanUnit(SquadUnit unit, RtsPrototypeSettings.MovementConfiguration config, bool queued)
