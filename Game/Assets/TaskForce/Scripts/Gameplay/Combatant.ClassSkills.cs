@@ -88,6 +88,10 @@ namespace TaskForce.Rts
         private int ClassRank(GrowthSkill skill) => progression?.SkillRank(skill) ?? 0;
 
         internal bool StimulantActive => stimulantUntil > 0;
+
+        internal (float Bonus, double Remaining) StimulantMovementAt(double now) =>
+            EligibleForSupport && stimulantUntil > now ? (stimulant.MovementBonus, stimulantUntil - now) : default;
+
         private bool EligibleForSupport => Alive && !Enemy && squadMember != null && !squadMember.HasExtracted;
         internal bool ItemRadarActive => itemRadarEnabled && EligibleForSupport && CanUseSkill &&
             ClassRole == ClassSkills.Scout && ClassRank(GrowthSkill.E) > 0 && Energy > 0;

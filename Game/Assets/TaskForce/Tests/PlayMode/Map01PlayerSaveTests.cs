@@ -3068,6 +3068,90 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator MedicEShowsMovementBonusAndRemainingTimeOnTheRecipient()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            Assert.That(Map01Probe.DeployAutoMedicalProbe(3), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+
+            var medic = command.SquadMembers[0];
+            var secondMedic = command.SquadMembers[1];
+            var ally = command.SquadMembers[2];
+            var recipient = ally.GetComponent<Combatant>();
+            var caster = medic.GetComponent<Combatant>();
+            var input = command.GetComponent<RtsInputController>();
+            var selection = command.GetComponent<UnitSelection>();
+            var definition = ClassSkills.Resolve(ClassSkills.Medic, GrowthSkill.E);
+            Assert.That(medic.Progression.InvestSkill(GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(secondMedic.Progression.InvestSkill(GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(definition.TryRank(medic.Progression, out var rank), Is.True);
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var origin), Is.True);
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1199.25f), out var nearby), Is.True);
+            Assert.That(MapRoute.TryGround(new Vector2(-1050.75f, -1199.25f), out var otherSide), Is.True);
+            Assert.That(medic.Navigation.Agent.Warp(origin), Is.True);
+            Assert.That(ally.Navigation.Agent.Warp(nearby), Is.True);
+            Assert.That(secondMedic.Navigation.Agent.Warp(otherSide), Is.True);
+
+            float baseSpeed = recipient.WalkSpeed;
+            float casterSpeed = caster.WalkSpeed;
+            double energy = caster.Energy;
+            selection.SelectSingle(medic, false);
+            input.PressSkill(GrowthSkill.E, append: false);
+            Assert.That(input.SubmitAimedSkill(new SkillTarget(default, recipient)), Is.EqualTo(SkillResult.Applied));
+            Assert.That(caster.Energy, Is.EqualTo(energy - 30));
+            Assert.That(medic.SkillOrders.Read(definition, Time.timeAsDouble).Seconds, Is.EqualTo(45).Within(.001));
+            Assert.That(caster.WalkSpeed, Is.EqualTo(casterSpeed));
+            Assert.That(recipient.WalkSpeed, Is.GreaterThan(baseSpeed));
+            float boostedSpeed = recipient.WalkSpeed;
+            Assert.That(ally.Navigation.Agent.speed, Is.EqualTo(boostedSpeed).Within(.001));
+            yield return new WaitForSecondsRealtime(.2f);
+            Assert.That(GameObject.Find("Skill Status").GetComponent<Text>().text, Does.Not.Contain($"+{rank.MovementBonus:0.##}"));
+
+            selection.SelectSingle(secondMedic, false);
+            input.PressSkill(GrowthSkill.E, append: false);
+            Assert.That(input.SubmitAimedSkill(new SkillTarget(default, recipient)), Is.EqualTo(SkillResult.Applied));
+            Assert.That(recipient.WalkSpeed, Is.EqualTo(boostedSpeed).Within(.001));
+            Assert.That(recipient.StimulantMovementAt(Time.timeAsDouble).Remaining, Is.EqualTo(rank.Duration).Within(.001));
+
+            selection.SelectSingle(ally, false);
+            yield return new WaitForSecondsRealtime(.15f);
+            AssertMovementStatus(recipient);
+            string allyId = ally.UnitId;
+            yield return SaveGeneratorAndReturn(profile, "Medic E movement");
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, "Medic E movement");
+            ally = command.SquadMembers.Single(unit => unit.UnitId == allyId);
+            recipient = ally.GetComponent<Combatant>();
+            var savedEffect = saved.squad.members.Single(member => member.unitId == allyId).effects.Single(effect => effect.id == "stimulant");
+            Assert.That(recipient.StimulantMovementAt(Time.timeAsDouble).Remaining, Is.EqualTo(savedEffect.remaining).Within(.1));
+            Assert.That(ally.Navigation.Agent.speed, Is.EqualTo(boostedSpeed).Within(.001));
+            command.GetComponent<UnitSelection>().SelectSingle(ally, false);
+            yield return new WaitForSecondsRealtime(.15f);
+            AssertMovementStatus(recipient);
+
+            double now = Time.timeAsDouble;
+            recipient.AdvanceClassSkills(now + recipient.StimulantMovementAt(now).Remaining + .01, 0);
+            Assert.That(recipient.WalkSpeed, Is.EqualTo(baseSpeed).Within(.001));
+            Assert.That(ally.Navigation.Agent.speed, Is.EqualTo(baseSpeed).Within(.001));
+            yield return new WaitForSecondsRealtime(.15f);
+            Assert.That(GameObject.Find("Skill Status").GetComponent<Text>().text, Does.Not.Contain($"+{rank.MovementBonus:0.##}"));
+
+            static void AssertMovementStatus(Combatant actor)
+            {
+                var effect = actor.StimulantMovementAt(Time.timeAsDouble);
+                string current = UiText.Get("SkillStimulantMovementActive", effect.Bonus, Math.Ceiling(effect.Remaining));
+                string previous = UiText.Get("SkillStimulantMovementActive", effect.Bonus, Math.Ceiling(effect.Remaining) + 1);
+                Assert.That(GameObject.Find("Skill Status").GetComponent<Text>().text, Does.Contain(current).Or.Contain(previous));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MedicMovementSupportCancelsOrContinuesThroughTheExistingInput()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

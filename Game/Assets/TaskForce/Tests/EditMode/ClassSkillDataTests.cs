@@ -104,6 +104,24 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void MedicEMovementRanksReuseRiflemanValuesWithSupportCostAndRange()
+        {
+            var medic = ClassSkills.Resolve(ClassSkills.Medic, GrowthSkill.E);
+            var rifleman = ClassSkills.Resolve(ClassSkills.Rifleman, GrowthSkill.E);
+            Assert.That(medic.Target, Is.EqualTo(SkillTargetKind.Support));
+            for (int level = 1; level <= 4; level++)
+            {
+                Assert.That(medic.TryGetRank(level, out var support), Is.True);
+                Assert.That(rifleman.TryGetRank(level, out var self), Is.True);
+                Assert.That((support.Range, support.Energy, support.Cooldown, support.Duration),
+                    Is.EqualTo((1f, 30, 45d, 7d)));
+                Assert.That(support.MovementBonus, Is.EqualTo(.05f * level).Within(.0001));
+                Assert.That(support.MovementBonus, Is.EqualTo(self.MovementBonus));
+                Assert.That(support.Duration, Is.EqualTo(self.Duration));
+            }
+        }
+
+        [Test]
         public void RankDataKeepsTreatmentAndStimulantSeparate()
         {
             var progress = MatchCoreRules.NewProgression();

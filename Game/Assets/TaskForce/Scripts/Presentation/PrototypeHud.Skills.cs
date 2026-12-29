@@ -241,6 +241,10 @@ namespace TaskForce.Rts
             if (medicRecovery.Rate > 0)
                 status += " · " + UiText.Get(actor.NaturalHealthRecoveryBlocked ? "SkillMedicRecoveryPaused" : "SkillMedicRecoveryActive",
                     medicRecovery.Rate, Math.Ceiling(medicRecovery.Remaining));
+            var stimulantMovement = actor.StimulantMovementAt(now);
+            if (stimulantMovement.Remaining > 0 && stimulantMovement.Bonus > 0)
+                status += " · " + UiText.Get("SkillStimulantMovementActive", stimulantMovement.Bonus,
+                    Math.Ceiling(stimulantMovement.Remaining));
             if (networkSeconds > 0) status += " · " + UiText.Get("SkillNetworkRemaining", Math.Ceiling(networkSeconds));
             double firepowerSeconds = actor.FirepowerSeconds(now);
             if (firepowerSeconds > 0) status += " · " + UiText.Get("SkillFirepowerRemaining", Math.Ceiling(firepowerSeconds));
