@@ -26,6 +26,11 @@ namespace TaskForce.Rts
 
         private void CreateRegionalWeatherMap(Transform canvas)
         {
+            regionalAlert = CreateLabel("Regional Weather Alert", objectivePanel, 0, -MinimapTop, 310);
+            regionalAlert.fontSize = 12;
+            regionalAlert.raycastTarget = false;
+            regionalAlert.gameObject.SetActive(false);
+
             if (!command.HasMapSettlement || command.MinimapLayout == null) return;
             mapCanvas = canvas.GetComponentInParent<Canvas>();
             disasterMap = CreatePanel("Map01 Minimap", canvas, new Vector2(1, 0),
@@ -67,10 +72,6 @@ namespace TaskForce.Rts
             for (int i = 0; i < mapHazards.Length; i++)
                 mapHazards[i] = CreateBarPart("Tornado " + (i + 1), disasterMap, new Color(1f, .65f, .26f));
             mapEvacuation = CreateBarPart("Rescue ship marker", disasterMap, new Color(.33f, .94f, .53f));
-            regionalAlert = CreateLabel("Regional Weather Alert", objectivePanel, 0, -MinimapTop, 310);
-            regionalAlert.fontSize = 12;
-            regionalAlert.raycastTarget = false;
-            regionalAlert.gameObject.SetActive(false);
             disasterMap.gameObject.SetActive(false);
             CreateSideObjectiveHud();
         }
@@ -202,13 +203,13 @@ namespace TaskForce.Rts
 
         private void RefreshRegionalWeather()
         {
-            if (disasterMap == null) return;
+            if (regionalAlert == null) return;
             var encounter = command.ActiveEncounter;
             var runtime = encounter?.RegionalWeather;
             var weather = encounter?.Weather;
             if (runtime == null || weather == null || !encounter.RegionalWeatherVisible)
             {
-                HideRegionalMinimap();
+                HideRegionalWeatherHud();
                 return;
             }
             var warning = weather.Warning;
@@ -217,13 +218,9 @@ namespace TaskForce.Rts
             bool found = runtime.TryBounds(shown.RegionId, out var bounds);
             if (!WeatherCycle.IsRegional(shown.Kind) || !found)
             {
-                HideRegionalMinimap();
+                HideRegionalWeatherHud();
                 return;
             }
-            bool showWeatherMap = command.Display.Shows(HudDisplay.MapWeather);
-            mapDistrict.gameObject.SetActive(showWeatherMap);
-            Rect map = runtime.MapBounds;
-            SetMapRect(mapDistrict, MapCoordinates(map, bounds.min), MapCoordinates(map, bounds.max));
             var stamp = (UiText.IsKorean, warning.Kind, warning.Level, warning.RegionId, (int)System.Math.Ceiling(warning.Remaining));
             regionalAlert.gameObject.SetActive(preparing);
             if (preparing && shownRegionalWarning != stamp)
@@ -233,6 +230,12 @@ namespace TaskForce.Rts
                     WeatherDisplayName(warning, stamp.Item1), stamp.Item5);
             }
 
+            if (disasterMap == null) return;
+            bool showWeatherMap = command.Display.Shows(HudDisplay.MapWeather);
+            mapDistrict.gameObject.SetActive(showWeatherMap);
+            Rect map = runtime.MapBounds;
+            SetMapRect(mapDistrict, MapCoordinates(map, bounds.min), MapCoordinates(map, bounds.max));
+
             for (int i = 0; i < mapHazards.Length; i++)
             {
                 bool track = showWeatherMap && !preparing && i < runtime.ActiveCount;
@@ -241,10 +244,11 @@ namespace TaskForce.Rts
             }
         }
 
-        private void HideRegionalMinimap()
+        private void HideRegionalWeatherHud()
         {
-            mapDistrict.gameObject.SetActive(false);
             regionalAlert.gameObject.SetActive(false);
+            if (disasterMap == null) return;
+            mapDistrict.gameObject.SetActive(false);
             foreach (var hazard in mapHazards) hazard.gameObject.SetActive(false);
         }
 

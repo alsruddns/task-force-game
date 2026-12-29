@@ -144,6 +144,7 @@ namespace TaskForce.Rts.Tests
             yield return null;
             var encounter = Object.FindFirstObjectByType<UnitCommand>().ActiveEncounter;
             var weather = encounter.Weather;
+            Assert.That(GameObject.Find("Map01 Minimap"), Is.Null, "The layered preview has no settlement minimap.");
             Assert.That(weather.Radio.Kind, Is.EqualTo(WeatherCycle.RadioMessageKind.Current));
             Assert.That(weather.Radio.Weather.Kind, Is.EqualTo(weather.Active.Kind));
             Assert.That(GameObject.Find("Weather Radio Message"), Is.Not.Null);
@@ -164,23 +165,31 @@ namespace TaskForce.Rts.Tests
             var forecast = weather.Radio.Weather;
             Assert.That(GameObject.Find("Weather Radio Message").GetComponent<Text>().text, Does.Contain(UiText.Get("WeatherEarthquake")));
             Assert.That(GameObject.Find("Regional Weather Alert"), Is.Null);
-            var saved = JsonUtility.FromJson<WeatherState>(JsonUtility.ToJson(weather.Snapshot));
-            saved.elapsed = 590;
-            Assert.That(encounter.RestoreWeather(saved), Is.True);
-            yield return null;
-            Assert.That(GameObject.Find("Weather Radio Message"), Is.Not.Null);
-            Assert.That(GameObject.Find("Regional Weather Alert"), Is.Not.Null);
-            Assert.That(weather.Warning.RegionId, Is.EqualTo(forecast.RegionId));
+            // Observe restored HUD boundaries without ticking the active regional event.
+            Time.timeScale = 0;
+            try
+            {
+                var saved = JsonUtility.FromJson<WeatherState>(JsonUtility.ToJson(weather.Snapshot));
+                saved.elapsed = 590;
+                Assert.That(encounter.RestoreWeather(saved), Is.True);
+                yield return null;
+                Assert.That(GameObject.Find("Weather Radio Message"), Is.Not.Null);
+                Assert.That(weather.Warning.RegionId, Is.EqualTo(forecast.RegionId));
+                Assert.That(System.Math.Ceiling(weather.Warning.Remaining), Is.EqualTo(10));
+                Assert.That(GameObject.Find("Regional Weather Alert"), Is.Not.Null);
+                Assert.That(HudText("Regional Weather Alert"), Does.Contain(UiText.Get("WeatherEarthquake")));
 
-            saved.elapsed = 600;
-            Assert.That(encounter.RestoreWeather(saved), Is.True);
-            yield return null;
-            Assert.That(weather.Active.Kind, Is.EqualTo(forecast.Kind));
-            Assert.That(weather.Active.Level, Is.EqualTo(forecast.Level));
-            Assert.That(weather.Active.RegionId, Is.EqualTo(forecast.RegionId));
-            Assert.That(weather.Active.PathSeed, Is.EqualTo(forecast.PathSeed));
-            Assert.That(GameObject.Find("Weather Radio Message"), Is.Null);
-            Assert.That(GameObject.Find("Regional Weather Alert"), Is.Null);
+                saved.elapsed = 600;
+                Assert.That(encounter.RestoreWeather(saved), Is.True);
+                yield return null;
+                Assert.That(weather.Active.Kind, Is.EqualTo(forecast.Kind));
+                Assert.That(weather.Active.Level, Is.EqualTo(forecast.Level));
+                Assert.That(weather.Active.RegionId, Is.EqualTo(forecast.RegionId));
+                Assert.That(weather.Active.PathSeed, Is.EqualTo(forecast.PathSeed));
+                Assert.That(GameObject.Find("Weather Radio Message"), Is.Null);
+                Assert.That(GameObject.Find("Regional Weather Alert"), Is.Null);
+            }
+            finally { Time.timeScale = previousScale; }
         }
     }
 }

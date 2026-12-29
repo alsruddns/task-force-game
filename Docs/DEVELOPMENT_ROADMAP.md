@@ -2381,3 +2381,9 @@ GDD §7.1과 실제 Map01 레이아웃에서 기존 등록 지점당 일반 90%�
 ## CORE-52C 구조선·기상 HUD 겹침
 
 - 설치물 상세를 미니맵 제목 위로 옮김. 8인 구조선 안내와 FHD 360×105.6 px, QHD 480×140.8 px 겹침을 실제 렌더에서 0으로 확인. Play 10/11, Edit 20/20. Map01Floors 지역 경고 1건은 변경 전에도 동일 실패. [전후 PNG와 수치](QA/TFCORE52C/README.md).
+
+## CORE-52D Map01Floors 지역 기상 경고
+
+- 수정 전 `RadioAndMinimapUseSeparateLeadTimesAndRetainTheForecastOnRestore`는 590초의 복원 경계에서 `Regional Weather Alert`가 없어 실패했다. Map01Floors에는 지역 기상과 라디오가 있지만 구조선이 없어 상설 미니맵을 생성하지 않는다. 미니맵 도입 시 경고 문구의 생성과 갱신도 같은 조건에 들어갔다.
+- 지역 경고 문구를 미니맵의 생성 조건에서 분리했다. 기존 첫 기상 즉시 안내, 60초 전 라디오 예고, 10초 전 지역 경고를 같은 테스트에서 검증했다. 복원 경계는 시간을 멈춘 상태로 확인해 재난 효과를 진행시키지 않았다.
+- 숨김 BelowNormal D3D11 Play Mode 11/11, Edit Mode 20/20. 정상 Map01 1·8인 기상 저장/이어하기, O·Esc·F10, 미니맵, 저시력 설정과 설치물 겹침 회귀를 포함했다. 52D 설치물 렌더 검증의 경계 TSV는 [52C 결과](QA/TFCORE52C/after-layout.tsv)와 바이트 단위로 동일했다. 로그는 `Game/Logs/TFCORE52D-{PlayMode,EditMode}.{log,xml}`이다. QA51G 등 기존 검수판 8개와 등재 파일 1,412개 SHA256을 확인했다.
