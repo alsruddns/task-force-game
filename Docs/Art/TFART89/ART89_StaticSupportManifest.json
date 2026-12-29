@@ -1,0 +1,1659 @@
+{
+  "status": "OFFLINE FBX ROUNDTRIP PASS",
+  "scope": "Original ART86/87 static meshes, visual-only. No runtime IDs assigned or Unity import tested. ART88 animation excluded.",
+  "blender_version": "4.3.2",
+  "export_convention": "TFART05/build_environment.py and TFART06/build_realism.py: selection only, MESH only, unit scale true, -Z forward / Y up, no baked animations, path strip",
+  "suggested_later_unity_import_check": "TFART05 TfArt05Import.cs and Map01_Vignette.fbx.meta: None animation, importAnimation false, readable for QA, no cameras/lights, material standard/manual named binding, globalScale1, file scale/units on, compression Off; verify actual Unity bounds and material mapping in disposable scene before integration.",
+  "coordinate_scope": "Blender reimport world XYZ matches source Z-up, FBX metadata Y-up; exact engine conversion untested.",
+  "assets": [
+    {
+      "stable_art_candidate_id": "TF_ART86_MedicalKit_Candidate",
+      "source_file": "ART86_SupportProps.blend",
+      "source_sha256": "d7ab7758583b02177362ef9f89de1d2dac7415eb275e090b5f5fc645a6880b23",
+      "fbx_file": "TF_ART86_MedicalKit_Candidate.fbx",
+      "fbx_sha256": "d1941993ce892970481565aa59658e04a2c9d33bcd0bc8a75097027e7c4e8867",
+      "fbx_bytes": 25052,
+      "source": {
+        "object_name": "TF_ART86_MedicalKit_Candidate",
+        "vertices": 208,
+        "triangles": 364,
+        "slots": [
+          "Medical muted teal",
+          "Shared charcoal trim",
+          "Medical worn teal panel",
+          "Shared pale ivory marks"
+        ],
+        "triangles_by_material": {
+          "Medical muted teal": 176,
+          "Medical worn teal panel": 44,
+          "Shared charcoal trim": 132,
+          "Shared pale ivory marks": 12
+        },
+        "bounds_min": [
+          -0.29499998688697815,
+          -0.21199999749660492,
+          0.00299999862909317
+        ],
+        "bounds_max": [
+          0.29499998688697815,
+          0.20499999821186066,
+          0.24300000071525574
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "local_scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "image_dependencies": [],
+        "animated": false
+      },
+      "reimport": {
+        "object_name": "TF_ART86_MedicalKit_Candidate",
+        "vertices": 208,
+        "triangles": 364,
+        "slots": [
+          "Medical muted teal",
+          "Shared charcoal trim",
+          "Medical worn teal panel",
+          "Shared pale ivory marks"
+        ],
+        "triangles_by_material": {
+          "Medical muted teal": 176,
+          "Medical worn teal panel": 44,
+          "Shared charcoal trim": 132,
+          "Shared pale ivory marks": 12
+        },
+        "bounds_min": [
+          -0.29499998688697815,
+          -0.21199998259544373,
+          0.002999971155077219
+        ],
+        "bounds_max": [
+          0.29499998688697815,
+          0.20500002801418304,
+          0.24300001561641693
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "local_scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "image_dependencies": [],
+        "animated": false
+      },
+      "matched_material_slot_order": true,
+      "source_materials_for_manual_urp_binding": [
+        {
+          "name": "Medical muted teal",
+          "base_color_linear": [
+            0.10000000149011612,
+            0.24500000476837158,
+            0.20499999821186066,
+            1.0
+          ],
+          "roughness": 0.8199999928474426,
+          "metallic": 0.0,
+          "emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "emission_strength": 0.0
+        },
+        {
+          "name": "Shared charcoal trim",
+          "base_color_linear": [
+            0.035999998450279236,
+            0.04699999839067459,
+            0.04800000041723251,
+            1.0
+          ],
+          "roughness": 0.7900000214576721,
+          "metallic": 0.07999999821186066,
+          "emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "emission_strength": 0.0
+        },
+        {
+          "name": "Medical worn teal panel",
+          "base_color_linear": [
+            0.17000000178813934,
+            0.3499999940395355,
+            0.28999999165534973,
+            1.0
+          ],
+          "roughness": 0.8199999928474426,
+          "metallic": 0.0,
+          "emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "emission_strength": 0.0
+        },
+        {
+          "name": "Shared pale ivory marks",
+          "base_color_linear": [
+            0.75,
+            0.7599999904632568,
+            0.6499999761581421,
+            1.0
+          ],
+          "roughness": 0.7200000286102295,
+          "metallic": 0.0,
+          "emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "emission_strength": 0.0
+        }
+      ],
+      "geometry_bidirectional_max_nearest_distance_art_units": 5.372690026206328e-08,
+      "max_bounds_or_origin_error_art_units": 2.9802322387695312e-08,
+      "fbx_axis_metadata": {
+        "version": 7400,
+        "global_settings": {
+          "UpAxis": 1,
+          "UpAxisSign": 1,
+          "FrontAxis": 2,
+          "FrontAxisSign": 1,
+          "CoordAxis": 0,
+          "CoordAxisSign": 1,
+          "UnitScaleFactor": 1.0,
+          "OriginalUnitScaleFactor": 1.0
+        }
+      },
+      "reimport_object_types": [
+        "MESH"
+      ],
+      "status": "PASS",
+      "fbx_material_observation": [
+        {
+          "name": "Medical muted teal",
+          "reimport_base_color_linear": [
+            0.10000000149011612,
+            0.24500000476837158,
+            0.20499999821186066,
+            1.0
+          ],
+          "reimport_emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "reimport_emission_strength": 0.0,
+          "base_color_max_abs_difference": 0.0,
+          "source_emission_strength": 0.0
+        },
+        {
+          "name": "Shared charcoal trim",
+          "reimport_base_color_linear": [
+            0.035999998450279236,
+            0.04699999839067459,
+            0.04800000041723251,
+            1.0
+          ],
+          "reimport_emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "reimport_emission_strength": 0.0,
+          "base_color_max_abs_difference": 0.0,
+          "source_emission_strength": 0.0
+        },
+        {
+          "name": "Medical worn teal panel",
+          "reimport_base_color_linear": [
+            0.17000000178813934,
+            0.3499999940395355,
+            0.28999999165534973,
+            1.0
+          ],
+          "reimport_emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "reimport_emission_strength": 0.0,
+          "base_color_max_abs_difference": 0.0,
+          "source_emission_strength": 0.0
+        },
+        {
+          "name": "Shared pale ivory marks",
+          "reimport_base_color_linear": [
+            0.75,
+            0.7599999904632568,
+            0.6499999761581421,
+            1.0
+          ],
+          "reimport_emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "reimport_emission_strength": 0.0,
+          "base_color_max_abs_difference": 0.0,
+          "source_emission_strength": 0.0
+        }
+      ]
+    },
+    {
+      "stable_art_candidate_id": "TF_ART86_SharedSupplyChest_Candidate",
+      "source_file": "ART86_SupportProps.blend",
+      "source_sha256": "d7ab7758583b02177362ef9f89de1d2dac7415eb275e090b5f5fc645a6880b23",
+      "fbx_file": "TF_ART86_SharedSupplyChest_Candidate.fbx",
+      "fbx_sha256": "d9b23867e9653f6b0bc72203b79e188ecefdb61f8b18080854fd1c6fa50c87e0",
+      "fbx_bytes": 31548,
+      "source": {
+        "object_name": "TF_ART86_SharedSupplyChest_Candidate",
+        "vertices": 412,
+        "triangles": 750,
+        "slots": [
+          "Supply slate blue",
+          "Shared charcoal trim",
+          "Supply pale blue-gray panels",
+          "Shared pale ivory marks"
+        ],
+        "triangles_by_material": {
+          "Shared charcoal trim": 132,
+          "Shared pale ivory marks": 222,
+          "Supply pale blue-gray panels": 176,
+          "Supply slate blue": 220
+        },
+        "bounds_min": [
+          -0.5450000166893005,
+          -0.37150001525878906,
+          0.014500021934509277
+        ],
+        "bounds_max": [
+          0.5450000166893005,
+          0.36500000953674316,
+          0.6430000066757202
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "local_scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "image_dependencies": [],
+        "animated": false
+      },
+      "reimport": {
+        "object_name": "TF_ART86_SharedSupplyChest_Candidate",
+        "vertices": 412,
+        "triangles": 750,
+        "slots": [
+          "Supply slate blue",
+          "Shared charcoal trim",
+          "Supply pale blue-gray panels",
+          "Shared pale ivory marks"
+        ],
+        "triangles_by_material": {
+          "Shared charcoal trim": 132,
+          "Shared pale ivory marks": 222,
+          "Supply pale blue-gray panels": 176,
+          "Supply slate blue": 220
+        },
+        "bounds_min": [
+          -0.5450000166893005,
+          -0.3714999854564667,
+          0.0144999660551548
+        ],
+        "bounds_max": [
+          0.5450000166893005,
+          0.3650000989437103,
+          0.6430000066757202
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "local_scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "image_dependencies": [],
+        "animated": false
+      },
+      "matched_material_slot_order": true,
+      "source_materials_for_manual_urp_binding": [
+        {
+          "name": "Supply slate blue",
+          "base_color_linear": [
+            0.10000000149011612,
+            0.1599999964237213,
+            0.20999999344348907,
+            1.0
+          ],
+          "roughness": 0.7599999904632568,
+          "metallic": 0.05999999865889549,
+          "emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "emission_strength": 0.0
+        },
+        {
+          "name": "Shared charcoal trim",
+          "base_color_linear": [
+            0.035999998450279236,
+            0.04699999839067459,
+            0.04800000041723251,
+            1.0
+          ],
+          "roughness": 0.7900000214576721,
+          "metallic": 0.07999999821186066,
+          "emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "emission_strength": 0.0
+        },
+        {
+          "name": "Supply pale blue-gray panels",
+          "base_color_linear": [
+            0.18000000715255737,
+            0.27000001072883606,
+            0.3100000023841858,
+            1.0
+          ],
+          "roughness": 0.800000011920929,
+          "metallic": 0.0,
+          "emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "emission_strength": 0.0
+        },
+        {
+          "name": "Shared pale ivory marks",
+          "base_color_linear": [
+            0.75,
+            0.7599999904632568,
+            0.6499999761581421,
+            1.0
+          ],
+          "roughness": 0.7200000286102295,
+          "metallic": 0.0,
+          "emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "emission_strength": 0.0
+        }
+      ],
+      "geometry_bidirectional_max_nearest_distance_art_units": 1.2013700256829907e-07,
+      "max_bounds_or_origin_error_art_units": 8.940696716308594e-08,
+      "fbx_axis_metadata": {
+        "version": 7400,
+        "global_settings": {
+          "UpAxis": 1,
+          "UpAxisSign": 1,
+          "FrontAxis": 2,
+          "FrontAxisSign": 1,
+          "CoordAxis": 0,
+          "CoordAxisSign": 1,
+          "UnitScaleFactor": 1.0,
+          "OriginalUnitScaleFactor": 1.0
+        }
+      },
+      "reimport_object_types": [
+        "MESH"
+      ],
+      "status": "PASS",
+      "fbx_material_observation": [
+        {
+          "name": "Supply slate blue",
+          "reimport_base_color_linear": [
+            0.10000000149011612,
+            0.1599999964237213,
+            0.20999999344348907,
+            1.0
+          ],
+          "reimport_emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "reimport_emission_strength": 0.0,
+          "base_color_max_abs_difference": 0.0,
+          "source_emission_strength": 0.0
+        },
+        {
+          "name": "Shared charcoal trim",
+          "reimport_base_color_linear": [
+            0.035999998450279236,
+            0.04699999839067459,
+            0.04800000041723251,
+            1.0
+          ],
+          "reimport_emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "reimport_emission_strength": 0.0,
+          "base_color_max_abs_difference": 0.0,
+          "source_emission_strength": 0.0
+        },
+        {
+          "name": "Supply pale blue-gray panels",
+          "reimport_base_color_linear": [
+            0.18000000715255737,
+            0.27000001072883606,
+            0.3100000023841858,
+            1.0
+          ],
+          "reimport_emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "reimport_emission_strength": 0.0,
+          "base_color_max_abs_difference": 0.0,
+          "source_emission_strength": 0.0
+        },
+        {
+          "name": "Shared pale ivory marks",
+          "reimport_base_color_linear": [
+            0.75,
+            0.7599999904632568,
+            0.6499999761581421,
+            1.0
+          ],
+          "reimport_emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "reimport_emission_strength": 0.0,
+          "base_color_max_abs_difference": 0.0,
+          "source_emission_strength": 0.0
+        }
+      ]
+    },
+    {
+      "stable_art_candidate_id": "TF_ART86_FieldRestStation_Candidate",
+      "source_file": "ART86_SupportProps.blend",
+      "source_sha256": "d7ab7758583b02177362ef9f89de1d2dac7415eb275e090b5f5fc645a6880b23",
+      "fbx_file": "TF_ART86_FieldRestStation_Candidate.fbx",
+      "fbx_sha256": "81930fe037032a4fa8fba9284cd4a4e1c1c8d0d8cd25bfda2fccdab93bec8725",
+      "fbx_bytes": 29132,
+      "source": {
+        "object_name": "TF_ART86_FieldRestStation_Candidate",
+        "vertices": 288,
+        "triangles": 528,
+        "slots": [
+          "Shared charcoal trim",
+          "Rest olive textile",
+          "Rest warm khaki",
+          "Shared pale ivory marks",
+          "Shared warm ochre marker"
+        ],
+        "triangles_by_material": {
+          "Rest olive textile": 176,
+          "Rest warm khaki": 88,
+          "Shared charcoal trim": 88,
+          "Shared pale ivory marks": 88,
+          "Shared warm ochre marker": 88
+        },
+        "bounds_min": [
+          -0.8600000143051147,
+          -0.38999998569488525,
+          0.0
+        ],
+        "bounds_max": [
+          0.8600000143051147,
+          0.38999998569488525,
+          0.2900000214576721
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "local_scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "image_dependencies": [],
+        "animated": false
+      },
+      "reimport": {
+        "object_name": "TF_ART86_FieldRestStation_Candidate",
+        "vertices": 288,
+        "triangles": 528,
+        "slots": [
+          "Shared charcoal trim",
+          "Rest olive textile",
+          "Rest warm khaki",
+          "Shared pale ivory marks",
+          "Shared warm ochre marker"
+        ],
+        "triangles_by_material": {
+          "Rest olive textile": 176,
+          "Rest warm khaki": 88,
+          "Shared charcoal trim": 88,
+          "Shared pale ivory marks": 88,
+          "Shared warm ochre marker": 88
+        },
+        "bounds_min": [
+          -0.8600000143051147,
+          -0.38999998569488525,
+          -5.832559679674887e-08
+        ],
+        "bounds_max": [
+          0.8600000143051147,
+          0.38999998569488525,
+          0.2900000810623169
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "local_scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "image_dependencies": [],
+        "animated": false
+      },
+      "matched_material_slot_order": true,
+      "source_materials_for_manual_urp_binding": [
+        {
+          "name": "Shared charcoal trim",
+          "base_color_linear": [
+            0.035999998450279236,
+            0.04699999839067459,
+            0.04800000041723251,
+            1.0
+          ],
+          "roughness": 0.7900000214576721,
+          "metallic": 0.07999999821186066,
+          "emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "emission_strength": 0.0
+        },
+        {
+          "name": "Rest olive textile",
+          "base_color_linear": [
+            0.20499999821186066,
+            0.25,
+            0.15000000596046448,
+            1.0
+          ],
+          "roughness": 0.8199999928474426,
+          "metallic": 0.0,
+          "emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "emission_strength": 0.0
+        },
+        {
+          "name": "Rest warm khaki",
+          "base_color_linear": [
+            0.47999998927116394,
+            0.4300000071525574,
+            0.28999999165534973,
+            1.0
+          ],
+          "roughness": 0.8199999928474426,
+          "metallic": 0.0,
+          "emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "emission_strength": 0.0
+        },
+        {
+          "name": "Shared pale ivory marks",
+          "base_color_linear": [
+            0.75,
+            0.7599999904632568,
+            0.6499999761581421,
+            1.0
+          ],
+          "roughness": 0.7200000286102295,
+          "metallic": 0.0,
+          "emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "emission_strength": 0.0
+        },
+        {
+          "name": "Shared warm ochre marker",
+          "base_color_linear": [
+            0.6600000262260437,
+            0.47999998927116394,
+            0.17000000178813934,
+            1.0
+          ],
+          "roughness": 0.8199999928474426,
+          "metallic": 0.0,
+          "emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "emission_strength": 0.0
+        }
+      ],
+      "geometry_bidirectional_max_nearest_distance_art_units": 8.429369557916289e-08,
+      "max_bounds_or_origin_error_art_units": 5.960464477539063e-08,
+      "fbx_axis_metadata": {
+        "version": 7400,
+        "global_settings": {
+          "UpAxis": 1,
+          "UpAxisSign": 1,
+          "FrontAxis": 2,
+          "FrontAxisSign": 1,
+          "CoordAxis": 0,
+          "CoordAxisSign": 1,
+          "UnitScaleFactor": 1.0,
+          "OriginalUnitScaleFactor": 1.0
+        }
+      },
+      "reimport_object_types": [
+        "MESH"
+      ],
+      "status": "PASS",
+      "fbx_material_observation": [
+        {
+          "name": "Shared charcoal trim",
+          "reimport_base_color_linear": [
+            0.035999998450279236,
+            0.04699999839067459,
+            0.04800000041723251,
+            1.0
+          ],
+          "reimport_emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "reimport_emission_strength": 0.0,
+          "base_color_max_abs_difference": 0.0,
+          "source_emission_strength": 0.0
+        },
+        {
+          "name": "Rest olive textile",
+          "reimport_base_color_linear": [
+            0.20499999821186066,
+            0.25,
+            0.15000000596046448,
+            1.0
+          ],
+          "reimport_emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "reimport_emission_strength": 0.0,
+          "base_color_max_abs_difference": 0.0,
+          "source_emission_strength": 0.0
+        },
+        {
+          "name": "Rest warm khaki",
+          "reimport_base_color_linear": [
+            0.47999998927116394,
+            0.4300000071525574,
+            0.28999999165534973,
+            1.0
+          ],
+          "reimport_emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "reimport_emission_strength": 0.0,
+          "base_color_max_abs_difference": 0.0,
+          "source_emission_strength": 0.0
+        },
+        {
+          "name": "Shared pale ivory marks",
+          "reimport_base_color_linear": [
+            0.75,
+            0.7599999904632568,
+            0.6499999761581421,
+            1.0
+          ],
+          "reimport_emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "reimport_emission_strength": 0.0,
+          "base_color_max_abs_difference": 0.0,
+          "source_emission_strength": 0.0
+        },
+        {
+          "name": "Shared warm ochre marker",
+          "reimport_base_color_linear": [
+            0.6600000262260437,
+            0.47999998927116394,
+            0.17000000178813934,
+            1.0
+          ],
+          "reimport_emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "reimport_emission_strength": 0.0,
+          "base_color_max_abs_difference": 0.0,
+          "source_emission_strength": 0.0
+        }
+      ]
+    },
+    {
+      "stable_art_candidate_id": "TF_ART87_AreaLamp_Candidate",
+      "source_file": "ART87_FieldSupport.blend",
+      "source_sha256": "aa7b4b9c883f1db890b9cad3b2b560107a96771fba094fb5fb3f9050a3554343",
+      "fbx_file": "TF_ART87_AreaLamp_Candidate.fbx",
+      "fbx_sha256": "a21fde13bd07f358583bc398942c6d9af0622eee1c70fb0d23c0d2306b83e8ae",
+      "fbx_bytes": 24956,
+      "source": {
+        "object_name": "TF_ART87_AreaLamp_Candidate",
+        "vertices": 188,
+        "triangles": 344,
+        "slots": [
+          "Shared charcoal trim",
+          "Supply slate blue",
+          "Lamp honey amber accent",
+          "Lamp pale cyan glass stylization"
+        ],
+        "triangles_by_material": {
+          "Lamp honey amber accent": 132,
+          "Lamp pale cyan glass stylization": 88,
+          "Shared charcoal trim": 80,
+          "Supply slate blue": 44
+        },
+        "bounds_min": [
+          -0.39500001072883606,
+          -0.3199999928474426,
+          0.0
+        ],
+        "bounds_max": [
+          0.39500001072883606,
+          0.3199999928474426,
+          1.1829999685287476
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "local_scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "image_dependencies": [],
+        "animated": false
+      },
+      "reimport": {
+        "object_name": "TF_ART87_AreaLamp_Candidate",
+        "vertices": 188,
+        "triangles": 344,
+        "slots": [
+          "Shared charcoal trim",
+          "Supply slate blue",
+          "Lamp honey amber accent",
+          "Lamp pale cyan glass stylization"
+        ],
+        "triangles_by_material": {
+          "Lamp honey amber accent": 132,
+          "Lamp pale cyan glass stylization": 88,
+          "Shared charcoal trim": 80,
+          "Supply slate blue": 44
+        },
+        "bounds_min": [
+          -0.39500001072883606,
+          -0.3199999928474426,
+          -5.2134613071075364e-08
+        ],
+        "bounds_max": [
+          0.39500001072883606,
+          0.320000022649765,
+          1.1829999685287476
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "local_scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "image_dependencies": [],
+        "animated": false
+      },
+      "matched_material_slot_order": true,
+      "source_materials_for_manual_urp_binding": [
+        {
+          "name": "Shared charcoal trim",
+          "base_color_linear": [
+            0.035999998450279236,
+            0.04699999839067459,
+            0.04800000041723251,
+            1.0
+          ],
+          "roughness": 0.7900000214576721,
+          "metallic": 0.07999999821186066,
+          "emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "emission_strength": 0.0
+        },
+        {
+          "name": "Supply slate blue",
+          "base_color_linear": [
+            0.10000000149011612,
+            0.1599999964237213,
+            0.20999999344348907,
+            1.0
+          ],
+          "roughness": 0.7599999904632568,
+          "metallic": 0.05999999865889549,
+          "emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "emission_strength": 0.0
+        },
+        {
+          "name": "Lamp honey amber accent",
+          "base_color_linear": [
+            0.7200000286102295,
+            0.47999998927116394,
+            0.12999999523162842,
+            1.0
+          ],
+          "roughness": 0.8199999928474426,
+          "metallic": 0.0,
+          "emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "emission_strength": 0.0
+        },
+        {
+          "name": "Lamp pale cyan glass stylization",
+          "base_color_linear": [
+            0.49000000953674316,
+            0.7799999713897705,
+            0.7699999809265137,
+            1.0
+          ],
+          "roughness": 0.5199999809265137,
+          "metallic": 0.0,
+          "emission_color_linear": [
+            0.23999999463558197,
+            0.6800000071525574,
+            0.6399999856948853,
+            1.0
+          ],
+          "emission_strength": 0.6499999761581421
+        }
+      ],
+      "geometry_bidirectional_max_nearest_distance_art_units": 1.9371509552001953e-07,
+      "max_bounds_or_origin_error_art_units": 5.2134613071075364e-08,
+      "fbx_axis_metadata": {
+        "version": 7400,
+        "global_settings": {
+          "UpAxis": 1,
+          "UpAxisSign": 1,
+          "FrontAxis": 2,
+          "FrontAxisSign": 1,
+          "CoordAxis": 0,
+          "CoordAxisSign": 1,
+          "UnitScaleFactor": 1.0,
+          "OriginalUnitScaleFactor": 1.0
+        }
+      },
+      "reimport_object_types": [
+        "MESH"
+      ],
+      "status": "PASS",
+      "fbx_material_observation": [
+        {
+          "name": "Shared charcoal trim",
+          "reimport_base_color_linear": [
+            0.035999998450279236,
+            0.04699999839067459,
+            0.04800000041723251,
+            1.0
+          ],
+          "reimport_emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "reimport_emission_strength": 0.0,
+          "base_color_max_abs_difference": 0.0,
+          "source_emission_strength": 0.0
+        },
+        {
+          "name": "Supply slate blue",
+          "reimport_base_color_linear": [
+            0.10000000149011612,
+            0.1599999964237213,
+            0.20999999344348907,
+            1.0
+          ],
+          "reimport_emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "reimport_emission_strength": 0.0,
+          "base_color_max_abs_difference": 0.0,
+          "source_emission_strength": 0.0
+        },
+        {
+          "name": "Lamp honey amber accent",
+          "reimport_base_color_linear": [
+            0.7200000286102295,
+            0.47999998927116394,
+            0.12999999523162842,
+            1.0
+          ],
+          "reimport_emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "reimport_emission_strength": 0.0,
+          "base_color_max_abs_difference": 0.0,
+          "source_emission_strength": 0.0
+        },
+        {
+          "name": "Lamp pale cyan glass stylization",
+          "reimport_base_color_linear": [
+            0.49000000953674316,
+            0.7799999713897705,
+            0.7699999809265137,
+            1.0
+          ],
+          "reimport_emission_color_linear": [
+            0.23999999463558197,
+            0.6800000071525574,
+            0.6399999856948853,
+            1.0
+          ],
+          "reimport_emission_strength": 0.6499999761581421,
+          "base_color_max_abs_difference": 0.0,
+          "source_emission_strength": 0.6499999761581421
+        }
+      ]
+    },
+    {
+      "stable_art_candidate_id": "TF_ART87_CampfireVisual_Candidate",
+      "source_file": "ART87_FieldSupport.blend",
+      "source_sha256": "aa7b4b9c883f1db890b9cad3b2b560107a96771fba094fb5fb3f9050a3554343",
+      "fbx_file": "TF_ART87_CampfireVisual_Candidate.fbx",
+      "fbx_sha256": "161099f381f1aaa53e1ad3f163d9e776489b6471f0ba60a4b7a10ccbd78d2b92",
+      "fbx_bytes": 26316,
+      "source": {
+        "object_name": "TF_ART87_CampfireVisual_Candidate",
+        "vertices": 185,
+        "triangles": 306,
+        "slots": [
+          "Shared charcoal trim",
+          "Firepit slate rim",
+          "Fire stylized burnt orange",
+          "Fire stylized amber",
+          "Fire pale amber inner silhouette"
+        ],
+        "triangles_by_material": {
+          "Fire pale amber inner silhouette": 10,
+          "Fire stylized amber": 40,
+          "Fire stylized burnt orange": 32,
+          "Firepit slate rim": 180,
+          "Shared charcoal trim": 44
+        },
+        "bounds_min": [
+          -0.5092992186546326,
+          -0.5020294189453125,
+          0.0
+        ],
+        "bounds_max": [
+          0.5329999923706055,
+          0.5020294189453125,
+          0.7290085554122925
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "local_scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "image_dependencies": [],
+        "animated": false
+      },
+      "reimport": {
+        "object_name": "TF_ART87_CampfireVisual_Candidate",
+        "vertices": 185,
+        "triangles": 306,
+        "slots": [
+          "Shared charcoal trim",
+          "Firepit slate rim",
+          "Fire stylized burnt orange",
+          "Fire stylized amber",
+          "Fire pale amber inner silhouette"
+        ],
+        "triangles_by_material": {
+          "Fire pale amber inner silhouette": 10,
+          "Fire stylized amber": 40,
+          "Fire stylized burnt orange": 32,
+          "Firepit slate rim": 180,
+          "Shared charcoal trim": 44
+        },
+        "bounds_min": [
+          -0.5092992186546326,
+          -0.5020294189453125,
+          -7.820192138296989e-08
+        ],
+        "bounds_max": [
+          0.5329999923706055,
+          0.5020294189453125,
+          0.7290085554122925
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "local_scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "image_dependencies": [],
+        "animated": false
+      },
+      "matched_material_slot_order": true,
+      "source_materials_for_manual_urp_binding": [
+        {
+          "name": "Shared charcoal trim",
+          "base_color_linear": [
+            0.035999998450279236,
+            0.04699999839067459,
+            0.04800000041723251,
+            1.0
+          ],
+          "roughness": 0.7900000214576721,
+          "metallic": 0.07999999821186066,
+          "emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "emission_strength": 0.0
+        },
+        {
+          "name": "Firepit slate rim",
+          "base_color_linear": [
+            0.20999999344348907,
+            0.23000000417232513,
+            0.23999999463558197,
+            1.0
+          ],
+          "roughness": 0.8199999928474426,
+          "metallic": 0.0,
+          "emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "emission_strength": 0.0
+        },
+        {
+          "name": "Fire stylized burnt orange",
+          "base_color_linear": [
+            0.550000011920929,
+            0.11999999731779099,
+            0.03500000014901161,
+            1.0
+          ],
+          "roughness": 0.8199999928474426,
+          "metallic": 0.0,
+          "emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "emission_strength": 0.0
+        },
+        {
+          "name": "Fire stylized amber",
+          "base_color_linear": [
+            0.9200000166893005,
+            0.28999999165534973,
+            0.04500000178813934,
+            1.0
+          ],
+          "roughness": 0.6800000071525574,
+          "metallic": 0.0,
+          "emission_color_linear": [
+            0.949999988079071,
+            0.20000000298023224,
+            0.02199999988079071,
+            1.0
+          ],
+          "emission_strength": 0.5
+        },
+        {
+          "name": "Fire pale amber inner silhouette",
+          "base_color_linear": [
+            0.9200000166893005,
+            0.6499999761581421,
+            0.17000000178813934,
+            1.0
+          ],
+          "roughness": 0.6800000071525574,
+          "metallic": 0.0,
+          "emission_color_linear": [
+            1.0,
+            0.550000011920929,
+            0.10000000149011612,
+            1.0
+          ],
+          "emission_strength": 0.800000011920929
+        }
+      ],
+      "geometry_bidirectional_max_nearest_distance_art_units": 1.1920928955078125e-07,
+      "max_bounds_or_origin_error_art_units": 7.820192138296989e-08,
+      "fbx_axis_metadata": {
+        "version": 7400,
+        "global_settings": {
+          "UpAxis": 1,
+          "UpAxisSign": 1,
+          "FrontAxis": 2,
+          "FrontAxisSign": 1,
+          "CoordAxis": 0,
+          "CoordAxisSign": 1,
+          "UnitScaleFactor": 1.0,
+          "OriginalUnitScaleFactor": 1.0
+        }
+      },
+      "reimport_object_types": [
+        "MESH"
+      ],
+      "status": "PASS",
+      "fbx_material_observation": [
+        {
+          "name": "Shared charcoal trim",
+          "reimport_base_color_linear": [
+            0.035999998450279236,
+            0.04699999839067459,
+            0.04800000041723251,
+            1.0
+          ],
+          "reimport_emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "reimport_emission_strength": 0.0,
+          "base_color_max_abs_difference": 0.0,
+          "source_emission_strength": 0.0
+        },
+        {
+          "name": "Firepit slate rim",
+          "reimport_base_color_linear": [
+            0.20999999344348907,
+            0.23000000417232513,
+            0.23999999463558197,
+            1.0
+          ],
+          "reimport_emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "reimport_emission_strength": 0.0,
+          "base_color_max_abs_difference": 0.0,
+          "source_emission_strength": 0.0
+        },
+        {
+          "name": "Fire stylized burnt orange",
+          "reimport_base_color_linear": [
+            0.550000011920929,
+            0.11999999731779099,
+            0.03500000014901161,
+            1.0
+          ],
+          "reimport_emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "reimport_emission_strength": 0.0,
+          "base_color_max_abs_difference": 0.0,
+          "source_emission_strength": 0.0
+        },
+        {
+          "name": "Fire stylized amber",
+          "reimport_base_color_linear": [
+            0.9200000166893005,
+            0.28999999165534973,
+            0.04500000178813934,
+            1.0
+          ],
+          "reimport_emission_color_linear": [
+            0.949999988079071,
+            0.20000000298023224,
+            0.02199999988079071,
+            1.0
+          ],
+          "reimport_emission_strength": 0.5,
+          "base_color_max_abs_difference": 0.0,
+          "source_emission_strength": 0.5
+        },
+        {
+          "name": "Fire pale amber inner silhouette",
+          "reimport_base_color_linear": [
+            0.9200000166893005,
+            0.6499999761581421,
+            0.17000000178813934,
+            1.0
+          ],
+          "reimport_emission_color_linear": [
+            1.0,
+            0.550000011920929,
+            0.10000000149011612,
+            1.0
+          ],
+          "reimport_emission_strength": 0.800000011920929,
+          "base_color_max_abs_difference": 0.0,
+          "source_emission_strength": 0.800000011920929
+        }
+      ]
+    },
+    {
+      "stable_art_candidate_id": "TF_ART87_FieldAidStation_Candidate",
+      "source_file": "ART87_FieldSupport.blend",
+      "source_sha256": "aa7b4b9c883f1db890b9cad3b2b560107a96771fba094fb5fb3f9050a3554343",
+      "fbx_file": "TF_ART87_FieldAidStation_Candidate.fbx",
+      "fbx_sha256": "0a8ac8150fe7884e3dd82b58b6737d5b9f6ee9a525bf1e4c2e35ec13ff74a83f",
+      "fbx_bytes": 26988,
+      "source": {
+        "object_name": "TF_ART87_FieldAidStation_Candidate",
+        "vertices": 236,
+        "triangles": 410,
+        "slots": [
+          "Shared charcoal trim",
+          "Medical muted teal",
+          "Infirmary weathered ivory canvas",
+          "Medical worn teal panel",
+          "Shared pale ivory marks"
+        ],
+        "triangles_by_material": {
+          "Infirmary weathered ivory canvas": 44,
+          "Medical muted teal": 88,
+          "Medical worn teal panel": 44,
+          "Shared charcoal trim": 132,
+          "Shared pale ivory marks": 102
+        },
+        "bounds_min": [
+          -0.8100000023841858,
+          -0.5249999761581421,
+          0.0
+        ],
+        "bounds_max": [
+          0.8100000023841858,
+          0.5249999761581421,
+          1.3969999551773071
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "local_scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "image_dependencies": [],
+        "animated": false
+      },
+      "reimport": {
+        "object_name": "TF_ART87_FieldAidStation_Candidate",
+        "vertices": 236,
+        "triangles": 410,
+        "slots": [
+          "Shared charcoal trim",
+          "Medical muted teal",
+          "Infirmary weathered ivory canvas",
+          "Medical worn teal panel",
+          "Shared pale ivory marks"
+        ],
+        "triangles_by_material": {
+          "Infirmary weathered ivory canvas": 44,
+          "Medical muted teal": 88,
+          "Medical worn teal panel": 44,
+          "Shared charcoal trim": 132,
+          "Shared pale ivory marks": 102
+        },
+        "bounds_min": [
+          -0.8100000023841858,
+          -0.5249999761581421,
+          -7.820191427754253e-08
+        ],
+        "bounds_max": [
+          0.8100000023841858,
+          0.5250002145767212,
+          1.3969999551773071
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "local_scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "image_dependencies": [],
+        "animated": false
+      },
+      "matched_material_slot_order": true,
+      "source_materials_for_manual_urp_binding": [
+        {
+          "name": "Shared charcoal trim",
+          "base_color_linear": [
+            0.035999998450279236,
+            0.04699999839067459,
+            0.04800000041723251,
+            1.0
+          ],
+          "roughness": 0.7900000214576721,
+          "metallic": 0.07999999821186066,
+          "emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "emission_strength": 0.0
+        },
+        {
+          "name": "Medical muted teal",
+          "base_color_linear": [
+            0.10000000149011612,
+            0.24500000476837158,
+            0.20499999821186066,
+            1.0
+          ],
+          "roughness": 0.8199999928474426,
+          "metallic": 0.0,
+          "emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "emission_strength": 0.0
+        },
+        {
+          "name": "Infirmary weathered ivory canvas",
+          "base_color_linear": [
+            0.46000000834465027,
+            0.5400000214576721,
+            0.46000000834465027,
+            1.0
+          ],
+          "roughness": 0.8199999928474426,
+          "metallic": 0.0,
+          "emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "emission_strength": 0.0
+        },
+        {
+          "name": "Medical worn teal panel",
+          "base_color_linear": [
+            0.17000000178813934,
+            0.3499999940395355,
+            0.28999999165534973,
+            1.0
+          ],
+          "roughness": 0.8199999928474426,
+          "metallic": 0.0,
+          "emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "emission_strength": 0.0
+        },
+        {
+          "name": "Shared pale ivory marks",
+          "base_color_linear": [
+            0.75,
+            0.7599999904632568,
+            0.6499999761581421,
+            1.0
+          ],
+          "roughness": 0.7200000286102295,
+          "metallic": 0.0,
+          "emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "emission_strength": 0.0
+        }
+      ],
+      "geometry_bidirectional_max_nearest_distance_art_units": 2.6656007889869215e-07,
+      "max_bounds_or_origin_error_art_units": 2.384185791015625e-07,
+      "fbx_axis_metadata": {
+        "version": 7400,
+        "global_settings": {
+          "UpAxis": 1,
+          "UpAxisSign": 1,
+          "FrontAxis": 2,
+          "FrontAxisSign": 1,
+          "CoordAxis": 0,
+          "CoordAxisSign": 1,
+          "UnitScaleFactor": 1.0,
+          "OriginalUnitScaleFactor": 1.0
+        }
+      },
+      "reimport_object_types": [
+        "MESH"
+      ],
+      "status": "PASS",
+      "fbx_material_observation": [
+        {
+          "name": "Shared charcoal trim",
+          "reimport_base_color_linear": [
+            0.035999998450279236,
+            0.04699999839067459,
+            0.04800000041723251,
+            1.0
+          ],
+          "reimport_emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "reimport_emission_strength": 0.0,
+          "base_color_max_abs_difference": 0.0,
+          "source_emission_strength": 0.0
+        },
+        {
+          "name": "Medical muted teal",
+          "reimport_base_color_linear": [
+            0.10000000149011612,
+            0.24500000476837158,
+            0.20499999821186066,
+            1.0
+          ],
+          "reimport_emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "reimport_emission_strength": 0.0,
+          "base_color_max_abs_difference": 0.0,
+          "source_emission_strength": 0.0
+        },
+        {
+          "name": "Infirmary weathered ivory canvas",
+          "reimport_base_color_linear": [
+            0.46000000834465027,
+            0.5400000214576721,
+            0.46000000834465027,
+            1.0
+          ],
+          "reimport_emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "reimport_emission_strength": 0.0,
+          "base_color_max_abs_difference": 0.0,
+          "source_emission_strength": 0.0
+        },
+        {
+          "name": "Medical worn teal panel",
+          "reimport_base_color_linear": [
+            0.17000000178813934,
+            0.3499999940395355,
+            0.28999999165534973,
+            1.0
+          ],
+          "reimport_emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "reimport_emission_strength": 0.0,
+          "base_color_max_abs_difference": 0.0,
+          "source_emission_strength": 0.0
+        },
+        {
+          "name": "Shared pale ivory marks",
+          "reimport_base_color_linear": [
+            0.75,
+            0.7599999904632568,
+            0.6499999761581421,
+            1.0
+          ],
+          "reimport_emission_color_linear": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "reimport_emission_strength": 0.0,
+          "base_color_max_abs_difference": 0.0,
+          "source_emission_strength": 0.0
+        }
+      ]
+    }
+  ],
+  "total_triangles": 2702,
+  "total_meshes": 6,
+  "total_external_images": 0,
+  "unity_validation": false,
+  "material_scope": "Named material slot order and per-material triangle counts match. Generic FBX shader import is not guaranteed to match original Blender shader; source material parameters retained for manual named binding. No URP validation."
+}
