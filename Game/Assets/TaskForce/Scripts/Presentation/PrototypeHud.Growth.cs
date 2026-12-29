@@ -159,6 +159,10 @@ namespace TaskForce.Rts
                 string values = rank == GrowthInvestment.Limit ? UiText.Get("GrowthMax") : skill == GrowthSkill.R
                     ? UiText.Get("GrowthSkillLevel", rank + 1, GrowthInvestment.RequiredLevel(skill, rank))
                     : UiText.Get("GrowthNextRank", rank + 1);
+                if (skill == GrowthSkill.Training && rank >= ClassSkills.EnergyTrainingRank - 1 &&
+                    EnergyTrainingLabel(subject.ClassRole) is string training)
+                    values = UiText.Get(rank >= ClassSkills.EnergyTrainingRank
+                        ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext", training);
                 SetRow(skillRows[i], growthSkills, rank, skill == GrowthSkill.Training ? UiText.Get("GrowthTraining") : skill.ToString(),
                     values, progress.CheckSkill(skill, rank));
             }
@@ -176,15 +180,23 @@ namespace TaskForce.Rts
             row.Action.interactable = availability == InvestmentResult.Applied;
         }
 
+        private static string EnergyTrainingLabel(string role) => role switch
+        {
+            ClassSkills.Medic => UiText.Get("GrowthMedicalKnowledge"),
+            ClassSkills.Radio => UiText.Get("GrowthRadioProficiency"),
+            _ => null
+        };
+
         private static string AttributeValue(Combatant actor, GrowthAttribute attribute, int rank, int increase)
         {
             switch (attribute)
             {
                 case GrowthAttribute.Health:
-                case GrowthAttribute.Energy:
-                    int maximum = attribute == GrowthAttribute.Health ? actor.Maximum : actor.MaximumEnergy;
-                    return UiText.Get("GrowthVital", (long)maximum + increase * GrowthInvestment.VitalPerRank,
+                    return UiText.Get("GrowthVital", (long)actor.Maximum + increase * GrowthInvestment.VitalPerRank,
                         MatchCoreRules.RecoveryPerSecond + rank * GrowthInvestment.RecoveryPerRank);
+                case GrowthAttribute.Energy:
+                    return UiText.Get("GrowthVital", (long)actor.MaximumEnergy + increase * GrowthInvestment.VitalPerRank,
+                        actor.RecoveryRate(GrowthAttribute.Energy) + increase * GrowthInvestment.RecoveryPerRank);
                 case GrowthAttribute.Mobility:
                     return UiText.Get("GrowthMobilityValue", actor.WalkSpeed +
                         increase * GrowthInvestment.MovementStatPerRank * Map01Layout.MetersPerSecondPerStat);

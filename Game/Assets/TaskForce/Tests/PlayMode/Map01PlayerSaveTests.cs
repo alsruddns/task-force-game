@@ -2911,6 +2911,155 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator EnergyTrainingShowsLiveRecoveryAndSurvivesMap01Continue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = "Training recovery";
+            Click("Add Medic (2 max)");
+            Click("Add Radio Operator (4 max)");
+            Click("Add Medic (2 max)");
+            Click("Leader 3");
+            Click("Start combat");
+            yield return null;
+            yield return null;
+            SkipRoamingFixture(command.ActiveEncounter);
+
+            var medic = command.SquadMembers[0];
+            var radio = command.SquadMembers[1];
+            var untrained = command.SquadMembers[2];
+            var doctor = medic.GetComponent<Combatant>();
+            var operatorActor = radio.GetComponent<Combatant>();
+            var secondDoctor = untrained.GetComponent<Combatant>();
+            Assert.That((doctor.ClassRole, operatorActor.ClassRole, secondDoctor.ClassRole),
+                Is.EqualTo((ClassSkills.Medic, ClassSkills.Radio, ClassSkills.Medic)));
+            int medicBase = doctor.MaximumEnergy, radioBase = operatorActor.MaximumEnergy;
+            Assert.That(secondDoctor.MaximumEnergy, Is.EqualTo(medicBase));
+            MeasureRecovery(doctor, .5);
+            MeasureRecovery(operatorActor, .5);
+
+            Train(medic, doctor, "GrowthMedicalKnowledge", medicBase + 100);
+            Assert.That(secondDoctor.MaximumEnergy, Is.EqualTo(medicBase));
+            Assert.That(secondDoctor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(.5));
+            Assert.That(untrained.Progression.SkillRank(GrowthSkill.Training), Is.Zero);
+            Train(radio, operatorActor, "GrowthRadioProficiency", radioBase);
+
+            var pack = new ItemInstance(EquipmentContent.Find("gear.energy"));
+            var secondPack = new ItemInstance(pack.Definition);
+            double energyBeforePack = doctor.Energy;
+            Assert.That(medic.Inventory.TryStore(pack) && medic.Inventory.TryStore(secondPack), Is.True);
+            Assert.That(doctor.Energy, Is.EqualTo(energyBeforePack));
+            Assert.That(doctor.MaximumEnergy, Is.EqualTo(medicBase + 200));
+            MeasureRecovery(doctor, 2.5);
+            MeasureRecovery(operatorActor, 1);
+            MeasureRecovery(secondDoctor, .5);
+            Inspect(medic);
+            Click("Growth AP Tab");
+            AssertEnergyText(medicBase + 200, 2.5);
+            if (UiText.KoreanAvailable)
+            {
+                var original = UiText.PreferredLanguage;
+                try
+                {
+                    UiText.SetLanguage(UiText.KoreanCode, persist: false);
+                    AssertEnergyText(medicBase + 200, 2.5);
+                    Click("Growth SP Tab");
+                    AssertTrainingText("GrowthMedicalKnowledge", active: true);
+                }
+                finally { UiText.SetLanguage(original, persist: false); }
+            }
+
+            doctor.Recover(1000);
+            Assert.That(doctor.Energy, Is.EqualTo(medicBase + 200));
+            Assert.That(doctor.TrySpendEnergy(35), Is.True);
+            Guid[] packIds = { pack.InstanceId, secondPack.InstanceId };
+            yield return SaveGeneratorAndReturn(profile, "Energy training and equipment");
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, "Energy training and equipment");
+            medic = command.SquadMembers[0];
+            radio = command.SquadMembers[1];
+            untrained = command.SquadMembers[2];
+            doctor = medic.GetComponent<Combatant>();
+            operatorActor = radio.GetComponent<Combatant>();
+            secondDoctor = untrained.GetComponent<Combatant>();
+            Assert.That(medic.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(3));
+            Assert.That(radio.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(3));
+            Assert.That(untrained.Progression.SkillRank(GrowthSkill.Training), Is.Zero);
+            Assert.That(medic.Inventory.ItemsAt(0).Concat(medic.Inventory.ItemsAt(1)).Select(item => item.InstanceId),
+                Is.EquivalentTo(packIds));
+            Assert.That(doctor.MaximumEnergy, Is.EqualTo(medicBase + 200));
+            // Compare before the next frame accrues natural recovery.
+            Assert.That(doctor.Energy, Is.EqualTo(saved.squad.members[0].energy));
+            Assert.That(operatorActor.Energy, Is.EqualTo(saved.squad.members[1].energy));
+            Assert.That(secondDoctor.Energy, Is.EqualTo(saved.squad.members[2].energy));
+            Assert.That(operatorActor.MaximumEnergy, Is.EqualTo(radioBase));
+            Assert.That(secondDoctor.MaximumEnergy, Is.EqualTo(medicBase));
+            MeasureRecovery(doctor, 2.5);
+            MeasureRecovery(operatorActor, 1);
+            MeasureRecovery(secondDoctor, .5);
+            yield return null;
+            Inspect(medic);
+            Click("Growth AP Tab");
+            AssertEnergyText(medicBase + 200, 2.5);
+
+            void Inspect(SquadUnit unit)
+            {
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                if (GameObject.Find("Unit Growth") == null)
+                    Assert.That(Object.FindFirstObjectByType<PrototypeHud>().ToggleSkillInvestment(), Is.True);
+            }
+
+            void Train(SquadUnit unit, Combatant actor, string label, int trainedMaximum)
+            {
+                unit.Progression.AwardExperience(450);
+                Inspect(unit);
+                Click("Growth SP Tab");
+                Click("Invest Training");
+                Click("Invest Training");
+                Assert.That(unit.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(2));
+                AssertTrainingText(label, active: false);
+                Assert.That(actor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(.5));
+                double before = actor.Energy;
+                Click("Invest Training");
+                Assert.That(unit.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(3));
+                Assert.That(actor.Energy, Is.EqualTo(before));
+                Assert.That(actor.MaximumEnergy, Is.EqualTo(trainedMaximum));
+                AssertTrainingText(label, active: true);
+                Click("Growth AP Tab");
+                AssertEnergyText(trainedMaximum, 1);
+            }
+
+            static void MeasureRecovery(Combatant actor, double expected)
+            {
+                Assert.That(actor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(expected));
+                Assert.That(actor.TrySpendEnergy(10), Is.True);
+                double before = actor.Energy;
+                actor.Recover(1);
+                Assert.That(actor.Energy - before, Is.EqualTo(expected).Within(.0001));
+            }
+
+            static void AssertEnergyText(int capacity, double rate)
+            {
+                var label = GameObject.Find("Growth Energy").GetComponent<Text>();
+                Assert.That(label.text, Does.Contain(UiText.Get("GrowthVital", capacity, rate)));
+                Assert.That(label.text, Does.Contain(UiText.Get("GrowthVital", capacity + 25, rate + .25)));
+                Assert.That(label.preferredWidth, Is.LessThanOrEqualTo(label.rectTransform.rect.width));
+            }
+
+            static void AssertTrainingText(string key, bool active)
+            {
+                var label = GameObject.Find("Growth Training").GetComponent<Text>();
+                Assert.That(label.text, Does.Contain(UiText.Get(active ? "GrowthTrainingPassiveActive" :
+                    "GrowthTrainingPassiveNext", UiText.Get(key))));
+                Assert.That(label.preferredWidth, Is.LessThanOrEqualTo(label.rectTransform.rect.width));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator LegacySupportInventoryContinuesAndUsesCurrentRules()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

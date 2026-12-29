@@ -4,6 +4,18 @@ namespace TaskForce.Rts.Tests
 {
     public sealed class SupportSkillDataTests
     {
+        [TestCase(ClassSkills.Medic, 100, .5)]
+        [TestCase(ClassSkills.Radio, 0, .5)]
+        [TestCase(ClassSkills.Rifleman, 0, 0)]
+        public void EnergyTrainingStartsAtRankThreeAndDoesNotDoubleAtFour(string role, int capacity, double recovery)
+        {
+            for (int rank = 0; rank <= 4; rank++)
+            {
+                Assert.That(ClassSkills.TrainingEnergyCapacity(role, rank), Is.EqualTo(rank >= 3 ? capacity : 0));
+                Assert.That(ClassSkills.RecoveryBonus(role, rank), Is.EqualTo(rank >= 3 ? recovery : 0));
+            }
+        }
+
         [Test]
         public void AuxiliarySlotsFollowTrainingAndShareTheFlareDefinition()
         {

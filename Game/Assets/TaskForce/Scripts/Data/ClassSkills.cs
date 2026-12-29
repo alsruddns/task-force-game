@@ -7,10 +7,10 @@ namespace TaskForce.Rts
 
         internal const double RadarEnergyPerSecond = 1;
         internal const double MedicRecovery = .5;
-        internal const int MedicalKnowledgeEnergy = 100;
+        internal const int MedicalKnowledgeEnergy = 100, EnergyTrainingRank = 3;
 
         internal static int TrainingEnergyCapacity(string role, int trainingRank) =>
-            role == Medic && trainingRank >= 3 ? MedicalKnowledgeEnergy : 0;
+            role == Medic && trainingRank >= EnergyTrainingRank ? MedicalKnowledgeEnergy : 0;
         internal const float MedicContactRange = 1;
 
         internal static (double Accuracy, double Critical, double CriticalDamage) Marksmanship(string role, int rank)
@@ -26,7 +26,7 @@ namespace TaskForce.Rts
             role == Medic && trainingRank >= 2 ? 1.2 : 1;
 
         internal static double RecoveryBonus(string role, int trainingRank) =>
-            trainingRank < 3 ? 0 : role switch
+            trainingRank < EnergyTrainingRank ? 0 : role switch
             {
                 Medic => MedicRecovery,
                 Radio => .5,
