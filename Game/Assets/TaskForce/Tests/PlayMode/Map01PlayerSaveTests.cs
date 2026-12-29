@@ -1350,6 +1350,119 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01FieldLightStackPreservesPlacedAndCarriedStatesThroughContinue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+            const string id = "placed-light";
+            var crate = encounter.SupplyCrates.Single(value =>
+                !value.IsEmpty && value.Source == SupplySource.Fixed && value.Equipment?.Id == id);
+            var crateId = crate.EntityId;
+            var source = command.SquadMembers[0];
+            var receiver = command.SquadMembers[1];
+            var selection = command.GetComponent<UnitSelection>();
+            Assert.That(MapRoute.TryGround(MapRoute.Flat(crate.Position), out var pickup), Is.True);
+            Assert.That(source.Navigation.Agent.Warp(pickup), Is.True);
+            selection.SelectSingle(source, false);
+            yield return null;
+            command.PickupSupply(crate, append: false);
+            double deadline = Time.realtimeSinceStartupAsDouble + 3;
+            while (!crate.IsEmpty && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+            Assert.That(crate.IsEmpty, Is.True);
+            var fresh = source.Inventory.At(0);
+            Assert.That(fresh.Definition.Id, Is.EqualTo(id));
+            Assert.That(fresh.InstallationEnergy, Is.Null);
+
+            var used = new ItemInstance(fresh.Definition)
+            {
+                InstallationMaximum = 200, InstallationHealth = 192, InstallationEnergy = 70
+            };
+            Assert.That(source.Inventory.TryStore(used), Is.True);
+            Assert.That(source.Inventory.ItemsAt(0), Is.EqualTo(new[] { fresh, used }));
+            var pad = Map01Probe.CampfirePad;
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(receiver, pad, Vector3.back), Is.True);
+            Assert.That(MapRoute.TryGround(MapRoute.Flat(receiver.transform.position) + Vector2.right * 3, out var nearby), Is.True);
+            Assert.That(source.Navigation.Agent.Warp(nearby), Is.True);
+            Assert.That(command.TransferInventory(source, receiver, 0, 2), Is.EqualTo(SupplyActionResult.ItemsTransferred));
+            Assert.That(source.Inventory.Count(id), Is.Zero);
+            Assert.That(receiver.Inventory.ItemsAt(0), Is.EqualTo(new[] { fresh, used }));
+            selection.SelectSingle(receiver, false);
+            var actor = receiver.GetComponent<Combatant>();
+            var input = command.GetComponent<RtsInputController>();
+            Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.AimItem));
+            input.ConfirmInventoryPoint(pad);
+            Assert.That(encounter.InstallationActionLabel(actor), Is.EqualTo("InventoryInstalling"));
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(encounter.InstallationActionLabel(actor), Is.Null);
+            Assert.That(encounter.Installations, Is.Empty);
+            Assert.That(receiver.Inventory.ItemsAt(0), Is.EqualTo(new[] { fresh, used }));
+
+            Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.AimItem));
+            input.ConfirmInventoryPoint(pad);
+            encounter.AdvanceInstallations(Time.timeAsDouble + 2.01, .01f);
+            var lamp = encounter.Installations.Single();
+            Assert.That(lamp.Item, Is.SameAs(fresh));
+            Assert.That(receiver.Inventory.ItemsAt(0), Is.EqualTo(new[] { used }));
+            input.SelectInstallation(lamp);
+            yield return null;
+            Click("Operate installation");
+            encounter.AdvanceInstallations(Time.timeAsDouble, 40);
+            Assert.That(lamp.LightOn, Is.True);
+            Assert.That(lamp.Energy, Is.InRange(259, 260));
+            yield return SaveGeneratorAndReturn(profile, "One placed light");
+            (command, _) = ContinueGeneratorSave(profile, "One placed light");
+            yield return null;
+            encounter = command.ActiveEncounter;
+            lamp = encounter.Installations.Single();
+            receiver = command.SquadMembers[1];
+            Assert.That(lamp.Item.InstanceId, Is.EqualTo(fresh.InstanceId));
+            Assert.That(lamp.LightOn, Is.True);
+            Assert.That(lamp.Energy, Is.InRange(258, 260));
+            Assert.That(receiver.Inventory.Quantity(0), Is.EqualTo(1));
+            AssertUsed(receiver.Inventory.At(0));
+            Assert.That(encounter.SupplyCrates.Any(value => value.EntityId == crateId && !value.IsEmpty), Is.False);
+
+            command.GetComponent<UnitSelection>().SelectSingle(receiver, false);
+            input = command.GetComponent<RtsInputController>();
+            input.SelectInstallation(lamp);
+            yield return null;
+            Click("Recover installation");
+            encounter.AdvanceInstallations(Time.timeAsDouble + 2.01, .01f);
+            Assert.That(encounter.Installations, Is.Empty);
+            Assert.That(receiver.Inventory.Quantity(0), Is.EqualTo(2));
+            AssertUsed(receiver.Inventory.At(0));
+            var recovered = receiver.Inventory.ItemsAt(0)[1];
+            Assert.That(recovered.InstanceId, Is.EqualTo(fresh.InstanceId));
+            Assert.That(recovered.InstallationHealth, Is.EqualTo(200));
+            Assert.That(recovered.InstallationEnergy, Is.InRange(258, 260));
+            yield return SaveGeneratorAndReturn(profile, "Two stacked lights");
+            (command, _) = ContinueGeneratorSave(profile, "Two stacked lights");
+            yield return null;
+            receiver = command.SquadMembers[1];
+            Assert.That(receiver.Inventory.Quantity(0), Is.EqualTo(2));
+            AssertUsed(receiver.Inventory.At(0));
+            var restoredFresh = receiver.Inventory.ItemsAt(0)[1];
+            Assert.That(restoredFresh.InstanceId, Is.EqualTo(recovered.InstanceId));
+            Assert.That(restoredFresh.InstallationEnergy, Is.EqualTo(recovered.InstallationEnergy));
+            Assert.That(restoredFresh.InstallationHealth, Is.EqualTo(recovered.InstallationHealth));
+            Assert.That(command.ActiveEncounter.Installations, Is.Empty);
+
+            void AssertUsed(ItemInstance item)
+            {
+                Assert.That(item.InstanceId, Is.EqualTo(used.InstanceId));
+                Assert.That(item.InstallationHealth, Is.EqualTo(192));
+                Assert.That(item.InstallationEnergy, Is.EqualTo(70));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SandboxFieldLightPreservesResourceAndClearsItsPreview()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
@@ -1371,7 +1484,7 @@ namespace TaskForce.Rts.Tests
             const string id = "placed-light";
             var definition = EquipmentContent.Find(id);
             var recovery = command.SandboxRecovery;
-            Assert.That((definition.Magnitude, definition.Duration, definition.StackLimit), Is.EqualTo((200f, 2f, 1)));
+            Assert.That((definition.Magnitude, definition.Duration, definition.StackLimit), Is.EqualTo((200f, 2f, 2)));
 
             Click("Open Sandbox Presets");
             GameObject.Find("Sandbox Preset Name").GetComponent<InputField>().text = "Light baseline";
@@ -1381,9 +1494,11 @@ namespace TaskForce.Rts.Tests
 
             Click("Select Sandbox Light");
             Click("Grant Sandbox Storage");
-            Assert.That(member.Inventory.Count(id), Is.EqualTo(1));
+            Click("Grant Sandbox Storage");
+            Assert.That(member.Inventory.Count(id), Is.EqualTo(2));
             Assert.That(GameObject.Find("Grant Sandbox Storage").GetComponent<Button>().interactable, Is.False);
             var kit = member.Inventory.At(0);
+            var spare = member.Inventory.ItemsAt(0)[1];
             yield return FocusPad();
             Click("Aim Sandbox Storage");
             input.ConfirmSandboxInstallation(camera.ViewCamera.WorldToScreenPoint(point + Vector3.right * 4));
@@ -1392,7 +1507,7 @@ namespace TaskForce.Rts.Tests
             input.ConfirmSandboxInstallation(camera.ViewCamera.WorldToScreenPoint(point));
             Assert.That(command.SandboxInstallationWorking, Is.True);
             Assert.That(input.HandleEscape(), Is.True);
-            Assert.That(member.Inventory.At(0), Is.SameAs(kit));
+            Assert.That(member.Inventory.ItemsAt(0), Is.EqualTo(new[] { kit, spare }));
             Assert.That(floors.CheckPlacement(point, Time.timeAsDouble), Is.EqualTo(MapPlacementResult.Placed));
 
             yield return Place();
@@ -1403,7 +1518,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(light.Health, Is.EqualTo(200));
             Assert.That(light.Energy, Is.EqualTo(300));
             Assert.That(double.IsPositiveInfinity(light.ExpiresAt), Is.True);
-            Assert.That(member.Inventory.Count(id), Is.Zero);
+            Assert.That(member.Inventory.ItemsAt(0), Is.EqualTo(new[] { spare }));
             Assert.That(preview.enabled || light.LightOn, Is.False);
             CheckLabel("InstallationLightOn");
 
@@ -1437,17 +1552,18 @@ namespace TaskForce.Rts.Tests
             yield return new WaitForSeconds((float)Encounter.InstallationRecoverySeconds + .05f);
             Assert.That(command.SandboxInstallation, Is.Null);
             Assert.That(SandboxPreview(), Is.Null);
-            Assert.That(member.Inventory.At(0), Is.SameAs(kit));
+            Assert.That(member.Inventory.ItemsAt(0), Is.EqualTo(new[] { spare, kit }));
             Assert.That(kit.InstallationEnergy, Is.InRange(155, 160));
             Assert.That(kit.InstallationHealth, Is.EqualTo(200));
             Assert.That(floors.CheckPlacement(point, Time.timeAsDouble), Is.EqualTo(MapPlacementResult.Placed));
 
-            double recoveredEnergy = kit.InstallationEnergy.Value;
             yield return Place();
             light = command.SandboxInstallation;
-            Assert.That(light.Item, Is.SameAs(kit));
+            Assert.That(light.Item, Is.SameAs(spare));
             Assert.That(light.LightOn, Is.False);
-            Assert.That(light.Energy, Is.EqualTo(recoveredEnergy).Within(.25));
+            Assert.That(light.Energy, Is.EqualTo(300));
+            Assert.That(member.Inventory.At(0), Is.SameAs(kit));
+            Assert.That(kit.InstallationEnergy, Is.InRange(155, 160));
             Click("Toggle Sandbox Light");
             Click("Open Sandbox Presets");
             Click("Load Sandbox Preset");

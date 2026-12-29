@@ -80,7 +80,7 @@ namespace TaskForce.Rts
             ItemDefinition.Active("flare-tool", "ItemFlareTool", ItemEffect.FlareTool, 200, 60, stack: 1, useTime: 0),
             ItemDefinition.Active("fuel", "ItemFuel", ItemEffect.Fuel, 0),
             ItemDefinition.Active("barricade", "InstallationBarricade", ItemEffect.Barricade, 500, 2),
-            ItemDefinition.Active("placed-light", "InstallationLight", ItemEffect.PlacedLight, 200, 2, stack: 1),
+            ItemDefinition.Active("placed-light", "InstallationLight", ItemEffect.PlacedLight, 200, 2, stack: 2),
             ItemDefinition.Active("generator", "InstallationGenerator", ItemEffect.Generator, 400, 3, stack: 1),
             ItemDefinition.Active("campfire", "InstallationCampfire", ItemEffect.Campfire, CampfireHealth, 2, stack: 2, level: 0),
             ItemDefinition.Active("rest-site", "InstallationRestSite", ItemEffect.RestSite, 200, 2, stack: 1, level: 0),

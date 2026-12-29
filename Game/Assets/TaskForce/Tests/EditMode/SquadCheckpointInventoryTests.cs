@@ -206,6 +206,54 @@ namespace TaskForce.Rts.Tests
                 new HashSet<Guid>(), 100), Is.Null);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void FieldLightStacksRetainEachIdentityAndStateInLegacyAndCurrentRows(bool distinctState)
+        {
+            var light = EquipmentContent.Find("placed-light");
+            Assert.That(light.StackLimit, Is.EqualTo(2));
+            Assert.That(light.CheckpointStackLimit, Is.EqualTo(2));
+            var source = new UnitInventory("rifleman", new CombatArmor());
+            var first = new ItemInstance(light) { InstallationMaximum = 200, InstallationHealth = 193, InstallationEnergy = 45 };
+            var other = new ItemInstance(light)
+            {
+                InstallationMaximum = 200, InstallationHealth = distinctState ? 197 : 193,
+                InstallationEnergy = distinctState ? 210 : 45
+            };
+
+            Assert.That(source.TryStore(first), Is.True);
+            var oldRow = source.CaptureInventory(10);
+            Assert.That(oldRow.slots[0].items.Length, Is.EqualTo(1));
+            var legacy = Restore(oldRow);
+            Assert.That(State(legacy.At(0)), Is.EqualTo(State(first)));
+
+            Assert.That(legacy.TryStore(other), Is.True);
+            Assert.That(legacy.Quantity(0), Is.EqualTo(2));
+            var third = new ItemInstance(light);
+            Assert.That(legacy.TryStore(third), Is.True);
+            Assert.That(legacy.Quantity(1), Is.EqualTo(1));
+            Assert.That(legacy.MoveGeneral(1, 0, 1), Is.False);
+            Assert.That(legacy.At(1), Is.SameAs(third));
+
+            var current = legacy.CaptureInventory(30);
+            var restored = Restore(current);
+            Assert.That(restored.ItemsAt(0).Select(State), Is.EqualTo(new[] { State(first), State(other) }));
+            Assert.That(restored.Quantity(1), Is.EqualTo(1));
+            current.slots[0].items = current.slots[0].items.Append(third.CaptureItem(30)).ToArray();
+            current.slots[1].items = Array.Empty<ItemCheckpoint>();
+            Assert.That(UnitInventory.FromCheckpoint(current, "rifleman", false, false, Find, new HashSet<Guid>(), 100), Is.Null);
+
+            static UnitInventory Restore(InventoryCheckpoint saved)
+            {
+                var result = UnitInventory.FromCheckpoint(saved, "rifleman", false, false, Find, new HashSet<Guid>(), 100);
+                Assert.That(result, Is.Not.Null);
+                return result;
+            }
+
+            static (Guid, double?, double?, double?) State(ItemInstance item) =>
+                (item.InstanceId, item.InstallationMaximum, item.InstallationHealth, item.InstallationEnergy);
+        }
+
         [Test]
         public void SupportBackpacksRetainExistingNonstackingOverloadThreshold()
         {
