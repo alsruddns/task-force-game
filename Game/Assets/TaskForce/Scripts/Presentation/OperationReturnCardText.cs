@@ -1,11 +1,22 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 
 namespace TaskForce.Rts
 {
     internal static class OperationReturnCardText
     {
+        internal static bool HasMemorial(SurvivalMatchRecord match) =>
+            match?.outcome is EvacuationOutcome.Partial or EvacuationOutcome.Failed &&
+            match.members?.Any(IsUnreturned) == true;
+
+        internal static MatchMemberRecord[] MemorialMembers(SurvivalMatchRecord match) =>
+            HasMemorial(match) ? match.members.Where(IsUnreturned).ToArray() : Array.Empty<MatchMemberRecord>();
+
+        private static bool IsUnreturned(MatchMemberRecord member) =>
+            member.state is EvacuationMemberState.Missing or EvacuationMemberState.Dead;
+
         internal static string NoteKey(EvacuationOutcome outcome, EvacuationMemberState state) => state switch
         {
             EvacuationMemberState.Extracted when outcome == EvacuationOutcome.All => "ReturnCardAll",

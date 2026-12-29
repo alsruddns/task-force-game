@@ -1123,6 +1123,8 @@ namespace TaskForce.Rts
             ["DialoguePartial"] = ("We won't forget those who didn't make it back.", "돌아가지 못한 대원들을 잊지 않겠다."),
             ["DialogueRadioSelected"] = ("Comm security! Reporting that the link is clear.", "통신 보안! 통신 상태 양호하다고 알림."),
             ["DialogueSniperSelected"] = ("Target confirmed.", "목표물 확인."),
+            ["MemorialOpen"] = ("Memorial", "추모 페이지"),
+            ["MemorialHeading"] = ("Memorial · #{0} · {1}", "추모 · #{0} · {1}"),
             ["ReturnCardOpen"] = ("Return Record", "복귀 기록"),
             ["ReturnCardHeading"] = ("Return record · #{0} · {1}", "복귀 기록 · #{0} · {1}"),
             ["ReturnCardMap01"] = ("Map01", "맵01"),

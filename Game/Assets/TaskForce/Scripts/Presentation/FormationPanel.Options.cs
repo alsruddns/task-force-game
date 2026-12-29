@@ -15,7 +15,7 @@ namespace TaskForce.Rts
             (HudDisplay.MapWeather, "DisplayMapWeather"), (HudDisplay.MapSquad, "DisplayMapSquad"),
             (HudDisplay.Contrast, "DisplayContrast"), (HudDisplay.WaveRadio, "DisplayWaveRadio"),
             (HudDisplay.Dialogue, "DisplayDialogue"), (HudDisplay.ImportantDialogue, "DisplayImportantDialogue"),
-            (HudDisplay.Minimap, "DisplayMinimap")
+            (HudDisplay.Minimap, "DisplayMinimap"), (HudDisplay.Memorial, "MemorialOpen")
         };
 
         private DisplayCanvasScale formationScaling, menuScaling;
@@ -45,9 +45,10 @@ namespace TaskForce.Rts
             for (int index = 0; index < DisplayRows.Length; index++)
             {
                 var row = DisplayRows[index];
-                float x = 24 + index % 2 * 321;
+                bool lastRow = index >= DisplayRows.Length - 2;
+                float x = 24 + index % 2 * (lastRow ? 211 : 321);
                 float y = 65 + index / 2 * 29;
-                var button = SaveButton(saveCard, "Display " + row.Layer, row.Key, x, y, 309, () =>
+                var button = SaveButton(saveCard, "Display " + row.Layer, row.Key, x, y, lastRow ? 200 : 309, () =>
                 {
                     display.Toggle(row.Layer);
                     DrawDisplayOptions();
@@ -59,7 +60,7 @@ namespace TaskForce.Rts
                     UiText.Get(row.Key), UiText.Get(display.Shows(row.Layer) ? "DisplayOn" : "DisplayOff"));
             }
 
-            var emphasis = SaveButton(saveCard, "Open Selection Emphasis", "DisplayEmphasisTitle", 345, 297, 309, () =>
+            var emphasis = SaveButton(saveCard, "Open Selection Emphasis", "DisplayEmphasisTitle", 446, 297, 208, () =>
             {
                 emphasisOptionsOpen = true;
                 DrawSelectionEmphasis();

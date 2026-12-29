@@ -1035,6 +1035,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(GameObject.Find("Evacuation Boarding Roster"), Is.Null);
             Assert.That(GameObject.Find("Evacuation Result Roster").GetComponent<Text>().text,
                 Does.Contain(UiText.Get("EvacuationStateExtracted")));
+            Assert.That(GameObject.Find("Open Result Memorial") != null, Is.EqualTo(!boardEveryone));
             Click("Return to Formation");
             yield return null;
             yield return null;
@@ -1042,6 +1043,7 @@ namespace TaskForce.Rts.Tests
             returned.UseTraitProfile(profile);
             Click("Open Match History");
             Assert.That(GameObject.Find("Match History Card"), Is.Not.Null);
+            Assert.That(GameObject.Find("Open History Memorial") != null, Is.EqualTo(!boardEveryone));
             Assert.That(profile.MatchHistoryCount, Is.EqualTo(1));
             Assert.That(profile.ExactExperience, Is.EqualTo(balance));
         }
@@ -9050,6 +9052,134 @@ namespace TaskForce.Rts.Tests
             {
                 string status = GameObject.Find("Installation status").GetComponent<Text>().text;
                 Assert.That(status, Does.Contain($"MP {Mathf.CeilToInt((float)light.Energy)}/{light.MaximumEnergy} · {UiText.Get(key)}"));
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator MemorialOpensFromResultAndHistoryAfterContinue([Values(1, 8)] int squadSize)
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.PrepareRosterProbe(command, profile, squadSize), Is.True);
+            for (int index = 1; index <= Math.Min(squadSize, 3); index++)
+            {
+                var name = GameObject.Find("Member name " + index).GetComponent<InputField>();
+                name.text = "Alex";
+                name.onEndEdit.Invoke(name.text);
+            }
+            Click("Start combat");
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+
+            const string slot = "Before the return report";
+            yield return SaveGeneratorAndReturn(profile, slot);
+            (command, _) = ContinueGeneratorSave(profile, slot);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+            var evacuation = encounter.Evacuation;
+            if (squadSize > 1)
+            {
+                evacuation.Advance(3000 - evacuation.Elapsed);
+                var first = command.SquadMembers[0];
+                Assert.That(first.Navigation.Agent.Warp(evacuation.VisibleSite.Value), Is.True);
+                Assert.That(encounter.BoardRescue(first), Is.EqualTo(SkillResult.Applied));
+            }
+            evacuation.Advance(3300 - evacuation.Elapsed);
+            encounter.ResolveMapEvacuation();
+            yield return null;
+            var match = encounter.CompletedSurvival;
+            Assert.That(match.outcome, Is.EqualTo(squadSize == 1 ? EvacuationOutcome.Failed : EvacuationOutcome.Partial));
+            var remaining = match.members.Where(member => member.state == EvacuationMemberState.Missing).ToArray();
+            Assert.That(remaining, Has.Length.EqualTo(squadSize == 1 ? 1 : 7));
+            Assert.That(GameObject.Find("Match Statistics"), Is.Null);
+            decimal balance = profile.ExactExperience;
+            encounter.ResolveMapEvacuation();
+            Assert.That(profile.Settle(match), Is.SameAs(encounter.Settlement));
+
+            command.Display.Toggle(HudDisplay.Memorial);
+            yield return null;
+            Assert.That(GameObject.Find("Open Result Memorial"), Is.Null);
+            command.Display.Toggle(HudDisplay.Memorial);
+            yield return null;
+            Assert.That(GameObject.Find("Open Result Statistics"), Is.Not.Null);
+            Click("Open Result Memorial");
+            AssertShown(remaining[0]);
+            Assert.That(GameObject.Find("Statistics Previous").GetComponent<Button>().interactable, Is.False);
+            if (remaining.Length > 1)
+            {
+                Assert.That(remaining[0].name, Is.EqualTo(remaining[1].name));
+                Click("Statistics Next");
+                AssertShown(remaining[1]);
+                for (int i = 2; i < remaining.Length; i++) Click("Statistics Next");
+                Assert.That(GameObject.Find("Statistics Next").GetComponent<Button>().interactable, Is.False);
+                AssertShown(remaining[^1]);
+            }
+            AssertCardFits();
+            Click("Statistics Close");
+            Click("Return to Formation");
+            yield return null;
+            yield return null;
+
+            var savedProfile = TraitProfile.Decode(profile.Encode());
+            Object.FindFirstObjectByType<FormationPanel>().UseTraitProfile(savedProfile);
+            Click("Formation Display Options");
+            foreach (var view in new[] { new Vector2(1280, 720), new Vector2(1920, 1080), new Vector2(2560, 1440) })
+                Assert.That(Map01Probe.DisplayMenuFits(view), Is.True, $"Display options at {view}");
+            Click("Display Memorial");
+            Click("Back from Display Options");
+            Click("Open Match History");
+            Assert.That(GameObject.Find("Open History Memorial"), Is.Null);
+            Click("Close Match History");
+
+            Click("Formation Display Options");
+            Click("Display Memorial");
+            Click("Back from Display Options");
+            Click("Open Match History");
+            Click("Open History Memorial");
+            AssertShown(remaining[0]);
+            AssertCardFits();
+            Click("Statistics Close");
+            Assert.That(GameObject.Find("Match History"), Is.Not.Null);
+            Assert.That(savedProfile.MatchHistoryCount, Is.EqualTo(1));
+            Assert.That(savedProfile.ExactExperience, Is.EqualTo(balance));
+
+            static void AssertShown(MatchMemberRecord member)
+            {
+                string heading = GameObject.Find("Statistics Heading").GetComponent<Text>().text;
+                string text = GameObject.Find("Statistics Text").GetComponent<Text>().text;
+                Assert.That(heading, Is.EqualTo(UiText.Get("MemorialHeading", member.id,
+                    SurvivalSettlementText.MemberName(member.role, member.label, member.name))));
+                Assert.That(text, Does.Contain(UiText.Get("ReturnCardIdentity", member.unitId, member.id)));
+                Assert.That(text, Does.Contain(UiText.Get("EvacuationStateMissing")));
+                Assert.That(text, Does.Not.Contain(UiText.Get("ReturnCardDead")));
+            }
+
+            static void AssertCardFits()
+            {
+                Canvas.ForceUpdateCanvases();
+                var card = GameObject.Find("Statistics Card").GetComponent<RectTransform>();
+                var scaler = card.GetComponentInParent<CanvasScaler>();
+                var reference = scaler.referenceResolution;
+                var controls = card.GetComponentsInChildren<Button>().Where(button => button.gameObject.activeInHierarchy)
+                    .Select(button => RectTransformUtility.CalculateRelativeRectTransformBounds(card, button.transform)).ToArray();
+                foreach (var view in new[] { new Vector2(1280, 720), new Vector2(1920, 1080), new Vector2(2560, 1440) })
+                {
+                    float scale = Mathf.Pow(view.x / reference.x, 1 - scaler.matchWidthOrHeight) *
+                        Mathf.Pow(view.y / reference.y, scaler.matchWidthOrHeight);
+                    Assert.That(card.rect.width * scale, Is.LessThanOrEqualTo(view.x), $"Width at {view}");
+                    Assert.That(card.rect.height * scale, Is.LessThanOrEqualTo(view.y), $"Height at {view}");
+                }
+                foreach (var control in controls)
+                {
+                    Assert.That(control.min.x, Is.GreaterThanOrEqualTo(card.rect.xMin));
+                    Assert.That(control.max.x, Is.LessThanOrEqualTo(card.rect.xMax));
+                    Assert.That(control.min.y, Is.GreaterThanOrEqualTo(card.rect.yMin));
+                    Assert.That(control.max.y, Is.LessThanOrEqualTo(card.rect.yMax));
+                }
             }
         }
 

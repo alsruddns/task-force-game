@@ -21,6 +21,51 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void MemorialUsesOnlyUnreturnedRecordsAndDistinguishesMissingFromDead()
+        {
+            var match = new SurvivalMatchRecord
+            {
+                outcome = EvacuationOutcome.Partial,
+                members = new[]
+                {
+                    new MatchMemberRecord { id = 1, unitId = "returned", name = "Alex", role = "medic", state = EvacuationMemberState.Extracted },
+                    new MatchMemberRecord { id = 2, unitId = "missing", name = "Alex", role = "medic", state = EvacuationMemberState.Missing },
+                    new MatchMemberRecord { id = 3, unitId = "deceased", name = "Alex", role = "medic", state = EvacuationMemberState.Dead }
+                }
+            };
+            var members = OperationReturnCardText.MemorialMembers(match);
+            Assert.That(members, Has.Length.EqualTo(2));
+            Assert.That(OperationReturnCardText.Describe(match, members[0], null),
+                Does.Contain("missing").And.Contain(UiText.Get("EvacuationStateMissing")).And.Not.Contain(UiText.Get("ReturnCardDead")));
+            Assert.That(OperationReturnCardText.Describe(match, members[1], null),
+                Does.Contain("deceased").And.Contain(UiText.Get("EvacuationStateDead")).And.Not.Contain(UiText.Get("ReturnCardMissing")));
+            match.outcome = EvacuationOutcome.All;
+            Assert.That(OperationReturnCardText.MemorialMembers(match), Is.Empty);
+            Assert.That(OperationReturnCardText.HasMemorial(null), Is.False);
+            Assert.That(UiText.Format("MemorialOpen", true), Is.EqualTo("추모 페이지"));
+            Assert.That(UiText.English("MemorialOpen"), Is.EqualTo("Memorial"));
+        }
+
+        [Test]
+        public void MemorialSettingMigratesAndPersistsWithoutChangingOlderPreferences()
+        {
+            string key = "taskforce.test.memorial." + Guid.NewGuid().ToString("N");
+            try
+            {
+                UnityEngine.PlayerPrefs.SetString(key, "{\"version\":8,\"scale\":110,\"visible\":1}");
+                var options = GameDisplayOptions.Open(key, persist: true, migrateRoster: false);
+                Assert.That(options.Shows(HudDisplay.Memorial), Is.True);
+                options.Toggle(HudDisplay.Memorial);
+                options = GameDisplayOptions.Open(key, persist: true, migrateRoster: false);
+                Assert.That(options.Shows(HudDisplay.Memorial), Is.False);
+                Assert.That(options.Scale, Is.EqualTo(110));
+                Assert.That(options.Shows(HudDisplay.Roster), Is.True);
+                Assert.That(options.Shows(HudDisplay.ImportantDialogue), Is.False);
+            }
+            finally { UnityEngine.PlayerPrefs.DeleteKey(key); }
+        }
+
+        [Test]
         public void DuplicateNamesWithDistinctIdsAndLegacyRecordsUseTheirOwnData()
         {
             var match = new SurvivalMatchRecord

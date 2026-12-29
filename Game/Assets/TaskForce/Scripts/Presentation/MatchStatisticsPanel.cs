@@ -16,7 +16,8 @@ namespace TaskForce.Rts
         private SurvivalMatchRecord match;
         private MatchStatisticsSnapshot snapshot;
         private int index;
-        private bool showingReturnCard, showingDetails;
+        private bool showingReturnCard, showingDetails, showingMemorial;
+        private MatchMemberRecord[] members;
 
         internal MatchStatisticsPanel(Transform parent, GameDisplayOptions display)
         {
@@ -60,11 +61,14 @@ namespace TaskForce.Rts
             overlay.gameObject.SetActive(false);
         }
 
-        internal void Show(SurvivalMatchRecord entry)
+        internal void Show(SurvivalMatchRecord entry, bool memorial = false)
         {
+            if (memorial && (!display.Shows(HudDisplay.Memorial) || !OperationReturnCardText.HasMemorial(entry))) return;
+            showingMemorial = memorial;
             match = entry;
+            members = memorial ? OperationReturnCardText.MemorialMembers(entry) : entry?.members;
             snapshot = MatchStatistics.Read(entry?.detailedStatistics);
-            index = -1;
+            index = memorial ? 0 : -1;
             showingDetails = false;
             showingReturnCard = false;
             overlay.SetAsLastSibling();
@@ -74,16 +78,15 @@ namespace TaskForce.Rts
 
         private void Refresh()
         {
-            var members = match?.members;
             bool member = members != null && index >= 0 && index < members.Length;
             var identity = member ? members[index] : default;
             var row = member ? Array.Find(snapshot?.members ?? Array.Empty<MemberMatchStats>(), stats => stats.id == identity.id) : snapshot?.team;
             if (!member) showingReturnCard = false;
             title.text = member
-                ? UiText.Get(showingReturnCard ? "ReturnCardHeading" : "StatisticsMember", identity.id,
+                ? UiText.Get(showingMemorial ? "MemorialHeading" : showingReturnCard ? "ReturnCardHeading" : "StatisticsMember", identity.id,
                     SurvivalSettlementText.MemberName(identity.role, identity.label, identity.name))
                 : UiText.Get("StatisticsTeam");
-            body.text = showingReturnCard
+            body.text = showingReturnCard || showingMemorial
                 ? OperationReturnCardText.Describe(match, identity, row, display.Shows(HudDisplay.ImportantDialogue))
                 : showingDetails && row != null
                     ? Describe(row, member ? null : snapshot.environmentMonsters)
@@ -94,10 +97,10 @@ namespace TaskForce.Rts
             body.rectTransform.anchoredPosition = new Vector2(4, 0);
             scroll.StopMovement();
             scroll.verticalNormalizedPosition = 1;
-            previous.interactable = index >= 0;
+            previous.interactable = showingMemorial ? index > 0 : index >= 0;
             next.interactable = members != null && index + 1 < members.Length;
-            returnCard.gameObject.SetActive(member);
-            details.gameObject.SetActive(!showingReturnCard && row != null);
+            returnCard.gameObject.SetActive(member && !showingMemorial);
+            details.gameObject.SetActive(!showingMemorial && !showingReturnCard && row != null);
             SetLabel(details, showingDetails ? "StatisticsOverview" : "StatisticsDetails");
             if (member) SetLabel(returnCard, showingReturnCard ? "StatisticsShort" : "ReturnCardOpen");
             SetLabel(previous, "SettlementOlderMember");

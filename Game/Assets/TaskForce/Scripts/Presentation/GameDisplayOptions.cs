@@ -10,7 +10,7 @@ namespace TaskForce.Rts
         Roster = 1 << 0, Names = 1 << 1, Health = 1 << 2, Levels = 1 << 3, Identity = 1 << 4,
         Injuries = 1 << 5, Placement = 1 << 6, CameraHelp = 1 << 7, Radio = 1 << 8,
         MapObjectives = 1 << 9, MapWeather = 1 << 10, MapSquad = 1 << 11, Contrast = 1 << 12, WaveRadio = 1 << 13,
-        Dialogue = 1 << 14, ImportantDialogue = 1 << 15, ContextHelp = 1 << 16, Minimap = 1 << 17
+        Dialogue = 1 << 14, ImportantDialogue = 1 << 15, ContextHelp = 1 << 16, Minimap = 1 << 17, Memorial = 1 << 18
     }
 
     [Flags]
@@ -45,8 +45,8 @@ namespace TaskForce.Rts
     {
         internal const string PreferenceKey = "taskforce.display-options";
         internal const string LegacyRosterKey = "taskforce.hud.roster-visible";
-        private const int Version = 8;
-        private const HudDisplay All = (HudDisplay)((1 << 18) - 1);
+        private const int Version = 9;
+        private const HudDisplay All = (HudDisplay)((1 << 19) - 1);
 
         [Serializable]
         private sealed class Settings
@@ -114,6 +114,7 @@ namespace TaskForce.Rts
                 if (value.version < 6 || !value.graphics.Valid) value.graphics = default;
                 value.cameraScene = value.version < 7 ? CameraSceneOptions.Defaults : value.cameraScene.Normalized();
                 if (value.version < 8) value.visible |= HudDisplay.Minimap;
+                if (value.version < 9) value.visible |= HudDisplay.Memorial;
                 value.selectionEmphasis &= SelectionEmphasis.All;
                 value.automaticPickupItems &= AutomaticPickupOptions.ValidMask;
                 value.version = Version;

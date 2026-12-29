@@ -69,8 +69,8 @@ namespace TaskForce.Rts
     {
         private Image matchHistoryPanel;
         private Text matchHistoryOpenLabel, matchHistoryTitle, matchHistoryText, matchHistoryOlderLabel, matchHistoryNewerLabel, matchHistoryCloseLabel;
-        private Button matchHistoryOlder, matchHistoryNewer, matchHistoryStatistics;
-        private Text matchHistoryStatisticsLabel;
+        private Button matchHistoryOlder, matchHistoryNewer, matchHistoryStatistics, matchHistoryMemorial;
+        private Text matchHistoryStatisticsLabel, matchHistoryMemorialLabel;
         private MatchStatisticsPanel historyStatisticsPanel;
         private int matchHistoryIndex;
 
@@ -97,24 +97,27 @@ namespace TaskForce.Rts
             matchHistoryTitle = Label(parent, "", 17, 14, 530, 34, 20);
             matchHistoryText = Label(parent, "", 17, 54, 530, 352, 15);
             matchHistoryText.alignment = TextAnchor.UpperLeft;
-            matchHistoryOlder = ActionButton(parent, "Older Result", 17, 422, 140, () =>
+            matchHistoryOlder = ActionButton(parent, "Older Result", 17, 422, 96, () =>
             {
                 matchHistoryIndex++;
                 RefreshMatchHistory();
             });
-            matchHistoryNewer = ActionButton(parent, "Newer Result", 169, 422, 140, () =>
+            matchHistoryNewer = ActionButton(parent, "Newer Result", 120, 422, 96, () =>
             {
                 matchHistoryIndex--;
                 RefreshMatchHistory();
             });
             matchHistoryOlderLabel = matchHistoryOlder.GetComponentInChildren<Text>();
             matchHistoryNewerLabel = matchHistoryNewer.GetComponentInChildren<Text>();
-            matchHistoryCloseLabel = ActionButton(parent, "Close Match History", 420, 422, 127,
+            matchHistoryCloseLabel = ActionButton(parent, "Close Match History", 441, 422, 106,
                 () => matchHistoryPanel.gameObject.SetActive(false)).GetComponentInChildren<Text>();
             historyStatisticsPanel = new MatchStatisticsPanel(overlay.transform, command.Display);
-            matchHistoryStatistics = ActionButton(parent, "Open History Statistics", 318, 422, 94,
+            matchHistoryStatistics = ActionButton(parent, "Open History Statistics", 223, 422, 103,
                 () => historyStatisticsPanel.Show(traitProfile.MatchFromNewest(matchHistoryIndex)?.match));
             matchHistoryStatisticsLabel = matchHistoryStatistics.GetComponentInChildren<Text>();
+            matchHistoryMemorial = ActionButton(parent, "Open History Memorial", 333, 422, 101,
+                () => historyStatisticsPanel.Show(traitProfile.MatchFromNewest(matchHistoryIndex)?.match, memorial: true));
+            matchHistoryMemorialLabel = matchHistoryMemorial.GetComponentInChildren<Text>();
             matchHistoryPanel.gameObject.SetActive(false);
         }
 
@@ -131,6 +134,9 @@ namespace TaskForce.Rts
             var entry = traitProfile.MatchFromNewest(matchHistoryIndex);
             matchHistoryStatisticsLabel.text = UiText.Get("StatisticsShort");
             matchHistoryStatistics.interactable = entry != null;
+            matchHistoryMemorial.gameObject.SetActive(command.Display.Shows(HudDisplay.Memorial) &&
+                OperationReturnCardText.HasMemorial(entry?.match));
+            matchHistoryMemorialLabel.text = UiText.Get("MemorialOpen");
             matchHistoryTitle.text = entry == null ? UiText.Get("SettlementHistory") :
                 UiText.Get("SettlementHistoryEntry", matchHistoryIndex + 1, traitProfile.MatchHistoryCount,
                     UiText.Get("EvacuationResult" + entry.match.outcome));
