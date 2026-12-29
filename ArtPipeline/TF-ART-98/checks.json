@@ -1,0 +1,66 @@
+{
+  "source_sha256": {
+    "ART86": "d7ab7758583b02177362ef9f89de1d2dac7415eb275e090b5f5fc645a6880b23",
+    "ART87": "aa7b4b9c883f1db890b9cad3b2b560107a96771fba094fb5fb3f9050a3554343",
+    "ART91": "43d24c8a1cb8396d41e7836a5ff584d473d7b4c371345e10bfb859a7c5536b2d",
+    "ART96": "68866a53fc6f54837ead5d4fafa91dbfd8f80932f7cd581b298080f07369797a",
+    "ART85": "009710fdda12fc481b71e6607513d626b16a71c355eea8429273d4997b8b3ae9"
+  },
+  "frozen_source_frame": 126,
+  "groups": {
+    "ART86 original support props": {
+      "meshes": 3,
+      "triangles": 1642,
+      "material_slots": 13,
+      "unique_materials": 9
+    },
+    "ART87 original support props": {
+      "meshes": 3,
+      "triangles": 1060,
+      "material_slots": 14,
+      "unique_materials": 12
+    },
+    "ART96 normal and reduced altered": {
+      "meshes": 4,
+      "triangles": 3142,
+      "material_slots": 5,
+      "unique_materials": 4
+    },
+    "ART85 existing frozen visual scale figures": {
+      "meshes": 1,
+      "triangles": 23769,
+      "material_slots": 34,
+      "unique_materials": 34
+    }
+  },
+  "scene_counts": {
+    "meshes": 21,
+    "triangles": 29675,
+    "material_slots": 76,
+    "unique_materials": 65
+  },
+  "packed_images": {
+    "ART91_WeatheringAtlas.png": "e18932dab2e2b3f3002f1fd51182a529371f05786105938a55878f83720f9f73",
+    "Bark_Albedo.jpg": "4e0093f407b3a1120a36de49a48ebe5a465a9a9b77e361c7a3e66866e115e404",
+    "Bark_Normal.jpg": "9c83be074c950ea1b94c732c0c0291b53b9ba357f932d378bafe3ca3b4418871",
+    "LeafCard_Albedo.png": "ae7a3debc1480ff30ed3e9fc66d97e756ee750def41d89a4f24c8b81c7443954",
+    "Paving_Albedo.png": "0132f2c365faeb12be936b15c381295816ba8ab920df0bb6a4f23baa27290a72",
+    "Paving_Normal.png": "51bb69b9af45ec9623c04def973c5abe0a772232e7adb0c82ab800bb03a7ad5b",
+    "Rifleman_Ethan_Boots_Gloves_Albedo.png": "1d56f2be4b8b71805a796925032bfda38f2b06fd8fcc859b2368342311008a94",
+    "Rifleman_Ethan_Boots_Gloves_Normal.png": "be7b528b05f4290987c810fc6396bb540ec10939f7eeb78f5a8de98704a9a282",
+    "Rifleman_Ethan_Complexion_Albedo.png": "5e9f53a2cdac67875e6e20bd1ad26870b1a41cd9e91aaa52306413f1dc38be8a",
+    "Rifleman_Ethan_Complexion_Normal.png": "10ecaaeda47ef7d2cd23b9d68e3bf6158963e7c8577db73512d0e6de544ef325",
+    "Rifleman_Ethan_Iris_Dark_Albedo.png": "1166bf6514da3638e004e16feeaf77c72295c45d3799cd90253243a16061fd1f",
+    "Rifleman_Ethan_Iris_Dark_Normal.png": "be7b528b05f4290987c810fc6396bb540ec10939f7eeb78f5a8de98704a9a282",
+    "Rifleman_Ethan_Jacket_Albedo.png": "c2669863b8aa28f971589faf8155f2bb9c1f68714947218dc4cb1442fd4ebe31",
+    "Rifleman_Ethan_Jacket_Normal.png": "d5f6de532c1c016133e29163af4769619a24ba3498e901aaf5aa082edd420763",
+    "Rifleman_Ethan_Pupil_Dark_Albedo.png": "c964e0a122da5514c6300d455b640a65cd5a0d9a5c0b6b2535944107a4580778",
+    "Rifleman_Ethan_Pupil_Dark_Normal.png": "be7b528b05f4290987c810fc6396bb540ec10939f7eeb78f5a8de98704a9a282",
+    "Rifleman_Ethan_Trousers_Albedo.png": "33d75b03e8e916b245afcdd9336d43a04aa2bfe531ae3bd87046659b5d0b80c8",
+    "Rifleman_Ethan_Trousers_Normal.png": "d5f6de532c1c016133e29163af4769619a24ba3498e901aaf5aa082edd420763",
+    "Road_Albedo.png": "27b148f6c1eae027c40e06aa44426b3cc3192f69553f5e6b6fb8e5b9eae453c4",
+    "Road_Normal.png": "3abbdd9a57ce3235d2d8be541be3b741bac74d53548fc0819b66788080d03345"
+  },
+  "actual_map": false,
+  "unity_validation": false
+}

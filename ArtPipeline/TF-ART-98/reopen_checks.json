@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "scene_counts": {
+    "meshes": 21,
+    "triangles": 29675,
+    "material_slots": 76,
+    "unique_materials": 65
+  },
+  "packed_images_verified": 20,
+  "actual_map": false,
+  "unity_validation": false
+}
