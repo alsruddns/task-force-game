@@ -6,7 +6,7 @@ namespace TaskForce.Rts
     {
         internal static readonly InstallationKind[] SandboxInstallationKinds =
         {
-            InstallationKind.SupplyStorage, InstallationKind.RestSite, InstallationKind.FieldInfirmary, InstallationKind.Campfire
+            InstallationKind.SupplyStorage, InstallationKind.RestSite, InstallationKind.FieldInfirmary, InstallationKind.Campfire, InstallationKind.Light
         };
 
         private static ItemDefinition SandboxInstallationDefinition(InstallationKind kind) => kind switch
@@ -15,12 +15,15 @@ namespace TaskForce.Rts
             InstallationKind.RestSite => EquipmentContent.Find("rest-site"),
             InstallationKind.FieldInfirmary => EquipmentContent.Find("field-infirmary"),
             InstallationKind.Campfire => EquipmentContent.Find("campfire"),
+            InstallationKind.Light => EquipmentContent.Find("placed-light"),
             _ => null
         };
 
         internal InstallationKind SandboxInstallationChoice { get; private set; } = InstallationKind.SupplyStorage;
         private Encounter.InstallationOrder sandboxInstallationOrder;
         private MapFloorRules ownedSandboxFloors;
+        private Light sandboxLightPreview;
+        internal event System.Action SandboxLightChanged;
         internal MapFloorRules SandboxPlacementFloors => FloorRules ?? ownedSandboxFloors;
         internal InstalledStructure SandboxInstallation { get; private set; }
         internal bool SandboxInstallationAiming { get; private set; }
@@ -123,6 +126,24 @@ namespace TaskForce.Rts
             ReportSandboxSupply("SandboxStorageTransferUnavailable");
         }
 
+        internal bool SandboxCanToggleLight => AcceptsSandboxInput && !SandboxInstallationWorking &&
+            SandboxMember.Inventory is { IsUsing: false } &&
+            SandboxInstallation is { Kind: InstallationKind.Light, Active: true } light &&
+            (light.LightOn || light.Energy > 0);
+
+        internal void ToggleSandboxLight()
+        {
+            if (!SandboxCanToggleLight) return;
+            SandboxInstallation.ToggleLight();
+            RefreshSandboxLightPreview();
+        }
+
+        private void RefreshSandboxLightPreview()
+        {
+            if (sandboxLightPreview != null) sandboxLightPreview.enabled = SandboxInstallation.LightOn;
+            SandboxLightChanged?.Invoke();
+        }
+
         internal bool CancelSandboxInstallationWork()
         {
             if (!SandboxInstallationAiming && !SandboxInstallationWorking) return false;
@@ -139,7 +160,7 @@ namespace TaskForce.Rts
                 installation.Remove();
                 ReportSandboxSupply("SandboxCampfireExpired");
             }
-            ApplySandboxInstallationRecovery(seconds);
+            AdvanceSandboxInstallationState(seconds);
             CompleteSandboxInstallationOrder(now);
         }
 
@@ -157,10 +178,19 @@ namespace TaskForce.Rts
             ReportSandboxSupply(completed ? placed ? "SandboxStoragePlaced" : "SandboxStorageRecovered" : "SandboxStorageBlocked");
         }
 
-        private void ApplySandboxInstallationRecovery(float seconds)
+        private void AdvanceSandboxInstallationState(float seconds)
         {
             var value = SandboxInstallation;
             if (value?.Active != true || seconds <= 0) return;
+            if (value.Kind == InstallationKind.Light)
+            {
+                int previousEnergy = Mathf.CeilToInt((float)value.Energy);
+                bool previousState = value.LightOn;
+                value.Advance(seconds);
+                if (previousState != value.LightOn || previousEnergy != Mathf.CeilToInt((float)value.Energy))
+                    RefreshSandboxLightPreview();
+                return;
+            }
             value.Advance(seconds);
             var (radius, rate) = EquipmentContent.InstallationRecovery(value.Kind);
             if (rate <= 0 || (value.Kind == InstallationKind.Campfire && SandboxWeather != WeatherKind.Snow) ||
@@ -209,8 +239,19 @@ namespace TaskForce.Rts
                 {
                     floors.ReleasePlacement(footprint);
                     SandboxInstallation = null;
+                    sandboxLightPreview = null;
                 });
             SandboxInstallation.SetExpiry(expiresAt);
+            if (kind == InstallationKind.Light)
+            {
+                var preview = new GameObject("Sandbox Field Light Preview");
+                preview.transform.SetParent(root.transform, false);
+                preview.transform.localPosition = Vector3.up * 1.2f;
+                sandboxLightPreview = preview.AddComponent<Light>();
+                sandboxLightPreview.type = LightType.Point;
+                sandboxLightPreview.shadows = LightShadows.None;
+                sandboxLightPreview.enabled = false;
+            }
             return true;
         }
 

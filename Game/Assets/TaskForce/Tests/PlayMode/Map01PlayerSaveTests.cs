@@ -1350,6 +1350,161 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SandboxFieldLightPreservesResourceAndClearsItsPreview()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var profile = new TraitProfile();
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            string account = profile.Encode();
+            Click("Open Sandbox Mode");
+            Click("Enter Sandbox Session");
+            yield return null;
+            yield return null;
+
+            var member = command.SandboxMember;
+            var floors = command.SandboxPlacementFloors;
+            var camera = Object.FindFirstObjectByType<RtsCameraController>();
+            var input = command.GetComponent<RtsInputController>();
+            var point = Map01Probe.CampfirePad;
+            const string id = "placed-light";
+            var definition = EquipmentContent.Find(id);
+            var recovery = command.SandboxRecovery;
+            Assert.That((definition.Magnitude, definition.Duration, definition.StackLimit), Is.EqualTo((200f, 2f, 1)));
+
+            Click("Open Sandbox Presets");
+            GameObject.Find("Sandbox Preset Name").GetComponent<InputField>().text = "Light baseline";
+            Click("Save Sandbox Preset");
+            Click("Close Sandbox Presets");
+            yield return null;
+
+            Click("Select Sandbox Light");
+            Click("Grant Sandbox Storage");
+            Assert.That(member.Inventory.Count(id), Is.EqualTo(1));
+            Assert.That(GameObject.Find("Grant Sandbox Storage").GetComponent<Button>().interactable, Is.False);
+            var kit = member.Inventory.At(0);
+            yield return FocusPad();
+            Click("Aim Sandbox Storage");
+            input.ConfirmSandboxInstallation(camera.ViewCamera.WorldToScreenPoint(point + Vector3.right * 4));
+            Assert.That(command.SandboxInstallationAiming, Is.True);
+            Assert.That(command.SandboxInstallationWorking, Is.False);
+            input.ConfirmSandboxInstallation(camera.ViewCamera.WorldToScreenPoint(point));
+            Assert.That(command.SandboxInstallationWorking, Is.True);
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(member.Inventory.At(0), Is.SameAs(kit));
+            Assert.That(floors.CheckPlacement(point, Time.timeAsDouble), Is.EqualTo(MapPlacementResult.Placed));
+
+            yield return Place();
+            var light = command.SandboxInstallation;
+            var preview = light.GetComponentInChildren<Light>();
+            Assert.That(preview.type, Is.EqualTo(LightType.Point));
+            Assert.That(light.Item, Is.SameAs(kit));
+            Assert.That(light.Health, Is.EqualTo(200));
+            Assert.That(light.Energy, Is.EqualTo(300));
+            Assert.That(double.IsPositiveInfinity(light.ExpiresAt), Is.True);
+            Assert.That(member.Inventory.Count(id), Is.Zero);
+            Assert.That(preview.enabled || light.LightOn, Is.False);
+            CheckLabel("InstallationLightOn");
+
+            Click("Toggle Sandbox Light");
+            Assert.That(preview.enabled && light.LightOn, Is.True);
+            CheckLabel("InstallationLightOff");
+            command.AdvanceSandboxInstallations(Time.timeAsDouble, 100);
+            Assert.That(light.Energy, Is.EqualTo(200).Within(.3));
+            Click("Toggle Sandbox Light");
+            Assert.That(preview.enabled || light.LightOn, Is.False);
+            double beforeRecharge = light.Energy;
+            command.AdvanceSandboxInstallations(Time.timeAsDouble, 10);
+            Assert.That(light.Energy, Is.EqualTo(beforeRecharge + 15).Within(.01));
+            Click("Toggle Sandbox Light");
+            command.AdvanceSandboxInstallations(Time.timeAsDouble, 300);
+            Assert.That(light.Energy, Is.Zero);
+            Assert.That(preview.enabled || light.LightOn, Is.False);
+            Assert.That(GameObject.Find("Toggle Sandbox Light").GetComponent<Button>().interactable, Is.False);
+            command.AdvanceSandboxInstallations(Time.timeAsDouble, 300);
+            Assert.That(light.Energy, Is.EqualTo(300));
+            Assert.That(command.SandboxRecovery, Is.EqualTo(recovery));
+            Click("Toggle Sandbox Light");
+            command.AdvanceSandboxInstallations(Time.timeAsDouble, 140);
+
+            Click("Retrieve Sandbox Storage");
+            Assert.That(command.SandboxInstallationWorking, Is.True);
+            Click("Cancel Sandbox Storage");
+            Assert.That(SandboxPreview(), Is.SameAs(preview.gameObject));
+            Assert.That(light.LightOn, Is.True);
+            Click("Retrieve Sandbox Storage");
+            yield return new WaitForSeconds((float)Encounter.InstallationRecoverySeconds + .05f);
+            Assert.That(command.SandboxInstallation, Is.Null);
+            Assert.That(SandboxPreview(), Is.Null);
+            Assert.That(member.Inventory.At(0), Is.SameAs(kit));
+            Assert.That(kit.InstallationEnergy, Is.InRange(155, 160));
+            Assert.That(kit.InstallationHealth, Is.EqualTo(200));
+            Assert.That(floors.CheckPlacement(point, Time.timeAsDouble), Is.EqualTo(MapPlacementResult.Placed));
+
+            double recoveredEnergy = kit.InstallationEnergy.Value;
+            yield return Place();
+            light = command.SandboxInstallation;
+            Assert.That(light.Item, Is.SameAs(kit));
+            Assert.That(light.LightOn, Is.False);
+            Assert.That(light.Energy, Is.EqualTo(recoveredEnergy).Within(.25));
+            Click("Toggle Sandbox Light");
+            Click("Open Sandbox Presets");
+            Click("Load Sandbox Preset");
+            Click("Close Sandbox Presets");
+            yield return null;
+            CheckCleared();
+
+            Click("Select Sandbox Light");
+            Click("Grant Sandbox Storage");
+            yield return FocusPad();
+            yield return Place();
+            Click("Toggle Sandbox Light");
+            Click("Reset Sandbox Session");
+            yield return null;
+            CheckCleared();
+
+            Click("Select Sandbox Light");
+            Click("Grant Sandbox Storage");
+            yield return FocusPad();
+            yield return Place();
+            Click("Toggle Sandbox Light");
+            Click("Exit Sandbox Session");
+            Assert.That(command.SandboxMember, Is.Null);
+            Assert.That(command.ActiveEncounter, Is.Null);
+            Assert.That(profile.Encode(), Is.EqualTo(account));
+            CheckCleared();
+
+            IEnumerator FocusPad()
+            {
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, point, Vector3.back), Is.True);
+                camera.FocusMapPoint(point);
+                yield return null;
+            }
+
+            IEnumerator Place()
+            {
+                Click("Aim Sandbox Storage");
+                input.ConfirmSandboxInstallation(camera.ViewCamera.WorldToScreenPoint(point));
+                Assert.That(command.SandboxInstallationWorking, Is.True);
+                yield return new WaitForSeconds(definition.Duration + .05f);
+                Assert.That(command.SandboxInstallation?.Kind, Is.EqualTo(InstallationKind.Light));
+            }
+
+            void CheckCleared()
+            {
+                Assert.That(command.SandboxInstallation, Is.Null);
+                Assert.That(SandboxPreview(), Is.Null);
+                Assert.That(floors.CheckPlacement(point, Time.timeAsDouble), Is.EqualTo(MapPlacementResult.Placed));
+            }
+
+            static GameObject SandboxPreview() => GameObject.Find("Sandbox Field Light Preview");
+
+            static void CheckLabel(string key) =>
+                Assert.That(GameObject.Find("Toggle Sandbox Light").GetComponentInChildren<Text>().text, Is.EqualTo(UiText.Get(key)));
+        }
+
+        [UnityTest]
         public IEnumerator SandboxBlizzardCampfireUsesExistingRecoveryAndExpiresIndependently()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
