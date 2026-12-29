@@ -1587,6 +1587,76 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator StartingLoadoutShowsLightEquipmentAndContinueKeepsSavedSelection()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = "Starting loadout checkpoint";
+            Click("Add Medic (2 max)");
+            Click("Add Scout (4 max)");
+            Click("Add Rifleman (3 max)");
+            Click("Add Radio Operator (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            yield return null;
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var members = command.SquadMembers.ToDictionary(member => member.DeploymentMember.RoleId);
+            var expected = new Dictionary<string, string>
+            {
+                ["medic"] = "primary.rifle-light", ["scout"] = "primary.rifle-light",
+                ["rifleman"] = "primary.rifle", ["radio-operator"] = "primary.rifle"
+            };
+            Assert.That(members.Keys, Is.EquivalentTo(expected.Keys));
+            foreach (var row in expected)
+            {
+                var member = members[row.Key];
+                var inventory = member.Inventory;
+                var item = inventory.At(UnitInventory.PrimarySlot);
+                Assert.That(item.Definition.Id, Is.EqualTo(row.Value));
+                Assert.That(inventory.TotalSlots, Is.EqualTo(8));
+                Assert.That(inventory.Quantity(UnitInventory.ReserveSlot), Is.EqualTo(8));
+                Assert.That(inventory.At(UnitInventory.ArmorSlot).Definition.Id, Is.EqualTo("armor.basic"));
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                yield return null;
+                Assert.That(GameObject.Find("Inventory F7").GetComponentInChildren<Text>().text,
+                    Does.Contain(UiText.Get(item.Definition.LabelKey)));
+            }
+
+            // Represent a saved light-role member who selected the older compatible item.
+            var medic = members["medic"];
+            var legacyItem = new ItemInstance(InventoryCatalog.FindPickup("primary.rifle"));
+            var crate = new SupplyCrate(medic.transform.position, legacyItem, 2, SupplySource.Dropped);
+            ((List<SupplyCrate>)encounter.SupplyCrates).Add(crate);
+            Assert.That(encounter.TakeTargetedSupply(medic, crate, crate.Revision), Is.EqualTo(SupplyActionResult.Collected));
+            Assert.That(medic.Inventory.At(UnitInventory.PrimarySlot), Is.SameAs(legacyItem));
+            var heldIds = members.ToDictionary(pair => pair.Key,
+                pair => pair.Value.Inventory.At(UnitInventory.PrimarySlot).InstanceId);
+            expected["medic"] = "primary.rifle";
+
+            yield return SaveGeneratorAndReturn(profile, "Starting equipment");
+            (command, _) = ContinueGeneratorSave(profile, "Starting equipment");
+            yield return null;
+            Assert.That(command.ActiveEncounter, Is.Not.Null);
+            members = command.SquadMembers.ToDictionary(member => member.DeploymentMember.RoleId);
+            foreach (var row in expected)
+            {
+                var inventory = members[row.Key].Inventory;
+                var item = inventory.At(UnitInventory.PrimarySlot);
+                Assert.That(item.Definition.Id, Is.EqualTo(row.Value));
+                Assert.That(item.InstanceId, Is.EqualTo(heldIds[row.Key]));
+                Assert.That(inventory.Quantity(UnitInventory.ReserveSlot), Is.EqualTo(8));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator QaEquipmentPreviewCanBeTransferredAndRestoredThroughMapMenu()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

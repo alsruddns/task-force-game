@@ -160,8 +160,11 @@ namespace TaskForce.Rts
             _ => Array.Find(Equipment, item => item.Id == id) ?? EquipmentContent.Find(id)
         };
 
-        internal static ItemDefinition StartingPrimary(string role) =>
-            Array.Find(Equipment, item => item.Kind == ItemKind.Primary && item.Compatible(role));
+        internal static ItemDefinition StartingPrimary(string role) => role switch
+        {
+            "medic" or "scout" => LightRifle,
+            _ => Array.Find(Equipment, item => item.Kind == ItemKind.Primary && item.Compatible(role))
+        };
 
         internal static ItemDefinition StartingArmor(CombatArmor data) =>
             ItemDefinition.Protective("armor.basic", "ItemArmorBasic", 1, data?.defense ?? 0,

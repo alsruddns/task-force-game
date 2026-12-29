@@ -75,6 +75,24 @@ namespace TaskForce.Rts.Tests
             Assert.That(InventoryCatalog.FindQaPreview("primary.dusk"), Is.Null);
         }
 
+        [TestCase("rifleman", "primary.rifle")]
+        [TestCase("medic", "primary.rifle-light")]
+        [TestCase("scout", "primary.rifle-light")]
+        [TestCase("radio-operator", "primary.rifle")]
+        [TestCase("sniper", "primary.precision")]
+        [TestCase("engineer", "primary.close")]
+        [TestCase("riot-control", "primary.close")]
+        [TestCase("javelin", "primary.close")]
+        [TestCase("machine-gunner", "primary.support")]
+        public void StartingLoadoutKeepsStableCompatibleItemIds(string role, string id)
+        {
+            var item = new UnitInventory(role, new CombatArmor()).At(UnitInventory.PrimarySlot);
+            Assert.That(item.Definition, Is.SameAs(InventoryCatalog.FindPickup(id)));
+            Assert.That(item.Definition.Compatible(role), Is.True);
+            if (ApprovedEquipmentCatalog.TryGet(id, out var entry))
+                Assert.That(entry.RoleIds.Contains(role), Is.True);
+        }
+
         [TestCase("armor.light", 1, 30, .05f, 30, .1f)]
         [TestCase("armor.reinforced", 2, 60, .1f, 60, -.05f)]
         [TestCase("armor.special", 2, 45, .05f, 100, 0)]
