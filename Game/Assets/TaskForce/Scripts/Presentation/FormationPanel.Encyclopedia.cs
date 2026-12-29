@@ -272,7 +272,11 @@ namespace TaskForce.Rts
                     detail += "\n" + UiText.Get("EncyclopediaLegacyGuard");
                 string title = UiText.Get(item.LabelKey);
                 if (ApprovedEquipmentCatalog.TryGet(item.Id, out var approved))
-                    title = UiText.IsKorean ? approved.Korean : approved.English;
+                {
+                    title = EquipmentCatalogTitle(approved);
+                    if (approved.DesignValues is EquipmentDesignValues values)
+                        detail += "\n\n" + EquipmentDesignDetail(values);
+                }
                 yield return new EncyclopediaEntry(title, detail, item.Id);
             }
 
@@ -281,9 +285,29 @@ namespace TaskForce.Rts
             {
                 if (runtimeIds.Contains(entry.Id)) continue;
                 bool future = entry.Status == EquipmentCatalogStatus.Future;
-                yield return new EncyclopediaEntry("?", UiText.Get(future ? "EncyclopediaCatalogFuture" : "EncyclopediaCatalogPending",
-                    entry.Tier, UiText.Get(entry.IsPart ? "EncyclopediaItemPart" : "EncyclopediaItemGear")));
+                string detail = UiText.Get(future ? "EncyclopediaCatalogFuture" : "EncyclopediaCatalogPending",
+                    entry.Tier, UiText.Get(entry.IsPart ? "EncyclopediaItemPart" : "EncyclopediaItemGear"));
+                if (entry.DesignValues is EquipmentDesignValues values)
+                {
+                    detail += "\n\n" + EquipmentDesignDetail(values);
+                    detail += "\n\n" + UiText.Get("EncyclopediaCompatible", string.Join(", ", settings.roles
+                        .Where(role => entry.RoleIds.Contains(role.id)).Select(role => UiText.Role(role.id, role.label))));
+                    yield return new EncyclopediaEntry(EquipmentCatalogTitle(entry), detail, entry.Id);
+                }
+                else yield return new EncyclopediaEntry("?", detail);
             }
+        }
+
+        private static string EquipmentCatalogTitle(EquipmentCatalogEntry entry) =>
+            UiText.IsKorean ? entry.Korean : entry.English;
+
+        private static string EquipmentDesignDetail(EquipmentDesignValues values)
+        {
+            string detail = UiText.Get("EncyclopediaEquipmentDesign", values.Minimum, values.Maximum, values.Interval,
+                values.Range, values.Quantity, values.Reload);
+            if (values.CriticalPoints != 0) detail += "\n" + UiText.Get("EncyclopediaDesignCritical", values.CriticalPoints);
+            if (values.Move != 0) detail += "\n" + UiText.Get("EncyclopediaDesignMovement", values.Move);
+            return detail;
         }
 
         private IEnumerable<EncyclopediaEntry> EncyclopediaMonsters()

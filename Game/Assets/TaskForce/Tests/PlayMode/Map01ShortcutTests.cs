@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -11,6 +12,14 @@ namespace TaskForce.Rts.Tests
 {
     public sealed class Map01ShortcutTests
     {
+        private static void AssertNoLegacyModeControl()
+        {
+            Assert.That(Object.FindObjectsByType<Text>(FindObjectsSortMode.None).Any(label =>
+                label.text.Contains("Firing mode", System.StringComparison.OrdinalIgnoreCase) ||
+                label.text.Contains("Fire mode", System.StringComparison.OrdinalIgnoreCase) ||
+                label.text.Contains("사격 모드", System.StringComparison.Ordinal) ||
+                label.text.Contains("조정간", System.StringComparison.Ordinal)), Is.False);
+        }
         [UnityTest]
         public IEnumerator CaptureProtectsTheWorldAndRemappedKeysReachTheirExistingCommands()
         {
@@ -34,6 +43,7 @@ namespace TaskForce.Rts.Tests
                 Click("Formation Display Options");
                 Click("Open Keyboard Shortcuts");
                 Assert.That(Map01Probe.DisplayMenuFits(new Vector2(960, 720)), Is.True);
+                AssertNoLegacyModeControl();
                 Click("Bind PanUp");
                 yield return Tap(keyboard, Key.Q);
                 Assert.That(Feedback(), Is.EqualTo(UiText.Get("ShortcutReserved")));
@@ -52,8 +62,11 @@ namespace TaskForce.Rts.Tests
                 yield return Tap(keyboard, Key.P);
                 Click("Bind Inventory");
                 yield return Tap(keyboard, Key.Y);
+                AssertNoLegacyModeControl();
                 Click("Bind Group1");
                 yield return Tap(keyboard, Key.G);
+                Assert.That(keys[ShortcutAction.Group1], Is.EqualTo(Key.G));
+                AssertNoLegacyModeControl();
                 Click("Back from Shortcuts");
                 Click("Back from Display Options");
                 Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
@@ -66,6 +79,7 @@ namespace TaskForce.Rts.Tests
                 InputSystem.QueueStateEvent(mouse, new MouseState { position = new Vector2(Screen.width * .5f, Screen.height * .55f) });
                 selection.SelectSingle(member, false);
                 yield return null;
+                AssertNoLegacyModeControl();
                 Vector2 focus = camera.Focus;
                 yield return Tap(keyboard, Key.UpArrow);
                 Assert.That(camera.Focus, Is.EqualTo(focus));

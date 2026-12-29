@@ -12,15 +12,37 @@ namespace TaskForce.Rts
 
     internal enum EquipmentCatalogStatus { Pending, QaPart, Future }
 
+    // Approved game display values. Never used by the playable equipment or hit rules.
+    internal readonly struct EquipmentDesignValues
+    {
+        internal readonly int Minimum, Maximum, Range, Quantity, CriticalPoints;
+        internal readonly float Interval, Reload, Move;
+
+        internal EquipmentDesignValues(int minimum, int maximum, float interval, int range, int quantity,
+            float reload, int criticalPoints = 0, float move = 0)
+        {
+            Minimum = minimum;
+            Maximum = maximum;
+            Interval = interval;
+            Range = range;
+            Quantity = quantity;
+            Reload = reload;
+            CriticalPoints = criticalPoints;
+            Move = move;
+        }
+    }
+
     internal readonly struct EquipmentCatalogEntry
     {
         internal readonly string Id, English, Korean;
         internal readonly int Tier;
         internal readonly EquipmentCatalogCategory Category;
         internal readonly EquipmentCatalogStatus Status;
+        internal readonly EquipmentDesignValues? DesignValues;
 
         internal EquipmentCatalogEntry(string id, string english, string korean, int tier,
-            EquipmentCatalogCategory category, EquipmentCatalogStatus status = EquipmentCatalogStatus.Pending)
+            EquipmentCatalogCategory category, EquipmentCatalogStatus status = EquipmentCatalogStatus.Pending,
+            EquipmentDesignValues? designValues = null)
         {
             Id = id;
             English = english;
@@ -28,6 +50,7 @@ namespace TaskForce.Rts
             Tier = tier;
             Category = category;
             Status = status;
+            DesignValues = designValues;
         }
 
         internal bool IsPart => Category >= EquipmentCatalogCategory.Optic;
@@ -55,25 +78,25 @@ namespace TaskForce.Rts
 
         internal static IReadOnlyList<EquipmentCatalogEntry> Entries { get; } = Array.AsReadOnly(new EquipmentCatalogEntry[]
         {
-            new("primary.rifle", "Basic rifle", "기본 소총", 1, EquipmentCatalogCategory.Automatic),
-            new("primary.rifle-light", "Light rifle", "기본 경량소총", 1, EquipmentCatalogCategory.Automatic),
-            new("primary.vesper", "Vesper", "Vesper", 2, EquipmentCatalogCategory.Automatic),
-            new("primary.rook", "Rook", "Rook", 2, EquipmentCatalogCategory.Automatic),
-            new("primary.aegis", "Aegis", "Aegis", 3, EquipmentCatalogCategory.Automatic),
-            new("primary.swift", "Swift", "Swift", 3, EquipmentCatalogCategory.Automatic),
-            new("primary.precision", "Basic sniper rifle", "기본 저격소총", 1, EquipmentCatalogCategory.Sniper),
-            new("primary.falcon", "Falcon", "Falcon", 2, EquipmentCatalogCategory.Sniper),
-            new("primary.specter", "Specter", "Specter", 2, EquipmentCatalogCategory.Sniper),
-            new("primary.horizon", "Horizon", "Horizon", 3, EquipmentCatalogCategory.Sniper),
-            new("primary.sentinel", "Sentinel", "Sentinel", 3, EquipmentCatalogCategory.Sniper),
-            new("primary.close", "Basic shotgun", "기본 샷건", 1, EquipmentCatalogCategory.Shotgun),
-            new("primary.morrow", "Morrow", "Morrow", 2, EquipmentCatalogCategory.Shotgun),
-            new("primary.bastion", "Bastion", "Bastion", 2, EquipmentCatalogCategory.Shotgun),
-            new("primary.reaver", "Reaver", "Reaver", 3, EquipmentCatalogCategory.Shotgun),
-            new("primary.rampart", "Rampart", "Rampart", 3, EquipmentCatalogCategory.Shotgun),
-            new("primary.support", "Basic machine gun", "기본 기관총", 1, EquipmentCatalogCategory.Machine),
-            new("primary.tempest", "Tempest", "Tempest", 2, EquipmentCatalogCategory.Machine),
-            new("primary.cyclone", "Cyclone", "Cyclone", 3, EquipmentCatalogCategory.Machine),
+            new("primary.rifle", "Basic rifle", "기본 소총", 1, EquipmentCatalogCategory.Automatic, designValues: new EquipmentDesignValues(90, 100, .55f, 250, 40, 1.5f)),
+            new("primary.rifle-light", "Light rifle", "기본 경량소총", 1, EquipmentCatalogCategory.Automatic, designValues: new EquipmentDesignValues(75, 90, .35f, 200, 40, 1.3f, move: .05f)),
+            new("primary.vesper", "Vesper", "Vesper", 2, EquipmentCatalogCategory.Automatic, designValues: new EquipmentDesignValues(115, 130, .45f, 250, 30, 1.8f)),
+            new("primary.rook", "Rook", "Rook", 2, EquipmentCatalogCategory.Automatic, designValues: new EquipmentDesignValues(95, 110, .4f, 250, 40, 1.4f, move: .05f)),
+            new("primary.aegis", "Aegis", "Aegis", 3, EquipmentCatalogCategory.Automatic, designValues: new EquipmentDesignValues(160, 180, .45f, 300, 40, 1.3f, criticalPoints: 10)),
+            new("primary.swift", "Swift", "Swift", 3, EquipmentCatalogCategory.Automatic, designValues: new EquipmentDesignValues(115, 130, .3f, 250, 50, 1.3f, criticalPoints: 10)),
+            new("primary.precision", "Basic sniper rifle", "기본 저격소총", 1, EquipmentCatalogCategory.Sniper, designValues: new EquipmentDesignValues(250, 300, 1.5f, 600, 15, 1.5f)),
+            new("primary.falcon", "Falcon", "Falcon", 2, EquipmentCatalogCategory.Sniper, designValues: new EquipmentDesignValues(350, 400, 1f, 650, 15, 1.5f)),
+            new("primary.specter", "Specter", "Specter", 2, EquipmentCatalogCategory.Sniper, designValues: new EquipmentDesignValues(450, 550, 1.5f, 600, 15, 1.5f)),
+            new("primary.horizon", "Horizon", "Horizon", 3, EquipmentCatalogCategory.Sniper, designValues: new EquipmentDesignValues(380, 420, .7f, 750, 20, 1.5f, criticalPoints: 15)),
+            new("primary.sentinel", "Sentinel", "Sentinel", 3, EquipmentCatalogCategory.Sniper, designValues: new EquipmentDesignValues(650, 750, 1.2f, 800, 20, 1.5f, criticalPoints: 15)),
+            new("primary.close", "Basic shotgun", "기본 샷건", 1, EquipmentCatalogCategory.Shotgun, designValues: new EquipmentDesignValues(140, 170, .8f, 120, 20, 1.5f)),
+            new("primary.morrow", "Morrow", "Morrow", 2, EquipmentCatalogCategory.Shotgun, designValues: new EquipmentDesignValues(190, 220, 1f, 120, 20, 1.5f)),
+            new("primary.bastion", "Bastion", "Bastion", 2, EquipmentCatalogCategory.Shotgun, designValues: new EquipmentDesignValues(160, 190, .6f, 120, 20, 1.5f)),
+            new("primary.reaver", "Reaver", "Reaver", 3, EquipmentCatalogCategory.Shotgun, designValues: new EquipmentDesignValues(350, 400, .9f, 150, 20, 1.5f, criticalPoints: 10)),
+            new("primary.rampart", "Rampart", "Rampart", 3, EquipmentCatalogCategory.Shotgun, designValues: new EquipmentDesignValues(240, 280, .5f, 150, 20, 1.5f, criticalPoints: 10)),
+            new("primary.support", "Basic machine gun", "기본 기관총", 1, EquipmentCatalogCategory.Machine, designValues: new EquipmentDesignValues(80, 95, .3f, 250, 100, 3f)),
+            new("primary.tempest", "Tempest", "Tempest", 2, EquipmentCatalogCategory.Machine, designValues: new EquipmentDesignValues(110, 130, .3f, 250, 100, 3f, move: .05f)),
+            new("primary.cyclone", "Cyclone", "Cyclone", 3, EquipmentCatalogCategory.Machine, designValues: new EquipmentDesignValues(140, 190, .25f, 300, 150, 2.5f, criticalPoints: 10)),
             new("primary.semi-basic", "Basic semi-auto rifle", "기본 반자동소총", 1, EquipmentCatalogCategory.SemiAuto, EquipmentCatalogStatus.Future),
             new("primary.dusk", "Dusk", "Dusk", 2, EquipmentCatalogCategory.SemiAuto, EquipmentCatalogStatus.Future),
             new("primary.kestrel", "Kestrel", "Kestrel", 2, EquipmentCatalogCategory.SemiAuto, EquipmentCatalogStatus.Future),

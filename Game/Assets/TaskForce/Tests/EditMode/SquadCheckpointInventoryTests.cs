@@ -13,6 +13,13 @@ namespace TaskForce.Rts.Tests
         {
             var entries = ApprovedEquipmentCatalog.Entries;
             Assert.That(entries.Select(entry => entry.Id).Distinct().Count(), Is.EqualTo(36));
+            Assert.That(entries.Where(entry => entry.DesignValues.HasValue).Select(entry => entry.Id),
+                Is.EquivalentTo(entries.Where(entry => !entry.IsPart && entry.Status != EquipmentCatalogStatus.Future)
+                    .Select(entry => entry.Id)));
+            Assert.That(ApprovedEquipmentCatalog.TryGet("primary.rook", out var rook), Is.True);
+            Assert.That(rook.DesignValues.Value.Move, Is.EqualTo(.05f));
+            Assert.That(ApprovedEquipmentCatalog.TryGet("primary.sentinel", out var sentinel), Is.True);
+            Assert.That(sentinel.DesignValues.Value.CriticalPoints, Is.EqualTo(15));
             Assert.That(entries.Count(entry => !entry.IsPart && entry.Status != EquipmentCatalogStatus.Future), Is.EqualTo(19));
             Assert.That(entries.Count(entry => !entry.IsPart && entry.Status == EquipmentCatalogStatus.Future), Is.EqualTo(5));
             Assert.That(entries.Count(entry => entry.IsPart && entry.Status != EquipmentCatalogStatus.Future), Is.EqualTo(10));

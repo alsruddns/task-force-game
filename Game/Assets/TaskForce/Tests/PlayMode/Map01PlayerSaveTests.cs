@@ -1621,15 +1621,25 @@ namespace TaskForce.Rts.Tests
             Click("Pause Match");
             Click("Open Encyclopedia");
             int pageGuard = 20;
-            bool sawAcquiredPart = false;
+            bool sawAcquiredPart = false, sawDesignPreview = false;
             while (GameObject.Find("Encyclopedia Next").GetComponent<Button>().interactable)
             {
                 Assert.That(--pageGuard, Is.GreaterThan(0));
                 sawAcquiredPart |= EncyclopediaPageButtons().Any(button =>
                     button.GetComponentInChildren<Text>().text == (UiText.IsKorean ? "조준경" : "Sight"));
+                var preview = EncyclopediaPageButtons().FirstOrDefault(button =>
+                    button.GetComponentInChildren<Text>().text == "Vesper");
+                if (preview != null)
+                {
+                    Click(preview.name);
+                    Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaCatalogPending", 2,
+                        UiText.Get("EncyclopediaItemGear"))), Is.True);
+                    Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaEquipmentDesign", 115, 130, .45f, 250, 30, 1.8f)), Is.True);
+                    sawDesignPreview = true;
+                }
                 Click("Encyclopedia Next");
             }
-            Assert.That(sawAcquiredPart, Is.True);
+            Assert.That(sawAcquiredPart && sawDesignPreview, Is.True);
             Click(EncyclopediaPageButtons().OrderBy(button => int.Parse(button.name.Split(' ')[^1])).Last().name);
             Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaCatalogFuture", 2, UiText.Get("EncyclopediaItemPart"))),
                 Is.True);
@@ -2215,6 +2225,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, Map01Probe.CampfirePad, Vector3.back), Is.True);
             Click("Select member 1");
             yield return null;
+            var originalPrimary = unit.Inventory.At(UnitInventory.PrimarySlot);
             var basic = unit.Inventory.At(UnitInventory.ArmorSlot).Definition;
             Assert.That(basic.Id, Is.EqualTo("armor.basic"));
             Assert.That(basic.Armor, Is.EqualTo((40, 0f, 40f, 0f, 0f)));
@@ -2252,6 +2263,16 @@ namespace TaskForce.Rts.Tests
             unit = command.SquadMembers.Single(member => member.UnitId == ownerId);
             actor = unit.GetComponent<Combatant>();
             Assert.That(unit.Inventory.At(UnitInventory.ArmorSlot).InstanceId, Is.EqualTo(equipped.InstanceId));
+            var restoredPrimary = unit.Inventory.At(UnitInventory.PrimarySlot);
+            Assert.That(restoredPrimary.Definition.Id, Is.EqualTo(originalPrimary.Definition.Id));
+            Assert.That(restoredPrimary.InstanceId, Is.EqualTo(originalPrimary.InstanceId));
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            yield return null;
+            yield return null;
+            var primarySlot = GameObject.Find("Inventory F7");
+            Assert.That(primarySlot, Is.Not.Null);
+            Assert.That(primarySlot.GetComponentInChildren<Text>().text,
+                Does.Contain(UiText.Get(restoredPrimary.Definition.LabelKey)));
             Assert.That(unit.Inventory.At(UnitInventory.ArmorSlot).Definition.Id, Is.EqualTo("armor.special-suit"));
             Assert.That(actor.MaximumShield, Is.EqualTo(100));
             Assert.That(actor.Maximum, Is.EqualTo(health));
