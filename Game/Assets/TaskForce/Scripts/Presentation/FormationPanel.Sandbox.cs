@@ -20,7 +20,9 @@ namespace TaskForce.Rts
         private readonly List<Button> sandboxPlaceButtons = new();
         private readonly SupplyMarkers.Layout sandboxSupplyLayout = new();
         private Button sandboxPickup, sandboxCancelSupply;
-        private Text sandboxPackLabel, sandboxSupplyStatus;
+        private Text sandboxPackLabel, sandboxSupplyStatus, sandboxRecoveryLabel;
+        private readonly Button[] sandboxUseSlots = new Button[UnitInventory.GeneralSlots];
+        private Button sandboxCancelUse;
 
         private void OpenSandboxSession()
         {
@@ -39,7 +41,7 @@ namespace TaskForce.Rts
             CloseSaveMenu();
             overlay.SetActive(false);
 
-            var bar = Element<Image>(saveBackdrop.transform.parent, "Sandbox Session", new Vector2(586, 202), new Vector2(0, -12));
+            var bar = Element<Image>(saveBackdrop.transform.parent, "Sandbox Session", new Vector2(586, 314), new Vector2(0, -12));
             bar.rectTransform.anchorMin = bar.rectTransform.anchorMax = bar.rectTransform.pivot = new Vector2(.5f, 1);
             bar.color = new Color(.065f, .10f, .12f, .95f);
             sandboxSessionBar = bar.gameObject;
@@ -83,6 +85,22 @@ namespace TaskForce.Rts
             sandboxSupplyStatus = Label(bar, "", 306, 108, 266, 30, 14);
             sandboxPackLabel = Label(bar, "", 12, 144, 560, 49, 15);
             sandboxPackLabel.gameObject.name = "Sandbox Temporary Inventory";
+            sandboxRecoveryLabel = Label(bar, "", 12, 198, 560, 30, 15);
+            sandboxRecoveryLabel.gameObject.name = "Sandbox Recovery Values";
+            for (int slot = 0; slot < sandboxUseSlots.Length; slot++)
+            {
+                int index = slot;
+                var button = ActionButton(bar, "Use Sandbox Slot " + (slot + 1), 12 + slot * 113, 234, 108,
+                    () => command.UseSandboxRecovery(index));
+                var caption = button.GetComponentInChildren<Text>();
+                caption.resizeTextForBestFit = true;
+                caption.resizeTextMinSize = 10;
+                caption.resizeTextMaxSize = caption.fontSize;
+                sandboxUseSlots[index] = button;
+            }
+            SaveButton(bar, "Set Sandbox Recovery Sample", "SandboxRecoverySample", 12, 273, 218, command.SetSandboxRecoverySample);
+            sandboxCancelUse = SaveButton(bar, "Cancel Sandbox Recovery", "SandboxRecoveryCancelUse", 240, 273, 160,
+                command.CancelSandboxRecovery);
             command.SandboxSuppliesChanged += RefreshSandboxSupplies;
             RefreshSandboxSupplies();
         }
@@ -91,9 +109,11 @@ namespace TaskForce.Rts
         {
             bool pileExists = command.SandboxPiles.Count > 0;
             foreach (var button in sandboxPlaceButtons) button.interactable = !pileExists;
-            sandboxPickup.interactable = sandboxCancelSupply.interactable = pileExists;
+            sandboxCancelSupply.interactable = pileExists;
             sandboxSupplyStatus.text = UiText.Get(command.SandboxSupplyNotice ?? "SandboxSupplyChoose");
             var inventory = command.SandboxMember.Inventory;
+            sandboxPickup.interactable = pileExists && !inventory.IsUsing;
+            sandboxCancelUse.interactable = inventory.IsUsing;
             var slots = new StringBuilder();
             for (int slot = 0; slot < inventory.Capacity; slot++)
             {
@@ -103,6 +123,19 @@ namespace TaskForce.Rts
                     UiText.Get("SandboxSupplyStack", UiText.Get(item.Definition.LabelKey), inventory.Quantity(slot)));
             }
             sandboxPackLabel.text = UiText.Get("SandboxSupplyPack", slots);
+            var (hp, mp, stamina, affected) = command.SandboxRecovery;
+            var limit = command.SandboxRecoveryMaximum;
+            sandboxRecoveryLabel.text = UiText.Get("SandboxRecoveryValues", hp, limit.Health, mp, limit.Energy,
+                stamina, limit.Stamina, UiText.Get(affected ? "SandboxRecoveryFlagSet" : "SandboxRecoveryFlagClear"));
+            for (int slot = 0; slot < sandboxUseSlots.Length; slot++)
+            {
+                var item = inventory.At(slot);
+                var button = sandboxUseSlots[slot];
+                button.interactable = item != null && !inventory.IsUsing;
+                button.GetComponentInChildren<Text>().text = UiText.Get("SandboxRecoverySlot", slot + 1,
+                    slot == inventory.PendingUseSlot ? UiText.Get("SandboxRecoveryUsing") :
+                    item == null ? UiText.Get("InventoryEmpty") : UiText.Get(item.Definition.LabelKey));
+            }
         }
 
         private void OnGUI()

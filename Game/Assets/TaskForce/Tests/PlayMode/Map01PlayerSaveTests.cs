@@ -229,6 +229,57 @@ namespace TaskForce.Rts.Tests
             Assert.That(GameObject.Find("Sandbox Temporary Inventory").GetComponent<Text>().text,
                 Does.Contain(UiText.Get("SandboxSupplyStack", UiText.Get("ItemTreatment"), stackLimit)));
 
+            Click("Use Sandbox Slot 1");
+            Assert.That(command.SandboxSupplyNotice, Is.EqualTo("SandboxRecoveryNoEffect"));
+            Assert.That(preview.Inventory.Count("treatment"), Is.EqualTo(stackLimit + 1));
+
+            Click("Set Sandbox Recovery Sample");
+            Assert.That(command.SandboxRecovery, Is.EqualTo((1d, 0d, 0d, true)));
+            Click("Use Sandbox Slot 1");
+            Assert.That(preview.Inventory.IsUsing, Is.True);
+            Assert.That(preview.Inventory.Count("treatment"), Is.EqualTo(stackLimit + 1));
+            Click("Cancel Sandbox Recovery");
+            Assert.That(preview.Inventory.IsUsing, Is.False);
+            Assert.That(command.SandboxRecovery, Is.EqualTo((1d, 0d, 0d, true)));
+            Assert.That(preview.Inventory.Count("treatment"), Is.EqualTo(stackLimit + 1));
+
+            foreach (string id in new[] { "infection-cure", "energy", "stamina" })
+            {
+                Click("Place Sandbox " + id);
+                Click("Pick Up Sandbox Supply");
+                Assert.That(preview.Inventory.Count(id), Is.EqualTo(1));
+            }
+
+            foreach (int slot in new[] { 0, 2, 3, 4 })
+            {
+                var item = preview.Inventory.At(slot).Definition;
+                int count = preview.Inventory.Count(item.Id);
+                var beforeEffect = command.SandboxRecovery;
+                Click("Use Sandbox Slot " + (slot + 1));
+                Assert.That(preview.Inventory.PendingUseSlot, Is.EqualTo(slot));
+                Assert.That(preview.Inventory.Count(item.Id), Is.EqualTo(count));
+                Assert.That(command.SandboxRecovery, Is.EqualTo(beforeEffect));
+                yield return new WaitForSeconds(item.UseTime + .05f);
+                Assert.That(preview.Inventory.IsUsing, Is.False);
+                Assert.That(preview.Inventory.Count(item.Id), Is.EqualTo(count - 1));
+
+                var cap = command.SandboxRecoveryMaximum;
+                var expected = beforeEffect;
+                switch (slot)
+                {
+                    case 0: expected.Health = Math.Min(cap.Health, 1 + item.TreatmentHealing); break;
+                    case 2: expected.Affected = false; break;
+                    case 3: expected.Energy = Math.Min(cap.Energy, item.Magnitude); break;
+                    case 4: expected.Stamina = Math.Min(cap.Stamina, item.Magnitude); break;
+                }
+                Assert.That(command.SandboxRecovery, Is.EqualTo(expected));
+            }
+
+            Click("Use Sandbox Slot 1");
+            yield return new WaitForSeconds(command.SandboxSupplyOptions[0].UseTime + .05f);
+            Assert.That(command.SandboxRecovery.Health, Is.EqualTo(command.SandboxRecoveryMaximum.Health));
+            Assert.That(command.ActiveEncounter, Is.Null);
+
             Click("Place Sandbox stamina");
             Assert.That(command.SandboxPiles.Single().MarkerItem.Definition.Id, Is.EqualTo("stamina"));
             Click("Exit Sandbox Session");

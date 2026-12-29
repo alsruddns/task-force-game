@@ -13,6 +13,16 @@ namespace TaskForce.Rts
         internal string SandboxSupplyNotice { get; private set; }
         internal IReadOnlyList<ItemDefinition> SandboxSupplyOptions { get; private set; } = Array.Empty<ItemDefinition>();
         internal IReadOnlyList<SupplyCrate> SandboxPiles { get; private set; } = Array.Empty<SupplyCrate>();
+        internal (double Health, double Energy, double Stamina, bool Affected) SandboxRecovery { get; private set; }
+        internal (int Health, int Energy, float Stamina) SandboxRecoveryMaximum
+        {
+            get
+            {
+                var role = MatchCoreRules.ForRole(MatchCoreRules.DefaultRoleId);
+                return (role.Health, role.Energy, SandboxMember?.Navigation.StaminaCapacity ?? 0);
+            }
+        }
+
         private int sandboxEnteredFrame;
         private readonly List<SquadUnit> sandboxHiddenUnits = new();
         private readonly List<SquadUnit> sandboxPriorSelection = new();
@@ -45,11 +55,12 @@ namespace TaskForce.Rts
                 ItemDefinition.ForSupply(settings.supplies?.treatment),
                 ItemDefinition.ForSupply(settings.supplies?.infectionCure),
                 EquipmentContent.Find("energy"), EquipmentContent.Find("stamina")
-            }, definition => definition != null && (definition.Kind is ItemKind.Treatment or ItemKind.InfectionCure ||
-                definition.Effect is ItemEffect.Energy or ItemEffect.Stamina));
+            }, UnitInventory.IsSandboxRecovery);
             selection.Register(preview);
             selection.SelectSingle(preview, false);
             SandboxMember = preview;
+            var maximum = SandboxRecoveryMaximum;
+            SandboxRecovery = (maximum.Health, maximum.Energy, maximum.Stamina, false);
             sandboxEnteredFrame = Time.frameCount;
             return true;
         }
@@ -113,6 +124,55 @@ namespace TaskForce.Rts
             SandboxSuppliesChanged?.Invoke();
         }
 
+        internal void SetSandboxRecoverySample()
+        {
+            if (!AcceptsSandboxInput) return;
+            SandboxMember.Inventory.CancelUse();
+            SandboxRecovery = (1, 0, 0, true);
+            ReportSandboxSupply("SandboxRecoverySampleSet");
+        }
+
+        internal void UseSandboxRecovery(int slot)
+        {
+            if (!AcceptsSandboxInput) return;
+            var pack = SandboxMember.Inventory;
+            if (pack.IsUsing) return;
+            var result = pack.BeginSandboxRecovery(slot, Time.timeAsDouble,
+                definition => SandboxRecovery != ApplySandboxRecoveryValue(definition));
+            if (result == SupplyActionResult.Treating) SandboxMember.Navigation.Stop();
+            ReportSandboxSupply(result == SupplyActionResult.Treating ? "SandboxRecoveryUsing" : "SandboxRecoveryNoEffect");
+        }
+
+        internal void CancelSandboxRecovery()
+        {
+            if (SandboxMember?.Inventory?.CancelUse() == true) ReportSandboxSupply("SandboxRecoveryCancelled");
+        }
+
+        private void Update()
+        {
+            if (SandboxMember?.Inventory is not { IsUsing: true } pack || !AcceptsSandboxInput) return;
+            var result = pack.AdvanceSandboxRecovery(Time.timeAsDouble, definition =>
+            {
+                var next = ApplySandboxRecoveryValue(definition);
+                if (next == SandboxRecovery) return false;
+                SandboxRecovery = next;
+                return true;
+            });
+            if (result != SupplyActionResult.Treating)
+                ReportSandboxSupply(result == SupplyActionResult.ItemApplied ? "SandboxRecoveryApplied" : "SandboxRecoveryNoEffect");
+        }
+
+        private (double, double, double, bool) ApplySandboxRecoveryValue(ItemDefinition definition)
+        {
+            var (hp, mp, stamina, affected) = SandboxRecovery;
+            var limit = SandboxRecoveryMaximum;
+            if (definition.Kind == ItemKind.Treatment) hp = Math.Min(limit.Health, hp + definition.TreatmentHealing);
+            else if (definition.Kind == ItemKind.InfectionCure) affected = false;
+            else if (definition.Effect == ItemEffect.Energy) mp = Math.Min(limit.Energy, mp + definition.Magnitude);
+            else if (definition.Effect == ItemEffect.Stamina) stamina = Math.Min(limit.Stamina, stamina + definition.Magnitude);
+            return (hp, mp, stamina, affected);
+        }
+
         internal void ExitSandboxSession()
         {
             if (SandboxMember == null) return;
@@ -121,6 +181,8 @@ namespace TaskForce.Rts
             SandboxPiles = Array.Empty<SupplyCrate>();
             SandboxSupplyOptions = Array.Empty<ItemDefinition>();
             SandboxSupplyNotice = null;
+            SandboxRecovery = default;
+            preview.Inventory.CancelUse();
             preview.Inventory = null;
             selection.Unregister(preview);
             preview.gameObject.SetActive(false);

@@ -195,7 +195,7 @@ namespace TaskForce.Rts
             Changed?.Invoke();
         }
 
-        private int StackLimit(ItemDefinition definition) => HasEquipmentSlots || isStorage || useSupplyStackLimits ? definition.StackLimit : 1;
+        private int StackLimit(ItemDefinition definition) => HasEquipmentSlots || isStorage || sandboxPack ? definition.StackLimit : 1;
 
         private void StoreMagazine(ItemInstance item)
         {

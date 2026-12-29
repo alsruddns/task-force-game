@@ -13,8 +13,8 @@ namespace TaskForce.Rts
         private readonly bool recoverNewBoxes, bandolier;
         internal int MagazineCapacityBonus => bandolier ? 50 : 0;
         internal const int StorageSlots = 8;
-        private readonly bool isStorage, useSupplyStackLimits;
-        internal static UnitInventory CreateSandboxPack() => new(GeneralSlots, GeneralSlots, null, useSupplyStackLimits: true);
+        private readonly bool isStorage, sandboxPack;
+        internal static UnitInventory CreateSandboxPack() => new(GeneralSlots, GeneralSlots, null, sandboxPack: true);
         internal static UnitInventory CreateStorage() => new(StorageSlots, StorageSlots, null, isStorage: true);
         internal bool StorageEmpty
         {
@@ -30,6 +30,7 @@ namespace TaskForce.Rts
         private double completesAt;
 
         internal bool IsUsing => pendingSlot >= 0;
+        internal int PendingUseSlot => pendingSlot;
         internal bool IsTreating => IsUsing && At(pendingSlot)?.Definition.Kind is ItemKind.Treatment or ItemKind.InfectionCure;
         internal int Capacity => generalCount;
         internal int TotalSlots => slots.Length;
@@ -53,10 +54,10 @@ namespace TaskForce.Rts
             for (int i = 0; i < 8; i++) StoreAt(ReserveSlot, new ItemInstance(ItemDefinition.Magazine));
         }
 
-        private UnitInventory(int generalCount, int total, string role, bool recoverNewBoxes = false, bool bandolier = false, bool isStorage = false, bool useSupplyStackLimits = false)
+        private UnitInventory(int generalCount, int total, string role, bool recoverNewBoxes = false, bool bandolier = false, bool isStorage = false, bool sandboxPack = false)
         {
             this.isStorage = isStorage;
-            this.useSupplyStackLimits = useSupplyStackLimits;
+            this.sandboxPack = sandboxPack;
             this.generalCount = generalCount;
             this.role = role;
             this.recoverNewBoxes = recoverNewBoxes;
@@ -205,8 +206,13 @@ namespace TaskForce.Rts
         private SupplyActionResult QueueUse(Combatant actor, int slot, double seconds)
         {
             actor.SetOrder(Order.Stop);
+            return BeginUse(slot, seconds, UnityEngine.Time.timeAsDouble);
+        }
+
+        private SupplyActionResult BeginUse(int slot, double seconds, double now)
+        {
             pendingSlot = slot;
-            completesAt = UnityEngine.Time.timeAsDouble + seconds;
+            completesAt = now + seconds;
             Changed?.Invoke();
             return SupplyActionResult.Treating;
         }
@@ -219,9 +225,7 @@ namespace TaskForce.Rts
                 CancelUse();
                 return;
             }
-            if (now < completesAt) return;
-            int slot = pendingSlot;
-            pendingSlot = -1;
+            if (!TryFinishUse(now, out int slot)) return;
             if (detaching.HasValue || At(slot)?.Definition.Kind == ItemKind.Part)
             {
                 CompletePartChange(slot);
@@ -242,6 +246,36 @@ namespace TaskForce.Rts
             }
             if (Complete(actor, slot) is not (SupplyActionResult.Healed or SupplyActionResult.InfectionCured))
                 Changed?.Invoke();
+        }
+
+        private bool TryFinishUse(double now, out int slot)
+        {
+            slot = pendingSlot;
+            if (slot < 0 || now < completesAt) return false;
+            pendingSlot = -1;
+            return true;
+        }
+
+        internal static bool IsSandboxRecovery(ItemDefinition definition) => definition != null &&
+            (definition.Kind is ItemKind.Treatment or ItemKind.InfectionCure ||
+                definition.Effect is ItemEffect.Energy or ItemEffect.Stamina);
+
+        internal SupplyActionResult BeginSandboxRecovery(int slot, double now, Func<ItemDefinition, bool> hasEffect)
+        {
+            if (!sandboxPack || IsUsing) return SupplyActionResult.ActionBlocked;
+            var item = At(slot);
+            if (!IsSandboxRecovery(item?.Definition) || !hasEffect(item.Definition)) return SupplyActionResult.ItemUnavailable;
+            return BeginUse(slot, item.Definition.UseTime, now);
+        }
+
+        internal SupplyActionResult AdvanceSandboxRecovery(double now, Func<ItemDefinition, bool> apply)
+        {
+            if (!sandboxPack || !TryFinishUse(now, out int slot)) return SupplyActionResult.Treating;
+            var item = At(slot);
+            bool applied = IsSandboxRecovery(item?.Definition) && apply(item.Definition);
+            if (applied) RemoveFrom(slot, item);
+            Changed?.Invoke();
+            return applied ? SupplyActionResult.ItemApplied : SupplyActionResult.ItemUnavailable;
         }
 
         internal bool CancelUse()
