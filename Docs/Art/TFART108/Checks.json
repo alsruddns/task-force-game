@@ -1,0 +1,210 @@
+{
+  "version": "5.3.1",
+  "panels": {
+    "T-Shirt_Front": {
+      "vertices": 1158,
+      "faces": 1086,
+      "arity": {
+        "4": 1086
+      },
+      "degenerate_faces": 0,
+      "duplicate_faces": 0,
+      "nonfinite_vertices": 0,
+      "nonmanifold_gt2_edges": 0,
+      "isolated_vertices": 0,
+      "boundary_edges": 142,
+      "loose_edges": 0,
+      "boundary_triangles": 0,
+      "min_face_area": 0.00017891335301101208,
+      "boundary_components": [
+        142
+      ],
+      "boundary_branch_vertices": 0
+    },
+    "T-Shirt_Back": {
+      "vertices": 1165,
+      "faces": 1096,
+      "arity": {
+        "4": 1094,
+        "3": 2
+      },
+      "degenerate_faces": 0,
+      "duplicate_faces": 0,
+      "nonfinite_vertices": 0,
+      "nonmanifold_gt2_edges": 0,
+      "isolated_vertices": 0,
+      "boundary_edges": 138,
+      "loose_edges": 0,
+      "boundary_triangles": 2,
+      "min_face_area": 0.00010210362961515784,
+      "boundary_components": [
+        138
+      ],
+      "boundary_branch_vertices": 0
+    },
+    "T-Shirt_Sleeve_L": {
+      "vertices": 380,
+      "faces": 339,
+      "arity": {
+        "4": 339
+      },
+      "degenerate_faces": 0,
+      "duplicate_faces": 0,
+      "nonfinite_vertices": 0,
+      "nonmanifold_gt2_edges": 0,
+      "isolated_vertices": 0,
+      "boundary_edges": 80,
+      "loose_edges": 0,
+      "boundary_triangles": 0,
+      "min_face_area": 0.000163688586326316,
+      "boundary_components": [
+        80
+      ],
+      "boundary_branch_vertices": 0
+    },
+    "T-Shirt_Sleeve_R": {
+      "vertices": 380,
+      "faces": 339,
+      "arity": {
+        "4": 339
+      },
+      "degenerate_faces": 0,
+      "duplicate_faces": 0,
+      "nonfinite_vertices": 0,
+      "nonmanifold_gt2_edges": 0,
+      "isolated_vertices": 0,
+      "boundary_edges": 80,
+      "loose_edges": 0,
+      "boundary_triangles": 0,
+      "min_face_area": 0.000163688586326316,
+      "boundary_components": [
+        80
+      ],
+      "boundary_branch_vertices": 0
+    }
+  },
+  "combined": {
+    "vertices": 3083,
+    "faces": 2860,
+    "arity": {
+      "4": 2858,
+      "3": 2
+    },
+    "degenerate_faces": 0,
+    "duplicate_faces": 0,
+    "nonfinite_vertices": 0,
+    "nonmanifold_gt2_edges": 0,
+    "isolated_vertices": 0,
+    "boundary_edges": 440,
+    "loose_edges": 160,
+    "boundary_triangles": 2,
+    "min_face_area": 5.912034794164356e-06,
+    "boundary_components": [
+      142,
+      138,
+      80,
+      80
+    ],
+    "boundary_branch_vertices": 0
+  },
+  "seam_count": 10,
+  "bad_sewing_edges": [
+    [
+      2336,
+      2700
+    ],
+    [
+      2334,
+      2699
+    ],
+    [
+      2332,
+      2698
+    ],
+    [
+      2330,
+      2697
+    ],
+    [
+      2328,
+      2696
+    ],
+    [
+      2326,
+      2695
+    ],
+    [
+      2323,
+      2686
+    ],
+    [
+      2324,
+      2685
+    ],
+    [
+      2348,
+      2684
+    ],
+    [
+      2346,
+      2683
+    ],
+    [
+      2344,
+      2682
+    ],
+    [
+      2342,
+      2681
+    ],
+    [
+      2716,
+      3080
+    ],
+    [
+      2714,
+      3079
+    ],
+    [
+      2712,
+      3078
+    ],
+    [
+      2710,
+      3077
+    ],
+    [
+      2708,
+      3076
+    ],
+    [
+      2706,
+      3075
+    ],
+    [
+      2703,
+      3066
+    ],
+    [
+      2704,
+      3065
+    ],
+    [
+      2728,
+      3064
+    ],
+    [
+      2726,
+      3063
+    ],
+    [
+      2724,
+      3062
+    ],
+    [
+      2722,
+      3061
+    ]
+  ],
+  "gate_failure": "Invalid cross-panel seam edge"
+}
