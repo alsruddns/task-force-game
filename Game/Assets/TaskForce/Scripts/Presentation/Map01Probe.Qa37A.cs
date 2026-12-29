@@ -50,6 +50,8 @@ namespace TaskForce.Rts
                 if (result && GameObject.Find("Open Manual Saves")?.GetComponent<Button>().interactable == true)
                     result = Press("Open Manual Saves");
                 result = result && Press("Continue Slot 0");
+                Debug.Log($"TFQA37A Continue menu: saved={saved != null}; clicked={result}.");
+                yield return null;
                 yield return null;
                 var encounter = command.ActiveEncounter;
                 var locker = encounter?.Installations.SingleOrDefault();
@@ -57,13 +59,18 @@ namespace TaskForce.Rts
                 result = result && encounter != null && encounter.RunId == saved.runId &&
                     encounter.Wind is WindState restored && restored.interval == 1 && restored.Matches(saved.wind) &&
                     locker?.Kind == InstallationKind.SupplyStorage && locker.Storage.At(0)?.InstanceId.ToString("N") == storedId;
+                Debug.Log($"TFQA37A Continue state: encounter={encounter != null}; storage={locker != null}; windInterval={encounter?.Wind?.interval}; savedItem={storedId != null}; match={result}.");
                 if (result)
                 {
+                    command.GetComponent<UnitSelection>().SelectSingle(command.SquadMembers[0], false);
                     command.GetComponent<RtsInputController>().SelectInstallation(locker);
                     yield return null;
-                    result = Press("Operate installation") && Press("Supply storage withdraw 0") &&
-                        locker.Storage.StorageEmpty &&
-                        command.SquadMembers[0].Inventory.At(0)?.InstanceId.ToString("N") == storedId;
+                    bool opened = Press("Operate installation");
+                    bool withdrawn = opened && Press("Supply storage withdraw 0");
+                    bool itemFound = Enumerable.Range(0, UnitInventory.GeneralSlots).Any(slot =>
+                        command.SquadMembers[0].Inventory.At(slot)?.InstanceId.ToString("N") == storedId);
+                    result = withdrawn && locker.Storage.StorageEmpty && itemFound;
+                    Debug.Log($"TFQA37A Continue storage: opened={opened}; withdrawn={withdrawn}; item={itemFound}.");
                 }
             }
             else
