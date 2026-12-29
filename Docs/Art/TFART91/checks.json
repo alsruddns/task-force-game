@@ -1,0 +1,29 @@
+{
+  "card_count": 12,
+  "triangles": 24,
+  "vertices": 48,
+  "material_slots": 1,
+  "renderer_meshes": 1,
+  "dimensions_art_units": [
+    10.045634269714355,
+    4.533541202545166,
+    0.10599999874830246
+  ],
+  "new_atlas_size": [
+    512,
+    512
+  ],
+  "new_atlas_rgba_uncompressed_bytes": 1048576,
+  "new_external_dependencies": 0,
+  "packed_images": {
+    "Road_Albedo.png": "27b148f6c1eae027c40e06aa44426b3cc3192f69553f5e6b6fb8e5b9eae453c4",
+    "Road_Normal.png": "3abbdd9a57ce3235d2d8be541be3b741bac74d53548fc0819b66788080d03345",
+    "Paving_Albedo.png": "0132f2c365faeb12be936b15c381295816ba8ab920df0bb6a4f23baa27290a72",
+    "Paving_Normal.png": "51bb69b9af45ec9623c04def973c5abe0a772232e7adb0c82ab800bb03a7ad5b",
+    "ART91_WeatheringAtlas.png": "e18932dab2e2b3f3002f1fd51182a529371f05786105938a55878f83720f9f73"
+  },
+  "original_art59_textures_commit": "5786cc38dad0d3194c78e45b59644da5b0348c33",
+  "fallback_extra_triangles": 0,
+  "actual_unity": false,
+  "render_count": 4
+}

@@ -1,0 +1,22 @@
+{
+  "RTS": {
+    "dimensions": [
+      720,
+      440
+    ],
+    "mean_max_channel_abs_difference": 1.5276104797979797,
+    "pixels_diff_ge_12": 13681,
+    "pixel_fraction_diff_ge_12": 0.04318497474747475,
+    "note": "Illustrative matched-image change includes renderer sampling differences; not visibility or performance."
+  },
+  "Near": {
+    "dimensions": [
+      720,
+      440
+    ],
+    "mean_max_channel_abs_difference": 2.3379387626262624,
+    "pixels_diff_ge_12": 18470,
+    "pixel_fraction_diff_ge_12": 0.058301767676767674,
+    "note": "Illustrative matched-image change includes renderer sampling differences; not visibility or performance."
+  }
+}
