@@ -1464,6 +1464,110 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator RawWindMeasurementHeightIsRejectedByContinueWithoutChangingTheSlot()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            yield return null;
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var avatar = command.SquadMembers.Single();
+            var raw = new Vector3(-1050, 0, -1190);
+            // Reproduce the original diagnostic injection. Regular movement uses sampled coordinates.
+            Assert.That(avatar.Navigation.Agent.Warp(raw), Is.True);
+            Assert.That(avatar.transform.position, Is.EqualTo(raw));
+            Assert.That(avatar.Navigation.TrySpawnPosition(raw, .2f, out _), Is.False);
+            Assert.That(Map01Probe.TryCalibrationGround(avatar.Navigation, raw, out var calibrated), Is.True);
+            Assert.That(MapRoute.Flat(calibrated), Is.EqualTo(MapRoute.Flat(raw)));
+            Assert.That(calibrated.y - raw.y, Is.EqualTo(.25f).Within(.001));
+            Assert.That(encounter.PlacementFloors.FloorAt(calibrated),
+                Is.EqualTo(encounter.PlacementFloors.FloorAt(raw)));
+            command.GetComponent<UnitSelection>().SelectSingle(avatar, false);
+            var wind = encounter.Wind.Value;
+            yield return SaveGeneratorAndReturn(profile, "Raw wind measurement");
+
+            string file = Directory.GetFiles(Path.Combine(folder, "Manual"), "*.checkpoint").Single();
+            byte[] beforeContinue = File.ReadAllBytes(file);
+            var (_, saved) = ContinueGeneratorSave(profile, "Raw wind measurement");
+            yield return null;
+            yield return null;
+            Assert.That(saved.squad.members.Single().position, Is.EqualTo(raw));
+            Assert.That(saved.wind.Matches(wind), Is.True);
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(command.ActiveEncounter, Is.Null);
+            Assert.That(File.ReadAllBytes(file), Is.EqualTo(beforeContinue));
+        }
+
+        [UnityTest]
+        public IEnumerator CalibratedWindMeasurementPositionRetainsTheMoveOnContinue() => ValidPositionContinue(true);
+
+        [UnityTest]
+        public IEnumerator NormalDeploymentPositionRetainsTheMoveOnContinue() => ValidPositionContinue(false);
+
+        private IEnumerator ValidPositionContinue(bool calibration)
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            yield return null;
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var avatar = command.SquadMembers.Single();
+            string id = avatar.UnitId;
+            if (calibration)
+            {
+                var marker = new Vector3(-1050, 0, -1190);
+                Assert.That(Map01Probe.TryCalibrationGround(avatar.Navigation, marker, out var ground), Is.True);
+                Assert.That(MapRoute.Flat(ground), Is.EqualTo(MapRoute.Flat(marker)));
+                Assert.That(avatar.Navigation.Agent.Warp(ground), Is.True);
+            }
+            var position = avatar.transform.position;
+            int floor = encounter.PlacementFloors.FloorAt(position);
+            var wind = encounter.Wind.Value;
+            command.GetComponent<UnitSelection>().SelectSingle(avatar, false);
+            Assert.That(command.MoveSelected(position + Vector3.back * 10).Status, Is.EqualTo(MoveCommandStatus.Success));
+            var destination = avatar.Navigation.Destination;
+
+            string name = calibration ? "Calibrated wind measurement" : "Ordinary deployment movement";
+            yield return SaveGeneratorAndReturn(profile, name);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, name);
+            var row = saved.squad.members.Single();
+            Assert.That(row.position, Is.EqualTo(position));
+            Assert.That(row.floor, Is.EqualTo(floor));
+            Assert.That(row.hasDestination, Is.True);
+            Assert.That(row.destination, Is.EqualTo(destination));
+
+            Assert.That(command.ActiveEncounter, Is.Not.Null);
+            Assert.That(command.ActiveEncounter.Wind.Value.Matches(wind), Is.True);
+            var restored = command.SquadMembers.Single();
+            Assert.That(restored.UnitId, Is.EqualTo(id));
+            Assert.That(restored.transform.position, Is.EqualTo(position));
+            Assert.That(command.ActiveEncounter.PlacementFloors.FloorAt(restored.transform.position), Is.EqualTo(floor));
+            Assert.That(restored.Navigation.HasDestination, Is.True);
+            Assert.That(restored.Navigation.Destination, Is.EqualTo(destination));
+            Assert.That(command.SkippedCheckpointOrders, Is.Empty);
+        }
+
+        private static void SkipRoamingFixture(Encounter encounter)
+        {
+            var roaming = encounter.Roaming;
+            for (int batch = 0; batch < 300 && roaming.Created + roaming.Skipped < roaming.Planned; batch++)
+                roaming.Advance(.00001, _ => RoamingBlock.Terrain);
+        }
+
+        [UnityTest]
         public IEnumerator MapWindAffectsCardinalMoveAndContinuesWithoutResampling()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
