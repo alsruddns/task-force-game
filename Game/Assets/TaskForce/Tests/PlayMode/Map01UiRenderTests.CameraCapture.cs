@@ -446,6 +446,102 @@ namespace TaskForce.Rts.Tests
             Click("Close Map Notes");
         }
 
+        [UnityTest]
+        public IEnumerator MinimapFiltersKeepUrgentHudAndMapNotesIndependent()
+        {
+            float timeScale = Time.timeScale;
+            string language = UiText.PreferredLanguage;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = StartCaptureMatch(8);
+                command.Display = new GameDisplayOptions();
+                command.Display.ChangeScale(20);
+                command.Display.SetSelectionEmphasis(SelectionEmphasis.All);
+                var input = command.GetComponent<RtsInputController>();
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                var selection = command.GetComponent<UnitSelection>();
+                foreach (var member in command.SquadMembers) selection.SelectSingle(member, true);
+                var bounds = command.MinimapLayout.Bounds;
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.MapNotes.TrySave(new MatchMapNote { name = "Fixture", point = bounds.center }, bounds, out var noteId), Is.True);
+                yield return null;
+                yield return null;
+                var map = GameObject.Find("Map01 Minimap").GetComponent<RectTransform>();
+                var mapPoint = RectTransformUtility.WorldToScreenPoint(null, map.TransformPoint(map.rect.center));
+                var pose = input.CameraController.CaptureMatchPose();
+
+                Click("Pause Match");
+                encounter.Evacuation.Advance(2700 - encounter.Evacuation.Elapsed);
+                var weather = encounter.Weather.Snapshot;
+                weather.options.fixedKind = WeatherKind.Earthquake;
+                weather.options.fixedLevel = 4;
+                weather.elapsed = 590;
+                Assert.That(encounter.RestoreWeather(weather), Is.True);
+                weather = encounter.Weather.Snapshot;
+                weather.nextPlan.regionId = "port";
+                Assert.That(encounter.RestoreWeather(weather), Is.True);
+                yield return null;
+                Assert.That(GameObject.Find("Rescue ship marker"), Is.Not.Null);
+                Assert.That(GameObject.Find("Regional Weather Extent"), Is.Not.Null);
+
+                Click("Open Display Options");
+                var controls = new[] { "Display Minimap", "Display MapSquad", "Display MapNotes", "Display MapObjectives", "Display MapWeather" };
+                foreach (var viewport in new[] { new Vector2(1280, 720), new Vector2(1920, 1080), new Vector2(2560, 1440) })
+                    Assert.That(Map01Probe.DisplayMenuFits(viewport), Is.True, viewport.ToString());
+                foreach (var code in new[] { UiText.EnglishCode, UiText.KoreanCode })
+                {
+                    UiText.SetLanguage(code, persist: false);
+                    Canvas.ForceUpdateCanvases();
+                    foreach (string control in controls)
+                    {
+                        var caption = GameObject.Find(control).GetComponentInChildren<Text>();
+                        Assert.That(caption.preferredWidth, Is.LessThanOrEqualTo(caption.rectTransform.rect.width + .5f), control);
+                    }
+                }
+
+                Assert.That(hud.HandleMinimapClick(mapPoint, null, PointerEventData.InputButton.Left, focused: true), Is.False);
+                Assert.That(hud.HandleMinimapClick(mapPoint, null, PointerEventData.InputButton.Right, focused: true), Is.False);
+                input.IssueWorldMove(mapPoint);
+                Assert.That(selection.Selected.All(member => !member.Navigation.HasDestination), Is.True);
+                Assert.That(input.CameraController.CaptureMatchPose(), Is.EqualTo(pose));
+
+                string notice = GameObject.Find("Regional Weather Alert").GetComponent<Text>().text;
+                Assert.That(notice, Is.Not.Empty);
+                foreach (string control in controls.Skip(1)) Click(control);
+                yield return null;
+                Assert.That(GameObject.Find("Minimap friendly 1"), Is.Null);
+                Assert.That(GameObject.Find("Minimap note 1"), Is.Null);
+                Assert.That(GameObject.Find("Rescue ship marker"), Is.Null);
+                Assert.That(GameObject.Find("Regional Weather Extent"), Is.Null);
+                Assert.That(GameObject.Find("Open Map Notes"), Is.Not.Null);
+                Assert.That(encounter.MapNotes.Entries.Single().id, Is.EqualTo(noteId));
+                Assert.That(GameObject.Find("Map01 Evacuation"), Is.Not.Null);
+                Assert.That(GameObject.Find("Regional Weather Alert").GetComponent<Text>().text, Is.EqualTo(notice));
+                Click("Display Minimap");
+                yield return null;
+                Assert.That(GameObject.Find("Map01 Minimap"), Is.Null);
+                Assert.That(GameObject.Find("Map01 Evacuation"), Is.Not.Null);
+                Assert.That(GameObject.Find("Regional Weather Alert").GetComponent<Text>().text, Is.EqualTo(notice));
+
+                foreach (string control in controls) Click(control);
+                yield return null;
+                Assert.That(GameObject.Find("Minimap friendly 1"), Is.Not.Null);
+                Assert.That(GameObject.Find("Minimap note 1"), Is.Not.Null);
+                Assert.That(GameObject.Find("Rescue ship marker"), Is.Not.Null);
+                Assert.That(GameObject.Find("Regional Weather Extent"), Is.Not.Null);
+                Assert.That(command.Display.Emphasis, Is.EqualTo(SelectionEmphasis.All));
+                Click("Back from Display Options");
+                Click("Resume Match");
+            }
+            finally
+            {
+                UiText.SetLanguage(language, persist: false);
+                Time.timeScale = timeScale;
+            }
+        }
+
         private static UnitCommand StartCaptureMatch(int count)
         {
             var command = Object.FindFirstObjectByType<UnitCommand>();

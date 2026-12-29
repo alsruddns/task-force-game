@@ -70,6 +70,31 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void MapNotesDefaultOnForVersionNineAndPersistWithoutResettingOtherLayers()
+        {
+            string key = "taskforce.map-notes-filter-test." + Guid.NewGuid().ToString("N");
+            try
+            {
+                const HudDisplay oldLayers = HudDisplay.Minimap | HudDisplay.MapObjectives | HudDisplay.MapSquad;
+                PlayerPrefs.SetString(key, $"{{\"version\":9,\"scale\":120,\"visible\":{(int)oldLayers},\"selectionEmphasis\":4}}");
+                var display = GameDisplayOptions.Open(key, persist: true, migrateRoster: false);
+                Assert.That(display.Shows(HudDisplay.MapNotes), Is.True);
+                display.Toggle(HudDisplay.MapNotes);
+                var restored = GameDisplayOptions.Open(key, persist: true, migrateRoster: false);
+                Assert.That(restored.Shows(HudDisplay.MapNotes), Is.False);
+                Assert.That(restored.Shows(HudDisplay.Minimap), Is.True);
+                Assert.That(restored.Shows(HudDisplay.MapSquad), Is.True);
+                Assert.That(restored.Shows(HudDisplay.MapObjectives), Is.True);
+                Assert.That(restored.Shows(HudDisplay.MapWeather), Is.False);
+                Assert.That(restored.Emphasis, Is.EqualTo(SelectionEmphasis.Minimap));
+                Assert.That(restored.Scale, Is.EqualTo(120));
+                restored.Toggle(HudDisplay.MapNotes);
+                Assert.That(GameDisplayOptions.Open(key, persist: true, migrateRoster: false).Shows(HudDisplay.MapNotes), Is.True);
+            }
+            finally { PlayerPrefs.DeleteKey(key); PlayerPrefs.Save(); }
+        }
+
+        [Test]
         public void AutomaticPickupKeepsOldPreferencesOffAndPersistsOnlyKnownChoices()
         {
             string key = "taskforce.auto-pickup-test." + Guid.NewGuid().ToString("N");

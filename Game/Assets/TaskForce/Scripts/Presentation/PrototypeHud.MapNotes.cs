@@ -22,6 +22,7 @@ namespace TaskForce.Rts
         private MatchMapNote mapNoteDraft;
         private bool mapNotePicking, mapNoteHasPoint, mapNoteKorean;
         private int renderedMapNotesRevision = -1;
+        private bool renderedMapNotesVisible;
         private string mapNoteFeedback;
 
         internal bool MapNotesOpen => mapNotesPanel != null && mapNotesPanel.gameObject.activeSelf;
@@ -213,13 +214,15 @@ namespace TaskForce.Rts
                 if (MapNotesOpen) RefreshMapNoteControls();
             }
             var notes = command.ActiveEncounter.MapNotes;
-            if (renderedMapNotesRevision == notes.Revision) return;
+            bool visible = command.Display.Shows(HudDisplay.MapNotes);
+            if (renderedMapNotesRevision == notes.Revision && renderedMapNotesVisible == visible) return;
             renderedMapNotesRevision = notes.Revision;
+            renderedMapNotesVisible = visible;
             for (int i = 0; i < mapNoteMarks.Length; i++)
             {
                 var mark = mapNoteMarks[i];
-                mark.gameObject.SetActive(i < notes.Entries.Count);
-                if (i >= notes.Entries.Count) continue;
+                mark.gameObject.SetActive(visible && i < notes.Entries.Count);
+                if (!mark.gameObject.activeSelf) continue;
                 var note = notes.Entries[i];
                 mark.text = MapNoteSymbols[(int)note.icon];
                 mark.color = MapNoteColors[(int)note.color];

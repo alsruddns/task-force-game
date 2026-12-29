@@ -11,11 +11,16 @@ namespace TaskForce.Rts
             (HudDisplay.Health, "DisplayHealth"), (HudDisplay.Levels, "DisplayLevels"),
             (HudDisplay.Identity, "DisplayIdentity"), (HudDisplay.Injuries, "DisplayInjuries"),
             (HudDisplay.Placement, "DisplayPlacement"), (HudDisplay.CameraHelp, "DisplayCameraHelp"),
-            (HudDisplay.Radio, "DisplayRadio"), (HudDisplay.MapObjectives, "DisplayMapObjectives"),
-            (HudDisplay.MapWeather, "DisplayMapWeather"), (HudDisplay.MapSquad, "DisplayMapSquad"),
-            (HudDisplay.Contrast, "DisplayContrast"), (HudDisplay.WaveRadio, "DisplayWaveRadio"),
+            (HudDisplay.Radio, "DisplayRadio"), (HudDisplay.WaveRadio, "DisplayWaveRadio"),
             (HudDisplay.Dialogue, "DisplayDialogue"), (HudDisplay.ImportantDialogue, "DisplayImportantDialogue"),
-            (HudDisplay.Minimap, "DisplayMinimap"), (HudDisplay.Memorial, "MemorialOpen")
+            (HudDisplay.Contrast, "DisplayContrast"), (HudDisplay.Memorial, "MemorialOpen")
+        };
+
+        private static readonly (HudDisplay Layer, string Key)[] MinimapRows =
+        {
+            (HudDisplay.Minimap, "DisplayMinimap"), (HudDisplay.MapSquad, "DisplayMapSquad"),
+            (HudDisplay.MapNotes, "DisplayMapNotes"), (HudDisplay.MapObjectives, "DisplayMapObjectives"),
+            (HudDisplay.MapWeather, "DisplayMapWeather")
         };
 
         private DisplayCanvasScale formationScaling, menuScaling;
@@ -43,22 +48,9 @@ namespace TaskForce.Rts
             StartSavePage("DisplayOptions");
             var display = command.Display;
             for (int index = 0; index < DisplayRows.Length; index++)
-            {
-                var row = DisplayRows[index];
-                bool lastRow = index >= DisplayRows.Length - 2;
-                float x = 24 + index % 2 * (lastRow ? 211 : 321);
-                float y = 65 + index / 2 * 29;
-                var button = SaveButton(saveCard, "Display " + row.Layer, row.Key, x, y, lastRow ? 200 : 309, () =>
-                {
-                    display.Toggle(row.Layer);
-                    DrawDisplayOptions();
-                });
-                ((RectTransform)button.transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 27);
-                var caption = button.GetComponentInChildren<Text>();
-                caption.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 27);
-                caption.text = UiText.Get("DisplayToggle",
-                    UiText.Get(row.Key), UiText.Get(display.Shows(row.Layer) ? "DisplayOn" : "DisplayOff"));
-            }
+                AddDisplayToggle(DisplayRows[index], 24 + index % 2 * 321, 65 + index / 2 * 29, 309);
+            for (int index = 0; index < MinimapRows.Length; index++)
+                AddDisplayToggle(MinimapRows[index], 24 + index % 3 * 211, 268 + index / 3 * 29, 208);
 
             var emphasis = SaveButton(saveCard, "Open Selection Emphasis", "DisplayEmphasisTitle", 446, 297, 208, () =>
             {
@@ -113,6 +105,21 @@ namespace TaskForce.Rts
                 helpOptionsOpen = true;
                 DrawContextHelpOptions();
             });
+        }
+
+        private void AddDisplayToggle((HudDisplay Layer, string Key) row, float x, float y, float width)
+        {
+            var display = command.Display;
+            var button = SaveButton(saveCard, "Display " + row.Layer, row.Key, x, y, width, () =>
+            {
+                display.Toggle(row.Layer);
+                DrawDisplayOptions();
+            });
+            ((RectTransform)button.transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 27);
+            var caption = button.GetComponentInChildren<Text>();
+            caption.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 27);
+            caption.text = UiText.Get("DisplayToggle",
+                UiText.Get(row.Key), UiText.Get(display.Shows(row.Layer) ? "DisplayOn" : "DisplayOff"));
         }
 
         private void DrawSelectionEmphasis()
