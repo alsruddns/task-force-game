@@ -1,0 +1,16 @@
+REGISTERED 5.3.1
+Info: Imported 2 objects; avatar is CD_Man_Body (186 cm tall)
+IMPORT {'FINISHED'}
+MEASURE 1.8579903841018677
+Info: CD_Garment_T-Shirt: 3083 verts, 2860 faces, 160 sewing springs
+Info: T-Shirt (man): 4 pieces, 10 seams
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 02:50:58)
+
+Blender quit
+Traceback (most recent call last):
+  File "<ISOLATED_TEMP>\smoke.py", line 23, in <module>
+    assert before['faces']>0 and quad==before['faces']
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+
+Error: script failed, file: '<ISOLATED_TEMP>\smoke.py', exiting.
