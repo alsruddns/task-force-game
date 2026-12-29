@@ -6,6 +6,8 @@ using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.AI;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -4649,6 +4651,142 @@ namespace TaskForce.Rts.Tests
                 Click("Resume Match");
             }
         }
+
+        [UnityTest]
+        public IEnumerator SoloGroupManagerPersistsAssignedAndClearedSlots() => VerifyGroupManager(1);
+
+        [UnityTest]
+        public IEnumerator EightMemberGroupManagerKeepsOverlappingGroupsAndStableMemberIds() => VerifyGroupManager(8);
+
+        private IEnumerator VerifyGroupManager(int count)
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            command.Display = new GameDisplayOptions();
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.PrepareRosterProbe(command, profile, count), Is.True);
+            for (int i = 1; i <= Math.Min(count, 2); i++)
+                GameObject.Find("Member name " + i).GetComponent<InputField>().onEndEdit.Invoke("Same name");
+            Click("Start combat");
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+            yield return null;
+
+            var selection = command.GetComponent<UnitSelection>();
+            var first = command.SquadMembers[0];
+            string firstId = first.UnitId;
+            selection.SelectSingle(first, false);
+            selection.SetGroup(9);
+            selection.SelectSquad();
+            Click("Manage control groups");
+            Click("Assign control group");
+            Assert.That(GroupHeader(), Is.EqualTo(UiText.Get("GroupComposition", 1, count, count)));
+            Assert.That(GroupMember(1), Does.Contain("1. Same name"));
+            if (count == 8)
+            {
+                var second = command.SquadMembers[1];
+                Assert.That(first.DeploymentMember.RoleId, Is.EqualTo(second.DeploymentMember.RoleId));
+                Assert.That(GroupMember(2), Does.Contain("2. Same name"));
+                Assert.That(GameObject.Find("Control group member 8"), Is.Not.Null);
+                second.enabled = false;
+                yield return null;
+                Assert.That(GroupMember(2), Does.Contain(UiText.Get("GroupInactive")));
+                Assert.That(GroupHeader(), Is.EqualTo(UiText.Get("GroupComposition", 1, 7, 8)));
+                second.enabled = true;
+                yield return null;
+                Assert.That(GroupHeader(), Is.EqualTo(UiText.Get("GroupComposition", 1, 8, 8)));
+            }
+            foreach (var viewport in new[] { new Vector2(1280, 720), new Vector2(1920, 1080), new Vector2(2560, 1440) })
+                AssertGroupPanelFits(viewport);
+
+            var panel = GameObject.Find("Control Group Manager").GetComponent<RectTransform>();
+            var button = GameObject.Find("Assign control group").GetComponent<RectTransform>();
+            Canvas.ForceUpdateCanvases();
+            var pointer = RectTransformUtility.WorldToScreenPoint(null, button.TransformPoint(button.rect.center));
+            var input = command.GetComponent<RtsInputController>();
+            Assert.That(input.AllowsSupplyPreview(pointer), Is.False, "Group controls must be covered by the UI raycaster.");
+            Assert.That(panel.gameObject.activeInHierarchy, Is.True);
+            var background = InputSystem.settings.backgroundBehavior;
+            var editor = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer });
+                yield return null;
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer }.WithButton(MouseButton.Right));
+                yield return null;
+                Assert.That(mouse.rightButton.wasPressedThisFrame, Is.True);
+                Assert.That(command.SquadMembers.All(unit => !unit.Navigation.HasDestination && unit.SkillOrders.Pending == 0), Is.True);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);
+                InputSystem.settings.backgroundBehavior = background;
+                InputSystem.settings.editorInputBehaviorInPlayMode = editor;
+            }
+
+            Click("Inspect group 0");
+            Assert.That(GroupHeader(), Is.EqualTo(UiText.Get("GroupComposition", 0, 1, 1)));
+            Click("Select group 0");
+            Assert.That(selection.Selected.Single().UnitId, Is.EqualTo(firstId));
+            Assert.That(GroupMember(1), Does.Contain(UiText.Get("GroupActiveMember")));
+            Click("Clear control group");
+            Assert.That(selection.GroupCount(9), Is.Zero);
+            Assert.That(selection.Selected.Single().UnitId, Is.EqualTo(firstId));
+            Click("Inspect group 1");
+            Click("Assign control group");
+            Assert.That(selection.GroupCount(0), Is.EqualTo(1));
+            Assert.That(GroupHeader(), Is.EqualTo(UiText.Get("GroupComposition", 1, 1, 1)));
+            Click("Close control groups");
+
+            const string slot = "Control group management";
+            yield return SaveGeneratorAndReturn(profile, slot);
+            var (restored, saved) = ContinueGeneratorSave(profile, slot);
+            command = restored;
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+            yield return null;
+            Assert.That(saved.squad.groups.Select(group => group.slot), Is.EqualTo(new[] { 0 }));
+            Assert.That(saved.squad.groups[0].members, Is.EqualTo(new[] { firstId }));
+            selection = command.GetComponent<UnitSelection>();
+            selection.Clear();
+            Click("Select group 1");
+            Assert.That(selection.Selected.Single().UnitId, Is.EqualTo(firstId));
+            Click("Manage control groups");
+            Assert.That(GroupHeader(), Is.EqualTo(UiText.Get("GroupComposition", 1, 1, 1)));
+            Click("Inspect group 0");
+            Assert.That(GroupHeader(), Is.EqualTo(UiText.Get("GroupComposition", 0, 0, 0)));
+        }
+
+        private static void AssertGroupPanelFits(Vector2 viewport)
+        {
+            var panel = GameObject.Find("Control Group Manager").GetComponent<RectTransform>();
+            var squad = GameObject.Find("Squad HUD").GetComponent<RectTransform>();
+            Canvas.ForceUpdateCanvases();
+            var groupBounds = RectTransformUtility.CalculateRelativeRectTransformBounds(squad, panel);
+            var scaler = panel.GetComponentInParent<CanvasScaler>();
+            var reference = scaler.referenceResolution;
+            float scale = Mathf.Pow(viewport.x / reference.x, 1 - scaler.matchWidthOrHeight) *
+                Mathf.Pow(viewport.y / reference.y, scaler.matchWidthOrHeight);
+            Assert.That(groupBounds.size.x * scale, Is.LessThanOrEqualTo(viewport.x));
+            Assert.That((squad.anchoredPosition.y + groupBounds.max.y) * scale, Is.LessThanOrEqualTo(viewport.y));
+            foreach (Transform child in panel)
+            {
+                if (!child.gameObject.activeSelf) continue;
+                var bounds = RectTransformUtility.CalculateRelativeRectTransformBounds(panel, child);
+                Assert.That(bounds.min.x, Is.GreaterThanOrEqualTo(panel.rect.xMin));
+                Assert.That(bounds.max.x, Is.LessThanOrEqualTo(panel.rect.xMax));
+                Assert.That(bounds.min.y, Is.GreaterThanOrEqualTo(panel.rect.yMin));
+                Assert.That(bounds.max.y, Is.LessThanOrEqualTo(panel.rect.yMax));
+            }
+        }
+
+        private static string GroupHeader() => GameObject.Find("Control group composition").GetComponent<Text>().text;
+        private static string GroupMember(int slot) => GameObject.Find("Control group member " + slot).GetComponent<Text>().text;
 
         [UnityTest]
         public IEnumerator MinimapHighlightsSelectedFriendliesAndRebuildsFromTheRestoredGroup()

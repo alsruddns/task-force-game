@@ -655,6 +655,7 @@ namespace TaskForce.Rts
 
         private bool IsOverUi(Vector2 position)
         {
+            if (cameraHud?.PointerOverGroupManager(position) == true) return true;
             EventSystem eventSystem = EventSystem.current;
             if (eventSystem == null)
                 return false;

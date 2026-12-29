@@ -16,6 +16,11 @@ namespace TaskForce.Rts
 
         internal void SetGroup(int slot) => groups[slot] = selected.ToArray();
 
+        internal bool GroupContains(int slot, SquadUnit member) =>
+            groups[slot] != null && Array.IndexOf(groups[slot], member) >= 0;
+
+        internal void ClearGroup(int slot) => groups[slot] = null;
+
         internal int GroupCount(int slot)
         {
             int count = 0;

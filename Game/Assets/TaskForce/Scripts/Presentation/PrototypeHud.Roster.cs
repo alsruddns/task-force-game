@@ -6,7 +6,12 @@ namespace TaskForce.Rts
 {
     public sealed partial class PrototypeHud
     {
-        private RectTransform rosterPanel, rosterCards;
+        private RectTransform rosterPanel, rosterCards, groupManager;
+        private Text openGroupsLabel, groupHeader, groupAssignLabel, groupClearLabel, groupCloseLabel;
+        private Text[] groupMembers;
+        private Button[] groupTabs;
+        private Button groupAssign, groupClear;
+        private int editingGroup;
         private Text rosterToggleText, rosterAllText;
         private Button[] rosterButtons;
         private Text[] rosterNames, rosterStates, rosterGroupLabels;
@@ -21,27 +26,40 @@ namespace TaskForce.Rts
             rosterPanel = CreatePanel("Squad Roster HUD", squadPanel, new Vector2(.5f, 1),
                 new Vector2(0, 4), new Vector2(520, 78));
             rosterPanel.pivot = new Vector2(.5f, 0);
-            var toggle = CreateHudButton(rosterPanel, "Toggle squad roster", 2, out rosterToggleText, 2, 94);
+            var toggle = CreateHudButton(rosterPanel, "Toggle squad roster", 2, out rosterToggleText, 2, 79);
             toggle.onClick.AddListener(() =>
             {
                 command.Display.Toggle(HudDisplay.Roster);
                 RefreshRosterStrip();
                 EventSystem.current?.SetSelectedGameObject(null);
             });
-            var all = CreateHudButton(rosterPanel, "Select squad", 2, out rosterAllText, 98, 70);
+            var all = CreateHudButton(rosterPanel, "Select squad", 2, out rosterAllText, 83, 60);
             all.onClick.AddListener(() =>
             {
                 if (command.AcceptsWorldInput) selection.SelectSquad();
                 EventSystem.current?.SetSelectedGameObject(null);
             });
 
-            rosterGroupLabels = new Text[10];
+            var manage = CreateHudButton(rosterPanel, "Manage control groups", 2, out openGroupsLabel, 145, 65);
+            manage.onClick.AddListener(() =>
+            {
+                if (!command.AcceptsWorldInput) return;
+                groupManager.gameObject.SetActive(!groupManager.gameObject.activeSelf);
+                RefreshGroupManager();
+                EventSystem.current?.SetSelectedGameObject(null);
+            });
+            FitGroupLabel(rosterToggleText, 79);
+            FitGroupLabel(rosterAllText, 60);
+            FitGroupLabel(openGroupsLabel, 65);
+
+            rosterGroupLabels = new Text[ShortcutBindings.GroupCount];
             displayedGroupCounts = new int[rosterGroupLabels.Length];
             for (int index = 0; index < rosterGroupLabels.Length; index++)
             {
                 int slot = index;
                 var group = CreateHudButton(rosterPanel, $"Select group {(index + 1) % 10}", 2,
-                    out rosterGroupLabels[index], 170 + index * 35, 33);
+                    out rosterGroupLabels[index], 212 + index * 30, 29);
+                FitGroupLabel(rosterGroupLabels[index], 29);
                 rosterGroupLabels[index].text = ((index + 1) % 10).ToString();
                 group.onClick.AddListener(() =>
                 {
@@ -93,7 +111,99 @@ namespace TaskForce.Rts
                     EventSystem.current?.SetSelectedGameObject(null);
                 });
             }
+            CreateGroupManager();
             rosterPanel.gameObject.SetActive(false);
+        }
+
+        private void CreateGroupManager()
+        {
+            groupManager = CreatePanel("Control Group Manager", rosterPanel, new Vector2(.5f, 1),
+                new Vector2(0, 4), new Vector2(520, 212));
+            groupManager.pivot = new Vector2(.5f, 0);
+            groupHeader = CreateLabel("Control group composition", groupManager, 8, 47, 504);
+            groupTabs = new Button[ShortcutBindings.GroupCount];
+            for (int i = 0; i < groupTabs.Length; i++)
+            {
+                int slot = i;
+                groupTabs[i] = CreateHudButton(groupManager, "Inspect group " + ((i + 1) % 10), 8, out var label, 8 + i * 50, 48);
+                label.text = ((i + 1) % 10).ToString();
+                groupTabs[i].onClick.AddListener(() =>
+                {
+                    editingGroup = slot;
+                    RefreshGroupManager();
+                    EventSystem.current?.SetSelectedGameObject(null);
+                });
+            }
+            groupMembers = new Text[command.FormationCapacity];
+            for (int i = 0; i < groupMembers.Length; i++)
+            {
+                groupMembers[i] = CreateLabel("Control group member " + (i + 1), groupManager, 8 + i % 2 * 252, 75 + i / 2 * 23, 244);
+                groupMembers[i].resizeTextForBestFit = true;
+                groupMembers[i].resizeTextMinSize = 10;
+                groupMembers[i].resizeTextMaxSize = 14;
+            }
+            groupAssign = CreateHudButton(groupManager, "Assign control group", 174, out groupAssignLabel, 8, 197);
+            groupAssign.onClick.AddListener(() => EditRosterGroup(clear: false));
+            groupClear = CreateHudButton(groupManager, "Clear control group", 174, out groupClearLabel, 211, 155);
+            groupClear.onClick.AddListener(() => EditRosterGroup(clear: true));
+            var close = CreateHudButton(groupManager, "Close control groups", 174, out groupCloseLabel, 372, 140);
+            close.onClick.AddListener(() =>
+            {
+                groupManager.gameObject.SetActive(false);
+                EventSystem.current?.SetSelectedGameObject(null);
+            });
+            groupManager.gameObject.SetActive(false);
+        }
+
+        private static void FitGroupLabel(Text label, float width)
+        {
+            PositionTop(label.rectTransform, 1, 3, width - 2, 22);
+            label.alignment = TextAnchor.MiddleCenter;
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = 9;
+            label.resizeTextMaxSize = 14;
+        }
+
+        internal bool PointerOverGroupManager(Vector2 pointer) =>
+            groupManager != null && groupManager.gameObject.activeInHierarchy &&
+            RectTransformUtility.RectangleContainsScreenPoint(groupManager, pointer);
+
+        private void EditRosterGroup(bool clear)
+        {
+            if (!command.AcceptsWorldInput || (!clear && selection.Selected.Count == 0)) return;
+            if (clear) selection.ClearGroup(editingGroup);
+            else selection.SetGroup(editingGroup);
+            RefreshRosterStrip();
+            EventSystem.current?.SetSelectedGameObject(null);
+        }
+
+        private void RefreshGroupManager()
+        {
+            if (!groupManager.gameObject.activeSelf) return;
+            var active = command.ActiveSkillUnit;
+            int entry = 0;
+            for (int i = 0; i < command.SquadMembers.Count; i++)
+            {
+                var unit = command.SquadMembers[i];
+                if (!selection.GroupContains(editingGroup, unit)) continue;
+                var label = groupMembers[entry++];
+                label.gameObject.SetActive(true);
+                var actor = unit.GetComponent<Combatant>();
+                string state = unit.HasExtracted ? "RosterExtracted" : actor?.Alive != true ? "RosterDead" :
+                    !unit.isActiveAndEnabled ? "GroupInactive" : unit == active ? "GroupActiveMember" :
+                    unit.IsSelected ? "GroupSelectedMember" : null;
+                string role = UiText.Role(unit.DeploymentMember?.RoleId, unit.DeploymentMember?.RoleLabel ?? "");
+                label.text = UiText.Get("GroupMemberLine", i + 1, unit.name, role) +
+                    (state == null ? "" : " · " + UiText.Get(state));
+            }
+            for (int i = entry; i < groupMembers.Length; i++) groupMembers[i].gameObject.SetActive(false);
+            for (int i = 0; i < groupTabs.Length; i++) groupTabs[i].interactable = i != editingGroup;
+            groupHeader.text = UiText.Get("GroupComposition", (editingGroup + 1) % 10, selection.GroupCount(editingGroup), entry);
+            groupAssignLabel.text = UiText.Get("GroupAssign");
+            groupClearLabel.text = UiText.Get("GroupClear");
+            groupCloseLabel.text = UiText.Get("SaveBack");
+            groupAssign.interactable = selection.Selected.Count > 0;
+            groupClear.interactable = entry > 0;
         }
 
         internal void RefreshRosterStrip()
@@ -107,6 +217,7 @@ namespace TaskForce.Rts
             bool showRoster = command.Display.Shows(HudDisplay.Roster);
             rosterToggleText.text = UiText.Get(showRoster ? "RosterHide" : "RosterShow");
             rosterAllText.text = UiText.Get("RosterAll");
+            openGroupsLabel.text = UiText.Get("GroupManager");
             rosterCards.gameObject.SetActive(showRoster);
             rosterPanel.sizeDelta = new Vector2(520, showRoster ? 78 : 33);
             for (int index = 0; index < rosterGroupLabels.Length; index++)
@@ -116,6 +227,7 @@ namespace TaskForce.Rts
                 displayedGroupCounts[index] = count;
                 rosterGroupLabels[index].text = count > 0 ? $"{(index + 1) % 10}:{count}" : $"{(index + 1) % 10}";
             }
+            RefreshGroupManager();
             if (!showRoster) return;
             bool korean = UiText.IsKorean;
             for (int index = 0; index < rosterButtons.Length; index++)
