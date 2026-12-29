@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -297,6 +298,23 @@ namespace TaskForce.Rts
             actor = null;
             return IsMapPreview && TryGetSingleLivingMember(out var unit, out actor) &&
                 unit == expected && !unit.HasExtracted;
+        }
+
+        internal bool CanCopyAutomaticRecovery(SquadUnit source, SquadUnit target)
+        {
+            string role = source != null ? source.DeploymentMember?.RoleId : null;
+            return AcceptsWorldInput && ActiveEncounter?.IsProductionSurvival == true && !QaRolePreview &&
+                TryGetInvestmentTarget(source, out _) && !string.IsNullOrEmpty(role) &&
+                target != null && target != source && !target.HasExtracted && SquadMembers.Contains(target) &&
+                target.DeploymentMember?.RoleId == role &&
+                target.TryGetComponent<Combatant>(out var actor) && actor.Alive;
+        }
+
+        internal bool CopyAutomaticRecovery(SquadUnit source, SquadUnit target)
+        {
+            if (!CanCopyAutomaticRecovery(source, target)) return false;
+            target.AutomaticRecoveryItems = source.AutomaticRecoveryItems;
+            return true;
         }
 
         internal InvestmentResult InvestAttribute(SquadUnit expected, GrowthAttribute attribute, int rank)

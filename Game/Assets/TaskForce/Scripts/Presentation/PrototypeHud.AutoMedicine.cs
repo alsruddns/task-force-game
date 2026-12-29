@@ -8,9 +8,16 @@ namespace TaskForce.Rts
     {
         private Button autoFirstAid, autoInfectionCare, autoSelfAid, medicalReserve;
         private Button recoveryOptionsButton;
+        private Text recoveryCopyOpenLabel;
         private RectTransform recoveryOptionsPanel;
         private SquadUnit recoveryOptionsUnit;
         private Text recoveryTitle, recoveryClose;
+        private RectTransform recoveryCopyPanel;
+        private Button recoveryCopyConfirm;
+        private Text recoveryCopyTitle, recoveryCopyHint, recoveryCopyConfirmLabel, recoveryCopyCancelLabel;
+        private Button[] recoveryCopyTargets;
+        private Text[] recoveryCopyLabels;
+        private SquadUnit recoveryCopyTarget;
         private readonly Button[] recoveryToggles = new Button[3];
         private readonly Text[] recoveryToggleLabels = new Text[3], recoveryThresholdLabels = new Text[3];
         private (SquadUnit Unit, RecoveryItem Enabled, RecoveryThreshold HP, RecoveryThreshold MP,
@@ -23,16 +30,21 @@ namespace TaskForce.Rts
             recoveryOptionsButton.onClick.AddListener(() =>
             {
                 if (!CanEditAutomaticRecovery()) return;
+                CloseRecoveryCopy();
                 recoveryOptionsUnit = inspectedUnit;
                 recoveryOptionsPanel.gameObject.SetActive(true);
                 recoveryOptionsPanel.SetAsLastSibling();
                 RefreshAutomaticRecoveryOptions();
             });
             recoveryOptionsPanel = CreatePanel("Automatic recovery item options", canvas, new Vector2(.5f, .5f),
-                Vector2.zero, new Vector2(380, 184));
+                Vector2.zero, new Vector2(380, 218));
             recoveryTitle = CreateLabel("Recovery options title", recoveryOptionsPanel, 10, 8, 236);
             var close = CreateHudButton(recoveryOptionsPanel, "Close recovery item options", 5, out recoveryClose, 254, 116);
-            close.onClick.AddListener(() => recoveryOptionsPanel.gameObject.SetActive(false));
+            close.onClick.AddListener(() =>
+            {
+                CloseRecoveryCopy();
+                recoveryOptionsPanel.gameObject.SetActive(false);
+            });
             for (int index = 0; index < AutomaticRecoveryItems.Options.Length; index++)
             {
                 var item = AutomaticRecoveryItems.Options[index];
@@ -44,7 +56,82 @@ namespace TaskForce.Rts
                     out recoveryThresholdLabels[index], 200, 170);
                 threshold.onClick.AddListener(() => ChangeAutomaticRecovery(item, changeThreshold: true));
             }
+            var copy = CreateHudButton(recoveryOptionsPanel, "Open recovery copy", 178, out recoveryCopyOpenLabel, 10, 360);
+            copy.onClick.AddListener(() =>
+            {
+                if (!CanEditAutomaticRecovery() || recoveryOptionsUnit != inspectedUnit) return;
+                recoveryCopyPanel.gameObject.SetActive(true);
+                recoveryCopyPanel.SetAsLastSibling();
+                RefreshRecoveryCopy();
+            });
             recoveryOptionsPanel.gameObject.SetActive(false);
+            CreateRecoveryCopyPanel(canvas);
+        }
+
+        private void CreateRecoveryCopyPanel(Transform canvas)
+        {
+            int rows = (command.FormationCapacity + 1) / 2;
+            int footer = 70 + rows * 32;
+            recoveryCopyPanel = CreatePanel("Recovery copy targets", canvas, new Vector2(.5f, .5f),
+                Vector2.zero, new Vector2(380, footer + 38));
+            recoveryCopyTitle = CreateLabel("Recovery copy title", recoveryCopyPanel, 10, 8, 360);
+            recoveryCopyHint = CreateLabel("Recovery copy hint", recoveryCopyPanel, 10, 34, 360);
+            recoveryCopyTargets = new Button[command.FormationCapacity];
+            recoveryCopyLabels = new Text[command.FormationCapacity];
+            for (int index = 0; index < recoveryCopyTargets.Length; index++)
+            {
+                int slot = index;
+                var button = CreateHudButton(recoveryCopyPanel, "Recovery copy member " + (index + 1),
+                    62 + index / 2 * 32, out recoveryCopyLabels[index], 10 + index % 2 * 182, 178);
+                recoveryCopyLabels[index].resizeTextForBestFit = true;
+                recoveryCopyLabels[index].resizeTextMinSize = 10;
+                recoveryCopyLabels[index].resizeTextMaxSize = 14;
+                button.onClick.AddListener(() =>
+                {
+                    if (slot >= command.SquadMembers.Count) return;
+                    var member = command.SquadMembers[slot];
+                    if (!command.CanCopyAutomaticRecovery(recoveryOptionsUnit, member)) return;
+                    recoveryCopyTarget = member;
+                    RefreshRecoveryCopy();
+                });
+                recoveryCopyTargets[index] = button;
+            }
+            recoveryCopyConfirm = CreateHudButton(recoveryCopyPanel, "Confirm recovery copy", footer,
+                out recoveryCopyConfirmLabel, 10, 178);
+            recoveryCopyConfirm.onClick.AddListener(() =>
+            {
+                if (command.CopyAutomaticRecovery(recoveryOptionsUnit, recoveryCopyTarget)) CloseRecoveryCopy();
+                else RefreshRecoveryCopy();
+            });
+            var cancel = CreateHudButton(recoveryCopyPanel, "Cancel recovery copy", footer,
+                out recoveryCopyCancelLabel, 192, 178);
+            cancel.onClick.AddListener(CloseRecoveryCopy);
+            CloseRecoveryCopy();
+        }
+
+        private void RefreshRecoveryCopy()
+        {
+            bool eligible = false;
+            for (int index = 0; index < recoveryCopyTargets.Length; index++)
+            {
+                var member = index < command.SquadMembers.Count ? command.SquadMembers[index] : null;
+                bool available = command.CanCopyAutomaticRecovery(recoveryOptionsUnit, member);
+                recoveryCopyTargets[index].gameObject.SetActive(available);
+                if (!available) continue;
+                eligible = true;
+                recoveryCopyLabels[index].text = (member == recoveryCopyTarget ? "✓ " : "") + (index + 1) + ". " + member.name;
+            }
+            recoveryCopyTitle.text = UiText.Get("RecoveryCopyOpen");
+            recoveryCopyHint.text = UiText.Get(eligible ? "RecoveryCopyChoose" : "RecoveryCopyEmpty");
+            recoveryCopyConfirmLabel.text = UiText.Get("RecoveryCopyConfirm");
+            recoveryCopyCancelLabel.text = UiText.Get("SaveBack");
+            recoveryCopyConfirm.interactable = command.CanCopyAutomaticRecovery(recoveryOptionsUnit, recoveryCopyTarget);
+        }
+
+        private void CloseRecoveryCopy()
+        {
+            recoveryCopyTarget = null;
+            if (recoveryCopyPanel != null) recoveryCopyPanel.gameObject.SetActive(false);
         }
 
         private bool CanEditAutomaticRecovery() => command.AcceptsWorldInput &&
@@ -89,15 +176,18 @@ namespace TaskForce.Rts
             if (recoveryOptionsPanel == null || !recoveryOptionsPanel.gameObject.activeSelf) return;
             if (!CanEditAutomaticRecovery() || recoveryOptionsUnit != inspectedUnit)
             {
+                CloseRecoveryCopy();
                 recoveryOptionsPanel.gameObject.SetActive(false);
                 return;
             }
             var options = inspectedUnit.AutomaticRecoveryItems;
+            if (recoveryCopyPanel.gameObject.activeSelf) RefreshRecoveryCopy();
             var caption = (inspectedUnit, options.enabled, options.hp, options.mp, options.stamina, UiText.IsKorean);
             if (shownRecoveryOptions == caption) return;
             shownRecoveryOptions = caption;
             recoveryTitle.text = UiText.Get("RecoveryItemOptions") + " · " + inspectedUnit.name;
             recoveryClose.text = UiText.Get("SaveBack");
+            recoveryCopyOpenLabel.text = UiText.Get("RecoveryCopyOpen");
             for (int index = 0; index < AutomaticRecoveryItems.Options.Length; index++)
             {
                 RecoveryItem item = AutomaticRecoveryItems.Options[index];
