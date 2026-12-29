@@ -359,49 +359,67 @@ namespace TaskForce.Rts.Editor
                 {
                     Vector2 center = region.center + new Vector2(i * 78 - 78, (i % 2) * 62);
                     if (i == 0 && region.id == "city-hospital")
-                        CreateHospitalClinic(group, At(center, 0), concrete);
+                        CreateClinic(group, At(center, 0), concrete);
+                    else if (i == 0 && region.id == "industry-logistics")
+                        CreateWarehouse(group, At(center, 0), concrete);
                     else
                         Box("Massing " + (i + 1), group, At(center, 6), new Vector3(58, 12, 49), concrete);
                 }
             }
         }
 
-        // Replaces one exterior mass in-place. The existing terrain is the clinic floor.
-        public static void AuthorHospitalClinic()
+        // The existing terrain supplies the pedestrian floor inside the authored footprint.
+        public static void AuthorHospitalClinic() => ReplaceMassing("city-hospital", "Civilian Clinic", CreateClinic);
+
+        public static void AuthorLogisticsWarehouse() =>
+            ReplaceMassing("industry-logistics", "Logistics Warehouse", CreateWarehouse);
+
+        private static void ReplaceMassing(string region, string buildingName, Action<Transform, Vector3, Material> create)
         {
             var scene = EditorSceneManager.OpenScene(ScenePath);
-            var group = GameObject.Find(OverviewName).transform.Find("city-hospital | schematic");
-            var massing = group.Find("Massing 1");
-            if (group.Find("Civilian Clinic") != null || massing == null ||
-                massing.GetComponent<Collider>() != null || massing.childCount != 0)
-                throw new InvalidOperationException("Expected the original hospital exterior mass.");
-            CreateHospitalClinic(group, massing.position - Vector3.up * 6, ExistingMaterial("Concrete"));
+            var group = GameObject.Find(OverviewName)?.transform.Find(region + " | schematic");
+            var massing = group?.Find("Massing 1");
+            if (massing == null || group.Find(buildingName) != null ||
+                massing.GetComponent<Collider>() != null || massing.childCount != 0 ||
+                massing.localScale != new Vector3(58, 12, 49))
+                throw new InvalidOperationException("Expected the original exterior mass in " + region + ".");
+            create(group, massing.position - Vector3.up * 6, ExistingMaterial("Concrete"));
             Object.DestroyImmediate(massing.gameObject);
             EditorSceneManager.MarkSceneDirty(scene);
-            if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Clinic scene was not saved.");
+            if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("The building scene was not saved.");
         }
 
-        private static void CreateHospitalClinic(Transform group, Vector3 center, Material material)
+        private static void CreateClinic(Transform group, Vector3 center, Material material) =>
+            CreateWalkableBuilding(group, center, material, "Civilian Clinic", "Clinic Passage",
+                "Clinic door control", "363eb983e1874f45b892318b49dd057a");
+
+        private static void CreateWarehouse(Transform group, Vector3 center, Material material) =>
+            CreateWalkableBuilding(group, center, material, "Logistics Warehouse", "Warehouse Passage",
+                "Warehouse door control", "39e6d12d63fc40fa8a8ad515ce3ac0b2", allowLegacyDefault: true);
+
+        private static void CreateWalkableBuilding(Transform group, Vector3 center, Material material,
+            string buildingName, string passageName, string controlName, string partId, bool allowLegacyDefault = false)
         {
-            var clinic = new GameObject("Civilian Clinic").transform;
-            clinic.SetParent(group, false);
-            clinic.position = center;
+            var building = new GameObject(buildingName).transform;
+            building.SetParent(group, false);
+            building.position = center;
 
             const float halfWidth = 29, halfDepth = 24.5f, opening = 5, height = 4;
             Vector3 south = center + Vector3.back * (halfDepth - .5f);
-            Wall("North wall", clinic, center + Vector3.forward * (halfDepth - .5f), new Vector3(58, height, 1));
-            Wall("West wall", clinic, center + Vector3.left * (halfWidth - .5f), new Vector3(1, height, 49));
-            Wall("East wall", clinic, center + Vector3.right * (halfWidth - .5f), new Vector3(1, height, 49));
+            Wall("North wall", building, center + Vector3.forward * (halfDepth - .5f), new Vector3(58, height, 1));
+            Wall("West wall", building, center + Vector3.left * (halfWidth - .5f), new Vector3(1, height, 49));
+            Wall("East wall", building, center + Vector3.right * (halfWidth - .5f), new Vector3(1, height, 49));
             float flankWidth = halfWidth - opening * .5f;
             Vector3 flank = Vector3.right * (halfWidth - flankWidth * .5f);
-            Wall("Entrance west jamb", clinic, south - flank, new Vector3(flankWidth, height, 1));
-            Wall("Entrance east jamb", clinic, south + flank, new Vector3(flankWidth, height, 1));
+            Wall("Entrance west jamb", building, south - flank, new Vector3(flankWidth, height, 1));
+            Wall("Entrance east jamb", building, south + flank, new Vector3(flankWidth, height, 1));
 
-            var entry = new GameObject("Clinic Passage").transform;
-            entry.SetParent(clinic, false);
+            var entry = new GameObject(passageName).transform;
+            entry.SetParent(building, false);
             entry.position = south;
             var part = entry.gameObject.AddComponent<EnvironmentPart>();
-            part.partId = "363eb983e1874f45b892318b49dd057a";
+            part.partId = partId;
+            part.allowLegacyDefault = allowLegacyDefault;
             part.kind = EnvironmentPartKind.PassageDoor;
             part.intact = Wall("Closed passage", entry, south, new Vector3(opening + .5f, 3.5f, 1.1f));
             part.passageBlocker = part.intact.GetComponent<BoxCollider>();
@@ -409,7 +427,7 @@ namespace TaskForce.Rts.Editor
                 new Vector3(.2f, 3.5f, 2.8f), ExistingMaterial("Roof"));
 
             // The jamb control stays available from both sides while the doorway itself is open.
-            Box("Clinic door control", entry, south + new Vector3(3.4f, 4.5f, 0),
+            Box(controlName, entry, south + new Vector3(3.4f, 4.5f, 0),
                 new Vector3(1.1f, 1.4f, 1.5f), ExistingMaterial("Roof"), LayerMask.NameToLayer("Obstacle"));
             part.ResetToAuthored();
 

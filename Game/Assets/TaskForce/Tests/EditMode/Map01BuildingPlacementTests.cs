@@ -173,7 +173,9 @@ namespace TaskForce.Rts.Tests
                 var origin = draft.Target.position;
                 string result = draft.DescribeAuthoredAccess(layout, settings.supplies);
                 Assert.That(result, Does.Contain("1/1 active, uniquely identified passage doors"));
-                Assert.That(hospital.Find("Civilian Clinic/Clinic Passage").GetComponent<EnvironmentPart>().ValidDefinition, Is.True);
+                var clinicDoor = hospital.Find("Civilian Clinic/Clinic Passage").GetComponent<EnvironmentPart>();
+                Assert.That(clinicDoor.ValidDefinition, Is.True);
+                Assert.That(clinicDoor.CanDefaultFromLegacy, Is.False);
                 StringAssert.IsMatch(@"Exterior supply aid, floor 1, .*: reachable\.", result);
                 StringAssert.IsMatch(@"Exterior supply field-infirmary, floor 1, .*: reachable\.", result);
 
@@ -182,6 +184,34 @@ namespace TaskForce.Rts.Tests
                 Assert.That(draft.Target.position, Is.EqualTo(origin));
                 Assert.That(scene.isDirty, Is.EqualTo(dirty));
                 Debug.Log("TFCORE40A: " + result);
+            }
+            finally { if (opened) EditorSceneManager.CloseScene(scene, true); }
+        }
+
+        [Test]
+        public void LogisticsAuditFindsTheWarehouseDoorAndExteriorFixedStorage()
+        {
+            string path = Map01NavigationBaker.ScenePath;
+            var scene = SceneManager.GetSceneByPath(path);
+            bool opened = !scene.isLoaded;
+            if (opened) scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
+            try
+            {
+                var overview = scene.GetRootGameObjects().Single(go => go.name == Map01SceneAuthoring.OverviewName);
+                var logistics = overview.transform.Find("industry-logistics | schematic");
+                var warehouse = logistics.Find("Logistics Warehouse");
+                Assert.That(warehouse.position, Is.EqualTo(new Vector3(-238, 0, -1000)));
+                Assert.That(logistics.Find("Massing 1"), Is.Null);
+                var door = warehouse.Find("Warehouse Passage").GetComponent<EnvironmentPart>();
+                Assert.That(door.ValidDefinition && door.CanDefaultFromLegacy, Is.True);
+                var ids = overview.GetComponentsInChildren<EnvironmentPart>().Select(part => part.partId).ToArray();
+                Assert.That(ids, Has.Length.EqualTo(2));
+                Assert.That(ids.Distinct().Count(), Is.EqualTo(ids.Length));
+
+                var draft = Map01BuildingPlacement.For(logistics.Find("Massing 2"));
+                string result = draft.DescribeAuthoredAccess(layout, Map01PlacementAudit.SceneSettings(path).supplies);
+                Assert.That(result, Does.Contain("1/1 active, uniquely identified passage doors"));
+                StringAssert.IsMatch(@"Exterior supply supply-storage, floor 1, .*: reachable\.", result);
             }
             finally { if (opened) EditorSceneManager.CloseScene(scene, true); }
         }
@@ -198,7 +228,7 @@ namespace TaskForce.Rts.Tests
                 var overview = scene.GetRootGameObjects().Single(go => go.name == Map01SceneAuthoring.OverviewName);
                 var eligible = overview.GetComponentsInChildren<MeshFilter>(true)
                     .Select(filter => Map01BuildingPlacement.For(filter.transform)).Where(draft => draft != null).ToArray();
-                Assert.That(eligible.Length, Is.EqualTo(17));
+                Assert.That(eligible.Length, Is.EqualTo(16));
                 Assert.That(eligible.All(draft => !draft.HasChanges), Is.True);
             }
             finally { if (opened) EditorSceneManager.CloseScene(scene, true); }

@@ -36,6 +36,9 @@ namespace TaskForce.Rts
         [Tooltip("For a passage door, use the closed and open roots respectively.")]
         [SerializeField] internal GameObject intact, damaged;
         [SerializeField] internal BoxCollider passageBlocker;
+        [Tooltip("Only for a new passage absent from older saves. Missing state uses the authored open default.")]
+        [SerializeField] internal bool allowLegacyDefault;
+        internal bool CanDefaultFromLegacy => IsPassage && allowLegacyDefault;
         internal int Durability { get; private set; }
         internal bool PassageClosed { get; private set; }
         private bool IsPassage => kind == EnvironmentPartKind.PassageDoor;

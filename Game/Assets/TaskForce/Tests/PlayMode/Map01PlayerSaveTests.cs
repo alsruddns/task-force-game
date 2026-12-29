@@ -1910,10 +1910,19 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        private const string ClinicPassageId = "363eb983e1874f45b892318b49dd057a";
+        private const string WarehousePassageId = "39e6d12d63fc40fa8a8ad515ce3ac0b2";
+
         [UnityTest]
-        public IEnumerator AuthoredClinicDoorAndWalkContinueOnMap01()
+        public IEnumerator AuthoredClinicDoorAndWalkContinueOnMap01() =>
+            VerifyAuthoredPassage(ClinicPassageId, WarehousePassageId, "Clinic door control", legacy: true);
+
+        [UnityTest]
+        public IEnumerator AuthoredWarehouseDoorAndWalkContinueOnMap01() =>
+            VerifyAuthoredPassage(WarehousePassageId, ClinicPassageId, "Warehouse door control", legacy: false);
+
+        private IEnumerator VerifyAuthoredPassage(string partId, string otherId, string control, bool legacy)
         {
-            const string partId = "363eb983e1874f45b892318b49dd057a";
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
             var command = Object.FindFirstObjectByType<UnitCommand>();
@@ -1922,7 +1931,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
             SkipRoamingFixture(command.ActiveEncounter);
             yield return null;
-            var door = Object.FindObjectsByType<EnvironmentPart>(FindObjectsSortMode.None).Single(part => part.partId == partId);
+            var door = FindDoor(partId);
+            Assert.That(FindDoor(otherId).PassageClosed, Is.False);
             Vector3 threshold = door.transform.position;
             Vector3 outside = threshold + Vector3.back * 4;
             Vector3 inside = threshold + Vector3.forward * 8;
@@ -1939,8 +1949,15 @@ namespace TaskForce.Rts.Tests
             var layout = Resources.FindObjectsOfTypeAll<Map01Layout>().Single();
             var path = new NavMeshPath();
 
-            PointerAt(door.transform.Find("Clinic door control").position);
+            var controlPoint = door.transform.Find(control).position;
+            Assert.That(unit.Navigation.Agent.Warp(threshold), Is.True);
+            PointerAt(controlPoint);
+            Assert.That(door.PassageClosed, Is.False);
+            Assert.That(GameObject.Find("Status").GetComponent<Text>().text, Is.EqualTo(UiText.Get("PassageOccupied")));
+            Assert.That(unit.Navigation.Agent.Warp(outside), Is.True);
+            PointerAt(controlPoint);
             Assert.That(door.PassageClosed, Is.True);
+            Assert.That(FindDoor(otherId).PassageClosed, Is.False);
             Assert.That(GameObject.Find("Status").GetComponent<Text>().text, Is.EqualTo(UiText.Get("PassageClosed")));
             var rayStart = outside;
             yield return Until(() => NavMesh.Raycast(rayStart, inside, out _, NavMesh.AllAreas) &&
@@ -1968,30 +1985,48 @@ namespace TaskForce.Rts.Tests
                 bridgeCount++;
             }
             Assert.That((routeCount, bridgeCount), Is.EqualTo((35, 5)));
-            Debug.Log($"TFCORE44B: {routeCount} agent paths and {bridgeCount} direct bridge corridors passed with the door closed.");
+            Debug.Log($"TFCORE45B: {control}: {routeCount} agent paths and {bridgeCount} direct bridge corridors with the door closed.");
 
             Assert.That(unit.Navigation.Agent.Warp(outside), Is.True);
-            yield return SaveGeneratorAndReturn(profile, "Clinic door closed");
-            (command, _) = ContinueGeneratorSave(profile, "Clinic door closed");
-            door = Object.FindObjectsByType<EnvironmentPart>(FindObjectsSortMode.None).Single(part => part.partId == partId);
+            const string closedSlot = "Passage closed";
+            yield return SaveGeneratorAndReturn(profile, closedSlot);
+            if (legacy)
+            {
+                // QA44G-era saves contained the clinic row only. Recreate that shape in the isolated slot.
+                var reloaded = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(reloaded.PlayerSaves.List(MatchSaveType.Manual, out var slots), Is.EqualTo(CheckpointStatus.Ok));
+                string id = slots.Single(slot => slot.Name == closedSlot).Id;
+                Assert.That(reloaded.PlayerSaves.Read(MatchSaveType.Manual, id, false, profile, out var checkpoint),
+                    Is.EqualTo(CheckpointStatus.Ok));
+                checkpoint.entities.environmentParts = checkpoint.entities.environmentParts.Where(row => row.id == partId).ToArray();
+                var store = new MatchCheckpointStore(Path.Combine(folder, "Manual"));
+                Assert.That(store.Write(id, checkpoint), Is.EqualTo(CheckpointStatus.Ok));
+            }
+            (command, _) = ContinueGeneratorSave(profile, closedSlot);
+            door = FindDoor(partId);
             Assert.That(door.PassageClosed && door.intact.activeInHierarchy, Is.True);
+            Assert.That(FindDoor(otherId).PassageClosed, Is.False);
             unit = command.SquadMembers.Single();
             command.GetComponent<UnitSelection>().SelectSingle(unit, false);
             yield return Until(() => NavMesh.Raycast(outside, inside, out _, NavMesh.AllAreas), "The restored door carves the entrance.");
-            PointerAt(door.transform.Find("Clinic door control").position);
+            PointerAt(door.transform.Find(control).position);
             Assert.That(door.PassageClosed, Is.False);
             yield return Until(() => unit.Navigation.TryPlan(inside, path), "The reopened door permits routing.");
             PointerAt(inside);
             Assert.That(command.LastResult.Status, Is.EqualTo(MoveCommandStatus.Success));
             Assert.That(unit.Navigation.HasDestination, Is.True);
-            yield return SaveGeneratorAndReturn(profile, "Clinic walk");
-            (command, _) = ContinueGeneratorSave(profile, "Clinic walk");
+            yield return SaveGeneratorAndReturn(profile, "Passage walk");
+            (command, _) = ContinueGeneratorSave(profile, "Passage walk");
             unit = command.SquadMembers.Single();
             Assert.That(unit.UnitId, Is.EqualTo(unitId));
             yield return Until(() => Vector3.Distance(unit.transform.position, inside) < .7f,
                 "The same restored member walks inside without a second order.");
             Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var restored), Is.EqualTo(CheckpointStatus.Ok));
-            Assert.That(restored.entities.environmentParts.Single().passageClosed, Is.False);
+            Assert.That(restored.entities.environmentParts.Select(row => row.id), Is.EquivalentTo(new[] { partId, otherId }));
+            Assert.That(restored.entities.environmentParts.All(row => !row.passageClosed), Is.True);
+
+            static EnvironmentPart FindDoor(string id) =>
+                Object.FindObjectsByType<EnvironmentPart>(FindObjectsSortMode.None).Single(part => part.partId == id);
 
             void PointerAt(Vector3 point)
             {
@@ -3883,13 +3918,13 @@ namespace TaskForce.Rts.Tests
             Assert.That(command.MoveSelected(last.Position).Status, Is.EqualTo(MoveCommandStatus.Success));
             Vector3 destination = unit.Navigation.Destination;
             Assert.That(unit.Navigation.HasDestination, Is.True);
-            Assert.That(encounter.CaptureEnvironmentParts().Single().passageClosed, Is.False);
+            Assert.That(encounter.CaptureEnvironmentParts().Single(part => part.id == ClinicPassageId).passageClosed, Is.False);
 
             yield return SaveGeneratorAndReturn(profile, "Hospital exterior route");
             MapMatchCheckpoint state;
             (command, state) = ContinueGeneratorSave(profile, "Hospital exterior route");
             Assert.That(state.squad.members.Single().hasDestination, Is.True);
-            Assert.That(state.entities.environmentParts.Single().kind, Is.EqualTo(EnvironmentPartKind.PassageDoor));
+            Assert.That(state.entities.environmentParts.Single(part => part.id == ClinicPassageId).kind, Is.EqualTo(EnvironmentPartKind.PassageDoor));
             yield return null;
             encounter = command.ActiveEncounter;
             unit = command.SquadMembers.Single();
@@ -3901,7 +3936,7 @@ namespace TaskForce.Rts.Tests
                 Time.realtimeSinceStartupAsDouble < deadline)
                 yield return null;
             Assert.That(Vector3.Distance(unit.transform.position, destination), Is.LessThanOrEqualTo(unit.Navigation.Agent.stoppingDistance + .25f));
-            Assert.That(encounter.CaptureEnvironmentParts().Single().passageClosed, Is.False);
+            Assert.That(encounter.CaptureEnvironmentParts().Single(part => part.id == ClinicPassageId).passageClosed, Is.False);
             Debug.Log($"TFCORE40A: exterior route {first.Position} to {last.Position}; same member reached {destination} after Continue.");
 
             SupplyCrate FindFixedSupply(string item, Vector3 position) =>

@@ -33,8 +33,11 @@ namespace TaskForce.Rts
         {
             if (!validEnvironmentParts) return false;
             if (saved == null) return true; // Saves made before environment part states had no changes.
-            return saved.Length == sceneParts.Count && saved.All(row =>
-                sceneParts.TryGetValue(row.id, out var part) && part != null && part.Accepts(row));
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var row in saved)
+                if (row == null || row.id == null || !seen.Add(row.id) ||
+                    !sceneParts.TryGetValue(row.id, out var part) || part == null || !part.Accepts(row)) return false;
+            return sceneParts.All(pair => seen.Contains(pair.Key) || pair.Value.CanDefaultFromLegacy);
         }
 
         internal void ApplyEnvironmentParts(EnvironmentPartCheckpoint[] saved)
@@ -46,7 +49,12 @@ namespace TaskForce.Rts
             }
             else
             {
-                foreach (var row in saved) sceneParts[row.id].Restore(row);
+                foreach (var pair in sceneParts)
+                {
+                    var row = Array.Find(saved, state => string.Equals(state.id, pair.Key, StringComparison.OrdinalIgnoreCase));
+                    if (row != null) pair.Value.Restore(row);
+                    else if (pair.Value.CanDefaultFromLegacy) pair.Value.ResetToAuthored();
+                }
             }
             Physics.SyncTransforms();
         }

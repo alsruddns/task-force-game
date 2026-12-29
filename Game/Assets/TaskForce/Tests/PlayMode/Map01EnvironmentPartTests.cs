@@ -176,7 +176,9 @@ namespace TaskForce.Rts.Tests
                 yield return null;
                 var command = Object.FindFirstObjectByType<UnitCommand>();
                 command.UseIsolatedSaves(folder);
-                Assert.That(Object.FindObjectsByType<EnvironmentPart>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length, Is.EqualTo(1));
+                var authored = Object.FindObjectsByType<EnvironmentPart>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+                Assert.That(authored, Has.Length.EqualTo(2));
+                var required = authored.Single(part => !part.CanDefaultFromLegacy);
                 var door = MakePart(passageId, EnvironmentPartKind.PassageDoor, Origin);
                 var settings = NavMesh.GetSettingsByIndex(0);
                 var filter = new NavMeshQueryFilter { agentTypeID = settings.agentTypeID, areaMask = NavMesh.AllAreas };
@@ -226,6 +228,8 @@ namespace TaskForce.Rts.Tests
                 Assert.That(fixtureState.passageClosed, Is.True);
                 sample.entities.environmentParts = new[] { fixtureState, fixtureState };
                 Assert.That(sample.Validate(), Is.EqualTo(CheckpointStatus.Corrupt));
+                sample.entities.environmentParts = savedParts.Where(row => row.id != required.partId).ToArray();
+                Assert.That(encounter.PreviewCheckpoint(sample, out _), Is.EqualTo(CheckpointStatus.Corrupt));
                 sample.entities.environmentParts = null;
                 Assert.That(encounter.PreviewCheckpoint(sample, out _), Is.EqualTo(CheckpointStatus.Ok));
 
