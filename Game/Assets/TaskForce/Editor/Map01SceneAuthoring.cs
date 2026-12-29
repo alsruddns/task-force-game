@@ -352,8 +352,73 @@ namespace TaskForce.Rts.Editor
                 var group = new GameObject(region.id + " | schematic").transform;
                 group.SetParent(world);
                 for (int i = 0; i < 3; i++)
-                    Box("Massing " + (i + 1), group, At(region.center + new Vector2(i * 78 - 78, (i % 2) * 62), 6),
-                        new Vector3(58, 12, 49), concrete);
+                {
+                    Vector2 center = region.center + new Vector2(i * 78 - 78, (i % 2) * 62);
+                    if (i == 0 && region.id == "city-hospital")
+                        CreateHospitalClinic(group, At(center, 0), concrete);
+                    else
+                        Box("Massing " + (i + 1), group, At(center, 6), new Vector3(58, 12, 49), concrete);
+                }
+            }
+        }
+
+        // Replaces one exterior mass in-place. The existing terrain is the clinic floor.
+        public static void AuthorHospitalClinic()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath);
+            var group = GameObject.Find(OverviewName).transform.Find("city-hospital | schematic");
+            var massing = group.Find("Massing 1");
+            if (group.Find("Civilian Clinic") != null || massing == null ||
+                massing.GetComponent<Collider>() != null || massing.childCount != 0)
+                throw new InvalidOperationException("Expected the original hospital exterior mass.");
+            CreateHospitalClinic(group, massing.position - Vector3.up * 6, ExistingMaterial("Concrete"));
+            Object.DestroyImmediate(massing.gameObject);
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Clinic scene was not saved.");
+        }
+
+        private static void CreateHospitalClinic(Transform group, Vector3 center, Material material)
+        {
+            var clinic = new GameObject("Civilian Clinic").transform;
+            clinic.SetParent(group, false);
+            clinic.position = center;
+
+            const float halfWidth = 29, halfDepth = 24.5f, opening = 5, height = 4;
+            Vector3 south = center + Vector3.back * (halfDepth - .5f);
+            Wall("North wall", clinic, center + Vector3.forward * (halfDepth - .5f), new Vector3(58, height, 1));
+            Wall("West wall", clinic, center + Vector3.left * (halfWidth - .5f), new Vector3(1, height, 49));
+            Wall("East wall", clinic, center + Vector3.right * (halfWidth - .5f), new Vector3(1, height, 49));
+            float flankWidth = halfWidth - opening * .5f;
+            Vector3 flank = Vector3.right * (halfWidth - flankWidth * .5f);
+            Wall("Entrance west jamb", clinic, south - flank, new Vector3(flankWidth, height, 1));
+            Wall("Entrance east jamb", clinic, south + flank, new Vector3(flankWidth, height, 1));
+
+            var entry = new GameObject("Clinic Passage").transform;
+            entry.SetParent(clinic, false);
+            entry.position = south;
+            var part = entry.gameObject.AddComponent<EnvironmentPart>();
+            part.partId = "363eb983e1874f45b892318b49dd057a";
+            part.kind = EnvironmentPartKind.PassageDoor;
+            part.intact = Wall("Closed passage", entry, south, new Vector3(opening + .5f, 3.5f, 1.1f));
+            part.passageBlocker = part.intact.GetComponent<BoxCollider>();
+            part.damaged = Box("Open door leaf", entry, south + new Vector3(-2.39f, 1.75f, 1.45f),
+                new Vector3(.2f, 3.5f, 2.8f), ExistingMaterial("Roof"));
+
+            // The jamb control stays available from both sides while the doorway itself is open.
+            Box("Clinic door control", entry, south + new Vector3(3.4f, 4.5f, 0),
+                new Vector3(1.1f, 1.4f, 1.5f), ExistingMaterial("Roof"), LayerMask.NameToLayer("Obstacle"));
+            part.ResetToAuthored();
+
+            GameObject Wall(string name, Transform parent, Vector3 ground, Vector3 size)
+            {
+                var wall = Box(name, parent, ground + Vector3.up * (size.y * .5f), size,
+                    material, LayerMask.NameToLayer("Obstacle"));
+                var obstacle = wall.AddComponent<NavMeshObstacle>();
+                obstacle.shape = NavMeshObstacleShape.Box;
+                obstacle.size = Vector3.one;
+                obstacle.carving = true;
+                obstacle.carveOnlyStationary = false;
+                return wall;
             }
         }
 

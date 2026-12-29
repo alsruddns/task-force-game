@@ -101,7 +101,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(door.TrySetDurability(0), Is.True);
                 Assert.That(encounter.CaptureCheckpoint(out var sample), Is.EqualTo(CheckpointStatus.Ok));
                 var rows = sample.entities.environmentParts;
-                Assert.That(rows.Select(row => row.durability), Is.EquivalentTo(new[] { 2, 0 }));
+                Assert.That(rows.Where(row => row.id == WallId || row.id == DoorId).Select(row => row.durability), Is.EquivalentTo(new[] { 2, 0 }));
                 sample.entities.environmentParts = null;
                 Assert.That(encounter.PreviewCheckpoint(sample, out _), Is.EqualTo(CheckpointStatus.Ok), "pre-part save");
                 sample.entities.environmentParts = rows;
@@ -176,7 +176,7 @@ namespace TaskForce.Rts.Tests
                 yield return null;
                 var command = Object.FindFirstObjectByType<UnitCommand>();
                 command.UseIsolatedSaves(folder);
-                Assert.That(Object.FindObjectsByType<EnvironmentPart>(FindObjectsInactive.Include, FindObjectsSortMode.None), Is.Empty);
+                Assert.That(Object.FindObjectsByType<EnvironmentPart>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length, Is.EqualTo(1));
                 var door = MakePart(passageId, EnvironmentPartKind.PassageDoor, Origin);
                 var settings = NavMesh.GetSettingsByIndex(0);
                 var filter = new NavMeshQueryFilter { agentTypeID = settings.agentTypeID, areaMask = NavMesh.AllAreas };
@@ -222,9 +222,9 @@ namespace TaskForce.Rts.Tests
 
                 Assert.That(encounter.CaptureCheckpoint(out var sample), Is.EqualTo(CheckpointStatus.Ok));
                 var savedParts = sample.entities.environmentParts;
-                Assert.That(savedParts.Single().id, Is.EqualTo(passageId));
-                Assert.That(savedParts[0].passageClosed, Is.True);
-                sample.entities.environmentParts = new[] { savedParts[0], savedParts[0] };
+                var fixtureState = savedParts.Single(row => row.id == passageId);
+                Assert.That(fixtureState.passageClosed, Is.True);
+                sample.entities.environmentParts = new[] { fixtureState, fixtureState };
                 Assert.That(sample.Validate(), Is.EqualTo(CheckpointStatus.Corrupt));
                 sample.entities.environmentParts = null;
                 Assert.That(encounter.PreviewCheckpoint(sample, out _), Is.EqualTo(CheckpointStatus.Ok));
@@ -248,7 +248,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(command.ActiveEncounter.RunId, Is.EqualTo(run));
                 Assert.That(door.PassageClosed && door.intact.activeInHierarchy, Is.True);
                 Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var resumed), Is.EqualTo(CheckpointStatus.Ok));
-                Assert.That(resumed.entities.environmentParts.Single().id, Is.EqualTo(passageId));
+                Assert.That(resumed.entities.environmentParts.Any(row => row.id == passageId && row.passageClosed), Is.True);
                 yield return WaitFor(() => NavMesh.Raycast(start, end, out _, filter), "restored closed door blocks passage");
                 Assert.That(door.TrySetPassageClosed(false), Is.True);
                 yield return WaitFor(() => !NavMesh.Raycast(start, end, out _, filter), "reopened door clears passage");

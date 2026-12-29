@@ -319,6 +319,8 @@ namespace TaskForce.Rts
             RefreshStatusText();
         }
 
+        internal void ShowPassageStatus(string key) => ShowStatus(key);
+
         internal void ShowBackupResumeStatus() =>
             ShowStatus(statusKey == "PickupRestoreSkipped" ? "SaveResumedFromBackupPickupSkipped" : "SaveResumedFromBackup");
 

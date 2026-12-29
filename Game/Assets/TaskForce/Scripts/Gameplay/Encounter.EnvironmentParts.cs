@@ -23,6 +23,9 @@ namespace TaskForce.Rts
             }
         }
 
+        internal bool HasPassage(EnvironmentPart part) => part != null && part.kind == EnvironmentPartKind.PassageDoor &&
+            part.isActiveAndEnabled && sceneParts.TryGetValue(part.partId, out var registered) && registered == part;
+
         internal EnvironmentPartCheckpoint[] CaptureEnvironmentParts() => sceneParts.Count == 0 ? null :
             sceneParts.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Value.Capture()).ToArray();
 

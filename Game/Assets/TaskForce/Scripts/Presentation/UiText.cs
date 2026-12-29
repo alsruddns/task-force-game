@@ -825,6 +825,12 @@ namespace TaskForce.Rts
             ["QueuedMoveCancelled"] = ("Queued movement cancelled", "이동 예약 취소"),
             ["SelectUnit"] = ("Select a unit first", "대원을 먼저 선택하세요"),
             ["InvalidDestination"] = ("Cannot move to that spot", "이동할 수 없는 위치"),
+            ["PassageSelectOne"] = ("Select one active member to operate the door", "대원 한 명을 선택해 출입문을 조작하세요"),
+            ["PassageOutOfReach"] = ("Move closer to the door on the same floor", "같은 층에서 출입문 가까이 이동하세요"),
+            ["PassageOccupied"] = ("Clear the doorway before closing", "문을 닫기 전에 통로를 비우세요"),
+            ["PassageClosed"] = ("Clinic door closed", "클리닉 출입문을 닫았습니다"),
+            ["PassageOpened"] = ("Clinic door open", "클리닉 출입문을 열었습니다"),
+
             ["NoRoute"] = ("No walkable route", "이동 경로 없음"),
             ["MoveApplied"] = ("Move applied  {0} / {1}", "이동 적용  {0} / {1}"),
             ["SandboxMode"] = ("Sandbox Mode", "샌드박스 모드"),

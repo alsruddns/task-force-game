@@ -606,6 +606,17 @@ namespace TaskForce.Rts
                     return;
                 }
             }
+            if (command.IsMapPreview && !QueueModifierHeld &&
+                TryPick(cameraController.ViewCamera.ScreenPointToRay(position), movementRayMask, out var passageHit))
+            {
+                var status = command.TogglePassageDoor(passageHit.collider.GetComponentInParent<EnvironmentPart>());
+                if (status != null)
+                {
+                    cameraHud?.ShowPassageStatus(status);
+                    return;
+                }
+            }
+
             if (TryPickGround(position, out var point))
             {
                 if (evacuation?.VisibleSite is Vector3 boat && ExtractionProgress.IsInside(point, boat, evacuation.BoardingRadius))

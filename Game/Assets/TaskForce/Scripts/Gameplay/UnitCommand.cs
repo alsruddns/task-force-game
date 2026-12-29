@@ -318,6 +318,22 @@ namespace TaskForce.Rts
             return unit != null && unit.TryGetComponent(out actor) && actor.Alive;
         }
 
+        internal string TogglePassageDoor(EnvironmentPart part)
+        {
+            if (ActiveEncounter?.HasPassage(part) != true) return null;
+            if (!TryGetSingleLivingMember(out var member, out _) || member.HasExtracted)
+                return "PassageSelectOne";
+            Vector3 doorway = part.transform.position;
+            Vector3 from = member.transform.position;
+            const float reach = UnitInventory.TransferDistance;
+            var floors = ActiveEncounter.PlacementFloors;
+            if (floors == null || floors.FloorAt(from) != floors.FloorAt(doorway) ||
+                (from - doorway).sqrMagnitude > reach * reach)
+                return "PassageOutOfReach";
+            if (!part.TrySetPassageClosed(!part.PassageClosed)) return "PassageOccupied";
+            return part.PassageClosed ? "PassageClosed" : "PassageOpened";
+        }
+
         internal void ToggleProneSelected()
         {
             bool changed = false;
