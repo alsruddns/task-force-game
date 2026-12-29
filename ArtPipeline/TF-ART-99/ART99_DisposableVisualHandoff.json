@@ -1,0 +1,147 @@
+{
+  "status": "13/13 SHA match; Unity replay blocked / not run",
+  "preexisting_cloud_unity": "Not found in PATH, standard editor/hub install locations, dpkg packages; standard license/Hub metadata paths absent, no license content read",
+  "unity_import_replay": false,
+  "runtime_integration": false,
+  "assets": [
+    {
+      "group": "ART82 original",
+      "repo_path": "Game/Assets/TaskForce/Art/TFART26/Models/MPFB_Claire_Comparison.fbx",
+      "filename": "MPFB_Claire_Comparison.fbx",
+      "bytes": 6753532,
+      "sha256": "688d38e11d93221e83b6c8515cd5343a653e15ecdb081e13080a210cb5116430",
+      "status": "SHA MATCH"
+    },
+    {
+      "group": "ART82 candidate",
+      "repo_path": "ArtPipeline/TF-ART-82/ART82_Claire_KneelRise_RigOnly.fbx",
+      "filename": "ART82_Claire_KneelRise_RigOnly.fbx",
+      "bytes": 622908,
+      "sha256": "aed4143a9408159a1fe97d82a60ec342cfa05d5af6242b56b0d2f9adfc4772be",
+      "status": "SHA MATCH"
+    },
+    {
+      "group": "ART89 support",
+      "repo_path": "ArtPipeline/TF-ART-89/TF_ART86_MedicalKit_Candidate.fbx",
+      "filename": "TF_ART86_MedicalKit_Candidate.fbx",
+      "bytes": 25052,
+      "sha256": "d1941993ce892970481565aa59658e04a2c9d33bcd0bc8a75097027e7c4e8867",
+      "status": "SHA MATCH"
+    },
+    {
+      "group": "ART89 support",
+      "repo_path": "ArtPipeline/TF-ART-89/TF_ART86_SharedSupplyChest_Candidate.fbx",
+      "filename": "TF_ART86_SharedSupplyChest_Candidate.fbx",
+      "bytes": 31548,
+      "sha256": "d9b23867e9653f6b0bc72203b79e188ecefdb61f8b18080854fd1c6fa50c87e0",
+      "status": "SHA MATCH"
+    },
+    {
+      "group": "ART89 support",
+      "repo_path": "ArtPipeline/TF-ART-89/TF_ART86_FieldRestStation_Candidate.fbx",
+      "filename": "TF_ART86_FieldRestStation_Candidate.fbx",
+      "bytes": 29132,
+      "sha256": "81930fe037032a4fa8fba9284cd4a4e1c1c8d0d8cd25bfda2fccdab93bec8725",
+      "status": "SHA MATCH"
+    },
+    {
+      "group": "ART89 support",
+      "repo_path": "ArtPipeline/TF-ART-89/TF_ART87_AreaLamp_Candidate.fbx",
+      "filename": "TF_ART87_AreaLamp_Candidate.fbx",
+      "bytes": 24956,
+      "sha256": "a21fde13bd07f358583bc398942c6d9af0622eee1c70fb0d23c0d2306b83e8ae",
+      "status": "SHA MATCH"
+    },
+    {
+      "group": "ART89 support",
+      "repo_path": "ArtPipeline/TF-ART-89/TF_ART87_CampfireVisual_Candidate.fbx",
+      "filename": "TF_ART87_CampfireVisual_Candidate.fbx",
+      "bytes": 26316,
+      "sha256": "161099f381f1aaa53e1ad3f163d9e776489b6471f0ba60a4b7a10ccbd78d2b92",
+      "status": "SHA MATCH"
+    },
+    {
+      "group": "ART89 support",
+      "repo_path": "ArtPipeline/TF-ART-89/TF_ART87_FieldAidStation_Candidate.fbx",
+      "filename": "TF_ART87_FieldAidStation_Candidate.fbx",
+      "bytes": 26988,
+      "sha256": "0a8ac8150fe7884e3dd82b58b6737d5b9f6ee9a525bf1e4c2e35ec13ff74a83f",
+      "status": "SHA MATCH"
+    },
+    {
+      "group": "ART97 trees",
+      "repo_path": "ArtPipeline/TF-ART-97/ART97_Normal_Tree.fbx",
+      "filename": "ART97_Normal_Tree.fbx",
+      "bytes": 94844,
+      "sha256": "aa528a262f36af57a10eca962c01790b1f0d548df575d17ff7df3b44407d8281",
+      "status": "SHA MATCH"
+    },
+    {
+      "group": "ART97 trees",
+      "repo_path": "ArtPipeline/TF-ART-97/ART97_Altered_Reduced_Tree.fbx",
+      "filename": "ART97_Altered_Reduced_Tree.fbx",
+      "bytes": 84348,
+      "sha256": "9cd2a70c069c2b90fa9050fc4bb4f9d782766711cd80d3eedb37e7c757911bdb",
+      "status": "SHA MATCH"
+    },
+    {
+      "group": "ART97 existing source texture",
+      "repo_path": "Existing ART06 original texture (resolve by verified basename + SHA)",
+      "filename": "Bark_Albedo.jpg",
+      "bytes": 863246,
+      "sha256": "4e0093f407b3a1120a36de49a48ebe5a465a9a9b77e361c7a3e66866e115e404",
+      "status": "SHA MATCH"
+    },
+    {
+      "group": "ART97 existing source texture",
+      "repo_path": "Existing ART06 original texture (resolve by verified basename + SHA)",
+      "filename": "Bark_Normal.jpg",
+      "bytes": 1228646,
+      "sha256": "9c83be074c950ea1b94c732c0c0291b53b9ba357f932d378bafe3ca3b4418871",
+      "status": "SHA MATCH"
+    },
+    {
+      "group": "ART97 existing source texture",
+      "repo_path": "Existing ART06 original texture (resolve by verified basename + SHA)",
+      "filename": "LeafCard_Albedo.png",
+      "bytes": 234134,
+      "sha256": "ae7a3debc1480ff30ed3e9fc66d97e756ee750def41d89a4f24c8b81c7443954",
+      "status": "SHA MATCH"
+    }
+  ],
+  "bytes_total": 10045650,
+  "prior_offline_records": {
+    "ART82": {
+      "commit": "cdd8891d1803b8309bfc5e0a254feebcde8443e2",
+      "fps": 30,
+      "frames": 85,
+      "duration_s": 2.8,
+      "bone_path_count": 53,
+      "parent_relative_matrix_max_error": 6.109476089477539e-06,
+      "original_bind_deformation_max_error": 5.0067901611328125e-06,
+      "inferred_bind_deformation_error_not_for_use": 0.7461334131658077,
+      "root_delta": 0,
+      "start_end_matrix_error": 0.0
+    },
+    "ART89": {
+      "commit": "608f3d0cbf",
+      "meshes": 6,
+      "triangles": 2702,
+      "external_images": 0
+    },
+    "ART97": {
+      "commit": "334232180913a01e221f86373fd64ab605392e91",
+      "variants": [
+        [
+          "Normal",
+          1704
+        ],
+        [
+          "Altered_Reduced",
+          1438
+        ]
+      ],
+      "source_textures": 3
+    }
+  }
+}
