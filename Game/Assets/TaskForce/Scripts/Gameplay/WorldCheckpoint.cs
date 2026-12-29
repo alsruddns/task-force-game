@@ -18,6 +18,7 @@ namespace TaskForce.Rts
         public SupplyCheckpoint[] supplies;
         public InstallationCheckpoint[] installations;
         public EnvironmentPartCheckpoint[] environmentParts;
+        public TreeVariantCheckpoint[] treeVariants;
         public RevealCheckpoint[] flares, radar;
         public FarmCheckpoint farm;
 
@@ -31,6 +32,10 @@ namespace TaskForce.Rts
             if (environmentParts != null)
                 foreach (var part in environmentParts)
                     if (part?.Valid != true || !WorldIdentity.Add(part.id, ids)) return false;
+
+            if (treeVariants != null)
+                foreach (var tree in treeVariants)
+                    if (tree?.Valid != true || !WorldIdentity.Add(tree.id, ids)) return false;
 
             WaveGradeCounts aliveWave = default;
             int aliveRoam = 0;

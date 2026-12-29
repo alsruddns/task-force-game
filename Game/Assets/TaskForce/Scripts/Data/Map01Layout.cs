@@ -11,6 +11,8 @@ namespace TaskForce.Rts
         public SurvivalWaveSettings survivalWaves = new();
         public RoamingSettings roaming = new();
         public MapEvacuationSettings evacuation = new();
+        public bool enableTreeVariants;
+        [Range(0f, 100f)] public float infectedTreePercent;
 
         [Serializable]
         public struct Region

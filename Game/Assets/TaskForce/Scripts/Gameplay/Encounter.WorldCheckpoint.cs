@@ -33,6 +33,7 @@ namespace TaskForce.Rts
                     .Select(value => value.CaptureInstallation(now, CheckpointFloor(value.transform.position))).ToArray(),
                 flares = FlareVision.CaptureReveal(now), radar = reconRadar.CaptureReveal(now, installedRadars),
                 environmentParts = CaptureEnvironmentParts(),
+                treeVariants = CaptureTreeVariants(),
                 farm = Farming.Capture(positionRandom)
             };
         }
@@ -44,7 +45,7 @@ namespace TaskForce.Rts
             restored = null;
             if (!checkpoint.includesWorld) return true;
             var saved = checkpoint.entities;
-            if (!MatchesEnvironmentParts(saved.environmentParts)) return false;
+            if (!MatchesEnvironmentParts(saved.environmentParts) || !MatchesTreeVariants(saved.treeVariants)) return false;
             if (Farming == null || saved.farm.choice.seed != checkpoint.matchSeed ||
                 saved.farm.position.seed != (checkpoint.matchSeed ^ FarmPositionSeedSalt)) return false;
             var result = new RestoredWorld

@@ -341,7 +341,12 @@ namespace TaskForce.Rts
             if (coreMatch)
             {
                 EnsurePlacementRules();
-                if (map != null) ReadEnvironmentParts();
+                if (map != null)
+                {
+                    ReadEnvironmentParts();
+                    ReadTreeSites();
+                    if (restoring == null) GenerateTreeVariants();
+                }
             }
             Config = config;
             config.Validate();

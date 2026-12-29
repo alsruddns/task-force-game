@@ -119,6 +119,7 @@ namespace TaskForce.Rts
             foreach (var id in saved.squad.selection) checkpointSelection.SelectSingle(allies[id].InstallationOwner, true);
             if (checkpointSelection.Selected.Count > 0)
                 Subtitles.ObserveSelection(checkpointSelection.Selected[0].UnitId, null, null, null, now, allow: false);
+            ApplyTreeVariants(saved.entities.treeVariants);
             SyncRegionalWeather();
             return CheckpointStatus.Ok;
         }
