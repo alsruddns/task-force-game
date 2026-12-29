@@ -158,6 +158,121 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator PassageDoorClosesSafelyAndContinuesThroughPlayerMenu()
+        {
+            const string passageId = "d80f9d7f5a424996a395d6432f9ccfb7";
+            var start = Origin + Vector3.left * 6;
+            var end = Origin + Vector3.right * 6;
+            var profile = new TraitProfile();
+            float beforeScale = Time.timeScale;
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Passage-" + Guid.NewGuid().ToString("N"));
+            NavMeshData data = null;
+            NavMeshDataInstance nav = default;
+            GameObject occupant = null;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                Assert.That(Object.FindObjectsByType<EnvironmentPart>(FindObjectsInactive.Include, FindObjectsSortMode.None), Is.Empty);
+                var door = MakePart(passageId, EnvironmentPartKind.PassageDoor, Origin);
+                var settings = NavMesh.GetSettingsByIndex(0);
+                var filter = new NavMeshQueryFilter { agentTypeID = settings.agentTypeID, areaMask = NavMesh.AllAreas };
+                data = NavMeshBuilder.BuildNavMeshData(settings, new List<NavMeshBuildSource>
+                {
+                    new()
+                    {
+                        shape = NavMeshBuildSourceShape.Box, size = new Vector3(24, 1, 3),
+                        transform = Matrix4x4.Translate(Origin - Vector3.up * .5f)
+                    }
+                }, new Bounds(Origin, new Vector3(26, 8, 6)), Vector3.zero, Quaternion.identity);
+                Assert.That(data, Is.Not.Null);
+                nav = NavMesh.AddNavMeshData(data);
+                Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+                var encounter = command.ActiveEncounter;
+                var roaming = encounter.Roaming;
+                for (int batch = 0; batch < 300 && roaming.Skipped < roaming.Planned; batch++)
+                    roaming.Advance(.00001, _ => RoamingBlock.Terrain);
+                yield return null;
+
+                Assert.That(door.State, Is.EqualTo(EnvironmentPartState.Open));
+                Assert.That(door.damaged.activeInHierarchy && !door.intact.activeInHierarchy, Is.True);
+                Assert.That(NavMesh.SamplePosition(start, out _, .3f, filter), Is.True);
+                Assert.That(NavMesh.SamplePosition(end, out _, .3f, filter), Is.True);
+                yield return WaitFor(() => !NavMesh.Raycast(start, end, out _, filter), "passage starts open");
+
+                occupant = new GameObject("Passage occupancy fixture");
+                occupant.transform.position = Origin;
+                occupant.AddComponent<CapsuleCollider>().center = Vector3.up;
+                occupant.AddComponent<NavMeshAgent>();
+                Assert.That(door.TrySetPassageClosed(true), Is.False);
+                Object.DestroyImmediate(occupant);
+                occupant = null;
+
+                Assert.That(door.TrySetPassageClosed(true), Is.True);
+                Assert.That(door.TrySetPassageClosed(true), Is.False);
+                Assert.That(door.State, Is.EqualTo(EnvironmentPartState.Closed));
+                Assert.That(door.intact.activeInHierarchy && !door.damaged.activeInHierarchy, Is.True);
+                yield return WaitFor(() => NavMesh.Raycast(start, end, out _, filter), "closed door blocks direct passage");
+                var path = new NavMeshPath();
+                NavMesh.CalculatePath(start, end, filter, path);
+                Assert.That(path.status, Is.Not.EqualTo(NavMeshPathStatus.PathComplete));
+
+                Assert.That(encounter.CaptureCheckpoint(out var sample), Is.EqualTo(CheckpointStatus.Ok));
+                var savedParts = sample.entities.environmentParts;
+                Assert.That(savedParts.Single().id, Is.EqualTo(passageId));
+                Assert.That(savedParts[0].passageClosed, Is.True);
+                sample.entities.environmentParts = new[] { savedParts[0], savedParts[0] };
+                Assert.That(sample.Validate(), Is.EqualTo(CheckpointStatus.Corrupt));
+                sample.entities.environmentParts = null;
+                Assert.That(encounter.PreviewCheckpoint(sample, out _), Is.EqualTo(CheckpointStatus.Ok));
+
+                string run = encounter.RunId;
+                Click("Pause Match");
+                Click("Save and End Match Session");
+                GameObject.Find("Match Slot Name").GetComponent<InputField>().text = "Decorative passage";
+                Click("Confirm Match Save");
+                yield return null;
+                yield return null;
+
+                door = MakePart(passageId, EnvironmentPartKind.PassageDoor, Origin);
+                Assert.That(door.PassageClosed, Is.False);
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+                yield return null;
+                Click("Match Save Browser");
+                Click("Continue Slot 0");
+                Assert.That(command.ActiveEncounter.RunId, Is.EqualTo(run));
+                Assert.That(door.PassageClosed && door.intact.activeInHierarchy, Is.True);
+                Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var resumed), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(resumed.entities.environmentParts.Single().id, Is.EqualTo(passageId));
+                yield return WaitFor(() => NavMesh.Raycast(start, end, out _, filter), "restored closed door blocks passage");
+                Assert.That(door.TrySetPassageClosed(false), Is.True);
+                yield return WaitFor(() => !NavMesh.Raycast(start, end, out _, filter), "reopened door clears passage");
+                Assert.That(NavMesh.CalculatePath(start, end, filter, path), Is.True);
+                Assert.That(path.status, Is.EqualTo(NavMeshPathStatus.PathComplete));
+            }
+            finally
+            {
+                Time.timeScale = beforeScale;
+                if (occupant != null) Object.DestroyImmediate(occupant);
+                if (nav.valid) nav.Remove();
+                if (data != null) Object.DestroyImmediate(data);
+                if (Directory.Exists(folder))
+                {
+                    foreach (string directory in Directory.GetDirectories(folder))
+                    {
+                        foreach (string file in Directory.GetFiles(directory)) File.Delete(file);
+                        Directory.Delete(directory);
+                    }
+                    Directory.Delete(folder);
+                }
+            }
+        }
+
         private static EnvironmentPart MakePart(string id, EnvironmentPartKind kind, Vector3 position)
         {
             var root = new GameObject(kind + " fixture");
@@ -166,8 +281,8 @@ namespace TaskForce.Rts.Tests
             var part = root.AddComponent<EnvironmentPart>();
             part.partId = id;
             part.kind = kind;
-            part.maximumDurability = 5;
-            part.damagedAt = 2;
+            part.maximumDurability = kind == EnvironmentPartKind.PassageDoor ? 0 : 5;
+            part.damagedAt = kind == EnvironmentPartKind.PassageDoor ? 0 : 2;
             part.intact = GameObject.CreatePrimitive(PrimitiveType.Cube);
             part.intact.name = "Intact";
             part.intact.layer = LayerMask.NameToLayer("Obstacle");
@@ -180,11 +295,19 @@ namespace TaskForce.Rts.Tests
             obstacle.size = Vector3.one;
             obstacle.carving = true;
             obstacle.carveOnlyStationary = false;
+            if (kind == EnvironmentPartKind.PassageDoor)
+            {
+                part.intact.name = "Closed panel";
+                part.intact.transform.localScale = new Vector3(.6f, 2, 4);
+                part.passageBlocker = part.intact.GetComponent<BoxCollider>();
+            }
             part.damaged = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            part.damaged.name = "Damaged visual";
+            part.damaged.name = kind == EnvironmentPartKind.PassageDoor ? "Parked open panel" : "Damaged visual";
             part.damaged.transform.SetParent(root.transform, false);
             part.damaged.transform.localScale = new Vector3(2, .3f, 2);
             Object.DestroyImmediate(part.damaged.GetComponent<Collider>());
+            if (kind == EnvironmentPartKind.PassageDoor)
+                part.damaged.transform.localPosition = new Vector3(0, 1, 2.8f);
             root.SetActive(true);
             Assert.That(part.ValidDefinition, Is.True);
             return part;
