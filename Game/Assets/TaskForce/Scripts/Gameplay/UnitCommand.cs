@@ -7,7 +7,7 @@ namespace TaskForce.Rts
 {
     public enum MoveCommandStatus
     {
-        Success, NoSelection, InvalidDestination, NoCompletePath, Partial, QueueCancelled
+        Success, NoSelection, InvalidDestination, NoCompletePath, Partial, QueueCancelled, NoWalkableFloor
     }
 
     public readonly struct MoveCommandResult
@@ -378,9 +378,11 @@ namespace TaskForce.Rts
             if (!units[0].Navigation.IsReady)
                 return Publish(MoveCommandStatus.NoCompletePath, 0, count);
 
-            if (!units[0].Navigation.TrySpawnPosition(target, config.sampleRadius, out var center) ||
-                (FloorRules != null && !FloorRules.AllowsMoveSnap(target, center)))
-                return Publish(MoveCommandStatus.InvalidDestination, 0, count);
+            if (!units[0].Navigation.TrySpawnPosition(target, config.sampleRadius, out var center))
+                return Publish(FloorRules != null && mapPreview.Bounds.Contains(MapRoute.Flat(target))
+                    ? MoveCommandStatus.NoWalkableFloor : MoveCommandStatus.InvalidDestination, 0, count);
+            if (FloorRules != null && !FloorRules.AllowsMoveSnap(target, center))
+                return Publish(MoveCommandStatus.NoWalkableFloor, 0, count);
 
             FormationLayout.FillCandidates(center, count, config.formationSpacing, config.extraSearchRings, candidates);
             assigned.Clear();

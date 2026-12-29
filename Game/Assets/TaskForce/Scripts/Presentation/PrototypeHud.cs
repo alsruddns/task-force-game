@@ -914,6 +914,7 @@ namespace TaskForce.Rts
                 MoveCommandStatus.QueueCancelled => "QueuedMoveCancelled",
                 MoveCommandStatus.NoSelection => "SelectUnit",
                 MoveCommandStatus.InvalidDestination => "InvalidDestination",
+                MoveCommandStatus.NoWalkableFloor => "NoWalkableFloor",
                 MoveCommandStatus.NoCompletePath => "NoRoute",
                 _ => "MoveApplied"
             }, result.MovedCount, result.RequestedCount);

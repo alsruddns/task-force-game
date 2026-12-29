@@ -21,10 +21,11 @@ namespace TaskForce.Rts.Tests
         {
             yield return SceneManager.LoadSceneAsync("Map01Floors");
             yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.ProbeProfile = new TraitProfile();
             GameObject.Find("Use default squad").GetComponent<Button>().onClick.Invoke();
             yield return null;
 
-            command = Object.FindFirstObjectByType<UnitCommand>();
             selection = Object.FindFirstObjectByType<UnitSelection>();
             floors = command.FloorRules;
             unit = selection.Units[0];
@@ -78,8 +79,41 @@ namespace TaskForce.Rts.Tests
             finally { UiText.SetLanguage(language, persist: false); }
             other.gameObject.SetActive(false);
             AssertSelectionFloor(UiText.Get("SelectionFloor", 1, 4, 3));
-            Assert.That(command.MoveSelected(Anchor + Vector3.up * 18).Status, Is.EqualTo(MoveCommandStatus.InvalidDestination));
+            Assert.That(command.MoveSelected(Anchor + Vector3.up * 18).Status, Is.EqualTo(MoveCommandStatus.NoWalkableFloor));
+            Assert.That(GameObject.Find("Status").GetComponent<Text>().text, Is.EqualTo(UiText.Get("NoWalkableFloor")));
             yield return MoveTo(Anchor, 1);
+        }
+
+        [UnityTest]
+        public IEnumerator PointerWalksUpAndDownAndAnUnsupportedFloorKeepsTheAcceptedRoute()
+        {
+            var view = GameObject.Find("Floor View Button").GetComponent<Button>();
+            view.onClick.Invoke();
+            view.onClick.Invoke();
+            Assert.That(floors.DisplayedFloor, Is.EqualTo(2));
+            var input = command.GetComponent<RtsInputController>();
+            var camera = input.CameraController.ViewCamera;
+            Vector3 upstairs = Anchor + Vector3.up * 5;
+            camera.transform.SetPositionAndRotation(upstairs + Vector3.up * 100, Quaternion.Euler(90, 0, 0));
+            input.IssueWorldMove(camera.WorldToScreenPoint(upstairs));
+            Assert.That(command.LastResult.Status, Is.EqualTo(MoveCommandStatus.Success));
+            var destination = unit.Navigation.Destination;
+            Assert.That(floors.FloorAt(destination), Is.EqualTo(2));
+
+            Assert.That(command.MoveSelected(Anchor + Vector3.up * 18).Status, Is.EqualTo(MoveCommandStatus.NoWalkableFloor));
+            Assert.That(GameObject.Find("Status").GetComponent<Text>().text, Is.EqualTo(UiText.Get("NoWalkableFloor")));
+            Assert.That(unit.Navigation.Destination, Is.EqualTo(destination));
+            yield return WaitForDestination(upstairs, 2);
+            yield return MoveTo(upstairs + Vector3.right * 5, 2);
+
+            view.onClick.Invoke(); // Floor 3
+            view.onClick.Invoke(); // Automatic
+            view.onClick.Invoke(); // Floor 1
+            Assert.That(floors.DisplayedFloor, Is.EqualTo(1));
+            camera.transform.SetPositionAndRotation(Anchor + Vector3.up * 100, Quaternion.Euler(90, 0, 0));
+            input.IssueWorldMove(camera.WorldToScreenPoint(Anchor));
+            Assert.That(command.LastResult.Status, Is.EqualTo(MoveCommandStatus.Success));
+            yield return WaitForDestination(Anchor, 1);
         }
 
         [UnityTest]
@@ -142,6 +176,11 @@ namespace TaskForce.Rts.Tests
         private IEnumerator MoveTo(Vector3 target, int floor)
         {
             Assert.That(command.MoveSelected(target).Status, Is.EqualTo(MoveCommandStatus.Success), $"path to floor {floor}");
+            yield return WaitForDestination(target, floor);
+        }
+
+        private IEnumerator WaitForDestination(Vector3 target, int floor)
+        {
             float deadline = Time.time + 18;
             while (Vector3.Distance(unit.transform.position, target) > .65f && Time.time < deadline)
                 yield return null;
