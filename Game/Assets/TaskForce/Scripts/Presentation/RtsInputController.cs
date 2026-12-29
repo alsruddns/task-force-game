@@ -206,6 +206,11 @@ namespace TaskForce.Rts
                 CancelGesture();
                 return;
             }
+            if (command.SandboxMember != null)
+            {
+                ReadSandboxInput(keys);
+                return;
+            }
             if (!command.AcceptsWorldInput || Time.timeScale <= 0)
             {
                 CancelJumpPreparation();
@@ -404,6 +409,28 @@ namespace TaskForce.Rts
             CancelGesture();
         }
 
+        private void ReadSandboxInput(Keyboard keys)
+        {
+            if (!command.AcceptsSandboxInput) return;
+            if (keys?.escapeKey.wasPressedThisFrame == true)
+            {
+                command.GetComponent<FormationPanel>().CloseSandboxSession();
+                return;
+            }
+            cameraController.Pan(ReadPan(keys), Time.unscaledDeltaTime);
+            Vector2 position = pointer.ReadValue<Vector2>();
+            if (!IsOverUi(position))
+            {
+                cameraController.Tilt(tilt.ReadValue<float>());
+                int zoomDirection = (ZoomPressed(keys, ShortcutAction.ZoomIn, zoomIn) ? 1 : 0) -
+                    (ZoomPressed(keys, ShortcutAction.ZoomOut, zoomOut) ? 1 : 0);
+                if (zoomDirection != 0) cameraController.Zoom(zoomDirection);
+                bool move = command.Display.Shortcuts.IsDefault(ShortcutAction.WorldCommand)
+                    ? moveOrder.WasPressedThisFrame() : Pressed(keys, ShortcutAction.WorldCommand);
+                if (move) IssueWorldMove(position);
+            }
+        }
+
         internal bool HandleEscape(bool allowPause = true)
         {
             var menu = command.GetComponent<FormationPanel>();
@@ -469,6 +496,15 @@ namespace TaskForce.Rts
         internal void IssueWorldMove(Vector2 position)
         {
             if (command.GetComponent<FormationPanel>()?.BlocksWorldInput == true) return;
+            if (command.SandboxMember != null)
+            {
+                if (command.AcceptsSandboxInput)
+                {
+                    if (TryPickGround(position, out var previewPoint)) command.MoveSelected(previewPoint);
+                    else command.RejectInvalidDestination();
+                }
+                return;
+            }
             if (!command.AcceptsWorldInput || Time.timeScale <= 0) return;
             var evacuation = command.ActiveEncounter?.Evacuation;
             if (evacuation?.VisibleSite is Vector3 site && RescueMarker.Contains(cameraController.ViewCamera, site, position))

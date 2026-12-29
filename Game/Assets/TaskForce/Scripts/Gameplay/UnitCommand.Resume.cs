@@ -28,7 +28,7 @@ namespace TaskForce.Rts
 
         private CheckpointStatus ResumeCheckpoint(MapMatchCheckpoint saved, TraitProfile profile, bool isolated)
         {
-            if (!HasMapSettlement || encounterStarted || restoreAttempted) return CheckpointStatus.Unavailable;
+            if (!HasMapSettlement || encounterStarted || restoreAttempted || SandboxMember != null) return CheckpointStatus.Unavailable;
             var status = saved?.Validate() ?? CheckpointStatus.Unavailable;
             if (status != CheckpointStatus.Ok) return status;
             if (!saved.HasResumeState || (saved.entities?.scheduledLoot != null) != scheduledLootQa ||

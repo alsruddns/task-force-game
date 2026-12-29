@@ -10,6 +10,53 @@ namespace TaskForce.Rts
         private float sandboxSeconds;
         private Button formationSandbox;
 
+        private GameObject sandboxSessionBar;
+        private RtsCameraController sandboxCamera;
+        private MatchCameraPose sandboxCameraBefore;
+        private Canvas sandboxGameplayHud;
+        private bool sandboxHudWasEnabled;
+
+        private void OpenSandboxSession()
+        {
+            sandboxCamera = FindFirstObjectByType<RtsCameraController>();
+            if (sandboxCamera == null || !command.EnterSandboxSession())
+            {
+                Label(saveCard, UiText.Get("SandboxWorldUnavailable"), 24, 354, 620, 30, 16);
+                return;
+            }
+
+            sandboxCameraBefore = sandboxCamera.CaptureMatchPose();
+            sandboxCamera.FocusMapPoint(command.SandboxMember.transform.position);
+            sandboxGameplayHud = FindFirstObjectByType<PrototypeHud>()?.GameplayCanvas;
+            sandboxHudWasEnabled = sandboxGameplayHud != null && sandboxGameplayHud.enabled;
+            if (sandboxGameplayHud != null) sandboxGameplayHud.enabled = false;
+            CloseSaveMenu();
+            overlay.SetActive(false);
+
+            var bar = Element<Image>(saveBackdrop.transform.parent, "Sandbox Session", new Vector2(586, 78), new Vector2(0, -12));
+            bar.rectTransform.anchorMin = bar.rectTransform.anchorMax = bar.rectTransform.pivot = new Vector2(.5f, 1);
+            bar.color = new Color(.065f, .10f, .12f, .95f);
+            sandboxSessionBar = bar.gameObject;
+            Label(bar.transform, UiText.Get("SandboxWorldTitle"), 12, 8, 423, 28, 19);
+            Label(bar.transform, UiText.Get("SandboxWorldHelp", command.Display.Shortcuts.KeyLabel(ShortcutAction.WorldCommand)),
+                12, 39, 423, 32, 15);
+            SaveButton(bar.transform, "Exit Sandbox Session", "SandboxExitMap", 439, 21, 135, CloseSandboxSession);
+        }
+
+        internal void CloseSandboxSession()
+        {
+            if (command.SandboxMember == null) return;
+            command.ExitSandboxSession();
+            sandboxSessionBar.SetActive(false);
+            Destroy(sandboxSessionBar);
+            sandboxCamera.RestoreMatchPose(sandboxCameraBefore);
+            if (sandboxGameplayHud != null) sandboxGameplayHud.enabled = sandboxHudWasEnabled;
+            overlay.SetActive(true);
+            sandboxOpen = true;
+            DrawSandbox();
+        }
+
+
         private void OpenSandbox()
         {
             if (command.ActiveEncounter != null || command.SandboxTimeline?.Valid != true) return;
@@ -56,6 +103,7 @@ namespace TaskForce.Rts
             AddMilestone("Sandbox Arrival", "SandboxArrival", 238, timeline.arrivalSeconds);
             AddMilestone("Sandbox Deadline", "SandboxDeadline", 452, timeline.closeSeconds);
             SaveButton(saveCard, "Reset Sandbox Time", "SandboxReset", 24, 448, 186, () => slider.value = 0);
+            SaveButton(saveCard, "Enter Sandbox Session", "SandboxEnterMap", 222, 448, 277, OpenSandboxSession);
             SaveButton(saveCard, "Close Sandbox Mode", "SaveBack", 511, 448, 143, CloseSaveMenu);
 
             void AddMilestone(string name, string key, float x, float seconds)

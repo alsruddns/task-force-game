@@ -80,6 +80,7 @@ namespace TaskForce.Rts
         private (bool Korean, bool Night, int Current, int Remaining)? shownWorldTime;
 
         private DisplayCanvasScale hudScaling;
+        internal Canvas GameplayCanvas => objectivePanel.GetComponentInParent<Canvas>();
 
         private void Awake()
         {

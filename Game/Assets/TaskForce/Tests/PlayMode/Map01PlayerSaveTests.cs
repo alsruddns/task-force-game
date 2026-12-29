@@ -155,6 +155,46 @@ namespace TaskForce.Rts.Tests
             Assert.That(command.ActiveEncounter, Is.Null);
             Assert.That(Time.timeScale, Is.EqualTo(scale));
 
+            var camera = Object.FindFirstObjectByType<RtsCameraController>();
+            var beforePose = camera.CaptureMatchPose();
+            var originalUnits = command.SquadMembers.ToArray();
+            var originalPositions = originalUnits.Select(unit => unit.transform.position).ToArray();
+            Click("Enter Sandbox Session");
+            var preview = command.SandboxMember;
+            Assert.That(preview, Is.Not.Null);
+            Assert.That(preview.UnitId, Is.EqualTo("map01-sandbox-avatar"));
+            Assert.That(preview.GetComponent<Combatant>(), Is.Null);
+            Assert.That(preview.Inventory, Is.Null);
+            Assert.That(command.ActiveEncounter, Is.Null);
+            Assert.That(command.AcceptsWorldInput, Is.False);
+            Assert.That(originalUnits.Select(unit => unit.gameObject.activeSelf), Is.All.False);
+            Assert.That(Object.FindFirstObjectByType<PrototypeHud>().GameplayCanvas.enabled, Is.False);
+            Assert.That(GameObject.Find("Exit Sandbox Session"), Is.Not.Null);
+            yield return null;
+            Assert.That(command.AcceptsSandboxInput, Is.True);
+
+            var start = preview.transform.position;
+            Assert.That(MapRoute.TryGround(MapRoute.Flat(start) + Vector2.right * 8, out var target), Is.True);
+            camera.FocusMapPoint(target);
+            yield return null;
+            var input = command.GetComponent<RtsInputController>();
+            input.IssueWorldMove(camera.ViewCamera.WorldToScreenPoint(target));
+            Assert.That(command.LastResult.Status, Is.EqualTo(MoveCommandStatus.Success));
+            double deadline = Time.realtimeSinceStartupAsDouble + 5;
+            while (Vector3.Distance(preview.transform.position, target) > 1 && Time.realtimeSinceStartupAsDouble < deadline)
+                yield return null;
+            Assert.That(Vector3.Distance(preview.transform.position, target), Is.LessThanOrEqualTo(1));
+
+            Click("Exit Sandbox Session");
+            Assert.That(command.SandboxMember, Is.Null);
+            Assert.That(command.ActiveEncounter, Is.Null);
+            Assert.That(command.SquadMembers, Is.EqualTo(originalUnits));
+            Assert.That(originalUnits.Select(unit => unit.transform.position), Is.EqualTo(originalPositions));
+            Assert.That(camera.CaptureMatchPose().focus, Is.EqualTo(beforePose.focus));
+            Assert.That(Object.FindFirstObjectByType<PrototypeHud>().GameplayCanvas.enabled, Is.True);
+            Assert.That(formation.SaveMenuOpen, Is.True);
+            slider = GameObject.Find("Sandbox Preview Time").GetComponent<Slider>();
+            Assert.That(slider.value, Is.EqualTo(3300));
             Click("Reset Sandbox Time");
             Assert.That(slider.value, Is.Zero);
             Click("Sandbox Arrival");

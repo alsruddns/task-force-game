@@ -130,7 +130,7 @@ namespace TaskForce.Rts
         internal bool Deploy(SquadFormation formation, TraitProfile profile = null,
             WeatherDifficulty difficulty = WeatherDifficulty.Normal)
         {
-            if (encounterStarted || restoreAttempted) return false;
+            if (encounterStarted || restoreAttempted || SandboxMember != null) return false;
             bool isolated = !TraitProfile.RegularProfileAllowed && ProbeProfile is { IsRegularProfile: false };
             var account = isolated ? ProbeProfile : profile;
             if (difficulty != WeatherDifficulty.Normal && (!HasMapSettlement ||
