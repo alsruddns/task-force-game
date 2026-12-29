@@ -71,6 +71,94 @@ namespace TaskForce.Rts
             floors.FloorAt(origin) == floors.FloorAt(point) &&
             floors.CheckPlacement(point, now) == MapPlacementResult.Placed;
 
+        private sealed class RadioNetworkMarker
+        {
+            internal RadioNetworkCheckpoint State;
+            internal SkillRankData Rank;
+            internal double EndsAt;
+            internal GameObject Marker;
+            internal MapFloorRules.Footprint Footprint;
+        }
+
+        private readonly List<RadioNetworkMarker> radioNetworks = new();
+
+        internal bool PlaceRadioNetwork(Combatant actor, Vector3 point, int rank, double now)
+        {
+            if (!CanPlaceInstallation(actor, point) || !ClassSkills.RadioNetwork.TryGetRank(rank, out var data))
+                return false;
+            return CreateRadioNetwork(new RadioNetworkCheckpoint
+            {
+                id = Guid.NewGuid().ToString("N"), owner = actor.InstallationOwner.UnitId,
+                floor = supportFloors.FloorAt(point), rank = rank, position = point, remaining = data.Duration
+            }, now);
+        }
+
+        private bool CreateRadioNetwork(RadioNetworkCheckpoint state, double now)
+        {
+            double endsAt = now + state.remaining;
+            if (!ClassSkills.RadioNetwork.TryGetRank(state.rank, out var rank) ||
+                supportFloors == null || supportFloors.ReservePlacement(state.position, now, endsAt,
+                    out var footprint) != MapPlacementResult.Placed) return false;
+
+            // Temporary support marker. Tower durability, setup timing and final visuals are still unspecified.
+            var marker = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            marker.name = "Radio Network Marker";
+            marker.GetComponent<Collider>().enabled = false;
+            marker.transform.SetParent(transform, false);
+            marker.transform.position = state.position + Vector3.up * .5f;
+            float width = supportFloors.PlacementWidth * .45f;
+            marker.transform.localScale = new Vector3(width, 1, width);
+            marker.GetComponent<Renderer>().sharedMaterial = installationMaterial;
+            radioNetworks.Add(new RadioNetworkMarker
+            {
+                State = state, Rank = rank, EndsAt = endsAt, Footprint = footprint, Marker = marker
+            });
+            return true;
+        }
+
+        internal (float Reduction, double Remaining) RadioNetworkAt(Vector3 point, double now)
+        {
+            float reduction = 0;
+            double remaining = 0;
+            foreach (var network in radioNetworks)
+            {
+                if (now >= network.EndsAt ||
+                    (network.State.position - point).sqrMagnitude > network.Rank.AreaRadius * network.Rank.AreaRadius)
+                    continue;
+                reduction = Mathf.Max(reduction, network.Rank.CooldownReduction);
+                remaining = Math.Max(remaining, network.EndsAt - now);
+            }
+            return (reduction, remaining);
+        }
+
+        private RadioNetworkCheckpoint[] CaptureRadioNetworks(double now)
+        {
+            var result = new List<RadioNetworkCheckpoint>(radioNetworks.Count);
+            foreach (var network in radioNetworks)
+            {
+                if (now >= network.EndsAt) continue;
+                var state = network.State;
+                result.Add(new RadioNetworkCheckpoint
+                {
+                    id = state.id, owner = state.owner, floor = state.floor, rank = state.rank,
+                    position = state.position, remaining = network.EndsAt - now
+                });
+            }
+            return result.ToArray();
+        }
+
+        private void AdvanceRadioNetworks(double now)
+        {
+            for (int index = radioNetworks.Count - 1; index >= 0; index--)
+            {
+                var network = radioNetworks[index];
+                if (now < network.EndsAt) continue;
+                supportFloors.ReleasePlacement(network.Footprint);
+                Destroy(network.Marker);
+                radioNetworks.RemoveAt(index);
+            }
+        }
+
         internal bool CanPlaceSkillBarricade(Combatant actor, Vector3 point)
         {
             if (!CanPlaceInstallation(actor, point)) return false;
@@ -258,6 +346,7 @@ namespace TaskForce.Rts
         internal void AdvanceInstallations(double now, float seconds)
         {
             if (seconds <= 0) return;
+            AdvanceRadioNetworks(now);
             for (int index = installations.Count - 1; index >= 0; index--)
             {
                 var value = installations[index];

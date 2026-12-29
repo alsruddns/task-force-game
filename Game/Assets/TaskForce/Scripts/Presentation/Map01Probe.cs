@@ -1443,7 +1443,8 @@ namespace TaskForce.Rts
             bool injuries = !target.HasInjury(Injury.Bleeding) && !target.HasInjury(Injury.Minor) && target.HasInjury(Injury.Infection);
 
             selection.SelectSingle(radio, false);
-            bool network = Press("Toggle Skills") && Press("Skill W") && radio.SkillOrders.Result == SkillResult.Applied;
+            bool network = Press("Toggle Skills") && Press("Skill W") &&
+                input.SubmitAimedSkill(new SkillTarget(radio.transform.position)) == SkillResult.Applied;
             double now = Time.timeAsDouble;
             double networkSeconds = target.RadioNetworkSeconds(now);
             double sourceCd = radio.SkillOrders.Read(ClassSkills.RadioNetwork, now).Seconds;

@@ -71,7 +71,7 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator RadioNetworkSnapshotsTargetsAndCooldownsAndRefreshesWithoutStacking()
+        public IEnumerator RadioNetworkFollowsInstalledRangeAndKeepsExistingCooldowns()
         {
             var medic = selection.Units[0];
             var radio = selection.Units[1];
@@ -105,6 +105,8 @@ namespace TaskForce.Rts.Tests
             selection.SelectSingle(radio, false);
             yield return new WaitForSeconds(.15f);
             Press("Skill W");
+            Assert.That(input.AimingSkill, Is.True);
+            Assert.That(input.SubmitAimedSkill(new SkillTarget(Origin)), Is.EqualTo(SkillResult.Applied));
             double now = Time.timeAsDouble;
             Assert.That(radio.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
             Assert.That(radio.SkillOrders.Read(ClassSkills.RadioNetwork, now).Seconds, Is.EqualTo(60).Within(.01));
@@ -117,16 +119,13 @@ namespace TaskForce.Rts.Tests
             Assert.That(command.UseSkill(medic, ClassSkills.FirstAid, default, false), Is.EqualTo(SkillResult.Applied));
             Assert.That(medic.SkillOrders.Read(ClassSkills.FirstAid, now).Seconds, Is.EqualTo(16).Within(.01));
             Assert.That(medic.Navigation.Agent.Warp(Origin + Vector3.left * 75), Is.True);
+            Assert.That(target.RadioNetworkSeconds(now), Is.Zero, "Leaving the area removes the effect immediately.");
+            Assert.That(medic.Navigation.Agent.Warp(Origin + Vector3.left * 40), Is.True);
+            Assert.That(rifle.Navigation.Agent.Warp(Origin + Vector3.forward * 40), Is.True);
+            Assert.That(outside.RadioNetworkSeconds(now), Is.GreaterThan(0), "Entering the area grants the effect.");
             Assert.That(target.RadioNetworkSeconds(now + 29.99), Is.GreaterThan(0));
             Assert.That(target.RadioNetworkSeconds(now + 30), Is.Zero);
             Assert.That(target.SkillCooldownFactorAt(now + 30), Is.EqualTo(.9).Within(.0001));
-
-            Assert.That(medic.Navigation.Agent.Warp(Origin + Vector3.left * 40), Is.True);
-            Assert.That(ClassSkills.RadioNetwork.TryRank(radio.Progression, out var rank), Is.True);
-            caster.ApplyRadioNetwork(rank, now + 5);
-            Assert.That(target.RadioNetworkSeconds(now + 5), Is.EqualTo(30).Within(.001));
-            Assert.That(target.SkillCooldownFactorAt(now + 5), Is.EqualTo(.8).Within(.0001));
-            Assert.That(target.RadioNetworkSeconds(now + 35), Is.Zero);
             Assert.That(scout.gameObject.activeSelf, Is.False);
         }
 

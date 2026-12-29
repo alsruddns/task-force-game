@@ -20,6 +20,7 @@ namespace TaskForce.Rts
         public EnvironmentPartCheckpoint[] environmentParts;
         public TreeVariantCheckpoint[] treeVariants;
         public RevealCheckpoint[] flares, radar;
+        public RadioNetworkCheckpoint[] radioNetworks;
         public FarmCheckpoint farm;
         public ScheduledLootCheckpoint scheduledLoot;
 
@@ -79,8 +80,23 @@ namespace TaskForce.Rts
             foreach (var area in flares.Concat(radar))
                 if (area?.Valid != true || !WorldIdentity.Add(area.id, ids) ||
                     (!string.IsNullOrEmpty(area.owner) && !units.Contains(area.owner))) return false;
+            if (radioNetworks != null)
+                foreach (var row in radioNetworks)
+                    if (row?.Valid != true || !WorldIdentity.Add(row.id, ids) || !units.Contains(row.owner)) return false;
             return true;
         }
+    }
+
+    [Serializable]
+    internal sealed class RadioNetworkCheckpoint
+    {
+        public string id, owner;
+        public int rank, floor;
+        public Vector3 position;
+        public double remaining;
+
+        internal bool Valid => rank is >= 1 and <= 4 && floor > 0 && CheckpointNumber.Vector(position) &&
+            remaining > 0 && ClassSkills.RadioNetwork.TryGetRank(rank, out var data) && remaining <= data.Duration;
     }
 
     internal static class WorldIdentity

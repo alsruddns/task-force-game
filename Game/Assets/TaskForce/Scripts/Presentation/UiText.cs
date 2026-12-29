@@ -607,6 +607,8 @@ namespace TaskForce.Rts
             ["MachineGunner"] = ("Machine Gunner", "기관총병"),
             ["Sniper"] = ("Sniper", "스나이퍼"),
             ["RiotControl"] = ("Riot Control", "진압병"),
+            ["SkillRadioNetworkTooltip"] = ("{0}: place within {1:0.#}m · allies in {2:0.#}m · {3:0.#}s · cooldown −{4:0.#}%\nMP {5} · CD {6:0.#}s",
+                "{0}: {1:0.#}m 이내 설치 · 아군 반경 {2:0.#}m · {3:0.#}초 · 재사용 −{4:0.#}%\nMP {5} · 재사용 {6:0.#}초"),
             ["SkillRadioNetwork"] = ("Radio network", "통신망 구축"),
             ["SkillTrainingFlare"] = ("Flare", "조명탄"),
             ["SkillNetworkRemaining"] = ("Radio {0}s", "통신망 {0}초"),

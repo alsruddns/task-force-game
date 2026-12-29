@@ -106,6 +106,9 @@ namespace TaskForce.Rts
                 else if (definition == ClassSkills.ReconRadar)
                     details = UiText.Get("SkillReconRadarTooltip", label, rank.InstallationHealth, rank.Range,
                         rank.AreaRadius, rank.Duration, rank.Energy, rank.Cooldown);
+                else if (definition.Id == ClassSkills.RadioNetworkId)
+                    details = UiText.Get("SkillRadioNetworkTooltip", label, rank.Range, rank.AreaRadius,
+                        rank.Duration, rank.CooldownReduction * 100, rank.Energy, rank.Cooldown);
                 else if (definition == ClassSkills.ReconLeap)
                     details = UiText.Get("SkillReconLeapTooltip", label, rank.Range, rank.Energy, rank.Cooldown);
                 else if (definition.Id == ClassSkills.FirstAidId)

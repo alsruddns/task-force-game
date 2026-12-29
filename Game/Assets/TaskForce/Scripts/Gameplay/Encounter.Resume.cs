@@ -97,6 +97,11 @@ namespace TaskForce.Rts
                 if (supportFloors == null || supportFloors.ReservePlacement(area.point, now, now + area.remaining) !=
                     MapPlacementResult.Placed) return ResumeGeometryError("legacy reveal", area.id, area.point);
 
+            if (saved.entities.radioNetworks != null)
+                foreach (var network in saved.entities.radioNetworks)
+                    if (!CreateRadioNetwork(network, now))
+                        return ResumeGeometryError("radio network marker", network.id, network.position);
+
             var monsters = new Dictionary<string, Combatant>(StringComparer.Ordinal);
             foreach (var entry in resume.Entities.Monsters.Values)
             {

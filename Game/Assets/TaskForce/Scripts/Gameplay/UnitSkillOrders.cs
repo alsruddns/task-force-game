@@ -570,8 +570,10 @@ namespace TaskForce.Rts
                 ShowSupportPhase(current, SupportActionPhase.Preparing, rank.Preparation);
             }
             if (now < prepareUntil) return false;
+            // The just-placed network must not discount the cast that creates it.
+            double? cooldownBeforePlacement = skill.Id == ClassSkills.RadioNetworkId ? Cooldown(rank, now) : null;
             if (skill.TryCommit?.Invoke(actor, current.Target, rank) == false) return RejectCurrent(SkillResult.InvalidTarget);
-            if (!SpendSkill(skill, rank, recharge, now)) { Fail(SkillResult.Energy); return true; }
+            if (!SpendSkill(skill, rank, recharge, now, cooldownBeforePlacement)) { Fail(SkillResult.Energy); return true; }
             if (skill.TryCommit != null)
             {
                 FinishSupportPresentation(SupportActionPhase.Completed, now);
@@ -583,10 +585,10 @@ namespace TaskForce.Rts
             return AdvanceCurrent(now);
         }
 
-        private bool SpendSkill(SkillDefinition skill, SkillRankData rank, SkillRecharge recharge, double now)
+        private bool SpendSkill(SkillDefinition skill, SkillRankData rank, SkillRecharge recharge, double now, double? cooldown = null)
         {
             if (!actor.PaySkillEnergy(rank.Energy, now)) return false;
-            recharge.Spend(now, Cooldown(rank, now));
+            recharge.Spend(now, cooldown ?? Cooldown(rank, now));
             actor.RecordUse(skill.Id, skill: true);
             return true;
         }

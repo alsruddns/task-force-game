@@ -40,7 +40,9 @@ namespace TaskForce.Rts.Tests
                 Assert.That(ClassSkills.RadioNetwork.TryRank(progress, out var data), Is.True);
                 Assert.That(data.AreaRadius, Is.EqualTo(30 * (rank + 1)));
                 Assert.That(data.CooldownReduction, Is.EqualTo(.1f));
-                Assert.That((data.Energy, data.Cooldown, data.Duration), Is.EqualTo((30, 60d, 30d)));
+                Assert.That(ClassSkills.RadioNetwork.Target, Is.EqualTo(SkillTargetKind.Placement));
+                Assert.That((data.Energy, data.Cooldown, data.Duration, data.Range),
+                    Is.EqualTo((30, 60d, 20d + 10d * rank, 1f)));
                 var passive = ClassSkills.Marksmanship(ClassSkills.Radio, rank);
                 Assert.That(passive.Accuracy, Is.EqualTo(new[] { 0d, .05, .05, .10 }[rank - 1]).Within(.0001));
                 Assert.That(passive.Critical, Is.EqualTo(.05 * rank).Within(.0001));

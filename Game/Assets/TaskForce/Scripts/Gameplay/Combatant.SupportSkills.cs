@@ -65,11 +65,22 @@ namespace TaskForce.Rts
         private double radioNetworkUntil;
         private float radioNetworkReduction;
 
-        internal double RadioNetworkSeconds(double now) =>
-            EligibleForSupport ? System.Math.Max(0, radioNetworkUntil - now) : 0;
+        internal double RadioNetworkSeconds(double now) => EligibleForSupport
+            ? System.Math.Max(radioNetworkUntil - now, ReadInstalledRadioNetwork(now).Remaining)
+            : 0;
 
-        private float RadioNetworkReductionAt(double now) =>
-            RadioNetworkSeconds(now) > 0 ? radioNetworkReduction : 0;
+        private float RadioNetworkReductionAt(double now) => EligibleForSupport
+            ? Mathf.Max(now < radioNetworkUntil ? radioNetworkReduction : 0,
+                ReadInstalledRadioNetwork(now).Reduction)
+            : 0;
+
+        private (float Reduction, double Remaining) ReadInstalledRadioNetwork(double now) =>
+            encounter?.RadioNetworkAt(transform.position, now) ?? default;
+
+        internal bool CanPlaceRadioNetwork(Vector3 point) => encounter.CanPlaceInstallation(this, point);
+
+        internal bool PlaceRadioNetwork(Vector3 point) =>
+            encounter.PlaceRadioNetwork(this, point, ClassRank(GrowthSkill.W), Time.timeAsDouble);
 
         internal bool HasGroupAidTarget(float radius)
         {

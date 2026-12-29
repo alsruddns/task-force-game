@@ -113,15 +113,16 @@ namespace TaskForce.Rts
             }, null, (actor, target, rank) => actor.CanStartReconLeap(target.Point, rank.Range), labelKey: "SkillReconLeap",
             tryCommit: (actor, target, rank) => actor.TryReconLeap(target.Point, rank.Range));
 
-        internal static readonly SkillDefinition RadioNetwork = new("radio-network", GrowthSkill.W, 1,
-            SkillDelivery.Instant, SkillTargetKind.Self, new SkillRankData[]
+        internal const string RadioNetworkId = "radio-network";
+        internal static readonly SkillDefinition RadioNetwork = new(RadioNetworkId, GrowthSkill.W, 1,
+            SkillDelivery.Instant, SkillTargetKind.Placement, new SkillRankData[]
             {
-                new(30, 60, duration: 30, areaRadius: 60, cooldownReduction: .1f),
-                new(30, 60, duration: 30, areaRadius: 90, cooldownReduction: .1f),
-                new(30, 60, duration: 30, areaRadius: 120, cooldownReduction: .1f),
-                new(30, 60, duration: 30, areaRadius: 150, cooldownReduction: .1f)
-            }, (actor, _, rank) => actor.ApplyRadioNetwork(rank, UnityEngine.Time.timeAsDouble),
-            labelKey: "SkillRadioNetwork");
+                new(30, 60, range: Encounter.PlacementReach, duration: 30, areaRadius: 60, cooldownReduction: .1f),
+                new(30, 60, range: Encounter.PlacementReach, duration: 40, areaRadius: 90, cooldownReduction: .1f),
+                new(30, 60, range: Encounter.PlacementReach, duration: 50, areaRadius: 120, cooldownReduction: .1f),
+                new(30, 60, range: Encounter.PlacementReach, duration: 60, areaRadius: 150, cooldownReduction: .1f)
+            }, null, (actor, target, _) => actor.CanPlaceRadioNetwork(target.Point),
+            labelKey: "SkillRadioNetwork", tryCommit: (actor, target, _) => actor.PlaceRadioNetwork(target.Point));
 
         internal const string RadioSupplyId = "training-supply-support";
         internal static readonly SkillDefinition RadioSupply = new(RadioSupplyId, GrowthSkill.Training, 4,
