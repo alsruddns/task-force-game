@@ -1,0 +1,47 @@
+{
+  "status": "PASS",
+  "normal": {
+    "meshes": 2,
+    "vertices": 2684,
+    "triangles": 1704,
+    "material_slots": 2,
+    "bounds_min": [
+      -1.7232837677001953,
+      -1.6984272003173828,
+      0.0
+    ],
+    "bounds_max": [
+      1.9681243896484375,
+      2.0067543983459473,
+      4.844158172607422
+    ]
+  },
+  "infected": {
+    "meshes": 3,
+    "vertices": 2668,
+    "triangles": 2446,
+    "material_slots": 5,
+    "bounds_min": [
+      -1.7232837677001953,
+      -1.6984272003173828,
+      0.0
+    ],
+    "bounds_max": [
+      1.9681243896484375,
+      1.928225040435791,
+      4.844158172607422
+    ]
+  },
+  "normal_source_ordered_vertex_errors": [
+    0.0,
+    0.0
+  ],
+  "normal_altered_bark_geometry_equal": true,
+  "packed_exact_sha256": {
+    "Bark_Albedo.jpg": "4e0093f407b3a1120a36de49a48ebe5a465a9a9b77e361c7a3e66866e115e404",
+    "Bark_Normal.jpg": "9c83be074c950ea1b94c732c0c0291b53b9ba357f932d378bafe3ca3b4418871",
+    "LeafCard_Albedo.png": "ae7a3debc1480ff30ed3e9fc66d97e756ee750def41d89a4f24c8b81c7443954"
+  },
+  "fallback_triangles": 1438,
+  "runtime_integration": false
+}

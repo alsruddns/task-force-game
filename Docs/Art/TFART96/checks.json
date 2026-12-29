@@ -1,0 +1,106 @@
+{
+  "source_files": {
+    "Map01_Realism.fbx": "40f8e4fcb73a8509d9268777eba5a3b5ab0face2badd9bc6f579ee7e6061549f",
+    "Bark_Albedo.jpg": "4e0093f407b3a1120a36de49a48ebe5a465a9a9b77e361c7a3e66866e115e404",
+    "Bark_Normal.jpg": "9c83be074c950ea1b94c732c0c0291b53b9ba357f932d378bafe3ca3b4418871",
+    "LeafCard_Albedo.png": "ae7a3debc1480ff30ed3e9fc66d97e756ee750def41d89a4f24c8b81c7443954"
+  },
+  "source_commit": "bc91346516b30dadc864e308aef2ed6552993a02",
+  "portable_source_objects": [
+    "Env_RealTree_00_Bark",
+    "Env_RealTree_00_Leaves"
+  ],
+  "source_pivot_world": [
+    -30.948877334594727,
+    -8.1339750289917,
+    -0.015166129916906357
+  ],
+  "normal": {
+    "meshes": 2,
+    "vertices": 2684,
+    "triangles": 1704,
+    "material_slots": 2,
+    "unique_materials": [
+      "ART96 exact existing bark review",
+      "ART96 exact existing foliage review"
+    ],
+    "bounds_min": [
+      -1.7232837677001953,
+      -1.6984272003173828,
+      0.0
+    ],
+    "bounds_max": [
+      1.9681243896484375,
+      2.0067543983459473,
+      4.844158172607422
+    ],
+    "origins": [
+      [
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0
+      ]
+    ]
+  },
+  "infected": {
+    "meshes": 3,
+    "vertices": 2668,
+    "triangles": 2446,
+    "material_slots": 5,
+    "unique_materials": [
+      "ART96 altered muted bark tint",
+      "ART96 exact existing foliage review",
+      "ART96 fictional dark violet organic motifs",
+      "ART96 fictional muted violet foliage",
+      "ART96 fictional pale-violet edge motifs"
+    ],
+    "bounds_min": [
+      -1.7232837677001953,
+      -1.6984272003173828,
+      0.0
+    ],
+    "bounds_max": [
+      1.9681243896484375,
+      1.928225040435791,
+      4.844158172607422
+    ],
+    "origins": [
+      [
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        7.450580596923828e-09,
+        1.4901161193847656e-08,
+        0.0
+      ]
+    ]
+  },
+  "removed_leaf_faces": 133,
+  "new_external_images": 0,
+  "packed_images": {
+    "Bark_Albedo.jpg": "4e0093f407b3a1120a36de49a48ebe5a465a9a9b77e361c7a3e66866e115e404",
+    "Bark_Normal.jpg": "9c83be074c950ea1b94c732c0c0291b53b9ba357f932d378bafe3ca3b4418871",
+    "LeafCard_Albedo.png": "ae7a3debc1480ff30ed3e9fc66d97e756ee750def41d89a4f24c8b81c7443954"
+  },
+  "source_geometry_normal_tris": 1704,
+  "game_integration": false,
+  "render_count": 8,
+  "fallback": {
+    "triangles": 1438,
+    "meshes": 2,
+    "slots": 3,
+    "note": "Hide optional fictional surface motifs; preserve altered bark and foliage colors. No runtime LOD."
+  }
+}
