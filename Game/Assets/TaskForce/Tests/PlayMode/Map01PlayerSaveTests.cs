@@ -3236,14 +3236,16 @@ namespace TaskForce.Rts.Tests
             command.GetComponent<FormationPanel>().UseTraitProfile(profile);
             GameObject.Find("Team Name").GetComponent<InputField>().text = "Radio support QA";
             Click("Add Radio Operator (4 max)");
-            Click("Leader 1");
+            Click("Add Radio Operator (4 max)");
+            Click("Add Medic (2 max)");
+            Click("Leader 3");
             Click("Start combat");
             yield return null;
             yield return null;
 
             var encounter = command.ActiveEncounter;
             SkipRoamingFixture(encounter);
-            var unit = command.SquadMembers.Single();
+            var unit = command.SquadMembers[0];
             var actor = unit.GetComponent<Combatant>();
             Assert.That(unit.Progression.InvestSkill(GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
             var point = Map01Probe.CampfirePad;
@@ -3282,11 +3284,66 @@ namespace TaskForce.Rts.Tests
             Assert.That(encounter.RadioNetworkAt(point, now).Reduction, Is.EqualTo(.1f));
             Assert.That(encounter.RadioNetworkAt(point + Vector3.right * 61, now).Reduction, Is.Zero);
             Assert.That(encounter.PlacementFloors.CheckPlacement(point, now), Is.EqualTo(MapPlacementResult.Occupied));
-            encounter.AdvanceInstallations(now + restored.remaining + .01, .01f);
-            Assert.That(encounter.RadioNetworkAt(point, now).Reduction, Is.Zero);
+            var selection = command.GetComponent<UnitSelection>();
+            input = command.GetComponent<RtsInputController>();
+            var medic = command.SquadMembers[2];
+            var recipient = medic.GetComponent<Combatant>();
+            var otherRadio = command.SquadMembers[1];
+            medic.Progression.AwardExperience(250);
+            Assert.That(medic.Progression.InvestSkill(GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(medic.Progression.InvestSkill(GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(MapRoute.TryGround(MapRoute.Flat(point) + Vector2.left * 70, out var outside), Is.True);
+            Assert.That(medic.Navigation.Agent.Warp(outside), Is.True);
+            selection.SelectSingle(medic, false);
+            yield return new WaitForSecondsRealtime(.15f);
+            Assert.That(GameObject.Find("Skill Status").GetComponent<Text>().text, Does.Not.Contain("10%"));
+            recipient.ReceiveDirectHealthDamage(120);
+            Assert.That(command.UseSkill(medic, SkillCatalog.SelfAid, default, false), Is.EqualTo(SkillResult.Applied));
+            double selfAidEnds = Time.timeAsDouble + medic.SkillOrders.Read(SkillCatalog.SelfAid, Time.timeAsDouble).Seconds;
+            Assert.That(selfAidEnds - Time.timeAsDouble, Is.EqualTo(30).Within(.01));
+
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(medic, point, Vector3.forward), Is.True);
+            yield return new WaitForSecondsRealtime(.15f);
+            AssertNetworkLabel(recipient);
+            var secondPoint = point + Vector3.right * 6;
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(otherRadio, secondPoint, Vector3.back), Is.True);
+            Assert.That(otherRadio.Progression.InvestSkill(GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+            selection.SelectSingle(otherRadio, false);
+            input.PressSkill(GrowthSkill.W, append: false);
+            Assert.That(input.SubmitAimedSkill(new SkillTarget(secondPoint)), Is.EqualTo(SkillResult.Applied));
+            now = Time.timeAsDouble;
+            Assert.That(encounter.CaptureCheckpoint(out var overlap), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(overlap.entities.radioNetworks.Select(network => network.id).Distinct().Count(), Is.EqualTo(2));
+            Assert.That(recipient.RadioNetworkEffectAt(now).Reduction, Is.EqualTo(.1f));
+            Assert.That(now + medic.SkillOrders.Read(SkillCatalog.SelfAid, now).Seconds, Is.EqualTo(selfAidEnds).Within(.01));
+            selection.SelectSingle(medic, false);
+            Assert.That(command.UseSkill(medic, ClassSkills.FirstAid, default, false), Is.EqualTo(SkillResult.Applied));
+            Assert.That(medic.SkillOrders.Read(ClassSkills.FirstAid, now).Seconds, Is.EqualTo(18).Within(.01));
+            yield return new WaitForSecondsRealtime(.15f);
+            AssertNetworkLabel(recipient);
+
+            double firstEnds = now + overlap.entities.radioNetworks.Single(network => network.id == placed.id).remaining;
+            double secondEnds = now + overlap.entities.radioNetworks.Single(network => network.id != placed.id).remaining;
+            encounter.AdvanceInstallations((firstEnds + secondEnds) / 2, .01f);
             Assert.That(encounter.PlacementFloors.CheckPlacement(point, now), Is.EqualTo(MapPlacementResult.Placed));
+            Assert.That(encounter.PlacementFloors.CheckPlacement(secondPoint, now), Is.EqualTo(MapPlacementResult.Occupied));
+            Assert.That(recipient.RadioNetworkEffectAt(now).Reduction, Is.EqualTo(.1f));
+            encounter.AdvanceInstallations(secondEnds + .01, .01f);
+            Assert.That(encounter.RadioNetworkAt(point, now).Reduction, Is.Zero);
+            Assert.That(encounter.PlacementFloors.CheckPlacement(secondPoint, now), Is.EqualTo(MapPlacementResult.Placed));
             Assert.That(encounter.CaptureCheckpoint(out var expired), Is.EqualTo(CheckpointStatus.Ok));
             Assert.That(expired.entities.radioNetworks, Is.Empty);
+            yield return new WaitForSecondsRealtime(.15f);
+            Assert.That(GameObject.Find("Skill Status").GetComponent<Text>().text, Does.Not.Contain("10%"));
+
+            static void AssertNetworkLabel(Combatant target)
+            {
+                var active = target.RadioNetworkEffectAt(Time.timeAsDouble);
+                Assert.That(active.Reduction, Is.EqualTo(.1f));
+                string current = UiText.Get("SkillNetworkRemaining", active.Reduction * 100, Math.Ceiling(active.Remaining));
+                string previous = UiText.Get("SkillNetworkRemaining", active.Reduction * 100, Math.Ceiling(active.Remaining) + 1);
+                Assert.That(GameObject.Find("Skill Status").GetComponent<Text>().text, Does.Contain(current).Or.Contain(previous));
+            }
         }
 
         [UnityTest]

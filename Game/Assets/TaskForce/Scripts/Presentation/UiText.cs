@@ -695,7 +695,7 @@ namespace TaskForce.Rts
                 "{0}: {1:0.#}m 이내 설치 · 아군 반경 {2:0.#}m · {3:0.#}초 · 재사용 −{4:0.#}%\nMP {5} · 재사용 {6:0.#}초"),
             ["SkillRadioNetwork"] = ("Radio network", "통신망 구축"),
             ["SkillTrainingFlare"] = ("Flare", "조명탄"),
-            ["SkillNetworkRemaining"] = ("Radio {0}s", "통신망 {0}초"),
+            ["SkillNetworkRemaining"] = ("Radio CD −{0:0.#}% ({1}s)", "통신망 쿨타임 −{0:0.#}% ({1}초)"),
             ["SkillMarksmanship"] = ("Marksmanship training", "사격술 훈련"),
             ["SkillSniperTraining"] = ("Sniper training", "저격훈련"),
             ["TrainingTooltip"] = ("{0} Lv {1}\nAccuracy +{2:0} pp · Critical +{3:0} pp · Critical damage +{4:0} pp",

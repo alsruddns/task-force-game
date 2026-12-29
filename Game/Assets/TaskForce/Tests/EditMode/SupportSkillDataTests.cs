@@ -61,6 +61,19 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void RadioSupportPlacementUsesAuthoredRangeDurationAndCooldownBonus()
+        {
+            var support = ClassSkills.RadioNetwork;
+            Assert.That(support.Target, Is.EqualTo(SkillTargetKind.Placement));
+            for (int tier = 1; tier <= 4; tier++)
+            {
+                Assert.That(support.TryGetRank(tier, out var data), Is.True);
+                Assert.That((data.Range, data.AreaRadius, data.Duration, data.CooldownReduction, data.Energy, data.Cooldown),
+                    Is.EqualTo((1f, 30f * (tier + 1), 20d + 10d * tier, .1f, 30, 60d)));
+            }
+        }
+
+        [Test]
         public void RadioInvestmentsExposeApprovedPassivesAndRadiusCurve()
         {
             var progress = MatchCoreRules.NewProgression();

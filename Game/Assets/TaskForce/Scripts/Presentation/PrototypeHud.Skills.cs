@@ -229,7 +229,7 @@ namespace TaskForce.Rts
             string status = UiText.Get("Skill" + result);
             if (orders.LastFailure != SkillResult.None && orders.LastFailure != result)
                 status += " · " + UiText.Get("SkillLastFailure", UiText.Get("Skill" + orders.LastFailure));
-            double networkSeconds = actor.RadioNetworkSeconds(now);
+            var network = actor.RadioNetworkEffectAt(now);
             var leaderAura = actor.ActiveLeaderAura;
             if (leaderAura.Role != null)
                 status += " · " + UiText.Get("LeaderAuraStatus", UiText.Role(leaderAura.Role, leaderAura.Role));
@@ -245,7 +245,8 @@ namespace TaskForce.Rts
             if (stimulantMovement.Remaining > 0 && stimulantMovement.Bonus > 0)
                 status += " · " + UiText.Get("SkillStimulantMovementActive", stimulantMovement.Bonus,
                     Math.Ceiling(stimulantMovement.Remaining));
-            if (networkSeconds > 0) status += " · " + UiText.Get("SkillNetworkRemaining", Math.Ceiling(networkSeconds));
+            if (network.Remaining > 0)
+                status += " · " + UiText.Get("SkillNetworkRemaining", network.Reduction * 100, Math.Ceiling(network.Remaining));
             double firepowerSeconds = actor.FirepowerSeconds(now);
             if (firepowerSeconds > 0) status += " · " + UiText.Get("SkillFirepowerRemaining", Math.Ceiling(firepowerSeconds));
             skillStatus.text = input.AimingSkill ? UiText.Get(input.AimingSupport ? "SkillAimSupport" : "SkillAim") :

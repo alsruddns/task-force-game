@@ -65,17 +65,17 @@ namespace TaskForce.Rts
         private double radioNetworkUntil;
         private float radioNetworkReduction;
 
-        internal double RadioNetworkSeconds(double now) => EligibleForSupport
-            ? System.Math.Max(radioNetworkUntil - now, ReadInstalledRadioNetwork(now).Remaining)
-            : 0;
+        internal double RadioNetworkSeconds(double now) => RadioNetworkEffectAt(now).Remaining;
 
-        private float RadioNetworkReductionAt(double now) => EligibleForSupport
-            ? Mathf.Max(now < radioNetworkUntil ? radioNetworkReduction : 0,
-                ReadInstalledRadioNetwork(now).Reduction)
-            : 0;
+        private float RadioNetworkReductionAt(double now) => RadioNetworkEffectAt(now).Reduction;
 
-        private (float Reduction, double Remaining) ReadInstalledRadioNetwork(double now) =>
-            encounter?.RadioNetworkAt(transform.position, now) ?? default;
+        internal (float Reduction, double Remaining) RadioNetworkEffectAt(double now)
+        {
+            if (!EligibleForSupport) return default;
+            var installed = encounter?.RadioNetworkAt(transform.position, now) ?? default;
+            return (Mathf.Max(now < radioNetworkUntil ? radioNetworkReduction : 0, installed.Reduction),
+                System.Math.Max(radioNetworkUntil - now, installed.Remaining));
+        }
 
         internal bool CanPlaceRadioNetwork(Vector3 point) => encounter.CanPlaceInstallation(this, point);
 
