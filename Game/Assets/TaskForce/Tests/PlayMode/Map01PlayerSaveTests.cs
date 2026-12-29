@@ -537,6 +537,172 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SoloMap01SessionRunsFromFormationThroughReturn() => Map01SessionThroughReturn(1);
+
+        [UnityTest]
+        public IEnumerator EightMemberMap01SessionRunsFromFormationThroughReturn() => Map01SessionThroughReturn(8);
+
+        private IEnumerator Map01SessionThroughReturn(int squadSize)
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            command.Display = new GameDisplayOptions();
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, squadSize), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            Assert.That(encounter.Roaming.Created, Is.Zero);
+            Assert.That(encounter.IsProductionSurvival, Is.True);
+            Assert.That(encounter.Weather.Radio.Kind, Is.EqualTo(WeatherCycle.RadioMessageKind.Current));
+            Assert.That(encounter.Wind.Value.interval, Is.Zero);
+            Assert.That(encounter.Evacuation.Phase, Is.EqualTo(EvacuationPhase.Hidden));
+            string runId = encounter.RunId;
+            var rosterIds = command.SquadMembers.Select(unit => unit.UnitId).ToArray();
+            Assert.That(rosterIds, Has.Length.EqualTo(squadSize));
+            var member = command.SquadMembers[0];
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            yield return null;
+            yield return null;
+            Debug.Log($"TFCORE47F {squadSize}: formation, immediate weather and initial wind");
+
+            var fixedTreatment = encounter.SupplyCrates.Where(pile => pile.Source == SupplySource.Fixed &&
+                    !pile.IsEmpty && pile.MarkerItem?.Definition.Kind == ItemKind.Treatment)
+                .OrderBy(pile => (member.transform.position - pile.Position).sqrMagnitude).First();
+            Guid pileId = fixedTreatment.EntityId;
+            Guid itemId = fixedTreatment.MarkerItem.InstanceId;
+            var clear = member.transform.position + Vector3.forward * 12;
+            Assert.That(MapRoute.TryGround(MapRoute.Flat(clear), out var movePoint), Is.True);
+            var input = command.GetComponent<RtsInputController>();
+            var camera = input.CameraController.ViewCamera;
+            PointCameraAt(movePoint);
+            input.IssueWorldMove(camera.WorldToScreenPoint(movePoint));
+            Assert.That(command.LastResult.Status, Is.EqualTo(MoveCommandStatus.Success));
+            yield return Until(() => Vector3.Distance(member.transform.position, movePoint) < 1, "ordinary right-click move");
+
+            PickupMarker(command, fixedTreatment);
+            yield return Until(() => fixedTreatment.IsEmpty, "right-click pickup of authored treatment");
+            Assert.That(fixedTreatment.Revision, Is.EqualTo(1));
+            Assert.That(member.Inventory.At(0).InstanceId, Is.EqualTo(itemId));
+            Assert.That(Object.FindFirstObjectByType<PrototypeHud>().ToggleSkillInvestment(), Is.True);
+            long points = member.Progression.SkillPoints;
+            Click("Invest Training");
+            Assert.That(member.Progression.SkillPoints, Is.EqualTo(points - 1));
+            Assert.That(member.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(1));
+            Assert.That(Object.FindFirstObjectByType<PrototypeHud>().ToggleSkillInvestment(), Is.True);
+            var actor = member.GetComponent<Combatant>();
+            actor.ReceiveDirectHealthDamage(10); // Synthetic HP deficit without a combat interaction.
+            yield return null;
+            Click("Use Treatment Button");
+            yield return Until(() => member.Inventory.Count("treatment") == 0, "ordinary support item use");
+            Assert.That(actor.CurrentHealth, Is.EqualTo(actor.Maximum));
+            Debug.Log($"TFCORE47F {squadSize}: ground move, fixed pickup, training spend and support item consumed");
+
+            var evacuation = encounter.Evacuation;
+            var rescue = encounter.SideObjectives.Sites.Single(site => site.Id == SurvivalObjectiveRules.Rescue);
+            Assert.That(GameObject.Find("Side Objectives HUD"), Is.Null);
+            evacuation.Advance(rescue.AvailableAt - evacuation.Elapsed);
+            Assert.That(Map01Probe.ApproachObjective(command, rescue), Is.True);
+            yield return null;
+            Click("Side objective 1");
+            Assert.That(encounter.SideObjectives.Capture(), Is.EqualTo(new[] { rescue.Id }));
+            Assert.That(command.InteractWithObjective(rescue), Is.False);
+
+            evacuation.Advance(2699 - evacuation.Elapsed);
+            Assert.That(evacuation.VisibleSite, Is.Null);
+            evacuation.Advance(1);
+            Assert.That(evacuation.Phase, Is.EqualTo(EvacuationPhase.Incoming));
+            Vector3 boat = evacuation.VisibleSite.Value;
+            Assert.That(evacuation.CanBoard, Is.False);
+            evacuation.Advance(2999 - evacuation.Elapsed);
+            var path = new NavMeshPath();
+            Vector3 approach = default;
+            bool hasApproach = new[] { Vector2.right, Vector2.left, Vector2.up, Vector2.down }.Any(direction =>
+                MapRoute.TryGround(MapRoute.Flat(boat) + direction * (evacuation.BoardingRadius + 12), out approach) &&
+                member.Navigation.Agent.Warp(approach) && member.Navigation.TryPlan(boat, path));
+            Assert.That(hasApproach, Is.True, "reachable point outside the boarding radius");
+            PointCameraAt(boat);
+            Vector2 shipMarker = camera.WorldToScreenPoint(boat + Vector3.up);
+            input.IssueWorldMove(shipMarker);
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Blocked));
+            Assert.That(member.HasExtracted, Is.False);
+
+            evacuation.Advance(1);
+            Assert.That(evacuation.Phase, Is.EqualTo(EvacuationPhase.Boarding));
+            input.IssueWorldMove(shipMarker);
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Moving));
+            Debug.Log($"TFCORE47F {squadSize}: Alpha complete once; 45m reveal; 49:59 blocked; 50m boarding order");
+
+            const string saveName = "Map01 full player flow";
+            yield return SaveGeneratorAndReturn(profile, saveName);
+            var (restoredCommand, saved) = ContinueGeneratorSave(profile, saveName);
+            command = restoredCommand;
+            yield return null;
+            encounter = command.ActiveEncounter;
+            evacuation = encounter.Evacuation;
+            member = command.SquadMembers[0];
+            Assert.That(encounter.RunId, Is.EqualTo(runId));
+            Assert.That(command.SquadMembers.Select(unit => unit.UnitId), Is.EqualTo(rosterIds));
+            Assert.That(evacuation.VisibleSite, Is.EqualTo(boat));
+            Assert.That(saved.squad.members[0].deferred.Single().kind, Is.EqualTo("boarding"));
+            Assert.That(member.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(1));
+            Assert.That(member.Inventory.Count("treatment"), Is.Zero);
+            Assert.That(saved.entities.supplies.Any(pile => pile.id == pileId.ToString("N")), Is.False);
+            Assert.That(encounter.SupplyCrates.Any(pile => pile.EntityId == pileId ||
+                (pile.Source == SupplySource.Fixed && !pile.IsEmpty && pile.Position == fixedTreatment.Position)), Is.False);
+            Assert.That(encounter.SideObjectives.Capture(), Is.EqualTo(new[] { rescue.Id }));
+            Assert.That(command.SkippedCheckpointOrders, Is.Empty);
+            yield return Until(() => member.HasExtracted, "restored boarding order without a second click");
+
+            if (squadSize > 1)
+            {
+                Assert.That(evacuation.Result, Is.Null);
+                evacuation.Advance(3299 - evacuation.Elapsed);
+                encounter.ResolveMapEvacuation();
+                Assert.That(evacuation.Result, Is.Null);
+                Assert.That(evacuation.CanBoard, Is.True);
+                evacuation.Advance(1);
+                Assert.That(evacuation.CanBoard, Is.False);
+                Assert.That(encounter.BoardRescue(command.SquadMembers[1]), Is.EqualTo(SkillResult.Blocked));
+                encounter.ResolveMapEvacuation();
+                Assert.That(evacuation.Result.Elapsed, Is.EqualTo(3300));
+            }
+
+            var result = evacuation.Result;
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result.Extracted, Is.EqualTo(1));
+            Assert.That(result.Missing, Is.EqualTo(squadSize - 1));
+            Assert.That(result.Outcome, Is.EqualTo(squadSize == 1 ? EvacuationOutcome.All : EvacuationOutcome.Partial));
+            Assert.That(encounter.CompletedSurvival.completedObjectives, Is.EqualTo(new[] { rescue.Id }));
+            Assert.That(profile.MatchHistoryCount, Is.EqualTo(1));
+            decimal balance = profile.ExactExperience;
+            encounter.ResolveMapEvacuation();
+            Assert.That(evacuation.Result, Is.SameAs(result));
+            Assert.That(profile.Settle(encounter.CompletedSurvival), Is.SameAs(encounter.Settlement));
+            Assert.That(profile.ExactExperience, Is.EqualTo(balance));
+            yield return null;
+            Click("Return to Formation");
+            yield return null;
+            yield return null;
+            Object.FindFirstObjectByType<FormationPanel>().UseTraitProfile(profile);
+            Click("Open Match History");
+            Assert.That(GameObject.Find("Match History Card"), Is.Not.Null);
+            Assert.That(profile.MatchHistoryCount, Is.EqualTo(1));
+            Debug.Log($"TFCORE47F {squadSize}: same run and single settlement; result={result.Outcome}; time={result.Elapsed:0.00}; boarded={result.Extracted}; missing={result.Missing}");
+
+            void PointCameraAt(Vector3 point) =>
+                camera.transform.SetPositionAndRotation(point + Vector3.up * 120, Quaternion.Euler(90, 0, 0));
+
+            static IEnumerator Until(System.Func<bool> condition, string description)
+            {
+                double timeout = Time.realtimeSinceStartupAsDouble + 10;
+                while (!condition() && Time.realtimeSinceStartupAsDouble < timeout) yield return null;
+                Assert.That(condition(), Is.True, description);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SoloRescueApproachContinuesToFullResult() => CheckRescueApproach(1, boardEveryone: true);
 
         [UnityTest]
