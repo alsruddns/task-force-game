@@ -1721,6 +1721,56 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator HospitalExteriorSupplyRouteResumesWithoutRegisteringADoor()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            yield return null;
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+
+            // These are the authored exterior hospital supplies, not inferred building entrances.
+            var first = FindFixedSupply("treatment", new Vector3(630, 0, 15));
+            var last = FindFixedSupply("field-infirmary", new Vector3(638, 0, 15));
+            var unit = command.SquadMembers.Single();
+            string unitId = unit.UnitId;
+            Assert.That(unit.Navigation.Agent.Warp(first.Position), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            Assert.That(command.MoveSelected(last.Position).Status, Is.EqualTo(MoveCommandStatus.Success));
+            Vector3 destination = unit.Navigation.Destination;
+            Assert.That(unit.Navigation.HasDestination, Is.True);
+            Assert.That(encounter.CaptureEnvironmentParts(), Is.Null);
+
+            yield return SaveGeneratorAndReturn(profile, "Hospital exterior route");
+            MapMatchCheckpoint state;
+            (command, state) = ContinueGeneratorSave(profile, "Hospital exterior route");
+            Assert.That(state.squad.members.Single().hasDestination, Is.True);
+            Assert.That(state.entities.environmentParts, Is.Null.Or.Empty);
+            yield return null;
+            encounter = command.ActiveEncounter;
+            unit = command.SquadMembers.Single();
+            Assert.That(unit.UnitId, Is.EqualTo(unitId));
+            Assert.That(unit.Navigation.Destination, Is.EqualTo(destination));
+            Assert.That(command.SkippedCheckpointOrders, Is.Empty);
+            double deadline = Time.realtimeSinceStartupAsDouble + 5;
+            while (Vector3.Distance(unit.transform.position, destination) > unit.Navigation.Agent.stoppingDistance + .25f &&
+                Time.realtimeSinceStartupAsDouble < deadline)
+                yield return null;
+            Assert.That(Vector3.Distance(unit.transform.position, destination), Is.LessThanOrEqualTo(unit.Navigation.Agent.stoppingDistance + .25f));
+            Assert.That(encounter.CaptureEnvironmentParts(), Is.Null);
+            Debug.Log($"TFCORE40A: exterior route {first.Position} to {last.Position}; same member reached {destination} after Continue.");
+
+            SupplyCrate FindFixedSupply(string item, Vector3 position) =>
+                encounter.SupplyCrates.Single(crate => crate.Source == SupplySource.Fixed &&
+                    crate.Equipment?.Id == item && Vector3.Distance(crate.Position, position) < .7f);
+        }
+
+        [UnityTest]
         public IEnumerator FarmLootLedgerCountsActualPilesAndUnitsThroughMenuContinue()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

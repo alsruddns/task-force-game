@@ -157,6 +157,36 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void HospitalAccessAuditChecksRegisteredGroundPointsWithoutClaimingDoorways()
+        {
+            string path = Map01NavigationBaker.ScenePath;
+            var scene = SceneManager.GetSceneByPath(path);
+            bool opened = !scene.isLoaded;
+            if (opened) scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
+            try
+            {
+                var overview = scene.GetRootGameObjects().Single(go => go.name == Map01SceneAuthoring.OverviewName);
+                var hospital = overview.transform.Find("city-hospital | schematic");
+                var draft = Map01BuildingPlacement.For(hospital.GetChild(0));
+                var settings = Map01PlacementAudit.SceneSettings(path);
+                bool dirty = scene.isDirty;
+                var origin = draft.Target.position;
+                string result = draft.DescribeAuthoredAccess(layout, settings.supplies);
+                Assert.That(result, Does.Contain("0/0 active, uniquely identified passage doors"));
+                Assert.That(result, Does.Contain("No passage door is registered"));
+                StringAssert.IsMatch(@"Exterior supply aid, floor 1, .*: reachable\.", result);
+                StringAssert.IsMatch(@"Exterior supply field-infirmary, floor 1, .*: reachable\.", result);
+
+                draft.Location += Vector2.right * 5;
+                Assert.That(draft.DescribeAuthoredAccess(layout, settings.supplies), Does.Contain("draft has no baked navigation"));
+                Assert.That(draft.Target.position, Is.EqualTo(origin));
+                Assert.That(scene.isDirty, Is.EqualTo(dirty));
+                Debug.Log("TFCORE40A: " + result);
+            }
+            finally { if (opened) EditorSceneManager.CloseScene(scene, true); }
+        }
+
+        [Test]
         public void ExistingMap01SchematicObjectsAreRecognizedWithoutEditingThem()
         {
             string path = Map01NavigationBaker.ScenePath;

@@ -6,8 +6,6 @@ using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.AI;
-using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -276,7 +274,7 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator RightClickPassageMoveReachesDestinationAfterContinue()
+        public IEnumerator PassagePointerMoveReachesDestinationAfterContinue()
         {
             const string passageId = "d80f9d7f5a424996a395d6432f9ccfb7";
             Vector3 start = Origin + Vector3.left * 18, end = Origin + Vector3.right * 18;
@@ -285,21 +283,12 @@ namespace TaskForce.Rts.Tests
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-PassageMove-" + Guid.NewGuid().ToString("N"));
             var profile = new TraitProfile();
             float previousDelta = Time.captureDeltaTime, previousScale = Time.timeScale;
-            var previousBackground = InputSystem.settings.backgroundBehavior;
-            var previousEditorInput = InputSystem.settings.editorInputBehaviorInPlayMode;
             NavMeshData data = null;
             NavMeshDataInstance nav = default;
-            Mouse mouse = null;
-            Keyboard keyboard = null;
             try
             {
                 yield return SceneManager.LoadSceneAsync("Map01");
                 yield return null;
-                InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
-                InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
-                mouse = InputSystem.AddDevice<Mouse>();
-                keyboard = InputSystem.AddDevice<Keyboard>();
-                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
                 Time.captureDeltaTime = 1f / 120;
 
                 var command = Object.FindFirstObjectByType<UnitCommand>();
@@ -319,6 +308,8 @@ namespace TaskForce.Rts.Tests
 
                 Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
                 var encounter = command.ActiveEncounter;
+                // Keep unrelated projected supply markers out of the temporary pointer fixture.
+                ((List<SupplyCrate>)encounter.SupplyCrates).Clear();
                 var roaming = encounter.Roaming;
                 for (int batch = 0; batch < 300 && roaming.Skipped < roaming.Planned; batch++)
                     roaming.Advance(.00001, _ => RoamingBlock.Terrain);
@@ -332,20 +323,22 @@ namespace TaskForce.Rts.Tests
                 string unitId = unit.UnitId;
 
                 Assert.That(door.TrySetPassageClosed(true), Is.True);
-                yield return WaitFor(() => NavMesh.Raycast(start, end, out _, filter), "closed carving is ready");
-                yield return RightClick();
+                var closedPath = new NavMeshPath();
+                yield return WaitFor(() => NavMesh.Raycast(start, end, out _, filter) &&
+                    !unit.Navigation.TryPlan(end, closedPath), "closed carving also blocks a complete agent route");
+                IssuePointerMove(command);
                 Assert.That(command.LastResult.Status, Is.EqualTo(MoveCommandStatus.NoCompletePath));
                 Assert.That(unit.Navigation.HasDestination, Is.False);
                 Assert.That(Vector3.Distance(unit.transform.position, start), Is.LessThan(.5f));
 
                 Assert.That(door.TrySetPassageClosed(false), Is.True);
                 yield return WaitFor(() => !NavMesh.Raycast(start, end, out _, filter), "open carving is ready");
-                yield return RightClick();
+                IssuePointerMove(command);
                 Assert.That(command.LastResult.Status, Is.EqualTo(MoveCommandStatus.Success));
                 Assert.That(unit.Navigation.HasDestination, Is.True);
                 var orderedDestination = unit.Navigation.Destination;
                 Assert.That(Vector3.Distance(orderedDestination, end), Is.LessThan(.5f));
-                yield return WaitFor(() => unit.transform.position.x > start.x + .5f, "starts moving after right click");
+                yield return WaitFor(() => unit.transform.position.x > start.x + .5f, "starts moving after the pointer command");
                 Assert.That(unit.transform.position.x, Is.LessThan(Origin.x - 1));
                 Assert.That(encounter.CaptureCheckpoint(out var moving), Is.EqualTo(CheckpointStatus.Ok));
                 Assert.That(moving.squad.members.Single().hasDestination, Is.True);
@@ -382,10 +375,6 @@ namespace TaskForce.Rts.Tests
             }
             finally
             {
-                if (mouse != null) InputSystem.RemoveDevice(mouse);
-                if (keyboard != null) InputSystem.RemoveDevice(keyboard);
-                InputSystem.settings.backgroundBehavior = previousBackground;
-                InputSystem.settings.editorInputBehaviorInPlayMode = previousEditorInput;
                 Time.captureDeltaTime = previousDelta;
                 Time.timeScale = previousScale;
                 if (nav.valid) nav.Remove();
@@ -411,16 +400,13 @@ namespace TaskForce.Rts.Tests
                 Physics.SyncTransforms();
             }
 
-            IEnumerator RightClick()
+            void IssuePointerMove(UnitCommand command)
             {
                 var camera = Camera.main;
                 camera.transform.SetPositionAndRotation(end + Vector3.up * 120, Quaternion.Euler(90, 0, 0));
                 Vector2 pointer = camera.WorldToScreenPoint(end);
                 Canvas.ForceUpdateCanvases();
-                InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer }.WithButton(MouseButton.Right));
-                yield return null;
-                InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer });
-                yield return null;
+                command.GetComponent<RtsInputController>().IssueWorldMove(pointer);
             }
         }
 

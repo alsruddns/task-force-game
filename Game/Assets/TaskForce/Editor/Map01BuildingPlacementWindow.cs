@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -9,6 +10,7 @@ namespace TaskForce.Rts.Editor
     {
         private Map01BuildingPlacement draft;
         private Map01Layout layout;
+        private string accessReport;
 
         [MenuItem("Task Force/Map01/Place schematic building")]
         private static void Open() => GetWindow<Map01BuildingPlacementWindow>("Map01 Building");
@@ -28,6 +30,7 @@ namespace TaskForce.Rts.Editor
 
         private void UseTarget(GameObject candidate)
         {
+            accessReport = null;
             draft = candidate != null && Map01NavigationBaker.IsMapScene(candidate.scene.path)
                 ? Map01BuildingPlacement.For(candidate.transform) : null;
             SceneView.RepaintAll();
@@ -54,7 +57,11 @@ namespace TaskForce.Rts.Editor
             EditorGUI.BeginChangeCheck();
             draft.Location = EditorGUILayout.Vector2Field("Position X / Z (m)", draft.Location);
             draft.Yaw = EditorGUILayout.FloatField("Heading (°)", draft.Yaw);
-            if (EditorGUI.EndChangeCheck()) SceneView.RepaintAll();
+            if (EditorGUI.EndChangeCheck())
+            {
+                accessReport = null;
+                SceneView.RepaintAll();
+            }
 
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -69,7 +76,11 @@ namespace TaskForce.Rts.Editor
 
             string issue = draft.Issue(layout.Bounds);
             if (issue != null) EditorGUILayout.HelpBox(issue, MessageType.Warning);
-            else DrawGroundCheck();
+            else
+            {
+                DrawGroundCheck();
+                DrawAccessCheck();
+            }
             using (new EditorGUI.DisabledScope(issue != null || !draft.HasChanges))
                 if (GUILayout.Button("Apply building placement") && draft.Apply(layout.Bounds))
                     UseTarget(selected);
@@ -89,6 +100,16 @@ namespace TaskForce.Rts.Editor
             if (proposed.Walkable != 0)
                 EditorGUILayout.HelpBox("The draft covers authored walkable ground at one or more sample points.", MessageType.Warning);
             EditorGUILayout.HelpBox("Nine points under each footprint. Authored terrain only; run the baked route audit for navigation.", MessageType.Info);
+        }
+
+        private void DrawAccessCheck()
+        {
+            if (GUILayout.Button("Check authored building access"))
+            {
+                var settings = Map01PlacementAudit.SceneSettings(draft.Target.gameObject.scene.path);
+                accessReport = draft.DescribeAuthoredAccess(layout, settings?.supplies);
+            }
+            if (accessReport != null) EditorGUILayout.HelpBox(accessReport, MessageType.Info);
         }
 
         private void DrawPreview(SceneView view)
@@ -193,6 +214,41 @@ namespace TaskForce.Rts.Editor
                 else nonWalkable++;
             }
             return (walkable, nonWalkable, outside);
+        }
+
+        internal string DescribeAuthoredAccess(Map01Layout layout, SupplySettings supplies)
+        {
+            if (layout == null || Target == null || !Map01NavigationBaker.IsMapScene(Target.gameObject.scene.path))
+                return "Open the authored Map01 scene to check building access.";
+            if (HasChanges)
+                return "The draft has no baked navigation. Reset the draft to check the current layout.";
+
+            string regionId = parent.name[..^SchematicSuffix.Length];
+            if (layout.regions == null || !layout.regions.Any(region => region.id == regionId))
+                return $"No registered region matches '{regionId}'.";
+
+            var parts = Target.gameObject.scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<EnvironmentPart>(true)).ToArray();
+            var localDoors = parent.GetComponentsInChildren<EnvironmentPart>(true)
+                .Where(part => part.kind == EnvironmentPartKind.PassageDoor).ToArray();
+            int usableDoors = localDoors.Count(door => door.isActiveAndEnabled && door.ValidDefinition &&
+                parts.Count(part => string.Equals(part.partId, door.partId, StringComparison.OrdinalIgnoreCase)) == 1);
+
+            string report = $"{regionId}: {usableDoors}/{localDoors.Length} active, uniquely identified passage doors in this schematic group.";
+            if (localDoors.Length == 0)
+                report += "\nNo passage door is registered in this schematic group. The points below describe exterior ground access.";
+            if (supplies == null)
+                return report + "\nRegistered supply points unavailable.";
+
+            Physics.SyncTransforms();
+            var placement = new MapSupplyPlacement(layout);
+            foreach (var anchor in supplies.equipment ?? Array.Empty<SupplySettings.EquipmentPlacement>())
+            {
+                if (anchor?.region != regionId) continue;
+                string state = placement.TryResolve(anchor.position, anchor.floor, out _) ? "reachable" : "blocked or missing ground";
+                report += $"\nExterior supply {anchor.equipmentId}, floor {anchor.floor}, {anchor.position}: {state}.";
+            }
+            return report;
         }
 
         internal bool Apply(Rect map)
