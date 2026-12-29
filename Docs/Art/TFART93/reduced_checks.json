@@ -1,0 +1,30 @@
+{
+  "asset": "TF_ART93_InfectedCrow_ReducedCandidate",
+  "mesh_objects": 1,
+  "vertices": 1838,
+  "triangles": 3452,
+  "material_slots": 3,
+  "materials": [
+    "ART92 charcoal black plumage",
+    "ART92 subdued blue-black feather",
+    "ART92 dull ivory-green asymmetrical eye motif"
+  ],
+  "dimensions_art_units": [
+    2.000978708267212,
+    1.3222243785858154,
+    0.3590550422668457
+  ],
+  "geometry_min_z": 0.4386861324310303,
+  "origin": [
+    0.0,
+    0.0,
+    -5.960464477539063e-08
+  ],
+  "geometry_sha256": "c03a1f939339c87d3e252dc0b7ed0969c85e30fe3829747bc7103b796468cadf",
+  "external_textures": 0,
+  "animation": false,
+  "rig": false,
+  "game_integration": false,
+  "source": "Derived from exact ART92 procedural source. All primary/secondary/tail feather paths retained, smaller ring subdivisions and selected interior coverts; no decimation.",
+  "render_count": 0
+}

@@ -1,0 +1,40 @@
+{
+  "96": {
+    "original_mask_pixels": 1489,
+    "reduced_mask_pixels": 1459,
+    "mask_iou": 0.9798522498321021,
+    "original_bbox": [
+      12,
+      23,
+      82,
+      68
+    ],
+    "reduced_bbox": [
+      12,
+      23,
+      82,
+      67
+    ],
+    "threshold_alpha": 128,
+    "mean_rgb_abs_difference_on_intersection": 7.155586017820425
+  },
+  "48": {
+    "original_mask_pixels": 371,
+    "reduced_mask_pixels": 359,
+    "mask_iou": 0.967654986522911,
+    "original_bbox": [
+      7,
+      12,
+      40,
+      33
+    ],
+    "reduced_bbox": [
+      7,
+      12,
+      40,
+      33
+    ],
+    "threshold_alpha": 128,
+    "mean_rgb_abs_difference_on_intersection": 6.2181987000928505
+  }
+}
