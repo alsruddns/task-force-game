@@ -117,6 +117,7 @@ namespace TaskForce.Rts
             ["SaveStatusUnavailable"] = ("Saving or continuing is unavailable here.", "현재 저장하거나 이어할 수 없습니다."),
             ["SaveStatusIoFailure"] = ("Could not read or update the save file.", "저장 파일을 읽거나 변경하지 못했습니다."),
             ["SaveStatusUnsafe"] = ("Finish the structure repair before saving.", "설치물 수리를 마친 뒤 저장하세요."),
+            ["FormationQaAllRoles"] = ("QA · All 9 classes", "QA · 9병과 선택"),
             ["FormationTitle"] = ("Squad formation", "분대 편성"),
             ["FormationEmptySlot"] = ("#{0} Empty", "#{0} 빈 슬롯"),
             ["FormationUnlockRole"] = ("{0} · {1} XP", "{0} · {1} XP"),

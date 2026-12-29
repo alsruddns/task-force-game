@@ -96,14 +96,14 @@ namespace TaskForce.Rts
             return FormationIssue.None;
         }
 
-        internal bool RolesAvailable(TraitProfile profile, FormationSettings current)
+        internal bool RolesAvailable(TraitProfile profile, FormationSettings current, bool qaRolePreview = false)
         {
             if (members.Count > current.maxSquadSize) return false;
             foreach (var group in members.GroupBy(member => member.RoleId))
             {
                 var role = Array.Find(current.roles, candidate => candidate.id == group.Key);
                 if (role == null || group.Count() > role.limit ||
-                    (role.unlockExperience > 0 && profile?.HasRole(role) != true)) return false;
+                    (!qaRolePreview && role.unlockExperience > 0 && profile?.HasRole(role) != true)) return false;
             }
             return true;
         }

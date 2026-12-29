@@ -79,7 +79,7 @@ namespace TaskForce.Rts
             language = ActionButton(body, "Formation Language Button", 426, 26, 130, () =>
             {
                 EventSystem.current?.SetSelectedGameObject(null);
-                UiText.ToggleLanguage();
+                UiText.ToggleLanguage(persist: !command.QaRolePreview);
             });
             bool chooseDifficulty = command.HasMapSettlement;
             var fieldBackground = Element<Image>(body, "Team Name", new Vector2(532, 34), new Vector2(24, chooseDifficulty ? -84 : -100));
@@ -114,7 +114,7 @@ namespace TaskForce.Rts
                 if (role.unlockExperience > 0)
                     unlockRoleButtons[index] = ActionButton(body, "Unlock " + role.id, left, top, roleWidth - 8, () =>
                     {
-                        if (traitProfile.TryPurchaseRole(role)) Refresh();
+                        if (!command.QaRolePreview && traitProfile.TryPurchaseRole(role)) Refresh();
                     });
             }
 
@@ -177,7 +177,7 @@ namespace TaskForce.Rts
                 .GetComponentInChildren<Text>();
             start = ActionButton(body, "Start combat", chooseDifficulty ? 428 : 374, height - 38, chooseDifficulty ? 128 : 182, () =>
             {
-                if (formation.ValidateRoster() == FormationIssue.None && formation.RolesAvailable(traitProfile, settings)) Deploy(formation);
+                if (formation.ValidateRoster() == FormationIssue.None && formation.RolesAvailable(traitProfile, settings, command.QaRolePreview)) Deploy(formation);
                 else Refresh();
             });
             CreateSaveMenus(body, height);
@@ -200,7 +200,7 @@ namespace TaskForce.Rts
             if (memberNames != null)
                 foreach (var name in memberNames) name.textComponent.font = UiText.UserInputFont;
             ((Text)teamName.placeholder).text = UiText.Get("TeamName");
-            title.text = UiText.Get("FormationTitle");
+            title.text = UiText.Get(command.QaRolePreview ? "FormationQaAllRoles" : "FormationTitle");
             RefreshMatchHistory();
             capacity.text = UiText.Get("TrainingMap", settings.maxSquadSize);
             language.GetComponentInChildren<Text>().text = UiText.LanguageButtonLabel;
@@ -224,7 +224,7 @@ namespace TaskForce.Rts
 
         private void AddMember(FormationSettings.Role role)
         {
-            if (role.unlockExperience > 0 && traitProfile?.HasRole(role) != true) return;
+            if (!command.QaRolePreview && role.unlockExperience > 0 && traitProfile?.HasRole(role) != true) return;
             var result = formation.TryAdd(role.id);
             if (result == FormationIssue.None && planPanel != null)
                 formation.Members[formation.Members.Count - 1].Growth = SquadGrowthPreset.LoadTemplate(role.id) ?? new GrowthPlan();
@@ -267,11 +267,16 @@ namespace TaskForce.Rts
             status.text = message == FormationIssue.None ? UiText.Get("ReadyDeploy")
                 : UiText.Get(message.ToString(), settings.maxNameLength);
             RefreshDifficulty();
-            bool available = formation.RolesAvailable(traitProfile, settings);
+            bool available = formation.RolesAvailable(traitProfile, settings, command.QaRolePreview);
             if (!available) status.text = UiText.Get("FormationLockedRoster");
             start.interactable = validation == FormationIssue.None && available;
             RefreshRoleAvailability();
-            if (savePreset != null) savePreset.interactable = start.interactable;
+            if (savePreset != null)
+            {
+                savePreset.gameObject.SetActive(!command.QaRolePreview);
+                loadPreset.gameObject.SetActive(!command.QaRolePreview);
+                savePreset.interactable = start.interactable;
+            }
             for (int index = 0; index < names.Length; index++)
             {
                 bool occupied = index < formation.Members.Count;
@@ -310,9 +315,9 @@ namespace TaskForce.Rts
                 var unlock = unlockRoleButtons[index];
                 if (unlock == null) continue;
                 var role = settings.roles[index];
-                bool owned = traitProfile?.HasRole(role) == true;
-                addRoleButtons[index].gameObject.SetActive(owned);
-                unlock.gameObject.SetActive(!owned);
+                bool selectable = command.QaRolePreview || traitProfile?.HasRole(role) == true;
+                addRoleButtons[index].gameObject.SetActive(selectable);
+                unlock.gameObject.SetActive(!selectable);
                 unlock.interactable = traitProfile?.CanSave == true && traitProfile.Experience >= role.unlockExperience;
                 unlock.GetComponentInChildren<Text>().text = UiText.Get("FormationUnlockRole", UiText.Role(role.id, role.label), role.unlockExperience);
                 unlock.GetComponentInChildren<Text>().resizeTextForBestFit = true;

@@ -32,6 +32,13 @@ namespace TaskForce.Rts
 
         internal bool IsMapPreview => mapPreview != null;
         internal Map01Layout MinimapLayout => mapPreview;
+#if TF_INTERNAL_QA
+        internal static bool QaRolePreviewRequested { get; } =
+            Array.IndexOf(Environment.GetCommandLineArgs(), "-tfQaAllRoles") >= 0;
+#else
+        internal static bool QaRolePreviewRequested => false;
+#endif
+        internal bool QaRolePreview => HasMapSettlement && QaRolePreviewRequested && !TraitProfile.RegularProfileAllowed;
         internal bool HasMapSettlement => IsMapPreview && settings.enableEvacuation;
         internal MapEvacuationSettings SandboxTimeline => mapPreview?.evacuation;
 
@@ -132,7 +139,7 @@ namespace TaskForce.Rts
             WeatherDifficulty difficulty = WeatherDifficulty.Normal)
         {
             if (encounterStarted || restoreAttempted || SandboxMember != null) return false;
-            bool isolated = !TraitProfile.RegularProfileAllowed && ProbeProfile is { IsRegularProfile: false };
+            bool isolated = !QaRolePreview && !TraitProfile.RegularProfileAllowed && ProbeProfile is { IsRegularProfile: false };
             var account = isolated ? ProbeProfile : profile;
             if (difficulty != WeatherDifficulty.Normal && (!HasMapSettlement ||
                 account?.DifficultyUnlocked(difficulty) != true)) return false;
@@ -146,7 +153,7 @@ namespace TaskForce.Rts
             }
             if (formation != null)
             {
-                if (formation.ValidateRoster() != FormationIssue.None || !formation.RolesAvailable(account, settings.formation) ||
+                if (formation.ValidateRoster() != FormationIssue.None || !formation.RolesAvailable(account, settings.formation, QaRolePreview) ||
                     !EnsureDeploymentSlots(formation.Members.Count)) return false;
                 TeamName = formation.TeamName.Trim();
                 for (int index = selection.Units.Count - 1; index >= 0; index--)

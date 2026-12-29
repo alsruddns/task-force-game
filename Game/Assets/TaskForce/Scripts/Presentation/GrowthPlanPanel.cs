@@ -93,9 +93,10 @@ namespace TaskForce.Rts
             autoLabel.text = UiText.Get(plan.Enabled ? "PlanOn" : "PlanOff");
             loadLabel.text = UiText.Get("PlanTemplateLoad");
             saveLabel.text = UiText.Get("PlanTemplateSave");
-            loadLabel.transform.parent.gameObject.SetActive(role != null);
-            saveLabel.transform.parent.gameObject.SetActive(role != null);
-            loadTemplate.interactable = role != null && SquadGrowthPreset.LoadTemplate(role) != null;
+            bool templatesAvailable = role != null && !UnitCommand.QaRolePreviewRequested;
+            loadLabel.transform.parent.gameObject.SetActive(templatesAvailable);
+            saveLabel.transform.parent.gameObject.SetActive(templatesAvailable);
+            loadTemplate.interactable = templatesAvailable && SquadGrowthPreset.LoadTemplate(role) != null;
             applyEdits.gameObject.SetActive(match != null);
             Caption(applyEdits).text = UiText.Get("PlanApply");
             notice.text = UiText.Get(feedback ?? (match == null ? "PlanHint" : "PlanLiveHint"));

@@ -32,6 +32,25 @@ namespace TaskForce.Tests.EditMode
             Assert.That(preset.Leader.Name, Is.EqualTo("Arden"));
         }
 
+        [Test]
+        public void QaRolePreviewBypassesOnlyOwnershipAndLeavesProfileUnchanged()
+        {
+            var engineer = new FormationSettings.Role { id = "engineer", limit = 1, unlockExperience = 250 };
+            var setup = new FormationSettings { maxSquadSize = 8, maxNameLength = 32, roles = new[] { engineer } };
+            var roster = new SquadFormation(setup) { TeamName = "QA roster" };
+            var profile = new TraitProfile(300);
+            string before = profile.Encode();
+            Assert.That(roster.TryAdd(engineer.id), Is.EqualTo(FormationIssue.None));
+            Assert.That(roster.SetLeader(roster.Members[0]), Is.True);
+            Assert.That(roster.RolesAvailable(profile, setup), Is.False);
+            Assert.That(roster.RolesAvailable(profile, setup, qaRolePreview: true), Is.True);
+            Assert.That(roster.TryAdd(engineer.id), Is.EqualTo(FormationIssue.RoleLimit));
+            Assert.That(roster.RolesAvailable(profile, new FormationSettings { maxSquadSize = 0 }, qaRolePreview: true), Is.False);
+            Assert.That(roster.RolesAvailable(profile, new FormationSettings { maxSquadSize = 8 }, qaRolePreview: true), Is.False);
+            Assert.That(profile.Encode(), Is.EqualTo(before));
+            Assert.That(roster.RolesAvailable(profile, setup), Is.False);
+        }
+
         private SquadFormation roster;
 
         [SetUp]
