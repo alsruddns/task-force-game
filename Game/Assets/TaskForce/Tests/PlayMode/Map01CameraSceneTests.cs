@@ -60,6 +60,8 @@ namespace TaskForce.Rts.Tests
                 mouse.MakeCurrent();
                 keyboard.MakeCurrent();
                 var camera = Object.FindFirstObjectByType<RtsCameraController>();
+                camera.Zoom(-1);
+                camera.StepPose(1);
                 var center = new Vector2(Screen.width * .5f, Screen.height * .5f);
                 InputSystem.QueueStateEvent(mouse, new MouseState { position = center, scroll = new Vector2(0, 120) });
                 yield return null;
@@ -67,13 +69,13 @@ namespace TaskForce.Rts.Tests
                 yield return null;
                 camera.StepPose(1);
                 Assert.That(camera.Pitch, Is.EqualTo(62.5f).Within(.001f));
-                Assert.That(camera.ZoomSize, Is.EqualTo(65).Within(.001f));
+                Assert.That(camera.ZoomSize, Is.EqualTo(39.6f).Within(.001f));
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.PageUp));
                 yield return null;
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState());
                 yield return null;
                 camera.StepPose(1);
-                Assert.That(camera.ZoomSize, Is.EqualTo(49.4f).Within(.001f));
+                Assert.That(camera.ZoomSize, Is.EqualTo(24).Within(.001f));
                 Assert.That(camera.Pitch, Is.EqualTo(62.5f).Within(.001f));
 
                 Click("Pause Match");
@@ -116,18 +118,18 @@ namespace TaskForce.Rts.Tests
 
             camera.ResetCamera();
             var initial = camera.CaptureMatchPose();
-            Assert.That(initial.zoom, Is.EqualTo(65));
+            Assert.That(initial.zoom, Is.EqualTo(24));
             Assert.That(initial.pitch, Is.EqualTo(60));
             var avatarBase = avatar.transform.position;
 
             var resolutions = new[] { new Vector2Int(1920, 1080), new Vector2Int(2560, 1440) };
             foreach (var resolution in resolutions)
             {
-                camera.RestoreMatchPose(new MatchCameraPose { focus = initial.focus, pitch = initial.pitch, zoom = 170 });
+                camera.RestoreMatchPose(new MatchCameraPose { focus = initial.focus, pitch = initial.pitch, zoom = 65 });
                 float previousPixels = ProjectedStandHeight(camera.ViewCamera, avatarBase, height, resolution.y);
                 camera.ResetCamera();
                 float defaultPixels = ProjectedStandHeight(camera.ViewCamera, avatarBase, height, resolution.y);
-                Assert.That(defaultPixels / previousPixels, Is.EqualTo(170f / 65f).Within(.02f), resolution.ToString());
+                Assert.That(defaultPixels / previousPixels, Is.EqualTo(65f / 24f).Within(.02f), resolution.ToString());
 
                 camera.Zoom(100);
                 camera.StepPose(5);

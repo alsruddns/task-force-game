@@ -34,13 +34,13 @@ namespace TaskForce.Rts
             float zoom = camera.ZoomSize;
             camera.Pan(Vector2.right, .2f);
             camera.Tilt(120);
-            camera.Zoom(1);
+            camera.Zoom(-1);
             camera.StepPose(5);
             bool expected = options.panPercent == (defaults ? 100 : 150) &&
                 options.tiltPercent == (defaults ? 100 : 50) && options.zoomPercent == (defaults ? 100 : 130) &&
                 Mathf.Abs(Vector2.Distance(camera.Focus, origin) - (defaults ? 27 : 40.5f)) < .01f &&
                 Mathf.Approximately(camera.Pitch - pitch, defaults ? 5 : 2.5f) &&
-                Mathf.Approximately(zoom - camera.ZoomSize, defaults ? 12 : 15.6f) &&
+                Mathf.Approximately(camera.ZoomSize - zoom, defaults ? 12 : 15.6f) &&
                 options.daylight == (defaults ? SceneLightLevel.Normal : SceneLightLevel.Soft) &&
                 Mathf.Approximately(command.DiagnosticSunIntensity, defaults ? 1.5f : 1.125f);
 

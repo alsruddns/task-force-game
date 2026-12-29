@@ -264,8 +264,8 @@ namespace TaskForce.Rts.Editor
             settings.CameraSettings.zoomSpeed = 240;
             settings.CameraSettings.minZoom = 12;
             settings.CameraSettings.maxZoom = 275;
-            settings.CameraSettings.initialZoom = 65;
-            settings.CameraSettings.initialFocus = new Vector2(layout.gate.x, layout.gate.z - 42);
+            settings.CameraSettings.initialZoom = 24;
+            settings.CameraSettings.initialFocus = new Vector2(layout.formationStart.x, layout.formationStart.z + 9);
             settings.CameraSettings.minFocus = layout.playableBounds.min;
             settings.CameraSettings.maxFocus = layout.playableBounds.max;
             settings.combat.count = 0;

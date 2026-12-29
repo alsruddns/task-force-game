@@ -2373,3 +2373,7 @@ GDD §7.1과 실제 Map01 레이아웃에서 기존 등록 지점당 일반 90%�
 ## CORE-52A Map01 화면·카메라 검수
 
 - 숨김 Unity D3D11 Play Mode 1/1, 실제 FHD/QHD PNG 6컷. 기본 RTS 대원 본체 8–12 px, 최대 근접 8° 77–103 px. 8인 조명기구 상세가 구조선 안내 일부를 가리는 현상 확인. 측정 조건과 [원본·수치](QA/TFCORE52A/README.md).
+
+## CORE-52B Map01 시작 카메라
+
+- 신규 경기 기본 직교 크기 65 → 24, 시작 초점은 편성 중앙. 같은 초점에서 FHD 대원 본체 9 → 24 px, QHD 8인 화면에서 대표 대원 33 px. 8명 화면 포함 확인. Play Mode 10/10, Edit Mode 7/7. [실제 PNG와 측정값](QA/TFCORE52B/README.md).

@@ -50,11 +50,20 @@ namespace TaskForce.Rts.Tests
                 var solo = command.SquadMembers[0];
                 var camera = Object.FindFirstObjectByType<RtsCameraController>();
                 command.GetComponent<UnitSelection>().SelectSingle(solo, false);
-                camera.ResetCamera();
-                camera.FocusMapPoint(solo.transform.position);
+                var initial = camera.CaptureMatchPose();
+                Assert.That(initial.zoom, Is.EqualTo(24));
+                Assert.That(initial.pitch, Is.EqualTo(60));
                 yield return null;
                 yield return null;
                 Render("01-solo-rts-fhd", fhd, command, camera, solo, true, "Map01 Minimap", "Squad Roster HUD", "Inventory Panel");
+
+                // Hold the new framing fixed to isolate the effect of the previous zoom.
+                var previous = initial;
+                previous.zoom = 65;
+                camera.RestoreMatchPose(previous);
+                Render("00-solo-previous-zoom-fhd", fhd, command, camera, solo, true, "Map01 Minimap", "Squad Roster HUD", "Inventory Panel");
+                camera.RestoreMatchPose(initial);
+                camera.FocusMapPoint(solo.transform.position);
 
                 camera.Zoom(100);
                 camera.RotateWithKeys(-1, 0, 10);
@@ -71,6 +80,30 @@ namespace TaskForce.Rts.Tests
                 var selection = command.GetComponent<UnitSelection>();
                 var lead = squad[0];
                 var input = command.GetComponent<RtsInputController>();
+                camera = Object.FindFirstObjectByType<RtsCameraController>();
+                foreach (var member in squad) selection.SelectSingle(member, true);
+                selection.SetGroup(0);
+                selection.Clear();
+                selection.SelectGroup(0);
+                Assert.That(selection.Selected.Count, Is.EqualTo(8));
+                yield return null;
+                yield return null;
+                Assert.That(camera.ZoomSize, Is.EqualTo(24));
+                foreach (var member in squad)
+                {
+                    var bounds = member.GetComponent<CapsuleCollider>().bounds;
+                    var viewport = camera.ViewCamera.WorldToViewportPoint(bounds.center);
+                    Assert.That(viewport.z, Is.GreaterThan(0));
+                    Assert.That(viewport.x, Is.InRange(.1f, .9f));
+                    Assert.That(viewport.y, Is.InRange(.2f, .8f));
+                }
+                Render("07-eight-start-fhd", fhd, command, camera, squad[0], true, "Map01 Minimap", "Squad Roster HUD");
+                Render("08-eight-start-qhd", qhd, command, camera, squad[0], true, "Map01 Minimap", "Squad Roster HUD");
+                camera.Zoom(-100);
+                camera.StepPose(10);
+                Assert.That(camera.ZoomSize, Is.EqualTo(275));
+                Render("09-eight-overview-qhd", qhd, command, camera, squad[0], true, "Map01 Minimap", "Squad Roster HUD");
+                camera.ResetCamera();
                 var pad = Map01Probe.CampfirePad;
                 for (int index = 1; index < squad.Length; index++)
                 {
@@ -93,9 +126,6 @@ namespace TaskForce.Rts.Tests
                 yield return null;
                 Click("Operate installation");
                 Assert.That(light.LightOn, Is.True);
-                foreach (var member in squad.Skip(1)) selection.SelectSingle(member, true);
-                selection.SetGroup(0);
-                selection.Clear();
                 selection.SelectGroup(0);
                 Assert.That(selection.Selected.Count, Is.EqualTo(8));
                 camera = Object.FindFirstObjectByType<RtsCameraController>();
