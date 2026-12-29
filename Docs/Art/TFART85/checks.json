@@ -1,0 +1,797 @@
+{
+  "status": "PASS: EXACT ORIGINAL FBX GRAPH AND PACKED TEXTURE PORTABILITY; UNITY NOT VERIFIED",
+  "source_hashes": {
+    "MPFB_Claire_Comparison.fbx": "688d38e11d93221e83b6c8515cd5343a653e15ecdb081e13080a210cb5116430",
+    "MPFB_Ethan_Comparison.fbx": "5d9cf551f05453c32b15a84dd22e1ad09ea41450856c7a804d649ae687bdd115",
+    "ART84_TwoAvatar_Refinement.blend": "6d3f94a6cfc14af8deee96c14b95a957875193e1d9120858e49249fbdc00af22"
+  },
+  "manifest": [
+    {
+      "sha256": "1d56f2be4b8b71805a796925032bfda38f2b06fd8fcc859b2368342311008a94",
+      "path": "Game/Assets/TaskForce/Art/TFART03/Textures/Rifleman_Ethan_Boots_Gloves_Albedo.png",
+      "name": "Rifleman_Ethan_Boots_Gloves_Albedo.png",
+      "commit": "c4da375",
+      "bytes": 55316
+    },
+    {
+      "sha256": "be7b528b05f4290987c810fc6396bb540ec10939f7eeb78f5a8de98704a9a282",
+      "path": "Game/Assets/TaskForce/Art/TFART03/Textures/Rifleman_Ethan_Boots_Gloves_Normal.png",
+      "name": "Rifleman_Ethan_Boots_Gloves_Normal.png",
+      "commit": "c4da375",
+      "bytes": 157583
+    },
+    {
+      "sha256": "5e9f53a2cdac67875e6e20bd1ad26870b1a41cd9e91aaa52306413f1dc38be8a",
+      "path": "Game/Assets/TaskForce/Art/TFART03/Textures/Rifleman_Ethan_Complexion_Albedo.png",
+      "name": "Rifleman_Ethan_Complexion_Albedo.png",
+      "commit": "c4da375",
+      "bytes": 92716
+    },
+    {
+      "sha256": "10ecaaeda47ef7d2cd23b9d68e3bf6158963e7c8577db73512d0e6de544ef325",
+      "path": "Game/Assets/TaskForce/Art/TFART03/Textures/Rifleman_Ethan_Complexion_Normal.png",
+      "name": "Rifleman_Ethan_Complexion_Normal.png",
+      "commit": "c4da375",
+      "bytes": 143978
+    },
+    {
+      "sha256": "1166bf6514da3638e004e16feeaf77c72295c45d3799cd90253243a16061fd1f",
+      "path": "Game/Assets/TaskForce/Art/TFART03/Textures/Rifleman_Ethan_Iris_Dark_Albedo.png",
+      "name": "Rifleman_Ethan_Iris_Dark_Albedo.png",
+      "commit": "c4da375",
+      "bytes": 63805
+    },
+    {
+      "sha256": "be7b528b05f4290987c810fc6396bb540ec10939f7eeb78f5a8de98704a9a282",
+      "path": "Game/Assets/TaskForce/Art/TFART03/Textures/Rifleman_Ethan_Iris_Dark_Normal.png",
+      "name": "Rifleman_Ethan_Iris_Dark_Normal.png",
+      "commit": "c4da375",
+      "bytes": 157583
+    },
+    {
+      "sha256": "c2669863b8aa28f971589faf8155f2bb9c1f68714947218dc4cb1442fd4ebe31",
+      "path": "Game/Assets/TaskForce/Art/TFART03/Textures/Rifleman_Ethan_Jacket_Albedo.png",
+      "name": "Rifleman_Ethan_Jacket_Albedo.png",
+      "commit": "c4da375",
+      "bytes": 81253
+    },
+    {
+      "sha256": "d5f6de532c1c016133e29163af4769619a24ba3498e901aaf5aa082edd420763",
+      "path": "Game/Assets/TaskForce/Art/TFART03/Textures/Rifleman_Ethan_Jacket_Normal.png",
+      "name": "Rifleman_Ethan_Jacket_Normal.png",
+      "commit": "c4da375",
+      "bytes": 167150
+    },
+    {
+      "sha256": "c964e0a122da5514c6300d455b640a65cd5a0d9a5c0b6b2535944107a4580778",
+      "path": "Game/Assets/TaskForce/Art/TFART03/Textures/Rifleman_Ethan_Pupil_Dark_Albedo.png",
+      "name": "Rifleman_Ethan_Pupil_Dark_Albedo.png",
+      "commit": "c4da375",
+      "bytes": 44497
+    },
+    {
+      "sha256": "be7b528b05f4290987c810fc6396bb540ec10939f7eeb78f5a8de98704a9a282",
+      "path": "Game/Assets/TaskForce/Art/TFART03/Textures/Rifleman_Ethan_Pupil_Dark_Normal.png",
+      "name": "Rifleman_Ethan_Pupil_Dark_Normal.png",
+      "commit": "c4da375",
+      "bytes": 157583
+    },
+    {
+      "sha256": "33d75b03e8e916b245afcdd9336d43a04aa2bfe531ae3bd87046659b5d0b80c8",
+      "path": "Game/Assets/TaskForce/Art/TFART03/Textures/Rifleman_Ethan_Trousers_Albedo.png",
+      "name": "Rifleman_Ethan_Trousers_Albedo.png",
+      "commit": "c4da375",
+      "bytes": 83357
+    },
+    {
+      "sha256": "d5f6de532c1c016133e29163af4769619a24ba3498e901aaf5aa082edd420763",
+      "path": "Game/Assets/TaskForce/Art/TFART03/Textures/Rifleman_Ethan_Trousers_Normal.png",
+      "name": "Rifleman_Ethan_Trousers_Normal.png",
+      "commit": "c4da375",
+      "bytes": 167150
+    },
+    {
+      "sha256": "fda1bdab91c597db9dd7e7f43307c6c558d61a147bd3d695ef5e21bf6b6ad896",
+      "path": "Game/Assets/TaskForce/Art/TFART22/Textures/Art22_JacketBaked_Albedo.png",
+      "name": "Art22_JacketBaked_Albedo.png",
+      "commit": "c4a1c98",
+      "bytes": 651942
+    },
+    {
+      "sha256": "495c16c197ca3cfc1e540fce608522899e1cb44bded4394dac3b64a901093e2b",
+      "path": "Game/Assets/TaskForce/Art/TFART22/Textures/Art22_JacketBaked_Normal.png",
+      "name": "Art22_JacketBaked_Normal.png",
+      "commit": "c4a1c98",
+      "bytes": 1064469
+    },
+    {
+      "sha256": "149129fb9ec3a65b72c32d07f0616505645c0273f8f964ff399c2e67a4864b27",
+      "path": "Game/Assets/TaskForce/Art/TFART22/Textures/Art22_JacketBaked_Roughness.png",
+      "name": "Art22_JacketBaked_Roughness.png",
+      "commit": "c4a1c98",
+      "bytes": 449523
+    }
+  ],
+  "matched_nodes": [
+    {
+      "material": "Art22_JacketBaked",
+      "node": "Image Texture",
+      "reference": "Art22_JacketBaked_Albedo.png",
+      "colorspace": "sRGB",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "fda1bdab91c597db9dd7e7f43307c6c558d61a147bd3d695ef5e21bf6b6ad896"
+    },
+    {
+      "material": "Art22_JacketBaked",
+      "node": "Image Texture.001",
+      "reference": "Art22_JacketBaked_Normal.png",
+      "colorspace": "Non-Color",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "495c16c197ca3cfc1e540fce608522899e1cb44bded4394dac3b64a901093e2b"
+    },
+    {
+      "material": "Art22_JacketBaked",
+      "node": "Image Texture.002",
+      "reference": "Art22_JacketBaked_Roughness.png",
+      "colorspace": "Non-Color",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "149129fb9ec3a65b72c32d07f0616505645c0273f8f964ff399c2e67a4864b27"
+    },
+    {
+      "material": "Complexion",
+      "node": "Image Texture",
+      "reference": "Rifleman_Ethan_Complexion_Albedo.png",
+      "colorspace": "sRGB",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "5e9f53a2cdac67875e6e20bd1ad26870b1a41cd9e91aaa52306413f1dc38be8a"
+    },
+    {
+      "material": "Complexion",
+      "node": "Image Texture.001",
+      "reference": "Rifleman_Ethan_Complexion_Normal.png",
+      "colorspace": "Non-Color",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "10ecaaeda47ef7d2cd23b9d68e3bf6158963e7c8577db73512d0e6de544ef325"
+    },
+    {
+      "material": "Complexion.001",
+      "node": "Image Texture",
+      "reference": "Rifleman_Ethan_Complexion_Albedo.png",
+      "colorspace": "sRGB",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "5e9f53a2cdac67875e6e20bd1ad26870b1a41cd9e91aaa52306413f1dc38be8a"
+    },
+    {
+      "material": "Complexion.001",
+      "node": "Image Texture.001",
+      "reference": "Rifleman_Ethan_Complexion_Normal.png",
+      "colorspace": "Non-Color",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "10ecaaeda47ef7d2cd23b9d68e3bf6158963e7c8577db73512d0e6de544ef325"
+    },
+    {
+      "material": "Iris_Dark",
+      "node": "Image Texture",
+      "reference": "Rifleman_Ethan_Iris_Dark_Albedo.png",
+      "colorspace": "sRGB",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "1166bf6514da3638e004e16feeaf77c72295c45d3799cd90253243a16061fd1f"
+    },
+    {
+      "material": "Iris_Dark",
+      "node": "Image Texture.001",
+      "reference": "Rifleman_Ethan_Iris_Dark_Normal.png",
+      "colorspace": "Non-Color",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "be7b528b05f4290987c810fc6396bb540ec10939f7eeb78f5a8de98704a9a282"
+    },
+    {
+      "material": "Iris_Dark.001",
+      "node": "Image Texture",
+      "reference": "Rifleman_Ethan_Iris_Dark_Albedo.png",
+      "colorspace": "sRGB",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "1166bf6514da3638e004e16feeaf77c72295c45d3799cd90253243a16061fd1f"
+    },
+    {
+      "material": "Iris_Dark.001",
+      "node": "Image Texture.001",
+      "reference": "Rifleman_Ethan_Iris_Dark_Normal.png",
+      "colorspace": "Non-Color",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "be7b528b05f4290987c810fc6396bb540ec10939f7eeb78f5a8de98704a9a282"
+    },
+    {
+      "material": "Pupil_Dark",
+      "node": "Image Texture",
+      "reference": "Rifleman_Ethan_Pupil_Dark_Albedo.png",
+      "colorspace": "sRGB",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "c964e0a122da5514c6300d455b640a65cd5a0d9a5c0b6b2535944107a4580778"
+    },
+    {
+      "material": "Pupil_Dark",
+      "node": "Image Texture.001",
+      "reference": "Rifleman_Ethan_Pupil_Dark_Normal.png",
+      "colorspace": "Non-Color",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "be7b528b05f4290987c810fc6396bb540ec10939f7eeb78f5a8de98704a9a282"
+    },
+    {
+      "material": "Pupil_Dark.001",
+      "node": "Image Texture",
+      "reference": "Rifleman_Ethan_Pupil_Dark_Albedo.png",
+      "colorspace": "sRGB",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "c964e0a122da5514c6300d455b640a65cd5a0d9a5c0b6b2535944107a4580778"
+    },
+    {
+      "material": "Pupil_Dark.001",
+      "node": "Image Texture.001",
+      "reference": "Rifleman_Ethan_Pupil_Dark_Normal.png",
+      "colorspace": "Non-Color",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "be7b528b05f4290987c810fc6396bb540ec10939f7eeb78f5a8de98704a9a282"
+    },
+    {
+      "material": "Tailored_Boot",
+      "node": "Image Texture",
+      "reference": "Rifleman_Ethan_Boots_Gloves_Albedo.png",
+      "colorspace": "sRGB",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "1d56f2be4b8b71805a796925032bfda38f2b06fd8fcc859b2368342311008a94"
+    },
+    {
+      "material": "Tailored_Boot",
+      "node": "Image Texture.001",
+      "reference": "Rifleman_Ethan_Boots_Gloves_Normal.png",
+      "colorspace": "Non-Color",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "be7b528b05f4290987c810fc6396bb540ec10939f7eeb78f5a8de98704a9a282"
+    },
+    {
+      "material": "Tailored_Boot.001",
+      "node": "Image Texture",
+      "reference": "Rifleman_Ethan_Boots_Gloves_Albedo.png",
+      "colorspace": "sRGB",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "1d56f2be4b8b71805a796925032bfda38f2b06fd8fcc859b2368342311008a94"
+    },
+    {
+      "material": "Tailored_Boot.001",
+      "node": "Image Texture.001",
+      "reference": "Rifleman_Ethan_Boots_Gloves_Normal.png",
+      "colorspace": "Non-Color",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "be7b528b05f4290987c810fc6396bb540ec10939f7eeb78f5a8de98704a9a282"
+    },
+    {
+      "material": "Tailored_Jacket",
+      "node": "Image Texture",
+      "reference": "Rifleman_Ethan_Jacket_Albedo.png",
+      "colorspace": "sRGB",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "c2669863b8aa28f971589faf8155f2bb9c1f68714947218dc4cb1442fd4ebe31"
+    },
+    {
+      "material": "Tailored_Jacket",
+      "node": "Image Texture.001",
+      "reference": "Rifleman_Ethan_Jacket_Normal.png",
+      "colorspace": "Non-Color",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "d5f6de532c1c016133e29163af4769619a24ba3498e901aaf5aa082edd420763"
+    },
+    {
+      "material": "Tailored_Jacket.001",
+      "node": "Image Texture",
+      "reference": "Rifleman_Ethan_Jacket_Albedo.png",
+      "colorspace": "sRGB",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "c2669863b8aa28f971589faf8155f2bb9c1f68714947218dc4cb1442fd4ebe31"
+    },
+    {
+      "material": "Tailored_Jacket.001",
+      "node": "Image Texture.001",
+      "reference": "Rifleman_Ethan_Jacket_Normal.png",
+      "colorspace": "Non-Color",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "d5f6de532c1c016133e29163af4769619a24ba3498e901aaf5aa082edd420763"
+    },
+    {
+      "material": "Tailored_Trousers",
+      "node": "Image Texture",
+      "reference": "Rifleman_Ethan_Trousers_Albedo.png",
+      "colorspace": "sRGB",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "33d75b03e8e916b245afcdd9336d43a04aa2bfe531ae3bd87046659b5d0b80c8"
+    },
+    {
+      "material": "Tailored_Trousers",
+      "node": "Image Texture.001",
+      "reference": "Rifleman_Ethan_Trousers_Normal.png",
+      "colorspace": "Non-Color",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "d5f6de532c1c016133e29163af4769619a24ba3498e901aaf5aa082edd420763"
+    },
+    {
+      "material": "Tailored_Trousers.001",
+      "node": "Image Texture",
+      "reference": "Rifleman_Ethan_Trousers_Albedo.png",
+      "colorspace": "sRGB",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "33d75b03e8e916b245afcdd9336d43a04aa2bfe531ae3bd87046659b5d0b80c8"
+    },
+    {
+      "material": "Tailored_Trousers.001",
+      "node": "Image Texture.001",
+      "reference": "Rifleman_Ethan_Trousers_Normal.png",
+      "colorspace": "Non-Color",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "d5f6de532c1c016133e29163af4769619a24ba3498e901aaf5aa082edd420763"
+    }
+  ],
+  "missing": [],
+  "matched_materials": [
+    "Art22_JacketBaked",
+    "Complexion",
+    "Complexion.001",
+    "Iris_Dark",
+    "Iris_Dark.001",
+    "Pupil_Dark",
+    "Pupil_Dark.001",
+    "Tailored_Boot",
+    "Tailored_Boot.001",
+    "Tailored_Jacket",
+    "Tailored_Jacket.001",
+    "Tailored_Trousers",
+    "Tailored_Trousers.001"
+  ],
+  "replaced_slots": [
+    {
+      "mesh": "Base_Iris_right",
+      "slot": 0,
+      "material": "Iris_Dark"
+    },
+    {
+      "mesh": "Base_MpfbClothedBody",
+      "slot": 0,
+      "material": "Tailored_Jacket"
+    },
+    {
+      "mesh": "Base_MpfbClothedBody",
+      "slot": 1,
+      "material": "Tailored_Trousers"
+    },
+    {
+      "mesh": "Base_MpfbClothedBody",
+      "slot": 3,
+      "material": "Tailored_Boot"
+    },
+    {
+      "mesh": "Base_MpfbClothedBody",
+      "slot": 4,
+      "material": "Complexion"
+    },
+    {
+      "mesh": "Base_Pupil_left",
+      "slot": 0,
+      "material": "Pupil_Dark"
+    },
+    {
+      "mesh": "Base_Pupil_right",
+      "slot": 0,
+      "material": "Pupil_Dark"
+    },
+    {
+      "mesh": "Base_Iris_left",
+      "slot": 0,
+      "material": "Iris_Dark"
+    },
+    {
+      "mesh": "Base_Iris_right.001",
+      "slot": 0,
+      "material": "Iris_Dark.001"
+    },
+    {
+      "mesh": "Base_ContinuousJacket.001",
+      "slot": 0,
+      "material": "Art22_JacketBaked"
+    },
+    {
+      "mesh": "Base_Iris_left.001",
+      "slot": 0,
+      "material": "Iris_Dark.001"
+    },
+    {
+      "mesh": "Base_Pupil_left.001",
+      "slot": 0,
+      "material": "Pupil_Dark.001"
+    },
+    {
+      "mesh": "Base_MpfbClothedBody.001",
+      "slot": 0,
+      "material": "Tailored_Jacket.001"
+    },
+    {
+      "mesh": "Base_MpfbClothedBody.001",
+      "slot": 1,
+      "material": "Tailored_Trousers.001"
+    },
+    {
+      "mesh": "Base_MpfbClothedBody.001",
+      "slot": 3,
+      "material": "Tailored_Boot.001"
+    },
+    {
+      "mesh": "Base_MpfbClothedBody.001",
+      "slot": 4,
+      "material": "Complexion.001"
+    },
+    {
+      "mesh": "Base_Pupil_right.001",
+      "slot": 0,
+      "material": "Pupil_Dark.001"
+    }
+  ],
+  "packed_active_nodes": [
+    {
+      "material": "Tailored_Trousers.001",
+      "node": "Image Texture",
+      "name": "Rifleman_Ethan_Trousers_Albedo.png",
+      "sha256": "33d75b03e8e916b245afcdd9336d43a04aa2bfe531ae3bd87046659b5d0b80c8",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "Tailored_Trousers.001",
+      "node": "Image Texture.001",
+      "name": "Rifleman_Ethan_Trousers_Normal.png",
+      "sha256": "d5f6de532c1c016133e29163af4769619a24ba3498e901aaf5aa082edd420763",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "Tailored_Jacket",
+      "node": "Image Texture",
+      "name": "Rifleman_Ethan_Jacket_Albedo.png",
+      "sha256": "c2669863b8aa28f971589faf8155f2bb9c1f68714947218dc4cb1442fd4ebe31",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "Tailored_Jacket",
+      "node": "Image Texture.001",
+      "name": "Rifleman_Ethan_Jacket_Normal.png",
+      "sha256": "d5f6de532c1c016133e29163af4769619a24ba3498e901aaf5aa082edd420763",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "Pupil_Dark",
+      "node": "Image Texture",
+      "name": "Rifleman_Ethan_Pupil_Dark_Albedo.png",
+      "sha256": "c964e0a122da5514c6300d455b640a65cd5a0d9a5c0b6b2535944107a4580778",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "Pupil_Dark",
+      "node": "Image Texture.001",
+      "name": "Rifleman_Ethan_Pupil_Dark_Normal.png",
+      "sha256": "be7b528b05f4290987c810fc6396bb540ec10939f7eeb78f5a8de98704a9a282",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "Complexion",
+      "node": "Image Texture",
+      "name": "Rifleman_Ethan_Complexion_Albedo.png",
+      "sha256": "5e9f53a2cdac67875e6e20bd1ad26870b1a41cd9e91aaa52306413f1dc38be8a",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "Complexion",
+      "node": "Image Texture.001",
+      "name": "Rifleman_Ethan_Complexion_Normal.png",
+      "sha256": "10ecaaeda47ef7d2cd23b9d68e3bf6158963e7c8577db73512d0e6de544ef325",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "Iris_Dark",
+      "node": "Image Texture",
+      "name": "Rifleman_Ethan_Iris_Dark_Albedo.png",
+      "sha256": "1166bf6514da3638e004e16feeaf77c72295c45d3799cd90253243a16061fd1f",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "Iris_Dark",
+      "node": "Image Texture.001",
+      "name": "Rifleman_Ethan_Iris_Dark_Normal.png",
+      "sha256": "be7b528b05f4290987c810fc6396bb540ec10939f7eeb78f5a8de98704a9a282",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "Art22_JacketBaked",
+      "node": "Image Texture",
+      "name": "Art22_JacketBaked_Albedo.png",
+      "sha256": "fda1bdab91c597db9dd7e7f43307c6c558d61a147bd3d695ef5e21bf6b6ad896",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "material": "Art22_JacketBaked",
+      "node": "Image Texture.001",
+      "name": "Art22_JacketBaked_Normal.png",
+      "sha256": "495c16c197ca3cfc1e540fce608522899e1cb44bded4394dac3b64a901093e2b",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "material": "Art22_JacketBaked",
+      "node": "Image Texture.002",
+      "name": "Art22_JacketBaked_Roughness.png",
+      "sha256": "149129fb9ec3a65b72c32d07f0616505645c0273f8f964ff399c2e67a4864b27",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "material": "Tailored_Jacket.001",
+      "node": "Image Texture",
+      "name": "Rifleman_Ethan_Jacket_Albedo.png",
+      "sha256": "c2669863b8aa28f971589faf8155f2bb9c1f68714947218dc4cb1442fd4ebe31",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "Tailored_Jacket.001",
+      "node": "Image Texture.001",
+      "name": "Rifleman_Ethan_Jacket_Normal.png",
+      "sha256": "d5f6de532c1c016133e29163af4769619a24ba3498e901aaf5aa082edd420763",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "Tailored_Boot",
+      "node": "Image Texture",
+      "name": "Rifleman_Ethan_Boots_Gloves_Albedo.png",
+      "sha256": "1d56f2be4b8b71805a796925032bfda38f2b06fd8fcc859b2368342311008a94",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "Tailored_Boot",
+      "node": "Image Texture.001",
+      "name": "Rifleman_Ethan_Boots_Gloves_Normal.png",
+      "sha256": "be7b528b05f4290987c810fc6396bb540ec10939f7eeb78f5a8de98704a9a282",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "Pupil_Dark.001",
+      "node": "Image Texture",
+      "name": "Rifleman_Ethan_Pupil_Dark_Albedo.png",
+      "sha256": "c964e0a122da5514c6300d455b640a65cd5a0d9a5c0b6b2535944107a4580778",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "Pupil_Dark.001",
+      "node": "Image Texture.001",
+      "name": "Rifleman_Ethan_Pupil_Dark_Normal.png",
+      "sha256": "be7b528b05f4290987c810fc6396bb540ec10939f7eeb78f5a8de98704a9a282",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "Complexion.001",
+      "node": "Image Texture",
+      "name": "Rifleman_Ethan_Complexion_Albedo.png",
+      "sha256": "5e9f53a2cdac67875e6e20bd1ad26870b1a41cd9e91aaa52306413f1dc38be8a",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "Complexion.001",
+      "node": "Image Texture.001",
+      "name": "Rifleman_Ethan_Complexion_Normal.png",
+      "sha256": "10ecaaeda47ef7d2cd23b9d68e3bf6158963e7c8577db73512d0e6de544ef325",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "Iris_Dark.001",
+      "node": "Image Texture",
+      "name": "Rifleman_Ethan_Iris_Dark_Albedo.png",
+      "sha256": "1166bf6514da3638e004e16feeaf77c72295c45d3799cd90253243a16061fd1f",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "Iris_Dark.001",
+      "node": "Image Texture.001",
+      "name": "Rifleman_Ethan_Iris_Dark_Normal.png",
+      "sha256": "be7b528b05f4290987c810fc6396bb540ec10939f7eeb78f5a8de98704a9a282",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "Tailored_Trousers",
+      "node": "Image Texture",
+      "name": "Rifleman_Ethan_Trousers_Albedo.png",
+      "sha256": "33d75b03e8e916b245afcdd9336d43a04aa2bfe531ae3bd87046659b5d0b80c8",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "Tailored_Trousers",
+      "node": "Image Texture.001",
+      "name": "Rifleman_Ethan_Trousers_Normal.png",
+      "sha256": "d5f6de532c1c016133e29163af4769619a24ba3498e901aaf5aa082edd420763",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "Tailored_Boot.001",
+      "node": "Image Texture",
+      "name": "Rifleman_Ethan_Boots_Gloves_Albedo.png",
+      "sha256": "1d56f2be4b8b71805a796925032bfda38f2b06fd8fcc859b2368342311008a94",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "Tailored_Boot.001",
+      "node": "Image Texture.001",
+      "name": "Rifleman_Ethan_Boots_Gloves_Normal.png",
+      "sha256": "be7b528b05f4290987c810fc6396bb540ec10939f7eeb78f5a8de98704a9a282",
+      "size": [
+        256,
+        256
+      ]
+    }
+  ],
+  "pose_sha256_before_after": "2f122d78c25c4932032339784230590d9a3df62eb95889a34ab715926b0f8f4c",
+  "geometry_sha256_before_after": "93aa0c299fec3e130df75ccec57ee6e7d77f5d7b6cdfd51a4b0a5b7aef6d98b4",
+  "rig_count": 2,
+  "bones_each": 53,
+  "render_count": 2,
+  "render_device": "CPU",
+  "render_threads": 2,
+  "blender": "4.3.2"
+}
