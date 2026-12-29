@@ -158,6 +158,11 @@ namespace TaskForce.Rts
                 else CloseSaveMenu();
             }
             else if (sandboxOpen || qaSkillsOpen) CloseSaveMenu();
+            else if (cameraBookmarksOpen)
+            {
+                if (confirmCameraBookmarkDelete) BackFromCameraBookmarkDelete();
+                else DrawPause();
+            }
             else if (lootDetailsOpen) DrawPause();
             else if (accountPage != AccountPage.Closed) CloseAccountPage();
             else if (encyclopediaOpen) CloseEncyclopedia();
@@ -186,7 +191,7 @@ namespace TaskForce.Rts
             accountPage = AccountPage.Closed;
             shortcutsOpen = false;
             capturing = null;
-            pauseHome = lootDetailsOpen = false;
+            pauseHome = lootDetailsOpen = cameraBookmarksOpen = confirmCameraBookmarkDelete = false;
         }
 
         private void RefreshPauseCaption()
@@ -216,6 +221,7 @@ namespace TaskForce.Rts
             else if (graphicsOptionsOpen) DrawGraphicsOptions();
             else if (helpOptionsOpen) DrawContextHelpOptions();
             else if (optionsOpen) DrawDisplayOptions();
+            else if (cameraBookmarksOpen) DrawCameraBookmarks();
             else if (lootDetailsOpen) DrawLootDetails();
             else if (paused) DrawPause();
             else if (choosingSaves) DrawSaveBrowser();
@@ -291,7 +297,7 @@ namespace TaskForce.Rts
 
         private void DrawPause()
         {
-            lootDetailsOpen = false;
+            lootDetailsOpen = cameraBookmarksOpen = confirmCameraBookmarkDelete = false;
             StartSavePage("SavePaused");
             SaveButton(saveCard, "Resume Match", "SaveResume", 24, 85, 190, CloseSaveMenu);
             SaveButton(saveCard, "Open Display Options", "DisplayOptions", 348, 85, 270, OpenDisplayOptions);
@@ -299,6 +305,8 @@ namespace TaskForce.Rts
             SaveButton(saveCard, "Pause Update History", "UpdatesTitle", 348, 179, 270, OpenUpdateHistory);
             if (command.ActiveEncounter?.Farming?.LootLedgerSnapshot() != null)
                 SaveButton(saveCard, "Open Loot Details", "SaveLootTitle", 348, 226, 270, DrawLootDetails);
+            if (BookmarkCamera != null)
+                SaveButton(saveCard, "Open Camera Bookmarks", "CameraBookmarks", 348, 263, 270, OpenCameraBookmarks);
             if (Saves == null) return;
             SaveButton(saveCard, "Create Match Save", "SaveManual", 24, 132, 275, () => DrawSaveName(false));
             SaveButton(saveCard, "Save and End Match Session", "SaveAndExit", 24, 179, 275, () => DrawSaveName(true));

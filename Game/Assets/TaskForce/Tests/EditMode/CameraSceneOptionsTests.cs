@@ -6,6 +6,26 @@ namespace TaskForce.Rts.Tests
 {
     public sealed class CameraSceneOptionsTests
     {
+        [Test]
+        public void CameraBookmarkSaveFieldIsOptionalAndRejectsInvalidRows()
+        {
+            var legacy = JsonUtility.FromJson<MapMatchCheckpoint>("{}");
+            var bookmarks = new MatchCameraBookmarks();
+            Assert.That(MatchCameraBookmarks.Valid(legacy.cameraBookmarks), Is.True);
+            bookmarks.Restore(legacy.cameraBookmarks);
+            Assert.That(bookmarks.Entries, Is.Empty);
+
+            var pose = new MatchCameraPose { focus = Vector2.one, zoom = 40, pitch = 45, yaw = 350, hasYaw = true };
+            Assert.That(bookmarks.Add("North", pose), Is.EqualTo(CameraBookmarkResult.Added));
+            var checkpoint = new MapMatchCheckpoint { cameraBookmarks = bookmarks.Capture() };
+            var reread = JsonUtility.FromJson<MapMatchCheckpoint>(JsonUtility.ToJson(checkpoint));
+            Assert.That(MatchCameraBookmarks.Valid(reread.cameraBookmarks), Is.True);
+            Assert.That(reread.cameraBookmarks, Is.EqualTo(checkpoint.cameraBookmarks));
+            Assert.That(MatchCameraBookmarks.Valid(new[] { checkpoint.cameraBookmarks[0], checkpoint.cameraBookmarks[0] }), Is.False);
+            pose.yaw = float.NaN;
+            Assert.That(MatchCameraBookmarks.Valid(new[] { new MatchCameraBookmark { name = "Invalid", pose = pose } }), Is.False);
+        }
+
         [TestCase(1280, 720, 14.4f)]
         [TestCase(1920, 1080, 21.6f)]
         [TestCase(2560, 1440, 28f)]

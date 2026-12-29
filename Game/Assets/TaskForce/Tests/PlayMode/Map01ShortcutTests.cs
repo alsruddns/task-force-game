@@ -144,7 +144,6 @@ namespace TaskForce.Rts.Tests
             var background = InputSystem.settings.backgroundBehavior;
             var editor = InputSystem.settings.editorInputBehaviorInPlayMode;
             Keyboard keyboard = null;
-            GameObject field = null;
             try
             {
                 InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
@@ -185,8 +184,12 @@ namespace TaskForce.Rts.Tests
                 Assert.That(menu.SaveMenuOpen, Is.True);
                 Assert.That(unit.Inventory.IsUsing, Is.True);
 
-                field = new GameObject("QA text input", typeof(RectTransform), typeof(InputField));
-                EventSystem.current.SetSelectedGameObject(field);
+                Click("Open Camera Bookmarks");
+                var bookmarkField = GameObject.Find("Camera Bookmark Name");
+                Assert.That(bookmarkField, Is.Not.Null);
+                EventSystem.current.SetSelectedGameObject(bookmarkField);
+                yield return KeyDown(Key.O);
+                Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.False);
                 yield return KeyDown(Key.F10);
                 Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.False);
                 Assert.That(Time.timeScale, Is.Zero);
@@ -202,7 +205,6 @@ namespace TaskForce.Rts.Tests
             }
             finally
             {
-                if (field != null) Object.Destroy(field);
                 if (keyboard != null) InputSystem.RemoveDevice(keyboard);
                 Time.timeScale = scale;
                 InputSystem.settings.backgroundBehavior = background;

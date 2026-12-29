@@ -53,6 +53,7 @@ namespace TaskForce.Rts
                 previousParts = staged.CaptureEnvironmentParts();
                 status = staged.Resume(saved, this, settings.formation);
                 if (status != CheckpointStatus.Ok) return status;
+                staged.CameraBookmarks.Restore(saved.cameraBookmarks);
                 TeamName = saved.squad.teamName;
                 ActiveEncounter = staged;
                 staged.AttachEncyclopedia(profile, settings.supplies);

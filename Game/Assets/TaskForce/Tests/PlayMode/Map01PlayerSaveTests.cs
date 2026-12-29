@@ -2997,6 +2997,128 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator CameraBookmarksUseThePauseMenuAndSurviveContinue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+            yield return null;
+
+            var input = command.GetComponent<RtsInputController>();
+            var menu = command.GetComponent<FormationPanel>();
+            var camera = input.CameraController;
+            var bookmarks = command.ActiveEncounter.CameraBookmarks;
+            Assert.That(bookmarks.Entries, Is.Empty);
+            var position = new MatchCameraPose
+            {
+                focus = new Vector2(-720, -940), pitch = 29, zoom = 41, yaw = 140, hasYaw = true
+            };
+            camera.RestoreMatchPose(position);
+            position = camera.CaptureMatchPose();
+            Click("Pause Match");
+            Click("Open Camera Bookmarks");
+            Assert.That(menu.BlocksWorldInput, Is.True);
+            Assert.That(Map01Probe.DisplayMenuFits(new Vector2(960, 720)), Is.True);
+            AddBookmark(" ");
+            Assert.That(bookmarks.Entries, Is.Empty);
+            AddBookmark(" Clinic ");
+            Assert.That(bookmarks.Entries.Single().name, Is.EqualTo("Clinic"));
+            AddBookmark("clinic");
+            Assert.That(bookmarks.Entries, Has.Count.EqualTo(1));
+            for (int i = 2; i <= 5; i++) AddBookmark("Position " + i);
+            Assert.That(bookmarks.Entries, Has.Count.EqualTo(5));
+            Assert.That(Map01Probe.DisplayMenuFits(new Vector2(960, 720)), Is.True);
+            Assert.That(Map01Probe.DisplayMenuFits(new Vector2(1920, 1080)), Is.True);
+            Assert.That(Map01Probe.DisplayMenuFits(new Vector2(2560, 1440)), Is.True);
+            AddBookmark("Sixth");
+            Assert.That(bookmarks.Entries, Has.Count.EqualTo(5));
+
+            Click("Select Camera Bookmark 1");
+            SetName("진료소");
+            Click("Rename Camera Bookmark");
+            Assert.That(bookmarks.Entries[0].pose, Is.EqualTo(position));
+            position.zoom = 29;
+            camera.RestoreMatchPose(position);
+            Click("Update Camera Bookmark");
+            Assert.That(bookmarks.Entries[0].pose, Is.EqualTo(position));
+            Click("Select Camera Bookmark 5");
+            Click("Delete Camera Bookmark");
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(bookmarks.Entries, Has.Count.EqualTo(5));
+            Click("Delete Camera Bookmark");
+            Click("Confirm Save Menu Action");
+            Assert.That(bookmarks.Entries, Has.Count.EqualTo(4));
+
+            // A pose from older camera bounds must still use today's normal camera clamps.
+            var outside = new MatchCameraPose
+            {
+                focus = new Vector2(-90000, 90000), pitch = 120, zoom = 10000, yaw = 490, hasYaw = true
+            };
+            Assert.That(bookmarks.Add("Previous bounds", outside), Is.EqualTo(CameraBookmarkResult.Added));
+            camera.RestoreMatchPose(outside);
+            var clamped = camera.CaptureMatchPose();
+            Assert.That(clamped.focus, Is.Not.EqualTo(outside.focus));
+            Assert.That(clamped.pitch, Is.LessThan(outside.pitch));
+            Assert.That(clamped.zoom, Is.LessThan(outside.zoom));
+            Assert.That(clamped.yaw, Is.EqualTo(130));
+
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(menu.SaveMenuOpen, Is.True);
+            Assert.That(Time.timeScale, Is.Zero);
+            Click("Resume Match");
+            yield return null;
+            yield return SaveGeneratorAndReturn(profile, "Saved bookmarks");
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, "Saved bookmarks");
+            yield return null;
+
+            Assert.That(saved.cameraBookmarks.Length, Is.EqualTo(5));
+            Assert.That(command.ActiveEncounter.CameraBookmarks.Entries, Is.EqualTo(saved.cameraBookmarks));
+            input = command.GetComponent<RtsInputController>();
+            camera = input.CameraController;
+            var selection = command.GetComponent<UnitSelection>();
+            var member = command.SquadMembers[0];
+            selection.SelectSingle(member, false);
+            Vector3 worldPoint = new(-1050, 0, -1190);
+            camera.ViewCamera.transform.SetPositionAndRotation(worldPoint + Vector3.up * 120, Quaternion.Euler(90, 0, 0));
+            input.IssueWorldMove(camera.ViewCamera.WorldToScreenPoint(worldPoint));
+            Assert.That(member.Navigation.HasDestination, Is.True);
+            var destination = member.Navigation.Destination;
+            var memberPosition = member.transform.position;
+            Click("Pause Match");
+            Click("Open Camera Bookmarks");
+            Click("Select Camera Bookmark 1");
+            Click("Load Camera Bookmark");
+            Assert.That(command.GetComponent<FormationPanel>().SaveMenuOpen, Is.False);
+            Assert.That(Time.timeScale, Is.GreaterThan(0));
+            Assert.That(camera.CaptureMatchPose(), Is.EqualTo(position));
+            Assert.That(command.GetComponent<FormationPanel>().BlocksWorldInput, Is.True,
+                "The button click cannot fall through to the map.");
+            Assert.That(selection.Selected.Single(), Is.SameAs(member));
+            Assert.That(member.transform.position, Is.EqualTo(memberPosition));
+            Assert.That(member.Navigation.HasDestination, Is.True);
+            Assert.That(member.Navigation.Destination, Is.EqualTo(destination));
+            yield return null;
+            Click("Pause Match");
+            Click("Open Camera Bookmarks");
+            Click("Select Camera Bookmark 5");
+            Click("Load Camera Bookmark");
+            Assert.That(camera.CaptureMatchPose(), Is.EqualTo(clamped));
+
+            void SetName(string name) => GameObject.Find("Camera Bookmark Name").GetComponent<InputField>().text = name;
+            void AddBookmark(string name)
+            {
+                SetName(name);
+                Click("Add Camera Bookmark");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator CameraPoseSurvivesSaveAndContinue() => ContinueWithCameraPose(legacy: false);
 
         [UnityTest]
@@ -3062,6 +3184,7 @@ namespace TaskForce.Rts.Tests
             yield return null;
             camera = command.GetComponent<RtsInputController>().CameraController;
             camera.StepPose(10);
+            Assert.That(command.ActiveEncounter.CameraBookmarks.Entries, Is.Empty);
             var expected = legacy ? defaults : changed;
             Assert.That(camera.Focus, Is.EqualTo(expected.focus));
             Assert.That(camera.Pitch, Is.EqualTo(expected.pitch));
