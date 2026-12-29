@@ -62,6 +62,16 @@ namespace TaskForce.Rts
             if (key != null) ShowStatus(key);
         }
 
+        private static string AlphaRescueCaption(string title, MapEvacuation evacuation)
+        {
+            string caption = title + "\n" + UiText.Get("ObjectiveAlphaContact");
+            if (evacuation?.VisibleSite == null) return caption;
+
+            string phase = evacuation.CanBoard ? "ObjectiveAlphaBoarding" :
+                evacuation.Phase == EvacuationPhase.Incoming ? "ObjectiveAlphaShipIncoming" : null;
+            return phase == null ? caption : caption + "\n" + UiText.Get(phase);
+        }
+
         private void RefreshSideObjectiveHud()
         {
             if (sideObjectivePanel == null) return;
@@ -92,7 +102,9 @@ namespace TaskForce.Rts
                 string title = UiText.Get(SurvivalObjectiveRules.Label(site.Id));
                 if (site.Completed)
                 {
-                    objectiveCaptions[index].text = title + "\n" + status;
+                    objectiveCaptions[index].text = site.Id == SurvivalObjectiveRules.Rescue
+                        ? AlphaRescueCaption(title, encounter.Evacuation)
+                        : title + "\n" + status;
                 }
                 else
                 {

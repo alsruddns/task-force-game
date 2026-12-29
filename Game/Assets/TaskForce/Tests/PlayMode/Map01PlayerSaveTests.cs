@@ -1139,6 +1139,54 @@ namespace TaskForce.Rts.Tests
             Assert.That(HudStatus(), Is.EqualTo(UiText.Get(completionNotice)));
             Assert.That(command.InteractWithObjective(site), Is.False);
             Assert.That(profile.MatchHistoryCount, Is.Zero);
+
+            if (objectiveId == SurvivalObjectiveRules.Rescue)
+            {
+                var run = encounter.Evacuation;
+                Assert.That(run.VisibleSite, Is.Null);
+                yield return null;
+                AssertAlphaContact();
+                run.Advance(2700 - run.Elapsed);
+                yield return null;
+                AssertAlphaContact("ObjectiveAlphaShipIncoming");
+
+                yield return SaveGeneratorAndReturn(profile, "Alpha contact, awaiting ship");
+                (command, saved) = ContinueGeneratorSave(profile, "Alpha contact, awaiting ship");
+                Assert.That(saved.completedObjectives, Is.EqualTo(new[] { objectiveId }));
+                encounter = command.ActiveEncounter;
+                run = encounter.Evacuation;
+                yield return null;
+                AssertAlphaContact("ObjectiveAlphaShipIncoming");
+                var restoredAlpha = encounter.SideObjectives.Sites.Single(value => value.Id == objectiveId);
+                Assert.That(command.InteractWithObjective(restoredAlpha), Is.False);
+
+                run.Advance(3000 - run.Elapsed);
+                yield return null;
+                Assert.That(run.CanBoard, Is.True);
+                AssertAlphaContact("ObjectiveAlphaBoarding");
+                var boarder = command.SquadMembers.Single();
+                Vector3 boat = run.VisibleSite.Value;
+                Assert.That(boarder.Navigation.Agent.Warp(boat), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(boarder, false);
+                camera = Object.FindFirstObjectByType<RtsCameraController>();
+                camera.FocusMapPoint(boat);
+                yield return null;
+                command.GetComponent<RtsInputController>().IssueWorldMove(camera.ViewCamera.WorldToScreenPoint(boat + Vector3.up));
+                yield return null;
+                Assert.That(run.Result.Outcome, Is.EqualTo(EvacuationOutcome.All));
+                Assert.That(encounter.CompletedSurvival.completedObjectives, Is.EqualTo(new[] { objectiveId }));
+                encounter.ResolveMapEvacuation();
+                Assert.That(profile.MatchHistoryCount, Is.EqualTo(1));
+            }
+
+            static void AssertAlphaContact(string phase = null)
+            {
+                var card = GameObject.Find("Side objective 1").GetComponent<Button>();
+                string text = UiText.Get("ObjectiveAlphaRescue") + "\n" + UiText.Get("ObjectiveAlphaContact");
+                if (phase != null) text += "\n" + UiText.Get(phase);
+                Assert.That(card.GetComponentInChildren<Text>().text, Is.EqualTo(text));
+                Assert.That(card.interactable, Is.False);
+            }
         }
 
         [UnityTest]
@@ -1255,7 +1303,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(RescueCaption(), Does.Contain(knownFloor).And.Contain(UiText.Get("ObjectiveInteract")));
             Click("Side objective 1");
             Assert.That(encounter.SideObjectives.Capture(), Is.EqualTo(new[] { rescue.Id }));
-            Assert.That(RescueCaption(), Does.Contain(UiText.Get("ObjectiveCompleted")).And.Not.Contain(knownFloor));
+            Assert.That(RescueCaption(), Does.Contain(UiText.Get("ObjectiveAlphaContact")).And.Not.Contain(knownFloor));
             Assert.That(GameObject.Find("Side objective 2").GetComponentInChildren<Text>().text,
                 Does.Contain(UiText.Get("ObjectiveResearch")));
 
@@ -1282,7 +1330,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(command.SquadMembers.Count, Is.EqualTo(squadSize));
             Assert.That(encounter.SideObjectives.Capture(), Is.EqualTo(new[] { rescue.Id }));
             Assert.That(encounter.SideObjectives.Completed(SurvivalObjectiveRules.Research), Is.False);
-            Assert.That(RescueCaption(), Does.Contain(UiText.Get("ObjectiveCompleted")).And.Not.Contain(knownFloor));
+            Assert.That(RescueCaption(), Does.Contain(UiText.Get("ObjectiveAlphaContact")).And.Not.Contain(knownFloor));
             Assert.That(GameObject.Find("Side objective 1").GetComponent<Button>().interactable, Is.False);
             encounter.Evacuation.Advance(3300 - encounter.StatisticsTime);
             encounter.ResolveMapEvacuation();
