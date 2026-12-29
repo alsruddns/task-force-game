@@ -1,0 +1,1987 @@
+{
+  "status": "Offline visual candidate; no gameplay timing",
+  "sources": {
+    "ART83": "1a77a5e7f0bddca2bb23127c08f6bc30c686c156061338316c839233e0fca9da",
+    "ART85": "009710fdda12fc481b71e6607513d626b16a71c355eea8429273d4997b8b3ae9"
+  },
+  "source_rig_rest_matrix_max_error": 0.0,
+  "fps": 30,
+  "variants": [
+    {
+      "label": "SHORT SUCCESS",
+      "start": 1,
+      "hold_start": 36,
+      "hold_frames": 15,
+      "mock_gate": 51,
+      "end": 138,
+      "cancel": false
+    },
+    {
+      "label": "SHORT CANCEL",
+      "start": 144,
+      "hold_start": 179,
+      "hold_frames": 15,
+      "mock_gate": 194,
+      "end": 237,
+      "cancel": true
+    }
+  ],
+  "frames": [
+    {
+      "frame": 1,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 2,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 3,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 4,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 5,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 6,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 7,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 8,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 9,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 10,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 11,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 12,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 13,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 14,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 15,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 16,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 17,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 18,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 19,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 20,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 21,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 22,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 23,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 24,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 25,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 26,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 27,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 28,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 29,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 30,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 31,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 32,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 33,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 34,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 35,
+      "variant": "SHORT SUCCESS",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 36,
+      "variant": "SHORT SUCCESS",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 37,
+      "variant": "SHORT SUCCESS",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 38,
+      "variant": "SHORT SUCCESS",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 39,
+      "variant": "SHORT SUCCESS",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 40,
+      "variant": "SHORT SUCCESS",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 41,
+      "variant": "SHORT SUCCESS",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 42,
+      "variant": "SHORT SUCCESS",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 43,
+      "variant": "SHORT SUCCESS",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 44,
+      "variant": "SHORT SUCCESS",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 45,
+      "variant": "SHORT SUCCESS",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 46,
+      "variant": "SHORT SUCCESS",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 47,
+      "variant": "SHORT SUCCESS",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 48,
+      "variant": "SHORT SUCCESS",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 49,
+      "variant": "SHORT SUCCESS",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 50,
+      "variant": "SHORT SUCCESS",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 51,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 54,
+      "gold_source_frame": 54,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 52,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 55,
+      "gold_source_frame": 55,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 53,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 56,
+      "gold_source_frame": 56,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 54,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 57,
+      "gold_source_frame": 57,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 55,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 58,
+      "gold_source_frame": 58,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 56,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 59,
+      "gold_source_frame": 59,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 57,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 60,
+      "gold_source_frame": 60,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 58,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 61,
+      "gold_source_frame": 61,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 59,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 62,
+      "gold_source_frame": 62,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 60,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 63,
+      "gold_source_frame": 63,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 61,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 64,
+      "gold_source_frame": 64,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 62,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 65,
+      "gold_source_frame": 65,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 63,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 66,
+      "gold_source_frame": 66,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 64,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 67,
+      "gold_source_frame": 67,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 65,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 68,
+      "gold_source_frame": 68,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 66,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 69,
+      "gold_source_frame": 69,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 67,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 70,
+      "gold_source_frame": 70,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 68,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 71,
+      "gold_source_frame": 71,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 69,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 72,
+      "gold_source_frame": 72,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 70,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 73,
+      "gold_source_frame": 73,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 71,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 74,
+      "gold_source_frame": 74,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 72,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 75,
+      "gold_source_frame": 75,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 73,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 76,
+      "gold_source_frame": 76,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 74,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 77,
+      "gold_source_frame": 77,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 75,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 78,
+      "gold_source_frame": 78,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 76,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 79,
+      "gold_source_frame": 79,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 77,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 80,
+      "gold_source_frame": 80,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 78,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 81,
+      "gold_source_frame": 81,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 79,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 82,
+      "gold_source_frame": 82,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 80,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 83,
+      "gold_source_frame": 83,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 81,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 84,
+      "gold_source_frame": 84,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 82,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 85,
+      "gold_source_frame": 85,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 83,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 86,
+      "gold_source_frame": 86,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 84,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 87,
+      "gold_source_frame": 87,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 85,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 88,
+      "gold_source_frame": 88,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 86,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 89,
+      "gold_source_frame": 89,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 87,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 90,
+      "gold_source_frame": 90,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 88,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 91,
+      "gold_source_frame": 91,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 89,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 92,
+      "gold_source_frame": 92,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 90,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 93,
+      "gold_source_frame": 93,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 91,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 94,
+      "gold_source_frame": 94,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 92,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 95,
+      "gold_source_frame": 95,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 93,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 96,
+      "gold_source_frame": 96,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 94,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 97,
+      "gold_source_frame": 97,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 95,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 98,
+      "gold_source_frame": 98,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 96,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 99,
+      "gold_source_frame": 99,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 97,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 100,
+      "gold_source_frame": 100,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 98,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 101,
+      "gold_source_frame": 101,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 99,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 102,
+      "gold_source_frame": 102,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 100,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 103,
+      "gold_source_frame": 103,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 101,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 104,
+      "gold_source_frame": 104,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 102,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 105,
+      "gold_source_frame": 105,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 103,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 106,
+      "gold_source_frame": 106,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 104,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 107,
+      "gold_source_frame": 107,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 105,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 108,
+      "gold_source_frame": 108,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 106,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 109,
+      "gold_source_frame": 109,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 107,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 110,
+      "gold_source_frame": 110,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 108,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 111,
+      "gold_source_frame": 111,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 109,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 112,
+      "gold_source_frame": 112,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 110,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 113,
+      "gold_source_frame": 113,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 111,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 114,
+      "gold_source_frame": 114,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 112,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 115,
+      "gold_source_frame": 115,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 113,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 116,
+      "gold_source_frame": 116,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 114,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 117,
+      "gold_source_frame": 117,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 115,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 118,
+      "gold_source_frame": 118,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 116,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 119,
+      "gold_source_frame": 119,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 117,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 120,
+      "gold_source_frame": 120,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 118,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 121,
+      "gold_source_frame": 121,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 119,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 122,
+      "gold_source_frame": 122,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 120,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 123,
+      "gold_source_frame": 123,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 121,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 124,
+      "gold_source_frame": 124,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 122,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 125,
+      "gold_source_frame": 125,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 123,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 126,
+      "gold_source_frame": 126,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 124,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 127,
+      "gold_source_frame": 127,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 125,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 128,
+      "gold_source_frame": 128,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 126,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 129,
+      "gold_source_frame": 129,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 127,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 130,
+      "gold_source_frame": 130,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 128,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 131,
+      "gold_source_frame": 131,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 129,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 132,
+      "gold_source_frame": 132,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 130,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 133,
+      "gold_source_frame": 133,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 131,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 134,
+      "gold_source_frame": 134,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 132,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 135,
+      "gold_source_frame": 135,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 133,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 136,
+      "gold_source_frame": 136,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 134,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 137,
+      "gold_source_frame": 137,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 135,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 138,
+      "gold_source_frame": 138,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 136,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 139,
+      "gold_source_frame": 139,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 137,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 140,
+      "gold_source_frame": 140,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 138,
+      "variant": "SHORT SUCCESS",
+      "phase": "AFTER MOCK SUCCESS",
+      "Ethan_source_frame": 141,
+      "gold_source_frame": 141,
+      "gold_suppressed": false
+    },
+    {
+      "frame": 144,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 145,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 146,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 147,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 148,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 149,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 150,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 151,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 152,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 153,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 154,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 155,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 156,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 157,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 158,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 159,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 160,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 161,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 162,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 163,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 164,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 165,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 166,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 167,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 168,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 169,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 170,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 171,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 172,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 173,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 174,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 175,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 176,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 177,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 178,
+      "variant": "SHORT CANCEL",
+      "phase": "PREP",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 179,
+      "variant": "SHORT CANCEL",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 180,
+      "variant": "SHORT CANCEL",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 181,
+      "variant": "SHORT CANCEL",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 182,
+      "variant": "SHORT CANCEL",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 183,
+      "variant": "SHORT CANCEL",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 184,
+      "variant": "SHORT CANCEL",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 185,
+      "variant": "SHORT CANCEL",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 186,
+      "variant": "SHORT CANCEL",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 187,
+      "variant": "SHORT CANCEL",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 188,
+      "variant": "SHORT CANCEL",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 189,
+      "variant": "SHORT CANCEL",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 190,
+      "variant": "SHORT CANCEL",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 191,
+      "variant": "SHORT CANCEL",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 192,
+      "variant": "SHORT CANCEL",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 193,
+      "variant": "SHORT CANCEL",
+      "phase": "HOLD",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 194,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 195,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 196,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 197,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 198,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 199,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 200,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 201,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 202,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 203,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 204,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 205,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 206,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 207,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 208,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 209,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 210,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 211,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 212,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 213,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 214,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 215,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 216,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 217,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 218,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 219,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 220,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 221,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 222,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 223,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 224,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 225,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 226,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 227,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 228,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 229,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 230,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 231,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 232,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 233,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 234,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 235,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 236,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    },
+    {
+      "frame": 237,
+      "variant": "SHORT CANCEL",
+      "phase": "CANCEL FORWARD EXIT",
+      "Ethan_source_frame": 53,
+      "gold_source_frame": 119,
+      "gold_suppressed": true
+    }
+  ],
+  "old_ART101_prep_metrics": {
+    "frames": 51,
+    "elapsed_s": 1.6666666666666667,
+    "pelvis_vertical_peak_abs_speed_art_units_s": 0.8118778467178345,
+    "pelvis_vertical_peak_abs_accel_art_units_s2": 6.074398756027222,
+    "root_xy_max_delta": 0.0,
+    "mesh_min_z_range": [
+      0.00021622962958645076,
+      0.004800440743565559
+    ],
+    "foot_head_max_step_art_units": {
+      "l": 0.026511108293054204,
+      "r": 0.04260104130644321
+    }
+  },
+  "new_prep_metrics": {
+    "frames": 35,
+    "elapsed_s": 1.1333333333333333,
+    "pelvis_vertical_peak_abs_speed_art_units_s": 0.557091236114502,
+    "pelvis_vertical_peak_abs_accel_art_units_s2": 6.166291236877441,
+    "root_xy_max_delta": 0.0,
+    "mesh_min_z_range": [
+      0.004218260757625103,
+      0.008813261985778809
+    ],
+    "foot_head_max_step_art_units": {
+      "l": 0.02649243108765678,
+      "r": 0.04269418726779882
+    }
+  },
+  "cancel_forward_exit_metrics": {
+    "frames": 44,
+    "elapsed_s": 1.4333333333333333,
+    "pelvis_vertical_peak_abs_speed_art_units_s": 0.5955487489700317,
+    "pelvis_vertical_peak_abs_accel_art_units_s2": 8.84200930595398,
+    "root_xy_max_delta": 0.0,
+    "mesh_min_z_range": [
+      0.004858379252254963,
+      0.007319214753806591
+    ],
+    "foot_head_max_step_art_units": {
+      "l": 0.02951797492129139,
+      "r": 0.045490577514685694
+    }
+  },
+  "ethan_pre_and_cancel_pose_delta": 1.7881393432617188e-07,
+  "gold_visible_frames": {
+    "SHORT SUCCESS": [
+      117,
+      118,
+      119,
+      120,
+      121,
+      122,
+      123,
+      124,
+      125,
+      126,
+      127,
+      128,
+      129,
+      130,
+      131,
+      132
+    ]
+  },
+  "shots": [
+    {
+      "label": "PREP MID",
+      "frame": 18,
+      "file": "shot_00.png"
+    },
+    {
+      "label": "NEUTRAL HOLD",
+      "frame": 50,
+      "file": "shot_01.png"
+    },
+    {
+      "label": "AFTER SUCCESS RISE",
+      "frame": 78,
+      "file": "shot_02.png"
+    },
+    {
+      "label": "SUCCESS ACCENT",
+      "frame": 122,
+      "file": "shot_03.png"
+    },
+    {
+      "label": "CANCEL FORWARD EXIT",
+      "frame": 219,
+      "file": "shot_04.png"
+    },
+    {
+      "label": "CANCEL RETURNED",
+      "frame": 237,
+      "file": "shot_05.png"
+    }
+  ],
+  "actual_game_timing": false,
+  "unity_validation": false
+}

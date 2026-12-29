@@ -1,0 +1,42 @@
+{
+  "status": "PASS",
+  "frozen_ally_pose_max_delta": 0,
+  "gold_visible_frames": {
+    "SHORT SUCCESS": [
+      117,
+      118,
+      119,
+      120,
+      121,
+      122,
+      123,
+      124,
+      125,
+      126,
+      127,
+      128,
+      129,
+      130,
+      131,
+      132
+    ]
+  },
+  "packed_images": {
+    "Art22_JacketBaked_Albedo.png": "fda1bdab91c597db9dd7e7f43307c6c558d61a147bd3d695ef5e21bf6b6ad896",
+    "Art22_JacketBaked_Normal.png": "495c16c197ca3cfc1e540fce608522899e1cb44bded4394dac3b64a901093e2b",
+    "Art22_JacketBaked_Roughness.png": "149129fb9ec3a65b72c32d07f0616505645c0273f8f964ff399c2e67a4864b27",
+    "Rifleman_Ethan_Boots_Gloves_Albedo.png": "1d56f2be4b8b71805a796925032bfda38f2b06fd8fcc859b2368342311008a94",
+    "Rifleman_Ethan_Boots_Gloves_Normal.png": "be7b528b05f4290987c810fc6396bb540ec10939f7eeb78f5a8de98704a9a282",
+    "Rifleman_Ethan_Complexion_Albedo.png": "5e9f53a2cdac67875e6e20bd1ad26870b1a41cd9e91aaa52306413f1dc38be8a",
+    "Rifleman_Ethan_Complexion_Normal.png": "10ecaaeda47ef7d2cd23b9d68e3bf6158963e7c8577db73512d0e6de544ef325",
+    "Rifleman_Ethan_Iris_Dark_Albedo.png": "1166bf6514da3638e004e16feeaf77c72295c45d3799cd90253243a16061fd1f",
+    "Rifleman_Ethan_Iris_Dark_Normal.png": "be7b528b05f4290987c810fc6396bb540ec10939f7eeb78f5a8de98704a9a282",
+    "Rifleman_Ethan_Jacket_Albedo.png": "c2669863b8aa28f971589faf8155f2bb9c1f68714947218dc4cb1442fd4ebe31",
+    "Rifleman_Ethan_Jacket_Normal.png": "d5f6de532c1c016133e29163af4769619a24ba3498e901aaf5aa082edd420763",
+    "Rifleman_Ethan_Pupil_Dark_Albedo.png": "c964e0a122da5514c6300d455b640a65cd5a0d9a5c0b6b2535944107a4580778",
+    "Rifleman_Ethan_Pupil_Dark_Normal.png": "be7b528b05f4290987c810fc6396bb540ec10939f7eeb78f5a8de98704a9a282",
+    "Rifleman_Ethan_Trousers_Albedo.png": "33d75b03e8e916b245afcdd9336d43a04aa2bfe531ae3bd87046659b5d0b80c8",
+    "Rifleman_Ethan_Trousers_Normal.png": "d5f6de532c1c016133e29163af4769619a24ba3498e901aaf5aa082edd420763"
+  },
+  "unity_validation": false
+}
