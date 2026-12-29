@@ -2911,6 +2911,171 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SearchRadarTooltipTracksOwnInstallationsAndContinues()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = "Search installation status";
+            Click("Add Scout (4 max)");
+            Click("Add Scout (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            yield return null;
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var scout = command.SquadMembers[0];
+            var partner = command.SquadMembers[1];
+            var actor = scout.GetComponent<Combatant>();
+            var input = command.GetComponent<RtsInputController>();
+            var selection = command.GetComponent<UnitSelection>();
+            var radar = ClassSkills.ReconRadar;
+            scout.Progression.AwardExperience(450);
+            Assert.That(scout.Progression.InvestSkill(GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(partner.Progression.InvestSkill(GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+            selection.SelectSingle(scout, false);
+            yield return new WaitForSecondsRealtime(.15f);
+            yield return InspectStatus(0);
+
+            var layout = Resources.FindObjectsOfTypeAll<Map01Layout>().Single();
+            var placement = layout.terrainZones.Where(zone => zone.floor == 1 && zone.allowsPlacement)
+                .Select(zone => new Vector3(zone.bounds.center.x, 0, zone.bounds.center.y))
+                .Select(anchor => new[] { anchor, anchor + Vector3.forward * 6, anchor + Vector3.back * 6 })
+                .First(points => points.All(point =>
+                    encounter.PlacementFloors.CheckPlacement(point, Time.timeAsDouble) == MapPlacementResult.Placed));
+            Vector3 first = placement[0], second = placement[1], third = placement[2];
+            StandNear(scout, first, 1.1f);
+            double initialEnergy = actor.Energy;
+            Click("Skill W");
+            Assert.That(input.AimingSkill, Is.True);
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(input.AimingSkill, Is.False);
+            Assert.That(actor.Energy, Is.EqualTo(initialEnergy));
+            Assert.That(Cast(first), Is.EqualTo(SkillResult.InvalidTarget));
+            Assert.That(actor.Energy, Is.EqualTo(initialEnergy));
+            Assert.That(encounter.ReconRadarStatus(scout, Time.timeAsDouble), Is.EqualTo((0, 0d)));
+
+            StandNear(scout, first, .65f);
+            Assert.That(encounter.CanPlaceReconRadar(actor, first), Is.True, "An authored ground footprint is in reach.");
+            Assert.That(Cast(first), Is.EqualTo(SkillResult.Applied));
+            var firstRadar = encounter.Installations.Single();
+            Assert.That(actor.Energy, Is.EqualTo(initialEnergy - 30));
+            Assert.That(firstRadar.Health, Is.EqualTo(150));
+            Assert.That(firstRadar.RevealRadius, Is.EqualTo(300));
+            Assert.That(firstRadar.ExpiresAt - Time.timeAsDouble, Is.EqualTo(120d).Within(.001));
+            Assert.That(scout.SkillOrders.Read(radar, Time.timeAsDouble).Seconds, Is.EqualTo(60d).Within(.001));
+            yield return InspectStatus(1);
+
+            // Fast-forward this skill's existing recharge in the fixture, without advancing the match.
+            scout.SkillOrders.ReduceRemainingCooldown(radar, Time.timeAsDouble, 0);
+            Assert.That(scout.Progression.InvestSkill(GrowthSkill.W, 1), Is.EqualTo(InvestmentResult.Applied));
+            StandNear(scout, second, .65f);
+            Assert.That(Cast(second), Is.EqualTo(SkillResult.Applied));
+            var secondRadar = encounter.Installations.Single(row => row != firstRadar);
+            Assert.That(secondRadar.RevealRadius, Is.EqualTo(400));
+            Assert.That(secondRadar.ExpiresAt - Time.timeAsDouble, Is.EqualTo(130d).Within(.001));
+            Assert.That(encounter.ReconRadarStatus(scout, Time.timeAsDouble).NextExpiry,
+                Is.EqualTo(firstRadar.ExpiresAt - Time.timeAsDouble).Within(.001));
+            StandNear(scout, third, .65f);
+            scout.SkillOrders.ReduceRemainingCooldown(radar, Time.timeAsDouble, 0);
+            double beforeCap = actor.Energy;
+            Assert.That(Cast(third), Is.EqualTo(SkillResult.InvalidTarget));
+            Assert.That(actor.Energy, Is.EqualTo(beforeCap));
+            Assert.That(scout.SkillOrders.Read(radar, Time.timeAsDouble).Seconds, Is.Zero);
+            yield return InspectStatus(2);
+
+            selection.SelectSingle(partner, false);
+            StandNear(partner, third, .65f);
+            yield return InspectStatus(0);
+            Assert.That(Cast(third), Is.EqualTo(SkillResult.Applied));
+            yield return InspectStatus(1);
+            var firstId = firstRadar.EntityId;
+            yield return SaveGeneratorAndReturn(profile, "Search installation status");
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, "Search installation status");
+            encounter = command.ActiveEncounter;
+            scout = command.SquadMembers[0];
+            partner = command.SquadMembers[1];
+            input = command.GetComponent<RtsInputController>();
+            selection = command.GetComponent<UnitSelection>();
+            Assert.That(encounter.Installations.Select(row => row.EntityId.ToString("N")),
+                Is.EquivalentTo(saved.entities.installations.Select(row => row.id)));
+            Assert.That(encounter.ReconRadarStatus(scout, Time.timeAsDouble).Active, Is.EqualTo(2));
+            Assert.That(encounter.ReconRadarStatus(partner, Time.timeAsDouble).Active, Is.EqualTo(1));
+
+            firstRadar = encounter.Installations.Single(row => row.EntityId == firstId);
+            Assert.That(firstRadar.ExpiresAt - Time.timeAsDouble,
+                Is.EqualTo(saved.entities.installations.Single(row => row.id == firstId.ToString("N")).remaining).Within(.001));
+            yield return null;
+            selection.SelectSingle(scout, false);
+            yield return InspectStatus(2);
+            Assert.That(encounter.ReconRadarStatus(scout, firstRadar.ExpiresAt).Active, Is.EqualTo(1));
+            encounter.AdvanceInstallations(firstRadar.ExpiresAt, .01f);
+            Assert.That(firstRadar.Active, Is.False);
+            Assert.That(encounter.PlacementFloors.CheckPlacement(first, Time.timeAsDouble), Is.EqualTo(MapPlacementResult.Placed));
+            yield return InspectStatus(1);
+
+            Vector3 near = first + Vector3.back * 12;
+            Assert.That(MapRoute.TryGround(MapRoute.Flat(near), out near), Is.True);
+            Assert.That(scout.Navigation.Agent.Warp(near + Vector3.right), Is.True);
+            var treatment = command.EncyclopediaEquipment.Supplies.treatment;
+            var crate = new SupplyCrate(near, treatment, 3.5f);
+            ((List<SupplyCrate>)encounter.SupplyCrates).Insert(0, crate);
+            var camera = Camera.main;
+            camera.transform.SetPositionAndRotation(near + Vector3.up * 130, Quaternion.Euler(90, 0, 0));
+            var pointer = (Vector2)camera.WorldToScreenPoint(near + Vector3.up * .5f);
+            Assert.That(encounter.PickSupply(camera, pointer), Is.SameAs(crate));
+            input.IssueWorldMove(pointer);
+            yield return null;
+            Assert.That(crate.IsEmpty, Is.True);
+
+            SkillResult Cast(Vector3 point)
+            {
+                Click("Skill W");
+                Assert.That(input.AimingSkill, Is.True);
+                return input.SubmitAimedSkill(new SkillTarget(point));
+            }
+
+            static void StandNear(SquadUnit member, Vector3 point, float offset)
+            {
+                Assert.That(Map01Probe.TryCalibrationGround(member.Navigation, point + Vector3.right * offset, out var stand), Is.True);
+                Assert.That(member.Navigation.Agent.Warp(stand), Is.True);
+            }
+
+            static IEnumerator InspectStatus(int count)
+            {
+                var button = GameObject.Find("Skill W");
+                double deadline = Time.realtimeSinceStartupAsDouble + 2;
+                while (button == null && Time.realtimeSinceStartupAsDouble < deadline)
+                {
+                    yield return null;
+                    button = GameObject.Find("Skill W");
+                }
+                Assert.That(button, Is.Not.Null, $"The W slot is visible for the selected owner ({count} active).");
+                var events = button.GetComponent<UnityEngine.EventSystems.EventTrigger>();
+                events.OnPointerEnter(null);
+                yield return new WaitForSecondsRealtime(.15f);
+                var label = GameObject.Find("Training Tooltip").GetComponent<Text>();
+                Assert.That(label.text, Does.Contain(UiText.Get("SkillReconRadarActive", count, 2)));
+                Assert.That(label.preferredHeight, Is.LessThanOrEqualTo(label.rectTransform.rect.height));
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                double remaining = command.ActiveEncounter.ReconRadarStatus(command.ActiveSkillUnit, Time.timeAsDouble).NextExpiry;
+                if (count == 0) Assert.That(label.text.Split('\n'), Has.Length.EqualTo(3));
+                else
+                {
+                    double seconds = Math.Ceiling(remaining);
+                    Assert.That(label.text, Does.Contain(UiText.Get("SkillReconRadarNextExpiry", seconds))
+                        .Or.Contain(UiText.Get("SkillReconRadarNextExpiry", seconds + 1)));
+                }
+                events.OnPointerExit(null);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EliteTrainingShowsActualMobilityAndSurvivesMap01Continue()
         {
             float priorDelta = Time.captureDeltaTime;

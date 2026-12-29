@@ -83,7 +83,7 @@ namespace TaskForce.Rts
             }
         }
 
-        private void RefreshCombatStats(Combatant actor)
+        private void RefreshCombatStats(Combatant actor, double now)
         {
             var profile = actor.AttackProfile;
             combatStats.text = UiText.Get(actor.AtNight ? "CombatStatsNight" : "CombatStatsDay",
@@ -91,6 +91,7 @@ namespace TaskForce.Rts
             var slot = tooltipHovered ?? tooltipFocused;
             var definition = slot.HasValue ? command.ActiveDefinition(slot.Value) : null;
             string details = null;
+            bool radarDetails = false;
             if (definition?.IsMarksmanship == true)
             {
                 var bonus = actor.MarksmanshipBonuses;
@@ -104,8 +105,15 @@ namespace TaskForce.Rts
                     details = UiText.Get("SkillBinocularsTooltip", label, rank.Range, rank.AreaRadius,
                         rank.Duration, rank.Energy, rank.Cooldown);
                 else if (definition == ClassSkills.ReconRadar)
+                {
+                    radarDetails = true;
+                    var (active, nextExpiry) = command.ActiveEncounter.ReconRadarStatus(actor.InstallationOwner, now);
                     details = UiText.Get("SkillReconRadarTooltip", label, rank.InstallationHealth, rank.Range,
-                        rank.AreaRadius, rank.Duration, rank.Energy, rank.Cooldown);
+                        rank.AreaRadius, rank.Duration, rank.Energy, rank.Cooldown) + "\n" +
+                        UiText.Get("SkillReconRadarActive", active, Encounter.ReconRadarLimit);
+                    if (active > 0)
+                        details += " · " + UiText.Get("SkillReconRadarNextExpiry", Math.Ceiling(nextExpiry));
+                }
                 else if (definition.Id == ClassSkills.RadioNetworkId)
                     details = UiText.Get("SkillRadioNetworkTooltip", label, rank.Range, rank.AreaRadius,
                         rank.Duration, rank.CooldownReduction * 100, rank.Energy, rank.Cooldown);
@@ -125,7 +133,10 @@ namespace TaskForce.Rts
                     details = UiText.Get("SkillTimedBuffTooltip", label, rank.Duration, rank.Energy, rank.Cooldown);
             }
             trainingTooltipPanel.gameObject.SetActive(details != null);
-            if (details != null) trainingTooltip.text = details;
+            if (details == null) return;
+            trainingTooltipPanel.sizeDelta = new Vector2(448, radarDetails ? 71 : 55);
+            trainingTooltip.rectTransform.sizeDelta = new Vector2(426, radarDetails ? 61 : 45);
+            trainingTooltip.text = details;
         }
 
         private void RefreshTraitStatus(TraitRun run, double now)
@@ -178,7 +189,7 @@ namespace TaskForce.Rts
             else if (actor.HasGameMalfunction) magazine += " · " + UiText.Get("MagazineMalfunction");
             magazineStatus.text = magazine;
             RefreshTraitStatus(actor.RunTraits, now);
-            RefreshCombatStats(actor);
+            RefreshCombatStats(actor, now);
             clearMalfunction.gameObject.SetActive(actor.HasGameMalfunction);
             clearMalfunction.interactable = actor.CanRequestMagazineAction(MagazineAction.Repair);
             clearMalfunctionLabel.text = UiText.Get("MagazineClear");

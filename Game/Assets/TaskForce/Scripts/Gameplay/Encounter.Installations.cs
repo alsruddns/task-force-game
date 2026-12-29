@@ -182,16 +182,22 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal bool CanPlaceReconRadar(Combatant actor, Vector3 point)
+        internal (int Active, double NextExpiry) ReconRadarStatus(SquadUnit owner, double now)
         {
-            if (!CanPlaceInstallation(actor, point)) return false;
-            double now = Time.timeAsDouble;
-            int count = 0;
+            int active = 0;
+            double next = double.PositiveInfinity;
             foreach (var area in reconRadar.Areas)
-                if (area.Owner == actor.InstallationOwner.UnitId && area.ExpiresAt > now &&
-                    ++count >= ReconRadarLimit) return false;
-            return true;
+            {
+                if (area.Owner != owner.UnitId || area.ExpiresAt <= now) continue;
+                active++;
+                next = Math.Min(next, area.ExpiresAt);
+            }
+            return (active, active == 0 ? 0 : next - now);
         }
+
+        internal bool CanPlaceReconRadar(Combatant actor, Vector3 point) =>
+            CanPlaceInstallation(actor, point) &&
+            ReconRadarStatus(actor.InstallationOwner, Time.timeAsDouble).Active < ReconRadarLimit;
 
         internal bool PlaceReconRadar(Combatant actor, Vector3 point, float yaw, SkillRankData rank) =>
             CanPlaceReconRadar(actor, point) &&

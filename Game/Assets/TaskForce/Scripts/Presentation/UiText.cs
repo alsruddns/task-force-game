@@ -611,6 +611,8 @@ namespace TaskForce.Rts
             ["InstallationCharging"] = ("Charging…", "충전 중…"),
             ["InstallationCancel"] = ("Cancel action", "작업 취소"),
             ["InstallationRotate"] = ("R  Rotate placement", "R  설치 방향 회전"),
+            ["SkillReconRadarActive"] = ("Active installations {0}/{1}", "활성 설치물 {0}/{1}"),
+            ["SkillReconRadarNextExpiry"] = ("Next expiry in {0}s", "가장 먼저 {0}초 후 종료"),
             ["SkillReconRadarTooltip"] = ("{0} · HP {1} · Place within {2}m\nReveal {3}m for {4}s · Base {5} MP / {6}s CD", "{0} · HP {1} · {2}m 내 배치\n공개 {3}m / {4}초 · 기본 {5} MP / 쿨타임 {6}초"),
             ["SkillReconLeapTooltip"] = ("{0} · Up or down within {1}m\nBase {2} MP · Base CD {3}s", "{0} · {1}m 내 위·아래 도약\n기본 {2} MP · 기본 쿨타임 {3}초"),
             ["SkillReconRadar"] = ("Place search radar", "탐색 레이더 설치"),
