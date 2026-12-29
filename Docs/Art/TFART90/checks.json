@@ -1,0 +1,32 @@
+{
+  "asset": "TF_ART90_AbyssWorm_StaticCandidate",
+  "mesh_objects": 1,
+  "vertices": 5192,
+  "triangles": 10268,
+  "material_slots": 5,
+  "materials": [
+    "ART90 dark bruised violet",
+    "ART90 ashen mauve folds",
+    "ART90 purple-gray raised organic crests",
+    "ART90 shadowed gray sockets",
+    "ART90 muted pale amber eye motif"
+  ],
+  "dimensions_art_units": [
+    5.368552207946777,
+    3.720592975616455,
+    3.9347848892211914
+  ],
+  "ground_min": 0.0,
+  "origin": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "geometry_sha256": "4c536429aacc502660d2c53d8a75dc70e0d92c995825c1478f5d2b11e5e11258",
+  "external_textures": 0,
+  "animation": false,
+  "rig": false,
+  "game_integration": false,
+  "render_count": 3,
+  "renderer": "Blender 4.3.2 Cycles CPU 2 threads 16 samples"
+}
