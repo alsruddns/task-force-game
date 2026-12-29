@@ -169,6 +169,8 @@ namespace TaskForce.Rts
                 loadPreset = ActionButton(body, "Load Squad Preset", 285, height - 107, 271, LoadPreset);
                 planPanel = new GrowthPlanPanel(overlay.transform);
                 CreateTraitPanel();
+                if (command.QaRolePreview)
+                    SaveButton(body, "Open QA Skills", "QaSkillsTitle", 24, height - 107, 247, OpenQaSkills);
                 if (command.HasMapSettlement) CreateMatchHistory(body, height);
             }
             status = Label(body, "", 24, height - 69, command.HasMapSettlement ? 358 : 530, 26, 16);

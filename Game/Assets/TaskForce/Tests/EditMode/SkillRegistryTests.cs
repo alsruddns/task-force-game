@@ -60,6 +60,20 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void QaStatusDistinguishesAbsentDisabledAndLinkedDefinitions()
+        {
+            var rank = new[] { new SkillRankData(0, 0) };
+            var disabled = new SkillDefinition("qa-disabled", GrowthSkill.W, 1, SkillDelivery.Instant,
+                SkillTargetKind.Self, rank, null, implemented: false);
+            var linked = new SkillDefinition("qa-linked", GrowthSkill.Training, 2, SkillDelivery.Instant,
+                SkillTargetKind.Self, rank, null, passive: true);
+            Assert.That(FormationPanel.QaSkillStatusKey(null), Is.EqualTo("QaSkillsEmpty"));
+            Assert.That(FormationPanel.QaSkillStatusKey(disabled), Is.EqualTo("QaSkillsDisabled"));
+            Assert.That(FormationPanel.QaSkillStatusKey(linked), Is.EqualTo("QaSkillsLinked"));
+            Assert.That(linked.RequiredRank, Is.EqualTo(2));
+        }
+
+        [Test]
         public void AssetAndTestOnlyBindingsShareEffectButKeepTheirOwnGate()
         {
             var asset = Resources.Load<SkillDefinitionAsset>("Skills/SelfAid");

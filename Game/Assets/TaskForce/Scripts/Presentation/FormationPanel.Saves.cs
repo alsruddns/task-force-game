@@ -27,7 +27,7 @@ namespace TaskForce.Rts
         private int worldInputSuppressedOn = -1;
         internal bool BlocksWorldInput => SaveMenuOpen || worldInputSuppressedOn == Time.frameCount;
         internal void SuppressWorldInputForFrame() => worldInputSuppressedOn = Time.frameCount;
-        internal bool SaveMenuOpen => paused || choosingSaves || optionsOpen || encyclopediaOpen || sandboxOpen || sandboxPresetsOpen || accountPage != AccountPage.Closed;
+        internal bool SaveMenuOpen => paused || choosingSaves || optionsOpen || encyclopediaOpen || sandboxOpen || sandboxPresetsOpen || qaSkillsOpen || accountPage != AccountPage.Closed;
         private Button formationOptions;
 
         private PlayerMatchSaves Saves => command.PlayerSaves;
@@ -157,7 +157,7 @@ namespace TaskForce.Rts
                 if (sandboxPresetConfirmDelete) BackFromSandboxPresetDelete();
                 else CloseSaveMenu();
             }
-            else if (sandboxOpen) CloseSaveMenu();
+            else if (sandboxOpen || qaSkillsOpen) CloseSaveMenu();
             else if (lootDetailsOpen) DrawPause();
             else if (accountPage != AccountPage.Closed) CloseAccountPage();
             else if (encyclopediaOpen) CloseEncyclopedia();
@@ -182,7 +182,7 @@ namespace TaskForce.Rts
             saveBackdrop.SetActive(false);
             if (paused) Time.timeScale = previousScale;
             paused = choosingSaves = optionsOpen = encyclopediaOpen = sandboxOpen = false;
-            sandboxPresetsOpen = sandboxPresetConfirmDelete = false;
+            sandboxPresetsOpen = sandboxPresetConfirmDelete = qaSkillsOpen = false;
             accountPage = AccountPage.Closed;
             shortcutsOpen = false;
             capturing = null;
@@ -206,7 +206,8 @@ namespace TaskForce.Rts
             SetCaption(formationEncyclopedia, "EncyclopediaTitle");
             SetCaption(formationProfile, "AccountProfile");
             if (formationSandbox != null) SetCaption(formationSandbox, "SandboxMode");
-            if (sandboxPresetsOpen) DrawSandboxPresets();
+            if (qaSkillsOpen) DrawQaSkills();
+            else if (sandboxPresetsOpen) DrawSandboxPresets();
             else if (sandboxOpen) DrawSandbox();
             else if (shortcutsOpen) DrawShortcuts();
             else if (accountPage != AccountPage.Closed) DrawAccountPage();
