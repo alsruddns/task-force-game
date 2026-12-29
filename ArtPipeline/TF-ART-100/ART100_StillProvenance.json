@@ -1,0 +1,49 @@
+{
+  "source": "ART84 existing high-view CPU actual renders",
+  "source_blend_sha256": "6d3f94a6cfc14af8deee96c14b95a957875193e1d9120858e49249fbdc00af22",
+  "new_render_count": 0,
+  "source_frames": [
+    {
+      "frame": 1,
+      "elapsed_source_s": 0.0,
+      "original_render": "frame_000.png",
+      "sha256": "ddb36034519bc7e969450073f847547f526dd8379732b8adb3c73ad397ad528e",
+      "label": "APPROACH START"
+    },
+    {
+      "frame": 26,
+      "elapsed_source_s": 0.8333333333333334,
+      "original_render": "frame_005.png",
+      "sha256": "031179e6faeb2f4077765a47bbfb2a0a7dc5bc592f0115cae2b69f3880b50857",
+      "label": "LOWERING START"
+    },
+    {
+      "frame": 51,
+      "elapsed_source_s": 1.6666666666666667,
+      "original_render": "frame_010.png",
+      "sha256": "a96f041f722781f4ba8762b76144323fa827ebf3f19de4a65728411e69690277",
+      "label": "LOWERING / HANDOFF"
+    },
+    {
+      "frame": 81,
+      "elapsed_source_s": 2.6666666666666665,
+      "original_render": "frame_016.png",
+      "sha256": "962f18335e913f10f088342b77fd624e3c30107818909170a2a890c259e45279",
+      "label": "SOURCE RISE"
+    },
+    {
+      "frame": 111,
+      "elapsed_source_s": 3.6666666666666665,
+      "original_render": "frame_022.png",
+      "sha256": "396fcf0c31abfc508b9cc45ef8b3675fc58fc83ef3ef2967c461d997f488dab0",
+      "label": "SOURCE RECOVERY"
+    },
+    {
+      "frame": 126,
+      "elapsed_source_s": 4.166666666666667,
+      "original_render": "frame_025.png",
+      "sha256": "9cf66451cba0ee7eebadc0de61c7f37e2f2e152d3da8a336b07d838fadd218fc",
+      "label": "CONFIRMATION ACCENT"
+    }
+  ]
+}
