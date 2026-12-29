@@ -1587,6 +1587,63 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator QaEquipmentPreviewCanBeTransferredAndRestoredThroughMapMenu()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder, scheduledLootQa: true, scheduledGearQa: true);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            yield return null;
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var first = command.SquadMembers[0];
+            var second = command.SquadMembers[1];
+            string firstId = first.UnitId, secondId = second.UnitId;
+            var pad = Map01Probe.CampfirePad;
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(first, pad, Vector3.back), Is.True);
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(second, pad, Vector3.forward), Is.True);
+            var selection = command.GetComponent<UnitSelection>();
+            selection.SelectSingle(first, false);
+            var vesper = new ItemInstance(InventoryCatalog.FindQaPreview("primary.vesper"));
+            var rook = new ItemInstance(InventoryCatalog.FindQaPreview("primary.rook"));
+            var previewCrate = new SupplyCrate(first.transform.position, new[] { vesper }, 2, SupplySource.Dropped);
+            ((List<SupplyCrate>)encounter.SupplyCrates).Add(previewCrate);
+            Assert.That(encounter.TakeTargetedSupply(first, previewCrate, previewCrate.Revision), Is.EqualTo(SupplyActionResult.Collected));
+            yield return null;
+            Assert.That(GameObject.Find("Inventory F1").GetComponentInChildren<Text>().text,
+                Does.Contain(UiText.Get("InventoryCatalogPreview", "Vesper")));
+            Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.ItemUnavailable));
+            Assert.That(command.TransferInventory(first, second, 0, 1), Is.EqualTo(SupplyActionResult.ItemsTransferred));
+            Assert.That(second.Inventory.At(0), Is.SameAs(vesper));
+            selection.SelectSingle(second, false);
+            Assert.That(command.DropInventory(second, 0, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+            var dropped = encounter.SupplyCrates.Single(row => !row.IsEmpty && row.Equipment?.Id == "primary.vesper");
+            Assert.That(first.Inventory.TryStore(rook), Is.True);
+            Assert.That(encounter.ScheduledLoot.SuccessfulItems("primary.vesper"), Is.Zero);
+            Assert.That(encounter.ScheduledLoot.SuccessfulItems("primary.rook"), Is.Zero);
+
+            yield return SaveGeneratorAndReturn(profile, "QA equipment previews");
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder, scheduledLootQa: true, scheduledGearQa: true);
+            (command, _) = ContinueGeneratorSave(profile, "QA equipment previews");
+            yield return null;
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter, Is.Not.Null);
+            first = command.SquadMembers.Single(member => member.UnitId == firstId);
+            second = command.SquadMembers.Single(member => member.UnitId == secondId);
+            Assert.That(first.Inventory.At(0).InstanceId, Is.EqualTo(rook.InstanceId));
+            Assert.That(first.Inventory.At(UnitInventory.PrimarySlot).Definition.Id, Is.EqualTo("primary.rifle"));
+            var restored = encounter.SupplyCrates.Single(row => row.EntityId == dropped.EntityId);
+            Assert.That(encounter.TakeTargetedSupply(second, restored, restored.Revision), Is.EqualTo(SupplyActionResult.Collected));
+            Assert.That(second.Inventory.At(0).InstanceId, Is.EqualTo(vesper.InstanceId));
+            Assert.That(restored.IsEmpty, Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator ScheduledGearAuditPlacesOnlyEligibleMapLootAndContinues()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

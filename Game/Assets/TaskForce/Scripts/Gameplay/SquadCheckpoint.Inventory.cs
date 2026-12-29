@@ -168,7 +168,7 @@ namespace TaskForce.Rts
             }
             if (data.pendingSlot >= 0)
             {
-                if (result.At(data.pendingSlot) == null) return null;
+                if (result.At(data.pendingSlot) is not ItemInstance pending || pending.Definition.Kind == ItemKind.CatalogPreview) return null;
                 result.pendingSlot = data.pendingSlot;
                 result.completesAt = now + data.useRemaining;
                 result.detaching = data.detachingPart < 0 ? null : (PartClass)data.detachingPart;

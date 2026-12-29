@@ -143,6 +143,7 @@ namespace TaskForce.Rts
             ["EncyclopediaPending"] = ("Pending", "준비 중"),
             ["EncyclopediaCatalogPending"] = ("{1} LV{0} · catalog entry, awaiting game implementation", "{1} LV{0} · 기획 등록, 게임 구현 대기"),
             ["EncyclopediaCatalogFuture"] = ("{1} LV{0} · future content", "{1} LV{0} · 후속 콘텐츠"),
+            ["InventoryCatalogPreview"] = ("{0} (QA preview)", "{0} (QA 미리보기)"),
             ["EncyclopediaEquipmentDesign"] = ("Approved design values · may differ in play\nGame attack {0}–{1} · interval {2:0.##} s\nRange {3} m · capacity {4} · reload {5:0.##} s", "승인된 기획 수치 · 실제 플레이와 다를 수 있음\n게임 공격력 {0}–{1} · 간격 {2:0.##}초\n사거리 {3}m · 용량 {4} · 재장전 {5:0.##}초"),
             ["EncyclopediaDesignCritical"] = ("Critical chance +{0}%p", "치명타 확률 +{0}%p"),
             ["EncyclopediaDesignMovement"] = ("Movement stat +{0:0.##}", "이동 스탯 +{0:0.##}"),

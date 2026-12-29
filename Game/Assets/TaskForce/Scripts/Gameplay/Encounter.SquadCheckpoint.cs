@@ -100,7 +100,8 @@ namespace TaskForce.Rts
             var aid = ItemDefinition.ForSupply(farmSupplies?.treatment);
             var infectionCure = ItemDefinition.ForSupply(farmSupplies?.infectionCure);
             return id => id == aid?.Id ? aid : id == infectionCure?.Id ? infectionCure :
-                id == basicArmor.Id ? basicArmor : InventoryCatalog.FindPickup(id);
+                id == basicArmor.Id ? basicArmor : InventoryCatalog.FindPickup(id) ??
+                    (scheduledGearQa ? InventoryCatalog.FindQaPreview(id) : null);
         }
     }
 }

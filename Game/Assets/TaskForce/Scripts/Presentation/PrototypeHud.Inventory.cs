@@ -219,6 +219,9 @@ namespace TaskForce.Rts
             var item = inventorySubject.At(slot);
             if (item == null) return UiText.Get("InventoryEmpty");
             string name = UiText.Get(item.Definition.LabelKey);
+            if (item.Definition.Kind == ItemKind.CatalogPreview &&
+                ApprovedEquipmentCatalog.TryGet(item.Definition.Id, out var entry))
+                return UiText.Get("InventoryCatalogPreview", UiText.IsKorean ? entry.Korean : entry.English);
             return item.Definition.Kind switch
             {
                 ItemKind.Primary => UiText.Get("InventoryLoaded", name, item.LoadedRounds, item.MagazineCapacity),

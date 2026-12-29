@@ -49,6 +49,32 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [Test]
+        public void PlannedEquipmentResolvesOnlyAsRoleRestrictedQaInventory()
+        {
+            var registered = ApprovedEquipmentCatalog.Entries
+                .Where(entry => InventoryCatalog.FindQaPreview(entry.Id) != null).ToArray();
+            Assert.That(registered.Length, Is.EqualTo(14));
+            foreach (var entry in registered)
+            {
+                var preview = InventoryCatalog.FindQaPreview(entry.Id);
+                Assert.That(InventoryCatalog.FindPickup(entry.Id), Is.Null);
+                Assert.That(preview.Level, Is.EqualTo(entry.Tier));
+                Assert.That(preview.Kind, Is.EqualTo(ItemKind.CatalogPreview));
+                Assert.That(preview.StackLimit, Is.EqualTo(1));
+                Assert.That(preview.Weapon.HasValue, Is.False);
+                var compatible = new UnitInventory(entry.RoleIds[0], new CombatArmor());
+                Assert.That(compatible.TryStore(new ItemInstance(preview)), Is.True, entry.Id);
+                Assert.That(compatible.TryEquip(new ItemInstance(preview), out _), Is.False, entry.Id);
+                string incompatible = entry.RoleIds.Contains("sniper") ? "rifleman" : "sniper";
+                Assert.That(new UnitInventory(incompatible, new CombatArmor()).TryStore(new ItemInstance(preview)),
+                    Is.False, entry.Id);
+            }
+            Assert.That(InventoryCatalog.FindPickup("primary.rifle-light").Compatible("medic"), Is.True);
+            Assert.That(InventoryCatalog.FindQaPreview("primary.rifle-light"), Is.Null);
+            Assert.That(InventoryCatalog.FindQaPreview("primary.dusk"), Is.Null);
+        }
+
         [TestCase("armor.light", 1, 30, .05f, 30, .1f)]
         [TestCase("armor.reinforced", 2, 60, .1f, 60, -.05f)]
         [TestCase("armor.special", 2, 45, .05f, 100, 0)]

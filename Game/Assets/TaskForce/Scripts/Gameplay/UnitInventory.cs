@@ -176,6 +176,7 @@ namespace TaskForce.Rts
                 return actor.ActivateTemporaryShield(UnityEngine.Time.timeAsDouble)
                     ? SupplyActionResult.ShieldActivated : SupplyActionResult.ItemUnavailable;
             if ((uint)slot >= generalCount) return SupplyActionResult.EquipmentPassive;
+            if (definition.Kind == ItemKind.CatalogPreview) return SupplyActionResult.ItemUnavailable;
             if (definition.Kind == ItemKind.Passive || definition.Effect == ItemEffect.Fuel)
                 return SupplyActionResult.EquipmentPassive;
             if (definition.NeedsPoint) return SupplyActionResult.AimItem;

@@ -1,9 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace TaskForce.Rts
 {
-    internal enum ItemKind { Treatment, InfectionCure, Other, Magazine, Primary, Armor, MagazineBox, Active, Passive, Part }
+    internal enum ItemKind { Treatment, InfectionCure, Other, Magazine, Primary, Armor, MagazineBox, Active, Passive, Part, CatalogPreview }
     internal enum PrimaryClass { None, Rifle, Precision, Support, CloseRange }
 
     internal sealed class ItemDefinition
@@ -99,6 +100,9 @@ namespace TaskForce.Rts
         internal static ItemDefinition WeaponItem(string id, string key, PrimaryClass category, WeaponStats data, params string[] roles) =>
             new(id, key, ItemKind.Primary, category: category, roles: roles, weapon: data);
 
+        internal static ItemDefinition Preview(EquipmentCatalogEntry entry) =>
+            new(entry.Id, "InventoryCatalogPreview", ItemKind.CatalogPreview, level: entry.Tier, roles: entry.RoleIds.ToArray());
+
         internal static ItemDefinition Attachment(string id, string key, int level, PartStats stats) =>
             new(id, key, ItemKind.Part, level, part: stats);
 
@@ -137,6 +141,14 @@ namespace TaskForce.Rts
             "armor.shock-guard", "ItemArmorShockGuard", 3, 40, .1f, 50, 0);
 
         private static readonly ItemDefinition[] Equipment = { Rifle, LightRifle, Precision, Support, CloseRange, Light, Reinforced, Special, SpecialSuit };
+
+        private static readonly IReadOnlyDictionary<string, ItemDefinition> QaPreviews = ApprovedEquipmentCatalog.Entries
+            .Where(entry => entry.Status == EquipmentCatalogStatus.Pending && entry.DesignValues.HasValue &&
+                Array.TrueForAll(Equipment, existing => existing.Id != entry.Id))
+            .ToDictionary(entry => entry.Id, ItemDefinition.Preview, StringComparer.Ordinal);
+
+        internal static ItemDefinition FindQaPreview(string id) =>
+            id != null && QaPreviews.TryGetValue(id, out var definition) ? definition : null;
 
         internal static IEnumerable<ItemDefinition> FarmEquipment => Array.AsReadOnly(Equipment);
 
