@@ -1,0 +1,37 @@
+{
+  "status": "PASS",
+  "assets": [
+    {
+      "name": "TF_ART87_AreaLamp_Candidate",
+      "triangles": 344,
+      "material_slots": 4,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "TF_ART87_CampfireVisual_Candidate",
+      "triangles": 306,
+      "material_slots": 5,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "TF_ART87_FieldAidStation_Candidate",
+      "triangles": 410,
+      "material_slots": 5,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "source_external_images": 0,
+  "cpu_threads": 2
+}

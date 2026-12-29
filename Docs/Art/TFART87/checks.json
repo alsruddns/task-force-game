@@ -1,0 +1,102 @@
+{
+  "status": "VISUAL ASSET CANDIDATE",
+  "assets": [
+    {
+      "asset": "AreaLamp",
+      "object": "TF_ART87_AreaLamp_Candidate",
+      "primitive_renderer_count": 1,
+      "vertices": 188,
+      "triangles": 344,
+      "material_slots": 4,
+      "material_names": [
+        "Shared charcoal trim",
+        "Supply slate blue",
+        "Lamp honey amber accent",
+        "Lamp pale cyan glass stylization"
+      ],
+      "dimensions_art_units": [
+        0.7900000214576721,
+        0.6399999856948853,
+        1.1829999685287476
+      ],
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "texture_count": 0
+    },
+    {
+      "asset": "Campfire",
+      "object": "TF_ART87_CampfireVisual_Candidate",
+      "primitive_renderer_count": 1,
+      "vertices": 185,
+      "triangles": 306,
+      "material_slots": 5,
+      "material_names": [
+        "Shared charcoal trim",
+        "Firepit slate rim",
+        "Fire stylized burnt orange",
+        "Fire stylized amber",
+        "Fire pale amber inner silhouette"
+      ],
+      "dimensions_art_units": [
+        1.0422992706298828,
+        1.004058837890625,
+        0.7290085554122925
+      ],
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "texture_count": 0
+    },
+    {
+      "asset": "FieldInfirmary",
+      "object": "TF_ART87_FieldAidStation_Candidate",
+      "primitive_renderer_count": 1,
+      "vertices": 236,
+      "triangles": 410,
+      "material_slots": 5,
+      "material_names": [
+        "Shared charcoal trim",
+        "Medical muted teal",
+        "Infirmary weathered ivory canvas",
+        "Medical worn teal panel",
+        "Shared pale ivory marks"
+      ],
+      "dimensions_art_units": [
+        1.6200000047683716,
+        1.0499999523162842,
+        1.3969999551773071
+      ],
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "texture_count": 0
+    }
+  ],
+  "total_triangles": 1060,
+  "shared_unique_materials": [
+    "Fire pale amber inner silhouette",
+    "Fire stylized amber",
+    "Fire stylized burnt orange",
+    "Firepit slate rim",
+    "Infirmary weathered ivory canvas",
+    "Lamp honey amber accent",
+    "Lamp pale cyan glass stylization",
+    "Medical muted teal",
+    "Medical worn teal panel",
+    "Shared charcoal trim",
+    "Shared pale ivory marks",
+    "Supply slate blue"
+  ],
+  "external_textures": 0,
+  "renderer": "Blender 4.3.2 Cycles CPU 2 threads 16 samples",
+  "render_count": 7,
+  "real_world_functionality": false,
+  "unity_integration": false
+}
