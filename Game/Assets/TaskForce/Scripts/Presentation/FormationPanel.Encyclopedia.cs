@@ -240,6 +240,10 @@ namespace TaskForce.Rts
                     };
                     if (effect != null) detail += "\n\n" + UiText.Get(effect, item.Magnitude, item.Duration);
                 }
+                if (item.HasRevisedStackLimit)
+                    detail += "\n" + UiText.Get("EncyclopediaConsumableLimits", item.UseTime, item.StackLimit);
+                if (item.Effect == ItemEffect.Guard && item.Level == 0)
+                    detail += "\n" + UiText.Get("EncyclopediaLegacyGuard");
                 yield return new EncyclopediaEntry(UiText.Get(item.LabelKey), detail, item.Id);
             }
         }

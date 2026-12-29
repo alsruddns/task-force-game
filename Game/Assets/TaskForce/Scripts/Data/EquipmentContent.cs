@@ -61,11 +61,11 @@ namespace TaskForce.Rts
         internal const float NightVisionSight = 100;
         private static readonly ItemDefinition[] Supplies =
         {
-            ItemDefinition.Active("energy", "ItemEnergy", ItemEffect.Energy, 100),
-            ItemDefinition.Active("health-up", "ItemHealthUp", ItemEffect.HealthUp, 50, 60),
-            ItemDefinition.Active("mobility-up", "ItemMobilityUp", ItemEffect.Mobility, .2f, 20),
-            ItemDefinition.Active("guard-up", "ItemGuardUp", ItemEffect.Guard, 20, 30),
-            ItemDefinition.Active("stamina", "ItemStamina", ItemEffect.Stamina, 50),
+            ItemDefinition.Active("energy", "ItemEnergy", ItemEffect.Energy, 150, stack: 3, previousStack: 5),
+            ItemDefinition.Active("health-up", "ItemHealthUp", ItemEffect.HealthUp, 150, 90, stack: 2, previousStack: 5),
+            ItemDefinition.Active("mobility-up", "ItemMobilityUp", ItemEffect.Mobility, .2f, 90, stack: 2, previousStack: 5),
+            ItemDefinition.Active("guard-up", "ItemGuardUp", ItemEffect.Guard, 20, 30, level: 0),
+            ItemDefinition.Active("stamina", "ItemStamina", ItemEffect.Stamina, 50, stack: 2, previousStack: 5),
             ItemDefinition.Active("flare", "ItemFlare", ItemEffect.Flare, 0),
             ItemDefinition.Active("flare-tool", "ItemFlareTool", ItemEffect.FlareTool, 0, stack: 1),
             ItemDefinition.Active("fuel", "ItemFuel", ItemEffect.Fuel, 0),

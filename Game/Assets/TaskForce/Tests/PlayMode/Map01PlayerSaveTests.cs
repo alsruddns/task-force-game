@@ -757,10 +757,11 @@ namespace TaskForce.Rts.Tests
             Assert.That(Map01Probe.AcquireEncyclopediaTreatment(command), Is.True);
             var item = command.SquadMembers.Single().Inventory.At(0);
             Assert.That(item.Definition.Id, Is.EqualTo(command.TreatmentId));
-            Assert.That(item.Definition.TreatmentHealing, Is.EqualTo(150));
+            Assert.That(item.Definition.TreatmentHealing, Is.EqualTo(200));
             Click("Pause Match");
             Click("Open Encyclopedia");
             Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaTreatment", item.Definition.TreatmentHealing)), Is.True);
+            Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaConsumableLimits", .5f, 3)), Is.True);
             Assert.That(command.GetComponent<RtsInputController>().HandleEscape(), Is.True);
             Click("Save and End Match Session");
             Click("Confirm Match Save");
@@ -778,9 +779,9 @@ namespace TaskForce.Rts.Tests
             var restored = unit.Inventory.At(0);
             Assert.That(restored.InstanceId, Is.EqualTo(item.InstanceId));
             Assert.That(restored.Definition.Id, Is.EqualTo(item.Definition.Id));
-            Assert.That(restored.Definition.TreatmentHealing, Is.EqualTo(150));
+            Assert.That(restored.Definition.TreatmentHealing, Is.EqualTo(200));
             var actor = unit.GetComponent<Combatant>();
-            actor.ReceiveDirectHealthDamage(170);
+            actor.ReceiveDirectHealthDamage(220);
             double now = Time.timeAsDouble;
             Assert.That(actor.TryApplyInjury(Injury.Minor, now), Is.True);
             Assert.That(actor.TryApplyInjury(Injury.Infection, now), Is.True);
@@ -789,11 +790,134 @@ namespace TaskForce.Rts.Tests
             double health = actor.CurrentHealth;
             Click("Use Treatment Button");
             Assert.That(unit.Inventory.IsUsing, Is.True);
-            unit.Inventory.AdvanceUse(actor, Time.timeAsDouble + 1.01);
+            unit.Inventory.AdvanceUse(actor, Time.timeAsDouble + .49);
+            Assert.That(unit.Inventory.Quantity(0), Is.EqualTo(1));
+            unit.Inventory.AdvanceUse(actor, Time.timeAsDouble + .51);
             Assert.That(actor.CurrentHealth, Is.EqualTo(health + restored.Definition.TreatmentHealing).Within(.001));
             Assert.That(actor.HasInjury(Injury.Minor), Is.False);
             Assert.That(actor.IsInfected, Is.True);
             Assert.That(unit.Inventory.Quantity(0), Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator LegacySupportInventoryContinuesAndUsesCurrentRules()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var roaming = command.ActiveEncounter.Roaming;
+            for (int batch = 0; batch < 300 && roaming.Created + roaming.Skipped < roaming.Planned; batch++)
+                roaming.Advance(.00001, _ => RoamingBlock.Terrain);
+            Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var saved), Is.EqualTo(CheckpointStatus.Ok));
+            var member = saved.squad.members.Single();
+            member.stamina = Math.Max(0, member.staminaCapacity - 60);
+            var ids = new[] { "health-up", "guard-up", "energy", "stamina", "infection-cure" };
+            for (int i = 0; i < ids.Length; i++)
+            {
+                string id = ids[i];
+                var definition = id == "infection-cure" ? ItemDefinition.ForSupply(new InfectionCureDefinition { id = id }) :
+                    EquipmentContent.Find(id);
+                member.inventory.slots[i].items = Enumerable.Range(0, i == 0 ? 5 : 1)
+                    .Select(_ => new ItemInstance(definition).CaptureItem(0)).ToArray();
+            }
+            string firstId = member.inventory.slots[0].items[0].id;
+            string oldGuard = member.inventory.slots[1].items[0].id;
+            saved.kind = MapMatchCheckpoint.PlayerKind;
+            saved.slotName = "Legacy support fixture";
+            var store = new MatchCheckpointStore(Path.Combine(folder, "Manual"));
+            string slot = Guid.NewGuid().ToString("N");
+            Assert.That(store.Write(slot, saved), Is.EqualTo(CheckpointStatus.Ok));
+
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            yield return null;
+            Click("Match Save Browser");
+            Click("Continue Slot 0");
+            Assert.That(command.ActiveEncounter.RunId, Is.EqualTo(saved.runId));
+            var unit = command.SquadMembers.Single();
+            var actor = unit.GetComponent<Combatant>();
+            var inventory = unit.Inventory;
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            yield return null;
+            Assert.That(inventory.Quantity(0), Is.EqualTo(5));
+            Assert.That(inventory.At(0).InstanceId.ToString("N"), Is.EqualTo(firstId));
+            Assert.That(inventory.At(1).InstanceId.ToString("N"), Is.EqualTo(oldGuard));
+            Assert.That(inventory.At(1).Definition.Level, Is.Zero);
+            for (int frame = 0; frame < 8 && GameObject.Find("Inventory F1") == null; frame++)
+                yield return null;
+            var inventoryButton = GameObject.Find("Inventory F1");
+            Assert.That(inventoryButton, Is.Not.Null, $"Inventory visible after resume: {command.AcceptsWorldInput}");
+            Assert.That(inventoryButton.GetComponentInChildren<Text>().text, Does.Contain("5/2"));
+
+            var destination = new Vector3(-1050, 0, -1190);
+            Click("Inventory F1");
+            Assert.That(inventory.IsUsing, Is.True);
+            Assert.That(command.MoveSelected(destination).Status, Is.EqualTo(MoveCommandStatus.Success));
+            inventory.AdvanceUse(actor, Time.timeAsDouble + .51);
+            Assert.That(inventory.IsUsing, Is.False);
+            Assert.That(inventory.Quantity(0), Is.EqualTo(5));
+            command.Issue(Order.Stop);
+
+            double started = Time.timeAsDouble;
+            int maximum = actor.Maximum;
+            double health = actor.CurrentHealth;
+            Click("Inventory F1");
+            inventory.AdvanceUse(actor, started + .49);
+            Assert.That(inventory.Quantity(0), Is.EqualTo(5));
+            inventory.AdvanceUse(actor, started + .51);
+            Assert.That(inventory.Quantity(0), Is.EqualTo(4));
+            Assert.That(actor.Maximum, Is.EqualTo(maximum + 150));
+            Assert.That(actor.CurrentHealth, Is.EqualTo(health));
+            Click("Inventory F1");
+            inventory.AdvanceUse(actor, started + 10);
+            Assert.That(inventory.Quantity(0), Is.EqualTo(3));
+            Assert.That(actor.Maximum, Is.EqualTo(maximum + 150));
+            actor.AdvanceItemEffects(started + 92);
+            Assert.That(actor.Maximum, Is.EqualTo(maximum + 150));
+            actor.AdvanceItemEffects(started + 101);
+            Assert.That(actor.Maximum, Is.EqualTo(maximum));
+
+            Assert.That(actor.TrySpendEnergy(180), Is.True);
+            double energy = actor.Energy;
+            UseSlot(3);
+            Assert.That(actor.Energy, Is.EqualTo(energy + 150));
+            Assert.That(inventory.TryStore(new ItemInstance(EquipmentContent.Find("energy"))), Is.True);
+            UseSlot(3);
+            Assert.That(actor.Energy, Is.EqualTo(actor.MaximumEnergy));
+
+            float stamina = unit.Navigation.CheckpointStamina;
+            UseSlot(4);
+            Assert.That(unit.Navigation.CheckpointStamina, Is.EqualTo(Math.Min(unit.Navigation.StaminaCapacity, stamina + 50)).Within(.001));
+            Assert.That(actor.TryApplyInjury(Injury.AdvancedInfection, started), Is.True);
+            Assert.That(actor.IsInfected, Is.True);
+            UseSlot(5);
+            Assert.That(actor.IsInfected, Is.False);
+            float speed = actor.WalkSpeed;
+            Assert.That(inventory.TryStore(new ItemInstance(EquipmentContent.Find("mobility-up"))), Is.True);
+            UseSlot(3);
+            Assert.That(actor.WalkSpeed, Is.EqualTo(speed + 2).Within(.001));
+            Assert.That(inventory.TryStore(new ItemInstance(EquipmentContent.Find("mobility-up"))), Is.True);
+            UseSlot(3);
+            Assert.That(actor.WalkSpeed, Is.EqualTo(speed + 2).Within(.001));
+            actor.AdvanceItemEffects(Time.timeAsDouble + 91);
+            Assert.That(actor.WalkSpeed, Is.EqualTo(speed).Within(.001));
+            Assert.That(inventory.At(1).InstanceId.ToString("N"), Is.EqualTo(oldGuard));
+            Assert.That(store.Read(slot, out var unchanged), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(unchanged.squad.members.Single().inventory.slots[0].items.Length, Is.EqualTo(5));
+
+            void UseSlot(int number)
+            {
+                Click("Inventory F" + number);
+                Assert.That(inventory.IsUsing, Is.True);
+                inventory.AdvanceUse(actor, Time.timeAsDouble + .51);
+                Assert.That(inventory.Quantity(number - 1), Is.Zero);
+            }
         }
 
         [UnityTest]

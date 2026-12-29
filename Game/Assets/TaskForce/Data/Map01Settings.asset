@@ -188,7 +188,7 @@ MonoBehaviour:
     pickupDistance: 3.5
     treatment:
       id: treatment
-      healthRestored: 150
+      healthRestored: 200
     cratePositions:
     - {x: -1053, y: 0, z: -1103}
     infectionCure:

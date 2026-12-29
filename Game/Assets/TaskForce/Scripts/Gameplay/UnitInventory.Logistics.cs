@@ -89,8 +89,18 @@ namespace TaskForce.Rts
             if (!HasEquipmentSlots || IsUsing) return false;
             var ordered = slots.Take(generalCount).SelectMany(items => items)
                 .OrderBy(item => item.Definition.Id, StringComparer.Ordinal).ToArray();
-            for (int i = 0; i < generalCount; i++) slots[i].Clear();
-            foreach (var item in ordered) slots[FindSupplySpace(item.Definition)].Add(item);
+            var planned = new UnitInventory(generalCount, slots.Length, role);
+            foreach (var item in ordered)
+            {
+                int slot = planned.FindSupplySpace(item.Definition);
+                if (slot < 0) return false;
+                planned.slots[slot].Add(item);
+            }
+            for (int i = 0; i < generalCount; i++)
+            {
+                slots[i].Clear();
+                slots[i].AddRange(planned.slots[i]);
+            }
             Changed?.Invoke();
             return true;
         }
@@ -127,7 +137,7 @@ namespace TaskForce.Rts
                 else if (existing.Id == definition.Id)
                 {
                     if (!existing.SameDefinition(definition)) return false;
-                    space += limit - Quantity(slot);
+                    space += Math.Max(0, limit - Quantity(slot));
                 }
             }
             return space >= quantity;

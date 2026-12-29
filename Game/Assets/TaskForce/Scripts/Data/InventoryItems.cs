@@ -13,6 +13,9 @@ namespace TaskForce.Rts
         internal ItemKind Kind { get; }
         internal int Level { get; }
         internal int StackLimit { get; }
+        internal int CheckpointStackLimit { get; }
+        internal bool HasRevisedStackLimit => CheckpointStackLimit > StackLimit;
+        internal float UseTime { get; }
         internal PrimaryClass Category { get; }
         internal (int Defense, float CriticalDefense, float Shield, float MoveStat, float FixedAreaReduction) Armor { get; }
         internal bool HasTemporaryShield { get; }
@@ -37,13 +40,15 @@ namespace TaskForce.Rts
         private ItemDefinition(string id, string labelKey, ItemKind kind, int level = 1, int stack = 1,
             PrimaryClass category = PrimaryClass.None, string[] roles = null,
             (int, float, float, float, float) armor = default, bool temporaryShield = false, GeneralItemDefinition supply = null,
-            WeaponStats? weapon = null, PartStats? part = null, ItemEffect effect = ItemEffect.None, float magnitude = 0, float duration = 0)
+            WeaponStats? weapon = null, PartStats? part = null, ItemEffect effect = ItemEffect.None, float magnitude = 0, float duration = 0, int previousStack = 0, float useTime = 1)
         {
             Id = id;
             LabelKey = labelKey;
             Kind = kind;
             Level = level;
             StackLimit = stack;
+            CheckpointStackLimit = Math.Max(stack, previousStack);
+            UseTime = useTime;
             Category = category;
             this.roles = roles == null ? Array.Empty<string>() : (string[])roles.Clone();
             Armor = armor;
@@ -65,9 +70,11 @@ namespace TaskForce.Rts
 
         internal static ItemDefinition ForSupply(GeneralItemDefinition source) => source switch
         {
-            TreatmentDefinition t when t.IsValid => new(t.id, "ItemTreatment", ItemKind.Treatment, stack: 5,
+            TreatmentDefinition t when t.IsValid => new(t.id, "ItemTreatment", ItemKind.Treatment, stack: t.id == "treatment" ? 3 : 5,
+                previousStack: 5, useTime: t.id == "treatment" ? .5f : 1,
                 supply: new TreatmentDefinition { id = t.id, healthRestored = t.healthRestored }),
-            InfectionCureDefinition c when c.IsValid => new(c.id, "ItemCure", ItemKind.InfectionCure, stack: 5,
+            InfectionCureDefinition c when c.IsValid => new(c.id, "ItemCure", ItemKind.InfectionCure, stack: c.id == "infection-cure" ? 3 : 5,
+                previousStack: 5, useTime: c.id == "infection-cure" ? .5f : 1,
                 supply: new InfectionCureDefinition { id = c.id }),
             GeneralItemDefinition other when other.IsValid => new(other.id, "InventoryOther", ItemKind.Other),
             _ => null
@@ -86,8 +93,8 @@ namespace TaskForce.Rts
         internal static ItemDefinition Attachment(string id, string key, int level, PartStats stats) =>
             new(id, key, ItemKind.Part, level, part: stats);
 
-        internal static ItemDefinition Active(string id, string key, ItemEffect effect, float magnitude, float duration = 0, int stack = 5, int level = 1) =>
-            new(id, key, ItemKind.Active, level: level, stack: stack, effect: effect, magnitude: magnitude, duration: duration);
+        internal static ItemDefinition Active(string id, string key, ItemEffect effect, float magnitude, float duration = 0, int stack = 5, int level = 1, int previousStack = 0) =>
+            new(id, key, ItemKind.Active, level: level, stack: stack, effect: effect, magnitude: magnitude, duration: duration, previousStack: previousStack, useTime: .5f);
 
         internal static ItemDefinition Passive(string id, string key, int level, ItemEffect effect, float magnitude) =>
             new(id, key, ItemKind.Passive, level, effect: effect, magnitude: magnitude);

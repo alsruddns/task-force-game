@@ -222,7 +222,7 @@ namespace TaskForce.Rts.Editor
             settings.CameraSettings.minFocus = layout.playableBounds.min;
             settings.CameraSettings.maxFocus = layout.playableBounds.max;
             settings.combat.count = 0;
-            settings.supplies.treatment.healthRestored = 150;
+            settings.supplies.treatment.healthRestored = 200;
             settings.supplies.cratePositions = new[] { layout.formationStart + new Vector3(-3, 0, 2) };
             settings.supplies.cureCratePositions = new[] { layout.formationStart + new Vector3(3, 0, 2) };
             settings.supplies.equipment = new[]

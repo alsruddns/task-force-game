@@ -169,13 +169,13 @@ namespace TaskForce.Rts
                 return At(PrimarySlot)?.Definition.Weapon?.Supports(definition.Part.Value.Class) == true
                     ? QueueUse(actor, slot, UseSeconds) : SupplyActionResult.EquipmentUnavailable;
             if (definition.Kind == ItemKind.Active)
-                return actor.CanUseContent(definition) ? QueueUse(actor, slot, .5) : SupplyActionResult.ItemUnavailable;
+                return actor.CanUseContent(definition) ? QueueUse(actor, slot, definition.UseTime) : SupplyActionResult.ItemUnavailable;
             if (item.Definition.Kind == ItemKind.MagazineBox)
                 return EmptyMagazineBox(slot) ? SupplyActionResult.BoxEmptied : SupplyActionResult.BoxEmpty;
             if (!actor.UsesInjuries) return Complete(actor, slot);
             var availability = item.Definition.CanUse(actor);
             if (availability != SupplyActionResult.Treating) return availability;
-            return QueueUse(actor, slot, UseSeconds);
+            return QueueUse(actor, slot, definition.UseTime);
         }
 
         private SupplyActionResult QueueUse(Combatant actor, int slot, double seconds)

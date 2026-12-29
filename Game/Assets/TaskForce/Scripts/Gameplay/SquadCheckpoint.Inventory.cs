@@ -137,7 +137,7 @@ namespace TaskForce.Rts
                         slot == PrimarySlot ? definition.Kind != ItemKind.Primary :
                         slot == ArmorSlot ? definition.Kind != ItemKind.Armor :
                         (definition.Kind is ItemKind.Primary or ItemKind.Armor or ItemKind.Magazine) ||
-                        saved.Length > result.StackLimit(definition) || (result.At(slot) is ItemInstance first &&
+                        saved.Length > definition.CheckpointStackLimit || (result.At(slot) is ItemInstance first &&
                             !first.Definition.SameDefinition(definition))) return null;
                     result.StoreAt(slot, item);
                 }

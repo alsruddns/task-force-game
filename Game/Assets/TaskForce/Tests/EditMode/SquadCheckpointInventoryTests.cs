@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -58,6 +59,71 @@ namespace TaskForce.Rts.Tests
             Assert.That(UnitInventory.FromCheckpoint(state, "rifleman", false, false, Find, new HashSet<Guid>(), 100), Is.Null);
             state.slots[UnitInventory.ReserveSlot].items[0].id = "broken";
             Assert.That(UnitInventory.FromCheckpoint(state, "rifleman", false, false, Find, new HashSet<Guid>(), 100), Is.Null);
+        }
+
+        [TestCase("treatment", 3, 200, 0)]
+        [TestCase("infection-cure", 3, 0, 0)]
+        [TestCase("energy", 3, 150, 0)]
+        [TestCase("stamina", 2, 50, 0)]
+        [TestCase("health-up", 2, 150, 90)]
+        [TestCase("mobility-up", 2, .2f, 90)]
+        public void SupportItemsEnforcePerSlotLimitsAndKeepFiveItemCheckpoints(string id, int limit, float amount, float duration)
+        {
+            var definition = id switch
+            {
+                "treatment" => ItemDefinition.ForSupply(new TreatmentDefinition { id = id, healthRestored = 200 }),
+                "infection-cure" => ItemDefinition.ForSupply(new InfectionCureDefinition { id = id }),
+                _ => Find(id)
+            };
+            Assert.That(definition.StackLimit, Is.EqualTo(limit));
+            Assert.That(definition.CheckpointStackLimit, Is.EqualTo(5));
+            Assert.That(definition.UseTime, Is.EqualTo(.5f));
+            Assert.That(id == "treatment" ? definition.TreatmentHealing : definition.Magnitude, Is.EqualTo(amount));
+            Assert.That(definition.Duration, Is.EqualTo(duration));
+
+            var inventory = new UnitInventory("rifleman", new CombatArmor());
+            for (int i = 0; i < 5; i++) Assert.That(inventory.TryStore(new ItemInstance(definition)), Is.True);
+            Assert.That(inventory.Quantity(0), Is.EqualTo(limit));
+            var checkpoint = inventory.CaptureInventory(0);
+            var items = checkpoint.slots[0].items.Concat(checkpoint.slots[1].items).Concat(checkpoint.slots[2].items).ToArray();
+            checkpoint.slots[0].items = items;
+            checkpoint.slots[1].items = Array.Empty<ItemCheckpoint>();
+            checkpoint.slots[2].items = Array.Empty<ItemCheckpoint>();
+            var restored = UnitInventory.FromCheckpoint(checkpoint, "rifleman", false, false,
+                key => key == id ? definition : Find(key), new HashSet<Guid>(), 1);
+            Assert.That(restored, Is.Not.Null);
+            Assert.That(restored.Quantity(0), Is.EqualTo(5));
+            Assert.That(restored.ItemsAt(0).Select(item => item.InstanceId.ToString("N")), Is.EqualTo(items.Select(item => item.id)));
+            Assert.That(restored.MoveGeneral(0, 1, 1), Is.True);
+            Assert.That(restored.MoveGeneral(1, 0, 1), Is.False);
+            Assert.That(restored.TryStore(new ItemInstance(definition)), Is.True);
+            Assert.That(restored.Quantity(1), Is.EqualTo(2));
+            Assert.That(restored.Count(id), Is.EqualTo(6));
+            var beforeSort = restored.CaptureInventory(2).slots.Take(UnitInventory.GeneralSlots)
+                .SelectMany(slot => slot.items).Select(item => item.id).ToArray();
+            Assert.That(restored.SortGeneral(), Is.True);
+            var afterSort = restored.CaptureInventory(2).slots.Take(UnitInventory.GeneralSlots).ToArray();
+            Assert.That(afterSort.All(slot => slot.items.Length <= limit), Is.True);
+            Assert.That(afterSort.SelectMany(slot => slot.items).Select(item => item.id), Is.EquivalentTo(beforeSort));
+        }
+
+        [Test]
+        public void SortingPreservesLegacyStacksWhenNewLimitsCannotFit()
+        {
+            var inventory = new UnitInventory("rifleman", new CombatArmor());
+            var checkpoint = inventory.CaptureInventory(0);
+            var definition = Find("health-up");
+            for (int slot = 0; slot < UnitInventory.GeneralSlots; slot++)
+                checkpoint.slots[slot].items = Enumerable.Range(0, 5)
+                    .Select(_ => new ItemInstance(definition).CaptureItem(0)).ToArray();
+            var restored = UnitInventory.FromCheckpoint(checkpoint, "rifleman", false, false, Find, new HashSet<Guid>(), 1);
+            Assert.That(restored, Is.Not.Null);
+            Assert.That(restored.SortGeneral(), Is.False);
+            Assert.That(restored.Count(definition.Id), Is.EqualTo(25));
+            Assert.That(restored.TryStore(new ItemInstance(definition)), Is.False);
+            Assert.That(restored.CaptureInventory(2).slots.Take(UnitInventory.GeneralSlots)
+                .SelectMany(slot => slot.items).Select(item => item.id),
+                Is.EqualTo(checkpoint.slots.Take(UnitInventory.GeneralSlots).SelectMany(slot => slot.items).Select(item => item.id)));
         }
 
         private static ItemDefinition Find(string id) => id == "armor.basic"

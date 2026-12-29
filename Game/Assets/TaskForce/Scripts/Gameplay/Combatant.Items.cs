@@ -47,7 +47,8 @@ namespace TaskForce.Rts
             {
                 ItemEffect.Energy => Energy < MaximumEnergy,
                 ItemEffect.Stamina => navigation != null && navigation.CanRestoreStamina,
-                ItemEffect.HealthUp or ItemEffect.Mobility or ItemEffect.Guard => !itemBuffs.ContainsKey(item.Effect),
+                ItemEffect.HealthUp or ItemEffect.Mobility => true,
+                ItemEffect.Guard => !itemBuffs.ContainsKey(item.Effect),
                 _ => false
             };
         }
@@ -66,7 +67,7 @@ namespace TaskForce.Rts
                     navigation.RestoreStamina(item.Magnitude);
                     break;
                 default:
-                    itemBuffs.Add(item.Effect, (now + item.Duration, item.Magnitude));
+                    itemBuffs[item.Effect] = (now + item.Duration, item.Magnitude);
                     break;
             }
             RefreshInventoryWalkSpeed();

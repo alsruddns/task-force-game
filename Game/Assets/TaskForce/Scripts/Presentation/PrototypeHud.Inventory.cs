@@ -81,13 +81,20 @@ namespace TaskForce.Rts
             cancelQuantity.onClick.AddListener(() => { pendingMove = null; RefreshInventoryPanel(); });
         }
 
+        private void RefreshInventoryVisibility()
+        {
+            if (inventoryPanel == null) return;
+            bool show = selection.Selected.Count > 0 && command.AcceptsWorldInput && input.InventoryShown;
+            if (inventoryPanel.gameObject.activeSelf != show) inventoryPanel.gameObject.SetActive(show);
+        }
+
         private void RefreshInventoryPanel()
         {
             if (inventoryPanel == null) return;
             bool active = inventorySubject?.HasEquipmentSlots == true && healthSubject != null && healthSubject.Alive;
             if (!active || pendingMove?.Source != inspectedUnit) pendingMove = null;
             var shortcuts = command.Display.Shortcuts;
-            inventoryPanel.gameObject.SetActive(selection.Selected.Count > 0 && command.AcceptsWorldInput && input.InventoryShown);
+            RefreshInventoryVisibility();
             inventoryTitle.text = shortcuts.IsDefault(ShortcutAction.Inventory) ? UiText.Get("InventoryTitle") :
                 UiText.Get("ShortcutLabelKey", UiText.Get("InventoryTitle"), shortcuts.KeyLabel(ShortcutAction.Inventory));
             int total = 0, reserves = 0;
@@ -187,6 +194,8 @@ namespace TaskForce.Rts
                 ItemKind.Armor when item.Definition.HasTemporaryShield => DescribeSpecialArmor(item),
                 ItemKind.Active when item.Definition.Effect == ItemEffect.FlareTool => $"{name} ({item.Charges}/3)",
                 ItemKind.Armor => UiText.Get("InventoryArmor", name, item.Definition.Level),
+                _ when item.Definition.HasRevisedStackLimit => UiText.Get("InventoryCappedStack", name,
+                    inventorySubject.Quantity(slot), item.Definition.StackLimit),
                 _ => UiText.Get("InventoryStack", name, inventorySubject.Quantity(slot))
             };
         }

@@ -110,22 +110,24 @@ namespace TaskForce.Rts.Tests
             finally { Time.timeScale = scale; }
             inventory.AdvanceUse(actor, Time.timeAsDouble + .6);
             Assert.That(inventory.Quantity(0), Is.EqualTo(1));
-            Assert.That(actor.Maximum, Is.EqualTo(previous + 50));
-            Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.ItemUnavailable));
-            actor.AdvanceItemEffects(Time.timeAsDouble + 61);
+            Assert.That(actor.Maximum, Is.EqualTo(previous + 150));
+            Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.Treating));
+            inventory.AdvanceUse(actor, Time.timeAsDouble + 5);
+            Assert.That(inventory.Quantity(0), Is.Zero);
+            Assert.That(actor.Maximum, Is.EqualTo(previous + 150));
+            actor.AdvanceItemEffects(Time.timeAsDouble + 96);
             Assert.That(actor.Maximum, Is.EqualTo(previous));
             Assert.That(actor.TrySpendEnergy(120), Is.True);
-            double energy = actor.Energy;
             Assert.That(inventory.TryStore(Item("energy")), Is.True);
             Press("Inventory F2");
             inventory.AdvanceUse(actor, Time.timeAsDouble + .6);
-            Assert.That(actor.Energy, Is.EqualTo(energy + 100));
+            Assert.That(actor.Energy, Is.EqualTo(actor.MaximumEnergy));
             Assert.That(inventory.TryStore(Item("mobility-up")), Is.True);
             float walk = unit.Navigation.Agent.speed;
             Press("Inventory F2");
             inventory.AdvanceUse(actor, Time.timeAsDouble + .6);
             Assert.That(unit.Navigation.Agent.speed, Is.EqualTo(walk + 2).Within(.001));
-            actor.AdvanceItemEffects(Time.timeAsDouble + 21);
+            actor.AdvanceItemEffects(Time.timeAsDouble + 91);
             Assert.That(unit.Navigation.Agent.speed, Is.EqualTo(walk).Within(.001));
 
             var tool = Item("flare-tool");

@@ -71,7 +71,7 @@ namespace TaskForce.Rts.Tests
             actor.AdvanceInjuries(starts + 1.1);
             Assert.That(actor.CurrentHealth, Is.EqualTo(hp - 1));
 
-            var treatment = new TreatmentDefinition { id = command.TreatmentId, healthRestored = 150 };
+            var treatment = new TreatmentDefinition { id = command.TreatmentId, healthRestored = 200 };
             var cure = new InfectionCureDefinition { id = command.InfectionCureId };
             Assert.That(unit.Inventory.TryStore(treatment), Is.True);
             Assert.That(unit.Inventory.TryStore(cure), Is.True);
@@ -83,7 +83,8 @@ namespace TaskForce.Rts.Tests
             actor.ReceiveDirectHealthDamage(180);
             double before = actor.CurrentHealth;
             Assert.That(command.UseTreatment(), Is.EqualTo(SupplyActionResult.Treating));
-            unit.Inventory.AdvanceUse(actor, starts + .999);
+            double useStarted = Time.timeAsDouble;
+            unit.Inventory.AdvanceUse(actor, useStarted + .49);
             Assert.That(unit.Inventory.Count(treatment.id), Is.EqualTo(1));
             float oldScale = Time.timeScale;
             try
@@ -95,8 +96,8 @@ namespace TaskForce.Rts.Tests
                 Assert.That(unit.Inventory.IsUsing, Is.True);
             }
             finally { Time.timeScale = oldScale; }
-            unit.Inventory.AdvanceUse(actor, starts + 1.1);
-            Assert.That(actor.CurrentHealth, Is.EqualTo(before + 150));
+            unit.Inventory.AdvanceUse(actor, useStarted + .65);
+            Assert.That(actor.CurrentHealth, Is.EqualTo(System.Math.Min(actor.Maximum, before + 200)));
             Assert.That(actor.HasInjury(Injury.Concussion), Is.False);
             Assert.That(actor.IsInfected, Is.True);
             Assert.That(unit.Navigation.Agent.speed, Is.EqualTo(30.5).Within(.001));
