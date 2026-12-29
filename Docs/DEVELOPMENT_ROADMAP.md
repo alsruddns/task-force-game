@@ -2387,3 +2387,9 @@ GDD §7.1과 실제 Map01 레이아웃에서 기존 등록 지점당 일반 90%�
 - 수정 전 `RadioAndMinimapUseSeparateLeadTimesAndRetainTheForecastOnRestore`는 590초의 복원 경계에서 `Regional Weather Alert`가 없어 실패했다. Map01Floors에는 지역 기상과 라디오가 있지만 구조선이 없어 상설 미니맵을 생성하지 않는다. 미니맵 도입 시 경고 문구의 생성과 갱신도 같은 조건에 들어갔다.
 - 지역 경고 문구를 미니맵의 생성 조건에서 분리했다. 기존 첫 기상 즉시 안내, 60초 전 라디오 예고, 10초 전 지역 경고를 같은 테스트에서 검증했다. 복원 경계는 시간을 멈춘 상태로 확인해 재난 효과를 진행시키지 않았다.
 - 숨김 BelowNormal D3D11 Play Mode 11/11, Edit Mode 20/20. 정상 Map01 1·8인 기상 저장/이어하기, O·Esc·F10, 미니맵, 저시력 설정과 설치물 겹침 회귀를 포함했다. 52D 설치물 렌더 검증의 경계 TSV는 [52C 결과](QA/TFCORE52C/after-layout.tsv)와 바이트 단위로 동일했다. 로그는 `Game/Logs/TFCORE52D-{PlayMode,EditMode}.{log,xml}`이다. QA51G 등 기존 검수판 8개와 등재 파일 1,412개 SHA256을 확인했다.
+
+## QA52E Windows x64 카메라·HUD 검수판
+
+- `Game/Builds/TFQA52E`에 별도 제품명 `Task Force Game QA 52E`로 패키징했다. 빌드 소스 `2f812b5cce4c48460c1c730ac3475eebffa8dca2`, 게임 기준 `e4b6b15138f47e0df9033e3417ace94346b4f517`. 01 일반·02 성능 기록·03 기록 검토·04 임시 9병과 실행을 포함한다. [한글 실행 안내](QA/TFQA52E/README.md)
+- 숨김 BelowNormal Edit 32/32, Play 14/14, 패키지 8/8. 일반·임시 9병과 메뉴, 격리 저장·이어하기, 기존 QA51G UI, 8인 카메라·설치물·구조선·기상, 옵트인 기록과 PowerShell 검토를 확인했다. 실제 패키지 D3D11 QHD 캡처에서 10초 지역 경고가 라디오 아래에, 설치물 상세가 미니맵 위에 표시됐다. [패키지 원본 QHD](QA/TFQA52E/Packaged-QHD.png)
+- SHA256 등재 178개, 목록 포함 179개. 목록 SHA256 `F2144E858E8122D872F5B0CA18B063C753976F5D4E7F60D49DBC15FDC7B078B5`. 기존 8개 QA 목록과 등재 1,412개가 일치했다. 47G 실시간 비전투 55분은 과거 결과다. 실제 물리 입력·사용자 화면·FPS/GPU·전투 포함 실시간 생존은 미검증이다.
