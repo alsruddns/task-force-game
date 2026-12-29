@@ -8,6 +8,40 @@ namespace TaskForce.Rts.Tests
     public sealed class FarmSessionTests
     {
         [Test]
+        public void ApprovedSpecialSuppliesTrackEachSlotAndKeepLegacySavePolicy()
+        {
+            var policy = new FarmPolicy();
+            var old = new FarmSession(policy, 7, 123, approvedBasicSupply: true);
+            old.Advance(0, (_, _, _) => null, Place);
+            var fresh = new FarmSession(policy, 7, 123, approvedBasicSupply: true, approvedSpecialSupplies: true);
+            var resumedOld = fresh.RestorePreview(old.Capture(new CheckpointRandom(123)));
+            Assert.That(resumedOld.Advance(210, (_, _, _) => null, Place), Is.True);
+            Assert.That(resumedOld.SpecialPlaced + resumedOld.SpecialUnplaced, Is.Zero);
+
+            fresh.Advance(0, (_, _, _) => null, Place);
+            Assert.That(fresh.SpecialPlaced, Is.GreaterThan(0));
+            Assert.That(fresh.SpecialUnplaced, Is.GreaterThan(0));
+            Assert.That(fresh.SpecialPlaced + fresh.SpecialUnplaced + fresh.SpecialSkippedFuel + fresh.SpecialSkippedUnavailable,
+                Is.EqualTo(20));
+            var state = fresh.Capture(new CheckpointRandom(123));
+            var restored = old.RestorePreview(state);
+            Assert.That(restored.Advance(209.99, (_, _, _) => null, Place), Is.False);
+            Assert.That(restored.Advance(210, (_, _, _) => null, Place), Is.True);
+            Assert.That(restored.SpecialPlaced + restored.SpecialUnplaced + restored.SpecialSkippedFuel + restored.SpecialSkippedUnavailable,
+                Is.EqualTo(40));
+            state.specialSkippedFuel++;
+            Assert.That(old.RestorePreview(state), Is.Null);
+
+            static FarmPlacement Place(FarmSession.Roll roll, FarmSession.Candidate item)
+            {
+                Assert.That(roll.Group, Is.EqualTo("special-supplies"));
+                Assert.That(item.Definition.Id, Is.EqualTo(roll.Category));
+                Assert.That(roll.Quantity, Is.EqualTo(roll.Category == "flare" ? 2 : 1));
+                return roll.Category == "flare" ? FarmPlacement.Spawned : FarmPlacement.NoPosition;
+            }
+        }
+
+        [Test]
         public void ApprovedOtherEquipmentReplacesLegacyDrawsAndRestoresItsOwnPolicy()
         {
             var policy = new FarmPolicy();

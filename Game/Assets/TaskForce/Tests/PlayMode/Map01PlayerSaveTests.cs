@@ -1721,6 +1721,74 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ProductionSpecialSuppliesPlaceLightsAndContinueWithoutDuplicateRounds()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            yield return null;
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            Assert.That(encounter.ScheduledLoot, Is.Null);
+            Assert.That(encounter.Farming.Cycles, Is.EqualTo(1));
+            var first = GroundLights();
+            Assert.That(first, Has.Length.EqualTo(encounter.Farming.SpecialPlaced));
+            Assert.That(Attempts(encounter.Farming), Is.EqualTo(20));
+            encounter.AdvanceFarm(209.99);
+            Assert.That(GroundLights().Select(crate => crate.EntityId), Is.EqualTo(first.Select(crate => crate.EntityId)));
+            encounter.AdvanceFarm(210);
+            var both = GroundLights();
+            Assert.That(Attempts(encounter.Farming), Is.EqualTo(40));
+            Assert.That(both, Has.Length.EqualTo(encounter.Farming.SpecialPlaced));
+            Assert.That(both.Select(crate => crate.Position).Distinct().Count(), Is.EqualTo(both.Length));
+            foreach (var crate in both)
+                Assert.That(crate.CaptureSupply(Time.timeAsDouble, 1).items, Has.Length.EqualTo(crate.Equipment.Id == "flare" ? 2 : 1));
+            Debug.Log($"TFCORE38I: startPlaced={first.Length}; totalPlaced={both.Length}; markers={both.Count(c => c.Equipment.Id == "flare")}; tools={both.Count(c => c.Equipment.Id == "flare-tool")}; unavailable={encounter.Farming.SpecialSkippedUnavailable}; fuel={encounter.Farming.SpecialSkippedFuel}; unplaced={encounter.Farming.SpecialUnplaced}.");
+            var toolCrate = both.FirstOrDefault(crate => crate.Equipment.Id == "flare-tool");
+            if (toolCrate == null && !Environment.GetCommandLineArgs().Contains("-tfFarmSeed"))
+                Assert.Ignore("No light tool in the unseeded run; use the documented test seed.");
+            Assert.That(toolCrate, Is.Not.Null);
+
+            var unit = command.SquadMembers.Single();
+            Assert.That(unit.Navigation.Agent.Warp(toolCrate.Position), Is.True);
+            Click("Select member 1");
+            yield return null;
+            Click("Take Treatment Button");
+            Assert.That(toolCrate.IsEmpty, Is.True);
+            var tool = unit.Inventory.At(0);
+            Assert.That(tool.Definition.Id, Is.EqualTo("flare-tool"));
+            Assert.That(tool.Charges, Is.EqualTo(3));
+            Click("Inventory F1");
+            Object.FindFirstObjectByType<RtsInputController>().ConfirmInventoryPoint(unit.transform.position);
+            Assert.That(tool.Charges, Is.EqualTo(2));
+            var remaining = GroundLights().Select(crate => crate.EntityId).ToArray();
+
+            yield return SaveGeneratorAndReturn(profile, "Production special supplies");
+            (command, _) = ContinueGeneratorSave(profile, "Production special supplies");
+            yield return null;
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter, Is.Not.Null);
+            var restored = command.SquadMembers.Single().Inventory.At(0);
+            Assert.That(restored.InstanceId, Is.EqualTo(tool.InstanceId));
+            Assert.That(restored.Charges, Is.EqualTo(2));
+            Assert.That(encounter.FlareVision.Areas, Has.Count.EqualTo(1));
+            encounter.AdvanceFarm(210);
+            Assert.That(Attempts(encounter.Farming), Is.EqualTo(40));
+            Assert.That(GroundLights().Select(crate => crate.EntityId), Is.EquivalentTo(remaining));
+
+            SupplyCrate[] GroundLights() => encounter.SupplyCrates.Where(crate => crate.Source == SupplySource.Farm &&
+                !crate.IsEmpty && crate.Equipment?.Id is ("flare" or "flare-tool")).ToArray();
+
+            static int Attempts(FarmSession farm) =>
+                farm.SpecialPlaced + farm.SpecialSkippedUnavailable + farm.SpecialSkippedFuel + farm.SpecialUnplaced;
+        }
+
+        [UnityTest]
         public IEnumerator ProductionCarriedGearCanBePickedUpAndReusedAfterMenuContinue()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

@@ -48,6 +48,12 @@ namespace TaskForce.Rts
             new("mobility-up", 5), new("stamina", 5, 2)
         };
 
+        internal static readonly Entry[] ApprovedSpecialSupplies =
+        {
+            new("grenade", 30, 2), new("flare", 25, 2), new("mine", 20, 2),
+            new("flare-tool", 15), new("fuel", 10)
+        };
+
         internal static readonly LootCandidate[] ApprovedInstallationLoot =
         {
             new("barricade", LootGroup.Installation, weight: 25, quantity: 2),
