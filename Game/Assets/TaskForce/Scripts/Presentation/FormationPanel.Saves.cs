@@ -27,21 +27,23 @@ namespace TaskForce.Rts
         private int worldInputSuppressedOn = -1;
         internal bool BlocksWorldInput => SaveMenuOpen || worldInputSuppressedOn == Time.frameCount;
         internal void SuppressWorldInputForFrame() => worldInputSuppressedOn = Time.frameCount;
-        internal bool SaveMenuOpen => paused || choosingSaves || optionsOpen || encyclopediaOpen || accountPage != AccountPage.Closed;
+        internal bool SaveMenuOpen => paused || choosingSaves || optionsOpen || encyclopediaOpen || sandboxOpen || accountPage != AccountPage.Closed;
         private Button formationOptions;
 
         private PlayerMatchSaves Saves => command.PlayerSaves;
 
-        private void CreateSaveMenus(Transform formationCard)
+        private void CreateSaveMenus(Transform formationCard, float formationHeight)
         {
             if (!command.HasMapSettlement) return;
             formationEncyclopedia = SaveButton(formationCard, "Formation Encyclopedia", "EncyclopediaTitle", 260, 26, 108, OpenEncyclopedia);
             formationOptions = SaveButton(formationCard, "Formation Display Options", "DisplayMenuIcon", 374, 26, 45, OpenDisplayOptions);
-            continueButton = SaveButton(formationCard, "Match Save Browser", "SaveContinue", 294, formationCard.GetComponent<RectTransform>().rect.height - 38, 128, OpenSaveBrowser);
+            continueButton = SaveButton(formationCard, "Match Save Browser", "SaveContinue", 294, formationHeight - 38, 128, OpenSaveBrowser);
             continueButton.gameObject.SetActive(Saves != null);
+            if (command.SandboxTimeline?.Valid == true)
+                formationSandbox = SaveButton(formationCard, "Open Sandbox Mode", "SandboxMode", 24, formationHeight - 5, 532, OpenSandbox);
 
             formationProfile = SaveButton(formationCard, "Formation Account Profile", "AccountProfile",
-                394, formationCard.GetComponent<RectTransform>().rect.height - 70, 162, OpenAccountProfile);
+                394, formationHeight - 70, 162, OpenAccountProfile);
 
             var root = new GameObject("Map01 Save UI", typeof(RectTransform), typeof(Canvas),
                 typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -150,6 +152,7 @@ namespace TaskForce.Rts
                 if (capturing.HasValue) CancelShortcutCapture();
                 else CloseShortcuts();
             }
+            else if (sandboxOpen) CloseSaveMenu();
             else if (lootDetailsOpen) DrawPause();
             else if (accountPage != AccountPage.Closed) CloseAccountPage();
             else if (encyclopediaOpen) CloseEncyclopedia();
@@ -168,7 +171,7 @@ namespace TaskForce.Rts
             EventSystem.current?.SetSelectedGameObject(null);
             saveBackdrop.SetActive(false);
             if (paused) Time.timeScale = previousScale;
-            paused = choosingSaves = optionsOpen = encyclopediaOpen = false;
+            paused = choosingSaves = optionsOpen = encyclopediaOpen = sandboxOpen = false;
             accountPage = AccountPage.Closed;
             shortcutsOpen = false;
             capturing = null;
@@ -192,7 +195,9 @@ namespace TaskForce.Rts
             SetCaption(continueButton, "SaveContinue");
             SetCaption(formationEncyclopedia, "EncyclopediaTitle");
             SetCaption(formationProfile, "AccountProfile");
-            if (shortcutsOpen) DrawShortcuts();
+            if (formationSandbox != null) SetCaption(formationSandbox, "SandboxMode");
+            if (sandboxOpen) DrawSandbox();
+            else if (shortcutsOpen) DrawShortcuts();
             else if (accountPage != AccountPage.Closed) DrawAccountPage();
             else if (encyclopediaOpen) DrawEncyclopedia();
             else if (cameraOptionsOpen) DrawCameraOptions();

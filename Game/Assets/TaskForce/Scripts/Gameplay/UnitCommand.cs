@@ -32,6 +32,7 @@ namespace TaskForce.Rts
 
         internal bool IsMapPreview => mapPreview != null;
         internal bool HasMapSettlement => IsMapPreview && settings.enableEvacuation;
+        internal MapEvacuationSettings SandboxTimeline => mapPreview?.evacuation;
 
         private readonly List<Vector3> candidates = new();
         private readonly List<Vector3> assigned = new();

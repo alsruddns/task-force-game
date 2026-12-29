@@ -114,6 +114,70 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SandboxTimelineIsIndependentOfStandardMatchAndAccount()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+            yield return SaveGeneratorAndReturn(profile, "Before Sandbox");
+
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            var formation = command.GetComponent<FormationPanel>();
+            Assert.That(command.ActiveEncounter, Is.Null);
+            string beforeAccount = profile.Encode();
+            var beforeFiles = Directory.GetFiles(folder, "*", SearchOption.AllDirectories)
+                .ToDictionary(path => path, File.ReadAllBytes);
+            Assert.That(beforeFiles, Is.Not.Empty);
+            float scale = Time.timeScale;
+            Click("Open Sandbox Mode");
+            Assert.That(formation.BlocksWorldInput, Is.True);
+            var slider = GameObject.Find("Sandbox Preview Time").GetComponent<Slider>();
+            Assert.That(slider.maxValue, Is.EqualTo(3300));
+            Assert.That(PhaseText(), Is.EqualTo(UiText.Get("SandboxHidden", "45:00")));
+            slider.value = 2699;
+            Assert.That(PhaseText(), Is.EqualTo(UiText.Get("SandboxHidden", "0:01")));
+            Click("Sandbox Reveal");
+            Assert.That(slider.value, Is.EqualTo(2700));
+            Assert.That(PhaseText(), Is.EqualTo(UiText.Get("SandboxIncoming", "5:00")));
+            slider.value = 2999;
+            Assert.That(PhaseText(), Is.EqualTo(UiText.Get("SandboxIncoming", "0:01")));
+            Click("Sandbox Arrival");
+            Assert.That(slider.value, Is.EqualTo(3000));
+            Assert.That(PhaseText(), Is.EqualTo(UiText.Get("SandboxBoarding", "5:00")));
+            Click("Sandbox Deadline");
+            Assert.That(slider.value, Is.EqualTo(3300));
+            Assert.That(PhaseText(), Is.EqualTo(UiText.Get("SandboxClosed")));
+            Assert.That(command.ActiveEncounter, Is.Null);
+            Assert.That(Time.timeScale, Is.EqualTo(scale));
+
+            Click("Reset Sandbox Time");
+            Assert.That(slider.value, Is.Zero);
+            Click("Sandbox Arrival");
+            Assert.That(formation.HandleSaveMenuEscape(), Is.True);
+            Assert.That(formation.SaveMenuOpen, Is.False);
+            Click("Open Sandbox Mode");
+            Assert.That(GameObject.Find("Sandbox Preview Time").GetComponent<Slider>().value, Is.Zero);
+            Click("Close Sandbox Mode");
+            Assert.That(profile.Encode(), Is.EqualTo(beforeAccount));
+            Assert.That(Directory.GetFiles(folder, "*", SearchOption.AllDirectories), Is.EquivalentTo(beforeFiles.Keys));
+            foreach (var file in beforeFiles)
+                Assert.That(File.ReadAllBytes(file.Key), Is.EqualTo(file.Value));
+
+            var (resumed, saved) = ContinueGeneratorSave(profile, "Before Sandbox");
+            Assert.That(resumed.ActiveEncounter.IsProductionSurvival, Is.True);
+            Assert.That(resumed.ActiveEncounter.Evacuation.Elapsed, Is.EqualTo(saved.evacuation.elapsed).Within(1));
+            Assert.That(resumed.ActiveEncounter.Evacuation.Phase, Is.EqualTo(EvacuationPhase.Hidden));
+            Assert.That(resumed.ActiveEncounter.Evacuation.CanBoard, Is.False);
+
+            static string PhaseText() => GameObject.Find("Sandbox Timeline Phase").GetComponent<Text>().text;
+        }
+
+        [UnityTest]
         public IEnumerator ResultSummaryKeepsRecordedTotalsAndUnknownLegacyHistory()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

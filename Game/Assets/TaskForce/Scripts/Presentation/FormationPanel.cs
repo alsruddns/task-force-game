@@ -65,9 +65,10 @@ namespace TaskForce.Rts
             int additionalRoleHeight = (Mathf.CeilToInt((float)settings.roles.Length / roleColumns) - 1) * roleRowHeight;
             int memberRow = command.HasMapSettlement ? 32 : 38;
             float height = (growthEnabled ? 305 : 266) + settings.maxSquadSize * memberRow + additionalRoleHeight;
+            float sandboxRow = command.HasMapSettlement && command.SandboxTimeline?.Valid == true ? 34 : 0;
             if (command.HasMapSettlement)
-                formationScaling = new DisplayCanvasScale(scaler, new Vector2(604, height + 16));
-            var card = Element<Image>(overlay.transform, "Formation", new Vector2(580, height), Vector2.zero);
+                formationScaling = new DisplayCanvasScale(scaler, new Vector2(604, height + sandboxRow + 16));
+            var card = Element<Image>(overlay.transform, "Formation", new Vector2(580, height + sandboxRow), Vector2.zero);
             card.rectTransform.anchorMin = card.rectTransform.anchorMax = new Vector2(.5f, .5f);
             card.rectTransform.pivot = new Vector2(.5f, .5f);
             card.color = new Color(.065f, .10f, .12f);
@@ -179,7 +180,7 @@ namespace TaskForce.Rts
                 if (formation.ValidateRoster() == FormationIssue.None && formation.RolesAvailable(traitProfile, settings)) Deploy(formation);
                 else Refresh();
             });
-            CreateSaveMenus(body);
+            CreateSaveMenus(body, height);
             labels = overlay.GetComponentsInChildren<Text>(true);
             UiText.Changed += RefreshLanguage;
             RefreshLanguage();
