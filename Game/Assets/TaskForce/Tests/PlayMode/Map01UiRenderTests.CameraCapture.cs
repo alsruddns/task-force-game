@@ -1,0 +1,285 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace TaskForce.Rts.Tests
+{
+    public sealed partial class Map01UiRenderTests
+    {
+        [UnityTest]
+        public IEnumerator RenderMap01CameraAndHudToTextures()
+        {
+            var args = Environment.GetCommandLineArgs();
+            int option = Array.IndexOf(args, "-tfCameraCaptureOutput");
+            if (option < 0) Assert.Ignore("Run the opt-in capture with -tfCameraCaptureOutput.");
+            Assert.That(Application.isBatchMode, Is.True);
+            Assert.That(TraitProfile.RegularProfileAllowed, Is.False);
+            Assert.That(option + 1, Is.LessThan(args.Length));
+            Assert.That(SystemInfo.graphicsDeviceType, Is.EqualTo(GraphicsDeviceType.Direct3D11),
+                "Offscreen GPU capture requires Direct3D11.");
+            string directory = args[option + 1];
+            Assert.That(Path.IsPathFullyQualified(directory), Is.True);
+            Assert.That(Directory.Exists(directory), Is.False, "Use a fresh capture directory.");
+            Directory.CreateDirectory(directory);
+            var fhd = new Vector2Int(1920, 1080);
+            var qhd = new Vector2Int(2560, 1440);
+            string language = UiText.PreferredLanguage;
+            float timeScale = Time.timeScale;
+            var device = $"{SystemInfo.graphicsDeviceType} · {SystemInfo.graphicsDeviceName}";
+            File.WriteAllText(Path.Combine(directory, "device.txt"), device + "\n");
+            var measures = new List<string>
+            {
+                "image\tresolution\tselected\tzoom\trequestedPitch\tactualViewPitch\tcamToPivotWorld\tcapsuleProjectedPx\tvisibleMeshDeltaPx\tvisibleMeshDeltaArea"
+            };
+            var layout = new List<string> { "image\tpanel\tscreenBounds\tcanvasScale\toffscreenPx\tcheck" };
+            try
+            {
+                UiText.SetLanguage(UiText.KoreanAvailable ? UiText.KoreanCode : UiText.EnglishCode, persist: false);
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = StartCaptureMatch(1);
+                var solo = command.SquadMembers[0];
+                var camera = Object.FindFirstObjectByType<RtsCameraController>();
+                command.GetComponent<UnitSelection>().SelectSingle(solo, false);
+                camera.ResetCamera();
+                camera.FocusMapPoint(solo.transform.position);
+                yield return null;
+                yield return null;
+                Render("01-solo-rts-fhd", fhd, command, camera, solo, true, "Map01 Minimap", "Squad Roster HUD", "Inventory Panel");
+
+                camera.Zoom(100);
+                camera.RotateWithKeys(-1, 0, 10);
+                camera.StepPose(10);
+                Assert.That(camera.Pitch, Is.EqualTo(8));
+                Assert.That(camera.ZoomSize, Is.EqualTo(12));
+                Render("02-solo-close-fhd", fhd, command, camera, solo, true, "Map01 Minimap", "Squad Roster HUD", "Inventory Panel");
+                Render("03-solo-close-qhd", qhd, command, camera, solo, true, "Map01 Minimap", "Squad Roster HUD", "Inventory Panel");
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = StartCaptureMatch(8);
+                var squad = command.SquadMembers.ToArray();
+                var selection = command.GetComponent<UnitSelection>();
+                var lead = squad[0];
+                var input = command.GetComponent<RtsInputController>();
+                var pad = Map01Probe.CampfirePad;
+                for (int index = 1; index < squad.Length; index++)
+                {
+                    Vector2 offset = new(5 + 3 * (index % 4), 2 + 4 * (index / 4));
+                    Assert.That(MapRoute.TryGround(MapRoute.Flat(pad) + offset, out var point), Is.True);
+                    Assert.That(squad[index].Navigation.Agent.Warp(point), Is.True);
+                }
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(lead, pad, Vector3.back), Is.True);
+                selection.SelectSingle(lead, false);
+                yield return null;
+                yield return null;
+
+                var item = new ItemInstance(InventoryCatalog.FindPickup("placed-light"));
+                Assert.That(lead.Inventory.TryStore(item), Is.True);
+                Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.AimItem));
+                input.ConfirmInventoryPoint(pad);
+                command.ActiveEncounter.AdvanceInstallations(Time.timeAsDouble + item.Definition.Duration + .1, .01f);
+                var light = command.ActiveEncounter.Installations.Single();
+                input.SelectInstallation(light);
+                yield return null;
+                Click("Operate installation");
+                Assert.That(light.LightOn, Is.True);
+                foreach (var member in squad.Skip(1)) selection.SelectSingle(member, true);
+                selection.SetGroup(0);
+                selection.Clear();
+                selection.SelectGroup(0);
+                Assert.That(selection.Selected.Count, Is.EqualTo(8));
+                camera = Object.FindFirstObjectByType<RtsCameraController>();
+                camera.ResetCamera();
+                camera.FocusMapPoint(pad + new Vector3(6, 0, 4));
+                yield return null;
+                Assert.That(GameObject.Find("Minimap friendly 8"), Is.Not.Null);
+                Render("04-eight-group-support-qhd", qhd, command, camera, lead, true,
+                    "Map01 Minimap", "Squad Roster HUD", "Installation panel", "Inventory Panel");
+
+                input.SelectInstallation(null);
+                selection.SelectSingle(lead, false);
+                yield return null;
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                yield return null;
+                Render("05-eight-sp-fhd", fhd, command, camera, lead, false, "Unit Growth", "Unit Details", "Map01 Minimap");
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                Click("Pause Match");
+                Assert.That(Time.timeScale, Is.Zero);
+                yield return null;
+                Render("06-eight-pause-qhd", qhd, command, camera, lead, false, "Save Menu Card");
+                File.WriteAllLines(Path.Combine(directory, "camera.tsv"), measures);
+                File.WriteAllLines(Path.Combine(directory, "layout.tsv"), layout);
+            }
+            finally
+            {
+                Time.timeScale = timeScale;
+                UiText.SetLanguage(language, persist: false);
+            }
+
+            void Render(string name, Vector2Int size, UnitCommand command, RtsCameraController camera, SquadUnit focus,
+                bool measureMesh, params string[] panels)
+            {
+                Assert.That(command.ActiveEncounter.Actors.All(actor => actor == null || !actor.Enemy), Is.True);
+                CaptureCameraFrame(directory, name, size, command, camera, focus, measureMesh, panels, measures, layout);
+            }
+        }
+
+        private static UnitCommand StartCaptureMatch(int count)
+        {
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(command.PlayerSaves, Is.Null);
+            Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), count), Is.True);
+            command.ActiveEncounter.Roaming.Stop();
+            Assert.That(command.SquadMembers.Count, Is.EqualTo(count));
+            return command;
+        }
+
+        private static void CaptureCameraFrame(string directory, string name, Vector2Int size, UnitCommand command,
+            RtsCameraController camera, SquadUnit member, bool measureMesh, string[] panels,
+            List<string> measures, List<string> layout)
+        {
+            const int uiLayer = 5;
+            var view = camera.ViewCamera;
+            var oldTarget = view.targetTexture;
+            var oldActive = RenderTexture.active;
+            var target = new RenderTexture(size.x, size.y, 24, RenderTextureFormat.ARGB32);
+            var frame = new Texture2D(size.x, size.y, TextureFormat.RGB24, false);
+            var canvases = Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None)
+                .Where(canvas => canvas.isRootCanvas).Select(canvas => new CanvasState(canvas)).ToArray();
+            float oldAspect = view.aspect;
+            int oldMask = view.cullingMask;
+            try
+            {
+                Assert.That(target.Create(), Is.True);
+                view.targetTexture = target;
+                view.aspect = size.x / (float)size.y;
+                view.cullingMask |= 1 << uiLayer;
+                foreach (var state in canvases) state.Configure(view, uiLayer, size, command.Display.Scale);
+                var request = new RenderPipeline.StandardRequest { destination = target };
+                Assert.That(RenderPipeline.SupportsRenderRequest(view, request), Is.True);
+                Canvas.ForceUpdateCanvases();
+                RenderPipeline.SubmitRenderRequest(view, request);
+                Canvas.ForceUpdateCanvases();
+                ReadFrame();
+                var image = frame.GetPixels32();
+                Assert.That(Enumerable.Range(0, 1500).Select(index => image[index * 2081 % image.Length])
+                    .Select(pixel => (pixel.r, pixel.g, pixel.b)).Distinct().Count(),
+                    Is.GreaterThan(16), "Rendered frame should not be a solid-color buffer.");
+                File.WriteAllBytes(Path.Combine(directory, name + ".png"), frame.EncodeToPNG());
+
+                var capsule = member.GetComponent<CapsuleCollider>().bounds;
+                float projected = Mathf.Abs(view.WorldToScreenPoint(capsule.center + Vector3.up * capsule.extents.y).y -
+                    view.WorldToScreenPoint(capsule.center - Vector3.up * capsule.extents.y).y);
+                var pixels = measureMesh ? MeshDifference(view, member, size, image, frame, ReadFrame) : (-1, -1);
+                var pivot = new Vector3(camera.Focus.x, member.transform.position.y, camera.Focus.y);
+                float actualPitch = Vector3.Angle(view.transform.forward, Vector3.ProjectOnPlane(view.transform.forward, Vector3.up));
+                measures.Add(FormattableString.Invariant(
+                    $"{name}\t{size.x}x{size.y}\t{command.GetComponent<UnitSelection>().Selected.Count}\t{camera.ZoomSize:F2}\t{camera.Pitch:F2}\t{actualPitch:F2}\t{Vector3.Distance(view.transform.position, pivot):F2}\t{projected:F1}\t{pixels.Item1}\t{pixels.Item2}"));
+                RecordUi(name, panels, view, size, layout);
+
+                void ReadFrame()
+                {
+                    RenderPipeline.SubmitRenderRequest(view, request);
+                    RenderTexture.active = target;
+                    frame.ReadPixels(new Rect(0, 0, size.x, size.y), 0, 0, false);
+                }
+            }
+            finally
+            {
+                RenderTexture.active = oldActive;
+                foreach (var state in canvases) state.Restore();
+                view.targetTexture = oldTarget;
+                view.aspect = oldAspect;
+                view.cullingMask = oldMask;
+                Object.DestroyImmediate(frame);
+                Object.DestroyImmediate(target);
+            }
+        }
+
+        private static (int Height, int Area) MeshDifference(Camera view, SquadUnit member, Vector2Int size,
+            Color32[] image, Texture2D frame, Action render)
+        {
+            var meshes = member.GetComponentsInChildren<Renderer>()
+                .Where(renderer => renderer.enabled && !renderer.forceRenderingOff &&
+                    renderer is MeshRenderer or SkinnedMeshRenderer).ToArray();
+            Assert.That(meshes, Is.Not.Empty, "The deployed avatar must have renderable meshes.");
+            var projected = new List<Vector3>();
+            foreach (var mesh in meshes)
+            {
+                var box = mesh.bounds;
+                for (int mask = 0; mask < 8; mask++)
+                    projected.Add(view.WorldToScreenPoint(new Vector3(
+                        (mask & 1) == 0 ? box.min.x : box.max.x,
+                        (mask & 2) == 0 ? box.min.y : box.max.y,
+                        (mask & 4) == 0 ? box.min.z : box.max.z)));
+            }
+            try
+            {
+                foreach (var mesh in meshes) mesh.forceRenderingOff = true;
+                render();
+                var without = frame.GetPixels32();
+                int minX = Mathf.Clamp(Mathf.FloorToInt(projected.Min(point => point.x)), 0, size.x);
+                int maxX = Mathf.Clamp(Mathf.CeilToInt(projected.Max(point => point.x)), 0, size.x);
+                int minY = Mathf.Clamp(Mathf.FloorToInt(projected.Min(point => point.y)), 0, size.y);
+                int maxY = Mathf.Clamp(Mathf.CeilToInt(projected.Max(point => point.y)), 0, size.y);
+                int first = size.y, last = -1, area = 0;
+                for (int y = minY; y < maxY; y++)
+                    for (int x = minX; x < maxX; x++)
+                    {
+                        int offset = y * size.x + x;
+                        var a = image[offset];
+                        var b = without[offset];
+                        if (Math.Abs(a.r - b.r) + Math.Abs(a.g - b.g) + Math.Abs(a.b - b.b) < 24) continue;
+                        area++;
+                        first = Math.Min(y, first);
+                        last = Math.Max(y, last);
+                    }
+                return (area > 0 ? last - first + 1 : 0, area);
+            }
+            finally
+            {
+                foreach (var mesh in meshes) mesh.forceRenderingOff = false;
+            }
+        }
+
+        private static void RecordUi(string name, string[] panels, Camera camera, Vector2Int size, List<string> rows)
+        {
+            var visiblePanels = new List<(string Name, Rect Bounds)>();
+            foreach (string panelName in panels)
+            {
+                var panel = GameObject.Find(panelName)?.GetComponent<RectTransform>();
+                Assert.That(panel, Is.Not.Null, panelName);
+                var rect = ScreenBounds(panel, camera);
+                float overflow = Mathf.Max(0, -rect.xMin, -rect.yMin, rect.xMax - size.x, rect.yMax - size.y);
+                float scale = panel.GetComponentInParent<Canvas>().scaleFactor;
+                int textOverflows = panel.GetComponentsInChildren<Text>().Count(text => !string.IsNullOrEmpty(text.text) &&
+                    text.preferredHeight > text.rectTransform.rect.height + .5f);
+                rows.Add(FormattableString.Invariant(
+                    $"{name}\t{panelName}\t{rect.xMin:F1},{rect.yMin:F1},{rect.width:F1},{rect.height:F1}\t{scale:F3}\t{overflow:F1}\tpreferredHeightOverflows={textOverflows}"));
+                visiblePanels.Add((panelName, rect));
+            }
+
+            for (int i = 0; i < visiblePanels.Count; i++)
+            for (int j = i + 1; j < visiblePanels.Count; j++)
+            {
+                var a = visiblePanels[i];
+                var b = visiblePanels[j];
+                if (!a.Bounds.Overlaps(b.Bounds)) continue;
+                float width = Mathf.Min(a.Bounds.xMax, b.Bounds.xMax) - Mathf.Max(a.Bounds.xMin, b.Bounds.xMin);
+                float height = Mathf.Min(a.Bounds.yMax, b.Bounds.yMax) - Mathf.Max(a.Bounds.yMin, b.Bounds.yMin);
+                rows.Add(FormattableString.Invariant($"{name}\t{a.Name} / {b.Name}\t-\t-\t-\toverlap={width:F1}x{height:F1}"));
+            }
+        }
+    }
+}

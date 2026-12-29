@@ -14,7 +14,7 @@ using Object = UnityEngine.Object;
 
 namespace TaskForce.Rts.Tests
 {
-    public sealed class Map01UiRenderTests
+    public sealed partial class Map01UiRenderTests
     {
         private static readonly Vector2Int[] Sizes = { new(960, 720), new(1920, 1080), new(2560, 1440) };
 

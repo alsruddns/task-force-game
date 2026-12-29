@@ -1,0 +1,7 @@
+image	resolution	selected	zoom	requestedPitch	actualViewPitch	camToPivotWorld	capsuleProjectedPx	visibleMeshDeltaPx	visibleMeshDeltaArea
+01-solo-rts-fhd	1920x1080	1	65.00	60.00	60.00	469.78	7.5	8	33
+02-solo-close-fhd	1920x1080	1	12.00	8.00	8.00	16.26	80.2	77	1572
+03-solo-close-qhd	2560x1440	1	12.00	8.00	8.00	16.26	106.9	103	2871
+04-eight-group-support-qhd	2560x1440	8	65.00	60.00	60.00	469.78	10.0	12	60
+05-eight-sp-fhd	1920x1080	1	65.00	60.00	60.00	469.78	7.5	-1	-1
+06-eight-pause-qhd	2560x1440	1	65.00	60.00	60.00	469.78	10.0	-1	-1
