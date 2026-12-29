@@ -134,9 +134,25 @@ namespace TaskForce.Rts.Tests
                 Assert.That(first.Navigation.HasDestination, Is.False);
                 Assert.That(crate.IsEmpty, Is.False);
                 InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer });
+                var input = command.GetComponent<RtsInputController>();
+                var menu = command.GetComponent<FormationPanel>();
+                float runningScale = Time.timeScale;
                 InputSystem.QueueStateEvent(key, new KeyboardState(Key.Escape));
                 yield return null;
+                Assert.That(key.escapeKey.wasPressedThisFrame, Is.True);
+                Assert.That(Keyboard.current, Is.SameAs(key));
+                if (!Application.isFocused)
+                {
+                    // The hidden player loop rejects keyboard shortcuts. Verify that guard before
+                    // supplying focused dispatch for the same input edge through the normal router.
+                    Assert.That(second.SkillOrders.Pending, Is.EqualTo(1));
+                    Assert.That(input.ReadControlShortcuts(menu, key, focused: false), Is.False);
+                    Assert.That(second.SkillOrders.Pending, Is.EqualTo(1));
+                    Assert.That(input.ReadControlShortcuts(menu, key, focused: true), Is.True);
+                }
                 Assert.That(second.SkillOrders.Pending, Is.Zero);
+                Assert.That(menu.SaveMenuOpen, Is.False);
+                Assert.That(Time.timeScale, Is.EqualTo(runningScale));
                 Assert.That(second.Navigation.HasDestination, Is.False);
                 Assert.That(crate.IsEmpty, Is.False);
                 InputSystem.QueueStateEvent(key, new KeyboardState());
