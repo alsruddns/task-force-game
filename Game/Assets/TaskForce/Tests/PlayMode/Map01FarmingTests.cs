@@ -71,7 +71,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(farm.GuaranteedRolls, Is.EqualTo(100));
             Assert.That(farm.Spawned, Is.GreaterThan(0));
             Assert.That(farm.MissingDefinitions, Is.GreaterThan(0));
-            Assert.That(encounter.SupplyCrates.Count - farm.Spawned, Is.EqualTo(7));
+            int fixedCount = command.EncyclopediaEquipment.Supplies.FixedPlacementCount;
+            Assert.That(encounter.SupplyCrates.Count - farm.Spawned, Is.EqualTo(fixedCount));
             var layout = Resources.FindObjectsOfTypeAll<Map01Layout>().First(item => item.name == "Map01Layout");
             var placement = new MapSupplyPlacement(layout);
             Vector3 fixedPoint = encounter.SupplyCrates[0].Position;
@@ -82,14 +83,14 @@ namespace TaskForce.Rts.Tests
             Assert.That(placement.TryResolve(new Vector3(1501, 0, 0), 1, out _), Is.False);
 
             var first = selection.Units[0];
-            var pickup = encounter.SupplyCrates.Skip(7).First(crate => crate.Equipment == ItemDefinition.MagazineBox);
+            var pickup = encounter.SupplyCrates.Skip(fixedCount).First(crate => crate.Equipment == ItemDefinition.MagazineBox);
             Assert.That(first.Navigation.Agent.Warp(pickup.Position), Is.True);
             selection.SelectSingle(first, false);
             GameObject.Find("Take Treatment Button").GetComponent<Button>().onClick.Invoke();
             Assert.That(pickup.IsEmpty, Is.True);
             Assert.That(first.Inventory.At(0).BoxCount, Is.EqualTo(4));
 
-            var untouched = encounter.SupplyCrates.Skip(7).First(crate => !crate.IsEmpty);
+            var untouched = encounter.SupplyCrates.Skip(fixedCount).First(crate => !crate.IsEmpty);
             float previous = Time.timeScale;
             try
             {

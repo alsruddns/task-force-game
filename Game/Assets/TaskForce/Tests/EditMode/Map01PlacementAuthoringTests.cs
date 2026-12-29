@@ -40,12 +40,20 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
-        public void AuthoredMapHasSevenReachableFixedPointsAndBothApprovedMissions()
+        public void AuthoredMapHasReachableFixedPointsAndBothApprovedMissions()
         {
             var baseData = Map01PlacementData.Load(layout, settings.supplies);
             Assert.That(Map01PlacementAudit.Check(layout, settings.supplies, baseData, true)
                 .Select(issue => issue.Message), Is.Empty);
-            Assert.That(baseData.SupplyCount, Is.EqualTo(7));
+            Assert.That(baseData.SupplyCount, Is.EqualTo(16));
+            Assert.That(baseData.equipment.Where(item => !string.IsNullOrEmpty(item.region))
+                .Select(item => (item.region, item.equipmentId, item.quantity)), Is.EquivalentTo(new[]
+                {
+                    ("forward-base", "aid", 1), ("research", "cure", 2), ("research", "energy", 2),
+                    ("city-hospital", "aid", 2), ("city-hospital", "field-infirmary", 1),
+                    ("industry-logistics", "supply-storage", 1), ("forest-checkpoint", "campfire", 1),
+                    ("forest-checkpoint", "placed-light", 1), ("port", "stamina", 2)
+                }));
             Assert.That(baseData.objectivePoints.Select(point => point.id),
                 Is.EquivalentTo(new[] { SurvivalObjectiveRules.Rescue, SurvivalObjectiveRules.Research }));
             Assert.That(Map01PlacementAudit.InferredRegion(layout, baseData.SupplyAt(0).Point), Is.EqualTo("forward-base"));

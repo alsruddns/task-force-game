@@ -15,7 +15,8 @@ namespace TaskForce.Rts
             if (encounter == null || map == null || encounter.SideObjectives?.Sites.Count != 2) return false;
             var terrain = new MapSupplyPlacement(map);
             var points = encounter.SupplyCrates.Where(crate => crate.Source == SupplySource.Fixed).ToArray();
-            return points.Length == 7 && points.All(crate => terrain.TryResolve(crate.Position, 1, out _)) &&
+            int expected = encounter.GetComponent<UnitCommand>().EncyclopediaEquipment.Supplies.FixedPlacementCount;
+            return points.Length == expected && points.All(crate => terrain.TryResolve(crate.Position, 1, out _)) &&
                 encounter.SideObjectives.Sites.All(site => terrain.TryResolve(site.Point, site.Floor, out _) &&
                     map.objectivePoints.Any(point => point.id == site.Id && point.region == site.Region &&
                         terrain.TryResolve(point.position, point.floor, out var resolved) && resolved == site.Point));

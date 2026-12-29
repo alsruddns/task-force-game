@@ -204,6 +204,51 @@ MonoBehaviour:
       position: {x: -1055, y: 0, z: -1106}
     - equipmentId: ammo.box
       position: {x: -1045, y: 0, z: -1106}
+    - equipmentId: aid
+      region: forward-base
+      quantity: 1
+      floor: 1
+      position: {x: -1050, y: 0, z: -1200}
+    - equipmentId: cure
+      region: research
+      quantity: 2
+      floor: 1
+      position: {x: 820, y: 0, z: 970}
+    - equipmentId: energy
+      region: research
+      quantity: 2
+      floor: 1
+      position: {x: 1100, y: 0, z: 1170}
+    - equipmentId: aid
+      region: city-hospital
+      quantity: 2
+      floor: 1
+      position: {x: 630, y: 0, z: 15}
+    - equipmentId: field-infirmary
+      region: city-hospital
+      quantity: 1
+      floor: 1
+      position: {x: 638, y: 0, z: 15}
+    - equipmentId: supply-storage
+      region: industry-logistics
+      quantity: 1
+      floor: 1
+      position: {x: -125, y: 0, z: -1070}
+    - equipmentId: campfire
+      region: forest-checkpoint
+      quantity: 1
+      floor: 1
+      position: {x: -980, y: 0, z: 810}
+    - equipmentId: placed-light
+      region: forest-checkpoint
+      quantity: 1
+      floor: 1
+      position: {x: -1040, y: 0, z: 870}
+    - equipmentId: stamina
+      region: port
+      quantity: 2
+      floor: 1
+      position: {x: 940, y: 0, z: -965}
     - equipmentId: ammo.common
       quantity: 20
       position: {x: -1053, y: 0, z: -1112}

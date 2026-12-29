@@ -64,6 +64,9 @@ namespace TaskForce.Rts
 
         public EquipmentPlacement[] equipment = Array.Empty<EquipmentPlacement>();
 
+        internal int FixedPlacementCount =>
+            (cratePositions?.Length ?? 0) + (cureCratePositions?.Length ?? 0) + (equipment?.Length ?? 0);
+
         internal bool IsValid => generalSlots > 0 && float.IsFinite(pickupDistance) &&
             pickupDistance > 0 && treatment != null && treatment.IsValid &&
             infectionCure != null && infectionCure.IsValid && treatment.id != infectionCure.id;

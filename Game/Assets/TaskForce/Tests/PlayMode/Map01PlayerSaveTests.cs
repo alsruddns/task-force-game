@@ -1587,6 +1587,62 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ProvisionalFixedSupportDoesNotRespawnAfterPickupAndContinue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            yield return null;
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var map = Resources.FindObjectsOfTypeAll<Map01Layout>().First(asset => asset.name == "Map01Layout");
+            var terrain = new MapSupplyPlacement(map);
+            var fixedCrates = AvailableFixed();
+            Assert.That(fixedCrates.Length, Is.EqualTo(16));
+            var settings = command.EncyclopediaEquipment.Supplies;
+            Assert.That(settings.cratePositions.Length, Is.EqualTo(1));
+            foreach (var item in settings.equipment.Where(placement => !string.IsNullOrEmpty(placement.region)))
+            {
+                Assert.That(terrain.TryResolve(item.position, item.floor, out var point), Is.True, item.equipmentId);
+                var crate = fixedCrates.Single(row => row.Position == point);
+                var captured = crate.CaptureSupply(Time.timeAsDouble, item.floor);
+                Assert.That(captured.items.Length, Is.EqualTo(item.quantity), item.equipmentId);
+                Assert.That(captured.items.All(row => row.definition == MapSupplyPlacement.FixedItem(settings, item).Id));
+            }
+            Assert.That(fixedCrates.Any(crate => crate.Equipment?.Id == "fuel"), Is.False);
+            var baseTreatment = settings.equipment.Single(item => item.region == "forward-base");
+            Assert.That(terrain.TryResolve(baseTreatment.position, 1, out var destination), Is.True);
+            var claimed = fixedCrates.Single(crate => crate.Position == destination);
+            var unit = command.SquadMembers.Single();
+            Assert.That(unit.Navigation.Agent.Warp(claimed.Position), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            yield return null;
+            Click("Take Treatment Button");
+            Assert.That(claimed.IsEmpty, Is.True);
+            var treatment = unit.Inventory.At(0);
+            Assert.That(treatment.Definition.Id, Is.EqualTo("treatment"));
+            var remaining = AvailableFixed().Select(row => (row.EntityId, row.Position)).ToArray();
+
+            yield return SaveGeneratorAndReturn(profile, "Provisional fixed support");
+            (command, _) = ContinueGeneratorSave(profile, "Provisional fixed support");
+            yield return null;
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter, Is.Not.Null);
+            Assert.That(command.SquadMembers.Single().Inventory.At(0).InstanceId, Is.EqualTo(treatment.InstanceId));
+            Assert.That(AvailableFixed().Select(row => (row.EntityId, row.Position)), Is.EquivalentTo(remaining));
+            Assert.That(AvailableFixed().Any(row => row.EntityId == claimed.EntityId || row.Position == destination), Is.False);
+            encounter.AdvanceFarm(210);
+            Assert.That(AvailableFixed().Select(row => (row.EntityId, row.Position)), Is.EquivalentTo(remaining));
+
+            SupplyCrate[] AvailableFixed() => encounter.SupplyCrates
+                .Where(crate => crate.Source == SupplySource.Fixed && !crate.IsEmpty).ToArray();
+        }
+
+        [UnityTest]
         public IEnumerator ProductionCarriedGearCanBePickedUpAndReusedAfterMenuContinue()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

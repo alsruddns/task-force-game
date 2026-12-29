@@ -1817,7 +1817,7 @@ namespace TaskForce.Rts
             yield return new WaitForSeconds(.6f);
             bool boosted = used && actor.Defense == baseline + 20 && boost.Owner == null;
             encounter.AdvanceFarm(210);
-            bool ok = mounted && boosted && fixedCount == 7 && farm.GuaranteedRolls == 175 && farm.Cycles == 2;
+            bool ok = mounted && boosted && fixedCount == command.EncyclopediaEquipment.Supplies.FixedPlacementCount && farm.GuaranteedRolls == 175 && farm.Cycles == 2;
             Debug.Log($"TFCORE03D: start={initial}; start consumables={initialConsumables}; fixed={fixedCount}; total={farm.Spawned}; total consumables={farm.SpawnedConsumables}; draws={farm.GuaranteedRolls}; missing={farm.MissingDefinitions}; unplaced={farm.Unplaced}; pickup={pickup}; mounted={mounted}; boosted={boosted}; pass={ok}.");
             Application.Quit(ok ? 0 : 2);
         }
@@ -1847,7 +1847,7 @@ namespace TaskForce.Rts
             bool pickup = crate != null && member.Navigation.Agent.Warp(crate.Position) &&
                 Press("Take Treatment Button") && crate.IsEmpty && member.Inventory.At(0)?.BoxCount == 4;
             encounter.AdvanceFarm(210);
-            bool ok = pickup && fixedCount == 7 && initial > 0 &&
+            bool ok = pickup && fixedCount == command.EncyclopediaEquipment.Supplies.FixedPlacementCount && initial > 0 &&
                 farm.GuaranteedRolls == 175 && farm.Spawned > initial && farm.Cycles == 2;
             Debug.Log($"TFCORE03C: start={initial}; start consumables={initialConsumables}; fixed={fixedCount}; total={farm.Spawned}; total consumables={farm.SpawnedConsumables}; draws={farm.GuaranteedRolls}; missing={farm.MissingDefinitions}; unplaced={farm.Unplaced}; pickup={pickup}; pass={ok}.");
             Application.Quit(ok ? 0 : 2);
