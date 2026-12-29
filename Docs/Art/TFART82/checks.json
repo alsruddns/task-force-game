@@ -1,0 +1,652 @@
+{
+  "status": "OFFLINE BLENDER TRANSFER PASS; UNITY REPLAY PENDING",
+  "source_sha256": "688d38e11d93221e83b6c8515cd5343a653e15ecdb081e13080a210cb5116430",
+  "candidate_sha256": "393e5ea3f3c3b8bcbcd98108092ad0897136af57416995d3e0523999a7a7ba4e",
+  "export_sha256": "aed4143a9408159a1fe97d82a60ec342cfa05d5af6242b56b0d2f9adfc4772be",
+  "source_idle_take": "MPFB_GameEngine_Rig|MPFB_GameEngine_Rig|MPFB_Idle",
+  "bone_paths": [
+    "Root",
+    "Root/pelvis",
+    "Root/pelvis/spine_01",
+    "Root/pelvis/spine_01/spine_02",
+    "Root/pelvis/spine_01/spine_02/spine_03",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_l",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_l/upperarm_l",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_l/upperarm_l/lowerarm_l",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_l/upperarm_l/lowerarm_l/hand_l",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_l/upperarm_l/lowerarm_l/hand_l/index_01_l",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_l/upperarm_l/lowerarm_l/hand_l/index_01_l/index_02_l",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_l/upperarm_l/lowerarm_l/hand_l/index_01_l/index_02_l/index_03_l",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_l/upperarm_l/lowerarm_l/hand_l/middle_01_l",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_l/upperarm_l/lowerarm_l/hand_l/middle_01_l/middle_02_l",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_l/upperarm_l/lowerarm_l/hand_l/middle_01_l/middle_02_l/middle_03_l",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_l/upperarm_l/lowerarm_l/hand_l/pinky_01_l",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_l/upperarm_l/lowerarm_l/hand_l/pinky_01_l/pinky_02_l",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_l/upperarm_l/lowerarm_l/hand_l/pinky_01_l/pinky_02_l/pinky_03_l",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_l/upperarm_l/lowerarm_l/hand_l/ring_01_l",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_l/upperarm_l/lowerarm_l/hand_l/ring_01_l/ring_02_l",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_l/upperarm_l/lowerarm_l/hand_l/ring_01_l/ring_02_l/ring_03_l",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_l/upperarm_l/lowerarm_l/hand_l/thumb_01_l",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_l/upperarm_l/lowerarm_l/hand_l/thumb_01_l/thumb_02_l",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_l/upperarm_l/lowerarm_l/hand_l/thumb_01_l/thumb_02_l/thumb_03_l",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_r",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_r/upperarm_r",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_r/upperarm_r/lowerarm_r",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_r/upperarm_r/lowerarm_r/hand_r",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_r/upperarm_r/lowerarm_r/hand_r/index_01_r",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_r/upperarm_r/lowerarm_r/hand_r/index_01_r/index_02_r",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_r/upperarm_r/lowerarm_r/hand_r/index_01_r/index_02_r/index_03_r",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_r/upperarm_r/lowerarm_r/hand_r/middle_01_r",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_r/upperarm_r/lowerarm_r/hand_r/middle_01_r/middle_02_r",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_r/upperarm_r/lowerarm_r/hand_r/middle_01_r/middle_02_r/middle_03_r",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_r/upperarm_r/lowerarm_r/hand_r/pinky_01_r",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_r/upperarm_r/lowerarm_r/hand_r/pinky_01_r/pinky_02_r",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_r/upperarm_r/lowerarm_r/hand_r/pinky_01_r/pinky_02_r/pinky_03_r",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_r/upperarm_r/lowerarm_r/hand_r/ring_01_r",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_r/upperarm_r/lowerarm_r/hand_r/ring_01_r/ring_02_r",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_r/upperarm_r/lowerarm_r/hand_r/ring_01_r/ring_02_r/ring_03_r",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_r/upperarm_r/lowerarm_r/hand_r/thumb_01_r",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_r/upperarm_r/lowerarm_r/hand_r/thumb_01_r/thumb_02_r",
+    "Root/pelvis/spine_01/spine_02/spine_03/clavicle_r/upperarm_r/lowerarm_r/hand_r/thumb_01_r/thumb_02_r/thumb_03_r",
+    "Root/pelvis/spine_01/spine_02/spine_03/neck_01",
+    "Root/pelvis/spine_01/spine_02/spine_03/neck_01/head",
+    "Root/pelvis/thigh_l",
+    "Root/pelvis/thigh_l/calf_l",
+    "Root/pelvis/thigh_l/calf_l/foot_l",
+    "Root/pelvis/thigh_l/calf_l/foot_l/ball_l",
+    "Root/pelvis/thigh_r",
+    "Root/pelvis/thigh_r/calf_r",
+    "Root/pelvis/thigh_r/calf_r/foot_r",
+    "Root/pelvis/thigh_r/calf_r/foot_r/ball_r"
+  ],
+  "original_mesh_attachment_count": 71,
+  "candidate_mesh_attachment_count": 53,
+  "candidate_attachment_names": [
+    "Base_BootDetail_l",
+    "Base_BootDetail_r",
+    "Base_ContinuousJacket",
+    "Base_FittedBoot_l",
+    "Base_FittedBoot_r",
+    "Base_HoodNeckShroud",
+    "Base_Iris_left",
+    "Base_Iris_right",
+    "Base_JacketClosure",
+    "Base_JacketClosureStitchL",
+    "Base_JacketClosureStitchR",
+    "Base_JacketHemBinding",
+    "Base_JacketSideSeam_left",
+    "Base_JacketSideSeam_right",
+    "Base_JacketStandCollar",
+    "Base_MedicalFlap",
+    "Base_MedicalMark",
+    "Base_MedicalPouch",
+    "Base_MedicalSeam-1",
+    "Base_MedicalSeam1",
+    "Base_MedicalSleeveBand_l",
+    "Base_MedicalSleeveBand_r",
+    "Base_MedicalSleeveTop_l",
+    "Base_MedicalSleeveTop_r",
+    "Base_MpfbClothedBody",
+    "Base_OriginalTrouser_l",
+    "Base_OriginalTrouser_r",
+    "Base_Pupil_left",
+    "Base_Pupil_right",
+    "Base_SleeveCuff_l",
+    "Base_SleeveCuff_r",
+    "Base_SleeveSeam_l",
+    "Base_SleeveSeam_r",
+    "Base_TrouserKneePanel_l",
+    "Base_TrouserKneePanel_r",
+    "Base_TrouserOuterSeam_l",
+    "Base_TrouserOuterSeam_r",
+    "Face_Cover",
+    "Face_Goggles",
+    "Face_Hood",
+    "Light_DecorativeCurvedFrontL",
+    "Light_DecorativeCurvedFrontR",
+    "Light_HelmetArt26",
+    "Light_MedicalFlap",
+    "Light_MedicalMark",
+    "Light_MedicalPouch",
+    "Light_MedicalSeam-1",
+    "Light_MedicalSeam1",
+    "Light_OriginalVest",
+    "Light_VestLowerBinding",
+    "Light_VestPanelSeam_left",
+    "Light_VestPanelSeam_right",
+    "Light_VestTopBinding"
+  ],
+  "rest_matrix_max_error_candidate_vs_original": 0.0,
+  "reimport_rest_matrix_max_error": 0.5781263113021851,
+  "fps": 30,
+  "reimport_frame_range": [
+    2.0,
+    86.0
+  ],
+  "source_frames": 85,
+  "duration_s": 2.8,
+  "reimport_inferred_rest_deformation_error_not_for_use": 0.7461334131658077,
+  "reimport_direct_pose_matrix_error": 4.67151403427124e-06,
+  "reimport_head_error_m": 1.4377883265112573e-06,
+  "reimport_parent_relative_matrix_error": 6.109476089477539e-06,
+  "reimport_original_bind_deformation_error": 5.0067901611328125e-06,
+  "source_exact_idle_matrix_error": 0.0,
+  "reimport_root_matrix_max_delta": 0,
+  "reimport_object_matrix_max_delta": 0,
+  "idle_mesh_min_z": -0.00207320973277092,
+  "source_floor_samples": [
+    {
+      "frame": 1,
+      "blend_weight": 0,
+      "min_mesh_z": -0.00207320973277092,
+      "pelvis_z": 0.8271676301956177
+    },
+    {
+      "frame": 2,
+      "blend_weight": 0.019675925925925927,
+      "min_mesh_z": -0.0020731911063194275,
+      "pelvis_z": 0.8275985717773438
+    },
+    {
+      "frame": 3,
+      "blend_weight": 0.07407407407407407,
+      "min_mesh_z": -0.0018865455640479922,
+      "pelvis_z": 0.8283496499061584
+    },
+    {
+      "frame": 4,
+      "blend_weight": 0.15625,
+      "min_mesh_z": -0.0014487155713140965,
+      "pelvis_z": 0.8283671736717224
+    },
+    {
+      "frame": 5,
+      "blend_weight": 0.25925925925925924,
+      "min_mesh_z": -0.0013359904987737536,
+      "pelvis_z": 0.8265966176986694
+    },
+    {
+      "frame": 6,
+      "blend_weight": 0.37615740740740744,
+      "min_mesh_z": -0.0016061465721577406,
+      "pelvis_z": 0.822746753692627
+    },
+    {
+      "frame": 7,
+      "blend_weight": 0.5,
+      "min_mesh_z": -0.0016998505452647805,
+      "pelvis_z": 0.8177517056465149
+    },
+    {
+      "frame": 8,
+      "blend_weight": 0.6238425925925927,
+      "min_mesh_z": -0.0007853257120586932,
+      "pelvis_z": 0.8132448196411133
+    },
+    {
+      "frame": 9,
+      "blend_weight": 0.7407407407407407,
+      "min_mesh_z": 0.0006933656404726207,
+      "pelvis_z": 0.8085259795188904
+    },
+    {
+      "frame": 10,
+      "blend_weight": 0.84375,
+      "min_mesh_z": 0.0018471985822543502,
+      "pelvis_z": 0.8007143139839172
+    },
+    {
+      "frame": 11,
+      "blend_weight": 0.925925925925926,
+      "min_mesh_z": 0.0032219216227531433,
+      "pelvis_z": 0.7870933413505554
+    },
+    {
+      "frame": 12,
+      "blend_weight": 0.9803240740740741,
+      "min_mesh_z": 0.00790198240429163,
+      "pelvis_z": 0.7706387042999268
+    },
+    {
+      "frame": 13,
+      "blend_weight": 1,
+      "min_mesh_z": 0.005999984219670296,
+      "pelvis_z": 0.7572282552719116
+    },
+    {
+      "frame": 14,
+      "blend_weight": 1,
+      "min_mesh_z": 0.0033690498676151037,
+      "pelvis_z": 0.7504565119743347
+    },
+    {
+      "frame": 15,
+      "blend_weight": 1,
+      "min_mesh_z": 0.004418947733938694,
+      "pelvis_z": 0.747920036315918
+    },
+    {
+      "frame": 16,
+      "blend_weight": 1,
+      "min_mesh_z": 0.00600001635029912,
+      "pelvis_z": 0.7471839785575867
+    },
+    {
+      "frame": 17,
+      "blend_weight": 1,
+      "min_mesh_z": 0.006243559531867504,
+      "pelvis_z": 0.7460180521011353
+    },
+    {
+      "frame": 18,
+      "blend_weight": 1,
+      "min_mesh_z": 0.006173537578433752,
+      "pelvis_z": 0.7430105209350586
+    },
+    {
+      "frame": 19,
+      "blend_weight": 1,
+      "min_mesh_z": 0.005999981425702572,
+      "pelvis_z": 0.7369542121887207
+    },
+    {
+      "frame": 20,
+      "blend_weight": 1,
+      "min_mesh_z": 0.005942712537944317,
+      "pelvis_z": 0.7269390225410461
+    },
+    {
+      "frame": 21,
+      "blend_weight": 1,
+      "min_mesh_z": 0.005952110979706049,
+      "pelvis_z": 0.7132423520088196
+    },
+    {
+      "frame": 22,
+      "blend_weight": 1,
+      "min_mesh_z": 0.006000013556331396,
+      "pelvis_z": 0.6964386701583862
+    },
+    {
+      "frame": 23,
+      "blend_weight": 1,
+      "min_mesh_z": 0.005765687674283981,
+      "pelvis_z": 0.6775456666946411
+    },
+    {
+      "frame": 24,
+      "blend_weight": 1,
+      "min_mesh_z": 0.005715719424188137,
+      "pelvis_z": 0.6593546867370605
+    },
+    {
+      "frame": 25,
+      "blend_weight": 1,
+      "min_mesh_z": 0.005999985616654158,
+      "pelvis_z": 0.6451003551483154
+    },
+    {
+      "frame": 26,
+      "blend_weight": 1,
+      "min_mesh_z": 0.00633552810177207,
+      "pelvis_z": 0.6368511915206909
+    },
+    {
+      "frame": 27,
+      "blend_weight": 1,
+      "min_mesh_z": 0.006337672937661409,
+      "pelvis_z": 0.6320115327835083
+    },
+    {
+      "frame": 28,
+      "blend_weight": 1,
+      "min_mesh_z": 0.005999937187880278,
+      "pelvis_z": 0.6268196105957031
+    },
+    {
+      "frame": 29,
+      "blend_weight": 1,
+      "min_mesh_z": 0.0056852977722883224,
+      "pelvis_z": 0.6182479858398438
+    },
+    {
+      "frame": 30,
+      "blend_weight": 1,
+      "min_mesh_z": 0.00568481907248497,
+      "pelvis_z": 0.6062070727348328
+    },
+    {
+      "frame": 31,
+      "blend_weight": 1,
+      "min_mesh_z": 0.005999961402267218,
+      "pelvis_z": 0.591341495513916
+    },
+    {
+      "frame": 32,
+      "blend_weight": 1,
+      "min_mesh_z": 0.005990676116198301,
+      "pelvis_z": 0.574715793132782
+    },
+    {
+      "frame": 33,
+      "blend_weight": 1,
+      "min_mesh_z": 0.005735805258154869,
+      "pelvis_z": 0.5603102445602417
+    },
+    {
+      "frame": 34,
+      "blend_weight": 1,
+      "min_mesh_z": 0.005999942310154438,
+      "pelvis_z": 0.5531432628631592
+    },
+    {
+      "frame": 35,
+      "blend_weight": 1,
+      "min_mesh_z": 0.006457571871578693,
+      "pelvis_z": 0.5518312454223633
+    },
+    {
+      "frame": 36,
+      "blend_weight": 1,
+      "min_mesh_z": 0.006397132761776447,
+      "pelvis_z": 0.5513967871665955
+    },
+    {
+      "frame": 37,
+      "blend_weight": 1,
+      "min_mesh_z": 0.006000031717121601,
+      "pelvis_z": 0.5514677166938782
+    },
+    {
+      "frame": 38,
+      "blend_weight": 1,
+      "min_mesh_z": 0.005760660395026207,
+      "pelvis_z": 0.5528479218482971
+    },
+    {
+      "frame": 39,
+      "blend_weight": 1,
+      "min_mesh_z": 0.005868843290954828,
+      "pelvis_z": 0.5555182695388794
+    },
+    {
+      "frame": 40,
+      "blend_weight": 1,
+      "min_mesh_z": 0.00600000424310565,
+      "pelvis_z": 0.5578718185424805
+    },
+    {
+      "frame": 41,
+      "blend_weight": 1,
+      "min_mesh_z": 0.00587058812379837,
+      "pelvis_z": 0.5588349103927612
+    },
+    {
+      "frame": 42,
+      "blend_weight": 1,
+      "min_mesh_z": 0.005729102063924074,
+      "pelvis_z": 0.5594662427902222
+    },
+    {
+      "frame": 43,
+      "blend_weight": 1,
+      "min_mesh_z": 0.00599996093660593,
+      "pelvis_z": 0.5613575577735901
+    },
+    {
+      "frame": 44,
+      "blend_weight": 1,
+      "min_mesh_z": 0.006361254956573248,
+      "pelvis_z": 0.566102147102356
+    },
+    {
+      "frame": 45,
+      "blend_weight": 1,
+      "min_mesh_z": 0.006280909292399883,
+      "pelvis_z": 0.5739984512329102
+    },
+    {
+      "frame": 46,
+      "blend_weight": 1,
+      "min_mesh_z": 0.006000068504363298,
+      "pelvis_z": 0.58469557762146
+    },
+    {
+      "frame": 47,
+      "blend_weight": 1,
+      "min_mesh_z": 0.005894347559660673,
+      "pelvis_z": 0.5974536538124084
+    },
+    {
+      "frame": 48,
+      "blend_weight": 1,
+      "min_mesh_z": 0.00606985529884696,
+      "pelvis_z": 0.6099768280982971
+    },
+    {
+      "frame": 49,
+      "blend_weight": 1,
+      "min_mesh_z": 0.005999985616654158,
+      "pelvis_z": 0.6195801496505737
+    },
+    {
+      "frame": 50,
+      "blend_weight": 1,
+      "min_mesh_z": 0.0049840109422802925,
+      "pelvis_z": 0.6245944499969482
+    },
+    {
+      "frame": 51,
+      "blend_weight": 1,
+      "min_mesh_z": 0.00426306389272213,
+      "pelvis_z": 0.627412736415863
+    },
+    {
+      "frame": 52,
+      "blend_weight": 1,
+      "min_mesh_z": 0.005999973975121975,
+      "pelvis_z": 0.6314438581466675
+    },
+    {
+      "frame": 53,
+      "blend_weight": 1,
+      "min_mesh_z": 0.008347952738404274,
+      "pelvis_z": 0.6391103267669678
+    },
+    {
+      "frame": 54,
+      "blend_weight": 1,
+      "min_mesh_z": 0.008220179937779903,
+      "pelvis_z": 0.64888995885849
+    },
+    {
+      "frame": 55,
+      "blend_weight": 1,
+      "min_mesh_z": 0.0059999884106218815,
+      "pelvis_z": 0.6582743525505066
+    },
+    {
+      "frame": 56,
+      "blend_weight": 1,
+      "min_mesh_z": 0.0026390382554382086,
+      "pelvis_z": 0.6656185984611511
+    },
+    {
+      "frame": 57,
+      "blend_weight": 1,
+      "min_mesh_z": 0.0016707074828445911,
+      "pelvis_z": 0.6727319955825806
+    },
+    {
+      "frame": 58,
+      "blend_weight": 1,
+      "min_mesh_z": 0.006000035908073187,
+      "pelvis_z": 0.6822872161865234
+    },
+    {
+      "frame": 59,
+      "blend_weight": 1,
+      "min_mesh_z": 0.008602346293628216,
+      "pelvis_z": 0.6934782862663269
+    },
+    {
+      "frame": 60,
+      "blend_weight": 1,
+      "min_mesh_z": 0.006488167680799961,
+      "pelvis_z": 0.7032551169395447
+    },
+    {
+      "frame": 61,
+      "blend_weight": 1,
+      "min_mesh_z": 0.006000020075589418,
+      "pelvis_z": 0.7109246850013733
+    },
+    {
+      "frame": 62,
+      "blend_weight": 1,
+      "min_mesh_z": 0.005924977827817202,
+      "pelvis_z": 0.7162973284721375
+    },
+    {
+      "frame": 63,
+      "blend_weight": 1,
+      "min_mesh_z": 0.0059725577011704445,
+      "pelvis_z": 0.7211977243423462
+    },
+    {
+      "frame": 64,
+      "blend_weight": 1,
+      "min_mesh_z": 0.0060000186786055565,
+      "pelvis_z": 0.727954089641571
+    },
+    {
+      "frame": 65,
+      "blend_weight": 1,
+      "min_mesh_z": 0.006041035987436771,
+      "pelvis_z": 0.7382566332817078
+    },
+    {
+      "frame": 66,
+      "blend_weight": 1,
+      "min_mesh_z": 0.006090869195759296,
+      "pelvis_z": 0.7512442469596863
+    },
+    {
+      "frame": 67,
+      "blend_weight": 1,
+      "min_mesh_z": 0.005999961867928505,
+      "pelvis_z": 0.7654176950454712
+    },
+    {
+      "frame": 68,
+      "blend_weight": 1,
+      "min_mesh_z": 0.005771444644778967,
+      "pelvis_z": 0.7793838381767273
+    },
+    {
+      "frame": 69,
+      "blend_weight": 1,
+      "min_mesh_z": 0.005784978158771992,
+      "pelvis_z": 0.792172908782959
+    },
+    {
+      "frame": 70,
+      "blend_weight": 1,
+      "min_mesh_z": 0.006000032648444176,
+      "pelvis_z": 0.8029210567474365
+    },
+    {
+      "frame": 71,
+      "blend_weight": 1,
+      "min_mesh_z": 0.006127800792455673,
+      "pelvis_z": 0.8109764456748962
+    },
+    {
+      "frame": 72,
+      "blend_weight": 1,
+      "min_mesh_z": 0.00608736090362072,
+      "pelvis_z": 0.8165358304977417
+    },
+    {
+      "frame": 73,
+      "blend_weight": 1,
+      "min_mesh_z": 0.005999966524541378,
+      "pelvis_z": 0.8200077414512634
+    },
+    {
+      "frame": 74,
+      "blend_weight": 0.9803240740740741,
+      "min_mesh_z": 0.00561959994956851,
+      "pelvis_z": 0.8220094442367554
+    },
+    {
+      "frame": 75,
+      "blend_weight": 0.925925925925926,
+      "min_mesh_z": 0.004636320285499096,
+      "pelvis_z": 0.8234599232673645
+    },
+    {
+      "frame": 76,
+      "blend_weight": 0.84375,
+      "min_mesh_z": 0.003318624570965767,
+      "pelvis_z": 0.8251848816871643
+    },
+    {
+      "frame": 77,
+      "blend_weight": 0.7407407407407407,
+      "min_mesh_z": 0.0020820079371333122,
+      "pelvis_z": 0.827519416809082
+    },
+    {
+      "frame": 78,
+      "blend_weight": 0.6238425925925927,
+      "min_mesh_z": 0.0010678705293685198,
+      "pelvis_z": 0.8297784924507141
+    },
+    {
+      "frame": 79,
+      "blend_weight": 0.5,
+      "min_mesh_z": 0.0003151368291582912,
+      "pelvis_z": 0.8312832117080688
+    },
+    {
+      "frame": 80,
+      "blend_weight": 0.37615740740740744,
+      "min_mesh_z": -0.0004089393187314272,
+      "pelvis_z": 0.8317321538925171
+    },
+    {
+      "frame": 81,
+      "blend_weight": 0.25925925925925924,
+      "min_mesh_z": -0.0010682996362447739,
+      "pelvis_z": 0.8312385678291321
+    },
+    {
+      "frame": 82,
+      "blend_weight": 0.15625,
+      "min_mesh_z": -0.0016230837209150195,
+      "pelvis_z": 0.8301069736480713
+    },
+    {
+      "frame": 83,
+      "blend_weight": 0.07407407407407407,
+      "min_mesh_z": -0.0020032445900142193,
+      "pelvis_z": 0.8287469148635864
+    },
+    {
+      "frame": 84,
+      "blend_weight": 0.019675925925925927,
+      "min_mesh_z": -0.0020732153207063675,
+      "pelvis_z": 0.827640950679779
+    },
+    {
+      "frame": 85,
+      "blend_weight": 0,
+      "min_mesh_z": -0.00207320973277092,
+      "pelvis_z": 0.8271676301956177
+    }
+  ],
+  "source_start_end_matrix_max_error": 0.0,
+  "actual_unity_replay": false,
+  "export_mesh_count": 0
+}

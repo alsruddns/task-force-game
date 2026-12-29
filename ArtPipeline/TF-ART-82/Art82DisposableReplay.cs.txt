@@ -1,0 +1,107 @@
+// ART82 disposable replay draft. COPY AS .cs ONLY INSIDE AN ISOLATED TEMPORARY ART PROJECT.
+// Not compiled or run yet. No production asset or scene writes.
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+namespace TaskForce.Art.CompareBodies
+{
+    public static class Art82DisposableReplay
+    {
+        const string Fbx="Assets/TFART82Temp/ART82_Claire_KneelRise_RigOnly.fbx";
+        const string Preview="Assets/TaskForce/Art/TFART32/TFART32_Preview.unity";
+        static void Check(bool ok,string message){if(!ok)throw new InvalidOperationException(message);}
+        static string BonePath(string path){
+            var a=path.Split('/');
+            int i=Array.IndexOf(a,"Root");
+            return i<0?null:string.Join("/",a.Skip(i));
+        }
+        static bool Constant(AnimationCurve c){
+            return c!=null && c.length>0 && c.keys.All(k=>Mathf.Abs(k.value-c.keys[0].value)<.00001f);
+        }
+        static float Lowest(SkinnedMeshRenderer skin, Transform root){
+            var m=new Mesh();
+            try{
+                skin.BakeMesh(m);return m.vertices.Min(v=>root.InverseTransformPoint(skin.transform.TransformPoint(v)).y);
+            }finally{UnityEngine.Object.DestroyImmediate(m);}
+        }
+        public static void Run(){
+            // Candidate FBX must be copied into the isolated project before invoking; only it is reimported.
+            var importer=AssetImporter.GetAtPath(Fbx) as ModelImporter;
+            Check(importer!=null,"Candidate FBX missing");
+            importer.animationType=ModelImporterAnimationType.Generic;
+            importer.importAnimation=true; importer.animationCompression=ModelImporterAnimationCompression.Off;
+            importer.optimizeGameObjects=false; importer.preserveHierarchy=true; importer.importCameras=false; importer.importLights=false;
+            importer.SaveAndReimport();
+            var defs=importer.defaultClipAnimations;
+            Check(defs.Length==1,"Expected exactly one take");
+            defs[0].name="ART82_Claire_KneelRise";defs[0].loopTime=false;defs[0].loopPose=false;
+            importer.clipAnimations=defs;importer.SaveAndReimport();
+            var source=AssetDatabase.LoadAllAssetsAtPath(Fbx).OfType<AnimationClip>().Single(c=>c.name=="ART82_Claire_KneelRise");
+            Check(Mathf.Abs(source.frameRate-30f)<.01f && Mathf.Abs(source.length-2.8f)<.05f,"Unexpected rate/duration");
+            var scene=EditorSceneManager.OpenScene(Preview,OpenSceneMode.Single);
+            var original=scene.GetRootGameObjects().SelectMany(g=>g.GetComponentsInChildren<Transform>(true)).Single(t=>t.name=="Claire26").gameObject;
+            var idle=original.GetComponent<ComparisonGaitPreview>().Idle;
+            Check(idle!=null,"Original Idle missing");
+            var originalAnimator=original.GetComponent<Animator>();var originalController=originalAnimator.runtimeAnimatorController;
+            var review=EditorSceneManager.NewPreviewScene();GameObject actor=null;AnimationClip candidate=null;
+            try{
+                actor=UnityEngine.Object.Instantiate(original);SceneManager.MoveGameObjectToScene(actor,review);
+                foreach(var b in actor.GetComponentsInChildren<Behaviour>(true))b.enabled=false;
+                actor.transform.SetPositionAndRotation(new Vector3(7,0,-3),Quaternion.Euler(0,23,0));
+                var skin=actor.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(p=>p.name=="Base_Combined");
+                var bones=skin.bones;Check(bones.Length==53,"Original rig count differs");
+                var paths=bones.ToDictionary(b=>BonePath(AnimationUtility.CalculateTransformPath(b,actor.transform)),b=>b);
+                Check(paths.Count==53 && paths.ContainsKey("Root"),"Incomplete/ambiguous full bone paths");
+                candidate=new AnimationClip{name="ART82_review_only",frameRate=30,wrapMode=WrapMode.Once};
+                var mapped=new HashSet<string>();int curves=0;
+                foreach(var binding in AnimationUtility.GetCurveBindings(source)){
+                    Check(binding.type==typeof(Transform),"Unexpected non-transform binding");
+                    var c=AnimationUtility.GetEditorCurve(source,binding);var key=BonePath(binding.path);
+                    if(key==null || key=="Root"){
+                        Check(Constant(c),"Actor/Root has unintended animated curve");continue;
+                    }
+                    Check(paths.TryGetValue(key,out var target),"Unmatched parent-relative bone path "+key);
+                    var dest=EditorCurveBinding.FloatCurve(AnimationUtility.CalculateTransformPath(target,actor.transform),typeof(Transform),binding.propertyName);
+                    AnimationUtility.SetEditorCurve(candidate,dest,c);mapped.Add(key);curves++;
+                }
+                Check(mapped.Count==52,"Expected 52 non-root paths; inspect missing before approval");
+                candidate.EnsureQuaternionContinuity();
+                // Compare exact original Idle reference endpoints on the cloned original skinned rig.
+                idle.SampleAnimation(actor,0);
+                var startPos=bones.Select(b=>b.localPosition).ToArray();var startRot=bones.Select(b=>b.localRotation).ToArray();
+                var startScale=bones.Select(b=>b.localScale).ToArray();var rootPos=actor.transform.position;var rootRot=actor.transform.rotation;
+                float idleLow=Lowest(skin,actor.transform),min=idleLow,delta=0,endpointPos=0,endpointRot=0,endpointScale=0;
+                for(int f=0;f<=84;f++){
+                    candidate.SampleAnimation(actor,f/30f);
+                    Check(Vector3.Distance(actor.transform.position,rootPos)<.00001f && Quaternion.Angle(actor.transform.rotation,rootRot)<.001f,"Actor transform changed");
+                    var rb=paths["Root"];int ri=Array.IndexOf(bones,rb);
+                    Check(Vector3.Distance(rb.localPosition,startPos[ri])<.00001f && Quaternion.Angle(rb.localRotation,startRot[ri])<.001f,"Root bone changed");
+                    min=Mathf.Min(min,Lowest(skin,actor.transform));
+                    for(int i=0;i<bones.Length;i++){
+                        delta=Mathf.Max(delta,Vector3.Distance(bones[i].localPosition,startPos[i]),Quaternion.Angle(bones[i].localRotation,startRot[i])*.01f);
+                        if(f==0||f==84){
+                            endpointPos=Mathf.Max(endpointPos,Vector3.Distance(bones[i].localPosition,startPos[i]));
+                            endpointRot=Mathf.Max(endpointRot,Quaternion.Angle(bones[i].localRotation,startRot[i]));
+                            endpointScale=Mathf.Max(endpointScale,Vector3.Distance(bones[i].localScale,startScale[i]));
+                        }
+                    }
+                }
+                Check(delta>.02f,"No measurable pose motion");
+                Check(endpointPos<.003f && endpointRot<.3f && endpointScale<.002f,"Idle endpoints mismatch; candidate not ready");
+                Check(min>=idleLow-.006f,"Candidate floor clearance regressed; inspect pose");
+                Check(original.GetComponent<ComparisonGaitPreview>().Idle==idle && originalAnimator.runtimeAnimatorController==originalController,"Original reference mutated");
+                // Unpersisted .anim only: no controller, prefab, import setting or scene is saved.
+                Debug.Log($"ART82_REPLAY_PASS paths={mapped.Count} curves={curves} originalBoneCount={bones.Length} poseDelta={delta} endpointPosition={endpointPos} endpointRotation={endpointRot} endpointScale={endpointScale} minMeshY={min} idleMinY={idleLow}");
+            }finally{
+                if(candidate!=null)UnityEngine.Object.DestroyImmediate(candidate);
+                if(actor!=null)UnityEngine.Object.DestroyImmediate(actor);
+                EditorSceneManager.ClosePreviewScene(review);
+            }
+        }
+    }
+}
