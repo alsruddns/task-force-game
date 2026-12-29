@@ -43,6 +43,8 @@ namespace TaskForce.Rts
             public long allocatedBytes, managedBytes, gcAllocatedSampledBytes;
             public int gcAllocationSamples, gen0Collections, gen1Collections, gen2Collections;
             public int activeSquad, activeNpc, pooledNpc, wavePlanned, waveCreated, roamingPlanned, roamingCreated;
+            public int livePickups = -1, peakLivePickups = -1, drawnPickupMarkers = -1, pickupMarkerAgeFrames = -1;
+            public long livePickupUnits = -1;
             public int requestedLoad, instantiatedLoad, rendererObjects, agentsOnNavMesh, pathsAccepted;
             public int activeVisualObjects, verifiedRenderedObjects = -1, gpuTimingSamples;
             public PopulationCpuBand[] cpuPopulationBands;
@@ -84,7 +86,7 @@ namespace TaskForce.Rts
             csv = new StreamWriter(new FileStream(Path.Combine(directory, "trace.csv"), FileMode.CreateNew, FileAccess.Write, FileShare.Read));
             try
             {
-                csv.WriteLine("type,real_seconds,game_seconds,detail,observed_frames,cpu_samples,unity_allocated_bytes,managed_bytes,gc_allocated_sampled_bytes,gc_allocation_samples,gc_gen0,gc_gen1,gc_gen2,active_squad,active_npc,pooled_npc,wave_planned,wave_created,roaming_planned,roaming_created");
+                csv.WriteLine("type,real_seconds,game_seconds,detail,observed_frames,cpu_samples,unity_allocated_bytes,managed_bytes,gc_allocated_sampled_bytes,gc_allocation_samples,gc_gen0,gc_gen1,gc_gen2,active_squad,active_npc,pooled_npc,wave_planned,wave_created,roaming_planned,roaming_created,live_pickups,live_pickup_units,drawn_pickup_markers,pickup_marker_age_frames");
                 csv.Flush();
             }
             catch
@@ -176,24 +178,25 @@ namespace TaskForce.Rts
                 $"{kind},{Report.realSeconds:F6},{Report.gameEndSeconds:F6},{CsvField(detail)}{EmptySampleColumns}"));
         }
 
-        private const string EmptySampleColumns = ",,,,,,,,,,,,,,,,";
+        private static readonly string EmptySampleColumns = new(',', 20);
 
         private static string CsvField(string value) => "\"" + (value ?? "").Replace("\"", "\"\"") + "\"";
 
-        internal void Sample()
+        internal void Sample(string kind = "sample", string detail = null)
         {
             using var measurement = CsvMarker.Auto();
             var r = Report;
             r.peakActiveNpc = Math.Max(r.peakActiveNpc, r.activeNpc);
             csv.WriteLine(string.Join(",", new[]
             {
-                "sample", r.realSeconds.ToString("F6", CultureInfo.InvariantCulture),
-                r.gameEndSeconds.ToString("F6", CultureInfo.InvariantCulture), "",
+                kind, r.realSeconds.ToString("F6", CultureInfo.InvariantCulture),
+                r.gameEndSeconds.ToString("F6", CultureInfo.InvariantCulture), detail == null ? "" : CsvField(detail),
                 Number(r.observedFrames), Number(r.cpuSamples), Number(r.allocatedBytes), Number(r.managedBytes),
                 Number(r.gcAllocatedSampledBytes), Number(r.gcAllocationSamples), Number(r.gen0Collections),
                 Number(r.gen1Collections), Number(r.gen2Collections), Number(r.activeSquad),
                 Number(r.activeNpc), Number(r.pooledNpc), Number(r.wavePlanned), Number(r.waveCreated),
-                Number(r.roamingPlanned), Number(r.roamingCreated)
+                Number(r.roamingPlanned), Number(r.roamingCreated), Number(r.livePickups), Number(r.livePickupUnits),
+                Number(r.drawnPickupMarkers), Number(r.pickupMarkerAgeFrames)
             }));
             csv.Flush();
         }

@@ -75,6 +75,30 @@ namespace TaskForce.Rts
         internal int PartsTierThreeReserved { get; private set; }
         internal int PartsReserved => PartsTierOneReserved + PartsTierTwoReserved + PartsTierThreeReserved;
 
+        internal event Action<int, bool> RoundBoundary;
+
+        internal string DiagnosticRoundTag(int seconds)
+        {
+            if (!(approvedBasicSupply && approvedInstallations && approvedOtherEquipment && approvedSpecialSupplies &&
+                approvedEquipment && reserveApprovedParts)) return "legacy_or_partial";
+            if (seconds < ScheduledLootSession.TierThreeAt) return "approved_115";
+            return seconds - policy.intervalSeconds < ScheduledLootSession.TierThreeAt
+                ? "approved_125_first" : "approved_125";
+        }
+
+        internal (long Attempts, long Piles, long Units) ReadScheduledLootTotals()
+        {
+            if (lootLedger == null) return (-1, -1, -1);
+            long attempts = 0, piles = 0, units = 0;
+            foreach (var counts in lootLedger.scheduled)
+            {
+                attempts += counts.Attempts;
+                piles += counts.piles;
+                units += counts.units;
+            }
+            return (attempts, piles, units);
+        }
+
         internal FarmLootLedger LootLedgerSnapshot() => lootLedger?.Snapshot();
         internal int LastLootRoundSeconds => Math.Max(0, next - policy.intervalSeconds);
 
@@ -283,6 +307,7 @@ namespace TaskForce.Rts
             do
             {
                 int seconds = next;
+                RoundBoundary?.Invoke(seconds, false);
                 int guaranteed = approvedBasicSupply ? ScheduledLootSession.SlotCount(LootGroup.Basic, seconds) :
                     Cycles == 0 ? policy.startingRolls : policy.repeatRolls;
                 var supplies = approvedBasicSupply ? FarmPolicy.ApprovedBasicSupplies : policy.consumables;
@@ -313,6 +338,7 @@ namespace TaskForce.Rts
                 if (approvedSpecialSupplies) GenerateSpecialSupplies(seconds, place);
                 if (approvedEquipment) GenerateApprovedArmor(seconds, resolve, place);
                 if (reserveApprovedParts) RecordPartsReservations(seconds);
+                RoundBoundary?.Invoke(seconds, true);
             } while (elapsed >= next);
             return true;
         }

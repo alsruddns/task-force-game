@@ -8,9 +8,10 @@ namespace TaskForce.Rts
 
     internal static class SupplyMarkers
     {
-        internal static void Draw(Camera camera, IReadOnlyList<SupplyCrate> crates,
-            Func<SupplyCrate, SupplyMarkerVisibility> visibility)
+        internal static int Draw(Camera camera, IReadOnlyList<SupplyCrate> crates,
+            Func<SupplyCrate, SupplyMarkerVisibility> visibility, bool countPickups = false)
         {
+            int pickups = 0;
             int screenHeight = Screen.height;
             var projection = new DrawProjection(camera, Screen.width, screenHeight);
             Color previous = GUI.color;
@@ -20,6 +21,7 @@ namespace TaskForce.Rts
                 SupplyMarkerVisibility kind = visibility(crate);
                 if (kind == SupplyMarkerVisibility.Hidden) continue;
 
+                if (countPickups && !crate.IsEmpty) pickups++;
                 bool radarOnly = kind == SupplyMarkerVisibility.Radar;
                 GUI.color = radarOnly ? new Color(.35f, .85f, 1f) :
                     crate.IsEmpty ? Color.gray : new Color(1f, .71f, .26f);
@@ -30,6 +32,7 @@ namespace TaskForce.Rts
                         (crate.ContainsInfectionCure ? "CureCrate" : "SupplyCrate"));
             }
             GUI.color = previous;
+            return pickups;
         }
 
         internal static void DrawIncoming(Camera camera, Vector3 landing, double remaining)

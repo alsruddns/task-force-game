@@ -3,6 +3,25 @@ namespace TaskForce.Rts
     public sealed partial class Encounter
     {
         internal int DiagnosticSeed => matchSeed;
+        internal bool CapturePickupMarkers { get; set; }
+        private int drawnPickupMarkers, pickupMarkerFrame = -1;
+
+        internal void ReadDiagnosticPickups(out int pickups, out long units, out int markers, out int markerAge)
+        {
+            pickups = 0;
+            units = 0;
+            foreach (var crate in supplyCrates)
+            {
+                int count = crate.ItemCount;
+                if (count <= 0) continue;
+                pickups++;
+                units += count;
+            }
+            int age = UnityEngine.Time.frameCount - pickupMarkerFrame;
+            bool hasRecentDraw = pickupMarkerFrame >= 0 && age <= 1;
+            markers = hasRecentDraw ? drawnPickupMarkers : -1;
+            markerAge = hasRecentDraw ? age : -1;
+        }
 
         internal bool StartBoundedDiagnosticRoaming()
         {

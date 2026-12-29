@@ -2195,11 +2195,14 @@ namespace TaskForce.Rts.Tests
             command.UseIsolatedSaves(folder);
             var profile = new TraitProfile();
             Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
-            yield return null;
-            yield return null;
-
             var encounter = command.ActiveEncounter;
             SkipRoamingFixture(encounter);
+            yield return null;
+            string capture = Path.Combine(folder, "trace-initial");
+            string resumedCapture = Path.Combine(folder, "trace-resumed");
+            var monitor = command.gameObject.AddComponent<Map01PerformanceMonitor>();
+            monitor.Configure(command, capture, "CORE40I", smallSmoke: true);
+            yield return null;
             var start = encounter.Farming.LootLedgerSnapshot();
             CheckRound(0, null, start, new[] { 70, 20, 10, 5, 5, 5 });
             Assert.That(start.fixedKnown, Is.True);
@@ -2210,8 +2213,13 @@ namespace TaskForce.Rts.Tests
             CheckRound(210, start, second, new[] { 70, 20, 10, 5, 5, 5 });
             encounter.AdvanceFarm(1680);
             var beforeGate = encounter.Farming.LootLedgerSnapshot();
+            var groundBefore = CountGround();
+            encounter.ReadDiagnosticPopulation(out _, out int npcBefore, out _);
             encounter.AdvanceFarm(1890);
             var late = encounter.Farming.LootLedgerSnapshot();
+            var groundAfter = CountGround();
+            encounter.ReadDiagnosticPopulation(out _, out int npcAfter, out _);
+            Assert.That(npcAfter, Is.EqualTo(npcBefore));
             CheckRound(1890, beforeGate, late, new[] { 70, 20, 15, 10, 5, 5 });
 
             var farmCrates = Ground(SupplySource.Farm);
@@ -2232,6 +2240,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(light.IsEmpty, Is.True);
             Assert.That(encounter.Farming.LootLedgerSnapshot().scheduled.Sum(row => row.piles), Is.EqualTo(scheduledPiles));
             var expected = Ground(SupplySource.Farm).Select(crate => crate.EntityId).ToArray();
+            var groundAfterPickup = CountGround();
+            Assert.That(groundAfterPickup, Is.EqualTo((groundAfter.Pickups - 1, groundAfter.Units - 1)));
 
             Click("Pause Match");
             Assert.That(GameObject.Find("Loot LootTotal LootPiles"), Is.Null);
@@ -2243,16 +2253,58 @@ namespace TaskForce.Rts.Tests
             yield return null;
 
             yield return SaveGeneratorAndReturn(profile, "Production loot ledger");
+            var beforeContinue = ReadReport(capture);
+            Assert.That(beforeContinue.livePickups, Is.EqualTo(groundAfterPickup.Pickups));
+            Assert.That(beforeContinue.livePickupUnits, Is.EqualTo(groundAfterPickup.Units));
+            Assert.That(beforeContinue.peakLivePickups, Is.EqualTo(groundAfter.Pickups));
+            Assert.That(beforeContinue.drawnPickupMarkers, Is.EqualTo(-1));
+            CheckBoundary(capture, "farm_round_before", groundBefore, beforeGate, npcBefore);
+            CheckBoundary(capture, "farm_round_after", groundAfter, late, npcAfter);
             (command, _) = ContinueGeneratorSave(profile, "Production loot ledger");
             yield return null;
             encounter = command.ActiveEncounter;
             Assert.That(encounter, Is.Not.Null);
+            monitor = command.gameObject.AddComponent<Map01PerformanceMonitor>();
+            monitor.Configure(command, resumedCapture, "CORE40I", smallSmoke: true);
+            yield return null;
             encounter.AdvanceFarm(1890);
+            monitor.Stop("match_left");
+            var afterContinue = ReadReport(resumedCapture);
+            Assert.That(afterContinue.livePickups, Is.EqualTo(groundAfterPickup.Pickups));
+            Assert.That(afterContinue.livePickupUnits, Is.EqualTo(groundAfterPickup.Units));
+            Assert.That(File.ReadLines(Path.Combine(resumedCapture, "trace.csv")).Any(line => line.StartsWith("farm_round_")), Is.False);
+            Debug.Log($"TFCORE40I: live pickups/units before={groundBefore}; after={groundAfter}; pickup={groundAfterPickup}; " +
+                $"continue={afterContinue.livePickups}/{afterContinue.livePickupUnits}; NPC={afterContinue.activeNpc}; markers={afterContinue.drawnPickupMarkers}.");
             Assert.That(Ground(SupplySource.Farm).Select(crate => crate.EntityId), Is.EquivalentTo(expected));
             Assert.That(JsonUtility.ToJson(encounter.Farming.LootLedgerSnapshot()), Is.EqualTo(JsonUtility.ToJson(late)));
 
             SupplyCrate[] Ground(SupplySource source) =>
                 encounter.SupplyCrates.Where(crate => crate.Source == source && !crate.IsEmpty).ToArray();
+
+            (int Pickups, long Units) CountGround()
+            {
+                var crates = encounter.SupplyCrates.Where(crate => crate.ItemCount > 0).ToArray();
+                return (crates.Length, crates.Sum(crate => (long)crate.ItemCount));
+            }
+
+            static PerformanceTrace.Summary ReadReport(string capture) => JsonUtility.FromJson<PerformanceTrace.Summary>(
+                File.ReadAllText(Path.Combine(capture, "summary.json")));
+
+            static void CheckBoundary(string capture, string type, (int Pickups, long Units) ground, FarmLootLedger ledger, int activeNpc)
+            {
+                var lines = File.ReadAllLines(Path.Combine(capture, "trace.csv"));
+                var header = lines[0].Split(',');
+                var row = lines.Single(line => line.StartsWith(type + ",", StringComparison.Ordinal) &&
+                    line.Contains("scheduled_seconds=1890; round=approved_125_first")).Split(',');
+                Assert.That(row.Length, Is.EqualTo(header.Length));
+                Assert.That(row[Array.IndexOf(header, "live_pickups")], Is.EqualTo(ground.Pickups.ToString()));
+                Assert.That(row[Array.IndexOf(header, "live_pickup_units")], Is.EqualTo(ground.Units.ToString()));
+                Assert.That(row[Array.IndexOf(header, "active_npc")], Is.EqualTo(activeNpc.ToString()));
+                Assert.That(row[Array.IndexOf(header, "detail")], Does.Contain($"scheduled_attempts={ledger.scheduled.Sum(value => value.Attempts)}")
+                    .And.Contain($"scheduled_piles={ledger.scheduled.Sum(value => value.piles)}")
+                    .And.Contain($"scheduled_units={ledger.scheduled.Sum(value => value.units)}"));
+                Debug.Log($"TFCORE40I {type}: " + string.Join(",", row));
+            }
 
             static void CheckRound(int seconds, FarmLootLedger previous, FarmLootLedger current, int[] expectedAttempts)
             {

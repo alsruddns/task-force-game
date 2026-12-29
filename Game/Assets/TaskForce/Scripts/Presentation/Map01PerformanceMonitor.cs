@@ -13,6 +13,7 @@ namespace TaskForce.Rts
         internal static bool ProfilingCaptureActive => activeCaptures > 0;
         private UnitCommand command;
         private Encounter encounter;
+        private FarmSession farm;
         private PlayerMatchSaves saves;
         private string directory, build;
         private bool smoke, live, interactivePlayer, applicationPaused;
@@ -104,6 +105,9 @@ namespace TaskForce.Rts
                 sunIntensityAtStart = command.DiagnosticSunIntensity
             });
             activeCaptures++;
+            encounter.CapturePickupMarkers = graphics && !Application.isBatchMode;
+            farm = encounter.Farming;
+            if (farm != null) farm.RoundBoundary += OnFarmRoundBoundary;
             cpu = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "Main Thread");
             gc = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame");
             SetClocks();
@@ -174,6 +178,9 @@ namespace TaskForce.Rts
             report.gen1Collections = GC.CollectionCount(1) - gc1;
             report.gen2Collections = GC.CollectionCount(2) - gc2;
             encounter.ReadDiagnosticPopulation(out report.activeSquad, out report.activeNpc, out report.pooledNpc);
+            encounter.ReadDiagnosticPickups(out report.livePickups, out report.livePickupUnits,
+                out report.drawnPickupMarkers, out report.pickupMarkerAgeFrames);
+            report.peakLivePickups = Math.Max(report.peakLivePickups, report.livePickups);
             if (write) trace.ObservePopulationSnapshot(report.activeNpc);
             report.wavePlanned = encounter.SurvivalWaves?.Planned.Total ?? 0;
             report.waveCreated = encounter.SurvivalWaves?.Generated.Total ?? 0;
@@ -238,6 +245,21 @@ namespace TaskForce.Rts
             catch (UnauthorizedAccessException error) { Fail(error); }
         }
 
+        private void OnFarmRoundBoundary(int seconds, bool after)
+        {
+            if (trace == null) return;
+            try
+            {
+                SetClocks();
+                Sample(write: false);
+                var (attempts, piles, units) = farm.ReadScheduledLootTotals();
+                trace.Sample(after ? "farm_round_after" : "farm_round_before", FormattableString.Invariant(
+                    $"scheduled_seconds={seconds}; round={farm.DiagnosticRoundTag(seconds)}; cycle={farm.Cycles + (after ? 0 : 1)}; scheduled_attempts={attempts}; scheduled_piles={piles}; scheduled_units={units}"));
+            }
+            catch (IOException error) { Fail(error); }
+            catch (UnauthorizedAccessException error) { Fail(error); }
+        }
+
         private void OnSaved(Encounter savedMatch, MatchSaveType type)
         {
             if (trace == null || savedMatch != encounter) return;
@@ -276,6 +298,8 @@ namespace TaskForce.Rts
             if (Ended) return;
             Ended = true;
             if (saves != null) saves.Saved -= OnSaved;
+            if (farm != null) farm.RoundBoundary -= OnFarmRoundBoundary;
+            if (encounter != null) encounter.CapturePickupMarkers = false;
             cpu.Dispose();
             gc.Dispose();
             if (trace != null) activeCaptures--;

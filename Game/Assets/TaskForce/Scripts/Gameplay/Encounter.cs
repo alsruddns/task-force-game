@@ -292,7 +292,12 @@ namespace TaskForce.Rts
             GUI.color = previous;
             if (squadVision != null) FlareMarkers.Draw(view, FlareVision, Time.timeAsDouble);
             if (reconRadar.Areas.Count > 0) FlareMarkers.Draw(view, reconRadar, Time.timeAsDouble, radar: true);
-            SupplyMarkers.Draw(view, supplyCrates, SupplyVisibility);
+            int markers = SupplyMarkers.Draw(view, supplyCrates, SupplyVisibility, CapturePickupMarkers);
+            if (CapturePickupMarkers)
+            {
+                drawnPickupMarkers = markers;
+                pickupMarkerFrame = Time.frameCount;
+            }
             if (CoreMatch) DrawCorpses(view);
             DrawSideObjectives(view);
             if (RegionalWeatherVisible && RegionalWeather != null)
