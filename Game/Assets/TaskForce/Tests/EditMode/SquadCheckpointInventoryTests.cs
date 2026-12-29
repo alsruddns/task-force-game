@@ -9,6 +9,52 @@ namespace TaskForce.Rts.Tests
     public sealed class SquadCheckpointInventoryTests
     {
         [Test]
+        public void SupplyStorageUsesEightSlotsAndDefinitionStackLimits()
+        {
+            var source = new UnitInventory("rifleman", new CombatArmor());
+            var storage = UnitInventory.CreateStorage();
+            Assert.That(storage.Capacity, Is.EqualTo(8));
+            var energy = EquipmentContent.Find("energy");
+            for (int available = 0; available < storage.Capacity; available++)
+            {
+                for (int item = 0; item < energy.StackLimit; item++)
+                {
+                    Assert.That(source.TryStore(new ItemInstance(energy)), Is.True);
+                    Assert.That(source.TransferStorageItem(storage, 0), Is.True);
+                }
+                Assert.That(storage.Quantity(available), Is.EqualTo(energy.StackLimit));
+            }
+            var extra = new ItemInstance(energy);
+            Assert.That(source.TryStore(extra), Is.True);
+            Assert.That(source.TransferStorageItem(storage, 0), Is.False);
+            Assert.That(source.At(0), Is.SameAs(extra));
+            var original = storage.At(0);
+            var rows = storage.CaptureInventory(0).slots;
+            var restored = UnitInventory.RestoreStorage(rows, Find, new HashSet<Guid>(), 100);
+            Assert.That(restored.At(0).InstanceId, Is.EqualTo(original.InstanceId));
+            Assert.That(restored.TransferStorageItem(source, 0), Is.True);
+            Assert.That(source.ItemsAt(0).Select(item => item.InstanceId), Does.Contain(original.InstanceId));
+            rows[1].items[0].id = rows[0].items[0].id;
+            Assert.That(UnitInventory.RestoreStorage(rows, Find, new HashSet<Guid>(), 100), Is.Null);
+        }
+
+        [Test]
+        public void SupplyStorageRoundTripsOptionalCooldownWithSyntheticConsumable()
+        {
+            var definition = ItemDefinition.Active("fixture-energy", "ItemEnergy", ItemEffect.Energy, 5, stack: 2, cooldown: 60);
+            var item = new ItemInstance(definition) { ReuseReadyAt = 60 };
+            var source = new UnitInventory("rifleman", new CombatArmor());
+            var storage = UnitInventory.CreateStorage();
+            Assert.That(source.TryStore(item), Is.True);
+            Assert.That(source.TransferStorageItem(storage, 0), Is.True);
+            var saved = storage.CaptureInventory(20).slots;
+            var restored = UnitInventory.RestoreStorage(saved, _ => definition, new HashSet<Guid>(), 100);
+            Assert.That(restored.TransferStorageItem(source, 0), Is.True);
+            Assert.That(source.At(0).InstanceId, Is.EqualTo(item.InstanceId));
+            Assert.That(source.At(0).ReuseReadyAt, Is.EqualTo(140));
+        }
+
+        [Test]
         public void SupportGearKeepsDistinctItemsAndRejectsInvalidReuseTimers()
         {
             var gear = EquipmentContent.Find("gear.medical");

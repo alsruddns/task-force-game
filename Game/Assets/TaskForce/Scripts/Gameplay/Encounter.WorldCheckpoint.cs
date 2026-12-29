@@ -89,7 +89,10 @@ namespace TaskForce.Rts
                 var owner = owners[placed.owner];
                 var item = placed.usesItem ? ItemInstance.FromCheckpoint(placed.item, resolve, itemIds, now, 0) : null;
                 if (placed.usesItem && item?.Definition.Installation != placed.kind) return false;
-                result.Installations.Add(placed.id, new RestoredInstallation(placed, owner, item, occupied[^1].Footprint));
+                var storage = placed.kind == InstallationKind.SupplyStorage
+                    ? UnitInventory.RestoreStorage(placed.storage, resolve, itemIds, now) : null;
+                if (placed.kind == InstallationKind.SupplyStorage && storage == null) return false;
+                result.Installations.Add(placed.id, new RestoredInstallation(placed, owner, item, occupied[^1].Footprint, storage));
             }
             foreach (var area in saved.radar)
                 if (!area.planar || !ReservePreview(area.point, CheckpointFloor(area.point), occupied)) return false;

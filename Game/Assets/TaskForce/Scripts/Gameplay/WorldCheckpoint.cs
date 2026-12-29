@@ -65,8 +65,14 @@ namespace TaskForce.Rts
                     if (!ItemCheckpoint.RegisterIds(item, ids)) return false;
             }
             foreach (var row in installations)
+            {
                 if (row?.Valid != true || !WorldIdentity.Add(row.id, ids) || !units.Contains(row.owner) ||
                     (row.usesItem && !ItemCheckpoint.RegisterIds(row.item, ids))) return false;
+                if (row.storage != null)
+                    foreach (var slot in row.storage)
+                        foreach (var item in slot.items)
+                            if (!ItemCheckpoint.RegisterIds(item, ids)) return false;
+            }
             if (installations.Where(row => row.kind == InstallationKind.ReconRadar)
                 .GroupBy(row => row.owner).Any(group => group.Count() > Encounter.ReconRadarLimit)) return false;
             foreach (var area in flares.Concat(radar))
@@ -143,14 +149,19 @@ namespace TaskForce.Rts
         public bool lightOn, usesItem;
         public ItemCheckpoint item;
         public string[] charging;
+        public InventorySlotCheckpoint[] storage;
         internal bool Valid => floor > 0 && CheckpointNumber.Vector(position) && float.IsFinite(yaw) &&
             !string.IsNullOrEmpty(owner) && Enum.IsDefined(typeof(InstallationKind), kind) &&
             HealthStateValid &&
             CheckpointNumber.Time(energy) && energy <= InstalledStructure.EnergyCapacity(kind) &&
             (!lightOn || (kind == InstallationKind.Light && energy > 0)) &&
             (usesItem || kind is InstallationKind.Barricade or InstallationKind.ReconRadar) && charging != null &&
-            TimerStateValid &&
+            TimerStateValid && StorageStateValid &&
             (charging.Length == 0 || kind == InstallationKind.Generator) && charging.Distinct(StringComparer.Ordinal).Count() == charging.Length;
+
+        private bool StorageStateValid => kind == InstallationKind.SupplyStorage
+            ? usesItem && storage?.Length == UnitInventory.StorageSlots && storage.All(slot => slot?.items != null)
+            : storage == null || storage.Length == 0;
 
         private bool HealthStateValid => kind == InstallationKind.Campfire
             ? usesItem && health == 0 && maximum == 0 && baseMaximum == 0
@@ -219,12 +230,15 @@ namespace TaskForce.Rts
         internal readonly RestoredSquadMember Owner;
         internal readonly ItemInstance Item;
         internal readonly Rect Footprint;
-        internal RestoredInstallation(InstallationCheckpoint state, RestoredSquadMember owner, ItemInstance item, Rect footprint)
+        internal readonly UnitInventory Storage;
+        internal RestoredInstallation(InstallationCheckpoint state, RestoredSquadMember owner, ItemInstance item, Rect footprint,
+            UnitInventory storage)
         {
             State = state;
             Owner = owner;
             Item = item;
             Footprint = footprint;
+            Storage = storage;
         }
 
         internal bool Illuminates(Vector3 point) =>

@@ -115,6 +115,7 @@ namespace TaskForce.Rts
             id = EntityId.ToString("N"), kind = Kind, owner = Owner?.UnitId, floor = floor, position = transform.position,
             yaw = transform.eulerAngles.y, health = Health, maximum = MaximumHealth, baseMaximum = BaseMaximumHealth,
             energy = Energy, lightOn = LightOn, usesItem = Item != null, item = Item?.CaptureItem(now),
+            storage = Storage?.CaptureInventory(now).slots,
             revealRadius = RevealRadius, remaining = Timed ?
                 CheckpointNumber.Remaining(ExpiresAt, now) : 0,
             charging = Charging.Where(actor => actor != null).Select(actor => actor.InstallationOwner.UnitId).ToArray()

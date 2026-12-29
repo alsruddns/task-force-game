@@ -8,6 +8,15 @@ namespace TaskForce.Rts
         private RectTransform installationPanel;
         private Text installationStatus, installationToggleLabel, installationRecoverLabel, installationCancelLabel;
         private Button installationToggle, installationRecover, installationCancel;
+        private RectTransform storagePanel;
+        private Text storageTitle, storageFeedback, storageCloseLabel;
+        private InstalledStructure openStorage;
+        private SquadUnit storageMember;
+        private bool storageTransferFailed;
+        private readonly Button[] storageButtons = new Button[UnitInventory.StorageSlots + UnitInventory.GeneralSlots];
+        private readonly Text[] storageLabels = new Text[UnitInventory.StorageSlots + UnitInventory.GeneralSlots];
+        private readonly (ItemDefinition Definition, int Count, bool Korean)[] storageRows =
+            new (ItemDefinition, int, bool)[UnitInventory.StorageSlots + UnitInventory.GeneralSlots];
 
         private void CreateInstallationPanel(Transform canvas)
         {
@@ -28,6 +37,14 @@ namespace TaskForce.Rts
                 var actor = unit.GetComponent<Combatant>();
                 if (value.Kind == InstallationKind.Light) value.ToggleLight();
                 else if (value.Kind == InstallationKind.Generator) encounter.BeginCharging(actor, value);
+                else if (value.Storage != null && encounter.CanUseInstallation(actor, value))
+                {
+                    openStorage = value;
+                    storageMember = unit;
+                    storageTransferFailed = false;
+                    System.Array.Clear(storageRows, 0, storageRows.Length);
+                    RefreshStoragePanel();
+                }
             });
             installationRecover.onClick.AddListener(() =>
             {
@@ -41,6 +58,7 @@ namespace TaskForce.Rts
                 command.CancelSelectedTreatment();
             });
             installationPanel.gameObject.SetActive(false);
+            CreateStoragePanel(canvas);
         }
 
         private void RefreshInstallationPanel()
@@ -53,10 +71,11 @@ namespace TaskForce.Rts
             var encounter = command.ActiveEncounter;
             string action = encounter?.InstallationActionLabel(actor);
             installationPanel.gameObject.SetActive(command.AcceptsWorldInput && (selected || action != null));
-            if (!installationPanel.gameObject.activeSelf) return;
+            if (!installationPanel.gameObject.activeSelf) { RefreshStoragePanel(); return; }
             installationCancelLabel.text = UiText.Get("InstallationCancel");
+            RefreshStoragePanel();
             installationRecover.gameObject.SetActive(selected && value.Kind != InstallationKind.Campfire);
-            installationToggle.gameObject.SetActive(selected && value.Kind is InstallationKind.Light or InstallationKind.Generator);
+            installationToggle.gameObject.SetActive(selected && value.Kind is InstallationKind.Light or InstallationKind.Generator or InstallationKind.SupplyStorage);
             if (!selected)
             {
                 installationStatus.text = UiText.Get(action);
@@ -84,10 +103,80 @@ namespace TaskForce.Rts
                 installationStatus.text += "\n" + UiText.Get("LeaderAuraStatus", UiText.Get("Engineer"));
             bool available = encounter.CanUseInstallation(actor, value);
             installationToggle.interactable = actor != null && (value.Kind == InstallationKind.Light || available);
-            installationToggleLabel.text = UiText.Get(value.Kind == InstallationKind.Generator
-                ? "InstallationCharge" : value.LightOn ? "InstallationLightOff" : "InstallationLightOn");
+            installationToggleLabel.text = UiText.Get(value.Kind switch
+            {
+                InstallationKind.Generator => "InstallationCharge",
+                InstallationKind.SupplyStorage => "StorageOpen",
+                _ => value.LightOn ? "InstallationLightOff" : "InstallationLightOn"
+            });
             installationRecover.interactable = available && value.Recoverable;
             installationRecoverLabel.text = UiText.Get("InstallationRecover");
+            if (value.Storage != null && !value.Storage.StorageEmpty)
+                installationStatus.text += "\n" + UiText.Get("StorageMustBeEmpty");
+            else if (value.Item != null && !value.Timed && !value.Recoverable)
+                installationStatus.text += "\n" + UiText.Get("InstallationMinimumRecovery",
+                    InstalledStructure.RecoveryHealthFraction * 100);
+        }
+
+        private void CreateStoragePanel(Transform canvas)
+        {
+            storagePanel = CreatePanel("Supply storage panel", canvas, new Vector2(.5f, .5f),
+                Vector2.zero, new Vector2(416, 350));
+            storageTitle = CreateLabel("Supply storage title", storagePanel, 10, 7, 277);
+            var close = CreateHudButton(storagePanel, "Close supply storage", 5, out storageCloseLabel, 302, 104);
+            close.onClick.AddListener(() => { openStorage = null; RefreshStoragePanel(); });
+            storageFeedback = CreateLabel("Supply storage feedback", storagePanel, 10, 316, 396);
+            for (int index = 0; index < storageButtons.Length; index++)
+            {
+                bool deposit = index >= UnitInventory.StorageSlots;
+                int slot = deposit ? index - UnitInventory.StorageSlots : index;
+                var name = deposit ? "Supply storage deposit " : "Supply storage withdraw ";
+                var button = storageButtons[index] = CreateHudButton(storagePanel, name + slot, 40 + slot * 33,
+                    out storageLabels[index], deposit ? 10 : 211, 195);
+                storageLabels[index].resizeTextForBestFit = true;
+                storageLabels[index].resizeTextMinSize = 11;
+                button.onClick.AddListener(() =>
+                {
+                    var member = command.ActiveSkillUnit;
+                    if (openStorage == null || member != storageMember || !command.AcceptsWorldInput || Time.timeScale <= 0)
+                        return;
+                    storageTransferFailed = !command.ActiveEncounter.TransferInstallationStorage(
+                        member.GetComponent<Combatant>(), openStorage, deposit, slot);
+                    RefreshStoragePanel();
+                });
+            }
+            storagePanel.gameObject.SetActive(false);
+        }
+
+        private void RefreshStoragePanel()
+        {
+            bool available = openStorage != null && input.SelectedInstallation == openStorage && storageMember != null &&
+                storageMember == command.ActiveSkillUnit && command.AcceptsWorldInput && Time.timeScale > 0 &&
+                command.ActiveEncounter.CanUseInstallation(storageMember.GetComponent<Combatant>(), openStorage);
+            storagePanel.gameObject.SetActive(available);
+            if (!available)
+            {
+                openStorage = null;
+                return;
+            }
+
+            storageTitle.text = UiText.Get("StoragePanelTitle");
+            storageCloseLabel.text = UiText.Get("SaveBack");
+            storageFeedback.text = UiText.Get(storageTransferFailed ? "StorageTransferUnavailable" : "StorageTransferHelp");
+            for (int index = 0; index < storageButtons.Length; index++)
+            {
+                bool deposit = index >= UnitInventory.StorageSlots;
+                int slot = deposit ? index - UnitInventory.StorageSlots : index;
+                var inventory = deposit ? storageMember.Inventory : openStorage.Storage;
+                var definition = inventory.At(slot)?.Definition;
+                var row = (definition, inventory.Quantity(slot), UiText.IsKorean);
+                storageButtons[index].interactable = definition != null && !storageMember.Inventory.IsUsing;
+                if (storageRows[index] == row && storageLabels[index].text.Length > 0) continue;
+                storageRows[index] = row;
+                string text = definition == null ? UiText.Get("InventoryEmpty") : UiText.Get(definition.LabelKey);
+                storageLabels[index].text = UiText.Get(deposit ? "StorageDepositSlot" : "StorageWithdrawSlot",
+                    slot + 1, text, row.Item2);
+            }
         }
     }
 }

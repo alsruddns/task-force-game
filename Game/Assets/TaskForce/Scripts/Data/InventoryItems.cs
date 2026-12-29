@@ -34,6 +34,7 @@ namespace TaskForce.Rts
             ItemEffect.PlacedLight => InstallationKind.Light,
             ItemEffect.Generator => InstallationKind.Generator,
             ItemEffect.Campfire => InstallationKind.Campfire,
+            ItemEffect.SupplyStorage => InstallationKind.SupplyStorage,
             _ => null
         };
         private readonly string[] roles;

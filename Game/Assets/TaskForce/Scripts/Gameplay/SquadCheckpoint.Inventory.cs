@@ -119,6 +119,27 @@ namespace TaskForce.Rts
             detachingPart = detaching.HasValue ? (int)detaching.Value : -1
         };
 
+        internal static UnitInventory RestoreStorage(InventorySlotCheckpoint[] rows,
+            Func<string, ItemDefinition> resolve, HashSet<Guid> ids, double now)
+        {
+            if (rows?.Length != StorageSlots) return null;
+            var storage = CreateStorage();
+            for (int slot = 0; slot < rows.Length; slot++)
+            {
+                var saved = rows[slot]?.items;
+                if (saved == null) return null;
+                foreach (var row in saved)
+                {
+                    var item = ItemInstance.FromCheckpoint(row, resolve, ids, now, 0);
+                    if (item == null || !CanStoreInContainer(item.Definition) ||
+                        saved.Length > item.Definition.StackLimit ||
+                        (storage.At(slot) is ItemInstance first && !first.Definition.SameDefinition(item.Definition))) return null;
+                    storage.StoreAt(slot, item);
+                }
+            }
+            return storage;
+        }
+
         internal static UnitInventory FromCheckpoint(InventoryCheckpoint data, string role, bool recover, bool bandolier,
             Func<string, ItemDefinition> resolve, HashSet<Guid> ids, double now)
         {

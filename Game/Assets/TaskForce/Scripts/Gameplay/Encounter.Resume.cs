@@ -78,7 +78,7 @@ namespace TaskForce.Rts
             {
                 var row = entry.State;
                 if (supportFloors == null || !CreateInstallation(allies[row.owner], row.kind, row.position, row.yaw,
-                    row.baseMaximum, entry.Item, row)) return ResumeGeometryError("installation", row.id, row.position);
+                    row.baseMaximum, entry.Item, row, storage: entry.Storage)) return ResumeGeometryError("installation", row.id, row.position);
                 var structure = installations[^1];
                 structures.Add(row.id, structure);
                 foreach (var charger in row.charging)

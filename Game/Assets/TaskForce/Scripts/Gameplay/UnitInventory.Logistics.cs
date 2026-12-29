@@ -66,6 +66,29 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal bool TransferStorageItem(UnitInventory target, int slot)
+        {
+            if (target == null || isStorage == target.isStorage || IsUsing ||
+                (uint)slot >= generalCount || At(slot) is not ItemInstance item ||
+                !CanStoreInContainer(item.Definition) || !target.CanReceive(item.Definition, 1)) return false;
+            target.Receive(RemoveBatch(slot, 1));
+            Changed?.Invoke();
+            return true;
+        }
+
+        private static bool CanStoreInContainer(ItemDefinition definition) =>
+            definition.Kind is not (ItemKind.Primary or ItemKind.Armor or ItemKind.Magazine);
+
+        internal IEnumerable<ItemInstance[]> DrainStorage()
+        {
+            if (!isStorage) yield break;
+            for (int slot = 0; slot < generalCount; slot++)
+            {
+                int count = Quantity(slot);
+                if (count > 0) yield return RemoveBatch(slot, count);
+            }
+        }
+
         internal bool MoveGeneral(int source, int target, int quantity)
         {
             if ((uint)source >= generalCount || (uint)target >= generalCount || source == target ||
@@ -128,7 +151,7 @@ namespace TaskForce.Rts
                 case ItemKind.Primary: return allowEquipment && HasEquipmentSlots && At(PrimarySlot) == null;
                 case ItemKind.Armor: return allowEquipment && HasEquipmentSlots && At(ArmorSlot) == null;
                 case ItemKind.MagazineBox:
-                    if (!HasEquipmentSlots) return false;
+                    if (!HasEquipmentSlots && !isStorage) return false;
                     break;
             }
             long space = 0;
@@ -155,7 +178,7 @@ namespace TaskForce.Rts
                 {
                     case ItemKind.Magazine: StoreMagazine(item); break;
                     case ItemKind.MagazineBox:
-                        item.RecordFirstBoxAcquisition(recoverNewBoxes);
+                        if (!isStorage) item.RecordFirstBoxAcquisition(recoverNewBoxes);
                         StoreAt(FindSupplySpace(item.Definition), item);
                         break;
                     case ItemKind.Primary: StoreAt(PrimarySlot, item); break;
@@ -167,7 +190,7 @@ namespace TaskForce.Rts
             Changed?.Invoke();
         }
 
-        private int StackLimit(ItemDefinition definition) => HasEquipmentSlots ? definition.StackLimit : 1;
+        private int StackLimit(ItemDefinition definition) => HasEquipmentSlots || isStorage ? definition.StackLimit : 1;
 
         private void StoreMagazine(ItemInstance item)
         {

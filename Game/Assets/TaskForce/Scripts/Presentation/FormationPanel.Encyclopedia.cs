@@ -218,7 +218,12 @@ namespace TaskForce.Rts
                 else if (item.Effect == ItemEffect.NightVision)
                     detail += "\n\n" + UiText.Get("NightVisionGuide", item.Magnitude, EquipmentContent.NightVisionCritical * 100);
                 else if (item.Installation.HasValue)
+                {
                     detail += "\n\n" + UiText.Get("EncyclopediaInstallation", item.Magnitude, item.Duration);
+                    if (item.Installation == InstallationKind.SupplyStorage)
+                        detail += "\n" + UiText.Get("StorageGuide", UnitInventory.StorageSlots, UnitInventory.TransferDistance,
+                            InstalledStructure.RecoveryHealthFraction * 100);
+                }
                 else if (item.Kind == ItemKind.Primary)
                     detail += "\n\n" + UiText.Get("EncyclopediaCompatible", string.Join(", ", settings.roles
                         .Where(role => item.Compatible(role.id)).Select(role => UiText.Role(role.id, role.label))));

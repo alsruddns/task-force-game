@@ -1464,6 +1464,125 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SupplyStorageUsesMapHudAndPersistsTransfersAndRecovery()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            yield return null;
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            var roaming = encounter.Roaming;
+            for (int batch = 0; batch < 300 && roaming.Created + roaming.Skipped < roaming.Planned; batch++)
+                roaming.Advance(.00001, _ => RoamingBlock.Terrain);
+            var owner = command.SquadMembers[0];
+            var ally = command.SquadMembers[1];
+            string allyId = ally.UnitId;
+            var pad = Map01Probe.CampfirePad;
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(owner, pad, Vector3.back), Is.True);
+            var actor = owner.GetComponent<Combatant>();
+            var lockerItem = new ItemInstance(InventoryCatalog.FindPickup("supply-storage"));
+            var energy = new ItemInstance(EquipmentContent.Find("energy"));
+            var stamina = new ItemInstance(EquipmentContent.Find("stamina"));
+            Assert.That(owner.Inventory.TryStore(lockerItem), Is.True);
+            Assert.That(owner.Inventory.TryStore(energy), Is.True);
+            Assert.That(owner.Inventory.TryStore(stamina), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(owner, false);
+            Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.AimItem));
+            Assert.That(command.PlaceInventoryFlare(owner, 0, lockerItem, pad + Vector3.forward * 3),
+                Is.Not.EqualTo(SupplyActionResult.Installing));
+            Assert.That(command.PlaceInventoryFlare(owner, 0, lockerItem, pad), Is.EqualTo(SupplyActionResult.Installing));
+            double started = Time.timeAsDouble;
+            encounter.AdvanceInstallations(started + 2.9, .01f);
+            Assert.That(encounter.Installations, Is.Empty);
+            Assert.That(command.CancelSelectedTreatment(), Is.True);
+            Assert.That(owner.Inventory.At(0), Is.SameAs(lockerItem));
+            Assert.That(command.PlaceInventoryFlare(owner, 0, lockerItem, pad), Is.EqualTo(SupplyActionResult.Installing));
+            encounter.AdvanceInstallations(started + 3.1, .01f);
+            var locker = encounter.Installations.Single();
+            var lockerId = locker.EntityId;
+            Assert.That(locker.MaximumHealth, Is.EqualTo(400));
+            Assert.That(owner.Inventory.At(0), Is.Null);
+            command.GetComponent<RtsInputController>().SelectInstallation(locker);
+            yield return null;
+            Click("Operate installation");
+            Click("Supply storage deposit 1");
+            Click("Supply storage deposit 2");
+            Assert.That(locker.Storage.At(0), Is.SameAs(energy));
+            Assert.That(locker.Storage.At(1), Is.SameAs(stamina));
+            Assert.That(locker.Recoverable, Is.False);
+            yield return null;
+            Assert.That(GameObject.Find("Recover installation").GetComponent<Button>().interactable, Is.False);
+            Click("Close supply storage");
+
+            yield return SaveGeneratorAndReturn(profile, "Supply locker with items");
+            (command, _) = ContinueGeneratorSave(profile, "Supply locker with items");
+            yield return null;
+            encounter = command.ActiveEncounter;
+            locker = encounter.Installations.Single();
+            Assert.That(locker.EntityId, Is.EqualTo(lockerId));
+            Assert.That(locker.Item.InstanceId, Is.EqualTo(lockerItem.InstanceId));
+            Assert.That(locker.Storage.At(0).InstanceId, Is.EqualTo(energy.InstanceId));
+            Assert.That(locker.Storage.At(1).InstanceId, Is.EqualTo(stamina.InstanceId));
+
+            ally = command.SquadMembers.Single(unit => unit.UnitId == allyId);
+            actor = ally.GetComponent<Combatant>();
+            Assert.That(encounter.TransferInstallationStorage(actor, locker, false, 0), Is.False);
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(ally, pad, Vector3.forward), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(ally, false);
+            command.GetComponent<RtsInputController>().SelectInstallation(locker);
+            yield return null;
+            Click("Operate installation");
+            Click("Supply storage withdraw 0");
+            Click("Supply storage withdraw 1");
+            Assert.That(ally.Inventory.At(0).InstanceId, Is.EqualTo(energy.InstanceId));
+            Assert.That(ally.Inventory.At(1).InstanceId, Is.EqualTo(stamina.InstanceId));
+            Assert.That(locker.Storage.StorageEmpty, Is.True);
+            Click("Close supply storage");
+
+            var state = locker.CaptureInstallation(Time.timeAsDouble, 1);
+            state.health = 359.99;
+            locker.RestoreInstallation(state);
+            Assert.That(encounter.BeginRecovery(actor, locker, Time.timeAsDouble), Is.False);
+            state.health = 360;
+            locker.RestoreInstallation(state);
+            yield return null;
+            Click("Recover installation");
+            Assert.That(encounter.InstallationActionLabel(actor), Is.EqualTo("InstallationRecovering"));
+            Assert.That(command.CancelSelectedTreatment(), Is.True);
+            Assert.That(locker.Active, Is.True);
+            Click("Recover installation");
+            double recovery = Time.timeAsDouble;
+            encounter.AdvanceInstallations(recovery + 1.9, .01f);
+            Assert.That(locker.Active, Is.True);
+            encounter.AdvanceInstallations(recovery + 2.1, .01f);
+            Assert.That(locker.Active, Is.False);
+            var recovered = ally.Inventory.At(2);
+            Assert.That(recovered.InstanceId, Is.EqualTo(lockerItem.InstanceId));
+            Assert.That(recovered.InstallationHealth, Is.EqualTo(locker.Health));
+            Assert.That(recovered.InstallationHealth, Is.InRange(360d, 361d));
+
+            Assert.That(command.PlaceInventoryFlare(ally, 2, recovered, pad), Is.EqualTo(SupplyActionResult.Installing));
+            encounter.AdvanceInstallations(Time.timeAsDouble + 3.1, .01f);
+            locker = encounter.Installations.Single();
+            Assert.That(encounter.TransferInstallationStorage(actor, locker, true, 1), Is.True);
+            locker.Remove();
+            locker.Remove();
+            var drops = encounter.SupplyCrates.Where(entry => entry.Source == SupplySource.Dropped).ToArray();
+            Assert.That(drops.Length, Is.EqualTo(1));
+            var dropped = drops.Single();
+            Assert.That(dropped.Position, Is.EqualTo(pad));
+            var savedDrop = dropped.CaptureSupply(Time.timeAsDouble, 1);
+            Assert.That(savedDrop.items.Single().id, Is.EqualTo(stamina.InstanceId.ToString("N")));
+            Assert.That(encounter.TakeTargetedSupply(ally, dropped, dropped.Revision), Is.EqualTo(SupplyActionResult.Collected));
+            Assert.That(ally.Inventory.At(1).InstanceId, Is.EqualTo(stamina.InstanceId));
+        }
+
+        [UnityTest]
         public IEnumerator SoloGeneratorPreservesPlacementChargeAndRecovery() => GeneratorRoundTrip(1);
 
         [UnityTest]

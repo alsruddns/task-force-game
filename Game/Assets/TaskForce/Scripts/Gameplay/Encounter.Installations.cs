@@ -103,7 +103,7 @@ namespace TaskForce.Rts
 
         private bool CreateInstallation(Combatant actor, InstallationKind kind, Vector3 point, float yaw,
             double maximumHealth, ItemInstance item = null, InstallationCheckpoint restored = null,
-            float revealRadius = 0, double remaining = 0)
+            float revealRadius = 0, double remaining = 0, UnitInventory storage = null)
         {
             double now = Time.timeAsDouble;
             bool radar = kind == InstallationKind.ReconRadar;
@@ -142,11 +142,14 @@ namespace TaskForce.Rts
                         actor.HasTrait(CommonTrait.EngineerRebuild))
                         actor.InstallationOwner.SkillOrders.ReduceRemainingCooldown(
                             ClassSkills.EngineerBarricade, Time.timeAsDouble, .5);
+                    if (value.Storage != null)
+                        foreach (var items in value.Storage.DrainStorage())
+                            supplyCrates.Add(new SupplyCrate(value.transform.position, items, equipmentPickupDistance, SupplySource.Dropped));
                     installations.Remove(value);
                     if (radar) reconRadar.Remove(value.EntityId);
                     supportFloors.ReleasePlacement(footprint);
                     nextMarkerScan = 0;
-                });
+                }, storage);
             installations.Add(built);
             if (campfire) built.SetExpiry(expiresAt);
             if (restored == null) Statistics?.InstallationWork(actor.InstallationOwner, placed: true);
@@ -165,6 +168,13 @@ namespace TaskForce.Rts
             actor.InstallationOwner?.HasExtracted == false &&
             value != null && value.Active && installations.Contains(value) && SameSupportFloor(actor.transform.position, value.transform.position) &&
             (actor.transform.position - value.transform.position).sqrMagnitude <= InstallationContact * InstallationContact;
+
+        internal bool TransferInstallationStorage(Combatant actor, InstalledStructure value, bool deposit, int slot)
+        {
+            if (MatchEnded || value?.Storage == null || !CanUseInstallation(actor, value)) return false;
+            var bag = actor.InstallationOwner.Inventory;
+            return deposit ? bag.TransferStorageItem(value.Storage, slot) : value.Storage.TransferStorageItem(bag, slot);
+        }
 
         internal bool BeginRecovery(Combatant actor, InstalledStructure value, double now)
         {

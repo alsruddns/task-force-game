@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
-    internal enum InstallationKind { Barricade, Light, Generator, ReconRadar, Campfire }
+    internal enum InstallationKind { Barricade, Light, Generator, ReconRadar, Campfire, SupplyStorage }
 
     internal sealed partial class InstalledStructure : MonoBehaviour
     {
@@ -13,6 +13,8 @@ namespace TaskForce.Rts
         internal string DestinationTypeId { get; private set; }
         internal SquadUnit Owner { get; private set; }
         internal ItemInstance Item { get; private set; }
+        internal UnitInventory Storage { get; private set; }
+        internal const double RecoveryHealthFraction = .9;
         internal double BaseMaximumHealth { get; private set; }
         internal double MaximumHealth => Kind == InstallationKind.ReconRadar ? BaseMaximumHealth :
             BaseMaximumHealth * (1 + encounter.AuraAt(transform.position).InstallationHealth);
@@ -37,18 +39,19 @@ namespace TaskForce.Rts
         internal bool Active { get; private set; }
         internal bool WasDestroyed { get; private set; }
         internal bool Recoverable => Active && !Timed &&
-            (Item == null || Health >= MaximumHealth * .5);
+            (Storage == null || Storage.StorageEmpty) && (Item == null || Health >= MaximumHealth * RecoveryHealthFraction);
         internal readonly List<Combatant> Charging = new();
         private Action<InstalledStructure> remove;
 
         internal void Initialize(Encounter encounter, InstallationKind kind, SquadUnit owner, ItemInstance item, double maximumHealth,
-            Action<InstalledStructure> remove)
+            Action<InstalledStructure> remove, UnitInventory storage = null)
         {
             this.encounter = encounter;
             Kind = kind;
             DestinationTypeId = kind.ToString();
             Owner = owner;
             Item = item;
+            Storage = kind == InstallationKind.SupplyStorage ? storage ?? UnitInventory.CreateStorage() : null;
             BaseMaximumHealth = item?.InstallationMaximum ?? maximumHealth;
             health = Math.Min(item?.InstallationHealth ?? BaseMaximumHealth, BaseMaximumHealth);
             Energy = item?.InstallationEnergy ?? (kind == InstallationKind.Light ? 300 : kind == InstallationKind.Generator ? 100 : 0);
