@@ -537,19 +537,22 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator RescueApproachContinuesToFullResult() => CheckRescueApproach(boardEveryone: true);
+        public IEnumerator SoloRescueApproachContinuesToFullResult() => CheckRescueApproach(1, boardEveryone: true);
 
         [UnityTest]
-        public IEnumerator RescueApproachContinuesToPartialResult() => CheckRescueApproach(boardEveryone: false);
+        public IEnumerator RescueApproachContinuesToFullResult() => CheckRescueApproach(2, boardEveryone: true);
 
-        private IEnumerator CheckRescueApproach(bool boardEveryone)
+        [UnityTest]
+        public IEnumerator RescueApproachContinuesToPartialResult() => CheckRescueApproach(2, boardEveryone: false);
+
+        private IEnumerator CheckRescueApproach(int squadSize, bool boardEveryone)
         {
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
             var command = Object.FindFirstObjectByType<UnitCommand>();
             command.UseIsolatedSaves(folder);
             var profile = new TraitProfile();
-            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, squadSize), Is.True);
             var encounter = command.ActiveEncounter;
             SkipRoamingFixture(encounter);
             var run = encounter.Evacuation;
@@ -568,6 +571,7 @@ namespace TaskForce.Rts.Tests
             camera.FocusMapPoint(boat);
             yield return null;
             Vector2 marker = camera.ViewCamera.WorldToScreenPoint(boat + Vector3.up);
+            AssertRescueRoster(0, squadSize, 0);
 
             command.MoveSelected(boat);
             Assert.That(first.Navigation.HasDestination, Is.True);
@@ -582,10 +586,10 @@ namespace TaskForce.Rts.Tests
             input.IssueWorldMove(marker);
             Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Moving));
             yield return null;
-            Assert.That(RescueRoster(), Is.EqualTo(UiText.Get("EvacuationApproaching", 0, 2, 1)));
+            AssertRescueRoster(0, squadSize - 1, 1);
             Assert.That(command.CancelSelectedSkills(), Is.True);
             yield return null;
-            Assert.That(RescueRoster(), Is.EqualTo(UiText.Get("EvacuationNoneBoarded")));
+            AssertRescueRoster(0, squadSize, 0);
             Assert.That(first.HasExtracted, Is.False);
 
             input.IssueWorldMove(marker);
@@ -598,49 +602,81 @@ namespace TaskForce.Rts.Tests
             Assert.That(run.VisibleSiteId, Is.EqualTo(siteId));
             first = command.SquadMembers.Single(member => member.UnitId == firstId);
             yield return null;
-            Assert.That(RescueRoster(), Is.EqualTo(UiText.Get("EvacuationApproaching", 0, 2, 1)));
+            AssertRescueRoster(0, squadSize - 1, 1);
             double deadline = Time.realtimeSinceStartupAsDouble + 6;
             while (!first.HasExtracted && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
             Assert.That(first.HasExtracted, Is.True);
-            Assert.That(run.Result, Is.Null);
-
-            yield return SaveGeneratorAndReturn(profile, "First member boarded");
-            (command, _) = ContinueGeneratorSave(profile, "First member boarded");
-            encounter = command.ActiveEncounter;
-            run = encounter.Evacuation;
-            first = command.SquadMembers.Single(member => member.UnitId == firstId);
-            Assert.That(first.HasExtracted, Is.True);
-            Assert.That(first.gameObject.activeSelf, Is.False);
-            Assert.That(encounter.BoardRescue(first), Is.EqualTo(SkillResult.Blocked));
-            Assert.That(run.Result, Is.Null);
-
-            if (boardEveryone)
+            if (squadSize > 1)
             {
-                var second = command.SquadMembers.Single(member => member.UnitId != firstId);
-                Assert.That(second.Navigation.Agent.Warp(boat), Is.True);
-                command.GetComponent<UnitSelection>().SelectSingle(second, false);
-                camera = Object.FindFirstObjectByType<RtsCameraController>();
-                camera.FocusMapPoint(boat);
+                Assert.That(run.Result, Is.Null);
                 yield return null;
-                command.GetComponent<RtsInputController>().IssueWorldMove(camera.ViewCamera.WorldToScreenPoint(boat + Vector3.up));
-            }
-            else
-            {
-                run.Advance(3300 - run.Elapsed);
-                encounter.ResolveMapEvacuation();
+                string firstMemberId = "#" + first.DeploymentMember.Id;
+                AssertRescueRoster(1, squadSize - 1, 0, firstMemberId);
+
+                yield return SaveGeneratorAndReturn(profile, "First member boarded");
+                (command, _) = ContinueGeneratorSave(profile, "First member boarded");
+                encounter = command.ActiveEncounter;
+                run = encounter.Evacuation;
+                first = command.SquadMembers.Single(member => member.UnitId == firstId);
+                Assert.That(first.HasExtracted, Is.True);
+                Assert.That(first.gameObject.activeSelf, Is.False);
+                Assert.That(encounter.BoardRescue(first), Is.EqualTo(SkillResult.Blocked));
+                Assert.That(run.Result, Is.Null);
+                yield return null;
+                AssertRescueRoster(1, squadSize - 1, 0, firstMemberId);
+
+                if (boardEveryone)
+                {
+                    var second = command.SquadMembers.Single(member => member.UnitId != firstId);
+                    Assert.That(second.Navigation.Agent.Warp(boat), Is.True);
+                    command.GetComponent<UnitSelection>().SelectSingle(second, false);
+                    camera = Object.FindFirstObjectByType<RtsCameraController>();
+                    camera.FocusMapPoint(boat);
+                    yield return null;
+                    command.GetComponent<RtsInputController>().IssueWorldMove(camera.ViewCamera.WorldToScreenPoint(boat + Vector3.up));
+                }
+                else
+                {
+                    run.Advance(3300 - run.Elapsed);
+                    encounter.ResolveMapEvacuation();
+                }
             }
 
             var result = run.Result;
             Assert.That(result, Is.Not.Null);
-            Assert.That(result.Extracted, Is.EqualTo(boardEveryone ? 2 : 1));
-            Assert.That(result.Missing, Is.EqualTo(boardEveryone ? 0 : 1));
+            Assert.That(result.Extracted, Is.EqualTo(boardEveryone ? squadSize : 1));
+            Assert.That(result.Missing, Is.EqualTo(boardEveryone ? 0 : squadSize - 1));
             Assert.That(result.Outcome, Is.EqualTo(boardEveryone ? EvacuationOutcome.All : EvacuationOutcome.Partial));
             Assert.That(result.Members.Single(member => member.UnitId == firstId).State, Is.EqualTo(EvacuationMemberState.Extracted));
             encounter.ResolveMapEvacuation();
             Assert.That(run.Result, Is.SameAs(result));
+            Assert.That(profile.MatchHistoryCount, Is.EqualTo(1));
+            var settlement = encounter.Settlement;
+            decimal balance = profile.ExactExperience;
+            Assert.That(profile.Settle(settlement.match), Is.SameAs(settlement));
+            Assert.That(profile.ExactExperience, Is.EqualTo(balance));
+            yield return null;
+            Assert.That(GameObject.Find("Evacuation Boarding Roster"), Is.Null);
+            Assert.That(GameObject.Find("Evacuation Result Roster").GetComponent<Text>().text,
+                Does.Contain(UiText.Get("EvacuationStateExtracted")));
+            Click("Return to Formation");
+            yield return null;
+            yield return null;
+            var returned = Object.FindFirstObjectByType<FormationPanel>();
+            returned.UseTraitProfile(profile);
+            Click("Open Match History");
+            Assert.That(GameObject.Find("Match History Card"), Is.Not.Null);
+            Assert.That(profile.MatchHistoryCount, Is.EqualTo(1));
+            Assert.That(profile.ExactExperience, Is.EqualTo(balance));
         }
 
-        private static string RescueRoster() => GameObject.Find("Evacuation Boarding Roster").GetComponent<Text>().text;
+        private static void AssertRescueRoster(int boarded, int waiting, int approaching, string boardedIds = null)
+        {
+            string firstLine = boardedIds == null ? UiText.Get("EvacuationBoardedCount", boarded)
+                : UiText.Get("EvacuationBoardedWithIds", boarded, boardedIds);
+            string expected = firstLine + "\n" + UiText.Get("EvacuationLivingUnboarded", waiting, approaching);
+            Assert.That(GameObject.Find("Evacuation Boarding Roster").GetComponent<Text>().text, Is.EqualTo(expected));
+        }
 
         [UnityTest]
         public IEnumerator WorldObjectiveApproachCancelsAndContinuesToOneCompletion() =>

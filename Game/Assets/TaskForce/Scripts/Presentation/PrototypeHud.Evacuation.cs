@@ -7,13 +7,13 @@ namespace TaskForce.Rts
 {
     public sealed partial class PrototypeHud
     {
-        private const float EvacuationPanelHeight = 73;
+        private const float EvacuationPanelHeight = 88;
         private RectTransform evacuationPanel, evacuationResultPanel;
         private Text evacuationTime, evacuationRoster, evacuationResultTitle, evacuationResultRoster, evacuationLocate;
         private Text settlementDetails, returnToFormationLabel, resultStatsLabel, returnDialogueLabel;
         private MatchStatisticsPanel resultStats;
         private Button evacuationLocateButton;
-        private (EvacuationPhase Phase, int Seconds, int Boarded, int Approaching, bool Korean, string Site)? shownEvacuation;
+        private (EvacuationPhase Phase, int Seconds, int Boarded, int Waiting, int Approaching, bool Korean, string Site)? shownEvacuation;
         private EvacuationResult shownEvacuationResult;
         private bool resultKorean;
 
@@ -26,6 +26,8 @@ namespace TaskForce.Rts
             evacuationTime = CreateLabel("Evacuation Timing", evacuationPanel, 10, 4, 316);
             PositionTop(evacuationTime.rectTransform, 10, 4, 316, 41);
             evacuationRoster = CreateLabel("Evacuation Boarding Roster", evacuationPanel, 10, 45, 212);
+            PositionTop(evacuationRoster.rectTransform, 10, 45, 212, 37);
+            evacuationRoster.fontSize = 13;
             evacuationLocateButton = CreateHudButton(evacuationPanel, "Locate Rescue Site", 42, out evacuationLocate, 227, 99);
             evacuationLocateButton.onClick.AddListener(() =>
             {
@@ -113,12 +115,18 @@ namespace TaskForce.Rts
             int seconds = (int)Math.Ceiling(evacuation.SecondsLeft);
             int extracted = 0;
             int approaching = 0;
-            foreach (var unit in command.SquadMembers)
+            int waiting = 0;
+            foreach (var actor in encounter.SquadCombatants)
             {
+                var unit = actor.InstallationOwner;
                 if (unit.HasExtracted) extracted++;
-                else if (unit.SkillOrders?.IsApproachingRescue == true) approaching++;
+                else if (actor.CurrentHealth > 0)
+                {
+                    if (unit.SkillOrders?.IsApproachingRescue == true) approaching++;
+                    else waiting++;
+                }
             }
-            var stamp = (evacuation.Phase, seconds, extracted, approaching, UiText.IsKorean, evacuation.VisibleSiteId);
+            var stamp = (evacuation.Phase, seconds, extracted, waiting, approaching, UiText.IsKorean, evacuation.VisibleSiteId);
             if (shownEvacuation == stamp) return;
             shownEvacuation = stamp;
             evacuationLocateButton.gameObject.SetActive(evacuation.VisibleSite.HasValue);
@@ -131,21 +139,17 @@ namespace TaskForce.Rts
                         evacuation.VisibleSiteId, Mathf.RoundToInt(site.x), Mathf.RoundToInt(site.z), timer)
                     : UiText.Get("EvacuationNoSite", timer);
 
-            if (approaching > 0)
-            {
-                evacuationRoster.text = UiText.Get("EvacuationApproaching", extracted, command.SquadMembers.Count, approaching);
-                return;
-            }
             var boarded = new StringBuilder();
             foreach (var actor in encounter.SquadCombatants)
             {
-                var unit = actor.GetComponent<SquadUnit>();
+                var unit = actor.InstallationOwner;
                 if (!unit.HasExtracted) continue;
                 if (boarded.Length > 0) boarded.Append(", ");
                 boarded.Append('#').Append(unit.DeploymentMember?.Id);
             }
-            evacuationRoster.text = boarded.Length == 0 ? UiText.Get("EvacuationNoneBoarded")
-                : UiText.Get("EvacuationAlreadyBoarded", boarded);
+            string boardedText = boarded.Length == 0 ? UiText.Get("EvacuationBoardedCount", extracted)
+                : UiText.Get("EvacuationBoardedWithIds", extracted, boarded);
+            evacuationRoster.text = boardedText + "\n" + UiText.Get("EvacuationLivingUnboarded", waiting, approaching);
         }
     }
 }
