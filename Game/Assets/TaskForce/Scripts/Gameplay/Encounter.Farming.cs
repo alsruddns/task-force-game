@@ -41,6 +41,11 @@ namespace TaskForce.Rts
                 approvedBasicSupply: !scheduledLootQa, approvedInstallations: !scheduledLootQa,
                 approvedOtherEquipment: !scheduledLootQa, approvedSpecialSupplies: !scheduledLootQa,
                 approvedEquipment: !scheduledLootQa, reserveApprovedParts: !scheduledLootQa);
+            if (!scheduledLootQa)
+            {
+                var fixedCrates = supplyCrates.Where(crate => crate.Source == SupplySource.Fixed && crate.ItemCount > 0);
+                Farming.BeginLootLedger(!deferPopulation, fixedCrates.Count(), fixedCrates.Sum(crate => (long)crate.ItemCount));
+            }
             farmStarted = Time.timeAsDouble;
             if (scheduledLootQa) PrepareScheduledLoot(policy, scheduledGearQa);
             if (!deferPopulation) AdvanceFarm(0);
@@ -119,8 +124,9 @@ namespace TaskForce.Rts
             for (int i = 0; i < ScheduledLootSession.SlotCount(LootGroup.Installation, seconds); i++)
             {
                 var item = ProductionSupportForTicket(choices.Next(100));
-                if (item != null && PlaceFarmBundle(-1, item, 1, SupplySource.Farm, positions) == FarmPlacement.Spawned)
-                    placed++;
+                var outcome = item == null ? FarmPlacement.Unsupported : PlaceFarmBundle(-1, item, 1, SupplySource.Farm, positions);
+                Farming.RecordLegacySupport(outcome);
+                if (outcome == FarmPlacement.Spawned) placed++;
             }
             return placed;
         }
@@ -159,8 +165,8 @@ namespace TaskForce.Rts
                 return;
             }
 
-            var items = new ItemInstance[quantity];
-            for (int i = 0; i < quantity; i++) items[i] = new ItemInstance(definition);
+            var items = new ItemInstance[SupplyCrate.BundleUnits(definition, quantity)];
+            for (int i = 0; i < items.Length; i++) items[i] = new ItemInstance(definition);
             supplyCrates.Add(new SupplyCrate(point, items, equipmentPickupDistance, source));
         }
 

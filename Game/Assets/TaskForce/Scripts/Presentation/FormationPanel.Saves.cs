@@ -19,7 +19,7 @@ namespace TaskForce.Rts
         private MatchSaveType saveTab;
         private Encounter scheduledEncounter;
         private int savePage;
-        private bool paused, choosingSaves, saveBeforeExit, recoveryRemoved;
+        private bool paused, choosingSaves, saveBeforeExit, recoveryRemoved, lootDetailsOpen;
         private float previousScale;
         private InputField slotName;
         private CheckpointStatus? saveMessage;
@@ -150,6 +150,7 @@ namespace TaskForce.Rts
                 if (capturing.HasValue) CancelShortcutCapture();
                 else CloseShortcuts();
             }
+            else if (lootDetailsOpen) DrawPause();
             else if (accountPage != AccountPage.Closed) CloseAccountPage();
             else if (encyclopediaOpen) CloseEncyclopedia();
             else if (cameraOptionsOpen) CloseCameraOptions();
@@ -171,7 +172,7 @@ namespace TaskForce.Rts
             accountPage = AccountPage.Closed;
             shortcutsOpen = false;
             capturing = null;
-            pauseHome = false;
+            pauseHome = lootDetailsOpen = false;
         }
 
         private void RefreshPauseCaption()
@@ -198,6 +199,7 @@ namespace TaskForce.Rts
             else if (graphicsOptionsOpen) DrawGraphicsOptions();
             else if (helpOptionsOpen) DrawContextHelpOptions();
             else if (optionsOpen) DrawDisplayOptions();
+            else if (lootDetailsOpen) DrawLootDetails();
             else if (paused) DrawPause();
             else if (choosingSaves) DrawSaveBrowser();
         }
@@ -215,17 +217,71 @@ namespace TaskForce.Rts
             Label(saveCard, UiText.Get(titleKey), 24, 17, 630, 42, 27);
         }
 
+        private static readonly string[] LootGroupLabels =
+        {
+            "LootBasic", "LootSpecial", "LootEquipment", "LootParts", "LootOtherEquipment", "LootInstallation"
+        };
+
+        private void DrawLootDetails()
+        {
+            var farm = command.ActiveEncounter?.Farming;
+            var ledger = farm?.LootLedgerSnapshot();
+            if (ledger == null) { DrawPause(); return; }
+            lootDetailsOpen = true;
+            StartSavePage("SaveLootTitle");
+
+            int roundSeconds = farm.LastLootRoundSeconds;
+            int approved = 0;
+            var totals = new FarmLootCounts();
+            string[] headings = { "LootGroup", "LootPlan", "LootAttempted", "LootPiles", "LootUnits", "LootSkipped", "LootNoPosition" };
+            float[] columns = { 24, 187, 253, 324, 398, 472, 550 };
+            for (int i = 0; i < headings.Length; i++)
+                Label(saveCard, UiText.Get(headings[i]), columns[i], 117, i == 0 ? 155 : 77, 26, 14);
+            for (int i = 0; i < ledger.scheduled.Length; i++)
+            {
+                int plan = ScheduledLootSession.SlotCount((LootGroup)i, roundSeconds);
+                approved += plan;
+                var row = ledger.scheduled[i];
+                totals.piles += row.piles;
+                totals.units += row.units;
+                totals.skipped += row.skipped;
+                totals.noPosition += row.noPosition;
+                DrawRow(i, LootGroupLabels[i], plan, row);
+            }
+            DrawRow(ledger.scheduled.Length, "LootTotal", approved, totals);
+            Label(saveCard, UiText.Get("LootLedgerScope", roundSeconds / 60, roundSeconds % 60, approved),
+                24, 66, 630, 50, 16);
+            Label(saveCard, ledger.firstRecordedCycle > 0
+                ? UiText.Get("LootHistoryUnknown", ledger.firstRecordedCycle) : UiText.Get("LootHistoryFull"),
+                24, 313, 630, 29, 15);
+            Label(saveCard, ledger.fixedKnown
+                ? UiText.Get("LootFixedCounts", ledger.fixedSupplies.piles, ledger.fixedSupplies.units)
+                : UiText.Get("LootFixedUnknown"), 24, 350, 630, 26, 16);
+            Label(saveCard, UiText.Get("LootLegacyCounts", ledger.legacy.piles, ledger.legacy.units,
+                ledger.legacy.skipped, ledger.legacy.noPosition), 24, 383, 630, 44, 16);
+            SaveButton(saveCard, "Close Loot Details", "SaveBack", 24, 444, 190, DrawPause);
+
+            void DrawRow(int row, string label, int plan, FarmLootCounts counts)
+            {
+                int y = 145 + row * 23;
+                Label(saveCard, UiText.Get(label), columns[0], y, 155, 23, 16);
+                long[] numbers = { plan, counts.Attempts, counts.piles, counts.units, counts.skipped, counts.noPosition };
+                for (int i = 0; i < numbers.Length; i++)
+                    Label(saveCard, numbers[i].ToString(CultureInfo.CurrentCulture), columns[i + 1], y, 75, 23, 16)
+                        .gameObject.name = $"Loot {label} {headings[i + 1]}";
+            }
+        }
+
         private void DrawPause()
         {
+            lootDetailsOpen = false;
             StartSavePage("SavePaused");
             SaveButton(saveCard, "Resume Match", "SaveResume", 24, 85, 190, CloseSaveMenu);
             SaveButton(saveCard, "Open Display Options", "DisplayOptions", 348, 85, 270, OpenDisplayOptions);
             SaveButton(saveCard, "Open Encyclopedia", "EncyclopediaTitle", 348, 132, 270, OpenEncyclopedia);
             SaveButton(saveCard, "Pause Update History", "UpdatesTitle", 348, 179, 270, OpenUpdateHistory);
-            var farm = command.ActiveEncounter?.Farming;
-            if (farm?.UsesPartsReservationLedger == true)
-                Label(saveCard, UiText.Get("SavePartLootStatus", farm.PartsReserved), 348, 230, 270, 60, 16)
-                    .gameObject.name = "Parts Loot Status";
+            if (command.ActiveEncounter?.Farming?.LootLedgerSnapshot() != null)
+                SaveButton(saveCard, "Open Loot Details", "SaveLootTitle", 348, 226, 270, DrawLootDetails);
             if (Saves == null) return;
             SaveButton(saveCard, "Create Match Save", "SaveManual", 24, 132, 275, () => DrawSaveName(false));
             SaveButton(saveCard, "Save and End Match Session", "SaveAndExit", 24, 179, 275, () => DrawSaveName(true));

@@ -8,6 +8,42 @@ namespace TaskForce.Rts.Tests
     public sealed class FarmSessionTests
     {
         [Test]
+        public void SupplyLedgerCountsOutcomesAndDoesNotInventEarlierHistory()
+        {
+            var policy = new FarmPolicy();
+            var older = new FarmSession(policy, 7, 123, approvedBasicSupply: true);
+            var fresh = new FarmSession(policy, 7, 123, approvedBasicSupply: true);
+            fresh.BeginLootLedger(true, 2, 4);
+            int resolved = 0;
+            older.Advance(0, Resolve, Place);
+            var restored = fresh.RestorePreview(older.Capture(new CheckpointRandom(123)));
+            var initial = restored.LootLedgerSnapshot();
+            Assert.That(initial.firstRecordedCycle, Is.EqualTo(1));
+            Assert.That(initial.fixedKnown, Is.False);
+            Assert.That(initial.scheduled[(int)LootGroup.Basic].Attempts, Is.Zero);
+            resolved = 0;
+            restored.Advance(210, Resolve, Place);
+            var snapshot = restored.LootLedgerSnapshot();
+            var basic = snapshot.scheduled[(int)LootGroup.Basic];
+            Assert.That(basic.Attempts, Is.EqualTo(70));
+            Assert.That(basic.piles, Is.EqualTo(1));
+            Assert.That(basic.units, Is.EqualTo(1));
+            Assert.That(basic.noPosition, Is.EqualTo(1));
+            Assert.That(basic.skipped, Is.EqualTo(68));
+            var saved = restored.Capture(new CheckpointRandom(123));
+            Assert.That(fresh.RestorePreview(saved), Is.Not.Null);
+            saved.lootLedger.scheduled[(int)LootGroup.Basic].piles++;
+            Assert.That(fresh.RestorePreview(saved), Is.Null);
+
+            FarmSession.Candidate? Resolve(FarmSession.Roll roll, int level, Random choices) =>
+                roll.Group == "consumables" && roll.Quantity == 1 && resolved++ < 2
+                    ? new FarmSession.Candidate(EquipmentContent.Find("energy"), 1) : null;
+
+            FarmPlacement Place(FarmSession.Roll roll, FarmSession.Candidate candidate) =>
+                resolved == 1 ? FarmPlacement.Spawned : FarmPlacement.NoPosition;
+        }
+
+        [Test]
         public void ReservedPartsTrackRequestedTiersAndLeaveLegacyRollsUnchanged()
         {
             var policy = new FarmPolicy();

@@ -45,6 +45,7 @@ namespace TaskForce.Rts
         private int next;
         private bool approvedBasicSupply, approvedInstallations, approvedOtherEquipment, approvedSpecialSupplies;
         private bool approvedEquipment, reserveApprovedParts;
+        private FarmLootLedger lootLedger;
         private Dictionary<string, int> armorTierThree = new(StringComparer.Ordinal);
         private Dictionary<string, int> otherEquipmentTierThree = new(StringComparer.Ordinal);
         internal int Cycles { get; private set; }
@@ -73,6 +74,34 @@ namespace TaskForce.Rts
         internal int PartsTierTwoReserved { get; private set; }
         internal int PartsTierThreeReserved { get; private set; }
         internal int PartsReserved => PartsTierOneReserved + PartsTierTwoReserved + PartsTierThreeReserved;
+
+        internal FarmLootLedger LootLedgerSnapshot() => lootLedger?.Snapshot();
+        internal int LastLootRoundSeconds => Math.Max(0, next - policy.intervalSeconds);
+
+        internal void BeginLootLedger(bool fixedKnown, int fixedPiles, long fixedUnits) => lootLedger = new FarmLootLedger
+        {
+            firstRecordedCycle = Cycles, fixedKnown = fixedKnown,
+            fixedSupplies = new FarmLootCounts { piles = fixedPiles, units = fixedUnits }
+        };
+
+        internal void RecordLegacySupport(FarmPlacement result) => RecordLoot(null, result, 1);
+
+        private void RecordLoot(LootGroup? group, FarmPlacement result, int quantity = 0)
+        {
+            if (lootLedger == null) return;
+            if (group is LootGroup scheduled) lootLedger.scheduled[(int)scheduled].Record(result, quantity);
+            else lootLedger.legacy.Record(result, quantity);
+        }
+
+        private LootGroup? ScheduledGroup(Roll roll) => roll.Group switch
+        {
+            "consumables" when approvedBasicSupply => LootGroup.Basic,
+            "installation" => LootGroup.Installation,
+            "special-supplies" => LootGroup.Special,
+            "other-equipment" => LootGroup.OtherEquipment,
+            ApprovedArmorGroup => LootGroup.Equipment,
+            _ => null
+        };
 
         internal FarmSession(FarmPolicy policy, int regions, int seed, int fixedGenerators = 0,
             bool approvedBasicSupply = false, bool approvedInstallations = false, bool approvedOtherEquipment = false,
@@ -112,12 +141,12 @@ namespace TaskForce.Rts
                 .Select(entry => new ScheduledLootCheckpoint.ItemSuccess { id = entry.Key, count = entry.Value }).ToArray(),
             partsReservationVersion = reserveApprovedParts ? 1 : 0, partsTierOneReserved = PartsTierOneReserved,
             partsTierTwoReserved = PartsTierTwoReserved, partsTierThreeReserved = PartsTierThreeReserved,
-            choice = random.Snapshot, position = positions.Snapshot
+            lootLedger = LootLedgerSnapshot(), choice = random.Snapshot, position = positions.Snapshot
         };
 
         internal FarmSession RestorePreview(FarmCheckpoint saved)
         {
-            if (saved?.Valid != true || !ValidEquipmentCounts(saved) || !ValidPartsReservations(saved) || saved.specialSupplyVersion is < 0 or > 1 ||
+            if (saved?.Valid != true || !ValidLootLedger(saved) || !ValidEquipmentCounts(saved) || !ValidPartsReservations(saved) || saved.specialSupplyVersion is < 0 or > 1 ||
                 saved.specialPlaced < 0 || saved.specialSkippedUnavailable < 0 || saved.specialSkippedFuel < 0 ||
                 saved.specialUnplaced < 0 || saved.specialUnplaced > saved.unplaced ||
                 (long)saved.specialPlaced + saved.specialSkippedUnavailable + saved.specialSkippedFuel + saved.specialUnplaced !=
@@ -151,6 +180,8 @@ namespace TaskForce.Rts
             if (armorCounts.Values.Sum(value => (long)value) > saved.armorPlaced) return null;
 
             var restored = (FarmSession)MemberwiseClone();
+            restored.lootLedger = saved.lootLedger?.Snapshot() ??
+                (lootLedger == null ? null : new FarmLootLedger { firstRecordedCycle = saved.cycles });
             restored.random = CheckpointRandom.FromCheckpoint(saved.choice);
             restored.next = saved.next;
             restored.Cycles = saved.cycles;
@@ -183,6 +214,31 @@ namespace TaskForce.Rts
             restored.MissingDefinitions = saved.missing;
             restored.Unplaced = saved.unplaced;
             return restored;
+        }
+
+        private bool ValidLootLedger(FarmCheckpoint saved)
+        {
+            var ledger = saved.lootLedger;
+            if (ledger == null) return true;
+            if (ledger.firstRecordedCycle < 0 || ledger.firstRecordedCycle > saved.cycles ||
+                ledger.scheduled?.Length != FarmLootLedger.GroupCount || !ledger.fixedSupplies.Valid || !ledger.legacy.Valid ||
+                ledger.fixedSupplies.skipped != 0 || ledger.fixedSupplies.noPosition != 0 ||
+                (!ledger.fixedKnown && ledger.fixedSupplies.piles != 0))
+                return false;
+
+            bool[] active = { saved.basicSupplyVersion == 1, saved.specialSupplyVersion == 1, saved.equipmentVersion == 1,
+                saved.partsReservationVersion == 1, saved.otherEquipmentVersion == 1, saved.installationVersion == 1 };
+            long placed = ledger.legacy.piles;
+            for (int i = 0; i < ledger.scheduled.Length; i++)
+            {
+                var counts = ledger.scheduled[i];
+                var group = (LootGroup)i;
+                long expected = active[i] ? PlannedTieredAttempts(group, saved.cycles) -
+                    PlannedTieredAttempts(group, ledger.firstRecordedCycle) : 0;
+                if (!counts.Valid || counts.Attempts != expected) return false;
+                placed += counts.piles;
+            }
+            return placed <= saved.spawned && (ledger.firstRecordedCycle != 0 || placed == saved.spawned);
         }
 
         private bool ValidEquipmentCounts(FarmCheckpoint saved)
@@ -271,6 +327,7 @@ namespace TaskForce.Rts
                 if (candidate.Id == EquipmentContent.OccupiedStationId)
                 {
                     InstallationSkippedReserved++;
+                    RecordLoot(LootGroup.Installation, FarmPlacement.Unsupported);
                     continue;
                 }
                 if (candidate.IsGenerator && GeneratorCount >= policy.generatorLimit)
@@ -302,6 +359,7 @@ namespace TaskForce.Rts
                 if (item == null)
                 {
                     MissingDefinitions++;
+                    RecordLoot(LootGroup.OtherEquipment, FarmPlacement.Unsupported);
                     continue;
                 }
                 var roll = new Roll("other-equipment", new FarmPolicy.Entry(item.Id, 1), -1, seconds, tier);
@@ -318,6 +376,7 @@ namespace TaskForce.Rts
                 if (entry.id == "fuel")
                 {
                     SpecialSkippedFuel++;
+                    RecordLoot(LootGroup.Special, FarmPlacement.Unsupported);
                     continue;
                 }
                 // Only the two functional inventory lights are eligible in this release.
@@ -325,6 +384,7 @@ namespace TaskForce.Rts
                 if (item == null)
                 {
                     SpecialSkippedUnavailable++;
+                    RecordLoot(LootGroup.Special, FarmPlacement.Unsupported);
                     continue;
                 }
                 var roll = new Roll("special-supplies", entry, -1, seconds, item.Level);
@@ -337,12 +397,15 @@ namespace TaskForce.Rts
             // The approved slots have no production-eligible parts. Leave legacy drops on their own path.
             var choices = new CheckpointRandom(unchecked((random.Snapshot.seed ^ 0x38c31) + seconds));
             for (int draw = 0; draw < ScheduledLootSession.SlotCount(LootGroup.Parts, seconds); draw++)
+            {
+                RecordLoot(LootGroup.Parts, FarmPlacement.Unsupported);
                 switch (ScheduledLootSession.TierAt(seconds, choices.Next(100)))
                 {
                     case 1: PartsTierOneReserved++; break;
                     case 2: PartsTierTwoReserved++; break;
                     case 3: PartsTierThreeReserved++; break;
                 }
+            }
         }
 
         private void GenerateApprovedArmor(int seconds, Func<Roll, int, Random, Candidate?> resolve,
@@ -354,6 +417,7 @@ namespace TaskForce.Rts
                 if (choices.Next(100) >= ApprovedArmorWeight)
                 {
                     EquipmentReserved++;
+                    RecordLoot(LootGroup.Equipment, FarmPlacement.Unsupported);
                     continue;
                 }
 
@@ -364,6 +428,7 @@ namespace TaskForce.Rts
                     resolved.Value.Definition.Id != item.Id || resolved.Value.Level != item.Tier)
                 {
                     EquipmentReserved++;
+                    RecordLoot(LootGroup.Equipment, FarmPlacement.Unsupported);
                     continue;
                 }
                 PlaceResolved(roll, resolved.Value, place);
@@ -398,18 +463,34 @@ namespace TaskForce.Rts
             Func<Roll, Candidate, FarmPlacement> place)
         {
             bool generator = roll.Category == "generator";
-            if (generator && roll.Quantity > policy.generatorLimit - GeneratorCount) return;
+            if (generator && roll.Quantity > policy.generatorLimit - GeneratorCount)
+            {
+                RecordLoot(ScheduledGroup(roll), FarmPlacement.Unsupported);
+                return;
+            }
             int maxLevel = roll.Quantity > policy.levelThreeLimit - LevelThreeCount ? Math.Min(2, roll.Level) : roll.Level;
             var candidate = resolve(roll, maxLevel, random);
-            if (!candidate.HasValue) { MissingDefinitions++; return; }
+            if (!candidate.HasValue)
+            {
+                MissingDefinitions++;
+                RecordLoot(ScheduledGroup(roll), FarmPlacement.Unsupported);
+                return;
+            }
             var selected = candidate.Value;
-            if (selected.Level < 1 || selected.Level > maxLevel) return;
+            if (selected.Level < 1 || selected.Level > maxLevel)
+            {
+                RecordLoot(ScheduledGroup(roll), FarmPlacement.Unsupported);
+                return;
+            }
             PlaceResolved(roll, selected, place);
         }
 
         private void PlaceResolved(Roll roll, Candidate selected, Func<Roll, Candidate, FarmPlacement> place)
         {
-            switch (place(roll, selected))
+            var result = place(roll, selected);
+            if (lootLedger != null)
+                RecordLoot(ScheduledGroup(roll), result, SupplyCrate.BundleUnits(selected.Definition, roll.Quantity));
+            switch (result)
             {
                 case FarmPlacement.Spawned:
                     Spawned++;

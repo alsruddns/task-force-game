@@ -24,6 +24,9 @@ namespace TaskForce.Rts
 
         internal Vector3 Position { get; }
         internal bool IsEmpty { get; private set; }
+        internal int ItemCount => IsEmpty ? 0 : items?.Length ?? (equipment != null || treatment != null ? 1 : 0);
+        internal static int BundleUnits(ItemDefinition definition, int quantity) =>
+            definition?.Kind is ItemKind.Primary or ItemKind.Armor ? 1 : quantity;
         internal bool ContainsInfectionCure => treatment?.Definition.Kind == ItemKind.InfectionCure;
         internal ItemDefinition Equipment => equipment?.Definition ?? (items?.Length > 0 ? items[0].Definition : null);
 

@@ -1721,6 +1721,90 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator FarmLootLedgerCountsActualPilesAndUnitsThroughMenuContinue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            yield return null;
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var start = encounter.Farming.LootLedgerSnapshot();
+            CheckRound(0, null, start, new[] { 70, 20, 10, 5, 5, 5 });
+            Assert.That(start.fixedKnown, Is.True);
+            Assert.That(start.fixedSupplies.piles, Is.EqualTo(Ground(SupplySource.Fixed).Length));
+            Assert.That(start.fixedSupplies.units, Is.EqualTo(Ground(SupplySource.Fixed).Sum(crate => crate.ItemCount)));
+            encounter.AdvanceFarm(210);
+            var second = encounter.Farming.LootLedgerSnapshot();
+            CheckRound(210, start, second, new[] { 70, 20, 10, 5, 5, 5 });
+            encounter.AdvanceFarm(1680);
+            var beforeGate = encounter.Farming.LootLedgerSnapshot();
+            encounter.AdvanceFarm(1890);
+            var late = encounter.Farming.LootLedgerSnapshot();
+            CheckRound(1890, beforeGate, late, new[] { 70, 20, 15, 10, 5, 5 });
+
+            var farmCrates = Ground(SupplySource.Farm);
+            long scheduledPiles = late.scheduled.Sum(row => row.piles);
+            long scheduledUnits = late.scheduled.Sum(row => row.units);
+            Assert.That(scheduledPiles + late.legacy.piles, Is.EqualTo(farmCrates.Length));
+            Assert.That(scheduledUnits + late.legacy.units, Is.EqualTo(farmCrates.Sum(crate => crate.ItemCount)));
+            Debug.Log($"TFCORE38L cumulative: piles={scheduledPiles}; units={scheduledUnits}; skipped={late.scheduled.Sum(row => row.skipped)}; " +
+                $"noPosition={late.scheduled.Sum(row => row.noPosition)}; fixed={late.fixedSupplies.piles}/{late.fixedSupplies.units}; " +
+                $"legacy={late.legacy.piles}/{late.legacy.units}/{late.legacy.skipped}/{late.legacy.noPosition}.");
+
+            var light = farmCrates.First(crate => crate.Equipment?.Id == "flare-tool");
+            var unit = command.SquadMembers.Single();
+            Assert.That(unit.Navigation.Agent.Warp(light.Position), Is.True);
+            Click("Select member 1");
+            yield return null;
+            Click("Take Treatment Button");
+            Assert.That(light.IsEmpty, Is.True);
+            Assert.That(encounter.Farming.LootLedgerSnapshot().scheduled.Sum(row => row.piles), Is.EqualTo(scheduledPiles));
+            var expected = Ground(SupplySource.Farm).Select(crate => crate.EntityId).ToArray();
+
+            Click("Pause Match");
+            Assert.That(GameObject.Find("Loot LootTotal LootPiles"), Is.Null);
+            Click("Open Loot Details");
+            Assert.That(GameObject.Find("Loot LootTotal LootPlan").GetComponent<Text>().text, Is.EqualTo("125"));
+            Assert.That(GameObject.Find("Loot LootTotal LootUnits").GetComponent<Text>().text, Is.EqualTo(scheduledUnits.ToString()));
+            Click("Close Loot Details");
+            Click("Resume Match");
+            yield return null;
+
+            yield return SaveGeneratorAndReturn(profile, "Production loot ledger");
+            (command, _) = ContinueGeneratorSave(profile, "Production loot ledger");
+            yield return null;
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter, Is.Not.Null);
+            encounter.AdvanceFarm(1890);
+            Assert.That(Ground(SupplySource.Farm).Select(crate => crate.EntityId), Is.EquivalentTo(expected));
+            Assert.That(JsonUtility.ToJson(encounter.Farming.LootLedgerSnapshot()), Is.EqualTo(JsonUtility.ToJson(late)));
+
+            SupplyCrate[] Ground(SupplySource source) =>
+                encounter.SupplyCrates.Where(crate => crate.Source == source && !crate.IsEmpty).ToArray();
+
+            static void CheckRound(int seconds, FarmLootLedger previous, FarmLootLedger current, int[] expectedAttempts)
+            {
+                var counts = current.scheduled.Select((now, i) =>
+                {
+                    var then = previous == null ? default : previous.scheduled[i];
+                    return (Attempts: now.Attempts - then.Attempts, Piles: now.piles - then.piles,
+                        Units: now.units - then.units, Skipped: now.skipped - then.skipped,
+                        Failed: now.noPosition - then.noPosition);
+                }).ToArray();
+                Assert.That(counts.Select(row => row.Attempts), Is.EqualTo(expectedAttempts));
+                Assert.That(counts.All(row => row.Piles + row.Skipped + row.Failed == row.Attempts && row.Units >= row.Piles), Is.True);
+                Debug.Log($"TFCORE38L round {seconds} [attempts/piles/units/skipped/position]: " +
+                    string.Join(" ", counts.Select(row => $"{row.Attempts}/{row.Piles}/{row.Units}/{row.Skipped}/{row.Failed}")));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ProductionPartsReservationsAppearInPauseAndSurviveMenuContinue()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
@@ -1762,8 +1846,9 @@ namespace TaskForce.Rts.Tests
             var groundIds = GroundIds();
 
             Click("Pause Match");
-            Assert.That(GameObject.Find("Parts Loot Status").GetComponent<Text>().text,
-                Is.EqualTo(UiText.Get("SavePartLootStatus", 55)));
+            Click("Open Loot Details");
+            Assert.That(GameObject.Find("Loot LootParts LootSkipped").GetComponent<Text>().text, Is.EqualTo("55"));
+            Click("Close Loot Details");
             Click("Resume Match");
             yield return null;
 
@@ -1777,8 +1862,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(encounter.Farming.PartsReserved, Is.EqualTo(reserved));
             Assert.That(GroundIds(), Is.EquivalentTo(groundIds));
             Click("Pause Match");
-            Assert.That(GameObject.Find("Parts Loot Status").GetComponent<Text>().text,
-                Is.EqualTo(UiText.Get("SavePartLootStatus", reserved)));
+            Click("Open Loot Details");
+            Assert.That(GameObject.Find("Loot LootParts LootSkipped").GetComponent<Text>().text, Is.EqualTo(reserved.ToString()));
 
             Guid[] GroundIds() => encounter.SupplyCrates.Where(crate => !crate.IsEmpty && crate.Source == SupplySource.Farm)
                 .Select(crate => crate.EntityId).ToArray();
