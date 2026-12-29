@@ -35,6 +35,7 @@ namespace TaskForce.Rts
                 (saved.entities?.scheduledLoot?.splitEquipment == true) != scheduledGearQa ||
                 (saved.entities?.scheduledLoot?.occupiedSeatQa == true) != scheduledSeatQa)
                 return CheckpointStatus.Incompatible;
+            if (!MatchMapNotes.Valid(saved.mapNotes, mapPreview.Bounds)) return CheckpointStatus.Corrupt;
             if (!EnsureDeploymentSlots(saved.squad.members.Length))
                 return CheckpointStatus.Unavailable;
 
@@ -54,6 +55,7 @@ namespace TaskForce.Rts
                 status = staged.Resume(saved, this, settings.formation);
                 if (status != CheckpointStatus.Ok) return status;
                 staged.CameraBookmarks.Restore(saved.cameraBookmarks);
+                staged.MapNotes.Restore(saved.mapNotes);
                 TeamName = saved.squad.teamName;
                 ActiveEncounter = staged;
                 staged.AttachEncyclopedia(profile, settings.supplies);

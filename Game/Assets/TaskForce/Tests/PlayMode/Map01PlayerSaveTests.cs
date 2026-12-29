@@ -6,6 +6,7 @@ using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.AI;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
@@ -4394,6 +4395,88 @@ namespace TaskForce.Rts.Tests
                 Assert.That(inventory.IsUsing, Is.True);
                 inventory.AdvanceUse(actor, Time.timeAsDouble + .51);
                 Assert.That(inventory.Quantity(number - 1), Is.Zero);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator MapNotesEditAndContinueWithoutMovingSelectedMembers()
+        {
+            foreach (int count in new[] { 1, 8 })
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                var profile = new TraitProfile();
+                Assert.That(Map01Probe.DeployRosterForProbe(command, profile, count), Is.True);
+                SkipRoamingFixture(command.ActiveEncounter);
+                yield return null;
+                yield return null;
+
+                var input = command.GetComponent<RtsInputController>();
+                var camera = input.CameraController;
+                var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                var selection = command.GetComponent<UnitSelection>();
+                foreach (var member in command.SquadMembers) selection.SelectSingle(member, true);
+                Assert.That(selection.Selected.Count, Is.EqualTo(count));
+                var pose = camera.CaptureMatchPose();
+                var minimap = GameObject.Find("Map01 Minimap").GetComponent<RectTransform>();
+                var bounds = command.MinimapLayout.Bounds;
+                var point = RectTransformUtility.WorldToScreenPoint(null, minimap.TransformPoint(minimap.rect.center));
+
+                Click("Open Map Notes");
+                Click("Pick Map Note Point");
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                var hits = new List<RaycastResult>();
+                EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = point }, hits);
+                Assert.That(hits.First().gameObject.name, Is.EqualTo("Map Notes Input Shield"),
+                    string.Join(", ", hits.Select(hit => hit.gameObject.name)));
+                Assert.That(hud.HandleMinimapClick(point, null, PointerEventData.InputButton.Right, focused: true), Is.False);
+                Assert.That(hud.HandleMinimapClick(point, null, PointerEventData.InputButton.Left, focused: false), Is.False);
+                Assert.That(hud.HandleMinimapClick(point, null, PointerEventData.InputButton.Left, focused: true), Is.True);
+                var nameField = GameObject.Find("Map Note Name").GetComponent<InputField>();
+                Assert.That(nameField.textComponent.supportRichText, Is.False);
+                nameField.text = "Memo A";
+                Click("Cycle Map Note Color");
+                Click("Cycle Map Note Icon");
+                Click("Save Map Note");
+                var notes = command.ActiveEncounter.MapNotes;
+                var original = notes.Entries.Single();
+                Assert.That(Vector2.Distance(original.point, bounds.center), Is.LessThan(.01f));
+                Assert.That(original.color, Is.EqualTo(MapNoteColor.Cyan));
+                Assert.That(original.icon, Is.EqualTo(MapNoteIcon.Exclamation));
+                Assert.That(GameObject.Find("Minimap note 1").GetComponent<Text>().raycastTarget, Is.False);
+                Assert.That(command.SquadMembers.All(member => !member.Navigation.HasDestination), Is.True);
+                Assert.That(camera.CaptureMatchPose(), Is.EqualTo(pose));
+
+                Click("Map Note Row 1");
+                nameField.text = "Memo B";
+                Click("Save Map Note");
+                var edited = notes.Entries.Single();
+                Assert.That(edited.id, Is.EqualTo(original.id));
+                Assert.That(edited.name, Is.EqualTo("Memo B"));
+                nameField.text = "Discard me";
+                Assert.That(input.HandleEscape(), Is.True);
+                Assert.That(hud.MapNotesOpen, Is.False);
+                Assert.That(notes.Entries.Single().name, Is.EqualTo("Memo B"));
+                yield return null;
+
+                string slot = "Map notes " + count;
+                yield return SaveGeneratorAndReturn(profile, slot);
+                MapMatchCheckpoint saved;
+                (command, saved) = ContinueGeneratorSave(profile, slot);
+                yield return null;
+                yield return null;
+                Assert.That(saved.mapNotes, Is.EqualTo(new[] { edited }));
+                Assert.That(command.ActiveEncounter.MapNotes.Entries, Is.EqualTo(saved.mapNotes));
+                Assert.That(command.SquadMembers.Count, Is.EqualTo(count));
+                Click("Open Map Notes");
+                Click("Map Note Row 1");
+                Click("Delete Map Note");
+                Assert.That(command.ActiveEncounter.MapNotes.Entries, Is.Empty);
+                Assert.That(GameObject.Find("Minimap note 1"), Is.Null);
+                Click("Close Map Notes");
             }
         }
 

@@ -395,6 +395,57 @@ namespace TaskForce.Rts.Tests
             finally { Time.timeScale = timeScale; }
         }
 
+        [UnityTest]
+        public IEnumerator MapNotesPanelFitsHdFhdAndQhdAtLargeUiScale()
+        {
+            Assert.That(Application.isBatchMode && !TraitProfile.RegularProfileAllowed, Is.True);
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = StartCaptureMatch(8);
+            yield return null;
+            yield return null;
+            var hud = Object.FindFirstObjectByType<PrototypeHud>();
+            var canvas = hud.GameplayCanvas;
+            var view = command.GetComponent<RtsInputController>().CameraController.ViewCamera;
+            Click("Open Map Notes");
+            var panel = GameObject.Find("Map Notes").GetComponent<RectTransform>();
+            var minimap = GameObject.Find("Map01 Minimap").GetComponent<RectTransform>();
+            var button = GameObject.Find("Open Map Notes").GetComponent<RectTransform>();
+            foreach (var size in new[] { new Vector2Int(1280, 720), new Vector2Int(1920, 1080), new Vector2Int(2560, 1440) })
+            {
+                var state = new CanvasState(canvas);
+                var originalTarget = view.targetTexture;
+                float originalAspect = view.aspect;
+                var target = new RenderTexture(size.x, size.y, 24);
+                try
+                {
+                    Assert.That(target.Create(), Is.True);
+                    view.targetTexture = target;
+                    view.aspect = size.x / (float)size.y;
+                    state.Configure(view, 5, size, 120);
+                    Canvas.ForceUpdateCanvases();
+                    var noteBounds = ScreenBounds(panel, view);
+                    var openBounds = ScreenBounds(button, view);
+                    var mapBounds = ScreenBounds(minimap, view);
+                    Assert.That(noteBounds.xMin, Is.GreaterThanOrEqualTo(0));
+                    Assert.That(noteBounds.xMax, Is.LessThanOrEqualTo(size.x));
+                    Assert.That(noteBounds.yMin, Is.GreaterThanOrEqualTo(0));
+                    Assert.That(noteBounds.yMax, Is.LessThanOrEqualTo(size.y));
+                    Assert.That(noteBounds.Overlaps(mapBounds) || noteBounds.Overlaps(openBounds), Is.False);
+                    Assert.That(openBounds.Overlaps(mapBounds), Is.False);
+                }
+                finally
+                {
+                    state.Restore();
+                    view.targetTexture = originalTarget;
+                    view.aspect = originalAspect;
+                    Object.DestroyImmediate(target);
+                }
+                yield return null;
+            }
+            Click("Close Map Notes");
+        }
+
         private static UnitCommand StartCaptureMatch(int count)
         {
             var command = Object.FindFirstObjectByType<UnitCommand>();

@@ -7,6 +7,39 @@ namespace TaskForce.Rts.Tests
     public sealed class CameraSceneOptionsTests
     {
         [Test]
+        public void MapNotesValidateOptionalCheckpointRowsAndKeepIdsWhenEdited()
+        {
+            var bounds = new Rect(-1500, -1500, 3000, 3000);
+            var notes = new MatchMapNotes();
+            Assert.That(MatchMapNotes.Valid(JsonUtility.FromJson<MapMatchCheckpoint>("{}").mapNotes, bounds), Is.True);
+            var note = new MatchMapNote { name = " <b>Bridge</b> ", point = new Vector2(-3, 6) };
+            Assert.That(notes.TrySave(note, bounds, out var id), Is.True);
+            Assert.That(System.Guid.TryParseExact(id, "N", out _), Is.True);
+            var entry = notes.Entries[0];
+            Assert.That(entry.name, Is.EqualTo("<b>Bridge</b>"));
+            entry.name = "Edited";
+            entry.color = MapNoteColor.Pink;
+            entry.icon = MapNoteIcon.Hash;
+            Assert.That(notes.TrySave(entry, bounds, out var edited), Is.True);
+            Assert.That(edited, Is.EqualTo(id));
+            var snapshot = notes.Capture();
+            Assert.That(MatchMapNotes.Valid(snapshot, bounds), Is.True);
+            Assert.That(MatchMapNotes.Valid(new[] { entry, entry }, bounds), Is.False);
+            entry.point = new Vector2(float.NaN, 0);
+            Assert.That(MatchMapNotes.Valid(new[] { entry }), Is.False);
+            entry.point = new Vector2(1501, 0);
+            Assert.That(MatchMapNotes.Valid(new[] { entry }, bounds), Is.False);
+            entry.point = Vector2.zero;
+            entry.name = " ";
+            Assert.That(notes.TrySave(entry, bounds, out _), Is.False);
+            var restored = new MatchMapNotes();
+            restored.Restore(snapshot);
+            Assert.That(restored.Entries[0].id, Is.EqualTo(id));
+            Assert.That(restored.Delete(id), Is.True);
+            Assert.That(restored.Entries, Is.Empty);
+        }
+
+        [Test]
         public void CameraBookmarkSaveFieldIsOptionalAndRejectsInvalidRows()
         {
             var legacy = JsonUtility.FromJson<MapMatchCheckpoint>("{}");

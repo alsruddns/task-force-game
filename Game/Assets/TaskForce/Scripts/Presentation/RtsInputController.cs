@@ -218,7 +218,7 @@ namespace TaskForce.Rts
                 return;
             }
             menuWasOpen = false;
-            if (menu?.BlocksWorldInput == true)
+            if (cameraHud?.MapNotesOpen == true || menu?.BlocksWorldInput == true)
             {
                 CancelGesture();
                 return;
@@ -496,7 +496,10 @@ namespace TaskForce.Rts
         {
             if (!focused || keys == null) return false;
             if (menu?.SaveMenuOpen == true && menu.ReadShortcutCapture(keys)) return true;
-            if (EventSystem.current?.currentSelectedGameObject?.GetComponentInParent<InputField>() != null) return false;
+            var textField = EventSystem.current?.currentSelectedGameObject?.GetComponentInParent<InputField>();
+            if (cameraHud?.MapNotesOpen == true)
+                return keys.escapeKey.wasPressedThisFrame && textField?.isFocused != true && HandleEscape();
+            if (textField != null) return false;
 
             if (keys.escapeKey.wasPressedThisFrame)
             {
@@ -519,6 +522,7 @@ namespace TaskForce.Rts
             var menu = command.GetComponent<FormationPanel>();
             if (menu?.SaveMenuOpen == true) return menu.HandleSaveMenuEscape();
             if (menu?.BlocksWorldInput == true) return false;
+            if (cameraHud?.CloseMapNotes() == true) return true;
             if (command.SandboxMember != null)
             {
                 if (!command.AcceptsSandboxInput) return false;
@@ -625,7 +629,7 @@ namespace TaskForce.Rts
 
         internal void IssueWorldMove(Vector2 position)
         {
-            if (command.GetComponent<FormationPanel>()?.BlocksWorldInput == true) return;
+            if (cameraHud?.MapNotesOpen == true || command.GetComponent<FormationPanel>()?.BlocksWorldInput == true) return;
             if (command.SandboxMember != null)
             {
                 if (command.AcceptsSandboxInput)
@@ -721,7 +725,7 @@ namespace TaskForce.Rts
         private bool HasWorldPointerGesture => selecting || targeting || PreparingJump ||
             aimedSkill != null || aimedItem != null || placingMarker || placingTestFlare;
 
-        internal bool AllowsSupplyPreview(Vector2 position) => !HasWorldPointerGesture && !IsOverUi(position);
+        internal bool AllowsSupplyPreview(Vector2 position) => cameraHud?.MapNotesOpen != true && !HasWorldPointerGesture && !IsOverUi(position);
 
         private bool IsOverUi(Vector2 position)
         {

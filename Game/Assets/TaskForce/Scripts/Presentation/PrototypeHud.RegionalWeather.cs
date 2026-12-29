@@ -75,6 +75,7 @@ namespace TaskForce.Rts
             mapEvacuation = CreateBarPart("Rescue ship marker", disasterMap, new Color(.33f, .94f, .53f));
             disasterMap.gameObject.SetActive(false);
             CreateSideObjectiveHud();
+            CreateMapNotes(canvas);
         }
 
         private static void CreateMapTerrain(RectTransform terrain, Map01Layout layout)
@@ -193,6 +194,7 @@ namespace TaskForce.Rts
         internal bool HandleMinimapClick(Vector2 screen, Camera eventCamera, PointerEventData.InputButton button, bool focused)
         {
             if (!focused) return false;
+            if (MapNotesOpen) return button == PointerEventData.InputButton.Left && TryPickMapNotePoint(screen, eventCamera);
             if (button == PointerEventData.InputButton.Left) return TryPanMinimap(screen, eventCamera);
             return button == PointerEventData.InputButton.Right &&
                 TryMinimapClickPoint(screen, eventCamera, out var world) && input.TryIssueMinimapMove(world);
@@ -200,7 +202,7 @@ namespace TaskForce.Rts
 
         internal bool TryPanMinimap(Vector2 screen, Camera eventCamera)
         {
-            if (!TryMinimapClickPoint(screen, eventCamera, out var world)) return false;
+            if (MapNotesOpen || !TryMinimapClickPoint(screen, eventCamera, out var world)) return false;
             cameraController.FocusMapPoint(new Vector3(world.x, 0f, world.y));
             return true;
         }
@@ -279,7 +281,9 @@ namespace TaskForce.Rts
             var encounter = command.ActiveEncounter;
             bool visible = encounter != null && !encounter.MatchEnded && command.Display.Shows(HudDisplay.Minimap);
             disasterMap.gameObject.SetActive(visible);
+            if (!visible || !command.AcceptsWorldInput) CloseMapNotes();
             if (!visible) return;
+            RefreshMapNoteMarks();
 
             var bounds = command.MinimapLayout.Bounds;
             var canvas = (RectTransform)disasterMap.parent;
