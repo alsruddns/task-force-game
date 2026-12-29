@@ -14,27 +14,28 @@ namespace TaskForce.Rts.Tests
 {
     public sealed class Map01TreeVariantTests
     {
-        private const string Id = "44e57c11dc794aa19e59b6664277804c";
-        private static readonly Vector3 Position = new(-1046, 0, -1200);
+        private const string Id = "6347a4a4a7394a1f860bc7bd55e39530";
+        private static readonly Vector3 Position = new(-1040, 0, 770);
         private static readonly FieldInfo LayoutField =
             typeof(UnitCommand).GetField("mapPreview", BindingFlags.Instance | BindingFlags.NonPublic);
 
         [UnityTest]
-        public IEnumerator ContinueRestoresAuthoredTreeWithoutRerolling()
+        public IEnumerator ContinueRestoresProductionTreeWithoutRerolling()
         {
             var profile = new TraitProfile();
             float beforeScale = Time.timeScale;
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-TreeVariants-" + Guid.NewGuid().ToString("N"));
-            Map01Layout originalRunLayout = null, resumeLayout = null;
+            Map01Layout resumeLayout = null;
             try
             {
                 yield return SceneManager.LoadSceneAsync("Map01");
                 yield return null;
                 var command = Object.FindFirstObjectByType<UnitCommand>();
                 command.UseIsolatedSaves(folder);
-                var site = MakeSite();
-                originalRunLayout = Configure(command);
-                Assert.That(originalRunLayout.infectedTreePercent, Is.EqualTo(10));
+                var site = RegisteredSite();
+                var layout = (Map01Layout)LayoutField.GetValue(command);
+                Assert.That(layout.enableTreeVariants, Is.True);
+                Assert.That(layout.infectedTreePercent, Is.EqualTo(10));
                 Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
                 Time.timeScale = 0;
                 yield return null;
@@ -63,7 +64,7 @@ namespace TaskForce.Rts.Tests
                 Time.timeScale = 1;
                 Click("Pause Match");
                 Click("Save and End Match Session");
-                GameObject.Find("Match Slot Name").GetComponent<InputField>().text = "Tree fixture";
+                GameObject.Find("Match Slot Name").GetComponent<InputField>().text = "Decorative tree";
                 Click("Confirm Match Save");
                 yield return null;
                 yield return null;
@@ -72,7 +73,7 @@ namespace TaskForce.Rts.Tests
                 command.UseIsolatedSaves(folder);
                 command.GetComponent<FormationPanel>().UseTraitProfile(profile);
                 resumeLayout = Configure(command, expected == TreeVariant.Infected ? 0 : 100);
-                site = MakeSite();
+                site = RegisteredSite();
                 yield return null;
                 Click("Match Save Browser");
                 Click("Continue Slot 0");
@@ -88,7 +89,6 @@ namespace TaskForce.Rts.Tests
             finally
             {
                 Time.timeScale = beforeScale;
-                if (originalRunLayout != null) Object.Destroy(originalRunLayout);
                 if (resumeLayout != null) Object.Destroy(resumeLayout);
                 if (Directory.Exists(folder))
                 {
@@ -103,49 +103,45 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator UnconfiguredLayoutLeavesAuthoredVisualAndRecordsNoVariant()
+        public IEnumerator ZeroPercentShowsNormalTree() => VerifyForcedAppearance(0, TreeVariant.Normal);
+
+        [UnityTest]
+        public IEnumerator HundredPercentShowsInfectedTree() => VerifyForcedAppearance(100, TreeVariant.Infected);
+
+        private static IEnumerator VerifyForcedAppearance(float percent, TreeVariant expected)
         {
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
             var command = Object.FindFirstObjectByType<UnitCommand>();
-            var layout = (Map01Layout)LayoutField.GetValue(command);
-            Assert.That(layout.enableTreeVariants, Is.False);
-            Assert.That(layout.infectedTreePercent, Is.EqualTo(10));
-            Assert.That(Object.FindObjectsByType<TreeVariantSite>(FindObjectsInactive.Include, FindObjectsSortMode.None), Is.Empty);
-            var site = MakeSite();
-            Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
-            Assert.That(site.normalVisual.enabled, Is.True);
-            Assert.That(site.infectedVisual.enabled, Is.False);
-            Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var checkpoint), Is.EqualTo(CheckpointStatus.Ok));
-            Assert.That(checkpoint.entities.treeVariants, Is.Null);
+            var site = RegisteredSite();
+            var layout = Configure(command, percent);
+            try
+            {
+                Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+                Assert.That(site.normalVisual.enabled, Is.EqualTo(expected == TreeVariant.Normal));
+                Assert.That(site.infectedVisual.enabled, Is.EqualTo(expected == TreeVariant.Infected));
+                Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var snapshot), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(snapshot.entities.treeVariants.Single().variant, Is.EqualTo(expected));
+            }
+            finally { Object.Destroy(layout); }
         }
 
-        private static Map01Layout Configure(UnitCommand command, float? percent = null)
+        private static Map01Layout Configure(UnitCommand command, float percent)
         {
             var layout = Object.Instantiate((Map01Layout)LayoutField.GetValue(command));
-            layout.enableTreeVariants = true;
-            if (percent.HasValue) layout.infectedTreePercent = percent.Value;
+            layout.infectedTreePercent = percent;
             LayoutField.SetValue(command, layout);
             return layout;
         }
 
-        private static TreeVariantSite MakeSite()
+        private static TreeVariantSite RegisteredSite()
         {
-            var root = new GameObject("Tree variant fixture");
-            root.transform.position = Position;
-            var site = root.AddComponent<TreeVariantSite>();
-            site.siteId = Id;
-            site.normalVisual = ChildVisual("Normal placeholder");
-            site.infectedVisual = ChildVisual("Infected placeholder");
-            site.infectedVisual.enabled = false;
+            var site = Object.FindObjectsByType<TreeVariantSite>(FindObjectsInactive.Include, FindObjectsSortMode.None).Single();
+            Assert.That(site.siteId, Is.EqualTo(Id));
+            Assert.That(site.transform.position, Is.EqualTo(Position));
+            Assert.That(site.GetComponentsInChildren<Collider>(true), Is.Empty);
+            Assert.That(site.GetComponentsInChildren<UnityEngine.AI.NavMeshObstacle>(true), Is.Empty);
             return site;
-
-            Renderer ChildVisual(string name)
-            {
-                var child = new GameObject(name, typeof(MeshRenderer));
-                child.transform.SetParent(root.transform, false);
-                return child.GetComponent<MeshRenderer>();
-            }
         }
 
         private static void Click(string name)
