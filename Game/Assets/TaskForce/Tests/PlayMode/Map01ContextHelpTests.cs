@@ -68,7 +68,7 @@ namespace TaskForce.Rts.Tests
                 Click("Encyclopedia Back");
                 yield return null;
                 yield return null;
-                Assert.That(Map01Probe.HelpCaption(), Is.EqualTo(UiText.Get("HelpUnspent")));
+                Assert.That(Map01Probe.HelpCaption(), Is.EqualTo(UiText.Get("HelpUnspent", keys.KeyLabel(ShortcutAction.SkillInvestment))));
                 Click("Dismiss Context Help");
                 command.SquadMembers[0].GetComponent<Combatant>().TryApplyInjury(Injury.Concussion, Time.timeAsDouble);
                 yield return null;

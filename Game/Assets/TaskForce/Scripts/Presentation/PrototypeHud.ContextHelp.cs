@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace TaskForce.Rts
@@ -86,7 +87,10 @@ namespace TaskForce.Rts
                     available |= HelpTopic.Selection;
                     if (now < fullHelpUntil && helpSupplyUnit == inspectedUnit) available |= HelpTopic.InventoryFull;
                     if (inventorySubject?.Overload > 0) available |= HelpTopic.Overload;
-                    if (inspectedUnit.Progression is { } progress && (progress.SkillPoints > 0 || progress.AttributePoints > 0))
+                    if (encounter.IsProductionSurvival && !command.QaRolePreview &&
+                        encounter.Evacuation.Phase == EvacuationPhase.Hidden &&
+                        inspectedUnit.Progression?.SkillPoints > 0 &&
+                        command.TryGetInvestmentTarget(inspectedUnit, out _) && !(detailsOpen && growthOpen && growthSkills))
                         available |= HelpTopic.Unspent;
                     if (infected || healthSubject.CanTreat(InjuryTreatment.FirstAidItem)) available |= HelpTopic.Injury;
                 }
@@ -108,6 +112,9 @@ namespace TaskForce.Rts
             {
                 HelpTopic.Selection => UiText.Get("HelpSelection", keys.KeyLabel(ShortcutAction.WorldCommand), keys.KeyLabel(ShortcutAction.QueueModifier)),
                 HelpTopic.Rescue => UiText.Get("HelpRescue", keys.KeyLabel(ShortcutAction.WorldCommand)),
+                HelpTopic.Unspent => keys[ShortcutAction.SkillInvestment] == Key.None
+                    ? UiText.Get("HelpUnspentMenu")
+                    : UiText.Get("HelpUnspent", keys.KeyLabel(ShortcutAction.SkillInvestment)),
                 HelpTopic.Injury => UiText.Get(infected ? "HelpInfection" : "HelpInjury"),
                 _ => UiText.Get("Help" + topic)
             };

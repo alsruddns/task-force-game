@@ -17,6 +17,7 @@ namespace TaskForce.Rts.Tests
     {
         private string folder;
         private float originalScale;
+        private string isolatedHelpPreference;
 
         [SetUp]
         public void Configure()
@@ -29,6 +30,11 @@ namespace TaskForce.Rts.Tests
         public void Cleanup()
         {
             Time.timeScale = originalScale;
+            if (isolatedHelpPreference != null)
+            {
+                PlayerPrefs.DeleteKey(isolatedHelpPreference);
+                isolatedHelpPreference = null;
+            }
             if (!Directory.Exists(folder)) return;
             foreach (string category in Directory.GetDirectories(folder))
             {
@@ -7201,6 +7207,102 @@ namespace TaskForce.Rts.Tests
             input.ConfirmInventoryPoint(restoredPoint);
             Assert.That(unit.Inventory.At(1), Is.Null);
             Assert.That(encounter.FlareVision.Areas, Has.Count.EqualTo(4));
+        }
+
+        [UnityTest]
+        public IEnumerator UnspentSkillHelpUsesLiveBindingAndSurvivesContinueWithoutRepeating()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            isolatedHelpPreference = "taskforce.test.sp-help." + Guid.NewGuid().ToString("N");
+            var options = command.Display = GameDisplayOptions.Open(isolatedHelpPreference, persist: true, migrateRoster: false);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var member = command.SquadMembers.Single();
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            yield return null;
+            yield return null;
+            Assert.That(GameObject.Find("Weather Radio Message"), Is.Not.Null);
+            Assert.That(options.SeenHelp.HasFlag(HelpTopic.Unspent), Is.False);
+
+            options.Toggle(HudDisplay.Radio);
+            options.Toggle(HudDisplay.Dialogue);
+            options.Toggle(HudDisplay.ImportantDialogue);
+            yield return null;
+            Click("Dismiss Context Help"); // Ordinary selection tip shown before the SP tip.
+            yield return null;
+            yield return null;
+            Assert.That(member.Progression.SkillPoints, Is.GreaterThan(0));
+            Assert.That(Map01Probe.HelpCaption(), Is.EqualTo(UiText.Get("HelpUnspent", "O")));
+            Assert.That(GameObject.Find("Context Help Encyclopedia"), Is.Null);
+
+            var keys = options.Shortcuts;
+            var action = ShortcutAction.SkillInvestment;
+            Assert.That(keys.Bind(action, UnityEngine.InputSystem.Key.J, out _), Is.EqualTo(ShortcutBindResult.Applied));
+            double before = encounter.Evacuation.Elapsed;
+            yield return null;
+            Assert.That(encounter.Evacuation.Elapsed, Is.GreaterThan(before));
+            Assert.That(Map01Probe.HelpCaption(), Is.EqualTo(UiText.Get("HelpUnspent", "J")));
+            Assert.That(keys.Bind(action, UnityEngine.InputSystem.Key.None, out _), Is.EqualTo(ShortcutBindResult.Applied));
+            yield return null;
+            Assert.That(Map01Probe.HelpCaption(), Is.EqualTo(UiText.Get("HelpUnspentMenu")));
+
+            const string name = "Unspent SP help";
+            yield return SaveGeneratorAndReturn(profile, name);
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            options = command.Display = GameDisplayOptions.Open(isolatedHelpPreference, persist: true, migrateRoster: false);
+            var (restoredCommand, _) = ContinueGeneratorSave(profile, name);
+            command = restoredCommand;
+            yield return null;
+            yield return null;
+            member = command.SquadMembers.Single();
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            yield return null;
+            Assert.That(options.Shortcuts[action], Is.EqualTo(UnityEngine.InputSystem.Key.None));
+            Assert.That(member.Progression.SkillPoints, Is.GreaterThan(0));
+            Assert.That(options.SeenHelp.HasFlag(HelpTopic.Unspent), Is.True);
+            Assert.That(Map01Probe.HelpCaption(), Is.Null);
+
+            OpenHelpOptions();
+            Click("Toggle Context Help");
+            Click("Reset Context Help");
+            CloseHelpOptions();
+            yield return null;
+            Assert.That(options.SeenHelp, Is.EqualTo(HelpTopic.None));
+            Assert.That(Map01Probe.HelpCaption(), Is.Null);
+
+            OpenHelpOptions();
+            Click("Toggle Context Help");
+            CloseHelpOptions();
+            yield return null;
+            yield return null;
+            Click("Dismiss Context Help");
+            yield return null;
+            yield return null;
+            Assert.That(Map01Probe.HelpCaption(), Is.EqualTo(UiText.Get("HelpUnspentMenu")));
+            encounter = command.ActiveEncounter;
+            encounter.Evacuation.Advance(2700 - encounter.Evacuation.Elapsed);
+            yield return null;
+            Assert.That(Map01Probe.HelpCaption(), Is.Null, "The revealed rescue marker takes precedence over growth help.");
+            Assert.That(GameObject.Find("Rescue ship marker"), Is.Not.Null);
+
+            static void OpenHelpOptions()
+            {
+                Click("Pause Match");
+                Click("Open Display Options");
+                Click("Open Context Help Options");
+            }
+
+            static void CloseHelpOptions()
+            {
+                Click("Back from Context Help Options");
+                Click("Back from Display Options");
+                Click("Resume Match");
+            }
         }
 
         [UnityTest]
