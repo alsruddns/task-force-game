@@ -15,6 +15,19 @@ namespace TaskForce.Rts
         internal const int StorageSlots = 8;
         private readonly bool isStorage, sandboxPack;
         internal static UnitInventory CreateSandboxPack() => new(GeneralSlots, GeneralSlots, null, sandboxPack: true);
+        internal static UnitInventory RestoreSandboxPack(SandboxPreset.Supply[] supplies, Func<string, ItemDefinition> resolve)
+        {
+            var pack = CreateSandboxPack();
+            foreach (var item in supplies)
+            {
+                var definition = resolve(item.id);
+                if (!IsSandboxRecovery(definition) || (uint)item.slot >= pack.Capacity || pack.At(item.slot) != null ||
+                    item.quantity <= 0 || item.quantity > definition.StackLimit) return null;
+                for (int i = 0; i < item.quantity; i++) pack.StoreAt(item.slot, new ItemInstance(definition));
+            }
+            return pack;
+        }
+
         internal static UnitInventory CreateStorage() => new(StorageSlots, StorageSlots, null, isStorage: true);
         internal bool StorageEmpty
         {

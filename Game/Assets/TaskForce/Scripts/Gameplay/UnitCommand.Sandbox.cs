@@ -177,12 +177,72 @@ namespace TaskForce.Rts
             return (hp, mp, stamina, affected);
         }
 
+        internal SandboxPreset CaptureSandboxPreset(MatchCameraPose camera)
+        {
+            if (!AcceptsSandboxInput || SandboxMember.Inventory.IsUsing || SandboxStorageAiming || SandboxStorageWorking)
+                return null;
+            var member = SandboxMember;
+            if (!TrySandboxPresetPosition(member.transform.position, out var position)) return null;
+            var items = new List<SandboxPreset.Supply>(member.Inventory.Capacity);
+            for (int slot = 0; slot < member.Inventory.Capacity; slot++)
+            {
+                var item = member.Inventory.At(slot);
+                if (!UnitInventory.IsSandboxRecovery(item?.Definition)) continue;
+                items.Add(new SandboxPreset.Supply
+                {
+                    slot = slot, id = item.Definition.Id, quantity = member.Inventory.Quantity(slot)
+                });
+            }
+            var (health, energy, stamina, affected) = SandboxRecovery;
+            return new SandboxPreset
+            {
+                position = position, yaw = member.transform.eulerAngles.y, camera = camera,
+                health = health, energy = energy, stamina = stamina, affected = affected, supplies = items.ToArray()
+            };
+        }
+
+        internal bool ApplySandboxPreset(SandboxPreset preset)
+        {
+            if (SandboxMember == null || preset?.Valid != true) return false;
+            var maximum = SandboxRecoveryMaximum;
+            if (preset.health > maximum.Health || preset.energy > maximum.Energy || preset.stamina > maximum.Stamina)
+                return false;
+            if (!TrySandboxPresetPosition(preset.position, out var target)) return false;
+            var pack = UnitInventory.RestoreSandboxPack(preset.supplies, FindSandboxSupply);
+            return pack != null && RestartSandboxAt(new Pose(target, Quaternion.Euler(0f, preset.yaw, 0f)), pack,
+                (preset.health, preset.energy, preset.stamina, preset.affected));
+
+            ItemDefinition FindSandboxSupply(string id)
+            {
+                foreach (var candidate in SandboxSupplyOptions)
+                    if (candidate.Id == id) return candidate;
+                return null;
+            }
+        }
+
+        private bool TrySandboxPresetPosition(Vector3 position, out Vector3 target)
+        {
+            target = default;
+            var navigation = SandboxMember.Navigation;
+            var bounds = mapPreview.Bounds;
+            return navigation.IsReady && bounds.Contains(MapRoute.Flat(position)) &&
+                navigation.TrySpawnPosition(position, .2f, out target) && bounds.Contains(MapRoute.Flat(target)) &&
+                SandboxPlacementFloors?.AllowsMoveSnap(position, target) != false;
+        }
+
         internal bool ResetSandboxSession()
         {
             if (!AcceptsSandboxInput) return false;
+            var maximum = SandboxRecoveryMaximum;
+            return RestartSandboxAt(sandboxInitialPose, UnitInventory.CreateSandboxPack(),
+                (maximum.Health, maximum.Energy, maximum.Stamina, false));
+        }
+
+        private bool RestartSandboxAt(Pose pose, UnitInventory pack, (double Health, double Energy, double Stamina, bool Affected) recovery)
+        {
             var member = SandboxMember;
             var navigation = member.Navigation;
-            if (!navigation.IsReady || !navigation.Agent.Warp(sandboxInitialPose.position))
+            if (!navigation.IsReady || !navigation.Agent.Warp(pose.position))
             {
                 ReportSandboxSupply("SandboxResetUnavailable");
                 return false;
@@ -190,17 +250,18 @@ namespace TaskForce.Rts
 
             navigation.Stop();
             navigation.ResetStamina();
-            member.transform.rotation = sandboxInitialPose.rotation;
+            member.transform.rotation = pose.rotation;
             member.Inventory.CancelUse();
-            member.Inventory = UnitInventory.CreateSandboxPack();
+            member.Inventory = pack;
             SandboxPiles = Array.Empty<SupplyCrate>();
             ResetSandboxStorage();
-            RestoreSandboxRecovery();
+            SandboxRecovery = recovery;
             selection.SelectSingle(member, false);
             sandboxEnteredFrame = Time.frameCount;
             ReportSandboxSupply("SandboxResetApplied");
             return true;
         }
+
 
         private void RestoreSandboxRecovery()
         {

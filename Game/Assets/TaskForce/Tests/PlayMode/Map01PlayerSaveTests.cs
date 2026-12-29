@@ -1346,6 +1346,57 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SandboxNamedPresetRestoresOnlyTheSupportedSessionSetup()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var camera = Object.FindFirstObjectByType<RtsCameraController>();
+            Click("Open Sandbox Mode");
+            Click("Enter Sandbox Session");
+            yield return null;
+            yield return null;
+
+            var member = command.SandboxMember;
+            var originalCamera = camera.CaptureMatchPose();
+            var position = member.transform.position;
+            Click("Set Sandbox Recovery Sample");
+            Click("Place Sandbox stamina");
+            Click("Pick Up Sandbox Supply");
+            camera.FocusMapPoint(position + Vector3.right * 30);
+            var expectedCamera = camera.CaptureMatchPose();
+            Click("Open Sandbox Presets");
+            GameObject.Find("Sandbox Preset Name").GetComponent<InputField>().text = "Recovery start";
+            Click("Save Sandbox Preset");
+            Click("Close Sandbox Presets");
+            yield return null;
+
+            Click("Reset Sandbox Session");
+            yield return null;
+            Assert.That(member.Inventory.StorageEmpty, Is.True);
+            Assert.That(camera.Focus, Is.EqualTo(originalCamera.focus));
+            Click("Open Sandbox Presets");
+            Click("Load Sandbox Preset");
+            Click("Close Sandbox Presets");
+            yield return null;
+            Assert.That(Vector3.Distance(member.transform.position, position), Is.LessThan(.2f));
+            Assert.That(camera.CaptureMatchPose(), Is.EqualTo(expectedCamera));
+            Assert.That(command.SandboxRecovery, Is.EqualTo((1d, 0d, 0d, true)));
+            Assert.That(member.Inventory.Count("stamina"), Is.EqualTo(1));
+            Assert.That(command.SandboxPiles, Is.Empty);
+            Assert.That(command.ActiveEncounter, Is.Null);
+
+            camera.ResetCamera();
+            Click("Reset Sandbox Session");
+            yield return null;
+            Assert.That(camera.CaptureMatchPose(), Is.EqualTo(expectedCamera));
+            Assert.That(member.Inventory.Count("stamina"), Is.EqualTo(1));
+            Click("Exit Sandbox Session");
+            Assert.That(command.SandboxMember, Is.Null);
+            Assert.That(command.ActiveEncounter, Is.Null);
+        }
+
+        [UnityTest]
         public IEnumerator FirstAidPresentationCompletesOnceAfterMovingAndContinuing()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

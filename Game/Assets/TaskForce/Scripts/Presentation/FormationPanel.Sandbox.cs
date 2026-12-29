@@ -35,6 +35,7 @@ namespace TaskForce.Rts
                 return;
             }
 
+            sandboxResetPreset = null;
             sandboxCameraBefore = sandboxCamera.CaptureMatchPose();
             sandboxCamera.FocusMapPoint(command.SandboxMember.transform.position);
             sandboxCameraInitial = sandboxCamera.CaptureMatchPose();
@@ -48,7 +49,8 @@ namespace TaskForce.Rts
             bar.rectTransform.anchorMin = bar.rectTransform.anchorMax = bar.rectTransform.pivot = new Vector2(.5f, 1);
             bar.color = new Color(.065f, .10f, .12f, .95f);
             sandboxSessionBar = bar.gameObject;
-            Label(bar.transform, UiText.Get("SandboxWorldTitle"), 12, 8, 423, 28, 19);
+            Label(bar.transform, UiText.Get("SandboxWorldTitle"), 12, 8, 277, 28, 19);
+            SaveButton(bar.transform, "Open Sandbox Presets", "SandboxPresetTitle", 293, 10, 136, OpenSandboxPresets);
             Label(bar.transform, UiText.Get("SandboxWorldHelp", command.Display.Shortcuts.KeyLabel(ShortcutAction.WorldCommand)),
                 12, 39, 423, 32, 15);
             SaveButton(bar.transform, "Exit Sandbox Session", "SandboxExitMap", 439, 10, 135, CloseSandboxSession);
@@ -62,6 +64,7 @@ namespace TaskForce.Rts
             command.SandboxSuppliesChanged -= RefreshSandboxSupplies;
             sandboxPlaceButtons.Clear();
             command.ExitSandboxSession();
+            sandboxResetPreset = null;
             sandboxSessionBar.SetActive(false);
             Destroy(sandboxSessionBar);
             sandboxStorageBar.SetActive(false);
@@ -134,8 +137,16 @@ namespace TaskForce.Rts
 
         private void ResetSandboxSession()
         {
-            if (!command.ResetSandboxSession()) return;
-            sandboxCamera.RestoreMatchPose(sandboxCameraInitial);
+            if (sandboxResetPreset != null)
+            {
+                if (!command.ApplySandboxPreset(sandboxResetPreset)) return;
+                sandboxCamera.RestoreMatchPose(sandboxResetPreset.camera);
+            }
+            else
+            {
+                if (!command.ResetSandboxSession()) return;
+                sandboxCamera.RestoreMatchPose(sandboxCameraInitial);
+            }
             SuppressWorldInputForFrame();
         }
 
@@ -185,7 +196,8 @@ namespace TaskForce.Rts
 
         private void OnGUI()
         {
-            if (Event.current.type != EventType.Repaint || command?.SandboxMember == null || command.SandboxPiles.Count == 0) return;
+            if (sandboxPresetsOpen || Event.current.type != EventType.Repaint || command?.SandboxMember == null ||
+                command.SandboxPiles.Count == 0) return;
             SupplyMarkers.Draw(sandboxCamera.ViewCamera, command.SandboxPiles, sandboxSupplyLayout, UnitCommand.SandboxSupplyVisibility);
         }
 
