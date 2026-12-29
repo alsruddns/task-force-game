@@ -3004,10 +3004,13 @@ namespace TaskForce.Rts.Tests
             yield return null;
             Assert.That(Object.FindFirstObjectByType<PrototypeHud>().ToggleSkillInvestment(), Is.True);
             var progress = medic.Progression;
+            AssertHeader(medic);
             AssertGrowthRow(GrowthSkill.Q, ClassSkills.FirstAid, 0, UiText.Get("GrowthMedicAidNext", 150));
             AssertGrowthRow(GrowthSkill.R, ClassSkills.Resurrection, 0,
                 UiText.Get("GrowthMedicReviveNext", GrowthInvestment.RequiredLevel(GrowthSkill.R, 0), 25, 4));
             Assert.That(GameObject.Find("Invest R").GetComponent<Button>().interactable, Is.False);
+            Assert.That(GameObject.Find("Invest R").GetComponentInChildren<Text>().text,
+                Is.EqualTo(UiText.Get("GrowthSkillLevelGate", GrowthInvestment.RequiredLevel(GrowthSkill.R, 0))));
             long unspent = progress.SkillPoints;
             GameObject.Find("Invest R").GetComponent<Button>().onClick.Invoke();
             Assert.That(progress.SkillPoints, Is.EqualTo(unspent));
@@ -3018,6 +3021,19 @@ namespace TaskForce.Rts.Tests
             Assert.That(progress.SkillPoints, Is.EqualTo(unspent - 1));
             AssertGrowthRow(GrowthSkill.Q, ClassSkills.FirstAid, 1, UiText.Get("GrowthMedicAidNext", 200));
 
+            Assert.That(GameObject.Find("Invest Q").GetComponentInChildren<Text>().text,
+                Is.EqualTo(UiText.Get("GrowthNoSkillPoints")));
+            Assert.That(GameObject.Find("Invest Q").GetComponent<Button>().interactable, Is.False);
+
+            var otherMedic = command.SquadMembers[1];
+            command.GetComponent<UnitSelection>().SelectSingle(otherMedic, false);
+            yield return null;
+            AssertHeader(otherMedic);
+            Assert.That(GameObject.Find("Invest Q").GetComponent<Button>().interactable, Is.True);
+            AssertGrowthRow(GrowthSkill.Q, ClassSkills.FirstAid, 0, UiText.Get("GrowthMedicAidNext", 150));
+            command.GetComponent<UnitSelection>().SelectSingle(medic, false);
+            yield return null;
+
             progress.AwardExperience(100000);
             yield return null;
             Assert.That(GameObject.Find("Invest R").GetComponent<Button>().interactable, Is.True);
@@ -3026,7 +3042,13 @@ namespace TaskForce.Rts.Tests
             AssertGrowthRow(GrowthSkill.R, ClassSkills.Resurrection, 1,
                 UiText.Get("GrowthMedicReviveNext", GrowthInvestment.RequiredLevel(GrowthSkill.R, 1), 40, 3));
 
+            AssertHeader(medic);
+            for (int rank = 1; rank < GrowthInvestment.Limit; rank++) Click("Invest Q");
+            Assert.That(progress.SkillRank(GrowthSkill.Q), Is.EqualTo(GrowthInvestment.Limit));
+            Assert.That(GameObject.Find("Invest Q").GetComponentInChildren<Text>().text, Is.EqualTo(UiText.Get("GrowthMax")));
+            Assert.That(GameObject.Find("Invest Q").GetComponent<Button>().interactable, Is.False);
             string medicId = medic.UnitId;
+            string otherMedicId = otherMedic.UnitId;
             var points = progress.SkillPoints;
             yield return SaveGeneratorAndReturn(profile, "Medic support growth");
             (command, _) = ContinueGeneratorSave(profile, "Medic support growth");
@@ -3035,9 +3057,24 @@ namespace TaskForce.Rts.Tests
             yield return null;
             Assert.That(Object.FindFirstObjectByType<PrototypeHud>().ToggleSkillInvestment(), Is.True);
             Assert.That(medic.Progression.SkillPoints, Is.EqualTo(points));
-            AssertGrowthRow(GrowthSkill.Q, ClassSkills.FirstAid, 1, UiText.Get("GrowthMedicAidNext", 200));
+            AssertHeader(medic);
+            AssertGrowthRow(GrowthSkill.Q, ClassSkills.FirstAid, GrowthInvestment.Limit, UiText.Get("GrowthMax"));
             AssertGrowthRow(GrowthSkill.R, ClassSkills.Resurrection, 1,
                 UiText.Get("GrowthMedicReviveNext", GrowthInvestment.RequiredLevel(GrowthSkill.R, 1), 40, 3));
+
+            otherMedic = command.SquadMembers.Single(unit => unit.UnitId == otherMedicId);
+            command.GetComponent<UnitSelection>().SelectSingle(otherMedic, false);
+            yield return null;
+            AssertHeader(otherMedic);
+            Assert.That(otherMedic.Progression.SkillRank(GrowthSkill.Q), Is.Zero);
+            Assert.That(GameObject.Find("Invest Q").GetComponent<Button>().interactable, Is.True);
+
+            static void AssertHeader(SquadUnit unit)
+            {
+                var progress = unit.Progression;
+                Assert.That(GameObject.Find("Growth Points").GetComponent<Text>().text,
+                    Is.EqualTo(UiText.Get("GrowthPoints", unit.name, progress.Level, progress.AttributePoints, progress.SkillPoints)));
+            }
 
             static void AssertGrowthRow(GrowthSkill key, SkillDefinition skill, int rank, string preview)
             {

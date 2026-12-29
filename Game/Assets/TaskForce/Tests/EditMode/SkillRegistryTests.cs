@@ -71,6 +71,31 @@ namespace TaskForce.Rts.Tests
             Assert.That(FormationPanel.QaSkillStatusKey(disabled), Is.EqualTo("QaSkillsDisabled"));
             Assert.That(FormationPanel.QaSkillStatusKey(linked), Is.EqualTo("QaSkillsLinked"));
             Assert.That(linked.RequiredRank, Is.EqualTo(2));
+            Assert.That(PrototypeHud.GrowthSkillSlotLabel("W", null), Is.EqualTo(UiText.Get("GrowthSkillEmptySlot", "W")));
+            Assert.That(PrototypeHud.GrowthSkillSlotLabel("W", disabled), Is.EqualTo(UiText.Get("GrowthSkillDisabledSlot", "W")));
+            Assert.That(PrototypeHud.GrowthSkillSlotLabel("W", linked), Is.EqualTo("W"));
+        }
+
+        [Test]
+        public void GrowthSlotDisplaysRegistryAvailabilityForAllNineRoles()
+        {
+            Assert.That(Roles.Length, Is.EqualTo(9));
+            foreach (string role in Roles)
+            {
+                foreach (var slot in new[] { GrowthSkill.Q, GrowthSkill.W, GrowthSkill.E, GrowthSkill.R })
+                {
+                    var definition = ClassSkills.Resolve(role, slot);
+                    string status = FormationPanel.QaSkillStatusKey(definition);
+                    string name = slot.ToString();
+                    string expected = status switch
+                    {
+                        "QaSkillsEmpty" => UiText.Get("GrowthSkillEmptySlot", name),
+                        "QaSkillsDisabled" => UiText.Get("GrowthSkillDisabledSlot", name),
+                        _ => name
+                    };
+                    Assert.That(PrototypeHud.GrowthSkillSlotLabel(name, definition), Is.EqualTo(expected), $"{role} / {slot}");
+                }
+            }
         }
 
         [Test]

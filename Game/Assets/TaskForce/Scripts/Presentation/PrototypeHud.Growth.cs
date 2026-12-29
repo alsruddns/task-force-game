@@ -39,6 +39,9 @@ namespace TaskForce.Rts
                 new Vector2(0, command.HasMapSettlement ? 312 : 196), new Vector2(520, 340));
             growthPanel.pivot = new Vector2(.5f, 0);
             growthPoints = CreateLabel("Growth Points", growthPanel, 12, 8, 345);
+            growthPoints.resizeTextForBestFit = true;
+            growthPoints.resizeTextMinSize = 10;
+            growthPoints.resizeTextMaxSize = growthPoints.fontSize;
             var ap = CreateHudButton(growthPanel, "Growth AP Tab", 5, out var apLabel, 368, 65);
             var sp = CreateHudButton(growthPanel, "Growth SP Tab", 5, out var spLabel, 441, 65);
             apLabel.text = "AP";
@@ -138,7 +141,8 @@ namespace TaskForce.Rts
             if (!growthPanel.gameObject.activeSelf) return;
 
             growthPanel.sizeDelta = new Vector2(520, growthSkills ? 238 : 340);
-            growthPoints.text = UiText.Get("GrowthPoints", inspectedUnit.name, progress.AttributePoints, progress.SkillPoints);
+            growthPoints.text = UiText.Get("GrowthPoints", inspectedUnit.name, progress.Level,
+                progress.AttributePoints, progress.SkillPoints);
             growthNote.text = UiText.Get(growthSkills ? "PlanPendingSkills" : "GrowthDataNote");
             Combatant subject = inspectedUnit.GetComponent<Combatant>();
             for (int i = 0; i < attributeRows.Length; i++)
@@ -173,11 +177,30 @@ namespace TaskForce.Rts
                     }
                 }
 
-                SetRow(skillRows[i], growthSkills, rank, name, values, progress.CheckSkill(skill, rank));
+                if (skill != GrowthSkill.Training)
+                    name = GrowthSkillSlotLabel(name, ClassSkills.Resolve(subject.ClassRole, skill));
+
+                var availability = progress.CheckSkill(skill, rank);
+                SetRow(skillRows[i], growthSkills, rank, name, values, availability,
+                    SkillInvestmentAction(availability, skill, rank));
             }
         }
 
-        private void SetRow(GrowthRow row, bool visible, int rank, string name, string values, InvestmentResult availability)
+        internal static string GrowthSkillSlotLabel(string name, SkillDefinition definition) =>
+            definition == null ? UiText.Get("GrowthSkillEmptySlot", name) :
+            !definition.Implemented ? UiText.Get("GrowthSkillDisabledSlot", name) : name;
+
+        private static string SkillInvestmentAction(InvestmentResult availability, GrowthSkill skill, int rank) =>
+            availability switch
+            {
+                InvestmentResult.MaximumRank => UiText.Get("GrowthMax"),
+                InvestmentResult.LevelLocked => UiText.Get("GrowthSkillLevelGate", GrowthInvestment.RequiredLevel(skill, rank)),
+                InvestmentResult.InsufficientPoints => UiText.Get("GrowthNoSkillPoints"),
+                _ => UiText.Get("GrowthInvest")
+            };
+
+        private void SetRow(GrowthRow row, bool visible, int rank, string name, string values,
+            InvestmentResult availability, string actionLabel = null)
         {
             row.Description.gameObject.SetActive(visible);
             row.Action.gameObject.SetActive(visible);
@@ -185,7 +208,7 @@ namespace TaskForce.Rts
             row.Unit = inspectedUnit;
             row.Rank = rank;
             row.Description.text = UiText.Get("GrowthTrack", name, rank, values);
-            row.ActionLabel.text = UiText.Get("GrowthInvest");
+            row.ActionLabel.text = actionLabel ?? UiText.Get("GrowthInvest");
             row.Action.interactable = availability == InvestmentResult.Applied;
         }
 
