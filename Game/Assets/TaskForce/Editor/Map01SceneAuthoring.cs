@@ -47,6 +47,9 @@ namespace TaskForce.Rts.Editor
         public static void BuildPopulationTimingQaWindows() => BuildPackagedQaWindows("TFCORE28D", "Task Force Game QA 28D",
             "01-일반 실행.cmd", "02-성능 기록 실행.cmd", "03-기록 검토.cmd", "../TFCORE25C/Show-Map01QaRecording.ps1");
 
+        public static void BuildSameFloorJumpQaWindows() => BuildPackagedQaWindows("TFCORE29E", "Task Force Game QA 29E",
+            "01-일반 실행.cmd", "02-성능 기록 실행.cmd", "03-기록 검토.cmd", "../TFCORE25C/Show-Map01QaRecording.ps1");
+
         private static void BuildPackagedQaWindows(string buildFolder, string productName, params string[] additionalFiles)
         {
             string source = System.IO.Path.Combine(Application.dataPath, "..", "..", "Docs", "QA", buildFolder);
