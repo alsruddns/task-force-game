@@ -54,7 +54,7 @@ namespace TaskForce.Rts
             }
         }
         private const double SelectionInterval = 2;
-        private const double CaptionSeconds = 4;
+        internal const double CaptionSeconds = 4;
         private readonly Queue<Line> important = new();
         private readonly Dictionary<string, double> lastSelection = new(StringComparer.Ordinal);
         private Line? active;

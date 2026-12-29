@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.UI;
@@ -26,6 +27,10 @@ namespace TaskForce.Rts
         private Text[] hudLabels;
         private string statusKey = "Ready";
         private object[] statusArguments = System.Array.Empty<object>();
+        private readonly List<SquadUnit> supportSources = new();
+        private SupportActionPresentation? supportResult;
+        private double supportResultUntil;
+        private (string Id, SupportActionPhase Phase, int Tenths, int Slot, bool Korean)? shownSupport;
         private bool placingFlare;
         private Text memberText;
         private RectTransform squadPanel;
@@ -313,8 +318,82 @@ namespace TaskForce.Rts
         internal void ShowBackupResumeStatus() =>
             ShowStatus(statusKey == "PickupRestoreSkipped" ? "SaveResumedFromBackupPickupSkipped" : "SaveResumedFromBackup");
 
-        private void RefreshStatusText() =>
-            statusText.text = input.PreparingJump ? UiText.Get(input.CanAimGeneralJump ? "JumpPreparation" : "JumpPreparationUnavailable") : UiText.Get(statusKey, statusArguments);
+        private void RefreshStatusText() => RefreshStatusText(force: true);
+
+        private void RefreshStatusText(bool force)
+        {
+            if (input.PreparingJump)
+            {
+                if (force || shownSupport.HasValue)
+                    statusText.text = UiText.Get(input.CanAimGeneralJump ? "JumpPreparation" : "JumpPreparationUnavailable");
+                shownSupport = null;
+                return;
+            }
+
+            if (supportResult.HasValue && Time.unscaledTimeAsDouble >= supportResultUntil)
+                supportResult = null;
+            var state = supportResult;
+            // Display one action at a time, preferring a cast in progress over a brief result.
+            foreach (var unit in selection.Selected)
+            {
+                if (unit.CurrentSupportAction is not { } active) continue;
+                state = active;
+                break;
+            }
+
+            if (state is not { } support)
+            {
+                if (force || shownSupport.HasValue)
+                    statusText.text = UiText.Get(statusKey, statusArguments);
+                shownSupport = null;
+                return;
+            }
+
+            int tenths = Mathf.CeilToInt((float)(support.RemainingSeconds * 10));
+            int slot = 0;
+            if (selection.Selected.Count > 1)
+            {
+                var members = selection.Units;
+                for (int i = 0; i < members.Count; i++)
+                {
+                    if (members[i].UnitId != support.SourceUnitId) continue;
+                    slot = i + 1;
+                    break;
+                }
+            }
+
+            var stamp = (support.ActionId, support.Phase, tenths, slot, UiText.IsKorean);
+            if (!force && shownSupport == stamp) return;
+            shownSupport = stamp;
+            string skill = UiText.Get(SkillCatalog.Find(support.SkillId)?.LabelKey ?? "SupportAction");
+            string message = support.Phase switch
+            {
+                SupportActionPhase.Approaching => UiText.Get("SupportApproaching", skill),
+                SupportActionPhase.Preparing => UiText.Get("SupportPreparing", skill, tenths / 10d),
+                SupportActionPhase.Interrupted => UiText.Get("SupportInterrupted", skill),
+                _ => UiText.Get("SupportCompleted", skill)
+            };
+            statusText.text = slot > 0 ? UiText.Get("SupportMemberStatus", slot, message) : message;
+        }
+
+        private void OnSupportActionChanged(SupportActionPresentation action)
+        {
+            if (action.Phase is SupportActionPhase.Interrupted or SupportActionPhase.Completed)
+            {
+                supportResult = action;
+                supportResultUntil = Time.unscaledTimeAsDouble + MissionSubtitles.CaptionSeconds;
+            }
+            else if (supportResult?.SourceUnitId == action.SourceUnitId)
+                supportResult = null;
+            RefreshStatusText(force: false);
+        }
+
+        private void UnbindSupportSources()
+        {
+            foreach (var unit in supportSources)
+                unit.SupportActionChanged -= OnSupportActionChanged;
+            supportSources.Clear();
+        }
 
         private void StartRegularDemo() => StartWave(command.StartWaveDemo());
 
@@ -402,6 +481,8 @@ namespace TaskForce.Rts
         {
             UiText.Changed -= RefreshLanguage;
             selection.SelectionChanged -= RefreshSelection;
+            UnbindSupportSources();
+            supportResult = null;
             detailsButton.onClick.RemoveListener(ToggleDetails);
             takeTreatmentButton.onClick.RemoveListener(TakeTreatment);
             useTreatmentButton.onClick.RemoveListener(UseTreatment);
@@ -427,6 +508,16 @@ namespace TaskForce.Rts
         private void RefreshSelection()
         {
             int count = selection.Selected.Count;
+            UnbindSupportSources();
+            bool resultSourceSelected = false;
+            foreach (var unit in selection.Selected)
+            {
+                supportSources.Add(unit);
+                unit.SupportActionChanged += OnSupportActionChanged;
+                resultSourceSelected |= supportResult?.SourceUnitId == unit.UnitId;
+            }
+            if (!resultSourceSelected) supportResult = null;
+            RefreshStatusText();
             RefreshSelectionLabel();
             Inspect(count == 1 ? selection.Selected[0] : null);
             BindSupplies(inspectedUnit);
@@ -728,6 +819,7 @@ namespace TaskForce.Rts
             RefreshMinimap();
             RefreshInjuryTimers();
             RefreshInventoryVisibility();
+            RefreshStatusText(force: false);
             RefreshSupportCooldowns();
             RefreshArmorStatus();
             RefreshSkills();

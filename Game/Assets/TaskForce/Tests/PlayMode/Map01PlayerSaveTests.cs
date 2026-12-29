@@ -37,6 +37,8 @@ namespace TaskForce.Rts.Tests
             Directory.Delete(folder);
         }
 
+        private static string HudStatus() => GameObject.Find("Status").GetComponent<Text>().text;
+
         [UnityTest]
         public IEnumerator ContinueProjectsTheSameWaveNoticeWithoutRevealingTheRescueSiteEarly()
         {
@@ -755,12 +757,27 @@ namespace TaskForce.Rts.Tests
             medic.SupportActionChanged += events.Add;
 
             StartFirstAid();
+            string firstAid = UiText.Get(SkillCatalog.Find(ClassSkills.FirstAidId).LabelKey);
+            string approaching = UiText.Get("SupportApproaching", firstAid);
+            Assert.That(HudStatus(), Is.EqualTo(approaching));
+            var selection = command.GetComponent<UnitSelection>();
+            selection.SelectSquad();
+            Assert.That(HudStatus(), Is.EqualTo(UiText.Get("SupportMemberStatus", 1, approaching)));
+            selection.SelectSingle(patient, false);
+            Assert.That(HudStatus(), Is.Not.EqualTo(approaching));
+            selection.SelectSingle(medic, false);
+            Assert.That(HudStatus(), Is.EqualTo(approaching));
             Assert.That(events.Select(value => value.Phase), Is.EqualTo(new[] { SupportActionPhase.Approaching }));
             string interruptedId = events.Single().ActionId;
             command.Issue(Order.Stop);
             Assert.That(events.Select(value => value.Phase),
                 Is.EqualTo(new[] { SupportActionPhase.Approaching, SupportActionPhase.Interrupted }));
             Assert.That(events.Last().ActionId, Is.EqualTo(interruptedId));
+            string interrupted = UiText.Get("SupportInterrupted", firstAid);
+            Assert.That(HudStatus(), Is.EqualTo(interrupted));
+            selection.SelectSingle(patient, false);
+            selection.SelectSingle(medic, false);
+            Assert.That(HudStatus(), Is.Not.EqualTo(interrupted));
             Assert.That(patientActor.HasInjury(Injury.Minor), Is.True);
 
             StartFirstAid();
@@ -773,6 +790,8 @@ namespace TaskForce.Rts.Tests
             patientActor = patient.GetComponent<Combatant>();
             Assert.That(medic.CurrentSupportAction.Value.ActionId, Is.EqualTo(resumedId));
             Assert.That(medic.CurrentSupportAction.Value.Phase, Is.EqualTo(SupportActionPhase.Approaching));
+            yield return null;
+            Assert.That(HudStatus(), Is.EqualTo(approaching));
             events.Clear();
             medic.SupportActionChanged += events.Add;
             double deadline = Time.realtimeSinceStartupAsDouble + 6;
@@ -783,6 +802,8 @@ namespace TaskForce.Rts.Tests
                 Is.EqualTo(new[] { SupportActionPhase.Preparing, SupportActionPhase.Completed }));
             Assert.That(events.All(value => value.ActionId == resumedId && value.TargetUnitId == patient.UnitId), Is.True);
             Assert.That(patientActor.HasInjury(Injury.Minor), Is.False);
+            string completed = UiText.Get("SupportCompleted", firstAid);
+            Assert.That(HudStatus(), Is.EqualTo(completed));
             command.GetComponent<UnitSelection>().SelectSingle(medic, false);
             var invalid = command.UseSkill(medic, ClassSkills.FirstAid, new SkillTarget(default, patientActor), false);
             Assert.That(invalid, Is.Not.EqualTo(SkillResult.Applied));
@@ -796,6 +817,7 @@ namespace TaskForce.Rts.Tests
             yield return null;
             Assert.That(events, Is.Empty);
             Assert.That(medic.CurrentSupportAction, Is.Null);
+            Assert.That(HudStatus(), Is.Not.EqualTo(completed));
 
             void StartFirstAid()
             {
@@ -842,6 +864,15 @@ namespace TaskForce.Rts.Tests
             Assert.That(initial.Phase, Is.EqualTo(SupportActionPhase.Preparing));
             Assert.That(initial.PreparationSeconds, Is.EqualTo(4));
             Assert.That(initial.RemainingSeconds, Is.EqualTo(4));
+            var language = UiText.IsKorean ? UiText.KoreanCode : UiText.EnglishCode;
+            try
+            {
+                UiText.SetLanguage(UiText.EnglishCode, persist: false);
+                Assert.That(HudStatus(), Is.EqualTo("Revive · 4.0s left"));
+                UiText.SetLanguage(UiText.KoreanCode, persist: false);
+                Assert.That(HudStatus(), Is.EqualTo("소생 · 4.0초 남음"));
+            }
+            finally { UiText.SetLanguage(language, persist: false); }
             yield return SaveGeneratorAndReturn(profile, "Prepared support");
             (command, _) = ContinueGeneratorSave(profile, "Prepared support");
             medic = command.SquadMembers[0];
@@ -850,8 +881,14 @@ namespace TaskForce.Rts.Tests
             Assert.That(resumed.ActionId, Is.EqualTo(initial.ActionId));
             Assert.That(resumed.Phase, Is.EqualTo(SupportActionPhase.Preparing));
             Assert.That(resumed.RemainingSeconds, Is.GreaterThan(0).And.LessThanOrEqualTo(4));
+            var revive = UiText.Get(SkillCatalog.Find(ClassSkills.ResurrectionId).LabelKey);
+            Assert.That(HudStatus(), Does.StartWith(revive));
+            string preparing = HudStatus();
+            yield return new WaitForSecondsRealtime(.2f);
+            Assert.That(HudStatus(), Does.StartWith(revive).And.Not.EqualTo(preparing));
             events.Clear();
             medic.SupportActionChanged += events.Add;
+            resumed = medic.CurrentSupportAction.Value;
             double now = Time.timeAsDouble;
             medic.SkillOrders.Advance(now + resumed.RemainingSeconds - .02);
             Assert.That(events, Is.Empty);
@@ -862,6 +899,10 @@ namespace TaskForce.Rts.Tests
             Assert.That(events.Single().ActionId, Is.EqualTo(initial.ActionId));
             Assert.That(patientActor.Alive, Is.True);
             Assert.That(medic.CurrentSupportAction, Is.Null);
+            string completed = UiText.Get("SupportCompleted", revive);
+            Assert.That(HudStatus(), Is.EqualTo(completed));
+            yield return new WaitForSecondsRealtime((float)MissionSubtitles.CaptionSeconds + .1f);
+            Assert.That(HudStatus(), Is.Not.EqualTo(completed));
         }
 
         [UnityTest]
