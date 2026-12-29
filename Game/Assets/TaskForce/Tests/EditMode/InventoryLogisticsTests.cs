@@ -88,6 +88,30 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void RecoveryTransferRevalidatesStackSpaceBeforeMovingAnyInstances()
+        {
+            var donor = Create();
+            var target = Create();
+            var stamina = InventoryCatalog.FindPickup("stamina");
+            var energy = InventoryCatalog.FindPickup("energy");
+            var first = new ItemInstance(stamina);
+            var second = new ItemInstance(stamina);
+            Assert.That(donor.TryStore(first), Is.True);
+            Assert.That(donor.TryStore(second), Is.True);
+            Assert.That(target.TryStore(new ItemInstance(stamina)), Is.True);
+            for (int i = 0; i < (UnitInventory.GeneralSlots - 1) * energy.StackLimit; i++)
+                Assert.That(target.TryStore(new ItemInstance(energy)), Is.True);
+
+            Assert.That(donor.TransferTo(target, 0, 2), Is.False);
+            Assert.That(donor.ItemsAt(0), Is.EqualTo(new[] { first, second }));
+            Assert.That(target.Count(stamina.Id), Is.EqualTo(1));
+            Assert.That(donor.TransferTo(target, 0, 1), Is.True);
+            Assert.That(donor.At(0), Is.SameAs(second));
+            Assert.That(target.ItemsAt(0), Does.Contain(first));
+            Assert.That(donor.TransferTo(target, 0, 1), Is.False);
+        }
+
+        [Test]
         public void TransferDistanceIncludesExactlyNineMeters()
         {
             Assert.That(UnitInventory.InTransferRange(Vector3.zero, Vector3.right * 9), Is.True);

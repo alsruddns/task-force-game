@@ -8817,6 +8817,145 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator RecoveryTransferPinsNamedRecipientAndPreservesInstancesThroughContinue([Values(1, 8)] int memberCount)
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.PrepareRosterProbe(command, profile, memberCount), Is.True);
+            for (int index = 2; index <= Math.Min(memberCount, 3); index++)
+            {
+                var name = GameObject.Find("Member name " + index).GetComponent<InputField>();
+                name.text = "Same Name";
+                name.onEndEdit.Invoke(name.text);
+            }
+            Click("Start combat");
+            SkipRoamingFixture(command.ActiveEncounter);
+            var donor = command.SquadMembers[0];
+            Assert.That(command.SquadMembers.Count, Is.EqualTo(memberCount));
+            if (memberCount == 1)
+            {
+                command.GetComponent<UnitSelection>().SelectSingle(donor, false);
+                yield return null;
+                yield return null;
+                var soloRecipient = GameObject.Find("Inventory Recipient").GetComponent<Button>();
+                Assert.That(soloRecipient.interactable, Is.False);
+                Assert.That(soloRecipient.GetComponentInChildren<Text>().text, Is.EqualTo(UiText.Get("InventoryNoRecipient")));
+                yield break;
+            }
+
+            var recipient = command.SquadMembers[1];
+            var other = command.SquadMembers[2];
+            Assert.That(recipient.UnitId, Is.Not.EqualTo(other.UnitId));
+            Assert.That(recipient.name, Is.EqualTo(other.name));
+
+            Vector2 pad = MapRoute.Flat(Map01Probe.CampfirePad);
+            Assert.That(MapRoute.TryGround(pad, out var basePoint), Is.True);
+            Assert.That(MapRoute.TryGround(pad + Vector2.right * 3, out var near), Is.True);
+            Assert.That(MapRoute.TryGround(pad + Vector2.right * 5, out var otherPoint), Is.True);
+            Assert.That(MapRoute.TryGround(pad + Vector2.left * 18, out var far), Is.True);
+            Assert.That(donor.Navigation.Agent.Warp(basePoint), Is.True);
+            Assert.That(recipient.Navigation.Agent.Warp(near), Is.True);
+            Assert.That(other.Navigation.Agent.Warp(otherPoint), Is.True);
+
+            var energy = InventoryCatalog.FindPickup("energy");
+            var first = new ItemInstance(energy);
+            var second = new ItemInstance(energy);
+            var third = new ItemInstance(energy);
+            var otherStock = new ItemInstance(energy);
+            Assert.That(donor.Inventory.TryStore(first), Is.True);
+            Assert.That(donor.Inventory.TryStore(second), Is.True);
+            Assert.That(donor.Inventory.TryStore(third), Is.True);
+            Assert.That(other.Inventory.TryStore(otherStock), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(donor, false);
+            yield return null;
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            var recipientButton = GameObject.Find("Inventory Recipient").GetComponent<Button>();
+            var label = recipientButton.GetComponentInChildren<Text>();
+            Assert.That(label.text, Is.EqualTo(UiText.Get("InventoryCycleRecipient", "2. Same Name")));
+            Click("Inventory Recipient");
+            Assert.That(label.text, Is.EqualTo(UiText.Get("InventoryCycleRecipient", "3. Same Name")));
+            for (int index = 2; index < memberCount; index++) Click("Inventory Recipient");
+            Assert.That(label.text, Is.EqualTo(UiText.Get("InventoryCycleRecipient", "2. Same Name")));
+
+            var background = InputSystem.settings.backgroundBehavior;
+            var editor = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings.editorInputBehaviorInPlayMode =
+                InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.LeftShift));
+                yield return null;
+                DragRecoveryToRecipient();
+                Assert.That(recipientButton.interactable, Is.False);
+                Assert.That(label.text, Is.EqualTo(UiText.Get("InventoryConfirmRecipient", "2. Same Name", 0)));
+                recipientButton.onClick.Invoke();
+                Assert.That(label.text, Is.EqualTo(UiText.Get("InventoryConfirmRecipient", "2. Same Name", 0)));
+                Click("Inventory Cancel Quantity");
+                Assert.That(donor.Inventory.ItemsAt(0), Is.EqualTo(new[] { first, second, third }));
+
+                DragRecoveryToRecipient();
+                Assert.That(recipient.Navigation.Agent.Warp(far), Is.True);
+                Assert.That(command.TransferInventory(donor, recipient, 0, 1), Is.EqualTo(SupplyActionResult.TransferTooFar));
+                Click("Inventory Apply Quantity");
+                Assert.That(donor.Inventory.ItemsAt(0), Is.EqualTo(new[] { first, second, third }));
+                Assert.That(recipient.Inventory.Count(energy.Id), Is.Zero);
+
+                Assert.That(recipient.Navigation.Agent.Warp(near), Is.True);
+                DragRecoveryToRecipient();
+                Assert.That(command.TransferInventory(donor, other, 0, 1), Is.EqualTo(SupplyActionResult.ItemsTransferred));
+                Click("Inventory Apply Quantity");
+                Assert.That(donor.Inventory.At(0), Is.SameAs(second));
+                Assert.That(recipient.Inventory.Count(energy.Id), Is.Zero, "A stale transfer cannot move the replacement item.");
+
+                DragRecoveryToRecipient();
+                var confirm = GameObject.Find("Inventory Apply Quantity").GetComponent<Button>();
+                confirm.onClick.Invoke();
+                confirm.onClick.Invoke();
+                Assert.That(recipient.Inventory.At(0), Is.SameAs(second));
+                Assert.That(other.Inventory.ItemsAt(0), Is.EqualTo(new[] { otherStock, first }));
+                Assert.That(donor.Inventory.ItemsAt(0), Is.EqualTo(new[] { third }));
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.settings.backgroundBehavior = background;
+                InputSystem.settings.editorInputBehaviorInPlayMode = editor;
+            }
+
+            string donorId = donor.UnitId, recipientId = recipient.UnitId, otherId = other.UnitId;
+            const string save = "Recovery transfer";
+            yield return SaveGeneratorAndReturn(profile, save);
+            (command, _) = ContinueGeneratorSave(profile, save);
+            SkipRoamingFixture(command.ActiveEncounter);
+            donor = command.SquadMembers.Single(unit => unit.UnitId == donorId);
+            Assert.That(donor.Inventory.At(0).InstanceId, Is.EqualTo(third.InstanceId));
+            recipient = command.SquadMembers.Single(unit => unit.UnitId == recipientId);
+            other = command.SquadMembers.Single(unit => unit.UnitId == otherId);
+            Assert.That(recipient.name, Is.EqualTo(other.name));
+            Assert.That(recipient.Inventory.ItemsAt(0).Select(item => item.InstanceId), Is.EqualTo(new[] { second.InstanceId }));
+            Assert.That(other.Inventory.ItemsAt(0).Select(item => item.InstanceId),
+                Is.EquivalentTo(new[] { otherStock.InstanceId, first.InstanceId }));
+        }
+
+        private static void DragRecoveryToRecipient()
+        {
+            var source = GameObject.Find("Inventory F1");
+            var target = GameObject.Find("Inventory Recipient").GetComponent<RectTransform>();
+            var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current)
+            {
+                position = RectTransformUtility.WorldToScreenPoint(null, target.TransformPoint(target.rect.center))
+            };
+            UnityEngine.EventSystems.ExecuteEvents.Execute(source, pointer, UnityEngine.EventSystems.ExecuteEvents.beginDragHandler);
+            UnityEngine.EventSystems.ExecuteEvents.Execute(source, pointer, UnityEngine.EventSystems.ExecuteEvents.endDragHandler);
+        }
+
         private IEnumerator SaveGeneratorAndReturn(TraitProfile profile, string name)
         {
             Click("Pause Match");

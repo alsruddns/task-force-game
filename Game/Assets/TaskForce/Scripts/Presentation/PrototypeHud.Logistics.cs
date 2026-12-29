@@ -35,14 +35,21 @@ namespace TaskForce.Rts
 
         private string RecipientLabel()
         {
-            for (int i = 0; i < command.SquadMembers.Count; i++)
-                if (command.SquadMembers[i] == recipient && recipient != null)
-                    return UiText.Get("InventoryCycleRecipient", $"{i + 1} · {recipient.UnitId}");
+            var transfer = pendingMove is { IsTransfer: true } ? pendingMove : null;
+            var target = transfer?.Recipient ?? recipient;
+            for (int i = 0; target != null && i < command.SquadMembers.Count; i++)
+            {
+                if (command.SquadMembers[i] != target) continue;
+                string name = $"{i + 1}. {target.name}";
+                return transfer == null ? UiText.Get("InventoryCycleRecipient", name) :
+                    UiText.Get("InventoryConfirmRecipient", name, target.Inventory.Count(transfer.Item.Definition.Id));
+            }
             return UiText.Get("InventoryNoRecipient");
         }
 
         private void CycleRecipient()
         {
+            if (pendingMove != null) return;
             recipient = NextRecipient(recipient);
             RefreshInventoryPanel();
             UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);

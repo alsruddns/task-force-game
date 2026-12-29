@@ -55,6 +55,10 @@ namespace TaskForce.Rts
             dropPrimary.onClick.AddListener(() => ShowSupplyResult(command.DropEquipment(UnitInventory.PrimarySlot)));
             dropArmor.onClick.AddListener(() => ShowSupplyResult(command.DropEquipment(UnitInventory.ArmorSlot)));
             recipientZone = CreateHudButton(inventoryPanel, "Inventory Recipient", 236, out recipientLabel, 12, 162);
+            recipientLabel.supportRichText = false;
+            recipientLabel.resizeTextForBestFit = true;
+            recipientLabel.resizeTextMinSize = 10;
+            recipientLabel.resizeTextMaxSize = recipientLabel.fontSize;
             recipientZone.onClick.AddListener(CycleRecipient);
             dropZone = CreateHudButton(inventoryPanel, "Inventory Ground Drop", 236, out dropLabel, 180, 162);
             sortSupplies = CreateHudButton(inventoryPanel, "Inventory Sort", 268, out sortLabel, 12, 162);
@@ -202,6 +206,7 @@ namespace TaskForce.Rts
             partsLabel.gameObject.SetActive(false);
             if (!active) return;
             if (!EligibleRecipient(recipient) || recipient == inspectedUnit) recipient = NextRecipient(null);
+            recipientZone.interactable = pendingMove == null && recipient != null;
             recipientLabel.text = RecipientLabel();
             dropLabel.text = UiText.Get("InventoryDropStack");
             sortLabel.text = UiText.Get("InventorySort");

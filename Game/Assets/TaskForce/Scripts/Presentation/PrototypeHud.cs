@@ -693,6 +693,7 @@ namespace TaskForce.Rts
                 SupplyActionResult.BoxEmptied => "InventoryBoxUsed",
                 SupplyActionResult.ItemsTransferred => "InventoryMoved",
                 SupplyActionResult.TransferTooFar => "InventoryTransferTooFar",
+                SupplyActionResult.TransferDifferentFloor => "InventoryTransferDifferentFloor",
                 SupplyActionResult.TransferUnavailable => "InventoryTransferUnavailable",
                 SupplyActionResult.InventorySorted => "InventorySorted",
                 SupplyActionResult.NotInfected => "NotInfected",

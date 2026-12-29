@@ -505,6 +505,8 @@ namespace TaskForce.Rts
                 return SupplyActionResult.TransferUnavailable;
             if (!UnitInventory.InTransferRange(source.transform.position, target.transform.position))
                 return SupplyActionResult.TransferTooFar;
+            if (!SameSupportFloor(source.transform.position, target.transform.position))
+                return SupplyActionResult.TransferDifferentFloor;
             return source.Inventory.TransferTo(target.Inventory, slot, quantity) ? SupplyActionResult.ItemsTransferred :
                 SupplyActionResult.TransferUnavailable;
         }

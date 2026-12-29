@@ -82,6 +82,40 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator NearbyRecoveryTransferRequiresSameRegisteredFloor()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01Floors");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.ProbeProfile = new TraitProfile();
+            Click("Use default squad");
+            yield return null;
+            var donor = command.SquadMembers[0];
+            var recipient = command.SquadMembers[1];
+            command.GetComponent<UnitSelection>().SelectSingle(donor, false);
+
+            Vector3 ground = new(-1090, 0, -1165);
+            Vector3 upstairs = ground + Vector3.up * 5;
+            Assert.That(donor.Navigation.Agent.Warp(ground), Is.True);
+            Assert.That(recipient.Navigation.Agent.Warp(upstairs), Is.True);
+            Assert.That(command.FloorRules.FloorAt(donor.transform.position), Is.EqualTo(1));
+            Assert.That(command.FloorRules.FloorAt(recipient.transform.position), Is.EqualTo(2));
+            Assert.That(UnitInventory.InTransferRange(donor.transform.position, recipient.transform.position), Is.True);
+            var recovery = new ItemInstance(InventoryCatalog.FindPickup("energy"));
+            Assert.That(donor.Inventory.TryStore(recovery), Is.True);
+            Assert.That(donor.Inventory.At(0), Is.SameAs(recovery));
+            Assert.That(command.TransferInventory(donor, recipient, 0, 1),
+                Is.EqualTo(SupplyActionResult.TransferDifferentFloor));
+            Assert.That(donor.Inventory.At(0), Is.SameAs(recovery));
+            Assert.That(recipient.Inventory.Count(recovery.Definition.Id), Is.Zero);
+
+            Assert.That(recipient.Navigation.Agent.Warp(ground + 3 * Vector3.right), Is.True);
+            Assert.That(command.FloorRules.FloorAt(recipient.transform.position), Is.EqualTo(1));
+            Assert.That(command.TransferInventory(donor, recipient, 0, 1), Is.EqualTo(SupplyActionResult.ItemsTransferred));
+            Assert.That(recipient.Inventory.Count(recovery.Definition.Id), Is.EqualTo(1));
+        }
+
         private static void Drag(string from, string to)
         {
             var source = GameObject.Find(from);

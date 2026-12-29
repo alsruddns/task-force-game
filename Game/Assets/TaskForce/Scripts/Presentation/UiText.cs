@@ -838,6 +838,8 @@ namespace TaskForce.Rts
             ["InventoryLow"] = ("Reserve empty", "예비 탄창 없음"),
             ["InventoryChooseSource"] = ("Select one living sender", "보낼 생존 대원 한 명을 선택하세요"),
             ["InventoryCycleRecipient"] = ("Give to {0}", "{0}에게 양도"),
+            ["InventoryConfirmRecipient"] = ("{0} · Has {1}", "{0} · 보유 {1}개"),
+            ["InventoryTransferDifferentFloor"] = ("Move to the same floor as the recipient", "받을 대원과 같은 층으로 이동하세요"),
             ["InventoryNoRecipient"] = ("No recipient", "받을 대원 없음"),
             ["InventoryDropStack"] = ("Drop here", "여기에 버리기"),
             ["InventorySort"] = ("Sort supplies", "기타칸 정리"),
