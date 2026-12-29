@@ -141,6 +141,8 @@ namespace TaskForce.Rts
             ["EncyclopediaSkins"] = ("Skins", "스킨"),
             ["EncyclopediaUnknown"] = ("?", "?"),
             ["EncyclopediaPending"] = ("Pending", "준비 중"),
+            ["EncyclopediaCatalogPending"] = ("{1} LV{0} · catalog entry, awaiting game implementation", "{1} LV{0} · 기획 등록, 게임 구현 대기"),
+            ["EncyclopediaCatalogFuture"] = ("{1} LV{0} · future content", "{1} LV{0} · 후속 콘텐츠"),
             ["EncyclopediaPage"] = ("{0} / {1}", "{0} / {1}"),
             ["EncyclopediaDiscoverItem"] = ("Acquire this item in a squad to reveal its entry.", "분대가 이 아이템을 획득하면 항목이 공개됩니다."),
             ["EncyclopediaDiscoverMonster"] = ("Spot this monster with shared squad vision.", "분대 공유 시야로 이 몬스터를 발견하면 공개됩니다."),

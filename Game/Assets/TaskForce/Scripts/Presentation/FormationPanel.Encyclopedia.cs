@@ -178,7 +178,8 @@ namespace TaskForce.Rts
                 ItemDefinition.ForSupply(supplies?.treatment), ItemDefinition.ForSupply(supplies?.infectionCure),
                 InventoryCatalog.StartingArmor(armor), ItemDefinition.Magazine, ItemDefinition.MagazineBox
             }.Concat(InventoryCatalog.FarmEquipment).Append(InventoryCatalog.HeavyArmor).Concat(EquipmentContent.Definitions);
-            foreach (var item in definitions.Where(item => item != null).GroupBy(item => item.Id).Select(group => group.First()))
+            var entries = definitions.Where(item => item != null).GroupBy(item => item.Id).Select(group => group.First()).ToArray();
+            foreach (var item in entries)
             {
                 if (!traitProfile.Encyclopedia.KnowsItem(item.Id))
                 {
@@ -269,7 +270,19 @@ namespace TaskForce.Rts
                     detail += "\n" + UiText.Get("EncyclopediaConsumableLimits", item.UseTime, item.StackLimit);
                 if (item.Effect == ItemEffect.Guard && item.Level == 0)
                     detail += "\n" + UiText.Get("EncyclopediaLegacyGuard");
-                yield return new EncyclopediaEntry(UiText.Get(item.LabelKey), detail, item.Id);
+                string title = UiText.Get(item.LabelKey);
+                if (ApprovedEquipmentCatalog.TryGet(item.Id, out var approved))
+                    title = UiText.IsKorean ? approved.Korean : approved.English;
+                yield return new EncyclopediaEntry(title, detail, item.Id);
+            }
+
+            var runtimeIds = new HashSet<string>(entries.Select(item => item.Id), System.StringComparer.Ordinal);
+            foreach (var entry in ApprovedEquipmentCatalog.Entries)
+            {
+                if (runtimeIds.Contains(entry.Id)) continue;
+                bool future = entry.Status == EquipmentCatalogStatus.Future;
+                yield return new EncyclopediaEntry("?", UiText.Get(future ? "EncyclopediaCatalogFuture" : "EncyclopediaCatalogPending",
+                    entry.Tier, UiText.Get(entry.IsPart ? "EncyclopediaItemPart" : "EncyclopediaItemGear")));
             }
         }
 

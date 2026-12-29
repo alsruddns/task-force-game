@@ -1608,10 +1608,37 @@ namespace TaskForce.Rts.Tests
                 ["gear.backpack"] = 1, ["gear.energy"] = 2, ["gear.communications"] = 2, ["gear.medical"] = 2
             };
             var start = GearOnGround();
+            var startParts = PartsOnGround();
+            Assert.That(startParts.Length, Is.EqualTo(5));
+            Assert.That(startParts.All(crate => crate.Equipment.Id == "optic.basic"), Is.True);
+            var unit = command.SquadMembers.Single();
+            var part = new ItemInstance(InventoryCatalog.FindPickup("optic.basic"));
+            var supply = new SupplyCrate(unit.transform.position, new[] { part }, 2, SupplySource.Dropped);
+            ((List<SupplyCrate>)encounter.SupplyCrates).Insert(0, supply);
+            Assert.That(encounter.TakeTargetedSupply(unit, supply, supply.Revision), Is.EqualTo(SupplyActionResult.Collected));
+            yield return null;
+            Assert.That(profile.Encyclopedia.KnowsItem("optic.basic"), Is.True);
+            Click("Pause Match");
+            Click("Open Encyclopedia");
+            int pageGuard = 20;
+            bool sawAcquiredPart = false;
+            while (GameObject.Find("Encyclopedia Next").GetComponent<Button>().interactable)
+            {
+                Assert.That(--pageGuard, Is.GreaterThan(0));
+                sawAcquiredPart |= EncyclopediaPageButtons().Any(button =>
+                    button.GetComponentInChildren<Text>().text == (UiText.IsKorean ? "조준경" : "Sight"));
+                Click("Encyclopedia Next");
+            }
+            Assert.That(sawAcquiredPart, Is.True);
+            Click(EncyclopediaPageButtons().OrderBy(button => int.Parse(button.name.Split(' ')[^1])).Last().name);
+            Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaCatalogFuture", 2, UiText.Get("EncyclopediaItemPart"))),
+                Is.True);
+            Click("Encyclopedia Back");
+            Click("Resume Match");
             Assert.That(start.Count(crate => crate.Equipment.Id.StartsWith("gear.", StringComparison.Ordinal)), Is.EqualTo(5));
             Assert.That(start.All(crate => crate.Equipment.Level == 1), Is.True);
             Assert.That(schedule.Tally(LootGroup.Equipment).Scheduled, Is.EqualTo(10));
-            Assert.That(schedule.Tally(LootGroup.Parts).noCandidate, Is.EqualTo(5));
+            Assert.That(schedule.Tally(LootGroup.Parts).succeeded, Is.EqualTo(5));
             var ledger = schedule.Capture();
             Assert.That(ledger.splitEquipment, Is.True);
             ReportWindow("start", 0, 0);
@@ -1630,17 +1657,23 @@ namespace TaskForce.Rts.Tests
             Assert.That(schedule.Capture().successful.Select(row => (row.id, row.count)),
                 Is.EquivalentTo(ledger.successful.Select(row => (row.id, row.count))));
             Assert.That(GearOnGround().Select(crate => crate.EntityId), Is.EquivalentTo(start.Select(crate => crate.EntityId)));
+            Assert.That(PartsOnGround().Select(crate => crate.EntityId), Is.EquivalentTo(startParts.Select(crate => crate.EntityId)));
+            Assert.That(command.SquadMembers.Single().Inventory.At(0).InstanceId, Is.EqualTo(part.InstanceId));
 
             encounter.AdvanceFarm(1889);
             Assert.That(schedule.Cycles, Is.EqualTo(9));
-            Assert.That(schedule.Tally(LootGroup.Parts).noCandidate, Is.EqualTo(45));
+            Assert.That(schedule.Tally(LootGroup.Parts).Scheduled, Is.EqualTo(45));
             var beforeLateArmor = schedule.Tally(LootGroup.Equipment);
             var beforeLateGear = schedule.Tally(LootGroup.OtherEquipment);
             int beforeLate = GearOnGround().Length;
             encounter.AdvanceFarm(1890);
             Assert.That(schedule.Cycles, Is.EqualTo(10));
             Assert.That(schedule.Tally(LootGroup.Equipment).Scheduled - beforeLateArmor.Scheduled, Is.EqualTo(15));
-            Assert.That(schedule.Tally(LootGroup.Parts).noCandidate, Is.EqualTo(55));
+            Assert.That(schedule.Tally(LootGroup.Parts).Scheduled, Is.EqualTo(55));
+            var lateParts = PartsOnGround();
+            Assert.That(lateParts.Select(row => row.Equipment.Id).Distinct(),
+                Is.EquivalentTo(new[] { "optic.basic", "optic.scope", "magazine.extended" }));
+            Assert.That(lateParts.Length, Is.EqualTo(schedule.Tally(LootGroup.Parts).succeeded));
             var late = GearOnGround();
             Assert.That(late.Length, Is.GreaterThan(beforeLate));
             Assert.That(late.Any(crate => crate.Equipment.Level == 2), Is.True);
@@ -1648,7 +1681,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(schedule.GeneratorCount, Is.LessThanOrEqualTo(2));
             if (saved.matchSeed == 5)
             {
-                Assert.That(schedule.Tally(LootGroup.OtherEquipment).fallback - beforeLateGear.fallback, Is.GreaterThan(0));
+                Assert.That(schedule.Tally(LootGroup.OtherEquipment).noCandidate, Is.Zero);
                 Assert.That(schedule.SuccessfulItems("gear.medical"), Is.GreaterThan(0));
                 Assert.That(schedule.SuccessfulItems("armor.heavy"), Is.GreaterThan(0));
             }
@@ -1662,6 +1695,12 @@ namespace TaskForce.Rts.Tests
             ReportWindow("31:30", beforeLateArmor.succeeded, beforeLateGear.succeeded);
             encounter.AdvanceFarm(1890);
             Assert.That(GearOnGround().Select(crate => crate.EntityId), Is.EquivalentTo(late.Select(crate => crate.EntityId)));
+
+            Button[] EncyclopediaPageButtons() => Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+                .Where(button => button.name.StartsWith("Encyclopedia Entry ", StringComparison.Ordinal)).ToArray();
+
+            SupplyCrate[] PartsOnGround() => encounter.SupplyCrates
+                .Where(crate => crate.Source == SupplySource.ScheduledFarmQa && crate.Equipment.Kind == ItemKind.Part).ToArray();
 
             SupplyCrate[] GearOnGround() => encounter.SupplyCrates
                 .Where(crate => crate.Source == SupplySource.ScheduledFarmQa &&

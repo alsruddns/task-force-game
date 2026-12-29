@@ -8,6 +8,40 @@ namespace TaskForce.Rts.Tests
 {
     public sealed class SquadCheckpointInventoryTests
     {
+        [Test]
+        public void ApprovedEquipmentCatalogSeparatesMetadataFromRuntimeAndQa()
+        {
+            var entries = ApprovedEquipmentCatalog.Entries;
+            Assert.That(entries.Select(entry => entry.Id).Distinct().Count(), Is.EqualTo(36));
+            Assert.That(entries.Count(entry => !entry.IsPart && entry.Status != EquipmentCatalogStatus.Future), Is.EqualTo(19));
+            Assert.That(entries.Count(entry => !entry.IsPart && entry.Status == EquipmentCatalogStatus.Future), Is.EqualTo(5));
+            Assert.That(entries.Count(entry => entry.IsPart && entry.Status != EquipmentCatalogStatus.Future), Is.EqualTo(10));
+            Assert.That(entries.Count(entry => entry.IsPart && entry.Status == EquipmentCatalogStatus.Future), Is.EqualTo(2));
+            Assert.That(entries.Where(entry => entry.Status == EquipmentCatalogStatus.QaPart).Select(entry => entry.Id),
+                Is.EquivalentTo(new[] { "optic.basic", "optic.scope", "magazine.extended" }));
+            foreach (var entry in entries)
+            {
+                Assert.That(entry.Tier, Is.InRange(1, 3), entry.Id);
+                Assert.That(entry.English, Is.Not.Empty, entry.Id);
+                Assert.That(entry.Korean, Is.Not.Empty, entry.Id);
+                var runtime = InventoryCatalog.FindPickup(entry.Id);
+                if (entry.Status == EquipmentCatalogStatus.Future) Assert.That(runtime, Is.Null, entry.Id);
+                if (entry.Status == EquipmentCatalogStatus.QaPart)
+                {
+                    Assert.That(runtime.Kind, Is.EqualTo(ItemKind.Part), entry.Id);
+                    Assert.That(runtime.Level, Is.EqualTo(entry.Tier), entry.Id);
+                }
+                if (!entry.IsPart && runtime != null)
+                {
+                    Assert.That(runtime.Id, Is.EqualTo(entry.Id));
+                    Assert.That(runtime.Level, Is.EqualTo(entry.Tier));
+                    foreach (var role in new[] { "rifleman", "medic", "scout", "radio-operator", "sniper",
+                        "engineer", "riot-control", "javelin", "machine-gunner" })
+                        Assert.That(runtime.Compatible(role), Is.EqualTo(entry.RoleIds.Contains(role)), role);
+                }
+            }
+        }
+
         [TestCase("armor.light", 1, 30, .05f, 30, .1f)]
         [TestCase("armor.reinforced", 2, 60, .1f, 60, -.05f)]
         [TestCase("armor.special", 2, 45, .05f, 100, 0)]

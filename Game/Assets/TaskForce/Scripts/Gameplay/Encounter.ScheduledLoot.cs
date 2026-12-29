@@ -50,7 +50,9 @@ namespace TaskForce.Rts
         private void PrepareScheduledLoot(FarmPolicy policy, bool gearQa)
         {
             scheduledGearQa = gearQa;
-            scheduledCatalog = gearQa ? QaLootCatalog.Concat(QaGearCatalog).ToArray() : QaLootCatalog;
+            scheduledCatalog = gearQa ? QaLootCatalog.Concat(QaGearCatalog)
+                .Concat(ApprovedEquipmentCatalog.Entries.Where(entry => entry.Status == EquipmentCatalogStatus.QaPart)
+                    .Select(entry => new LootCandidate(entry.Id, LootGroup.Parts, tier: entry.Tier))).ToArray() : QaLootCatalog;
             var resolve = CheckpointItemLookup();
             foreach (var candidate in scheduledCatalog)
             {
@@ -59,6 +61,7 @@ namespace TaskForce.Rts
                 if (definition != null && definition.Id == candidate.Id &&
                     (candidate.Tier == 0 || candidate.Tier == definition.Level) &&
                     (candidate.Group != LootGroup.Installation || definition.Installation.HasValue) &&
+                    (candidate.Group != LootGroup.Parts || definition.Kind == ItemKind.Part) &&
                     (candidate.Group != LootGroup.OtherEquipment || definition.Kind == ItemKind.Passive ||
                         (definition.Id == "gear.medical" && definition.Reusable)) &&
                     (!candidate.IsArmor || definition.Kind == ItemKind.Armor))
