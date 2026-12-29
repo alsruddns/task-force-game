@@ -47,6 +47,7 @@ namespace TaskForce.Rts
         private float placementYaw;
         private bool inventoryShown = true;
         private bool menuWasOpen;
+        private (int Slot, Key Key, double Time)? previousGroupTap;
         internal bool InventoryShown => inventoryShown || command.Display.Shortcuts[ShortcutAction.Inventory] == Key.None;
         internal bool QueueModifierHeld => command.Display.Shortcuts.IsDefault(ShortcutAction.QueueModifier)
             ? shift?.IsPressed() == true : Held(Keyboard.current, ShortcutAction.QueueModifier);
@@ -160,6 +161,7 @@ namespace TaskForce.Rts
         {
             activeActions.Enable();
             selection.SelectionChanged += CancelJumpPreparation;
+            selection.SelectionChanged += ClearGroupTap;
             if (command != null) command.ItemAimRequested += BeginItemAim;
         }
 
@@ -174,7 +176,12 @@ namespace TaskForce.Rts
         private void OnDisable()
         {
             if (command != null) command.ItemAimRequested -= BeginItemAim;
-            if (selection != null) selection.SelectionChanged -= CancelJumpPreparation;
+            if (selection != null)
+            {
+                selection.SelectionChanged -= CancelJumpPreparation;
+                selection.SelectionChanged -= ClearGroupTap;
+            }
+            ClearGroupTap();
             if (activeActions != null)
                 activeActions.Disable();
             CancelGesture();
@@ -185,7 +192,10 @@ namespace TaskForce.Rts
         private void OnApplicationFocus(bool focused)
         {
             if (!focused)
+            {
+                ClearGroupTap();
                 CancelGesture();
+            }
         }
 
         internal event System.Action<SupplyActionResult> InventorySlotUsed;
@@ -194,7 +204,13 @@ namespace TaskForce.Rts
         {
             var menu = command.GetComponent<FormationPanel>();
             var keys = Keyboard.current;
-            if (ReadControlShortcuts(menu, keys, Application.isFocused)) return;
+            if (ReadControlShortcuts(menu, keys, Application.isFocused))
+            {
+                ClearGroupTap();
+                return;
+            }
+            if (menu?.BlocksWorldInput == true || !command.AcceptsWorldInput || command.SandboxMember != null)
+                ClearGroupTap();
             if (menu?.SaveMenuOpen == true)
             {
                 if (!menuWasOpen) CancelGesture();
@@ -252,20 +268,7 @@ namespace TaskForce.Rts
             if (overUi && cameraHud?.PointerOverMinimap(position) == true &&
                 (select.WasPressedThisFrame() || moveOrder.WasPressedThisFrame() || worldOrderPressed))
                 return;
-            if (keys != null && command.HasMapSettlement && !overUi && focus == null)
-            {
-                for (int group = 0; group < ShortcutBindings.GroupCount; group++)
-                {
-                    if (!Pressed(keys, ShortcutBindings.Group(group))) continue;
-                    if (keys.ctrlKey.isPressed) selection.SetGroup(group);
-                    else
-                    {
-                        CancelGesture();
-                        selection.SelectGroup(group);
-                    }
-                    break;
-                }
-            }
+            ReadGroupShortcuts(keys, Application.isFocused, overUi, focus, Time.unscaledTimeAsDouble);
             if (keys != null && command.IsMapPreview && !overUi && focus == null)
             {
                 for (int slot = 0; slot < UnitInventory.SlotCount; slot++)
@@ -434,6 +437,60 @@ namespace TaskForce.Rts
 
         internal void ConfirmSandboxInstallation(Vector2 pointer) =>
             command.ConfirmSandboxInstallation(TryPickGround(pointer, out var point) ? point : null);
+
+        private void ClearGroupTap() => previousGroupTap = null;
+
+        internal bool ReadGroupShortcuts(Keyboard keys, bool focused, bool overUi, Selectable focus, double now)
+        {
+            if (!focused || overUi || focus != null || keys == null || !command.HasMapSettlement ||
+                !command.AcceptsWorldInput || command.GetComponent<FormationPanel>()?.BlocksWorldInput == true)
+            {
+                ClearGroupTap();
+                return false;
+            }
+
+            bool assigning = keys.ctrlKey.isPressed;
+            if (assigning) ClearGroupTap();
+            for (int slot = 0; slot < ShortcutBindings.GroupCount; slot++)
+            {
+                Key key = command.Display.Shortcuts[ShortcutBindings.Group(slot)];
+                if (key == Key.None || !keys[key].wasPressedThisFrame) continue;
+                if (assigning) selection.SetGroup(slot);
+                else SelectGroupByKey(slot, key, now);
+                return true;
+            }
+
+            // A digit that was unbound or reassigned also breaks a sequence.
+            for (Key digit = Key.Digit1; digit <= Key.Digit0; digit++)
+                if (keys[digit].wasPressedThisFrame) { ClearGroupTap(); break; }
+            return false;
+        }
+
+        private void SelectGroupByKey(int slot, Key key, double now)
+        {
+            if (previousGroupTap is { } tap && tap.Slot == slot && tap.Key == key &&
+                now >= tap.Time && now - tap.Time <= InputSystem.settings.multiTapDelayTime &&
+                selection.Selected.Count > 0 && selection.GroupCount(slot) == selection.Selected.Count)
+            {
+                Vector3 center = Vector3.zero;
+                bool sameGroup = true;
+                foreach (var unit in selection.Selected)
+                {
+                    sameGroup &= selection.GroupContains(slot, unit);
+                    center += unit.transform.position;
+                }
+                if (sameGroup)
+                {
+                    ClearGroupTap();
+                    cameraController.FocusMapPoint(center / selection.Selected.Count);
+                    return;
+                }
+            }
+
+            CancelGesture();
+            selection.SelectGroup(slot);
+            previousGroupTap = selection.Selected.Count > 0 ? (slot, key, now) : null;
+        }
 
         internal bool ReadControlShortcuts(FormationPanel menu, Keyboard keys, bool focused)
         {

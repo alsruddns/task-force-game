@@ -41,31 +41,33 @@ namespace TaskForce.Rts.Tests
                 yield return null;
                 var command = Object.FindFirstObjectByType<UnitCommand>();
                 var keys = command.Display.Shortcuts;
+                var router = command.GetComponent<RtsInputController>();
+                var menu = command.GetComponent<FormationPanel>();
                 Click("Formation Display Options");
                 Click("Open Keyboard Shortcuts");
                 Assert.That(Map01Probe.DisplayMenuFits(new Vector2(960, 720)), Is.True);
                 AssertNoLegacyModeControl();
                 Click("Bind PanUp");
-                yield return Tap(keyboard, Key.Q);
+                yield return TapRouted(Key.Q);
                 Assert.That(Feedback(), Is.EqualTo(UiText.Get("ShortcutReserved")));
-                yield return Tap(keyboard, Key.LeftCtrl, Key.I);
+                yield return TapRouted(Key.LeftCtrl, Key.I);
                 Assert.That(Feedback(), Is.EqualTo(UiText.Get("ShortcutUnsupported")));
-                yield return Tap(keyboard, Key.LeftArrow);
+                yield return TapRouted(Key.LeftArrow);
                 Assert.That(Feedback(), Is.EqualTo(UiText.Get("ShortcutConflict", ShortcutBindings.ActionLabel(ShortcutAction.PanLeft))));
                 Assert.That(keys[ShortcutAction.PanUp], Is.EqualTo(Key.UpArrow));
-                yield return Tap(keyboard, Key.Escape);
+                yield return TapRouted(Key.Escape);
                 Assert.That(keys[ShortcutAction.PanUp], Is.EqualTo(Key.UpArrow));
                 Click("Bind PanUp");
-                yield return Tap(keyboard, Key.I);
+                yield return TapRouted(Key.I);
                 Assert.That(keys[ShortcutAction.PanUp], Is.EqualTo(Key.I));
                 Click("Shortcut Next");
                 Click("Bind Pause");
-                yield return Tap(keyboard, Key.P);
+                yield return TapRouted(Key.P);
                 Click("Bind Inventory");
-                yield return Tap(keyboard, Key.Y);
+                yield return TapRouted(Key.Y);
                 AssertNoLegacyModeControl();
                 Click("Bind Group1");
-                yield return Tap(keyboard, Key.G);
+                yield return TapRouted(Key.G);
                 Assert.That(keys[ShortcutAction.Group1], Is.EqualTo(Key.G));
                 AssertNoLegacyModeControl();
                 Click("Back from Shortcuts");
@@ -86,10 +88,10 @@ namespace TaskForce.Rts.Tests
                 Assert.That(camera.Focus, Is.EqualTo(focus));
                 yield return Tap(keyboard, Key.I);
                 Assert.That(camera.Focus, Is.Not.EqualTo(focus));
-                yield return Tap(keyboard, Key.LeftCtrl, Key.G);
+                yield return TapRouted(Key.LeftCtrl, Key.G);
                 Assert.That(selection.GroupCount(0), Is.EqualTo(1));
                 selection.Clear();
-                yield return Tap(keyboard, Key.G);
+                yield return TapRouted(Key.G);
                 Assert.That(selection.Selected[0], Is.SameAs(member));
                 var input = command.GetComponent<RtsInputController>();
                 Assert.That(input.InventoryShown, Is.True);
@@ -100,12 +102,12 @@ namespace TaskForce.Rts.Tests
 
                 yield return Tap(keyboard, Key.Escape);
                 Assert.That(Time.timeScale, Is.GreaterThan(0), "Old pause shortcut relinquished gameplay pause.");
-                yield return Tap(keyboard, Key.P);
+                yield return TapRouted(Key.P);
                 Assert.That(Time.timeScale, Is.Zero);
                 focus = camera.Focus;
                 yield return Tap(keyboard, Key.I);
                 Assert.That(camera.Focus, Is.EqualTo(focus));
-                yield return Tap(keyboard, Key.P);
+                yield return TapRouted(Key.P);
                 Assert.That(command.AcceptsWorldInput, Is.True);
 
                 Assert.That(keys.Bind(ShortcutAction.WorldCommand, Key.M, out _), Is.EqualTo(ShortcutBindResult.Applied));
@@ -126,6 +128,16 @@ namespace TaskForce.Rts.Tests
                 Assert.That(member.Navigation.Agent.Warp(supply.Position), Is.True);
                 yield return Tap(keyboard, Key.U);
                 Assert.That(supply.IsEmpty, Is.True, "The new pickup key invokes the existing inventory flow.");
+
+                IEnumerator TapRouted(params Key[] pressed) => Tap(keyboard, () =>
+                {
+                    if (Application.isFocused) return;
+                    // The hidden window delivers the event but does not dispatch focus-gated shortcuts.
+                    if (!router.ReadControlShortcuts(menu, keyboard, focused: true) &&
+                        keyboard.gKey.wasPressedThisFrame)
+                        Assert.That(router.ReadGroupShortcuts(keyboard, focused: true, overUi: false,
+                            focus: null, Time.unscaledTimeAsDouble), Is.True);
+                }, pressed);
             }
             finally
             {
@@ -370,13 +382,16 @@ namespace TaskForce.Rts.Tests
 
         private static string Feedback() => GameObject.Find("Shortcut Feedback")?.GetComponent<Text>().text;
 
-        private static IEnumerator Tap(Keyboard keyboard, params Key[] keys)
+        private static IEnumerator Tap(Keyboard keyboard, params Key[] keys) => Tap(keyboard, null, keys);
+
+        private static IEnumerator Tap(Keyboard keyboard, System.Action onPressed, params Key[] keys)
         {
             yield return null;
             keyboard.MakeCurrent();
             InputSystem.QueueStateEvent(keyboard, new KeyboardState(keys));
             yield return null;
             Assert.That(keyboard[keys[0]].isPressed, Is.True, "The virtual keyboard must deliver the input.");
+            onPressed?.Invoke();
             yield return null;
             InputSystem.QueueStateEvent(keyboard, new KeyboardState());
             yield return null;

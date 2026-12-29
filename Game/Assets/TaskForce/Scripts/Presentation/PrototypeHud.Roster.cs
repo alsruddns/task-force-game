@@ -110,6 +110,15 @@ namespace TaskForce.Rts
                         selection.SelectSingle(command.SquadMembers[slot], input.QueueModifierHeld);
                     EventSystem.current?.SetSelectedGameObject(null);
                 });
+
+                var click = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
+                click.callback.AddListener(data =>
+                {
+                    if (data is PointerEventData { button: PointerEventData.InputButton.Left, clickCount: 2 } &&
+                        command.AcceptsWorldInput && button.IsInteractable() && slot < command.SquadMembers.Count)
+                        input.CameraController.FocusMapPoint(command.SquadMembers[slot].transform.position);
+                });
+                button.gameObject.AddComponent<EventTrigger>().triggers.Add(click);
             }
             CreateGroupManager();
             rosterPanel.gameObject.SetActive(false);
