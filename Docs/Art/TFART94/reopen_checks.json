@@ -1,0 +1,204 @@
+{
+  "status": "PASS",
+  "shared_meshes": 8,
+  "triangles_each": 2,
+  "visible_quads_on_open": 1,
+  "shared_materials": 1,
+  "packed_atlas_sha256": "6bd1edb8b2c213426b04e31309718a702105300a7e9acb3fa153653fea2202f1",
+  "external_images": 0,
+  "direction_rows": [
+    {
+      "index": 0,
+      "triangles": 2,
+      "vertex_count": 4,
+      "uv": [
+        [
+          0.03125,
+          0.5625
+        ],
+        [
+          0.21875,
+          0.5625
+        ],
+        [
+          0.21875,
+          0.9375
+        ],
+        [
+          0.03125,
+          0.9375
+        ]
+      ],
+      "max_position_error": 0.0
+    },
+    {
+      "index": 1,
+      "triangles": 2,
+      "vertex_count": 4,
+      "uv": [
+        [
+          0.28125,
+          0.5625
+        ],
+        [
+          0.46875,
+          0.5625
+        ],
+        [
+          0.46875,
+          0.9375
+        ],
+        [
+          0.28125,
+          0.9375
+        ]
+      ],
+      "max_position_error": 0.0
+    },
+    {
+      "index": 2,
+      "triangles": 2,
+      "vertex_count": 4,
+      "uv": [
+        [
+          0.53125,
+          0.5625
+        ],
+        [
+          0.71875,
+          0.5625
+        ],
+        [
+          0.71875,
+          0.9375
+        ],
+        [
+          0.53125,
+          0.9375
+        ]
+      ],
+      "max_position_error": 0.0
+    },
+    {
+      "index": 3,
+      "triangles": 2,
+      "vertex_count": 4,
+      "uv": [
+        [
+          0.78125,
+          0.5625
+        ],
+        [
+          0.96875,
+          0.5625
+        ],
+        [
+          0.96875,
+          0.9375
+        ],
+        [
+          0.78125,
+          0.9375
+        ]
+      ],
+      "max_position_error": 0.0
+    },
+    {
+      "index": 4,
+      "triangles": 2,
+      "vertex_count": 4,
+      "uv": [
+        [
+          0.03125,
+          0.0625
+        ],
+        [
+          0.21875,
+          0.0625
+        ],
+        [
+          0.21875,
+          0.4375
+        ],
+        [
+          0.03125,
+          0.4375
+        ]
+      ],
+      "max_position_error": 0.0
+    },
+    {
+      "index": 5,
+      "triangles": 2,
+      "vertex_count": 4,
+      "uv": [
+        [
+          0.28125,
+          0.0625
+        ],
+        [
+          0.46875,
+          0.0625
+        ],
+        [
+          0.46875,
+          0.4375
+        ],
+        [
+          0.28125,
+          0.4375
+        ]
+      ],
+      "max_position_error": 0.0
+    },
+    {
+      "index": 6,
+      "triangles": 2,
+      "vertex_count": 4,
+      "uv": [
+        [
+          0.53125,
+          0.0625
+        ],
+        [
+          0.71875,
+          0.0625
+        ],
+        [
+          0.71875,
+          0.4375
+        ],
+        [
+          0.53125,
+          0.4375
+        ]
+      ],
+      "max_position_error": 0.0
+    },
+    {
+      "index": 7,
+      "triangles": 2,
+      "vertex_count": 4,
+      "uv": [
+        [
+          0.78125,
+          0.0625
+        ],
+        [
+          0.96875,
+          0.0625
+        ],
+        [
+          0.96875,
+          0.4375
+        ],
+        [
+          0.78125,
+          0.4375
+        ]
+      ],
+      "max_position_error": 0.0
+    }
+  ],
+  "runtime_integration": false
+}

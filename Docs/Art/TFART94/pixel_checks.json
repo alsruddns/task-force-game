@@ -1,0 +1,343 @@
+{
+  "all_8_96px": [
+    {
+      "direction": 0,
+      "mask_iou": 0.9842578710644677,
+      "reference_pixels": 1326,
+      "quad_pixels": 1321,
+      "reference_bbox": [
+        9,
+        27,
+        86,
+        65
+      ],
+      "quad_bbox": [
+        10,
+        27,
+        85,
+        65
+      ],
+      "mean_rgb_abs_on_intersection": 3.794110180248794,
+      "alpha_threshold": 128
+    },
+    {
+      "direction": 1,
+      "mask_iou": 0.9887133182844243,
+      "reference_pixels": 1322,
+      "quad_pixels": 1321,
+      "reference_bbox": [
+        18,
+        21,
+        78,
+        70
+      ],
+      "quad_bbox": [
+        18,
+        21,
+        77,
+        70
+      ],
+      "mean_rgb_abs_on_intersection": 3.199644850329782,
+      "alpha_threshold": 128
+    },
+    {
+      "direction": 2,
+      "mask_iou": 0.9840232389251997,
+      "reference_pixels": 1367,
+      "quad_pixels": 1365,
+      "reference_bbox": [
+        24,
+        14,
+        73,
+        78
+      ],
+      "quad_bbox": [
+        24,
+        14,
+        72,
+        77
+      ],
+      "mean_rgb_abs_on_intersection": 3.154489544895449,
+      "alpha_threshold": 128
+    },
+    {
+      "direction": 3,
+      "mask_iou": 0.9808646350106307,
+      "reference_pixels": 1397,
+      "quad_pixels": 1398,
+      "reference_bbox": [
+        18,
+        22,
+        78,
+        71
+      ],
+      "quad_bbox": [
+        18,
+        22,
+        78,
+        71
+      ],
+      "mean_rgb_abs_on_intersection": 3.8853564547206165,
+      "alpha_threshold": 128
+    },
+    {
+      "direction": 4,
+      "mask_iou": 0.9846046186144157,
+      "reference_pixels": 1417,
+      "quad_pixels": 1419,
+      "reference_bbox": [
+        9,
+        25,
+        86,
+        69
+      ],
+      "quad_bbox": [
+        9,
+        26,
+        86,
+        69
+      ],
+      "mean_rgb_abs_on_intersection": 3.8569059464581854,
+      "alpha_threshold": 128
+    },
+    {
+      "direction": 5,
+      "mask_iou": 0.9793672627235214,
+      "reference_pixels": 1437,
+      "quad_pixels": 1441,
+      "reference_bbox": [
+        17,
+        20,
+        77,
+        73
+      ],
+      "quad_bbox": [
+        18,
+        20,
+        77,
+        73
+      ],
+      "mean_rgb_abs_on_intersection": 4.0507958801498125,
+      "alpha_threshold": 128
+    },
+    {
+      "direction": 6,
+      "mask_iou": 0.9825905292479109,
+      "reference_pixels": 1422,
+      "quad_pixels": 1425,
+      "reference_bbox": [
+        22,
+        12,
+        71,
+        80
+      ],
+      "quad_bbox": [
+        23,
+        12,
+        71,
+        79
+      ],
+      "mean_rgb_abs_on_intersection": 4.2983699503897945,
+      "alpha_threshold": 128
+    },
+    {
+      "direction": 7,
+      "mask_iou": 0.9876453488372093,
+      "reference_pixels": 1367,
+      "quad_pixels": 1368,
+      "reference_bbox": [
+        17,
+        19,
+        77,
+        72
+      ],
+      "quad_bbox": [
+        17,
+        20,
+        77,
+        72
+      ],
+      "mean_rgb_abs_on_intersection": 4.68457198920775,
+      "alpha_threshold": 128
+    }
+  ],
+  "tiny_samples": [
+    {
+      "direction": 0,
+      "render_px": 16,
+      "reference": "Original",
+      "mask_iou": 1.0,
+      "reference_pixels": 38,
+      "quad_pixels": 38,
+      "reference_bbox": [
+        2,
+        5,
+        13,
+        9
+      ],
+      "quad_bbox": [
+        2,
+        5,
+        13,
+        9
+      ],
+      "mean_rgb_abs_on_intersection": 7.62280701754386,
+      "alpha_threshold": 128
+    },
+    {
+      "direction": 0,
+      "render_px": 16,
+      "reference": "Reduced",
+      "mask_iou": 1.0,
+      "reference_pixels": 38,
+      "quad_pixels": 38,
+      "reference_bbox": [
+        2,
+        5,
+        13,
+        9
+      ],
+      "quad_bbox": [
+        2,
+        5,
+        13,
+        9
+      ],
+      "mean_rgb_abs_on_intersection": 6.157894736842105,
+      "alpha_threshold": 128
+    },
+    {
+      "direction": 0,
+      "render_px": 24,
+      "reference": "Original",
+      "mask_iou": 0.9518072289156626,
+      "reference_pixels": 82,
+      "quad_pixels": 80,
+      "reference_bbox": [
+        3,
+        7,
+        21,
+        15
+      ],
+      "quad_bbox": [
+        3,
+        7,
+        20,
+        14
+      ],
+      "mean_rgb_abs_on_intersection": 6.527426160337553,
+      "alpha_threshold": 128
+    },
+    {
+      "direction": 0,
+      "render_px": 24,
+      "reference": "Reduced",
+      "mask_iou": 0.9512195121951219,
+      "reference_pixels": 80,
+      "quad_pixels": 80,
+      "reference_bbox": [
+        3,
+        7,
+        20,
+        15
+      ],
+      "quad_bbox": [
+        3,
+        7,
+        20,
+        14
+      ],
+      "mean_rgb_abs_on_intersection": 5.371794871794871,
+      "alpha_threshold": 128
+    },
+    {
+      "direction": 3,
+      "render_px": 16,
+      "reference": "Original",
+      "mask_iou": 0.926829268292683,
+      "reference_pixels": 41,
+      "quad_pixels": 38,
+      "reference_bbox": [
+        3,
+        4,
+        12,
+        11
+      ],
+      "quad_bbox": [
+        3,
+        4,
+        12,
+        11
+      ],
+      "mean_rgb_abs_on_intersection": 4.912280701754386,
+      "alpha_threshold": 128
+    },
+    {
+      "direction": 3,
+      "render_px": 16,
+      "reference": "Reduced",
+      "mask_iou": 0.95,
+      "reference_pixels": 40,
+      "quad_pixels": 38,
+      "reference_bbox": [
+        3,
+        4,
+        12,
+        11
+      ],
+      "quad_bbox": [
+        3,
+        4,
+        12,
+        11
+      ],
+      "mean_rgb_abs_on_intersection": 4.456140350877193,
+      "alpha_threshold": 128
+    },
+    {
+      "direction": 3,
+      "render_px": 24,
+      "reference": "Original",
+      "mask_iou": 0.9886363636363636,
+      "reference_pixels": 88,
+      "quad_pixels": 87,
+      "reference_bbox": [
+        5,
+        5,
+        18,
+        17
+      ],
+      "quad_bbox": [
+        5,
+        6,
+        18,
+        17
+      ],
+      "mean_rgb_abs_on_intersection": 6.206896551724138,
+      "alpha_threshold": 128
+    },
+    {
+      "direction": 3,
+      "render_px": 24,
+      "reference": "Reduced",
+      "mask_iou": 0.9886363636363636,
+      "reference_pixels": 88,
+      "quad_pixels": 87,
+      "reference_bbox": [
+        5,
+        5,
+        18,
+        17
+      ],
+      "quad_bbox": [
+        5,
+        6,
+        18,
+        17
+      ],
+      "mean_rgb_abs_on_intersection": 4.586206896551724,
+      "alpha_threshold": 128
+    }
+  ],
+  "scope": "Actual transparent renders, one fixed pose/elevation, sampled lighting; no game threshold or runtime performance"
+}
