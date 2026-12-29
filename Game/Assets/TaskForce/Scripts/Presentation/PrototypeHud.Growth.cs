@@ -145,9 +145,7 @@ namespace TaskForce.Rts
             {
                 var attribute = (GrowthAttribute)i;
                 int rank = progress.AttributeRank(attribute);
-                string current = AttributeValue(subject, attribute, rank, 0);
-                string values = rank == GrowthInvestment.Limit ? current :
-                    UiText.Get("GrowthChange", current, AttributeValue(subject, attribute, rank + 1, 1));
+                string values = AttributeValues(subject, attribute, rank);
                 string name = attribute is GrowthAttribute.Accuracy or GrowthAttribute.CriticalChance or GrowthAttribute.CriticalDamage
                     ? UiText.Get("Plan" + attribute) : UiText.Get("Growth" + attribute);
                 SetRow(attributeRows[i], !growthSkills, rank, name, values, progress.CheckAttribute(attribute, rank));
@@ -159,10 +157,7 @@ namespace TaskForce.Rts
                 string values = rank == GrowthInvestment.Limit ? UiText.Get("GrowthMax") : skill == GrowthSkill.R
                     ? UiText.Get("GrowthSkillLevel", rank + 1, GrowthInvestment.RequiredLevel(skill, rank))
                     : UiText.Get("GrowthNextRank", rank + 1);
-                if (skill == GrowthSkill.Training && rank >= ClassSkills.EnergyTrainingRank - 1 &&
-                    EnergyTrainingLabel(subject.ClassRole) is string training)
-                    values = UiText.Get(rank >= ClassSkills.EnergyTrainingRank
-                        ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext", training);
+                if (skill == GrowthSkill.Training) values = TrainingValue(subject.ClassRole, rank, values);
                 SetRow(skillRows[i], growthSkills, rank, skill == GrowthSkill.Training ? UiText.Get("GrowthTraining") : skill.ToString(),
                     values, progress.CheckSkill(skill, rank));
             }
@@ -180,12 +175,44 @@ namespace TaskForce.Rts
             row.Action.interactable = availability == InvestmentResult.Applied;
         }
 
-        private static string EnergyTrainingLabel(string role) => role switch
+        private static string TrainingValue(string role, int rank, string fallback)
         {
-            ClassSkills.Medic => UiText.Get("GrowthMedicalKnowledge"),
-            ClassSkills.Radio => UiText.Get("GrowthRadioProficiency"),
-            _ => null
-        };
+            int eliteRank = ClassSkills.EliteTrainingRank(role);
+            if (eliteRank > 0 && rank >= eliteRank - 1)
+                return UiText.Get(ClassSkills.HasEliteTraining(role, rank) ? "GrowthEliteActive" : "GrowthEliteNext",
+                    ClassSkills.EliteStaminaBonus, ClassSkills.EliteMoveBonus);
+
+            string label = role switch
+            {
+                ClassSkills.Medic => "GrowthMedicalKnowledge",
+                ClassSkills.Radio => "GrowthRadioProficiency",
+                _ => null
+            };
+            return label != null && rank >= ClassSkills.EnergyTrainingRank - 1
+                ? UiText.Get(rank >= ClassSkills.EnergyTrainingRank ? "GrowthTrainingPassiveActive" : "GrowthTrainingPassiveNext",
+                    UiText.Get(label))
+                : fallback;
+        }
+
+        private void RefreshGrowthMobility()
+        {
+            if (growthPanel == null || !growthPanel.gameObject.activeSelf || growthSkills ||
+                inspectedUnit?.Progression == null || healthSubject == null || !healthSubject.Alive) return;
+            const GrowthAttribute mobility = GrowthAttribute.Mobility;
+            int rank = inspectedUnit.Progression.AttributeRank(mobility);
+            attributeRows[(int)mobility].Description.text = UiText.Get("GrowthTrack", UiText.Get("GrowthMobility"), rank,
+                AttributeValues(healthSubject, mobility, rank));
+        }
+
+        private string AttributeValues(Combatant actor, GrowthAttribute attribute, int rank)
+        {
+            string current = AttributeValue(actor, attribute, rank, 0);
+            string values = rank == GrowthInvestment.Limit ? current :
+                UiText.Get("GrowthChange", current, AttributeValue(actor, attribute, rank + 1, 1));
+            if (attribute != GrowthAttribute.Mobility) return values;
+            var navigation = inspectedUnit.Navigation;
+            return UiText.Get("GrowthMobilityStamina", values, navigation.CheckpointStamina, navigation.StaminaCapacity);
+        }
 
         private static string AttributeValue(Combatant actor, GrowthAttribute attribute, int rank, int increase)
         {

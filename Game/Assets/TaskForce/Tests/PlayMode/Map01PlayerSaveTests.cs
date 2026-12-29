@@ -2911,6 +2911,183 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator EliteTrainingShowsActualMobilityAndSurvivesMap01Continue()
+        {
+            float priorDelta = Time.captureDeltaTime;
+            Time.captureDeltaTime = 1f / 60f;
+            try { yield return VerifyEliteTrainingAndContinue(); }
+            finally { Time.captureDeltaTime = priorDelta; }
+        }
+
+        private IEnumerator VerifyEliteTrainingAndContinue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = "Elite training";
+            Click("Add Rifleman (3 max)");
+            Click("Add Scout (4 max)");
+            Click("Add Medic (2 max)");
+            Click("Leader 3");
+            Click("Start combat");
+            yield return null;
+            yield return null;
+            SkipRoamingFixture(command.ActiveEncounter);
+
+            var rifleman = command.SquadMembers[0];
+            var scout = command.SquadMembers[1];
+            var medic = command.SquadMembers[2];
+            var trained = rifleman.GetComponent<Combatant>();
+            var observer = scout.GetComponent<Combatant>();
+            float riflemanSpeed = trained.WalkSpeed, scoutSpeed = observer.WalkSpeed;
+            float staminaCapacity = rifleman.Navigation.StaminaCapacity;
+            float scoutCapacity = scout.Navigation.StaminaCapacity;
+            float medicCapacity = medic.Navigation.StaminaCapacity;
+            Assert.That(staminaCapacity, Is.EqualTo(100));
+            Vector3 start = new(-1050, 0, -1200);
+            Assert.That(rifleman.Navigation.Agent.Warp(start), Is.True);
+            Assert.That(scout.Navigation.Agent.Warp(start + Vector3.right * 8), Is.True);
+            Inspect(rifleman);
+            Click("Growth AP Tab");
+            AssertMobility(rifleman, riflemanSpeed);
+            command.ToggleSprintSelected();
+            Vector3 firstGoal = start + Vector3.forward * 50;
+            MoveThroughWorld(firstGoal);
+            float sprintDeadline = Time.realtimeSinceStartup + 5;
+            while (rifleman.Navigation.CheckpointStamina > staminaCapacity - 5 && Time.realtimeSinceStartup < sprintDeadline)
+                yield return null;
+            Assert.That(rifleman.Navigation.IsSprinting, Is.True);
+            Assert.That(rifleman.Navigation.CheckpointStamina, Is.LessThanOrEqualTo(staminaCapacity - 5));
+            command.Issue(Order.Stop);
+            rifleman.Navigation.CancelSprint();
+
+            rifleman.Progression.AwardExperience(450);
+            Click("Growth SP Tab");
+            Click("Invest Training");
+            Click("Invest Training");
+            Assert.That(rifleman.Navigation.StaminaCapacity, Is.EqualTo(staminaCapacity));
+            Assert.That(trained.WalkSpeed, Is.EqualTo(riflemanSpeed));
+            AssertTraining("GrowthEliteNext");
+            float current = rifleman.Navigation.CheckpointStamina;
+            Click("Invest Training");
+            Assert.That(rifleman.Navigation.CheckpointStamina, Is.EqualTo(current));
+            Assert.That(rifleman.Navigation.StaminaCapacity, Is.EqualTo(staminaCapacity + 20));
+            Assert.That(trained.WalkSpeed, Is.EqualTo(riflemanSpeed + 1).Within(.001));
+            AssertTraining("GrowthEliteActive");
+            Click("Invest Training");
+            Assert.That(rifleman.Navigation.StaminaCapacity, Is.EqualTo(staminaCapacity + 20));
+            Assert.That(trained.WalkSpeed, Is.EqualTo(riflemanSpeed + 1).Within(.001));
+
+            var lightArmor = new ItemInstance(InventoryCatalog.Light);
+            Assert.That(rifleman.Inventory.TryEquip(lightArmor, out _), Is.True);
+            Assert.That(trained.WalkSpeed, Is.EqualTo(riflemanSpeed + 2).Within(.001));
+            Assert.That(rifleman.Navigation.StaminaCapacity, Is.EqualTo(staminaCapacity + 20));
+            Click("Growth AP Tab");
+            AssertMobility(rifleman, riflemanSpeed + 2);
+            if (UiText.KoreanAvailable)
+            {
+                var original = UiText.PreferredLanguage;
+                try
+                {
+                    UiText.SetLanguage(UiText.KoreanCode, persist: false);
+                    AssertMobility(rifleman, riflemanSpeed + 2);
+                    Click("Growth SP Tab");
+                    AssertTraining("GrowthEliteActive");
+                }
+                finally { UiText.SetLanguage(original, persist: false); }
+            }
+
+            Inspect(scout);
+            scout.Progression.AwardExperience(450);
+            Click("Growth SP Tab");
+            Click("Invest Training");
+            Click("Invest Training");
+            Click("Invest Training");
+            Assert.That(observer.WalkSpeed, Is.EqualTo(scoutSpeed));
+            Assert.That(scout.Navigation.StaminaCapacity, Is.EqualTo(scoutCapacity));
+            AssertTraining("GrowthEliteNext");
+            Click("Invest Training");
+            Assert.That(observer.WalkSpeed, Is.EqualTo(scoutSpeed + 1).Within(.001));
+            Assert.That(scout.Navigation.StaminaCapacity, Is.EqualTo(scoutCapacity + 20));
+            AssertTraining("GrowthEliteActive");
+            Assert.That(medic.Progression.SkillRank(GrowthSkill.Training), Is.Zero);
+            Assert.That(medic.Navigation.StaminaCapacity, Is.EqualTo(medicCapacity));
+
+            Inspect(rifleman);
+            Click("Growth AP Tab");
+            Assert.That(rifleman.Navigation.Agent.Warp(start), Is.True);
+            Vector3 destination = start + Vector3.forward * 40;
+            MoveThroughWorld(destination);
+            float walkDeadline = Time.realtimeSinceStartup + 5;
+            while (rifleman.Navigation.Agent.velocity.sqrMagnitude < 1 && Time.realtimeSinceStartup < walkDeadline)
+                yield return null;
+            float expectedSpeed = trained.WalkSpeedIntoWind(trained.WalkSpeed, Vector3.forward);
+            Assert.That(rifleman.Navigation.Agent.velocity.magnitude, Is.EqualTo(expectedSpeed).Within(.15f));
+            Assert.That(rifleman.Navigation.HasDestination, Is.True);
+
+            yield return SaveGeneratorAndReturn(profile, "Elite passage");
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, "Elite passage");
+            rifleman = command.SquadMembers[0];
+            scout = command.SquadMembers[1];
+            medic = command.SquadMembers[2];
+            Assert.That(rifleman.Navigation.CheckpointStamina, Is.EqualTo(saved.squad.members[0].stamina).Within(.001));
+            Assert.That(scout.Navigation.CheckpointStamina, Is.EqualTo(saved.squad.members[1].stamina).Within(.001));
+            Assert.That(rifleman.Navigation.StaminaCapacity, Is.EqualTo(staminaCapacity + 20));
+            Assert.That(scout.Navigation.StaminaCapacity, Is.EqualTo(scoutCapacity + 20));
+            Assert.That(medic.Navigation.StaminaCapacity, Is.EqualTo(medicCapacity));
+            Assert.That(rifleman.Inventory.At(UnitInventory.ArmorSlot).InstanceId, Is.EqualTo(lightArmor.InstanceId));
+            Assert.That(rifleman.GetComponent<Combatant>().WalkSpeed, Is.EqualTo(riflemanSpeed + 2).Within(.001));
+            Assert.That(rifleman.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(4));
+            Assert.That(scout.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(4));
+            Assert.That(medic.Progression.SkillRank(GrowthSkill.Training), Is.Zero);
+            Assert.That(rifleman.Navigation.HasDestination, Is.True);
+            float arrivalDeadline = Time.realtimeSinceStartup + 6;
+            while (Vector3.Distance(rifleman.transform.position, destination) > .7f && Time.realtimeSinceStartup < arrivalDeadline)
+                yield return null;
+            Assert.That(Vector3.Distance(rifleman.transform.position, destination), Is.LessThanOrEqualTo(.7f));
+            Inspect(rifleman);
+            Click("Growth AP Tab");
+            AssertMobility(rifleman, riflemanSpeed + 2);
+
+            void Inspect(SquadUnit unit)
+            {
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                if (GameObject.Find("Unit Growth") == null)
+                    Assert.That(Object.FindFirstObjectByType<PrototypeHud>().ToggleSkillInvestment(), Is.True);
+            }
+
+            void MoveThroughWorld(Vector3 point)
+            {
+                var camera = Camera.main;
+                camera.transform.SetPositionAndRotation(point + Vector3.up * 135, Quaternion.Euler(90, 0, 0));
+                Canvas.ForceUpdateCanvases();
+                command.GetComponent<RtsInputController>().IssueWorldMove(camera.WorldToScreenPoint(point));
+                Assert.That(command.LastResult.Status, Is.EqualTo(MoveCommandStatus.Success));
+            }
+
+            static void AssertMobility(SquadUnit unit, float speed)
+            {
+                var label = GameObject.Find("Growth Mobility").GetComponent<Text>();
+                string values = UiText.Get("GrowthChange", UiText.Get("GrowthMobilityValue", speed),
+                    UiText.Get("GrowthMobilityValue", speed + .5f));
+                Assert.That(label.text, Does.Contain(UiText.Get("GrowthMobilityStamina", values,
+                    unit.Navigation.CheckpointStamina, unit.Navigation.StaminaCapacity)));
+                Assert.That(label.preferredWidth, Is.LessThanOrEqualTo(label.rectTransform.rect.width));
+            }
+
+            static void AssertTraining(string key)
+            {
+                var label = GameObject.Find("Growth Training").GetComponent<Text>();
+                Assert.That(label.text, Does.Contain(UiText.Get(key, 20, .1f)));
+                Assert.That(label.preferredWidth, Is.LessThanOrEqualTo(label.rectTransform.rect.width));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EnergyTrainingShowsLiveRecoveryAndSurvivesMap01Continue()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

@@ -69,9 +69,11 @@ namespace TaskForce.Rts.Tests
                 selection.SelectSingle(first, false);
                 command.ToggleSprintSelected();
                 Assert.That(command.MoveSelected(start + Vector3.forward * 50).Status, Is.EqualTo(MoveCommandStatus.Success));
-                Assert.That(first.Navigation.Agent.speed, Is.EqualTo(45).Within(.01));
+                // The timing lane is straight, but the current match wind may oppose it.
+                float sprintSpeed = (30 - WindLoss(Vector3.forward)) * 1.5f;
+                Assert.That(first.Navigation.Agent.speed, Is.EqualTo(sprintSpeed).Within(.01));
                 yield return FirstMovement(first);
-                Assert.That(first.Navigation.Agent.velocity.magnitude, Is.EqualTo(45).Within(.1));
+                Assert.That(first.Navigation.Agent.velocity.magnitude, Is.EqualTo(sprintSpeed).Within(.1));
                 command.Issue(Order.Stop);
                 var stopped = first.transform.position;
                 yield return null;
@@ -85,12 +87,17 @@ namespace TaskForce.Rts.Tests
                 Assert.That(result.MovedCount, Is.EqualTo(2));
                 Assert.That(Vector3.Distance(first.Navigation.Destination, second.Navigation.Destination), Is.GreaterThan(1.3));
                 yield return FirstMovement(first);
-                Assert.That(first.Navigation.Agent.velocity.magnitude, Is.GreaterThan(29.5));
-                Assert.That(second.Navigation.Agent.velocity.magnitude, Is.GreaterThan(29.5));
+                Assert.That(first.Navigation.Agent.velocity.magnitude, Is.GreaterThan(29.5 - WindLoss(Heading(first))));
+                Assert.That(second.Navigation.Agent.velocity.magnitude, Is.GreaterThan(29.5 - WindLoss(Heading(second))));
                 command.Issue(Order.Stop);
                 Assert.That(second.Navigation.HasDestination, Is.False);
             }
             finally { Time.captureDeltaTime = previousCaptureDelta; }
+
+            float WindLoss(Vector3 heading) =>
+                (command.ActiveEncounter.Wind?.MovementPenalty(heading) ?? 0) * Map01Layout.MetersPerSecondPerStat;
+
+            static Vector3 Heading(SquadUnit unit) => unit.Navigation.Agent.steeringTarget - unit.transform.position;
         }
 
         [UnityTest]

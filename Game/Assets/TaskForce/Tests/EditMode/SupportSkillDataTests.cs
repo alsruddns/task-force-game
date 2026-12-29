@@ -4,6 +4,25 @@ namespace TaskForce.Rts.Tests
 {
     public sealed class SupportSkillDataTests
     {
+        [TestCase(ClassSkills.Rifleman, 3)]
+        [TestCase(ClassSkills.Scout, 4)]
+        [TestCase(ClassSkills.MachineGunner, 3)]
+        [TestCase("javelin", 3)]
+        [TestCase(ClassSkills.Riot, 3)]
+        [TestCase(ClassSkills.Medic, 0)]
+        [TestCase(ClassSkills.Radio, 0)]
+        [TestCase(ClassSkills.Engineer, 0)]
+        [TestCase("sniper", 0)]
+        [TestCase("draft-role", 0)]
+        public void EliteTrainingIsLimitedToApprovedRolesAndRanks(string role, int required)
+        {
+            Assert.That(ClassSkills.EliteTrainingRank(role), Is.EqualTo(required));
+            for (int rank = 0; rank <= 4; rank++)
+                Assert.That(ClassSkills.HasEliteTraining(role, rank), Is.EqualTo(required > 0 && rank >= required));
+            Assert.That(ClassSkills.EliteStaminaBonus, Is.EqualTo(20));
+            Assert.That(ClassSkills.EliteMoveBonus, Is.EqualTo(.1f));
+        }
+
         [TestCase(ClassSkills.Medic, 100, .5)]
         [TestCase(ClassSkills.Radio, 0, .5)]
         [TestCase(ClassSkills.Rifleman, 0, 0)]

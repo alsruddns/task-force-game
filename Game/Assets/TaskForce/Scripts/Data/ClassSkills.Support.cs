@@ -40,12 +40,18 @@ namespace TaskForce.Rts
             _ => 1
         });
 
-        internal static bool HasEliteTraining(string role, int rank) => role switch
+        internal static int EliteTrainingRank(string role) => role switch
         {
-            Rifleman or MachineGunner or Riot or "javelin" => rank >= 3,
-            Scout => rank >= 4,
-            _ => false
+            Rifleman or MachineGunner or Riot or "javelin" => 3,
+            Scout => 4,
+            _ => 0
         };
+
+        internal static bool HasEliteTraining(string role, int rank)
+        {
+            int required = EliteTrainingRank(role);
+            return required > 0 && rank >= required;
+        }
 
         private static SkillDefinition CombatPassive(string id, GrowthSkill slot, string label) =>
             new(id, slot, 1, SkillDelivery.Instant, SkillTargetKind.Self,

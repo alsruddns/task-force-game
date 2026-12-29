@@ -852,7 +852,11 @@ namespace TaskForce.Rts
             RefreshSkills();
             RefreshInstallationPanel();
             RefreshRosterStrip();
-            if (Time.unscaledTime >= nextSelectionFloorRefresh) RefreshSelectionLabel();
+            if (Time.unscaledTime >= nextSelectionFloorRefresh)
+            {
+                RefreshSelectionLabel();
+                RefreshGrowthMobility();
+            }
             if (floorRules != null)
             {
                 var mapControls = (Floor: floorRules.DisplayedFloor, Automatic: floorRules.AutomaticDisplay, Placing: input.PlacingMarker);
