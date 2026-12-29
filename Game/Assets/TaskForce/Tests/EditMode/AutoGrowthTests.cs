@@ -110,9 +110,61 @@ namespace TaskForce.Rts.Tests
             Assert.That(restored.Members[0].Growth.Enabled, Is.True);
             Assert.That(restored.Members[0].Growth.Choice(true, 19), Is.EqualTo((int)GrowthSkill.R + 1));
             Assert.That(restored.Members[1].Growth.Enabled, Is.False);
-            Assert.That(SquadGrowthPreset.Decode(json.Replace("\"version\":1", "\"version\":2"), settings), Is.Null);
+            Assert.That(SquadGrowthPreset.Decode(json.Replace("\"version\":2", "\"version\":3"), settings), Is.Null);
             settings.roles[0].limit = 1;
             Assert.That(SquadGrowthPreset.Decode(json, settings), Is.Null);
+        }
+
+        [TestCase(1)]
+        [TestCase(2)]
+        public void RecoveryPresetRetainsMemberIdsAndLegacyRosterDefaultsToOff(int count)
+        {
+            var settings = new FormationSettings
+            {
+                maxSquadSize = 3, maxNameLength = 20,
+                roles = new[] { new FormationSettings.Role { id = "rifleman", label = "Rifleman", limit = 3 } }
+            };
+            var squad = new SquadFormation(settings) { TeamName = "Recovery" };
+            Assert.That(squad.TryAdd("rifleman"), Is.EqualTo(FormationIssue.None));
+            squad.Remove(squad.Members[0]);
+            for (int i = 0; i < count; i++)
+            {
+                Assert.That(squad.TryAdd("rifleman"), Is.EqualTo(FormationIssue.None));
+                Assert.That(squad.Members[i].TryRename("Same name"), Is.True);
+                squad.Members[i].RecoveryOptions = i == 0
+                    ? new AutomaticRecoveryItems { enabled = RecoveryItem.Hp, hp = RecoveryThreshold.Quarter }
+                    : new AutomaticRecoveryItems
+                    {
+                        enabled = RecoveryItem.Mp | RecoveryItem.Stamina, mp = RecoveryThreshold.Half,
+                        stamina = RecoveryThreshold.ThreeQuarters
+                    };
+            }
+            squad.SetLeader(squad.Members[count - 1]);
+
+            string json = SquadGrowthPreset.Encode(squad);
+            var restored = SquadGrowthPreset.Decode(json, settings);
+            for (int i = 0; i < count; i++)
+            {
+                Assert.That(restored.Members[i].Id, Is.EqualTo(squad.Members[i].Id));
+                Assert.That(restored.Members[i].RecoveryOptions, Is.EqualTo(squad.Members[i].RecoveryOptions));
+            }
+            Assert.That(restored.TryAdd("rifleman"), Is.EqualTo(FormationIssue.None));
+            Assert.That(restored.Members[count].Id, Is.GreaterThan(squad.Members[count - 1].Id));
+            if (count == 2)
+                Assert.That(SquadGrowthPreset.Decode(json.Replace("\"id\":3", "\"id\":2"), settings), Is.Null);
+            Assert.That(SquadGrowthPreset.Decode(json.Replace("\"hp\":25", "\"hp\":30"), settings), Is.Null);
+
+            string legacyRow = "{\"role\":\"rifleman\",\"name\":\"Same name\",\"plan\":" +
+                UnityEngine.JsonUtility.ToJson(new GrowthPlan()) + "}";
+            string legacy = "{\"version\":1,\"teamName\":\"Recovery\",\"leader\":0,\"members\":[" +
+                string.Join(",", System.Linq.Enumerable.Repeat(legacyRow, count)) + "]}";
+            restored = SquadGrowthPreset.Decode(legacy, settings);
+            Assert.That(restored.Members.Count, Is.EqualTo(count));
+            for (int i = 0; i < count; i++)
+            {
+                Assert.That(restored.Members[i].Id, Is.EqualTo(i + 1));
+                Assert.That(restored.Members[i].RecoveryOptions, Is.EqualTo(default(AutomaticRecoveryItems)));
+            }
         }
 
         [Test]

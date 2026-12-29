@@ -27,7 +27,7 @@ namespace TaskForce.Rts
         private int worldInputSuppressedOn = -1;
         internal bool BlocksWorldInput => SaveMenuOpen || worldInputSuppressedOn == Time.frameCount;
         internal void SuppressWorldInputForFrame() => worldInputSuppressedOn = Time.frameCount;
-        internal bool SaveMenuOpen => paused || choosingSaves || optionsOpen || encyclopediaOpen || sandboxOpen || sandboxPresetsOpen || sandboxMonsterMenuOpen || qaSkillsOpen || accountPage != AccountPage.Closed;
+        internal bool SaveMenuOpen => recoveryPresetMember != null || paused || choosingSaves || optionsOpen || encyclopediaOpen || sandboxOpen || sandboxPresetsOpen || sandboxMonsterMenuOpen || qaSkillsOpen || accountPage != AccountPage.Closed;
         private Button formationOptions;
 
         private PlayerMatchSaves Saves => command.PlayerSaves;
@@ -157,7 +157,7 @@ namespace TaskForce.Rts
                 if (sandboxPresetConfirmDelete) BackFromSandboxPresetDelete();
                 else CloseSaveMenu();
             }
-            else if (sandboxOpen || sandboxMonsterMenuOpen || qaSkillsOpen) CloseSaveMenu();
+            else if (recoveryPresetMember != null || sandboxOpen || sandboxMonsterMenuOpen || qaSkillsOpen) CloseSaveMenu();
             else if (cameraBookmarksOpen)
             {
                 if (confirmCameraBookmarkDelete) BackFromCameraBookmarkDelete();
@@ -186,6 +186,7 @@ namespace TaskForce.Rts
             helpOptionsOpen = graphicsOptionsOpen = cameraOptionsOpen = emphasisOptionsOpen = false;
             EventSystem.current?.SetSelectedGameObject(null);
             saveBackdrop.SetActive(false);
+            recoveryPresetMember = null;
             if (paused) Time.timeScale = previousScale;
             paused = choosingSaves = optionsOpen = encyclopediaOpen = sandboxOpen = false;
             sandboxPresetsOpen = sandboxPresetConfirmDelete = sandboxMonsterMenuOpen = qaSkillsOpen = false;
@@ -213,7 +214,8 @@ namespace TaskForce.Rts
             SetCaption(formationProfile, "AccountProfile");
             if (formationSandbox != null) SetCaption(formationSandbox, "SandboxMode");
             RefreshSandboxMonsterControls();
-            if (qaSkillsOpen) DrawQaSkills();
+            if (recoveryPresetMember != null) DrawFormationRecovery();
+            else if (qaSkillsOpen) DrawQaSkills();
             else if (sandboxPresetsOpen) DrawSandboxPresets();
             else if (sandboxMonsterMenuOpen) DrawSandboxMonsterCatalog();
             else if (sandboxOpen) DrawSandbox();

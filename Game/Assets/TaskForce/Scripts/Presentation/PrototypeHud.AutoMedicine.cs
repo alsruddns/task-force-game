@@ -153,17 +153,7 @@ namespace TaskForce.Rts
         {
             if (!CanEditAutomaticRecovery() || recoveryOptionsUnit != inspectedUnit) return;
             var options = inspectedUnit.AutomaticRecoveryItems;
-            var threshold = options.Threshold(item);
-            if (changeThreshold)
-                options.SetThreshold(item, threshold switch
-                {
-                    RecoveryThreshold.Quarter => RecoveryThreshold.Half,
-                    RecoveryThreshold.Half => RecoveryThreshold.ThreeQuarters,
-                    RecoveryThreshold.ThreeQuarters => RecoveryThreshold.Unset,
-                    _ => RecoveryThreshold.Quarter
-                });
-            else if (threshold != RecoveryThreshold.Unset)
-                options.enabled ^= item;
+            options.ChangeOption(item, changeThreshold);
             inspectedUnit.AutomaticRecoveryItems = options;
             inspectedUnit.Inventory.CancelAutomaticRecovery(item);
             inspectedUnit.Inventory.ResetRecoverySuppression(item);

@@ -7,7 +7,9 @@ namespace TaskForce.Rts
     {
         internal const string RosterKey = "taskforce.formation-growth";
         private const string TemplatePrefix = "taskforce.role-growth.";
-        private const int Version = 1;
+        private const int LegacyVersion = 1;
+        private const int RosterVersion = 2;
+        private const int TemplateVersion = 1;
 
         [Serializable]
         private sealed class Roster
@@ -22,6 +24,8 @@ namespace TaskForce.Rts
         private sealed class Entry
         {
             public string role, name;
+            public int id;
+            public AutomaticRecoveryItems recovery;
             public GrowthPlan plan;
             public string[] traits;
         }
@@ -43,26 +47,31 @@ namespace TaskForce.Rts
                 members[i] = new Entry
                 {
                     role = member.RoleId, name = member.Name, plan = member.Growth,
+                    id = member.Id, recovery = member.RecoveryOptions,
                     traits = new[] { CommonTraits.Id(member.TraitAt(0)), CommonTraits.Id(member.TraitAt(1)) }
                 };
                 if (squad.Leader == member) leader = i;
             }
-            return JsonUtility.ToJson(new Roster { version = Version, teamName = squad.TeamName, leader = leader, members = members });
+            return JsonUtility.ToJson(new Roster { version = RosterVersion, teamName = squad.TeamName, leader = leader, members = members });
         }
 
         internal static SquadFormation Decode(string json, FormationSettings settings, TraitProfile profile = null)
         {
             var data = Read<Roster>(json);
-            if (data?.version != Version || data.members == null || data.members.Length > settings.maxSquadSize ||
+            if (data == null || (data.version != LegacyVersion && data.version != RosterVersion) || data.members == null || data.members.Length > settings.maxSquadSize ||
                 data.leader < 0 || data.leader >= data.members.Length) return null;
 
             var squad = new SquadFormation(settings) { TeamName = data.teamName };
             foreach (var member in data.members)
             {
-                if (member?.plan?.IsValid != true || squad.TryAdd(member.role) != FormationIssue.None)
+                if (member?.plan?.IsValid != true) return null;
+                bool legacy = data.version == LegacyVersion;
+                if ((!legacy && !member.recovery.Valid) ||
+                    squad.TryAdd(member.role, legacy ? null : member.id) != FormationIssue.None)
                     return null;
                 var added = squad.Members[squad.Members.Count - 1];
                 added.Growth = member.plan;
+                if (!legacy) added.RecoveryOptions = member.recovery;
                 if (member.name != null && !added.TryRename(member.name)) return null;
                 if (member.traits == null) continue;
                 if (member.traits.Length > CommonTraits.Slots) return null;
@@ -98,7 +107,7 @@ namespace TaskForce.Rts
             if (PlayerPrefs.HasKey(key) && ReadTemplate(PlayerPrefs.GetString(key)) == null) return false;
             var template = source.Copy();
             template.Enabled = false;
-            PlayerPrefs.SetString(key, JsonUtility.ToJson(new Template { version = Version, plan = template }));
+            PlayerPrefs.SetString(key, JsonUtility.ToJson(new Template { version = TemplateVersion, plan = template }));
             PlayerPrefs.Save();
             return true;
         }
@@ -106,7 +115,7 @@ namespace TaskForce.Rts
         private static Template ReadTemplate(string json)
         {
             var data = Read<Template>(json);
-            return data?.version == Version && data.plan?.IsValid == true ? data : null;
+            return data?.version == TemplateVersion && data.plan?.IsValid == true ? data : null;
         }
 
         private static T Read<T>(string json) where T : class

@@ -7345,6 +7345,95 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator FormationRecoveryPresetDeploysDistinctSameNameMembersAndKeepsLiveEditsSeparate()
+        {
+            string presetKey = "taskforce.qa-tests." + System.Guid.NewGuid().ToString("N");
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var formation = command.GetComponent<FormationPanel>();
+                formation.GrowthPresetKey = presetKey;
+                var profile = new TraitProfile();
+                Assert.That(Map01Probe.PrepareRosterProbe(command, profile, 2), Is.True);
+                Click("Remove 1");
+                Click("Add Rifleman (3 max)");
+                Assert.That(GameObject.Find("Leader 1").GetComponent<Button>().interactable, Is.False);
+                for (int i = 1; i <= 2; i++)
+                    GameObject.Find("Member name " + i).GetComponent<InputField>().onEndEdit.Invoke("Same name");
+
+                Click("Formation Recovery 1");
+                Assert.That(GameObject.Find("Formation Toggle recovery Hp").GetComponent<Button>().interactable, Is.False);
+                Click("Formation Threshold recovery Hp");
+                Click("Formation Toggle recovery Hp");
+                Click("Close Formation Recovery");
+                Click("Formation Recovery 2");
+                Click("Formation Threshold recovery Mp");
+                Click("Formation Threshold recovery Mp");
+                Click("Formation Toggle recovery Mp");
+                Click("Formation Threshold recovery Stamina");
+                Click("Formation Threshold recovery Stamina");
+                Click("Formation Threshold recovery Stamina");
+                Click("Formation Toggle recovery Stamina");
+                Click("Close Formation Recovery");
+                Click("Save Squad Preset");
+                string preset = PlayerPrefs.GetString(presetKey);
+                Assert.That(preset, Is.Not.Empty);
+
+                Click("Formation Recovery 1");
+                Click("Formation Toggle recovery Hp");
+                Click("Close Formation Recovery");
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                command.ProbeProfile = profile;
+                formation = command.GetComponent<FormationPanel>();
+                formation.GrowthPresetKey = presetKey;
+                formation.UseTraitProfile(profile);
+                Click("Load Squad Preset");
+                Click("Start combat");
+                SkipRoamingFixture(command.ActiveEncounter);
+                var first = command.SquadMembers.Single(member => member.DeploymentMember.Id == 2);
+                var second = command.SquadMembers.Single(member => member.DeploymentMember.Id == 3);
+                Assert.That(first.name, Is.EqualTo(second.name).And.EqualTo("Same name"));
+                var firstOptions = new AutomaticRecoveryItems { enabled = RecoveryItem.Hp, hp = RecoveryThreshold.Quarter };
+                var secondOptions = new AutomaticRecoveryItems
+                {
+                    enabled = RecoveryItem.Mp | RecoveryItem.Stamina, mp = RecoveryThreshold.Half,
+                    stamina = RecoveryThreshold.ThreeQuarters
+                };
+                Assert.That(first.AutomaticRecoveryItems, Is.EqualTo(firstOptions));
+                Assert.That(second.AutomaticRecoveryItems, Is.EqualTo(secondOptions));
+                Assert.That(first.Inventory.IsUsing || second.Inventory.IsUsing, Is.False);
+                command.GetComponent<UnitSelection>().SelectSingle(first, false);
+                yield return null;
+                Click("Unit Details Button");
+                Click("Open recovery item options");
+                Click("Threshold recovery Hp");
+                firstOptions.hp = RecoveryThreshold.Half;
+                Assert.That(first.AutomaticRecoveryItems, Is.EqualTo(firstOptions));
+                Assert.That(second.AutomaticRecoveryItems, Is.EqualTo(secondOptions));
+                Assert.That(PlayerPrefs.GetString(presetKey), Is.EqualTo(preset));
+
+                const string slot = "Formation recovery";
+                yield return SaveGeneratorAndReturn(profile, slot);
+                (command, _) = ContinueGeneratorSave(profile, slot);
+                SkipRoamingFixture(command.ActiveEncounter);
+                Assert.That(command.SquadMembers.Single(member => member.DeploymentMember.Id == 2).AutomaticRecoveryItems,
+                    Is.EqualTo(firstOptions));
+                Assert.That(command.SquadMembers.Single(member => member.DeploymentMember.Id == 3).AutomaticRecoveryItems,
+                    Is.EqualTo(secondOptions));
+                Assert.That(PlayerPrefs.GetString(presetKey), Is.EqualTo(preset));
+            }
+            finally
+            {
+                PlayerPrefs.DeleteKey(presetKey);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator CopiesOnlyRecoveryOptionsToAnExplicitSameClassMemberAndRestoresIndependentSettings()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

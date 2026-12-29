@@ -635,6 +635,7 @@ namespace TaskForce.Rts
             ["RecoveryCopyChoose"] = ("Choose another member of the same class.", "같은 병과의 다른 대원을 선택하세요."),
             ["RecoveryCopyEmpty"] = ("No eligible member of the same class.", "복사할 수 있는 같은 병과 대원이 없습니다."),
             ["RecoveryCopyConfirm"] = ("Apply to selected member", "선택 대원에게 적용"),
+            ["FormationRecoveryShort"] = ("Recovery", "회복제"),
             ["RecoveryItemOptions"] = ("Automatic recovery items", "회복제 자동 사용"),
             ["RecoveryItemHp"] = ("HP", "HP"),
             ["RecoveryItemMp"] = ("MP", "MP"),

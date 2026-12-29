@@ -26,7 +26,8 @@ namespace TaskForce.Rts
         private Button[] leaders;
         private Button[] remove;
         private Button start;
-        private Button[] plans, traitButtons;
+        private Button[] plans, traitButtons, recoveryPresetButtons;
+        private SquadFormation.Member recoveryPresetMember;
         private Button savePreset, loadPreset;
         private GrowthPlanPanel planPanel;
         internal string GrowthPresetKey { get; set; } = SquadGrowthPreset.RosterKey;
@@ -125,7 +126,11 @@ namespace TaskForce.Rts
             {
                 plans = new Button[names.Length];
                 traitButtons = new Button[names.Length];
-                if (command.HasMapSettlement) memberNames = new InputField[names.Length];
+                if (command.HasMapSettlement)
+                {
+                    memberNames = new InputField[names.Length];
+                    if (!command.QaRolePreview) recoveryPresetButtons = new Button[names.Length];
+                }
                 UseTraitProfile(TraitProfile.OpenForGame());
             }
             for (int index = 0; index < names.Length; index++)
@@ -152,14 +157,26 @@ namespace TaskForce.Rts
                         Refresh();
                     });
                 }
-                leaders[index] = ActionButton(body, $"Leader {index + 1}", growthEnabled ? 277 : 330, top, 114,
+                bool recoveryPreset = recoveryPresetButtons != null;
+                leaders[index] = ActionButton(body, $"Leader {index + 1}", growthEnabled ? 277 : 330, top, recoveryPreset ? 83 : 114,
                     () => { formation.SetLeader(formation.Members[slot]); Refresh(); });
-                remove[index] = ActionButton(body, $"Remove {index + 1}", growthEnabled ? 397 : 452, top, growthEnabled ? 72 : 104,
+                remove[index] = ActionButton(body, $"Remove {index + 1}", recoveryPreset ? 366 : growthEnabled ? 397 : 452,
+                    top, recoveryPreset ? 48 : growthEnabled ? 72 : 104,
                     () => { formation.Remove(formation.Members[slot]); Refresh(); });
                 if (growthEnabled)
                 {
                     traitButtons[index] = ActionButton(body, $"Formation Traits {index + 1}", 201, top, 71, () => OpenTraits(slot));
-                    plans[index] = ActionButton(body, $"Formation Plan {index + 1}", 475, top, 81, () => OpenPlan(slot));
+                    plans[index] = ActionButton(body, $"Formation Plan {index + 1}", recoveryPreset ? 420 : 475,
+                        top, recoveryPreset ? 57 : 81, () => OpenPlan(slot));
+                }
+                if (recoveryPreset)
+                {
+                    recoveryPresetButtons[index] = ActionButton(body, $"Formation Recovery {index + 1}", 483, top, 73, () =>
+                    {
+                        if ((uint)slot >= formation.Members.Count || SaveMenuOpen) return;
+                        recoveryPresetMember = formation.Members[slot];
+                        DrawFormationRecovery();
+                    });
                 }
             }
 
@@ -242,6 +259,40 @@ namespace TaskForce.Rts
 
         private string PlanMemberName() => SurvivalSettlementText.MemberName(planMember.RoleId, planMember.RoleLabel, planMember.Name);
 
+        private void DrawFormationRecovery()
+        {
+            StartSavePage("RecoveryItemOptions");
+            var member = recoveryPresetMember;
+            Label(saveCard, SurvivalSettlementText.MemberName(member.RoleId, member.RoleLabel, member.Name),
+                24, 69, 630, 30, 20);
+            var recovery = member.RecoveryOptions;
+            for (int index = 0; index < AutomaticRecoveryItems.Options.Length; index++)
+            {
+                var item = AutomaticRecoveryItems.Options[index];
+                var threshold = recovery.Threshold(item);
+                int top = 118 + index * 50;
+                var toggle = SaveButton(saveCard, "Formation Toggle recovery " + item, "DisplayOff", 24, top, 288,
+                    () => ChangeFormationRecovery(item, changeThreshold: false));
+                toggle.GetComponentInChildren<Text>().text = UiText.Get("DisplayToggle", UiText.Get("RecoveryItem" + item),
+                    UiText.Get((recovery.enabled & item) != 0 ? "DisplayOn" : "DisplayOff"));
+                toggle.interactable = threshold != RecoveryThreshold.Unset;
+                var limit = SaveButton(saveCard, "Formation Threshold recovery " + item, "RecoveryItemThresholdUnset",
+                    338, top, 288, () => ChangeFormationRecovery(item, changeThreshold: true));
+                if (threshold != RecoveryThreshold.Unset)
+                    limit.GetComponentInChildren<Text>().text = UiText.Get("RecoveryItemThreshold", (int)threshold);
+            }
+            SaveButton(saveCard, "Close Formation Recovery", "SaveBack", 24, 448, 156, CloseSaveMenu);
+        }
+
+        private void ChangeFormationRecovery(RecoveryItem item, bool changeThreshold)
+        {
+            if (recoveryPresetMember == null) return;
+            var recovery = recoveryPresetMember.RecoveryOptions;
+            recovery.ChangeOption(item, changeThreshold);
+            recoveryPresetMember.RecoveryOptions = recovery;
+            DrawFormationRecovery();
+        }
+
         private void SavePreset()
         {
             string presetFeedback = SquadGrowthPreset.Save(formation, settings, traitProfile, GrowthPresetKey) ? "PlanSquadSaved" : "PlanSavedDataUnavailable";
@@ -298,6 +349,11 @@ namespace TaskForce.Rts
                     traitButtons[index].GetComponentInChildren<Text>().text = UiText.Get("TraitsShort");
                     plans[index].gameObject.SetActive(occupied);
                     plans[index].GetComponentInChildren<Text>().text = UiText.Get("PlanShort");
+                }
+                if (recoveryPresetButtons != null)
+                {
+                    recoveryPresetButtons[index].gameObject.SetActive(occupied);
+                    SetCaption(recoveryPresetButtons[index], "FormationRecoveryShort");
                 }
                 if (!occupied) continue;
                 var member = formation.Members[index];

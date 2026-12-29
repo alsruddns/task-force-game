@@ -6,7 +6,7 @@ namespace TaskForce.Rts
 {
     internal enum FormationIssue
     {
-        None, UnknownRole, MapFull, RoleLimit, EnterTeamName, TeamNameLength, AddMember, ChooseLeader
+        None, UnknownRole, MapFull, RoleLimit, EnterTeamName, TeamNameLength, AddMember, ChooseLeader, InvalidMemberId
     }
 
     public sealed class SquadFormation
@@ -35,6 +35,7 @@ namespace TaskForce.Rts
                 return true;
             }
             internal GrowthPlan Growth { get; set; } = new();
+            internal AutomaticRecoveryItems RecoveryOptions { get; set; }
             private readonly CommonTrait[] traits = new CommonTrait[CommonTraits.Slots];
             internal CommonTrait TraitAt(int slot) => traits[slot];
 
@@ -83,13 +84,17 @@ namespace TaskForce.Rts
 
         public string Add(string roleId) => DescribeEnglish(TryAdd(roleId));
 
-        internal FormationIssue TryAdd(string roleId)
+        internal FormationIssue TryAdd(string roleId, int? presetId = null)
         {
             var role = Array.Find(settings.roles, candidate => candidate.id == roleId);
             if (role == null) return FormationIssue.UnknownRole;
             if (members.Count >= settings.maxSquadSize) return FormationIssue.MapFull;
             if (members.Count(member => member.RoleId == roleId) >= role.limit) return FormationIssue.RoleLimit;
-            var member = new Member(++nextId, role);
+            int id = presetId ?? nextId + 1;
+            if (id <= 0 || id == int.MaxValue || (presetId.HasValue && members.Any(member => member.Id == id)))
+                return FormationIssue.InvalidMemberId;
+            nextId = Math.Max(nextId, id);
+            var member = new Member(id, role);
             string name = string.IsNullOrEmpty(role.defaultName) ? role.label : role.defaultName;
             member.SetDefaultName(members.Any(other => other.Name == name) ? $"{name} {member.Id}" : name);
             members.Add(member);

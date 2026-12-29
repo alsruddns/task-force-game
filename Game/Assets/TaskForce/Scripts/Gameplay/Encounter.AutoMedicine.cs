@@ -56,6 +56,21 @@ namespace TaskForce.Rts
             if (threshold == RecoveryThreshold.Unset) enabled &= ~item;
         }
 
+        internal void ChangeOption(RecoveryItem item, bool changeThreshold)
+        {
+            var threshold = Threshold(item);
+            if (changeThreshold)
+                SetThreshold(item, threshold switch
+                {
+                    RecoveryThreshold.Quarter => RecoveryThreshold.Half,
+                    RecoveryThreshold.Half => RecoveryThreshold.ThreeQuarters,
+                    RecoveryThreshold.ThreeQuarters => RecoveryThreshold.Unset,
+                    _ => RecoveryThreshold.Quarter
+                });
+            else if (threshold != RecoveryThreshold.Unset)
+                enabled ^= item;
+        }
+
         internal bool Valid => (enabled & ~RecoveryItem.All) == 0 &&
             ValidOption(RecoveryItem.Hp) && ValidOption(RecoveryItem.Mp) && ValidOption(RecoveryItem.Stamina);
 
