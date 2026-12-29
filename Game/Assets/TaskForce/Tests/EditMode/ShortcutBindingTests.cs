@@ -73,6 +73,34 @@ namespace TaskForce.Rts.Tests
             Assert.That(migrated[ShortcutAction.Inventory], Is.EqualTo(Key.Y));
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void LegacyF10ZoomDoesNotEraseAValidNumpadBindingOrPreset(bool zoomingIn)
+        {
+            var zoom = zoomingIn ? ShortcutAction.ZoomIn : ShortcutAction.ZoomOut;
+            var numpad = zoomingIn ? Key.NumpadPlus : Key.NumpadMinus;
+            var prior = new ShortcutBindings().Capture();
+            Array.Resize(ref prior.active, (int)ShortcutAction.TiltUp);
+            prior.active[(int)ShortcutAction.Pause] = Key.Escape;
+            prior.active[(int)zoom] = Key.F10;
+            prior.active[(int)ShortcutAction.Pickup] = numpad;
+            prior.active[(int)ShortcutAction.PanUp] = Key.I;
+            prior.preset = (Key[])prior.active.Clone();
+            prior.preset[(int)ShortcutAction.PanUp] = Key.Y;
+
+            var migrated = new ShortcutBindings(prior);
+            Assert.That(migrated[ShortcutAction.Pause], Is.EqualTo(Key.F10));
+            Assert.That(migrated[zoom], Is.EqualTo(Key.None));
+            Assert.That(migrated[ShortcutAction.Pickup], Is.EqualTo(numpad));
+            Assert.That(migrated[ShortcutAction.PanUp], Is.EqualTo(Key.I));
+            Assert.That(migrated.HasPreset, Is.True);
+            migrated.LoadPreset();
+            Assert.That(migrated[zoom], Is.EqualTo(Key.None));
+            Assert.That(migrated[ShortcutAction.Pickup], Is.EqualTo(numpad));
+            Assert.That(migrated[ShortcutAction.PanUp], Is.EqualTo(Key.Y));
+            Assert.That(new ShortcutBindings(migrated.Capture())[zoom], Is.EqualTo(Key.None));
+        }
+
         [Test]
         public void ReservingFDoesNotRemoveAPlayersExistingBindingOrPreset()
         {

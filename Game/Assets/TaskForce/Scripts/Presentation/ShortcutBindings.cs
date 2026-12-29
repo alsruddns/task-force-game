@@ -93,7 +93,9 @@ namespace TaskForce.Rts
             {
                 if (i == pause || migrated[i] != Key.F10) continue;
                 Key fallback = Defaults[i];
-                migrated[i] = Array.IndexOf(migrated, fallback) < 0 ? fallback : Key.None;
+                migrated[i] = Key.None;
+                if (Check(migrated, (ShortcutAction)i, fallback, out _) == ShortcutBindResult.Applied)
+                    migrated[i] = fallback;
             }
             if (migrated[pause] == Key.Escape) migrated[pause] = Key.F10;
             for (int i = 0; i < migrated.Length; i++)
