@@ -13,6 +13,16 @@ namespace TaskForce.Rts.Tests
 {
     public sealed class Map01MedicBalanceTests
     {
+        private string saveFolder;
+
+        [TearDown]
+        public void RemoveSyntheticSaves()
+        {
+            if (saveFolder == null) return;
+            if (Directory.Exists(saveFolder)) Directory.Delete(saveFolder, recursive: true);
+            saveFolder = null;
+        }
+
         [UnityTest]
         public IEnumerator RecoveryUsesStrongestRateRefreshesAndRespectsReinfection()
         {
@@ -54,7 +64,14 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator SavesActiveRecoveryAndUnpaidRevivalCastThenCompletesOnce()
+        public IEnumerator SavesActiveRecoveryAndUnpaidRevivalCastThenCompletesOnce() =>
+            VerifyRevivalSave(legacyBalance: false);
+
+        [UnityTest]
+        public IEnumerator LegacyBalanceRestoresUnpaidRevivalCastThenCompletesOnce() =>
+            VerifyRevivalSave(legacyBalance: true);
+
+        private IEnumerator VerifyRevivalSave(bool legacyBalance)
         {
             yield return Deploy();
             var command = Object.FindFirstObjectByType<UnitCommand>();
@@ -106,19 +123,45 @@ namespace TaskForce.Rts.Tests
             Assert.That(saved.squad.members[0].effects.Single().id, Is.EqualTo("medic-recovery-2"));
             string unitId = fallen.UnitId;
             var itemId = fallen.Inventory.At(UnitInventory.ArmorSlot).InstanceId;
-            var priorBalance = JsonUtility.FromJson<MapMatchCheckpoint>(JsonUtility.ToJson(saved));
-            priorBalance.squad.members[0].balanceRevision = 1;
-            priorBalance.squad.members[0].maximumEnergy -= 100;
-            Assert.That(active.PreviewCheckpoint(priorBalance, out _), Is.EqualTo(CheckpointStatus.Ok));
+            var savedMedic = saved.squad.members[0];
+            if (legacyBalance)
+            {
+                savedMedic.balanceRevision = 1;
+                savedMedic.maximumEnergy -= 100;
+
+                // A plausible MP value is still invalid when it disagrees with the saved balance revision.
+                savedMedic.maximumEnergy++;
+                Assert.That(active.PreviewCheckpoint(saved, out _), Is.EqualTo(CheckpointStatus.Corrupt));
+                savedMedic.maximumEnergy--;
+            }
+
+            Assert.That(active.PreviewCheckpoint(saved, out _), Is.EqualTo(CheckpointStatus.Ok));
             saved.kind = MapMatchCheckpoint.PlayerKind;
             saved.slotName = "Medic test";
-            saved = JsonUtility.FromJson<MapMatchCheckpoint>(JsonUtility.ToJson(saved));
+            string slot = Guid.NewGuid().ToString("N");
+
+            // Use the production reader so Unity's empty optional-object placeholders are decoded as in a live save.
+            var store = new MatchCheckpointStore(Path.Combine(saveFolder, "Manual"));
+            Assert.That(store.Write(slot, saved), Is.EqualTo(CheckpointStatus.Ok));
 
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
             command = Object.FindFirstObjectByType<UnitCommand>();
-            command.UseIsolatedSaves(Path.Combine(Path.GetTempPath(), "TaskForce-09B-" + Guid.NewGuid().ToString("N")));
-            Assert.That(command.ResumePlayerCheckpoint(saved, new TraitProfile()), Is.EqualTo(CheckpointStatus.Ok));
+            command.UseIsolatedSaves(saveFolder);
+            var profile = new TraitProfile();
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            Assert.That(command.PlayerSaves.Read(MatchSaveType.Manual, slot, false, profile, out saved),
+                Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(saved.entities.scheduledLoot, Is.Null);
+            Assert.That(saved.squad.members[0].balanceRevision,
+                Is.EqualTo(legacyBalance ? 1 : SquadMemberCheckpoint.CurrentBalanceRevision));
+            Assert.That(saved.squad.members[0].maximumEnergy, Is.EqualTo(legacyBalance ? 250 : 350));
+
+            yield return null;
+            Click("Match Save Browser");
+            if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable) Click("Open Manual Saves");
+            Click("Continue Slot 0");
+            Assert.That(command.ActiveEncounter, Is.Not.Null);
             medic = command.SquadMembers[0];
             fallen = command.SquadMembers[2];
             corpse = fallen.GetComponent<Combatant>();
@@ -147,13 +190,29 @@ namespace TaskForce.Rts.Tests
             Assert.That(detail.members[0].revivedOthers, Is.EqualTo(1));
         }
 
-        private static IEnumerator Deploy()
+        private static void Click(string name)
+        {
+            var button = GameObject.Find(name)?.GetComponent<Button>();
+            Assert.That(button, Is.Not.Null, name);
+            Assert.That(button.interactable, Is.True, name);
+            button.onClick.Invoke();
+        }
+
+        private IEnumerator Deploy()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            saveFolder = Path.Combine(Path.GetTempPath(), "TaskForce-MedicBalance-" + Guid.NewGuid().ToString("N"));
+            command.UseIsolatedSaves(saveFolder);
+            command.GetComponent<FormationPanel>().UseTraitProfile(new TraitProfile());
             GameObject.Find("Team Name").GetComponent<InputField>().text = "Medic balance";
             foreach (string button in new[] { "Add Medic (2 max)", "Add Rifleman (3 max)", "Add Rifleman (3 max)", "Leader 1", "Start combat" })
-                GameObject.Find(button).GetComponent<Button>().onClick.Invoke();
+                Click(button);
+            var roaming = command.ActiveEncounter.Roaming;
+            for (int batch = 0; batch < 300 && roaming.Skipped < roaming.Planned; batch++)
+                roaming.Advance(.00001, _ => RoamingBlock.Terrain);
+            Assert.That(roaming.Created, Is.Zero);
             yield return null;
         }
     }
