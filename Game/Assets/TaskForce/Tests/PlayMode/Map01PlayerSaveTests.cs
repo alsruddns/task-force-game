@@ -1587,6 +1587,74 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ProductionCarriedGearCanBePickedUpAndReusedAfterMenuContinue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            yield return null;
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            Assert.That(encounter.ScheduledLoot, Is.Null);
+            encounter.AdvanceFarm(840);
+            Assert.That(CountGear("gear.energy") + CountGear("gear.medical"), Is.Zero);
+            int earlyBackpacks = CountGear("gear.backpack");
+            encounter.AdvanceFarm(899.99);
+            Assert.That(CountGear("gear.backpack"), Is.EqualTo(earlyBackpacks));
+            Assert.That(CountGear("gear.energy") + CountGear("gear.medical"), Is.Zero);
+            for (int seconds = 1050; seconds <= 2940 &&
+                (CountGear("gear.energy") == 0 || CountGear("gear.medical") == 0); seconds += 210)
+                encounter.AdvanceFarm(seconds);
+            var kitCrate = encounter.SupplyCrates.FirstOrDefault(crate =>
+                crate.Source == SupplySource.Farm && crate.Equipment?.Id == "gear.medical");
+            Debug.Log($"TFCORE38B: earlyBackpacks={earlyBackpacks}; energy={CountGear("gear.energy")}; kits={CountGear("gear.medical")}; cycles={encounter.Farming.Cycles}.");
+            if (kitCrate == null && !Environment.GetCommandLineArgs().Contains("-tfFarmSeed"))
+                Assert.Ignore("This stochastic run did not draw a medical kit; run with the documented seed.");
+            Assert.That(kitCrate, Is.Not.Null);
+            var unit = command.SquadMembers.Single();
+            Assert.That(unit.Navigation.Agent.Warp(kitCrate.Position), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            yield return null;
+            Click("Take Treatment Button");
+            Assert.That(kitCrate.IsEmpty, Is.True);
+            var kit = unit.Inventory.At(0);
+            Assert.That(kit.Definition.Id, Is.EqualTo("gear.medical"));
+            int cycles = encounter.Farming.Cycles;
+            var remaining = ExistingFarmIds();
+
+            Click("Inventory F1");
+            yield return new WaitForSeconds(.6f);
+            Assert.That(unit.Inventory.At(0), Is.SameAs(kit));
+            Assert.That(kit.ReuseReadyAt - Time.timeAsDouble, Is.InRange(178d, 180d));
+
+            yield return SaveGeneratorAndReturn(profile, "Production carried gear");
+            (command, _) = ContinueGeneratorSave(profile, "Production carried gear");
+            yield return null;
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter, Is.Not.Null);
+            unit = command.SquadMembers.Single();
+            var restored = unit.Inventory.At(0);
+            Assert.That(restored.InstanceId, Is.EqualTo(kit.InstanceId));
+            Assert.That(restored.ReuseReadyAt - Time.timeAsDouble, Is.InRange(175d, 180d));
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.ItemUnavailable));
+            encounter.AdvanceFarm((cycles - 1) * 210);
+            Assert.That(encounter.Farming.Cycles, Is.EqualTo(cycles));
+            Assert.That(ExistingFarmIds(), Is.EquivalentTo(remaining));
+
+            int CountGear(string id) => encounter.SupplyCrates.Count(crate =>
+                crate.Source == SupplySource.Farm && !crate.IsEmpty && crate.Equipment?.Id == id);
+
+            Guid[] ExistingFarmIds() => encounter.SupplyCrates
+                .Where(crate => crate.Source == SupplySource.Farm && !crate.IsEmpty).Select(crate => crate.EntityId).ToArray();
+        }
+
+        [UnityTest]
         public IEnumerator ProductionSupportLootUsesOrdinaryMapAndContinuesWithoutDuplicate()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

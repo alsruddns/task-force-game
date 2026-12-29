@@ -107,6 +107,19 @@ namespace TaskForce.Rts
             ItemDefinition.Passive("gear.night-vision", "ItemNightVision", 0, ItemEffect.NightVision, NightVisionSight)
         };
 
+        private static readonly ItemDefinition[][] CarriedGearByLevel = Enumerable.Range(0, 4)
+            .Select(level => CarriedGear.Where(item => item.Level == level).ToArray()).ToArray();
+
+        internal static ItemDefinition ProductionCarriedGear(int requestedLevel, int maximumLevel, double tierSample)
+        {
+            for (int level = Math.Min(requestedLevel, maximumLevel); level >= 1; level--)
+            {
+                var candidates = CarriedGearByLevel[level];
+                if (candidates.Length > 0) return candidates[(int)(tierSample * candidates.Length)];
+            }
+            return null;
+        }
+
         internal const string OccupiedStationId = "mounted";
         private static readonly ItemDefinition OccupiedStation = ItemDefinition.Active(OccupiedStationId,
             "InstallationOccupiedStation", ItemEffect.OccupiedStation, 300, 2.5f, stack: 1, level: 0);
@@ -126,7 +139,6 @@ namespace TaskForce.Rts
             "grip" => Parts.Where(item => item.Part.Value.Class == PartClass.Grip),
             "magazine-part" => Parts.Where(item => item.Part.Value.Class == PartClass.Magazine),
             "stock-frame" => Parts.Where(item => item.Part.Value.Class == PartClass.Frame),
-            "passive-gear" => CarriedGear.Where(item => item.Level > 0),
             _ => Array.Empty<ItemDefinition>()
         };
 

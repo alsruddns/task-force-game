@@ -7,6 +7,22 @@ namespace TaskForce.Rts.Tests
 {
     public sealed class FarmSessionTests
     {
+        [TestCase(899, 99, 1, .99, "gear.backpack")]
+        [TestCase(900, 69, 2, .99, "gear.backpack")]
+        [TestCase(900, 70, 2, .10, "gear.medical")]
+        [TestCase(900, 70, 2, .40, "gear.energy")]
+        [TestCase(900, 70, 2, .80, "gear.communications")]
+        [TestCase(1800, 20, 3, .40, "gear.energy")]
+        [TestCase(1800, 70, 3, .50, "gear.vitals")]
+        [TestCase(1800, 70, 2, .10, "gear.medical")]
+        public void ProductionSupportGearUsesApprovedTierTicketsAndExistingCaps(int seconds, int ticket,
+            int maximumLevel, double uniformSample, string expectedId)
+        {
+            int tier = ScheduledLootSession.TierAt(seconds, ticket);
+            Assert.That(EquipmentContent.ProductionCarriedGear(tier, maximumLevel, uniformSample),
+                Is.SameAs(EquipmentContent.Find(expectedId)));
+        }
+
         [Test]
         public void ProductionSupportTicketsKeepTheApprovedWeightWithoutRedistribution()
         {

@@ -67,6 +67,15 @@ namespace TaskForce.Rts
                 case "cure": definition = ItemDefinition.ForSupply(farmSupplies.infectionCure); break;
                 case "ammo.common": definition = ItemDefinition.Magazine; break;
                 case "ammo.box": definition = ItemDefinition.MagazineBox; break;
+                case "passive-gear":
+                    // Split one sample into the tier ticket and the uniform draw within that tier.
+                    // Preserve the legacy RNG draw count for subsequent categories.
+                    double ticket = random.NextDouble() * 100;
+                    int tierTicket = (int)ticket;
+                    int tier = ScheduledLootSession.TierAt(roll.Seconds, tierTicket);
+                    definition = EquipmentContent.ProductionCarriedGear(tier, maximumLevel, ticket - tierTicket);
+                    if (definition == null) return null;
+                    break;
                 case "primary":
                 case "armor":
                     var kind = roll.Category == "primary" ? ItemKind.Primary : ItemKind.Armor;
