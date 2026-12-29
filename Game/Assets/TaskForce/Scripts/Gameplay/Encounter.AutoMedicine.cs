@@ -60,6 +60,7 @@ namespace TaskForce.Rts
                 if ((unit.AutoMedicalSkills & AutoMedicalSkill.SelfAid) != 0 && selfAid == SkillCatalog.SelfAid &&
                     selfAid != null && !treatedThisPass.Contains(caster) &&
                     (caster.CurrentHealth * 100 <= caster.Maximum * 70 || caster.CanTreat(InjuryTreatment.SelfAid)) &&
+                    !IsMedicalTargetReserved(ClassSkills.FirstAid, caster) &&
                     unit.SkillOrders.TryApplyAutomaticMedicine(selfAid, default, unit.AutoMedicalReserve, now))
                     treatedThisPass.Add(caster);
             }

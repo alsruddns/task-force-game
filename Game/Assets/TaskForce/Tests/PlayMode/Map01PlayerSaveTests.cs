@@ -729,6 +729,86 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ManualFirstAidReservationTakesPriorityOverAutomaticSelfAidAfterContinue()
+        {
+            float previousDelta = Time.captureDeltaTime;
+            try
+            {
+                Time.captureDeltaTime = 1f / 120;
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                var profile = new TraitProfile();
+                command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+                Assert.That(Map01Probe.DeployAutoMedicalProbe(3), Is.True);
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                SkipRoamingFixture(encounter);
+                var medic = command.SquadMembers[0];
+                var patient = command.SquadMembers[2];
+                var patientActor = patient.GetComponent<Combatant>();
+                var medicActor = medic.GetComponent<Combatant>();
+                var origin = medic.transform.position;
+                Assert.That(patient.Navigation.Agent.Warp(origin + Vector3.forward * .8f), Is.True);
+                Assert.That(medic.Progression.InvestSkill(GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(patient.Progression.InvestSkill(GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+                var selfAid = SkillCatalog.Resolve(patientActor.ClassRole, GrowthSkill.Q, true);
+                double now = Time.timeAsDouble;
+                Assert.That(selfAid, Is.SameAs(SkillCatalog.SelfAid));
+                Assert.That(patient.SkillOrders.Read(selfAid, now).Status, Is.EqualTo(SkillResult.None));
+                Assert.That(patientActor.TryApplyInjury(Injury.Minor, now), Is.True);
+                Assert.That(patientActor.TryApplyInjury(Injury.Infection, now), Is.True);
+
+                var selection = command.GetComponent<UnitSelection>();
+                selection.SelectSingle(medic, false);
+                Assert.That(command.MoveSelected(origin + Vector3.right * 28).Status, Is.EqualTo(MoveCommandStatus.Success));
+                Assert.That(command.UseSkill(medic, ClassSkills.FirstAid, new SkillTarget(default, patientActor), true),
+                    Is.EqualTo(SkillResult.Queued));
+                selection.SelectSingle(patient, false);
+                Click("Unit Details Button");
+                Click("Auto self aid");
+                Assert.That(patient.AutoMedicalSkills, Is.EqualTo(AutoMedicalSkill.SelfAid));
+
+                double patientMp = patientActor.Energy, medicMp = medicActor.Energy;
+                encounter.AdvanceAutoMedicine(now + 1);
+                Assert.That(patientActor.HasInjury(Injury.Minor), Is.True);
+                Assert.That(patientActor.Energy, Is.EqualTo(patientMp));
+                Assert.That(medicActor.Energy, Is.EqualTo(medicMp));
+                Assert.That(medic.SkillOrders.Pending, Is.EqualTo(1));
+                Assert.That(medic.Navigation.HasDestination, Is.True);
+
+                yield return SaveGeneratorAndReturn(profile, "Manual recovery reservation");
+                (command, _) = ContinueGeneratorSave(profile, "Manual recovery reservation");
+                yield return null;
+                encounter = command.ActiveEncounter;
+                medic = command.SquadMembers[0];
+                patient = command.SquadMembers[2];
+                patientActor = patient.GetComponent<Combatant>();
+                Assert.That(patient.AutoMedicalSkills, Is.EqualTo(AutoMedicalSkill.SelfAid));
+                var restored = medic.SkillOrders.CaptureDeferred(Time.timeAsDouble).Single();
+                Assert.That(restored.targetUnit, Is.EqualTo(patient.UnitId));
+                Assert.That(command.SkippedCheckpointOrders, Is.Empty);
+                patientMp = patientActor.Energy;
+                encounter.AdvanceAutoMedicine(Time.timeAsDouble + 2);
+                Assert.That(patientActor.HasInjury(Injury.Minor), Is.True);
+                Assert.That(patientActor.Energy, Is.EqualTo(patientMp));
+
+                command.GetComponent<UnitSelection>().SelectSingle(medic, false);
+                command.Issue(Order.Stop);
+                Assert.That(medic.SkillOrders.Pending, Is.Zero);
+                encounter.AdvanceAutoMedicine(Time.timeAsDouble + 3);
+                Assert.That(patientActor.HasInjury(Injury.Minor), Is.False);
+                Assert.That(patientActor.IsInfected, Is.True);
+                Assert.That(patientActor.Energy, Is.LessThan(patientMp));
+                Debug.Log("TFCORE40D: automatic self aid preserved the manual medic reservation through Continue and resumed after Stop.");
+            }
+            finally { Time.captureDeltaTime = previousDelta; }
+        }
+
+        [UnityTest]
         public IEnumerator FullLoosePickupPreservesMovementAndRetriesThroughMenuContinue()
         {
             float previousDelta = Time.captureDeltaTime;
