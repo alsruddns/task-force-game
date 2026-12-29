@@ -1,0 +1,24 @@
+[
+  {
+    "name": "Hollow_Runner",
+    "bones": 22,
+    "originalTriangles": 10821,
+    "studyTriangles": 11937,
+    "referenceFrame": 1,
+    "lowerVertices": 570,
+    "lowerRestDelta": 0,
+    "lowerPosedDelta": 0.0,
+    "sourceSHA256": "760f0f9867afc10ec6bbc82c472595538ff4e699c2d09b4f0f9852f3c5ae8b29"
+  },
+  {
+    "name": "Hive_Mother",
+    "bones": 23,
+    "originalTriangles": 17232,
+    "studyTriangles": 15540,
+    "referenceFrame": 1,
+    "lowerVertices": 1146,
+    "lowerRestDelta": 0,
+    "lowerPosedDelta": 0.0,
+    "sourceSHA256": "9af60dd0c7f611345aeac94c401b3d8e336ad4a7cbbc73904ba88baaeb234872"
+  }
+]

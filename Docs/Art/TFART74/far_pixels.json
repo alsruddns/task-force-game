@@ -1,0 +1,58 @@
+[
+  {
+    "actor": "Runner",
+    "kind": "Original",
+    "targetPx": 12,
+    "visiblePixels": 38,
+    "bboxHeight": 12
+  },
+  {
+    "actor": "Runner",
+    "kind": "Study",
+    "targetPx": 12,
+    "visiblePixels": 40,
+    "bboxHeight": 12
+  },
+  {
+    "actor": "Runner",
+    "kind": "Original",
+    "targetPx": 18,
+    "visiblePixels": 87,
+    "bboxHeight": 18
+  },
+  {
+    "actor": "Runner",
+    "kind": "Study",
+    "targetPx": 18,
+    "visiblePixels": 86,
+    "bboxHeight": 18
+  },
+  {
+    "actor": "Hive",
+    "kind": "Original",
+    "targetPx": 12,
+    "visiblePixels": 70,
+    "bboxHeight": 11
+  },
+  {
+    "actor": "Hive",
+    "kind": "Study",
+    "targetPx": 12,
+    "visiblePixels": 78,
+    "bboxHeight": 12
+  },
+  {
+    "actor": "Hive",
+    "kind": "Original",
+    "targetPx": 18,
+    "visiblePixels": 148,
+    "bboxHeight": 17
+  },
+  {
+    "actor": "Hive",
+    "kind": "Study",
+    "targetPx": 18,
+    "visiblePixels": 163,
+    "bboxHeight": 18
+  }
+]

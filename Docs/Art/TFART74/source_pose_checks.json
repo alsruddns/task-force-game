@@ -1,0 +1,28 @@
+[
+  {
+    "name": "Hollow_Runner",
+    "frames": [
+      1,
+      13,
+      25,
+      37,
+      49
+    ],
+    "lowerVertices": 570,
+    "maxLowerPosedDelta": 0.0,
+    "boneMatricesExact": true
+  },
+  {
+    "name": "Hive_Mother",
+    "frames": [
+      1,
+      13,
+      25,
+      37,
+      49
+    ],
+    "lowerVertices": 1146,
+    "maxLowerPosedDelta": 0.0,
+    "boneMatricesExact": true
+  }
+]
