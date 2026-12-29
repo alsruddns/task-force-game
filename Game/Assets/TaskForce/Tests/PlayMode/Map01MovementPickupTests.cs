@@ -237,6 +237,13 @@ namespace TaskForce.Rts.Tests
             Assert.That(scout.Progression.InvestSkill(GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
             Assert.That(command.UseSkill(scout, ClassSkills.ItemRadar, default, false), Is.EqualTo(SkillResult.Applied));
             Assert.That(command.ActiveEncounter.PickSupply(Camera.main, hiddenPointer), Is.SameAs(hidden));
+
+            var camera = Camera.main;
+            camera.transform.position += Vector3.right * 1000;
+            Assert.That(command.ActiveEncounter.PickSupply(camera, hiddenPointer), Is.Not.SameAs(hidden));
+            camera.pixelRect = new Rect(12, 16, Screen.width * .75f, Screen.height * .75f);
+            hiddenPointer = Focus(hidden.Position + Vector3.up * .5f);
+            Assert.That(command.ActiveEncounter.PickSupply(camera, hiddenPointer), Is.SameAs(hidden));
             yield return null;
         }
 

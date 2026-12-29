@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.Profiling;
@@ -56,6 +58,62 @@ namespace TaskForce.Rts.Tests
                 Is.EqualTo(SupplyActionResult.Collected));
             AssertProjection(pass, empty);
             foreach (var crate in CreateMarkers()) AssertProjection(pass, crate);
+        }
+
+        [Test]
+        public void GroundLayoutReusesInViewAnchorsAndRefreshesForCameraAndWorldChanges()
+        {
+            var crates = new List<SupplyCrate>(CreateMarkers(983));
+            var layout = new SupplyMarkers.Layout();
+            Assert.That(layout.Refresh(camera, crates, Width, Height), Is.True);
+            int initial = Verify(Width, Height);
+            Assert.That(initial, Is.InRange(1, crates.Count - 1));
+
+            // Check steady-state projection work and allocations without driving GUI or a graphics device.
+            const int repeated = 24;
+            int rebuilds = 0;
+            long bytes = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < repeated; i++)
+                if (layout.Refresh(camera, crates, Width, Height)) rebuilds++;
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - bytes;
+            Assert.That(rebuilds, Is.Zero);
+            Assert.That(Verify(Width, Height), Is.EqualTo(initial));
+
+            camera.transform.position += new Vector3(34, 0, 19);
+            Assert.That(layout.Refresh(camera, crates, Width, Height), Is.True);
+            int moved = Verify(Width, Height);
+            camera.pixelRect = new Rect(18, 26, 708, 500);
+            Assert.That(layout.Refresh(camera, crates, 768, 576), Is.True);
+            int resized = Verify(768, 576);
+
+            var center = camera.ScreenToWorldPoint(new Vector3(380, 270, 70)) - Vector3.up * .5f;
+            var radio = new SupplyCrate(center, new[] { new ItemInstance(ItemDefinition.ForSupply(Treatment())) },
+                3, SupplySource.RadioSupport);
+            crates.Add(radio);
+            Assert.That(layout.Refresh(camera, crates, 768, 576), Is.True);
+            Assert.That(Verify(768, 576), Is.EqualTo(resized + 1));
+            var marker = layout.Candidates.Single(candidate => candidate.Crate == radio);
+            Assert.That(radio.Take(new UnitInventory("medic", new CombatArmor()), true, center),
+                Is.EqualTo(SupplyActionResult.Collected));
+            Assert.That(layout.Refresh(camera, crates, 768, 576), Is.False);
+            Assert.That(SupplyMarkers.TryMarkerPoint(radio, marker.Point, out _), Is.False);
+            Assert.That(Verify(768, 576), Is.EqualTo(resized));
+
+            var resumedCrates = new List<SupplyCrate>(crates);
+            Assert.That(layout.Refresh(camera, resumedCrates, 768, 576), Is.True);
+            Assert.That(Verify(768, 576), Is.EqualTo(resized));
+
+            TestContext.WriteLine($"TFCORE40J piles=983 visible={initial} moved={moved} resized={resized} " +
+                $"stationaryPasses={repeated} previousProjections={983 * repeated} cachedProjections={983 * rebuilds} cachedThreadBytes={allocated}.");
+
+            int Verify(int width, int height)
+            {
+                var expected = crates.Where(crate => NativeProject(crate, out _, width, height)).ToArray();
+                var actual = layout.Candidates.Where(marker => SupplyMarkers.TryMarkerPoint(marker.Crate, marker.Point, out _))
+                    .Select(marker => marker.Crate).ToArray();
+                Assert.That(actual, Is.EqualTo(expected));
+                return actual.Length;
+            }
         }
 
         [Test]
@@ -131,7 +189,7 @@ namespace TaskForce.Rts.Tests
             if (visible) Assert.That(Vector2.Distance(actual, expected), Is.LessThan(.01f));
         }
 
-        private bool NativeProject(SupplyCrate crate, out Vector2 point)
+        private bool NativeProject(SupplyCrate crate, out Vector2 point, int width = Width, int height = Height)
         {
             var screen = camera.WorldToScreenPoint(crate.Position + Vector3.up * .5f);
             point = screen;
@@ -145,15 +203,15 @@ namespace TaskForce.Rts.Tests
                     _ => 0
                 };
             }
-            return screen.z > 0 && screen.x >= 0 && screen.x <= Width && screen.y >= 0 && screen.y <= Height;
+            return screen.z > 0 && screen.x >= 0 && screen.x <= width && screen.y >= 0 && screen.y <= height;
         }
 
         private static TreatmentDefinition Treatment() => new() { id = "marker-benchmark-item", healthRestored = 10 };
 
-        private static SupplyCrate[] CreateMarkers()
+        private static SupplyCrate[] CreateMarkers(int count = MarkerCount)
         {
             var random = new Random(Seed);
-            var crates = new SupplyCrate[MarkerCount];
+            var crates = new SupplyCrate[count];
             var treatment = Treatment();
             for (int i = 0; i < crates.Length; i++)
             {

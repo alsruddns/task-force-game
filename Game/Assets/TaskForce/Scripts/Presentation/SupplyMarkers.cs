@@ -8,16 +8,18 @@ namespace TaskForce.Rts
 
     internal static class SupplyMarkers
     {
-        internal static int Draw(Camera camera, IReadOnlyList<SupplyCrate> crates,
+        internal static int Draw(Camera camera, IReadOnlyList<SupplyCrate> crates, Layout layout,
             Func<SupplyCrate, SupplyMarkerVisibility> visibility, bool countPickups = false)
         {
             int pickups = 0;
             int screenHeight = Screen.height;
-            var projection = new DrawProjection(camera, Screen.width, screenHeight);
+            layout.Refresh(camera, crates, Screen.width, screenHeight);
             Color previous = GUI.color;
-            foreach (var crate in crates)
+            var candidates = layout.Candidates;
+            for (int i = 0; i < candidates.Count; i++)
             {
-                if (!projection.TryProject(crate, out Vector2 point)) continue;
+                var (crate, projected) = candidates[i];
+                if (!TryMarkerPoint(crate, projected, out var point)) continue;
                 SupplyMarkerVisibility kind = visibility(crate);
                 if (kind == SupplyMarkerVisibility.Hidden) continue;
 
@@ -54,11 +56,14 @@ namespace TaskForce.Rts
         internal static SupplyCrate Pick(Camera camera, IReadOnlyList<SupplyCrate> crates, Vector2 pointer,
             Func<SupplyCrate, SupplyMarkerVisibility> visibility)
         {
+            int width = Screen.width, height = Screen.height;
             SupplyCrate picked = null;
             float best = float.PositiveInfinity;
-            foreach (var crate in crates)
+            for (int i = 0; i < crates.Count; i++)
             {
-                if (!TryProject(camera, crate, out Vector2 point)) continue;
+                var crate = crates[i];
+                var native = camera.WorldToScreenPoint(crate.Position + Vector3.up * .5f);
+                if (!InScreen(native, width, height) || !TryMarkerPoint(crate, native, out var point)) continue;
                 if (!Icon(point).Contains(pointer) && !Label(point).Contains(pointer)) continue;
 
                 float distance = (point - pointer).sqrMagnitude;
@@ -69,13 +74,10 @@ namespace TaskForce.Rts
             return picked;
         }
 
-        private static bool TryProject(Camera camera, SupplyCrate crate, out Vector2 point)
-        {
-            Vector3 screen = camera.WorldToScreenPoint(crate.Position + Vector3.up * .5f);
-            return TryVisiblePoint(crate, screen, Screen.width, Screen.height, out point);
-        }
+        private static bool InScreen(Vector3 screen, int width, int height) =>
+            screen.z > 0 && screen.x >= 0 && screen.x <= width && screen.y >= 0 && screen.y <= height;
 
-        private static bool TryVisiblePoint(SupplyCrate crate, Vector3 screen, int width, int height, out Vector2 point)
+        internal static bool TryMarkerPoint(SupplyCrate crate, Vector2 screen, out Vector2 point)
         {
             point = screen;
             if (crate.Source == SupplySource.RadioSupport)
@@ -88,7 +90,35 @@ namespace TaskForce.Rts
                     _ => 0
                 };
             }
-            return screen.z > 0 && screen.x >= 0 && screen.x <= width && screen.y >= 0 && screen.y <= height;
+            return true;
+        }
+
+        // Ground positions are immutable and each encounter only appends crates.
+        // Visibility, labels and empty radio markers are evaluated separately on every use.
+        internal sealed class Layout
+        {
+            private readonly List<(SupplyCrate Crate, Vector2 Point)> candidates = new();
+            private IReadOnlyList<SupplyCrate> source;
+            private int count;
+            private DrawProjection previous;
+
+            internal IReadOnlyList<(SupplyCrate Crate, Vector2 Point)> Candidates => candidates;
+
+            internal bool Refresh(Camera camera, IReadOnlyList<SupplyCrate> crates, int width, int height)
+            {
+                var projection = new DrawProjection(camera, width, height);
+                if (source == crates && count == crates.Count && projection.Matches(previous)) return false;
+                source = crates;
+                count = crates.Count;
+                previous = projection;
+                candidates.Clear();
+                for (int i = 0; i < count; i++)
+                {
+                    var crate = crates[i];
+                    if (projection.TryProjectAnchor(crate, out var point)) candidates.Add((crate, point));
+                }
+                return true;
+            }
         }
 
         internal readonly struct DrawProjection
@@ -112,11 +142,23 @@ namespace TaskForce.Rts
                 depth = -worldToCamera.GetRow(2);
             }
 
-            internal bool TryProject(SupplyCrate crate, out Vector2 point)
+            internal bool Matches(DrawProjection other) => orthographic && other.orthographic &&
+                camera == other.camera && width == other.width && height == other.height &&
+                viewport.Equals(other.viewport) && worldToClip.Equals(other.worldToClip) && depth.Equals(other.depth);
+
+            internal bool TryProject(SupplyCrate crate, out Vector2 point) =>
+                TryProjectAnchor(crate, out point) && TryMarkerPoint(crate, point, out point);
+
+            internal bool TryProjectAnchor(SupplyCrate crate, out Vector2 point)
             {
                 // Read the camera state once per draw pass instead of crossing into Unity for every marker.
                 Vector3 position = crate.Position + Vector3.up * .5f;
-                if (!orthographic) return TryVisiblePoint(crate, camera.WorldToScreenPoint(position), width, height, out point);
+                if (!orthographic)
+                {
+                    var native = camera.WorldToScreenPoint(position);
+                    point = native;
+                    return InScreen(native, width, height);
+                }
                 var clip = worldToClip.MultiplyPoint3x4(position);
                 var screen = new Vector3(viewport.x + (clip.x + 1) * .5f * viewport.width,
                     viewport.y + (clip.y + 1) * .5f * viewport.height,
@@ -127,7 +169,8 @@ namespace TaskForce.Rts
                     Mathf.Abs(screen.y) <= pixelMargin || Mathf.Abs(screen.y - height) <= pixelMargin ||
                     Mathf.Abs(screen.z) <= .002f)
                     screen = camera.WorldToScreenPoint(position);
-                return TryVisiblePoint(crate, screen, width, height, out point);
+                point = screen;
+                return InScreen(screen, width, height);
             }
         }
 

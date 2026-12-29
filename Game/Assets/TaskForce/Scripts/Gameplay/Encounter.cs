@@ -25,6 +25,7 @@ namespace TaskForce.Rts
         private float nextMarkerScan;
         internal WaveSession WaveDemo { get; private set; }
         private readonly List<SupplyCrate> supplyCrates = new();
+        private readonly SupplyMarkers.Layout supplyMarkerLayout = new();
         internal IReadOnlyList<SupplyCrate> SupplyCrates => supplyCrates;
 
         internal bool StartWaveDemo(WaveSettings settings, SurvivalSettings survival = null, bool useDemoTime = false)
@@ -292,7 +293,7 @@ namespace TaskForce.Rts
             GUI.color = previous;
             if (squadVision != null) FlareMarkers.Draw(view, FlareVision, Time.timeAsDouble);
             if (reconRadar.Areas.Count > 0) FlareMarkers.Draw(view, reconRadar, Time.timeAsDouble, radar: true);
-            int markers = SupplyMarkers.Draw(view, supplyCrates, SupplyVisibility, CapturePickupMarkers);
+            int markers = SupplyMarkers.Draw(view, supplyCrates, supplyMarkerLayout, SupplyVisibility, CapturePickupMarkers);
             if (CapturePickupMarkers)
             {
                 drawnPickupMarkers = markers;
