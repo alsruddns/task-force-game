@@ -849,7 +849,12 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator PreparedSupportResumesWithRemainingTimeWithoutRepeatingStart()
+        public IEnumerator PreparedSupportResumesWithRemainingTimeWithoutRepeatingStart() => VerifyPreparedSupport(legacy: false);
+
+        [UnityTest]
+        public IEnumerator LegacyPreparedSupportWithoutPresentationIdOrLootLedgerContinuesOnce() => VerifyPreparedSupport(legacy: true);
+
+        private IEnumerator VerifyPreparedSupport(bool legacy)
         {
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
@@ -894,11 +899,35 @@ namespace TaskForce.Rts.Tests
             }
             finally { UiText.SetLanguage(language, persist: false); }
             yield return SaveGeneratorAndReturn(profile, "Prepared support");
+            if (legacy)
+            {
+                var store = new MatchCheckpointStore(Path.Combine(folder, "Manual"));
+                Assert.That(store.List(out var slots), Is.EqualTo(CheckpointStatus.Ok));
+                var slot = slots.Single();
+                Assert.That(store.Read(slot.Id, out var saved), Is.EqualTo(CheckpointStatus.Ok));
+                saved.squad.members[0].deferred.Single().supportActionId = null;
+                saved.entities.farm.lootLedger = null;
+                Assert.That(store.Write(slot.Id, saved), Is.EqualTo(CheckpointStatus.Ok));
+            }
+
             (command, _) = ContinueGeneratorSave(profile, "Prepared support");
             medic = command.SquadMembers[0];
             patientActor = command.SquadMembers[2].GetComponent<Combatant>();
             var resumed = medic.CurrentSupportAction.Value;
-            Assert.That(resumed.ActionId, Is.EqualTo(initial.ActionId));
+            if (legacy)
+            {
+                Assert.That(Guid.TryParseExact(resumed.ActionId, "N", out var generated) && generated != Guid.Empty, Is.True);
+                var encounter = command.ActiveEncounter;
+                var farm = encounter.Farming;
+                int oldCycles = farm.Cycles;
+                var groundIds = encounter.SupplyCrates.Select(crate => crate.EntityId).ToArray();
+                Assert.That(farm.LootLedgerSnapshot().fixedKnown, Is.False);
+                Assert.That(farm.ReadScheduledLootTotals(), Is.EqualTo((0L, 0L, 0L, oldCycles)));
+                encounter.AdvanceFarm(farm.LastLootRoundSeconds);
+                Assert.That(encounter.SupplyCrates.Select(crate => crate.EntityId), Is.EqualTo(groundIds));
+                Assert.That(farm.ReadScheduledLootTotals(), Is.EqualTo((0L, 0L, 0L, oldCycles)));
+            }
+            else Assert.That(resumed.ActionId, Is.EqualTo(initial.ActionId));
             Assert.That(resumed.Phase, Is.EqualTo(SupportActionPhase.Preparing));
             Assert.That(resumed.RemainingSeconds, Is.GreaterThan(0).And.LessThanOrEqualTo(4));
             var revive = UiText.Get(SkillCatalog.Find(ClassSkills.ResurrectionId).LabelKey);
@@ -916,7 +945,7 @@ namespace TaskForce.Rts.Tests
             medic.SkillOrders.Advance(now + resumed.RemainingSeconds + .02);
             medic.SkillOrders.Advance(now + resumed.RemainingSeconds + .03);
             Assert.That(events.Single().Phase, Is.EqualTo(SupportActionPhase.Completed));
-            Assert.That(events.Single().ActionId, Is.EqualTo(initial.ActionId));
+            Assert.That(events.Single().ActionId, Is.EqualTo(resumed.ActionId));
             Assert.That(patientActor.Alive, Is.True);
             Assert.That(medic.CurrentSupportAction, Is.Null);
             string completed = UiText.Get("SupportCompleted", revive);
@@ -2322,7 +2351,8 @@ namespace TaskForce.Rts.Tests
                 Assert.That(row[Array.IndexOf(header, "active_npc")], Is.EqualTo(activeNpc.ToString()));
                 Assert.That(row[Array.IndexOf(header, "detail")], Does.Contain($"scheduled_attempts={ledger.scheduled.Sum(value => value.Attempts)}")
                     .And.Contain($"scheduled_piles={ledger.scheduled.Sum(value => value.piles)}")
-                    .And.Contain($"scheduled_units={ledger.scheduled.Sum(value => value.units)}"));
+                    .And.Contain($"scheduled_units={ledger.scheduled.Sum(value => value.units)}")
+                    .And.Contain("scheduled_history=full; first_recorded_cycle=0"));
                 Debug.Log($"TFCORE40I {type}: " + string.Join(",", row));
             }
 

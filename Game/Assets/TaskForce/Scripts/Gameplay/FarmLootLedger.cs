@@ -7,6 +7,7 @@ namespace TaskForce.Rts
     {
         public long piles, units, skipped, noPosition;
         internal long Attempts => piles + skipped + noPosition;
+        internal bool IsEmpty => piles == 0 && units == 0 && skipped == 0 && noPosition == 0;
         internal bool Valid => piles is >= 0 and <= int.MaxValue && units >= piles &&
             units <= (long)int.MaxValue * int.MaxValue && skipped is >= 0 and <= int.MaxValue &&
             noPosition is >= 0 and <= int.MaxValue;
@@ -30,6 +31,11 @@ namespace TaskForce.Rts
         public bool fixedKnown;
         public FarmLootCounts fixedSupplies, legacy;
         public FarmLootCounts[] scheduled = new FarmLootCounts[GroupCount];
+
+        internal bool IsEmptySerializationPlaceholder =>
+            firstRecordedCycle == 0 && !fixedKnown && fixedSupplies.IsEmpty && legacy.IsEmpty &&
+            (scheduled == null || scheduled.Length == 0 ||
+                (scheduled.Length == GroupCount && Array.TrueForAll(scheduled, counts => counts.IsEmpty)));
 
         internal FarmLootLedger Snapshot() => new()
         {

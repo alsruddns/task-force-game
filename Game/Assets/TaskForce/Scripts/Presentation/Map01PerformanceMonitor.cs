@@ -252,9 +252,10 @@ namespace TaskForce.Rts
             {
                 SetClocks();
                 Sample(write: false);
-                var (attempts, piles, units) = farm.ReadScheduledLootTotals();
+                var (attempts, piles, units, firstRecordedCycle) = farm.ReadScheduledLootTotals();
+                string history = firstRecordedCycle switch { -1 => "unavailable", 0 => "full", _ => "partial" };
                 trace.Sample(after ? "farm_round_after" : "farm_round_before", FormattableString.Invariant(
-                    $"scheduled_seconds={seconds}; round={farm.DiagnosticRoundTag(seconds)}; cycle={farm.Cycles + (after ? 0 : 1)}; scheduled_attempts={attempts}; scheduled_piles={piles}; scheduled_units={units}"));
+                    $"scheduled_seconds={seconds}; round={farm.DiagnosticRoundTag(seconds)}; cycle={farm.Cycles + (after ? 0 : 1)}; scheduled_attempts={attempts}; scheduled_piles={piles}; scheduled_units={units}; scheduled_history={history}; first_recorded_cycle={firstRecordedCycle}"));
             }
             catch (IOException error) { Fail(error); }
             catch (UnauthorizedAccessException error) { Fail(error); }

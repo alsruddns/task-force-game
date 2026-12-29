@@ -86,9 +86,9 @@ namespace TaskForce.Rts
                 ? "approved_125_first" : "approved_125";
         }
 
-        internal (long Attempts, long Piles, long Units) ReadScheduledLootTotals()
+        internal (long Attempts, long Piles, long Units, int FirstRecordedCycle) ReadScheduledLootTotals()
         {
-            if (lootLedger == null) return (-1, -1, -1);
+            if (lootLedger == null) return (-1, -1, -1, -1);
             long attempts = 0, piles = 0, units = 0;
             foreach (var counts in lootLedger.scheduled)
             {
@@ -96,7 +96,7 @@ namespace TaskForce.Rts
                 piles += counts.piles;
                 units += counts.units;
             }
-            return (attempts, piles, units);
+            return (attempts, piles, units, lootLedger.firstRecordedCycle);
         }
 
         internal FarmLootLedger LootLedgerSnapshot() => lootLedger?.Snapshot();
@@ -170,7 +170,10 @@ namespace TaskForce.Rts
 
         internal FarmSession RestorePreview(FarmCheckpoint saved)
         {
-            if (saved?.Valid != true || !ValidLootLedger(saved) || !ValidEquipmentCounts(saved) || !ValidPartsReservations(saved) || saved.specialSupplyVersion is < 0 or > 1 ||
+            var ledger = saved?.lootLedger;
+            // JsonUtility gives saves written before the ledger a default, empty nested object.
+            if (ledger?.IsEmptySerializationPlaceholder == true) ledger = null;
+            if (saved?.Valid != true || !ValidLootLedger(saved, ledger) || !ValidEquipmentCounts(saved) || !ValidPartsReservations(saved) || saved.specialSupplyVersion is < 0 or > 1 ||
                 saved.specialPlaced < 0 || saved.specialSkippedUnavailable < 0 || saved.specialSkippedFuel < 0 ||
                 saved.specialUnplaced < 0 || saved.specialUnplaced > saved.unplaced ||
                 (long)saved.specialPlaced + saved.specialSkippedUnavailable + saved.specialSkippedFuel + saved.specialUnplaced !=
@@ -204,7 +207,7 @@ namespace TaskForce.Rts
             if (armorCounts.Values.Sum(value => (long)value) > saved.armorPlaced) return null;
 
             var restored = (FarmSession)MemberwiseClone();
-            restored.lootLedger = saved.lootLedger?.Snapshot() ??
+            restored.lootLedger = ledger?.Snapshot() ??
                 (lootLedger == null ? null : new FarmLootLedger { firstRecordedCycle = saved.cycles });
             restored.random = CheckpointRandom.FromCheckpoint(saved.choice);
             restored.next = saved.next;
@@ -240,9 +243,8 @@ namespace TaskForce.Rts
             return restored;
         }
 
-        private bool ValidLootLedger(FarmCheckpoint saved)
+        private bool ValidLootLedger(FarmCheckpoint saved, FarmLootLedger ledger)
         {
-            var ledger = saved.lootLedger;
             if (ledger == null) return true;
             if (ledger.firstRecordedCycle < 0 || ledger.firstRecordedCycle > saved.cycles ||
                 ledger.scheduled?.Length != FarmLootLedger.GroupCount || !ledger.fixedSupplies.Valid || !ledger.legacy.Valid ||

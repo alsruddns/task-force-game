@@ -16,7 +16,10 @@ namespace TaskForce.Rts.Tests
             fresh.BeginLootLedger(true, 2, 4);
             int resolved = 0;
             older.Advance(0, Resolve, Place);
-            var restored = fresh.RestorePreview(older.Capture(new CheckpointRandom(123)));
+            var legacyCheckpoint = older.Capture(new CheckpointRandom(123));
+            // JsonUtility can materialize this default object when the old file omitted the ledger.
+            legacyCheckpoint.lootLedger = new FarmLootLedger();
+            var restored = fresh.RestorePreview(legacyCheckpoint);
             var initial = restored.LootLedgerSnapshot();
             Assert.That(initial.firstRecordedCycle, Is.EqualTo(1));
             Assert.That(initial.fixedKnown, Is.False);
