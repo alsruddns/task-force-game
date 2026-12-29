@@ -13,7 +13,7 @@ namespace TaskForce.Rts
         private Text settlementDetails, returnToFormationLabel, resultStatsLabel, returnDialogueLabel;
         private MatchStatisticsPanel resultStats;
         private Button evacuationLocateButton;
-        private (EvacuationPhase Phase, int Seconds, int Boarded, bool Korean, string Site)? shownEvacuation;
+        private (EvacuationPhase Phase, int Seconds, int Boarded, int Approaching, bool Korean, string Site)? shownEvacuation;
         private EvacuationResult shownEvacuationResult;
         private bool resultKorean;
 
@@ -62,6 +62,14 @@ namespace TaskForce.Rts
             evacuationResultPanel.gameObject.SetActive(false);
         }
 
+        private void ShowRescueOrderResult(SkillResult result)
+        {
+            if (result == SkillResult.NoPath) ShowStatus("EvacuationNoRoute");
+            else if (result == SkillResult.Blocked)
+                ShowStatus(command.ActiveEncounter?.Evacuation?.Phase == EvacuationPhase.Incoming
+                    ? "EvacuationNotArrived" : "EvacuationSelectMember");
+        }
+
         private void RefreshEvacuation()
         {
             if (evacuationPanel == null) return;
@@ -104,9 +112,13 @@ namespace TaskForce.Rts
 
             int seconds = (int)Math.Ceiling(evacuation.SecondsLeft);
             int extracted = 0;
-            foreach (var actor in encounter.SquadCombatants)
-                if (actor.GetComponent<SquadUnit>().HasExtracted) extracted++;
-            var stamp = (evacuation.Phase, seconds, extracted, UiText.IsKorean, evacuation.VisibleSiteId);
+            int approaching = 0;
+            foreach (var unit in command.SquadMembers)
+            {
+                if (unit.HasExtracted) extracted++;
+                else if (unit.SkillOrders?.IsApproachingRescue == true) approaching++;
+            }
+            var stamp = (evacuation.Phase, seconds, extracted, approaching, UiText.IsKorean, evacuation.VisibleSiteId);
             if (shownEvacuation == stamp) return;
             shownEvacuation = stamp;
             evacuationLocateButton.gameObject.SetActive(evacuation.VisibleSite.HasValue);
@@ -119,6 +131,11 @@ namespace TaskForce.Rts
                         evacuation.VisibleSiteId, Mathf.RoundToInt(site.x), Mathf.RoundToInt(site.z), timer)
                     : UiText.Get("EvacuationNoSite", timer);
 
+            if (approaching > 0)
+            {
+                evacuationRoster.text = UiText.Get("EvacuationApproaching", extracted, command.SquadMembers.Count, approaching);
+                return;
+            }
             var boarded = new StringBuilder();
             foreach (var actor in encounter.SquadCombatants)
             {

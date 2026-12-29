@@ -38,6 +38,7 @@ namespace TaskForce.Rts
         private MapFloorRules GeneralJumpFloors => command.FloorRules ?? command.ActiveEncounter?.PlacementFloors;
         internal bool CanAimGeneralJump => selection.Selected.Count == 1 && GeneralJumpFloors != null;
         internal event System.Action JumpPreparationChanged;
+        internal event System.Action<SkillResult> RescueOrderIssued;
         private bool placingTestFlare;
         private bool placingMarker;
         private SquadUnit itemSource;
@@ -459,6 +460,12 @@ namespace TaskForce.Rts
             return null;
         }
 
+        private void IssueRescueOrder()
+        {
+            SkillInputResult = command.BoardSelectedRescue(QueueModifierHeld);
+            RescueOrderIssued?.Invoke(SkillInputResult);
+        }
+
         internal void IssueWorldMove(Vector2 position)
         {
             if (command.GetComponent<FormationPanel>()?.BlocksWorldInput == true) return;
@@ -466,7 +473,7 @@ namespace TaskForce.Rts
             var evacuation = command.ActiveEncounter?.Evacuation;
             if (evacuation?.VisibleSite is Vector3 site && RescueMarker.Contains(cameraController.ViewCamera, site, position))
             {
-                SkillInputResult = command.BoardSelectedRescue(QueueModifierHeld);
+                IssueRescueOrder();
                 return;
             }
             var corpse = command.IsMapPreview ? command.ActiveEncounter.PickCorpse(cameraController.ViewCamera, position) : null;
@@ -493,7 +500,7 @@ namespace TaskForce.Rts
             if (TryPickGround(position, out var point))
             {
                 if (evacuation?.VisibleSite is Vector3 boat && ExtractionProgress.IsInside(point, boat, evacuation.BoardingRadius))
-                    SkillInputResult = command.BoardSelectedRescue(QueueModifierHeld);
+                    IssueRescueOrder();
                 else if (command.IsMapPreview && QueueModifierHeld) command.QueueSelectedMove(point);
                 else command.MoveSelected(point);
             }

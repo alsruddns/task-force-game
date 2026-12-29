@@ -476,6 +476,7 @@ namespace TaskForce.Rts
             input.InventorySlotUsed += ShowSupplyResult;
             command.TargetedSupplyChanged += ShowSupplyResult;
             command.ObjectiveInteractionChanged += ShowObjectiveResult;
+            input.RescueOrderIssued += ShowRescueOrderResult;
             input.MarkerPlacementResult += ShowMarkerResult;
             input.JumpPreparationChanged += RefreshStatusText;
             command.MoveIssued += ShowCommand;
@@ -508,6 +509,7 @@ namespace TaskForce.Rts
             input.InventorySlotUsed -= ShowSupplyResult;
             command.TargetedSupplyChanged -= ShowSupplyResult;
             command.ObjectiveInteractionChanged -= ShowObjectiveResult;
+            input.RescueOrderIssued -= ShowRescueOrderResult;
             input.MarkerPlacementResult -= ShowMarkerResult;
             input.JumpPreparationChanged -= RefreshStatusText;
             Inspect(null);

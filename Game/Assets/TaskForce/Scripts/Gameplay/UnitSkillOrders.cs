@@ -81,6 +81,7 @@ namespace TaskForce.Rts
                 unit.ReportSupportAction(active.At(phase, phase == SupportActionPhase.Completed ? 0 : active.RemainingSeconds));
         }
 
+        internal bool IsApproachingRescue => walking && current?.PointContact != null && current.ObjectiveId == null;
         internal string CurrentObjectiveId => current?.ObjectiveId;
         internal int Pending => pending.Count + (current != null ? 1 : 0);
 

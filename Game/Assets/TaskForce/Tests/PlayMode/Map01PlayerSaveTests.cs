@@ -114,6 +114,112 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator RescueApproachContinuesToFullResult() => CheckRescueApproach(boardEveryone: true);
+
+        [UnityTest]
+        public IEnumerator RescueApproachContinuesToPartialResult() => CheckRescueApproach(boardEveryone: false);
+
+        private IEnumerator CheckRescueApproach(bool boardEveryone)
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var run = encounter.Evacuation;
+            run.Advance(2700 - run.Elapsed);
+            Vector3 boat = run.VisibleSite.Value;
+            string siteId = run.VisibleSiteId;
+            var first = command.SquadMembers[0];
+            string firstId = first.UnitId;
+            var selection = command.GetComponent<UnitSelection>();
+            selection.SelectSingle(first, false);
+            Assert.That(MapRoute.TryGround(MapRoute.Flat(boat) + Vector2.right * (run.BoardingRadius + 8), out var nearby), Is.True);
+            Assert.That(first.Navigation.Agent.Warp(nearby), Is.True);
+            Assert.That(first.Navigation.TryPlan(boat, new UnityEngine.AI.NavMeshPath()), Is.True);
+            var input = command.GetComponent<RtsInputController>();
+            var camera = Object.FindFirstObjectByType<RtsCameraController>();
+            camera.FocusMapPoint(boat);
+            yield return null;
+            Vector2 marker = camera.ViewCamera.WorldToScreenPoint(boat + Vector3.up);
+
+            command.MoveSelected(boat);
+            Assert.That(first.Navigation.HasDestination, Is.True);
+            Vector3 originalDestination = first.Navigation.Destination;
+            input.IssueWorldMove(marker);
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Blocked));
+            Assert.That(HudStatus(), Is.EqualTo(UiText.Get("EvacuationNotArrived")));
+            Assert.That(first.Navigation.Destination, Is.EqualTo(originalDestination));
+            Assert.That(first.HasExtracted, Is.False);
+
+            run.Advance(3000 - run.Elapsed);
+            input.IssueWorldMove(marker);
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Moving));
+            yield return null;
+            Assert.That(RescueRoster(), Is.EqualTo(UiText.Get("EvacuationApproaching", 0, 2, 1)));
+            Assert.That(command.CancelSelectedSkills(), Is.True);
+            yield return null;
+            Assert.That(RescueRoster(), Is.EqualTo(UiText.Get("EvacuationNoneBoarded")));
+            Assert.That(first.HasExtracted, Is.False);
+
+            input.IssueWorldMove(marker);
+            yield return SaveGeneratorAndReturn(profile, "Rescue approach");
+            var (restoredCommand, saved) = ContinueGeneratorSave(profile, "Rescue approach");
+            command = restoredCommand;
+            Assert.That(saved.squad.members[0].deferred.Single().kind, Is.EqualTo("boarding"));
+            encounter = command.ActiveEncounter;
+            run = encounter.Evacuation;
+            Assert.That(run.VisibleSiteId, Is.EqualTo(siteId));
+            first = command.SquadMembers.Single(member => member.UnitId == firstId);
+            yield return null;
+            Assert.That(RescueRoster(), Is.EqualTo(UiText.Get("EvacuationApproaching", 0, 2, 1)));
+            double deadline = Time.realtimeSinceStartupAsDouble + 6;
+            while (!first.HasExtracted && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+            Assert.That(first.HasExtracted, Is.True);
+            Assert.That(run.Result, Is.Null);
+
+            yield return SaveGeneratorAndReturn(profile, "First member boarded");
+            (command, _) = ContinueGeneratorSave(profile, "First member boarded");
+            encounter = command.ActiveEncounter;
+            run = encounter.Evacuation;
+            first = command.SquadMembers.Single(member => member.UnitId == firstId);
+            Assert.That(first.HasExtracted, Is.True);
+            Assert.That(first.gameObject.activeSelf, Is.False);
+            Assert.That(encounter.BoardRescue(first), Is.EqualTo(SkillResult.Blocked));
+            Assert.That(run.Result, Is.Null);
+
+            if (boardEveryone)
+            {
+                var second = command.SquadMembers.Single(member => member.UnitId != firstId);
+                Assert.That(second.Navigation.Agent.Warp(boat), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(second, false);
+                camera = Object.FindFirstObjectByType<RtsCameraController>();
+                camera.FocusMapPoint(boat);
+                yield return null;
+                command.GetComponent<RtsInputController>().IssueWorldMove(camera.ViewCamera.WorldToScreenPoint(boat + Vector3.up));
+            }
+            else
+            {
+                run.Advance(3300 - run.Elapsed);
+                encounter.ResolveMapEvacuation();
+            }
+
+            var result = run.Result;
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result.Extracted, Is.EqualTo(boardEveryone ? 2 : 1));
+            Assert.That(result.Missing, Is.EqualTo(boardEveryone ? 0 : 1));
+            Assert.That(result.Outcome, Is.EqualTo(boardEveryone ? EvacuationOutcome.All : EvacuationOutcome.Partial));
+            Assert.That(result.Members.Single(member => member.UnitId == firstId).State, Is.EqualTo(EvacuationMemberState.Extracted));
+            encounter.ResolveMapEvacuation();
+            Assert.That(run.Result, Is.SameAs(result));
+        }
+
+        private static string RescueRoster() => GameObject.Find("Evacuation Boarding Roster").GetComponent<Text>().text;
+
+        [UnityTest]
         public IEnumerator WorldObjectiveApproachCancelsAndContinuesToOneCompletion()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
