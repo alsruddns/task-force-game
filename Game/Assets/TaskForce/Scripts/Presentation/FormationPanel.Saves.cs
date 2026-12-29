@@ -222,6 +222,10 @@ namespace TaskForce.Rts
             SaveButton(saveCard, "Open Display Options", "DisplayOptions", 348, 85, 270, OpenDisplayOptions);
             SaveButton(saveCard, "Open Encyclopedia", "EncyclopediaTitle", 348, 132, 270, OpenEncyclopedia);
             SaveButton(saveCard, "Pause Update History", "UpdatesTitle", 348, 179, 270, OpenUpdateHistory);
+            var farm = command.ActiveEncounter?.Farming;
+            if (farm?.UsesPartsReservationLedger == true)
+                Label(saveCard, UiText.Get("SavePartLootStatus", farm.PartsReserved), 348, 230, 270, 60, 16)
+                    .gameObject.name = "Parts Loot Status";
             if (Saves == null) return;
             SaveButton(saveCard, "Create Match Save", "SaveManual", 24, 132, 275, () => DrawSaveName(false));
             SaveButton(saveCard, "Save and End Match Session", "SaveAndExit", 24, 179, 275, () => DrawSaveName(true));

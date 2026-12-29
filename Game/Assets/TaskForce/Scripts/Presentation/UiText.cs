@@ -72,6 +72,7 @@ namespace TaskForce.Rts
             ["SaveDiscard"] = ("Abandon match", "경기 포기"),
             ["SaveConfirmDiscard"] = ("Abandon this run? Its saves can no longer be resumed.", "이 경기를 포기하시겠습니까? 이 경기의 저장본으로 다시 시작할 수 없습니다."),
             ["SaveConfirmDelete"] = ("Delete this slot and its backup?", "선택한 슬롯과 백업을 삭제하시겠습니까?"),
+            ["SavePartLootStatus"] = ("Scheduled parts: 0 placed, {0} reserved.\nLegacy drops are outside this count.", "고정 파츠: 배치 0개, 예약 {0}회.\n기존 보급은 이 집계에서 제외합니다."),
             ["SaveRecoveryInterval"] = ("Recovery autosave interval", "복구 자동 저장 간격"),
             ["SaveMinutes"] = ("{0} min", "{0}분"),
             ["SaveConfirm"] = ("Confirm", "확인"),

@@ -1721,6 +1721,70 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ProductionPartsReservationsAppearInPauseAndSurviveMenuContinue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            yield return null;
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            Assert.That(encounter.ScheduledLoot, Is.Null);
+            Assert.That(encounter.Farming.PartsReserved, Is.EqualTo(5));
+            encounter.AdvanceFarm(1800);
+            Assert.That(encounter.Farming.PartsReserved, Is.EqualTo(45));
+            encounter.AdvanceFarm(1890);
+            int reserved = encounter.Farming.PartsReserved;
+            Assert.That(reserved, Is.EqualTo(55));
+            var legacyParts = encounter.SupplyCrates.Where(crate => crate.Source == SupplySource.Farm &&
+                !crate.IsEmpty && crate.Equipment?.Kind == ItemKind.Part).ToArray();
+            Debug.Log($"TFCORE38K: reserved={reserved}; legacyPlaced={legacyParts.Length}; " +
+                $"tier1={encounter.Farming.PartsTierOneReserved}; tier2={encounter.Farming.PartsTierTwoReserved}; tier3={encounter.Farming.PartsTierThreeReserved}.");
+
+            var toolCrate = encounter.SupplyCrates.FirstOrDefault(crate => crate.Source == SupplySource.Farm &&
+                !crate.IsEmpty && crate.Equipment?.Id == "flare-tool");
+            if (toolCrate == null && !Environment.GetCommandLineArgs().Contains("-tfFarmSeed"))
+                Assert.Ignore("No light tool in the unseeded run; use the documented test seed.");
+            Assert.That(toolCrate, Is.Not.Null);
+            var unit = command.SquadMembers.Single();
+            Assert.That(unit.Navigation.Agent.Warp(toolCrate.Position), Is.True);
+            Click("Select member 1");
+            yield return null;
+            Click("Take Treatment Button");
+            Assert.That(toolCrate.IsEmpty, Is.True);
+            var tool = unit.Inventory.At(0);
+            Assert.That(tool.Definition.Id, Is.EqualTo("flare-tool"));
+            var groundIds = GroundIds();
+
+            Click("Pause Match");
+            Assert.That(GameObject.Find("Parts Loot Status").GetComponent<Text>().text,
+                Is.EqualTo(UiText.Get("SavePartLootStatus", 55)));
+            Click("Resume Match");
+            yield return null;
+
+            yield return SaveGeneratorAndReturn(profile, "Production parts audit");
+            (command, _) = ContinueGeneratorSave(profile, "Production parts audit");
+            yield return null;
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter, Is.Not.Null);
+            Assert.That(command.SquadMembers.Single().Inventory.At(0).InstanceId, Is.EqualTo(tool.InstanceId));
+            encounter.AdvanceFarm(1890);
+            Assert.That(encounter.Farming.PartsReserved, Is.EqualTo(reserved));
+            Assert.That(GroundIds(), Is.EquivalentTo(groundIds));
+            Click("Pause Match");
+            Assert.That(GameObject.Find("Parts Loot Status").GetComponent<Text>().text,
+                Is.EqualTo(UiText.Get("SavePartLootStatus", reserved)));
+
+            Guid[] GroundIds() => encounter.SupplyCrates.Where(crate => !crate.IsEmpty && crate.Source == SupplySource.Farm)
+                .Select(crate => crate.EntityId).ToArray();
+        }
+
+        [UnityTest]
         public IEnumerator ProductionArmorPlacesAndEquipsThroughMapHudAndContinue()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

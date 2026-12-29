@@ -8,6 +8,44 @@ namespace TaskForce.Rts.Tests
     public sealed class FarmSessionTests
     {
         [Test]
+        public void ReservedPartsTrackRequestedTiersAndLeaveLegacyRollsUnchanged()
+        {
+            var policy = new FarmPolicy();
+            var legacy = new FarmSession(policy, 7, 123);
+            var fresh = new FarmSession(policy, 7, 123, reserveApprovedParts: true);
+            var legacyRolls = new List<string>();
+            var freshRolls = new List<string>();
+            legacy.Advance(1890, (roll, _, _) => Observe(roll, legacyRolls), (_, _) => FarmPlacement.Unsupported);
+            fresh.Advance(840, (roll, _, _) => Observe(roll, freshRolls), (_, _) => FarmPlacement.Unsupported);
+            Assert.That(fresh.PartsTierOneReserved, Is.EqualTo(25));
+            Assert.That(fresh.PartsTierTwoReserved + fresh.PartsTierThreeReserved, Is.Zero);
+            fresh.Advance(1800, (roll, _, _) => Observe(roll, freshRolls), (_, _) => FarmPlacement.Unsupported);
+            Assert.That(fresh.PartsReserved, Is.EqualTo(45));
+            Assert.That(fresh.PartsTierTwoReserved, Is.GreaterThan(0));
+            Assert.That(fresh.PartsTierThreeReserved, Is.Zero);
+
+            var state = fresh.Capture(new CheckpointRandom(123));
+            var resumed = legacy.RestorePreview(state);
+            Assert.That(resumed, Is.Not.Null);
+            Assert.That(resumed.Advance(1889.99, (_, _, _) => null, (_, _) => FarmPlacement.Unsupported), Is.False);
+            Assert.That(resumed.Advance(1890, (roll, _, _) => Observe(roll, freshRolls), (_, _) => FarmPlacement.Unsupported), Is.True);
+            Assert.That(resumed.PartsReserved, Is.EqualTo(55));
+            Assert.That(resumed.PartsTierThreeReserved, Is.GreaterThan(0));
+            Assert.That(freshRolls, Is.EqualTo(legacyRolls));
+            var oldSave = fresh.RestorePreview(legacy.Capture(new CheckpointRandom(123)));
+            Assert.That(oldSave.UsesPartsReservationLedger, Is.False);
+            Assert.That(oldSave.PartsReserved, Is.Zero);
+            state.partsTierThreeReserved++;
+            Assert.That(legacy.RestorePreview(state), Is.Null);
+
+            static FarmSession.Candidate? Observe(FarmSession.Roll roll, List<string> rows)
+            {
+                rows.Add($"{roll.Seconds}/{roll.Group}/{roll.Category}");
+                return null;
+            }
+        }
+
+        [Test]
         public void ApprovedArmorUsesTimeTiersAndPersistsIndependentSuccessfulCaps()
         {
             var policy = new FarmPolicy();

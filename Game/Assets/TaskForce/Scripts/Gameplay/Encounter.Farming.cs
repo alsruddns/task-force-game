@@ -40,7 +40,7 @@ namespace TaskForce.Rts
             Farming = new FarmSession(policy, farmLayout.regions.Length, matchSeed, fixedGenerators,
                 approvedBasicSupply: !scheduledLootQa, approvedInstallations: !scheduledLootQa,
                 approvedOtherEquipment: !scheduledLootQa, approvedSpecialSupplies: !scheduledLootQa,
-                approvedEquipment: !scheduledLootQa);
+                approvedEquipment: !scheduledLootQa, reserveApprovedParts: !scheduledLootQa);
             farmStarted = Time.timeAsDouble;
             if (scheduledLootQa) PrepareScheduledLoot(policy, scheduledGearQa);
             if (!deferPopulation) AdvanceFarm(0);
