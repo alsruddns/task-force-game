@@ -149,6 +149,116 @@ namespace TaskForce.Rts
             Application.Quit(0);
         }
 
+        private IEnumerator VerifyQa44G()
+        {
+            yield return null;
+            var command = GetComponent<UnitCommand>();
+            var profile = new TraitProfile();
+            GetComponent<FormationPanel>().UseTraitProfile(profile);
+            var before = profile.Encode();
+            if (!Check44G(SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null && !TraitProfile.RegularProfileAllowed &&
+                command.PlayerSaves == null && Press("Open Sandbox Mode") && Press("Enter Sandbox Session"), "isolated entry"))
+                yield break;
+            yield return null;
+
+            var camera = FindFirstObjectByType<RtsCameraController>();
+            var input = command.GetComponent<RtsInputController>();
+            var member = command.SandboxMember;
+            foreach (var kind in new[] { InstallationKind.RestSite, InstallationKind.FieldInfirmary, InstallationKind.Campfire, InstallationKind.Light })
+            {
+                if (!Check44G(Press("Set Sandbox Recovery Sample") && Press("Select Sandbox " + kind) && Press("Grant Sandbox Storage") &&
+                    InstallationResumeFixture.WarpForPlacement(member, CampfirePad, Vector3.back), kind + " setup")) yield break;
+                camera.FocusMapPoint(CampfirePad);
+                yield return null;
+                var original = member.Inventory.At(0);
+                if (kind == InstallationKind.Light && !Check44G(Press("Grant Sandbox Storage") &&
+                    member.Inventory.Quantity(0) == 2 && !Press("Grant Sandbox Storage"), "two-light cap")) yield break;
+                if (!Check44G(Press("Aim Sandbox Storage"), kind + " aim")) yield break;
+                input.ConfirmSandboxInstallation(camera.ViewCamera.WorldToScreenPoint(CampfirePad));
+                if (!Check44G(command.SandboxInstallationWorking, kind + " working")) yield break;
+                yield return new WaitForSeconds(original.Definition.Duration + .05f);
+                var installed = command.SandboxInstallation;
+                if (!Check44G(installed?.Kind == kind && installed.Item == original, kind + " placed")) yield break;
+                switch (kind)
+                {
+                    case InstallationKind.RestSite:
+                        command.AdvanceSandboxInstallations(Time.timeAsDouble, 1);
+                        if (!Check44G(command.SandboxRecovery.Stamina >= 3 && command.SandboxRecovery.Health == 1, "rest recovery")) yield break;
+                        break;
+                    case InstallationKind.FieldInfirmary:
+                        command.AdvanceSandboxInstallations(Time.timeAsDouble, 1);
+                        if (!Check44G(command.SandboxRecovery.Health >= 3 && command.SandboxRecovery.Stamina == 0, "infirmary recovery")) yield break;
+                        break;
+                    case InstallationKind.Campfire:
+                        if (!Check44G(command.SandboxRecovery.Health == 1 && Press("Sandbox Blizzard Weather"), "clear to blizzard"))
+                            yield break;
+                        command.AdvanceSandboxInstallations(Time.timeAsDouble, 1);
+                        if (!Check44G(command.SandboxRecovery.Health >= 2.5 && Press("Sandbox Clear Weather"), "blizzard recovery"))
+                            yield break;
+                        double hp = command.SandboxRecovery.Health;
+                        command.AdvanceSandboxInstallations(installed.ExpiresAt, 1);
+                        if (!Check44G(command.SandboxInstallation == null && command.SandboxRecovery.Health == hp, "campfire expiry"))
+                            yield break;
+                        break;
+                    case InstallationKind.Light:
+                        var spare = member.Inventory.At(0);
+                        if (!Check44G(spare != original && member.Inventory.Quantity(0) == 1 &&
+                            Press("Toggle Sandbox Light") && installed.GetComponentInChildren<Light>().enabled, "light and retained spare"))
+                            yield break;
+                        command.AdvanceSandboxInstallations(Time.timeAsDouble, 50);
+                        if (!Check44G(Press("Retrieve Sandbox Storage"), "light recovery start")) yield break;
+                        yield return new WaitForSeconds((float)Encounter.InstallationRecoverySeconds + .05f);
+                        var stack = member.Inventory.ItemsAt(0);
+                        if (!Check44G(stack.Count == 2 && stack[0] == spare && stack[1] == original &&
+                            spare.InstallationEnergy == null && original.InstallationEnergy is > 245 and <= 250,
+                            "distinct recovered and fresh light state")) yield break;
+                        break;
+                }
+                if (!Check44G(Press("Reset Sandbox Session") && command.SandboxInstallation == null &&
+                    command.SandboxWeather == WeatherKind.None && member.Inventory.StorageEmpty, kind + " reset")) yield break;
+                yield return null;
+            }
+            if (!Check44G(Press("Exit Sandbox Session") && Press("Close Sandbox Mode") &&
+                before == profile.Encode() && command.ActiveEncounter == null && command.PlayerSaves == null, "sandbox exit"))
+                yield break;
+            if (!Check44G(DeployRosterForProbe(command, profile, 1) &&
+                SkipQaSmokeRoaming(command.ActiveEncounter.Roaming), "ordinary match")) yield break;
+            yield return null;
+
+            var unit = command.SquadMembers[0];
+            var door = FindObjectsByType<EnvironmentPart>(FindObjectsSortMode.None)
+                .SingleOrDefault(part => part.partId == "363eb983e1874f45b892318b49dd057a");
+            if (!Check44G(door != null && MapRoute.TryGround(MapRoute.Flat(door.transform.position + Vector3.back * 4), out var outside) &&
+                unit.Navigation.Agent.Warp(outside), "clinic approach")) yield break;
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            var control = door.transform.Find("Clinic door control").position;
+            camera.ViewCamera.transform.SetPositionAndRotation(control + Vector3.up * 135, Quaternion.Euler(90, 0, 0));
+            input.IssueWorldMove(camera.ViewCamera.WorldToScreenPoint(control));
+            if (!Check44G(door.PassageClosed, "clinic close")) yield break;
+            input.IssueWorldMove(camera.ViewCamera.WorldToScreenPoint(control));
+            if (!Check44G(!door.PassageClosed, "clinic open")) yield break;
+
+            var kit = new ItemInstance(EquipmentContent.Find("gear.medical"));
+            if (!Check44G(unit.Inventory.TryStore(kit) && Press("Inventory F1"), "ordinary medical kit start")) yield break;
+            yield return new WaitForSeconds(.6f);
+            if (!Check44G(unit.Inventory.At(0) == kit && kit.ReuseReadyAt > Time.timeAsDouble &&
+                GameObject.Find("Inventory Medical Kit Effect") != null &&
+                command.UseInventorySlot(0) == SupplyActionResult.ItemUnavailable, "ordinary medical kit timers")) yield break;
+
+            Debug.Log("TFQA44G_SMOKE pass=True rest=true infirmary=true weather=true lightStack=true clinic=true medical=true");
+            Application.Quit(0);
+        }
+
+        private static bool Check44G(bool condition, string stage)
+        {
+            if (!condition)
+            {
+                Debug.LogError("TFQA44G failed: " + stage);
+                Application.Quit(2);
+            }
+            return condition;
+        }
+
         private static bool Check(bool condition, string stage)
         {
             if (condition) return true;
