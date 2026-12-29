@@ -1,0 +1,47 @@
+{
+  "renderer": "Blender 5.3 Cycles CPU / 2 threads / 12 samples / 420x420",
+  "effects": [
+    {
+      "effect": "Recovery",
+      "meshObjects": 12,
+      "triangles": 198,
+      "animatedObjects": 12,
+      "keyframes": [
+        1,
+        8,
+        18,
+        30,
+        36
+      ]
+    },
+    {
+      "effect": "Energy",
+      "meshObjects": 18,
+      "triangles": 248,
+      "animatedObjects": 18,
+      "keyframes": [
+        1,
+        8,
+        18,
+        30,
+        36
+      ]
+    },
+    {
+      "effect": "Comms",
+      "meshObjects": 24,
+      "triangles": 304,
+      "animatedObjects": 24,
+      "keyframes": [
+        1,
+        8,
+        18,
+        30,
+        36
+      ]
+    }
+  ],
+  "renderCount": 12,
+  "productionUnityChanges": false,
+  "externalAssets": false
+}
