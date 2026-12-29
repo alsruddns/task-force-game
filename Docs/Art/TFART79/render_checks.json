@@ -1,0 +1,34 @@
+{
+  "source_frames": [
+    1,
+    4,
+    6,
+    8,
+    11,
+    14,
+    16,
+    18,
+    21,
+    24,
+    26,
+    28,
+    31,
+    34,
+    36
+  ],
+  "effect_count": 2,
+  "render_count": 30,
+  "render_size": [
+    320,
+    320
+  ],
+  "threads": 2,
+  "samples": 8,
+  "source_fps": 30,
+  "review_fps": 12,
+  "renderer": "Cycles CPU",
+  "original_sources": [
+    "TF-ART-77",
+    "TF-ART-78"
+  ]
+}
