@@ -11,6 +11,51 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01FarmingTests
     {
         [UnityTest]
+        public IEnumerator FixedLootFixtureUsesMapPlacementAndOrdinaryPickupWithoutActivatingTheSchedule()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01Floors");
+            yield return null;
+            var layout = Resources.FindObjectsOfTypeAll<Map01Layout>().First(item => item.name == "Map01Layout");
+            var positions = new MapSupplyPlacement(layout);
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(command.ActiveEncounter, Is.Null, "The fixed-bundle fixture must leave normal deployment untouched.");
+            var reachable = layout.formationStart;
+            var outside = new Vector3(layout.Bounds.xMax + 5, reachable.y, reachable.z);
+            Assert.That(positions.TryResolve(reachable, 1, out _), Is.True);
+            Assert.That(positions.TryResolve(outside, 1, out _), Is.False);
+
+            var session = new ScheduledLootSession(new[] { new LootCandidate("fixture-recovery", LootGroup.Basic) },
+                7, 5, 9135);
+            var definition = ItemDefinition.ForSupply(new TreatmentDefinition { id = "fixture-recovery", healthRestored = 20 });
+            var supply = new System.Collections.Generic.List<SupplyCrate>();
+            AdvanceFixture(0);
+            Assert.That(session.Tally(LootGroup.Basic).PlacementAttempts, Is.EqualTo(70));
+            Assert.That(session.Tally(LootGroup.Basic).noPosition, Is.EqualTo(69));
+            Assert.That(session.Tally(LootGroup.Special).PlacementAttempts, Is.Zero);
+            var retained = supply.Single();
+            AdvanceFixture(210);
+            Assert.That(retained.IsEmpty, Is.False);
+            Assert.That(supply.Count, Is.EqualTo(2));
+            var bag = new UnitInventory(5);
+            Assert.That(retained.Take(bag, alive: true, retained.Position), Is.EqualTo(SupplyActionResult.Collected));
+            Assert.That(bag.At(0).Definition.Id, Is.EqualTo(definition.Id));
+            Assert.That(session.Tally(LootGroup.Basic).succeeded, Is.EqualTo(2));
+
+            void AdvanceFixture(double seconds)
+            {
+                bool placed = false;
+                session.Advance(seconds, (_, _) =>
+                {
+                    var point = placed ? outside : reachable;
+                    if (!positions.TryResolve(point, 1, out var position)) return FarmPlacement.NoPosition;
+                    supply.Add(new SupplyCrate(position, new[] { new ItemInstance(definition) }, 3.5f));
+                    placed = true;
+                    return FarmPlacement.Spawned;
+                });
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01FixedAndGeneratedSuppliesUseRealNavigationAndPickupWithoutExpiry()
         {
             yield return SceneManager.LoadSceneAsync("Map01Floors");

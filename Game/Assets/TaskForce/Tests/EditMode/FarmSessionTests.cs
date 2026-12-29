@@ -8,6 +8,136 @@ namespace TaskForce.Rts.Tests
     public sealed class FarmSessionTests
     {
         [Test]
+        public void FixedLootScheduleCountsRegionalSlotsAndAllBundleBoundaries()
+        {
+            var session = new ScheduledLootSession(Array.Empty<LootCandidate>(), 7, 5, 3031);
+            var expected = new[] { (0, 1), (209, 1), (210, 2), (840, 5), (1050, 6), (1680, 9),
+                (1889, 9), (1890, 10), (2940, 15), (3000, 15), (3150, 16), (3300, 16) };
+            foreach (var (seconds, cycles) in expected)
+            {
+                session.Advance(seconds, (_, _) => throw new InvalidOperationException("No catalog entries."));
+                Assert.That(session.Cycles, Is.EqualTo(cycles), $"At {seconds}s");
+                Assert.That(session.NextSeconds, Is.EqualTo(cycles * 210L));
+                long planned = Enum.GetValues(typeof(LootGroup)).Cast<LootGroup>().Sum(group => session.Tally(group).Scheduled);
+                Assert.That(planned, Is.EqualTo(Math.Min(cycles, 9) * 115 + Math.Max(0, cycles - 9) * 125));
+            }
+            Assert.That(session.Tally(LootGroup.Equipment).noCandidate, Is.EqualTo(9 * 10 + 7 * 15));
+
+            var regional = new ScheduledLootSession(new[] { new LootCandidate("ornament", LootGroup.Basic) }, 7, 5, 3031);
+            var regions = new List<int>();
+            regional.Advance(0, (slot, _) => { regions.Add(slot.Region); return FarmPlacement.Spawned; });
+            for (int region = 0; region < 7; region++)
+                Assert.That(regions.Count(value => value == region), Is.EqualTo(5));
+            Assert.That(regions.Count(value => value == -1), Is.EqualTo(35));
+        }
+
+        [TestCase(899, 100, 0, 0)]
+        [TestCase(900, 70, 30, 0)]
+        [TestCase(1799, 70, 30, 0)]
+        [TestCase(1800, 20, 50, 30)]
+        public void FixedLootTiersHaveExactApprovedRollRanges(int seconds, int one, int two, int three)
+        {
+            var roll = Enumerable.Range(0, 100).Select(value => ScheduledLootSession.TierAt(seconds, value)).ToArray();
+            Assert.That(roll.Count(tier => tier == 1), Is.EqualTo(one));
+            Assert.That(roll.Count(tier => tier == 2), Is.EqualTo(two));
+            Assert.That(roll.Count(tier => tier == 3), Is.EqualTo(three));
+        }
+
+        [Test]
+        public void FixedLootTrackSuccessfulIdsAndLowerTierFallbackIndependentlyOfPlacement()
+        {
+            var catalog = new[]
+            {
+                new LootCandidate("ornament-a", LootGroup.Equipment, 3), new LootCandidate("ornament-b", LootGroup.Equipment, 3),
+                new LootCandidate("ornament-basic", LootGroup.Equipment, 1),
+                new LootCandidate("support-a", LootGroup.OtherEquipment, 3),
+                new LootCandidate("fixture-installation", LootGroup.Installation, isGenerator: true)
+            };
+            var session = new ScheduledLootSession(catalog, 7, 5, 3481);
+            var blockedIds = new HashSet<string>();
+            session.Advance(3300, (slot, item) =>
+            {
+                if (item.Tier == 3 && blockedIds.Add(item.Id))
+                {
+                    Assert.That(session.SuccessfulTierThree(item.Id), Is.Zero);
+                    return FarmPlacement.NoPosition;
+                }
+                if (item.IsGenerator && session.Tally(LootGroup.Installation).PlacementAttempts == 0)
+                    return FarmPlacement.NoPosition;
+                Assert.That(item.Group, Is.EqualTo(slot.Group));
+                Assert.That(item.Tier, Is.LessThanOrEqualTo(slot.Tier));
+                return FarmPlacement.Spawned;
+            });
+            Assert.That(session.SuccessfulTierThree("ornament-a"), Is.EqualTo(2));
+            Assert.That(session.SuccessfulTierThree("ornament-b"), Is.EqualTo(2));
+            Assert.That(session.SuccessfulTierThree("support-a"), Is.EqualTo(2));
+            Assert.That(session.GeneratorCount, Is.EqualTo(2));
+            Assert.That(session.Tally(LootGroup.Installation).noPosition, Is.EqualTo(1));
+            Assert.That(session.Tally(LootGroup.Installation).capped, Is.EqualTo(77));
+            Assert.That(session.Tally(LootGroup.Equipment).noPosition, Is.EqualTo(2));
+            Assert.That(session.Tally(LootGroup.Equipment).fallback, Is.GreaterThan(0));
+            Assert.That(session.Tally(LootGroup.OtherEquipment).noCandidate, Is.GreaterThan(0));
+            Assert.That(session.Tally(LootGroup.OtherEquipment).capped, Is.GreaterThan(0));
+            Assert.That(session.Tally(LootGroup.Parts).PlacementAttempts, Is.Zero);
+        }
+
+        [Test]
+        public void FixedLootRoundTripReplaysChoicesAndRejectsUnknownHistory()
+        {
+            var catalog = new[]
+            {
+                new LootCandidate("a", LootGroup.Equipment, 3), new LootCandidate("b", LootGroup.Equipment, 3),
+                new LootCandidate("basic-a", LootGroup.Basic), new LootCandidate("basic-b", LootGroup.Basic)
+            };
+            var session = new ScheduledLootSession(catalog, 7, 5, 9501);
+            session.Advance(1890, (_, _) => FarmPlacement.Spawned);
+            var checkpoint = session.Capture();
+            var json = UnityEngine.JsonUtility.ToJson(checkpoint);
+            var saved = UnityEngine.JsonUtility.FromJson<ScheduledLootCheckpoint>(json);
+            var restored = ScheduledLootSession.Restore(saved, catalog.Reverse());
+            Assert.That(restored, Is.Not.Null);
+            var first = Trace(session);
+            Assert.That(Trace(restored), Is.EqualTo(first));
+            Assert.That(first.Count(text => text.EndsWith("basic-a", StringComparison.Ordinal)), Is.GreaterThan(100));
+            Assert.That(first.Count(text => text.EndsWith("basic-b", StringComparison.Ordinal)), Is.GreaterThan(100));
+            Assert.That(restored.Capture().tierThree.Select(row => (row.id, row.count)),
+                Is.EqualTo(session.Capture().tierThree.Select(row => (row.id, row.count))));
+            Assert.That(ScheduledLootSession.Restore(null, catalog), Is.Null);
+            saved.version = 0;
+            Assert.That(ScheduledLootSession.Restore(saved, catalog), Is.Null);
+            saved = UnityEngine.JsonUtility.FromJson<ScheduledLootCheckpoint>(json);
+            saved.groups[0].succeeded++;
+            Assert.That(ScheduledLootSession.Restore(saved, catalog), Is.Null);
+            saved = UnityEngine.JsonUtility.FromJson<ScheduledLootCheckpoint>(json);
+            saved.tierThree = new[] { new ScheduledLootCheckpoint.ItemSuccess { id = "a", count = 3 } };
+            Assert.That(ScheduledLootSession.Restore(saved, catalog), Is.Null);
+
+            static List<string> Trace(ScheduledLootSession value)
+            {
+                var choices = new List<string>();
+                value.Advance(3300, (slot, item) =>
+                {
+                    choices.Add($"{slot.Seconds}/{slot.Group}/{slot.Region}/{slot.Tier}/{item.Id}");
+                    return FarmPlacement.Spawned;
+                });
+                return choices;
+            }
+        }
+
+        [Test]
+        public void FixedLootValidatesCatalogAndCannotReplayAPartialThrowingBundle()
+        {
+            var invalid = new[] { new LootCandidate("same", LootGroup.Basic), new LootCandidate("same", LootGroup.Special) };
+            Assert.Throws<ArgumentException>(() => new ScheduledLootSession(invalid, 7, 5, 1));
+            Assert.Throws<ArgumentException>(() => new ScheduledLootSession(
+                new[] { new LootCandidate("bad-tier", LootGroup.Basic, 1) }, 7, 5, 1));
+            var session = new ScheduledLootSession(new[] { new LootCandidate("decor", LootGroup.Basic) }, 7, 5, 1);
+            Assert.Throws<InvalidOperationException>(() => session.Advance(0, (_, _) => throw new InvalidOperationException()));
+            Assert.Throws<InvalidOperationException>(() => session.Advance(0, (_, _) => FarmPlacement.Spawned));
+            Assert.Throws<InvalidOperationException>(() => session.Capture());
+        }
+
+        [Test]
         public void SeededRollsRepeatAndEveryRegionGetsFiveUnweightedConsumableDraws()
         {
             var first = Snapshot(3103);
