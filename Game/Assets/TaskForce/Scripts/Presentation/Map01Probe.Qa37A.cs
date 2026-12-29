@@ -30,6 +30,7 @@ namespace TaskForce.Rts
             }
 
             bool replay = args[index + 2] == "continue";
+            bool checkLegacyCrossLoad = replay && (version is "37A" or "39A") && args.Contains("-tfQaLegacyCrossLoad");
             string directory = Path.Combine(Path.GetTempPath(), "TaskForce-QA" + version + "-" + token.ToString("N"));
             if (Directory.Exists(directory) != replay)
             {
@@ -58,6 +59,12 @@ namespace TaskForce.Rts
                     result = Press("Open Manual Saves");
                 result = result && Press("Continue Slot 0");
                 Debug.Log($"TFQA{version} Continue menu: saved={saved != null}; clicked={result}.");
+                if (checkLegacyCrossLoad && (!result || command.ActiveEncounter == null))
+                {
+                    Debug.LogError($"TFQA41C: {version} cross-load did not restore the encounter.");
+                    Application.Quit(2);
+                    yield break;
+                }
                 yield return null;
                 yield return null;
                 var encounter = command.ActiveEncounter;
@@ -67,6 +74,8 @@ namespace TaskForce.Rts
                     encounter.Wind is WindState restored && restored.interval == 1 && restored.Matches(saved.wind) &&
                     locker?.Kind == InstallationKind.SupplyStorage && locker.Storage.At(0)?.InstanceId.ToString("N") == storedId;
                 Debug.Log($"TFQA{version} Continue state: encounter={encounter != null}; storage={locker != null}; windInterval={encounter?.Wind?.interval}; savedItem={storedId != null}; match={result}.");
+                if (result && checkLegacyCrossLoad)
+                    result = VerifyLegacyCrossLoad(version, encounter, saved);
                 if (result && checkSupportPresentation)
                 {
                     var member = command.SquadMembers[0];
@@ -194,6 +203,35 @@ namespace TaskForce.Rts
             Debug.Log($"TFQA{version}: phase={args[index + 2]}; windBoundaryChecked={windBoundaryChecked}; defaultRecordingOff={recordingOff}; light={lightChecked}; supplyLedger={ledgerChecked}; pass={result}.");
             Application.Quit(result ? 0 : 2);
         }
+        private static bool VerifyLegacyCrossLoad(string version, Encounter encounter, MapMatchCheckpoint saved)
+        {
+            var farm = encounter.Farming;
+            var expected = saved.entities.supplies.ToDictionary(pile => pile.id);
+            var active = encounter.SupplyCrates.Where(pile => !pile.IsEmpty).ToArray();
+            var ledger = farm.LootLedgerSnapshot();
+            var savedLedger = saved.entities.farm.lootLedger;
+            bool missingHistory = savedLedger == null || savedLedger.IsEmptySerializationPlaceholder;
+            bool correctHistory = ledger != null && (missingHistory
+                ? !ledger.fixedKnown && ledger.firstRecordedCycle == saved.entities.farm.cycles &&
+                    farm.ReadScheduledLootTotals() == (0L, 0L, 0L, saved.entities.farm.cycles)
+                : JsonUtility.ToJson(ledger) == JsonUtility.ToJson(savedLedger));
+
+            double now = Time.timeAsDouble;
+            bool samePiles = active.Length == expected.Count && active.All(pile =>
+                expected.TryGetValue(pile.EntityId.ToString("N"), out var row) &&
+                pile.CaptureSupply(now, row.floor).items.Select(item => item.id).SequenceEqual(row.items.Select(item => item.id)));
+            var chest = encounter.Installations.SingleOrDefault();
+            bool sameChest = chest?.EntityId.ToString("N") == saved.entities.installations.SingleOrDefault()?.id;
+            int cycles = farm.Cycles;
+            int count = encounter.SupplyCrates.Count;
+            encounter.AdvanceFarm(farm.LastLootRoundSeconds);
+            bool noReplay = farm.Cycles == cycles && cycles == saved.entities.farm.cycles &&
+                encounter.SupplyCrates.Count == count;
+            Debug.Log($"TFQA41C {version}: ground={active.Length}; sameItemIds={samePiles}; sameChest={sameChest}; " +
+                $"history={(missingHistory ? "partial" : "complete")}; historyVerified={correctHistory}; cycles={cycles}; noReplay={noReplay}.");
+            return samePiles && sameChest && correctHistory && noReplay;
+        }
+
         private static bool QaLockerVisual(Encounter encounter, InstalledStructure locker, SupportPropVisualState state)
         {
             var props = new System.Collections.Generic.List<SupportPropVisual>();
