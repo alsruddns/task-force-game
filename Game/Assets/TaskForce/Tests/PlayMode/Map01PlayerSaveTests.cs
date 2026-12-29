@@ -1350,6 +1350,147 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SandboxBlizzardCampfireUsesExistingRecoveryAndExpiresIndependently()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var profile = new TraitProfile();
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            string account = profile.Encode();
+            Click("Open Sandbox Mode");
+            Click("Enter Sandbox Session");
+            yield return null;
+            yield return null;
+
+            const string id = "campfire";
+            var member = command.SandboxMember;
+            var floors = command.SandboxPlacementFloors;
+            var camera = Object.FindFirstObjectByType<RtsCameraController>();
+            var input = command.GetComponent<RtsInputController>();
+            var point = Map01Probe.CampfirePad;
+            var definition = EquipmentContent.Find(id);
+            Assert.That(command.SandboxWeather, Is.EqualTo(WeatherKind.None));
+            Click("Set Sandbox Recovery Sample");
+            Click("Open Sandbox Presets");
+            GameObject.Find("Sandbox Preset Name").GetComponent<InputField>().text = "Campfire baseline";
+            Click("Save Sandbox Preset");
+            Click("Close Sandbox Presets");
+            yield return null;
+
+            Click("Select Sandbox Campfire");
+            Click("Grant Sandbox Storage");
+            Click("Grant Sandbox Storage");
+            Assert.That(member.Inventory.Count(id), Is.EqualTo(2));
+            Assert.That(GameObject.Find("Grant Sandbox Storage").GetComponent<Button>().interactable, Is.False);
+            yield return FocusPad();
+            Click("Aim Sandbox Storage");
+            input.ConfirmSandboxInstallation(camera.ViewCamera.WorldToScreenPoint(point));
+            Assert.That(command.SandboxInstallationWorking, Is.True);
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(member.Inventory.Count(id), Is.EqualTo(2));
+            Assert.That(floors.CheckPlacement(point, Time.timeAsDouble), Is.EqualTo(MapPlacementResult.Placed));
+
+            yield return Place();
+            var fire = command.SandboxInstallation;
+            Assert.That(fire.Kind, Is.EqualTo(InstallationKind.Campfire));
+            Assert.That(fire.Health, Is.EqualTo(150));
+            Assert.That(fire.Recoverable, Is.False);
+            Assert.That(GameObject.Find("Retrieve Sandbox Storage").GetComponent<Button>().interactable, Is.False);
+            Assert.That(GameObject.Find("Aim Sandbox Storage").GetComponent<Button>().interactable, Is.False);
+            command.AimSandboxInstallation();
+            Assert.That(command.SandboxInstallationAiming, Is.False);
+            Assert.That(member.Inventory.Count(id), Is.EqualTo(1));
+            double expires = fire.ExpiresAt;
+            Assert.That(expires - Time.timeAsDouble, Is.InRange(179.75, 180));
+            yield return new WaitForSeconds(.15f);
+            Assert.That(command.SandboxRecovery.Health, Is.EqualTo(1));
+
+            Click("Sandbox Blizzard Weather");
+            Assert.That(command.SandboxWeather, Is.EqualTo(WeatherKind.Snow));
+            double start = Time.timeAsDouble;
+            yield return new WaitForSeconds(.3f);
+            Assert.That(command.SandboxRecovery.Health - 1,
+                Is.EqualTo((Time.timeAsDouble - start) * EquipmentContent.CampfireRecovery).Within(.1));
+            Assert.That(command.SandboxRecovery.Stamina, Is.Zero);
+            Assert.That(command.SandboxRecovery.Energy, Is.Zero);
+            Assert.That(MapRoute.TryGround(MapRoute.Flat(point) + Vector2.right * 115, out var outside), Is.True);
+            Assert.That(member.Navigation.Agent.Warp(outside), Is.True);
+            double hp = command.SandboxRecovery.Health;
+            yield return new WaitForSeconds(.15f);
+            Assert.That(command.SandboxRecovery.Health, Is.EqualTo(hp));
+            Click("Sandbox Clear Weather");
+            Assert.That(fire.ExpiresAt, Is.EqualTo(expires));
+            yield return FocusPad();
+            yield return new WaitForSeconds(.15f);
+            Assert.That(command.SandboxRecovery.Health, Is.EqualTo(hp));
+
+            Click("Sandbox Blizzard Weather");
+            command.AdvanceSandboxInstallations(expires - .001, 0);
+            Assert.That(command.SandboxInstallation, Is.SameAs(fire));
+            hp = command.SandboxRecovery.Health;
+            command.AdvanceSandboxInstallations(expires, 1);
+            Assert.That(command.SandboxRecovery.Health, Is.EqualTo(hp));
+            Assert.That(command.SandboxSupplyNotice, Is.EqualTo("SandboxCampfireExpired"));
+            Assert.That(command.SandboxInstallation, Is.Null);
+            Assert.That(floors.CheckPlacement(point, Time.timeAsDouble), Is.EqualTo(MapPlacementResult.Placed));
+            Assert.That(member.Inventory.Count(id), Is.EqualTo(1));
+
+            yield return Place();
+            Click("Open Sandbox Presets");
+            Click("Load Sandbox Preset");
+            Click("Close Sandbox Presets");
+            yield return null;
+            AssertReset();
+
+            Click("Select Sandbox Campfire");
+            Click("Grant Sandbox Storage");
+            yield return FocusPad();
+            Click("Sandbox Blizzard Weather");
+            yield return Place();
+            Click("Reset Sandbox Session");
+            yield return null;
+            AssertReset();
+
+            Click("Select Sandbox Campfire");
+            Click("Grant Sandbox Storage");
+            yield return FocusPad();
+            Click("Sandbox Blizzard Weather");
+            yield return Place();
+            Click("Exit Sandbox Session");
+            Assert.That(command.SandboxInstallation, Is.Null);
+            Assert.That(command.SandboxWeather, Is.EqualTo(WeatherKind.None));
+            Assert.That(floors.CheckPlacement(point, Time.timeAsDouble), Is.EqualTo(MapPlacementResult.Placed));
+            Assert.That(command.ActiveEncounter, Is.Null);
+            Assert.That(profile.Encode(), Is.EqualTo(account));
+
+            IEnumerator FocusPad()
+            {
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, point, Vector3.back), Is.True);
+                camera.FocusMapPoint(point);
+                yield return null;
+            }
+
+            IEnumerator Place()
+            {
+                Click("Aim Sandbox Storage");
+                input.ConfirmSandboxInstallation(camera.ViewCamera.WorldToScreenPoint(point));
+                Assert.That(command.SandboxInstallationWorking, Is.True);
+                yield return new WaitForSeconds(definition.Duration + .05f);
+                Assert.That(command.SandboxInstallation, Is.Not.Null);
+            }
+
+            void AssertReset()
+            {
+                Assert.That(command.SandboxWeather, Is.EqualTo(WeatherKind.None));
+                Assert.That(command.SandboxInstallation, Is.Null);
+                Assert.That(command.SandboxRecovery, Is.EqualTo((1d, 0d, 0d, true)));
+                Assert.That(member.Inventory.Count(id), Is.Zero);
+                Assert.That(floors.CheckPlacement(point, Time.timeAsDouble), Is.EqualTo(MapPlacementResult.Placed));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SandboxRestSiteUsesExistingSupportRules() =>
             VerifySandboxRecoveryInstallation(InstallationKind.RestSite, "rest-site", 200, 2, 10, 3);
 

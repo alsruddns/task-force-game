@@ -15,6 +15,7 @@ namespace TaskForce.Rts
         private GameObject sandboxSessionBar, sandboxInstallationBar;
         private Button sandboxInstallationGrant, sandboxInstallationAim, sandboxInstallationRetrieve, sandboxInstallationCancel, sandboxStorageDeposit, sandboxStorageWithdraw;
         private Text sandboxInstallationStatus;
+        private Button sandboxClearWeather, sandboxBlizzardWeather;
         private readonly List<Button> sandboxInstallationChoices = new();
         private RtsCameraController sandboxCamera;
         private MatchCameraPose sandboxCameraBefore, sandboxCameraInitial;
@@ -53,8 +54,12 @@ namespace TaskForce.Rts
             Label(bar.transform, UiText.Get("SandboxWorldTitle"), 12, 8, 277, 28, 19);
             SaveButton(bar.transform, "Open Sandbox Presets", "SandboxPresetTitle", 293, 10, 136, OpenSandboxPresets);
             Label(bar.transform, UiText.Get("SandboxWorldHelp", command.Display.Shortcuts.KeyLabel(ShortcutAction.WorldCommand)),
-                12, 39, 423, 32, 15);
+                12, 39, 370, 32, 15);
             SaveButton(bar.transform, "Exit Sandbox Session", "SandboxExitMap", 439, 10, 135, CloseSandboxSession);
+            sandboxClearWeather = SaveButton(bar.transform, "Sandbox Clear Weather", "SandboxWeatherClear", 385, 39, 92,
+                () => command.SetSandboxWeather(WeatherKind.None));
+            sandboxBlizzardWeather = SaveButton(bar.transform, "Sandbox Blizzard Weather", "SandboxWeatherBlizzard", 482, 39, 92,
+                () => command.SetSandboxWeather(WeatherKind.Snow));
             CreateSandboxInstallationBar(saveBackdrop.transform.parent);
             CreateSandboxSupplies(bar.transform);
         }
@@ -88,7 +93,7 @@ namespace TaskForce.Rts
             sandboxInstallationBar = panel.gameObject;
             foreach (var kind in UnitCommand.SandboxInstallationKinds)
                 sandboxInstallationChoices.Add(SaveButton(panel.transform, "Select Sandbox " + kind, "Installation" + kind,
-                    12 + 189 * sandboxInstallationChoices.Count, 6, 181, () => command.SelectSandboxInstallation(kind)));
+                    12 + 143 * sandboxInstallationChoices.Count, 6, 133, () => command.SelectSandboxInstallation(kind)));
             sandboxInstallationStatus = Label(panel.transform, "", 12, 40, 562, 30, 14);
             sandboxInstallationGrant = SaveButton(panel.transform, "Grant Sandbox Storage", "SandboxStorageGrant", 12, 74, 181, command.GrantSandboxInstallation);
             sandboxInstallationAim = SaveButton(panel.transform, "Aim Sandbox Storage", "SandboxStoragePlace", 201, 74, 181, command.AimSandboxInstallation);
@@ -158,6 +163,8 @@ namespace TaskForce.Rts
 
         private void RefreshSandboxSupplies()
         {
+            sandboxClearWeather.interactable = command.SandboxWeather != WeatherKind.None;
+            sandboxBlizzardWeather.interactable = command.SandboxWeather != WeatherKind.Snow;
             bool pileExists = command.SandboxPiles.Count > 0;
             foreach (var button in sandboxPlaceButtons) button.interactable = !pileExists;
             sandboxCancelSupply.interactable = pileExists;
@@ -166,10 +173,10 @@ namespace TaskForce.Rts
             var installation = command.SandboxInstallation;
             bool aimingOrWorking = command.SandboxInstallationAiming || command.SandboxInstallationWorking;
             bool available = !aimingOrWorking && !inventory.IsUsing;
-            sandboxInstallationGrant.interactable = available && installation == null && !command.SandboxHasInstallationItem;
+            sandboxInstallationGrant.interactable = available && installation == null && command.SandboxCanGrantInstallationKit;
             sandboxInstallationAim.interactable = available && installation == null && command.SandboxHasInstallationItem;
             sandboxStorageDeposit.interactable = sandboxStorageWithdraw.interactable = available && installation?.Storage != null;
-            sandboxInstallationRetrieve.interactable = available && installation != null;
+            sandboxInstallationRetrieve.interactable = available && installation != null && !installation.Timed;
             sandboxInstallationCancel.interactable = aimingOrWorking;
             for (int i = 0; i < sandboxInstallationChoices.Count; i++)
                 sandboxInstallationChoices[i].interactable = available && installation == null &&
@@ -179,6 +186,7 @@ namespace TaskForce.Rts
             {
                 InstallationKind.RestSite => UiText.Get("RestSiteGuide", radius, rate),
                 InstallationKind.FieldInfirmary => UiText.Get("FieldInfirmaryGuide", radius, rate),
+                InstallationKind.Campfire => UiText.Get("CampfireGuide", radius, EquipmentContent.CampfireLifetime, rate),
                 _ => ""
             };
             sandboxInstallationStatus.text = installation == null ? UiText.Get("SandboxStorageAbsent") + " " + guide :

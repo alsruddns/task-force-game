@@ -12,6 +12,7 @@ namespace TaskForce.Rts
         internal event Action SandboxSuppliesChanged;
         internal event Action SandboxRecoveryChanged;
         internal string SandboxSupplyNotice { get; private set; }
+        internal WeatherKind SandboxWeather { get; private set; } = WeatherKind.None;
         internal IReadOnlyList<ItemDefinition> SandboxSupplyOptions { get; private set; } = Array.Empty<ItemDefinition>();
         internal IReadOnlyList<SupplyCrate> SandboxPiles { get; private set; } = Array.Empty<SupplyCrate>();
         internal (double Health, double Energy, double Stamina, bool Affected) SandboxRecovery { get; private set; }
@@ -127,6 +128,13 @@ namespace TaskForce.Rts
             SandboxSuppliesChanged?.Invoke();
         }
 
+        internal void SetSandboxWeather(WeatherKind weather)
+        {
+            if (!AcceptsSandboxInput || weather == SandboxWeather || weather is not (WeatherKind.None or WeatherKind.Snow)) return;
+            SandboxWeather = weather;
+            SandboxSuppliesChanged?.Invoke();
+        }
+
         internal void SetSandboxRecoverySample()
         {
             if (!AcceptsSandboxInput) return;
@@ -155,8 +163,7 @@ namespace TaskForce.Rts
         {
             if (!AcceptsSandboxInput) return;
             double now = Time.timeAsDouble;
-            ApplySandboxInstallationRecovery(Time.deltaTime, now);
-            AdvanceSandboxInstallation(now);
+            AdvanceSandboxInstallations(now, Time.deltaTime);
             if (SandboxMember.Inventory is not { IsUsing: true } pack) return;
             var result = pack.AdvanceSandboxRecovery(Time.timeAsDouble, definition =>
             {
@@ -258,6 +265,7 @@ namespace TaskForce.Rts
             member.Inventory = pack;
             SandboxPiles = Array.Empty<SupplyCrate>();
             ResetSandboxInstallation();
+            SandboxWeather = WeatherKind.None;
             SandboxRecovery = recovery;
             selection.SelectSingle(member, false);
             sandboxEnteredFrame = Time.frameCount;
@@ -283,6 +291,7 @@ namespace TaskForce.Rts
             SandboxSupplyOptions = Array.Empty<ItemDefinition>();
             SandboxSupplyNotice = null;
             SandboxRecovery = default;
+            SandboxWeather = WeatherKind.None;
             preview.Inventory.CancelUse();
             preview.Inventory = null;
             selection.Unregister(preview);

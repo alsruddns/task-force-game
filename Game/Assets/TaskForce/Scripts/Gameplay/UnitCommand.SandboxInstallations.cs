@@ -6,7 +6,7 @@ namespace TaskForce.Rts
     {
         internal static readonly InstallationKind[] SandboxInstallationKinds =
         {
-            InstallationKind.SupplyStorage, InstallationKind.RestSite, InstallationKind.FieldInfirmary
+            InstallationKind.SupplyStorage, InstallationKind.RestSite, InstallationKind.FieldInfirmary, InstallationKind.Campfire
         };
 
         private static ItemDefinition SandboxInstallationDefinition(InstallationKind kind) => kind switch
@@ -14,6 +14,7 @@ namespace TaskForce.Rts
             InstallationKind.SupplyStorage => EquipmentContent.Find("supply-storage"),
             InstallationKind.RestSite => EquipmentContent.Find("rest-site"),
             InstallationKind.FieldInfirmary => EquipmentContent.Find("field-infirmary"),
+            InstallationKind.Campfire => EquipmentContent.Find("campfire"),
             _ => null
         };
 
@@ -25,6 +26,14 @@ namespace TaskForce.Rts
         internal bool SandboxInstallationAiming { get; private set; }
         internal bool SandboxInstallationWorking => sandboxInstallationOrder != null;
         internal bool SandboxHasInstallationItem => SandboxMember?.Inventory?.Count(SandboxInstallationDefinition(SandboxInstallationChoice).Id) > 0;
+        internal bool SandboxCanGrantInstallationKit
+        {
+            get
+            {
+                var definition = SandboxInstallationDefinition(SandboxInstallationChoice);
+                return SandboxMember?.Inventory?.Count(definition.Id) < definition.StackLimit;
+            }
+        }
         internal bool SandboxCanRetrieveInstallation => SandboxInstallation?.Recoverable == true && CanReachSandboxInstallation();
 
         internal void SelectSandboxInstallation(InstallationKind kind)
@@ -37,7 +46,7 @@ namespace TaskForce.Rts
 
         internal void GrantSandboxInstallation()
         {
-            if (!AcceptsSandboxInput || SandboxInstallation != null || SandboxHasInstallationItem || SandboxInstallationWorking ||
+            if (!AcceptsSandboxInput || SandboxInstallation != null || !SandboxCanGrantInstallationKit || SandboxInstallationWorking ||
                 SandboxInstallationAiming || SandboxMember.Inventory.IsUsing) return;
             var definition = SandboxInstallationDefinition(SandboxInstallationChoice);
             if (definition?.Installation != SandboxInstallationChoice) return;
@@ -123,7 +132,18 @@ namespace TaskForce.Rts
             return true;
         }
 
-        private void AdvanceSandboxInstallation(double now)
+        internal void AdvanceSandboxInstallations(double now, float seconds)
+        {
+            if (SandboxInstallation is { Active: true } installation && installation.ExpiresAt <= now)
+            {
+                installation.Remove();
+                ReportSandboxSupply("SandboxCampfireExpired");
+            }
+            ApplySandboxInstallationRecovery(seconds);
+            CompleteSandboxInstallationOrder(now);
+        }
+
+        private void CompleteSandboxInstallationOrder(double now)
         {
             var order = sandboxInstallationOrder;
             if (order == null || now < order.EndsAt) return;
@@ -137,18 +157,18 @@ namespace TaskForce.Rts
             ReportSandboxSupply(completed ? placed ? "SandboxStoragePlaced" : "SandboxStorageRecovered" : "SandboxStorageBlocked");
         }
 
-        private void ApplySandboxInstallationRecovery(float seconds, double now)
+        private void ApplySandboxInstallationRecovery(float seconds)
         {
             var value = SandboxInstallation;
             if (value?.Active != true || seconds <= 0) return;
             value.Advance(seconds);
             var (radius, rate) = EquipmentContent.InstallationRecovery(value.Kind);
-            if (rate <= 0 || value.ExpiresAt <= now ||
+            if (rate <= 0 || (value.Kind == InstallationKind.Campfire && SandboxWeather != WeatherKind.Snow) ||
                 (value.transform.position - SandboxMember.transform.position).sqrMagnitude > radius * radius) return;
             var maximum = SandboxRecoveryMaximum;
             var next = SandboxRecovery;
             if (value.Kind == InstallationKind.RestSite) next.Stamina = System.Math.Min(maximum.Stamina, next.Stamina + rate * seconds);
-            if (value.Kind == InstallationKind.FieldInfirmary) next.Health = System.Math.Min(maximum.Health, next.Health + rate * seconds);
+            if (value.Kind is InstallationKind.FieldInfirmary or InstallationKind.Campfire) next.Health = System.Math.Min(maximum.Health, next.Health + rate * seconds);
             if (next == SandboxRecovery) return;
             SandboxRecovery = next;
             SandboxRecoveryChanged?.Invoke();
@@ -170,9 +190,10 @@ namespace TaskForce.Rts
         private bool CreateSandboxInstallation(ItemInstance item, Vector3 point, double now)
         {
             var floors = SandboxPlacementFloors;
-            if (floors.ReservePlacement(point, now, double.PositiveInfinity, out var footprint) != MapPlacementResult.Placed)
-                return false;
             var kind = item.Definition.Installation.Value;
+            double expiresAt = kind == InstallationKind.Campfire ? now + EquipmentContent.CampfireLifetime : double.PositiveInfinity;
+            if (floors.ReservePlacement(point, now, expiresAt, out var footprint) != MapPlacementResult.Placed)
+                return false;
             var root = new GameObject("Sandbox " + kind);
             root.transform.SetParent(transform, false);
             root.transform.position = point;
@@ -189,6 +210,7 @@ namespace TaskForce.Rts
                     floors.ReleasePlacement(footprint);
                     SandboxInstallation = null;
                 });
+            SandboxInstallation.SetExpiry(expiresAt);
             return true;
         }
 
