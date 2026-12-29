@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace TaskForce.Rts
@@ -8,7 +9,9 @@ namespace TaskForce.Rts
     public sealed partial class FormationPanel
     {
         private static readonly string[] EncyclopediaTabs =
-            { "EncyclopediaItems", "EncyclopediaMonsters", "EncyclopediaRoles", "EncyclopediaTraits", "EncyclopediaSkins" };
+            { "EncyclopediaItems", "EncyclopediaMonsters", "EncyclopediaRoles", "EncyclopediaTraits", "EncyclopediaSkins", "EncyclopediaBasics" };
+        private const int BasicsTab = 5;
+        private const string RecoveryGuide = "basics.recovery", GrowthGuide = "basics.growth", ControlsGuide = "basics.controls";
         private const int EntriesPerPage = 8;
         private Button formationEncyclopedia;
         private bool encyclopediaOpen;
@@ -48,18 +51,23 @@ namespace TaskForce.Rts
 
         private (int Index, EncyclopediaEntry Entry) FindEncyclopediaEntry(int tab, string id)
         {
+            if ((uint)tab >= EncyclopediaTabs.Length || string.IsNullOrEmpty(id)) return (-1, default);
             var entries = EncyclopediaRows(tab).ToArray();
             int index = System.Array.FindIndex(entries, row => row.Id == id);
             return (index, index >= 0 ? entries[index] : default);
         }
 
-        private void FollowEncyclopediaEntry(int tab, int index)
+        internal bool TryFollowEncyclopediaEntry(int tab, string id)
         {
+            if (!encyclopediaOpen) return false;
+            int index = FindEncyclopediaEntry(tab, id).Index;
+            if (index < 0 || (tab == encyclopediaTab && index == encyclopediaSelected)) return false;
             encyclopediaHistory.Push((encyclopediaTab, encyclopediaPage, encyclopediaSelected));
             encyclopediaTab = tab;
             encyclopediaSelected = index;
             encyclopediaPage = index / EntriesPerPage;
             DrawEncyclopedia();
+            return true;
         }
 
         private void CloseEncyclopedia()
@@ -81,7 +89,7 @@ namespace TaskForce.Rts
             for (int tab = 0; tab < EncyclopediaTabs.Length; tab++)
             {
                 int target = tab;
-                SaveButton(saveCard, "Encyclopedia Tab " + tab, EncyclopediaTabs[tab], 24 + tab * 127, 62, 120,
+                SaveButton(saveCard, "Encyclopedia Tab " + tab, EncyclopediaTabs[tab], 24 + tab * 105, 62, 99,
                     () =>
                     {
                         encyclopediaTab = target;
@@ -104,20 +112,24 @@ namespace TaskForce.Rts
 
             var details = entries.Length == 0 ? UiText.Get("EncyclopediaPending") :
                 entries[encyclopediaSelected].Title + "\n\n" + entries[encyclopediaSelected].Details;
-            var links = entries.Length == 0 ? System.Array.Empty<(int Tab, string Id)>() :
-                RelatedEncyclopediaEntries(entries[encyclopediaSelected].Id).ToArray();
-            var detailLabel = Label(saveCard, details, 272, 110, 380, links.Length == 0 ? 308 : 270, 16);
+            var links = entries.Length == 0
+                ? System.Array.Empty<(int Tab, string Id, string Title)>()
+                : RelatedEncyclopediaEntries(entries[encyclopediaSelected].Id).Select(destination =>
+                    (destination.Tab, destination.Id, FindEncyclopediaEntry(destination.Tab, destination.Id).Entry.Title))
+                    .Where(destination => encyclopediaTab != BasicsTab || destination.Title != null).ToArray();
+            int linkTop = 406 - Mathf.Max(0, (links.Length - 1) / 2) * 34;
+            var detailLabel = Label(saveCard, details, 272, 110, 380, links.Length == 0 ? 308 : linkTop - 138, 16);
             if (links.Length > 0)
             {
-                Label(saveCard, UiText.Get("HelpRelated"), 272, 379, 380, 24, 14);
+                Label(saveCard, UiText.Get("HelpRelated"), 272, linkTop - 27, 380, 24, 14);
                 for (int i = 0; i < links.Length; i++)
                 {
                     var destination = links[i];
-                    var match = FindEncyclopediaEntry(destination.Tab, destination.Id);
                     var link = SaveButton(saveCard, "Encyclopedia Related " + i, "EncyclopediaUnknown",
-                        272 + 191 * i, 406, 182, () => FollowEncyclopediaEntry(destination.Tab, match.Index));
-                    link.interactable = match.Index >= 0;
-                    if (link.interactable) link.GetComponentInChildren<Text>().text = match.Entry.Title;
+                        272 + 191 * (i % 2), linkTop + 34 * (i / 2), 182,
+                        () => TryFollowEncyclopediaEntry(destination.Tab, destination.Id));
+                    link.interactable = destination.Title != null;
+                    if (link.interactable) link.GetComponentInChildren<Text>().text = destination.Title;
                 }
             }
             detailLabel.name = "Encyclopedia Details";
@@ -144,7 +156,15 @@ namespace TaskForce.Rts
             var supplies = command.EncyclopediaEquipment.Supplies;
             var treatmentId = ItemDefinition.ForSupply(supplies?.treatment)?.Id;
             var cureId = ItemDefinition.ForSupply(supplies?.infectionCure)?.Id;
-            if (encyclopediaTab == 0)
+            if (encyclopediaTab == BasicsTab && id == RecoveryGuide)
+            {
+                yield return (0, treatmentId);
+                yield return (0, InventoryCatalog.FindPickup("energy")?.Id);
+                yield return (0, InventoryCatalog.FindPickup("stamina")?.Id);
+                yield return (BasicsTab, GrowthGuide);
+                yield return (BasicsTab, ControlsGuide);
+            }
+            else if (encyclopediaTab == 0)
             {
                 if (id == treatmentId || id == cureId) yield return (2, "medic");
                 if (id == ItemDefinition.Magazine.Id) yield return (0, ItemDefinition.MagazineBox.Id);
@@ -165,9 +185,23 @@ namespace TaskForce.Rts
                 case 1: return EncyclopediaMonsters();
                 case 2: return settings.roles.Where(role => MatchCoreRules.HasRole(role.id)).Select(EncyclopediaRole);
                 case 3: return CommonTraits.Definitions.Select(EncyclopediaTrait);
+                case BasicsTab: return EncyclopediaBasics();
                 default: return new[] { new EncyclopediaEntry(UiText.Get("EncyclopediaAppearance"),
                     UiText.Get("EncyclopediaSkinPending")) };
             }
+        }
+
+        private IEnumerable<EncyclopediaEntry> EncyclopediaBasics()
+        {
+            var keys = command.Display.Shortcuts;
+            yield return new EncyclopediaEntry(UiText.Get("EncyclopediaRecoveryTitle"),
+                UiText.Get("EncyclopediaRecoveryGuide", UiText.Get("RecoveryItemOptions")), RecoveryGuide);
+            yield return new EncyclopediaEntry(UiText.Get("Growth"),
+                keys[ShortcutAction.SkillInvestment] == Key.None ? UiText.Get("HelpUnspentMenu") :
+                    UiText.Get("HelpUnspent", keys.KeyLabel(ShortcutAction.SkillInvestment)), GrowthGuide);
+            yield return new EncyclopediaEntry(UiText.Get("ShortcutsTitle"),
+                UiText.Get("HelpSelection", keys.KeyLabel(ShortcutAction.WorldCommand), keys.KeyLabel(ShortcutAction.QueueModifier)) +
+                "\n\n" + UiText.Get("EncyclopediaControlGuide", Key.Escape, Key.F10), ControlsGuide);
         }
 
         private IEnumerable<EncyclopediaEntry> EncyclopediaItems()
