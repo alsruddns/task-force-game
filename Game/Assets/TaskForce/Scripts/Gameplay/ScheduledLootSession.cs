@@ -11,14 +11,16 @@ namespace TaskForce.Rts
         internal readonly string Id;
         internal readonly LootGroup Group;
         internal readonly int Tier, Weight, Quantity;
-        internal readonly bool IsGenerator;
+        internal readonly bool IsGenerator, IsArmor;
 
-        internal LootCandidate(string id, LootGroup group, int tier = 0, bool isGenerator = false, int weight = 1, int quantity = 1)
+        internal LootCandidate(string id, LootGroup group, int tier = 0, bool isGenerator = false, int weight = 1, int quantity = 1,
+            bool isArmor = false)
         {
             Id = id;
             Group = group;
             Tier = tier;
             IsGenerator = isGenerator;
+            IsArmor = isArmor;
             Weight = weight;
             Quantity = quantity;
         }
@@ -29,13 +31,15 @@ namespace TaskForce.Rts
         internal readonly LootGroup Group;
         internal readonly long Seconds;
         internal readonly int Region, Tier;
+        internal readonly bool? ArmorPool;
 
-        internal LootSlot(LootGroup group, long seconds, int region, int tier)
+        internal LootSlot(LootGroup group, long seconds, int region, int tier, bool? armorPool)
         {
             Group = group;
             Seconds = seconds;
             Region = region;
             Tier = tier;
+            ArmorPool = armorPool;
         }
     }
 
@@ -60,6 +64,7 @@ namespace TaskForce.Rts
         }
 
         public int version, cycles, regions, minimumPerRegion, fixedGenerators, randomGenerators;
+        public bool splitEquipment;
         public RandomCheckpoint choice;
         public ItemSuccess[] tierThree, successful;
         public LootGroupTally[] groups;
@@ -74,6 +79,7 @@ namespace TaskForce.Rts
         internal const int TierThreePerId = 2, GeneratorLimit = 2;
         private const int Version = 2, GroupCount = 6;
         private readonly int regions, minimumPerRegion, fixedGenerators;
+        private readonly bool splitEquipment;
         private readonly LootCandidate[][] candidates;
         private readonly LootGroupTally[] groups = new LootGroupTally[GroupCount];
         private readonly Dictionary<string, int> tierThree = new(StringComparer.Ordinal);
@@ -89,7 +95,7 @@ namespace TaskForce.Rts
         internal int SuccessfulTierThree(string id) => tierThree.TryGetValue(id, out int count) ? count : 0;
 
         internal ScheduledLootSession(IEnumerable<LootCandidate> catalog, int regions, int minimumPerRegion,
-            int seed, int fixedGenerators = 0)
+            int seed, int fixedGenerators = 0, bool splitEquipment = false)
         {
             if (regions <= 0 || minimumPerRegion <= 0 || (long)regions * minimumPerRegion > SlotCount(LootGroup.Basic, 0))
                 throw new ArgumentOutOfRangeException(nameof(minimumPerRegion));
@@ -98,6 +104,7 @@ namespace TaskForce.Rts
             this.regions = regions;
             this.minimumPerRegion = minimumPerRegion;
             this.fixedGenerators = fixedGenerators;
+            this.splitEquipment = splitEquipment;
             random = new CheckpointRandom(seed);
 
             var entries = catalog.OrderBy(entry => entry.Id, StringComparer.Ordinal).ToArray();
@@ -108,6 +115,7 @@ namespace TaskForce.Rts
                     (HasTiers(entry.Group) ? entry.Tier is < 1 or > 3 : entry.Tier != 0) ||
                     entry.Weight is < 1 or > 100 || entry.Quantity is < 1 or > 100 ||
                     (HasTiers(entry.Group) && entry.Weight != 1) ||
+                    (entry.IsArmor && (entry.Group != LootGroup.Equipment || !splitEquipment)) ||
                     (entry.IsGenerator && (entry.Group != LootGroup.Installation || entry.Quantity != 1)))
                     throw new ArgumentException("Invalid or duplicate scheduled loot candidate.", nameof(catalog));
             }
@@ -159,7 +167,8 @@ namespace TaskForce.Rts
                             int region = group == LootGroup.Basic && slot < regions * minimumPerRegion
                                 ? slot / minimumPerRegion : -1;
                             int tier = HasTiers(group) ? TierAt(seconds, random.Next(100)) : 0;
-                            Generate(new LootSlot(group, seconds, region, tier), place);
+                            bool? armorPool = splitEquipment && group == LootGroup.Equipment ? random.Next(100) < 40 : null;
+                            Generate(new LootSlot(group, seconds, region, tier, armorPool), place);
                         }
                     }
                     Cycles++;
@@ -185,14 +194,17 @@ namespace TaskForce.Rts
                 var table = candidates[CandidateIndex(slot.Group, tier)];
                 int available = 0;
                 foreach (var entry in table)
+                {
+                    if (!MatchesPool(slot, entry)) continue;
                     if (Capped(entry)) hasCappedCandidate = true;
                     else available += entry.Weight;
+                }
                 if (available == 0) continue;
 
                 int index = random.Next(available);
                 foreach (var entry in table)
                 {
-                    if (Capped(entry)) continue;
+                    if (!MatchesPool(slot, entry) || Capped(entry)) continue;
                     index -= entry.Weight;
                     if (index >= 0) continue;
                     if (tier < slot.Tier) tally.fallback++;
@@ -215,6 +227,9 @@ namespace TaskForce.Rts
             else tally.noCandidate++;
         }
 
+        private static bool MatchesPool(LootSlot slot, LootCandidate entry) =>
+            !slot.ArmorPool.HasValue || slot.ArmorPool.Value == entry.IsArmor;
+
         private static int CandidateIndex(LootGroup group, int tier) => (int)group * 4 + tier;
 
         private bool Capped(LootCandidate entry) =>
@@ -228,6 +243,7 @@ namespace TaskForce.Rts
             {
                 version = Version, cycles = Cycles, regions = regions, minimumPerRegion = minimumPerRegion,
                 fixedGenerators = fixedGenerators, randomGenerators = randomGenerators, choice = random.Snapshot,
+                splitEquipment = splitEquipment,
                 tierThree = tierThree.OrderBy(entry => entry.Key, StringComparer.Ordinal)
                     .Select(entry => new ScheduledLootCheckpoint.ItemSuccess { id = entry.Key, count = entry.Value }).ToArray(),
                 successful = successful.OrderBy(entry => entry.Key, StringComparer.Ordinal)
@@ -261,7 +277,7 @@ namespace TaskForce.Rts
 
             var entries = catalog.ToArray();
             var result = new ScheduledLootSession(entries, saved.regions, saved.minimumPerRegion, saved.choice.seed,
-                saved.fixedGenerators);
+                saved.fixedGenerators, saved.splitEquipment);
             long recordedTierThree = 0;
             foreach (var row in saved.tierThree)
             {

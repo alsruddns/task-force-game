@@ -8,6 +8,32 @@ namespace TaskForce.Rts.Tests
     public sealed class FarmSessionTests
     {
         [Test]
+        public void FixedLootEquipmentPoolsKeepUnsupportedSlotsAndApplyTierCapsWithinTheirOwnPool()
+        {
+            var catalog = new[]
+            {
+                new LootCandidate("fixture-padding", LootGroup.Equipment, tier: 1, isArmor: true),
+                new LootCandidate("fixture-ornamental-vest", LootGroup.Equipment, tier: 3, isArmor: true),
+                new LootCandidate("fixture-decorative-part", LootGroup.Parts, tier: 1)
+            };
+            var session = new ScheduledLootSession(catalog, 7, 5, seed: 5, splitEquipment: true);
+            session.Advance(3300, (slot, entry) =>
+            {
+                if (slot.Group == LootGroup.Equipment) Assert.That(slot.ArmorPool, Is.True);
+                return FarmPlacement.Spawned;
+            });
+            Assert.That(session.SuccessfulTierThree("fixture-ornamental-vest"), Is.EqualTo(2));
+            Assert.That(session.Tally(LootGroup.Equipment).fallback, Is.GreaterThan(0));
+            Assert.That(session.Tally(LootGroup.Equipment).noCandidate, Is.GreaterThan(session.Tally(LootGroup.Equipment).succeeded));
+            Assert.That(session.Tally(LootGroup.Parts).fallback, Is.GreaterThan(0));
+            Assert.That(session.Tally(LootGroup.Parts).noCandidate, Is.Zero);
+            var saved = session.Capture();
+            Assert.That(saved.splitEquipment, Is.True);
+            Assert.That(ScheduledLootSession.Restore(saved, catalog).SuccessfulItems("fixture-padding"),
+                Is.EqualTo(session.SuccessfulItems("fixture-padding")));
+        }
+
+        [Test]
         public void FixedLootScheduleCountsRegionalSlotsAndAllBundleBoundaries()
         {
             var session = new ScheduledLootSession(Array.Empty<LootCandidate>(), 7, 5, 3031);

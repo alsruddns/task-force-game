@@ -27,7 +27,7 @@ namespace TaskForce.Rts
             farmEquipment = InventoryCatalog.FarmEquipment.Append(InventoryCatalog.StartingArmor(Config.coreStartingArmor)).ToArray();
         }
 
-        private void StartFarm(bool deferPopulation, bool scheduledLootQa)
+        private void StartFarm(bool deferPopulation, bool scheduledLootQa, bool scheduledGearQa)
         {
             if (farmPositions == null) return;
             var policy = farmLayout.farming ?? new FarmPolicy();
@@ -39,7 +39,7 @@ namespace TaskForce.Rts
             positionRandom = new CheckpointRandom(matchSeed ^ FarmPositionSeedSalt);
             Farming = new FarmSession(policy, farmLayout.regions.Length, matchSeed, fixedGenerators);
             farmStarted = Time.timeAsDouble;
-            if (scheduledLootQa) PrepareScheduledLoot(policy);
+            if (scheduledLootQa) PrepareScheduledLoot(policy, scheduledGearQa);
             if (!deferPopulation) AdvanceFarm(0);
         }
 

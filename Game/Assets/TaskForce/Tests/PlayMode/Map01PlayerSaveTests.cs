@@ -1464,6 +1464,90 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ScheduledGearAuditPlacesOnlyEligibleMapLootAndContinues()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder, scheduledLootQa: true, scheduledGearQa: true);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            yield return null;
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var schedule = encounter.ScheduledLoot;
+            var approved = new Dictionary<string, int>
+            {
+                ["armor.basic"] = 1, ["armor.light"] = 1, ["armor.reinforced"] = 2,
+                ["gear.backpack"] = 1, ["gear.energy"] = 2, ["gear.communications"] = 2
+            };
+            var start = GearOnGround();
+            Assert.That(start.Count(crate => crate.Equipment.Id.StartsWith("gear.", StringComparison.Ordinal)), Is.EqualTo(5));
+            Assert.That(start.All(crate => crate.Equipment.Level == 1), Is.True);
+            Assert.That(schedule.Tally(LootGroup.Equipment).Scheduled, Is.EqualTo(10));
+            Assert.That(schedule.Tally(LootGroup.Parts).noCandidate, Is.EqualTo(5));
+            var ledger = schedule.Capture();
+            Assert.That(ledger.splitEquipment, Is.True);
+            ReportWindow("start", 0, 0);
+
+            yield return SaveGeneratorAndReturn(profile, "Scheduled gear catalog");
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder, scheduledLootQa: true, scheduledGearQa: true);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, "Scheduled gear catalog");
+            yield return null;
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter, Is.Not.Null);
+            schedule = encounter.ScheduledLoot;
+            Assert.That(schedule.Cycles, Is.EqualTo(1));
+            Assert.That(schedule.Capture().successful.Select(row => (row.id, row.count)),
+                Is.EquivalentTo(ledger.successful.Select(row => (row.id, row.count))));
+            Assert.That(GearOnGround().Select(crate => crate.EntityId), Is.EquivalentTo(start.Select(crate => crate.EntityId)));
+
+            encounter.AdvanceFarm(1889);
+            Assert.That(schedule.Cycles, Is.EqualTo(9));
+            Assert.That(schedule.Tally(LootGroup.Parts).noCandidate, Is.EqualTo(45));
+            var beforeLateArmor = schedule.Tally(LootGroup.Equipment);
+            var beforeLateGear = schedule.Tally(LootGroup.OtherEquipment);
+            int beforeLate = GearOnGround().Length;
+            encounter.AdvanceFarm(1890);
+            Assert.That(schedule.Cycles, Is.EqualTo(10));
+            Assert.That(schedule.Tally(LootGroup.Equipment).Scheduled - beforeLateArmor.Scheduled, Is.EqualTo(15));
+            Assert.That(schedule.Tally(LootGroup.Parts).noCandidate, Is.EqualTo(55));
+            var late = GearOnGround();
+            Assert.That(late.Length, Is.GreaterThan(beforeLate));
+            Assert.That(late.Any(crate => crate.Equipment.Level == 2), Is.True);
+            Assert.That(late.All(crate => approved[crate.Equipment.Id] == crate.Equipment.Level), Is.True);
+            Assert.That(schedule.GeneratorCount, Is.LessThanOrEqualTo(2));
+            if (saved.matchSeed == 5)
+                Assert.That(schedule.Tally(LootGroup.OtherEquipment).fallback - beforeLateGear.fallback, Is.GreaterThan(0));
+
+            foreach (var byId in late.GroupBy(crate => crate.Equipment.Id))
+                Assert.That(schedule.SuccessfulItems(byId.Key), Is.EqualTo(byId.Count()), byId.Key);
+            ReportWindow("31:30", beforeLateArmor.succeeded, beforeLateGear.succeeded);
+            encounter.AdvanceFarm(1890);
+            Assert.That(GearOnGround().Select(crate => crate.EntityId), Is.EquivalentTo(late.Select(crate => crate.EntityId)));
+
+            SupplyCrate[] GearOnGround() => encounter.SupplyCrates
+                .Where(crate => crate.Source == SupplySource.ScheduledFarmQa &&
+                    (crate.Equipment.Id.StartsWith("gear.", StringComparison.Ordinal) ||
+                     crate.Equipment.Id.StartsWith("armor.", StringComparison.Ordinal))).ToArray();
+
+            void ReportWindow(string phase, int armorBefore, int otherBefore)
+            {
+                var armor = schedule.Tally(LootGroup.Equipment);
+                var other = schedule.Tally(LootGroup.OtherEquipment);
+                Debug.Log($"CORE35C {phase}: new armor={armor.succeeded - armorBefore}, new other={other.succeeded - otherBefore}, " +
+                    $"cumulative equipment={armor.succeeded}/{armor.Scheduled}, other={other.succeeded}/{other.Scheduled}, " +
+                    $"parts={schedule.Tally(LootGroup.Parts).succeeded}/{schedule.Tally(LootGroup.Parts).Scheduled}, " +
+                    $"equipment unavailable={armor.noCandidate}, equipment placement failures={armor.noPosition}, " +
+                    $"other fallback={other.fallback}, generators={schedule.GeneratorCount}.");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ScheduledLootQaPlacesAndContinuesRealMapBundlesWithoutDuplicates()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
