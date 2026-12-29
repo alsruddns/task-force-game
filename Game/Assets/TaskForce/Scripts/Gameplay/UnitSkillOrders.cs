@@ -471,6 +471,11 @@ namespace TaskForce.Rts
         private bool AdvanceSupply(double now)
         {
             var result = current.TakeSupply();
+            // Recheck capacity before committing to an approach. The actual transfer still checks it on arrival.
+            if (result == SupplyActionResult.NoCrateInRange && !walking &&
+                !current.Supply.CanFitLoosePickup(unit.Inventory))
+                result = SupplyActionResult.InventoryFull;
+
             if (result == SupplyActionResult.NoCrateInRange)
             {
                 bool alreadyApproaching = walking;

@@ -7785,6 +7785,125 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator RestoredMixedQueueSkipsFullAndMissingPickupsBeforeTheNextMove()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            command.Display = new GameDisplayOptions();
+            command.Display.SetAutomaticPickup(true, 1u << 2); // Energy.
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var first = command.SquadMembers[0];
+            var second = command.SquadMembers[1];
+            var selection = command.GetComponent<UnitSelection>();
+            selection.SelectSingle(first, false);
+            var start = Ground(0, 0);
+            var waypoint = Ground(0, 12);
+            var destination = Ground(0, 21);
+            var unavailable = Pile("energy", Ground(4, 5));
+            var full = Pile("stamina", Ground(18, 3));
+            Assert.That(first.Navigation.Agent.Warp(start), Is.True);
+            Assert.That(second.Navigation.Agent.Warp(unavailable.Position + Vector3.right), Is.True);
+            yield return null;
+            yield return null;
+
+            var energy = InventoryCatalog.FindPickup("energy");
+            var storage = InventoryCatalog.FindPickup("supply-storage");
+            Assert.That(first.Inventory.TryStore(new ItemInstance(energy)), Is.True);
+            for (int index = 1; index < UnitInventory.GeneralSlots; index++)
+                Assert.That(first.Inventory.TryStore(new ItemInstance(storage)), Is.True);
+            first.AutomaticRecoveryItems = new AutomaticRecoveryItems { enabled = RecoveryItem.Mp, mp = RecoveryThreshold.Half };
+            var actor = first.GetComponent<Combatant>();
+            Assert.That(actor.TrySpendEnergy(actor.Energy * .9), Is.True);
+            Assert.That(command.MoveSelected(waypoint).Status, Is.EqualTo(MoveCommandStatus.Success));
+            command.PickupSupply(unavailable, append: true);
+            command.PickupSupply(full, append: true);
+            command.QueueSelectedMove(destination);
+            Assert.That(first.SkillOrders.Pending, Is.EqualTo(3));
+            Assert.That(second.SkillOrders.Pending, Is.Zero);
+            Assert.That(first.SkillOrders.ReservesSupply(unavailable), Is.True);
+            Assert.That(encounter.TakeTargetedSupply(second, unavailable, unavailable.Revision), Is.EqualTo(SupplyActionResult.Collected));
+            Assert.That(unavailable.Revision, Is.EqualTo(1));
+            Assert.That(first.Inventory.Count("energy"), Is.EqualTo(1));
+            Assert.That(first.Inventory.IsUsing, Is.False);
+
+            Guid unavailableId = unavailable.EntityId, fullId = full.EntityId;
+            string firstId = first.UnitId, secondId = second.UnitId;
+            const string slot = "Mixed pickup queue";
+            yield return SaveGeneratorAndReturn(profile, slot);
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.Display = new GameDisplayOptions();
+            command.Display.SetAutomaticPickup(true, 1u << 2);
+            var notices = new List<SupplyActionResult>();
+            command.TargetedSupplyChanged += notices.Add;
+            try
+            {
+                var (restored, saved) = ContinueGeneratorSave(profile, slot);
+                Assert.That(restored, Is.SameAs(command));
+                encounter = command.ActiveEncounter;
+                SkipRoamingFixture(encounter);
+                var orders = saved.squad.members.Single(member => member.unitId == firstId).deferred;
+                Assert.That(orders.Select(order => order.kind), Is.EqualTo(new[] { "world", "world", "move" }));
+                Assert.That(notices, Has.Member(SupplyActionResult.PickupRestoreSkipped));
+                Assert.That(encounter.SupplyCrates.Any(pile => pile.EntityId == unavailableId), Is.False);
+                full = encounter.SupplyCrates.Single(pile => pile.EntityId == fullId);
+                first = command.SquadMembers.Single(member => member.UnitId == firstId);
+                second = command.SquadMembers.Single(member => member.UnitId == secondId);
+                selection = command.GetComponent<UnitSelection>();
+                selection.SelectSingle(first, false);
+                Assert.That(first.SkillOrders.Pending, Is.EqualTo(2));
+                Assert.That(first.Inventory.IsUsing, Is.False);
+                double deadline = Time.realtimeSinceStartupAsDouble + 16;
+                while (first.SkillOrders.Pending > 0 && Time.realtimeSinceStartupAsDouble < deadline)
+                {
+                    Assert.That(first.Inventory.AutomaticRecoveryPending, Is.EqualTo(RecoveryItem.None));
+                    yield return null;
+                }
+                Assert.That(first.SkillOrders.Pending, Is.Zero);
+                Assert.That(notices, Has.Member(SupplyActionResult.InventoryFull));
+                Assert.That(notices, Has.No.Member(SupplyActionResult.ApproachingPickup),
+                    "A pickup that cannot fit must not start a detour before the next POI.");
+                Assert.That(full.Revision, Is.Zero);
+                Assert.That(Vector3.Distance(first.transform.position, destination), Is.LessThan(1.5f));
+                Assert.That(selection.Selected.Single(), Is.SameAs(first));
+                Assert.That(second.SkillOrders.Pending, Is.Zero);
+                Assert.That(second.Inventory.Count("energy"), Is.EqualTo(1));
+                yield return WaitForRecovery(() => first.Inventory.Count("energy") == 0);
+                Assert.That(second.Inventory.Count("energy"), Is.EqualTo(1));
+
+                command.PickupSupply(full, append: true);
+                command.QueueSelectedMove(waypoint);
+                Assert.That(first.SkillOrders.Pending, Is.EqualTo(2));
+                Assert.That(command.GetComponent<RtsInputController>().HandleEscape(), Is.True);
+                Assert.That(first.SkillOrders.Pending, Is.EqualTo(1), "Esc cancels the active pickup before the next move.");
+                Assert.That(notices, Has.Member(SupplyActionResult.PickupCancelled));
+                command.Issue(Order.Stop);
+                Assert.That(first.SkillOrders.Pending, Is.Zero);
+                Assert.That(first.Navigation.HasDestination, Is.False);
+                Assert.That(full.Revision, Is.Zero);
+            }
+            finally { command.TargetedSupplyChanged -= notices.Add; }
+
+            SupplyCrate Pile(string id, Vector3 position)
+            {
+                var pile = new SupplyCrate(position, new[] { new ItemInstance(InventoryCatalog.FindPickup(id)) },
+                    3.5f, SupplySource.Dropped);
+                ((List<SupplyCrate>)encounter.SupplyCrates).Insert(0, pile);
+                return pile;
+            }
+
+            static Vector3 Ground(float x, float z)
+            {
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(Map01Probe.CampfirePad) + new Vector2(x, z), out var point), Is.True);
+                return point;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator AutomaticPickupStopsAtFullCapacityAndPreservesManualCommands()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
