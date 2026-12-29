@@ -16,6 +16,27 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void ApprovedTenPercentUsesIndependentRolls()
+        {
+            const int seed = 123;
+            var reference = new System.Random(seed);
+            var actual = new CheckpointRandom(seed);
+            var replay = new CheckpointRandom(seed);
+            int infected = 0;
+
+            for (int i = 0; i < 100; i++)
+            {
+                var variant = Encounter.RollTreeVariant(actual, 10);
+                var expected = reference.NextDouble() < .10 ? TreeVariant.Infected : TreeVariant.Normal;
+                Assert.That(variant, Is.EqualTo(expected), $"roll {i}");
+                Assert.That(Encounter.RollTreeVariant(replay, 10), Is.EqualTo(variant), $"replay {i}");
+                if (variant == TreeVariant.Infected) infected++;
+            }
+
+            Assert.That(infected, Is.GreaterThan(0).And.LessThan(100));
+        }
+
+        [Test]
         public void MixedSeedIsReproducible()
         {
             var first = Sequence(123);

@@ -33,20 +33,23 @@ namespace TaskForce.Rts.Tests
                 var command = Object.FindFirstObjectByType<UnitCommand>();
                 command.UseIsolatedSaves(folder);
                 var site = MakeSite();
-                originalRunLayout = Configure(command, enabled: true, percent: 100);
+                originalRunLayout = Configure(command);
+                Assert.That(originalRunLayout.infectedTreePercent, Is.EqualTo(10));
                 Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
                 Time.timeScale = 0;
                 yield return null;
 
                 var encounter = command.ActiveEncounter;
-                Assert.That(site.normalVisual.enabled, Is.False);
-                Assert.That(site.infectedVisual.enabled, Is.True);
                 Assert.That(encounter.Actors.Any(actor => actor.Monster?.Id == "infected-tree"), Is.False);
                 Assert.That(encounter.CaptureCheckpoint(out var sample), Is.EqualTo(CheckpointStatus.Ok));
+                var random = new System.Random(sample.matchSeed ^ 0x5415fe);
+                var expected = random.NextDouble() < .10 ? TreeVariant.Infected : TreeVariant.Normal;
+                Assert.That(site.normalVisual.enabled, Is.EqualTo(expected == TreeVariant.Normal));
+                Assert.That(site.infectedVisual.enabled, Is.EqualTo(expected == TreeVariant.Infected));
                 var rows = sample.entities.treeVariants;
                 Assert.That(rows.Length, Is.EqualTo(1));
                 Assert.That((rows[0].id, rows[0].position, rows[0].variant),
-                    Is.EqualTo((Id, Position, TreeVariant.Infected)));
+                    Is.EqualTo((Id, Position, expected)));
                 sample.entities.treeVariants = null;
                 Assert.That(encounter.PreviewCheckpoint(JsonUtility.FromJson<MapMatchCheckpoint>(JsonUtility.ToJson(sample)), out _), Is.EqualTo(CheckpointStatus.Ok));
                 sample.entities.treeVariants = rows;
@@ -68,18 +71,18 @@ namespace TaskForce.Rts.Tests
                 command = Object.FindFirstObjectByType<UnitCommand>();
                 command.UseIsolatedSaves(folder);
                 command.GetComponent<FormationPanel>().UseTraitProfile(profile);
-                resumeLayout = Configure(command, enabled: true, percent: 0);
+                resumeLayout = Configure(command, expected == TreeVariant.Infected ? 0 : 100);
                 site = MakeSite();
                 yield return null;
                 Click("Match Save Browser");
                 Click("Continue Slot 0");
                 Assert.That(command.ActiveEncounter.RunId, Is.EqualTo(run));
-                Assert.That(site.normalVisual.enabled, Is.False);
-                Assert.That(site.infectedVisual.enabled, Is.True);
+                Assert.That(site.normalVisual.enabled, Is.EqualTo(expected == TreeVariant.Normal));
+                Assert.That(site.infectedVisual.enabled, Is.EqualTo(expected == TreeVariant.Infected));
                 Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var restored), Is.EqualTo(CheckpointStatus.Ok));
                 var restoredSite = restored.entities.treeVariants.Single();
                 Assert.That((restoredSite.id, restoredSite.position, restoredSite.variant),
-                    Is.EqualTo((Id, Position, TreeVariant.Infected)));
+                    Is.EqualTo((Id, Position, expected)));
                 Assert.That(Object.FindObjectsByType<TreeVariantSite>(FindObjectsSortMode.None).Length, Is.EqualTo(1));
             }
             finally
@@ -107,6 +110,8 @@ namespace TaskForce.Rts.Tests
             var command = Object.FindFirstObjectByType<UnitCommand>();
             var layout = (Map01Layout)LayoutField.GetValue(command);
             Assert.That(layout.enableTreeVariants, Is.False);
+            Assert.That(layout.infectedTreePercent, Is.EqualTo(10));
+            Assert.That(Object.FindObjectsByType<TreeVariantSite>(FindObjectsInactive.Include, FindObjectsSortMode.None), Is.Empty);
             var site = MakeSite();
             Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
             Assert.That(site.normalVisual.enabled, Is.True);
@@ -115,11 +120,11 @@ namespace TaskForce.Rts.Tests
             Assert.That(checkpoint.entities.treeVariants, Is.Null);
         }
 
-        private static Map01Layout Configure(UnitCommand command, bool enabled, float percent)
+        private static Map01Layout Configure(UnitCommand command, float? percent = null)
         {
             var layout = Object.Instantiate((Map01Layout)LayoutField.GetValue(command));
-            layout.enableTreeVariants = enabled;
-            layout.infectedTreePercent = percent;
+            layout.enableTreeVariants = true;
+            if (percent.HasValue) layout.infectedTreePercent = percent.Value;
             LayoutField.SetValue(command, layout);
             return layout;
         }

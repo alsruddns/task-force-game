@@ -146,6 +146,8 @@ MonoBehaviour:
     arrivalSeconds: 3000
     closeSeconds: 3300
     boardingRadius: 4
+  enableTreeVariants: 0
+  infectedTreePercent: 10
   movementStat: 3
   playableBounds:
     serializedVersion: 2
