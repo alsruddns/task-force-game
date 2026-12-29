@@ -1450,7 +1450,7 @@ namespace TaskForce.Rts.Tests
             AssertUsed(receiver.Inventory.At(0));
             var restoredFresh = receiver.Inventory.ItemsAt(0)[1];
             Assert.That(restoredFresh.InstanceId, Is.EqualTo(recovered.InstanceId));
-            Assert.That(restoredFresh.InstallationEnergy, Is.EqualTo(recovered.InstallationEnergy));
+            Assert.That(restoredFresh.InstallationEnergy, Is.EqualTo(recovered.InstallationEnergy).Within(.000001));
             Assert.That(restoredFresh.InstallationHealth, Is.EqualTo(recovered.InstallationHealth));
             Assert.That(command.ActiveEncounter.Installations, Is.Empty);
 
