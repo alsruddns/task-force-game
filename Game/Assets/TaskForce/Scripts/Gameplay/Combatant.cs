@@ -33,7 +33,11 @@ namespace TaskForce.Rts
             (attribute == GrowthAttribute.Energy
                 ? Passive(ItemEffect.EnergyPack) + ClassSkills.RecoveryBonus(ClassRole, ClassRank(GrowthSkill.Training))
                 : MedicalKitRecoveryAt(Time.timeAsDouble) + ActiveLeaderAura.HealthRecovery + MedicRecoveryAt(Time.timeAsDouble).Rate +
-                    (encounter?.CampfireRecoveryAt(transform.position, Time.timeAsDouble) ?? 0));
+                    (encounter?.CampfireRecoveryAt(transform.position, Time.timeAsDouble) ?? 0) +
+                    (encounter?.InstallationRecoveryAt(InstallationKind.FieldInfirmary, transform.position, Time.timeAsDouble) ?? 0));
+
+        internal float RestSiteRecovery => CanReceiveMatchEffects
+            ? encounter?.InstallationRecoveryAt(InstallationKind.RestSite, transform.position, Time.timeAsDouble) ?? 0 : 0;
 
         public double Shield => shield.Current;
         public double MaximumShield => shield.Maximum;

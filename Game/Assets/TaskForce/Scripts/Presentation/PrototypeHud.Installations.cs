@@ -85,7 +85,8 @@ namespace TaskForce.Rts
             if (value.Kind == InstallationKind.Campfire)
             {
                 installationStatus.text = UiText.Get("CampfireHud", System.Math.Ceiling(System.Math.Max(0, value.ExpiresAt - Time.timeAsDouble)),
-                    UiText.Get(encounter.Weather?.ActiveKind == WeatherKind.Snow ? "CampfireWarming" : "CampfireWaiting"));
+                    UiText.Get(encounter.Weather?.ActiveKind == WeatherKind.Snow ? "CampfireWarming" : "CampfireWaiting"),
+                    Mathf.CeilToInt((float)value.Health), value.MaximumHealth);
                 return;
             }
 
@@ -93,6 +94,13 @@ namespace TaskForce.Rts
             installationStatus.text = UiText.Get("InstallationStatus", UiText.Get("Installation" + value.Kind),
                 UiText.Role(owner?.RoleId, owner?.RoleLabel ?? ""), Mathf.CeilToInt((float)value.Health), value.MaximumHealth,
                 Mathf.CeilToInt((float)value.Energy), value.MaximumEnergy);
+            if (value.Kind is InstallationKind.RestSite or InstallationKind.FieldInfirmary)
+            {
+                var (radius, rate) = EquipmentContent.InstallationRecovery(value.Kind);
+                installationStatus.text = UiText.Get("InstallationRecoveryHud", UiText.Get("Installation" + value.Kind),
+                    Mathf.CeilToInt((float)value.Health), value.MaximumHealth) + "\n" +
+                    UiText.Get(value.Kind == InstallationKind.RestSite ? "RestSiteGuide" : "FieldInfirmaryGuide", radius, rate);
+            }
             if (value.Kind == InstallationKind.ReconRadar)
                 installationStatus.text += "\n" + UiText.Get("InstallationRadarDetail",
                     value.RevealRadius, System.Math.Max(0, value.ExpiresAt - Time.timeAsDouble));

@@ -104,8 +104,8 @@ namespace TaskForce.Rts
         internal void RestoreInstallation(InstallationCheckpoint saved)
         {
             EntityId = Guid.ParseExact(saved.id, "N");
-            BaseMaximumHealth = saved.baseMaximum;
-            health = saved.health;
+            BaseMaximumHealth = saved.LegacyCampfireHealth ? EquipmentContent.CampfireHealth : saved.baseMaximum;
+            health = saved.LegacyCampfireHealth ? BaseMaximumHealth : saved.health;
             Energy = saved.energy;
             LightOn = saved.lightOn;
         }

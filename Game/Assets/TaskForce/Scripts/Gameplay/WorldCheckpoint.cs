@@ -163,9 +163,11 @@ namespace TaskForce.Rts
             ? usesItem && storage?.Length == UnitInventory.StorageSlots && storage.All(slot => slot?.items != null)
             : storage == null || storage.Length == 0;
 
-        private bool HealthStateValid => kind == InstallationKind.Campfire
-            ? usesItem && health == 0 && maximum == 0 && baseMaximum == 0
-            : CheckpointNumber.Time(maximum) && CheckpointNumber.Time(baseMaximum) && baseMaximum > 0 &&
+        internal bool LegacyCampfireHealth => kind == InstallationKind.Campfire && usesItem &&
+            health == 0 && maximum == 0 && baseMaximum == 0;
+
+        private bool HealthStateValid => LegacyCampfireHealth ||
+            CheckpointNumber.Time(maximum) && CheckpointNumber.Time(baseMaximum) && baseMaximum > 0 &&
                 maximum >= baseMaximum && CheckpointNumber.Time(health) && health > 0 && health <= maximum;
 
         private bool TimerStateValid => kind == InstallationKind.Campfire

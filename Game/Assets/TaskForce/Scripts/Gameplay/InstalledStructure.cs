@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
-    internal enum InstallationKind { Barricade, Light, Generator, ReconRadar, Campfire, SupplyStorage }
+    internal enum InstallationKind { Barricade, Light, Generator, ReconRadar, Campfire, SupplyStorage, RestSite, FieldInfirmary }
 
     internal sealed partial class InstalledStructure : MonoBehaviour
     {
@@ -66,7 +66,7 @@ namespace TaskForce.Rts
 
         internal void Advance(float seconds)
         {
-            if (!Active || seconds <= 0 || Timed) return;
+            if (!Active || seconds <= 0 || Kind == InstallationKind.ReconRadar) return;
             Heal(seconds);
             if (Kind == InstallationKind.Light && LightOn)
             {

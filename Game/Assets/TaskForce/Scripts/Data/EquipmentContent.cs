@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace TaskForce.Rts
 {
-    internal enum ItemEffect { None, Energy, HealthUp, Mobility, Guard, Stamina, Flare, FlareTool, Fuel, Backpack, Medical, EnergyPack, Communications, VitalModule, Barricade, PlacedLight, Generator, Campfire, NightVision, SupplyStorage }
+    internal enum ItemEffect { None, Energy, HealthUp, Mobility, Guard, Stamina, Flare, FlareTool, Fuel, Backpack, Medical, EnergyPack, Communications, VitalModule, Barricade, PlacedLight, Generator, Campfire, NightVision, SupplyStorage, RestSite, FieldInfirmary }
     internal enum PartClass { Optic, Grip, Magazine, Frame }
 
     [Flags]
@@ -57,6 +57,15 @@ namespace TaskForce.Rts
         internal const float CampfireRadius = 100;
         internal const double CampfireLifetime = 180;
         internal const double CampfireRecovery = 1.5;
+        internal const int CampfireHealth = 150;
+
+        internal static (float Radius, float Rate) InstallationRecovery(InstallationKind kind) => kind switch
+        {
+            InstallationKind.RestSite => (10, 3),
+            InstallationKind.FieldInfirmary => (20, 2),
+            InstallationKind.Campfire => (CampfireRadius, (float)CampfireRecovery),
+            _ => (0, 0)
+        };
         internal const double NightVisionCritical = .10;
         internal const float NightVisionSight = 100;
         private static readonly ItemDefinition[] Supplies =
@@ -72,7 +81,9 @@ namespace TaskForce.Rts
             ItemDefinition.Active("barricade", "InstallationBarricade", ItemEffect.Barricade, 500, 2),
             ItemDefinition.Active("placed-light", "InstallationLight", ItemEffect.PlacedLight, 200, 2, stack: 1),
             ItemDefinition.Active("generator", "InstallationGenerator", ItemEffect.Generator, 400, 3, stack: 1),
-            ItemDefinition.Active("campfire", "InstallationCampfire", ItemEffect.Campfire, 0, stack: 1, level: 0),
+            ItemDefinition.Active("campfire", "InstallationCampfire", ItemEffect.Campfire, CampfireHealth, 2, stack: 2, level: 0),
+            ItemDefinition.Active("rest-site", "InstallationRestSite", ItemEffect.RestSite, 200, 2, stack: 1, level: 0),
+            ItemDefinition.Active("field-infirmary", "InstallationFieldInfirmary", ItemEffect.FieldInfirmary, 300, 3, stack: 1, level: 0),
             ItemDefinition.Active("supply-storage", "InstallationSupplyStorage", ItemEffect.SupplyStorage, 400, 3, stack: 1, level: 0)
         };
 

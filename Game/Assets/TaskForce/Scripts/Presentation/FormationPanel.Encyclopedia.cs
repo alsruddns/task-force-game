@@ -212,14 +212,21 @@ namespace TaskForce.Rts
                     detail += "\n\n" + UiText.Get("EncyclopediaArmorStats", item.Armor.Defense, item.Armor.Shield);
                 else if (item.Kind == ItemKind.Treatment)
                     detail += "\n\n" + UiText.Get("EncyclopediaTreatment", item.TreatmentHealing);
-                else if (item.Effect == ItemEffect.Campfire)
-                    detail += "\n\n" + UiText.Get("CampfireGuide", EquipmentContent.CampfireRadius,
-                        EquipmentContent.CampfireLifetime, EquipmentContent.CampfireRecovery);
                 else if (item.Effect == ItemEffect.NightVision)
                     detail += "\n\n" + UiText.Get("NightVisionGuide", item.Magnitude, EquipmentContent.NightVisionCritical * 100);
                 else if (item.Installation.HasValue)
                 {
                     detail += "\n\n" + UiText.Get("EncyclopediaInstallation", item.Magnitude, item.Duration);
+                    if (item.Installation == InstallationKind.Campfire)
+                        detail += "\n" + UiText.Get("CampfireGuide", EquipmentContent.CampfireRadius,
+                            EquipmentContent.CampfireLifetime, EquipmentContent.CampfireRecovery);
+                    if (item.Installation is InstallationKind.RestSite or InstallationKind.FieldInfirmary)
+                    {
+                        var kind = item.Installation.Value;
+                        var (radius, rate) = EquipmentContent.InstallationRecovery(kind);
+                        detail += "\n" + UiText.Get(kind == InstallationKind.RestSite ? "RestSiteGuide" : "FieldInfirmaryGuide",
+                            radius, rate);
+                    }
                     if (item.Installation == InstallationKind.SupplyStorage)
                         detail += "\n" + UiText.Get("StorageGuide", UnitInventory.StorageSlots, UnitInventory.TransferDistance,
                             InstalledStructure.RecoveryHealthFraction * 100);

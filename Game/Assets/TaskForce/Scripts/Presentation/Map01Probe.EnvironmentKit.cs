@@ -15,15 +15,27 @@ namespace TaskForce.Rts
         {
             var encounter = command.ActiveEncounter;
             var unit = command.SquadMembers[0];
-            var item = new ItemInstance(InventoryCatalog.FindPickup("campfire"));
-            if (!InstallationResumeFixture.WarpForPlacement(unit, point, Vector3.back) ||
-                !unit.Inventory.TryStore(item)) return null;
+            if (!InstallationResumeFixture.WarpForPlacement(unit, point, Vector3.back)) return null;
             command.GetComponent<UnitSelection>().SelectSingle(unit, false);
-            int slot = 0;
-            while (slot < UnitInventory.GeneralSlots && unit.Inventory.At(slot) != item) slot++;
+            int slot = CampfireSlot();
+            if (slot == UnitInventory.GeneralSlots)
+            {
+                if (!unit.Inventory.TryStore(new ItemInstance(InventoryCatalog.FindPickup("campfire")))) return null;
+                slot = CampfireSlot();
+            }
+            var item = unit.Inventory.At(slot);
+
+            int CampfireSlot()
+            {
+                int index = 0;
+                while (index < UnitInventory.GeneralSlots && unit.Inventory.At(index)?.Definition.Installation != InstallationKind.Campfire)
+                    index++;
+                return index;
+            }
+
             if (command.UseInventorySlot(slot) != SupplyActionResult.AimItem ||
                 command.PlaceInventoryFlare(unit, slot, item, point) != SupplyActionResult.Installing) return null;
-            encounter.AdvanceInstallations(Time.timeAsDouble, .001f);
+            encounter.AdvanceInstallations(Time.timeAsDouble + item.Definition.Duration + .001, .001f);
             return encounter.Installations.Count > 0 ? encounter.Installations[^1] : null;
         }
 

@@ -303,13 +303,18 @@ namespace TaskForce.Rts
             value.Remove();
         }
 
-        internal double CampfireRecoveryAt(Vector3 point, double now)
+        internal double CampfireRecoveryAt(Vector3 point, double now) =>
+            InstallationRecoveryAt(InstallationKind.Campfire, point, now);
+
+        internal float InstallationRecoveryAt(InstallationKind kind, Vector3 point, double now)
         {
-            if (MatchEnded || Weather?.ActiveKind != WeatherKind.Snow) return 0;
+            if (MatchEnded || (kind == InstallationKind.Campfire && Weather?.ActiveKind != WeatherKind.Snow)) return 0;
+            var (radius, rate) = EquipmentContent.InstallationRecovery(kind);
+            if (rate == 0) return 0;
             foreach (var value in installations)
-                if (value.Kind == InstallationKind.Campfire && value.Active && value.ExpiresAt > now &&
-                    (value.transform.position - point).sqrMagnitude <= EquipmentContent.CampfireRadius * EquipmentContent.CampfireRadius)
-                    return EquipmentContent.CampfireRecovery;
+                if (value.Kind == kind && value.Active && value.ExpiresAt > now &&
+                    (value.transform.position - point).sqrMagnitude <= radius * radius)
+                    return rate;
             return 0;
         }
 

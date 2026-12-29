@@ -1464,6 +1464,152 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator RecoverySitesAndCampfireUseMapHudAndContinue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            yield return null;
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            var roaming = encounter.Roaming;
+            for (int batch = 0; batch < 300 && roaming.Created + roaming.Skipped < roaming.Planned; batch++)
+                roaming.Advance(.00001, _ => RoamingBlock.Terrain);
+            Assert.That(Map01Probe.SetEnvironmentFixture(encounter, false, WeatherKind.Clear), Is.True);
+            var member = command.SquadMembers.Single();
+            var actor = member.GetComponent<Combatant>();
+            var pad = Map01Probe.CampfirePad;
+            float maximumStamina = member.Navigation.StaminaCapacity;
+            member.Navigation.RestoreMovementState(new SquadMemberCheckpoint { stamina = maximumStamina - 65 }, Time.timeAsDouble);
+            member.Navigation.RecoverStamina(1);
+            float baseStaminaRecovery = member.Navigation.CheckpointStamina - (maximumStamina - 65);
+            actor.ReceiveDirectHealthDamage(30);
+            double beforeHealth = actor.CurrentHealth;
+            double baseHealthRecovery = actor.RecoveryRate(GrowthAttribute.Health);
+
+            var rest = Place("rest-site", pad, cancelOnce: true);
+            var secondRest = Place("rest-site", pad + Vector3.forward * 6);
+            var clinic = Place("field-infirmary", pad + Vector3.forward * 12);
+            var secondClinic = Place("field-infirmary", NearbyPad());
+            var fire = Place("campfire", NearbyPad());
+            Assert.That(rest.MaximumHealth, Is.EqualTo(200));
+            Assert.That(clinic.MaximumHealth, Is.EqualTo(300));
+            Assert.That(fire.MaximumHealth, Is.EqualTo(150));
+            Assert.That(actor.CurrentHealth, Is.EqualTo(beforeHealth));
+            Assert.That(member.Navigation.CheckpointStamina, Is.EqualTo(maximumStamina - 65 + baseStaminaRecovery));
+            double now = Time.timeAsDouble;
+            Assert.That(encounter.InstallationRecoveryAt(InstallationKind.RestSite, pad + Vector3.right * 10, now), Is.EqualTo(3));
+            Assert.That(encounter.InstallationRecoveryAt(InstallationKind.RestSite, pad + Vector3.right * 10.1f, now), Is.Zero);
+            Vector3 separation = clinic.transform.position - secondClinic.transform.position;
+            Vector3 outward = separation.x != 0 ? Vector3.right * Mathf.Sign(separation.x) :
+                Vector3.forward * Mathf.Sign(separation.z);
+            Assert.That(encounter.InstallationRecoveryAt(InstallationKind.FieldInfirmary, clinic.transform.position + outward * 20, now), Is.EqualTo(2));
+            Assert.That(encounter.InstallationRecoveryAt(InstallationKind.FieldInfirmary, clinic.transform.position + outward * 20.1f, now), Is.Zero);
+
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, secondRest.transform.position, Vector3.back), Is.True);
+            member.Navigation.RecoverStamina(1);
+            Assert.That(member.Navigation.CheckpointStamina,
+                Is.EqualTo(maximumStamina - 65 + 2 * baseStaminaRecovery + 3).Within(.001));
+            member.Navigation.RecoverStamina(100);
+            Assert.That(member.Navigation.CheckpointStamina, Is.EqualTo(maximumStamina));
+            actor.Recover(1);
+            Assert.That(actor.CurrentHealth, Is.EqualTo(beforeHealth + baseHealthRecovery + 2).Within(.001));
+            Assert.That(Map01Probe.SetEnvironmentFixture(encounter, false, WeatherKind.Snow), Is.True);
+            Assert.That(actor.RecoveryRate(GrowthAttribute.Health), Is.EqualTo(baseHealthRecovery + 3.5).Within(.001));
+            Assert.That(Map01Probe.SetEnvironmentFixture(encounter, false, WeatherKind.Clear), Is.True);
+            Assert.That(fire.Active, Is.True);
+            Assert.That(actor.RecoveryRate(GrowthAttribute.Health), Is.EqualTo(baseHealthRecovery + 2).Within(.001));
+
+            var legacyFire = fire.CaptureInstallation(now, 1);
+            legacyFire.health = legacyFire.maximum = legacyFire.baseMaximum = 0;
+            Assert.That(legacyFire.Valid, Is.True);
+            fire.RestoreInstallation(legacyFire);
+            Assert.That(fire.Health, Is.EqualTo(150));
+            var fireState = fire.CaptureInstallation(now, 1);
+            fireState.health = 148;
+            fire.RestoreInstallation(fireState);
+            fire.Advance(1);
+            Assert.That(fire.Health, Is.EqualTo(149));
+            fire.Advance(1);
+            Assert.That(fire.Health, Is.EqualTo(150));
+            Assert.That(encounter.BeginRecovery(actor, fire, now), Is.False);
+            var ids = encounter.Installations.Select(item => item.EntityId).ToArray();
+            var input = command.GetComponent<RtsInputController>();
+            input.SelectInstallation(rest);
+            yield return null;
+            Assert.That(GameObject.Find("Installation status").GetComponent<Text>().text,
+                Does.Contain(UiText.Get("RestSiteGuide", 10, 3)));
+
+            yield return SaveGeneratorAndReturn(profile, "Environmental recovery");
+            (command, _) = ContinueGeneratorSave(profile, "Environmental recovery");
+            yield return null;
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter.Installations.Select(item => item.EntityId), Is.EquivalentTo(ids));
+            member = command.SquadMembers.Single();
+            actor = member.GetComponent<Combatant>();
+            rest = encounter.Installations.Single(item => item.EntityId == rest.EntityId);
+            clinic = encounter.Installations.Single(item => item.EntityId == clinic.EntityId);
+            fire = encounter.Installations.Single(item => item.Kind == InstallationKind.Campfire);
+            Assert.That(fire.Health, Is.EqualTo(150));
+            Assert.That(fire.ExpiresAt - Time.timeAsDouble, Is.InRange(175d, 180d));
+
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, rest.transform.position, Vector3.back), Is.True);
+            var restState = rest.CaptureInstallation(Time.timeAsDouble, 1);
+            restState.health = 179.5;
+            rest.RestoreInstallation(restState);
+            Assert.That(encounter.BeginRecovery(actor, rest, Time.timeAsDouble), Is.False);
+            rest.Advance(.5f);
+            Assert.That(rest.Health, Is.EqualTo(180));
+            Assert.That(encounter.BeginRecovery(actor, rest, Time.timeAsDouble), Is.True);
+            encounter.AdvanceInstallations(Time.timeAsDouble + 2.1, .01f);
+            Assert.That(member.Inventory.At(0).InstanceId, Is.EqualTo(rest.Item.InstanceId));
+            Assert.That(member.Inventory.At(0).InstallationHealth, Is.EqualTo(180));
+            Assert.That(clinic.Active, Is.True);
+            encounter.AdvanceInstallations(fire.ExpiresAt, .01f);
+            Assert.That(fire.Active, Is.False);
+            Assert.That(clinic.Active, Is.True);
+
+            Vector3 NearbyPad()
+            {
+                foreach (var offset in new[] { new Vector3(6, 0, 6), new Vector3(-6, 0, 6), new Vector3(6, 0, 12),
+                    new Vector3(-6, 0, 12), Vector3.right * 6, Vector3.left * 6, Vector3.back * 6 })
+                {
+                    var candidate = pad + offset;
+                    if (Map01Probe.InstallationResumeFixture.WarpForPlacement(member, candidate, Vector3.back) &&
+                        encounter.CanPlaceInstallation(actor, candidate)) return candidate;
+                }
+                Assert.Fail("No clear recovery installation pad near the Map01 fixture.");
+                return default;
+            }
+
+            InstalledStructure Place(string id, Vector3 position, bool cancelOnce = false)
+            {
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, position, Vector3.back), Is.True, id);
+                var item = new ItemInstance(InventoryCatalog.FindPickup(id));
+                Assert.That(member.Inventory.TryStore(item), Is.True, id);
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.AimItem), id);
+                Assert.That(command.PlaceInventoryFlare(member, 0, item, position), Is.EqualTo(SupplyActionResult.Installing), id);
+                double started = Time.timeAsDouble;
+                encounter.AdvanceInstallations(started + item.Definition.Duration - .1, .01f);
+                Assert.That(member.Inventory.At(0), Is.SameAs(item), id);
+                if (cancelOnce)
+                {
+                    Assert.That(command.CancelSelectedTreatment(), Is.True);
+                    Assert.That(member.Inventory.At(0), Is.SameAs(item));
+                    Assert.That(command.PlaceInventoryFlare(member, 0, item, position), Is.EqualTo(SupplyActionResult.Installing));
+                }
+                encounter.AdvanceInstallations(started + item.Definition.Duration + .1, .01f);
+                Assert.That(member.Inventory.At(0), Is.Null, id);
+                return encounter.Installations.Single(value => value.Item == item);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SupplyStorageUsesMapHudAndPersistsTransfersAndRecovery()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

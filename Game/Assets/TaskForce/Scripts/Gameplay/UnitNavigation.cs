@@ -191,7 +191,13 @@ namespace TaskForce.Rts
                 if (sprintRemaining == 0f) CancelSprint();
             }
             else
-                RestoreStamina(config.sprintRecoveryPerSecond * Time.deltaTime);
+                RecoverStamina(Time.deltaTime);
+        }
+
+        internal void RecoverStamina(float seconds)
+        {
+            if (!CanRestoreStamina || seconds <= 0) return;
+            RestoreStamina((config.sprintRecoveryPerSecond + (combatant?.RestSiteRecovery ?? 0)) * seconds);
         }
 
         public void Stop()

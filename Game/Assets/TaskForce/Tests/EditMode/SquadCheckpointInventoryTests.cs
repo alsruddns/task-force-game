@@ -8,6 +8,26 @@ namespace TaskForce.Rts.Tests
 {
     public sealed class SquadCheckpointInventoryTests
     {
+        [TestCase("rest-site", "RestSite", 200, 2, 1, 10, 3)]
+        [TestCase("field-infirmary", "FieldInfirmary", 300, 3, 1, 20, 2)]
+        [TestCase("campfire", "Campfire", 150, 2, 2, 100, 1.5f)]
+        public void RecoveryInstallationsUseApprovedDefinitions(string id, string type,
+            int hp, int seconds, int stack, int radius, float rate)
+        {
+            var definition = EquipmentContent.Find(id);
+            var kind = Enum.Parse<InstallationKind>(type);
+            Assert.That(definition.Installation, Is.EqualTo(kind));
+            Assert.That(definition.Magnitude, Is.EqualTo(hp));
+            Assert.That(definition.Duration, Is.EqualTo(seconds));
+            Assert.That(definition.StackLimit, Is.EqualTo(stack));
+            Assert.That(EquipmentContent.InstallationRecovery(kind), Is.EqualTo(((float)radius, rate)));
+            var inventory = new UnitInventory("rifleman", new CombatArmor());
+            for (int count = 0; count <= stack; count++)
+                Assert.That(inventory.TryStore(new ItemInstance(definition)), Is.True);
+            Assert.That(inventory.Quantity(0), Is.EqualTo(stack));
+            Assert.That(inventory.Quantity(1), Is.EqualTo(1));
+        }
+
         [Test]
         public void SupplyStorageUsesEightSlotsAndDefinitionStackLimits()
         {

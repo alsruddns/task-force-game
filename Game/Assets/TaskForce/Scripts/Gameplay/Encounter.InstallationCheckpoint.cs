@@ -24,7 +24,8 @@ namespace TaskForce.Rts
     {
         // These orders reserve no resources or cells until they actually complete.
         private static bool SupportsInstallationCheckpoint(InstallationKind? kind) =>
-            kind is InstallationKind.Light or InstallationKind.Barricade or InstallationKind.Campfire or InstallationKind.Generator or InstallationKind.SupplyStorage;
+            kind is InstallationKind.Light or InstallationKind.Barricade or InstallationKind.Campfire or InstallationKind.Generator or InstallationKind.SupplyStorage
+                or InstallationKind.RestSite or InstallationKind.FieldInfirmary;
 
         internal bool HasUnrestorableInstallationOrder
         {
