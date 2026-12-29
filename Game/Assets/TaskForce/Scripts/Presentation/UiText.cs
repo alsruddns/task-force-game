@@ -244,6 +244,8 @@ namespace TaskForce.Rts
             ["InstallationSupplyStorage"] = ("Supply locker", "물자 보관함"),
             ["StorageOpen"] = ("Open locker", "보관함 열기"),
             ["StoragePanelTitle"] = ("Supply locker · {0}/{1} slots", "물자 보관함 · {0}/{1}칸"),
+            ["StorageDepositStack"] = ("F{0} → {1}", "F{0} → {1}"),
+            ["StorageWithdrawStack"] = ("{0} ← {1}", "{0} ← {1}"),
             ["StorageDepositSlot"] = ("F{0} → {1} ×{2}", "F{0} → {1} ×{2}"),
             ["StorageWithdrawSlot"] = ("{0} ← {1} ×{2}", "{0} ← {1} ×{2}"),
             ["StorageTransferDoesNotFit"] = ("Dimmed items do not fit in the destination.", "비활성 항목은 받는 쪽에 보관할 수 없습니다."),

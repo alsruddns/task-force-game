@@ -397,8 +397,15 @@ namespace TaskForce.Rts
                 if (storageRows[index] == row && storageLabels[index].text.Length > 0) continue;
                 storageRows[index] = row;
                 string text = definition == null ? UiText.Get("InventoryEmpty") : UiText.Get(definition.LabelKey);
-                storageLabels[index].text = UiText.Get(deposit ? "StorageDepositSlot" : "StorageWithdrawSlot",
-                    slot + 1, text, row.Item2);
+                if (definition != null && (AutomaticRecoveryItems.Classify(definition) != RecoveryItem.None ||
+                    definition.Kind == ItemKind.InfectionCure || definition.Effect is ItemEffect.HealthUp or ItemEffect.Mobility))
+                {
+                    string stack = UiText.Get("InventoryCappedStack", text, row.Item2, definition.StackLimit);
+                    storageLabels[index].text = UiText.Get(deposit ? "StorageDepositStack" : "StorageWithdrawStack", slot + 1, stack);
+                }
+                else
+                    storageLabels[index].text = UiText.Get(deposit ? "StorageDepositSlot" : "StorageWithdrawSlot",
+                        slot + 1, text, row.Item2);
             }
 
             var occupancy = (occupied, container.Capacity, UiText.IsKorean);

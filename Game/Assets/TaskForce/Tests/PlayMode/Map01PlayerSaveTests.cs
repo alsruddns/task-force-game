@@ -8442,6 +8442,110 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator FarmedRecoveryStacksShowTheirLimitsInStorageAndResumeWithoutRerolling()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var member = command.SquadMembers.Single();
+            var stamina = InventoryCatalog.FindPickup("stamina");
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            yield return null;
+            yield return null;
+
+            Assert.That(encounter.Farming.Cycles, Is.EqualTo(1));
+            for (int cycle = 1; cycle < 8 && (!FarmPiles("supply-storage").Any() || !FarmPiles(stamina.Id).Any()); cycle++)
+                encounter.AdvanceFarm(cycle * 210);
+            int savedCycleCount = encounter.Farming.Cycles;
+            double nextBoundary = savedCycleCount * 210;
+            var lockerPile = FarmPiles("supply-storage").First();
+            var staminaPile = FarmPiles(stamina.Id).First();
+            Assert.That(staminaPile.ItemCount, Is.EqualTo(stamina.StackLimit));
+            var kit = lockerPile.MarkerItem;
+            Guid staminaId = staminaPile.MarkerItem.InstanceId;
+            Assert.That(member.Navigation.Agent.Warp(lockerPile.Position), Is.True);
+            command.PickupSupply(lockerPile, append: false);
+            Assert.That(lockerPile.IsEmpty, Is.True);
+            Assert.That(member.Inventory.At(0), Is.SameAs(kit));
+            Assert.That(member.Navigation.Agent.Warp(staminaPile.Position), Is.True);
+            command.PickupSupply(staminaPile, append: false);
+            Assert.That(staminaPile.IsEmpty, Is.True);
+            command.PickupSupply(staminaPile, append: false);
+            Assert.That(member.Inventory.Count(stamina.Id), Is.EqualTo(stamina.StackLimit));
+            var received = member.Inventory.ItemsAt(1).Select(item => item.InstanceId).ToArray();
+            Assert.That(received, Has.Member(staminaId));
+
+            var pad = Map01Probe.CampfirePad;
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, pad, Vector3.back), Is.True);
+            Assert.That(command.PlaceInventoryFlare(member, 0, kit, pad), Is.EqualTo(SupplyActionResult.Installing));
+            encounter.AdvanceInstallations(Time.timeAsDouble + kit.Definition.Duration + .1, .01f);
+            var locker = encounter.Installations.Single();
+            Assert.That(locker.Item.InstanceId, Is.EqualTo(kit.InstanceId));
+            command.GetComponent<RtsInputController>().SelectInstallation(locker);
+            yield return null;
+            Click("Operate installation");
+            AssertStack("Supply storage deposit 1", stamina.StackLimit);
+            Click("Supply storage deposit 1");
+            AssertStack("Supply storage deposit 1", 1);
+            AssertStack("Supply storage withdraw 0", 1);
+            Click("Supply storage deposit 1");
+            AssertStack("Supply storage withdraw 0", stamina.StackLimit);
+            Assert.That(member.Inventory.Count(stamina.Id), Is.Zero);
+            Assert.That(locker.Storage.ItemsAt(0).Select(item => item.InstanceId), Is.EquivalentTo(received));
+            Click("Close supply storage");
+            var groundBeforeSave = FarmPiles(stamina.Id).Select(pile => pile.EntityId).ToArray();
+
+            const string slot = "Farm recovery stack limits";
+            yield return SaveGeneratorAndReturn(profile, slot);
+            var (restored, saved) = ContinueGeneratorSave(profile, slot);
+            command = restored;
+            encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            member = command.SquadMembers.Single();
+            locker = encounter.Installations.Single();
+            Assert.That(FarmPiles(stamina.Id).Select(pile => pile.EntityId), Is.EquivalentTo(groundBeforeSave));
+            Assert.That(locker.Item.InstanceId, Is.EqualTo(kit.InstanceId));
+            Assert.That(locker.Storage.ItemsAt(0).Select(item => item.InstanceId), Is.EquivalentTo(received));
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            command.GetComponent<RtsInputController>().SelectInstallation(locker);
+            yield return null;
+            yield return null;
+            Click("Operate installation");
+            AssertStack("Supply storage withdraw 0", stamina.StackLimit);
+            Click("Supply storage withdraw 0");
+            AssertStack("Supply storage withdraw 0", 1);
+            Assert.That(member.Inventory.Count(stamina.Id), Is.EqualTo(1));
+            Assert.That(member.Inventory.At(0).InstanceId, Is.EqualTo(received[0]));
+
+            encounter.AdvanceFarm(nextBoundary - .01);
+            Assert.That(FarmPiles(stamina.Id).Select(pile => pile.EntityId), Is.EquivalentTo(groundBeforeSave));
+            encounter.AdvanceFarm(nextBoundary);
+            Assert.That(encounter.Farming.Cycles, Is.EqualTo(savedCycleCount + 1));
+            var nextGround = FarmPiles(stamina.Id).ToArray();
+            if (saved.matchSeed == 123)
+                Assert.That(nextGround.Select(pile => pile.EntityId).Except(groundBeforeSave), Is.Not.Empty);
+            Assert.That(nextGround.All(pile => pile.ItemCount == stamina.StackLimit), Is.True);
+            encounter.AdvanceFarm(nextBoundary);
+            Assert.That(FarmPiles(stamina.Id).Select(pile => pile.EntityId),
+                Is.EquivalentTo(nextGround.Select(pile => pile.EntityId)));
+
+            IEnumerable<SupplyCrate> FarmPiles(string id) => encounter.SupplyCrates.Where(pile =>
+                !pile.IsEmpty && pile.Source == SupplySource.Farm && pile.MarkerItem?.Definition.Id == id);
+
+            void AssertStack(string button, int count)
+            {
+                var text = GameObject.Find(button).GetComponentInChildren<Text>().text;
+                Assert.That(text, Does.Contain(UiText.Get("InventoryCappedStack",
+                    UiText.Get(stamina.LabelKey), count, stamina.StackLimit)));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SupplyStorageUsesMapHudAndPersistsTransfersAndRecovery()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
