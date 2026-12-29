@@ -2839,6 +2839,96 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SelfAidHudReportsUseLimitsAndRestoresCooldownAfterTraining()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+            yield return null;
+            var member = command.SquadMembers.Single();
+            var actor = member.GetComponent<Combatant>();
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            yield return new WaitForSecondsRealtime(.12f);
+            Click("Toggle Skills");
+            yield return new WaitForSecondsRealtime(.12f);
+            Assert.That(Caption(), Does.Contain(UiText.Get("SkillLocked")));
+
+            Assert.That(Object.FindFirstObjectByType<PrototypeHud>().ToggleSkillInvestment(), Is.True);
+            long points = member.Progression.SkillPoints;
+            Click("Invest Training");
+            Assert.That(member.Progression.SkillPoints, Is.EqualTo(points - 1));
+            Assert.That(member.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(1));
+            Assert.That(Object.FindFirstObjectByType<PrototypeHud>().ToggleSkillInvestment(), Is.True);
+
+            yield return new WaitForSecondsRealtime(.12f);
+            Assert.That(Caption(), Does.Contain(UiText.Get("SelfAidNotNeeded")));
+            double energy = actor.Energy;
+            Click("Skill Q");
+            Assert.That(member.SkillOrders.Result, Is.EqualTo(SkillResult.NoBenefit));
+            Assert.That(actor.Energy, Is.EqualTo(energy));
+
+            actor.ReceiveDirectHealthDamage(10);
+            Assert.That(actor.TryApplyInjury(Injury.Minor, Time.timeAsDouble), Is.True);
+            Assert.That(actor.TryApplyInjury(Injury.Bleeding, Time.timeAsDouble), Is.True);
+            Assert.That(actor.TrySpendEnergy(actor.Energy), Is.True);
+            yield return new WaitForSecondsRealtime(.12f);
+            Assert.That(Caption(), Does.Contain(UiText.Get("SkillEnergy")));
+            Click("Skill Q");
+            Assert.That(member.SkillOrders.Result, Is.EqualTo(SkillResult.Energy));
+
+            actor.ReceiveInstallationEnergy(actor.MaximumEnergy);
+            yield return new WaitForSecondsRealtime(.12f);
+            Assert.That(Caption(), Does.Contain(UiText.Get("SkillNone")));
+            var tooltip = GameObject.Find("Skill Q").GetComponent<UnityEngine.EventSystems.EventTrigger>();
+            tooltip.OnPointerEnter(null);
+            yield return new WaitForSecondsRealtime(.12f);
+            Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text, Does.Contain(
+                UiText.Get("SelfAidTooltip", UiText.Get("SkillSelfAid"), 25, 20, 30)));
+            tooltip.OnPointerExit(null);
+
+            energy = actor.Energy;
+            Click("Skill Q");
+            Assert.That(member.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
+            Assert.That(actor.CurrentHealth, Is.EqualTo(actor.Maximum));
+            Assert.That(actor.HasInjury(Injury.Minor) || actor.HasInjury(Injury.Bleeding), Is.False);
+            Assert.That(actor.Energy, Is.EqualTo(energy - 20));
+            Assert.That(member.SkillOrders.Read(SkillCatalog.SelfAid, Time.timeAsDouble).Seconds, Is.EqualTo(30).Within(.01));
+            Click("Skill Q");
+            Assert.That(member.SkillOrders.Result, Is.EqualTo(SkillResult.Cooldown));
+            Assert.That(actor.Energy, Is.EqualTo(energy - 20));
+            yield return new WaitForSecondsRealtime(.12f);
+            Assert.That(Caption(), Does.Contain(UiText.Get("SelfAidCooldown", 30)));
+
+            yield return SaveGeneratorAndReturn(profile, "Self aid cooldown");
+            var (resumed, saved) = ContinueGeneratorSave(profile, "Self aid cooldown");
+            yield return null;
+            member = resumed.SquadMembers.Single();
+            actor = member.GetComponent<Combatant>();
+            Assert.That(actor.CurrentHealth, Is.EqualTo(saved.squad.members.Single().health));
+            Assert.That(member.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(1));
+            var recharge = member.SkillOrders.Read(SkillCatalog.SelfAid, Time.timeAsDouble);
+            Assert.That(recharge.Status, Is.EqualTo(SkillResult.Cooldown));
+            Assert.That(recharge.Seconds, Is.InRange(25, 30));
+            resumed.GetComponent<UnitSelection>().SelectSingle(member, false);
+            yield return new WaitForSecondsRealtime(.12f);
+            if (!resumed.AuxiliarySkills) Click("Toggle Skills");
+            yield return new WaitForSecondsRealtime(.12f);
+            recharge = member.SkillOrders.Read(SkillCatalog.SelfAid, Time.timeAsDouble);
+            Assert.That(Caption(), Does.Contain(UiText.Get("SelfAidCooldown", System.Math.Ceiling(recharge.Seconds))));
+
+            Assert.That(actor.TryApplyInjury(Injury.Critical, Time.timeAsDouble), Is.True);
+            yield return new WaitForSecondsRealtime(.12f);
+            Assert.That(Caption(), Does.Contain(UiText.Get("SkillBlocked")));
+
+            static string Caption() => GameObject.Find("Skill Q").GetComponentInChildren<Text>().text;
+        }
+
+        [UnityTest]
         public IEnumerator ManualFirstAidReservationTakesPriorityOverAutomaticSelfAidAfterContinue()
         {
             float previousDelta = Time.captureDeltaTime;

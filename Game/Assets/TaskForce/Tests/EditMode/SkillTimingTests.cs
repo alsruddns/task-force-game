@@ -76,6 +76,29 @@ namespace TaskForce.Rts.Tests
             Assert.That(applied, Is.EqualTo(4));
         }
 
+        [TestCase("rifleman")]
+        [TestCase("medic")]
+        [TestCase("scout")]
+        [TestCase("radio-operator")]
+        [TestCase("machine-gunner")]
+        [TestCase("javelin")]
+        [TestCase("engineer")]
+        [TestCase("riot-control")]
+        [TestCase("sniper")]
+        public void SelfAidBindingAndApprovedBaseValuesRemainStable(string role)
+        {
+            var aid = SkillCatalog.Resolve(role, GrowthSkill.Q, auxiliary: true);
+            Assert.That(aid, Is.SameAs(SkillCatalog.SelfAid));
+            Assert.That(aid.Investment, Is.EqualTo(GrowthSkill.Training));
+            Assert.That(aid.Target, Is.EqualTo(SkillTargetKind.Self));
+            Assert.That(aid.TryGetRank(0, out _), Is.False);
+            Assert.That(aid.TryGetRank(1, out var data), Is.True);
+            Assert.That(data.Healing, Is.EqualTo(25));
+            Assert.That(data.Energy, Is.EqualTo(20));
+            Assert.That(data.Cooldown, Is.EqualTo(30));
+            Assert.That(SkillCatalog.Resolve(role, GrowthSkill.Q, auxiliary: false), Is.Not.SameAs(aid));
+        }
+
         [Test]
         public void SelfAidOnlyOccupiesTheTrainingSlotForApprovedRoles()
         {

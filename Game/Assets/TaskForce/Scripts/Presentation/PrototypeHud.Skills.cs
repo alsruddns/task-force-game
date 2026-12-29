@@ -101,7 +101,16 @@ namespace TaskForce.Rts
             else if (definition != null && definition.TryRank(actor.InstallationOwner.Progression, out var rank))
             {
                 string label = UiText.Get(definition.LabelKey);
-                if (definition.Id == ClassSkills.TrainingBinoculars.Id)
+                if (definition == SkillCatalog.SelfAid)
+                {
+                    expandedDetails = true;
+                    var state = actor.InstallationOwner.SkillOrders.Read(definition, now);
+                    details = UiText.Get("SelfAidTooltip", label, rank.Healing, state.Energy, rank.Cooldown) + "\n" +
+                        SelfAidStatus(actor, state.Status, state.Seconds);
+                    if (state.Status == SkillResult.Blocked && state.Seconds > 0)
+                        details += " · " + UiText.Get("SelfAidCooldown", Math.Ceiling(state.Seconds));
+                }
+                else if (definition.Id == ClassSkills.TrainingBinoculars.Id)
                     details = UiText.Get("SkillBinocularsTooltip", label, rank.Range, rank.AreaRadius,
                         rank.Duration, rank.Energy, rank.Cooldown);
                 else if (definition == ClassSkills.ReconRadar)
@@ -170,6 +179,14 @@ namespace TaskForce.Rts
             traitStatus.text = display;
             traitStatus.gameObject.SetActive(display.Length > 0);
             skillPanel.sizeDelta = new Vector2(448, display.Length > 0 ? 168 : 142);
+        }
+
+        private static string SelfAidStatus(Combatant actor, SkillResult status, double seconds)
+        {
+            if (status == SkillResult.Cooldown) return UiText.Get("SelfAidCooldown", Math.Ceiling(seconds));
+            if (status == SkillResult.None && !actor.NeedsSkillTreatment(InjuryTreatment.SelfAid))
+                return UiText.Get("SelfAidNotNeeded");
+            return UiText.Get("Skill" + status);
         }
 
         private void RefreshSkills()
@@ -251,6 +268,8 @@ namespace TaskForce.Rts
                         entry.Status == SkillResult.Locked ? "SkillLocked" : "SkillPassive");
                     skillSlots[i].text = $"{key} {label}\n{state}";
                 }
+                else if (definition == SkillCatalog.SelfAid)
+                    skillSlots[i].text = $"{key} {label}\n{SelfAidStatus(actor, entry.Status, entry.Seconds)}";
                 else if (definition == ClassSkills.ReconStealth)
                 {
                     string state = !actor.StealthEnabled ? "SkillReconStealthOff" :
