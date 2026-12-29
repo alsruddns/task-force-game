@@ -156,7 +156,7 @@ namespace TaskForce.Rts
     [Serializable]
     internal sealed class PendingSquadAction
     {
-        public string kind, skill, targetUnit, targetWorld, supportActionId;
+        public string kind, skill, targetUnit, targetWorld, supportActionId, targetObjective;
         public int targetRevision, preparedRank;
         public Vector3 point, effectOrigin, effectDestination, approachAnchor;
         public double approachAge;
@@ -164,7 +164,9 @@ namespace TaskForce.Rts
         public float yaw;
         public int stage, targetGeneration;
         public double remaining, effectAge, nextTick, effectEnd;
-        internal bool Valid => kind is "skill" or "world" or "move" or "recovery" or "boarding" &&
+        internal bool Valid => kind is "skill" or "world" or "move" or "recovery" or "boarding" or "objective" &&
+            (kind == "objective" ? SurvivalObjectiveRules.IsPlayable(targetObjective) && stage <= 1 :
+                string.IsNullOrEmpty(targetObjective)) &&
             (kind != "skill" || (!string.IsNullOrEmpty(skill) && SkillCatalog.Find(skill) != null)) &&
             (string.IsNullOrEmpty(supportActionId) ||
                 (kind == "skill" && (skill is ClassSkills.FirstAidId or ClassSkills.ResurrectionId) &&

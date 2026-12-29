@@ -44,6 +44,21 @@ namespace TaskForce.Rts
             sideObjectivePanel.gameObject.SetActive(false);
         }
 
+        private void ShowObjectiveResult(string id, SkillResult result)
+        {
+            string key = result switch
+            {
+                SkillResult.Applied when id == SurvivalObjectiveRules.Research => "ObjectiveResearchReceived",
+                SkillResult.Applied => "ObjectiveConfirmed",
+                SkillResult.NoPath => "ObjectiveNoRoute",
+                SkillResult.InvalidTarget => "ObjectiveUnavailable",
+                SkillResult.Blocked => "ObjectiveSelectMember",
+                SkillResult.Cancelled => "ObjectiveOrderCancelled",
+                _ => null
+            };
+            if (key != null) ShowStatus(key);
+        }
+
         private void RefreshSideObjectiveHud()
         {
             if (sideObjectivePanel == null) return;
@@ -64,10 +79,12 @@ namespace TaskForce.Rts
                 if (visible) SetMapMarker(objectiveMarkers[index], MapCoordinates(map.MapBounds, MapRoute.Flat(site.Point)), 8);
                 if (!active) continue;
 
-                bool reachable = encounter.CanInteractWithObjective(command.ActiveSkillUnit, site);
+                var activeUnit = command.ActiveSkillUnit;
+                bool approaching = activeUnit?.SkillOrders?.CurrentObjectiveId == site.Id;
+                bool reachable = encounter.CanInteractWithObjective(activeUnit, site);
                 string status = UiText.Get(site.Completed
                     ? site.Id == SurvivalObjectiveRules.Research ? "ObjectiveResearchDone" : "ObjectiveCompleted"
-                    : reachable ? "ObjectiveInteract" : "ObjectiveLocate");
+                    : approaching ? "ObjectiveApproaching" : reachable ? "ObjectiveInteract" : "ObjectiveLocate");
                 objectiveCaptions[index].text = UiText.Get(SurvivalObjectiveRules.Label(site.Id)) + "\n" + status;
                 objectiveButtons[index].interactable = !site.Completed;
             }

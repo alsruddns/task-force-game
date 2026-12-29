@@ -103,15 +103,19 @@ namespace TaskForce.Rts
                 var evacuation = encounter.Evacuation;
                 bool validBoard = row.kind == "boarding" && evacuation.CanBoard &&
                     evacuation.VisibleSite == row.point;
-                bool contact = row.kind is "boarding" or "recovery" || skill?.RequiresContact == true;
+                var objective = row.kind == "objective" ? encounter.ResolveObjectiveOrder(row.targetObjective, row.point) : null;
+                Func<SkillResult> pointContact = validBoard ? () => encounter.BoardRescue(unit) :
+                    objective != null ? () => encounter.TryObjectiveContact(unit, objective) : null;
+                bool contact = row.kind is "boarding" or "recovery" or "objective" || skill?.RequiresContact == true;
                 bool resumedPath = row.stage == 1 && saved.hasDestination &&
                     RestorePath(unit.Navigation, saved.destination, contact);
                 if (!queue.RestoreRequest(row, now, ally, structure, supply,
                     (point, radius) => TryQueuedMove(unit.Navigation, point, radius, contact),
                     row.kind == "recovery" ? target => encounter.RecoverCorpseItem(unit, target) == SupplyActionResult.ItemsTransferred : null,
-                    validBoard ? () => encounter.BoardRescue(unit) : null, evacuation.BoardingRadius,
+                    pointContact, objective != null ? encounter.ObjectiveContactRange : evacuation.BoardingRadius,
                     supply != null ? () => encounter.TakeTargetedSupply(unit, supply, row.targetRevision) : null,
-                    result => TargetedSupplyChanged?.Invoke(result), resumedPath))
+                    result => TargetedSupplyChanged?.Invoke(result), resumedPath,
+                    objective != null ? result => ReportObjectiveResult(objective.Id, result) : null))
                 {
                     if (resumedPath) unit.GetComponent<Combatant>().ApplyOrder(Order.Stop, null);
                     ReportSkippedCheckpointOrder(unit.UnitId, row.kind);

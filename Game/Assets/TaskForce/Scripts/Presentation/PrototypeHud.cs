@@ -475,6 +475,7 @@ namespace TaskForce.Rts
             input.TestFlarePlacementChanged += RefreshFlareButton;
             input.InventorySlotUsed += ShowSupplyResult;
             command.TargetedSupplyChanged += ShowSupplyResult;
+            command.ObjectiveInteractionChanged += ShowObjectiveResult;
             input.MarkerPlacementResult += ShowMarkerResult;
             input.JumpPreparationChanged += RefreshStatusText;
             command.MoveIssued += ShowCommand;
@@ -506,6 +507,7 @@ namespace TaskForce.Rts
             input.TestFlarePlacementChanged -= RefreshFlareButton;
             input.InventorySlotUsed -= ShowSupplyResult;
             command.TargetedSupplyChanged -= ShowSupplyResult;
+            command.ObjectiveInteractionChanged -= ShowObjectiveResult;
             input.MarkerPlacementResult -= ShowMarkerResult;
             input.JumpPreparationChanged -= RefreshStatusText;
             Inspect(null);

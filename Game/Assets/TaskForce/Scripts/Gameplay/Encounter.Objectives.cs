@@ -31,6 +31,27 @@ namespace TaskForce.Rts
             return false;
         }
 
+        internal float ObjectiveContactRange => equipmentPickupDistance;
+
+        internal SurvivalObjectives.Site ResolveObjectiveOrder(string id, Vector3 point)
+        {
+            if (SideObjectives == null || MatchEnded) return null;
+            foreach (var site in SideObjectives.Sites)
+                if (site.Id == id && site.Point == point && site.Available(StatisticsTime)) return site;
+            return null;
+        }
+
+        internal SkillResult TryObjectiveContact(SquadUnit member, SurvivalObjectives.Site site)
+        {
+            if (site?.Completed == true) return SkillResult.NoBenefit;
+            if (site == null || ResolveObjectiveOrder(site.Id, site.Point) != site)
+                return SkillResult.InvalidTarget;
+            if (Time.timeScale <= 0 || !CanHandleInventory(member) || !member.GetComponent<Combatant>().CanUseSkill)
+                return SkillResult.Blocked;
+            if (!CanInteractWithObjective(member, site)) return SkillResult.Moving;
+            return InteractWithObjective(member, site) ? SkillResult.Applied : SkillResult.InvalidTarget;
+        }
+
         internal SurvivalObjectives.Site PickObjective(Camera camera, Vector2 pointer)
         {
             if (SideObjectives == null) return null;

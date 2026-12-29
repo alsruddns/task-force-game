@@ -114,6 +114,79 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator WorldObjectiveApproachCancelsAndContinuesToOneCompletion()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+            var site = encounter.SideObjectives.Sites.Single(value => value.Id == SurvivalObjectiveRules.Research);
+            encounter.Evacuation.Advance(site.AvailableAt - encounter.Evacuation.Elapsed);
+            Assert.That(Map01Probe.ApproachObjective(command, site), Is.True);
+
+            var member = command.SquadMembers.Single();
+            float distance = encounter.ObjectiveContactRange + 8;
+            bool movedAway = false;
+            for (int direction = 0; direction < 8; direction++)
+            {
+                var offset = Quaternion.Euler(0, direction * 45, 0) * Vector3.forward * distance;
+                if (!MapRoute.TryGround(MapRoute.Flat(site.Point + offset), out var ground) ||
+                    !member.Navigation.TryPlan(ground, new UnityEngine.AI.NavMeshPath()) ||
+                    !member.Navigation.Agent.Warp(ground)) continue;
+                if (encounter.ObjectiveVisible(site) && !encounter.CanInteractWithObjective(member, site))
+                {
+                    movedAway = true;
+                    break;
+                }
+                Assert.That(member.Navigation.Agent.Warp(site.Point), Is.True);
+            }
+            Assert.That(movedAway, Is.True);
+            var camera = Object.FindFirstObjectByType<RtsCameraController>();
+            camera.FocusMapPoint(MapRoute.Flat(site.Point));
+            yield return null;
+            Vector2 marker = camera.ViewCamera.WorldToScreenPoint(site.Point + Vector3.up);
+            Assert.That(encounter.PickObjective(camera.ViewCamera, marker), Is.SameAs(site));
+            var input = command.GetComponent<RtsInputController>();
+            input.IssueWorldMove(marker);
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Moving));
+            Assert.That(site.Completed, Is.False);
+            Assert.That(command.CancelSelectedSkills(), Is.True);
+            Assert.That(member.SkillOrders.Pending, Is.Zero);
+            Assert.That(HudStatus(), Is.EqualTo(UiText.Get("ObjectiveOrderCancelled")));
+
+            input.IssueWorldMove(marker);
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Moving));
+            command.ApproachObjective(site, append: true);
+            Assert.That(member.SkillOrders.Pending, Is.EqualTo(2));
+            yield return SaveGeneratorAndReturn(profile, "Approaching research objective");
+            var continued = ContinueGeneratorSave(profile, "Approaching research objective");
+            command = continued.Item1;
+            var saved = continued.Item2;
+            Assert.That(saved.completedObjectives, Is.Empty);
+            Assert.That(saved.squad.members.Single().deferred.Select(row => row.targetObjective),
+                Is.EqualTo(new[] { site.Id, site.Id }));
+
+            encounter = command.ActiveEncounter;
+            site = encounter.SideObjectives.Sites.Single(value => value.Id == SurvivalObjectiveRules.Research);
+            member = command.SquadMembers.Single();
+            var outcomes = new List<SkillResult>();
+            command.ObjectiveInteractionChanged += (_, result) => outcomes.Add(result);
+            double deadline = Time.realtimeSinceStartupAsDouble + 6;
+            while (member.SkillOrders.Pending > 0 && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+            Assert.That(encounter.SideObjectives.Capture(), Is.EqualTo(new[] { site.Id }));
+            Assert.That(member.SkillOrders.Pending, Is.Zero);
+            Assert.That(outcomes, Is.EqualTo(new[] { SkillResult.Applied, SkillResult.NoBenefit }));
+            Assert.That(HudStatus(), Is.EqualTo(UiText.Get("ObjectiveResearchReceived")));
+            Assert.That(command.InteractWithObjective(site), Is.False);
+            Assert.That(profile.MatchHistoryCount, Is.Zero);
+        }
+
+        [UnityTest]
         public IEnumerator SideObjectivesUseWorldContactAndPersistThroughContinue()
         {
             var profile = new TraitProfile();

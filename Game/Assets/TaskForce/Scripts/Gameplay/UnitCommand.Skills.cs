@@ -65,8 +65,34 @@ namespace TaskForce.Rts
                 (point, range) => TryQueuedMove(source.Navigation, point, range, skill?.RequiresContact == true));
         }
 
-        internal bool InteractWithObjective(SurvivalObjectives.Site site) =>
-            AcceptsWorldInput && ActiveEncounter.InteractWithObjective(ActiveSkillUnit, site);
+        internal event Action<string, SkillResult> ObjectiveInteractionChanged;
+
+        internal bool InteractWithObjective(SurvivalObjectives.Site site)
+        {
+            if (!AcceptsWorldInput || !ActiveEncounter.InteractWithObjective(ActiveSkillUnit, site)) return false;
+            ReportObjectiveResult(site.Id, SkillResult.Applied);
+            return true;
+        }
+
+        internal SkillResult ApproachObjective(SurvivalObjectives.Site site, bool append)
+        {
+            var encounter = ActiveEncounter;
+            var unit = ActiveSkillUnit;
+            if (!AcceptsWorldInput || Time.timeScale <= 0 || unit?.SkillOrders == null)
+                return ReportObjectiveResult(site.Id, SkillResult.Blocked);
+            if (encounter.ResolveObjectiveOrder(site.Id, site.Point) != site)
+                return ReportObjectiveResult(site.Id, SkillResult.InvalidTarget);
+
+            return unit.SkillOrders.QueuePointContact(site.Point, encounter.ObjectiveContactRange, append,
+                Time.timeAsDouble, (point, radius) => TryQueuedMove(unit.Navigation, point, radius, requireContact: true),
+                () => encounter.TryObjectiveContact(unit, site), site.Id, result => ReportObjectiveResult(site.Id, result));
+        }
+
+        private SkillResult ReportObjectiveResult(string id, SkillResult result)
+        {
+            ObjectiveInteractionChanged?.Invoke(id, result);
+            return result;
+        }
 
         internal event Action<SupplyActionResult> TargetedSupplyChanged;
 
@@ -118,7 +144,7 @@ namespace TaskForce.Rts
             foreach (var unit in new System.Collections.Generic.List<SquadUnit>(selection.Selected))
             {
                 if (unit?.SkillOrders == null) continue;
-                var status = unit.SkillOrders.QueueBoarding(evacuation.VisibleSite.Value, evacuation.BoardingRadius,
+                var status = unit.SkillOrders.QueuePointContact(evacuation.VisibleSite.Value, evacuation.BoardingRadius,
                     append, Time.timeAsDouble,
                     (point, radius) => TryQueuedMove(unit.Navigation, point, radius, requireContact: true),
                     () => encounter.BoardRescue(unit));

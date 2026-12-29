@@ -33,8 +33,10 @@ namespace TaskForce.Rts
             internal string SupportActionId;
             internal Func<Vector3, float, bool> Move;
             internal Func<Combatant, bool> Recover;
-            internal Func<SkillResult> Board;
-            internal float BoardingRadius;
+            internal Func<SkillResult> PointContact;
+            internal float ContactRadius;
+            internal string ObjectiveId;
+            internal Action<SkillResult> ReportObjective;
             internal SupplyCrate Supply;
             internal int SupplyRevision;
             internal Func<SupplyActionResult> TakeSupply;
@@ -79,6 +81,7 @@ namespace TaskForce.Rts
                 unit.ReportSupportAction(active.At(phase, phase == SupportActionPhase.Completed ? 0 : active.RemainingSeconds));
         }
 
+        internal string CurrentObjectiveId => current?.ObjectiveId;
         internal int Pending => pending.Count + (current != null ? 1 : 0);
 
         internal bool HasOnlyQueuedMoves()
@@ -90,7 +93,7 @@ namespace TaskForce.Rts
 
             static bool IsMove(Request request) =>
                 request.Move != null && request.Skill == null && request.Supply == null &&
-                request.Recover == null && request.Board == null;
+                request.Recover == null && request.PointContact == null;
         }
 
         internal RechargeCheckpoint[] CaptureRecharges(double now)
@@ -125,12 +128,14 @@ namespace TaskForce.Rts
 
         private static PendingSquadAction Describe(Request request) => new()
         {
-            kind = request.Board != null ? "boarding" : request.Supply != null ? "world" : request.Recover != null ? "recovery" :
+            kind = request.ObjectiveId != null ? "objective" : request.PointContact != null ? "boarding" :
+                request.Supply != null ? "world" : request.Recover != null ? "recovery" :
                 request.Skill != null ? "skill" : "move",
             skill = request.Skill?.Id, supportActionId = request.SupportActionId, targetUnit = request.Target.Ally?.InstallationOwner?.UnitId,
             targetGeneration = request.Target.CapturedLifeGeneration,
             targetWorld = request.Supply?.EntityId.ToString("N") ?? request.Target.Structure?.EntityId.ToString("N"),
             targetRevision = request.SupplyRevision,
+            targetObjective = request.ObjectiveId,
             point = request.Supply != null ? request.Supply.Position : request.Target.Structure != null
                 ? request.Target.Structure.transform.position : request.Target.Point,
             yaw = request.Target.Yaw
@@ -170,15 +175,25 @@ namespace TaskForce.Rts
             return Result;
         }
 
-        internal SkillResult QueueBoarding(Vector3 point, float radius, bool append, double now,
-            Func<Vector3, float, bool> move, Func<SkillResult> board)
+        internal SkillResult QueuePointContact(Vector3 point, float radius, bool append, double now,
+            Func<Vector3, float, bool> move, Func<SkillResult> contact,
+            string objectiveId = null, Action<SkillResult> report = null)
         {
             MarkManualOrder();
-            if (!CanAct) return Fail(SkillResult.Blocked);
+            if (!CanAct)
+            {
+                report?.Invoke(SkillResult.Blocked);
+                return Fail(SkillResult.Blocked);
+            }
             if (!append) actor.SetOrder(Order.Stop);
             LastFailure = SkillResult.None;
-            pending.Enqueue(new Request { Target = new SkillTarget(point), BoardingRadius = radius, Move = move, Board = board });
+            pending.Enqueue(new Request
+            {
+                Target = new SkillTarget(point), ContactRadius = radius, Move = move, PointContact = contact,
+                ObjectiveId = objectiveId, ReportObjective = report
+            });
             Result = SkillResult.Queued;
+            if (append) report?.Invoke(Result);
             Advance(now);
             return Result;
         }
@@ -266,8 +281,9 @@ namespace TaskForce.Rts
         }
 
         internal bool RestoreRequest(PendingSquadAction saved, double now, Combatant ally, InstalledStructure structure,
-            SupplyCrate crate, Func<Vector3, float, bool> move, Func<Combatant, bool> recover, Func<SkillResult> board,
-            float boardRadius, Func<SupplyActionResult> take, Action<SupplyActionResult> report, bool resumedPath)
+            SupplyCrate crate, Func<Vector3, float, bool> move, Func<Combatant, bool> recover, Func<SkillResult> pointContact,
+            float contactRadius, Func<SupplyActionResult> take, Action<SupplyActionResult> report, bool resumedPath,
+            Action<SkillResult> reportObjective)
         {
             var skill = SkillCatalog.Assigned(actor.ClassRole, saved.skill);
             if (saved.kind == "skill" && skill?.Implemented != true)
@@ -280,11 +296,12 @@ namespace TaskForce.Rts
                 Skill = skill, Target = new SkillTarget(saved.point, ally, saved.yaw, structure),
                 SupportActionId = string.IsNullOrEmpty(saved.supportActionId) ? null : saved.supportActionId,
                 Supply = crate, SupplyRevision = saved.targetRevision, Move = move,
-                Recover = recover, Board = board, BoardingRadius = boardRadius, TakeSupply = take, ReportSupply = report
+                Recover = recover, PointContact = pointContact, ContactRadius = contactRadius,
+                TakeSupply = take, ReportSupply = report, ObjectiveId = string.IsNullOrEmpty(saved.targetObjective) ? null : saved.targetObjective, ReportObjective = reportObjective
             };
             if ((!string.IsNullOrEmpty(saved.targetUnit) && (ally == null || ally.LifeGeneration != saved.targetGeneration)) ||
                 (saved.kind == "world" && (crate == null || crate.Revision != saved.targetRevision)) ||
-                (saved.kind == "boarding" && board == null) ||
+                (saved.kind is "boarding" or "objective" && pointContact == null) ||
                 (saved.kind == "recovery" && !request.Target.Resolve(SkillTargetKind.Corpse, actor, out _)) ||
                 (skill != null && !request.Target.Resolve(skill.Target, actor, out _)))
             {
@@ -448,22 +465,31 @@ namespace TaskForce.Rts
             return true;
         }
 
+        private bool AdvancePointContact(double now)
+        {
+            var request = current;
+            var result = request.PointContact();
+            if (result == SkillResult.Moving)
+            {
+                bool alreadyWalking = walking;
+                bool finished = WaitForApproach(request.Target.Point, request.ContactRadius, now);
+                if (finished || !alreadyWalking) request.ReportObjective?.Invoke(Result);
+                return finished;
+            }
+
+            if (walking && (result != SkillResult.Applied || request.ObjectiveId != null))
+                actor.ApplyOrder(Order.Stop, null);
+            if (result == SkillResult.Applied) Result = result;
+            else Fail(result);
+            request.ReportObjective?.Invoke(result);
+            return true;
+        }
+
         private bool AdvanceCurrent(double now)
         {
             if (current.Supply != null) return AdvanceSupply(now);
             if (current.Recover != null) return AdvanceRecovery(now);
-            if (current.Board != null)
-            {
-                var result = current.Board();
-                if (result == SkillResult.Moving) return WaitForApproach(current.Target.Point, current.BoardingRadius, now);
-                if (result == SkillResult.Applied) Result = result;
-                else
-                {
-                    if (walking) actor.ApplyOrder(Order.Stop, null);
-                    Fail(result);
-                }
-                return true;
-            }
+            if (current.PointContact != null) return AdvancePointContact(now);
             var skill = current.Skill;
             if (skill == null)
             {
@@ -582,8 +608,12 @@ namespace TaskForce.Rts
         {
             bool hadOrder = Pending > 0;
             current?.ReportSupply?.Invoke(SupplyActionResult.PickupCancelled);
+            current?.ReportObjective?.Invoke(SkillResult.Cancelled);
             foreach (var request in pending)
+            {
                 request.ReportSupply?.Invoke(SupplyActionResult.PickupCancelled);
+                request.ReportObjective?.Invoke(SkillResult.Cancelled);
+            }
             pending.Clear();
             timing?.Cancel();
             timing = null;
