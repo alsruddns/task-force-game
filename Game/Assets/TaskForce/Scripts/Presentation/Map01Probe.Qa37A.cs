@@ -40,6 +40,7 @@ namespace TaskForce.Rts
             const string slotName = "QA37A support and wind";
 
             bool result;
+            bool windBoundaryChecked = replay;
             if (replay)
             {
                 result = command.PlayerSaves.List(MatchSaveType.Manual, out var slots) == CheckpointStatus.Ok && slots.Count == 1;
@@ -96,8 +97,13 @@ namespace TaskForce.Rts
                         result = encounter.Wind?.interval == 0;
                         encounter.Evacuation.Advance(.02);
                         yield return null;
-                        result = result && encounter.Wind?.interval == 1 && GameObject.Find("Wind Status") != null &&
-                            Press("Pause Match") && Press("Create Match Save");
+                        windBoundaryChecked = result && encounter.Wind?.interval == 1 &&
+                            GameObject.Find("Wind Status")?.GetComponent<Text>().text.Length > 0;
+                        result = windBoundaryChecked && Press("Pause Match");
+                        // The probe stopped roaming while arranging the fixture. Persist a resumable paused run.
+                        var roaming = encounter.Roaming.Snapshot;
+                        roaming.stopped = false;
+                        result = result && encounter.Roaming.TryRestore(roaming) && Press("Create Match Save");
                     }
                     if (result)
                     {
@@ -109,8 +115,9 @@ namespace TaskForce.Rts
                 }
             }
 
-            result = result && GetComponent<Map01PerformanceMonitor>() == null;
-            Debug.Log($"TFQA37A: phase={args[index + 2]}; windBoundary=180 accelerated; defaultRecordingOff=true; pass={result}.");
+            bool recordingOff = GetComponent<Map01PerformanceMonitor>() == null;
+            result = result && recordingOff;
+            Debug.Log($"TFQA37A: phase={args[index + 2]}; windBoundaryChecked={windBoundaryChecked}; defaultRecordingOff={recordingOff}; pass={result}.");
             Application.Quit(result ? 0 : 2);
         }
     }
