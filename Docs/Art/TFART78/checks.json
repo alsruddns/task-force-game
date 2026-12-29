@@ -1,0 +1,47 @@
+{
+  "renderer": "Blender 5.3 Cycles CPU / 2 threads / 12 samples / 420x420",
+  "effects": [
+    {
+      "effect": "Revive",
+      "meshObjects": 13,
+      "triangles": 284,
+      "animatedObjects": 13,
+      "keyframes": [
+        1,
+        8,
+        18,
+        30,
+        36
+      ]
+    },
+    {
+      "effect": "Momentum",
+      "meshObjects": 13,
+      "triangles": 148,
+      "animatedObjects": 13,
+      "keyframes": [
+        1,
+        8,
+        18,
+        30,
+        36
+      ]
+    },
+    {
+      "effect": "Reveal",
+      "meshObjects": 20,
+      "triangles": 328,
+      "animatedObjects": 20,
+      "keyframes": [
+        1,
+        8,
+        18,
+        30,
+        36
+      ]
+    }
+  ],
+  "renderCount": 12,
+  "productionUnityChanges": false,
+  "externalAssets": false
+}
