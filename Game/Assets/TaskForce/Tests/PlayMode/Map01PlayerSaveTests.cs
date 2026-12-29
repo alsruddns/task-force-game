@@ -7345,6 +7345,155 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator RecoveryItemsFollowPerMemberOptionsAndYieldToManualUseAndEscape()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 2), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            var first = command.SquadMembers[0];
+            var second = command.SquadMembers[1];
+            var actor = first.GetComponent<Combatant>();
+            var ally = second.GetComponent<Combatant>();
+            var selection = command.GetComponent<UnitSelection>();
+            selection.SelectSingle(first, false);
+            var input = command.GetComponent<RtsInputController>();
+            var treatment = command.ActiveEncounter.SupplyCrates.First(crate => crate.MarkerItem?.Definition.Kind == ItemKind.Treatment).MarkerItem.Definition;
+            var energy = InventoryCatalog.FindPickup("energy");
+            var stamina = InventoryCatalog.FindPickup("stamina");
+            Assert.That(first.Inventory.TryStore(new ItemInstance(treatment)), Is.True);
+            Assert.That(first.Inventory.TryStore(new ItemInstance(treatment)), Is.True);
+            Assert.That(first.Inventory.TryStore(new ItemInstance(energy)), Is.True);
+            Assert.That(first.Inventory.TryStore(new ItemInstance(stamina)), Is.True);
+            Assert.That(first.Inventory.TryStore(new ItemInstance(stamina)), Is.True);
+            Assert.That(second.Inventory.TryStore(new ItemInstance(treatment)), Is.True);
+            actor.ReceiveDirectHealthDamage(actor.Maximum * .6);
+            ally.ReceiveDirectHealthDamage(ally.Maximum * .6);
+            Assert.That(actor.CurrentHealth / actor.Maximum, Is.InRange(.26, .49));
+            Assert.That(actor.TrySpendEnergy(actor.Energy * .9), Is.True);
+            yield return new WaitForSeconds(.3f);
+            Assert.That(first.Inventory.IsUsing || second.Inventory.IsUsing, Is.False);
+
+            Click("Unit Details Button");
+            Click("Open recovery item options");
+            Assert.That(GameObject.Find("Toggle recovery Hp").GetComponent<Button>().interactable, Is.False);
+            Click("Threshold recovery Hp");
+            Click("Toggle recovery Hp");
+            Assert.That(first.AutomaticRecoveryItems.hp, Is.EqualTo(RecoveryThreshold.Quarter));
+            yield return new WaitForSeconds(.3f);
+            Assert.That(first.Inventory.IsUsing, Is.False, "above the selected 25% threshold");
+
+            Click("Threshold recovery Hp");
+            Click("Close recovery item options");
+            yield return WaitForRecovery(() => first.Inventory.AutomaticRecoveryPending == RecoveryItem.Hp);
+            Assert.That(first.Inventory.Count("treatment"), Is.EqualTo(2));
+            Assert.That(input.HandleEscape(), Is.True);
+            yield return new WaitForSeconds(.7f);
+            Assert.That(first.Inventory.IsUsing, Is.False);
+            Assert.That(first.Inventory.Count("treatment"), Is.EqualTo(2), "cancel does not consume or restart");
+
+            Click("Open recovery item options");
+            Click("Toggle recovery Hp");
+            Click("Toggle recovery Hp");
+            Click("Close recovery item options");
+            yield return WaitForRecovery(() => first.Inventory.AutomaticRecoveryPending == RecoveryItem.Hp);
+            Click("Inventory F2");
+            Assert.That(first.Inventory.AutomaticRecoveryPending, Is.EqualTo(RecoveryItem.None));
+            Assert.That(first.Inventory.PendingUseSlot, Is.EqualTo(1), "the manual MP item replaces the automatic HP use");
+            yield return WaitForRecovery(() => first.Inventory.Count("energy") == 0);
+            Assert.That(first.Inventory.Count("treatment"), Is.EqualTo(2));
+
+            Click("Open recovery item options");
+            Click("Toggle recovery Hp");
+            Click("Toggle recovery Hp");
+            Click("Close recovery item options");
+            yield return WaitForRecovery(() => first.Inventory.Count("treatment") == 1);
+            Assert.That(actor.CurrentHealth, Is.GreaterThan(actor.Maximum * .5));
+            Assert.That(second.Inventory.Count("treatment"), Is.EqualTo(1));
+
+            first.Navigation.RestoreMovementState(new SquadMemberCheckpoint
+            {
+                stamina = first.Navigation.StaminaCapacity * .05f
+            }, Time.timeAsDouble);
+            Click("Open recovery item options");
+            Click("Threshold recovery Stamina");
+            Click("Threshold recovery Stamina");
+            Click("Threshold recovery Stamina");
+            Click("Toggle recovery Stamina");
+            Click("Close recovery item options");
+            float before = first.Navigation.CheckpointStamina;
+            yield return WaitForRecovery(() => first.Inventory.AutomaticRecoveryPending == RecoveryItem.Stamina);
+            Assert.That(first.Inventory.Count("stamina"), Is.EqualTo(2));
+            yield return WaitForRecovery(() => first.Inventory.Count("stamina") == 1);
+            Assert.That(first.Navigation.CheckpointStamina, Is.GreaterThan(before));
+            Assert.That(first.Navigation.CheckpointStamina / first.Navigation.StaminaCapacity, Is.LessThan(.75));
+            command.ActiveEncounter.AdvanceAutomaticRecoveryItems(Time.timeAsDouble + 1);
+            Assert.That(first.Inventory.AutomaticRecoveryPending, Is.EqualTo(RecoveryItem.None));
+            Assert.That(first.Inventory.Count("stamina"), Is.EqualTo(1), "a single low-stamina episode does not start another item");
+            Assert.That(ally.CurrentHealth, Is.LessThan(ally.Maximum * .5));
+            Assert.That(second.AutomaticRecoveryItems.enabled, Is.EqualTo(RecoveryItem.None));
+        }
+
+        [UnityTest]
+        public IEnumerator PendingAutomaticRecoveryRestoresItsTimerAndConsumesOnlyOneStoredItem()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            var unit = command.SquadMembers.Single();
+            var actor = unit.GetComponent<Combatant>();
+            var options = new AutomaticRecoveryItems { mp = RecoveryThreshold.Quarter, enabled = RecoveryItem.Mp };
+            unit.AutomaticRecoveryItems = options;
+            Assert.That(actor.TrySpendEnergy(actor.Energy * .9), Is.True);
+            yield return new WaitForSeconds(.3f);
+            Assert.That(unit.Inventory.IsUsing, Is.False, "the configured item is absent");
+            var energy = InventoryCatalog.FindPickup("energy");
+            var first = new ItemInstance(energy);
+            var second = new ItemInstance(energy);
+            Assert.That(unit.Inventory.TryStore(first) && unit.Inventory.TryStore(second), Is.True);
+            yield return WaitForRecovery(() => unit.Inventory.AutomaticRecoveryPending == RecoveryItem.Mp);
+            Assert.That(unit.Inventory.Count("energy"), Is.EqualTo(2));
+
+            const string name = "Automatic MP recovery in progress";
+            yield return SaveGeneratorAndReturn(profile, name);
+            var (restored, saved) = ContinueGeneratorSave(profile, name);
+            command = restored;
+            var member = saved.squad.members.Single();
+            Assert.That(member.inventory.automaticRecoveryPending, Is.EqualTo(RecoveryItem.Mp));
+            Assert.That(member.inventory.useRemaining, Is.GreaterThan(0).And.LessThanOrEqualTo(energy.UseTime));
+            Assert.That(member.inventory.slots[0].items.Select(value => value.id), Is.EqualTo(new[]
+                { first.InstanceId.ToString("N"), second.InstanceId.ToString("N") }));
+
+            unit = command.SquadMembers.Single();
+            actor = unit.GetComponent<Combatant>();
+            Assert.That(unit.AutomaticRecoveryItems.enabled, Is.EqualTo(RecoveryItem.Mp));
+            Assert.That(unit.AutomaticRecoveryItems.mp, Is.EqualTo(RecoveryThreshold.Quarter));
+            Assert.That(unit.Inventory.AutomaticRecoveryPending, Is.EqualTo(RecoveryItem.Mp));
+            yield return WaitForRecovery(() => unit.Inventory.Count("energy") == 1);
+            Assert.That(unit.Inventory.At(0).InstanceId, Is.EqualTo(second.InstanceId));
+            Assert.That(actor.Energy, Is.InRange(actor.MaximumEnergy * .25, actor.MaximumEnergy));
+
+            Assert.That(actor.TryApplyInjury(Injury.Critical, Time.timeAsDouble), Is.True);
+            Assert.That(actor.TrySpendEnergy(actor.Energy * .9), Is.True);
+            yield return new WaitForSeconds(.7f);
+            Assert.That(unit.Inventory.Count("energy"), Is.EqualTo(1));
+            Assert.That(unit.Inventory.IsUsing, Is.False);
+        }
+
+        private static IEnumerator WaitForRecovery(Func<bool> condition)
+        {
+            double deadline = Time.realtimeSinceStartupAsDouble + 4;
+            while (!condition() && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+            Assert.That(condition(), Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator AutomaticPickupOnTheSelectedRouteUsesTheFilterAndContinuesWithoutDuplicating()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

@@ -209,7 +209,8 @@ namespace TaskForce.Rts
         private int generation, targetGeneration;
         private int obstacles;
 
-        internal void Initialize(Encounter owner, UnitNavigation movement, int bossHealth = 0, MonsterDefinition monster = null)
+        internal void Initialize(Encounter owner, UnitNavigation movement, int bossHealth = 0, MonsterDefinition monster = null,
+            bool restoringAutomaticRecovery = false)
         {
             encounter = owner;
             obstacles = LayerMask.GetMask("Obstacle");
@@ -269,7 +270,8 @@ namespace TaskForce.Rts
                 squadMember.Inventory.Changed += OnSquadInventoryChanged;
             }
             nextHit = nextPath = Requests = 0;
-            SetOrder(Enemy ? Order.Hunt : Order.Stop);
+            ApplyOrder(Enemy ? Order.Hunt : Order.Stop, null, replaceSkillOrders: true,
+                preserveAutomaticRecovery: restoringAutomaticRecovery);
         }
 
         private void OnSquadInventoryChanged()
@@ -303,7 +305,8 @@ namespace TaskForce.Rts
 
         public void SetOrder(Order order, Combatant target = null) => ApplyOrder(order, target, replaceSkillOrders: true);
 
-        internal void ApplyOrder(Order order, Combatant target, bool replaceSkillOrders = false)
+        internal void ApplyOrder(Order order, Combatant target, bool replaceSkillOrders = false,
+            bool preserveAutomaticRecovery = false)
         {
             if (!Alive || (order != Order.Stop && !CanUseSkill)) return;
             if (!Enemy && order == Order.Attack &&
@@ -319,7 +322,9 @@ namespace TaskForce.Rts
                     encounter.CancelInstallationOrder(this);
                 }
             }
-            squadMember?.Inventory?.CancelUse();
+            var inventory = squadMember?.Inventory;
+            if (!preserveAutomaticRecovery || inventory?.AutomaticRecoveryPending == RecoveryItem.None)
+                inventory?.CancelUse();
             if (order == Order.Move) CancelMagazineAction();
             else Halt();
             Current = order;

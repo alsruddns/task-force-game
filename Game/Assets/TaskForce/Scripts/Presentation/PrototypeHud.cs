@@ -187,6 +187,7 @@ namespace TaskForce.Rts
             CreateInstallationPanel(canvas);
             CreateGrowthPanel(canvas);
             CreateAutoMedicalControls();
+            CreateAutomaticRecoveryControls(canvas);
             CreateStatusEmphasis();
             hudLabels = canvas.GetComponentsInChildren<Text>(true);
             RefreshDetails();
@@ -595,8 +596,11 @@ namespace TaskForce.Rts
             PositionTop(quickActions, 0, hasMember ? 86 : 36, 520, 32);
             int idleHeight = growthSelectionHint != null && selection.Selected.Count > 1 ? 96 : 74;
             bool medical = RefreshAutoMedicalControls();
-            detailsPanel.sizeDelta = new Vector2(496, medical ? 80 : 48);
-            squadPanel.sizeDelta = new Vector2(520, hasMember ? (detailsOpen ? (medical ? 210 : 178) : 122) : idleHeight);
+            bool recovery = PositionAutomaticRecoveryButton(medical);
+            int growthOffset = recovery ? 32 : 0;
+            if (growthPanel != null) growthPanel.anchoredPosition = new Vector2(0, command.HasMapSettlement ? 312 + growthOffset : 196);
+            detailsPanel.sizeDelta = new Vector2(496, (medical ? 80 : 48) + growthOffset);
+            squadPanel.sizeDelta = new Vector2(520, hasMember ? (detailsOpen ? (medical ? 210 : 178) + growthOffset : 122) : idleHeight);
             RefreshGrowth();
         }
 
@@ -895,6 +899,7 @@ namespace TaskForce.Rts
             RefreshSelectionEmphasis();
             RefreshInjuryTimers();
             RefreshInventoryVisibility();
+            RefreshAutomaticRecoveryOptions();
             RefreshStatusText(force: false);
             RefreshSupportCooldowns();
             RefreshArmorStatus();

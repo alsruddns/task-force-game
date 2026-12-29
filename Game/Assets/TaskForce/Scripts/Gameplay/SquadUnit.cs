@@ -35,6 +35,7 @@ namespace TaskForce.Rts
         public bool IsSelected { get; private set; }
         internal AutoMedicalSkill AutoMedicalSkills { get; set; }
         internal MedicalReserve AutoMedicalReserve { get; set; }
+        internal AutomaticRecoveryItems AutomaticRecoveryItems { get; set; }
         private UnitInventory inventory;
         private EquipmentAppearance appearance;
         internal UnitInventory Inventory

@@ -226,6 +226,8 @@ namespace TaskForce.Rts
             if (!IsMapPreview || !TryGetSingleLivingMember(out var unit, out var actor) || unit.Inventory == null)
                 return SupplyActionResult.SelectOneLivingMember;
             if (unit.HasExtracted) return SupplyActionResult.ActionBlocked;
+            if (slot >= 0 && slot < UnitInventory.GeneralSlots && unit.Inventory.At(slot) != null)
+                unit.Inventory.CancelAutomaticRecovery();
             var result = unit.Inventory.UseSlot(actor, slot);
             if (result == SupplyActionResult.AimItem) ItemAimRequested?.Invoke(unit, slot, unit.Inventory.At(slot));
             return result;
@@ -282,9 +284,13 @@ namespace TaskForce.Rts
         internal SupplyActionResult UseTreatment() => UseSupply(TreatmentId);
         internal SupplyActionResult UseInfectionCure() => UseSupply(InfectionCureId);
 
-        private SupplyActionResult UseSupply(string itemId) =>
-            TryGetSingleLivingMember(out var unit, out var actor) && unit.Inventory != null
-                ? unit.Inventory.UseItem(actor, itemId) : SupplyActionResult.SelectOneLivingMember;
+        private SupplyActionResult UseSupply(string itemId)
+        {
+            if (!TryGetSingleLivingMember(out var unit, out var actor) || unit.Inventory == null)
+                return SupplyActionResult.SelectOneLivingMember;
+            if (itemId != null && unit.Inventory.Count(itemId) > 0) unit.Inventory.CancelAutomaticRecovery();
+            return unit.Inventory.UseItem(actor, itemId);
+        }
 
         internal bool TryGetInvestmentTarget(SquadUnit expected, out Combatant actor)
         {
@@ -439,6 +445,7 @@ namespace TaskForce.Rts
                 var navigation = plan.Unit.Navigation;
                 if (queued)
                 {
+                    plan.Unit.Inventory?.CancelAutomaticRecovery();
                     plan.Unit.SkillOrders.QueueMove(plan.Target, (point, range) => TryQueuedMove(navigation, point, range, ordinaryTravel: true));
                     moved++;
                 }

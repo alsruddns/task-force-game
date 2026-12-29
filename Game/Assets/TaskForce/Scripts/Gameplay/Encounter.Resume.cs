@@ -35,7 +35,9 @@ namespace TaskForce.Rts
                 unit.Inventory = restored.Inventory;
                 squad.Add(unit);
                 var actor = unit.gameObject.AddComponent<Combatant>();
-                actor.Initialize(this, unit.Navigation);
+                // This initial Stop must not cancel the checkpoint's validated recovery timer.
+                actor.Initialize(this, unit.Navigation,
+                    restoringAutomaticRecovery: restored.Inventory.AutomaticRecoveryPending != RecoveryItem.None);
                 squadCombatants.Add(actor);
                 Actors.Add(actor);
                 allies.Add(row.unitId, actor);

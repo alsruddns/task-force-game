@@ -10,6 +10,7 @@ namespace TaskForce.Rts
         public InventorySlotCheckpoint[] slots;
         public int pendingSlot, detachingPart;
         public double useRemaining;
+        public RecoveryItem automaticRecoveryPending, suppressedRecovery;
     }
 
     [Serializable]
@@ -116,7 +117,8 @@ namespace TaskForce.Rts
         {
             slots = slots.Select(slot => new InventorySlotCheckpoint { items = slot.Select(item => item.CaptureItem(now)).ToArray() }).ToArray(),
             pendingSlot = pendingSlot, useRemaining = IsUsing ? CheckpointNumber.Remaining(completesAt, now) : 0,
-            detachingPart = detaching.HasValue ? (int)detaching.Value : -1
+            detachingPart = detaching.HasValue ? (int)detaching.Value : -1,
+            automaticRecoveryPending = automaticRecoveryPending, suppressedRecovery = suppressedRecovery
         };
 
         internal static UnitInventory RestoreStorage(InventorySlotCheckpoint[] rows,
@@ -145,7 +147,9 @@ namespace TaskForce.Rts
         {
             if (data?.slots?.Length != SlotCount || data.pendingSlot is < -1 or >= SlotCount ||
                 data.detachingPart is < -1 or > 3 || (data.detachingPart >= 0 && data.pendingSlot != PrimarySlot) ||
-                !CheckpointNumber.Time(data.useRemaining) || (data.pendingSlot < 0 && data.useRemaining != 0)) return null;
+                (data.suppressedRecovery & ~RecoveryItem.All) != 0 ||
+                !CheckpointNumber.Time(data.useRemaining) ||
+                (data.pendingSlot < 0 && (data.useRemaining != 0 || data.automaticRecoveryPending != RecoveryItem.None))) return null;
             var result = new UnitInventory(GeneralSlots, SlotCount, role, recover, bandolier);
             for (int slot = 0; slot < SlotCount; slot++)
             {
@@ -166,9 +170,15 @@ namespace TaskForce.Rts
                     result.StoreAt(slot, item);
                 }
             }
+            result.suppressedRecovery = data.suppressedRecovery;
             if (data.pendingSlot >= 0)
             {
                 if (result.At(data.pendingSlot) is not ItemInstance pending || pending.Definition.Kind == ItemKind.CatalogPreview) return null;
+                if (data.automaticRecoveryPending != RecoveryItem.None &&
+                    (data.pendingSlot >= GeneralSlots || data.detachingPart >= 0 ||
+                     AutomaticRecoveryItems.Classify(pending.Definition) != data.automaticRecoveryPending ||
+                     data.useRemaining > pending.Definition.UseTime)) return null;
+                result.automaticRecoveryPending = data.automaticRecoveryPending;
                 result.pendingSlot = data.pendingSlot;
                 result.completesAt = now + data.useRemaining;
                 result.detaching = data.detachingPart < 0 ? null : (PartClass)data.detachingPart;

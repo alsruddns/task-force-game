@@ -226,7 +226,9 @@ namespace TaskForce.Rts
 
         private void LateUpdate()
         {
-            AdvanceAutoMedicine(Time.timeAsDouble);
+            double now = Time.timeAsDouble;
+            AdvanceAutoMedicine(now);
+            AdvanceAutomaticRecoveryItems(now);
             if (MatchEnded || squadVision == null || Time.time < nextMarkerScan) return;
             nextMarkerScan = Time.time + VisionSettings.scanInterval;
             FlareVision.RemoveExpired(Time.timeAsDouble);
@@ -559,7 +561,10 @@ namespace TaskForce.Rts
             }
 
             if (nearest != null)
+            {
+                unit.Inventory?.CancelAutomaticRecovery();
                 return nearest.Take(unit.Inventory, unit.GetComponent<Combatant>().Alive, origin);
+            }
             return emptyNearby ? SupplyActionResult.EmptyCrate : SupplyActionResult.NoCrateInRange;
         }
 

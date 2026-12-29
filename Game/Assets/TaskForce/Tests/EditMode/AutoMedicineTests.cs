@@ -4,6 +4,27 @@ namespace TaskForce.Rts.Tests
 {
     public sealed class AutoMedicineTests
     {
+        [TestCase(25)]
+        [TestCase(50)]
+        [TestCase(75)]
+        public void RecoveryThresholdsAreInclusiveAndRequireAnExplicitSelection(int exact)
+        {
+            var threshold = (RecoveryThreshold)exact;
+            var options = new AutomaticRecoveryItems();
+            Assert.That(options.Valid, Is.True);
+            Assert.That(options.enabled, Is.EqualTo(RecoveryItem.None));
+            Assert.That(AutomaticRecoveryItems.Reached(exact, 100, options.hp), Is.False);
+            options.enabled = RecoveryItem.Hp;
+            Assert.That(options.Valid, Is.False);
+            options.SetThreshold(RecoveryItem.Hp, threshold);
+            Assert.That(options.Valid, Is.True);
+            Assert.That(AutomaticRecoveryItems.Reached(exact, 100, options.hp), Is.True);
+            Assert.That(AutomaticRecoveryItems.Reached(exact + .01, 100, options.hp), Is.False);
+            Assert.That(AutomaticRecoveryItems.Reached(0, 0, options.hp), Is.False);
+            options.SetThreshold(RecoveryItem.Hp, RecoveryThreshold.Unset);
+            Assert.That(options.enabled, Is.EqualTo(RecoveryItem.None));
+        }
+
         [Test]
         public void FirstAidSortsByInjuryBeforeHealthRatio()
         {

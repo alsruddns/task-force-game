@@ -41,6 +41,34 @@ namespace TaskForce.Rts
 
         private int pendingSlot = -1;
         private double completesAt;
+        private RecoveryItem automaticRecoveryPending, suppressedRecovery;
+        internal RecoveryItem AutomaticRecoveryPending => automaticRecoveryPending;
+
+        internal void ResetRecoverySuppression(RecoveryItem item) => suppressedRecovery &= ~item;
+
+        internal bool CancelAutomaticRecovery(RecoveryItem item = RecoveryItem.All) =>
+            (automaticRecoveryPending & item) != 0 && CancelUse();
+
+        internal bool TryUseAutomaticRecovery(Combatant actor, RecoveryItem eligible)
+        {
+            if (IsUsing) return false;
+            eligible &= ~suppressedRecovery;
+            if (eligible == RecoveryItem.None) return false;
+            foreach (var item in AutomaticRecoveryItems.Options)
+            {
+                if ((eligible & item) == 0) continue;
+                for (int slot = 0; slot < generalCount; slot++)
+                {
+                    if (AutomaticRecoveryItems.Classify(At(slot)?.Definition) != item) continue;
+                    var result = UseSlot(actor, slot);
+                    if (result == SupplyActionResult.Healed) return true;
+                    if (result != SupplyActionResult.Treating || !IsUsing) break;
+                    automaticRecoveryPending = item;
+                    return true;
+                }
+            }
+            return false;
+        }
 
         internal bool IsUsing => pendingSlot >= 0;
         internal int PendingUseSlot => pendingSlot;
@@ -266,6 +294,9 @@ namespace TaskForce.Rts
             slot = pendingSlot;
             if (slot < 0 || now < completesAt) return false;
             pendingSlot = -1;
+            // A low-resource episode can start at most one automatic use.
+            suppressedRecovery |= automaticRecoveryPending;
+            automaticRecoveryPending = RecoveryItem.None;
             return true;
         }
 
@@ -294,6 +325,8 @@ namespace TaskForce.Rts
         internal bool CancelUse()
         {
             if (!IsUsing) return false;
+            suppressedRecovery |= automaticRecoveryPending;
+            automaticRecoveryPending = RecoveryItem.None;
             pendingSlot = -1;
             detaching = null;
             Changed?.Invoke();

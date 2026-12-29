@@ -116,6 +116,7 @@ namespace TaskForce.Rts
                 TargetedSupplyChanged?.Invoke(reason);
                 return;
             }
+            source.Inventory.CancelAutomaticRecovery();
             source.SkillOrders.QueueSupply(crate, revision, append, Time.timeAsDouble,
                 (point, range) => TryQueuedMove(source.Navigation, point, range),
                 () => ActiveEncounter.TakeTargetedSupply(source, crate, revision),

@@ -24,10 +24,63 @@ namespace TaskForce.Rts
         }
     }
 
+    [Flags]
+    internal enum RecoveryItem { None = 0, Hp = 1, Mp = 2, Stamina = 4, All = Hp | Mp | Stamina }
+
+    internal enum RecoveryThreshold { Unset = 0, Quarter = 25, Half = 50, ThreeQuarters = 75 }
+
+    [Serializable]
+    internal struct AutomaticRecoveryItems
+    {
+        public RecoveryItem enabled;
+        public RecoveryThreshold hp, mp, stamina;
+
+        internal static readonly RecoveryItem[] Options = { RecoveryItem.Hp, RecoveryItem.Mp, RecoveryItem.Stamina };
+
+        internal RecoveryThreshold Threshold(RecoveryItem item) => item switch
+        {
+            RecoveryItem.Hp => hp,
+            RecoveryItem.Mp => mp,
+            RecoveryItem.Stamina => stamina,
+            _ => RecoveryThreshold.Unset
+        };
+
+        internal void SetThreshold(RecoveryItem item, RecoveryThreshold threshold)
+        {
+            switch (item)
+            {
+                case RecoveryItem.Hp: hp = threshold; break;
+                case RecoveryItem.Mp: mp = threshold; break;
+                case RecoveryItem.Stamina: stamina = threshold; break;
+            }
+            if (threshold == RecoveryThreshold.Unset) enabled &= ~item;
+        }
+
+        internal bool Valid => (enabled & ~RecoveryItem.All) == 0 &&
+            ValidOption(RecoveryItem.Hp) && ValidOption(RecoveryItem.Mp) && ValidOption(RecoveryItem.Stamina);
+
+        private bool ValidOption(RecoveryItem item) => IsThreshold(Threshold(item)) ||
+            (Threshold(item) == RecoveryThreshold.Unset && (enabled & item) == 0);
+
+        private static bool IsThreshold(RecoveryThreshold value) =>
+            value is RecoveryThreshold.Quarter or RecoveryThreshold.Half or RecoveryThreshold.ThreeQuarters;
+
+        internal static bool Reached(double current, double maximum, RecoveryThreshold threshold) =>
+            IsThreshold(threshold) && maximum > 0 && current * 100 <= maximum * (int)threshold;
+
+        internal static RecoveryItem Classify(ItemDefinition definition) => definition == null ? RecoveryItem.None :
+            definition.Kind == ItemKind.Treatment ? RecoveryItem.Hp : definition.Effect switch
+            {
+                ItemEffect.Energy => RecoveryItem.Mp,
+                ItemEffect.Stamina => RecoveryItem.Stamina,
+                _ => RecoveryItem.None
+            };
+    }
+
     public sealed partial class Encounter
     {
         private const double AutoMedicineInterval = .2;
-        private double nextAutoMedicine;
+        private double nextAutoMedicine, nextRecoveryItemScan;
         private readonly HashSet<Combatant> treatedThisPass = new();
         private readonly HashSet<Combatant> curedThisPass = new();
 
@@ -63,6 +116,46 @@ namespace TaskForce.Rts
                     !IsMedicalTargetReserved(ClassSkills.FirstAid, caster) &&
                     unit.SkillOrders.TryApplyAutomaticMedicine(selfAid, default, unit.AutoMedicalReserve, now))
                     treatedThisPass.Add(caster);
+            }
+        }
+
+        internal void AdvanceAutomaticRecoveryItems(double now)
+        {
+            if (!IsProductionSurvival || MatchEnded || Time.timeScale <= 0 || now < nextRecoveryItemScan) return;
+            nextRecoveryItemScan = now + AutoMedicineInterval;
+            var command = GetComponent<UnitCommand>();
+            if (command == null || !command.AcceptsWorldInput || command.QaRolePreview ||
+                GetComponent<FormationPanel>()?.BlocksWorldInput == true) return;
+            var input = GetComponent<RtsInputController>();
+            foreach (var actor in squadCombatants)
+            {
+                var unit = actor.InstallationOwner;
+                var preferences = unit.AutomaticRecoveryItems;
+                if (preferences.enabled == RecoveryItem.None || !actor.CanUseSkill ||
+                    !CanHandleInventory(unit)) continue;
+
+                var eligible = RecoveryItem.None;
+                foreach (var item in AutomaticRecoveryItems.Options)
+                {
+                    if ((preferences.enabled & item) == 0) continue;
+                    bool reached = item switch
+                    {
+                        RecoveryItem.Hp => AutomaticRecoveryItems.Reached(actor.CurrentHealth, actor.Maximum, preferences.hp),
+                        RecoveryItem.Mp => AutomaticRecoveryItems.Reached(actor.Energy, actor.MaximumEnergy, preferences.mp),
+                        _ => AutomaticRecoveryItems.Reached(unit.Navigation.CheckpointStamina, unit.Navigation.StaminaCapacity, preferences.stamina)
+                    };
+                    if (reached) eligible |= item;
+                    else unit.Inventory.ResetRecoverySuppression(item);
+                }
+
+                if (eligible == RecoveryItem.None || unit.Inventory.IsUsing || unit.SkillOrders.Pending != 0 ||
+                    unit.SkillOrders.HandledManualOrderThisFrame || installationOrders.ContainsKey(actor) ||
+                    actor.CurrentMagazineAction != MagazineAction.None ||
+                    unit.Navigation.OccupiedStation != null || input?.HasManualAimFor(unit) == true ||
+                    !(actor.Current == Order.Stop ||
+                      actor.Current == Order.Move && unit.Navigation.PathFinished(out bool arrived) && arrived)) continue;
+
+                unit.Inventory.TryUseAutomaticRecovery(actor, eligible);
             }
         }
 
