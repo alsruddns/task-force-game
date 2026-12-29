@@ -3,6 +3,7 @@ using System;
 using System.Collections;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.Rendering;
 using UnityEngine.UI;
 
@@ -10,7 +11,7 @@ namespace TaskForce.Rts
 {
     public sealed partial class Map01Probe
     {
-        private IEnumerator VerifyQa49GRecovery()
+        private IEnumerator VerifyQa49GRecovery(bool includePresentation = false)
         {
             yield return null;
             var command = GetComponent<UnitCommand>();
@@ -52,13 +53,84 @@ namespace TaskForce.Rts
                 other.Inventory.Count("energy") == 0 && other.AutomaticRecoveryItems.Equals(options);
             if (!Require(recovered, "one recovery completion")) yield break;
             Debug.Log("TFQA49G_RECOVERY pass=True isolated=True");
-            Application.Quit(0);
+            if (includePresentation) yield return VerifyQa50FPresentation(command, source);
+            else Application.Quit(0);
 
             static bool Require(bool condition, string step)
             {
                 if (!condition)
                 {
                     Debug.LogError("TFQA49G_RECOVERY failed: " + step);
+                    Application.Quit(2);
+                }
+                return condition;
+            }
+        }
+
+        private IEnumerator VerifyQa50FPresentation(UnitCommand command, SquadUnit source)
+        {
+            var selection = GetComponent<UnitSelection>();
+            var input = GetComponent<RtsInputController>();
+            if (!Require(Press("Pause Match") && Press("Open Encyclopedia") && Press("Encyclopedia Tab 5") &&
+                DetailContains(UiText.Get("EncyclopediaRecoveryTitle")), "public recovery guide")) yield break;
+            var link = Enumerable.Range(0, 5).Select(index => GameObject.Find("Encyclopedia Related " + index))
+                .FirstOrDefault(row => row != null && row.GetComponentInChildren<Text>().text == UiText.Get("Growth"));
+            if (!Require(link != null && Press(link.name) && DetailContains(UiText.Get("Growth")) &&
+                Press("Encyclopedia Back") && DetailContains(UiText.Get("EncyclopediaRecoveryTitle")) &&
+                Press("Encyclopedia Back") && Press("Resume Match"), "related page and exact back")) yield break;
+            yield return null;
+
+            if (!Require(Press("Manage control groups") && Press("Assign control group") &&
+                selection.GroupCount(0) == 1 && Press("Close control groups"), "group management")) yield break;
+            selection.Clear();
+            if (!Require(Press("Select group 1") && selection.Selected.Count == 1 && selection.Selected[0] == source,
+                "group selection")) yield break;
+            if (!command.Display.Shows(HudDisplay.Roster)) command.Display.Toggle(HudDisplay.Roster);
+            yield return null;
+            var portrait = GameObject.Find("Select member 1");
+            if (!Require(portrait != null, "portrait")) yield break;
+            input.CameraController.FocusMapPoint(new Vector3(-400, 0, -600));
+            ExecuteEvents.Execute(portrait, new PointerEventData(EventSystem.current)
+                { button = PointerEventData.InputButton.Left, clickCount = 2 }, ExecuteEvents.pointerClickHandler);
+            if (!Require(input.CameraController.Focus == MapRoute.Flat(source.transform.position) &&
+                !source.Navigation.HasDestination, "portrait camera only")) yield break;
+
+            var health = new ItemInstance(InventoryCatalog.FindPickup("health-up"));
+            var actor = source.GetComponent<Combatant>();
+            int before = actor.Maximum;
+            if (!Require(source.Inventory.TryStore(health) && Press("Inventory F1") && source.Inventory.IsUsing,
+                "enhancement use")) yield break;
+            yield return new WaitForSeconds(health.Definition.UseTime + .2f);
+            var effects = GameObject.Find("Active item enhancements")?.GetComponent<Text>().text;
+            if (!Require(effects != null && effects.Contains(UiText.Get(health.Definition.LabelKey)) &&
+                actor.Maximum == before + health.Definition.Magnitude, "active enhancement display")) yield break;
+
+            var pad = CampfirePad;
+            var locker = new ItemInstance(InventoryCatalog.FindPickup("supply-storage"));
+            var stamina = InventoryCatalog.FindPickup("stamina");
+            if (!Require(InstallationResumeFixture.WarpForPlacement(source, pad, Vector3.back) &&
+                source.Inventory.TryStore(locker) && source.Inventory.TryStore(new ItemInstance(stamina)) &&
+                command.PlaceInventoryFlare(source, 0, locker, pad) == SupplyActionResult.Installing,
+                "ordinary locker placement")) yield break;
+            var encounter = command.ActiveEncounter;
+            encounter.AdvanceInstallations(Time.timeAsDouble + locker.Definition.Duration + .1, .01f);
+            var installed = encounter.Installations.SingleOrDefault();
+            if (!Require(installed != null, "locker installed")) yield break;
+            input.SelectInstallation(installed);
+            yield return null;
+            if (!Require(Press("Operate installation") && Press("Supply storage deposit 1"), "locker deposit")) yield break;
+            string caption = GameObject.Find("Supply storage withdraw 0")?.GetComponentInChildren<Text>().text;
+            if (!Require(caption != null && caption.Contains(UiText.Get("InventoryCappedStack",
+                UiText.Get(stamina.LabelKey), 1, stamina.StackLimit)), "locker stack allowance")) yield break;
+
+            Debug.Log("TFQA50F_UI pass=True guide=True group=True camera=True enhancement=True storage=True");
+            Application.Quit(0);
+
+            static bool Require(bool condition, string step)
+            {
+                if (!condition)
+                {
+                    Debug.LogError("TFQA50F_UI failed: " + step);
                     Application.Quit(2);
                 }
                 return condition;
