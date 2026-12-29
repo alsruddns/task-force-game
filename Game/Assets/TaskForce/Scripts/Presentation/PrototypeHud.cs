@@ -188,6 +188,7 @@ namespace TaskForce.Rts
             CreateGrowthPanel(canvas);
             CreateAutoMedicalControls();
             CreateAutomaticRecoveryControls(canvas);
+            if (command.HasMapSettlement) itemEnhancementText = CreateLabel("Active item enhancements", detailsPanel, 8, 48, 480);
             CreateStatusEmphasis();
             hudLabels = canvas.GetComponentsInChildren<Text>(true);
             RefreshDetails();
@@ -597,10 +598,16 @@ namespace TaskForce.Rts
             int idleHeight = growthSelectionHint != null && selection.Selected.Count > 1 ? 96 : 74;
             bool medical = RefreshAutoMedicalControls();
             bool recovery = PositionAutomaticRecoveryButton(medical);
-            int growthOffset = recovery ? 32 : 0;
-            if (growthPanel != null) growthPanel.anchoredPosition = new Vector2(0, command.HasMapSettlement ? 312 + growthOffset : 196);
-            detailsPanel.sizeDelta = new Vector2(496, (medical ? 80 : 48) + growthOffset);
-            squadPanel.sizeDelta = new Vector2(520, hasMember ? (detailsOpen ? (medical ? 210 : 178) + growthOffset : 122) : idleHeight);
+            int controlsOffset = recovery ? 32 : 0;
+            int detailsHeight = (medical ? 80 : 48) + controlsOffset;
+            itemEnhancementRows = RefreshItemEnhancementStatus();
+            int enhancementHeight = itemEnhancementRows * 22;
+            if (enhancementHeight > 0)
+                PositionTop(itemEnhancementText.rectTransform, 8, detailsHeight, 480, enhancementHeight);
+            if (growthPanel != null)
+                growthPanel.anchoredPosition = new Vector2(0, command.HasMapSettlement ? 312 + controlsOffset + enhancementHeight : 196);
+            detailsPanel.sizeDelta = new Vector2(496, detailsHeight + enhancementHeight);
+            squadPanel.sizeDelta = new Vector2(520, hasMember ? (detailsOpen ? 130 + detailsHeight + enhancementHeight : 122) : idleHeight);
             RefreshGrowth();
         }
 
@@ -910,6 +917,7 @@ namespace TaskForce.Rts
             {
                 RefreshSelectionLabel();
                 RefreshGrowthMobility();
+                if (detailsOpen && RefreshItemEnhancementStatus() != itemEnhancementRows) RefreshDetails();
             }
             if (floorRules != null)
             {

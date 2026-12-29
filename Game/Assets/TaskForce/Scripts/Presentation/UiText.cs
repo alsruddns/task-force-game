@@ -512,6 +512,8 @@ namespace TaskForce.Rts
             ["InventoryLoaded"] = ("{0} · {1}/{2}", "{0} · 장전 {1}/{2}"),
             ["InventoryArmor"] = ("{0} · Lv{1}", "{0} · Lv{1}"),
             ["ItemEnergy"] = ("Energy recovery", "에너지 회복제"),
+            ["ActiveHealthEnhancement"] = ("{0} · {1}s · Max HP {2} (+{3:0.##}) · Non-stacking", "{0} · {1}초 · 최대 HP {2} (+{3:0.##}) · 비중첩"),
+            ["ActiveMobilityEnhancement"] = ("{0} · {1}s · Walk {2:0.##} m/s (+{3:0.##} stat) · Non-stacking", "{0} · {1}초 · 보행 {2:0.##} m/s (이동 +{3:0.##}) · 비중첩"),
             ["ItemHealthUp"] = ("Health boost", "체력 강화제"),
             ["ItemMobilityUp"] = ("Mobility boost", "기동 촉진제"),
             ["ItemGuardUp"] = ("Defense boost", "방호 강화제"),

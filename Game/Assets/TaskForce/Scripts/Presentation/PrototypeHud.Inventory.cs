@@ -257,6 +257,34 @@ namespace TaskForce.Rts
             }
         }
 
+        private Text itemEnhancementText;
+        private int itemEnhancementRows;
+        private (int HpSeconds, int MoveSeconds, float HpBonus, float MoveBonus, int MaxHp, float Walk, bool Korean)? shownItemEnhancements;
+
+        private int RefreshItemEnhancementStatus()
+        {
+            if (itemEnhancementText == null) return 0;
+            var actor = detailsOpen && healthSubject?.CanReceiveMatchEffects == true ? healthSubject : null;
+            double now = Time.timeAsDouble;
+            var health = actor?.ReadItemEffect(ItemEffect.HealthUp, now) ?? default;
+            var mobility = actor?.ReadItemEffect(ItemEffect.Mobility, now) ?? default;
+            int hpSeconds = (int)System.Math.Ceiling(health.Remaining);
+            int moveSeconds = (int)System.Math.Ceiling(mobility.Remaining);
+            int rows = (hpSeconds > 0 ? 1 : 0) + (moveSeconds > 0 ? 1 : 0);
+            itemEnhancementText.gameObject.SetActive(rows > 0);
+            if (rows == 0) return 0;
+
+            var state = (hpSeconds, moveSeconds, health.Bonus, mobility.Bonus, actor.Maximum, actor.WalkSpeed, UiText.IsKorean);
+            if (shownItemEnhancements == state) return rows;
+            shownItemEnhancements = state;
+            string hp = hpSeconds > 0
+                ? UiText.Get("ActiveHealthEnhancement", UiText.Get("ItemHealthUp"), hpSeconds, actor.Maximum, health.Bonus) : "";
+            string move = moveSeconds > 0
+                ? UiText.Get("ActiveMobilityEnhancement", UiText.Get("ItemMobilityUp"), moveSeconds, actor.WalkSpeed, mobility.Bonus) : "";
+            itemEnhancementText.text = rows == 2 ? hp + "\n" + move : hp + move;
+            return rows;
+        }
+
         private void RefreshMedicalKitEffect(bool active, double now, bool force = false)
         {
             int seconds = active ? (int)System.Math.Ceiling(healthSubject.MedicalKitRemainingAt(now)) : 0;

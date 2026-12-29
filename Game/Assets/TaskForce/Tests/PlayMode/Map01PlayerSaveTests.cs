@@ -7483,6 +7483,130 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ItemEnhancementDetailsTrackIndependentTimersAndActualStatsThroughContinue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            var first = command.SquadMembers[0];
+            var second = command.SquadMembers[1];
+            string firstId = first.UnitId, secondId = second.UnitId;
+            var actor = first.GetComponent<Combatant>();
+            var other = second.GetComponent<Combatant>();
+            var selection = command.GetComponent<UnitSelection>();
+            var health = InventoryCatalog.FindPickup("health-up");
+            var mobility = InventoryCatalog.FindPickup("mobility-up");
+            int maximum = actor.Maximum;
+            float walk = actor.WalkSpeed;
+            int otherMaximum = other.Maximum;
+            float otherWalk = other.WalkSpeed;
+            float movementBonus = mobility.Magnitude * Map01Layout.MetersPerSecondPerStat;
+
+            Assert.That(first.Inventory.TryStore(new ItemInstance(health)), Is.True);
+            Assert.That(first.Inventory.TryStore(new ItemInstance(health)), Is.True);
+            Assert.That(first.Inventory.TryStore(new ItemInstance(mobility)), Is.True);
+            Assert.That(first.Inventory.TryStore(new ItemInstance(mobility)), Is.True);
+            Assert.That(second.Inventory.TryStore(new ItemInstance(mobility)), Is.True);
+            selection.SelectSingle(first, false);
+            yield return null;
+            Click("Unit Details Button");
+            Assert.That(GameObject.Find("Active item enhancements"), Is.Null);
+            yield return WaitForRecovery(() => GameObject.Find("Inventory F1") != null);
+
+            Click("Inventory F1");
+            Assert.That(first.Inventory.IsUsing, Is.True);
+            Assert.That(command.GetComponent<RtsInputController>().HandleEscape(), Is.True);
+            Assert.That(first.Inventory.Count(health.Id), Is.EqualTo(2));
+            Assert.That(actor.Maximum, Is.EqualTo(maximum));
+            Assert.That(actor.ReadItemEffect(ItemEffect.HealthUp, Time.timeAsDouble).Remaining, Is.Zero);
+
+            actor.ReceiveDirectHealthDamage(40);
+            double currentHp = actor.CurrentHealth;
+            Click("Inventory F1");
+            Assert.That(first.Inventory.IsUsing, Is.True);
+            first.Inventory.AdvanceUse(actor, Time.timeAsDouble + health.UseTime + .01);
+            Assert.That(actor.CurrentHealth, Is.EqualTo(currentHp));
+            Assert.That(actor.Maximum, Is.EqualTo(maximum + health.Magnitude));
+            Assert.That(first.Inventory.Count(health.Id), Is.EqualTo(1));
+            Click("Inventory F2");
+            Assert.That(first.Inventory.IsUsing, Is.True);
+            yield return WaitForRecovery(() => !first.Inventory.IsUsing);
+            Assert.That(first.Inventory.Count(mobility.Id), Is.EqualTo(1));
+            Assert.That(actor.WalkSpeed, Is.EqualTo(walk + movementBonus).Within(.001));
+            Assert.That(other.Maximum, Is.EqualTo(otherMaximum));
+            Assert.That(other.WalkSpeed, Is.EqualTo(otherWalk));
+            yield return WaitForRecovery(() => DetailContains(UiText.Get(health.LabelKey)) && DetailContains(UiText.Get(mobility.LabelKey)));
+            Assert.That(DetailContains(actor.Maximum.ToString()), Is.True);
+            Assert.That(DetailContains(UiText.Get("GrowthMobilityValue", actor.WalkSpeed)), Is.True);
+            string initialCaption = GameObject.Find("Active item enhancements").GetComponent<Text>().text;
+            yield return WaitForRecovery(() => GameObject.Find("Active item enhancements").GetComponent<Text>().text != initialCaption &&
+                actor.ReadItemEffect(ItemEffect.Mobility, Time.timeAsDouble).Remaining < mobility.Duration - 1);
+
+            double hpBeforeReuse = actor.ReadItemEffect(ItemEffect.HealthUp, Time.timeAsDouble).Remaining;
+            double mobilityBeforeReuse = actor.ReadItemEffect(ItemEffect.Mobility, Time.timeAsDouble).Remaining;
+            Click("Inventory F1");
+            yield return WaitForRecovery(() => !first.Inventory.IsUsing);
+            Click("Inventory F2");
+            yield return WaitForRecovery(() => !first.Inventory.IsUsing);
+            Assert.That(first.Inventory.Count(health.Id), Is.Zero);
+            Assert.That(first.Inventory.Count(mobility.Id), Is.Zero);
+            Assert.That(actor.ReadItemEffect(ItemEffect.HealthUp, Time.timeAsDouble).Remaining, Is.GreaterThan(hpBeforeReuse));
+            Assert.That(actor.ReadItemEffect(ItemEffect.Mobility, Time.timeAsDouble).Remaining, Is.GreaterThan(mobilityBeforeReuse));
+            Assert.That(actor.Maximum, Is.EqualTo(maximum + health.Magnitude));
+            Assert.That(actor.WalkSpeed, Is.EqualTo(walk + movementBonus).Within(.001));
+
+            selection.SelectSingle(second, false);
+            yield return WaitForRecovery(() => GameObject.Find("Active item enhancements") == null);
+            Click("Inventory F1");
+            yield return WaitForRecovery(() => !second.Inventory.IsUsing);
+            yield return WaitForRecovery(() => DetailContains(UiText.Get(mobility.LabelKey)));
+            Assert.That(DetailContains(UiText.Get(health.LabelKey)), Is.False);
+            Assert.That(other.ReadItemEffect(ItemEffect.HealthUp, Time.timeAsDouble).Remaining, Is.Zero);
+
+            const string slot = "Independent enhancements";
+            yield return SaveGeneratorAndReturn(profile, slot);
+            var (restored, saved) = ContinueGeneratorSave(profile, slot);
+            command = restored;
+            SkipRoamingFixture(command.ActiveEncounter);
+            var firstEffects = saved.squad.members.Single(unit => unit.unitId == firstId).effects;
+            Assert.That(firstEffects.Count(effect => effect.id == "item:HealthUp"), Is.EqualTo(1));
+            Assert.That(firstEffects.Count(effect => effect.id == "item:Mobility"), Is.EqualTo(1));
+            first = command.SquadMembers.Single(unit => unit.UnitId == firstId);
+            second = command.SquadMembers.Single(unit => unit.UnitId == secondId);
+            actor = first.GetComponent<Combatant>();
+            other = second.GetComponent<Combatant>();
+            Assert.That(actor.Maximum, Is.EqualTo(maximum + health.Magnitude));
+            Assert.That(actor.WalkSpeed, Is.EqualTo(walk + movementBonus).Within(.001));
+            Assert.That(other.Maximum, Is.EqualTo(otherMaximum));
+            Assert.That(other.WalkSpeed, Is.EqualTo(otherWalk + movementBonus).Within(.001));
+            double now = Time.timeAsDouble;
+            double expires = actor.ReadItemEffect(ItemEffect.HealthUp, now).Remaining;
+            Assert.That(expires, Is.EqualTo(firstEffects.Single(effect => effect.id == "item:HealthUp").remaining).Within(.1));
+            selection = command.GetComponent<UnitSelection>();
+            selection.SelectSingle(first, false);
+            yield return null;
+            Click("Unit Details Button");
+            Assert.That(DetailContains(UiText.Get(health.LabelKey)) && DetailContains(UiText.Get(mobility.LabelKey)), Is.True);
+
+            actor.AdvanceItemEffects(now + expires + .001);
+            Assert.That(actor.Maximum, Is.EqualTo(maximum));
+            Assert.That(actor.WalkSpeed, Is.EqualTo(walk + movementBonus).Within(.001));
+            yield return WaitForRecovery(() => !DetailContains(UiText.Get(health.LabelKey)));
+            Assert.That(DetailContains(UiText.Get(mobility.LabelKey)), Is.True);
+            actor.AdvanceItemEffects(now + mobility.Duration + 1);
+            Assert.That(actor.WalkSpeed, Is.EqualTo(walk).Within(.001));
+            Assert.That(other.WalkSpeed, Is.EqualTo(otherWalk + movementBonus).Within(.001));
+            yield return WaitForRecovery(() => GameObject.Find("Active item enhancements") == null);
+
+            static bool DetailContains(string value) => GameObject.Find("Active item enhancements")?.GetComponent<Text>()
+                .text.Contains(value, StringComparison.Ordinal) == true;
+        }
+
+        [UnityTest]
         public IEnumerator FormationRecoveryPresetDeploysDistinctSameNameMembersAndKeepsLiveEditsSeparate()
         {
             string presetKey = "taskforce.qa-tests." + System.Guid.NewGuid().ToString("N");

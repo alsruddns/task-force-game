@@ -43,6 +43,10 @@ namespace TaskForce.Rts
         private float MedicalKitRecoveryAt(double now) =>
             itemBuffs.TryGetValue(ItemEffect.Medical, out var buff) && now < buff.Until ? buff.Value : 0;
 
+        internal (float Bonus, double Remaining) ReadItemEffect(ItemEffect effect, double now) =>
+            itemBuffs.TryGetValue(effect, out var buff) && now < buff.Until
+                ? (buff.Value, CheckpointNumber.Remaining(buff.Until, now)) : default;
+
         internal double MedicalKitRemainingAt(double now) =>
             itemBuffs.TryGetValue(ItemEffect.Medical, out var buff) ? CheckpointNumber.Remaining(buff.Until, now) : 0;
 
