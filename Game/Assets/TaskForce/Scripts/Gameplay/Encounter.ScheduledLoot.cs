@@ -22,16 +22,6 @@ namespace TaskForce.Rts
             return null;
         }
 
-        private static readonly LootCandidate[] QaGearCatalog =
-        {
-            new("armor.basic", LootGroup.Equipment, tier: 1, isArmor: true),
-            new("armor.light", LootGroup.Equipment, tier: 1, isArmor: true),
-            new("armor.reinforced", LootGroup.Equipment, tier: 2, isArmor: true),
-            new("armor.special", LootGroup.Equipment, tier: 2, isArmor: true),
-            new("armor.special-suit", LootGroup.Equipment, tier: 3, isArmor: true),
-            new("armor.heavy", LootGroup.Equipment, tier: 3, isArmor: true)
-        };
-
         internal ScheduledLootSession ScheduledLoot { get; private set; }
         private LootCandidate[] scheduledCatalog;
         private bool scheduledGearQa, scheduledSeatQa;
@@ -42,7 +32,7 @@ namespace TaskForce.Rts
             scheduledGearQa = gearQa;
             scheduledCatalog = gearQa ? ApprovedBasicAndInstallationLoot
                 .Concat(EquipmentContent.ApprovedOtherGear.Select(item => new LootCandidate(item.Id, LootGroup.OtherEquipment, tier: item.Level)))
-                .Concat(QaGearCatalog)
+                .Concat(FarmPolicy.ApprovedArmors)
                 .Concat(ApprovedEquipmentCatalog.Entries.Where(entry => entry.Status == EquipmentCatalogStatus.QaPart)
                     .Select(entry => new LootCandidate(entry.Id, LootGroup.Parts, tier: entry.Tier))).ToArray() : ApprovedBasicAndInstallationLoot;
             var resolve = CheckpointItemLookup();

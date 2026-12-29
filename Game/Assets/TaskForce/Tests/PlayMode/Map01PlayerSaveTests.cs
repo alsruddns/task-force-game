@@ -1721,6 +1721,83 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ProductionArmorPlacesAndEquipsThroughMapHudAndContinue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            yield return null;
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            Assert.That(encounter.ScheduledLoot, Is.Null);
+            Assert.That(Attempts(encounter.Farming), Is.EqualTo(10));
+            int startPlaced = GroundArmor().Length;
+            Assert.That(startPlaced, Is.EqualTo(encounter.Farming.ArmorPlaced));
+            Assert.That(GroundArmor().All(crate => crate.Equipment.Level == 1), Is.True);
+            encounter.AdvanceFarm(840);
+            Assert.That(GroundArmor().All(crate => crate.Equipment.Level == 1), Is.True);
+            encounter.AdvanceFarm(1050);
+            if (Environment.GetCommandLineArgs().Contains("-tfFarmSeed"))
+                Assert.That(GroundArmor().Any(crate => crate.Equipment.Level == 2), Is.True);
+            encounter.AdvanceFarm(1800);
+            Assert.That(Attempts(encounter.Farming), Is.EqualTo(90));
+            Assert.That(GroundArmor().All(crate => crate.Equipment.Level < 3), Is.True);
+            encounter.AdvanceFarm(2100);
+            Assert.That(Attempts(encounter.Farming), Is.EqualTo(120));
+            var armor = GroundArmor();
+            Assert.That(armor, Has.Length.EqualTo(encounter.Farming.ArmorPlaced));
+            var approved = FarmPolicy.ApprovedArmors.Select(item => item.Id).ToArray();
+            Assert.That(armor.All(crate => approved.Contains(crate.Equipment.Id) &&
+                crate.CaptureSupply(Time.timeAsDouble, 1).items.Length == 1), Is.True);
+            Assert.That(armor.Where(crate => crate.Equipment.Level == 3).GroupBy(crate => crate.Equipment.Id)
+                .All(group => group.Count() <= 2), Is.True);
+            Debug.Log($"TFCORE38J: startPlaced={startPlaced}; armorPlaced={armor.Length}; reserved={encounter.Farming.EquipmentReserved}; unplaced={encounter.Farming.ArmorUnplaced}; tiers={string.Join(",", armor.GroupBy(crate => crate.Equipment.Level).OrderBy(group => group.Key).Select(group => group.Count()))}.");
+
+            var crateToEquip = armor.First(crate => crate.Equipment.Id == "armor.light");
+            var unit = command.SquadMembers.Single();
+            Assert.That(unit.Navigation.Agent.Warp(crateToEquip.Position), Is.True);
+            var previousArmor = unit.Inventory.At(UnitInventory.ArmorSlot);
+            string pickedId = crateToEquip.CaptureSupply(Time.timeAsDouble, 1).items.Single().id;
+            Click("Select member 1");
+            yield return null;
+            Click("Take Treatment Button");
+            Assert.That(crateToEquip.CaptureSupply(Time.timeAsDouble, 1).items.Single().id,
+                Is.EqualTo(previousArmor.InstanceId.ToString("N")));
+            var equipped = unit.Inventory.At(UnitInventory.ArmorSlot);
+            Assert.That(equipped.InstanceId.ToString("N"), Is.EqualTo(pickedId));
+            Assert.That(equipped.Definition.Id, Is.EqualTo("armor.light"));
+            Assert.That(unit.GetComponent<Combatant>().MaximumShield, Is.EqualTo(30));
+            var remaining = GroundArmor().Select(crate => crate.EntityId).ToArray();
+
+            yield return SaveGeneratorAndReturn(profile, "Production ordinary armor");
+            (command, _) = ContinueGeneratorSave(profile, "Production ordinary armor");
+            yield return null;
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter, Is.Not.Null);
+            unit = command.SquadMembers.Single();
+            Assert.That(unit.Inventory.At(UnitInventory.ArmorSlot).InstanceId, Is.EqualTo(equipped.InstanceId));
+            Assert.That(unit.GetComponent<Combatant>().MaximumShield, Is.EqualTo(30));
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            yield return null;
+            yield return null;
+            Assert.That(GameObject.Find("Inventory F8").GetComponentInChildren<Text>().text,
+                Does.Contain(UiText.Get(equipped.Definition.LabelKey)));
+            encounter.AdvanceFarm(2100);
+            Assert.That(Attempts(encounter.Farming), Is.EqualTo(120));
+            Assert.That(GroundArmor().Select(crate => crate.EntityId), Is.EquivalentTo(remaining));
+
+            SupplyCrate[] GroundArmor() => encounter.SupplyCrates.Where(crate => crate.Source == SupplySource.Farm &&
+                !crate.IsEmpty && crate.Equipment?.Kind == ItemKind.Armor).ToArray();
+
+            static int Attempts(FarmSession farm) => farm.ArmorPlaced + farm.EquipmentReserved + farm.ArmorUnplaced;
+        }
+
+        [UnityTest]
         public IEnumerator ProductionSpecialSuppliesPlaceLightsAndContinueWithoutDuplicateRounds()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

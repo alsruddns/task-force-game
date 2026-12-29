@@ -203,6 +203,8 @@ namespace TaskForce.Rts
         public int basicSupplyVersion, installationVersion, installationPlaced, installationSkippedReserved;
         public int otherEquipmentVersion, otherEquipmentPlaced;
         public int specialSupplyVersion, specialPlaced, specialSkippedUnavailable, specialSkippedFuel, specialUnplaced;
+        public int equipmentVersion, armorPlaced, equipmentReserved, armorUnplaced;
+        public ScheduledLootCheckpoint.ItemSuccess[] armorTierThree;
         public ScheduledLootCheckpoint.ItemSuccess[] otherEquipmentTierThree;
         public RandomCheckpoint choice, position;
         internal bool Valid => cycles >= 0 && next >= 0 && levelThree >= 0 && generators >= 0 && guaranteed >= 0 &&

@@ -54,6 +54,16 @@ namespace TaskForce.Rts
             new("flare-tool", 15), new("fuel", 10)
         };
 
+        internal static readonly LootCandidate[] ApprovedArmors =
+        {
+            new("armor.basic", LootGroup.Equipment, tier: 1, isArmor: true),
+            new("armor.light", LootGroup.Equipment, tier: 1, isArmor: true),
+            new("armor.reinforced", LootGroup.Equipment, tier: 2, isArmor: true),
+            new("armor.special", LootGroup.Equipment, tier: 2, isArmor: true),
+            new("armor.special-suit", LootGroup.Equipment, tier: 3, isArmor: true),
+            new("armor.heavy", LootGroup.Equipment, tier: 3, isArmor: true)
+        };
+
         internal static readonly LootCandidate[] ApprovedInstallationLoot =
         {
             new("barricade", LootGroup.Installation, weight: 25, quantity: 2),

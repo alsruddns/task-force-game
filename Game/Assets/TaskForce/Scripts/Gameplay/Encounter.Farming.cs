@@ -39,7 +39,8 @@ namespace TaskForce.Rts
             positionRandom = new CheckpointRandom(matchSeed ^ FarmPositionSeedSalt);
             Farming = new FarmSession(policy, farmLayout.regions.Length, matchSeed, fixedGenerators,
                 approvedBasicSupply: !scheduledLootQa, approvedInstallations: !scheduledLootQa,
-                approvedOtherEquipment: !scheduledLootQa, approvedSpecialSupplies: !scheduledLootQa);
+                approvedOtherEquipment: !scheduledLootQa, approvedSpecialSupplies: !scheduledLootQa,
+                approvedEquipment: !scheduledLootQa);
             farmStarted = Time.timeAsDouble;
             if (scheduledLootQa) PrepareScheduledLoot(policy, scheduledGearQa);
             if (!deferPopulation) AdvanceFarm(0);
@@ -80,6 +81,7 @@ namespace TaskForce.Rts
                     definition = EquipmentContent.ProductionCarriedGear(tier, maximumLevel, ticket - tierTicket);
                     if (definition == null) return null;
                     break;
+                case "armor.basic": definition = InventoryCatalog.StartingArmor(Config.coreStartingArmor); break;
                 case "primary":
                 case "armor":
                     var kind = roll.Category == "primary" ? ItemKind.Primary : ItemKind.Armor;
@@ -90,7 +92,8 @@ namespace TaskForce.Rts
                     definition = eligible[random.Next(eligible.Length)];
                     break;
                 default:
-                    definition = EquipmentContent.Find(roll.Category);
+                    definition = roll.Group == FarmSession.ApprovedArmorGroup ? InventoryCatalog.FindPickup(roll.Category) :
+                        EquipmentContent.Find(roll.Category);
                     if (definition == null)
                     {
                         var candidates = EquipmentContent.Candidates(roll.Category).Where(item => item.Level <= maximumLevel).ToArray();

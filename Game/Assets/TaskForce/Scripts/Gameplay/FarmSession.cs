@@ -36,11 +36,16 @@ namespace TaskForce.Rts
             }
         }
 
+        internal const string ApprovedArmorGroup = "approved-armor";
+        private const int ApprovedArmorWeight = 40;
+
         private readonly FarmPolicy policy;
         private readonly int regions;
         private CheckpointRandom random;
         private int next;
         private bool approvedBasicSupply, approvedInstallations, approvedOtherEquipment, approvedSpecialSupplies;
+        private bool approvedEquipment;
+        private Dictionary<string, int> armorTierThree = new(StringComparer.Ordinal);
         private Dictionary<string, int> otherEquipmentTierThree = new(StringComparer.Ordinal);
         internal int Cycles { get; private set; }
         internal int LevelThreeCount { get; private set; }
@@ -59,9 +64,13 @@ namespace TaskForce.Rts
         internal int SpecialSkippedFuel { get; private set; }
         internal int SpecialUnplaced { get; private set; }
 
+        internal int ArmorPlaced { get; private set; }
+        internal int EquipmentReserved { get; private set; }
+        internal int ArmorUnplaced { get; private set; }
+
         internal FarmSession(FarmPolicy policy, int regions, int seed, int fixedGenerators = 0,
             bool approvedBasicSupply = false, bool approvedInstallations = false, bool approvedOtherEquipment = false,
-            bool approvedSpecialSupplies = false)
+            bool approvedSpecialSupplies = false, bool approvedEquipment = false)
         {
             if (!policy.ValidFor(regions)) throw new ArgumentException("Invalid farming policy.", nameof(policy));
             this.policy = policy;
@@ -70,6 +79,7 @@ namespace TaskForce.Rts
             this.approvedInstallations = approvedInstallations;
             this.approvedOtherEquipment = approvedOtherEquipment;
             this.approvedSpecialSupplies = approvedSpecialSupplies;
+            this.approvedEquipment = approvedEquipment;
             if (fixedGenerators < 0 || fixedGenerators > policy.generatorLimit)
                 throw new ArgumentOutOfRangeException(nameof(fixedGenerators));
             GeneratorCount = fixedGenerators;
@@ -89,12 +99,16 @@ namespace TaskForce.Rts
             specialSupplyVersion = approvedSpecialSupplies ? 1 : 0, specialPlaced = SpecialPlaced,
             specialSkippedUnavailable = SpecialSkippedUnavailable, specialSkippedFuel = SpecialSkippedFuel,
             specialUnplaced = SpecialUnplaced,
+            equipmentVersion = approvedEquipment ? 1 : 0, armorPlaced = ArmorPlaced,
+            equipmentReserved = EquipmentReserved, armorUnplaced = ArmorUnplaced,
+            armorTierThree = armorTierThree.OrderBy(entry => entry.Key, StringComparer.Ordinal)
+                .Select(entry => new ScheduledLootCheckpoint.ItemSuccess { id = entry.Key, count = entry.Value }).ToArray(),
             choice = random.Snapshot, position = positions.Snapshot
         };
 
         internal FarmSession RestorePreview(FarmCheckpoint saved)
         {
-            if (saved?.Valid != true || saved.specialSupplyVersion is < 0 or > 1 ||
+            if (saved?.Valid != true || !ValidEquipmentCounts(saved) || saved.specialSupplyVersion is < 0 or > 1 ||
                 saved.specialPlaced < 0 || saved.specialSkippedUnavailable < 0 || saved.specialSkippedFuel < 0 ||
                 saved.specialUnplaced < 0 || saved.specialUnplaced > saved.unplaced ||
                 (long)saved.specialPlaced + saved.specialSkippedUnavailable + saved.specialSkippedFuel + saved.specialUnplaced !=
@@ -111,7 +125,7 @@ namespace TaskForce.Rts
                 saved.otherEquipmentVersion is < 0 or > 1 || saved.otherEquipmentPlaced < 0 ||
                 saved.otherEquipmentPlaced > (saved.otherEquipmentVersion == 1
                     ? (long)saved.cycles * ScheduledLootSession.SlotCount(LootGroup.OtherEquipment, 0) : 0) ||
-                (long)saved.installationPlaced + saved.otherEquipmentPlaced + saved.specialPlaced > saved.spawned - saved.consumables ||
+                (long)saved.installationPlaced + saved.otherEquipmentPlaced + saved.specialPlaced + saved.armorPlaced > saved.spawned - saved.consumables ||
                 saved.generators > policy.generatorLimit || saved.levelThree > policy.levelThreeLimit) return null;
 
             var otherTierThree = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -120,6 +134,13 @@ namespace TaskForce.Rts
                     !EquipmentContent.ApprovedOtherGear.Any(item => item.Id == entry.id && item.Level == 3) ||
                     !otherTierThree.TryAdd(entry.id, entry.count)) return null;
             if (otherTierThree.Values.Sum(value => (long)value) > saved.otherEquipmentPlaced) return null;
+            var armorCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var entry in saved.armorTierThree ?? Array.Empty<ScheduledLootCheckpoint.ItemSuccess>())
+                if (entry.count is < 1 or > ScheduledLootSession.TierThreePerId ||
+                    !FarmPolicy.ApprovedArmors.Any(item => item.Id == entry.id && item.Tier == 3) ||
+                    !armorCounts.TryAdd(entry.id, entry.count)) return null;
+            if (armorCounts.Values.Sum(value => (long)value) > saved.armorPlaced) return null;
+
             var restored = (FarmSession)MemberwiseClone();
             restored.random = CheckpointRandom.FromCheckpoint(saved.choice);
             restored.next = saved.next;
@@ -134,6 +155,11 @@ namespace TaskForce.Rts
             restored.SpecialSkippedFuel = saved.specialSkippedFuel;
             restored.SpecialUnplaced = saved.specialUnplaced;
             restored.otherEquipmentTierThree = otherTierThree;
+            restored.approvedEquipment = saved.equipmentVersion == 1;
+            restored.ArmorPlaced = saved.armorPlaced;
+            restored.EquipmentReserved = saved.equipmentReserved;
+            restored.ArmorUnplaced = saved.armorUnplaced;
+            restored.armorTierThree = armorCounts;
             restored.InstallationPlaced = saved.installationPlaced;
             restored.InstallationSkippedReserved = saved.installationSkippedReserved;
             restored.LevelThreeCount = saved.levelThree;
@@ -144,6 +170,19 @@ namespace TaskForce.Rts
             restored.MissingDefinitions = saved.missing;
             restored.Unplaced = saved.unplaced;
             return restored;
+        }
+
+        private bool ValidEquipmentCounts(FarmCheckpoint saved)
+        {
+            if (saved.equipmentVersion is < 0 or > 1 || saved.armorPlaced < 0 || saved.equipmentReserved < 0 ||
+                saved.armorUnplaced < 0 || saved.armorUnplaced > saved.unplaced) return false;
+
+            int earlyCycles = (ScheduledLootSession.TierThreeAt - 1) / policy.intervalSeconds + 1;
+            int early = Math.Min(saved.cycles, earlyCycles);
+            long attempts = (long)early * ScheduledLootSession.SlotCount(LootGroup.Equipment, 0) +
+                (long)(saved.cycles - early) * ScheduledLootSession.SlotCount(LootGroup.Equipment, ScheduledLootSession.TierThreeAt);
+            return (long)saved.armorPlaced + saved.equipmentReserved + saved.armorUnplaced ==
+                (saved.equipmentVersion == 1 ? attempts : 0);
         }
 
         internal bool Advance(double elapsed, Func<Roll, int, Random, Candidate?> resolve,
@@ -172,7 +211,8 @@ namespace TaskForce.Rts
                     {
                         if (random.Next(100) >= chance) continue;
                         var entry = Pick(group.entries);
-                        if (approvedOtherEquipment && entry.id == "passive-gear") continue;
+                        if ((approvedOtherEquipment && entry.id == "passive-gear") ||
+                            (approvedEquipment && (entry.id is "primary" or "armor"))) continue;
                         Generate(new Roll(group.id, entry, -1, seconds, level), resolve, place);
                     }
                 }
@@ -180,6 +220,7 @@ namespace TaskForce.Rts
                 else if (placeSupport != null) Spawned += placeSupport(seconds);
                 if (approvedOtherEquipment) GenerateOtherEquipment(seconds, place);
                 if (approvedSpecialSupplies) GenerateSpecialSupplies(seconds, place);
+                if (approvedEquipment) GenerateApprovedArmor(seconds, resolve, place);
             } while (elapsed >= next);
             return true;
         }
@@ -255,6 +296,42 @@ namespace TaskForce.Rts
             }
         }
 
+        private void GenerateApprovedArmor(int seconds, Func<Roll, int, Random, Candidate?> resolve,
+            Func<Roll, Candidate, FarmPlacement> place)
+        {
+            var choices = new CheckpointRandom(unchecked((random.Snapshot.seed ^ 0x38b31) + seconds));
+            for (int draw = 0; draw < ScheduledLootSession.SlotCount(LootGroup.Equipment, seconds); draw++)
+            {
+                if (choices.Next(100) >= ApprovedArmorWeight)
+                {
+                    EquipmentReserved++;
+                    continue;
+                }
+
+                var item = PickApprovedArmor(ScheduledLootSession.TierAt(seconds, choices.Next(100)), choices);
+                var roll = new Roll(ApprovedArmorGroup, new FarmPolicy.Entry(item.Id, 1), -1, seconds, item.Tier);
+                var resolved = resolve(roll, item.Tier, choices);
+                if (!resolved.HasValue || resolved.Value.Definition.Kind != ItemKind.Armor ||
+                    resolved.Value.Definition.Id != item.Id || resolved.Value.Level != item.Tier)
+                {
+                    EquipmentReserved++;
+                    continue;
+                }
+                PlaceResolved(roll, resolved.Value, place);
+            }
+        }
+
+        private LootCandidate PickApprovedArmor(int requestedTier, Random choices)
+        {
+            for (int tier = requestedTier; tier >= 1; tier--)
+            {
+                var eligible = FarmPolicy.ApprovedArmors.Where(item => item.Tier == tier &&
+                    (item.Tier != 3 || armorTierThree.GetValueOrDefault(item.Id) < ScheduledLootSession.TierThreePerId)).ToArray();
+                if (eligible.Length != 0) return eligible[choices.Next(eligible.Length)];
+            }
+            throw new InvalidOperationException("No eligible tier-one armor in the approved catalog.");
+        }
+
         private FarmPolicy.Entry Pick(FarmPolicy.Entry[] entries) => Pick(entries, random);
 
         private static FarmPolicy.Entry Pick(FarmPolicy.Entry[] entries, Random choices)
@@ -297,15 +374,23 @@ namespace TaskForce.Rts
                         if (selected.Level == 3)
                             otherEquipmentTierThree[roll.Category] = otherEquipmentTierThree.GetValueOrDefault(roll.Category) + 1;
                     }
+                    else if (roll.Group == ApprovedArmorGroup)
+                    {
+                        ArmorPlaced++;
+                        if (selected.Level == 3)
+                            armorTierThree[roll.Category] = armorTierThree.GetValueOrDefault(roll.Category) + 1;
+                    }
                     else if (selected.Level == 3) LevelThreeCount += roll.Quantity;
                     break;
                 case FarmPlacement.NoPosition:
                     Unplaced++;
                     if (roll.Group == "special-supplies") SpecialUnplaced++;
+                    if (roll.Group == ApprovedArmorGroup) ArmorUnplaced++;
                     break;
                 default:
                     MissingDefinitions++;
                     if (roll.Group == "special-supplies") SpecialSkippedUnavailable++;
+                    if (roll.Group == ApprovedArmorGroup) EquipmentReserved++;
                     break;
             }
         }

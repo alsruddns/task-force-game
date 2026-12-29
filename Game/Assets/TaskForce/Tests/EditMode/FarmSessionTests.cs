@@ -8,6 +8,58 @@ namespace TaskForce.Rts.Tests
     public sealed class FarmSessionTests
     {
         [Test]
+        public void ApprovedArmorUsesTimeTiersAndPersistsIndependentSuccessfulCaps()
+        {
+            var policy = new FarmPolicy();
+            var fresh = new FarmSession(policy, 7, 123, approvedEquipment: true);
+            var placed = new List<(string Id, int Tier, int Seconds)>();
+            bool denyFirst = true;
+            fresh.Advance(2100, Resolve, Place);
+            Assert.That(fresh.ArmorUnplaced, Is.EqualTo(1));
+            Assert.That(fresh.ArmorPlaced + fresh.EquipmentReserved + fresh.ArmorUnplaced, Is.EqualTo(120));
+            Assert.That(placed.Where(row => row.Seconds < 900).All(row => row.Tier == 1), Is.True);
+            Assert.That(placed.Where(row => row.Seconds < 1800).All(row => row.Tier < 3), Is.True);
+            Assert.That(placed.Any(row => row.Seconds >= 900 && row.Seconds < 1800 && row.Tier == 2), Is.True);
+            var state = fresh.Capture(new CheckpointRandom(123));
+            var legacy = new FarmSession(policy, 7, 123);
+            legacy.Advance(0, (_, _, _) => null, Place);
+            var restoredLegacy = fresh.RestorePreview(legacy.Capture(new CheckpointRandom(123)));
+            Assert.That(restoredLegacy.Advance(210, (_, _, _) => null, Place), Is.True);
+            Assert.That(restoredLegacy.EquipmentReserved + restoredLegacy.ArmorPlaced, Is.Zero);
+
+            var restored = legacy.RestorePreview(state);
+            Assert.That(restored, Is.Not.Null);
+            Assert.That(restored.Advance(2100, Resolve, Place), Is.False);
+            Assert.That(restored.Advance(8400, Resolve, Place), Is.True);
+            Assert.That(placed.Where(row => row.Tier == 3).GroupBy(row => row.Id).Select(group => (group.Key, group.Count())),
+                Is.EquivalentTo(new[] { ("armor.special-suit", 2), ("armor.heavy", 2) }));
+            Assert.That(placed.Any(row => row.Seconds >= 8190 && row.Tier < 3), Is.True);
+            Assert.That(restored.LevelThreeCount, Is.Zero);
+            state.armorPlaced++;
+            Assert.That(legacy.RestorePreview(state), Is.Null);
+
+            static FarmSession.Candidate? Resolve(FarmSession.Roll roll, int level, Random choices)
+            {
+                if (roll.Group != FarmSession.ApprovedArmorGroup) return null;
+                var item = roll.Category == "armor.basic" ? InventoryCatalog.StartingArmor(new CombatArmor()) :
+                    InventoryCatalog.FindPickup(roll.Category);
+                return new FarmSession.Candidate(item, item.Level);
+            }
+
+            FarmPlacement Place(FarmSession.Roll roll, FarmSession.Candidate candidate)
+            {
+                Assert.That(roll.Quantity, Is.EqualTo(1));
+                if (denyFirst)
+                {
+                    denyFirst = false;
+                    return FarmPlacement.NoPosition;
+                }
+                placed.Add((candidate.Definition.Id, candidate.Level, roll.Seconds));
+                return FarmPlacement.Spawned;
+            }
+        }
+
+        [Test]
         public void ApprovedSpecialSuppliesTrackEachSlotAndKeepLegacySavePolicy()
         {
             var policy = new FarmPolicy();
