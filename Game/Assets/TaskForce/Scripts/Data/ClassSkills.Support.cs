@@ -14,6 +14,7 @@ namespace TaskForce.Rts
             }, null, (actor, target, _) => actor.CanPlaceSkillBarricade(target.Point), labelKey: "SkillBarricade",
             tryCommit: (actor, target, rank) => actor.PlaceSkillBarricade(target.Point, target.Yaw, rank.InstallationHealth));
 
+        internal const double EngineerInstallationHealthMultiplier = 1.2;
         internal const float DefensivePositionRadius = 60;
         internal const double DefensivePositionReduction = .15;
 

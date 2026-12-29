@@ -173,7 +173,9 @@ namespace TaskForce.Rts
 
         private bool HealthStateValid => LegacyCampfireHealth ||
             CheckpointNumber.Time(maximum) && CheckpointNumber.Time(baseMaximum) && baseMaximum > 0 &&
-                maximum >= baseMaximum && CheckpointNumber.Time(health) && health > 0 && health <= maximum;
+                maximum >= baseMaximum && CheckpointNumber.Time(health) && health > 0 && health <= maximum &&
+                (kind != InstallationKind.Campfire || baseMaximum == EquipmentContent.CampfireHealth ||
+                    baseMaximum == EquipmentContent.CampfireHealth * ClassSkills.EngineerInstallationHealthMultiplier);
 
         private bool TimerStateValid => kind == InstallationKind.Campfire
             ? revealRadius == 0 && CheckpointNumber.Time(remaining) && remaining > 0 && remaining <= EquipmentContent.CampfireLifetime + .000001

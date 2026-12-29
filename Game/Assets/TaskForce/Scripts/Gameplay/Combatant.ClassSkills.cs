@@ -69,7 +69,8 @@ namespace TaskForce.Rts
             CanStartReconLeap(point, range) && encounter.TryLandReconLeap(navigation, point, range);
         internal SquadUnit InstallationOwner => squadMember;
         internal bool CanRepairInstallations => ClassRole == ClassSkills.Engineer && ClassRank(GrowthSkill.Training) >= 2;
-        internal double InstallationHealthMultiplier => ClassRole == ClassSkills.Engineer && ClassRank(GrowthSkill.Training) >= 3 ? 1.2 : 1;
+        internal double InstallationHealthMultiplier => ClassRole == ClassSkills.Engineer && ClassRank(GrowthSkill.Training) >= 3
+            ? ClassSkills.EngineerInstallationHealthMultiplier : 1;
 
         internal void ReceiveInstallationEnergy(double amount, SquadUnit owner = null)
         {
