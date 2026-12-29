@@ -580,6 +580,8 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal bool NaturalHealthRecoveryBlocked => HasInjury(Injury.AdvancedInfection);
+
         internal void Recover(float seconds)
         {
             if (!CanReceiveMatchEffects || !float.IsFinite(seconds) || seconds <= 0) return;
@@ -590,7 +592,7 @@ namespace TaskForce.Rts
             if (roleStats.HasValue)
             {
                 double beforeHealth = health, beforeEnergy = Energy;
-                if (!HasInjury(Injury.AdvancedInfection))
+                if (!NaturalHealthRecoveryBlocked)
                     health = System.Math.Min(Maximum, health + seconds * RecoveryRate(GrowthAttribute.Health));
                 Energy = System.Math.Min(MaximumEnergy, Energy + seconds * RecoveryRate(GrowthAttribute.Energy));
                 encounter.Statistics?.NaturalRecovery(squadMember, health - beforeHealth, Energy - beforeEnergy);

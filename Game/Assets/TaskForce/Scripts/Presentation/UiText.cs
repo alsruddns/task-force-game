@@ -792,6 +792,7 @@ namespace TaskForce.Rts
             ["SkillMedicAidTooltip"] = ("{0} · Heal {1} HP and treat injuries\nBase {2} MP · Base CD {3}s", "{0} · HP {1} 회복 및 부상 치료\n기본 {2} MP · 기본 쿨타임 {3}초"),
             ["SkillMedicRecoveryTooltip"] = ("{0} · Cure infection · +{1} HP/s for {2}s\nBase {3} MP · Base CD {4}s", "{0} · 감염 해제 · 초당 HP +{1}, {2}초\n기본 {3} MP · 기본 쿨타임 {4}초"),
             ["SkillMedicReviveTooltip"] = ("{0} · {1}% HP · Cast {2}s\nBase {3} MP · Base CD {4}s", "{0} · HP {1}% · 시전 {2}초\n기본 {3} MP · 기본 쿨타임 {4}초"),
+            ["SkillMedicRecoveryPaused"] = ("HP recovery paused (+{0}/s, {1}s left)", "HP 회복 중단 (초당 +{0}, {1}초 남음)"),
             ["SkillMedicRecoveryActive"] = ("+{0} HP/s ({1}s)", "초당 HP +{0} ({1}초)"),
             ["SkillMedicAid"] = ("First aid", "응급치료"),
             ["SkillMedicInfection"] = ("Infection aid", "감염치료"),

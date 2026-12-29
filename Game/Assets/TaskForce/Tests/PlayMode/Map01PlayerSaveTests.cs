@@ -2974,6 +2974,100 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator MedicWReportsPausedRecoveryAndKeepsTheTimerAfterContinue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            Assert.That(Map01Probe.DeployAutoMedicalProbe(3), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+
+            var medic = command.SquadMembers[0];
+            var ally = command.SquadMembers[2];
+            var recipient = ally.GetComponent<Combatant>();
+            var caster = medic.GetComponent<Combatant>();
+            var input = command.GetComponent<RtsInputController>();
+            var selection = command.GetComponent<UnitSelection>();
+            selection.SelectSingle(medic, false);
+            Assert.That(medic.Progression.InvestSkill(GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var origin), Is.True);
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1160), out var distant), Is.True);
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1199.25f), out var nearby), Is.True);
+            Assert.That(medic.Navigation.Agent.Warp(origin), Is.True);
+            Assert.That(ally.Navigation.Agent.Warp(distant), Is.True);
+            recipient.ReceiveDirectHealthDamage(60);
+            Assert.That(recipient.TryApplyInjury(Injury.Infection, Time.timeAsDouble), Is.True);
+            double energy = caster.Energy;
+
+            input.PressSkill(GrowthSkill.W, append: false);
+            Assert.That(input.SubmitAimedSkill(new SkillTarget(default, recipient)), Is.EqualTo(SkillResult.Moving));
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(recipient.HasInjury(Injury.Infection), Is.True);
+            Assert.That(medic.SkillOrders.Pending, Is.Zero);
+            Assert.That(caster.Energy, Is.EqualTo(energy));
+            Assert.That(medic.SkillOrders.Read(ClassSkills.InfectionTreatment, Time.timeAsDouble).Seconds, Is.Zero);
+
+            Assert.That(ally.Navigation.Agent.Warp(nearby), Is.True);
+            Assert.That(recipient.TryApplyInjury(Injury.AdvancedInfection, Time.timeAsDouble), Is.True);
+            double health = recipient.CurrentHealth;
+            input.PressSkill(GrowthSkill.W, append: false);
+            Assert.That(input.SubmitAimedSkill(new SkillTarget(default, recipient)), Is.EqualTo(SkillResult.Applied));
+            Assert.That(recipient.IsInfected, Is.False);
+            Assert.That(recipient.CurrentHealth, Is.EqualTo(health));
+            Assert.That(caster.Energy, Is.EqualTo(energy - 60));
+            Assert.That(medic.SkillOrders.Read(ClassSkills.InfectionTreatment, Time.timeAsDouble).Seconds,
+                Is.EqualTo(25).Within(.001));
+            Assert.That(caster.MedicRecoveryAt(Time.timeAsDouble).Rate, Is.Zero);
+            selection.SelectSingle(ally, false);
+            yield return new WaitForSecondsRealtime(.15f);
+            var status = GameObject.Find("Skill Status").GetComponent<Text>();
+            AssertRecoveryStatus(status, recipient, "SkillMedicRecoveryActive");
+
+            Assert.That(recipient.TryApplyInjury(Injury.AdvancedInfection, Time.timeAsDouble), Is.True);
+            health = recipient.CurrentHealth;
+            recipient.Recover(1);
+            Assert.That(recipient.CurrentHealth, Is.EqualTo(health));
+            yield return new WaitForSecondsRealtime(.15f);
+            AssertRecoveryStatus(status, recipient, "SkillMedicRecoveryPaused");
+
+            string allyId = ally.UnitId;
+            yield return SaveGeneratorAndReturn(profile, "Medic W recovery");
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, "Medic W recovery");
+            ally = command.SquadMembers.Single(unit => unit.UnitId == allyId);
+            recipient = ally.GetComponent<Combatant>();
+            Assert.That(recipient.HasInjury(Injury.AdvancedInfection), Is.True);
+            double now = Time.timeAsDouble;
+            var recovery = recipient.MedicRecoveryAt(now);
+            var savedEffect = saved.squad.members.Single(member => member.unitId == allyId).effects.Single();
+            Assert.That(recovery.Remaining, Is.EqualTo(savedEffect.remaining).Within(.1));
+            medic = command.SquadMembers[0];
+            Assert.That(medic.SkillOrders.Read(ClassSkills.InfectionTreatment, now).Seconds,
+                Is.EqualTo(saved.squad.members[0].skills.Single(skill => skill.id == ClassSkills.InfectionTreatmentId).remaining).Within(.1));
+            Assert.That(recipient.MedicRecoveryAt(now + recovery.Remaining + .01).Rate, Is.Zero);
+            command.GetComponent<UnitSelection>().SelectSingle(ally, false);
+            yield return new WaitForSecondsRealtime(.15f);
+            status = GameObject.Find("Skill Status").GetComponent<Text>();
+            AssertRecoveryStatus(status, recipient, "SkillMedicRecoveryPaused");
+            Assert.That(recipient.TryCureInfection(), Is.True);
+            yield return new WaitForSecondsRealtime(.15f);
+            AssertRecoveryStatus(status, recipient, "SkillMedicRecoveryActive");
+
+            static void AssertRecoveryStatus(Text label, Combatant actor, string key)
+            {
+                var recovery = actor.MedicRecoveryAt(Time.timeAsDouble);
+                Assert.That(recovery.Rate, Is.EqualTo(2));
+                var expected = UiText.Get(key, recovery.Rate, Math.Ceiling(recovery.Remaining));
+                var previous = UiText.Get(key, recovery.Rate, Math.Ceiling(recovery.Remaining) + 1);
+                Assert.That(label.text, Does.Contain(expected).Or.Contain(previous));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MedicMovementSupportCancelsOrContinuesThroughTheExistingInput()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

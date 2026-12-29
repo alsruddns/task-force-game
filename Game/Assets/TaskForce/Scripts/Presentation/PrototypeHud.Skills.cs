@@ -239,7 +239,8 @@ namespace TaskForce.Rts
                 status += " · " + UiText.Get("SkillVeteran", Math.Round(actor.ReloadReduction * 100));
             var medicRecovery = actor.MedicRecoveryAt(now);
             if (medicRecovery.Rate > 0)
-                status += " · " + UiText.Get("SkillMedicRecoveryActive", medicRecovery.Rate, Math.Ceiling(medicRecovery.Remaining));
+                status += " · " + UiText.Get(actor.NaturalHealthRecoveryBlocked ? "SkillMedicRecoveryPaused" : "SkillMedicRecoveryActive",
+                    medicRecovery.Rate, Math.Ceiling(medicRecovery.Remaining));
             if (networkSeconds > 0) status += " · " + UiText.Get("SkillNetworkRemaining", Math.Ceiling(networkSeconds));
             double firepowerSeconds = actor.FirepowerSeconds(now);
             if (firepowerSeconds > 0) status += " · " + UiText.Get("SkillFirepowerRemaining", Math.Ceiling(firepowerSeconds));
