@@ -862,6 +862,7 @@ namespace TaskForce.Rts
             ["InventoryTransferDifferentFloor"] = ("Move to the same floor as the recipient", "받을 대원과 같은 층으로 이동하세요"),
             ["InventoryNoRecipient"] = ("No recipient", "받을 대원 없음"),
             ["InventoryDropStack"] = ("Drop here", "여기에 버리기"),
+            ["InventoryFinishQuantity"] = ("Finish split", "수량 선택을 마치세요"),
             ["InventorySort"] = ("Sort supplies", "기타칸 정리"),
             ["InventoryDragHint"] = ("Drag to move · {0}+drag to split", "드래그로 이동 · {0}+드래그로 분할"),
             ["InventoryQuantity"] = ("Quantity", "수량"),

@@ -9530,10 +9530,94 @@ namespace TaskForce.Rts.Tests
                 Is.EquivalentTo(new[] { otherStock.InstanceId, first.InstanceId }));
         }
 
-        private static void DragRecoveryToRecipient()
+        [UnityTest]
+        public IEnumerator RecoverySortKeepsPendingSplitAndPreservesInstancesAfterContinue()
         {
-            var source = GameObject.Find("Inventory F1");
-            var target = GameObject.Find("Inventory Recipient").GetComponent<RectTransform>();
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+            var unit = command.SquadMembers.Single();
+            var inventory = unit.Inventory;
+            var boost = new ItemInstance(InventoryCatalog.FindPickup("health-up"));
+            var energy = InventoryCatalog.FindPickup("energy");
+            var recovery = Enumerable.Range(0, energy.StackLimit).Select(_ => new ItemInstance(energy)).ToArray();
+            Assert.That(inventory.TryStore(boost), Is.True);
+            Assert.That(inventory.TryReceiveLoose(recovery), Is.True);
+            Assert.That(inventory.MoveGeneral(1, 3, 1), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            yield return null;
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+
+            var sortObject = GameObject.Find("Inventory Sort");
+            Assert.That(sortObject, Is.Not.Null);
+            var sort = sortObject.GetComponent<Button>();
+            var background = InputSystem.settings.backgroundBehavior;
+            var editor = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings.editorInputBehaviorInPlayMode =
+                InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.LeftShift));
+                yield return null;
+                DragInventoryStack("Inventory F2", "Inventory F5");
+                Assert.That(GameObject.Find("Inventory Quantity"), Is.Not.Null);
+                Assert.That(sort.interactable, Is.False);
+                sort.onClick.Invoke();
+                Assert.That(inventory.ItemsAt(1), Is.EqualTo(recovery.Skip(1)));
+                Assert.That(inventory.At(3), Is.SameAs(recovery[0]));
+                Click("Inventory Apply Quantity");
+                Assert.That(inventory.At(4), Is.SameAs(recovery[1]));
+                Assert.That(sort.interactable, Is.True);
+
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.settings.backgroundBehavior = background;
+                InputSystem.settings.editorInputBehaviorInPlayMode = editor;
+            }
+
+            Click("Inventory Sort");
+            Assert.That(inventory.Quantity(0), Is.EqualTo(energy.StackLimit));
+            Assert.That(inventory.ItemsAt(0), Is.EquivalentTo(recovery));
+            Assert.That(inventory.At(1), Is.SameAs(boost));
+            Assert.That(inventory.At(3), Is.Null);
+            Assert.That(inventory.At(4), Is.Null);
+
+            yield return null;
+            Click("Inventory F2");
+            Assert.That(inventory.PendingUseSlot, Is.EqualTo(1));
+            sort.onClick.Invoke();
+            Assert.That(inventory.PendingUseSlot, Is.EqualTo(1));
+            Assert.That(inventory.At(1), Is.SameAs(boost));
+            Assert.That(command.CancelSelectedTreatment(), Is.True);
+            Assert.That(inventory.ItemsAt(0), Is.EquivalentTo(recovery));
+            Assert.That(inventory.At(1), Is.SameAs(boost));
+
+            const string save = "Sorted recovery";
+            yield return SaveGeneratorAndReturn(profile, save);
+            (command, _) = ContinueGeneratorSave(profile, save);
+            inventory = command.SquadMembers.Single().Inventory;
+            Assert.That(inventory.ItemsAt(0).Select(item => item.InstanceId),
+                Is.EquivalentTo(recovery.Select(item => item.InstanceId)));
+            Assert.That(inventory.At(1).InstanceId, Is.EqualTo(boost.InstanceId));
+            Assert.That(inventory.PendingUseSlot, Is.EqualTo(-1));
+        }
+
+        private static void DragRecoveryToRecipient() => DragInventoryStack("Inventory F1", "Inventory Recipient");
+
+        private static void DragInventoryStack(string from, string to)
+        {
+            var source = GameObject.Find(from);
+            var target = GameObject.Find(to).GetComponent<RectTransform>();
             var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current)
             {
                 position = RectTransformUtility.WorldToScreenPoint(null, target.TransformPoint(target.rect.center))

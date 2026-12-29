@@ -17,6 +17,10 @@ namespace TaskForce.Rts
         private InventoryMove inventoryDrag, pendingMove;
         private int lastDragFrame = -1;
 
+        private bool RecoveryQuantityPending => pendingMove is { Slot: < UnitInventory.GeneralSlots } request &&
+            (UnitInventory.IsSandboxRecovery(request.Item.Definition) ||
+                request.Item.Definition.Effect is ItemEffect.HealthUp or ItemEffect.Mobility);
+
         private static bool EligibleRecipient(SquadUnit unit) => unit != null && !unit.HasExtracted &&
             unit.Inventory != null && unit.TryGetComponent<Combatant>(out var actor) && actor.Alive;
 

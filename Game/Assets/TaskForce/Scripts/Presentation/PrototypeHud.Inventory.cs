@@ -62,7 +62,10 @@ namespace TaskForce.Rts
             recipientZone.onClick.AddListener(CycleRecipient);
             dropZone = CreateHudButton(inventoryPanel, "Inventory Ground Drop", 236, out dropLabel, 180, 162);
             sortSupplies = CreateHudButton(inventoryPanel, "Inventory Sort", 268, out sortLabel, 12, 162);
-            sortSupplies.onClick.AddListener(() => ShowSupplyResult(command.SortInventory()));
+            sortSupplies.onClick.AddListener(() =>
+            {
+                if (!RecoveryQuantityPending) ShowSupplyResult(command.SortInventory());
+            });
             detachPart = CreateHudButton(inventoryPanel, "Detach Mounted Part", 268, out detachLabel, 180, 162);
             detachPart.onClick.AddListener(() =>
             {
@@ -209,7 +212,9 @@ namespace TaskForce.Rts
             recipientZone.interactable = pendingMove == null && recipient != null;
             recipientLabel.text = RecipientLabel();
             dropLabel.text = UiText.Get("InventoryDropStack");
-            sortLabel.text = UiText.Get("InventorySort");
+            bool recoveryQuantityPending = RecoveryQuantityPending;
+            sortSupplies.interactable = !recoveryQuantityPending;
+            sortLabel.text = UiText.Get(recoveryQuantityPending ? "InventoryFinishQuantity" : "InventorySort");
             dragHint.text = UiText.Get("InventoryDragHint", shortcuts.KeyLabel(ShortcutAction.QueueModifier));
             quantityHint.text = UiText.Get("InventoryQuantity");
             applyLabel.text = UiText.Get("InventoryConfirm");
