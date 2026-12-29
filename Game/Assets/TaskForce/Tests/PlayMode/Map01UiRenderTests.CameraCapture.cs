@@ -6,6 +6,7 @@ using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -284,6 +285,114 @@ namespace TaskForce.Rts.Tests
             Assert.That(input.AllowsSupplyPreview(new Vector2(size.x * .5f, size.y * .5f)), Is.True);
 
             Rect Bounds(string name) => ScreenBounds(GameObject.Find(name).GetComponent<RectTransform>(), view);
+        }
+
+        [UnityTest]
+        public IEnumerator MinimapButtonsRouteOnlyCameraAndSelectedOrdinaryMovement()
+        {
+            Assert.That(Application.isBatchMode && !TraitProfile.RegularProfileAllowed, Is.True);
+            float timeScale = Time.timeScale;
+            try
+            {
+                foreach (int count in new[] { 1, 8 })
+                {
+                    yield return SceneManager.LoadSceneAsync("Map01");
+                    yield return null;
+                    var command = StartCaptureMatch(count);
+                    var selection = command.GetComponent<UnitSelection>();
+                    var input = command.GetComponent<RtsInputController>();
+                    var camera = input.CameraController;
+                    var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                    var canvas = hud.GameplayCanvas;
+                    var bounds = command.MinimapLayout.Bounds;
+                    var point = MapRoute.Flat(Map01Probe.CampfirePad);
+                    Assert.That(MapRoute.TryGround(point, out var destination), Is.True);
+                    var invalid = command.MinimapLayout.mainRiver.Skip(1).Concat(MapRoute.SectorSamples(bounds))
+                        .First(p => bounds.Contains(p) && !MapRoute.TryGround(p, out _));
+                    foreach (var member in command.SquadMembers) selection.SelectSingle(member, true);
+                    var ids = selection.Selected.Select(member => member.UnitId).ToArray();
+                    yield return null;
+                    yield return null;
+                    EventSystem.current.SetSelectedGameObject(null);
+                    var map = GameObject.Find("Map01 Minimap")?.GetComponent<RectTransform>();
+                    Assert.That(map, Is.Not.Null);
+
+                    foreach (var size in new[] { new Vector2Int(1280, 720), new Vector2Int(1920, 1080), new Vector2Int(2560, 1440) })
+                    {
+                        camera.ResetCamera();
+                        var state = new CanvasState(canvas);
+                        var view = camera.ViewCamera;
+                        var originalTarget = view.targetTexture;
+                        var originalAspect = view.aspect;
+                        var target = new RenderTexture(size.x, size.y, 24);
+                        try
+                        {
+                            Assert.That(target.Create(), Is.True, size.ToString());
+                            view.targetTexture = target;
+                            view.aspect = size.x / (float)size.y;
+                            state.Configure(view, 5, size, command.Display.Scale);
+                            Canvas.ForceUpdateCanvases();
+                            Vector2 click = ScreenPoint(point);
+                            Assert.That(input.AllowsSupplyPreview(click), Is.False, "Minimap consumes the terrain input.");
+                            Assert.That(hud.HandleMinimapClick(click, view, PointerEventData.InputButton.Right, focused: false), Is.False);
+                            Assert.That(selection.Selected.All(member => !member.Navigation.HasDestination), Is.True);
+                            Assert.That(hud.HandleMinimapClick(click, view, PointerEventData.InputButton.Left, focused: true), Is.True);
+                            Assert.That(Vector2.Distance(camera.Focus, point), Is.LessThan(.5f), size.ToString());
+                            Assert.That(selection.Selected.All(member => !member.Navigation.HasDestination), Is.True);
+
+                            yield return null;
+                            Canvas.ForceUpdateCanvases();
+                            click = ScreenPoint(point);
+                            var pose = camera.CaptureMatchPose();
+                            Assert.That(hud.HandleMinimapClick(click, view, PointerEventData.InputButton.Right, focused: true), Is.True);
+                            Assert.That(camera.CaptureMatchPose(), Is.EqualTo(pose));
+                            Assert.That(command.LastResult.MovedCount, Is.EqualTo(count));
+                            Assert.That(selection.Selected.Select(member => member.UnitId), Is.EqualTo(ids));
+                            Assert.That(selection.Selected.All(member => member.Navigation.HasDestination), Is.True);
+                            Assert.That(hud.HandleMinimapClick(ScreenPoint(invalid), view, PointerEventData.InputButton.Right, focused: true), Is.False);
+                            Assert.That(command.LastResult.Status, Is.EqualTo(MoveCommandStatus.InvalidDestination));
+                            Assert.That(selection.Selected.All(member => member.Navigation.HasDestination), Is.True, "Invalid click leaves the route intact.");
+                            var border = RectTransformUtility.WorldToScreenPoint(view, map.TransformPoint(map.rect.min + Vector2.one));
+                            Assert.That(hud.HandleMinimapClick(border, view, PointerEventData.InputButton.Right, focused: true), Is.False);
+                            Assert.That(hud.HandleMinimapClick(new Vector2(-10, -10), view, PointerEventData.InputButton.Right, focused: true), Is.False);
+
+                            Click("Pause Match");
+                            Assert.That(hud.HandleMinimapClick(click, view, PointerEventData.InputButton.Right, focused: true), Is.False);
+                            Click("Resume Match");
+                            command.Issue(Order.Stop);
+                            Assert.That(selection.Selected.All(member => !member.Navigation.HasDestination), Is.True);
+                        }
+                        finally
+                        {
+                            state.Restore();
+                            view.targetTexture = originalTarget;
+                            view.aspect = originalAspect;
+                            Object.DestroyImmediate(target);
+                        }
+
+                        yield return null;
+                        Vector2 ScreenPoint(Vector2 world) => RectTransformUtility.WorldToScreenPoint(view,
+                            map.TransformPoint(map.rect.min + Vector2.Scale(map.rect.size, PrototypeHud.MapCoordinates(bounds, world))));
+                    }
+
+                    var defaultClick = RectTransformUtility.WorldToScreenPoint(null,
+                        map.TransformPoint(map.rect.min + Vector2.Scale(map.rect.size, PrototypeHud.MapCoordinates(bounds, point))));
+                    if (count == 8)
+                    {
+                        selection.SelectSingle(command.SquadMembers[1], false);
+                        Assert.That(hud.HandleMinimapClick(defaultClick, null, PointerEventData.InputButton.Right, focused: true), Is.True);
+                        Assert.That(command.SquadMembers.Where(member => member.Navigation.HasDestination).Select(member => member.UnitId),
+                            Is.EqualTo(new[] { command.SquadMembers[1].UnitId }));
+                        command.Issue(Order.Stop);
+                    }
+                    selection.Clear();
+                    Assert.That(hud.HandleMinimapClick(defaultClick, null, PointerEventData.InputButton.Right, focused: true), Is.False);
+                    selection.SelectSingle(command.SquadMembers[0], false);
+                    Assert.That(command.MoveSelected(destination).MovedCount, Is.EqualTo(1));
+                    command.Issue(Order.Stop);
+                }
+            }
+            finally { Time.timeScale = timeScale; }
         }
 
         private static UnitCommand StartCaptureMatch(int count)

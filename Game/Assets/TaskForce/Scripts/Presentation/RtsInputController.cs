@@ -707,12 +707,26 @@ namespace TaskForce.Rts
                 ? floors.Pick(ray, cameraController.ViewCamera.farClipPlane, mask, out hit)
                 : Physics.Raycast(ray, out hit, cameraController.ViewCamera.farClipPlane, mask, QueryTriggerInteraction.Ignore);
 
-        internal bool AllowsSupplyPreview(Vector2 position) => !selecting && !targeting && !PreparingJump &&
-            aimedSkill == null && aimedItem == null && !placingMarker && !placingTestFlare && !IsOverUi(position);
+        internal bool TryIssueMinimapMove(Vector2 world)
+        {
+            if (selection.Selected.Count == 0 || HasWorldPointerGesture) return false;
+            if (!MapRoute.TryGround(world, out var point) || !command.MinimapLayout.Bounds.Contains(MapRoute.Flat(point)))
+            {
+                command.RejectInvalidDestination();
+                return false;
+            }
+            return command.MoveSelected(point).MovedCount > 0;
+        }
+
+        private bool HasWorldPointerGesture => selecting || targeting || PreparingJump ||
+            aimedSkill != null || aimedItem != null || placingMarker || placingTestFlare;
+
+        internal bool AllowsSupplyPreview(Vector2 position) => !HasWorldPointerGesture && !IsOverUi(position);
 
         private bool IsOverUi(Vector2 position)
         {
-            if (cameraHud?.PointerOverGroupManager(position) == true) return true;
+            if (cameraHud?.PointerOverMinimap(position) == true || cameraHud?.PointerOverGroupManager(position) == true)
+                return true;
             EventSystem eventSystem = EventSystem.current;
             if (eventSystem == null)
                 return false;

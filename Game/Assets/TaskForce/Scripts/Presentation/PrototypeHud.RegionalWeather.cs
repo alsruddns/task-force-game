@@ -47,8 +47,8 @@ namespace TaskForce.Rts
             var click = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
             click.callback.AddListener(data =>
             {
-                if (Application.isFocused && data is PointerEventData { button: PointerEventData.InputButton.Left } pointer)
-                    TryPanMinimap(pointer.position, pointer.pressEventCamera);
+                if (data is PointerEventData pointer)
+                    HandleMinimapClick(pointer.position, pointer.pressEventCamera, pointer.button, Application.isFocused);
             });
             trigger.triggers.Add(click);
 
@@ -190,17 +190,30 @@ namespace TaskForce.Rts
         internal bool PointerOverMinimap(Vector2 screen) => disasterMap != null && disasterMap.gameObject.activeInHierarchy &&
             RectTransformUtility.RectangleContainsScreenPoint(disasterMap, screen, MinimapEventCamera);
 
+        internal bool HandleMinimapClick(Vector2 screen, Camera eventCamera, PointerEventData.InputButton button, bool focused)
+        {
+            if (!focused) return false;
+            if (button == PointerEventData.InputButton.Left) return TryPanMinimap(screen, eventCamera);
+            return button == PointerEventData.InputButton.Right &&
+                TryMinimapClickPoint(screen, eventCamera, out var world) && input.TryIssueMinimapMove(world);
+        }
+
         internal bool TryPanMinimap(Vector2 screen, Camera eventCamera)
         {
-            if (!PointerOverMinimap(screen) || !command.AcceptsWorldInput ||
-                command.GetComponent<FormationPanel>()?.BlocksWorldInput == true || LiveGrowthPlanOpen ||
-                !RectTransformUtility.ScreenPointToLocalPointInRectangle(disasterMap, screen, eventCamera, out var point) ||
-                !TryMinimapWorldPoint(command.MinimapLayout.Bounds, disasterMap.rect, point, out var world))
-                return false;
+            if (!TryMinimapClickPoint(screen, eventCamera, out var world)) return false;
             cameraController.FocusMapPoint(new Vector3(world.x, 0f, world.y));
             return true;
         }
 
+        private bool TryMinimapClickPoint(Vector2 screen, Camera eventCamera, out Vector2 world)
+        {
+            world = default;
+            return PointerOverMinimap(screen) && command.AcceptsWorldInput &&
+                command.GetComponent<FormationPanel>()?.BlocksWorldInput != true && !LiveGrowthPlanOpen &&
+                EventSystem.current?.currentSelectedGameObject?.GetComponentInParent<InputField>() == null &&
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(disasterMap, screen, eventCamera, out var point) &&
+                TryMinimapWorldPoint(command.MinimapLayout.Bounds, disasterMap.rect, point, out world);
+        }
 
         private void RefreshRegionalWeather()
         {
