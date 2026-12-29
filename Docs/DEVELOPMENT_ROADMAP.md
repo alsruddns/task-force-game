@@ -2393,3 +2393,7 @@ GDD §7.1과 실제 Map01 레이아웃에서 기존 등록 지점당 일반 90%�
 - `Game/Builds/TFQA52E`에 별도 제품명 `Task Force Game QA 52E`로 패키징했다. 빌드 소스 `2f812b5cce4c48460c1c730ac3475eebffa8dca2`, 게임 기준 `e4b6b15138f47e0df9033e3417ace94346b4f517`. 01 일반·02 성능 기록·03 기록 검토·04 임시 9병과 실행을 포함한다. [한글 실행 안내](QA/TFQA52E/README.md)
 - 숨김 BelowNormal Edit 32/32, Play 14/14, 패키지 8/8. 일반·임시 9병과 메뉴, 격리 저장·이어하기, 기존 QA51G UI, 8인 카메라·설치물·구조선·기상, 옵트인 기록과 PowerShell 검토를 확인했다. 실제 패키지 D3D11 QHD 캡처에서 10초 지역 경고가 라디오 아래에, 설치물 상세가 미니맵 위에 표시됐다. [패키지 원본 QHD](QA/TFQA52E/Packaged-QHD.png)
 - SHA256 등재 178개, 목록 포함 179개. 목록 SHA256 `F2144E858E8122D872F5B0CA18B063C753976F5D4E7F60D49DBC15FDC7B078B5`. 기존 8개 QA 목록과 등재 1,412개가 일치했다. 47G 실시간 비전투 55분은 과거 결과다. 실제 물리 입력·사용자 화면·FPS/GPU·전투 포함 실시간 생존은 미검증이다.
+
+## CORE-53A Map01 비전투 프레임 표본
+
+- 숨김 BelowNormal D3D11 Play Mode 1/1. 1·8인 FHD/QHD 각 48개, 총 192개 CPU Main Thread·오프스크린 벽시계 표본. GPU 요청별 시간은 N/A. 실제 FPS와 전투 성능은 미측정. 기존 QA 9개 체크섬 일치. [HUD 원본과 수치](QA/TFCORE53A/README.md).

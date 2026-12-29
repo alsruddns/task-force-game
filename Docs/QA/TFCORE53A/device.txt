@@ -1,0 +1,2 @@
+6000.3.31f1 | Direct3D11 | Radeon RX 570 Series | AMD Ryzen 5 5600 6-Core Processor
+FrameTimingManager feature: True | Per-render-request GPU time: N/A
