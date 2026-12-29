@@ -344,6 +344,7 @@ namespace TaskForce.Rts
             ["ShortcutPanLeft"] = ("Pan left", "카메라 왼쪽"),
             ["ShortcutPanRight"] = ("Pan right", "카메라 오른쪽"),
             ["ControlsEdge"] = ("/edge", "/가장자리"),
+            ["ShortcutSkillInvestment"] = ("Skill investment", "스킬 투자 창"),
             ["ShortcutTiltUp"] = ("Tilt camera up", "카메라 각도 올리기"),
             ["ShortcutTiltDown"] = ("Tilt camera down", "카메라 각도 내리기"),
             ["ShortcutYawLeft"] = ("Rotate camera left", "카메라 왼쪽 회전"),

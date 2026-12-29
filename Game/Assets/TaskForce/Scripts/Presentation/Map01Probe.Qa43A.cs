@@ -10,6 +10,43 @@ namespace TaskForce.Rts
 {
     public sealed partial class Map01Probe
     {
+        private IEnumerator VerifyQa43FFormation()
+        {
+            yield return null;
+            var controller = FindFirstObjectByType<UnitCommand>();
+            var panel = GameObject.Find("Open QA Skills");
+            bool preview = Array.IndexOf(Environment.GetCommandLineArgs(), "-tfQaAllRoles") >= 0;
+            bool valid = controller != null && controller.HasMapSettlement && controller.QaRolePreview == preview &&
+                controller.PlayerSaves == null && !TraitProfile.RegularProfileAllowed && (panel != null) == preview;
+            int reviewed = 0;
+            if (preview && panel != null)
+            {
+                panel.GetComponent<Button>().onClick.Invoke();
+                yield return null;
+                var choices = FindObjectsByType<Button>(FindObjectsSortMode.None)
+                    .Where(button => button.name.StartsWith("QA Skill Role ", StringComparison.Ordinal))
+                    .Select(button => button.name).ToArray();
+                foreach (string choice in choices)
+                {
+                    GameObject.Find(choice).GetComponent<Button>().onClick.Invoke();
+                    yield return null;
+                    if (GameObject.Find("QA Class Skill W") != null && GameObject.Find("QA Training Skill Q") != null)
+                        reviewed++;
+                }
+                valid &= reviewed == 9;
+                var close = GameObject.Find("Close QA Skills");
+                valid &= close != null;
+                if (close != null) close.GetComponent<Button>().onClick.Invoke();
+            }
+            else
+            {
+                valid &= FindObjectsByType<Button>(FindObjectsSortMode.None)
+                    .Any(button => button.name.StartsWith("Unlock ", StringComparison.Ordinal));
+            }
+            Debug.Log($"TFQA43F_FORMATION pass={valid} preview={preview} rolePanels={reviewed} isolated={controller != null && controller.PlayerSaves == null}");
+            Application.Quit(valid ? 0 : 2);
+        }
+
         private IEnumerator VerifyQa43ASandbox()
         {
             yield return null;

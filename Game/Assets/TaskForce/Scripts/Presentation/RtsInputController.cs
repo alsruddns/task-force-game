@@ -439,7 +439,9 @@ namespace TaskForce.Rts
                 return true;
             }
 
-            if (!(keys.f10Key.wasPressedThisFrame || Pressed(keys, ShortcutAction.Pause))) return false;
+            if (!(keys.f10Key.wasPressedThisFrame || Pressed(keys, ShortcutAction.Pause)))
+                return Pressed(keys, ShortcutAction.SkillInvestment) && menu?.BlocksWorldInput != true &&
+                    command.SandboxMember == null && command.AcceptsWorldInput && cameraHud?.ToggleSkillInvestment() == true;
             if (menu?.SaveMenuOpen == true) menu.ResumeByShortcut();
             else if (menu?.BlocksWorldInput != true && command.SandboxMember == null && command.AcceptsWorldInput &&
                 cameraHud?.LiveGrowthPlanOpen != true && menu?.TogglePause() == true)

@@ -219,6 +219,77 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator OOpensSkillInvestmentAndRespectsSelectionAndFocus()
+        {
+            var settings = InputSystem.settings;
+            var background = settings.backgroundBehavior;
+            var editor = settings.editorInputBehaviorInPlayMode;
+            Keyboard keyboard = null;
+            GameObject field = null;
+            try
+            {
+                settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+                command.ActiveEncounter.Roaming.Stop();
+                yield return null;
+                yield return null;
+                keyboard = InputSystem.AddDevice<Keyboard>();
+                var input = command.GetComponent<RtsInputController>();
+                input.enabled = false;
+                var menu = command.GetComponent<FormationPanel>();
+                var selection = command.GetComponent<UnitSelection>();
+                var member = command.SquadMembers[0];
+                selection.SelectSingle(member, false);
+
+                yield return Press();
+                field = new GameObject("QA text input", typeof(RectTransform), typeof(InputField));
+                EventSystem.current.SetSelectedGameObject(field);
+                Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.False);
+                EventSystem.current.SetSelectedGameObject(null);
+                Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: false), Is.False);
+                Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
+                Assert.That(GameObject.Find("Growth SP Tab"), Is.Not.Null);
+                Assert.That(GameObject.Find("Growth AP Tab"), Is.Not.Null);
+                Assert.That(GameObject.Find("Invest R").GetComponent<Button>().interactable, Is.False);
+
+                var progress = member.Progression;
+                var training = GameObject.Find("Invest Training").GetComponent<Button>();
+                long points = progress.SkillPoints;
+                int rank = progress.SkillRank(GrowthSkill.Training);
+                Assert.That(training.interactable, Is.True);
+                training.onClick.Invoke();
+                Assert.That(progress.SkillPoints, Is.EqualTo(points - 1));
+                Assert.That(progress.SkillRank(GrowthSkill.Training), Is.EqualTo(rank + 1));
+
+                yield return Press();
+                Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
+                Assert.That(GameObject.Find("Growth SP Tab"), Is.Null);
+                selection.Clear();
+                yield return Press();
+                Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.False);
+            }
+            finally
+            {
+                if (field != null) Object.Destroy(field);
+                if (keyboard != null) InputSystem.RemoveDevice(keyboard);
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editor;
+            }
+
+            IEnumerator Press()
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return null;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.O));
+                yield return null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator FLocallyReservesTheNextClickForOneMember() => VerifyJumpPreparation(1);
 
         [UnityTest]

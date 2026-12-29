@@ -102,6 +102,22 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void SkillInvestmentDefaultsToOAndPreservesAnExistingOwnershipConflict()
+        {
+            var prior = new ShortcutBindings().Capture();
+            Array.Resize(ref prior.active, (int)ShortcutAction.SkillInvestment);
+            prior.preset = (Key[])prior.active.Clone();
+            prior.active[(int)ShortcutAction.Inventory] = Key.O;
+            var migrated = new ShortcutBindings(prior);
+            Assert.That(migrated[ShortcutAction.Inventory], Is.EqualTo(Key.O));
+            Assert.That(migrated[ShortcutAction.SkillInvestment], Is.EqualTo(Key.None));
+            Assert.That(migrated.Bind(ShortcutAction.SkillInvestment, Key.O, out var owner), Is.EqualTo(ShortcutBindResult.Conflict));
+            Assert.That(owner, Is.EqualTo(ShortcutAction.Inventory));
+            migrated.LoadPreset();
+            Assert.That(migrated[ShortcutAction.SkillInvestment], Is.EqualTo(Key.O));
+        }
+
+        [Test]
         public void ReservingFDoesNotRemoveAPlayersExistingBindingOrPreset()
         {
             var saved = new ShortcutBindings().Capture();

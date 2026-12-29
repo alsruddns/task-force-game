@@ -141,7 +141,7 @@ namespace TaskForce.Rts
                 result.Add(new RadioNetworkCheckpoint
                 {
                     id = state.id, owner = state.owner, floor = state.floor, rank = state.rank,
-                    position = state.position, remaining = network.EndsAt - now
+                    position = state.position, remaining = Math.Min(state.remaining, network.EndsAt - now)
                 });
             }
             return result.ToArray();

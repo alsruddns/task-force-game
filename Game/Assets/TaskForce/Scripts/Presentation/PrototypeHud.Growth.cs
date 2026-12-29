@@ -91,6 +91,22 @@ namespace TaskForce.Rts
 
         internal bool LiveGrowthPlanOpen => growthPlanPanel?.IsOpen == true;
 
+        internal bool ToggleSkillInvestment()
+        {
+            if (growthPanel == null || LiveGrowthPlanOpen || !command.TryGetInvestmentTarget(inspectedUnit, out _))
+                return false;
+            if (detailsOpen && growthOpen && growthSkills) growthOpen = false;
+            else
+            {
+                detailsOpen = true;
+                growthOpen = true;
+                growthSkills = true;
+            }
+            RefreshDetails();
+            EventSystem.current?.SetSelectedGameObject(null);
+            return true;
+        }
+
         internal bool CloseLiveGrowthPlan()
         {
             if (growthPlanPanel?.IsOpen != true) return false;

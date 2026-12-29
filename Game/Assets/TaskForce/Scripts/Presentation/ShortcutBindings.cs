@@ -6,7 +6,7 @@ namespace TaskForce.Rts
     internal enum ShortcutAction
     {
         PanUp, PanDown, PanLeft, PanRight, ZoomIn, ZoomOut, CycleUnit, WorldCommand, QueueModifier,
-        Pause, Inventory, Pickup, Group1, Group2, Group3, Group4, Group5, Group6, Group7, Group8, Group9, Group0, TiltUp, TiltDown, YawLeft, YawRight
+        Pause, Inventory, Pickup, Group1, Group2, Group3, Group4, Group5, Group6, Group7, Group8, Group9, Group0, TiltUp, TiltDown, YawLeft, YawRight, SkillInvestment
     }
 
     internal enum ShortcutBindResult { Applied, Unsupported, Reserved, Conflict }
@@ -24,7 +24,7 @@ namespace TaskForce.Rts
         {
             Key.UpArrow, Key.DownArrow, Key.LeftArrow, Key.RightArrow, Key.Equals, Key.Minus, Key.Tab, Key.None,
             Key.LeftShift, Key.F10, Key.None, Key.None, Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4,
-            Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0, Key.Home, Key.End, Key.Delete, Key.PageDown
+            Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0, Key.Home, Key.End, Key.Delete, Key.PageDown, Key.O
         };
         internal const int GroupCount = 10;
         private const int LegacyCount = (int)ShortcutAction.TiltUp;
@@ -86,7 +86,8 @@ namespace TaskForce.Rts
 
         private static Key[] Read(Key[] saved)
         {
-            if (saved == null || (saved.Length != LegacyCount && saved.Length != Defaults.Length)) return null;
+            if (saved == null || (saved.Length != LegacyCount && saved.Length != (int)ShortcutAction.SkillInvestment &&
+                saved.Length != Defaults.Length)) return null;
             var migrated = (Key[])saved.Clone();
             int pause = (int)ShortcutAction.Pause;
             for (int i = 0; i < migrated.Length; i++)
