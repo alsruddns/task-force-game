@@ -215,6 +215,68 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator Map01MinimapCanPanTheCameraWithoutIssuingAWorldOrder()
+        {
+            float timeScale = Time.timeScale;
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.Display = new GameDisplayOptions();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+            command.ActiveEncounter.Roaming.Stop();
+            yield return null;
+            yield return null;
+            var hud = Object.FindFirstObjectByType<PrototypeHud>();
+            var camera = Object.FindFirstObjectByType<RtsCameraController>();
+            var unit = command.SquadMembers[0];
+            var selection = command.GetComponent<UnitSelection>();
+            selection.SelectSingle(unit, false);
+            var map = GameObject.Find("Map01 Minimap").GetComponent<RectTransform>();
+            Assert.That(map.gameObject.activeInHierarchy, Is.True);
+            Assert.That(GameObject.Find("Minimap friendly 1"), Is.Not.Null);
+            Assert.That(GameObject.Find("Rescue ship marker"), Is.Null);
+            Assert.That(map.Find("Map01 surface/Main river"), Is.Not.Null);
+            var cameraArea = GameObject.Find("Minimap camera extent");
+            Assert.That(cameraArea, Is.Not.Null);
+
+            var position = unit.transform.position;
+            var entry = camera.CaptureMatchPose();
+            try
+            {
+                var click = RectTransformUtility.WorldToScreenPoint(null, map.TransformPoint(map.rect.center));
+                Assert.That(hud.TryPanMinimap(click, null), Is.True);
+                Assert.That(Vector2.Distance(camera.Focus, command.MinimapLayout.Bounds.center), Is.LessThan(.01f));
+                Assert.That(unit.transform.position, Is.EqualTo(position));
+                Assert.That(selection.Selected, Does.Contain(unit));
+                Assert.That(unit.Navigation.HasDestination, Is.False);
+
+                Click("Pause Match");
+                Assert.That(hud.TryPanMinimap(click, null), Is.False);
+                Click("Open Display Options");
+                Click("Display Minimap");
+                Click("Back from Display Options");
+                Click("Resume Match");
+                yield return null;
+                Assert.That(map.gameObject.activeInHierarchy, Is.False);
+                Assert.That(hud.TryPanMinimap(click, null), Is.False);
+
+                command.Display.Toggle(HudDisplay.Minimap);
+                var low = entry;
+                low.pitch = 8;
+                low.zoom = 12;
+                camera.RestoreMatchPose(low);
+                yield return null;
+                Assert.That(GameObject.Find("Minimap camera extent"), Is.Null);
+                Assert.That(GameObject.Find("Minimap camera center"), Is.Not.Null);
+            }
+            finally
+            {
+                camera.RestoreMatchPose(entry);
+                Time.timeScale = timeScale;
+            }
+        }
+
         private static void Click(string name)
         {
             var control = GameObject.Find(name)?.GetComponent<Button>();

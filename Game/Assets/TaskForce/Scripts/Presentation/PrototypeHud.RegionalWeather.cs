@@ -1,51 +1,132 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 namespace TaskForce.Rts
 {
     public sealed partial class PrototypeHud
     {
-        private RectTransform disasterMap, mapDistrict, mapSquad, mapEvacuation;
-        private Text mapEvacuationLabel;
+        private const float MapInset = .055f;
+        private RectTransform disasterMap, mapDistrict, mapEvacuation, mapCameraArea, mapCameraDot;
+        private Canvas mapCanvas;
+        private Text mapTitle, regionalAlert;
+        private bool mapTitleKorean;
+        private readonly RectTransform[] mapSquad = new RectTransform[8];
         private readonly RectTransform[] mapHazards = new RectTransform[4];
-        private Text regionalAlert;
         private (bool Korean, WeatherKind Kind, int Level, string Region, int Remaining)? shownRegionalWarning;
 
-        private void CreateRegionalWeatherMap()
+        private void CreateRegionalWeatherMap(Transform canvas)
         {
-            disasterMap = CreatePanel("Regional Weather Minimap", objectivePanel, Vector2.zero,
-                new Vector2(0, MinimapTop), new Vector2(180, 180));
-            disasterMap.pivot = new Vector2(0, 1);
-            disasterMap.GetComponent<Image>().raycastTarget = false;
+            if (!command.HasMapSettlement || command.MinimapLayout == null) return;
+            mapCanvas = canvas.GetComponentInParent<Canvas>();
+            disasterMap = CreatePanel("Map01 Minimap", canvas, new Vector2(1, 0),
+                new Vector2(-16, 12), new Vector2(180, 180));
             var baseOutline = CreateBarPart("Map01 outline", disasterMap, new Color(.35f, .45f, .47f));
             SetMapRect(baseOutline, Vector2.one * .045f, Vector2.one * .955f);
-            var interior = CreateBarPart("Map01 surface", disasterMap, new Color(.08f, .135f, .14f));
-            SetMapRect(interior, Vector2.one * .055f, Vector2.one * .945f);
-            mapDistrict = CreateBarPart("Regional Weather Extent", disasterMap, new Color(.55f, .1f, .06f, .25f));
+            var interior = CreateBarPart("Map01 surface", disasterMap, new Color(.13f, .22f, .19f));
+            SetMapRect(interior, Vector2.one * MapInset, Vector2.one * (1f - MapInset));
+            interior.gameObject.AddComponent<RectMask2D>();
+            CreateMapTerrain(interior, command.MinimapLayout);
+
+            var trigger = disasterMap.gameObject.AddComponent<EventTrigger>();
+            var click = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
+            click.callback.AddListener(data =>
+            {
+                if (Application.isFocused && data is PointerEventData { button: PointerEventData.InputButton.Left } pointer)
+                    TryPanMinimap(pointer.position, pointer.pressEventCamera);
+            });
+            trigger.triggers.Add(click);
+
+            mapTitle = CreateLabel("Minimap caption", disasterMap, 6, -19, 168);
+            mapTitle.fontSize = 11;
+            mapTitle.raycastTarget = false;
+            mapTitleKorean = UiText.IsKorean;
+            mapTitle.text = UiText.Get("MinimapTitle");
+            mapDistrict = CreateBarPart("Regional Weather Extent", disasterMap, new Color(.65f, .12f, .07f, .28f));
+            AddMapOutline(mapDistrict, new Color(1f, .33f, .24f), 2);
+            mapCameraArea = CreateBarPart("Minimap camera extent", disasterMap, new Color(.95f, .95f, .89f, .06f));
+            AddMapOutline(mapCameraArea, new Color(.95f, .95f, .89f, .78f), 1);
+            mapCameraDot = CreateBarPart("Minimap camera center", disasterMap, new Color(.96f, .96f, .9f));
+            for (int i = 0; i < mapSquad.Length; i++)
+                mapSquad[i] = CreateBarPart("Minimap friendly " + (i + 1), disasterMap, new Color(.34f, .91f, 1f));
+            for (int i = 0; i < mapHazards.Length; i++)
+                mapHazards[i] = CreateBarPart("Tornado " + (i + 1), disasterMap, new Color(1f, .65f, .26f));
+            mapEvacuation = CreateBarPart("Rescue ship marker", disasterMap, new Color(.33f, .94f, .53f));
+            regionalAlert = CreateLabel("Regional Weather Alert", objectivePanel, 0, -MinimapTop, 310);
+            regionalAlert.fontSize = 12;
+            regionalAlert.raycastTarget = false;
+            regionalAlert.gameObject.SetActive(false);
+            disasterMap.gameObject.SetActive(false);
+            CreateSideObjectiveHud();
+        }
+
+        private static void CreateMapTerrain(RectTransform terrain, Map01Layout layout)
+        {
+            var bounds = layout.Bounds;
+            Vector2 Normalized(Vector2 point) => new(Mathf.InverseLerp(bounds.xMin, bounds.xMax, point.x),
+                Mathf.InverseLerp(bounds.yMin, bounds.yMax, point.y));
+            void Line(string name, Vector2 from, Vector2 to, float worldWidth, Color color)
+            {
+                var a = Normalized(from);
+                var b = Normalized(to);
+                var direction = b - a;
+                if (direction.sqrMagnitude <= 0) return;
+                var part = CreateBarPart(name, terrain, color);
+                part.anchorMin = part.anchorMax = (a + b) * .5f;
+                // The map stays square, so a normalized width and length share the same scale.
+                var length = direction.magnitude;
+                part.anchorMin -= new Vector2(length * .5f, worldWidth / bounds.height * .5f);
+                part.anchorMax += new Vector2(length * .5f, worldWidth / bounds.height * .5f);
+                part.offsetMin = part.offsetMax = Vector2.zero;
+                part.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg);
+            }
+            void Polyline(string name, Vector2[] path, float width, Color color)
+            {
+                for (int i = 1; i < path.Length; i++) Line(name, path[i - 1], path[i], width, color);
+            }
+
+            foreach (var zone in layout.terrainZones)
+            {
+                if (zone.floor != 1 || !bounds.Overlaps(zone.bounds)) continue;
+                var color = zone.walkable ? new Color(.43f, .49f, .41f, .3f) : new Color(.56f, .53f, .43f, .68f);
+                SetMapRect(CreateBarPart("Authored terrain", terrain, color),
+                    Normalized(zone.bounds.min), Normalized(zone.bounds.max));
+            }
+
+            var water = new Color(.16f, .48f, .63f);
+            Polyline("Main river", layout.mainRiver, Map01Layout.MainRiverWidth, water);
+            Polyline("River branch", layout.riverBranch, Map01Layout.BranchRiverWidth, water);
+
+            var road = new Color(.61f, .62f, .51f);
+            if (layout.outerBridges.Length >= 2)
+            {
+                float edge = Map01Layout.Width * .5f - layout.ringRoadInset;
+                var west = layout.outerBridges[0];
+                var south = layout.outerBridges[1];
+                Polyline("Outer ring road", new[] { west.to, new Vector2(-edge, edge), new Vector2(edge, edge),
+                    new Vector2(edge, -edge), south.to }, 24, road);
+                Polyline("Outer ring road", new[] { south.from, new Vector2(-edge, -edge), west.from }, 24, road);
+            }
+            foreach (var crossing in layout.internalBridges) Line("Bridge", crossing.from, crossing.to, Map01Layout.BridgeWidth, road);
+            foreach (var crossing in layout.outerBridges) Line("Bridge", crossing.from, crossing.to, Map01Layout.BridgeWidth, road);
+            foreach (var region in layout.regions)
+                SetMapMarker(CreateBarPart("Region " + region.id, terrain, new Color(.75f, .73f, .55f, .86f)),
+                    Normalized(region.center), 4);
+        }
+
+        private static void AddMapOutline(RectTransform parent, Color color, float width)
+        {
             for (int i = 0; i < 4; i++)
             {
-                var edge = CreateBarPart("Extent border", mapDistrict, new Color(1f, .26f, .19f));
+                var edge = CreateBarPart("Outline", parent, color);
                 bool horizontal = i < 2;
                 float side = i % 2;
                 edge.anchorMin = horizontal ? new Vector2(0, side) : new Vector2(side, 0);
                 edge.anchorMax = horizontal ? new Vector2(1, side) : new Vector2(side, 1);
                 edge.pivot = Vector2.one * .5f;
                 edge.anchoredPosition = Vector2.zero;
-                edge.sizeDelta = horizontal ? new Vector2(0, 2) : new Vector2(2, 0);
+                edge.sizeDelta = horizontal ? new Vector2(0, width) : new Vector2(width, 0);
             }
-
-            mapSquad = CreateBarPart("Squad position", disasterMap, Color.cyan);
-            for (int i = 0; i < mapHazards.Length; i++)
-                mapHazards[i] = CreateBarPart("Tornado " + (i + 1), disasterMap, new Color(1f, .65f, .26f));
-            mapEvacuation = CreateBarPart("Rescue ship marker", disasterMap, new Color(.27f, .83f, .69f));
-            mapEvacuationLabel = CreateLabel("Rescue ship map label", disasterMap, 190, 120, 142);
-            mapEvacuationLabel.fontSize = 11;
-            mapEvacuationLabel.raycastTarget = false;
-            regionalAlert = CreateLabel("Regional Weather Alert", disasterMap, 0, 184, 310);
-            regionalAlert.fontSize = 12;
-            regionalAlert.gameObject.SetActive(false);
-            disasterMap.gameObject.SetActive(false);
-            CreateSideObjectiveHud();
         }
 
         private static void SetMapRect(RectTransform transform, Vector2 min, Vector2 max)
@@ -57,14 +138,48 @@ namespace TaskForce.Rts
 
         private static void SetMapMarker(RectTransform marker, Vector2 normalized, float size)
         {
+            if (marker.anchorMin == normalized && marker.anchorMax == normalized &&
+                marker.sizeDelta == Vector2.one * size) return;
             SetMapRect(marker, normalized, normalized);
             marker.sizeDelta = Vector2.one * size;
         }
 
-        private static Vector2 MapCoordinates(Rect map, Vector2 position) =>
-            Vector2.one * .055f +
+        internal static Vector2 MapCoordinates(Rect map, Vector2 position) =>
+            Vector2.one * MapInset +
             new Vector2(Mathf.InverseLerp(map.xMin, map.xMax, position.x),
-                Mathf.InverseLerp(map.yMin, map.yMax, position.y)) * .89f;
+                Mathf.InverseLerp(map.yMin, map.yMax, position.y)) * (1f - 2f * MapInset);
+
+        internal static bool TryMinimapWorldPoint(Rect map, Rect panel, Vector2 point, out Vector2 world)
+        {
+            world = default;
+            if (!panel.Contains(point)) return false;
+            var min = panel.min + panel.size * MapInset;
+            var size = panel.size * (1f - 2f * MapInset);
+            var uv = new Vector2((point.x - min.x) / size.x, (point.y - min.y) / size.y);
+            if (uv.x < 0 || uv.x > 1 || uv.y < 0 || uv.y > 1) return false;
+            world = map.min + Vector2.Scale(map.size, uv);
+            return true;
+        }
+
+        internal static float MinimapSize(float canvasWidth) => Mathf.Clamp(canvasWidth * .5f - 284f, 96f, 180f);
+
+        private Camera MinimapEventCamera =>
+            mapCanvas == null || mapCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : mapCanvas.worldCamera;
+
+        internal bool PointerOverMinimap(Vector2 screen) => disasterMap != null && disasterMap.gameObject.activeInHierarchy &&
+            RectTransformUtility.RectangleContainsScreenPoint(disasterMap, screen, MinimapEventCamera);
+
+        internal bool TryPanMinimap(Vector2 screen, Camera eventCamera)
+        {
+            if (!PointerOverMinimap(screen) || !command.AcceptsWorldInput ||
+                command.GetComponent<FormationPanel>()?.BlocksWorldInput == true || LiveGrowthPlanOpen ||
+                !RectTransformUtility.ScreenPointToLocalPointInRectangle(disasterMap, screen, eventCamera, out var point) ||
+                !TryMinimapWorldPoint(command.MinimapLayout.Bounds, disasterMap.rect, point, out var world))
+                return false;
+            cameraController.FocusMapPoint(new Vector3(world.x, 0f, world.y));
+            return true;
+        }
+
 
         private void RefreshRegionalWeather()
         {
@@ -118,26 +233,77 @@ namespace TaskForce.Rts
         {
             if (disasterMap == null) return;
             var encounter = command.ActiveEncounter;
-            var map = encounter?.RegionalWeather;
-            bool showSite = false;
-            if (map != null && command.Display.Shows(HudDisplay.MapObjectives) &&
-                encounter.Evacuation?.VisibleSite is Vector3 site)
-            {
-                showSite = true;
-                SetMapMarker(mapEvacuation, MapCoordinates(map.MapBounds, MapRoute.Flat(site)), 9);
-                mapEvacuationLabel.text = UiText.Get("EvacuationMarker");
-            }
-            mapEvacuation.gameObject.SetActive(showSite);
-            mapEvacuationLabel.gameObject.SetActive(showSite);
-            bool visible = showSite || mapDistrict.gameObject.activeSelf || regionalAlert.gameObject.activeSelf ||
-                sideObjectivePanel?.gameObject.activeSelf == true;
+            bool visible = encounter != null && !encounter.MatchEnded && command.Display.Shows(HudDisplay.Minimap);
             disasterMap.gameObject.SetActive(visible);
-            var member = command.ActiveSkillUnit;
-            bool showSquad = visible && map != null && member != null && command.Display.Shows(HudDisplay.MapSquad);
-            mapSquad.gameObject.SetActive(showSquad);
-            if (showSquad)
-                SetMapMarker(mapSquad, MapCoordinates(map.MapBounds, MapRoute.Flat(member.transform.position)), 5);
+            if (!visible) return;
+
+            var bounds = command.MinimapLayout.Bounds;
+            var canvas = (RectTransform)disasterMap.parent;
+            float size = MinimapSize(canvas.rect.width);
+            if (disasterMap.sizeDelta.x != size)
+            {
+                disasterMap.sizeDelta = Vector2.one * size;
+                mapTitle.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, size - 12);
+            }
+            if (mapTitleKorean != UiText.IsKorean)
+            {
+                mapTitleKorean = UiText.IsKorean;
+                mapTitle.text = UiText.Get("MinimapTitle");
+            }
+
+            var members = command.SquadMembers;
+            bool showSquad = command.Display.Shows(HudDisplay.MapSquad);
+            var lead = command.ActiveSkillUnit;
+            for (int i = 0; i < mapSquad.Length; i++)
+            {
+                var member = i < members.Count ? members[i] : null;
+                bool show = showSquad && member != null && member.gameObject.activeInHierarchy && !member.HasExtracted &&
+                    member.TryGetComponent<Combatant>(out var actor) && actor.Alive;
+                mapSquad[i].gameObject.SetActive(show);
+                if (show)
+                    SetMapMarker(mapSquad[i], MapCoordinates(bounds, MapRoute.Flat(member.transform.position)), member == lead ? 7 : 4);
+            }
+
+            var rescue = encounter.Evacuation?.VisibleSite;
+            mapEvacuation.gameObject.SetActive(command.Display.Shows(HudDisplay.MapObjectives) && rescue.HasValue);
+            if (mapEvacuation.gameObject.activeSelf)
+                SetMapMarker(mapEvacuation, MapCoordinates(bounds, MapRoute.Flat(rescue.Value)), 8);
+            RefreshMinimapCamera(bounds);
         }
+
+        private void RefreshMinimapCamera(Rect bounds)
+        {
+            SetMapMarker(mapCameraDot, MapCoordinates(bounds, cameraController.Focus), 3);
+            var camera = cameraController.ViewCamera;
+            Rect extent = default;
+            bool hasExtent = cameraController.Pitch >= 18f && TryCameraGroundExtent(camera, bounds, out extent);
+            mapCameraArea.gameObject.SetActive(hasExtent);
+            if (hasExtent)
+                SetMapRect(mapCameraArea, MapCoordinates(bounds, extent.min), MapCoordinates(bounds, extent.max));
+        }
+
+        internal static bool TryCameraGroundExtent(Camera camera, Rect bounds, out Rect extent)
+        {
+            extent = default;
+            var ground = new Plane(Vector3.up, Vector3.zero);
+            Vector2 minimum = new(float.PositiveInfinity, float.PositiveInfinity);
+            Vector2 maximum = new(float.NegativeInfinity, float.NegativeInfinity);
+            for (int i = 0; i < 4; i++)
+            {
+                var ray = camera.ViewportPointToRay(new Vector3(i % 2, i / 2, 0));
+                if (!ground.Raycast(ray, out float distance) || distance > camera.farClipPlane) return false;
+                var point = MapRoute.Flat(ray.GetPoint(distance));
+                if (!float.IsFinite(point.x) || !float.IsFinite(point.y)) return false;
+                minimum = Vector2.Min(minimum, point);
+                maximum = Vector2.Max(maximum, point);
+            }
+            minimum = Vector2.Max(minimum, bounds.min);
+            maximum = Vector2.Min(maximum, bounds.max);
+            if (minimum.x >= maximum.x || minimum.y >= maximum.y) return false;
+            extent = Rect.MinMaxRect(minimum.x, minimum.y, maximum.x, maximum.y);
+            return true;
+        }
+
 
         private static string WeatherRegionName(string id, bool korean)
         {

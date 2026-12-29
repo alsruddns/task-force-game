@@ -31,6 +31,7 @@ namespace TaskForce.Rts
         [SerializeField] private Map01Layout mapPreview;
 
         internal bool IsMapPreview => mapPreview != null;
+        internal Map01Layout MinimapLayout => mapPreview;
         internal bool HasMapSettlement => IsMapPreview && settings.enableEvacuation;
         internal MapEvacuationSettings SandboxTimeline => mapPreview?.evacuation;
 

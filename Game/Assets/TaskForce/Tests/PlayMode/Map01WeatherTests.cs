@@ -81,7 +81,7 @@ namespace TaskForce.Rts.Tests
             SetWeather(encounter, WeatherKind.Tornado, 10, 3);
             yield return null;
             Assert.That(encounter.Weather.Active.RegionId, Is.Not.Null);
-            Assert.That(GameObject.Find("Regional Weather Minimap"), Is.Not.Null);
+            Assert.That(GameObject.Find("Regional Weather Extent"), Is.Not.Null);
             soldier.HasExtracted = true;
             double stop = encounter.Weather.Snapshot.elapsed;
             yield return new WaitForSeconds(.12f);

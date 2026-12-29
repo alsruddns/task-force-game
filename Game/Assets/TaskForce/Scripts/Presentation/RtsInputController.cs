@@ -249,6 +249,9 @@ namespace TaskForce.Rts
             bool worldOrderPressed = command.Display.Shortcuts.IsDefault(ShortcutAction.WorldCommand)
                 ? moveOrder.WasPressedThisFrame()
                 : focus == null && Pressed(keys, ShortcutAction.WorldCommand);
+            if (overUi && cameraHud?.PointerOverMinimap(position) == true &&
+                (select.WasPressedThisFrame() || moveOrder.WasPressedThisFrame() || worldOrderPressed))
+                return;
             if (keys != null && command.HasMapSettlement && !overUi && focus == null)
             {
                 for (int group = 0; group < ShortcutBindings.GroupCount; group++)

@@ -14,9 +14,9 @@ namespace TaskForce.Rts
 
         private void CreateSideObjectiveHud()
         {
-            if (!command.HasMapSettlement) return;
-            sideObjectivePanel = CreatePanel("Side Objectives HUD", disasterMap, new Vector2(0, 1),
-                new Vector2(186, 0), new Vector2(150, 116));
+            if (!command.HasMapSettlement || disasterMap == null) return;
+            sideObjectivePanel = CreatePanel("Side Objectives HUD", objectivePanel, Vector2.zero,
+                new Vector2(186, MinimapTop), new Vector2(150, 116));
             sideObjectivePanel.pivot = new Vector2(0, 1);
             for (int index = 0; index < objectiveButtons.Length; index++)
             {

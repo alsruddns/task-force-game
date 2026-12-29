@@ -726,7 +726,8 @@ namespace TaskForce.Rts
             state.elapsed = 190;
             encounter.RestoreWeather(state);
             yield return null;
-            bool cleared = GameObject.Find("Regional Weather Minimap") == null && runtime.ActiveCount == 0;
+            bool cleared = GameObject.Find("Map01 Minimap") != null &&
+                GameObject.Find("Regional Weather Extent") == null && runtime.ActiveCount == 0;
             bool passed = installed && warning && paused && quake && tornado && cleared;
             Debug.Log($"TFCORE05C: passed={passed} installation={installed} warning={warning} pause={paused} quake={quake} tornado={tornado} cleared={cleared}");
             Application.Quit(passed ? 0 : 2);

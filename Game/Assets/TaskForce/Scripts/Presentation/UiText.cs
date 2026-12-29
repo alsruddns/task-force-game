@@ -259,6 +259,8 @@ namespace TaskForce.Rts
             ["EncyclopediaRoleStats"] = ("HP {0} · MP {1} · Move {2:0.#} m/s", "HP {0} · MP {1} · 이동 {2:0.#} m/s"),
             ["EncyclopediaSkills"] = ("Assigned skills", "배정 스킬"),
             ["DisplayRadio"] = ("Weather radio", "기상 통신"),
+            ["DisplayMinimap"] = ("Minimap", "미니맵"),
+            ["MinimapTitle"] = ("Schematic · N ↑", "개략도 · 북 ↑"),
             ["DisplayMapObjectives"] = ("Minimap objectives & rescue", "미니맵 임무·구조선"),
             ["DisplayMapWeather"] = ("Minimap weather", "미니맵 기상"),
             ["DisplayMapSquad"] = ("Minimap squad", "미니맵 분대"),

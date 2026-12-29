@@ -14,7 +14,8 @@ namespace TaskForce.Rts
             (HudDisplay.Radio, "DisplayRadio"), (HudDisplay.MapObjectives, "DisplayMapObjectives"),
             (HudDisplay.MapWeather, "DisplayMapWeather"), (HudDisplay.MapSquad, "DisplayMapSquad"),
             (HudDisplay.Contrast, "DisplayContrast"), (HudDisplay.WaveRadio, "DisplayWaveRadio"),
-            (HudDisplay.Dialogue, "DisplayDialogue"), (HudDisplay.ImportantDialogue, "DisplayImportantDialogue")
+            (HudDisplay.Dialogue, "DisplayDialogue"), (HudDisplay.ImportantDialogue, "DisplayImportantDialogue"),
+            (HudDisplay.Minimap, "DisplayMinimap")
         };
 
         private DisplayCanvasScale formationScaling, menuScaling;
@@ -45,13 +46,16 @@ namespace TaskForce.Rts
             {
                 var row = DisplayRows[index];
                 float x = 24 + index % 2 * 321;
-                float y = 67 + index / 2 * 33;
+                float y = 65 + index / 2 * 29;
                 var button = SaveButton(saveCard, "Display " + row.Layer, row.Key, x, y, 309, () =>
                 {
                     display.Toggle(row.Layer);
                     DrawDisplayOptions();
                 });
-                button.GetComponentInChildren<Text>().text = UiText.Get("DisplayToggle",
+                ((RectTransform)button.transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 27);
+                var caption = button.GetComponentInChildren<Text>();
+                caption.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 27);
+                caption.text = UiText.Get("DisplayToggle",
                     UiText.Get(row.Key), UiText.Get(display.Shows(row.Layer) ? "DisplayOn" : "DisplayOff"));
             }
 

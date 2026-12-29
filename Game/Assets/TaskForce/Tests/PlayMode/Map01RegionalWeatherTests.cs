@@ -80,7 +80,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(encounter.CanPlaceInstallation(actor, pad), Is.True);
             Map01WeatherTests.SetWeather(encounter, WeatherKind.Earthquake, 780, 4);
             yield return null;
-            Assert.That(GameObject.Find("Regional Weather Minimap"), Is.Null);
+            Assert.That(GameObject.Find("Map01 Minimap"), Is.Not.Null);
+            Assert.That(GameObject.Find("Regional Weather Extent"), Is.Null);
         }
 
         [UnityTest]

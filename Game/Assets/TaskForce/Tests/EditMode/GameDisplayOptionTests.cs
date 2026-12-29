@@ -52,6 +52,47 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void MinimapDefaultsOnForOldPreferencesWithoutChangingExistingLayers()
+        {
+            string key = "taskforce.minimap-test." + Guid.NewGuid().ToString("N");
+            try
+            {
+                PlayerPrefs.SetString(key, "{\"version\":7,\"scale\":100,\"visible\":512}");
+                var options = GameDisplayOptions.Open(key, persist: true, migrateRoster: false);
+                Assert.That(options.Shows(HudDisplay.Minimap), Is.True);
+                Assert.That(options.Shows(HudDisplay.MapObjectives), Is.True);
+                Assert.That(options.Shows(HudDisplay.MapWeather), Is.False);
+                Assert.That(options.Shows(HudDisplay.MapSquad), Is.False);
+                options.Toggle(HudDisplay.Minimap);
+                Assert.That(GameDisplayOptions.Open(key, persist: true, migrateRoster: false).Shows(HudDisplay.Minimap), Is.False);
+            }
+            finally { PlayerPrefs.DeleteKey(key); PlayerPrefs.Save(); }
+        }
+
+        [TestCase(960, 720)]
+        [TestCase(1280, 720)]
+        [TestCase(1920, 1080)]
+        [TestCase(2560, 1440)]
+        public void MinimapFitsRightOfSquadHudAndCoordinatesRoundTrip(int width, int height)
+        {
+            var view = new Vector2(width, height);
+            var reference = new Vector2(1600, 900);
+            var minimum = new Vector2(1280, 720);
+            float native = view.x / reference.x;
+            float canvasWidth = width / (native * GameDisplayOptions.CanvasFactor(120, view, reference, 0, minimum));
+            float size = PrototypeHud.MinimapSize(canvasWidth);
+            Assert.That(canvasWidth - 16 - size, Is.GreaterThan(canvasWidth * .5f + 260));
+            var panel = new Rect(-size, 0, size, size);
+            var map = new Rect(-1500, -1500, 3000, 3000);
+            var authored = new Vector2(-1050, -1030);
+            var local = panel.min + Vector2.Scale(panel.size, PrototypeHud.MapCoordinates(map, authored));
+            Assert.That(PrototypeHud.TryMinimapWorldPoint(map, panel, local, out var restored), Is.True);
+            Assert.That(Vector2.Distance(restored, authored), Is.LessThan(.001f));
+            Assert.That(PrototypeHud.TryMinimapWorldPoint(map, panel, panel.min + Vector2.one, out _), Is.False);
+            Assert.That(PrototypeHud.TryMinimapWorldPoint(map, panel, panel.max + Vector2.one, out _), Is.False);
+        }
+
+        [Test]
         public void UnknownVersionDoesNotOverwriteExistingPreference()
         {
             string key = "taskforce.qa-display-" + Guid.NewGuid().ToString("N");

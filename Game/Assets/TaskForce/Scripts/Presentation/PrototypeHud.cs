@@ -105,7 +105,7 @@ namespace TaskForce.Rts
                 windLabel = CreateLabel("Wind Status", clockPanel, 12, 69, 310);
                 clockPanel.gameObject.SetActive(false);
                 CreateSurvivalWavePanel();
-                CreateRegionalWeatherMap();
+                CreateRegionalWeatherMap(canvas);
                 CreateWeatherRadioPanel();
                 CreateEvacuationPanel(canvas);
             }
@@ -838,8 +838,8 @@ namespace TaskForce.Rts
             RefreshWindStatus();
             RefreshSurvivalWaves();
             RefreshEvacuation();
-            RefreshWeatherRadio();
             RefreshRegionalWeather();
+            RefreshWeatherRadio();
             RefreshSideObjectiveHud();
             RefreshMinimap();
             RefreshInjuryTimers();

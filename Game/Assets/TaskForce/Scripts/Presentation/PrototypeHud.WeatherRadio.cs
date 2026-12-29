@@ -114,9 +114,11 @@ namespace TaskForce.Rts
                 top -= EvacuationPanelHeight + 5;
             }
             if (weatherRadioPanel != null) weatherRadioPanel.anchoredPosition = new Vector2(0, top);
-            if (disasterMap != null)
-                disasterMap.anchoredPosition = new Vector2(0, top -
-                    (weatherRadioPanel != null && weatherRadioPanel.gameObject.activeSelf ? weatherRadioPanel.sizeDelta.y + 5 : 0));
+            if (weatherRadioPanel != null && weatherRadioPanel.gameObject.activeSelf)
+                top -= weatherRadioPanel.sizeDelta.y + 5;
+            if (regionalAlert != null) regionalAlert.rectTransform.anchoredPosition = new Vector2(0, top);
+            if (sideObjectivePanel != null)
+                sideObjectivePanel.anchoredPosition = new Vector2(0, top - (regionalAlert?.gameObject.activeSelf == true ? 24 : 0));
         }
 
         private static int ForecastSeconds(WeatherCycle.RadioMessage message) =>
