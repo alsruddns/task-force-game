@@ -208,6 +208,12 @@ namespace TaskForce.Rts.Tests
                 Assert.That(ids, Has.Length.EqualTo(2));
                 Assert.That(ids.Distinct().Count(), Is.EqualTo(ids.Length));
 
+                var state = door.Capture();
+                state.id = state.id.ToUpperInvariant();
+                Assert.That(door.Accepts(state), Is.True);
+                state.id = ids.Single(id => id != door.partId);
+                Assert.That(door.Accepts(state), Is.False);
+
                 var draft = Map01BuildingPlacement.For(logistics.Find("Massing 2"));
                 string result = draft.DescribeAuthoredAccess(layout, Map01PlacementAudit.SceneSettings(path).supplies);
                 Assert.That(result, Does.Contain("1/1 active, uniquely identified passage doors"));

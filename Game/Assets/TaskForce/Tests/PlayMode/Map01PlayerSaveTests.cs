@@ -2627,18 +2627,31 @@ namespace TaskForce.Rts.Tests
             Assert.That(unit.Navigation.Agent.Warp(outside), Is.True);
             const string closedSlot = "Passage closed";
             yield return SaveGeneratorAndReturn(profile, closedSlot);
+            var reloaded = Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(reloaded.PlayerSaves.List(MatchSaveType.Manual, out var slots), Is.EqualTo(CheckpointStatus.Ok));
+            string id = slots.Single(slot => slot.Name == closedSlot).Id;
+            Assert.That(reloaded.PlayerSaves.Read(MatchSaveType.Manual, id, false, profile, out var checkpoint),
+                Is.EqualTo(CheckpointStatus.Ok));
             if (legacy)
             {
-                // QA44G-era saves contained the clinic row only. Recreate that shape in the isolated slot.
-                var reloaded = Object.FindFirstObjectByType<UnitCommand>();
-                Assert.That(reloaded.PlayerSaves.List(MatchSaveType.Manual, out var slots), Is.EqualTo(CheckpointStatus.Ok));
-                string id = slots.Single(slot => slot.Name == closedSlot).Id;
-                Assert.That(reloaded.PlayerSaves.Read(MatchSaveType.Manual, id, false, profile, out var checkpoint),
-                    Is.EqualTo(CheckpointStatus.Ok));
+                // QA44G-era saves contained the clinic row only.
                 checkpoint.entities.environmentParts = checkpoint.entities.environmentParts.Where(row => row.id == partId).ToArray();
-                var store = new MatchCheckpointStore(Path.Combine(folder, "Manual"));
-                Assert.That(store.Write(id, checkpoint), Is.EqualTo(CheckpointStatus.Ok));
             }
+            else
+            {
+                var rows = checkpoint.entities.environmentParts;
+                var doorRow = rows.Single(row => row.id == partId);
+                var upperCaseDoor = new EnvironmentPartCheckpoint
+                {
+                    id = doorRow.id.ToUpperInvariant(), kind = doorRow.kind, passageClosed = doorRow.passageClosed
+                };
+                checkpoint.entities.environmentParts = rows.Append(upperCaseDoor).ToArray();
+                Assert.That(checkpoint.Validate(), Is.EqualTo(CheckpointStatus.Corrupt), "The same ID cannot be stored twice.");
+                checkpoint.entities.environmentParts = rows.Select(row => row == doorRow ? upperCaseDoor : row).ToArray();
+            }
+
+            var store = new MatchCheckpointStore(Path.Combine(folder, "Manual"));
+            Assert.That(store.Write(id, checkpoint), Is.EqualTo(CheckpointStatus.Ok));
             (command, _) = ContinueGeneratorSave(profile, closedSlot);
             door = FindDoor(partId);
             Assert.That(door.PassageClosed && door.intact.activeInHierarchy, Is.True);

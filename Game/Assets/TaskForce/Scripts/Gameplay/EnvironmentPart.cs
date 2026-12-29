@@ -99,7 +99,8 @@ namespace TaskForce.Rts
         };
 
         internal bool Accepts(EnvironmentPartCheckpoint saved) => saved?.Valid == true &&
-            saved.id == partId && saved.kind == kind && saved.maximum == maximumDurability && saved.damagedAt == damagedAt;
+            string.Equals(saved.id, partId, StringComparison.OrdinalIgnoreCase) && saved.kind == kind &&
+            saved.maximum == maximumDurability && saved.damagedAt == damagedAt;
 
         internal void Restore(EnvironmentPartCheckpoint saved) => Apply(saved.durability, saved.passageClosed);
         internal void ResetToAuthored() => Apply(maximumDurability, false);
