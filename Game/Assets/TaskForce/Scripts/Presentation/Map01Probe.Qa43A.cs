@@ -10,6 +10,61 @@ namespace TaskForce.Rts
 {
     public sealed partial class Map01Probe
     {
+        private IEnumerator VerifyQa49GRecovery()
+        {
+            yield return null;
+            var command = GetComponent<UnitCommand>();
+            var profile = new TraitProfile();
+            if (!Require(!TraitProfile.RegularProfileAllowed && !command.QaRolePreview &&
+                command.PlayerSaves == null && SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null,
+                "isolated normal profile")) yield break;
+            if (!Require(PrepareRosterProbe(command, profile, 2) && Press("Formation Recovery 1") &&
+                Press("Formation Threshold recovery Mp") && Press("Formation Threshold recovery Mp") &&
+                Press("Formation Toggle recovery Mp") && Press("Close Formation Recovery") &&
+                Press("Start combat") && SkipQaSmokeRoaming(command.ActiveEncounter.Roaming),
+                "formation recovery entry")) yield break;
+
+            var source = command.SquadMembers[0];
+            var other = command.SquadMembers[1];
+            var options = new AutomaticRecoveryItems { enabled = RecoveryItem.Mp, mp = RecoveryThreshold.Half };
+            if (!Require(source.AutomaticRecoveryItems.Equals(options) &&
+                other.AutomaticRecoveryItems.Equals(default(AutomaticRecoveryItems)) &&
+                !command.Display.AutomaticPickupEnabled, "per-member deployment and pickup default")) yield break;
+            GetComponent<UnitSelection>().SelectSingle(source, false);
+            yield return null;
+            yield return null;
+            if (!Require(Press("Unit Details Button") && Press("Open recovery item options") &&
+                Press("Open recovery copy") && Press("Recovery copy member 2") && Press("Confirm recovery copy") &&
+                other.AutomaticRecoveryItems.Equals(options) && Press("Close recovery item options"),
+                "explicit same-class copy")) yield break;
+
+            if (!Require(Press("Open allied supplies") && Press("Open automatic pickup") && Press("Auto pickup energy") &&
+                Press("Toggle automatic pickup") && Press("Close automatic pickup") &&
+                command.Display.AutomaticPickupEnabled &&
+                AutomaticPickupOptions.Includes(command.Display.AutomaticPickupItems, "energy"), "pickup filter UI")) yield break;
+            var actor = source.GetComponent<Combatant>();
+            var energy = new ItemInstance(InventoryCatalog.FindPickup("energy"));
+            if (!Require(source.Inventory.TryStore(energy) && actor.TrySpendEnergy(actor.Energy * .9),
+                "fictional recovery sample")) yield break;
+            float deadline = Time.realtimeSinceStartup + 5;
+            while (source.Inventory.Count("energy") != 0 && Time.realtimeSinceStartup < deadline) yield return null;
+            bool recovered = source.Inventory.Count("energy") == 0 && source.Inventory.IsUsing == false &&
+                other.Inventory.Count("energy") == 0 && other.AutomaticRecoveryItems.Equals(options);
+            if (!Require(recovered, "one recovery completion")) yield break;
+            Debug.Log("TFQA49G_RECOVERY pass=True isolated=True");
+            Application.Quit(0);
+
+            static bool Require(bool condition, string step)
+            {
+                if (!condition)
+                {
+                    Debug.LogError("TFQA49G_RECOVERY failed: " + step);
+                    Application.Quit(2);
+                }
+                return condition;
+            }
+        }
+
         private IEnumerator VerifyQa43FFormation()
         {
             yield return null;

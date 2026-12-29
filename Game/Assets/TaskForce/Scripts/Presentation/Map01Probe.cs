@@ -61,6 +61,11 @@ namespace TaskForce.Rts
         private void Start()
         {
 #if TF_INTERNAL_QA
+            if (Application.isBatchMode && Array.IndexOf(Environment.GetCommandLineArgs(), "-tfQa49GRecoverySmoke") >= 0)
+            {
+                StartCoroutine(VerifyQa49GRecovery());
+                return;
+            }
             if (Application.isBatchMode && Array.IndexOf(Environment.GetCommandLineArgs(), "-tfQa45HSmoke") >= 0)
             {
                 StartCoroutine(VerifyQa45H());
