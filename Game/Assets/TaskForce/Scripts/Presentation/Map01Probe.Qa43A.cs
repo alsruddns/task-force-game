@@ -95,6 +95,8 @@ namespace TaskForce.Rts
             if (!Require(input.CameraController.Focus == MapRoute.Flat(source.transform.position) &&
                 !source.Navigation.HasDestination, "portrait camera only")) yield break;
 
+            if (!Require(GameObject.Find("Unit Details") != null || Press("Unit Details Button"),
+                "open selected member details")) yield break;
             var health = new ItemInstance(InventoryCatalog.FindPickup("health-up"));
             var actor = source.GetComponent<Combatant>();
             int before = actor.Maximum;
