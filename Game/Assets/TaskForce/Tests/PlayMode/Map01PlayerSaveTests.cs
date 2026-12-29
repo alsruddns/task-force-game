@@ -2371,6 +2371,108 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator MedicalKitHudSeparatesRecipientEffectFromTransferredCooldown()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+            yield return null;
+
+            var patient = command.SquadMembers[0];
+            var receiver = command.SquadMembers[1];
+            var kit = new ItemInstance(EquipmentContent.Find("gear.medical"));
+            var spare = new ItemInstance(kit.Definition);
+            Assert.That(patient.Inventory.TryStore(kit), Is.True);
+            Assert.That(patient.Inventory.TryStore(spare), Is.True);
+            var selection = command.GetComponent<UnitSelection>();
+            selection.SelectSingle(patient, false);
+            yield return null;
+            Assert.That(EffectLabel(), Is.Null);
+
+            Click("Inventory F1");
+            Assert.That(command.CancelSelectedTreatment(), Is.True);
+            Assert.That(kit.ReuseReadyAt, Is.Zero);
+            Assert.That(EffectLabel(), Is.Null);
+            Click("Inventory F1");
+            yield return new WaitForSeconds(.6f);
+            var actor = patient.GetComponent<Combatant>();
+            int before = AssertActiveEffect(actor);
+            Assert.That(before, Is.InRange(59, 60));
+            AssertCooldown(kit, "Inventory F1");
+            Click("Inventory F2");
+            Assert.That(patient.Inventory.IsUsing, Is.False);
+            Assert.That(spare.ReuseReadyAt, Is.Zero);
+            Assert.That(AssertActiveEffect(actor), Is.EqualTo(before));
+            yield return new WaitForSeconds(1.1f);
+            Assert.That(AssertActiveEffect(actor), Is.LessThan(before));
+
+            Assert.That(command.TransferInventory(patient, receiver, 0, 1), Is.EqualTo(SupplyActionResult.ItemsTransferred));
+            Assert.That(command.TransferInventory(patient, receiver, 1, 1), Is.EqualTo(SupplyActionResult.ItemsTransferred));
+            Assert.That(patient.Inventory.Count("gear.medical"), Is.Zero);
+            Assert.That(receiver.Inventory.Count("gear.medical"), Is.EqualTo(2));
+            AssertActiveEffect(actor);
+            selection.SelectSingle(receiver, false);
+            yield return null;
+            Assert.That(EffectLabel(), Is.Null);
+            AssertCooldown(kit, "Inventory F1");
+            Click("Inventory F1");
+            Assert.That(receiver.Inventory.IsUsing, Is.False);
+            Assert.That(receiver.Inventory.Count("gear.medical"), Is.EqualTo(2));
+
+            yield return SaveGeneratorAndReturn(profile, "Medical kit timers");
+            (command, _) = ContinueGeneratorSave(profile, "Medical kit timers");
+            yield return null;
+            Assert.That(command.AcceptsWorldInput, Is.True);
+            patient = command.SquadMembers[0];
+            receiver = command.SquadMembers[1];
+            actor = patient.GetComponent<Combatant>();
+            selection = command.GetComponent<UnitSelection>();
+            selection.SelectSingle(patient, false);
+            yield return null;
+            Assert.That(patient.Inventory.Count("gear.medical"), Is.Zero);
+            Assert.That(AssertActiveEffect(actor), Is.InRange(54, 59));
+
+            selection.SelectSingle(receiver, false);
+            yield return null;
+            Assert.That(EffectLabel(), Is.Null);
+            var restored = receiver.Inventory.At(0);
+            Assert.That(restored.InstanceId, Is.EqualTo(kit.InstanceId));
+            Assert.That(receiver.Inventory.At(1).InstanceId, Is.EqualTo(spare.InstanceId));
+            AssertCooldown(restored, "Inventory F1");
+            Click("Inventory F1");
+            Assert.That(receiver.Inventory.IsUsing, Is.False);
+            Assert.That(receiver.Inventory.Count("gear.medical"), Is.EqualTo(2));
+
+            selection.SelectSingle(patient, false);
+            actor.AdvanceItemEffects(Time.timeAsDouble + kit.Definition.Duration);
+            yield return null;
+            Assert.That(EffectLabel(), Is.Null);
+
+            static GameObject EffectLabel() => GameObject.Find("Inventory Medical Kit Effect");
+
+            static int AssertActiveEffect(Combatant actor)
+            {
+                int seconds = (int)Math.Ceiling(actor.MedicalKitRemainingAt(Time.timeAsDouble));
+                Assert.That(seconds, Is.GreaterThan(0));
+                Assert.That(EffectLabel()?.GetComponent<Text>().text, Is.EqualTo(UiText.Get("InventoryMedicalKitEffect", seconds)));
+                return seconds;
+            }
+
+            static void AssertCooldown(ItemInstance item, string slot)
+            {
+                int seconds = (int)Math.Ceiling(CheckpointNumber.Remaining(item.ReuseReadyAt, Time.timeAsDouble));
+                Assert.That(seconds, Is.GreaterThan(0));
+                Assert.That(GameObject.Find(slot).GetComponentInChildren<Text>().text,
+                    Does.Contain(UiText.Get("InventorySupportCooldown", UiText.Get(item.Definition.LabelKey), seconds)));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SupportEquipmentAppliesThroughHudAndContinuesWithIndependentTimers()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

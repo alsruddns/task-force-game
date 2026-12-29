@@ -43,7 +43,8 @@ namespace TaskForce.Rts
         private float MedicalKitRecoveryAt(double now) =>
             itemBuffs.TryGetValue(ItemEffect.Medical, out var buff) && now < buff.Until ? buff.Value : 0;
 
-        internal bool MedicalKitActive => MedicalKitRecoveryAt(Time.timeAsDouble) > 0;
+        internal double MedicalKitRemainingAt(double now) =>
+            itemBuffs.TryGetValue(ItemEffect.Medical, out var buff) ? CheckpointNumber.Remaining(buff.Until, now) : 0;
 
         internal bool CanReuseContent(ItemInstance item, double now) =>
             Alive && !ActionBlocked && item.Definition.Effect == ItemEffect.Medical &&

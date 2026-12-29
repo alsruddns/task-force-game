@@ -6,7 +6,8 @@ namespace TaskForce.Rts
     public sealed partial class PrototypeHud
     {
         private RectTransform inventoryPanel;
-        private Text inventoryTitle, dropPrimaryLabel, dropArmorLabel;
+        private Text inventoryTitle, dropPrimaryLabel, dropArmorLabel, medicalKitEffectLabel;
+        private int medicalKitEffectSeconds;
         private Button dropPrimary, dropArmor, recipientZone, dropZone, sortSupplies, applyQuantity, cancelQuantity;
         private Text summary, burden, recipientLabel, dropLabel, sortLabel, dragHint, applyLabel, cancelLabel, quantityHint;
         private InputField quantityField;
@@ -59,6 +60,8 @@ namespace TaskForce.Rts
             partsLabel = CreateLabel("Mounted parts", inventoryPanel, 12, 331, 330);
             partsLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
             PositionTop(partsLabel.rectTransform, 12, 331, 330, 37);
+            medicalKitEffectLabel = CreateLabel("Inventory Medical Kit Effect", inventoryPanel, 12, 371, 330);
+            medicalKitEffectLabel.gameObject.SetActive(false);
             CreateQuantityControls();
             inventoryPanel.gameObject.SetActive(false);
         }
@@ -120,7 +123,7 @@ namespace TaskForce.Rts
             quantityField.gameObject.SetActive(splitting);
             applyQuantity.gameObject.SetActive(splitting);
             cancelQuantity.gameObject.SetActive(splitting);
-            inventoryPanel.sizeDelta = new Vector2(354, active ? 374 : 75);
+            RefreshMedicalKitEffect(active, Time.timeAsDouble, force: true);
             detachPart.gameObject.SetActive(false);
             partsLabel.gameObject.SetActive(false);
             if (!active) return;
@@ -167,26 +170,39 @@ namespace TaskForce.Rts
         private void RefreshSupportCooldowns()
         {
             if (inventoryPanel == null || !inventoryPanel.gameObject.activeSelf || healthSubject?.Alive != true) return;
+            double now = Time.timeAsDouble;
+            RefreshMedicalKitEffect(active: true, now);
             for (int slot = 0; slot < supportCooldowns.Length; slot++)
             {
                 var item = inventorySubject?.At(slot);
                 if (item?.Definition.Reusable != true) { supportCooldowns[slot] = 0; continue; }
-                int seconds = SupportStatus(item);
+                int seconds = SupportStatus(item, now);
                 if (seconds != supportCooldowns[slot])
                     inventoryLabels[slot].text = $"F{slot + 1}  {DescribeInventorySlot(slot)}";
                 supportCooldowns[slot] = seconds;
             }
         }
 
-        private int SupportStatus(ItemInstance item)
+        private void RefreshMedicalKitEffect(bool active, double now, bool force = false)
         {
-            int seconds = (int)System.Math.Ceiling(CheckpointNumber.Remaining(item.ReuseReadyAt, Time.timeAsDouble));
-            return seconds == 0 && healthSubject?.MedicalKitActive == true ? -1 : seconds;
+            int seconds = active ? (int)System.Math.Ceiling(healthSubject.MedicalKitRemainingAt(now)) : 0;
+            if (!force && seconds == medicalKitEffectSeconds) return;
+            medicalKitEffectSeconds = seconds;
+            medicalKitEffectLabel.gameObject.SetActive(seconds > 0);
+            medicalKitEffectLabel.text = seconds > 0 ? UiText.Get("InventoryMedicalKitEffect", seconds) : "";
+            inventoryPanel.sizeDelta = new Vector2(354, active ? seconds > 0 ? 397 : 374 : 75);
+        }
+
+        private int SupportStatus(ItemInstance item, double now)
+        {
+            int seconds = (int)System.Math.Ceiling(CheckpointNumber.Remaining(item.ReuseReadyAt, now));
+            return seconds == 0 && item.Definition.Effect == ItemEffect.Medical &&
+                (healthSubject?.MedicalKitRemainingAt(now) ?? 0) > 0 ? -1 : seconds;
         }
 
         private string DescribeReusableSupport(ItemInstance item, string name)
         {
-            int status = SupportStatus(item);
+            int status = SupportStatus(item, Time.timeAsDouble);
             return status switch
             {
                 < 0 => UiText.Get("InventorySupportEffectActive", name),
