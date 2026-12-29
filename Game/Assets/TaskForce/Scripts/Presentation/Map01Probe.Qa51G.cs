@@ -57,8 +57,14 @@ namespace TaskForce.Rts
 
             var encounter = command.ActiveEncounter;
             var tree = FindObjectsByType<TreeVariantSite>(FindObjectsSortMode.None).SingleOrDefault();
-            if (!Require(encounter.CaptureCheckpoint(out var checkpoint) == CheckpointStatus.Ok &&
-                checkpoint.matchSeed == 123 && checkpoint.entities.treeVariants is { Length: 1 } trees &&
+            // The no-NPC fixture stops roaming. A running checkpoint must have active schedules.
+            var schedule = encounter.Roaming.Snapshot;
+            schedule.stopped = false;
+            if (!Require(encounter.Roaming.TryRestore(schedule), "checkpoint schedule fixture")) yield break;
+            var checkpointStatus = encounter.CaptureCheckpoint(out var checkpoint);
+            encounter.Roaming.Stop();
+            if (!Require(checkpointStatus == CheckpointStatus.Ok, "ordinary checkpoint " + checkpointStatus)) yield break;
+            if (!Require(checkpoint.matchSeed == 123 && checkpoint.entities.treeVariants is { Length: 1 } trees &&
                 tree != null && trees[0].id == tree.siteId && trees[0].position == tree.transform.position &&
                 trees[0].variant == TreeVariant.Normal && tree.normalVisual.enabled && !tree.infectedVisual.enabled,
                 "registered tree snapshot and seed")) yield break;
