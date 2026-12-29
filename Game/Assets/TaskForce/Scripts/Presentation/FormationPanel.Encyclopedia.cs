@@ -177,7 +177,7 @@ namespace TaskForce.Rts
             {
                 ItemDefinition.ForSupply(supplies?.treatment), ItemDefinition.ForSupply(supplies?.infectionCure),
                 InventoryCatalog.StartingArmor(armor), ItemDefinition.Magazine, ItemDefinition.MagazineBox
-            }.Concat(InventoryCatalog.FarmEquipment).Concat(EquipmentContent.Definitions);
+            }.Concat(InventoryCatalog.FarmEquipment).Append(InventoryCatalog.HeavyArmor).Concat(EquipmentContent.Definitions);
             foreach (var item in definitions.Where(item => item != null).GroupBy(item => item.Id).Select(group => group.First()))
             {
                 if (!traitProfile.Encyclopedia.KnowsItem(item.Id))
@@ -200,16 +200,19 @@ namespace TaskForce.Rts
                 };
                 bool starter = item.Id == "armor.basic" || item == ItemDefinition.Magazine ||
                     settings.roles.Any(role => InventoryCatalog.StartingPrimary(role.id) == item);
-                string source = item.Id == "armor.basic" ? "EncyclopediaSourceStarter" :
+                bool qaOnly = item == InventoryCatalog.HeavyArmor;
+                string source = qaOnly ? "EncyclopediaSourceQaOnly" :
+                    item.Id == "armor.basic" ? "EncyclopediaSourceStarter" :
                     starter ? "EncyclopediaSourceStarterAndLoot" : "EncyclopediaSourceLoot";
                 string status = UiText.Get(carried ? "EncyclopediaCarried" : "EncyclopediaDiscovered");
                 string detail = item.Level <= 0 ? UiText.Get("EncyclopediaUnassignedLoot", UiText.Get(group), status) :
                     UiText.Get("EncyclopediaItemSummary", UiText.Get(group), item.Level, status, UiText.Get(source));
-                if (command.EncyclopediaFarm is FarmPolicy farm && item.Level > 1)
+                if (!qaOnly && command.EncyclopediaFarm is FarmPolicy farm && item.Level > 1)
                     detail += "\n" + UiText.Get("EncyclopediaLootGate",
                         UiText.MinutesSeconds(item.Level == 2 ? farm.levelTwoAt : farm.levelThreeAt));
                 if (item.Kind == ItemKind.Armor)
-                    detail += "\n\n" + UiText.Get("EncyclopediaArmorStats", item.Armor.Defense, item.Armor.Shield);
+                    detail += "\n\n" + UiText.Get("EncyclopediaArmorStats", item.Armor.Defense, item.Armor.Shield,
+                        item.Armor.CriticalDefense, item.Armor.MoveStat);
                 else if (item.Kind == ItemKind.Treatment)
                     detail += "\n\n" + UiText.Get("EncyclopediaTreatment", item.TreatmentHealing);
                 else if (item.Effect == ItemEffect.NightVision)

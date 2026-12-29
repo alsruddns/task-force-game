@@ -33,9 +33,13 @@ namespace TaskForce.Rts
             new("gear.backpack", LootGroup.OtherEquipment, tier: 1),
             new("gear.energy", LootGroup.OtherEquipment, tier: 2),
             new("gear.communications", LootGroup.OtherEquipment, tier: 2),
+            new("gear.medical", LootGroup.OtherEquipment, tier: 2),
             new("armor.basic", LootGroup.Equipment, tier: 1, isArmor: true),
             new("armor.light", LootGroup.Equipment, tier: 1, isArmor: true),
-            new("armor.reinforced", LootGroup.Equipment, tier: 2, isArmor: true)
+            new("armor.reinforced", LootGroup.Equipment, tier: 2, isArmor: true),
+            new("armor.special", LootGroup.Equipment, tier: 2, isArmor: true),
+            new("armor.special-suit", LootGroup.Equipment, tier: 3, isArmor: true),
+            new("armor.heavy", LootGroup.Equipment, tier: 3, isArmor: true)
         };
 
         internal ScheduledLootSession ScheduledLoot { get; private set; }
@@ -55,8 +59,9 @@ namespace TaskForce.Rts
                 if (definition != null && definition.Id == candidate.Id &&
                     (candidate.Tier == 0 || candidate.Tier == definition.Level) &&
                     (candidate.Group != LootGroup.Installation || definition.Installation.HasValue) &&
-                    (candidate.Group != LootGroup.OtherEquipment || definition.Kind == ItemKind.Passive) &&
-                    (!candidate.IsArmor || (definition.Kind == ItemKind.Armor && !definition.HasTemporaryShield)))
+                    (candidate.Group != LootGroup.OtherEquipment || definition.Kind == ItemKind.Passive ||
+                        (definition.Id == "gear.medical" && definition.Reusable)) &&
+                    (!candidate.IsArmor || definition.Kind == ItemKind.Armor))
                     scheduledDefinitions.Add(candidate.Id, definition);
             }
             ScheduledLoot = new ScheduledLootSession(scheduledCatalog, farmLayout.regions.Length,

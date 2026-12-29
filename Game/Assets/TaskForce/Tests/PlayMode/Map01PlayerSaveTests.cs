@@ -1604,7 +1604,8 @@ namespace TaskForce.Rts.Tests
             var approved = new Dictionary<string, int>
             {
                 ["armor.basic"] = 1, ["armor.light"] = 1, ["armor.reinforced"] = 2,
-                ["gear.backpack"] = 1, ["gear.energy"] = 2, ["gear.communications"] = 2
+                ["armor.special"] = 2, ["armor.special-suit"] = 3, ["armor.heavy"] = 3,
+                ["gear.backpack"] = 1, ["gear.energy"] = 2, ["gear.communications"] = 2, ["gear.medical"] = 2
             };
             var start = GearOnGround();
             Assert.That(start.Count(crate => crate.Equipment.Id.StartsWith("gear.", StringComparison.Ordinal)), Is.EqualTo(5));
@@ -1620,6 +1621,7 @@ namespace TaskForce.Rts.Tests
             command.UseIsolatedSaves(folder, scheduledLootQa: true, scheduledGearQa: true);
             MapMatchCheckpoint saved;
             (command, saved) = ContinueGeneratorSave(profile, "Scheduled gear catalog");
+            Assert.That(saved.entities.scheduledLoot.splitEquipment, Is.True);
             yield return null;
             encounter = command.ActiveEncounter;
             Assert.That(encounter, Is.Not.Null);
@@ -1645,10 +1647,18 @@ namespace TaskForce.Rts.Tests
             Assert.That(late.All(crate => approved[crate.Equipment.Id] == crate.Equipment.Level), Is.True);
             Assert.That(schedule.GeneratorCount, Is.LessThanOrEqualTo(2));
             if (saved.matchSeed == 5)
+            {
                 Assert.That(schedule.Tally(LootGroup.OtherEquipment).fallback - beforeLateGear.fallback, Is.GreaterThan(0));
+                Assert.That(schedule.SuccessfulItems("gear.medical"), Is.GreaterThan(0));
+                Assert.That(schedule.SuccessfulItems("armor.heavy"), Is.GreaterThan(0));
+            }
 
             foreach (var byId in late.GroupBy(crate => crate.Equipment.Id))
+            {
                 Assert.That(schedule.SuccessfulItems(byId.Key), Is.EqualTo(byId.Count()), byId.Key);
+                if (byId.First().Equipment.Level == 3)
+                    Assert.That(byId.Count(), Is.LessThanOrEqualTo(2), byId.Key);
+            }
             ReportWindow("31:30", beforeLateArmor.succeeded, beforeLateGear.succeeded);
             encounter.AdvanceFarm(1890);
             Assert.That(GearOnGround().Select(crate => crate.EntityId), Is.EquivalentTo(late.Select(crate => crate.EntityId)));
@@ -2148,6 +2158,81 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ApprovedArmorUsesMapHudAndRestoresEquippedIdentity()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            yield return null;
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var unit = command.SquadMembers.Single();
+            var actor = unit.GetComponent<Combatant>();
+            string ownerId = unit.UnitId;
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, Map01Probe.CampfirePad, Vector3.back), Is.True);
+            Click("Select member 1");
+            yield return null;
+            var basic = unit.Inventory.At(UnitInventory.ArmorSlot).Definition;
+            Assert.That(basic.Id, Is.EqualTo("armor.basic"));
+            Assert.That(basic.Armor, Is.EqualTo((40, 0f, 40f, 0f, 0f)));
+            var health = actor.Maximum;
+            var speed = actor.WalkSpeed;
+            var sight = actor.SightRange(200);
+
+            var heavy = EquipFromGround(InventoryCatalog.HeavyArmor);
+            Assert.That(actor.MaximumShield, Is.EqualTo(50));
+            Assert.That(actor.Maximum, Is.EqualTo(health));
+            Assert.That(actor.WalkSpeed, Is.EqualTo(speed - 1f).Within(.001));
+            Assert.That(actor.SightRange(200), Is.EqualTo(sight));
+            Click("Drop Armor Button");
+            Assert.That(unit.Inventory.At(UnitInventory.ArmorSlot), Is.Null);
+            Assert.That(actor.MaximumShield, Is.Zero);
+            Assert.That(actor.WalkSpeed, Is.EqualTo(speed).Within(.001));
+
+            var special = EquipFromGround(InventoryCatalog.Special);
+            yield return null;
+            Click("Inventory F8");
+            Assert.That(actor.MaximumShield, Is.EqualTo(100));
+            Assert.That(actor.TemporaryShield, Is.EqualTo(300));
+            Assert.That(special.ShieldReadyAt - Time.timeAsDouble, Is.EqualTo(60).Within(.1));
+            Assert.That(special.ShieldExpiresAt - Time.timeAsDouble, Is.EqualTo(3).Within(.1));
+
+            Click("Drop Armor Button");
+            var equipped = EquipFromGround(InventoryCatalog.SpecialSuit);
+            Assert.That(actor.WalkSpeed, Is.EqualTo(speed + 1.5f).Within(.001));
+            yield return SaveGeneratorAndReturn(profile, "Approved armor");
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, "Approved armor");
+            Assert.That(saved.entities.scheduledLoot, Is.Null);
+            yield return null;
+            Assert.That(command.ActiveEncounter, Is.Not.Null);
+            unit = command.SquadMembers.Single(member => member.UnitId == ownerId);
+            actor = unit.GetComponent<Combatant>();
+            Assert.That(unit.Inventory.At(UnitInventory.ArmorSlot).InstanceId, Is.EqualTo(equipped.InstanceId));
+            Assert.That(unit.Inventory.At(UnitInventory.ArmorSlot).Definition.Id, Is.EqualTo("armor.special-suit"));
+            Assert.That(actor.MaximumShield, Is.EqualTo(100));
+            Assert.That(actor.Maximum, Is.EqualTo(health));
+            Assert.That(actor.WalkSpeed, Is.EqualTo(speed + 1.5f).Within(.001));
+            Assert.That(actor.SightRange(200), Is.EqualTo(sight));
+            var dropped = command.ActiveEncounter.SupplyCrates.Where(crate => !crate.IsEmpty && crate.Source == SupplySource.Dropped).ToArray();
+            Assert.That(dropped.Count(crate => crate.Equipment.Id == heavy.Definition.Id), Is.EqualTo(1));
+            Assert.That(dropped.Count(crate => crate.Equipment.Id == special.Definition.Id), Is.EqualTo(1));
+
+            ItemInstance EquipFromGround(ItemDefinition definition)
+            {
+                var item = new ItemInstance(definition);
+                ((List<SupplyCrate>)encounter.SupplyCrates).Insert(0, new SupplyCrate(unit.transform.position, item, 2));
+                Assert.That(command.TakeNearbySupply(), Is.EqualTo(SupplyActionResult.Collected));
+                Assert.That(unit.Inventory.At(UnitInventory.ArmorSlot), Is.SameAs(item));
+                return item;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SupplyStorageUsesMapHudAndPersistsTransfersAndRecovery()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
@@ -2172,9 +2257,11 @@ namespace TaskForce.Rts.Tests
             var lockerItem = new ItemInstance(InventoryCatalog.FindPickup("supply-storage"));
             var energy = new ItemInstance(EquipmentContent.Find("energy"));
             var stamina = new ItemInstance(EquipmentContent.Find("stamina"));
+            var kit = new ItemInstance(InventoryCatalog.FindPickup("gear.medical")) { ReuseReadyAt = Time.timeAsDouble + 120 };
             Assert.That(owner.Inventory.TryStore(lockerItem), Is.True);
             Assert.That(owner.Inventory.TryStore(energy), Is.True);
             Assert.That(owner.Inventory.TryStore(stamina), Is.True);
+            Assert.That(owner.Inventory.TryStore(kit), Is.True);
             command.GetComponent<UnitSelection>().SelectSingle(owner, false);
             Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.AimItem));
             Assert.That(command.PlaceInventoryFlare(owner, 0, lockerItem, pad + Vector3.forward * 3),
@@ -2196,8 +2283,10 @@ namespace TaskForce.Rts.Tests
             Click("Operate installation");
             Click("Supply storage deposit 1");
             Click("Supply storage deposit 2");
+            Click("Supply storage deposit 3");
             Assert.That(locker.Storage.At(0), Is.SameAs(energy));
             Assert.That(locker.Storage.At(1), Is.SameAs(stamina));
+            Assert.That(locker.Storage.At(2), Is.SameAs(kit));
             Assert.That(locker.Recoverable, Is.False);
             yield return null;
             Assert.That(GameObject.Find("Recover installation").GetComponent<Button>().interactable, Is.False);
@@ -2207,11 +2296,15 @@ namespace TaskForce.Rts.Tests
             (command, _) = ContinueGeneratorSave(profile, "Supply locker with items");
             yield return null;
             encounter = command.ActiveEncounter;
+            Assert.That(encounter, Is.Not.Null);
             locker = encounter.Installations.Single();
             Assert.That(locker.EntityId, Is.EqualTo(lockerId));
             Assert.That(locker.Item.InstanceId, Is.EqualTo(lockerItem.InstanceId));
             Assert.That(locker.Storage.At(0).InstanceId, Is.EqualTo(energy.InstanceId));
             Assert.That(locker.Storage.At(1).InstanceId, Is.EqualTo(stamina.InstanceId));
+            var restoredKit = locker.Storage.At(2);
+            Assert.That(restoredKit.InstanceId, Is.EqualTo(kit.InstanceId));
+            Assert.That(restoredKit.ReuseReadyAt - Time.timeAsDouble, Is.InRange(110d, 120d));
 
             ally = command.SquadMembers.Single(unit => unit.UnitId == allyId);
             actor = ally.GetComponent<Combatant>();
@@ -2223,8 +2316,11 @@ namespace TaskForce.Rts.Tests
             Click("Operate installation");
             Click("Supply storage withdraw 0");
             Click("Supply storage withdraw 1");
+            Click("Supply storage withdraw 2");
             Assert.That(ally.Inventory.At(0).InstanceId, Is.EqualTo(energy.InstanceId));
             Assert.That(ally.Inventory.At(1).InstanceId, Is.EqualTo(stamina.InstanceId));
+            Assert.That(ally.Inventory.At(2), Is.SameAs(restoredKit));
+            Assert.That(restoredKit.ReuseReadyAt - Time.timeAsDouble, Is.InRange(110d, 120d));
             Assert.That(locker.Storage.StorageEmpty, Is.True);
             Click("Close supply storage");
 
@@ -2245,12 +2341,12 @@ namespace TaskForce.Rts.Tests
             Assert.That(locker.Active, Is.True);
             encounter.AdvanceInstallations(recovery + 2.1, .01f);
             Assert.That(locker.Active, Is.False);
-            var recovered = ally.Inventory.At(2);
+            var recovered = ally.Inventory.At(3);
             Assert.That(recovered.InstanceId, Is.EqualTo(lockerItem.InstanceId));
             Assert.That(recovered.InstallationHealth, Is.EqualTo(locker.Health));
             Assert.That(recovered.InstallationHealth, Is.InRange(360d, 361d));
 
-            Assert.That(command.PlaceInventoryFlare(ally, 2, recovered, pad), Is.EqualTo(SupplyActionResult.Installing));
+            Assert.That(command.PlaceInventoryFlare(ally, 3, recovered, pad), Is.EqualTo(SupplyActionResult.Installing));
             encounter.AdvanceInstallations(Time.timeAsDouble + 3.1, .01f);
             locker = encounter.Installations.Single();
             Assert.That(encounter.TransferInstallationStorage(actor, locker, true, 1), Is.True);
@@ -2264,6 +2360,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(savedDrop.items.Single().id, Is.EqualTo(stamina.InstanceId.ToString("N")));
             Assert.That(encounter.TakeTargetedSupply(ally, dropped, dropped.Revision), Is.EqualTo(SupplyActionResult.Collected));
             Assert.That(ally.Inventory.At(1).InstanceId, Is.EqualTo(stamina.InstanceId));
+            Assert.That(ally.Inventory.At(2), Is.SameAs(restoredKit));
+            Assert.That(restoredKit.ReuseReadyAt - Time.timeAsDouble, Is.InRange(110d, 120d));
         }
 
         [UnityTest]

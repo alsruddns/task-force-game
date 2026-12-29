@@ -8,6 +8,28 @@ namespace TaskForce.Rts.Tests
 {
     public sealed class SquadCheckpointInventoryTests
     {
+        [TestCase("armor.light", 1, 30, .05f, 30, .1f)]
+        [TestCase("armor.reinforced", 2, 60, .1f, 60, -.05f)]
+        [TestCase("armor.special", 2, 45, .05f, 100, 0)]
+        [TestCase("armor.special-suit", 3, 40, .2f, 100, .15f)]
+        [TestCase("armor.heavy", 3, 90, .2f, 50, -.1f)]
+        [TestCase("armor.shock-guard", 3, 40, .1f, 50, 0)]
+        public void ArmorCatalogPreservesApprovedPassiveMetadata(string id, int level, int defense, float critical,
+            float shield, float speed)
+        {
+            var definition = InventoryCatalog.FindPickup(id);
+            if (id == "armor.shock-guard")
+            {
+                Assert.That(definition, Is.Null);
+                definition = InventoryCatalog.ShockGuardMetadata;
+            }
+            Assert.That(definition.Id, Is.EqualTo(id));
+            Assert.That(definition.Level, Is.EqualTo(level));
+            Assert.That(definition.Armor, Is.EqualTo((defense, critical, shield, speed, 0f)));
+            Assert.That(definition.HasTemporaryShield, Is.EqualTo(id == "armor.special"));
+            Assert.That(InventoryCatalog.FarmEquipment.Any(item => item.Id == "armor.heavy" || item.Id == "armor.shock-guard"), Is.False);
+        }
+
         [TestCase("rest-site", "RestSite", 200, 2, 1, 10, 3)]
         [TestCase("field-infirmary", "FieldInfirmary", 300, 3, 1, 20, 2)]
         [TestCase("campfire", "Campfire", 150, 2, 2, 100, 1.5f)]

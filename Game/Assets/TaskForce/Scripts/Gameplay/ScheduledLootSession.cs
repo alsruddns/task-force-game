@@ -68,6 +68,14 @@ namespace TaskForce.Rts
         public RandomCheckpoint choice;
         public ItemSuccess[] tierThree, successful;
         public LootGroupTally[] groups;
+
+        // JsonUtility writes a null inline object as an empty serialized record.
+        internal bool IsEmptySerializationPlaceholder =>
+            version == 0 && cycles == 0 && regions == 0 && minimumPerRegion == 0 &&
+            fixedGenerators == 0 && randomGenerators == 0 && !splitEquipment && !occupiedSeatQa &&
+            choice.seed == 0 && choice.draws == 0 &&
+            (tierThree == null || tierThree.Length == 0) && (successful == null || successful.Length == 0) &&
+            (groups == null || groups.Length == 0);
     }
 
     // The fixed-bundle contract is independent of the legacy live FarmSession.

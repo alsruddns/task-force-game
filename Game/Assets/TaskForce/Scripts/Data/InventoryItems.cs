@@ -128,7 +128,13 @@ namespace TaskForce.Rts
         internal static readonly ItemDefinition Light = ItemDefinition.Protective("armor.light", "ItemArmorLight", 1, 30, .05f, 30, .1f);
         internal static readonly ItemDefinition Reinforced = ItemDefinition.Protective("armor.reinforced", "ItemArmorReinforced", 2, 60, .1f, 60, -.05f);
         internal static readonly ItemDefinition Special = ItemDefinition.Protective("armor.special", "ItemArmorSpecial", 2, 45, .05f, 100, 0, temporaryShield: true);
-        internal static readonly ItemDefinition SpecialSuit = ItemDefinition.Protective("armor.special-suit", "ItemArmorSpecialSuit", 3, 90, .2f, 100, .15f);
+        internal static readonly ItemDefinition SpecialSuit = ItemDefinition.Protective("armor.special-suit", "ItemArmorSpecialSuit", 3, 40, .2f, 100, .15f);
+
+        internal static readonly ItemDefinition HeavyArmor = ItemDefinition.Protective("armor.heavy", "ItemArmorHeavy", 3, 90, .2f, 50, -.1f);
+
+        // Design metadata stays out of pickup and save resolution until the item is complete.
+        internal static readonly ItemDefinition ShockGuardMetadata = ItemDefinition.Protective(
+            "armor.shock-guard", "ItemArmorShockGuard", 3, 40, .1f, 50, 0);
 
         private static readonly ItemDefinition[] Equipment = { Rifle, LightRifle, Precision, Support, CloseRange, Light, Reinforced, Special, SpecialSuit };
 
@@ -138,6 +144,7 @@ namespace TaskForce.Rts
         {
             "ammo.common" => ItemDefinition.Magazine,
             "ammo.box" => ItemDefinition.MagazineBox,
+            "armor.heavy" => HeavyArmor,
             _ => Array.Find(Equipment, item => item.Id == id) ?? EquipmentContent.Find(id)
         };
 
