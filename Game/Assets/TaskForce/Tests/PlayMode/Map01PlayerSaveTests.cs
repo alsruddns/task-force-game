@@ -3850,6 +3850,83 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator EnergyPackHudShowsActiveAndSpareInstancesAfterTransferAndContinue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+
+            var donor = command.SquadMembers[0];
+            var recipient = command.SquadMembers[1];
+            var donorActor = donor.GetComponent<Combatant>();
+            var recipientActor = recipient.GetComponent<Combatant>();
+            Assert.That(Vector3.Distance(donor.transform.position, recipient.transform.position),
+                Is.LessThanOrEqualTo(UnitInventory.TransferDistance));
+            Assert.That(donorActor.TrySpendEnergy(100), Is.True);
+            double currentEnergy = donorActor.Energy;
+            double donorBaseMaximum = donorActor.MaximumEnergy;
+            double donorBaseRecovery = donorActor.RecoveryRate(GrowthAttribute.Energy);
+            double recipientBaseMaximum = recipientActor.MaximumEnergy;
+            double recipientBaseRecovery = recipientActor.RecoveryRate(GrowthAttribute.Energy);
+            var pack = EquipmentContent.Find("gear.energy");
+            var moved = new ItemInstance(pack);
+            var remaining = new ItemInstance(pack);
+            var existing = new ItemInstance(pack);
+            Assert.That(donor.Inventory.TryStore(moved), Is.True);
+            Assert.That(donor.Inventory.TryStore(remaining), Is.True);
+            Assert.That(recipient.Inventory.TryStore(existing), Is.True);
+            Assert.That(donorActor.Energy, Is.EqualTo(currentEnergy));
+            Assert.That(donorActor.MaximumEnergy, Is.EqualTo(donorBaseMaximum + 100));
+            Assert.That(donorActor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(donorBaseRecovery + 1.5));
+
+            Select(donor);
+            CheckSlot(donor, moved.InstanceId, active: true);
+            CheckSlot(donor, remaining.InstanceId, active: false);
+            Assert.That(command.TransferInventory(donor, recipient, SlotOf(donor, moved.InstanceId), 1),
+                Is.EqualTo(SupplyActionResult.ItemsTransferred));
+            CheckSlot(donor, remaining.InstanceId, active: true);
+            Select(recipient);
+            CheckSlot(recipient, existing.InstanceId, active: true);
+            CheckSlot(recipient, moved.InstanceId, active: false);
+            Assert.That(recipientActor.MaximumEnergy, Is.EqualTo(recipientBaseMaximum + 100));
+            Assert.That(recipientActor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(recipientBaseRecovery + 1.5));
+
+            yield return SaveGeneratorAndReturn(profile, "Energy pack instance status");
+            (command, _) = ContinueGeneratorSave(profile, "Energy pack instance status");
+            yield return null;
+            donor = command.SquadMembers[0];
+            recipient = command.SquadMembers[1];
+            Select(donor);
+            CheckSlot(donor, remaining.InstanceId, active: true);
+            Select(recipient);
+            CheckSlot(recipient, existing.InstanceId, active: true);
+            CheckSlot(recipient, moved.InstanceId, active: false);
+            recipientActor = recipient.GetComponent<Combatant>();
+            Assert.That(recipientActor.MaximumEnergy, Is.EqualTo(recipientBaseMaximum + 100));
+            Assert.That(recipientActor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(recipientBaseRecovery + 1.5));
+
+            void Select(SquadUnit unit) => command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+
+            static int SlotOf(SquadUnit unit, Guid itemId) => Enumerable.Range(0, UnitInventory.GeneralSlots)
+                .Single(slot => unit.Inventory.At(slot)?.InstanceId == itemId);
+
+            static void CheckSlot(SquadUnit unit, Guid itemId, bool active)
+            {
+                int slot = SlotOf(unit, itemId);
+                var item = unit.Inventory.At(slot);
+                var label = GameObject.Find("Inventory F" + (slot + 1)).GetComponentInChildren<Text>();
+                string key = active ? "InventoryEnergyPackActive" : "InventoryEnergyPackSpare";
+                Assert.That(label.text, Is.EqualTo($"F{slot + 1}  {UiText.Get(key, UiText.Get(item.Definition.LabelKey))}"));
+                Assert.That(label.preferredWidth, Is.LessThanOrEqualTo(label.rectTransform.rect.width + .5f));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MedicalKitHudSeparatesRecipientEffectFromTransferredCooldown()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

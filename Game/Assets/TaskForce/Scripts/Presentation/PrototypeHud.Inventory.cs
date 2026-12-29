@@ -350,6 +350,9 @@ namespace TaskForce.Rts
                 ItemKind.Primary => UiText.Get("InventoryLoaded", name, item.LoadedRounds, item.MagazineCapacity),
                 ItemKind.MagazineBox => UiText.Get("InventoryBoxContents", name, item.BoxCount, UnitInventory.BoxCapacity),
                 ItemKind.Armor when item.Definition.HasTemporaryShield => DescribeSpecialArmor(item),
+                ItemKind.Passive when item.Definition.Effect == ItemEffect.EnergyPack =>
+                    UiText.Get(inventorySubject.ActivePassiveItem(ItemEffect.EnergyPack) == item
+                        ? "InventoryEnergyPackActive" : "InventoryEnergyPackSpare", name),
                 ItemKind.Active when item.Definition.Reusable => DescribeReusableSupport(item, name),
                 ItemKind.Active when item.Definition.Effect == ItemEffect.FlareTool => $"{name} ({item.Charges}/{EquipmentContent.LightToolCharges})",
                 ItemKind.Armor => UiText.Get("InventoryArmor", name, item.Definition.Level),

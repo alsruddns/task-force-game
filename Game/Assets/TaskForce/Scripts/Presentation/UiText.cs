@@ -228,6 +228,8 @@ namespace TaskForce.Rts
             ["InventorySupportReady"] = ("{0} (ready)", "{0} (사용 가능)"),
             ["InventorySupportEffectActive"] = ("{0} (effect active)", "{0} (효과 적용 중)"),
             ["InventorySupportCooldown"] = ("{0} (CD {1}s)", "{0} (대기 {1}초)"),
+            ["InventoryEnergyPackActive"] = ("{0} · active", "{0} · 적용 중"),
+            ["InventoryEnergyPackSpare"] = ("{0} · spare", "{0} · 예비"),
             ["InventoryMedicalKitEffect"] = ("Medical kit recovery active · {0}s left", "의료 키트 회복 효과 · {0}초 남음"),
             ["EncyclopediaItemConsumable"] = ("Consumable", "소모품"),
             ["EncyclopediaSourceStarter"] = ("Starting loadout", "기본 장비"),
