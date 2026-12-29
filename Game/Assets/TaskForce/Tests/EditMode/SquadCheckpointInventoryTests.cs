@@ -163,18 +163,22 @@ namespace TaskForce.Rts.Tests
                 for (int item = 0; item < energy.StackLimit; item++)
                 {
                     Assert.That(source.TryStore(new ItemInstance(energy)), Is.True);
+                    Assert.That(source.CanTransferStorageItem(storage, 0), Is.True);
+                    Assert.That(source.At(0), Is.Not.Null);
                     Assert.That(source.TransferStorageItem(storage, 0), Is.True);
                 }
                 Assert.That(storage.Quantity(available), Is.EqualTo(energy.StackLimit));
             }
             var extra = new ItemInstance(energy);
             Assert.That(source.TryStore(extra), Is.True);
+            Assert.That(source.CanTransferStorageItem(storage, 0), Is.False);
             Assert.That(source.TransferStorageItem(storage, 0), Is.False);
             Assert.That(source.At(0), Is.SameAs(extra));
             var original = storage.At(0);
             var rows = storage.CaptureInventory(0).slots;
             var restored = UnitInventory.RestoreStorage(rows, Find, new HashSet<Guid>(), 100);
             Assert.That(restored.At(0).InstanceId, Is.EqualTo(original.InstanceId));
+            Assert.That(restored.CanTransferStorageItem(source, 0), Is.True);
             Assert.That(restored.TransferStorageItem(source, 0), Is.True);
             Assert.That(source.ItemsAt(0).Select(item => item.InstanceId), Does.Contain(original.InstanceId));
             rows[1].items[0].id = rows[0].items[0].id;

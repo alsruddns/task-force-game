@@ -66,11 +66,14 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal bool CanTransferStorageItem(UnitInventory target, int slot) =>
+            target != null && isStorage != target.isStorage && !IsUsing &&
+            (uint)slot < generalCount && At(slot) is ItemInstance item &&
+            CanStoreInContainer(item.Definition) && target.CanReceive(item.Definition, 1);
+
         internal bool TransferStorageItem(UnitInventory target, int slot)
         {
-            if (target == null || isStorage == target.isStorage || IsUsing ||
-                (uint)slot >= generalCount || At(slot) is not ItemInstance item ||
-                !CanStoreInContainer(item.Definition) || !target.CanReceive(item.Definition, 1)) return false;
+            if (!CanTransferStorageItem(target, slot)) return false;
             target.Receive(RemoveBatch(slot, 1));
             Changed?.Invoke();
             return true;

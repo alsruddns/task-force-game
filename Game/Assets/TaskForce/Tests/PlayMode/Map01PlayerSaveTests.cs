@@ -6707,14 +6707,37 @@ namespace TaskForce.Rts.Tests
             ally = command.SquadMembers.Single(unit => unit.UnitId == allyId);
             actor = ally.GetComponent<Combatant>();
             Assert.That(encounter.TransferInstallationStorage(actor, locker, false, 0), Is.False);
+            command.GetComponent<UnitSelection>().SelectSingle(ally, false);
+            command.GetComponent<RtsInputController>().SelectInstallation(locker);
+            yield return null;
+            Assert.That(GameObject.Find("Operate installation").GetComponent<Button>().interactable, Is.False);
+
             Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(ally, pad, Vector3.forward), Is.True);
             command.GetComponent<UnitSelection>().SelectSingle(ally, false);
             command.GetComponent<RtsInputController>().SelectInstallation(locker);
             yield return null;
             Click("Operate installation");
+            var occupiedLabel = GameObject.Find("Supply storage title").GetComponent<Text>();
+            Assert.That(occupiedLabel.text, Is.EqualTo(UiText.Get("StoragePanelTitle", 3, UnitInventory.StorageSlots)));
+            var filler = EquipmentContent.Find("rest-site");
+            for (int slot = 0; slot < ally.Inventory.Capacity; slot++)
+                Assert.That(ally.Inventory.TryStore(new ItemInstance(filler)), Is.True);
+            yield return null;
+            var withdraw = GameObject.Find("Supply storage withdraw 0").GetComponent<Button>();
+            Assert.That(withdraw.interactable, Is.False);
+            Assert.That(GameObject.Find("Supply storage feedback").GetComponent<Text>().text,
+                Is.EqualTo(UiText.Get("StorageTransferDoesNotFit")));
+            Assert.That(locker.Storage.At(0).InstanceId, Is.EqualTo(energy.InstanceId));
+
+            var reserveBag = new UnitInventory("rifleman", new CombatArmor());
+            for (int slot = 0; slot < ally.Inventory.Capacity; slot++)
+                Assert.That(ally.Inventory.TransferTo(reserveBag, slot, 1), Is.True);
+            yield return null;
+            Assert.That(withdraw.interactable, Is.True);
             Click("Supply storage withdraw 0");
             Click("Supply storage withdraw 1");
             Click("Supply storage withdraw 2");
+            Assert.That(occupiedLabel.text, Is.EqualTo(UiText.Get("StoragePanelTitle", 0, UnitInventory.StorageSlots)));
             Assert.That(ally.Inventory.At(0).InstanceId, Is.EqualTo(energy.InstanceId));
             Assert.That(ally.Inventory.At(1).InstanceId, Is.EqualTo(stamina.InstanceId));
             Assert.That(ally.Inventory.At(2), Is.SameAs(restoredKit));

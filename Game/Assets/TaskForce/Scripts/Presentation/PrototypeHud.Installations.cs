@@ -58,6 +58,7 @@ namespace TaskForce.Rts
         private InstalledStructure openStorage;
         private SquadUnit storageMember;
         private bool storageTransferFailed;
+        private (int Occupied, int Capacity, bool Korean)? storageOccupancy;
         private readonly Button[] storageButtons = new Button[UnitInventory.StorageSlots + UnitInventory.GeneralSlots];
         private readonly Text[] storageLabels = new Text[UnitInventory.StorageSlots + UnitInventory.GeneralSlots];
         private readonly (ItemDefinition Definition, int Count, bool Korean)[] storageRows =
@@ -244,23 +245,38 @@ namespace TaskForce.Rts
                 return;
             }
 
-            storageTitle.text = UiText.Get("StoragePanelTitle");
+            var container = openStorage.Storage;
+            var bag = storageMember.Inventory;
+            bool blockedTransfer = false;
+            int occupied = 0;
             storageCloseLabel.text = UiText.Get("SaveBack");
-            storageFeedback.text = UiText.Get(storageTransferFailed ? "StorageTransferUnavailable" : "StorageTransferHelp");
             for (int index = 0; index < storageButtons.Length; index++)
             {
                 bool deposit = index >= UnitInventory.StorageSlots;
                 int slot = deposit ? index - UnitInventory.StorageSlots : index;
-                var inventory = deposit ? storageMember.Inventory : openStorage.Storage;
+                var inventory = deposit ? bag : container;
+                var target = deposit ? container : bag;
                 var definition = inventory.At(slot)?.Definition;
                 var row = (definition, inventory.Quantity(slot), UiText.IsKorean);
-                storageButtons[index].interactable = definition != null && !storageMember.Inventory.IsUsing;
+                if (!deposit && definition != null) occupied++;
+                bool canMove = inventory.CanTransferStorageItem(target, slot);
+                storageButtons[index].interactable = canMove;
+                blockedTransfer |= definition != null && !bag.IsUsing && !canMove;
                 if (storageRows[index] == row && storageLabels[index].text.Length > 0) continue;
                 storageRows[index] = row;
                 string text = definition == null ? UiText.Get("InventoryEmpty") : UiText.Get(definition.LabelKey);
                 storageLabels[index].text = UiText.Get(deposit ? "StorageDepositSlot" : "StorageWithdrawSlot",
                     slot + 1, text, row.Item2);
             }
+
+            var occupancy = (occupied, container.Capacity, UiText.IsKorean);
+            if (storageOccupancy != occupancy)
+            {
+                storageOccupancy = occupancy;
+                storageTitle.text = UiText.Get("StoragePanelTitle", occupied, container.Capacity);
+            }
+            storageFeedback.text = UiText.Get(storageTransferFailed ? "StorageTransferUnavailable" :
+                blockedTransfer ? "StorageTransferDoesNotFit" : "StorageTransferHelp");
         }
     }
 }
