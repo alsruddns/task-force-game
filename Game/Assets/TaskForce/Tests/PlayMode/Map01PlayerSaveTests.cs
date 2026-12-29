@@ -114,6 +114,101 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ResultSummaryKeepsRecordedTotalsAndUnknownLegacyHistory()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.PrepareRosterProbe(command, profile, 2), Is.True);
+            for (int i = 1; i <= 2; i++)
+            {
+                var name = GameObject.Find("Member name " + i).GetComponent<InputField>();
+                name.text = "Morgan";
+                name.onEndEdit.Invoke(name.text);
+            }
+            Click("Start combat");
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            string[] unitIds = command.SquadMembers.Select(unit => unit.UnitId).ToArray();
+            var first = new MemberMatchStats { id = command.SquadMembers[0].DeploymentMember.Id, allyHp = 13.5 };
+            first.direct[1].hp = 5;
+            first.direct[3] = new MatchImpact { hp = 100, shield = 10 };
+            var second = new MemberMatchStats { id = command.SquadMembers[1].DeploymentMember.Id, selfHp = 8, receivedHp = 21.5 };
+            second.installation[3].hp = 20;
+            second.direct[4] = new MatchImpact { hp = 60, shield = 4, kills = 1 };
+            var team = new MemberMatchStats { allyHp = 13.5, selfHp = 8, receivedHp = 21.5 };
+            team.direct[1] = first.direct[1];
+            team.direct[3] = first.direct[3];
+            team.installation[3] = second.installation[3];
+            team.direct[4] = second.direct[4];
+            var snapshot = new MatchStatisticsSnapshot
+            {
+                team = team, members = new[] { first, second }, environmentMonsters = new MatchImpact[MatchStatistics.GradeBuckets]
+            };
+            var active = new RestoredSquadMember(new SquadMemberCheckpoint { life = SquadLife.Active },
+                null, null, null, default, null, default, null);
+            encounter.Statistics.Restore(snapshot, new[] { active, active }, encounter.StatisticsTime);
+            yield return null;
+            yield return SaveGeneratorAndReturn(profile, "Recorded statistics");
+            (command, _) = ContinueGeneratorSave(profile, "Recorded statistics");
+
+            encounter = command.ActiveEncounter;
+            Assert.That(command.SquadMembers.Select(unit => unit.UnitId), Is.EqualTo(unitIds));
+            Assert.That(Map01Probe.FinishReturnRecordFixture(command), Is.True);
+            yield return null;
+            yield return null;
+            var recorded = encounter.Settlement.match;
+            Assert.That(recorded.outcome, Is.EqualTo(EvacuationOutcome.Partial));
+            Assert.That(recorded.members.Select(member => member.name), Is.All.EqualTo("Morgan"));
+            Assert.That(profile.MatchHistoryCount, Is.EqualTo(1));
+            Click("Open Result Statistics");
+            string summary = Map01Probe.ReturnRecordBody;
+            Assert.That(summary, Does.Contain(UiText.Get("EvacuationResultPartial"))
+                .And.Contain(UiText.Get("StatisticsExtractedCount", 1, 2))
+                .And.Contain(UiText.Get("StatisticsTotalDamage", "185/14/1"))
+                .And.Contain(UiText.Get("StatisticsGradeTotal", 3, "120/10/0"))
+                .And.Contain(UiText.Get("StatisticsGradeTotal", 4, "60/4/1"))
+                .And.Contain(UiText.Get("StatisticsHp", "8", "13.5", "21.5")));
+            Click("Toggle Statistics Details");
+            Assert.That(Map01Probe.ReturnRecordBody, Does.Contain(UiText.Get("StatisticsGrade", 3, "120/10/0", "100/10/0", "20/0/0")));
+            Click("Toggle Statistics Details");
+            Assert.That(Map01Probe.ReturnRecordBody, Is.EqualTo(summary));
+
+            Click("Statistics Next");
+            Assert.That(Map01Probe.ReturnRecordBody, Does.Contain(UiText.Get("EvacuationStateExtracted"))
+                .And.Contain(UiText.Get("StatisticsGradeTotal", 3, "100/10/0")));
+            Assert.That(GameObject.Find("Statistics Heading").GetComponent<Text>().text, Does.Contain("#" + first.id));
+            Click("Statistics Next");
+            Assert.That(Map01Probe.ReturnRecordBody, Does.Contain(UiText.Get("EvacuationStateMissing"))
+                .And.Contain(UiText.Get("StatisticsGradeTotal", 4, "60/4/1")));
+            Assert.That(GameObject.Find("Statistics Heading").GetComponent<Text>().text, Does.Contain("#" + second.id));
+
+            var legacy = JsonUtility.FromJson<SurvivalMatchRecord>(JsonUtility.ToJson(recorded));
+            legacy.runId = Guid.NewGuid().ToString("N");
+            legacy.detailedStatistics = null;
+            Assert.That(profile.Settle(legacy), Is.Not.Null);
+            var decoded = TraitProfile.Decode(profile.Encode());
+            Assert.That(decoded.MatchFromNewest(1).match.detailedStatistics, Is.EqualTo(recorded.detailedStatistics));
+            Assert.That(decoded.MatchFromNewest(0).match.detailedStatistics, Is.Null.Or.Empty);
+            Click("Statistics Close");
+            Click("Return to Formation");
+            yield return null;
+            yield return null;
+            Object.FindFirstObjectByType<FormationPanel>().UseTraitProfile(decoded);
+            Click("Open Match History");
+            Click("Open History Statistics");
+            Assert.That(Map01Probe.ReturnRecordBody, Does.Contain(UiText.Get("StatisticsExtractedCount", 1, 2))
+                .And.Contain(UiText.Get("StatisticsUnavailable")).And.Not.Contain("LV3"));
+            Assert.That(GameObject.Find("Toggle Statistics Details"), Is.Null);
+            Click("Statistics Close");
+            Click("Older Result");
+            Click("Open History Statistics");
+            Assert.That(Map01Probe.ReturnRecordBody, Is.EqualTo(summary));
+        }
+
+        [UnityTest]
         public IEnumerator RescueApproachContinuesToFullResult() => CheckRescueApproach(boardEveryone: true);
 
         [UnityTest]

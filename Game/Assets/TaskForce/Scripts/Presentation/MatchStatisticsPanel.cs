@@ -10,13 +10,13 @@ namespace TaskForce.Rts
     {
         private readonly RectTransform overlay;
         private readonly Text title, body;
-        private readonly Button previous, next, close, returnCard;
+        private readonly Button previous, next, close, returnCard, details;
         private readonly ScrollRect scroll;
         private readonly GameDisplayOptions display;
         private SurvivalMatchRecord match;
         private MatchStatisticsSnapshot snapshot;
         private int index;
-        private bool showingReturnCard;
+        private bool showingReturnCard, showingDetails;
 
         internal MatchStatisticsPanel(Transform parent, GameDisplayOptions display)
         {
@@ -51,6 +51,11 @@ namespace TaskForce.Rts
                 showingReturnCard = !showingReturnCard;
                 Refresh();
             });
+            details = Action(card, "Toggle Statistics Details", new Vector2(432, -440), () =>
+            {
+                showingDetails = !showingDetails;
+                Refresh();
+            }, width: 95);
             close = Action(card, "Statistics Close", new Vector2(535, -440), () => overlay.gameObject.SetActive(false));
             overlay.gameObject.SetActive(false);
         }
@@ -60,6 +65,7 @@ namespace TaskForce.Rts
             match = entry;
             snapshot = MatchStatistics.Read(entry?.detailedStatistics);
             index = -1;
+            showingDetails = false;
             showingReturnCard = false;
             overlay.SetAsLastSibling();
             overlay.gameObject.SetActive(true);
@@ -77,8 +83,11 @@ namespace TaskForce.Rts
                 ? UiText.Get(showingReturnCard ? "ReturnCardHeading" : "StatisticsMember", identity.id,
                     SurvivalSettlementText.MemberName(identity.role, identity.label, identity.name))
                 : UiText.Get("StatisticsTeam");
-            body.text = showingReturnCard ? OperationReturnCardText.Describe(match, identity, row, display.Shows(HudDisplay.ImportantDialogue))
-                : row == null ? UiText.Get("StatisticsUnavailable") : Describe(row, member ? null : snapshot.environmentMonsters);
+            body.text = showingReturnCard
+                ? OperationReturnCardText.Describe(match, identity, row, display.Shows(HudDisplay.ImportantDialogue))
+                : showingDetails && row != null
+                    ? Describe(row, member ? null : snapshot.environmentMonsters)
+                    : DescribeSummary(row, member ? identity : null);
             title.font = body.font = UiText.DisplayFont;
             body.rectTransform.sizeDelta = new Vector2(644, Mathf.Max(381, body.preferredHeight + 10));
             Canvas.ForceUpdateCanvases();
@@ -88,10 +97,33 @@ namespace TaskForce.Rts
             previous.interactable = index >= 0;
             next.interactable = members != null && index + 1 < members.Length;
             returnCard.gameObject.SetActive(member);
+            details.gameObject.SetActive(!showingReturnCard && row != null);
+            SetLabel(details, showingDetails ? "StatisticsOverview" : "StatisticsDetails");
             if (member) SetLabel(returnCard, showingReturnCard ? "StatisticsShort" : "ReturnCardOpen");
             SetLabel(previous, "SettlementOlderMember");
             SetLabel(next, "SettlementNextMember");
             SetLabel(close, "PlanClose");
+        }
+
+        private string DescribeSummary(MemberMatchStats row, MatchMemberRecord? member)
+        {
+            if (match == null) return UiText.Get("StatisticsUnavailable");
+            var text = new StringBuilder(UiText.Get("EvacuationResult" + match.outcome)).AppendLine();
+            if (member is MatchMemberRecord identity)
+                text.AppendLine(UiText.Get("EvacuationState" + identity.state));
+            else
+                text.AppendLine(UiText.Get("StatisticsExtractedCount", match.Extracted, match.members.Length));
+            text.AppendLine(UiText.Get("StatisticsMatchTime", UiText.MinutesSeconds((int)(match.elapsedMilliseconds / 1000))));
+            if (row == null) return text.AppendLine().Append(UiText.Get("StatisticsUnavailable")).ToString();
+            if (member.HasValue)
+                text.AppendLine(UiText.Get("ReturnCardSurvival", UiText.MinutesSeconds((int)row.aliveSeconds)));
+
+            text.AppendLine().AppendLine(UiText.Get("StatisticsDamageHeading"));
+            text.AppendLine(UiText.Get("StatisticsTotalDamage", Impact(Sum(row.direct, row.installation))));
+            for (int grade = 3; grade <= 4; grade++)
+                text.AppendLine(UiText.Get("StatisticsGradeTotal", grade, Impact(Combine(row.direct[grade], row.installation[grade]))));
+            text.AppendLine().AppendLine(UiText.Get("StatisticsRecovery"));
+            return text.Append(UiText.Get("StatisticsHp", Number(row.selfHp), Number(row.allyHp), Number(row.receivedHp))).ToString();
         }
 
         private static string Describe(MemberMatchStats row, MatchImpact[] environmental)
@@ -102,8 +134,7 @@ namespace TaskForce.Rts
             {
                 var direct = row.direct[grade];
                 var installed = row.installation[grade];
-                var combined = new MatchImpact { hp = direct.hp + installed.hp, shield = direct.shield + installed.shield,
-                    kills = direct.kills + installed.kills };
+                var combined = Combine(direct, installed);
                 text.AppendLine(UiText.Get("StatisticsGrade", grade, Impact(combined), Impact(direct), Impact(installed)));
             }
             if (row.direct[0].hp > 0 || row.direct[0].shield > 0 || row.installation[0].hp > 0 || row.installation[0].shield > 0)
@@ -138,6 +169,13 @@ namespace TaskForce.Rts
             }
             return text.ToString();
         }
+
+        private static MatchImpact Combine(MatchImpact direct, MatchImpact installed) => new()
+        {
+            hp = direct.hp + installed.hp,
+            shield = direct.shield + installed.shield,
+            kills = direct.kills + installed.kills
+        };
 
         private static MatchImpact Sum(MatchImpact[] first, MatchImpact[] second)
         {
@@ -176,9 +214,9 @@ namespace TaskForce.Rts
             return label;
         }
 
-        private static Button Action(Transform parent, string name, Vector2 offset, Action callback)
+        private static Button Action(Transform parent, string name, Vector2 offset, Action callback, float width = 126)
         {
-            var rect = Rect(parent, name, new Vector2(126, 29), offset);
+            var rect = Rect(parent, name, new Vector2(width, 29), offset);
             var image = rect.gameObject.AddComponent<Image>();
             image.color = new Color(.18f, .32f, .34f);
             var button = rect.gameObject.AddComponent<Button>();
