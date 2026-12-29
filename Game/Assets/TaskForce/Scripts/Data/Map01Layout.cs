@@ -13,6 +13,8 @@ namespace TaskForce.Rts
         public MapEvacuationSettings evacuation = new();
         public bool enableTreeVariants;
         [Range(0f, 100f)] public float infectedTreePercent;
+        [Tooltip("Stable installation type names or item IDs excluded from NPC movement selection.")]
+        public string[] excludedNpcDestinationTypes = { "mine", "satchel" };
 
         [Serializable]
         public struct Region

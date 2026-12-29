@@ -148,6 +148,9 @@ MonoBehaviour:
     boardingRadius: 4
   enableTreeVariants: 1
   infectedTreePercent: 10
+  excludedNpcDestinationTypes:
+  - mine
+  - satchel
   movementStat: 3
   playableBounds:
     serializedVersion: 2

@@ -25,6 +25,11 @@ namespace TaskForce.Rts
 
         private int? waveSightObstacles;
 
+        internal bool HasNpcMovementSight(Vector3 origin, Vector3 point) =>
+            (supportFloors == null || !supportFloors.BlocksSight(origin, point)) &&
+            !Physics.Linecast(origin + Vector3.up, point + Vector3.up,
+                waveSightObstacles ??= LayerMask.GetMask("Obstacle"), QueryTriggerInteraction.Ignore);
+
         internal bool WaveDetectorsSee(Vector3 point)
         {
             foreach (var detector in enemyDetectors)

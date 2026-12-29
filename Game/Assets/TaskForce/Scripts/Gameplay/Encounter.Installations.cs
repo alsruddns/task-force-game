@@ -22,7 +22,19 @@ namespace TaskForce.Rts
         private readonly List<InstalledStructure> installations = new();
         private readonly Dictionary<Combatant, InstallationOrder> installationOrders = new();
         private readonly List<Combatant> installationActors = new();
+        private readonly HashSet<string> excludedNpcDestinationTypes = new(StringComparer.OrdinalIgnoreCase);
         internal IReadOnlyList<InstalledStructure> Installations => installations;
+
+        private void ReadNpcDestinationExclusions(Map01Layout map)
+        {
+            if (map?.excludedNpcDestinationTypes == null) return;
+            foreach (string id in map.excludedNpcDestinationTypes)
+                if (!string.IsNullOrWhiteSpace(id)) excludedNpcDestinationTypes.Add(id.Trim());
+        }
+
+        internal bool IsNpcDestinationExcluded(InstalledStructure item) =>
+            excludedNpcDestinationTypes.Contains(item.DestinationTypeId) ||
+            excludedNpcDestinationTypes.Contains(item.Item?.Definition.Id);
         internal const double InstallationRecoverySeconds = 2;
         private const float InstallationContact = UnitInventory.TransferDistance;
         private const int BarricadeLimit = 3;

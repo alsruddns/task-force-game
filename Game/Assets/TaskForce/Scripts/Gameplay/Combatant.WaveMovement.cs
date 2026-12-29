@@ -15,6 +15,121 @@ namespace TaskForce.Rts
         private int waveDetectionFrame = -1;
         private bool visibleToWaveDetectors;
 
+        private InstalledStructure installationDestination;
+        private Dictionary<InstalledStructure, double> installationRetries;
+        private NavMeshPath installationPath;
+        private Vector3 installationGoal;
+        internal InstalledStructure InstallationMovementDestination => installationDestination;
+
+        private bool RefreshMapPursuit(double now, bool wave)
+        {
+            float radius = Mathf.Max(encounter.Config.detection, StealthDetectionRadius);
+            float limit = radius * radius;
+            if (!ReferenceEquals(installationDestination, null) && !IsActiveDestination(installationDestination, now))
+            {
+                ClearInstallationDestination();
+                nextWaveSelection = 0;
+            }
+
+            if (now >= nextWaveSelection)
+            {
+                if (installationDestination != null &&
+                    (!agent.isOnNavMesh || (!agent.pathPending &&
+                        (transform.position - installationGoal).sqrMagnitude > agent.stoppingDistance * agent.stoppingDistance &&
+                        (agent.isPathStale || agent.pathStatus != NavMeshPathStatus.PathComplete))))
+                {
+                    DelayInstallationRetry(installationDestination, now);
+                    ClearInstallationDestination();
+                }
+
+                var nearby = FindVisibleInstallation(now, limit);
+                if (nearby != installationDestination)
+                {
+                    ClearInstallationDestination();
+                    if (nearby != null && !TryApproachInstallation(nearby))
+                        DelayInstallationRetry(nearby, now);
+                    else if (nearby != null)
+                    {
+                        installationDestination = nearby;
+                        Target = null;
+                        targetGeneration = 0;
+                        wavePathRequestedFor = null;
+                    }
+                }
+                if (installationDestination != null)
+                    nextWaveSelection = now + Math.Max(.2, encounter.Config.repath);
+            }
+
+            return installationDestination == null && RefreshWavePursuit(now, wave, limit);
+        }
+
+        private void ClearInstallationDestination()
+        {
+            if (ReferenceEquals(installationDestination, null)) return;
+            installationDestination = null;
+            if (agent.isOnNavMesh && (agent.hasPath || agent.pathPending)) Halt();
+            nextWaveSelection = 0;
+        }
+
+        private InstalledStructure FindVisibleInstallation(double now, float limit)
+        {
+            InstalledStructure best = null;
+            float distance = limit;
+            int rank = 2;
+            foreach (var item in encounter.Installations)
+            {
+                if (item == null) continue;
+                int priority = item.Kind == InstallationKind.Barricade ? 0 : 1;
+                float squared = (transform.position - item.transform.position).sqrMagnitude;
+                if (priority > rank || (priority == rank && squared >= distance) ||
+                    (installationRetries?.TryGetValue(item, out double retry) == true && now < retry) ||
+                    !CanSeeInstallation(item, now, limit)) continue;
+                best = item;
+                rank = priority;
+                distance = squared;
+            }
+            return best;
+        }
+
+        private void DelayInstallationRetry(InstalledStructure item, double now)
+        {
+            installationRetries ??= new Dictionary<InstalledStructure, double>();
+            installationRetries[item] = now + 4 * Math.Max(.2, encounter.Config.repath);
+        }
+
+        private bool IsActiveDestination(InstalledStructure item, double now) =>
+            item != null && item.isActiveAndEnabled && item.Active && !item.WasDestroyed && item.ExpiresAt > now;
+
+        private bool CanSeeInstallation(InstalledStructure item, double now, float limit) =>
+            IsActiveDestination(item, now) &&
+            !encounter.IsNpcDestinationExcluded(item) &&
+            (transform.position - item.transform.position).sqrMagnitude <= limit &&
+            encounter.HasNpcMovementSight(transform.position, item.transform.position);
+
+
+        private bool TryApproachInstallation(InstalledStructure item)
+        {
+            if (!agent.isOnNavMesh) return false;
+            Vector3 point = item.transform.position;
+            Vector3 offset = transform.position - point;
+            offset.y = 0;
+            float clearance = (encounter.PlacementFloors?.PlacementWidth ?? 2) * .5f + agent.radius;
+            installationPath ??= new NavMeshPath();
+            return TrySide(offset.normalized) || TrySide(Vector3.right) || TrySide(Vector3.left) ||
+                TrySide(Vector3.forward) || TrySide(Vector3.back);
+
+            bool TrySide(Vector3 direction)
+            {
+                var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
+                if (direction == Vector3.zero || !NavMesh.SamplePosition(point + direction * clearance, out var hit, agent.radius, filter) ||
+                    !agent.CalculatePath(hit.position, installationPath) || installationPath.status != NavMeshPathStatus.PathComplete ||
+                    !agent.SetPath(installationPath)) return false;
+                installationGoal = hit.position;
+                agent.isStopped = false;
+                return true;
+            }
+        }
+
         private bool IsWaveDestination(double now)
         {
             if (!CanReceiveMatchEffects || InstallationOwner?.HasExtracted != false) return false;
@@ -30,14 +145,16 @@ namespace TaskForce.Rts
         private void ClearWavePursuit()
         {
             nextWaveSelection = 0;
+            installationDestination = null;
+            installationRetries?.Clear();
             wavePathRequestedFor = null;
             wavePathRetries?.Clear();
             waveDetectionFrame = -1;
         }
 
-        private bool RefreshWavePursuit(double now)
+        private bool RefreshWavePursuit(double now, bool wave, float limit)
         {
-            if (targetGeneration != 0 && (Target == null || Target.generation != targetGeneration || !Target.IsWaveDestination(now)))
+            if (targetGeneration != 0 && (Target == null || Target.generation != targetGeneration || !IsPursuitUnitAvailable(Target, now, wave)))
                 SetWaveDestinationUnit(null);
 
             if (wavePathRequestedFor != null && wavePathRequestFrame != Time.frameCount && !agent.pathPending)
@@ -54,25 +171,34 @@ namespace TaskForce.Rts
             if (now >= nextWaveSelection)
             {
                 nextWaveSelection = now + Math.Max(.2, encounter.Config.repath);
-                Combatant nearest = Target;
-                float best = nearest != null
-                    ? (nearest.transform.position - transform.position).sqrMagnitude : float.PositiveInfinity;
+                Combatant nearest = null;
+                float best = float.PositiveInfinity;
+                bool bestVisible = false;
                 var squadActors = encounter.SquadCombatants;
                 for (int i = 0; i < squadActors.Count; i++)
                 {
                     var candidate = squadActors[i];
                     if (candidate == null ||
-                        (wavePathRetries?.TryGetValue(candidate, out double retry) == true && now < retry)) continue;
+                        (wavePathRetries?.TryGetValue(candidate, out double retry) == true && now < retry) ||
+                        !IsPursuitUnitAvailable(candidate, now, wave)) continue;
                     float distance = (candidate.transform.position - transform.position).sqrMagnitude;
-                    if (distance >= best || !candidate.IsWaveDestination(now)) continue;
+                    bool visible = distance <= limit &&
+                        encounter.HasNpcMovementSight(transform.position, candidate.transform.position);
+                    if ((!wave && !visible) || (bestVisible && !visible) || (bestVisible == visible && distance >= best))
+                        continue;
                     nearest = candidate;
                     best = distance;
+                    bestVisible = visible;
                 }
                 if (nearest != Target) SetWaveDestinationUnit(nearest);
             }
-            if (Target == null && agent.isOnNavMesh && (agent.hasPath || agent.pathPending)) Halt();
+            if (Target == null && !IsRoaming && agent.isOnNavMesh && (agent.hasPath || agent.pathPending)) Halt();
             return Target != null;
         }
+
+        private bool IsPursuitUnitAvailable(Combatant unit, double now, bool wave) => wave
+            ? unit.IsWaveDestination(now)
+            : unit.CanReceiveMatchEffects && encounter.CanEnemyTarget(unit, now);
 
         private void SetWaveDestinationUnit(Combatant next)
         {

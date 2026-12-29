@@ -10,6 +10,7 @@ namespace TaskForce.Rts
     {
         internal Guid EntityId { get; private set; } = Guid.NewGuid();
         internal InstallationKind Kind { get; private set; }
+        internal string DestinationTypeId { get; private set; }
         internal SquadUnit Owner { get; private set; }
         internal ItemInstance Item { get; private set; }
         internal double BaseMaximumHealth { get; private set; }
@@ -45,6 +46,7 @@ namespace TaskForce.Rts
         {
             this.encounter = encounter;
             Kind = kind;
+            DestinationTypeId = kind.ToString();
             Owner = owner;
             Item = item;
             BaseMaximumHealth = item?.InstallationMaximum ?? maximumHealth;

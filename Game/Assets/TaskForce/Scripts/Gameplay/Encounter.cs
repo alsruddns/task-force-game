@@ -338,6 +338,7 @@ namespace TaskForce.Rts
             }
             supportFloors = floors;
             supportMap = map;
+            ReadNpcDestinationExclusions(map);
             if (coreMatch)
             {
                 EnsurePlacementRules();

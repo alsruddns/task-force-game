@@ -614,9 +614,14 @@ namespace TaskForce.Rts
             double now = Time.timeAsDouble;
             if (IsStunned(now)) return;
             bool wavePursuit = SpawnWave > 0 && Current == Order.Hunt;
-            if (wavePursuit)
+            bool mapPursuit = Current == Order.Hunt && (wavePursuit || IsRoaming);
+            if (mapPursuit)
             {
-                if (!RefreshWavePursuit(now)) return;
+                if (!RefreshMapPursuit(now, wavePursuit))
+                {
+                    if (installationDestination == null) AdvanceRoamingPatrol(now);
+                    return;
+                }
             }
             else if (Target == null || !Target.Alive || Target.generation != targetGeneration ||
                 !encounter.CanEnemyTarget(Target, now))
@@ -660,7 +665,7 @@ namespace TaskForce.Rts
             {
                 nextPath = Time.time + encounter.Config.repath;
                 agent.isStopped = false;
-                if (wavePursuit) RequestWaveDestination(now);
+                if (mapPursuit) RequestWaveDestination(now);
                 else agent.SetDestination(Target.transform.position);
                 Requests++;
             }
