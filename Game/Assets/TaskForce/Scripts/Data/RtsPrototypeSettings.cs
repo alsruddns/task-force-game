@@ -9,9 +9,9 @@ namespace TaskForce.Rts
         [Serializable]
         public sealed class CameraConfiguration
         {
-            [Range(15f, 90f)] public float pitch = 60f;
-            [Range(15f, 90f)] public float minPitch = 50f;
-            [Range(15f, 90f)] public float maxPitch = 90f;
+            [Range(5f, 90f)] public float pitch = 60f;
+            [Range(5f, 90f)] public float minPitch = 50f;
+            [Range(5f, 90f)] public float maxPitch = 90f;
             [Min(0.1f)] public float tiltStep = 5f;
             [Min(0.1f)] public float tiltSpeed = 100f;
             public float yaw = 35f;
@@ -28,7 +28,7 @@ namespace TaskForce.Rts
 
             public void Validate()
             {
-                if (!(minPitch >= 15f && maxPitch <= 90f && pitch >= minPitch && pitch <= maxPitch) ||
+                if (!(minPitch >= 5f && maxPitch <= 90f && pitch >= minPitch && pitch <= maxPitch) ||
                     !IsPositiveFinite(tiltStep) || !IsPositiveFinite(tiltSpeed) || !IsPositiveFinite(zoomSpeed) ||
                     !IsPositiveFinite(distance) || !IsPositiveFinite(panSpeed) || !IsPositiveFinite(zoomStep) ||
                     !(minZoom > 0f && initialZoom >= minZoom && initialZoom <= maxZoom && float.IsFinite(maxZoom)) ||

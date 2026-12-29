@@ -101,7 +101,8 @@ namespace TaskForce.Rts
     internal struct MatchCameraPose
     {
         public Vector2 focus;
-        public float pitch, zoom;
+        public float pitch, zoom, yaw;
+        public bool hasYaw;
 
         internal bool Usable => float.IsFinite(focus.x) && float.IsFinite(focus.y) &&
             float.IsFinite(pitch) && float.IsFinite(zoom) && zoom > 0;

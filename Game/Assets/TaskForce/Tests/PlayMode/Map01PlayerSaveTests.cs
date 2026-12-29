@@ -2064,10 +2064,11 @@ namespace TaskForce.Rts.Tests
 
             var camera = command.GetComponent<RtsInputController>().CameraController;
             var defaults = camera.CaptureMatchPose();
-            camera.FocusMapPoint(new Vector3(-700, 0, -900));
-            camera.Tilt(1);
-            camera.Zoom(1);
-            camera.StepPose(10);
+            Assert.That(defaults.zoom, Is.EqualTo(65));
+            // QA43A used 170 by default and a 24-unit zoom step.
+            camera.RestoreMatchPose(new MatchCameraPose { focus = new Vector2(-700, -900), pitch = 65, zoom = 146 });
+            Assert.That(camera.Yaw, Is.EqualTo(defaults.yaw));
+            camera.RotateWithKeys(0, -1, .1f);
             var changed = camera.CaptureMatchPose();
             Assert.That(changed.focus, Is.Not.EqualTo(defaults.focus));
             Assert.That(changed.pitch, Is.Not.EqualTo(defaults.pitch));

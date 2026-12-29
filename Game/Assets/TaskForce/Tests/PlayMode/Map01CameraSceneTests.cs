@@ -67,13 +67,13 @@ namespace TaskForce.Rts.Tests
                 yield return null;
                 camera.StepPose(1);
                 Assert.That(camera.Pitch, Is.EqualTo(62.5f).Within(.001f));
-                Assert.That(camera.ZoomSize, Is.EqualTo(170).Within(.001f));
+                Assert.That(camera.ZoomSize, Is.EqualTo(65).Within(.001f));
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.PageUp));
                 yield return null;
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState());
                 yield return null;
                 camera.StepPose(1);
-                Assert.That(camera.ZoomSize, Is.EqualTo(138.8f).Within(.001f));
+                Assert.That(camera.ZoomSize, Is.EqualTo(49.4f).Within(.001f));
                 Assert.That(camera.Pitch, Is.EqualTo(62.5f).Within(.001f));
 
                 Click("Pause Match");
@@ -101,6 +101,117 @@ namespace TaskForce.Rts.Tests
                 InputSystem.settings.editorInputBehaviorInPlayMode = oldEditor;
                 UiText.SetLanguage(language, persist: false);
                 Time.timeScale = timeScale;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Map01DefaultAndCloseZoomKeepAvatarReadable()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var camera = Object.FindFirstObjectByType<RtsCameraController>();
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var avatar = command.SquadMembers[0];
+            float height = avatar.GetComponent<CapsuleCollider>().height * avatar.transform.lossyScale.y;
+
+            camera.ResetCamera();
+            var initial = camera.CaptureMatchPose();
+            Assert.That(initial.zoom, Is.EqualTo(65));
+            Assert.That(initial.pitch, Is.EqualTo(60));
+            var avatarBase = avatar.transform.position;
+
+            var resolutions = new[] { new Vector2Int(1920, 1080), new Vector2Int(2560, 1440) };
+            foreach (var resolution in resolutions)
+            {
+                camera.RestoreMatchPose(new MatchCameraPose { focus = initial.focus, pitch = initial.pitch, zoom = 170 });
+                float previousPixels = ProjectedStandHeight(camera.ViewCamera, avatarBase, height, resolution.y);
+                camera.ResetCamera();
+                float defaultPixels = ProjectedStandHeight(camera.ViewCamera, avatarBase, height, resolution.y);
+                Assert.That(defaultPixels / previousPixels, Is.EqualTo(170f / 65f).Within(.02f), resolution.ToString());
+
+                camera.Zoom(100);
+                camera.StepPose(5);
+                Assert.That(camera.ZoomSize, Is.EqualTo(12));
+                float closePixels = ProjectedStandHeight(camera.ViewCamera, avatarBase, height, resolution.y);
+                float fhdPixels = closePixels * 1080f / resolution.y;
+                Assert.That(fhdPixels, Is.InRange(35f, 60f), resolution.ToString());
+                Assert.That(closePixels, Is.GreaterThan(defaultPixels));
+            }
+
+            camera.Zoom(-100);
+            camera.Tilt(-120);
+            camera.StepPose(5);
+            Assert.That(camera.ZoomSize, Is.EqualTo(275));
+            Assert.That(camera.Pitch, Is.EqualTo(55));
+            for (int i = 0; i < 20; i++) camera.Tilt(-120);
+            camera.StepPose(5);
+            Assert.That(camera.Pitch, Is.EqualTo(8));
+            for (int i = 0; i < 20; i++) camera.Tilt(120);
+            camera.StepPose(5);
+            Assert.That(camera.Pitch, Is.EqualTo(90));
+            camera.RotateWithKeys(-1, -1, .1f);
+            camera.StepPose(1);
+            Assert.That(camera.Pitch, Is.LessThan(90));
+            Assert.That(Mathf.DeltaAngle(initial.yaw, camera.Yaw), Is.LessThan(0));
+            var rotated = camera.CaptureMatchPose();
+            camera.ResetCamera();
+            Assert.That(camera.CaptureMatchPose(), Is.EqualTo(initial));
+            camera.RestoreMatchPose(rotated);
+            Assert.That(camera.Yaw, Is.EqualTo(rotated.yaw));
+            camera.ResetCamera();
+
+            static float ProjectedStandHeight(Camera view, Vector3 feet, float height, int screenHeight)
+            {
+                float bottom = view.WorldToViewportPoint(feet).y;
+                float top = view.WorldToViewportPoint(feet + Vector3.up * height).y;
+                return Mathf.Abs(top - bottom) * screenHeight;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator LowPitchClearsGroundAndShortensAroundAnOrdinaryObstacle()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var camera = Object.FindFirstObjectByType<RtsCameraController>();
+            var initial = camera.CaptureMatchPose();
+            var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var obstacle = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                const float surface = 100f;
+                var focus = new Vector3(initial.focus.x, surface, initial.focus.y);
+                ground.layer = LayerMask.NameToLayer("Ground");
+                ground.transform.position = focus - Vector3.up * .5f;
+                ground.transform.localScale = new Vector3(60, 1, 60);
+                obstacle.SetActive(false);
+                Physics.SyncTransforms();
+
+                var close = initial;
+                close.pitch = 8;
+                close.zoom = 12;
+                camera.RestoreMatchPose(close);
+                var view = camera.ViewCamera;
+                Vector3 eye = view.transform.position;
+                Assert.That(eye.y - surface, Is.InRange(2.7f, 3.1f));
+                Assert.That(Physics.Raycast(view.ViewportPointToRay(new Vector3(.5f, .5f)),
+                    50f, LayerMask.GetMask("Ground")), Is.True);
+
+                Vector3 behind = Vector3.ProjectOnPlane(eye - focus, Vector3.up).normalized;
+                obstacle.layer = LayerMask.NameToLayer("Obstacle");
+                obstacle.transform.position = focus + behind * 7f + Vector3.up * 2f;
+                obstacle.transform.localScale = Vector3.one * 4f;
+                obstacle.SetActive(true);
+                Physics.SyncTransforms();
+                camera.RestoreMatchPose(close);
+                Assert.That(Vector3.Distance(view.transform.position, focus), Is.LessThan(Vector3.Distance(eye, focus)));
+                Assert.That(view.transform.position.y, Is.GreaterThan(surface));
+            }
+            finally
+            {
+                Object.Destroy(ground);
+                Object.Destroy(obstacle);
+                camera.RestoreMatchPose(initial);
             }
         }
 

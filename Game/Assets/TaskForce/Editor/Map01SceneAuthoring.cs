@@ -226,12 +226,13 @@ namespace TaskForce.Rts.Editor
             settings.name = "Map01Settings";
             settings.MovementSettings.speed = layout.WalkMetersPerSecond;
             settings.CameraSettings.distance = 470;
+            settings.CameraSettings.minPitch = 8;
             settings.CameraSettings.panSpeed = 135;
-            settings.CameraSettings.zoomStep = 24;
+            settings.CameraSettings.zoomStep = 12;
             settings.CameraSettings.zoomSpeed = 240;
-            settings.CameraSettings.minZoom = 75;
+            settings.CameraSettings.minZoom = 12;
             settings.CameraSettings.maxZoom = 275;
-            settings.CameraSettings.initialZoom = 170;
+            settings.CameraSettings.initialZoom = 65;
             settings.CameraSettings.initialFocus = new Vector2(layout.gate.x, layout.gate.z - 42);
             settings.CameraSettings.minFocus = layout.playableBounds.min;
             settings.CameraSettings.maxFocus = layout.playableBounds.max;

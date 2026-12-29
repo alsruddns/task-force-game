@@ -41,7 +41,10 @@ namespace TaskForce.Rts
             var keys = command.Display.Shortcuts;
             var help = Label(saveCard, UiText.Get("CameraSceneHelp", keys.KeyLabel(ShortcutAction.PanUp),
                 keys.KeyLabel(ShortcutAction.PanDown), keys.KeyLabel(ShortcutAction.PanLeft), keys.KeyLabel(ShortcutAction.PanRight),
-                keys.KeyLabel(ShortcutAction.ZoomIn), keys.KeyLabel(ShortcutAction.ZoomOut)), 24, 212, 630, 52, 15);
+                keys.KeyLabel(ShortcutAction.ZoomIn), keys.KeyLabel(ShortcutAction.ZoomOut),
+                keys.KeyLabel(ShortcutAction.TiltUp), keys.KeyLabel(ShortcutAction.TiltDown),
+                keys.KeyLabel(ShortcutAction.YawLeft), keys.KeyLabel(ShortcutAction.YawRight),
+                command.IsMapPreview ? UiText.Get("ControlsEdge") : string.Empty), 24, 212, 630, 65, 15);
             help.name = "Camera input help";
             if (command.HasEnvironmentSun)
             {

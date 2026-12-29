@@ -25,6 +25,31 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void OlderPresetsKeepTheirCameraKeyConflictsAndExposeTheNewBindings()
+        {
+            var defaults = new ShortcutBindings();
+            Assert.That(defaults[ShortcutAction.TiltUp], Is.EqualTo(Key.Home));
+            Assert.That(defaults[ShortcutAction.TiltDown], Is.EqualTo(Key.End));
+            Assert.That(defaults[ShortcutAction.YawLeft], Is.EqualTo(Key.Delete));
+            Assert.That(defaults[ShortcutAction.YawRight], Is.EqualTo(Key.PageDown));
+            var prior = defaults.Capture();
+            Array.Resize(ref prior.active, (int)ShortcutAction.TiltUp);
+            prior.active[(int)ShortcutAction.Pickup] = Key.PageDown;
+            prior.preset = (Key[])prior.active.Clone();
+            prior.active[(int)ShortcutAction.Pickup] = Key.Home;
+
+            var upgraded = new ShortcutBindings(prior);
+            Assert.That(upgraded[ShortcutAction.Pickup], Is.EqualTo(Key.Home));
+            Assert.That(upgraded[ShortcutAction.TiltUp], Is.EqualTo(Key.None));
+            Assert.That(upgraded[ShortcutAction.YawRight], Is.EqualTo(Key.PageDown));
+            upgraded.LoadPreset();
+            Assert.That(upgraded[ShortcutAction.Pickup], Is.EqualTo(Key.PageDown));
+            Assert.That(upgraded[ShortcutAction.YawRight], Is.EqualTo(Key.None));
+            Assert.That(upgraded.Bind(ShortcutAction.YawRight, Key.PageUp, out _), Is.EqualTo(ShortcutBindResult.Applied));
+            Assert.That(new ShortcutBindings(upgraded.Capture())[ShortcutAction.YawRight], Is.EqualTo(Key.PageUp));
+        }
+
+        [Test]
         public void ReservingFDoesNotRemoveAPlayersExistingBindingOrPreset()
         {
             var saved = new ShortcutBindings().Capture();

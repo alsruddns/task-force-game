@@ -6,7 +6,7 @@ namespace TaskForce.Rts
     internal enum ShortcutAction
     {
         PanUp, PanDown, PanLeft, PanRight, ZoomIn, ZoomOut, CycleUnit, WorldCommand, QueueModifier,
-        Pause, Inventory, Pickup, Group1, Group2, Group3, Group4, Group5, Group6, Group7, Group8, Group9, Group0
+        Pause, Inventory, Pickup, Group1, Group2, Group3, Group4, Group5, Group6, Group7, Group8, Group9, Group0, TiltUp, TiltDown, YawLeft, YawRight
     }
 
     internal enum ShortcutBindResult { Applied, Unsupported, Reserved, Conflict }
@@ -24,9 +24,10 @@ namespace TaskForce.Rts
         {
             Key.UpArrow, Key.DownArrow, Key.LeftArrow, Key.RightArrow, Key.Equals, Key.Minus, Key.Tab, Key.None,
             Key.LeftShift, Key.Escape, Key.None, Key.None, Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4,
-            Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0
+            Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0, Key.Home, Key.End, Key.Delete, Key.PageDown
         };
         internal const int GroupCount = 10;
+        private const int LegacyCount = (int)ShortcutAction.TiltUp;
 
         private Key[] active;
         private Key[] preset;
@@ -85,11 +86,18 @@ namespace TaskForce.Rts
 
         private static Key[] Read(Key[] saved)
         {
-            if (saved?.Length != Defaults.Length) return null;
+            if (saved == null || (saved.Length != LegacyCount && saved.Length != Defaults.Length)) return null;
             for (int i = 0; i < saved.Length; i++)
                 if (Check(saved, (ShortcutAction)i, saved[i], out _, allowLegacyJumpBinding: true) != ShortcutBindResult.Applied)
                     return null;
-            return (Key[])saved.Clone();
+            if (saved.Length == Defaults.Length) return (Key[])saved.Clone();
+
+            var upgraded = new Key[Defaults.Length];
+            Array.Copy(saved, upgraded, saved.Length);
+            for (int i = saved.Length; i < upgraded.Length; i++)
+                if (Check(upgraded, (ShortcutAction)i, Defaults[i], out _) == ShortcutBindResult.Applied)
+                    upgraded[i] = Defaults[i];
+            return upgraded;
         }
 
         private static ShortcutBindResult Check(Key[] current, ShortcutAction action, Key key,
@@ -97,7 +105,7 @@ namespace TaskForce.Rts
         {
             conflict = default;
             if (key == Key.None)
-                return action is ShortcutAction.WorldCommand or ShortcutAction.Inventory or ShortcutAction.Pickup
+                return action is ShortcutAction.WorldCommand or ShortcutAction.Inventory or ShortcutAction.Pickup or >= ShortcutAction.TiltUp
                     ? ShortcutBindResult.Applied : ShortcutBindResult.Unsupported;
             if (key is Key.LeftShift or Key.RightShift)
                 return action == ShortcutAction.QueueModifier ? ShortcutBindResult.Applied : ShortcutBindResult.Reserved;
@@ -110,7 +118,7 @@ namespace TaskForce.Rts
             if (key is not (>= Key.A and <= Key.Z or >= Key.Digit1 and <= Key.Digit0 or
                 >= Key.Numpad0 and <= Key.Numpad9 or Key.NumpadPlus or Key.NumpadMinus or
                 Key.UpArrow or Key.DownArrow or Key.LeftArrow or Key.RightArrow or Key.Equals or Key.Minus or
-                Key.Tab or Key.Backquote or Key.PageUp or Key.PageDown or Key.Home or Key.End or >= Key.F9 and <= Key.F12))
+                Key.Tab or Key.Backquote or Key.PageUp or Key.PageDown or Key.Home or Key.End or Key.Delete or >= Key.F9 and <= Key.F12))
                 return ShortcutBindResult.Unsupported;
 
             if (key == Key.NumpadPlus && current[(int)ShortcutAction.ZoomIn] == Key.Equals)
@@ -143,7 +151,7 @@ namespace TaskForce.Rts
             return ShortcutBindResult.Applied;
         }
 
-        internal static string ActionLabel(ShortcutAction action) => action >= ShortcutAction.Group1
+        internal static string ActionLabel(ShortcutAction action) => action is >= ShortcutAction.Group1 and <= ShortcutAction.Group0
             ? UiText.Get("ShortcutGroup", action == ShortcutAction.Group0 ? 0 : (int)action - (int)ShortcutAction.Group1 + 1)
             : UiText.Get("Shortcut" + action);
 

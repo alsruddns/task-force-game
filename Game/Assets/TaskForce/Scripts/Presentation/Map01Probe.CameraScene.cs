@@ -40,7 +40,7 @@ namespace TaskForce.Rts
                 options.tiltPercent == (defaults ? 100 : 50) && options.zoomPercent == (defaults ? 100 : 130) &&
                 Mathf.Abs(Vector2.Distance(camera.Focus, origin) - (defaults ? 27 : 40.5f)) < .01f &&
                 Mathf.Approximately(camera.Pitch - pitch, defaults ? 5 : 2.5f) &&
-                Mathf.Approximately(zoom - camera.ZoomSize, defaults ? 24 : 31.2f) &&
+                Mathf.Approximately(zoom - camera.ZoomSize, defaults ? 12 : 15.6f) &&
                 options.daylight == (defaults ? SceneLightLevel.Normal : SceneLightLevel.Soft) &&
                 Mathf.Approximately(command.DiagnosticSunIntensity, defaults ? 1.5f : 1.125f);
 
@@ -48,12 +48,12 @@ namespace TaskForce.Rts
             camera.Zoom(100);
             camera.Pan(Vector2.one, 1000);
             camera.StepPose(5);
-            bool top = camera.Pitch == 90 && camera.ZoomSize == 75 && camera.Focus == Vector2.one * 1500;
+            bool top = camera.Pitch == 90 && camera.ZoomSize == 12 && camera.Focus == Vector2.one * 1500;
             for (int i = 0; i < 80; i++) camera.Tilt(-120);
             camera.Zoom(-100);
             camera.Pan(-Vector2.one, 1000);
             camera.StepPose(5);
-            bool bottom = camera.Pitch == 50 && camera.ZoomSize == 275 && camera.Focus == -Vector2.one * 1500;
+            bool bottom = camera.Pitch == 8 && camera.ZoomSize == 275 && camera.Focus == -Vector2.one * 1500;
             camera.ResetCamera();
             return expected && top && bottom;
         }

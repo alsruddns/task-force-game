@@ -6,6 +6,25 @@ namespace TaskForce.Rts.Tests
 {
     public sealed class CameraSceneOptionsTests
     {
+        [TestCase(1280, 720, 14.4f)]
+        [TestCase(1920, 1080, 21.6f)]
+        [TestCase(2560, 1440, 28f)]
+        public void EdgePanStaysWithinViewportAndNormalizesTheCorners(int width, int height, float margin)
+        {
+            var viewport = new Rect(40, 25, width, height);
+            Assert.That(RtsInputController.ReadEdgePan(viewport.center, viewport), Is.EqualTo(Vector2.zero));
+            Assert.That(RtsInputController.ReadEdgePan(new Vector2(viewport.xMin + margin - 1, viewport.center.y),
+                viewport), Is.EqualTo(Vector2.left));
+            Assert.That(RtsInputController.ReadEdgePan(new Vector2(viewport.xMin + margin + 1, viewport.center.y),
+                viewport), Is.EqualTo(Vector2.zero));
+            Assert.That(RtsInputController.ReadEdgePan(new Vector2(viewport.xMax, viewport.center.y),
+                viewport), Is.EqualTo(Vector2.zero));
+            var corner = RtsInputController.ReadEdgePan(viewport.max - Vector2.one, viewport);
+            Assert.That(corner.magnitude, Is.EqualTo(1).Within(.001f));
+            Assert.That(corner.x, Is.EqualTo(corner.y));
+            Assert.That(RtsInputController.ReadEdgePan(new Vector2(float.NaN, 0), viewport), Is.EqualTo(Vector2.zero));
+        }
+
         [Test]
         public void EachAxisUsesIndependentStepAndClampsBothEnds()
         {

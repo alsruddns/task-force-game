@@ -89,6 +89,8 @@ namespace TaskForce.Rts
             return row;
         }
 
+        internal bool LiveGrowthPlanOpen => growthPlanPanel?.IsOpen == true;
+
         internal bool CloseLiveGrowthPlan()
         {
             if (growthPlanPanel?.IsOpen != true) return false;

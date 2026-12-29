@@ -132,6 +132,7 @@ namespace TaskForce.Rts
             placingTestFlare = true;
             TestFlarePlacementChanged?.Invoke(true);
         }
+        private PrototypeHud cameraHud;
         private bool selecting;
         private bool toggleSelection;
         private Vector2 start;
@@ -152,6 +153,8 @@ namespace TaskForce.Rts
             toggleProne = map.FindAction("ToggleProne", true);
             toggleSprint = map.FindAction("ToggleSprint", true);
         }
+
+        private void Start() => cameraHud = FindFirstObjectByType<PrototypeHud>();
 
         private void OnEnable()
         {
@@ -218,9 +221,6 @@ namespace TaskForce.Rts
             }
             Vector2 position = pointer.ReadValue<Vector2>();
             var focus = EventSystem.current?.currentSelectedGameObject?.GetComponentInParent<Selectable>();
-            if (focus is not InputField)
-                cameraController.Pan(ReadPan(keys), Time.unscaledDeltaTime);
-
             bool overUi = IsOverUi(position);
             if (!overUi && focus == null)
             {
@@ -243,6 +243,7 @@ namespace TaskForce.Rts
                     return;
                 }
             }
+            ReadCameraMotion(keys, position, focus, overUi);
             if (command.IsMapPreview && !overUi && focus == null)
             {
                 if (Pressed(keys, ShortcutAction.Inventory)) inventoryShown = !inventoryShown;
@@ -417,9 +418,11 @@ namespace TaskForce.Rts
                 if (!command.CancelSandboxStorageWork()) command.GetComponent<FormationPanel>().CloseSandboxSession();
                 return;
             }
-            cameraController.Pan(ReadPan(keys), Time.unscaledDeltaTime);
             Vector2 position = pointer.ReadValue<Vector2>();
-            if (!IsOverUi(position))
+            bool overUi = IsOverUi(position);
+            var focus = EventSystem.current?.currentSelectedGameObject?.GetComponentInParent<Selectable>();
+            ReadCameraMotion(keys, position, focus, overUi);
+            if (!overUi && focus is not InputField)
             {
                 cameraController.Tilt(tilt.ReadValue<float>());
                 int zoomDirection = (ZoomPressed(keys, ShortcutAction.ZoomIn, zoomIn) ? 1 : 0) -
@@ -465,6 +468,40 @@ namespace TaskForce.Rts
         {
             Key key = command.Display.Shortcuts[action];
             return keyboard != null && key != Key.None && keyboard[key].isPressed;
+        }
+
+        private void ReadCameraMotion(Keyboard keyboard, Vector2 position, Selectable focus, bool overUi)
+        {
+            if (focus is InputField || cameraHud?.LiveGrowthPlanOpen == true) return;
+
+            var keyboardPan = ReadPan(keyboard);
+            float deltaTime = Time.unscaledDeltaTime;
+            if (Application.isFocused)
+            {
+                int pitch = (Held(keyboard, ShortcutAction.TiltUp) ? 1 : 0) -
+                    (Held(keyboard, ShortcutAction.TiltDown) ? 1 : 0);
+                int yaw = (Held(keyboard, ShortcutAction.YawRight) ? 1 : 0) -
+                    (Held(keyboard, ShortcutAction.YawLeft) ? 1 : 0);
+                cameraController.RotateWithKeys(pitch, yaw, deltaTime);
+
+                var mouse = Mouse.current;
+                if (keyboardPan == Vector2.zero && command.IsMapPreview && !overUi && Time.timeScale > 0f &&
+                    mouse != null && !mouse.leftButton.isPressed && !mouse.rightButton.isPressed &&
+                    !mouse.middleButton.isPressed && !selecting && !targeting && !placingTestFlare &&
+                    !placingMarker && aimedItem == null && aimedSkill == null && !PreparingJump &&
+                    !command.SandboxStorageAiming)
+                    keyboardPan = ReadEdgePan(position, cameraController.ViewCamera.pixelRect);
+            }
+            cameraController.Pan(keyboardPan, deltaTime);
+        }
+
+        internal static Vector2 ReadEdgePan(Vector2 position, Rect viewport)
+        {
+            if (!viewport.Contains(position)) return Vector2.zero;
+            float edge = Mathf.Clamp(Mathf.Min(viewport.width, viewport.height) * .02f, 12f, 28f);
+            float x = position.x < viewport.xMin + edge ? -1f : position.x >= viewport.xMax - edge ? 1f : 0f;
+            float y = position.y < viewport.yMin + edge ? -1f : position.y >= viewport.yMax - edge ? 1f : 0f;
+            return Vector2.ClampMagnitude(new Vector2(x, y), 1f);
         }
 
         private Vector2 ReadPan(Keyboard keyboard)

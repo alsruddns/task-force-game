@@ -112,8 +112,11 @@ namespace TaskForce.Rts
 
             var controls = (RectTransform)objectivePanel.Find("Controls");
             controls.SetParent(tools, false);
-            PositionTop(controls, 12, 8, 306, 50);
+            PositionTop(controls, 12, 8, 306, 58);
             controlsLabel = controls.GetComponent<Text>();
+            controlsLabel.resizeTextForBestFit = true;
+            controlsLabel.resizeTextMinSize = 10;
+            controlsLabel.resizeTextMaxSize = controlsLabel.fontSize;
             ((RectTransform)resetCameraButton.transform).SetParent(tools, false);
             PositionTop((RectTransform)resetCameraButton.transform, 12, 68, 132, 28);
             input = command.GetComponent<RtsInputController>();
@@ -809,7 +812,10 @@ namespace TaskForce.Rts
             return UiText.Get("Controls", shortcuts.KeyLabel(ShortcutAction.PanUp), shortcuts.KeyLabel(ShortcutAction.PanDown),
                 shortcuts.KeyLabel(ShortcutAction.PanLeft), shortcuts.KeyLabel(ShortcutAction.PanRight),
                 shortcuts.KeyLabel(ShortcutAction.ZoomIn), shortcuts.KeyLabel(ShortcutAction.ZoomOut),
-                shortcuts.KeyLabel(ShortcutAction.QueueModifier), shortcuts.KeyLabel(ShortcutAction.WorldCommand));
+                shortcuts.KeyLabel(ShortcutAction.QueueModifier), shortcuts.KeyLabel(ShortcutAction.WorldCommand),
+                shortcuts.KeyLabel(ShortcutAction.TiltUp), shortcuts.KeyLabel(ShortcutAction.TiltDown),
+                shortcuts.KeyLabel(ShortcutAction.YawLeft), shortcuts.KeyLabel(ShortcutAction.YawRight),
+                command.IsMapPreview ? UiText.Get("ControlsEdge") : string.Empty);
         }
 
         private static readonly ProfilerMarker RefreshMarker = new("TaskForce.QA.HudRefresh");
