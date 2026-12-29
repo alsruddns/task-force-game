@@ -187,6 +187,7 @@ namespace TaskForce.Rts
             CreateInstallationPanel(canvas);
             CreateGrowthPanel(canvas);
             CreateAutoMedicalControls();
+            CreateStatusEmphasis();
             hudLabels = canvas.GetComponentsInChildren<Text>(true);
             RefreshDetails();
         }
@@ -803,6 +804,48 @@ namespace TaskForce.Rts
                 UiText.Get("WindNoChangeBeforeClose");
         }
 
+        private (Graphic Graphic, Outline Outline, Color DefaultColor)[] statusEmphasisOutlines;
+        private Encounter emphasizedEncounter;
+        private SelectionEmphasis displayedEmphasis;
+
+        private void CreateStatusEmphasis()
+        {
+            if (mapEvacuation == null) return;
+            statusEmphasisOutlines = new[]
+            {
+                MakeOutline(weatherLabel), MakeOutline(weatherRadioLabel), MakeOutline(regionalAlert),
+                MakeOutline(evacuationTime), MakeOutline(evacuationRoster), MakeOutline(mapEvacuation.GetComponent<Image>()),
+                MakeOutline(objectiveMarkers[0].GetComponent<Image>()), MakeOutline(objectiveMarkers[1].GetComponent<Image>())
+            };
+
+            static (Graphic, Outline, Color) MakeOutline(Graphic graphic)
+            {
+                var outline = graphic.gameObject.AddComponent<Outline>();
+                outline.effectColor = Color.black;
+                outline.effectDistance = new Vector2(1.25f, -1.25f);
+                outline.enabled = false;
+                return (graphic, outline, graphic.color);
+            }
+        }
+
+        private void RefreshSelectionEmphasis()
+        {
+            if (statusEmphasisOutlines == null) return;
+            var encounter = command.ActiveEncounter;
+            var emphasis = command.Display.Emphasis;
+            if (displayedEmphasis == emphasis && emphasizedEncounter == encounter) return;
+            displayedEmphasis = emphasis;
+            emphasizedEncounter = encounter;
+            bool ring = (emphasis & SelectionEmphasis.Ring) != 0;
+            foreach (var member in command.SquadMembers) member.SetSelectionEmphasis(ring);
+            bool status = (emphasis & SelectionEmphasis.Status) != 0;
+            foreach (var (graphic, outline, defaultColor) in statusEmphasisOutlines)
+            {
+                outline.enabled = status;
+                if (graphic is Text) graphic.color = status ? Color.white : defaultColor;
+            }
+        }
+
         private void RefreshPickupShortcut()
         {
             var shortcuts = command.Display.Shortcuts;
@@ -849,6 +892,7 @@ namespace TaskForce.Rts
             RefreshWeatherRadio();
             RefreshSideObjectiveHud();
             RefreshMinimap();
+            RefreshSelectionEmphasis();
             RefreshInjuryTimers();
             RefreshInventoryVisibility();
             RefreshStatusText(force: false);

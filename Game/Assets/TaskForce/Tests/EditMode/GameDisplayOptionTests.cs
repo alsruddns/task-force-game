@@ -69,6 +69,31 @@ namespace TaskForce.Rts.Tests
             finally { PlayerPrefs.DeleteKey(key); PlayerPrefs.Save(); }
         }
 
+        [Test]
+        public void SelectionEmphasisKeepsLegacyPreferencesAndRestoresCustomOverrides()
+        {
+            string key = "taskforce.emphasis-test." + Guid.NewGuid().ToString("N");
+            try
+            {
+                PlayerPrefs.SetString(key, "{\"version\":8,\"scale\":110,\"visible\":4097,\"resolution\":3,\"window\":2}");
+                var display = GameDisplayOptions.Open(key, persist: true, migrateRoster: false);
+                Assert.That(display.Emphasis, Is.EqualTo(SelectionEmphasis.None));
+                display.SetSelectionEmphasis(SelectionEmphasis.All);
+                display.SetSelectionEmphasis(display.Emphasis ^ SelectionEmphasis.Ring);
+                var restored = GameDisplayOptions.Open(key, persist: true, migrateRoster: false);
+                Assert.That(restored.Emphasis, Is.EqualTo(SelectionEmphasis.Status | SelectionEmphasis.Minimap));
+                Assert.That(restored.Shows(HudDisplay.Contrast), Is.True);
+                Assert.That(restored.Shows(HudDisplay.Roster), Is.True);
+                Assert.That(restored.Shows(HudDisplay.MapSquad), Is.False);
+                Assert.That(restored.Scale, Is.EqualTo(110));
+                Assert.That(restored.Resolution, Is.EqualTo(GameResolution.QHD));
+                Assert.That(restored.Window, Is.EqualTo(GameWindow.Borderless));
+                restored.SetSelectionEmphasis(SelectionEmphasis.None);
+                Assert.That(GameDisplayOptions.Open(key, persist: true, migrateRoster: false).Emphasis, Is.EqualTo(SelectionEmphasis.None));
+            }
+            finally { PlayerPrefs.DeleteKey(key); PlayerPrefs.Save(); }
+        }
+
         [TestCase(960, 720)]
         [TestCase(1280, 720)]
         [TestCase(1920, 1080)]
@@ -84,7 +109,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(canvasWidth - 16 - size, Is.GreaterThan(canvasWidth * .5f + 260));
             var panel = new Rect(-size, 0, size, size);
             var map = new Rect(-1500, -1500, 3000, 3000);
-            var markerRadius = Vector2.one * (PrototypeHud.MinimapActiveMemberSize * .5f);
+            var markerRadius = Vector2.one * Mathf.Max(PrototypeHud.MinimapEmphasizedMemberSize * .5f, 4f + 1.25f);
             var firstMarker = panel.min + Vector2.Scale(panel.size, PrototypeHud.MapCoordinates(map, map.min));
             var lastMarker = panel.min + Vector2.Scale(panel.size, PrototypeHud.MapCoordinates(map, map.max));
             Assert.That(panel.Contains(firstMarker - markerRadius), Is.True);

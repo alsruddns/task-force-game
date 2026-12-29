@@ -12,10 +12,13 @@ namespace TaskForce.Rts
         private Text mapTitle, regionalAlert;
         private bool mapTitleKorean;
         internal const float MinimapActiveMemberSize = 7f;
+        internal const float MinimapEmphasizedMemberSize = 10f;
+        private static readonly Quaternion SelectedDiamond = Quaternion.Euler(0, 0, 45);
         private static readonly Color MapFriendlyColor = new(.34f, .91f, 1f);
         private static readonly Color MapSelectedColor = new(.90f, .98f, .52f);
         private static readonly Color MapActiveColor = new(1f, .76f, .40f);
         private readonly Image[] mapSquad = new Image[8];
+        private readonly Image[] mapSquadCross = new Image[8];
         private readonly RectTransform[] mapHazards = new RectTransform[4];
         private (bool Korean, WeatherKind Kind, int Level, string Region, int Remaining)? shownRegionalWarning;
 
@@ -52,7 +55,13 @@ namespace TaskForce.Rts
             AddMapOutline(mapCameraArea, new Color(.95f, .95f, .89f, .78f), 1);
             mapCameraDot = CreateBarPart("Minimap camera center", disasterMap, new Color(.96f, .96f, .9f));
             for (int i = 0; i < mapSquad.Length; i++)
+            {
                 mapSquad[i] = CreateBarPart("Minimap friendly " + (i + 1), disasterMap, MapFriendlyColor).GetComponent<Image>();
+                var bar = CreateBarPart("Active friendly vertical bar", mapSquad[i].rectTransform, MapActiveColor);
+                SetMapMarker(bar, Vector2.one * .5f, new Vector2(3, MinimapEmphasizedMemberSize));
+                bar.gameObject.SetActive(false);
+                mapSquadCross[i] = bar.GetComponent<Image>();
+            }
             for (int i = 0; i < mapHazards.Length; i++)
                 mapHazards[i] = CreateBarPart("Tornado " + (i + 1), disasterMap, new Color(1f, .65f, .26f));
             mapEvacuation = CreateBarPart("Rescue ship marker", disasterMap, new Color(.33f, .94f, .53f));
@@ -142,10 +151,14 @@ namespace TaskForce.Rts
 
         private static void SetMapMarker(RectTransform marker, Vector2 normalized, float size)
         {
-            if (marker.anchorMin == normalized && marker.anchorMax == normalized &&
-                marker.sizeDelta == Vector2.one * size) return;
+            SetMapMarker(marker, normalized, Vector2.one * size);
+        }
+
+        private static void SetMapMarker(RectTransform marker, Vector2 normalized, Vector2 size)
+        {
+            if (marker.anchorMin == normalized && marker.anchorMax == normalized && marker.sizeDelta == size) return;
             SetMapRect(marker, normalized, normalized);
-            marker.sizeDelta = Vector2.one * size;
+            marker.sizeDelta = size;
         }
 
         internal static Vector2 MapCoordinates(Rect map, Vector2 position) =>
@@ -257,6 +270,7 @@ namespace TaskForce.Rts
 
             var members = command.SquadMembers;
             bool showSquad = command.Display.Shows(HudDisplay.MapSquad);
+            bool emphasize = (command.Display.Emphasis & SelectionEmphasis.Minimap) != 0;
             var lead = command.ActiveSkillUnit;
             for (int i = 0; i < mapSquad.Length; i++)
             {
@@ -269,8 +283,13 @@ namespace TaskForce.Rts
                 bool active = member == lead;
                 bool selected = member.IsSelected;
                 marker.color = active ? MapActiveColor : selected ? MapSelectedColor : MapFriendlyColor;
-                SetMapMarker(marker.rectTransform, MapCoordinates(bounds, MapRoute.Flat(member.transform.position)),
-                    active ? MinimapActiveMemberSize : selected ? 6f : 4f);
+                bool cross = emphasize && active;
+                mapSquadCross[i].gameObject.SetActive(cross);
+                var rotation = emphasize && selected && !active ? SelectedDiamond : Quaternion.identity;
+                if (marker.rectTransform.localRotation != rotation) marker.rectTransform.localRotation = rotation;
+                var sizeDelta = cross ? new Vector2(MinimapEmphasizedMemberSize, 3) :
+                    Vector2.one * (active ? MinimapActiveMemberSize : selected ? 6f : 4f);
+                SetMapMarker(marker.rectTransform, MapCoordinates(bounds, MapRoute.Flat(member.transform.position)), sizeDelta);
             }
 
             var rescue = encounter.Evacuation?.VisibleSite;

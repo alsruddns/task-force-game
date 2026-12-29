@@ -67,6 +67,8 @@ namespace TaskForce.Rts
         public event Action<SquadUnit> Disabled;
         public event Action<SquadUnit> Destroyed;
 
+        internal void SetSelectionEmphasis(bool enabled) => selectionIndicator?.SetEmphasis(enabled);
+
         internal void SetSelected(bool selected)
         {
             IsSelected = selected;

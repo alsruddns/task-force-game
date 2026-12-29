@@ -13,6 +13,9 @@ namespace TaskForce.Rts
         Dialogue = 1 << 14, ImportantDialogue = 1 << 15, ContextHelp = 1 << 16, Minimap = 1 << 17
     }
 
+    [Flags]
+    internal enum SelectionEmphasis { None = 0, Ring = 1, Status = 2, Minimap = 4, All = Ring | Status | Minimap }
+
     internal enum GameResolution { Current, HD, FHD, QHD }
     internal enum GameWindow { Current, Windowed, Borderless }
 
@@ -34,6 +37,7 @@ namespace TaskForce.Rts
             public HelpTopic seenHelp;
             public GameGraphicsOptions graphics;
             public CameraSceneOptions cameraScene;
+            public SelectionEmphasis selectionEmphasis;
         }
 
         private Settings settings;
@@ -44,6 +48,7 @@ namespace TaskForce.Rts
         internal ShortcutBindings Shortcuts { get; private set; }
         internal HelpTopic SeenHelp => settings.seenHelp;
         internal int HelpResetRevision { get; private set; }
+        internal SelectionEmphasis Emphasis => settings.selectionEmphasis;
         internal int Scale => settings.scale;
         internal GameResolution Resolution => settings.resolution;
         internal GameWindow Window => settings.window;
@@ -83,6 +88,7 @@ namespace TaskForce.Rts
                 if (value.version < 6 || !value.graphics.Valid) value.graphics = default;
                 value.cameraScene = value.version < 7 ? CameraSceneOptions.Defaults : value.cameraScene.Normalized();
                 if (value.version < 8) value.visible |= HudDisplay.Minimap;
+                value.selectionEmphasis &= SelectionEmphasis.All;
                 value.version = Version;
                 settings = value;
                 Shortcuts = new ShortcutBindings(settings.shortcuts, Save);
@@ -94,6 +100,12 @@ namespace TaskForce.Rts
         internal void Toggle(HudDisplay layer)
         {
             settings.visible ^= layer & All;
+            Save();
+        }
+
+        internal void SetSelectionEmphasis(SelectionEmphasis emphasis)
+        {
+            settings.selectionEmphasis = emphasis & SelectionEmphasis.All;
             Save();
         }
 

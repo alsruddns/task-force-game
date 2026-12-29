@@ -17,7 +17,7 @@ namespace TaskForce.Rts.Tests
     {
         private string folder;
         private float originalScale;
-        private string isolatedHelpPreference;
+        private string isolatedDisplayPreference;
 
         [SetUp]
         public void Configure()
@@ -30,10 +30,10 @@ namespace TaskForce.Rts.Tests
         public void Cleanup()
         {
             Time.timeScale = originalScale;
-            if (isolatedHelpPreference != null)
+            if (isolatedDisplayPreference != null)
             {
-                PlayerPrefs.DeleteKey(isolatedHelpPreference);
-                isolatedHelpPreference = null;
+                PlayerPrefs.DeleteKey(isolatedDisplayPreference);
+                isolatedDisplayPreference = null;
             }
             if (!Directory.Exists(folder)) return;
             foreach (string category in Directory.GetDirectories(folder))
@@ -4516,6 +4516,141 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator LowVisionSelectionPresetChangesOnlyPresentationAndRestoresCustomParts()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            isolatedDisplayPreference = "taskforce.test.selection-emphasis." + Guid.NewGuid().ToString("N");
+            var options = command.Display = GameDisplayOptions.Open(isolatedDisplayPreference, persist: true, migrateRoster: false);
+            options.Toggle(HudDisplay.Contrast);
+            options.ChangeScale(10);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 3), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+            yield return null;
+            var selection = command.GetComponent<UnitSelection>();
+            selection.SelectSingle(command.SquadMembers[0], false);
+            selection.SelectSingle(command.SquadMembers[1], true);
+            selection.SetGroup(0);
+            yield return null;
+
+            var width = Ring(0).widthMultiplier;
+            Assert.That(width, Is.GreaterThan(0));
+            var timing = GameObject.Find("Evacuation Timing").GetComponent<Text>();
+            var defaultTextColor = timing.color;
+            var outline = timing.GetComponent<Outline>();
+            Assert.That(outline.enabled, Is.False);
+            var positions = command.SquadMembers.Select(member => member.transform.position).ToArray();
+            var markerPositions = Enumerable.Range(1, 3).Select(number => Marker(number).rectTransform.anchorMin).ToArray();
+            var map = GameObject.Find("Map01 Minimap").transform;
+            int visibleObjectives = VisibleObjectives(map);
+            var sight = command.SquadMembers.Select(member => member.SightFloor).ToArray();
+            var squadIds = selection.Selected.Select(member => member.UnitId).ToArray();
+            var hp = command.ActiveEncounter.SquadCombatants.Select(actor => actor.CurrentHealth).ToArray();
+            int active = command.ActiveSkillUnit == command.SquadMembers[0] ? 1 : 2;
+
+            OpenSettings();
+            foreach (var viewport in new[] { new Vector2(1280, 720), new Vector2(1920, 1080), new Vector2(2560, 1440) })
+                Assert.That(Map01Probe.DisplayMenuFits(viewport), Is.True, $"Selection emphasis controls at {viewport}");
+            Click("Toggle Selection Emphasis");
+            CloseSettings();
+            yield return null;
+            yield return null;
+            Assert.That(options.Emphasis, Is.EqualTo(SelectionEmphasis.All));
+            Assert.That(Ring(0).widthMultiplier, Is.EqualTo(width * 2));
+            Assert.That(Ring(1).enabled, Is.True);
+            Assert.That(Ring(2).gameObject.activeSelf, Is.False);
+            Assert.That(outline.enabled, Is.True);
+            Assert.That(timing.color, Is.EqualTo(Color.white));
+            AssertShapes(active);
+            Assert.That(Enumerable.Range(1, 3).Select(number => Marker(number).rectTransform.anchorMin), Is.EqualTo(markerPositions));
+            Assert.That(command.SquadMembers.Select(member => member.transform.position), Is.EqualTo(positions));
+            Assert.That(command.SquadMembers.Select(member => member.SightFloor), Is.EqualTo(sight));
+            Assert.That(selection.Selected.Select(member => member.UnitId), Is.EqualTo(squadIds));
+            Assert.That(command.ActiveEncounter.SquadCombatants.Select(actor => actor.CurrentHealth), Is.EqualTo(hp));
+            Assert.That(GameObject.Find("Rescue ship marker"), Is.Null);
+            Assert.That(VisibleObjectives(map), Is.EqualTo(visibleObjectives));
+
+            command.CycleActiveSkillUnit();
+            active = 3 - active;
+            yield return null;
+            AssertShapes(active);
+            OpenSettings();
+            Click("Selection Emphasis Ring");
+            CloseSettings();
+            yield return null;
+            yield return null;
+            Assert.That(Ring(0).widthMultiplier, Is.EqualTo(width));
+            Assert.That(outline.enabled, Is.True);
+            AssertShapes(active);
+
+            const string slot = "Selection readability";
+            yield return SaveGeneratorAndReturn(profile, slot);
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            options = command.Display = GameDisplayOptions.Open(isolatedDisplayPreference, persist: true, migrateRoster: false);
+            (command, _) = ContinueGeneratorSave(profile, slot);
+            yield return null;
+            yield return null;
+            Assert.That(options.Emphasis, Is.EqualTo(SelectionEmphasis.Status | SelectionEmphasis.Minimap));
+            Assert.That(options.Shows(HudDisplay.Contrast), Is.True);
+            Assert.That(options.Scale, Is.EqualTo(110));
+            selection = command.GetComponent<UnitSelection>();
+            selection.SelectGroup(0);
+            yield return null;
+            Assert.That(selection.Selected.Select(member => member.UnitId), Is.EquivalentTo(squadIds));
+            AssertShapes(command.ActiveSkillUnit == command.SquadMembers[0] ? 1 : 2);
+            timing = GameObject.Find("Evacuation Timing").GetComponent<Text>();
+            Assert.That(timing.GetComponent<Outline>().enabled, Is.True);
+
+            OpenSettings();
+            Click("Toggle Selection Emphasis");
+            CloseSettings();
+            yield return null;
+            yield return null;
+            Assert.That(options.Emphasis, Is.EqualTo(SelectionEmphasis.None));
+            Assert.That(timing.GetComponent<Outline>().enabled, Is.False);
+            Assert.That(timing.color, Is.EqualTo(defaultTextColor));
+            Assert.That(Marker(1).rectTransform.localRotation, Is.EqualTo(Quaternion.identity));
+            Assert.That(Marker(2).rectTransform.localRotation, Is.EqualTo(Quaternion.identity));
+            Assert.That(Marker(1).transform.Find("Active friendly vertical bar").gameObject.activeSelf, Is.False);
+            Assert.That(Marker(2).transform.Find("Active friendly vertical bar").gameObject.activeSelf, Is.False);
+
+            static int VisibleObjectives(Transform map) => map.Cast<Transform>()
+                .Count(marker => marker.name == "Side objective marker" && marker.gameObject.activeInHierarchy);
+            LineRenderer Ring(int number) => command.SquadMembers[number].transform.Find("Selection Ring").GetComponent<LineRenderer>();
+            static Image Marker(int number) => GameObject.Find("Minimap friendly " + number).GetComponent<Image>();
+            static void AssertShapes(int active)
+            {
+                var lead = Marker(active);
+                var group = Marker(3 - active);
+                var other = Marker(3);
+                Assert.That(lead.transform.Find("Active friendly vertical bar").gameObject.activeSelf, Is.True);
+                Assert.That(group.rectTransform.localEulerAngles.z, Is.EqualTo(45).Within(.01));
+                Assert.That(other.rectTransform.localEulerAngles.z, Is.Zero.Within(.01));
+                Assert.That(lead.color, Is.Not.EqualTo(group.color));
+                Assert.That(group.color, Is.Not.EqualTo(other.color));
+                Assert.That(group.raycastTarget, Is.False);
+            }
+
+            static void OpenSettings()
+            {
+                Click("Pause Match");
+                Click("Open Display Options");
+                Click("Open Selection Emphasis");
+            }
+
+            static void CloseSettings()
+            {
+                Click("Back from Selection Emphasis");
+                Click("Back from Display Options");
+                Click("Resume Match");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MinimapHighlightsSelectedFriendliesAndRebuildsFromTheRestoredGroup()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
@@ -7216,8 +7351,8 @@ namespace TaskForce.Rts.Tests
             yield return null;
             var command = Object.FindFirstObjectByType<UnitCommand>();
             command.UseIsolatedSaves(folder);
-            isolatedHelpPreference = "taskforce.test.sp-help." + Guid.NewGuid().ToString("N");
-            var options = command.Display = GameDisplayOptions.Open(isolatedHelpPreference, persist: true, migrateRoster: false);
+            isolatedDisplayPreference = "taskforce.test.sp-help." + Guid.NewGuid().ToString("N");
+            var options = command.Display = GameDisplayOptions.Open(isolatedDisplayPreference, persist: true, migrateRoster: false);
             var profile = new TraitProfile();
             Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
             var encounter = command.ActiveEncounter;
@@ -7254,7 +7389,7 @@ namespace TaskForce.Rts.Tests
             const string name = "Unspent SP help";
             yield return SaveGeneratorAndReturn(profile, name);
             command = Object.FindFirstObjectByType<UnitCommand>();
-            options = command.Display = GameDisplayOptions.Open(isolatedHelpPreference, persist: true, migrateRoster: false);
+            options = command.Display = GameDisplayOptions.Open(isolatedDisplayPreference, persist: true, migrateRoster: false);
             var (restoredCommand, _) = ContinueGeneratorSave(profile, name);
             command = restoredCommand;
             yield return null;

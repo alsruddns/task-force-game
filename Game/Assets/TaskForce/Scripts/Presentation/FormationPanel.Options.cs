@@ -19,7 +19,7 @@ namespace TaskForce.Rts
         };
 
         private DisplayCanvasScale formationScaling, menuScaling;
-        private bool optionsOpen;
+        private bool optionsOpen, emphasisOptionsOpen;
         private GameResolution pendingResolution;
         private GameWindow pendingWindow;
 
@@ -58,6 +58,13 @@ namespace TaskForce.Rts
                 caption.text = UiText.Get("DisplayToggle",
                     UiText.Get(row.Key), UiText.Get(display.Shows(row.Layer) ? "DisplayOn" : "DisplayOff"));
             }
+
+            var emphasis = SaveButton(saveCard, "Open Selection Emphasis", "DisplayEmphasisTitle", 345, 297, 309, () =>
+            {
+                emphasisOptionsOpen = true;
+                DrawSelectionEmphasis();
+            });
+            ((RectTransform)emphasis.transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 27);
 
             SaveButton(saveCard, "Smaller UI", "DisplaySmaller", 24, 331, 123, () =>
             {
@@ -105,6 +112,44 @@ namespace TaskForce.Rts
                 helpOptionsOpen = true;
                 DrawContextHelpOptions();
             });
+        }
+
+        private void DrawSelectionEmphasis()
+        {
+            StartSavePage("DisplayEmphasisTitle");
+            var display = command.Display;
+            Label(saveCard, UiText.Get("DisplayEmphasisDescription"), 24, 68, 630, 56, 16);
+            var state = display.Emphasis;
+            var preset = SaveButton(saveCard, "Toggle Selection Emphasis", "DisplayEmphasisTitle", 24, 139, 370, () =>
+            {
+                display.SetSelectionEmphasis(state == SelectionEmphasis.None ? SelectionEmphasis.All : SelectionEmphasis.None);
+                DrawSelectionEmphasis();
+            });
+            preset.GetComponentInChildren<Text>().text = UiText.Get("DisplayToggle", UiText.Get("DisplayEmphasisTitle"),
+                UiText.Get(state == SelectionEmphasis.All ? "DisplayOn" : state == SelectionEmphasis.None ? "DisplayOff" : "DisplayEmphasisCustom"));
+
+            AddOption(SelectionEmphasis.Ring, 197);
+            AddOption(SelectionEmphasis.Status, 246);
+            AddOption(SelectionEmphasis.Minimap, 295);
+            SaveButton(saveCard, "Back from Selection Emphasis", "SaveBack", 24, 448, 190, CloseSelectionEmphasis);
+
+            void AddOption(SelectionEmphasis part, int top)
+            {
+                string caption = "DisplayEmphasis" + part;
+                var button = SaveButton(saveCard, "Selection Emphasis " + part, caption, 24, top, 370, () =>
+                {
+                    display.SetSelectionEmphasis(display.Emphasis ^ part);
+                    DrawSelectionEmphasis();
+                });
+                button.GetComponentInChildren<Text>().text = UiText.Get("DisplayToggle", UiText.Get(caption),
+                    UiText.Get((state & part) != 0 ? "DisplayOn" : "DisplayOff"));
+            }
+        }
+
+        private void CloseSelectionEmphasis()
+        {
+            emphasisOptionsOpen = false;
+            DrawDisplayOptions();
         }
 
         private void RefreshDisplayScale()
