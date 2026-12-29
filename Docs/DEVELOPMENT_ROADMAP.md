@@ -1692,3 +1692,9 @@ Windows 숨김 BelowNormal Edit Mode 9/9, Play Mode 4/4 통과. 시드 8의 Map0
 - 신규 출격 시 의무장교와 정찰병의 F7 시작 장비를 기존 LV1 경량소총 `primary.rifle-light`로 연결했다. 소총수·통신병을 포함한 나머지 병과의 초기 장비와 기존 장비 정의는 유지한다.
 - 이어하기는 저장된 안정 아이템 ID와 인스턴스를 복원한다. 이전 기본 소총을 소지한 의무장교의 저장도 기존 아이템으로 복원하며, 새 시작 장비를 재지급하지 않는다.
 - Windows 숨김 배치 Edit 10/10, Play 2/2 통과. 네 병과 편성·출격, HUD F7, 기존 8칸·예비 수량, 일반 저장/Continue 이후 네 대원의 개별 아이템 ID를 확인했다. 로그는 Game/Logs/TFCORE35I-{Edit,Catalog-Play}.xml.
+
+### QA37A · Windows x64 내부 QA 후보
+
+- `Game/Builds/TFQA37A/TaskForce.exe`에 Windows x64 후보를 생성했다. 게임 기준은 `0940f6cd2cef2d9923a8655e5d26fcef77285cfa`, QA 패키징과 검수 코드까지 포함한 실제 빌드 소스는 `a5828ed7b15a7e652136ab47dc8b687f8b67a2b1`이다. 제품 이름 `Task Force Game QA 37A`와 별도 프로필을 쓴다. 일반·성능 기록·기록 검토 CMD와 한국어 README를 함께 배치했다.
+- Windows 숨김 BelowNormal 빌드 및 플레이어 스모크 4/4 통과. 실제 편성·일반 이동 도착, 의료 키트 보관·저장, 별도 프로세스 Continue 및 키트 인출, 가속된 180초 바람 경계와 복원, 기본 기록 OFF 및 선택 기록을 검증했다. 이동은 35/35 경로와 5/5 교량을 통과했다. 검토 도구로 최종 기록 1건을 다시 읽었다. 로그는 `Game/Logs/TFQA37A-*.log`, 기록은 `Game/Logs/TFQA37A-SmokeData`에 보존했다.
+- 주요 파일 11개 SHA-256은 패키지의 `SHA256SUMS.txt`에 있다. QA32C 실행 파일과 제품 정보의 해시는 기존과 일치한다. 신규 부분 파밍 및 14종 도감 미리보기는 격리 QA 범위다. 실제 수동 화면·입력, 50분 생존·탈출 완주, 플레이 FPS·GPU는 미검증이다.
