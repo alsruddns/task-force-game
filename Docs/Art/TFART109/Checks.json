@@ -1,0 +1,230 @@
+{
+  "version": "5.3.1",
+  "fixture": "official CC0 male fitting avatar, plain T-shirt",
+  "status": "PASS upstream isolated drape",
+  "height": 1.8579903841018677,
+  "pre_sew": {
+    "vertices": 3083,
+    "faces": 2860,
+    "arity": {
+      "4": 2858,
+      "3": 2
+    },
+    "loose_edges": 160,
+    "nonmanifold_gt2": 0,
+    "degenerate": 0,
+    "nonfinite": 0
+  },
+  "panels": {
+    "T-Shirt_Front": {
+      "vertices": 1158,
+      "faces": 1086,
+      "arity": {
+        "4": 1086
+      },
+      "loose_edges": 0,
+      "nonmanifold_gt2": 0,
+      "degenerate": 0,
+      "nonfinite": 0
+    },
+    "T-Shirt_Back": {
+      "vertices": 1165,
+      "faces": 1096,
+      "arity": {
+        "4": 1094,
+        "3": 2
+      },
+      "loose_edges": 0,
+      "nonmanifold_gt2": 0,
+      "degenerate": 0,
+      "nonfinite": 0
+    },
+    "T-Shirt_Sleeve_L": {
+      "vertices": 380,
+      "faces": 339,
+      "arity": {
+        "4": 339
+      },
+      "loose_edges": 0,
+      "nonmanifold_gt2": 0,
+      "degenerate": 0,
+      "nonfinite": 0
+    },
+    "T-Shirt_Sleeve_R": {
+      "vertices": 380,
+      "faces": 339,
+      "arity": {
+        "4": 339
+      },
+      "loose_edges": 0,
+      "nonmanifold_gt2": 0,
+      "degenerate": 0,
+      "nonfinite": 0
+    }
+  },
+  "seams": [
+    {
+      "name": "Front.side_L - Back.side_L",
+      "panel_a": "T-Shirt_Front",
+      "segment_a": "side_L",
+      "panel_b": "T-Shirt_Back",
+      "segment_b": "side_L",
+      "length_a": 0.32819257589659256,
+      "length_b": 0.32819254118676133,
+      "under_upstream_tolerance": true
+    },
+    {
+      "name": "Front.side_R - Back.side_R",
+      "panel_a": "T-Shirt_Front",
+      "segment_a": "side_R",
+      "panel_b": "T-Shirt_Back",
+      "segment_b": "side_R",
+      "length_a": 0.3281925759104043,
+      "length_b": 0.3281925757855352,
+      "under_upstream_tolerance": true
+    },
+    {
+      "name": "Front.shoulder_L - Back.shoulder_L",
+      "panel_a": "T-Shirt_Front",
+      "segment_a": "shoulder_L",
+      "panel_b": "T-Shirt_Back",
+      "segment_b": "shoulder_L",
+      "length_a": 0.15589967042835878,
+      "length_b": 0.15589978383540215,
+      "under_upstream_tolerance": true
+    },
+    {
+      "name": "Front.shoulder_R - Back.shoulder_R",
+      "panel_a": "T-Shirt_Front",
+      "segment_a": "shoulder_R",
+      "panel_b": "T-Shirt_Back",
+      "segment_b": "shoulder_R",
+      "length_a": 0.155899753910508,
+      "length_b": 0.1558997525078347,
+      "under_upstream_tolerance": true
+    },
+    {
+      "name": "Sleeve_L.cap_front - Front.arm_L",
+      "panel_a": "T-Shirt_Sleeve_L",
+      "segment_a": "cap_front",
+      "panel_b": "T-Shirt_Front",
+      "segment_b": "arm_L",
+      "length_a": 0.23254346053954156,
+      "length_b": 0.22694682743974176,
+      "under_upstream_tolerance": true
+    },
+    {
+      "name": "Sleeve_L.cap_back - Back.arm_L",
+      "panel_a": "T-Shirt_Sleeve_L",
+      "segment_a": "cap_back",
+      "panel_b": "T-Shirt_Back",
+      "segment_b": "arm_L",
+      "length_a": 0.23407122157994054,
+      "length_b": 0.22694683375087205,
+      "under_upstream_tolerance": true
+    },
+    {
+      "name": "Sleeve_L.under_front - Sleeve_L.under_back",
+      "panel_a": "T-Shirt_Sleeve_L",
+      "segment_a": "under_front",
+      "panel_b": "T-Shirt_Sleeve_L",
+      "segment_b": "under_back",
+      "length_a": 0.18468322549303098,
+      "length_b": 0.18468328443079912,
+      "under_upstream_tolerance": true
+    },
+    {
+      "name": "Sleeve_R.cap_front - Front.arm_R",
+      "panel_a": "T-Shirt_Sleeve_R",
+      "segment_a": "cap_front",
+      "panel_b": "T-Shirt_Front",
+      "segment_b": "arm_R",
+      "length_a": 0.23254346307491938,
+      "length_b": 0.22692544859052094,
+      "under_upstream_tolerance": true
+    },
+    {
+      "name": "Sleeve_R.cap_back - Back.arm_R",
+      "panel_a": "T-Shirt_Sleeve_R",
+      "segment_a": "cap_back",
+      "panel_b": "T-Shirt_Back",
+      "segment_b": "arm_R",
+      "length_a": 0.2340710952126529,
+      "length_b": 0.22692535767327174,
+      "under_upstream_tolerance": true
+    },
+    {
+      "name": "Sleeve_R.under_front - Sleeve_R.under_back",
+      "panel_a": "T-Shirt_Sleeve_R",
+      "segment_a": "under_front",
+      "panel_b": "T-Shirt_Sleeve_R",
+      "segment_b": "under_back",
+      "length_a": 0.18468322549303098,
+      "length_b": 0.1846832556525709,
+      "under_upstream_tolerance": true
+    }
+  ],
+  "stitch_frames": 25,
+  "settle_frames": 50,
+  "official_weld": {
+    "merged": 159,
+    "skipped": 1,
+    "topology": {
+      "vertices": 2924,
+      "faces": 2860,
+      "arity": {
+        "4": 2850,
+        "3": 10
+      },
+      "loose_edges": 0,
+      "nonmanifold_gt2": 0,
+      "degenerate": 0,
+      "nonfinite": 0
+    }
+  },
+  "sew_seconds": 55.5631899999571,
+  "after_settle": {
+    "vertices": 2924,
+    "faces": 2860,
+    "arity": {
+      "4": 2850,
+      "3": 10
+    },
+    "loose_edges": 0,
+    "nonmanifold_gt2": 0,
+    "degenerate": 0,
+    "nonfinite": 0
+  },
+  "late_weld": {
+    "merged": 0,
+    "skipped": 0
+  },
+  "penetration": {
+    "deep_vertices": 34,
+    "total": 11574,
+    "fraction": 0.0029376188007603247,
+    "official_max_fraction": 0.02
+  },
+  "elapsed_seconds": 68.33720479998738,
+  "finalize_result": [
+    "FINISHED"
+  ],
+  "final_topology": {
+    "vertices": 2924,
+    "faces": 2866,
+    "arity": {
+      "4": 2852,
+      "3": 14
+    },
+    "loose_edges": 0,
+    "nonmanifold_gt2": 0,
+    "degenerate": 0,
+    "nonfinite": 0
+  },
+  "uv_layers": 0,
+  "armature_modifiers": 1,
+  "geometry_export_result": [
+    "FINISHED"
+  ],
+  "render": "garment only"
+}
