@@ -26,6 +26,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(state.Tier.ToString(), Is.EqualTo(tier));
                 var incoming = headings[i];
                 Assert.That(state.IncomingDirection, Is.EqualTo(incoming));
+                Assert.That(state.HeadwindWalkPenalty, Is.EqualTo(penalty).Within(.0001));
                 Assert.That(state.MovementPenalty(incoming), Is.EqualTo(penalty).Within(.0001));
                 Assert.That(state.MovementPenalty(-incoming), Is.Zero);
                 var across = headings[(i + 1) % headings.Length];

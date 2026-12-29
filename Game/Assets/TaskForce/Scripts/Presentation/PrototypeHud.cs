@@ -812,8 +812,12 @@ namespace TaskForce.Rts
             shownWind = stamp;
             windLabel.text = UiText.Get("WindStatus", UiText.Get("Wind" + wind.direction), wind.speed,
                 UiText.Get("Wind" + wind.Tier));
-            windCountdown.text = seconds.HasValue ? UiText.Get("WindNextChange", UiText.MinutesSeconds(seconds.Value)) :
+            string timing = seconds.HasValue ? UiText.Get("WindNextChange", UiText.MinutesSeconds(seconds.Value)) :
                 UiText.Get("WindNoChangeBeforeClose");
+            string walking = wind.HeadwindWalkPenalty > 0
+                ? UiText.Get("WindWalkPenalty", UiText.Get("Wind" + wind.direction), wind.HeadwindWalkPenalty)
+                : UiText.Get("WindWalkUnchanged");
+            windCountdown.text = timing + " · " + walking;
         }
 
         private (Graphic Graphic, Outline Outline, Color DefaultColor)[] statusEmphasisOutlines;

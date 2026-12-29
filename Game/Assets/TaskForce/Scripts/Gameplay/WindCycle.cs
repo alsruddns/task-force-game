@@ -30,6 +30,8 @@ namespace TaskForce.Rts
             _ => Vector3.left
         };
 
+        internal float HeadwindWalkPenalty => (int)Tier * .05f;
+
         internal float MovementPenalty(Vector3 travel)
         {
             if (Tier == WindTier.Normal) return 0;
@@ -38,7 +40,7 @@ namespace TaskForce.Rts
             float across = travel.x * incoming.z - travel.z * incoming.x;
             // Only cardinal travel into the incoming direction is approved. The tolerance is for coordinate noise.
             if (along <= .0001f || Mathf.Abs(across) > along * .0001f) return 0;
-            return (int)Tier * .05f;
+            return HeadwindWalkPenalty;
         }
 
         internal bool Matches(WindState expected) =>

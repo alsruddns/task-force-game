@@ -7405,7 +7405,8 @@ namespace TaskForce.Rts.Tests
             AssertWindCountdown(180);
             var sequence = new WindCycle(started.matchSeed);
             int interval = Enumerable.Range(1, 16)
-                .First(index => sequence.At(index * 180).direction == WindDirection.North && sequence.At(index * 180).speed >= 15);
+                .First(index => sequence.At(index * 180) is { direction: WindDirection.North, speed: >= 15 } &&
+                    sequence.At((index + 1) * 180).direction != WindDirection.North);
             double boundary = interval * 180;
             encounter.Evacuation.Advance(boundary - encounter.Evacuation.Elapsed);
             var windy = encounter.Wind.Value;
@@ -7479,6 +7480,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(encounter.WindSecondsUntilChange, Is.EqualTo(.25));
             encounter.Evacuation.Advance(next - encounter.Evacuation.Elapsed);
             Assert.That(encounter.Wind.Value.Matches(sequence.At(next)), Is.True);
+            Assert.That(encounter.Wind.Value.direction, Is.Not.EqualTo(windy.direction));
             yield return null;
             AssertWindCountdown(180);
 
@@ -7494,17 +7496,26 @@ namespace TaskForce.Rts.Tests
             Assert.That(command.MoveSelected(anchor + Vector3.forward * 30).Status, Is.EqualTo(MoveCommandStatus.Success));
             Assert.That(nav.Agent.speed, Is.EqualTo(actor.WalkSpeed).Within(.001));
             Assert.That(GameObject.Find("Wind Status").GetComponent<Text>().text, Does.Contain(UiText.Get("WindNormal")));
+            AssertWindCountdown(180);
             Assert.That(encounter.Weather.ActiveKind, Is.EqualTo(WeatherKind.Clear));
 
             encounter.Evacuation.Advance(3240 - encounter.Evacuation.Elapsed);
             yield return null;
             Assert.That(encounter.WindSecondsUntilChange, Is.Null);
-            Assert.That(GameObject.Find("Wind Update Timing").GetComponent<Text>().text,
-                Is.EqualTo(UiText.Get("WindNoChangeBeforeClose")));
+            AssertWindCountdown(null);
 
-            static void AssertWindCountdown(int seconds) => Assert.That(
-                GameObject.Find("Wind Update Timing").GetComponent<Text>().text,
-                Is.EqualTo(UiText.Get("WindNextChange", UiText.MinutesSeconds(seconds))));
+            void AssertWindCountdown(int? seconds)
+            {
+                var wind = encounter.Wind.Value;
+                string timing = seconds.HasValue ? UiText.Get("WindNextChange", UiText.MinutesSeconds(seconds.Value)) :
+                    UiText.Get("WindNoChangeBeforeClose");
+                string walking = wind.HeadwindWalkPenalty > 0
+                    ? UiText.Get("WindWalkPenalty", UiText.Get("Wind" + wind.direction), wind.HeadwindWalkPenalty)
+                    : UiText.Get("WindWalkUnchanged");
+                var label = GameObject.Find("Wind Update Timing").GetComponent<Text>();
+                Assert.That(label.text, Is.EqualTo(timing + " · " + walking));
+                Assert.That(label.preferredWidth, Is.LessThanOrEqualTo(label.rectTransform.rect.width + .5f));
+            }
         }
 
         [UnityTest]
