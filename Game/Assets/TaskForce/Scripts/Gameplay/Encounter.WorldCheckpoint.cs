@@ -111,7 +111,10 @@ namespace TaskForce.Rts
                 row.source != MonsterSpawnSource.Independent) return false;
             double maximum = row.miniBossHealth > 0 ? row.miniBossHealth : definition?.Health ?? Config.infected.health;
             double shieldMaximum = definition != null ? 0 : Config.infected.armor?.shield ?? 0;
-            if (row.maximum != maximum || row.shieldMaximum != shieldMaximum) return false;
+            bool knownMaximum = row.miniBossHealth == 0 && definition != null
+                ? definition.AcceptsCheckpointMaximum(row.maximum)
+                : row.maximum == maximum;
+            if (!knownMaximum || row.shieldMaximum != shieldMaximum) return false;
             if (row.source == MonsterSpawnSource.Roaming &&
                 (!roamingRegions.TryGetValue(row.region, out var region) || region != row.regionBounds)) return false;
             if (row.source == MonsterSpawnSource.Wave && (row.wave > waves.nextRow + (waves.issued > 0 ? 1 : 0) ||

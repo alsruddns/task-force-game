@@ -6,21 +6,21 @@ namespace TaskForce.Rts.Tests
 {
     public sealed class MonsterCatalogTests
     {
-        [TestCase("infected-sprinter", 1, 150, 30, 40, 3.1f, 5, 0)]
-        [TestCase("infected-standard", 1, 200, 50, 60, 2.7f, 5, 0)]
-        [TestCase("infected-hulking", 1, 300, 40, 50, 2.7f, 5, 0)]
-        [TestCase("infected-dog", 1, 90, 20, 30, 4.2f, 0, 0)]
-        [TestCase("infected-boar", 1, 350, 45, 55, 3f, 10, 0)]
-        [TestCase("infected-enhanced", 2, 500, 70, 90, 2.8f, 15, 10)]
-        [TestCase("mutant-hound", 2, 350, 45, 65, 4.5f, 5, 5)]
-        [TestCase("infected-armored", 2, 800, 60, 80, 2f, 35, 15)]
-        [TestCase("infected-toxic", 2, 400, 55, 75, 2.7f, 10, 10)]
-        [TestCase("experiment-giant", 3, 1800, 110, 140, 2.3f, 35, 20)]
-        [TestCase("hunter", 3, 1200, 80, 110, 4f, 20, 15)]
-        [TestCase("carrier", 3, 1500, 90, 120, 2.5f, 25, 20)]
-        [TestCase("titan", 4, 7000, 150, 200, 2f, 70, 35)]
-        [TestCase("alpha-predator", 4, 4500, 140, 180, 3.8f, 40, 25)]
-        [TestCase("hive-mother", 4, 5500, 100, 150, 1.8f, 50, 30)]
+        [TestCase("infected-sprinter", 1, 300, 30, 40, 3.1f, 5, 0)]
+        [TestCase("infected-standard", 1, 400, 50, 60, 2.8f, 5, 0)]
+        [TestCase("infected-hulking", 1, 550, 70, 80, 2.8f, 10, 0)]
+        [TestCase("infected-dog", 1, 250, 40, 50, 3.2f, 0, 0)]
+        [TestCase("infected-boar", 1, 350, 60, 70, 3f, 10, 0)]
+        [TestCase("infected-enhanced", 2, 500, 70, 90, 2.9f, 15, 10)]
+        [TestCase("mutant-hound", 2, 350, 45, 65, 3.3f, 5, 5)]
+        [TestCase("infected-armored", 2, 1200, 60, 80, 2.9f, 30, 15)]
+        [TestCase("infected-toxic", 2, 400, 55, 75, 2.9f, 10, 10)]
+        [TestCase("experiment-giant", 3, 5500, 110, 140, 2.8f, 35, 20)]
+        [TestCase("hunter", 3, 3500, 80, 110, 3f, 20, 15)]
+        [TestCase("carrier", 3, 4500, 90, 120, 2.5f, 25, 20)]
+        [TestCase("titan", 4, 30000, 200, 250, 3f, 70, 35)]
+        [TestCase("alpha-predator", 4, 18000, 220, 260, 3f, 40, 25)]
+        [TestCase("hive-mother", 4, 35000, 200, 230, 3.1f, 50, 30)]
         public void GroundDefinitionMatchesApprovedTable(string id, int grade, int health, int minimum, int maximum,
             float movement, int defense, int criticalDefense)
         {
@@ -31,7 +31,7 @@ namespace TaskForce.Rts.Tests
                 Is.EqualTo((grade, health, movement, defense)));
             Assert.That((attack.Minimum, attack.Maximum), Is.EqualTo(((double)minimum, (double)maximum)));
             Assert.That(definition.CriticalDefense.Value, Is.EqualTo(criticalDefense / 100f));
-            Assert.That(definition.AttackInterval, Is.EqualTo(new[] { 1.2f, 1.3f, 1.5f, 2f }[grade - 1]));
+            Assert.That(definition.AttackInterval, Is.EqualTo(Map01MonsterDesignCatalog.Find(id).AttackInterval));
             Assert.That(attack.Accuracy, Is.EqualTo(new[] { .80, .85, .90, .95 }[grade - 1]));
             Assert.That(attack.CriticalChance, Is.EqualTo(new[] { .05, .10, .15, .20 }[grade - 1]));
             Assert.That(attack.CriticalMultiplier, Is.EqualTo(2));

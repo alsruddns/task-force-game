@@ -43,170 +43,65 @@ MonoBehaviour:
     xpHundredths: 3000
   entries:
   - id: infected-sprinter
-    sizeTypeId: 
-    defenseTypeId: 
-    habitat: 0
     grade: 1
-    health: 150
-    attackMin: 30
-    attackMax: 40
-    defense: 5
-    criticalDefensePercent: 0
-    movementStat: 3.1
+    useMap01Design: 1
+    legacyCheckpointHealth: 150
   - id: infected-standard
-    sizeTypeId: medium
-    defenseTypeId: standard
-    habitat: 0
     grade: 1
-    health: 200
-    attackMin: 50
-    attackMax: 60
-    defense: 5
-    criticalDefensePercent: 0
-    movementStat: 2.7
+    useMap01Design: 1
+    legacyCheckpointHealth: 200
   - id: infected-hulking
-    sizeTypeId: 
-    defenseTypeId: 
-    habitat: 0
     grade: 1
-    health: 300
-    attackMin: 40
-    attackMax: 50
-    defense: 5
-    criticalDefensePercent: 0
-    movementStat: 2.7
+    useMap01Design: 1
+    legacyCheckpointHealth: 300
   - id: infected-dog
-    sizeTypeId: small
-    defenseTypeId: standard
-    habitat: 0
     grade: 1
-    health: 90
-    attackMin: 20
-    attackMax: 30
-    defense: 0
-    criticalDefensePercent: 0
-    movementStat: 4.2
+    useMap01Design: 1
+    legacyCheckpointHealth: 90
   - id: infected-boar
-    sizeTypeId: 
-    defenseTypeId: 
-    habitat: 0
     grade: 1
-    health: 350
-    attackMin: 45
-    attackMax: 55
-    defense: 10
-    criticalDefensePercent: 0
-    movementStat: 3
+    useMap01Design: 1
+    legacyCheckpointHealth: 350
   - id: infected-enhanced
-    sizeTypeId: 
-    defenseTypeId: 
-    habitat: 0
     grade: 2
-    health: 500
-    attackMin: 70
-    attackMax: 90
-    defense: 15
-    criticalDefensePercent: 10
-    movementStat: 2.8
+    useMap01Design: 1
+    legacyCheckpointHealth: 500
   - id: mutant-hound
-    sizeTypeId: 
-    defenseTypeId: 
-    habitat: 0
     grade: 2
-    health: 350
-    attackMin: 45
-    attackMax: 65
-    defense: 5
-    criticalDefensePercent: 5
-    movementStat: 4.5
+    useMap01Design: 1
+    legacyCheckpointHealth: 350
   - id: infected-armored
-    sizeTypeId: medium
-    defenseTypeId: heavy-armor
-    habitat: 0
     grade: 2
-    health: 800
-    attackMin: 60
-    attackMax: 80
-    defense: 35
-    criticalDefensePercent: 15
-    movementStat: 2
+    useMap01Design: 1
+    legacyCheckpointHealth: 800
   - id: infected-toxic
-    sizeTypeId: 
-    defenseTypeId: 
-    habitat: 0
     grade: 2
-    health: 400
-    attackMin: 55
-    attackMax: 75
-    defense: 10
-    criticalDefensePercent: 10
-    movementStat: 2.7
+    useMap01Design: 1
+    legacyCheckpointHealth: 400
   - id: experiment-giant
-    sizeTypeId: large
-    defenseTypeId: thick-hide
-    habitat: 0
     grade: 3
-    health: 1800
-    attackMin: 110
-    attackMax: 140
-    defense: 35
-    criticalDefensePercent: 20
-    movementStat: 2.3
+    useMap01Design: 1
+    legacyCheckpointHealth: 1800
   - id: hunter
-    sizeTypeId: 
-    defenseTypeId: 
-    habitat: 0
     grade: 3
-    health: 1200
-    attackMin: 80
-    attackMax: 110
-    defense: 20
-    criticalDefensePercent: 15
-    movementStat: 4
+    useMap01Design: 1
+    legacyCheckpointHealth: 1200
   - id: carrier
-    sizeTypeId: 
-    defenseTypeId: 
-    habitat: 0
     grade: 3
-    health: 1500
-    attackMin: 90
-    attackMax: 120
-    defense: 25
-    criticalDefensePercent: 20
-    movementStat: 2.5
+    useMap01Design: 1
+    legacyCheckpointHealth: 1500
   - id: titan
-    sizeTypeId: colossal
-    defenseTypeId: heavy-armor
-    habitat: 0
     grade: 4
-    health: 7000
-    attackMin: 150
-    attackMax: 200
-    defense: 70
-    criticalDefensePercent: 35
-    movementStat: 2
+    useMap01Design: 1
+    legacyCheckpointHealth: 7000
   - id: alpha-predator
-    sizeTypeId: 
-    defenseTypeId: 
-    habitat: 0
     grade: 4
-    health: 4500
-    attackMin: 140
-    attackMax: 180
-    defense: 40
-    criticalDefensePercent: 25
-    movementStat: 3.8
+    useMap01Design: 1
+    legacyCheckpointHealth: 4500
   - id: hive-mother
-    sizeTypeId: 
-    defenseTypeId: 
-    habitat: 0
     grade: 4
-    health: 5500
-    attackMin: 100
-    attackMax: 150
-    defense: 50
-    criticalDefensePercent: 30
-    movementStat: 1.8
+    useMap01Design: 1
+    legacyCheckpointHealth: 5500
   - id: infected-crow
     sizeTypeId: 
     defenseTypeId: 

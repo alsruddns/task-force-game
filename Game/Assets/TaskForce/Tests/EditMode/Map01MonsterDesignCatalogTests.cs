@@ -88,11 +88,10 @@ namespace TaskForce.Rts.Tests
                 Assert.That(definition.Grade, Is.EqualTo(entry.Grade), entry.Id);
             }
 
-            // Saved runtime max HP must keep matching the legacy runtime definition.
-            Assert.That(live.Find("infected-standard").Health, Is.EqualTo(200));
-            Assert.That(live.Find("titan").Health, Is.EqualTo(7000));
-            foreach (var entry in Map01MonsterDesignCatalog.Definitions.Where(entry => live.Find(entry.Id) == null))
-                Assert.That(live.Find(entry.Id), Is.Null);
+            Assert.That(live.Find("infected-standard").AcceptsCheckpointMaximum(200), Is.True);
+            Assert.That(live.Find("titan").AcceptsCheckpointMaximum(7000), Is.True);
+            Assert.That(live.Find("titan").AcceptsCheckpointMaximum(7001), Is.False);
+            Assert.That(Map01MonsterDesignCatalog.Definitions.Count(entry => live.Find(entry.Id) == null), Is.EqualTo(13));
             Assert.That(live.Find("mutant-bat").CanSpawn, Is.False);
         }
 

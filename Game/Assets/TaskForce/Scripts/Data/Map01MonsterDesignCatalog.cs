@@ -6,7 +6,7 @@ using static TaskForce.Rts.MonsterHabitat;
 
 namespace TaskForce.Rts
 {
-    // Planning data. Match spawning and checkpoint validation still use MonsterCatalog.Live.
+    // Approved design data. The live catalog selects which existing definitions to use.
     internal static class Map01MonsterDesignCatalog
     {
         private static readonly float[] GradeIntervals = { 1.2f, 1.3f, 1.5f, 2f };

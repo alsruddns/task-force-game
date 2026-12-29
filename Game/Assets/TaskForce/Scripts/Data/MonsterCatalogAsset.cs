@@ -28,6 +28,8 @@ namespace TaskForce.Rts
             public MonsterHabitat habitat;
             public int grade, health, attackMin, attackMax, defense, criticalDefensePercent;
             public float movementStat;
+            public bool useMap01Design;
+            public int legacyCheckpointHealth;
         }
 
         [SerializeField] private Grade[] grades;
@@ -41,6 +43,7 @@ namespace TaskForce.Rts
         internal readonly string Id, SizeTypeId, DefenseTypeId, LabelKey;
         internal readonly MonsterHabitat Habitat;
         internal readonly int Grade, Health;
+        private readonly int legacyCheckpointHealth;
         internal readonly float MovementStat, AttackInterval;
         internal readonly int? Defense;
         internal readonly float? CriticalDefense;
@@ -50,7 +53,10 @@ namespace TaskForce.Rts
         internal bool CanSpawn => Habitat == MonsterHabitat.Ground && Attack.HasValue;
         internal float Speed => MovementStat * Map01Layout.MetersPerSecondPerStat;
 
-        internal MonsterDefinition(MonsterCatalogAsset.Entry entry, MonsterCatalogAsset.Grade grade)
+        internal bool AcceptsCheckpointMaximum(double maximum) =>
+            maximum == Health || (legacyCheckpointHealth > 0 && maximum == legacyCheckpointHealth);
+
+        internal MonsterDefinition(MonsterCatalogAsset.Entry entry, MonsterCatalogAsset.Grade grade, float interval)
         {
             Id = entry.id;
             LabelKey = "Monster." + Id;
@@ -60,7 +66,8 @@ namespace TaskForce.Rts
             Grade = grade.level;
             Health = entry.health;
             MovementStat = entry.movementStat;
-            AttackInterval = grade.attackInterval;
+            AttackInterval = interval;
+            legacyCheckpointHealth = entry.legacyCheckpointHealth;
             InjuryChance = grade.injuryPercent / 100d;
             Experience = grade.xpHundredths / 100m;
             if (Habitat == MonsterHabitat.Ground)
@@ -96,17 +103,44 @@ namespace TaskForce.Rts
                 if (!grade.Valid || !byGrade.TryAdd(grade.level, grade))
                     throw new InvalidOperationException($"Invalid or duplicate monster grade {grade.level}.");
 
-            foreach (var entry in entries)
+            foreach (var registered in entries)
             {
+                var entry = registered;
+                if (!byGrade.TryGetValue(entry.grade, out var grade))
+                    throw new InvalidOperationException($"Unknown grade for monster definition '{entry.id}'.");
+
+                float interval = grade.attackInterval;
+                if (entry.useMap01Design)
+                    interval = ApplyMap01Design(ref entry);
                 if (!ValidId(entry.id) || !ValidOptionalId(entry.sizeTypeId) || !ValidOptionalId(entry.defenseTypeId) ||
                     entry.health <= 0 || !float.IsFinite(entry.movementStat) || entry.movementStat <= 0 ||
                     entry.habitat is not (MonsterHabitat.Ground or MonsterHabitat.Air) ||
-                    !byGrade.TryGetValue(entry.grade, out var grade) ||
                     (entry.habitat == MonsterHabitat.Ground && (entry.attackMin <= 0 || entry.attackMax < entry.attackMin ||
                         entry.defense < 0 || entry.criticalDefensePercent is < 0 or > 100)) ||
-                    !byId.TryAdd(entry.id, new MonsterDefinition(entry, grade)))
+                    !byId.TryAdd(entry.id, new MonsterDefinition(entry, grade, interval)))
                     throw new InvalidOperationException($"Invalid or duplicate monster definition '{entry.id}'.");
             }
+        }
+
+        private static float ApplyMap01Design(ref MonsterCatalogAsset.Entry entry)
+        {
+            var design = Map01MonsterDesignCatalog.Find(entry.id);
+            if (entry.habitat != MonsterHabitat.Ground || design == null || design.Habitat != entry.habitat ||
+                design.Grade != entry.grade || design.Stationary || design.ProvisionalHealth ||
+                !design.MovementStat.HasValue || !design.Defense.HasValue || !design.CriticalDefensePercent.HasValue ||
+                !design.AttackMin.HasValue || !design.AttackMax.HasValue || !design.AttackInterval.HasValue ||
+                entry.legacyCheckpointHealth < 0 || entry.legacyCheckpointHealth > design.Health)
+                throw new InvalidOperationException($"Incomplete or incompatible Map01 design for monster '{entry.id}'.");
+
+            entry.health = design.Health;
+            entry.movementStat = design.MovementStat.Value;
+            entry.defense = design.Defense.Value;
+            entry.criticalDefensePercent = design.CriticalDefensePercent.Value;
+            entry.attackMin = design.AttackMin.Value;
+            entry.attackMax = design.AttackMax.Value;
+            entry.sizeTypeId = design.SizeTypeId;
+            entry.defenseTypeId = design.DefenseTypeId;
+            return design.AttackInterval.Value;
         }
 
         private static bool ValidOptionalId(string id) => string.IsNullOrEmpty(id) || ValidId(id);
