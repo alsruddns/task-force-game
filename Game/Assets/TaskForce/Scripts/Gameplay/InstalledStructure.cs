@@ -36,6 +36,7 @@ namespace TaskForce.Rts
         internal static double EnergyCapacity(InstallationKind kind) =>
             kind is InstallationKind.Light or InstallationKind.OccupiedStation ? 300 : kind == InstallationKind.Generator ? 250 : 0;
         internal bool LightOn { get; private set; }
+        internal bool CanToggleLight => Active && Kind == InstallationKind.Light && (LightOn || Energy > 0);
         internal bool Active { get; private set; }
         internal bool WasDestroyed { get; private set; }
         internal bool RecoveryPlanned { get; set; }
@@ -64,7 +65,7 @@ namespace TaskForce.Rts
 
         internal void ToggleLight()
         {
-            if (Active && Kind == InstallationKind.Light) LightOn = !LightOn && Energy > 0;
+            if (CanToggleLight) LightOn = !LightOn;
         }
 
         internal void Advance(float seconds)

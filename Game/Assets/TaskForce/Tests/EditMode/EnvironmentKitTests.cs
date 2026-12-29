@@ -38,6 +38,30 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void DepletedFieldLightCannotTurnOnUntilItRegainsEnergy()
+        {
+            var fixture = new UnityEngine.GameObject("Field light charge fixture");
+            try
+            {
+                var light = fixture.AddComponent<InstalledStructure>();
+                light.Initialize(null, InstallationKind.Light, null, null, 200, null);
+                Assert.That(light.CanToggleLight, Is.True);
+                light.ToggleLight();
+                light.Advance((float)light.MaximumEnergy);
+                Assert.That(light.Energy, Is.Zero);
+                Assert.That(light.LightOn || light.CanToggleLight, Is.False);
+                light.ToggleLight();
+                Assert.That(light.LightOn, Is.False);
+                light.Advance(1);
+                Assert.That(light.Energy, Is.EqualTo(1.5));
+                Assert.That(light.CanToggleLight, Is.True);
+                light.ToggleLight();
+                Assert.That(light.LightOn, Is.True);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(fixture); }
+        }
+
+        [Test]
         public void RecoveryPlanCheckpointAcceptsExistingSupportAndDefaultsLegacyToUnchecked()
         {
             const string legacy = "{\"floor\":1,\"owner\":\"fixture\",\"kind\":6,\"usesItem\":true," +

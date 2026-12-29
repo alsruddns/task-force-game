@@ -8956,6 +8956,103 @@ namespace TaskForce.Rts.Tests
             UnityEngine.EventSystems.ExecuteEvents.Execute(source, pointer, UnityEngine.EventSystems.ExecuteEvents.endDragHandler);
         }
 
+        [UnityTest]
+        public IEnumerator Map01FieldLightPanelTracksDepletionAndIndependentRestoredStates()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+            var hud = Object.FindFirstObjectByType<PrototypeHud>();
+            var input = command.GetComponent<RtsInputController>();
+            var definition = InventoryCatalog.FindPickup("placed-light");
+            var pad = Map01Probe.CampfirePad;
+            Assert.That(MapRoute.TryGround(MapRoute.Flat(pad) + Vector2.right * 7, out var secondPad), Is.True);
+            var first = Place(command.SquadMembers[0], pad);
+            var second = Place(command.SquadMembers[1], secondPad);
+            Assert.That(first.Owner.UnitId, Is.Not.EqualTo(second.Owner.UnitId));
+            Assert.That(first.EntityId, Is.Not.EqualTo(second.EntityId));
+
+            Select(first);
+            AssertStatus(first, "InstallationLightIdle");
+            Click("Operate installation");
+            AssertStatus(first, "InstallationLightRunning");
+            first.Advance((float)first.MaximumEnergy);
+            Select(first);
+            Assert.That(first.LightOn, Is.False);
+            Assert.That(first.Energy, Is.Zero);
+            AssertStatus(first, "InstallationLightRecharging");
+            Assert.That(GameObject.Find("Operate installation").GetComponent<Button>().interactable, Is.False);
+            first.Advance(1);
+            Select(first);
+            Assert.That(GameObject.Find("Operate installation").GetComponent<Button>().interactable, Is.True);
+            AssertStatus(first, "InstallationLightRecharging");
+
+            command.GetComponent<UnitSelection>().SelectSingle(second.Owner, false);
+            Select(second);
+            AssertStatus(second, "InstallationLightIdle");
+            Click("Operate installation");
+            second.Advance(25);
+            Select(second);
+            AssertStatus(second, "InstallationLightRunning");
+
+            Guid firstId = first.EntityId, secondId = second.EntityId;
+            string firstOwner = first.Owner.UnitId, secondOwner = second.Owner.UnitId;
+            const string save = "Field light status";
+            yield return SaveGeneratorAndReturn(profile, save);
+            (command, _) = ContinueGeneratorSave(profile, save);
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+            hud = Object.FindFirstObjectByType<PrototypeHud>();
+            input = command.GetComponent<RtsInputController>();
+            first = command.ActiveEncounter.Installations.Single(light => light.EntityId == firstId);
+            second = command.ActiveEncounter.Installations.Single(light => light.EntityId == secondId);
+            Assert.That(first.Owner.UnitId, Is.EqualTo(firstOwner));
+            Assert.That(second.Owner.UnitId, Is.EqualTo(secondOwner));
+            Assert.That(first.LightOn, Is.False);
+            Assert.That(second.LightOn, Is.True);
+            Assert.That(first.Energy, Is.InRange(1.5, 4));
+            Assert.That(second.Energy, Is.InRange(273, 275));
+            Select(first);
+            AssertStatus(first, "InstallationLightRecharging");
+            Select(second);
+            AssertStatus(second, "InstallationLightRunning");
+            Assert.That(GameObject.Find("Recover installation").GetComponent<Button>().interactable, Is.True);
+            var itemId = second.Item.InstanceId;
+            Click("Recover installation");
+            command.ActiveEncounter.AdvanceInstallations(Time.timeAsDouble + 2.01, .01f);
+            Assert.That(command.ActiveEncounter.Installations.Select(light => light.EntityId), Is.EqualTo(new[] { firstId }));
+            Assert.That(second.Owner.Inventory.At(0).InstanceId, Is.EqualTo(itemId));
+
+            InstalledStructure Place(SquadUnit owner, Vector3 point)
+            {
+                Assert.That(owner.Inventory.TryStore(new ItemInstance(definition)), Is.True);
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(owner, point, Vector3.back), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(owner, false);
+                Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.AimItem));
+                input.ConfirmInventoryPoint(point);
+                var encounter = command.ActiveEncounter;
+                encounter.AdvanceInstallations(Time.timeAsDouble + 2.01, .01f);
+                return encounter.Installations.Single(light => light.Owner == owner);
+            }
+
+            void Select(InstalledStructure light)
+            {
+                input.SelectInstallation(light);
+                hud.SendMessage("RefreshInstallationPanel");
+            }
+
+            static void AssertStatus(InstalledStructure light, string key)
+            {
+                string status = GameObject.Find("Installation status").GetComponent<Text>().text;
+                Assert.That(status, Does.Contain($"MP {Mathf.CeilToInt((float)light.Energy)}/{light.MaximumEnergy} · {UiText.Get(key)}"));
+            }
+        }
+
         private IEnumerator SaveGeneratorAndReturn(TraitProfile profile, string name)
         {
             Click("Pause Match");

@@ -90,7 +90,11 @@ namespace TaskForce.Rts
                 var encounter = command.ActiveEncounter;
                 if (value == null || unit == null || !command.AcceptsWorldInput || Time.timeScale <= 0) return;
                 var actor = unit.GetComponent<Combatant>();
-                if (value.Kind == InstallationKind.Light) value.ToggleLight();
+                if (value.Kind == InstallationKind.Light)
+                {
+                    value.ToggleLight();
+                    RefreshInstallationPanel();
+                }
                 else if (value.Kind == InstallationKind.Generator) encounter.BeginCharging(actor, value);
                 else if (value.Kind == InstallationKind.OccupiedStation)
                 {
@@ -177,6 +181,12 @@ namespace TaskForce.Rts
             installationStatus.text = UiText.Get("InstallationStatus", UiText.Get("Installation" + value.Kind),
                 UiText.Role(owner?.RoleId, owner?.RoleLabel ?? ""), Mathf.CeilToInt((float)value.Health), value.MaximumHealth,
                 Mathf.CeilToInt((float)value.Energy), value.MaximumEnergy);
+            if (value.Kind == InstallationKind.Light)
+            {
+                string state = value.LightOn ? "InstallationLightRunning" :
+                    value.Energy < value.MaximumEnergy ? "InstallationLightRecharging" : "InstallationLightIdle";
+                installationStatus.text += " · " + UiText.Get(state);
+            }
             if (value.Kind is InstallationKind.RestSite or InstallationKind.FieldInfirmary)
             {
                 var (radius, rate) = EquipmentContent.InstallationRecovery(value.Kind);
@@ -198,7 +208,7 @@ namespace TaskForce.Rts
             bool seated = station && actor != null && value.Occupant == actor;
             installationToggle.interactable = station
                 ? seated || encounter.CanBoardStation(actor, value)
-                : actor != null && (value.Kind == InstallationKind.Light || available);
+                : actor != null && (value.Kind == InstallationKind.Light ? value.CanToggleLight : available);
             if (station)
             {
                 stationResource.interactable = seated && (value.StationRunning || value.Energy > 0);
