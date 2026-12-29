@@ -296,9 +296,8 @@ namespace TaskForce.Rts
                 if (worldOrderPressed || moveOrder.WasPressedThisFrame()) CancelGesture();
                 else if (select.WasPressedThisFrame() && !overUi)
                 {
-                    if (CanAimGeneralJump && TryPickGround(position, out var landing))
-                        GeneralJumpFloors.TryGeneralJump(selection.Selected[0], landing, Time.timeAsDouble);
-                    CancelGesture();
+                    if (CanAimGeneralJump) ConfirmGeneralJump(position);
+                    else CancelGesture();
                 }
                 return;
             }
@@ -757,6 +756,17 @@ namespace TaskForce.Rts
             if (!placingTestFlare) return;
             placingTestFlare = false;
             TestFlarePlacementChanged?.Invoke(false);
+        }
+
+        private void ConfirmGeneralJump(Vector2 position)
+        {
+            var unit = selection.Selected[0];
+            double now = Time.timeAsDouble;
+            bool coolingDown = !unit.Navigation.GeneralJumpReady(now);
+            bool landed = !coolingDown && TryPickGround(position, out var landing) &&
+                GeneralJumpFloors.TryGeneralJump(unit, landing, now);
+            CancelGesture();
+            cameraHud?.ShowGeneralJumpResult(landed, coolingDown);
         }
 
         private void SetJumpPreparation(bool value)

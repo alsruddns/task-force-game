@@ -138,6 +138,7 @@ namespace TaskForce.Rts.Tests
                 yield return MouseClick(MouseButton.Left);
                 Assert.That(Vector3.Distance(unit.transform.position, takeoff), Is.LessThan(.2f), "Blocked corridor.");
                 Assert.That(unit.Navigation.GeneralJumpReady(Time.timeAsDouble), Is.True);
+                Assert.That(JumpStatus(), Is.EqualTo(UiText.Get("JumpLandingUnavailable")));
                 Object.DestroyImmediate(obstruction);
                 Physics.SyncTransforms();
                 if (link != null)
@@ -166,12 +167,14 @@ namespace TaskForce.Rts.Tests
                 Assert.That(actor.Shield, Is.EqualTo(shield));
                 Assert.That(unit.Navigation.CheckpointStamina, Is.EqualTo(stamina));
                 Assert.That(unit.Navigation.GeneralJumpRemaining(Time.timeAsDouble), Is.InRange(2.3, 2.5));
+                Assert.That(JumpStatus(), Is.EqualTo(UiText.Get("JumpCompleted")));
 
                 if (!resume) yield break;
                 Assert.That(unit.Navigation.Agent.Warp(takeoff), Is.True);
                 yield return F();
                 yield return MouseClick(MouseButton.Left);
                 Assert.That(Vector3.Distance(unit.transform.position, takeoff), Is.LessThan(.2f), "Cooldown rejects another jump.");
+                Assert.That(JumpStatus(), Is.EqualTo(UiText.Get("JumpNotReady")));
                 Assert.That(unit.Navigation.Agent.Warp(landing), Is.True);
                 string run = command.ActiveEncounter.RunId;
                 Click("Pause Match");
@@ -218,6 +221,8 @@ namespace TaskForce.Rts.Tests
                     Directory.Delete(folder);
                 }
             }
+
+            static string JumpStatus() => GameObject.Find("Status").GetComponent<Text>().text;
 
             IEnumerator F()
             {

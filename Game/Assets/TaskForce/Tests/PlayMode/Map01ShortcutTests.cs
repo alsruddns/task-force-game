@@ -344,7 +344,16 @@ namespace TaskForce.Rts.Tests
                 Assert.That(input.PreparingJump, Is.True);
                 Assert.That(GameObject.Find("Status").GetComponent<Text>().text,
                     Is.EqualTo(UiText.Get(members == 1 ? "JumpPreparation" : "JumpPreparationUnavailable")));
-                yield return Tap(keyboard, Key.Escape);
+                yield return Tap(keyboard, () =>
+                {
+                    Assert.That(keyboard.escapeKey.wasPressedThisFrame, Is.True);
+                    if (Application.isFocused) return;
+                    var menu = command.GetComponent<FormationPanel>();
+                    Assert.That(input.PreparingJump, Is.True);
+                    Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: false), Is.False);
+                    Assert.That(input.PreparingJump, Is.True);
+                    Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
+                }, Key.Escape);
                 Assert.That(input.PreparingJump, Is.False);
                 Assert.That(Time.timeScale, Is.GreaterThan(0));
 

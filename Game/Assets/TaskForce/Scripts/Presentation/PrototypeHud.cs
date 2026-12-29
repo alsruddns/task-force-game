@@ -328,6 +328,9 @@ namespace TaskForce.Rts
         internal void ShowBackupResumeStatus() =>
             ShowStatus(statusKey == "PickupRestoreSkipped" ? "SaveResumedFromBackupPickupSkipped" : "SaveResumedFromBackup");
 
+        internal void ShowGeneralJumpResult(bool landed, bool coolingDown) =>
+            ShowStatus(landed ? "JumpCompleted" : coolingDown ? "JumpNotReady" : "JumpLandingUnavailable");
+
         private void RefreshStatusText() => RefreshStatusText(force: true);
 
         private void RefreshStatusText(bool force)
