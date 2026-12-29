@@ -6236,6 +6236,98 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator FixedStartTreatmentRequiresClearContactAndResumesPickup()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+            yield return null;
+
+            var settings = command.EncyclopediaEquipment.Supplies;
+            var map = Resources.FindObjectsOfTypeAll<Map01Layout>().Single(asset => asset.name == "Map01Layout");
+            var placement = new MapSupplyPlacement(map);
+            Assert.That(map.regions, Has.Length.EqualTo(7));
+            var rows = settings.equipment.Where(row => !string.IsNullOrEmpty(row.region)).ToArray();
+            Assert.That(rows.Select(row => row.region).Distinct().Count(), Is.EqualTo(6));
+            foreach (var row in rows)
+            {
+                Assert.That(placement.TryResolve(row.position, row.floor, out var point), Is.True, row.equipmentId);
+                Assert.That(encounter.SupplyCrates.Count(crate =>
+                    crate.Source == SupplySource.Fixed && crate.Position == point && crate.ItemCount == row.quantity), Is.EqualTo(1));
+            }
+
+            var baseRow = rows.Single(row => row.region == "forward-base");
+            Assert.That(placement.TryResolve(baseRow.position, baseRow.floor, out var supplyPoint), Is.True);
+            var supply = encounter.SupplyCrates.Single(crate => crate.Source == SupplySource.Fixed && crate.Position == supplyPoint);
+            var expected = supply.CaptureSupply(Time.timeAsDouble, baseRow.floor).items.Select(item => item.id).ToArray();
+            var supplyId = supply.EntityId;
+            int revision = supply.Revision;
+            var unit = command.SquadMembers.Single();
+            Vector3 nearby = supplyPoint + Vector3.right * 2;
+            Assert.That(unit.Navigation.TrySpawnPosition(nearby, .3f, out nearby), Is.True);
+            Assert.That(unit.Navigation.Agent.Warp(nearby), Is.True);
+            var selection = command.GetComponent<UnitSelection>();
+            selection.SelectSingle(unit, false);
+            yield return null;
+            Assert.That(supply.InRange(unit.transform.position), Is.True);
+            Assert.That(unit.Navigation.CanReachDirectly(supplyPoint), Is.True);
+
+            var wall = new GameObject("Fixed-support contact fixture") { layer = LayerMask.NameToLayer("Obstacle") };
+            try
+            {
+                wall.transform.position = (nearby + supplyPoint) * .5f + Vector3.up;
+                wall.AddComponent<BoxCollider>().size = new Vector3(.3f, 2, 1.5f);
+                Physics.SyncTransforms();
+                Assert.That(unit.Navigation.CanReachDirectly(supplyPoint), Is.False);
+                Assert.That(command.TakeNearbySupply(), Is.EqualTo(SupplyActionResult.NoCrateInRange));
+                Assert.That(encounter.TakeTargetedSupply(unit, supply, revision), Is.EqualTo(SupplyActionResult.NoCrateInRange));
+                Assert.That(supply.ItemCount, Is.EqualTo(expected.Length));
+                Assert.That(supply.Revision, Is.EqualTo(revision));
+            }
+            finally
+            {
+                Object.DestroyImmediate(wall);
+                Physics.SyncTransforms();
+            }
+
+            Assert.That(unit.Navigation.TrySpawnPosition(supplyPoint + Vector3.right * 12, .3f, out var approach), Is.True);
+            Assert.That(unit.Navigation.Agent.Warp(approach), Is.True);
+            Assert.That(supply.InRange(unit.transform.position), Is.False);
+            var input = command.GetComponent<RtsInputController>();
+            var camera = input.CameraController.ViewCamera;
+            input.CameraController.FocusMapPoint(supplyPoint);
+            camera.transform.SetPositionAndRotation(supplyPoint + Vector3.up * 100, Quaternion.Euler(90, 0, 0));
+            yield return null;
+            Vector2 pointer = camera.WorldToScreenPoint(supplyPoint + Vector3.up * .5f);
+            Assert.That(SupplyMarkers.TryMarkerPoint(supply, pointer, out pointer), Is.True);
+            Assert.That(encounter.PickSupply(camera, pointer), Is.SameAs(supply));
+            input.IssueWorldMove(pointer);
+            Assert.That(unit.SkillOrders.Pending, Is.EqualTo(1));
+            Assert.That(unit.Navigation.HasDestination, Is.True);
+
+            const string save = "Fixed start treatment approach";
+            yield return SaveGeneratorAndReturn(profile, save);
+            var (resumed, saved) = ContinueGeneratorSave(profile, save);
+            Assert.That(saved.squad.members.Single().deferred.Single().targetWorld, Is.EqualTo(supplyId.ToString("N")));
+            encounter = resumed.ActiveEncounter;
+            var restoredUnit = resumed.SquadMembers.Single();
+            var restored = encounter.SupplyCrates.Single(crate => crate.EntityId == supplyId);
+            Assert.That(restored.Position, Is.EqualTo(supplyPoint));
+            double deadline = Time.realtimeSinceStartupAsDouble + 6;
+            while (!restored.IsEmpty && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+            Assert.That(restored.IsEmpty, Is.True);
+            Assert.That(restoredUnit.Inventory.ItemsAt(0).Select(item => item.InstanceId.ToString("N")), Is.EqualTo(expected));
+            Assert.That(resumed.SkippedCheckpointOrders, Is.Empty);
+            Assert.That(encounter.TakeTargetedSupply(restoredUnit, restored, revision), Is.EqualTo(SupplyActionResult.EmptyCrate));
+        }
+
+        [UnityTest]
         public IEnumerator InvalidPointerMovePreservesActiveAndQueuedMovesThroughRecoveryAndContinue()
         {
             float previousDelta = Time.captureDeltaTime;

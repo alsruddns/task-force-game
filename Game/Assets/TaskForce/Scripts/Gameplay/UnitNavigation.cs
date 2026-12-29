@@ -139,10 +139,12 @@ namespace TaskForce.Rts
             return found;
         }
 
-        internal bool CanReachDirectly(Vector3 point) => IsReady &&
+        internal bool CanReachDirectly(Vector3 point) => CanReachDirectlyFrom(transform.position, point);
+
+        internal bool CanReachDirectlyFrom(Vector3 origin, Vector3 point) => IsReady &&
             TrySpawnPosition(point, .2f, out var target) &&
-            !NavMesh.Raycast(transform.position, target, out _, Filter) &&
-            !Physics.Linecast(transform.position + Vector3.up * .45f, point + Vector3.up * .45f,
+            !NavMesh.Raycast(origin, target, out _, Filter) &&
+            !Physics.Linecast(origin + Vector3.up * .45f, point + Vector3.up * .45f,
                 LayerMask.GetMask("Obstacle"), QueryTriggerInteraction.Ignore);
 
         private NavMeshQueryFilter Filter => new() { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };

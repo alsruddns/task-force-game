@@ -118,7 +118,7 @@ namespace TaskForce.Rts
             }
             source.Inventory.CancelAutomaticRecovery();
             source.SkillOrders.QueueSupply(crate, revision, append, Time.timeAsDouble,
-                (point, range) => TryQueuedMove(source.Navigation, point, range),
+                (point, range) => TryQueuedMove(source.Navigation, point, range, requireContact: crate.RequiresGroundContact),
                 () => ActiveEncounter.TakeTargetedSupply(source, crate, revision),
                 result => TargetedSupplyChanged?.Invoke(result));
         }

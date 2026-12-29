@@ -59,12 +59,16 @@ namespace TaskForce.Rts
                 ? SupplyActionResult.EmptyCrate : null;
         }
 
+        private bool CanContactSupply(SquadUnit receiver, SupplyCrate crate, Vector3 origin) =>
+            crate.InRange(origin) && OnSameSupplyFloor(origin, crate.Position) &&
+            (!crate.RequiresGroundContact || receiver.Navigation.CanReachDirectly(crate.Position));
+
         internal SupplyActionResult TakeTargetedSupply(SquadUnit receiver, SupplyCrate crate, int expectedRevision)
         {
             if (CheckTargetedSupply(receiver, crate, expectedRevision) is { } rejected) return rejected;
 
             Vector3 position = receiver.transform.position;
-            if (!OnSameSupplyFloor(position, crate.Position) || !crate.InRange(position))
+            if (!CanContactSupply(receiver, crate, position))
                 return SupplyActionResult.NoCrateInRange;
 
             return crate.Take(receiver.Inventory, true, position);
