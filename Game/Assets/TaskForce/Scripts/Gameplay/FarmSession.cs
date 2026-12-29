@@ -100,6 +100,7 @@ namespace TaskForce.Rts
         }
 
         internal FarmLootLedger LootLedgerSnapshot() => lootLedger?.Snapshot();
+        internal int NextLootRoundSeconds => next;
         internal int LastLootRoundSeconds => Math.Max(0, next - policy.intervalSeconds);
 
         internal void BeginLootLedger(bool fixedKnown, int fixedPiles, long fixedUnits) => lootLedger = new FarmLootLedger

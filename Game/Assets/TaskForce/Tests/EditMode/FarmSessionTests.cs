@@ -15,17 +15,23 @@ namespace TaskForce.Rts.Tests
             var fresh = new FarmSession(policy, 7, 123, approvedBasicSupply: true);
             fresh.BeginLootLedger(true, 2, 4);
             int resolved = 0;
+            Assert.That(older.NextLootRoundSeconds, Is.Zero);
             older.Advance(0, Resolve, Place);
+            Assert.That(older.NextLootRoundSeconds, Is.EqualTo(210));
             var legacyCheckpoint = older.Capture(new CheckpointRandom(123));
             // JsonUtility can materialize this default object when the old file omitted the ledger.
             legacyCheckpoint.lootLedger = new FarmLootLedger();
             var restored = fresh.RestorePreview(legacyCheckpoint);
+            Assert.That(restored.NextLootRoundSeconds, Is.EqualTo(210));
             var initial = restored.LootLedgerSnapshot();
             Assert.That(initial.firstRecordedCycle, Is.EqualTo(1));
             Assert.That(initial.fixedKnown, Is.False);
             Assert.That(initial.scheduled[(int)LootGroup.Basic].Attempts, Is.Zero);
             resolved = 0;
+            Assert.That(restored.Advance(209.99, Resolve, Place), Is.False);
+            Assert.That(restored.NextLootRoundSeconds, Is.EqualTo(210));
             restored.Advance(210, Resolve, Place);
+            Assert.That(restored.NextLootRoundSeconds, Is.EqualTo(420));
             var snapshot = restored.LootLedgerSnapshot();
             var basic = snapshot.scheduled[(int)LootGroup.Basic];
             Assert.That(basic.Attempts, Is.EqualTo(70));

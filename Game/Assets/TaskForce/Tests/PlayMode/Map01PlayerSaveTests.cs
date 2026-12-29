@@ -6708,6 +6708,7 @@ namespace TaskForce.Rts.Tests
             SkipRoamingFixture(encounter);
             Assert.That(encounter.ScheduledLoot, Is.Null);
             Assert.That(encounter.Farming.GuaranteedRolls, Is.EqualTo(70));
+            CheckLootSchedule(last: 0, next: 210);
             var start = SupportGround();
             for (int cycle = 1; start.Length == 0 && cycle < 8; cycle++)
             {
@@ -6729,6 +6730,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(EquipmentContent.IsProductionSupportInstallation(definition), Is.True);
             var remaining = SupportGround().Select(crate => crate.EntityId).ToArray();
 
+            CheckLootSchedule(last: (int)nextAt - 210, next: (int)nextAt);
             yield return SaveGeneratorAndReturn(profile, "Production support loot");
             MapMatchCheckpoint saved;
             (command, saved) = ContinueGeneratorSave(profile, "Production support loot");
@@ -6739,10 +6741,14 @@ namespace TaskForce.Rts.Tests
             Assert.That(encounter.Farming.Cycles, Is.EqualTo(cycles));
             Assert.That(command.SquadMembers.Single().Inventory.At(0).InstanceId, Is.EqualTo(itemId));
             Assert.That(SupportGround().Select(crate => crate.EntityId), Is.EquivalentTo(remaining));
+            Assert.That(saved.entities.farm.next, Is.EqualTo(nextAt));
+            CheckLootSchedule(last: (int)nextAt - 210, next: (int)nextAt);
             encounter.AdvanceFarm(nextAt - .01);
+            Assert.That(encounter.Farming.NextLootRoundSeconds, Is.EqualTo(nextAt));
             Assert.That(SupportGround().Select(crate => crate.EntityId), Is.EquivalentTo(remaining));
             encounter.AdvanceFarm(nextAt);
             Assert.That(encounter.Farming.Cycles, Is.EqualTo(cycles + 1));
+            CheckLootSchedule(last: (int)nextAt, next: (int)nextAt + 210);
             Assert.That(encounter.Farming.GuaranteedRolls, Is.EqualTo(70 * (cycles + 1)));
             var next = SupportGround();
             Assert.That(next.Length - remaining.Length, Is.InRange(0, 5));
@@ -6755,6 +6761,18 @@ namespace TaskForce.Rts.Tests
             encounter.AdvanceFarm(nextAt);
             Assert.That(SupportGround().Select(crate => crate.EntityId), Is.EquivalentTo(next.Select(crate => crate.EntityId)));
             Debug.Log($"TFCORE38A: start={start.Length}/5; next={next.Length - remaining.Length}/5; pickup={definition}.");
+
+            static void CheckLootSchedule(int last, int next)
+            {
+                Click("Pause Match");
+                Click("Open Loot Details");
+                var schedule = GameObject.Find("Loot Round Schedule").GetComponent<Text>();
+                Assert.That(schedule.text, Is.EqualTo(UiText.Get("LootLedgerScope",
+                    last / 60, last % 60, 115, next / 60, next % 60)));
+                Assert.That(schedule.preferredHeight, Is.LessThanOrEqualTo(schedule.rectTransform.rect.height + .5f));
+                Click("Close Loot Details");
+                Click("Resume Match");
+            }
 
             SupplyCrate[] SupportGround() => encounter.SupplyCrates.Where(crate =>
                 !crate.IsEmpty && crate.Source == SupplySource.Farm &&

@@ -260,6 +260,7 @@ namespace TaskForce.Rts
             StartSavePage("SaveLootTitle");
 
             int roundSeconds = farm.LastLootRoundSeconds;
+            int nextRoundSeconds = farm.NextLootRoundSeconds;
             int approved = 0;
             var totals = new FarmLootCounts();
             string[] headings = { "LootGroup", "LootPlan", "LootAttempted", "LootPiles", "LootUnits", "LootSkipped", "LootNoPosition" };
@@ -278,8 +279,9 @@ namespace TaskForce.Rts
                 DrawRow(i, LootGroupLabels[i], plan, row);
             }
             DrawRow(ledger.scheduled.Length, "LootTotal", approved, totals);
-            Label(saveCard, UiText.Get("LootLedgerScope", roundSeconds / 60, roundSeconds % 60, approved),
-                24, 66, 630, 50, 16);
+            Label(saveCard, UiText.Get("LootLedgerScope", roundSeconds / 60, roundSeconds % 60, approved,
+                nextRoundSeconds / 60, nextRoundSeconds % 60), 24, 66, 630, 50, 16)
+                .gameObject.name = "Loot Round Schedule";
             Label(saveCard, ledger.firstRecordedCycle > 0
                 ? UiText.Get("LootHistoryUnknown", ledger.firstRecordedCycle) : UiText.Get("LootHistoryFull"),
                 24, 313, 630, 29, 15);
