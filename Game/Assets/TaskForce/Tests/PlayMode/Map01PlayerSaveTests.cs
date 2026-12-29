@@ -2799,37 +2799,57 @@ namespace TaskForce.Rts.Tests
             yield return null;
 
             var input = Object.FindFirstObjectByType<RtsInputController>();
+            SupplyActionResult? result = null;
+            input.InventorySlotUsed += value => result = value;
+            var markerPoint = unit.transform.position + Vector3.right;
             Click("Inventory F1");
             Assert.That(input.HandleEscape(allowPause: false), Is.True);
+            input.ConfirmInventoryPoint(markerPoint);
             Assert.That(unit.Inventory.At(0), Is.SameAs(marker));
             Assert.That(encounter.FlareVision.Areas, Is.Empty);
-            var point = unit.transform.position + Vector3.right;
-            Click("Inventory F1");
-            Assert.That(command.PlaceInventoryFlare(unit, 0, marker, point + Vector3.right * 301),
-                Is.EqualTo(SupplyActionResult.ItemUnavailable));
-            Assert.That(unit.Inventory.At(0), Is.SameAs(marker));
+
             double mp = actor.Energy;
-            Assert.That(command.PlaceInventoryFlare(unit, 0, marker, point), Is.EqualTo(SupplyActionResult.ItemApplied));
-            Assert.That(input.HandleEscape(allowPause: false), Is.True);
+            Click("Inventory F1");
+            input.ConfirmInventoryPoint(markerPoint);
+            Assert.That(result, Is.EqualTo(SupplyActionResult.ItemApplied));
             Assert.That(unit.Inventory.At(0), Is.Null);
             var markerArea = encounter.FlareVision.Areas.Single();
-            Assert.That(markerArea.Center, Is.EqualTo(point));
+            Assert.That(markerArea.Center, Is.EqualTo(markerPoint));
             Assert.That(markerArea.Radius, Is.EqualTo(300));
             Assert.That(markerArea.ExpiresAt - Time.timeAsDouble, Is.EqualTo(120).Within(.1));
 
+            var toolPoint = unit.transform.position + Vector3.right * 300;
             Click("Inventory F2");
+            Assert.That(tool.Charges, Is.EqualTo(3));
+            Assert.That(encounter.FlareVision.Areas, Has.Count.EqualTo(1));
+            Assert.That(input.HandleEscape(allowPause: false), Is.True);
+            input.ConfirmInventoryPoint(toolPoint);
+            Assert.That(tool.Charges, Is.EqualTo(3));
+
+            foreach (var invalidPoint in new Vector3?[] { null, toolPoint + Vector3.right, new(float.NaN, 0, 0) })
+            {
+                Click("Inventory F2");
+                input.ConfirmInventoryPoint(invalidPoint);
+                Assert.That(result, Is.EqualTo(SupplyActionResult.ItemUnavailable));
+                Assert.That(tool.Charges, Is.EqualTo(3));
+                Assert.That(encounter.FlareVision.Areas, Has.Count.EqualTo(1));
+            }
+
+            Click("Inventory F2");
+            input.ConfirmInventoryPoint(toolPoint);
+            Assert.That(result, Is.EqualTo(SupplyActionResult.ItemApplied));
             Assert.That(actor.Energy, Is.EqualTo(mp));
             Assert.That(tool.Charges, Is.EqualTo(2));
             Assert.That(unit.Inventory.IsUsing, Is.False);
             var toolArea = encounter.FlareVision.Areas.Last();
-            Assert.That(toolArea.Center, Is.EqualTo(unit.transform.position));
+            Assert.That(toolArea.Center, Is.EqualTo(toolPoint));
             Assert.That(toolArea.Radius, Is.EqualTo(200));
             Assert.That(toolArea.ExpiresAt - Time.timeAsDouble, Is.EqualTo(60).Within(.1));
             Assert.That(markerArea.Planar && toolArea.Planar, Is.True);
             Click("Select member 2");
-            Assert.That(encounter.CanSquadSee(point + Vector3.right * 299 + Vector3.up * 100), Is.True);
+            Assert.That(encounter.CanSquadSee(toolPoint + Vector3.right * 199 + Vector3.up * 100), Is.True);
 
-            yield return SaveGeneratorAndReturn(profile, "Shared inventory lights");
+                        yield return SaveGeneratorAndReturn(profile, "Shared inventory lights");
             MapMatchCheckpoint saved;
             (command, saved) = ContinueGeneratorSave(profile, "Shared inventory lights");
             yield return null;
@@ -2848,9 +2868,13 @@ namespace TaskForce.Rts.Tests
             yield return null;
             yield return null;
             Assert.That(GameObject.Find("Inventory F2").GetComponentInChildren<Text>().text, Does.Contain("2/3"));
+            input = Object.FindFirstObjectByType<RtsInputController>();
+            var restoredPoint = unit.transform.position + Vector3.right * 10;
             Click("Inventory F2");
+            input.ConfirmInventoryPoint(restoredPoint);
             Assert.That(restoredTool.Charges, Is.EqualTo(1));
             Click("Inventory F2");
+            input.ConfirmInventoryPoint(restoredPoint);
             Assert.That(unit.Inventory.At(1), Is.Null);
             Assert.That(encounter.FlareVision.Areas, Has.Count.EqualTo(4));
         }

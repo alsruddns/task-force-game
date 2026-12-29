@@ -28,7 +28,7 @@ namespace TaskForce.Rts
         internal ItemEffect Effect { get; }
         internal float Magnitude { get; }
         internal float Duration { get; }
-        internal bool NeedsPoint => Effect == ItemEffect.Flare || Installation.HasValue;
+        internal bool NeedsPoint => Effect is ItemEffect.Flare or ItemEffect.FlareTool || Installation.HasValue;
         internal InstallationKind? Installation => Effect switch
         {
             ItemEffect.Barricade => InstallationKind.Barricade,

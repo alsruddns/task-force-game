@@ -164,22 +164,17 @@ namespace TaskForce.Rts
         private bool ResolveFixedSupply(Vector3 requested, int floor, out Vector3 point) => farmPositions != null
             ? farmPositions.TryResolve(requested, floor, out point) : TryResolveSpawnPoint(requested, out point);
 
-        internal bool PlaceLightMarker(Vector3 origin, Vector3 point, ItemDefinition item)
+        internal bool PlaceInventoryLight(Vector3 origin, Vector3 point, ItemDefinition item)
         {
             const float placementRange = 300;
-            var offset = new Vector2(point.x - origin.x, point.z - origin.z);
-            return item.Effect == ItemEffect.Flare && offset.sqrMagnitude <= placementRange * placementRange &&
-                RevealInventoryArea(point, item);
-        }
-
-        internal bool RevealWithLightTool(Vector3 position, ItemDefinition item) =>
-            item.Effect == ItemEffect.FlareTool && RevealInventoryArea(position, item);
-
-        private bool RevealInventoryArea(Vector3 point, ItemDefinition item)
-        {
-            if (squadVision == null || farmLayout == null || !float.IsFinite(point.y) ||
-                !farmLayout.Bounds.Contains(new Vector2(point.x, point.z)))
+            var position = new Vector2(point.x, point.z);
+            var offset = position - new Vector2(origin.x, origin.z);
+            if (item.Effect is not (ItemEffect.Flare or ItemEffect.FlareTool) ||
+                squadVision == null || farmLayout == null ||
+                !float.IsFinite(point.x) || !float.IsFinite(point.y) || !float.IsFinite(point.z) ||
+                !farmLayout.Bounds.Contains(position) || offset.sqrMagnitude > placementRange * placementRange)
                 return false;
+
             AddPlanarReveal(point, item.Magnitude, item.Duration);
             return true;
         }

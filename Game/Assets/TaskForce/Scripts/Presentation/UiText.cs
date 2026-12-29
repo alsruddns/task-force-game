@@ -222,7 +222,7 @@ namespace TaskForce.Rts
             ["EncyclopediaMobility"] = ("Raises the game movement stat by {0} for {1} s.", "{1}초간 게임 이동 능력치가 {0} 증가합니다."),
             ["EncyclopediaGuard"] = ("Raises game armor by {0} for {1} s.", "{1}초간 게임 방어력이 {0} 증가합니다."),
             ["EncyclopediaLightMarker"] = ("Choose a map point to share a {0:0} m reveal across floors for {1:0}s. Stack limit {2}. No MP or cooldown.", "지도를 클릭하면 반경 {0:0}m의 시야를 모든 층에 {1:0}초간 공유합니다. 슬롯당 최대 {2}개. MP 소모 및 재사용 대기시간 없음."),
-            ["EncyclopediaLightTool"] = ("Use instantly to share a {0:0} m reveal around this member across floors for {1:0}s. {2} uses. No MP or cooldown.", "즉시 사용하여 대원 주변 반경 {0:0}m의 시야를 모든 층에 {1:0}초간 공유합니다. {2}회 사용 가능. MP 소모 및 재사용 대기시간 없음."),
+            ["EncyclopediaLightTool"] = ("Choose a map point within 300 m to instantly share a {0:0} m reveal across floors for {1:0}s. {2} uses. No MP or cooldown.", "300m 이내의 지도 지점을 클릭하면 반경 {0:0}m의 시야를 모든 층에 {1:0}초간 즉시 공유합니다. {2}회 사용 가능. MP 소모 및 재사용 대기시간 없음."),
             ["EncyclopediaFuel"] = ("Resource item. Active use is pending.", "보관 자원입니다. 사용 기능은 준비 중입니다."),
             ["EncyclopediaCure"] = ("Clears game infection status.", "게임 내 감염 상태를 해제합니다."),
             ["EncyclopediaInstallation"] = ("Place on valid terrain · {0} HP · {1} s to place", "유효 지형에 설치 · HP {0} · 설치 {1}초"),

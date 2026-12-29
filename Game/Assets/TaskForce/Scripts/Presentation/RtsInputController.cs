@@ -321,14 +321,7 @@ namespace TaskForce.Rts
             }
             if (aimedItem != null && select.WasPressedThisFrame())
             {
-                if (!overUi)
-                {
-                    var result = TryPickGround(position, out var itemPoint)
-                        ? command.PlaceInventoryFlare(itemSource, itemSlot, aimedItem, itemPoint, placementYaw)
-                        : SupplyActionResult.ItemUnavailable;
-                    InventorySlotUsed?.Invoke(result);
-                    CancelGesture();
-                }
+                if (!overUi) ConfirmInventoryPoint(TryPickGround(position, out var itemPoint) ? itemPoint : null);
                 return;
             }
 
@@ -398,6 +391,16 @@ namespace TaskForce.Rts
 
             if (worldOrderPressed && !IsOverUi(position))
                 IssueWorldMove(position);
+        }
+
+        internal void ConfirmInventoryPoint(Vector3? point)
+        {
+            if (aimedItem == null) return;
+            var result = point.HasValue
+                ? command.PlaceInventoryFlare(itemSource, itemSlot, aimedItem, point.Value, placementYaw)
+                : SupplyActionResult.ItemUnavailable;
+            InventorySlotUsed?.Invoke(result);
+            CancelGesture();
         }
 
         internal bool HandleEscape(bool allowPause = true)
