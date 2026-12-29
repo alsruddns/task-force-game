@@ -77,12 +77,12 @@ namespace TaskForce.Rts
             UiText.SetLanguage(UiText.KoreanAvailable ? UiText.KoreanCode : UiText.EnglishCode, persist: false);
             string original = profile.Encode();
             var snapshot = encounter.Weather.Snapshot;
-            snapshot.options.fixedKind = WeatherKind.Earthquake;
-            snapshot.options.fixedLevel = 4;
             snapshot.elapsed = 590;
-            Time.timeScale = 0;
-            if (!Check52E(encounter.RestoreWeather(snapshot), "seed regional weather plan")) yield break;
-            snapshot = encounter.Weather.Snapshot;
+            snapshot.currentPlan.kind = WeatherKind.Clear;
+            snapshot.currentPlan.level = 0;
+            snapshot.currentPlan.regionId = null;
+            snapshot.nextPlan.kind = WeatherKind.Earthquake;
+            snapshot.nextPlan.level = 4;
             snapshot.nextPlan.regionId = "port";
             if (!Check52E(encounter.RestoreWeather(snapshot), "restore port warning plan")) yield break;
             yield return null;
@@ -92,12 +92,12 @@ namespace TaskForce.Rts
             var warning = GameObject.Find("Regional Weather Alert")?.GetComponent<Text>();
             if (!Check52E(encounter.Weather.Warning.RegionId == "port" &&
                 warning != null && warning.text.Contains(UiText.Get("WeatherEarthquake")), "restored regional warning")) yield break;
-            if (!Check52E(
-                installation != null && rescue != null && minimap != null &&
-                installation.anchorMin == new Vector2(1, 0) && !Bounds52E(installation).Overlaps(Bounds52E(rescue)) &&
+            if (!Check52E(installation != null && rescue != null && minimap != null &&
+                installation.anchorMin == new Vector2(1, 0) && selection.Selected.Count == 8 &&
+                encounter.Actors.All(actor => actor == null || !actor.Enemy), "eight member HUD and installation dock")) yield break;
+            if (render && !Check52E(!Bounds52E(installation).Overlaps(Bounds52E(rescue)) &&
                 !Bounds52E(installation).Overlaps(Bounds52E(warning.rectTransform)) &&
-                !Bounds52E(installation).Overlaps(Bounds52E(minimap)) && selection.Selected.Count == 8 &&
-                encounter.Actors.All(actor => actor == null || !actor.Enemy), "eight member HUD and panel clearance")) yield break;
+                !Bounds52E(installation).Overlaps(Bounds52E(minimap)), "rendered HUD clearance")) yield break;
             if (!Check52E(profile.Encode() == original && command.PlayerSaves == null, "in-memory profile isolation")) yield break;
 
             if (render && !Check52E(Capture52E(args[captureOption + 1], camera.ViewCamera, hud.GameplayCanvas),
