@@ -478,6 +478,8 @@ namespace TaskForce.Rts
             ["GrowthRadioProficiency"] = ("Radio Proficiency", "통신 숙련"),
             ["GrowthTrainingPassiveNext"] = ("Next: {0}", "다음: {0}"),
             ["GrowthTrainingPassiveActive"] = ("{0} active", "{0} 적용 중"),
+            ["GrowthMedicAidNext"] = ("Next: heal {0} HP", "다음: HP {0} 회복"),
+            ["GrowthMedicReviveNext"] = ("Next at Lv {0}: {1}% HP / {2:0.#}s", "다음 레벨 {0}: HP {1}% / {2:0.#}초"),
             ["GrowthSkillLevel"] = ("Next rank {0}, level {1} required", "다음 {0}단계, 레벨 {1} 필요"),
             ["GrowthSkillNote"] = ("Skill ranks are recorded. Skill actions are pending.", "투자 단계가 기록됩니다. 스킬 사용은 준비 중입니다."),
             ["GrowthDataNote"] = ("* Mastery effect is pending.", "* 숙련도 효과는 준비 중입니다."),

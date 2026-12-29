@@ -2974,6 +2974,68 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator MedicGrowthPreviewsNextAidAndRevivalRanksAfterContinue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            Assert.That(Map01Probe.DeployAutoMedicalProbe(3), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+
+            var medic = command.SquadMembers[0];
+            command.GetComponent<UnitSelection>().SelectSingle(medic, false);
+            yield return null;
+            Assert.That(Object.FindFirstObjectByType<PrototypeHud>().ToggleSkillInvestment(), Is.True);
+            var progress = medic.Progression;
+            AssertGrowthRow(GrowthSkill.Q, ClassSkills.FirstAid, 0, UiText.Get("GrowthMedicAidNext", 150));
+            AssertGrowthRow(GrowthSkill.R, ClassSkills.Resurrection, 0,
+                UiText.Get("GrowthMedicReviveNext", GrowthInvestment.RequiredLevel(GrowthSkill.R, 0), 25, 4));
+            Assert.That(GameObject.Find("Invest R").GetComponent<Button>().interactable, Is.False);
+            long unspent = progress.SkillPoints;
+            GameObject.Find("Invest R").GetComponent<Button>().onClick.Invoke();
+            Assert.That(progress.SkillPoints, Is.EqualTo(unspent));
+            Assert.That(progress.SkillRank(GrowthSkill.R), Is.Zero);
+
+            Click("Invest Q");
+            Assert.That(progress.SkillRank(GrowthSkill.Q), Is.EqualTo(1));
+            Assert.That(progress.SkillPoints, Is.EqualTo(unspent - 1));
+            AssertGrowthRow(GrowthSkill.Q, ClassSkills.FirstAid, 1, UiText.Get("GrowthMedicAidNext", 200));
+
+            progress.AwardExperience(100000);
+            yield return null;
+            Assert.That(GameObject.Find("Invest R").GetComponent<Button>().interactable, Is.True);
+            Click("Invest R");
+            Assert.That(progress.SkillRank(GrowthSkill.R), Is.EqualTo(1));
+            AssertGrowthRow(GrowthSkill.R, ClassSkills.Resurrection, 1,
+                UiText.Get("GrowthMedicReviveNext", GrowthInvestment.RequiredLevel(GrowthSkill.R, 1), 40, 3));
+
+            string medicId = medic.UnitId;
+            var points = progress.SkillPoints;
+            yield return SaveGeneratorAndReturn(profile, "Medic support growth");
+            (command, _) = ContinueGeneratorSave(profile, "Medic support growth");
+            medic = command.SquadMembers.Single(unit => unit.UnitId == medicId);
+            command.GetComponent<UnitSelection>().SelectSingle(medic, false);
+            yield return null;
+            Assert.That(Object.FindFirstObjectByType<PrototypeHud>().ToggleSkillInvestment(), Is.True);
+            Assert.That(medic.Progression.SkillPoints, Is.EqualTo(points));
+            AssertGrowthRow(GrowthSkill.Q, ClassSkills.FirstAid, 1, UiText.Get("GrowthMedicAidNext", 200));
+            AssertGrowthRow(GrowthSkill.R, ClassSkills.Resurrection, 1,
+                UiText.Get("GrowthMedicReviveNext", GrowthInvestment.RequiredLevel(GrowthSkill.R, 1), 40, 3));
+
+            static void AssertGrowthRow(GrowthSkill key, SkillDefinition skill, int rank, string preview)
+            {
+                var actual = GameObject.Find("Growth " + key).GetComponent<Text>();
+                string name = $"{key} {UiText.Get(skill.LabelKey)}";
+                Assert.That(actual.text, Is.EqualTo(UiText.Get("GrowthTrack", name, rank, preview)));
+                Assert.That(actual.preferredWidth, Is.LessThanOrEqualTo(actual.rectTransform.rect.width + .5f));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MedicWReportsPausedRecoveryAndKeepsTheTimerAfterContinue()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

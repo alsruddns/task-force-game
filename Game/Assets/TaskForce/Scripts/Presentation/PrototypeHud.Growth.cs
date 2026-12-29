@@ -157,9 +157,23 @@ namespace TaskForce.Rts
                 string values = rank == GrowthInvestment.Limit ? UiText.Get("GrowthMax") : skill == GrowthSkill.R
                     ? UiText.Get("GrowthSkillLevel", rank + 1, GrowthInvestment.RequiredLevel(skill, rank))
                     : UiText.Get("GrowthNextRank", rank + 1);
+                string name = skill == GrowthSkill.Training ? UiText.Get("GrowthTraining") : skill.ToString();
                 if (skill == GrowthSkill.Training) values = TrainingValue(subject.ClassRole, rank, values);
-                SetRow(skillRows[i], growthSkills, rank, skill == GrowthSkill.Training ? UiText.Get("GrowthTraining") : skill.ToString(),
-                    values, progress.CheckSkill(skill, rank));
+                if (subject.ClassRole == ClassSkills.Medic && skill is GrowthSkill.Q or GrowthSkill.R)
+                {
+                    var definition = skill == GrowthSkill.Q ? ClassSkills.FirstAid : ClassSkills.Resurrection;
+                    name = $"{skill} {UiText.Get(definition.LabelKey)}";
+                    if (rank < GrowthInvestment.Limit && definition.TryGetRank(rank + 1, out var next))
+                    {
+                        values = skill == GrowthSkill.Q
+                            ? UiText.Get("GrowthMedicAidNext", System.Math.Round(next.Healing * ClassSkills.HealingMultiplier(
+                                subject.ClassRole, progress.SkillRank(GrowthSkill.Training))))
+                            : UiText.Get("GrowthMedicReviveNext", GrowthInvestment.RequiredLevel(skill, rank),
+                                next.RevivalPercent, next.Preparation);
+                    }
+                }
+
+                SetRow(skillRows[i], growthSkills, rank, name, values, progress.CheckSkill(skill, rank));
             }
         }
 
