@@ -20,7 +20,6 @@ namespace TaskForce.Rts
             var device = SystemInfo.graphicsDeviceType;
             var command = GetComponent<UnitCommand>();
             var profile = new TraitProfile();
-            string original = profile.Encode();
             if (!Check52E(!TraitProfile.RegularProfileAllowed && command.PlayerSaves == null && !command.QaRolePreview &&
                 (render ? device == GraphicsDeviceType.Direct3D11 && captureOption + 1 < args.Length
                     : device == GraphicsDeviceType.Null), "isolated player")) yield break;
@@ -75,26 +74,31 @@ namespace TaskForce.Rts
             foreach (var member in squad.Skip(1)) selection.SelectSingle(member, true);
             camera.FocusMapPoint(pad + new Vector3(6, 0, 4));
 
+            UiText.SetLanguage(UiText.KoreanAvailable ? UiText.KoreanCode : UiText.EnglishCode, persist: false);
+            string original = profile.Encode();
             var snapshot = encounter.Weather.Snapshot;
             snapshot.options.fixedKind = WeatherKind.Earthquake;
             snapshot.options.fixedLevel = 4;
             snapshot.elapsed = 590;
-            snapshot.nextPlan.regionId = "port";
             Time.timeScale = 0;
-            bool restored = encounter.RestoreWeather(snapshot);
+            if (!Check52E(encounter.RestoreWeather(snapshot), "seed regional weather plan")) yield break;
+            snapshot = encounter.Weather.Snapshot;
+            snapshot.nextPlan.regionId = "port";
+            if (!Check52E(encounter.RestoreWeather(snapshot), "restore port warning plan")) yield break;
             yield return null;
             var installation = GameObject.Find("Installation panel")?.GetComponent<RectTransform>();
             var rescue = GameObject.Find("Map01 Evacuation")?.GetComponent<RectTransform>();
             var minimap = GameObject.Find("Map01 Minimap")?.GetComponent<RectTransform>();
             var warning = GameObject.Find("Regional Weather Alert")?.GetComponent<Text>();
-            if (!Check52E(restored && encounter.Weather.Warning.RegionId == "port" &&
-                warning != null && warning.text.Contains(UiText.Get("WeatherEarthquake")) &&
+            if (!Check52E(encounter.Weather.Warning.RegionId == "port" &&
+                warning != null && warning.text.Contains(UiText.Get("WeatherEarthquake")), "restored regional warning")) yield break;
+            if (!Check52E(
                 installation != null && rescue != null && minimap != null &&
                 installation.anchorMin == new Vector2(1, 0) && !Bounds52E(installation).Overlaps(Bounds52E(rescue)) &&
                 !Bounds52E(installation).Overlaps(Bounds52E(warning.rectTransform)) &&
                 !Bounds52E(installation).Overlaps(Bounds52E(minimap)) && selection.Selected.Count == 8 &&
-                encounter.Actors.All(actor => actor == null || !actor.Enemy) && profile.Encode() == original,
-                "eight member HUD and restored regional warning")) yield break;
+                encounter.Actors.All(actor => actor == null || !actor.Enemy), "eight member HUD and panel clearance")) yield break;
+            if (!Check52E(profile.Encode() == original && command.PlayerSaves == null, "in-memory profile isolation")) yield break;
 
             if (render && !Check52E(Capture52E(args[captureOption + 1], camera.ViewCamera, hud.GameplayCanvas),
                 "standalone offscreen PNG")) yield break;
