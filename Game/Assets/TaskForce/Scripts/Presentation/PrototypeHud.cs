@@ -324,9 +324,10 @@ namespace TaskForce.Rts
         {
             if (input.PreparingJump)
             {
-                if (force || shownSupport.HasValue)
+                if (force || shownSupport.HasValue || shownInstallationWork.HasValue)
                     statusText.text = UiText.Get(input.CanAimGeneralJump ? "JumpPreparation" : "JumpPreparationUnavailable");
                 shownSupport = null;
+                shownInstallationWork = null;
                 return;
             }
 
@@ -343,12 +344,17 @@ namespace TaskForce.Rts
 
             if (state is not { } support)
             {
-                if (force || shownSupport.HasValue)
-                    statusText.text = UiText.Get(statusKey, statusArguments);
+                if (!TryShowInstallationWork(force || shownSupport.HasValue))
+                {
+                    if (force || shownSupport.HasValue || shownInstallationWork.HasValue)
+                        statusText.text = UiText.Get(statusKey, statusArguments);
+                    shownInstallationWork = null;
+                }
                 shownSupport = null;
                 return;
             }
 
+            shownInstallationWork = null;
             int tenths = Mathf.CeilToInt((float)(support.RemainingSeconds * 10));
             int slot = 0;
             if (selection.Selected.Count > 1)
@@ -391,7 +397,10 @@ namespace TaskForce.Rts
         private void UnbindSupportSources()
         {
             foreach (var unit in supportSources)
+            {
                 unit.SupportActionChanged -= OnSupportActionChanged;
+                unit.InstallationWorkFinished -= OnInstallationWorkFinished;
+            }
             supportSources.Clear();
         }
 
@@ -483,6 +492,7 @@ namespace TaskForce.Rts
             selection.SelectionChanged -= RefreshSelection;
             UnbindSupportSources();
             supportResult = null;
+            lastInstallationWork = null;
             detailsButton.onClick.RemoveListener(ToggleDetails);
             takeTreatmentButton.onClick.RemoveListener(TakeTreatment);
             useTreatmentButton.onClick.RemoveListener(UseTreatment);
@@ -514,9 +524,12 @@ namespace TaskForce.Rts
             {
                 supportSources.Add(unit);
                 unit.SupportActionChanged += OnSupportActionChanged;
+                unit.InstallationWorkFinished += OnInstallationWorkFinished;
                 resultSourceSelected |= supportResult?.SourceUnitId == unit.UnitId;
             }
             if (!resultSourceSelected) supportResult = null;
+            if (lastInstallationWork is { } work && command.ActiveSkillUnit != work.Source)
+                lastInstallationWork = null;
             RefreshStatusText();
             RefreshSelectionLabel();
             Inspect(count == 1 ? selection.Selected[0] : null);
@@ -648,7 +661,8 @@ namespace TaskForce.Rts
                 SupplyActionResult.EquipmentUnavailable => "InventoryEquipmentUnavailable",
                 SupplyActionResult.EquipmentDropped => "InventoryDropped",
                 SupplyActionResult.ItemApplied => "InventoryItemApplied",
-                SupplyActionResult.Installing => "InventoryInstalling",
+                SupplyActionResult.Installing => ReadSupportInstallation(command.ActiveSkillUnit).HasValue
+                    ? "Ready" : "InventoryInstalling",
                 SupplyActionResult.ItemUnavailable => "InventoryItemUnavailable",
                 SupplyActionResult.ShieldActivated => "InventoryShieldActive",
                 SupplyActionResult.AimItem => "InventoryAimItem",

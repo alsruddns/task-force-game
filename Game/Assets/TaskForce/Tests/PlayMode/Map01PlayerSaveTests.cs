@@ -3302,6 +3302,119 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SupportInstallationCountdownAndResultsFollowTheCommittedWork()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            yield return null;
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var member = command.SquadMembers.Single();
+            var pad = Map01Probe.CampfirePad;
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, pad, Vector3.back), Is.True);
+            var item = new ItemInstance(InventoryCatalog.FindPickup("supply-storage"));
+            Assert.That(member.Inventory.TryStore(item), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+
+            StartPlacement();
+            double firstCursor = Time.timeAsDouble;
+            Assert.That(HudStatus(), Is.EqualTo(UiText.Get("InstallationPlacementRemaining", 3d)));
+            yield return null;
+            Click("Cancel installation action");
+            Assert.That(HudStatus(), Is.EqualTo(UiText.Get("InstallationWorkInterrupted")));
+            encounter.AdvanceInstallations(firstCursor + 3.1, .01f);
+            Assert.That(encounter.Installations, Is.Empty);
+            Assert.That(member.Inventory.At(0), Is.SameAs(item));
+            Assert.That(member.Inventory.Quantity(0), Is.EqualTo(1));
+
+            StartPlacement();
+            yield return SaveGeneratorAndReturn(profile, "Support installation in progress");
+            (command, _) = ContinueGeneratorSave(profile, "Support installation in progress");
+            yield return null;
+            encounter = command.ActiveEncounter;
+            member = command.SquadMembers.Single();
+            var actor = member.GetComponent<Combatant>();
+            Assert.That(member.Inventory.At(0).InstanceId, Is.EqualTo(item.InstanceId));
+            var resumed = encounter.SupportInstallationProgress(actor, Time.timeAsDouble).Value;
+            Assert.That(resumed.Recovering, Is.False);
+            Assert.That(resumed.Remaining, Is.GreaterThan(0).And.LessThanOrEqualTo(3));
+            string initialStatus = HudStatus();
+            AssertCountdown("InstallationPlacementRemaining", resumed.Remaining, 3);
+            yield return new WaitForSecondsRealtime(.2f);
+            Assert.That(HudStatus(), Is.Not.EqualTo(initialStatus));
+            encounter.AdvanceInstallations(Time.timeAsDouble + 3.1, .01f);
+            var locker = encounter.Installations.Single();
+            Assert.That(locker.Item.InstanceId, Is.EqualTo(item.InstanceId));
+            Assert.That(member.Inventory.At(0), Is.Null);
+            Assert.That(HudStatus(), Is.EqualTo(UiText.Get("InstallationWorkPlaced")));
+
+            command.GetComponent<RtsInputController>().SelectInstallation(locker);
+            yield return null;
+            Click("Recover installation");
+            var supply = new ItemInstance(EquipmentContent.Find("energy"));
+            Assert.That(member.Inventory.TryStore(supply), Is.True);
+            // Invalidate the original recovery while the timer is running.
+            Assert.That(encounter.TransferInstallationStorage(actor, locker, deposit: true, slot: 0), Is.True);
+            encounter.AdvanceInstallations(Time.timeAsDouble + 2.1, .01f);
+            Assert.That(HudStatus(), Is.EqualTo(UiText.Get("InstallationWorkInterrupted")));
+            Assert.That(locker.Active, Is.True);
+            Assert.That(locker.Storage.At(0), Is.SameAs(supply));
+            Assert.That(member.Inventory.At(0), Is.Null);
+
+            Assert.That(encounter.TransferInstallationStorage(actor, locker, deposit: false, slot: 0), Is.True);
+            yield return null;
+            Click("Recover installation");
+            yield return null;
+            var recovery = encounter.SupportInstallationProgress(actor, Time.timeAsDouble).Value;
+            Assert.That(recovery.Recovering, Is.True);
+            AssertCountdown("InstallationRecoveryRemaining", recovery.Remaining, 2);
+
+            yield return SaveGeneratorAndReturn(profile, "Support recovery in progress");
+            (command, _) = ContinueGeneratorSave(profile, "Support recovery in progress");
+            yield return null;
+            encounter = command.ActiveEncounter;
+            member = command.SquadMembers.Single();
+            actor = member.GetComponent<Combatant>();
+            recovery = encounter.SupportInstallationProgress(actor, Time.timeAsDouble).Value;
+            Assert.That(recovery.Recovering, Is.True);
+            AssertCountdown("InstallationRecoveryRemaining", recovery.Remaining, 2);
+            encounter.AdvanceInstallations(Time.timeAsDouble + 2.1, .01f);
+            encounter.AdvanceInstallations(Time.timeAsDouble + 2.2, .01f);
+            Assert.That(encounter.Installations, Is.Empty);
+            Assert.That(member.Inventory.At(0).InstanceId, Is.EqualTo(supply.InstanceId));
+            Assert.That(member.Inventory.At(1).InstanceId, Is.EqualTo(item.InstanceId));
+            Assert.That(member.Inventory.Quantity(1), Is.EqualTo(1));
+            Assert.That(HudStatus(), Is.EqualTo(UiText.Get("InstallationWorkRecovered")));
+
+            var selection = command.GetComponent<UnitSelection>();
+            selection.Clear();
+            selection.SelectSingle(member, false);
+            Assert.That(HudStatus(), Is.Not.EqualTo(UiText.Get("InstallationWorkRecovered")));
+
+            static void AssertCountdown(string key, double remaining, double duration)
+            {
+                // The test coroutine can read the HUD before this frame's LateUpdate.
+                int current = (int)System.Math.Ceiling(remaining * 10);
+                int previous = (int)System.Math.Ceiling(System.Math.Min(duration, remaining + Time.deltaTime) * 10);
+                var candidates = Enumerable.Range(current, previous - current + 1)
+                    .Select(tick => UiText.Get(key, tick / 10d));
+                Assert.That(candidates.ToArray(), Does.Contain(HudStatus()));
+            }
+
+            void StartPlacement()
+            {
+                Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.AimItem));
+                command.GetComponent<RtsInputController>().ConfirmInventoryPoint(pad);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RecoverySitesAndCampfireUseMapHudAndContinue()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

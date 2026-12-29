@@ -5,6 +5,8 @@ using UnityEngine.AI;
 
 namespace TaskForce.Rts
 {
+    internal enum InstallationWorkResult { Interrupted, Placed, Recovered }
+
     public sealed partial class Encounter
     {
         private enum InstallationAction { Place, Recover, Repair }
@@ -218,9 +220,28 @@ namespace TaskForce.Rts
             return null;
         }
 
+        internal (bool Recovering, double Remaining)? SupportInstallationProgress(Combatant actor, double now)
+        {
+            if (actor == null || !installationOrders.TryGetValue(actor, out var order) ||
+                !ShowsSupportInstallationFeedback(order)) return null;
+            return (order.Action == InstallationAction.Recover, Math.Max(0, order.EndsAt - now));
+        }
+
+        private static bool ShowsSupportInstallationFeedback(InstallationOrder order) =>
+            (order.Action == InstallationAction.Place ? order.Item.Definition.Installation :
+                order.Action == InstallationAction.Recover ? order.Target?.Kind : null) is
+                InstallationKind.RestSite or InstallationKind.FieldInfirmary or InstallationKind.Campfire or InstallationKind.SupplyStorage;
+
+        private static void ReportInstallationResult(Combatant actor, InstallationOrder order, InstallationWorkResult result)
+        {
+            if (ShowsSupportInstallationFeedback(order))
+                actor.InstallationOwner?.ReportInstallationWork(result);
+        }
+
         internal bool CancelInstallationOrder(Combatant actor)
         {
-            bool cancelled = installationOrders.Remove(actor);
+            bool cancelled = installationOrders.Remove(actor, out var order);
+            if (cancelled) ReportInstallationResult(actor, order, InstallationWorkResult.Interrupted);
             foreach (var value in installations) cancelled |= value.Charging.Remove(actor);
             return cancelled;
         }
@@ -246,6 +267,7 @@ namespace TaskForce.Rts
                     (order.Action != InstallationAction.Place && !CanUseInstallation(actor, order.Target)))
                 {
                     installationOrders.Remove(actor);
+                    ReportInstallationResult(actor, order, InstallationWorkResult.Interrupted);
                     continue;
                 }
 
@@ -264,13 +286,17 @@ namespace TaskForce.Rts
 
                 if (now < order.EndsAt) continue;
                 installationOrders.Remove(actor);
+                var result = InstallationWorkResult.Interrupted;
                 if (order.Action == InstallationAction.Place && CanPlaceInstallation(actor, order.Point))
                 {
                     var item = order.Item;
-                    actor.InstallationOwner.Inventory.TryUsePointItem(actor, order.Slot, item,
-                        definition => CreateInstallation(actor, definition.Installation.Value, order.Point, order.Yaw, definition.Magnitude, item));
+                    if (actor.InstallationOwner.Inventory.TryUsePointItem(actor, order.Slot, item,
+                            definition => CreateInstallation(actor, definition.Installation.Value, order.Point, order.Yaw, definition.Magnitude, item)))
+                        result = InstallationWorkResult.Placed;
                 }
-                else if (order.Action == InstallationAction.Recover) CompleteRecovery(actor, order.Target);
+                else if (order.Action == InstallationAction.Recover && CompleteRecovery(actor, order.Target))
+                    result = InstallationWorkResult.Recovered;
+                ReportInstallationResult(actor, order, result);
             }
 
             foreach (var value in installations)
@@ -291,18 +317,19 @@ namespace TaskForce.Rts
             if (value.Energy <= 0) value.Charging.Clear();
         }
 
-        private static void CompleteRecovery(Combatant actor, InstalledStructure value)
+        private static bool CompleteRecovery(Combatant actor, InstalledStructure value)
         {
-            if (!value.Recoverable) return;
+            if (!value.Recoverable) return false;
             if (value.Item != null)
             {
                 var item = value.Item;
-                if (!actor.InstallationOwner.Inventory.TryStore(item)) return;
+                if (!actor.InstallationOwner.Inventory.TryStore(item)) return false;
                 item.InstallationHealth = Math.Min(value.Health, value.BaseMaximumHealth);
                 item.InstallationMaximum = value.BaseMaximumHealth;
                 item.InstallationEnergy = value.Energy;
             }
             value.Remove();
+            return true;
         }
 
         internal double CampfireRecoveryAt(Vector3 point, double now) =>

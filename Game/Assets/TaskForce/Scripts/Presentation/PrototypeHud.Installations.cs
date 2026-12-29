@@ -6,6 +6,49 @@ namespace TaskForce.Rts
     public sealed partial class PrototypeHud
     {
         private RectTransform installationPanel;
+        private (SquadUnit Source, InstallationWorkResult Result, double Until)? lastInstallationWork;
+        private (string Key, int Tenths)? shownInstallationWork;
+
+        private (bool Recovering, double Remaining)? ReadSupportInstallation(SquadUnit source) =>
+            source == null ? null : command.ActiveEncounter?.SupportInstallationProgress(
+                source.GetComponent<Combatant>(), Time.timeAsDouble);
+
+        private void OnInstallationWorkFinished(SquadUnit source, InstallationWorkResult result)
+        {
+            if (source != command.ActiveSkillUnit) return;
+            lastInstallationWork = (source, result, Time.unscaledTimeAsDouble + MissionSubtitles.CaptionSeconds);
+            RefreshStatusText(force: false);
+        }
+
+        private bool TryShowInstallationWork(bool force)
+        {
+            var source = command.ActiveSkillUnit;
+            if (lastInstallationWork is { } old &&
+                (source != old.Source || Time.unscaledTimeAsDouble >= old.Until))
+                lastInstallationWork = null;
+
+            string key;
+            int tenths = 0;
+            if (ReadSupportInstallation(source) is { } work)
+            {
+                key = work.Recovering ? "InstallationRecoveryRemaining" : "InstallationPlacementRemaining";
+                tenths = Mathf.CeilToInt((float)(work.Remaining * 10));
+            }
+            else if (lastInstallationWork is { } result)
+                key = result.Result switch
+                {
+                    InstallationWorkResult.Placed => "InstallationWorkPlaced",
+                    InstallationWorkResult.Recovered => "InstallationWorkRecovered",
+                    _ => "InstallationWorkInterrupted"
+                };
+            else return false;
+
+            var stamp = (key, tenths);
+            if (force || shownInstallationWork != stamp)
+                statusText.text = UiText.Get(key, tenths / 10d);
+            shownInstallationWork = stamp;
+            return true;
+        }
         private Text installationStatus, installationToggleLabel, installationRecoverLabel, installationCancelLabel;
         private Button installationToggle, installationRecover, installationCancel;
         private Button stationResource;

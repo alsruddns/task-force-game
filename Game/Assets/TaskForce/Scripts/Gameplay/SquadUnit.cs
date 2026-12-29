@@ -61,6 +61,9 @@ namespace TaskForce.Rts
         public event Action<SupportActionPresentation> SupportActionChanged;
         internal void ReportSupportAction(SupportActionPresentation value) => SupportActionChanged?.Invoke(value);
 
+        internal event Action<SquadUnit, InstallationWorkResult> InstallationWorkFinished;
+        internal void ReportInstallationWork(InstallationWorkResult result) => InstallationWorkFinished?.Invoke(this, result);
+
         public event Action<SquadUnit> Disabled;
         public event Action<SquadUnit> Destroyed;
 
