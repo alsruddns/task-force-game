@@ -44,10 +44,11 @@ namespace TaskForce.Rts
             return SupplyActionResult.PartChanged;
         }
 
-        internal bool TryPlaceSandboxStorage(int slot, ItemInstance expected, System.Func<ItemInstance, bool> place)
+        internal bool TryPlaceSandboxInstallation(int slot, ItemInstance expected, System.Func<ItemInstance, bool> place)
         {
             if (!sandboxPack || IsUsing || (uint)slot >= generalCount || At(slot) != expected ||
-                expected?.Definition.Installation != InstallationKind.SupplyStorage || !place(expected))
+                expected?.Definition.Installation is not (InstallationKind.SupplyStorage or InstallationKind.RestSite or InstallationKind.FieldInfirmary) ||
+                !place(expected))
                 return false;
             RemoveFrom(slot, expected);
             Changed?.Invoke();

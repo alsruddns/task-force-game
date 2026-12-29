@@ -10,6 +10,7 @@ namespace TaskForce.Rts
         internal bool AcceptsSandboxInput => SandboxMember != null && Time.timeScale > 0 &&
             Time.frameCount > sandboxEnteredFrame;
         internal event Action SandboxSuppliesChanged;
+        internal event Action SandboxRecoveryChanged;
         internal string SandboxSupplyNotice { get; private set; }
         internal IReadOnlyList<ItemDefinition> SandboxSupplyOptions { get; private set; } = Array.Empty<ItemDefinition>();
         internal IReadOnlyList<SupplyCrate> SandboxPiles { get; private set; } = Array.Empty<SupplyCrate>();
@@ -61,7 +62,7 @@ namespace TaskForce.Rts
             selection.SelectSingle(preview, false);
             SandboxMember = preview;
             sandboxInitialPose = new Pose(preview.transform.position, preview.transform.rotation);
-            InitializeSandboxStorage();
+            InitializeSandboxInstallation();
             RestoreSandboxRecovery();
             sandboxEnteredFrame = Time.frameCount;
             return true;
@@ -138,7 +139,7 @@ namespace TaskForce.Rts
         {
             if (!AcceptsSandboxInput) return;
             var pack = SandboxMember.Inventory;
-            if (pack.IsUsing || SandboxStorageWorking || SandboxStorageAiming) return;
+            if (pack.IsUsing || SandboxInstallationWorking || SandboxInstallationAiming) return;
             var result = pack.BeginSandboxRecovery(slot, Time.timeAsDouble,
                 definition => SandboxRecovery != ApplySandboxRecoveryValue(definition));
             if (result == SupplyActionResult.Treating) SandboxMember.Navigation.Stop();
@@ -153,7 +154,9 @@ namespace TaskForce.Rts
         private void Update()
         {
             if (!AcceptsSandboxInput) return;
-            AdvanceSandboxStorage(Time.timeAsDouble);
+            double now = Time.timeAsDouble;
+            ApplySandboxInstallationRecovery(Time.deltaTime, now);
+            AdvanceSandboxInstallation(now);
             if (SandboxMember.Inventory is not { IsUsing: true } pack) return;
             var result = pack.AdvanceSandboxRecovery(Time.timeAsDouble, definition =>
             {
@@ -179,7 +182,7 @@ namespace TaskForce.Rts
 
         internal SandboxPreset CaptureSandboxPreset(MatchCameraPose camera)
         {
-            if (!AcceptsSandboxInput || SandboxMember.Inventory.IsUsing || SandboxStorageAiming || SandboxStorageWorking)
+            if (!AcceptsSandboxInput || SandboxMember.Inventory.IsUsing || SandboxInstallationAiming || SandboxInstallationWorking)
                 return null;
             var member = SandboxMember;
             if (!TrySandboxPresetPosition(member.transform.position, out var position)) return null;
@@ -254,7 +257,7 @@ namespace TaskForce.Rts
             member.Inventory.CancelUse();
             member.Inventory = pack;
             SandboxPiles = Array.Empty<SupplyCrate>();
-            ResetSandboxStorage();
+            ResetSandboxInstallation();
             SandboxRecovery = recovery;
             selection.SelectSingle(member, false);
             sandboxEnteredFrame = Time.frameCount;
@@ -273,7 +276,7 @@ namespace TaskForce.Rts
         {
             if (SandboxMember == null) return;
             var preview = SandboxMember;
-            ClearSandboxStorage();
+            ClearSandboxInstallation();
             SandboxMember = null;
             sandboxInitialPose = default;
             SandboxPiles = Array.Empty<SupplyCrate>();

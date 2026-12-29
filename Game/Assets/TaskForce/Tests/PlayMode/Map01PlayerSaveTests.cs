@@ -307,21 +307,21 @@ namespace TaskForce.Rts.Tests
             yield return null;
             Vector2 placementPointer = camera.ViewCamera.WorldToScreenPoint(placement);
             Click("Aim Sandbox Storage");
-            Assert.That(command.SandboxStorageAiming, Is.True);
-            input.ConfirmSandboxStorage(placementPointer);
-            Assert.That(command.SandboxStorageWorking, Is.True);
-            Assert.That(command.SandboxStorage, Is.Null);
+            Assert.That(command.SandboxInstallationAiming, Is.True);
+            input.ConfirmSandboxInstallation(placementPointer);
+            Assert.That(command.SandboxInstallationWorking, Is.True);
+            Assert.That(command.SandboxInstallation, Is.Null);
             Assert.That(preview.Inventory.At(chestSlot), Is.SameAs(chestItem));
             Assert.That(input.HandleEscape(), Is.True);
             Assert.That(command.SandboxMember, Is.SameAs(preview));
-            Assert.That(command.SandboxStorageWorking, Is.False);
+            Assert.That(command.SandboxInstallationWorking, Is.False);
             Assert.That(preview.Inventory.At(chestSlot), Is.SameAs(chestItem));
             Assert.That(placementRules.CheckPlacement(placement, Time.timeAsDouble), Is.EqualTo(MapPlacementResult.Placed));
 
             Click("Aim Sandbox Storage");
-            input.ConfirmSandboxStorage(placementPointer);
+            input.ConfirmSandboxInstallation(placementPointer);
             yield return new WaitForSeconds(chestItem.Definition.Duration + .05f);
-            var chest = command.SandboxStorage;
+            var chest = command.SandboxInstallation;
             Assert.That(chest, Is.Not.Null);
             Assert.That(chest.Item, Is.SameAs(chestItem));
             Assert.That(chest.Health, Is.EqualTo(chestItem.Definition.Magnitude));
@@ -333,34 +333,37 @@ namespace TaskForce.Rts.Tests
             Assert.That(chest.Storage.Count("treatment"), Is.EqualTo(1));
             Assert.That(preview.Inventory.Count("treatment"), Is.EqualTo(treatmentBeforeDeposit - 1));
             Click("Retrieve Sandbox Storage");
-            Assert.That(command.SandboxStorageWorking, Is.False);
+            Assert.That(command.SandboxInstallationWorking, Is.False);
             Assert.That(command.SandboxSupplyNotice, Is.EqualTo("SandboxStorageNotEmpty"));
-            Assert.That(command.SandboxStorage, Is.SameAs(chest));
+            Assert.That(command.SandboxInstallation, Is.SameAs(chest));
             Click("Withdraw Sandbox Storage");
             Assert.That(chest.Storage.StorageEmpty, Is.True);
             Assert.That(preview.Inventory.Count("treatment"), Is.EqualTo(treatmentBeforeDeposit));
 
             Click("Retrieve Sandbox Storage");
-            Assert.That(command.SandboxStorageWorking, Is.True);
+            Assert.That(command.SandboxInstallationWorking, Is.True);
             Click("Cancel Sandbox Storage");
-            Assert.That(command.SandboxStorage, Is.SameAs(chest));
+            Assert.That(command.SandboxInstallation, Is.SameAs(chest));
             Click("Retrieve Sandbox Storage");
             yield return new WaitForSeconds((float)Encounter.InstallationRecoverySeconds + .05f);
-            Assert.That(command.SandboxStorage, Is.Null);
+            Assert.That(command.SandboxInstallation, Is.Null);
             Assert.That(preview.Inventory.Count("supply-storage"), Is.EqualTo(1));
             Assert.That(Enumerable.Range(0, preview.Inventory.Capacity).Select(preview.Inventory.At), Does.Contain(chestItem));
             Assert.That(chestItem.InstallationHealth, Is.EqualTo(chestItem.Definition.Magnitude));
             Assert.That(placementRules.CheckPlacement(placement, Time.timeAsDouble), Is.EqualTo(MapPlacementResult.Placed));
 
             Click("Aim Sandbox Storage");
-            input.ConfirmSandboxStorage(placementPointer);
+            input.ConfirmSandboxInstallation(placementPointer);
             yield return new WaitForSeconds(chestItem.Definition.Duration + .05f);
-            Assert.That(command.SandboxStorage, Is.Not.Null);
+            Assert.That(command.SandboxInstallation, Is.Not.Null);
 
             Click("Place Sandbox stamina");
             Assert.That(command.SandboxPiles.Single().MarkerItem.Definition.Id, Is.EqualTo("stamina"));
             Click("Set Sandbox Recovery Sample");
-            Click("Use Sandbox Slot 1");
+            // Withdrawal can merge treatment into an existing stack in a different slot.
+            int treatmentSlot = Enumerable.Range(0, preview.Inventory.Capacity)
+                .First(slot => preview.Inventory.At(slot)?.Definition.Id == "treatment");
+            Click("Use Sandbox Slot " + (treatmentSlot + 1));
             var firstPack = preview.Inventory;
             Assert.That(firstPack.IsUsing, Is.True);
             Click("Reset Sandbox Session");
@@ -374,8 +377,8 @@ namespace TaskForce.Rts.Tests
             camera.FocusMapPoint(placement);
             yield return null;
             Click("Aim Sandbox Storage");
-            input.ConfirmSandboxStorage(camera.ViewCamera.WorldToScreenPoint(placement));
-            Assert.That(command.SandboxStorageWorking, Is.True);
+            input.ConfirmSandboxInstallation(camera.ViewCamera.WorldToScreenPoint(placement));
+            Assert.That(command.SandboxInstallationWorking, Is.True);
             Click("Reset Sandbox Session");
             CheckReset();
             yield return new WaitForSeconds(chestItem.Definition.Duration + .05f);
@@ -396,13 +399,13 @@ namespace TaskForce.Rts.Tests
                 Assert.That(command.SandboxRecovery, Is.EqualTo(sandboxInitialRecovery));
                 Assert.That(command.SandboxSupplyOptions.Select(item => item.Id), Is.EqualTo(sandboxInitialOptions));
                 Assert.That(command.SandboxPiles, Is.Empty);
-                Assert.That(command.SandboxStorage, Is.Null);
-                Assert.That(command.SandboxStorageAiming || command.SandboxStorageWorking, Is.False);
+                Assert.That(command.SandboxInstallation, Is.Null);
+                Assert.That(command.SandboxInstallationAiming || command.SandboxInstallationWorking, Is.False);
                 Assert.That(placementRules.CheckPlacement(placement, Time.timeAsDouble), Is.EqualTo(MapPlacementResult.Placed));
             }
 
             Click("Exit Sandbox Session");
-            Assert.That(command.SandboxStorage, Is.Null);
+            Assert.That(command.SandboxInstallation, Is.Null);
             Assert.That(placementRules.CheckPlacement(placement, Time.timeAsDouble), Is.EqualTo(MapPlacementResult.Placed));
             Assert.That(command.SandboxPiles, Is.Empty);
             Assert.That(preview.Inventory, Is.Null);
@@ -1343,6 +1346,155 @@ namespace TaskForce.Rts.Tests
             Assert.That(extra.IsEmpty, Is.False);
             Assert.That(extra.Revision, Is.Zero);
             Assert.That(command.SquadMembers.Sum(member => member.Inventory.Count(treatment.id)), Is.EqualTo(capacity));
+        }
+
+        [UnityTest]
+        public IEnumerator SandboxRestSiteUsesExistingSupportRules() =>
+            VerifySandboxRecoveryInstallation(InstallationKind.RestSite, "rest-site", 200, 2, 10, 3);
+
+        [UnityTest]
+        public IEnumerator SandboxInfirmaryUsesExistingSupportRules() =>
+            VerifySandboxRecoveryInstallation(InstallationKind.FieldInfirmary, "field-infirmary", 300, 3, 20, 2);
+
+        private IEnumerator VerifySandboxRecoveryInstallation(InstallationKind kind, string id, int hp, float duration, float radius, float rate)
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var profile = new TraitProfile();
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            string initialProfile = profile.Encode();
+            Click("Open Sandbox Mode");
+            Click("Enter Sandbox Session");
+            yield return null;
+            yield return null;
+            var member = command.SandboxMember;
+            var floors = command.SandboxPlacementFloors;
+            var camera = Object.FindFirstObjectByType<RtsCameraController>();
+            var input = command.GetComponent<RtsInputController>();
+            var point = Map01Probe.CampfirePad;
+            var definition = EquipmentContent.Find(id);
+            Assert.That(definition.StackLimit, Is.EqualTo(1));
+            Assert.That(definition.Duration, Is.EqualTo(duration));
+            Assert.That(EquipmentContent.InstallationRecovery(kind), Is.EqualTo((radius, rate)));
+            Click("Set Sandbox Recovery Sample");
+            Click("Open Sandbox Presets");
+            GameObject.Find("Sandbox Preset Name").GetComponent<InputField>().text = "Recovery installation baseline";
+            Click("Save Sandbox Preset");
+            Click("Close Sandbox Presets");
+            yield return null;
+
+            Click("Select Sandbox " + kind);
+            Click("Grant Sandbox Storage");
+            Assert.That(GameObject.Find("Grant Sandbox Storage").GetComponent<Button>().interactable, Is.False);
+            Assert.That(member.Inventory.Count(id), Is.EqualTo(1));
+            var kit = Enumerable.Range(0, member.Inventory.Capacity).Select(member.Inventory.At).Single(item => item != null);
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, point, Vector3.back), Is.True);
+            camera.FocusMapPoint(point);
+            yield return null;
+
+            Vector2 pointer = camera.ViewCamera.WorldToScreenPoint(point);
+            Click("Aim Sandbox Storage");
+            input.ConfirmSandboxInstallation(camera.ViewCamera.WorldToScreenPoint(point + Vector3.right * 4));
+            Assert.That(command.SandboxInstallationAiming, Is.True);
+            Assert.That(command.SandboxInstallationWorking, Is.False);
+            input.ConfirmSandboxInstallation(pointer);
+            Assert.That(command.SandboxInstallationWorking, Is.True);
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(member.Inventory.Count(id), Is.EqualTo(1));
+            Assert.That(floors.CheckPlacement(point, Time.timeAsDouble), Is.EqualTo(MapPlacementResult.Placed));
+
+            yield return Place();
+            var value = command.SandboxInstallation;
+            Assert.That(value.Item, Is.SameAs(kit));
+            Assert.That(value.Health, Is.EqualTo(hp));
+            Assert.That(value.Kind, Is.EqualTo(kind));
+            Assert.That(GameObject.Find("Deposit Sandbox Storage").GetComponent<Button>().interactable, Is.False);
+            Assert.That(member.Inventory.Count(id), Is.Zero);
+            Assert.That(floors.CheckPlacement(point, Time.timeAsDouble), Is.EqualTo(MapPlacementResult.Occupied));
+
+            double before = RecoveryValue();
+            double start = Time.timeAsDouble;
+            yield return new WaitForSeconds(.3f);
+            Assert.That(RecoveryValue() - before, Is.EqualTo((Time.timeAsDouble - start) * rate).Within(.12));
+            Assert.That(kind == InstallationKind.RestSite ? command.SandboxRecovery.Health : command.SandboxRecovery.Stamina,
+                Is.EqualTo(kind == InstallationKind.RestSite ? 1 : 0));
+            Assert.That(MapRoute.TryGround(MapRoute.Flat(point) + Vector2.right * (radius + 8), out var outside), Is.True);
+            Assert.That(member.Navigation.Agent.Warp(outside), Is.True);
+            before = RecoveryValue();
+            yield return new WaitForSeconds(.2f);
+            Assert.That(RecoveryValue(), Is.EqualTo(before));
+            Click("Retrieve Sandbox Storage");
+            Assert.That(command.SandboxInstallationWorking, Is.False);
+
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, point, Vector3.back), Is.True);
+            Click("Retrieve Sandbox Storage");
+            Assert.That(command.SandboxInstallationWorking, Is.True);
+            Click("Cancel Sandbox Storage");
+            Assert.That(command.SandboxInstallation, Is.SameAs(value));
+            Assert.That(member.Inventory.Count(id), Is.Zero);
+            Click("Retrieve Sandbox Storage");
+            yield return new WaitForSeconds((float)Encounter.InstallationRecoverySeconds + .05f);
+            Assert.That(command.SandboxInstallation, Is.Null);
+            Assert.That(Enumerable.Range(0, member.Inventory.Capacity).Select(member.Inventory.At), Does.Contain(kit));
+            Assert.That(kit.InstallationHealth, Is.EqualTo(hp));
+            before = RecoveryValue();
+            yield return null;
+            Assert.That(RecoveryValue(), Is.EqualTo(before));
+
+            yield return Place();
+            Click("Open Sandbox Presets");
+            Click("Load Sandbox Preset");
+            Click("Close Sandbox Presets");
+            yield return null;
+            AssertClean();
+
+            Click("Select Sandbox " + kind);
+            Click("Grant Sandbox Storage");
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, point, Vector3.back), Is.True);
+            camera.FocusMapPoint(point);
+            yield return null;
+            pointer = camera.ViewCamera.WorldToScreenPoint(point);
+            yield return Place();
+            Click("Reset Sandbox Session");
+            yield return null;
+            AssertClean();
+
+            Click("Select Sandbox " + kind);
+            Click("Grant Sandbox Storage");
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, point, Vector3.back), Is.True);
+            camera.FocusMapPoint(point);
+            yield return null;
+            pointer = camera.ViewCamera.WorldToScreenPoint(point);
+            yield return Place();
+            Click("Exit Sandbox Session");
+            Assert.That(command.SandboxMember, Is.Null);
+            Assert.That(command.ActiveEncounter, Is.Null);
+            Assert.That(command.SandboxInstallation, Is.Null);
+            Assert.That(floors.CheckPlacement(point, Time.timeAsDouble), Is.EqualTo(MapPlacementResult.Placed));
+            Assert.That(profile.Encode(), Is.EqualTo(initialProfile));
+
+            IEnumerator Place()
+            {
+                Click("Aim Sandbox Storage");
+                input.ConfirmSandboxInstallation(pointer);
+                Assert.That(command.SandboxInstallationWorking, Is.True);
+                Assert.That(command.SandboxInstallation, Is.Null);
+                Assert.That(member.Inventory.Count(id), Is.EqualTo(1));
+                yield return new WaitForSeconds(duration + .05f);
+                Assert.That(command.SandboxInstallation, Is.Not.Null);
+            }
+
+            double RecoveryValue() => kind == InstallationKind.RestSite ? command.SandboxRecovery.Stamina : command.SandboxRecovery.Health;
+
+            void AssertClean()
+            {
+                Assert.That(command.SandboxInstallation, Is.Null);
+                Assert.That(command.SandboxInstallationAiming || command.SandboxInstallationWorking, Is.False);
+                Assert.That(floors.CheckPlacement(point, Time.timeAsDouble), Is.EqualTo(MapPlacementResult.Placed));
+                Assert.That(member.Inventory.Count(id), Is.Zero);
+                Assert.That(command.SandboxRecovery, Is.EqualTo((1d, 0d, 0d, true)));
+            }
         }
 
         [UnityTest]

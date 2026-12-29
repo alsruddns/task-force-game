@@ -1,0 +1,219 @@
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    public sealed partial class UnitCommand
+    {
+        internal static readonly InstallationKind[] SandboxInstallationKinds =
+        {
+            InstallationKind.SupplyStorage, InstallationKind.RestSite, InstallationKind.FieldInfirmary
+        };
+
+        private static ItemDefinition SandboxInstallationDefinition(InstallationKind kind) => kind switch
+        {
+            InstallationKind.SupplyStorage => EquipmentContent.Find("supply-storage"),
+            InstallationKind.RestSite => EquipmentContent.Find("rest-site"),
+            InstallationKind.FieldInfirmary => EquipmentContent.Find("field-infirmary"),
+            _ => null
+        };
+
+        internal InstallationKind SandboxInstallationChoice { get; private set; } = InstallationKind.SupplyStorage;
+        private Encounter.InstallationOrder sandboxInstallationOrder;
+        private MapFloorRules ownedSandboxFloors;
+        internal MapFloorRules SandboxPlacementFloors => FloorRules ?? ownedSandboxFloors;
+        internal InstalledStructure SandboxInstallation { get; private set; }
+        internal bool SandboxInstallationAiming { get; private set; }
+        internal bool SandboxInstallationWorking => sandboxInstallationOrder != null;
+        internal bool SandboxHasInstallationItem => SandboxMember?.Inventory?.Count(SandboxInstallationDefinition(SandboxInstallationChoice).Id) > 0;
+        internal bool SandboxCanRetrieveInstallation => SandboxInstallation?.Recoverable == true && CanReachSandboxInstallation();
+
+        internal void SelectSandboxInstallation(InstallationKind kind)
+        {
+            if (!AcceptsSandboxInput || SandboxInstallation != null || SandboxInstallationAiming || SandboxInstallationWorking ||
+                SandboxMember.Inventory.IsUsing || SandboxInstallationDefinition(kind) == null) return;
+            SandboxInstallationChoice = kind;
+            ReportSandboxSupply("SandboxSupplyChoose");
+        }
+
+        internal void GrantSandboxInstallation()
+        {
+            if (!AcceptsSandboxInput || SandboxInstallation != null || SandboxHasInstallationItem || SandboxInstallationWorking ||
+                SandboxInstallationAiming || SandboxMember.Inventory.IsUsing) return;
+            var definition = SandboxInstallationDefinition(SandboxInstallationChoice);
+            if (definition?.Installation != SandboxInstallationChoice) return;
+            ReportSandboxSupply(SandboxMember.Inventory.TryStore(new ItemInstance(definition))
+                ? "SandboxStorageGranted" : "InventoryFull");
+        }
+
+        internal void AimSandboxInstallation()
+        {
+            if (!AcceptsSandboxInput || SandboxInstallation != null || !SandboxHasInstallationItem || SandboxInstallationWorking ||
+                SandboxMember.Inventory.IsUsing) return;
+            SandboxInstallationAiming = true;
+            ReportSandboxSupply("SandboxStorageChoosePoint");
+        }
+
+        internal void ConfirmSandboxInstallation(Vector3? point)
+        {
+            if (!AcceptsSandboxInput || !SandboxInstallationAiming) return;
+            var inventory = SandboxMember.Inventory;
+            double now = Time.timeAsDouble;
+            if (point is not Vector3 position || inventory.IsUsing || !CanPlaceSandboxInstallation(position, now))
+            {
+                ReportSandboxSupply("SandboxStorageInvalidPoint");
+                return;
+            }
+
+            string definitionId = SandboxInstallationDefinition(SandboxInstallationChoice).Id;
+            for (int slot = 0; slot < inventory.Capacity; slot++)
+            {
+                var item = inventory.At(slot);
+                if (item?.Definition.Id != definitionId) continue;
+                SandboxInstallationAiming = false;
+                SandboxMember.Navigation.Stop();
+                sandboxInstallationOrder = Encounter.InstallationOrder.Place(slot, item, position, 0, now);
+                ReportSandboxSupply("InventoryInstalling");
+                return;
+            }
+            CancelSandboxInstallationWork();
+        }
+
+        internal void BeginSandboxInstallationRecovery()
+        {
+            if (!AcceptsSandboxInput || SandboxInstallationWorking || SandboxMember.Inventory.IsUsing) return;
+            if (!SandboxCanRetrieveInstallation)
+            {
+                ReportSandboxSupply(SandboxInstallation?.Storage?.StorageEmpty == false
+                    ? "SandboxStorageNotEmpty" : "SandboxStorageBlocked");
+                return;
+            }
+            SandboxMember.Navigation.Stop();
+            sandboxInstallationOrder = Encounter.InstallationOrder.Recover(SandboxInstallation, Time.timeAsDouble);
+            ReportSandboxSupply("InstallationRecovering");
+        }
+
+        internal void TransferSandboxStorage(bool deposit)
+        {
+            if (!AcceptsSandboxInput || SandboxInstallationWorking || SandboxInstallation?.Storage == null) return;
+            if (!CanReachSandboxInstallation())
+            {
+                ReportSandboxSupply("SandboxStorageBlocked");
+                return;
+            }
+            var bag = SandboxMember.Inventory;
+            var container = SandboxInstallation.Storage;
+            var source = deposit ? bag : container;
+            var destination = deposit ? container : bag;
+            for (int slot = 0; slot < source.Capacity; slot++)
+            {
+                if (source.At(slot) == null) continue;
+                if (!source.TransferStorageItem(destination, slot)) continue;
+                ReportSandboxSupply("SandboxStorageTransferred");
+                return;
+            }
+            ReportSandboxSupply("SandboxStorageTransferUnavailable");
+        }
+
+        internal bool CancelSandboxInstallationWork()
+        {
+            if (!SandboxInstallationAiming && !SandboxInstallationWorking) return false;
+            SandboxInstallationAiming = false;
+            sandboxInstallationOrder = null;
+            ReportSandboxSupply("SandboxStorageCancelled");
+            return true;
+        }
+
+        private void AdvanceSandboxInstallation(double now)
+        {
+            var order = sandboxInstallationOrder;
+            if (order == null || now < order.EndsAt) return;
+            sandboxInstallationOrder = null;
+            bool placed = order.Action == Encounter.InstallationAction.Place;
+            var inventory = SandboxMember.Inventory;
+            bool completed = placed
+                ? CanPlaceSandboxInstallation(order.Point, now) &&
+                    inventory.TryPlaceSandboxInstallation(order.Slot, order.Item, item => CreateSandboxInstallation(item, order.Point, now))
+                : order.Target == SandboxInstallation && SandboxCanRetrieveInstallation && order.Target.TryRecoverTo(inventory);
+            ReportSandboxSupply(completed ? placed ? "SandboxStoragePlaced" : "SandboxStorageRecovered" : "SandboxStorageBlocked");
+        }
+
+        private void ApplySandboxInstallationRecovery(float seconds, double now)
+        {
+            var value = SandboxInstallation;
+            if (value?.Active != true || seconds <= 0) return;
+            value.Advance(seconds);
+            var (radius, rate) = EquipmentContent.InstallationRecovery(value.Kind);
+            if (rate <= 0 || value.ExpiresAt <= now ||
+                (value.transform.position - SandboxMember.transform.position).sqrMagnitude > radius * radius) return;
+            var maximum = SandboxRecoveryMaximum;
+            var next = SandboxRecovery;
+            if (value.Kind == InstallationKind.RestSite) next.Stamina = System.Math.Min(maximum.Stamina, next.Stamina + rate * seconds);
+            if (value.Kind == InstallationKind.FieldInfirmary) next.Health = System.Math.Min(maximum.Health, next.Health + rate * seconds);
+            if (next == SandboxRecovery) return;
+            SandboxRecovery = next;
+            SandboxRecoveryChanged?.Invoke();
+        }
+
+        private bool CanPlaceSandboxInstallation(Vector3 point, double now) => SandboxInstallation == null &&
+            Encounter.CanPlaceInstallationAt(SandboxPlacementFloors, SandboxMember.transform.position, point, now);
+
+        private bool CanReachSandboxInstallation()
+        {
+            var floors = SandboxPlacementFloors;
+            if (SandboxInstallation?.Active != true || SandboxMember == null || floors == null) return false;
+            Vector3 origin = SandboxMember.transform.position;
+            Vector3 target = SandboxInstallation.transform.position;
+            return floors.FloorAt(origin) == floors.FloorAt(target) &&
+                (target - origin).sqrMagnitude <= UnitInventory.TransferDistance * UnitInventory.TransferDistance;
+        }
+
+        private bool CreateSandboxInstallation(ItemInstance item, Vector3 point, double now)
+        {
+            var floors = SandboxPlacementFloors;
+            if (floors.ReservePlacement(point, now, double.PositiveInfinity, out var footprint) != MapPlacementResult.Placed)
+                return false;
+            var kind = item.Definition.Installation.Value;
+            var root = new GameObject("Sandbox " + kind);
+            root.transform.SetParent(transform, false);
+            root.transform.position = point;
+            var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            body.transform.SetParent(root.transform, false);
+            body.transform.localPosition = Vector3.up * .5f;
+            float width = floors.PlacementWidth * .65f;
+            body.transform.localScale = new Vector3(width, 1, width);
+            body.GetComponent<BoxCollider>().enabled = false;
+            SandboxInstallation = root.AddComponent<InstalledStructure>();
+            SandboxInstallation.Initialize(null, kind, SandboxMember, item, item.Definition.Magnitude,
+                _ =>
+                {
+                    floors.ReleasePlacement(footprint);
+                    SandboxInstallation = null;
+                });
+            return true;
+        }
+
+        private void InitializeSandboxInstallation()
+        {
+            if (FloorRules != null) return;
+            ownedSandboxFloors = gameObject.AddComponent<MapFloorRules>();
+            ownedSandboxFloors.BindLayout(mapPreview, selection);
+        }
+
+        private void ResetSandboxInstallation()
+        {
+            SandboxInstallationAiming = false;
+            sandboxInstallationOrder = null;
+            SandboxInstallationChoice = InstallationKind.SupplyStorage;
+            if (SandboxInstallation != null) SandboxInstallation.Remove();
+        }
+
+        private void ClearSandboxInstallation()
+        {
+            ResetSandboxInstallation();
+            if (ownedSandboxFloors == null) return;
+            ownedSandboxFloors.enabled = false;
+            Destroy(ownedSandboxFloors);
+            ownedSandboxFloors = null;
+        }
+    }
+}

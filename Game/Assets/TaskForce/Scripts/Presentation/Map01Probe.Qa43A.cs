@@ -93,19 +93,19 @@ namespace TaskForce.Rts
             yield return null;
             var pointer = camera.ViewCamera.WorldToScreenPoint(CampfirePad);
             if (!Check(Press("Grant Sandbox Storage") && Press("Aim Sandbox Storage"), "storage grant and aim")) yield break;
-            input.ConfirmSandboxStorage(pointer);
-            if (!Check(command.SandboxStorageWorking && Press("Cancel Sandbox Storage") &&
-                command.SandboxHasStorageItem && Press("Aim Sandbox Storage"), "placement cancellation")) yield break;
-            input.ConfirmSandboxStorage(pointer);
+            input.ConfirmSandboxInstallation(pointer);
+            if (!Check(command.SandboxInstallationWorking && Press("Cancel Sandbox Storage") &&
+                command.SandboxHasInstallationItem && Press("Aim Sandbox Storage"), "placement cancellation")) yield break;
+            input.ConfirmSandboxInstallation(pointer);
             yield return new WaitForSeconds(EquipmentContent.Find("supply-storage").Duration + .05f);
-            var chest = command.SandboxStorage;
-            if (!Check(chest != null && chest.Health == chest.Item.Definition.Magnitude && !command.SandboxHasStorageItem &&
+            var chest = command.SandboxInstallation;
+            if (!Check(chest != null && chest.Health == chest.Item.Definition.Magnitude && !command.SandboxHasInstallationItem &&
                 Press("Place Sandbox energy") && Press("Pick Up Sandbox Supply") && Press("Deposit Sandbox Storage") &&
-                chest.Storage.Count("energy") == 1 && Press("Retrieve Sandbox Storage") && !command.SandboxStorageWorking &&
+                chest.Storage.Count("energy") == 1 && Press("Retrieve Sandbox Storage") && !command.SandboxInstallationWorking &&
                 Press("Withdraw Sandbox Storage") && chest.Storage.StorageEmpty && Press("Retrieve Sandbox Storage"),
                 "storage placement, transfer and blocked recovery")) yield break;
             yield return new WaitForSeconds((float)Encounter.InstallationRecoverySeconds + .05f);
-            if (!Check(command.SandboxStorage == null && command.SandboxHasStorageItem &&
+            if (!Check(command.SandboxInstallation == null && command.SandboxHasInstallationItem &&
                 Press("Exit Sandbox Session") && Press("Close Sandbox Mode") && command.SandboxMember == null &&
                 command.ActiveEncounter == null && priorProfile == profile.Encode(), "recovery and sandbox exit")) yield break;
 
