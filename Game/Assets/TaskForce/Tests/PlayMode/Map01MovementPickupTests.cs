@@ -230,13 +230,17 @@ namespace TaskForce.Rts.Tests
             weather.options.fixedKind = WeatherKind.Fog;
             Assert.That(command.ActiveEncounter.RestoreWeather(weather), Is.True);
             Assert.That(scout.Navigation.Agent.Warp(new Vector3(-1050, 0, -1255)), Is.True);
-            var hidden = AddCrate(new Vector3(-1050, 0, -1490));
+            var hidden = AddCrate(new Vector3(-1050, 0, -1490), new ItemInstance(EquipmentContent.Find("gear.medical")));
             Vector2 hiddenPointer = Focus(hidden.Position + Vector3.up * .5f);
             Assert.That(command.ActiveEncounter.CanSquadSee(hidden.Position), Is.False);
             Assert.That(command.ActiveEncounter.PickSupply(Camera.main, hiddenPointer), Is.Null);
             Assert.That(scout.Progression.InvestSkill(GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
             Assert.That(command.UseSkill(scout, ClassSkills.ItemRadar, default, false), Is.EqualTo(SkillResult.Applied));
             Assert.That(command.ActiveEncounter.PickSupply(Camera.main, hiddenPointer), Is.SameAs(hidden));
+            var visibleProps = new List<SupportPropVisual>();
+            command.ActiveEncounter.ReadWorldSupportProps(visibleProps);
+            Assert.That(visibleProps.Exists(prop => prop.WorldEntityId == hidden.EntityId), Is.False,
+                "Radar-only pickups keep their generic marker without a specific prop binding.");
 
             var camera = Camera.main;
             camera.transform.position += Vector3.right * 1000;

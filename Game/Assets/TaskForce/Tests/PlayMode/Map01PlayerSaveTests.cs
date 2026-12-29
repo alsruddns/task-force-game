@@ -37,6 +37,26 @@ namespace TaskForce.Rts.Tests
             Directory.Delete(folder);
         }
 
+        private static List<SupportPropVisual> WorldSupportProps(Encounter encounter)
+        {
+            var props = new List<SupportPropVisual>();
+            encounter.ReadWorldSupportProps(props);
+            return props;
+        }
+
+        private static SupportPropVisual InstalledSupportProp(Encounter encounter, InstalledStructure structure)
+        {
+            var visual = WorldSupportProps(encounter).Single(prop => prop.WorldEntityId == structure.EntityId);
+            Assert.That(visual.DefinitionId, Is.EqualTo(structure.Item.Definition.Id));
+            Assert.That(visual.ItemInstanceId, Is.EqualTo(structure.Item.InstanceId));
+            Assert.That(visual.Position, Is.EqualTo(structure.transform.position));
+            Assert.That(visual.Rotation, Is.EqualTo(structure.transform.rotation));
+            Assert.That(visual.Floor, Is.EqualTo(1));
+            Assert.That(visual.Fallback, Is.EqualTo(SupportPropFallback.InstallationPlaceholder));
+            Assert.That(structure.GetComponentInChildren<Renderer>().enabled, Is.True);
+            return visual;
+        }
+
         private static string HudStatus() => GameObject.Find("Status").GetComponent<Text>().text;
 
         [UnityTest]
@@ -2568,8 +2588,18 @@ namespace TaskForce.Rts.Tests
             Assert.That(unit.Navigation.Agent.Warp(kitCrate.Position), Is.True);
             command.GetComponent<UnitSelection>().SelectSingle(unit, false);
             yield return null;
+            var groundVisual = WorldSupportProps(encounter).Single(prop => prop.WorldEntityId == kitCrate.EntityId);
+            Assert.That(groundVisual.DefinitionId, Is.EqualTo("gear.medical"));
+            Assert.That(groundVisual.Position, Is.EqualTo(kitCrate.Position));
+            Assert.That(groundVisual.Floor, Is.EqualTo(1));
+            Assert.That(groundVisual.Fallback, Is.EqualTo(SupportPropFallback.GroundMarker));
             Click("Take Treatment Button");
             Assert.That(kitCrate.IsEmpty, Is.True);
+            Assert.That(WorldSupportProps(encounter).Any(prop => prop.WorldEntityId == kitCrate.EntityId), Is.False);
+            Assert.That(encounter.TryReadCarriedSupportProp(unit, 0, out var carried), Is.True);
+            Assert.That(carried.WorldEntityId, Is.EqualTo(Guid.Empty));
+            Assert.That(carried.Fallback, Is.EqualTo(SupportPropFallback.InventoryLabel));
+            Assert.That(carried.ItemInstanceId, Is.EqualTo(groundVisual.ItemInstanceId));
             var kit = unit.Inventory.At(0);
             Assert.That(kit.Definition.Id, Is.EqualTo("gear.medical"));
             int cycles = encounter.Farming.Cycles;
@@ -2595,6 +2625,9 @@ namespace TaskForce.Rts.Tests
             unit = command.SquadMembers.Single();
             var restored = unit.Inventory.At(0);
             Assert.That(restored.InstanceId, Is.EqualTo(kit.InstanceId));
+            Assert.That(encounter.TryReadCarriedSupportProp(unit, 0, out carried), Is.True);
+            Assert.That(carried.DefinitionId, Is.EqualTo(groundVisual.DefinitionId));
+            Assert.That(carried.ItemInstanceId, Is.EqualTo(groundVisual.ItemInstanceId));
             Assert.That(restored.ReuseReadyAt - Time.timeAsDouble, Is.InRange(175d, 180d));
             command.GetComponent<UnitSelection>().SelectSingle(unit, false);
             Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.ItemUnavailable));
@@ -3499,6 +3532,14 @@ namespace TaskForce.Rts.Tests
             var clinic = Place("field-infirmary", pad + Vector3.forward * 12);
             var secondClinic = Place("field-infirmary", NearbyPad());
             var fire = Place("campfire", NearbyPad());
+            var lamp = Place("placed-light", NearbyPad());
+            var lampId = lamp.EntityId;
+            Assert.That(InstalledSupportProp(encounter, rest).State, Is.EqualTo(SupportPropVisualState.Enabled));
+            Assert.That(InstalledSupportProp(encounter, clinic).State, Is.EqualTo(SupportPropVisualState.Enabled));
+            Assert.That(InstalledSupportProp(encounter, fire).State, Is.EqualTo(SupportPropVisualState.Disabled));
+            Assert.That(InstalledSupportProp(encounter, lamp).State, Is.EqualTo(SupportPropVisualState.Disabled));
+            lamp.ToggleLight();
+            Assert.That(InstalledSupportProp(encounter, lamp).State, Is.EqualTo(SupportPropVisualState.Enabled));
             Assert.That(rest.MaximumHealth, Is.EqualTo(200));
             Assert.That(clinic.MaximumHealth, Is.EqualTo(300));
             Assert.That(fire.MaximumHealth, Is.EqualTo(150));
@@ -3557,6 +3598,9 @@ namespace TaskForce.Rts.Tests
             rest = encounter.Installations.Single(item => item.EntityId == rest.EntityId);
             clinic = encounter.Installations.Single(item => item.EntityId == clinic.EntityId);
             fire = encounter.Installations.Single(item => item.Kind == InstallationKind.Campfire);
+            lamp = encounter.Installations.Single(item => item.EntityId == lampId);
+            Assert.That(InstalledSupportProp(encounter, lamp).State, Is.EqualTo(SupportPropVisualState.Enabled));
+            Assert.That(InstalledSupportProp(encounter, fire).State, Is.EqualTo(SupportPropVisualState.Disabled));
             Assert.That(fire.Health, Is.EqualTo(150));
             Assert.That(fire.ExpiresAt - Time.timeAsDouble, Is.InRange(175d, 180d));
 
@@ -3572,7 +3616,10 @@ namespace TaskForce.Rts.Tests
             Assert.That(member.Inventory.At(0).InstanceId, Is.EqualTo(rest.Item.InstanceId));
             Assert.That(member.Inventory.At(0).InstallationHealth, Is.EqualTo(180));
             Assert.That(clinic.Active, Is.True);
+            fire.SetExpiry(Time.timeAsDouble);
+            Assert.That(InstalledSupportProp(encounter, fire).State, Is.EqualTo(SupportPropVisualState.Expired));
             encounter.AdvanceInstallations(fire.ExpiresAt, .01f);
+            Assert.That(WorldSupportProps(encounter).Any(prop => prop.WorldEntityId == fire.EntityId), Is.False);
             Assert.That(fire.Active, Is.False);
             Assert.That(clinic.Active, Is.True);
 
@@ -3848,6 +3895,7 @@ namespace TaskForce.Rts.Tests
             encounter.AdvanceInstallations(started + 3.1, .01f);
             var locker = encounter.Installations.Single();
             var lockerId = locker.EntityId;
+            Assert.That(InstalledSupportProp(encounter, locker).State, Is.EqualTo(SupportPropVisualState.StorageEmpty));
             Assert.That(locker.MaximumHealth, Is.EqualTo(400));
             Assert.That(owner.Inventory.At(0), Is.Null);
             command.GetComponent<RtsInputController>().SelectInstallation(locker);
@@ -3856,6 +3904,7 @@ namespace TaskForce.Rts.Tests
             Click("Supply storage deposit 1");
             Click("Supply storage deposit 2");
             Click("Supply storage deposit 3");
+            Assert.That(InstalledSupportProp(encounter, locker).State, Is.EqualTo(SupportPropVisualState.StorageOccupied));
             Assert.That(locker.Storage.At(0), Is.SameAs(energy));
             Assert.That(locker.Storage.At(1), Is.SameAs(stamina));
             Assert.That(locker.Storage.At(2), Is.SameAs(kit));
@@ -3871,6 +3920,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(encounter, Is.Not.Null);
             locker = encounter.Installations.Single();
             Assert.That(locker.EntityId, Is.EqualTo(lockerId));
+            Assert.That(InstalledSupportProp(encounter, locker).State, Is.EqualTo(SupportPropVisualState.StorageOccupied));
             Assert.That(locker.Item.InstanceId, Is.EqualTo(lockerItem.InstanceId));
             Assert.That(locker.Storage.At(0).InstanceId, Is.EqualTo(energy.InstanceId));
             Assert.That(locker.Storage.At(1).InstanceId, Is.EqualTo(stamina.InstanceId));
@@ -3914,6 +3964,10 @@ namespace TaskForce.Rts.Tests
             encounter.AdvanceInstallations(recovery + 2.1, .01f);
             Assert.That(locker.Active, Is.False);
             var recovered = ally.Inventory.At(3);
+            Assert.That(encounter.TryReadCarriedSupportProp(ally, 3, out var carriedLocker), Is.True);
+            Assert.That(carriedLocker.ItemInstanceId, Is.EqualTo(lockerItem.InstanceId));
+            Assert.That(carriedLocker.Fallback, Is.EqualTo(SupportPropFallback.InventoryLabel));
+            Assert.That(WorldSupportProps(encounter).Any(prop => prop.WorldEntityId == lockerId), Is.False);
             Assert.That(recovered.InstanceId, Is.EqualTo(lockerItem.InstanceId));
             Assert.That(recovered.InstallationHealth, Is.EqualTo(locker.Health));
             Assert.That(recovered.InstallationHealth, Is.InRange(360d, 361d));
