@@ -12,7 +12,9 @@ namespace TaskForce.Rts
         private float sandboxSeconds;
         private Button formationSandbox;
 
-        private GameObject sandboxSessionBar;
+        private GameObject sandboxSessionBar, sandboxStorageBar;
+        private Button sandboxStorageGrant, sandboxStorageAim, sandboxStorageRetrieve, sandboxStorageCancel, sandboxStorageDeposit, sandboxStorageWithdraw;
+        private Text sandboxStorageStatus;
         private RtsCameraController sandboxCamera;
         private MatchCameraPose sandboxCameraBefore;
         private Canvas sandboxGameplayHud;
@@ -49,6 +51,7 @@ namespace TaskForce.Rts
             Label(bar.transform, UiText.Get("SandboxWorldHelp", command.Display.Shortcuts.KeyLabel(ShortcutAction.WorldCommand)),
                 12, 39, 423, 32, 15);
             SaveButton(bar.transform, "Exit Sandbox Session", "SandboxExitMap", 439, 10, 135, CloseSandboxSession);
+            CreateSandboxStorageBar(saveBackdrop.transform.parent);
             CreateSandboxSupplies(bar.transform);
         }
 
@@ -60,6 +63,8 @@ namespace TaskForce.Rts
             command.ExitSandboxSession();
             sandboxSessionBar.SetActive(false);
             Destroy(sandboxSessionBar);
+            sandboxStorageBar.SetActive(false);
+            Destroy(sandboxStorageBar);
             sandboxCamera.RestoreMatchPose(sandboxCameraBefore);
             if (sandboxGameplayHud != null) sandboxGameplayHud.enabled = sandboxHudWasEnabled;
             overlay.SetActive(true);
@@ -67,6 +72,26 @@ namespace TaskForce.Rts
             DrawSandbox();
         }
 
+
+        private void CreateSandboxStorageBar(Transform parent)
+        {
+            var panel = Element<Image>(parent, "Sandbox Storage Controls", new Vector2(586, 119), new Vector2(0, 12));
+            panel.rectTransform.anchorMin = panel.rectTransform.anchorMax = panel.rectTransform.pivot = new Vector2(.5f, 0);
+            panel.color = new Color(.065f, .10f, .12f, .95f);
+            sandboxStorageBar = panel.gameObject;
+            Label(panel.transform, UiText.Get("InstallationSupplyStorage"), 12, 6, 181, 30, 17);
+            sandboxStorageStatus = Label(panel.transform, "", 201, 6, 373, 30, 14);
+            sandboxStorageGrant = SaveButton(panel.transform, "Grant Sandbox Storage", "SandboxStorageGrant", 12, 40, 181, command.GrantSandboxStorage);
+            sandboxStorageAim = SaveButton(panel.transform, "Aim Sandbox Storage", "SandboxStoragePlace", 201, 40, 181, command.AimSandboxStorage);
+            sandboxStorageDeposit = SaveButton(panel.transform, "Deposit Sandbox Storage", "SandboxStorageDeposit", 12, 78, 181,
+                () => command.TransferSandboxStorage(true));
+            sandboxStorageWithdraw = SaveButton(panel.transform, "Withdraw Sandbox Storage", "SandboxStorageWithdraw", 201, 78, 181,
+                () => command.TransferSandboxStorage(false));
+            sandboxStorageRetrieve = SaveButton(panel.transform, "Retrieve Sandbox Storage", "SandboxStorageRecover", 390, 78, 184,
+                command.BeginSandboxStorageRecovery);
+            sandboxStorageCancel = SaveButton(panel.transform, "Cancel Sandbox Storage", "SandboxStorageCancel", 390, 40, 184,
+                () => command.CancelSandboxStorageWork());
+        }
 
         private void CreateSandboxSupplies(Transform bar)
         {
@@ -112,6 +137,17 @@ namespace TaskForce.Rts
             sandboxCancelSupply.interactable = pileExists;
             sandboxSupplyStatus.text = UiText.Get(command.SandboxSupplyNotice ?? "SandboxSupplyChoose");
             var inventory = command.SandboxMember.Inventory;
+            var chest = command.SandboxStorage;
+            bool aimingOrWorking = command.SandboxStorageAiming || command.SandboxStorageWorking;
+            bool available = !aimingOrWorking && !inventory.IsUsing;
+            sandboxStorageGrant.interactable = available && chest == null && !command.SandboxHasStorageItem;
+            sandboxStorageAim.interactable = available && chest == null && command.SandboxHasStorageItem;
+            sandboxStorageDeposit.interactable = sandboxStorageWithdraw.interactable = sandboxStorageRetrieve.interactable =
+                available && chest != null;
+            sandboxStorageCancel.interactable = aimingOrWorking;
+            sandboxStorageStatus.text = chest == null ? UiText.Get("SandboxStorageAbsent") :
+                UiText.Get("SandboxStorageState", chest.Health, chest.MaximumHealth,
+                    UiText.Get(chest.Storage.StorageEmpty ? "SandboxStorageEmpty" : "SandboxStorageOccupied"));
             sandboxPickup.interactable = pileExists && !inventory.IsUsing;
             sandboxCancelUse.interactable = inventory.IsUsing;
             var slots = new StringBuilder();
@@ -131,7 +167,7 @@ namespace TaskForce.Rts
             {
                 var item = inventory.At(slot);
                 var button = sandboxUseSlots[slot];
-                button.interactable = item != null && !inventory.IsUsing;
+                button.interactable = available && UnitInventory.IsSandboxRecovery(item?.Definition);
                 button.GetComponentInChildren<Text>().text = UiText.Get("SandboxRecoverySlot", slot + 1,
                     slot == inventory.PendingUseSlot ? UiText.Get("SandboxRecoveryUsing") :
                     item == null ? UiText.Get("InventoryEmpty") : UiText.Get(item.Definition.LabelKey));

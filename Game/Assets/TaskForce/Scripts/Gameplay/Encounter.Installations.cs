@@ -9,8 +9,8 @@ namespace TaskForce.Rts
 
     public sealed partial class Encounter
     {
-        private enum InstallationAction { Place, Recover, Repair }
-        private sealed class InstallationOrder
+        internal enum InstallationAction { Place, Recover, Repair }
+        internal sealed class InstallationOrder
         {
             internal InstallationAction Action;
             internal ItemInstance Item;
@@ -19,6 +19,13 @@ namespace TaskForce.Rts
             internal float Yaw;
             internal int Slot;
             internal double EndsAt;
+
+            internal static InstallationOrder Place(int slot, ItemInstance item, Vector3 point, float yaw, double now) =>
+                new() { Action = InstallationAction.Place, Item = item, Slot = slot, Point = point, Yaw = yaw,
+                    EndsAt = now + item.Definition.Duration };
+
+            internal static InstallationOrder Recover(InstalledStructure target, double now) =>
+                new() { Action = InstallationAction.Recover, Target = target, EndsAt = now + InstallationRecoverySeconds };
         }
 
         private readonly List<InstalledStructure> installations = new();
@@ -57,9 +64,12 @@ namespace TaskForce.Rts
         }
 
         internal bool CanPlaceInstallation(Combatant actor, Vector3 point) => actor.CanUseSkill &&
-            supportFloors != null && (point - actor.transform.position).sqrMagnitude <= PlacementReach * PlacementReach &&
-            SameSupportFloor(actor.transform.position, point) &&
-            supportFloors.CheckPlacement(point, Time.timeAsDouble) == MapPlacementResult.Placed;
+            CanPlaceInstallationAt(supportFloors, actor.transform.position, point, Time.timeAsDouble);
+
+        internal static bool CanPlaceInstallationAt(MapFloorRules floors, Vector3 origin, Vector3 point, double now) =>
+            floors != null && (point - origin).sqrMagnitude <= PlacementReach * PlacementReach &&
+            floors.FloorAt(origin) == floors.FloorAt(point) &&
+            floors.CheckPlacement(point, now) == MapPlacementResult.Placed;
 
         internal bool CanPlaceSkillBarricade(Combatant actor, Vector3 point)
         {
@@ -80,11 +90,7 @@ namespace TaskForce.Rts
                 (item.Definition.Installation == InstallationKind.OccupiedStation && !scheduledSeatQa) ||
                 !CanPlaceInstallation(actor, point) || !float.IsFinite(yaw)) return false;
             actor.SetOrder(Order.Stop);
-            installationOrders[actor] = new InstallationOrder
-            {
-                Action = InstallationAction.Place, Item = item, Slot = slot, Point = point, Yaw = yaw,
-                EndsAt = now + item.Definition.Duration
-            };
+            installationOrders[actor] = InstallationOrder.Place(slot, item, point, yaw, now);
             return true;
         }
 
@@ -184,7 +190,7 @@ namespace TaskForce.Rts
         {
             if (!CanUseInstallation(actor, value) || !value.Recoverable) return false;
             actor.SetOrder(Order.Stop);
-            installationOrders[actor] = new InstallationOrder { Action = InstallationAction.Recover, Target = value, EndsAt = now + InstallationRecoverySeconds };
+            installationOrders[actor] = InstallationOrder.Recover(value, now);
             return true;
         }
 
@@ -317,20 +323,8 @@ namespace TaskForce.Rts
             if (value.Energy <= 0) value.Charging.Clear();
         }
 
-        private static bool CompleteRecovery(Combatant actor, InstalledStructure value)
-        {
-            if (!value.Recoverable) return false;
-            if (value.Item != null)
-            {
-                var item = value.Item;
-                if (!actor.InstallationOwner.Inventory.TryStore(item)) return false;
-                item.InstallationHealth = Math.Min(value.Health, value.BaseMaximumHealth);
-                item.InstallationMaximum = value.BaseMaximumHealth;
-                item.InstallationEnergy = value.Energy;
-            }
-            value.Remove();
-            return true;
-        }
+        private static bool CompleteRecovery(Combatant actor, InstalledStructure value) =>
+            value.TryRecoverTo(actor.InstallationOwner.Inventory);
 
         internal double CampfireRecoveryAt(Vector3 point, double now) =>
             InstallationRecoveryAt(InstallationKind.Campfire, point, now);

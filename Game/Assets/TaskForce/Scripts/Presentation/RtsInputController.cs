@@ -414,7 +414,7 @@ namespace TaskForce.Rts
             if (!command.AcceptsSandboxInput) return;
             if (keys?.escapeKey.wasPressedThisFrame == true)
             {
-                command.GetComponent<FormationPanel>().CloseSandboxSession();
+                if (!command.CancelSandboxStorageWork()) command.GetComponent<FormationPanel>().CloseSandboxSession();
                 return;
             }
             cameraController.Pan(ReadPan(keys), Time.unscaledDeltaTime);
@@ -427,9 +427,17 @@ namespace TaskForce.Rts
                 if (zoomDirection != 0) cameraController.Zoom(zoomDirection);
                 bool move = command.Display.Shortcuts.IsDefault(ShortcutAction.WorldCommand)
                     ? moveOrder.WasPressedThisFrame() : Pressed(keys, ShortcutAction.WorldCommand);
-                if (move) IssueWorldMove(position);
+                if (command.SandboxStorageAiming)
+                {
+                    if (move) command.CancelSandboxStorageWork();
+                    else if (select.WasPressedThisFrame()) ConfirmSandboxStorage(position);
+                }
+                else if (move) IssueWorldMove(position);
             }
         }
+
+        internal void ConfirmSandboxStorage(Vector2 pointer) =>
+            command.ConfirmSandboxStorage(TryPickGround(pointer, out var point) ? point : null);
 
         internal bool HandleEscape(bool allowPause = true)
         {
@@ -503,7 +511,11 @@ namespace TaskForce.Rts
                     if (command.TryPickSandboxSupply(cameraController.ViewCamera, position)) return;
                     if (TryPickGround(position, out var previewPoint))
                     {
-                        if (command.MoveSelected(previewPoint).MovedCount > 0) command.CancelSandboxRecovery();
+                        if (command.MoveSelected(previewPoint).MovedCount > 0)
+                        {
+                            command.CancelSandboxRecovery();
+                            command.CancelSandboxStorageWork();
+                        }
                     }
                     else command.RejectInvalidDestination();
                 }
@@ -558,8 +570,8 @@ namespace TaskForce.Rts
         }
 
         private bool TryPick(Ray ray, int mask, out RaycastHit hit) =>
-            command.FloorRules != null
-                ? command.FloorRules.Pick(ray, cameraController.ViewCamera.farClipPlane, mask, out hit)
+            (command.SandboxMember != null ? command.SandboxPlacementFloors : command.FloorRules) is MapFloorRules floors
+                ? floors.Pick(ray, cameraController.ViewCamera.farClipPlane, mask, out hit)
                 : Physics.Raycast(ray, out hit, cameraController.ViewCamera.farClipPlane, mask, QueryTriggerInteraction.Ignore);
 
         private bool IsOverUi(Vector2 position)

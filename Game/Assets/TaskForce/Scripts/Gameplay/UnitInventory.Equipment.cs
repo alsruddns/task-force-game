@@ -44,6 +44,16 @@ namespace TaskForce.Rts
             return SupplyActionResult.PartChanged;
         }
 
+        internal bool TryPlaceSandboxStorage(int slot, ItemInstance expected, System.Func<ItemInstance, bool> place)
+        {
+            if (!sandboxPack || IsUsing || (uint)slot >= generalCount || At(slot) != expected ||
+                expected?.Definition.Installation != InstallationKind.SupplyStorage || !place(expected))
+                return false;
+            RemoveFrom(slot, expected);
+            Changed?.Invoke();
+            return true;
+        }
+
         internal bool TryUsePointItem(Combatant actor, int slot, ItemInstance expected, System.Func<ItemDefinition, bool> place)
         {
             if (!CanUseInventory(actor) || actor.ActionBlocked || IsUsing || (uint)slot >= generalCount ||

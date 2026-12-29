@@ -59,6 +59,7 @@ namespace TaskForce.Rts
             selection.Register(preview);
             selection.SelectSingle(preview, false);
             SandboxMember = preview;
+            InitializeSandboxStorage();
             var maximum = SandboxRecoveryMaximum;
             SandboxRecovery = (maximum.Health, maximum.Energy, maximum.Stamina, false);
             sandboxEnteredFrame = Time.frameCount;
@@ -136,7 +137,7 @@ namespace TaskForce.Rts
         {
             if (!AcceptsSandboxInput) return;
             var pack = SandboxMember.Inventory;
-            if (pack.IsUsing) return;
+            if (pack.IsUsing || SandboxStorageWorking || SandboxStorageAiming) return;
             var result = pack.BeginSandboxRecovery(slot, Time.timeAsDouble,
                 definition => SandboxRecovery != ApplySandboxRecoveryValue(definition));
             if (result == SupplyActionResult.Treating) SandboxMember.Navigation.Stop();
@@ -150,7 +151,9 @@ namespace TaskForce.Rts
 
         private void Update()
         {
-            if (SandboxMember?.Inventory is not { IsUsing: true } pack || !AcceptsSandboxInput) return;
+            if (!AcceptsSandboxInput) return;
+            AdvanceSandboxStorage(Time.timeAsDouble);
+            if (SandboxMember.Inventory is not { IsUsing: true } pack) return;
             var result = pack.AdvanceSandboxRecovery(Time.timeAsDouble, definition =>
             {
                 var next = ApplySandboxRecoveryValue(definition);
@@ -177,6 +180,7 @@ namespace TaskForce.Rts
         {
             if (SandboxMember == null) return;
             var preview = SandboxMember;
+            ClearSandboxStorage();
             SandboxMember = null;
             SandboxPiles = Array.Empty<SupplyCrate>();
             SandboxSupplyOptions = Array.Empty<ItemDefinition>();

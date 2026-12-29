@@ -17,7 +17,7 @@ namespace TaskForce.Rts
         internal const double RecoveryHealthFraction = .9;
         internal double BaseMaximumHealth { get; private set; }
         internal double MaximumHealth => Kind == InstallationKind.ReconRadar ? BaseMaximumHealth :
-            BaseMaximumHealth * (1 + encounter.AuraAt(transform.position).InstallationHealth);
+            BaseMaximumHealth * (1 + (encounter?.AuraAt(transform.position).InstallationHealth ?? 0));
         internal float RevealRadius { get; private set; }
         internal double ExpiresAt { get; private set; } = double.PositiveInfinity;
         internal bool Timed => Kind is InstallationKind.ReconRadar or InstallationKind.Campfire;
@@ -110,6 +110,20 @@ namespace TaskForce.Rts
                 WasDestroyed = true;
                 Remove();
             }
+        }
+
+        internal bool TryRecoverTo(UnitInventory inventory)
+        {
+            if (!Recoverable) return false;
+            if (Item != null)
+            {
+                if (!inventory.TryStore(Item)) return false;
+                Item.InstallationHealth = Math.Min(Health, BaseMaximumHealth);
+                Item.InstallationMaximum = BaseMaximumHealth;
+                Item.InstallationEnergy = Energy;
+            }
+            Remove();
+            return true;
         }
 
         internal void Remove()
