@@ -24,6 +24,37 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void ApprovedBasicSupplySharesOneTableAndKeepsLegacyRunsResumable()
+        {
+            Assert.That(FarmPolicy.ApprovedBasicSupplies.Select(entry => (entry.id, entry.weight, entry.quantity)),
+                Is.EquivalentTo(new[]
+                {
+                    ("ammo.common", 25, 2), ("ammo.box", 20, 1), ("treatment", 20, 2),
+                    ("infection-cure", 15, 2), ("energy", 5, 2), ("health-up", 5, 1),
+                    ("mobility-up", 5, 1), ("stamina", 5, 2)
+                }));
+            var policy = new FarmPolicy();
+            var oldRun = new FarmSession(policy, 7, 123);
+            oldRun.Advance(0, (_, _, _) => null, (_, _) => FarmPlacement.Unsupported);
+            var newRun = new FarmSession(policy, 7, 123, approvedBasicSupply: true);
+            var legacy = newRun.RestorePreview(oldRun.Capture(new CheckpointRandom(1)));
+            Assert.That(legacy, Is.Not.Null);
+            legacy.Advance(210, (_, _, _) => null, (_, _) => FarmPlacement.Unsupported);
+            Assert.That(legacy.GuaranteedRolls, Is.EqualTo(175));
+
+            newRun.Advance(0, (_, _, _) => null, (_, _) => FarmPlacement.Unsupported);
+            var saved = newRun.Capture(new CheckpointRandom(1));
+            Assert.That(saved.guaranteed, Is.EqualTo(70));
+            var restored = oldRun.RestorePreview(saved);
+            Assert.That(restored, Is.Not.Null);
+            Assert.That(restored.Advance(0, (_, _, _) => null, (_, _) => FarmPlacement.Unsupported), Is.False);
+            restored.Advance(210, (_, _, _) => null, (_, _) => FarmPlacement.Unsupported);
+            Assert.That(restored.GuaranteedRolls, Is.EqualTo(140));
+            saved.basicSupplyVersion = 2;
+            Assert.That(oldRun.RestorePreview(saved), Is.Null);
+        }
+
+        [Test]
         public void ProductionSupportTicketsKeepTheApprovedWeightWithoutRedistribution()
         {
             var items = Enumerable.Range(0, 100).Select(Encounter.ProductionSupportForTicket).ToArray();

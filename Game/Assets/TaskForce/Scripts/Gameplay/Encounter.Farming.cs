@@ -37,7 +37,8 @@ namespace TaskForce.Rts
                 return;
             }
             positionRandom = new CheckpointRandom(matchSeed ^ FarmPositionSeedSalt);
-            Farming = new FarmSession(policy, farmLayout.regions.Length, matchSeed, fixedGenerators);
+            Farming = new FarmSession(policy, farmLayout.regions.Length, matchSeed, fixedGenerators,
+                approvedBasicSupply: !scheduledLootQa);
             farmStarted = Time.timeAsDouble;
             if (scheduledLootQa) PrepareScheduledLoot(policy, scheduledGearQa);
             if (!deferPopulation) AdvanceFarm(0);
@@ -63,8 +64,10 @@ namespace TaskForce.Rts
             ItemDefinition definition;
             switch (roll.Category)
             {
-                case "aid": definition = ItemDefinition.ForSupply(farmSupplies.treatment); break;
-                case "cure": definition = ItemDefinition.ForSupply(farmSupplies.infectionCure); break;
+                case "aid":
+                case "treatment": definition = ItemDefinition.ForSupply(farmSupplies.treatment); break;
+                case "cure":
+                case "infection-cure": definition = ItemDefinition.ForSupply(farmSupplies.infectionCure); break;
                 case "ammo.common": definition = ItemDefinition.Magazine; break;
                 case "ammo.box": definition = ItemDefinition.MagazineBox; break;
                 case "passive-gear":

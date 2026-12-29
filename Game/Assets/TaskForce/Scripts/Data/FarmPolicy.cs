@@ -40,6 +40,13 @@ namespace TaskForce.Rts
         [Min(1)] public int levelTwoAt = 900, levelThreeAt = 1800;
         [Min(0)] public int levelThreeLimit = 2, generatorLimit = 2;
 
+        internal static readonly Entry[] ApprovedBasicSupplies =
+        {
+            new("ammo.common", 25, 2), new("ammo.box", 20), new("treatment", 20, 2),
+            new("infection-cure", 15, 2), new("energy", 5, 2), new("health-up", 5),
+            new("mobility-up", 5), new("stamina", 5, 2)
+        };
+
         public Entry[] consumables =
         {
             new("ammo.common", 22, 2), new("ammo.box", 15), new("aid", 15, 2), new("cure", 10, 2),

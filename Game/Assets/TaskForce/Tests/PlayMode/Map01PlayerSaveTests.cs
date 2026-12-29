@@ -1587,6 +1587,84 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ApprovedBasicSupplyPlacesRealBundlesAndContinuesThroughMapMenu()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            yield return null;
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            Assert.That(encounter.ScheduledLoot, Is.Null);
+            var map = Resources.FindObjectsOfTypeAll<Map01Layout>().Single(asset => asset.name == "Map01Layout");
+            var terrain = new MapSupplyPlacement(map);
+            var approved = FarmPolicy.ApprovedBasicSupplies.ToDictionary(entry => entry.id, entry => entry.quantity);
+            Assert.That(encounter.Farming.GuaranteedRolls, Is.EqualTo(70));
+            var start = BasicGround();
+            Assert.That(start.Length, Is.EqualTo(encounter.Farming.SpawnedConsumables));
+            Assert.That(start.Length, Is.EqualTo(70));
+            VerifyBundles(start);
+            foreach (var region in map.regions)
+            {
+                float radius = map.farmingRegionRadius;
+                Assert.That(start.Count(crate => Mathf.Abs(crate.Position.x - region.center.x) <= radius &&
+                    Mathf.Abs(crate.Position.z - region.center.y) <= radius), Is.GreaterThanOrEqualTo(map.farming.minimumPerRegion), region.id);
+            }
+
+            var treatment = start.First(crate => crate.Equipment.Id == "treatment");
+            var unit = command.SquadMembers.Single();
+            Assert.That(unit.Navigation.Agent.Warp(treatment.Position), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            yield return null;
+            Click("Take Treatment Button");
+            Assert.That(treatment.IsEmpty, Is.True);
+            Assert.That(unit.Inventory.Quantity(0), Is.EqualTo(2));
+            var retained = BasicGround().Select(crate => crate.EntityId).ToArray();
+            var firstInventoryItem = unit.Inventory.At(0).InstanceId;
+
+            yield return SaveGeneratorAndReturn(profile, "Approved basic supply");
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, "Approved basic supply");
+            yield return null;
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter, Is.Not.Null);
+            Assert.That(saved.entities.farm.basicSupplyVersion, Is.EqualTo(1));
+            Assert.That(command.SquadMembers.Single().Inventory.At(0).InstanceId, Is.EqualTo(firstInventoryItem));
+            Assert.That(BasicGround().Select(crate => crate.EntityId), Is.EquivalentTo(retained));
+            encounter.AdvanceFarm(209.99);
+            Assert.That(encounter.Farming.GuaranteedRolls, Is.EqualTo(70));
+            encounter.AdvanceFarm(210);
+            Assert.That(encounter.Farming.GuaranteedRolls, Is.EqualTo(140));
+            var next = BasicGround().Where(crate => !retained.Contains(crate.EntityId)).ToArray();
+            Assert.That(next.Length, Is.EqualTo(70));
+            VerifyBundles(next);
+            Assert.That(next.Any(crate => crate.EntityId == treatment.EntityId), Is.False);
+            encounter.AdvanceFarm(210);
+            Assert.That(BasicGround().Length, Is.EqualTo(139));
+            Debug.Log($"TFCORE38D: start={start.Length}/70, next={next.Length}/70, startItems={start.Sum(crate => approved[crate == treatment ? "treatment" : crate.Equipment.Id])}, nextItems={next.Sum(crate => approved[crate.Equipment.Id])}, regions={map.regions.Length}.");
+
+            SupplyCrate[] BasicGround() => encounter.SupplyCrates.Where(crate =>
+                crate.Source == SupplySource.Farm && !crate.IsEmpty && crate.Equipment != null &&
+                approved.ContainsKey(crate.Equipment.Id)).ToArray();
+
+            void VerifyBundles(SupplyCrate[] crates)
+            {
+                foreach (var crate in crates)
+                {
+                    Assert.That(terrain.TryResolve(crate.Position, 1, out _), Is.True);
+                    var items = crate.CaptureSupply(Time.timeAsDouble, 1).items;
+                    Assert.That(items.Length, Is.EqualTo(approved[crate.Equipment.Id]), crate.Equipment.Id);
+                    if (crate.Equipment.Id == "ammo.box")
+                        Assert.That(items.Single().contents.Length, Is.EqualTo(4));
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ProvisionalFixedSupportDoesNotRespawnAfterPickupAndContinue()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
@@ -1724,7 +1802,7 @@ namespace TaskForce.Rts.Tests
             var encounter = command.ActiveEncounter;
             SkipRoamingFixture(encounter);
             Assert.That(encounter.ScheduledLoot, Is.Null);
-            Assert.That(encounter.Farming.GuaranteedRolls, Is.EqualTo(100));
+            Assert.That(encounter.Farming.GuaranteedRolls, Is.EqualTo(70));
             var start = SupportGround();
             for (int cycle = 1; start.Length == 0 && cycle < 8; cycle++)
             {
@@ -1760,7 +1838,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(SupportGround().Select(crate => crate.EntityId), Is.EquivalentTo(remaining));
             encounter.AdvanceFarm(nextAt);
             Assert.That(encounter.Farming.Cycles, Is.EqualTo(cycles + 1));
-            Assert.That(encounter.Farming.GuaranteedRolls, Is.EqualTo(100 + 75 * cycles));
+            Assert.That(encounter.Farming.GuaranteedRolls, Is.EqualTo(70 * (cycles + 1)));
             var next = SupportGround();
             Assert.That(next.Length - remaining.Length, Is.InRange(0, 5));
             if (saved.matchSeed == 123)

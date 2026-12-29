@@ -31,7 +31,7 @@ namespace TaskForce.Rts
             var command = GetComponent<UnitCommand>();
             var encounter = command.ActiveEncounter;
             bool authored = deployed && HasAuthoredPlacements(encounter, layout);
-            bool farming = authored && encounter.Farming?.GuaranteedRolls == 100;
+            bool farming = authored && encounter.Farming?.GuaranteedRolls == 70;
             bool objective = false;
             if (authored)
             {

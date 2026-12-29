@@ -6,17 +6,8 @@ namespace TaskForce.Rts
     public sealed partial class Encounter
     {
         private const string ReservedInstallation = EquipmentContent.OccupiedStationId;
-        private static readonly LootCandidate[] ApprovedBasicAndInstallationLoot =
+        private static readonly LootCandidate[] InstallationLoot =
         {
-            new("ammo.common", LootGroup.Basic, weight: 25, quantity: 2),
-            new("ammo.box", LootGroup.Basic, weight: 20),
-            new("treatment", LootGroup.Basic, weight: 20, quantity: 2),
-            new("infection-cure", LootGroup.Basic, weight: 15, quantity: 2),
-            new("energy", LootGroup.Basic, weight: 5, quantity: 2),
-            new("health-up", LootGroup.Basic, weight: 5),
-            new("mobility-up", LootGroup.Basic, weight: 5),
-            new("stamina", LootGroup.Basic, weight: 5, quantity: 2),
-
             new("barricade", LootGroup.Installation, weight: 25, quantity: 2),
             new("placed-light", LootGroup.Installation, weight: 20),
             new("generator", LootGroup.Installation, isGenerator: true, weight: 10),
@@ -28,8 +19,9 @@ namespace TaskForce.Rts
             new(ReservedInstallation, LootGroup.Installation, weight: 5)
         };
 
-        private static readonly LootCandidate[] InstallationLoot =
-            ApprovedBasicAndInstallationLoot.Where(candidate => candidate.Group == LootGroup.Installation).ToArray();
+        private static readonly LootCandidate[] ApprovedBasicAndInstallationLoot = FarmPolicy.ApprovedBasicSupplies
+            .Select(entry => new LootCandidate(entry.id, LootGroup.Basic, weight: entry.weight, quantity: entry.quantity))
+            .Concat(InstallationLoot).ToArray();
 
         internal static ItemDefinition ProductionSupportForTicket(int ticket)
         {

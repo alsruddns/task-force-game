@@ -68,7 +68,7 @@ namespace TaskForce.Rts.Tests
             var farm = encounter.Farming;
             Assert.That(farm, Is.Not.Null);
             Assert.That(farm.Cycles, Is.EqualTo(1));
-            Assert.That(farm.GuaranteedRolls, Is.EqualTo(100));
+            Assert.That(farm.GuaranteedRolls, Is.EqualTo(70));
             Assert.That(farm.Spawned, Is.GreaterThan(0));
             Assert.That(farm.MissingDefinitions, Is.GreaterThan(0));
             int fixedCount = command.EncyclopediaEquipment.Supplies.FixedPlacementCount;
@@ -103,7 +103,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(farm.Cycles, Is.EqualTo(1));
             encounter.AdvanceFarm(210);
             Assert.That(farm.Cycles, Is.EqualTo(2));
-            Assert.That(farm.GuaranteedRolls, Is.EqualTo(175));
+            Assert.That(farm.GuaranteedRolls, Is.EqualTo(140));
             Assert.That(untouched.IsEmpty, Is.False);
             Assert.That(encounter.SupplyCrates, Contains.Item(untouched));
         }

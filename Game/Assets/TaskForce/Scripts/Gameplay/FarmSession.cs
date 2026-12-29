@@ -38,6 +38,7 @@ namespace TaskForce.Rts
         private readonly int regions;
         private CheckpointRandom random;
         private int next;
+        private bool approvedBasicSupply;
         internal int Cycles { get; private set; }
         internal int LevelThreeCount { get; private set; }
         internal int GeneratorCount { get; private set; }
@@ -47,11 +48,12 @@ namespace TaskForce.Rts
         internal int MissingDefinitions { get; private set; }
         internal int Unplaced { get; private set; }
 
-        internal FarmSession(FarmPolicy policy, int regions, int seed, int fixedGenerators = 0)
+        internal FarmSession(FarmPolicy policy, int regions, int seed, int fixedGenerators = 0, bool approvedBasicSupply = false)
         {
             if (!policy.ValidFor(regions)) throw new ArgumentException("Invalid farming policy.", nameof(policy));
             this.policy = policy;
             this.regions = regions;
+            this.approvedBasicSupply = approvedBasicSupply;
             if (fixedGenerators < 0 || fixedGenerators > policy.generatorLimit)
                 throw new ArgumentOutOfRangeException(nameof(fixedGenerators));
             GeneratorCount = fixedGenerators;
@@ -62,19 +64,23 @@ namespace TaskForce.Rts
         {
             cycles = Cycles, next = next, levelThree = LevelThreeCount, generators = GeneratorCount,
             guaranteed = GuaranteedRolls, spawned = Spawned, consumables = SpawnedConsumables,
-            missing = MissingDefinitions, unplaced = Unplaced, choice = random.Snapshot, position = positions.Snapshot
+            missing = MissingDefinitions, unplaced = Unplaced, basicSupplyVersion = approvedBasicSupply ? 1 : 0,
+            choice = random.Snapshot, position = positions.Snapshot
         };
 
         internal FarmSession RestorePreview(FarmCheckpoint saved)
         {
-            if (saved?.Valid != true || saved.next != (long)saved.cycles * policy.intervalSeconds ||
-                saved.guaranteed != (saved.cycles == 0 ? 0 :
-                    policy.startingRolls + (long)(saved.cycles - 1) * policy.repeatRolls) ||
+            if (saved?.Valid != true || saved.basicSupplyVersion is < 0 or > 1 ||
+                saved.next != (long)saved.cycles * policy.intervalSeconds ||
+                saved.guaranteed != (saved.basicSupplyVersion == 1
+                    ? (long)saved.cycles * ScheduledLootSession.SlotCount(LootGroup.Basic, 0)
+                    : saved.cycles == 0 ? 0 : policy.startingRolls + (long)(saved.cycles - 1) * policy.repeatRolls) ||
                 saved.generators > policy.generatorLimit || saved.levelThree > policy.levelThreeLimit) return null;
             var restored = (FarmSession)MemberwiseClone();
             restored.random = CheckpointRandom.FromCheckpoint(saved.choice);
             restored.next = saved.next;
             restored.Cycles = saved.cycles;
+            restored.approvedBasicSupply = saved.basicSupplyVersion == 1;
             restored.LevelThreeCount = saved.levelThree;
             restored.GeneratorCount = saved.generators;
             restored.GuaranteedRolls = saved.guaranteed;
@@ -92,14 +98,16 @@ namespace TaskForce.Rts
             do
             {
                 int seconds = next;
-                int guaranteed = Cycles == 0 ? policy.startingRolls : policy.repeatRolls;
+                int guaranteed = approvedBasicSupply ? ScheduledLootSession.SlotCount(LootGroup.Basic, seconds) :
+                    Cycles == 0 ? policy.startingRolls : policy.repeatRolls;
+                var supplies = approvedBasicSupply ? FarmPolicy.ApprovedBasicSupplies : policy.consumables;
                 Cycles++;
                 next += policy.intervalSeconds;
                 int level = seconds >= policy.levelThreeAt ? 3 : seconds >= policy.levelTwoAt ? 2 : 1;
                 GuaranteedRolls += guaranteed;
                 int regional = regions * policy.minimumPerRegion;
                 for (int i = 0; i < guaranteed; i++)
-                    Generate(new Roll("consumables", Pick(policy.consumables),
+                    Generate(new Roll("consumables", Pick(supplies),
                         i < regional ? i / policy.minimumPerRegion : -1, seconds, level), resolve, place);
                 foreach (var group in policy.extraGroups)
                 {

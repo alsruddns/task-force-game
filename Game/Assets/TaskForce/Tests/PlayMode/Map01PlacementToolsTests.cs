@@ -20,7 +20,7 @@ namespace TaskForce.Rts.Tests
             var encounter = command.ActiveEncounter;
             var map = Resources.FindObjectsOfTypeAll<Map01Layout>().First(asset => asset.name == "Map01Layout");
             Assert.That(Map01Probe.HasAuthoredPlacements(encounter, map), Is.True);
-            Assert.That(encounter.Farming.GuaranteedRolls, Is.EqualTo(100));
+            Assert.That(encounter.Farming.GuaranteedRolls, Is.EqualTo(70));
             Assert.That(encounter.SideObjectives.Sites.Select(site => site.Id),
                 Is.EquivalentTo(new[] { SurvivalObjectiveRules.Rescue, SurvivalObjectiveRules.Research }));
         }
