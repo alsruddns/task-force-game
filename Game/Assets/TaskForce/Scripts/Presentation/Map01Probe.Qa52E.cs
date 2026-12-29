@@ -89,15 +89,17 @@ namespace TaskForce.Rts
             var installation = GameObject.Find("Installation panel")?.GetComponent<RectTransform>();
             var rescue = GameObject.Find("Map01 Evacuation")?.GetComponent<RectTransform>();
             var minimap = GameObject.Find("Map01 Minimap")?.GetComponent<RectTransform>();
+            var radio = GameObject.Find("Weather Radio Panel")?.GetComponent<RectTransform>();
             var warning = GameObject.Find("Regional Weather Alert")?.GetComponent<Text>();
             if (!Check52E(encounter.Weather.Warning.RegionId == "port" &&
                 warning != null && warning.text.Contains(UiText.Get("WeatherEarthquake")), "restored regional warning")) yield break;
-            if (!Check52E(installation != null && rescue != null && minimap != null &&
+            if (!Check52E(installation != null && rescue != null && minimap != null && radio != null &&
                 installation.anchorMin == new Vector2(1, 0) && selection.Selected.Count == 8 &&
                 encounter.Actors.All(actor => actor == null || !actor.Enemy), "eight member HUD and installation dock")) yield break;
             if (render && !Check52E(!Bounds52E(installation).Overlaps(Bounds52E(rescue)) &&
                 !Bounds52E(installation).Overlaps(Bounds52E(warning.rectTransform)) &&
-                !Bounds52E(installation).Overlaps(Bounds52E(minimap)), "rendered HUD clearance")) yield break;
+                !Bounds52E(installation).Overlaps(Bounds52E(minimap)) &&
+                !Bounds52E(radio).Overlaps(Bounds52E(warning.rectTransform)), "rendered HUD clearance")) yield break;
             if (!Check52E(profile.Encode() == original && command.PlayerSaves == null, "in-memory profile isolation")) yield break;
 
             if (render && !Check52E(Capture52E(args[captureOption + 1], camera.ViewCamera, hud.GameplayCanvas),

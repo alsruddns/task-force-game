@@ -27,6 +27,7 @@ namespace TaskForce.Rts
         private void CreateRegionalWeatherMap(Transform canvas)
         {
             regionalAlert = CreateLabel("Regional Weather Alert", objectivePanel, 0, -MinimapTop, 310);
+            regionalAlert.rectTransform.anchorMin = regionalAlert.rectTransform.anchorMax = Vector2.zero;
             regionalAlert.fontSize = 12;
             regionalAlert.raycastTarget = false;
             regionalAlert.gameObject.SetActive(false);
@@ -222,7 +223,7 @@ namespace TaskForce.Rts
                 return;
             }
             var stamp = (UiText.IsKorean, warning.Kind, warning.Level, warning.RegionId, (int)System.Math.Ceiling(warning.Remaining));
-            regionalAlert.gameObject.SetActive(preparing);
+            SetRegionalAlertVisible(preparing);
             if (preparing && shownRegionalWarning != stamp)
             {
                 shownRegionalWarning = stamp;
@@ -244,9 +245,16 @@ namespace TaskForce.Rts
             }
         }
 
+        private void SetRegionalAlertVisible(bool visible)
+        {
+            if (regionalAlert.gameObject.activeSelf == visible) return;
+            regionalAlert.gameObject.SetActive(visible);
+            RefreshRadioLayout();
+        }
+
         private void HideRegionalWeatherHud()
         {
-            regionalAlert.gameObject.SetActive(false);
+            SetRegionalAlertVisible(false);
             if (disasterMap == null) return;
             mapDistrict.gameObject.SetActive(false);
             foreach (var hazard in mapHazards) hazard.gameObject.SetActive(false);
