@@ -7,6 +7,8 @@ namespace TaskForce.Rts
     public sealed partial class PrototypeHud
     {
         private const float MapInset = .055f;
+        private const float MinimapRightMargin = 16, MinimapBottomMargin = 12;
+        private const float MinimapMaximumSize = 180, MinimapCaptionRise = 19;
         private RectTransform disasterMap, mapDistrict, mapEvacuation, mapCameraArea, mapCameraDot;
         private Canvas mapCanvas;
         private Text mapTitle, regionalAlert;
@@ -27,7 +29,7 @@ namespace TaskForce.Rts
             if (!command.HasMapSettlement || command.MinimapLayout == null) return;
             mapCanvas = canvas.GetComponentInParent<Canvas>();
             disasterMap = CreatePanel("Map01 Minimap", canvas, new Vector2(1, 0),
-                new Vector2(-16, 12), new Vector2(180, 180));
+                new Vector2(-MinimapRightMargin, MinimapBottomMargin), new Vector2(MinimapMaximumSize, MinimapMaximumSize));
             var baseOutline = CreateBarPart("Map01 outline", disasterMap, new Color(.35f, .45f, .47f));
             SetMapRect(baseOutline, Vector2.one * .045f, Vector2.one * .955f);
             var interior = CreateBarPart("Map01 surface", disasterMap, new Color(.13f, .22f, .19f));
@@ -44,7 +46,7 @@ namespace TaskForce.Rts
             });
             trigger.triggers.Add(click);
 
-            mapTitle = CreateLabel("Minimap caption", disasterMap, 6, -19, 168);
+            mapTitle = CreateLabel("Minimap caption", disasterMap, 6, -MinimapCaptionRise, 168);
             mapTitle.fontSize = 11;
             mapTitle.raycastTarget = false;
             mapTitleKorean = UiText.IsKorean;
@@ -178,7 +180,7 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal static float MinimapSize(float canvasWidth) => Mathf.Clamp(canvasWidth * .5f - 284f, 96f, 180f);
+        internal static float MinimapSize(float canvasWidth) => Mathf.Clamp(canvasWidth * .5f - 284f, 96f, MinimapMaximumSize);
 
         private Camera MinimapEventCamera =>
             mapCanvas == null || mapCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : mapCanvas.worldCamera;

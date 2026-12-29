@@ -165,6 +165,127 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator RenderInstallationHudClearance()
+        {
+            var args = Environment.GetCommandLineArgs();
+            int option = Array.IndexOf(args, "-tfInstallationHudCapture");
+            if (option < 0) Assert.Ignore("Run with -tfInstallationHudCapture and a fresh output directory.");
+            Assert.That(Application.isBatchMode && !TraitProfile.RegularProfileAllowed, Is.True);
+            Assert.That(SystemInfo.graphicsDeviceType, Is.EqualTo(GraphicsDeviceType.Direct3D11));
+            Assert.That(option + 1, Is.LessThan(args.Length));
+            var directory = args[option + 1];
+            Assert.That(Path.IsPathFullyQualified(directory) && !Directory.Exists(directory), Is.True);
+            Directory.CreateDirectory(directory);
+            bool baseline = Array.IndexOf(args, "-tfInstallationHudBaseline") >= 0;
+            var rows = new List<string> { "image\tpanel\tscreenBounds\tcanvasScale\toffscreenPx\tcheck" };
+            var measures = new List<string>();
+            string language = UiText.PreferredLanguage;
+            try
+            {
+                UiText.SetLanguage(UiText.KoreanAvailable ? UiText.KoreanCode : UiText.EnglishCode, persist: false);
+                foreach (int count in baseline ? new[] { 8 } : new[] { 1, 8 })
+                {
+                    yield return SceneManager.LoadSceneAsync("Map01");
+                    yield return null;
+                    var command = StartCaptureMatch(count);
+                    var lead = command.SquadMembers[0];
+                    var selection = command.GetComponent<UnitSelection>();
+                    var input = command.GetComponent<RtsInputController>();
+                    var camera = input.CameraController;
+                    var pad = Map01Probe.CampfirePad;
+                    for (int index = 1; index < count; index++)
+                    {
+                        Vector2 offset = new(5 + 3 * (index % 4), 2 + 4 * (index / 4));
+                        Assert.That(MapRoute.TryGround(MapRoute.Flat(pad) + offset, out var point), Is.True);
+                        Assert.That(command.SquadMembers[index].Navigation.Agent.Warp(point), Is.True);
+                    }
+                    Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(lead, pad, Vector3.back), Is.True);
+                    selection.SelectSingle(lead, false);
+                    yield return null;
+                    yield return null;
+                    var item = new ItemInstance(InventoryCatalog.FindPickup("placed-light"));
+                    Assert.That(lead.Inventory.TryStore(item), Is.True);
+                    Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.AimItem));
+                    input.ConfirmInventoryPoint(pad);
+                    var encounter = command.ActiveEncounter;
+                    encounter.AdvanceInstallations(Time.timeAsDouble + item.Definition.Duration + .1, .01f);
+                    var light = encounter.Installations.Single();
+                    input.SelectInstallation(light);
+                    yield return null;
+                    Click("Operate installation");
+                    Assert.That(light.LightOn, Is.True);
+                    foreach (var member in command.SquadMembers.Skip(1)) selection.SelectSingle(member, true);
+                    Assert.That(selection.Selected.Count, Is.EqualTo(count));
+                    Assert.That(encounter.Actors.All(actor => actor == null || !actor.Enemy), Is.True);
+                    camera.FocusMapPoint(pad + new Vector3(6, 0, 4));
+
+                    var sizeModes = new[] { new Vector2Int(1280, 720), new Vector2Int(1920, 1080), new Vector2Int(2560, 1440) };
+                    foreach (bool emphasis in baseline ? new[] { false } : new[] { false, true })
+                    {
+                        command.Display.SetSelectionEmphasis(emphasis ? SelectionEmphasis.All : 0);
+                        yield return null;
+                        foreach (var size in sizeModes)
+                        {
+                            if (baseline && size.x == 1280) continue;
+                            var name = $"{count}-{size.x}-{(emphasis ? "emphasis" : "default")}";
+                            var panels = new[] { "Map01 Evacuation", "Weather Radio Panel", "Map01 Minimap",
+                                "Minimap caption", "Squad Roster HUD", "Inventory Panel", "Installation panel" };
+                            CaptureCameraFrame(directory, name, size, command, camera, lead, false, panels, measures, rows,
+                                view => AssertInstallationHud(view, input, size, panels, baseline));
+                        }
+                    }
+                    if (baseline) continue;
+                    Click("Open allied supplies");
+                    yield return null;
+                    var suppliesPanels = new[] { "Map01 Evacuation", "Weather Radio Panel", "Map01 Minimap",
+                        "Squad Roster HUD", "Inventory Panel", "Installation panel", "Allied supplies panel" };
+                    CaptureCameraFrame(directory, $"{count}-1920-supplies", new Vector2Int(1920, 1080), command, camera,
+                        lead, false, suppliesPanels, measures, rows, view =>
+                        {
+                            var detail = ScreenBounds(GameObject.Find("Installation panel").GetComponent<RectTransform>(), view);
+                            var supplies = ScreenBounds(GameObject.Find("Allied supplies panel").GetComponent<RectTransform>(), view);
+                            var rescue = ScreenBounds(GameObject.Find("Map01 Evacuation").GetComponent<RectTransform>(), view);
+                            Assert.That(supplies.Overlaps(detail) || supplies.Overlaps(rescue), Is.False);
+                            Assert.That(input.AllowsSupplyPreview(supplies.center), Is.False);
+                        });
+                    Click("Allied supply 1");
+                    Assert.That(input.SelectedInstallation, Is.SameAs(light));
+                    Assert.That(GameObject.Find("Allied supplies panel"), Is.Null);
+                }
+            }
+            finally
+            {
+                UiText.SetLanguage(language, persist: false);
+                File.WriteAllLines(Path.Combine(directory, "layout.tsv"), rows);
+            }
+        }
+
+        private static void AssertInstallationHud(Camera view, RtsInputController input,
+            Vector2Int size, string[] panels, bool baseline)
+        {
+            var detail = Bounds("Installation panel");
+            Assert.That(detail.Overlaps(Bounds("Map01 Evacuation")), Is.EqualTo(baseline));
+            Assert.That(detail.Overlaps(Bounds("Weather Radio Panel")), Is.EqualTo(baseline));
+            if (baseline) return;
+
+            foreach (string panel in panels)
+            {
+                var rect = Bounds(panel);
+                Assert.That(rect.xMin, Is.GreaterThanOrEqualTo(-.5f), panel);
+                Assert.That(rect.yMin, Is.GreaterThanOrEqualTo(-.5f), panel);
+                Assert.That(rect.xMax, Is.LessThanOrEqualTo(size.x + .5f), panel);
+                Assert.That(rect.yMax, Is.LessThanOrEqualTo(size.y + .5f), panel);
+                if (panel != "Installation panel") Assert.That(detail.Overlaps(rect), Is.False, panel);
+            }
+            var status = GameObject.Find("Installation status").GetComponent<Text>();
+            Assert.That(status.preferredHeight, Is.LessThanOrEqualTo(status.rectTransform.rect.height + .5f));
+            Assert.That(input.AllowsSupplyPreview(detail.center), Is.False);
+            Assert.That(input.AllowsSupplyPreview(new Vector2(size.x * .5f, size.y * .5f)), Is.True);
+
+            Rect Bounds(string name) => ScreenBounds(GameObject.Find(name).GetComponent<RectTransform>(), view);
+        }
+
         private static UnitCommand StartCaptureMatch(int count)
         {
             var command = Object.FindFirstObjectByType<UnitCommand>();
@@ -177,7 +298,7 @@ namespace TaskForce.Rts.Tests
 
         private static void CaptureCameraFrame(string directory, string name, Vector2Int size, UnitCommand command,
             RtsCameraController camera, SquadUnit member, bool measureMesh, string[] panels,
-            List<string> measures, List<string> layout)
+            List<string> measures, List<string> layout, Action<Camera> inspect = null)
         {
             const int uiLayer = 5;
             var view = camera.ViewCamera;
@@ -217,6 +338,7 @@ namespace TaskForce.Rts.Tests
                 measures.Add(FormattableString.Invariant(
                     $"{name}\t{size.x}x{size.y}\t{command.GetComponent<UnitSelection>().Selected.Count}\t{camera.ZoomSize:F2}\t{camera.Pitch:F2}\t{actualPitch:F2}\t{Vector3.Distance(view.transform.position, pivot):F2}\t{projected:F1}\t{pixels.Item1}\t{pixels.Item2}"));
                 RecordUi(name, panels, view, size, layout);
+                inspect?.Invoke(view);
 
                 void ReadFrame()
                 {

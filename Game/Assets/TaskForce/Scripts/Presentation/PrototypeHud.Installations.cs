@@ -68,8 +68,11 @@ namespace TaskForce.Rts
         private void CreateInstallationPanel(Transform canvas)
         {
             if (!command.IsMapPreview) return;
-            installationPanel = CreatePanel("Installation panel", canvas, new Vector2(0, .5f),
-                new Vector2(16, 25), new Vector2(300, 132));
+            // Leave the left column to evacuation and weather. The minimap caption sits above its panel.
+            const float gap = 8;
+            float bottom = MinimapBottomMargin + MinimapMaximumSize + MinimapCaptionRise + gap;
+            installationPanel = CreatePanel("Installation panel", canvas, new Vector2(1, 0),
+                new Vector2(-MinimapRightMargin, bottom), new Vector2(300, 132));
             installationStatus = CreateLabel("Installation status", installationPanel, 8, 6, 280);
             PositionTop(installationStatus.rectTransform, 8, 6, 280, 56);
             installationToggle = CreateHudButton(installationPanel, "Operate installation", 62, out installationToggleLabel, 8, 140);

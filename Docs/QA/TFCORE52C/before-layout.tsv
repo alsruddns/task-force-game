@@ -1,0 +1,21 @@
+image	panel	screenBounds	canvasScale	offscreenPx	check
+8-1920-default	Map01 Evacuation	19.2,562.8,403.2,105.6	1.200	0.0	preferredHeightOverflows=0
+8-1920-default	Weather Radio Panel	19.2,498.0,403.2,58.8	1.200	0.0	preferredHeightOverflows=0
+8-1920-default	Map01 Minimap	1684.8,14.4,216.0,216.0	1.200	0.0	preferredHeightOverflows=0
+8-1920-default	Minimap caption	1692.0,226.8,201.6,26.4	1.200	0.0	preferredHeightOverflows=0
+8-1920-default	Squad Roster HUD	648.0,134.4,624.0,93.6	1.200	0.0	preferredHeightOverflows=2
+8-1920-default	Inventory Panel	14.4,14.4,424.8,90.0	1.200	0.0	preferredHeightOverflows=0
+8-1920-default	Installation panel	19.2,471.6,360.0,196.8	1.200	0.0	preferredHeightOverflows=0
+8-1920-default	Map01 Evacuation / Installation panel	-	-	-	overlap=360.0x105.6
+8-1920-default	Weather Radio Panel / Installation panel	-	-	-	overlap=360.0x58.8
+8-1920-default	Map01 Minimap / Minimap caption	-	-	-	overlap=201.6x3.6
+8-2560-default	Map01 Evacuation	25.6,750.4,537.6,140.8	1.600	0.0	preferredHeightOverflows=0
+8-2560-default	Weather Radio Panel	25.6,664.0,537.6,78.4	1.600	0.0	preferredHeightOverflows=0
+8-2560-default	Map01 Minimap	2246.4,19.2,288.0,288.0	1.600	0.0	preferredHeightOverflows=0
+8-2560-default	Minimap caption	2256.0,302.4,268.8,35.2	1.600	0.0	preferredHeightOverflows=0
+8-2560-default	Squad Roster HUD	864.0,179.2,832.0,124.8	1.600	0.0	preferredHeightOverflows=2
+8-2560-default	Inventory Panel	19.2,19.2,566.4,120.0	1.600	0.0	preferredHeightOverflows=0
+8-2560-default	Installation panel	25.6,628.8,480.0,262.4	1.600	0.0	preferredHeightOverflows=0
+8-2560-default	Map01 Evacuation / Installation panel	-	-	-	overlap=480.0x140.8
+8-2560-default	Weather Radio Panel / Installation panel	-	-	-	overlap=480.0x78.4
+8-2560-default	Map01 Minimap / Minimap caption	-	-	-	overlap=268.8x4.8
