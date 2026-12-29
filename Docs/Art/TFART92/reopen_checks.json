@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "mesh_count": 1,
+  "geometry_sha256": "074db2677d9f4ef7a54ee1884314af1a18495617174471317b515931d1335ca8",
+  "closed_mesh_components": 63,
+  "boundary_edges": 0,
+  "non_manifold_edges": 0,
+  "positive_signed_volume_components": 63,
+  "separate_intersecting_visual_shells_not_union": true,
+  "geometry_min_z": 0.4386861324310303,
+  "external_textures": 0,
+  "no_rig_or_animation": true
+}

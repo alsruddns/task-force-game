@@ -1,0 +1,34 @@
+{
+  "asset": "TF_ART92_InfectedCrow_StaticCandidate",
+  "mesh_objects": 1,
+  "vertices": 4236,
+  "triangles": 8220,
+  "material_slots": 6,
+  "materials": [
+    "ART92 charcoal black plumage",
+    "ART92 subdued blue-black feather",
+    "ART92 matte graphite beak",
+    "ART92 dark eye surround",
+    "ART92 dull ivory-green asymmetrical eye motif",
+    "ART92 muted ashen-violet mantle"
+  ],
+  "dimensions_art_units": [
+    2.000978708267212,
+    1.3222405910491943,
+    0.3590550422668457
+  ],
+  "geometry_min_z": 0.4386861324310303,
+  "origin": [
+    0.0,
+    0.0,
+    -5.960464477539063e-08
+  ],
+  "geometry_sha256": "074db2677d9f4ef7a54ee1884314af1a18495617174471317b515931d1335ca8",
+  "external_textures": 0,
+  "animation": false,
+  "rig": false,
+  "game_integration": false,
+  "source": "New original Blender procedural geometry and materials only. No external model or texture.",
+  "render_count": 3,
+  "renderer": "Blender 4.3.2 Cycles CPU 2 threads 20 samples"
+}
