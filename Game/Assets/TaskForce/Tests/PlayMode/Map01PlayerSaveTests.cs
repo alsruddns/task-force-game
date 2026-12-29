@@ -1463,6 +1463,170 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SandboxGeneratorChargesWithinReachAndClearsWithoutChangingStandardSaves()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            yield return null;
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return SaveGeneratorAndReturn(profile, "Before sandbox generator");
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            string account = profile.Encode();
+            var files = Directory.GetFiles(folder, "*", SearchOption.AllDirectories)
+                .ToDictionary(path => path, File.ReadAllBytes);
+            Assert.That(files, Is.Not.Empty);
+
+            Click("Open Sandbox Mode");
+            Click("Enter Sandbox Session");
+            yield return null;
+            yield return null;
+            var member = command.SandboxMember;
+            var floors = command.SandboxPlacementFloors;
+            var input = command.GetComponent<RtsInputController>();
+            Vector3 point = Map01Probe.CampfirePad;
+            const string id = "generator";
+            var definition = EquipmentContent.Find(id);
+
+            Click("Set Sandbox Recovery Sample");
+            Click("Open Sandbox Presets");
+            GameObject.Find("Sandbox Preset Name").GetComponent<InputField>().text = "Generator baseline";
+            Click("Save Sandbox Preset");
+            Click("Close Sandbox Presets");
+            yield return null;
+            yield return FocusPad();
+
+            GrantKit();
+            var kit = member.Inventory.At(0);
+            BeginPlacement();
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(member.Inventory.At(0), Is.SameAs(kit));
+            AssertCleanup();
+
+            BeginPlacement();
+            command.AdvanceSandboxInstallations(Time.timeAsDouble + definition.Duration - .25, 0);
+            Assert.That(command.SandboxInstallation, Is.Null);
+            command.AdvanceSandboxInstallations(Time.timeAsDouble + definition.Duration + .05, 0);
+            var generator = command.SandboxInstallation;
+            Assert.That(generator, Is.Not.Null);
+            Assert.That(generator.Health, Is.EqualTo(definition.Magnitude));
+            Assert.That(generator.MaximumEnergy, Is.EqualTo(250));
+            Assert.That(generator.Energy, Is.EqualTo(100));
+            Assert.That(member.Inventory.Count(id), Is.Zero);
+
+            Assert.That(MapRoute.TryGround(MapRoute.Flat(point) + Vector2.right * 115, out var outside), Is.True);
+            Assert.That(member.Navigation.Agent.Warp(outside), Is.True);
+            Click("Toggle Sandbox Generator");
+            Assert.That(command.SandboxGeneratorCharging, Is.False);
+            command.AdvanceSandboxInstallations(Time.timeAsDouble, 1);
+            Assert.That(generator.Energy, Is.EqualTo(101.5));
+            Assert.That(command.SandboxRecovery.Energy, Is.Zero);
+
+            yield return FocusPad();
+            Click("Toggle Sandbox Generator");
+            Assert.That(command.SandboxGeneratorCharging, Is.True);
+            double before = generator.Energy;
+            command.AdvanceSandboxInstallations(Time.timeAsDouble, 1);
+            Assert.That(command.SandboxRecovery.Energy, Is.EqualTo(10));
+            Assert.That(generator.Energy, Is.EqualTo(before + 1.5 - 10));
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(command.SandboxGeneratorCharging, Is.False);
+            Click("Toggle Sandbox Generator");
+            Assert.That(command.SandboxGeneratorCharging, Is.True);
+            Assert.That(member.Navigation.Agent.Warp(outside), Is.True);
+            command.AdvanceSandboxInstallations(Time.timeAsDouble, 1);
+            Assert.That(command.SandboxGeneratorCharging, Is.False);
+            Assert.That(command.SandboxRecovery.Energy, Is.EqualTo(10));
+
+            yield return FocusPad();
+            Click("Toggle Sandbox Generator");
+            Assert.That(command.SandboxGeneratorCharging, Is.True);
+            generator.TransferEnergy(generator.Energy - 1);
+            command.AdvanceSandboxInstallations(Time.timeAsDouble, 1);
+            Assert.That(command.SandboxRecovery.Energy, Is.EqualTo(12.5));
+            Assert.That(generator.Energy, Is.Zero);
+            Assert.That(command.SandboxGeneratorCharging, Is.False);
+
+            Click("Retrieve Sandbox Storage");
+            double retrievedEnergy = generator.Energy;
+            command.AdvanceSandboxInstallations(Time.timeAsDouble + Encounter.InstallationRecoverySeconds + .05, 0);
+            Assert.That(member.Inventory.At(0), Is.SameAs(kit));
+            Assert.That(kit.InstallationEnergy, Is.EqualTo(retrievedEnergy));
+            AssertCleanup();
+
+            PlaceKit();
+            Click("Reset Sandbox Session");
+            AssertCleanup();
+            Assert.That(member.Inventory.Count(id), Is.Zero);
+
+            yield return null;
+            yield return FocusPad();
+            GrantKit();
+            PlaceKit();
+            Click("Open Sandbox Presets");
+            Click("Load Sandbox Preset");
+            Click("Close Sandbox Presets");
+            AssertCleanup();
+            Assert.That(member.Inventory.Count(id), Is.Zero);
+            Assert.That(command.SandboxRecovery.Energy, Is.Zero);
+
+            yield return null;
+            yield return FocusPad();
+            GrantKit();
+            PlaceKit();
+            Click("Toggle Sandbox Generator");
+            Assert.That(command.SandboxGeneratorCharging, Is.True);
+            Click("Exit Sandbox Session");
+            AssertCleanup();
+            Assert.That(profile.Encode(), Is.EqualTo(account));
+            Assert.That(Directory.GetFiles(folder, "*", SearchOption.AllDirectories), Is.EquivalentTo(files.Keys));
+            foreach (var file in files) Assert.That(File.ReadAllBytes(file.Key), Is.EqualTo(file.Value));
+            Click("Close Sandbox Mode");
+            var (resumed, _) = ContinueGeneratorSave(profile, "Before sandbox generator");
+            Assert.That(resumed.ActiveEncounter.IsProductionSurvival, Is.True);
+            Assert.That(resumed.SandboxMember, Is.Null);
+
+            IEnumerator FocusPad()
+            {
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, point, Vector3.back), Is.True);
+                input.CameraController.FocusMapPoint(point);
+                yield return null;
+            }
+
+            void GrantKit()
+            {
+                Click("Select Sandbox Generator");
+                Click("Grant Sandbox Storage");
+                Assert.That(member.Inventory.Count(id), Is.EqualTo(1));
+                Assert.That(GameObject.Find("Grant Sandbox Storage").GetComponent<Button>().interactable, Is.False);
+            }
+
+            void BeginPlacement()
+            {
+                Click("Aim Sandbox Storage");
+                input.ConfirmSandboxInstallation(input.CameraController.ViewCamera.WorldToScreenPoint(point));
+                Assert.That(command.SandboxInstallationWorking, Is.True);
+            }
+
+            void PlaceKit()
+            {
+                BeginPlacement();
+                command.AdvanceSandboxInstallations(Time.timeAsDouble + definition.Duration + .05, 0);
+                Assert.That(command.SandboxInstallation, Is.Not.Null);
+            }
+
+            void AssertCleanup()
+            {
+                Assert.That(command.SandboxInstallation, Is.Null);
+                Assert.That(command.SandboxGeneratorCharging, Is.False);
+                Assert.That(floors.CheckPlacement(point, Time.timeAsDouble), Is.EqualTo(MapPlacementResult.Placed));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SandboxFieldLightPreservesResourceAndClearsItsPreview()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

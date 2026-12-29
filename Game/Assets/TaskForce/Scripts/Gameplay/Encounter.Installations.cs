@@ -414,7 +414,7 @@ namespace TaskForce.Rts
             value.Charging.RemoveAll(actor => !CanUseInstallation(actor, value) || actor.InstallationOwner.HasExtracted ||
                 actor.Current != Order.Stop || actor.Energy >= actor.MaximumEnergy);
             if (value.Charging.Count == 0) return;
-            double share = Math.Min(value.Energy, 10 * seconds) / value.Charging.Count;
+            double share = value.GeneratorChargeShare(seconds, value.Charging.Count);
             foreach (var actor in value.Charging)
                 actor.ReceiveInstallationEnergy(value.TransferEnergy(Math.Min(share, actor.MaximumEnergy - actor.Energy)), value.Owner);
             if (value.Energy <= 0) value.Charging.Clear();

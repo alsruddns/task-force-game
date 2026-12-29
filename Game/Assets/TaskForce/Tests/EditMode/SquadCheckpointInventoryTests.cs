@@ -9,6 +9,22 @@ namespace TaskForce.Rts.Tests
     public sealed class SquadCheckpointInventoryTests
     {
         [Test]
+        public void SandboxGeneratorPlacementRequiresTheExpectedKitAndConsumesItOnlyOnSuccess()
+        {
+            var definition = EquipmentContent.Find("generator");
+            Assert.That((definition.Magnitude, definition.Duration, definition.StackLimit), Is.EqualTo((400f, 3f, 1)));
+            var inventory = UnitInventory.CreateSandboxPack();
+            var kit = new ItemInstance(definition);
+            Assert.That(inventory.TryStore(kit), Is.True);
+            Assert.That(inventory.TryPlaceSandboxInstallation(0, new ItemInstance(definition),
+                _ => throw new System.InvalidOperationException("Unreserved kit")), Is.False);
+            Assert.That(inventory.TryPlaceSandboxInstallation(0, kit, _ => false), Is.False);
+            Assert.That(inventory.At(0), Is.SameAs(kit));
+            Assert.That(inventory.TryPlaceSandboxInstallation(0, kit, _ => true), Is.True);
+            Assert.That(inventory.Count(definition.Id), Is.Zero);
+        }
+
+        [Test]
         public void ApprovedEquipmentCatalogSeparatesMetadataFromRuntimeAndQa()
         {
             var entries = ApprovedEquipmentCatalog.Entries;

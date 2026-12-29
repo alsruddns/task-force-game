@@ -6,7 +6,8 @@ namespace TaskForce.Rts
     {
         internal static readonly InstallationKind[] SandboxInstallationKinds =
         {
-            InstallationKind.SupplyStorage, InstallationKind.RestSite, InstallationKind.FieldInfirmary, InstallationKind.Campfire, InstallationKind.Light
+            InstallationKind.SupplyStorage, InstallationKind.RestSite, InstallationKind.FieldInfirmary, InstallationKind.Campfire,
+            InstallationKind.Light, InstallationKind.Generator
         };
 
         private static ItemDefinition SandboxInstallationDefinition(InstallationKind kind) => kind switch
@@ -16,6 +17,7 @@ namespace TaskForce.Rts
             InstallationKind.FieldInfirmary => EquipmentContent.Find("field-infirmary"),
             InstallationKind.Campfire => EquipmentContent.Find("campfire"),
             InstallationKind.Light => EquipmentContent.Find("placed-light"),
+            InstallationKind.Generator => EquipmentContent.Find("generator"),
             _ => null
         };
 
@@ -23,7 +25,8 @@ namespace TaskForce.Rts
         private Encounter.InstallationOrder sandboxInstallationOrder;
         private MapFloorRules ownedSandboxFloors;
         private Light sandboxLightPreview;
-        internal event System.Action SandboxLightChanged;
+        internal event System.Action SandboxInstallationResourceChanged;
+        internal bool SandboxGeneratorCharging { get; private set; }
         internal MapFloorRules SandboxPlacementFloors => FloorRules ?? ownedSandboxFloors;
         internal InstalledStructure SandboxInstallation { get; private set; }
         internal bool SandboxInstallationAiming { get; private set; }
@@ -100,6 +103,7 @@ namespace TaskForce.Rts
                 return;
             }
             SandboxMember.Navigation.Stop();
+            SandboxGeneratorCharging = false;
             sandboxInstallationOrder = Encounter.InstallationOrder.Recover(SandboxInstallation, Time.timeAsDouble);
             ReportSandboxSupply("InstallationRecovering");
         }
@@ -141,12 +145,34 @@ namespace TaskForce.Rts
         private void RefreshSandboxLightPreview()
         {
             if (sandboxLightPreview != null) sandboxLightPreview.enabled = SandboxInstallation.LightOn;
-            SandboxLightChanged?.Invoke();
+            SandboxInstallationResourceChanged?.Invoke();
+        }
+
+        internal void ToggleSandboxGeneratorCharging()
+        {
+            if (!AcceptsSandboxInput || SandboxInstallationWorking || SandboxMember.Inventory.IsUsing ||
+                SandboxInstallation is not { Kind: InstallationKind.Generator, Active: true } generator) return;
+            if (SandboxGeneratorCharging)
+            {
+                CancelSandboxInstallationWork();
+                return;
+            }
+
+            if (!CanReachSandboxInstallation() || generator.Energy <= 0 || SandboxRecovery.Energy >= SandboxRecoveryMaximum.Energy)
+            {
+                ReportSandboxSupply("SandboxGeneratorUnavailable");
+                return;
+            }
+
+            SandboxMember.Navigation.Stop();
+            SandboxGeneratorCharging = true;
+            ReportSandboxSupply("InstallationCharging");
         }
 
         internal bool CancelSandboxInstallationWork()
         {
-            if (!SandboxInstallationAiming && !SandboxInstallationWorking) return false;
+            if (!SandboxInstallationAiming && !SandboxInstallationWorking && !SandboxGeneratorCharging) return false;
+            SandboxGeneratorCharging = false;
             SandboxInstallationAiming = false;
             sandboxInstallationOrder = null;
             ReportSandboxSupply("SandboxStorageCancelled");
@@ -191,6 +217,11 @@ namespace TaskForce.Rts
                     RefreshSandboxLightPreview();
                 return;
             }
+            if (value.Kind == InstallationKind.Generator)
+            {
+                AdvanceSandboxGenerator(value, seconds);
+                return;
+            }
             value.Advance(seconds);
             var (radius, rate) = EquipmentContent.InstallationRecovery(value.Kind);
             if (rate <= 0 || (value.Kind == InstallationKind.Campfire && SandboxWeather != WeatherKind.Snow) ||
@@ -202,6 +233,37 @@ namespace TaskForce.Rts
             if (next == SandboxRecovery) return;
             SandboxRecovery = next;
             SandboxRecoveryChanged?.Invoke();
+        }
+
+        private void AdvanceSandboxGenerator(InstalledStructure generator, float seconds)
+        {
+            int oldEnergy = Mathf.CeilToInt((float)generator.Energy);
+            generator.Advance(seconds);
+            if (SandboxGeneratorCharging)
+            {
+                var next = SandboxRecovery;
+                double remaining = SandboxRecoveryMaximum.Energy - next.Energy;
+                if (!CanReachSandboxInstallation() || SandboxMember.Inventory.IsUsing)
+                {
+                    CancelSandboxInstallationWork();
+                }
+                else
+                {
+                    double transferred = generator.TransferEnergy(System.Math.Min(remaining, generator.GeneratorChargeShare(seconds, 1)));
+                    if (transferred > 0)
+                    {
+                        next.Energy += transferred;
+                        SandboxRecovery = next;
+                        SandboxRecoveryChanged?.Invoke();
+                    }
+                    if (remaining <= transferred || generator.Energy <= 0)
+                    {
+                        SandboxGeneratorCharging = false;
+                        ReportSandboxSupply("SandboxSupplyChoose");
+                    }
+                }
+            }
+            if (oldEnergy != Mathf.CeilToInt((float)generator.Energy)) SandboxInstallationResourceChanged?.Invoke();
         }
 
         private bool CanPlaceSandboxInstallation(Vector3 point, double now) => SandboxInstallation == null &&
@@ -267,6 +329,7 @@ namespace TaskForce.Rts
             SandboxInstallationAiming = false;
             sandboxInstallationOrder = null;
             SandboxInstallationChoice = InstallationKind.SupplyStorage;
+            SandboxGeneratorCharging = false;
             if (SandboxInstallation != null) SandboxInstallation.Remove();
         }
 

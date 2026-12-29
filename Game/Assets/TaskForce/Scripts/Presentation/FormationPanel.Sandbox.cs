@@ -15,7 +15,7 @@ namespace TaskForce.Rts
         private GameObject sandboxSessionBar, sandboxInstallationBar;
         private Button sandboxInstallationGrant, sandboxInstallationAim, sandboxInstallationRetrieve, sandboxInstallationCancel, sandboxStorageDeposit, sandboxStorageWithdraw;
         private Text sandboxInstallationStatus, sandboxLightToggleLabel;
-        private Button sandboxLightToggle;
+        private Button sandboxLightToggle, sandboxGeneratorToggle;
         private Button sandboxClearWeather, sandboxBlizzardWeather;
         private readonly List<Button> sandboxInstallationChoices = new();
         private RtsCameraController sandboxCamera;
@@ -71,7 +71,7 @@ namespace TaskForce.Rts
             if (command.SandboxMember == null) return;
             command.SandboxSuppliesChanged -= RefreshSandboxSupplies;
             command.SandboxRecoveryChanged -= RefreshSandboxRecovery;
-            command.SandboxLightChanged -= RefreshSandboxLight;
+            command.SandboxInstallationResourceChanged -= RefreshSandboxInstallationResources;
             command.SandboxMonsterPreviewChanged -= RefreshSandboxMonsterControls;
             command.SandboxMonsterPreviewChanged -= RefreshSandboxSupplies;
             sandboxMonsterSelection = null;
@@ -94,14 +94,14 @@ namespace TaskForce.Rts
 
         private void CreateSandboxInstallationBar(Transform parent)
         {
-            var panel = Element<Image>(parent, "Sandbox Installation Controls", new Vector2(586, 156), new Vector2(0, 12));
+            var panel = Element<Image>(parent, "Sandbox Installation Controls", new Vector2(700, 156), new Vector2(0, 12));
             panel.rectTransform.anchorMin = panel.rectTransform.anchorMax = panel.rectTransform.pivot = new Vector2(.5f, 0);
             panel.color = new Color(.065f, .10f, .12f, .95f);
             sandboxInstallationBar = panel.gameObject;
             foreach (var kind in UnitCommand.SandboxInstallationKinds)
                 sandboxInstallationChoices.Add(SaveButton(panel.transform, "Select Sandbox " + kind, "Installation" + kind,
                     12 + 114 * sandboxInstallationChoices.Count, 6, 106, () => command.SelectSandboxInstallation(kind)));
-            sandboxInstallationStatus = Label(panel.transform, "", 12, 40, 562, 30, 14);
+            sandboxInstallationStatus = Label(panel.transform, "", 12, 40, 676, 30, 14);
             sandboxInstallationGrant = SaveButton(panel.transform, "Grant Sandbox Storage", "SandboxStorageGrant", 12, 74, 181, command.GrantSandboxInstallation);
             sandboxInstallationAim = SaveButton(panel.transform, "Aim Sandbox Storage", "SandboxStoragePlace", 201, 74, 181, command.AimSandboxInstallation);
             sandboxStorageDeposit = SaveButton(panel.transform, "Deposit Sandbox Storage", "SandboxStorageDeposit", 12, 112, 181,
@@ -111,6 +111,8 @@ namespace TaskForce.Rts
             sandboxLightToggle = SaveButton(panel.transform, "Toggle Sandbox Light", "InstallationLightOn", 12, 112, 181,
                 command.ToggleSandboxLight);
             sandboxLightToggleLabel = sandboxLightToggle.GetComponentInChildren<Text>();
+            sandboxGeneratorToggle = SaveButton(panel.transform, "Toggle Sandbox Generator", "InstallationCharge", 12, 112, 181,
+                command.ToggleSandboxGeneratorCharging);
             sandboxInstallationRetrieve = SaveButton(panel.transform, "Retrieve Sandbox Storage", "SandboxStorageRecover", 390, 112, 184,
                 command.BeginSandboxInstallationRecovery);
             sandboxInstallationCancel = SaveButton(panel.transform, "Cancel Sandbox Storage", "SandboxStorageCancel", 390, 74, 184,
@@ -153,7 +155,7 @@ namespace TaskForce.Rts
             SaveButton(bar, "Reset Sandbox Session", "SandboxResetSession", 410, 273, 164, ResetSandboxSession);
             command.SandboxSuppliesChanged += RefreshSandboxSupplies;
             command.SandboxRecoveryChanged += RefreshSandboxRecovery;
-            command.SandboxLightChanged += RefreshSandboxLight;
+            command.SandboxInstallationResourceChanged += RefreshSandboxInstallationResources;
             RefreshSandboxSupplies();
         }
 
@@ -188,7 +190,7 @@ namespace TaskForce.Rts
             sandboxInstallationAim.interactable = available && installation == null && command.SandboxHasInstallationItem;
             sandboxStorageDeposit.interactable = sandboxStorageWithdraw.interactable = available && installation?.Storage != null;
             sandboxInstallationRetrieve.interactable = available && installation != null && !installation.Timed;
-            sandboxInstallationCancel.interactable = aimingOrWorking;
+            sandboxInstallationCancel.interactable = aimingOrWorking || command.SandboxGeneratorCharging;
             for (int i = 0; i < sandboxInstallationChoices.Count; i++)
                 sandboxInstallationChoices[i].interactable = available && installation == null &&
                     UnitCommand.SandboxInstallationKinds[i] != command.SandboxInstallationChoice;
@@ -204,7 +206,7 @@ namespace TaskForce.Rts
                 UiText.Get("SandboxStorageState", installation.Health, installation.MaximumHealth, installation.Storage != null
                     ? UiText.Get(installation.Storage.StorageEmpty ? "SandboxStorageEmpty" : "SandboxStorageOccupied")
                     : guide);
-            RefreshSandboxLight();
+            RefreshSandboxInstallationResources();
             sandboxPickup.interactable = pileExists && !inventory.IsUsing;
             sandboxCancelUse.interactable = inventory.IsUsing;
             var slots = new StringBuilder();
@@ -228,13 +230,24 @@ namespace TaskForce.Rts
             }
         }
 
-        private void RefreshSandboxLight()
+        private void RefreshSandboxInstallationResources()
         {
             var installation = command.SandboxInstallation;
             bool isLight = installation is { Kind: InstallationKind.Light, Active: true };
             sandboxLightToggle.gameObject.SetActive(isLight);
-            sandboxStorageDeposit.gameObject.SetActive(!isLight);
-            sandboxStorageWithdraw.gameObject.SetActive(!isLight);
+            bool isGenerator = installation is { Kind: InstallationKind.Generator, Active: true };
+            sandboxGeneratorToggle.gameObject.SetActive(isGenerator);
+            sandboxStorageDeposit.gameObject.SetActive(!isLight && !isGenerator);
+            sandboxStorageWithdraw.gameObject.SetActive(!isLight && !isGenerator);
+            if (isGenerator)
+            {
+                sandboxGeneratorToggle.interactable = !command.SandboxInstallationWorking && !command.SandboxMember.Inventory.IsUsing;
+                sandboxGeneratorToggle.GetComponentInChildren<Text>().text = UiText.Get(command.SandboxGeneratorCharging
+                    ? "SandboxGeneratorStop" : "InstallationCharge");
+                sandboxInstallationStatus.text = UiText.Get("SandboxGeneratorState",
+                    Mathf.CeilToInt((float)installation.Health), installation.MaximumHealth,
+                    Mathf.CeilToInt((float)installation.Energy), installation.MaximumEnergy);
+            }
             if (!isLight) return;
 
             sandboxLightToggle.interactable = command.SandboxCanToggleLight;

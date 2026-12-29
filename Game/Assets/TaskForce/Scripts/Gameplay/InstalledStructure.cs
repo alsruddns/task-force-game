@@ -77,6 +77,8 @@ namespace TaskForce.Rts
             else Energy = Math.Min(MaximumEnergy, Energy + 1.5 * seconds);
         }
 
+        internal double GeneratorChargeShare(float seconds, int recipients) => Math.Min(Energy, 10 * seconds) / recipients;
+
         internal double TransferEnergy(double amount)
         {
             double value = Math.Min(Energy, amount);

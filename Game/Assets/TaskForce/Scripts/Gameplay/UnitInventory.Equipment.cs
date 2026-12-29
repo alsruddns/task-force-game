@@ -48,7 +48,7 @@ namespace TaskForce.Rts
         {
             if (!sandboxPack || IsUsing || (uint)slot >= generalCount || At(slot) != expected ||
                 expected?.Definition.Installation is not (InstallationKind.SupplyStorage or InstallationKind.RestSite or
-                    InstallationKind.FieldInfirmary or InstallationKind.Campfire or InstallationKind.Light) ||
+                    InstallationKind.FieldInfirmary or InstallationKind.Campfire or InstallationKind.Light or InstallationKind.Generator) ||
                 !place(expected))
                 return false;
             RemoveFrom(slot, expected);
