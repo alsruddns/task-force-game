@@ -1,0 +1,195 @@
+{
+  "source": "ART26 original Claire FBX commit 6ab5fda",
+  "bones": 53,
+  "mesh_count": 53,
+  "source_samples": [
+    {
+      "frame": 1,
+      "mesh_min_z": 0.006000000052154064,
+      "pelvis_height": 0.8507881760597229
+    },
+    {
+      "frame": 4,
+      "mesh_min_z": 0.006000000052154064,
+      "pelvis_height": 0.8348448872566223
+    },
+    {
+      "frame": 7,
+      "mesh_min_z": 0.0060000005178153515,
+      "pelvis_height": 0.8083357810974121
+    },
+    {
+      "frame": 10,
+      "mesh_min_z": 0.006000000052154064,
+      "pelvis_height": 0.7958155274391174
+    },
+    {
+      "frame": 13,
+      "mesh_min_z": 0.005999998655170202,
+      "pelvis_height": 0.7572283148765564
+    },
+    {
+      "frame": 16,
+      "mesh_min_z": 0.006000000983476639,
+      "pelvis_height": 0.7471839785575867
+    },
+    {
+      "frame": 19,
+      "mesh_min_z": 0.005999999586492777,
+      "pelvis_height": 0.7369542121887207
+    },
+    {
+      "frame": 22,
+      "mesh_min_z": 0.006000001449137926,
+      "pelvis_height": 0.6964386701583862
+    },
+    {
+      "frame": 25,
+      "mesh_min_z": 0.0060000186786055565,
+      "pelvis_height": 0.6451003551483154
+    },
+    {
+      "frame": 28,
+      "mesh_min_z": 0.006000000052154064,
+      "pelvis_height": 0.6268196702003479
+    },
+    {
+      "frame": 31,
+      "mesh_min_z": 0.006000002380460501,
+      "pelvis_height": 0.591341495513916
+    },
+    {
+      "frame": 34,
+      "mesh_min_z": 0.005999997723847628,
+      "pelvis_height": 0.5531432032585144
+    },
+    {
+      "frame": 37,
+      "mesh_min_z": 0.005999998189508915,
+      "pelvis_height": 0.5514677166938782
+    },
+    {
+      "frame": 40,
+      "mesh_min_z": 0.006000000052154064,
+      "pelvis_height": 0.5578718185424805
+    },
+    {
+      "frame": 43,
+      "mesh_min_z": 0.006000001449137926,
+      "pelvis_height": 0.5613575577735901
+    },
+    {
+      "frame": 46,
+      "mesh_min_z": 0.005999997723847628,
+      "pelvis_height": 0.58469557762146
+    },
+    {
+      "frame": 49,
+      "mesh_min_z": 0.006000003777444363,
+      "pelvis_height": 0.6195801496505737
+    },
+    {
+      "frame": 52,
+      "mesh_min_z": 0.005999999586492777,
+      "pelvis_height": 0.6314438581466675
+    },
+    {
+      "frame": 55,
+      "mesh_min_z": 0.005999994929879904,
+      "pelvis_height": 0.6582743525505066
+    },
+    {
+      "frame": 58,
+      "mesh_min_z": 0.0059999991208314896,
+      "pelvis_height": 0.6822872161865234
+    },
+    {
+      "frame": 61,
+      "mesh_min_z": 0.006000000052154064,
+      "pelvis_height": 0.7109246850013733
+    },
+    {
+      "frame": 64,
+      "mesh_min_z": 0.0060000005178153515,
+      "pelvis_height": 0.727954089641571
+    },
+    {
+      "frame": 67,
+      "mesh_min_z": 0.0060000005178153515,
+      "pelvis_height": 0.765417754650116
+    },
+    {
+      "frame": 70,
+      "mesh_min_z": 0.0060000005178153515,
+      "pelvis_height": 0.8029210567474365
+    },
+    {
+      "frame": 73,
+      "mesh_min_z": 0.0060000005178153515,
+      "pelvis_height": 0.8200078010559082
+    },
+    {
+      "frame": 76,
+      "mesh_min_z": 0.006000000983476639,
+      "pelvis_height": 0.8248177766799927
+    },
+    {
+      "frame": 79,
+      "mesh_min_z": 0.006000000052154064,
+      "pelvis_height": 0.8353987336158752
+    },
+    {
+      "frame": 82,
+      "mesh_min_z": 0.006000000983476639,
+      "pelvis_height": 0.8459792733192444
+    },
+    {
+      "frame": 85,
+      "mesh_min_z": 0.006000000052154064,
+      "pelvis_height": 0.8507881760597229
+    }
+  ],
+  "render_frames": [
+    1,
+    5,
+    9,
+    13,
+    17,
+    21,
+    25,
+    29,
+    33,
+    37,
+    41,
+    45,
+    49,
+    53,
+    57,
+    61,
+    65,
+    69,
+    73,
+    77,
+    81,
+    85
+  ],
+  "sample_count": 22,
+  "render_threads": 2,
+  "render_device": "CPU",
+  "blender": "4.3.2",
+  "status": "visual candidate",
+  "video": {
+    "frames": 30,
+    "fps": 8,
+    "duration": 3.75,
+    "codec": "h264",
+    "audio": false,
+    "sha256": "37882a6400c7694cd01289461c3cba884c9dc8bcda00f8c01d7b0f91ca17ad4f",
+    "decode": "PASS"
+  },
+  "minimum_sampled_mesh_z": 0.005999994929879904,
+  "sampled_pelvis_height_range": [
+    0.5514677166938782,
+    0.8507881760597229
+  ]
+}
