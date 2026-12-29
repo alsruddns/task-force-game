@@ -35,8 +35,9 @@ namespace TaskForce.Rts
             var command = GetComponent<UnitCommand>();
             var profile = new TraitProfile();
             command.ProbeProfile = profile;
-            GetComponent<FormationPanel>().UseTraitProfile(profile);
             command.UseIsolatedSaves(directory);
+            GetComponent<FormationPanel>().UseTraitProfile(profile);
+            yield return null;
             const string slotName = "QA37A support and wind";
 
             bool result;
