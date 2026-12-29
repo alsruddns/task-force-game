@@ -194,13 +194,11 @@ namespace TaskForce.Rts
         {
             var menu = command.GetComponent<FormationPanel>();
             var keys = Keyboard.current;
+            if (ReadControlShortcuts(menu, keys, Application.isFocused)) return;
             if (menu?.SaveMenuOpen == true)
             {
                 if (!menuWasOpen) CancelGesture();
                 menuWasOpen = true;
-                if (menu.ReadShortcutCapture(keys)) return;
-                if (keys?.escapeKey.wasPressedThisFrame == true) HandleEscape();
-                else if (Pressed(keys, ShortcutAction.Pause)) menu.ResumeByShortcut();
                 return;
             }
             menuWasOpen = false;
@@ -232,17 +230,6 @@ namespace TaskForce.Rts
                 else if (toggleSprint.WasPressedThisFrame()) command.ToggleSprintSelected();
             }
 
-            if (focus is not InputField)
-            {
-                if (keys?.escapeKey.wasPressedThisFrame == true &&
-                    HandleEscape(command.Display.Shortcuts.IsDefault(ShortcutAction.Pause))) return;
-                if (!command.Display.Shortcuts.IsDefault(ShortcutAction.Pause) && Pressed(keys, ShortcutAction.Pause) &&
-                    menu?.TogglePause() == true)
-                {
-                    CancelGesture();
-                    return;
-                }
-            }
             ReadCameraMotion(keys, position, focus, overUi);
             if (command.IsMapPreview && !overUi && focus == null)
             {
@@ -413,11 +400,6 @@ namespace TaskForce.Rts
         private void ReadSandboxInput(Keyboard keys)
         {
             if (!command.AcceptsSandboxInput) return;
-            if (keys?.escapeKey.wasPressedThisFrame == true)
-            {
-                if (!command.CancelSandboxStorageWork()) command.GetComponent<FormationPanel>().CloseSandboxSession();
-                return;
-            }
             Vector2 position = pointer.ReadValue<Vector2>();
             bool overUi = IsOverUi(position);
             var focus = EventSystem.current?.currentSelectedGameObject?.GetComponentInParent<Selectable>();
@@ -442,20 +424,53 @@ namespace TaskForce.Rts
         internal void ConfirmSandboxStorage(Vector2 pointer) =>
             command.ConfirmSandboxStorage(TryPickGround(pointer, out var point) ? point : null);
 
-        internal bool HandleEscape(bool allowPause = true)
+        internal bool ReadControlShortcuts(FormationPanel menu, Keyboard keys, bool focused)
+        {
+            if (!focused || keys == null) return false;
+            if (menu?.SaveMenuOpen == true && menu.ReadShortcutCapture(keys)) return true;
+            if (EventSystem.current?.currentSelectedGameObject?.GetComponentInParent<InputField>() != null) return false;
+
+            if (keys.escapeKey.wasPressedThisFrame)
+            {
+                HandleEscape();
+                return true;
+            }
+
+            if (!(keys.f10Key.wasPressedThisFrame || Pressed(keys, ShortcutAction.Pause))) return false;
+            if (menu?.SaveMenuOpen == true) menu.ResumeByShortcut();
+            else if (menu?.BlocksWorldInput != true && command.SandboxMember == null && command.AcceptsWorldInput &&
+                cameraHud?.LiveGrowthPlanOpen != true && menu?.TogglePause() == true)
+                menuWasOpen = true;
+            return true;
+        }
+
+        internal bool HandleEscape()
         {
             var menu = command.GetComponent<FormationPanel>();
-            if (menu?.HandleSaveMenuEscape() == true) return true;
-            if (FindFirstObjectByType<PrototypeHud>()?.CloseLiveGrowthPlan() == true)
+            if (menu?.SaveMenuOpen == true) return menu.HandleSaveMenuEscape();
+            if (menu?.BlocksWorldInput == true) return false;
+            if (command.SandboxMember != null)
+            {
+                if (!command.AcceptsSandboxInput) return false;
+                if (command.CancelSandboxStorageWork()) return true;
+                if (command.SandboxMember.Inventory?.IsUsing != true) return false;
+                command.CancelSandboxRecovery();
+                return true;
+            }
+            if (!command.AcceptsWorldInput || Time.timeScale <= 0f) return false;
+            if (cameraHud?.CloseLiveGrowthPlan() == true)
             {
                 menu?.SuppressWorldInputForFrame();
                 return true;
             }
-            bool handled = PreparingJump || aimedItem != null || aimedSkill != null || command.CancelSelectedQueuedMoves() ||
-                (allowPause && menu?.TogglePause() == true) ||
-                (command.CancelSelectedTreatment() | command.CancelSelectedSkills());
-            if (handled) CancelGesture();
-            return handled;
+            if (PreparingJump || aimedItem != null || aimedSkill != null || placingMarker || placingTestFlare ||
+                selecting || targeting)
+            {
+                CancelGesture();
+                return true;
+            }
+            return command.CancelSelectedTreatment() || command.CancelSelectedActiveInteractions() ||
+                command.CancelSelectedQueuedMoves() || command.CancelSelectedSkills();
         }
 
         private bool Pressed(Keyboard keyboard, ShortcutAction action)

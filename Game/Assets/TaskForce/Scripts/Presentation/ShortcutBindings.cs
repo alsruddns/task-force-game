@@ -23,7 +23,7 @@ namespace TaskForce.Rts
         private static readonly Key[] Defaults =
         {
             Key.UpArrow, Key.DownArrow, Key.LeftArrow, Key.RightArrow, Key.Equals, Key.Minus, Key.Tab, Key.None,
-            Key.LeftShift, Key.Escape, Key.None, Key.None, Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4,
+            Key.LeftShift, Key.F10, Key.None, Key.None, Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4,
             Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0, Key.Home, Key.End, Key.Delete, Key.PageDown
         };
         internal const int GroupCount = 10;
@@ -87,30 +87,46 @@ namespace TaskForce.Rts
         private static Key[] Read(Key[] saved)
         {
             if (saved == null || (saved.Length != LegacyCount && saved.Length != Defaults.Length)) return null;
-            for (int i = 0; i < saved.Length; i++)
-                if (Check(saved, (ShortcutAction)i, saved[i], out _, allowLegacyJumpBinding: true) != ShortcutBindResult.Applied)
+            var migrated = (Key[])saved.Clone();
+            int pause = (int)ShortcutAction.Pause;
+            for (int i = 0; i < migrated.Length; i++)
+            {
+                if (i == pause || migrated[i] != Key.F10) continue;
+                Key fallback = Defaults[i];
+                migrated[i] = Array.IndexOf(migrated, fallback) < 0 ? fallback : Key.None;
+            }
+            if (migrated[pause] == Key.Escape) migrated[pause] = Key.F10;
+            for (int i = 0; i < migrated.Length; i++)
+                if (Check(migrated, (ShortcutAction)i, migrated[i], out _,
+                    allowLegacyJumpBinding: true, allowMigratedUnbound: true) != ShortcutBindResult.Applied)
                     return null;
-            if (saved.Length == Defaults.Length) return (Key[])saved.Clone();
+            if (migrated.Length == Defaults.Length) return migrated;
 
             var upgraded = new Key[Defaults.Length];
-            Array.Copy(saved, upgraded, saved.Length);
-            for (int i = saved.Length; i < upgraded.Length; i++)
+            Array.Copy(migrated, upgraded, migrated.Length);
+            for (int i = migrated.Length; i < upgraded.Length; i++)
                 if (Check(upgraded, (ShortcutAction)i, Defaults[i], out _) == ShortcutBindResult.Applied)
                     upgraded[i] = Defaults[i];
             return upgraded;
         }
 
+
         private static ShortcutBindResult Check(Key[] current, ShortcutAction action, Key key,
-            out ShortcutAction conflict, bool allowLegacyJumpBinding = false)
+            out ShortcutAction conflict, bool allowLegacyJumpBinding = false, bool allowMigratedUnbound = false)
         {
             conflict = default;
             if (key == Key.None)
-                return action is ShortcutAction.WorldCommand or ShortcutAction.Inventory or ShortcutAction.Pickup or >= ShortcutAction.TiltUp
+                return (allowMigratedUnbound && action is not (ShortcutAction.Pause or ShortcutAction.QueueModifier)) ||
+                    action is ShortcutAction.WorldCommand or ShortcutAction.Inventory or ShortcutAction.Pickup or >= ShortcutAction.TiltUp
                     ? ShortcutBindResult.Applied : ShortcutBindResult.Unsupported;
             if (key is Key.LeftShift or Key.RightShift)
                 return action == ShortcutAction.QueueModifier ? ShortcutBindResult.Applied : ShortcutBindResult.Reserved;
-            if (key == Key.Escape)
-                return action == ShortcutAction.Pause ? ShortcutBindResult.Applied : ShortcutBindResult.Reserved;
+            if (key == Key.Escape) return ShortcutBindResult.Reserved;
+            if (key == Key.F10 && action != ShortcutAction.Pause)
+            {
+                conflict = ShortcutAction.Pause;
+                return ShortcutBindResult.Conflict;
+            }
             if (key == Key.F && !allowLegacyJumpBinding) return ShortcutBindResult.Reserved;
             if (key is Key.A or Key.S or Key.H or Key.C or Key.T or Key.Q or Key.W or Key.E or Key.R or Key.B or Key.X or
                 Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.Enter or Key.NumpadEnter or Key.Space or

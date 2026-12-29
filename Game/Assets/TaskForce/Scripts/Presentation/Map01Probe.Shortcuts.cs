@@ -43,7 +43,7 @@ namespace TaskForce.Rts
                     var label = GameObject.Find("Bind Pause")?.GetComponentInChildren<Text>()?.text;
                     bool captured = opened && bindings[ShortcutAction.Pause] == Key.P && label?.Contains("P") == true;
                     bool preset = captured && Press("Save Shortcut Preset") && Press("Restore Default Shortcuts") &&
-                        bindings[ShortcutAction.Pause] == Key.Escape && Press("Load Shortcut Preset") &&
+                        bindings[ShortcutAction.Pause] == Key.F10 && Press("Load Shortcut Preset") &&
                         bindings[ShortcutAction.Pause] == Key.P;
                     passed = preset && PlayerPrefs.HasKey(isolatedKey);
                     Debug.Log($"TFCORE14D: settings={opened}; capture={captured}; preset={preset}; save={passed}.");

@@ -165,6 +165,18 @@ namespace TaskForce.Rts
             return cancelled;
         }
 
+        internal bool CancelSelectedActiveInteractions()
+        {
+            bool cancelled = false;
+            foreach (var unit in selection.Selected)
+            {
+                if (unit?.SkillOrders?.CancelActiveInteraction() != true) continue;
+                unit.GetComponent<Combatant>().ApplyOrder(Order.Stop, null);
+                cancelled = true;
+            }
+            return cancelled;
+        }
+
         internal bool CancelSelectedQueuedMoves()
         {
             bool any = false;

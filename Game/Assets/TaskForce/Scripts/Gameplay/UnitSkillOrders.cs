@@ -87,14 +87,25 @@ namespace TaskForce.Rts
 
         internal bool HasOnlyQueuedMoves()
         {
-            if (Pending == 0 || (current != null && !IsMove(current))) return false;
+            if (Pending == 0 || (current != null && !IsPlainMove(current))) return false;
             foreach (var request in pending)
-                if (!IsMove(request)) return false;
+                if (!IsPlainMove(request)) return false;
             return true;
+        }
 
-            static bool IsMove(Request request) =>
-                request.Move != null && request.Skill == null && request.Supply == null &&
-                request.Recover == null && request.PointContact == null;
+        private static bool IsPlainMove(Request request) =>
+            request.Move != null && request.Skill == null && request.Supply == null &&
+            request.Recover == null && request.PointContact == null;
+
+        internal bool CancelActiveInteraction()
+        {
+            if (current == null || IsPlainMove(current)) return false;
+            current.ReportSupply?.Invoke(SupplyActionResult.PickupCancelled);
+            current.ReportObjective?.Invoke(SkillResult.Cancelled);
+            InterruptCurrent();
+            MarkManualOrder();
+            Result = SkillResult.Cancelled;
+            return true;
         }
 
         internal RechargeCheckpoint[] CaptureRecharges(double now)
@@ -616,17 +627,22 @@ namespace TaskForce.Rts
                 request.ReportObjective?.Invoke(SkillResult.Cancelled);
             }
             pending.Clear();
-            timing?.Cancel();
-            timing = null;
-            current = null;
-            preparing = walking = false;
-            FinishSupportPresentation(SupportActionPhase.Interrupted, Time.timeAsDouble);
+            InterruptCurrent();
             if (hadOrder)
             {
                 MarkManualOrder();
                 Result = SkillResult.Cancelled;
             }
             return hadOrder;
+        }
+
+        private void InterruptCurrent()
+        {
+            timing?.Cancel();
+            timing = null;
+            current = null;
+            preparing = walking = false;
+            FinishSupportPresentation(SupportActionPhase.Interrupted, Time.timeAsDouble);
         }
     }
 }

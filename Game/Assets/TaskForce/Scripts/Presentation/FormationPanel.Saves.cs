@@ -160,6 +160,11 @@ namespace TaskForce.Rts
             else if (graphicsOptionsOpen) CloseGraphicsOptions();
             else if (helpOptionsOpen) CloseContextHelpOptions();
             else if (optionsOpen) CloseDisplayOptions();
+            else if (paused)
+            {
+                if (pauseHome) return false;
+                DrawPause();
+            }
             else CloseSaveMenu();
             return true;
         }
@@ -183,8 +188,7 @@ namespace TaskForce.Rts
             pauseCaptionBindings = command.Display.Shortcuts;
             pauseCaptionRevision = pauseCaptionBindings.Revision;
             pauseCaption.font = UiText.DisplayFont;
-            pauseCaption.text = pauseCaptionBindings.IsDefault(ShortcutAction.Pause) ? UiText.Get("DisplayMenu") :
-                UiText.Get("ShortcutLabelKey", UiText.Get("DisplayMenu"), pauseCaptionBindings.KeyLabel(ShortcutAction.Pause));
+            pauseCaption.text = UiText.Get("ShortcutLabelKey", UiText.Get("DisplayMenu"), "F10");
         }
 
         private void RefreshSaveLanguage()

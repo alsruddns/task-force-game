@@ -54,7 +54,8 @@ namespace TaskForce.Rts.Tests
                 var input = command.GetComponent<RtsInputController>();
                 Assert.That(input.HandleEscape(), Is.True);
                 Assert.That(Time.timeScale, Is.Zero);
-                Assert.That(input.HandleEscape(), Is.True);
+                Assert.That(input.HandleEscape(), Is.False);
+                Click("Resume Match");
                 yield return null;
                 yield return null;
                 Assert.That(command.AcceptsWorldInput, Is.True);

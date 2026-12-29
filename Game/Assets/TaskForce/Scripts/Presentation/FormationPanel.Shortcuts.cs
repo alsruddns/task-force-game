@@ -32,7 +32,7 @@ namespace TaskForce.Rts
 
         internal bool ResumeByShortcut()
         {
-            if (!paused || !pauseHome) return false;
+            if (!paused) return false;
             CloseSaveMenu();
             return true;
         }

@@ -12,7 +12,7 @@ namespace TaskForce.Rts.Tests
         {
             var bindings = new ShortcutBindings();
             Assert.That(bindings[ShortcutAction.PanUp], Is.EqualTo(Key.UpArrow));
-            Assert.That(bindings[ShortcutAction.Pause], Is.EqualTo(Key.Escape));
+            Assert.That(bindings[ShortcutAction.Pause], Is.EqualTo(Key.F10));
             Assert.That(bindings[ShortcutAction.QueueModifier], Is.EqualTo(Key.LeftShift));
             Assert.That(bindings[ShortcutBindings.Group(9)], Is.EqualTo(Key.Digit0));
             foreach (var key in new[] { Key.Q, Key.W, Key.E, Key.R, Key.B, Key.A, Key.S, Key.H, Key.C, Key.T, Key.X,
@@ -50,6 +50,30 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void LegacyPauseAndF10ConflictsMigrateIndependentlyForCurrentKeysAndPreset()
+        {
+            var prior = new ShortcutBindings().Capture();
+            prior.active[(int)ShortcutAction.Pause] = Key.Escape;
+            prior.active[(int)ShortcutAction.PanUp] = Key.F10;
+            prior.active[(int)ShortcutAction.Inventory] = Key.UpArrow;
+            prior.preset = (Key[])prior.active.Clone();
+            prior.preset[(int)ShortcutAction.Pause] = Key.P;
+            prior.preset[(int)ShortcutAction.Inventory] = Key.Y;
+            var migrated = new ShortcutBindings(prior);
+            Assert.That(migrated[ShortcutAction.Pause], Is.EqualTo(Key.F10));
+            Assert.That(migrated[ShortcutAction.PanUp], Is.EqualTo(Key.None));
+            Assert.That(migrated[ShortcutAction.Inventory], Is.EqualTo(Key.UpArrow));
+            Assert.That(migrated.Bind(ShortcutAction.Pickup, Key.F10, out var owner), Is.EqualTo(ShortcutBindResult.Conflict));
+            Assert.That(owner, Is.EqualTo(ShortcutAction.Pause));
+            Assert.That(migrated.Bind(ShortcutAction.Pause, Key.Escape, out _), Is.EqualTo(ShortcutBindResult.Reserved));
+            Assert.That(new ShortcutBindings(migrated.Capture())[ShortcutAction.PanUp], Is.EqualTo(Key.None));
+            migrated.LoadPreset();
+            Assert.That(migrated[ShortcutAction.Pause], Is.EqualTo(Key.P));
+            Assert.That(migrated[ShortcutAction.PanUp], Is.EqualTo(Key.UpArrow));
+            Assert.That(migrated[ShortcutAction.Inventory], Is.EqualTo(Key.Y));
+        }
+
+        [Test]
         public void ReservingFDoesNotRemoveAPlayersExistingBindingOrPreset()
         {
             var saved = new ShortcutBindings().Capture();
@@ -73,7 +97,7 @@ namespace TaskForce.Rts.Tests
             var bindings = new ShortcutBindings();
             Assert.That(bindings.Bind(ShortcutAction.Pause, Key.LeftArrow, out var owner), Is.EqualTo(ShortcutBindResult.Conflict));
             Assert.That(owner, Is.EqualTo(ShortcutAction.PanLeft));
-            Assert.That(bindings[ShortcutAction.Pause], Is.EqualTo(Key.Escape));
+            Assert.That(bindings[ShortcutAction.Pause], Is.EqualTo(Key.F10));
             Assert.That(bindings.Bind(ShortcutAction.ZoomIn, Key.I, out _), Is.EqualTo(ShortcutBindResult.Applied));
             Assert.That(bindings.Bind(ShortcutAction.Pickup, Key.NumpadPlus, out _), Is.EqualTo(ShortcutBindResult.Applied));
             Assert.That(bindings.Bind(ShortcutAction.ZoomIn, Key.Equals, out owner), Is.EqualTo(ShortcutBindResult.Conflict));
@@ -91,7 +115,7 @@ namespace TaskForce.Rts.Tests
                 var display = GameDisplayOptions.Open(key, true, migrateRoster: false);
                 Assert.That(display.Scale, Is.EqualTo(90));
                 Assert.That(display.Shows(HudDisplay.Roster), Is.False);
-                Assert.That(display.Shortcuts[ShortcutAction.Pause], Is.EqualTo(Key.Escape));
+                Assert.That(display.Shortcuts[ShortcutAction.Pause], Is.EqualTo(Key.F10));
                 display.Shortcuts.Bind(ShortcutAction.Pause, Key.P, out _);
                 display.Shortcuts.SavePreset();
                 display.Shortcuts.Bind(ShortcutAction.Pause, Key.J, out _);
@@ -99,7 +123,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(display.Scale, Is.EqualTo(90));
                 Assert.That(display.Shortcuts[ShortcutAction.Pause], Is.EqualTo(Key.J));
                 display.Shortcuts.RestoreDefaults();
-                Assert.That(display.Shortcuts[ShortcutAction.Pause], Is.EqualTo(Key.Escape));
+                Assert.That(display.Shortcuts[ShortcutAction.Pause], Is.EqualTo(Key.F10));
                 display.Shortcuts.LoadPreset();
                 Assert.That(GameDisplayOptions.Open(key, true, migrateRoster: false).Shortcuts[ShortcutAction.Pause], Is.EqualTo(Key.P));
             }

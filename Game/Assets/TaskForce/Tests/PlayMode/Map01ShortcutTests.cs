@@ -2,6 +2,7 @@ using System.Collections;
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
@@ -133,6 +134,87 @@ namespace TaskForce.Rts.Tests
                 if (keyboard != null) InputSystem.RemoveDevice(keyboard);
                 InputSystem.settings.backgroundBehavior = background;
                 InputSystem.settings.editorInputBehaviorInPlayMode = editor;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator EscapeCancelsSupportAndF10TogglesPauseWithoutInterruptingIt()
+        {
+            float scale = Time.timeScale;
+            var background = InputSystem.settings.backgroundBehavior;
+            var editor = InputSystem.settings.editorInputBehaviorInPlayMode;
+            Keyboard keyboard = null;
+            GameObject field = null;
+            try
+            {
+                InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+                command.ActiveEncounter.Roaming.Stop();
+                yield return null;
+                yield return null;
+                var input = command.GetComponent<RtsInputController>();
+                var menu = command.GetComponent<FormationPanel>();
+                keyboard = InputSystem.AddDevice<Keyboard>();
+                input.enabled = false;
+                Assert.That(input.HandleEscape(), Is.False);
+                Assert.That(Time.timeScale, Is.EqualTo(scale));
+
+                var unit = command.SquadMembers[0];
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                Assert.That(Map01Probe.AcquireEncyclopediaTreatment(command), Is.True);
+                unit.GetComponent<Combatant>().ReceiveDirectHealthDamage(10);
+                const float runningScale = .01f;
+                Time.timeScale = runningScale;
+                Assert.That(command.UseTreatment(), Is.EqualTo(SupplyActionResult.Treating));
+                Assert.That(unit.Inventory.IsUsing, Is.True);
+
+                yield return KeyDown(Key.F10);
+                Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: false), Is.False);
+                Assert.That(menu.SaveMenuOpen, Is.False);
+                Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
+                Assert.That(menu.SaveMenuOpen, Is.True);
+                Assert.That(Time.timeScale, Is.Zero);
+                Assert.That(unit.Inventory.IsUsing, Is.True);
+
+                yield return KeyDown(Key.Escape);
+                Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
+                Assert.That(menu.SaveMenuOpen, Is.True);
+                Assert.That(unit.Inventory.IsUsing, Is.True);
+
+                field = new GameObject("QA text input", typeof(RectTransform), typeof(InputField));
+                EventSystem.current.SetSelectedGameObject(field);
+                yield return KeyDown(Key.F10);
+                Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.False);
+                Assert.That(Time.timeScale, Is.Zero);
+                EventSystem.current.SetSelectedGameObject(null);
+                Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
+                Assert.That(Time.timeScale, Is.EqualTo(runningScale));
+                Assert.That(unit.Inventory.IsUsing, Is.True);
+                yield return KeyDown(Key.Escape);
+                Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
+                Assert.That(unit.Inventory.IsUsing, Is.False);
+                Assert.That(unit.Inventory.Count(command.TreatmentId), Is.EqualTo(1));
+                Assert.That(menu.SaveMenuOpen, Is.False);
+            }
+            finally
+            {
+                if (field != null) Object.Destroy(field);
+                if (keyboard != null) InputSystem.RemoveDevice(keyboard);
+                Time.timeScale = scale;
+                InputSystem.settings.backgroundBehavior = background;
+                InputSystem.settings.editorInputBehaviorInPlayMode = editor;
+            }
+
+            IEnumerator KeyDown(Key key)
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return null;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));
+                yield return null;
             }
         }
 

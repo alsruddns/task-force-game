@@ -180,6 +180,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(GameObject.Find("Exit Sandbox Session"), Is.Not.Null);
             yield return null;
             Assert.That(command.AcceptsSandboxInput, Is.True);
+            Assert.That(command.GetComponent<RtsInputController>().HandleEscape(), Is.False);
+            Assert.That(command.SandboxMember, Is.SameAs(preview));
 
             Click("Place Sandbox treatment");
             Assert.That(command.SandboxPiles.Single().MarkerItem.Definition.Id, Is.EqualTo("treatment"));
@@ -243,7 +245,8 @@ namespace TaskForce.Rts.Tests
             Click("Use Sandbox Slot 1");
             Assert.That(preview.Inventory.IsUsing, Is.True);
             Assert.That(preview.Inventory.Count("treatment"), Is.EqualTo(stackLimit + 1));
-            Click("Cancel Sandbox Recovery");
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(command.SandboxMember, Is.SameAs(preview));
             Assert.That(preview.Inventory.IsUsing, Is.False);
             Assert.That(command.SandboxRecovery, Is.EqualTo((1d, 0d, 0d, true)));
             Assert.That(preview.Inventory.Count("treatment"), Is.EqualTo(stackLimit + 1));
@@ -309,7 +312,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(command.SandboxStorageWorking, Is.True);
             Assert.That(command.SandboxStorage, Is.Null);
             Assert.That(preview.Inventory.At(chestSlot), Is.SameAs(chestItem));
-            Click("Cancel Sandbox Storage");
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(command.SandboxMember, Is.SameAs(preview));
             Assert.That(command.SandboxStorageWorking, Is.False);
             Assert.That(preview.Inventory.At(chestSlot), Is.SameAs(chestItem));
             Assert.That(placementRules.CheckPlacement(placement, Time.timeAsDouble), Is.EqualTo(MapPlacementResult.Placed));
@@ -1204,11 +1208,9 @@ namespace TaskForce.Rts.Tests
             Assert.That(command.SquadMembers[0].Inventory.At(0).InstanceId, Is.EqualTo(treatmentId));
             Assert.That(GameObject.Find("Status").GetComponent<Text>().text, Is.EqualTo(UiText.Get("QueuedMoveCancelled")));
 
-            Assert.That(input.HandleEscape(), Is.True);
-            Assert.That(menu.SaveMenuOpen, Is.True);
-            Assert.That(Time.timeScale, Is.Zero);
-            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(input.HandleEscape(), Is.False);
             Assert.That(menu.SaveMenuOpen, Is.False);
+            Assert.That(Time.timeScale, Is.EqualTo(1));
 
             var lead = command.SquadMembers[0];
             selection.SelectSingle(lead, false);
@@ -1220,10 +1222,9 @@ namespace TaskForce.Rts.Tests
             command.QueueSelectedMove(new Vector3(-1050, 0, -1210));
             Assert.That(lead.SkillOrders.Pending, Is.EqualTo(2));
             Assert.That(input.HandleEscape(), Is.True);
-            Assert.That(menu.SaveMenuOpen, Is.True, "A mixed pickup and move queue keeps the existing pause priority.");
-            Assert.That(lead.SkillOrders.Pending, Is.EqualTo(2));
+            Assert.That(menu.SaveMenuOpen, Is.False);
+            Assert.That(lead.SkillOrders.Pending, Is.EqualTo(1), "The pickup cancels before the queued move.");
             Assert.That(input.HandleEscape(), Is.True);
-            command.Issue(Order.Stop);
             Assert.That(lead.SkillOrders.Pending, Is.Zero);
             Assert.That(crate.IsEmpty, Is.False);
             Assert.That(lead.Inventory.Count(treatment.id), Is.EqualTo(1));
@@ -1328,7 +1329,7 @@ namespace TaskForce.Rts.Tests
             selection.SelectSingle(collector, false);
             collector.GetComponent<Combatant>().ReceiveDirectHealthDamage(10);
             Assert.That(command.UseTreatment(), Is.EqualTo(SupplyActionResult.Treating));
-            Assert.That(command.GetComponent<RtsInputController>().HandleEscape(allowPause: false), Is.True);
+            Assert.That(command.GetComponent<RtsInputController>().HandleEscape(), Is.True);
             Assert.That(collector.Inventory.IsUsing, Is.False);
             Assert.That(collector.Inventory.Count(treatment.id), Is.EqualTo(1));
 
@@ -2747,7 +2748,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(units.Select(unit => unit.Navigation.Destination), Is.EqualTo(original));
                 Assert.That(unitSelection.Selected.Count, Is.EqualTo(2));
 
-                Assert.That(input.HandleEscape(allowPause: false), Is.True);
+                Assert.That(input.HandleEscape(), Is.True);
                 Assert.That(command.LastResult.Status, Is.EqualTo(MoveCommandStatus.QueueCancelled));
                 Assert.That(units.All(unit => !unit.Navigation.HasDestination && unit.SkillOrders.Pending == 0), Is.True);
 
@@ -4400,7 +4401,7 @@ namespace TaskForce.Rts.Tests
             input.InventorySlotUsed += value => result = value;
             var markerPoint = unit.transform.position + Vector3.right;
             Click("Inventory F1");
-            Assert.That(input.HandleEscape(allowPause: false), Is.True);
+            Assert.That(input.HandleEscape(), Is.True);
             input.ConfirmInventoryPoint(markerPoint);
             Assert.That(unit.Inventory.At(0), Is.SameAs(marker));
             Assert.That(encounter.FlareVision.Areas, Is.Empty);
@@ -4419,7 +4420,7 @@ namespace TaskForce.Rts.Tests
             Click("Inventory F2");
             Assert.That(tool.Charges, Is.EqualTo(3));
             Assert.That(encounter.FlareVision.Areas, Has.Count.EqualTo(1));
-            Assert.That(input.HandleEscape(allowPause: false), Is.True);
+            Assert.That(input.HandleEscape(), Is.True);
             input.ConfirmInventoryPoint(toolPoint);
             Assert.That(tool.Charges, Is.EqualTo(3));
 
@@ -4793,8 +4794,7 @@ namespace TaskForce.Rts.Tests
             string file = Path.Combine(folder, "Recovery", encounter.RunId + ".checkpoint");
             byte[] original = File.ReadAllBytes(file);
             Assert.That(encounter.BeginRepair(actor, generator), Is.True);
-            var input = Object.FindFirstObjectByType<RtsInputController>();
-            Assert.That(input.HandleEscape(), Is.True);
+            Click("Pause Match");
             Assert.That(Time.timeScale, Is.Zero);
             Assert.That(saves.Save(encounter, MatchSaveType.Manual, "Blocked"), Is.EqualTo(CheckpointStatus.Unsafe));
             Assert.That(saves.Save(encounter, MatchSaveType.Recovery, "Blocked"), Is.EqualTo(CheckpointStatus.Unsafe));
@@ -4806,7 +4806,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(slots, Is.Empty);
             Assert.That(File.ReadAllBytes(file), Is.EqualTo(original));
             Assert.That(encounter.InstallationActionLabel(actor), Is.EqualTo("InstallationRepairing"));
-            Assert.That(input.HandleEscape(), Is.True);
+            Click("Resume Match");
             Assert.That(Time.timeScale, Is.EqualTo(1));
         }
 
