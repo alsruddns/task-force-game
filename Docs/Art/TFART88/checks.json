@@ -1,0 +1,67 @@
+{
+  "status": "VISUAL ONLY",
+  "base_mesh_sha256": {
+    "TF_ART87_AreaLamp_Candidate": "654748e909ffb94c3bbc85cfa2325151f64358b4e0300d4e26e3e25a1a6f5c23",
+    "TF_ART87_CampfireVisual_Candidate": "e2b0959ace8e567f93afefd15cf252d444fd8640bec49245b3a69a18a5b19515",
+    "TF_ART87_FieldAidStation_Candidate": "6bdb7d0a9de9e0704cd307f4dea9a6bd3cb8a794f233317fc03126b1d269670e"
+  },
+  "base_triangles": 650,
+  "extra_mesh_objects": 7,
+  "extra_triangles": 104,
+  "extra_materials": 3,
+  "decorative_motes": 5,
+  "soft_gradient_planes": 2,
+  "new_scene_lights": 0,
+  "external_textures": 0,
+  "render_count": 4,
+  "authored_frame_range": [
+    1,
+    48
+  ],
+  "fps": 24,
+  "duration_sec": 2.0,
+  "lamp_emission_keyframes": 3,
+  "fire_outer_keyframes": 6,
+  "fire_inner_keyframes": 6,
+  "mote_samples_each": 13,
+  "objects": [
+    {
+      "object": "ART88 Diffuse cyan surface accent",
+      "triangles": 2,
+      "material": "ART88 Diffuse cyan surface accent"
+    },
+    {
+      "object": "ART88 Diffuse amber surface accent",
+      "triangles": 2,
+      "material": "ART88 Diffuse amber surface accent"
+    },
+    {
+      "object": "ART88 Decorative mote 01",
+      "triangles": 20,
+      "material": "ART88 Soft amber motes"
+    },
+    {
+      "object": "ART88 Decorative mote 02",
+      "triangles": 20,
+      "material": "ART88 Soft amber motes"
+    },
+    {
+      "object": "ART88 Decorative mote 03",
+      "triangles": 20,
+      "material": "ART88 Soft amber motes"
+    },
+    {
+      "object": "ART88 Decorative mote 04",
+      "triangles": 20,
+      "material": "ART88 Soft amber motes"
+    },
+    {
+      "object": "ART88 Decorative mote 05",
+      "triangles": 20,
+      "material": "ART88 Soft amber motes"
+    }
+  ],
+  "static_fallback": "Original ART87 meshes and materials; no optional gradient/motes",
+  "engine": "Blender 4.3.2 Cycles CPU, 2 threads, 16 samples",
+  "actual_game_integration": false
+}
