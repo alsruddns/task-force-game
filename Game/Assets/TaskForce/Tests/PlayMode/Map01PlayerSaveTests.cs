@@ -729,6 +729,142 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator FirstAidPresentationCompletesOnceAfterMovingAndContinuing()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            Assert.That(Map01Probe.DeployAutoMedicalProbe(3), Is.True);
+            yield return null;
+            yield return null;
+            SkipRoamingFixture(command.ActiveEncounter);
+            var medic = command.SquadMembers[0];
+            var patient = command.SquadMembers[2];
+            var patientActor = patient.GetComponent<Combatant>();
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var medicGround), Is.True);
+            Assert.That(medic.Navigation.Agent.Warp(medicGround), Is.True);
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1160), out var patientGround), Is.True);
+            Assert.That(patient.Navigation.Agent.Warp(patientGround), Is.True);
+            Assert.That(medic.Progression.InvestSkill(GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(patientActor.TryApplyInjury(Injury.Minor, Time.timeAsDouble), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(medic, false);
+            var events = new List<SupportActionPresentation>();
+            medic.SupportActionChanged += events.Add;
+
+            StartFirstAid();
+            Assert.That(events.Select(value => value.Phase), Is.EqualTo(new[] { SupportActionPhase.Approaching }));
+            string interruptedId = events.Single().ActionId;
+            command.Issue(Order.Stop);
+            Assert.That(events.Select(value => value.Phase),
+                Is.EqualTo(new[] { SupportActionPhase.Approaching, SupportActionPhase.Interrupted }));
+            Assert.That(events.Last().ActionId, Is.EqualTo(interruptedId));
+            Assert.That(patientActor.HasInjury(Injury.Minor), Is.True);
+
+            StartFirstAid();
+            string resumedId = medic.CurrentSupportAction.Value.ActionId;
+            Assert.That(resumedId, Is.Not.EqualTo(interruptedId));
+            yield return SaveGeneratorAndReturn(profile, "Support approach");
+            (command, _) = ContinueGeneratorSave(profile, "Support approach");
+            medic = command.SquadMembers[0];
+            patient = command.SquadMembers[2];
+            patientActor = patient.GetComponent<Combatant>();
+            Assert.That(medic.CurrentSupportAction.Value.ActionId, Is.EqualTo(resumedId));
+            Assert.That(medic.CurrentSupportAction.Value.Phase, Is.EqualTo(SupportActionPhase.Approaching));
+            events.Clear();
+            medic.SupportActionChanged += events.Add;
+            double deadline = Time.realtimeSinceStartupAsDouble + 6;
+            while (medic.CurrentSupportAction != null && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+
+            Assert.That(medic.CurrentSupportAction, Is.Null);
+            Assert.That(events.Select(value => value.Phase),
+                Is.EqualTo(new[] { SupportActionPhase.Preparing, SupportActionPhase.Completed }));
+            Assert.That(events.All(value => value.ActionId == resumedId && value.TargetUnitId == patient.UnitId), Is.True);
+            Assert.That(patientActor.HasInjury(Injury.Minor), Is.False);
+            command.GetComponent<UnitSelection>().SelectSingle(medic, false);
+            var invalid = command.UseSkill(medic, ClassSkills.FirstAid, new SkillTarget(default, patientActor), false);
+            Assert.That(invalid, Is.Not.EqualTo(SkillResult.Applied));
+            Assert.That(events.Count, Is.EqualTo(2));
+            yield return SaveGeneratorAndReturn(profile, "Support completed");
+            (command, _) = ContinueGeneratorSave(profile, "Support completed");
+            medic = command.SquadMembers[0];
+            events.Clear();
+            medic.SupportActionChanged += events.Add;
+            yield return null;
+            yield return null;
+            Assert.That(events, Is.Empty);
+            Assert.That(medic.CurrentSupportAction, Is.Null);
+
+            void StartFirstAid()
+            {
+                var input = command.GetComponent<RtsInputController>();
+                input.PressSkill(GrowthSkill.Q, append: false);
+                Assert.That(input.AimingSkill, Is.True);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(default, patientActor)), Is.EqualTo(SkillResult.Moving));
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PreparedSupportResumesWithRemainingTimeWithoutRepeatingStart()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            Assert.That(Map01Probe.DeployAutoMedicalProbe(3), Is.True);
+            yield return null;
+            yield return null;
+            SkipRoamingFixture(command.ActiveEncounter);
+            var medic = command.SquadMembers[0];
+            var patient = command.SquadMembers[2];
+            var patientActor = patient.GetComponent<Combatant>();
+            medic.Progression.AwardExperience(1000);
+            Assert.That(medic.Progression.InvestSkill(GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var medicGround), Is.True);
+            Assert.That(medic.Navigation.Agent.Warp(medicGround), Is.True);
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1199.25f), out var patientGround), Is.True);
+            Assert.That(patient.Navigation.Agent.Warp(patientGround), Is.True);
+            patientActor.ReceiveDirectHealthDamage(patientActor.Maximum, allowLastStand: false, origin: MatchDamageOrigin.Status);
+            Assert.That(patientActor.CanRevive, Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(medic, false);
+            var events = new List<SupportActionPresentation>();
+            medic.SupportActionChanged += events.Add;
+            var input = command.GetComponent<RtsInputController>();
+            input.PressSkill(GrowthSkill.R, append: false);
+            Assert.That(input.AimingSkill, Is.True);
+            Assert.That(input.SubmitAimedSkill(new SkillTarget(default, patientActor)),
+                Is.EqualTo(SkillResult.Preparing));
+            var initial = events.Single();
+            Assert.That(initial.Phase, Is.EqualTo(SupportActionPhase.Preparing));
+            Assert.That(initial.PreparationSeconds, Is.EqualTo(4));
+            Assert.That(initial.RemainingSeconds, Is.EqualTo(4));
+            yield return SaveGeneratorAndReturn(profile, "Prepared support");
+            (command, _) = ContinueGeneratorSave(profile, "Prepared support");
+            medic = command.SquadMembers[0];
+            patientActor = command.SquadMembers[2].GetComponent<Combatant>();
+            var resumed = medic.CurrentSupportAction.Value;
+            Assert.That(resumed.ActionId, Is.EqualTo(initial.ActionId));
+            Assert.That(resumed.Phase, Is.EqualTo(SupportActionPhase.Preparing));
+            Assert.That(resumed.RemainingSeconds, Is.GreaterThan(0).And.LessThanOrEqualTo(4));
+            events.Clear();
+            medic.SupportActionChanged += events.Add;
+            double now = Time.timeAsDouble;
+            medic.SkillOrders.Advance(now + resumed.RemainingSeconds - .02);
+            Assert.That(events, Is.Empty);
+            Assert.That(patientActor.IsSquadCorpse, Is.True);
+            medic.SkillOrders.Advance(now + resumed.RemainingSeconds + .02);
+            medic.SkillOrders.Advance(now + resumed.RemainingSeconds + .03);
+            Assert.That(events.Single().Phase, Is.EqualTo(SupportActionPhase.Completed));
+            Assert.That(events.Single().ActionId, Is.EqualTo(initial.ActionId));
+            Assert.That(patientActor.Alive, Is.True);
+            Assert.That(medic.CurrentSupportAction, Is.Null);
+        }
+
+        [UnityTest]
         public IEnumerator ManualFirstAidReservationTakesPriorityOverAutomaticSelfAidAfterContinue()
         {
             float previousDelta = Time.captureDeltaTime;

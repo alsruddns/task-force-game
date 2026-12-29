@@ -57,6 +57,10 @@ namespace TaskForce.Rts
         public bool HasExtracted { get; internal set; }
         public Rank DisplayRank => IsLeader ? Rank.Officer : DeploymentMember?.BaseRank ?? Rank.Unspecified;
 
+        public SupportActionPresentation? CurrentSupportAction => SkillOrders?.ReadSupportPresentation(Time.timeAsDouble);
+        public event Action<SupportActionPresentation> SupportActionChanged;
+        internal void ReportSupportAction(SupportActionPresentation value) => SupportActionChanged?.Invoke(value);
+
         public event Action<SquadUnit> Disabled;
         public event Action<SquadUnit> Destroyed;
 

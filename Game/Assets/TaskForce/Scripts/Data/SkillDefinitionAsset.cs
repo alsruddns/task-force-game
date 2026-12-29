@@ -54,9 +54,10 @@ namespace TaskForce.Rts
                     (actor, _, rank) => actor.ApplyGroupAid(rank.AreaRadius, rank.Healing),
                     (actor, _, rank) => actor.HasGroupAidTarget(rank.AreaRadius), labelKey: labelKey, icon: icon),
                 Effect.MedicFirstAid => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
-                    SkillTargetKind.Support, data,
-                    (actor, target, rank) => actor.ApplySkillTreatment(target.Ally ?? actor, InjuryTreatment.MedicAid, rank.Healing),
-                    (actor, target, _) => (target.Ally ?? actor).NeedsSkillTreatment(InjuryTreatment.MedicAid), labelKey: labelKey, icon: icon),
+                    SkillTargetKind.Support, data, null,
+                    (actor, target, _) => (target.Ally ?? actor).NeedsSkillTreatment(InjuryTreatment.MedicAid), labelKey: labelKey,
+                    icon: icon, applyPresentedSupport: (actor, target, rank) =>
+                        actor.ApplySkillTreatment(target.Ally ?? actor, InjuryTreatment.MedicAid, rank.Healing)),
                 Effect.MedicRecovery => new SkillDefinition(id, investment, requiredRank, SkillDelivery.Instant,
                     SkillTargetKind.Support, data,
                     (actor, target, rank) => actor.ApplyMedicRecovery(target.Ally ?? actor, rank, Time.timeAsDouble),

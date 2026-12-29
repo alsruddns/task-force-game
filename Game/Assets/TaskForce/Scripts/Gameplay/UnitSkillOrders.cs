@@ -20,6 +20,7 @@ namespace TaskForce.Rts
         private double approachProgressAt;
         private const double ApproachStallSeconds = 2;
         private SkillTiming timing;
+        private SupportActionPresentation? supportPresentation;
         private bool pumping;
         private int lastManualFrame = -1;
         internal void MarkManualOrder() => lastManualFrame = Time.frameCount;
@@ -29,6 +30,7 @@ namespace TaskForce.Rts
         {
             internal SkillDefinition Skill;
             internal SkillTarget Target;
+            internal string SupportActionId;
             internal Func<Vector3, float, bool> Move;
             internal Func<Combatant, bool> Recover;
             internal Func<SkillResult> Board;
@@ -50,6 +52,31 @@ namespace TaskForce.Rts
             point = current.Target.Point;
             remaining = Math.Max(0, prepareUntil - now);
             return true;
+        }
+
+        internal SupportActionPresentation? ReadSupportPresentation(double now) =>
+            supportPresentation is { } state && state.Phase == SupportActionPhase.Preparing
+                ? state.At(state.Phase, Math.Clamp(prepareUntil - now, 0, state.PreparationSeconds))
+                : supportPresentation;
+
+        private void ShowSupportPhase(Request request, SupportActionPhase phase, double duration = 0, bool restoring = false)
+        {
+            if (request.Skill.Id is not (ClassSkills.FirstAidId or ClassSkills.ResurrectionId)) return;
+            request.SupportActionId ??= Guid.NewGuid().ToString("N");
+            if (supportPresentation is { } previous && previous.ActionId == request.SupportActionId && previous.Phase == phase)
+                return;
+
+            supportPresentation = new SupportActionPresentation(request.SupportActionId, request.Skill.Id, unit.UnitId,
+                request.Target.Ally?.InstallationOwner?.UnitId ?? unit.UnitId, phase, duration, duration);
+            if (!restoring) unit.ReportSupportAction(supportPresentation.Value);
+        }
+
+        private void FinishSupportPresentation(SupportActionPhase phase, double now)
+        {
+            var state = ReadSupportPresentation(now);
+            supportPresentation = null;
+            if (state is { } active)
+                unit.ReportSupportAction(active.At(phase, phase == SupportActionPhase.Completed ? 0 : active.RemainingSeconds));
         }
 
         internal int Pending => pending.Count + (current != null ? 1 : 0);
@@ -100,7 +127,7 @@ namespace TaskForce.Rts
         {
             kind = request.Board != null ? "boarding" : request.Supply != null ? "world" : request.Recover != null ? "recovery" :
                 request.Skill != null ? "skill" : "move",
-            skill = request.Skill?.Id, targetUnit = request.Target.Ally?.InstallationOwner?.UnitId,
+            skill = request.Skill?.Id, supportActionId = request.SupportActionId, targetUnit = request.Target.Ally?.InstallationOwner?.UnitId,
             targetGeneration = request.Target.CapturedLifeGeneration,
             targetWorld = request.Supply?.EntityId.ToString("N") ?? request.Target.Structure?.EntityId.ToString("N"),
             targetRevision = request.SupplyRevision,
@@ -222,7 +249,14 @@ namespace TaskForce.Rts
                 return false;
             var recharge = Recharge(skill, rank, now);
             if (recharge.Count == 0 || !SpendSkill(skill, rank, recharge, now)) return false;
-            skill.Apply(actor, target, rank);
+            if (skill.ApplyPresentedSupport != null)
+            {
+                var request = new Request { Skill = skill, Target = target };
+                ShowSupportPhase(request, SupportActionPhase.Preparing);
+                bool applied = skill.ApplyPresentedSupport(actor, target, rank);
+                FinishSupportPresentation(applied ? SupportActionPhase.Completed : SupportActionPhase.Interrupted, now);
+            }
+            else skill.Apply(actor, target, rank);
             return true;
         }
 
@@ -244,6 +278,7 @@ namespace TaskForce.Rts
             var request = new Request
             {
                 Skill = skill, Target = new SkillTarget(saved.point, ally, saved.yaw, structure),
+                SupportActionId = string.IsNullOrEmpty(saved.supportActionId) ? null : saved.supportActionId,
                 Supply = crate, SupplyRevision = saved.targetRevision, Move = move,
                 Recover = recover, Board = board, BoardingRadius = boardRadius, TakeSupply = take, ReportSupply = report
             };
@@ -270,6 +305,7 @@ namespace TaskForce.Rts
                 if (saved.stage == 3)
                     timing = SkillTiming.Restore(skill.Delivery, preparedRank, saved, now);
                 Result = saved.stage == 3 ? SkillResult.Active : SkillResult.Preparing;
+                ShowSupportPhase(request, SupportActionPhase.Preparing, preparedRank.Preparation, restoring: true);
             }
             else if (resumedPath)
             {
@@ -279,6 +315,7 @@ namespace TaskForce.Rts
                 approachProgressAt = now - saved.approachAge;
                 approachRemaining = saved.approachDistance < 0 ? float.PositiveInfinity : saved.approachDistance;
                 Result = SkillResult.Moving;
+                if (skill != null) ShowSupportPhase(request, SupportActionPhase.Approaching, restoring: true);
             }
             else
             {
@@ -313,6 +350,7 @@ namespace TaskForce.Rts
                 {
                     if (current == null && !pending.TryDequeue(out current)) return;
                     if (!AdvanceCurrent(now)) return;
+                    FinishSupportPresentation(SupportActionPhase.Interrupted, now);
                     current = null;
                     preparing = walking = false;
                     timing = null;
@@ -372,6 +410,7 @@ namespace TaskForce.Rts
             approachProgressAt = now;
             Result = SkillResult.Moving;
             walking = true;
+            if (current.Skill != null) ShowSupportPhase(current, SupportActionPhase.Approaching);
             return false;
         }
 
@@ -451,7 +490,15 @@ namespace TaskForce.Rts
             }
             if (timing != null)
             {
-                timing.Advance(now, () => skill.Apply?.Invoke(actor, current.Target, preparedRank));
+                timing.Advance(now, () =>
+                {
+                    if (skill.ApplyPresentedSupport == null) skill.Apply?.Invoke(actor, current.Target, preparedRank);
+                    else
+                    {
+                        bool applied = skill.ApplyPresentedSupport(actor, current.Target, preparedRank);
+                        FinishSupportPresentation(applied ? SupportActionPhase.Completed : SupportActionPhase.Interrupted, now);
+                    }
+                });
                 if (!timing.Complete) return false;
                 Result = SkillResult.Applied;
                 return true;
@@ -479,12 +526,14 @@ namespace TaskForce.Rts
                 preparedRankIndex = unit.Progression.SkillRank(skill.Investment);
                 prepareUntil = now + rank.Preparation;
                 Result = SkillResult.Preparing;
+                ShowSupportPhase(current, SupportActionPhase.Preparing, rank.Preparation);
             }
             if (now < prepareUntil) return false;
             if (skill.TryCommit?.Invoke(actor, current.Target, rank) == false) return RejectCurrent(SkillResult.InvalidTarget);
             if (!SpendSkill(skill, rank, recharge, now)) { Fail(SkillResult.Energy); return true; }
             if (skill.TryCommit != null)
             {
+                FinishSupportPresentation(SupportActionPhase.Completed, now);
                 Result = SkillResult.Applied;
                 return true;
             }
@@ -540,6 +589,7 @@ namespace TaskForce.Rts
             timing = null;
             current = null;
             preparing = walking = false;
+            FinishSupportPresentation(SupportActionPhase.Interrupted, Time.timeAsDouble);
             if (hadOrder)
             {
                 MarkManualOrder();

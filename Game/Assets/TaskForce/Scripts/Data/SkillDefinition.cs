@@ -92,7 +92,7 @@ namespace TaskForce.Rts
         internal readonly SkillTargetKind Target;
         internal readonly Func<Combatant, SkillTarget, SkillRankData, bool> HasBenefit;
         internal readonly Action<Combatant, SkillTarget, SkillRankData> Apply;
-        internal readonly Func<Combatant, SkillTarget, SkillRankData, bool> TryCommit;
+        internal readonly Func<Combatant, SkillTarget, SkillRankData, bool> TryCommit, ApplyPresentedSupport;
         internal bool RequiresContact => Target is SkillTargetKind.Support or SkillTargetKind.Corpse;
         internal readonly bool Passive, IsMarksmanship, Implemented;
         internal bool IsHealing { get; }
@@ -102,7 +102,7 @@ namespace TaskForce.Rts
             SkillTargetKind target, SkillRankData[] ranks, Action<Combatant, SkillTarget, SkillRankData> apply,
             Func<Combatant, SkillTarget, SkillRankData, bool> hasBenefit = null, bool passive = false, string labelKey = null,
             Func<Combatant, SkillTarget, SkillRankData, bool> tryCommit = null, Sprite icon = null, bool marksmanship = false,
-            bool implemented = true)
+            bool implemented = true, Func<Combatant, SkillTarget, SkillRankData, bool> applyPresentedSupport = null)
         {
             if (string.IsNullOrWhiteSpace(id) || requiredRank is < 1 or > 4 || ranks.Length is < 1 or > 4)
                 throw new ArgumentException("Invalid skill definition.");
@@ -132,8 +132,12 @@ namespace TaskForce.Rts
             Target = target;
             this.ranks = (SkillRankData[])ranks.Clone();
             if (tryCommit != null && delivery != SkillDelivery.Instant) throw new ArgumentException("Commit must be immediate.");
-            if (implemented && !passive && apply == null && tryCommit == null) throw new ArgumentNullException(nameof(apply));
-            Apply = apply;
+            if (applyPresentedSupport != null && delivery != SkillDelivery.Instant)
+                throw new ArgumentException("Presented support must apply immediately after preparation.");
+            if (implemented && !passive && apply == null && tryCommit == null && applyPresentedSupport == null)
+                throw new ArgumentNullException(nameof(apply));
+            ApplyPresentedSupport = applyPresentedSupport;
+            Apply = applyPresentedSupport == null ? apply : (actor, target, rank) => applyPresentedSupport(actor, target, rank);
             TryCommit = tryCommit;
             HasBenefit = hasBenefit;
             Passive = passive;
@@ -145,7 +149,7 @@ namespace TaskForce.Rts
         internal SkillDefinition ForBinding(GrowthSkill investment, int requiredRank) =>
             investment == Investment && requiredRank == RequiredRank ? this :
                 new SkillDefinition(Id, investment, requiredRank, Delivery, Target, ranks, Apply,
-                    HasBenefit, Passive, LabelKey, TryCommit, Icon, IsMarksmanship, Implemented);
+                    HasBenefit, Passive, LabelKey, TryCommit, Icon, IsMarksmanship, Implemented, ApplyPresentedSupport);
 
         internal bool TryRank(UnitProgression progress, out SkillRankData data)
         {

@@ -156,7 +156,7 @@ namespace TaskForce.Rts
     [Serializable]
     internal sealed class PendingSquadAction
     {
-        public string kind, skill, targetUnit, targetWorld;
+        public string kind, skill, targetUnit, targetWorld, supportActionId;
         public int targetRevision, preparedRank;
         public Vector3 point, effectOrigin, effectDestination, approachAnchor;
         public double approachAge;
@@ -166,6 +166,9 @@ namespace TaskForce.Rts
         public double remaining, effectAge, nextTick, effectEnd;
         internal bool Valid => kind is "skill" or "world" or "move" or "recovery" or "boarding" &&
             (kind != "skill" || (!string.IsNullOrEmpty(skill) && SkillCatalog.Find(skill) != null)) &&
+            (string.IsNullOrEmpty(supportActionId) ||
+                (kind == "skill" && (skill is ClassSkills.FirstAidId or ClassSkills.ResurrectionId) &&
+                 Guid.TryParseExact(supportActionId, "N", out var actionId) && actionId != Guid.Empty)) &&
             stage is >= 0 and <= 3 && CheckpointNumber.Vector(point) && float.IsFinite(yaw) &&
             CheckpointNumber.Vector(effectOrigin) && CheckpointNumber.Vector(effectDestination) && targetGeneration >= 0 &&
             CheckpointNumber.Vector(approachAnchor) && CheckpointNumber.Time(approachAge) &&
