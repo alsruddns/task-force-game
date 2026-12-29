@@ -23,6 +23,23 @@ namespace TaskForce.Rts
         internal bool CanEnemyTarget(Combatant target, double now) =>
             !target.IsConcealed(now) || EnemiesDetect(target.transform.position);
 
+        private int? waveSightObstacles;
+
+        internal bool WaveDetectorsSee(Vector3 point)
+        {
+            foreach (var detector in enemyDetectors)
+            {
+                if (!detector.Alive) continue;
+                Vector3 origin = detector.transform.position;
+                float range = detector.StealthDetectionRadius;
+                if ((origin - point).sqrMagnitude <= range * range &&
+                    (supportFloors == null || !supportFloors.BlocksSight(origin, point)) &&
+                    !Physics.Linecast(origin + Vector3.up, point + Vector3.up,
+                        waveSightObstacles ??= LayerMask.GetMask("Obstacle"), QueryTriggerInteraction.Ignore)) return true;
+            }
+            return false;
+        }
+
         internal FlareVision ReconRadar => reconRadar;
 
         // Retained for pre-09C checkpoint fixtures. New casts create an installation.

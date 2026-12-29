@@ -236,6 +236,7 @@ namespace TaskForce.Rts
             IsProne = false;
             generation++;
             ClearRoaming();
+            ClearWavePursuit();
             if (Enemy)
             {
                 WorldEntityId = System.Guid.NewGuid();
@@ -612,7 +613,12 @@ namespace TaskForce.Rts
             }
             double now = Time.timeAsDouble;
             if (IsStunned(now)) return;
-            if (Target == null || !Target.Alive || Target.generation != targetGeneration ||
+            bool wavePursuit = SpawnWave > 0 && Current == Order.Hunt;
+            if (wavePursuit)
+            {
+                if (!RefreshWavePursuit(now)) return;
+            }
+            else if (Target == null || !Target.Alive || Target.generation != targetGeneration ||
                 !encounter.CanEnemyTarget(Target, now))
             {
                 if (Current == Order.Attack)
@@ -654,7 +660,8 @@ namespace TaskForce.Rts
             {
                 nextPath = Time.time + encounter.Config.repath;
                 agent.isStopped = false;
-                agent.SetDestination(Target.transform.position);
+                if (wavePursuit) RequestWaveDestination(now);
+                else agent.SetDestination(Target.transform.position);
                 Requests++;
             }
         }
