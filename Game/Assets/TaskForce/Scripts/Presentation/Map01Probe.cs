@@ -60,6 +60,13 @@ namespace TaskForce.Rts
 
         private void Start()
         {
+#if TF_INTERNAL_QA
+            if (Application.isBatchMode && Array.IndexOf(Environment.GetCommandLineArgs(), "-tfQa37ASmoke") >= 0)
+            {
+                StartCoroutine(VerifyQa37APackage());
+                return;
+            }
+#endif
             if ((!Requested && !RosterAllocationsRequested && !CrowdPerformanceRequested && !CameraSceneSmokeRequested && !GraphicsSmokeRequested && !AppearanceSmokeRequested && !PerformanceRequested && !ContextHelpSmokeRequested && !ShortcutsSmokeRequested && !PlacementToolsSmokeRequested && !AccountSmokeRequested && !MissionDialogueSmokeRequested && !OperationReturnSmokeRequested && !SupplySupportSmokeRequested && !EnvironmentKitSmokeRequested && !EncyclopediaSmokeRequested && !PassageSmokeRequested && !InstallationResumeSmokeRequested && !ReadinessSmokeRequested && !AlertsSmokeRequested && !DisplayOptionsSmokeRequested && !SideObjectivesSmokeRequested && !AutoMedicineSmokeRequested && !GrowthPresetSmokeRequested && !RosterSmokeRequested && !DifficultySmokeRequested && !PresetSmokeRequested && !InventorySmokeRequested && !LogisticsSmokeRequested && !FarmSmokeRequested && !EquipmentSmokeRequested && !SkillSmokeRequested && !ClassSkillSmokeRequested && !RevivalSmokeRequested && !MovementPickupSmokeRequested && !SupportSkillsSmokeRequested && !CombatPassivesSmokeRequested && !ReconSmokeRequested && !InstallationSmokeRequested && !MagazineSmokeRequested && !LeaderAuraSmokeRequested && !TraitSmokeRequested && !SharedSkillSmokeRequested && !RoleTraitsSmokeRequested && !CombatBalanceSmokeRequested && !WorldTimeSmokeRequested && !WeatherSmokeRequested && !RegionalWeatherSmokeRequested && !MonsterCatalogSmokeRequested && !SurvivalWavesSmokeRequested && !WeatherRadioSmokeRequested && !RoamingSmokeRequested && !EvacuationSmokeRequested && !SettlementSmokeRequested && !StatisticsSmokeRequested && !CheckpointSmokeRequested && !SquadCheckpointSmokeRequested && !WorldCheckpointSmokeRequested && !ResumeSmokeRequested && !SaveSmokeRequested) || Application.isEditor) return;
             Application.runInBackground = true;
             if (RosterAllocationsRequested)
