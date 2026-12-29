@@ -16,7 +16,7 @@ namespace TaskForce.Rts
         private Button sandboxStorageGrant, sandboxStorageAim, sandboxStorageRetrieve, sandboxStorageCancel, sandboxStorageDeposit, sandboxStorageWithdraw;
         private Text sandboxStorageStatus;
         private RtsCameraController sandboxCamera;
-        private MatchCameraPose sandboxCameraBefore;
+        private MatchCameraPose sandboxCameraBefore, sandboxCameraInitial;
         private Canvas sandboxGameplayHud;
         private bool sandboxHudWasEnabled;
         private readonly List<Button> sandboxPlaceButtons = new();
@@ -37,6 +37,7 @@ namespace TaskForce.Rts
 
             sandboxCameraBefore = sandboxCamera.CaptureMatchPose();
             sandboxCamera.FocusMapPoint(command.SandboxMember.transform.position);
+            sandboxCameraInitial = sandboxCamera.CaptureMatchPose();
             sandboxGameplayHud = FindFirstObjectByType<PrototypeHud>()?.GameplayCanvas;
             sandboxHudWasEnabled = sandboxGameplayHud != null && sandboxGameplayHud.enabled;
             if (sandboxGameplayHud != null) sandboxGameplayHud.enabled = false;
@@ -126,8 +127,16 @@ namespace TaskForce.Rts
             SaveButton(bar, "Set Sandbox Recovery Sample", "SandboxRecoverySample", 12, 273, 218, command.SetSandboxRecoverySample);
             sandboxCancelUse = SaveButton(bar, "Cancel Sandbox Recovery", "SandboxRecoveryCancelUse", 240, 273, 160,
                 command.CancelSandboxRecovery);
+            SaveButton(bar, "Reset Sandbox Session", "SandboxResetSession", 410, 273, 164, ResetSandboxSession);
             command.SandboxSuppliesChanged += RefreshSandboxSupplies;
             RefreshSandboxSupplies();
+        }
+
+        private void ResetSandboxSession()
+        {
+            if (!command.ResetSandboxSession()) return;
+            sandboxCamera.RestoreMatchPose(sandboxCameraInitial);
+            SuppressWorldInputForFrame();
         }
 
         private void RefreshSandboxSupplies()

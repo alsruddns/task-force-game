@@ -158,11 +158,16 @@ namespace TaskForce.Rts
             ownedSandboxFloors.BindLayout(mapPreview, selection);
         }
 
-        private void ClearSandboxStorage()
+        private void ResetSandboxStorage()
         {
             SandboxStorageAiming = false;
             sandboxStorageOrder = null;
             if (SandboxStorage != null) SandboxStorage.Remove();
+        }
+
+        private void ClearSandboxStorage()
+        {
+            ResetSandboxStorage();
             if (ownedSandboxFloors == null) return;
             ownedSandboxFloors.enabled = false;
             Destroy(ownedSandboxFloors);

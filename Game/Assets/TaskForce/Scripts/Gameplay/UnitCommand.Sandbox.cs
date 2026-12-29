@@ -24,6 +24,7 @@ namespace TaskForce.Rts
         }
 
         private int sandboxEnteredFrame;
+        private Pose sandboxInitialPose;
         private readonly List<SquadUnit> sandboxHiddenUnits = new();
         private readonly List<SquadUnit> sandboxPriorSelection = new();
 
@@ -59,9 +60,9 @@ namespace TaskForce.Rts
             selection.Register(preview);
             selection.SelectSingle(preview, false);
             SandboxMember = preview;
+            sandboxInitialPose = new Pose(preview.transform.position, preview.transform.rotation);
             InitializeSandboxStorage();
-            var maximum = SandboxRecoveryMaximum;
-            SandboxRecovery = (maximum.Health, maximum.Energy, maximum.Stamina, false);
+            RestoreSandboxRecovery();
             sandboxEnteredFrame = Time.frameCount;
             return true;
         }
@@ -176,12 +177,44 @@ namespace TaskForce.Rts
             return (hp, mp, stamina, affected);
         }
 
+        internal bool ResetSandboxSession()
+        {
+            if (!AcceptsSandboxInput) return false;
+            var member = SandboxMember;
+            var navigation = member.Navigation;
+            if (!navigation.IsReady || !navigation.Agent.Warp(sandboxInitialPose.position))
+            {
+                ReportSandboxSupply("SandboxResetUnavailable");
+                return false;
+            }
+
+            navigation.Stop();
+            navigation.ResetStamina();
+            member.transform.rotation = sandboxInitialPose.rotation;
+            member.Inventory.CancelUse();
+            member.Inventory = UnitInventory.CreateSandboxPack();
+            SandboxPiles = Array.Empty<SupplyCrate>();
+            ResetSandboxStorage();
+            RestoreSandboxRecovery();
+            selection.SelectSingle(member, false);
+            sandboxEnteredFrame = Time.frameCount;
+            ReportSandboxSupply("SandboxResetApplied");
+            return true;
+        }
+
+        private void RestoreSandboxRecovery()
+        {
+            var maximum = SandboxRecoveryMaximum;
+            SandboxRecovery = (maximum.Health, maximum.Energy, maximum.Stamina, false);
+        }
+
         internal void ExitSandboxSession()
         {
             if (SandboxMember == null) return;
             var preview = SandboxMember;
             ClearSandboxStorage();
             SandboxMember = null;
+            sandboxInitialPose = default;
             SandboxPiles = Array.Empty<SupplyCrate>();
             SandboxSupplyOptions = Array.Empty<ItemDefinition>();
             SandboxSupplyNotice = null;
