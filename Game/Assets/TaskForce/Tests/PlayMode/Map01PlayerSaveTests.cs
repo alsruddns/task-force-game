@@ -164,7 +164,10 @@ namespace TaskForce.Rts.Tests
             Assert.That(preview, Is.Not.Null);
             Assert.That(preview.UnitId, Is.EqualTo("map01-sandbox-avatar"));
             Assert.That(preview.GetComponent<Combatant>(), Is.Null);
-            Assert.That(preview.Inventory, Is.Null);
+            Assert.That(preview.Inventory.Capacity, Is.EqualTo(UnitInventory.GeneralSlots));
+            Assert.That(preview.Inventory.HasEquipmentSlots, Is.False);
+            Assert.That(command.SandboxSupplyOptions.Select(item => item.Id),
+                Is.EqualTo(new[] { "treatment", "infection-cure", "energy", "stamina" }));
             Assert.That(command.ActiveEncounter, Is.Null);
             Assert.That(command.AcceptsWorldInput, Is.False);
             Assert.That(originalUnits.Select(unit => unit.gameObject.activeSelf), Is.All.False);
@@ -173,19 +176,64 @@ namespace TaskForce.Rts.Tests
             yield return null;
             Assert.That(command.AcceptsSandboxInput, Is.True);
 
+            Click("Place Sandbox treatment");
+            Assert.That(command.SandboxPiles.Single().MarkerItem.Definition.Id, Is.EqualTo("treatment"));
+            Assert.That(GameObject.Find("Place Sandbox stamina").GetComponent<Button>().interactable, Is.False);
+            Assert.That(preview.Inventory.Count("treatment"), Is.Zero);
             var start = preview.transform.position;
-            Assert.That(MapRoute.TryGround(MapRoute.Flat(start) + Vector2.right * 8, out var target), Is.True);
-            camera.FocusMapPoint(target);
+            Vector3 target = default;
+            Vector2 targetPointer = default;
+            bool foundUnobscuredGround = false;
+            foreach (var direction in new[] { Vector2.left, Vector2.down, Vector2.up, Vector2.right })
+            {
+                if (!MapRoute.TryGround(MapRoute.Flat(start) + direction * 8, out target) ||
+                    !preview.Navigation.TryPlan(target, new UnityEngine.AI.NavMeshPath())) continue;
+                camera.FocusMapPoint(target);
+                targetPointer = camera.ViewCamera.WorldToScreenPoint(target);
+                if (SupplyMarkers.Pick(camera.ViewCamera, command.SandboxPiles, targetPointer,
+                    UnitCommand.SandboxSupplyVisibility) != null) continue;
+                foundUnobscuredGround = true;
+                break;
+            }
+            Assert.That(foundUnobscuredGround, Is.True);
             yield return null;
             var input = command.GetComponent<RtsInputController>();
-            input.IssueWorldMove(camera.ViewCamera.WorldToScreenPoint(target));
+            input.IssueWorldMove(targetPointer);
             Assert.That(command.LastResult.Status, Is.EqualTo(MoveCommandStatus.Success));
             double deadline = Time.realtimeSinceStartupAsDouble + 5;
             while (Vector3.Distance(preview.transform.position, target) > 1 && Time.realtimeSinceStartupAsDouble < deadline)
                 yield return null;
             Assert.That(Vector3.Distance(preview.transform.position, target), Is.LessThanOrEqualTo(1));
 
+            Click("Pick Up Sandbox Supply");
+            Assert.That(command.SandboxSupplyNotice, Is.EqualTo("SandboxSupplyTooFar"));
+            Assert.That(command.SandboxPiles.Count, Is.EqualTo(1));
+            Click("Cancel Sandbox Supply");
+            Assert.That(command.SandboxPiles, Is.Empty);
+            Assert.That(preview.Inventory.Count("treatment"), Is.Zero);
+
+            int stackLimit = command.SandboxSupplyOptions[0].StackLimit;
+            for (int pick = 0; pick <= stackLimit; pick++)
+            {
+                Click("Place Sandbox treatment");
+                var groundSupply = command.SandboxPiles.Single();
+                Vector2 pointer = camera.ViewCamera.WorldToScreenPoint(groundSupply.Position + Vector3.up * .5f);
+                input.IssueWorldMove(pointer);
+                Assert.That(command.SandboxPiles, Is.Empty);
+                Assert.That(preview.Inventory.Count("treatment"), Is.EqualTo(pick + 1));
+                input.IssueWorldMove(pointer);
+                Assert.That(preview.Inventory.Count("treatment"), Is.EqualTo(pick + 1));
+            }
+            Assert.That(preview.Inventory.Quantity(0), Is.EqualTo(stackLimit));
+            Assert.That(preview.Inventory.Quantity(1), Is.EqualTo(1));
+            Assert.That(GameObject.Find("Sandbox Temporary Inventory").GetComponent<Text>().text,
+                Does.Contain(UiText.Get("SandboxSupplyStack", UiText.Get("ItemTreatment"), stackLimit)));
+
+            Click("Place Sandbox stamina");
+            Assert.That(command.SandboxPiles.Single().MarkerItem.Definition.Id, Is.EqualTo("stamina"));
             Click("Exit Sandbox Session");
+            Assert.That(command.SandboxPiles, Is.Empty);
+            Assert.That(preview.Inventory, Is.Null);
             Assert.That(command.SandboxMember, Is.Null);
             Assert.That(command.ActiveEncounter, Is.Null);
             Assert.That(command.SquadMembers, Is.EqualTo(originalUnits));

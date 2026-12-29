@@ -13,7 +13,8 @@ namespace TaskForce.Rts
         private readonly bool recoverNewBoxes, bandolier;
         internal int MagazineCapacityBonus => bandolier ? 50 : 0;
         internal const int StorageSlots = 8;
-        private readonly bool isStorage;
+        private readonly bool isStorage, useSupplyStackLimits;
+        internal static UnitInventory CreateSandboxPack() => new(GeneralSlots, GeneralSlots, null, useSupplyStackLimits: true);
         internal static UnitInventory CreateStorage() => new(StorageSlots, StorageSlots, null, isStorage: true);
         internal bool StorageEmpty
         {
@@ -52,9 +53,10 @@ namespace TaskForce.Rts
             for (int i = 0; i < 8; i++) StoreAt(ReserveSlot, new ItemInstance(ItemDefinition.Magazine));
         }
 
-        private UnitInventory(int generalCount, int total, string role, bool recoverNewBoxes = false, bool bandolier = false, bool isStorage = false)
+        private UnitInventory(int generalCount, int total, string role, bool recoverNewBoxes = false, bool bandolier = false, bool isStorage = false, bool useSupplyStackLimits = false)
         {
             this.isStorage = isStorage;
+            this.useSupplyStackLimits = useSupplyStackLimits;
             this.generalCount = generalCount;
             this.role = role;
             this.recoverNewBoxes = recoverNewBoxes;

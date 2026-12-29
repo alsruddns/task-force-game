@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -15,6 +17,10 @@ namespace TaskForce.Rts
         private MatchCameraPose sandboxCameraBefore;
         private Canvas sandboxGameplayHud;
         private bool sandboxHudWasEnabled;
+        private readonly List<Button> sandboxPlaceButtons = new();
+        private readonly SupplyMarkers.Layout sandboxSupplyLayout = new();
+        private Button sandboxPickup, sandboxCancelSupply;
+        private Text sandboxPackLabel, sandboxSupplyStatus;
 
         private void OpenSandboxSession()
         {
@@ -33,19 +39,22 @@ namespace TaskForce.Rts
             CloseSaveMenu();
             overlay.SetActive(false);
 
-            var bar = Element<Image>(saveBackdrop.transform.parent, "Sandbox Session", new Vector2(586, 78), new Vector2(0, -12));
+            var bar = Element<Image>(saveBackdrop.transform.parent, "Sandbox Session", new Vector2(586, 202), new Vector2(0, -12));
             bar.rectTransform.anchorMin = bar.rectTransform.anchorMax = bar.rectTransform.pivot = new Vector2(.5f, 1);
             bar.color = new Color(.065f, .10f, .12f, .95f);
             sandboxSessionBar = bar.gameObject;
             Label(bar.transform, UiText.Get("SandboxWorldTitle"), 12, 8, 423, 28, 19);
             Label(bar.transform, UiText.Get("SandboxWorldHelp", command.Display.Shortcuts.KeyLabel(ShortcutAction.WorldCommand)),
                 12, 39, 423, 32, 15);
-            SaveButton(bar.transform, "Exit Sandbox Session", "SandboxExitMap", 439, 21, 135, CloseSandboxSession);
+            SaveButton(bar.transform, "Exit Sandbox Session", "SandboxExitMap", 439, 10, 135, CloseSandboxSession);
+            CreateSandboxSupplies(bar.transform);
         }
 
         internal void CloseSandboxSession()
         {
             if (command.SandboxMember == null) return;
+            command.SandboxSuppliesChanged -= RefreshSandboxSupplies;
+            sandboxPlaceButtons.Clear();
             command.ExitSandboxSession();
             sandboxSessionBar.SetActive(false);
             Destroy(sandboxSessionBar);
@@ -56,6 +65,51 @@ namespace TaskForce.Rts
             DrawSandbox();
         }
 
+
+        private void CreateSandboxSupplies(Transform bar)
+        {
+            var options = command.SandboxSupplyOptions;
+            for (int index = 0; index < options.Count; index++)
+            {
+                int item = index;
+                var definition = options[index];
+                var button = SaveButton(bar, "Place Sandbox " + definition.Id, definition.LabelKey, 12 + index * 143,
+                    70, 135, () => command.PlaceSandboxSupply(item));
+                sandboxPlaceButtons.Add(button);
+            }
+
+            sandboxPickup = SaveButton(bar, "Pick Up Sandbox Supply", "SandboxSupplyPickup", 12, 108, 131, command.PickUpSandboxSupply);
+            sandboxCancelSupply = SaveButton(bar, "Cancel Sandbox Supply", "SandboxSupplyCancel", 151, 108, 143, command.CancelSandboxSupply);
+            sandboxSupplyStatus = Label(bar, "", 306, 108, 266, 30, 14);
+            sandboxPackLabel = Label(bar, "", 12, 144, 560, 49, 15);
+            sandboxPackLabel.gameObject.name = "Sandbox Temporary Inventory";
+            command.SandboxSuppliesChanged += RefreshSandboxSupplies;
+            RefreshSandboxSupplies();
+        }
+
+        private void RefreshSandboxSupplies()
+        {
+            bool pileExists = command.SandboxPiles.Count > 0;
+            foreach (var button in sandboxPlaceButtons) button.interactable = !pileExists;
+            sandboxPickup.interactable = sandboxCancelSupply.interactable = pileExists;
+            sandboxSupplyStatus.text = UiText.Get(command.SandboxSupplyNotice ?? "SandboxSupplyChoose");
+            var inventory = command.SandboxMember.Inventory;
+            var slots = new StringBuilder();
+            for (int slot = 0; slot < inventory.Capacity; slot++)
+            {
+                if (slot > 0) slots.Append(" · ");
+                var item = inventory.At(slot);
+                slots.Append(item == null ? UiText.Get("InventoryEmpty") :
+                    UiText.Get("SandboxSupplyStack", UiText.Get(item.Definition.LabelKey), inventory.Quantity(slot)));
+            }
+            sandboxPackLabel.text = UiText.Get("SandboxSupplyPack", slots);
+        }
+
+        private void OnGUI()
+        {
+            if (Event.current.type != EventType.Repaint || command?.SandboxMember == null || command.SandboxPiles.Count == 0) return;
+            SupplyMarkers.Draw(sandboxCamera.ViewCamera, command.SandboxPiles, sandboxSupplyLayout, UnitCommand.SandboxSupplyVisibility);
+        }
 
         private void OpenSandbox()
         {

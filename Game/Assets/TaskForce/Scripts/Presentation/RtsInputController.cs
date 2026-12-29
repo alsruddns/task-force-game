@@ -500,6 +500,7 @@ namespace TaskForce.Rts
             {
                 if (command.AcceptsSandboxInput)
                 {
+                    if (command.TryPickSandboxSupply(cameraController.ViewCamera, position)) return;
                     if (TryPickGround(position, out var previewPoint)) command.MoveSelected(previewPoint);
                     else command.RejectInvalidDestination();
                 }
