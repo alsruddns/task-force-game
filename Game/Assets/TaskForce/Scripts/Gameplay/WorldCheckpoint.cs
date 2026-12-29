@@ -17,6 +17,7 @@ namespace TaskForce.Rts
         public MonsterCheckpoint[] monsters;
         public SupplyCheckpoint[] supplies;
         public InstallationCheckpoint[] installations;
+        public EnvironmentPartCheckpoint[] environmentParts;
         public RevealCheckpoint[] flares, radar;
         public FarmCheckpoint farm;
 
@@ -27,6 +28,9 @@ namespace TaskForce.Rts
             var units = new HashSet<string>(match.squad.members.Select(member => member.unitId), StringComparer.Ordinal);
             var ids = new HashSet<Guid>();
             if (!match.squad.RegisterItemIds(ids)) return false;
+            if (environmentParts != null)
+                foreach (var part in environmentParts)
+                    if (part?.Valid != true || !WorldIdentity.Add(part.id, ids)) return false;
 
             WaveGradeCounts aliveWave = default;
             int aliveRoam = 0;

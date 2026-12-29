@@ -20,6 +20,7 @@ namespace TaskForce.Rts
                     member.State.deferred.Skip(1).Any(order => order.stage != 0)) return CheckpointStatus.Corrupt;
             }
 
+            ApplyEnvironmentParts(saved.entities.environmentParts);
             double now = Time.timeAsDouble;
             var allies = new Dictionary<string, Combatant>(StringComparer.Ordinal);
             foreach (var restored in resume.Squad)

@@ -338,7 +338,11 @@ namespace TaskForce.Rts
             }
             supportFloors = floors;
             supportMap = map;
-            if (coreMatch) EnsurePlacementRules();
+            if (coreMatch)
+            {
+                EnsurePlacementRules();
+                if (map != null) ReadEnvironmentParts();
+            }
             Config = config;
             config.Validate();
             VisionSettings = coreMatch ? MatchCoreRules.ForMapVision(vision) : vision;

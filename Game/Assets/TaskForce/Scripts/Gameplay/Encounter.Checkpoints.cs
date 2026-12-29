@@ -12,6 +12,7 @@ namespace TaskForce.Rts
         {
             checkpoint = null;
             if (MatchEnded || Evacuation?.DeadlineReached == true) return CheckpointStatus.Ended;
+            if (!validEnvironmentParts) return CheckpointStatus.Unsafe;
             if (runId == null || WorldTime == null || Weather == null || SurvivalWaves == null || Roaming == null ||
                 Statistics == null || Evacuation == null || supportMap == null || Farming == null || positionRandom == null)
                 return CheckpointStatus.Unavailable;

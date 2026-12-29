@@ -41,12 +41,14 @@ namespace TaskForce.Rts
             var staged = gameObject.AddComponent<Encounter>();
             staged.enabled = false;
             restoreAttempted = true;
+            EnvironmentPartCheckpoint[] previousParts = null;
             try
             {
                 staged.Begin(selection, settings.combat, settings.progression, settings.vision, settings.supplies,
                     settings.infection, FloorRules, coreMatch: true, map: mapPreview,
                     enableRoaming: settings.enableRoaming, enableEvacuation: settings.enableEvacuation,
                     profile: profile, isolatedSettlement: isolated, restoring: saved);
+                previousParts = staged.CaptureEnvironmentParts();
                 status = staged.Resume(saved, this, settings.formation);
                 if (status != CheckpointStatus.Ok) return status;
                 TeamName = saved.squad.teamName;
@@ -68,7 +70,11 @@ namespace TaskForce.Rts
             }
             finally
             {
-                if (!encounterStarted) staged.DisableFailedResume();
+                if (!encounterStarted)
+                {
+                    if (previousParts != null) staged.ApplyEnvironmentParts(previousParts);
+                    staged.DisableFailedResume();
+                }
                 Time.timeScale = previousScale;
             }
         }
