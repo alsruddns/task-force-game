@@ -4142,6 +4142,87 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator MinimapHighlightsSelectedFriendliesAndRebuildsFromTheRestoredGroup()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            command.Display = new GameDisplayOptions();
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 3), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+            yield return null;
+
+            var selection = command.GetComponent<UnitSelection>();
+            selection.SelectSingle(command.SquadMembers[0], false);
+            selection.SelectSingle(command.SquadMembers[1], true);
+            selection.SetGroup(0);
+            yield return null;
+            AssertMarkers(1, 2, 3);
+
+            command.CycleActiveSkillUnit();
+            yield return null;
+            AssertMarkers(2, 1, 3);
+            command.Display.Toggle(HudDisplay.MapSquad);
+            yield return null;
+            Assert.That(GameObject.Find("Minimap friendly 1"), Is.Null);
+            command.Display.Toggle(HudDisplay.MapSquad);
+            yield return null;
+            AssertMarkers(2, 1, 3);
+
+            var hud = Object.FindFirstObjectByType<PrototypeHud>();
+            var camera = command.GetComponent<RtsInputController>().CameraController;
+            var map = GameObject.Find("Map01 Minimap").GetComponent<RectTransform>();
+            var positions = command.SquadMembers.Select(member => member.transform.position).ToArray();
+            var focus = new Vector2(-400, -600);
+            var point = map.rect.min + Vector2.Scale(map.rect.size, PrototypeHud.MapCoordinates(command.MinimapLayout.Bounds, focus));
+            var screen = RectTransformUtility.WorldToScreenPoint(null, map.TransformPoint(point));
+            Assert.That(hud.PointerOverMinimap(screen), Is.True);
+            Assert.That(hud.TryPanMinimap(screen, null), Is.True);
+            Assert.That(Vector2.Distance(camera.Focus, focus), Is.LessThan(.01f));
+            Assert.That(command.SquadMembers.Select(member => member.transform.position), Is.EqualTo(positions));
+            Assert.That(command.SquadMembers.All(member => !member.Navigation.HasDestination && member.SkillOrders.Pending == 0), Is.True);
+            Assert.That(selection.Selected.Count, Is.EqualTo(2));
+            var pose = camera.CaptureMatchPose();
+
+            yield return SaveGeneratorAndReturn(profile, "Minimap selection");
+            (command, _) = ContinueGeneratorSave(profile, "Minimap selection");
+            command.Display = new GameDisplayOptions();
+            yield return null;
+            camera = command.GetComponent<RtsInputController>().CameraController;
+            camera.StepPose(10);
+            Assert.That(camera.CaptureMatchPose(), Is.EqualTo(pose));
+            selection = command.GetComponent<UnitSelection>();
+            Assert.That(selection.GroupCount(0), Is.EqualTo(2));
+            selection.Clear();
+            yield return null;
+            Assert.That(Marker(1).rectTransform.sizeDelta.x, Is.EqualTo(4f));
+            Assert.That(Marker(2).rectTransform.sizeDelta.x, Is.EqualTo(4f));
+            Click("Select group 1");
+            yield return null;
+            AssertMarkers(command.ActiveSkillUnit == command.SquadMembers[0] ? 1 : 2,
+                command.ActiveSkillUnit == command.SquadMembers[0] ? 2 : 1, 3);
+            Assert.That(GameObject.Find("Rescue ship marker"), Is.Null);
+
+            static Image Marker(int number) => GameObject.Find("Minimap friendly " + number).GetComponent<Image>();
+
+            static void AssertMarkers(int active, int selected, int other)
+            {
+                var lead = Marker(active);
+                var group = Marker(selected);
+                var friendly = Marker(other);
+                Assert.That(lead.rectTransform.sizeDelta.x, Is.EqualTo(PrototypeHud.MinimapActiveMemberSize));
+                Assert.That(group.rectTransform.sizeDelta.x, Is.EqualTo(6f));
+                Assert.That(friendly.rectTransform.sizeDelta.x, Is.EqualTo(4f));
+                Assert.That(lead.color, Is.Not.EqualTo(group.color));
+                Assert.That(group.color, Is.Not.EqualTo(friendly.color));
+                Assert.That(group.raycastTarget, Is.False);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator CameraPoseSurvivesSaveAndContinue() => ContinueWithCameraPose(legacy: false);
 
         [UnityTest]

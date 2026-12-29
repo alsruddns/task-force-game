@@ -11,7 +11,11 @@ namespace TaskForce.Rts
         private Canvas mapCanvas;
         private Text mapTitle, regionalAlert;
         private bool mapTitleKorean;
-        private readonly RectTransform[] mapSquad = new RectTransform[8];
+        internal const float MinimapActiveMemberSize = 7f;
+        private static readonly Color MapFriendlyColor = new(.34f, .91f, 1f);
+        private static readonly Color MapSelectedColor = new(.90f, .98f, .52f);
+        private static readonly Color MapActiveColor = new(1f, .76f, .40f);
+        private readonly Image[] mapSquad = new Image[8];
         private readonly RectTransform[] mapHazards = new RectTransform[4];
         private (bool Korean, WeatherKind Kind, int Level, string Region, int Remaining)? shownRegionalWarning;
 
@@ -48,7 +52,7 @@ namespace TaskForce.Rts
             AddMapOutline(mapCameraArea, new Color(.95f, .95f, .89f, .78f), 1);
             mapCameraDot = CreateBarPart("Minimap camera center", disasterMap, new Color(.96f, .96f, .9f));
             for (int i = 0; i < mapSquad.Length; i++)
-                mapSquad[i] = CreateBarPart("Minimap friendly " + (i + 1), disasterMap, new Color(.34f, .91f, 1f));
+                mapSquad[i] = CreateBarPart("Minimap friendly " + (i + 1), disasterMap, MapFriendlyColor).GetComponent<Image>();
             for (int i = 0; i < mapHazards.Length; i++)
                 mapHazards[i] = CreateBarPart("Tornado " + (i + 1), disasterMap, new Color(1f, .65f, .26f));
             mapEvacuation = CreateBarPart("Rescue ship marker", disasterMap, new Color(.33f, .94f, .53f));
@@ -259,9 +263,14 @@ namespace TaskForce.Rts
                 var member = i < members.Count ? members[i] : null;
                 bool show = showSquad && member != null && member.gameObject.activeInHierarchy && !member.HasExtracted &&
                     member.TryGetComponent<Combatant>(out var actor) && actor.Alive;
-                mapSquad[i].gameObject.SetActive(show);
-                if (show)
-                    SetMapMarker(mapSquad[i], MapCoordinates(bounds, MapRoute.Flat(member.transform.position)), member == lead ? 7 : 4);
+                var marker = mapSquad[i];
+                marker.gameObject.SetActive(show);
+                if (!show) continue;
+                bool active = member == lead;
+                bool selected = member.IsSelected;
+                marker.color = active ? MapActiveColor : selected ? MapSelectedColor : MapFriendlyColor;
+                SetMapMarker(marker.rectTransform, MapCoordinates(bounds, MapRoute.Flat(member.transform.position)),
+                    active ? MinimapActiveMemberSize : selected ? 6f : 4f);
             }
 
             var rescue = encounter.Evacuation?.VisibleSite;

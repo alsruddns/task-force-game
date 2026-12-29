@@ -84,6 +84,11 @@ namespace TaskForce.Rts.Tests
             Assert.That(canvasWidth - 16 - size, Is.GreaterThan(canvasWidth * .5f + 260));
             var panel = new Rect(-size, 0, size, size);
             var map = new Rect(-1500, -1500, 3000, 3000);
+            var markerRadius = Vector2.one * (PrototypeHud.MinimapActiveMemberSize * .5f);
+            var firstMarker = panel.min + Vector2.Scale(panel.size, PrototypeHud.MapCoordinates(map, map.min));
+            var lastMarker = panel.min + Vector2.Scale(panel.size, PrototypeHud.MapCoordinates(map, map.max));
+            Assert.That(panel.Contains(firstMarker - markerRadius), Is.True);
+            Assert.That(panel.Contains(lastMarker + markerRadius), Is.True);
             var authored = new Vector2(-1050, -1030);
             var local = panel.min + Vector2.Scale(panel.size, PrototypeHud.MapCoordinates(map, authored));
             Assert.That(PrototypeHud.TryMinimapWorldPoint(map, panel, local, out var restored), Is.True);
