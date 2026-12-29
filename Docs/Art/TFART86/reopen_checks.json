@@ -1,0 +1,37 @@
+{
+  "status": "PASS",
+  "assets": [
+    {
+      "name": "TF_ART86_MedicalKit_Candidate",
+      "triangles": 364,
+      "material_slots": 4,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "TF_ART86_SharedSupplyChest_Candidate",
+      "triangles": 750,
+      "material_slots": 4,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "TF_ART86_FieldRestStation_Candidate",
+      "triangles": 528,
+      "material_slots": 5,
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "source_external_images": 0,
+  "cpu_threads": 2
+}

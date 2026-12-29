@@ -1,0 +1,98 @@
+{
+  "status": "VISUAL ASSET CANDIDATE",
+  "assets": [
+    {
+      "asset": "MedicalKit",
+      "object": "TF_ART86_MedicalKit_Candidate",
+      "primitive_renderer_count": 1,
+      "vertices": 208,
+      "triangles": 364,
+      "material_slots": 4,
+      "material_names": [
+        "Medical muted teal",
+        "Shared charcoal trim",
+        "Medical worn teal panel",
+        "Shared pale ivory marks"
+      ],
+      "dimensions_art_units": [
+        0.5899999737739563,
+        0.4169999957084656,
+        0.24000000953674316
+      ],
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "texture_count": 0
+    },
+    {
+      "asset": "SupplyChest",
+      "object": "TF_ART86_SharedSupplyChest_Candidate",
+      "primitive_renderer_count": 1,
+      "vertices": 412,
+      "triangles": 750,
+      "material_slots": 4,
+      "material_names": [
+        "Supply slate blue",
+        "Shared charcoal trim",
+        "Supply pale blue-gray panels",
+        "Shared pale ivory marks"
+      ],
+      "dimensions_art_units": [
+        1.090000033378601,
+        0.7365000247955322,
+        0.6284999847412109
+      ],
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "texture_count": 0
+    },
+    {
+      "asset": "FieldRest",
+      "object": "TF_ART86_FieldRestStation_Candidate",
+      "primitive_renderer_count": 1,
+      "vertices": 288,
+      "triangles": 528,
+      "material_slots": 5,
+      "material_names": [
+        "Shared charcoal trim",
+        "Rest olive textile",
+        "Rest warm khaki",
+        "Shared pale ivory marks",
+        "Shared warm ochre marker"
+      ],
+      "dimensions_art_units": [
+        1.7200000286102295,
+        0.7799999713897705,
+        0.2900000214576721
+      ],
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "texture_count": 0
+    }
+  ],
+  "total_triangles": 1642,
+  "shared_unique_materials": [
+    "Medical muted teal",
+    "Medical worn teal panel",
+    "Rest olive textile",
+    "Rest warm khaki",
+    "Shared charcoal trim",
+    "Shared pale ivory marks",
+    "Shared warm ochre marker",
+    "Supply pale blue-gray panels",
+    "Supply slate blue"
+  ],
+  "external_textures": 0,
+  "renderer": "Blender 4.3.2 Cycles CPU 2 threads 24 samples",
+  "render_count": 7,
+  "real_world_functionality": false,
+  "unity_integration": false
+}
