@@ -1,0 +1,18 @@
+[
+  {
+    "actor": "Runner",
+    "sourceSHA256": "61e240e50869551b553a175ce096008ba890b4ec0115483cd867e88a6c4fe85e",
+    "meshRigUVExact": true,
+    "bones": 22,
+    "meshCount": 9,
+    "triangleCount": 11937
+  },
+  {
+    "actor": "Hive",
+    "sourceSHA256": "3e2c1108ac644a55fb87ac8e0aed58e1f17db830e7d349f11f20975310f339ea",
+    "meshRigUVExact": true,
+    "bones": 23,
+    "meshCount": 8,
+    "triangleCount": 15540
+  }
+]

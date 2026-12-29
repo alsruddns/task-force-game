@@ -1,0 +1,146 @@
+[
+  {
+    "pixels": 12676,
+    "height": 220,
+    "width": 132,
+    "contrast": 38.6,
+    "actor": "Runner",
+    "variant": "Original75",
+    "view": "RTS"
+  },
+  {
+    "pixels": 13255,
+    "height": 220,
+    "width": 132,
+    "contrast": 46.39,
+    "actor": "Runner",
+    "variant": "Corrected76",
+    "view": "RTS"
+  },
+  {
+    "pixels": 108040,
+    "height": 740,
+    "width": 356,
+    "contrast": 36.89,
+    "actor": "Runner",
+    "variant": "Original75",
+    "view": "Near"
+  },
+  {
+    "pixels": 115374,
+    "height": 740,
+    "width": 356,
+    "contrast": 41.58,
+    "actor": "Runner",
+    "variant": "Corrected76",
+    "view": "Near"
+  },
+  {
+    "pixels": 86,
+    "height": 18,
+    "width": 10,
+    "contrast": 38.45,
+    "actor": "Runner",
+    "variant": "Original75",
+    "view": "FarDay"
+  },
+  {
+    "pixels": 84,
+    "height": 18,
+    "width": 10,
+    "contrast": 47.99,
+    "actor": "Runner",
+    "variant": "Corrected76",
+    "view": "FarDay"
+  },
+  {
+    "pixels": 81,
+    "height": 18,
+    "width": 10,
+    "contrast": 29.12,
+    "actor": "Runner",
+    "variant": "Original75",
+    "view": "FarNight"
+  },
+  {
+    "pixels": 87,
+    "height": 18,
+    "width": 10,
+    "contrast": 35.86,
+    "actor": "Runner",
+    "variant": "Corrected76",
+    "view": "FarNight"
+  },
+  {
+    "pixels": 23888,
+    "height": 220,
+    "width": 230,
+    "contrast": 49.97,
+    "actor": "Hive",
+    "variant": "Flat74",
+    "view": "RTS"
+  },
+  {
+    "pixels": 23316,
+    "height": 220,
+    "width": 230,
+    "contrast": 41.5,
+    "actor": "Hive",
+    "variant": "Material75",
+    "view": "RTS"
+  },
+  {
+    "pixels": 279801,
+    "height": 740,
+    "width": 776,
+    "contrast": 57.56,
+    "actor": "Hive",
+    "variant": "Flat74",
+    "view": "Near"
+  },
+  {
+    "pixels": 271532,
+    "height": 740,
+    "width": 776,
+    "contrast": 37.08,
+    "actor": "Hive",
+    "variant": "Material75",
+    "view": "Near"
+  },
+  {
+    "pixels": 160,
+    "height": 18,
+    "width": 18,
+    "contrast": 50.42,
+    "actor": "Hive",
+    "variant": "Flat74",
+    "view": "FarDay"
+  },
+  {
+    "pixels": 154,
+    "height": 18,
+    "width": 18,
+    "contrast": 42.92,
+    "actor": "Hive",
+    "variant": "Material75",
+    "view": "FarDay"
+  },
+  {
+    "pixels": 158,
+    "height": 18,
+    "width": 18,
+    "contrast": 23.18,
+    "actor": "Hive",
+    "variant": "Flat74",
+    "view": "FarNight"
+  },
+  {
+    "pixels": 149,
+    "height": 18,
+    "width": 18,
+    "contrast": 38.53,
+    "actor": "Hive",
+    "variant": "Material75",
+    "view": "FarNight"
+  }
+]

@@ -1,0 +1,38 @@
+{
+    "unity": "6000.3.31f1",
+    "device": "Direct3D11",
+    "gpu": "Radeon RX 570 Series",
+    "captures": 16,
+    "width": 1920,
+    "height": 1080,
+    "actors": [
+        {
+            "actor": "Runner",
+            "clip": "Hollow_Runner_Rig|Creature_Ambient",
+            "uniqueBones": 22,
+            "triangles": 11937,
+            "skins": 9,
+            "materialSlots": 13,
+            "materialTypes": 6,
+            "vertices": 9365,
+            "projectedHeight": 1.2319689989089966,
+            "shaderNames": [
+                "Universal Render Pipeline/Lit"
+            ]
+        },
+        {
+            "actor": "Hive",
+            "clip": "Hive_Mother_Rig|Ambient",
+            "uniqueBones": 23,
+            "triangles": 15540,
+            "skins": 8,
+            "materialSlots": 8,
+            "materialTypes": 3,
+            "vertices": 11308,
+            "projectedHeight": 5.025022983551025,
+            "shaderNames": [
+                "Universal Render Pipeline/Lit"
+            ]
+        }
+    ]
+}
