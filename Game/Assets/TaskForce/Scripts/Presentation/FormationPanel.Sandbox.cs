@@ -52,10 +52,10 @@ namespace TaskForce.Rts
             bar.rectTransform.anchorMin = bar.rectTransform.anchorMax = bar.rectTransform.pivot = new Vector2(.5f, 1);
             bar.color = new Color(.065f, .10f, .12f, .95f);
             sandboxSessionBar = bar.gameObject;
-            Label(bar.transform, UiText.Get("SandboxWorldTitle"), 12, 8, 277, 28, 19);
+            Label(bar.transform, UiText.Get("SandboxWorldTitle"), 12, 8, 153, 28, 16);
             SaveButton(bar.transform, "Open Sandbox Presets", "SandboxPresetTitle", 293, 10, 136, OpenSandboxPresets);
             Label(bar.transform, UiText.Get("SandboxWorldHelp", command.Display.Shortcuts.KeyLabel(ShortcutAction.WorldCommand)),
-                12, 39, 370, 32, 15);
+                12, 39, 204, 32, 13);
             SaveButton(bar.transform, "Exit Sandbox Session", "SandboxExitMap", 439, 10, 135, CloseSandboxSession);
             sandboxClearWeather = SaveButton(bar.transform, "Sandbox Clear Weather", "SandboxWeatherClear", 385, 39, 92,
                 () => command.SetSandboxWeather(WeatherKind.None));
@@ -63,6 +63,7 @@ namespace TaskForce.Rts
                 () => command.SetSandboxWeather(WeatherKind.Snow));
             CreateSandboxInstallationBar(saveBackdrop.transform.parent);
             CreateSandboxSupplies(bar.transform);
+            CreateSandboxMonsterControls(bar.transform);
         }
 
         internal void CloseSandboxSession()
@@ -71,6 +72,10 @@ namespace TaskForce.Rts
             command.SandboxSuppliesChanged -= RefreshSandboxSupplies;
             command.SandboxRecoveryChanged -= RefreshSandboxRecovery;
             command.SandboxLightChanged -= RefreshSandboxLight;
+            command.SandboxMonsterPreviewChanged -= RefreshSandboxMonsterControls;
+            command.SandboxMonsterPreviewChanged -= RefreshSandboxSupplies;
+            sandboxMonsterSelection = null;
+            sandboxMonsterGrade = 1;
             sandboxInstallationChoices.Clear();
             sandboxPlaceButtons.Clear();
             command.ExitSandboxSession();
@@ -178,7 +183,7 @@ namespace TaskForce.Rts
             var inventory = command.SandboxMember.Inventory;
             var installation = command.SandboxInstallation;
             bool aimingOrWorking = command.SandboxInstallationAiming || command.SandboxInstallationWorking;
-            bool available = !aimingOrWorking && !inventory.IsUsing;
+            bool available = !aimingOrWorking && !command.SandboxMonsterPreviewAiming && !inventory.IsUsing;
             sandboxInstallationGrant.interactable = available && installation == null && command.SandboxCanGrantInstallationKit;
             sandboxInstallationAim.interactable = available && installation == null && command.SandboxHasInstallationItem;
             sandboxStorageDeposit.interactable = sandboxStorageWithdraw.interactable = available && installation?.Storage != null;

@@ -60,7 +60,7 @@ namespace TaskForce.Rts
         internal void AimSandboxInstallation()
         {
             if (!AcceptsSandboxInput || SandboxInstallation != null || !SandboxHasInstallationItem || SandboxInstallationWorking ||
-                SandboxMember.Inventory.IsUsing) return;
+                SandboxMonsterPreviewAiming || SandboxMember.Inventory.IsUsing) return;
             SandboxInstallationAiming = true;
             ReportSandboxSupply("SandboxStorageChoosePoint");
         }

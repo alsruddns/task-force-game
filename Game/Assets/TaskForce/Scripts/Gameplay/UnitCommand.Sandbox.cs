@@ -265,6 +265,7 @@ namespace TaskForce.Rts
             member.Inventory = pack;
             SandboxPiles = Array.Empty<SupplyCrate>();
             ResetSandboxInstallation();
+            ClearSandboxMonsterPreview();
             SandboxWeather = WeatherKind.None;
             SandboxRecovery = recovery;
             selection.SelectSingle(member, false);
@@ -285,6 +286,7 @@ namespace TaskForce.Rts
             if (SandboxMember == null) return;
             var preview = SandboxMember;
             ClearSandboxInstallation();
+            ClearSandboxMonsterPreview();
             SandboxMember = null;
             sandboxInitialPose = default;
             SandboxPiles = Array.Empty<SupplyCrate>();

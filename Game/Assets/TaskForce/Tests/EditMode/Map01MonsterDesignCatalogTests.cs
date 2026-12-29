@@ -51,6 +51,17 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void SandboxCatalogNamesCoverAllDesignsInBothLanguages()
+        {
+            foreach (var entry in Map01MonsterDesignCatalog.Definitions)
+            {
+                string key = "Monster." + entry.Id;
+                Assert.That(UiText.Format(key, false), Is.Not.EqualTo(key));
+                Assert.That(UiText.Format(key, true), Is.Not.EqualTo(key));
+            }
+        }
+
+        [Test]
         public void PlanningMetadataDistinguishesUnknownFromZeroAndKeepsVisualKeysUnique()
         {
             var entries = Map01MonsterDesignCatalog.Definitions;

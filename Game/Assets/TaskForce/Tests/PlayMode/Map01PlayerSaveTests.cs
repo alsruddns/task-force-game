@@ -2045,6 +2045,149 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SandboxCreaturePreviewsUseTheCatalogAndLeaveStandardSavesUntouched()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            yield return null;
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return SaveGeneratorAndReturn(profile, "Before creature preview");
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            string account = profile.Encode();
+            var files = Directory.GetFiles(folder, "*", SearchOption.AllDirectories)
+                .ToDictionary(path => path, File.ReadAllBytes);
+
+            Click("Open Sandbox Mode");
+            Click("Enter Sandbox Session");
+            yield return null;
+            yield return null;
+            var avatar = command.SandboxMember;
+            var slots = avatar.Inventory;
+            var recovery = command.SandboxRecovery;
+            var input = command.GetComponent<RtsInputController>();
+            Assert.That(command.ActiveEncounter, Is.Null);
+            Click("Open Sandbox Presets");
+            GameObject.Find("Sandbox Preset Name").GetComponent<InputField>().text = "Creature isolation";
+            Click("Save Sandbox Preset");
+            Click("Close Sandbox Presets");
+            yield return null;
+
+            Click("Open Sandbox Creature Catalog");
+            int rows = 0;
+            for (int grade = 1; grade <= 4; grade++)
+            {
+                if (grade > 1) Click("Sandbox Creature LV" + grade);
+                var entries = Map01MonsterDesignCatalog.Definitions.Where(entry => entry.Grade == grade).ToArray();
+                foreach (var entry in entries)
+                    Assert.That(GameObject.Find("Select Sandbox Creature " + entry.Id), Is.Not.Null, entry.Id);
+                rows += entries.Length;
+                Assert.That(Map01Probe.DisplayMenuFits(new Vector2(960, 720)), Is.True);
+                Assert.That(Map01Probe.DisplayMenuFits(new Vector2(1920, 1080)), Is.True);
+                Assert.That(Map01Probe.DisplayMenuFits(new Vector2(2560, 1440)), Is.True);
+            }
+            Assert.That(rows, Is.EqualTo(32));
+            const string entryId = "abyss-worm";
+            Click("Select Sandbox Creature " + entryId);
+            var menu = GameObject.Find("Save Menu Card");
+            var labels = menu.GetComponentsInChildren<Text>().Select(label => label.text).ToArray();
+            Assert.That(labels, Does.Contain(entryId));
+            Assert.That(labels, Does.Contain(UiText.Get("SandboxMonsterProvisionalHealth", 30000)));
+            Assert.That(labels, Does.Contain(UiText.Get("SandboxMonsterMovement", UiText.Get("SandboxMonsterPending"))));
+            Assert.That(labels.Any(label => label.Contains(UiText.Get("SandboxMonsterUnderground"))), Is.True);
+
+            Click("Place Sandbox Creature Preview");
+            Assert.That(command.SandboxMonsterPreviewAiming, Is.True);
+            Assert.That(input.HandleEscape(), Is.False, "The menu button is still suppressing world input this frame.");
+            yield return null;
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(command.SandboxMonsterPreviewAiming, Is.False);
+            Click("Open Sandbox Creature Catalog");
+            Click("Place Sandbox Creature Preview");
+            yield return null;
+            command.ConfirmSandboxMonsterPreview(new Vector3(99999, 0, 99999));
+            Assert.That(command.SandboxMonsterPreview, Is.Null);
+            Assert.That(command.SandboxMonsterPreviewAiming, Is.True);
+
+            Vector3 pad = Map01Probe.CampfirePad;
+            Assert.That(Map01Probe.TryCalibrationGround(avatar.Navigation, pad, out var grounded), Is.True);
+            Assert.That(avatar.Navigation.Agent.Warp(grounded), Is.True);
+            command.ConfirmSandboxMonsterPreview(pad);
+            Assert.That(command.SandboxMonsterPreview, Is.Null, "A preview cannot overlap the avatar.");
+            Assert.That(avatar.Navigation.Agent.Warp(grounded + Vector3.back * 4), Is.True);
+            ClickMapPoint(pad);
+            var model = command.SandboxMonsterPreview;
+            Assert.That(model, Is.Not.Null, command.SandboxMonsterPreviewNotice);
+            Assert.That(command.SandboxMonsterPreviewId, Is.EqualTo(entryId));
+            Assert.That(Vector2.Distance(MapRoute.Flat(model.transform.position), MapRoute.Flat(pad)), Is.LessThan(.02f));
+            Assert.That(command.SandboxPlacementFloors.CheckPlacement(model.transform.position, Time.timeAsDouble),
+                Is.EqualTo(MapPlacementResult.Placed), "The preview uses the clicked terrain surface.");
+            yield return null;
+            Assert.That(model.GetComponentsInChildren<Renderer>(), Has.Length.EqualTo(1));
+            Assert.That(model.GetComponentInChildren<Collider>(), Is.Null);
+            Assert.That(model.GetComponentInChildren<Combatant>(), Is.Null);
+            Assert.That(model.GetComponentInChildren<NavMeshAgent>(), Is.Null);
+            Assert.That(command.SandboxPlacementFloors.CheckPlacement(pad, Time.timeAsDouble), Is.EqualTo(MapPlacementResult.Placed));
+            Assert.That(avatar.Inventory, Is.SameAs(slots));
+            Assert.That(command.SandboxRecovery, Is.EqualTo(recovery));
+            var status = GameObject.Find("Sandbox Creature Status").GetComponent<Text>();
+            Assert.That(status.text, Does.Contain(UiText.Get("Monster." + entryId)));
+            Assert.That(command.GetComponentsInChildren<Transform>().Count(child => child.name == model.name), Is.EqualTo(1));
+            Assert.That(command.AimSandboxMonsterPreview(entryId), Is.False, "The slot also blocks a duplicate at the same point.");
+
+            Click("Open Sandbox Creature Catalog");
+            Assert.That(GameObject.Find("Place Sandbox Creature Preview").GetComponent<Button>().interactable, Is.False);
+            Click("Clear Sandbox Creature Preview");
+            Assert.That(model.activeSelf, Is.False);
+            Click("Place Sandbox Creature Preview");
+            yield return null;
+            ClickMapPoint(pad);
+            Assert.That(command.SandboxMonsterPreview, Is.Not.Null);
+            Click("Reset Sandbox Session");
+            Assert.That(command.SandboxMonsterPreview, Is.Null);
+            Assert.That(command.SandboxMonsterPreviewAiming, Is.False);
+            yield return null;
+            yield return PlaceFromCatalog();
+
+            Click("Open Sandbox Presets");
+            Click("Load Sandbox Preset");
+            Assert.That(command.SandboxMonsterPreview, Is.Null);
+            Assert.That(command.SandboxMonsterPreviewAiming, Is.False);
+            Click("Close Sandbox Presets");
+            yield return null;
+            yield return PlaceFromCatalog();
+            Click("Exit Sandbox Session");
+            Assert.That(command.SandboxMonsterPreview, Is.Null);
+            Assert.That(command.SandboxMember, Is.Null);
+            Assert.That(command.ActiveEncounter, Is.Null);
+            Assert.That(profile.Encode(), Is.EqualTo(account));
+            Assert.That(Directory.GetFiles(folder, "*", SearchOption.AllDirectories), Is.EquivalentTo(files.Keys));
+            foreach (var file in files) Assert.That(File.ReadAllBytes(file.Key), Is.EqualTo(file.Value));
+            Click("Close Sandbox Mode");
+            var (resumed, _) = ContinueGeneratorSave(profile, "Before creature preview");
+            Assert.That(resumed.ActiveEncounter.IsProductionSurvival, Is.True);
+            Assert.That(resumed.SandboxMonsterPreview, Is.Null);
+
+            IEnumerator PlaceFromCatalog()
+            {
+                Click("Open Sandbox Creature Catalog");
+                Click("Place Sandbox Creature Preview");
+                yield return null;
+                ClickMapPoint(pad);
+                Assert.That(command.SandboxMonsterPreview, Is.Not.Null);
+            }
+
+            void ClickMapPoint(Vector3 point)
+            {
+                input.CameraController.FocusMapPoint(point);
+                input.ConfirmSandboxMonsterPreview(input.CameraController.ViewCamera.WorldToScreenPoint(point));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SandboxNamedPresetRestoresOnlyTheSupportedSessionSetup()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

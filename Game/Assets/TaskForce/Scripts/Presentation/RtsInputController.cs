@@ -415,7 +415,12 @@ namespace TaskForce.Rts
                 if (zoomDirection != 0) cameraController.Zoom(zoomDirection);
                 bool move = command.Display.Shortcuts.IsDefault(ShortcutAction.WorldCommand)
                     ? moveOrder.WasPressedThisFrame() : Pressed(keys, ShortcutAction.WorldCommand);
-                if (command.SandboxInstallationAiming)
+                if (command.SandboxMonsterPreviewAiming)
+                {
+                    if (move) command.CancelSandboxMonsterPreview();
+                    else if (select.WasPressedThisFrame()) ConfirmSandboxMonsterPreview(position);
+                }
+                else if (command.SandboxInstallationAiming)
                 {
                     if (move) command.CancelSandboxInstallationWork();
                     else if (select.WasPressedThisFrame()) ConfirmSandboxInstallation(position);
@@ -423,6 +428,9 @@ namespace TaskForce.Rts
                 else if (move) IssueWorldMove(position);
             }
         }
+
+        internal void ConfirmSandboxMonsterPreview(Vector2 pointer) =>
+            command.ConfirmSandboxMonsterPreview(TryPickGround(pointer, out var point) ? point : null);
 
         internal void ConfirmSandboxInstallation(Vector2 pointer) =>
             command.ConfirmSandboxInstallation(TryPickGround(pointer, out var point) ? point : null);
@@ -457,7 +465,7 @@ namespace TaskForce.Rts
             if (command.SandboxMember != null)
             {
                 if (!command.AcceptsSandboxInput) return false;
-                if (command.CancelSandboxInstallationWork()) return true;
+                if (command.CancelSandboxMonsterPreview() || command.CancelSandboxInstallationWork()) return true;
                 if (command.SandboxMember.Inventory?.IsUsing != true) return false;
                 command.CancelSandboxRecovery();
                 return true;
@@ -509,7 +517,7 @@ namespace TaskForce.Rts
                     mouse != null && !mouse.leftButton.isPressed && !mouse.rightButton.isPressed &&
                     !mouse.middleButton.isPressed && !selecting && !targeting && !placingTestFlare &&
                     !placingMarker && aimedItem == null && aimedSkill == null && !PreparingJump &&
-                    !command.SandboxInstallationAiming)
+                    !command.SandboxInstallationAiming && !command.SandboxMonsterPreviewAiming)
                     keyboardPan = ReadEdgePan(position, cameraController.ViewCamera.pixelRect);
             }
             cameraController.Pan(keyboardPan, deltaTime);
