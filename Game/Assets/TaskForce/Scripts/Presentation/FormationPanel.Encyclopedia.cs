@@ -140,6 +140,8 @@ namespace TaskForce.Rts
                 .alignment = TextAnchor.MiddleCenter;
             PageButton("Encyclopedia Previous", "SavePrevious", 159, -1, encyclopediaPage > 0);
             PageButton("Encyclopedia Next", "SaveNext", 410, 1, encyclopediaPage < lastPage);
+            if (CanManageUnlockGoals && entries.Length > 0)
+                DrawEncyclopediaGoalButton(entries[encyclopediaSelected].Id);
 
             void PageButton(string name, string key, float left, int offset, bool enabled) =>
                 SaveButton(saveCard, name, key, left, 448, 122, () =>
@@ -400,7 +402,7 @@ namespace TaskForce.Rts
             string status = UiText.Get(traitProfile.IsUnlocked(definition.Trait) ? "EncyclopediaOwned" : "EncyclopediaLocked");
             string pending = definition.RuntimeAvailable ? "" : "\n" + UiText.Get("EncyclopediaPending");
             return new EncyclopediaEntry(UiText.Get(definition.LabelKey), status + "\n" + method + pending +
-                "\n\n" + TraitDescription(definition));
+                "\n\n" + TraitDescription(definition), definition.Id);
         }
     }
 }

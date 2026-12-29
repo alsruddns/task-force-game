@@ -48,6 +48,44 @@ namespace TaskForce.Rts.Tests
             Assert.That(UiText.Format("UpdatesMedicHealing", true), Does.Contain("60/90/120/150").And.Contain("150/200/250/300"));
         }
 
+        [Test]
+        public void UnlockGoalsRoundTripAndLimitDoNotChangeExperienceOwnershipOrHistory()
+        {
+            var profile = TraitProfile.Decode("{\"version\":2,\"experience\":30,\"unlocked\":[],\"matchHistory\":[]}");
+            Assert.That(profile.UnlockGoals, Is.Empty);
+            var role = new FormationSettings.Role { id = "engineer", label = "Engineer", unlockExperience = 100 };
+            Assert.That(profile.PinRoleGoal(role), Is.True);
+            Assert.That(profile.PinTraitGoal(CommonTrait.LastStand), Is.True);
+            Assert.That(profile.PinTraitGoal(CommonTrait.LastStand), Is.False);
+            Assert.That(profile.PinTraitGoal(CommonTrait.HealingCharges), Is.True);
+            Assert.That(profile.PinTraitGoal(CommonTrait.EnergyCycle), Is.False);
+            profile = TraitProfile.Decode(profile.Encode());
+            Assert.That(profile.UnlockGoals, Is.EqualTo(new[] { "role:engineer", "trait:last-stand", "trait:medic-healing-charges" }));
+            Assert.That(profile.HasRole(role) || profile.IsUnlocked(CommonTrait.LastStand), Is.False);
+            Assert.That(profile.ExactExperience, Is.EqualTo(30));
+            Assert.That(profile.MatchHistoryCount, Is.Zero);
+            Assert.That(profile.RemoveUnlockGoal("trait:last-stand"), Is.True);
+            Assert.That(profile.RemoveUnlockGoal("trait:last-stand"), Is.False);
+            Assert.That(profile.PinTraitGoal(CommonTrait.EnergyCycle), Is.True);
+            Assert.That(profile.ExactExperience, Is.EqualTo(30));
+        }
+
+        [Test]
+        public void GoalCardsDistinguishMetXpFromOwnershipAndPreserveUnknownRequirements()
+        {
+            var profile = TraitProfile.Decode("{\"version\":2,\"experience\":250,\"unlocked\":[\"resource-recovery\"],\"matchHistory\":[]," +
+                "\"unlockGoals\":[\"trait:last-stand\",\"trait:last-stand\",\"trait:resource-recovery\",\"skin:future\",\"role:extra\"]}");
+            Assert.That(profile.UnlockGoals, Is.EqualTo(new[] { "trait:last-stand", "trait:resource-recovery", "skin:future" }));
+            var roles = Array.Empty<FormationSettings.Role>();
+            Assert.That(UnlockGoalText.Describe(profile, roles, "trait:last-stand").Title, Does.Contain(UiText.Get("UnlockGoalReady")));
+            Assert.That(profile.IsUnlocked(CommonTrait.LastStand), Is.False);
+            Assert.That(UnlockGoalText.Describe(profile, roles, "trait:resource-recovery").Title, Does.Contain(UiText.Get("UnlockGoalDone")));
+            Assert.That(UnlockGoalText.Describe(profile, roles, "skin:future").Detail, Is.EqualTo(UiText.Get("UnlockGoalUnknown")));
+            Assert.That(UnlockGoalText.Describe(profile, roles, "trait:medic-healing-charges").Detail,
+                Does.Contain(UiText.Role("medic", "medic")));
+            Assert.That(TraitProfile.Decode(profile.Encode()).UnlockGoals, Is.EqualTo(profile.UnlockGoals));
+        }
+
         private static SurvivalMatchRecord Record(WeatherDifficulty difficulty, EvacuationOutcome outcome) => new()
         {
             runId = Guid.NewGuid().ToString("N"), difficulty = difficulty, elapsedMilliseconds = 3000000,

@@ -101,6 +101,10 @@ namespace TaskForce.Rts
     internal sealed partial class TraitProfile
     {
         internal const string SaveKey = "taskforce.account-common-traits";
+        internal const int UnlockGoalLimit = 3;
+        internal const string RoleGoalPrefix = "role:", TraitGoalPrefix = "trait:", SkinGoalPrefix = "skin:";
+        private readonly System.Collections.Generic.List<string> unlockGoals = new(UnlockGoalLimit);
+        internal System.Collections.Generic.IReadOnlyList<string> UnlockGoals => unlockGoals;
         private const int Version = 2;
         private readonly System.Collections.Generic.HashSet<CommonTrait> unlocked = new();
         private readonly System.Collections.Generic.HashSet<string> unlockedRoles = new(StringComparer.Ordinal);
@@ -116,6 +120,7 @@ namespace TaskForce.Rts
             public int experience;
             public string[] unlocked;
             public string[] unlockedRoles;
+            public string[] unlockGoals;
             public long fractionalExperience;
             public SurvivalSettlement[] matchHistory;
         }
@@ -135,6 +140,45 @@ namespace TaskForce.Rts
         }
 
         internal bool IsUnlocked(CommonTrait trait) => unlocked.Contains(trait);
+
+        internal bool PinRoleGoal(FormationSettings.Role role) =>
+            role != null && role.unlockExperience > 0 && MatchCoreRules.HasRole(role.id) &&
+            PinUnlockGoal(RoleGoalPrefix + role.id);
+
+        internal bool PinTraitGoal(CommonTrait trait)
+        {
+            var definition = CommonTraits.Find(trait);
+            return definition != null && (definition.RequiresHellClear || definition.UnlockExperience > 0) &&
+                PinUnlockGoal(TraitGoalPrefix + definition.Id);
+        }
+
+        private bool PinUnlockGoal(string id)
+        {
+            if (!CanSave || unlockGoals.Count >= UnlockGoalLimit || unlockGoals.Contains(id)) return false;
+            unlockGoals.Add(id);
+            SaveIfPersistent();
+            return true;
+        }
+
+        internal bool RemoveUnlockGoal(string id)
+        {
+            if (!CanSave || !unlockGoals.Remove(id)) return false;
+            SaveIfPersistent();
+            return true;
+        }
+
+        private void RestoreUnlockGoals(string[] saved)
+        {
+            foreach (string id in saved ?? Array.Empty<string>())
+            {
+                if (unlockGoals.Count == UnlockGoalLimit) return;
+                if (string.IsNullOrWhiteSpace(id) || id.Length > 80 || unlockGoals.Contains(id)) continue;
+                int separator = id.IndexOf(':');
+                if (separator < 0 || separator == id.Length - 1 ||
+                    id.Substring(0, separator + 1) is not (RoleGoalPrefix or TraitGoalPrefix or SkinGoalPrefix)) continue;
+                unlockGoals.Add(id);
+            }
+        }
 
         internal bool TryPurchase(CommonTrait trait)
         {
@@ -183,7 +227,8 @@ namespace TaskForce.Rts
             {
                 version = Version, experience = Experience, unlocked = ids.ToArray(),
                 unlockedRoles = new System.Collections.Generic.List<string>(unlockedRoles).ToArray(),
-                fractionalExperience = fractionalExperience, matchHistory = history.ToArray()
+                fractionalExperience = fractionalExperience, matchHistory = history.ToArray(),
+                unlockGoals = unlockGoals.ToArray()
             });
         }
 
@@ -207,6 +252,7 @@ namespace TaskForce.Rts
                     if (data.fractionalExperience < 0 || data.fractionalExperience >= SurvivalRewards.UnitsPerExperience ||
                         !profile.RestoreSettlements(data.matchHistory)) return null;
                     profile.fractionalExperience = data.fractionalExperience;
+                    profile.RestoreUnlockGoals(data.unlockGoals);
                 }
                 return profile;
             }

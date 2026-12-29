@@ -73,7 +73,8 @@ namespace TaskForce.Rts
                     }).interactable = (updates ? updateTab : profileTab) != i;
             }
 
-            DrawAccountText(updates ? UpdateText() : ProfileText(), updates ? "Update History Text" : "Account Profile Text");
+            int textTop = !updates && profileTab == 0 && CanManageUnlockGoals ? DrawUnlockGoalCards() : 132;
+            DrawAccountText(updates ? UpdateText() : ProfileText(), updates ? "Update History Text" : "Account Profile Text", textTop);
             SaveButton(saveCard, "Account Back", "SaveBack", 24, 448, 115, CloseAccountPage);
             if (!updates)
             {
@@ -86,19 +87,20 @@ namespace TaskForce.Rts
             }
         }
 
-        private void DrawAccountText(string message, string objectName)
+        private void DrawAccountText(string message, string objectName, int top)
         {
-            var viewport = Element<Image>(saveCard, "Account Text Scroll", new Vector2(632, 298), new Vector2(24, -132));
+            int height = 430 - top;
+            var viewport = Element<Image>(saveCard, "Account Text Scroll", new Vector2(632, height), new Vector2(24, -top));
             viewport.color = new Color(.055f, .08f, .10f);
             viewport.gameObject.AddComponent<RectMask2D>();
-            var body = Label(viewport.transform, message, 12, 8, 607, 282, 16);
+            var body = Label(viewport.transform, message, 12, 8, 607, height - 16, 16);
             body.name = objectName;
             body.alignment = TextAnchor.UpperLeft;
             body.horizontalOverflow = HorizontalWrapMode.Wrap;
             body.verticalOverflow = VerticalWrapMode.Overflow;
             body.supportRichText = false;
             body.raycastTarget = false;
-            body.rectTransform.sizeDelta = new Vector2(607, Mathf.Max(282, body.preferredHeight + 16));
+            body.rectTransform.sizeDelta = new Vector2(607, Mathf.Max(height - 16, body.preferredHeight + 16));
             var scroll = viewport.gameObject.AddComponent<ScrollRect>();
             scroll.viewport = viewport.rectTransform;
             scroll.content = body.rectTransform;
