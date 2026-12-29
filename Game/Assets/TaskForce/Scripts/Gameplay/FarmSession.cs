@@ -38,7 +38,7 @@ namespace TaskForce.Rts
         private readonly int regions;
         private CheckpointRandom random;
         private int next;
-        private bool approvedBasicSupply;
+        private bool approvedBasicSupply, approvedInstallations;
         internal int Cycles { get; private set; }
         internal int LevelThreeCount { get; private set; }
         internal int GeneratorCount { get; private set; }
@@ -47,13 +47,17 @@ namespace TaskForce.Rts
         internal int SpawnedConsumables { get; private set; }
         internal int MissingDefinitions { get; private set; }
         internal int Unplaced { get; private set; }
+        internal int InstallationPlaced { get; private set; }
+        internal int InstallationSkippedReserved { get; private set; }
 
-        internal FarmSession(FarmPolicy policy, int regions, int seed, int fixedGenerators = 0, bool approvedBasicSupply = false)
+        internal FarmSession(FarmPolicy policy, int regions, int seed, int fixedGenerators = 0,
+            bool approvedBasicSupply = false, bool approvedInstallations = false)
         {
             if (!policy.ValidFor(regions)) throw new ArgumentException("Invalid farming policy.", nameof(policy));
             this.policy = policy;
             this.regions = regions;
             this.approvedBasicSupply = approvedBasicSupply;
+            this.approvedInstallations = approvedInstallations;
             if (fixedGenerators < 0 || fixedGenerators > policy.generatorLimit)
                 throw new ArgumentOutOfRangeException(nameof(fixedGenerators));
             GeneratorCount = fixedGenerators;
@@ -65,7 +69,8 @@ namespace TaskForce.Rts
             cycles = Cycles, next = next, levelThree = LevelThreeCount, generators = GeneratorCount,
             guaranteed = GuaranteedRolls, spawned = Spawned, consumables = SpawnedConsumables,
             missing = MissingDefinitions, unplaced = Unplaced, basicSupplyVersion = approvedBasicSupply ? 1 : 0,
-            choice = random.Snapshot, position = positions.Snapshot
+            installationVersion = approvedInstallations ? 1 : 0, installationPlaced = InstallationPlaced,
+            installationSkippedReserved = InstallationSkippedReserved, choice = random.Snapshot, position = positions.Snapshot
         };
 
         internal FarmSession RestorePreview(FarmCheckpoint saved)
@@ -75,12 +80,19 @@ namespace TaskForce.Rts
                 saved.guaranteed != (saved.basicSupplyVersion == 1
                     ? (long)saved.cycles * ScheduledLootSession.SlotCount(LootGroup.Basic, 0)
                     : saved.cycles == 0 ? 0 : policy.startingRolls + (long)(saved.cycles - 1) * policy.repeatRolls) ||
+                saved.installationVersion is < 0 or > 1 || saved.installationPlaced < 0 || saved.installationSkippedReserved < 0 ||
+                (long)saved.installationPlaced + saved.installationSkippedReserved >
+                    (saved.installationVersion == 1 ? (long)saved.cycles * ScheduledLootSession.SlotCount(LootGroup.Installation, 0) : 0) ||
+                saved.installationPlaced > saved.spawned - saved.consumables ||
                 saved.generators > policy.generatorLimit || saved.levelThree > policy.levelThreeLimit) return null;
             var restored = (FarmSession)MemberwiseClone();
             restored.random = CheckpointRandom.FromCheckpoint(saved.choice);
             restored.next = saved.next;
             restored.Cycles = saved.cycles;
             restored.approvedBasicSupply = saved.basicSupplyVersion == 1;
+            restored.approvedInstallations = saved.installationVersion == 1;
+            restored.InstallationPlaced = saved.installationPlaced;
+            restored.InstallationSkippedReserved = saved.installationSkippedReserved;
             restored.LevelThreeCount = saved.levelThree;
             restored.GeneratorCount = saved.generators;
             restored.GuaranteedRolls = saved.guaranteed;
@@ -111,14 +123,46 @@ namespace TaskForce.Rts
                         i < regional ? i / policy.minimumPerRegion : -1, seconds, level), resolve, place);
                 foreach (var group in policy.extraGroups)
                 {
+                    if (approvedInstallations && group.id == "deployables") continue;
                     int chance = level == 3 ? group.lateChance : group.earlyChance;
                     for (int i = 0; i < policy.groupAttempts; i++)
                         if (random.Next(100) < chance)
                             Generate(new Roll(group.id, Pick(group.entries), -1, seconds, level), resolve, place);
                 }
-                if (placeSupport != null) Spawned += placeSupport(seconds);
+                if (approvedInstallations) GenerateInstallations(seconds, level, resolve, place);
+                else if (placeSupport != null) Spawned += placeSupport(seconds);
             } while (elapsed >= next);
             return true;
+        }
+
+        private void GenerateInstallations(int seconds, int level, Func<Roll, int, Random, Candidate?> resolve,
+            Func<Roll, Candidate, FarmPlacement> place)
+        {
+            var choices = new CheckpointRandom(unchecked((random.Snapshot.seed ^ 0x38a31) + seconds));
+            for (int draw = 0; draw < ScheduledLootSession.SlotCount(LootGroup.Installation, seconds); draw++)
+            {
+                var candidate = PickInstallation(FarmPolicy.ApprovedInstallationLoot, choices.Next(100));
+                if (candidate.Id == EquipmentContent.OccupiedStationId)
+                {
+                    InstallationSkippedReserved++;
+                    continue;
+                }
+                if (candidate.IsGenerator && GeneratorCount >= policy.generatorLimit)
+                    candidate = PickInstallation(FarmPolicy.InstallationRerolls, choices.Next(FarmPolicy.InstallationRerollWeight));
+
+                var entry = new FarmPolicy.Entry(candidate.Id, candidate.Weight, candidate.Quantity);
+                Generate(new Roll("installation", entry, -1, seconds, level), resolve, place);
+            }
+        }
+
+        internal static LootCandidate PickInstallation(LootCandidate[] candidates, int ticket)
+        {
+            foreach (var candidate in candidates)
+            {
+                ticket -= candidate.Weight;
+                if (ticket < 0) return candidate;
+            }
+            throw new InvalidOperationException("Incomplete installation weights.");
         }
 
         private FarmPolicy.Entry Pick(FarmPolicy.Entry[] entries)
@@ -147,6 +191,7 @@ namespace TaskForce.Rts
                 case FarmPlacement.Spawned:
                     Spawned++;
                     if (roll.Group == "consumables") SpawnedConsumables++;
+                    if (roll.Group == "installation") InstallationPlaced++;
                     if (generator) GeneratorCount += roll.Quantity;
                     if (selected.Level == 3) LevelThreeCount += roll.Quantity;
                     break;

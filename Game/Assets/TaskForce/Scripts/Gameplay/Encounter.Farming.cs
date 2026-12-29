@@ -38,7 +38,7 @@ namespace TaskForce.Rts
             }
             positionRandom = new CheckpointRandom(matchSeed ^ FarmPositionSeedSalt);
             Farming = new FarmSession(policy, farmLayout.regions.Length, matchSeed, fixedGenerators,
-                approvedBasicSupply: !scheduledLootQa);
+                approvedBasicSupply: !scheduledLootQa, approvedInstallations: !scheduledLootQa);
             farmStarted = Time.timeAsDouble;
             if (scheduledLootQa) PrepareScheduledLoot(policy, scheduledGearQa);
             if (!deferPopulation) AdvanceFarm(0);
@@ -98,6 +98,8 @@ namespace TaskForce.Rts
                     }
                     break;
             }
+            if (roll.Group == "installation" && definition.Installation.HasValue)
+                return new FarmSession.Candidate(definition, 1);
             return definition.Level > 0 ? new FarmSession.Candidate(definition, definition.Level) : null;
         }
 

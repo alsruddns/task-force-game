@@ -24,6 +24,54 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void ApprovedInstallationDrawsReserveInactiveTicketsAndRerollCappedGenerator()
+        {
+            var approved = Enumerable.Range(0, 100)
+                .Select(ticket => FarmSession.PickInstallation(FarmPolicy.ApprovedInstallationLoot, ticket)).ToArray();
+            Assert.That(approved.GroupBy(entry => entry.Id).Select(group => (group.Key, group.Count())),
+                Is.EquivalentTo(new[]
+                {
+                    ("barricade", 25), ("placed-light", 20), ("generator", 10), ("campfire", 10),
+                    ("rest-site", 10), ("field-infirmary", 10), ("supply-storage", 10), ("mounted", 5)
+                }));
+            Assert.That(approved.Where(entry => entry.Id == "barricade").All(entry => entry.Quantity == 2), Is.True);
+            var rerolls = Enumerable.Range(0, FarmPolicy.InstallationRerollWeight)
+                .Select(ticket => FarmSession.PickInstallation(FarmPolicy.InstallationRerolls, ticket)).ToArray();
+            Assert.That(rerolls.Any(entry => entry.IsGenerator || entry.Id == "mounted"), Is.False);
+            Assert.That(rerolls.Length, Is.EqualTo(85));
+
+            var policy = new FarmPolicy();
+            var fresh = new FarmSession(policy, 7, 123, fixedGenerators: 2, approvedInstallations: true);
+            var placed = new List<string>();
+            fresh.Advance(0, Resolve, Place);
+            Assert.That(fresh.GeneratorCount, Is.EqualTo(2));
+            Assert.That(fresh.InstallationSkippedReserved, Is.EqualTo(1));
+            Assert.That(placed.Count, Is.EqualTo(4));
+            Assert.That(placed, Does.Not.Contain("generator"));
+            Assert.That(placed, Does.Not.Contain("mounted"));
+            var restored = fresh.RestorePreview(fresh.Capture(new CheckpointRandom(3)));
+            Assert.That(restored.Advance(0, Resolve, Place), Is.False);
+            Assert.That(restored.InstallationPlaced, Is.EqualTo(4));
+
+            var old = new FarmSession(policy, 7, 123);
+            old.Advance(0, Resolve, Place);
+            int legacySupportRounds = 0;
+            var legacy = fresh.RestorePreview(old.Capture(new CheckpointRandom(3)));
+            Assert.That(legacy.Advance(210, Resolve, Place, _ => { legacySupportRounds++; return 0; }), Is.True);
+            Assert.That(legacySupportRounds, Is.EqualTo(1));
+            Assert.That(legacy.InstallationPlaced, Is.Zero);
+
+            FarmSession.Candidate? Resolve(FarmSession.Roll roll, int _, Random ignored) =>
+                roll.Group == "installation" ? new FarmSession.Candidate(EquipmentContent.Find(roll.Category), 1) : null;
+
+            FarmPlacement Place(FarmSession.Roll roll, FarmSession.Candidate _)
+            {
+                placed.Add(roll.Category);
+                return FarmPlacement.Spawned;
+            }
+        }
+
+        [Test]
         public void ApprovedBasicSupplySharesOneTableAndKeepsLegacyRunsResumable()
         {
             Assert.That(FarmPolicy.ApprovedBasicSupplies.Select(entry => (entry.id, entry.weight, entry.quantity)),

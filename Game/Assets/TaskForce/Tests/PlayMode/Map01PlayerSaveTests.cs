@@ -1789,6 +1789,80 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ApprovedInstallationLootReplacesLegacyRoundsAndContinuesThroughMapMenu()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            yield return null;
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var initial = InstallationsOnGround();
+            Assert.That(initial.Length, Is.EqualTo(encounter.Farming.InstallationPlaced));
+            Assert.That(initial.Length + encounter.Farming.InstallationSkippedReserved, Is.LessThanOrEqualTo(5));
+            VerifyBundles(initial);
+            var picked = initial.FirstOrDefault(crate => crate.Equipment.Installation is InstallationKind.SupplyStorage or InstallationKind.Campfire);
+            if (picked == null && !Environment.GetCommandLineArgs().Contains("-tfFarmSeed"))
+                Assert.Ignore("This stochastic run needs the documented seed to pick up a support placement.");
+            Assert.That(picked, Is.Not.Null);
+            var unit = command.SquadMembers.Single();
+            Assert.That(unit.Navigation.Agent.Warp(picked.Position), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            yield return null;
+            Click("Take Treatment Button");
+            Assert.That(picked.IsEmpty, Is.True);
+            var item = unit.Inventory.At(0);
+            var remaining = InstallationsOnGround().Select(crate => crate.EntityId).ToArray();
+            int startReserved = encounter.Farming.InstallationSkippedReserved;
+
+            yield return SaveGeneratorAndReturn(profile, "Approved installation loot");
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, "Approved installation loot");
+            yield return null;
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter, Is.Not.Null);
+            Assert.That(saved.entities.farm.installationVersion, Is.EqualTo(1));
+            Assert.That(encounter.Farming.InstallationPlaced, Is.EqualTo(initial.Length));
+            Assert.That(encounter.Farming.InstallationSkippedReserved, Is.EqualTo(startReserved));
+            Assert.That(command.SquadMembers.Single().Inventory.At(0).InstanceId, Is.EqualTo(item.InstanceId));
+            Assert.That(InstallationsOnGround().Select(crate => crate.EntityId), Is.EquivalentTo(remaining));
+
+            encounter.AdvanceFarm(209.99);
+            Assert.That(encounter.Farming.Cycles, Is.EqualTo(1));
+            encounter.AdvanceFarm(210);
+            var next = InstallationsOnGround().Where(crate => !remaining.Contains(crate.EntityId)).ToArray();
+            VerifyBundles(next);
+            Assert.That(next.Length, Is.EqualTo(encounter.Farming.InstallationPlaced - initial.Length));
+            Assert.That(next.Length + encounter.Farming.InstallationSkippedReserved - startReserved, Is.LessThanOrEqualTo(5));
+            var afterNext = InstallationsOnGround().Select(crate => crate.EntityId).ToArray();
+            encounter.AdvanceFarm(210);
+            Assert.That(InstallationsOnGround().Select(crate => crate.EntityId), Is.EquivalentTo(afterNext));
+            encounter.AdvanceFarm(420);
+            Assert.That(encounter.Farming.GeneratorCount, Is.LessThanOrEqualTo(2));
+            Assert.That(InstallationsOnGround().Count(crate => crate.Equipment.Id == "generator"), Is.EqualTo(encounter.Farming.GeneratorCount));
+            Assert.That(InstallationsOnGround().Sum(crate => crate.Equipment.Id == "mounted" ? 1 : 0), Is.Zero);
+            Debug.Log($"TFCORE38E: start={initial.Length}/5; next={next.Length}/5; afterThird={encounter.Farming.InstallationPlaced}/15; reserved={encounter.Farming.InstallationSkippedReserved}; generators={encounter.Farming.GeneratorCount}; pickup={item.Definition.Id}.");
+
+            SupplyCrate[] InstallationsOnGround() => encounter.SupplyCrates.Where(crate =>
+                crate.Source == SupplySource.Farm && !crate.IsEmpty && crate.Equipment?.Installation != null).ToArray();
+
+            void VerifyBundles(SupplyCrate[] crates)
+            {
+                foreach (var crate in crates)
+                {
+                    Assert.That(crate.Equipment.Id, Is.Not.EqualTo("mounted"));
+                    var row = crate.CaptureSupply(Time.timeAsDouble, 1);
+                    Assert.That(row.items.Length, Is.EqualTo(crate.Equipment.Id == "barricade" ? 2 : 1));
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ProductionSupportLootUsesOrdinaryMapAndContinuesWithoutDuplicate()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

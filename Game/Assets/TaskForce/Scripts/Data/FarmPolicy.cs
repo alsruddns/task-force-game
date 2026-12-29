@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using UnityEngine;
 
 namespace TaskForce.Rts
@@ -46,6 +47,22 @@ namespace TaskForce.Rts
             new("infection-cure", 15, 2), new("energy", 5, 2), new("health-up", 5),
             new("mobility-up", 5), new("stamina", 5, 2)
         };
+
+        internal static readonly LootCandidate[] ApprovedInstallationLoot =
+        {
+            new("barricade", LootGroup.Installation, weight: 25, quantity: 2),
+            new("placed-light", LootGroup.Installation, weight: 20),
+            new("generator", LootGroup.Installation, isGenerator: true, weight: 10),
+            new("campfire", LootGroup.Installation, weight: 10),
+            new("rest-site", LootGroup.Installation, weight: 10),
+            new("field-infirmary", LootGroup.Installation, weight: 10),
+            new("supply-storage", LootGroup.Installation, weight: 10),
+            new(EquipmentContent.OccupiedStationId, LootGroup.Installation, weight: 5)
+        };
+
+        internal static readonly LootCandidate[] InstallationRerolls = ApprovedInstallationLoot
+            .Where(candidate => !candidate.IsGenerator && candidate.Id != EquipmentContent.OccupiedStationId).ToArray();
+        internal static readonly int InstallationRerollWeight = InstallationRerolls.Sum(candidate => candidate.Weight);
 
         public Entry[] consumables =
         {

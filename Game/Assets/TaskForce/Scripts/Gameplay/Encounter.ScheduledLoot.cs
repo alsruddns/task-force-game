@@ -6,27 +6,14 @@ namespace TaskForce.Rts
     public sealed partial class Encounter
     {
         private const string ReservedInstallation = EquipmentContent.OccupiedStationId;
-        private static readonly LootCandidate[] InstallationLoot =
-        {
-            new("barricade", LootGroup.Installation, weight: 25, quantity: 2),
-            new("placed-light", LootGroup.Installation, weight: 20),
-            new("generator", LootGroup.Installation, isGenerator: true, weight: 10),
-            new("campfire", LootGroup.Installation, weight: 10),
-            new("rest-site", LootGroup.Installation, weight: 10),
-            new("field-infirmary", LootGroup.Installation, weight: 10),
-            new("supply-storage", LootGroup.Installation, weight: 10),
-            // Preserve the approved weight; only the dedicated occupancy fixture materializes this candidate.
-            new(ReservedInstallation, LootGroup.Installation, weight: 5)
-        };
-
         private static readonly LootCandidate[] ApprovedBasicAndInstallationLoot = FarmPolicy.ApprovedBasicSupplies
             .Select(entry => new LootCandidate(entry.id, LootGroup.Basic, weight: entry.weight, quantity: entry.quantity))
-            .Concat(InstallationLoot).ToArray();
+            .Concat(FarmPolicy.ApprovedInstallationLoot).ToArray();
 
         internal static ItemDefinition ProductionSupportForTicket(int ticket)
         {
             if ((uint)ticket >= 100) return null;
-            foreach (var candidate in InstallationLoot)
+            foreach (var candidate in FarmPolicy.ApprovedInstallationLoot)
             {
                 ticket -= candidate.Weight;
                 if (ticket < 0)
