@@ -316,7 +316,7 @@ namespace TaskForce.Rts
 
         internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision, SupplySettings supplies, InfectionSettings infection, MapFloorRules floors = null, bool coreMatch = false, Map01Layout map = null, bool enableRoaming = false, bool enableEvacuation = false,
             TraitProfile profile = null, bool isolatedSettlement = false, MapMatchCheckpoint restoring = null,
-            WeatherDifficulty difficulty = WeatherDifficulty.Normal, bool scheduledLootQa = false, bool scheduledGearQa = false)
+            WeatherDifficulty difficulty = WeatherDifficulty.Normal, bool scheduledLootQa = false, bool scheduledGearQa = false, bool scheduledSeatQa = false)
         {
             checkpointSelection = selection;
             InfectionSettings = infection;
@@ -354,6 +354,7 @@ namespace TaskForce.Rts
                     if (restoring == null) GenerateTreeVariants();
                 }
             }
+            this.scheduledSeatQa = scheduledSeatQa && scheduledLootQa && isolatedSettlement && Application.isBatchMode;
             Config = config;
             config.Validate();
             VisionSettings = coreMatch ? MatchCoreRules.ForMapVision(vision) : vision;
@@ -452,6 +453,7 @@ namespace TaskForce.Rts
             foreach (var placement in settings.equipment)
             {
                 var definition = MapSupplyPlacement.FixedItem(settings, placement);
+                if (definition?.Installation == InstallationKind.OccupiedStation && !scheduledSeatQa) continue;
                 bool generator = definition?.Installation == InstallationKind.Generator;
                 if (generator && placement.quantity > generatorLimit - fixedGenerators) continue;
                 if (definition == null || !ResolveFixedSupply(placement.position, placement.floor, out var point) ||

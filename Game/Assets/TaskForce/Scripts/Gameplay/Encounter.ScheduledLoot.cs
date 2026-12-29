@@ -5,7 +5,7 @@ namespace TaskForce.Rts
 {
     public sealed partial class Encounter
     {
-        private const string ReservedInstallation = "mounted";
+        private const string ReservedInstallation = EquipmentContent.OccupiedStationId;
         private static readonly LootCandidate[] QaLootCatalog =
         {
             new("ammo.common", LootGroup.Basic, weight: 25, quantity: 2),
@@ -24,7 +24,7 @@ namespace TaskForce.Rts
             new("rest-site", LootGroup.Installation, weight: 10),
             new("field-infirmary", LootGroup.Installation, weight: 10),
             new("supply-storage", LootGroup.Installation, weight: 10),
-            // Preserve the approved probability as a skipped slot until the definition is approved.
+            // Preserve the approved weight; only the dedicated occupancy fixture materializes this candidate.
             new(ReservedInstallation, LootGroup.Installation, weight: 5)
         };
 
@@ -40,7 +40,7 @@ namespace TaskForce.Rts
 
         internal ScheduledLootSession ScheduledLoot { get; private set; }
         private LootCandidate[] scheduledCatalog;
-        private bool scheduledGearQa;
+        private bool scheduledGearQa, scheduledSeatQa;
         private readonly Dictionary<string, ItemDefinition> scheduledDefinitions = new(System.StringComparer.Ordinal);
 
         private void PrepareScheduledLoot(FarmPolicy policy, bool gearQa)
@@ -50,7 +50,7 @@ namespace TaskForce.Rts
             var resolve = CheckpointItemLookup();
             foreach (var candidate in scheduledCatalog)
             {
-                if (candidate.Id == ReservedInstallation) continue;
+                if (candidate.Id == ReservedInstallation && !scheduledSeatQa) continue;
                 var definition = resolve(candidate.Id);
                 if (definition != null && definition.Id == candidate.Id &&
                     (candidate.Tier == 0 || candidate.Tier == definition.Level) &&
@@ -70,10 +70,17 @@ namespace TaskForce.Rts
                 : FarmPlacement.Unsupported;
         }
 
+        private ScheduledLootCheckpoint CaptureScheduledLoot()
+        {
+            var state = ScheduledLoot?.Capture();
+            if (state != null) state.occupiedSeatQa = scheduledSeatQa;
+            return state;
+        }
+
         private ScheduledLootSession RestoreScheduledLoot(MapMatchCheckpoint checkpoint, FarmPolicy policy)
         {
             var saved = checkpoint.entities.scheduledLoot;
-            if (saved.splitEquipment != scheduledGearQa || saved.choice.seed != checkpoint.matchSeed || saved.regions != farmLayout.regions.Length ||
+            if (saved.occupiedSeatQa != scheduledSeatQa || saved.splitEquipment != scheduledGearQa || saved.choice.seed != checkpoint.matchSeed || saved.regions != farmLayout.regions.Length ||
                 saved.minimumPerRegion != policy.minimumPerRegion || saved.cycles < 1 ||
                 (saved.cycles - 1L) * ScheduledLootSession.IntervalSeconds > checkpoint.farmElapsed + .001 ||
                 checkpoint.entities.farm.cycles != 0 || saved.fixedGenerators != checkpoint.entities.farm.generators)

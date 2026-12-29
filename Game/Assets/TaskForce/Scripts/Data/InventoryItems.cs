@@ -36,6 +36,7 @@ namespace TaskForce.Rts
             ItemEffect.Campfire => InstallationKind.Campfire,
             ItemEffect.RestSite => InstallationKind.RestSite,
             ItemEffect.FieldInfirmary => InstallationKind.FieldInfirmary,
+            ItemEffect.OccupiedStation => InstallationKind.OccupiedStation,
             ItemEffect.SupplyStorage => InstallationKind.SupplyStorage,
             _ => null
         };

@@ -34,7 +34,7 @@ namespace TaskForce.Rts
                 flares = FlareVision.CaptureReveal(now), radar = reconRadar.CaptureReveal(now, installedRadars),
                 environmentParts = CaptureEnvironmentParts(),
                 treeVariants = CaptureTreeVariants(),
-                farm = Farming.Capture(positionRandom), scheduledLoot = ScheduledLoot?.Capture()
+                farm = Farming.Capture(positionRandom), scheduledLoot = CaptureScheduledLoot()
             };
         }
 
@@ -97,10 +97,20 @@ namespace TaskForce.Rts
             }
 
             var occupied = new List<(int Floor, Rect Footprint)>();
+            var seated = new HashSet<string>(StringComparer.Ordinal);
             foreach (var placed in saved.installations)
             {
                 if (!CheckpointPoint(placed.position, placed.floor) || !ReservePreview(placed.position, placed.floor, occupied) ||
-                    placed.charging.Any(unit => !owners.ContainsKey(unit))) return false;
+                    placed.charging.Any(unit => !owners.ContainsKey(unit)) ||
+                    (placed.kind == InstallationKind.OccupiedStation && !scheduledSeatQa)) return false;
+                if (!string.IsNullOrEmpty(placed.occupant))
+                {
+                    if (!seated.Add(placed.occupant) || !owners.TryGetValue(placed.occupant, out var seatedMember)) return false;
+                    var row = seatedMember.State;
+                    if (row.life != SquadLife.Active || row.floor != placed.floor || row.hasDestination ||
+                        row.deferred.Length != 0 || (row.position - placed.position).sqrMagnitude > PlacementReach * PlacementReach)
+                        return false;
+                }
                 var owner = owners[placed.owner];
                 var item = placed.usesItem ? ItemInstance.FromCheckpoint(placed.item, resolve, itemIds, now, 0) : null;
                 if (placed.usesItem && item?.Definition.Installation != placed.kind) return false;

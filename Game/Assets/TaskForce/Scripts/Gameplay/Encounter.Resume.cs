@@ -82,6 +82,14 @@ namespace TaskForce.Rts
                     row.baseMaximum, entry.Item, row, storage: entry.Storage)) return ResumeGeometryError("installation", row.id, row.position);
                 var structure = installations[^1];
                 structures.Add(row.id, structure);
+                if (!string.IsNullOrEmpty(row.occupant))
+                {
+                    var occupant = allies[row.occupant];
+                    if (!TryStationLanding(occupant, structure, out _))
+                        return ResumeGeometryError("installation seat", row.occupant, occupant.transform.position);
+                    structure.AssignSeat(occupant);
+                    structure.SetStationRunning(row.stationRunning);
+                }
                 foreach (var charger in row.charging)
                     if (CanUseInstallation(allies[charger], structure)) structure.Charging.Add(allies[charger]);
             }

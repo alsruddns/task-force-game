@@ -140,14 +140,14 @@ namespace TaskForce.Rts
     [Serializable]
     internal sealed class InstallationCheckpoint
     {
-        public string id, owner;
+        public string id, owner, occupant;
         public InstallationKind kind;
         public int floor;
         public Vector3 position;
         public float yaw;
         public double health, maximum, baseMaximum, energy, remaining;
         public float revealRadius;
-        public bool lightOn, usesItem;
+        public bool lightOn, usesItem, stationRunning;
         public ItemCheckpoint item;
         public string[] charging;
         public InventorySlotCheckpoint[] storage;
@@ -157,8 +157,12 @@ namespace TaskForce.Rts
             CheckpointNumber.Time(energy) && energy <= InstalledStructure.EnergyCapacity(kind) &&
             (!lightOn || (kind == InstallationKind.Light && energy > 0)) &&
             (usesItem || kind is InstallationKind.Barricade or InstallationKind.ReconRadar) && charging != null &&
-            TimerStateValid && StorageStateValid &&
+            TimerStateValid && StorageStateValid && SeatStateValid &&
             (charging.Length == 0 || kind == InstallationKind.Generator) && charging.Distinct(StringComparer.Ordinal).Count() == charging.Length;
+
+        private bool SeatStateValid => kind == InstallationKind.OccupiedStation
+            ? !stationRunning || (!string.IsNullOrEmpty(occupant) && energy > 0)
+            : string.IsNullOrEmpty(occupant) && !stationRunning;
 
         private bool StorageStateValid => kind == InstallationKind.SupplyStorage
             ? usesItem && storage?.Length == UnitInventory.StorageSlots && storage.All(slot => slot?.items != null)

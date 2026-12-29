@@ -109,7 +109,7 @@ namespace TaskForce.Rts
             Map01Layout.MetersPerSecondPerStat;
         internal float SprintCost => HasInjury(Injury.Minor) ? InjuryRules.MinorSprintCost : 1;
         internal bool ActionBlocked => HasInjury(Injury.Critical);
-        internal bool CanSprintOrJump => !ActionBlocked && !HasInjury(Injury.LegFracture);
+        internal bool CanSprintOrJump => !ActionBlocked && navigation?.OccupiedStation == null && !HasInjury(Injury.LegFracture);
         internal bool CanReceiveMatchEffects => Alive && squadMember?.HasExtracted != true && encounter?.MatchEnded != true;
         internal bool CanUseSkill => CanReceiveMatchEffects && !ActionBlocked;
         internal float SightRange(float baseline) =>

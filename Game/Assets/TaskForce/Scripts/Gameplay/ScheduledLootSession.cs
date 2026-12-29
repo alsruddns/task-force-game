@@ -64,7 +64,7 @@ namespace TaskForce.Rts
         }
 
         public int version, cycles, regions, minimumPerRegion, fixedGenerators, randomGenerators;
-        public bool splitEquipment;
+        public bool splitEquipment, occupiedSeatQa;
         public RandomCheckpoint choice;
         public ItemSuccess[] tierThree, successful;
         public LootGroupTally[] groups;

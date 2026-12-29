@@ -60,13 +60,15 @@ namespace TaskForce.Rts
         internal MapFloorRules FloorRules { get; private set; }
 
         internal PlayerMatchSaves PlayerSaves { get; private set; }
-        private bool scheduledLootQa, scheduledGearQa;
-        internal void UseIsolatedSaves(string directory, bool scheduledLootQa = false, bool scheduledGearQa = false)
+        private bool scheduledLootQa, scheduledGearQa, scheduledSeatQa;
+        internal void UseIsolatedSaves(string directory, bool scheduledLootQa = false, bool scheduledGearQa = false,
+            bool scheduledSeatQa = false)
         {
             if (scheduledLootQa && !Application.isBatchMode)
                 throw new System.InvalidOperationException("Scheduled loot QA requires an isolated batch session.");
             this.scheduledLootQa = scheduledLootQa;
             this.scheduledGearQa = scheduledLootQa && scheduledGearQa;
+            this.scheduledSeatQa = scheduledLootQa && scheduledSeatQa;
             PlayerSaves = new PlayerMatchSaves(directory);
         }
 
@@ -167,7 +169,7 @@ namespace TaskForce.Rts
             ActiveEncounter.Begin(selection, settings.combat, settings.progression, settings.vision, settings.supplies,
                 settings.infection, FloorRules, coreMatch: IsMapPreview, map: mapPreview,
                 enableRoaming: settings.enableRoaming, enableEvacuation: settings.enableEvacuation,
-                profile: account, isolatedSettlement: isolated, difficulty: difficulty, scheduledLootQa: scheduledLootQa, scheduledGearQa: scheduledGearQa);
+                profile: account, isolatedSettlement: isolated, difficulty: difficulty, scheduledLootQa: scheduledLootQa, scheduledGearQa: scheduledGearQa, scheduledSeatQa: scheduledSeatQa);
             if (HasMapSettlement) ActiveEncounter.AttachEncyclopedia(account, settings.supplies);
             return true;
         }

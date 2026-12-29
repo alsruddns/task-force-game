@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace TaskForce.Rts
 {
-    internal enum ItemEffect { None, Energy, HealthUp, Mobility, Guard, Stamina, Flare, FlareTool, Fuel, Backpack, Medical, EnergyPack, Communications, VitalModule, Barricade, PlacedLight, Generator, Campfire, NightVision, SupplyStorage, RestSite, FieldInfirmary }
+    internal enum ItemEffect { None, Energy, HealthUp, Mobility, Guard, Stamina, Flare, FlareTool, Fuel, Backpack, Medical, EnergyPack, Communications, VitalModule, Barricade, PlacedLight, Generator, Campfire, NightVision, SupplyStorage, RestSite, FieldInfirmary, OccupiedStation }
     internal enum PartClass { Optic, Grip, Magazine, Frame }
 
     [Flags]
@@ -107,11 +107,15 @@ namespace TaskForce.Rts
             ItemDefinition.Passive("gear.night-vision", "ItemNightVision", 0, ItemEffect.NightVision, NightVisionSight)
         };
 
+        internal const string OccupiedStationId = "mounted";
+        private static readonly ItemDefinition OccupiedStation = ItemDefinition.Active(OccupiedStationId,
+            "InstallationOccupiedStation", ItemEffect.OccupiedStation, 300, 2.5f, stack: 1, level: 0);
+
         internal static IEnumerable<ItemDefinition> Definitions => Supplies.Concat(Parts).Concat(CarriedGear);
 
         internal static ItemDefinition Find(string id) =>
             Array.Find(Supplies, item => item.Id == id) ?? Array.Find(Parts, item => item.Id == id) ??
-            Array.Find(CarriedGear, item => item.Id == id);
+            Array.Find(CarriedGear, item => item.Id == id) ?? (id == OccupiedStationId ? OccupiedStation : null);
 
         internal static IEnumerable<ItemDefinition> Candidates(string category) => category switch
         {

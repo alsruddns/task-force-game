@@ -25,7 +25,8 @@ namespace TaskForce.Rts
             System.Math.Min(GeneralJumpCooldownSeconds, CheckpointNumber.Remaining(nextGeneralJump, now));
         private Combatant combatant;
         internal void BindCombatant(Combatant actor) => combatant = actor;
-        internal bool ActionBlocked => combatant != null && combatant.ActionBlocked;
+        internal InstalledStructure OccupiedStation { get; set; }
+        internal bool ActionBlocked => OccupiedStation != null || (combatant != null && combatant.ActionBlocked);
 
         internal float StaminaCapacity { get; private set; }
         internal float CheckpointStamina => sprintRemaining;
@@ -178,6 +179,7 @@ namespace TaskForce.Rts
 
         internal void ToggleSprint()
         {
+            if (OccupiedStation != null) return;
             if (SprintRequested) CancelSprint();
             else if (sprintRemaining > 0f) SprintRequested = true;
             RefreshAgentSpeed();

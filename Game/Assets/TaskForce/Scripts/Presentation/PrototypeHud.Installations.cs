@@ -8,6 +8,8 @@ namespace TaskForce.Rts
         private RectTransform installationPanel;
         private Text installationStatus, installationToggleLabel, installationRecoverLabel, installationCancelLabel;
         private Button installationToggle, installationRecover, installationCancel;
+        private Button stationResource;
+        private Text stationResourceLabel;
         private RectTransform storagePanel;
         private Text storageTitle, storageFeedback, storageCloseLabel;
         private InstalledStructure openStorage;
@@ -28,6 +30,14 @@ namespace TaskForce.Rts
             installationToggle = CreateHudButton(installationPanel, "Operate installation", 62, out installationToggleLabel, 8, 140);
             installationRecover = CreateHudButton(installationPanel, "Recover installation", 62, out installationRecoverLabel, 152, 140);
             installationCancel = CreateHudButton(installationPanel, "Cancel installation action", 95, out installationCancelLabel, 8, 284);
+            stationResource = CreateHudButton(installationPanel, "Station resource cycle", 95, out stationResourceLabel, 152, 140);
+            stationResource.gameObject.SetActive(false);
+            stationResource.onClick.AddListener(() =>
+            {
+                var actor = command.ActiveSkillUnit?.GetComponent<Combatant>();
+                if (command.AcceptsWorldInput && Time.timeScale > 0)
+                    command.ActiveEncounter.ToggleStationResource(actor, input.SelectedInstallation);
+            });
             installationToggle.onClick.AddListener(() =>
             {
                 var value = input.SelectedInstallation;
@@ -37,6 +47,11 @@ namespace TaskForce.Rts
                 var actor = unit.GetComponent<Combatant>();
                 if (value.Kind == InstallationKind.Light) value.ToggleLight();
                 else if (value.Kind == InstallationKind.Generator) encounter.BeginCharging(actor, value);
+                else if (value.Kind == InstallationKind.OccupiedStation)
+                {
+                    encounter.ToggleStationSeat(actor, value);
+                    RefreshInstallationPanel();
+                }
                 else if (value.Storage != null && encounter.CanUseInstallation(actor, value))
                 {
                     openStorage = value;
@@ -75,7 +90,14 @@ namespace TaskForce.Rts
             installationCancelLabel.text = UiText.Get("InstallationCancel");
             RefreshStoragePanel();
             installationRecover.gameObject.SetActive(selected && value.Kind != InstallationKind.Campfire);
-            installationToggle.gameObject.SetActive(selected && value.Kind is InstallationKind.Light or InstallationKind.Generator or InstallationKind.SupplyStorage);
+            bool station = selected && value.Kind == InstallationKind.OccupiedStation;
+            if (stationResource.gameObject.activeSelf != station)
+            {
+                stationResource.gameObject.SetActive(station);
+                PositionTop((RectTransform)installationCancel.transform, 8, 95, station ? 140 : 284, 28);
+            }
+            installationToggle.gameObject.SetActive(selected &&
+                value.Kind is InstallationKind.Light or InstallationKind.Generator or InstallationKind.SupplyStorage or InstallationKind.OccupiedStation);
             if (!selected)
             {
                 installationStatus.text = UiText.Get(action);
@@ -101,6 +123,8 @@ namespace TaskForce.Rts
                     Mathf.CeilToInt((float)value.Health), value.MaximumHealth) + "\n" +
                     UiText.Get(value.Kind == InstallationKind.RestSite ? "RestSiteGuide" : "FieldInfirmaryGuide", radius, rate);
             }
+            if (station)
+                installationStatus.text += "\n" + UiText.Get(value.Occupant == null ? "StationVacant" : "StationOccupied");
             if (value.Kind == InstallationKind.ReconRadar)
                 installationStatus.text += "\n" + UiText.Get("InstallationRadarDetail",
                     value.RevealRadius, System.Math.Max(0, value.ExpiresAt - Time.timeAsDouble));
@@ -110,18 +134,27 @@ namespace TaskForce.Rts
             else if (value.MaximumHealth > value.BaseMaximumHealth)
                 installationStatus.text += "\n" + UiText.Get("LeaderAuraStatus", UiText.Get("Engineer"));
             bool available = encounter.CanUseInstallation(actor, value);
-            installationToggle.interactable = actor != null && (value.Kind == InstallationKind.Light || available);
+            bool seated = station && actor != null && value.Occupant == actor;
+            installationToggle.interactable = station
+                ? seated || encounter.CanBoardStation(actor, value)
+                : actor != null && (value.Kind == InstallationKind.Light || available);
+            if (station)
+            {
+                stationResource.interactable = seated && (value.StationRunning || value.Energy > 0);
+                stationResourceLabel.text = UiText.Get(value.StationRunning ? "StationPauseCycle" : "StationStartCycle");
+            }
             installationToggleLabel.text = UiText.Get(value.Kind switch
             {
                 InstallationKind.Generator => "InstallationCharge",
                 InstallationKind.SupplyStorage => "StorageOpen",
+                InstallationKind.OccupiedStation => seated ? "StationExit" : "StationBoard",
                 _ => value.LightOn ? "InstallationLightOff" : "InstallationLightOn"
             });
             installationRecover.interactable = available && value.Recoverable;
             installationRecoverLabel.text = UiText.Get("InstallationRecover");
             if (value.Storage != null && !value.Storage.StorageEmpty)
                 installationStatus.text += "\n" + UiText.Get("StorageMustBeEmpty");
-            else if (value.Item != null && !value.Timed && !value.Recoverable)
+            else if (value.Item != null && !value.Timed && !value.Recoverable && (!station || value.Occupant == null))
                 installationStatus.text += "\n" + UiText.Get("InstallationMinimumRecovery",
                     InstalledStructure.RecoveryHealthFraction * 100);
         }

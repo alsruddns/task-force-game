@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
-    internal enum InstallationKind { Barricade, Light, Generator, ReconRadar, Campfire, SupplyStorage, RestSite, FieldInfirmary }
+    internal enum InstallationKind { Barricade, Light, Generator, ReconRadar, Campfire, SupplyStorage, RestSite, FieldInfirmary, OccupiedStation }
 
     internal sealed partial class InstalledStructure : MonoBehaviour
     {
@@ -34,11 +34,11 @@ namespace TaskForce.Rts
         internal double Energy { get; private set; }
         internal double MaximumEnergy => EnergyCapacity(Kind);
         internal static double EnergyCapacity(InstallationKind kind) =>
-            kind == InstallationKind.Light ? 300 : kind == InstallationKind.Generator ? 250 : 0;
+            kind is InstallationKind.Light or InstallationKind.OccupiedStation ? 300 : kind == InstallationKind.Generator ? 250 : 0;
         internal bool LightOn { get; private set; }
         internal bool Active { get; private set; }
         internal bool WasDestroyed { get; private set; }
-        internal bool Recoverable => Active && !Timed &&
+        internal bool Recoverable => Active && !Timed && Occupant == null &&
             (Storage == null || Storage.StorageEmpty) && (Item == null || Health >= MaximumHealth * RecoveryHealthFraction);
         internal readonly List<Combatant> Charging = new();
         private Action<InstalledStructure> remove;
@@ -54,7 +54,7 @@ namespace TaskForce.Rts
             Storage = kind == InstallationKind.SupplyStorage ? storage ?? UnitInventory.CreateStorage() : null;
             BaseMaximumHealth = item?.InstallationMaximum ?? maximumHealth;
             health = Math.Min(item?.InstallationHealth ?? BaseMaximumHealth, BaseMaximumHealth);
-            Energy = item?.InstallationEnergy ?? (kind == InstallationKind.Light ? 300 : kind == InstallationKind.Generator ? 100 : 0);
+            Energy = item?.InstallationEnergy ?? (kind == InstallationKind.Generator ? 100 : MaximumEnergy);
             this.remove = remove;
             Active = true;
         }
@@ -68,7 +68,8 @@ namespace TaskForce.Rts
         {
             if (!Active || seconds <= 0 || Kind == InstallationKind.ReconRadar) return;
             Heal(seconds);
-            if (Kind == InstallationKind.Light && LightOn)
+            if (Kind == InstallationKind.OccupiedStation) AdvanceStation(seconds);
+            else if (Kind == InstallationKind.Light && LightOn)
             {
                 Energy = Math.Max(0, Energy - seconds);
                 if (Energy == 0) LightOn = false;
@@ -114,6 +115,7 @@ namespace TaskForce.Rts
         internal void Remove()
         {
             if (!Active) return;
+            ReleaseSeat();
             Active = false;
             LightOn = false;
             Charging.Clear();

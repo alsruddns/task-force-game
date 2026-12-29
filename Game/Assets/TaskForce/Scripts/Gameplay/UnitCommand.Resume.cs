@@ -32,7 +32,8 @@ namespace TaskForce.Rts
             var status = saved?.Validate() ?? CheckpointStatus.Unavailable;
             if (status != CheckpointStatus.Ok) return status;
             if (!saved.HasResumeState || (saved.entities?.scheduledLoot != null) != scheduledLootQa ||
-                (saved.entities?.scheduledLoot?.splitEquipment == true) != scheduledGearQa)
+                (saved.entities?.scheduledLoot?.splitEquipment == true) != scheduledGearQa ||
+                (saved.entities?.scheduledLoot?.occupiedSeatQa == true) != scheduledSeatQa)
                 return CheckpointStatus.Incompatible;
             if (!EnsureDeploymentSlots(saved.squad.members.Length))
                 return CheckpointStatus.Unavailable;
@@ -48,7 +49,7 @@ namespace TaskForce.Rts
                 staged.Begin(selection, settings.combat, settings.progression, settings.vision, settings.supplies,
                     settings.infection, FloorRules, coreMatch: true, map: mapPreview,
                     enableRoaming: settings.enableRoaming, enableEvacuation: settings.enableEvacuation,
-                    profile: profile, isolatedSettlement: isolated, restoring: saved, scheduledLootQa: scheduledLootQa, scheduledGearQa: scheduledGearQa);
+                    profile: profile, isolatedSettlement: isolated, restoring: saved, scheduledLootQa: scheduledLootQa, scheduledGearQa: scheduledGearQa, scheduledSeatQa: scheduledSeatQa);
                 previousParts = staged.CaptureEnvironmentParts();
                 status = staged.Resume(saved, this, settings.formation);
                 if (status != CheckpointStatus.Ok) return status;

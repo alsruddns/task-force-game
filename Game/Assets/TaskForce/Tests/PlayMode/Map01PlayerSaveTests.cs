@@ -1464,6 +1464,129 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator OccupiedInstallationLootUiAndSaveKeepOneSeatAndResourceState()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder, scheduledLootQa: true, scheduledSeatQa: true);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            yield return null;
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var member = command.SquadMembers[0];
+            var companion = command.SquadMembers[1];
+            var actor = member.GetComponent<Combatant>();
+            var pad = Map01Probe.CampfirePad;
+            var definition = InventoryCatalog.FindPickup(EquipmentContent.OccupiedStationId);
+            Assert.That(definition.StackLimit, Is.EqualTo(1));
+            var crate = encounter.SupplyCrates.FirstOrDefault(value => value.Source == SupplySource.ScheduledFarmQa &&
+                value.Equipment.Id == definition.Id);
+            Assert.That(encounter.CaptureCheckpoint(out var initial), Is.EqualTo(CheckpointStatus.Ok));
+            if (initial.matchSeed == 8)
+            {
+                Assert.That(crate, Is.Not.Null, "Seed 8 selects the approved 5% installation slot in the opening bundle.");
+                Assert.That(encounter.ScheduledLoot.SuccessfulItems(definition.Id), Is.EqualTo(1));
+            }
+            Debug.Log($"CORE35D actual QA station bundles: {encounter.ScheduledLoot.SuccessfulItems(definition.Id)}.");
+            if (crate == null)
+            {
+                crate = new SupplyCrate(member.transform.position, new[] { new ItemInstance(definition) }, 3.5f);
+                ((List<SupplyCrate>)encounter.SupplyCrates).Insert(0, crate);
+            }
+            Assert.That(member.Navigation.Agent.Warp(crate.Position), Is.True);
+            Assert.That(encounter.TakeTargetedSupply(member, crate, crate.Revision), Is.EqualTo(SupplyActionResult.Collected));
+            var item = member.Inventory.At(0);
+            Assert.That(item.Definition.Id, Is.EqualTo(definition.Id));
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, pad, Vector3.back), Is.True);
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(companion, pad, Vector3.forward), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.AimItem));
+            Assert.That(command.PlaceInventoryFlare(member, 0, item, pad + Vector3.forward * 3),
+                Is.EqualTo(SupplyActionResult.ItemUnavailable));
+            Assert.That(command.PlaceInventoryFlare(member, 0, item, pad), Is.EqualTo(SupplyActionResult.Installing));
+            double placedAt = Time.timeAsDouble;
+            encounter.AdvanceInstallations(placedAt + 2.49, .01f);
+            Assert.That(member.Inventory.At(0), Is.SameAs(item));
+            Assert.That(encounter.Installations, Is.Empty);
+            encounter.AdvanceInstallations(placedAt + 2.51, .01f);
+            var station = encounter.Installations.Single();
+            var stationId = station.EntityId;
+            string memberId = member.UnitId;
+            Assert.That(station.BaseMaximumHealth, Is.EqualTo(300));
+            Assert.That(station.Energy, Is.EqualTo(300));
+            Assert.That(member.Inventory.At(0), Is.Null);
+            command.GetComponent<RtsInputController>().SelectInstallation(station);
+            yield return null;
+            Click("Operate installation");
+            Assert.That(station.Occupant, Is.SameAs(actor));
+            Assert.That(encounter.ToggleStationSeat(companion.GetComponent<Combatant>(), station), Is.False);
+            Assert.That(encounter.BeginRecovery(actor, station, Time.timeAsDouble), Is.False);
+            Assert.That(command.MoveSelected(pad + Vector3.back * 6).Status, Is.Not.EqualTo(MoveCommandStatus.Success));
+            Assert.That(member.Navigation.HasDestination, Is.False);
+            Click("Station resource cycle");
+            double before = station.Energy;
+            encounter.AdvanceInstallations(Time.timeAsDouble, 1);
+            Assert.That(station.Energy, Is.EqualTo(before - 1).Within(.001));
+
+            yield return SaveGeneratorAndReturn(profile, "Occupied station QA");
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder, scheduledLootQa: true, scheduledSeatQa: true);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, "Occupied station QA");
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter, Is.Not.Null);
+            station = encounter.Installations.Single();
+            member = command.SquadMembers.Single(value => value.UnitId == memberId);
+            actor = member.GetComponent<Combatant>();
+            Assert.That(station.EntityId, Is.EqualTo(stationId));
+            Assert.That(station.Item.InstanceId, Is.EqualTo(item.InstanceId));
+            Assert.That(station.Occupant, Is.SameAs(actor));
+            Assert.That(station.StationRunning, Is.True);
+            Assert.That(station.Energy, Is.EqualTo(saved.entities.installations.Single().energy));
+            Assert.That(member.Navigation.OccupiedStation, Is.SameAs(station));
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            command.GetComponent<RtsInputController>().SelectInstallation(station);
+            for (int frame = 0; frame < 8 && GameObject.Find("Operate installation") == null; frame++)
+                yield return null;
+            Assert.That(command.AcceptsWorldInput, Is.True);
+            Assert.That(command.MoveSelected(pad + Vector3.back * 6).Status, Is.Not.EqualTo(MoveCommandStatus.Success));
+            station.Advance(300);
+            Assert.That(station.Energy, Is.Zero);
+            Assert.That(station.StationRunning, Is.False);
+            Click("Operate installation");
+            Assert.That(station.Occupant, Is.Null);
+            Assert.That(station.StationRunning, Is.False);
+            Assert.That(member.Navigation.OccupiedStation, Is.Null);
+            Assert.That(member.Navigation.IsReady, Is.True);
+            before = station.Energy;
+            encounter.AdvanceInstallations(Time.timeAsDouble, .5f);
+            Assert.That(station.Energy, Is.EqualTo(Math.Min(300, before + .5)).Within(.001));
+            Assert.That(command.MoveSelected(pad + Vector3.back * 6).Status, Is.EqualTo(MoveCommandStatus.Success));
+            command.Issue(Order.Stop);
+
+            var health = station.CaptureInstallation(Time.timeAsDouble, 1);
+            health.health = 269.9;
+            station.RestoreInstallation(health);
+            Assert.That(encounter.BeginRecovery(actor, station, Time.timeAsDouble), Is.False);
+            health.health = 270;
+            station.RestoreInstallation(health);
+            Assert.That(encounter.BeginRecovery(actor, station, Time.timeAsDouble), Is.True);
+            double recoverAt = Time.timeAsDouble;
+            encounter.AdvanceInstallations(recoverAt + 1.99, .01f);
+            Assert.That(station.Active, Is.True);
+            double restoredHealth = station.Health, restoredEnergy = station.Energy;
+            encounter.AdvanceInstallations(recoverAt + 2.01, .01f);
+            Assert.That(station.Active, Is.False);
+            Assert.That(member.Inventory.At(0).InstanceId, Is.EqualTo(item.InstanceId));
+            Assert.That(member.Inventory.At(0).InstallationHealth, Is.EqualTo(restoredHealth).Within(.001));
+            Assert.That(member.Inventory.At(0).InstallationEnergy, Is.EqualTo(restoredEnergy).Within(.001));
+        }
+
+        [UnityTest]
         public IEnumerator ScheduledGearAuditPlacesOnlyEligibleMapLootAndContinues()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

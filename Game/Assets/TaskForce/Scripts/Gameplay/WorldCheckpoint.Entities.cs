@@ -118,6 +118,8 @@ namespace TaskForce.Rts
             storage = Storage?.CaptureInventory(now).slots,
             revealRadius = RevealRadius, remaining = Timed ?
                 CheckpointNumber.Remaining(ExpiresAt, now) : 0,
+            occupant = Occupant?.CanReceiveMatchEffects == true ? Occupant.InstallationOwner.UnitId : null,
+            stationRunning = StationRunning && Occupant?.CanReceiveMatchEffects == true,
             charging = Charging.Where(actor => actor != null).Select(actor => actor.InstallationOwner.UnitId).ToArray()
         };
     }
