@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -20,12 +21,12 @@ namespace TaskForce.Rts.Tests
             typeof(UnitCommand).GetField("mapPreview", BindingFlags.Instance | BindingFlags.NonPublic);
 
         [UnityTest]
-        public IEnumerator ContinueRestoresProductionTreeWithoutRerolling()
+        public IEnumerator ContinueRestoresProductionTreeWithoutRerolling([Values(false, true)] bool withoutTreeRecord)
         {
             var profile = new TraitProfile();
             float beforeScale = Time.timeScale;
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-TreeVariants-" + Guid.NewGuid().ToString("N"));
-            Map01Layout resumeLayout = null;
+            Map01Layout initialLayout = null, resumeLayout = null;
             try
             {
                 yield return SceneManager.LoadSceneAsync("Map01");
@@ -36,6 +37,13 @@ namespace TaskForce.Rts.Tests
                 var layout = (Map01Layout)LayoutField.GetValue(command);
                 Assert.That(layout.enableTreeVariants, Is.True);
                 Assert.That(layout.infectedTreePercent, Is.EqualTo(10));
+                var authoredPath = PathAcrossRegisteredTree();
+                if (withoutTreeRecord)
+                {
+                    initialLayout = Configure(command, 10);
+                    initialLayout.enableTreeVariants = false;
+                }
+
                 Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
                 Time.timeScale = 0;
                 yield return null;
@@ -44,21 +52,22 @@ namespace TaskForce.Rts.Tests
                 Assert.That(encounter.Actors.Any(actor => actor.Monster?.Id == "infected-tree"), Is.False);
                 Assert.That(encounter.CaptureCheckpoint(out var sample), Is.EqualTo(CheckpointStatus.Ok));
                 var random = new System.Random(sample.matchSeed ^ 0x5415fe);
-                var expected = random.NextDouble() < .10 ? TreeVariant.Infected : TreeVariant.Normal;
+                var rolled = random.NextDouble() < .10 ? TreeVariant.Infected : TreeVariant.Normal;
+                var expected = withoutTreeRecord ? TreeVariant.Normal : rolled;
+                TestContext.WriteLine($"Seed {sample.matchSeed}, registered tree {expected}, legacy fixture {withoutTreeRecord}");
+                Assert.That(PathAcrossRegisteredTree(), Is.EqualTo(authoredPath));
                 Assert.That(site.normalVisual.enabled, Is.EqualTo(expected == TreeVariant.Normal));
                 Assert.That(site.infectedVisual.enabled, Is.EqualTo(expected == TreeVariant.Infected));
                 var rows = sample.entities.treeVariants;
-                Assert.That(rows.Length, Is.EqualTo(1));
-                Assert.That((rows[0].id, rows[0].position, rows[0].variant),
-                    Is.EqualTo((Id, Position, expected)));
-                sample.entities.treeVariants = null;
-                Assert.That(encounter.PreviewCheckpoint(JsonUtility.FromJson<MapMatchCheckpoint>(JsonUtility.ToJson(sample)), out _), Is.EqualTo(CheckpointStatus.Ok));
-                sample.entities.treeVariants = rows;
-                rows[0].position += Vector3.right;
-                Assert.That(encounter.PreviewCheckpoint(sample, out _), Is.EqualTo(CheckpointStatus.Corrupt));
-                rows[0].position = Position;
-                sample.entities.treeVariants = new[] { rows[0], rows[0] };
-                Assert.That(sample.Validate(), Is.EqualTo(CheckpointStatus.Corrupt));
+                AssertTreeCheckpoint(rows, withoutTreeRecord, expected);
+                if (!withoutTreeRecord)
+                {
+                    rows[0].position += Vector3.right;
+                    Assert.That(encounter.PreviewCheckpoint(sample, out _), Is.EqualTo(CheckpointStatus.Corrupt));
+                    rows[0].position = Position;
+                    sample.entities.treeVariants = new[] { rows[0], rows[0] };
+                    Assert.That(sample.Validate(), Is.EqualTo(CheckpointStatus.Corrupt));
+                }
 
                 string run = encounter.RunId;
                 Time.timeScale = 1;
@@ -81,14 +90,14 @@ namespace TaskForce.Rts.Tests
                 Assert.That(site.normalVisual.enabled, Is.EqualTo(expected == TreeVariant.Normal));
                 Assert.That(site.infectedVisual.enabled, Is.EqualTo(expected == TreeVariant.Infected));
                 Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var restored), Is.EqualTo(CheckpointStatus.Ok));
-                var restoredSite = restored.entities.treeVariants.Single();
-                Assert.That((restoredSite.id, restoredSite.position, restoredSite.variant),
-                    Is.EqualTo((Id, Position, expected)));
+                AssertTreeCheckpoint(restored.entities.treeVariants, withoutTreeRecord, expected);
+                Assert.That(PathAcrossRegisteredTree(), Is.EqualTo(authoredPath));
                 Assert.That(Object.FindObjectsByType<TreeVariantSite>(FindObjectsSortMode.None).Length, Is.EqualTo(1));
             }
             finally
             {
                 Time.timeScale = beforeScale;
+                if (initialLayout != null) Object.Destroy(initialLayout);
                 if (resumeLayout != null) Object.Destroy(resumeLayout);
                 if (Directory.Exists(folder))
                 {
@@ -100,6 +109,29 @@ namespace TaskForce.Rts.Tests
                     Directory.Delete(folder);
                 }
             }
+        }
+
+        private static void AssertTreeCheckpoint(TreeVariantCheckpoint[] rows, bool withoutTreeRecord, TreeVariant expected)
+        {
+            if (withoutTreeRecord)
+            {
+                Assert.That(rows, Is.Null.Or.Empty);
+                return;
+            }
+
+            var row = rows.Single();
+            Assert.That((row.id, row.position, row.variant), Is.EqualTo((Id, Position, expected)));
+        }
+
+        private static Vector3[] PathAcrossRegisteredTree()
+        {
+            Assert.That(MapRoute.TryGround(MapRoute.Flat(Position) - Vector2.right * 5, out var start), Is.True);
+            Assert.That(MapRoute.TryGround(MapRoute.Flat(Position) + Vector2.right * 5, out var end), Is.True);
+            var path = new NavMeshPath();
+            Assert.That(NavMesh.CalculatePath(start, end, NavMesh.AllAreas, path), Is.True);
+            Assert.That(path.status, Is.EqualTo(NavMeshPathStatus.PathComplete));
+            Assert.That(NavMesh.Raycast(start, end, out _, NavMesh.AllAreas), Is.False);
+            return path.corners;
         }
 
         [UnityTest]
