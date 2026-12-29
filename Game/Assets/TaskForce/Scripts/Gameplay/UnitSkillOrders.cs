@@ -170,6 +170,7 @@ namespace TaskForce.Rts
             LastFailure = SkillResult.None;
             pending.Enqueue(new Request { Supply = supply, SupplyRevision = revision, Move = move, TakeSupply = take, ReportSupply = report });
             Result = SkillResult.Queued;
+            if (append) report(SupplyActionResult.PickupQueued);
             Advance(now);
         }
 

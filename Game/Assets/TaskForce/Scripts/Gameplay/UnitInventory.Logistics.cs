@@ -133,18 +133,23 @@ namespace TaskForce.Rts
 
         internal bool TryReceiveLoose(ItemInstance[] items)
         {
-            if (items == null || items.Length == 0 || items[0] == null) return false;
-            var definition = items[0].Definition;
-            if (items.Any(item => item == null || item.Owner != null || item.Container != null ||
-                !item.Definition.SameDefinition(definition)) || items.Distinct().Count() != items.Length ||
-                !CanReceive(definition, items.Length)) return false;
+            if (!CanReceiveLoose(items)) return false;
             Receive(items);
             return true;
         }
 
-        private bool CanReceive(ItemDefinition definition, int quantity, bool allowEquipment = false)
+        internal bool CanReceiveLoose(ItemInstance[] items, bool ignoreActiveUse = false)
         {
-            if (!definition.Compatible(role) || IsUsing) return false;
+            if (items == null || items.Length == 0 || items[0] == null) return false;
+            var definition = items[0].Definition;
+            return !items.Any(item => item == null || item.Owner != null || item.Container != null ||
+                !item.Definition.SameDefinition(definition)) && items.Distinct().Count() == items.Length &&
+                CanReceive(definition, items.Length, ignoreActiveUse: ignoreActiveUse);
+        }
+
+        private bool CanReceive(ItemDefinition definition, int quantity, bool allowEquipment = false, bool ignoreActiveUse = false)
+        {
+            if (!definition.Compatible(role) || (!ignoreActiveUse && IsUsing)) return false;
             switch (definition.Kind)
             {
                 case ItemKind.Magazine: return HasEquipmentSlots;

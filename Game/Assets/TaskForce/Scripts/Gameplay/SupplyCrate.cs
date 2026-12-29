@@ -9,7 +9,7 @@ namespace TaskForce.Rts
         EmptyInventorySlot, EquipmentPassive, EquipmentUnavailable, EquipmentDropped,
         BoxEmptied, BoxEmpty, ItemsTransferred, TransferTooFar, TransferUnavailable, InventorySorted,
         ItemApplied, ItemUnavailable, PartChanged, ShieldActivated, AimItem,
-        ApproachingPickup, PickupUnreachable, PickupCancelled, Installing, PickupRestoreSkipped
+        ApproachingPickup, PickupUnreachable, PickupCancelled, Installing, PickupRestoreSkipped, PickupQueued
     }
 
     internal sealed partial class SupplyCrate
@@ -55,6 +55,10 @@ namespace TaskForce.Rts
         }
 
         internal bool InRange(Vector3 origin) => (origin - Position).sqrMagnitude <= PickupDistance * PickupDistance;
+
+        internal bool CanFitLoosePickup(UnitInventory inventory) => items != null
+            ? inventory.CanReceiveLoose(items, ignoreActiveUse: true)
+            : equipment != null || inventory.CanStoreItem(treatment, ignoreActiveUse: true);
 
         internal SupplyActionResult Take(UnitInventory inventory, bool alive, Vector3 origin)
         {

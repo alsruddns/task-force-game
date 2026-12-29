@@ -477,6 +477,7 @@ namespace TaskForce.Rts
             ["SkillAimSupport"] = ("Click an ally or press again for self", "아군 클릭 · 다시 누르면 자기 대상"),
             ["CorpseMarker"] = ("† Fallen ally", "† 쓰러진 아군"),
             ["SkillNoLoot"] = ("No compatible item or space", "회수 가능한 물품 또는 빈칸 없음"),
+            ["SupplyQueued"] = ("Pickup queued", "보급 습득 예약"),
             ["SupplyApproaching"] = ("Moving to pick up supplies", "물품 습득을 위해 이동 중"),
             ["SupplyUnreachable"] = ("No route to the supplies", "물품까지 유효한 경로 없음"),
             ["SupplyCancelled"] = ("Pickup cancelled", "습득 취소"),

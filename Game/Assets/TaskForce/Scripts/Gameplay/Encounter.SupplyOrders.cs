@@ -15,11 +15,16 @@ namespace TaskForce.Rts
         internal SupplyCrate PickSupply(Camera camera, Vector2 pointer) =>
             SupplyMarkers.Pick(camera, supplyCrates, pointer, SupplyVisibility);
 
-        internal SupplyActionResult TakeTargetedSupply(SquadUnit receiver, SupplyCrate crate, int expectedRevision)
+        internal SupplyActionResult? CheckTargetedSupply(SquadUnit receiver, SupplyCrate crate, int expectedRevision)
         {
             if (!CanHandleInventory(receiver)) return SupplyActionResult.ActionBlocked;
-            if (crate == null || !supplyCrates.Contains(crate) || crate.IsEmpty || crate.Revision != expectedRevision)
-                return SupplyActionResult.EmptyCrate;
+            return crate == null || !supplyCrates.Contains(crate) || crate.IsEmpty || crate.Revision != expectedRevision
+                ? SupplyActionResult.EmptyCrate : null;
+        }
+
+        internal SupplyActionResult TakeTargetedSupply(SquadUnit receiver, SupplyCrate crate, int expectedRevision)
+        {
+            if (CheckTargetedSupply(receiver, crate, expectedRevision) is { } rejected) return rejected;
 
             Vector3 position = receiver.transform.position;
             if (!OnSameSupplyFloor(position, crate.Position) || !crate.InRange(position))

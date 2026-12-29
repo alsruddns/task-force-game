@@ -546,6 +546,7 @@ namespace TaskForce.Rts
             {
                 SupplyActionResult.Collected => "SupplyCollected",
                 SupplyActionResult.ApproachingPickup => "SupplyApproaching",
+                SupplyActionResult.PickupQueued => "SupplyQueued",
                 SupplyActionResult.PickupUnreachable => "SupplyUnreachable",
                 SupplyActionResult.PickupCancelled => "SupplyCancelled",
                 SupplyActionResult.PickupRestoreSkipped => "SupplyRestoreSkipped",

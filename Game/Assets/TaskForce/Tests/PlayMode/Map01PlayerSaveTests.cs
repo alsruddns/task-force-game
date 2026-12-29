@@ -728,6 +728,94 @@ namespace TaskForce.Rts.Tests
             Assert.That(command.SquadMembers.Sum(member => member.Inventory.Count(treatment.id)), Is.EqualTo(capacity));
         }
 
+        [UnityTest]
+        public IEnumerator FullLoosePickupPreservesMovementAndRetriesThroughMenuContinue()
+        {
+            float previousDelta = Time.captureDeltaTime;
+            try
+            {
+                Time.captureDeltaTime = 1f / 120;
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                var profile = new TraitProfile();
+                Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+                yield return null;
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                SkipRoamingFixture(encounter);
+                var unit = command.SquadMembers.Single();
+                var crateList = (List<SupplyCrate>)encounter.SupplyCrates;
+                crateList.Clear();
+                var origin = new Vector3(-1050, 0, -1200);
+                var pickupPoint = new Vector3(-1050, 0, -1160);
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(origin), out var start), Is.True);
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(pickupPoint), out var ground), Is.True);
+                Assert.That(unit.Navigation.Agent.Warp(start), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                var storage = EquipmentContent.Find("supply-storage");
+                for (int slot = 0; slot < UnitInventory.GeneralSlots; slot++)
+                    Assert.That(unit.Inventory.TryStore(new ItemInstance(storage)), Is.True);
+                var definition = ItemDefinition.ForSupply(new TreatmentDefinition { id = "treatment", healthRestored = 200 });
+                var items = new[] { new ItemInstance(definition), new ItemInstance(definition) };
+                var crate = new SupplyCrate(ground, items, 3.5f, SupplySource.Dropped);
+                crateList.Add(crate);
+
+                Assert.That(command.MoveSelected(start + Vector3.forward * 15).Status, Is.EqualTo(MoveCommandStatus.Success));
+                var original = unit.Navigation.Destination;
+                command.QueueSelectedMove(start + Vector3.forward * 25);
+                Assert.That(unit.SkillOrders.Pending, Is.EqualTo(1));
+                PickupMarker(command, crate);
+                Assert.That(GameObject.Find("Status").GetComponent<Text>().text, Is.EqualTo(UiText.Get("InventoryFull")));
+                Assert.That(unit.Navigation.HasDestination, Is.True);
+                Assert.That(unit.Navigation.Destination, Is.EqualTo(original));
+                Assert.That(unit.SkillOrders.Pending, Is.EqualTo(1));
+                Assert.That(unit.Inventory.Count("treatment"), Is.Zero);
+                Assert.That(crate.Revision, Is.Zero);
+                Assert.That(crate.ItemCount, Is.EqualTo(2));
+
+                var vanished = new SupplyCrate(ground, new ItemInstance(definition), 3.5f, SupplySource.Dropped);
+                command.PickupSupply(vanished, append: false);
+                Assert.That(GameObject.Find("Status").GetComponent<Text>().text, Is.EqualTo(UiText.Get("EmptyNearby")));
+                Assert.That(unit.Navigation.Destination, Is.EqualTo(original));
+                Assert.That(unit.SkillOrders.Pending, Is.EqualTo(1));
+
+                command.PickupSupply(crate, append: true);
+                Assert.That(GameObject.Find("Status").GetComponent<Text>().text, Is.EqualTo(UiText.Get("SupplyQueued")));
+                Assert.That(unit.Navigation.Destination, Is.EqualTo(original));
+                Assert.That(unit.SkillOrders.Pending, Is.EqualTo(2));
+
+                Assert.That(command.DropInventory(unit, 0, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+                PickupMarker(command, crate);
+                Assert.That(GameObject.Find("Status").GetComponent<Text>().text, Is.EqualTo(UiText.Get("SupplyApproaching")));
+                Assert.That(unit.SkillOrders.Pending, Is.EqualTo(1));
+                var reserved = unit.SkillOrders.CaptureDeferred(Time.timeAsDouble).Single();
+                Assert.That(reserved.kind, Is.EqualTo("world"));
+                Assert.That(reserved.targetWorld, Is.EqualTo(crate.EntityId.ToString("N")));
+
+                yield return SaveGeneratorAndReturn(profile, "Support pickup after full inventory");
+                (command, _) = ContinueGeneratorSave(profile, "Support pickup after full inventory");
+                yield return null;
+                encounter = command.ActiveEncounter;
+                unit = command.SquadMembers.Single();
+                Assert.That(command.SkippedCheckpointOrders, Is.Empty);
+                double deadline = Time.realtimeSinceStartupAsDouble + 5;
+                while (unit.Inventory.Count("treatment") == 0 && Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
+                Assert.That(unit.Inventory.Count("treatment"), Is.EqualTo(2));
+                Assert.That(unit.Inventory.ItemsAt(0).Select(item => item.InstanceId),
+                    Is.EquivalentTo(items.Select(item => item.InstanceId)));
+                var restoredCrate = encounter.SupplyCrates.Single(pile => pile.EntityId == crate.EntityId);
+                Assert.That(restoredCrate.IsEmpty, Is.True);
+                Assert.That(restoredCrate.Revision, Is.EqualTo(1));
+                Assert.That(unit.SkillOrders.Pending, Is.Zero);
+                Debug.Log("TFCORE40C: full and vanished requests kept the active and queued route; the saved retry collected both original item IDs once.");
+            }
+            finally { Time.captureDeltaTime = previousDelta; }
+        }
+
         private static void PickupMarker(UnitCommand command, SupplyCrate crate)
         {
             var camera = Camera.main;

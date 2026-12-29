@@ -88,9 +88,13 @@ namespace TaskForce.Rts
             return definition != null && TryStore(new ItemInstance(definition));
         }
 
+        internal bool CanStoreItem(ItemInstance item, bool ignoreActiveUse = false) =>
+            item != null && item.Owner == null && item.Container == null &&
+            CanReceive(item.Definition, 1, ignoreActiveUse: ignoreActiveUse);
+
         internal bool TryStore(ItemInstance item)
         {
-            if (item == null || item.Owner != null || item.Container != null || !CanReceive(item.Definition, 1)) return false;
+            if (!CanStoreItem(item)) return false;
             Receive(new[] { item });
             return true;
         }
