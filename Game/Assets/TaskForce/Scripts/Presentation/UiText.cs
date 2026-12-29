@@ -178,6 +178,7 @@ namespace TaskForce.Rts
             ["EncyclopediaSourceStarterAndLoot"] = ("Starting loadout or Map01 supplies", "기본 장비 또는 Map01 보급품"),
             ["EncyclopediaLootGate"] = ("Random supply unlocks at {0} match time.", "무작위 보급 등장 시점: 경기 {0} 이후."),
             ["EncyclopediaUnassignedLoot"] = ("{0} · item LV pending\n{1}\n\nAvailability: Map01 loot placement pending.", "{0} · 아이템 LV 미정\n{1}\n\n획득 방법: Map01 보급 배치 미정."),
+            ["EncyclopediaSupportLoot"] = ("Support installation · {0}\n\n{1}", "지원 설치물 · {0}\n\n{1}"),
             ["InstallationOccupiedStation"] = ("Occupied installation (QA)", "탑승형 설치물(검증)"),
             ["StationBoard"] = ("Occupy", "탑승"),
             ["StationExit"] = ("Dismount", "하차"),

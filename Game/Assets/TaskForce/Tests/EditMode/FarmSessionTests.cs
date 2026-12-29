@@ -8,6 +8,20 @@ namespace TaskForce.Rts.Tests
     public sealed class FarmSessionTests
     {
         [Test]
+        public void ProductionSupportTicketsKeepTheApprovedWeightWithoutRedistribution()
+        {
+            var items = Enumerable.Range(0, 100).Select(Encounter.ProductionSupportForTicket).ToArray();
+            Assert.That(items.Count(item => item == null), Is.EqualTo(60));
+            var counts = items.Where(item => item != null).GroupBy(item => item.Id)
+                .Select(group => (group.Key, group.Count()));
+            Assert.That(counts, Is.EquivalentTo(new[]
+            {
+                ("campfire", 10), ("rest-site", 10), ("field-infirmary", 10), ("supply-storage", 10)
+            }));
+            Assert.That(Encounter.ProductionSupportForTicket(-1), Is.Null);
+            Assert.That(Encounter.ProductionSupportForTicket(100), Is.Null);
+        }
+        [Test]
         public void FixedLootEquipmentPoolsKeepUnsupportedSlotsAndApplyTierCapsWithinTheirOwnPool()
         {
             var catalog = new[]

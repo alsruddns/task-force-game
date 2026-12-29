@@ -6,7 +6,7 @@ namespace TaskForce.Rts
     public sealed partial class Encounter
     {
         private const string ReservedInstallation = EquipmentContent.OccupiedStationId;
-        private static readonly LootCandidate[] QaLootCatalog =
+        private static readonly LootCandidate[] ApprovedBasicAndInstallationLoot =
         {
             new("ammo.common", LootGroup.Basic, weight: 25, quantity: 2),
             new("ammo.box", LootGroup.Basic, weight: 20),
@@ -27,6 +27,21 @@ namespace TaskForce.Rts
             // Preserve the approved weight; only the dedicated occupancy fixture materializes this candidate.
             new(ReservedInstallation, LootGroup.Installation, weight: 5)
         };
+
+        private static readonly LootCandidate[] InstallationLoot =
+            ApprovedBasicAndInstallationLoot.Where(candidate => candidate.Group == LootGroup.Installation).ToArray();
+
+        internal static ItemDefinition ProductionSupportForTicket(int ticket)
+        {
+            if ((uint)ticket >= 100) return null;
+            foreach (var candidate in InstallationLoot)
+            {
+                ticket -= candidate.Weight;
+                if (ticket < 0)
+                    return EquipmentContent.IsProductionSupportInstallation(candidate.Id) ? EquipmentContent.Find(candidate.Id) : null;
+            }
+            return null;
+        }
 
         private static readonly LootCandidate[] QaGearCatalog =
         {
@@ -50,9 +65,9 @@ namespace TaskForce.Rts
         private void PrepareScheduledLoot(FarmPolicy policy, bool gearQa)
         {
             scheduledGearQa = gearQa;
-            scheduledCatalog = gearQa ? QaLootCatalog.Concat(QaGearCatalog)
+            scheduledCatalog = gearQa ? ApprovedBasicAndInstallationLoot.Concat(QaGearCatalog)
                 .Concat(ApprovedEquipmentCatalog.Entries.Where(entry => entry.Status == EquipmentCatalogStatus.QaPart)
-                    .Select(entry => new LootCandidate(entry.Id, LootGroup.Parts, tier: entry.Tier))).ToArray() : QaLootCatalog;
+                    .Select(entry => new LootCandidate(entry.Id, LootGroup.Parts, tier: entry.Tier))).ToArray() : ApprovedBasicAndInstallationLoot;
             var resolve = CheckpointItemLookup();
             foreach (var candidate in scheduledCatalog)
             {

@@ -1587,6 +1587,74 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ProductionSupportLootUsesOrdinaryMapAndContinuesWithoutDuplicate()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            yield return null;
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            Assert.That(encounter.ScheduledLoot, Is.Null);
+            Assert.That(encounter.Farming.GuaranteedRolls, Is.EqualTo(100));
+            var start = SupportGround();
+            for (int cycle = 1; start.Length == 0 && cycle < 8; cycle++)
+            {
+                encounter.AdvanceFarm(cycle * 210);
+                start = SupportGround();
+            }
+            Assert.That(start.Length, Is.InRange(1, 5));
+            int cycles = encounter.Farming.Cycles;
+            double nextAt = cycles * 210;
+            var unit = command.SquadMembers.Single();
+            var pickup = start.FirstOrDefault(crate => crate.Equipment.Id == "supply-storage") ?? start[0];
+            Assert.That(unit.Navigation.Agent.Warp(pickup.Position), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            yield return null;
+            Click("Take Treatment Button");
+            Assert.That(pickup.IsEmpty, Is.True);
+            string definition = unit.Inventory.At(0).Definition.Id;
+            var itemId = unit.Inventory.At(0).InstanceId;
+            Assert.That(EquipmentContent.IsProductionSupportInstallation(definition), Is.True);
+            var remaining = SupportGround().Select(crate => crate.EntityId).ToArray();
+
+            yield return SaveGeneratorAndReturn(profile, "Production support loot");
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, "Production support loot");
+            yield return null;
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter, Is.Not.Null);
+            Assert.That(encounter.ScheduledLoot, Is.Null);
+            Assert.That(encounter.Farming.Cycles, Is.EqualTo(cycles));
+            Assert.That(command.SquadMembers.Single().Inventory.At(0).InstanceId, Is.EqualTo(itemId));
+            Assert.That(SupportGround().Select(crate => crate.EntityId), Is.EquivalentTo(remaining));
+            encounter.AdvanceFarm(nextAt - .01);
+            Assert.That(SupportGround().Select(crate => crate.EntityId), Is.EquivalentTo(remaining));
+            encounter.AdvanceFarm(nextAt);
+            Assert.That(encounter.Farming.Cycles, Is.EqualTo(cycles + 1));
+            Assert.That(encounter.Farming.GuaranteedRolls, Is.EqualTo(100 + 75 * cycles));
+            var next = SupportGround();
+            Assert.That(next.Length - remaining.Length, Is.InRange(0, 5));
+            if (saved.matchSeed == 123)
+            {
+                Assert.That(start.Length, Is.EqualTo(2));
+                Assert.That(definition, Is.EqualTo("supply-storage"));
+                Assert.That(next.Length - remaining.Length, Is.EqualTo(1));
+            }
+            encounter.AdvanceFarm(nextAt);
+            Assert.That(SupportGround().Select(crate => crate.EntityId), Is.EquivalentTo(next.Select(crate => crate.EntityId)));
+            Debug.Log($"TFCORE38A: start={start.Length}/5; next={next.Length - remaining.Length}/5; pickup={definition}.");
+
+            SupplyCrate[] SupportGround() => encounter.SupplyCrates.Where(crate =>
+                !crate.IsEmpty && crate.Source == SupplySource.Farm &&
+                EquipmentContent.IsProductionSupportInstallation(crate.Equipment?.Id)).ToArray();
+        }
+
+        [UnityTest]
         public IEnumerator StartingLoadoutShowsLightEquipmentAndContinueKeepsSavedSelection()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

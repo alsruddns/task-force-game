@@ -206,7 +206,9 @@ namespace TaskForce.Rts
                     item.Id == "armor.basic" ? "EncyclopediaSourceStarter" :
                     starter ? "EncyclopediaSourceStarterAndLoot" : "EncyclopediaSourceLoot";
                 string status = UiText.Get(carried ? "EncyclopediaCarried" : "EncyclopediaDiscovered");
-                string detail = item.Level <= 0 ? UiText.Get("EncyclopediaUnassignedLoot", UiText.Get(group), status) :
+                string detail = EquipmentContent.IsProductionSupportInstallation(item.Id)
+                    ? UiText.Get("EncyclopediaSupportLoot", status, UiText.Get(source))
+                    : item.Level <= 0 ? UiText.Get("EncyclopediaUnassignedLoot", UiText.Get(group), status) :
                     UiText.Get("EncyclopediaItemSummary", UiText.Get(group), item.Level, status, UiText.Get(source));
                 if (!qaOnly && command.EncyclopediaFarm is FarmPolicy farm && item.Level > 1)
                     detail += "\n" + UiText.Get("EncyclopediaLootGate",

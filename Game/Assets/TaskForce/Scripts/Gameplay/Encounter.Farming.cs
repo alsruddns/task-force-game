@@ -55,7 +55,7 @@ namespace TaskForce.Rts
         {
             if (MatchEnded) return;
             if (ScheduledLoot != null) ScheduledLoot.Advance(elapsed, PlaceScheduledLoot);
-            else Farming?.Advance(elapsed, ResolveFarmItem, PlaceFarmItem);
+            else Farming?.Advance(elapsed, ResolveFarmItem, PlaceFarmItem, PlaceProductionSupport);
         }
 
         private FarmSession.Candidate? ResolveFarmItem(FarmSession.Roll roll, int maximumLevel, Random random)
@@ -92,7 +92,23 @@ namespace TaskForce.Rts
         private FarmPlacement PlaceFarmItem(FarmSession.Roll roll, FarmSession.Candidate candidate) =>
             PlaceFarmBundle(roll.Region, candidate.Definition, roll.Quantity, SupplySource.Farm);
 
-        private FarmPlacement PlaceFarmBundle(int region, ItemDefinition definition, int quantity, SupplySource source)
+        private int PlaceProductionSupport(int seconds)
+        {
+            // Use the approved installation tickets without reallocating the other outcomes.
+            var choices = new CheckpointRandom(unchecked((matchSeed ^ 0x38a31) + seconds));
+            var positions = new CheckpointRandom(unchecked((matchSeed ^ 0x38a32) + seconds));
+            int placed = 0;
+            for (int i = 0; i < ScheduledLootSession.SlotCount(LootGroup.Installation, seconds); i++)
+            {
+                var item = ProductionSupportForTicket(choices.Next(100));
+                if (item != null && PlaceFarmBundle(-1, item, 1, SupplySource.Farm, positions) == FarmPlacement.Spawned)
+                    placed++;
+            }
+            return placed;
+        }
+
+        private FarmPlacement PlaceFarmBundle(int region, ItemDefinition definition, int quantity, SupplySource source,
+            Random positions = null)
         {
             Rect area = farmLayout.Bounds;
             if (region >= 0)
@@ -103,10 +119,11 @@ namespace TaskForce.Rts
                     Mathf.Min(area.xMax, center.x + radius), Mathf.Min(area.yMax, center.y + radius));
             }
 
+            positions ??= positionRandom;
             for (int attempt = 0; attempt < 100; attempt++)
             {
-                var proposed = new Vector3(Mathf.Lerp(area.xMin, area.xMax, (float)positionRandom.NextDouble()), 0,
-                    Mathf.Lerp(area.yMin, area.yMax, (float)positionRandom.NextDouble()));
+                var proposed = new Vector3(Mathf.Lerp(area.xMin, area.xMax, (float)positions.NextDouble()), 0,
+                    Mathf.Lerp(area.yMin, area.yMax, (float)positions.NextDouble()));
                 if (!farmPositions.TryResolve(proposed, 1, out var point) ||
                     (point - farmLayout.formationStart).sqrMagnitude < 100 ||
                     supplyCrates.Any(crate => !crate.IsEmpty && (crate.Position - point).sqrMagnitude < 16)) continue;

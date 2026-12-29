@@ -111,6 +111,9 @@ namespace TaskForce.Rts
         private static readonly ItemDefinition OccupiedStation = ItemDefinition.Active(OccupiedStationId,
             "InstallationOccupiedStation", ItemEffect.OccupiedStation, 300, 2.5f, stack: 1, level: 0);
 
+        internal static bool IsProductionSupportInstallation(string id) =>
+            id is "campfire" or "rest-site" or "field-infirmary" or "supply-storage";
+
         internal static IEnumerable<ItemDefinition> Definitions => Supplies.Concat(Parts).Concat(CarriedGear);
 
         internal static ItemDefinition Find(string id) =>

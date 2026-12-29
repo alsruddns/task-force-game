@@ -86,7 +86,7 @@ namespace TaskForce.Rts
         }
 
         internal bool Advance(double elapsed, Func<Roll, int, Random, Candidate?> resolve,
-            Func<Roll, Candidate, FarmPlacement> place)
+            Func<Roll, Candidate, FarmPlacement> place, Func<int, int> placeSupport = null)
         {
             if (elapsed < next) return false;
             do
@@ -108,6 +108,7 @@ namespace TaskForce.Rts
                         if (random.Next(100) < chance)
                             Generate(new Roll(group.id, Pick(group.entries), -1, seconds, level), resolve, place);
                 }
+                if (placeSupport != null) Spawned += placeSupport(seconds);
             } while (elapsed >= next);
             return true;
         }
