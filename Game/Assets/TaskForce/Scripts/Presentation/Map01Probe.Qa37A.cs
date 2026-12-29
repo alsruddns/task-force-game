@@ -15,7 +15,11 @@ namespace TaskForce.Rts
         {
             yield return null;
             var args = Environment.GetCommandLineArgs();
-            bool checkLedger = version == "39A";
+            bool checkSupportPresentation = version == "41A";
+            bool checkLedger = version is "39A" or "41A";
+            int farmElapsed = checkSupportPresentation ? 1890 : 210;
+            int expectedAttempts = checkSupportPresentation ? 1160 : 230;
+            int expectedPlan = checkSupportPresentation ? 125 : 115;
             int index = Array.IndexOf(args, "-tfQa" + version + "Smoke");
             if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null || TraitProfile.RegularProfileAllowed ||
                 index + 2 >= args.Length || !Guid.TryParseExact(args[index + 1], "N", out var token) ||
@@ -63,6 +67,17 @@ namespace TaskForce.Rts
                     encounter.Wind is WindState restored && restored.interval == 1 && restored.Matches(saved.wind) &&
                     locker?.Kind == InstallationKind.SupplyStorage && locker.Storage.At(0)?.InstanceId.ToString("N") == storedId;
                 Debug.Log($"TFQA{version} Continue state: encounter={encounter != null}; storage={locker != null}; windInterval={encounter?.Wind?.interval}; savedItem={storedId != null}; match={result}.");
+                if (result && checkSupportPresentation)
+                {
+                    var member = command.SquadMembers[0];
+                    bool restoredSupport = member.CurrentSupportAction is { Phase: SupportActionPhase.Approaching };
+                    command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                    command.Issue(Order.Stop);
+                    result = restoredSupport && member.CurrentSupportAction == null &&
+                        QaLockerVisual(encounter, locker, SupportPropVisualState.StorageOccupied) &&
+                        InstallationResumeFixture.WarpForPlacement(member, CampfirePad, Vector3.back);
+                    Debug.Log($"TFQA{version} support restored={restoredSupport}; interrupted={member.CurrentSupportAction == null}; fallback={result}.");
+                }
                 if (result)
                 {
                     command.GetComponent<UnitSelection>().SelectSingle(command.SquadMembers[0], false);
@@ -82,16 +97,17 @@ namespace TaskForce.Rts
                         .FirstOrDefault(item => item?.Definition.Id == "flare-tool");
                     lightChecked = lightTool?.Charges == 2 && encounter.FlareVision.Areas.Count == 1 &&
                         encounter.FlareVision.Areas[0].Id.ToString("N") == saved.entities.flares.SingleOrDefault()?.id;
-                    encounter.AdvanceFarm(210);
+                    encounter.AdvanceFarm(farmElapsed);
                     ledgerChecked = captured != null &&
                         JsonUtility.ToJson(captured) == JsonUtility.ToJson(encounter.Farming.LootLedgerSnapshot()) &&
-                        Press("Pause Match") && CheckQaSupplyDetails(230);
+                        Press("Pause Match") && CheckQaSupplyDetails(expectedAttempts, expectedPlan);
                     result = lightChecked && ledgerChecked;
                 }
             }
             else
             {
-                result = DeployRosterForProbe(command, profile, 1) && SkipQaSmokeRoaming(command.ActiveEncounter.Roaming);
+                result = (checkSupportPresentation ? DeployAutoMedicalProbe(3) : DeployRosterForProbe(command, profile, 1)) &&
+                    SkipQaSmokeRoaming(command.ActiveEncounter.Roaming);
                 yield return null;
                 var encounter = command.ActiveEncounter;
                 var unit = command.SquadMembers.FirstOrDefault();
@@ -105,6 +121,13 @@ namespace TaskForce.Rts
                     result = unit.Inventory.TryStore(lockerItem) && unit.Inventory.TryStore(kit) &&
                         command.UseInventorySlot(0) == SupplyActionResult.AimItem &&
                         command.PlaceInventoryFlare(unit, 0, lockerItem, CampfirePad) == SupplyActionResult.Installing;
+                    if (result && checkSupportPresentation)
+                    {
+                        yield return null;
+                        result = Press("Cancel installation action") && unit.Inventory.At(0) == lockerItem &&
+                            GameObject.Find("Status")?.GetComponent<Text>().text == UiText.Get("InstallationWorkInterrupted") &&
+                            command.PlaceInventoryFlare(unit, 0, lockerItem, CampfirePad) == SupplyActionResult.Installing;
+                    }
                     if (result)
                     {
                         encounter.AdvanceInstallations(Time.timeAsDouble + lockerItem.Definition.Duration + .01, .01f);
@@ -112,7 +135,8 @@ namespace TaskForce.Rts
                         command.GetComponent<RtsInputController>().SelectInstallation(locker);
                         yield return null;
                         result = locker != null && Press("Operate installation") && Press("Supply storage deposit 1") &&
-                            locker.Storage.At(0) == kit && Press("Close supply storage");
+                            locker.Storage.At(0) == kit && Press("Close supply storage") &&
+                            (!checkSupportPresentation || QaLockerVisual(encounter, locker, SupportPropVisualState.StorageOccupied));
                     }
                     if (result && checkLedger)
                     {
@@ -133,7 +157,7 @@ namespace TaskForce.Rts
                             }
                         }
                         result = lightChecked && InstallationResumeFixture.WarpForPlacement(unit, CampfirePad, Vector3.back);
-                        if (result) encounter.AdvanceFarm(210);
+                        if (result) encounter.AdvanceFarm(farmElapsed);
                     }
                     if (result)
                     {
@@ -143,10 +167,11 @@ namespace TaskForce.Rts
                         yield return null;
                         windBoundaryChecked = result && encounter.Wind?.interval == 1 &&
                             GameObject.Find("Wind Status")?.GetComponent<Text>().text.Length > 0;
-                        result = windBoundaryChecked && Press("Pause Match");
+                        result = windBoundaryChecked && (!checkSupportPresentation || StartQaPendingSupport(command)) &&
+                            Press("Pause Match");
                         if (result && checkLedger)
                         {
-                            ledgerChecked = CheckQaSupplyDetails(230);
+                            ledgerChecked = CheckQaSupplyDetails(expectedAttempts, expectedPlan);
                             result = ledgerChecked;
                         }
                         // The probe stopped roaming while arranging the fixture. Persist a resumable paused run.
@@ -169,12 +194,52 @@ namespace TaskForce.Rts
             Debug.Log($"TFQA{version}: phase={args[index + 2]}; windBoundaryChecked={windBoundaryChecked}; defaultRecordingOff={recordingOff}; light={lightChecked}; supplyLedger={ledgerChecked}; pass={result}.");
             Application.Quit(result ? 0 : 2);
         }
-        private static bool CheckQaSupplyDetails(int expectedAttempts)
+        private static bool QaLockerVisual(Encounter encounter, InstalledStructure locker, SupportPropVisualState state)
+        {
+            var props = new System.Collections.Generic.List<SupportPropVisual>();
+            encounter.ReadWorldSupportProps(props);
+            return props.Any(prop => prop.WorldEntityId == locker.EntityId && prop.ItemInstanceId == locker.Item.InstanceId &&
+                prop.DefinitionId == "supply-storage" && prop.State == state &&
+                prop.Fallback == SupportPropFallback.InstallationPlaceholder) &&
+                locker.GetComponentInChildren<Renderer>()?.enabled == true;
+        }
+
+        private static bool StartQaPendingSupport(UnitCommand command)
+        {
+            var medic = command.SquadMembers[0];
+            var patient = command.SquadMembers[2];
+            var actor = patient.GetComponent<Combatant>();
+            if (!MapRoute.TryGround(new Vector2(-1050, -1200), out var start) ||
+                !MapRoute.TryGround(new Vector2(-1050, -1160), out var destination) ||
+                !medic.Navigation.Agent.Warp(start) || !patient.Navigation.Agent.Warp(destination) ||
+                medic.Progression.InvestSkill(GrowthSkill.Q, 0) != InvestmentResult.Applied ||
+                !actor.TryApplyInjury(Injury.Minor, Time.timeAsDouble)) return false;
+
+            command.GetComponent<UnitSelection>().SelectSingle(medic, false);
+            if (!Begin()) return false;
+            command.Issue(Order.Stop);
+            bool interrupted = medic.CurrentSupportAction == null && actor.HasInjury(Injury.Minor) &&
+                GameObject.Find("Status")?.GetComponent<Text>().text ==
+                    UiText.Get("SupportInterrupted", UiText.Get(SkillCatalog.Find(ClassSkills.FirstAidId).LabelKey));
+            bool pending = interrupted && Begin();
+            Debug.Log($"TFQA41A support HUD: interrupted={interrupted}; pending={pending}.");
+            return pending;
+
+            bool Begin()
+            {
+                var input = command.GetComponent<RtsInputController>();
+                input.PressSkill(GrowthSkill.Q, append: false);
+                return input.AimingSkill && input.SubmitAimedSkill(new SkillTarget(default, actor)) == SkillResult.Moving &&
+                    medic.CurrentSupportAction is { Phase: SupportActionPhase.Approaching };
+            }
+        }
+
+        private static bool CheckQaSupplyDetails(int expectedAttempts, int expectedPlan)
         {
             if (!Press("Open Loot Details")) return false;
             string Cell(string column) => GameObject.Find("Loot LootTotal " + column)?.GetComponent<Text>().text;
             bool valid = Cell("LootAttempted") == expectedAttempts.ToString() &&
-                Cell("LootPlan") == "115" &&
+                Cell("LootPlan") == expectedPlan.ToString() &&
                 int.TryParse(Cell("LootPiles"), out int piles) && piles > 0 && piles < expectedAttempts &&
                 int.TryParse(Cell("LootUnits"), out int units) && units > piles &&
                 int.TryParse(Cell("LootSkipped"), out int skipped) && skipped > 0 &&

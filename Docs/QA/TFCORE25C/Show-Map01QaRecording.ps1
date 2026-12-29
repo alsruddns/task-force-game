@@ -167,6 +167,12 @@ $result = [pscustomobject][ordered]@{
     'CPU 메인 스레드 p95 (ms)' = Format-Measure $cpuP95
     'CPU 메인 스레드 p99 (ms)' = Format-Measure $cpuP99
     '활성 NPC 정점' = Format-Measure $peakNpc
+    '현재 바닥 물자 묶음 (기록 종료)' = Format-Measure (Read-Number $summary.livePickups -Integer)
+    '현재 바닥 물자 개수 (기록 종료)' = Format-Measure (Read-Number $summary.livePickupUnits -Integer)
+    '바닥 물자 묶음 최대 관측' = Format-Measure (Read-Number $summary.peakLivePickups -Integer)
+    '현재 화면 물자 마커 (기록 종료)' = if ($canUseRenderMetrics) {
+        Format-Measure (Read-Number $summary.drawnPickupMarkers -Integer)
+    } else { $notAvailable }
     '활성 대원과 NPC 정점 (동일 CSV 표본)' = Format-Measure $maxPopulation
     '화면에 보인 오브젝트 정점' = Format-Measure $visible
     '활성 시각 오브젝트 수 (기록값)' = Format-Measure (Read-Number $summary.activeVisualObjects -Positive -Integer)

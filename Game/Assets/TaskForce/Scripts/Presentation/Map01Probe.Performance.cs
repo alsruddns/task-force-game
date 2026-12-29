@@ -84,6 +84,8 @@ namespace TaskForce.Rts
             }
 
             yield return new WaitForSecondsRealtime(.6f);
+            bool farmBoundary = qa && args.Contains("-tfQaFarmBoundarySmoke");
+            if (farmBoundary) command.ActiveEncounter.AdvanceFarm(1890);
             var selection = command.GetComponent<UnitSelection>();
             bool prepared = !qa || (command.SquadMembers.Count == members && Press("Select member " + members) &&
                 selection.Selected.Count == 1 && selection.Selected[0] == command.SquadMembers[members - 1] &&
@@ -111,6 +113,14 @@ namespace TaskForce.Rts
                 record.roamingPlanned == 300 && (qa ? record.roamingCreated == 0 : record.roamingCreated is > 0 and <= 16) &&
                 record.activeNpc == record.roamingCreated && record.pooledNpc == 0 && record.gpuFrameMs == "N/A" &&
                 File.ReadLines(csv).Any(line => line.StartsWith("save_written,", StringComparison.Ordinal));
+            if (farmBoundary && pass)
+            {
+                var boundaries = File.ReadLines(csv).Where(line => line.Contains("scheduled_seconds=1890; round=approved_125_first")).ToArray();
+                pass = boundaries.Length == 2 && boundaries[0].StartsWith("farm_round_before,") &&
+                    boundaries[1].StartsWith("farm_round_after,") && record.livePickups > 0 &&
+                    record.livePickupUnits >= record.livePickups && record.drawnPickupMarkers == -1;
+                Debug.Log($"TFQA41A boundary: rows={boundaries.Length}; live={record.livePickups}/{record.livePickupUnits}; markers={record.drawnPickupMarkers}; pass={pass}.");
+            }
             Debug.Log($"TFCORE15A: members={members}; prepared={prepared}; saved={saved}; isolated={isolated}; cpuSamples={record?.cpuSamples}; " +
                 $"roamingCreated={record?.roamingCreated}; pass={pass}.");
             Application.Quit(pass ? 0 : 2);
