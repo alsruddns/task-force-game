@@ -11,7 +11,17 @@ namespace TaskForce.Rts
         internal WeatherCycle Weather { get; private set; }
         private WindCycle wind;
         private double windElapsed;
-        internal WindState? Wind => wind?.At(Evacuation?.Elapsed ?? windElapsed);
+        private double WindClock => Evacuation?.Elapsed ?? windElapsed;
+        internal WindState? Wind => wind?.At(WindClock);
+        internal double? WindSecondsUntilChange
+        {
+            get
+            {
+                if (wind == null || MatchEnded) return null;
+                double remaining = WindCycle.SecondsUntilChange(WindClock);
+                return Evacuation != null && remaining >= Evacuation.TimeUntilClose ? null : remaining;
+            }
+        }
         internal RegionalWeather RegionalWeather { get; private set; }
         internal bool RegionalWeatherVisible { get; private set; }
         private System.Action<WeatherCycle.WeatherEvent, double> applyRegionalDamage;

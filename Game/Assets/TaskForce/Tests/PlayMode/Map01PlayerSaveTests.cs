@@ -6094,8 +6094,9 @@ namespace TaskForce.Rts.Tests
             Assert.That(Map01Probe.SetEnvironmentFixture(encounter, false, WeatherKind.Clear), Is.True);
             Assert.That(encounter.CaptureCheckpoint(out var started), Is.EqualTo(CheckpointStatus.Ok));
             Assert.That(started.wind.interval, Is.Zero);
+            AssertWindCountdown(180);
             var sequence = new WindCycle(started.matchSeed);
-            int interval = Enumerable.Range(1, 18)
+            int interval = Enumerable.Range(1, 16)
                 .First(index => sequence.At(index * 180).direction == WindDirection.North && sequence.At(index * 180).speed >= 15);
             double boundary = interval * 180;
             encounter.Evacuation.Advance(boundary - encounter.Evacuation.Elapsed);
@@ -6116,6 +6117,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(nav.Agent.speed, Is.EqualTo(normal - lostSpeed).Within(.001));
             yield return null;
             Assert.That(nav.Agent.speed, Is.EqualTo(normal - lostSpeed).Within(.001));
+            AssertWindCountdown(180);
             var status = GameObject.Find("Wind Status").GetComponent<Text>();
             Assert.That(status.text, Is.EqualTo(UiText.Get("WindStatus", UiText.Get("WindNorth"), windy.speed,
                 UiText.Get("Wind" + windy.Tier))));
@@ -6126,6 +6128,9 @@ namespace TaskForce.Rts.Tests
             command.Issue(Order.Stop);
 
             Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, Map01Probe.CampfirePad, Vector3.back), Is.True);
+            encounter.Evacuation.Advance(boundary + 43 - encounter.Evacuation.Elapsed);
+            yield return null;
+            AssertWindCountdown(137);
             Assert.That(encounter.CaptureCheckpoint(out var legacy), Is.EqualTo(CheckpointStatus.Ok));
             var expected = legacy.wind;
             legacy.wind.speed = (expected.speed + 1) % 56;
@@ -6135,7 +6140,9 @@ namespace TaskForce.Rts.Tests
 
             Click("Pause Match");
             double pausedAt = encounter.Evacuation.Elapsed;
+            double? pausedWind = encounter.WindSecondsUntilChange;
             yield return new WaitForSecondsRealtime(.1f);
+            Assert.That(encounter.WindSecondsUntilChange, Is.EqualTo(pausedWind));
             Assert.That(encounter.Evacuation.Elapsed, Is.EqualTo(pausedAt));
             Assert.That(encounter.Wind.Value.Matches(windy), Is.True);
             Click("Save and End Match Session");
@@ -6155,11 +6162,41 @@ namespace TaskForce.Rts.Tests
             Assert.That(encounter, Is.Not.Null, "Continue must restore the match.");
             Assert.That(encounter.Wind.Value.Matches(windy), Is.True);
             Assert.That(encounter.Weather.ActiveKind, Is.EqualTo(WeatherKind.Clear));
+            Assert.That(saved.elapsed, Is.LessThan((interval + 1) * 180));
+            Assert.That(encounter.WindSecondsUntilChange, Is.EqualTo((interval + 1) * 180 - encounter.Evacuation.Elapsed));
+            AssertWindCountdown((int)System.Math.Ceiling(encounter.WindSecondsUntilChange.Value));
             double next = (interval + 1) * 180;
-            encounter.Evacuation.Advance(next - encounter.Evacuation.Elapsed - .01);
+            encounter.Evacuation.Advance(next - encounter.Evacuation.Elapsed - .25);
             Assert.That(encounter.Wind.Value.Matches(windy), Is.True);
+            Assert.That(encounter.WindSecondsUntilChange, Is.EqualTo(.25));
             encounter.Evacuation.Advance(next - encounter.Evacuation.Elapsed);
             Assert.That(encounter.Wind.Value.Matches(sequence.At(next)), Is.True);
+            yield return null;
+            AssertWindCountdown(180);
+
+            var normalInterval = Enumerable.Range(interval + 1, 18 - interval)
+                .First(index => sequence.At(index * 180).Tier == WindTier.Normal);
+            encounter.Evacuation.Advance(normalInterval * 180 - encounter.Evacuation.Elapsed);
+            yield return null;
+            member = command.SquadMembers.Single();
+            actor = member.GetComponent<Combatant>();
+            nav = member.Navigation;
+            Assert.That(nav.Agent.Warp(anchor), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            Assert.That(command.MoveSelected(anchor + Vector3.forward * 30).Status, Is.EqualTo(MoveCommandStatus.Success));
+            Assert.That(nav.Agent.speed, Is.EqualTo(actor.WalkSpeed).Within(.001));
+            Assert.That(GameObject.Find("Wind Status").GetComponent<Text>().text, Does.Contain(UiText.Get("WindNormal")));
+            Assert.That(encounter.Weather.ActiveKind, Is.EqualTo(WeatherKind.Clear));
+
+            encounter.Evacuation.Advance(3240 - encounter.Evacuation.Elapsed);
+            yield return null;
+            Assert.That(encounter.WindSecondsUntilChange, Is.Null);
+            Assert.That(GameObject.Find("Wind Update Timing").GetComponent<Text>().text,
+                Is.EqualTo(UiText.Get("WindNoChangeBeforeClose")));
+
+            static void AssertWindCountdown(int seconds) => Assert.That(
+                GameObject.Find("Wind Update Timing").GetComponent<Text>().text,
+                Is.EqualTo(UiText.Get("WindNextChange", UiText.MinutesSeconds(seconds))));
         }
 
         [UnityTest]

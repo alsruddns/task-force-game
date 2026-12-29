@@ -110,6 +110,7 @@ namespace TaskForce.Rts
         internal string VisibleSiteId => VisibleSite.HasValue ? siteId : null;
         internal bool CanBoard => site.HasValue && Phase == EvacuationPhase.Boarding && !DeadlineReached;
         internal bool DeadlineReached => Elapsed >= close;
+        internal double TimeUntilClose => Math.Max(0, close - Elapsed);
         internal double SecondsLeft => Math.Max(0, (Phase switch
         {
             EvacuationPhase.Hidden => reveal,

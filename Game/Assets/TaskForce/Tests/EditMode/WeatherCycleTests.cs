@@ -35,6 +35,16 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [TestCase(0, 180)]
+        [TestCase(179.75, .25)]
+        [TestCase(180, 180)]
+        [TestCase(359.25, .75)]
+        [TestCase(360, 180)]
+        public void WindCountdownUsesTheSameBoundaryAsSampling(double elapsed, double remaining)
+        {
+            Assert.That(WindCycle.SecondsUntilChange(elapsed), Is.EqualTo(remaining));
+        }
+
         [Test]
         public void WindBoundariesAreDeterministicAndDoNotShareTheWeatherStream()
         {

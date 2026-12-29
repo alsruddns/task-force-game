@@ -55,6 +55,8 @@ namespace TaskForce.Rts
 
         internal WindCycle(int matchSeed) => seed = matchSeed ^ WindSeedSalt;
 
+        internal static double SecondsUntilChange(double elapsed) => IntervalSeconds - Math.Max(0, elapsed) % IntervalSeconds;
+
         internal WindState At(double elapsed)
         {
             int interval = (int)Math.Min(int.MaxValue, Math.Max(0, Math.Floor(elapsed / IntervalSeconds)));

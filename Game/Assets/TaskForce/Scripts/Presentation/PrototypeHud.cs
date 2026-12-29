@@ -73,9 +73,9 @@ namespace TaskForce.Rts
         private WaveSession observedWave;
         private RtsInputController input;
         private SquadUnit inspectedUnit;
-        private const int WindRowHeight = 22;
-        private Text worldTimeLabel, weatherLabel, windLabel;
-        private (bool Korean, WindDirection Direction, int Speed)? shownWind;
+        private const int WindRowHeight = 42;
+        private Text worldTimeLabel, weatherLabel, windLabel, windCountdown;
+        private (bool Korean, WindDirection Direction, int Speed, int? Seconds)? shownWind;
         private (bool Korean, WeatherKind Kind, int Level, string Region, int Remaining)? shownWeather;
         private (bool Korean, bool Night, int Current, int Remaining)? shownWorldTime;
 
@@ -103,6 +103,7 @@ namespace TaskForce.Rts
                 weatherLabel = CreateLabel("Weather Status", clockPanel, 12, 25, 310);
                 PositionTop(weatherLabel.rectTransform, 12, 25, 310, 44);
                 windLabel = CreateLabel("Wind Status", clockPanel, 12, 69, 310);
+                windCountdown = CreateLabel("Wind Update Timing", clockPanel, 12, 89, 310);
                 clockPanel.gameObject.SetActive(false);
                 CreateSurvivalWavePanel();
                 CreateRegionalWeatherMap(canvas);
@@ -790,12 +791,16 @@ namespace TaskForce.Rts
 
         private void RefreshWindStatus()
         {
-            if (windLabel == null || command.ActiveEncounter?.Wind is not WindState wind) return;
-            var stamp = (UiText.IsKorean, wind.direction, wind.speed);
+            var encounter = command.ActiveEncounter;
+            if (windLabel == null || encounter?.Wind is not WindState wind) return;
+            int? seconds = encounter.WindSecondsUntilChange is double remaining ? (int)System.Math.Ceiling(remaining) : null;
+            var stamp = (UiText.IsKorean, wind.direction, wind.speed, seconds);
             if (shownWind == stamp) return;
             shownWind = stamp;
             windLabel.text = UiText.Get("WindStatus", UiText.Get("Wind" + wind.direction), wind.speed,
                 UiText.Get("Wind" + wind.Tier));
+            windCountdown.text = seconds.HasValue ? UiText.Get("WindNextChange", UiText.MinutesSeconds(seconds.Value)) :
+                UiText.Get("WindNoChangeBeforeClose");
         }
 
         private void RefreshPickupShortcut()

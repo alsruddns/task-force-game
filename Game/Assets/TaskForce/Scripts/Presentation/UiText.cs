@@ -698,6 +698,8 @@ namespace TaskForce.Rts
             ["WeatherGust"] = ("Gust", "돌풍"),
             ["WeatherRadioCurrent"] = ("Radio · Current battlefield weather: {0}.", "통신 · 현재 전장 기상은 {0}입니다."),
             ["WeatherRadioForecast"] = ("Radio · {0} expected in {1}s. Prepare.", "통신 · {1}초 후 {0} 발생 예상. 대비하라."),
+            ["WindNextChange"] = ("Wind updates in {0}", "다음 바람 갱신까지 {0}"),
+            ["WindNoChangeBeforeClose"] = ("Wind stays until match ends", "경기 종료까지 현재 바람 유지"),
             ["WindStatus"] = ("Wind from {0} · {1} m/s · {2}", "바람 · {0}에서 · {1} m/s · {2}"),
             ["WindNorth"] = ("N", "북"),
             ["WindEast"] = ("E", "동"),
