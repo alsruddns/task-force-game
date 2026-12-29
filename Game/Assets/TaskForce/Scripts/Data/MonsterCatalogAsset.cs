@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
-    internal enum MonsterHabitat { Ground, Air }
+    internal enum MonsterHabitat { Ground, Air, Underground }
 
     [CreateAssetMenu(menuName = "Task Force/Monsters/Catalog")]
     public sealed class MonsterCatalogAsset : ScriptableObject
@@ -110,7 +110,7 @@ namespace TaskForce.Rts
         }
 
         private static bool ValidOptionalId(string id) => string.IsNullOrEmpty(id) || ValidId(id);
-        private static bool ValidId(string id)
+        internal static bool ValidId(string id)
         {
             if (string.IsNullOrEmpty(id)) return false;
             foreach (char c in id)

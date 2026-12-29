@@ -1,0 +1,108 @@
+using System;
+using System.Linq;
+using NUnit.Framework;
+
+namespace TaskForce.Rts.Tests
+{
+    public sealed class Map01MonsterDesignCatalogTests
+    {
+        [TestCase("infected-sprinter", 1, 300, 30, 40, 3.1f, 5, 0, 1f)]
+        [TestCase("infected-standard", 1, 400, 50, 60, 2.8f, 5, 0, 1f)]
+        [TestCase("infected-hulking", 1, 550, 70, 80, 2.8f, 10, 0, 1.3f)]
+        [TestCase("infected-dog", 1, 250, 40, 50, 3.2f, 0, 0, 0.8f)]
+        [TestCase("infected-boar", 1, 350, 60, 70, 3f, 10, 0, 0.8f)]
+        [TestCase("infected-crow", 1, 200, 30, 40, 4f, 0, null, 0.6f)]
+        [TestCase("infected-water-deer", 1, 280, 40, 50, 3.2f, 0, 0, 0.9f)]
+        [TestCase("infected-rat-cluster", 1, 150, 20, 30, 3.2f, 0, 0, 0.7f)]
+        [TestCase("infected-tree", 1, 600, 100, 120, 0f, 10, 0, 2f)]
+        [TestCase("infected-enhanced", 2, 500, 70, 90, 2.9f, 15, 10, 1.3f)]
+        [TestCase("mutant-hound", 2, 350, 45, 65, 3.3f, 5, 5, 1.3f)]
+        [TestCase("infected-armored", 2, 1200, 60, 80, 2.9f, 30, 15, 1.3f)]
+        [TestCase("infected-toxic", 2, 400, 55, 75, 2.9f, 10, 10, 1.3f)]
+        [TestCase("mutant-bat", 2, 400, 50, 60, 3f, null, null, 1.3f)]
+        [TestCase("infected-soldier-burst", 2, 500, 55, 70, 2.9f, 10, null, 1.3f)]
+        [TestCase("contaminated-mutant", 2, 550, 45, 60, 2.9f, 10, null, 1.3f)]
+        [TestCase("infected-soldier-ranged", 2, 500, 20, 30, 2.9f, 10, null, 0.8f)]
+        [TestCase("experiment-giant", 3, 5500, 110, 140, 2.8f, 35, 20, 1.5f)]
+        [TestCase("hunter", 3, 3500, 80, 110, 3f, 20, 15, 1f)]
+        [TestCase("carrier", 3, 4500, 90, 120, 2.5f, 25, 20, 1.5f)]
+        [TestCase("flying-experiment", 3, 3500, 90, 120, 3.2f, 15, 15, 1.2f)]
+        [TestCase("brute", 3, 6000, 120, 150, 2f, 45, 20, 1.8f)]
+        [TestCase("reaper", 3, 3500, 100, 130, 3.8f, 20, 15, 1.2f)]
+        [TestCase("creeper", 3, 3000, 90, 120, 2.7f, 20, 15, 1.3f)]
+        [TestCase("titan", 4, 30000, 200, 250, 3f, 70, 35, 2f)]
+        [TestCase("alpha-predator", 4, 18000, 220, 260, 3f, 40, 25, 2f)]
+        [TestCase("hive-mother", 4, 35000, 200, 230, 3.1f, 50, 30, 2f)]
+        [TestCase("storm-wyvern", 4, 20000, 220, 260, 3.1f, 35, null, 2f)]
+        [TestCase("colossus", 4, 60000, 250, 300, 3f, 80, 30, 2f)]
+        [TestCase("leviathan", 4, 45000, 230, 280, 3f, 45, 25, 2f)]
+        [TestCase("mentalis", 4, 15000, 200, 240, 3f, 35, 20, 2f)]
+        [TestCase("abyss-worm", 4, 30000, null, null, null, null, null, null)]
+        public void DefinitionMatchesGdd96(string id, int grade, int health, int? attackMin, int? attackMax,
+            float? movement, int? defense, int? criticalDefense, float? interval)
+        {
+            var definition = Map01MonsterDesignCatalog.Find(id);
+            Assert.That(definition, Is.Not.Null);
+            Assert.That((definition.Grade, definition.Health), Is.EqualTo((grade, health)));
+            Assert.That((definition.AttackMin, definition.AttackMax), Is.EqualTo((attackMin, attackMax)));
+            Assert.That((definition.MovementStat, definition.Defense, definition.CriticalDefensePercent),
+                Is.EqualTo((movement, defense, criticalDefense)));
+            Assert.That(definition.AttackInterval, Is.EqualTo(interval));
+        }
+
+        [Test]
+        public void PlanningMetadataDistinguishesUnknownFromZeroAndKeepsVisualKeysUnique()
+        {
+            var entries = Map01MonsterDesignCatalog.Definitions;
+            Assert.That(entries.GroupBy(entry => entry.Grade).OrderBy(group => group.Key).Select(group => group.Count()),
+                Is.EqualTo(new[] { 9, 8, 7, 8 }));
+            Assert.That(entries.Select(entry => entry.VisualConceptId).Distinct().Count(), Is.EqualTo(32));
+
+            var tree = Map01MonsterDesignCatalog.Find("infected-tree");
+            Assert.That(tree.Stationary, Is.True);
+            Assert.That(tree.Habitat, Is.EqualTo(MonsterHabitat.Ground));
+            var bat = Map01MonsterDesignCatalog.Find("mutant-bat");
+            Assert.That(bat.Habitat, Is.EqualTo(MonsterHabitat.Air));
+            Assert.That(bat.Defense, Is.Null);
+            Assert.That(bat.SizeTypeId, Is.Null);
+            Assert.That(bat.AttackIntervalOverride, Is.Null);
+            var worm = Map01MonsterDesignCatalog.Find("abyss-worm");
+            Assert.That(worm.Habitat, Is.EqualTo(MonsterHabitat.Underground));
+            Assert.That(worm.ProvisionalHealth, Is.True);
+            Assert.That(worm.Stationary, Is.False);
+            Assert.That(worm.AttackInterval, Is.Null);
+            Assert.That(Map01MonsterDesignCatalog.Find("infected-standard").SizeTypeId, Is.EqualTo(CombatTypeId.Small));
+            Assert.That(Map01MonsterDesignCatalog.Find("brute").DefenseTypeId, Is.EqualTo(CombatTypeId.HardenedHide));
+        }
+
+        [Test]
+        public void ExistingResourceLookupRetainsLegacySavedIdsAndSpawnGate()
+        {
+            var live = MonsterCatalog.Live;
+            Assert.That(live.Definitions.Count(), Is.EqualTo(19));
+            Assert.That(live.Definitions.Count(entry => entry.CanSpawn), Is.EqualTo(15));
+            foreach (var entry in live.Definitions)
+            {
+                var definition = Map01MonsterDesignCatalog.Find(entry.Id);
+                Assert.That(definition, Is.Not.Null, entry.Id);
+                Assert.That(definition.Grade, Is.EqualTo(entry.Grade), entry.Id);
+            }
+
+            // Saved runtime max HP must keep matching the legacy runtime definition.
+            Assert.That(live.Find("infected-standard").Health, Is.EqualTo(200));
+            Assert.That(live.Find("titan").Health, Is.EqualTo(7000));
+            foreach (var entry in Map01MonsterDesignCatalog.Definitions.Where(entry => live.Find(entry.Id) == null))
+                Assert.That(live.Find(entry.Id), Is.Null);
+            Assert.That(live.Find("mutant-bat").CanSpawn, Is.False);
+        }
+
+        [Test]
+        public void InvalidIdAndDuplicateDefinitionsAreRejected()
+        {
+            var valid = Map01MonsterDesignCatalog.Find("infected-tree");
+            var invalid = new Map01MonsterDesign("invalid/key", 1, 1, 1, 1, 1, 0, 0);
+            Assert.Throws<InvalidOperationException>(() => Map01MonsterDesignCatalog.Index(new[] { valid, valid }));
+            Assert.Throws<InvalidOperationException>(() => Map01MonsterDesignCatalog.Index(new[] { invalid }));
+        }
+    }
+}

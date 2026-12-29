@@ -1,0 +1,128 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using static TaskForce.Rts.CombatTypeId;
+using static TaskForce.Rts.MonsterHabitat;
+
+namespace TaskForce.Rts
+{
+    // Planning data. Match spawning and checkpoint validation still use MonsterCatalog.Live.
+    internal static class Map01MonsterDesignCatalog
+    {
+        private static readonly float[] GradeIntervals = { 1.2f, 1.3f, 1.5f, 2f };
+        private static readonly ReadOnlyDictionary<string, Map01MonsterDesign> ById = Index(new Map01MonsterDesign[]
+        {
+            new("infected-sprinter", 1, 300, 30, 40, 3.1f, 5, 0, 1f, size: Small),
+            new("infected-standard", 1, 400, 50, 60, 2.8f, 5, 0, 1f, size: Small, armor: Standard),
+            new("infected-hulking", 1, 550, 70, 80, 2.8f, 10, 0, 1.3f, size: Medium),
+            new("infected-dog", 1, 250, 40, 50, 3.2f, 0, 0, 0.8f, size: Small, armor: Standard),
+            new("infected-boar", 1, 350, 60, 70, 3f, 10, 0, 0.8f, size: Medium),
+            new("infected-crow", 1, 200, 30, 40, 4f, 0, null, 0.6f, Air, Small),
+            new("infected-water-deer", 1, 280, 40, 50, 3.2f, 0, 0, 0.9f, size: Small),
+            new("infected-rat-cluster", 1, 150, 20, 30, 3.2f, 0, 0, 0.7f, size: Small),
+            new("infected-tree", 1, 600, 100, 120, 0f, 10, 0, 2f, size: Medium, stationary: true),
+
+            new("infected-enhanced", 2, 500, 70, 90, 2.9f, 15, 10),
+            new("mutant-hound", 2, 350, 45, 65, 3.3f, 5, 5),
+            new("infected-armored", 2, 1200, 60, 80, 2.9f, 30, 15, size: Medium, armor: HeavyArmor),
+            new("infected-toxic", 2, 400, 55, 75, 2.9f, 10, 10),
+            new("mutant-bat", 2, 400, 50, 60, 3f, null, null, habitat: Air),
+            new("infected-soldier-burst", 2, 500, 55, 70, 2.9f, 10, null),
+            new("contaminated-mutant", 2, 550, 45, 60, 2.9f, 10, null),
+            new("infected-soldier-ranged", 2, 500, 20, 30, 2.9f, 10, null, 0.8f),
+
+            new("experiment-giant", 3, 5500, 110, 140, 2.8f, 35, 20, 1.5f, size: Large, armor: ThickHide),
+            new("hunter", 3, 3500, 80, 110, 3f, 20, 15, 1f),
+            new("carrier", 3, 4500, 90, 120, 2.5f, 25, 20, 1.5f),
+            new("flying-experiment", 3, 3500, 90, 120, 3.2f, 15, 15, 1.2f, Air, Large),
+            new("brute", 3, 6000, 120, 150, 2f, 45, 20, 1.8f, size: Large, armor: HardenedHide),
+            new("reaper", 3, 3500, 100, 130, 3.8f, 20, 15, 1.2f),
+            new("creeper", 3, 3000, 90, 120, 2.7f, 20, 15, 1.3f),
+
+            new("titan", 4, 30000, 200, 250, 3f, 70, 35, size: Colossal, armor: HeavyArmor),
+            new("alpha-predator", 4, 18000, 220, 260, 3f, 40, 25),
+            new("hive-mother", 4, 35000, 200, 230, 3.1f, 50, 30),
+            new("storm-wyvern", 4, 20000, 220, 260, 3.1f, 35, null, habitat: Air),
+            new("colossus", 4, 60000, 250, 300, 3f, 80, 30),
+            new("leviathan", 4, 45000, 230, 280, 3f, 45, 25),
+            new("mentalis", 4, 15000, 200, 240, 3f, 35, 20),
+            new("abyss-worm", 4, 30000, null, null, null, null, null, habitat: Underground, provisionalHealth: true)
+        });
+
+        internal static IEnumerable<Map01MonsterDesign> Definitions =>
+            ById.Values;
+
+        internal static Map01MonsterDesign Find(string id) =>
+            id != null && ById.TryGetValue(id, out var entry) ? entry : null;
+
+        internal static float? ResolveInterval(Map01MonsterDesign entry)
+        {
+            if (entry.AttackIntervalOverride.HasValue) return entry.AttackIntervalOverride;
+            if (!entry.AttackMin.HasValue || entry.Grade < 1 || entry.Grade > GradeIntervals.Length) return null;
+            return GradeIntervals[entry.Grade - 1];
+        }
+
+        internal static ReadOnlyDictionary<string, Map01MonsterDesign> Index(
+            IEnumerable<Map01MonsterDesign> entries)
+        {
+            var entriesById = new Dictionary<string, Map01MonsterDesign>(StringComparer.Ordinal);
+            foreach (var entry in entries)
+            {
+                if (!MonsterCatalog.ValidId(entry.Id) || entry.Grade < 1 || entry.Health <= 0 ||
+                    entry.Habitat is not (Ground or Air or Underground) ||
+                    (entry.MovementStat is float speed && (!float.IsFinite(speed) || speed < 0)) ||
+                    (entry.Stationary ? entry.MovementStat != 0f || entry.Habitat != Ground : entry.MovementStat == 0f) ||
+                    entry.AttackMin.HasValue != entry.AttackMax.HasValue ||
+                    entry.AttackMin is <= 0 || entry.AttackMax < entry.AttackMin ||
+                    entry.Defense is < 0 || entry.CriticalDefensePercent is < 0 or > 100 ||
+                    (entry.AttackIntervalOverride is float interval && (!float.IsFinite(interval) || interval <= 0)) ||
+                    !entriesById.TryAdd(entry.Id, entry))
+                    throw new InvalidOperationException($"Invalid or duplicate Map01 monster design '{entry.Id}'.");
+            }
+
+            return new(entriesById);
+        }
+    }
+
+    internal sealed class Map01MonsterDesign
+    {
+        internal string Id { get; }
+        internal int Grade { get; }
+        internal int Health { get; }
+        internal bool ProvisionalHealth { get; }
+        internal int? AttackMin { get; }
+        internal int? AttackMax { get; }
+        internal float? MovementStat { get; }
+        internal int? Defense { get; }
+        internal int? CriticalDefensePercent { get; }
+        internal float? AttackIntervalOverride { get; }
+        internal float? AttackInterval => Map01MonsterDesignCatalog.ResolveInterval(this);
+        internal MonsterHabitat Habitat { get; }
+        internal string SizeTypeId { get; }
+        internal string DefenseTypeId { get; }
+        internal bool Stationary { get; }
+        // Concept key only. It does not resolve or load a Unity art asset.
+        internal string VisualConceptId => "cosmic-horror/" + Id;
+
+        internal Map01MonsterDesign(string id, int grade, int health, int? attackMin, int? attackMax,
+            float? movementStat, int? defense, int? criticalDefensePercent, float? interval = null,
+            MonsterHabitat habitat = Ground, string size = null, string armor = null, bool stationary = false,
+            bool provisionalHealth = false)
+        {
+            Id = id;
+            Grade = grade;
+            Health = health;
+            AttackMin = attackMin;
+            AttackMax = attackMax;
+            MovementStat = movementStat;
+            Defense = defense;
+            CriticalDefensePercent = criticalDefensePercent;
+            AttackIntervalOverride = interval;
+            Habitat = habitat;
+            SizeTypeId = size;
+            DefenseTypeId = armor;
+            Stationary = stationary;
+            ProvisionalHealth = provisionalHealth;
+        }
+    }
+}
