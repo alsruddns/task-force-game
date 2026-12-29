@@ -1444,6 +1444,80 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator MedicMovementSupportCancelsOrContinuesThroughTheExistingInput()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            Assert.That(Map01Probe.DeployAutoMedicalProbe(3), Is.True);
+            yield return null;
+            yield return null;
+            SkipRoamingFixture(command.ActiveEncounter);
+            var medic = command.SquadMembers[0];
+            var ally = command.SquadMembers[2];
+            var actor = medic.GetComponent<Combatant>();
+            var recipient = ally.GetComponent<Combatant>();
+            var input = command.GetComponent<RtsInputController>();
+            command.GetComponent<UnitSelection>().SelectSingle(medic, false);
+            Assert.That(medic.Progression.InvestSkill(GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var origin), Is.True);
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1160), out var destination), Is.True);
+            Assert.That(medic.Navigation.Agent.Warp(origin), Is.True);
+            Assert.That(ally.Navigation.Agent.Warp(destination), Is.True);
+            var events = new List<SupportActionPresentation>();
+            medic.SupportActionChanged += events.Add;
+            var energy = actor.Energy;
+
+            StartApproach();
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(events.Select(value => value.Phase),
+                Is.EqualTo(new[] { SupportActionPhase.Approaching, SupportActionPhase.Interrupted }));
+            Assert.That(actor.Energy, Is.EqualTo(energy));
+            Assert.That(recipient.StimulantActive, Is.False);
+            Assert.That(medic.SkillOrders.Pending, Is.Zero);
+            Assert.That(medic.Navigation.HasDestination, Is.False);
+
+            StartApproach();
+            string actionId = medic.CurrentSupportAction.Value.ActionId;
+            yield return SaveGeneratorAndReturn(profile, "Medic support approach");
+            (command, _) = ContinueGeneratorSave(profile, "Medic support approach");
+            medic = command.SquadMembers[0];
+            ally = command.SquadMembers[2];
+            recipient = ally.GetComponent<Combatant>();
+            Assert.That(medic.CurrentSupportAction.Value.ActionId, Is.EqualTo(actionId));
+            Assert.That(medic.CurrentSupportAction.Value.Phase, Is.EqualTo(SupportActionPhase.Approaching));
+            events.Clear();
+            medic.SupportActionChanged += events.Add;
+            double deadline = Time.realtimeSinceStartupAsDouble + 6;
+            while (medic.CurrentSupportAction != null && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+            Assert.That(medic.CurrentSupportAction, Is.Null);
+            Assert.That(events.Select(value => value.Phase),
+                Is.EqualTo(new[] { SupportActionPhase.Preparing, SupportActionPhase.Completed }));
+            Assert.That(events.All(value => value.ActionId == actionId && value.TargetUnitId == ally.UnitId), Is.True);
+            Assert.That(recipient.StimulantActive, Is.True);
+
+            var secondMedic = command.SquadMembers[1];
+            Assert.That(secondMedic.Progression.InvestSkill(GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+            command.GetComponent<UnitSelection>().SelectSingle(secondMedic, false);
+            input = command.GetComponent<RtsInputController>();
+            input.PressSkill(GrowthSkill.E, append: false);
+            Assert.That(input.AimingSupport, Is.True);
+            input.PressSkill(GrowthSkill.E, append: false);
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+            Assert.That(secondMedic.GetComponent<Combatant>().StimulantActive, Is.True);
+
+            void StartApproach()
+            {
+                input.PressSkill(GrowthSkill.E, append: false);
+                Assert.That(input.AimingSupport, Is.True);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(default, recipient)), Is.EqualTo(SkillResult.Moving));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PreparedSupportResumesWithRemainingTimeWithoutRepeatingStart() => VerifyPreparedSupport(legacy: false);
 
         [UnityTest]

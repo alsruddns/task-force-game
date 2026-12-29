@@ -169,7 +169,7 @@ namespace TaskForce.Rts
                 string.IsNullOrEmpty(targetObjective)) &&
             (kind != "skill" || (!string.IsNullOrEmpty(skill) && SkillCatalog.Find(skill) != null)) &&
             (string.IsNullOrEmpty(supportActionId) ||
-                (kind == "skill" && (skill is ClassSkills.FirstAidId or ClassSkills.ResurrectionId) &&
+                (kind == "skill" && UnitSkillOrders.HasSupportPresentation(skill) &&
                  Guid.TryParseExact(supportActionId, "N", out var actionId) && actionId != Guid.Empty)) &&
             stage is >= 0 and <= 3 && CheckpointNumber.Vector(point) && float.IsFinite(yaw) &&
             CheckpointNumber.Vector(effectOrigin) && CheckpointNumber.Vector(effectDestination) && targetGeneration >= 0 &&

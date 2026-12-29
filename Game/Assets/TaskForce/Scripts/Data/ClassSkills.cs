@@ -43,7 +43,12 @@ namespace TaskForce.Rts
 
         private static readonly SkillDefinition RifleStimulant = Stimulant("rifle-stimulant", "SkillStimulant", SkillTargetKind.Self,
             RifleStimulantRanks());
-        private static readonly SkillDefinition MedicStimulant = Stimulant("medic-stimulant", "SkillMedicStimulant", SkillTargetKind.Support);
+        internal const string MedicStimulantId = "medic-stimulant";
+        private static readonly SkillDefinition MedicStimulant = new(MedicStimulantId, GrowthSkill.E, 1,
+            SkillDelivery.Instant, SkillTargetKind.Support, StimulantRanks, null,
+            (actor, target, rank) => (target.Ally ?? actor).CanApplyStimulant(rank), labelKey: "SkillMedicStimulant",
+            applyPresentedSupport: (actor, target, rank) =>
+                (target.Ally ?? actor).ApplyStimulant(rank, UnityEngine.Time.timeAsDouble));
 
         internal const string FirstAidId = "medic-first-aid";
         internal static SkillDefinition FirstAid => SkillCatalog.Find(FirstAidId);

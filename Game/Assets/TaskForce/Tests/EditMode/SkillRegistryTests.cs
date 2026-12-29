@@ -31,6 +31,35 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void MedicMovementSupportKeepsExistingRanksAndAcceptsPresentationCheckpoint()
+        {
+            var skill = SkillCatalog.Resolve(ClassSkills.Medic, GrowthSkill.E, false);
+            Assert.That(skill.Id, Is.EqualTo(ClassSkills.MedicStimulantId));
+            Assert.That(skill.RequiresContact, Is.True);
+            Assert.That(skill.Target, Is.EqualTo(SkillTargetKind.Support));
+            Assert.That(skill.Investment, Is.EqualTo(GrowthSkill.E));
+            Assert.That(skill.RequiredRank, Is.EqualTo(1));
+            Assert.That(skill.ApplyPresentedSupport, Is.Not.Null);
+            var movement = new[] { .05f, .1f, .15f, .2f };
+            for (int level = 1; level <= movement.Length; level++)
+            {
+                Assert.That(skill.TryGetRank(level, out var rank), Is.True);
+                Assert.That((rank.Energy, rank.Cooldown, rank.Range, rank.Duration, rank.Preparation),
+                    Is.EqualTo((30, 45d, 1f, 7d, 0d)));
+                Assert.That(rank.MovementBonus, Is.EqualTo(movement[level - 1]));
+            }
+            var saved = new PendingSquadAction { kind = "skill", skill = skill.Id, stage = 1 };
+            Assert.That(saved.Valid, Is.True, "A legacy approach has no presentation ID.");
+            saved.supportActionId = Guid.NewGuid().ToString("N");
+            Assert.That(saved.Valid, Is.True);
+            saved.supportActionId = "invalid";
+            Assert.That(saved.Valid, Is.False);
+            saved.supportActionId = Guid.NewGuid().ToString("N");
+            saved.skill = ClassSkills.InfectionTreatmentId;
+            Assert.That(saved.Valid, Is.False, "Unrelated skills cannot store this presentation ID.");
+        }
+
+        [Test]
         public void AssetAndTestOnlyBindingsShareEffectButKeepTheirOwnGate()
         {
             var asset = Resources.Load<SkillDefinitionAsset>("Skills/SelfAid");

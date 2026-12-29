@@ -61,9 +61,12 @@ namespace TaskForce.Rts
                 ? state.At(state.Phase, Math.Clamp(prepareUntil - now, 0, state.PreparationSeconds))
                 : supportPresentation;
 
+        internal static bool HasSupportPresentation(string skillId) =>
+            skillId is ClassSkills.FirstAidId or ClassSkills.ResurrectionId or ClassSkills.MedicStimulantId;
+
         private void ShowSupportPhase(Request request, SupportActionPhase phase, double duration = 0, bool restoring = false)
         {
-            if (request.Skill.Id is not (ClassSkills.FirstAidId or ClassSkills.ResurrectionId)) return;
+            if (!HasSupportPresentation(request.Skill.Id)) return;
             request.SupportActionId ??= Guid.NewGuid().ToString("N");
             if (supportPresentation is { } previous && previous.ActionId == request.SupportActionId && previous.Phase == phase)
                 return;
