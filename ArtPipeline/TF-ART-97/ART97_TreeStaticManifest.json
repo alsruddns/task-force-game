@@ -1,0 +1,589 @@
+{
+  "status": "OFFLINE geometry/UV/name PASS; shader alpha requires actual engine verification",
+  "source_commit": "e24918508ca4bef1c12e9060f96fc3f2d8cb6f65",
+  "original_base_commit": "bc91346516b30dadc864e308aef2ed6552993a02",
+  "source_blend_sha256": "68866a53fc6f54837ead5d4fafa91dbfd8f80932f7cd581b298080f07369797a",
+  "export_convention": "ART89 / TFART05/06 static FBX selection MESH only, apply unit scale, -Z forward Y up, no bake animation, path STRIP",
+  "source_texture_provenance": {
+    "Bark_Albedo.jpg": "4e0093f407b3a1120a36de49a48ebe5a465a9a9b77e361c7a3e66866e115e404",
+    "Bark_Normal.jpg": "9c83be074c950ea1b94c732c0c0291b53b9ba357f932d378bafe3ca3b4418871",
+    "LeafCard_Albedo.png": "ae7a3debc1480ff30ed3e9fc66d97e756ee750def41d89a4f24c8b81c7443954"
+  },
+  "assets": [
+    {
+      "variant": "Normal",
+      "file": "ART97_Normal_Tree.fbx",
+      "sha256": "aa528a262f36af57a10eca962c01790b1f0d548df575d17ff7df3b44407d8281",
+      "bytes": 94844,
+      "fbx_axis": {
+        "version": 7400,
+        "UpAxis": 1,
+        "UpAxisSign": 1,
+        "FrontAxis": 2,
+        "FrontAxisSign": 1,
+        "CoordAxis": 0,
+        "CoordAxisSign": 1,
+        "UnitScaleFactor": 1.0
+      },
+      "roundtrip_meshes": [
+        {
+          "source": {
+            "mesh": "ART96_Normal_Bark",
+            "vertex_count": 724,
+            "triangle_count": 724,
+            "slots": [
+              "ART96 exact existing bark review"
+            ],
+            "triangles_by_material": {
+              "ART96 exact existing bark review": 724
+            },
+            "uv_layers": [
+              "SurfaceUV"
+            ],
+            "bounds_min": [
+              -1.2171268463134766,
+              -1.2151031494140625,
+              0.0
+            ],
+            "bounds_max": [
+              1.3875579833984375,
+              1.4353680610656738,
+              4.101903915405273
+            ],
+            "origin": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "reimport": {
+            "mesh": "ART96_Normal_Bark",
+            "vertex_count": 724,
+            "triangle_count": 724,
+            "slots": [
+              "ART96 exact existing bark review"
+            ],
+            "triangles_by_material": {
+              "ART96 exact existing bark review": 724
+            },
+            "uv_layers": [
+              "SurfaceUV"
+            ],
+            "bounds_min": [
+              -1.2171268463134766,
+              -1.2151025533676147,
+              1.0665131000564543e-08
+            ],
+            "bounds_max": [
+              1.3875579833984375,
+              1.4353686571121216,
+              4.101903915405273
+            ],
+            "origin": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "geometry_max_nearest_error": 7.152557373046875e-07,
+          "uv_max_corner_error": 0,
+          "bound_origin_error": 5.960464477539062e-07
+        },
+        {
+          "source": {
+            "mesh": "ART96_Normal_Leaves",
+            "vertex_count": 1960,
+            "triangle_count": 980,
+            "slots": [
+              "ART96 exact existing foliage review"
+            ],
+            "triangles_by_material": {
+              "ART96 exact existing foliage review": 980
+            },
+            "uv_layers": [
+              "SurfaceUV"
+            ],
+            "bounds_min": [
+              -1.7232837677001953,
+              -1.6984272003173828,
+              1.9790517091751099
+            ],
+            "bounds_max": [
+              1.9681243896484375,
+              2.0067543983459473,
+              4.844158172607422
+            ],
+            "origin": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "reimport": {
+            "mesh": "ART96_Normal_Leaves",
+            "vertex_count": 1960,
+            "triangle_count": 980,
+            "slots": [
+              "ART96 exact existing foliage review"
+            ],
+            "triangles_by_material": {
+              "ART96 exact existing foliage review": 980
+            },
+            "uv_layers": [
+              "SurfaceUV"
+            ],
+            "bounds_min": [
+              -1.7232837677001953,
+              -1.6984267234802246,
+              1.9790517091751099
+            ],
+            "bounds_max": [
+              1.9681243896484375,
+              2.0067551136016846,
+              4.844158172607422
+            ],
+            "origin": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "geometry_max_nearest_error": 8.596304041930125e-07,
+          "uv_max_corner_error": 0,
+          "bound_origin_error": 7.152557373046875e-07
+        }
+      ],
+      "triangles": 1704,
+      "imported_image_references_not_validated": [
+        {
+          "name": "Bark_Albedo.jpg",
+          "basename": "Bark_Albedo.jpg"
+        },
+        {
+          "name": "Bark_Normal.jpg",
+          "basename": "Bark_Normal.jpg"
+        },
+        {
+          "name": "LeafCard_Albedo.png",
+          "basename": "LeafCard_Albedo.png"
+        },
+        {
+          "name": "LeafCard_Albedo.png.001",
+          "basename": "LeafCard_Albedo.png"
+        }
+      ]
+    },
+    {
+      "variant": "Altered_Reduced",
+      "file": "ART97_Altered_Reduced_Tree.fbx",
+      "sha256": "9cd2a70c069c2b90fa9050fc4bb4f9d782766711cd80d3eedb37e7c757911bdb",
+      "bytes": 84348,
+      "fbx_axis": {
+        "version": 7400,
+        "UpAxis": 1,
+        "UpAxisSign": 1,
+        "FrontAxis": 2,
+        "FrontAxisSign": 1,
+        "CoordAxis": 0,
+        "CoordAxisSign": 1,
+        "UnitScaleFactor": 1.0
+      },
+      "roundtrip_meshes": [
+        {
+          "source": {
+            "mesh": "ART96_Altered_Bark",
+            "vertex_count": 724,
+            "triangle_count": 724,
+            "slots": [
+              "ART96 altered muted bark tint"
+            ],
+            "triangles_by_material": {
+              "ART96 altered muted bark tint": 724
+            },
+            "uv_layers": [
+              "SurfaceUV"
+            ],
+            "bounds_min": [
+              -1.2171268463134766,
+              -1.2151031494140625,
+              0.0
+            ],
+            "bounds_max": [
+              1.3875579833984375,
+              1.4353680610656738,
+              4.101903915405273
+            ],
+            "origin": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "reimport": {
+            "mesh": "ART96_Altered_Bark",
+            "vertex_count": 724,
+            "triangle_count": 724,
+            "slots": [
+              "ART96 altered muted bark tint"
+            ],
+            "triangles_by_material": {
+              "ART96 altered muted bark tint": 724
+            },
+            "uv_layers": [
+              "SurfaceUV"
+            ],
+            "bounds_min": [
+              -1.2171268463134766,
+              -1.2151025533676147,
+              1.0665131000564543e-08
+            ],
+            "bounds_max": [
+              1.3875579833984375,
+              1.4353686571121216,
+              4.101903915405273
+            ],
+            "origin": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "geometry_max_nearest_error": 7.152557373046875e-07,
+          "uv_max_corner_error": 0,
+          "bound_origin_error": 5.960464477539062e-07
+        },
+        {
+          "source": {
+            "mesh": "ART96_Altered_Leaves",
+            "vertex_count": 1428,
+            "triangle_count": 714,
+            "slots": [
+              "ART96 fictional muted violet foliage",
+              "ART96 exact existing foliage review"
+            ],
+            "triangles_by_material": {
+              "ART96 fictional muted violet foliage": 652,
+              "ART96 exact existing foliage review": 62
+            },
+            "uv_layers": [
+              "SurfaceUV"
+            ],
+            "bounds_min": [
+              -1.7232837677001953,
+              -1.6984272003173828,
+              1.9821523427963257
+            ],
+            "bounds_max": [
+              1.9681243896484375,
+              1.928225040435791,
+              4.844158172607422
+            ],
+            "origin": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "reimport": {
+            "mesh": "ART96_Altered_Leaves",
+            "vertex_count": 1428,
+            "triangle_count": 714,
+            "slots": [
+              "ART96 fictional muted violet foliage",
+              "ART96 exact existing foliage review"
+            ],
+            "triangles_by_material": {
+              "ART96 fictional muted violet foliage": 652,
+              "ART96 exact existing foliage review": 62
+            },
+            "uv_layers": [
+              "SurfaceUV"
+            ],
+            "bounds_min": [
+              -1.7232837677001953,
+              -1.6984267234802246,
+              1.9821524620056152
+            ],
+            "bounds_max": [
+              1.9681243896484375,
+              1.9282257556915283,
+              4.844158172607422
+            ],
+            "origin": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "geometry_max_nearest_error": 8.596304041930125e-07,
+          "uv_max_corner_error": 0,
+          "bound_origin_error": 7.152557373046875e-07
+        }
+      ],
+      "triangles": 1438,
+      "imported_image_references_not_validated": [
+        {
+          "name": "Bark_Normal.jpg",
+          "basename": "Bark_Normal.jpg"
+        },
+        {
+          "name": "LeafCard_Albedo.png",
+          "basename": "LeafCard_Albedo.png"
+        }
+      ]
+    }
+  ],
+  "manual_material_bindings": {
+    "ART96 exact existing bark review": {
+      "roughness": 0.8700000047683716,
+      "base_color_default_linear": [
+        0.27000001072883606,
+        0.2199999988079071,
+        0.1599999964237213,
+        1.0
+      ],
+      "images": [
+        {
+          "name": "Bark_Albedo.jpg",
+          "sha256": "4e0093f407b3a1120a36de49a48ebe5a465a9a9b77e361c7a3e66866e115e404",
+          "color_space": "sRGB",
+          "alpha_mode": "STRAIGHT",
+          "size": [
+            1024,
+            1024
+          ]
+        },
+        {
+          "name": "Bark_Normal.jpg",
+          "sha256": "9c83be074c950ea1b94c732c0c0291b53b9ba357f932d378bafe3ca3b4418871",
+          "color_space": "Non-Color",
+          "alpha_mode": "STRAIGHT",
+          "size": [
+            1024,
+            1024
+          ]
+        }
+      ],
+      "alpha_connected": false,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_IMAGE",
+        "TEX_IMAGE"
+      ],
+      "manual_urp_rebind_required": true,
+      "normal_strength": 0.6000000238418579
+    },
+    "ART96 exact existing foliage review": {
+      "roughness": 0.8899999856948853,
+      "base_color_default_linear": [
+        0.15000000596046448,
+        0.25,
+        0.09000000357627869,
+        1.0
+      ],
+      "images": [
+        {
+          "name": "LeafCard_Albedo.png",
+          "sha256": "ae7a3debc1480ff30ed3e9fc66d97e756ee750def41d89a4f24c8b81c7443954",
+          "color_space": "sRGB",
+          "alpha_mode": "STRAIGHT",
+          "size": [
+            344,
+            638
+          ]
+        }
+      ],
+      "alpha_connected": true,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "OUTPUT_MATERIAL",
+        "TEX_IMAGE"
+      ],
+      "manual_urp_rebind_required": true
+    },
+    "ART96 altered muted bark tint": {
+      "roughness": 0.8700000047683716,
+      "base_color_default_linear": [
+        0.27000001072883606,
+        0.2199999988079071,
+        0.1599999964237213,
+        1.0
+      ],
+      "images": [
+        {
+          "name": "Bark_Albedo.jpg",
+          "sha256": "4e0093f407b3a1120a36de49a48ebe5a465a9a9b77e361c7a3e66866e115e404",
+          "color_space": "sRGB",
+          "alpha_mode": "STRAIGHT",
+          "size": [
+            1024,
+            1024
+          ]
+        },
+        {
+          "name": "Bark_Normal.jpg",
+          "sha256": "9c83be074c950ea1b94c732c0c0291b53b9ba357f932d378bafe3ca3b4418871",
+          "color_space": "Non-Color",
+          "alpha_mode": "STRAIGHT",
+          "size": [
+            1024,
+            1024
+          ]
+        }
+      ],
+      "alpha_connected": false,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "MIX_RGB",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_IMAGE",
+        "TEX_IMAGE"
+      ],
+      "manual_urp_rebind_required": true,
+      "normal_strength": 0.6000000238418579,
+      "tint_multiply": {
+        "factor": 0.75,
+        "color_linear": [
+          0.4300000071525574,
+          0.30000001192092896,
+          0.47999998927116394,
+          1.0
+        ]
+      }
+    },
+    "ART96 fictional muted violet foliage": {
+      "roughness": 0.8899999856948853,
+      "base_color_default_linear": [
+        0.15000000596046448,
+        0.25,
+        0.09000000357627869,
+        1.0
+      ],
+      "images": [
+        {
+          "name": "LeafCard_Albedo.png",
+          "sha256": "ae7a3debc1480ff30ed3e9fc66d97e756ee750def41d89a4f24c8b81c7443954",
+          "color_space": "sRGB",
+          "alpha_mode": "STRAIGHT",
+          "size": [
+            344,
+            638
+          ]
+        }
+      ],
+      "alpha_connected": true,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "OUTPUT_MATERIAL",
+        "RGBTOBW",
+        "TEX_IMAGE",
+        "VALTORGB"
+      ],
+      "manual_urp_rebind_required": true,
+      "grayscale_ramp": [
+        {
+          "position": 0.029999999329447746,
+          "color_linear": [
+            0.014000000432133675,
+            0.012000000104308128,
+            0.02500000037252903,
+            1.0
+          ]
+        },
+        {
+          "position": 0.6200000047683716,
+          "color_linear": [
+            0.23999999463558197,
+            0.10000000149011612,
+            0.20000000298023224,
+            1.0
+          ]
+        }
+      ]
+    }
+  },
+  "alpha_note": "Original leaf RGBA alpha bytes preserved separately, source alpha wired to Principled. FBX shader/alpha blend or clip settings not guaranteed. Reuse original project material texture files using SHA; do not change original assets. Verify correct alpha edges, color tint and URP normal mapping in disposable engine scene.",
+  "runtime_integration": false,
+  "unity_validation": false,
+  "source_texture_byte_and_alpha_checks": [
+    {
+      "name": "Bark_Albedo.jpg",
+      "sha256": "4e0093f407b3a1120a36de49a48ebe5a465a9a9b77e361c7a3e66866e115e404",
+      "mode": "RGB",
+      "dimensions": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "name": "Bark_Normal.jpg",
+      "sha256": "9c83be074c950ea1b94c732c0c0291b53b9ba357f932d378bafe3ca3b4418871",
+      "mode": "RGB",
+      "dimensions": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "name": "LeafCard_Albedo.png",
+      "sha256": "ae7a3debc1480ff30ed3e9fc66d97e756ee750def41d89a4f24c8b81c7443954",
+      "mode": "RGBA",
+      "dimensions": [
+        344,
+        638
+      ],
+      "alpha_min_max": [
+        0,
+        255
+      ],
+      "alpha_zero_pixels": 137312,
+      "alpha_opaque_pixels": 70824,
+      "alpha_partial_pixels": 11336,
+      "alpha_plane_sha256": "6bb3ce439c67970e181a06bcf14f3335f7eebd6f62af00ecfa0b6feb20ce55c3"
+    }
+  ],
+  "texture_delivery": "Reuse exact existing ART06 project images, not duplicated; SHA provenance above. FBX stripped references, no embedded image dependency guarantee."
+}
