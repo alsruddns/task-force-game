@@ -66,6 +66,8 @@ namespace TaskForce.Rts.Editor
         public static void BuildQa41CWindows() => BuildPackagedQaWindows("TFQA41C", "Task Force Game QA 41C",
             "01-일반 실행.cmd", "02-성능 기록 실행.cmd", "03-기록 검토.cmd", "../TFCORE25C/Show-Map01QaRecording.ps1");
 
+        public static void BuildQa43AWindows() => BuildPackagedQaWindows("TFQA43A", "Task Force Game QA 43A",
+            "01-일반 실행.cmd", "02-성능 기록 실행.cmd", "03-기록 검토.cmd", "../TFCORE25C/Show-Map01QaRecording.ps1");
         private static void BuildPackagedQaWindows(string buildFolder, string productName, params string[] additionalFiles)
         {
             string source = System.IO.Path.Combine(Application.dataPath, "..", "..", "Docs", "QA", buildFolder);
