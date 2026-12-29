@@ -1,0 +1,5 @@
+scene	attempts	feature_disabled	no_frame	no_timestamp	duplicate_or_stale	zero_gpu	invalid_gpu	positive_gpu
+1-1920	48	0	0	0	0	48	0	0
+1-2560	48	0	0	0	0	48	0	0
+8-1920	48	0	0	0	0	48	0	0
+8-2560	48	0	0	0	0	48	0	0

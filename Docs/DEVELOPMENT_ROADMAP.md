@@ -2397,3 +2397,7 @@ GDD §7.1과 실제 Map01 레이아웃에서 기존 등록 지점당 일반 90%�
 ## CORE-53A Map01 비전투 프레임 표본
 
 - 숨김 BelowNormal D3D11 Play Mode 1/1. 1·8인 FHD/QHD 각 48개, 총 192개 CPU Main Thread·오프스크린 벽시계 표본. GPU 요청별 시간은 N/A. 실제 FPS와 전투 성능은 미측정. 기존 QA 9개 체크섬 일치. [HUD 원본과 수치](QA/TFCORE53A/README.md).
+
+## CORE-53B GPU 타이밍 API 확인
+
+- 숨김 D3D11 Play Mode 1/1. 1·8인 FHD/QHD에서 FrameTimingManager가 새 프레임 타임스탬프와 양수 CPU를 192/192 반환했으나 GPU는 모두 0, 유효 GPU 표본 0으로 N/A. 실제 플레이 FPS는 미측정. [API 응답과 CPU 수치](QA/TFCORE53B/README.md).
