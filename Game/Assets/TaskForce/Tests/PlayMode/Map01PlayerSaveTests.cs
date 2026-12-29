@@ -7204,6 +7204,135 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator PlannedSupportRecoveryFiltersAndPersistsUntilActualRecovery()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            command.Display = new GameDisplayOptions();
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var member = command.SquadMembers.Single();
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            var input = command.GetComponent<RtsInputController>();
+            var pad = Map01Probe.CampfirePad;
+            var restPad = pad + Vector3.right * 6;
+            yield return null;
+
+            yield return Place("supply-storage", pad);
+            yield return Place("rest-site", restPad);
+            var locker = encounter.Installations.Single(value => value.Kind == InstallationKind.SupplyStorage);
+            var rest = encounter.Installations.Single(value => value.Kind == InstallationKind.RestSite);
+            var lockerId = locker.EntityId;
+            var restId = rest.EntityId;
+
+            Assert.That(MapRoute.TryGround(MapRoute.Flat(pad) + Vector2.left * 18, out var remote), Is.True);
+            Assert.That(member.Navigation.Agent.Warp(remote), Is.True);
+            input.SelectInstallation(rest);
+            yield return null;
+            Click("Plan installation recovery");
+            Assert.That(rest.RecoveryPlanned, Is.True);
+            Assert.That(locker.RecoveryPlanned, Is.False);
+            Click("Plan installation recovery");
+            Assert.That(rest.RecoveryPlanned, Is.False);
+
+            input.SelectInstallation(locker);
+            yield return null;
+            Assert.That(encounter.CanUseInstallation(member.GetComponent<Combatant>(), locker), Is.False);
+            Assert.That(GameObject.Find("Recover installation").GetComponent<Button>().interactable, Is.False);
+            Click("Plan installation recovery");
+            Assert.That(locker.RecoveryPlanned, Is.True);
+            Assert.That(member.Navigation.HasDestination, Is.False);
+            Assert.That(encounter.SupportInstallationProgress(member.GetComponent<Combatant>(), Time.timeAsDouble), Is.Null);
+
+            InspectFilteredLocker();
+            const string slotName = "Support recovery notes";
+            yield return SaveGeneratorAndReturn(profile, slotName);
+            var (restoredCommand, saved) = ContinueGeneratorSave(profile, slotName);
+            command = restoredCommand;
+            yield return null;
+            yield return null;
+            encounter = command.ActiveEncounter;
+            member = command.SquadMembers.Single();
+            input = command.GetComponent<RtsInputController>();
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            yield return null;
+            locker = encounter.Installations.Single(value => value.EntityId == lockerId);
+            rest = encounter.Installations.Single(value => value.EntityId == restId);
+            Assert.That(saved.entities.installations.Single(value => value.recoveryPlanned).id, Is.EqualTo(lockerId.ToString("N")));
+            Assert.That(locker.RecoveryPlanned, Is.True);
+            Assert.That(rest.RecoveryPlanned, Is.False);
+            InspectFilteredLocker();
+
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, pad, Vector3.back), Is.True);
+            var energy = new ItemInstance(EquipmentContent.Find("energy"));
+            Assert.That(member.Inventory.TryStore(energy), Is.True);
+            yield return null;
+            Assert.That(encounter.CanUseInstallation(member.GetComponent<Combatant>(), locker), Is.True);
+            Assert.That(locker.Health, Is.LessThan(locker.MaximumHealth * InstalledStructure.RecoveryHealthFraction));
+            Assert.That(GameObject.Find("Recover installation").GetComponent<Button>().interactable, Is.False);
+            locker.Heal(locker.MaximumHealth);
+            yield return null;
+            Assert.That(GameObject.Find("Recover installation").GetComponent<Button>().interactable, Is.True);
+            Click("Operate installation");
+            Click("Supply storage deposit 0");
+            yield return null;
+            Assert.That(locker.Storage.At(0), Is.SameAs(energy));
+            Assert.That(GameObject.Find("Recover installation").GetComponent<Button>().interactable, Is.False);
+            Click("Supply storage withdraw 0");
+            Click("Close supply storage");
+
+            yield return null;
+            Click("Recover installation");
+            Click("Cancel installation action");
+            encounter.AdvanceInstallations(Time.timeAsDouble + 3, .01f);
+            Assert.That(locker.Active && locker.RecoveryPlanned, Is.True);
+            yield return null;
+            Click("Recover installation");
+            encounter.AdvanceInstallations(Time.timeAsDouble + 3, .01f);
+            yield return null;
+            Assert.That(encounter.Installations.Select(value => value.EntityId), Is.EqualTo(new[] { restId }));
+            Assert.That(member.Inventory.Count("supply-storage"), Is.EqualTo(1));
+            Click("Open allied supplies");
+            Click("Filter planned recovery");
+            Assert.That(GameObject.Find("Allied supply 1"), Is.Null);
+            Assert.That(GameObject.Find("Allied supplies empty").GetComponent<Text>().text, Is.EqualTo(UiText.Get("AlliedSuppliesNoPlans")));
+
+            IEnumerator Place(string id, Vector3 point)
+            {
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, point, Vector3.back), Is.True);
+                var item = new ItemInstance(InventoryCatalog.FindPickup(id));
+                if (id == "supply-storage")
+                {
+                    item.InstallationMaximum = 400;
+                    item.InstallationHealth = 320;
+                }
+                Assert.That(member.Inventory.TryStore(item), Is.True);
+                Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.AimItem));
+                Assert.That(command.PlaceInventoryFlare(member, 0, item, point), Is.EqualTo(SupplyActionResult.Installing));
+                encounter.AdvanceInstallations(Time.timeAsDouble + 4, .01f);
+                yield return null;
+            }
+
+            void InspectFilteredLocker()
+            {
+                Click("Open allied supplies");
+                Assert.That(GameObject.Find("Allied supply 2"), Is.Not.Null);
+                Click("Filter planned recovery");
+                Assert.That(GameObject.Find("Allied supply 2"), Is.Null);
+                Vector3 position = member.transform.position;
+                Click("Allied supply 1");
+                Assert.That(input.SelectedInstallation, Is.SameAs(locker));
+                Assert.That(input.CameraController.CaptureMatchPose().focus, Is.EqualTo(MapRoute.Flat(locker.transform.position)));
+                Assert.That(member.transform.position, Is.EqualTo(position));
+                Assert.That(member.Navigation.HasDestination, Is.False);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SupplyStorageUsesMapHudAndPersistsTransfersAndRecovery()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

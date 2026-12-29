@@ -50,7 +50,8 @@ namespace TaskForce.Rts
             return true;
         }
         private Text installationStatus, installationToggleLabel, installationRecoverLabel, installationCancelLabel;
-        private Button installationToggle, installationRecover, installationCancel;
+        private Button installationToggle, installationRecover, installationCancel, planInstallationRecovery;
+        private Text planInstallationRecoveryLabel;
         private Button stationResource;
         private Text stationResourceLabel;
         private RectTransform storagePanel;
@@ -116,8 +117,18 @@ namespace TaskForce.Rts
                 command.CancelSelectedSkills();
                 command.CancelSelectedTreatment();
             });
+            planInstallationRecovery = CreateHudButton(installationPanel, "Plan installation recovery", 128,
+                out planInstallationRecoveryLabel, 8, 284);
+            planInstallationRecovery.onClick.AddListener(() =>
+            {
+                var target = input.SelectedInstallation;
+                if (target != null && command.AcceptsWorldInput)
+                    command.ActiveEncounter?.SetRecoveryPlanned(target, !target.RecoveryPlanned);
+                RefreshInstallationPanel();
+            });
             installationPanel.gameObject.SetActive(false);
             CreateStoragePanel(canvas);
+            CreateAlliedSuppliesPanel(canvas);
         }
 
         private void RefreshInstallationPanel()
@@ -128,6 +139,12 @@ namespace TaskForce.Rts
             var unit = command.ActiveSkillUnit;
             var actor = unit != null ? unit.GetComponent<Combatant>() : null;
             var encounter = command.ActiveEncounter;
+            RefreshAlliedSuppliesPanel(encounter);
+            bool canPlan = selected && encounter?.CanPlanRecovery(value) == true;
+            planInstallationRecovery.gameObject.SetActive(canPlan);
+            installationPanel.sizeDelta = new Vector2(300, canPlan ? 164 : 132);
+            if (canPlan)
+                planInstallationRecoveryLabel.text = UiText.Get(value.RecoveryPlanned ? "InstallationPlanChecked" : "InstallationPlanUnchecked");
             string action = encounter?.InstallationActionLabel(actor);
             installationPanel.gameObject.SetActive(command.AcceptsWorldInput && (selected || action != null));
             if (!installationPanel.gameObject.activeSelf) { RefreshStoragePanel(); return; }
@@ -201,6 +218,120 @@ namespace TaskForce.Rts
             else if (value.Item != null && !value.Timed && !value.Recoverable && (!station || value.Occupant == null))
                 installationStatus.text += "\n" + UiText.Get("InstallationMinimumRecovery",
                     InstalledStructure.RecoveryHealthFraction * 100);
+        }
+
+        private const int SupplyRowsPerPage = 5;
+        private RectTransform alliedSuppliesPanel;
+        private Button openAlliedSupplies, supplyPrevious, supplyNext;
+        private Text alliedSuppliesLabel, suppliesFilterLabel, suppliesPageLabel, suppliesEmptyLabel, suppliesCloseLabel;
+        private bool plannedSuppliesOnly;
+        private int alliedSuppliesPage;
+        private readonly Button[] alliedSupplyRows = new Button[SupplyRowsPerPage];
+        private readonly Text[] alliedSupplyLabels = new Text[SupplyRowsPerPage];
+        private readonly (InstalledStructure Value, bool Planned, bool Korean)[] alliedSupplyEntries =
+            new (InstalledStructure, bool, bool)[SupplyRowsPerPage];
+
+        private void CreateAlliedSuppliesPanel(Transform canvas)
+        {
+            openAlliedSupplies = CreateHudButton(inventoryPanel, "Open allied supplies", 3, out alliedSuppliesLabel, 198, 144);
+            openAlliedSupplies.onClick.AddListener(() =>
+            {
+                if (!command.AcceptsWorldInput) return;
+                alliedSuppliesPage = 0;
+                plannedSuppliesOnly = false;
+                alliedSuppliesPanel.gameObject.SetActive(true);
+                RefreshAlliedSuppliesPanel(command.ActiveEncounter);
+            });
+
+            alliedSuppliesPanel = CreatePanel("Allied supplies panel", canvas, new Vector2(.5f, .5f),
+                Vector2.zero, new Vector2(360, 264));
+            var filter = CreateHudButton(alliedSuppliesPanel, "Filter planned recovery", 8, out suppliesFilterLabel, 8, 222);
+            filter.onClick.AddListener(() =>
+            {
+                plannedSuppliesOnly = !plannedSuppliesOnly;
+                alliedSuppliesPage = 0;
+                RefreshAlliedSuppliesPanel(command.ActiveEncounter);
+            });
+            var close = CreateHudButton(alliedSuppliesPanel, "Close allied supplies", 8, out suppliesCloseLabel, 240, 112);
+            close.onClick.AddListener(() => alliedSuppliesPanel.gameObject.SetActive(false));
+            suppliesEmptyLabel = CreateLabel("Allied supplies empty", alliedSuppliesPanel, 12, 48, 336);
+            for (int i = 0; i < alliedSupplyRows.Length; i++)
+            {
+                int slot = i;
+                var row = alliedSupplyRows[i] = CreateHudButton(alliedSuppliesPanel, $"Allied supply {i + 1}",
+                    42 + i * 35, out alliedSupplyLabels[i], 8, 344);
+                alliedSupplyLabels[i].resizeTextForBestFit = true;
+                alliedSupplyLabels[i].resizeTextMinSize = 11;
+                row.onClick.AddListener(() =>
+                {
+                    var value = alliedSupplyEntries[slot].Value;
+                    if (command.AcceptsWorldInput && command.ActiveEncounter.CanPlanRecovery(value))
+                    {
+                        input.SelectInstallation(value);
+                        cameraController.FocusMapPoint(value.transform.position);
+                        alliedSuppliesPanel.gameObject.SetActive(false);
+                        RefreshInstallationPanel();
+                    }
+                });
+            }
+
+            supplyPrevious = CreateHudButton(alliedSuppliesPanel, "Allied supplies previous", 226, out var previousLabel, 8, 75);
+            supplyNext = CreateHudButton(alliedSuppliesPanel, "Allied supplies next", 226, out var nextLabel, 277, 75);
+            suppliesPageLabel = CreateLabel("Allied supplies page", alliedSuppliesPanel, 104, 230, 152);
+            previousLabel.text = "‹";
+            nextLabel.text = "›";
+            supplyPrevious.onClick.AddListener(() => ChangeAlliedSuppliesPage(-1));
+            supplyNext.onClick.AddListener(() => ChangeAlliedSuppliesPage(1));
+            alliedSuppliesPanel.gameObject.SetActive(false);
+        }
+
+        private void ChangeAlliedSuppliesPage(int offset)
+        {
+            alliedSuppliesPage += offset;
+            RefreshAlliedSuppliesPanel(command.ActiveEncounter);
+        }
+
+        private void RefreshAlliedSuppliesPanel(Encounter encounter)
+        {
+            bool available = command.AcceptsWorldInput && encounter?.IsProductionSurvival == true;
+            openAlliedSupplies.gameObject.SetActive(available);
+            alliedSuppliesLabel.text = UiText.Get("AlliedSupplies");
+            if (!available) alliedSuppliesPanel.gameObject.SetActive(false);
+            if (!alliedSuppliesPanel.gameObject.activeSelf) return;
+
+            var installations = encounter.Installations;
+            int count = 0;
+            foreach (var value in installations)
+                if (encounter.CanPlanRecovery(value) && (!plannedSuppliesOnly || value.RecoveryPlanned)) count++;
+
+            int lastPage = Mathf.Max(0, (count - 1) / SupplyRowsPerPage);
+            alliedSuppliesPage = Mathf.Clamp(alliedSuppliesPage, 0, lastPage);
+            supplyPrevious.interactable = alliedSuppliesPage > 0;
+            supplyNext.interactable = alliedSuppliesPage < lastPage;
+            suppliesPageLabel.text = UiText.Get("AlliedSuppliesPage", alliedSuppliesPage + 1, lastPage + 1);
+            suppliesCloseLabel.text = UiText.Get("SaveBack");
+            suppliesFilterLabel.text = UiText.Get(plannedSuppliesOnly ? "InstallationFilterChecked" : "InstallationFilterUnchecked");
+            suppliesEmptyLabel.gameObject.SetActive(count == 0);
+            if (count == 0) suppliesEmptyLabel.text = UiText.Get(plannedSuppliesOnly ? "AlliedSuppliesNoPlans" : "AlliedSuppliesEmpty");
+
+            int skip = alliedSuppliesPage * SupplyRowsPerPage;
+            int visible = 0;
+            foreach (var value in installations)
+            {
+                if (!encounter.CanPlanRecovery(value) || (plannedSuppliesOnly && !value.RecoveryPlanned)) continue;
+                if (skip-- > 0) continue;
+                var entry = (value, value.RecoveryPlanned, UiText.IsKorean);
+                alliedSupplyRows[visible].gameObject.SetActive(true);
+                if (alliedSupplyEntries[visible] != entry)
+                {
+                    alliedSupplyEntries[visible] = entry;
+                    var point = value.transform.position;
+                    alliedSupplyLabels[visible].text = UiText.Get("AlliedSupplyRow", value.RecoveryPlanned ? "✓ " : "",
+                        UiText.Get("Installation" + value.Kind), value.Owner.name, point.x, point.z);
+                }
+                if (++visible == SupplyRowsPerPage) break;
+            }
+            for (int i = visible; i < SupplyRowsPerPage; i++) alliedSupplyRows[i].gameObject.SetActive(false);
         }
 
         private void CreateStoragePanel(Transform canvas)

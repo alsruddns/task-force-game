@@ -282,6 +282,17 @@ namespace TaskForce.Rts
             return deposit ? bag.TransferStorageItem(value.Storage, slot) : value.Storage.TransferStorageItem(bag, slot);
         }
 
+        internal bool CanPlanRecovery(InstalledStructure value) => IsProductionSurvival && !MatchEnded &&
+            value != null && value.Active && value.Item != null && value.Owner != null &&
+            squad.Contains(value.Owner) && InstalledStructure.SupportsRecoveryPlanning(value.Kind);
+
+        internal bool SetRecoveryPlanned(InstalledStructure value, bool planned)
+        {
+            if (!CanPlanRecovery(value) || !installations.Contains(value)) return false;
+            value.RecoveryPlanned = planned;
+            return true;
+        }
+
         internal bool BeginRecovery(Combatant actor, InstalledStructure value, double now)
         {
             if (!CanUseInstallation(actor, value) || !value.Recoverable) return false;

@@ -108,13 +108,14 @@ namespace TaskForce.Rts
             health = saved.LegacyCampfireHealth ? BaseMaximumHealth : saved.health;
             Energy = saved.energy;
             LightOn = saved.lightOn;
+            RecoveryPlanned = saved.recoveryPlanned;
         }
 
         internal InstallationCheckpoint CaptureInstallation(double now, int floor) => new()
         {
             id = EntityId.ToString("N"), kind = Kind, owner = Owner?.UnitId, floor = floor, position = transform.position,
             yaw = transform.eulerAngles.y, health = Health, maximum = MaximumHealth, baseMaximum = BaseMaximumHealth,
-            energy = Energy, lightOn = LightOn, usesItem = Item != null, item = Item?.CaptureItem(now),
+            energy = Energy, lightOn = LightOn, recoveryPlanned = RecoveryPlanned, usesItem = Item != null, item = Item?.CaptureItem(now),
             storage = Storage?.CaptureInventory(now).slots,
             revealRadius = RevealRadius, remaining = Timed ?
                 CheckpointNumber.Remaining(ExpiresAt, now) : 0,

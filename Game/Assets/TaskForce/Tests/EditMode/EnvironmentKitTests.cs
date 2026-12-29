@@ -38,6 +38,27 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void RecoveryPlanCheckpointAcceptsExistingSupportAndDefaultsLegacyToUnchecked()
+        {
+            const string legacy = "{\"floor\":1,\"owner\":\"fixture\",\"kind\":6,\"usesItem\":true," +
+                "\"health\":200,\"maximum\":200,\"baseMaximum\":200,\"charging\":[]}";
+            var state = UnityEngine.JsonUtility.FromJson<InstallationCheckpoint>(legacy);
+            Assert.That(state.kind, Is.EqualTo(InstallationKind.RestSite));
+            Assert.That(state.Valid, Is.True);
+            Assert.That(state.recoveryPlanned, Is.False);
+            state.recoveryPlanned = true;
+            Assert.That(state.Valid, Is.True);
+            Assert.That(UnityEngine.JsonUtility.FromJson<InstallationCheckpoint>(
+                UnityEngine.JsonUtility.ToJson(state)).recoveryPlanned, Is.True);
+            state.kind = InstallationKind.Campfire;
+            state.health = state.maximum = state.baseMaximum = EquipmentContent.CampfireHealth;
+            state.remaining = EquipmentContent.CampfireLifetime;
+            Assert.That(state.Valid, Is.False);
+            state.recoveryPlanned = false;
+            Assert.That(state.Valid, Is.True);
+        }
+
+        [Test]
         public void TimedCampfireCheckpointRejectsExpiredOrUnapprovedDurability()
         {
             var state = new InstallationCheckpoint

@@ -24,7 +24,7 @@ namespace TaskForce.Rts
         {
             if (!command.IsMapPreview) return;
             inventoryPanel = CreatePanel("Inventory Panel", canvas, Vector2.zero, new Vector2(12, 12), new Vector2(354, 340));
-            inventoryTitle = CreateLabel("Inventory Title", inventoryPanel, 12, 6, 330);
+            inventoryTitle = CreateLabel("Inventory Title", inventoryPanel, 12, 6, 184);
             inventoryTitle.fontStyle = FontStyle.Bold;
             summary = CreateLabel("Squad Supply", inventoryPanel, 12, 27, 330);
             burden = CreateLabel("Inventory Burden", inventoryPanel, 12, 48, 330);

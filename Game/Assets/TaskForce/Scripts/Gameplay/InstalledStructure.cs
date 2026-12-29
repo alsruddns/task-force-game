@@ -38,6 +38,9 @@ namespace TaskForce.Rts
         internal bool LightOn { get; private set; }
         internal bool Active { get; private set; }
         internal bool WasDestroyed { get; private set; }
+        internal bool RecoveryPlanned { get; set; }
+        internal static bool SupportsRecoveryPlanning(InstallationKind kind) => kind is InstallationKind.Light or
+            InstallationKind.Generator or InstallationKind.SupplyStorage or InstallationKind.RestSite or InstallationKind.FieldInfirmary;
         internal bool Recoverable => Active && !Timed && Occupant == null &&
             (Storage == null || Storage.StorageEmpty) && (Item == null || Health >= MaximumHealth * RecoveryHealthFraction);
         internal readonly List<Combatant> Charging = new();

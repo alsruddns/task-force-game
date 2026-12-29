@@ -163,7 +163,7 @@ namespace TaskForce.Rts
         public float yaw;
         public double health, maximum, baseMaximum, energy, remaining;
         public float revealRadius;
-        public bool lightOn, usesItem, stationRunning;
+        public bool lightOn, usesItem, stationRunning, recoveryPlanned;
         public ItemCheckpoint item;
         public string[] charging;
         public InventorySlotCheckpoint[] storage;
@@ -174,6 +174,7 @@ namespace TaskForce.Rts
             (!lightOn || (kind == InstallationKind.Light && energy > 0)) &&
             (usesItem || kind is InstallationKind.Barricade or InstallationKind.ReconRadar) && charging != null &&
             TimerStateValid && StorageStateValid && SeatStateValid &&
+            (!recoveryPlanned || (usesItem && InstalledStructure.SupportsRecoveryPlanning(kind))) &&
             (charging.Length == 0 || kind == InstallationKind.Generator) && charging.Distinct(StringComparer.Ordinal).Count() == charging.Length;
 
         private bool SeatStateValid => kind == InstallationKind.OccupiedStation
