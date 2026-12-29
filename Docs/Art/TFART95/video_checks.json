@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "probe": {
+    "programs": [],
+    "stream_groups": [],
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 720,
+        "height": 426,
+        "r_frame_rate": "12/1",
+        "nb_frames": "36"
+      }
+    ],
+    "format": {
+      "duration": "3.000000"
+    }
+  },
+  "decode": "PASS",
+  "actual_render_samples": 24,
+  "video_frames": 36,
+  "repeated_cycles": 3,
+  "audio": false
+}

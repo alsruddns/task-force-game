@@ -1,0 +1,40 @@
+{
+  "status": "PASS",
+  "geometry_sha256": "c03a1f939339c87d3e252dc0b7ed0969c85e30fe3829747bc7103b796468cadf",
+  "neutral_max_vertex_error": 1.2013700229374393e-07,
+  "loop_seam_max_vertex_error": 0.0,
+  "samples": [
+    {
+      "frame": 1,
+      "min_z": 0.4400259852409363,
+      "max_z": 0.7925000786781311,
+      "max_displacement": 0.0
+    },
+    {
+      "frame": 7,
+      "min_z": 0.4660260081291199,
+      "max_z": 1.2652596235275269,
+      "max_displacement": 0.6515895286735434
+    },
+    {
+      "frame": 13,
+      "min_z": 0.49202603101730347,
+      "max_z": 0.8445000648498535,
+      "max_displacement": 0.1566727923305238
+    },
+    {
+      "frame": 19,
+      "min_z": 0.10699555277824402,
+      "max_z": 0.8185000419616699,
+      "max_displacement": 0.5092924496174187
+    },
+    {
+      "frame": 25,
+      "min_z": 0.4400259852409363,
+      "max_z": 0.7925000786781311,
+      "max_displacement": 0.0
+    }
+  ],
+  "image_dependencies": 0,
+  "unity_integration": false
+}

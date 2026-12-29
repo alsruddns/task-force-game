@@ -1,0 +1,193 @@
+{
+  "original_source_sha256": "5e301adf30ae2994c039f5d54ea5574cc8ba13eafd5ca802bfd802fe0983dfca",
+  "geometry_sha256": "c03a1f939339c87d3e252dc0b7ed0969c85e30fe3829747bc7103b796468cadf",
+  "triangles": 3452,
+  "vertices": 1838,
+  "material_slots": 3,
+  "bones": [
+    "Body",
+    "LeftInner",
+    "LeftOuter",
+    "RightInner",
+    "RightOuter"
+  ],
+  "visual_groups": {
+    "Body": 774,
+    "LeftWing": 532,
+    "RightWing": 532
+  },
+  "weight_max_error": 2.9802322387695312e-08,
+  "neutral_max_vertex_error": 1.2013700229374393e-07,
+  "loop_seam_max_vertex_error": 0.0,
+  "sampled_frames": [
+    {
+      "frame": 1,
+      "min_z": 0.4400259852409363,
+      "max_z": 0.7925000786781311,
+      "vertex_displacement_max": 0.0
+    },
+    {
+      "frame": 2,
+      "min_z": 0.4409119188785553,
+      "max_z": 0.836773693561554,
+      "vertex_displacement_max": 0.1562648080723018
+    },
+    {
+      "frame": 3,
+      "min_z": 0.4435093402862549,
+      "max_z": 0.9771612286567688,
+      "vertex_displacement_max": 0.30564471037300783
+    },
+    {
+      "frame": 4,
+      "min_z": 0.44764119386672974,
+      "max_z": 1.0936837196350098,
+      "vertex_displacement_max": 0.4371919377567324
+    },
+    {
+      "frame": 5,
+      "min_z": 0.4530259966850281,
+      "max_z": 1.1806471347808838,
+      "vertex_displacement_max": 0.5421762995703587
+    },
+    {
+      "frame": 6,
+      "min_z": 0.45929673314094543,
+      "max_z": 1.2372715473175049,
+      "vertex_displacement_max": 0.6146294541483636
+    },
+    {
+      "frame": 7,
+      "min_z": 0.4660260081291199,
+      "max_z": 1.2652596235275269,
+      "vertex_displacement_max": 0.6515895286735434
+    },
+    {
+      "frame": 8,
+      "min_z": 0.4727553129196167,
+      "max_z": 1.2660789489746094,
+      "vertex_displacement_max": 0.6513585857870013
+    },
+    {
+      "frame": 9,
+      "min_z": 0.47902601957321167,
+      "max_z": 1.2393778562545776,
+      "vertex_displacement_max": 0.6138567866270493
+    },
+    {
+      "frame": 10,
+      "min_z": 0.48441082239151,
+      "max_z": 1.1831835508346558,
+      "vertex_displacement_max": 0.54077684214674
+    },
+    {
+      "frame": 11,
+      "min_z": 0.48854267597198486,
+      "max_z": 1.0957880020141602,
+      "vertex_displacement_max": 0.43571684817952633
+    },
+    {
+      "frame": 12,
+      "min_z": 0.49114009737968445,
+      "max_z": 0.9784573316574097,
+      "vertex_displacement_max": 0.30478779505327125
+    },
+    {
+      "frame": 13,
+      "min_z": 0.49202603101730347,
+      "max_z": 0.8445000648498535,
+      "vertex_displacement_max": 0.1566727923305238
+    },
+    {
+      "frame": 14,
+      "min_z": 0.49114009737968445,
+      "max_z": 0.8436141610145569,
+      "vertex_displacement_max": 0.05113339677599949
+    },
+    {
+      "frame": 15,
+      "min_z": 0.4353445768356323,
+      "max_z": 0.8410166501998901,
+      "vertex_displacement_max": 0.14938743321284545
+    },
+    {
+      "frame": 16,
+      "min_z": 0.3112306594848633,
+      "max_z": 0.8368848562240601,
+      "vertex_displacement_max": 0.28390870701354404
+    },
+    {
+      "frame": 17,
+      "min_z": 0.2101607769727707,
+      "max_z": 0.8315000534057617,
+      "vertex_displacement_max": 0.3931152461493418
+    },
+    {
+      "frame": 18,
+      "min_z": 0.14172467589378357,
+      "max_z": 0.825229287147522,
+      "vertex_displacement_max": 0.4697347400373794
+    },
+    {
+      "frame": 19,
+      "min_z": 0.10699555277824402,
+      "max_z": 0.8185000419616699,
+      "vertex_displacement_max": 0.5092924496174187
+    },
+    {
+      "frame": 20,
+      "min_z": 0.10600004345178604,
+      "max_z": 0.8117707967758179,
+      "vertex_displacement_max": 0.5096844657878385
+    },
+    {
+      "frame": 21,
+      "min_z": 0.1391286551952362,
+      "max_z": 0.8055000901222229,
+      "vertex_displacement_max": 0.4708780027154039
+    },
+    {
+      "frame": 22,
+      "min_z": 0.2069307565689087,
+      "max_z": 0.8001152873039246,
+      "vertex_displacement_max": 0.3948808808066739
+    },
+    {
+      "frame": 23,
+      "min_z": 0.30839794874191284,
+      "max_z": 0.7959833741188049,
+      "vertex_displacement_max": 0.2860142925976629
+    },
+    {
+      "frame": 24,
+      "min_z": 0.43385159969329834,
+      "max_z": 0.7933859825134277,
+      "vertex_displacement_max": 0.15121825911585954
+    },
+    {
+      "frame": 25,
+      "min_z": 0.4400259852409363,
+      "max_z": 0.7925000786781311,
+      "vertex_displacement_max": 0.0
+    }
+  ],
+  "clip_frames": [
+    1,
+    25
+  ],
+  "fps": 24,
+  "loop_duration_sec": 1.0,
+  "rig_root_translation": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "rig_root_rotation": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "image_textures": 0,
+  "game_integration": false,
+  "render_count": 24
+}
