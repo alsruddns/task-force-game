@@ -1,0 +1,130 @@
+[
+  {
+    "actor": "Hollow_Runner",
+    "light": "day",
+    "stage": "ART74",
+    "targetPx": 12,
+    "visiblePixels": 43,
+    "meanContrast": 31.02
+  },
+  {
+    "actor": "Hollow_Runner",
+    "light": "day",
+    "stage": "ART74",
+    "targetPx": 18,
+    "visiblePixels": 92,
+    "meanContrast": 32.78
+  },
+  {
+    "actor": "Hollow_Runner",
+    "light": "day",
+    "stage": "ART75",
+    "targetPx": 12,
+    "visiblePixels": 42,
+    "meanContrast": 18.9
+  },
+  {
+    "actor": "Hollow_Runner",
+    "light": "day",
+    "stage": "ART75",
+    "targetPx": 18,
+    "visiblePixels": 82,
+    "meanContrast": 21.54
+  },
+  {
+    "actor": "Hollow_Runner",
+    "light": "night",
+    "stage": "ART74",
+    "targetPx": 12,
+    "visiblePixels": 52,
+    "meanContrast": 43.79
+  },
+  {
+    "actor": "Hollow_Runner",
+    "light": "night",
+    "stage": "ART74",
+    "targetPx": 18,
+    "visiblePixels": 108,
+    "meanContrast": 47.27
+  },
+  {
+    "actor": "Hollow_Runner",
+    "light": "night",
+    "stage": "ART75",
+    "targetPx": 12,
+    "visiblePixels": 48,
+    "meanContrast": 35.23
+  },
+  {
+    "actor": "Hollow_Runner",
+    "light": "night",
+    "stage": "ART75",
+    "targetPx": 18,
+    "visiblePixels": 99,
+    "meanContrast": 38.25
+  },
+  {
+    "actor": "Hive_Mother",
+    "light": "day",
+    "stage": "ART74",
+    "targetPx": 12,
+    "visiblePixels": 62,
+    "meanContrast": 20.26
+  },
+  {
+    "actor": "Hive_Mother",
+    "light": "day",
+    "stage": "ART74",
+    "targetPx": 18,
+    "visiblePixels": 134,
+    "meanContrast": 21.59
+  },
+  {
+    "actor": "Hive_Mother",
+    "light": "day",
+    "stage": "ART75",
+    "targetPx": 12,
+    "visiblePixels": 71,
+    "meanContrast": 27.21
+  },
+  {
+    "actor": "Hive_Mother",
+    "light": "day",
+    "stage": "ART75",
+    "targetPx": 18,
+    "visiblePixels": 144,
+    "meanContrast": 30.16
+  },
+  {
+    "actor": "Hive_Mother",
+    "light": "night",
+    "stage": "ART74",
+    "targetPx": 12,
+    "visiblePixels": 74,
+    "meanContrast": 33.61
+  },
+  {
+    "actor": "Hive_Mother",
+    "light": "night",
+    "stage": "ART74",
+    "targetPx": 18,
+    "visiblePixels": 150,
+    "meanContrast": 37.11
+  },
+  {
+    "actor": "Hive_Mother",
+    "light": "night",
+    "stage": "ART75",
+    "targetPx": 12,
+    "visiblePixels": 78,
+    "meanContrast": 42.71
+  },
+  {
+    "actor": "Hive_Mother",
+    "light": "night",
+    "stage": "ART75",
+    "targetPx": 18,
+    "visiblePixels": 154,
+    "meanContrast": 48.12
+  }
+]

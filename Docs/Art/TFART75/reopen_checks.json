@@ -1,0 +1,14 @@
+[
+  {
+    "actor": "Hollow_Runner",
+    "exactGeometryUVSkinRig": true,
+    "packedImages": 12,
+    "maxPixelDelta": 0.0019608380164082284
+  },
+  {
+    "actor": "Hive_Mother",
+    "exactGeometryUVSkinRig": true,
+    "packedImages": 6,
+    "maxPixelDelta": 0.001960828873320608
+  }
+]

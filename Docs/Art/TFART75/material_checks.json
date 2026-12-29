@@ -1,0 +1,39 @@
+[
+  {
+    "name": "Hollow_Runner",
+    "bones": 22,
+    "sourceSHA256": "1dda32175ae148c8a83e70f088a5a5b80da489027b56044887c08f0d920fcdd5",
+    "meshCount": 9,
+    "vertices": 6055,
+    "slotsBefore": 16,
+    "slotsAfter": 16,
+    "meshSkinExact": true,
+    "rigExact": true,
+    "materials": [
+      "cloth",
+      "eye",
+      "fold",
+      "pants",
+      "skin",
+      "trim"
+    ],
+    "packedMaps": 12
+  },
+  {
+    "name": "Hive_Mother",
+    "bones": 23,
+    "sourceSHA256": "f3a6460531b4564305406b4d6401d4d85c071b85e134ca5fb7308ffbbefbe7ba",
+    "meshCount": 8,
+    "vertices": 7780,
+    "slotsBefore": 8,
+    "slotsAfter": 8,
+    "meshSkinExact": true,
+    "rigExact": true,
+    "materials": [
+      "eye",
+      "fold",
+      "hive"
+    ],
+    "packedMaps": 6
+  }
+]
