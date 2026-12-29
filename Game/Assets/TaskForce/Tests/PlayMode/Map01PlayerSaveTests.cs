@@ -7345,6 +7345,161 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator AutomaticPickupOnTheSelectedRouteUsesTheFilterAndContinuesWithoutDuplicating()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            isolatedDisplayPreference = "taskforce.test.auto-pickup." + Guid.NewGuid().ToString("N");
+            var options = command.Display = GameDisplayOptions.Open(isolatedDisplayPreference, persist: true, migrateRoster: false);
+            Assert.That(options.AutomaticPickupEnabled, Is.False);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var member = command.SquadMembers.Single();
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            var pad = Map01Probe.CampfirePad;
+            Assert.That(member.Navigation.Agent.Warp(Ground(pad)), Is.True);
+            yield return null;
+            yield return null;
+
+            var within = Pile("energy", 5.7f, 6);
+            var outside = Pile("energy", -6.3f, 6);
+            var unselected = Pile("stamina", -4, 6);
+            var routeEnd = Ground(pad + Vector3.forward * 20);
+            Move(routeEnd);
+            yield return WaitFor(() => Vector3.Distance(member.transform.position, routeEnd) < 1, "ordinary movement with pickup OFF");
+            Assert.That(within.Revision, Is.Zero);
+
+            Assert.That(member.Navigation.Agent.Warp(Ground(pad)), Is.True);
+            var later = Pile("energy", 4.5f, 15);
+            var laterId = later.EntityId;
+            Guid firstItem = within.MarkerItem.InstanceId;
+            Guid laterItem = later.MarkerItem.InstanceId;
+            Guid collectedPile = within.EntityId;
+            Click("Open allied supplies");
+            Click("Open automatic pickup");
+            Assert.That(GameObject.Find("Allied supplies panel"), Is.Null);
+            Click("Auto pickup energy");
+            Click("Toggle automatic pickup");
+            Click("Close automatic pickup");
+            Move(routeEnd);
+            var acceptedDestination = member.Navigation.Destination;
+            yield return WaitFor(() => within.IsEmpty, "selected pile within six meters");
+            Assert.That(within.Revision, Is.EqualTo(1));
+            Assert.That(later.IsEmpty || outside.IsEmpty || unselected.IsEmpty, Is.False);
+            Assert.That(member.Navigation.Destination, Is.EqualTo(acceptedDestination));
+
+            const string name = "Filtered auto pickup";
+            yield return SaveGeneratorAndReturn(profile, name);
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            options = command.Display = GameDisplayOptions.Open(isolatedDisplayPreference, persist: true, migrateRoster: false);
+            var (restoredCommand, saved) = ContinueGeneratorSave(profile, name);
+            command = restoredCommand;
+            yield return null;
+            yield return null;
+            encounter = command.ActiveEncounter;
+            member = command.SquadMembers.Single();
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            Assert.That(options.AutomaticPickupEnabled, Is.True);
+            Assert.That(saved.squad.members[0].automaticPickupTravel, Is.True);
+            Assert.That(encounter.SupplyCrates.Any(value => value.EntityId == collectedPile), Is.False);
+            var restoredLater = encounter.SupplyCrates.Single(value => value.EntityId == laterId);
+            yield return WaitFor(() => restoredLater.IsEmpty, "pickup along restored route without a second click");
+            Assert.That(restoredLater.Revision, Is.EqualTo(1));
+            Assert.That(member.Inventory.Count("energy"), Is.EqualTo(2));
+            Assert.That(member.Inventory.Quantity(0), Is.EqualTo(2));
+            Assert.That(member.Inventory.At(0).InstanceId, Is.EqualTo(firstItem));
+            Assert.That(member.Inventory.CaptureInventory(Time.timeAsDouble).slots[0].items
+                .Select(value => value.id), Does.Contain(laterItem.ToString("N")));
+            Assert.That(encounter.SupplyCrates.Single(value => value.EntityId == outside.EntityId).IsEmpty, Is.False);
+            Assert.That(encounter.SupplyCrates.Single(value => value.EntityId == unselected.EntityId).IsEmpty, Is.False);
+
+            SupplyCrate Pile(string id, float offset, float distance)
+            {
+                var point = Ground(pad + new Vector3(offset, 0, distance));
+                var pile = new SupplyCrate(point, new[] { new ItemInstance(InventoryCatalog.FindPickup(id)) }, 3.5f, SupplySource.Dropped);
+                ((List<SupplyCrate>)encounter.SupplyCrates).Insert(0, pile);
+                return pile;
+            }
+
+            void Move(Vector3 point)
+            {
+                var input = command.GetComponent<RtsInputController>();
+                var camera = input.CameraController.ViewCamera;
+                camera.transform.SetPositionAndRotation(point + Vector3.up * 120, Quaternion.Euler(90, 0, 0));
+                input.IssueWorldMove(camera.WorldToScreenPoint(point));
+                Assert.That(command.LastResult.Status, Is.EqualTo(MoveCommandStatus.Success));
+            }
+
+            static Vector3 Ground(Vector3 point)
+            {
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(point), out var grounded), Is.True);
+                return grounded;
+            }
+
+            static IEnumerator WaitFor(Func<bool> condition, string message)
+            {
+                double until = Time.realtimeSinceStartupAsDouble + 12;
+                while (!condition() && Time.realtimeSinceStartupAsDouble < until) yield return null;
+                Assert.That(condition(), Is.True, message);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator AutomaticPickupStopsAtFullCapacityAndPreservesManualCommands()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            command.Display = new GameDisplayOptions();
+            command.Display.SetAutomaticPickup(true, 1u << 2); // Energy.
+            Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var member = command.SquadMembers.Single();
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            var pad = Map01Probe.CampfirePad;
+            Assert.That(MapRoute.TryGround(MapRoute.Flat(pad), out var start), Is.True);
+            Assert.That(MapRoute.TryGround(MapRoute.Flat(pad) + Vector2.up * 12, out var end), Is.True);
+            Assert.That(member.Navigation.Agent.Warp(start), Is.True);
+            Assert.That(MapRoute.TryGround(MapRoute.Flat(pad) + new Vector2(4, 3), out var side), Is.True);
+            var item = new ItemInstance(InventoryCatalog.FindPickup("energy"));
+            var pile = new SupplyCrate(side, new[] { item }, 3.5f, SupplySource.Dropped);
+            ((List<SupplyCrate>)encounter.SupplyCrates).Insert(0, pile);
+            yield return null;
+            yield return null;
+
+            for (int slot = 0; slot < UnitInventory.GeneralSlots; slot++)
+                Assert.That(member.Inventory.TryStore(new ItemInstance(InventoryCatalog.FindPickup("supply-storage"))), Is.True);
+            Assert.That(command.MoveSelected(end).Status, Is.EqualTo(MoveCommandStatus.Success));
+            double timeout = Time.realtimeSinceStartupAsDouble + 6;
+            while (member.Navigation.AutomaticPickupTravel && Time.realtimeSinceStartupAsDouble < timeout) yield return null;
+            Assert.That(member.Navigation.AutomaticPickupTravel, Is.False, "full pack stops automatic pickup for this route");
+            Assert.That(pile.Revision, Is.Zero);
+            Assert.That(member.Navigation.HasDestination, Is.True);
+
+            Assert.That(command.DropInventory(member, 0, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+            var input = command.GetComponent<RtsInputController>();
+            Assert.That(command.MoveSelected(end).Status, Is.EqualTo(MoveCommandStatus.Success));
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(member.Navigation.HasDestination, Is.True);
+            Assert.That(command.MoveSelected(end).Status, Is.EqualTo(MoveCommandStatus.Success));
+            command.Issue(Order.Stop);
+            Assert.That(member.Navigation.AutomaticPickupTravel, Is.False);
+            Assert.That(member.Navigation.HasDestination, Is.False);
+
+            PickupMarker(command, pile);
+            timeout = Time.realtimeSinceStartupAsDouble + 8;
+            while (!pile.IsEmpty && Time.realtimeSinceStartupAsDouble < timeout) yield return null;
+            Assert.That(pile.Revision, Is.EqualTo(1));
+            Assert.That(member.Inventory.At(0).InstanceId, Is.EqualTo(item.InstanceId));
+        }
+
+        [UnityTest]
         public IEnumerator UnspentSkillHelpUsesLiveBindingAndSurvivesContinueWithoutRepeating()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

@@ -631,6 +631,8 @@ namespace TaskForce.Rts
             ["AlliedSupplyRow"] = ("{0}{1} · {2} · ({3:0}, {4:0})", "{0}{1} · {2} · ({3:0}, {4:0})"),
             ["AlliedSuppliesEmpty"] = ("No allied support installations.", "배치된 아군 지원 설치물이 없습니다."),
             ["AlliedSuppliesNoPlans"] = ("No installations marked for recovery.", "회수 예정으로 표시한 설치물이 없습니다."),
+            ["AutomaticPickupShort"] = ("Auto pickup", "자동 습득"),
+            ["AutomaticPickupConditions"] = ("Selected supplies within 6 m while walking. Esc stops pickup for the current route.", "이동 중 6m 내 선택 물자만 습득합니다. Esc로 현재 경로의 자동 습득을 취소합니다."),
             ["InstallationPlanChecked"] = ("[x] Planned for recovery", "[x] 회수 예정"),
             ["InstallationPlanUnchecked"] = ("[ ] Planned for recovery", "[ ] 회수 예정"),
             ["InstallationFilterChecked"] = ("[x] Recovery planned only", "[x] 회수 예정만"),

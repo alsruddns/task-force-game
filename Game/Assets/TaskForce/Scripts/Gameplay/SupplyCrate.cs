@@ -67,14 +67,6 @@ namespace TaskForce.Rts
             if (!alive || inventory == null) return SupplyActionResult.SelectOneLivingMember;
             if (!InRange(origin)) return SupplyActionResult.NoCrateInRange;
             if (IsEmpty) return SupplyActionResult.EmptyCrate;
-            if (items != null)
-            {
-                if (!inventory.TryReceiveLoose(items)) return SupplyActionResult.InventoryFull;
-                items = null;
-                IsEmpty = true;
-                Revision++;
-                return SupplyActionResult.Collected;
-            }
             if (equipment != null)
             {
                 if (!inventory.TryEquip(equipment, out var replaced)) return SupplyActionResult.EquipmentUnavailable;
@@ -83,12 +75,25 @@ namespace TaskForce.Rts
                 Revision++;
                 return SupplyActionResult.Collected;
             }
+            return TakeLoose(inventory);
+        }
+
+        internal bool MatchesAutomaticPickup(uint allowed)
+        {
+            if (IsEmpty || equipment != null) return false;
+            if (items == null) return AutomaticPickupOptions.Includes(allowed, treatment?.Definition.Id);
+            foreach (var item in items)
+                if (!AutomaticPickupOptions.Includes(allowed, item?.Definition.Id)) return false;
+            return items.Length != 0;
+        }
+
+        internal SupplyActionResult TakeLoose(UnitInventory inventory)
+        {
+            if (IsEmpty || equipment != null) return SupplyActionResult.EmptyCrate;
+            bool stored = items == null ? inventory.TryStore(treatment) : inventory.TryReceiveLoose(items);
+            if (!stored) return SupplyActionResult.InventoryFull;
+            items = null;
             IsEmpty = true;
-            if (!inventory.TryStore(treatment))
-            {
-                IsEmpty = false;
-                return SupplyActionResult.InventoryFull;
-            }
             Revision++;
             return SupplyActionResult.Collected;
         }

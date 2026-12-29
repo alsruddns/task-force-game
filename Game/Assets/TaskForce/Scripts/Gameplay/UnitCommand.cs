@@ -365,6 +365,38 @@ namespace TaskForce.Rts
 
         public MoveCommandResult MoveSelected(Vector3 target) => MoveFormation(target, queued: false);
 
+        private double nextAutomaticPickupScan;
+
+        private void LateUpdate()
+        {
+            var encounter = ActiveEncounter;
+            uint allowed = Display.AutomaticPickupEnabled ? Display.AutomaticPickupItems : 0;
+            double now = Time.timeAsDouble;
+            if (allowed == 0 || now < nextAutomaticPickupScan || !AcceptsWorldInput ||
+                encounter?.IsProductionSurvival != true || QaRolePreview ||
+                GetComponent<FormationPanel>()?.BlocksWorldInput == true) return;
+            nextAutomaticPickupScan = now + .12;
+            foreach (var unit in selection.Selected)
+            {
+                var navigation = unit.Navigation;
+                var orders = unit.SkillOrders;
+                if (!navigation.AutomaticPickupTravel || !navigation.IsReady || navigation.Agent.isStopped ||
+                    !navigation.Agent.hasPath || navigation.Agent.velocity.sqrMagnitude <= .0001f ||
+                    orders == null || orders.HandledManualOrderThisFrame ||
+                    (orders.Pending != 0 && !orders.HasOnlyQueuedMoves())) continue;
+                encounter.CollectAlongRoute(unit, allowed);
+            }
+        }
+
+        internal bool CancelSelectedAutomaticPickup()
+        {
+            if (!Display.AutomaticPickupEnabled || Display.AutomaticPickupItems == 0) return false;
+            bool cancelled = false;
+            foreach (var unit in selection.Selected)
+                cancelled |= unit.Navigation.CancelAutomaticPickupTravel();
+            return cancelled;
+        }
+
         private MoveCommandResult MoveFormation(Vector3 target, bool queued)
         {
             IReadOnlyList<SquadUnit> units = selection.Selected;
@@ -407,10 +439,10 @@ namespace TaskForce.Rts
                 var navigation = plan.Unit.Navigation;
                 if (queued)
                 {
-                    plan.Unit.SkillOrders.QueueMove(plan.Target, (point, range) => TryQueuedMove(navigation, point, range));
+                    plan.Unit.SkillOrders.QueueMove(plan.Target, (point, range) => TryQueuedMove(navigation, point, range, ordinaryTravel: true));
                     moved++;
                 }
-                else if (navigation.TryApply(plan.Target, plan.Path)) moved++;
+                else if (navigation.TryApply(plan.Target, plan.Path, fromQueue: false, ordinaryTravel: true)) moved++;
             }
 
             plans.Clear();

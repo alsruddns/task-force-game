@@ -19,6 +19,39 @@ namespace TaskForce.Rts
             crate != null && CanHandleInventory(receiver) && SupplyVisibility(crate) == SupplyMarkerVisibility.Normal
                 ? SupplyMarkers.DescribeSupportPickup(crate, receiver.Inventory) : null;
 
+        internal const float AutomaticPickupRange = 6;
+        internal static bool WithinAutomaticPickupRange(float squaredDistance) =>
+            squaredDistance <= AutomaticPickupRange * AutomaticPickupRange;
+
+        internal void CollectAlongRoute(SquadUnit receiver, uint allowed)
+        {
+            if (!CanHandleInventory(receiver) || receiver.Inventory.IsUsing) return;
+            Vector3 origin = receiver.transform.position;
+            SupplyCrate nearest = null;
+            float closest = float.PositiveInfinity;
+            foreach (var crate in supplyCrates)
+            {
+                float distance = (origin - crate.Position).sqrMagnitude;
+                if (!WithinAutomaticPickupRange(distance) || distance >= closest ||
+                    !crate.MatchesAutomaticPickup(allowed) ||
+                    !OnSameSupplyFloor(origin, crate.Position) || !VisibleSupply(crate) ||
+                    !receiver.Navigation.CanReachDirectly(crate.Position) || HasManualPickup(crate)) continue;
+                nearest = crate;
+                closest = distance;
+            }
+            // The same atomic loose-bundle transfer used by manual pickup owns capacity,
+            // stack limits, and IDs. A full bag leaves the pile and current route intact.
+            if (nearest?.TakeLoose(receiver.Inventory) == SupplyActionResult.InventoryFull)
+                receiver.Navigation.CancelAutomaticPickupTravel();
+        }
+
+        private bool HasManualPickup(SupplyCrate crate)
+        {
+            foreach (var member in squad)
+                if (member != null && member.SkillOrders?.ReservesSupply(crate) == true) return true;
+            return false;
+        }
+
         internal SupplyActionResult? CheckTargetedSupply(SquadUnit receiver, SupplyCrate crate, int expectedRevision)
         {
             if (!CanHandleInventory(receiver)) return SupplyActionResult.ActionBlocked;

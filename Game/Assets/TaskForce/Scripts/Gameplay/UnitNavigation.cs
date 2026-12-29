@@ -72,6 +72,14 @@ namespace TaskForce.Rts
         public NavMeshAgent Agent => agent;
         public bool HasDestination { get; private set; }
         public Vector3 Destination { get; private set; }
+        internal bool AutomaticPickupTravel { get; private set; }
+
+        internal bool CancelAutomaticPickupTravel()
+        {
+            if (!AutomaticPickupTravel) return false;
+            AutomaticPickupTravel = false;
+            return true;
+        }
 
         private void Awake()
         {
@@ -152,7 +160,8 @@ namespace TaskForce.Rts
 
         public bool TryApply(Vector3 target, NavMeshPath path) => TryApply(target, path, false);
 
-        internal bool TryApply(Vector3 target, NavMeshPath path, bool fromQueue, bool closeContact = false, bool restoring = false)
+        internal bool TryApply(Vector3 target, NavMeshPath path, bool fromQueue, bool closeContact = false, bool restoring = false,
+            bool ordinaryTravel = false)
         {
             if (ActionBlocked || !IsReady || path.status != NavMeshPathStatus.PathComplete || !agent.SetPath(path))
                 return false;
@@ -163,6 +172,7 @@ namespace TaskForce.Rts
             if (!restoring) combatant?.ApplyOrder(Order.Move, null, replaceSkillOrders: !fromQueue);
             Destination = target;
             HasDestination = true;
+            AutomaticPickupTravel = ordinaryTravel;
             int corners = path.GetCornersNonAlloc(firstSegment);
             var heading = (corners >= 2 ? firstSegment[1] : target) - transform.position;
             RefreshAgentSpeed(starting: true, plannedHeading: heading);
@@ -214,6 +224,7 @@ namespace TaskForce.Rts
         public void Stop()
         {
             HasDestination = false;
+            AutomaticPickupTravel = false;
             preciseApproach = false;
             Destination = default;
             if (!IsReady) return;
@@ -226,6 +237,7 @@ namespace TaskForce.Rts
         private void OnDisable()
         {
             HasDestination = false;
+            AutomaticPickupTravel = false;
             if (agent != null)
             {
                 CancelSprint();

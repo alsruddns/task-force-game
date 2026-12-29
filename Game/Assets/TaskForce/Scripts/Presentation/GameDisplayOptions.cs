@@ -19,6 +19,28 @@ namespace TaskForce.Rts
     internal enum GameResolution { Current, HD, FHD, QHD }
     internal enum GameWindow { Current, Windowed, Borderless }
 
+    internal static class AutomaticPickupOptions
+    {
+        // Saved bit positions are stable. Append new approved options at the end.
+        internal static readonly (string Id, string Label)[] Items =
+        {
+            ("treatment", "ItemTreatment"), ("infection-cure", "ItemCure"), ("energy", "ItemEnergy"),
+            ("stamina", "ItemStamina"), ("health-up", "ItemHealthUp"), ("mobility-up", "ItemMobilityUp"),
+            ("gear.medical", "ItemMedical"), ("rest-site", "InstallationRestSite"),
+            ("field-infirmary", "InstallationFieldInfirmary"), ("supply-storage", "InstallationSupplyStorage"),
+            ("campfire", "InstallationCampfire"), ("placed-light", "InstallationLight")
+        };
+
+        internal static uint ValidMask => (1u << Items.Length) - 1;
+
+        internal static bool Includes(uint allowed, string id)
+        {
+            for (int index = 0; index < Items.Length; index++)
+                if ((allowed & (1u << index)) != 0 && Items[index].Id == id) return true;
+            return false;
+        }
+    }
+
     internal sealed class GameDisplayOptions
     {
         internal const string PreferenceKey = "taskforce.display-options";
@@ -38,6 +60,8 @@ namespace TaskForce.Rts
             public GameGraphicsOptions graphics;
             public CameraSceneOptions cameraScene;
             public SelectionEmphasis selectionEmphasis;
+            public bool automaticPickupEnabled;
+            public uint automaticPickupItems;
         }
 
         private Settings settings;
@@ -49,6 +73,8 @@ namespace TaskForce.Rts
         internal HelpTopic SeenHelp => settings.seenHelp;
         internal int HelpResetRevision { get; private set; }
         internal SelectionEmphasis Emphasis => settings.selectionEmphasis;
+        internal bool AutomaticPickupEnabled => settings.automaticPickupEnabled;
+        internal uint AutomaticPickupItems => settings.automaticPickupItems;
         internal int Scale => settings.scale;
         internal GameResolution Resolution => settings.resolution;
         internal GameWindow Window => settings.window;
@@ -89,6 +115,7 @@ namespace TaskForce.Rts
                 value.cameraScene = value.version < 7 ? CameraSceneOptions.Defaults : value.cameraScene.Normalized();
                 if (value.version < 8) value.visible |= HudDisplay.Minimap;
                 value.selectionEmphasis &= SelectionEmphasis.All;
+                value.automaticPickupItems &= AutomaticPickupOptions.ValidMask;
                 value.version = Version;
                 settings = value;
                 Shortcuts = new ShortcutBindings(settings.shortcuts, Save);
@@ -106,6 +133,13 @@ namespace TaskForce.Rts
         internal void SetSelectionEmphasis(SelectionEmphasis emphasis)
         {
             settings.selectionEmphasis = emphasis & SelectionEmphasis.All;
+            Save();
+        }
+
+        internal void SetAutomaticPickup(bool enabled, uint items)
+        {
+            settings.automaticPickupEnabled = enabled;
+            settings.automaticPickupItems = items & AutomaticPickupOptions.ValidMask;
             Save();
         }
 

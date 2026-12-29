@@ -5,7 +5,11 @@ namespace TaskForce.Rts
 {
     public sealed partial class PrototypeHud
     {
-        private RectTransform inventoryPanel;
+        private RectTransform inventoryPanel, automaticPickupPanel;
+        private Button automaticPickupOpen;
+        private Text automaticPickupOpenLabel, automaticPickupToggleLabel, automaticPickupCloseLabel, automaticPickupHint;
+        private Text[] automaticPickupLabels;
+        private (bool Enabled, uint Items, bool Korean)? shownAutomaticPickup;
         private Text inventoryTitle, dropPrimaryLabel, dropArmorLabel, medicalKitEffectLabel;
         private int medicalKitEffectSeconds;
         private Button dropPrimary, dropArmor, recipientZone, dropZone, sortSupplies, applyQuantity, cancelQuantity;
@@ -24,8 +28,12 @@ namespace TaskForce.Rts
         {
             if (!command.IsMapPreview) return;
             inventoryPanel = CreatePanel("Inventory Panel", canvas, Vector2.zero, new Vector2(12, 12), new Vector2(354, 340));
-            inventoryTitle = CreateLabel("Inventory Title", inventoryPanel, 12, 6, 184);
+            inventoryTitle = CreateLabel("Inventory Title", inventoryPanel, 12, 6, 106);
+            CreateAutomaticPickupPanel(canvas);
             inventoryTitle.fontStyle = FontStyle.Bold;
+            inventoryTitle.resizeTextForBestFit = true;
+            inventoryTitle.resizeTextMinSize = 10;
+            inventoryTitle.resizeTextMaxSize = inventoryTitle.fontSize;
             summary = CreateLabel("Squad Supply", inventoryPanel, 12, 27, 330);
             burden = CreateLabel("Inventory Burden", inventoryPanel, 12, 48, 330);
             for (int i = 0; i < inventoryLabels.Length; i++)
@@ -66,6 +74,71 @@ namespace TaskForce.Rts
             inventoryPanel.gameObject.SetActive(false);
         }
 
+        private void CreateAutomaticPickupPanel(Transform canvas)
+        {
+            automaticPickupOpen = CreateHudButton(inventoryPanel, "Open automatic pickup", 3, out automaticPickupOpenLabel, 120, 104);
+            automaticPickupOpen.onClick.AddListener(() =>
+            {
+                if (!command.AcceptsWorldInput) return;
+                bool opening = !automaticPickupPanel.gameObject.activeSelf;
+                if (opening) alliedSuppliesPanel?.gameObject.SetActive(false);
+                automaticPickupPanel.gameObject.SetActive(opening);
+            });
+            automaticPickupPanel = CreatePanel("Automatic pickup panel", canvas, new Vector2(.5f, .5f),
+                Vector2.zero, new Vector2(380, 294));
+            var toggle = CreateHudButton(automaticPickupPanel, "Toggle automatic pickup", 8, out automaticPickupToggleLabel, 8, 230);
+            toggle.onClick.AddListener(() =>
+            {
+                if (!command.AcceptsWorldInput) return;
+                var display = command.Display;
+                display.SetAutomaticPickup(!display.AutomaticPickupEnabled, display.AutomaticPickupItems);
+                RefreshAutomaticPickup();
+            });
+            var close = CreateHudButton(automaticPickupPanel, "Close automatic pickup", 8, out automaticPickupCloseLabel, 248, 124);
+            close.onClick.AddListener(() => automaticPickupPanel.gameObject.SetActive(false));
+            automaticPickupHint = CreateLabel("Automatic pickup conditions", automaticPickupPanel, 10, 42, 360);
+            PositionTop(automaticPickupHint.rectTransform, 10, 42, 360, 44);
+            automaticPickupLabels = new Text[AutomaticPickupOptions.Items.Length];
+            for (int index = 0; index < automaticPickupLabels.Length; index++)
+            {
+                int option = index;
+                var button = CreateHudButton(automaticPickupPanel, "Auto pickup " + AutomaticPickupOptions.Items[index].Id,
+                    88 + index / 2 * 32, out automaticPickupLabels[index], 8 + index % 2 * 184, 180);
+                automaticPickupLabels[index].resizeTextForBestFit = true;
+                automaticPickupLabels[index].resizeTextMinSize = 10;
+                button.onClick.AddListener(() =>
+                {
+                    if (!command.AcceptsWorldInput) return;
+                    var display = command.Display;
+                    display.SetAutomaticPickup(display.AutomaticPickupEnabled, display.AutomaticPickupItems ^ (1u << option));
+                    RefreshAutomaticPickup();
+                });
+            }
+            automaticPickupPanel.gameObject.SetActive(false);
+        }
+
+        private void RefreshAutomaticPickup()
+        {
+            if (automaticPickupPanel == null) return;
+            bool allowed = command.AcceptsWorldInput && command.ActiveEncounter?.IsProductionSurvival == true && !command.QaRolePreview;
+            automaticPickupOpen.gameObject.SetActive(allowed);
+            if (!allowed || !inventoryPanel.gameObject.activeSelf) automaticPickupPanel.gameObject.SetActive(false);
+            var display = command.Display;
+            var state = (Enabled: display.AutomaticPickupEnabled, Items: display.AutomaticPickupItems, Korean: UiText.IsKorean);
+            if (shownAutomaticPickup == state) return;
+            shownAutomaticPickup = state;
+            automaticPickupOpenLabel.text = UiText.Get("AutomaticPickupShort");
+            automaticPickupToggleLabel.text = UiText.Get("DisplayToggle", UiText.Get("AutomaticPickupShort"),
+                UiText.Get(state.Enabled ? "DisplayOn" : "DisplayOff"));
+            automaticPickupCloseLabel.text = UiText.Get("SaveBack");
+            automaticPickupHint.text = UiText.Get("AutomaticPickupConditions");
+            for (int index = 0; index < automaticPickupLabels.Length; index++)
+            {
+                string check = (state.Items & (1u << index)) != 0 ? "[x]" : "[ ]";
+                automaticPickupLabels[index].text = check + " " + UiText.Get(AutomaticPickupOptions.Items[index].Label);
+            }
+        }
+
         private void CreateQuantityControls()
         {
             var field = CreatePanel("Inventory Quantity", inventoryPanel, Vector2.zero, Vector2.zero, Vector2.zero);
@@ -90,6 +163,7 @@ namespace TaskForce.Rts
             if (inventoryPanel == null) return;
             bool show = selection.Selected.Count > 0 && command.AcceptsWorldInput && input.InventoryShown;
             if (inventoryPanel.gameObject.activeSelf != show) inventoryPanel.gameObject.SetActive(show);
+            RefreshAutomaticPickup();
         }
 
         private void RefreshInventoryPanel()

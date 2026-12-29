@@ -88,6 +88,16 @@ namespace TaskForce.Rts
         internal string CurrentObjectiveId => current?.ObjectiveId;
         internal int Pending => pending.Count + (current != null ? 1 : 0);
 
+        internal bool ReservesSupply(SupplyCrate crate) =>
+            current?.Supply == crate && current.SupplyRevision == crate.Revision || HasQueuedSupply(crate);
+
+        private bool HasQueuedSupply(SupplyCrate crate)
+        {
+            foreach (var request in pending)
+                if (request.Supply == crate && request.SupplyRevision == crate.Revision) return true;
+            return false;
+        }
+
         internal bool HasOnlyQueuedMoves()
         {
             if (Pending == 0 || (current != null && !IsPlainMove(current))) return false;

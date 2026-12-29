@@ -88,7 +88,7 @@ namespace TaskForce.Rts
         {
             var queue = unit.SkillOrders;
             if (saved.hasDestination && (saved.deferred.Length == 0 || saved.deferred[0].stage != 1) &&
-                !RestorePath(unit.Navigation, saved.destination))
+                !RestorePath(unit.Navigation, saved.destination, ordinaryTravel: saved.automaticPickupTravel))
             {
                 unit.GetComponent<Combatant>().ApplyOrder(Order.Stop, null);
                 skippedCheckpointOrders.Add($"{unit.UnitId}: move: NoPath");
@@ -109,9 +109,9 @@ namespace TaskForce.Rts
                     objective != null ? () => encounter.TryObjectiveContact(unit, objective) : null;
                 bool contact = row.kind is "boarding" or "recovery" or "objective" || skill?.RequiresContact == true;
                 bool resumedPath = row.stage == 1 && saved.hasDestination &&
-                    RestorePath(unit.Navigation, saved.destination, contact);
+                    RestorePath(unit.Navigation, saved.destination, contact, row.kind == "move" && saved.automaticPickupTravel);
                 if (!queue.RestoreRequest(row, now, ally, structure, supply,
-                    (point, radius) => TryQueuedMove(unit.Navigation, point, radius, contact),
+                    (point, radius) => TryQueuedMove(unit.Navigation, point, radius, contact, ordinaryTravel: row.kind == "move"),
                     row.kind == "recovery" ? target => encounter.RecoverCorpseItem(unit, target) == SupplyActionResult.ItemsTransferred : null,
                     pointContact, objective != null ? encounter.ObjectiveContactRange : evacuation.BoardingRadius,
                     supply != null ? () => encounter.TakeTargetedSupply(unit, supply, row.targetRevision) : null,
@@ -124,11 +124,12 @@ namespace TaskForce.Rts
                 }
             }
 
-            static bool RestorePath(UnitNavigation navigation, Vector3 destination, bool contact = false)
+            static bool RestorePath(UnitNavigation navigation, Vector3 destination, bool contact = false, bool ordinaryTravel = false)
             {
                 var path = new UnityEngine.AI.NavMeshPath();
                 return navigation.TryPlan(destination, path) &&
-                    navigation.TryApply(destination, path, fromQueue: true, closeContact: contact, restoring: true);
+                    navigation.TryApply(destination, path, fromQueue: true, closeContact: contact,
+                        restoring: true, ordinaryTravel: ordinaryTravel);
             }
         }
     }

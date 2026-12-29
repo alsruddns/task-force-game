@@ -199,7 +199,7 @@ namespace TaskForce.Rts
             MoveFormation(target, queued: true);
         }
 
-        private bool TryQueuedMove(UnitNavigation navigation, Vector3 target, float range, bool requireContact = false)
+        private bool TryQueuedMove(UnitNavigation navigation, Vector3 target, float range, bool requireContact = false, bool ordinaryTravel = false)
         {
             if (!navigation.IsReady) return false;
             var agent = navigation.Agent;
@@ -229,7 +229,8 @@ namespace TaskForce.Rts
                 (!requireContact || (!NavMesh.Raycast(hit.position, target, out _, filters) &&
                     !Physics.Linecast(hit.position + Vector3.up * .45f, target + Vector3.up * .45f,
                         LayerMask.GetMask("Obstacle"), QueryTriggerInteraction.Ignore))) &&
-                navigation.TryPlan(hit.position, path) && navigation.TryApply(hit.position, path, fromQueue: true, closeContact: requireContact);
+                navigation.TryPlan(hit.position, path) && navigation.TryApply(hit.position, path, fromQueue: true,
+                    closeContact: requireContact, ordinaryTravel: ordinaryTravel);
         }
     }
 }

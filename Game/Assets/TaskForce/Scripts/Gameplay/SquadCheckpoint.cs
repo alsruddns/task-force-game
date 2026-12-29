@@ -81,7 +81,7 @@ namespace TaskForce.Rts
         public MedicalReserve autoMedicalReserve;
         public SquadLife life;
         public Vector3 position, facing, destination;
-        public bool hasDestination, prone, sprint, itemRadar, stealth;
+        public bool hasDestination, prone, sprint, itemRadar, stealth, automaticPickupTravel;
         public Order order;
         public double health, energy, shield, maximumHealth, maximumEnergy, maximumShield, shieldDelay;
         public int externalHealth, externalEnergy;
@@ -111,6 +111,7 @@ namespace TaskForce.Rts
             Enum.IsDefined(typeof(Order), order) && Enum.IsDefined(typeof(MagazineAction), magazineAction) &&
             (life == SquadLife.Dead ? health == 0 : health > 0) && CheckpointNumber.Vector(position) &&
             CheckpointNumber.Vector(facing) && CheckpointNumber.Vector(destination) && CheckpointNumber.Vector(targetPoint) &&
+            (!automaticPickupTravel || hasDestination) &&
             maximumHealth > 0 && CheckpointNumber.Time(maximumHealth) && CheckpointNumber.Time(health) && health <= maximumHealth &&
             CheckpointNumber.Time(maximumEnergy) && CheckpointNumber.Time(energy) && energy <= maximumEnergy &&
             CheckpointNumber.Time(maximumShield) && CheckpointNumber.Time(shield) && shield <= maximumShield &&

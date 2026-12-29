@@ -70,6 +70,28 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void AutomaticPickupKeepsOldPreferencesOffAndPersistsOnlyKnownChoices()
+        {
+            string key = "taskforce.auto-pickup-test." + Guid.NewGuid().ToString("N");
+            try
+            {
+                PlayerPrefs.SetString(key, "{\"version\":8,\"scale\":100,\"visible\":1}");
+                var options = GameDisplayOptions.Open(key, persist: true, migrateRoster: false);
+                Assert.That(options.AutomaticPickupEnabled, Is.False);
+                Assert.That(options.AutomaticPickupItems, Is.Zero);
+                options.SetAutomaticPickup(true, uint.MaxValue);
+                var restored = GameDisplayOptions.Open(key, persist: true, migrateRoster: false);
+                Assert.That(restored.AutomaticPickupEnabled, Is.True);
+                Assert.That(restored.AutomaticPickupItems, Is.EqualTo(AutomaticPickupOptions.ValidMask));
+                Assert.That(AutomaticPickupOptions.Includes(restored.AutomaticPickupItems, "treatment"), Is.True);
+                Assert.That(AutomaticPickupOptions.Includes(restored.AutomaticPickupItems, "unregistered-item"), Is.False);
+                Assert.That(Encounter.WithinAutomaticPickupRange(36), Is.True);
+                Assert.That(Encounter.WithinAutomaticPickupRange(36.001f), Is.False);
+            }
+            finally { PlayerPrefs.DeleteKey(key); PlayerPrefs.Save(); }
+        }
+
+        [Test]
         public void SelectionEmphasisKeepsLegacyPreferencesAndRestoresCustomOverrides()
         {
             string key = "taskforce.emphasis-test." + Guid.NewGuid().ToString("N");

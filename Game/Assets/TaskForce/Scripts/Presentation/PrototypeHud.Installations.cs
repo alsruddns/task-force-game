@@ -233,10 +233,11 @@ namespace TaskForce.Rts
 
         private void CreateAlliedSuppliesPanel(Transform canvas)
         {
-            openAlliedSupplies = CreateHudButton(inventoryPanel, "Open allied supplies", 3, out alliedSuppliesLabel, 198, 144);
+            openAlliedSupplies = CreateHudButton(inventoryPanel, "Open allied supplies", 3, out alliedSuppliesLabel, 228, 114);
             openAlliedSupplies.onClick.AddListener(() =>
             {
                 if (!command.AcceptsWorldInput) return;
+                automaticPickupPanel?.gameObject.SetActive(false);
                 alliedSuppliesPage = 0;
                 plannedSuppliesOnly = false;
                 alliedSuppliesPanel.gameObject.SetActive(true);

@@ -483,7 +483,7 @@ namespace TaskForce.Rts
                 return true;
             }
             return command.CancelSelectedTreatment() || command.CancelSelectedActiveInteractions() ||
-                command.CancelSelectedQueuedMoves() || command.CancelSelectedSkills();
+                command.CancelSelectedQueuedMoves() || command.CancelSelectedSkills() || command.CancelSelectedAutomaticPickup();
         }
 
         private bool Pressed(Keyboard keyboard, ShortcutAction action)

@@ -19,6 +19,7 @@ namespace TaskForce.Rts
                 life = squadMember.HasExtracted ? SquadLife.Extracted : health > 0 ? SquadLife.Active : SquadLife.Dead,
                 floor = floor, position = transform.position, facing = transform.eulerAngles, generation = generation,
                 order = Current, hasDestination = navigation.HasDestination, destination = navigation.Destination,
+                automaticPickupTravel = navigation.AutomaticPickupTravel,
                 targetUnit = Target?.squadMember?.UnitId, targetGeneration = Target != null ? targetGeneration : 0,
                 worldTargetId = Target?.Enemy == true ? Target.WorldEntityId.ToString("N") : null,
                 worldTarget = Target != null && Target.squadMember == null, targetPoint = Target != null ? Target.transform.position : default,
