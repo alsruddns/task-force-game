@@ -132,24 +132,25 @@ namespace TaskForce.Rts
             else if (definition != null && definition.TryRank(actor.InstallationOwner.Progression, out var rank))
             {
                 string label = UiText.Get(definition.LabelKey);
+                double cooldown = actor.InstallationOwner.SkillOrders.CooldownFor(definition, rank, now);
                 if (definition == SkillCatalog.SelfAid)
                 {
                     expandedDetails = true;
                     var state = actor.InstallationOwner.SkillOrders.Read(definition, now);
-                    details = UiText.Get("SelfAidTooltip", label, rank.Healing, state.Energy, rank.Cooldown) + "\n" +
+                    details = UiText.Get("SelfAidTooltip", label, rank.Healing, state.Energy, cooldown) + "\n" +
                         SelfAidStatus(actor, state.Status, state.Seconds);
                     if (state.Status == SkillResult.Blocked && state.Seconds > 0)
                         details += " · " + UiText.Get("SelfAidCooldown", Math.Ceiling(state.Seconds));
                 }
                 else if (definition.Id == ClassSkills.TrainingBinoculars.Id)
                     details = UiText.Get("SkillBinocularsTooltip", label, rank.Range, rank.AreaRadius,
-                        rank.Duration, rank.Energy, rank.Cooldown);
+                        rank.Duration, rank.Energy, cooldown);
                 else if (definition == ClassSkills.ReconRadar)
                 {
                     expandedDetails = true;
                     var (active, nextExpiry) = command.ActiveEncounter.ReconRadarStatus(actor.InstallationOwner, now);
                     details = UiText.Get("SkillReconRadarTooltip", label, rank.InstallationHealth, rank.Range,
-                        rank.AreaRadius, rank.Duration, rank.Energy, rank.Cooldown) + "\n" +
+                        rank.AreaRadius, rank.Duration, rank.Energy, cooldown) + "\n" +
                         UiText.Get("SkillReconRadarActive", active, Encounter.ReconRadarLimit);
                     if (active > 0)
                         details += " · " + UiText.Get("SkillReconRadarNextExpiry", Math.Ceiling(nextExpiry));
@@ -173,12 +174,12 @@ namespace TaskForce.Rts
                         details += " · " + UiText.Get("SkillBarricadeAtLimit");
                 }
                 else if (definition == ClassSkills.RadioSurvey)
-                    details = UiText.Get("SkillRadioSurveyTooltip", label, rank.AreaRadius, rank.Duration, rank.Energy, rank.Cooldown);
+                    details = UiText.Get("SkillRadioSurveyTooltip", label, rank.AreaRadius, rank.Duration, rank.Energy, cooldown);
                 else if (definition.Id == ClassSkills.RadioNetworkId)
                     details = UiText.Get("SkillRadioNetworkTooltip", label, rank.Range, rank.AreaRadius,
-                        rank.Duration, rank.CooldownReduction * 100, rank.Energy, rank.Cooldown);
+                        rank.Duration, rank.CooldownReduction * 100, rank.Energy, cooldown);
                 else if (definition == ClassSkills.ReconLeap)
-                    details = UiText.Get("SkillReconLeapTooltip", label, rank.Range, rank.Energy, rank.Cooldown);
+                    details = UiText.Get("SkillReconLeapTooltip", label, rank.Range, rank.Energy, cooldown);
                 else if (definition == ClassSkills.SniperModeSelector)
                     details = UiText.Get("SniperModeTooltip", rank.SlowFraction * 100, rank.Duration,
                         ClassSkills.SniperModeEventMP);
@@ -252,13 +253,13 @@ namespace TaskForce.Rts
                 else if (definition.Id == ClassSkills.FirstAidId)
                     details = UiText.Get("SkillMedicAidTooltip", label,
                         Math.Round(rank.Healing * ClassSkills.HealingMultiplier(actor.ClassRole,
-                            actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Training))), rank.Energy, rank.Cooldown);
+                            actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Training))), rank.Energy, cooldown);
                 else if (definition.Id == ClassSkills.InfectionTreatmentId)
                     details = UiText.Get("SkillMedicRecoveryTooltip", label, rank.HealthRecovery, rank.Duration,
-                        rank.Energy, rank.Cooldown);
+                        rank.Energy, cooldown);
                 else if (definition.Id == ClassSkills.ResurrectionId)
                     details = UiText.Get("SkillMedicReviveTooltip", label, rank.RevivalPercent, rank.Preparation,
-                        rank.Energy, rank.Cooldown);
+                        rank.Energy, cooldown);
                 else if (definition == ClassSkills.Firepower || definition.Id is "rifle-stimulant" or "medic-stimulant")
                     details = UiText.Get("SkillTimedBuffTooltip", label, rank.Duration, rank.Energy, rank.Cooldown);
             }

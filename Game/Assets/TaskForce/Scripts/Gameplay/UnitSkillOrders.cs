@@ -454,7 +454,7 @@ namespace TaskForce.Rts
                 Recharge(selfAid, initialRank, now);
             foreach (var pair in recharges)
                 if (pair.Key.TryRank(unit.Progression, out var rank))
-                    pair.Value.Update(now, actor.EffectiveCharges(pair.Key, rank.Charges), Cooldown(pair.Key, rank, now));
+                    pair.Value.Update(now, actor.EffectiveCharges(pair.Key, rank.Charges), CooldownFor(pair.Key, rank, now));
         }
 
         private bool AdvanceRecovery(double now)
@@ -638,7 +638,7 @@ namespace TaskForce.Rts
             }
             if (now < prepareUntil) return false;
             // The just-placed network must not discount the cast that creates it.
-            double? cooldownBeforePlacement = skill.Id == ClassSkills.RadioNetworkId ? Cooldown(skill, rank, now) : null;
+            double? cooldownBeforePlacement = skill.Id == ClassSkills.RadioNetworkId ? CooldownFor(skill, rank, now) : null;
             if (skill.TryCommit?.Invoke(actor, current.Target, rank) == false) return RejectCurrent(SkillResult.InvalidTarget);
             if (!SpendSkill(skill, rank, recharge, now, cooldownBeforePlacement)) { Fail(SkillResult.Energy); return true; }
             if (skill.TryCommit != null)
@@ -657,7 +657,7 @@ namespace TaskForce.Rts
             bool paid = skill == ClassSkills.EngineerCompanion
                 ? actor.TrySpendEnergy(rank.Energy) : actor.PaySkillEnergy(rank.Energy, now);
             if (!paid) return false;
-            recharge.Spend(now, cooldown ?? Cooldown(skill, rank, now), skill.UseLock);
+            recharge.Spend(now, cooldown ?? CooldownFor(skill, rank, now), skill.UseLock);
             actor.RecordUse(skill.Id, skill: true);
             return true;
         }
@@ -672,7 +672,7 @@ namespace TaskForce.Rts
         private int EnergyCost(SkillDefinition skill, SkillRankData rank, double now) =>
             skill == ClassSkills.EngineerCompanion ? rank.Energy : actor.SkillEnergyCost(rank.Energy, now);
 
-        private double Cooldown(SkillDefinition skill, SkillRankData rank, double now)
+        internal double CooldownFor(SkillDefinition skill, SkillRankData rank, double now)
         {
             if (skill == ClassSkills.EngineerCompanion) return rank.Cooldown;
             return rank.Cooldown > 0 ? Math.Max(1, actor.EffectiveSkillCooldown(rank.Cooldown) * actor.SkillCooldownFactorAt(now)) : 0;
@@ -685,7 +685,7 @@ namespace TaskForce.Rts
                 recharge = new SkillRecharge();
                 recharges.Add(skill, recharge);
             }
-            recharge.Update(now, actor.EffectiveCharges(skill, data.Charges), Cooldown(skill, data, now));
+            recharge.Update(now, actor.EffectiveCharges(skill, data.Charges), CooldownFor(skill, data, now));
             return recharge;
         }
 

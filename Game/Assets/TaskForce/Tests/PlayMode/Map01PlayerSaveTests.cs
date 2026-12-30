@@ -4693,6 +4693,101 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator CarriedCommunicationsGearShowsAndAppliesRecoveryCooldownAcrossTransferAndContinue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+            yield return null;
+
+            var donor = command.SquadMembers[0];
+            var recipient = command.SquadMembers[1];
+            const string gearId = "gear.communications";
+            encounter.AdvanceFarm(840);
+            Assert.That(encounter.SupplyCrates.Any(crate => crate.Source == SupplySource.Farm &&
+                crate.Equipment?.Id == gearId), Is.False);
+
+            yield return PrepareRecoveryTooltip(donor);
+            CheckTooltip(30);
+            encounter.AdvanceFarm(1890);
+            var supply = encounter.SupplyCrates.First(crate => crate.Source == SupplySource.Farm &&
+                crate.Equipment?.Id == gearId);
+            Assert.That(donor.Navigation.Agent.Warp(supply.Position), Is.True);
+            Assert.That(recipient.Navigation.Agent.Warp(supply.Position), Is.True);
+            Assert.That(encounter.TakeTargetedSupply(donor, supply, supply.Revision), Is.EqualTo(SupplyActionResult.Collected));
+            var gear = donor.Inventory.At(0);
+            Assert.That(gear.Definition.Id, Is.EqualTo(gearId));
+            yield return new WaitForSecondsRealtime(.16f);
+            CheckTooltip(27);
+
+            var donorActor = donor.GetComponent<Combatant>();
+            donorActor.ReceiveDirectHealthDamage(10, origin: MatchDamageOrigin.Status);
+            Click("Skill Q");
+            Assert.That(donor.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
+            Assert.That(Remaining(donor), Is.EqualTo(27).Within(.01));
+            double beforeTransfer = Remaining(donor);
+            Assert.That(command.TransferInventory(donor, recipient, 0, 1), Is.EqualTo(SupplyActionResult.ItemsTransferred));
+            Assert.That(recipient.Inventory.At(0), Is.SameAs(gear));
+            Assert.That(Remaining(donor), Is.EqualTo(beforeTransfer).Within(.01));
+            yield return new WaitForSecondsRealtime(.16f);
+            CheckTooltip(30);
+
+            yield return PrepareRecoveryTooltip(recipient);
+            CheckTooltip(27);
+            recipient.GetComponent<Combatant>().ReceiveDirectHealthDamage(10, origin: MatchDamageOrigin.Status);
+            Click("Skill Q");
+            Assert.That(recipient.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
+            Assert.That(Remaining(recipient), Is.EqualTo(27).Within(.01));
+
+            const string saveName = "Communications gear cooldown";
+            yield return SaveGeneratorAndReturn(profile, saveName);
+            (command, _) = ContinueGeneratorSave(profile, saveName);
+            yield return null;
+            donor = command.SquadMembers[0];
+            recipient = command.SquadMembers[1];
+            Assert.That(recipient.Inventory.At(0).InstanceId, Is.EqualTo(gear.InstanceId));
+            Assert.That(donor.Inventory.Count(gearId), Is.Zero);
+            yield return PrepareRecoveryTooltip(recipient);
+            CheckTooltip(27);
+            Assert.That(Remaining(recipient), Is.InRange(23, 27));
+            double beforeDrop = Remaining(recipient);
+            Assert.That(command.DropInventory(recipient, 0, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+            Assert.That(Remaining(recipient), Is.EqualTo(beforeDrop).Within(.01));
+            yield return new WaitForSecondsRealtime(.16f);
+            CheckTooltip(30);
+
+            IEnumerator PrepareRecoveryTooltip(SquadUnit member)
+            {
+                command.GetComponent<UnitSelection>().SelectSingle(member, false);
+                if (member.Progression.SkillRank(GrowthSkill.Training) == 0)
+                {
+                    var hud = Object.FindFirstObjectByType<PrototypeHud>();
+                    Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                    Click("Invest Training");
+                    Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                }
+                yield return new WaitForSecondsRealtime(.16f);
+                if (!command.AuxiliarySkills) Click("Toggle Skills");
+                yield return new WaitForSecondsRealtime(.16f);
+                GameObject.Find("Skill Q").GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerEnter(null);
+                yield return new WaitForSecondsRealtime(.16f);
+            }
+
+            static double Remaining(SquadUnit member) =>
+                member.SkillOrders.Read(SkillCatalog.SelfAid, Time.timeAsDouble).Seconds;
+
+            static void CheckTooltip(int expectedCooldown) =>
+                Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text, Does.Contain(
+                    UiText.Get("SelfAidTooltip", UiText.Get("SkillSelfAid"), 25, 20, expectedCooldown)));
+        }
+
+        [UnityTest]
         public IEnumerator ApprovedLightFrameMovesWithItsOwnerAndRestoresAttachedInstance()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
