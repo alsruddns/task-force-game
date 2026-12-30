@@ -80,10 +80,12 @@ namespace TaskForce.Rts
             if (DevelopmentTrainingPaused || DevelopmentSkillMember is not { Health: > 0 } member)
                 return SupplyActionResult.SelectOneLivingMember;
             if (member.DevelopmentActionLocked) return SupplyActionResult.ActionBlocked;
-            ClearDevelopmentPointAim();
-            return member.RevivalTarget.HasValue || member.PendingRadioSlot.HasValue ||
-                trainingRoster.InstallationOrders.ContainsKey(member.Member.Id)
-                ? SupplyActionResult.Treating : member.BeginDevelopmentItem(slot);
+            if (member.Inventory.IsUsing || member.RevivalTarget.HasValue || member.PendingRadioSlot.HasValue ||
+                trainingRoster.InstallationOrders.ContainsKey(member.Member.Id)) return SupplyActionResult.Treating;
+            var result = member.BeginDevelopmentItem(slot);
+            if (result is SupplyActionResult.Treating or SupplyActionResult.ItemApplied)
+                ClearDevelopmentPointAim();
+            return result;
         }
 
         internal bool CancelDevelopmentItem() => DevelopmentSkillMember?.CancelDevelopmentItem() == true;

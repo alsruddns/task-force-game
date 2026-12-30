@@ -10,6 +10,59 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentPlacementBoundaryTests
     {
         [UnityTest]
+        public IEnumerator RejectedTrainingItemKeepsPlacementAimAndMovementUntilExplicitCancel()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01Floors");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+
+            var panel = command.OpenDevelopmentRoster();
+            try
+            {
+                Assert.That(panel.Roster.Add(ClassSkills.Engineer), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var member = command.DevelopmentSkillMember;
+                var unit = command.DevelopmentTrainingUnits.Single();
+                var input = Object.FindFirstObjectByType<RtsInputController>();
+                var kit = new ItemInstance(InventoryCatalog.FindPickup("rest-site"));
+                var recovery = new ItemInstance(InventoryCatalog.FindPickup("gear.medical"))
+                {
+                    ReuseReadyAt = panel.Roster.Clock + 30
+                };
+                Assert.That(member.Inventory.TryStore(kit), Is.True);
+                Assert.That(member.Inventory.TryStore(recovery), Is.True);
+                int kitSlot = Enumerable.Range(0, member.Inventory.Capacity).Single(index => member.Inventory.At(index) == kit);
+                int recoverySlot = Enumerable.Range(0, member.Inventory.Capacity).Single(index => member.Inventory.At(index) == recovery);
+                var origin = unit.transform.position;
+                Assert.That(unit.Navigation.TrySpawnPosition(origin + Vector3.forward * 10, 5, out var destination), Is.True);
+                Assert.That(command.MoveSelected(destination).MovedCount, Is.EqualTo(1));
+                Assert.That(command.AimDevelopmentInstallation(kitSlot), Is.True);
+                Assert.That(command.ConfirmDevelopmentInstallation(origin + Vector3.up * 20), Is.False);
+
+                double energy = member.Energy;
+                double readyAt = recovery.ReuseReadyAt;
+                Assert.That(command.UseDevelopmentItem(recoverySlot), Is.EqualTo(SupplyActionResult.ItemUnavailable));
+                Assert.That(command.DevelopmentInstallationAiming, Is.True);
+                Assert.That(input.CancelDevelopmentTrainingGesture(), Is.True);
+                Assert.That(command.DevelopmentInstallationAiming, Is.False);
+                Assert.That(unit.Navigation.HasDestination, Is.True);
+                Assert.That(unit.Navigation.Destination, Is.EqualTo(destination));
+                Assert.That(member.Energy, Is.EqualTo(energy));
+                Assert.That(member.Inventory.At(kitSlot), Is.SameAs(kit));
+                Assert.That(member.Inventory.At(recoverySlot), Is.SameAs(recovery));
+                Assert.That(recovery.ReuseReadyAt, Is.EqualTo(readyAt));
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator TrainingSupportUsesWalkableRampAndRejectsOccupiedAndUnsupportedGround()
         {
             yield return SceneManager.LoadSceneAsync("Map01Floors");
