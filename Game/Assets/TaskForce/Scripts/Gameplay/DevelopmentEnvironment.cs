@@ -16,8 +16,9 @@ namespace TaskForce.Rts
         private readonly WindCycle wind;
         internal WorldClock World { get; }
         internal WeatherCycle Weather { get; }
-        internal WindState Wind => wind.At(Weather.Snapshot.elapsed);
-        internal double WindRemaining => WindCycle.SecondsUntilChange(Weather.Snapshot.elapsed);
+        internal double Elapsed => Weather.Snapshot.elapsed;
+        internal WindState Wind => wind.At(Elapsed);
+        internal double WindRemaining => WindCycle.SecondsUntilChange(Elapsed);
 
         internal DevelopmentEnvironment(Map01Layout map, int seed, bool permanentNight)
         {

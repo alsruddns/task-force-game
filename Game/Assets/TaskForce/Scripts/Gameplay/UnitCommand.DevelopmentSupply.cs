@@ -129,6 +129,7 @@ namespace TaskForce.Rts
                 return ReportDevelopmentPickup(SupplyActionResult.NoCrateInRange);
             var result = Take(trainingRoster.TrainingSupplies);
             if (result == SupplyActionResult.NoCrateInRange) result = Take(trainingRoster.FixedSupplies);
+            if (result == SupplyActionResult.NoCrateInRange) result = Take(trainingRoster.ScheduledSupplies);
             return ReportDevelopmentPickup(result);
 
             SupplyActionResult Take(List<SupplyCrate> crates)
@@ -139,9 +140,9 @@ namespace TaskForce.Rts
                     var crate = crates[i];
                     if (!crate.InRange(origin) || !floors.TryResolveAreaFloor(crate.Position, out int supplyFloor) ||
                         floor != supplyFloor) continue;
-                    status = crate.TakeLoose(member.Inventory);
+                    status = crate.Take(member.Inventory, alive: true, origin);
                     if (status != SupplyActionResult.Collected) continue;
-                    crates.RemoveAt(i);
+                    if (crate.IsEmpty) crates.RemoveAt(i);
                     break;
                 }
                 return status;

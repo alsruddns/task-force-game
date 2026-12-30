@@ -7,6 +7,13 @@ namespace TaskForce.Rts
     {
         private void DrawTrainingSupply(DevelopmentRosterMember member)
         {
+            var schedule = roster.SupplySchedule;
+            double elapsed = roster.Environment.Elapsed;
+            int tier = elapsed < ScheduledLootSession.TierTwoAt ? 1 : elapsed < ScheduledLootSession.TierThreeAt ? 2 : 3;
+            int remaining = (int)System.Math.Ceiling(schedule.NextSeconds - elapsed);
+            GUILayout.Label($"{Local("훈련 정기 보급", "Training supply rotation")} · LV{tier} · " +
+                $"{Local("다음", "Next")} {UiText.MinutesSeconds(remaining)}");
+            GUILayout.Label(Local("고정 지점에 허용 품목만 생성합니다.", "Only permitted items drop at fixed sites."));
             if (command.DevelopmentSupplyAiming)
             {
                 GUILayout.Label(Local("맵 좌클릭 위치 지정 · 우클릭 또는 Esc 취소", "Left click a map location · right click or Esc to cancel"));
@@ -17,7 +24,8 @@ namespace TaskForce.Rts
                 GUILayout.Label($"{Local("보급 도착", "Supplies arrive in")} {member.Logistics.SupplyRemaining(member.Clock):0.0}s");
                 if (GUILayout.Button(Local("보급 취소", "Cancel delivery"))) command.CancelDevelopmentSupply();
             }
-            if (command.DevelopmentSupplies.Count > 0 || command.DevelopmentFixedSupplies.Count > 0)
+            if (command.DevelopmentSupplies.Count > 0 || command.DevelopmentFixedSupplies.Count > 0 ||
+                command.DevelopmentScheduledSupplies.Count > 0)
             {
                 GUILayout.Label(Local("같은 층에서 보급품 가까이 이동해 획득하세요.",
                     "Move near the supplies on the same floor to collect them."));
@@ -50,7 +58,8 @@ namespace TaskForce.Rts
                             $"{Local("공유 시야", "Shared reveal")} {area.Radius:0}m");
                 }
             }
-            foreach (var pile in command.DevelopmentSupplies.Concat(command.DevelopmentFixedSupplies).GroupBy(crate => crate.Position))
+            foreach (var pile in command.DevelopmentSupplies.Concat(command.DevelopmentFixedSupplies)
+                .Concat(command.DevelopmentScheduledSupplies).GroupBy(crate => crate.Position))
             {
                 var position = camera.WorldToScreenPoint(pile.Key);
                 if (position.z < camera.nearClipPlane || ContainsPointer(position)) continue;

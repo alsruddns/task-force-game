@@ -7,12 +7,13 @@ namespace TaskForce.Rts
 {
     internal sealed class DevelopmentTrainingCheckpoint
     {
-        internal const string Format = "qa16-training:7";
+        internal const string Format = "qa16-training:8";
         internal string Kind = Format, TeamName;
         internal int Leader, Inspected;
         internal DevelopmentMemberSnapshot[] Members;
         internal int[] Selected;
-        internal SupplyCheckpoint[] Supplies, FixedSupplies;
+        internal SupplyCheckpoint[] Supplies, FixedSupplies, ScheduledSupplies;
+        internal DevelopmentSupplyScheduleCheckpoint SupplySchedule;
         internal InventorySlotCheckpoint[] Locker;
         internal Vector3? LockerPoint;
         internal RevealCheckpoint[] Reveals;
@@ -49,6 +50,7 @@ namespace TaskForce.Rts
                 Environment = Environment.Capture(), Paused = paused,
                 Locker = Locker.CaptureInventory(Clock).slots, LockerPoint = LockerPoint,
                 FixedSupplies = CaptureCrates(FixedSupplies, floor),
+                ScheduledSupplies = CaptureCrates(ScheduledSupplies, floor), SupplySchedule = SupplySchedule.Capture(),
                 Inspected = Selected?.Member.Id ?? Formation.Leader.Id,
                 Selected = selected.Select(unit => unit.DeploymentMember.Id).ToArray(),
                 Members = units.Select(unit => StateFor(unit.DeploymentMember).CaptureMember(unit.Navigation)).ToArray(),
@@ -61,7 +63,7 @@ namespace TaskForce.Rts
             crates.Where(crate => !crate.IsEmpty).Select(crate => crate.CaptureSupply(Clock, floor(crate.Position))).ToArray();
 
         internal static DevelopmentRoster RestoreTraining(DevelopmentTrainingCheckpoint saved, FormationSettings formation,
-            float stamina, Func<string, ItemDefinition> resolve, Func<Vector3, bool> validPoint, Map01Layout map)
+            float stamina, Func<string, ItemDefinition> resolve, Func<Vector3, bool> validPoint, Map01Layout map, float pickupDistance)
         {
             if (saved?.Kind != DevelopmentTrainingCheckpoint.Format || saved.Members == null || saved.Members.Length == 0 ||
                 saved.Members.Length > formation.maxSquadSize || saved.Selected == null ||
@@ -92,7 +94,11 @@ namespace TaskForce.Rts
             roster.Formation.SetLeader(leader.Member);
             roster.Selected = inspected;
 
-            if (!RestoreCrates(saved.Supplies, roster.TrainingSupplies, SupplySource.RadioSupport) ||
+            roster.SupplySchedule = DevelopmentSupplySchedule.Restore(saved.SupplySchedule, map, environment,
+                resolve, validPoint, pickupDistance);
+            if (roster.SupplySchedule == null ||
+                !RestoreCrates(saved.ScheduledSupplies, roster.ScheduledSupplies, SupplySource.ScheduledFarmQa) ||
+                !RestoreCrates(saved.Supplies, roster.TrainingSupplies, SupplySource.RadioSupport) ||
                 !RestoreCrates(saved.FixedSupplies, roster.FixedSupplies, SupplySource.Fixed) ||
                 (saved.LockerPoint.HasValue && !validPoint(saved.LockerPoint.Value))) return null;
             roster.FixedSuppliesPopulated = true;
@@ -109,11 +115,16 @@ namespace TaskForce.Rts
                 if (snapshots == null) return false;
                 foreach (var crate in snapshots)
                 {
-                    if (crate?.Valid != true || crate.source != source || crate.storage != SupplyStorage.Loose ||
+                    if (crate?.Valid != true || crate.source != source ||
+                        (source != SupplySource.ScheduledFarmQa && crate.storage != SupplyStorage.Loose) ||
                         !validPoint(crate.position) || !UniqueId(crate.id, ids)) return false;
                     var items = crate.items.Select(item => ItemInstance.FromCheckpoint(item, resolve, ids, 0, 0)).ToArray();
                     if (items.Any(item => item == null || !item.Definition.SameDefinition(items[0].Definition)) ||
                         (source == SupplySource.Fixed && !UnitCommand.DevelopmentFixedItem(items[0].Definition))) return false;
+                    if (source == SupplySource.ScheduledFarmQa &&
+                        (!DevelopmentSupplySchedule.Allows(items[0].Definition) || !roster.SupplySchedule.IsStation(crate.position) ||
+                         crate.storage != (items[0].Definition.Kind == ItemKind.Armor ? SupplyStorage.Equipment : SupplyStorage.Loose)))
+                        return false;
                     crates.Add(SupplyCrate.RestorePreview(crate, items));
                 }
                 return true;

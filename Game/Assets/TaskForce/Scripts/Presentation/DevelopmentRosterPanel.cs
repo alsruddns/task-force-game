@@ -249,6 +249,8 @@ namespace TaskForce.Rts
             bool eligible = CurrentSkillMember == member && !command.DevelopmentTrainingPaused && !InvestmentOpen;
             var inventory = member.Inventory;
             GUILayout.Label($"{Local("과적 기준", "Load threshold")} {inventory.ReserveLimit}");
+            if (inventory.At(UnitInventory.ArmorSlot) is { } armor)
+                GUILayout.Label($"{Local("보호 장비", "Protective gear")} · {armor.Definition.Id}");
             if (member.HealthEnhancementRemaining > 0)
                 GUILayout.Label($"{Local("체력 강화", "Health boost")} {member.HealthEnhancementRemaining:0.0}s");
             if (member.MobilityEnhancementRemaining > 0)

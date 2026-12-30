@@ -8,6 +8,8 @@ namespace TaskForce.Rts
     {
         internal IReadOnlyList<SupplyCrate> DevelopmentFixedSupplies => trainingRoster?.FixedSupplies as IReadOnlyList<SupplyCrate>
             ?? System.Array.Empty<SupplyCrate>();
+        internal IReadOnlyList<SupplyCrate> DevelopmentScheduledSupplies => trainingRoster?.ScheduledSupplies as IReadOnlyList<SupplyCrate>
+            ?? System.Array.Empty<SupplyCrate>();
         internal UnitInventory DevelopmentLocker => trainingRoster?.Locker;
         internal bool DevelopmentLockerAvailable => DevelopmentSkillMember is { Health: > 0 } &&
             !DevelopmentTrainingPaused && trainingRoster.LockerPoint is Vector3 point &&
@@ -21,6 +23,7 @@ namespace TaskForce.Rts
             var placement = new MapSupplyPlacement(mapPreview);
             var supplies = settings.supplies;
             var occupied = new HashSet<Vector3>();
+            var stations = new HashSet<Vector3>();
             var aid = ItemDefinition.ForSupply(supplies.treatment);
 
             foreach (var point in supplies.cratePositions ?? System.Array.Empty<Vector3>())
@@ -35,20 +38,27 @@ namespace TaskForce.Rts
                         roster.LockerPoint = locker;
                     continue;
                 }
+                if (definition?.Kind == ItemKind.Armor && DevelopmentSupplySchedule.Allows(definition) &&
+                    placement.TryResolve(row.position, row.floor, out var equipmentPoint)) stations.Add(equipmentPoint);
                 TryAddFixed(definition, row.position, row.floor, row.quantity);
             }
+
+            var points = stations.OrderBy(point => point.x).ThenBy(point => point.z).ThenBy(point => point.y).ToArray();
+            roster.SupplySchedule = DevelopmentSupplySchedule.Start(mapPreview, points, roster.Environment,
+                ResolveDevelopmentItem, supplies.pickupDistance);
 
             void TryAddFixed(ItemDefinition definition, Vector3 requested, int floor, int quantity)
             {
                 if (!DevelopmentFixedItem(definition) || quantity < 1 ||
                     !placement.TryResolve(requested, floor, out var point) || !occupied.Add(point)) return;
+                stations.Add(point);
                 var items = Enumerable.Range(0, quantity).Select(_ => new ItemInstance(definition)).ToArray();
                 roster.FixedSupplies.Add(new SupplyCrate(point, items, supplies.pickupDistance, SupplySource.Fixed));
             }
         }
 
         internal static bool DevelopmentFixedItem(ItemDefinition definition) =>
-            UnitInventory.IsDevelopmentConsumable(definition) || definition?.Effect == ItemEffect.Backpack;
+            UnitInventory.IsDevelopmentConsumable(definition) || definition?.Effect is ItemEffect.Backpack or ItemEffect.EnergyPack;
 
         internal SupplyActionResult UseDevelopmentItem(int slot)
         {

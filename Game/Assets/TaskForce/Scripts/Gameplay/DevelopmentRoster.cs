@@ -16,6 +16,8 @@ namespace TaskForce.Rts
         internal bool Started { get; private set; }
         internal List<SupplyCrate> TrainingSupplies { get; } = new();
         internal List<SupplyCrate> FixedSupplies { get; } = new();
+        internal List<SupplyCrate> ScheduledSupplies { get; } = new();
+        internal DevelopmentSupplySchedule SupplySchedule { get; set; }
         internal bool FixedSuppliesPopulated { get; set; }
         internal UnitInventory Locker { get; private set; } = UnitInventory.CreateStorage();
         internal UnityEngine.Vector3? LockerPoint { get; set; }
@@ -88,7 +90,11 @@ namespace TaskForce.Rts
         {
             if (!Started || !double.IsFinite(seconds) || seconds <= 0) return;
             Clock += seconds;
-            Environment?.Advance(seconds);
+            if (Environment != null)
+            {
+                Environment.Advance(seconds);
+                SupplySchedule?.Advance(Environment.Elapsed, ScheduledSupplies);
+            }
             Reveals.RemoveExpired(Clock);
             BurnExercise.Advance(seconds);
             BioExercises.Advance(seconds);

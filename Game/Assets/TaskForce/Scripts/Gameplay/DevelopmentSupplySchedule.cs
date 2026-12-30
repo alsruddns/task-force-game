@@ -1,0 +1,126 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    internal sealed class DevelopmentSupplySchedule
+    {
+        private const int SeedSalt = 0x51a601;
+        // Keep the original basic tickets so disallowed results are skipped without rerolling.
+        private static readonly LootCandidate[] Catalog = FarmPolicy.ApprovedBasicSupplies
+            .Select(row => new LootCandidate(row.id, LootGroup.Basic, weight: row.weight, quantity: row.quantity))
+            .Concat(FarmPolicy.ApprovedArmors.Where(row => IsTrainingArmor(row.Id)))
+            .Concat(EquipmentContent.ApprovedOtherGear.Where(item => IsTrainingGear(item.Id))
+                .Select(item => new LootCandidate(item.Id, LootGroup.OtherEquipment, tier: item.Level)))
+            .ToArray();
+
+        private readonly ScheduledLootSession rolls;
+        private readonly Map01Layout map;
+        private readonly Vector3[] stations;
+        private readonly HashSet<(LootGroup Group, Vector3 Point)> used = new();
+        private readonly Func<string, ItemDefinition> resolve;
+        private readonly float pickupDistance;
+        private long placementCycle = -1;
+        internal int Cycles => rolls.Cycles;
+        internal long NextSeconds => rolls.NextSeconds;
+        internal int GeneratedTierThree(string id) => rolls.SuccessfulTierThree(id);
+
+        private static bool IsTrainingArmor(string id) => id is "armor.light" or "armor.reinforced" or "armor.special-suit" or "armor.heavy";
+        private static bool IsTrainingGear(string id) => id is "gear.backpack" or "gear.energy";
+
+        internal static bool Allows(ItemDefinition item) => item != null &&
+            (UnitInventory.IsDevelopmentConsumable(item) || IsTrainingGear(item.Id) || IsTrainingArmor(item.Id));
+
+        private static int Seed(DevelopmentEnvironment environment) => environment.Capture().Seed ^ SeedSalt;
+
+        private DevelopmentSupplySchedule(ScheduledLootSession rolls, Map01Layout map, Vector3[] stations,
+            Func<string, ItemDefinition> resolve, float pickupDistance)
+        {
+            this.rolls = rolls;
+            this.map = map;
+            this.stations = stations;
+            this.resolve = resolve;
+            this.pickupDistance = pickupDistance;
+        }
+
+        internal static DevelopmentSupplySchedule Start(Map01Layout map, Vector3[] stations, DevelopmentEnvironment environment,
+            Func<string, ItemDefinition> resolve, float pickupDistance)
+        {
+            var rolls = new ScheduledLootSession(Catalog, map.regions.Length, map.farming.minimumPerRegion,
+                Seed(environment), splitEquipment: true);
+            // Fixed supplies already populate at time zero. The first scheduled delivery is at 210 seconds.
+            rolls.Advance(0, (_, _) => FarmPlacement.Unsupported);
+            return new DevelopmentSupplySchedule(rolls, map, stations, resolve, pickupDistance);
+        }
+
+        internal void Advance(double elapsed, List<SupplyCrate> ground)
+        {
+            if (elapsed < NextSeconds) return;
+            rolls.Advance(elapsed, Place);
+
+            FarmPlacement Place(LootSlot slot, LootCandidate candidate)
+            {
+                var definition = resolve(candidate.Id);
+                if (!Allows(definition)) return FarmPlacement.Unsupported;
+                if (placementCycle != slot.Seconds)
+                {
+                    placementCycle = slot.Seconds;
+                    used.Clear();
+                }
+
+                foreach (var point in stations)
+                {
+                    if (slot.Region >= 0 && !InRegion(point, slot.Region)) continue;
+                    if (!used.Add((slot.Group, point))) continue;
+                    const SupplySource source = SupplySource.ScheduledFarmQa;
+                    var crate = definition.Kind == ItemKind.Armor
+                        ? new SupplyCrate(point, new ItemInstance(definition), pickupDistance, source)
+                        : new SupplyCrate(point, Enumerable.Range(0, candidate.Quantity)
+                            .Select(_ => new ItemInstance(definition)).ToArray(), pickupDistance, source);
+                    ground.Add(crate);
+                    return FarmPlacement.Spawned;
+                }
+                return FarmPlacement.NoPosition;
+            }
+        }
+
+        private bool InRegion(Vector3 point, int region)
+        {
+            Vector2 center = map.regions[region].center;
+            var offset = MapRoute.Flat(point) - center;
+            return Mathf.Abs(offset.x) <= map.farmingRegionRadius && Mathf.Abs(offset.y) <= map.farmingRegionRadius;
+        }
+
+        internal DevelopmentSupplyScheduleCheckpoint Capture() => new()
+        {
+            Rolls = rolls.Capture(), Stations = (Vector3[])stations.Clone()
+        };
+
+        internal bool IsStation(Vector3 point) => Array.IndexOf(stations, point) >= 0;
+
+        internal static DevelopmentSupplySchedule Restore(DevelopmentSupplyScheduleCheckpoint saved, Map01Layout map,
+            DevelopmentEnvironment environment, Func<string, ItemDefinition> resolve, Func<Vector3, bool> validPoint,
+            float pickupDistance)
+        {
+            var state = saved?.Rolls;
+            var stations = saved?.Stations;
+            if (state == null || stations == null || stations.Distinct().Count() != stations.Length ||
+                stations.Any(point => !validPoint(point)) || state.choice.seed != Seed(environment) ||
+                state.regions != map.regions.Length || state.minimumPerRegion != map.farming.minimumPerRegion ||
+                !state.splitEquipment || state.occupiedSeatQa || state.fixedGenerators != 0 ||
+                state.cycles != 1 + (long)(environment.Elapsed / ScheduledLootSession.IntervalSeconds))
+                return null;
+            var rolls = ScheduledLootSession.Restore(state, Catalog);
+            if (rolls == null || state.successful.Any(row => !Allows(resolve(row.id)))) return null;
+            return new DevelopmentSupplySchedule(rolls, map, (Vector3[])stations.Clone(), resolve, pickupDistance);
+        }
+    }
+
+    internal sealed class DevelopmentSupplyScheduleCheckpoint
+    {
+        internal ScheduledLootCheckpoint Rolls;
+        internal Vector3[] Stations;
+    }
+}
