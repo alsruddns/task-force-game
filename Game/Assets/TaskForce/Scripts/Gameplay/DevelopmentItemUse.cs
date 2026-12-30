@@ -66,7 +66,7 @@ namespace TaskForce.Rts
             {
                 ItemEffect.Energy => CanExerciseRecovery && Energy < MaximumEnergy,
                 ItemEffect.Stamina => navigation?.CanRestoreStamina == true,
-                ItemEffect.HealthUp => CanExerciseRecovery,
+                ItemEffect.HealthUp => CanExerciseRecovery || HasLegacySupportResources,
                 ItemEffect.Mobility => Member.RoleId != ClassSkills.Rifleman || DevelopmentMedicMovement.Remaining <= 0,
                 _ => false
             };
@@ -88,6 +88,7 @@ namespace TaskForce.Rts
                 case ItemEffect.Energy: RestoreDevelopmentEnergy(definition.Magnitude); break;
                 case ItemEffect.Stamina: navigation.RestoreStamina(definition.Magnitude); break;
                 case ItemEffect.HealthUp:
+                    if (HasLegacySupportResources) legacyHealth = Health;
                     healthUntil = clock + definition.Duration;
                     SetHealthEnhancement((int)definition.Magnitude);
                     break;
@@ -121,6 +122,8 @@ namespace TaskForce.Rts
             support?.SetHealthEnhancement(value);
             demolition?.SetHealthEnhancement(value);
             logistics?.SetHealthEnhancement(value);
+            if (HasLegacySupportResources && legacyHealth.HasValue)
+                legacyHealth = System.Math.Min(legacyHealth.Value, MaximumHealth);
         }
     }
 }

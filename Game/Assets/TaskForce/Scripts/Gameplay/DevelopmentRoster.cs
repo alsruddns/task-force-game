@@ -155,7 +155,8 @@ namespace TaskForce.Rts
             demolition?.Preview(slot)?.Rank ?? support?.SkillPreview(slot) ?? logistics?.SupplyPreview(slot) ??
             (slot == GrowthSkill.R ? vitals?.UltimatePreview() : null);
         internal int MaximumHealth => demolition?.MaximumHealth ?? vitals?.MaximumHealth ?? support?.MaximumHealth ?? logistics?.MaximumHealth ??
-            (baseline.Health + Vital(GrowthAttribute.Health));
+            (baseline.Health + Vital(GrowthAttribute.Health) +
+                (HasLegacySupportResources && healthUntil > clock ? (int)HealthEnhancer.Magnitude : 0));
         internal int MaximumEnergy => demolition?.MaximumEnergy ?? vitals?.MaximumEnergy ?? support?.MaximumEnergy ?? logistics?.MaximumEnergy ??
             (baseline.Energy + Vital(GrowthAttribute.Energy) + (HasLegacySupportResources
                 ? Inventory.PassiveCapacity(ItemEffect.EnergyPack) +

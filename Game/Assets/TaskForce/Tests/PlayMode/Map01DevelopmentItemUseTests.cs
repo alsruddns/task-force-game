@@ -10,6 +10,65 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentItemUseTests
     {
         [UnityTest]
+        public IEnumerator ExistingRoleHealthEnhancerRefreshesAcrossCheckpointAndClampsAtExpiry()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+
+            var panel = command.OpenDevelopmentRoster();
+            try
+            {
+                Assert.That(panel.Roster.Add(ClassSkills.Rifleman), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var member = command.DevelopmentSkillMember;
+                var enhancer = InventoryCatalog.FindPickup("health-up");
+                int baseMaximum = member.MaximumHealth;
+                Assert.That(member.Inventory.TryStore(new ItemInstance(enhancer)), Is.True);
+                Assert.That(member.Inventory.TryStore(new ItemInstance(enhancer)), Is.True);
+                int slot = Enumerable.Range(0, member.Inventory.Capacity)
+                    .Single(index => member.Inventory.At(index)?.Definition.Id == enhancer.Id);
+
+                Assert.That(command.UseDevelopmentItem(slot), Is.EqualTo(SupplyActionResult.Treating));
+                panel.Roster.Advance(enhancer.UseTime);
+                Assert.That(member.Health, Is.EqualTo(baseMaximum));
+                Assert.That(member.MaximumHealth, Is.EqualTo(baseMaximum + enhancer.Magnitude));
+                panel.Roster.Advance(15);
+                Assert.That(member.Health, Is.GreaterThan(baseMaximum));
+                double earlierRemaining = member.HealthEnhancementRemaining;
+                double healthBeforeRefresh = member.Health;
+                Assert.That(command.UseDevelopmentItem(slot), Is.EqualTo(SupplyActionResult.Treating));
+                panel.Roster.Advance(enhancer.UseTime);
+                Assert.That(member.Inventory.Count(enhancer.Id), Is.Zero);
+                Assert.That(member.MaximumHealth, Is.EqualTo(baseMaximum + enhancer.Magnitude));
+                Assert.That(member.HealthEnhancementRemaining, Is.EqualTo(enhancer.Duration).And.GreaterThan(earlierRemaining));
+                Assert.That(member.Health, Is.EqualTo(healthBeforeRefresh + enhancer.UseTime * member.HealthRecovery.Value).Within(.0001));
+
+                double savedHealth = member.Health;
+                Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+                Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+                member = command.DevelopmentSkillMember;
+                Assert.That(member.Health, Is.EqualTo(savedHealth));
+                Assert.That(member.MaximumHealth, Is.EqualTo(baseMaximum + enhancer.Magnitude));
+                panel.Roster.Advance(member.HealthEnhancementRemaining - .25);
+                Assert.That(member.Health, Is.GreaterThan(baseMaximum));
+                Assert.That(member.HealthEnhancementRemaining, Is.EqualTo(.25).Within(.0001));
+                panel.Roster.Advance(.25);
+                Assert.That(member.HealthEnhancementRemaining, Is.Zero);
+                Assert.That(member.Health, Is.EqualTo(baseMaximum));
+                Assert.That(member.MaximumHealth, Is.EqualTo(baseMaximum));
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator FixedPickupAndLogisticsStackSurviveUseAndLockerCheckpoint()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

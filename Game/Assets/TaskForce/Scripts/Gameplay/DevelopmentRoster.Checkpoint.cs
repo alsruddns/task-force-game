@@ -280,7 +280,8 @@ namespace TaskForce.Rts
             if (!CheckpointNumber.Time(row.HealthEnhancementRemaining) || row.HealthEnhancementRemaining > HealthEnhancer.Duration ||
                 !CheckpointNumber.Time(row.MobilityEnhancementRemaining) || row.MobilityEnhancementRemaining > MobilityEnhancer.Duration ||
                 !CheckpointNumber.Time(row.MedicalRemaining) || row.MedicalRemaining > MedicalKit.Duration ||
-                (design == null && (row.HealthEnhancementRemaining > 0 || row.MedicalRemaining > 0))) return null;
+                (design == null && (row.MedicalRemaining > 0 ||
+                    (row.HealthEnhancementRemaining > 0 && row.LegacySupport == null)))) return null;
             int healthBonus = row.HealthEnhancementRemaining > 0 ? (int)HealthEnhancer.Magnitude : 0;
             var state = new DevelopmentRosterMember(member, design, stamina)
             {
