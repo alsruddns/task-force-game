@@ -30,12 +30,13 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
-        public void AllGroundDefinitionsCreateLiveInstancesAndResetTheSamePooledActor()
+        public void BaseGroundDefinitionsCreateLiveInstancesAndResetTheSamePooledActor()
         {
             int count = 0;
             Combatant previous = null;
             foreach (var definition in MonsterCatalog.Live.Definitions)
             {
+                if (definition.RegularWaveOnly) continue;
                 if (!definition.CanSpawn)
                 {
                     Assert.That(encounter.SpawnMonster(Origin, definition.Id), Is.Null);

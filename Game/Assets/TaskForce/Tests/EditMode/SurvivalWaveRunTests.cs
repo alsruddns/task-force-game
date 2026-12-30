@@ -74,6 +74,50 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void ExpandedLevelOnePoolSamplesIndependentlyAndPreservesLegacyScheduling()
+        {
+            var settings = Settings;
+            var catalog = MonsterCatalog.Live;
+            var current = new SurvivalWaveRun(settings, 320, Points(), catalog);
+            var legacy = new SurvivalWaveRun(settings, 320, Points(), catalog);
+            var oldSave = legacy.Snapshot;
+            oldSave.uniformLevelOne = false;
+            Assert.That(legacy.TryRestore(oldSave), Is.True);
+
+            var scheduled = FirstWave(current);
+            var original = FirstWave(legacy);
+            var levelOne = scheduled.Where(row => row.Grade == 1).Select(row => row.Monster.Id).ToArray();
+            var legacyLevelOne = original.Where(row => row.Grade == 1).Select(row => row.Monster.Id).ToArray();
+            Assert.That(levelOne.Length, Is.EqualTo(300));
+            Assert.That(levelOne.Distinct(), Is.EquivalentTo(new[] {
+                "infected-sprinter", "infected-standard", "infected-hulking", "infected-dog", "infected-boar",
+                "infected-water-deer", "infected-rat-cluster"
+            }));
+            Assert.That(levelOne.Skip(1).Where((id, index) => id == levelOne[index]), Is.Not.Empty);
+            Assert.That(legacyLevelOne.Distinct().Count(), Is.EqualTo(5));
+            Assert.That(legacyLevelOne.Skip(5), Is.EqualTo(legacyLevelOne.Take(295)));
+            Assert.That(scheduled.Select(row => row.Point.Id), Is.EqualTo(original.Select(row => row.Point.Id)));
+            Assert.That(scheduled.Where(row => row.Grade > 1).Select(row => row.Monster.Id),
+                Is.EqualTo(original.Where(row => row.Grade > 1).Select(row => row.Monster.Id)));
+
+            List<SurvivalWaveRun.SpawnRequest> FirstWave(SurvivalWaveRun run)
+            {
+                var requests = new List<SurvivalWaveRun.SpawnRequest>();
+                run.Advance(settings.intervalSeconds + settings.spreadSeconds, Add);
+                for (int frames = 0; frames < 128 && requests.Count < settings.waves[0].Total; frames++)
+                    run.Advance(.01, Add);
+                Assert.That(requests.Count, Is.EqualTo(settings.waves[0].Total));
+                return requests;
+
+                bool Add(SurvivalWaveRun.SpawnRequest request)
+                {
+                    requests.Add(request);
+                    return true;
+                }
+            }
+        }
+
+        [Test]
         public void ThirtySecondNoticeFollowsOnlyTheCurrentUnstartedWaveAcrossRestore()
         {
             var run = new SurvivalWaveRun(Settings, 52, Points(), MonsterCatalog.Live);

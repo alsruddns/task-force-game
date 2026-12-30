@@ -12,7 +12,10 @@ namespace TaskForce.Rts
         public Vector3 position;
         public TreeVariant variant;
 
+        internal const float InfectedReactionRadius = 3f;
         internal bool Valid => CheckpointNumber.Vector(position) && variant is TreeVariant.Normal or TreeVariant.Infected;
+        internal bool IsInReactionRange(Vector3 point) => variant == TreeVariant.Infected &&
+            (point - position).sqrMagnitude <= InfectedReactionRadius * InfectedReactionRadius;
     }
 
     [DisallowMultipleComponent]

@@ -77,7 +77,7 @@ namespace TaskForce.Rts
             lastAt = settings.lastAt;
             budget = settings.slotsPerFrame;
             weights = (RoamingSettings.RegionWeight[])settings.weights.Clone();
-            ground = catalog.Definitions.Where(monster => monster.Grade == 1 && monster.CanSpawn &&
+            ground = catalog.Definitions.Where(monster => monster.Grade == 1 && monster.CanSpawn && !monster.RegularWaveOnly &&
                 monster.Habitat == MonsterHabitat.Ground).OrderBy(monster => monster.Id, StringComparer.Ordinal).ToArray();
             if (ground.Length == 0) throw new ArgumentException("Roaming requires grade-one ground definitions.");
 

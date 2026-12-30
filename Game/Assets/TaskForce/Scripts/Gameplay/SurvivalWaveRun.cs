@@ -58,7 +58,7 @@ namespace TaskForce.Rts
         internal const int CurrentVersion = 1;
         public int version, seed, nextRow, issued;
         public double elapsed;
-        public bool stopped;
+        public bool stopped, uniformLevelOne;
         public string scheduleId;
         public WaveGradeCounts generated, defeated;
     }
@@ -96,6 +96,9 @@ namespace TaskForce.Rts
         private readonly WaveGradeCounts[] rows, prefixes;
         private readonly SpawnPoint[] candidates;
         private readonly MonsterDefinition[][] groundByGrade;
+        private readonly MonsterDefinition[] legacyLevelOne;
+        private System.Random levelOneChoice;
+        private MonsterDefinition retryLevelOne;
         private int[] monsterOffsets = new int[4];
         private SpawnPoint[] selected;
         private SurvivalWaveState state;
@@ -140,13 +143,20 @@ namespace TaskForce.Rts
                 if (prefixes[^1].Get(grade) > 0 && groundByGrade[grade - 1].Length == 0)
                     throw new ArgumentException($"No eligible ground definitions for grade {grade}.");
 
-            state = new SurvivalWaveState { version = SurvivalWaveState.CurrentVersion, scheduleId = id, seed = seed };
+            legacyLevelOne = groundByGrade[0].Where(value => !value.RegularWaveOnly).ToArray();
+            state = new SurvivalWaveState
+            {
+                version = SurvivalWaveState.CurrentVersion, scheduleId = id, seed = seed, uniformLevelOne = true
+            };
         }
 
         internal SurvivalWaveRun PreviewCopy()
         {
             var copy = (SurvivalWaveRun)MemberwiseClone();
             copy.monsterOffsets = (int[])monsterOffsets.Clone();
+            copy.selected = null;
+            copy.levelOneChoice = null;
+            copy.retryLevelOne = null;
             return copy;
         }
 
@@ -173,6 +183,7 @@ namespace TaskForce.Rts
         internal bool TryRestore(SurvivalWaveState saved)
         {
             if (saved.version != SurvivalWaveState.CurrentVersion || saved.scheduleId != id ||
+                (!saved.uniformLevelOne && legacyLevelOne.Length == 0) ||
                 !double.IsFinite(saved.elapsed) || saved.elapsed < 0 || saved.elapsed > LastSpawnAt ||
                 saved.nextRow < 0 || saved.nextRow > rows.Length || saved.issued < 0 ||
                 saved.nextRow > (int)(saved.elapsed / interval)) return false;
@@ -207,10 +218,10 @@ namespace TaskForce.Rts
                 int ordinal = state.issued;
                 int grade = ordinal < row.level1 ? 1 : ordinal < row.level1 + row.level2 ? 2 :
                     ordinal < row.Total - row.level4 ? 3 : 4;
-                var types = groundByGrade[grade - 1];
-                var monster = types[(int)(((long)ordinal + monsterOffsets[grade - 1]) % types.Length)];
+                var monster = ChooseGroundMonster(grade, ordinal);
                 var request = new SpawnRequest(wave, grade, selected[ordinal % selected.Length], monster);
                 if (!spawn(request)) return;
+                retryLevelOne = null;
                 state.issued++;
                 state.generated = prefixes[state.nextRow].Add(row.Prefix(state.issued));
                 if (state.issued == row.Total)
@@ -236,6 +247,18 @@ namespace TaskForce.Rts
                 grade == 3 ? 1 : 0, grade == 4 ? 1 : 0));
         }
 
+        private MonsterDefinition ChooseGroundMonster(int grade, int ordinal)
+        {
+            if (grade == 1 && state.uniformLevelOne)
+            {
+                var candidates = groundByGrade[0];
+                return retryLevelOne ??= candidates[levelOneChoice.Next(candidates.Length)];
+            }
+
+            var types = grade == 1 ? legacyLevelOne : groundByGrade[grade - 1];
+            return types[(int)(((long)ordinal + monsterOffsets[grade - 1]) % types.Length)];
+        }
+
         private void PrepareWave(int wave)
         {
             var rng = new System.Random(unchecked(state.seed ^ (wave * 0x2ae582d)));
@@ -244,7 +267,19 @@ namespace TaskForce.Rts
             if (wave != rows.Length) WaveSchedule.ShufflePrefix(shuffled, count, rng);
             selected = shuffled.Take(count).ToArray();
             for (int i = 0; i < monsterOffsets.Length; i++)
-                monsterOffsets[i] = groundByGrade[i].Length == 0 ? 0 : rng.Next(groundByGrade[i].Length);
+            {
+                int candidatesInGrade = i == 0 ? legacyLevelOne.Length : groundByGrade[i].Length;
+                monsterOffsets[i] = candidatesInGrade == 0 ? 0 : rng.Next(candidatesInGrade);
+            }
+
+            retryLevelOne = null;
+            if (state.uniformLevelOne)
+            {
+                // Use a separate stream so ground draws do not perturb spawn-point or higher-grade selections.
+                levelOneChoice = new System.Random(unchecked(state.seed ^ (wave * 0x2ae582d) ^ 0x4527d1));
+                int issued = Math.Min(state.issued, rows[wave - 1].level1);
+                for (int i = 0; i < issued; i++) levelOneChoice.Next(groundByGrade[0].Length);
+            }
         }
     }
 }

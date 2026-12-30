@@ -62,6 +62,14 @@ MonoBehaviour:
     grade: 1
     useMap01Design: 1
     legacyCheckpointHealth: 350
+  - id: infected-water-deer
+    grade: 1
+    useMap01Design: 1
+    regularWaveOnly: 1
+  - id: infected-rat-cluster
+    grade: 1
+    useMap01Design: 1
+    regularWaveOnly: 1
   - id: infected-enhanced
     grade: 2
     useMap01Design: 1

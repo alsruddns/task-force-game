@@ -28,7 +28,7 @@ namespace TaskForce.Rts
             public MonsterHabitat habitat;
             public int grade, health, attackMin, attackMax, defense, criticalDefensePercent;
             public float movementStat;
-            public bool useMap01Design;
+            public bool useMap01Design, regularWaveOnly;
             public int legacyCheckpointHealth;
         }
 
@@ -50,6 +50,7 @@ namespace TaskForce.Rts
         internal readonly AttackProfile? Attack;
         internal readonly decimal Experience;
         internal readonly double InjuryChance;
+        internal readonly bool RegularWaveOnly;
         internal bool CanSpawn => Habitat == MonsterHabitat.Ground && Attack.HasValue;
         internal float Speed => MovementStat * Map01Layout.MetersPerSecondPerStat;
 
@@ -64,6 +65,7 @@ namespace TaskForce.Rts
             DefenseTypeId = string.IsNullOrWhiteSpace(entry.defenseTypeId) ? null : entry.defenseTypeId;
             Habitat = entry.habitat;
             Grade = grade.level;
+            RegularWaveOnly = entry.regularWaveOnly;
             Health = entry.health;
             MovementStat = entry.movementStat;
             AttackInterval = interval;

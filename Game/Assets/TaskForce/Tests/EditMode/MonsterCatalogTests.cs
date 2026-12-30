@@ -39,11 +39,54 @@ namespace TaskForce.Rts.Tests
             Assert.That(definition.InjuryChance, Is.EqualTo(new[] { .10, .15, .20, .30 }[grade - 1]));
         }
 
+        [TestCase("infected-water-deer", 280)]
+        [TestCase("infected-rat-cluster", 150)]
+        public void NewLevelOneEntriesResolveFromStableWaveCheckpointIds(string id, int maximum)
+        {
+            var catalog = MonsterCatalog.Live;
+            var row = new MonsterCheckpoint
+            {
+                id = Guid.NewGuid().ToString("N"), definition = id, usesCatalog = true,
+                floor = 1, grade = 1, generation = 1, source = MonsterSpawnSource.Wave, wave = 1,
+                spawnPoint = Map01Layout.WaveId(0), maximum = maximum, health = maximum
+            };
+            var saved = UnityEngine.JsonUtility.FromJson<MonsterCheckpoint>(UnityEngine.JsonUtility.ToJson(row));
+            Assert.That(saved.Valid, Is.True);
+            Assert.That(saved.id, Is.EqualTo(row.id));
+            var definition = catalog.Find(saved.definition);
+            Assert.That(definition.Id, Is.EqualTo(id));
+            Assert.That(definition.AcceptsCheckpointMaximum(saved.maximum), Is.True);
+            Assert.That(definition.AcceptsCheckpointMaximum(saved.maximum + 1), Is.False);
+            Assert.That((definition.CanSpawn, definition.RegularWaveOnly), Is.EqualTo((true, true)));
+            Assert.That((definition.Grade, definition.Health, definition.MovementStat, definition.Defense.Value),
+                Is.EqualTo((1, maximum, 3.2f, 0)));
+            Assert.That(definition.SizeTypeId, Is.EqualTo(CombatTypeId.Small));
+            Assert.That(catalog.Find("infected-tree"), Is.Null);
+        }
+
+        [Test]
+        public void StationaryTreeRetainsItsIdAndVariantAndExposesTheThreeMeterBoundary()
+        {
+            var tree = new TreeVariantCheckpoint
+            {
+                id = Guid.NewGuid().ToString("N"), position = new UnityEngine.Vector3(5, 0, 5),
+                variant = TreeVariant.Infected
+            };
+            var saved = UnityEngine.JsonUtility.FromJson<TreeVariantCheckpoint>(UnityEngine.JsonUtility.ToJson(tree));
+            Assert.That(saved.Valid, Is.True);
+            Assert.That(saved.id, Is.EqualTo(tree.id));
+            Assert.That(saved.position, Is.EqualTo(tree.position));
+            Assert.That(saved.IsInReactionRange(tree.position + UnityEngine.Vector3.right * 3), Is.True);
+            Assert.That(saved.IsInReactionRange(tree.position + UnityEngine.Vector3.right * 3.01f), Is.False);
+            saved.variant = TreeVariant.Normal;
+            Assert.That(saved.IsInReactionRange(tree.position), Is.False);
+        }
+
         [Test]
         public void AirDefinitionsKeepOnlyApprovedCombatIndependentValues()
         {
             var catalog = MonsterCatalog.Live;
-            Assert.That(catalog.Definitions.Count(), Is.EqualTo(19));
+            Assert.That(catalog.Definitions.Count(), Is.EqualTo(21));
             var air = catalog.Definitions.Where(v => v.Habitat == MonsterHabitat.Air).OrderBy(v => v.Grade).ToArray();
             Assert.That(air.Select(v => v.Health), Is.EqualTo(new[] { 100, 400, 1200, 5000 }));
             Assert.That(air.Select(v => v.MovementStat), Is.EqualTo(new[] { 4f, 4.5f, 3.5f, 3f }));
