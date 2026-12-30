@@ -10,6 +10,17 @@ namespace TaskForce.Rts
         private ItemInstance PrimaryItem => squadMember?.Inventory?.At(UnitInventory.PrimarySlot);
         private PartStats? MountedPart(PartClass part) => PrimaryItem?.Attached(part)?.Definition.Part;
         internal float Passive(ItemEffect effect) => squadMember?.Inventory?.Passive(effect) ?? 0;
+
+        // Read-only character stat. Resolve from the first carried passive so duplicate items do not stack.
+        internal (double Percent, double Multiplier) CarriedAttackStatModifier
+        {
+            get
+            {
+                double percent = Passive(ItemEffect.EnhancementModule);
+                return (percent, 1d + percent / 100d);
+            }
+        }
+
         private float Buff(ItemEffect effect) => itemBuffs.TryGetValue(effect, out var buff) ? buff.Value : 0;
         internal double SkillCooldownFactorAt(double now) =>
             System.Math.Clamp(1d - Passive(ItemEffect.Communications) - Mathf.Max(RadioNetworkReductionAt(now), ActiveLeaderAura.CooldownReduction) -

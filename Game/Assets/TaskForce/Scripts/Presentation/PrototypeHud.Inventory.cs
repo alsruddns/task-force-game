@@ -439,7 +439,7 @@ namespace TaskForce.Rts
                     : UiText.Get("InventoryShockGuardReady", name),
                 ItemKind.Passive when item.Definition.Effect == ItemEffect.EnhancementModule =>
                     inventorySubject.ActivePassiveItem(ItemEffect.EnhancementModule) == item
-                        ? UiText.Get("InventoryEnhancementActive", name, inventorySubject.Passive(ItemEffect.EnhancementModule))
+                        ? UiText.Get("InventoryEnhancementActive", name, healthSubject.CarriedAttackStatModifier.Percent)
                         : UiText.Get("InventoryEnhancementSpare", name),
                 ItemKind.Passive when item.Definition.Effect == ItemEffect.EnergyPack =>
                     UiText.Get(inventorySubject.ActivePassiveItem(ItemEffect.EnergyPack) == item

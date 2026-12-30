@@ -10987,7 +10987,7 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator EnhancementModuleKeepsCarriedDisplayAndBothInstancesAcrossDropAndContinue()
+        public IEnumerator EnhancementModuleResolvesCarriedStatAcrossTransferDropAndContinue()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
@@ -11011,28 +11011,41 @@ namespace TaskForce.Rts.Tests
             encounter.AdvanceFarm(2520);
             var spawned = ModulesOnGround();
             Assert.That(spawned, Has.Length.EqualTo(2));
+            AssertStat(donor, 0);
+            AssertStat(recipient, 0);
             for (int slot = 0; slot < spawned.Length; slot++)
             {
                 var crate = spawned[slot];
                 Assert.That(donor.Navigation.Agent.Warp(crate.Position), Is.True);
+                var beforePickup = SupportStats(donor);
                 Assert.That(encounter.TakeTargetedSupply(donor, crate, crate.Revision), Is.EqualTo(SupplyActionResult.Collected));
                 Assert.That(donor.Inventory.Quantity(slot), Is.EqualTo(1));
+                AssertStat(donor, 20);
+                Assert.That(SupportStats(donor), Is.EqualTo(beforePickup));
             }
             var first = donor.Inventory.At(0);
             var second = donor.Inventory.At(1);
             Assert.That(first.Definition.Level, Is.EqualTo(3));
-            Assert.That(donor.Inventory.Passive(ItemEffect.EnhancementModule), Is.EqualTo(20));
             Assert.That(donor.Inventory.ActivePassiveItem(ItemEffect.EnhancementModule), Is.SameAs(first));
             yield return null;
-            Assert.That(GameObject.Find("Inventory F1").GetComponentInChildren<Text>().text, Does.Contain("+20%"));
+            var displayed = donor.GetComponent<Combatant>().CarriedAttackStatModifier.Percent;
+            Assert.That(GameObject.Find("Inventory F1").GetComponentInChildren<Text>().text,
+                Does.Contain(UiText.Get("InventoryEnhancementActive", UiText.Get(first.Definition.LabelKey), displayed)));
             Assert.That(GameObject.Find("Inventory F2").GetComponentInChildren<Text>().text, Does.Not.Contain("+20%"));
 
             Assert.That(recipient.Navigation.Agent.Warp(donor.transform.position), Is.True);
+            var donorSupport = SupportStats(donor);
+            var recipientSupport = SupportStats(recipient);
             Assert.That(command.TransferInventory(donor, recipient, 0, 1), Is.EqualTo(SupplyActionResult.ItemsTransferred));
             Assert.That(donor.Inventory.ActivePassiveItem(ItemEffect.EnhancementModule), Is.SameAs(second));
             Assert.That(recipient.Inventory.ActivePassiveItem(ItemEffect.EnhancementModule), Is.SameAs(first));
+            AssertStat(donor, 20);
+            AssertStat(recipient, 20);
+            Assert.That(SupportStats(donor), Is.EqualTo(donorSupport));
+            Assert.That(SupportStats(recipient), Is.EqualTo(recipientSupport));
             Assert.That(command.DropInventory(donor, 1, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
-            Assert.That(donor.Inventory.Passive(ItemEffect.EnhancementModule), Is.Zero);
+            AssertStat(donor, 0);
+            Assert.That(SupportStats(donor), Is.EqualTo(donorSupport));
             var dropped = ModulesOnGround().Single();
             Assert.That(dropped.Source, Is.EqualTo(SupplySource.Dropped));
 
@@ -11047,13 +11060,31 @@ namespace TaskForce.Rts.Tests
             donor = command.SquadMembers[0];
             recipient = command.SquadMembers[1];
             Assert.That(recipient.Inventory.ActivePassiveItem(ItemEffect.EnhancementModule).InstanceId, Is.EqualTo(first.InstanceId));
+            AssertStat(donor, 0);
+            AssertStat(recipient, 20);
             encounter.AdvanceFarm(2730);
             var restored = ModulesOnGround().Single();
             Assert.That(restored.EntityId, Is.EqualTo(dropped.EntityId));
             Assert.That(donor.Navigation.Agent.Warp(restored.Position), Is.True);
             Assert.That(encounter.TakeTargetedSupply(donor, restored, restored.Revision), Is.EqualTo(SupplyActionResult.Collected));
             Assert.That(donor.Inventory.ActivePassiveItem(ItemEffect.EnhancementModule).InstanceId, Is.EqualTo(second.InstanceId));
-            Assert.That(donor.Inventory.Passive(ItemEffect.EnhancementModule), Is.EqualTo(20));
+            AssertStat(donor, 20);
+
+            static void AssertStat(SquadUnit unit, double percent)
+            {
+                const double syntheticBase = 75;
+                var modifier = unit.GetComponent<Combatant>().CarriedAttackStatModifier;
+                Assert.That(modifier.Percent, Is.EqualTo(percent));
+                Assert.That(syntheticBase * modifier.Multiplier, Is.EqualTo(percent == 0 ? 75 : 90).Within(.0001));
+            }
+
+            static (int Health, int Energy, float Walk, double Cooldown, double HealthRecovery, double EnergyRecovery)
+                SupportStats(SquadUnit unit)
+            {
+                var actor = unit.GetComponent<Combatant>();
+                return (actor.Maximum, actor.MaximumEnergy, actor.WalkSpeed, actor.SkillCooldownFactorAt(Time.timeAsDouble),
+                    actor.RecoveryRate(GrowthAttribute.Health), actor.RecoveryRate(GrowthAttribute.Energy));
+            }
 
             SupplyCrate[] ModulesOnGround() => encounter.SupplyCrates.Where(crate =>
                 !crate.IsEmpty && crate.Equipment?.Id == EquipmentContent.EnhancementModuleId).ToArray();
