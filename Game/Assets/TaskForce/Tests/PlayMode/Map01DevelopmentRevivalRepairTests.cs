@@ -10,6 +10,83 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentRevivalRepairTests
     {
         [UnityTest]
+        public IEnumerator TwoEngineerRepairsShareAFacilityAndResumeWithIndependentEnergyCosts()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+
+            var panel = command.OpenDevelopmentRoster();
+            try
+            {
+                var first = Add(panel, ClassSkills.Engineer);
+                var second = Add(panel, ClassSkills.Engineer);
+                foreach (var engineer in new[] { first, second })
+                {
+                    Train(engineer, GrowthSkill.Training);
+                    Train(engineer, GrowthSkill.Training);
+                }
+
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var point = Map01Probe.CampfirePad;
+                var firstUnit = command.DevelopmentTrainingUnits[0];
+                var secondUnit = command.DevelopmentTrainingUnits[1];
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(firstUnit, point, Vector3.back), Is.True);
+                Assert.That(secondUnit.Navigation.Agent.Warp(firstUnit.transform.position), Is.True);
+                Assert.That(first.Inventory.TryStore(new ItemInstance(InventoryCatalog.FindPickup("rest-site"))), Is.True);
+                command.SelectDevelopmentMember(first.Member);
+                Assert.That(command.AimDevelopmentInstallation(0), Is.True);
+                Assert.That(command.ConfirmDevelopmentInstallation(point), Is.True);
+                panel.Roster.Advance(2);
+                command.AdvanceDevelopmentInstallations();
+
+                var facility = command.DevelopmentInstallations.Single();
+                Assert.That(command.PrepareDevelopmentRepairFixture(facility), Is.True);
+                Assert.That(command.BeginDevelopmentRepair(facility), Is.True);
+                command.SelectDevelopmentMember(second.Member);
+                Assert.That(command.BeginDevelopmentRepair(facility), Is.True);
+                Assert.That(command.BeginDevelopmentRepair(facility), Is.False, "Each engineer has only one active order.");
+                double firstEnergy = first.Energy;
+                double secondEnergy = second.Energy;
+                command.AdvanceDevelopmentInstallations(.5);
+                Assert.That(facility.Health, Is.EqualTo(150));
+                Assert.That(first.Energy, Is.EqualTo(firstEnergy - .5));
+                Assert.That(second.Energy, Is.EqualTo(secondEnergy - .5));
+
+                command.SetDevelopmentTrainingPaused(true);
+                var saved = DevelopmentTrainingStore.Decode(DevelopmentTrainingStore.Encode(command.CaptureDevelopmentCheckpoint()));
+                Assert.That(saved.InstallationOrders.Count(order => order.Repair && order.Target == facility.EntityId), Is.EqualTo(2));
+                saved.Members.Single(row => row.Id == second.Member.Id).LegacySupport.Energy = .25;
+                var restored = command.RestoreDevelopmentCheckpoint(saved);
+                Assert.That(restored, Is.Not.Null);
+                facility = command.DevelopmentInstallations.Single();
+                first = restored.StateFor(restored.Formation.Members[0]);
+                second = restored.StateFor(restored.Formation.Members[1]);
+                command.SetDevelopmentTrainingPaused(false);
+                command.SelectDevelopmentMember(first.Member);
+                Assert.That(command.CancelDevelopmentInstallation(), Is.True);
+                command.SelectDevelopmentMember(second.Member);
+                Assert.That(command.DevelopmentInstallationRepairing, Is.True);
+
+                Assert.That(second.Energy, Is.EqualTo(.25));
+                command.AdvanceDevelopmentInstallations(1);
+                Assert.That(facility.Health, Is.EqualTo(162.5).Within(.001));
+                Assert.That(first.Energy, Is.EqualTo(firstEnergy - .5));
+                Assert.That(second.Energy, Is.Zero);
+                Assert.That(command.DevelopmentInstallationRepairing, Is.False);
+                Assert.That(command.CaptureDevelopmentCheckpoint().InstallationOrders, Is.Empty);
+            }
+            finally
+            {
+                Object.Destroy(panel);
+            }
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator RevivalAndFacilityRepairUseApprovedTimeResourcesAndResumeTogether()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

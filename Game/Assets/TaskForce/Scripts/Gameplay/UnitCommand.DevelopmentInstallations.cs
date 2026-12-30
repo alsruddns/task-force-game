@@ -140,9 +140,7 @@ namespace TaskForce.Rts
         internal bool CanBeginDevelopmentRepair(InstalledStructure site) =>
             DevelopmentSkillMember is { Member: { RoleId: ClassSkills.Engineer } } member &&
             ClassSkills.InstallationRepair.TryRank(member.Progression, out _) && !member.NewSkillsSuppressed &&
-            member.Energy > 0 && CanInteractDevelopmentInstallation(site) && site.Health < site.MaximumHealth &&
-            !trainingRoster.InstallationOrders.Values.Any(order =>
-                order.Action == Encounter.InstallationAction.Repair && order.Target == site);
+            member.Energy > 0 && CanInteractDevelopmentInstallation(site) && site.Health < site.MaximumHealth;
 
         internal bool BeginDevelopmentRepair(InstalledStructure site)
         {
@@ -259,9 +257,8 @@ namespace TaskForce.Rts
     {
         internal bool AdvanceDevelopmentRepair(InstalledStructure site, double seconds)
         {
-            double missing = site.MaximumHealth - site.Health;
-            if (missing <= 0 || Energy <= 0) return false;
-            double duration = Math.Min(seconds, Math.Min(Energy, missing / Encounter.InstallationRepairHealthPerSecond));
+            if (site.Health >= site.MaximumHealth || Energy <= 0) return false;
+            double duration = Encounter.InstallationRepairDuration(site, Energy, seconds);
             if (duration > 0)
             {
                 RestoreDevelopmentEnergy(-duration);

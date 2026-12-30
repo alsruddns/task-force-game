@@ -40,7 +40,9 @@ namespace TaskForce.Rts
             }).ToArray();
 
         internal DevelopmentInstallationOrderSnapshot[] CaptureInstallationOrders() =>
-            InstallationOrders.Select(entry => new DevelopmentInstallationOrderSnapshot
+            InstallationOrders.Where(entry => entry.Value.Action != Encounter.InstallationAction.Repair ||
+                (entry.Value.Target is { Active: true } target && target.Health < target.MaximumHealth &&
+                    states[entry.Key].Energy > 0)).Select(entry => new DevelopmentInstallationOrderSnapshot
             {
                 Owner = entry.Key, Slot = entry.Value.Slot, Point = entry.Value.Point, Yaw = entry.Value.Yaw,
                 Item = entry.Value.Item?.InstanceId ?? Guid.Empty, Target = entry.Value.Target?.EntityId ?? Guid.Empty,
@@ -90,12 +92,11 @@ namespace TaskForce.Rts
                 InstallationRestore[i] = (row, item, storage);
             }
 
-            var repaired = new HashSet<Guid>();
             foreach (var order in saved.InstallationOrders)
             {
                 if (order == null || !owners.Add(order.Owner) || !states.TryGetValue(order.Owner, out var state) ||
                     state.Health <= 0 || state.Inventory.IsUsing || !CheckpointNumber.Time(order.Remaining)) return false;
-                if (order.Repair && (order.Target == Guid.Empty || !repaired.Add(order.Target) ||
+                if (order.Repair && (order.Target == Guid.Empty ||
                     state.Member.RoleId != ClassSkills.Engineer || !ClassSkills.InstallationRepair.TryRank(state.Progression, out _) ||
                     order.Remaining != 0 || state.Energy <= 0)) return false;
                 if (order.Target != Guid.Empty)

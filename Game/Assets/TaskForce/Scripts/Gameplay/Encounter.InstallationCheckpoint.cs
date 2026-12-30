@@ -30,7 +30,7 @@ namespace TaskForce.Rts
                 or InstallationKind.EngineerAirFacility or InstallationKind.EngineerGroundFacility;
 
         private static bool SupportsRepairCheckpoint(InstallationKind? kind) =>
-            kind is InstallationKind.Light or InstallationKind.Generator or InstallationKind.Campfire or
+            kind is InstallationKind.Light or InstallationKind.Generator or InstallationKind.Campfire or InstallationKind.Barricade or
                 InstallationKind.SupplyStorage or InstallationKind.RestSite or InstallationKind.FieldInfirmary or InstallationKind.OccupiedStation or
                 InstallationKind.EngineerAirFacility or InstallationKind.EngineerGroundFacility;
 

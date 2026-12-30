@@ -47,6 +47,9 @@ namespace TaskForce.Rts
         internal const double InstallationRecoverySeconds = 2;
         private const float InstallationContact = UnitInventory.TransferDistance;
         internal const double InstallationRepairHealthPerSecond = 50;
+
+        internal static double InstallationRepairDuration(InstalledStructure target, double availableEnergy, double seconds) =>
+            Math.Min(seconds, Math.Min(availableEnergy, (target.MaximumHealth - target.Health) / InstallationRepairHealthPerSecond));
         internal const int BarricadeLimit = 3;
         internal const float PlacementReach = 1f;
         internal const int ReconRadarLimit = 2;
@@ -443,7 +446,7 @@ namespace TaskForce.Rts
 
                 if (order.Action == InstallationAction.Repair)
                 {
-                    double duration = Math.Min(seconds, Math.Min(actor.Energy, (order.Target.MaximumHealth - order.Target.Health) / InstallationRepairHealthPerSecond));
+                    double duration = InstallationRepairDuration(order.Target, actor.Energy, seconds);
                     if (duration <= 0 || !actor.TrySpendEnergy(duration)) installationOrders.Remove(actor);
                     else
                     {
