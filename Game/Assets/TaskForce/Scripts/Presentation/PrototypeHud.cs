@@ -675,6 +675,9 @@ namespace TaskForce.Rts
             ShowStatus(result switch
             {
                 SupplyActionResult.Collected => "SupplyCollected",
+                SupplyActionResult.GroundSupplyCleared => "GroundSupplyCleared",
+                SupplyActionResult.ApproachingGroundSupplyClear => "GroundSupplyClearApproaching",
+                SupplyActionResult.GroundSupplyClearCancelled => "GroundSupplyClearCancelled",
                 SupplyActionResult.ApproachingPickup => "SupplyApproaching",
                 SupplyActionResult.PickupQueued => "SupplyQueued",
                 SupplyActionResult.PickupUnreachable => "SupplyUnreachable",

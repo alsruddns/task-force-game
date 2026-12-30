@@ -39,38 +39,19 @@ namespace TaskForce.Rts
             return false;
         }
 
-        private (Guid Token, SquadUnit Source, SupplyCrate Crate, int Revision)? groundSupplyEffect;
-        internal event Action<Guid, SquadUnit, Guid> GroundSupplyEffectRequested;
-
-        internal Guid? RequestGroundSupplyEffect(SquadUnit source, SupplyCrate crate)
+        internal SupplyActionResult CompleteGroundSupplyClear(SquadUnit source, SupplyCrate crate, int revision)
         {
-            if (!CoreMatch || MatchEnded || !CanHandleInventory(source) || crate == null || crate.IsEmpty ||
-                !supplyCrates.Contains(crate) || SupplyVisibility(crate) != SupplyMarkerVisibility.Normal) return null;
+            if (!CoreMatch || MatchEnded) return SupplyActionResult.ActionBlocked;
+            if (CheckTargetedSupply(source, crate, revision) is { } rejected) return rejected;
 
-            var token = Guid.NewGuid();
-            groundSupplyEffect = (token, source, crate, crate.Revision);
-            GroundSupplyEffectRequested?.Invoke(token, source, crate.EntityId);
-            return token;
-        }
+            Vector3 origin = source.transform.position;
+            if (!crate.InRange(origin) || !OnSameSupplyFloor(origin, crate.Position) ||
+                !source.Navigation.CanReachDirectly(crate.Position)) return SupplyActionResult.NoCrateInRange;
+            if (SupplyVisibility(crate) != SupplyMarkerVisibility.Normal) return SupplyActionResult.EmptyCrate;
 
-        internal SupplyCrate GroundSupplyEffectTarget(Guid token, SquadUnit source) =>
-            groundSupplyEffect is { } pending && pending.Token == token && pending.Source == source &&
-            pending.Crate.Revision == pending.Revision && !pending.Crate.IsEmpty ? pending.Crate : null;
-
-        internal void CancelGroundSupplyEffect(Guid token)
-        {
-            if (groundSupplyEffect?.Token == token) groundSupplyEffect = null;
-        }
-
-        internal bool DeliverGroundSupplyEffect(Guid token, SquadUnit source, Guid targetId, DamageResult result)
-        {
-            if (groundSupplyEffect is not { } pending || pending.Token != token ||
-                pending.Source != source || pending.Crate.EntityId != targetId) return false;
-
-            var crate = GroundSupplyEffectTarget(token, source);
-            groundSupplyEffect = null;
-            return CoreMatch && !MatchEnded && Time.timeScale > 0 && CanHandleInventory(source) &&
-                crate?.ReceiveResolvedDamage(result) == true;
+            // A valid completed order clears the bundle with one positive result. It has no HP pool.
+            var result = new DamageResult(true, false, 1, 0, 0);
+            return crate.ReceiveResolvedDamage(result) ? SupplyActionResult.GroundSupplyCleared : SupplyActionResult.EmptyCrate;
         }
 
         // The caller supplies only the IDs already included in a resolved game effect.

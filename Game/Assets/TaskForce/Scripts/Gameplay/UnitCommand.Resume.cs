@@ -119,7 +119,9 @@ namespace TaskForce.Rts
                 var objective = row.kind == "objective" ? encounter.ResolveObjectiveOrder(row.targetObjective, row.point) : null;
                 Func<SkillResult> pointContact = validBoard ? () => encounter.BoardRescue(unit) :
                     objective != null ? () => encounter.TryObjectiveContact(unit, objective) : null;
-                bool groundPickupContact = row.kind == "world" && supply?.RequiresGroundContact == true;
+                bool clearGroundSupply = row.kind == "clear-supply";
+                bool groundPickupContact = supply != null && (clearGroundSupply ||
+                    row.kind == "world" && supply.RequiresGroundContact);
                 bool allySupportContact = row.kind == "skill" && skill?.RequiresContact == true && ally != null;
                 bool contact = row.kind is "boarding" or "recovery" or "objective" || skill?.RequiresContact == true ||
                     groundPickupContact;
@@ -131,7 +133,9 @@ namespace TaskForce.Rts
                     (point, radius) => TryQueuedMove(unit.Navigation, point, radius, contact, ordinaryTravel: row.kind == "move"),
                     row.kind == "recovery" ? target => encounter.RecoverCorpseItem(unit, target) == SupplyActionResult.ItemsTransferred : null,
                     pointContact, objective != null ? encounter.ObjectiveContactRange : evacuation.BoardingRadius,
-                    supply != null ? () => encounter.TakeTargetedSupply(unit, supply, row.targetRevision) : null,
+                    supply == null ? null : clearGroundSupply
+                        ? () => encounter.CompleteGroundSupplyClear(unit, supply, row.targetRevision)
+                        : () => encounter.TakeTargetedSupply(unit, supply, row.targetRevision),
                     result => TargetedSupplyChanged?.Invoke(result), resumedPath,
                     objective != null ? result => ReportObjectiveResult(objective.Id, result) : null))
                 {

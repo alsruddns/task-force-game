@@ -167,7 +167,9 @@ namespace TaskForce.Rts
         public float yaw;
         public int stage, targetGeneration;
         public double remaining, effectAge, nextTick, effectEnd;
-        internal bool Valid => kind is "skill" or "world" or "move" or "recovery" or "boarding" or "objective" &&
+        internal bool Valid => kind is "skill" or "world" or "move" or "recovery" or "boarding" or "objective" or "clear-supply" &&
+            (kind != "clear-supply" || (Guid.TryParseExact(targetWorld, "N", out var supplyId) && supplyId != Guid.Empty &&
+                targetRevision >= 0 && stage <= 1 && string.IsNullOrEmpty(skill) && string.IsNullOrEmpty(targetUnit))) &&
             (kind == "objective" ? SurvivalObjectiveRules.IsPlayable(targetObjective) && stage <= 1 :
                 string.IsNullOrEmpty(targetObjective)) &&
             (kind != "skill" || (!string.IsNullOrEmpty(skill) && SkillCatalog.Find(skill) != null)) &&

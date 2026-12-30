@@ -39,6 +39,7 @@ namespace TaskForce.Rts
             internal Action<SkillResult> ReportObjective;
             internal SupplyCrate Supply;
             internal int SupplyRevision;
+            internal bool ClearsGroundSupply;
             internal Func<SupplyActionResult> TakeSupply;
             internal Action<SupplyActionResult> ReportSupply;
         }
@@ -86,6 +87,7 @@ namespace TaskForce.Rts
 
         internal bool IsApproachingRescue => walking && current?.PointContact != null && current.ObjectiveId == null;
         internal string CurrentObjectiveId => current?.ObjectiveId;
+        internal SupplyCrate GroundSupplyBeingCleared => current?.ClearsGroundSupply == true ? current.Supply : null;
         internal int Pending => pending.Count + (current != null ? 1 : 0);
 
         internal bool ReservesSupply(SupplyCrate crate) =>
@@ -113,7 +115,8 @@ namespace TaskForce.Rts
         internal bool CancelActiveInteraction()
         {
             if (current == null || IsPlainMove(current)) return false;
-            current.ReportSupply?.Invoke(SupplyActionResult.PickupCancelled);
+            current.ReportSupply?.Invoke(current.ClearsGroundSupply
+                ? SupplyActionResult.GroundSupplyClearCancelled : SupplyActionResult.PickupCancelled);
             current.ReportObjective?.Invoke(SkillResult.Cancelled);
             InterruptCurrent();
             MarkManualOrder();
@@ -154,7 +157,7 @@ namespace TaskForce.Rts
         private static PendingSquadAction Describe(Request request) => new()
         {
             kind = request.ObjectiveId != null ? "objective" : request.PointContact != null ? "boarding" :
-                request.Supply != null ? "world" : request.Recover != null ? "recovery" :
+                request.ClearsGroundSupply ? "clear-supply" : request.Supply != null ? "world" : request.Recover != null ? "recovery" :
                 request.Skill != null ? "skill" : "move",
             skill = request.Skill?.Id, supportActionId = request.SupportActionId, targetUnit = request.Target.Ally?.InstallationOwner?.UnitId,
             targetGeneration = request.Target.CapturedLifeGeneration,
@@ -225,7 +228,7 @@ namespace TaskForce.Rts
         }
 
         internal void QueueSupply(SupplyCrate supply, int revision, bool append, double now, Func<Vector3, float, bool> move,
-            Func<SupplyActionResult> take, Action<SupplyActionResult> report)
+            Func<SupplyActionResult> take, Action<SupplyActionResult> report, bool clearGroundSupply = false)
         {
             MarkManualOrder();
             if (!CanAct)
@@ -236,8 +239,14 @@ namespace TaskForce.Rts
 
             if (!append) actor.SetOrder(Order.Stop);
             LastFailure = SkillResult.None;
-            pending.Enqueue(new Request { Supply = supply, SupplyRevision = revision, Move = move, TakeSupply = take, ReportSupply = report });
+            pending.Enqueue(new Request
+            {
+                Supply = supply, SupplyRevision = revision, Move = move, TakeSupply = take,
+                ReportSupply = report, ClearsGroundSupply = clearGroundSupply
+            });
             Result = SkillResult.Queued;
+            // The direct supply order completes from the simulation update, even at contact.
+            if (clearGroundSupply) return;
             if (append) report(SupplyActionResult.PickupQueued);
             Advance(now);
         }
@@ -339,11 +348,13 @@ namespace TaskForce.Rts
                 Skill = skill, Target = new SkillTarget(saved.point, ally, saved.yaw, structure),
                 SupportActionId = string.IsNullOrEmpty(saved.supportActionId) ? null : saved.supportActionId,
                 Supply = crate, SupplyRevision = saved.targetRevision, Move = move,
+                ClearsGroundSupply = saved.kind == "clear-supply",
                 Recover = recover, PointContact = pointContact, ContactRadius = contactRadius,
                 TakeSupply = take, ReportSupply = report, ObjectiveId = string.IsNullOrEmpty(saved.targetObjective) ? null : saved.targetObjective, ReportObjective = reportObjective
             };
             if ((!string.IsNullOrEmpty(saved.targetUnit) && (ally == null || ally.LifeGeneration != saved.targetGeneration)) ||
-                (saved.kind == "world" && (crate == null || crate.Revision != saved.targetRevision)) ||
+                ((saved.kind is "world" or "clear-supply") && (crate == null || crate.Revision != saved.targetRevision ||
+                    (saved.kind == "clear-supply" && crate.Position != saved.point))) ||
                 (saved.kind is "boarding" or "objective" && pointContact == null) ||
                 (saved.kind == "recovery" && !request.Target.Resolve(SkillTargetKind.Corpse, actor, out _)) ||
                 (skill != null && !request.Target.Resolve(skill.Target, actor, out _)))
@@ -490,7 +501,7 @@ namespace TaskForce.Rts
         {
             var result = current.TakeSupply();
             // Recheck capacity before committing to an approach. The actual transfer still checks it on arrival.
-            if (result == SupplyActionResult.NoCrateInRange && !walking &&
+            if (!current.ClearsGroundSupply && result == SupplyActionResult.NoCrateInRange && !walking &&
                 !current.Supply.CanFitLoosePickup(unit.Inventory))
                 result = SupplyActionResult.InventoryFull;
 
@@ -502,12 +513,13 @@ namespace TaskForce.Rts
                     current.ReportSupply(SupplyActionResult.PickupUnreachable);
                     return true;
                 }
-                if (!alreadyApproaching) current.ReportSupply(SupplyActionResult.ApproachingPickup);
+                if (!alreadyApproaching) current.ReportSupply(current.ClearsGroundSupply
+                    ? SupplyActionResult.ApproachingGroundSupplyClear : SupplyActionResult.ApproachingPickup);
                 return false;
             }
 
             if (walking) actor.ApplyOrder(Order.Stop, null);
-            if (result == SupplyActionResult.Collected) Result = SkillResult.Applied;
+            if (result is SupplyActionResult.Collected or SupplyActionResult.GroundSupplyCleared) Result = SkillResult.Applied;
             else Fail(result == SupplyActionResult.EmptyCrate ? SkillResult.InvalidTarget : SkillResult.NoLoot);
             current.ReportSupply(result);
             return true;

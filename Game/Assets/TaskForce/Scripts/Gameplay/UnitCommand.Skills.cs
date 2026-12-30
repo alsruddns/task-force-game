@@ -125,6 +125,27 @@ namespace TaskForce.Rts
                 result => TargetedSupplyChanged?.Invoke(result));
         }
 
+        internal void QueueGroundSupplyClear(SupplyCrate crate, bool append)
+        {
+            var source = ActiveSkillUnit;
+            var encounter = ActiveEncounter;
+            if (!AcceptsWorldInput || Time.timeScale <= 0 || encounter?.CoreMatch != true ||
+                crate == null || source == null) return;
+
+            int revision = crate.Revision;
+            if (encounter.CheckTargetedSupply(source, crate, revision) is { } rejected)
+            {
+                TargetedSupplyChanged?.Invoke(rejected);
+                return;
+            }
+
+            source.Inventory.CancelAutomaticRecovery();
+            source.SkillOrders.QueueSupply(crate, revision, append, Time.timeAsDouble,
+                (point, range) => TryQueuedMove(source.Navigation, point, range, requireContact: true),
+                () => encounter.CompleteGroundSupplyClear(source, crate, revision),
+                result => TargetedSupplyChanged?.Invoke(result), clearGroundSupply: true);
+        }
+
         internal SkillResult RecoverCorpse(Combatant corpse, bool append)
         {
             var source = ActiveSkillUnit;

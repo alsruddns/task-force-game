@@ -7,31 +7,20 @@ namespace TaskForce.Rts
 {
     public sealed partial class RtsInputController
     {
-        private (System.Guid Token, Encounter Encounter)? groundSupplySelection;
+        internal SupplyCrate SelectedGroundSupply => command.ActiveSkillUnit?.SkillOrders?.GroundSupplyBeingCleared;
 
-        internal SupplyCrate SelectedGroundSupply => groundSupplySelection is { } selected &&
-            selected.Encounter == command.ActiveEncounter
-                ? selected.Encounter.GroundSupplyEffectTarget(selected.Token, command.ActiveSkillUnit) : null;
-
-        internal System.Guid? SelectGroundSupplyEffectTarget(Vector2 position)
+        internal bool SelectGroundSupplyEffectTarget(Vector2 position)
         {
-            ClearGroundSupplySelection();
             var encounter = command.ActiveEncounter;
-            var source = command.ActiveSkillUnit;
             if (!command.AcceptsWorldInput || Time.timeScale <= 0 || IsOverUi(position) ||
-                encounter?.CoreMatch != true || source == null) return null;
+                encounter?.CoreMatch != true) return false;
 
             var supply = encounter.PickSupply(cameraController.ViewCamera, position);
-            var token = encounter.RequestGroundSupplyEffect(source, supply);
-            if (token.HasValue) groundSupplySelection = (token.Value, encounter);
-            return token;
-        }
+            if (supply == null || supply.IsEmpty || encounter.SupplyVisibility(supply) != SupplyMarkerVisibility.Normal)
+                return false;
 
-        private void ClearGroundSupplySelection()
-        {
-            if (groundSupplySelection is { } selected && selected.Encounter != null)
-                selected.Encounter.CancelGroundSupplyEffect(selected.Token);
-            groundSupplySelection = null;
+            command.QueueGroundSupplyClear(supply, QueueModifierHeld);
+            return true;
         }
 
         private SkillDefinition aimedSkill;
