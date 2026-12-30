@@ -112,6 +112,7 @@ namespace TaskForce.Rts
 
         internal ItemInstance At(int slot) => (uint)slot < slots.Length && slots[slot].Count > 0 ? slots[slot][0] : null;
         internal int Quantity(int slot) => (uint)slot < slots.Length ? slots[slot].Count : 0;
+        internal bool MatchesSlotItem(int slot, Guid? expected) => expected.HasValue && At(slot)?.InstanceId == expected;
 
         internal IEnumerable<string> EncyclopediaItemIds()
         {

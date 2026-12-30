@@ -15059,21 +15059,36 @@ namespace TaskForce.Rts.Tests
             Click("Next Companion");
             yield return new WaitForSecondsRealtime(.15f);
             Assert.That(input.SelectedCargoCompanion, Is.SameAs(cargo));
-            var cells = new[] { new ItemInstance(InventoryCatalog.FindPickup("energy")), new ItemInstance(InventoryCatalog.FindPickup("energy")) };
+            var energy = InventoryCatalog.FindPickup("energy");
+            var cells = new[] { new ItemInstance(energy), new ItemInstance(energy), new ItemInstance(energy) };
             var supply = new SupplyCrate(point + Vector3.right, cells, 3.5f);
             ((List<SupplyCrate>)encounter.SupplyCrates).Insert(0, supply);
             var pointer = WorldPointer(camera, supply.Position + Vector3.up * .5f);
             Assert.That(encounter.PickSupply(camera, pointer), Is.SameAs(supply));
-            Click("Choose Companion Pickup");
-            input.ConfirmCompanionWork(pointer);
-            Assert.That(cargo.Inventory.Quantity(0), Is.EqualTo(2), input.CompanionNotice);
+            input.IssueWorldMove(pointer);
+            Assert.That(cargo.Inventory.Quantity(0), Is.EqualTo(3), input.CompanionNotice);
+            Assert.That(unit.Inventory.At(0), Is.Null, "A cargo pickup must not be routed to the selected squad member.");
             yield return new WaitForSecondsRealtime(.15f);
             Assert.That(GameObject.Find("Give Companion Slot 1").GetComponentInChildren<Text>().text,
                 Does.Contain(UiText.Get(cells[0].Definition.LabelKey)));
             Click("Give Companion Slot 1");
+            Assert.That(input.AimingCompanionWork, Is.True);
+            Assert.That(encounter.TransferCargo(cargo, unit, 0, 1), Is.EqualTo(SupplyActionResult.ItemsTransferred));
+            input.ConfirmCompanionWork(WorldPointer(camera, unit.transform.position + Vector3.up));
+            Assert.That(input.CompanionNotice, Is.EqualTo("InventoryTransferUnavailable"));
+            Assert.That(cargo.Inventory.At(0), Is.SameAs(cells[1]));
+            Assert.That(cargo.Inventory.Quantity(0), Is.EqualTo(2));
+
+            // The displayed row still points to the former head until the HUD refreshes.
+            Click("Give Companion Slot 1");
+            Assert.That(input.AimingCompanionWork, Is.False);
+            Assert.That(cargo.Inventory.At(0), Is.SameAs(cells[1]));
+            yield return new WaitForSecondsRealtime(.15f);
+            Click("Give Companion Slot 1");
             input.ConfirmCompanionWork(WorldPointer(camera, unit.transform.position + Vector3.up));
             Assert.That(cargo.Inventory.Quantity(0), Is.EqualTo(1), input.CompanionNotice);
-            Assert.That(unit.Inventory.At(0).InstanceId, Is.EqualTo(cells[0].InstanceId));
+            Assert.That(unit.Inventory.ItemsAt(0).Select(value => value.InstanceId),
+                Is.EqualTo(cells.Take(2).Select(value => value.InstanceId)));
             Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Charges, Is.Zero);
             var repairId = repair.Id;
             var cargoId = cargo.Id;
@@ -15083,7 +15098,7 @@ namespace TaskForce.Rts.Tests
             (command, _) = ContinueGeneratorSave(profile, team);
             encounter = command.ActiveEncounter;
             Assert.That(encounter.RepairCompanions[repairId].Installation.EntityId, Is.EqualTo(installationId));
-            Assert.That(encounter.CargoCompanions[cargoId].Inventory.At(0).InstanceId, Is.EqualTo(cells[1].InstanceId));
+            Assert.That(encounter.CargoCompanions[cargoId].Inventory.At(0).InstanceId, Is.EqualTo(cells[2].InstanceId));
             Assert.That(command.SquadMembers.Single().SkillOrders.Read(skill, Time.timeAsDouble).Charges, Is.Zero);
 
             static Vector2 WorldPointer(Camera camera, Vector3 target)

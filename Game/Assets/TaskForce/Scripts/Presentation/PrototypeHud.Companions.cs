@@ -11,6 +11,7 @@ namespace TaskForce.Rts
         private Text companionRepairLabel, companionStopLabel, companionPickupLabel;
         private readonly Button[] companionCargoSlots = new Button[UnitInventory.CargoSlots];
         private readonly Text[] companionCargoLabels = new Text[UnitInventory.CargoSlots];
+        private readonly System.Guid?[] companionCargoItemIds = new System.Guid?[UnitInventory.CargoSlots];
 
         private void CreateCompanionWorkPanel()
         {
@@ -41,7 +42,7 @@ namespace TaskForce.Rts
                 int slot = i;
                 var button = CreateHudButton(companionWorkPanel, "Give Companion Slot " + (slot + 1), 38,
                     out companionCargoLabels[slot], 120 + slot * 162, 158);
-                button.onClick.AddListener(() => input.AimCargoTransfer(slot));
+                button.onClick.AddListener(() => input.AimCargoTransfer(slot, companionCargoItemIds[slot]));
                 companionCargoSlots[slot] = button;
             }
 
@@ -83,6 +84,7 @@ namespace TaskForce.Rts
             for (int slot = 0; slot < companionCargoSlots.Length; slot++)
             {
                 var item = cargo?.Inventory.At(slot);
+                companionCargoItemIds[slot] = item?.InstanceId;
                 var button = companionCargoSlots[slot];
                 button.gameObject.SetActive(cargo != null);
                 button.interactable = item != null;

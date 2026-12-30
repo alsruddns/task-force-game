@@ -380,7 +380,7 @@ namespace TaskForce.Rts
                         return;
                     var source = deposit ? member.Inventory : openStorage.Storage;
                     storageTransferFailed = input.SelectedInstallation != openStorage ||
-                        storageRows[rowIndex].ItemId is not System.Guid itemId || source.At(slot)?.InstanceId != itemId ||
+                        !source.MatchesSlotItem(slot, storageRows[rowIndex].ItemId) ||
                         !command.ActiveEncounter.TransferInstallationStorage(
                             member.GetComponent<Combatant>(), openStorage, deposit, slot);
                     RefreshStoragePanel();

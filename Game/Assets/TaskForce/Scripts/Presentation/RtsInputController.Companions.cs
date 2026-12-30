@@ -12,6 +12,7 @@ namespace TaskForce.Rts
         private string companionId;
         private CompanionWork companionWork;
         private int companionSlot;
+        private Guid? companionItemId;
         internal int CompanionSelectionOrdinal => companionIds.IndexOf(companionId) + 1;
         internal string CompanionNotice { get; private set; }
         internal bool AimingCompanionWork => companionWork != CompanionWork.None;
@@ -73,11 +74,28 @@ namespace TaskForce.Rts
             if (SelectedCargoCompanion != null) BeginCompanionWork(CompanionWork.Pickup, "CompanionPickBundle");
         }
 
-        internal void AimCargoTransfer(int slot)
+        internal void AimCargoTransfer(int slot, Guid? itemId)
         {
-            if (SelectedCargoCompanion?.Inventory.At(slot) == null) return;
+            if (!command.AcceptsWorldInput || Time.timeScale <= 0) return;
+            if (SelectedCargoCompanion?.Inventory.MatchesSlotItem(slot, itemId) != true)
+            {
+                CancelCompanionTarget();
+                ReportCompanionSupply(SupplyActionResult.TransferUnavailable);
+                return;
+            }
             BeginCompanionWork(CompanionWork.Transfer, "CompanionPickAlly");
             companionSlot = slot;
+            companionItemId = itemId;
+        }
+
+        private bool TryPickupCargo(SupplyCrate crate)
+        {
+            if (SelectedCargoCompanion is not CargoCompanion cargo) return false;
+            var encounter = command.ActiveEncounter;
+            ReportCompanionSupply(crate != null && encounter.SupplyVisibility(crate) == SupplyMarkerVisibility.Normal
+                ? encounter.CompleteCargoPickup(cargo, crate, crate.Revision)
+                : SupplyActionResult.NoCrateInRange);
+            return true;
         }
 
         private void BeginCompanionWork(CompanionWork work, string prompt)
@@ -93,6 +111,7 @@ namespace TaskForce.Rts
         {
             if (!AimingCompanionWork) return;
             companionWork = CompanionWork.None;
+            companionItemId = null;
             CompanionNotice = "CompanionWorkCancelled";
         }
 
@@ -101,7 +120,9 @@ namespace TaskForce.Rts
             if (!AimingCompanionWork || !command.AcceptsWorldInput || Time.timeScale <= 0 || IsOverUi(position)) return;
             var encounter = command.ActiveEncounter;
             var work = companionWork;
+            var itemId = companionItemId;
             companionWork = CompanionWork.None;
+            companionItemId = null;
             if (encounter == null || encounter.MatchEnded) return;
 
             if (work == CompanionWork.Repair)
@@ -111,16 +132,19 @@ namespace TaskForce.Rts
                 return;
             }
 
-            SupplyActionResult result;
             if (work == CompanionWork.Pickup)
             {
-                var crate = encounter.PickSupply(cameraController.ViewCamera, position);
-                result = crate != null && encounter.SupplyVisibility(crate) == SupplyMarkerVisibility.Normal
-                    ? encounter.CompleteCargoPickup(SelectedCargoCompanion, crate, crate.Revision)
-                    : SupplyActionResult.NoCrateInRange;
+                TryPickupCargo(encounter.PickSupply(cameraController.ViewCamera, position));
+                return;
             }
-            else
-                result = encounter.TransferCargo(SelectedCargoCompanion, PickUnit(position), companionSlot, 1);
+
+            var cargo = SelectedCargoCompanion;
+            ReportCompanionSupply(cargo?.Inventory.MatchesSlotItem(companionSlot, itemId) == true
+                ? encounter.TransferCargo(cargo, PickUnit(position), companionSlot, 1)
+                : SupplyActionResult.TransferUnavailable);
+        }
+
+        private void ReportCompanionSupply(SupplyActionResult result) =>
             CompanionNotice = result switch
             {
                 SupplyActionResult.Collected => "SupplyCollected",
@@ -133,6 +157,5 @@ namespace TaskForce.Rts
                 SupplyActionResult.TransferPathBlocked => "InventoryTransferPathBlocked",
                 _ => "InventoryTransferUnavailable"
             };
-        }
     }
 }

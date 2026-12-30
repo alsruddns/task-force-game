@@ -296,7 +296,11 @@ namespace TaskForce.Rts
             }
             if (AimingCompanionWork)
             {
-                if (worldOrderPressed || moveOrder.WasPressedThisFrame()) CancelCompanionTarget();
+                if (worldOrderPressed || moveOrder.WasPressedThisFrame())
+                {
+                    if (!overUi && companionWork == CompanionWork.Pickup) ConfirmCompanionWork(position);
+                    else CancelCompanionTarget();
+                }
                 else if (select.WasPressedThisFrame() && !overUi) ConfirmCompanionWork(position);
                 return;
             }
@@ -704,7 +708,7 @@ namespace TaskForce.Rts
                 var crate = command.ActiveEncounter.PickSupply(cameraController.ViewCamera, position);
                 if (crate != null)
                 {
-                    command.PickupSupply(crate, QueueModifierHeld);
+                    if (!TryPickupCargo(crate)) command.PickupSupply(crate, QueueModifierHeld);
                     return;
                 }
             }
