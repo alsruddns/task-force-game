@@ -15762,6 +15762,83 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator StormWyvernAreasFollowLiveWaveSourcesAndRebuildOnContinue()
+        {
+            const string name = "Storm wyvern environment area";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var areas = new List<WyvernStormArea>();
+            encounter.CopyWyvernStormAreas(areas);
+            Assert.That(areas, Is.Empty);
+            var (wave, _) = SpawnRegularWaveFixture(command, Map01MonsterDesignCatalog.StormWyvernId);
+            foreach (var actor in encounter.Actors) actor.SetOrder(Order.Stop);
+            var sources = encounter.Actors.Where(actor => actor.Alive && actor.SpawnWave == wave &&
+                actor.Monster?.Id == Map01MonsterDesignCatalog.StormWyvernId).ToArray();
+            Assert.That(sources, Is.Not.Empty);
+            var ids = sources.Select(actor => actor.WorldEntityId).ToArray();
+            var weatherCount = encounter.RegionalWeather.ActiveCount;
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -600), out var center), Is.True);
+            foreach (var source in sources)
+            {
+                var motor = source.GetComponent<CreatureNavigation>();
+                var movement = motor.Snapshot;
+                movement.anchor = center;
+                motor.RestoreDirectMovement(movement);
+            }
+
+            encounter.CopyWyvernStormAreas(areas);
+            Assert.That(areas.Select(row => row.SourceId), Is.EquivalentTo(ids));
+            var first = sources[0];
+            var firstId = first.WorldEntityId;
+            var area = areas.Single(row => row.SourceId == firstId);
+            Assert.That(area.Center, Is.EqualTo(first.transform.position));
+            Assert.That(area.Radius, Is.EqualTo(100));
+            Assert.That(area.PendingHealthPerSecond, Is.EqualTo(30));
+            Assert.That(area.ContainsHorizontalPoint(center + Vector3.right * 100), Is.True);
+            Assert.That(area.ContainsHorizontalPoint(center + Vector3.right * 100.25f), Is.False);
+            Assert.That(areas.Count(row => row.ContainsHorizontalPoint(center)), Is.EqualTo(sources.Length));
+
+            var navigation = first.GetComponent<CreatureNavigation>();
+            var moved = navigation.Snapshot;
+            moved.anchor += Vector3.right * 110;
+            navigation.RestoreDirectMovement(moved);
+            var previousScale = Time.timeScale;
+            try
+            {
+                Time.timeScale = 0;
+                yield return null;
+                encounter.CopyWyvernStormAreas(areas);
+                var paused = areas.Single(row => row.SourceId == firstId);
+                Assert.That(paused.Center, Is.EqualTo(first.transform.position));
+                Assert.That(paused.ContainsHorizontalPoint(center), Is.False);
+                Assert.That(encounter.RegionalWeather.ActiveCount, Is.EqualTo(weatherCount));
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+
+            yield return SaveGeneratorAndReturn(profile, name);
+            (command, _) = ContinueGeneratorSave(profile, name);
+            encounter = command.ActiveEncounter;
+            encounter.CopyWyvernStormAreas(areas);
+            Assert.That(areas.Select(row => row.SourceId), Is.EquivalentTo(ids));
+            first = encounter.Actors.Single(actor => actor.WorldEntityId == firstId);
+            Assert.That(areas.Single(row => row.SourceId == firstId).Center, Is.EqualTo(first.transform.position));
+            first.gameObject.SetActive(false);
+            encounter.CopyWyvernStormAreas(areas);
+            Assert.That(areas.Select(row => row.SourceId), Is.EquivalentTo(ids.Where(id => id != firstId)));
+        }
+
+        [UnityTest]
         public IEnumerator FlyingExperimentSuspendsOnlyInventoryIlluminationAndPreservesExpiry()
         {
             const string name = "Inventory illumination status";

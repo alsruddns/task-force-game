@@ -11,6 +11,9 @@ namespace TaskForce.Rts
     {
         internal const string ReaperId = "reaper", ColossusId = "colossus", HunterId = "hunter";
         internal const string TitanId = "titan", CreeperId = "creeper";
+        internal const string StormWyvernId = "storm-wyvern";
+        internal const float StormWyvernAuraRadius = 100;
+        internal const int StormWyvernHealthPerSecond = 30;
         internal const float TitanSlowRadius = 100, TitanSlowPenalty = .3f;
         internal const double TitanSlowDuration = 10, TitanSlowCooldown = 60;
         internal const float HunterMobilityBonus = .2f;
@@ -57,7 +60,7 @@ namespace TaskForce.Rts
             new(TitanId, 4, 30000, 200, 250, 3f, 70, 35, size: Colossal, armor: HeavyArmor),
             new("alpha-predator", 4, 18000, 220, 260, 3f, 40, 25),
             new("hive-mother", 4, 35000, 200, 230, 3.1f, 50, 30, summonCount: 100, summonInterval: 60),
-            new("storm-wyvern", 4, 20000, 220, 260, 3.1f, 35, 25, habitat: Air),
+            new(StormWyvernId, 4, 20000, 220, 260, 3.1f, 35, 25, habitat: Air),
             new(ColossusId, 4, 60000, 250, 300, 3f, 80, 30),
             new("leviathan", 4, 45000, 230, 280, 3f, 45, 25),
             new("mentalis", 4, 15000, 200, 240, 3f, 35, 20),
