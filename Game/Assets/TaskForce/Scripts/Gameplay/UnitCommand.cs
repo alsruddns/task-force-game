@@ -229,6 +229,8 @@ namespace TaskForce.Rts
             if (unit.HasExtracted) return SupplyActionResult.ActionBlocked;
             if (slot >= 0 && slot < UnitInventory.GeneralSlots && unit.Inventory.At(slot) != null)
                 unit.Inventory.CancelAutomaticRecovery();
+            if (scheduledGearQa && unit.Inventory.At(slot)?.Definition.IsDisplayEquipment == true)
+                return SupplyActionResult.ItemUnavailable;
             var result = unit.Inventory.UseSlot(actor, slot);
             if (result == SupplyActionResult.AimItem) ItemAimRequested?.Invoke(unit, slot, unit.Inventory.At(slot));
             return result;
@@ -264,7 +266,10 @@ namespace TaskForce.Rts
             if (!IsMapPreview || !TryGetSingleLivingMember(out var selected, out var actor) || selected != source)
                 return SupplyActionResult.SelectOneLivingMember;
             if (actor.ActionBlocked || source.HasExtracted) return SupplyActionResult.ActionBlocked;
-            if (targetSlot == UnitInventory.PrimarySlot && quantity == 1 && source.Inventory.At(slot)?.Definition.Kind == ItemKind.Part)
+            if (slot == UnitInventory.PrimarySlot && quantity == 1 && source.Inventory.DisplayEquipment != null)
+                return source.Inventory.ReturnDisplayEquipment(targetSlot);
+            if (targetSlot == UnitInventory.PrimarySlot && quantity == 1 && source.Inventory.At(slot)?.Definition is ItemDefinition item &&
+                (item.Kind == ItemKind.Part || (item.IsDisplayEquipment && !scheduledGearQa)))
                 return source.Inventory.UseSlot(actor, slot);
             return source.Inventory.MoveGeneral(slot, targetSlot, quantity) ? SupplyActionResult.ItemsTransferred :
                 SupplyActionResult.TransferUnavailable;

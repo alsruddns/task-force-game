@@ -710,6 +710,8 @@ namespace TaskForce.Rts
                 SupplyActionResult.EquipmentPassive => "InventoryPassive",
                 SupplyActionResult.EquipmentUnavailable => "InventoryEquipmentUnavailable",
                 SupplyActionResult.EquipmentDropped => "InventoryDropped",
+                SupplyActionResult.DisplayEquipped => "InventoryDisplayEquipped",
+                SupplyActionResult.DisplayUnequipped => "InventoryDisplayUnequipped",
                 SupplyActionResult.ItemApplied => "InventoryItemApplied",
                 SupplyActionResult.Installing => ReadSupportInstallation(command.ActiveSkillUnit).HasValue
                     ? "Ready" : "InventoryInstalling",

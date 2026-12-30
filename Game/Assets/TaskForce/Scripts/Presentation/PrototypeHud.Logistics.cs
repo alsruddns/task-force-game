@@ -62,7 +62,7 @@ namespace TaskForce.Rts
         private void BeginInventoryDrag(int slot)
         {
             lastDragFrame = Time.frameCount;
-            var item = inventorySubject?.At(slot);
+            var item = inventorySubject?.ItemForInventoryUi(slot);
             if (item == null || pendingMove != null || healthSubject.ActionBlocked || inventorySubject.IsUsing) return;
             bool split = input.QueueModifierHeld;
             inventoryDrag = new InventoryMove { Source = inspectedUnit, Item = item, Slot = slot, SelectQuantity = split };
@@ -82,14 +82,15 @@ namespace TaskForce.Rts
             }
             else if (!Contains(dropZone, position))
             {
-                if (request.Item.Definition.Kind == ItemKind.Part && Contains(inventoryButtons[UnitInventory.PrimarySlot], position))
+                if ((request.Item.Definition.Kind == ItemKind.Part || request.Item.Definition.IsDisplayEquipment) &&
+                    Contains(inventoryButtons[UnitInventory.PrimarySlot], position))
                     request.TargetSlot = UnitInventory.PrimarySlot;
                 for (int i = 0; i < UnitInventory.GeneralSlots; i++)
                     if (Contains(inventoryButtons[i], position)) { request.TargetSlot = i; break; }
                 if (request.TargetSlot < 0 || request.TargetSlot == request.Slot) return;
             }
             pendingMove = request;
-            int quantity = inventorySubject.Quantity(request.Slot);
+            int quantity = request.Item == inventorySubject.DisplayEquipment ? 1 : inventorySubject.Quantity(request.Slot);
             if (!request.SelectQuantity || quantity == 1) FinishInventoryMove(quantity);
             else
             {
@@ -108,7 +109,7 @@ namespace TaskForce.Rts
             if (pendingMove is { IsTransfer: true } request &&
                 Encounter.NeedsSupportTransferPath(request.Slot, request.Item.Definition))
             {
-                blocked = request.Source != inspectedUnit || inventorySubject?.At(request.Slot) != request.Item
+                blocked = request.Source != inspectedUnit || inventorySubject?.ItemForInventoryUi(request.Slot) != request.Item
                     ? SupplyActionResult.TransferUnavailable
                     : command.ActiveEncounter?.InventoryTransferAccess(request.Source, request.Recipient, request.Slot);
             }
@@ -130,7 +131,7 @@ namespace TaskForce.Rts
             var request = pendingMove;
             pendingMove = null;
             if (request == null) return;
-            if (request.Source != inspectedUnit || inventorySubject?.At(request.Slot) != request.Item)
+            if (request.Source != inspectedUnit || inventorySubject?.ItemForInventoryUi(request.Slot) != request.Item)
             {
                 ShowSupplyResult(SupplyActionResult.TransferUnavailable);
                 RefreshInventoryPanel();

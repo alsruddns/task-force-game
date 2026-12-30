@@ -3,6 +3,52 @@ namespace TaskForce.Rts
     internal sealed partial class UnitInventory
     {
         private PartClass? detaching;
+        // The F7 catalog selection is presentation inventory. The existing equipment stays in PrimarySlot.
+        internal ItemInstance DisplayEquipment { get; private set; }
+
+        internal ItemInstance ItemForInventoryUi(int slot) => slot == PrimarySlot ? DisplayEquipment ?? At(slot) : At(slot);
+
+        private SupplyActionResult EquipDisplayEquipment(int from)
+        {
+            var next = At(from);
+            if (!HasEquipmentSlots || (uint)from >= generalCount || next?.Definition.IsDisplayEquipment != true ||
+                !next.Definition.Compatible(role) || IsUsing || Quantity(from) != 1)
+                return SupplyActionResult.EquipmentUnavailable;
+
+            RemoveFrom(from, next);
+            if (ClearDisplayEquipment() is ItemInstance previous) StoreAt(from, previous);
+            DisplayEquipment = next;
+            next.Owner = this;
+            Changed?.Invoke();
+            return SupplyActionResult.DisplayEquipped;
+        }
+
+        internal SupplyActionResult ReturnDisplayEquipment(int target)
+        {
+            if (DisplayEquipment == null || IsUsing) return SupplyActionResult.EquipmentUnavailable;
+            if ((uint)target >= generalCount || At(target) != null) return SupplyActionResult.InventoryFull;
+
+            StoreAt(target, ClearDisplayEquipment());
+            Changed?.Invoke();
+            return SupplyActionResult.DisplayUnequipped;
+        }
+
+        private ItemInstance ClearDisplayEquipment()
+        {
+            var previous = DisplayEquipment;
+            DisplayEquipment = null;
+            if (previous != null) previous.Owner = null;
+            return previous;
+        }
+
+        internal ItemInstance RemoveEquipmentFromUi(int slot)
+        {
+            if (slot != PrimarySlot || DisplayEquipment == null) return Unequip(slot);
+            if (IsUsing) return null;
+            var item = ClearDisplayEquipment();
+            Changed?.Invoke();
+            return item;
+        }
 
         internal SupplyActionResult DetachPart(Combatant actor, PartClass part)
         {

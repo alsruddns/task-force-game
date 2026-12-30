@@ -59,8 +59,15 @@ namespace TaskForce.Rts
 
         internal bool TransferTo(UnitInventory target, int slot, int quantity)
         {
-            if (target == null || target == this || !CanRemove(slot, quantity) ||
-                !target.CanReceive(At(slot).Definition, quantity, allowEquipment: true)) return false;
+            if (target == null || target == this) return false;
+            if (slot == PrimarySlot && DisplayEquipment is ItemInstance displayed)
+            {
+                if (IsUsing || quantity != 1 || !target.CanReceive(displayed.Definition, 1)) return false;
+                target.Receive(new[] { ClearDisplayEquipment() });
+                Changed?.Invoke();
+                return true;
+            }
+            if (!CanRemove(slot, quantity) || !target.CanReceive(At(slot).Definition, quantity, allowEquipment: true)) return false;
             target.Receive(RemoveBatch(slot, quantity));
             NotifyMoved(slot);
             return true;

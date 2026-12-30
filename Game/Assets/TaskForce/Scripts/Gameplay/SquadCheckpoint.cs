@@ -47,7 +47,10 @@ namespace TaskForce.Rts
         {
             foreach (var member in members)
             {
-                if (member.inventory.slots?.Length != UnitInventory.SlotCount) return false;
+                if (member.inventory.slots?.Length != UnitInventory.SlotCount ||
+                    member.inventory.displayEquipment is { Length: > 1 }) return false;
+                if (member.inventory.displayEquipment is { Length: 1 } &&
+                    !ItemCheckpoint.RegisterIds(member.inventory.displayEquipment[0], ids)) return false;
                 foreach (var slot in member.inventory.slots)
                 {
                     if (slot?.items == null) return false;

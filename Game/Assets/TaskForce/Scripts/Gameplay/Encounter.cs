@@ -567,9 +567,12 @@ namespace TaskForce.Rts
             if (actor.ActionBlocked) return SupplyActionResult.ActionBlocked;
             if (!TryResolveSpawnPoint(unit.transform.position, out var point))
                 return SupplyActionResult.EquipmentUnavailable;
-            var item = unit.Inventory?.Unequip(slot);
+            var item = unit.Inventory?.RemoveEquipmentFromUi(slot);
             if (item == null) return SupplyActionResult.EquipmentUnavailable;
-            supplyCrates.Add(new SupplyCrate(point, item, equipmentPickupDistance, SupplySource.Dropped));
+            var crate = item.Definition.IsDisplayEquipment
+                ? new SupplyCrate(point, new[] { item }, equipmentPickupDistance, SupplySource.Dropped)
+                : new SupplyCrate(point, item, equipmentPickupDistance, SupplySource.Dropped);
+            supplyCrates.Add(crate);
             return SupplyActionResult.EquipmentDropped;
         }
 

@@ -8,6 +8,7 @@ namespace TaskForce.Rts
     internal sealed class InventoryCheckpoint
     {
         public InventorySlotCheckpoint[] slots;
+        public ItemCheckpoint[] displayEquipment;
         public int pendingSlot, detachingPart;
         public double useRemaining;
         public RecoveryItem automaticRecoveryPending, suppressedRecovery;
@@ -116,6 +117,7 @@ namespace TaskForce.Rts
         internal InventoryCheckpoint CaptureInventory(double now) => new()
         {
             slots = slots.Select(slot => new InventorySlotCheckpoint { items = slot.Select(item => item.CaptureItem(now)).ToArray() }).ToArray(),
+            displayEquipment = DisplayEquipment == null ? null : new[] { DisplayEquipment.CaptureItem(now) },
             pendingSlot = pendingSlot, useRemaining = IsUsing ? CheckpointNumber.Remaining(completesAt, now) : 0,
             detachingPart = detaching.HasValue ? (int)detaching.Value : -1,
             automaticRecoveryPending = automaticRecoveryPending, suppressedRecovery = suppressedRecovery
@@ -176,6 +178,14 @@ namespace TaskForce.Rts
                             !first.Definition.SameDefinition(definition))) return null;
                     result.StoreAt(slot, item);
                 }
+            }
+            if (data.displayEquipment is { Length: > 1 }) return null;
+            if (data.displayEquipment is { Length: 1 })
+            {
+                var displayed = ItemInstance.FromCheckpoint(data.displayEquipment[0], resolve, ids, now, 0);
+                if (displayed?.Definition.IsDisplayEquipment != true || !displayed.Definition.Compatible(role)) return null;
+                result.DisplayEquipment = displayed;
+                displayed.Owner = result;
             }
             result.suppressedRecovery = data.suppressedRecovery;
             if (data.pendingSlot >= 0)

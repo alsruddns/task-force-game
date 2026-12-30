@@ -119,13 +119,15 @@ namespace TaskForce.Rts
                 foreach (var item in slot)
                     foreach (var id in item.EncyclopediaItemIds())
                         yield return id;
+            if (DisplayEquipment != null) yield return DisplayEquipment.Definition.Id;
         }
 
         internal int Count(string itemId)
         {
-            int count = 0;
+            if (itemId == null) return 0;
+            int count = DisplayEquipment?.Definition.Id == itemId ? 1 : 0;
             for (int i = 0; i < slots.Length; i++)
-                if (At(i)?.Definition.Id == itemId && itemId != null) count += slots[i].Count;
+                if (At(i)?.Definition.Id == itemId) count += slots[i].Count;
             return count;
         }
 
@@ -220,6 +222,8 @@ namespace TaskForce.Rts
             if (!CanUseInventory(actor)) return SupplyActionResult.SelectOneLivingMember;
             if (actor.ActionBlocked) return SupplyActionResult.ActionBlocked;
             if (IsUsing) return SupplyActionResult.Treating;
+            if (slot == PrimarySlot && DisplayEquipment is ItemInstance mounted)
+                return ReturnDisplayEquipment(FindSupplySpace(mounted.Definition));
             var item = At(slot);
             if (item == null) return SupplyActionResult.EmptyInventorySlot;
             var definition = item.Definition;
@@ -230,7 +234,8 @@ namespace TaskForce.Rts
                 return actor.TryActivateShockGuard(UnityEngine.Time.timeAsDouble)
                     ? SupplyActionResult.ArmorStunActivated : SupplyActionResult.ItemUnavailable;
             if ((uint)slot >= generalCount) return SupplyActionResult.EquipmentPassive;
-            if (definition.Kind == ItemKind.CatalogPreview) return SupplyActionResult.ItemUnavailable;
+            if (definition.Kind == ItemKind.CatalogPreview)
+                return definition.IsDisplayEquipment ? EquipDisplayEquipment(slot) : SupplyActionResult.ItemUnavailable;
             if (definition.Kind == ItemKind.Passive || definition.Effect == ItemEffect.Fuel)
                 return SupplyActionResult.EquipmentPassive;
             if (definition.NeedsPoint) return SupplyActionResult.AimItem;

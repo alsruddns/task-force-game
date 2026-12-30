@@ -194,7 +194,7 @@ namespace TaskForce.Rts
         private void RefreshInventoryDamageTooltip()
         {
             var item = hoveredDamageSlot is int slot && inventoryPanel.gameObject.activeSelf && pendingMove == null &&
-                inventoryDrag == null && healthSubject?.Alive == true ? inventorySubject?.At(slot) : null;
+                inventoryDrag == null && healthSubject?.Alive == true ? inventorySubject?.ItemForInventoryUi(slot) : null;
             string catalog = UiText.DisplayEquipmentTooltip(item?.Definition);
             string details = catalog ?? UiText.DamageTooltip(item?.Definition.DamageClassification.Type);
             inventoryDamageTooltip.text = details ?? "";
@@ -261,15 +261,15 @@ namespace TaskForce.Rts
             quantityHint.text = UiText.Get("InventoryQuantity");
             RefreshTransferConfirmation();
             cancelLabel.text = UiText.Get("InventoryCancel");
-            dropPrimaryLabel.text = UiText.Get("InventoryDropPrimary");
+            dropPrimaryLabel.text = UiText.Get(inventorySubject.DisplayEquipment == null ? "InventoryDropPrimary" : "InventoryDropDisplay");
             dropArmorLabel.text = UiText.Get("InventoryDropArmor");
             bool canDrop = !healthSubject.ActionBlocked && !inventorySubject.IsUsing;
-            dropPrimary.interactable = canDrop && inventorySubject.At(UnitInventory.PrimarySlot) != null;
+            dropPrimary.interactable = canDrop && inventorySubject.ItemForInventoryUi(UnitInventory.PrimarySlot) != null;
             dropArmor.interactable = canDrop && inventorySubject.At(UnitInventory.ArmorSlot) != null;
             for (int slot = 0; slot < inventoryLabels.Length; slot++)
             {
                 var badge = inventoryDamageBadges[slot];
-                RefreshDamageBadge(badge, inventorySubject.At(slot)?.Definition.DamageClassification.Type);
+                RefreshDamageBadge(badge, inventorySubject.ItemForInventoryUi(slot)?.Definition.DamageClassification.Type);
                 var label = inventoryLabels[slot].rectTransform;
                 float buttonWidth = ((RectTransform)inventoryButtons[slot].transform).rect.width;
                 label.sizeDelta = new Vector2(buttonWidth - (badge.gameObject.activeSelf ? 25 : 16), label.sizeDelta.y);
@@ -277,7 +277,7 @@ namespace TaskForce.Rts
             }
 
             displayedPart = null;
-            var primary = inventorySubject.At(UnitInventory.PrimarySlot);
+            var primary = inventorySubject.ItemForInventoryUi(UnitInventory.PrimarySlot);
             var names = new System.Collections.Generic.List<string>();
             foreach (var part in PartSlots)
             {
@@ -407,7 +407,7 @@ namespace TaskForce.Rts
 
         private string DescribeInventorySlot(int slot)
         {
-            var item = inventorySubject.At(slot);
+            var item = inventorySubject.ItemForInventoryUi(slot);
             if (item == null) return UiText.Get("InventoryEmpty");
             string name = UiText.Get(item.Definition.LabelKey);
             if (item.Definition.Kind == ItemKind.CatalogPreview &&
@@ -415,7 +415,7 @@ namespace TaskForce.Rts
             {
                 string label = UiText.IsKorean ? entry.Korean : entry.English;
                 return entry.Status == EquipmentCatalogStatus.FarmDisplay && command.ActiveEncounter?.ScheduledLoot == null
-                    ? UiText.Get("InventoryDisplayGear", label, entry.Tier)
+                    ? UiText.Get(slot == UnitInventory.PrimarySlot ? "InventoryDisplayGearMounted" : "InventoryDisplayGear", label, entry.Tier)
                     : UiText.Get("InventoryCatalogPreview", label);
             }
             return item.Definition.Kind switch

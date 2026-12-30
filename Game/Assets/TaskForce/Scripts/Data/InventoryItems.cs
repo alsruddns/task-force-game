@@ -15,6 +15,7 @@ namespace TaskForce.Rts
         internal GameDamageClassification DamageClassification => Kind == ItemKind.Primary
             ? GameDamageClassification.BasicPhysical : Kind == ItemKind.CatalogPreview
                 ? default : GameDamageClassification.NonDamaging;
+        internal bool IsDisplayEquipment => Kind == ItemKind.CatalogPreview && Category == PrimaryClass.Rifle;
         internal int Level { get; }
         internal int StackLimit { get; }
         internal int CheckpointStackLimit { get; }

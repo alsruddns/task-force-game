@@ -11008,7 +11008,7 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator AutomaticCatalogGearFarmsDisplaysTransfersAndRestoresWithoutEquipping()
+        public IEnumerator AutomaticCatalogGearFarmsDisplaysMountsTransfersAndRestores()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
@@ -11052,19 +11052,75 @@ namespace TaskForce.Rts.Tests
             Assert.That(GameObject.Find("Inventory Damage Tooltip").GetComponent<Text>().text,
                 Does.Contain("115").And.Contain("130").And.Contain("250"));
             slot.GetComponent<EventTrigger>().OnPointerExit(null);
-            Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.ItemUnavailable));
+            Click("Inventory F1");
+            Assert.That(donor.Inventory.ItemForInventoryUi(UnitInventory.PrimarySlot), Is.SameAs(item));
+            Assert.That(donor.Inventory.At(0), Is.Null);
+            yield return null;
+            Assert.That(GameObject.Find("Inventory F7").GetComponentInChildren<Text>().text, Does.Contain("Vesper"));
+
+            var otherCrate = crates.First(row => row.Equipment?.Id == "primary.rook");
+            Assert.That(donor.Navigation.Agent.Warp(otherCrate.Position), Is.True);
+            Assert.That(recipient.Navigation.Agent.Warp(otherCrate.Position), Is.True);
+            Assert.That(encounter.TakeTargetedSupply(donor, otherCrate, otherCrate.Revision), Is.EqualTo(SupplyActionResult.Collected));
+            var rook = donor.Inventory.At(0);
+            Assert.That(command.MoveInventory(donor, 0, UnitInventory.PrimarySlot, 1), Is.EqualTo(SupplyActionResult.DisplayEquipped));
+            Assert.That(donor.Inventory.DisplayEquipment, Is.SameAs(rook));
+            Assert.That(donor.Inventory.At(0), Is.SameAs(item), "Replacement returns the previous display item to the vacated slot.");
             Assert.That(donor.Inventory.At(UnitInventory.PrimarySlot).InstanceId, Is.EqualTo(original));
-            Assert.That(command.TransferInventory(donor, recipient, 0, 1), Is.EqualTo(SupplyActionResult.ItemsTransferred));
-            Assert.That(recipient.Inventory.At(0), Is.SameAs(item));
+
+            FillPack(donor);
+            Assert.That(command.UseInventorySlot(UnitInventory.PrimarySlot), Is.EqualTo(SupplyActionResult.InventoryFull));
+            Assert.That(donor.Inventory.DisplayEquipment, Is.SameAs(rook));
+            Assert.That(command.DropInventory(donor, 1, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+            Assert.That(command.UseInventorySlot(UnitInventory.PrimarySlot), Is.EqualTo(SupplyActionResult.DisplayUnequipped));
+            Assert.That(donor.Inventory.At(1), Is.SameAs(rook));
+            Assert.That(command.UseInventorySlot(1), Is.EqualTo(SupplyActionResult.DisplayEquipped));
+
+            FillPack(recipient);
+            Assert.That(command.TransferInventory(donor, recipient, UnitInventory.PrimarySlot, 1),
+                Is.EqualTo(SupplyActionResult.TransferUnavailable));
+            Assert.That(donor.Inventory.DisplayEquipment, Is.SameAs(rook));
+            selection.SelectSingle(recipient, false);
+            Assert.That(command.DropInventory(recipient, 0, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+            selection.SelectSingle(donor, false);
+            Assert.That(command.TransferInventory(donor, recipient, UnitInventory.PrimarySlot, 1),
+                Is.EqualTo(SupplyActionResult.ItemsTransferred));
+            Assert.That(donor.Inventory.DisplayEquipment, Is.Null);
+            Assert.That(recipient.Inventory.At(0), Is.SameAs(rook));
+            selection.SelectSingle(recipient, false);
+            Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.DisplayEquipped));
 
             const string save = "Automatic equipment catalog";
             yield return SaveGeneratorAndReturn(profile, save);
             MapMatchCheckpoint saved;
             (command, saved) = ContinueGeneratorSave(profile, save);
             yield return null;
-            Assert.That(command.SquadMembers[1].Inventory.At(0).InstanceId, Is.EqualTo(item.InstanceId));
-            Assert.That(command.SquadMembers[0].Inventory.At(UnitInventory.PrimarySlot).InstanceId, Is.EqualTo(original));
+            donor = command.SquadMembers[0];
+            recipient = command.SquadMembers[1];
+            Assert.That(recipient.Inventory.DisplayEquipment.InstanceId, Is.EqualTo(rook.InstanceId));
+            Assert.That(donor.Inventory.At(0).InstanceId, Is.EqualTo(item.InstanceId));
+            Assert.That(donor.Inventory.At(UnitInventory.PrimarySlot).InstanceId, Is.EqualTo(original));
             Assert.That(saved.entities.farm.displayEquipmentTierThree.Select(row => row.count), Is.All.EqualTo(2));
+            Assert.That(command.SquadMembers[1].Inventory.At(UnitInventory.PrimarySlot).Definition.Id, Is.EqualTo("primary.rifle"));
+            command.GetComponent<UnitSelection>().SelectSingle(recipient, false);
+            yield return null;
+            Assert.That(GameObject.Find("Inventory F7").GetComponentInChildren<Text>().text, Does.Contain("Rook"));
+            Click("Drop Primary Button");
+            encounter = command.ActiveEncounter;
+            var dropped = encounter.SupplyCrates.Single(row => row.Source == SupplySource.Dropped &&
+                row.Equipment?.Id == rook.Definition.Id);
+            Assert.That(recipient.Inventory.DisplayEquipment, Is.Null);
+            Assert.That(recipient.Inventory.At(UnitInventory.PrimarySlot).Definition.Id, Is.EqualTo("primary.rifle"));
+            Assert.That(recipient.Navigation.Agent.Warp(dropped.Position), Is.True);
+            Assert.That(encounter.TakeTargetedSupply(recipient, dropped, dropped.Revision), Is.EqualTo(SupplyActionResult.Collected));
+            Assert.That(recipient.Inventory.At(0).InstanceId, Is.EqualTo(rook.InstanceId));
+
+            static void FillPack(SquadUnit unit)
+            {
+                for (int slot = 0; slot < UnitInventory.GeneralSlots; slot++)
+                    if (unit.Inventory.At(slot) == null)
+                        Assert.That(unit.Inventory.TryStore(new ItemInstance(InventoryCatalog.FindPickup("gear.backpack"))), Is.True);
+            }
 
             SupplyCrate[] ItemsOnGround() => encounter.SupplyCrates.Where(row =>
                 !row.IsEmpty && row.Source == SupplySource.Farm && row.Equipment?.Kind == ItemKind.CatalogPreview).ToArray();

@@ -97,6 +97,33 @@ namespace TaskForce.Rts.Tests
             Assert.That(InventoryCatalog.FindQaPreview("primary.dusk"), Is.Null);
         }
 
+        [TestCase("primary.vesper")]
+        [TestCase("primary.rook")]
+        [TestCase("primary.aegis")]
+        [TestCase("primary.swift")]
+        public void DisplayMountRestoresDistinctIdentityAndRejectsOtherRoles(string id)
+        {
+            var rifleman = new UnitInventory("rifleman", new CombatArmor());
+            var mounted = new ItemInstance(Find(id));
+            var saved = rifleman.CaptureInventory(0);
+            saved.displayEquipment = new[] { mounted.CaptureItem(0) };
+            var restored = UnitInventory.FromCheckpoint(saved, "rifleman", false, false, Find, new HashSet<Guid>(), 0);
+            Assert.That(restored, Is.Not.Null);
+            Assert.That(restored.ItemForInventoryUi(UnitInventory.PrimarySlot).InstanceId, Is.EqualTo(mounted.InstanceId));
+            Assert.That(restored.At(UnitInventory.PrimarySlot).Definition.Id, Is.EqualTo("primary.rifle"));
+            Assert.That(restored.Count(id), Is.EqualTo(1));
+
+            var sniper = new UnitInventory("sniper", new CombatArmor());
+            Assert.That(restored.TransferTo(sniper, UnitInventory.PrimarySlot, 1), Is.False);
+            Assert.That(restored.DisplayEquipment.InstanceId, Is.EqualTo(mounted.InstanceId));
+            var incompatible = sniper.CaptureInventory(0);
+            incompatible.displayEquipment = saved.displayEquipment;
+            Assert.That(UnitInventory.FromCheckpoint(incompatible, "sniper", false, false, Find, new HashSet<Guid>(), 0), Is.Null);
+
+            saved.slots[0].items = saved.displayEquipment;
+            Assert.That(UnitInventory.FromCheckpoint(saved, "rifleman", false, false, Find, new HashSet<Guid>(), 0), Is.Null);
+        }
+
         [TestCase("rifleman", "primary.rifle")]
         [TestCase("medic", "primary.rifle-light")]
         [TestCase("scout", "primary.rifle-light")]
