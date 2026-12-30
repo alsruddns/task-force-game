@@ -152,6 +152,17 @@ namespace TaskForce.Rts.Editor
             "01-일반 실행.cmd", "02-성능 기록 실행.cmd", "03-기록 검토.cmd", "04-QA 9병과 선택.cmd",
             "../TFCORE25C/Show-Map01QaRecording.ps1", "../../../AGENTS.md");
 
+        public static void BuildQa16Windows()
+        {
+            const string buildFolder = "TFQA16";
+            string output = System.IO.Path.Combine("Builds", buildFolder);
+            if (System.IO.Directory.Exists(output))
+                throw new InvalidOperationException("The QA16 output directory already exists: " + output);
+
+            BuildPackagedQaWindows(buildFolder, "Task Force Game QA16 Training",
+                "../TFQA74A/01-일반 실행.cmd", "../TFQA74A/04-QA 9병과 선택.cmd", "05-QA 16병과 훈련.cmd");
+        }
+
         private static void BuildPackagedQaWindows(string buildFolder, string productName, params string[] additionalFiles)
         {
             string source = System.IO.Path.Combine(Application.dataPath, "..", "..", "Docs", "QA", buildFolder);
