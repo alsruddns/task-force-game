@@ -197,7 +197,7 @@ namespace TaskForce.Rts
                     var part = (PartClass)data.detachingPart;
                     if (result.HostForPart(part)?.Attached(part) == null) return null;
                 }
-                else if (pending == null || pending.Definition.Kind == ItemKind.CatalogPreview)
+                else if (pending == null || pending.Definition.Kind is ItemKind.CatalogPreview or ItemKind.InventoryOnly)
                     return null;
                 if (data.automaticRecoveryPending != RecoveryItem.None &&
                     (data.pendingSlot >= GeneralSlots || data.detachingPart >= 0 ||

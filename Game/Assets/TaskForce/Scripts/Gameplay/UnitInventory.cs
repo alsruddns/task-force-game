@@ -236,6 +236,7 @@ namespace TaskForce.Rts
             if ((uint)slot >= generalCount) return SupplyActionResult.EquipmentPassive;
             if (definition.Kind == ItemKind.CatalogPreview)
                 return definition.IsDisplayEquipment ? EquipDisplayEquipment(slot) : SupplyActionResult.ItemUnavailable;
+            if (definition.Kind == ItemKind.InventoryOnly) return SupplyActionResult.ItemUnavailable;
             if (definition.Kind == ItemKind.Passive || definition.Effect == ItemEffect.Fuel)
                 return SupplyActionResult.EquipmentPassive;
             if (definition.NeedsPoint) return SupplyActionResult.AimItem;

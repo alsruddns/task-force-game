@@ -196,7 +196,10 @@ namespace TaskForce.Rts
             var item = hoveredDamageSlot is int slot && inventoryPanel.gameObject.activeSelf && pendingMove == null &&
                 inventoryDrag == null && healthSubject?.Alive == true ? inventorySubject?.ItemForInventoryUi(slot) : null;
             string catalog = UiText.DisplayEquipmentTooltip(item?.Definition) ?? UiText.DisplayPartEffect(item?.Definition);
-            string details = catalog ?? UiText.DamageTooltip(item?.Definition.DamageClassification.Type);
+            var damage = UiText.DamageTooltip(item?.Definition.DamageClassification.Type);
+            if (item?.Definition.Kind == ItemKind.InventoryOnly)
+                catalog = damage + "\n" + UiText.Get("InventoryOnlyDescription");
+            string details = catalog ?? damage;
             inventoryDamageTooltip.text = details ?? "";
             var panel = (RectTransform)inventoryDamageTooltip.transform.parent;
             panel.sizeDelta = catalog == null ? new Vector2(175, 30) : new Vector2(290, 102);
@@ -441,6 +444,7 @@ namespace TaskForce.Rts
                 ItemKind.Passive when item.Definition.Effect == ItemEffect.EnergyPack =>
                     UiText.Get(inventorySubject.ActivePassiveItem(ItemEffect.EnergyPack) == item
                         ? "InventoryEnergyPackActive" : "InventoryEnergyPackSpare", name),
+                ItemKind.InventoryOnly => UiText.Get("InventoryOnlyStack", name, inventorySubject.Quantity(slot), item.Definition.StackLimit),
                 ItemKind.Active when item.Definition.Reusable => DescribeReusableSupport(item, name),
                 ItemKind.Active when item.Definition.Effect == ItemEffect.FlareTool => $"{name} ({item.Charges}/{EquipmentContent.LightToolCharges})",
                 ItemKind.Armor => UiText.Get("InventoryArmor", name, item.Definition.Level),

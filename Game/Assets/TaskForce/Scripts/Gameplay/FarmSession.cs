@@ -7,6 +7,7 @@ namespace TaskForce.Rts
     internal enum FarmPlacement { Spawned, Unsupported, NoPosition }
     internal enum FarmEquipmentVersion { Legacy, Approved, ShockGuard, AutomaticDisplay, PrecisionDisplay, CloseAndSupportDisplay }
     internal enum FarmInstallationVersion { Legacy, ReservedStation, OccupiedStation }
+    internal enum FarmSpecialSupplyVersion { Legacy, ReservedFuel, Fuel, InventoryOnlyItems }
     internal enum FarmOtherGearVersion { Legacy, Approved, Enhancement }
     internal enum FarmPartsVersion { Legacy, Reservations, FrameOnly, Approved, AdvancedOptic, ApprovedGrips, DisplayUtilityParts, ShotgunAmmoPart }
 
@@ -54,8 +55,7 @@ namespace TaskForce.Rts
         private bool HasApprovedInstallations => installationVersion != FarmInstallationVersion.Legacy;
         private FarmOtherGearVersion otherGearVersion;
         private bool HasApprovedOtherGear => otherGearVersion != FarmOtherGearVersion.Legacy;
-        // Version 1 reserved fuel tickets. Version 2 places fuel without changing the draw table.
-        private int specialSupplyVersion;
+        private FarmSpecialSupplyVersion specialSupplyVersion;
         private FarmEquipmentVersion equipmentVersion;
         private bool HasApprovedEquipment => equipmentVersion != FarmEquipmentVersion.Legacy;
         private FarmPartsVersion partsVersion;
@@ -100,7 +100,7 @@ namespace TaskForce.Rts
 
         internal string DiagnosticRoundTag(int seconds)
         {
-            if (!(approvedBasicSupply && HasApprovedInstallations && HasApprovedOtherGear && specialSupplyVersion > 0 &&
+            if (!(approvedBasicSupply && HasApprovedInstallations && HasApprovedOtherGear && specialSupplyVersion != FarmSpecialSupplyVersion.Legacy &&
                 HasApprovedEquipment && UsesPartsReservationLedger)) return "legacy_or_partial";
             if (seconds < ScheduledLootSession.TierThreeAt) return "approved_115";
             return seconds - policy.intervalSeconds < ScheduledLootSession.TierThreeAt
@@ -153,7 +153,8 @@ namespace TaskForce.Rts
         internal FarmSession(FarmPolicy policy, int regions, int seed, int fixedGenerators = 0,
             bool approvedBasicSupply = false, FarmInstallationVersion installationVersion = FarmInstallationVersion.Legacy,
             FarmOtherGearVersion otherGearVersion = FarmOtherGearVersion.Legacy,
-            bool approvedSpecialSupplies = false, FarmEquipmentVersion equipmentVersion = FarmEquipmentVersion.Legacy,
+            FarmSpecialSupplyVersion specialSupplyVersion = FarmSpecialSupplyVersion.Legacy,
+            FarmEquipmentVersion equipmentVersion = FarmEquipmentVersion.Legacy,
             FarmPartsVersion partsVersion = FarmPartsVersion.Legacy)
         {
             if (!policy.ValidFor(regions)) throw new ArgumentException("Invalid farming policy.", nameof(policy));
@@ -162,7 +163,7 @@ namespace TaskForce.Rts
             this.approvedBasicSupply = approvedBasicSupply;
             this.installationVersion = installationVersion;
             this.otherGearVersion = otherGearVersion;
-            specialSupplyVersion = approvedSpecialSupplies ? 2 : 0;
+            this.specialSupplyVersion = specialSupplyVersion;
             this.equipmentVersion = equipmentVersion;
             this.partsVersion = partsVersion;
             if (fixedGenerators < 0 || fixedGenerators > policy.generatorLimit)
@@ -181,7 +182,7 @@ namespace TaskForce.Rts
             otherEquipmentPlaced = OtherEquipmentPlaced, otherEquipmentTierThree = otherEquipmentTierThree
                 .OrderBy(entry => entry.Key, StringComparer.Ordinal)
                 .Select(entry => new ScheduledLootCheckpoint.ItemSuccess { id = entry.Key, count = entry.Value }).ToArray(),
-            specialSupplyVersion = this.specialSupplyVersion, specialPlaced = SpecialPlaced,
+            specialSupplyVersion = (int)this.specialSupplyVersion, specialPlaced = SpecialPlaced,
             specialSkippedUnavailable = SpecialSkippedUnavailable, specialSkippedFuel = SpecialSkippedFuel,
             specialUnplaced = SpecialUnplaced,
             equipmentVersion = (int)equipmentVersion, armorPlaced = ArmorPlaced,
@@ -203,9 +204,9 @@ namespace TaskForce.Rts
             var ledger = saved?.lootLedger;
             // JsonUtility gives saves written before the ledger a default, empty nested object.
             if (ledger?.IsEmptySerializationPlaceholder == true) ledger = null;
-            if (saved?.Valid != true || !ValidLootLedger(saved, ledger) || !ValidEquipmentCounts(saved) || !ValidPartsReservations(saved) || saved.specialSupplyVersion is < 0 or > 2 ||
+            if (saved?.Valid != true || !ValidLootLedger(saved, ledger) || !ValidEquipmentCounts(saved) || !ValidPartsReservations(saved) || saved.specialSupplyVersion is < 0 or > (int)FarmSpecialSupplyVersion.InventoryOnlyItems ||
                 saved.specialPlaced < 0 || saved.specialSkippedUnavailable < 0 || saved.specialSkippedFuel < 0 ||
-                (saved.specialSupplyVersion == 2 && saved.specialSkippedFuel != 0) ||
+                (saved.specialSupplyVersion >= (int)FarmSpecialSupplyVersion.Fuel && saved.specialSkippedFuel != 0) ||
                 saved.specialUnplaced < 0 || saved.specialUnplaced > saved.unplaced ||
                 (long)saved.specialPlaced + saved.specialSkippedUnavailable + saved.specialSkippedFuel + saved.specialUnplaced !=
                     (saved.specialSupplyVersion > 0 ? (long)saved.cycles * ScheduledLootSession.SlotCount(LootGroup.Special, 0) : 0) ||
@@ -258,7 +259,7 @@ namespace TaskForce.Rts
             restored.installationVersion = (FarmInstallationVersion)saved.installationVersion;
             restored.otherGearVersion = (FarmOtherGearVersion)saved.otherEquipmentVersion;
             restored.OtherEquipmentPlaced = saved.otherEquipmentPlaced;
-            restored.specialSupplyVersion = saved.specialSupplyVersion;
+            restored.specialSupplyVersion = (FarmSpecialSupplyVersion)saved.specialSupplyVersion;
             restored.SpecialPlaced = saved.specialPlaced;
             restored.SpecialSkippedUnavailable = saved.specialSkippedUnavailable;
             restored.SpecialSkippedFuel = saved.specialSkippedFuel;
@@ -402,7 +403,7 @@ namespace TaskForce.Rts
                 if (HasApprovedInstallations) GenerateInstallations(seconds, level, resolve, place);
                 else if (placeSupport != null) Spawned += placeSupport(seconds);
                 if (HasApprovedOtherGear) GenerateOtherEquipment(seconds, place);
-                if (specialSupplyVersion > 0) GenerateSpecialSupplies(seconds, place);
+                if (specialSupplyVersion != FarmSpecialSupplyVersion.Legacy) GenerateSpecialSupplies(seconds, place);
                 if (HasApprovedEquipment) GenerateApprovedEquipment(seconds, resolve, place);
                 if (UsesPartsReservationLedger) GenerateApprovedParts(seconds, place);
                 RoundBoundary?.Invoke(seconds, true);
@@ -467,14 +468,15 @@ namespace TaskForce.Rts
             for (int draw = 0; draw < ScheduledLootSession.SlotCount(LootGroup.Special, seconds); draw++)
             {
                 var entry = Pick(FarmPolicy.ApprovedSpecialSupplies, choices);
-                if (entry.id == "fuel" && specialSupplyVersion == 1)
+                if (entry.id == "fuel" && specialSupplyVersion == FarmSpecialSupplyVersion.ReservedFuel)
                 {
                     SpecialSkippedFuel++;
                     RecordLoot(LootGroup.Special, FarmPlacement.Unsupported);
                     continue;
                 }
-                // Fuel is eligible as inventory cargo; the other reserved tickets stay unchanged.
-                var item = entry.id is "flare" or "flare-tool" or "fuel" ? EquipmentContent.Find(entry.id) : null;
+                bool reserved = specialSupplyVersion < FarmSpecialSupplyVersion.InventoryOnlyItems &&
+                    entry.id is EquipmentContent.GrenadeId or EquipmentContent.MineId;
+                var item = reserved ? null : EquipmentContent.Find(entry.id);
                 if (item == null)
                 {
                     SpecialSkippedUnavailable++;

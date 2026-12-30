@@ -41,7 +41,7 @@ namespace TaskForce.Rts
                 approvedBasicSupply: !scheduledLootQa,
                 installationVersion: scheduledLootQa ? FarmInstallationVersion.Legacy : FarmInstallationVersion.OccupiedStation,
                 otherGearVersion: scheduledLootQa ? FarmOtherGearVersion.Legacy : FarmOtherGearVersion.Enhancement,
-                approvedSpecialSupplies: !scheduledLootQa,
+                specialSupplyVersion: scheduledLootQa ? FarmSpecialSupplyVersion.Legacy : FarmSpecialSupplyVersion.InventoryOnlyItems,
                 equipmentVersion: scheduledLootQa ? FarmEquipmentVersion.Legacy : FarmEquipmentVersion.CloseAndSupportDisplay,
                 partsVersion: scheduledLootQa ? FarmPartsVersion.Legacy : FarmPartsVersion.ShotgunAmmoPart);
             if (!scheduledLootQa)
@@ -78,6 +78,9 @@ namespace TaskForce.Rts
                 case "treatment": definition = ItemDefinition.ForSupply(farmSupplies.treatment); break;
                 case "cure":
                 case "infection-cure": definition = ItemDefinition.ForSupply(farmSupplies.infectionCure); break;
+                // These definitions are only eligible through the versioned special supply table.
+                case EquipmentContent.GrenadeId:
+                case EquipmentContent.MineId: return null;
                 case "ammo.common": definition = ItemDefinition.Magazine; break;
                 case "ammo.box": definition = ItemDefinition.MagazineBox; break;
                 case "passive-gear":

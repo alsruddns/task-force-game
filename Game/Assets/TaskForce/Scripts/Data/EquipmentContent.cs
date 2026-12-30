@@ -71,6 +71,7 @@ namespace TaskForce.Rts
         };
         internal const double NightVisionCritical = .10;
         internal const float NightVisionSight = 100;
+        internal const string GrenadeId = "grenade", MineId = "mine";
         private static readonly ItemDefinition[] Supplies =
         {
             ItemDefinition.Active("energy", "ItemEnergy", ItemEffect.Energy, 150, stack: 3, previousStack: 5),
@@ -81,6 +82,8 @@ namespace TaskForce.Rts
             ItemDefinition.Active("flare", "ItemFlare", ItemEffect.Flare, 300, 120, stack: 3, previousStack: 5, useTime: 0),
             ItemDefinition.Active("flare-tool", "ItemFlareTool", ItemEffect.FlareTool, 200, 60, stack: 1, useTime: 0),
             ItemDefinition.Active("fuel", "ItemFuel", ItemEffect.Fuel, 0, stack: 2, previousStack: 5),
+            ItemDefinition.InventoryOnly(GrenadeId, "ItemGrenade", 3, GameDamageType.Explosive),
+            ItemDefinition.InventoryOnly(MineId, "ItemMine", 3, GameDamageType.Explosive),
             ItemDefinition.Active("barricade", "InstallationBarricade", ItemEffect.Barricade, 500, 2),
             ItemDefinition.Active("placed-light", "InstallationLight", ItemEffect.PlacedLight, 200, 2, stack: 2),
             ItemDefinition.Active("generator", "InstallationGenerator", ItemEffect.Generator, 400, 3, stack: 1),

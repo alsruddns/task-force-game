@@ -10823,6 +10823,101 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator InventoryOnlySpecialSuppliesFarmStackTransferDropAndRestore(
+            [Values(EquipmentContent.GrenadeId, EquipmentContent.MineId)] string id)
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            yield return null;
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var donor = command.SquadMembers[0];
+            var recipient = command.SquadMembers[1];
+            encounter.AdvanceFarm(210);
+            var crates = encounter.SupplyCrates.Where(crate => crate.Source == SupplySource.Farm &&
+                !crate.IsEmpty && crate.Equipment?.Id == id).Take(2).ToArray();
+            Assert.That(crates, Has.Length.EqualTo(2));
+            foreach (var crate in crates)
+            {
+                Assert.That(crate.ItemCount, Is.EqualTo(2));
+                Assert.That(donor.Navigation.Agent.Warp(crate.Position), Is.True);
+                Assert.That(encounter.TakeTargetedSupply(donor, crate, crate.Revision), Is.EqualTo(SupplyActionResult.Collected));
+            }
+
+            Assert.That(donor.Inventory.Quantity(0), Is.EqualTo(3));
+            Assert.That(donor.Inventory.Quantity(1), Is.EqualTo(1));
+            var transferredId = donor.Inventory.At(1).InstanceId;
+            var pad = Map01Probe.CampfirePad;
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(donor, pad, Vector3.back), Is.True);
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(recipient, pad, Vector3.forward), Is.True);
+            var selection = command.GetComponent<UnitSelection>();
+            selection.SelectSingle(donor, false);
+            Assert.That(command.Display.Shortcuts.Bind(ShortcutAction.Inventory, Key.None, out _),
+                Is.EqualTo(ShortcutBindResult.Applied));
+            yield return null;
+            var slot = GameObject.Find("Inventory F1");
+            slot.GetComponent<EventTrigger>().OnPointerEnter(null);
+            Assert.That(GameObject.Find("Inventory Damage Tooltip").GetComponent<Text>().text,
+                Does.Contain(UiText.Get("InventoryOnlyDescription")).And.Contain(UiText.DamageTooltip(GameDamageType.Explosive)));
+            slot.GetComponent<EventTrigger>().OnPointerExit(null);
+            Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.ItemUnavailable));
+            Assert.That(donor.Inventory.IsUsing, Is.False);
+            Assert.That(donor.Inventory.Quantity(0), Is.EqualTo(3));
+
+            // Move the split stack to the second member and keep one unit on the ground across Continue.
+            Assert.That(command.TransferInventory(donor, recipient, 1, 1), Is.EqualTo(SupplyActionResult.ItemsTransferred));
+            Assert.That(recipient.Inventory.At(0).InstanceId, Is.EqualTo(transferredId));
+            var droppedItemId = donor.Inventory.At(0).InstanceId;
+            Assert.That(command.DropInventory(donor, 0, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+            var dropped = encounter.SupplyCrates.Single(crate => crate.Source == SupplySource.Dropped && crate.Equipment?.Id == id);
+            Assert.That(dropped.MarkerItem.InstanceId, Is.EqualTo(droppedItemId));
+            var retainedIds = donor.Inventory.ItemsAt(0).Select(item => item.InstanceId).ToArray();
+
+            var lockerItem = new ItemInstance(InventoryCatalog.FindPickup("supply-storage"));
+            Assert.That(donor.Inventory.TryStore(lockerItem), Is.True);
+            Assert.That(command.UseInventorySlot(1), Is.EqualTo(SupplyActionResult.AimItem));
+            Assert.That(command.PlaceInventoryFlare(donor, 1, lockerItem, pad), Is.EqualTo(SupplyActionResult.Installing));
+            encounter.AdvanceInstallations(Time.timeAsDouble + 3.1, .01f);
+            var locker = encounter.Installations.Single();
+            selection.SelectSingle(recipient, false);
+            command.GetComponent<RtsInputController>().SelectInstallation(locker);
+            yield return null;
+            Click("Operate installation");
+            Click("Supply storage deposit 0");
+            Assert.That(locker.Storage.At(0).InstanceId, Is.EqualTo(transferredId));
+            Assert.That(recipient.Inventory.At(0), Is.Null);
+            Click("Close supply storage");
+
+            const string save = "Inventory-only special supply";
+            yield return SaveGeneratorAndReturn(profile, save);
+            MapMatchCheckpoint checkpoint;
+            (command, checkpoint) = ContinueGeneratorSave(profile, save);
+            yield return null;
+            encounter = command.ActiveEncounter;
+            donor = command.SquadMembers[0];
+            recipient = command.SquadMembers[1];
+            locker = encounter.Installations.Single();
+            dropped = encounter.SupplyCrates.Single(crate => crate.EntityId == dropped.EntityId);
+            Assert.That(checkpoint.entities.farm.specialSupplyVersion, Is.EqualTo((int)FarmSpecialSupplyVersion.InventoryOnlyItems));
+            Assert.That(donor.Inventory.ItemsAt(0).Select(item => item.InstanceId), Is.EqualTo(retainedIds));
+            Assert.That(dropped.MarkerItem.InstanceId, Is.EqualTo(droppedItemId));
+            Assert.That(locker.Storage.At(0).InstanceId, Is.EqualTo(transferredId));
+
+            command.GetComponent<UnitSelection>().SelectSingle(recipient, false);
+            command.GetComponent<RtsInputController>().SelectInstallation(locker);
+            yield return null;
+            Click("Operate installation");
+            Click("Supply storage withdraw 0");
+            Assert.That(recipient.Inventory.At(0).InstanceId, Is.EqualTo(transferredId));
+            Assert.That(locker.Storage.StorageEmpty, Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator ProductionSpecialSuppliesPlaceLightsAndContinueWithoutDuplicateRounds()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
@@ -10849,7 +10944,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(both, Has.Length.EqualTo(encounter.Farming.SpecialPlaced));
             Assert.That(both.Select(crate => crate.Position).Distinct().Count(), Is.EqualTo(both.Length));
             foreach (var crate in both)
-                Assert.That(crate.CaptureSupply(Time.timeAsDouble, 1).items, Has.Length.EqualTo(crate.Equipment.Id == "flare" ? 2 : 1));
+                Assert.That(crate.CaptureSupply(Time.timeAsDouble, 1).items, Has.Length.EqualTo(
+                    FarmPolicy.ApprovedSpecialSupplies.Single(entry => entry.id == crate.Equipment.Id).quantity));
             Debug.Log($"TFCORE38I: startPlaced={first.Length}; totalPlaced={both.Length}; markers={both.Count(c => c.Equipment.Id == "flare")}; tools={both.Count(c => c.Equipment.Id == "flare-tool")}; unavailable={encounter.Farming.SpecialSkippedUnavailable}; fuel={both.Count(c => c.Equipment.Id == "fuel")}; fuelSkipped={encounter.Farming.SpecialSkippedFuel}; unplaced={encounter.Farming.SpecialUnplaced}.");
             var toolCrate = both.FirstOrDefault(crate => crate.Equipment.Id == "flare-tool");
             if (toolCrate == null && !Environment.GetCommandLineArgs().Contains("-tfFarmSeed"))
@@ -10884,7 +10980,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(GroundSpecialSupplies().Select(crate => crate.EntityId), Is.EquivalentTo(remaining));
 
             SupplyCrate[] GroundSpecialSupplies() => encounter.SupplyCrates.Where(crate => crate.Source == SupplySource.Farm &&
-                !crate.IsEmpty && crate.Equipment?.Id is ("flare" or "flare-tool" or "fuel")).ToArray();
+                !crate.IsEmpty && FarmPolicy.ApprovedSpecialSupplies.Any(entry => entry.id == crate.Equipment?.Id)).ToArray();
 
             static int Attempts(FarmSession farm) =>
                 farm.SpecialPlaced + farm.SpecialSkippedUnavailable + farm.SpecialSkippedFuel + farm.SpecialUnplaced;

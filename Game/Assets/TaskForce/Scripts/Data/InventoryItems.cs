@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace TaskForce.Rts
 {
-    internal enum ItemKind { Treatment, InfectionCure, Other, Magazine, Primary, Armor, MagazineBox, Active, Passive, Part, CatalogPreview }
+    internal enum ItemKind { Treatment, InfectionCure, Other, Magazine, Primary, Armor, MagazineBox, Active, Passive, Part, CatalogPreview, InventoryOnly }
     internal enum PrimaryClass { None, Rifle, Precision, Support, CloseRange }
 
     internal sealed class ItemDefinition
@@ -12,9 +12,7 @@ namespace TaskForce.Rts
         internal string Id { get; }
         internal string LabelKey { get; }
         internal ItemKind Kind { get; }
-        internal GameDamageClassification DamageClassification => Kind == ItemKind.Primary
-            ? GameDamageClassification.BasicPhysical : Kind == ItemKind.CatalogPreview
-                ? default : GameDamageClassification.NonDamaging;
+        internal GameDamageClassification DamageClassification { get; }
         internal bool IsDisplayEquipment => Kind == ItemKind.CatalogPreview && Category != PrimaryClass.None;
         internal int Level { get; }
         internal int StackLimit { get; }
@@ -56,11 +54,18 @@ namespace TaskForce.Rts
         private ItemDefinition(string id, string labelKey, ItemKind kind, int level = 1, int stack = 1,
             PrimaryClass category = PrimaryClass.None, string[] roles = null,
             (int, float, float, float, float) armor = default, bool temporaryShield = false, GeneralItemDefinition supply = null,
-            WeaponStats? weapon = null, PartStats? part = null, ItemEffect effect = ItemEffect.None, float magnitude = 0, float duration = 0, int previousStack = 0, float useTime = 1, float cooldown = 0, int bonusCapacity = 0)
+            WeaponStats? weapon = null, PartStats? part = null, ItemEffect effect = ItemEffect.None, float magnitude = 0, float duration = 0, int previousStack = 0, float useTime = 1, float cooldown = 0, int bonusCapacity = 0,
+            GameDamageClassification? damageClassification = null)
         {
             Id = id;
             LabelKey = labelKey;
             Kind = kind;
+            DamageClassification = damageClassification ?? (kind switch
+            {
+                ItemKind.Primary => GameDamageClassification.BasicPhysical,
+                ItemKind.CatalogPreview => default,
+                _ => GameDamageClassification.NonDamaging
+            });
             Level = level;
             StackLimit = stack;
             CheckpointStackLimit = Math.Max(stack, previousStack);
@@ -146,6 +151,10 @@ namespace TaskForce.Rts
 
         internal static ItemDefinition Active(string id, string key, ItemEffect effect, float magnitude, float duration = 0, int stack = 5, int level = 1, int previousStack = 0, float cooldown = 0, float useTime = .5f) =>
             new(id, key, ItemKind.Active, level: level, stack: stack, effect: effect, magnitude: magnitude, duration: duration, previousStack: previousStack, useTime: useTime, cooldown: cooldown);
+
+        internal static ItemDefinition InventoryOnly(string id, string key, int stack, GameDamageType damageType) =>
+            new(id, key, ItemKind.InventoryOnly, stack: stack, useTime: 0,
+                damageClassification: new GameDamageClassification(damageType, GameDamageSource.Item));
 
         internal static ItemDefinition Passive(string id, string key, int level, ItemEffect effect, float magnitude, int bonusCapacity = 0) =>
             new(id, key, ItemKind.Passive, level, effect: effect, magnitude: magnitude, bonusCapacity: bonusCapacity);

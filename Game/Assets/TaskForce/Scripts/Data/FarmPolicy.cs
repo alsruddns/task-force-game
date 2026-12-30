@@ -50,7 +50,7 @@ namespace TaskForce.Rts
 
         internal static readonly Entry[] ApprovedSpecialSupplies =
         {
-            new("grenade", 30, 2), new("flare", 25, 2), new("mine", 20, 2),
+            new(EquipmentContent.GrenadeId, 30, 2), new("flare", 25, 2), new(EquipmentContent.MineId, 20, 2),
             new("flare-tool", 15), new("fuel", 10)
         };
 

@@ -446,7 +446,7 @@ namespace TaskForce.Rts.Tests
             var policy = new FarmPolicy();
             var old = new FarmSession(policy, 7, 123, approvedBasicSupply: true);
             old.Advance(0, (_, _, _) => null, Place);
-            var fresh = new FarmSession(policy, 7, 123, approvedBasicSupply: true, approvedSpecialSupplies: true);
+            var fresh = new FarmSession(policy, 7, 123, approvedBasicSupply: true, specialSupplyVersion: FarmSpecialSupplyVersion.Fuel);
             var resumedOld = fresh.RestorePreview(old.Capture(new CheckpointRandom(123)));
             Assert.That(resumedOld.Advance(210, (_, _, _) => null, Place), Is.True);
             Assert.That(resumedOld.SpecialPlaced + resumedOld.SpecialUnplaced, Is.Zero);
@@ -475,6 +475,47 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void InventoryOnlySpecialsUseExistingTicketsAndKeepPreviousCandidatesOnRestore()
+        {
+            var policy = new FarmPolicy();
+            var latest = new FarmSession(policy, 7, 123, specialSupplyVersion: FarmSpecialSupplyVersion.InventoryOnlyItems);
+            var previous = new FarmSession(policy, 7, 123, specialSupplyVersion: FarmSpecialSupplyVersion.Fuel);
+            var reopened = latest.RestorePreview(previous.Capture(new CheckpointRandom(123)));
+            Assert.That(reopened, Is.Not.Null);
+            var active = new List<string>();
+            var legacy = new List<string>();
+            latest.Advance(0, (_, _, _) => null, Record(active));
+            reopened.Advance(0, (_, _, _) => null, Record(legacy));
+            Assert.That(active, Has.Count.EqualTo(20));
+            Assert.That(active, Does.Contain(EquipmentContent.GrenadeId).And.Contain(EquipmentContent.MineId));
+            Assert.That(active.Where(id => id is not (EquipmentContent.GrenadeId or EquipmentContent.MineId)),
+                Is.EqualTo(legacy));
+            Assert.That(latest.SpecialSkippedUnavailable, Is.Zero);
+            Assert.That(reopened.SpecialSkippedUnavailable, Is.EqualTo(active.Count - legacy.Count));
+            Assert.That(latest.RestorePreview(latest.Capture(new CheckpointRandom(123))), Is.Not.Null);
+            Assert.That(FarmPolicy.ApprovedSpecialSupplies.Select(entry => (entry.id, entry.weight, entry.quantity)),
+                Is.EquivalentTo(new[] { ("grenade", 30, 2), ("mine", 20, 2), ("flare", 25, 2),
+                    ("flare-tool", 15, 1), ("fuel", 10, 1) }));
+
+            static Func<FarmSession.Roll, FarmSession.Candidate, FarmPlacement> Record(List<string> ids) => (roll, candidate) =>
+            {
+                var definition = candidate.Definition;
+                ids.Add(definition.Id);
+                if (definition.Id is EquipmentContent.GrenadeId or EquipmentContent.MineId)
+                {
+                    Assert.That(roll.Quantity, Is.EqualTo(2));
+                    Assert.That(definition.StackLimit, Is.EqualTo(3));
+                    Assert.That(definition.Kind, Is.EqualTo(ItemKind.InventoryOnly));
+                    Assert.That(definition.Effect, Is.EqualTo(ItemEffect.None));
+                    Assert.That(definition.NeedsPoint || definition.Reusable, Is.False);
+                    Assert.That(definition.DamageClassification.Type, Is.EqualTo(GameDamageType.Explosive));
+                    Assert.That(definition.DamageClassification.Policy, Is.EqualTo(GameDamagePolicy.Unspecified));
+                }
+                return FarmPlacement.Spawned;
+            };
+        }
+
+        [Test]
         public void FuelUsesItsExistingSpecialTicketsWithoutChangingLegacyReplay()
         {
             const int seed = 123;
@@ -483,7 +524,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(FarmPolicy.ApprovedSpecialSupplies.Sum(candidate => candidate.weight), Is.EqualTo(100));
 
             var policy = new FarmPolicy();
-            var current = new FarmSession(policy, 7, seed, approvedSpecialSupplies: true);
+            var current = new FarmSession(policy, 7, seed, specialSupplyVersion: FarmSpecialSupplyVersion.Fuel);
             current.BeginLootLedger(true, 0, 0);
             var original = current.Capture(new CheckpointRandom(seed));
             Assert.That(original.specialSupplyVersion, Is.EqualTo(2));
