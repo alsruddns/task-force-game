@@ -7,7 +7,7 @@ namespace TaskForce.Rts.Tests
     public sealed class DevelopmentRoleCatalogTests
     {
         [Test]
-        public void PreReleaseRegistryResolvesAllTrainingBaselinesWithoutOpeningNormalFormation()
+        public void Gdd331ApprovedBaselinesInitializeQa16AndRestoreWithoutOpeningNormalFormation()
         {
             var normal = new FormationSettings
             {
@@ -17,11 +17,11 @@ namespace TaskForce.Rts.Tests
             var liveFormation = new SquadFormation(normal);
             var training = new DevelopmentRoster(normal, 100);
             Assert.That(training.Add("rifleman", 40), Is.EqualTo(FormationIssue.None));
-            var expected = new (int Health, int Energy, float Move, bool FullyApproved)[]
+            var expected = new (int Health, int Energy, float Move)[]
             {
-                (300, 250, 3f, true), (300, 220, 3f, false), (350, 180, 2.9f, false),
-                (280, 280, 3f, false), (260, 250, 3.3f, false), (300, 250, 3f, true),
-                (400, 250, 3.1f, true)
+                (300, 250, 3f), (300, 220, 3f), (350, 180, 2.9f),
+                (280, 280, 3f), (260, 250, 3.2f), (300, 250, 3f),
+                (400, 250, 3.1f)
             };
 
             Assert.That(MatchCoreRules.PreReleaseRoles.Count, Is.EqualTo(expected.Length));
@@ -29,7 +29,10 @@ namespace TaskForce.Rts.Tests
             {
                 var definition = MatchCoreRules.PreReleaseRoles[i];
                 Assert.That(MatchCoreRules.FindPreReleaseRole(definition.Id), Is.SameAs(definition));
-                Assert.That(definition.ApprovedBaseStats.HasValue, Is.EqualTo(expected[i].FullyApproved), definition.Id);
+                Assert.That(definition.ApprovedStats, Is.EqualTo(((int?)expected[i].Health, (int?)expected[i].Energy,
+                    (float?)expected[i].Move)), definition.Id);
+                Assert.That(definition.ApprovedBaseStats.HasValue, Is.True, definition.Id);
+                Assert.That(definition.SuggestedStats, Is.EqualTo(default((int?, int?, float?))), definition.Id);
                 Assert.That(liveFormation.TryAdd(definition.Id), Is.EqualTo(FormationIssue.UnknownRole));
                 Assert.That(MatchCoreRules.HasRole(definition.Id), Is.False);
                 Assert.That(training.Add(definition.Id, 41 + i), Is.EqualTo(FormationIssue.None));
@@ -38,6 +41,8 @@ namespace TaskForce.Rts.Tests
                 Assert.That(member.Design, Is.SameAs(definition));
                 Assert.That(member.MaximumHealth, Is.EqualTo(expected[i].Health));
                 Assert.That(member.MaximumEnergy, Is.EqualTo(expected[i].Energy));
+                Assert.That(member.Health, Is.EqualTo(expected[i].Health));
+                Assert.That(member.Energy, Is.EqualTo(expected[i].Energy));
                 Assert.That(member.Move, Is.EqualTo(expected[i].Move).Within(.00001));
             }
 
@@ -46,6 +51,15 @@ namespace TaskForce.Rts.Tests
             Assert.That(training.Start(), Is.EqualTo(FormationIssue.None));
             Assert.That(training.Formation.Members.Count, Is.EqualTo(8));
             Assert.That(training.Formation.Leader.Id, Is.EqualTo(40));
+
+            var infiltration = new DevelopmentSupportState("infiltration-specialist");
+            infiltration.RestoreHealth(-27);
+            infiltration.RestoreEnergy(-13);
+            var restored = DevelopmentSupportState.Restore(infiltration.Capture(), 0);
+            Assert.That(restored, Is.Not.Null);
+            Assert.That(restored.Health, Is.EqualTo(233));
+            Assert.That(restored.Energy, Is.EqualTo(237));
+            Assert.That(restored.Move, Is.EqualTo(3.2f).Within(.00001));
         }
 
         [Test]
@@ -84,11 +98,10 @@ namespace TaskForce.Rts.Tests
         {
             var roles = DevelopmentRoleCatalog.Roles;
             Assert.That(roles[0].ApprovedStats, Is.EqualTo(((int?)300, (int?)250, (float?)3f)));
-            Assert.That(roles[1].ApprovedStats.Health, Is.Null);
-            Assert.That(roles[1].SuggestedStats.Health, Is.EqualTo(300));
-            Assert.That(roles[2].ApprovedStats.Health, Is.Null);
-            Assert.That(roles[2].ApprovedStats.Move, Is.EqualTo(2.9f));
-            Assert.That(roles[3].ApprovedStats.Energy, Is.Null);
+            Assert.That(roles[1].ApprovedStats, Is.EqualTo(((int?)300, (int?)220, (float?)3f)));
+            Assert.That(roles[2].ApprovedStats, Is.EqualTo(((int?)350, (int?)180, (float?)2.9f)));
+            Assert.That(roles[3].ApprovedStats, Is.EqualTo(((int?)280, (int?)280, (float?)3f)));
+            Assert.That(roles[4].ApprovedStats, Is.EqualTo(((int?)260, (int?)250, (float?)3.2f)));
             Assert.That(roles[4].Training[0].Approved, Is.False);
             Assert.That(roles[4].Training[1].Approved, Is.True);
             Assert.That(roles[5].ApprovedStats, Is.EqualTo(((int?)300, (int?)250, (float?)3f)));

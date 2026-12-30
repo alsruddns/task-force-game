@@ -82,7 +82,7 @@ namespace TaskForce.Rts.Tests
             yield return null;
             Press(command, GrowthSkill.Training);
             Assert.That(infiltration.Concealed, Is.True);
-            Assert.That(infiltration.Move, Is.EqualTo(3.35f).Within(.001));
+            Assert.That(infiltration.Move, Is.EqualTo(3.25f).Within(.001));
 
             command.SelectDevelopmentMember(marksman.Member);
             yield return null;
