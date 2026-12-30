@@ -5593,6 +5593,99 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator RiotBreakthroughMovesOnClearGroundAndRestoresCooldown()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile(1000);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = "Breakthrough movement";
+            if (GameObject.Find("Unlock riot-control")?.GetComponent<Button>()?.interactable == true)
+                Click("Unlock riot-control");
+            Click("Add Riot Control (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+            yield return null;
+
+            var member = command.SquadMembers.Single();
+            var actor = member.GetComponent<Combatant>();
+            Assert.That(actor.ClassRole, Is.EqualTo(ClassSkills.Riot));
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            var input = command.GetComponent<RtsInputController>();
+            var skill = command.ActiveDefinition(GrowthSkill.R);
+            Assert.That(skill.Id, Is.EqualTo(ClassSkills.RiotBreakthroughId));
+            input.PressSkill(GrowthSkill.R, append: false);
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Locked));
+            Assert.That(input.AimingSkill, Is.False);
+            member.Progression.AwardExperience(1000);
+            Assert.That(actor.InvestSkill(GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var start), Is.True);
+            Assert.That(member.Navigation.Agent.Warp(start), Is.True);
+            var direction = start + Vector3.forward * 10;
+            double energy = actor.Energy;
+            input.PressSkill(GrowthSkill.R, append: false);
+            Assert.That(input.AimingSkill, Is.True);
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(input.AimingSkill, Is.False);
+            Assert.That(actor.Energy, Is.EqualTo(energy));
+            Assert.That(Cast(start), Is.EqualTo(SkillResult.InvalidTarget));
+            Assert.That(Cast(new Vector3(99999, 0, 99999)), Is.EqualTo(SkillResult.InvalidTarget));
+
+            var obstacle = new GameObject("Movement obstruction fixture") { layer = LayerMask.NameToLayer("Obstacle") };
+            try
+            {
+                obstacle.transform.position = start + Vector3.forward * 5 + Vector3.up;
+                obstacle.AddComponent<BoxCollider>().size = new Vector3(2, 2, .3f);
+                Physics.SyncTransforms();
+                Assert.That(Cast(direction), Is.EqualTo(SkillResult.InvalidTarget));
+                Assert.That(member.transform.position, Is.EqualTo(start));
+                Assert.That(actor.Energy, Is.EqualTo(energy));
+                Assert.That(member.SkillOrders.Read(skill, Time.timeAsDouble).Status, Is.EqualTo(SkillResult.None));
+            }
+            finally
+            {
+                Object.DestroyImmediate(obstacle);
+                Physics.SyncTransforms();
+            }
+
+            int floor = encounter.PlacementFloors.FloorAt(start);
+            Assert.That(Cast(direction), Is.EqualTo(SkillResult.Applied));
+            Assert.That(MapRoute.Flat(member.transform.position), Is.EqualTo(MapRoute.Flat(start + Vector3.forward * 100)));
+            Assert.That(encounter.PlacementFloors.FloorAt(member.transform.position), Is.EqualTo(floor));
+            Assert.That(actor.Energy, Is.EqualTo(energy - 50));
+            Assert.That(member.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.EqualTo(60).Within(.01));
+            Assert.That(Cast(direction), Is.EqualTo(SkillResult.Cooldown));
+            Assert.That(actor.Energy, Is.EqualTo(energy - 50));
+
+            var landed = member.transform.position;
+            const string saveName = "Breakthrough position";
+            yield return SaveGeneratorAndReturn(profile, saveName);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, saveName);
+            member = command.SquadMembers.Single();
+            actor = member.GetComponent<Combatant>();
+            Assert.That(member.transform.position, Is.EqualTo(landed));
+            Assert.That(actor.Energy, Is.EqualTo(saved.squad.members.Single().energy));
+            Assert.That(member.SkillOrders.Pending, Is.Zero);
+            Assert.That(member.SkillOrders.Read(skill, Time.timeAsDouble).Status, Is.EqualTo(SkillResult.Cooldown));
+            Assert.That(command.ActiveEncounter.Roaming.Created, Is.Zero);
+
+            SkillResult Cast(Vector3 point)
+            {
+                input.PressSkill(GrowthSkill.R, append: false);
+                Assert.That(input.AimingSkill, Is.True);
+                return input.SubmitAimedSkill(new SkillTarget(point));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EngineeringTrainingAppliesOnceToRecoveredSupportAndGuardShieldRestores()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

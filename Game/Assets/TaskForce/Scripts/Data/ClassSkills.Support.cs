@@ -109,6 +109,18 @@ namespace TaskForce.Rts
             }, null, labelKey: "SkillReconRadar",
             tryCommit: (actor, target, rank) => actor.InstallReconRadar(target.Point, target.Yaw, rank));
 
+        internal const string RiotBreakthroughId = "riot-breakthrough";
+        internal const float RiotBreakthroughDistance = 100;
+        internal static readonly SkillDefinition RiotBreakthrough = new(RiotBreakthroughId, GrowthSkill.R, 1,
+            SkillDelivery.Instant, SkillTargetKind.MapPoint, new SkillRankData[]
+            {
+                new(50, 60, range: RiotBreakthroughDistance),
+                new(60, 60, range: RiotBreakthroughDistance),
+                new(70, 60, range: RiotBreakthroughDistance),
+                new(80, 60, range: RiotBreakthroughDistance)
+            }, null, labelKey: "SkillRiotBreakthrough",
+            tryCommit: (actor, target, rank) => actor.TryRiotBreakthrough(target.Point, rank.Range));
+
         internal static readonly SkillDefinition ReconLeap = new("recon-leap", GrowthSkill.R, 1,
             SkillDelivery.Instant, SkillTargetKind.Point, new[]
             {

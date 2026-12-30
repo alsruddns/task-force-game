@@ -29,8 +29,8 @@ namespace TaskForce.Rts
             (clicked - landing.position).sqrMagnitude <= EndpointTolerance * EndpointTolerance &&
             Supports(departureSurface, from) && Supports(landingSurface, clicked);
 
-        internal static bool WithinRange(Vector3 from, Vector3 to) =>
-            new Vector2(to.x - from.x, to.z - from.z).sqrMagnitude <= Range * Range;
+        internal static bool WithinRange(Vector3 from, Vector3 to, float range = Range) =>
+            new Vector2(to.x - from.x, to.z - from.z).sqrMagnitude <= range * range;
 
         internal static bool Supports(MapFloorSurface surface, Vector3 point)
         {

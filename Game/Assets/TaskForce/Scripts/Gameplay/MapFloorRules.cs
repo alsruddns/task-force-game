@@ -82,7 +82,7 @@ namespace TaskForce.Rts
 
             Vector3 from = unit.transform.position;
             GeneralJumpLanding completion = null;
-            bool sameFloor = TrySameFloorJump(unit.Navigation, from, clicked, out var landing, out int floor);
+            bool sameFloor = TrySameFloorDirectMove(unit.Navigation, from, clicked, GeneralJumpLink.Range, out var landing, out int floor);
             if (!sameFloor && !TryLinkedDrop(member, unit.Navigation, from, clicked, out landing, out floor, out completion))
                 return false;
             if (!unit.Navigation.Agent.Warp(landing)) return false;
@@ -93,15 +93,27 @@ namespace TaskForce.Rts
             return completion?.TryComplete() ?? true;
         }
 
-        private bool TrySameFloorJump(UnitNavigation navigation, Vector3 from, Vector3 clicked,
+        internal bool TryRiotBreakthrough(UnitNavigation navigation, Vector3 directionPoint, float distance)
+        {
+            if (!navigation.IsReady || !InMap(directionPoint)) return false;
+            var from = navigation.transform.position;
+            var direction = MapRoute.Flat(directionPoint) - MapRoute.Flat(from);
+            if (direction.sqrMagnitude == 0) return false;
+            var offset = direction.normalized * distance;
+            var destination = from + new Vector3(offset.x, 0, offset.y);
+            return TrySameFloorDirectMove(navigation, from, destination, distance, out var landing, out _) &&
+                navigation.Agent.Warp(landing);
+        }
+
+        private bool TrySameFloorDirectMove(UnitNavigation navigation, Vector3 from, Vector3 clicked, float range,
             out Vector3 landing, out int floor)
         {
             landing = default;
             floor = 0;
-            if (!InMap(from) || !InMap(clicked) || !GeneralJumpLink.WithinRange(from, clicked) ||
+            if (!InMap(from) || !InMap(clicked) || !GeneralJumpLink.WithinRange(from, clicked, range) ||
                 // The production NavMesh is baked .25 m above this ground collider.
                 !navigation.TrySpawnPosition(clicked, .3f, out landing) || !InMap(landing) ||
-                (landing - from).sqrMagnitude < .0001f || !GeneralJumpLink.WithinRange(from, landing) ||
+                (landing - from).sqrMagnitude < .0001f || !GeneralJumpLink.WithinRange(from, landing, range) ||
                 !TryJumpFloor(from, out floor) || !TryJumpFloor(clicked, out int requestedFloor) ||
                 requestedFloor != floor || !navigation.CanReachDirectly(landing)) return false;
 

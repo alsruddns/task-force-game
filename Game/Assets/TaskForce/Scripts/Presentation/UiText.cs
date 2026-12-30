@@ -629,6 +629,8 @@ namespace TaskForce.Rts
             ["SkillReloadReduction"] = ("Reload time −{0}%", "재장전 시간 −{0}%"),
             ["SkillFirepower"] = ("Firepower", "화력 강화"),
             ["SkillFirepowerRemaining"] = ("Firepower {0}s", "화력 강화 {0}초"),
+            ["SkillRiotBreakthroughTooltip"] = ("{0} · Move {1}m straight on clear ground\nBase {2} MP · Base CD {3}s", "{0} · 막힘 없는 지면을 {1}m 직선 이동\n기본 {2} MP · 기본 쿨타임 {3}초"),
+            ["SkillRiotBreakthrough"] = ("Breakthrough (movement)", "전선 돌파(이동)"),
             ["SkillRiotTraining"] = ("Riot training", "진압훈련"),
             ["ReconRadarMarker"] = ("Radar {0}s", "레이더 {0}초"),
             ["SkillBarricade"] = ("Build barricade", "바리케이드 설치"),

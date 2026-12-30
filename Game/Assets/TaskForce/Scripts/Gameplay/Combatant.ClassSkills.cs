@@ -65,6 +65,10 @@ namespace TaskForce.Rts
         internal bool CanStartReconLeap(Vector3 point, float range) => CanSprintOrJump &&
             (point - transform.position).sqrMagnitude <= range * range;
 
+        internal bool TryRiotBreakthrough(Vector3 directionPoint, float range) =>
+            CanSprintOrJump && encounter.PlacementFloors != null &&
+            encounter.PlacementFloors.TryRiotBreakthrough(navigation, directionPoint, range);
+
         internal bool TryReconLeap(Vector3 point, float range) =>
             CanStartReconLeap(point, range) && encounter.TryLandReconLeap(navigation, point, range);
         internal SquadUnit InstallationOwner => squadMember;

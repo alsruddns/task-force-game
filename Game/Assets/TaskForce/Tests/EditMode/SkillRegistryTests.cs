@@ -19,7 +19,7 @@ namespace TaskForce.Rts.Tests
         [TestCase("machine-gunner", "rifle-marksmanship,machine-incendiary,machine-firepower,-", "self-aid,-,-,-")]
         [TestCase("javelin", "javelin-explosive-training,-,javelin-area-rocket,-", "self-aid,-,training-binoculars,-")]
         [TestCase("engineer", "engineer-barricade,-,-,-", "self-aid,engineer-repair,-,-")]
-        [TestCase("riot-control", "riot-suppression,-,-,-", "self-aid,-,-,-")]
+        [TestCase("riot-control", "riot-suppression,-,-,riot-breakthrough", "self-aid,-,-,-")]
         [TestCase("sniper", "sniper-marksmanship,-,-,-", "self-aid,-,training-binoculars,-")]
         public void AuthoredRegistryPreservesEveryMappedAndEmptySlot(string role, string main, string auxiliary)
         {
@@ -28,6 +28,19 @@ namespace TaskForce.Rts.Tests
             CollectionAssert.AreEqual(main.Split(','), Resolve(false));
             CollectionAssert.AreEqual(auxiliary.Split(','), Resolve(true));
             Assert.That(SkillCatalog.Resolve(role, GrowthSkill.Q, true), Is.SameAs(SkillCatalog.SelfAid));
+        }
+
+        [TestCase(1, 50)]
+        [TestCase(2, 60)]
+        [TestCase(3, 70)]
+        [TestCase(4, 80)]
+        public void RiotBreakthroughUsesApprovedMovementCostAndCooldown(int level, int energy)
+        {
+            var skill = SkillCatalog.Resolve(ClassSkills.Riot, GrowthSkill.R, false);
+            Assert.That(skill.Id, Is.EqualTo(ClassSkills.RiotBreakthroughId));
+            Assert.That(skill.Investment, Is.EqualTo(GrowthSkill.R));
+            Assert.That(skill.TryGetRank(level, out var rank), Is.True);
+            Assert.That((rank.Range, rank.Energy, rank.Cooldown), Is.EqualTo((100f, energy, 60d)));
         }
 
         [Test]
