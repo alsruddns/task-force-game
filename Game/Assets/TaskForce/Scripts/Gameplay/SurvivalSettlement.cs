@@ -20,11 +20,25 @@ namespace TaskForce.Rts
         public MatchMemberRecord[] members;
         public string detailedStatistics;
         public string[] completedObjectives;
+        public string[] registeredObjectives;
+        public bool hasObjectiveRegistration;
+
+        internal void RecordObjectives(SurvivalObjectives objectives)
+        {
+            completedObjectives = objectives?.Capture();
+            registeredObjectives = objectives?.Sites.Select(site => site.Id).ToArray();
+            hasObjectiveRegistration = objectives != null;
+        }
+
+        private bool ValidObjectives => SurvivalObjectiveRules.ValidCompleted(completedObjectives) &&
+            (!hasObjectiveRegistration || (registeredObjectives != null && completedObjectives != null &&
+                SurvivalObjectiveRules.ValidCompleted(registeredObjectives) &&
+                completedObjectives.All(id => registeredObjectives.Contains(id, StringComparer.Ordinal))));
 
         internal int Extracted => members.Count(member => member.state == EvacuationMemberState.Extracted);
         internal bool Valid => Guid.TryParseExact(runId, "N", out _) && map == MapId && mode == ModeId &&
             endedUtcTicks > 0 && endedUtcTicks <= DateTime.MaxValue.Ticks && elapsedMilliseconds is >= 0 and <= 3300000 &&
-            SurvivalObjectiveRules.ValidCompleted(completedObjectives) && Enum.IsDefined(typeof(WeatherDifficulty), difficulty) && finalWave is >= 0 and <= 10 &&
+            ValidObjectives && Enum.IsDefined(typeof(WeatherDifficulty), difficulty) && finalWave is >= 0 and <= 10 &&
             waveCreated >= 0 && waveDefeated >= 0 && waveCreated >= waveDefeated &&
             roamingCreated >= 0 && roamingDefeated >= 0 && roamingCreated >= roamingDefeated &&
             members is { Length: > 0 and <= 8 } &&

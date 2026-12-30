@@ -63,6 +63,35 @@ namespace TaskForce.Rts.Tests
             Assert.That(legacy, Does.Not.Contain(UiText.Get("ObjectiveResearch")));
         }
 
+        [Test]
+        public void ResultHistoryDistinguishesUnregisteredObjectivesFromIncompleteOnes()
+        {
+            var research = new SurvivalObjectives.Site(SurvivalObjectiveRules.Research, "hospital", Vector3.zero, 1, 420);
+            var match = Failed(WeatherDifficulty.Normal, SurvivalObjectiveRules.Research);
+            match.RecordObjectives(new SurvivalObjectives(new[] { research }));
+
+            var profile = new TraitProfile();
+            var settlement = profile.Settle(match);
+            Assert.That(settlement, Is.Not.Null);
+            var entry = TraitProfile.Decode(profile.Encode()).MatchFromNewest(0);
+            Assert.That(entry, Is.Not.Null);
+            Assert.That(entry.match.registeredObjectives, Is.EqualTo(new[] { research.Id }));
+            Assert.That(entry.match.completedObjectives, Is.Empty);
+            string result = SurvivalSettlementText.Details(entry.match, entry);
+            Assert.That(result, Does.Contain(Status("ObjectiveResearch", "ObjectiveIncomplete")));
+            Assert.That(result, Does.Contain(Status("ObjectiveAlphaRescue", "ObjectiveNotRegistered")));
+            Assert.That(result, Does.Contain(Status("ObjectiveFacility", "ObjectiveNotRegistered")));
+
+            var legacy = Failed(WeatherDifficulty.Normal, SurvivalObjectiveRules.Research);
+            Assert.That(SurvivalSettlementText.Details(legacy, null),
+                Does.Contain(Status("ObjectiveAlphaRescue", "ObjectiveIncomplete")));
+            match.completedObjectives = new[] { SurvivalObjectiveRules.Rescue };
+            Assert.That(match.Valid, Is.False);
+
+            static string Status(string objective, string state) =>
+                UiText.Get("ObjectiveResultStatus", UiText.Get(objective), UiText.Get(state));
+        }
+
         private static SurvivalMatchRecord Failed(WeatherDifficulty difficulty, string objective) => new()
         {
             runId = Guid.NewGuid().ToString("N"), difficulty = difficulty, endedUtcTicks = DateTime.UtcNow.Ticks,

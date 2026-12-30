@@ -25,15 +25,20 @@ namespace TaskForce.Rts
             if (match.completedObjectives is { } completed)
             {
                 var objectives = new StringBuilder();
-                AppendObjective(SurvivalObjectiveRules.Rescue, Array.IndexOf(completed, SurvivalObjectiveRules.Rescue) >= 0);
-                AppendObjective(SurvivalObjectiveRules.Research, Array.IndexOf(completed, SurvivalObjectiveRules.Research) >= 0);
-                foreach (string id in completed)
-                    if (!SurvivalObjectiveRules.IsPlayable(id)) AppendObjective(id, true);
+                AppendObjective(SurvivalObjectiveRules.Rescue);
+                AppendObjective(SurvivalObjectiveRules.Research);
+                if (match.hasObjectiveRegistration || Array.IndexOf(completed, SurvivalObjectiveRules.Facility) >= 0)
+                    AppendObjective(SurvivalObjectiveRules.Facility);
                 text.AppendLine(UiText.Get("ObjectiveResult", objectives.ToString(), SurvivalObjectiveRules.ExperienceFor(completed)));
 
-                void AppendObjective(string id, bool done) => AppendListItem(objectives,
-                    UiText.Get("ObjectiveResultStatus", UiText.Get(SurvivalObjectiveRules.Label(id)),
-                        UiText.Get(done ? "ObjectiveCompleted" : "ObjectiveIncomplete")));
+                void AppendObjective(string id)
+                {
+                    string status = Array.IndexOf(completed, id) >= 0 ? "ObjectiveCompleted" :
+                        match.hasObjectiveRegistration && match.registeredObjectives is { } registered && Array.IndexOf(registered, id) < 0
+                            ? "ObjectiveNotRegistered" : "ObjectiveIncomplete";
+                    AppendListItem(objectives, UiText.Get("ObjectiveResultStatus",
+                        UiText.Get(SurvivalObjectiveRules.Label(id)), UiText.Get(status)));
+                }
             }
             if (settlement == null) return text.Append(UiText.Get("SettlementNotRecorded")).ToString();
 

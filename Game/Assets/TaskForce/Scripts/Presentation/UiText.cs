@@ -391,6 +391,7 @@ namespace TaskForce.Rts
             ["ObjectiveSelectMember"] = ("Select an available squad member", "행동 가능한 대원을 선택하세요"),
             ["ObjectiveOrderCancelled"] = ("Objective order cancelled", "임무 접근 취소"),
             ["ObjectiveIncomplete"] = ("Incomplete", "미완료"),
+            ["ObjectiveNotRegistered"] = ("Not registered", "미등록"),
             ["ObjectiveResultStatus"] = ("{0} ({1})", "{0} ({1})"),
             ["ObjectiveResearchDone"] = ("Completed · +10% squad power", "완료 · 공격력 +10%"),
             ["ObjectiveResult"] = ("Missions: {0} · Base XP +{1}", "임무: {0} · 기본 XP +{1}"),
