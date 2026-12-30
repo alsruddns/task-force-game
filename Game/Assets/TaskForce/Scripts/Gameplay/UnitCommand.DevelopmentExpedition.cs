@@ -63,6 +63,13 @@ namespace TaskForce.Rts
             }
         }
 
+        private void OnDevelopmentMovementAccepted(SquadUnit unit)
+        {
+            CancelDevelopmentItems(unit);
+            if (TrainingExpedition?.CancelApproach(unit.DeploymentMember.Id) == true)
+                DevelopmentBoardingStatus = SkillResult.Cancelled;
+        }
+
         internal bool CancelDevelopmentBoarding(bool stop)
         {
             if (TrainingExpedition == null) return false;

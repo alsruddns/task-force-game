@@ -119,14 +119,15 @@ namespace TaskForce.Rts
             var floors = DevelopmentSupplyFloors;
             var navigation = unit.Navigation;
             var origin = unit.transform.position;
-            if (range <= 0 || (point - origin).sqrMagnitude > range * range ||
-                floor < floors.FloorAt(origin) || !navigation.TrySpawnPosition(point, .3f, out var landing) ||
-                !floors.AllowsMoveSnap(point, landing) || (landing - origin).sqrMagnitude > range * range ||
+            if (unit.HasExtracted || floors == null || floor < floors.FloorAt(origin) ||
+                !navigation.TryResolveSkillDestination(floors, point, range, .3f, out var landing) ||
                 (landing - origin).sqrMagnitude < .0001f) return false;
 
             var path = new NavMeshPath();
             // Use authored walkable links. Unconnected floors remain unavailable.
-            return navigation.TryPlan(landing, path) && navigation.TryApply(landing, path);
+            if (!navigation.TryPlan(landing, path) || !navigation.TryApply(landing, path)) return false;
+            OnDevelopmentMovementAccepted(unit);
+            return true;
         }
     }
 }

@@ -155,6 +155,18 @@ namespace TaskForce.Rts
             return found;
         }
 
+        internal bool TryResolveSkillDestination(MapFloorRules floors, Vector3 point, float range,
+            float sampleRadius, out Vector3 destination)
+        {
+            destination = default;
+            if (floors == null || !IsReady || !float.IsFinite(range) || range <= 0 || !CheckpointNumber.Vector(point))
+                return false;
+            var origin = transform.position;
+            float limit = range * range;
+            return (point - origin).sqrMagnitude <= limit && TrySpawnPosition(point, sampleRadius, out destination) &&
+                floors.AllowsMoveSnap(point, destination) && (destination - origin).sqrMagnitude <= limit;
+        }
+
         internal bool CanReachDirectly(Vector3 point) => CanReachDirectlyFrom(transform.position, point);
 
         internal bool CanReachDirectlyFrom(Vector3 origin, Vector3 point) => IsReady &&

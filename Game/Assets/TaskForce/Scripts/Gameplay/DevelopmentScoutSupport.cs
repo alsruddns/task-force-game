@@ -121,16 +121,12 @@ namespace TaskForce.Rts
         {
             var floors = DevelopmentSupplyFloors;
             var movement = unit.Navigation;
-            var origin = unit.transform.position;
             if (unit.HasExtracted || member.ReadSkill(GrowthSkill.R).Block != SkillResult.None ||
                 !ClassSkills.ReconLeap.TryRank(member.Progression, out var rank) || !DevelopmentPointInMap(point) ||
-                (point - origin).sqrMagnitude > rank.Range * rank.Range || !movement.IsReady ||
-                !movement.TrySpawnPosition(point, .2f, out var landing) || !floors.AllowsMoveSnap(point, landing) ||
-                !floors.SupportsLanding(landing) || (landing - origin).sqrMagnitude > rank.Range * rank.Range ||
-                !movement.Agent.Warp(landing)) return false;
+                !movement.TryResolveSkillDestination(floors, point, rank.Range, .2f, out var landing) ||
+                !floors.SupportsLanding(landing) || !movement.Agent.Warp(landing)) return false;
 
-            CancelSelectedDevelopmentItems();
-            CancelDevelopmentBoarding(stop: false);
+            OnDevelopmentMovementAccepted(unit);
             movement.Stop();
             unit.SetSightFloor(floors.FloorAt(landing));
             member.SpendScoutSupport(GrowthSkill.R, rank);

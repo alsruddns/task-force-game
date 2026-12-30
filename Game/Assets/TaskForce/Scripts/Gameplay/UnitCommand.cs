@@ -484,10 +484,7 @@ namespace TaskForce.Rts
                 else if (navigation.TryApply(plan.Target, plan.Path, fromQueue: false, ordinaryTravel: true))
                 {
                     moved++;
-                    if (!DevelopmentTrainingActive) continue;
-                    CancelDevelopmentItems(plan.Unit);
-                    if (TrainingExpedition?.CancelApproach(plan.Unit.DeploymentMember.Id) == true)
-                        DevelopmentBoardingStatus = SkillResult.Cancelled;
+                    if (DevelopmentTrainingActive) OnDevelopmentMovementAccepted(plan.Unit);
                 }
             }
 

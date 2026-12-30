@@ -78,10 +78,9 @@ namespace TaskForce.Rts
 
         internal bool TryLandReconLeap(UnitNavigation navigation, Vector3 point, float range)
         {
-            if (supportFloors == null || supportMap == null || !supportMap.Bounds.Contains(new Vector2(point.x, point.z)) ||
-                !navigation.IsReady || !navigation.TrySpawnPosition(point, .2f, out var landing) ||
-                !supportFloors.AllowsMoveSnap(point, landing) || !supportFloors.SupportsLanding(landing) ||
-                (landing - navigation.transform.position).sqrMagnitude > range * range)
+            if (supportMap == null || !supportMap.Bounds.Contains(new Vector2(point.x, point.z)) ||
+                !navigation.TryResolveSkillDestination(supportFloors, point, range, .2f, out var landing) ||
+                !supportFloors.SupportsLanding(landing))
                 return false;
             return navigation.Agent.Warp(landing);
         }
