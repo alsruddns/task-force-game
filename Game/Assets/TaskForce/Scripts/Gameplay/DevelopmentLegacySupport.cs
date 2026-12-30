@@ -13,7 +13,7 @@ namespace TaskForce.Rts
     {
         private double? legacyHealth, legacyEnergy;
         private double legacySupportReadyAt;
-        internal bool HasLegacySupportResources => Member.RoleId is ClassSkills.Medic or ClassSkills.Scout or ClassSkills.Engineer;
+        internal bool HasLegacySupportResources => Member.RoleId is ClassSkills.Medic or ClassSkills.Scout or ClassSkills.Engineer or ClassSkills.Radio;
         internal SkillDefinition BinocularSkill => Member.RoleId == ClassSkills.Scout
             ? ClassSkills.ReconBinoculars : ClassSkills.TrainingBinoculars;
 
@@ -40,7 +40,7 @@ namespace TaskForce.Rts
         {
             double reduction = Inventory.Passive(ItemEffect.Communications) +
                 GrowthInvestment.CooldownReductionAt(Progression.AttributeRank(GrowthAttribute.Mastery));
-            return rank.Cooldown * Math.Clamp(1 - reduction, 0, 1);
+            return rank.Cooldown * Math.Clamp(1 - reduction - RadioCooldownReduction, 0, 1);
         }
 
         private double LegacySupportCooldown => CheckpointNumber.Remaining(legacySupportReadyAt, clock);

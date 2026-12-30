@@ -43,8 +43,10 @@ namespace TaskForce.Rts
         internal bool BeginDevelopmentSupply(GrowthSkill slot)
         {
             var member = DevelopmentSkillMember;
-            if (DevelopmentTrainingPaused || member?.Logistics == null || !DevelopmentLogistics.IsSupplySkill(slot) ||
-                member.ReadSkill(slot).Block != SkillResult.None) return false;
+            if (DevelopmentTrainingPaused || member == null) return false;
+            var status = member.ReadSkill(slot);
+            if (status.Block != SkillResult.None ||
+                status.Action is not (DevelopmentAction.SupplyRequest or DevelopmentAction.RadioSupply)) return false;
             ClearDevelopmentPointAim();
             supplyAim = (member, slot, null);
             return true;
@@ -65,6 +67,15 @@ namespace TaskForce.Rts
             if (member.ReadSkill(slot).Block != SkillResult.None) return false;
             var unit = selection.Selected[0];
             var environment = TrainingEnvironment;
+            if (slot == GrowthSkill.Training)
+            {
+                var landing = ResolveDevelopmentGearLanding(unit, point, environment, yaw);
+                if (!landing.HasValue || !member.BeginRadioPreparation(slot, landing.Value)) return false;
+                unit.Navigation.Stop();
+                unit.Navigation.CancelSprint();
+                supplyAim = null;
+                return true;
+            }
             if (!member.Logistics.TryScheduleSupply(slot, unit.transform.position, point, member.Clock,
                 requested => slot == GrowthSkill.R ? ResolveDevelopmentGearLanding(unit, requested, environment, yaw)
                     : ResolveDevelopmentSupplyLanding(unit, requested),
@@ -102,6 +113,8 @@ namespace TaskForce.Rts
                 supplyAim = null;
                 return true;
             }
+            if (DevelopmentSkillMember is { PendingRadioSlot: GrowthSkill.Training } radio)
+                return radio.CancelRadioPreparation();
             var logistics = DevelopmentSkillMember?.Logistics;
             if (logistics?.SupplyPending != true) return false;
             logistics.CancelSupply();

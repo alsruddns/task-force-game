@@ -118,14 +118,17 @@ namespace TaskForce.Rts
                 Health = Math.Max(0, Health - amount);
         }
 
+        internal Func<float> RadioCooldownReduction { get; set; }
+
         internal bool TrySelfAid(double now)
         {
             if (!AdvanceTo(now) || Training < 1 || Health <= 0 || Health >= MaximumHealth ||
                 !SkillCatalog.SelfAid.TryRank(Progression, out var data)) return false;
-            selfAid.Update(clock, 1, data.Cooldown);
+            double cooldown = data.Cooldown * (1d - (RadioCooldownReduction?.Invoke() ?? 0));
+            selfAid.Update(clock, 1, cooldown);
             if (Energy < data.Energy || !selfAid.CanSpend(clock)) return false;
             Energy -= data.Energy;
-            selfAid.Spend(clock, data.Cooldown);
+            selfAid.Spend(clock, cooldown);
             Health = Math.Min(MaximumHealth, Health + data.Healing);
             return true;
         }

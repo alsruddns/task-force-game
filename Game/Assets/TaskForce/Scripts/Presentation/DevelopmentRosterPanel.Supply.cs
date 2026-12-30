@@ -32,6 +32,16 @@ namespace TaskForce.Rts
                 GUILayout.Label(Local("맵 좌클릭 위치 지정 · 우클릭 또는 Esc 취소", "Left click a map location · right click or Esc to cancel"));
                 if (GUILayout.Button(Local("지정 취소", "Cancel location"))) command.CancelDevelopmentSupply();
             }
+            else if (member.PendingRadioSlot is { } radioSlot)
+            {
+                string label = UiText.Get(DevelopmentRosterMember.RadioSkill(radioSlot).LabelKey);
+                GUILayout.Label($"{label} · {member.RadioPreparationRemaining:0.0}s");
+                if (GUILayout.Button(Local("지원 준비 취소", "Cancel support preparation")))
+                {
+                    if (radioSlot == GrowthSkill.W) command.CancelDevelopmentSupport();
+                    else command.CancelDevelopmentSupply();
+                }
+            }
             else if (member.Logistics?.SupplyPending == true)
             {
                 if (member.Logistics.PendingGearId is string gearId) GUILayout.Label(GearRequestName(gearId));

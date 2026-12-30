@@ -237,8 +237,11 @@ namespace TaskForce.Rts
                     areaHealthLoss: BioUltimateValues[rank - 1], areaEventCount: BioUltimateCounts[rank - 1]);
         }
 
+        internal Func<float> RadioCooldownReduction { get; set; }
+
         private bool Spend(SkillRecharge recharge, int cost, double cooldown, int maximum = 1)
         {
+            cooldown *= 1d - (RadioCooldownReduction?.Invoke() ?? 0);
             recharge.Update(clock, maximum, cooldown);
             if (Energy < cost || !recharge.CanSpend(clock)) return false;
             Energy -= cost;

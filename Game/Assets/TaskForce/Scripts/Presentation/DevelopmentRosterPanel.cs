@@ -73,6 +73,7 @@ namespace TaskForce.Rts
                 {
                     command.AdvanceDevelopmentInstallations(Time.deltaTime);
                     command.AdvanceDevelopmentRevival();
+                    command.AdvanceDevelopmentRadio();
                     command.AdvanceDevelopmentSupply();
                     command.UpdateDevelopmentDiscovery();
                 }

@@ -303,8 +303,11 @@ namespace TaskForce.Rts
 
         internal int ProposedMovementTrainingRangeBonus => role == Role.Infiltration && Training >= 4 ? 50 : 0;
 
+        internal Func<float> RadioCooldownReduction { get; set; }
+
         private bool Spend(SkillRecharge cooldown, int energy, double interval)
         {
+            interval *= 1d - (RadioCooldownReduction?.Invoke() ?? 0);
             cooldown.Update(clock, 1, interval);
             if (Energy < energy || !cooldown.CanSpend(clock)) return false;
             Energy -= energy;

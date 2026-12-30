@@ -39,7 +39,7 @@ namespace TaskForce.Rts
             var member = DevelopmentSkillMember;
             if (DevelopmentTrainingPaused || member == null) return false;
             var status = member.ReadSkill(slot);
-            if (status.Block != SkillResult.None || status.Action is not (DevelopmentAction.MedicAid or DevelopmentAction.Revival or DevelopmentAction.Binoculars or DevelopmentAction.FloorMove or DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise or DevelopmentAction.InfiltrationExercise))
+            if (status.Block != SkillResult.None || status.Action is not (DevelopmentAction.MedicAid or DevelopmentAction.Revival or DevelopmentAction.RadioNetwork or DevelopmentAction.Binoculars or DevelopmentAction.FloorMove or DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise or DevelopmentAction.InfiltrationExercise))
                 return false;
             ClearDevelopmentPointAim();
             supportAim = (member, status.Action, slot);
@@ -58,7 +58,8 @@ namespace TaskForce.Rts
 
         internal bool CancelDevelopmentSupport()
         {
-            if (!DevelopmentSupportAiming) return false;
+            if (!DevelopmentSupportAiming)
+                return DevelopmentSkillMember is { PendingRadioSlot: GrowthSkill.W } member && member.CancelRadioPreparation();
             supportAim = null;
             return true;
         }
@@ -73,6 +74,7 @@ namespace TaskForce.Rts
             var origin = unit.transform.position;
             bool accepted = action switch
             {
+                DevelopmentAction.RadioNetwork => PrepareDevelopmentRadioNetwork(member, unit, point),
                 DevelopmentAction.Binoculars => member.UseBinoculars(origin, point, trainingRoster.Reveals, trainingRoster.Clock),
                 DevelopmentAction.FloorMove => member.UseFloorMove(() => TryDevelopmentFloorMove(unit, point, floor, member.FloorMoveRange)),
                 DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise or DevelopmentAction.InfiltrationExercise => TryDevelopmentAreaExercise(member, action, origin, point),

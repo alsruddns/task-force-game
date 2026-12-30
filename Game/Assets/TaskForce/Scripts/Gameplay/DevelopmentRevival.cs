@@ -20,6 +20,7 @@ namespace TaskForce.Rts
             if (Health <= 0 || (!CanExerciseRecovery && !HasLegacySupportResources)) return false;
             CancelDevelopmentItem();
             CancelRevival();
+            CancelRadioPreparation();
             logistics?.CancelSupply();
             developmentInjuries.Clear();
             developmentActionLockUntil = medicalUntil = mobilityUntil = healthUntil = 0;

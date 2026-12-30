@@ -71,6 +71,9 @@ namespace TaskForce.Rts
             {
                 var (_, action, slot) = supportAim.Value;
                 if (member.ReadSkill(slot).Block != SkillResult.None) return null;
+                if (action == DevelopmentAction.RadioNetwork &&
+                    ClassSkills.RadioNetwork.TryRank(member.Progression, out var radio))
+                    return MapPointPreview(origin, cursor, radio.Range, radio.AreaRadius, requireFloor: true);
                 if (action == DevelopmentAction.Binoculars)
                     return member.BinocularSkill.TryRank(member.Progression, out var binoculars)
                         ? MapPointPreview(origin, cursor, binoculars.Range, binoculars.AreaRadius, planar: true, requireFloor: true)
@@ -98,6 +101,8 @@ namespace TaskForce.Rts
                         return new DevelopmentRangePreview(origin, 0, area.Center, area.Radius);
             }
 
+            if (member.ActiveRadioNetwork is { } network)
+                return new DevelopmentRangePreview(origin, 0, network.Center, network.Rank.AreaRadius);
             var ultimate = member.ReadSkill(GrowthSkill.R);
             if (ultimate.Action == DevelopmentAction.MarksmanAura && ultimate.Active)
                 return new DevelopmentRangePreview(origin, 0, origin, DevelopmentSupportState.AuraRadius);

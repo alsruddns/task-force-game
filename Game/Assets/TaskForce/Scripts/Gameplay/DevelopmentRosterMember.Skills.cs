@@ -5,7 +5,7 @@ namespace TaskForce.Rts
     internal enum DevelopmentAction
     {
         Unavailable, Passive, SelfAid, PyroShield, PyroMovement, BioRecovery, BioProtection,
-        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer, MarksmanAura, Binoculars, FloorMove, BioExercise, PhaseExercise, StormExercise, PyroExercise, InfiltrationExercise, OverchargeExercise, MedicAid, Revival
+        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer, MarksmanAura, Binoculars, FloorMove, BioExercise, PhaseExercise, StormExercise, PyroExercise, InfiltrationExercise, OverchargeExercise, MedicAid, Revival, RadioNetwork, RadioSupply
     }
 
     internal readonly struct DevelopmentSkillStatus
@@ -72,7 +72,7 @@ namespace TaskForce.Rts
             if (Member.RoleId != "infiltration-specialist" || ReadSkill(GrowthSkill.E).Block != SkillResult.None ||
                 support?.SkillPreview(GrowthSkill.E) is not SkillRankData definition ||
                 !support.TryUseMovement(clock, definition, move)) return false;
-            floorMoveReadyAt = clock + definition.Cooldown;
+            floorMoveReadyAt = clock + definition.Cooldown * (1d - RadioCooldownReduction);
             return true;
         }
 
@@ -125,6 +125,8 @@ namespace TaskForce.Rts
         internal DevelopmentSkillStatus ReadSkill(GrowthSkill slot, bool selfAid = false)
         {
             var action = ActionFor(slot, selfAid);
+            if (action is DevelopmentAction.RadioNetwork or DevelopmentAction.RadioSupply)
+                return ReadRadioSkill(slot, action);
             int required = action == DevelopmentAction.Binoculars ? BinocularSkill.RequiredRank :
                 action is DevelopmentAction.Concealment or DevelopmentAction.SupplyTransfer ? 2 : 1;
             if (action == DevelopmentAction.Unavailable) return new(action, SkillResult.Unsupported);
@@ -184,6 +186,8 @@ namespace TaskForce.Rts
             {
                 (ClassSkills.Medic, GrowthSkill.Q) => DevelopmentAction.MedicAid,
                 (ClassSkills.Medic, GrowthSkill.R) => DevelopmentAction.Revival,
+                (ClassSkills.Radio, GrowthSkill.W) => DevelopmentAction.RadioNetwork,
+                (ClassSkills.Radio, GrowthSkill.Training) => DevelopmentAction.RadioSupply,
                 (ClassSkills.Scout, GrowthSkill.Training) => DevelopmentAction.Binoculars,
                 _ => DevelopmentAction.Unavailable
             };
@@ -233,6 +237,8 @@ namespace TaskForce.Rts
         internal double DevelopmentSkillEnergyCost(GrowthSkill slot)
         {
             var action = ActionFor(slot, selfAid: false);
+            if (action is DevelopmentAction.RadioNetwork or DevelopmentAction.RadioSupply &&
+                RadioSkill(slot).TryRank(Progression, out var radio)) return radio.Energy;
             return action == DevelopmentAction.SupplyRequest
                 ? DevelopmentLogistics.SupplyCost(slot) : ActionResources(action).Cost;
         }

@@ -81,7 +81,8 @@ namespace TaskForce.Rts
                 return SupplyActionResult.SelectOneLivingMember;
             if (member.DevelopmentActionLocked) return SupplyActionResult.ActionBlocked;
             ClearDevelopmentPointAim();
-            return member.RevivalTarget.HasValue || trainingRoster.InstallationOrders.ContainsKey(member.Member.Id)
+            return member.RevivalTarget.HasValue || member.PendingRadioSlot.HasValue ||
+                trainingRoster.InstallationOrders.ContainsKey(member.Member.Id)
                 ? SupplyActionResult.Treating : member.BeginDevelopmentItem(slot);
         }
 
@@ -93,7 +94,9 @@ namespace TaskForce.Rts
             {
                 trainingRoster?.StateFor(unit.DeploymentMember)?.CancelDevelopmentItem();
                 if (unit.DeploymentMember == null) continue;
-                trainingRoster?.StateFor(unit.DeploymentMember)?.CancelRevival();
+                var state = trainingRoster?.StateFor(unit.DeploymentMember);
+                state?.CancelRevival();
+                state?.CancelRadioPreparation();
                 trainingRoster?.InstallationOrders.Remove(unit.DeploymentMember.Id);
                 trainingRoster?.InstallationCharging.Remove(unit.DeploymentMember.Id);
             }

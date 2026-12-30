@@ -143,6 +143,7 @@ namespace TaskForce.Rts
                 unit.Navigation.Stop();
                 unit.Navigation.SetTrainingEnvironment(roster.Environment);
                 state.BindNavigation(unit.Navigation);
+                state.BindRadioCooldown(() => DevelopmentRadioReductionAt(unit.transform.position));
                 unit.Navigation.RestoreMovementState(new SquadMemberCheckpoint { stamina = state.StaminaCapacity }, 0);
                 trainingUnits.Add(unit);
             }
@@ -202,7 +203,9 @@ namespace TaskForce.Rts
                 unit.Navigation.CancelSprint();
                 unit.Navigation.ResetGeneralJumpCooldown();
                 unit.Navigation.SetTrainingEnvironment(null);
-                trainingRoster.StateFor(unit.DeploymentMember)?.BindNavigation(null);
+                var state = trainingRoster.StateFor(unit.DeploymentMember);
+                state?.BindRadioCooldown(null);
+                state?.BindNavigation(null);
                 unit.DeploymentMember = null;
                 unit.IsLeader = false;
                 unit.HasExtracted = false;

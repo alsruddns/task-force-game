@@ -47,7 +47,7 @@ namespace TaskForce.Rts
             }
             else if (member.ReadSkill(slot.Value).Block == SkillResult.Silenced)
                 message = null;
-            else if (member.ReadSkill(slot.Value) is { Action: DevelopmentAction.SupplyRequest, Block: SkillResult.None })
+            else if (member.ReadSkill(slot.Value) is { Action: DevelopmentAction.SupplyRequest or DevelopmentAction.RadioSupply, Block: SkillResult.None })
                 message = command.BeginDevelopmentSupply(slot.Value)
                     ? slot == GrowthSkill.R
                         ? Local("훈련용 장비를 먼저 선택하세요.", "Choose a training item first.")
@@ -57,7 +57,7 @@ namespace TaskForce.Rts
                 message = command.BeginDevelopmentSupport(slot.Value)
                     ? Local("접촉 거리 안의 훈련 대원을 선택하세요.", "Choose a training member within contact range.")
                     : SkillMessage(SkillResult.Blocked);
-            else if (member.ReadSkill(slot.Value) is { Block: SkillResult.None, Action: DevelopmentAction.Binoculars or DevelopmentAction.FloorMove or DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise or DevelopmentAction.InfiltrationExercise })
+            else if (member.ReadSkill(slot.Value) is { Block: SkillResult.None, Action: DevelopmentAction.RadioNetwork or DevelopmentAction.Binoculars or DevelopmentAction.FloorMove or DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise or DevelopmentAction.InfiltrationExercise })
                 message = command.BeginDevelopmentSupport(slot.Value)
                     ? Local("맵에서 위치를 선택하세요.", "Choose a map location.") : SkillMessage(SkillResult.Blocked);
             else if (member.ReadSkill(slot.Value).Action == DevelopmentAction.OverchargeExercise)
@@ -81,6 +81,8 @@ namespace TaskForce.Rts
         {
             bool eligible = member == ActiveGrowthMember;
             DrawDevelopmentSilence(member, eligible);
+            if (member.RadioCooldownReduction > 0)
+                GUILayout.Label(Local("통신 지원 범위 · 쿨타임 −10%", "Radio support area · cooldown −10%"));
             GUILayout.Label($"{member.Member.Name} · MP {member.Energy:0.#}/{member.MaximumEnergy}");
             GUI.enabled = eligible;
             string binding = command.Display.Shortcuts.KeyLabel(ShortcutAction.SkillInvestment);
@@ -113,6 +115,15 @@ namespace TaskForce.Rts
                     if (ClassSkills.Resurrection.TryRank(member.Progression, out var revival))
                         detail = UiText.Get("SkillMedicReviveTooltip", UiText.Get(ClassSkills.Resurrection.LabelKey),
                             revival.RevivalPercent, revival.Preparation, revival.Energy, revival.Cooldown);
+                }
+                if (status.Action is DevelopmentAction.RadioNetwork or DevelopmentAction.RadioSupply)
+                {
+                    var radio = DevelopmentRosterMember.RadioSkill(slot);
+                    text = $"{key} · {UiText.Get(radio.LabelKey)}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";
+                    if (radio.TryRank(member.Progression, out var radioRank))
+                        detail = status.Action == DevelopmentAction.RadioNetwork
+                            ? PreviewText(radioRank) + "\n" + Local("범위 내 쿨타임 −10%", "Cooldown −10% within the area")
+                            : Local("훈련 보급: 치료제 2개, 감염치료제 2개.", "Training supply: two treatments and two infection cures.");
                 }
                 double cost = member.DevelopmentSkillEnergyCost(slot);
                 if (cost > 0) text += $" · MP {cost:0.#}";
