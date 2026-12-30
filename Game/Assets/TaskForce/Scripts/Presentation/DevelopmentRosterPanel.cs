@@ -273,6 +273,8 @@ namespace TaskForce.Rts
             {
                 GUILayout.Label(Training ? $"{state.Member.Name} · {state.Member.RoleId}" : state.Member.RoleId);
                 GUILayout.Label($"HP {state.Health:0.#}/{state.MaximumHealth}   MP {state.Energy:0.#}/{state.MaximumEnergy}");
+                if (Training && state.HealthLossByType != null)
+                    foreach (var loss in state.HealthLossByType) GUILayout.Label(UiText.ClassifiedHealthLossLine(loss));
                 GUILayout.Label($"{Local("스태미나", "Stamina")} {state.Stamina:0.#}/{state.StaminaCapacity:0.#}   {Local("이동", "Move stat")} {state.Move:0.##}");
                 var design = state.Design;
                 if (design != null)

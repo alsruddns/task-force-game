@@ -6,6 +6,87 @@ namespace TaskForce.Rts.Tests
     public sealed class MatchStatisticsTests
     {
         [Test]
+        public void ClassifiedEnvironmentAndStatusHealthLossRoundTripWithoutChangingTotals()
+        {
+            var host = new GameObject("Health record fixture");
+            try
+            {
+                var unit = host.AddComponent<SquadUnit>();
+                unit.Progression = MatchCoreRules.NewProgression();
+                var run = new MatchStatistics(new[] { unit });
+                var snow = WeatherCycle.DamageClassification(WeatherKind.Snow);
+                var injuries = new InjuryState();
+                injuries.Apply(Injury.Infection, 0);
+                var infection = injuries.Advance(1);
+                injuries.Apply(Injury.Bleeding, 1);
+                var mixed = injuries.Advance(2);
+                Assert.That(mixed.Damage, Is.EqualTo(2));
+                Assert.That(mixed.Classification.Type, Is.Null);
+
+                run.Damage(null, unit, false, 0, MatchDamageOrigin.Environment, 5, 0, false, 1, snow);
+                run.Damage(null, unit, false, 0, MatchDamageOrigin.Status, infection.Damage, 0, false, 1, infection.Classification);
+                run.Damage(null, unit, false, 0, MatchDamageOrigin.Status, mixed.Damage, 0, false, 2, mixed.Classification);
+                run.Damage(null, unit, false, 0, MatchDamageOrigin.Environment, 0, 2, false, 2, snow);
+                run.Support(unit, unit, hp: 4);
+                var snapshot = MatchStatistics.Read(run.Capture(2));
+                var resumed = new MatchStatistics(new[] { unit });
+                var active = new RestoredSquadMember(new SquadMemberCheckpoint { life = SquadLife.Active },
+                    null, null, null, default, null, default, null);
+                resumed.Restore(snapshot, new[] { active }, 2);
+                snapshot = MatchStatistics.Read(resumed.Capture(2));
+                Assert.That(snapshot.team.received.hp, Is.EqualTo(8));
+                Assert.That(snapshot.team.statusTaken.hp, Is.EqualTo(3));
+                Assert.That(snapshot.team.selfHp, Is.EqualTo(4));
+                Assert.That(snapshot.team.classifiedHealthLoss.Count, Is.EqualTo(2));
+                AssertRow(snapshot.team.classifiedHealthLoss[0], GameDamageType.Environmental, GameDamageSource.Environment, 5);
+                AssertRow(snapshot.members[0].classifiedHealthLoss[1], GameDamageType.Infection, GameDamageSource.Status, 1);
+                var legacy = MatchStatistics.Read(run.Capture(2).Replace("\"classifiedHealthLoss\"", "\"oldField\""));
+                Assert.That(legacy.team.received.hp, Is.EqualTo(8));
+                Assert.That(legacy.team.classifiedHealthLoss, Is.Null.Or.Empty);
+
+                var settings = new FormationSettings
+                {
+                    maxSquadSize = 8, maxNameLength = 24,
+                    roles = new[] { new FormationSettings.Role { id = "rifleman", label = "Rifleman", limit = 1 } }
+                };
+                var roster = new DevelopmentRoster(settings, 100);
+                Assert.That(roster.Add("pyro-specialist"), Is.EqualTo(FormationIssue.None));
+                var trainee = roster.Selected;
+                trainee.ApplyWeatherExposure(5, 0);
+                Assert.That(trainee.TryApplyDevelopmentInjury(Injury.Bleeding), Is.True);
+                trainee.Advance(1);
+                Assert.That(trainee.HealthLossByType.Count, Is.EqualTo(2));
+                host.SetActive(false);
+                var nav = host.AddComponent<UnitNavigation>();
+                var row = trainee.CaptureMember(nav);
+                var bytes = DevelopmentTrainingStore.Encode(new DevelopmentTrainingCheckpoint { Members = new[] { row } });
+                Assert.That(bytes, Is.Not.Null);
+                var decoded = DevelopmentTrainingStore.Decode(bytes).Members[0];
+                var restored = Restore(decoded);
+                Assert.That(restored.Health, Is.EqualTo(trainee.Health));
+                AssertRow(restored.HealthLossByType[0], GameDamageType.Environmental, GameDamageSource.Environment, 5);
+                AssertRow(restored.HealthLossByType[1], GameDamageType.Bleeding, GameDamageSource.Status, 1);
+                decoded.HealthLossByType = null;
+                Assert.That(Restore(decoded).HealthLossByType, Is.Null);
+
+                DevelopmentRosterMember Restore(DevelopmentMemberSnapshot saved) =>
+                    DevelopmentRosterMember.RestoreMember(saved, trainee.Member, trainee.Design, 100,
+                        InventoryCatalog.FindPickup, new System.Collections.Generic.HashSet<System.Guid>(), _ => true, 1);
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+            }
+
+            static void AssertRow(ClassifiedHealthLoss row, GameDamageType type, GameDamageSource source, double hp)
+            {
+                Assert.That(row.type, Is.EqualTo(type));
+                Assert.That(row.source, Is.EqualTo(source));
+                Assert.That(row.hp, Is.EqualTo(hp).Within(.001));
+            }
+        }
+
+        [Test]
         public void SnapshotSeparatesGradesDamageSourcesRecoveryAndLifeIntervals()
         {
             var first = new GameObject("First");

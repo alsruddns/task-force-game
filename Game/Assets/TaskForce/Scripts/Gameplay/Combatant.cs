@@ -435,7 +435,7 @@ namespace TaskForce.Rts
         {
             if (!CanReceiveMatchEffects) return;
             var result = CombatDamage.Route(DamageKind.FixedArea, amount, Shield + TemporaryShield, health);
-            ApplyDamage(result);
+            ApplyDamage(result, classification: WeatherCycle.DamageClassification(WeatherKind.Tornado));
             ObserveTraitHealth(Time.timeAsDouble);
         }
 
@@ -523,7 +523,7 @@ namespace TaskForce.Rts
                 ReceiveDirectHealthDamage(health, allowLastStand: false, origin: MatchDamageOrigin.Status);
             else
             {
-                ReceiveDirectHealthDamage(result.Damage, origin: MatchDamageOrigin.Status);
+                ReceiveDirectHealthDamage(result.Damage, origin: MatchDamageOrigin.Status, classification: result.Classification);
                 if (Alive && result.Changed) RefreshInjuries();
             }
         }
@@ -549,15 +549,16 @@ namespace TaskForce.Rts
         public void Damage(int amount) => ReceiveDirectHealthDamage(amount);
 
         internal void ReceiveDirectHealthDamage(double amount, bool allowLastStand = true,
-            MatchDamageOrigin origin = MatchDamageOrigin.Environment)
+            MatchDamageOrigin origin = MatchDamageOrigin.Environment, GameDamageClassification classification = default)
         {
             if (!CanReceiveMatchEffects) return;
-            ApplyDamage(CombatDamage.Route(DamageKind.DirectHealth, amount, Shield, health), allowLastStand, origin: origin);
+            ApplyDamage(CombatDamage.Route(DamageKind.DirectHealth, amount, Shield, health), allowLastStand,
+                origin: origin, classification: classification);
             ObserveTraitHealth(Time.timeAsDouble);
         }
 
         private void ApplyDamage(DamageResult result, bool allowLastStand = true, SquadUnit source = null,
-            MatchDamageOrigin origin = MatchDamageOrigin.Environment)
+            MatchDamageOrigin origin = MatchDamageOrigin.Environment, GameDamageClassification classification = default)
         {
             if (result.ShieldLoss <= 0 && result.HealthLoss <= 0) return;
             double beforeHp = health, beforeShield = Shield + TemporaryShield;
@@ -582,7 +583,7 @@ namespace TaskForce.Rts
                 health = 1;
             encounter.Statistics?.Damage(source, squadMember, Enemy, MonsterGrade, origin,
                 System.Math.Max(0, beforeHp - health), System.Math.Max(0, beforeShield - Shield - TemporaryShield),
-                Health <= 0, encounter.StatisticsTime);
+                Health <= 0, encounter.StatisticsTime, classification);
             HealthChanged?.Invoke();
             if (Health > 0) return;
             squadMember?.SkillOrders?.Cancel();
@@ -607,7 +608,8 @@ namespace TaskForce.Rts
 
         internal void ApplyWeatherExposure(double healthLoss, double energyLoss)
         {
-            if (healthLoss > 0) ReceiveDirectHealthDamage(healthLoss);
+            if (healthLoss > 0) ReceiveDirectHealthDamage(healthLoss,
+                classification: WeatherCycle.DamageClassification(WeatherKind.Snow));
             if (!Alive || energyLoss <= 0 || Energy <= 0) return;
             TrySpendEnergy(System.Math.Min(Energy, energyLoss));
         }
@@ -671,7 +673,8 @@ namespace TaskForce.Rts
                 else if (wasInfected)
                 {
                     if (!IsInfected) ClearInfection();
-                    else ReceiveDirectHealthDamage(infection.Tick(Time.timeAsDouble), origin: MatchDamageOrigin.Status);
+                    else ReceiveDirectHealthDamage(infection.Tick(Time.timeAsDouble), origin: MatchDamageOrigin.Status,
+                        classification: InjuryRules.DamageClassification(Injury.Infection));
                 }
                 squadMember?.Inventory?.AdvanceUse(this, Time.timeAsDouble);
                 if (Time.deltaTime > 0)

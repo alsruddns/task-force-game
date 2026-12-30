@@ -55,7 +55,7 @@ namespace TaskForce.Rts
         {
             if (!developmentInjuries.HasAny) return;
             var outcome = developmentInjuries.Advance(clock);
-            if (Health > 0 && outcome.Damage > 0) ApplyDevelopmentDirectHealthLoss(outcome.Damage);
+            if (Health > 0 && outcome.Damage > 0) ApplyDevelopmentDirectHealthLoss(outcome.Damage, outcome.Classification);
         }
 
         private bool RestoreDevelopmentStatuses(DevelopmentMemberSnapshot row)

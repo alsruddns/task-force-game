@@ -66,9 +66,11 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal (int Damage, bool Changed, bool ExpiredCritical) Advance(double now)
+        internal (int Damage, bool Changed, bool ExpiredCritical, GameDamageClassification Classification) Advance(double now)
         {
             int damage = 0;
+            GameDamageClassification classification = default;
+            bool mixed = false;
             int previous = active;
             bool expiredCritical = false;
             for (int i = 0; i < InjuryRules.Count; i++)
@@ -81,6 +83,9 @@ namespace TaskForce.Rts
                     if (until >= nextTick[i])
                     {
                         int count = (int)Math.Floor(until - nextTick[i]) + 1;
+                        var tick = InjuryRules.DamageClassification(injury);
+                        if (damage == 0) classification = tick;
+                        else if (classification.Type != tick.Type) mixed = true;
                         damage += count;
                         nextTick[i] += count;
                     }
@@ -89,7 +94,9 @@ namespace TaskForce.Rts
                 expiredCritical |= injury == Injury.Critical;
                 Remove(injury);
             }
-            return (damage, active != previous, expiredCritical);
+            // The caller resolves one combined HP change, so a mixed tick has no single representative type.
+            return (damage, active != previous, expiredCritical,
+                mixed ? new GameDamageClassification(null, GameDamageSource.Status) : classification);
         }
 
         internal bool CanTreat(InjuryTreatment treatment)

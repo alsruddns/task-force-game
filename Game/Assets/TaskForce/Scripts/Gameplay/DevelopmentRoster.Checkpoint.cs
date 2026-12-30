@@ -69,6 +69,7 @@ namespace TaskForce.Rts
         internal double FloorMoveRemaining, HealthEnhancementRemaining, MobilityEnhancementRemaining, MedicalRemaining;
         internal double GeneralJumpRemaining, ActionLockRemaining;
         internal InjuryCheckpoint[] Injuries;
+        [System.Runtime.Serialization.OptionalField] internal ClassifiedHealthLoss[] HealthLossByType;
         internal float Stamina;
         internal bool Sprint, Moving;
         internal Vector3 Position, Destination;
@@ -281,7 +282,7 @@ namespace TaskForce.Rts
             HealthEnhancementRemaining = HealthEnhancementRemaining, MobilityEnhancementRemaining = MobilityEnhancementRemaining,
             MedicalRemaining = MedicalRemaining,
             GeneralJumpRemaining = movement.GeneralJumpRemaining(clock), ActionLockRemaining = DevelopmentActionLockRemaining,
-            Injuries = developmentInjuries.CaptureInjuries(clock),
+            Injuries = developmentInjuries.CaptureInjuries(clock), HealthLossByType = classifiedHealthLoss?.ToArray(),
             Position = movement.transform.position, Destination = movement.Destination,
             Moving = movement.HasDestination, Sprint = movement.SprintRequested, Stamina = Stamina
         };
@@ -290,7 +291,7 @@ namespace TaskForce.Rts
             DevelopmentRole design, float stamina, Func<string, ItemDefinition> resolve, HashSet<Guid> ids,
             Func<Vector3, bool> validPoint, double trainingElapsed)
         {
-            if (!CheckpointNumber.Time(row.GeneralJumpRemaining) ||
+            if (!ClassifiedHealthLoss.Valid(row.HealthLossByType) || !CheckpointNumber.Time(row.GeneralJumpRemaining) ||
                 row.GeneralJumpRemaining > UnitNavigation.GeneralJumpCooldownSeconds) return null;
             if (!float.IsFinite(row.Stamina) || row.Stamina < 0 || !CheckpointNumber.Time(row.FloorMoveRemaining) ||
                 row.FloorMoveRemaining > 45 || (row.FloorMoveRemaining > 0 && row.Role != "infiltration-specialist"))
@@ -304,7 +305,8 @@ namespace TaskForce.Rts
             var state = new DevelopmentRosterMember(member, design, stamina)
             {
                 healthUntil = row.HealthEnhancementRemaining, mobilityUntil = row.MobilityEnhancementRemaining,
-                medicalWindow = SupportEffectWindow.Restore(0, row.MedicalRemaining)
+                medicalWindow = SupportEffectWindow.Restore(0, row.MedicalRemaining),
+                classifiedHealthLoss = row.HealthLossByType?.ToList()
             };
             // Exactly one role's state is allowed in each member snapshot.
             if ((row.Vitals != null) != (state.vitals != null) || (row.Support != null) != (state.support != null) ||

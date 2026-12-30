@@ -21,6 +21,37 @@ namespace TaskForce.Rts
     }
 
     [Serializable]
+    internal struct ClassifiedHealthLoss
+    {
+        public GameDamageType type;
+        public GameDamageSource source;
+        public double hp;
+
+        private static bool Approved(GameDamageType type, GameDamageSource source) =>
+            (type == GameDamageType.Environmental && source == GameDamageSource.Environment) ||
+            (type is GameDamageType.Infection or GameDamageType.Bleeding && source == GameDamageSource.Status);
+
+        internal static bool Valid(IReadOnlyCollection<ClassifiedHealthLoss> rows) =>
+            rows == null || (rows.Count <= 3 && rows.All(row => Approved(row.type, row.source) &&
+                double.IsFinite(row.hp) && row.hp > 0) && rows.Select(row => (row.type, row.source)).Distinct().Count() == rows.Count);
+
+        internal static void Add(ref List<ClassifiedHealthLoss> rows, GameDamageClassification classification, double hp)
+        {
+            if (hp <= 0 || classification.Type is not GameDamageType type || !Approved(type, classification.Source)) return;
+            rows ??= new();
+            for (int i = 0; i < rows.Count; i++)
+            {
+                var row = rows[i];
+                if (row.type != type || row.source != classification.Source) continue;
+                row.hp += hp;
+                rows[i] = row;
+                return;
+            }
+            rows.Add(new ClassifiedHealthLoss { type = type, source = classification.Source, hp = hp });
+        }
+    }
+
+    [Serializable]
     internal sealed class MatchEventCount
     {
         public string id;
@@ -34,6 +65,7 @@ namespace TaskForce.Rts
         public MatchImpact[] direct = new MatchImpact[MatchStatistics.GradeBuckets];
         public MatchImpact[] installation = new MatchImpact[MatchStatistics.GradeBuckets];
         public MatchImpact friendlyDealt, friendlyTaken, received, environmentTaken, statusTaken;
+        public List<ClassifiedHealthLoss> classifiedHealthLoss;
         public double selfHp, allyHp, receivedHp, selfMp, allyMp, receivedMp, naturalHp, naturalMp;
         public double installationMp, installationRepair, aliveSeconds;
         public int selfConditions, allyConditions, conditionsReceived, revivedOthers, revivalsReceived, deaths, installationsPlaced;
@@ -42,6 +74,7 @@ namespace TaskForce.Rts
 
         internal bool Valid => direct?.Length == MatchStatistics.GradeBuckets &&
             installation?.Length == MatchStatistics.GradeBuckets && skills != null && items != null &&
+            ClassifiedHealthLoss.Valid(classifiedHealthLoss) &&
             (acquiredItems == null || acquiredItems.All(entry => entry != null &&
                 !string.IsNullOrWhiteSpace(entry.id) && entry.count > 0));
 
@@ -135,7 +168,7 @@ namespace TaskForce.Rts
         private static int Bucket(int grade) => grade is >= 1 and <= 4 ? grade : 0;
 
         internal void Damage(SquadUnit source, SquadUnit target, bool monster, int grade, MatchDamageOrigin origin,
-            double hp, double shield, bool lethal, double at)
+            double hp, double shield, bool lethal, double at, GameDamageClassification classification = default)
         {
             if (frozen != null || (hp <= 0 && shield <= 0)) return;
             var attacker = Find(source)?.Stats;
@@ -157,6 +190,8 @@ namespace TaskForce.Rts
             if (victim == null) return;
             victim.Stats.received.Add(hp, shield);
             team.received.Add(hp, shield);
+            ClassifiedHealthLoss.Add(ref victim.Stats.classifiedHealthLoss, classification, hp);
+            ClassifiedHealthLoss.Add(ref team.classifiedHealthLoss, classification, hp);
             if (attacker != null)
             {
                 attacker.friendlyDealt.Add(hp, shield);

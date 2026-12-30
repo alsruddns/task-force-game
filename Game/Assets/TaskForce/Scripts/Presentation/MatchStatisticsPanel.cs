@@ -146,6 +146,8 @@ namespace TaskForce.Rts
                 text.AppendLine(UiText.Get("StatisticsEnvironmentMonsters", Impact(Sum(environmental, null))));
             text.AppendLine(UiText.Get("StatisticsFriendly", Impact(row.friendlyDealt), Impact(row.friendlyTaken)));
             text.AppendLine(UiText.Get("StatisticsReceived", Impact(row.received), Impact(row.environmentTaken), Impact(row.statusTaken)));
+            if (row.classifiedHealthLoss != null)
+                foreach (var loss in row.classifiedHealthLoss) text.AppendLine(UiText.ClassifiedHealthLossLine(loss));
             text.AppendLine().AppendLine(UiText.Get("StatisticsRecovery"));
             text.AppendLine(UiText.Get("StatisticsHp", Number(row.selfHp), Number(row.allyHp), Number(row.receivedHp)));
             text.AppendLine(UiText.Get("StatisticsMp", Number(row.selfMp), Number(row.allyMp), Number(row.receivedMp), Number(row.installationMp)));

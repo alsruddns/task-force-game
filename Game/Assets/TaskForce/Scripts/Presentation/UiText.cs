@@ -40,8 +40,15 @@ namespace TaskForce.Rts
             _ => null
         };
 
+        internal static string ClassifiedHealthLossLine(ClassifiedHealthLoss row) =>
+            Get("StatisticsClassifiedHealthLoss", Get("DamageType" + row.type),
+                Get(row.source == GameDamageSource.Environment ? "HealthLossEnvironmentSource" : "HealthLossStatusSource"), row.hp);
+
         private static readonly Dictionary<string, (string English, string Korean)> Catalog = new()
         {
+            ["StatisticsClassifiedHealthLoss"] = ("{0} · source {1} · HP −{2:0.##}", "{0} · 출처 {1} · HP −{2:0.##}"),
+            ["HealthLossEnvironmentSource"] = ("Environment", "환경"),
+            ["HealthLossStatusSource"] = ("Status", "상태"),
             ["DamageTypeTooltip"] = ("Damage type: {0}", "피해 유형: {0}"),
             ["DamageTypePhysical"] = ("Physical", "일반"),
             ["DamageTypeExplosive"] = ("Explosive", "폭발"),

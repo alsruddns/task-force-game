@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace TaskForce.Rts
 {
@@ -105,14 +106,18 @@ namespace TaskForce.Rts
         internal void ApplyWeatherExposure(double healthLoss, double energyLoss)
         {
             if (Design == null || Health <= 0 || (healthLoss <= 0 && energyLoss <= 0)) return;
-            ApplyDevelopmentDirectHealthLoss(healthLoss);
+            ApplyDevelopmentDirectHealthLoss(healthLoss, WeatherCycle.DamageClassification(WeatherKind.Snow));
             if (Health > 0 && energyLoss > 0 && Energy > 0)
                 RestoreDevelopmentEnergy(-Math.Min(Energy, energyLoss));
             ApplyNavigationStats();
         }
 
-        private void ApplyDevelopmentDirectHealthLoss(double healthLoss)
+        private List<ClassifiedHealthLoss> classifiedHealthLoss;
+        internal IReadOnlyList<ClassifiedHealthLoss> HealthLossByType => classifiedHealthLoss;
+
+        private void ApplyDevelopmentDirectHealthLoss(double healthLoss, GameDamageClassification classification = default)
         {
+            double before = Health;
             double directLoss = CombatDamage.Route(DamageKind.DirectHealth, healthLoss, Shield, Health).HealthLoss;
             if (directLoss <= 0) return;
             if (HasLegacySupportResources) RestoreDevelopmentHealth(-directLoss);
@@ -122,6 +127,7 @@ namespace TaskForce.Rts
             logistics?.ApplyResolvedHealthLoss(directLoss);
             if (Health <= 0) ClearShieldCapacityExercise();
             ObserveDevelopmentTraitHealth();
+            ClassifiedHealthLoss.Add(ref classifiedHealthLoss, classification, before - Health);
         }
 
         internal bool NewSkillsSuppressed => navigation?.TrainingSkillsSuppressed == true;
