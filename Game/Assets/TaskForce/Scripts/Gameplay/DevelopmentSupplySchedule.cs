@@ -38,12 +38,24 @@ namespace TaskForce.Rts
                 IsTrainingGear(item.Id) || IsTrainingArmor(item.Id) ||
                 UnitCommand.DevelopmentSupportKit(item));
 
-        internal static IEnumerable<LootCandidate> GearRequestChoices(double elapsed) =>
+        private static IEnumerable<LootCandidate> GearRequestChoices(double elapsed) =>
             Catalog.Where(candidate => candidate.Tier <= ScheduledLootSession.MaximumTierAt(elapsed) &&
                 (IsTrainingArmor(candidate.Id) || candidate.Id is "gear.backpack" or "gear.energy"));
 
         internal static bool AllowsGearRequest(string id, double elapsed) =>
             GearRequestChoices(elapsed).Any(candidate => candidate.Id == id);
+
+        internal static bool IsGearRequestGroup(LootGroup group) => group is LootGroup.Equipment or LootGroup.OtherEquipment;
+
+        internal static string RollGearRequest(LootGroup group, double elapsed, System.Random random)
+        {
+            if (!IsGearRequestGroup(group) || !CheckpointNumber.Time(elapsed) || elapsed > int.MaxValue) return null;
+            int tier = ScheduledLootSession.TierAt((long)elapsed, random.Next(100));
+            string id = group == LootGroup.Equipment
+                ? FarmSession.PickApprovedArmor(tier, random, FarmEquipmentVersion.CloseAndSupportDisplay).Id
+                : EquipmentContent.PickApprovedOtherGear(tier, random, _ => false, FarmOtherGearVersion.NightVision)?.Id;
+            return AllowsGearRequest(id, elapsed) ? id : null;
+        }
 
         private static int Seed(DevelopmentEnvironment environment) => environment.Capture().Seed ^ SeedSalt;
 

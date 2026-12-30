@@ -577,7 +577,8 @@ namespace TaskForce.Rts
                     continue;
                 }
 
-                var item = PickApprovedArmor(ScheduledLootSession.TierAt(seconds, choices.Next(100)), choices);
+                var item = PickApprovedArmor(ScheduledLootSession.TierAt(seconds, choices.Next(100)), choices,
+                    equipmentVersion, id => armorTierThree.GetValueOrDefault(id) >= ScheduledLootSession.TierThreePerId);
                 var roll = new Roll(ApprovedArmorGroup, new FarmPolicy.Entry(item.Id, 1), -1, seconds, item.Tier);
                 var resolved = resolve(roll, item.Tier, choices);
                 if (!resolved.HasValue || resolved.Value.Definition.Kind != ItemKind.Armor ||
@@ -620,12 +621,13 @@ namespace TaskForce.Rts
             _ => false
         };
 
-        private LootCandidate PickApprovedArmor(int requestedTier, Random choices)
+        internal static LootCandidate PickApprovedArmor(int requestedTier, Random choices,
+            FarmEquipmentVersion version, Func<string, bool> capped = null)
         {
             for (int tier = requestedTier; tier >= 1; tier--)
             {
-                var eligible = FarmPolicy.ApprovedArmors.Where(item => item.Tier == tier && InArmorPool(item, equipmentVersion) &&
-                    (item.Tier != 3 || armorTierThree.GetValueOrDefault(item.Id) < ScheduledLootSession.TierThreePerId)).ToArray();
+                var eligible = FarmPolicy.ApprovedArmors.Where(item => item.Tier == tier && InArmorPool(item, version) &&
+                    (item.Tier != 3 || capped?.Invoke(item.Id) != true)).ToArray();
                 if (eligible.Length != 0) return eligible[choices.Next(eligible.Length)];
             }
             throw new InvalidOperationException("No eligible tier-one armor in the approved catalog.");

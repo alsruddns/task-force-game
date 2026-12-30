@@ -4,15 +4,14 @@ namespace TaskForce.Rts
 {
     public sealed partial class Encounter
     {
-        internal const int ConsumableSupplyGustMetersPerLevel = 15;
+        private const int SupplyGustMetersPerLevel = 15;
 
-        internal static int SupplyGustDistance(WeatherCycle.WeatherEvent weather, int metersPerLevel = ConsumableSupplyGustMetersPerLevel) =>
-            weather.Kind == WeatherKind.Gust && weather.Level is >= 1 and <= 4 ? metersPerLevel * weather.Level : 0;
+        internal static int SupplyGustDistance(WeatherCycle.WeatherEvent weather) =>
+            weather.Kind == WeatherKind.Gust && weather.Level is >= 1 and <= 4 ? SupplyGustMetersPerLevel * weather.Level : 0;
 
-        internal static Vector3 SupplyGustOffset(int matchSeed, WeatherCycle.WeatherEvent weather, Vector3 point, float yaw,
-            int metersPerLevel = ConsumableSupplyGustMetersPerLevel)
+        internal static Vector3 SupplyGustOffset(int matchSeed, WeatherCycle.WeatherEvent weather, Vector3 point, float yaw)
         {
-            int distance = SupplyGustDistance(weather, metersPerLevel);
+            int distance = SupplyGustDistance(weather);
             if (distance == 0) return Vector3.zero;
 
             int seed = unchecked(matchSeed ^ weather.PathSeed ^ (System.BitConverter.SingleToInt32Bits(point.x) * 397)

@@ -7,18 +7,16 @@ namespace TaskForce.Rts
 {
     public sealed partial class UnitCommand
     {
-        private const int GearRequestGustMetersPerLevel = 5;
-        private (DevelopmentRosterMember Owner, GrowthSkill Slot, string GearId)? supplyAim;
+        private (DevelopmentRosterMember Owner, GrowthSkill Slot, string GearId, LootGroup? GearGroup)? supplyAim;
+        internal bool DevelopmentGearRollUnavailable { get; private set; }
         private MapFloorRules ownedDevelopmentSupplyFloors;
         private MapSupplyPlacement developmentSupplyPlacement;
         private MapFloorRules DevelopmentSupplyFloors => FloorRules ?? ownedDevelopmentSupplyFloors;
         private readonly System.Random trainingSupplyRandom = new();
         internal bool DevelopmentSupplyAiming => supplyAim.HasValue && supplyAim.Value.Owner == DevelopmentSkillMember;
         internal bool DevelopmentGearRequestChoosing => DevelopmentSupplyAiming &&
-            supplyAim.Value.Slot == GrowthSkill.R && supplyAim.Value.GearId == null;
-        internal string DevelopmentGearRequestSelected => DevelopmentSupplyAiming ? supplyAim.Value.GearId : null;
-        internal IEnumerable<LootCandidate> DevelopmentGearRequestChoices =>
-            DevelopmentSupplySchedule.GearRequestChoices(TrainingEnvironment?.Elapsed ?? 0);
+            supplyAim.Value.Slot == GrowthSkill.R && supplyAim.Value.GearId == null && !supplyAim.Value.GearGroup.HasValue;
+        internal LootGroup? DevelopmentGearRequestGroup => DevelopmentSupplyAiming ? supplyAim.Value.GearGroup : null;
 
         internal IReadOnlyList<SupplyCrate> DevelopmentSupplies => trainingRoster?.TrainingSupplies as IReadOnlyList<SupplyCrate>
             ?? Array.Empty<SupplyCrate>();
@@ -52,7 +50,8 @@ namespace TaskForce.Rts
             if (status.Block != SkillResult.None ||
                 status.Action is not (DevelopmentAction.SupplyRequest or DevelopmentAction.RadioSupply)) return false;
             ClearDevelopmentPointAim();
-            supplyAim = (member, slot, null);
+            DevelopmentGearRollUnavailable = false;
+            supplyAim = (member, slot, null, null);
             return true;
         }
 
@@ -60,20 +59,29 @@ namespace TaskForce.Rts
         {
             if (DevelopmentTrainingPaused || !DevelopmentGearRequestChoosing ||
                 !DevelopmentSupplySchedule.AllowsGearRequest(id, TrainingEnvironment.Elapsed)) return false;
-            supplyAim = (supplyAim.Value.Owner, GrowthSkill.R, id);
+            supplyAim = (supplyAim.Value.Owner, GrowthSkill.R, id, null);
+            return true;
+        }
+
+        internal bool SelectDevelopmentGearRequestGroup(LootGroup group)
+        {
+            if (DevelopmentTrainingPaused || !DevelopmentGearRequestChoosing || !DevelopmentSupplySchedule.IsGearRequestGroup(group))
+                return false;
+            supplyAim = (supplyAim.Value.Owner, GrowthSkill.R, null, group);
             return true;
         }
 
         internal bool ConfirmDevelopmentSupply(Vector3 point, System.Random random = null, float yaw = 0)
         {
             if (!DevelopmentSupplyAiming || DevelopmentGearRequestChoosing || DevelopmentTrainingPaused) return false;
-            var (member, slot, gearId) = supplyAim.Value;
+            DevelopmentGearRollUnavailable = false;
+            var (member, slot, gearId, gearGroup) = supplyAim.Value;
             if (member.ReadSkill(slot).Block != SkillResult.None) return false;
             var unit = selection.Selected[0];
             var environment = TrainingEnvironment;
             if (slot == GrowthSkill.Training)
             {
-                var landing = ResolveWeatherAdjustedDevelopmentSupplyLanding(unit, point, environment, yaw, GrowthSkill.Training);
+                var landing = ResolveWeatherAdjustedDevelopmentSupplyLanding(unit, point, environment, yaw);
                 if (!landing.HasValue || !member.BeginRadioPreparation(slot, landing.Value)) return false;
                 unit.Navigation.Stop();
                 unit.Navigation.CancelSprint();
@@ -82,14 +90,18 @@ namespace TaskForce.Rts
             }
             if (!member.Logistics.TryScheduleSupply(slot, unit.transform.position, point, member.Clock,
                 requested => slot == GrowthSkill.E ? ResolveDevelopmentSupplyLanding(unit, requested)
-                    : ResolveWeatherAdjustedDevelopmentSupplyLanding(unit, requested, environment, yaw, slot),
-                random ?? trainingSupplyRandom, gearId, environment.Elapsed)) return false;
+                    : ResolveWeatherAdjustedDevelopmentSupplyLanding(unit, requested, environment, yaw),
+                random ?? trainingSupplyRandom, gearId, environment.Elapsed, gearGroup))
+            {
+                DevelopmentGearRollUnavailable = member.Logistics.GearRollUnavailable;
+                return false;
+            }
             supplyAim = null;
             return true;
         }
 
         private Vector3? ResolveWeatherAdjustedDevelopmentSupplyLanding(SquadUnit unit, Vector3 point,
-            DevelopmentEnvironment environment, float yaw, GrowthSkill slot)
+            DevelopmentEnvironment environment, float yaw)
         {
             var floors = DevelopmentSupplyFloors;
             var landing = ResolveDevelopmentSupplyLanding(unit, point);
@@ -97,8 +109,7 @@ namespace TaskForce.Rts
             var weather = environment.Weather.Active;
             if (weather.Kind != WeatherKind.Gust || weather.Level is < 1 or > 4) return landing;
             int orderSeed = environment.Capture().Seed ^ BitConverter.SingleToInt32Bits((float)environment.Elapsed);
-            int metersPerLevel = slot == GrowthSkill.R ? GearRequestGustMetersPerLevel : Encounter.ConsumableSupplyGustMetersPerLevel;
-            var offset = Encounter.SupplyGustOffset(orderSeed, weather, point, yaw, metersPerLevel);
+            var offset = Encounter.SupplyGustOffset(orderSeed, weather, point, yaw);
             var shifted = ResolveDevelopmentSupplyLanding(unit, point + offset);
             return shifted.HasValue && floors.FloorAt(landing.Value) == floors.FloorAt(shifted.Value) ? shifted : null;
         }

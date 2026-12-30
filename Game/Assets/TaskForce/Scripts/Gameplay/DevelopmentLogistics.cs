@@ -51,6 +51,7 @@ namespace TaskForce.Rts
         internal double SupplyCooldown(GrowthSkill slot, double now) =>
             IsSupplySkill(slot) ? CheckpointNumber.Remaining(readyAt[(int)slot], now) : 0;
 
+        internal bool GearRollUnavailable { get; private set; }
         internal string PendingGearId => pending?.Slot == GrowthSkill.R ? pending.Contents[0].Id : null;
 
         internal static bool IsSupplySkill(GrowthSkill slot) => slot is GrowthSkill.W or GrowthSkill.E or GrowthSkill.R;
@@ -161,17 +162,28 @@ namespace TaskForce.Rts
         }
 
         internal bool TryScheduleSupply(GrowthSkill slot, Vector3 origin, Vector3 requested, double now,
-            Func<Vector3, Vector3?> resolveLanding, System.Random random, string gearId = null, double trainingElapsed = 0)
+            Func<Vector3, Vector3?> resolveLanding, System.Random random, string gearId = null, double trainingElapsed = 0,
+            LootGroup? gearGroup = null)
         {
+            GearRollUnavailable = false;
             if (!IsSupplySkill(slot) || pending != null || delivering ||
                 !double.IsFinite(now) || now < readyAt[(int)slot] ||
                 !CheckpointNumber.Vector(origin) || !CheckpointNumber.Vector(requested) ||
                 (origin - requested).sqrMagnitude > SupplyRange * SupplyRange) return false;
 
             if (SupplyPreview(slot) is not SkillRankData skill || Energy < skill.Energy ||
-                (slot == GrowthSkill.R && !DevelopmentSupplySchedule.AllowsGearRequest(gearId, trainingElapsed))) return false;
+                (slot == GrowthSkill.R && !gearGroup.HasValue && !DevelopmentSupplySchedule.AllowsGearRequest(gearId, trainingElapsed))) return false;
             Vector3? landing = resolveLanding(requested);
             if (!landing.HasValue || !CheckpointNumber.Vector(landing.Value)) return false;
+            if (slot == GrowthSkill.R && gearGroup.HasValue)
+            {
+                gearId = DevelopmentSupplySchedule.RollGearRequest(gearGroup.Value, trainingElapsed, random);
+                if (gearId == null)
+                {
+                    GearRollUnavailable = true;
+                    return false;
+                }
+            }
             var contents = slot == GrowthSkill.R ? new[] { (Id: gearId, Quantity: 1) } : RollSupplies(slot, random);
             pending = new PendingSupply { Slot = slot, Cost = skill.Energy, Cooldown = skill.Cooldown, Due = now + skill.Delay,
                 Landing = landing.Value, Contents = contents };

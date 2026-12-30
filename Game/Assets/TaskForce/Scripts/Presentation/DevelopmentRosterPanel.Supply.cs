@@ -16,19 +16,21 @@ namespace TaskForce.Rts
             GUILayout.Label(Local("고정 지점에 허용 품목만 생성합니다.", "Only permitted items drop at fixed sites."));
             if (command.DevelopmentGearRequestChoosing)
             {
-                GUILayout.Label(Local("훈련용 장비 1개를 직접 선택하세요. 무작위 지급은 보류 중입니다.",
-                    "Choose one training item. Random delivery is pending."));
-                foreach (var choice in command.DevelopmentGearRequestChoices)
-                {
-                    if (GUILayout.Button($"LV{choice.Tier} · {GearRequestName(choice.Id)}"))
-                        command.SelectDevelopmentGearRequest(choice.Id);
-                }
+                GUILayout.Label(Local("보급 분류를 선택하세요. 장비 등급과 품목은 Map01 규칙으로 추첨합니다.",
+                    "Choose a supply group. Map01 rules determine the item tier and item."));
+                if (GUILayout.Button(GearRequestGroupName(LootGroup.Equipment)))
+                    command.SelectDevelopmentGearRequestGroup(LootGroup.Equipment);
+                if (GUILayout.Button(GearRequestGroupName(LootGroup.OtherEquipment)))
+                    command.SelectDevelopmentGearRequestGroup(LootGroup.OtherEquipment);
                 if (GUILayout.Button(Local("장비 선택 취소", "Cancel gear selection"))) command.CancelDevelopmentSupply();
             }
             else if (command.DevelopmentSupplyAiming)
             {
-                if (command.DevelopmentGearRequestSelected is string selected)
-                    GUILayout.Label(GearRequestName(selected));
+                if (command.DevelopmentGearRequestGroup is LootGroup group)
+                    GUILayout.Label(GearRequestGroupName(group));
+                if (command.DevelopmentGearRollUnavailable)
+                    GUILayout.Label(Local("추첨 품목은 QA16 보급 대상에서 제외됩니다. 보급 비용은 소비되지 않았습니다.",
+                        "The drawn item is outside the QA16 delivery pool. No supply cost was spent."));
                 GUILayout.Label(Local("맵 좌클릭 위치 지정 · 우클릭 또는 Esc 취소", "Left click a map location · right click or Esc to cancel"));
                 if (GUILayout.Button(Local("지정 취소", "Cancel location"))) command.CancelDevelopmentSupply();
             }
@@ -68,6 +70,10 @@ namespace TaskForce.Rts
                 });
             }
         }
+
+        private string GearRequestGroupName(LootGroup group) => group == LootGroup.Equipment
+            ? Local("방어구 보급 추첨", "Armor supply draw")
+            : Local("기타 장비 보급 추첨", "Other equipment supply draw");
 
         private void DrawDevelopmentObjectRemoval()
         {
