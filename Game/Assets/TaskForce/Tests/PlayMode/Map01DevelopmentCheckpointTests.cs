@@ -15,6 +15,52 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator TrainingSupportCooldownUsesTheStrongerAuraAndRestoresTheSpentBSlot()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+
+            var panel = command.OpenDevelopmentRoster();
+            var leader = Add(panel, ClassSkills.Radio);
+            var supply = Add(panel, DevelopmentRoleCatalog.LogisticsRoleId);
+            Train(supply, GrowthSkill.W, GrowthSkill.Training, GrowthSkill.Training, GrowthSkill.Training, GrowthSkill.Training);
+            Assert.That(panel.Roster.Formation.SetLeader(leader.Member), Is.True);
+            Assert.That(panel.TryStartTraining(), Is.True);
+            command.SelectDevelopmentMember(supply.Member);
+            Assert.That(command.DevelopmentSkillMember, Is.SameAs(supply));
+            Assert.That(supply.SupportCooldownFactor, Is.EqualTo(.95).Within(.0001));
+            Assert.That(supply.Logistics.SupplyPreview(GrowthSkill.W).Value.Cooldown, Is.EqualTo(153).Within(.0001));
+            Assert.That(supply.Inventory.TryStore(new ItemInstance(EquipmentContent.Find("gear.communications"))), Is.True);
+            Assert.That(supply.SupportCooldownFactor, Is.EqualTo(.85).Within(.0001));
+            supply.BindRadioCooldown(() => .10f);
+            Assert.That(supply.SupportCooldownFactor, Is.EqualTo(.80).Within(.0001));
+
+            Assert.That(supply.TryApplyDevelopmentInjury(Injury.Bleeding), Is.True);
+            double energy = supply.Energy;
+            Assert.That(supply.UseSkill(GrowthSkill.Training, selfAid: true), Is.EqualTo(SkillResult.Applied));
+            Assert.That(supply.Energy, Is.EqualTo(energy - 20));
+            Assert.That(supply.ReadSkill(GrowthSkill.Training, selfAid: true).Cooldown, Is.EqualTo(24).Within(.0001));
+            Assert.That(supply.UseSkill(GrowthSkill.Training, selfAid: true), Is.EqualTo(SkillResult.NoBenefit)
+                .Or.EqualTo(SkillResult.Cooldown));
+            Assert.That(supply.Energy, Is.EqualTo(energy - 20));
+
+            panel.Roster.Advance(2);
+            Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+            panel.Roster.Advance(8);
+            Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+            var restored = command.DevelopmentSkillMember;
+            Assert.That(panel.Roster.Formation.Leader.Id, Is.EqualTo(leader.Member.Id));
+            Assert.That(restored.Member.Id, Is.EqualTo(supply.Member.Id));
+            Assert.That(restored.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(4));
+            Assert.That(restored.SupportCooldownFactor, Is.EqualTo(.85).Within(.0001));
+            Assert.That(restored.ReadSkill(GrowthSkill.Training, selfAid: true).Cooldown, Is.EqualTo(22).Within(.0001));
+        }
+
+        [UnityTest]
         public IEnumerator SessionCheckpointRestoresFormationInventoryPendingSupplyAndPersonalTimers()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

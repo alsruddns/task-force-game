@@ -40,8 +40,8 @@ namespace TaskForce.Rts
 
         private float Buff(ItemEffect effect) => itemBuffs.TryGetValue(effect, out var buff) ? buff.Value : 0;
         internal double SkillCooldownFactorAt(double now) =>
-            System.Math.Clamp(1d - Passive(ItemEffect.Communications) - Mathf.Max(RadioNetworkReductionAt(now), ActiveLeaderAura.CooldownReduction) -
-                GrowthInvestment.CooldownReductionAt(AttributeRank(GrowthAttribute.Mastery)), 0, 1);
+            GrowthInvestment.SkillCooldownFactor(AttributeRank(GrowthAttribute.Mastery), Passive(ItemEffect.Communications),
+                RadioNetworkReductionAt(now), ActiveLeaderAura.CooldownReduction);
         internal int GameMagazineCapacity => PrimaryItem?.MagazineCapacity ?? 0;
         internal double TemporaryShield => TemporaryShieldAt(Time.timeAsDouble);
         private double TemporaryShieldAt(double now)

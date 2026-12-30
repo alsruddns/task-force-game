@@ -43,12 +43,7 @@ namespace TaskForce.Rts
             legacySupportReadyAt = clock + LegacySupportCooldownDuration(rank);
         }
 
-        private double LegacySupportCooldownDuration(SkillRankData rank)
-        {
-            double reduction = Inventory.Passive(ItemEffect.Communications) +
-                GrowthInvestment.CooldownReductionAt(Progression.AttributeRank(GrowthAttribute.Mastery));
-            return rank.Cooldown * Math.Clamp(1 - reduction - RadioCooldownReduction, 0, 1);
-        }
+        private double LegacySupportCooldownDuration(SkillRankData rank) => rank.Cooldown * SupportCooldownFactor;
 
         private double LegacySupportCooldown => CheckpointNumber.Remaining(legacySupportReadyAt, clock);
 

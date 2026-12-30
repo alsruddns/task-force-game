@@ -72,7 +72,7 @@ namespace TaskForce.Rts
             if (Member.RoleId != "infiltration-specialist" || ReadSkill(GrowthSkill.E).Block != SkillResult.None ||
                 support?.SkillPreview(GrowthSkill.E) is not SkillRankData definition ||
                 !support.TryUseMovement(clock, definition, move)) return false;
-            floorMoveReadyAt = clock + definition.Cooldown * (1d - RadioCooldownReduction);
+            floorMoveReadyAt = clock + definition.Cooldown * SupportCooldownFactor;
             return true;
         }
 

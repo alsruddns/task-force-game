@@ -87,13 +87,13 @@ namespace TaskForce.Rts
         internal void ApplyHealthInvestment() =>
             Health = Math.Min(MaximumHealth, Health + GrowthInvestment.VitalPerRank);
 
-        internal Func<float> RadioCooldownReduction { get; set; }
+        internal Func<double> SupportCooldownFactor { get; set; }
 
         internal bool TrySelfAid(double now, bool clearsStatus = false)
         {
             if (!CheckpointNumber.Time(now) || Health <= 0 || (Health >= MaximumHealth && !clearsStatus) ||
                 !SkillCatalog.SelfAid.TryRank(Progression, out var aid) || SpendableEnergy < aid.Energy) return false;
-            double cooldown = aid.Cooldown * (1d - (RadioCooldownReduction?.Invoke() ?? 0));
+            double cooldown = aid.Cooldown * (SupportCooldownFactor?.Invoke() ?? 1d);
             selfAid.Update(now, 1, cooldown);
             if (!selfAid.CanSpend(now)) return false;
             Energy -= aid.Energy;
@@ -203,7 +203,7 @@ namespace TaskForce.Rts
             {
                 if (Energy < order.Cost || !deliver(order.Landing, order.Contents)) return false;
                 Energy -= order.Cost;
-                readyAt[(int)order.Slot] = now + order.Cooldown * (1d - (RadioCooldownReduction?.Invoke() ?? 0));
+                readyAt[(int)order.Slot] = now + order.Cooldown * (SupportCooldownFactor?.Invoke() ?? 1d);
                 return true;
             }
             finally { delivering = false; }

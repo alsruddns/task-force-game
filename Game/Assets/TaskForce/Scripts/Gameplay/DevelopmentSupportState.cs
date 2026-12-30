@@ -223,7 +223,7 @@ namespace TaskForce.Rts
             if (role != Role.Marksman || Training < 2 || !AdvanceTo(now) || Health <= 0 || !Finite(validMapPoint) ||
                 !ClassSkills.TrainingBinoculars.TryRank(Progression, out var data) ||
                 !((MapRoute.Flat(validMapPoint) - MapRoute.Flat(origin)).sqrMagnitude <= data.Range * data.Range) ||
-                !Spend(binoculars, data.Energy, data.Cooldown)) return false;
+                !Spend(binoculars, data.Energy, data.Cooldown, ordinarySupport: true)) return false;
             binocularPoint = validMapPoint;
             binocularUntil = clock + data.Duration;
             return true;
@@ -236,7 +236,7 @@ namespace TaskForce.Rts
         internal bool TrySelfAid(double now, bool clearsStatus = false)
         {
             if (!AdvanceTo(now) || Training < 1 || Health <= 0 || (Health >= MaximumHealth && !clearsStatus) ||
-                !SkillCatalog.SelfAid.TryGetRank(1, out var data) || !Spend(selfAid, data.Energy, data.Cooldown)) return false;
+                !SkillCatalog.SelfAid.TryGetRank(1, out var data) || !Spend(selfAid, data.Energy, data.Cooldown, ordinarySupport: true)) return false;
             Health = Math.Min(MaximumHealth, Health + data.Healing);
             return true;
         }
@@ -303,10 +303,12 @@ namespace TaskForce.Rts
         internal int ProposedMovementTrainingRangeBonus => role == Role.Infiltration && Training >= 4 ? 50 : 0;
 
         internal Func<float> RadioCooldownReduction { get; set; }
+        internal Func<double> SupportCooldownFactor { get; set; }
 
-        private bool Spend(SkillRecharge cooldown, int energy, double interval)
+        private bool Spend(SkillRecharge cooldown, int energy, double interval, bool ordinarySupport = false)
         {
-            interval *= 1d - (RadioCooldownReduction?.Invoke() ?? 0);
+            double radioFactor = 1d - (RadioCooldownReduction?.Invoke() ?? 0);
+            interval *= ordinarySupport ? SupportCooldownFactor?.Invoke() ?? radioFactor : radioFactor;
             cooldown.Update(clock, 1, interval);
             if (Energy < energy || !cooldown.CanSpend(clock)) return false;
             Energy -= energy;

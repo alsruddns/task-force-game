@@ -25,6 +25,9 @@ namespace TaskForce.Rts
         private (GrowthSkill Slot, int Rank, Vector3 Point, double EndsAt)? radioPending, radioNetwork;
         private Func<float> radioReductionAtMember;
         internal float RadioCooldownReduction => radioReductionAtMember?.Invoke() ?? 0;
+        internal double SupportCooldownFactor => GrowthInvestment.SkillCooldownFactor(
+            Progression.AttributeRank(GrowthAttribute.Mastery), Inventory.Passive(ItemEffect.Communications),
+            RadioCooldownReduction, DevelopmentLeaderAura.CooldownReduction);
         internal GrowthSkill? PendingRadioSlot => radioPending?.Slot;
         internal double RadioPreparationRemaining => radioPending is { } pending
             ? CheckpointNumber.Remaining(pending.EndsAt, clock) : 0;
@@ -85,11 +88,21 @@ namespace TaskForce.Rts
         internal void BindRadioCooldown(Func<float> reduction)
         {
             radioReductionAtMember = reduction;
-            if (vitals != null) vitals.RadioCooldownReduction = reduction;
-            if (support != null) support.RadioCooldownReduction = reduction;
-            if (logistics != null) logistics.RadioCooldownReduction = reduction;
-            if (demolition != null) demolition.RadioCooldownReduction = reduction;
+            if (vitals != null)
+            {
+                vitals.RadioCooldownReduction = reduction;
+                vitals.SupportCooldownFactor = ReadSupportCooldownFactor;
+            }
+            if (support != null)
+            {
+                support.RadioCooldownReduction = reduction;
+                support.SupportCooldownFactor = ReadSupportCooldownFactor;
+            }
+            if (logistics != null) logistics.SupportCooldownFactor = ReadSupportCooldownFactor;
+            if (demolition != null) demolition.SupportCooldownFactor = ReadSupportCooldownFactor;
         }
+
+        private double ReadSupportCooldownFactor() => SupportCooldownFactor;
 
         private DevelopmentRadioCheckpoint CaptureRadio() => Member.RoleId != ClassSkills.Radio ? null : new()
         {

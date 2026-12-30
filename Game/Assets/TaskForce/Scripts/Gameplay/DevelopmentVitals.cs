@@ -241,12 +241,12 @@ namespace TaskForce.Rts
         internal bool CommitBioExercise(double now)
         {
             return !pyro && AdvanceTo(now) && Health > 0 && UltimatePreview() is SkillRankData data &&
-                Spend(bioExercise, data.Energy, data.Cooldown);
+                Spend(bioExercise, data.Energy, data.Cooldown, ordinarySupport: false);
         }
 
         internal bool CommitPyroExercise(double now) =>
             pyro && AdvanceTo(now) && Health > 0 && Progression.SkillRank(GrowthSkill.Q) > 0 &&
-            UltimatePreview() is SkillRankData data && Spend(pyroExercise, data.Energy, data.Cooldown, data.Charges);
+            UltimatePreview() is SkillRankData data && Spend(pyroExercise, data.Energy, data.Cooldown, data.Charges, ordinarySupport: false);
 
         // Shared definition for the neutral exercises and their previews.
         internal SkillRankData? UltimatePreview()
@@ -260,10 +260,12 @@ namespace TaskForce.Rts
         }
 
         internal Func<float> RadioCooldownReduction { get; set; }
+        internal Func<double> SupportCooldownFactor { get; set; }
 
-        private bool Spend(SkillRecharge recharge, int cost, double cooldown, int maximum = 1)
+        private bool Spend(SkillRecharge recharge, int cost, double cooldown, int maximum = 1, bool ordinarySupport = true)
         {
-            cooldown *= 1d - (RadioCooldownReduction?.Invoke() ?? 0);
+            double radioFactor = 1d - (RadioCooldownReduction?.Invoke() ?? 0);
+            cooldown *= ordinarySupport ? SupportCooldownFactor?.Invoke() ?? radioFactor : radioFactor;
             recharge.Update(clock, maximum, cooldown);
             if (Energy < cost || !recharge.CanSpend(clock)) return false;
             Energy -= cost;
