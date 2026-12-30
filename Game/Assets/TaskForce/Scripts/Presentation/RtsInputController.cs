@@ -305,6 +305,7 @@ namespace TaskForce.Rts
             {
                 if (aimedItem != null || aimedSkill != null)
                 {
+                    CancelEngineerCompanionChoice();
                     CancelGesture();
                     return;
                 }
@@ -537,6 +538,11 @@ namespace TaskForce.Rts
             if (cameraHud?.CloseLiveGrowthPlan() == true)
             {
                 menu?.SuppressWorldInputForFrame();
+                return true;
+            }
+            if (ChoosingEngineerCompanion)
+            {
+                CancelEngineerCompanionChoice();
                 return true;
             }
             if (PreparingJump || aimedItem != null || aimedSkill != null || placingMarker || placingTestFlare ||

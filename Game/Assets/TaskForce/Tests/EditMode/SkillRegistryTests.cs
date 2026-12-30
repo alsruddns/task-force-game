@@ -18,7 +18,7 @@ namespace TaskForce.Rts.Tests
         [TestCase("radio-operator", "rifle-marksmanship,radio-network,radio-map-survey,-", "self-aid,training-flare,training-supply-support,-")]
         [TestCase("machine-gunner", "rifle-marksmanship,machine-incendiary,machine-firepower,-", "self-aid,-,-,-")]
         [TestCase("javelin", "javelin-explosive-training,-,javelin-area-rocket,-", "self-aid,-,training-binoculars,-")]
-        [TestCase("engineer", "engineer-barricade,-,-,-", "self-aid,engineer-repair,-,-")]
+        [TestCase("engineer", "engineer-barricade,-,-,engineer-support-companion", "self-aid,engineer-repair,-,-")]
         [TestCase("riot-control", "riot-suppression,-,riot-stun-area,riot-breakthrough", "self-aid,-,-,-")]
         [TestCase("sniper", "sniper-marksmanship,sniper-vulnerability,-,-", "self-aid,-,training-binoculars,-")]
         public void AuthoredRegistryPreservesEveryMappedAndEmptySlot(string role, string main, string auxiliary)

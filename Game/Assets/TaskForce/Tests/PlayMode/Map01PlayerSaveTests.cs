@@ -12355,6 +12355,120 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator EngineerRChoosesSupportThroughHudAndPersistsCharges()
+        {
+            const string team = "Engineer R support";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile(1000);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = team;
+            Click("Unlock engineer");
+            Click("Add Engineer (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var unit = command.SquadMembers.Single();
+            var actor = unit.GetComponent<Combatant>();
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            var hud = Object.FindFirstObjectByType<PrototypeHud>();
+            var input = command.GetComponent<RtsInputController>();
+            var skill = ClassSkills.EngineerCompanion;
+            Assert.That(command.ActiveDefinition(GrowthSkill.R), Is.SameAs(skill));
+            input.PressSkill(GrowthSkill.R, append: false);
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Locked));
+
+            unit.Progression.AwardExperience(100000);
+            InvestR();
+            Assert.That(unit.Progression.SkillRank(GrowthSkill.R), Is.EqualTo(1));
+            var initial = unit.SkillOrders.Read(skill, Time.timeAsDouble);
+            Assert.That((initial.Charges, initial.Maximum, initial.Energy), Is.EqualTo((2, 2, 40)));
+            double energy = actor.Energy;
+            input.PressSkill(GrowthSkill.R, append: false);
+            Assert.That(input.ChoosingEngineerCompanion, Is.True);
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(input.ChoosingEngineerCompanion, Is.False);
+            Assert.That(actor.Energy, Is.EqualTo(energy));
+            Assert.That(encounter.RepairCompanions, Is.Empty);
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Charges, Is.EqualTo(2));
+
+            yield return new WaitForSecondsRealtime(.15f);
+            Click("Skill R");
+            yield return new WaitForSecondsRealtime(.15f);
+            Assert.That(GameObject.Find("Support Companion Counts").GetComponent<Text>().text,
+                Is.EqualTo(UiText.Get("SkillCompanionCounts", 0, 1, 2, 2, 40)));
+            energy = actor.Energy;
+            Click("Create Repair Companion");
+            var repair = encounter.RepairCompanions.Values.Single();
+            Assert.That(repair.Energy, Is.EqualTo(250));
+            Assert.That(actor.Energy, Is.EqualTo(energy - 40));
+            var recharge = unit.SkillOrders.Read(skill, Time.timeAsDouble);
+            Assert.That((recharge.Charges, recharge.Maximum), Is.EqualTo((1, 2)));
+            Assert.That(recharge.Seconds, Is.EqualTo(30d).Within(.001));
+            input.ChooseEngineerCompanion(EngineerCompanionRole.Repair);
+            Assert.That(encounter.RepairCompanions.Count, Is.EqualTo(1));
+
+            Click("Skill R");
+            yield return new WaitForSecondsRealtime(.15f);
+            energy = actor.Energy;
+            Click("Create Cargo Companion");
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.NoBenefit));
+            Assert.That(actor.Energy, Is.EqualTo(energy));
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Charges, Is.EqualTo(1));
+
+            InvestR();
+            Assert.That(unit.Progression.SkillRank(GrowthSkill.R), Is.EqualTo(2));
+            Click("Skill R");
+            yield return new WaitForSecondsRealtime(.15f);
+            energy = actor.Energy;
+            Click("Create Cargo Companion");
+            var cargo = encounter.CargoCompanions.Values.Single();
+            Assert.That(actor.Energy, Is.EqualTo(energy - 40));
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Charges, Is.Zero);
+            var cargoId = cargo.Id;
+            var repairId = repair.Id;
+
+            yield return SaveGeneratorAndReturn(profile, team);
+            (command, _) = ContinueGeneratorSave(profile, team);
+            encounter = command.ActiveEncounter;
+            unit = command.SquadMembers.Single();
+            actor = unit.GetComponent<Combatant>();
+            input = command.GetComponent<RtsInputController>();
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            Assert.That(encounter.RepairCompanions[repairId].Energy, Is.EqualTo(250));
+            Assert.That(encounter.CargoCompanions[cargoId].Owner, Is.SameAs(unit));
+            double now = Time.timeAsDouble;
+            var resumed = unit.SkillOrders.Read(skill, now);
+            Assert.That(resumed.Charges, Is.Zero);
+            Assert.That(resumed.Seconds, Is.InRange(29d, 30d));
+            Assert.That(unit.SkillOrders.Read(skill, now + resumed.Seconds - .001).Charges, Is.Zero);
+            Assert.That(unit.SkillOrders.Read(skill, now + resumed.Seconds + .001).Charges, Is.EqualTo(1));
+            Assert.That(unit.SkillOrders.Read(skill, now + resumed.Seconds + 30.001).Charges, Is.EqualTo(2));
+            Assert.That(encounter.RemoveCargoCompanion(cargoId), Is.True);
+            Assert.That(encounter.SupportCompanionPopulation(unit), Is.EqualTo((1, 0, 2)));
+            Assert.That(actor.TrySpendEnergy(actor.Energy - 39), Is.True);
+            yield return null;
+            input.PressSkill(GrowthSkill.R, append: false);
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Energy));
+            Assert.That(input.ChoosingEngineerCompanion, Is.False);
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Charges, Is.EqualTo(2));
+            Assert.That(encounter.CargoCompanions, Is.Empty);
+
+            void InvestR()
+            {
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                Click("Invest R");
+                Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EngineerCargoStoresAndDropsStableItemsAfterContinue()
         {
             const string team = "Engineer cargo";
@@ -12528,11 +12642,16 @@ namespace TaskForce.Rts.Tests
             Assert.That(companion.Energy, Is.EqualTo(1).Within(.001));
             Assert.That(companion.transform.position, Is.EqualTo(atBoundary));
             double beforeResume = generator.Health;
-            encounter.AdvanceInstallations(Time.timeAsDouble, 2);
-            Assert.That(generator.Health, Is.EqualTo(beforeResume + 32).Within(.001));
+            encounter.AdvanceInstallations(Time.timeAsDouble, 1);
+            Assert.That(generator.Health, Is.EqualTo(beforeResume + 31).Within(.001));
             Assert.That(companion.Energy, Is.Zero);
             Assert.That(companion.Installation, Is.Null);
             Assert.That(encounter.BeginCompanionRepair(companion, generator), Is.False);
+            encounter.AdvanceInstallations(Time.timeAsDouble, 1);
+            Assert.That(companion.Energy, Is.EqualTo(1.5).Within(.001));
+            Assert.That(generator.Health, Is.EqualTo(beforeResume + 32).Within(.001));
+            encounter.AdvanceInstallations(Time.timeAsDouble, 200);
+            Assert.That(companion.Energy, Is.EqualTo(250));
             Assert.That(encounter.RemoveRepairCompanion(distantId), Is.True);
             Assert.That(encounter.RemoveRepairCompanion(distantId), Is.False);
             Assert.That(encounter.RegisterRepairCompanion(unit, point, 0), Is.Not.Null);

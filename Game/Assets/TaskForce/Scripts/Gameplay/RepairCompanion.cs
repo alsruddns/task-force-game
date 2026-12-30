@@ -21,7 +21,7 @@ namespace TaskForce.Rts
     {
         internal const double MaximumHealth = 200, MaximumEnergy = 250;
         private const float RepairRadius = 30;
-        private const double HealthPerSecond = 30, EnergyPerSecond = 1;
+        private const double HealthPerSecond = 30, EnergyPerSecond = 1, IdleEnergyPerSecond = 1.5;
 
         internal string Id { get; private set; }
         internal SquadUnit Owner { get; private set; }
@@ -55,17 +55,16 @@ namespace TaskForce.Rts
 
         internal void Advance(float seconds)
         {
-            if (!CanRepair(Installation))
+            double repairSeconds = 0;
+            if (CanRepair(Installation))
             {
-                StopRepair();
-                return;
+                repairSeconds = Math.Min(seconds, Math.Min(Energy / EnergyPerSecond,
+                    (Installation.MaximumHealth - Installation.Health) / HealthPerSecond));
+                Installation.Heal(HealthPerSecond * repairSeconds);
+                Energy -= EnergyPerSecond * repairSeconds;
             }
-
-            double duration = Math.Min(seconds, Math.Min(Energy / EnergyPerSecond,
-                (Installation.MaximumHealth - Installation.Health) / HealthPerSecond));
-            Installation.Heal(HealthPerSecond * duration);
-            Energy -= EnergyPerSecond * duration;
             if (!CanRepair(Installation)) StopRepair();
+            Energy = Math.Min(MaximumEnergy, Energy + IdleEnergyPerSecond * (seconds - repairSeconds));
         }
 
         internal RepairCompanionCheckpoint Capture() => new()
@@ -98,9 +97,7 @@ namespace TaskForce.Rts
         private RepairCompanion CreateRepairCompanion(RepairCompanionCheckpoint state, SquadUnit owner,
             InstalledStructure installation)
         {
-            var root = new GameObject("Repair Companion");
-            root.transform.SetParent(transform, false);
-            root.transform.position = state.position;
+            var root = CreateSupportCompanionRoot("Repair Companion", state.position, PrimitiveType.Sphere);
             var companion = root.AddComponent<RepairCompanion>();
             companion.Initialize(state, owner, installation);
             repairCompanions.Add(state.id, companion);

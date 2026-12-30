@@ -4,6 +4,7 @@ using UnityEngine;
 namespace TaskForce.Rts
 {
     internal enum SkillDelivery { Instant, VisualTravel, Delayed, Sustained }
+    internal enum EngineerCompanionRole { None, Repair, Cargo }
     internal enum SkillTargetKind { Self, Point, Ally, Support, Corpse, Placement, Installation, MapPoint, Monster }
     internal enum SkillResult { None, Queued, Moving, Preparing, Active, Applied, Cancelled, Unsupported, Locked, Blocked, Energy, Cooldown, InvalidTarget, NoPath, NoBenefit, NoLoot, Silenced }
 
@@ -51,13 +52,15 @@ namespace TaskForce.Rts
         internal readonly Combatant Ally, Monster;
         internal readonly float Yaw;
         internal readonly InstalledStructure Structure;
+        internal readonly EngineerCompanionRole CompanionRole;
         private readonly int lifeGeneration;
         internal int CapturedLifeGeneration => lifeGeneration;
 
         internal SkillTarget(Vector3 point, Combatant ally = null, float yaw = 0, InstalledStructure structure = null,
-            Combatant monster = null)
+            Combatant monster = null, EngineerCompanionRole companionRole = EngineerCompanionRole.None)
         {
             Point = point;
+            CompanionRole = companionRole;
             Ally = ally;
             Yaw = yaw;
             Structure = structure;

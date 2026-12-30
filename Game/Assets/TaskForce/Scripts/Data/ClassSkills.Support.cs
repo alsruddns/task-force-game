@@ -14,6 +14,11 @@ namespace TaskForce.Rts
             }, null, (actor, target, _) => actor.CanPlaceSkillBarricade(target.Point), labelKey: "SkillBarricade",
             tryCommit: (actor, target, rank) => actor.PlaceSkillBarricade(target.Point, target.Yaw, rank.InstallationHealth));
 
+        internal static readonly SkillDefinition EngineerCompanion = new("engineer-support-companion", GrowthSkill.R, 1,
+            SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(40, 30, charges: 2) },
+            null, (actor, target, _) => actor.CanCreateEngineerCompanion(target.CompanionRole), labelKey: "SkillEngineerCompanion",
+            tryCommit: (actor, target, _) => actor.CreateEngineerCompanion(target.CompanionRole));
+
         internal const double EngineerInstallationHealthMultiplier = 1.2;
         internal const float DefensivePositionRadius = 60;
         internal const double DefensivePositionReduction = .15;

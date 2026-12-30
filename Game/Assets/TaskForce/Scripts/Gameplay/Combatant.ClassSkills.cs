@@ -206,6 +206,12 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal bool CanCreateEngineerCompanion(EngineerCompanionRole role) =>
+            encounter.CanCreateSupportCompanion(InstallationOwner, role);
+
+        internal bool CreateEngineerCompanion(EngineerCompanionRole role) =>
+            encounter.CreateSupportCompanion(InstallationOwner, role);
+
         internal void ToggleItemRadar()
         {
             if (itemRadarEnabled) itemRadarEnabled = false;

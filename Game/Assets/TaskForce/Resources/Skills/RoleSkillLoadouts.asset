@@ -204,6 +204,11 @@ MonoBehaviour:
       definitionId: engineer-barricade
       investment: 0
       requiredRank: 1
+    - auxiliary: 0
+      slot: 3
+      definitionId: engineer-support-companion
+      investment: 3
+      requiredRank: 1
     - auxiliary: 1
       slot: 0
       definitionId: self-aid

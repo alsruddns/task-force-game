@@ -53,6 +53,42 @@ namespace TaskForce.Rts
             cargoCompanions.Values.Count(unit => unit.Owner == owner) + repairCompanions.Values.Count(unit => unit.Owner == owner)
                 < owner.Progression.SkillRank(GrowthSkill.R);
 
+        internal (int Repair, int Cargo, int Limit) SupportCompanionPopulation(SquadUnit owner) =>
+            (repairCompanions.Values.Count(unit => unit.Owner == owner),
+                cargoCompanions.Values.Count(unit => unit.Owner == owner), owner.Progression.SkillRank(GrowthSkill.R));
+
+        internal bool CanCreateSupportCompanion(SquadUnit owner, EngineerCompanionRole role)
+        {
+            if (owner == null || role is not (EngineerCompanionRole.Repair or EngineerCompanionRole.Cargo) ||
+                !TryResolveSpawnPoint(owner.transform.position, out var ground)) return false;
+            var population = SupportCompanionPopulation(owner);
+            return CanRegisterSupportCompanion(owner, ground, role == EngineerCompanionRole.Repair ? population.Repair : population.Cargo);
+        }
+
+        internal bool CreateSupportCompanion(SquadUnit owner, EngineerCompanionRole role)
+        {
+            if (owner == null || !TryResolveSpawnPoint(owner.transform.position, out var ground)) return false;
+            return role switch
+            {
+                EngineerCompanionRole.Repair => RegisterRepairCompanion(owner, ground, RepairCompanion.MaximumEnergy) != null,
+                EngineerCompanionRole.Cargo => RegisterCargoCompanion(owner, ground) != null,
+                _ => false
+            };
+        }
+
+        private GameObject CreateSupportCompanionRoot(string name, Vector3 position, PrimitiveType shape)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(transform, false);
+            root.transform.position = position;
+            var marker = GameObject.CreatePrimitive(shape);
+            marker.transform.SetParent(root.transform, false);
+            marker.transform.localPosition = Vector3.up;
+            marker.GetComponent<Collider>().enabled = false;
+            marker.GetComponent<Renderer>().sharedMaterial = installationMaterial;
+            return root;
+        }
+
         internal CargoCompanion RegisterCargoCompanion(SquadUnit owner, Vector3 position)
         {
             int ownedCargo = cargoCompanions.Values.Count(unit => unit.Owner == owner);
@@ -66,9 +102,7 @@ namespace TaskForce.Rts
 
         private CargoCompanion CreateCargoCompanion(CargoCompanionCheckpoint state, SquadUnit owner, UnitInventory inventory)
         {
-            var root = new GameObject("Cargo Companion");
-            root.transform.SetParent(transform, false);
-            root.transform.position = state.position;
+            var root = CreateSupportCompanionRoot("Cargo Companion", state.position, PrimitiveType.Cube);
             var companion = root.AddComponent<CargoCompanion>();
             companion.Initialize(state, owner, inventory);
             cargoCompanions.Add(state.id, companion);

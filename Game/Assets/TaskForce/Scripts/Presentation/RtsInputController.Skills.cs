@@ -29,20 +29,39 @@ namespace TaskForce.Rts
         internal bool HasManualAimFor(SquadUnit unit) => skillSource == unit || itemSource == unit ||
             (targeting && unit.IsSelected);
         internal bool AimingSkill => aimedSkill != null;
+        internal bool ChoosingEngineerCompanion => aimedSkill == ClassSkills.EngineerCompanion &&
+            skillSource != null && skillSource == command.ActiveSkillUnit;
         internal bool AimingSupport => aimedSkill?.Target == SkillTargetKind.Support;
         internal SkillResult SkillInputResult { get; private set; }
+        private SquadUnit companionFeedbackUnit;
+        internal SkillResult? CompanionChoiceResultFor(SquadUnit unit) =>
+            companionFeedbackUnit == unit ? SkillInputResult : null;
 
         internal void PressSkill(GrowthSkill slot, bool append)
         {
             var source = command.ActiveSkillUnit;
             var definition = command.ActiveDefinition(slot);
+            companionFeedbackUnit = null;
             bool selfCast = aimedSkill != null && aimedSkill == definition && definition.Target == SkillTargetKind.Support && skillSource == source;
             bool wasAppending = selfCast && appendSkill;
+            bool closeCompanionPicker = definition == ClassSkills.EngineerCompanion && ChoosingEngineerCompanion;
             CancelGesture();
             EventSystem.current?.SetSelectedGameObject(null);
             if (command.AuxiliarySkills && slot == GrowthSkill.R)
             {
                 RequestMagazineAction(MagazineAction.Reload);
+                return;
+            }
+            if (definition == ClassSkills.EngineerCompanion && source != null)
+            {
+                companionFeedbackUnit = source;
+                SkillInputResult = closeCompanionPicker ? SkillResult.Cancelled
+                    : source.SkillOrders.Read(definition, Time.timeAsDouble).Status;
+                if (SkillInputResult == SkillResult.None && command.AcceptsWorldInput && Time.timeScale > 0)
+                {
+                    aimedSkill = definition;
+                    skillSource = source;
+                }
                 return;
             }
             if (definition?.Implemented == true && !definition.Passive &&
@@ -60,6 +79,21 @@ namespace TaskForce.Rts
             skillSource = source;
             aimedSkill = definition;
             appendSkill = append;
+        }
+
+        internal void ChooseEngineerCompanion(EngineerCompanionRole role)
+        {
+            if (!ChoosingEngineerCompanion) return;
+            SubmitAimedSkill(new SkillTarget(default, companionRole: role));
+            EventSystem.current?.SetSelectedGameObject(null);
+        }
+
+        internal void CancelEngineerCompanionChoice()
+        {
+            if (!ChoosingEngineerCompanion) return;
+            CancelGesture();
+            SkillInputResult = SkillResult.Cancelled;
+            EventSystem.current?.SetSelectedGameObject(null);
         }
 
         internal void RequestMagazineAction(MagazineAction action)
@@ -102,7 +136,8 @@ namespace TaskForce.Rts
 
         internal SkillResult SubmitAimedSkill(SkillTarget target, bool append = false)
         {
-            if (aimedSkill == null) return SkillResult.InvalidTarget;
+            if (aimedSkill == null || (aimedSkill == ClassSkills.EngineerCompanion && !ChoosingEngineerCompanion))
+                return SkillResult.InvalidTarget;
             if (aimedSkill.Id == ClassSkills.RadioSupplyId)
             {
                 var right = cameraController.ViewCamera.transform.right;
@@ -116,6 +151,12 @@ namespace TaskForce.Rts
 
         internal void ConfirmAimedSkill(Vector2 position)
         {
+            if (aimedSkill == ClassSkills.EngineerCompanion)
+            {
+                CancelEngineerCompanionChoice();
+                CancelGesture();
+                return;
+            }
             Combatant ally = null, monster = null;
             InstalledStructure structure = null;
             Vector3 point = default;

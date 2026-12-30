@@ -8,7 +8,8 @@ namespace TaskForce.Rts
 {
     public sealed partial class PrototypeHud
     {
-        private RectTransform skillPanel;
+        private RectTransform skillPanel, companionPicker;
+        private Text companionHeader, repairChoice, cargoChoice, cancelCompanionChoice;
         private Text skillMode, skillStatus, skillCue, magazineStatus, clearMalfunctionLabel;
         private Button clearMalfunction;
         private Text traitStatus, combatStats, trainingTooltip;
@@ -59,6 +60,18 @@ namespace TaskForce.Rts
             trainingTooltip.fontSize = 13;
             trainingTooltip.raycastTarget = false;
             trainingTooltipPanel.gameObject.SetActive(false);
+            companionPicker = CreatePanel("Support Companion Picker", skillPanel, new Vector2(.5f, 0),
+                new Vector2(0, -10), new Vector2(448, 70));
+            companionPicker.pivot = new Vector2(.5f, 1);
+            companionHeader = CreateLabel("Support Companion Counts", companionPicker, 10, 5, 428);
+            companionHeader.fontSize = 13;
+            var repair = CreateHudButton(companionPicker, "Create Repair Companion", 32, out repairChoice, 8, 155);
+            repair.onClick.AddListener(() => input.ChooseEngineerCompanion(EngineerCompanionRole.Repair));
+            var cargo = CreateHudButton(companionPicker, "Create Cargo Companion", 32, out cargoChoice, 170, 155);
+            cargo.onClick.AddListener(() => input.ChooseEngineerCompanion(EngineerCompanionRole.Cargo));
+            var cancel = CreateHudButton(companionPicker, "Cancel Companion Choice", 32, out cancelCompanionChoice, 332, 108);
+            cancel.onClick.AddListener(input.CancelEngineerCompanionChoice);
+            companionPicker.gameObject.SetActive(false);
             skillCue = CreateLabel("Skill visual cue", (RectTransform)canvas, 0, 0, 30);
             skillCue.text = "•";
             skillCue.fontSize = 22;
@@ -171,7 +184,7 @@ namespace TaskForce.Rts
                 else if (definition == ClassSkills.Firepower || definition.Id is "rifle-stimulant" or "medic-stimulant")
                     details = UiText.Get("SkillTimedBuffTooltip", label, rank.Duration, rank.Energy, rank.Cooldown);
             }
-            trainingTooltipPanel.gameObject.SetActive(details != null);
+            trainingTooltipPanel.gameObject.SetActive(details != null && !input.ChoosingEngineerCompanion);
             if (details == null) return;
             trainingTooltipPanel.sizeDelta = new Vector2(448, expandedDetails ? 71 : 55);
             trainingTooltip.rectTransform.sizeDelta = new Vector2(426, expandedDetails ? 61 : 45);
@@ -228,6 +241,17 @@ namespace TaskForce.Rts
             skillMode.text = UiText.Get(command.AuxiliarySkills ? "SkillAux" : "SkillMain");
             var orders = unit.SkillOrders;
             var actor = unit.GetComponent<Combatant>();
+            companionPicker.gameObject.SetActive(input.ChoosingEngineerCompanion);
+            if (input.ChoosingEngineerCompanion)
+            {
+                var population = command.ActiveEncounter.SupportCompanionPopulation(unit);
+                var recharge = orders.Read(ClassSkills.EngineerCompanion, now);
+                companionHeader.text = UiText.Get("SkillCompanionCounts", population.Repair + population.Cargo,
+                    population.Limit, recharge.Charges, recharge.Maximum, recharge.Energy);
+                repairChoice.text = UiText.Get("SkillCompanionRepair", population.Repair, Encounter.SupportCompanionRoleLimit);
+                cargoChoice.text = UiText.Get("SkillCompanionCargo", population.Cargo, Encounter.SupportCompanionRoleLimit);
+                cancelCompanionChoice.text = UiText.Get("SkillCompanionCancel");
+            }
             string magazine = UiText.Get("MagazineCounts", actor.LoadedRounds, actor.GameMagazineCapacity, actor.SpareMagazines);
             var action = actor.CurrentMagazineAction;
             if (action != MagazineAction.None)
@@ -241,7 +265,8 @@ namespace TaskForce.Rts
             clearMalfunction.interactable = actor.CanRequestMagazineAction(MagazineAction.Repair);
             clearMalfunctionLabel.text = UiText.Get("MagazineClear");
 
-            var result = orders.Result == SkillResult.None ? input.SkillInputResult : orders.Result;
+            var result = input.CompanionChoiceResultFor(unit) ??
+                (orders.Result == SkillResult.None ? input.SkillInputResult : orders.Result);
             if (!actor.ActiveSkillSuppressed && result == SkillResult.Silenced) result = SkillResult.None;
             string status = UiText.Get("Skill" + result);
             if (actor.ActiveSkillSuppressed && result != SkillResult.Silenced)
@@ -273,7 +298,8 @@ namespace TaskForce.Rts
                 status += " · " + UiText.Get("SkillNetworkRemaining", network.Reduction * 100, Math.Ceiling(network.Remaining));
             double firepowerSeconds = actor.FirepowerSeconds(now);
             if (firepowerSeconds > 0) status += " · " + UiText.Get("SkillFirepowerRemaining", Math.Ceiling(firepowerSeconds));
-            skillStatus.text = input.AimingSkill ? UiText.Get(input.AimingSupport ? "SkillAimSupport" : "SkillAim") :
+            skillStatus.text = input.AimingSkill ? UiText.Get(input.ChoosingEngineerCompanion ? "SkillCompanionSelect" :
+                input.AimingSupport ? "SkillAimSupport" : "SkillAim") :
                 UiText.Get("SkillStatus", UiText.Role(unit.DeploymentMember?.RoleId, unit.DeploymentMember?.RoleLabel ?? unit.name),
                     orders.Pending, status);
             for (int i = 0; i < skillSlots.Length; i++)
