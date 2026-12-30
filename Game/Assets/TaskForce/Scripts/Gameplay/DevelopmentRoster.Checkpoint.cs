@@ -170,6 +170,8 @@ namespace TaskForce.Rts
             bool RestoreCrates(SupplyCheckpoint[] snapshots, List<SupplyCrate> crates, SupplySource source)
             {
                 if (snapshots == null) return false;
+                var survivingScheduled = source == SupplySource.ScheduledFarmQa
+                    ? new Dictionary<string, int>(StringComparer.Ordinal) : null;
                 foreach (var crate in snapshots)
                 {
                     if (crate?.Valid != true || crate.source != source ||
@@ -185,10 +187,14 @@ namespace TaskForce.Rts
                         var expected = gear && definition.Kind == ItemKind.Armor ? SupplyStorage.Equipment : SupplyStorage.Loose;
                         if (crate.storage != expected || (gear && items.Length != 1)) return false;
                     }
-                    if (source == SupplySource.ScheduledFarmQa &&
-                        (!DevelopmentSupplySchedule.Allows(items[0].Definition) || !roster.SupplySchedule.IsStation(crate.position) ||
-                         crate.storage != (items[0].Definition.Kind == ItemKind.Armor ? SupplyStorage.Equipment : SupplyStorage.Loose)))
-                        return false;
+                    if (survivingScheduled != null)
+                    {
+                        var definition = items[0].Definition;
+                        survivingScheduled.TryGetValue(definition.Id, out int alreadyCounted);
+                        if (!roster.SupplySchedule.ValidGroundBundle(crate, definition, alreadyCounted)) return false;
+                        if (definition.Kind != ItemKind.Armor)
+                            survivingScheduled[definition.Id] = alreadyCounted + items.Length;
+                    }
                     if (source == SupplySource.Dropped)
                     {
                         var definition = items[0].Definition;

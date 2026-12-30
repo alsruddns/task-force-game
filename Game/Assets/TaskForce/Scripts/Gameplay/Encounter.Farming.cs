@@ -168,18 +168,8 @@ namespace TaskForce.Rts
             return FarmPlacement.NoPosition;
         }
 
-        private void AddInventoryCrate(Vector3 point, ItemDefinition definition, int quantity, SupplySource source = SupplySource.Fixed)
-        {
-            if (definition.Kind is ItemKind.Primary or ItemKind.Armor)
-            {
-                supplyCrates.Add(new SupplyCrate(point, new ItemInstance(definition), equipmentPickupDistance, source));
-                return;
-            }
-
-            var items = new ItemInstance[SupplyCrate.BundleUnits(definition, quantity)];
-            for (int i = 0; i < items.Length; i++) items[i] = new ItemInstance(definition);
-            supplyCrates.Add(new SupplyCrate(point, items, equipmentPickupDistance, source));
-        }
+        private void AddInventoryCrate(Vector3 point, ItemDefinition definition, int quantity, SupplySource source = SupplySource.Fixed) =>
+            supplyCrates.Add(SupplyCrate.CreateBundle(point, definition, quantity, equipmentPickupDistance, source));
 
         private bool ResolveFixedSupply(Vector3 requested, int floor, out Vector3 point) => farmPositions != null
             ? farmPositions.TryResolve(requested, floor, out point) : TryResolveSpawnPoint(requested, out point);

@@ -145,6 +145,9 @@ namespace TaskForce.Rts
             _ => throw new ArgumentOutOfRangeException(nameof(group))
         };
 
+        internal static int MaximumTierAt(double seconds) =>
+            seconds < TierTwoAt ? 1 : seconds < TierThreeAt ? 2 : 3;
+
         internal static int TierAt(long seconds, int roll)
         {
             if ((uint)roll >= 100) throw new ArgumentOutOfRangeException(nameof(roll));

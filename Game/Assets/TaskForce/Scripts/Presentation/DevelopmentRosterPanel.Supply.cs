@@ -9,7 +9,7 @@ namespace TaskForce.Rts
         {
             var schedule = roster.SupplySchedule;
             double elapsed = roster.Environment.Elapsed;
-            int tier = DevelopmentSupplySchedule.MaximumTierAt(elapsed);
+            int tier = ScheduledLootSession.MaximumTierAt(elapsed);
             int remaining = (int)System.Math.Ceiling(schedule.NextSeconds - elapsed);
             GUILayout.Label($"{Local("훈련 정기 보급", "Training supply rotation")} · LV{tier} · " +
                 $"{Local("다음", "Next")} {UiText.MinutesSeconds(remaining)}");

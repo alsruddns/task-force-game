@@ -54,8 +54,7 @@ namespace TaskForce.Rts
                 if (!DevelopmentFixedItem(definition) || quantity < 1 ||
                     !placement.TryResolve(requested, floor, out var point) || !occupied.Add(point)) return;
                 stations.Add(point);
-                var items = Enumerable.Range(0, quantity).Select(_ => new ItemInstance(definition)).ToArray();
-                roster.FixedSupplies.Add(new SupplyCrate(point, items, supplies.pickupDistance, SupplySource.Fixed));
+                roster.FixedSupplies.Add(SupplyCrate.CreateBundle(point, definition, quantity, supplies.pickupDistance, SupplySource.Fixed));
             }
         }
 

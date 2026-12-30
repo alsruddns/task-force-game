@@ -38,11 +38,8 @@ namespace TaskForce.Rts
                 IsTrainingGear(item.Id) || IsTrainingArmor(item.Id) ||
                 UnitCommand.DevelopmentSupportKit(item));
 
-        internal static int MaximumTierAt(double elapsed) =>
-            elapsed < ScheduledLootSession.TierTwoAt ? 1 : elapsed < ScheduledLootSession.TierThreeAt ? 2 : 3;
-
         internal static IEnumerable<LootCandidate> GearRequestChoices(double elapsed) =>
-            Catalog.Where(candidate => candidate.Tier <= MaximumTierAt(elapsed) &&
+            Catalog.Where(candidate => candidate.Tier <= ScheduledLootSession.MaximumTierAt(elapsed) &&
                 (IsTrainingArmor(candidate.Id) || candidate.Id is "gear.backpack" or "gear.energy"));
 
         internal static bool AllowsGearRequest(string id, double elapsed) =>
@@ -89,12 +86,7 @@ namespace TaskForce.Rts
                 {
                     if (slot.Region >= 0 && !InRegion(point, slot.Region)) continue;
                     if (!used.Add((slot.Group, point))) continue;
-                    const SupplySource source = SupplySource.ScheduledFarmQa;
-                    var crate = definition.Kind == ItemKind.Armor
-                        ? new SupplyCrate(point, new ItemInstance(definition), pickupDistance, source)
-                        : new SupplyCrate(point, Enumerable.Range(0, candidate.Quantity)
-                            .Select(_ => new ItemInstance(definition)).ToArray(), pickupDistance, source);
-                    ground.Add(crate);
+                    ground.Add(SupplyCrate.CreateBundle(point, definition, candidate.Quantity, pickupDistance, SupplySource.ScheduledFarmQa));
                     return FarmPlacement.Spawned;
                 }
                 return FarmPlacement.NoPosition;
@@ -113,7 +105,20 @@ namespace TaskForce.Rts
             Rolls = rolls.Capture(), Stations = (Vector3[])stations.Clone()
         };
 
-        internal bool IsStation(Vector3 point) => Array.IndexOf(stations, point) >= 0;
+        internal bool ValidGroundBundle(SupplyCheckpoint saved, ItemDefinition definition, int alreadyCounted)
+        {
+            if (!IsStation(saved.position) || !Allows(definition)) return false;
+            // An armor exchange can leave the previously equipped item in the same crate.
+            if (definition.Kind == ItemKind.Armor)
+                return saved.storage == SupplyStorage.Equipment && saved.items.Length == 1;
+            if (saved.storage != SupplyStorage.Loose ||
+                saved.items.Length > rolls.SuccessfulItems(definition.Id) - alreadyCounted) return false;
+
+            return Catalog.Any(candidate => candidate.Id == definition.Id &&
+                saved.items.Length == SupplyCrate.BundleUnits(definition, candidate.Quantity));
+        }
+
+        private bool IsStation(Vector3 point) => Array.IndexOf(stations, point) >= 0;
 
         internal static DevelopmentSupplySchedule Restore(DevelopmentSupplyScheduleCheckpoint saved, Map01Layout map,
             DevelopmentEnvironment environment, Func<string, ItemDefinition> resolve, Func<Vector3, bool> validPoint,

@@ -10,6 +10,59 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentSupplyScheduleTests
     {
         [UnityTest]
+        public IEnumerator ScheduledLooseBundlesKeepAuthoredQuantitiesAndRejectInventedStockOnResume()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+            var panel = command.OpenDevelopmentRoster();
+
+            try
+            {
+                Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                panel.Roster.Advance(4 * ScheduledLootSession.IntervalSeconds);
+                var crate = command.DevelopmentScheduledSupplies.FirstOrDefault(bundle =>
+                    bundle.IsLooseSupply && UnitInventory.IsDevelopmentConsumable(bundle.MarkerItem?.Definition));
+                Assert.That(crate, Is.Not.Null);
+                var definition = crate.MarkerItem.Definition;
+                var baseline = command.CaptureDevelopmentCheckpoint();
+                Assert.That(command.CanResumeDevelopmentCheckpoint(baseline), Is.True);
+
+                var excessive = command.CaptureDevelopmentCheckpoint();
+                var row = excessive.ScheduledSupplies.Single(bundle => bundle.id == crate.EntityId.ToString("N"));
+                row.items = row.items.Append(new ItemInstance(definition).CaptureItem(0)).ToArray();
+                Assert.That(command.CanResumeDevelopmentCheckpoint(excessive), Is.False, "One pile exceeds the catalog bundle size.");
+
+                var duplicated = command.CaptureDevelopmentCheckpoint();
+                var extra = SupplyCrate.CreateBundle(crate.Position, definition, crate.ItemCount, crate.PickupDistance,
+                    SupplySource.ScheduledFarmQa);
+                duplicated.ScheduledSupplies = duplicated.ScheduledSupplies
+                    .Append(extra.CaptureSupply(0, row.floor)).ToArray();
+                Assert.That(command.CanResumeDevelopmentCheckpoint(duplicated), Is.False,
+                    "A correctly sized extra pile still exceeds the successful generation ledger.");
+
+                var picked = crate.MarkerItem.InstanceId;
+                var inventory = command.DevelopmentSkillMember.Inventory;
+                Assert.That(crate.Take(inventory, true, crate.Position), Is.EqualTo(SupplyActionResult.Collected));
+                Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+                Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+                Assert.That(command.DevelopmentScheduledSupplies.Any(bundle => bundle.EntityId == crate.EntityId), Is.False);
+                inventory = command.DevelopmentSkillMember.Inventory;
+                Assert.That(Enumerable.Range(0, inventory.Capacity).SelectMany(inventory.ItemsAt)
+                    .Any(item => item.InstanceId == picked), Is.True);
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator FixedStationRotationsReplayAfterPauseAndKeepLifetimeTierThreeCaps()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
