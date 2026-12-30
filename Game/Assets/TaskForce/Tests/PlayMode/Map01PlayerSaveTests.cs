@@ -9673,21 +9673,52 @@ namespace TaskForce.Rts.Tests
                 Assert.That(donor.Inventory.ItemsAt(0), Is.EqualTo(new[] { first, second, third }));
 
                 DragRecoveryToRecipient();
+                var confirm = GameObject.Find("Inventory Apply Quantity").GetComponent<Button>();
                 Assert.That(recipient.Navigation.Agent.Warp(far), Is.True);
+                yield return null;
+                Assert.That(confirm.interactable, Is.False);
+                Assert.That(confirm.GetComponentInChildren<Text>().text, Is.EqualTo(UiText.Get("InventoryConfirmTooFar")));
                 Assert.That(command.TransferInventory(donor, recipient, 0, 1), Is.EqualTo(SupplyActionResult.TransferTooFar));
-                Click("Inventory Apply Quantity");
+                confirm.onClick.Invoke();
                 Assert.That(donor.Inventory.ItemsAt(0), Is.EqualTo(new[] { first, second, third }));
                 Assert.That(recipient.Inventory.Count(energy.Id), Is.Zero);
 
                 Assert.That(recipient.Navigation.Agent.Warp(near), Is.True);
                 DragRecoveryToRecipient();
+                var wall = new GameObject("Recovery transfer obstruction") { layer = LayerMask.NameToLayer("Obstacle") };
+                try
+                {
+                    wall.transform.position = (basePoint + near) * .5f + Vector3.up;
+                    wall.AddComponent<BoxCollider>().size = new Vector3(.3f, 2, 2);
+                    Physics.SyncTransforms();
+                    yield return null;
+                    Assert.That(confirm.interactable, Is.False);
+                    Assert.That(confirm.GetComponentInChildren<Text>().text, Is.EqualTo(UiText.Get("InventoryConfirmPathBlocked")));
+                    Assert.That(label.text, Is.EqualTo(UiText.Get("InventoryConfirmRecipient", "2. Same Name", 0)));
+                    Assert.That(command.TransferInventory(donor, recipient, 0, 1), Is.EqualTo(SupplyActionResult.TransferPathBlocked));
+                    Assert.That(donor.Inventory.ItemsAt(0), Is.EqualTo(new[] { first, second, third }));
+                    Assert.That(recipient.Inventory.Count(energy.Id), Is.Zero);
+                }
+                finally { Object.DestroyImmediate(wall); }
+
+                yield return null;
+                Assert.That(confirm.interactable, Is.True);
+                var selection = command.GetComponent<UnitSelection>();
+                selection.SelectSingle(recipient, false);
+                yield return null;
+                Assert.That(GameObject.Find("Inventory Quantity"), Is.Null);
+                confirm.onClick.Invoke();
+                Assert.That(donor.Inventory.ItemsAt(0), Is.EqualTo(new[] { first, second, third }));
+                selection.SelectSingle(donor, false);
+                yield return null;
+
+                DragRecoveryToRecipient();
                 Assert.That(command.TransferInventory(donor, other, 0, 1), Is.EqualTo(SupplyActionResult.ItemsTransferred));
-                Click("Inventory Apply Quantity");
+                confirm.onClick.Invoke();
                 Assert.That(donor.Inventory.At(0), Is.SameAs(second));
                 Assert.That(recipient.Inventory.Count(energy.Id), Is.Zero, "A stale transfer cannot move the replacement item.");
 
                 DragRecoveryToRecipient();
-                var confirm = GameObject.Find("Inventory Apply Quantity").GetComponent<Button>();
                 confirm.onClick.Invoke();
                 confirm.onClick.Invoke();
                 Assert.That(recipient.Inventory.At(0), Is.SameAs(second));

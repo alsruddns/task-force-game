@@ -171,6 +171,7 @@ namespace TaskForce.Rts
             bool show = selection.Selected.Count > 0 && command.AcceptsWorldInput && input.InventoryShown;
             if (inventoryPanel.gameObject.activeSelf != show) inventoryPanel.gameObject.SetActive(show);
             RefreshAutomaticPickup();
+            if (show && applyQuantity.gameObject.activeSelf) RefreshTransferConfirmation();
         }
 
         private void RefreshInventoryPanel()
@@ -217,7 +218,7 @@ namespace TaskForce.Rts
             sortLabel.text = UiText.Get(recoveryQuantityPending ? "InventoryFinishQuantity" : "InventorySort");
             dragHint.text = UiText.Get("InventoryDragHint", shortcuts.KeyLabel(ShortcutAction.QueueModifier));
             quantityHint.text = UiText.Get("InventoryQuantity");
-            applyLabel.text = UiText.Get("InventoryConfirm");
+            RefreshTransferConfirmation();
             cancelLabel.text = UiText.Get("InventoryCancel");
             dropPrimaryLabel.text = UiText.Get("InventoryDropPrimary");
             dropArmorLabel.text = UiText.Get("InventoryDropArmor");

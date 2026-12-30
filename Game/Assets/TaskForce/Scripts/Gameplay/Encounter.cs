@@ -501,7 +501,7 @@ namespace TaskForce.Rts
 
         private float equipmentPickupDistance = 3.5f;
 
-        internal SupplyActionResult TransferInventory(SquadUnit source, SquadUnit target, int slot, int quantity)
+        internal SupplyActionResult? InventoryTransferAccess(SquadUnit source, SquadUnit target, int slot)
         {
             if (!CanHandleInventory(source) || !CanHandleInventory(target) || source == target)
                 return SupplyActionResult.TransferUnavailable;
@@ -509,6 +509,20 @@ namespace TaskForce.Rts
                 return SupplyActionResult.TransferTooFar;
             if (!SameSupportFloor(source.transform.position, target.transform.position))
                 return SupplyActionResult.TransferDifferentFloor;
+            if (NeedsSupportTransferPath(slot, source.Inventory.At(slot)?.Definition) &&
+                !source.Navigation.CanReachDirectly(target.transform.position))
+                return SupplyActionResult.TransferPathBlocked;
+            return null;
+        }
+
+        internal static bool NeedsSupportTransferPath(int slot, ItemDefinition definition) =>
+            (uint)slot < UnitInventory.GeneralSlots && definition != null &&
+            (AutomaticPickupOptions.Includes(AutomaticPickupOptions.ValidMask, definition.Id) ||
+                definition.Effect is ItemEffect.Backpack or ItemEffect.EnergyPack or ItemEffect.Communications);
+
+        internal SupplyActionResult TransferInventory(SquadUnit source, SquadUnit target, int slot, int quantity)
+        {
+            if (InventoryTransferAccess(source, target, slot) is { } blocked) return blocked;
             return source.Inventory.TransferTo(target.Inventory, slot, quantity) ? SupplyActionResult.ItemsTransferred :
                 SupplyActionResult.TransferUnavailable;
         }

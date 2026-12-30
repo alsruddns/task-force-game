@@ -102,6 +102,29 @@ namespace TaskForce.Rts
         private static bool Contains(Button button, Vector2 point) =>
             RectTransformUtility.RectangleContainsScreenPoint((RectTransform)button.transform, point);
 
+        private void RefreshTransferConfirmation()
+        {
+            SupplyActionResult? blocked = null;
+            if (pendingMove is { IsTransfer: true } request &&
+                Encounter.NeedsSupportTransferPath(request.Slot, request.Item.Definition))
+            {
+                blocked = request.Source != inspectedUnit || inventorySubject?.At(request.Slot) != request.Item
+                    ? SupplyActionResult.TransferUnavailable
+                    : command.ActiveEncounter?.InventoryTransferAccess(request.Source, request.Recipient, request.Slot);
+            }
+
+            applyQuantity.interactable = !blocked.HasValue;
+            string text = UiText.Get(blocked switch
+            {
+                SupplyActionResult.TransferTooFar => "InventoryConfirmTooFar",
+                SupplyActionResult.TransferDifferentFloor => "InventoryConfirmDifferentFloor",
+                SupplyActionResult.TransferPathBlocked => "InventoryConfirmPathBlocked",
+                SupplyActionResult.TransferUnavailable => "InventoryConfirmUnavailable",
+                _ => "InventoryConfirm"
+            });
+            if (applyLabel.text != text) applyLabel.text = text;
+        }
+
         private void FinishInventoryMove(int quantity)
         {
             var request = pendingMove;
