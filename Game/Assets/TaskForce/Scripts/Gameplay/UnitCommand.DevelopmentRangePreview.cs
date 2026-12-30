@@ -72,7 +72,7 @@ namespace TaskForce.Rts
                 var (_, action, slot) = supportAim.Value;
                 if (member.ReadSkill(slot).Block != SkillResult.None) return null;
                 if (action == DevelopmentAction.Binoculars)
-                    return ClassSkills.TrainingBinoculars.TryRank(member.Progression, out var binoculars)
+                    return member.BinocularSkill.TryRank(member.Progression, out var binoculars)
                         ? MapPointPreview(origin, cursor, binoculars.Range, binoculars.AreaRadius, planar: true, requireFloor: true)
                         : null;
                 return member.SkillPreview(slot) is SkillRankData data

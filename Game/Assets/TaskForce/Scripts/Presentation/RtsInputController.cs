@@ -280,8 +280,16 @@ namespace TaskForce.Rts
             if (command.DevelopmentSupportAiming)
             {
                 if (moveOrder.WasPressedThisFrame()) command.CancelDevelopmentSupport();
-                else if (select.WasPressedThisFrame() && TryPickGround(position, out var supportPoint))
-                    command.ConfirmDevelopmentSupport(supportPoint);
+                else if (select.WasPressedThisFrame())
+                {
+                    if (command.DevelopmentFirstAidAiming)
+                    {
+                        if (PickUnit(position)?.DeploymentMember is { } target)
+                            command.ConfirmDevelopmentFirstAid(target.Id);
+                    }
+                    else if (TryPickGround(position, out var supportPoint))
+                        command.ConfirmDevelopmentSupport(supportPoint);
+                }
                 return;
             }
             if (command.DevelopmentSupplyAiming)

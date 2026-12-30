@@ -5,7 +5,7 @@ namespace TaskForce.Rts
     internal enum DevelopmentAction
     {
         Unavailable, Passive, SelfAid, PyroShield, PyroMovement, BioRecovery, BioProtection,
-        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer, MarksmanAura, Binoculars, FloorMove, BioExercise, PhaseExercise, StormExercise, PyroExercise, InfiltrationExercise, OverchargeExercise
+        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer, MarksmanAura, Binoculars, FloorMove, BioExercise, PhaseExercise, StormExercise, PyroExercise, InfiltrationExercise, OverchargeExercise, MedicAid
     }
 
     internal readonly struct DevelopmentSkillStatus
@@ -32,7 +32,8 @@ namespace TaskForce.Rts
         internal int ShieldCapacityBonus => support?.ShieldCapacityBonus ?? 0;
         internal bool ImmuneToGameInfection => vitals?.ImmuneToGameInfection ?? false;
         internal bool Concealed => support?.Concealed ?? false;
-        internal double? EnergyRecovery => vitals?.EnergyRecovery ?? support?.EnergyRecovery ?? demolition?.EnergyRecovery ?? logistics?.EnergyRecovery;
+        internal double? EnergyRecovery => vitals?.EnergyRecovery ?? support?.EnergyRecovery ?? demolition?.EnergyRecovery ?? logistics?.EnergyRecovery ??
+            (HasLegacySupportResources ? (double?)LegacyEnergyRecovery : null);
         internal double? HealthRecovery => CanExerciseRecovery
             ? (vitals?.HealthRecovery ?? demolition?.HealthRecovery ?? logistics?.HealthRecovery ?? MatchCoreRules.RecoveryPerSecond) +
                 (MedicalRemaining > 0 ? MedicalKit.Magnitude : 0)
@@ -51,8 +52,14 @@ namespace TaskForce.Rts
         internal bool UseBinoculars(UnityEngine.Vector3 origin, UnityEngine.Vector3 point, FlareVision reveals, double worldClock)
         {
             if (ReadSkill(GrowthSkill.Training).Block != SkillResult.None ||
-                !ClassSkills.TrainingBinoculars.TryRank(Progression, out var definition) ||
-                support?.TryBinoculars(origin, point, clock) != true) return false;
+                !BinocularSkill.TryRank(Progression, out var definition)) return false;
+            if (Member.RoleId == ClassSkills.Scout)
+            {
+                if ((MapRoute.Flat(point) - MapRoute.Flat(origin)).sqrMagnitude > definition.Range * definition.Range)
+                    return false;
+                SpendLegacySupport(definition);
+            }
+            else if (support?.TryBinoculars(origin, point, clock) != true) return false;
             reveals.Add(point, worldClock, new VisionSettings.FlareSettings
             {
                 radius = definition.AreaRadius, durationSeconds = (float)definition.Duration
@@ -84,8 +91,9 @@ namespace TaskForce.Rts
 
         internal bool ExerciseRecovery()
         {
-            if (!CanExerciseRecovery || Health <= 1) return false;
+            if ((!CanExerciseRecovery && !HasLegacySupportResources) || Health <= 1) return false;
             double loss = Math.Min(100, Health - 1);
+            if (HasLegacySupportResources) RestoreDevelopmentHealth(-loss);
             vitals?.ApplyResolvedHealthLoss(loss, clock);
             support?.ApplyResolvedHealthLoss(loss, clock);
             demolition?.ApplyResolvedHealthLoss(loss, clock);
@@ -117,7 +125,8 @@ namespace TaskForce.Rts
         internal DevelopmentSkillStatus ReadSkill(GrowthSkill slot, bool selfAid = false)
         {
             var action = ActionFor(slot, selfAid);
-            int required = action is DevelopmentAction.Concealment or DevelopmentAction.SupplyTransfer or DevelopmentAction.Binoculars ? 2 : 1;
+            int required = action == DevelopmentAction.Binoculars ? BinocularSkill.RequiredRank :
+                action is DevelopmentAction.Concealment or DevelopmentAction.SupplyTransfer ? 2 : 1;
             if (action == DevelopmentAction.Unavailable) return new(action, SkillResult.Unsupported);
             if (Progression.SkillRank(slot) < required) return new(action, SkillResult.Locked);
             if (action == DevelopmentAction.PyroExercise && Progression.SkillRank(GrowthSkill.Q) == 0)
@@ -168,7 +177,12 @@ namespace TaskForce.Rts
         private DevelopmentAction ActionFor(GrowthSkill slot, bool selfAid)
         {
             string role = Member.RoleId;
-            if (Design == null) return DevelopmentAction.Unavailable;
+            if (Design == null) return (role, slot) switch
+            {
+                (ClassSkills.Medic, GrowthSkill.Q) => DevelopmentAction.MedicAid,
+                (ClassSkills.Scout, GrowthSkill.Training) => DevelopmentAction.Binoculars,
+                _ => DevelopmentAction.Unavailable
+            };
             if (slot == GrowthSkill.Training)
             {
                 if (logistics != null) return !selfAid && Progression.SkillRank(slot) >= 2
@@ -237,8 +251,10 @@ namespace TaskForce.Rts
             DevelopmentAction.EnergyToggle or DevelopmentAction.Concealment => (0, 0, support.ToggleActive),
             DevelopmentAction.MarksmanFocus => (FocusPreview?.Energy ?? 0, support.FocusRemaining, FocusActionRate > 0),
             DevelopmentAction.MarksmanAura => (AuraPreview?.Energy ?? 0, support.AuraRemaining, support.AuraActive),
-            DevelopmentAction.Binoculars => (ClassSkills.TrainingBinoculars.TryRank(Progression, out var binocular)
-                ? binocular.Energy : 0, support.BinocularRemaining, support.BinocularArea.HasValue),
+            DevelopmentAction.Binoculars => (BinocularSkill.TryRank(Progression, out var binocular)
+                ? binocular.Energy : 0, support?.BinocularRemaining ?? LegacySupportCooldown, support?.BinocularArea.HasValue == true),
+            DevelopmentAction.MedicAid => (ClassSkills.FirstAid.TryRank(Progression, out var aidRank)
+                ? aidRank.Energy : 0, LegacySupportCooldown, false),
             DevelopmentAction.FloorMove => (support.SkillPreview(GrowthSkill.E)?.Energy ?? 0,
                 CheckpointNumber.Remaining(floorMoveReadyAt, clock), false),
             DevelopmentAction.SupplyTransfer => (0, 0, logistics.AutoTransferEnabled),

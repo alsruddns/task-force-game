@@ -53,6 +53,10 @@ namespace TaskForce.Rts
                         ? Local("훈련용 장비를 먼저 선택하세요.", "Choose a training item first.")
                         : Local("맵에서 보급 위치를 선택하세요.", "Choose a supply location on the map.")
                     : SkillMessage(SkillResult.Blocked);
+            else if (member.ReadSkill(slot.Value) is { Block: SkillResult.None, Action: DevelopmentAction.MedicAid })
+                message = command.BeginDevelopmentSupport(slot.Value)
+                    ? Local("접촉 거리 안의 훈련 대원을 선택하세요.", "Choose a training member within contact range.")
+                    : SkillMessage(SkillResult.Blocked);
             else if (member.ReadSkill(slot.Value) is { Block: SkillResult.None, Action: DevelopmentAction.Binoculars or DevelopmentAction.FloorMove or DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise or DevelopmentAction.InfiltrationExercise })
                 message = command.BeginDevelopmentSupport(slot.Value)
                     ? Local("맵에서 위치를 선택하세요.", "Choose a map location.") : SkillMessage(SkillResult.Blocked);
@@ -93,13 +97,23 @@ namespace TaskForce.Rts
                 var preview = member.SkillPreview(slot);
                 string detail = DescribeTrainingRank(member, slot);
                 var status = member.ReadSkill(slot);
+                if (member.HasLegacySupportResources && status.Action == DevelopmentAction.Binoculars)
+                    text = $"{key} · {UiText.Get(member.BinocularSkill.LabelKey)}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";
+                if (status.Action == DevelopmentAction.MedicAid)
+                {
+                    text = $"{key} · {UiText.Get(ClassSkills.FirstAid.LabelKey)}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";
+                    if (ClassSkills.FirstAid.TryRank(member.Progression, out var firstAid))
+                        detail = UiText.Get("SkillMedicAidTooltip", UiText.Get(ClassSkills.FirstAid.LabelKey),
+                            System.Math.Round(firstAid.Healing * ClassSkills.HealingMultiplier(member.Member.RoleId,
+                                member.Progression.SkillRank(GrowthSkill.Training))), firstAid.Energy, firstAid.Cooldown);
+                }
                 double cost = member.DevelopmentSkillEnergyCost(slot);
                 if (cost > 0) text += $" · MP {cost:0.#}";
                 if (status.Action == DevelopmentAction.Unavailable)
                     detail += "\n" + Local("이 슬롯의 훈련 동작은 아직 연결되지 않았습니다.",
                         "This slot's training action has not been connected.");
                 if (status.Action == DevelopmentAction.Binoculars &&
-                    ClassSkills.TrainingBinoculars.TryRank(member.Progression, out var binoculars))
+                    member.BinocularSkill.TryRank(member.Progression, out var binoculars))
                     detail += PreviewText(binoculars);
                 if (status.Action == DevelopmentAction.PyroExercise && preview.HasValue)
                 {
@@ -156,7 +170,17 @@ namespace TaskForce.Rts
                         "QA16 MP and charge exercise. Slot effects remain disconnected."))))
                     message = SkillMessage(UseTrainingResourceExercise());
             }
-            GUI.enabled = eligible && member.CanExerciseRecovery && !InvestmentOpen;
+            if (eligible && command.DevelopmentFirstAidAiming)
+            {
+                GUI.enabled = true;
+                foreach (var recipient in roster.Formation.Members)
+                    if (GUILayout.Button(recipient.Name))
+                    {
+                        message = SkillMessage(command.ConfirmDevelopmentFirstAid(recipient.Id));
+                        break;
+                    }
+            }
+            GUI.enabled = eligible && (member.CanExerciseRecovery || member.HasLegacySupportResources) && !InvestmentOpen;
             if (GUILayout.Button(Local("회복 연습용 HP 감소", "Set a recovery exercise HP deficit")) &&
                 lastSkillCommandFrame != Time.frameCount)
             {

@@ -157,9 +157,11 @@ namespace TaskForce.Rts
         internal int MaximumHealth => demolition?.MaximumHealth ?? vitals?.MaximumHealth ?? support?.MaximumHealth ?? logistics?.MaximumHealth ??
             (baseline.Health + Vital(GrowthAttribute.Health));
         internal int MaximumEnergy => demolition?.MaximumEnergy ?? vitals?.MaximumEnergy ?? support?.MaximumEnergy ?? logistics?.MaximumEnergy ??
-            (baseline.Energy + Vital(GrowthAttribute.Energy));
-        internal double Health => demolition?.Health ?? vitals?.Health ?? support?.Health ?? logistics?.Health ?? MaximumHealth;
-        internal double Energy => demolition?.Energy ?? vitals?.Energy ?? support?.Energy ?? logistics?.Energy ?? MaximumEnergy;
+            (baseline.Energy + Vital(GrowthAttribute.Energy) + (HasLegacySupportResources
+                ? Inventory.PassiveCapacity(ItemEffect.EnergyPack) +
+                    ClassSkills.TrainingEnergyCapacity(Member.RoleId, Progression.SkillRank(GrowthSkill.Training)) : 0));
+        internal double Health => demolition?.Health ?? vitals?.Health ?? support?.Health ?? logistics?.Health ?? legacyHealth ?? MaximumHealth;
+        internal double Energy => demolition?.Energy ?? vitals?.Energy ?? support?.Energy ?? logistics?.Energy ?? legacyEnergy ?? MaximumEnergy;
         internal float Move => UnitInventory.ApplyLoad((demolition?.Move ?? vitals?.Move ?? support?.Move ??
             (baseline.MoveStat + Progression.AttributeRank(GrowthAttribute.Mobility) * GrowthInvestment.MovementStatPerRank + VeteranMove)) +
             (mobilityUntil > clock ? MobilityEnhancer.Magnitude : 0) + EquippedArmorMove,
@@ -242,6 +244,7 @@ namespace TaskForce.Rts
         {
             double medicalSeconds = System.Math.Clamp(medicalUntil - clock, 0, seconds);
             clock += seconds;
+            AdvanceLegacySupport(seconds);
             logistics?.RecoverResources(seconds);
             vitals?.AdvanceTo(clock);
             support?.AdvanceTo(clock);

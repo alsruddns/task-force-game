@@ -56,6 +56,7 @@ namespace TaskForce.Rts
 
         private void RefreshDevelopmentEquipment()
         {
+            if (HasLegacySupportResources && legacyEnergy.HasValue) legacyEnergy = System.Math.Min(Energy, MaximumEnergy);
             if (armorShield.Maximum != EquippedArmorShield) armorShield.SetMaximum(EquippedArmorShield, clock);
             var gear = new DevelopmentEnergyGear(Inventory);
             vitals?.ApplyEnergyGear(gear);

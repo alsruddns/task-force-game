@@ -99,6 +99,7 @@ namespace TaskForce.Rts
 
         private void RestoreDevelopmentHealth(double amount)
         {
+            if (HasLegacySupportResources) legacyHealth = System.Math.Clamp(Health + amount, 0, MaximumHealth);
             vitals?.RestoreHealth(amount);
             support?.RestoreHealth(amount);
             demolition?.RestoreHealth(amount);
@@ -107,6 +108,7 @@ namespace TaskForce.Rts
 
         private void RestoreDevelopmentEnergy(double amount)
         {
+            if (HasLegacySupportResources) legacyEnergy = System.Math.Clamp(Energy + amount, 0, MaximumEnergy);
             vitals?.RestoreEnergy(amount);
             support?.RestoreEnergy(amount);
             demolition?.RestoreEnergy(amount);
