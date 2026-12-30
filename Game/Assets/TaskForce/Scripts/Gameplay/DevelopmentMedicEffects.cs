@@ -71,7 +71,7 @@ namespace TaskForce.Rts
             if (!MedicSupportSkill(slot).TryRank(Progression, out var rank)) return SkillResult.Locked;
             int learnedRank = Progression.SkillRank(slot);
             var result = slot == GrowthSkill.W ? target.ReceiveDevelopmentMedicRecovery(learnedRank, rank)
-                : target.ReceiveDevelopmentMedicMovement(learnedRank, rank);
+                : target.ReceiveDevelopmentMovementBoost(learnedRank, rank);
             if (result != SkillResult.Applied) return result;
 
             RestoreDevelopmentEnergy(-rank.Energy);
@@ -95,9 +95,9 @@ namespace TaskForce.Rts
             return SkillResult.Applied;
         }
 
-        private SkillResult ReceiveDevelopmentMedicMovement(int learnedRank, SkillRankData rank)
+        private SkillResult ReceiveDevelopmentMovementBoost(int learnedRank, SkillRankData rank)
         {
-            if (vitals?.MovementActive == true) return SkillResult.Blocked;
+            if (vitals?.MovementActive == true || RifleMovementOverlapPending) return SkillResult.Blocked;
             if (medicMovementEnds > clock && medicMovementRank > learnedRank) return SkillResult.NoBenefit;
             medicMovementRank = learnedRank;
             medicMovementEnds = clock + rank.Duration;
@@ -145,7 +145,7 @@ namespace TaskForce.Rts
             {
                 if (Health <= 0 || PracticeInactive || (!CanExerciseRecovery && !HasLegacySupportResources) ||
                     saved.MovementRank > GrowthInvestment.Limit || !MedicSupportSkill(GrowthSkill.E).TryGetRank(saved.MovementRank, out var rank) ||
-                    saved.MovementRemaining > rank.Duration || vitals?.MovementActive == true) return false;
+                    saved.MovementRemaining > rank.Duration || vitals?.MovementActive == true || RifleMovementOverlapPending) return false;
                 medicMovementRank = saved.MovementRank;
                 medicMovementEnds = clock + saved.MovementRemaining;
             }

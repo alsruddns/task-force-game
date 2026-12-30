@@ -29,9 +29,11 @@ namespace TaskForce.Rts
         internal bool DevelopmentActionLocked => DevelopmentActionLockRemaining > 0;
         internal double DevelopmentInjuryRemaining(Injury injury) => developmentInjuries.Remaining(injury, clock);
 
+        internal bool SupportsDevelopmentInjuries => CanExerciseRecovery || HasLegacySupportResources;
+
         internal bool TryApplyDevelopmentInjury(Injury injury)
         {
-            if (!CanExerciseRecovery || Health <= 0 ||
+            if (!SupportsDevelopmentInjuries || Health <= 0 ||
                 injury is not (Injury.Infection or Injury.AdvancedInfection or Injury.Bleeding or Injury.AdvancedBleeding))
                 return false;
             if ((injury is Injury.Infection or Injury.AdvancedInfection) && ImmuneToGameInfection) return false;
@@ -59,7 +61,8 @@ namespace TaskForce.Rts
         {
             if (row.Injuries == null || !CheckpointNumber.Time(row.ActionLockRemaining) ||
                 row.ActionLockRemaining > DevelopmentSupportState.TrainingActionLockSeconds ||
-                (!CanExerciseRecovery && (row.Injuries.Length > 0 || row.ActionLockRemaining > 0)) ||
+                (!SupportsDevelopmentInjuries && row.Injuries.Length > 0) ||
+                (!CanExerciseRecovery && row.ActionLockRemaining > 0) ||
                 (row.ActionLockRemaining > 0 && (row.Moving || row.Sprint || Inventory.IsUsing)) ||
                 row.Injuries.Any(value => value.kind is not
                     (Injury.Infection or Injury.AdvancedInfection or Injury.Bleeding or Injury.AdvancedBleeding or Injury.LegFracture)))

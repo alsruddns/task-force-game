@@ -5,7 +5,7 @@ namespace TaskForce.Rts
     internal enum DevelopmentAction
     {
         Unavailable, Passive, SelfAid, PyroShield, PyroMovement, BioRecovery, BioProtection,
-        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer, MarksmanAura, Binoculars, FloorMove, BioExercise, PhaseExercise, StormExercise, PyroExercise, InfiltrationExercise, OverchargeExercise, MedicAid, Revival, RadioNetwork, RadioSupply, MedicRecovery, MedicMovement, Barricade, ScoutMarker, ScoutLeap
+        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer, MarksmanAura, Binoculars, FloorMove, BioExercise, PhaseExercise, StormExercise, PyroExercise, InfiltrationExercise, OverchargeExercise, MedicAid, Revival, RadioNetwork, RadioSupply, MedicRecovery, MedicMovement, Barricade, ScoutMarker, ScoutLeap, RifleMovement
     }
 
     internal readonly struct DevelopmentSkillStatus
@@ -34,8 +34,8 @@ namespace TaskForce.Rts
         internal bool Concealed => support?.Concealed ?? false;
         internal double? EnergyRecovery => vitals?.EnergyRecovery ?? support?.EnergyRecovery ?? demolition?.EnergyRecovery ?? logistics?.EnergyRecovery ??
             (HasLegacySupportResources ? (double?)LegacyEnergyRecovery : null);
-        internal double? HealthRecovery => CanExerciseRecovery
-            ? (vitals?.HealthRecovery ?? demolition?.HealthRecovery ?? logistics?.HealthRecovery ?? MatchCoreRules.RecoveryPerSecond) +
+        internal double? HealthRecovery => CanExerciseRecovery || HasLegacySupportResources
+            ? (vitals?.HealthRecovery ?? demolition?.HealthRecovery ?? logistics?.HealthRecovery ?? (HasLegacySupportResources ? LegacyHealthRecovery : MatchCoreRules.RecoveryPerSecond)) +
                 (MedicalRemaining > 0 ? MedicalKit.Magnitude : 0) + DevelopmentMedicRecovery.Rate
             : null;
         internal int FocusRange => support?.RangeBonus ?? 0;
@@ -114,6 +114,7 @@ namespace TaskForce.Rts
         {
             double directLoss = CombatDamage.Route(DamageKind.DirectHealth, healthLoss, Shield, Health).HealthLoss;
             if (directLoss <= 0) return;
+            if (HasLegacySupportResources) RestoreDevelopmentHealth(-directLoss);
             vitals?.ApplyDirectHealthLoss(directLoss);
             support?.ApplyResolvedHealthLoss(directLoss, clock);
             demolition?.ApplyResolvedHealthLoss(directLoss, clock);
@@ -136,9 +137,11 @@ namespace TaskForce.Rts
             if (action == DevelopmentAction.PyroExercise && Progression.SkillRank(GrowthSkill.Q) == 0)
                 return new(action, SkillResult.Locked);
             if (action == DevelopmentAction.Passive) return new(action, SkillResult.Unsupported);
-            if (Health <= 0 || DevelopmentActionLocked) return new(action, SkillResult.Blocked);
+            if (Health <= 0 || DevelopmentActionLocked || ((action == DevelopmentAction.RifleMovement ||
+                (action == DevelopmentAction.SelfAid && HasLegacySelfAid)) && Inventory.IsUsing)) return new(action, SkillResult.Blocked);
             if ((action == DevelopmentAction.BioRecovery && DevelopmentMedicRecovery.Rate > 0) ||
-                (action == DevelopmentAction.PyroMovement && DevelopmentMedicMovement.Remaining > 0))
+                (action == DevelopmentAction.PyroMovement && DevelopmentMedicMovement.Remaining > 0) ||
+                (action == DevelopmentAction.RifleMovement && RifleMovementOverlapPending))
                 return new(action, SkillResult.Blocked);
             if (RevivalTarget.HasValue) return new(action, action == DevelopmentAction.Revival ? SkillResult.Preparing : SkillResult.Blocked);
             if (action == DevelopmentAction.Revival && !ClassSkills.Resurrection.TryRank(Progression, out _))
@@ -154,7 +157,8 @@ namespace TaskForce.Rts
             var (cost, remaining, active) = ActionResources(action);
             double available = action == DevelopmentAction.SelfAid && logistics != null ? logistics.SpendableEnergy : Energy;
             var block = remaining > 0 ? SkillResult.Cooldown : available < cost ? SkillResult.Energy :
-                (action is DevelopmentAction.SelfAid or DevelopmentAction.BioRecovery) && Health >= MaximumHealth
+                (action is DevelopmentAction.SelfAid or DevelopmentAction.BioRecovery) && Health >= MaximumHealth &&
+                    !(action == DevelopmentAction.SelfAid && HasLegacySelfAid && NeedsLegacySelfAid)
                     ? SkillResult.NoBenefit : SkillResult.None;
             if (!active && Energy <= 0 &&
                 action is DevelopmentAction.BioProtection or DevelopmentAction.EnergyToggle or DevelopmentAction.Concealment)
@@ -171,7 +175,8 @@ namespace TaskForce.Rts
             bool used = status.Action switch
             {
                 DevelopmentAction.SelfAid => vitals?.TryUseSelfAid(clock) ?? support?.TrySelfAid(clock) ??
-                    demolition?.TrySelfAid(clock) ?? logistics?.TrySelfAid(clock) ?? false,
+                    demolition?.TrySelfAid(clock) ?? logistics?.TrySelfAid(clock) ?? UseLegacySelfAid(),
+                DevelopmentAction.RifleMovement => UseRifleMovement(),
                 DevelopmentAction.PyroShield or DevelopmentAction.BioRecovery => vitals.TryUseW(clock),
                 DevelopmentAction.PyroMovement or DevelopmentAction.BioProtection => vitals.TryUseE(clock),
                 DevelopmentAction.EnergyToggle or DevelopmentAction.Concealment => support.Toggle(clock),
@@ -189,16 +194,19 @@ namespace TaskForce.Rts
             string role = Member.RoleId;
             if (Design == null) return (role, slot) switch
             {
+                (ClassSkills.Rifleman, GrowthSkill.E) => DevelopmentAction.RifleMovement,
                 (ClassSkills.Medic, GrowthSkill.Q) => DevelopmentAction.MedicAid,
                 (ClassSkills.Engineer, GrowthSkill.Q) => DevelopmentAction.Barricade,
                 (ClassSkills.Medic, GrowthSkill.W) => DevelopmentAction.MedicRecovery,
                 (ClassSkills.Medic, GrowthSkill.E) => DevelopmentAction.MedicMovement,
                 (ClassSkills.Medic, GrowthSkill.R) => DevelopmentAction.Revival,
                 (ClassSkills.Radio, GrowthSkill.W) => DevelopmentAction.RadioNetwork,
+                (_, GrowthSkill.Training) when selfAid && HasLegacySelfAid => DevelopmentAction.SelfAid,
                 (ClassSkills.Radio, GrowthSkill.Training) => DevelopmentAction.RadioSupply,
                 (ClassSkills.Scout, GrowthSkill.W) => DevelopmentAction.ScoutMarker,
                 (ClassSkills.Scout, GrowthSkill.R) => DevelopmentAction.ScoutLeap,
                 (ClassSkills.Scout, GrowthSkill.Training) => DevelopmentAction.Binoculars,
+                (_, GrowthSkill.Training) when HasLegacySelfAid => DevelopmentAction.SelfAid,
                 _ => DevelopmentAction.Unavailable
             };
             if (slot == GrowthSkill.Training)
@@ -284,8 +292,10 @@ namespace TaskForce.Rts
             DevelopmentAction.FloorMove => (support.SkillPreview(GrowthSkill.E)?.Energy ?? 0,
                 CheckpointNumber.Remaining(floorMoveReadyAt, clock), false),
             DevelopmentAction.SupplyTransfer => (0, 0, logistics.AutoTransferEnabled),
+            DevelopmentAction.RifleMovement => (RifleMovementSkill.TryRank(Progression, out var rifle) ? rifle.Energy : 0,
+                RifleMovementCooldown, DevelopmentMedicMovement.Remaining > 0),
             DevelopmentAction.SelfAid => (SkillCatalog.SelfAid.TryRank(Progression, out var aid) ? aid.Energy : 0,
-                vitals?.SelfAidRemaining ?? support?.SelfAidRemaining ?? demolition?.SelfAidRemaining ?? logistics?.SelfAidRemaining(clock) ?? 0, false),
+                vitals?.SelfAidRemaining ?? support?.SelfAidRemaining ?? demolition?.SelfAidRemaining ?? logistics?.SelfAidRemaining(clock) ?? LegacySelfAidRemaining, false),
             _ => default
         };
     }

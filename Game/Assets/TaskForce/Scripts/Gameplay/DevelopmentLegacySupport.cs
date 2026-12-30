@@ -7,13 +7,21 @@ namespace TaskForce.Rts
     internal sealed class DevelopmentLegacySupportCheckpoint
     {
         internal double Health, Energy, Cooldown;
+        [System.Runtime.Serialization.OptionalField] internal double SelfAidRemaining, RifleMovementCooldown;
     }
 
     internal sealed partial class DevelopmentRosterMember
     {
         private double? legacyHealth, legacyEnergy;
-        private double legacySupportReadyAt;
-        internal bool HasLegacySupportResources => Member.RoleId is ClassSkills.Medic or ClassSkills.Scout or ClassSkills.Engineer or ClassSkills.Radio;
+        private double legacySupportReadyAt, legacySelfAidReadyAt, rifleMovementReadyAt;
+        internal bool HasLegacySupportResources => MatchCoreRules.HasRole(Member.RoleId);
+        internal bool HasLegacySelfAid => HasLegacySupportResources &&
+            SkillCatalog.Resolve(Member.RoleId, GrowthSkill.Q, auxiliary: true)?.Id == SkillCatalog.SelfAid.Id;
+        internal static SkillDefinition RifleMovementSkill => ClassSkills.Resolve(ClassSkills.Rifleman, GrowthSkill.E);
+        private double LegacySelfAidRemaining => CheckpointNumber.Remaining(legacySelfAidReadyAt, clock);
+        private double RifleMovementCooldown => CheckpointNumber.Remaining(rifleMovementReadyAt, clock);
+        private double LegacyHealthRecovery => MatchCoreRules.RecoveryPerSecond +
+            Progression.AttributeRank(GrowthAttribute.Health) * GrowthInvestment.RecoveryPerRank;
         internal SkillDefinition BinocularSkill => Member.RoleId == ClassSkills.Scout
             ? ClassSkills.ReconBinoculars : ClassSkills.TrainingBinoculars;
 
@@ -25,8 +33,7 @@ namespace TaskForce.Rts
         private void AdvanceLegacySupport(double seconds)
         {
             if (!HasLegacySupportResources || Health <= 0) return;
-            RestoreDevelopmentHealth(seconds * (MatchCoreRules.RecoveryPerSecond +
-                Progression.AttributeRank(GrowthAttribute.Health) * GrowthInvestment.RecoveryPerRank));
+            RestoreDevelopmentHealth(seconds * LegacyHealthRecovery);
             RestoreDevelopmentEnergy(seconds * LegacyEnergyRecovery);
         }
 
@@ -64,9 +71,32 @@ namespace TaskForce.Rts
             return SkillResult.Applied;
         }
 
+        private bool NeedsLegacySelfAid => Health < MaximumHealth || developmentInjuries.CanTreat(InjuryTreatment.SelfAid);
+
+        private bool UseLegacySelfAid()
+        {
+            if (!HasLegacySelfAid || !SkillCatalog.SelfAid.TryRank(Progression, out var rank) || !NeedsLegacySelfAid) return false;
+            RestoreDevelopmentHealth(Math.Round(rank.Healing * ClassSkills.HealingMultiplier(Member.RoleId,
+                Progression.SkillRank(GrowthSkill.Training))));
+            developmentInjuries.Treat(InjuryTreatment.SelfAid);
+            RestoreDevelopmentEnergy(-rank.Energy);
+            legacySelfAidReadyAt = clock + LegacySupportCooldownDuration(rank);
+            return true;
+        }
+
+        private bool UseRifleMovement()
+        {
+            if (!RifleMovementSkill.TryRank(Progression, out var rank) ||
+                ReceiveDevelopmentMovementBoost(Progression.SkillRank(GrowthSkill.E), rank) != SkillResult.Applied) return false;
+            RestoreDevelopmentEnergy(-rank.Energy);
+            rifleMovementReadyAt = clock + LegacySupportCooldownDuration(rank);
+            return true;
+        }
+
         private DevelopmentLegacySupportCheckpoint CaptureLegacySupport() => !HasLegacySupportResources ? null : new()
         {
-            Health = Health, Energy = Energy, Cooldown = LegacySupportCooldown
+            Health = Health, Energy = Energy, Cooldown = LegacySupportCooldown,
+            SelfAidRemaining = LegacySelfAidRemaining, RifleMovementCooldown = RifleMovementCooldown
         };
 
         private bool RestoreLegacySupport(DevelopmentLegacySupportCheckpoint saved)
@@ -77,13 +107,21 @@ namespace TaskForce.Rts
                 Member.RoleId == ClassSkills.Scout ? BinocularSkill : null;
             if (!HasLegacySupportResources || !CheckpointNumber.Time(saved.Health) || saved.Health > MaximumHealth ||
                 !CheckpointNumber.Time(saved.Energy) || saved.Energy > MaximumEnergy ||
-                !CheckpointNumber.Time(saved.Cooldown) ||
-                (saved.Cooldown > 0 && (skill == null || !skill.TryRank(Progression, out var rank) || saved.Cooldown > rank.Cooldown))) return false;
+                !ValidLegacyCooldown(skill, saved.Cooldown) ||
+                !ValidLegacyCooldown(HasLegacySelfAid ? SkillCatalog.SelfAid : null, saved.SelfAidRemaining) ||
+                !ValidLegacyCooldown(Member.RoleId == ClassSkills.Rifleman ? RifleMovementSkill : null, saved.RifleMovementCooldown)) return false;
             legacyHealth = saved.Health;
             legacyEnergy = saved.Energy;
             legacySupportReadyAt = clock + saved.Cooldown;
+            legacySelfAidReadyAt = clock + saved.SelfAidRemaining;
+            rifleMovementReadyAt = clock + saved.RifleMovementCooldown;
             return true;
         }
+
+        private bool ValidLegacyCooldown(SkillDefinition skill, double remaining) => CheckpointNumber.Time(remaining) &&
+            (remaining == 0 || (skill != null && skill.TryRank(Progression, out var rank) && remaining <= rank.Cooldown));
+
+        private bool RifleMovementOverlapPending => Member.RoleId == ClassSkills.Rifleman && MobilityEnhancementRemaining > 0;
     }
 
     public sealed partial class UnitCommand

@@ -105,6 +105,24 @@ namespace TaskForce.Rts
                 var status = member.ReadSkill(slot);
                 if (member.HasLegacySupportResources && status.Action == DevelopmentAction.Binoculars)
                     text = $"{key} · {UiText.Get(member.BinocularSkill.LabelKey)}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";
+                if (status.Action == DevelopmentAction.RifleMovement)
+                {
+                    string title = UiText.Get(DevelopmentRosterMember.RifleMovementSkill.LabelKey);
+                    text = $"{key} · {title}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";
+                    if (DevelopmentRosterMember.RifleMovementSkill.TryRank(member.Progression, out var movement))
+                        detail = UiText.Get("SkillMovementBuffTooltip", title, movement.MovementBonus, movement.Duration, movement.Energy, movement.Cooldown);
+                    if (member.MobilityEnhancementRemaining > 0)
+                        detail += "\n" + Local("기동 촉진제와의 중첩은 보류입니다.", "Overlap with the mobility item is pending.");
+                }
+                if (status.Action == DevelopmentAction.SelfAid && member.HasLegacySelfAid)
+                {
+                    string title = UiText.Get(SkillCatalog.SelfAid.LabelKey);
+                    text = $"{key} · {title}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";
+                    if (SkillCatalog.SelfAid.TryRank(member.Progression, out var aidRank))
+                        detail = UiText.Get("SelfAidTooltip", title, System.Math.Round(aidRank.Healing *
+                            ClassSkills.HealingMultiplier(member.Member.RoleId, member.Progression.SkillRank(slot))),
+                            aidRank.Energy, aidRank.Cooldown);
+                }
                 if (status.Action is DevelopmentAction.ScoutMarker or DevelopmentAction.ScoutLeap)
                 {
                     var skill = DevelopmentRosterMember.ScoutSupportSkill(slot);
@@ -213,8 +231,9 @@ namespace TaskForce.Rts
                 var classification = member.Design?.DamageClassification(slot);
                 if (GUILayout.Button(EffectSlotContent(text, detail, classification?.Type, korean))) HandleSkillInput(false, false, slot);
             }
-            if (member.Member.RoleId is ("infiltration-specialist" or "designated-marksman" or DevelopmentRoleCatalog.LogisticsRoleId) &&
-                member.Progression.SkillRank(GrowthSkill.Training) >= 2 && !InvestmentOpen)
+            if (!InvestmentOpen && (member.HasLegacySelfAid && member.ReadSkill(GrowthSkill.Training).Action != DevelopmentAction.SelfAid ||
+                member.Member.RoleId is ("infiltration-specialist" or "designated-marksman" or DevelopmentRoleCatalog.LogisticsRoleId) &&
+                    member.Progression.SkillRank(GrowthSkill.Training) >= 2))
             {
                 var aid = member.ReadSkill(GrowthSkill.Training, selfAid: true);
                 GUI.enabled = eligible && aid.Block == SkillResult.None;

@@ -30,7 +30,7 @@ namespace TaskForce.Rts
 
         private void DrawDevelopmentStatuses(DevelopmentRosterMember member, bool eligible)
         {
-            if (!member.CanExerciseRecovery) return;
+            if (!member.SupportsDevelopmentInjuries) return;
             foreach (var injury in ManualDevelopmentInjuries)
             {
                 double remaining = member.DevelopmentInjuryRemaining(injury);
@@ -54,7 +54,7 @@ namespace TaskForce.Rts
                         Local("현재 상태에 적용할 수 없습니다.", "The current status prevents application.");
                 }
             }
-            if (GUILayout.Button(Local("훈련 행동 제한", "Apply training action lock")))
+            if (member.CanExerciseRecovery && GUILayout.Button(Local("훈련 행동 제한", "Apply training action lock")))
                 message = SkillMessage(command.ApplyDevelopmentActionLock() ? SkillResult.Applied : SkillResult.Blocked);
             GUI.enabled = true;
         }

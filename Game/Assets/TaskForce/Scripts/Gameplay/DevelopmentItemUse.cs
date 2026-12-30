@@ -67,7 +67,7 @@ namespace TaskForce.Rts
                 ItemEffect.Energy => CanExerciseRecovery && Energy < MaximumEnergy,
                 ItemEffect.Stamina => navigation?.CanRestoreStamina == true,
                 ItemEffect.HealthUp => CanExerciseRecovery,
-                ItemEffect.Mobility => true,
+                ItemEffect.Mobility => Member.RoleId != ClassSkills.Rifleman || DevelopmentMedicMovement.Remaining <= 0,
                 _ => false
             };
         }
