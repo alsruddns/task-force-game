@@ -264,6 +264,7 @@ namespace TaskForce.Rts
             if (Health > 0 && armorShield.Current < armorShield.Maximum) armorShield.Recover(clock, seconds);
             AdvanceDevelopmentInjuries();
             if (Health <= 0) ClearReceivedMedicEffects();
+            ObserveDevelopmentTraitHealth();
         }
 
         internal void BindNavigation(UnitNavigation value)

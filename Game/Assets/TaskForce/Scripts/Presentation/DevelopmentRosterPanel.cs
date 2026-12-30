@@ -265,6 +265,7 @@ namespace TaskForce.Rts
                 GUILayout.Label($"{Local("레벨", "Level")} {state.Progression.Level}   AP {state.Progression.AttributePoints}   SP {state.Progression.SkillPoints}");
                 bool canGrow = roster.Started && (!Training ||
                     (command.DevelopmentSkillMember == state && !command.DevelopmentTrainingPaused));
+                DrawDevelopmentTraits(state);
                 if (Training) DrawTrainingExperience(state);
                 foreach (var attribute in new[] { GrowthAttribute.Health, GrowthAttribute.Energy, GrowthAttribute.Mobility })
                 {

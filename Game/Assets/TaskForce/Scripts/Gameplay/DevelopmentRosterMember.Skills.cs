@@ -98,6 +98,7 @@ namespace TaskForce.Rts
             support?.ApplyResolvedHealthLoss(loss, clock);
             demolition?.ApplyResolvedHealthLoss(loss, clock);
             logistics?.ApplyResolvedHealthLoss(loss);
+            ObserveDevelopmentTraitHealth();
             return true;
         }
 
@@ -119,6 +120,7 @@ namespace TaskForce.Rts
             support?.ApplyResolvedHealthLoss(directLoss, clock);
             demolition?.ApplyResolvedHealthLoss(directLoss, clock);
             logistics?.ApplyResolvedHealthLoss(directLoss);
+            ObserveDevelopmentTraitHealth();
         }
 
         internal bool NewSkillsSuppressed => navigation?.TrainingSkillsSuppressed == true;

@@ -55,6 +55,7 @@ namespace TaskForce.Rts
         internal DevelopmentRadioCheckpoint Radio;
         [System.Runtime.Serialization.OptionalField]
         internal DevelopmentMedicEffectsCheckpoint MedicEffects;
+        [System.Runtime.Serialization.OptionalField] internal TraitCheckpoint DevelopmentTraits;
         [System.Runtime.Serialization.OptionalField] internal RechargeCheckpoint BarricadeRecharge;
         [System.Runtime.Serialization.OptionalField] internal double ScoutMarkerRemaining, ScoutLeapRemaining;
         [System.Runtime.Serialization.OptionalField] internal bool PracticeInactive;
@@ -249,6 +250,7 @@ namespace TaskForce.Rts
             LegacySupport = CaptureLegacySupport(),
             Radio = CaptureRadio(),
             MedicEffects = CaptureMedicEffects(),
+            DevelopmentTraits = CaptureDevelopmentTraits(),
             BarricadeRecharge = CaptureBarricadeRecharge(),
             ScoutMarkerRemaining = ScoutSupportCooldown(GrowthSkill.W), ScoutLeapRemaining = ScoutSupportCooldown(GrowthSkill.R),
             PracticeInactive = PracticeInactive, RevivalTarget = RevivalTarget,
@@ -310,7 +312,7 @@ namespace TaskForce.Rts
                 !state.RestoreLegacySupport(row.LegacySupport) || !state.RestoreDevelopmentStatuses(row) ||
                 !state.RestoreRevival(row) || !state.RestoreRadio(row.Radio, validPoint) ||
                 !state.RestoreMedicEffects(row.MedicEffects) || !state.RestoreBarricadeRecharge(row.BarricadeRecharge) ||
-                !state.RestoreScoutSupport(row)) return null;
+                !state.RestoreScoutSupport(row) || !state.RestoreDevelopmentTraits(row.DevelopmentTraits)) return null;
             state.floorMoveReadyAt = row.FloorMoveRemaining;
             return state;
         }
