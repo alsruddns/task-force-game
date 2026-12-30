@@ -51,10 +51,15 @@ namespace TaskForce.Rts
         internal bool RestoreSquadState(RestoredSquadMember restored, double now)
         {
             var saved = restored.State;
-            if (saved.life == SquadLife.Active && (!navigation.TrySpawnPosition(saved.position, .2f, out var landing) ||
-                !encounter.SameSupportFloor(saved.position, landing) || !agent.Warp(landing))) return false;
-            if (saved.life != SquadLife.Active) gameObject.SetActive(false);
-            transform.SetPositionAndRotation(saved.position, Quaternion.Euler(saved.facing));
+            var position = saved.position;
+            if (saved.life == SquadLife.Active)
+            {
+                if (!navigation.TrySpawnPosition(position, .2f, out var landing) ||
+                    !encounter.SameSupportFloor(position, landing) || !agent.Warp(landing)) return false;
+                position = landing;
+            }
+            else gameObject.SetActive(false);
+            transform.SetPositionAndRotation(position, Quaternion.Euler(saved.facing));
             squadMember.SetSightFloor(saved.floor);
             squadMember.HasExtracted = saved.life == SquadLife.Extracted;
             squadMember.AutoMedicalSkills = saved.autoMedicalSkills;

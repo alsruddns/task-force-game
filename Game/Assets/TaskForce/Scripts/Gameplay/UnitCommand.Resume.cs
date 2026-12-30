@@ -100,6 +100,7 @@ namespace TaskForce.Rts
             IReadOnlyDictionary<string, SupplyCrate> supplies, double now)
         {
             var queue = unit.SkillOrders;
+            var movementFloors = FloorRules ?? encounter.PlacementFloors;
             var deferred = saved.DeferredOrders;
             if (saved.hasDestination && (deferred.Length == 0 || deferred[0].stage != 1) &&
                 !RestorePath(unit.Navigation, saved.destination, ordinaryTravel: saved.automaticPickupTravel,
@@ -141,7 +142,8 @@ namespace TaskForce.Rts
                     RestorePath(unit.Navigation, saved.destination, contact, row.kind == "move" && saved.automaticPickupTravel,
                         validateMovePoint: row.kind == "move");
                 if (!queue.RestoreRequest(row, now, ally, monster, structure, supply,
-                    (point, radius) => TryQueuedMove(unit.Navigation, point, radius, contact, ordinaryTravel: row.kind == "move"),
+                    (point, radius) => TryQueuedMove(unit.Navigation, point, radius, contact, ordinaryTravel: row.kind == "move",
+                        movementFloors: row.kind == "move" ? movementFloors : null),
                     row.kind == "recovery" ? target => encounter.RecoverCorpseItem(unit, target) == SupplyActionResult.ItemsTransferred : null,
                     pointContact, objective != null ? encounter.ObjectiveContactRange : evacuation.BoardingRadius,
                     supply == null ? null : clearGroundSupply
@@ -162,7 +164,7 @@ namespace TaskForce.Rts
                 return mapPreview.Bounds.Contains(MapRoute.Flat(requested)) &&
                     navigation.TrySpawnPosition(requested, settings.MovementSettings.sampleRadius, out destination) &&
                     mapPreview.Bounds.Contains(MapRoute.Flat(destination)) &&
-                    (FloorRules == null || FloorRules.AllowsMoveSnap(requested, destination));
+                    (movementFloors == null || movementFloors.AllowsMoveSnap(requested, destination));
             }
 
             bool RestorePath(UnitNavigation navigation, Vector3 destination, bool contact = false,

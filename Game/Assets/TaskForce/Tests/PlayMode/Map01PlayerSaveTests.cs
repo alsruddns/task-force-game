@@ -1718,6 +1718,97 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator PausedRampCheckpointResumesOnItsBakedSurfaceAndCompletesBothFloors()
+        {
+            const string scene = "Map01Floors";
+            var settingsField = typeof(UnitCommand).GetField("settings",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            RtsPrototypeSettings original = null;
+            RtsPrototypeSettings fixture = null;
+            var profile = new TraitProfile();
+            try
+            {
+                yield return SceneManager.LoadSceneAsync(scene);
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                original = (RtsPrototypeSettings)settingsField.GetValue(command);
+                fixture = Object.Instantiate(original);
+                // Enable the normal checkpoint pipeline around the existing layered map fixture.
+                fixture.enableEvacuation = true;
+                fixture.enableRoaming = true;
+                UseSaveFixture(command);
+                Assert.That(command.Deploy(null, profile), Is.True);
+                SkipRoamingFixture(command.ActiveEncounter);
+                yield return null;
+
+                var unit = command.SquadMembers[0];
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                var ramp = GameObject.Find("F1 to F2").GetComponent<Collider>();
+                Assert.That(ramp.Raycast(new Ray(ramp.bounds.center + Vector3.up * 10, Vector3.down),
+                    out var surface, 20), Is.True);
+                Assert.That(unit.Navigation.TrySpawnPosition(surface.point, .3f, out var onRamp), Is.True);
+                Assert.That(unit.Navigation.Agent.Warp(onRamp), Is.True);
+                var lower = new Vector3(-1090, 0, -1165);
+                var upper = lower + Vector3.up * command.MinimapLayout.floorHeight;
+                Assert.That(command.MoveSelected(upper).MovedCount, Is.EqualTo(1));
+                Assert.That(command.QueueSelectedMove(lower).MovedCount, Is.EqualTo(1));
+                Time.timeScale = 0;
+                var destination = unit.Navigation.Destination;
+                var floorBeforeSave = command.FloorRules.FloorAt(onRamp);
+
+                Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var snapshot), Is.EqualTo(CheckpointStatus.Ok));
+                snapshot.kind = MapMatchCheckpoint.PlayerKind;
+                snapshot.slotName = "Ramp movement";
+                var member = snapshot.squad.members.Single(row => row.unitId == unit.UnitId);
+                var waypoint = member.deferred.Single().point;
+                // A saved transform can sit slightly above its corresponding NavMesh point.
+                member.position = onRamp + Vector3.up * .08f;
+                Assert.That(command.FloorRules.FloorAt(member.position), Is.EqualTo(floorBeforeSave));
+                var store = new MatchCheckpointStore(Path.Combine(folder, "Manual"));
+                string slot = Guid.NewGuid().ToString("N");
+                Assert.That(store.Write(slot, snapshot), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(store.Read(slot, out var saved), Is.EqualTo(CheckpointStatus.Ok));
+
+                yield return SceneManager.LoadSceneAsync(scene);
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                UseSaveFixture(command);
+                Assert.That(command.ResumePlayerCheckpoint(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+                unit = command.SquadMembers.Single(row => row.UnitId == member.unitId);
+                Assert.That(Time.timeScale, Is.Zero);
+                Assert.That(unit.SightFloor, Is.EqualTo(floorBeforeSave));
+                Assert.That(Vector3.Distance(unit.transform.position, onRamp), Is.LessThan(.03f));
+                Assert.That(Vector3.Distance(unit.Navigation.Destination, destination), Is.LessThan(.03f));
+                Assert.That(unit.SkillOrders.CaptureDeferred(Time.timeAsDouble).Single().point, Is.EqualTo(waypoint));
+                yield return null;
+                Assert.That(Vector3.Distance(unit.transform.position, onRamp), Is.LessThan(.03f));
+
+                Time.timeScale = 4;
+                float deadline = Time.realtimeSinceStartup + 12;
+                while (unit.Navigation.Destination.y > lower.y + 1 && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                Assert.That(command.FloorRules.FloorAt(unit.transform.position), Is.EqualTo(2));
+                Assert.That(Vector3.Distance(unit.Navigation.Destination, lower), Is.LessThan(.1f));
+                while (Vector3.Distance(unit.transform.position, lower) > 1 && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                Assert.That(Vector3.Distance(unit.transform.position, lower), Is.LessThanOrEqualTo(1));
+                Assert.That(command.FloorRules.FloorAt(unit.transform.position), Is.EqualTo(1));
+            }
+            finally
+            {
+                Time.timeScale = originalScale;
+                if (fixture != null) Object.Destroy(fixture);
+            }
+
+            void UseSaveFixture(UnitCommand command)
+            {
+                settingsField.SetValue(command, fixture);
+                command.UseIsolatedSaves(folder);
+                command.ProbeProfile = profile;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MinimapCheckpointRestoresValidMovesAndSkipsInvalidOrMissingOrders()
         {
             const string scene = "Map01";
