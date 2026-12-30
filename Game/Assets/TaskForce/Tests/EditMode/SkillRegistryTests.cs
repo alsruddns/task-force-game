@@ -26,7 +26,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(area.Policy, Is.EqualTo(GameDamagePolicy.DirectHealth));
             Assert.That(ClassSkills.RifleAreaStatus.ForBinding(GrowthSkill.Training, 2).DamageClassification,
                 Is.EqualTo(area));
-            Assert.That(ClassSkills.MachineTimedArea.DamageClassification.Type, Is.Null);
+            Assert.That(ClassSkills.MachineTimedArea.DamageClassification.Type, Is.EqualTo(GameDamageType.Physical));
             Assert.That(ClassSkills.MachineTimedArea.DamageClassification.Application, Is.EqualTo(GameDamageApplication.Sustained));
             Assert.That(ClassSkills.RiotStunArea.DamageClassification.Type, Is.EqualTo(GameDamageType.None));
             Assert.That(SkillCatalog.SelfAid.DamageClassification.Type, Is.EqualTo(GameDamageType.None));

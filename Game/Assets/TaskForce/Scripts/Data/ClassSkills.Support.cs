@@ -69,7 +69,7 @@ namespace TaskForce.Rts
             }, (actor, target, rank) => actor.TryApplyMonsterAreaHealthStatus(target.Point, rank),
             (actor, target, _) => actor.CanApplyMonsterAreaStatus(target.Point),
             labelKey: "SkillMachineTimedArea", stopsOnMovement: true,
-            damageClassification: new(null, GameDamageSource.Skill, GameDamageApplication.Sustained,
+            damageClassification: new(GameDamageType.Physical, GameDamageSource.Skill, GameDamageApplication.Sustained,
                 GameDamageShape.Area, GameDamagePolicy.DirectHealth));
 
         internal const double SuppressionSeconds = 2;
@@ -115,7 +115,8 @@ namespace TaskForce.Rts
                 new(0, 0, areaRadius: 1, secondaryHealthFraction: .60),
                 new(0, 0, areaRadius: 1, secondaryHealthFraction: .70)
             }, (actor, _, _) => actor.ToggleMachineSecondaryHealth(),
-            (actor, _, _) => actor.CanToggleMachineSecondaryHealth, labelKey: "SkillMachineIncendiary");
+            (actor, _, _) => actor.CanToggleMachineSecondaryHealth, labelKey: "SkillMachineIncendiary",
+            damageClassification: new(GameDamageType.Fire, GameDamageSource.Skill));
 
         private static readonly SkillDefinition JavelinExplosiveTraining = new("javelin-explosive-training", GrowthSkill.Q, 1,
             SkillDelivery.Instant, SkillTargetKind.Self, new[]
@@ -218,7 +219,8 @@ namespace TaskForce.Rts
                 new(0, 0, duration: 3, secondaryHealthFraction: .50, slowFraction: .20f),
                 new(0, 0, duration: 3, secondaryHealthFraction: .50, slowFraction: .25f)
             }, null, labelKey: "SkillSniperModeSelector",
-            tryCommit: (actor, target, _) => actor.SelectSniperSpecialMode(target.SpecialMode));
+            tryCommit: (actor, target, _) => actor.SelectSniperSpecialMode(target.SpecialMode),
+            damageClassification: new(GameDamageType.Physical, GameDamageSource.Skill));
 
         internal static string SniperModeLabel(SniperSpecialMode mode) => mode switch
         {
@@ -281,7 +283,8 @@ namespace TaskForce.Rts
                 new(70, 60, range: RiotBreakthroughDistance, contactHealthLoss: 600),
                 new(80, 60, range: RiotBreakthroughDistance, contactHealthLoss: 800)
             }, null, labelKey: "SkillRiotBreakthrough",
-            tryCommit: (actor, target, rank) => actor.TryRiotBreakthrough(target.Point, rank));
+            tryCommit: (actor, target, rank) => actor.TryRiotBreakthrough(target.Point, rank),
+            damageClassification: new(GameDamageType.Physical, GameDamageSource.Skill));
 
         internal static readonly SkillDefinition ReconLeap = new("recon-leap", GrowthSkill.R, 1,
             SkillDelivery.Instant, SkillTargetKind.Point, new[]
@@ -324,7 +327,8 @@ namespace TaskForce.Rts
                 new(70, 120, areaRadius: 50, areaHealthLoss: 2500, areaEventCount: 2),
                 new(80, 120, areaRadius: 50, areaHealthLoss: 3000, areaEventCount: 3),
                 new(90, 120, areaRadius: 50, areaHealthLoss: 4000, areaEventCount: 4)
-            }, null, labelKey: "SkillRadioAreaSequence", implemented: false, detailsOnlyPreview: true);
+            }, null, labelKey: "SkillRadioAreaSequence", implemented: false, detailsOnlyPreview: true,
+            damageClassification: new(GameDamageType.Explosive, GameDamageSource.Skill));
 
         internal const string RadioSupplyId = "training-supply-support";
         internal static readonly SkillDefinition RadioSupply = new(RadioSupplyId, GrowthSkill.Training, 4,

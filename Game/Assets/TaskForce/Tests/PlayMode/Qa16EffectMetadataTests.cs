@@ -34,8 +34,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(installation.Source, Is.EqualTo(GameDamageSource.Installation));
             Assert.That(Role("advanced-weapons-specialist").DamageClassification(GrowthSkill.W).Type,
                 Is.EqualTo(GameDamageType.Energy));
-            Assert.That(pyro.DamageClassification(GrowthSkill.R).Type, Is.Null);
-            Assert.That(Role("bio-enhanced-operative").DamageClassification(GrowthSkill.R).Type, Is.Null);
+            Assert.That(pyro.DamageClassification(GrowthSkill.R).Type, Is.EqualTo(GameDamageType.Fire));
+            Assert.That(Role("bio-enhanced-operative").DamageClassification(GrowthSkill.R).Type, Is.EqualTo(GameDamageType.Physical));
             Assert.That(pyro.DamageClassification(GrowthSkill.W).Type, Is.EqualTo(GameDamageType.None));
 
             foreach (string id in new[] { "energy", "health-up", "mobility-up", "stamina", "gear.medical",
@@ -71,10 +71,10 @@ namespace TaskForce.Rts.Tests
             var type = DevelopmentRosterPanel.RosterSkillDamageType("engineer", null, GrowthSkill.W);
             Assert.That(type, Is.EqualTo(GameDamageType.Explosive));
             Assert.That(DevelopmentRosterPanel.RosterSkillDamageType("medic", null, GrowthSkill.Q), Is.EqualTo(GameDamageType.None));
-            Assert.That(DevelopmentRosterPanel.RosterSkillDamageType("machine-gunner", null, GrowthSkill.W), Is.Null);
+            Assert.That(DevelopmentRosterPanel.RosterSkillDamageType("machine-gunner", null, GrowthSkill.W), Is.EqualTo(GameDamageType.Fire));
             var pyro = Role("pyro-specialist");
             Assert.That(DevelopmentRosterPanel.RosterSkillDamageType(pyro.Id, pyro, GrowthSkill.Q), Is.EqualTo(GameDamageType.Fire));
-            Assert.That(DevelopmentRosterPanel.RosterSkillDamageType(pyro.Id, pyro, GrowthSkill.R), Is.Null);
+            Assert.That(DevelopmentRosterPanel.RosterSkillDamageType(pyro.Id, pyro, GrowthSkill.R), Is.EqualTo(GameDamageType.Fire));
 
             foreach (var injury in new[] { Injury.Infection, Injury.AdvancedInfection, Injury.Bleeding, Injury.AdvancedBleeding })
             {
@@ -96,6 +96,46 @@ namespace TaskForce.Rts.Tests
                 Assert.That(UiText.DamageTooltip(classification.Type, true), Is.EqualTo("피해 유형: 환경"));
             }
             Assert.That(WeatherCycle.DamageClassification(WeatherKind.Thunderstorm).Type, Is.EqualTo(GameDamageType.None));
+        }
+
+        [Test]
+        public void Gdd330SkillTypesReachSharedSlotBadgesAndKoreanDetails()
+        {
+            var approved = new (string RoleId, GrowthSkill Slot, bool Development, GameDamageType Type, string Glyph, string Korean)[]
+            {
+                ("machine-gunner", GrowthSkill.R, false, GameDamageType.Physical, "P", "일반"),
+                ("sniper", GrowthSkill.E, false, GameDamageType.Physical, "P", "일반"),
+                ("riot-control", GrowthSkill.R, false, GameDamageType.Physical, "P", "일반"),
+                ("designated-marksman", GrowthSkill.W, true, GameDamageType.Physical, "P", "일반"),
+                ("bio-enhanced-operative", GrowthSkill.R, true, GameDamageType.Physical, "P", "일반"),
+                ("radio-operator", GrowthSkill.R, false, GameDamageType.Explosive, "X", "폭발"),
+                ("demolition-specialist", GrowthSkill.R, true, GameDamageType.Explosive, "X", "폭발"),
+                ("machine-gunner", GrowthSkill.W, false, GameDamageType.Fire, "F", "화염"),
+                ("pyro-specialist", GrowthSkill.R, true, GameDamageType.Fire, "F", "화염"),
+                ("advanced-weapons-specialist", GrowthSkill.E, true, GameDamageType.Energy, "E", "에너지"),
+                ("advanced-weapons-specialist", GrowthSkill.R, true, GameDamageType.Energy, "E", "에너지"),
+                ("infiltration-specialist", GrowthSkill.W, true, GameDamageType.Energy, "E", "에너지")
+            };
+
+            foreach (var row in approved)
+            {
+                string context = $"{row.RoleId} {row.Slot}";
+                var role = row.Development ? Role(row.RoleId) : null;
+                var definition = row.Development ? role.DamageClassification(row.Slot) :
+                    SkillCatalog.Resolve(row.RoleId, row.Slot, auxiliary: false).DamageClassification;
+                Assert.That(definition.Type, Is.EqualTo(row.Type), context);
+                Assert.That(definition.Source, Is.EqualTo(GameDamageSource.Skill), context);
+
+                var type = DevelopmentRosterPanel.RosterSkillDamageType(row.RoleId, role, row.Slot);
+                var content = DevelopmentRosterPanel.EffectSlotContent("스킬", "상세", type, korean: true);
+                Assert.That(content.text, Is.EqualTo($"스킬  [{row.Glyph}]"), context);
+                Assert.That(content.tooltip, Is.EqualTo($"상세\n피해 유형: {row.Korean}"), context);
+            }
+
+            Assert.That(ClassSkills.MachineTimedArea.DamageClassification.Policy, Is.EqualTo(GameDamagePolicy.DirectHealth));
+            Assert.That(ClassSkills.RadioAreaSequencePreview.Implemented, Is.False);
+            Assert.That(ClassSkills.RadioAreaSequencePreview.DetailsOnlyPreview, Is.True);
+            Assert.That(UiText.DamageGlyph(SkillCatalog.SelfAid.DamageClassification.Type), Is.Null);
         }
 
         private static DevelopmentRole Role(string id) => DevelopmentRoleCatalog.Roles.Single(role => role.Id == id);

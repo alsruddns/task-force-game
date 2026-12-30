@@ -100,9 +100,12 @@ namespace TaskForce.Rts
             ("infiltration-specialist", GrowthSkill.R) => new(GameDamageType.Energy, GameDamageSource.Skill,
                 shape: GameDamageShape.Area),
             ("demolition-specialist", GrowthSkill.W or GrowthSkill.E) => InstallationClassification,
-            ("designated-marksman", GrowthSkill.W) or ("pyro-specialist", GrowthSkill.R) or
-            ("advanced-weapons-specialist", GrowthSkill.E or GrowthSkill.R) or ("infiltration-specialist", GrowthSkill.W) or
-            ("demolition-specialist" or "bio-enhanced-operative", GrowthSkill.R) => new(null, GameDamageSource.Skill),
+            ("designated-marksman", GrowthSkill.W) or ("bio-enhanced-operative", GrowthSkill.R) =>
+                new(GameDamageType.Physical, GameDamageSource.Skill),
+            ("pyro-specialist", GrowthSkill.R) => new(GameDamageType.Fire, GameDamageSource.Skill),
+            ("advanced-weapons-specialist", GrowthSkill.E or GrowthSkill.R) or ("infiltration-specialist", GrowthSkill.W) =>
+                new(GameDamageType.Energy, GameDamageSource.Skill),
+            ("demolition-specialist", GrowthSkill.R) => new(GameDamageType.Explosive, GameDamageSource.Skill),
             _ => new(GameDamageType.None, GameDamageSource.Skill)
         };
 
