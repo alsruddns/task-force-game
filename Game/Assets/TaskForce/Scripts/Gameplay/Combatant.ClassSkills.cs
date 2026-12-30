@@ -105,8 +105,12 @@ namespace TaskForce.Rts
 
         internal bool TryApplySniperFocusedStatus(Combatant target, SkillRankData rank)
         {
-            if (ClassRole != ClassSkills.Sniper || !CanUseSkill || !IsValidMonsterStatusTarget(target) ||
-                !encounter.SameSupportFloor(transform.position, target.transform.position) || !encounter.IsSpotted(target))
+            if (ClassRole != ClassSkills.Sniper || !CanUseSkill || !IsValidMonsterStatusTarget(target)) return false;
+
+            Vector3 point = target.transform.position;
+            float range = AttackRange;
+            if ((point - transform.position).sqrMagnitude > range * range ||
+                !encounter.SameSupportFloor(transform.position, point) || !encounter.IsSpotted(target))
                 return false;
 
             double health = target.Health;

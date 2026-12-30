@@ -186,7 +186,7 @@ namespace TaskForce.Rts
                 {
                     expandedDetails = true;
                     details = UiText.Get("SkillSniperFocusedStatusTooltip", label, rank.DirectHealthLoss, rank.Energy,
-                        rank.Charges, rank.Cooldown, definition.UseLock);
+                        rank.Charges, rank.Cooldown, definition.UseLock, actor.AttackRange);
                 }
                 else if (definition.Id == ClassSkills.SniperVulnerabilityId)
                     details = UiText.Get("SkillSniperVulnerabilityTooltip", label, rank.HealthVulnerability * 100,

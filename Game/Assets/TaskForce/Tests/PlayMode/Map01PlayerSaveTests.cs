@@ -6022,6 +6022,13 @@ namespace TaskForce.Rts.Tests
             Click("Invest R");
             Assert.That(hud.ToggleSkillInvestment(), Is.True);
             Assert.That(unit.Progression.SkillRank(GrowthSkill.R), Is.EqualTo(1));
+            float baseRange = actor.AttackRange;
+            var rangePart = new ItemInstance(InventoryCatalog.FindPickup("optic.basic"));
+            Assert.That(unit.Inventory.TryStore(rangePart), Is.True);
+            Assert.That(command.MoveInventory(unit, 0, UnitInventory.PrimarySlot, 1), Is.EqualTo(SupplyActionResult.Treating));
+            unit.Inventory.AdvanceUse(actor, Time.timeAsDouble + 1.1);
+            float modifiedRange = actor.AttackRange;
+            Assert.That(modifiedRange, Is.GreaterThan(baseRange));
 
             Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var origin), Is.True);
             Assert.That(unit.Navigation.Agent.Warp(origin), Is.True);
@@ -6076,6 +6083,7 @@ namespace TaskForce.Rts.Tests
             var savedCharge = row.skills.Single(x => x.id == skill.Id);
             Assert.That(row.deferred, Is.Empty);
             Assert.That(savedCharge.useLockRemaining, Is.EqualTo(.1).Within(.001));
+            Assert.That(actor.AttackRange, Is.EqualTo(modifiedRange));
             Assert.That(actor.Energy, Is.EqualTo(row.energy));
             Assert.That(first.Health, Is.EqualTo(firstHP - 4000));
             Assert.That(second.Health, Is.EqualTo(secondHP));
@@ -6092,6 +6100,42 @@ namespace TaskForce.Rts.Tests
             Assert.That(unit.SkillOrders.Read(skill, now + recharge.Seconds - .001).Charges, Is.EqualTo(2));
             Assert.That(unit.SkillOrders.Read(skill, now + recharge.Seconds + .001).Charges, Is.EqualTo(3));
             Assert.That(unit.SkillOrders.Read(skill, now + recharge.Seconds + 40.001).Charges, Is.EqualTo(4));
+
+            yield return new WaitForSeconds(.15f);
+            var creature = SpawnStill(origin + Vector3.forward * 32);
+            var originalPoint = creature.transform.position;
+            var agent = creature.GetComponent<UnityEngine.AI.NavMeshAgent>();
+            agent.updatePosition = false;
+            double boundaryMp = actor.Energy;
+            int boundaryCharges = unit.SkillOrders.Read(skill, Time.timeAsDouble).Charges;
+            double boundaryHP = creature.Health;
+            try
+            {
+                PositionForRange(modifiedRange + .25f);
+                Assert.That(Cast(creature), Is.EqualTo(SkillResult.InvalidTarget));
+                Assert.That(actor.Energy, Is.EqualTo(boundaryMp));
+                Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Charges, Is.EqualTo(boundaryCharges));
+                Assert.That(creature.Health, Is.EqualTo(boundaryHP));
+
+                PositionForRange(modifiedRange);
+                Assert.That(Vector3.Distance(actor.transform.position, creature.transform.position), Is.EqualTo(modifiedRange));
+                Assert.That(Cast(creature), Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.Energy, Is.EqualTo(boundaryMp - 30));
+                Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Charges, Is.EqualTo(boundaryCharges - 1));
+                Assert.That(creature.Health, Is.EqualTo(boundaryHP - 4000));
+            }
+            finally
+            {
+                creature.transform.position = originalPoint;
+                agent.updatePosition = true;
+            }
+
+            void PositionForRange(float distance)
+            {
+                creature.transform.position = actor.transform.position + Vector3.forward * distance;
+                Reveal(creature);
+                Assert.That(encounter.IsSpotted(creature), Is.True);
+            }
 
             Combatant SpawnStill(Vector3 position)
             {
