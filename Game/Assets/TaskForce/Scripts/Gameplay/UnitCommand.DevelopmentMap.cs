@@ -39,10 +39,13 @@ namespace TaskForce.Rts
             foreach (var (region, point) in developmentMapRegions)
             {
                 if (DevelopmentRegionDiscovered(region.id)) continue;
-                if (HasDevelopmentReveal(point) || CanSeeDevelopmentRegion(point))
+                if (CanExploreDevelopmentMapPoint(point))
                     trainingRoster.DiscoveredRegions.Add(region.id);
             }
         }
+
+        internal bool CanExploreDevelopmentMapPoint(Vector3 point) => DevelopmentTrainingActive &&
+            (HasDevelopmentReveal(point) || CanSeeDevelopmentRegion(point));
 
         private bool CanSeeDevelopmentRegion(Vector3 point)
         {

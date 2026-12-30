@@ -13,6 +13,70 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentExplorationObjectiveTests
     {
         [UnityTest]
+        public IEnumerator SharedIlluminationRevealsSupplyMarkersAndKeepsDiscoveryAfterExpiry()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+
+            var panel = command.OpenDevelopmentRoster();
+            try
+            {
+                Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.Roster.Add(ClassSkills.Medic), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var center = command.DevelopmentMapRegions.Single(row => row.Region.id == "research").Point;
+                var health = InventoryCatalog.FindPickup("health-up");
+                var item = new ItemInstance(health);
+                var crate = new SupplyCrate(center, new[] { item }, 3, SupplySource.RadioSupport);
+                panel.Roster.TrainingSupplies.Add(crate);
+                var markers = new DevelopmentRosterPanel.SupplyMarkerCounts();
+                Assert.That(ShowsCrate(), Is.False, "An out-of-sight bundle stays out of the ordinary marker list.");
+                Assert.That(command.DevelopmentRegionDiscovered("research"), Is.False);
+
+                var flare = InventoryCatalog.FindPickup("flare-tool");
+                var shape = new VisionSettings.FlareSettings { radius = flare.Magnitude, durationSeconds = 2 };
+                var highPoint = center + Vector3.up * (shape.radius + 1);
+                panel.Roster.Reveals.Add(highPoint, panel.Roster.Clock, shape, planar: true,
+                    source: RevealSource.InventoryIllumination);
+                panel.Roster.Reveals.Add(highPoint, panel.Roster.Clock, shape, planar: true,
+                    source: RevealSource.InventoryIllumination);
+                command.SelectDevelopmentMember(command.DevelopmentTrainingUnits.Last().DeploymentMember);
+                Assert.That(ShowsCrate(), Is.True, "Another selected member sees the same shared marker across height.");
+                Assert.That(command.CanExploreDevelopmentMapPoint(center + Vector3.right * (shape.radius + 1)), Is.False,
+                    "Two identical shared areas do not extend the radius.");
+                command.UpdateDevelopmentDiscovery();
+                Assert.That(command.DevelopmentRegionDiscovered("research"), Is.True);
+                Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+
+                panel.Roster.Advance(3);
+                Assert.That(ShowsCrate(), Is.False);
+                Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+                Assert.That(ShowsCrate(), Is.True);
+                panel.Roster.Advance(3);
+                Assert.That(ShowsCrate(), Is.False);
+                Assert.That(command.DevelopmentRegionDiscovered("research"), Is.True);
+                var restored = command.DevelopmentSupplies.Single(value => value.EntityId == crate.EntityId);
+                Assert.That(restored.MarkerItem.InstanceId, Is.EqualTo(item.InstanceId));
+                Assert.That(restored.ItemCount, Is.EqualTo(1));
+
+                bool ShowsCrate()
+                {
+                    markers.RefreshVisible(command);
+                    return markers.Rows.Any(row => row.Position == center);
+                }
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator DiscoveringAnAuthoredObjectiveRecordsItsRegionThroughIndependentResume()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

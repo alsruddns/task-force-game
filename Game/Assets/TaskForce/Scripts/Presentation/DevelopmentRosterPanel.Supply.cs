@@ -173,6 +173,13 @@ namespace TaskForce.Rts
 
             internal IReadOnlyList<(Vector3 Position, int Count)> Rows => rows;
 
+            internal void RefreshVisible(UnitCommand command)
+            {
+                Refresh(command.DevelopmentSupplies, command.DevelopmentFixedSupplies,
+                    command.DevelopmentScheduledSupplies, command.DevelopmentDroppedGear);
+                rows.RemoveAll(row => !command.CanExploreDevelopmentMapPoint(row.Position));
+            }
+
             internal void Refresh(IReadOnlyList<SupplyCrate> support, IReadOnlyList<SupplyCrate> fixedSupplies,
                 IReadOnlyList<SupplyCrate> scheduled, IReadOnlyList<SupplyCrate> dropped)
             {
@@ -222,8 +229,7 @@ namespace TaskForce.Rts
                     GUI.Box(new Rect(screen.x - 80, Screen.height - screen.y - 25, 160, 25),
                         UiText.Get(site.Item?.Definition.LabelKey ?? ClassSkills.EngineerBarricade.LabelKey));
             }
-            supplyMarkerCounts.Refresh(command.DevelopmentSupplies, command.DevelopmentFixedSupplies,
-                command.DevelopmentScheduledSupplies, command.DevelopmentDroppedGear);
+            supplyMarkerCounts.RefreshVisible(command);
             var rows = supplyMarkerCounts.Rows;
             for (int i = 0; i < rows.Count; i++)
             {
