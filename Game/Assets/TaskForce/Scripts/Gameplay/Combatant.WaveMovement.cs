@@ -8,6 +8,23 @@ namespace TaskForce.Rts
     public sealed partial class Combatant
     {
         private double nextWaveSelection;
+        private double reaperLeapReadyAt, reaperLeapRetryAt;
+
+        internal bool TryAdvanceReaperLeap(double now)
+        {
+            var floors = encounter?.PlacementFloors;
+            if (Monster?.Id != Map01MonsterDesignCatalog.ReaperId || !CanReceiveMatchEffects || ActionBlocked ||
+                IsStunned(now) || (Current is not (Order.Move or Order.Hunt)) || now < reaperLeapReadyAt ||
+                now < reaperLeapRetryAt || floors == null || !creatureNavigation.HasLeapPath) return false;
+
+            if (!creatureNavigation.TryLeapAlongPath(floors, Map01MonsterDesignCatalog.ReaperLeapRange))
+            {
+                reaperLeapRetryAt = now + encounter.Config.repath;
+                return false;
+            }
+            reaperLeapReadyAt = now + Map01MonsterDesignCatalog.ReaperLeapCooldown;
+            return true;
+        }
         private Dictionary<Combatant, double> wavePathRetries;
         private Combatant wavePathRequestedFor;
         private Vector3 wavePathGoal;

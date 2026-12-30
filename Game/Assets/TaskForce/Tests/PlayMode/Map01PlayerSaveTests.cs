@@ -15220,6 +15220,107 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator RegularWaveReaperLeapsAlongAssignedPathAndContinuesCooldown()
+        {
+            var previousDelta = Time.captureDeltaTime;
+            try
+            {
+                Time.captureDeltaTime = .01f;
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                var profile = new TraitProfile();
+                Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+                yield return null;
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                SkipRoamingFixture(encounter);
+                var (wave, _) = SpawnRegularWaveFixture(command, Map01MonsterDesignCatalog.ReaperId);
+                foreach (var actor in encounter.Actors) actor.SetOrder(Order.Stop);
+                var reaper = encounter.Actors.First(actor => actor.SpawnWave == wave &&
+                    actor.Monster?.Id == Map01MonsterDesignCatalog.ReaperId);
+                var id = reaper.WorldEntityId;
+                var agent = reaper.GetComponent<UnityEngine.AI.NavMeshAgent>();
+                var motor = reaper.GetComponent<CreatureNavigation>();
+                Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var origin), Is.True);
+                Assert.That(agent.Warp(origin), Is.True);
+                origin = reaper.transform.position;
+                double health = reaper.CurrentHealth;
+                Assert.That(reaper.TryAdvanceReaperLeap(Time.timeAsDouble), Is.False);
+                Assert.That(encounter.PlacementFloors.TryPrepareCreatureLeap(agent, origin,
+                    origin + Vector3.up * 20, 15, out _), Is.False);
+                Assert.That(encounter.PlacementFloors.TryPrepareCreatureLeap(agent, origin,
+                    origin + Vector3.forward * 16, 15, out _), Is.False);
+
+                var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                try
+                {
+                    wall.layer = LayerMask.NameToLayer("Obstacle");
+                    wall.transform.position = origin + Vector3.forward * 7 + Vector3.up;
+                    wall.transform.localScale = new Vector3(6, 4, 1);
+                    Physics.SyncTransforms();
+                    Assert.That(encounter.PlacementFloors.TryPrepareCreatureLeap(agent, origin,
+                        origin + Vector3.forward * 14, 15, out _), Is.False);
+                }
+                finally
+                {
+                    wall.SetActive(false);
+                    Object.Destroy(wall);
+                    Physics.SyncTransforms();
+                }
+
+                var requested = origin + Vector3.forward * 42;
+                reaper.SetOrder(Order.Move);
+                Assert.That(motor.SetDestination(requested), Is.True);
+                Assert.That(reaper.Target, Is.Null);
+                var previous = reaper.transform.position;
+                float limit = Time.realtimeSinceStartup + 5;
+                while (reaper.CaptureMonster(Time.timeAsDouble, 1).reaperLeapRemaining == 0 &&
+                    Time.realtimeSinceStartup < limit)
+                {
+                    previous = reaper.transform.position;
+                    yield return null;
+                }
+                var current = reaper.CaptureMonster(Time.timeAsDouble, 1);
+                Assert.That(current.reaperLeapRemaining, Is.EqualTo(45).Within(.05));
+                Assert.That(current.hasDestination, Is.True, "The landing frame must already be saveable.");
+                Assert.That(Vector3.Distance(previous, reaper.transform.position), Is.InRange(10, 15.5));
+                Assert.That(motor.Destination, Is.EqualTo(requested));
+                Assert.That(reaper.CurrentHealth, Is.EqualTo(health));
+                Assert.That(reaper.TryAdvanceReaperLeap(Time.timeAsDouble), Is.False);
+
+                const string saveName = "Reaper movement cooldown";
+                yield return SaveGeneratorAndReturn(profile, saveName);
+                MapMatchCheckpoint saved;
+                (command, saved) = ContinueGeneratorSave(profile, saveName);
+                encounter = command.ActiveEncounter;
+                reaper = encounter.Actors.Single(actor => actor.WorldEntityId == id);
+                motor = reaper.GetComponent<CreatureNavigation>();
+                var restored = saved.entities.monsters.Single(row => row.id == id.ToString("N"));
+                Assert.That(restored.hasDestination, Is.True);
+                Assert.That(restored.reaperLeapRemaining, Is.InRange(44, 45));
+                Assert.That(reaper.CaptureMonster(Time.timeAsDouble, restored.floor).reaperLeapRemaining,
+                    Is.EqualTo(restored.reaperLeapRemaining).Within(.01));
+                Assert.That(motor.Destination, Is.EqualTo(restored.destination));
+                Assert.That(reaper.CurrentHealth, Is.EqualTo(health));
+                double readyAt = Time.timeAsDouble + restored.reaperLeapRemaining;
+                limit = Time.realtimeSinceStartup + 5;
+                while (!motor.HasLeapPath && Time.realtimeSinceStartup < limit) yield return null;
+                Assert.That(motor.HasLeapPath, Is.True);
+                Assert.That(reaper.TryAdvanceReaperLeap(readyAt - .01), Is.False);
+                var beforeSecondLeap = reaper.transform.position;
+                Assert.That(reaper.TryAdvanceReaperLeap(readyAt), Is.True);
+                Assert.That(Vector3.Distance(beforeSecondLeap, reaper.transform.position), Is.GreaterThan(0).And.LessThanOrEqualTo(15));
+                Assert.That(reaper.CurrentHealth, Is.EqualTo(health));
+            }
+            finally
+            {
+                Time.captureDeltaTime = previousDelta;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RegularWaveAirCreaturesUseLiveLifecycleAcrossAllFourGrades() =>
             CheckRegularDirectWaveLifecycle(underground: false);
 

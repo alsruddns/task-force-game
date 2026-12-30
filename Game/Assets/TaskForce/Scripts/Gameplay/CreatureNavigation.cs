@@ -56,6 +56,26 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal bool HasLeapPath => groundAgent != null && groundAgent.isOnNavMesh && !groundAgent.isStopped &&
+            !groundAgent.pathPending && groundAgent.hasPath && groundAgent.pathStatus == NavMeshPathStatus.PathComplete;
+
+        internal bool TryLeapAlongPath(MapFloorRules floors, float range)
+        {
+            var from = transform.position;
+            var goal = groundAgent.destination;
+            var requested = from + Vector3.ClampMagnitude(groundAgent.steeringTarget - from, range);
+            var filter = new NavMeshQueryFilter { agentTypeID = groundAgent.agentTypeID, areaMask = groundAgent.areaMask };
+            if (!floors.TryPrepareCreatureLeap(groundAgent, from, requested, range, out var landing)) return false;
+            var remainingPath = new NavMeshPath();
+            if (!NavMesh.CalculatePath(landing, goal, filter, remainingPath) ||
+                remainingPath.status != NavMeshPathStatus.PathComplete || !groundAgent.Warp(landing)) return false;
+
+            // Commit the continuation immediately so a save on the landing frame keeps the goal.
+            if (groundAgent.SetPath(remainingPath)) return true;
+            if (groundAgent.Warp(from)) groundAgent.SetDestination(goal);
+            return false;
+        }
+
         internal void StopDirect() { direct.moving = false; direct.destination = Vector3.zero; }
 
         internal void Advance(float delta, float speedBonus = 0)

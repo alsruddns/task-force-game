@@ -177,12 +177,33 @@ namespace TaskForce.Rts
                 !TryJumpFloor(from, out floor) || !TryJumpFloor(clicked, out int requestedFloor) ||
                 requestedFloor != floor || !navigation.CanReachDirectly(landing)) return false;
 
+            return HasSameFloorJumpCorridor(navigation.Agent, from, landing, floor);
+        }
+
+        internal bool TryPrepareCreatureLeap(NavMeshAgent agent, Vector3 from, Vector3 requested, float range, out Vector3 landing)
+        {
+            landing = default;
+            if (!InMap(from) || !InMap(requested) || !TryJumpFloor(from, out int floor) ||
+                !TryJumpFloor(requested, out int requestedFloor) || requestedFloor != floor) return false;
+
+            var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
+            if (!NavMesh.SamplePosition(requested, out var hit, .3f, filter) || !InMap(hit.position) ||
+                (hit.position - from).sqrMagnitude < .0001f || (hit.position - from).sqrMagnitude > range * range ||
+                NavMesh.Raycast(from, hit.position, out _, filter) ||
+                !HasSameFloorJumpCorridor(agent, from, hit.position, floor)) return false;
+
+            landing = hit.position;
+            return true;
+        }
+
+        private bool HasSameFloorJumpCorridor(NavMeshAgent agent, Vector3 from, Vector3 landing, int floor)
+        {
             // Check support along the direct corridor, including the snapped destination.
             int steps = Mathf.CeilToInt(Vector3.Distance(from, landing) / .5f);
             for (int step = 1; step <= steps; step++)
                 if (!TryJumpFloor(Vector3.Lerp(from, landing, (float)step / steps), out int along) || along != floor)
                     return false;
-            return HasJumpClearance(navigation.Agent, from, landing, sameFloor: true);
+            return HasJumpClearance(agent, from, landing, sameFloor: true);
         }
 
         private bool TryJumpFloor(Vector3 point, out int floor)

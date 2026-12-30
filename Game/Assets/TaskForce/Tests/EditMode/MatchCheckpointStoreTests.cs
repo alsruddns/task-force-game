@@ -12,6 +12,23 @@ namespace TaskForce.Rts.Tests
         private MatchCheckpointStore store;
         private string PathToSlot => Path.Combine(location, Slot + ".checkpoint");
 
+        [Test]
+        public void ReaperLeapCooldownIsOptionalInLegacyRowsAndRejectsUnapprovedValues()
+        {
+            const string legacy = "{\"definition\":\"reaper\",\"usesCatalog\":true,\"floor\":1," +
+                "\"grade\":3,\"generation\":1,\"health\":3500,\"maximum\":3500}";
+            var row = JsonUtility.FromJson<MonsterCheckpoint>(legacy);
+            Assert.That(row.reaperLeapRemaining, Is.Zero);
+            Assert.That(row.Valid, Is.True);
+            row.reaperLeapRemaining = 45;
+            Assert.That(row.Valid, Is.True);
+            row.reaperLeapRemaining = 46;
+            Assert.That(row.Valid, Is.False);
+            row.reaperLeapRemaining = 1;
+            row.definition = "titan";
+            Assert.That(row.Valid, Is.False);
+        }
+
         [SetUp]
         public void Setup()
         {

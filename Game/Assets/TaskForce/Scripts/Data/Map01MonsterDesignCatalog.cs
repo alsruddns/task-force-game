@@ -9,6 +9,9 @@ namespace TaskForce.Rts
     // Approved design data. The live catalog selects which existing definitions to use.
     internal static class Map01MonsterDesignCatalog
     {
+        internal const string ReaperId = "reaper";
+        internal const float ReaperLeapRange = 15;
+        internal const double ReaperLeapCooldown = 45;
         private static readonly float[] GradeIntervals = { 1.2f, 1.3f, 1.5f, 2f };
         private static readonly ReadOnlyDictionary<string, Map01MonsterDesign> ById = Index(new Map01MonsterDesign[]
         {
@@ -37,7 +40,7 @@ namespace TaskForce.Rts
             new("flying-experiment", 3, 3500, 90, 120, 3.2f, 15, 15, 1.2f, Air, Large, illuminationSuppressionRadius: 100),
             new("brute", 3, 6000, 120, 150, 2f, 45, 20, 1.8f, size: Large, armor: HardenedHide,
                 healthLossReduction: .30, healthLossReductionThreshold: .50),
-            new("reaper", 3, 3500, 100, 130, 3.8f, 20, 15, 1.2f),
+            new(ReaperId, 3, 3500, 100, 130, 3.8f, 20, 15, 1.2f),
             new("creeper", 3, 3000, 90, 120, 2.7f, 20, 15, 1.3f, idleConcealmentDelay: 3),
 
             new("titan", 4, 30000, 200, 250, 3f, 70, 35, size: Colossal, armor: HeavyArmor),

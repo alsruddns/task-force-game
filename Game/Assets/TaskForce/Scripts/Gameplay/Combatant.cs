@@ -259,6 +259,7 @@ namespace TaskForce.Rts
             generation++;
             ClearRoaming();
             ClearWavePursuit();
+            reaperLeapReadyAt = reaperLeapRetryAt = 0;
             if (Enemy)
             {
                 WorldEntityId = System.Guid.NewGuid();
@@ -679,6 +680,8 @@ namespace TaskForce.Rts
                     AdvanceDirectWaveMovement(Time.timeAsDouble);
                 return;
             }
+            if (Time.deltaTime > 0 && Monster?.Id == Map01MonsterDesignCatalog.ReaperId &&
+                TryAdvanceReaperLeap(Time.timeAsDouble)) return;
             if (!Alive || ActionBlocked || Time.deltaTime <= 0 || Current == Order.Stop || Current == Order.Move) return;
             if (!Enemy)
             {

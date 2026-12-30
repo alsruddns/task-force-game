@@ -184,7 +184,7 @@ namespace TaskForce.Rts
         public Order order;
         public double health, maximum, shield, shieldMaximum, shieldDelay;
         public double attackRemaining, repathRemaining, holdRemaining, stun, suppression, patrol;
-        public double vulnerability, vulnerabilityRemaining, healthLossMoveRemaining, creatureIdleSeconds;
+        public double vulnerability, vulnerabilityRemaining, healthLossMoveRemaining, creatureIdleSeconds, reaperLeapRemaining;
         public float suppressionFraction;
         public Rect regionBounds;
         public RandomCheckpoint patrolRandom;
@@ -199,7 +199,7 @@ namespace TaskForce.Rts
             (string.IsNullOrEmpty(targetUnit) ? targetGeneration == 0 : order == Order.Hunt && targetGeneration > 0) &&
             heightOffset == SandboxCreatureCheckpoint.HeightOffset(habitat) && DirectMovement.Valid && ValidMatchCreature;
 
-        private bool ValidDirect => usesCatalog && floor == 0 && generation == 1 && miniBossHealth == 0 &&
+        private bool ValidDirect => reaperLeapRemaining == 0 && usesCatalog && floor == 0 && generation == 1 && miniBossHealth == 0 &&
             wave == 0 && string.IsNullOrEmpty(spawnPoint) && string.IsNullOrEmpty(region) &&
             string.IsNullOrEmpty(targetUnit) && targetGeneration == 0 && order == Order.Stop &&
             shield == 0 && shieldMaximum == 0 && vulnerability == 0 && vulnerabilityRemaining == 0 &&
@@ -246,6 +246,9 @@ namespace TaskForce.Rts
             (vulnerabilityRemaining == 0 ? vulnerability == 0 : usesCatalog && CheckpointNumber.Time(vulnerabilityRemaining) &&
                 vulnerabilityRemaining <= ClassSkills.SniperVulnerabilityDuration && ClassSkills.IsSniperVulnerabilityFraction(vulnerability)) &&
             CheckpointNumber.Time(healthLossMoveRemaining) && CheckpointNumber.Time(creatureIdleSeconds) &&
+            CheckpointNumber.Time(reaperLeapRemaining) && (reaperLeapRemaining == 0 ||
+                (usesCatalog && definition == Map01MonsterDesignCatalog.ReaperId && habitat == MonsterHabitat.Ground &&
+                    reaperLeapRemaining <= Map01MonsterDesignCatalog.ReaperLeapCooldown + .000001)) &&
             (usesCatalog || (healthLossMoveRemaining == 0 && creatureIdleSeconds == 0)) &&
             float.IsFinite(suppressionFraction) && suppressionFraction is >= 0 and <= 1 &&
             (source == MonsterSpawnSource.Wave ? wave > 0 && !string.IsNullOrEmpty(spawnPoint) :
