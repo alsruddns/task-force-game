@@ -99,10 +99,10 @@ namespace TaskForce.Rts.Tests
             var catalog = MonsterCatalog.Live;
             Assert.That(catalog.Definitions.Count(), Is.EqualTo(31));
             var air = catalog.Definitions.Where(v => v.Habitat == MonsterHabitat.Air).OrderBy(v => v.Grade).ToArray();
-            Assert.That(air.Select(v => v.Health), Is.EqualTo(new[] { 100, 400, 1200, 20000 }));
-            Assert.That(air.Select(v => v.MovementStat), Is.EqualTo(new[] { 4f, 4.5f, 3.5f, 3.1f }));
+            Assert.That(air.Select(v => v.Health), Is.EqualTo(new[] { 200, 400, 3500, 20000 }));
+            Assert.That(air.Select(v => v.MovementStat), Is.EqualTo(new[] { 4f, 3f, 3.2f, 3.1f }));
             Assert.That(air.All(v => !v.CanSpawn && !v.Attack.HasValue), Is.True);
-            Assert.That(air.Take(3).All(v => !v.Defense.HasValue), Is.True);
+            Assert.That(air.Select(v => v.Defense), Is.EqualTo(new int?[] { 0, 5, 15, 35 }));
             Assert.That(catalog.Find("infected-dog").SizeTypeId, Is.EqualTo(CombatTypeId.Small));
             Assert.That(catalog.Find("infected-armored").DefenseTypeId, Is.EqualTo(CombatTypeId.HeavyArmor));
             Assert.That(catalog.Find("infected-toxic").SizeTypeId, Is.Null);
@@ -120,6 +120,8 @@ namespace TaskForce.Rts.Tests
             Assert.That((definition.Health, definition.MovementStat, definition.Defense.Value),
                 Is.EqualTo((health, movement, defense)));
             Assert.That(definition.CriticalDefense, Is.EqualTo(criticalDefense));
+            Assert.That(definition.BodyLengthMeters, Is.EqualTo(id == "abyss-worm" ? (float?)25f : null));
+            Assert.That(definition.SizeTypeId, Is.EqualTo(id == "abyss-worm" ? CombatTypeId.Colossal : null));
         }
 
         [Test]

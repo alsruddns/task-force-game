@@ -26,7 +26,7 @@ namespace TaskForce.Rts
             new("mutant-hound", 2, 350, 45, 65, 3.3f, 5, 5),
             new("infected-armored", 2, 1200, 60, 80, 2.9f, 30, 15, size: Medium, armor: HeavyArmor),
             new("infected-toxic", 2, 400, 55, 75, 2.9f, 10, 10),
-            new("mutant-bat", 2, 400, 50, 60, 3f, null, null, habitat: Air),
+            new("mutant-bat", 2, 400, 50, 60, 3f, 5, null, habitat: Air),
             new("infected-soldier-burst", 2, 500, 55, 70, 2.9f, 10, 10, size: Small),
             new("contaminated-mutant", 2, 550, 45, 60, 2.9f, 10, 10, size: Medium),
             new("infected-soldier-ranged", 2, 500, 20, 30, 2.9f, 10, 10, 0.8f, size: Small),
@@ -46,7 +46,7 @@ namespace TaskForce.Rts
             new("colossus", 4, 60000, 250, 300, 3f, 80, 30),
             new("leviathan", 4, 45000, 230, 280, 3f, 45, 25),
             new("mentalis", 4, 15000, 200, 240, 3f, 35, 20),
-            new("abyss-worm", 4, 30000, null, null, 3f, 50, null, habitat: Underground)
+            new("abyss-worm", 4, 30000, null, null, 3f, 50, null, habitat: Underground, size: Colossal, bodyLengthMeters: 25f)
         });
 
         internal static IEnumerable<Map01MonsterDesign> Definitions =>
@@ -74,6 +74,7 @@ namespace TaskForce.Rts
                     (entry.Stationary ? entry.MovementStat != 0f || entry.Habitat != Ground : entry.MovementStat == 0f) ||
                     entry.AttackMin.HasValue != entry.AttackMax.HasValue ||
                     entry.AttackMin is <= 0 || entry.AttackMax < entry.AttackMin ||
+                    (entry.BodyLengthMeters is float length && (!float.IsFinite(length) || length <= 0f)) ||
                     entry.Defense is < 0 || entry.CriticalDefensePercent is < 0 or > 100 ||
                     (entry.AttackIntervalOverride is float interval && (!float.IsFinite(interval) || interval <= 0)) ||
                     !entriesById.TryAdd(entry.Id, entry))
@@ -101,15 +102,17 @@ namespace TaskForce.Rts
         internal string SizeTypeId { get; }
         internal string DefenseTypeId { get; }
         internal bool Stationary { get; }
+        internal float? BodyLengthMeters { get; }
         // Concept key only. It does not resolve or load a Unity art asset.
         internal string VisualConceptId => "cosmic-horror/" + Id;
 
         internal Map01MonsterDesign(string id, int grade, int health, int? attackMin, int? attackMax,
             float? movementStat, int? defense, int? criticalDefensePercent, float? interval = null,
             MonsterHabitat habitat = Ground, string size = null, string armor = null, bool stationary = false,
-            bool provisionalHealth = false)
+            bool provisionalHealth = false, float? bodyLengthMeters = null)
         {
             Id = id;
+            BodyLengthMeters = bodyLengthMeters;
             Grade = grade;
             Health = health;
             AttackMin = attackMin;

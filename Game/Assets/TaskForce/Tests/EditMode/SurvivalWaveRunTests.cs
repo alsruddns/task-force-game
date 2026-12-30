@@ -326,6 +326,110 @@ namespace TaskForce.Rts.Tests
                 (request.Grade, request.Point.Id, request.Monster.Id);
         }
 
+        [TestCase(0, 0)]
+        [TestCase(7, 2)]
+        [TestCase(15, 5)]
+        [TestCase(25, 8)]
+        public void AirCompositionUsesHalfUp(int count, int air) =>
+            Assert.That(SurvivalWaveRun.AirReplacementCount(count), Is.EqualTo(air));
+
+        [Test]
+        public void MixedHabitatsUseApprovedWaveBoundariesAndStayOutOfLiveDispatch()
+        {
+            var settings = new SurvivalWaveSettings
+            {
+                waves = Enumerable.Repeat(new WaveGradeCounts(15, 7, 0, 17), 9)
+                    .Append(new WaveGradeCounts(20, 0, 0, 0)).ToArray()
+            };
+            var catalog = MonsterCatalog.Live;
+            var plan = SurvivalWaveRun.CreateCompositionPreview(settings, 121, Points(), catalog);
+            var live = new SurvivalWaveRun(settings, 121, Points(), catalog);
+            Assert.That(live.TryRestore(plan.Snapshot), Is.False);
+            Assert.That(plan.TryRestore(live.Snapshot), Is.False);
+            for (int wave = 1; wave <= 10; wave++)
+            {
+                var previewRows = ReadWave(plan, wave);
+                var liveRows = ReadWave(live, wave);
+                bool airWave = wave is 3 or 5 or 7 or 9;
+                Assert.That(previewRows.Count(request => request.Grade == 1 && request.Monster.Habitat == MonsterHabitat.Air),
+                    Is.EqualTo(airWave ? 5 : 0));
+                Assert.That(previewRows.Count(request => request.Grade == 2 && request.Monster.Habitat == MonsterHabitat.Air),
+                    Is.EqualTo(airWave ? 2 : 0));
+                Assert.That(previewRows.Count(request => request.Grade == 3 && request.Monster.Habitat == MonsterHabitat.Air), Is.Zero);
+                var levelFour = previewRows.Where(request => request.Grade == 4).Select(request => request.Monster.Id).ToArray();
+                Assert.That(levelFour.Count(value => value == "storm-wyvern"), Is.EqualTo(airWave ? 2 : 0));
+                Assert.That(levelFour.Count(value => value == "abyss-worm"), Is.EqualTo(wave is >= 5 and < 10 ? 2 : 0));
+                Assert.That(levelFour.GroupBy(value => value).Select(group => group.Count()), Is.All.EqualTo(2));
+                Assert.That(previewRows.Count(request => request.Grade == 3), Is.EqualTo(settings.waves[wave - 1].level4 - levelFour.Length));
+                Assert.That(previewRows.Select(request => request.Point.Id), Is.EqualTo(liveRows.Select(request => request.Point.Id)));
+                Assert.That(liveRows.All(request => request.Monster.Habitat == MonsterHabitat.Ground), Is.True);
+            }
+        }
+
+        [Test]
+        public void CompositionPreviewRestoresAirSlotAndUsesSameGradeGroundWhenAirIsUnavailable()
+        {
+            var settings = new SurvivalWaveSettings
+            {
+                intervalSeconds = 900,
+                waves = new WaveGradeCounts[] { new(15, 7, 7, 6), new(20, 0, 0, 0) }
+            };
+            var catalog = MonsterCatalog.Live;
+            var plan = SurvivalWaveRun.CreateCompositionPreview(settings, 123, Points(), catalog);
+            SurvivalWaveRun.SpawnRequest pending = default;
+            plan.Advance(975, request =>
+            {
+                if (request.Monster.Habitat != MonsterHabitat.Air) return true;
+                pending = request;
+                return false;
+            });
+            Assert.That(pending.Monster.Id, Is.EqualTo("infected-crow"));
+            Assert.That(plan.Generated.Total, Is.EqualTo(10));
+            var restored = SurvivalWaveRun.CreateCompositionPreview(settings, 999, Points(), catalog);
+            Assert.That(restored.TryRestore(JsonUtility.FromJson<SurvivalWaveState>(JsonUtility.ToJson(plan.Snapshot))), Is.True);
+            var sourceRest = ReadWave(plan, 1);
+            var restoredRest = ReadWave(restored, 1);
+            Assert.That(restoredRest.Select(RowKey), Is.EqualTo(sourceRest.Select(RowKey)));
+            Assert.That(restoredRest.First().Monster.Id, Is.EqualTo(pending.Monster.Id));
+            Assert.That(restoredRest.Count(request => request.Monster.Id == "flying-experiment"), Is.EqualTo(2));
+
+            var grades = Enumerable.Range(1, 4).Select(level => new MonsterCatalogAsset.Grade
+                { level = level, attackInterval = 1, criticalDamagePercent = 100 }).ToArray();
+            var entries = grades.Select(grade => new MonsterCatalogAsset.Entry
+            {
+                id = "ground-fixture-" + grade.level, grade = grade.level, health = 1,
+                movementStat = 1, attackMin = 1, attackMax = 1
+            }).ToArray();
+            var groundOnly = new MonsterCatalog(grades, entries);
+            var noAir = SurvivalWaveRun.CreateCompositionPreview(settings, 123, Points(), groundOnly);
+            var fallback = ReadWave(noAir, 1, interval: 900);
+            Assert.That(fallback.Count(request => request.Grade == 1), Is.EqualTo(15));
+            Assert.That(fallback.Count(request => request.Grade == 2), Is.EqualTo(7));
+            Assert.That(fallback.Count(request => request.Grade == 3), Is.EqualTo(11));
+            Assert.That(fallback.Count(request => request.Grade == 4), Is.EqualTo(2));
+            Assert.That(fallback.All(request => request.Monster.Habitat == MonsterHabitat.Ground), Is.True);
+
+            static (int Grade, string Id, string Point) RowKey(SurvivalWaveRun.SpawnRequest row) =>
+                (row.Grade, row.Monster.Id, row.Point.Id);
+        }
+
+        private static List<SurvivalWaveRun.SpawnRequest> ReadWave(SurvivalWaveRun run, int wave, int interval = 300)
+        {
+            var requests = new List<SurvivalWaveRun.SpawnRequest>();
+            double elapsed = wave * (double)interval + 75;
+            run.Advance(Math.Max(.01, elapsed - run.Snapshot.elapsed), Record);
+            for (int i = 0; run.Snapshot.nextRow < wave && i < 128; i++) run.Advance(.01, Record);
+            Assert.That(run.Snapshot.nextRow, Is.EqualTo(wave));
+            return requests;
+
+            bool Record(SurvivalWaveRun.SpawnRequest request)
+            {
+                Assert.That(request.Wave, Is.EqualTo(wave));
+                requests.Add(request);
+                return true;
+            }
+        }
+
         [Test]
         public void ThirtySecondNoticeFollowsOnlyTheCurrentUnstartedWaveAcrossRestore()
         {

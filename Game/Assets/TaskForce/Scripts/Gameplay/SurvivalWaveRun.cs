@@ -60,6 +60,7 @@ namespace TaskForce.Rts
         public double elapsed;
         public bool stopped, uniformLevelOne, uniformLevelTwo, uniformLevelThree, uniformLevelFour;
         public string scheduleId;
+        public bool compositionPreview;
         public WaveGradeCounts generated, defeated;
     }
 
@@ -91,13 +92,17 @@ namespace TaskForce.Rts
             }
         }
 
+        private static readonly HashSet<long> AirWaveSeconds = new() { 15 * 60, 25 * 60, 35 * 60, 45 * 60 };
+        private const int UndergroundStartSeconds = 25 * 60;
+
         private readonly string id;
+        private readonly bool compositionPreview;
         private readonly int interval, budget;
         private readonly double spread;
         private readonly WaveGradeCounts[] rows, prefixes, cappedRows, cappedPrefixes;
         private readonly SpawnPoint[] candidates;
         private readonly MonsterDefinition[][] groundByGrade;
-        private readonly MonsterDefinition[][] legacyGroundByGrade;
+        private readonly MonsterDefinition[][] legacyGroundByGrade, airByGrade, levelFourByWave;
         private System.Random uniformGroundChoice;
         private int uniformChoiceGrade;
         private MonsterDefinition retryGroundChoice;
@@ -107,7 +112,16 @@ namespace TaskForce.Rts
         private SurvivalWaveState state;
 
         internal SurvivalWaveRun(SurvivalWaveSettings settings, int seed, SpawnPoint[] points, MonsterCatalog catalog)
+            : this(settings, seed, points, catalog, compositionPreview: false) { }
+
+        // Sends IDs to a preview sink only. The live constructor remains ground-only.
+        internal static SurvivalWaveRun CreateCompositionPreview(SurvivalWaveSettings settings, int seed,
+            SpawnPoint[] points, MonsterCatalog catalog) => new(settings, seed, points, catalog, compositionPreview: true);
+
+        private SurvivalWaveRun(SurvivalWaveSettings settings, int seed, SpawnPoint[] points,
+            MonsterCatalog catalog, bool compositionPreview)
         {
+            this.compositionPreview = compositionPreview;
             if (settings == null || string.IsNullOrWhiteSpace(settings.id) || settings.intervalSeconds <= 0 ||
                 !float.IsFinite(settings.spreadSeconds) || settings.spreadSeconds <= 0 ||
                 settings.spreadSeconds >= settings.intervalSeconds || settings.spawnsPerFrame <= 0 ||
@@ -142,25 +156,42 @@ namespace TaskForce.Rts
             groundByGrade = Enumerable.Range(1, 4).Select(grade => catalog.Definitions
                 .Where(value => value.Grade == grade && value.CanSpawn && value.Habitat == MonsterHabitat.Ground)
                 .OrderBy(value => value.Id, StringComparer.Ordinal).ToArray()).ToArray();
-            levelFourChoices = new int[groundByGrade[3].Length];
+            airByGrade = Enumerable.Range(1, 3).Select(grade => catalog.Definitions
+                .Where(value => compositionPreview && value.Grade == grade && value.Habitat == MonsterHabitat.Air)
+                .OrderBy(value => value.Id, StringComparer.Ordinal).ToArray()).ToArray();
+            var wyvern = catalog.Find("storm-wyvern");
+            var worm = catalog.Find("abyss-worm");
+            levelFourByWave = new MonsterDefinition[rows.Length][];
             cappedRows = new WaveGradeCounts[rows.Length];
             cappedPrefixes = new WaveGradeCounts[rows.Length + 1];
             for (int i = 0; i < rows.Length; i++)
             {
                 var row = rows[i];
-                int levelFour = (int)Math.Min(row.level4, (long)levelFourChoices.Length * LevelFourLimitPerId);
+                long start = (i + 1L) * interval;
+                var levelFourPool = groundByGrade[3].AsEnumerable();
+                if (compositionPreview && row.level4 > 0)
+                {
+                    if (AirWaveSeconds.Contains(start) && wyvern is { Grade: 4, Habitat: MonsterHabitat.Air })
+                        levelFourPool = levelFourPool.Append(wyvern);
+                    if (start >= UndergroundStartSeconds && worm is { Grade: 4, Habitat: MonsterHabitat.Underground })
+                        levelFourPool = levelFourPool.Append(worm);
+                }
+                var pool = levelFourPool.OrderBy(value => value.Id, StringComparer.Ordinal).ToArray();
+                levelFourByWave[i] = pool;
+                int levelFour = (int)Math.Min(row.level4, (long)pool.Length * LevelFourLimitPerId);
                 cappedRows[i] = new WaveGradeCounts(row.level1, row.level2, row.level3 + (row.level4 - levelFour), levelFour);
                 cappedPrefixes[i + 1] = cappedPrefixes[i].Add(cappedRows[i]);
             }
 
-            for (int grade = 1; grade <= 4; grade++)
+            levelFourChoices = new int[levelFourByWave.Max(pool => pool.Length)];
+            for (int grade = 1; grade <= 3; grade++)
                 if (cappedPrefixes[^1].Get(grade) > 0 && groundByGrade[grade - 1].Length == 0)
                     throw new ArgumentException($"No eligible ground definitions for grade {grade}.");
 
             legacyGroundByGrade = groundByGrade.Select(grade => grade.Where(value => !value.RegularWaveOnly).ToArray()).ToArray();
             state = new SurvivalWaveState
             {
-                version = SurvivalWaveState.CurrentVersion, scheduleId = id, seed = seed,
+                version = SurvivalWaveState.CurrentVersion, scheduleId = id, seed = seed, compositionPreview = compositionPreview,
                 uniformLevelOne = true, uniformLevelTwo = true, uniformLevelThree = true, uniformLevelFour = true
             };
         }
@@ -203,6 +234,7 @@ namespace TaskForce.Rts
             var savedRows = saved.uniformLevelFour ? cappedRows : rows;
             var savedPrefixes = saved.uniformLevelFour ? cappedPrefixes : prefixes;
             if (saved.version != SurvivalWaveState.CurrentVersion || saved.scheduleId != id ||
+                saved.compositionPreview != compositionPreview ||
                 (!saved.uniformLevelOne && legacyGroundByGrade[0].Length == 0) ||
                 (!saved.uniformLevelTwo && prefixes[^1].level2 > 0 && legacyGroundByGrade[1].Length == 0) ||
                 (!saved.uniformLevelThree && savedPrefixes[^1].level3 > 0 && legacyGroundByGrade[2].Length == 0) ||
@@ -241,7 +273,7 @@ namespace TaskForce.Rts
                 int ordinal = state.issued;
                 int grade = ordinal < row.level1 ? 1 : ordinal < row.level1 + row.level2 ? 2 :
                     ordinal < row.Total - row.level4 ? 3 : 4;
-                var monster = ChooseGroundMonster(wave, grade, ordinal);
+                var monster = ChooseMonster(wave, grade, ordinal);
                 var request = new SpawnRequest(wave, grade, selected[ordinal % selected.Length], monster);
                 if (!spawn(request)) return;
                 retryGroundChoice = null;
@@ -270,9 +302,8 @@ namespace TaskForce.Rts
                 grade == 3 ? 1 : 0, grade == 4 ? 1 : 0));
         }
 
-        private MonsterDefinition ChooseGroundMonster(int wave, int grade, int ordinal)
+        private MonsterDefinition ChooseMonster(int wave, int grade, int ordinal)
         {
-            var candidates = groundByGrade[grade - 1];
             bool uniform = grade switch
             {
                 1 => state.uniformLevelOne,
@@ -295,20 +326,38 @@ namespace TaskForce.Rts
                 uniformGroundChoice = new System.Random(unchecked(state.seed ^ (wave * 0x2ae582d) ^ salt));
                 var row = ActiveRows[wave - 1];
                 int firstOrdinal = grade switch { 1 => 0, 2 => row.level1, 3 => row.level1 + row.level2, _ => row.Total - row.level4 };
-                for (int i = firstOrdinal; i < ordinal; i++) NextUniformIndex(grade, candidates.Length);
+                for (int i = firstOrdinal; i < ordinal; i++)
+                    NextUniformIndex(grade, CandidatesFor(wave, grade, i).Length);
             }
+            var candidates = CandidatesFor(wave, grade, ordinal);
             return retryGroundChoice ??= candidates[NextUniformIndex(grade, candidates.Length)];
+        }
+
+        internal static int AirReplacementCount(int count) => (int)((3L * count + 5) / 10);
+
+        private MonsterDefinition[] CandidatesFor(int wave, int grade, int ordinal)
+        {
+            if (grade == 4) return levelFourByWave[wave - 1];
+            var air = airByGrade[grade - 1];
+            if (air.Length == 0 || !AirWaveSeconds.Contains((long)wave * interval))
+                return groundByGrade[grade - 1];
+
+            // Keep the replacement share based on the original grade budget, including when LV4 falls back to LV3.
+            var original = rows[wave - 1];
+            int gradeEnd = grade switch { 1 => original.level1, 2 => original.level1 + original.level2, _ => original.Total - original.level4 };
+            return ordinal >= gradeEnd - AirReplacementCount(original.Get(grade)) && ordinal < gradeEnd
+                ? air : groundByGrade[grade - 1];
         }
 
         private int NextUniformIndex(int grade, int count)
         {
             if (grade != 4) return uniformGroundChoice.Next(count);
             int eligible = 0;
-            foreach (int chosen in levelFourChoices)
-                if (chosen < LevelFourLimitPerId) eligible++;
+            for (int i = 0; i < count; i++)
+                if (levelFourChoices[i] < LevelFourLimitPerId) eligible++;
 
             int remaining = uniformGroundChoice.Next(eligible);
-            for (int i = 0; i < levelFourChoices.Length; i++)
+            for (int i = 0; i < count; i++)
             {
                 if (levelFourChoices[i] >= LevelFourLimitPerId || remaining-- > 0) continue;
                 levelFourChoices[i]++;

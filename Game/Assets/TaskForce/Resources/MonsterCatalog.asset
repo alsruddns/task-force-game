@@ -147,38 +147,19 @@ MonoBehaviour:
     useMap01Design: 1
     regularWaveOnly: 1
   - id: infected-crow
-    sizeTypeId: 
-    defenseTypeId: 
     habitat: 1
     grade: 1
-    health: 100
-    attackMin: 0
-    attackMax: 0
-    defense: 0
-    criticalDefensePercent: 0
-    movementStat: 4
+    useMap01Design: 1
+    legacyCheckpointHealth: 100
   - id: mutant-bat
-    sizeTypeId: 
-    defenseTypeId: 
     habitat: 1
     grade: 2
-    health: 400
-    attackMin: 0
-    attackMax: 0
-    defense: 0
-    criticalDefensePercent: 0
-    movementStat: 4.5
+    useMap01Design: 1
   - id: flying-experiment
-    sizeTypeId: 
-    defenseTypeId: 
     habitat: 1
     grade: 3
-    health: 1200
-    attackMin: 0
-    attackMax: 0
-    defense: 0
-    criticalDefensePercent: 0
-    movementStat: 3.5
+    useMap01Design: 1
+    legacyCheckpointHealth: 1200
   - id: storm-wyvern
     habitat: 1
     grade: 4

@@ -46,6 +46,7 @@ namespace TaskForce.Rts
         private readonly int legacyCheckpointHealth;
         internal readonly float MovementStat, AttackInterval;
         internal readonly int? Defense;
+        internal readonly float? BodyLengthMeters;
         internal readonly float? CriticalDefense;
         internal readonly AttackProfile? Attack;
         internal readonly decimal Experience;
@@ -65,6 +66,7 @@ namespace TaskForce.Rts
             SizeTypeId = string.IsNullOrWhiteSpace(entry.sizeTypeId) ? null : entry.sizeTypeId;
             DefenseTypeId = string.IsNullOrWhiteSpace(entry.defenseTypeId) ? null : entry.defenseTypeId;
             Habitat = entry.habitat;
+            BodyLengthMeters = design?.BodyLengthMeters;
             Grade = grade.level;
             RegularWaveOnly = entry.regularWaveOnly;
             Health = entry.health;
