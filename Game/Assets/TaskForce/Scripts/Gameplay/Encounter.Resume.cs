@@ -162,6 +162,7 @@ namespace TaskForce.Rts
             ApplyTreeVariants(saved.entities.treeVariants);
             RestoreSilenceEvent(saved.silenceEvent);
             RestoreSilenceEntity(saved.entities.silenceEntity);
+            RestoreMonsterDefeatFields(saved.entities.monsterDefeatFields, now);
             SyncRegionalWeather();
             return CheckpointStatus.Ok;
         }

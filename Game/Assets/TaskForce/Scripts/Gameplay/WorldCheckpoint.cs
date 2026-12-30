@@ -21,6 +21,7 @@ namespace TaskForce.Rts
         public InstallationCheckpoint[] installations;
         public EnvironmentPartCheckpoint[] environmentParts;
         public TreeVariantCheckpoint[] treeVariants;
+        public MonsterDefeatFieldCheckpoint[] monsterDefeatFields;
         public RevealCheckpoint[] flares, radar, radioSurveys;
         public RadioNetworkCheckpoint[] radioNetworks;
         public RepairCompanionCheckpoint[] repairCompanions;
@@ -77,6 +78,10 @@ namespace TaskForce.Rts
                 (hasDirectWave && !match.waves.liveAirEnabled) ||
                 !aliveWave.Equals(match.waves.generated.Subtract(match.waves.defeated)) ||
                 aliveRoam != match.roaming.spawned - match.roaming.defeated) return false;
+
+            if (monsterDefeatFields != null)
+                foreach (var field in monsterDefeatFields)
+                    if (field?.Valid != true || !WorldIdentity.Add(field.sourceId, ids)) return false;
 
             foreach (var row in supplies)
             {

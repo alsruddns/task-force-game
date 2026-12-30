@@ -14148,6 +14148,91 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator MonsterDefeatAreasOccurOnceAndRestoreOnlyLiveFields()
+        {
+            const string name = "Monster defeat fields";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var pulses = new List<MonsterDefeatArea>();
+            encounter.MonsterDefeatPulse += pulses.Add;
+            var disabled = SpawnStill("contaminated-mutant", -1050);
+            disabled.gameObject.SetActive(false);
+            Assert.That(encounter.MonsterDefeatFields, Is.Empty);
+            Assert.That(pulses, Is.Empty);
+
+            var ordinary = SpawnStill("infected-enhanced", -1045);
+            Defeat(ordinary);
+            Assert.That(encounter.MonsterDefeatFields, Is.Empty);
+            Assert.That(pulses, Is.Empty);
+
+            var soldier = SpawnStill("infected-soldier-burst", -1040);
+            var soldierId = soldier.WorldEntityId;
+            Defeat(soldier);
+            Defeat(soldier);
+            Assert.That(pulses.Count, Is.EqualTo(1));
+            var pulse = pulses.Single();
+            Assert.That(pulse.SourceId, Is.EqualTo(soldierId));
+            Assert.That((pulse.Effect.Radius, pulse.Effect.HealthLoss, pulse.Effect.Duration), Is.EqualTo((5f, 200, 0d)));
+            Assert.That(pulse.Covers(pulse.Position + Vector3.right * 5), Is.True);
+            Assert.That(pulse.Covers(pulse.Position + Vector3.right * 5.25f), Is.False);
+
+            var mutant = SpawnStill("contaminated-mutant", -1035);
+            var mutantId = mutant.WorldEntityId;
+            Defeat(mutant);
+            Defeat(mutant);
+            var field = encounter.MonsterDefeatFields.Single();
+            Assert.That(field.SourceId, Is.EqualTo(mutantId));
+            Assert.That((field.Effect.Radius, field.Effect.HealthLoss, field.Effect.Duration), Is.EqualTo((20f, 20, 60d)));
+            Assert.That(field.Covers(field.Position + Vector3.right * 20), Is.True);
+            Assert.That(field.Covers(field.Position + Vector3.right * 20.25f), Is.False);
+            Assert.That(field.ExpiresAt - Time.timeAsDouble, Is.EqualTo(60).Within(.001));
+
+            yield return SaveGeneratorAndReturn(profile, name);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, name);
+            encounter = command.ActiveEncounter;
+            var row = saved.entities.monsterDefeatFields.Single();
+            var restored = encounter.MonsterDefeatFields.Single();
+            Assert.That(restored.SourceId, Is.EqualTo(mutantId));
+            Assert.That(restored.Position, Is.EqualTo(field.Position));
+            Assert.That(restored.ExpiresAt - Time.timeAsDouble, Is.EqualTo(row.remaining).Within(.001));
+            Assert.That(encounter.Actors.Any(actor => actor.WorldEntityId == mutantId || actor.WorldEntityId == soldierId), Is.False);
+
+            saved.entities.monsterDefeatFields = new[] { row, row };
+            Assert.That(encounter.PreviewCheckpoint(saved, out _), Is.EqualTo(CheckpointStatus.Corrupt));
+            saved.entities.monsterDefeatFields = new[] { row };
+            row.definition = "infected-soldier-burst";
+            Assert.That(encounter.PreviewCheckpoint(saved, out _), Is.EqualTo(CheckpointStatus.Corrupt));
+
+            encounter.ExpireMonsterDefeatFields(restored.ExpiresAt - .01);
+            Assert.That(encounter.MonsterDefeatFields.Count, Is.EqualTo(1));
+            encounter.ExpireMonsterDefeatFields(restored.ExpiresAt);
+            Assert.That(encounter.MonsterDefeatFields, Is.Empty);
+            Assert.That(encounter.CaptureCheckpoint(out var expired), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(expired.entities.monsterDefeatFields, Is.Null);
+
+            Combatant SpawnStill(string id, float x)
+            {
+                Assert.That(MapRoute.TryGround(new Vector2(x, -1200), out var point), Is.True);
+                var creature = encounter.SpawnMonster(point, id);
+                Assert.That(creature, Is.Not.Null);
+                creature.SetOrder(Order.Stop);
+                return creature;
+            }
+
+            static void Defeat(Combatant creature) =>
+                creature.ReceiveDirectHealthDamage(creature.Maximum, origin: MatchDamageOrigin.Status);
+        }
+
+        [UnityTest]
         public IEnumerator BruteAndCarrierPassivesRespectGameBoundariesAndRestore()
         {
             const string name = "Level three creature passives";

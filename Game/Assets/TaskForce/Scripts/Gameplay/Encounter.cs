@@ -237,6 +237,7 @@ namespace TaskForce.Rts
             double now = Time.timeAsDouble;
             AdvanceAutoMedicine(now);
             AdvanceAutomaticRecoveryItems(now);
+            ExpireMonsterDefeatFields(now);
             if (MatchEnded || squadVision == null || Time.time < nextMarkerScan) return;
             nextMarkerScan = Time.time + VisionSettings.scanInterval;
             FlareVision.RemoveExpired(Time.timeAsDouble);
@@ -694,6 +695,7 @@ namespace TaskForce.Rts
             if (MatchEnded || !enemy.TryClaimDefeat(generation)) return;
             CreatureLives.Remove(enemy.WorldEntityId, SurvivalWaves);
             if (enemy.IsRoaming) Roaming?.RecordDefeat();
+            ResolveMonsterDefeatArea(enemy, Time.timeAsDouble);
 
             var recipients = new List<UnitProgression>(squad.Count);
             Vector3 defeatPosition = enemy.transform.position;

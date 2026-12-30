@@ -27,8 +27,8 @@ namespace TaskForce.Rts
             new("infected-armored", 2, 1200, 60, 80, 2.9f, 30, 15, size: Medium, armor: HeavyArmor, healthLossReduction: .20),
             new("infected-toxic", 2, 400, 55, 75, 2.9f, 10, 10),
             new("mutant-bat", 2, 400, 50, 60, 3f, 5, 0, habitat: Air, size: Medium),
-            new("infected-soldier-burst", 2, 500, 55, 70, 2.9f, 10, 10, size: Small),
-            new("contaminated-mutant", 2, 550, 45, 60, 2.9f, 10, 10, size: Medium),
+            new("infected-soldier-burst", 2, 500, 55, 70, 2.9f, 10, 10, size: Small, defeatEffect: new(5, 200)),
+            new("contaminated-mutant", 2, 550, 45, 60, 2.9f, 10, 10, size: Medium, defeatEffect: new(20, 20, 60)),
             new("infected-soldier-ranged", 2, 500, 20, 30, 2.9f, 10, 10, 0.8f, size: Small),
 
             new("experiment-giant", 3, 5500, 110, 140, 2.8f, 35, 20, 1.5f, size: Large, armor: ThickHide),
@@ -103,6 +103,20 @@ namespace TaskForce.Rts
         }
     }
 
+    internal readonly struct MonsterDefeatEffect
+    {
+        internal readonly float Radius;
+        internal readonly int HealthLoss;
+        internal readonly double Duration;
+
+        internal MonsterDefeatEffect(float radius, int healthLoss, double duration = 0)
+        {
+            Radius = radius;
+            HealthLoss = healthLoss;
+            Duration = duration;
+        }
+    }
+
     internal sealed class Map01MonsterDesign
     {
         internal string Id { get; }
@@ -128,6 +142,7 @@ namespace TaskForce.Rts
         internal double HealthLossReduction { get; }
         internal double HealthLossReductionThreshold { get; }
         internal MonsterAura NearbyAura { get; }
+        internal MonsterDefeatEffect DefeatEffect { get; }
         // Concept key only. It does not resolve or load a Unity art asset.
         internal string VisualConceptId => "cosmic-horror/" + Id;
 
@@ -136,7 +151,7 @@ namespace TaskForce.Rts
             MonsterHabitat habitat = Ground, string size = null, string armor = null, bool stationary = false,
             bool provisionalHealth = false, float? bodyLengthMeters = null, string displayName = null, int? experience = null,
             float healthLossMoveBonus = 0, double healthLossMoveDuration = 0, double healthLossReduction = 0,
-            double healthLossReductionThreshold = 1, MonsterAura nearbyAura = default)
+            double healthLossReductionThreshold = 1, MonsterAura nearbyAura = default, MonsterDefeatEffect defeatEffect = default)
         {
             Id = id;
             DisplayName = displayName;
@@ -147,6 +162,7 @@ namespace TaskForce.Rts
             HealthLossReduction = healthLossReduction;
             HealthLossReductionThreshold = healthLossReductionThreshold;
             NearbyAura = nearbyAura;
+            DefeatEffect = defeatEffect;
             Grade = grade;
             Health = health;
             AttackMin = attackMin;

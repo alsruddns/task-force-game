@@ -49,6 +49,7 @@ namespace TaskForce.Rts
         internal readonly float MovementStat, AttackInterval, HealthLossMoveBonus;
         internal readonly double HealthLossMoveDuration, HealthLossReduction, HealthLossReductionThreshold;
         internal readonly MonsterAura NearbyAura;
+        internal readonly MonsterDefeatEffect DefeatEffect;
         internal readonly int? Defense;
         internal readonly float? BodyLengthMeters;
         internal readonly float? CriticalDefense;
@@ -84,6 +85,7 @@ namespace TaskForce.Rts
             HealthLossReduction = design?.HealthLossReduction ?? 0;
             HealthLossReductionThreshold = design?.HealthLossReductionThreshold ?? 1;
             NearbyAura = design?.NearbyAura ?? default;
+            DefeatEffect = design?.DefeatEffect ?? default;
             AttackInterval = design?.AttackInterval ?? grade.attackInterval;
             legacyCheckpointHealth = entry.legacyCheckpointHealth;
             InjuryChance = grade.injuryPercent / 100d;
