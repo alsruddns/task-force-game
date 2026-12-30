@@ -269,7 +269,7 @@ namespace TaskForce.Rts
                 append = false;
             }
 
-            if (skill?.Id == SkillCatalog.GroupFirstAidId)
+            if (skill == SkillCatalog.SelfAid || skill?.Id == SkillCatalog.GroupFirstAidId)
             {
                 if (!skill.TryRank(unit.Progression, out var rank)) return Fail(SkillResult.Locked);
                 if (!append)
@@ -280,8 +280,8 @@ namespace TaskForce.Rts
                 }
             }
 
-            // These support actions must be learned before accepting a command.
-            if (skill != null && (skill == SkillCatalog.SelfAid || skill.Target is SkillTargetKind.MapPoint or SkillTargetKind.Monster) &&
+            // Targeted actions must be learned before accepting a command.
+            if (skill?.Target is SkillTargetKind.MapPoint or SkillTargetKind.Monster &&
                 !skill.TryRank(unit.Progression, out _))
                 return Fail(SkillResult.Locked);
             MarkManualOrder();

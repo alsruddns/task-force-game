@@ -46,6 +46,42 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SelfAidPreservesMovementWhenUnavailableAndClearsMinorBleedingAtFullHealth()
+        {
+            yield return Deploy();
+            var selection = Object.FindFirstObjectByType<UnitSelection>();
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var unit = selection.Units[0];
+            var actor = unit.GetComponent<Combatant>();
+            var skill = SkillCatalog.SelfAid;
+            var origin = new Vector3(-1050, 0, -1200);
+            selection.SelectSingle(unit, false);
+            Assert.That(unit.Navigation.Agent.Warp(origin), Is.True);
+            Assert.That(unit.Progression.InvestSkill(GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+
+            command.QueueSelectedMove(origin + Vector3.left * 45);
+            Assert.That(unit.SkillOrders.Pending, Is.EqualTo(1));
+            double energy = actor.Energy;
+            Assert.That(actor.CurrentHealth, Is.EqualTo(actor.Maximum));
+            Assert.That(command.UseSkill(unit, skill, default, append: false), Is.EqualTo(SkillResult.NoBenefit));
+            Assert.That(unit.SkillOrders.Pending, Is.EqualTo(1));
+            Assert.That(actor.Energy, Is.EqualTo(energy));
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Charges, Is.EqualTo(1));
+
+            Assert.That(actor.TryApplyInjury(Injury.Bleeding, Time.timeAsDouble), Is.True);
+            Assert.That(command.UseSkill(unit, skill, default, append: false), Is.EqualTo(SkillResult.Applied));
+            Assert.That(actor.CanTreat(InjuryTreatment.SelfAid), Is.False);
+            Assert.That(actor.CurrentHealth, Is.EqualTo(actor.Maximum));
+            Assert.That(actor.Energy, Is.EqualTo(energy - 20));
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.EqualTo(30).Within(.01));
+
+            command.QueueSelectedMove(origin + Vector3.left * 45);
+            Assert.That(command.UseSkill(unit, skill, default, append: false), Is.EqualTo(SkillResult.Cooldown));
+            Assert.That(unit.SkillOrders.Pending, Is.EqualTo(1));
+            Assert.That(actor.Energy, Is.EqualTo(energy - 20));
+        }
+
+        [UnityTest]
         public IEnumerator NavMeshQueueSkipsUnreachableMoveAndCompletesGroundSupportInRange()
         {
             yield return Deploy();
