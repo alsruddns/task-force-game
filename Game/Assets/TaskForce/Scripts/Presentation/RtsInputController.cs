@@ -276,6 +276,11 @@ namespace TaskForce.Rts
                 (select.WasPressedThisFrame() || moveOrder.WasPressedThisFrame() || worldOrderPressed))
                 return;
             ReadGroupShortcuts(keys, Application.isFocused, overUi, focus, Time.unscaledTimeAsDouble);
+            if (menu?.BlocksWorldInput == true)
+            {
+                CancelGesture();
+                return;
+            }
             if (keys != null && command.IsMapPreview && !overUi && focus == null)
             {
                 for (int slot = 0; slot < UnitInventory.SlotCount; slot++)

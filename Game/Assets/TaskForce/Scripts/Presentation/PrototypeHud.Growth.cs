@@ -20,6 +20,7 @@ namespace TaskForce.Rts
         private Text growthPlanLabel;
         private Text growthToggleLabel, growthPoints, growthNote, growthSelectionHint;
         private bool growthOpen, growthSkills;
+        private int skillInvestmentSelectionChangedOn = -1;
         private readonly GrowthRow[] attributeRows = new GrowthRow[GrowthInvestment.AttributeCount];
         private readonly GrowthRow[] skillRows = new GrowthRow[GrowthInvestment.SkillCount];
 
@@ -103,7 +104,7 @@ namespace TaskForce.Rts
 
         internal void InvestFromSkillPanel(GrowthSkill skill)
         {
-            if (!SkillInvestmentOpen || LiveGrowthPlanOpen) return;
+            if (!SkillInvestmentOpen || LiveGrowthPlanOpen || skillInvestmentSelectionChangedOn == Time.frameCount) return;
             var row = skillRows[(int)skill];
             var unit = row.Unit;
             if (command.InvestSkill(unit, skill, row.Rank) == InvestmentResult.Applied &&

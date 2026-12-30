@@ -3447,6 +3447,67 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SkillInvestmentSelectionChangeRejectsSameFrameInputAndRestoresSeparateBalances()
+        {
+            const string saveName = "Independent skill investment";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+
+            var hud = Object.FindFirstObjectByType<PrototypeHud>();
+            var selection = command.GetComponent<UnitSelection>();
+            var menu = command.GetComponent<FormationPanel>();
+            var first = command.SquadMembers[0];
+            var second = command.SquadMembers[1];
+            string firstId = first.UnitId;
+            string secondId = second.UnitId;
+            selection.SelectSingle(first, false);
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            var investTraining = GameObject.Find("Invest Training").GetComponent<Button>();
+
+            selection.SelectSingle(second, false);
+            Assert.That(hud.SkillInvestmentOpen, Is.True);
+            Assert.That(GameObject.Find("Growth Points").GetComponent<Text>().text,
+                Is.EqualTo(UiText.Get("GrowthPoints", second.name, second.Progression.Level,
+                    second.Progression.AttributePoints, second.Progression.SkillPoints)));
+            Assert.That(menu.BlocksWorldInput, Is.True);
+            investTraining.onClick.Invoke();
+            hud.InvestFromSkillPanel(GrowthSkill.Training);
+            Assert.That(first.Progression.SkillPoints, Is.EqualTo(1));
+            Assert.That(second.Progression.SkillPoints, Is.EqualTo(1));
+
+            yield return null;
+            selection.SelectSquad();
+            Assert.That(hud.SkillInvestmentOpen, Is.False);
+            Assert.That(menu.BlocksWorldInput, Is.True);
+            investTraining.onClick.Invoke();
+            Assert.That(first.Progression.SkillPoints, Is.EqualTo(1));
+            Assert.That(second.Progression.SkillPoints, Is.EqualTo(1));
+
+            yield return null;
+            selection.SelectSingle(second, false);
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            investTraining.onClick.Invoke();
+            Assert.That(second.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(1));
+            Assert.That(second.Progression.SkillPoints, Is.Zero);
+            Assert.That(first.Progression.SkillPoints, Is.EqualTo(1));
+            Assert.That(hud.SkillInvestmentOpen, Is.False);
+            Assert.That(menu.BlocksWorldInput, Is.True);
+
+            yield return SaveGeneratorAndReturn(profile, saveName);
+            (command, _) = ContinueGeneratorSave(profile, saveName);
+            Assert.That(command.SquadMembers.Single(unit => unit.UnitId == firstId).Progression.SkillPoints, Is.EqualTo(1));
+            var restored = command.SquadMembers.Single(unit => unit.UnitId == secondId).Progression;
+            Assert.That(restored.SkillPoints, Is.Zero);
+            Assert.That(restored.SkillRank(GrowthSkill.Training), Is.EqualTo(1));
+        }
+
+        [UnityTest]
         public IEnumerator MedicGrowthPreviewsNextAidAndRevivalRanksAfterContinue()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
@@ -3479,6 +3540,10 @@ namespace TaskForce.Rts.Tests
             Click("Invest Q");
             Assert.That(progress.SkillRank(GrowthSkill.Q), Is.EqualTo(1));
             Assert.That(progress.SkillPoints, Is.EqualTo(unspent - 1));
+            var growthHud = Object.FindFirstObjectByType<PrototypeHud>();
+            Assert.That(growthHud.SkillInvestmentOpen, Is.False);
+            yield return null;
+            Assert.That(growthHud.ToggleSkillInvestment(), Is.True);
             AssertGrowthRow(GrowthSkill.Q, ClassSkills.FirstAid, 1, UiText.Get("GrowthMedicAidNext", 200));
 
             Assert.That(GameObject.Find("Invest Q").GetComponentInChildren<Text>().text,

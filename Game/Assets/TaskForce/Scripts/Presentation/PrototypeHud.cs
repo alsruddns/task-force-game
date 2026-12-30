@@ -570,7 +570,14 @@ namespace TaskForce.Rts
                 lastInstallationWork = null;
             RefreshStatusText();
             RefreshSelectionLabel();
-            Inspect(count == 1 ? selection.Selected[0] : null);
+            var nextInspected = count == 1 ? selection.Selected[0] : null;
+            if (SkillInvestmentOpen && nextInspected != inspectedUnit)
+            {
+                // A press from the old panel must neither invest for the new unit nor reach the world.
+                skillInvestmentSelectionChangedOn = Time.frameCount;
+                command.GetComponent<FormationPanel>()?.SuppressWorldInputForFrame();
+            }
+            Inspect(nextInspected);
             BindSupplies(inspectedUnit);
             if (inspectedUnit == null) detailsOpen = false;
             RefreshDetails();
