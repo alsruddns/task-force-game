@@ -5771,6 +5771,128 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SniperVulnerabilityUsesMonsterSelectionAndRestoresStateAndReservation()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile(1000);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = "Sniper vulnerability";
+            if (GameObject.Find("Unlock sniper")?.GetComponent<Button>()?.interactable == true)
+                Click("Unlock sniper");
+            Click("Add Sniper (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+            yield return null;
+
+            var member = command.SquadMembers.Single();
+            var actor = member.GetComponent<Combatant>();
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            var input = command.GetComponent<RtsInputController>();
+            var skill = command.ActiveDefinition(GrowthSkill.W);
+            Assert.That(skill, Is.SameAs(ClassSkills.SniperVulnerability));
+            input.PressSkill(GrowthSkill.W, append: false);
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Locked));
+            member.Progression.AwardExperience(10000);
+            var hud = Object.FindFirstObjectByType<PrototypeHud>();
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            Click("Invest W");
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            for (int i = 1; i < 4; i++)
+                Assert.That(actor.InvestSkill(GrowthSkill.W, i), Is.EqualTo(InvestmentResult.Applied));
+
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var origin), Is.True);
+            Assert.That(member.Navigation.Agent.Warp(origin), Is.True);
+            var marked = SpawnStillCreature(origin + Vector3.forward * 16);
+            var other = SpawnStillCreature(origin + Vector3.forward * 24);
+            var markedId = marked.WorldEntityId;
+            var otherId = other.WorldEntityId;
+            double energy = actor.Energy;
+
+            input.PressSkill(GrowthSkill.W, append: false);
+            Assert.That(input.AimingSkill, Is.True);
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(input.AimingSkill, Is.False);
+            Assert.That(Cast(actor), Is.EqualTo(SkillResult.InvalidTarget));
+            Assert.That(actor.Energy, Is.EqualTo(energy));
+            Assert.That(actor.TrySpendEnergy(energy), Is.True);
+            Assert.That(Cast(marked), Is.EqualTo(SkillResult.Energy));
+            actor.ReceiveInstallationEnergy(energy);
+
+            var camera = Camera.main;
+            var anchor = marked.transform.position + Vector3.up;
+            camera.transform.SetPositionAndRotation(anchor + Vector3.up * 120, Quaternion.Euler(90, 0, 0));
+            Physics.SyncTransforms();
+            input.PressSkill(GrowthSkill.W, append: false);
+            input.ConfirmAimedSkill(camera.WorldToScreenPoint(anchor));
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+            Assert.That(actor.Energy, Is.EqualTo(energy - 50));
+            Assert.That(member.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.EqualTo(60).Within(.01));
+            Assert.That(Cast(other), Is.EqualTo(SkillResult.Cooldown));
+
+            Assert.That(skill.TryGetRank(1, out var weaker), Is.True);
+            Assert.That(actor.TrySniperVulnerability(marked, weaker), Is.True);
+            CheckHealthChange(marked, 130);
+            CheckHealthChange(other, 100);
+
+            command.QueueSelectedMove(origin + Vector3.back * 20);
+            input.PressSkill(GrowthSkill.W, append: true);
+            Assert.That(input.SubmitAimedSkill(new SkillTarget(default, monster: other), append: true), Is.Not.EqualTo(SkillResult.Applied));
+            Assert.That(member.SkillOrders.CaptureDeferred(Time.timeAsDouble).Last().targetWorld, Is.EqualTo(otherId.ToString("N")));
+            const string saveName = "Sniper creature state";
+            yield return SaveGeneratorAndReturn(profile, saveName);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, saveName);
+            encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            member = command.SquadMembers.Single();
+            Assert.That(member.SkillOrders.CaptureDeferred(Time.timeAsDouble).Last().targetWorld, Is.EqualTo(otherId.ToString("N")));
+            Assert.That(command.CancelSelectedSkills(), Is.True);
+            var restored = encounter.Actors.Single(creature => creature.WorldEntityId == markedId);
+            var record = saved.entities.monsters.Single(creature => creature.id == markedId.ToString("N"));
+            Assert.That(record.vulnerability, Is.EqualTo(.30));
+            Assert.That(record.vulnerabilityRemaining, Is.GreaterThan(0).And.LessThanOrEqualTo(30));
+            Assert.That(member.SkillOrders.Read(skill, Time.timeAsDouble).Status, Is.EqualTo(SkillResult.Cooldown));
+            CheckHealthChange(restored, 130);
+            float scale = Time.timeScale;
+            try
+            {
+                Time.timeScale = 20;
+                yield return new WaitForSeconds(31);
+            }
+            finally { Time.timeScale = scale; }
+            CheckHealthChange(restored, 100);
+
+            Combatant SpawnStillCreature(Vector3 point)
+            {
+                var creature = encounter.SpawnMonster(point, "titan");
+                Assert.That(creature, Is.Not.Null);
+                creature.SetOrder(Order.Stop);
+                return creature;
+            }
+
+            SkillResult Cast(Combatant creature)
+            {
+                input.PressSkill(GrowthSkill.W, append: false);
+                Assert.That(input.AimingSkill, Is.True);
+                return input.SubmitAimedSkill(new SkillTarget(default, monster: creature));
+            }
+
+            static void CheckHealthChange(Combatant creature, double expected)
+            {
+                double health = creature.Health;
+                creature.ReceiveDirectHealthDamage(100);
+                Assert.That(health - creature.Health, Is.EqualTo(expected).Within(.001));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RiotStunAreaUsesSelectedGroundAndRestoresMonsterState()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

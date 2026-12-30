@@ -630,6 +630,8 @@ namespace TaskForce.Rts
             ["SkillFirepower"] = ("Firepower", "화력 강화"),
             ["SkillFirepowerRemaining"] = ("Firepower {0}s", "화력 강화 {0}초"),
             ["SkillRiotBreakthroughTooltip"] = ("{0} · Move {1}m straight on clear ground\nBase {2} MP · Base CD {3}s\n{4}m path width · Monsters: {5} HP loss, {6}s stun, up to {7}m outward",  "{0} · 막힘 없는 지면을 {1}m 직선 이동\n기본 {2} MP · 기본 쿨타임 {3}초\n경로 폭 {4}m · 괴수 HP {5} 감소, {6}초 기절, 바깥쪽 최대 {7}m 이동"),
+            ["SkillSniperVulnerability"] = ("Mark vulnerability", "타겟 지정"),
+            ["SkillSniperVulnerabilityTooltip"] = ("{0} · Monster HP loss +{1:0}% for {2}s\nBase {3} MP · Base CD {4}s", "{0} · {2}초간 괴수가 받는 HP 감소량 +{1:0}%\n기본 {3} MP · 기본 쿨타임 {4}초"),
             ["SkillRiotStunArea"] = ("Flash stun", "섬광탄 투척"),
             ["SkillRiotStunAreaTooltip"] = ("{0} · Monsters in {1}m stunned for {2}s\nBase {3} MP · Base CD {4}s", "{0} · 반경 {1}m 내 괴수 행동불가 {2}초\n기본 {3} MP · 기본 쿨타임 {4}초"),
             ["SkillRiotBreakthrough"] = ("Breakthrough", "전선 돌파"),

@@ -455,6 +455,7 @@ namespace TaskForce.Rts
         private void OnDisable()
         {
             stunnedUntil = 0;
+            healthVulnerability = healthVulnerabilityUntil = 0;
             traits?.ClearCombatInstinct();
             CancelMagazineAction();
             squadMember?.Inventory?.CancelUse();
@@ -536,7 +537,7 @@ namespace TaskForce.Rts
             if (result.ShieldLoss <= 0 && result.HealthLoss <= 0) return;
             double beforeHp = health, beforeShield = Shield + TemporaryShield;
             SpendProtection(result.ShieldLoss);
-            health -= result.HealthLoss;
+            health -= ApplyHealthVulnerability(result.HealthLoss, Time.timeAsDouble);
             if (health <= 0 && allowLastStand && squadMember?.HasExtracted == false && traits?.TrySaveLife() == true)
                 health = 1;
             encounter.Statistics?.Damage(source, squadMember, Enemy, MonsterGrade, origin,

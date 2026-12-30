@@ -114,9 +114,9 @@ namespace TaskForce.Rts
             return SkillInputResult;
         }
 
-        private void ConfirmAimedSkill(Vector2 position)
+        internal void ConfirmAimedSkill(Vector2 position)
         {
-            Combatant ally = null;
+            Combatant ally = null, monster = null;
             InstalledStructure structure = null;
             Vector3 point = default;
             bool found;
@@ -124,6 +124,15 @@ namespace TaskForce.Rts
             {
                 ally = command.ActiveEncounter.PickCorpse(cameraController.ViewCamera, position);
                 found = ally != null;
+            }
+            else if (aimedSkill.Target == SkillTargetKind.Monster)
+            {
+                var camera = cameraController.ViewCamera;
+                found = Physics.Raycast(camera.ScreenPointToRay(position), out var hit, camera.farClipPlane,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                if (found) monster = hit.collider.GetComponentInParent<Combatant>();
+                found = skillSource != null && skillSource.TryGetComponent<Combatant>(out var caster) &&
+                    caster.IsValidMonsterStatusTarget(monster);
             }
             else if (aimedSkill.Target == SkillTargetKind.Installation)
             {
@@ -136,7 +145,7 @@ namespace TaskForce.Rts
                 found = unit != null && unit.TryGetComponent(out ally);
             }
             else found = TryPickGround(position, out point);
-            if (found) SubmitAimedSkill(new SkillTarget(point, ally, placementYaw, structure), shift.IsPressed());
+            if (found) SubmitAimedSkill(new SkillTarget(point, ally, placementYaw, structure, monster), shift.IsPressed());
             else
             {
                 SkillInputResult = SkillResult.InvalidTarget;

@@ -141,6 +141,7 @@ namespace TaskForce.Rts
         public Order order;
         public double health, maximum, shield, shieldMaximum, shieldDelay;
         public double attackRemaining, repathRemaining, holdRemaining, stun, suppression, patrol;
+        public double vulnerability, vulnerabilityRemaining;
         public float suppressionFraction;
         public Rect regionBounds;
         public RandomCheckpoint patrolRandom;
@@ -151,7 +152,7 @@ namespace TaskForce.Rts
         private bool ValidDirect => usesCatalog && floor == 0 && generation == 1 && miniBossHealth == 0 &&
             wave == 0 && string.IsNullOrEmpty(spawnPoint) && string.IsNullOrEmpty(region) &&
             string.IsNullOrEmpty(targetUnit) && targetGeneration == 0 && order == Order.Stop &&
-            shield == 0 && shieldMaximum == 0 && !stopped && DirectMovement.Valid &&
+            shield == 0 && shieldMaximum == 0 && vulnerability == 0 && vulnerabilityRemaining == 0 && !stopped && DirectMovement.Valid &&
             NeutralCreatureCheckpoint.TryDefinition(definition, out var entry) &&
             grade == entry.Grade && maximum == entry.Health && double.IsFinite(health) && health > 0 && health <= maximum;
 
@@ -179,6 +180,8 @@ namespace TaskForce.Rts
             CheckpointNumber.Time(shieldDelay) && CheckpointNumber.Time(attackRemaining) &&
             CheckpointNumber.Time(repathRemaining) && CheckpointNumber.Time(holdRemaining) &&
             CheckpointNumber.Time(stun) && CheckpointNumber.Time(suppression) && CheckpointNumber.Time(patrol) &&
+            (vulnerabilityRemaining == 0 ? vulnerability == 0 : usesCatalog && CheckpointNumber.Time(vulnerabilityRemaining) &&
+                vulnerabilityRemaining <= ClassSkills.SniperVulnerabilityDuration && ClassSkills.IsSniperVulnerabilityFraction(vulnerability)) &&
             float.IsFinite(suppressionFraction) && suppressionFraction is >= 0 and <= 1 &&
             (source == MonsterSpawnSource.Wave ? wave > 0 && !string.IsNullOrEmpty(spawnPoint) :
                 wave == 0 && string.IsNullOrEmpty(spawnPoint)) &&

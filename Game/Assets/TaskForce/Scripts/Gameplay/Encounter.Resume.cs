@@ -133,7 +133,7 @@ namespace TaskForce.Rts
                 actor.RestoreTarget(row.worldTarget ? Find(monsters, row.worldTargetId) :
                     Find(allies, row.targetUnit), row.targetGeneration);
                 if (row.life != SquadLife.Active) continue;
-                command.RestoreOrders(this, actor.InstallationOwner, row, allies, structures, resume.Entities.Supplies, now);
+                command.RestoreOrders(this, actor.InstallationOwner, row, allies, monsters, structures, resume.Entities.Supplies, now);
             }
 
             if (saved.installationOrders != null)

@@ -173,6 +173,8 @@ namespace TaskForce.Rts
             (kind == "objective" ? SurvivalObjectiveRules.IsPlayable(targetObjective) && stage <= 1 :
                 string.IsNullOrEmpty(targetObjective)) &&
             (kind != "skill" || (!string.IsNullOrEmpty(skill) && SkillCatalog.Find(skill) != null)) &&
+            (skill != ClassSkills.SniperVulnerabilityId || (kind == "skill" && stage == 0 && targetGeneration > 0 &&
+                string.IsNullOrEmpty(targetUnit) && Guid.TryParseExact(targetWorld, "N", out var monsterId) && monsterId != Guid.Empty)) &&
             (string.IsNullOrEmpty(supportActionId) ||
                 (kind == "skill" && UnitSkillOrders.HasSupportPresentation(skill) &&
                  Guid.TryParseExact(supportActionId, "N", out var actionId) && actionId != Guid.Empty)) &&

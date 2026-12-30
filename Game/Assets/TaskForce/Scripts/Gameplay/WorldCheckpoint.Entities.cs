@@ -35,6 +35,8 @@ namespace TaskForce.Rts
             nextPath = (float)(now + saved.repathRemaining);
             nextHoldScan = (float)(now + saved.holdRemaining);
             stunnedUntil = now + saved.stun;
+            healthVulnerability = saved.vulnerability;
+            healthVulnerabilityUntil = now + saved.vulnerabilityRemaining;
             suppressionUntil = now + saved.suppression;
             suppression = saved.suppressionFraction;
             if (saved.hasDestination && !GetComponent<CreatureNavigation>().SetDestination(saved.destination)) return false;
@@ -62,6 +64,8 @@ namespace TaskForce.Rts
                 holdRemaining = CheckpointNumber.Remaining(nextHoldScan, now), stun = CheckpointNumber.Remaining(stunnedUntil, now),
                 suppression = CheckpointNumber.Remaining(suppressionUntil, now),
                 suppressionFraction = suppressionUntil > now ? suppression : 0,
+                vulnerability = healthVulnerabilityUntil > now ? healthVulnerability : 0,
+                vulnerabilityRemaining = CheckpointNumber.Remaining(healthVulnerabilityUntil, now),
                 patrol = CheckpointNumber.Remaining(nextPatrol, now), patrolRandom = roamingRandom?.Snapshot ?? default
             };
         }

@@ -161,7 +161,8 @@ namespace TaskForce.Rts
                 request.Skill != null ? "skill" : "move",
             skill = request.Skill?.Id, supportActionId = request.SupportActionId, targetUnit = request.Target.Ally?.InstallationOwner?.UnitId,
             targetGeneration = request.Target.CapturedLifeGeneration,
-            targetWorld = request.Supply?.EntityId.ToString("N") ?? request.Target.Structure?.EntityId.ToString("N"),
+            targetWorld = request.Supply?.EntityId.ToString("N") ?? request.Target.Structure?.EntityId.ToString("N") ??
+                request.Target.Monster?.WorldEntityId.ToString("N"),
             targetRevision = request.SupplyRevision,
             targetObjective = request.ObjectiveId,
             point = request.Supply != null ? request.Supply.Position : request.Target.Structure != null
@@ -265,7 +266,7 @@ namespace TaskForce.Rts
             }
 
             // These support actions must be learned before accepting a command.
-            if (skill != null && (skill == SkillCatalog.SelfAid || skill.Target == SkillTargetKind.MapPoint) &&
+            if (skill != null && (skill == SkillCatalog.SelfAid || skill.Target is SkillTargetKind.MapPoint or SkillTargetKind.Monster) &&
                 !skill.TryRank(unit.Progression, out _))
                 return Fail(SkillResult.Locked);
             MarkManualOrder();
@@ -300,7 +301,7 @@ namespace TaskForce.Rts
             target.Resolve(skill.Target, actor, out var point) && InSkillRange(skill, target, point, rank);
 
         private bool InSkillRange(SkillDefinition skill, SkillTarget target, Vector3 point, SkillRankData rank) =>
-            (skill.Target is SkillTargetKind.Placement or SkillTargetKind.Installation or SkillTargetKind.MapPoint || skill.Id == ClassSkills.RadioSupplyId ||
+            (skill.Target is SkillTargetKind.Placement or SkillTargetKind.Installation or SkillTargetKind.MapPoint or SkillTargetKind.Monster || skill.Id == ClassSkills.RadioSupplyId ||
                 (actor.transform.position - point).sqrMagnitude <= rank.Range * rank.Range) &&
             (!skill.RequiresContact || target.Ally == null || target.Ally == actor || actor.CanReachUnitSupport(point));
 
@@ -332,7 +333,7 @@ namespace TaskForce.Rts
             foreach (var pair in saved) recharges.Add(SkillCatalog.Assigned(actor.ClassRole, pair.Key), pair.Value);
         }
 
-        internal bool RestoreRequest(PendingSquadAction saved, double now, Combatant ally, InstalledStructure structure,
+        internal bool RestoreRequest(PendingSquadAction saved, double now, Combatant ally, Combatant monster, InstalledStructure structure,
             SupplyCrate crate, Func<Vector3, float, bool> move, Func<Combatant, bool> recover, Func<SkillResult> pointContact,
             float contactRadius, Func<SupplyActionResult> take, Action<SupplyActionResult> report, bool resumedPath,
             Action<SkillResult> reportObjective)
@@ -345,7 +346,7 @@ namespace TaskForce.Rts
             }
             var request = new Request
             {
-                Skill = skill, Target = new SkillTarget(saved.point, ally, saved.yaw, structure),
+                Skill = skill, Target = new SkillTarget(saved.point, ally, saved.yaw, structure, monster),
                 SupportActionId = string.IsNullOrEmpty(saved.supportActionId) ? null : saved.supportActionId,
                 Supply = crate, SupplyRevision = saved.targetRevision, Move = move,
                 ClearsGroundSupply = saved.kind == "clear-supply",
@@ -353,6 +354,7 @@ namespace TaskForce.Rts
                 TakeSupply = take, ReportSupply = report, ObjectiveId = string.IsNullOrEmpty(saved.targetObjective) ? null : saved.targetObjective, ReportObjective = reportObjective
             };
             if ((!string.IsNullOrEmpty(saved.targetUnit) && (ally == null || ally.LifeGeneration != saved.targetGeneration)) ||
+                (skill?.Target == SkillTargetKind.Monster && (monster == null || monster.LifeGeneration != saved.targetGeneration)) ||
                 ((saved.kind is "world" or "clear-supply") && (crate == null || crate.Revision != saved.targetRevision ||
                     (saved.kind == "clear-supply" && crate.Position != saved.point))) ||
                 (saved.kind is "boarding" or "objective" && pointContact == null) ||

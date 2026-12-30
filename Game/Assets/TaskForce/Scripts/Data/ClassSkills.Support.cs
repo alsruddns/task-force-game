@@ -109,6 +109,25 @@ namespace TaskForce.Rts
             }, null, labelKey: "SkillReconRadar",
             tryCommit: (actor, target, rank) => actor.InstallReconRadar(target.Point, target.Yaw, rank));
 
+        internal const string SniperVulnerabilityId = "sniper-vulnerability";
+        internal const double SniperVulnerabilityDuration = 30;
+        internal static readonly SkillDefinition SniperVulnerability = new(SniperVulnerabilityId, GrowthSkill.W, 1,
+            SkillDelivery.Instant, SkillTargetKind.Monster, new SkillRankData[]
+            {
+                new(50, 60, duration: SniperVulnerabilityDuration, healthVulnerability: .15),
+                new(50, 60, duration: SniperVulnerabilityDuration, healthVulnerability: .20),
+                new(50, 60, duration: SniperVulnerabilityDuration, healthVulnerability: .25),
+                new(50, 60, duration: SniperVulnerabilityDuration, healthVulnerability: .30)
+            }, null, labelKey: "SkillSniperVulnerability",
+            tryCommit: (actor, target, rank) => actor.TrySniperVulnerability(target.Monster, rank));
+
+        internal static bool IsSniperVulnerabilityFraction(double fraction)
+        {
+            for (int level = 1; level <= GrowthInvestment.Limit; level++)
+                if (SniperVulnerability.TryGetRank(level, out var rank) && rank.HealthVulnerability == fraction) return true;
+            return false;
+        }
+
         internal const string RiotStunAreaId = "riot-stun-area";
         internal static readonly SkillDefinition RiotStunArea = new(RiotStunAreaId, GrowthSkill.E, 1,
             SkillDelivery.Instant, SkillTargetKind.MapPoint, new SkillRankData[]

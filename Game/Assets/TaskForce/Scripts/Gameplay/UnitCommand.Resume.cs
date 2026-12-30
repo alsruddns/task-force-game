@@ -95,7 +95,8 @@ namespace TaskForce.Rts
         }
 
         internal void RestoreOrders(Encounter encounter, SquadUnit unit, SquadMemberCheckpoint saved,
-            IReadOnlyDictionary<string, Combatant> allies, IReadOnlyDictionary<string, InstalledStructure> structures,
+            IReadOnlyDictionary<string, Combatant> allies, IReadOnlyDictionary<string, Combatant> monsters,
+            IReadOnlyDictionary<string, InstalledStructure> structures,
             IReadOnlyDictionary<string, SupplyCrate> supplies, double now)
         {
             var queue = unit.SkillOrders;
@@ -111,6 +112,7 @@ namespace TaskForce.Rts
                 if (row.kind == "skill" && skill == null)
                     throw new InvalidOperationException("Saved skill is not assigned to its caster.");
                 var ally = Encounter.Find(allies, row.targetUnit);
+                var monster = skill?.Target == SkillTargetKind.Monster ? Encounter.Find(monsters, row.targetWorld) : null;
                 var structure = Encounter.Find(structures, row.targetWorld);
                 var supply = Encounter.Find(supplies, row.targetWorld);
                 var evacuation = encounter.Evacuation;
@@ -129,7 +131,7 @@ namespace TaskForce.Rts
                     (!groundPickupContact || unit.Navigation.CanReachDirectlyFrom(saved.destination, supply.Position)) &&
                     (!allySupportContact || CanResumeAllyApproach(encounter, unit, skill, ally, saved.destination)) &&
                     RestorePath(unit.Navigation, saved.destination, contact, row.kind == "move" && saved.automaticPickupTravel);
-                if (!queue.RestoreRequest(row, now, ally, structure, supply,
+                if (!queue.RestoreRequest(row, now, ally, monster, structure, supply,
                     (point, radius) => TryQueuedMove(unit.Navigation, point, radius, contact, ordinaryTravel: row.kind == "move"),
                     row.kind == "recovery" ? target => encounter.RecoverCorpseItem(unit, target) == SupplyActionResult.ItemsTransferred : null,
                     pointContact, objective != null ? encounter.ObjectiveContactRange : evacuation.BoardingRadius,

@@ -65,6 +65,28 @@ namespace TaskForce.Rts
         internal bool CanStartReconLeap(Vector3 point, float range) => CanSprintOrJump &&
             (point - transform.position).sqrMagnitude <= range * range;
 
+        private double healthVulnerability, healthVulnerabilityUntil;
+
+        internal bool IsValidMonsterStatusTarget(Combatant target) => target != null && target.encounter == encounter &&
+            target.Enemy && target.Monster != null && target.CanReceiveMatchEffects;
+
+        internal bool TrySniperVulnerability(Combatant target, SkillRankData rank)
+        {
+            if (ClassRole != ClassSkills.Sniper || !CanUseSkill || !IsValidMonsterStatusTarget(target) ||
+                !encounter.IsSpotted(target)) return false;
+
+            double now = Time.timeAsDouble;
+            if (rank.HealthVulnerability >= target.healthVulnerability || now >= target.healthVulnerabilityUntil)
+            {
+                target.healthVulnerability = rank.HealthVulnerability;
+                target.healthVulnerabilityUntil = now + rank.Duration;
+            }
+            return true;
+        }
+
+        private double ApplyHealthVulnerability(double healthLoss, double now) =>
+            now < healthVulnerabilityUntil ? Math.Min(health, healthLoss * (1 + healthVulnerability)) : healthLoss;
+
         internal bool TryRiotStunArea(Vector3 center, SkillRankData rank)
         {
             var floors = encounter.PlacementFloors;

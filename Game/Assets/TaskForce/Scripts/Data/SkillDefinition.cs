@@ -4,20 +4,20 @@ using UnityEngine;
 namespace TaskForce.Rts
 {
     internal enum SkillDelivery { Instant, VisualTravel, Delayed, Sustained }
-    internal enum SkillTargetKind { Self, Point, Ally, Support, Corpse, Placement, Installation, MapPoint }
+    internal enum SkillTargetKind { Self, Point, Ally, Support, Corpse, Placement, Installation, MapPoint, Monster }
     internal enum SkillResult { None, Queued, Moving, Preparing, Active, Applied, Cancelled, Unsupported, Locked, Blocked, Energy, Cooldown, InvalidTarget, NoPath, NoBenefit, NoLoot, Silenced }
 
     internal readonly struct SkillRankData
     {
         internal readonly int Energy, Charges, Healing, RevivalPercent, InstallationHealth, HealthRecovery, ContactHealthLoss;
         internal readonly double Cooldown, Preparation, Delay, Duration, Tick;
-        internal readonly double AccuracyBonus, CriticalChanceBonus, CriticalDamageBonus;
+        internal readonly double AccuracyBonus, CriticalChanceBonus, CriticalDamageBonus, HealthVulnerability;
         internal readonly float Range, VisualSpeed, MovementBonus, IntervalReduction, AreaRadius, CooldownReduction, AttackBonus;
 
         internal SkillRankData(int energy, double cooldown, int charges = 1, float range = 0, double preparation = 0,
             double delay = 0, double duration = 0, double tick = 0, float visualSpeed = 0,
             int healing = 0, float movementBonus = 0, float intervalReduction = 0, int revivalPercent = 0, float areaRadius = 0, float cooldownReduction = 0, float attackBonus = 0, int installationHealth = 0,
-            double accuracyBonus = 0, double criticalChanceBonus = 0, double criticalDamageBonus = 0, int healthRecovery = 0, int contactHealthLoss = 0)
+            double accuracyBonus = 0, double criticalChanceBonus = 0, double criticalDamageBonus = 0, int healthRecovery = 0, int contactHealthLoss = 0, double healthVulnerability = 0)
         {
             Energy = energy;
             Cooldown = cooldown;
@@ -31,6 +31,7 @@ namespace TaskForce.Rts
             Healing = healing;
             HealthRecovery = healthRecovery;
             ContactHealthLoss = contactHealthLoss;
+            HealthVulnerability = healthVulnerability;
             MovementBonus = movementBonus;
             IntervalReduction = intervalReduction;
             RevivalPercent = revivalPercent;
@@ -47,19 +48,21 @@ namespace TaskForce.Rts
     internal readonly struct SkillTarget
     {
         internal readonly Vector3 Point;
-        internal readonly Combatant Ally;
+        internal readonly Combatant Ally, Monster;
         internal readonly float Yaw;
         internal readonly InstalledStructure Structure;
         private readonly int lifeGeneration;
         internal int CapturedLifeGeneration => lifeGeneration;
 
-        internal SkillTarget(Vector3 point, Combatant ally = null, float yaw = 0, InstalledStructure structure = null)
+        internal SkillTarget(Vector3 point, Combatant ally = null, float yaw = 0, InstalledStructure structure = null,
+            Combatant monster = null)
         {
             Point = point;
             Ally = ally;
             Yaw = yaw;
             Structure = structure;
-            lifeGeneration = ally != null ? ally.LifeGeneration : 0;
+            Monster = monster;
+            lifeGeneration = monster != null ? monster.LifeGeneration : ally != null ? ally.LifeGeneration : 0;
         }
 
         internal bool IsCurrent(Combatant caster) => caster.IsValidSupportTarget(Ally) && Ally.LifeGeneration == lifeGeneration;
@@ -67,6 +70,11 @@ namespace TaskForce.Rts
         internal bool Resolve(SkillTargetKind kind, Combatant caster, out Vector3 point)
         {
             point = kind is SkillTargetKind.Point or SkillTargetKind.Placement or SkillTargetKind.MapPoint ? Point : caster.transform.position;
+            if (kind == SkillTargetKind.Monster)
+            {
+                if (!caster.IsValidMonsterStatusTarget(Monster) || Monster.LifeGeneration != lifeGeneration) return false;
+                point = Monster.transform.position;
+            }
             if (kind == SkillTargetKind.Installation)
             {
                 if (Structure == null || !Structure.Active) return false;
@@ -115,7 +123,8 @@ namespace TaskForce.Rts
                     !Valid(rank.Range) || !Valid(rank.Delay) || !Valid(rank.Duration) || !Valid(rank.Tick) ||
                     !Valid(rank.VisualSpeed) || rank.Healing < 0 || rank.HealthRecovery < 0 || rank.ContactHealthLoss < 0 || rank.InstallationHealth < 0 || !Valid(rank.MovementBonus) ||
                     !Valid(rank.IntervalReduction) || rank.RevivalPercent is < 0 or > 100 ||
-                    !Valid(rank.AreaRadius) || !Valid(rank.CooldownReduction) || rank.CooldownReduction > 1 || !Valid(rank.AttackBonus) ||
+                    !Valid(rank.AreaRadius) || !Valid(rank.HealthVulnerability) || rank.HealthVulnerability > 1 ||
+                    !Valid(rank.CooldownReduction) || rank.CooldownReduction > 1 || !Valid(rank.AttackBonus) ||
                     !Valid(rank.AccuracyBonus) || rank.AccuracyBonus > 1 ||
                     !Valid(rank.CriticalChanceBonus) || rank.CriticalChanceBonus > 1 || !Valid(rank.CriticalDamageBonus) ||
                     (marksmanship && (rank.Energy != 0 || rank.Cooldown != 0 || rank.Charges != 1)) ||
