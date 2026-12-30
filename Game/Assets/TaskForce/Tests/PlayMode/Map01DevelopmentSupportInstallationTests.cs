@@ -10,6 +10,80 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentSupportInstallationTests
     {
         [UnityTest]
+        public IEnumerator InventoryBarricadeKeepsItsItemAndConditionThroughPlacementAndRecovery()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+
+            var panel = command.OpenDevelopmentRoster();
+            try
+            {
+                Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var definition = InventoryCatalog.FindPickup("barricade");
+                var kit = new ItemInstance(definition);
+                Assert.That(command.DevelopmentSkillMember.Inventory.TryStore(kit), Is.True);
+                var point = Map01Probe.CampfirePad;
+                var unit = command.DevelopmentTrainingUnits[0];
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, point, Vector3.back), Is.True);
+                const float yaw = 35;
+
+                Assert.That(command.AimDevelopmentInstallation(0), Is.True);
+                Assert.That(command.ConfirmDevelopmentInstallation(point, yaw), Is.True);
+                Advance(1);
+                Assert.That(command.CancelDevelopmentInstallation(), Is.True);
+                Assert.That(command.DevelopmentSkillMember.Inventory.At(0), Is.SameAs(kit));
+                Assert.That(command.DevelopmentInstallations, Is.Empty);
+
+                Assert.That(command.AimDevelopmentInstallation(0), Is.True);
+                Assert.That(command.ConfirmDevelopmentInstallation(point, yaw), Is.True);
+                Advance(1);
+                Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+                Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+                Advance(1);
+                var site = command.DevelopmentInstallations.Single();
+                Assert.That(site.Item.InstanceId, Is.EqualTo(kit.InstanceId));
+                Assert.That(site.MaximumHealth, Is.EqualTo(500));
+                Assert.That(site.transform.eulerAngles.y, Is.EqualTo(yaw).Within(.01));
+                Assert.That(command.DevelopmentSkillMember.Inventory.At(0), Is.Null);
+
+                var state = site.CaptureInstallation(panel.Roster.Clock, 1);
+                state.health = 449;
+                site.RestoreInstallation(state);
+                Assert.That(command.BeginDevelopmentInstallationRecovery(site), Is.False);
+                state.health = 450;
+                site.RestoreInstallation(state);
+                Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+                Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+                var restored = command.DevelopmentInstallations.Single();
+                Assert.That(restored.EntityId, Is.EqualTo(site.EntityId));
+                Assert.That(command.BeginDevelopmentInstallationRecovery(restored), Is.True);
+                Advance(1);
+                Assert.That(command.DevelopmentInstallations, Has.Count.EqualTo(1));
+                Advance(1);
+                Assert.That(command.DevelopmentInstallations, Is.Empty);
+                var recovered = command.DevelopmentSkillMember.Inventory.At(0);
+                Assert.That(recovered.InstanceId, Is.EqualTo(kit.InstanceId));
+                Assert.That(recovered.InstallationHealth, Is.EqualTo(452).Within(.001));
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+            }
+
+            void Advance(double seconds)
+            {
+                panel.Roster.Advance(seconds);
+                command.AdvanceDevelopmentInstallations();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PlacesSupportKitsAndRestoresIndependentSitesAndWork()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
@@ -122,7 +196,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(command.DevelopmentInstallations.Count, Is.EqualTo(3));
             Assert.That(command.DevelopmentInstallations.Any(site => site.EntityId == lockerId), Is.False);
             Assert.That(Enumerable.Range(0, member.Inventory.Capacity).Select(member.Inventory.At)
-                .Single(item => item?.InstanceId == kitId).InstallationHealth, Is.EqualTo(360));
+                .Single(item => item?.InstanceId == kitId).InstallationHealth, Is.EqualTo(362).Within(.001));
             Assert.That(command.ActiveEncounter, Is.Null);
 
             Object.Destroy(panel);

@@ -74,7 +74,7 @@ namespace TaskForce.Rts.Tests
                 command.AdvanceDevelopmentInstallations(1);
                 command.AdvanceDevelopmentRevival();
                 Assert.That(recipient.Health, Is.Zero);
-                Assert.That(site.Health, Is.EqualTo(175));
+                Assert.That(site.Health, Is.EqualTo(176).Within(.001));
 
                 command.SetDevelopmentTrainingPaused(true);
                 var saved = DevelopmentTrainingStore.Decode(DevelopmentTrainingStore.Encode(command.CaptureDevelopmentCheckpoint()));
@@ -87,7 +87,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(Unit(recipient).gameObject.activeSelf, Is.False);
                 var restoredSite = command.DevelopmentInstallations.Single();
                 Assert.That(restoredSite.EntityId, Is.EqualTo(site.EntityId));
-                Assert.That(restoredSite.Health, Is.EqualTo(175));
+                Assert.That(restoredSite.Health, Is.EqualTo(176).Within(.001));
 
                 command.SetDevelopmentTrainingPaused(false);
                 restored.Advance(3);

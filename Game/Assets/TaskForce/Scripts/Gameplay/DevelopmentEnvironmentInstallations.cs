@@ -75,7 +75,6 @@ namespace TaskForce.Rts
         {
             foreach (var site in Installations)
             {
-                if (site.Kind is not (InstallationKind.Light or InstallationKind.Generator)) continue;
                 site.Advance((float)seconds);
                 if (site.Kind != InstallationKind.Generator || InstallationCharging.Count == 0) continue;
                 var users = InstallationCharging.Where(entry => entry.Value == site).Select(entry => states[entry.Key]).ToArray();

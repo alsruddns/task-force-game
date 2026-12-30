@@ -26,7 +26,7 @@ namespace TaskForce.Rts
 
         internal static bool DevelopmentSupportKit(ItemDefinition item) =>
             item?.Installation is InstallationKind.RestSite or InstallationKind.FieldInfirmary or InstallationKind.SupplyStorage
-                or InstallationKind.Light or InstallationKind.Generator or InstallationKind.Campfire;
+                or InstallationKind.Light or InstallationKind.Generator or InstallationKind.Campfire or InstallationKind.Barricade;
 
         internal static bool DevelopmentLightItem(ItemDefinition item) =>
             item?.Effect is ItemEffect.Flare or ItemEffect.FlareTool;
@@ -61,7 +61,7 @@ namespace TaskForce.Rts
                 InspectLatestDevelopmentReveal();
                 return true;
             }
-            if (!CanPlaceDevelopmentInstallation(unit, point, now, item.Definition.Installation)) return false;
+            if (!CanPlaceDevelopmentInstallation(unit, point, now, item.Definition.Installation, yaw)) return false;
             installationAim = null;
             unit.Navigation.Stop();
             trainingRoster.InstallationCharging.Remove(owner);
@@ -72,11 +72,11 @@ namespace TaskForce.Rts
         private static bool UsesTrainingLandSupport(InstallationKind? kind) =>
             kind is InstallationKind.RestSite or InstallationKind.FieldInfirmary or InstallationKind.SupplyStorage;
 
-        private bool CanPlaceDevelopmentInstallation(SquadUnit unit, Vector3 point, double now, InstallationKind? kind = null)
+        private bool CanPlaceDevelopmentInstallation(SquadUnit unit, Vector3 point, double now, InstallationKind? kind = null, float yaw = 0)
         {
             var floors = DevelopmentSupplyFloors;
             var origin = unit.transform.position;
-            if (!UsesTrainingLandSupport(kind)) return Encounter.CanPlaceInstallationAt(floors, origin, point, now);
+            if (!UsesTrainingLandSupport(kind)) return Encounter.CanPlaceInstallationAt(floors, origin, point, now, kind, yaw);
             return floors != null && (point - origin).sqrMagnitude <= Encounter.PlacementReach * Encounter.PlacementReach &&
                 floors.TryResolveAreaFloor(origin, out int originFloor) && floors.TryResolveAreaFloor(point, out int floor) &&
                 originFloor == floor && floors.CheckTrainingLandSupportPlacement(point, now) == MapPlacementResult.Placed;
@@ -107,8 +107,9 @@ namespace TaskForce.Rts
             var point = site.transform.position;
             var origin = unit.transform.position;
             return UnitInventory.InTransferRange(origin, point) && SameDevelopmentInventoryFloor(origin, point) &&
-                unit.Navigation.TrySpawnPosition(point, .3f, out var contact) && SameDevelopmentInventoryFloor(point, contact) &&
-                unit.Navigation.CanReachDirectly(contact);
+                (site.Kind == InstallationKind.Barricade ||
+                    unit.Navigation.TrySpawnPosition(point, .3f, out var contact) && SameDevelopmentInventoryFloor(point, contact) &&
+                    unit.Navigation.CanReachDirectly(contact));
         }
 
         internal bool BeginDevelopmentInstallationRecovery(InstalledStructure site)
@@ -187,7 +188,7 @@ namespace TaskForce.Rts
                 if (order.Action == Encounter.InstallationAction.Place)
                 {
                     if (order.Item == null) CompleteDevelopmentBarricade(state, unit, order, now);
-                    else if (CanPlaceDevelopmentInstallation(unit, order.Point, now, order.Item.Definition.Installation))
+                    else if (CanPlaceDevelopmentInstallation(unit, order.Point, now, order.Item.Definition.Installation, order.Yaw))
                         unit.Inventory.TryPlaceDevelopmentSupport(order.Slot, order.Item,
                             item => CreateDevelopmentInstallation(unit, item, order.Point, order.Yaw));
                 }
