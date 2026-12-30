@@ -1,4 +1,4 @@
-using System.Linq;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace TaskForce.Rts
@@ -162,6 +162,43 @@ namespace TaskForce.Rts
         private static string GearRequestName(string id) =>
             InventoryCatalog.FindPickup(id) is ItemDefinition item ? UiText.Get(item.LabelKey) : id;
 
+        private readonly SupplyMarkerCounts supplyMarkerCounts = new();
+
+        internal sealed class SupplyMarkerCounts
+        {
+            private readonly Dictionary<Vector3, int> indexByPosition = new();
+            private readonly List<(Vector3 Position, int Count)> rows = new();
+
+            internal IReadOnlyList<(Vector3 Position, int Count)> Rows => rows;
+
+            internal void Refresh(IReadOnlyList<SupplyCrate> support, IReadOnlyList<SupplyCrate> fixedSupplies,
+                IReadOnlyList<SupplyCrate> scheduled, IReadOnlyList<SupplyCrate> dropped)
+            {
+                indexByPosition.Clear();
+                rows.Clear();
+                Add(support);
+                Add(fixedSupplies);
+                Add(scheduled);
+                Add(dropped);
+            }
+
+            private void Add(IReadOnlyList<SupplyCrate> crates)
+            {
+                for (int i = 0; i < crates.Count; i++)
+                {
+                    var crate = crates[i];
+                    var position = crate.Position;
+                    if (indexByPosition.TryGetValue(position, out int index))
+                        rows[index] = (position, rows[index].Count + crate.ItemCount);
+                    else
+                    {
+                        indexByPosition.Add(position, rows.Count);
+                        rows.Add((position, crate.ItemCount));
+                    }
+                }
+            }
+        }
+
         private void DrawSupplyWorld()
         {
             var camera = Camera.main;
@@ -183,12 +220,14 @@ namespace TaskForce.Rts
                     GUI.Box(new Rect(screen.x - 80, Screen.height - screen.y - 25, 160, 25),
                         UiText.Get(site.Item?.Definition.LabelKey ?? ClassSkills.EngineerBarricade.LabelKey));
             }
-            foreach (var pile in command.DevelopmentSupplies.Concat(command.DevelopmentFixedSupplies)
-                .Concat(command.DevelopmentScheduledSupplies).Concat(command.DevelopmentDroppedGear).GroupBy(crate => crate.Position))
+            supplyMarkerCounts.Refresh(command.DevelopmentSupplies, command.DevelopmentFixedSupplies,
+                command.DevelopmentScheduledSupplies, command.DevelopmentDroppedGear);
+            var rows = supplyMarkerCounts.Rows;
+            for (int i = 0; i < rows.Count; i++)
             {
-                var position = camera.WorldToScreenPoint(pile.Key);
+                var (world, count) = rows[i];
+                var position = camera.WorldToScreenPoint(world);
                 if (position.z < camera.nearClipPlane || ContainsPointer(position)) continue;
-                int count = pile.Sum(crate => crate.ItemCount);
                 GUI.Box(new Rect(position.x - 50, Screen.height - position.y - 25, 100, 25),
                     $"{Local("보급품", "Supplies")} ×{count}");
             }

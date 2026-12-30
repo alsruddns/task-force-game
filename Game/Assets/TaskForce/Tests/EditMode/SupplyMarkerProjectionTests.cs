@@ -31,6 +31,55 @@ namespace TaskForce.Rts.Tests
         [TearDown]
         public void RemoveCamera() => Object.DestroyImmediate(camera.gameObject);
 
+        [Test]
+        public void DevelopmentSupplyCountsReuseBuffersAndTrackRemovedPiles()
+        {
+            var first = new Vector3(30, 0, 10);
+            var second = new Vector3(12, 0, 20);
+            var upper = first + Vector3.up;
+            var treatment = ItemDefinition.ForSupply(Treatment());
+            var health = InventoryCatalog.FindPickup("health-up");
+            var originalPile = Crate(first, treatment, 1, SupplySource.RadioSupport);
+            var support = new List<SupplyCrate> { originalPile };
+            var fixedSupplies = new[] { Crate(second, treatment, 1, SupplySource.Fixed), Crate(first, health, 2, SupplySource.Fixed) };
+            var scheduled = new[] { Crate(upper, health, 1, SupplySource.ScheduledFarmQa) };
+            var dropped = new[] { Crate(second, health, 1, SupplySource.Dropped) };
+            var counts = new DevelopmentRosterPanel.SupplyMarkerCounts();
+
+            counts.Refresh(support, fixedSupplies, scheduled, dropped);
+            Assert.That(counts.Rows, Is.EqualTo(new[] { (first, 3), (second, 2), (upper, 1) }));
+            Assert.That(originalPile.Take(UnitInventory.CreateDevelopmentPack(ClassSkills.Medic), true, first),
+                Is.EqualTo(SupplyActionResult.Collected));
+            support.RemoveAt(0);
+            counts.Refresh(support, fixedSupplies, scheduled, dropped);
+            Assert.That(counts.Rows, Is.EqualTo(new[] { (second, 2), (first, 2), (upper, 1) }));
+
+            const int passes = 64;
+            int previousTotal = PreviousTotal();
+            int bufferedTotal = 0;
+            var rows = counts.Rows;
+            for (int i = 0; i < passes; i++)
+            {
+                counts.Refresh(support, fixedSupplies, scheduled, dropped);
+                for (int row = 0; row < rows.Count; row++) bufferedTotal += rows[row].Count;
+            }
+
+            Assert.That(counts.Rows, Is.SameAs(rows));
+            Assert.That(bufferedTotal, Is.EqualTo(previousTotal * passes));
+            TestContext.WriteLine($"CORE83N passes={passes} crates=4 groups={rows.Count} itemCount={previousTotal}");
+
+            int PreviousTotal()
+            {
+                int total = 0;
+                foreach (var pile in support.Concat(fixedSupplies).Concat(scheduled).Concat(dropped).GroupBy(crate => crate.Position))
+                    total += pile.Sum(crate => crate.ItemCount);
+                return total;
+            }
+
+            static SupplyCrate Crate(Vector3 point, ItemDefinition item, int count, SupplySource source) =>
+                new(point, Enumerable.Range(0, count).Select(_ => new ItemInstance(item)).ToArray(), 3, source);
+        }
+
         [TestCase(50, false)]
         [TestCase(90, false)]
         [TestCase(70, true)]
