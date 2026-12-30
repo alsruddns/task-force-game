@@ -42,6 +42,12 @@ namespace TaskForce.Rts
             else if (member.ReadSkill(slot.Value) is { Block: SkillResult.None, Action: DevelopmentAction.Binoculars or DevelopmentAction.FloorMove or DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise or DevelopmentAction.InfiltrationExercise })
                 message = command.BeginDevelopmentSupport(slot.Value)
                     ? Local("맵에서 위치를 선택하세요.", "Choose a map location.") : SkillMessage(SkillResult.Blocked);
+            else if (member.ReadSkill(slot.Value).Action == DevelopmentAction.OverchargeExercise)
+            {
+                var result = command.UseDevelopmentOverchargeExercise();
+                message = result == SkillResult.NoBenefit ? Local("HP가 남은 중립 표식 하나만 선택하세요.",
+                    "Select exactly one neutral marker with remaining HP.") : SkillMessage(result);
+            }
             else if (member.ReadSkill(slot.Value).Action is DevelopmentAction.BioExercise or DevelopmentAction.PyroExercise)
             {
                 var result = member.ReadSkill(slot.Value).Action == DevelopmentAction.PyroExercise
@@ -79,6 +85,11 @@ namespace TaskForce.Rts
                     detail += "\n" + Local($"전방 {DevelopmentBioExercises.PyroFanAngle}° · Q 투자 필요",
                         $"Forward {DevelopmentBioExercises.PyroFanAngle}° · requires Q investment");
                 }
+                if (status.Action == DevelopmentAction.OverchargeExercise && preview.HasValue)
+                    detail = Local($"선택한 중립 표식 1개 · HP −{preview.Value.AreaHealthLoss} · " +
+                        $"MP{preview.Value.Energy} (훈련 전용 권고값) · CD {preview.Value.Cooldown:0}초",
+                        $"One selected neutral marker · HP −{preview.Value.AreaHealthLoss} · " +
+                        $"MP{preview.Value.Energy} (provisional training cost) · CD {preview.Value.Cooldown:0}s");
                 if (status.Action == DevelopmentAction.InfiltrationExercise && preview.HasValue)
                     detail += "\n" + Local($"즉시 {preview.Value.DirectHealthLoss} HP · 초당 {preview.Value.AreaHealthLoss} HP",
                         $"Initial {preview.Value.DirectHealthLoss} HP · {preview.Value.AreaHealthLoss} HP/s");

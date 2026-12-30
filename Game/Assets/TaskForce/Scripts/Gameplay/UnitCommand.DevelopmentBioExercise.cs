@@ -45,6 +45,19 @@ namespace TaskForce.Rts
             Time.timeScale > 0 && CanEditDevelopmentMarkers &&
             trainingRoster?.BioExercises.Select(id, enabled) == true;
 
+        internal SkillResult UseDevelopmentOverchargeExercise()
+        {
+            var member = DevelopmentSkillMember;
+            if (Time.timeScale <= 0 || member?.Member.RoleId != "advanced-weapons-specialist") return SkillResult.Blocked;
+            var status = member.ReadSkill(GrowthSkill.E);
+            if (status.Block != SkillResult.None) return status.Block;
+            var marker = trainingRoster.BioExercises.SingleSelectedMarker;
+            if (marker == null) return SkillResult.NoBenefit;
+            if (!member.CommitOvercharge()) return SkillResult.Blocked;
+            marker.Apply(member.SkillPreview(GrowthSkill.E).Value.AreaHealthLoss);
+            return SkillResult.Applied;
+        }
+
         internal SkillResult UseDevelopmentPyroExercise()
         {
             var member = DevelopmentSkillMember;

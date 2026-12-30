@@ -5,7 +5,7 @@ namespace TaskForce.Rts
     internal enum DevelopmentAction
     {
         Unavailable, Passive, SelfAid, PyroShield, PyroMovement, BioRecovery, BioProtection,
-        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer, MarksmanAura, Binoculars, FloorMove, BioExercise, PhaseExercise, StormExercise, PyroExercise, InfiltrationExercise
+        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer, MarksmanAura, Binoculars, FloorMove, BioExercise, PhaseExercise, StormExercise, PyroExercise, InfiltrationExercise, OverchargeExercise
     }
 
     internal readonly struct DevelopmentSkillStatus
@@ -70,6 +70,7 @@ namespace TaskForce.Rts
         internal double PyroExerciseRemaining => vitals?.PyroExerciseRemaining ?? 0;
         internal bool CommitPyroExercise() => vitals?.CommitPyroExercise(clock) == true;
         internal bool CommitBioExercise() => vitals?.CommitBioExercise(clock) == true;
+        internal bool CommitOvercharge() => support?.CommitOvercharge(clock) == true;
         internal bool CommitAreaExercise(GrowthSkill slot) => support?.CommitAreaExercise(slot, clock) == true;
 
         internal bool ExerciseRecovery()
@@ -158,6 +159,7 @@ namespace TaskForce.Rts
                 ("bio-enhanced-operative", GrowthSkill.E) => DevelopmentAction.BioProtection,
                 ("bio-enhanced-operative", GrowthSkill.R) => DevelopmentAction.BioExercise,
                 ("advanced-weapons-specialist", GrowthSkill.W) => DevelopmentAction.EnergyToggle,
+                ("advanced-weapons-specialist", GrowthSkill.E) => DevelopmentAction.OverchargeExercise,
                 ("designated-marksman", GrowthSkill.E) => DevelopmentAction.MarksmanFocus,
                 ("designated-marksman", GrowthSkill.R) => DevelopmentAction.MarksmanAura,
                 ("infiltration-specialist", GrowthSkill.E) => DevelopmentAction.FloorMove,
@@ -181,6 +183,8 @@ namespace TaskForce.Rts
                 support.InfiltrationExerciseRemaining, false),
             DevelopmentAction.BioExercise => (vitals.UltimatePreview()?.Energy ?? 0, vitals.BioExerciseRemaining, false),
             DevelopmentAction.PhaseExercise => (support.SkillPreview(GrowthSkill.W)?.Energy ?? 0, support.AreaExerciseRemaining, false),
+            DevelopmentAction.OverchargeExercise => (support.SkillPreview(GrowthSkill.E)?.Energy ?? 0,
+                support.OverchargeRemaining, false),
             DevelopmentAction.StormExercise => (support.SkillPreview(GrowthSkill.R)?.Energy ?? 0, support.AreaExerciseRemaining, false),
             DevelopmentAction.EnergyToggle or DevelopmentAction.Concealment => (0, 0, support.ToggleActive),
             DevelopmentAction.MarksmanFocus => (40, support.FocusRemaining, FocusActionRate > 0),

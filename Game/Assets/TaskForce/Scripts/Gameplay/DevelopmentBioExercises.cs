@@ -26,6 +26,9 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal DevelopmentBioMarker SingleSelectedMarker => selected.Count == 1
+            ? markers.Find(marker => marker.Id == selected[0] && marker.Health > 0) : null;
+
         internal bool IsSelected(Guid id) => selected.Contains(id);
 
         internal bool Select(Guid id, bool enabled)
