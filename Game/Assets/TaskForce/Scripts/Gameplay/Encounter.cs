@@ -74,6 +74,7 @@ namespace TaskForce.Rts
                 {
                     AdvanceCorpseCooldowns(now);
                     AdvanceInstallations(now, (float)step);
+                    AdvanceNeutralCreatures((float)step);
                 }
             }
             ResolveMapEvacuation();

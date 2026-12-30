@@ -4633,6 +4633,99 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator NeutralHabitatsMoveAndResumeThroughTheRegularMapSaveMenu()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            const string legacyName = "Legacy world format";
+            yield return SaveGeneratorAndReturn(profile, legacyName);
+            MapMatchCheckpoint legacy;
+            (command, legacy) = ContinueGeneratorSave(profile, legacyName);
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter, Is.Not.Null);
+            Assert.That(legacy.entities.version, Is.EqualTo(WorldCheckpoint.LegacyVersion));
+            legacy.entities.neutralCreatures = null;
+            Assert.That(encounter.PreviewCheckpoint(legacy, out _), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(encounter.NeutralCreatures, Is.Empty);
+
+            var start = new Vector3(-1050, 0, -1200);
+            var end = start + Vector3.right * 24;
+            Assert.That(encounter.SpawnNeutralCreature("infected-crow", start, -3), Is.Null);
+            Assert.That(encounter.SpawnNeutralCreature("infected-dog", start, 0), Is.Null);
+            var air = encounter.SpawnNeutralCreature("infected-crow", start, 3);
+            var below = encounter.SpawnNeutralCreature("abyss-worm", start, -4);
+            Assert.That(air, Is.Not.Null);
+            Assert.That(below, Is.Not.Null);
+            Assert.That(encounter.MoveNeutralCreature(air.Id, new Vector3(float.NaN, 0, 0)), Is.False);
+            foreach (var creature in new[] { air, below })
+            {
+                Assert.That(creature.Transform.GetComponent<Combatant>(), Is.Null);
+                Assert.That(creature.Transform.GetComponent<NavMeshAgent>(), Is.Null);
+                Assert.That(encounter.MoveNeutralCreature(creature.Id, end), Is.True);
+            }
+            Assert.That(air.Transform.position.y, Is.EqualTo(3));
+            Assert.That(below.Transform.position.y, Is.EqualTo(-4));
+            yield return new WaitForSeconds(.15f);
+            Assert.That(air.Snapshot.anchor.x, Is.InRange(start.x + .01f, end.x - .01f));
+            Assert.That(below.Snapshot.anchor.x, Is.InRange(start.x + .01f, end.x - .01f));
+
+            Assert.That(encounter.CaptureCheckpoint(out var current), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(current.entities.version, Is.EqualTo(WorldCheckpoint.CurrentVersion));
+            var rows = current.entities.neutralCreatures;
+            var original = rows[0];
+            rows[0].id = rows[1].id;
+            Assert.That(current.Validate(), Is.EqualTo(CheckpointStatus.Corrupt));
+            rows[0] = original;
+            rows[0].destination.x = command.MinimapLayout.Bounds.xMax + 1;
+            Assert.That(encounter.PreviewCheckpoint(current, out _), Is.EqualTo(CheckpointStatus.Corrupt));
+
+            string airId = air.Id, belowId = below.Id;
+            const string saveName = "Neutral movement";
+            yield return SaveGeneratorAndReturn(profile, saveName);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, saveName);
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter.NeutralCreatures.Keys, Is.EquivalentTo(new[] { airId, belowId }));
+            air = encounter.NeutralCreatures[airId];
+            below = encounter.NeutralCreatures[belowId];
+            Assert.That(air.Snapshot.habitat, Is.EqualTo(MonsterHabitat.Air));
+            Assert.That(below.Snapshot.habitat, Is.EqualTo(MonsterHabitat.Underground));
+            foreach (var creature in new[] { air, below })
+            {
+                var row = saved.entities.neutralCreatures.Single(entry => entry.id == creature.Id);
+                Assert.That(creature.Snapshot.anchor, Is.EqualTo(row.anchor));
+                Assert.That(creature.Snapshot.destination, Is.EqualTo(end));
+                Assert.That(creature.Snapshot.moving, Is.True);
+                Assert.That(creature.Transform.position, Is.EqualTo(row.PositionAt(row.anchor)));
+            }
+            Assert.That(encounter.SurvivalWaves.Generated.Total, Is.Zero);
+            Assert.That(encounter.Roaming.Created, Is.Zero);
+            Assert.That(saved.entities.monsters, Is.Empty);
+
+            double deadline = Time.realtimeSinceStartupAsDouble + 4;
+            while ((air.Snapshot.moving || below.Snapshot.moving) && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+            foreach (var creature in new[] { air, below })
+            {
+                Assert.That(creature.Snapshot.moving, Is.False);
+                Assert.That(creature.Snapshot.anchor, Is.EqualTo(end));
+                Assert.That(creature.Transform.position.y, Is.EqualTo(creature.Snapshot.heightOffset));
+                Assert.That(encounter.RemoveNeutralCreature(creature.Id), Is.True);
+                Assert.That(creature.Transform.gameObject.activeSelf, Is.False);
+                Assert.That(encounter.RemoveNeutralCreature(creature.Id), Is.False);
+            }
+            Assert.That(encounter.CaptureCheckpoint(out var empty), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(empty.entities.version, Is.EqualTo(WorldCheckpoint.LegacyVersion));
+        }
+
+        [UnityTest]
         public IEnumerator SilenceEventEntityFollowsItsPositionAndRestoresOnceThroughMapMenu()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

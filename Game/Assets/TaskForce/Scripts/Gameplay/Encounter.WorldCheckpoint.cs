@@ -23,7 +23,9 @@ namespace TaskForce.Rts
                 .Select(value => value.EntityId).ToHashSet();
             return new WorldCheckpoint
             {
-                version = WorldCheckpoint.CurrentVersion,
+                version = neutralCreatures.Count == 0 ? WorldCheckpoint.LegacyVersion : WorldCheckpoint.CurrentVersion,
+                neutralCreatures = neutralCreatures.Count == 0 ? null :
+                    neutralCreatures.Values.Select(creature => creature.Snapshot).ToArray(),
                 monsters = Actors.Where(actor => actor != null && actor.Enemy && actor.Alive)
                     .Select(actor => actor.CaptureMonster(now, CheckpointFloor(actor.transform.position))).ToArray(),
                 supplies = supplyCrates.Where(crate => !crate.IsEmpty)
@@ -50,6 +52,7 @@ namespace TaskForce.Rts
             var saved = checkpoint.entities;
             if (!MatchesEnvironmentParts(saved.environmentParts) || !MatchesTreeVariants(saved.treeVariants) ||
                 !ValidSilenceAura(saved.silenceAura) ||
+                (saved.neutralCreatures != null && saved.neutralCreatures.Any(creature => !creature.Fits(supportMap.Bounds))) ||
                 (saved.silenceEntity.Present && !CheckpointPoint(saved.silenceEntity.position, saved.silenceEntity.floor))) return false;
             if (Farming == null || saved.farm.choice.seed != checkpoint.matchSeed ||
                 saved.farm.position.seed != (checkpoint.matchSeed ^ FarmPositionSeedSalt)) return false;

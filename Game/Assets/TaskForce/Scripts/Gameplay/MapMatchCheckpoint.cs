@@ -54,7 +54,7 @@ namespace TaskForce.Rts
                 return CheckpointStatus.Incompatible;
             if (kind == PlayerKind && (!HasResumeState || !PlayerMatchSaves.ValidName(slotName))) return CheckpointStatus.Incompatible;
             if ((includesSquad && squad?.version != SquadCheckpoint.CurrentVersion) ||
-                (includesWorld && entities?.version != WorldCheckpoint.CurrentVersion)) return CheckpointStatus.Incompatible;
+                (includesWorld && entities?.SupportedVersion != true)) return CheckpointStatus.Incompatible;
             if (evacuation.ended || waves.stopped || roaming.stopped || weather.ended ||
                 (evacuation.settings?.Valid == true && elapsed >= evacuation.settings.closeSeconds))
                 return CheckpointStatus.Ended;

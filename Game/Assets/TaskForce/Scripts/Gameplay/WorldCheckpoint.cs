@@ -12,9 +12,11 @@ namespace TaskForce.Rts
     [Serializable]
     internal sealed class WorldCheckpoint
     {
-        internal const int CurrentVersion = 1;
+        internal const int LegacyVersion = 1, CurrentVersion = 2;
         public int version;
         public MonsterCheckpoint[] monsters;
+        public NeutralCreatureCheckpoint[] neutralCreatures;
+        internal bool SupportedVersion => version is LegacyVersion or CurrentVersion;
         public SupplyCheckpoint[] supplies;
         public InstallationCheckpoint[] installations;
         public EnvironmentPartCheckpoint[] environmentParts;
@@ -33,6 +35,10 @@ namespace TaskForce.Rts
             var units = new HashSet<string>(match.squad.members.Select(member => member.unitId), StringComparer.Ordinal);
             var ids = new HashSet<Guid>();
             if (!match.squad.RegisterItemIds(ids)) return false;
+            if ((version == CurrentVersion) != (neutralCreatures is { Length: > 0 })) return false;
+            if (neutralCreatures != null)
+                foreach (var creature in neutralCreatures)
+                    if (!creature.Valid || !WorldIdentity.Add(creature.id, ids)) return false;
             if (silenceEntity.Present && (silenceAura.active || silenceEntity.sequence != match.silenceEvent.requests ||
                 !WorldIdentity.Add(silenceEntity.id, ids))) return false;
             if (environmentParts != null)
