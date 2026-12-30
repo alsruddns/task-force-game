@@ -16,6 +16,83 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentCheckpointListTests
     {
         [UnityTest]
+        public IEnumerator EarlierFileLeavesNewExercisesOffAndRejectsUnlearnedSupportRanks()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+
+            string folder = Path.Combine(Path.GetTempPath(), "tf-qa16-resource-compat-" + Guid.NewGuid().ToString("N"));
+            var store = new DevelopmentTrainingStore(folder);
+            var panel = command.OpenDevelopmentRoster();
+            try
+            {
+                Assert.That(panel.Roster.Add("designated-marksman"), Is.EqualTo(FormationIssue.None));
+                var marksman = panel.Roster.Selected;
+                Assert.That(panel.Roster.Add("advanced-weapons-specialist"), Is.EqualTo(FormationIssue.None));
+                var energy = panel.Roster.Selected;
+                Assert.That(panel.Roster.SetDevelopmentTrait(energy, 0, CommonTrait.Escape), Is.True);
+                marksman.Progression.AwardExperience(1000);
+                energy.Progression.AwardExperience(1000);
+                Assert.That(marksman.Invest(GrowthSkill.E), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(energy.Invest(GrowthSkill.Training), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(energy.Invest(GrowthSkill.Training), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                Assert.That(marksman.UseSkill(GrowthSkill.E), Is.EqualTo(SkillResult.Applied));
+                Assert.That(energy.StartShieldCapacityExercise(), Is.True);
+                Assert.That(energy.ReduceShieldCapacityExercise(17), Is.True);
+                var captured = command.CaptureDevelopmentCheckpoint();
+
+                string current = store.Export(captured);
+                Assert.That(current, Is.Not.Null);
+                var bytes = File.ReadAllBytes(Path.Combine(folder, current + ".qa16"));
+                var earlier = XElement.Parse(Encoding.UTF8.GetString(bytes, 32, bytes.Length - 32));
+                string[] laterFields = { "ShieldCapacityExercise", "DevelopmentTraits", "CompletedExplorationObjectives" };
+                earlier.Descendants().Where(element => laterFields.Contains(element.Name.LocalName)).Remove();
+                string earlierId = Guid.NewGuid().ToString("N");
+                string earlierPath = Path.Combine(folder, earlierId + ".qa16");
+                byte[] earlierBytes = WithChecksum(earlier);
+                File.WriteAllBytes(earlierPath, earlierBytes);
+
+                Assert.That(panel.ImportTrainingCheckpoint(store, earlierId), Is.True);
+                var restored = command.CaptureDevelopmentCheckpoint();
+                Assert.That(command.DevelopmentSkillMember.ShieldCapacityExercise, Is.Null);
+                Assert.That(command.DevelopmentSkillMember.DevelopmentTraitAt(0), Is.EqualTo(CommonTrait.None));
+                Assert.That(restored.CompletedExplorationObjectives, Is.Empty);
+                Assert.That(restored.Members[0].Support.focusRemaining, Is.EqualTo(captured.Members[0].Support.focusRemaining));
+                Assert.That(restored.Members[0].Support.progress.total, Is.EqualTo(captured.Members[0].Support.progress.total));
+                Assert.That(restored.Members[1].Support.health, Is.EqualTo(captured.Members[1].Support.health));
+                Assert.That(restored.Members[1].Support.energy, Is.EqualTo(captured.Members[1].Support.energy));
+                Assert.That(File.ReadAllBytes(earlierPath), Is.EqualTo(earlierBytes));
+
+                var invalid = store.Import(current);
+                invalid.Members[0].Support.focusRank = 2;
+                Assert.That(panel.ImportTrainingCheckpoint(store, store.Export(invalid)), Is.False);
+                invalid = store.Import(current);
+                invalid.Members[0].ShieldCapacityExercise = 1;
+                Assert.That(panel.ImportTrainingCheckpoint(store, store.Export(invalid)), Is.False);
+                invalid = store.Import(current);
+                invalid.Members[0].Id = invalid.Members[1].Id;
+                Assert.That(panel.ImportTrainingCheckpoint(store, store.Export(invalid)), Is.False);
+                Assert.That(command.DevelopmentSkillMember.ShieldCapacityExercise, Is.Null);
+                Assert.That(command.DevelopmentSkillMember.Energy, Is.EqualTo(restored.Members[1].Support.energy));
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+                if (Directory.Exists(folder))
+                {
+                    foreach (string file in Directory.GetFiles(folder)) File.Delete(file);
+                    Directory.Delete(folder);
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RosterListsCurrentLegacyAndRejectedFilesWithoutRewritingAnySnapshot()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

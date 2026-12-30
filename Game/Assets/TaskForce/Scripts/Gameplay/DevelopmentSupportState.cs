@@ -345,6 +345,9 @@ namespace TaskForce.Rts
             if (progress == null) return null;
             var state = new DevelopmentSupportState(saved.role, progress, now) { HealthEnhancement = healthEnhancement, energyGear = gear };
             if (saved.health > state.MaximumHealth || saved.energy > state.MaximumEnergy ||
+                (saved.focusRemaining > 0 && saved.focusRank > state.Rank(GrowthSkill.E)) ||
+                (saved.auraRemaining > 0 && saved.auraRank > state.Rank(GrowthSkill.R)) ||
+                (saved.binocularRemaining > 0 && state.Training < ClassSkills.TrainingBinoculars.RequiredRank) ||
                 (saved.toggled && (saved.health <= 0 || saved.energy <= 0 || (state.role == Role.Infiltration
                     ? state.Training < 2 : state.Rank(GrowthSkill.W) == 0))) ||
                 (state.role != Role.Marksman && (saved.focusRemaining > 0 || saved.auraRemaining > 0 || saved.binocularRemaining > 0)))

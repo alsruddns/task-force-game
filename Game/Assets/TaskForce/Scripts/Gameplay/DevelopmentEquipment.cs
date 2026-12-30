@@ -40,7 +40,12 @@ namespace TaskForce.Rts
 
         private bool RestoreShieldCapacityExercise(double? saved)
         {
-            if (!saved.HasValue) return true;
+            // Earlier QA16 files omit this optional resource. Only an explicit saved value activates it.
+            if (!saved.HasValue)
+            {
+                ClearShieldCapacityExercise();
+                return true;
+            }
             if (!CanStartShieldCapacityExercise || !CheckpointNumber.Time(saved.Value) || saved.Value > ShieldCapacityBonus)
                 return false;
             shieldCapacityExercise = saved;
