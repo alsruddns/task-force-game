@@ -53,6 +53,59 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void ApprovedLightFrameCountsOnlySuccessfulTierThreePlacementsAcrossResume()
+        {
+            var policy = new FarmPolicy();
+            var session = new FarmSession(policy, 7, 123, approvedLightFrame: true);
+            var positions = new CheckpointRandom(321);
+            session.BeginLootLedger(true, 0, 0);
+            int frameRequests = 0;
+            session.Advance(1800, Resolve, Place);
+            Assert.That(frameRequests, Is.Zero);
+            Assert.That(session.PartsReserved, Is.EqualTo(45));
+
+            session.Advance(1890, Resolve, Place);
+            var checkpoint = session.Capture(positions);
+            Assert.That(checkpoint.partsReservationVersion, Is.EqualTo(2));
+            Assert.That(checkpoint.partsUnplaced, Is.EqualTo(1));
+            Assert.That(checkpoint.lightFramesPlaced, Is.InRange(1, 2));
+
+            var resumed = session.RestorePreview(checkpoint);
+            Assert.That(resumed, Is.Not.Null);
+            Assert.That(resumed.Advance(1890, Resolve, Place), Is.False);
+            resumed.Advance(4200, Resolve, Place);
+            var result = resumed.LootLedgerSnapshot().scheduled[(int)LootGroup.Parts];
+            Assert.That(frameRequests, Is.EqualTo(3));
+            Assert.That(result.Attempts, Is.EqualTo(165));
+            Assert.That(result.piles, Is.EqualTo(2));
+            Assert.That(result.units, Is.EqualTo(2));
+            Assert.That(result.noPosition, Is.EqualTo(1));
+            Assert.That(result.skipped, Is.EqualTo(162));
+            Assert.That(resumed.LevelThreeCount, Is.Zero);
+            var capped = resumed.Capture(positions);
+            Assert.That(session.RestorePreview(capped), Is.Not.Null);
+            capped.lightFramesPlaced++;
+            Assert.That(session.RestorePreview(capped), Is.Null);
+
+            static FarmSession.Candidate? Resolve(FarmSession.Roll roll, int tier, Random choices)
+            {
+                if (roll.Category != "stock-frame" || tier < 2) return null;
+                choices.Next(1);
+                return new FarmSession.Candidate(EquipmentContent.Find(EquipmentContent.LightFrameId), 2);
+            }
+
+            FarmPlacement Place(FarmSession.Roll roll, FarmSession.Candidate candidate)
+            {
+                Assert.That(roll.Seconds, Is.GreaterThanOrEqualTo(1890));
+                Assert.That(roll.Category, Is.EqualTo(EquipmentContent.LightFrameId));
+                Assert.That(roll.Quantity, Is.EqualTo(1));
+                Assert.That(candidate.Level, Is.EqualTo(3));
+                Assert.That(candidate.Definition.StackLimit, Is.EqualTo(1));
+                return ++frameRequests == 1 ? FarmPlacement.NoPosition : FarmPlacement.Spawned;
+            }
+        }
+
+        [Test]
         public void ReservedPartsTrackRequestedTiersAndLeaveLegacyRollsUnchanged()
         {
             var policy = new FarmPolicy();

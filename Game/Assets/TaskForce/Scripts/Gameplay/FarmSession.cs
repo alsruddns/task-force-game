@@ -37,6 +37,7 @@ namespace TaskForce.Rts
         }
 
         internal const string ApprovedArmorGroup = "approved-armor";
+        private const string ApprovedPartsGroup = "approved-parts";
         private const int ApprovedArmorWeight = 40;
 
         private readonly FarmPolicy policy;
@@ -46,7 +47,9 @@ namespace TaskForce.Rts
         private bool approvedBasicSupply, approvedInstallations, approvedOtherEquipment;
         // Version 1 reserved fuel tickets. Version 2 places fuel without changing the draw table.
         private int specialSupplyVersion;
-        private bool approvedEquipment, reserveApprovedParts;
+        private bool approvedEquipment;
+        // Version 1 reserved every approved parts ticket. Version 2 adds the LV3 light frame.
+        private int partsReservationVersion;
         private FarmLootLedger lootLedger;
         private Dictionary<string, int> armorTierThree = new(StringComparer.Ordinal);
         private Dictionary<string, int> otherEquipmentTierThree = new(StringComparer.Ordinal);
@@ -71,7 +74,9 @@ namespace TaskForce.Rts
         internal int EquipmentReserved { get; private set; }
         internal int ArmorUnplaced { get; private set; }
 
-        internal bool UsesPartsReservationLedger => reserveApprovedParts;
+        internal bool UsesPartsReservationLedger => partsReservationVersion > 0;
+        private int lightFramesPlaced;
+        private int partsUnplaced;
         internal int PartsTierOneReserved { get; private set; }
         internal int PartsTierTwoReserved { get; private set; }
         internal int PartsTierThreeReserved { get; private set; }
@@ -82,7 +87,7 @@ namespace TaskForce.Rts
         internal string DiagnosticRoundTag(int seconds)
         {
             if (!(approvedBasicSupply && approvedInstallations && approvedOtherEquipment && specialSupplyVersion > 0 &&
-                approvedEquipment && reserveApprovedParts)) return "legacy_or_partial";
+                approvedEquipment && UsesPartsReservationLedger)) return "legacy_or_partial";
             if (seconds < ScheduledLootSession.TierThreeAt) return "approved_115";
             return seconds - policy.intervalSeconds < ScheduledLootSession.TierThreeAt
                 ? "approved_125_first" : "approved_125";
@@ -127,12 +132,14 @@ namespace TaskForce.Rts
             "special-supplies" => LootGroup.Special,
             "other-equipment" => LootGroup.OtherEquipment,
             ApprovedArmorGroup => LootGroup.Equipment,
+            ApprovedPartsGroup => LootGroup.Parts,
             _ => null
         };
 
         internal FarmSession(FarmPolicy policy, int regions, int seed, int fixedGenerators = 0,
             bool approvedBasicSupply = false, bool approvedInstallations = false, bool approvedOtherEquipment = false,
-            bool approvedSpecialSupplies = false, bool approvedEquipment = false, bool reserveApprovedParts = false)
+            bool approvedSpecialSupplies = false, bool approvedEquipment = false, bool reserveApprovedParts = false,
+            bool approvedLightFrame = false)
         {
             if (!policy.ValidFor(regions)) throw new ArgumentException("Invalid farming policy.", nameof(policy));
             this.policy = policy;
@@ -142,7 +149,7 @@ namespace TaskForce.Rts
             this.approvedOtherEquipment = approvedOtherEquipment;
             specialSupplyVersion = approvedSpecialSupplies ? 2 : 0;
             this.approvedEquipment = approvedEquipment;
-            this.reserveApprovedParts = reserveApprovedParts;
+            partsReservationVersion = approvedLightFrame ? 2 : reserveApprovedParts ? 1 : 0;
             if (fixedGenerators < 0 || fixedGenerators > policy.generatorLimit)
                 throw new ArgumentOutOfRangeException(nameof(fixedGenerators));
             GeneratorCount = fixedGenerators;
@@ -166,8 +173,9 @@ namespace TaskForce.Rts
             equipmentReserved = EquipmentReserved, armorUnplaced = ArmorUnplaced,
             armorTierThree = armorTierThree.OrderBy(entry => entry.Key, StringComparer.Ordinal)
                 .Select(entry => new ScheduledLootCheckpoint.ItemSuccess { id = entry.Key, count = entry.Value }).ToArray(),
-            partsReservationVersion = reserveApprovedParts ? 1 : 0, partsTierOneReserved = PartsTierOneReserved,
+            partsReservationVersion = partsReservationVersion, partsTierOneReserved = PartsTierOneReserved,
             partsTierTwoReserved = PartsTierTwoReserved, partsTierThreeReserved = PartsTierThreeReserved,
+            lightFramesPlaced = lightFramesPlaced, partsUnplaced = partsUnplaced,
             lootLedger = LootLedgerSnapshot(), choice = random.Snapshot, position = positions.Snapshot
         };
 
@@ -194,7 +202,7 @@ namespace TaskForce.Rts
                 saved.otherEquipmentVersion is < 0 or > 1 || saved.otherEquipmentPlaced < 0 ||
                 saved.otherEquipmentPlaced > (saved.otherEquipmentVersion == 1
                     ? (long)saved.cycles * ScheduledLootSession.SlotCount(LootGroup.OtherEquipment, 0) : 0) ||
-                (long)saved.installationPlaced + saved.otherEquipmentPlaced + saved.specialPlaced + saved.armorPlaced > saved.spawned - saved.consumables ||
+                (long)saved.installationPlaced + saved.otherEquipmentPlaced + saved.specialPlaced + saved.armorPlaced + saved.lightFramesPlaced > saved.spawned - saved.consumables ||
                 saved.generators > policy.generatorLimit || saved.levelThree > policy.levelThreeLimit) return null;
 
             var otherTierThree = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -231,7 +239,9 @@ namespace TaskForce.Rts
             restored.EquipmentReserved = saved.equipmentReserved;
             restored.ArmorUnplaced = saved.armorUnplaced;
             restored.armorTierThree = armorCounts;
-            restored.reserveApprovedParts = saved.partsReservationVersion == 1;
+            restored.partsReservationVersion = saved.partsReservationVersion;
+            restored.lightFramesPlaced = saved.lightFramesPlaced;
+            restored.partsUnplaced = saved.partsUnplaced;
             restored.PartsTierOneReserved = saved.partsTierOneReserved;
             restored.PartsTierTwoReserved = saved.partsTierTwoReserved;
             restored.PartsTierThreeReserved = saved.partsTierThreeReserved;
@@ -257,7 +267,7 @@ namespace TaskForce.Rts
                 return false;
 
             bool[] active = { saved.basicSupplyVersion == 1, saved.specialSupplyVersion > 0, saved.equipmentVersion == 1,
-                saved.partsReservationVersion == 1, saved.otherEquipmentVersion == 1, saved.installationVersion == 1 };
+                saved.partsReservationVersion > 0, saved.otherEquipmentVersion == 1, saved.installationVersion == 1 };
             long placed = ledger.legacy.piles;
             for (int i = 0; i < ledger.scheduled.Length; i++)
             {
@@ -282,19 +292,23 @@ namespace TaskForce.Rts
 
         private bool ValidPartsReservations(FarmCheckpoint saved)
         {
-            if (saved.partsReservationVersion is < 0 or > 1 ||
+            if (saved.partsReservationVersion is < 0 or > 2 ||
+                saved.lightFramesPlaced is < 0 or > ScheduledLootSession.TierThreePerId ||
+                saved.partsUnplaced < 0 || saved.partsUnplaced > saved.unplaced ||
+                (saved.partsReservationVersion < 2 && (saved.lightFramesPlaced != 0 || saved.partsUnplaced != 0)) ||
                 saved.partsTierOneReserved < 0 || saved.partsTierTwoReserved < 0 || saved.partsTierThreeReserved < 0)
                 return false;
 
-            if ((long)saved.partsTierOneReserved + saved.partsTierTwoReserved + saved.partsTierThreeReserved !=
-                (saved.partsReservationVersion == 1 ? PlannedTieredAttempts(LootGroup.Parts, saved.cycles) : 0))
+            if ((long)saved.partsTierOneReserved + saved.partsTierTwoReserved + saved.partsTierThreeReserved +
+                saved.lightFramesPlaced + saved.partsUnplaced !=
+                (saved.partsReservationVersion > 0 ? PlannedTieredAttempts(LootGroup.Parts, saved.cycles) : 0))
                 return false;
 
             int earlyCycles = (ScheduledLootSession.TierTwoAt - 1) / policy.intervalSeconds + 1;
             int preTierThreeCycles = (ScheduledLootSession.TierThreeAt - 1) / policy.intervalSeconds + 1;
             return saved.partsTierOneReserved >= (long)Math.Min(saved.cycles, earlyCycles) *
-                    (saved.partsReservationVersion == 1 ? ScheduledLootSession.SlotCount(LootGroup.Parts, 0) : 0) &&
-                saved.partsTierThreeReserved <= (long)Math.Max(0, saved.cycles - preTierThreeCycles) *
+                    (saved.partsReservationVersion > 0 ? ScheduledLootSession.SlotCount(LootGroup.Parts, 0) : 0) &&
+                (long)saved.partsTierThreeReserved + saved.lightFramesPlaced + saved.partsUnplaced <= (long)Math.Max(0, saved.cycles - preTierThreeCycles) *
                     ScheduledLootSession.SlotCount(LootGroup.Parts, ScheduledLootSession.TierThreeAt);
         }
 
@@ -343,7 +357,7 @@ namespace TaskForce.Rts
                 if (approvedOtherEquipment) GenerateOtherEquipment(seconds, place);
                 if (specialSupplyVersion > 0) GenerateSpecialSupplies(seconds, place);
                 if (approvedEquipment) GenerateApprovedArmor(seconds, resolve, place);
-                if (reserveApprovedParts) RecordPartsReservations(seconds);
+                if (UsesPartsReservationLedger) GenerateApprovedParts(seconds, place);
                 RoundBoundary?.Invoke(seconds, true);
             } while (elapsed >= next);
             return true;
@@ -424,14 +438,23 @@ namespace TaskForce.Rts
             }
         }
 
-        private void RecordPartsReservations(int seconds)
+        private void GenerateApprovedParts(int seconds, Func<Roll, Candidate, FarmPlacement> place)
         {
-            // The approved slots have no production-eligible parts. Leave legacy drops on their own path.
             var choices = new CheckpointRandom(unchecked((random.Snapshot.seed ^ 0x38c31) + seconds));
             for (int draw = 0; draw < ScheduledLootSession.SlotCount(LootGroup.Parts, seconds); draw++)
             {
+                int tier = ScheduledLootSession.TierAt(seconds, choices.Next(100));
+                if (partsReservationVersion == 2 && tier == 3 && lightFramesPlaced < ScheduledLootSession.TierThreePerId)
+                {
+                    var frame = EquipmentContent.Find(EquipmentContent.LightFrameId);
+                    var roll = new Roll(ApprovedPartsGroup, new FarmPolicy.Entry(frame.Id, 1), -1, seconds, tier);
+                    PlaceResolved(roll, new Candidate(frame, frame.Level), place);
+                    continue;
+                }
+
+                // There are no eligible lower-tier parts in the approved production pool.
                 RecordLoot(LootGroup.Parts, FarmPlacement.Unsupported);
-                switch (ScheduledLootSession.TierAt(seconds, choices.Next(100)))
+                switch (tier)
                 {
                     case 1: PartsTierOneReserved++; break;
                     case 2: PartsTierTwoReserved++; break;
@@ -502,6 +525,8 @@ namespace TaskForce.Rts
             }
             int maxLevel = roll.Quantity > policy.levelThreeLimit - LevelThreeCount ? Math.Min(2, roll.Level) : roll.Level;
             var candidate = resolve(roll, maxLevel, random);
+            // Consume the old choice draw, but let the approved schedule alone place frames in new matches.
+            if (partsReservationVersion == 2 && roll.Category == "stock-frame") return;
             if (!candidate.HasValue)
             {
                 MissingDefinitions++;
@@ -542,17 +567,20 @@ namespace TaskForce.Rts
                         if (selected.Level == 3)
                             armorTierThree[roll.Category] = armorTierThree.GetValueOrDefault(roll.Category) + 1;
                     }
+                    else if (roll.Group == ApprovedPartsGroup) lightFramesPlaced++;
                     else if (selected.Level == 3) LevelThreeCount += roll.Quantity;
                     break;
                 case FarmPlacement.NoPosition:
                     Unplaced++;
                     if (roll.Group == "special-supplies") SpecialUnplaced++;
                     if (roll.Group == ApprovedArmorGroup) ArmorUnplaced++;
+                    if (roll.Group == ApprovedPartsGroup) partsUnplaced++;
                     break;
                 default:
                     MissingDefinitions++;
                     if (roll.Group == "special-supplies") SpecialSkippedUnavailable++;
                     if (roll.Group == ApprovedArmorGroup) EquipmentReserved++;
+                    if (roll.Group == ApprovedPartsGroup) PartsTierThreeReserved++;
                     break;
             }
         }

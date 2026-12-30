@@ -4326,6 +4326,69 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ApprovedLightFrameMovesWithItsOwnerAndRestoresAttachedInstance()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+
+            var donor = command.SquadMembers[0];
+            var recipient = command.SquadMembers[1];
+            var donorActor = donor.GetComponent<Combatant>();
+            var recipientActor = recipient.GetComponent<Combatant>();
+            float donorSpeed = donorActor.WalkSpeed;
+            float recipientSpeed = recipientActor.WalkSpeed;
+            float bonus = .1f * Map01Layout.MetersPerSecondPerStat;
+            var frame = new ItemInstance(InventoryCatalog.FindPickup(EquipmentContent.LightFrameId));
+            Assert.That(donor.Inventory.TryStore(frame), Is.True);
+            Assert.That(donorActor.WalkSpeed, Is.EqualTo(donorSpeed).Within(.001f));
+
+            Attach(donor, donorActor);
+            Assert.That(donorActor.WalkSpeed, Is.EqualTo(donorSpeed + bonus).Within(.001f));
+            Assert.That(recipientActor.WalkSpeed, Is.EqualTo(recipientSpeed).Within(.001f));
+            Assert.That(command.DetachPart(donor, PartClass.Frame), Is.EqualTo(SupplyActionResult.Treating));
+            donor.Inventory.AdvanceUse(donorActor, Time.timeAsDouble + 1.01);
+            Assert.That(donorActor.WalkSpeed, Is.EqualTo(donorSpeed).Within(.001f));
+
+            Assert.That(command.TransferInventory(donor, recipient, SlotOf(donor), 1),
+                Is.EqualTo(SupplyActionResult.ItemsTransferred));
+            Assert.That(donor.Inventory.Count(EquipmentContent.LightFrameId), Is.Zero);
+            Assert.That(recipientActor.WalkSpeed, Is.EqualTo(recipientSpeed).Within(.001f));
+            Attach(recipient, recipientActor);
+            Assert.That(recipientActor.WalkSpeed, Is.EqualTo(recipientSpeed + bonus).Within(.001f));
+            Assert.That(donorActor.WalkSpeed, Is.EqualTo(donorSpeed).Within(.001f));
+
+            const string save = "Light frame movement";
+            yield return SaveGeneratorAndReturn(profile, save);
+            (command, _) = ContinueGeneratorSave(profile, save);
+            yield return null;
+            donor = command.SquadMembers[0];
+            recipient = command.SquadMembers[1];
+            Assert.That(donor.GetComponent<Combatant>().WalkSpeed, Is.EqualTo(donorSpeed).Within(.001f));
+            Assert.That(recipient.GetComponent<Combatant>().WalkSpeed, Is.EqualTo(recipientSpeed + bonus).Within(.001f));
+            Assert.That(Mounted(recipient).InstanceId, Is.EqualTo(frame.InstanceId));
+
+            int SlotOf(SquadUnit unit) => Enumerable.Range(0, UnitInventory.GeneralSlots)
+                .Single(slot => unit.Inventory.At(slot)?.InstanceId == frame.InstanceId);
+
+            void Attach(SquadUnit unit, Combatant actor)
+            {
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                Assert.That(command.UseInventorySlot(SlotOf(unit)), Is.EqualTo(SupplyActionResult.Treating));
+                unit.Inventory.AdvanceUse(actor, Time.timeAsDouble + 1.01);
+                Assert.That(Mounted(unit), Is.SameAs(frame));
+            }
+
+            static ItemInstance Mounted(SquadUnit unit) =>
+                unit.Inventory.At(UnitInventory.PrimarySlot).Attached(PartClass.Frame);
+        }
+
+        [UnityTest]
         public IEnumerator PassiveArmorUpdatesShieldCapacityAndMovementOnEquipAndTransfer()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
@@ -6981,11 +7044,19 @@ namespace TaskForce.Rts.Tests
             Assert.That(encounter.Farming.PartsReserved, Is.EqualTo(45));
             encounter.AdvanceFarm(1890);
             int reserved = encounter.Farming.PartsReserved;
-            Assert.That(reserved, Is.EqualTo(55));
-            var legacyParts = encounter.SupplyCrates.Where(crate => crate.Source == SupplySource.Farm &&
-                !crate.IsEmpty && crate.Equipment?.Kind == ItemKind.Part).ToArray();
-            Debug.Log($"TFCORE38K: reserved={reserved}; legacyPlaced={legacyParts.Length}; " +
-                $"tier1={encounter.Farming.PartsTierOneReserved}; tier2={encounter.Farming.PartsTierTwoReserved}; tier3={encounter.Farming.PartsTierThreeReserved}.");
+            var parts = encounter.Farming.LootLedgerSnapshot().scheduled[(int)LootGroup.Parts];
+            Assert.That(parts.Attempts, Is.EqualTo(55));
+            Assert.That(parts.piles, Is.InRange(0, 2));
+            var args = Environment.GetCommandLineArgs();
+            int seedIndex = Array.IndexOf(args, "-tfFarmSeed") + 1;
+            if (seedIndex > 0 && seedIndex < args.Length && args[seedIndex] == "123")
+                Assert.That(parts.piles, Is.EqualTo(2));
+            Assert.That(parts.units, Is.EqualTo(parts.piles));
+            Assert.That(reserved + parts.piles + parts.noPosition, Is.EqualTo(55));
+            Assert.That(encounter.SupplyCrates.Count(crate => !crate.IsEmpty && crate.Source == SupplySource.Farm &&
+                crate.Equipment?.Id == EquipmentContent.LightFrameId), Is.EqualTo(parts.piles));
+            Debug.Log($"TFCORE61F: parts={parts.Attempts}, light frames={parts.piles}, " +
+                $"reserved={reserved}, no position={parts.noPosition}.");
 
             var toolCrate = encounter.SupplyCrates.FirstOrDefault(crate => crate.Source == SupplySource.Farm &&
                 !crate.IsEmpty && crate.Equipment?.Id == "flare-tool");
@@ -7004,7 +7075,7 @@ namespace TaskForce.Rts.Tests
 
             Click("Pause Match");
             Click("Open Loot Details");
-            Assert.That(GameObject.Find("Loot LootParts LootSkipped").GetComponent<Text>().text, Is.EqualTo("55"));
+            Assert.That(GameObject.Find("Loot LootParts LootSkipped").GetComponent<Text>().text, Is.EqualTo(reserved.ToString()));
             Click("Close Loot Details");
             Click("Resume Match");
             yield return null;

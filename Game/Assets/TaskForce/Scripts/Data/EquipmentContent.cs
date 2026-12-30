@@ -54,6 +54,7 @@ namespace TaskForce.Rts
 
     internal static class EquipmentContent
     {
+        internal const string LightFrameId = "frame.light";
         internal const int LightToolCharges = 3;
         internal const float CampfireRadius = 100;
         internal const double CampfireLifetime = 180;
@@ -95,7 +96,7 @@ namespace TaskForce.Rts
             ItemDefinition.Attachment("optic.advanced", "PartAdvanced", 3, new PartStats(PartClass.Optic, range: 200, critical: .05f)),
             ItemDefinition.Attachment("grip.basic", "PartGrip", 1, new PartStats(PartClass.Grip, critical: .05f)),
             ItemDefinition.Attachment("magazine.extended", "PartMagazine", 2, new PartStats(PartClass.Magazine, capacity: 20)),
-            ItemDefinition.Attachment("frame.light", "PartFrame", 2, new PartStats(PartClass.Frame, move: .1f))
+            ItemDefinition.Attachment(LightFrameId, "PartFrame", 3, new PartStats(PartClass.Frame, move: .1f))
         };
 
         private static readonly ItemDefinition[] CarriedGear =

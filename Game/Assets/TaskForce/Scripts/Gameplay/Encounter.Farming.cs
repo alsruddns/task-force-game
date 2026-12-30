@@ -40,7 +40,7 @@ namespace TaskForce.Rts
             Farming = new FarmSession(policy, farmLayout.regions.Length, matchSeed, fixedGenerators,
                 approvedBasicSupply: !scheduledLootQa, approvedInstallations: !scheduledLootQa,
                 approvedOtherEquipment: !scheduledLootQa, approvedSpecialSupplies: !scheduledLootQa,
-                approvedEquipment: !scheduledLootQa, reserveApprovedParts: !scheduledLootQa);
+                approvedEquipment: !scheduledLootQa, approvedLightFrame: !scheduledLootQa);
             if (!scheduledLootQa)
             {
                 var fixedCrates = supplyCrates.Where(crate => crate.Source == SupplySource.Fixed && crate.ItemCount > 0);
@@ -86,6 +86,11 @@ namespace TaskForce.Rts
                     definition = EquipmentContent.ProductionCarriedGear(tier, maximumLevel, ticket - tierTicket);
                     if (definition == null) return null;
                     break;
+                case "stock-frame":
+                    // Old sessions used the same frame ID in their LV2 legacy table.
+                    if (maximumLevel < 2) return null;
+                    random.Next(1);
+                    return new FarmSession.Candidate(EquipmentContent.Find(EquipmentContent.LightFrameId), 2);
                 case "armor.basic": definition = InventoryCatalog.StartingArmor(Config.coreStartingArmor); break;
                 case "primary":
                 case "armor":
