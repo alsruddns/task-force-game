@@ -48,10 +48,10 @@ namespace TaskForce.Rts
 
         internal DevelopmentRole Design(string id) => development.TryGetValue(id, out var role) ? role : null;
 
-        internal FormationIssue Add(string role)
+        internal FormationIssue Add(string role, int? presetId = null)
         {
             if (Started) return FormationIssue.MapFull;
-            var result = Formation.TryAdd(role);
+            var result = Formation.TryAdd(role, presetId);
             if (result != FormationIssue.None) return result;
             var member = Formation.Members[^1];
             states.Add(member.Id, new DevelopmentRosterMember(member, Design(role), baseStamina));

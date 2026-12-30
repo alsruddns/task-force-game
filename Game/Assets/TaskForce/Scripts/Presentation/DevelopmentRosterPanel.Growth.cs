@@ -10,6 +10,7 @@ namespace TaskForce.Rts
         private bool experienceFieldFocused;
         internal bool TrainingExperienceFocused => experienceFieldFocused;
         private DevelopmentRosterMember ActiveGrowthMember => Training && !command.DevelopmentTrainingPaused &&
+            command.TrainingExpedition?.Rescue.Result == null &&
             CurrentSkillMember is { Health: > 0 } member ? member : null;
 
         private void ResetTrainingExperienceInput()

@@ -113,7 +113,7 @@ namespace TaskForce.Rts
             {
                 if (DrawExpeditionStatus())
                 {
-                    if (GUILayout.Button(Local("훈련 명단으로 돌아가기", "Return to roster"))) ReturnToFormation();
+                    if (GUILayout.Button(Local("새 탐사 편성으로 돌아가기", "Prepare a new expedition"))) PrepareNextExpedition();
                     GUILayout.EndArea();
                     GUI.skin = original;
                     return;

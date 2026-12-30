@@ -30,7 +30,7 @@ namespace TaskForce.Rts
 
         internal bool CanRecordDevelopmentObjective(SurvivalObjectives.Site site)
         {
-            if (DevelopmentTrainingPaused || !DevelopmentObjectiveVisible(site) ||
+            if (DevelopmentTrainingPaused || TrainingExpedition?.Rescue.Result != null || !DevelopmentObjectiveVisible(site) ||
                 DevelopmentSkillMember is not { Health: > 0, DevelopmentActionLocked: false, Inventory: { IsUsing: false } })
                 return false;
             var unit = selection.Selected[0];

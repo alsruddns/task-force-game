@@ -1,27 +1,77 @@
 using System;
+using System.Linq;
 using UnityEngine;
 
 namespace TaskForce.Rts
 {
     internal sealed partial class DevelopmentRosterPanel
     {
+        internal bool PrepareNextExpedition()
+        {
+            if (command.TrainingExpedition?.Record == null) return false;
+            var next = new DevelopmentRoster(formation, baseStamina);
+            next.Formation.TeamName = roster.Formation.TeamName;
+            foreach (var member in roster.Formation.Members)
+            {
+                if (next.Add(member.RoleId, member.Id) != FormationIssue.None ||
+                    !next.Selected.Member.TryRename(member.Name)) return false;
+                var prior = roster.StateFor(member);
+                for (int slot = 0; slot < CommonTraits.Slots; slot++)
+                    if (!next.SetDevelopmentTrait(next.Selected, slot, prior.DevelopmentTraitAt(slot))) return false;
+                if (member == roster.Formation.Leader) next.Formation.SetLeader(next.Selected.Member);
+            }
+            if (roster.Selected != null)
+                next.Select(next.Formation.Members.First(member => member.Id == roster.Selected.Member.Id));
+            permanentNight = command.TrainingEnvironment.World.Snapshot.permanentNight;
+            expeditionRequested = true;
+            command.EndDevelopmentTraining();
+            roster = next;
+            investmentOwner = null;
+            ResetTrainingExperienceInput();
+            message = null;
+            rolesScroll = detailScroll = Vector2.zero;
+            return true;
+        }
+
         private bool DrawExpeditionStatus()
         {
             var expedition = command.TrainingExpedition;
             if (expedition == null) return false;
             var rescue = expedition.Rescue;
             GUILayout.Label(Local("QA16 비전투 탐사", "QA16 noncombat exploration"));
-            if (rescue.Result is { } result)
+            if (expedition.Record is { } record)
             {
+                var result = record.Rescue;
                 GUILayout.Label(UiText.Get("EvacuationResult" + result.Outcome));
                 GUILayout.Label($"{Local("탑승", "Boarded")} {result.Extracted}/{result.Members.Count} · " +
                     $"{Local("경과", "Elapsed")} {UiText.MinutesSeconds((int)result.Elapsed)}");
-                foreach (var member in result.Members)
+                var timeline = rescue.Snapshot.settings;
+                GUILayout.Label($"{Local("도착 예정", "Scheduled arrival")} {UiText.MinutesSeconds((int)timeline.arrivalSeconds)} · " +
+                    $"{Local("탑승 마감", "Boarding deadline")} {UiText.MinutesSeconds((int)timeline.closeSeconds)}");
+                detailScroll = GUILayout.BeginScrollView(detailScroll, GUILayout.MaxHeight(Screen.height * .55f));
+                foreach (var (id, objectiveState) in record.Objectives)
                 {
-                    string memberStatus = member.State == EvacuationMemberState.Extracted ? Local("탑승", "Boarded") :
-                        member.State == EvacuationMemberState.Dead ? Local("생존하지 못함", "Deceased") : Local("미탑승", "Unboarded");
-                    GUILayout.Label($"{member.MemberId}. {member.Name} · {memberStatus}");
+                    string title = id == SurvivalObjectiveRules.Rescue ? Local("알파팀 접촉", "Alpha Team contact") :
+                        UiText.Get(SurvivalObjectiveRules.Label(id));
+                    string label = objectiveState switch
+                    {
+                        DevelopmentObjectiveState.Completed => UiText.Get("ObjectiveCompleted"),
+                        DevelopmentObjectiveState.Incomplete => Local("미완료", "Incomplete"),
+                        _ => Local("미등록", "Not registered")
+                    };
+                    GUILayout.Label($"{title} · {label}");
                 }
+                foreach (var row in record.Members)
+                {
+                    var member = row.Result;
+                    GUILayout.Label(SurvivalSettlementText.Member(member.MemberId, member.RoleId, member.RoleLabel,
+                        member.State, member.Level, member.Name, member.Leader));
+                    GUILayout.Label($"HP {row.Health:0.#}/{row.MaximumHealth} · XP {CheckpointNumber.Xp(member.Experience)} · " +
+                        $"AP {row.AttributePoints} · SP {row.SkillPoints}");
+                    if (member.PostCapExperience > 0)
+                        GUILayout.Label(Local("상한 이후 XP", "Post-cap XP") + $" {CheckpointNumber.Xp(member.PostCapExperience)}");
+                }
+                GUILayout.EndScrollView();
                 return true;
             }
 

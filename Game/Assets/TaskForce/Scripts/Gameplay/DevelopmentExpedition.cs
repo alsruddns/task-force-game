@@ -9,6 +9,7 @@ namespace TaskForce.Rts
         private readonly HashSet<int> boarded = new(), approaching = new();
         internal MapEvacuation Rescue { get; }
         internal int BoardedCount => boarded.Count;
+        internal DevelopmentExpeditionRecord Record { get; private set; }
 
         private DevelopmentExpedition(MapEvacuation rescue) => Rescue = rescue;
 
@@ -45,7 +46,9 @@ namespace TaskForce.Rts
                 return new EvacuationMemberResult(member.Id, member.RoleId, member.RoleLabel, outcome, progress.Level,
                     progress.Experience, progress.PostCapExperience, member.Name, leader: member == roster.Formation.Leader);
             }).ToArray();
-            if (Rescue.TryFinish(false, result)) approaching.Clear();
+            if (!Rescue.TryFinish(false, result)) return;
+            approaching.Clear();
+            Record = new DevelopmentExpeditionRecord(Rescue.Result, roster);
         }
 
         internal DevelopmentExpeditionCheckpoint Capture() => new()
