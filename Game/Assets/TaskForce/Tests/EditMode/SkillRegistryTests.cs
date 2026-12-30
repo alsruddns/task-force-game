@@ -38,19 +38,21 @@ namespace TaskForce.Rts.Tests
         [TestCase(GrowthSkill.E, 2)]
         [TestCase(GrowthSkill.E, 3)]
         [TestCase(GrowthSkill.E, 4)]
-        public void EngineerInstallationsUseOnlyApprovedPreviewMetadata(GrowthSkill slot, int level)
+        public void EngineerInstallationsUseApprovedGenericPlacementMetadata(GrowthSkill slot, int level)
         {
             var skill = ClassSkills.Resolve(ClassSkills.Engineer, slot);
             Assert.That(skill, Is.SameAs(slot == GrowthSkill.W
-                ? ClassSkills.EngineerAirInstallationPreview : ClassSkills.EngineerGroundInstallationPreview));
-            Assert.That(skill.Implemented, Is.False);
-            Assert.That(skill.DetailsOnlyPreview, Is.True);
+                ? ClassSkills.EngineerAirInstallation : ClassSkills.EngineerGroundInstallation));
+            Assert.That(skill.Implemented, Is.True);
+            Assert.That(skill.Target, Is.EqualTo(SkillTargetKind.Placement));
+            Assert.That(skill.DetailsOnlyPreview, Is.False);
             Assert.That(skill.Apply, Is.Null);
-            Assert.That(skill.TryCommit, Is.Null);
+            Assert.That(skill.TryCommit, Is.Not.Null);
             Assert.That(skill.TryGetRank(level, out var rank), Is.True);
             Assert.That(rank.InstallationPreview.HasValue, Is.True);
             var preview = rank.InstallationPreview.Value;
-            Assert.That((rank.Energy, rank.Cooldown, rank.Range), Is.EqualTo((40, 60d, Encounter.PlacementReach)));
+            Assert.That((rank.Energy, rank.Cooldown, rank.Range, rank.Preparation, rank.InstallationHealth),
+                Is.EqualTo((40, 60d, Encounter.PlacementReach, 1.5d, 300)));
             Assert.That((preview.SimultaneousLimit, preview.ResourceCeiling, preview.PersistsUntilRemoved),
                 Is.EqualTo((level, 300, true)));
         }

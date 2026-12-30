@@ -206,6 +206,8 @@ namespace TaskForce.Rts
             if (value.Kind == InstallationKind.ReconRadar)
                 installationStatus.text += "\n" + UiText.Get("InstallationRadarDetail",
                     value.RevealRadius, System.Math.Max(0, value.ExpiresAt - Time.timeAsDouble));
+            if (InstalledStructure.IsEngineerFacility(value.Kind))
+                installationStatus.text += "\n" + UiText.Get("EngineerFacilityPlaceholder");
             if (action != null) installationStatus.text += "\n" + UiText.Get(action);
             else if (value.DamageReduction > 0)
                 installationStatus.text += "\n" + UiText.Get("InstallationDamageReduction", value.DamageReduction);

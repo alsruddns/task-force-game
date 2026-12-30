@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
-    internal enum InstallationKind { Barricade, Light, Generator, ReconRadar, Campfire, SupplyStorage, RestSite, FieldInfirmary, OccupiedStation }
+    internal enum InstallationKind { Barricade, Light, Generator, ReconRadar, Campfire, SupplyStorage, RestSite, FieldInfirmary, OccupiedStation, EngineerAirFacility, EngineerGroundFacility }
 
     internal sealed partial class InstalledStructure : MonoBehaviour
     {
@@ -16,7 +16,7 @@ namespace TaskForce.Rts
         internal UnitInventory Storage { get; private set; }
         internal const double RecoveryHealthFraction = .9;
         internal double BaseMaximumHealth { get; private set; }
-        internal double MaximumHealth => Kind == InstallationKind.ReconRadar ? BaseMaximumHealth :
+        internal double MaximumHealth => Kind == InstallationKind.ReconRadar || IsEngineerFacility(Kind) ? BaseMaximumHealth :
             BaseMaximumHealth * (1 + (encounter?.AuraAt(transform.position).InstallationHealth ?? 0));
         internal float RevealRadius { get; private set; }
         internal double ExpiresAt { get; private set; } = double.PositiveInfinity;
@@ -33,8 +33,16 @@ namespace TaskForce.Rts
         private Encounter encounter;
         internal double Energy { get; private set; }
         internal double MaximumEnergy => EnergyCapacity(Kind);
-        internal static double EnergyCapacity(InstallationKind kind) =>
-            kind is InstallationKind.Light or InstallationKind.OccupiedStation ? 300 : kind == InstallationKind.Generator ? 250 : 0;
+        internal static bool IsEngineerFacility(InstallationKind kind) =>
+            kind is InstallationKind.EngineerAirFacility or InstallationKind.EngineerGroundFacility;
+
+        internal static double EnergyCapacity(InstallationKind kind) => kind switch
+        {
+            InstallationKind.EngineerAirFacility or InstallationKind.EngineerGroundFacility => ClassSkills.EngineerFacilityEnergy,
+            InstallationKind.Light or InstallationKind.OccupiedStation => 300,
+            InstallationKind.Generator => 250,
+            _ => 0
+        };
         internal bool LightOn { get; private set; }
         internal bool CanToggleLight => Active && Kind == InstallationKind.Light && (LightOn || Energy > 0);
         internal bool Active { get; private set; }
@@ -79,7 +87,8 @@ namespace TaskForce.Rts
                 Energy = Math.Max(0, Energy - seconds);
                 if (Energy == 0) LightOn = false;
             }
-            else Energy = Math.Min(MaximumEnergy, Energy + 1.5 * seconds);
+            else Energy = Math.Min(MaximumEnergy,
+                Energy + (IsEngineerFacility(Kind) ? ClassSkills.EngineerFacilityIdleRecovery : 1.5) * seconds);
         }
 
         internal double GeneratorChargeShare(float seconds, int recipients) => Math.Min(Energy, 10 * seconds) / recipients;

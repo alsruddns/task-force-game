@@ -119,6 +119,7 @@ namespace TaskForce.Rts
 
             var occupied = new List<(int Floor, Rect Footprint)>();
             var seated = new HashSet<string>(StringComparer.Ordinal);
+            var facilityCounts = new Dictionary<(string Owner, InstallationKind Kind), int>();
             foreach (var placed in saved.installations)
             {
                 if (!CheckpointPoint(placed.position, placed.floor) || !ReservePreview(placed.position, placed.floor, occupied) ||
@@ -133,6 +134,16 @@ namespace TaskForce.Rts
                         return false;
                 }
                 var owner = owners[placed.owner];
+                var facilitySkill = ClassSkills.EngineerFacilitySkill(placed.kind);
+                if (facilitySkill != null)
+                {
+                    if (owner.State.role != ClassSkills.Engineer || !facilitySkill.TryRank(owner.Progress, out var rank) ||
+                        rank.InstallationPreview is not { } rules) return false;
+                    var key = (placed.owner, placed.kind);
+                    facilityCounts.TryGetValue(key, out int existing);
+                    if (existing >= rules.SimultaneousLimit) return false;
+                    facilityCounts[key] = existing + 1;
+                }
                 var item = placed.usesItem ? ItemInstance.FromCheckpoint(placed.item, resolve, itemIds, now, 0) : null;
                 if (placed.usesItem && item?.Definition.Installation != placed.kind) return false;
                 var storage = placed.kind == InstallationKind.SupplyStorage

@@ -4,18 +4,32 @@ namespace TaskForce.Rts
     {
         internal const string Engineer = "engineer";
 
-        internal static readonly SkillDefinition EngineerAirInstallationPreview =
-            PendingEngineerInstallation("engineer-air-installation-preview", GrowthSkill.W, "SkillEngineerAirInstallation");
-        internal static readonly SkillDefinition EngineerGroundInstallationPreview =
-            PendingEngineerInstallation("engineer-ground-installation-preview", GrowthSkill.E, "SkillEngineerGroundInstallation");
+        internal const int EngineerFacilityHealth = 300, EngineerFacilityEnergy = 300;
+        internal const float EngineerFacilityIdleRecovery = 1;
+        internal static readonly SkillDefinition EngineerAirInstallation =
+            EngineerInstallation("engineer-air-installation-preview", GrowthSkill.W, "SkillEngineerAirInstallation",
+                InstallationKind.EngineerAirFacility);
+        internal static readonly SkillDefinition EngineerGroundInstallation =
+            EngineerInstallation("engineer-ground-installation-preview", GrowthSkill.E, "SkillEngineerGroundInstallation",
+                InstallationKind.EngineerGroundFacility);
 
-        private static SkillDefinition PendingEngineerInstallation(string id, GrowthSkill slot, string label) =>
-            new(id, slot, 1, SkillDelivery.Instant, SkillTargetKind.Self,
-                new[] { Rank(1), Rank(2), Rank(3), Rank(4) }, null, labelKey: label,
-                implemented: false, detailsOnlyPreview: true);
+        private static SkillDefinition EngineerInstallation(string id, GrowthSkill slot, string label, InstallationKind kind) =>
+            new(id, slot, 1, SkillDelivery.Instant, SkillTargetKind.Placement,
+                new[] { EngineerInstallationRank(1), EngineerInstallationRank(2), EngineerInstallationRank(3),
+                    EngineerInstallationRank(4) }, null,
+                (actor, target, rank) => actor.CanPlaceEngineerFacility(kind, target.Point, rank), labelKey: label,
+                tryCommit: (actor, target, rank) => actor.PlaceEngineerFacility(kind, target.Point, target.Yaw, rank));
 
-        private static SkillRankData Rank(int limit) => new(40, 60, range: Encounter.PlacementReach,
-            installationPreview: new InstallationPreviewRules(limit, 300, persistsUntilRemoved: true));
+        private static SkillRankData EngineerInstallationRank(int limit) =>
+            new(40, 60, range: Encounter.PlacementReach, preparation: 1.5, installationHealth: EngineerFacilityHealth,
+                installationPreview: new InstallationPreviewRules(limit, EngineerFacilityEnergy, persistsUntilRemoved: true));
+
+        internal static SkillDefinition EngineerFacilitySkill(InstallationKind kind) => kind switch
+        {
+            InstallationKind.EngineerAirFacility => EngineerAirInstallation,
+            InstallationKind.EngineerGroundFacility => EngineerGroundInstallation,
+            _ => null
+        };
 
         internal static readonly SkillDefinition EngineerBarricade = new("engineer-barricade", GrowthSkill.Q, 1,
             SkillDelivery.Instant, SkillTargetKind.Placement, new[]

@@ -164,7 +164,7 @@ namespace TaskForce.Rts
             foreach (var rank in ranks)
             {
                 if (rank.InstallationPreview is { } preview &&
-                    (!detailsOnlyPreview || preview.SimultaneousLimit <= 0 || preview.ResourceCeiling <= 0))
+                    ((!detailsOnlyPreview && target != SkillTargetKind.Placement) || preview.SimultaneousLimit <= 0 || preview.ResourceCeiling <= 0))
                     throw new ArgumentException("Invalid installation preview metadata.");
                 if (rank.Energy < 0 || rank.VirtualInventoryUnits < 0 || rank.AreaEventCount < 0 || rank.Charges < 1 || !Valid(rank.Cooldown) || !Valid(rank.Preparation) ||
                     !Valid(rank.Range) || !Valid(rank.Delay) || !Valid(rank.Duration) || !Valid(rank.Tick) ||

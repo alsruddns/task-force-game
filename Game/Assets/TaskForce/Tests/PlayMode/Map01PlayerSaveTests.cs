@@ -8605,9 +8605,9 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator EngineerInstallationPreviewsRestoreSeparateRanksWithoutPlacingObjects()
+        public IEnumerator EngineerFacilitiesPlaceRepairRecoverAndResumeWithoutSpecialEffects()
         {
-            const string team = "Engineer installation previews";
+            const string team = "Engineer facility lifecycle";
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
             var command = Object.FindFirstObjectByType<UnitCommand>();
@@ -8621,65 +8621,130 @@ namespace TaskForce.Rts.Tests
             Click("Add Engineer (4 max)");
             Click("Leader 1");
             Click("Start combat");
-            SkipRoamingFixture(command.ActiveEncounter);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
             yield return null;
             yield return null;
 
             var unit = command.SquadMembers.Single();
             var actor = unit.GetComponent<Combatant>();
             var input = command.GetComponent<RtsInputController>();
+            var air = ClassSkills.EngineerAirInstallation;
+            var ground = ClassSkills.EngineerGroundInstallation;
             command.GetComponent<UnitSelection>().SelectSingle(unit, false);
-            input.PressSkill(GrowthSkill.W, append: false);
-            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Locked));
-
             unit.Progression.AwardExperience(100000);
             var hud = Object.FindFirstObjectByType<PrototypeHud>();
             Assert.That(hud.ToggleSkillInvestment(), Is.True);
-            for (int rank = 0; rank < 3; rank++) Click("Invest W");
-            for (int rank = 0; rank < 2; rank++) Click("Invest E");
+            Click("Invest W");
+            Click("Invest E");
+            Click("Invest E");
+            Click("Invest Training");
+            Click("Invest Training");
             Assert.That(hud.ToggleSkillInvestment(), Is.True);
             yield return new WaitForSecondsRealtime(.15f);
-            int installations = command.ActiveEncounter.Installations.Count;
+
+            var map = Resources.FindObjectsOfTypeAll<Map01Layout>().Single();
+            var pads = map.terrainZones.Where(zone => zone.floor == 1 && zone.allowsPlacement)
+                .Select(zone => new Vector3(zone.bounds.center.x, 0, zone.bounds.center.y))
+                .Select(center => new[] { center + Vector3.back * 6, center, center + Vector3.forward * 6 })
+                .First(points => points.All(point =>
+                    encounter.PlacementFloors.CheckPlacement(point, Time.timeAsDouble) == MapPlacementResult.Placed));
+
+            StandNear(pads[1]);
             double energy = actor.Energy;
-
-            var air = ClassSkills.EngineerAirInstallationPreview;
-            var ground = ClassSkills.EngineerGroundInstallationPreview;
-            yield return Inspect(GrowthSkill.W, air, 3);
-            Click("Skill W");
-            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Cancelled));
-            Assert.That(input.DetailsPreviewSkill, Is.Null);
-            yield return Inspect(GrowthSkill.E, ground, 2);
-            Assert.That(input.HandleEscape(), Is.True);
-            Assert.That(input.DetailsPreviewSkill, Is.Null);
-            Click("Skill E");
-            Assert.That(input.SubmitAimedSkill(new SkillTarget(actor.transform.position)), Is.EqualTo(SkillResult.Unsupported));
+            Assert.That(Place(GrowthSkill.W, pads[0]), Is.Not.EqualTo(SkillResult.Preparing));
             Assert.That(actor.Energy, Is.EqualTo(energy));
-            Assert.That(command.ActiveEncounter.Installations.Count, Is.EqualTo(installations));
             Assert.That(unit.SkillOrders.Read(air, Time.timeAsDouble).Seconds, Is.Zero);
-            Assert.That(unit.SkillOrders.Read(ground, Time.timeAsDouble).Seconds, Is.Zero);
+            StandNear(pads[0]);
+            Assert.That(Place(GrowthSkill.W, pads[0]), Is.EqualTo(SkillResult.Preparing));
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(unit.SkillOrders.Result, Is.EqualTo(SkillResult.Cancelled));
+            Assert.That(actor.Energy, Is.EqualTo(energy));
+            Assert.That(encounter.EngineerFacilitiesOwned(unit, InstallationKind.EngineerAirFacility), Is.Zero);
 
+            var airObject = Complete(GrowthSkill.W, air, pads[0]);
+            Assert.That(airObject.Kind, Is.EqualTo(InstallationKind.EngineerAirFacility));
+            Assert.That(airObject.Owner, Is.SameAs(unit));
+            double afterAir = actor.Energy;
+            Assert.That(Place(GrowthSkill.E, pads[0]), Is.Not.EqualTo(SkillResult.Preparing));
+            Assert.That(actor.Energy, Is.EqualTo(afterAir));
+            Assert.That(unit.SkillOrders.Read(ground, Time.timeAsDouble).Seconds, Is.Zero);
+            unit.SkillOrders.ReduceRemainingCooldown(air, Time.timeAsDouble, 0);
+            StandNear(pads[1]);
+            Assert.That(Place(GrowthSkill.W, pads[1]), Is.Not.EqualTo(SkillResult.Preparing));
+            Assert.That(actor.Energy, Is.EqualTo(afterAir));
+            var groundObject = Complete(GrowthSkill.E, ground, pads[1]);
+            Assert.That(groundObject.Kind, Is.EqualTo(InstallationKind.EngineerGroundFacility));
+
+            Assert.That(groundObject.TransferEnergy(20), Is.EqualTo(20));
+            groundObject.Advance(5);
+            Assert.That(groundObject.Energy, Is.EqualTo(285));
+            groundObject.Advance(50);
+            Assert.That(groundObject.Energy, Is.EqualTo(300));
+            groundObject.TransferEnergy(30);
+            groundObject.Damage(80);
+            double damagedHP = groundObject.Health;
+            Assert.That(encounter.BeginRepair(actor, groundObject), Is.True);
+            encounter.AdvanceInstallations(Time.timeAsDouble, .5f);
+            Assert.That(groundObject.Health, Is.GreaterThan(damagedHP + 20).And.LessThan(300));
+            Assert.That(encounter.CancelInstallationOrder(actor), Is.True);
+
+            var airId = airObject.EntityId;
+            var groundId = groundObject.EntityId;
             yield return SaveGeneratorAndReturn(profile, team);
             MapMatchCheckpoint saved;
             (command, saved) = ContinueGeneratorSave(profile, team);
+            encounter = command.ActiveEncounter;
             unit = command.SquadMembers.Single();
-            var member = saved.squad.members.Single();
-            Assert.That(unit.Progression.SkillRank(GrowthSkill.W), Is.EqualTo(3));
+            actor = unit.GetComponent<Combatant>();
+            input = command.GetComponent<RtsInputController>();
+            Assert.That(unit.Progression.SkillRank(GrowthSkill.W), Is.EqualTo(1));
             Assert.That(unit.Progression.SkillRank(GrowthSkill.E), Is.EqualTo(2));
-            Assert.That(member.skills.Any(record => record.id == air.Id || record.id == ground.Id), Is.False);
-            Assert.That(member.deferred, Is.Empty);
-            Assert.That(unit.GetComponent<Combatant>().Energy, Is.EqualTo(energy));
-            Assert.That(command.ActiveEncounter.Installations.Count, Is.EqualTo(installations));
-            Assert.That(command.GetComponent<RtsInputController>().DetailsPreviewSkill, Is.Null);
+            airObject = encounter.Installations.Single(value => value.EntityId == airId);
+            groundObject = encounter.Installations.Single(value => value.EntityId == groundId);
+            var stored = saved.entities.installations.Single(value => value.id == groundId.ToString("N"));
+            Assert.That(groundObject.Owner, Is.SameAs(unit));
+            Assert.That(groundObject.Health, Is.EqualTo(stored.health));
+            Assert.That(groundObject.Energy, Is.EqualTo(stored.energy));
+            Assert.That(unit.SkillOrders.Read(ground, Time.timeAsDouble).Seconds,
+                Is.EqualTo(saved.squad.members.Single().skills.Single(row => row.id == ground.Id).remaining).Within(.001));
+            yield return new WaitForSecondsRealtime(.15f);
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            StandNear(pads[0]);
+            Assert.That(encounter.BeginRecovery(actor, airObject, Time.timeAsDouble), Is.True);
+            encounter.AdvanceInstallations(Time.timeAsDouble + Encounter.InstallationRecoverySeconds, .01f);
+            Assert.That(encounter.EngineerFacilitiesOwned(unit, InstallationKind.EngineerAirFacility), Is.Zero);
+            Assert.That(encounter.EngineerFacilitiesOwned(unit, InstallationKind.EngineerGroundFacility), Is.EqualTo(1));
+            StandNear(pads[2]);
+            Assert.That(Complete(GrowthSkill.W, air, pads[2]).EntityId, Is.Not.EqualTo(airId));
 
-            IEnumerator Inspect(GrowthSkill slot, SkillDefinition definition, int limit)
+            void StandNear(Vector3 point) =>
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, point, Vector3.right), Is.True);
+
+            SkillResult Place(GrowthSkill slot, Vector3 point)
             {
                 Click("Skill " + slot);
-                Assert.That(input.DetailsPreviewSkill, Is.SameAs(definition));
-                yield return new WaitForSecondsRealtime(.15f);
-                var tooltip = GameObject.Find("Training Tooltip").GetComponent<Text>();
-                Assert.That(tooltip.text, Is.EqualTo(UiText.Get("SkillInstallationPreview", UiText.Get(definition.LabelKey),
-                    limit, 300, Encounter.PlacementReach, 40, 60, UiText.Get("SkillInstallationUntilRemoved"))));
-                Assert.That(tooltip.preferredHeight, Is.LessThanOrEqualTo(tooltip.rectTransform.rect.height));
+                Assert.That(input.AimingSkill, Is.True);
+                return input.SubmitAimedSkill(new SkillTarget(point));
+            }
+
+            InstalledStructure Complete(GrowthSkill slot, SkillDefinition skill, Vector3 point)
+            {
+                double start = Time.timeAsDouble;
+                double before = actor.Energy;
+                int count = encounter.Installations.Count;
+                Assert.That(Place(slot, point), Is.EqualTo(SkillResult.Preparing));
+                unit.SkillOrders.Advance(start + 1.49);
+                Assert.That(encounter.Installations.Count, Is.EqualTo(count));
+                Assert.That(actor.Energy, Is.EqualTo(before));
+                unit.SkillOrders.Advance(start + 1.5);
+                Assert.That(unit.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.Energy, Is.EqualTo(before - 40));
+                Assert.That(unit.SkillOrders.Read(skill, start + 1.5).Seconds, Is.EqualTo(60).Within(.001));
+                var built = encounter.Installations.Last();
+                Assert.That((built.Health, built.MaximumHealth, built.Energy, built.MaximumEnergy, built.Timed),
+                    Is.EqualTo((300d, 300d, 300d, 300d, false)));
+                return built;
             }
         }
 

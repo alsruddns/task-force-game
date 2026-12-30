@@ -183,6 +183,23 @@ namespace TaskForce.Rts
             return count;
         }
 
+        internal int EngineerFacilitiesOwned(SquadUnit owner, InstallationKind kind)
+        {
+            int count = 0;
+            foreach (var value in installations)
+                if (value.Active && value.Kind == kind && value.Owner == owner) count++;
+            return count;
+        }
+
+        internal bool CanPlaceEngineerFacility(Combatant actor, InstallationKind kind, Vector3 point, SkillRankData rank) =>
+            actor.ClassRole == ClassSkills.Engineer && InstalledStructure.IsEngineerFacility(kind) &&
+            rank.InstallationPreview is { } rules && CanPlaceInstallation(actor, point) &&
+            EngineerFacilitiesOwned(actor.InstallationOwner, kind) < rules.SimultaneousLimit;
+
+        internal bool PlaceEngineerFacility(Combatant actor, InstallationKind kind, Vector3 point, float yaw, SkillRankData rank) =>
+            CanPlaceEngineerFacility(actor, kind, point, rank) &&
+            CreateInstallation(actor, kind, point, yaw, rank.InstallationHealth);
+
         internal bool CanPlaceSkillBarricade(Combatant actor, Vector3 point) =>
             CanPlaceInstallation(actor, point) && SkillBarricadesOwned(actor.InstallationOwner) < BarricadeLimit;
 
@@ -256,7 +273,8 @@ namespace TaskForce.Rts
 
             var built = root.AddComponent<InstalledStructure>();
             built.Initialize(this, kind, actor.InstallationOwner, item,
-                restored?.baseMaximum ?? (radar ? maximumHealth : maximumHealth * actor.InstallationHealthMultiplier),
+                restored?.baseMaximum ?? (radar || InstalledStructure.IsEngineerFacility(kind)
+                    ? maximumHealth : maximumHealth * actor.InstallationHealthMultiplier),
                 value =>
                 {
                     if (value.WasDestroyed && item == null && kind == InstallationKind.Barricade &&

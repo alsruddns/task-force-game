@@ -258,7 +258,9 @@ namespace TaskForce.Rts
             HealthStateValid &&
             CheckpointNumber.Time(energy) && energy <= InstalledStructure.EnergyCapacity(kind) &&
             (!lightOn || (kind == InstallationKind.Light && energy > 0)) &&
-            (usesItem || kind is InstallationKind.Barricade or InstallationKind.ReconRadar) && charging != null &&
+            (InstalledStructure.IsEngineerFacility(kind) ? !usesItem && baseMaximum == ClassSkills.EngineerFacilityHealth &&
+                maximum == ClassSkills.EngineerFacilityHealth : usesItem || kind is InstallationKind.Barricade or InstallationKind.ReconRadar) &&
+            charging != null &&
             TimerStateValid && StorageStateValid && SeatStateValid &&
             (!recoveryPlanned || (usesItem && InstalledStructure.SupportsRecoveryPlanning(kind))) &&
             (charging.Length == 0 || kind == InstallationKind.Generator) && charging.Distinct(StringComparer.Ordinal).Count() == charging.Length;

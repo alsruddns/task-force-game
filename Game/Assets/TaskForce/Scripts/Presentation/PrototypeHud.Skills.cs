@@ -186,8 +186,12 @@ namespace TaskForce.Rts
                 {
                     expandedDetails = true;
                     string lifetime = preview.PersistsUntilRemoved ? UiText.Get("SkillInstallationUntilRemoved") : string.Empty;
-                    details = UiText.Get("SkillInstallationPreview", label, preview.SimultaneousLimit, preview.ResourceCeiling,
-                        rank.Range, rank.Energy, rank.Cooldown, lifetime);
+                    var kind = definition == ClassSkills.EngineerAirInstallation
+                        ? InstallationKind.EngineerAirFacility : InstallationKind.EngineerGroundFacility;
+                    int count = command.ActiveEncounter.EngineerFacilitiesOwned(actor.InstallationOwner, kind);
+                    details = UiText.Get("SkillEngineerFacilityPlacement", label, count, preview.SimultaneousLimit,
+                        rank.InstallationHealth, preview.ResourceCeiling, rank.Range, rank.Preparation, rank.Energy,
+                        rank.Cooldown, lifetime, ClassSkills.EngineerFacilityIdleRecovery);
                 }
                 else if (definition == ClassSkills.RadioAreaSequencePreview)
                 {
