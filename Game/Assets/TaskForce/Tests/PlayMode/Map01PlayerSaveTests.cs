@@ -14074,9 +14074,16 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator RegularWaveAirCreaturesUseLiveLifecycleAcrossAllFourGrades()
+        public IEnumerator RegularWaveAirCreaturesUseLiveLifecycleAcrossAllFourGrades() =>
+            CheckRegularDirectWaveLifecycle(underground: false);
+
+        [UnityTest]
+        public IEnumerator RegularWaveWormUsesLiveUndergroundLifecycleAndRestoresDestination() =>
+            CheckRegularDirectWaveLifecycle(underground: true);
+
+        private IEnumerator CheckRegularDirectWaveLifecycle(bool underground)
         {
-            const string name = "Regular flying creature lifecycle";
+            string name = underground ? "Regular worm lifecycle" : "Regular flying creature lifecycle";
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
             var command = Object.FindFirstObjectByType<UnitCommand>();
@@ -14094,6 +14101,8 @@ namespace TaskForce.Rts.Tests
             var settings = command.MinimapLayout.survivalWaves;
             var plan = waves.PreviewCopy();
             Assert.That(plan.Snapshot.extendedLiveAirEnabled, Is.True);
+            Assert.That(plan.Snapshot.liveUndergroundEnabled, Is.True);
+            string requiredId = underground ? "abyss-worm" : "storm-wyvern";
 
             var before = plan.Snapshot;
             var selected = new List<SurvivalWaveRun.SpawnRequest>();
@@ -14107,11 +14116,11 @@ namespace TaskForce.Rts.Tests
                 plan.Advance(finish - before.elapsed, Record);
                 for (int frame = 0; frame < 300 && plan.Snapshot.nextRow < current; frame++) plan.Advance(.001, Record);
                 Assert.That(plan.Snapshot.nextRow, Is.EqualTo(current));
-                if (!selected.Any(row => row.Monster.Id == "storm-wyvern")) continue;
+                if (!selected.Any(row => row.Monster.Id == requiredId)) continue;
                 wave = current;
                 break;
             }
-            Assert.That(wave, Is.GreaterThan(0), "Fixture must select a scheduled wyvern without changing wave data.");
+            Assert.That(wave, Is.GreaterThan(0), "Fixture must select the scheduled creature without changing wave data.");
             before.defeated = before.generated;
             Assert.That(waves.TryRestore(before), Is.True);
             encounter.Evacuation.Advance(finish + 1 - encounter.StatisticsTime);
@@ -14130,13 +14139,25 @@ namespace TaskForce.Rts.Tests
             int[] airCounts = Enumerable.Range(1, 4).Select(grade => flying.Count(actor => actor.MonsterGrade == grade)).ToArray();
             for (int grade = 1; grade <= 3; grade++)
                 Assert.That(airCounts[grade - 1], Is.EqualTo(SurvivalWaveRun.AirReplacementCount(settings.waves[wave - 1].Get(grade))));
-            Assert.That(airCounts[3], Is.InRange(1, 2));
-            Assert.That(flying.Select(actor => actor.Monster.Id).Distinct().Count(), Is.EqualTo(4));
+            var worms = population.Where(actor => actor.Monster.Id == "abyss-worm").ToArray();
+            if (underground)
+            {
+                Assert.That(wave * settings.intervalSeconds, Is.GreaterThanOrEqualTo(1500));
+                Assert.That(worms.Length, Is.InRange(1, 2));
+                Assert.That(worms.Length, Is.EqualTo(selected.Count(row => row.Monster.Id == requiredId)));
+                Assert.That(worms.All(actor => actor.Health == 30000 && actor.Maximum == 30000), Is.True);
+            }
+            else
+            {
+                Assert.That(airCounts[3], Is.InRange(1, 2));
+                Assert.That(flying.Select(actor => actor.Monster.Id).Distinct().Count(), Is.EqualTo(4));
+            }
             Assert.That(encounter.NeutralCreatures, Is.Empty);
-            TestContext.WriteLine($"Wave {wave}: {population.Length} regular creatures, flying counts {string.Join("/", airCounts)}.");
+            TestContext.WriteLine($"Wave {wave}: {population.Length} regular creatures, flying counts {string.Join("/", airCounts)}, worms {worms.Length}.");
 
             var tracked = new List<(Combatant Actor, CreatureNavigation Movement, Vector3 Start, Vector3 Destination, double Health)>();
-            foreach (var actor in flying.GroupBy(value => value.MonsterGrade).Select(group => group.First()))
+            var direct = underground ? flying.Concat(worms) : flying.AsEnumerable();
+            foreach (var actor in direct.GroupBy(value => value.Monster.Id).Select(group => group.First()))
             {
                 Assert.That(actor.GetComponent<UnityEngine.AI.NavMeshAgent>(), Is.Null);
                 Assert.That(encounter.CreatureLives.Contains(actor.WorldEntityId), Is.True);
@@ -14156,7 +14177,26 @@ namespace TaskForce.Rts.Tests
             {
                 Assert.That(row.Movement.Snapshot.anchor, Is.Not.EqualTo(row.Start));
                 Assert.That(row.Actor.transform.position.y - row.Movement.Snapshot.anchor.y,
-                    Is.EqualTo(SandboxCreatureCheckpoint.PreviewOffset).Within(.001));
+                    Is.EqualTo(SandboxCreatureCheckpoint.HeightOffset(row.Actor.Monster.Habitat)).Within(.001));
+            }
+            if (underground)
+            {
+                var worm = tracked.Single(row => row.Actor.Monster.Id == requiredId);
+                var fixture = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                try
+                {
+                    var direction = (worm.Destination - worm.Start).normalized;
+                    fixture.transform.position = worm.Actor.transform.position + direction * 5;
+                    fixture.transform.localScale = new Vector3(2, 4, 2);
+                    worm.Movement.Advance(8 / worm.Actor.Monster.Speed);
+                    Assert.That(Vector3.Dot(worm.Actor.transform.position - fixture.transform.position, direction),
+                        Is.GreaterThan(1));
+                    Assert.That(worm.Movement.HasDestination, Is.True);
+                }
+                finally
+                {
+                    Object.Destroy(fixture);
+                }
             }
             var groundId = ground.WorldEntityId;
 
@@ -14185,7 +14225,7 @@ namespace TaskForce.Rts.Tests
             ground = encounter.Actors.Single(actor => actor.WorldEntityId == groundId);
             Assert.That(ground.GetComponent<UnityEngine.AI.NavMeshAgent>().isOnNavMesh, Is.True);
             Assert.That(encounter.NeutralCreatures, Is.Empty);
-            Assert.That(encounter.SurvivalWaves.Active.Total, Is.EqualTo(population.Length - 4));
+            Assert.That(encounter.SurvivalWaves.Active.Total, Is.EqualTo(population.Length - expected.Length));
 
             bool Record(SurvivalWaveRun.SpawnRequest request)
             {

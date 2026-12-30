@@ -174,7 +174,8 @@ namespace TaskForce.Rts
         public float suppressionFraction;
         public Rect regionBounds;
         public RandomCheckpoint patrolRandom;
-        internal bool UsesDirectWaveMovement => source == MonsterSpawnSource.Wave && habitat == MonsterHabitat.Air;
+        internal bool UsesDirectWaveMovement => source == MonsterSpawnSource.Wave &&
+            habitat is MonsterHabitat.Air or MonsterHabitat.Underground;
         internal bool UsesDirectMovement => source == MonsterSpawnSource.IndependentDirect || UsesDirectWaveMovement;
 
         internal bool Valid => UsesDirectWaveMovement ? ValidDirectWave :
@@ -182,7 +183,7 @@ namespace TaskForce.Rts
 
         private bool ValidDirectWave => usesCatalog && order == Order.Stop && !stopped && miniBossHealth == 0 &&
             string.IsNullOrEmpty(targetUnit) && targetGeneration == 0 &&
-            heightOffset == SandboxCreatureCheckpoint.PreviewOffset && DirectMovement.Valid && ValidMatchCreature;
+            heightOffset == SandboxCreatureCheckpoint.HeightOffset(habitat) && DirectMovement.Valid && ValidMatchCreature;
 
         private bool ValidDirect => usesCatalog && floor == 0 && generation == 1 && miniBossHealth == 0 &&
             wave == 0 && string.IsNullOrEmpty(spawnPoint) && string.IsNullOrEmpty(region) &&

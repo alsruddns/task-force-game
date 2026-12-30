@@ -62,8 +62,9 @@ namespace TaskForce.Rts
         internal static bool SupportsMovement(Map01MonsterDesign design) =>
             design != null && (design.Habitat is MonsterHabitat.Air or MonsterHabitat.Underground) && design.MovementStat > 0;
 
-        internal static float HeightOffset(Map01MonsterDesign design) =>
-            design.Habitat == MonsterHabitat.Air ? PreviewOffset : -PreviewOffset;
+        internal static float HeightOffset(Map01MonsterDesign design) => HeightOffset(design.Habitat);
+        internal static float HeightOffset(MonsterHabitat habitat) =>
+            habitat == MonsterHabitat.Air ? PreviewOffset : -PreviewOffset;
     }
 
     public sealed partial class UnitCommand

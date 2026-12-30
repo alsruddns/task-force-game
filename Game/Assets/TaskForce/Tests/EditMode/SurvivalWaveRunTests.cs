@@ -411,7 +411,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(liveRows.All(request => request.Monster.Habitat == MonsterHabitat.Ground &&
                     request.CanDispatchToFactory), Is.True);
                 Assert.That(previewRows.Where(request => request.Monster.Habitat != MonsterHabitat.Ground)
-                    .All(request => request.CanDispatchToFactory == (request.Monster.Habitat == MonsterHabitat.Air)), Is.True);
+                    .All(request => request.CanDispatchToFactory), Is.True);
                 Assert.That(liveRows.Count, Is.EqualTo(settings.waves[wave - 1].Total));
             }
         }
@@ -545,6 +545,46 @@ namespace TaskForce.Rts.Tests
                     .Select(group => group.Count()), Is.All.EqualTo(2));
                 Assert.That(current.Count(row => row.Grade == 3), Is.EqualTo(10));
                 Assert.That(old.Count(row => row.Grade == 3), Is.EqualTo(12));
+            }
+        }
+
+        [Test]
+        public void LiveWormUsesTwentyFiveMinuteLevelFourPoolAndKeepsOlderAirOnlySaves()
+        {
+            var settings = new SurvivalWaveSettings
+            {
+                intervalSeconds = 300,
+                waves = Enumerable.Repeat(new WaveGradeCounts(15, 7, 7, 18), 6)
+                    .Append(new WaveGradeCounts(20, 0, 0, 0)).ToArray()
+            };
+            var catalog = MonsterCatalog.Live;
+            var worm = catalog.Find("abyss-worm");
+            Assert.That(worm.CanSpawnDirectWave, Is.True);
+            Assert.That((worm.Health, worm.Defense, worm.MovementStat, worm.CriticalDefense, worm.BodyLengthMeters, worm.SizeTypeId),
+                Is.EqualTo((30000, (int?)50, 3f, (float?).30f, (float?)25f, CombatTypeId.Colossal)));
+            var live = new SurvivalWaveRun(settings, 121, Points(), catalog, enableLiveUnderground: true);
+            var airOnly = new SurvivalWaveRun(settings, 121, Points(), catalog, enableExtendedLiveAir: true);
+            var restored = new SurvivalWaveRun(settings, 121, Points(), catalog, enableLiveUnderground: true);
+            Assert.That(restored.TryRestore(airOnly.Snapshot), Is.True);
+            Assert.That(restored.Snapshot.liveUndergroundEnabled, Is.False);
+            Assert.That(live.AllowsDirectWaveCreature(live.Snapshot, 4, worm), Is.False);
+            Assert.That(live.AllowsDirectWaveCreature(live.Snapshot, 5, worm), Is.True);
+            Assert.That(live.AllowsDirectWaveCreature(live.Snapshot, 6, worm), Is.True);
+            Assert.That(live.AllowsDirectWaveCreature(live.Snapshot, 7, worm), Is.False);
+
+            for (int wave = 1; wave <= 7; wave++)
+            {
+                var old = ReadWave(airOnly, wave);
+                var resumed = ReadWave(restored, wave);
+                var current = ReadWave(live, wave);
+                Assert.That(resumed.Select(row => row.Monster.Id), Is.EqualTo(old.Select(row => row.Monster.Id)));
+                Assert.That(current.Select(row => row.Point.Id), Is.EqualTo(old.Select(row => row.Point.Id)));
+                Assert.That(current.Count, Is.EqualTo(settings.waves[wave - 1].Total));
+                bool wormWave = wave is 5 or 6;
+                Assert.That(current.Count(row => row.Monster.Id == worm.Id), Is.EqualTo(wormWave ? 2 : 0));
+                Assert.That(current.Count(row => row.Grade == 3), Is.EqualTo(old.Count(row => row.Grade == 3) - (wormWave ? 2 : 0)));
+                Assert.That(current.Where(row => row.Grade == 4).GroupBy(row => row.Monster.Id)
+                    .All(group => group.Count() <= 2), Is.True);
             }
         }
 

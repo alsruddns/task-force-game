@@ -26,7 +26,7 @@ namespace TaskForce.Rts
             try
             {
                 SurvivalWaves = new SurvivalWaveRun(map.survivalWaves, matchSeed ^ WaveSeedSalt,
-                    candidates.ToArray(), MonsterCatalog.Live, enableExtendedLiveAir: true);
+                    candidates.ToArray(), MonsterCatalog.Live, enableExtendedLiveAir: true, enableLiveUnderground: true);
                 survivalSpawn = SpawnSurvivalWaveMonster;
             }
             catch (ArgumentException error)

@@ -60,7 +60,7 @@ namespace TaskForce.Rts
         public double elapsed;
         public bool stopped, uniformLevelOne, uniformLevelTwo, uniformLevelThree, uniformLevelFour;
         public string scheduleId;
-        public bool compositionPreview, liveAirEnabled, extendedLiveAirEnabled;
+        public bool compositionPreview, liveAirEnabled, extendedLiveAirEnabled, liveUndergroundEnabled;
         public WaveGradeCounts generated, defeated;
     }
 
@@ -113,10 +113,24 @@ namespace TaskForce.Rts
         private readonly bool compositionPreview;
         private readonly int interval, budget;
         private readonly double spread;
-        private readonly WaveGradeCounts[] rows, prefixes, cappedRows, cappedPrefixes, groundCappedRows, groundCappedPrefixes;
+        private sealed class LevelFourPlan
+        {
+            internal readonly MonsterDefinition[][] Candidates;
+            internal readonly WaveGradeCounts[] Rows, Prefixes;
+
+            internal LevelFourPlan(int count)
+            {
+                Candidates = new MonsterDefinition[count][];
+                Rows = new WaveGradeCounts[count];
+                Prefixes = new WaveGradeCounts[count + 1];
+            }
+        }
+
+        private readonly WaveGradeCounts[] rows, prefixes;
+        private readonly LevelFourPlan groundLevelFour, airLevelFour, directLevelFour;
         private readonly SpawnPoint[] candidates;
         private readonly MonsterDefinition[][] groundByGrade;
-        private readonly MonsterDefinition[][] legacyGroundByGrade, airByGrade, levelFourByWave;
+        private readonly MonsterDefinition[][] legacyGroundByGrade, airByGrade;
         private System.Random uniformGroundChoice;
         private int uniformChoiceGrade;
         private MonsterDefinition retryGroundChoice;
@@ -126,15 +140,16 @@ namespace TaskForce.Rts
         private SurvivalWaveState state;
 
         internal SurvivalWaveRun(SurvivalWaveSettings settings, int seed, SpawnPoint[] points, MonsterCatalog catalog,
-            bool enableLiveAir = false, bool enableExtendedLiveAir = false)
-            : this(settings, seed, points, catalog, compositionPreview: false, enableLiveAir, enableExtendedLiveAir) { }
+            bool enableLiveAir = false, bool enableExtendedLiveAir = false, bool enableLiveUnderground = false)
+            : this(settings, seed, points, catalog, compositionPreview: false, enableLiveAir, enableExtendedLiveAir, enableLiveUnderground) { }
 
         // The preview can include definitions that do not yet have a regular creature factory.
         internal static SurvivalWaveRun CreateCompositionPreview(SurvivalWaveSettings settings, int seed,
             SpawnPoint[] points, MonsterCatalog catalog) => new(settings, seed, points, catalog, compositionPreview: true);
 
         private SurvivalWaveRun(SurvivalWaveSettings settings, int seed, SpawnPoint[] points,
-            MonsterCatalog catalog, bool compositionPreview, bool enableLiveAir = false, bool enableExtendedLiveAir = false)
+            MonsterCatalog catalog, bool compositionPreview, bool enableLiveAir = false, bool enableExtendedLiveAir = false,
+            bool enableLiveUnderground = false)
         {
             this.compositionPreview = compositionPreview;
             if (settings == null || string.IsNullOrWhiteSpace(settings.id) || settings.intervalSeconds <= 0 ||
@@ -179,41 +194,22 @@ namespace TaskForce.Rts
                 .OrderBy(value => value.Id, StringComparer.Ordinal).ToArray()).ToArray();
             var wyvern = Array.Find(eligible, value => value.Id == "storm-wyvern");
             var worm = Array.Find(eligible, value => value.Id == "abyss-worm");
-            levelFourByWave = new MonsterDefinition[rows.Length][];
-            cappedRows = new WaveGradeCounts[rows.Length];
-            cappedPrefixes = new WaveGradeCounts[rows.Length + 1];
-            groundCappedRows = new WaveGradeCounts[rows.Length];
-            groundCappedPrefixes = new WaveGradeCounts[rows.Length + 1];
-            for (int i = 0; i < rows.Length; i++)
-            {
-                var row = rows[i];
-                long start = (i + 1L) * interval;
-                var levelFourPool = groundByGrade[3].AsEnumerable();
-                if (row.level4 > 0)
-                {
-                    if (IsAirSubstitutionWave(i + 1) && wyvern is { Grade: 4, Habitat: MonsterHabitat.Air })
-                        levelFourPool = levelFourPool.Append(wyvern);
-                    if (start >= UndergroundStartSeconds && worm is { Grade: 4, Habitat: MonsterHabitat.Underground })
-                        levelFourPool = levelFourPool.Append(worm);
-                }
-                var pool = levelFourPool.OrderBy(value => value.Id, StringComparer.Ordinal).ToArray();
-                levelFourByWave[i] = pool;
-                cappedRows[i] = CapLevelFour(row, pool.Length);
-                cappedPrefixes[i + 1] = cappedPrefixes[i].Add(cappedRows[i]);
-                groundCappedRows[i] = CapLevelFour(row, groundByGrade[3].Length);
-                groundCappedPrefixes[i + 1] = groundCappedPrefixes[i].Add(groundCappedRows[i]);
-            }
+            groundLevelFour = BuildLevelFourPlan(null, null);
+            airLevelFour = BuildLevelFourPlan(wyvern, null);
+            directLevelFour = BuildLevelFourPlan(wyvern, worm);
 
-            levelFourChoices = new int[levelFourByWave.Max(pool => pool.Length)];
+            levelFourChoices = new int[directLevelFour.Candidates.Max(pool => pool.Length)];
             for (int grade = 1; grade <= 3; grade++)
-                if (groundCappedPrefixes[^1].Get(grade) > 0 && groundByGrade[grade - 1].Length == 0)
+                if (groundLevelFour.Prefixes[^1].Get(grade) > 0 && groundByGrade[grade - 1].Length == 0)
                     throw new ArgumentException($"No eligible ground definitions for grade {grade}.");
 
             legacyGroundByGrade = groundByGrade.Select(grade => grade.Where(value => !value.ExcludedFromLegacyPools).ToArray()).ToArray();
             state = new SurvivalWaveState
             {
                 version = SurvivalWaveState.CurrentVersion, scheduleId = id, seed = seed, compositionPreview = compositionPreview,
-                liveAirEnabled = enableLiveAir || enableExtendedLiveAir, extendedLiveAirEnabled = enableExtendedLiveAir,
+                liveAirEnabled = enableLiveAir || enableExtendedLiveAir || enableLiveUnderground,
+                extendedLiveAirEnabled = enableExtendedLiveAir || enableLiveUnderground,
+                liveUndergroundEnabled = enableLiveUnderground,
                 uniformLevelOne = true, uniformLevelTwo = true, uniformLevelThree = true, uniformLevelFour = true
             };
         }
@@ -248,11 +244,33 @@ namespace TaskForce.Rts
             return new WaveGradeCounts(row.level1, row.level2, row.level3 + row.level4 - levelFour, levelFour);
         }
 
-        private bool UsesExpandedLevelFour(SurvivalWaveState value) => compositionPreview || value.extendedLiveAirEnabled;
+        private LevelFourPlan BuildLevelFourPlan(MonsterDefinition wyvern, MonsterDefinition worm)
+        {
+            var plan = new LevelFourPlan(rows.Length);
+            for (int i = 0; i < rows.Length; i++)
+            {
+                var candidates = groundByGrade[3].AsEnumerable();
+                if (rows[i].level4 > 0)
+                {
+                    if (IsAirSubstitutionWave(i + 1) && wyvern is { Grade: 4, Habitat: MonsterHabitat.Air })
+                        candidates = candidates.Append(wyvern);
+                    if (IsUndergroundWave(i + 1) && worm is { Grade: 4, Habitat: MonsterHabitat.Underground })
+                        candidates = candidates.Append(worm);
+                }
+                var pool = plan.Candidates[i] = candidates.OrderBy(value => value.Id, StringComparer.Ordinal).ToArray();
+                plan.Rows[i] = CapLevelFour(rows[i], pool.Length);
+                plan.Prefixes[i + 1] = plan.Prefixes[i].Add(plan.Rows[i]);
+            }
+            return plan;
+        }
+
+        // Existing games retain the candidate pools recorded when they began.
+        private LevelFourPlan LevelFourFor(SurvivalWaveState value) => compositionPreview || value.liveUndergroundEnabled
+            ? directLevelFour : value.extendedLiveAirEnabled ? airLevelFour : groundLevelFour;
         private WaveGradeCounts[] RowsFor(SurvivalWaveState value) =>
-            !value.uniformLevelFour ? rows : UsesExpandedLevelFour(value) ? cappedRows : groundCappedRows;
+            value.uniformLevelFour ? LevelFourFor(value).Rows : rows;
         private WaveGradeCounts[] PrefixesFor(SurvivalWaveState value) =>
-            !value.uniformLevelFour ? prefixes : UsesExpandedLevelFour(value) ? cappedPrefixes : groundCappedPrefixes;
+            value.uniformLevelFour ? LevelFourFor(value).Prefixes : prefixes;
         private WaveGradeCounts[] ActiveRows => RowsFor(state);
         private WaveGradeCounts[] ActivePrefixes => PrefixesFor(state);
         internal WaveGradeCounts Planned => ActivePrefixes[Wave];
@@ -263,9 +281,13 @@ namespace TaskForce.Rts
         internal bool IsAirSubstitutionWave(int wave) => wave > 0 && wave < rows.Length &&
             AirWaveSeconds.Contains((long)wave * interval);
 
+        internal bool IsUndergroundWave(int wave) => wave > 0 && wave < rows.Length &&
+            rows[wave - 1].level4 > 0 && (long)wave * interval >= UndergroundStartSeconds;
+
         internal bool AllowsDirectWaveCreature(SurvivalWaveState saved, int wave, MonsterDefinition creature) =>
-            IsAirSubstitutionWave(wave) && creature.CanSpawnDirectWave && saved.liveAirEnabled &&
-            (saved.extendedLiveAirEnabled || creature.Grade == 1);
+            creature.CanSpawnDirectWave && (creature.Habitat == MonsterHabitat.Underground
+                ? saved.liveUndergroundEnabled && IsUndergroundWave(wave)
+                : IsAirSubstitutionWave(wave) && saved.liveAirEnabled && (saved.extendedLiveAirEnabled || creature.Grade == 1));
 
         internal bool CanIssueDirectWaveCreature(int wave, MonsterDefinition creature) =>
             !Stopped && wave == state.nextRow + 1 && wave <= Wave && AllowsDirectWaveCreature(state, wave, creature);
@@ -279,6 +301,7 @@ namespace TaskForce.Rts
             if (saved.version != SurvivalWaveState.CurrentVersion || saved.scheduleId != id ||
                 saved.compositionPreview != compositionPreview ||
                 (saved.extendedLiveAirEnabled && !saved.liveAirEnabled) ||
+                (saved.liveUndergroundEnabled && !saved.extendedLiveAirEnabled) ||
                 (!saved.uniformLevelOne && legacyGroundByGrade[0].Length == 0) ||
                 (!saved.uniformLevelTwo && prefixes[^1].level2 > 0 && legacyGroundByGrade[1].Length == 0) ||
                 (!saved.uniformLevelThree && savedPrefixes[^1].level3 > 0 && legacyGroundByGrade[2].Length == 0) ||
@@ -381,7 +404,7 @@ namespace TaskForce.Rts
 
         private MonsterDefinition[] CandidatesFor(int wave, int grade, int ordinal)
         {
-            if (grade == 4) return UsesExpandedLevelFour(state) ? levelFourByWave[wave - 1] : groundByGrade[3];
+            if (grade == 4) return LevelFourFor(state).Candidates[wave - 1];
             var air = airByGrade[grade - 1];
             if ((!compositionPreview && (!state.liveAirEnabled || (grade > 1 && !state.extendedLiveAirEnabled))) ||
                 air.Length == 0 || !IsAirSubstitutionWave(wave))

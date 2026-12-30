@@ -251,7 +251,7 @@ namespace TaskForce.Rts
             encyclopedia?.Flush();
         }
         internal readonly List<Combatant> Actors = new();
-        private readonly Stack<Combatant> pool = new(), directWavePool = new();
+        private readonly Stack<Combatant> pool = new(), airWavePool = new(), undergroundWavePool = new();
         private readonly List<SquadUnit> squad = new();
         private ExperienceSharing experienceSharing;
         private Material skin;
@@ -650,7 +650,8 @@ namespace TaskForce.Rts
             if (supportMap == null || !definition.CanSpawnDirectWave ||
                 !CheckpointNumber.Vector(anchor) || !supportMap.Bounds.Contains(MapRoute.Flat(anchor))) return null;
 
-            if (!directWavePool.TryPop(out var creature))
+            float offset = SandboxCreatureCheckpoint.HeightOffset(definition.Habitat);
+            if (!DirectWavePool(definition.Habitat).TryPop(out var creature))
             {
                 var movement = CreateCreatureRoot(definition.Id);
                 var design = Map01MonsterDesignCatalog.Find(definition.Id);
@@ -659,20 +660,25 @@ namespace TaskForce.Rts
                     Destroy(movement.gameObject);
                     return null;
                 }
-                NeutralCreaturePlacement.CreateMarker(movement.transform, "Temporary creature model", Vector3.zero, design);
+                NeutralCreaturePlacement.CreateMarker(movement.transform, "Temporary creature model", movement.transform.position,
+                    design, visualHeight: Mathf.Max(0, -offset));
                 creature = movement.gameObject.AddComponent<Combatant>();
                 creature.Defeated += OnEnemyDefeated;
                 Actors.Add(creature);
             }
             creature.gameObject.SetActive(true);
             creature.Initialize(this, null, monster: definition);
+            creature.gameObject.name = definition.Id;
             creature.GetComponent<CreatureNavigation>().BindDirectMovement(new NeutralCreatureCheckpoint
             {
                 id = creature.WorldEntityId.ToString("N"), definition = definition.Id, habitat = definition.Habitat,
-                anchor = anchor, heightOffset = SandboxCreatureCheckpoint.PreviewOffset
+                anchor = anchor, heightOffset = offset
             }, supportMap.Bounds, definition);
             return creature;
         }
+
+        private Stack<Combatant> DirectWavePool(MonsterHabitat habitat) =>
+            habitat == MonsterHabitat.Underground ? undergroundWavePool : airWavePool;
 
         private CreatureNavigation CreateCreatureRoot(string definitionId)
         {
@@ -705,7 +711,7 @@ namespace TaskForce.Rts
             spottedEnemies.Remove(enemy);
             enemyDetectors.Remove(enemy);
             WaveDemo?.Remove(enemy);
-            if (enemy.UsesDirectCreatureMovement) directWavePool.Push(enemy);
+            if (enemy.UsesDirectCreatureMovement) DirectWavePool(enemy.Monster.Habitat).Push(enemy);
             else pool.Push(enemy);
         }
         private void OnDestroy()
