@@ -451,6 +451,7 @@ namespace TaskForce.Rts
                 value.Advance(seconds);
                 if (value.Charging.Count > 0) AdvanceCharging(value, seconds);
             }
+            foreach (var companion in repairCompanions.Values) companion.Advance(seconds);
         }
 
         private void AdvanceCharging(InstalledStructure value, float seconds)

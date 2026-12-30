@@ -33,6 +33,8 @@ namespace TaskForce.Rts
                         (!value.Timed || value.ExpiresAt > now))
                     .Select(value => value.CaptureInstallation(now, CheckpointFloor(value.transform.position))).ToArray(),
                 flares = FlareVision.CaptureReveal(now), radar = reconRadar.CaptureReveal(now, installedRadars),
+                repairCompanions = repairCompanions.Count == 0 ? null :
+                    repairCompanions.Values.Select(companion => companion.Capture()).ToArray(),
                 radioNetworks = CaptureRadioNetworks(now),
                 radioSurveys = radioSurveys.CaptureReveal(now),
                 environmentParts = CaptureEnvironmentParts(),
@@ -148,6 +150,14 @@ namespace TaskForce.Rts
                     if (!supportMap.Bounds.Contains(MapRoute.Flat(area.point)) ||
                         !owners.TryGetValue(area.owner, out var owner) || owner.State.role != ClassSkills.Radio ||
                         !ValidRadioSurveyRadius(area.radius, owner.Progress.SkillRank(GrowthSkill.E))) return false;
+
+            if (saved.repairCompanions != null)
+                foreach (var group in saved.repairCompanions.GroupBy(row => row.owner, StringComparer.Ordinal))
+                {
+                    if (!owners.TryGetValue(group.Key, out var owner) || owner.State.role != ClassSkills.Engineer ||
+                        group.Count() > owner.Progress.SkillRank(GrowthSkill.R) ||
+                        group.Any(row => !supportMap.Bounds.Contains(MapRoute.Flat(row.position)))) return false;
+                }
 
             result.RadioSurveys = FlareVision.RestorePreview(saved.radioSurveys ?? Array.Empty<RevealCheckpoint>(), now);
             result.Flares = FlareVision.RestorePreview(saved.flares, now);

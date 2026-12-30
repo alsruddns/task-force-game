@@ -23,6 +23,7 @@ namespace TaskForce.Rts
         public TreeVariantCheckpoint[] treeVariants;
         public RevealCheckpoint[] flares, radar, radioSurveys;
         public RadioNetworkCheckpoint[] radioNetworks;
+        public RepairCompanionCheckpoint[] repairCompanions;
         public SilenceAuraMarker silenceAura;
         public SilenceEntityCheckpoint silenceEntity;
         public FarmCheckpoint farm;
@@ -90,6 +91,15 @@ namespace TaskForce.Rts
             }
             if (installations.Where(row => row.kind == InstallationKind.ReconRadar)
                 .GroupBy(row => row.owner).Any(group => group.Count() > Encounter.ReconRadarLimit)) return false;
+            if (repairCompanions != null)
+            {
+                var placedIds = installations.Select(row => row.id).ToHashSet(StringComparer.Ordinal);
+                foreach (var row in repairCompanions)
+                    if (row?.Valid != true || !WorldIdentity.Add(row.id, ids) || !units.Contains(row.owner) ||
+                        (!string.IsNullOrEmpty(row.installation) && !placedIds.Contains(row.installation))) return false;
+                if (repairCompanions.GroupBy(row => row.owner, StringComparer.Ordinal)
+                    .Any(group => group.Count() > Encounter.RepairCompanionRoleLimit)) return false;
+            }
             foreach (var area in flares.Concat(radar))
                 if (area?.Valid != true || !WorldIdentity.Add(area.id, ids) ||
                     (!string.IsNullOrEmpty(area.owner) && !units.Contains(area.owner))) return false;

@@ -98,6 +98,11 @@ namespace TaskForce.Rts
                 foreach (var charger in row.charging)
                     if (CanUseInstallation(allies[charger], structure)) structure.Charging.Add(allies[charger]);
             }
+            if (saved.entities.repairCompanions != null)
+                foreach (var row in saved.entities.repairCompanions)
+                    CreateRepairCompanion(row, allies[row.owner].InstallationOwner,
+                        string.IsNullOrEmpty(row.installation) ? null : structures[row.installation]);
+
             foreach (var area in saved.entities.radar)
                 if (supportFloors == null || supportFloors.ReservePlacement(area.point, now, now + area.remaining) !=
                     MapPlacementResult.Placed) return ResumeGeometryError("legacy reveal", area.id, area.point);
