@@ -145,6 +145,16 @@ namespace TaskForce.Rts
             }, null, labelKey: "SkillSniperVulnerability",
             tryCommit: (actor, target, rank) => actor.TrySniperVulnerability(target.Monster, rank));
 
+        internal static readonly SkillDefinition SniperFocusedStatus = new("sniper-focused-status", GrowthSkill.R, 1,
+            SkillDelivery.Instant, SkillTargetKind.Monster, new SkillRankData[]
+            {
+                new(30, 40, charges: 4, directHealthLoss: 4000),
+                new(35, 40, charges: 4, directHealthLoss: 6000),
+                new(40, 40, charges: 4, directHealthLoss: 7000),
+                new(45, 40, charges: 4, directHealthLoss: 8000)
+            }, null, labelKey: "SkillSniperFocusedStatus",
+            tryCommit: (actor, target, rank) => actor.TryApplySniperFocusedStatus(target.Monster, rank), useLock: .1);
+
         internal static bool IsSniperVulnerabilityFraction(double fraction)
         {
             for (int level = 1; level <= GrowthInvestment.Limit; level++)

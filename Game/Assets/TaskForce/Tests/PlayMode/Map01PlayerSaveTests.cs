@@ -5834,6 +5834,133 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SniperRUsesVirtualFocusChargesAndRestoresTheUseLock()
+        {
+            const string team = "Sniper focused status";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile(1000);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = team;
+            if (GameObject.Find("Unlock sniper")?.GetComponent<Button>()?.interactable == true)
+                Click("Unlock sniper");
+            Click("Add Sniper (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+            yield return null;
+
+            var unit = command.SquadMembers.Single();
+            var actor = unit.GetComponent<Combatant>();
+            var input = command.GetComponent<RtsInputController>();
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            var skill = ClassSkills.SniperFocusedStatus;
+            Assert.That(command.ActiveDefinition(GrowthSkill.R), Is.SameAs(skill));
+            input.PressSkill(GrowthSkill.R, append: false);
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Locked));
+
+            unit.Progression.AwardExperience(100000);
+            var hud = Object.FindFirstObjectByType<PrototypeHud>();
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            Click("Invest R");
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            Assert.That(unit.Progression.SkillRank(GrowthSkill.R), Is.EqualTo(1));
+
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var origin), Is.True);
+            Assert.That(unit.Navigation.Agent.Warp(origin), Is.True);
+            var first = SpawnStill(origin + Vector3.forward * 16);
+            var second = SpawnStill(origin + Vector3.forward * 24);
+            var hidden = SpawnStill(origin + Vector3.forward * 400);
+            Assert.That(encounter.IsSpotted(hidden), Is.False);
+            Reveal(first);
+            Reveal(second);
+            var firstId = first.WorldEntityId;
+            var secondId = second.WorldEntityId;
+            double firstHP = first.Health, secondHP = second.Health, mp = actor.Energy;
+            var initial = unit.SkillOrders.Read(skill, Time.timeAsDouble);
+            Assert.That((initial.Charges, initial.Maximum, initial.Energy), Is.EqualTo((4, 4, 30)));
+
+            input.PressSkill(GrowthSkill.R, append: false);
+            Assert.That(input.AimingSkill, Is.True);
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(input.AimingSkill, Is.False);
+            Assert.That(Cast(hidden), Is.EqualTo(SkillResult.InvalidTarget));
+            Assert.That(actor.Energy, Is.EqualTo(mp));
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Charges, Is.EqualTo(4));
+            Assert.That(actor.TrySpendEnergy(mp), Is.True);
+            Assert.That(Cast(first), Is.EqualTo(SkillResult.Energy));
+            Assert.That(first.Health, Is.EqualTo(firstHP));
+            actor.ReceiveInstallationEnergy(mp);
+
+            var camera = Camera.main;
+            var point = first.transform.position + Vector3.up;
+            camera.transform.SetPositionAndRotation(point + Vector3.up * 120, Quaternion.Euler(90, 0, 0));
+            Physics.SyncTransforms();
+            input.PressSkill(GrowthSkill.R, append: false);
+            input.ConfirmAimedSkill(camera.WorldToScreenPoint(point));
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+            Assert.That(first.Health, Is.EqualTo(firstHP - 4000));
+            Assert.That(actor.Energy, Is.EqualTo(mp - 30));
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Charges, Is.EqualTo(3));
+            Assert.That(Cast(second), Is.EqualTo(SkillResult.Cooldown));
+            Assert.That(second.Health, Is.EqualTo(secondHP));
+            Assert.That(actor.Energy, Is.EqualTo(mp - 30));
+
+            yield return SaveGeneratorAndReturn(profile, team);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, team);
+            encounter = command.ActiveEncounter;
+            unit = command.SquadMembers.Single();
+            actor = unit.GetComponent<Combatant>();
+            input = command.GetComponent<RtsInputController>();
+            first = encounter.Actors.Single(row => row.WorldEntityId == firstId);
+            second = encounter.Actors.Single(row => row.WorldEntityId == secondId);
+            var row = saved.squad.members.Single();
+            var savedCharge = row.skills.Single(x => x.id == skill.Id);
+            Assert.That(row.deferred, Is.Empty);
+            Assert.That(savedCharge.useLockRemaining, Is.EqualTo(.1).Within(.001));
+            Assert.That(actor.Energy, Is.EqualTo(row.energy));
+            Assert.That(first.Health, Is.EqualTo(firstHP - 4000));
+            Assert.That(second.Health, Is.EqualTo(secondHP));
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Status, Is.EqualTo(SkillResult.Cooldown));
+            yield return new WaitForSeconds(.15f);
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            Reveal(second);
+            Assert.That(Cast(second), Is.EqualTo(SkillResult.Applied));
+            Assert.That(second.Health, Is.EqualTo(secondHP - 4000));
+            Assert.That(first.Health, Is.EqualTo(firstHP - 4000));
+            double now = Time.timeAsDouble;
+            var recharge = unit.SkillOrders.Read(skill, now);
+            Assert.That(recharge.Charges, Is.EqualTo(2));
+            Assert.That(unit.SkillOrders.Read(skill, now + recharge.Seconds - .001).Charges, Is.EqualTo(2));
+            Assert.That(unit.SkillOrders.Read(skill, now + recharge.Seconds + .001).Charges, Is.EqualTo(3));
+            Assert.That(unit.SkillOrders.Read(skill, now + recharge.Seconds + 40.001).Charges, Is.EqualTo(4));
+
+            Combatant SpawnStill(Vector3 position)
+            {
+                var creature = encounter.SpawnMonster(position, "titan");
+                Assert.That(creature, Is.Not.Null);
+                creature.SetOrder(Order.Stop);
+                return creature;
+            }
+
+            void Reveal(Combatant creature) => encounter.FlareVision.Add(creature.transform.position, Time.timeAsDouble,
+                new VisionSettings.FlareSettings { radius = 5, durationSeconds = 40 }, planar: true);
+
+            SkillResult Cast(Combatant creature)
+            {
+                input.PressSkill(GrowthSkill.R, append: false);
+                Assert.That(input.AimingSkill, Is.True);
+                return input.SubmitAimedSkill(new SkillTarget(default, monster: creature));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SniperVulnerabilityUsesMonsterSelectionAndRestoresStateAndReservation()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

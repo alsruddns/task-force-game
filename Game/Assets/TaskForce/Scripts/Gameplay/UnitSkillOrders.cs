@@ -180,7 +180,7 @@ namespace TaskForce.Rts
             var state = Recharge(skill, data, now);
             int energy = EnergyCost(skill, data, now);
             return (!CanAct ? SkillResult.Blocked : actor.ActiveSkillSuppressed ? SkillResult.Silenced :
-                state.Count == 0 ? SkillResult.Cooldown :
+                !state.CanSpend(now) ? SkillResult.Cooldown :
                 actor.Energy < energy ? SkillResult.Energy : SkillResult.None, energy,
                 state.Count, state.Maximum, Math.Max(0, state.ReadyAt - now));
         }
@@ -324,7 +324,7 @@ namespace TaskForce.Rts
                 !AutoMedicineRules.CanSpend(reserve, actor.Energy, actor.MaximumEnergy, actor.SkillEnergyCost(rank.Energy, now)))
                 return false;
             var recharge = Recharge(skill, rank, now);
-            if (recharge.Count == 0 || !SpendSkill(skill, rank, recharge, now)) return false;
+            if (!recharge.CanSpend(now) || !SpendSkill(skill, rank, recharge, now)) return false;
             if (skill.ApplyPresentedSupport != null)
             {
                 var request = new Request { Skill = skill, Target = target };
@@ -607,7 +607,7 @@ namespace TaskForce.Rts
 
             var recharge = Recharge(skill, rank, now);
             if (preparing) rank = preparedRank;
-            if (recharge.Count == 0) return RejectCurrent(SkillResult.Cooldown);
+            if (!recharge.CanSpend(now)) return RejectCurrent(SkillResult.Cooldown);
             if (actor.Energy < EnergyCost(skill, rank, now)) return RejectCurrent(SkillResult.Energy);
             if (skill.HasBenefit?.Invoke(actor, current.Target, rank) == false) return RejectCurrent(SkillResult.NoBenefit);
 
@@ -650,7 +650,7 @@ namespace TaskForce.Rts
             bool paid = skill == ClassSkills.EngineerCompanion
                 ? actor.TrySpendEnergy(rank.Energy) : actor.PaySkillEnergy(rank.Energy, now);
             if (!paid) return false;
-            recharge.Spend(now, cooldown ?? Cooldown(skill, rank, now));
+            recharge.Spend(now, cooldown ?? Cooldown(skill, rank, now), skill.UseLock);
             actor.RecordUse(skill.Id, skill: true);
             return true;
         }

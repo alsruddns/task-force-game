@@ -82,6 +82,16 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal bool TryApplySniperFocusedStatus(Combatant target, SkillRankData rank)
+        {
+            if (ClassRole != ClassSkills.Sniper || !CanUseSkill || !IsValidMonsterStatusTarget(target) ||
+                !encounter.SameSupportFloor(transform.position, target.transform.position) || !encounter.IsSpotted(target))
+                return false;
+
+            target.ReceiveDirectHealthDamage(rank.DirectHealthLoss, origin: MatchDamageOrigin.Status);
+            return true;
+        }
+
         private bool WithinStatusSkillRange(Vector3 point, SkillRankData rank) =>
             (point - transform.position).sqrMagnitude <= rank.Range * rank.Range;
 

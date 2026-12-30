@@ -8,18 +8,23 @@ namespace TaskForce.Rts
         internal int Count { get; private set; }
         internal int Maximum { get; private set; }
         internal double ReadyAt { get; private set; }
+        private double useReadyAt;
+        internal bool CanSpend(double now) => Count > 0 && now >= useReadyAt;
 
         internal RechargeCheckpoint Capture(string id, double now) => new()
         {
-            id = id, count = Count, maximum = Maximum, remaining = CheckpointNumber.Remaining(ReadyAt, now)
+            id = id, count = Count, maximum = Maximum, remaining = CheckpointNumber.Remaining(ReadyAt, now),
+            useLockRemaining = CheckpointNumber.Remaining(useReadyAt, now)
         };
 
         internal static SkillRecharge FromCheckpoint(RechargeCheckpoint state, double now)
         {
             if (state == null || state.maximum <= 0 || state.count < 0 || state.count > state.maximum ||
-                !CheckpointNumber.Time(state.remaining) || (state.maximum == state.count && state.remaining != 0)) return null;
+                !CheckpointNumber.Time(state.remaining) || !CheckpointNumber.Time(state.useLockRemaining) ||
+                (state.maximum == state.count && state.remaining != 0)) return null;
             return new SkillRecharge { Count = state.count, Maximum = state.maximum,
-                ReadyAt = state.maximum == state.count ? 0 : now + state.remaining };
+                ReadyAt = state.maximum == state.count ? 0 : now + state.remaining,
+                useReadyAt = CheckpointNumber.Deadline(state.useLockRemaining, now) };
         }
 
         internal void Update(double now, int max, double interval)
@@ -41,9 +46,10 @@ namespace TaskForce.Rts
             if (ReadyAt > now && Count < Maximum) ReadyAt = now + (ReadyAt - now) * multiplier;
         }
 
-        internal void Spend(double now, double interval)
+        internal void Spend(double now, double interval, double useLock = 0)
         {
             Count--;
+            useReadyAt = CheckpointNumber.Deadline(useLock, now);
             if (ReadyAt == 0) ReadyAt = now + interval;
         }
     }

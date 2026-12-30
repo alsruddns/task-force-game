@@ -154,7 +154,7 @@ namespace TaskForce.Rts
     {
         public string id;
         public int count, maximum;
-        public double remaining;
+        public double remaining, useLockRemaining;
     }
 
     [Serializable]

@@ -60,7 +60,9 @@ namespace TaskForce.Rts
                     if (skill?.Implemented != true || skill.Passive || !skill.TryRank(progress, out var rank)) return false;
                     var recharge = SkillRecharge.FromCheckpoint(charge, now);
                     int max = traitRun.Equipped(CommonTrait.HealingCharges) && skill.IsHealing ? Math.Max(rank.Charges, 2) : rank.Charges;
-                    if (recharge == null || recharge.Maximum > max || !recharges.TryAdd(skill.Id, recharge)) return false;
+                    if (recharge == null || recharge.Maximum > max ||
+                        (charge.useLockRemaining > 0 && (skill.UseLock == 0 || charge.useLockRemaining > skill.UseLock + 1e-9)) ||
+                        !recharges.TryAdd(skill.Id, recharge)) return false;
                 }
                 var stats = MatchCoreRules.ForRole(row.role);
                 // Validate 08C saves against the original baseline before applying the current caps.

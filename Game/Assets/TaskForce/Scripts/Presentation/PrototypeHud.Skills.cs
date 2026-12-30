@@ -162,6 +162,12 @@ namespace TaskForce.Rts
                         rank.Duration, rank.CooldownReduction * 100, rank.Energy, rank.Cooldown);
                 else if (definition == ClassSkills.ReconLeap)
                     details = UiText.Get("SkillReconLeapTooltip", label, rank.Range, rank.Energy, rank.Cooldown);
+                else if (definition == ClassSkills.SniperFocusedStatus)
+                {
+                    expandedDetails = true;
+                    details = UiText.Get("SkillSniperFocusedStatusTooltip", label, rank.DirectHealthLoss, rank.Energy,
+                        rank.Charges, rank.Cooldown, definition.UseLock);
+                }
                 else if (definition.Id == ClassSkills.SniperVulnerabilityId)
                     details = UiText.Get("SkillSniperVulnerabilityTooltip", label, rank.HealthVulnerability * 100,
                         rank.Duration, rank.Energy, rank.Cooldown, rank.Range);

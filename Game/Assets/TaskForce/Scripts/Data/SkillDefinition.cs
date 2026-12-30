@@ -10,7 +10,7 @@ namespace TaskForce.Rts
 
     internal readonly struct SkillRankData
     {
-        internal readonly int Energy, Charges, Healing, RevivalPercent, InstallationHealth, HealthRecovery, ContactHealthLoss, AreaHealthLoss;
+        internal readonly int Energy, Charges, Healing, RevivalPercent, InstallationHealth, HealthRecovery, ContactHealthLoss, AreaHealthLoss, DirectHealthLoss;
         internal readonly double Cooldown, Preparation, Delay, Duration, Tick;
         internal readonly double AccuracyBonus, CriticalChanceBonus, CriticalDamageBonus, HealthVulnerability, SecondaryHealthFraction;
         internal readonly float Range, VisualSpeed, MovementBonus, IntervalReduction, AreaRadius, CooldownReduction, AttackBonus;
@@ -19,7 +19,7 @@ namespace TaskForce.Rts
             double delay = 0, double duration = 0, double tick = 0, float visualSpeed = 0,
             int healing = 0, float movementBonus = 0, float intervalReduction = 0, int revivalPercent = 0, float areaRadius = 0, float cooldownReduction = 0, float attackBonus = 0, int installationHealth = 0,
             double accuracyBonus = 0, double criticalChanceBonus = 0, double criticalDamageBonus = 0, int healthRecovery = 0, int contactHealthLoss = 0, double healthVulnerability = 0, int areaHealthLoss = 0,
-            double secondaryHealthFraction = 0)
+            double secondaryHealthFraction = 0, int directHealthLoss = 0)
         {
             Energy = energy;
             Cooldown = cooldown;
@@ -34,6 +34,7 @@ namespace TaskForce.Rts
             HealthRecovery = healthRecovery;
             ContactHealthLoss = contactHealthLoss;
             AreaHealthLoss = areaHealthLoss;
+            DirectHealthLoss = directHealthLoss;
             HealthVulnerability = healthVulnerability;
             SecondaryHealthFraction = secondaryHealthFraction;
             MovementBonus = movementBonus;
@@ -111,6 +112,7 @@ namespace TaskForce.Rts
         internal bool RequiresContact => Target is SkillTargetKind.Support or SkillTargetKind.Corpse;
         internal readonly bool Passive, IsMarksmanship, Implemented, StopsOnMovement;
         internal bool IsHealing { get; }
+        internal double UseLock { get; }
         private readonly SkillRankData[] ranks;
 
         internal SkillDefinition(string id, GrowthSkill investment, int requiredRank, SkillDelivery delivery,
@@ -118,17 +120,18 @@ namespace TaskForce.Rts
             Func<Combatant, SkillTarget, SkillRankData, bool> hasBenefit = null, bool passive = false, string labelKey = null,
             Func<Combatant, SkillTarget, SkillRankData, bool> tryCommit = null, Sprite icon = null, bool marksmanship = false,
             bool implemented = true, Func<Combatant, SkillTarget, SkillRankData, bool> applyPresentedSupport = null,
-            bool stopsOnMovement = false)
+            bool stopsOnMovement = false, double useLock = 0)
         {
             if (string.IsNullOrWhiteSpace(id) || requiredRank is < 1 or > 4 || ranks.Length is < 1 or > 4)
                 throw new ArgumentException("Invalid skill definition.");
+            if (!Valid(useLock)) throw new ArgumentException("Invalid skill use lock.");
             if (marksmanship && (!passive || ranks.Length != GrowthInvestment.Limit))
                 throw new ArgumentException("Marksmanship requires four passive ranks.");
             foreach (var rank in ranks)
             {
                 if (rank.Energy < 0 || rank.Charges < 1 || !Valid(rank.Cooldown) || !Valid(rank.Preparation) ||
                     !Valid(rank.Range) || !Valid(rank.Delay) || !Valid(rank.Duration) || !Valid(rank.Tick) ||
-                    !Valid(rank.VisualSpeed) || rank.Healing < 0 || rank.HealthRecovery < 0 || rank.ContactHealthLoss < 0 || rank.AreaHealthLoss < 0 || rank.InstallationHealth < 0 || !Valid(rank.MovementBonus) ||
+                    !Valid(rank.VisualSpeed) || rank.Healing < 0 || rank.HealthRecovery < 0 || rank.ContactHealthLoss < 0 || rank.AreaHealthLoss < 0 || rank.DirectHealthLoss < 0 || rank.InstallationHealth < 0 || !Valid(rank.MovementBonus) ||
                     !Valid(rank.IntervalReduction) || rank.RevivalPercent is < 0 or > 100 ||
                     !Valid(rank.AreaRadius) || !Valid(rank.HealthVulnerability) || rank.HealthVulnerability > 1 ||
                     !Valid(rank.SecondaryHealthFraction) || rank.SecondaryHealthFraction > 1 ||
@@ -148,6 +151,7 @@ namespace TaskForce.Rts
             RequiredRank = requiredRank;
             Delivery = delivery;
             StopsOnMovement = stopsOnMovement;
+            UseLock = useLock;
             Target = target;
             this.ranks = (SkillRankData[])ranks.Clone();
             if (tryCommit != null && delivery != SkillDelivery.Instant) throw new ArgumentException("Commit must be immediate.");
@@ -176,6 +180,7 @@ namespace TaskForce.Rts
             RequiredRank = requiredRank;
             Delivery = definition.Delivery;
             StopsOnMovement = definition.StopsOnMovement;
+            UseLock = definition.UseLock;
             Target = definition.Target;
             ranks = definition.ranks;
             HasBenefit = definition.HasBenefit;

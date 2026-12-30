@@ -268,6 +268,11 @@ MonoBehaviour:
       definitionId: sniper-vulnerability
       investment: 1
       requiredRank: 1
+    - auxiliary: 0
+      slot: 3
+      definitionId: sniper-focused-status
+      investment: 3
+      requiredRank: 1
     - auxiliary: 1
       slot: 0
       definitionId: self-aid
