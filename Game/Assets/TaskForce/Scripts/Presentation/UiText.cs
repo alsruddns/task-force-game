@@ -328,6 +328,7 @@ namespace TaskForce.Rts
             ["EncyclopediaInstallation"] = ("Place on valid terrain · {0} HP · {1} s to place", "유효 지형에 설치 · HP {0} · 설치 {1}초"),
             ["EncyclopediaPartNote"] = ("Requires compatible game equipment.", "호환되는 게임 장비가 필요합니다."),
             ["EncyclopediaCompatible"] = ("Compatible classes: {0}", "호환 병과: {0}"),
+            ["EncyclopediaConcealmentRevealRadius"] = ("Concealment reveal radius {0:0.#} m", "은신 공개 반경 {0:0.#}m"),
             ["EncyclopediaMonsterStats"] = ("LV {0} · HP {1} · Move {2:0.#} m/s\nArmor {3} · Critical defense {4:0.#}%\nMatch XP {5}", "LV {0} · HP {1} · 이동 {2:0.#} m/s\n방어력 {3} · 치명타 방어 {4:0.#}%\n경기 XP {5}"),
             ["EncyclopediaRoleStats"] = ("HP {0} · MP {1} · Move {2:0.#} m/s", "HP {0} · MP {1} · 이동 {2:0.#} m/s"),
             ["EncyclopediaSkills"] = ("Assigned skills", "배정 스킬"),

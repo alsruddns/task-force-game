@@ -360,15 +360,23 @@ namespace TaskForce.Rts
         {
             foreach (var monster in MonsterCatalog.Live.Definitions.OrderBy(row => row.Grade).ThenBy(row => row.Id))
             {
-                if (!traitProfile.Encyclopedia.KnowsMonster(monster.Id) || !monster.CanSpawn)
+                bool hasPublishedStats = monster.CanSpawn || (monster.CanSpawnDirectWave && monster.ConcealmentRevealRadius > 0);
+                if (!traitProfile.Encyclopedia.KnowsMonster(monster.Id) || !hasPublishedStats)
                 {
-                    yield return new EncyclopediaEntry("?", UiText.Get(monster.CanSpawn ? "EncyclopediaDiscoverMonster" : "EncyclopediaPending"));
+                    yield return new EncyclopediaEntry("?", UiText.Get(hasPublishedStats ? "EncyclopediaDiscoverMonster" : "EncyclopediaPending"));
                     continue;
                 }
-                yield return new EncyclopediaEntry(UiText.Get(monster.LabelKey),
-                    UiText.Get("EncyclopediaMonsterStats", monster.Grade, monster.Health, monster.Speed,
-                        monster.Defense, monster.CriticalDefense.GetValueOrDefault() * 100, monster.Experience));
+                yield return new EncyclopediaEntry(UiText.Get(monster.LabelKey), MonsterEncyclopediaDetail(monster));
             }
+        }
+
+        internal static string MonsterEncyclopediaDetail(MonsterDefinition monster)
+        {
+            string detail = UiText.Get("EncyclopediaMonsterStats", monster.Grade, monster.Health, monster.Speed,
+                monster.Defense, monster.CriticalDefense.GetValueOrDefault() * 100, monster.Experience);
+            if (monster.ConcealmentRevealRadius > 0)
+                detail += "\n" + UiText.Get("EncyclopediaConcealmentRevealRadius", monster.ConcealmentRevealRadius);
+            return detail;
         }
 
         private EncyclopediaEntry EncyclopediaRole(FormationSettings.Role role)

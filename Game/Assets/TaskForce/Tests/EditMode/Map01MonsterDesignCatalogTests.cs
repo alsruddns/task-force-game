@@ -7,6 +7,21 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01MonsterDesignCatalogTests
     {
         [Test]
+        public void ConcealmentRevealRadiusIsPublishedOnlyForTheTwoApprovedCreatureIds()
+        {
+            var expected = new[] { "mutant-hound", "mutant-bat" };
+            Assert.That(Map01MonsterDesignCatalog.Definitions.Where(row => row.ConcealmentRevealRadius > 0).Select(row => row.Id),
+                Is.EquivalentTo(expected));
+            Assert.That(MonsterCatalog.Live.Definitions.Where(row => row.ConcealmentRevealRadius > 0).Select(row => row.Id),
+                Is.EquivalentTo(expected));
+            foreach (var id in expected)
+            {
+                Assert.That(Map01MonsterDesignCatalog.Find(id).ConcealmentRevealRadius, Is.EqualTo(50));
+                Assert.That(MonsterCatalog.Live.Find(id).ConcealmentRevealRadius, Is.EqualTo(50));
+            }
+        }
+
+        [Test]
         public void SilenceEntityCheckpointRequiresItsExclusiveDefinitionAndRequest()
         {
             var saved = new SilenceEntityCheckpoint

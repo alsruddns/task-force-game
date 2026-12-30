@@ -40,10 +40,10 @@ namespace TaskForce.Rts
             new("infected-tree", 1, 600, 100, 120, 0f, 10, 0, 2f, size: Medium, stationary: true),
 
             new("infected-enhanced", 2, 500, 70, 90, 2.9f, 15, 10, healthLossMoveBonus: .3f, healthLossMoveDuration: 10),
-            new("mutant-hound", 2, 350, 45, 65, 3.3f, 5, 5),
+            new("mutant-hound", 2, 350, 45, 65, 3.3f, 5, 5, concealmentRevealRadius: 50),
             new("infected-armored", 2, 1200, 60, 80, 2.9f, 30, 15, size: Medium, armor: HeavyArmor, healthLossReduction: .20),
             new("infected-toxic", 2, 400, 55, 75, 2.9f, 10, 10),
-            new("mutant-bat", 2, 400, 50, 60, 3f, 5, 0, habitat: Air, size: Medium),
+            new("mutant-bat", 2, 400, 50, 60, 3f, 5, 0, habitat: Air, size: Medium, concealmentRevealRadius: 50),
             new("infected-soldier-burst", 2, 500, 55, 70, 2.9f, 10, 10, size: Small, defeatEffect: new(5, 200)),
             new("contaminated-mutant", 2, 550, 45, 60, 2.9f, 10, 10, size: Medium, defeatEffect: new(20, 20, 60)),
             new("infected-soldier-ranged", 2, 500, 20, 30, 2.9f, 10, 10, 0.8f, size: Small),
@@ -162,6 +162,7 @@ namespace TaskForce.Rts
         internal MonsterDefeatEffect DefeatEffect { get; }
         internal double IdleConcealmentDelay { get; }
         internal float IlluminationSuppressionRadius { get; }
+        internal float ConcealmentRevealRadius { get; }
         internal int SummonCount { get; }
         internal double SummonInterval { get; }
         // Concept key only. It does not resolve or load a Unity art asset.
@@ -174,7 +175,7 @@ namespace TaskForce.Rts
             float healthLossMoveBonus = 0, double healthLossMoveDuration = 0, double healthLossReduction = 0,
             double healthLossReductionThreshold = 1, MonsterAura nearbyAura = default, MonsterDefeatEffect defeatEffect = default,
             double idleConcealmentDelay = 0, float illuminationSuppressionRadius = 0,
-            int summonCount = 0, double summonInterval = 0)
+            int summonCount = 0, double summonInterval = 0, float concealmentRevealRadius = 0)
         {
             Id = id;
             DisplayName = displayName;
@@ -188,6 +189,7 @@ namespace TaskForce.Rts
             DefeatEffect = defeatEffect;
             IdleConcealmentDelay = idleConcealmentDelay;
             IlluminationSuppressionRadius = illuminationSuppressionRadius;
+            ConcealmentRevealRadius = concealmentRevealRadius;
             SummonCount = summonCount;
             SummonInterval = summonInterval;
             Grade = grade;

@@ -16126,6 +16126,59 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ConcealmentRevealMetadataRestoresForHoundAndBatWithoutChangingCreatureVisibility()
+        {
+            const string name = "Creature reveal metadata";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            Assert.That(MapRoute.TryGround(new Vector2(-1040, -1200), out var point), Is.True);
+            var hound = encounter.SpawnMonster(point, "mutant-hound");
+            Assert.That(hound, Is.Not.Null);
+            hound.SetOrder(Order.Stop);
+            var (wave, _) = SpawnRegularWaveFixture(command, "mutant-bat");
+            foreach (var actor in encounter.Actors) actor.SetOrder(Order.Stop);
+            var bat = encounter.Actors.First(actor => actor.Alive && actor.SpawnWave == wave && actor.Monster?.Id == "mutant-bat");
+            var other = encounter.Actors.First(actor => actor.Alive && actor.SpawnWave == wave &&
+                actor.Monster?.Id is not (null or "mutant-hound" or "mutant-bat"));
+            var ids = new[] { hound.WorldEntityId, bat.WorldEntityId, other.WorldEntityId };
+            Verify(hound, "mutant-hound", MonsterHabitat.Ground, 50);
+            Verify(bat, "mutant-bat", MonsterHabitat.Air, 50);
+            string otherId = other.Monster.Id;
+            Assert.That(other.Monster.ConcealmentRevealRadius, Is.Zero);
+
+            yield return SaveGeneratorAndReturn(profile, name);
+            (command, _) = ContinueGeneratorSave(profile, name);
+            encounter = command.ActiveEncounter;
+            hound = encounter.Actors.Single(actor => actor.WorldEntityId == ids[0]);
+            bat = encounter.Actors.Single(actor => actor.WorldEntityId == ids[1]);
+            other = encounter.Actors.Single(actor => actor.WorldEntityId == ids[2]);
+            Verify(hound, "mutant-hound", MonsterHabitat.Ground, 50);
+            Verify(bat, "mutant-bat", MonsterHabitat.Air, 50);
+            Assert.That(other.Monster.Id, Is.EqualTo(otherId));
+            Assert.That(other.Monster.ConcealmentRevealRadius, Is.Zero);
+            Assert.That(FormationPanel.MonsterEncyclopediaDetail(other.Monster),
+                Does.Not.Contain(UiText.Get("EncyclopediaConcealmentRevealRadius", 50)));
+
+            static void Verify(Combatant creature, string definition, MonsterHabitat habitat, float radius)
+            {
+                Assert.That(creature.Monster.Id, Is.EqualTo(definition));
+                Assert.That(creature.Monster.Habitat, Is.EqualTo(habitat));
+                Assert.That(creature.Monster.ConcealmentRevealRadius, Is.EqualTo(radius));
+                Assert.That(creature.HasCreatureConcealment, Is.False);
+                Assert.That(FormationPanel.MonsterEncyclopediaDetail(creature.Monster),
+                    Does.Contain(UiText.Get("EncyclopediaConcealmentRevealRadius", radius)));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator CreeperPresentationConcealsAfterIdleClearsOnActivityAndContinues()
         {
             const string name = "Creeper visibility";

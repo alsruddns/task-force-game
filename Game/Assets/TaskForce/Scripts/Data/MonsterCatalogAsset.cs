@@ -51,7 +51,7 @@ namespace TaskForce.Rts
         internal readonly MonsterAura NearbyAura;
         internal readonly MonsterDefeatEffect DefeatEffect;
         internal readonly double IdleConcealmentDelay;
-        internal readonly float IlluminationSuppressionRadius;
+        internal readonly float IlluminationSuppressionRadius, ConcealmentRevealRadius;
         internal readonly int SummonCount;
         internal readonly double SummonInterval;
         internal readonly int? Defense;
@@ -110,6 +110,7 @@ namespace TaskForce.Rts
             DefeatEffect = design?.DefeatEffect ?? default;
             IdleConcealmentDelay = design?.IdleConcealmentDelay ?? 0;
             IlluminationSuppressionRadius = design?.IlluminationSuppressionRadius ?? 0;
+            ConcealmentRevealRadius = design?.ConcealmentRevealRadius ?? 0;
             SummonCount = design?.SummonCount ?? 0;
             SummonInterval = design?.SummonInterval ?? 0;
             AttackInterval = design?.AttackInterval ?? grade.attackInterval;
