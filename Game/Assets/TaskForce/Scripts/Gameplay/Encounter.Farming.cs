@@ -40,7 +40,7 @@ namespace TaskForce.Rts
             Farming = new FarmSession(policy, farmLayout.regions.Length, matchSeed, fixedGenerators,
                 approvedBasicSupply: !scheduledLootQa,
                 installationVersion: scheduledLootQa ? FarmInstallationVersion.Legacy : FarmInstallationVersion.OccupiedStation,
-                otherGearVersion: scheduledLootQa ? FarmOtherGearVersion.Legacy : FarmOtherGearVersion.Enhancement,
+                otherGearVersion: scheduledLootQa ? FarmOtherGearVersion.Legacy : FarmOtherGearVersion.NightVision,
                 specialSupplyVersion: scheduledLootQa ? FarmSpecialSupplyVersion.Legacy : FarmSpecialSupplyVersion.InventoryOnlyItems,
                 equipmentVersion: scheduledLootQa ? FarmEquipmentVersion.Legacy : FarmEquipmentVersion.CloseAndSupportDisplay,
                 partsVersion: scheduledLootQa ? FarmPartsVersion.Legacy : FarmPartsVersion.ShotgunAmmoPart);

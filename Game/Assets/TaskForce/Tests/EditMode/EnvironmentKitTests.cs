@@ -13,7 +13,7 @@ namespace TaskForce.Rts.Tests
             var goggles = InventoryCatalog.FindPickup("gear.night-vision");
             Assert.That(campfire.Installation, Is.EqualTo(InstallationKind.Campfire));
             Assert.That(campfire.Level, Is.Zero);
-            Assert.That(goggles.Level, Is.Zero);
+            Assert.That(goggles.Level, Is.EqualTo(2));
             Assert.That(goggles.Kind, Is.EqualTo(ItemKind.Passive));
             var legacyGear = new[]
             {

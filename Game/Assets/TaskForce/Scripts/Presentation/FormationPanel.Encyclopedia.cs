@@ -213,7 +213,8 @@ namespace TaskForce.Rts
             {
                 ItemDefinition.ForSupply(supplies?.treatment), ItemDefinition.ForSupply(supplies?.infectionCure),
                 InventoryCatalog.StartingArmor(armor), ItemDefinition.Magazine, ItemDefinition.MagazineBox
-            }.Concat(InventoryCatalog.FarmEquipment).Append(InventoryCatalog.HeavyArmor).Concat(EquipmentContent.Definitions);
+            }.Concat(InventoryCatalog.FarmEquipment).Append(InventoryCatalog.HeavyArmor)
+                .Append(InventoryCatalog.ShockGuard).Concat(EquipmentContent.Definitions);
             var entries = definitions.Where(item => item != null).GroupBy(item => item.Id).Select(group => group.First()).ToArray();
             foreach (var item in entries)
             {
@@ -237,16 +238,13 @@ namespace TaskForce.Rts
                 };
                 bool starter = item.Id == "armor.basic" || item == ItemDefinition.Magazine ||
                     settings.roles.Any(role => InventoryCatalog.StartingPrimary(role.id) == item);
-                bool qaOnly = item == InventoryCatalog.HeavyArmor;
-                string source = qaOnly ? "EncyclopediaSourceQaOnly" :
-                    item.Id == "armor.basic" ? "EncyclopediaSourceStarter" :
-                    starter ? "EncyclopediaSourceStarterAndLoot" : "EncyclopediaSourceLoot";
+                string source = starter ? "EncyclopediaSourceStarterAndLoot" : "EncyclopediaSourceLoot";
                 string status = UiText.Get(carried ? "EncyclopediaCarried" : "EncyclopediaDiscovered");
-                string detail = EquipmentContent.IsProductionSupportInstallation(item.Id)
+                string detail = item.Installation.HasValue
                     ? UiText.Get("EncyclopediaSupportLoot", status, UiText.Get(source))
                     : item.Level <= 0 ? UiText.Get("EncyclopediaUnassignedLoot", UiText.Get(group), status) :
                     UiText.Get("EncyclopediaItemSummary", UiText.Get(group), item.Level, status, UiText.Get(source));
-                if (!qaOnly && command.EncyclopediaFarm is FarmPolicy farm && item.Level > 1)
+                if (command.EncyclopediaFarm is FarmPolicy farm && item.Level > 1 && !item.Installation.HasValue)
                     detail += "\n" + UiText.Get("EncyclopediaLootGate",
                         UiText.MinutesSeconds(item.Level == 2 ? farm.levelTwoAt : farm.levelThreeAt));
                 if (item.Kind == ItemKind.Armor)
@@ -338,7 +336,7 @@ namespace TaskForce.Rts
                         .Where(role => entry.RoleIds.Contains(role.id)).Select(role => UiText.Role(role.id, role.label))));
                     yield return new EncyclopediaEntry(EquipmentCatalogTitle(entry), detail, entry.Id);
                 }
-                else yield return new EncyclopediaEntry("?", detail);
+                else yield return new EncyclopediaEntry(future ? EquipmentCatalogTitle(entry) : "?", detail);
             }
         }
 

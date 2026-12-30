@@ -11347,7 +11347,7 @@ namespace TaskForce.Rts.Tests
             MapMatchCheckpoint saved;
             (command, saved) = ContinueGeneratorSave(profile, saveName);
             yield return null;
-            Assert.That(saved.entities.farm.otherEquipmentVersion, Is.EqualTo((int)FarmOtherGearVersion.Enhancement));
+            Assert.That(saved.entities.farm.otherEquipmentVersion, Is.EqualTo((int)FarmOtherGearVersion.NightVision));
             Assert.That(saved.entities.farm.otherEquipmentTierThree.Single().count, Is.EqualTo(2));
             encounter = command.ActiveEncounter;
             donor = command.SquadMembers[0];

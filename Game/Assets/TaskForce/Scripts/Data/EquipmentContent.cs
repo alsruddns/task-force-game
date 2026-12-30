@@ -69,6 +69,7 @@ namespace TaskForce.Rts
             InstallationKind.Campfire => (CampfireRadius, (float)CampfireRecovery),
             _ => (0, 0)
         };
+        internal const string NightVisionId = "gear.night-vision";
         internal const double NightVisionCritical = .10;
         internal const float NightVisionSight = 100;
         internal const string GrenadeId = "grenade", MineId = "mine";
@@ -121,7 +122,7 @@ namespace TaskForce.Rts
             ItemDefinition.Passive("gear.energy", "ItemEnergyPack", 2, ItemEffect.EnergyPack, 1.5f, bonusCapacity: 100),
             ItemDefinition.Passive("gear.communications", "ItemComms", 2, ItemEffect.Communications, .10f),
             ItemDefinition.Passive("gear.vitals", "ItemVitalModule", 3, ItemEffect.VitalModule, 50),
-            ItemDefinition.Passive("gear.night-vision", "ItemNightVision", 0, ItemEffect.NightVision, NightVisionSight)
+            ItemDefinition.Passive(NightVisionId, "ItemNightVision", 2, ItemEffect.NightVision, NightVisionSight)
         };
 
         internal static readonly IReadOnlyList<ItemDefinition> ApprovedParts = Array.AsReadOnly(Parts
@@ -138,10 +139,18 @@ namespace TaskForce.Rts
         private static readonly IReadOnlyList<ItemDefinition> OtherGearWithEnhancement =
             Array.AsReadOnly(ApprovedOtherGear.Append(EnhancementModule).ToArray());
 
+        private static readonly IReadOnlyList<ItemDefinition> OtherGearWithNightVision =
+            Array.AsReadOnly(OtherGearWithEnhancement.Append(CarriedGear.Single(item => item.Id == NightVisionId)).ToArray());
+
         internal static ItemDefinition PickApprovedOtherGear(int requestedLevel, Random choices, Func<string, bool> capped,
-            bool includeEnhancement = false)
+            FarmOtherGearVersion version = FarmOtherGearVersion.Approved)
         {
-            var pool = includeEnhancement ? OtherGearWithEnhancement : ApprovedOtherGear;
+            var pool = version switch
+            {
+                FarmOtherGearVersion.NightVision => OtherGearWithNightVision,
+                FarmOtherGearVersion.Enhancement => OtherGearWithEnhancement,
+                _ => ApprovedOtherGear
+            };
             for (int level = requestedLevel; level >= 1; level--)
             {
                 var eligible = pool.Where(item => item.Level == level && (level != 3 || !capped(item.Id))).ToArray();
@@ -151,7 +160,7 @@ namespace TaskForce.Rts
         }
 
         private static readonly ItemDefinition[][] CarriedGearByLevel = Enumerable.Range(0, 4)
-            .Select(level => CarriedGear.Where(item => item.Level == level).ToArray()).ToArray();
+            .Select(level => CarriedGear.Where(item => item.Level == level && item.Id != NightVisionId).ToArray()).ToArray();
 
         internal static ItemDefinition ProductionCarriedGear(int requestedLevel, int maximumLevel, double tierSample)
         {
@@ -170,7 +179,8 @@ namespace TaskForce.Rts
         internal static bool IsProductionSupportInstallation(string id) =>
             id is "campfire" or "rest-site" or "field-infirmary" or "supply-storage";
 
-        internal static IEnumerable<ItemDefinition> Definitions => Supplies.Concat(Parts).Concat(CarriedGear).Append(EnhancementModule);
+        internal static IEnumerable<ItemDefinition> Definitions =>
+            Supplies.Concat(Parts).Concat(CarriedGear).Append(EnhancementModule).Append(OccupiedStation);
 
         internal static ItemDefinition Find(string id) =>
             Array.Find(Supplies, item => item.Id == id) ?? Array.Find(Parts, item => item.Id == id) ??

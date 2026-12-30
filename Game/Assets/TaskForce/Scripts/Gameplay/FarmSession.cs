@@ -8,7 +8,7 @@ namespace TaskForce.Rts
     internal enum FarmEquipmentVersion { Legacy, Approved, ShockGuard, AutomaticDisplay, PrecisionDisplay, CloseAndSupportDisplay }
     internal enum FarmInstallationVersion { Legacy, ReservedStation, OccupiedStation }
     internal enum FarmSpecialSupplyVersion { Legacy, ReservedFuel, Fuel, InventoryOnlyItems }
-    internal enum FarmOtherGearVersion { Legacy, Approved, Enhancement }
+    internal enum FarmOtherGearVersion { Legacy, Approved, Enhancement, NightVision }
     internal enum FarmPartsVersion { Legacy, Reservations, FrameOnly, Approved, AdvancedOptic, ApprovedGrips, DisplayUtilityParts, ShotgunAmmoPart }
 
     internal sealed class FarmSession
@@ -221,7 +221,7 @@ namespace TaskForce.Rts
                 (long)saved.installationPlaced + saved.installationSkippedReserved >
                     (saved.installationVersion > 0 ? (long)saved.cycles * ScheduledLootSession.SlotCount(LootGroup.Installation, 0) : 0) ||
                 saved.installationPlaced > saved.spawned - saved.consumables ||
-                saved.otherEquipmentVersion is < 0 or > (int)FarmOtherGearVersion.Enhancement || saved.otherEquipmentPlaced < 0 ||
+                saved.otherEquipmentVersion is < 0 or > (int)FarmOtherGearVersion.NightVision || saved.otherEquipmentPlaced < 0 ||
                 saved.otherEquipmentPlaced > (saved.otherEquipmentVersion > 0
                     ? (long)saved.cycles * ScheduledLootSession.SlotCount(LootGroup.OtherEquipment, 0) : 0) ||
                 (long)saved.installationPlaced + saved.otherEquipmentPlaced + saved.specialPlaced + saved.armorPlaced + saved.displayEquipmentPlaced + saved.lightFramesPlaced + saved.otherPartsPlaced > saved.spawned - saved.consumables ||
@@ -450,7 +450,7 @@ namespace TaskForce.Rts
                 int tier = ScheduledLootSession.TierAt(seconds, choices.Next(100));
                 var item = EquipmentContent.PickApprovedOtherGear(tier, choices,
                     id => otherEquipmentTierThree.GetValueOrDefault(id) >= ScheduledLootSession.TierThreePerId,
-                    includeEnhancement: otherGearVersion == FarmOtherGearVersion.Enhancement);
+                    otherGearVersion);
                 if (item == null)
                 {
                     MissingDefinitions++;

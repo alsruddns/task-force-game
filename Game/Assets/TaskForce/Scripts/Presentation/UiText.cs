@@ -224,7 +224,7 @@ namespace TaskForce.Rts
             ["EncyclopediaUnknown"] = ("?", "?"),
             ["EncyclopediaPending"] = ("Pending", "준비 중"),
             ["EncyclopediaCatalogPending"] = ("{1} LV{0} · catalog entry, awaiting game implementation", "{1} LV{0} · 기획 등록, 게임 구현 대기"),
-            ["EncyclopediaCatalogFuture"] = ("{1} LV{0} · future content", "{1} LV{0} · 후속 콘텐츠"),
+            ["EncyclopediaCatalogFuture"] = ("{1} LV{0} · future content · Map01 0%", "{1} LV{0} · 후속 콘텐츠 · Map01 생성 0%"),
             ["InventoryCatalogPreview"] = ("{0} (QA preview)", "{0} (QA 미리보기)"),
             ["InventoryDisplayGear"] = ("{0} · LV{1}", "{0} · LV{1}"),
             ["InventoryDisplayGearMounted"] = ("{0} · LV{1} (display)", "{0} · LV{1} (표시 장착)"),
