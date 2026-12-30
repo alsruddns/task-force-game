@@ -395,7 +395,6 @@ namespace TaskForce.Rts
                 {
                     ReadEnvironmentParts();
                     ReadTreeSites();
-                    if (restoring == null) GenerateTreeVariants();
                 }
             }
             this.scheduledSeatQa = scheduledSeatQa && scheduledLootQa && isolatedSettlement && Application.isBatchMode;
@@ -455,6 +454,7 @@ namespace TaskForce.Rts
                 }
             }
             if (restoring != null) return;
+            if (coreMatch && map != null) GenerateTreeVariants();
             int count = config.count;
             var args = System.Environment.GetCommandLineArgs();
             int flag = System.Array.IndexOf(args, "-tfBench");
@@ -703,6 +703,11 @@ namespace TaskForce.Rts
         {
             if (MatchEnded || !enemy.TryClaimDefeat(generation)) return;
             CreatureLives.Remove(enemy.WorldEntityId, SurvivalWaves);
+            if (enemy.Monster?.CanSpawnFixedTree == true)
+            {
+                MarkFixedTreeRemoved(enemy.WorldEntityId);
+                return;
+            }
             if (enemy.IsRoaming) Roaming?.RecordDefeat();
             ResolveMonsterDefeatArea(enemy, Time.timeAsDouble);
 
@@ -730,6 +735,7 @@ namespace TaskForce.Rts
             if (enemy.Monster?.NearbyAura.Radius > 0) monsterAuraSources.Remove(enemy);
             if (enemy.Monster?.IlluminationSuppressionRadius > 0) illuminationSuppressors.Remove(enemy);
             WaveDemo?.Remove(enemy);
+            if (enemy.Monster?.CanSpawnFixedTree == true) return;
             if (enemy.UsesDirectCreatureMovement) DirectWavePool(enemy.Monster.Habitat).Push(enemy);
             else pool.Push(enemy);
         }

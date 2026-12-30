@@ -9,6 +9,7 @@ namespace TaskForce.Rts
     {
         private const int TreeVariantSeedSalt = 0x5415fe;
         private readonly SortedDictionary<string, TreeVariantSite> treeSites = new(StringComparer.Ordinal);
+        private readonly Dictionary<Guid, Combatant> fixedTreeActors = new();
         private TreeVariantCheckpoint[] treeVariants;
         private bool validTreeSites = true;
 
@@ -30,10 +31,25 @@ namespace TaskForce.Rts
         internal static TreeVariant RollTreeVariant(CheckpointRandom random, float infectedPercent) =>
             random.NextDouble() * 100 < infectedPercent ? TreeVariant.Infected : TreeVariant.Normal;
 
-        private TreeVariantCheckpoint[] CaptureTreeVariants() => treeVariants?.Select(CopyTreeVariant).ToArray();
+        private TreeVariantCheckpoint[] CaptureTreeVariants() => treeVariants?.Select(CaptureTreeVariant).ToArray();
 
-        private static TreeVariantCheckpoint CopyTreeVariant(TreeVariantCheckpoint row) =>
-            new() { id = row.id, position = row.position, variant = row.variant };
+        private TreeVariantCheckpoint CaptureTreeVariant(TreeVariantCheckpoint row)
+        {
+            var saved = CopyTreeVariant(row);
+            if (fixedTreeActors.TryGetValue(Guid.ParseExact(row.id, "N"), out var actor))
+            {
+                saved.hasCreatureState = true;
+                saved.removed = !actor.Alive;
+                saved.health = saved.removed ? 0 : actor.CurrentHealth;
+            }
+            return saved;
+        }
+
+        private static TreeVariantCheckpoint CopyTreeVariant(TreeVariantCheckpoint row) => new()
+        {
+            id = row.id, position = row.position, variant = row.variant,
+            hasCreatureState = row.hasCreatureState, removed = row.removed, health = row.health
+        };
 
         private bool MatchesTreeVariants(TreeVariantCheckpoint[] saved) => saved == null || saved.Length == 0 ||
             (validTreeSites && saved.Length == treeSites.Count && saved.All(row =>
@@ -63,7 +79,36 @@ namespace TaskForce.Rts
             if (saved == null || saved.Length == 0) return;
             treeVariants = saved.Select(CopyTreeVariant).ToArray();
             foreach (var row in treeVariants)
-                treeSites[Guid.ParseExact(row.id, "N").ToString("N")].Show(row.variant);
+            {
+                var id = Guid.ParseExact(row.id, "N");
+                var site = treeSites[id.ToString("N")];
+                site.Show(row.variant, row.removed);
+                if (row.variant == TreeVariant.Infected && !row.removed && !fixedTreeActors.ContainsKey(id))
+                    SpawnFixedTree(site, id, row.hasCreatureState ? row.health : MonsterDefinition.FixedTreeCreature.Health);
+            }
+        }
+
+        private void SpawnFixedTree(TreeVariantSite site, Guid id, double health)
+        {
+            var definition = MonsterDefinition.FixedTreeCreature;
+            if (!CreatureLives.TryRegister(id, definition.Grade, health, MonsterSpawnSource.FixedTree)) return;
+
+            // The authored site owns the visuals and footprint. The child carries only creature state.
+            var movement = CreateCreatureRoot(definition.Id);
+            movement.transform.SetParent(site.transform, false);
+            var actor = movement.gameObject.AddComponent<Combatant>();
+            actor.Defeated += OnEnemyDefeated;
+            actor.gameObject.SetActive(true);
+            actor.Initialize(this, null, monster: definition);
+            actor.RestoreFixedTreeIdentity(id, health);
+            Actors.Add(actor);
+            fixedTreeActors.Add(id, actor);
+        }
+
+        private void MarkFixedTreeRemoved(Guid id)
+        {
+            if (treeSites.TryGetValue(id.ToString("N"), out var site))
+                site.Show(TreeVariant.Infected, removed: true);
         }
     }
 }

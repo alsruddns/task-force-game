@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
-    internal enum MonsterSpawnSource { Independent, Wave, Roaming, IndependentDirect, HiveSummon, SilenceEvent }
+    internal enum MonsterSpawnSource { Independent, Wave, Roaming, IndependentDirect, HiveSummon, SilenceEvent, FixedTree }
     internal enum SupplySource { Fixed, Farm, Dropped, RadioSupport, ScheduledFarmQa }
     internal enum SupplyStorage { Treatment, Equipment, Loose }
 
@@ -234,7 +234,7 @@ namespace TaskForce.Rts
                 string.IsNullOrEmpty(targetUnit) && targetGeneration == 0
             : silenceSequence == 0 && definition != Map01MonsterDesignCatalog.SilenceId;
 
-        private bool ValidMatchCreature => ValidHiveSummon && ValidSilenceEvent && floor > 0 && grade is >= 1 and <= 4 && generation > 0 && targetGeneration >= 0 && miniBossHealth >= 0 &&
+        private bool ValidMatchCreature => source != MonsterSpawnSource.FixedTree && ValidHiveSummon && ValidSilenceEvent && floor > 0 && grade is >= 1 and <= 4 && generation > 0 && targetGeneration >= 0 && miniBossHealth >= 0 &&
             !string.IsNullOrWhiteSpace(definition) && Enum.IsDefined(typeof(Order), order) &&
             Enum.IsDefined(typeof(MonsterSpawnSource), source) && CheckpointNumber.Vector(position) &&
             CheckpointNumber.Vector(facing) && CheckpointNumber.Vector(destination) && CheckpointNumber.Time(maximum) &&

@@ -14,6 +14,12 @@ namespace TaskForce.Rts
         internal Guid HiveSummonOwnerId { get; set; }
         internal double? HiveSummonDueAt { get; set; }
 
+        internal void RestoreFixedTreeIdentity(Guid id, double savedHealth)
+        {
+            WorldEntityId = id;
+            health = savedHealth;
+        }
+
         internal bool RestoreMonster(RestoredMonster restored, double now)
         {
             var saved = restored.State;

@@ -11,10 +11,15 @@ namespace TaskForce.Rts
         public string id;
         public Vector3 position;
         public TreeVariant variant;
+        public bool hasCreatureState, removed;
+        public double health;
 
         internal const float InfectedReactionRadius = 3f;
-        internal bool Valid => CheckpointNumber.Vector(position) && variant is TreeVariant.Normal or TreeVariant.Infected;
-        internal bool IsInReactionRange(Vector3 point) => variant == TreeVariant.Infected &&
+        internal bool Valid => CheckpointNumber.Vector(position) && (variant is TreeVariant.Normal or TreeVariant.Infected) &&
+            (hasCreatureState ? variant == TreeVariant.Infected && (removed ? health == 0 :
+                double.IsFinite(health) && health > 0 && health <= MonsterDefinition.FixedTreeCreature.Health) :
+                !removed && health == 0);
+        internal bool IsInReactionRange(Vector3 point) => variant == TreeVariant.Infected && !removed &&
             (point - position).sqrMagnitude <= InfectedReactionRadius * InfectedReactionRadius;
     }
 
@@ -31,10 +36,10 @@ namespace TaskForce.Rts
             infectedVisual != null && normalVisual != infectedVisual &&
             normalVisual.transform.IsChildOf(transform) && infectedVisual.transform.IsChildOf(transform);
 
-        internal void Show(TreeVariant variant)
+        internal void Show(TreeVariant variant, bool removed = false)
         {
             normalVisual.enabled = variant == TreeVariant.Normal;
-            infectedVisual.enabled = variant == TreeVariant.Infected;
+            infectedVisual.enabled = variant == TreeVariant.Infected && !removed;
         }
     }
 }

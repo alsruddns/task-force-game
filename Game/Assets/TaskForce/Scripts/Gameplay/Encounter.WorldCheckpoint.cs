@@ -21,7 +21,8 @@ namespace TaskForce.Rts
             double now = Time.timeAsDouble;
             var installedRadars = installations.Where(value => value.Kind == InstallationKind.ReconRadar)
                 .Select(value => value.EntityId).ToHashSet();
-            var monsters = Actors.Where(actor => actor != null && actor.Enemy && actor.Alive)
+            var monsters = Actors.Where(actor => actor != null && actor.Enemy && actor.Alive &&
+                    actor.Monster?.CanSpawnFixedTree != true)
                 .Select(actor => actor.CaptureMonster(now, CheckpointFloor(actor.UsesDirectCreatureMovement
                     ? actor.GetComponent<CreatureNavigation>().Snapshot.anchor : actor.transform.position)))
                 .Concat(neutralCreatures.Values.Select(creature => creature.CaptureDirectMonster())).ToArray();

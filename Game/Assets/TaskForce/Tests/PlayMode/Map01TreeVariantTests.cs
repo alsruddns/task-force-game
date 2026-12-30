@@ -21,8 +21,9 @@ namespace TaskForce.Rts.Tests
             typeof(UnitCommand).GetField("mapPreview", BindingFlags.Instance | BindingFlags.NonPublic);
 
         [UnityTest]
-        public IEnumerator ContinueRestoresProductionTreeWithoutRerolling([Values(false, true)] bool withoutTreeRecord)
+        public IEnumerator ContinueRestoresProductionTreeWithoutRerolling([Values(0, 1, 2)] int legacyMode)
         {
+            bool withoutTreeRecord = legacyMode == 1;
             var profile = new TraitProfile();
             float beforeScale = Time.timeScale;
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-TreeVariants-" + Guid.NewGuid().ToString("N"));
@@ -49,12 +50,13 @@ namespace TaskForce.Rts.Tests
                 yield return null;
 
                 var encounter = command.ActiveEncounter;
-                Assert.That(encounter.Actors.Any(actor => actor.Monster?.Id == "infected-tree"), Is.False);
                 Assert.That(encounter.CaptureCheckpoint(out var sample), Is.EqualTo(CheckpointStatus.Ok));
                 var random = new System.Random(sample.matchSeed ^ 0x5415fe);
                 var rolled = random.NextDouble() < .10 ? TreeVariant.Infected : TreeVariant.Normal;
                 var expected = withoutTreeRecord ? TreeVariant.Normal : rolled;
-                TestContext.WriteLine($"Seed {sample.matchSeed}, registered tree {expected}, legacy fixture {withoutTreeRecord}");
+                TestContext.WriteLine($"Seed {sample.matchSeed}, registered tree {expected}, legacy fixture {legacyMode}");
+                var tree = AssertTreeActor(encounter, expected, 600);
+                if (tree != null) tree.ReceiveDirectHealthDamage(49.5, origin: MatchDamageOrigin.Status);
                 Assert.That(PathAcrossRegisteredTree(), Is.EqualTo(authoredPath));
                 Assert.That(site.normalVisual.enabled, Is.EqualTo(expected == TreeVariant.Normal));
                 Assert.That(site.infectedVisual.enabled, Is.EqualTo(expected == TreeVariant.Infected));
@@ -81,6 +83,18 @@ namespace TaskForce.Rts.Tests
                 command = Object.FindFirstObjectByType<UnitCommand>();
                 command.UseIsolatedSaves(folder);
                 command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+                if (legacyMode == 2)
+                {
+                    Assert.That(command.PlayerSaves.List(MatchSaveType.Manual, out var slots), Is.EqualTo(CheckpointStatus.Ok));
+                    var slot = slots.Single(item => item.Name == "Decorative tree");
+                    Assert.That(command.PlayerSaves.Read(MatchSaveType.Manual, slot.Id, false, profile, out var legacy),
+                        Is.EqualTo(CheckpointStatus.Ok));
+                    var variant = legacy.entities.treeVariants.Single();
+                    variant.hasCreatureState = false;
+                    variant.health = 0;
+                    var store = new MatchCheckpointStore(Path.Combine(folder, "Manual"));
+                    Assert.That(store.Write(slot.Id, legacy), Is.EqualTo(CheckpointStatus.Ok));
+                }
                 resumeLayout = Configure(command, expected == TreeVariant.Infected ? 0 : 100);
                 site = RegisteredSite();
                 yield return null;
@@ -93,6 +107,41 @@ namespace TaskForce.Rts.Tests
                 AssertTreeCheckpoint(restored.entities.treeVariants, withoutTreeRecord, expected);
                 Assert.That(PathAcrossRegisteredTree(), Is.EqualTo(authoredPath));
                 Assert.That(Object.FindObjectsByType<TreeVariantSite>(FindObjectsSortMode.None).Length, Is.EqualTo(1));
+                encounter = command.ActiveEncounter;
+                tree = AssertTreeActor(encounter, expected, legacyMode == 2 ? 600 : 550.5);
+                if (tree != null && legacyMode == 0)
+                {
+                    tree.ReceiveDirectHealthDamage(tree.CurrentHealth, origin: MatchDamageOrigin.Status);
+                    Assert.That(tree.Alive, Is.False);
+                    Assert.That(encounter.CreatureLives.Contains(Guid.ParseExact(Id, "N")), Is.False);
+                    Assert.That(site.normalVisual.enabled || site.infectedVisual.enabled, Is.False);
+                    Assert.That(encounter.CaptureCheckpoint(out var removed), Is.EqualTo(CheckpointStatus.Ok));
+                    Assert.That(removed.entities.treeVariants.Single().removed, Is.True);
+                    Assert.That(PathAcrossRegisteredTree(), Is.EqualTo(authoredPath));
+
+                    yield return null;
+                    Click("Pause Match");
+                    Click("Save and End Match Session");
+                    GameObject.Find("Match Slot Name").GetComponent<InputField>().text = "Removed tree";
+                    Click("Confirm Match Save");
+                    yield return null;
+                    yield return null;
+
+                    command = Object.FindFirstObjectByType<UnitCommand>();
+                    command.UseIsolatedSaves(folder);
+                    command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+                    site = RegisteredSite();
+                    yield return null;
+                    Click("Match Save Browser");
+                    Click("Continue Slot 0");
+                    encounter = command.ActiveEncounter;
+                    Assert.That(encounter.Actors.Any(actor => actor.Monster?.CanSpawnFixedTree == true), Is.False);
+                    Assert.That(site.normalVisual.enabled || site.infectedVisual.enabled, Is.False);
+                    Assert.That(encounter.CaptureCheckpoint(out var afterRemoval), Is.EqualTo(CheckpointStatus.Ok));
+                    var row = afterRemoval.entities.treeVariants.Single();
+                    Assert.That((row.id, row.variant, row.removed, row.health),
+                        Is.EqualTo((Id, TreeVariant.Infected, true, 0d)));
+                }
             }
             finally
             {
@@ -154,8 +203,30 @@ namespace TaskForce.Rts.Tests
                 Assert.That(site.infectedVisual.enabled, Is.EqualTo(expected == TreeVariant.Infected));
                 Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var snapshot), Is.EqualTo(CheckpointStatus.Ok));
                 Assert.That(snapshot.entities.treeVariants.Single().variant, Is.EqualTo(expected));
+                AssertTreeActor(command.ActiveEncounter, expected, 600);
             }
             finally { Object.Destroy(layout); }
+        }
+
+        private static Combatant AssertTreeActor(Encounter encounter, TreeVariant expected, double health)
+        {
+            var actors = encounter.Actors.Where(actor => actor.Monster?.CanSpawnFixedTree == true).ToArray();
+            Assert.That(encounter.SurvivalWaves.Generated.Total, Is.Zero);
+            Assert.That(encounter.SurvivalWaves.Active.Total, Is.Zero);
+            if (expected == TreeVariant.Normal)
+            {
+                Assert.That(actors, Is.Empty);
+                return null;
+            }
+            var tree = actors.Single();
+            Assert.That(tree.WorldEntityId.ToString("N"), Is.EqualTo(Id));
+            Assert.That(tree.transform.position, Is.EqualTo(Position));
+            Assert.That((tree.Maximum, tree.Monster.MovementStat, tree.Monster.Defense),
+                Is.EqualTo((600, 0f, (int?)10)));
+            Assert.That(tree.CurrentHealth, Is.EqualTo(health).Within(.001));
+            Assert.That(tree.GetComponent<NavMeshAgent>(), Is.Null);
+            Assert.That(encounter.CreatureLives.Contains(tree.WorldEntityId), Is.True);
+            return tree;
         }
 
         private static Map01Layout Configure(UnitCommand command, float percent)

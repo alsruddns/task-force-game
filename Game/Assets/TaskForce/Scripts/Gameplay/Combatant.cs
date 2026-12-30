@@ -276,7 +276,8 @@ namespace TaskForce.Rts
                 squadMember.Inventory.Changed += OnSquadInventoryChanged;
             }
             nextHit = nextPath = Requests = 0;
-            ApplyOrder(Enemy && !UsesDirectCreatureMovement && Monster?.CanSpawnSpecialEvent != true ? Order.Hunt : Order.Stop,
+            ApplyOrder(Enemy && !UsesDirectCreatureMovement && Monster?.CanSpawnSpecialEvent != true &&
+                Monster?.CanSpawnFixedTree != true ? Order.Hunt : Order.Stop,
                 null, replaceSkillOrders: true,
                 preserveAutomaticRecovery: restoringAutomaticRecovery);
             InitializeCreatureVisibility(Time.timeAsDouble);
@@ -305,7 +306,7 @@ namespace TaskForce.Rts
         {
             if (navigation != null) navigation.Stop();
             else if (UsesDirectCreatureMovement) creatureNavigation.StopDirect();
-            else if (agent.isOnNavMesh)
+            else if (agent != null && agent.isOnNavMesh)
             {
                 agent.ResetPath();
                 agent.velocity = Vector3.zero;
@@ -317,7 +318,8 @@ namespace TaskForce.Rts
         internal void ApplyOrder(Order order, Combatant target, bool replaceSkillOrders = false,
             bool preserveAutomaticRecovery = false)
         {
-            if (!Alive || (order != Order.Stop && (!CanUseSkill || UsesDirectCreatureMovement)) ||
+            if (!Alive || (order != Order.Stop && (!CanUseSkill || UsesDirectCreatureMovement ||
+                Monster?.CanSpawnFixedTree == true)) ||
                 (Monster?.CanSpawnSpecialEvent == true && order is not (Order.Stop or Order.Move))) return;
             if (!Enemy && order == Order.Attack &&
                 (target == null || !target.Enemy || !target.Alive || !InRange(target) || !encounter.IsSpotted(target)))
@@ -659,7 +661,7 @@ namespace TaskForce.Rts
                     squadMember?.SkillOrders?.Advance(Time.timeAsDouble);
                 }
             }
-            if (Monster?.CanSpawnSpecialEvent == true) return;
+            if (Monster?.CanSpawnSpecialEvent == true || Monster?.CanSpawnFixedTree == true) return;
             if (UsesDirectCreatureMovement)
             {
                 if (!ActionBlocked && !IsStunned(Time.timeAsDouble))
