@@ -303,6 +303,18 @@ namespace TaskForce.Rts
             GUILayout.EndScrollView();
         }
 
+        private void DrawDevelopmentShare(int slot, bool eligible)
+        {
+            if (!eligible) return;
+            foreach (var recipient in roster.Formation.Members)
+            {
+                if (!command.CanShareDevelopmentItem(slot, recipient.Id)) continue;
+                GUI.enabled = true;
+                if (GUILayout.Button($"{Local("양도", "Share")} · {recipient.Name}"))
+                    command.ShareDevelopmentItem(slot, recipient.Id);
+            }
+        }
+
         private void DrawTrainingInventory(DevelopmentRosterMember member)
         {
             bool eligible = CurrentSkillMember == member && !command.DevelopmentTrainingPaused &&
@@ -313,9 +325,16 @@ namespace TaskForce.Rts
             if (inventory.At(UnitInventory.ArmorSlot) is { } armor)
             {
                 GUILayout.Label($"{Local("보호 장비", "Protective gear")} · {armor.Definition.Id} · " +
-                    $"{Local("쉴드 상한", "Shield rating")} {member.EquippedArmorShield:0.#}");
+                    $"{Local("방어구 쉴드", "Armor shield")} {member.ArmorShield:0.##}/{member.MaximumArmorShield:0.##}");
+                if (armor.Definition.HasTemporaryShield || member.Shield > 0)
+                    GUILayout.Label(Local("임시 쉴드와의 결합 규칙 보류", "Combined rules with temporary shields are pending."));
+                GUI.enabled = eligible && member.ArmorShield > 0;
+                if (GUILayout.Button(Local("방어구 쉴드 소진 연습", "Deplete armor shield for practice")))
+                    member.ReduceDevelopmentArmorShield(member.ArmorShield);
                 GUI.enabled = eligible && !inventory.IsUsing;
                 if (GUILayout.Button(Local("방어구 내려놓기", "Drop armor"))) command.DropDevelopmentArmor();
+                DrawDevelopmentShare(UnitInventory.ArmorSlot, eligible && !inventory.IsUsing);
+                GUI.enabled = true;
             }
             if (member.NightSightBonus > 0) GUILayout.Label($"{Local("야간 시야", "Night sight")} +{member.NightSightBonus:0.#}m");
             if (member.MedicalRemaining > 0)
@@ -351,12 +370,7 @@ namespace TaskForce.Rts
                         command.TransferDevelopmentInstallationStorage(fieldStorage, slot, deposit: true);
                 }
                 GUILayout.EndHorizontal();
-                foreach (var recipient in roster.Formation.Members)
-                {
-                    if (!eligible || inventory.IsUsing || !command.CanShareDevelopmentItem(slot, recipient.Id)) continue;
-                    GUI.enabled = true;
-                    if (GUILayout.Button($"{Local("양도", "Share")} · {recipient.Name}")) command.ShareDevelopmentItem(slot, recipient.Id);
-                }
+                DrawDevelopmentShare(slot, eligible && !inventory.IsUsing);
             }
             GUI.enabled = eligible;
             if (inventory.IsUsing && GUILayout.Button(Local("사용 취소", "Cancel item use"))) command.CancelDevelopmentItem();

@@ -31,6 +31,12 @@ namespace TaskForce.Rts
     }
 
     [Serializable]
+    internal sealed class DevelopmentArmorShieldCheckpoint
+    {
+        internal double Current, RecoveryDelay;
+    }
+
+    [Serializable]
     internal sealed class DevelopmentMemberSnapshot
     {
         internal int Id;
@@ -41,6 +47,8 @@ namespace TaskForce.Rts
         internal DevelopmentLogisticsCheckpoint Logistics;
         internal ProgressCheckpoint Progress;
         internal InventoryCheckpoint Inventory;
+        [System.Runtime.Serialization.OptionalField]
+        internal DevelopmentArmorShieldCheckpoint ArmorShield;
         internal double FloorMoveRemaining, HealthEnhancementRemaining, MobilityEnhancementRemaining, MedicalRemaining;
         internal double GeneralJumpRemaining, ActionLockRemaining;
         internal InjuryCheckpoint[] Injuries;
@@ -197,6 +205,7 @@ namespace TaskForce.Rts
             Logistics = logistics?.Capture(clock),
             Progress = Design == null ? Progression.CaptureProgress() : null,
             Inventory = Inventory.CaptureInventory(clock),
+            ArmorShield = CaptureArmorShield(),
             FloorMoveRemaining = CheckpointNumber.Remaining(floorMoveReadyAt, clock),
             HealthEnhancementRemaining = HealthEnhancementRemaining, MobilityEnhancementRemaining = MobilityEnhancementRemaining,
             MedicalRemaining = MedicalRemaining,
@@ -250,7 +259,8 @@ namespace TaskForce.Rts
                 logisticsProgress ?? UnitProgression.FromCheckpoint(row.Progress);
             if (state.Progression == null) return null;
             state.SetTrainingInventory(inventory);
-            if (row.Stamina > state.StaminaCapacity || !state.RestoreDevelopmentStatuses(row)) return null;
+            if (row.Stamina > state.StaminaCapacity || !state.RestoreArmorShield(row.ArmorShield) ||
+                !state.RestoreDevelopmentStatuses(row)) return null;
             state.floorMoveReadyAt = row.FloorMoveRemaining;
             return state;
         }

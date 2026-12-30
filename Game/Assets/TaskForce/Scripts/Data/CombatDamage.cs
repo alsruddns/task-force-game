@@ -113,7 +113,7 @@ namespace TaskForce.Rts
 
     internal struct CombatShield
     {
-        private const double Delay = 2;
+        internal const double Delay = 2;
         private const double Rate = 1;
         private double resumeAt;
         internal double Current { get; private set; }

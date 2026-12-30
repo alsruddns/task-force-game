@@ -247,6 +247,7 @@ namespace TaskForce.Rts
             support?.AdvanceTo(clock);
             demolition?.AdvanceTo(clock);
             if (medicalSeconds > 0 && Health > 0) RestoreDevelopmentHealth(medicalSeconds * MedicalKit.Magnitude);
+            if (Health > 0 && armorShield.Current < armorShield.Maximum) armorShield.Recover(clock, seconds);
             AdvanceDevelopmentInjuries();
         }
 

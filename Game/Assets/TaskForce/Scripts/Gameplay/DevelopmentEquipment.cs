@@ -16,6 +16,31 @@ namespace TaskForce.Rts
     {
         private static readonly ItemDefinition MedicalKit = InventoryCatalog.FindPickup("gear.medical");
         private double medicalUntil;
+        private CombatShield armorShield;
+        internal double ArmorShield => armorShield.Current;
+        internal double MaximumArmorShield => armorShield.Maximum;
+
+        internal bool ReduceDevelopmentArmorShield(double amount)
+        {
+            if (!double.IsFinite(amount) || amount <= 0 || armorShield.Current <= 0 || Health <= 0) return false;
+            armorShield.Reduce(amount, clock);
+            return true;
+        }
+
+        private DevelopmentArmorShieldCheckpoint CaptureArmorShield() => armorShield.Maximum <= 0 ? null : new()
+        {
+            Current = armorShield.Current, RecoveryDelay = armorShield.CaptureDelay(clock)
+        };
+
+        private bool RestoreArmorShield(DevelopmentArmorShieldCheckpoint saved)
+        {
+            // Earlier QA16 checkpoints had only the equipped item. Start its shield through the normal equip delay.
+            if (saved == null) return true;
+            if (armorShield.Maximum <= 0 || !CheckpointNumber.Time(saved.Current) || saved.Current > armorShield.Maximum ||
+                !CheckpointNumber.Time(saved.RecoveryDelay) || saved.RecoveryDelay > CombatShield.Delay) return false;
+            armorShield = CombatShield.FromCheckpoint(armorShield.Maximum, saved.Current, saved.RecoveryDelay, clock);
+            return true;
+        }
         internal double MedicalRemaining => CheckpointNumber.Remaining(medicalUntil, clock);
         internal float EquippedArmorMove => Inventory.At(UnitInventory.ArmorSlot)?.Definition.Armor.MoveStat ?? 0;
         internal float EquippedArmorShield => Inventory.At(UnitInventory.ArmorSlot)?.Definition.Armor.Shield ?? 0;
@@ -31,6 +56,7 @@ namespace TaskForce.Rts
 
         private void RefreshDevelopmentEquipment()
         {
+            if (armorShield.Maximum != EquippedArmorShield) armorShield.SetMaximum(EquippedArmorShield, clock);
             var gear = new DevelopmentEnergyGear(Inventory);
             vitals?.ApplyEnergyGear(gear);
             support?.ApplyEnergyGear(gear);

@@ -101,11 +101,15 @@ namespace TaskForce.Rts
         internal bool CanShareDevelopmentItem(int slot, int recipientId)
         {
             var source = DevelopmentSkillMember;
-            if (source is not { Health: > 0, DevelopmentActionLocked: false } || DevelopmentTrainingPaused ||
-                !DevelopmentFixedItem(source.Inventory.At(slot)?.Definition)) return false;
+            if (source is not { Health: > 0, DevelopmentActionLocked: false } || DevelopmentTrainingPaused) return false;
+            var item = source.Inventory.At(slot)?.Definition;
+            bool armor = slot == UnitInventory.ArmorSlot && item?.Kind == ItemKind.Armor && DevelopmentSupplySchedule.Allows(item);
+            if (!armor && !DevelopmentFixedItem(item)) return false;
             var recipient = trainingUnits.Find(unit => unit.DeploymentMember.Id == recipientId);
             if (recipient == null || recipient.DeploymentMember == source.Member ||
-                trainingRoster.StateFor(recipient.DeploymentMember).Health <= 0) return false;
+                trainingRoster.StateFor(recipient.DeploymentMember).Health <= 0 ||
+                (armor && (source.Inventory.IsUsing || recipient.HasExtracted || recipient.Inventory.IsUsing ||
+                    recipient.Inventory.At(UnitInventory.ArmorSlot) != null))) return false;
             var origin = selection.Selected[0].transform.position;
             var target = recipient.transform.position;
             return UnitInventory.InTransferRange(origin, target) && SameDevelopmentInventoryFloor(origin, target);
