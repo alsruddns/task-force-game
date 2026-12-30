@@ -33,6 +33,7 @@ namespace TaskForce.Rts
                     .Select(value => value.CaptureInstallation(now, CheckpointFloor(value.transform.position))).ToArray(),
                 flares = FlareVision.CaptureReveal(now), radar = reconRadar.CaptureReveal(now, installedRadars),
                 radioNetworks = CaptureRadioNetworks(now),
+                radioSurveys = radioSurveys.CaptureReveal(now),
                 environmentParts = CaptureEnvironmentParts(),
                 treeVariants = CaptureTreeVariants(),
                 farm = Farming.Capture(positionRandom), scheduledLoot = CaptureScheduledLoot()
@@ -130,6 +131,13 @@ namespace TaskForce.Rts
             foreach (var area in saved.flares)
                 if (!supportMap.Bounds.Contains(MapRoute.Flat(area.point))) return false;
 
+            if (saved.radioSurveys != null)
+                foreach (var area in saved.radioSurveys)
+                    if (!supportMap.Bounds.Contains(MapRoute.Flat(area.point)) ||
+                        !owners.TryGetValue(area.owner, out var owner) || owner.State.role != ClassSkills.Radio ||
+                        !ValidRadioSurveyRadius(area.radius, owner.Progress.SkillRank(GrowthSkill.E))) return false;
+
+            result.RadioSurveys = FlareVision.RestorePreview(saved.radioSurveys ?? Array.Empty<RevealCheckpoint>(), now);
             result.Flares = FlareVision.RestorePreview(saved.flares, now);
             result.Radar = FlareVision.RestorePreview(saved.radar, now);
             restored = result;

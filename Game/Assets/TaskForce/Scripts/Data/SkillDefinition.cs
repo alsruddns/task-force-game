@@ -4,7 +4,7 @@ using UnityEngine;
 namespace TaskForce.Rts
 {
     internal enum SkillDelivery { Instant, VisualTravel, Delayed, Sustained }
-    internal enum SkillTargetKind { Self, Point, Ally, Support, Corpse, Placement, Installation }
+    internal enum SkillTargetKind { Self, Point, Ally, Support, Corpse, Placement, Installation, MapPoint }
     internal enum SkillResult { None, Queued, Moving, Preparing, Active, Applied, Cancelled, Unsupported, Locked, Blocked, Energy, Cooldown, InvalidTarget, NoPath, NoBenefit, NoLoot }
 
     internal readonly struct SkillRankData
@@ -65,7 +65,7 @@ namespace TaskForce.Rts
 
         internal bool Resolve(SkillTargetKind kind, Combatant caster, out Vector3 point)
         {
-            point = kind is SkillTargetKind.Point or SkillTargetKind.Placement ? Point : caster.transform.position;
+            point = kind is SkillTargetKind.Point or SkillTargetKind.Placement or SkillTargetKind.MapPoint ? Point : caster.transform.position;
             if (kind == SkillTargetKind.Installation)
             {
                 if (Structure == null || !Structure.Active) return false;

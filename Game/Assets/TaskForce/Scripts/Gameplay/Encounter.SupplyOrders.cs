@@ -1,15 +1,52 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace TaskForce.Rts
 {
     public sealed partial class Encounter
     {
-        private SupplyMarkerVisibility SupplyVisibility(SupplyCrate crate)
+        private readonly FlareVision radioSurveys = new();
+
+        internal bool PlaceRadioSurvey(SquadUnit owner, Vector3 point, SkillRankData rank)
+        {
+            if (owner == null || MatchEnded || supportMap == null || !CheckpointNumber.Vector(point) ||
+                !supportMap.Bounds.Contains(MapRoute.Flat(point))) return false;
+            double now = Time.timeAsDouble;
+            radioSurveys.RemoveExpired(now);
+            radioSurveys.Add(new FlareVision.RevealArea(point, rank.AreaRadius, now + rank.Duration, planar: true, owner.UnitId));
+            return true;
+        }
+
+        internal IReadOnlyList<FlareVision.RevealArea> ActiveRadioSurveys(double now)
+        {
+            radioSurveys.RemoveExpired(now);
+            return radioSurveys.Areas;
+        }
+
+        internal double RadioSurveyRemaining(SquadUnit owner, double now)
+        {
+            double remaining = 0;
+            foreach (var area in radioSurveys.Areas)
+                if (area.Owner == owner.UnitId) remaining = Math.Max(remaining, area.ExpiresAt - now);
+            return remaining;
+        }
+
+        internal static bool ValidRadioSurveyRadius(float radius, int learnedRank)
+        {
+            for (int level = 1; level <= learnedRank; level++)
+                if (ClassSkills.RadioSurvey.TryGetRank(level, out var data) && data.AreaRadius == radius) return true;
+            return false;
+        }
+
+        internal SupplyMarkerVisibility SupplyVisibility(SupplyCrate crate)
         {
             if (supportFloors != null && supportFloors.FloorAt(crate.Position) > supportFloors.DisplayedFloor)
                 return SupplyMarkerVisibility.Hidden;
             if (!CoreMatch || VisibleSupply(crate)) return SupplyMarkerVisibility.Normal;
-            return DetectsSupplyWithRadar(crate) ? SupplyMarkerVisibility.Radar : SupplyMarkerVisibility.Hidden;
+            bool surveyed = crate.MatchesAutomaticPickup(AutomaticPickupOptions.ValidMask) &&
+                radioSurveys.Covers(crate.Position, Time.timeAsDouble);
+            return surveyed || DetectsSupplyWithRadar(crate) ? SupplyMarkerVisibility.Radar : SupplyMarkerVisibility.Hidden;
         }
 
         internal SupplyCrate PickSupply(Camera camera, Vector2 pointer) =>

@@ -137,6 +137,8 @@ namespace TaskForce.Rts
                     if (active >= Encounter.BarricadeLimit)
                         details += " · " + UiText.Get("SkillBarricadeAtLimit");
                 }
+                else if (definition == ClassSkills.RadioSurvey)
+                    details = UiText.Get("SkillRadioSurveyTooltip", label, rank.AreaRadius, rank.Duration, rank.Energy, rank.Cooldown);
                 else if (definition.Id == ClassSkills.RadioNetworkId)
                     details = UiText.Get("SkillRadioNetworkTooltip", label, rank.Range, rank.AreaRadius,
                         rank.Duration, rank.CooldownReduction * 100, rank.Energy, rank.Cooldown);
@@ -227,6 +229,10 @@ namespace TaskForce.Rts
 
             var result = orders.Result == SkillResult.None ? input.SkillInputResult : orders.Result;
             string status = UiText.Get("Skill" + result);
+            double surveyRemaining = actor.ClassRole == ClassSkills.Radio ?
+                command.ActiveEncounter.RadioSurveyRemaining(unit, now) : 0;
+            if (surveyRemaining > 0)
+                status += " · " + UiText.Get("SkillRadioSurveyRemaining", Math.Ceiling(surveyRemaining));
             if (orders.LastFailure != SkillResult.None && orders.LastFailure != result)
                 status += " · " + UiText.Get("SkillLastFailure", UiText.Get("Skill" + orders.LastFailure));
             var network = actor.RadioNetworkEffectAt(now);

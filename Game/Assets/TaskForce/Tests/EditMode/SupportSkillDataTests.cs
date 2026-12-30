@@ -4,6 +4,24 @@ namespace TaskForce.Rts.Tests
 {
     public sealed class SupportSkillDataTests
     {
+        [TestCase(1, 500)]
+        [TestCase(2, 600)]
+        [TestCase(3, 700)]
+        [TestCase(4, 800)]
+        public void RadioSurveyUsesApprovedMapSupportRanks(int level, float radius)
+        {
+            var definition = SkillCatalog.Resolve(ClassSkills.Radio, GrowthSkill.E, auxiliary: false);
+            Assert.That(definition, Is.SameAs(ClassSkills.RadioSurvey));
+            Assert.That(definition.Target, Is.EqualTo(SkillTargetKind.MapPoint));
+            Assert.That(definition.TryGetRank(level, out var rank), Is.True);
+            Assert.That(rank.AreaRadius, Is.EqualTo(radius));
+            Assert.That(rank.Energy, Is.EqualTo(40));
+            Assert.That(rank.Duration, Is.EqualTo(30));
+            Assert.That(rank.Cooldown, Is.EqualTo(60));
+            Assert.That(Encounter.ValidRadioSurveyRadius(radius, level), Is.True);
+            Assert.That(Encounter.ValidRadioSurveyRadius(radius, level - 1), Is.False);
+        }
+
         [TestCase(ClassSkills.Rifleman, 3)]
         [TestCase(ClassSkills.Scout, 4)]
         [TestCase(ClassSkills.MachineGunner, 3)]

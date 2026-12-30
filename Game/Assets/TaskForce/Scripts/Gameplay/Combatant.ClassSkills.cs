@@ -82,6 +82,9 @@ namespace TaskForce.Rts
 
         internal bool CanPlaceSkillBarricade(Vector3 point) => encounter.CanPlaceSkillBarricade(this, point);
         internal bool PlaceSkillBarricade(Vector3 point, float yaw, int life) => encounter.PlaceSkillBarricade(this, point, yaw, life);
+        internal bool PlaceRadioSurvey(Vector3 point, SkillRankData rank) =>
+            ClassRole == ClassSkills.Radio && CanUseSkill && encounter.PlaceRadioSurvey(InstallationOwner, point, rank);
+
         internal bool StartInstallationRepair(InstalledStructure target) => encounter.BeginRepair(this, target);
 
         internal string ClassRole => squadMember?.DeploymentMember?.RoleId ?? MatchCoreRules.DefaultRoleId;

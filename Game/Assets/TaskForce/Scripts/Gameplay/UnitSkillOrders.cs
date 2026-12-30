@@ -243,8 +243,9 @@ namespace TaskForce.Rts
 
         internal SkillResult Submit(SkillDefinition skill, SkillTarget target, bool append, double now, Func<Vector3, float, bool> move)
         {
-            // The shared training action cannot be queued before it is learned.
-            if (skill != null && skill == SkillCatalog.SelfAid && !skill.TryRank(unit.Progression, out _))
+            // These support actions must be learned before accepting a command.
+            if (skill != null && (skill == SkillCatalog.SelfAid || skill.Target == SkillTargetKind.MapPoint) &&
+                !skill.TryRank(unit.Progression, out _))
                 return Fail(SkillResult.Locked);
             MarkManualOrder();
             if (skill?.Implemented != true) return Fail(SkillResult.Unsupported);
@@ -277,7 +278,7 @@ namespace TaskForce.Rts
             target.Resolve(skill.Target, actor, out var point) && InSkillRange(skill, target, point, rank);
 
         private bool InSkillRange(SkillDefinition skill, SkillTarget target, Vector3 point, SkillRankData rank) =>
-            (skill.Target is SkillTargetKind.Placement or SkillTargetKind.Installation || skill.Id == ClassSkills.RadioSupplyId ||
+            (skill.Target is SkillTargetKind.Placement or SkillTargetKind.Installation or SkillTargetKind.MapPoint || skill.Id == ClassSkills.RadioSupplyId ||
                 (actor.transform.position - point).sqrMagnitude <= rank.Range * rank.Range) &&
             (!skill.RequiresContact || target.Ally == null || target.Ally == actor || actor.CanReachUnitSupport(point));
 

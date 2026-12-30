@@ -15,7 +15,7 @@ namespace TaskForce.Rts.Tests
         [TestCase("rifleman", "rifle-marksmanship,-,rifle-stimulant,-", "self-aid,training-flare,-,-")]
         [TestCase("medic", "medic-first-aid,medic-infection-aid,medic-stimulant,medic-resurrection", "self-aid,group-first-aid,-,-")]
         [TestCase("scout", "rifle-marksmanship,recon-radar,scout-item-radar,recon-leap", "self-aid,recon-stealth,training-binoculars,-")]
-        [TestCase("radio-operator", "rifle-marksmanship,radio-network,-,-", "self-aid,training-flare,training-supply-support,-")]
+        [TestCase("radio-operator", "rifle-marksmanship,radio-network,radio-map-survey,-", "self-aid,training-flare,training-supply-support,-")]
         [TestCase("machine-gunner", "rifle-marksmanship,machine-incendiary,machine-firepower,-", "self-aid,-,-,-")]
         [TestCase("javelin", "javelin-explosive-training,-,javelin-area-rocket,-", "self-aid,-,training-binoculars,-")]
         [TestCase("engineer", "engineer-barricade,-,-,-", "self-aid,engineer-repair,-,-")]

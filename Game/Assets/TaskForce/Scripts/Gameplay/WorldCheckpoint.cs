@@ -19,7 +19,7 @@ namespace TaskForce.Rts
         public InstallationCheckpoint[] installations;
         public EnvironmentPartCheckpoint[] environmentParts;
         public TreeVariantCheckpoint[] treeVariants;
-        public RevealCheckpoint[] flares, radar;
+        public RevealCheckpoint[] flares, radar, radioSurveys;
         public RadioNetworkCheckpoint[] radioNetworks;
         public FarmCheckpoint farm;
         public ScheduledLootCheckpoint scheduledLoot;
@@ -83,6 +83,11 @@ namespace TaskForce.Rts
             if (radioNetworks != null)
                 foreach (var row in radioNetworks)
                     if (row?.Valid != true || !WorldIdentity.Add(row.id, ids) || !units.Contains(row.owner)) return false;
+            if (radioSurveys != null)
+                foreach (var row in radioSurveys)
+                    if (row?.Valid != true || !row.planar || row.remaining > ClassSkills.RadioSurveyDuration ||
+                        string.IsNullOrEmpty(row.owner) || !units.Contains(row.owner) || !WorldIdentity.Add(row.id, ids))
+                        return false;
             return true;
         }
     }
@@ -238,7 +243,7 @@ namespace TaskForce.Rts
         internal readonly Dictionary<string, RestoredMonster> Monsters = new(StringComparer.Ordinal);
         internal readonly Dictionary<string, SupplyCrate> Supplies = new(StringComparer.Ordinal);
         internal readonly Dictionary<string, RestoredInstallation> Installations = new(StringComparer.Ordinal);
-        internal FlareVision Flares, Radar;
+        internal FlareVision Flares, Radar, RadioSurveys;
         internal FarmSession Farm;
         internal ScheduledLootSession ScheduledLoot;
         internal CheckpointRandom FarmPosition;

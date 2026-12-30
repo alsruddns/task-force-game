@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
@@ -11,6 +12,7 @@ namespace TaskForce.Rts
         private const float MinimapMaximumSize = 180, MinimapCaptionRise = 19;
         private RectTransform disasterMap, mapDistrict, mapEvacuation, mapCameraArea, mapCameraDot;
         private Canvas mapCanvas;
+        private RadioSurveyMapGraphic mapSurvey;
         private Text mapTitle, regionalAlert;
         private bool mapTitleKorean;
         internal const float MinimapActiveMemberSize = 7f;
@@ -42,6 +44,12 @@ namespace TaskForce.Rts
             SetMapRect(interior, Vector2.one * MapInset, Vector2.one * (1f - MapInset));
             interior.gameObject.AddComponent<RectMask2D>();
             CreateMapTerrain(interior, command.MinimapLayout);
+            var survey = new GameObject("Minimap supply survey", typeof(RectTransform), typeof(CanvasRenderer), typeof(RadioSurveyMapGraphic));
+            survey.transform.SetParent(interior, false);
+            mapSurvey = survey.GetComponent<RadioSurveyMapGraphic>();
+            mapSurvey.raycastTarget = false;
+            mapSurvey.color = new Color(.48f, .87f, .72f, .92f);
+            SetMapRect(mapSurvey.rectTransform, Vector2.zero, Vector2.one);
 
             var trigger = disasterMap.gameObject.AddComponent<EventTrigger>();
             var click = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
@@ -286,6 +294,7 @@ namespace TaskForce.Rts
             RefreshMapNoteMarks();
 
             var bounds = command.MinimapLayout.Bounds;
+            mapSurvey.Show(bounds, encounter.ActiveRadioSurveys(Time.timeAsDouble));
             var canvas = (RectTransform)disasterMap.parent;
             float size = MinimapSize(canvas.rect.width);
             if (disasterMap.sizeDelta.x != size)
@@ -378,6 +387,52 @@ namespace TaskForce.Rts
                 _ => null
             };
             return key == null ? id : UiText.Format(key, korean);
+        }
+    }
+
+    internal sealed class RadioSurveyMapGraphic : MaskableGraphic
+    {
+        private IReadOnlyList<FlareVision.RevealArea> areas;
+        private Rect bounds;
+        private int count;
+        private System.Guid newest;
+
+        internal void Show(Rect mapBounds, IReadOnlyList<FlareVision.RevealArea> active)
+        {
+            var newestId = active.Count == 0 ? System.Guid.Empty : active[active.Count - 1].Id;
+            if (areas == active && bounds == mapBounds && count == active.Count && newest == newestId) return;
+            areas = active;
+            bounds = mapBounds;
+            count = active.Count;
+            newest = newestId;
+            SetVerticesDirty();
+        }
+
+        protected override void OnPopulateMesh(VertexHelper mesh)
+        {
+            mesh.Clear();
+            if (areas == null || areas.Count == 0) return;
+            const int segments = 32;
+            var rect = rectTransform.rect;
+            var scale = new Vector2(rect.width / bounds.width, rect.height / bounds.height);
+            foreach (var area in areas)
+            {
+                var center = rect.min + Vector2.Scale(MapRoute.Flat(area.Center) - bounds.min, scale);
+                var outer = scale * area.Radius;
+                var inner = outer - Vector2.one * 1.5f;
+                int first = mesh.currentVertCount;
+                for (int i = 0; i <= segments; i++)
+                {
+                    float angle = i * 2 * Mathf.PI / segments;
+                    var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                    mesh.AddVert(center + Vector2.Scale(direction, outer), color, Vector2.zero);
+                    mesh.AddVert(center + Vector2.Scale(direction, inner), color, Vector2.zero);
+                    if (i == 0) continue;
+                    int index = first + (i - 1) * 2;
+                    mesh.AddTriangle(index, index + 1, index + 2);
+                    mesh.AddTriangle(index + 2, index + 1, index + 3);
+                }
+            }
         }
     }
 }

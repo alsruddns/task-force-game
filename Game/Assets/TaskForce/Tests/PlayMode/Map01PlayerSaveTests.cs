@@ -3444,6 +3444,96 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator RadioSurveyShowsOrdinarySuppliesAndRestoresItsRemainingTime()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = "Supply survey QA";
+            Click("Add Radio Operator (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var radio = command.SquadMembers.Single();
+            var actor = radio.GetComponent<Combatant>();
+            var input = command.GetComponent<RtsInputController>();
+            command.GetComponent<UnitSelection>().SelectSingle(radio, false);
+            Assert.That(command.ActiveDefinition(GrowthSkill.E), Is.SameAs(ClassSkills.RadioSurvey));
+            input.PressSkill(GrowthSkill.E, append: false);
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Locked));
+
+            var hud = Object.FindFirstObjectByType<PrototypeHud>();
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            Click("Invest E");
+            Assert.That(radio.Progression.SkillRank(GrowthSkill.E), Is.EqualTo(1));
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            yield return null;
+
+            var pile = encounter.SupplyCrates.First(crate => crate.Source == SupplySource.Fixed &&
+                crate.MatchesAutomaticPickup(AutomaticPickupOptions.ValidMask) &&
+                encounter.SupplyVisibility(crate) == SupplyMarkerVisibility.Hidden);
+            var unrelated = new SupplyCrate(pile.Position, new[] { new ItemInstance(InventoryCatalog.Light) }, 3.5f);
+            double energy = actor.Energy;
+            input.PressSkill(GrowthSkill.E, append: false);
+            Assert.That(input.AimingSkill, Is.True);
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(actor.Energy, Is.EqualTo(energy));
+            Assert.That(encounter.ActiveRadioSurveys(Time.timeAsDouble), Is.Empty);
+
+            input.PressSkill(GrowthSkill.E, append: false);
+            var bounds = command.MinimapLayout.Bounds;
+            Assert.That(input.SubmitAimedSkill(new SkillTarget(new Vector3(bounds.xMax + 1, 0, pile.Position.z))),
+                Is.EqualTo(SkillResult.InvalidTarget));
+            Assert.That(actor.Energy, Is.EqualTo(energy));
+
+            input.PressSkill(GrowthSkill.E, append: false);
+            Assert.That(input.SubmitAimedSkill(new SkillTarget(pile.Position)), Is.EqualTo(SkillResult.Applied));
+            var area = encounter.ActiveRadioSurveys(Time.timeAsDouble).Single();
+            Assert.That(area.Radius, Is.EqualTo(500));
+            Assert.That(area.ExpiresAt - Time.timeAsDouble, Is.EqualTo(30).Within(.01));
+            Assert.That(actor.Energy, Is.EqualTo(energy - 40).Within(.001));
+            Assert.That(encounter.SupplyVisibility(pile), Is.EqualTo(SupplyMarkerVisibility.Radar));
+            Assert.That(encounter.SupplyVisibility(unrelated), Is.EqualTo(SupplyMarkerVisibility.Hidden));
+            Assert.That(area.Covers(pile.Position + Vector3.right * 500, Time.timeAsDouble), Is.True);
+            Assert.That(area.Covers(pile.Position + Vector3.right * 501, Time.timeAsDouble), Is.False);
+
+            input.PressSkill(GrowthSkill.E, append: false);
+            Assert.That(input.SubmitAimedSkill(new SkillTarget(pile.Position)), Is.EqualTo(SkillResult.Cooldown));
+            Assert.That(encounter.ActiveRadioSurveys(Time.timeAsDouble).Single().Id, Is.EqualTo(area.Id));
+            Assert.That(actor.Energy, Is.EqualTo(energy - 40).Within(.001));
+            yield return new WaitForSecondsRealtime(.15f);
+            Assert.That(GameObject.Find("Skill Status").GetComponent<Text>().text,
+                Does.Contain(UiText.Get("SkillRadioSurveyRemaining",
+                    System.Math.Ceiling(encounter.RadioSurveyRemaining(radio, Time.timeAsDouble)))));
+            Assert.That(GameObject.Find("Minimap supply survey").GetComponent<Graphic>().raycastTarget, Is.False);
+
+            const string name = "Radio supply survey";
+            var pileId = pile.EntityId;
+            yield return SaveGeneratorAndReturn(profile, name);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, name);
+            encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            radio = command.SquadMembers.Single();
+            var restored = encounter.ActiveRadioSurveys(Time.timeAsDouble).Single();
+            Assert.That(restored.Id, Is.EqualTo(area.Id));
+            Assert.That(restored.Center, Is.EqualTo(area.Center));
+            Assert.That(restored.Owner, Is.EqualTo(radio.UnitId));
+            Assert.That(restored.ExpiresAt - Time.timeAsDouble, Is.EqualTo(saved.entities.radioSurveys.Single().remaining).Within(.1));
+            Assert.That(radio.SkillOrders.Read(ClassSkills.RadioSurvey, Time.timeAsDouble).Seconds, Is.InRange(55, 60));
+            pile = encounter.SupplyCrates.Single(crate => crate.EntityId == pileId);
+            Assert.That(encounter.SupplyVisibility(pile), Is.EqualTo(SupplyMarkerVisibility.Radar));
+            Assert.That(encounter.ActiveRadioSurveys(restored.ExpiresAt), Is.Empty);
+            Assert.That(encounter.SupplyVisibility(pile), Is.EqualTo(SupplyMarkerVisibility.Hidden));
+        }
+
+        [UnityTest]
         public IEnumerator RadioNetworkPlacementRestoresItsFootprintAndExpiresOnce()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

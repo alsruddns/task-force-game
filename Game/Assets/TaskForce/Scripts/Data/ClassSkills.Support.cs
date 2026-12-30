@@ -130,6 +130,17 @@ namespace TaskForce.Rts
             }, null, (actor, target, _) => actor.CanPlaceRadioNetwork(target.Point),
             labelKey: "SkillRadioNetwork", tryCommit: (actor, target, _) => actor.PlaceRadioNetwork(target.Point));
 
+        internal const double RadioSurveyDuration = 30;
+        internal static readonly SkillDefinition RadioSurvey = new("radio-map-survey", GrowthSkill.E, 1,
+            SkillDelivery.Instant, SkillTargetKind.MapPoint, new SkillRankData[]
+            {
+                new(40, 60, duration: RadioSurveyDuration, areaRadius: 500),
+                new(40, 60, duration: RadioSurveyDuration, areaRadius: 600),
+                new(40, 60, duration: RadioSurveyDuration, areaRadius: 700),
+                new(40, 60, duration: RadioSurveyDuration, areaRadius: 800)
+            }, null, labelKey: "SkillRadioSurvey",
+            tryCommit: (actor, target, rank) => actor.PlaceRadioSurvey(target.Point, rank));
+
         internal const string RadioSupplyId = "training-supply-support";
         internal static readonly SkillDefinition RadioSupply = new(RadioSupplyId, GrowthSkill.Training, 4,
             SkillDelivery.Instant, SkillTargetKind.Point, new[] { new SkillRankData(50, 120, preparation: 5) },
