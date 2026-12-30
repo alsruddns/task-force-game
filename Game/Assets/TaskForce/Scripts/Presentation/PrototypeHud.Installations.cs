@@ -62,8 +62,8 @@ namespace TaskForce.Rts
         private (int Occupied, int Capacity, bool Korean)? storageOccupancy;
         private readonly Button[] storageButtons = new Button[UnitInventory.StorageSlots + UnitInventory.GeneralSlots];
         private readonly Text[] storageLabels = new Text[UnitInventory.StorageSlots + UnitInventory.GeneralSlots];
-        private readonly (ItemDefinition Definition, int Count, bool Korean)[] storageRows =
-            new (ItemDefinition, int, bool)[UnitInventory.StorageSlots + UnitInventory.GeneralSlots];
+        private readonly (ItemDefinition Definition, int Count, bool Korean, System.Guid? ItemId)[] storageRows =
+            new (ItemDefinition, int, bool, System.Guid?)[UnitInventory.StorageSlots + UnitInventory.GeneralSlots];
 
         private void CreateInstallationPanel(Transform canvas)
         {
@@ -364,6 +364,7 @@ namespace TaskForce.Rts
             storageFeedback = CreateLabel("Supply storage feedback", storagePanel, 10, 316, 396);
             for (int index = 0; index < storageButtons.Length; index++)
             {
+                int rowIndex = index;
                 bool deposit = index >= UnitInventory.StorageSlots;
                 int slot = deposit ? index - UnitInventory.StorageSlots : index;
                 var name = deposit ? "Supply storage deposit " : "Supply storage withdraw ";
@@ -376,8 +377,11 @@ namespace TaskForce.Rts
                     var member = command.ActiveSkillUnit;
                     if (openStorage == null || member != storageMember || !command.AcceptsWorldInput || Time.timeScale <= 0)
                         return;
-                    storageTransferFailed = !command.ActiveEncounter.TransferInstallationStorage(
-                        member.GetComponent<Combatant>(), openStorage, deposit, slot);
+                    var source = deposit ? member.Inventory : openStorage.Storage;
+                    storageTransferFailed = input.SelectedInstallation != openStorage ||
+                        storageRows[rowIndex].ItemId is not System.Guid itemId || source.At(slot)?.InstanceId != itemId ||
+                        !command.ActiveEncounter.TransferInstallationStorage(
+                            member.GetComponent<Combatant>(), openStorage, deposit, slot);
                     RefreshStoragePanel();
                 });
             }
@@ -407,8 +411,9 @@ namespace TaskForce.Rts
                 int slot = deposit ? index - UnitInventory.StorageSlots : index;
                 var inventory = deposit ? bag : container;
                 var target = deposit ? container : bag;
-                var definition = inventory.At(slot)?.Definition;
-                var row = (definition, inventory.Quantity(slot), UiText.IsKorean);
+                var item = inventory.At(slot);
+                var definition = item?.Definition;
+                var row = (definition, inventory.Quantity(slot), UiText.IsKorean, item?.InstanceId);
                 if (!deposit && definition != null) occupied++;
                 bool canMove = inventory.CanTransferStorageItem(target, slot);
                 storageButtons[index].interactable = canMove;

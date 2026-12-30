@@ -13516,6 +13516,14 @@ namespace TaskForce.Rts.Tests
             yield return null;
             Click("Operate installation");
             var deposit = GameObject.Find("Supply storage deposit 1").GetComponent<Button>();
+            Assert.That(owner.Inventory.MoveGeneral(1, 0, 1), Is.True);
+            Assert.That(owner.Inventory.MoveGeneral(2, 1, 1), Is.True);
+            deposit.onClick.Invoke();
+            Assert.That(locker.Storage.StorageEmpty, Is.True, "The button still displays energy, so it must not deposit stamina.");
+            Assert.That(owner.Inventory.At(1), Is.SameAs(stamina));
+            Assert.That(owner.Inventory.MoveGeneral(1, 2, 1), Is.True);
+            Assert.That(owner.Inventory.MoveGeneral(0, 1, 1), Is.True);
+            yield return null;
             var accessWall = CreateInstallationContactFixture(owner, locker);
             try
             {
