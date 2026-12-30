@@ -1,0 +1,93 @@
+using System;
+using System.Collections.Generic;
+
+namespace TaskForce.Rts
+{
+    // Development reference data. Playable roles, loadouts, and saves use MatchCoreRules and SkillCatalog.
+    internal static class DevelopmentRoleCatalog
+    {
+        internal const int DesignRevision = 329;
+        internal const int ItemDesignRevision = 16;
+
+        internal static IReadOnlyList<DevelopmentRole> Roles { get; } = Array.AsReadOnly(new DevelopmentRole[]
+        {
+            new("logistics-specialist", "보급병", "Logistics Specialist",
+                approved: (300, 250, 3f), suggested: default,
+                skills: new[] { "보급 전문훈련", "소모품 지원요청", "특수소모품 지원요청", "특수 장비 지원요청" },
+                training: new DevelopmentTraining[] { new("자가 응급치료"), new("탄창 보급"), new("특급전사"), new("보급망 숙련") }),
+            new("designated-marksman", "분대지정사수", "Designated Marksman",
+                approved: default, suggested: (300, 220, 3f),
+                skills: new[] { "사격술 훈련", "관통탄", "집중 태세", "분대 화력지원" },
+                training: new DevelopmentTraining[] { new("자가 응급치료"), new("쌍안경"), new("특급전사"), new("특등사수") }),
+            new("pyro-specialist", "화염방사병", "Pyro Specialist",
+                approved: (null, null, 2.9f), suggested: (350, 180, null),
+                skills: new[] { "화염 전문훈련", "플라즈마 쉴드", "각성제 투약", "연료방출" },
+                training: new DevelopmentTraining[] { new("자가 응급치료"), new("중장비 적응"), new("특급전사"), new("열기 제어") }),
+            new("advanced-weapons-specialist", "특수무기전문병", "Advanced Weapons Specialist",
+                approved: default, suggested: (280, 280, 3f),
+                skills: new[] { "에너지 전문훈련", "에너지 체인", "과충전", "플라즈마 폭풍" },
+                training: new DevelopmentTraining[] { new("자가 응급치료"), new("에너지 방호"), new("과충전 제어"), new("공명 숙련") }),
+            new("infiltration-specialist", "특수침투병", "Infiltration Specialist",
+                approved: default, suggested: (260, 250, 3.3f),
+                skills: new[] { "침투 전문훈련", "위상 충격", "와이어 이동", "궤도 에너지 지원" },
+                training: new DevelopmentTraining[] { new("자가 응급치료", approved: false), new("은신"),
+                    new("수직 기동 훈련"), new("와이어 숙련", approved: false) }),
+            new("demolition-specialist", "폭발물 전문병", "Demolition Specialist",
+                approved: (300, 250, 3f), suggested: default,
+                skills: new[] { "폭발물 전문훈련", "지뢰 설치", "C4 설치", "원격 활성화" },
+                training: new DevelopmentTraining[] { new("자가 응급치료", approved: false), new("재충전 숙련"),
+                    new("폭발물 전문가"), new("임무 지속력") }),
+            new("bio-enhanced-operative", "생체병기", "Bio-Enhanced Operative",
+                approved: (400, 250, 3.1f), suggested: default,
+                skills: new[] { "변이 적응", "초재생", "변이 보호막", "변이 폭주" },
+                training: new DevelopmentTraining[] { new("신경 안정화"), new("변이 안정화"), new("재생 촉진"), new("변이 숙련") })
+        });
+    }
+
+    internal sealed class DevelopmentRole
+    {
+        internal string Id { get; }
+        internal string Korean { get; }
+        internal string English { get; }
+        internal (int? Health, int? Energy, float? Move) ApprovedStats { get; }
+        internal (int? Health, int? Energy, float? Move) SuggestedStats { get; }
+        internal IReadOnlyList<DevelopmentTraining> Training { get; }
+        private readonly string[] skills;
+
+        internal DevelopmentRole(string id, string korean, string english,
+            (int? Health, int? Energy, float? Move) approved,
+            (int? Health, int? Energy, float? Move) suggested,
+            string[] skills, DevelopmentTraining[] training)
+        {
+            Id = id;
+            Korean = korean;
+            English = english;
+            ApprovedStats = approved;
+            SuggestedStats = suggested;
+            this.skills = (string[])skills.Clone();
+            Training = Array.AsReadOnly((DevelopmentTraining[])training.Clone());
+        }
+
+        internal (string Id, string Korean)? Skill(GrowthSkill slot) => slot switch
+        {
+            GrowthSkill.Q or GrowthSkill.W or GrowthSkill.E or GrowthSkill.R => (Id + "." + slot.ToString().ToLowerInvariant(), skills[(int)slot]),
+            GrowthSkill.Training => (Id + ".b", "군사훈련"),
+            _ => null
+        };
+
+        internal static int RankLimit => GrowthInvestment.Limit;
+        internal static int RequiredLevel(GrowthSkill slot, int rank) => GrowthInvestment.RequiredLevel(slot, rank - 1);
+    }
+
+    internal readonly struct DevelopmentTraining
+    {
+        internal readonly string Korean;
+        internal readonly bool Approved;
+
+        internal DevelopmentTraining(string korean, bool approved = true)
+        {
+            Korean = korean;
+            Approved = approved;
+        }
+    }
+}
