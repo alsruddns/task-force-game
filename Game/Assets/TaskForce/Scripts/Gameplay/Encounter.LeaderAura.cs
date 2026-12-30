@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace TaskForce.Rts
@@ -5,6 +6,24 @@ namespace TaskForce.Rts
     public sealed partial class Encounter
     {
         private Combatant squadLeader;
+        private readonly List<Combatant> monsterAuraSources = new();
+
+        internal MonsterAura NearbyMonsterAuraFor(Combatant recipient)
+        {
+            if (monsterAuraSources.Count == 0 || !recipient.Enemy || recipient.Monster == null ||
+                !recipient.CanReceiveMatchEffects) return default;
+
+            Vector2 point = MapRoute.Flat(recipient.transform.position);
+            foreach (var source in monsterAuraSources)
+            {
+                if (source == null || source == recipient || !source.CanReceiveMatchEffects) continue;
+                var aura = source.Monster.NearbyAura;
+                // All Carrier auras share one definition. One covering source is sufficient.
+                if ((MapRoute.Flat(source.transform.position) - point).sqrMagnitude <= aura.Radius * aura.Radius)
+                    return aura;
+            }
+            return default;
+        }
 
         internal LeaderAura AuraFor(Combatant recipient)
         {

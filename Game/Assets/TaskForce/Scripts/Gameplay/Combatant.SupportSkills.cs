@@ -5,6 +5,7 @@ namespace TaskForce.Rts
     public sealed partial class Combatant
     {
         private double firepowerUntil, suppressionUntil, healthLossMoveUntil;
+        private float nearbyMonsterMoveSpeedBonus;
         private float firepowerBonus, suppression;
         private int trainingRank;
 
@@ -57,7 +58,10 @@ namespace TaskForce.Rts
                 suppressionUntil = 0;
             }
             if (boostExpired) healthLossMoveUntil = 0;
-            if (slowExpired || boostExpired) RefreshEnemyMovementSpeed(now);
+            float auraSpeed = encounter.NearbyMonsterAuraFor(this).MovementBonus * Map01Layout.MetersPerSecondPerStat;
+            bool auraChanged = auraSpeed != nearbyMonsterMoveSpeedBonus;
+            nearbyMonsterMoveSpeedBonus = auraSpeed;
+            if (slowExpired || boostExpired || auraChanged) RefreshEnemyMovementSpeed(now);
         }
 
         private void RefreshEnemyMovementSpeed(double now)
@@ -65,7 +69,7 @@ namespace TaskForce.Rts
             if (!Enemy || agent == null) return;
             float bonus = now < healthLossMoveUntil ? Monster.HealthLossMoveBonus * Map01Layout.MetersPerSecondPerStat : 0;
             float slow = now < suppressionUntil ? suppression : 0;
-            agent.speed = (EnemySpeed + bonus) * (1 - slow);
+            agent.speed = (EnemySpeed + bonus + nearbyMonsterMoveSpeedBonus) * (1 - slow);
         }
 
         private void ClearCombatPassives()
@@ -74,6 +78,7 @@ namespace TaskForce.Rts
             firepowerUntil = 0;
             suppression = 0;
             suppressionUntil = healthLossMoveUntil = 0;
+            nearbyMonsterMoveSpeedBonus = 0;
             RefreshEnemyMovementSpeed(Time.timeAsDouble);
         }
 

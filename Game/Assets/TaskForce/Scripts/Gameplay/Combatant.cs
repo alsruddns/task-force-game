@@ -542,7 +542,8 @@ namespace TaskForce.Rts
             SpendProtection(result.ShieldLoss);
             double now = Time.timeAsDouble;
             double incomingHealthLoss = result.HealthLoss;
-            if (incomingHealthLoss > 0 && Monster?.HealthLossReduction > 0)
+            if (incomingHealthLoss > 0 && Monster?.HealthLossReduction > 0 &&
+                beforeHp <= Maximum * Monster.HealthLossReductionThreshold)
             {
                 // Route clamps HealthLoss to current HP. Apply the passive before that clamp.
                 incomingHealthLoss = System.Math.Min(health,
@@ -647,7 +648,7 @@ namespace TaskForce.Rts
             if (UsesDirectCreatureMovement)
             {
                 if (!ActionBlocked && !IsStunned(Time.timeAsDouble))
-                    creatureNavigation.Advance(Time.deltaTime * (1 - suppression));
+                    creatureNavigation.Advance(Time.deltaTime * (1 - suppression), nearbyMonsterMoveSpeedBonus);
                 return;
             }
             if (!Alive || ActionBlocked || Time.deltaTime <= 0 || Current == Order.Stop || Current == Order.Move) return;

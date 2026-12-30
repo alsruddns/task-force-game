@@ -14148,6 +14148,99 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator BruteAndCarrierPassivesRespectGameBoundariesAndRestore()
+        {
+            const string name = "Level three creature passives";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var carrier = SpawnStill("carrier", -1050);
+            var recipient = SpawnStill("infected-enhanced", -1000);
+            var outside = SpawnStill("infected-enhanced", -999.75f);
+            var brute = SpawnStill("brute", -1040);
+            var ally = command.SquadMembers.Single();
+            Assert.That(ally.Navigation.Agent.Warp(Point(-1042)), Is.True);
+            yield return null;
+
+            float baseSpeed = recipient.Monster.Speed;
+            float auraSpeed = baseSpeed + .1f * Map01Layout.MetersPerSecondPerStat;
+            var agent = recipient.GetComponent<UnityEngine.AI.NavMeshAgent>();
+            Assert.That(encounter.NearbyMonsterAuraFor(carrier).EffectStrengthBonus, Is.Zero);
+            Assert.That(encounter.NearbyMonsterAuraFor(ally.GetComponent<Combatant>()).EffectStrengthBonus, Is.Zero);
+            Assert.That(encounter.NearbyMonsterAuraFor(recipient).EffectStrengthBonus, Is.EqualTo(.20f));
+            Assert.That(encounter.NearbyMonsterAuraFor(outside).EffectStrengthBonus, Is.Zero);
+            Assert.That(agent.speed, Is.EqualTo(auraSpeed).Within(.001));
+            Assert.That(outside.GetComponent<UnityEngine.AI.NavMeshAgent>().speed, Is.EqualTo(baseSpeed).Within(.001));
+
+            var otherCarrier = SpawnStill("carrier", -1045);
+            yield return null;
+            Assert.That(encounter.NearbyMonsterAuraFor(recipient).EffectStrengthBonus, Is.EqualTo(.20f));
+            Assert.That(agent.speed, Is.EqualTo(auraSpeed).Within(.001));
+            recipient.ReceiveDirectHealthDamage(10, origin: MatchDamageOrigin.Status);
+            Assert.That(agent.speed, Is.EqualTo(auraSpeed + .3f * Map01Layout.MetersPerSecondPerStat).Within(.001));
+
+            brute.ReceiveDirectHealthDamage(2900, origin: MatchDamageOrigin.Status);
+            Assert.That(brute.CurrentHealth, Is.EqualTo(3100));
+            brute.ReceiveDirectHealthDamage(100, origin: MatchDamageOrigin.Status);
+            Assert.That(brute.CurrentHealth, Is.EqualTo(3000));
+            brute.ReceiveDirectHealthDamage(100, origin: MatchDamageOrigin.Status);
+            Assert.That(brute.CurrentHealth, Is.EqualTo(2930));
+            Assert.That(brute.MaximumShield, Is.Zero);
+
+            var carrierId = carrier.WorldEntityId;
+            var otherId = otherCarrier.WorldEntityId;
+            var recipientId = recipient.WorldEntityId;
+            var bruteId = brute.WorldEntityId;
+            yield return SaveGeneratorAndReturn(profile, name);
+            (command, _) = ContinueGeneratorSave(profile, name);
+            encounter = command.ActiveEncounter;
+            carrier = encounter.Actors.Single(actor => actor.WorldEntityId == carrierId);
+            otherCarrier = encounter.Actors.Single(actor => actor.WorldEntityId == otherId);
+            recipient = encounter.Actors.Single(actor => actor.WorldEntityId == recipientId);
+            brute = encounter.Actors.Single(actor => actor.WorldEntityId == bruteId);
+            agent = recipient.GetComponent<UnityEngine.AI.NavMeshAgent>();
+            Assert.That(brute.CurrentHealth, Is.EqualTo(2930));
+            brute.ReceiveDirectHealthDamage(100, origin: MatchDamageOrigin.Status);
+            Assert.That(brute.CurrentHealth, Is.EqualTo(2860));
+            brute.ReceiveDirectHealthDamage(4000, origin: MatchDamageOrigin.Status);
+            Assert.That(brute.CurrentHealth, Is.EqualTo(60).Within(.001));
+            Assert.That(encounter.NearbyMonsterAuraFor(recipient).EffectStrengthBonus, Is.EqualTo(.20f));
+            Assert.That(agent.speed, Is.EqualTo(auraSpeed + .3f * Map01Layout.MetersPerSecondPerStat).Within(.001));
+
+            Assert.That(carrier.GetComponent<UnityEngine.AI.NavMeshAgent>().Warp(Point(-1051)), Is.True);
+            yield return null;
+            Assert.That(encounter.NearbyMonsterAuraFor(recipient).EffectStrengthBonus, Is.EqualTo(.20f));
+            otherCarrier.ReceiveDirectHealthDamage(otherCarrier.CurrentHealth, origin: MatchDamageOrigin.Status);
+            Assert.That(encounter.NearbyMonsterAuraFor(recipient).EffectStrengthBonus, Is.Zero);
+            yield return null;
+            Assert.That(agent.speed, Is.EqualTo(baseSpeed + .3f * Map01Layout.MetersPerSecondPerStat).Within(.001));
+            Assert.That(carrier.GetComponent<UnityEngine.AI.NavMeshAgent>().Warp(Point(-1050)), Is.True);
+            yield return null;
+            Assert.That(agent.speed, Is.EqualTo(auraSpeed + .3f * Map01Layout.MetersPerSecondPerStat).Within(.001));
+
+            Vector3 Point(float x)
+            {
+                Assert.That(MapRoute.TryGround(new Vector2(x, -1200), out var point), Is.True);
+                return point;
+            }
+
+            Combatant SpawnStill(string id, float x)
+            {
+                var creature = encounter.SpawnMonster(Point(x), id);
+                Assert.That(creature, Is.Not.Null);
+                creature.SetOrder(Order.Stop);
+                return creature;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator LevelTwoCreaturePassivesApplyOnceAndContinueOnOrdinaryMap01()
         {
             const string name = "Level two creature passives";

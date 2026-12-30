@@ -33,9 +33,10 @@ namespace TaskForce.Rts
 
             new("experiment-giant", 3, 5500, 110, 140, 2.8f, 35, 20, 1.5f, size: Large, armor: ThickHide),
             new("hunter", 3, 3500, 80, 110, 3f, 20, 15, 1f),
-            new("carrier", 3, 4500, 90, 120, 2.5f, 25, 20, 1.5f),
+            new("carrier", 3, 4500, 90, 120, 2.5f, 25, 20, 1.5f, nearbyAura: new(50, .1f, .20f)),
             new("flying-experiment", 3, 3500, 90, 120, 3.2f, 15, 15, 1.2f, Air, Large),
-            new("brute", 3, 6000, 120, 150, 2f, 45, 20, 1.8f, size: Large, armor: HardenedHide),
+            new("brute", 3, 6000, 120, 150, 2f, 45, 20, 1.8f, size: Large, armor: HardenedHide,
+                healthLossReduction: .30, healthLossReductionThreshold: .50),
             new("reaper", 3, 3500, 100, 130, 3.8f, 20, 15, 1.2f),
             new("creeper", 3, 3000, 90, 120, 2.7f, 20, 15, 1.3f),
 
@@ -90,6 +91,18 @@ namespace TaskForce.Rts
         }
     }
 
+    internal readonly struct MonsterAura
+    {
+        internal readonly float Radius, MovementBonus, EffectStrengthBonus;
+
+        internal MonsterAura(float radius, float movementBonus, float effectStrengthBonus)
+        {
+            Radius = radius;
+            MovementBonus = movementBonus;
+            EffectStrengthBonus = effectStrengthBonus;
+        }
+    }
+
     internal sealed class Map01MonsterDesign
     {
         internal string Id { get; }
@@ -113,6 +126,8 @@ namespace TaskForce.Rts
         internal float HealthLossMoveBonus { get; }
         internal double HealthLossMoveDuration { get; }
         internal double HealthLossReduction { get; }
+        internal double HealthLossReductionThreshold { get; }
+        internal MonsterAura NearbyAura { get; }
         // Concept key only. It does not resolve or load a Unity art asset.
         internal string VisualConceptId => "cosmic-horror/" + Id;
 
@@ -120,7 +135,8 @@ namespace TaskForce.Rts
             float? movementStat, int? defense, int? criticalDefensePercent, float? interval = null,
             MonsterHabitat habitat = Ground, string size = null, string armor = null, bool stationary = false,
             bool provisionalHealth = false, float? bodyLengthMeters = null, string displayName = null, int? experience = null,
-            float healthLossMoveBonus = 0, double healthLossMoveDuration = 0, double healthLossReduction = 0)
+            float healthLossMoveBonus = 0, double healthLossMoveDuration = 0, double healthLossReduction = 0,
+            double healthLossReductionThreshold = 1, MonsterAura nearbyAura = default)
         {
             Id = id;
             DisplayName = displayName;
@@ -129,6 +145,8 @@ namespace TaskForce.Rts
             HealthLossMoveBonus = healthLossMoveBonus;
             HealthLossMoveDuration = healthLossMoveDuration;
             HealthLossReduction = healthLossReduction;
+            HealthLossReductionThreshold = healthLossReductionThreshold;
+            NearbyAura = nearbyAura;
             Grade = grade;
             Health = health;
             AttackMin = attackMin;

@@ -151,6 +151,9 @@ namespace TaskForce.Rts
                     if (!RestoreInstallationOrder(row, allies[row.unit], structures, now))
                         command.ReportSkippedCheckpointOrder(row.unit, row.repair ? "installation repair" : row.recover ? "installation recovery" : "installation placement");
 
+            if (monsterAuraSources.Count > 0)
+                foreach (var monster in monsters.Values) monster.AdvanceEnemyMovementStatuses(now);
+
             checkpointSelection.RestoreGroups(saved.squad.groups, allies);
             checkpointSelection.Clear();
             foreach (var id in saved.squad.selection) checkpointSelection.SelectSingle(allies[id].InstallationOwner, true);

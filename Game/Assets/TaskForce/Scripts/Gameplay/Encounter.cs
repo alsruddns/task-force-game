@@ -642,6 +642,7 @@ namespace TaskForce.Rts
             enemy.Initialize(this, null, miniBossHealth, monster);
             enemy.gameObject.name = monster?.Id ?? Config.infected.id;
             if (enemy.StealthDetectionRadius > 0) enemyDetectors.Add(enemy);
+            if (monster?.NearbyAura.Radius > 0) monsterAuraSources.Add(enemy);
             return enemy;
         }
 
@@ -710,6 +711,7 @@ namespace TaskForce.Rts
         {
             spottedEnemies.Remove(enemy);
             enemyDetectors.Remove(enemy);
+            if (enemy.Monster?.NearbyAura.Radius > 0) monsterAuraSources.Remove(enemy);
             WaveDemo?.Remove(enemy);
             if (enemy.UsesDirectCreatureMovement) DirectWavePool(enemy.Monster.Habitat).Push(enemy);
             else pool.Push(enemy);

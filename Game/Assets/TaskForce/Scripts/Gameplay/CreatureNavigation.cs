@@ -58,10 +58,10 @@ namespace TaskForce.Rts
 
         internal void StopDirect() { direct.moving = false; direct.destination = Vector3.zero; }
 
-        internal void Advance(float delta)
+        internal void Advance(float delta, float speedBonus = 0)
         {
             if (!direct.moving) return;
-            direct.anchor = Vector3.MoveTowards(direct.anchor, direct.destination, speed * delta);
+            direct.anchor = Vector3.MoveTowards(direct.anchor, direct.destination, (speed + speedBonus) * delta);
             transform.position = direct.PositionAt(direct.anchor);
             if (!direct.anchor.Equals(direct.destination)) return;
             direct.moving = false;
