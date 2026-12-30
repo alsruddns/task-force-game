@@ -28,6 +28,7 @@ namespace TaskForce.Rts
         internal bool Paused;
         [System.Runtime.Serialization.OptionalField]
         internal string[] DiscoveredRegions;
+        [System.Runtime.Serialization.OptionalField] internal string[] CompletedExplorationObjectives;
     }
 
     [Serializable]
@@ -81,6 +82,7 @@ namespace TaskForce.Rts
                 Environment = Environment.Capture(), Paused = paused, Expedition = Expedition?.Capture(),
                 EnvironmentParts = environmentParts,
                 DiscoveredRegions = DiscoveredRegions.OrderBy(id => id, StringComparer.Ordinal).ToArray(),
+                CompletedExplorationObjectives = ExplorationObjectives?.Capture(),
                 Locker = Locker.CaptureInventory(Clock).slots, LockerPoint = LockerPoint,
                 Installations = CaptureInstallations(floor), InstallationOrders = CaptureInstallationOrders(),
                 FixedSupplies = CaptureCrates(FixedSupplies, floor),
@@ -109,6 +111,8 @@ namespace TaskForce.Rts
             var environment = DevelopmentEnvironment.Restore(map, saved.Environment);
             if (exercise == null || environment == null) return null;
             var roster = new DevelopmentRoster(formation, stamina) { BurnExercise = exercise, Environment = environment };
+            roster.InitializeExplorationObjectives(map);
+            if (!roster.ExplorationObjectives.TryRestore(saved.CompletedExplorationObjectives, environment.Elapsed)) return null;
             var ids = new HashSet<Guid>();
             foreach (string id in saved.DiscoveredRegions ?? Array.Empty<string>())
                 if (!map.TryGetRegion(id, out _) || !roster.DiscoveredRegions.Add(id)) return null;

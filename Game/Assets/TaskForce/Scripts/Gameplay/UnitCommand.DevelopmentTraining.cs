@@ -98,6 +98,7 @@ namespace TaskForce.Rts
                 roster.Formation.ValidateRoster() != FormationIssue.None) return false;
 
             roster.Environment ??= new DevelopmentEnvironment(mapPreview, new System.Random().Next(), permanentNight ?? false);
+            roster.InitializeExplorationObjectives(mapPreview);
             if (expedition && roster.Expedition == null)
             {
                 roster.Expedition = DevelopmentExpedition.Start(mapPreview, roster.Environment);
