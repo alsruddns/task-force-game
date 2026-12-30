@@ -120,9 +120,12 @@ namespace TaskForce.Rts
             if (saved.EnvironmentParts == null) return null;
             foreach (var part in saved.EnvironmentParts)
                 if (part?.Valid != true || !UniqueId(part.id, ids)) return null;
+            MapSupplyPlacement supplyPlacement = null;
             foreach (var row in saved.Members)
             {
                 if (row == null || !validPoint(row.Position) || (row.Moving && !validPoint(row.Destination)) ||
+                    (row.Logistics?.Pending is { } supply && !ValidSupplyLanding(supply.Landing)) ||
+                    (row.Radio?.Pending is { Slot: GrowthSkill.Training } radio && !ValidSupplyLanding(radio.Point)) ||
                     roster.Formation.TryAdd(row.Role, row.Id) != FormationIssue.None) return null;
                 var member = roster.Formation.Members[^1];
                 if (string.IsNullOrWhiteSpace(row.Name) || !member.TryRename(row.Name)) return null;
@@ -131,6 +134,9 @@ namespace TaskForce.Rts
                 if (state == null) return null;
                 roster.states.Add(row.Id, state);
             }
+
+            bool ValidSupplyLanding(Vector3 point) =>
+                (supplyPlacement ??= new MapSupplyPlacement(map)).TryResolveLanding(point, out _);
 
             var revivalTargets = new HashSet<int>();
             foreach (var state in roster.states.Values)

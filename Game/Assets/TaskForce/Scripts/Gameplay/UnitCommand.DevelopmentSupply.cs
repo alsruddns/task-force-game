@@ -9,6 +9,7 @@ namespace TaskForce.Rts
     {
         private (DevelopmentRosterMember Owner, GrowthSkill Slot, string GearId)? supplyAim;
         private MapFloorRules ownedDevelopmentSupplyFloors;
+        private MapSupplyPlacement developmentSupplyPlacement;
         private MapFloorRules DevelopmentSupplyFloors => FloorRules ?? ownedDevelopmentSupplyFloors;
         private readonly System.Random trainingSupplyRandom = new();
         internal bool DevelopmentSupplyAiming => supplyAim.HasValue && supplyAim.Value.Owner == DevelopmentSkillMember;
@@ -25,6 +26,7 @@ namespace TaskForce.Rts
         private void InitializeDevelopmentSupply()
         {
             DevelopmentPickupResult = null;
+            developmentSupplyPlacement = new MapSupplyPlacement(mapPreview);
             if (FloorRules != null) return;
             ownedDevelopmentSupplyFloors = gameObject.AddComponent<MapFloorRules>();
             ownedDevelopmentSupplyFloors.BindLayout(mapPreview, selection);
@@ -34,6 +36,7 @@ namespace TaskForce.Rts
         {
             ClearDevelopmentPointAim();
             DevelopmentPickupResult = null;
+            developmentSupplyPlacement = null;
             if (ownedDevelopmentSupplyFloors == null) return;
             ownedDevelopmentSupplyFloors.enabled = false;
             Destroy(ownedDevelopmentSupplyFloors);
@@ -101,7 +104,8 @@ namespace TaskForce.Rts
             var floors = DevelopmentSupplyFloors;
             if (floors == null || !floors.TryResolveAreaFloor(point, out _) ||
                 !unit.Navigation.TrySpawnPosition(point, settings.MovementSettings.sampleRadius, out var landing) ||
-                !floors.AllowsMoveSnap(point, landing)) return null;
+                !floors.AllowsMoveSnap(point, landing) ||
+                developmentSupplyPlacement?.TryResolveLanding(landing, out _) != true) return null;
             return landing;
         }
 
@@ -142,7 +146,7 @@ namespace TaskForce.Rts
 
         private bool AddDevelopmentSupply(Vector3 landing, IReadOnlyList<(string Id, int Quantity)> contents)
         {
-            if (DevelopmentSupplyFloors?.TryResolveAreaFloor(landing, out _) != true) return false;
+            if (developmentSupplyPlacement?.TryResolveLanding(landing, out _) != true) return false;
             var crates = new List<SupplyCrate>(contents.Count);
             foreach (var entry in contents)
             {

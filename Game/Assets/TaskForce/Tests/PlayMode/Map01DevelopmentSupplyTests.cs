@@ -17,6 +17,59 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SupplyCheckpointRejectsAnInBoundsWaterLandingAndKeepsTheValidPoint()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+
+            var panel = command.OpenDevelopmentRoster();
+            try
+            {
+                Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
+                var member = panel.Roster.Selected;
+                Assert.That(member.Invest(GrowthSkill.W), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var point = command.DevelopmentTrainingUnits.Single().transform.position;
+                Assert.That(command.BeginDevelopmentSupply(GrowthSkill.W), Is.True);
+                Assert.That(command.ConfirmDevelopmentSupply(point, new FixedPick(0)), Is.True);
+
+                var saved = command.CaptureDevelopmentCheckpoint();
+                var validOrder = saved.Members.Single().Logistics.Pending;
+                Assert.That(validOrder, Is.Not.Null);
+                var placement = new MapSupplyPlacement(command.MinimapLayout);
+                Assert.That(placement.TryResolveLanding(validOrder.Landing, out _), Is.True);
+                Assert.That(command.CanResumeDevelopmentCheckpoint(saved), Is.True);
+
+                var invalid = command.CaptureDevelopmentCheckpoint();
+                var water = new Vector3(-1000, 0, 180);
+                Assert.That(command.MinimapLayout.Bounds.Contains(MapRoute.Flat(water)), Is.True);
+                Assert.That(placement.TryResolveLanding(water, out _), Is.False);
+                invalid.Members.Single().Logistics.Pending.Landing = water;
+                Assert.That(command.CanResumeDevelopmentCheckpoint(invalid), Is.False);
+                Assert.That(command.RestoreDevelopmentCheckpoint(invalid), Is.Null);
+                Assert.That(command.CaptureDevelopmentCheckpoint().Members.Single().Logistics.Pending.Landing,
+                    Is.EqualTo(validOrder.Landing));
+                Assert.That(command.DevelopmentSkillMember.Energy, Is.EqualTo(member.Energy));
+
+                Assert.That(command.RestoreDevelopmentCheckpoint(saved), Is.Not.Null);
+                var restored = command.CaptureDevelopmentCheckpoint().Members.Single().Logistics.Pending;
+                Assert.That(restored.Landing, Is.EqualTo(validOrder.Landing));
+                Assert.That(restored.Contents, Is.EqualTo(validOrder.Contents));
+                Assert.That(restored.Remaining, Is.EqualTo(validOrder.Remaining));
+                Assert.That(command.ActiveEncounter, Is.Null);
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SupplyCommandsDeliverAndTransferExistingInventoryAfterValidation()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

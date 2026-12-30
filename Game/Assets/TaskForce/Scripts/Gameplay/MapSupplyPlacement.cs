@@ -37,6 +37,12 @@ namespace TaskForce.Rts
             start = origin.position;
         }
 
+        internal bool TryResolveLanding(Vector3 point, out Vector3 position)
+        {
+            position = default;
+            return CheckpointNumber.Vector(point) && FindFloor(point, out int floor) && TryResolve(point, floor, out position);
+        }
+
         public bool TryResolve(Vector3 point, int floor, out Vector3 position) =>
             Resolve(point, floor, out position) == RoamingBlock.None;
 
