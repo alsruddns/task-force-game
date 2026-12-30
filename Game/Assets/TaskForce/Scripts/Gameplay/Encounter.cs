@@ -248,6 +248,7 @@ namespace TaskForce.Rts
             double now = Time.timeAsDouble;
             AdvanceAutoMedicine(now);
             AdvanceAutomaticRecoveryItems(now);
+            AdvanceAutomaticFacilityRepair(now);
             ExpireMonsterDefeatFields(now);
             if (MatchEnded || squadVision == null || Time.time < nextMarkerScan) return;
             nextMarkerScan = Time.time + VisionSettings.scanInterval;

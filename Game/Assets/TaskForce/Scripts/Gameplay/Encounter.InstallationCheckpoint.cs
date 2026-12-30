@@ -9,14 +9,14 @@ namespace TaskForce.Rts
     {
         public string unit, reference;
         public int slot;
-        public bool recover, repair;
+        public bool recover, repair, automaticRepair;
         public Vector3 point;
         public float yaw;
         public double remaining;
 
         internal bool Valid => !string.IsNullOrEmpty(unit) && Guid.TryParseExact(reference, "N", out _) &&
             CheckpointNumber.Time(remaining) && CheckpointNumber.Vector(point) && float.IsFinite(yaw) &&
-            (repair ? !recover && slot == -1 && remaining == 0 :
+            (!automaticRepair || repair) && (repair ? !recover && slot == -1 && remaining == 0 :
                 recover ? slot == -1 && remaining <= Encounter.InstallationRecoverySeconds :
                 slot >= 0 && slot < UnitInventory.GeneralSlots);
     }
@@ -57,6 +57,7 @@ namespace TaskForce.Rts
                 bool repair = order.Action == InstallationAction.Repair;
                 if (recover && !CanInteractWithInstallation(actor, order.Target)) continue;
                 if (repair && !CanRepairInstallation(actor, order.Target)) continue;
+                if (order.AutomaticRepair && !CanContinueAutomaticRepair(actor, order.Target, checkManualFrame: false)) continue;
                 rows.Add(new InstallationOrderCheckpoint
                 {
                     unit = actor.InstallationOwner.UnitId,
@@ -64,6 +65,7 @@ namespace TaskForce.Rts
                     slot = recover || repair ? -1 : order.Slot,
                     recover = recover,
                     repair = repair,
+                    automaticRepair = order.AutomaticRepair,
                     remaining = repair ? 0 : CheckpointNumber.Remaining(order.EndsAt, now),
                     point = order.Point,
                     yaw = order.Yaw
@@ -81,8 +83,11 @@ namespace TaskForce.Rts
             {
                 var target = Find(structures, row.reference);
                 if (!SupportsRepairCheckpoint(target?.Kind) || !CanRepairInstallation(actor, target)) return false;
+                // Automatic work can yield to an already-restored manual order or an invalid target.
+                if (row.automaticRepair && !CanContinueAutomaticRepair(actor, target, checkManualFrame: false)) return true;
                 order.Action = InstallationAction.Repair;
                 order.Target = target;
+                order.AutomaticRepair = row.automaticRepair;
             }
             else if (row.recover)
             {

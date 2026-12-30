@@ -181,6 +181,8 @@ namespace TaskForce.Rts
             ["AutoMedicalSelfAid"] = ("Self aid: {0}", "자가치료: {0}"),
             ["AutoMedicalOn"] = ("ON", "켬"),
             ["AutoMedicalOff"] = ("OFF", "끔"),
+            ["AutoFacilityRepair"] = ("Auto repair: {0}", "시설 자동 수리: {0}"),
+            ["AutoFacilityRepairReserveNeeded"] = ("Set MP reserve", "MP 보존 설정 필요"),
             ["AutoMedicalReserveUnset"] = ("MP reserve: —", "MP 보존: 미설정"),
             ["AutoMedicalReserve"] = ("MP reserve: {0}%", "MP 보존: {0}%"),
             ["RosterShow"] = ("Show roster", "대원 표시"),

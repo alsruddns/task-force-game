@@ -312,6 +312,16 @@ namespace TaskForce.Rts
                 (request.Target.Ally == null ? actor == patient : request.Target.Ally == patient && request.Target.IsCurrent(actor));
         }
 
+        internal bool HasReservedFacilityRepair(InstalledStructure facility)
+        {
+            if (IsRepair(current)) return true;
+            foreach (var request in pending)
+                if (IsRepair(request)) return true;
+            return false;
+
+            bool IsRepair(Request request) => request?.Skill == ClassSkills.InstallationRepair && request.Target.Structure == facility;
+        }
+
         internal bool CanReachSkillNow(SkillDefinition skill, SkillTarget target, SkillRankData rank) =>
             target.Resolve(skill.Target, actor, out var point) && InSkillRange(skill, target, point, rank);
 

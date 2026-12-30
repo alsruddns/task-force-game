@@ -19,6 +19,7 @@ namespace TaskForce.Rts
             internal float Yaw;
             internal int Slot;
             internal double EndsAt;
+            internal bool AutomaticRepair;
 
             internal static InstallationOrder Place(int slot, ItemInstance item, Vector3 point, float yaw, double now) =>
                 new() { Action = InstallationAction.Place, Item = item, Slot = slot, Point = point, Yaw = yaw,
@@ -408,7 +409,11 @@ namespace TaskForce.Rts
         internal bool CancelInstallationOrder(Combatant actor)
         {
             bool cancelled = installationOrders.Remove(actor, out var order);
-            if (cancelled) ReportInstallationResult(actor, order, InstallationWorkResult.Interrupted);
+            if (cancelled)
+            {
+                if (order.AutomaticRepair) actor.InstallationOwner.SkillOrders.MarkManualOrder();
+                ReportInstallationResult(actor, order, InstallationWorkResult.Interrupted);
+            }
             foreach (var value in installations) cancelled |= value.Charging.Remove(actor);
             return cancelled;
         }
@@ -434,7 +439,9 @@ namespace TaskForce.Rts
                 bool canContinue = order.Action switch
                 {
                     InstallationAction.Recover => CanInteractWithInstallation(actor, order.Target),
-                    InstallationAction.Repair => CanRepairInstallation(actor, order.Target),
+                    InstallationAction.Repair => order.AutomaticRepair
+                        ? CanContinueAutomaticRepair(actor, order.Target)
+                        : CanRepairInstallation(actor, order.Target),
                     _ => true
                 };
                 if (!CanContinueInstallation(actor) || !canContinue)
@@ -446,7 +453,8 @@ namespace TaskForce.Rts
 
                 if (order.Action == InstallationAction.Repair)
                 {
-                    double duration = InstallationRepairDuration(order.Target, actor.Energy, seconds);
+                    double availableEnergy = order.AutomaticRepair ? AutomaticRepairEnergy(actor) : actor.Energy;
+                    double duration = InstallationRepairDuration(order.Target, availableEnergy, seconds);
                     if (duration <= 0 || !actor.TrySpendEnergy(duration)) installationOrders.Remove(actor);
                     else
                     {

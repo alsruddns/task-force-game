@@ -6,7 +6,7 @@ namespace TaskForce.Rts
 {
     public sealed partial class PrototypeHud
     {
-        private Button autoFirstAid, autoInfectionCare, autoSelfAid, medicalReserve;
+        private Button autoFirstAid, autoInfectionCare, autoSelfAid, medicalReserve, autoFacilityRepair;
         private Button recoveryOptionsButton;
         private Text recoveryCopyOpenLabel;
         private RectTransform recoveryOptionsPanel;
@@ -196,6 +196,17 @@ namespace TaskForce.Rts
             autoFirstAid = AutoMedicalButton("Auto first aid", 8, AutoMedicalSkill.FirstAid);
             autoInfectionCare = AutoMedicalButton("Auto infection care", 129, AutoMedicalSkill.InfectionCare);
             autoSelfAid = AutoMedicalButton("Auto self aid", 250, AutoMedicalSkill.SelfAid);
+            autoFacilityRepair = CreateHudButton(detailsPanel, "Auto facility repair", 49, out var repairCaption, 8, 116);
+            repairCaption.resizeTextForBestFit = true;
+            repairCaption.resizeTextMinSize = 10;
+            repairCaption.resizeTextMaxSize = 14;
+            autoFacilityRepair.onClick.AddListener(() =>
+            {
+                if (!command.TryGetInvestmentTarget(inspectedUnit, out _) || Time.timeScale <= 0) return;
+                command.ActiveEncounter?.SetAutomaticFacilityRepair(inspectedUnit, !inspectedUnit.AutomaticFacilityRepair);
+                RefreshAutoMedicalControls();
+                EventSystem.current?.SetSelectedGameObject(null);
+            });
             medicalReserve = CreateHudButton(detailsPanel, "Auto medicine reserve", 49, out _, 371, 116);
             medicalReserve.onClick.AddListener(() =>
             {
@@ -234,14 +245,20 @@ namespace TaskForce.Rts
             SetAutoMedicalCaption(autoFirstAid, medic, unit, AutoMedicalSkill.FirstAid, "AutoMedicalFirstAid");
             SetAutoMedicalCaption(autoInfectionCare, medic, unit, AutoMedicalSkill.InfectionCare, "AutoMedicalInfection");
             SetAutoMedicalCaption(autoSelfAid, canSelfAid, unit, AutoMedicalSkill.SelfAid, "AutoMedicalSelfAid");
-            medicalReserve.gameObject.SetActive(medic || canSelfAid);
-            if (medic || canSelfAid)
+            bool canRepair = actor?.CanRepairInstallations == true;
+            autoFacilityRepair.gameObject.SetActive(canRepair);
+            if (canRepair)
+                autoFacilityRepair.GetComponentInChildren<Text>().text = UiText.Get("AutoFacilityRepair",
+                    UiText.Get(unit.AutomaticFacilityRepair ? "AutoMedicalOn" : "AutoMedicalOff"));
+            medicalReserve.gameObject.SetActive(medic || canSelfAid || canRepair);
+            if (medic || canSelfAid || canRepair)
             {
                 int percent = AutoMedicineRules.ReservePercent(unit.AutoMedicalReserve);
                 medicalReserve.GetComponentInChildren<Text>().text = percent < 0
-                    ? UiText.Get("AutoMedicalReserveUnset") : UiText.Get("AutoMedicalReserve", percent);
+                    ? UiText.Get(canRepair && unit.AutomaticFacilityRepair ? "AutoFacilityRepairReserveNeeded" : "AutoMedicalReserveUnset")
+                    : UiText.Get("AutoMedicalReserve", percent);
             }
-            return medic || canSelfAid;
+            return medic || canSelfAid || canRepair;
         }
 
         private static void SetAutoMedicalCaption(Button button, bool visible, SquadUnit unit,

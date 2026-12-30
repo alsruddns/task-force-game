@@ -16831,6 +16831,106 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator EngineerAutomaticRepairHonorsManualWorkReserveAndContinue()
+        {
+            const string name = "Automatic facility repair";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile(1000);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = name;
+            Click("Unlock engineer");
+            Click("Add Engineer (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var actor = encounter.SquadCombatants.Single();
+            var unit = actor.InstallationOwner;
+            unit.Progression.AwardExperience(450);
+            Assert.That(unit.Progression.InvestSkill(GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(unit.Progression.InvestSkill(GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
+            var point = Map01Probe.CampfirePad;
+            Assert.That(MapRoute.TryGround(MapRoute.Flat(point) + Vector2.right * 5, out var clinicPoint), Is.True);
+            Install("rest-site", point, .70);
+            Install("field-infirmary", clinicPoint, .40);
+            var rest = encounter.Installations.Single(site => site.Kind == InstallationKind.RestSite);
+            var clinic = encounter.Installations.Single(site => site.Kind == InstallationKind.FieldInfirmary);
+            var clinicId = clinic.EntityId;
+            yield return null;
+
+            double scan = Time.timeAsDouble + 1;
+            encounter.SetAutomaticFacilityRepair(unit, true);
+            encounter.AdvanceAutomaticFacilityRepair(scan++);
+            Assert.That(encounter.InstallationActionLabel(actor), Is.Null, "Unset reserve spends no MP.");
+
+            unit.AutoMedicalReserve = MedicalReserve.Quarter;
+            Assert.That(encounter.BeginRepair(actor, rest), Is.True);
+            encounter.AdvanceAutomaticFacilityRepair(scan++);
+            Assert.That(encounter.CaptureCheckpoint(out var manual), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(manual.installationOrders.Single().reference, Is.EqualTo(rest.EntityId.ToString("N")));
+            Assert.That(manual.installationOrders.Single().automaticRepair, Is.False);
+            Assert.That(encounter.CancelInstallationOrder(actor), Is.True);
+
+            encounter.AdvanceAutomaticFacilityRepair(scan++);
+            Assert.That(unit.Navigation.HasDestination, Is.False);
+            Assert.That(encounter.CaptureCheckpoint(out var automatic), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(automatic.installationOrders.Single().reference, Is.EqualTo(clinicId.ToString("N")));
+            Assert.That(automatic.installationOrders.Single().automaticRepair, Is.True);
+            encounter.SetAutomaticFacilityRepair(unit, false);
+            encounter.AdvanceAutomaticFacilityRepair(scan++);
+            Assert.That(encounter.InstallationActionLabel(actor), Is.Null);
+            yield return null;
+
+            encounter.SetAutomaticFacilityRepair(unit, true);
+            encounter.AdvanceAutomaticFacilityRepair(scan);
+            Assert.That(encounter.InstallationActionLabel(actor), Is.EqualTo("InstallationRepairing"));
+            yield return SaveGeneratorAndReturn(profile, name);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, name);
+            encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            actor = encounter.SquadCombatants.Single();
+            unit = actor.InstallationOwner;
+            clinic = encounter.Installations.Single(site => site.EntityId == clinicId);
+            Assert.That(unit.AutomaticFacilityRepair, Is.True);
+            Assert.That(unit.AutoMedicalReserve, Is.EqualTo(MedicalReserve.Quarter));
+            Assert.That(saved.installationOrders.Single().automaticRepair, Is.True);
+            Assert.That(encounter.InstallationActionLabel(actor), Is.EqualTo("InstallationRepairing"));
+            yield return null;
+
+            double reserve = actor.MaximumEnergy * .25;
+            Assert.That(actor.TrySpendEnergy(actor.Energy - reserve - .25), Is.True);
+            double previousHealth = clinic.Health;
+            encounter.AdvanceInstallations(Time.timeAsDouble, .5f);
+            Assert.That(actor.Energy, Is.EqualTo(reserve).Within(.001));
+            Assert.That(clinic.Health, Is.EqualTo(previousHealth + 13).Within(.001));
+            encounter.AdvanceInstallations(Time.timeAsDouble, .5f);
+            Assert.That(encounter.InstallationActionLabel(actor), Is.Null);
+            Assert.That(unit.Navigation.HasDestination, Is.False);
+
+            void Install(string id, Vector3 position, double ratio)
+            {
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, position, Vector3.back), Is.True);
+                var definition = InventoryCatalog.FindPickup(id);
+                var item = new ItemInstance(definition)
+                {
+                    InstallationHealth = definition.Magnitude * ratio,
+                    InstallationMaximum = definition.Magnitude
+                };
+                Assert.That(unit.Inventory.TryStore(item), Is.True);
+                double now = Time.timeAsDouble;
+                Assert.That(encounter.BeginItemInstallation(actor, 0, item, position, 0, now), Is.True);
+                encounter.AdvanceInstallations(now + definition.Duration + .01, .01f);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator HiveSummonFixtureKeepsExtraCreaturesSeparateAndRestoresOnce()
         {
             const string name = "Hive summons explicit plan";

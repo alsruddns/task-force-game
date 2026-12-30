@@ -18,6 +18,7 @@ namespace TaskForce.Rts
                 rank = member?.BaseRank ?? Rank.Unspecified, leader = squadMember.IsLeader,
                 autoMedicalSkills = squadMember.AutoMedicalSkills, autoMedicalReserve = squadMember.AutoMedicalReserve,
                 automaticRecoveryItems = squadMember.AutomaticRecoveryItems,
+                automaticFacilityRepair = squadMember.AutomaticFacilityRepair,
                 life = squadMember.HasExtracted ? SquadLife.Extracted : health > 0 ? SquadLife.Active : SquadLife.Dead,
                 floor = floor, position = transform.position, facing = transform.eulerAngles, generation = generation,
                 order = Current, hasDestination = navigation.HasDestination, destination = navigation.Destination,
@@ -64,6 +65,7 @@ namespace TaskForce.Rts
             squadMember.HasExtracted = saved.life == SquadLife.Extracted;
             squadMember.AutoMedicalSkills = saved.autoMedicalSkills;
             squadMember.AutoMedicalReserve = saved.autoMedicalReserve;
+            squadMember.AutomaticFacilityRepair = saved.automaticFacilityRepair;
             squadMember.AutomaticRecoveryItems = saved.automaticRecoveryItems;
             health = saved.health;
             Energy = saved.energy;
