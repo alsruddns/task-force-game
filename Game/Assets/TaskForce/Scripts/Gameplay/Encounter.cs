@@ -93,6 +93,7 @@ namespace TaskForce.Rts
                 RegionalWeatherVisible = true;
                 AdvanceSurvivalWaves(delta);
                 AdvanceRoaming(delta);
+                ObserveSilenceEvent();
                 AdvanceWeather(delta);
                 return;
             }

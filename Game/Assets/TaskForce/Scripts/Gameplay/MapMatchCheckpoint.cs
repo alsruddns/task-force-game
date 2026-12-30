@@ -25,6 +25,7 @@ namespace TaskForce.Rts
         public WindState wind;
         public SurvivalWaveState waves;
         public RoamingState roaming;
+        public SilenceEventState silenceEvent;
         public MapEvacuationState evacuation;
         public string statistics;
         public string[] completedObjectives;
@@ -63,7 +64,7 @@ namespace TaskForce.Rts
                 !double.IsFinite(elapsed) || elapsed < 0 || elapsed != evacuation.elapsed ||
                 (wind.version != 0 && !wind.Matches(new WindCycle(matchSeed).At(elapsed))) ||
                 !SurvivalObjectiveRules.ValidCompleted(completedObjectives) || !WithinRun(weather.elapsed) || !WithinRun(waves.elapsed) || !WithinRun(roaming.elapsed) ||
-                !world.ValidOffset ||
+                !world.ValidOffset || !silenceEvent.Valid ||
                 evacuation.settings?.Valid != true || modifierIds == null || !modifierIds.SequenceEqual(Modifiers(world, weather)) ||
                 !weather.options.IsValid || !weather.hasPlans || weather.plannedSeed != weather.seed ||
                 !weather.plannedOptions.Equals(weather.options) || weather.plannedIntervalSeconds <= 0 ||

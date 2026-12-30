@@ -49,6 +49,24 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void SilenceRequestStateSurvivesCheckpointWithoutReplayingTheCrossing()
+        {
+            var value = Example();
+            var state = SilenceEventState.Start(400);
+            Assert.That(state.Observe(401, finalWave: false, hasActiveSilence: false), Is.True);
+            value.silenceEvent = state;
+            Assert.That(store.Write(Slot, value), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(store.Read(Slot, out var restored), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(restored.silenceEvent.LastRequest, Is.EqualTo(("silence", 1L)));
+            Assert.That(restored.silenceEvent.Observe(401, finalWave: false, hasActiveSilence: false), Is.False);
+            Assert.That(restored.silenceEvent.Observe(400, finalWave: false, hasActiveSilence: false), Is.False);
+            Assert.That(restored.silenceEvent.Observe(403, finalWave: false, hasActiveSilence: false), Is.True);
+            Assert.That(restored.silenceEvent.LastRequest, Is.EqualTo(("silence", 2L)));
+            restored.silenceEvent.version = 0;
+            Assert.That(restored.Validate(), Is.EqualTo(CheckpointStatus.Corrupt));
+        }
+
+        [Test]
         public void AtomicReplacementListsCurrentMetadataAndRetainsPriorVersion()
         {
             var value = Example();

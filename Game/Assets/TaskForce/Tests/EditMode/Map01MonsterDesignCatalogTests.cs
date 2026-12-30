@@ -6,6 +6,65 @@ namespace TaskForce.Rts.Tests
 {
     public sealed class Map01MonsterDesignCatalogTests
     {
+        [Test]
+        public void SilenceDesignIsSeparateFromBothRegularCatalogs()
+        {
+            var design = Map01MonsterDesignCatalog.Silence;
+            Assert.That(design.Id, Is.EqualTo("silence"));
+            Assert.That(design.DisplayName, Is.EqualTo("Silence"));
+            Assert.That(design.Grade, Is.EqualTo(4));
+            Assert.That(design.Habitat, Is.EqualTo(MonsterHabitat.Ground));
+            Assert.That(design.SizeTypeId, Is.EqualTo(CombatTypeId.Colossal));
+            Assert.That(design.Health, Is.EqualTo(20000));
+            Assert.That(design.MovementStat, Is.EqualTo(3.1f));
+            Assert.That(design.Defense, Is.EqualTo(50));
+            Assert.That(design.CriticalDefensePercent, Is.Zero);
+            Assert.That(design.Experience, Is.EqualTo(30));
+            Assert.That(design.AttackMin, Is.EqualTo(200));
+            Assert.That(design.AttackMax, Is.EqualTo(250));
+            Assert.That(design.AttackInterval, Is.EqualTo(1.5f));
+            Assert.That(Map01MonsterDesignCatalog.Find(design.Id), Is.Null);
+            Assert.That(Map01MonsterDesignCatalog.Definitions.Count(), Is.EqualTo(32));
+            Assert.That(MonsterCatalog.Live.Find(design.Id), Is.Null);
+        }
+
+        [Test]
+        public void SilenceRequestsOnlyOnUpwardCrossingsAndCanRearmAtTheThreshold()
+        {
+            var state = SilenceEventState.Start(399);
+            Assert.That(state.Observe(400, finalWave: false, hasActiveSilence: false), Is.False);
+            Assert.That(state.LastRequest, Is.Null);
+            Assert.That(state.Observe(401, finalWave: false, hasActiveSilence: false), Is.True);
+            Assert.That(state.LastRequest, Is.EqualTo(("silence", 1L)));
+            Assert.That(state.Observe(600, finalWave: false, hasActiveSilence: false), Is.False);
+            Assert.That(state.Observe(400, finalWave: false, hasActiveSilence: false), Is.False);
+            Assert.That(state.Observe(401, finalWave: false, hasActiveSilence: false), Is.True);
+            Assert.That(state.LastRequest, Is.EqualTo(("silence", 2L)));
+        }
+
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        public void SilenceDoesNotQueueABlockedCrossing(bool finalWave, bool hasActiveSilence)
+        {
+            var state = SilenceEventState.Start(400);
+            Assert.That(state.Observe(401, finalWave, hasActiveSilence), Is.False);
+            Assert.That(state.Observe(450, finalWave: false, hasActiveSilence: false), Is.False);
+            Assert.That(state.LastRequest, Is.Null);
+            Assert.That(state.Observe(399, finalWave: false, hasActiveSilence: false), Is.False);
+            Assert.That(state.Observe(402, finalWave: false, hasActiveSilence: false), Is.True);
+            Assert.That(state.LastRequest, Is.EqualTo(("silence", 1L)));
+        }
+
+        [Test]
+        public void SilenceBaselineForAnOldSaveDoesNotGenerateARetroactiveCrossing()
+        {
+            var state = SilenceEventState.Start(450);
+            Assert.That(state.Observe(451, finalWave: false, hasActiveSilence: false), Is.False);
+            Assert.That(state.LastRequest, Is.Null);
+            Assert.That(state.Observe(400, finalWave: false, hasActiveSilence: false), Is.False);
+            Assert.That(state.Observe(401, finalWave: false, hasActiveSilence: false), Is.True);
+        }
+
         [TestCase("infected-sprinter", 1, 300, 30, 40, 3.1f, 5, 0, 1f)]
         [TestCase("infected-standard", 1, 400, 50, 60, 2.8f, 5, 0, 1f)]
         [TestCase("infected-hulking", 1, 550, 70, 80, 2.8f, 10, 0, 1.3f)]

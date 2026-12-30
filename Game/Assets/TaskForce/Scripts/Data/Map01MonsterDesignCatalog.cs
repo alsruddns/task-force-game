@@ -49,6 +49,11 @@ namespace TaskForce.Rts
             new("abyss-worm", 4, 30000, null, null, 3f, 50, 30, habitat: Underground, size: Colossal, bodyLengthMeters: 25f)
         });
 
+        internal const string SilenceId = "silence";
+        // Special event metadata is deliberately absent from the regular design lookup and spawn pools.
+        internal static readonly Map01MonsterDesign Silence = new(SilenceId, 4, 20000, 200, 250, 3.1f, 50, 0,
+            interval: 1.5f, size: Colossal, displayName: "Silence", experience: 30);
+
         internal static IEnumerable<Map01MonsterDesign> Definitions =>
             ById.Values;
 
@@ -88,6 +93,8 @@ namespace TaskForce.Rts
     internal sealed class Map01MonsterDesign
     {
         internal string Id { get; }
+        internal string DisplayName { get; }
+        internal int? Experience { get; }
         internal int Grade { get; }
         internal int Health { get; }
         internal bool ProvisionalHealth { get; }
@@ -109,9 +116,11 @@ namespace TaskForce.Rts
         internal Map01MonsterDesign(string id, int grade, int health, int? attackMin, int? attackMax,
             float? movementStat, int? defense, int? criticalDefensePercent, float? interval = null,
             MonsterHabitat habitat = Ground, string size = null, string armor = null, bool stationary = false,
-            bool provisionalHealth = false, float? bodyLengthMeters = null)
+            bool provisionalHealth = false, float? bodyLengthMeters = null, string displayName = null, int? experience = null)
         {
             Id = id;
+            DisplayName = displayName;
+            Experience = experience;
             BodyLengthMeters = bodyLengthMeters;
             Grade = grade;
             Health = health;

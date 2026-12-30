@@ -138,6 +138,7 @@ namespace TaskForce.Rts
             if (checkpointSelection.Selected.Count > 0)
                 Subtitles.ObserveSelection(checkpointSelection.Selected[0].UnitId, null, null, null, now, allow: false);
             ApplyTreeVariants(saved.entities.treeVariants);
+            RestoreSilenceEvent(saved.silenceEvent);
             SyncRegionalWeather();
             return CheckpointStatus.Ok;
         }
