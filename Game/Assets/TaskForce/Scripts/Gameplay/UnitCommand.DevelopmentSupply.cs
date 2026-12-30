@@ -120,26 +120,32 @@ namespace TaskForce.Rts
         internal SupplyActionResult TakeDevelopmentSupply()
         {
             var member = DevelopmentSkillMember;
-            if (member == null || member.Health <= 0)
+            if (member == null || member.Health <= 0 || DevelopmentTrainingPaused)
                 return ReportDevelopmentPickup(SupplyActionResult.SelectOneLivingMember);
             var unit = selection.Selected[0];
             var origin = unit.transform.position;
             var floors = DevelopmentSupplyFloors;
             if (floors == null || !floors.TryResolveAreaFloor(origin, out int floor))
                 return ReportDevelopmentPickup(SupplyActionResult.NoCrateInRange);
-            var result = SupplyActionResult.NoCrateInRange;
-            var crates = trainingRoster.TrainingSupplies;
-            for (int i = 0; i < crates.Count; i++)
-            {
-                var crate = crates[i];
-                if (!crate.InRange(origin) || !floors.TryResolveAreaFloor(crate.Position, out int supplyFloor) ||
-                    floor != supplyFloor) continue;
-                result = crate.TakeLoose(member.Inventory);
-                if (result != SupplyActionResult.Collected) continue;
-                crates.RemoveAt(i);
-                break;
-            }
+            var result = Take(trainingRoster.TrainingSupplies);
+            if (result == SupplyActionResult.NoCrateInRange) result = Take(trainingRoster.FixedSupplies);
             return ReportDevelopmentPickup(result);
+
+            SupplyActionResult Take(List<SupplyCrate> crates)
+            {
+                var status = SupplyActionResult.NoCrateInRange;
+                for (int i = 0; i < crates.Count; i++)
+                {
+                    var crate = crates[i];
+                    if (!crate.InRange(origin) || !floors.TryResolveAreaFloor(crate.Position, out int supplyFloor) ||
+                        floor != supplyFloor) continue;
+                    status = crate.TakeLoose(member.Inventory);
+                    if (status != SupplyActionResult.Collected) continue;
+                    crates.RemoveAt(i);
+                    break;
+                }
+                return status;
+            }
         }
 
         private SupplyActionResult ReportDevelopmentPickup(SupplyActionResult result) =>

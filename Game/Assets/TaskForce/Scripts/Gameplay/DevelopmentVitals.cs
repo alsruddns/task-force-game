@@ -29,9 +29,18 @@ namespace TaskForce.Rts
         private bool protectionActive;
 
         internal UnitProgression Progression { get; }
-        internal int MaximumHealth { get; }
+        private readonly int baseHealth;
+        internal int MaximumHealth => baseHealth + HealthEnhancement;
         internal int MaximumEnergy => baseEnergy + (!pyro && Training >= 2 ? 50 : 0);
         internal double Health { get; private set; }
+        private int HealthEnhancement { get; set; }
+        internal void SetHealthEnhancement(int value)
+        {
+            HealthEnhancement = value;
+            Health = Math.Min(Health, MaximumHealth);
+        }
+        internal void RestoreHealth(double amount) => Health = Math.Min(MaximumHealth, Health + amount);
+        internal void RestoreEnergy(double amount) => Energy = Math.Min(MaximumEnergy, Energy + amount);
         internal double Energy { get; private set; }
         internal double Shield => clock < shieldUntil ? shield : 0;
         internal bool ProtectionActive => protectionActive;
@@ -57,7 +66,7 @@ namespace TaskForce.Rts
                 throw new ArgumentOutOfRangeException(nameof(role));
             pyro = role == "pyro-specialist";
             var design = DevelopmentRoleCatalog.Roles.First(row => row.Id == role);
-            MaximumHealth = (design.ApprovedStats.Health ?? design.SuggestedStats.Health).Value;
+            baseHealth = (design.ApprovedStats.Health ?? design.SuggestedStats.Health).Value;
             baseEnergy = (design.ApprovedStats.Energy ?? design.SuggestedStats.Energy).Value;
             baseMove = design.ApprovedStats.Move.Value;
             Progression = progression;
@@ -200,7 +209,7 @@ namespace TaskForce.Rts
             pyroExercise = pyroExercise.Capture("pyro-exercise", clock)
         };
 
-        internal static DevelopmentVitals Restore(DevelopmentVitalsCheckpoint saved, double now)
+        internal static DevelopmentVitals Restore(DevelopmentVitalsCheckpoint saved, double now, int healthEnhancement = 0)
         {
             if (saved == null || saved.role is not ("pyro-specialist" or "bio-enhanced-operative") ||
                 !CheckpointNumber.Time(now) || !CheckpointNumber.Time(saved.health) || !CheckpointNumber.Time(saved.energy) ||
@@ -209,7 +218,7 @@ namespace TaskForce.Rts
                 !CheckpointNumber.Time(saved.movementBonus) || !CheckpointNumber.Time(saved.movementRemaining)) return null;
             var progress = UnitProgression.FromCheckpoint(saved.progress);
             if (progress == null) return null;
-            var state = new DevelopmentVitals(saved.role, progress, now);
+            var state = new DevelopmentVitals(saved.role, progress, now) { HealthEnhancement = healthEnhancement };
             if (saved.health > state.MaximumHealth || saved.energy > state.MaximumEnergy ||
                 saved.shield > 1200 || saved.shieldRemaining > PlasmaDuration ||
                 saved.recoveryRate > 200 || saved.recoveryRemaining > RegenerationDuration ||

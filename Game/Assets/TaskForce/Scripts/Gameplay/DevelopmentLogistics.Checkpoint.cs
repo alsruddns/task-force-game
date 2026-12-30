@@ -31,7 +31,7 @@ namespace TaskForce.Rts
         }
 
         internal static DevelopmentLogistics Restore(DevelopmentLogisticsCheckpoint saved,
-            UnitProgression progress, UnitInventory inventory, Func<Vector3, bool> validPoint)
+            UnitProgression progress, UnitInventory inventory, Func<Vector3, bool> validPoint, int healthEnhancement = 0)
         {
             if (saved == null || !CheckpointNumber.Time(saved.Energy) || saved.Energy > 250 ||
                 !CheckpointNumber.Time(saved.TransferRemaining) || saved.TransferRemaining > TransferInterval ||
@@ -44,7 +44,8 @@ namespace TaskForce.Rts
 
             var state = new DevelopmentLogistics(progress, inventory)
             {
-                Energy = saved.Energy, Health = saved.Health, AutoTransferEnabled = saved.Transfer, nextTransfer = saved.TransferRemaining
+                Energy = saved.Energy, Health = saved.Health, HealthEnhancement = healthEnhancement,
+                AutoTransferEnabled = saved.Transfer, nextTransfer = saved.TransferRemaining
             };
             if (!CheckpointNumber.Time(saved.Health) || saved.Health > state.MaximumHealth) return null;
             state.selfAid = saved.SelfAid is { maximum: 0, count: 0, remaining: 0, useLockRemaining: 0 }

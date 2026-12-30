@@ -75,6 +75,7 @@ namespace TaskForce.Rts
                 world.TryRestore(WorldTimeState.At(world.Snapshot.cycleSeconds, permanentNight.Value));
             }
             InitializeDevelopmentSupply();
+            PopulateDevelopmentFixedSupplies(roster);
             Time.timeScale = 1;
             for (int index = 0; index < sceneUnits.Length; index++)
             {

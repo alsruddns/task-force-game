@@ -22,7 +22,15 @@ namespace TaskForce.Rts
         internal double Energy { get; private set; }
         internal double SpendableEnergy => Energy - (pending?.Cost ?? 0);
         internal double Health { get; private set; }
-        internal int MaximumHealth => ApprovedStats.Health.Value +
+        private int HealthEnhancement { get; set; }
+        internal void SetHealthEnhancement(int value)
+        {
+            HealthEnhancement = value;
+            Health = Math.Min(Health, MaximumHealth);
+        }
+        internal void RestoreHealth(double amount) => Health = Math.Min(MaximumHealth, Health + amount);
+        internal void RestoreEnergy(double amount) => Energy = Math.Min(ApprovedStats.Energy.Value, Energy + amount);
+        internal int MaximumHealth => ApprovedStats.Health.Value + HealthEnhancement +
             Progression.AttributeRank(GrowthAttribute.Health) * GrowthInvestment.VitalPerRank;
         internal double HealthRecovery => MatchCoreRules.RecoveryPerSecond +
             Progression.AttributeRank(GrowthAttribute.Health) * GrowthInvestment.RecoveryPerRank;

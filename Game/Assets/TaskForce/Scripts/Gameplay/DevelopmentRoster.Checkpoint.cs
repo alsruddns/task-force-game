@@ -7,12 +7,14 @@ namespace TaskForce.Rts
 {
     internal sealed class DevelopmentTrainingCheckpoint
     {
-        internal const string Format = "qa16-training:6";
+        internal const string Format = "qa16-training:7";
         internal string Kind = Format, TeamName;
         internal int Leader, Inspected;
         internal DevelopmentMemberSnapshot[] Members;
         internal int[] Selected;
-        internal SupplyCheckpoint[] Supplies;
+        internal SupplyCheckpoint[] Supplies, FixedSupplies;
+        internal InventorySlotCheckpoint[] Locker;
+        internal Vector3? LockerPoint;
         internal RevealCheckpoint[] Reveals;
         internal DevelopmentBurnExerciseCheckpoint BurnExercise;
         internal DevelopmentBioExerciseCheckpoint BioExercises;
@@ -30,7 +32,7 @@ namespace TaskForce.Rts
         internal DevelopmentLogisticsCheckpoint Logistics;
         internal ProgressCheckpoint Progress;
         internal InventoryCheckpoint Inventory;
-        internal double FloorMoveRemaining;
+        internal double FloorMoveRemaining, HealthEnhancementRemaining, MobilityEnhancementRemaining;
         internal float Stamina;
         internal bool Sprint, Moving;
         internal Vector3 Position, Destination;
@@ -45,14 +47,18 @@ namespace TaskForce.Rts
             {
                 TeamName = Formation.TeamName, Leader = Formation.Leader.Id,
                 Environment = Environment.Capture(), Paused = paused,
+                Locker = Locker.CaptureInventory(Clock).slots, LockerPoint = LockerPoint,
+                FixedSupplies = CaptureCrates(FixedSupplies, floor),
                 Inspected = Selected?.Member.Id ?? Formation.Leader.Id,
                 Selected = selected.Select(unit => unit.DeploymentMember.Id).ToArray(),
                 Members = units.Select(unit => StateFor(unit.DeploymentMember).CaptureMember(unit.Navigation)).ToArray(),
-                Supplies = TrainingSupplies.Where(crate => !crate.IsEmpty)
-                    .Select(crate => crate.CaptureSupply(Clock, floor(crate.Position))).ToArray(),
+                Supplies = CaptureCrates(TrainingSupplies, floor),
                 Reveals = Reveals.CaptureReveal(Clock), BurnExercise = BurnExercise.Capture(), BioExercises = BioExercises.Capture()
             };
         }
+
+        private SupplyCheckpoint[] CaptureCrates(IEnumerable<SupplyCrate> crates, Func<Vector3, int> floor) =>
+            crates.Where(crate => !crate.IsEmpty).Select(crate => crate.CaptureSupply(Clock, floor(crate.Position))).ToArray();
 
         internal static DevelopmentRoster RestoreTraining(DevelopmentTrainingCheckpoint saved, FormationSettings formation,
             float stamina, Func<string, ItemDefinition> resolve, Func<Vector3, bool> validPoint, Map01Layout map)
@@ -86,14 +92,31 @@ namespace TaskForce.Rts
             roster.Formation.SetLeader(leader.Member);
             roster.Selected = inspected;
 
-            foreach (var crate in saved.Supplies)
+            if (!RestoreCrates(saved.Supplies, roster.TrainingSupplies, SupplySource.RadioSupport) ||
+                !RestoreCrates(saved.FixedSupplies, roster.FixedSupplies, SupplySource.Fixed) ||
+                (saved.LockerPoint.HasValue && !validPoint(saved.LockerPoint.Value))) return null;
+            roster.FixedSuppliesPopulated = true;
+            roster.LockerPoint = saved.LockerPoint;
+            roster.Locker = UnitInventory.RestoreStorage(saved.Locker, id =>
             {
-                if (crate?.Valid != true || crate.source != SupplySource.RadioSupport || crate.storage != SupplyStorage.Loose ||
-                    !validPoint(crate.position) || !UniqueId(crate.id, ids)) return null;
-                var items = crate.items.Select(item => ItemInstance.FromCheckpoint(item, resolve, ids, 0, 0)).ToArray();
-                if (items.Any(item => item == null) ||
-                    items.Any(item => !item.Definition.SameDefinition(items[0].Definition))) return null;
-                roster.TrainingSupplies.Add(SupplyCrate.RestorePreview(crate, items));
+                var definition = resolve(id);
+                return UnitCommand.DevelopmentFixedItem(definition) ? definition : null;
+            }, ids, 0);
+            if (roster.Locker == null || (!roster.LockerPoint.HasValue && !roster.Locker.StorageEmpty)) return null;
+
+            bool RestoreCrates(SupplyCheckpoint[] snapshots, List<SupplyCrate> crates, SupplySource source)
+            {
+                if (snapshots == null) return false;
+                foreach (var crate in snapshots)
+                {
+                    if (crate?.Valid != true || crate.source != source || crate.storage != SupplyStorage.Loose ||
+                        !validPoint(crate.position) || !UniqueId(crate.id, ids)) return false;
+                    var items = crate.items.Select(item => ItemInstance.FromCheckpoint(item, resolve, ids, 0, 0)).ToArray();
+                    if (items.Any(item => item == null || !item.Definition.SameDefinition(items[0].Definition)) ||
+                        (source == SupplySource.Fixed && !UnitCommand.DevelopmentFixedItem(items[0].Definition))) return false;
+                    crates.Add(SupplyCrate.RestorePreview(crate, items));
+                }
+                return true;
             }
 
             foreach (var reveal in saved.Reveals)
@@ -122,6 +145,7 @@ namespace TaskForce.Rts
             Progress = Design == null ? Progression.CaptureProgress() : null,
             Inventory = Inventory.CaptureInventory(clock),
             FloorMoveRemaining = CheckpointNumber.Remaining(floorMoveReadyAt, clock),
+            HealthEnhancementRemaining = HealthEnhancementRemaining, MobilityEnhancementRemaining = MobilityEnhancementRemaining,
             Position = movement.transform.position, Destination = movement.Destination,
             Moving = movement.HasDestination, Sprint = movement.SprintRequested, Stamina = Stamina
         };
@@ -133,25 +157,37 @@ namespace TaskForce.Rts
             if (!float.IsFinite(row.Stamina) || row.Stamina < 0 || !CheckpointNumber.Time(row.FloorMoveRemaining) ||
                 row.FloorMoveRemaining > 45 || (row.FloorMoveRemaining > 0 && row.Role != "infiltration-specialist"))
                 return null;
-            var state = new DevelopmentRosterMember(member, design, stamina);
+            if (!CheckpointNumber.Time(row.HealthEnhancementRemaining) || row.HealthEnhancementRemaining > HealthEnhancer.Duration ||
+                !CheckpointNumber.Time(row.MobilityEnhancementRemaining) || row.MobilityEnhancementRemaining > MobilityEnhancer.Duration ||
+                (design == null && row.HealthEnhancementRemaining > 0)) return null;
+            int healthBonus = row.HealthEnhancementRemaining > 0 ? (int)HealthEnhancer.Magnitude : 0;
+            var state = new DevelopmentRosterMember(member, design, stamina)
+            {
+                healthUntil = row.HealthEnhancementRemaining, mobilityUntil = row.MobilityEnhancementRemaining
+            };
             // Exactly one role's state is allowed in each member snapshot.
             if ((row.Vitals != null) != (state.vitals != null) || (row.Support != null) != (state.support != null) ||
                 (row.Logistics != null) != (state.logistics != null) || (row.Demolition != null) != (state.demolition != null) ||
                 (row.Progress != null) != (design == null) || (row.Vitals != null && row.Vitals.role != row.Role) ||
                 (row.Support != null && row.Support.role != row.Role)) return null;
 
-            if (row.Vitals != null) state.vitals = DevelopmentVitals.Restore(row.Vitals, 0);
-            if (row.Support != null) state.support = DevelopmentSupportState.Restore(row.Support, 0);
-            if (row.Demolition != null) state.demolition = DevelopmentDemolition.Restore(row.Demolition, 0);
+            if (row.Vitals != null) state.vitals = DevelopmentVitals.Restore(row.Vitals, 0, healthBonus);
+            if (row.Support != null) state.support = DevelopmentSupportState.Restore(row.Support, 0, healthBonus);
+            if (row.Demolition != null) state.demolition = DevelopmentDemolition.Restore(row.Demolition, 0, healthBonus);
             var progress = state.vitals?.Progression ?? state.support?.Progression ?? state.demolition?.Progression ??
                 UnitProgression.FromCheckpoint(row.Logistics?.Progress ?? row.Progress);
             if (progress == null) return null;
             state.Inventory = UnitInventory.FromCheckpoint(row.Inventory, row.Role, false, false, resolve, ids, 0,
                 row.Logistics == null ? null : progress);
-            if (state.Inventory == null) return null;
+            if (state.Inventory == null || row.Inventory.detachingPart >= 0 ||
+                row.Inventory.automaticRecoveryPending != RecoveryItem.None || row.Inventory.suppressedRecovery != RecoveryItem.None)
+                return null;
+            if (state.Inventory.IsUsing && (state.Inventory.PendingUseSlot >= state.Inventory.Capacity ||
+                !UnitInventory.IsDevelopmentConsumable(state.Inventory.At(state.Inventory.PendingUseSlot)?.Definition) ||
+                row.Inventory.useRemaining > state.Inventory.At(state.Inventory.PendingUseSlot).Definition.UseTime)) return null;
             if (row.Logistics != null)
             {
-                state.logistics = DevelopmentLogistics.Restore(row.Logistics, progress, state.Inventory, validPoint);
+                state.logistics = DevelopmentLogistics.Restore(row.Logistics, progress, state.Inventory, validPoint, healthBonus);
                 if (state.logistics == null) return null;
             }
             state.Progression = progress;

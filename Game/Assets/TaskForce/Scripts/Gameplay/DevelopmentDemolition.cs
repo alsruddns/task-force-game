@@ -15,7 +15,7 @@ namespace TaskForce.Rts
         private double clock;
 
         internal UnitProgression Progression { get; }
-        internal int MaximumHealth => baseHealth + Progression.AttributeRank(GrowthAttribute.Health) * GrowthInvestment.VitalPerRank;
+        internal int MaximumHealth => baseHealth + HealthEnhancement + Progression.AttributeRank(GrowthAttribute.Health) * GrowthInvestment.VitalPerRank;
         internal int MaximumEnergy => baseEnergy + Progression.AttributeRank(GrowthAttribute.Energy) * GrowthInvestment.VitalPerRank +
             (Training >= 4 ? 50 : 0);
         internal float Move => baseMove + Progression.AttributeRank(GrowthAttribute.Mobility) * GrowthInvestment.MovementStatPerRank;
@@ -25,6 +25,14 @@ namespace TaskForce.Rts
             Progression.AttributeRank(GrowthAttribute.Energy) * GrowthInvestment.RecoveryPerRank + (Training >= 4 ? .5 : 0);
         internal double SelfAidRemaining => CheckpointNumber.Remaining(selfAid.ReadyAt, clock);
         internal double Health { get; private set; }
+        private int HealthEnhancement { get; set; }
+        internal void SetHealthEnhancement(int value)
+        {
+            HealthEnhancement = value;
+            Health = Math.Min(Health, MaximumHealth);
+        }
+        internal void RestoreHealth(double amount) => Health = Math.Min(MaximumHealth, Health + amount);
+        internal void RestoreEnergy(double amount) => Energy = Math.Min(MaximumEnergy, Energy + amount);
         internal double Energy { get; private set; }
         internal int AreaEffectBonusPercent => Progression.SkillRank(GrowthSkill.Q) * 5;
         internal int InstallationEffectBonus => Training >= 3 ? 500 : 0;
@@ -115,13 +123,13 @@ namespace TaskForce.Rts
             Progress = Progression.CaptureProgress(), Health = Health, Energy = Energy, SelfAid = selfAid.Capture("self-aid", clock)
         };
 
-        internal static DevelopmentDemolition Restore(DevelopmentDemolitionCheckpoint saved, double now)
+        internal static DevelopmentDemolition Restore(DevelopmentDemolitionCheckpoint saved, double now, int healthEnhancement = 0)
         {
             if (saved == null || !CheckpointNumber.Time(now) || !CheckpointNumber.Time(saved.Health) ||
                 !CheckpointNumber.Time(saved.Energy)) return null;
             var progress = UnitProgression.FromCheckpoint(saved.Progress);
             if (progress == null) return null;
-            var state = new DevelopmentDemolition(progress, now);
+            var state = new DevelopmentDemolition(progress, now) { HealthEnhancement = healthEnhancement };
             if (saved.Health > state.MaximumHealth || saved.Energy > state.MaximumEnergy) return null;
             state.selfAid = saved.SelfAid is { maximum: 0, count: 0, remaining: 0, useLockRemaining: 0 }
                 ? new SkillRecharge() : saved.SelfAid?.maximum == 1 ? SkillRecharge.FromCheckpoint(saved.SelfAid, now) : null;

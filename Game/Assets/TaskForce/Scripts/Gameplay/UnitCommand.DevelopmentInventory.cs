@@ -1,0 +1,100 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    public sealed partial class UnitCommand
+    {
+        internal IReadOnlyList<SupplyCrate> DevelopmentFixedSupplies => trainingRoster?.FixedSupplies as IReadOnlyList<SupplyCrate>
+            ?? System.Array.Empty<SupplyCrate>();
+        internal UnitInventory DevelopmentLocker => trainingRoster?.Locker;
+        internal bool DevelopmentLockerAvailable => DevelopmentSkillMember is { Health: > 0 } &&
+            !DevelopmentTrainingPaused && trainingRoster.LockerPoint is Vector3 point &&
+            UnitInventory.InTransferRange(selection.Selected[0].transform.position, point) &&
+            SameDevelopmentInventoryFloor(selection.Selected[0].transform.position, point);
+
+        private void PopulateDevelopmentFixedSupplies(DevelopmentRoster roster)
+        {
+            if (roster.FixedSuppliesPopulated) return;
+            roster.FixedSuppliesPopulated = true;
+            var placement = new MapSupplyPlacement(mapPreview);
+            var supplies = settings.supplies;
+            var occupied = new HashSet<Vector3>();
+            var aid = ItemDefinition.ForSupply(supplies.treatment);
+
+            foreach (var point in supplies.cratePositions ?? System.Array.Empty<Vector3>())
+                TryAddFixed(aid, point, 1, 1);
+            foreach (var row in supplies.equipment ?? System.Array.Empty<SupplySettings.EquipmentPlacement>())
+            {
+                if (row == null) continue;
+                var definition = MapSupplyPlacement.FixedItem(supplies, row);
+                if (definition?.Effect == ItemEffect.SupplyStorage)
+                {
+                    if (!roster.LockerPoint.HasValue && placement.TryResolve(row.position, row.floor, out var locker))
+                        roster.LockerPoint = locker;
+                    continue;
+                }
+                TryAddFixed(definition, row.position, row.floor, row.quantity);
+            }
+
+            void TryAddFixed(ItemDefinition definition, Vector3 requested, int floor, int quantity)
+            {
+                if (!DevelopmentFixedItem(definition) || quantity < 1 ||
+                    !placement.TryResolve(requested, floor, out var point) || !occupied.Add(point)) return;
+                var items = Enumerable.Range(0, quantity).Select(_ => new ItemInstance(definition)).ToArray();
+                roster.FixedSupplies.Add(new SupplyCrate(point, items, supplies.pickupDistance, SupplySource.Fixed));
+            }
+        }
+
+        internal static bool DevelopmentFixedItem(ItemDefinition definition) =>
+            UnitInventory.IsDevelopmentConsumable(definition) || definition?.Effect == ItemEffect.Backpack;
+
+        internal SupplyActionResult UseDevelopmentItem(int slot)
+        {
+            if (DevelopmentTrainingPaused || DevelopmentSkillMember is not { Health: > 0 } member)
+                return SupplyActionResult.SelectOneLivingMember;
+            ClearDevelopmentPointAim();
+            return member.BeginDevelopmentItem(slot);
+        }
+
+        internal bool CancelDevelopmentItem() => DevelopmentSkillMember?.CancelDevelopmentItem() == true;
+
+        internal void CancelSelectedDevelopmentItems()
+        {
+            foreach (var unit in selection.Selected)
+                trainingRoster?.StateFor(unit.DeploymentMember)?.CancelDevelopmentItem();
+        }
+
+        internal bool CanShareDevelopmentItem(int slot, int recipientId)
+        {
+            var source = DevelopmentSkillMember;
+            if (source is not { Health: > 0 } || DevelopmentTrainingPaused ||
+                !DevelopmentFixedItem(source.Inventory.At(slot)?.Definition)) return false;
+            var recipient = trainingUnits.Find(unit => unit.DeploymentMember.Id == recipientId);
+            if (recipient == null || recipient.DeploymentMember == source.Member ||
+                trainingRoster.StateFor(recipient.DeploymentMember).Health <= 0) return false;
+            var origin = selection.Selected[0].transform.position;
+            var target = recipient.transform.position;
+            return UnitInventory.InTransferRange(origin, target) && SameDevelopmentInventoryFloor(origin, target);
+        }
+
+        internal bool ShareDevelopmentItem(int slot, int recipientId) =>
+            CanShareDevelopmentItem(slot, recipientId) &&
+            DevelopmentSkillMember.Inventory.TransferTo(trainingUnits.Find(unit =>
+                unit.DeploymentMember.Id == recipientId).Inventory, slot, 1);
+
+        internal bool MoveDevelopmentLockerItem(int slot, bool deposit)
+        {
+            if (!DevelopmentLockerAvailable) return false;
+            var pack = DevelopmentSkillMember.Inventory;
+            var source = deposit ? pack : DevelopmentLocker;
+            var target = deposit ? DevelopmentLocker : pack;
+            return DevelopmentFixedItem(source.At(slot)?.Definition) && source.TransferStorageItem(target, slot);
+        }
+
+        private bool SameDevelopmentInventoryFloor(Vector3 a, Vector3 b) =>
+            DevelopmentSupplyFloors is { } floors && floors.TryResolveAreaFloor(a, out int first) &&
+            floors.TryResolveAreaFloor(b, out int second) && first == second;
+    }
+}

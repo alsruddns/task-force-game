@@ -34,9 +34,18 @@ namespace TaskForce.Rts
         private bool toggled;
 
         internal UnitProgression Progression { get; }
-        internal int MaximumHealth { get; }
+        private readonly int baseHealth;
+        internal int MaximumHealth => baseHealth + HealthEnhancement;
         internal int MaximumEnergy { get; }
         internal double Health { get; private set; }
+        private int HealthEnhancement { get; set; }
+        internal void SetHealthEnhancement(int value)
+        {
+            HealthEnhancement = value;
+            Health = Math.Min(Health, MaximumHealth);
+        }
+        internal void RestoreHealth(double amount) => Health = Math.Min(MaximumHealth, Health + amount);
+        internal void RestoreEnergy(double amount) => Energy = Math.Min(MaximumEnergy, Energy + amount);
         internal double Energy { get; private set; }
         internal bool ToggleActive => toggled;
         internal bool AuraActive => clock < auraUntil;
@@ -94,7 +103,7 @@ namespace TaskForce.Rts
             };
             this.id = id;
             var stats = DevelopmentRoleCatalog.Roles.First(entry => entry.Id == id).SuggestedStats;
-            MaximumHealth = stats.Health.Value;
+            baseHealth = stats.Health.Value;
             MaximumEnergy = stats.Energy.Value;
             baseMove = stats.Move.Value;
             Progression = progress;
@@ -274,7 +283,7 @@ namespace TaskForce.Rts
             overchargeExercise = overchargeExercise.Capture("overcharge-exercise", clock)
         };
 
-        internal static DevelopmentSupportState Restore(DevelopmentSupportCheckpoint saved, double now)
+        internal static DevelopmentSupportState Restore(DevelopmentSupportCheckpoint saved, double now, int healthEnhancement = 0)
         {
             if (saved == null || saved.role is not (MarksmanId or EnergyId or InfiltrationId) ||
                 !CheckpointNumber.Time(now) || !CheckpointNumber.Time(saved.health) || !CheckpointNumber.Time(saved.energy) ||
@@ -287,7 +296,7 @@ namespace TaskForce.Rts
 
             var progress = UnitProgression.FromCheckpoint(saved.progress);
             if (progress == null) return null;
-            var state = new DevelopmentSupportState(saved.role, progress, now);
+            var state = new DevelopmentSupportState(saved.role, progress, now) { HealthEnhancement = healthEnhancement };
             if (saved.health > state.MaximumHealth || saved.energy > state.MaximumEnergy ||
                 (saved.toggled && (saved.health <= 0 || saved.energy <= 0 || (state.role == Role.Infiltration
                     ? state.Training < 2 : state.Rank(GrowthSkill.W) == 0))) ||

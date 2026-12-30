@@ -1,0 +1,91 @@
+using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace TaskForce.Rts.Tests
+{
+    public sealed class Map01DevelopmentItemUseTests
+    {
+        [UnityTest]
+        public IEnumerator FixedPickupAndLogisticsStackSurviveUseAndLockerCheckpoint()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+
+            var panel = command.OpenDevelopmentRoster();
+            Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
+            var member = panel.Roster.Selected;
+            member.Progression.AwardExperience(100000);
+            for (int rank = 0; rank < 4; rank++)
+                Assert.That(member.Invest(GrowthSkill.Q), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(panel.Roster.Add("pyro-specialist"), Is.EqualTo(FormationIssue.None));
+            Assert.That(panel.TryStartTraining(), Is.True);
+            command.SelectDevelopmentMember(member.Member);
+
+            var navigation = command.DevelopmentTrainingUnits[0].Navigation;
+            var fixedAid = command.DevelopmentFixedSupplies.First(crate => crate.MarkerItem.Definition.Id == "treatment");
+            var fixedId = fixedAid.EntityId;
+            Assert.That(navigation.Agent.Warp(fixedAid.Position), Is.True);
+            Assert.That(command.TakeDevelopmentSupply(), Is.EqualTo(SupplyActionResult.Collected));
+            Assert.That(command.DevelopmentFixedSupplies.Any(crate => crate.EntityId == fixedId), Is.False);
+            Assert.That(member.Inventory.Count("treatment"), Is.GreaterThan(0));
+
+            var healthUp = InventoryCatalog.FindPickup("health-up");
+            float startHealth = (float)member.Health;
+            for (int index = 0; index < 4; index++)
+                Assert.That(member.Inventory.TryStore(new ItemInstance(healthUp)), Is.True);
+            int buffSlot = Enumerable.Range(0, member.Inventory.Capacity)
+                .Single(slot => member.Inventory.At(slot)?.Definition.Id == healthUp.Id);
+            Assert.That(member.Inventory.Quantity(buffSlot), Is.EqualTo(4));
+
+            Assert.That(command.UseDevelopmentItem(buffSlot), Is.EqualTo(SupplyActionResult.Treating));
+            Assert.That(command.CancelDevelopmentItem(), Is.True);
+            Assert.That(member.Inventory.Quantity(buffSlot), Is.EqualTo(4));
+            Assert.That(command.UseDevelopmentItem(buffSlot), Is.EqualTo(SupplyActionResult.Treating));
+            Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+            panel.Roster.Advance(healthUp.UseTime);
+            Assert.That(member.Inventory.Quantity(buffSlot), Is.EqualTo(3));
+            Assert.That(member.Health, Is.EqualTo(startHealth));
+            Assert.That(member.MaximumHealth, Is.EqualTo(startHealth + healthUp.Magnitude));
+
+            Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+            member = command.DevelopmentSkillMember;
+            Assert.That(member.Inventory.IsUsing, Is.True);
+            Assert.That(member.Inventory.Quantity(buffSlot), Is.EqualTo(4));
+            panel.Roster.Advance(healthUp.UseTime);
+            Assert.That(member.Inventory.Quantity(buffSlot), Is.EqualTo(3));
+            Assert.That(member.Inventory.IsUsing, Is.False);
+
+            Assert.That(panel.Roster.LockerPoint.HasValue, Is.True);
+            var locker = panel.Roster.LockerPoint.Value;
+            Assert.That(command.DevelopmentTrainingUnits[0].Navigation.Agent.Warp(locker), Is.True);
+            Assert.That(command.DevelopmentTrainingUnits[1].Navigation.Agent.Warp(locker), Is.True);
+            Assert.That(command.MoveDevelopmentLockerItem(buffSlot, deposit: true), Is.True);
+            Assert.That(command.ShareDevelopmentItem(buffSlot, command.DevelopmentTrainingUnits[1].DeploymentMember.Id), Is.True);
+            Assert.That(member.Inventory.Quantity(buffSlot), Is.EqualTo(1));
+            Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+            Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+            member = command.DevelopmentSkillMember;
+            Assert.That(command.DevelopmentFixedSupplies.Any(crate => crate.EntityId == fixedId), Is.False);
+            Assert.That(command.DevelopmentLocker.Count(healthUp.Id), Is.EqualTo(1));
+            Assert.That(command.DevelopmentTrainingUnits[1].Inventory.Count(healthUp.Id), Is.EqualTo(1));
+            Assert.That(command.MoveDevelopmentLockerItem(0, deposit: false), Is.True);
+            Assert.That(member.Inventory.Quantity(buffSlot), Is.EqualTo(2));
+            Assert.That(member.HealthEnhancementRemaining, Is.EqualTo(healthUp.Duration));
+            panel.Roster.Advance(healthUp.Duration);
+            Assert.That(member.MaximumHealth, Is.EqualTo(startHealth));
+            Assert.That(member.Health, Is.LessThanOrEqualTo(startHealth));
+            Assert.That(command.ActiveEncounter, Is.Null);
+
+            Object.Destroy(panel);
+            yield return null;
+        }
+    }
+}

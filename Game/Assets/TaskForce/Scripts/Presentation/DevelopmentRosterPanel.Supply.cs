@@ -17,7 +17,7 @@ namespace TaskForce.Rts
                 GUILayout.Label($"{Local("보급 도착", "Supplies arrive in")} {member.Logistics.SupplyRemaining(member.Clock):0.0}s");
                 if (GUILayout.Button(Local("보급 취소", "Cancel delivery"))) command.CancelDevelopmentSupply();
             }
-            if (command.DevelopmentSupplies.Count > 0)
+            if (command.DevelopmentSupplies.Count > 0 || command.DevelopmentFixedSupplies.Count > 0)
             {
                 GUILayout.Label(Local("같은 층에서 보급품 가까이 이동해 획득하세요.",
                     "Move near the supplies on the same floor to collect them."));
@@ -50,7 +50,7 @@ namespace TaskForce.Rts
                             $"{Local("공유 시야", "Shared reveal")} {area.Radius:0}m");
                 }
             }
-            foreach (var pile in command.DevelopmentSupplies.GroupBy(crate => crate.Position))
+            foreach (var pile in command.DevelopmentSupplies.Concat(command.DevelopmentFixedSupplies).GroupBy(crate => crate.Position))
             {
                 var position = camera.WorldToScreenPoint(pile.Key);
                 if (position.z < camera.nearClipPlane || ContainsPointer(position)) continue;

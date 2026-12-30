@@ -232,7 +232,8 @@ namespace TaskForce.Rts
                 }
                 GUI.enabled = true;
                 GUILayout.Label(Local("인벤토리", "Inventory") + $" ({state.Inventory.TotalSlots})");
-                for (int i = 0; i < state.Inventory.TotalSlots; i++)
+                if (Training) DrawTrainingInventory(state);
+                else for (int i = 0; i < state.Inventory.TotalSlots; i++)
                 {
                     var item = state.Inventory.At(i);
                     GUILayout.Label(item == null ? $"{i + 1}. {Local("비어 있음", "Empty")}" :
@@ -241,6 +242,51 @@ namespace TaskForce.Rts
                 if (!string.IsNullOrEmpty(GUI.tooltip)) GUILayout.Label(GUI.tooltip);
             }
             GUILayout.EndScrollView();
+        }
+
+        private void DrawTrainingInventory(DevelopmentRosterMember member)
+        {
+            bool eligible = CurrentSkillMember == member && !command.DevelopmentTrainingPaused && !InvestmentOpen;
+            var inventory = member.Inventory;
+            GUILayout.Label($"{Local("과적 기준", "Load threshold")} {inventory.ReserveLimit}");
+            if (member.HealthEnhancementRemaining > 0)
+                GUILayout.Label($"{Local("체력 강화", "Health boost")} {member.HealthEnhancementRemaining:0.0}s");
+            if (member.MobilityEnhancementRemaining > 0)
+                GUILayout.Label($"{Local("이동 강화", "Mobility boost")} {member.MobilityEnhancementRemaining:0.0}s");
+            for (int slot = 0; slot < inventory.Capacity; slot++)
+            {
+                var item = inventory.At(slot);
+                if (item == null) continue;
+                GUILayout.Label($"{slot + 1}. {item.Definition.Id} ×{inventory.Quantity(slot)}");
+                GUILayout.BeginHorizontal();
+                GUI.enabled = eligible && !inventory.IsUsing && UnitInventory.IsDevelopmentConsumable(item.Definition);
+                if (GUILayout.Button(Local("사용", "Use"))) command.UseDevelopmentItem(slot);
+                GUI.enabled = eligible && command.DevelopmentLockerAvailable && !inventory.IsUsing &&
+                    UnitCommand.DevelopmentFixedItem(item.Definition);
+                if (GUILayout.Button(Local("보관", "Store"))) command.MoveDevelopmentLockerItem(slot, deposit: true);
+                GUILayout.EndHorizontal();
+                foreach (var recipient in roster.Formation.Members)
+                {
+                    if (!eligible || inventory.IsUsing || !command.CanShareDevelopmentItem(slot, recipient.Id)) continue;
+                    GUI.enabled = true;
+                    if (GUILayout.Button($"{Local("양도", "Share")} · {recipient.Name}")) command.ShareDevelopmentItem(slot, recipient.Id);
+                }
+            }
+            GUI.enabled = eligible;
+            if (inventory.IsUsing && GUILayout.Button(Local("사용 취소", "Cancel item use"))) command.CancelDevelopmentItem();
+            if (member.ItemUseResult.HasValue) GUILayout.Label(member.ItemUseResult.Value.ToString());
+            if (command.DevelopmentLockerAvailable)
+            {
+                GUILayout.Label(Local("공용 보관함", "Shared locker"));
+                var locker = command.DevelopmentLocker;
+                for (int slot = 0; slot < locker.Capacity; slot++)
+                {
+                    var item = locker.At(slot);
+                    if (item != null && GUILayout.Button($"{Local("꺼내기", "Take")} · {item.Definition.Id} ×{locker.Quantity(slot)}"))
+                        command.MoveDevelopmentLockerItem(slot, deposit: false);
+                }
+            }
+            GUI.enabled = true;
         }
 
         private static string PreviewText(SkillRankData data)
