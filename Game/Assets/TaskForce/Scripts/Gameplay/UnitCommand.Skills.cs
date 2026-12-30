@@ -217,11 +217,8 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal void QueueSelectedMove(Vector3 target)
-        {
-            if (!IsMapPreview || !AcceptsWorldInput || Time.timeScale <= 0) return;
-            MoveFormation(target, queued: true);
-        }
+        internal MoveCommandResult QueueSelectedMove(Vector3 target) =>
+            IsMapPreview && AcceptsWorldInput ? MoveFormation(target, queued: true) : default;
 
         private bool TryQueuedMove(UnitNavigation navigation, Vector3 target, float range, bool requireContact = false, bool ordinaryTravel = false,
             MapFloorRules movementFloors = null)

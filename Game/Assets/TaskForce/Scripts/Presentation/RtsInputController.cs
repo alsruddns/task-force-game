@@ -906,9 +906,11 @@ namespace TaskForce.Rts
                 command.RejectInvalidDestination();
         }
 
-        private bool TryPickGround(Vector2 position, out Vector3 point)
+        private bool TryPickGround(Vector2 position, out Vector3 point) =>
+            TryPickGround(cameraController.ViewCamera.ScreenPointToRay(position), out point);
+
+        private bool TryPickGround(Ray ray, out Vector3 point)
         {
-            Ray ray = cameraController.ViewCamera.ScreenPointToRay(position);
             bool hitGround = TryPick(ray, movementRayMask, out var hit) &&
                 (groundMask.value & (1 << hit.collider.gameObject.layer)) != 0;
             point = hit.point;
@@ -920,15 +922,25 @@ namespace TaskForce.Rts
                 ? floors.Pick(ray, cameraController.ViewCamera.farClipPlane, mask, out hit)
                 : Physics.Raycast(ray, out hit, cameraController.ViewCamera.farClipPlane, mask, QueryTriggerInteraction.Ignore);
 
-        internal bool TryIssueMinimapMove(Vector2 world)
+        internal bool TryIssueMinimapMove(Vector2 world, bool append)
         {
-            if (selection.Selected.Count == 0 || HasWorldPointerGesture) return false;
-            if (!MapRoute.TryGround(world, out var point) || !command.MinimapLayout.Bounds.Contains(MapRoute.Flat(point)))
+            var map = command.MinimapLayout;
+            if (map == null || !command.AcceptsWorldInput || selection.Selected.Count == 0 || HasWorldPointerGesture)
+                return false;
+            if (!map.Bounds.Contains(world) || !TryPickMinimapGround(map, world, out var point) ||
+                !map.Bounds.Contains(MapRoute.Flat(point)))
             {
                 command.RejectInvalidDestination();
                 return false;
             }
-            return command.MoveSelected(point).MovedCount > 0;
+            return (append ? command.QueueSelectedMove(point) : command.MoveSelected(point)).MovedCount > 0;
+        }
+
+        private bool TryPickMinimapGround(Map01Layout map, Vector2 world, out Vector3 point)
+        {
+            if (command.FloorRules is not { } floors) return MapRoute.TryGround(world, out point);
+            float aboveVisibleFloor = map.floorHeight * (floors.DisplayedFloor + 1);
+            return TryPickGround(new Ray(new Vector3(world.x, aboveVisibleFloor, world.y), Vector3.down), out point);
         }
 
         private bool HasWorldPointerGesture => selecting || targeting || PreparingJump ||

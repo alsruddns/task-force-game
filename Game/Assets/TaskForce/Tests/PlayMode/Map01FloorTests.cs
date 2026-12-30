@@ -117,6 +117,37 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator MinimapUsesVisibleFloorAndCanAppendWithoutReplacingAcceptedMove()
+        {
+            var view = GameObject.Find("Floor View Button").GetComponent<Button>();
+            var input = command.GetComponent<RtsInputController>();
+            view.onClick.Invoke();
+            view.onClick.Invoke();
+            Assert.That(floors.DisplayedFloor, Is.EqualTo(2));
+            Assert.That(input.TryIssueMinimapMove(MapRoute.Flat(Anchor), append: false), Is.True);
+            var upperDestination = unit.Navigation.Destination;
+            Assert.That(floors.FloorAt(upperDestination), Is.EqualTo(2));
+
+            view.onClick.Invoke(); // Floor 3
+            view.onClick.Invoke(); // Automatic
+            view.onClick.Invoke(); // Floor 1
+            Assert.That(floors.DisplayedFloor, Is.EqualTo(1));
+            Assert.That(input.TryIssueMinimapMove(MapRoute.Flat(Anchor), append: true), Is.True);
+            Assert.That(unit.Navigation.Destination, Is.EqualTo(upperDestination));
+            Assert.That(unit.SkillOrders.Pending, Is.EqualTo(1));
+
+            var bounds = command.MinimapLayout.Bounds;
+            Assert.That(input.TryIssueMinimapMove(bounds.max + Vector2.one, append: false), Is.False);
+            Assert.That(unit.Navigation.Destination, Is.EqualTo(upperDestination));
+            Assert.That(unit.SkillOrders.Pending, Is.EqualTo(1));
+
+            Assert.That(input.TryIssueMinimapMove(MapRoute.Flat(Anchor), append: false), Is.True);
+            Assert.That(floors.FloorAt(unit.Navigation.Destination), Is.EqualTo(1));
+            Assert.That(unit.SkillOrders.Pending, Is.Zero);
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator SharedSightRespectsFloorAndSightZonesUntilAFlareRevealsThem()
         {
             Vector3 upper = Anchor + new Vector3(10, 10, 0);

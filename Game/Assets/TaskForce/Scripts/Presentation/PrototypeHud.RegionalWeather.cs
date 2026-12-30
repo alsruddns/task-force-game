@@ -205,7 +205,7 @@ namespace TaskForce.Rts
             if (MapNotesOpen) return button == PointerEventData.InputButton.Left && TryPickMapNotePoint(screen, eventCamera);
             if (button == PointerEventData.InputButton.Left) return TryPanMinimap(screen, eventCamera);
             return button == PointerEventData.InputButton.Right &&
-                TryMinimapClickPoint(screen, eventCamera, out var world) && input.TryIssueMinimapMove(world);
+                TryMinimapClickPoint(screen, eventCamera, out var world) && input.TryIssueMinimapMove(world, input.QueueModifierHeld);
         }
 
         internal bool TryPanMinimap(Vector2 screen, Camera eventCamera)
