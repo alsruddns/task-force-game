@@ -6,6 +6,37 @@ namespace TaskForce.Rts.Tests
     public sealed class DevelopmentVitalsTests
     {
         [Test]
+        public void BioRecoveryRestoreKeepsTheCastRateAndRejectsUnapprovedRates()
+        {
+            var state = new DevelopmentVitals("bio-enhanced-operative");
+            Train(state, GrowthSkill.W, 1);
+            state.ApplyDirectHealthLoss(325);
+            Assert.That(state.TryUseW(0), Is.True);
+            state.AdvanceTo(1);
+            Train(state, GrowthSkill.Training, 3);
+
+            string json = JsonUtility.ToJson(state.Capture());
+            var saved = JsonUtility.FromJson<DevelopmentVitalsCheckpoint>(json);
+            var restored = DevelopmentVitals.Restore(saved, 50);
+            Assert.That(restored, Is.Not.Null);
+            Assert.That(restored.WRemaining, Is.EqualTo(state.WRemaining));
+            Assert.That(restored.TryUseW(50), Is.False);
+            restored.AdvanceTo(52);
+            Assert.That(restored.RecoveryActive, Is.False);
+            Assert.That(restored.Health, Is.EqualTo(75 + 200 + 3 * MatchCoreRules.RecoveryPerSecond).Within(.0001));
+            double endedHealth = restored.Health;
+            restored.AdvanceTo(53);
+            Assert.That(restored.Health, Is.EqualTo(endedHealth + MatchCoreRules.RecoveryPerSecond).Within(.0001));
+
+            saved.recoveryRate = 100; // W2 has not been learned.
+            Assert.That(DevelopmentVitals.Restore(saved, 50), Is.Null);
+            saved.recoveryRate = 73;
+            Assert.That(DevelopmentVitals.Restore(saved, 50), Is.Null);
+            saved.recoveryRate = 0;
+            Assert.That(DevelopmentVitals.Restore(saved, 50), Is.Null);
+        }
+
+        [Test]
         public void PyroShieldAndMovementExpireAtTheirRestoredDeadlines()
         {
             var state = new DevelopmentVitals("pyro-specialist");

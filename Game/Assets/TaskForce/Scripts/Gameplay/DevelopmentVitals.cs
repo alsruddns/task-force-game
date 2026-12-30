@@ -128,8 +128,25 @@ namespace TaskForce.Rts
                 int rank = Progression.SkillRank(GrowthSkill.W);
                 if (rank == 0) return null;
                 return pyro ? (90, 90, PlasmaDuration, PlasmaShield[rank - 1], 0) :
-                    (70, 120, RegenerationDuration, 0, Regeneration[rank - 1] * (Training >= 3 ? 120 : 100) / 100);
+                    (70, 120, RegenerationDuration, 0, RegenerationTotal(rank, Training >= 3));
             }
+        }
+
+        private static int RegenerationTotal(int rank, bool trained) =>
+            Regeneration[rank - 1] * (trained ? 120 : 100) / 100;
+
+        private bool ValidSavedRecovery(double rate, double remaining)
+        {
+            if (remaining == 0) return rate == 0;
+            if (pyro || remaining > RegenerationDuration) return false;
+            int learnedRank = Progression.SkillRank(GrowthSkill.W);
+            for (int rank = 1; rank <= learnedRank; rank++)
+            {
+                // An effect keeps its cast value when W or B is invested during the recovery.
+                if (rate == RegenerationTotal(rank, false) / RegenerationDuration ||
+                    (Training >= 3 && rate == RegenerationTotal(rank, true) / RegenerationDuration)) return true;
+            }
+            return false;
         }
 
         internal SkillRankData? MovementPreview => pyro && SkillCatalog.Find("rifle-stimulant")
@@ -276,9 +293,9 @@ namespace TaskForce.Rts
             var state = new DevelopmentVitals(saved.role, progress, now) { HealthEnhancement = healthEnhancement, energyGear = gear };
             if (saved.health > state.MaximumHealth || saved.energy > state.MaximumEnergy ||
                 saved.shield > 1200 || saved.shieldRemaining > PlasmaDuration ||
-                saved.recoveryRate > 200 || saved.recoveryRemaining > RegenerationDuration ||
+                !state.ValidSavedRecovery(saved.recoveryRate, saved.recoveryRemaining) ||
                 saved.movementBonus > .2f || saved.movementRemaining > 7 ||
-                (state.pyro ? saved.protection || saved.recoveryRemaining > 0 :
+                (state.pyro ? saved.protection :
                     saved.shieldRemaining > 0 || saved.movementRemaining > 0) ||
                 (saved.protection && (saved.health <= 0 || saved.energy <= 0 || progress.SkillRank(GrowthSkill.E) == 0))) return null;
 
