@@ -41,12 +41,28 @@ namespace TaskForce.Rts.Tests
             var skill = ClassSkills.Resolve("javelin", GrowthSkill.Q);
             Assert.That(skill.Id, Is.EqualTo("javelin-explosive-training"));
             Assert.That(skill.Passive, Is.True);
-            Assert.That(skill.Implemented, Is.False);
+            Assert.That(skill.Implemented, Is.True);
             Assert.That(virtualAmount * skill.PassiveEffectMultiplier(GameEffectCategory.Burst, level),
                 Is.EqualTo(value).Within(.00001));
             Assert.That(skill.PassiveEffectMultiplier(GameEffectCategory.Unclassified, level), Is.EqualTo(1));
             var other = ClassSkills.Resolve(ClassSkills.Rifleman, GrowthSkill.Q);
             Assert.That(other.PassiveEffectMultiplier(GameEffectCategory.Burst, level), Is.EqualTo(1));
+        }
+
+        [TestCase(1, 2000)]
+        [TestCase(2, 3000)]
+        [TestCase(3, 4000)]
+        [TestCase(4, 5000)]
+        public void JavelinEUsesApprovedGenericAreaValues(int level, int hp)
+        {
+            var skill = ClassSkills.Resolve("javelin", GrowthSkill.E);
+            Assert.That(skill, Is.SameAs(ClassSkills.JavelinAreaRocket));
+            Assert.That(skill.Implemented, Is.True);
+            Assert.That(skill.Target, Is.EqualTo(SkillTargetKind.MapPoint));
+            Assert.That(skill.Delivery, Is.EqualTo(SkillDelivery.Instant));
+            Assert.That(skill.TryGetRank(level, out var rank), Is.True);
+            Assert.That((rank.AreaHealthLoss, rank.Energy, rank.Cooldown, rank.Range, rank.AreaRadius),
+                Is.EqualTo((hp, 40, 30d, 600f, 60f)));
         }
 
         [TestCase(1, .10f)]

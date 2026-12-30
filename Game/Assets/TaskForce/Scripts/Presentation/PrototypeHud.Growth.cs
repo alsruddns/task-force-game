@@ -184,7 +184,7 @@ namespace TaskForce.Rts
                     {
                         name = $"{skill} {UiText.Get(definition.LabelKey)}";
                         double bonus = (definition.PassiveEffectMultiplier(definition.PassiveEffectCategory, rank) - 1) * 100;
-                        values = UiText.Get("GrowthEffectPreview", bonus);
+                        values = UiText.Get(definition.Implemented ? "GrowthEffectActive" : "GrowthEffectPreview", bonus);
                         if (rank < GrowthInvestment.Limit)
                         {
                             double nextBonus = (definition.PassiveEffectMultiplier(definition.PassiveEffectCategory, rank + 1) - 1) * 100;

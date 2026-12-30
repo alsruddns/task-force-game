@@ -128,7 +128,19 @@ namespace TaskForce.Rts
         internal bool CanApplyMonsterAreaStatus(Vector3 center) =>
             encounter.PlacementFloors?.TryResolveAreaFloor(center, out _) == true;
 
-        internal bool TryApplyMonsterAreaHealthStatus(Vector3 center, SkillRankData rank)
+        internal double AreaHealthStatusAmount(SkillRankData rank, GameEffectCategory category)
+        {
+            if (category == GameEffectCategory.Unclassified) return rank.AreaHealthLoss;
+
+            var passive = ClassSkills.Resolve(ClassRole, GrowthSkill.Q);
+            double multiplier = passive?.Implemented == true
+                ? passive.PassiveEffectMultiplier(category, ClassRank(GrowthSkill.Q))
+                : 1;
+            return rank.AreaHealthLoss * multiplier;
+        }
+
+        internal bool TryApplyMonsterAreaHealthStatus(Vector3 center, SkillRankData rank,
+            GameEffectCategory category = GameEffectCategory.Unclassified)
         {
             var floors = encounter.PlacementFloors;
             if (floors == null || (rank.Range > 0 && !WithinStatusSkillRange(center, rank)) ||
@@ -136,13 +148,14 @@ namespace TaskForce.Rts
 
             var point = MapRoute.Flat(center);
             float radiusSquared = rank.AreaRadius * rank.AreaRadius;
+            double amount = AreaHealthStatusAmount(rank, category);
             // A status tick can remove a creature from the encounter.
             foreach (var creature in encounter.Actors.ToArray())
             {
                 if (!IsValidMonsterStatusTarget(creature)) continue;
                 var position = creature.transform.position;
                 if ((MapRoute.Flat(position) - point).sqrMagnitude <= radiusSquared && floors.FloorAt(position) == floor)
-                    creature.ReceiveDirectHealthDamage(rank.AreaHealthLoss, origin: MatchDamageOrigin.Status);
+                    creature.ReceiveDirectHealthDamage(amount, origin: MatchDamageOrigin.Status);
             }
             return true;
         }

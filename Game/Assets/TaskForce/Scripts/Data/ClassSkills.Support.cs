@@ -89,12 +89,18 @@ namespace TaskForce.Rts
             {
                 new SkillRankData(0, 0, passiveEffectBonus: .05), new SkillRankData(0, 0, passiveEffectBonus: .10),
                 new SkillRankData(0, 0, passiveEffectBonus: .15), new SkillRankData(0, 0, passiveEffectBonus: .20)
-            }, null, passive: true, labelKey: "SkillJavelinExplosiveTraining", implemented: false,
+            }, null, passive: true, labelKey: "SkillJavelinExplosiveTraining",
             passiveEffectCategory: GameEffectCategory.Burst);
 
-        private static readonly SkillDefinition JavelinAreaRocket = new("javelin-area-rocket", GrowthSkill.E, 1,
-            SkillDelivery.Instant, SkillTargetKind.Point, new[] { new SkillRankData(40, 30, range: 600, areaRadius: 60) }, null,
-            labelKey: "SkillJavelinAreaRocket", implemented: false);
+        internal static readonly SkillDefinition JavelinAreaRocket = new("javelin-area-rocket", GrowthSkill.E, 1,
+            SkillDelivery.Instant, SkillTargetKind.MapPoint, new SkillRankData[]
+            {
+                new(40, 30, range: 600, areaRadius: 60, areaHealthLoss: 2000),
+                new(40, 30, range: 600, areaRadius: 60, areaHealthLoss: 3000),
+                new(40, 30, range: 600, areaRadius: 60, areaHealthLoss: 4000),
+                new(40, 30, range: 600, areaRadius: 60, areaHealthLoss: 5000)
+            }, null, labelKey: "SkillJavelinAreaRocket",
+            tryCommit: (actor, target, rank) => actor.TryApplyMonsterAreaHealthStatus(target.Point, rank, GameEffectCategory.Burst));
         private static readonly SkillDefinition RiotTraining = CombatPassive("riot-suppression", GrowthSkill.Q, "SkillRiotTraining");
 
         internal static readonly SkillDefinition Firepower = new("machine-firepower", GrowthSkill.E, 1,

@@ -5834,9 +5834,9 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator JavelinQShowsPendingCategoryPreviewAndRestoresInvestment()
+        public IEnumerator JavelinEAppliesCategoryBonusAtBoundaryAndRestoresState()
         {
-            const string team = "Javelin passive preview";
+            const string team = "Javelin area and passive";
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
             var command = Object.FindFirstObjectByType<UnitCommand>();
@@ -5860,27 +5860,85 @@ namespace TaskForce.Rts.Tests
             var hud = Object.FindFirstObjectByType<PrototypeHud>();
             Assert.That(hud.ToggleSkillInvestment(), Is.True);
             Assert.That(GameObject.Find("Growth Q").GetComponent<Text>().text,
-                Does.Contain(UiText.Get("GrowthEffectPreview", 0)).And.Contain(UiText.Get("GrowthEffectPreviewNext", 5)));
+                Does.Contain(UiText.Get("GrowthEffectActive", 0)).And.Contain(UiText.Get("GrowthEffectPreviewNext", 5)));
             Click("Invest Q");
             Click("Invest Q");
             Assert.That(unit.Progression.SkillRank(GrowthSkill.Q), Is.EqualTo(2));
             Assert.That(GameObject.Find("Growth Q").GetComponent<Text>().text,
-                Does.Contain(UiText.Get("GrowthEffectPreview", 10)).And.Contain(UiText.Get("GrowthEffectPreviewNext", 15)));
+                Does.Contain(UiText.Get("GrowthEffectActive", 10)).And.Contain(UiText.Get("GrowthEffectPreviewNext", 15)));
+            for (int rank = 0; rank < 4; rank++) Click("Invest E");
+            Assert.That(unit.Progression.SkillRank(GrowthSkill.E), Is.EqualTo(4));
             Assert.That(hud.ToggleSkillInvestment(), Is.True);
-            var skill = command.ActiveDefinition(GrowthSkill.Q);
-            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Status, Is.EqualTo(SkillResult.Unsupported));
+
+            var encounter = command.ActiveEncounter;
+            var actor = unit.GetComponent<Combatant>();
+            var input = command.GetComponent<RtsInputController>();
+            var skill = command.ActiveDefinition(GrowthSkill.E);
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var origin), Is.True);
+            Assert.That(unit.Navigation.Agent.Warp(origin), Is.True);
+            var center = unit.transform.position + Vector3.forward * 600;
+            Assert.That(encounter.PlacementFloors.TryResolveAreaFloor(center, out _), Is.True);
+            var edge = SpawnStill(center + Vector3.right * 60);
+            var outside = SpawnStill(center + Vector3.right * 60.25f);
+            var edgeId = edge.WorldEntityId;
+            var outsideId = outside.WorldEntityId;
+            double edgeHP = edge.Health, outsideHP = outside.Health;
+            yield return new WaitForSecondsRealtime(.15f);
+            double mp = actor.Energy;
+
+            Click("Skill E");
+            Assert.That(input.AimingSkill, Is.True);
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(Cast(center + Vector3.forward * .25f), Is.EqualTo(SkillResult.InvalidTarget));
+            Assert.That(Cast(unit.transform.position + Vector3.up * 20), Is.EqualTo(SkillResult.InvalidTarget));
+            Assert.That(edge.Health, Is.EqualTo(edgeHP));
+            Assert.That(actor.Energy, Is.EqualTo(mp));
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.Zero);
+            Assert.That(actor.TrySpendEnergy(mp), Is.True);
+            Assert.That(Cast(center), Is.EqualTo(SkillResult.Energy));
+            Assert.That(edge.Health, Is.EqualTo(edgeHP));
+            actor.ReceiveInstallationEnergy(mp);
+
+            Assert.That(Cast(center), Is.EqualTo(SkillResult.Applied));
+            Assert.That(actor.Energy, Is.EqualTo(mp - 40));
+            Assert.That(edge.Health, Is.EqualTo(edgeHP - 5500).Within(.001));
+            Assert.That(outside.Health, Is.EqualTo(outsideHP));
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.EqualTo(30).Within(.001));
+            Assert.That(Cast(center), Is.EqualTo(SkillResult.Cooldown));
 
             yield return SaveGeneratorAndReturn(profile, team);
-            (command, _) = ContinueGeneratorSave(profile, team);
-            yield return new WaitForSeconds(.15f);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, team);
+            encounter = command.ActiveEncounter;
+            edge = encounter.Actors.Single(row => row.WorldEntityId == edgeId);
+            outside = encounter.Actors.Single(row => row.WorldEntityId == outsideId);
             unit = command.SquadMembers.Single();
-            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            actor = unit.GetComponent<Combatant>();
+            var member = saved.squad.members.Single();
+            Assert.That(member.deferred, Is.Empty);
+            Assert.That(actor.Energy, Is.EqualTo(member.energy));
             Assert.That(unit.Progression.SkillRank(GrowthSkill.Q), Is.EqualTo(2));
-            Assert.That(command.ActiveDefinition(GrowthSkill.Q).PassiveEffectMultiplier(
-                GameEffectCategory.Burst, unit.Progression.SkillRank(GrowthSkill.Q)), Is.EqualTo(1.10).Within(.00001));
-            hud = Object.FindFirstObjectByType<PrototypeHud>();
-            Assert.That(hud.ToggleSkillInvestment(), Is.True);
-            Assert.That(GameObject.Find("Growth Q").GetComponent<Text>().text, Does.Contain(UiText.Get("GrowthEffectPreview", 10)));
+            Assert.That(unit.Progression.SkillRank(GrowthSkill.E), Is.EqualTo(4));
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Seconds,
+                Is.EqualTo(member.skills.Single(row => row.id == skill.Id).remaining).Within(.001));
+            unit.SkillOrders.Advance(Time.timeAsDouble + 30);
+            Assert.That(edge.Health, Is.EqualTo(edgeHP - 5500).Within(.001));
+            Assert.That(outside.Health, Is.EqualTo(outsideHP));
+
+            Combatant SpawnStill(Vector3 point)
+            {
+                var creature = encounter.SpawnMonster(point, "titan");
+                Assert.That(creature, Is.Not.Null);
+                creature.SetOrder(Order.Stop);
+                return creature;
+            }
+
+            SkillResult Cast(Vector3 point)
+            {
+                input.PressSkill(GrowthSkill.E, append: false);
+                Assert.That(input.AimingSkill, Is.True);
+                return input.SubmitAimedSkill(new SkillTarget(point));
+            }
         }
 
         [UnityTest]

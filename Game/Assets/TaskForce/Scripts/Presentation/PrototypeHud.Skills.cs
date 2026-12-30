@@ -197,11 +197,15 @@ namespace TaskForce.Rts
                     details = UiText.Get("SkillMachineSecondaryHealthTooltip", label, rank.AreaRadius,
                         rank.SecondaryHealthFraction * 100, ClassSkills.MachineSecondaryHealthEnergyPerSecond);
                 }
-                else if (definition == ClassSkills.RifleAreaStatus || definition == ClassSkills.RiotAreaStatus)
+                else if (definition == ClassSkills.RifleAreaStatus || definition == ClassSkills.RiotAreaStatus ||
+                    definition == ClassSkills.JavelinAreaRocket)
                 {
                     expandedDetails = true;
+                    double amount = definition == ClassSkills.JavelinAreaRocket
+                        ? actor.AreaHealthStatusAmount(rank, GameEffectCategory.Burst)
+                        : rank.AreaHealthLoss;
                     details = UiText.Get(rank.Range > 0 ? "SkillLimitedAreaHealthTooltip" : "SkillAreaHealthTooltip",
-                        label, rank.AreaRadius, rank.AreaHealthLoss, rank.Energy, rank.Cooldown, rank.Range);
+                        label, rank.AreaRadius, amount, rank.Energy, rank.Cooldown, rank.Range);
                 }
                 else if (definition == ClassSkills.MachineTimedArea)
                 {
