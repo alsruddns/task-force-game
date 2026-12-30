@@ -197,6 +197,11 @@ MonoBehaviour:
       definitionId: javelin-area-rocket
       investment: 2
       requiredRank: 1
+    - auxiliary: 0
+      slot: 3
+      definitionId: javelin-heavy-area-status
+      investment: 3
+      requiredRank: 1
     - auxiliary: 1
       slot: 0
       definitionId: self-aid

@@ -5834,9 +5834,16 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator JavelinEAppliesCategoryBonusAtBoundaryAndRestoresState()
+        public IEnumerator JavelinEAppliesCategoryBonusAtBoundaryAndRestoresState() =>
+            CheckJavelinArea(GrowthSkill.E, 600, 60, 40, 5500);
+
+        [UnityTest]
+        public IEnumerator JavelinRAppliesCategoryBonusAtBoundaryAndRestoresState() =>
+            CheckJavelinArea(GrowthSkill.R, 900, 15, 90, 8800);
+
+        private IEnumerator CheckJavelinArea(GrowthSkill slot, float range, float radius, int cost, int result)
         {
-            const string team = "Javelin area and passive";
+            string team = "Javelin area and passive " + slot;
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
             var command = Object.FindFirstObjectByType<UnitCommand>();
@@ -5866,27 +5873,27 @@ namespace TaskForce.Rts.Tests
             Assert.That(unit.Progression.SkillRank(GrowthSkill.Q), Is.EqualTo(2));
             Assert.That(GameObject.Find("Growth Q").GetComponent<Text>().text,
                 Does.Contain(UiText.Get("GrowthEffectActive", 10)).And.Contain(UiText.Get("GrowthEffectPreviewNext", 15)));
-            for (int rank = 0; rank < 4; rank++) Click("Invest E");
-            Assert.That(unit.Progression.SkillRank(GrowthSkill.E), Is.EqualTo(4));
+            for (int rank = 0; rank < 4; rank++) Click("Invest " + slot);
+            Assert.That(unit.Progression.SkillRank(slot), Is.EqualTo(4));
             Assert.That(hud.ToggleSkillInvestment(), Is.True);
 
             var encounter = command.ActiveEncounter;
             var actor = unit.GetComponent<Combatant>();
             var input = command.GetComponent<RtsInputController>();
-            var skill = command.ActiveDefinition(GrowthSkill.E);
+            var skill = command.ActiveDefinition(slot);
             Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var origin), Is.True);
             Assert.That(unit.Navigation.Agent.Warp(origin), Is.True);
-            var center = unit.transform.position + Vector3.forward * 600;
+            var center = unit.transform.position + Vector3.forward * range;
             Assert.That(encounter.PlacementFloors.TryResolveAreaFloor(center, out _), Is.True);
-            var edge = SpawnStill(center + Vector3.right * 60);
-            var outside = SpawnStill(center + Vector3.right * 60.25f);
+            var edge = SpawnStill(center + Vector3.right * radius);
+            var outside = SpawnStill(center + Vector3.right * (radius + .25f));
             var edgeId = edge.WorldEntityId;
             var outsideId = outside.WorldEntityId;
             double edgeHP = edge.Health, outsideHP = outside.Health;
             yield return new WaitForSecondsRealtime(.15f);
             double mp = actor.Energy;
 
-            Click("Skill E");
+            Click("Skill " + slot);
             Assert.That(input.AimingSkill, Is.True);
             Assert.That(input.HandleEscape(), Is.True);
             Assert.That(Cast(center + Vector3.forward * .25f), Is.EqualTo(SkillResult.InvalidTarget));
@@ -5900,8 +5907,8 @@ namespace TaskForce.Rts.Tests
             actor.ReceiveInstallationEnergy(mp);
 
             Assert.That(Cast(center), Is.EqualTo(SkillResult.Applied));
-            Assert.That(actor.Energy, Is.EqualTo(mp - 40));
-            Assert.That(edge.Health, Is.EqualTo(edgeHP - 5500).Within(.001));
+            Assert.That(actor.Energy, Is.EqualTo(mp - cost));
+            Assert.That(edge.Health, Is.EqualTo(edgeHP - result).Within(.001));
             Assert.That(outside.Health, Is.EqualTo(outsideHP));
             Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.EqualTo(30).Within(.001));
             Assert.That(Cast(center), Is.EqualTo(SkillResult.Cooldown));
@@ -5918,11 +5925,11 @@ namespace TaskForce.Rts.Tests
             Assert.That(member.deferred, Is.Empty);
             Assert.That(actor.Energy, Is.EqualTo(member.energy));
             Assert.That(unit.Progression.SkillRank(GrowthSkill.Q), Is.EqualTo(2));
-            Assert.That(unit.Progression.SkillRank(GrowthSkill.E), Is.EqualTo(4));
+            Assert.That(unit.Progression.SkillRank(slot), Is.EqualTo(4));
             Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Seconds,
                 Is.EqualTo(member.skills.Single(row => row.id == skill.Id).remaining).Within(.001));
             unit.SkillOrders.Advance(Time.timeAsDouble + 30);
-            Assert.That(edge.Health, Is.EqualTo(edgeHP - 5500).Within(.001));
+            Assert.That(edge.Health, Is.EqualTo(edgeHP - result).Within(.001));
             Assert.That(outside.Health, Is.EqualTo(outsideHP));
 
             Combatant SpawnStill(Vector3 point)
@@ -5935,7 +5942,7 @@ namespace TaskForce.Rts.Tests
 
             SkillResult Cast(Vector3 point)
             {
-                input.PressSkill(GrowthSkill.E, append: false);
+                input.PressSkill(slot, append: false);
                 Assert.That(input.AimingSkill, Is.True);
                 return input.SubmitAimedSkill(new SkillTarget(point));
             }

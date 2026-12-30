@@ -17,7 +17,7 @@ namespace TaskForce.Rts.Tests
         [TestCase("scout", "rifle-marksmanship,recon-radar,scout-item-radar,recon-leap", "self-aid,recon-stealth,training-binoculars,-")]
         [TestCase("radio-operator", "rifle-marksmanship,radio-network,radio-map-survey,-", "self-aid,training-flare,training-supply-support,-")]
         [TestCase("machine-gunner", "rifle-marksmanship,machine-incendiary,machine-firepower,machine-timed-area", "self-aid,-,-,-")]
-        [TestCase("javelin", "javelin-explosive-training,-,javelin-area-rocket,-", "self-aid,-,training-binoculars,-")]
+        [TestCase("javelin", "javelin-explosive-training,-,javelin-area-rocket,javelin-heavy-area-status", "self-aid,-,training-binoculars,-")]
         [TestCase("engineer", "engineer-barricade,-,-,engineer-support-companion", "self-aid,engineer-repair,-,-")]
         [TestCase("riot-control", "riot-suppression,riot-area-status,riot-stun-area,riot-breakthrough", "self-aid,-,-,-")]
         [TestCase("sniper", "sniper-marksmanship,sniper-vulnerability,sniper-mode-selector,sniper-focused-status", "self-aid,-,training-binoculars,-")]
@@ -63,6 +63,22 @@ namespace TaskForce.Rts.Tests
             Assert.That(skill.TryGetRank(level, out var rank), Is.True);
             Assert.That((rank.AreaHealthLoss, rank.Energy, rank.Cooldown, rank.Range, rank.AreaRadius),
                 Is.EqualTo((hp, 40, 30d, 600f, 60f)));
+        }
+
+        [TestCase(1, 5000, 60)]
+        [TestCase(2, 6000, 70)]
+        [TestCase(3, 7000, 80)]
+        [TestCase(4, 8000, 90)]
+        public void JavelinRUsesApprovedGenericAreaValues(int level, int hp, int mp)
+        {
+            var skill = ClassSkills.Resolve("javelin", GrowthSkill.R);
+            Assert.That(skill, Is.SameAs(ClassSkills.JavelinHeavyAreaStatus));
+            Assert.That(skill.Implemented, Is.True);
+            Assert.That(skill.Target, Is.EqualTo(SkillTargetKind.MapPoint));
+            Assert.That(skill.Delivery, Is.EqualTo(SkillDelivery.Instant));
+            Assert.That(skill.TryGetRank(level, out var rank), Is.True);
+            Assert.That((rank.AreaHealthLoss, rank.Energy, rank.Cooldown, rank.Range, rank.AreaRadius),
+                Is.EqualTo((hp, mp, 30d, 900f, 15f)));
         }
 
         [TestCase(1, .10f)]

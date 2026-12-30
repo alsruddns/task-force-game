@@ -101,6 +101,16 @@ namespace TaskForce.Rts
                 new(40, 30, range: 600, areaRadius: 60, areaHealthLoss: 5000)
             }, null, labelKey: "SkillJavelinAreaRocket",
             tryCommit: (actor, target, rank) => actor.TryApplyMonsterAreaHealthStatus(target.Point, rank, GameEffectCategory.Burst));
+        internal static readonly SkillDefinition JavelinHeavyAreaStatus = new("javelin-heavy-area-status", GrowthSkill.R, 1,
+            SkillDelivery.Instant, SkillTargetKind.MapPoint, new SkillRankData[]
+            {
+                new(60, 30, range: 900, areaRadius: 15, areaHealthLoss: 5000),
+                new(70, 30, range: 900, areaRadius: 15, areaHealthLoss: 6000),
+                new(80, 30, range: 900, areaRadius: 15, areaHealthLoss: 7000),
+                new(90, 30, range: 900, areaRadius: 15, areaHealthLoss: 8000)
+            }, null, labelKey: "SkillJavelinHeavyAreaStatus",
+            tryCommit: (actor, target, rank) => actor.TryApplyMonsterAreaHealthStatus(target.Point, rank, GameEffectCategory.Burst));
+
         private static readonly SkillDefinition RiotTraining = CombatPassive("riot-suppression", GrowthSkill.Q, "SkillRiotTraining");
 
         internal static readonly SkillDefinition Firepower = new("machine-firepower", GrowthSkill.E, 1,

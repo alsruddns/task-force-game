@@ -96,7 +96,7 @@ namespace TaskForce.Rts
             {
                 RifleAreaStatus, RifleStimulant, MedicStimulant,
                 ReconRadar, ItemRadar, ReconLeap, RadioNetwork, RadioSurvey,
-                MachineIncendiary, Firepower, MachineTimedArea, RiotTraining, RiotAreaStatus, RiotStunArea, RiotBreakthrough, SniperVulnerability, SniperModeSelector, SniperFocusedStatus, EngineerBarricade, EngineerCompanion, JavelinExplosiveTraining, JavelinAreaRocket,
+                MachineIncendiary, Firepower, MachineTimedArea, RiotTraining, RiotAreaStatus, RiotStunArea, RiotBreakthrough, SniperVulnerability, SniperModeSelector, SniperFocusedStatus, EngineerBarricade, EngineerCompanion, JavelinExplosiveTraining, JavelinAreaRocket, JavelinHeavyAreaStatus,
                 TrainingFlare, TrainingBinoculars, ReconStealth, InstallationRepair, RadioSupply
             };
 

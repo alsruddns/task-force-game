@@ -577,6 +577,7 @@ namespace TaskForce.Rts
             ["SkillMachineIncendiary"] = ("Incendiary rounds", "소이탄"),
             ["SkillJavelinExplosiveTraining"] = ("Explosive training", "폭발물 훈련"),
             ["SkillJavelinAreaRocket"] = ("Area rocket", "광역 로켓"),
+            ["SkillJavelinHeavyAreaStatus"] = ("Anti-armor strike", "대전차 공격"),
             ["SkillVeteran"] = ("Veteran: reload −{0}%", "베테랑: 재장전 −{0}%"),
             ["SkillAmmoManagement"] = ("Ammo management", "탄약 관리"),
             ["TraitsShort"] = ("Traits", "특성"),
