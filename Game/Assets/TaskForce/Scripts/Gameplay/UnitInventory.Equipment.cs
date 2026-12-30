@@ -3,7 +3,7 @@ namespace TaskForce.Rts
     internal sealed partial class UnitInventory
     {
         private PartClass? detaching;
-        // The F7 catalog selection is presentation inventory. The existing equipment stays in PrimarySlot.
+        // F7 catalog gear owns its character stat bonuses separately from the legacy PrimarySlot.
         internal ItemInstance DisplayEquipment { get; private set; }
 
         internal ItemInstance ItemForInventoryUi(int slot) => slot == PrimarySlot ? DisplayEquipment ?? At(slot) : At(slot);

@@ -11426,7 +11426,7 @@ namespace TaskForce.Rts.Tests
                 "engineer" => (PrimaryClass.CloseRange, "Add Engineer (4 max)",
                     new[] { "primary.morrow", "primary.bastion", "primary.reaver", "primary.rampart" }, "190", "220", "120"),
                 "machine-gunner" => (PrimaryClass.Support, "Add Machine Gunner (4 max)",
-                    new[] { "primary.tempest", "primary.cyclone" }, "110", "130", "250"),
+                    new[] { "primary.cyclone", "primary.tempest" }, "140", "190", "300"),
                 _ => (PrimaryClass.Rifle, "",
                     new[] { "primary.vesper", "primary.rook", "primary.aegis", "primary.swift" }, "115", "130", "250")
             };
@@ -11456,6 +11456,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(command.Display.Shortcuts.Bind(ShortcutAction.Inventory, Key.None, out _),
                 Is.EqualTo(ShortcutBindResult.Applied));
             var original = donor.Inventory.At(UnitInventory.PrimarySlot).InstanceId;
+            float replacementBonus = role is "rifleman" or "machine-gunner" ? .5f : 0;
 
             encounter.AdvanceFarm(899);
             Assert.That(ItemsOnGround(), Is.Empty);
@@ -11475,7 +11476,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(item.Definition.Category, Is.EqualTo(category));
             yield return null;
             var slot = GameObject.Find("Inventory F1");
-            Assert.That(slot.GetComponentInChildren<Text>().text, Does.Contain(firstLabel).And.Contain("LV2"));
+            Assert.That(slot.GetComponentInChildren<Text>().text, Does.Contain(firstLabel).And.Contain("LV" + item.Definition.Level));
             slot.GetComponent<EventTrigger>().OnPointerEnter(null);
             Assert.That(GameObject.Find("Inventory Damage Tooltip").GetComponent<Text>().text,
                 Does.Contain(min).And.Contain(max).And.Contain(range));
@@ -11491,7 +11492,11 @@ namespace TaskForce.Rts.Tests
             Assert.That(recipient.Navigation.Agent.Warp(otherCrate.Position), Is.True);
             Assert.That(encounter.TakeTargetedSupply(donor, otherCrate, otherCrate.Revision), Is.EqualTo(SupplyActionResult.Collected));
             var replacement = donor.Inventory.At(0);
+            float donorWalk = donor.GetComponent<Combatant>().WalkSpeed;
+            float recipientWalk = recipient.GetComponent<Combatant>().WalkSpeed;
+            AssertWalk(donor, donorWalk, item);
             Assert.That(command.MoveInventory(donor, 0, UnitInventory.PrimarySlot, 1), Is.EqualTo(SupplyActionResult.DisplayEquipped));
+            AssertWalk(donor, donorWalk + replacementBonus, replacement);
             Assert.That(donor.Inventory.DisplayEquipment, Is.SameAs(replacement));
             Assert.That(donor.Inventory.At(0), Is.SameAs(item), "Replacement returns the previous display item to the vacated slot.");
             Assert.That(donor.Inventory.At(UnitInventory.PrimarySlot).InstanceId, Is.EqualTo(original));
@@ -11502,7 +11507,9 @@ namespace TaskForce.Rts.Tests
             Assert.That(command.DropInventory(donor, 1, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
             Assert.That(command.UseInventorySlot(UnitInventory.PrimarySlot), Is.EqualTo(SupplyActionResult.DisplayUnequipped));
             Assert.That(donor.Inventory.At(1), Is.SameAs(replacement));
+            AssertWalk(donor, donorWalk, null);
             Assert.That(command.UseInventorySlot(1), Is.EqualTo(SupplyActionResult.DisplayEquipped));
+            AssertWalk(donor, donorWalk + replacementBonus, replacement);
 
             FillPack(recipient);
             Assert.That(command.TransferInventory(donor, recipient, UnitInventory.PrimarySlot, 1),
@@ -11515,8 +11522,11 @@ namespace TaskForce.Rts.Tests
                 Is.EqualTo(SupplyActionResult.ItemsTransferred));
             Assert.That(donor.Inventory.DisplayEquipment, Is.Null);
             Assert.That(recipient.Inventory.At(0), Is.SameAs(replacement));
+            AssertWalk(donor, donorWalk, null);
+            AssertWalk(recipient, recipientWalk, null);
             selection.SelectSingle(recipient, false);
             Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.DisplayEquipped));
+            AssertWalk(recipient, recipientWalk + replacementBonus, replacement);
 
             const string save = "Equipment catalog mount";
             yield return SaveGeneratorAndReturn(profile, save);
@@ -11526,6 +11536,8 @@ namespace TaskForce.Rts.Tests
             donor = command.SquadMembers[0];
             recipient = command.SquadMembers[1];
             Assert.That(recipient.Inventory.DisplayEquipment.InstanceId, Is.EqualTo(replacement.InstanceId));
+            AssertWalk(recipient, recipientWalk + replacementBonus, replacement);
+            AssertWalk(donor, donorWalk, null);
             Assert.That(donor.Inventory.At(0).InstanceId, Is.EqualTo(item.InstanceId));
             Assert.That(donor.Inventory.At(UnitInventory.PrimarySlot).InstanceId, Is.EqualTo(original));
             Assert.That(saved.entities.farm.displayEquipmentTierThree.Select(row => row.count), Is.All.InRange(1, 2));
@@ -11538,10 +11550,19 @@ namespace TaskForce.Rts.Tests
             var dropped = encounter.SupplyCrates.Single(row => row.Source == SupplySource.Dropped &&
                 row.Equipment?.Id == replacement.Definition.Id);
             Assert.That(recipient.Inventory.DisplayEquipment, Is.Null);
+            AssertWalk(recipient, recipientWalk, null);
             Assert.That(recipient.Inventory.At(UnitInventory.PrimarySlot).Definition.Id, Is.EqualTo(baseline));
             Assert.That(recipient.Navigation.Agent.Warp(dropped.Position), Is.True);
             Assert.That(encounter.TakeTargetedSupply(recipient, dropped, dropped.Revision), Is.EqualTo(SupplyActionResult.Collected));
             Assert.That(recipient.Inventory.At(0).InstanceId, Is.EqualTo(replacement.InstanceId));
+
+            static void AssertWalk(SquadUnit unit, float expected, ItemInstance displayed)
+            {
+                var actor = unit.GetComponent<Combatant>();
+                Assert.That(actor.EquippedCatalogStats, Is.EqualTo(displayed?.Definition.CatalogStats));
+                Assert.That(actor.WalkSpeed, Is.EqualTo(expected).Within(.001));
+                Assert.That(unit.Navigation.Agent.speed, Is.EqualTo(expected).Within(.001));
+            }
 
             static void FillPack(SquadUnit unit)
             {

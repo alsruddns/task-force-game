@@ -36,7 +36,13 @@ namespace TaskForce.Rts.Tests
             Assert.That(ApprovedEquipmentCatalog.TryGet("primary.rook", out var rook), Is.True);
             Assert.That(rook.DesignValues.Value.Move, Is.EqualTo(.05f));
             Assert.That(ApprovedEquipmentCatalog.TryGet("primary.sentinel", out var sentinel), Is.True);
-            Assert.That(sentinel.DesignValues.Value.CriticalPoints, Is.EqualTo(15));
+            Assert.That(sentinel.DesignValues.Value.ApprovedCriticalPoints, Is.EqualTo(15));
+            var display = entries.Where(entry => entry.Status == EquipmentCatalogStatus.FarmDisplay).ToArray();
+            Assert.That(display, Has.Length.EqualTo(14));
+            Assert.That(display.Where(entry => entry.DesignValues.Value.Move != 0).Select(entry => entry.Id),
+                Is.EquivalentTo(new[] { "primary.rook", "primary.tempest" }));
+            Assert.That(display.Where(entry => entry.DesignValues.Value.ApprovedCriticalPoints == null).Select(entry => entry.Id),
+                Is.EquivalentTo(new[] { "primary.aegis", "primary.swift" }));
             Assert.That(entries.Count(entry => !entry.IsPart && entry.Status != EquipmentCatalogStatus.Future), Is.EqualTo(19));
             Assert.That(entries.Count(entry => !entry.IsPart && entry.Status == EquipmentCatalogStatus.Future), Is.EqualTo(5));
             Assert.That(entries.Count(entry => entry.IsPart && entry.Status != EquipmentCatalogStatus.Future), Is.EqualTo(10));
@@ -50,6 +56,13 @@ namespace TaskForce.Rts.Tests
                 Assert.That(entry.Korean, Is.Not.Empty, entry.Id);
                 var runtime = InventoryCatalog.FindPickup(entry.Id);
                 if (entry.Status == EquipmentCatalogStatus.Future) Assert.That(runtime, Is.Null, entry.Id);
+                if (entry.Status == EquipmentCatalogStatus.FarmDisplay)
+                {
+                    Assert.That(runtime.CatalogStats, Is.EqualTo(entry.DesignValues), entry.Id);
+                    if (runtime.CatalogStats.Value.CriticalUnitPending)
+                        Assert.That(UiText.DisplayEquipmentTooltip(runtime),
+                            Does.Contain(UiText.Get("InventoryAutomaticDesignCritical", runtime.CatalogStats.Value.CriticalPoints)));
+                }
                 if (entry.Status is EquipmentCatalogStatus.QaPart or EquipmentCatalogStatus.PlayablePart)
                 {
                     Assert.That(runtime.Kind, Is.EqualTo(ItemKind.Part), entry.Id);

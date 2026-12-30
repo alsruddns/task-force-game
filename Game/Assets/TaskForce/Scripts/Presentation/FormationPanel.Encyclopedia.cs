@@ -349,7 +349,9 @@ namespace TaskForce.Rts
         {
             string detail = UiText.Get("EncyclopediaEquipmentDesign", values.Minimum, values.Maximum, values.Interval,
                 values.Range, values.Quantity, values.Reload);
-            if (values.CriticalPoints != 0) detail += "\n" + UiText.Get("EncyclopediaDesignCritical", values.CriticalPoints);
+            if (values.CriticalPoints != 0)
+                detail += "\n" + UiText.Get(values.CriticalUnitPending ? "InventoryAutomaticDesignCritical" : "EncyclopediaDesignCritical",
+                    values.CriticalPoints);
             if (values.Move != 0) detail += "\n" + UiText.Get("EncyclopediaDesignMovement", values.Move);
             return detail;
         }

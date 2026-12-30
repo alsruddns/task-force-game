@@ -106,7 +106,8 @@ namespace TaskForce.Rts
             roleStats.GetValueOrDefault().WalkSpeed / Map01Layout.MetersPerSecondPerStat +
                 AttributeRank(GrowthAttribute.Mobility) * GrowthInvestment.MovementStatPerRank +
                 (EliteTraining ? ClassSkills.EliteMoveBonus : 0) +
-                (EquippedArmor?.Armor.MoveStat ?? 0) + (MountedPart(PartClass.Frame)?.Move ?? 0) + Buff(ItemEffect.Mobility) + stimulant.MovementBonus +
+                (EquippedArmor?.Armor.MoveStat ?? 0) + (MountedPart(PartClass.Frame)?.Move ?? 0) +
+                (EquippedCatalogStats?.Move ?? 0) + Buff(ItemEffect.Mobility) + stimulant.MovementBonus +
                 (encounter?.Weather?.Movement ?? 0) - penalty,
             squadMember?.Inventory?.ReserveCount ?? 0, HasInjury(Injury.LegFracture) ? InjuryRules.LegSpeed : 1, ActionBlocked,
             squadMember?.Inventory?.ReserveLimit ?? UnitInventory.StandardReserveLimit) *

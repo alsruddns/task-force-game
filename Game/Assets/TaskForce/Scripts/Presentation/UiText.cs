@@ -1469,10 +1469,7 @@ namespace TaskForce.Rts
 
         internal static string DisplayEquipmentTooltip(ItemDefinition item)
         {
-            if (item?.Kind != ItemKind.CatalogPreview ||
-                !ApprovedEquipmentCatalog.TryGet(item.Id, out var entry) ||
-                entry.Status != EquipmentCatalogStatus.FarmDisplay || entry.DesignValues is not EquipmentDesignValues stats)
-                return null;
+            if (item?.CatalogStats is not EquipmentDesignValues stats) return null;
 
             string categoryLabel = item.Category switch
             {
@@ -1485,7 +1482,7 @@ namespace TaskForce.Rts
                 Get("InventoryAutomaticDesignStats", stats.Minimum, stats.Maximum, stats.Interval, stats.Range, stats.Quantity, stats.Reload);
             if (stats.Move > 0) details += "\n" + Get("InventoryAutomaticDesignMovement", stats.Move);
             if (stats.CriticalPoints > 0)
-                details += "\n" + Get(item.Category == PrimaryClass.Rifle ? "InventoryAutomaticDesignCritical" : "EncyclopediaDesignCritical",
+                details += "\n" + Get(stats.CriticalUnitPending ? "InventoryAutomaticDesignCritical" : "EncyclopediaDesignCritical",
                     stats.CriticalPoints);
             return details;
         }

@@ -14,6 +14,7 @@ namespace TaskForce.Rts
         internal ItemKind Kind { get; }
         internal GameDamageClassification DamageClassification { get; }
         internal bool IsDisplayEquipment => Kind == ItemKind.CatalogPreview && Category != PrimaryClass.None;
+        internal EquipmentDesignValues? CatalogStats { get; }
         internal int Level { get; }
         internal int StackLimit { get; }
         internal int CheckpointStackLimit { get; }
@@ -55,11 +56,12 @@ namespace TaskForce.Rts
             PrimaryClass category = PrimaryClass.None, string[] roles = null,
             (int, float, float, float, float) armor = default, bool temporaryShield = false, GeneralItemDefinition supply = null,
             WeaponStats? weapon = null, PartStats? part = null, ItemEffect effect = ItemEffect.None, float magnitude = 0, float duration = 0, int previousStack = 0, float useTime = 1, float cooldown = 0, int bonusCapacity = 0,
-            GameDamageClassification? damageClassification = null)
+            GameDamageClassification? damageClassification = null, EquipmentDesignValues? catalogStats = null)
         {
             Id = id;
             LabelKey = labelKey;
             Kind = kind;
+            CatalogStats = catalogStats;
             DamageClassification = damageClassification ?? (kind switch
             {
                 ItemKind.Primary => GameDamageClassification.BasicPhysical,
@@ -143,7 +145,8 @@ namespace TaskForce.Rts
                 _ => PrimaryClass.None
             };
             return new ItemDefinition(entry.Id, farmDisplay ? entry.English : "InventoryCatalogPreview", ItemKind.CatalogPreview,
-                level: entry.Tier, category: category, roles: entry.RoleIds.ToArray());
+                level: entry.Tier, category: category, roles: entry.RoleIds.ToArray(),
+                catalogStats: farmDisplay ? entry.DesignValues : null);
         }
 
         internal static ItemDefinition Attachment(string id, string key, int level, PartStats stats) =>

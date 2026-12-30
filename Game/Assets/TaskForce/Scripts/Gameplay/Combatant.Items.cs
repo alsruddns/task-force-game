@@ -21,6 +21,8 @@ namespace TaskForce.Rts
             }
         }
 
+        internal EquipmentDesignValues? EquippedCatalogStats => squadMember?.Inventory?.DisplayEquipment?.Definition.CatalogStats;
+
         private float Buff(ItemEffect effect) => itemBuffs.TryGetValue(effect, out var buff) ? buff.Value : 0;
         internal double SkillCooldownFactorAt(double now) =>
             System.Math.Clamp(1d - Passive(ItemEffect.Communications) - Mathf.Max(RadioNetworkReductionAt(now), ActiveLeaderAura.CooldownReduction) -
