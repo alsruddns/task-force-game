@@ -29,6 +29,9 @@ namespace TaskForce.Rts
         internal bool HasShockGuardEffect => Id == InventoryCatalog.ShockGuardId;
         internal WeaponStats? Weapon { get; }
         internal PartStats? Part { get; }
+        internal int DisplayActionFrequencyPercent =>
+            Kind == ItemKind.Part && ApprovedEquipmentCatalog.TryGet(Id, out var entry)
+                ? entry.PartDesign?.FrequencyPercent ?? 0 : 0;
         internal ItemEffect Effect { get; }
         internal float Magnitude { get; }
         internal float Duration { get; }

@@ -75,12 +75,14 @@ namespace TaskForce.Rts.Tests
             Assert.That(checkpoint.lightFramesPlaced, Is.EqualTo(2));
             Assert.That(checkpoint.otherPartsPlaced, Is.EqualTo(53));
             if (!advancedOptic) Assert.That(checkpoint.advancedOpticsPlaced, Is.Zero);
-            var latest = new FarmSession(policy, 7, 123, partsVersion: FarmPartsVersion.AdvancedOptic);
+            var latest = new FarmSession(policy, 7, 123, partsVersion: FarmPartsVersion.ApprovedGrips);
             var resumed = latest.RestorePreview(checkpoint);
             Assert.That(resumed, Is.Not.Null);
             Assert.That(resumed.Advance(1890, Resolve, Place), Is.False);
             resumed.Advance(2100, Resolve, Place);
             Assert.That(placements.Count, Is.EqualTo(65));
+            Assert.That(placements.Any(row => row.Id is EquipmentContent.BasicGripId or EquipmentContent.AdvancedGripId),
+                Is.False, "Older approved pools must keep their saved selection rules.");
             Assert.That(placements.Count(row => row.Tier == 3), Is.EqualTo(advancedOptic ? 4 : 2));
             Assert.That(placements.Count(row => row.Id == EquipmentContent.AdvancedOpticId), Is.EqualTo(advancedOptic ? 2 : 0));
             var finished = resumed.Capture(positions);

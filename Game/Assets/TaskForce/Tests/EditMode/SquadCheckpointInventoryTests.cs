@@ -50,7 +50,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(entry.Korean, Is.Not.Empty, entry.Id);
                 var runtime = InventoryCatalog.FindPickup(entry.Id);
                 if (entry.Status == EquipmentCatalogStatus.Future) Assert.That(runtime, Is.Null, entry.Id);
-                if (entry.Status == EquipmentCatalogStatus.QaPart)
+                if (entry.Status is EquipmentCatalogStatus.QaPart or EquipmentCatalogStatus.PlayablePart)
                 {
                     Assert.That(runtime.Kind, Is.EqualTo(ItemKind.Part), entry.Id);
                     Assert.That(runtime.Level, Is.EqualTo(entry.Tier), entry.Id);
@@ -445,7 +445,6 @@ namespace TaskForce.Rts.Tests
         }
 
 
-        [TestCase("grip.advanced", "Grip", "Grip")]
         [TestCase("reload.quick", "Reload", "Reload")]
         [TestCase("modifier.ammo-common", "AmmoCommon", "AmmoCommon")]
         [TestCase("modifier.ammo-shotgun", "AmmoShotgun", "AmmoCommon")]
@@ -513,22 +512,24 @@ namespace TaskForce.Rts.Tests
                 Assert.That(InventoryCatalog.FindQaPreview(id), Is.Null);
             }
             Assert.That(EquipmentContent.ApprovedParts.Select(part => part.Id),
-                Is.EquivalentTo(new[] { "optic.basic", "optic.scope", "optic.advanced", "magazine.extended", "frame.light" }));
+                Is.EquivalentTo(new[] { "optic.basic", "optic.scope", "optic.advanced", "magazine.extended", "frame.light",
+                    EquipmentContent.BasicGripId, EquipmentContent.AdvancedGripId }));
         }
 
-        [Test]
-        public void SavedPartsRejectTwoItemsInTheSameAttachmentSlot()
+        [TestCase("optic.basic", "optic.scope", "Optic")]
+        [TestCase(EquipmentContent.BasicGripId, EquipmentContent.AdvancedGripId, "Grip")]
+        public void SavedPartsRejectTwoItemsInTheSameAttachmentSlot(string firstId, string secondId, string group)
         {
             var inventory = new UnitInventory("rifleman", new CombatArmor());
             var host = inventory.At(UnitInventory.PrimarySlot).CaptureItem(0);
-            var first = new ItemInstance(Find("optic.basic")).CaptureItem(0);
-            var second = new ItemInstance(Find("optic.scope")).CaptureItem(0);
+            var first = new ItemInstance(Find(firstId)).CaptureItem(0);
+            var second = new ItemInstance(Find(secondId)).CaptureItem(0);
             host.parts = new[] { first, second };
             Assert.That(ItemInstance.FromCheckpoint(host, Find, new HashSet<Guid>(), 0, 0), Is.Null);
             host.parts = new[] { first };
             var restored = ItemInstance.FromCheckpoint(host, Find, new HashSet<Guid>(), 0, 0);
             Assert.That(restored, Is.Not.Null);
-            Assert.That(restored.Attached(PartClass.Optic).InstanceId.ToString("N"), Is.EqualTo(first.id));
+            Assert.That(restored.Attached(Enum.Parse<PartClass>(group)).InstanceId.ToString("N"), Is.EqualTo(first.id));
         }
 
         [TestCase("optic.basic", 1)]
@@ -536,6 +537,8 @@ namespace TaskForce.Rts.Tests
         [TestCase("optic.advanced", 3)]
         [TestCase("magazine.extended", 2)]
         [TestCase("frame.light", 3)]
+        [TestCase(EquipmentContent.BasicGripId, 1)]
+        [TestCase(EquipmentContent.AdvancedGripId, 2)]
         public void ApprovedPartRetainsSingleInventorySlotAndIdentityOnTransferAndRestore(string id, int tier)
         {
             var definition = EquipmentContent.ApprovedParts.Single(item => item.Id == id);

@@ -41,7 +41,7 @@ namespace TaskForce.Rts
                 approvedBasicSupply: !scheduledLootQa, approvedInstallations: !scheduledLootQa,
                 approvedOtherEquipment: !scheduledLootQa, approvedSpecialSupplies: !scheduledLootQa,
                 equipmentVersion: scheduledLootQa ? FarmEquipmentVersion.Legacy : FarmEquipmentVersion.ShockGuard,
-                partsVersion: scheduledLootQa ? FarmPartsVersion.Legacy : FarmPartsVersion.AdvancedOptic);
+                partsVersion: scheduledLootQa ? FarmPartsVersion.Legacy : FarmPartsVersion.ApprovedGrips);
             if (!scheduledLootQa)
             {
                 var fixedCrates = supplyCrates.Where(crate => crate.Source == SupplySource.Fixed && crate.ItemCount > 0);

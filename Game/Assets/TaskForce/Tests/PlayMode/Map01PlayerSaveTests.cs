@@ -4851,6 +4851,89 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator FarmedGripsShareOneSlotAndRestoreTheirDisplayedBonuses()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            yield return null;
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var donor = command.SquadMembers[0];
+            var recipient = command.SquadMembers[1];
+            var selection = command.GetComponent<UnitSelection>();
+            Assert.That(command.Display.Shortcuts.Bind(ShortcutAction.Inventory, Key.None, out _),
+                Is.EqualTo(ShortcutBindResult.Applied));
+            selection.SelectSingle(donor, false);
+
+            encounter.AdvanceFarm(899);
+            Assert.That(FarmCrates(EquipmentContent.AdvancedGripId), Is.Empty);
+            var basic = PickUp(FarmCrates(EquipmentContent.BasicGripId).First(), 0, 1, 10);
+            encounter.AdvanceFarm(1890);
+            var upgraded = PickUp(FarmCrates(EquipmentContent.AdvancedGripId).First(), 1, 2, 20);
+            Assert.That(recipient.Navigation.Agent.Warp(donor.transform.position), Is.True);
+            yield return null;
+            Click("Inventory F1");
+            donor.Inventory.AdvanceUse(donor.GetComponent<Combatant>(), Time.timeAsDouble + 1.01);
+            Assert.That(Mounted(donor), Is.SameAs(basic));
+            yield return null;
+            Assert.That(GameObject.Find("Mounted parts").GetComponent<Text>().text, Does.Contain("+10%"));
+
+            Click("Inventory F2");
+            donor.Inventory.AdvanceUse(donor.GetComponent<Combatant>(), Time.timeAsDouble + 1.01);
+            Assert.That(Mounted(donor), Is.SameAs(upgraded));
+            Assert.That(donor.Inventory.At(1), Is.SameAs(basic));
+            yield return null;
+            Assert.That(GameObject.Find("Mounted parts").GetComponent<Text>().text, Does.Contain("+20%"));
+
+            Click("Detach Mounted Part");
+            donor.Inventory.AdvanceUse(donor.GetComponent<Combatant>(), Time.timeAsDouble + 1.01);
+            Assert.That(Mounted(donor), Is.Null);
+            Assert.That(donor.Inventory.At(0), Is.SameAs(upgraded));
+            Assert.That(command.TransferInventory(donor, recipient, 0, 1), Is.EqualTo(SupplyActionResult.ItemsTransferred));
+            Assert.That(recipient.Inventory.At(0), Is.SameAs(upgraded));
+            selection.SelectSingle(recipient, false);
+            yield return null;
+            Click("Inventory F1");
+            recipient.Inventory.AdvanceUse(recipient.GetComponent<Combatant>(), Time.timeAsDouble + 1.01);
+            Assert.That(Mounted(recipient), Is.SameAs(upgraded));
+
+            const string saveName = "Shared grip slot";
+            yield return SaveGeneratorAndReturn(profile, saveName);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, saveName);
+            yield return null;
+            Assert.That(saved.entities.farm.partsReservationVersion, Is.EqualTo((int)FarmPartsVersion.ApprovedGrips));
+            donor = command.SquadMembers[0];
+            recipient = command.SquadMembers[1];
+            Assert.That(Mounted(donor), Is.Null);
+            Assert.That(donor.Inventory.At(1).InstanceId, Is.EqualTo(basic.InstanceId));
+            Assert.That(Mounted(recipient).InstanceId, Is.EqualTo(upgraded.InstanceId));
+            Assert.That(Mounted(recipient).Definition.DisplayActionFrequencyPercent, Is.EqualTo(20));
+
+            IEnumerable<SupplyCrate> FarmCrates(string id) => encounter.SupplyCrates
+                .Where(crate => !crate.IsEmpty && crate.Source == SupplySource.Farm && crate.Equipment?.Id == id);
+            ItemInstance PickUp(SupplyCrate crate, int slot, int level, int bonus)
+            {
+                Assert.That(donor.Navigation.Agent.Warp(crate.Position), Is.True);
+                Assert.That(encounter.TakeTargetedSupply(donor, crate, crate.Revision), Is.EqualTo(SupplyActionResult.Collected));
+                Assert.That(crate.IsEmpty, Is.True);
+                var item = donor.Inventory.At(slot);
+                Assert.That(item.Definition.Level, Is.EqualTo(level));
+                Assert.That(item.Definition.DisplayActionFrequencyPercent, Is.EqualTo(bonus));
+                Assert.That(item.Definition.Part.Value.Class, Is.EqualTo(PartClass.Grip));
+                return item;
+            }
+            static ItemInstance Mounted(SquadUnit unit) =>
+                unit.Inventory.At(UnitInventory.PrimarySlot).Attached(PartClass.Grip);
+        }
+
+        [UnityTest]
         public IEnumerator AdvancedOpticFromNormalFarmChangesResolvedStatsAndRestoresByIdentity()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

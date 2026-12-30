@@ -10,7 +10,7 @@ namespace TaskForce.Rts
         Optic, Grip, Magazine, Frame, Reload, AmmoCommon, AmmoShotgun, AmmoEnergy, AmmoFlame
     }
 
-    internal enum EquipmentCatalogStatus { Pending, QaPart, Future, QaPartPreview }
+    internal enum EquipmentCatalogStatus { Pending, QaPart, Future, QaPartPreview, PlayablePart }
 
     // Approved game display values. Never used by the playable equipment or hit rules.
     internal readonly struct EquipmentDesignValues
@@ -116,8 +116,8 @@ namespace TaskForce.Rts
             new("optic.basic", "Sight", "조준경", 1, EquipmentCatalogCategory.Optic, EquipmentCatalogStatus.QaPart),
             new("optic.scope", "Scope", "배율 스코프", 2, EquipmentCatalogCategory.Optic, EquipmentCatalogStatus.QaPart),
             new("optic.advanced", "Advanced sight", "고급 조준 장치", 3, EquipmentCatalogCategory.Optic, partDesign: (200, 10, 0, 0, 0)),
-            new("grip.basic", "Grip", "손잡이", 1, EquipmentCatalogCategory.Grip, partDesign: (0, 0, 10, 0, 0)),
-            new("grip.advanced", "Upgraded grip", "고급 손잡이", 2, EquipmentCatalogCategory.Grip, EquipmentCatalogStatus.QaPartPreview, partDesign: (0, 0, 20, 0, 0)),
+            new("grip.basic", "Grip", "손잡이", 1, EquipmentCatalogCategory.Grip, EquipmentCatalogStatus.PlayablePart, partDesign: (0, 0, 10, 0, 0)),
+            new("grip.advanced", "Upgraded grip", "고급 손잡이", 2, EquipmentCatalogCategory.Grip, EquipmentCatalogStatus.PlayablePart, partDesign: (0, 0, 20, 0, 0)),
             new("magazine.extended", "Extended magazine", "확장 탄창", 2, EquipmentCatalogCategory.Magazine, EquipmentCatalogStatus.QaPart),
             new("frame.light", "Light frame", "경량 프레임", 3, EquipmentCatalogCategory.Frame),
             new("reload.quick", "Quick-load module", "신속 장전 모듈", 1, EquipmentCatalogCategory.Reload, EquipmentCatalogStatus.QaPartPreview, partDesign: (0, 0, 0, -.5, 0)),

@@ -280,7 +280,7 @@ namespace TaskForce.Rts
                 var mounted = primary?.Attached(part);
                 if (mounted == null) continue;
                 displayedPart ??= part;
-                names.Add(UiText.Get(mounted.Definition.LabelKey));
+                names.Add(DescribePart(mounted.Definition));
             }
             if (primary?.Definition.Weapon != null)
             {
@@ -292,7 +292,8 @@ namespace TaskForce.Rts
             {
                 detachPart.gameObject.SetActive(true);
                 detachPart.interactable = canDrop && selection.Selected.Count == 1;
-                detachLabel.text = UiText.Get("InventoryPartDetach", names[0]);
+                detachLabel.text = UiText.Get("InventoryPartDetach",
+                    UiText.Get(primary.Attached(displayedPart.Value).Definition.LabelKey));
             }
         }
 
@@ -392,6 +393,14 @@ namespace TaskForce.Rts
             return cooldown > 0 ? UiText.Get("InventoryArmorCooldown", cooldown) : UiText.Get("InventoryArmorActive");
         }
 
+        private static string DescribePart(ItemDefinition definition, bool compact = false)
+        {
+            string name = UiText.Get(definition.LabelKey);
+            int bonus = definition.DisplayActionFrequencyPercent;
+            if (bonus == 0) return name;
+            return compact ? $"{name} +{bonus}%" : UiText.Get("InventoryPartActionFrequency", name, bonus);
+        }
+
         private string DescribeInventorySlot(int slot)
         {
             var item = inventorySubject.At(slot);
@@ -404,6 +413,7 @@ namespace TaskForce.Rts
             {
                 ItemKind.Primary => UiText.Get("InventoryLoaded", name, item.LoadedRounds, item.MagazineCapacity),
                 ItemKind.MagazineBox => UiText.Get("InventoryBoxContents", name, item.BoxCount, UnitInventory.BoxCapacity),
+                ItemKind.Part when item.Definition.DisplayActionFrequencyPercent > 0 => DescribePart(item.Definition, compact: true),
                 ItemKind.Armor when item.Definition.HasTemporaryShield => DescribeSpecialArmor(item),
                 ItemKind.Armor when item.Definition.HasShockGuardEffect => item.ReuseReadyAt > Time.timeAsDouble
                     ? UiText.Get("InventoryShockGuardCooldown", name,

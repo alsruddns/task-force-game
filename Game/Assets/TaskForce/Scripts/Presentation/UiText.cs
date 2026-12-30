@@ -572,6 +572,8 @@ namespace TaskForce.Rts
             ["PartScope"] = ("Scope", "배율 스코프"),
             ["PartAdvanced"] = ("Advanced sight", "고급 조준 장치"),
             ["PartGrip"] = ("Grip", "손잡이"),
+            ["PartAdvancedGrip"] = ("Upgraded grip", "고급 손잡이"),
+            ["InventoryPartActionFrequency"] = ("{0} (action frequency +{1}%)", "{0} (행동 빈도 +{1}%)"),
             ["PartMagazine"] = ("Extended capacity", "확장 탄창"),
             ["PartFrame"] = ("Light frame", "경량 프레임"),
             ["ItemBackpack"] = ("Tactical backpack", "전술 배낭"),
