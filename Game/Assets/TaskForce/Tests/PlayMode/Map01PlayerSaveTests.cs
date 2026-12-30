@@ -10454,6 +10454,23 @@ namespace TaskForce.Rts.Tests
             Assert.That(Ground(SupplySource.Farm).Select(crate => crate.EntityId), Is.EquivalentTo(expected));
             Assert.That(JsonUtility.ToJson(encounter.Farming.LootLedgerSnapshot()), Is.EqualTo(JsonUtility.ToJson(late)));
 
+            foreach (int seconds in new[] { 2100, 2310 })
+            {
+                encounter.AdvanceFarm(seconds);
+                var current = encounter.Farming.LootLedgerSnapshot();
+                CheckRound(seconds, late, current, new[] { 70, 20, 15, 10, 5, 5 });
+                var worldCounts = Ground(SupplySource.Farm).Where(crate => crate.MarkerItem.Definition.Level == 3)
+                    .GroupBy(crate => crate.MarkerItem.Definition.Id)
+                    .ToDictionary(group => group.Key, group => group.Sum(crate => crate.ItemCount));
+                Assert.That(worldCounts.Values.All(count => count <= ScheduledLootSession.TierThreePerId), Is.True);
+                foreach (var entry in tierThreeCounts)
+                    Assert.That(worldCounts[entry.Key], Is.GreaterThanOrEqualTo(entry.Value));
+                tierThreeCounts = worldCounts;
+                late = current;
+                Debug.Log($"TFCORE79A after Continue at {seconds}s: " +
+                    string.Join(", ", worldCounts.Select(row => $"{row.Key}={row.Value}")));
+            }
+
             SupplyCrate[] Ground(SupplySource source) =>
                 encounter.SupplyCrates.Where(crate => crate.Source == source && !crate.IsEmpty).ToArray();
 
@@ -10490,12 +10507,13 @@ namespace TaskForce.Rts.Tests
                     var then = previous == null ? default : previous.scheduled[i];
                     return (Attempts: now.Attempts - then.Attempts, Piles: now.piles - then.piles,
                         Units: now.units - then.units, Skipped: now.skipped - then.skipped,
-                        Failed: now.noPosition - then.noPosition);
+                        Failed: now.noPosition - then.noPosition, NoCandidate: now.noCandidate - then.noCandidate);
                 }).ToArray();
                 Assert.That(counts.Select(row => row.Attempts), Is.EqualTo(expectedAttempts));
-                Assert.That(counts.All(row => row.Piles + row.Skipped + row.Failed == row.Attempts && row.Units >= row.Piles), Is.True);
-                Debug.Log($"TFCORE38L round {seconds} [attempts/piles/units/skipped/position]: " +
-                    string.Join(" ", counts.Select(row => $"{row.Attempts}/{row.Piles}/{row.Units}/{row.Skipped}/{row.Failed}")));
+                Assert.That(counts.All(row => row.Piles + row.Skipped + row.Failed == row.Attempts && row.Units >= row.Piles &&
+                    row.NoCandidate >= 0 && row.NoCandidate <= row.Skipped), Is.True);
+                Debug.Log($"TFCORE38L round {seconds} [attempts/piles/units/skipped/position/no candidate]: " +
+                    string.Join(" ", counts.Select(row => $"{row.Attempts}/{row.Piles}/{row.Units}/{row.Skipped}/{row.Failed}/{row.NoCandidate}")));
             }
         }
 

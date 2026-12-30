@@ -178,9 +178,17 @@ namespace TaskForce.Rts.Tests
             Assert.That(result.units, Is.EqualTo(2));
             Assert.That(result.noPosition, Is.EqualTo(1));
             Assert.That(result.skipped, Is.EqualTo(162));
+            Assert.That(result.noCandidate, Is.EqualTo(162));
             Assert.That(resumed.LevelThreeCount, Is.Zero);
             var capped = resumed.Capture(positions);
             Assert.That(session.RestorePreview(capped), Is.Not.Null);
+            var counters = capped.lootLedger.scheduled;
+            int partsIndex = (int)LootGroup.Parts;
+            counters[partsIndex].noCandidate = 0; // Missing field in a pre-breakdown save.
+            Assert.That(session.RestorePreview(capped), Is.Not.Null);
+            counters[partsIndex].noCandidate = counters[partsIndex].skipped + 1;
+            Assert.That(session.RestorePreview(capped), Is.Null);
+            counters[partsIndex] = result;
             capped.lightFramesPlaced++;
             Assert.That(session.RestorePreview(capped), Is.Null);
 

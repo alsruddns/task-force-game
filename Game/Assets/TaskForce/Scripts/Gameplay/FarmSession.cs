@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace TaskForce.Rts
 {
-    internal enum FarmPlacement { Spawned, Unsupported, NoPosition }
+    internal enum FarmPlacement { Spawned, Unsupported, NoPosition, NoCandidate }
     internal enum FarmEquipmentVersion { Legacy, Approved, ShockGuard, AutomaticDisplay, PrecisionDisplay, CloseAndSupportDisplay }
     internal enum FarmInstallationVersion { Legacy, ReservedStation, OccupiedStation }
     internal enum FarmSpecialSupplyVersion { Legacy, ReservedFuel, Fuel, InventoryOnlyItems }
@@ -454,7 +454,7 @@ namespace TaskForce.Rts
                 if (item == null)
                 {
                     MissingDefinitions++;
-                    RecordLoot(LootGroup.OtherEquipment, FarmPlacement.Unsupported);
+                    RecordLoot(LootGroup.OtherEquipment, FarmPlacement.NoCandidate);
                     continue;
                 }
                 var roll = new Roll("other-equipment", new FarmPolicy.Entry(item.Id, 1), -1, seconds, tier);
@@ -503,7 +503,7 @@ namespace TaskForce.Rts
                     continue;
                 }
 
-                RecordLoot(LootGroup.Parts, FarmPlacement.Unsupported);
+                RecordLoot(LootGroup.Parts, FarmPlacement.NoCandidate);
                 RecordPartsReservation(tier);
             }
         }
@@ -566,7 +566,7 @@ namespace TaskForce.Rts
                     if (display == null)
                     {
                         EquipmentReserved++;
-                        RecordLoot(LootGroup.Equipment, FarmPlacement.Unsupported);
+                        RecordLoot(LootGroup.Equipment, FarmPlacement.NoCandidate);
                     }
                     else
                     {
