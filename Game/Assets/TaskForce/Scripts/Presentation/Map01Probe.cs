@@ -1499,7 +1499,14 @@ namespace TaskForce.Rts
 
             selection.SelectSingle(radio, false);
             bool network = Press("Toggle Skills") && Press("Skill W") &&
-                input.SubmitAimedSkill(new SkillTarget(radio.transform.position)) == SkillResult.Applied;
+                input.SubmitAimedSkill(new SkillTarget(radio.transform.position)) == SkillResult.Preparing;
+            if (network)
+            {
+                double deadline = Time.realtimeSinceStartupAsDouble + 4;
+                while (radio.SkillOrders.Result == SkillResult.Preparing && Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
+                network = radio.SkillOrders.Result == SkillResult.Applied;
+            }
             double now = Time.timeAsDouble;
             double networkSeconds = target.RadioNetworkSeconds(now);
             double sourceCd = radio.SkillOrders.Read(ClassSkills.RadioNetwork, now).Seconds;

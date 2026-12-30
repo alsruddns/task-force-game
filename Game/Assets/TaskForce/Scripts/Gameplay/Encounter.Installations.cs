@@ -82,14 +82,24 @@ namespace TaskForce.Rts
 
         private readonly List<RadioNetworkMarker> radioNetworks = new();
 
+        internal bool CanPlaceRadioNetwork(Combatant actor, Vector3 point, double now)
+        {
+            if (actor.ClassRole != ClassSkills.Radio || !CanPlaceInstallation(actor, point)) return false;
+            string owner = actor.InstallationOwner.UnitId;
+            foreach (var network in radioNetworks)
+                if (network.State.owner == owner && network.EndsAt > now) return false;
+            return true;
+        }
+
         internal bool PlaceRadioNetwork(Combatant actor, Vector3 point, int rank, double now)
         {
-            if (!CanPlaceInstallation(actor, point) || !ClassSkills.RadioNetwork.TryGetRank(rank, out var data))
+            if (!CanPlaceRadioNetwork(actor, point, now) || !ClassSkills.RadioNetwork.TryGetRank(rank, out var data))
                 return false;
             return CreateRadioNetwork(new RadioNetworkCheckpoint
             {
                 id = Guid.NewGuid().ToString("N"), owner = actor.InstallationOwner.UnitId,
-                floor = supportFloors.FloorAt(point), rank = rank, position = point, remaining = data.Duration
+                floor = supportFloors.FloorAt(point), rank = rank, position = point, remaining = data.Duration,
+                health = data.InstallationHealth, maximumHealth = data.InstallationHealth
             }, now);
         }
 
@@ -100,7 +110,11 @@ namespace TaskForce.Rts
                 supportFloors == null || supportFloors.ReservePlacement(state.position, now, endsAt,
                     out var footprint) != MapPlacementResult.Placed) return false;
 
-            // Temporary support marker. Tower durability, setup timing and final visuals are still unspecified.
+            // Legacy saves recorded the footprint and remaining time before tower HP existed.
+            if (state.maximumHealth == 0)
+                state.health = state.maximumHealth = rank.InstallationHealth;
+
+            // Keep the existing support marker until its aura expires.
             var marker = GameObject.CreatePrimitive(PrimitiveType.Cube);
             marker.name = "Radio Network Marker";
             marker.GetComponent<Collider>().enabled = false;
@@ -141,7 +155,8 @@ namespace TaskForce.Rts
                 result.Add(new RadioNetworkCheckpoint
                 {
                     id = state.id, owner = state.owner, floor = state.floor, rank = state.rank,
-                    position = state.position, remaining = Math.Min(state.remaining, network.EndsAt - now)
+                    position = state.position, remaining = Math.Min(state.remaining, network.EndsAt - now),
+                    health = state.health, maximumHealth = state.maximumHealth
                 });
             }
             return result.ToArray();

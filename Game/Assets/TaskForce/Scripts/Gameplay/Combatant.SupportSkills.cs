@@ -77,7 +77,7 @@ namespace TaskForce.Rts
                 System.Math.Max(radioNetworkUntil - now, installed.Remaining));
         }
 
-        internal bool CanPlaceRadioNetwork(Vector3 point) => encounter.CanPlaceInstallation(this, point);
+        internal bool CanPlaceRadioNetwork(Vector3 point) => encounter.CanPlaceRadioNetwork(this, point, Time.timeAsDouble);
 
         internal bool PlaceRadioNetwork(Vector3 point) =>
             encounter.PlaceRadioNetwork(this, point, ClassRank(GrowthSkill.W), Time.timeAsDouble);

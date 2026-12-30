@@ -98,10 +98,13 @@ namespace TaskForce.Rts
         public string id, owner;
         public int rank, floor;
         public Vector3 position;
-        public double remaining;
+        public double remaining, health;
+        public int maximumHealth;
 
         internal bool Valid => rank is >= 1 and <= 4 && floor > 0 && CheckpointNumber.Vector(position) &&
-            remaining > 0 && ClassSkills.RadioNetwork.TryGetRank(rank, out var data) && remaining <= data.Duration;
+            remaining > 0 && ClassSkills.RadioNetwork.TryGetRank(rank, out var data) && remaining <= data.Duration &&
+            (maximumHealth == 0 ? health == 0 :
+                maximumHealth == data.InstallationHealth && health > 0 && health <= maximumHealth);
     }
 
     internal static class WorldIdentity

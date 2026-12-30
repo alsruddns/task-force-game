@@ -3534,7 +3534,7 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator RadioNetworkPlacementRestoresItsFootprintAndExpiresOnce()
+        public IEnumerator RadioNetworkPlacementRestoresItsFootprintAndExpiresOnce([Values(false, true)] bool legacyHealth)
         {
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
@@ -3572,21 +3572,66 @@ namespace TaskForce.Rts.Tests
             Assert.That(input.SubmitAimedSkill(new SkillTarget(point + Vector3.right * 5)), Is.Not.EqualTo(SkillResult.Applied));
             Assert.That(actor.Energy, Is.EqualTo(energy));
             input.PressSkill(GrowthSkill.W, append: false);
-            Assert.That(input.SubmitAimedSkill(new SkillTarget(point)), Is.EqualTo(SkillResult.Applied));
+            Assert.That(input.SubmitAimedSkill(new SkillTarget(point)), Is.EqualTo(SkillResult.Preparing));
+            Assert.That(encounter.RadioNetworkAt(point, Time.timeAsDouble).Reduction, Is.Zero);
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(unit.SkillOrders.Pending, Is.Zero);
+            Assert.That(actor.Energy, Is.EqualTo(energy));
+            Assert.That(unit.SkillOrders.Read(ClassSkills.RadioNetwork, Time.timeAsDouble).Seconds, Is.Zero);
+            Assert.That(encounter.PlacementFloors.CheckPlacement(point, Time.timeAsDouble), Is.EqualTo(MapPlacementResult.Placed));
+
+            input.PressSkill(GrowthSkill.W, append: false);
+            Assert.That(input.SubmitAimedSkill(new SkillTarget(point)), Is.EqualTo(SkillResult.Preparing));
+            Assert.That(encounter.CaptureCheckpoint(out var beforeSetup), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(beforeSetup.entities.radioNetworks, Is.Empty);
+            Assert.That(beforeSetup.squad.members[0].deferred.Single().remaining, Is.EqualTo(1.5).Within(.02));
+            yield return SaveGeneratorAndReturn(profile, "Radio tower setup");
+            (command, _) = ContinueGeneratorSave(profile, "Radio tower setup");
+            encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            unit = command.SquadMembers[0];
+            actor = unit.GetComponent<Combatant>();
+            Assert.That(unit.SkillOrders.Result, Is.EqualTo(SkillResult.Preparing));
+            Assert.That(encounter.RadioNetworkAt(point, Time.timeAsDouble).Reduction, Is.Zero);
+            Assert.That(actor.Energy, Is.EqualTo(energy));
+            double deadline = Time.realtimeSinceStartupAsDouble + 4;
+            while (unit.SkillOrders.Result == SkillResult.Preparing && Time.realtimeSinceStartupAsDouble < deadline)
+                yield return null;
+            Assert.That(unit.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
             double now = Time.timeAsDouble;
-            Assert.That(actor.Energy, Is.EqualTo(energy - 30).Within(.001));
+            Assert.That(actor.Energy, Is.EqualTo(energy - 30).Within(.25));
             Assert.That(unit.SkillOrders.Read(ClassSkills.RadioNetwork, now).Seconds, Is.EqualTo(60).Within(.01));
             Assert.That(encounter.PlacementFloors.CheckPlacement(point, now), Is.EqualTo(MapPlacementResult.Occupied));
             Assert.That(encounter.CaptureCheckpoint(out var saved), Is.EqualTo(CheckpointStatus.Ok));
             var placed = saved.entities.radioNetworks.Single();
+            Assert.That(placed.health, Is.EqualTo(250));
+            Assert.That(placed.maximumHealth, Is.EqualTo(250));
+            var freePoint = point + Vector3.back * 5;
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, freePoint, Vector3.back), Is.True);
+            Assert.That(encounter.CanPlaceInstallation(actor, freePoint), Is.True);
+            Assert.That(actor.CanPlaceRadioNetwork(freePoint), Is.False);
+            Assert.That(encounter.PlaceRadioNetwork(actor, freePoint, 1, now), Is.False);
+            Assert.That(encounter.PlacementFloors.CheckPlacement(freePoint, now), Is.EqualTo(MapPlacementResult.Placed));
+            Assert.That(actor.Energy, Is.EqualTo(energy - 30).Within(.25));
 
             yield return SaveGeneratorAndReturn(profile, "Radio network marker");
+            var store = new MatchCheckpointStore(Path.Combine(folder, "Manual"));
+            Assert.That(store.List(out var slots), Is.EqualTo(CheckpointStatus.Ok));
+            var slot = slots.Single(row => row.Name == "Radio network marker");
+            Assert.That(store.Read(slot.Id, out var synthetic), Is.EqualTo(CheckpointStatus.Ok));
+            synthetic.entities.radioNetworks.Single().health = legacyHealth ? 0 : 175;
+            if (legacyHealth) synthetic.entities.radioNetworks.Single().maximumHealth = 0;
+            Assert.That(store.Write(slot.Id, synthetic), Is.EqualTo(CheckpointStatus.Ok));
+
             (command, _) = ContinueGeneratorSave(profile, "Radio network marker");
             encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
             now = Time.timeAsDouble;
             Assert.That(encounter.CaptureCheckpoint(out var continued), Is.EqualTo(CheckpointStatus.Ok));
             var restored = continued.entities.radioNetworks.Single();
             Assert.That(restored.id, Is.EqualTo(placed.id));
+            Assert.That(restored.health, Is.EqualTo(legacyHealth ? 250 : 175));
+            Assert.That(restored.maximumHealth, Is.EqualTo(250));
             Assert.That(restored.position, Is.EqualTo(point));
             Assert.That(restored.remaining, Is.EqualTo(placed.remaining).Within(.25));
             Assert.That(encounter.RadioNetworkAt(point, now).Reduction, Is.EqualTo(.1f));
@@ -3618,7 +3663,11 @@ namespace TaskForce.Rts.Tests
             Assert.That(otherRadio.Progression.InvestSkill(GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
             selection.SelectSingle(otherRadio, false);
             input.PressSkill(GrowthSkill.W, append: false);
-            Assert.That(input.SubmitAimedSkill(new SkillTarget(secondPoint)), Is.EqualTo(SkillResult.Applied));
+            Assert.That(input.SubmitAimedSkill(new SkillTarget(secondPoint)), Is.EqualTo(SkillResult.Preparing));
+            deadline = Time.realtimeSinceStartupAsDouble + 4;
+            while (otherRadio.SkillOrders.Result == SkillResult.Preparing && Time.realtimeSinceStartupAsDouble < deadline)
+                yield return null;
+            Assert.That(otherRadio.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
             now = Time.timeAsDouble;
             Assert.That(encounter.CaptureCheckpoint(out var overlap), Is.EqualTo(CheckpointStatus.Ok));
             Assert.That(overlap.entities.radioNetworks.Select(network => network.id).Distinct().Count(), Is.EqualTo(2));

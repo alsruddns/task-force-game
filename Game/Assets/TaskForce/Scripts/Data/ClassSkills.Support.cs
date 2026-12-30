@@ -120,13 +120,15 @@ namespace TaskForce.Rts
             tryCommit: (actor, target, rank) => actor.TryReconLeap(target.Point, rank.Range));
 
         internal const string RadioNetworkId = "radio-network";
+        internal const int RadioNetworkHealth = 250;
+        internal const double RadioNetworkPreparation = 1.5;
         internal static readonly SkillDefinition RadioNetwork = new(RadioNetworkId, GrowthSkill.W, 1,
             SkillDelivery.Instant, SkillTargetKind.Placement, new SkillRankData[]
             {
-                new(30, 60, range: Encounter.PlacementReach, duration: 30, areaRadius: 60, cooldownReduction: .1f),
-                new(30, 60, range: Encounter.PlacementReach, duration: 40, areaRadius: 90, cooldownReduction: .1f),
-                new(30, 60, range: Encounter.PlacementReach, duration: 50, areaRadius: 120, cooldownReduction: .1f),
-                new(30, 60, range: Encounter.PlacementReach, duration: 60, areaRadius: 150, cooldownReduction: .1f)
+                new(30, 60, range: Encounter.PlacementReach, preparation: RadioNetworkPreparation, duration: 30, areaRadius: 60, cooldownReduction: .1f, installationHealth: RadioNetworkHealth),
+                new(30, 60, range: Encounter.PlacementReach, preparation: RadioNetworkPreparation, duration: 40, areaRadius: 90, cooldownReduction: .1f, installationHealth: RadioNetworkHealth),
+                new(30, 60, range: Encounter.PlacementReach, preparation: RadioNetworkPreparation, duration: 50, areaRadius: 120, cooldownReduction: .1f, installationHealth: RadioNetworkHealth),
+                new(30, 60, range: Encounter.PlacementReach, preparation: RadioNetworkPreparation, duration: 60, areaRadius: 150, cooldownReduction: .1f, installationHealth: RadioNetworkHealth)
             }, null, (actor, target, _) => actor.CanPlaceRadioNetwork(target.Point),
             labelKey: "SkillRadioNetwork", tryCommit: (actor, target, _) => actor.PlaceRadioNetwork(target.Point));
 

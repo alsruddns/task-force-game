@@ -88,7 +88,22 @@ namespace TaskForce.Rts.Tests
                 Assert.That(support.TryGetRank(tier, out var data), Is.True);
                 Assert.That((data.Range, data.AreaRadius, data.Duration, data.CooldownReduction, data.Energy, data.Cooldown),
                     Is.EqualTo((1f, 30f * (tier + 1), 20d + 10d * tier, .1f, 30, 60d)));
+                Assert.That(data.Preparation, Is.EqualTo(1.5));
+                Assert.That(data.InstallationHealth, Is.EqualTo(250));
             }
+        }
+
+        [Test]
+        public void RadioTowerCheckpointAcceptsLegacyAndBoundsSavedHealth()
+        {
+            var row = new RadioNetworkCheckpoint { rank = 1, floor = 1, remaining = 30 };
+            Assert.That(row.Valid, Is.True);
+            row.maximumHealth = 250;
+            Assert.That(row.Valid, Is.False);
+            row.health = 175;
+            Assert.That(row.Valid, Is.True);
+            row.health = 251;
+            Assert.That(row.Valid, Is.False);
         }
 
         [Test]
