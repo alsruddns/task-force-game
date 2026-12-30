@@ -303,7 +303,7 @@ namespace TaskForce.Rts
             var state = new DevelopmentRosterMember(member, design, stamina)
             {
                 healthUntil = row.HealthEnhancementRemaining, mobilityUntil = row.MobilityEnhancementRemaining,
-                medicalUntil = row.MedicalRemaining
+                medicalWindow = SupportEffectWindow.Restore(0, row.MedicalRemaining)
             };
             // Exactly one role's state is allowed in each member snapshot.
             if ((row.Vitals != null) != (state.vitals != null) || (row.Support != null) != (state.support != null) ||

@@ -24,7 +24,8 @@ namespace TaskForce.Rts
         private const int PyroCharges = 2, PyroRechargeSeconds = 60;
         internal static double BioExerciseHealth => BioUltimateValues[^1];
         internal double BioExerciseRemaining => CheckpointNumber.Remaining(bioExercise.ReadyAt, clock);
-        private double clock, shield, shieldUntil, recoveryUntil, recoveryRate, movementUntil;
+        private double clock, shield, recoveryRate;
+        private SupportEffectWindow shieldWindow, recoveryWindow, movementWindow;
         private float movementBonus;
         private bool protectionActive;
 
@@ -53,19 +54,19 @@ namespace TaskForce.Rts
             energyGear = gear;
             Energy = Math.Min(Energy, MaximumEnergy);
         }
-        internal double Shield => clock < shieldUntil ? shield : 0;
+        internal double Shield => shieldWindow.IsActive(clock) ? shield : 0;
         internal bool ProtectionActive => protectionActive;
         internal bool ImmuneToGameInfection => !pyro && Progression.SkillRank(GrowthSkill.Q) > 0;
         internal float StaminaBonus => pyro && Training >= 3 ? ClassSkills.EliteStaminaBonus : 0;
         internal float Move => MoveWithBonus(0);
         internal float MoveWithBonus(float bonus) => (baseMove + (StaminaBonus > 0 ? ClassSkills.EliteMoveBonus : 0) +
-            (clock < movementUntil ? movementBonus : 0) + bonus) * (protectionActive ? ProtectionMoveMultiplier : 1);
+            (movementWindow.IsActive(clock) ? movementBonus : 0) + bonus) * (protectionActive ? ProtectionMoveMultiplier : 1);
         private int Training => Progression.SkillRank(GrowthSkill.Training);
         internal double WRemaining => CheckpointNumber.Remaining(w.ReadyAt, clock);
         internal double ERemaining => CheckpointNumber.Remaining(e.ReadyAt, clock);
         internal double SelfAidRemaining => CheckpointNumber.Remaining(selfAid.ReadyAt, clock);
-        internal bool MovementActive => clock < movementUntil;
-        internal bool RecoveryActive => clock < recoveryUntil;
+        internal bool MovementActive => movementWindow.IsActive(clock);
+        internal bool RecoveryActive => recoveryWindow.IsActive(clock);
         private (double HealthRecovery, double EnergyRecovery, float Move, int EnergyCapacity) RolePassives =>
             pyro ? default : MatchCoreRules.RolePassiveStats(MatchCoreRules.BioEnhancedOperativeId,
                 Progression.SkillRank(GrowthSkill.Q), Training);
@@ -96,8 +97,8 @@ namespace TaskForce.Rts
             double seconds = now - clock;
             if (Health > 0)
             {
-                double recoverySeconds = Math.Clamp(recoveryUntil - clock, 0, seconds);
-                Health = Math.Min(MaximumHealth, Health + HealthRecovery * seconds + recoveryRate * recoverySeconds);
+                double timedRecovery = recoveryWindow.RecoveryDuring(clock, now, RegenerationDuration, recoveryRate);
+                Health = Math.Min(MaximumHealth, Health + HealthRecovery * seconds + timedRecovery);
 
                 double protectedSeconds = 0;
                 if (protectionActive)
@@ -170,12 +171,12 @@ namespace TaskForce.Rts
             if (pyro)
             {
                 shield = rank.Shield;
-                shieldUntil = clock + rank.Duration;
+                shieldWindow = SupportEffectWindow.Start(clock, rank.Duration);
             }
             else
             {
                 recoveryRate = rank.Recovery / rank.Duration;
-                recoveryUntil = clock + rank.Duration;
+                recoveryWindow = SupportEffectWindow.Start(clock, rank.Duration);
             }
             return true;
         }
@@ -194,7 +195,7 @@ namespace TaskForce.Rts
             if (MovementPreview is not SkillRankData stimulant || !Spend(e, stimulant.Energy, stimulant.Cooldown))
                 return false;
             movementBonus = stimulant.MovementBonus;
-            movementUntil = clock + stimulant.Duration;
+            movementWindow = SupportEffectWindow.Start(clock, stimulant.Duration);
             return true;
         }
 
@@ -223,7 +224,8 @@ namespace TaskForce.Rts
 
         internal void ClearRevivalEffects()
         {
-            shield = shieldUntil = recoveryUntil = recoveryRate = movementUntil = 0;
+            shield = recoveryRate = 0;
+            shieldWindow = recoveryWindow = movementWindow = default;
             protectionActive = false;
         }
 
@@ -273,11 +275,11 @@ namespace TaskForce.Rts
         {
             role = pyro ? "pyro-specialist" : "bio-enhanced-operative", progress = Progression.CaptureProgress(),
             health = Health, energy = Energy, protection = protectionActive, shield = Shield,
-            shieldRemaining = CheckpointNumber.Remaining(shieldUntil, clock),
-            recoveryRate = clock < recoveryUntil ? recoveryRate : 0,
-            recoveryRemaining = CheckpointNumber.Remaining(recoveryUntil, clock),
-            movementBonus = clock < movementUntil ? movementBonus : 0,
-            movementRemaining = CheckpointNumber.Remaining(movementUntil, clock),
+            shieldRemaining = shieldWindow.Remaining(clock),
+            recoveryRate = recoveryWindow.IsActive(clock) ? recoveryRate : 0,
+            recoveryRemaining = recoveryWindow.Remaining(clock),
+            movementBonus = movementWindow.IsActive(clock) ? movementBonus : 0,
+            movementRemaining = movementWindow.Remaining(clock),
             w = w.Capture("w", clock), e = e.Capture("e", clock), selfAid = selfAid.Capture("self-aid", clock),
             bioExercise = bioExercise.Capture("bio-exercise", clock),
             pyroExercise = pyroExercise.Capture("pyro-exercise", clock)
@@ -314,11 +316,11 @@ namespace TaskForce.Rts
             state.Energy = saved.energy;
             state.protectionActive = saved.protection;
             state.shield = saved.shield;
-            state.shieldUntil = CheckpointNumber.Deadline(saved.shieldRemaining, now);
+            state.shieldWindow = SupportEffectWindow.Restore(now, saved.shieldRemaining);
             state.recoveryRate = saved.recoveryRate;
-            state.recoveryUntil = CheckpointNumber.Deadline(saved.recoveryRemaining, now);
+            state.recoveryWindow = SupportEffectWindow.Restore(now, saved.recoveryRemaining);
             state.movementBonus = saved.movementBonus;
-            state.movementUntil = CheckpointNumber.Deadline(saved.movementRemaining, now);
+            state.movementWindow = SupportEffectWindow.Restore(now, saved.movementRemaining);
             return state;
         }
 

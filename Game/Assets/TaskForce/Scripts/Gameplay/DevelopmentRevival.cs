@@ -25,7 +25,8 @@ namespace TaskForce.Rts
             developmentInjuries.Clear();
             ClearReceivedMedicEffects();
             ClearShieldCapacityExercise();
-            developmentActionLockUntil = medicalUntil = mobilityUntil = healthUntil = 0;
+            developmentActionLockUntil = mobilityUntil = healthUntil = 0;
+            medicalWindow = default;
             vitals?.ClearRevivalEffects();
             support?.ClearRevivalEffects();
             RestoreDevelopmentHealth(-Health);

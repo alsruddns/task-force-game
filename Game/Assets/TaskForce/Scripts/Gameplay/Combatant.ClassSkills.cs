@@ -5,7 +5,7 @@ namespace TaskForce.Rts
 {
     public sealed partial class Combatant
     {
-        private double stimulantUntil;
+        private SupportEffectWindow stimulantWindow;
         private SkillRankData stimulant;
         private bool itemRadarEnabled, stealthRequested, machineSecondaryHealthEnabled;
         private double[] medicRecoveryUntil;
@@ -268,10 +268,10 @@ namespace TaskForce.Rts
         internal string ClassRole => squadMember?.DeploymentMember?.RoleId ?? MatchCoreRules.DefaultRoleId;
         private int ClassRank(GrowthSkill skill) => progression?.SkillRank(skill) ?? 0;
 
-        internal bool StimulantActive => stimulantUntil > 0;
+        internal bool StimulantActive => stimulantWindow.ExpiresAt > 0;
 
         internal (float Bonus, double Remaining) StimulantMovementAt(double now) =>
-            EligibleForSupport && stimulantUntil > now ? (stimulant.MovementBonus, stimulantUntil - now) : default;
+            EligibleForSupport && stimulantWindow.IsActive(now) ? (stimulant.MovementBonus, stimulantWindow.Remaining(now)) : default;
 
         private bool EligibleForSupport => Alive && !Enemy && squadMember != null && !squadMember.HasExtracted;
         internal bool ItemRadarActive => itemRadarEnabled && EligibleForSupport && CanUseSkill &&
@@ -297,7 +297,7 @@ namespace TaskForce.Rts
         {
             if (!CanApplyStimulant(rank)) return false;
             stimulant = rank;
-            stimulantUntil = now + rank.Duration;
+            stimulantWindow = SupportEffectWindow.Start(now, rank.Duration);
             RefreshInventoryWalkSpeed();
             return true;
         }
@@ -358,7 +358,7 @@ namespace TaskForce.Rts
 
         internal void AdvanceClassSkills(double now, float delta)
         {
-            if (StimulantActive && (!EligibleForSupport || now >= stimulantUntil))
+            if (StimulantActive && (!EligibleForSupport || !stimulantWindow.IsActive(now)))
             {
                 ClearStimulant();
                 RefreshInventoryWalkSpeed();
@@ -383,7 +383,7 @@ namespace TaskForce.Rts
 
         private void ClearStimulant()
         {
-            stimulantUntil = 0;
+            stimulantWindow = default;
             stimulant = default;
         }
     }

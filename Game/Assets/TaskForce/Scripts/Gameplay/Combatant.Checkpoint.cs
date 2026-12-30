@@ -104,7 +104,7 @@ namespace TaskForce.Rts
                 {
                     case "stimulant":
                         stimulant = new SkillRankData(0, 0, movementBonus: effect.magnitude, intervalReduction: effect.secondary);
-                        stimulantUntil = until;
+                        stimulantWindow = new SupportEffectWindow(until);
                         break;
                     case "radio-network": radioNetworkReduction = effect.magnitude; radioNetworkUntil = until; break;
                     case "firepower": firepowerBonus = effect.magnitude; firepowerUntil = until; break;
@@ -142,7 +142,7 @@ namespace TaskForce.Rts
         private TimedSquadEffect[] CaptureSquadEffects(double now)
         {
             var result = new List<TimedSquadEffect>();
-            Add("stimulant", stimulantUntil, stimulant.MovementBonus, stimulant.IntervalReduction);
+            Add("stimulant", stimulantWindow.ExpiresAt, stimulant.MovementBonus, stimulant.IntervalReduction);
             Add("radio-network", radioNetworkUntil, radioNetworkReduction);
             Add("firepower", firepowerUntil, firepowerBonus);
             Add("suppression", suppressionUntil, suppression);

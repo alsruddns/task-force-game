@@ -15,7 +15,7 @@ namespace TaskForce.Rts
     internal sealed partial class DevelopmentRosterMember
     {
         private static readonly ItemDefinition MedicalKit = InventoryCatalog.FindPickup("gear.medical");
-        private double medicalUntil;
+        private SupportEffectWindow medicalWindow;
         private CombatShield armorShield;
         private double? shieldCapacityExercise;
         internal bool CanStartShieldCapacityExercise => Health > 0 && !PracticeInactive &&
@@ -75,7 +75,7 @@ namespace TaskForce.Rts
             armorShield = CombatShield.FromCheckpoint(armorShield.Maximum, saved.Current, saved.RecoveryDelay, clock);
             return true;
         }
-        internal double MedicalRemaining => CheckpointNumber.Remaining(medicalUntil, clock);
+        internal double MedicalRemaining => medicalWindow.Remaining(clock);
         internal float EquippedArmorMove => Inventory.At(UnitInventory.ArmorSlot)?.Definition.Armor.MoveStat ?? 0;
         internal float EquippedArmorShield => Inventory.At(UnitInventory.ArmorSlot)?.Definition.Armor.Shield ?? 0;
         internal float NightSightBonus => Inventory.Passive(ItemEffect.NightVision);
@@ -140,7 +140,7 @@ namespace TaskForce.Rts
             if (!CanExerciseRecovery || Health <= 0 || MedicalRemaining > 0 || clock < item.ReuseReadyAt)
                 return SupplyActionResult.ItemUnavailable;
             navigation?.Stop();
-            medicalUntil = clock + item.Definition.Duration;
+            medicalWindow = SupportEffectWindow.Start(clock, item.Definition.Duration);
             item.ReuseReadyAt = clock + item.Definition.Cooldown;
             return SupplyActionResult.ItemApplied;
         }

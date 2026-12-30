@@ -87,9 +87,8 @@ namespace TaskForce.Rts
         private double MedicalKitRecoveryDuring(double start, double end)
         {
             if (!itemBuffs.TryGetValue(ItemEffect.Medical, out var buff)) return 0;
-            double activeSeconds = System.Math.Min(end, buff.Until) -
-                System.Math.Max(start, buff.Until - EquipmentContent.MedicalKitDuration);
-            return System.Math.Max(0, activeSeconds) * buff.Value;
+            return new SupportEffectWindow(buff.Until)
+                .RecoveryDuring(start, end, EquipmentContent.MedicalKitDuration, buff.Value);
         }
 
         internal (float Bonus, double Remaining) ReadItemEffect(ItemEffect effect, double now) =>

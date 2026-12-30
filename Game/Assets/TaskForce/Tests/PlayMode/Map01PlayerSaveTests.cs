@@ -6287,6 +6287,77 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SharedSupportWindowsClipRecoveryAndRestoreRemainingEffects()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+            yield return null;
+
+            var member = command.SquadMembers[0];
+            var actor = member.GetComponent<Combatant>();
+            var kit = new ItemInstance(EquipmentContent.Find("gear.medical"));
+            Assert.That(member.Inventory.TryStore(kit), Is.True);
+            actor.SetExternalVitalModifiers(30, 0);
+            double healthBefore = actor.CurrentHealth;
+            double baseline = actor.RecoveryRate(GrowthAttribute.Health);
+            double now = Time.timeAsDouble;
+            Assert.That(actor.TryUseReusableContent(kit, now), Is.True);
+            actor.Recover(2, now + kit.Definition.Duration + 1);
+            Assert.That(actor.CurrentHealth - healthBefore, Is.EqualTo(2 * baseline + kit.Definition.Magnitude).Within(.001));
+            Assert.That(actor.MedicalKitRemainingAt(now + kit.Definition.Duration), Is.Zero);
+            Assert.That(actor.CanReuseContent(kit, now + kit.Definition.Cooldown - 1), Is.False);
+
+            var pyro = new DevelopmentVitals("pyro-specialist");
+            var bio = new DevelopmentVitals(MatchCoreRules.BioEnhancedOperativeId);
+            Learn(pyro, GrowthSkill.W);
+            Learn(pyro, GrowthSkill.E);
+            Learn(bio, GrowthSkill.W);
+            bio.RestoreHealth(-300);
+            Assert.That(pyro.TryUseW(0), Is.True);
+            Assert.That(pyro.TryUseE(0), Is.True);
+            var movement = pyro.MovementPreview.Value;
+            Assert.That(actor.ApplyStimulant(movement, now), Is.True);
+            Assert.That(actor.StimulantMovementAt(now + movement.Duration - 1).Bonus, Is.EqualTo(movement.MovementBonus));
+            actor.AdvanceClassSkills(now + movement.Duration, 0);
+            Assert.That(actor.StimulantMovementAt(now + movement.Duration), Is.EqualTo((0f, 0d)));
+
+            Assert.That(bio.TryUseW(0), Is.True);
+            pyro.AdvanceTo(1);
+            bio.AdvanceTo(1);
+            pyro = RestoreAtFifty(pyro);
+            bio = RestoreAtFifty(bio);
+            Assert.That(pyro.Shield, Is.EqualTo(500));
+            Assert.That(pyro.MovementActive, Is.True);
+            Assert.That(pyro.AdvanceTo(50 + movement.Duration - 1), Is.True);
+            Assert.That(pyro.MovementActive, Is.False);
+            Assert.That(pyro.Shield, Is.EqualTo(500));
+            Assert.That(pyro.AdvanceTo(57), Is.True);
+            Assert.That(pyro.Shield, Is.Zero);
+            Assert.That(bio.AdvanceTo(54), Is.True);
+            Assert.That(bio.RecoveryActive, Is.False);
+            Assert.That(bio.Health, Is.EqualTo(100 + 200 + 5 * MatchCoreRules.RecoveryPerSecond).Within(.001));
+
+            static void Learn(DevelopmentVitals unit, GrowthSkill slot)
+            {
+                unit.Progression.AwardExperience(1000);
+                Assert.That(unit.Progression.InvestSkill(slot, 0), Is.EqualTo(InvestmentResult.Applied));
+            }
+
+            static DevelopmentVitals RestoreAtFifty(DevelopmentVitals unit)
+            {
+                string json = JsonUtility.ToJson(unit.Capture());
+                var restored = DevelopmentVitals.Restore(JsonUtility.FromJson<DevelopmentVitalsCheckpoint>(json), 50);
+                Assert.That(restored, Is.Not.Null);
+                return restored;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MedicalKitHudSeparatesRecipientEffectFromTransferredCooldown()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
