@@ -39,6 +39,11 @@ namespace TaskForce.Rts
 #else
         internal static bool QaRolePreviewRequested => false;
 #endif
+#if UNITY_EDITOR || TF_INTERNAL_QA
+        private static bool DevelopmentQaRequested => DevelopmentRosterPanel.Requested(Environment.GetCommandLineArgs());
+#else
+        private static bool DevelopmentQaRequested => false;
+#endif
         internal bool QaRolePreview => HasMapSettlement && QaRolePreviewRequested && !TraitProfile.RegularProfileAllowed;
         internal bool HasMapSettlement => IsMapPreview && settings.enableEvacuation;
         internal MapEvacuationSettings SandboxTimeline => mapPreview?.evacuation;
@@ -84,7 +89,7 @@ namespace TaskForce.Rts
 
         private void Awake()
         {
-            if (HasMapSettlement)
+            if (HasMapSettlement && !DevelopmentQaRequested)
             {
                 bool regular = TraitProfile.RegularProfileAllowed && !Application.isBatchMode;
                 Display = GameDisplayOptions.Open(GameDisplayOptions.PreferenceKey, regular, migrateRoster: regular);
@@ -102,6 +107,12 @@ namespace TaskForce.Rts
 
         private void Start()
         {
+            if (DevelopmentQaRequested)
+            {
+                Time.timeScale = 0;
+                gameObject.AddComponent<DevelopmentRosterPanel>().Open(settings.formation, settings.MovementSettings.sprintCapacity);
+                return;
+            }
             Display.ApplyWindow();
             InitializeSceneLighting();
             if (HasMapSettlement && TraitProfile.RegularProfileAllowed) Display.BindGraphics(GameGraphicsRuntime.Apply);
@@ -139,7 +150,7 @@ namespace TaskForce.Rts
         internal bool Deploy(SquadFormation formation, TraitProfile profile = null,
             WeatherDifficulty difficulty = WeatherDifficulty.Normal)
         {
-            if (encounterStarted || restoreAttempted || SandboxMember != null) return false;
+            if (DevelopmentQaRequested || encounterStarted || restoreAttempted || SandboxMember != null) return false;
             bool isolated = !QaRolePreview && !TraitProfile.RegularProfileAllowed && ProbeProfile is { IsRegularProfile: false };
             var account = isolated ? ProbeProfile : profile;
             if (difficulty != WeatherDifficulty.Normal && (!HasMapSettlement ||

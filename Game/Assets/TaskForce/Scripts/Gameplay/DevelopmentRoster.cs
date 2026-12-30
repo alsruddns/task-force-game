@@ -1,0 +1,172 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace TaskForce.Rts
+{
+    internal sealed class DevelopmentRoster
+    {
+        private readonly Dictionary<int, DevelopmentRosterMember> states = new();
+        private readonly Dictionary<string, DevelopmentRole> development =
+            DevelopmentRoleCatalog.Roles.ToDictionary(role => role.Id, StringComparer.Ordinal);
+        private readonly float baseStamina;
+        internal SquadFormation Formation { get; }
+        internal IReadOnlyList<FormationSettings.Role> Roles { get; }
+        internal DevelopmentRosterMember Selected { get; private set; }
+        internal bool Started { get; private set; }
+
+        internal DevelopmentRoster(FormationSettings normal, float baseStamina)
+        {
+            this.baseStamina = baseStamina;
+            var catalog = new FormationSettings
+            {
+                maxSquadSize = normal.maxSquadSize,
+                maxNameLength = normal.maxNameLength,
+                roles = normal.roles.Concat(DevelopmentRoleCatalog.Roles.Select(role => new FormationSettings.Role
+                {
+                    id = role.Id, label = role.Korean, defaultName = role.Korean, limit = normal.maxSquadSize
+                })).ToArray()
+            };
+            Formation = new SquadFormation(catalog) { TeamName = "QA16" };
+            Roles = Array.AsReadOnly(catalog.roles);
+        }
+
+        internal DevelopmentRole Design(string id) => development.TryGetValue(id, out var role) ? role : null;
+
+        internal FormationIssue Add(string role)
+        {
+            if (Started) return FormationIssue.MapFull;
+            var result = Formation.TryAdd(role);
+            if (result != FormationIssue.None) return result;
+            var member = Formation.Members[^1];
+            states.Add(member.Id, new DevelopmentRosterMember(member, Design(role), baseStamina));
+            if (Formation.Leader == null) Formation.SetLeader(member);
+            Select(member);
+            return result;
+        }
+
+        internal void Select(SquadFormation.Member member)
+        {
+            if (member != null && Formation.Members.Contains(member)) Selected = states[member.Id];
+        }
+
+        internal void RemoveSelected()
+        {
+            if (Started || Selected == null) return;
+            var member = Selected.Member;
+            Formation.Remove(member);
+            states.Remove(member.Id);
+            Selected = null;
+            if (Formation.Members.Count == 0) return;
+            if (Formation.Leader == null) Formation.SetLeader(Formation.Members[0]);
+            Select(Formation.Members[0]);
+        }
+
+        internal FormationIssue Start()
+        {
+            var result = Formation.ValidateRoster();
+            if (result == FormationIssue.None) Started = true;
+            return result;
+        }
+
+        internal void Advance(double seconds)
+        {
+            if (!Started || !double.IsFinite(seconds) || seconds <= 0) return;
+            foreach (var state in states.Values) state.Advance(seconds);
+        }
+    }
+
+    internal sealed class DevelopmentRosterMember
+    {
+        private readonly DevelopmentLogistics logistics;
+        private readonly DevelopmentVitals vitals;
+        private readonly DevelopmentSupportState support;
+        private readonly DevelopmentDemolition demolition;
+        private readonly MatchCoreRules.RoleStats baseline;
+        private readonly float baseStamina;
+        private double clock;
+
+        internal SquadFormation.Member Member { get; }
+        internal DevelopmentRole Design { get; }
+        internal UnitInventory Inventory { get; }
+        internal UnitProgression Progression { get; }
+        internal SkillRankData? SkillPreview(GrowthSkill slot) =>
+            demolition?.Preview(slot)?.Rank ?? support?.SkillPreview(slot) ??
+            (slot == GrowthSkill.R ? vitals?.UltimatePreview() : null);
+        internal int MaximumHealth => demolition?.MaximumHealth ?? vitals?.MaximumHealth ?? support?.MaximumHealth ??
+            (baseline.Health + Vital(GrowthAttribute.Health));
+        internal int MaximumEnergy => demolition?.MaximumEnergy ?? vitals?.MaximumEnergy ?? support?.MaximumEnergy ??
+            (baseline.Energy + Vital(GrowthAttribute.Energy));
+        internal double Health => demolition?.Health ?? vitals?.Health ?? support?.Health ?? MaximumHealth;
+        internal double Energy => demolition?.Energy ?? vitals?.Energy ?? support?.Energy ?? logistics?.Energy ?? MaximumEnergy;
+        internal float Move => demolition?.Move ?? vitals?.Move ?? support?.Move ??
+            (baseline.MoveStat + Progression.AttributeRank(GrowthAttribute.Mobility) * GrowthInvestment.MovementStatPerRank + VeteranMove);
+        internal float StaminaCapacity => baseStamina + (vitals?.StaminaBonus ?? support?.StaminaBonus ??
+            (logistics != null ? (float?)logistics.VeteranBonus.Stamina : null) ??
+            (ClassSkills.HasEliteTraining(Member.RoleId, Progression.SkillRank(GrowthSkill.Training)) ? ClassSkills.EliteStaminaBonus : 0f));
+        internal float Stamina { get; private set; }
+        internal bool SupportsAttribute(GrowthAttribute attribute) => demolition != null ||
+            ((vitals == null && support == null && logistics == null) && attribute is GrowthAttribute.Health or GrowthAttribute.Energy or GrowthAttribute.Mobility) ||
+            (logistics != null && attribute is GrowthAttribute.Health or GrowthAttribute.Mobility);
+        private float VeteranMove => logistics?.VeteranBonus.Move ??
+            (ClassSkills.HasEliteTraining(Member.RoleId, Progression.SkillRank(GrowthSkill.Training)) ? ClassSkills.EliteMoveBonus : 0);
+
+        internal DevelopmentRosterMember(SquadFormation.Member member, DevelopmentRole design, float baseStamina)
+        {
+            Member = member;
+            Design = design;
+            this.baseStamina = baseStamina;
+            switch (member.RoleId)
+            {
+                case DevelopmentRoleCatalog.LogisticsRoleId: logistics = new DevelopmentLogistics(); break;
+                case "pyro-specialist":
+                case "bio-enhanced-operative": vitals = new DevelopmentVitals(member.RoleId); break;
+                case "designated-marksman":
+                case "advanced-weapons-specialist":
+                case "infiltration-specialist": support = new DevelopmentSupportState(member.RoleId); break;
+                case DevelopmentDemolition.RoleId: demolition = new DevelopmentDemolition(); break;
+            }
+            Progression = logistics?.Progression ?? vitals?.Progression ?? support?.Progression ?? demolition?.Progression ??
+                MatchCoreRules.NewProgression();
+            if (design == null)
+                baseline = MatchCoreRules.ForRole(member.RoleId);
+            else
+            {
+                var approved = design.ApprovedStats;
+                var suggested = design.SuggestedStats;
+                baseline = new MatchCoreRules.RoleStats((approved.Health ?? suggested.Health).Value,
+                    (approved.Energy ?? suggested.Energy).Value, (approved.Move ?? suggested.Move).Value);
+            }
+            Inventory = logistics?.Inventory ?? new UnitInventory(UnitInventory.GeneralSlots);
+            Stamina = StaminaCapacity;
+        }
+
+        internal InvestmentResult Invest(GrowthAttribute attribute)
+        {
+            if (!SupportsAttribute(attribute)) return InvestmentResult.Inactive;
+            int rank = Progression.AttributeRank(attribute);
+            if (demolition != null) return demolition.InvestAttribute(attribute, rank, clock);
+            var result = Progression.InvestAttribute(attribute, rank);
+            if (result == InvestmentResult.Applied) Progression.PublishInvestment();
+            return result;
+        }
+
+        internal InvestmentResult Invest(GrowthSkill slot)
+        {
+            int rank = Progression.SkillRank(slot);
+            return demolition != null ? demolition.InvestSkill(slot, rank, clock) : Progression.InvestSkill(slot, rank);
+        }
+
+        internal void Advance(double seconds)
+        {
+            clock += seconds;
+            vitals?.AdvanceTo(clock);
+            support?.AdvanceTo(clock);
+            demolition?.AdvanceTo(clock);
+            // The roster never creates a movement order, so members remain rested in this workspace.
+            Stamina = StaminaCapacity;
+        }
+
+        private int Vital(GrowthAttribute attribute) => Progression.AttributeRank(attribute) * GrowthInvestment.VitalPerRank;
+    }
+}
