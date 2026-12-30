@@ -12355,6 +12355,125 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator EngineerCompanionHudRepairsCancelsPicksUpTransfersAndContinues()
+        {
+            const string team = "Companion HUD work";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile(1000);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = team;
+            Click("Unlock engineer");
+            Click("Add Engineer (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var unit = command.SquadMembers.Single();
+            var actor = unit.GetComponent<Combatant>();
+            var input = command.GetComponent<RtsInputController>();
+            var point = Map01Probe.CampfirePad;
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, point, Vector3.back), Is.True);
+            var item = new ItemInstance(InventoryCatalog.FindPickup("generator"))
+            {
+                InstallationHealth = 300,
+                InstallationMaximum = 400
+            };
+            Assert.That(unit.Inventory.TryStore(item), Is.True);
+            double now = Time.timeAsDouble;
+            Assert.That(encounter.BeginItemInstallation(actor, 0, item, point, 0, now), Is.True);
+            encounter.AdvanceInstallations(now + item.Definition.Duration + .01, .01f);
+            var installation = encounter.Installations.Single();
+
+            unit.Progression.AwardExperience(100000);
+            Assert.That(unit.Progression.InvestSkill(GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(unit.Progression.InvestSkill(GrowthSkill.R, 1), Is.EqualTo(InvestmentResult.Applied));
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            yield return new WaitForSecondsRealtime(.15f);
+            Click("Skill R");
+            yield return new WaitForSecondsRealtime(.15f);
+            Click("Create Repair Companion");
+            Click("Skill R");
+            yield return new WaitForSecondsRealtime(.15f);
+            Click("Create Cargo Companion");
+            yield return new WaitForSecondsRealtime(.15f);
+            var repair = encounter.RepairCompanions.Values.Single();
+            var cargo = encounter.CargoCompanions.Values.Single();
+            var skill = ClassSkills.EngineerCompanion;
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Charges, Is.Zero);
+
+            Click("Support Companion Work");
+            yield return new WaitForSecondsRealtime(.15f);
+            if (input.SelectedRepairCompanion == null) Click("Next Companion");
+            yield return new WaitForSecondsRealtime(.15f);
+            Assert.That(input.SelectedRepairCompanion, Is.SameAs(repair));
+            Click("Choose Companion Installation");
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(input.AimingCompanionWork, Is.False);
+            Assert.That(repair.Installation, Is.Null);
+
+            var camera = input.CameraController.ViewCamera;
+            var view = WorldPointer(camera, installation.transform.position + Vector3.up * .5f);
+            Click("Choose Companion Installation");
+            input.ConfirmCompanionWork(view);
+            Assert.That(repair.Installation, Is.SameAs(installation), input.CompanionNotice);
+            double before = installation.Health;
+            double ownerMP = actor.Energy;
+            encounter.AdvanceInstallations(Time.timeAsDouble, .5f);
+            Assert.That(installation.Health, Is.EqualTo(before + 15.5).Within(.001));
+            Assert.That(repair.Energy, Is.EqualTo(249.5).Within(.001));
+            Assert.That(actor.Energy, Is.EqualTo(ownerMP));
+            yield return new WaitForSecondsRealtime(.15f);
+            Click("Stop Companion Repair");
+            Assert.That(repair.Installation, Is.Null);
+            Click("Choose Companion Installation");
+            input.ConfirmCompanionWork(WorldPointer(camera, installation.transform.position + Vector3.up * .5f));
+            Assert.That(repair.Installation, Is.SameAs(installation), input.CompanionNotice);
+
+            Click("Next Companion");
+            yield return new WaitForSecondsRealtime(.15f);
+            Assert.That(input.SelectedCargoCompanion, Is.SameAs(cargo));
+            var cells = new[] { new ItemInstance(InventoryCatalog.FindPickup("energy")), new ItemInstance(InventoryCatalog.FindPickup("energy")) };
+            var supply = new SupplyCrate(point + Vector3.right, cells, 3.5f);
+            ((List<SupplyCrate>)encounter.SupplyCrates).Insert(0, supply);
+            var pointer = WorldPointer(camera, supply.Position + Vector3.up * .5f);
+            Assert.That(encounter.PickSupply(camera, pointer), Is.SameAs(supply));
+            Click("Choose Companion Pickup");
+            input.ConfirmCompanionWork(pointer);
+            Assert.That(cargo.Inventory.Quantity(0), Is.EqualTo(2), input.CompanionNotice);
+            yield return new WaitForSecondsRealtime(.15f);
+            Assert.That(GameObject.Find("Give Companion Slot 1").GetComponentInChildren<Text>().text,
+                Does.Contain(UiText.Get(cells[0].Definition.LabelKey)));
+            Click("Give Companion Slot 1");
+            input.ConfirmCompanionWork(WorldPointer(camera, unit.transform.position + Vector3.up));
+            Assert.That(cargo.Inventory.Quantity(0), Is.EqualTo(1), input.CompanionNotice);
+            Assert.That(unit.Inventory.At(0).InstanceId, Is.EqualTo(cells[0].InstanceId));
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Charges, Is.Zero);
+            var repairId = repair.Id;
+            var cargoId = cargo.Id;
+            var installationId = installation.EntityId;
+
+            yield return SaveGeneratorAndReturn(profile, team);
+            (command, _) = ContinueGeneratorSave(profile, team);
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter.RepairCompanions[repairId].Installation.EntityId, Is.EqualTo(installationId));
+            Assert.That(encounter.CargoCompanions[cargoId].Inventory.At(0).InstanceId, Is.EqualTo(cells[1].InstanceId));
+            Assert.That(command.SquadMembers.Single().SkillOrders.Read(skill, Time.timeAsDouble).Charges, Is.Zero);
+
+            static Vector2 WorldPointer(Camera camera, Vector3 target)
+            {
+                camera.transform.SetPositionAndRotation(target + Vector3.up * 130, Quaternion.Euler(90, 0, 0));
+                Physics.SyncTransforms();
+                return camera.WorldToScreenPoint(target);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EngineerRChoosesSupportThroughHudAndPersistsCharges()
         {
             const string team = "Engineer R support";

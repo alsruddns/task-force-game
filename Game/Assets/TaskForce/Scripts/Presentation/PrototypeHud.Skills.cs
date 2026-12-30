@@ -26,6 +26,7 @@ namespace TaskForce.Rts
             toggle.onClick.AddListener(input.ToggleSkillPanel);
             skillStatus = CreateLabel("Skill Status", skillPanel, 125, 8, 315);
             PositionTop(skillStatus.rectTransform, 125, 8, 315, 32);
+            CreateCompanionWorkPanel();
             for (int i = 0; i < skillSlots.Length; i++)
             {
                 var slot = (GrowthSkill)i;
@@ -184,7 +185,7 @@ namespace TaskForce.Rts
                 else if (definition == ClassSkills.Firepower || definition.Id is "rifle-stimulant" or "medic-stimulant")
                     details = UiText.Get("SkillTimedBuffTooltip", label, rank.Duration, rank.Energy, rank.Cooldown);
             }
-            trainingTooltipPanel.gameObject.SetActive(details != null && !input.ChoosingEngineerCompanion);
+            trainingTooltipPanel.gameObject.SetActive(details != null && !input.ChoosingEngineerCompanion && !companionWorkPanel.gameObject.activeSelf);
             if (details == null) return;
             trainingTooltipPanel.sizeDelta = new Vector2(448, expandedDetails ? 71 : 55);
             trainingTooltip.rectTransform.sizeDelta = new Vector2(426, expandedDetails ? 61 : 45);
@@ -238,6 +239,7 @@ namespace TaskForce.Rts
             nextSkillRefresh = Time.unscaledTimeAsDouble + .1;
             skillPanel.gameObject.SetActive(unit != null && command.AcceptsWorldInput);
             if (unit == null) return;
+            RefreshCompanionWorkPanel();
             skillMode.text = UiText.Get(command.AuxiliarySkills ? "SkillAux" : "SkillMain");
             var orders = unit.SkillOrders;
             var actor = unit.GetComponent<Combatant>();

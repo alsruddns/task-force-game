@@ -54,6 +54,7 @@ namespace TaskForce.Rts
             }
             if (definition == ClassSkills.EngineerCompanion && source != null)
             {
+                CloseCompanionWorkPanel();
                 companionFeedbackUnit = source;
                 SkillInputResult = closeCompanionPicker ? SkillResult.Cancelled
                     : source.SkillOrders.Read(definition, Time.timeAsDouble).Status;

@@ -291,6 +291,12 @@ namespace TaskForce.Rts
                     targeting = true;
                 }
             }
+            if (AimingCompanionWork)
+            {
+                if (worldOrderPressed || moveOrder.WasPressedThisFrame()) CancelCompanionTarget();
+                else if (select.WasPressedThisFrame() && !overUi) ConfirmCompanionWork(position);
+                return;
+            }
             if (PreparingJump)
             {
                 if (worldOrderPressed || moveOrder.WasPressedThisFrame()) CancelGesture();
@@ -540,6 +546,16 @@ namespace TaskForce.Rts
                 menu?.SuppressWorldInputForFrame();
                 return true;
             }
+            if (AimingCompanionWork)
+            {
+                CancelCompanionTarget();
+                return true;
+            }
+            if (SelectedRepairCompanion != null || SelectedCargoCompanion != null)
+            {
+                CloseCompanionWorkPanel();
+                return true;
+            }
             if (ChoosingEngineerCompanion)
             {
                 CancelEngineerCompanionChoice();
@@ -731,7 +747,7 @@ namespace TaskForce.Rts
         }
 
         private bool HasWorldPointerGesture => selecting || targeting || PreparingJump ||
-            aimedSkill != null || aimedItem != null || placingMarker || placingTestFlare;
+            aimedSkill != null || aimedItem != null || placingMarker || placingTestFlare || AimingCompanionWork;
 
         internal bool AllowsSupplyPreview(Vector2 position) => cameraHud?.MapNotesOpen != true && !HasWorldPointerGesture && !IsOverUi(position);
 
@@ -790,6 +806,7 @@ namespace TaskForce.Rts
         private void CancelGesture()
         {
             CancelJumpPreparation();
+            CancelCompanionTarget();
             CancelTestFlarePlacement();
             placingMarker = false;
             placementYaw = 0;
