@@ -48,7 +48,10 @@ namespace TaskForce.Rts
             enemy.SpawnWave = request.Wave;
             enemy.SpawnPointId = request.Point.Id;
             if (enemy.UsesDirectCreatureMovement) enemy.SetOrder(Order.Hunt);
-            return CreatureLives.TryRegister(enemy.WorldEntityId, request.Grade, enemy.CurrentHealth, MonsterSpawnSource.Wave);
+            if (!CreatureLives.TryRegister(enemy.WorldEntityId, request.Grade, enemy.CurrentHealth, MonsterSpawnSource.Wave))
+                return false;
+            if (enemy.Monster.SummonCount > 0) ArmHiveSummon(enemy, Time.timeAsDouble);
+            return true;
         }
     }
 }

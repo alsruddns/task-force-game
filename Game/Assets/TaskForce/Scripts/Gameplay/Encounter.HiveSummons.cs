@@ -6,40 +6,70 @@ namespace TaskForce.Rts
 {
     public sealed partial class Encounter
     {
-        internal bool TryArmHiveSummon(Combatant owner, double now, double firstDelay)
-        {
-            // The first deadline is supplied by the encounter policy once it is approved.
-            if (!IsActiveHiveMother(owner) || owner.HiveSummonDueAt.HasValue || !CheckpointNumber.Time(firstDelay) ||
-                !CheckpointNumber.Time(now + firstDelay)) return false;
+        internal const float HiveSummonRadius = 30;
+        private const int HivePlacementAttemptsPerSlot = 20;
 
-            owner.HiveSummonDueAt = now + firstDelay;
+        private void ArmHiveSummon(Combatant owner, double now)
+        {
+            if (IsActiveHiveMother(owner) && !owner.HiveSummonDueAt.HasValue)
+                owner.HiveSummonDueAt = now + owner.Monster.SummonInterval;
+        }
+
+        // Position, identity and the deadline are already saved on the owner. A due plan can be
+        // rebuilt from them without consuming wave RNG or committing any unapproved creature types.
+        internal bool TryPlanHiveSummonPositions(Combatant owner, double now, out Vector3[] positions)
+        {
+            positions = Array.Empty<Vector3>();
+            if (!HiveSummonIsDue(owner, now)) return false;
+
+            var center = owner.transform.position;
+            var random = new CheckpointRandom(owner.WorldEntityId.GetHashCode());
+            var unique = new HashSet<Vector3>();
+            var result = new Vector3[owner.Monster.SummonCount];
+            int count = 0;
+            for (int attempt = 0; attempt < result.Length * HivePlacementAttemptsPerSlot && count < result.Length; attempt++)
+            {
+                float angle = (float)(random.NextDouble() * 2 * Math.PI);
+                float distance = HiveSummonRadius * Mathf.Sqrt((float)random.NextDouble());
+                var point = center + new Vector3(Mathf.Cos(angle) * distance, 0, Mathf.Sin(angle) * distance);
+                if (TryResolveHiveSummonPoint(center, point, out var resolved) && unique.Add(resolved))
+                    result[count++] = resolved;
+            }
+            if (count != result.Length) return false;
+            positions = result;
             return true;
         }
 
-        internal bool TryFulfillHiveSummon(Combatant owner, double now, IReadOnlyList<(string Definition, Vector3 Point)> placement)
+        private bool HiveSummonIsDue(Combatant owner, double now) =>
+            IsActiveHiveMother(owner) && CheckpointNumber.Time(now) &&
+            owner.HiveSummonDueAt is double due && now >= due;
+
+        private bool TryResolveHiveSummonPoint(Vector3 center, Vector3 point, out Vector3 resolved)
         {
-            if (!IsActiveHiveMother(owner) || !CheckpointNumber.Time(now) ||
-                owner.HiveSummonDueAt is not double due || now < due ||
-                placement?.Count != owner.Monster.SummonCount) return false;
+            resolved = default;
+            const float radiusSquared = HiveSummonRadius * HiveSummonRadius;
+            return (point - center).sqrMagnitude <= radiusSquared &&
+                supportMap.Bounds.Contains(MapRoute.Flat(point)) && TryResolveSpawnPoint(point, out resolved) &&
+                supportMap.Bounds.Contains(MapRoute.Flat(resolved)) && (resolved - center).sqrMagnitude <= radiusSquared;
+        }
 
-            // Validate the entire supplied plan before it enters the ordinary factory.
-            var batch = new (MonsterDefinition Definition, Vector3 Point)[placement.Count];
-            for (int i = 0; i < batch.Length; i++)
+        internal bool TryFulfillHiveSummon(Combatant owner, double now, IReadOnlyList<string> definitionIds)
+        {
+            if (!HiveSummonIsDue(owner, now) || definitionIds?.Count != owner.Monster.SummonCount) return false;
+
+            // A caller must supply the full approved roster before any locations reach the factory.
+            var definitions = new MonsterDefinition[definitionIds.Count];
+            for (int i = 0; i < definitions.Length; i++)
             {
-                var entry = placement[i];
-                var definition = MonsterCatalog.Live.Find(entry.Definition);
-                if (definition is not { CanSpawn: true, Grade: 2 } ||
-                    !supportMap.Bounds.Contains(MapRoute.Flat(entry.Point)) ||
-                    !TryResolveSpawnPoint(entry.Point, out var resolved) ||
-                    !supportMap.Bounds.Contains(MapRoute.Flat(resolved))) return false;
-
-                batch[i] = (definition, resolved);
+                var definition = MonsterCatalog.Live.Find(definitionIds[i]);
+                if (definition is not { CanSpawn: true, Grade: 2 }) return false;
+                definitions[i] = definition;
             }
+            if (!TryPlanHiveSummonPositions(owner, now, out var positions)) return false;
 
-            // Every entry has passed SpawnResolved's ground definition gate and map placement checks.
-            foreach (var entry in batch)
+            for (int i = 0; i < definitions.Length; i++)
             {
-                var child = SpawnResolved(entry.Point, monster: entry.Definition);
+                var child = SpawnResolved(positions[i], monster: definitions[i]);
                 child.HiveSummonOwnerId = owner.WorldEntityId;
                 CreatureLives.TryRegister(child.WorldEntityId, child.MonsterGrade, child.CurrentHealth, MonsterSpawnSource.HiveSummon);
             }

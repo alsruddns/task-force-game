@@ -15498,28 +15498,55 @@ namespace TaskForce.Rts.Tests
             var (wave, _) = SpawnRegularWaveFixture(command, "hive-mother");
             var owner = encounter.Actors.First(creature => creature.Alive && creature.SpawnWave == wave &&
                 creature.Monster.Id == "hive-mother");
+            foreach (var creature in encounter.Actors) creature.SetOrder(Order.Stop);
             var ownerId = owner.WorldEntityId;
-            Assert.That(owner.HiveSummonDueAt, Is.Null, "An unapproved first deadline is not armed by a normal wave.");
+            Assert.That(owner.HiveSummonDueAt.Value - Time.timeAsDouble, Is.InRange(59d, 60d));
             Assert.That(owner.Monster.SummonCount, Is.EqualTo(100));
             Assert.That(owner.Monster.SummonInterval, Is.EqualTo(60));
             Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var firstPoint), Is.True);
             Assert.That(MapRoute.TryGround(new Vector2(-1030, -1200), out var secondPoint), Is.True);
-            // These explicit test placements and initial deadline do not define a match distribution.
-            var placement = Enumerable.Range(0, 100).Select(i => i < 50
-                ? (Definition: "mutant-hound", Point: firstPoint)
-                : (Definition: "infected-enhanced", Point: secondPoint)).ToArray();
-            var invalidPlan = placement.ToArray();
-            invalidPlan[^1].Point = new Vector3(100000, 0, 100000);
+            var agent = owner.GetComponent<NavMeshAgent>();
+            Assert.That(agent.Warp(firstPoint), Is.True);
+            double firstDue = owner.HiveSummonDueAt.Value;
+            Assert.That(encounter.TryPlanHiveSummonPositions(owner, firstDue - .01, out _), Is.False);
+            Assert.That(encounter.TryPlanHiveSummonPositions(owner, firstDue, out var firstPlan), Is.True);
+            VerifyPlan(firstPlan);
+            Assert.That(agent.Warp(secondPoint), Is.True);
+            Assert.That(encounter.TryPlanHiveSummonPositions(owner, firstDue, out var movedPlan), Is.True);
+            VerifyPlan(movedPlan);
+            Assert.That(movedPlan, Is.Not.EqualTo(firstPlan));
+            Assert.That(encounter.CreatureLives.ActiveHiveSummons, Is.Zero);
 
-            double now = Time.timeAsDouble;
+            const string pendingName = "Hive summons pending";
+            yield return SaveGeneratorAndReturn(profile, pendingName);
+            MapMatchCheckpoint pending;
+            (command, pending) = ContinueGeneratorSave(profile, pendingName);
+            yield return null;
+            encounter = command.ActiveEncounter;
+            owner = encounter.Actors.Single(creature => creature.WorldEntityId == ownerId);
+            var pendingOwner = pending.entities.monsters.Single(row => row.id == ownerId.ToString("N"));
+            Assert.That(pendingOwner.hiveSummonArmed, Is.True);
+            Assert.That(pendingOwner.hiveSummonRemaining, Is.InRange(59d, 60d));
+            double now = owner.HiveSummonDueAt.Value;
+            Assert.That(encounter.TryPlanHiveSummonPositions(owner, now - .01, out _), Is.False);
+            Assert.That(encounter.TryPlanHiveSummonPositions(owner, now, out var restoredPlan), Is.True);
+            VerifyPlan(restoredPlan);
+            for (int i = 0; i < restoredPlan.Length; i++)
+                Assert.That(Vector3.Distance(restoredPlan[i], movedPlan[i]), Is.LessThan(.01f));
+
+            // Synthetic roster for the fixture. The game does not supply a default roster.
+            var placement = Enumerable.Range(0, 100).Select(i => i < 50 ? "mutant-hound" : "infected-enhanced").ToArray();
+            var invalidPlan = placement.ToArray();
+            invalidPlan[^1] = "hive-mother";
+            now = Time.timeAsDouble;
+            owner.HiveSummonDueAt = now;
+
             var planned = encounter.SurvivalWaves.Planned;
             var generated = encounter.SurvivalWaves.Generated;
             var active = encounter.SurvivalWaves.Active;
             long penaltyCount = encounter.CountActiveForSilence();
             encounter.ReadDiagnosticPopulation(out _, out int population, out _);
-            Assert.That(encounter.TryFulfillHiveSummon(owner, now, placement), Is.False);
-            Assert.That(encounter.TryArmHiveSummon(owner, now, firstDelay: 0), Is.True);
-            Assert.That(encounter.TryArmHiveSummon(owner, now, firstDelay: 0), Is.False);
+            Assert.That(encounter.TryFulfillHiveSummon(owner, now, null), Is.False);
             Assert.That(encounter.TryFulfillHiveSummon(owner, now - .01, placement), Is.False);
             Assert.That(encounter.TryFulfillHiveSummon(owner, now, invalidPlan), Is.False);
             Assert.That(encounter.CreatureLives.ActiveHiveSummons, Is.Zero);
@@ -15536,6 +15563,9 @@ namespace TaskForce.Rts.Tests
             Assert.That(encounter.SurvivalWaves.Planned, Is.EqualTo(planned));
             Assert.That(encounter.SurvivalWaves.Generated, Is.EqualTo(generated));
             Assert.That(encounter.SurvivalWaves.Active, Is.EqualTo(active));
+
+            for (int i = 0; i < children.Length; i++)
+                Assert.That(restoredPlan.Any(point => Vector3.Distance(point, children[i].transform.position) < .01f), Is.True);
 
             var removed = children[0];
             var removedId = removed.WorldEntityId;
@@ -15567,9 +15597,18 @@ namespace TaskForce.Rts.Tests
             Assert.That(owner.HiveSummonDueAt, Is.EqualTo(due + 60));
             owner.ReceiveDirectHealthDamage(owner.Maximum, origin: MatchDamageOrigin.Status);
             Assert.That(encounter.TryFulfillHiveSummon(owner, due + 60, placement), Is.False);
+            Assert.That(encounter.TryPlanHiveSummonPositions(owner, due + 60, out _), Is.False);
             Assert.That(encounter.CreatureLives.ActiveHiveSummons, Is.EqualTo(199));
             Assert.That(encounter.CaptureCheckpoint(out var afterOwnerRemoval), Is.EqualTo(CheckpointStatus.Ok));
             Assert.That(afterOwnerRemoval.entities.monsters.Count(row => row.source == MonsterSpawnSource.HiveSummon), Is.EqualTo(199));
+
+            void VerifyPlan(Vector3[] points)
+            {
+                Assert.That(points, Has.Length.EqualTo(100));
+                Assert.That(points.Distinct().Count(), Is.EqualTo(100));
+                foreach (var point in points)
+                    Assert.That(Vector3.Distance(point, owner.transform.position), Is.LessThanOrEqualTo(Encounter.HiveSummonRadius));
+            }
 
             Combatant[] QuietChildren()
             {
