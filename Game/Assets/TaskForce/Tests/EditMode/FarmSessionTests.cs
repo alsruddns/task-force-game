@@ -217,6 +217,44 @@ namespace TaskForce.Rts.Tests
                 return FarmPlacement.Spawned;
             }
         }
+        [Test]
+        public void ApprovedOtherGearKeepsRegisteredIdsAndReplayAcrossThirtyMinutes()
+        {
+            var policy = new FarmPolicy();
+            var farm = new FarmSession(policy, 7, 123, approvedOtherEquipment: true);
+            var first = new List<(int Seconds, int Tier, string Id)>();
+            Assert.That(farm.Advance(1680, (_, _, _) => null, Record(first)), Is.True);
+            Assert.That(first.Count, Is.EqualTo(45));
+            Assert.That(first.Where(row => row.Seconds < 900).Select(row => row.Id).Distinct(),
+                Is.EquivalentTo(new[] { "gear.backpack" }));
+
+            var saved = farm.Capture(new CheckpointRandom(1));
+            var resumed = new FarmSession(policy, 7, 99).RestorePreview(saved);
+            Assert.That(resumed, Is.Not.Null);
+            var later = new List<(int Seconds, int Tier, string Id)>();
+            Assert.That(resumed.Advance(1680, (_, _, _) => null, Record(later)), Is.False);
+            Assert.That(resumed.Advance(2520, (_, _, _) => null, Record(later)), Is.True);
+            var uninterrupted = new List<(int Seconds, int Tier, string Id)>();
+            Assert.That(farm.Advance(2520, (_, _, _) => null, Record(uninterrupted)), Is.True);
+            Assert.That(later, Is.EqualTo(uninterrupted));
+            Assert.That(later.Count, Is.EqualTo(20));
+            Assert.That(later.Any(row => row.Tier == 3 && InventoryCatalog.FindPickup(row.Id).Level == 2), Is.True);
+            Assert.That(first.Concat(later).Select(row => row.Id).Distinct(),
+                Is.EquivalentTo(new[] { "gear.backpack", "gear.energy", "gear.medical", "gear.communications" }));
+            Assert.That(resumed.OtherEquipmentPlaced, Is.EqualTo(65));
+            Assert.That(resumed.Capture(new CheckpointRandom(1)).otherEquipmentTierThree, Is.Empty);
+
+            static Func<FarmSession.Roll, FarmSession.Candidate, FarmPlacement> Record(List<(int, int, string)> list) =>
+                (roll, item) =>
+                {
+                    Assert.That(roll.Group, Is.EqualTo("other-equipment"));
+                    Assert.That(roll.Quantity, Is.EqualTo(1));
+                    Assert.That(InventoryCatalog.FindPickup(item.Definition.Id), Is.SameAs(item.Definition));
+                    list.Add((roll.Seconds, roll.Level, item.Definition.Id));
+                    return FarmPlacement.Spawned;
+                };
+        }
+
         [TestCase(899, 99, 1, .99, "gear.backpack")]
         [TestCase(900, 69, 2, .99, "gear.backpack")]
         [TestCase(900, 70, 2, .10, "gear.medical")]
