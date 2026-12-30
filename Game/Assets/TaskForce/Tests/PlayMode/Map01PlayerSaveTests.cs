@@ -7867,6 +7867,86 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator BlizzardCampfireResumeKeepsWalkingAndRecoveryInSync()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+            yield return null;
+
+            var pad = Map01Probe.CampfirePad;
+            var first = Map01Probe.PlaceCampfireFixture(command, pad);
+            var second = Map01Probe.PlaceCampfireFixture(command, pad + Vector3.forward * 6);
+            Assert.That(first, Is.Not.Null);
+            Assert.That(second, Is.Not.Null);
+            var fireIds = new[] { first.EntityId, second.EntityId };
+            var member = command.SquadMembers.Single();
+            var actor = member.GetComponent<Combatant>();
+            Assert.That(Map01Probe.SetEnvironmentFixture(encounter, false, WeatherKind.Clear), Is.True);
+            double baselineHealth = actor.RecoveryRate(GrowthAttribute.Health);
+            double baselineEnergy = actor.RecoveryRate(GrowthAttribute.Energy);
+            float clearWalkSpeed = actor.WalkSpeed;
+            Assert.That(actor.TrySpendEnergy(10), Is.True);
+            actor.ApplyWeatherExposure(30, 0);
+            var storm = encounter.Weather.Snapshot;
+            storm.options.fixedKind = WeatherKind.Snow;
+            storm.options.fixedLevel = 0;
+            storm.elapsed = 297;
+            encounter.Evacuation.Advance(storm.elapsed - encounter.Evacuation.Elapsed);
+            Assert.That(encounter.RestoreWeather(storm), Is.True);
+            Assert.That(member.Navigation.Agent.speed, Is.EqualTo(actor.WalkSpeed).Within(.001));
+            Assert.That(actor.WalkSpeed, Is.LessThan(clearWalkSpeed));
+            Assert.That(actor.RecoveryRate(GrowthAttribute.Health),
+                Is.EqualTo(baselineHealth + EquipmentContent.CampfireRecovery).Within(.001));
+
+            const string save = "Campfires during blizzard";
+            yield return SaveGeneratorAndReturn(profile, save);
+            (command, _) = ContinueGeneratorSave(profile, save);
+            encounter = command.ActiveEncounter;
+            member = command.SquadMembers.Single();
+            actor = member.GetComponent<Combatant>();
+            Assert.That(encounter.Weather.ActiveKind, Is.EqualTo(WeatherKind.Snow));
+            Assert.That(encounter.Installations.Select(value => value.EntityId), Is.EquivalentTo(fireIds));
+            Assert.That(member.Navigation.Agent.speed, Is.EqualTo(actor.WalkSpeed).Within(.001),
+                "The resumed NavMeshAgent must already use the restored weather speed.");
+            Assert.That(actor.WalkSpeed, Is.LessThan(clearWalkSpeed));
+            Assert.That(actor.RecoveryRate(GrowthAttribute.Health),
+                Is.EqualTo(baselineHealth + EquipmentContent.CampfireRecovery).Within(.001));
+            Assert.That(actor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(baselineEnergy));
+
+            first = encounter.Installations.Single(value => value.EntityId == fireIds[0]);
+            second = encounter.Installations.Single(value => value.EntityId == fireIds[1]);
+            Assert.That(first.ExpiresAt - Time.timeAsDouble, Is.InRange(175d, 180d));
+            double expiry = first.ExpiresAt;
+            yield return null;
+            yield return null;
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            command.GetComponent<RtsInputController>().SelectInstallation(first);
+            yield return null;
+            var cap = GameObject.Find("Installation status");
+            Assert.That(cap, Is.Not.Null, "Select the restored campfire after the Continue menu closes.");
+            Assert.That(cap.GetComponent<Text>().text, Does.Contain(UiText.Get("CampfireWarming")));
+
+            double deadline = Time.realtimeSinceStartupAsDouble + 6;
+            while (encounter.Weather.ActiveKind == WeatherKind.Snow && Time.realtimeSinceStartupAsDouble < deadline)
+                yield return null;
+            Assert.That(encounter.Weather.ActiveKind, Is.EqualTo(WeatherKind.None));
+            Assert.That(first.Active && second.Active, Is.True);
+            Assert.That(first.ExpiresAt, Is.EqualTo(expiry));
+            Assert.That(actor.RecoveryRate(GrowthAttribute.Health), Is.EqualTo(baselineHealth).Within(.001));
+            Assert.That(actor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(baselineEnergy));
+            Assert.That(member.Navigation.Agent.speed, Is.EqualTo(clearWalkSpeed).Within(.001));
+            yield return null;
+            Assert.That(GameObject.Find("Installation status").GetComponent<Text>().text, Does.Contain(UiText.Get("CampfireWaiting")));
+        }
+
+        [UnityTest]
         public IEnumerator RecoverySitesAndCampfireUseMapHudAndContinue()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
