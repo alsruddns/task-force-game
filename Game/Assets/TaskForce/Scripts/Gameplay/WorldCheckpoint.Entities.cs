@@ -37,7 +37,7 @@ namespace TaskForce.Rts
             stunnedUntil = now + saved.stun;
             suppressionUntil = now + saved.suppression;
             suppression = saved.suppressionFraction;
-            if (saved.hasDestination && !agent.SetDestination(saved.destination)) return false;
+            if (saved.hasDestination && !GetComponent<CreatureNavigation>().SetDestination(saved.destination)) return false;
             agent.isStopped = saved.stopped;
             return true;
         }
@@ -45,7 +45,8 @@ namespace TaskForce.Rts
         internal MonsterCheckpoint CaptureMonster(double now, int floor)
         {
             bool onMesh = agent.isOnNavMesh;
-            bool destination = onMesh && (agent.hasPath || agent.pathPending) && CheckpointNumber.Vector(agent.destination);
+            var movement = GetComponent<CreatureNavigation>();
+            bool destination = movement.HasDestination;
             return new MonsterCheckpoint
             {
                 id = WorldEntityId.ToString("N"), definition = Monster?.Id ?? stats.id, usesCatalog = Monster != null,
@@ -53,7 +54,7 @@ namespace TaskForce.Rts
                 floor = floor, position = transform.position, facing = transform.eulerAngles,
                 source = IsRoaming ? MonsterSpawnSource.Roaming : SpawnWave > 0 ? MonsterSpawnSource.Wave : MonsterSpawnSource.Independent,
                 wave = SpawnWave, spawnPoint = SpawnPointId, region = RoamingRegion, regionBounds = roamingRegionBounds,
-                hasDestination = destination, destination = destination ? agent.destination : default,
+                hasDestination = destination, destination = destination ? movement.Destination : default,
                 stopped = onMesh && agent.isStopped, order = Current, targetUnit = Target?.InstallationOwner?.UnitId,
                 targetGeneration = Target != null ? targetGeneration : 0,
                 health = health, maximum = Maximum, shield = Shield, shieldMaximum = MaximumShield, shieldDelay = shield.CaptureDelay(now),

@@ -4633,6 +4633,37 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator CreatureNavigationLeavesGroundDestinationWithTheNativeAgent()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var start), Is.True);
+            Assert.That(MapRoute.TryGround(new Vector2(-1045, -1200), out var end), Is.True);
+            var unit = new GameObject("Ground movement fixture");
+            unit.transform.position = start;
+            var agent = unit.AddComponent<NavMeshAgent>();
+            var movement = unit.AddComponent<CreatureNavigation>();
+            movement.BindGround(agent);
+            try
+            {
+                Assert.That(agent.isOnNavMesh, Is.True);
+                Assert.That(movement.Habitat, Is.EqualTo(MonsterHabitat.Ground));
+                Assert.That(movement.SetDestination(end), Is.True);
+                double deadline = Time.realtimeSinceStartupAsDouble + 4;
+                while (!movement.HasDestination && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+                Assert.That(movement.HasDestination, Is.True);
+                Assert.That(movement.Destination, Is.EqualTo(agent.destination));
+                while ((unit.transform.position - end).sqrMagnitude > 1 && Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
+                Assert.That((unit.transform.position - end).sqrMagnitude, Is.LessThanOrEqualTo(1));
+            }
+            finally
+            {
+                Object.Destroy(unit);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator NeutralHabitatsMoveAndResumeThroughTheRegularMapSaveMenu()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
@@ -4657,22 +4688,27 @@ namespace TaskForce.Rts.Tests
             Assert.That(encounter.NeutralCreatures, Is.Empty);
 
             var start = new Vector3(-1050, 0, -1200);
-            var end = start + Vector3.right * 24;
+            var end = start + Vector3.right * 24 + Vector3.up;
+            var collider = AddBarrier(encounter, start.x);
+            Assert.That(CrossesBarrier(collider, start + Vector3.up * 3, end + Vector3.up * 3), Is.True);
+            Assert.That(CrossesBarrier(collider, start - Vector3.up * 4, end - Vector3.up * 4), Is.True);
             Assert.That(encounter.SpawnNeutralCreature("infected-crow", start, -3), Is.Null);
             Assert.That(encounter.SpawnNeutralCreature("infected-dog", start, 0), Is.Null);
             var air = encounter.SpawnNeutralCreature("infected-crow", start, 3);
             var below = encounter.SpawnNeutralCreature("abyss-worm", start, -4);
             Assert.That(air, Is.Not.Null);
             Assert.That(below, Is.Not.Null);
-            Assert.That(encounter.MoveNeutralCreature(air.Id, new Vector3(float.NaN, 0, 0)), Is.False);
+            Assert.That(encounter.MoveNeutralCreature(air.Snapshot.id, new Vector3(float.NaN, 0, 0)), Is.False);
             foreach (var creature in new[] { air, below })
             {
-                Assert.That(creature.Transform.GetComponent<Combatant>(), Is.Null);
-                Assert.That(creature.Transform.GetComponent<NavMeshAgent>(), Is.Null);
-                Assert.That(encounter.MoveNeutralCreature(creature.Id, end), Is.True);
+                Assert.That(creature.transform.GetComponent<Combatant>(), Is.Null);
+                Assert.That(creature.transform.GetComponent<NavMeshAgent>(), Is.Null);
+                Assert.That(encounter.MoveNeutralCreature(creature.Snapshot.id, end), Is.True);
+                Assert.That(creature.HasDestination, Is.True);
+                Assert.That(creature.Destination, Is.EqualTo(end));
             }
-            Assert.That(air.Transform.position.y, Is.EqualTo(3));
-            Assert.That(below.Transform.position.y, Is.EqualTo(-4));
+            Assert.That(air.transform.position.y, Is.EqualTo(3));
+            Assert.That(below.transform.position.y, Is.EqualTo(-4));
             yield return new WaitForSeconds(.15f);
             Assert.That(air.Snapshot.anchor.x, Is.InRange(start.x + .01f, end.x - .01f));
             Assert.That(below.Snapshot.anchor.x, Is.InRange(start.x + .01f, end.x - .01f));
@@ -4687,7 +4723,7 @@ namespace TaskForce.Rts.Tests
             rows[0].destination.x = command.MinimapLayout.Bounds.xMax + 1;
             Assert.That(encounter.PreviewCheckpoint(current, out _), Is.EqualTo(CheckpointStatus.Corrupt));
 
-            string airId = air.Id, belowId = below.Id;
+            string airId = air.Snapshot.id, belowId = below.Snapshot.id;
             const string saveName = "Neutral movement";
             yield return SaveGeneratorAndReturn(profile, saveName);
             MapMatchCheckpoint saved;
@@ -4700,15 +4736,18 @@ namespace TaskForce.Rts.Tests
             Assert.That(below.Snapshot.habitat, Is.EqualTo(MonsterHabitat.Underground));
             foreach (var creature in new[] { air, below })
             {
-                var row = saved.entities.neutralCreatures.Single(entry => entry.id == creature.Id);
+                var row = saved.entities.neutralCreatures.Single(entry => entry.id == creature.Snapshot.id);
                 Assert.That(creature.Snapshot.anchor, Is.EqualTo(row.anchor));
                 Assert.That(creature.Snapshot.destination, Is.EqualTo(end));
                 Assert.That(creature.Snapshot.moving, Is.True);
-                Assert.That(creature.Transform.position, Is.EqualTo(row.PositionAt(row.anchor)));
+                Assert.That(creature.transform.position, Is.EqualTo(row.PositionAt(row.anchor)));
             }
             Assert.That(encounter.SurvivalWaves.Generated.Total, Is.Zero);
             Assert.That(encounter.Roaming.Created, Is.Zero);
             Assert.That(saved.entities.monsters, Is.Empty);
+            collider = AddBarrier(encounter, Mathf.Max(air.transform.position.x, below.transform.position.x));
+            Assert.That(CrossesBarrier(collider, air.transform.position, end + Vector3.up * 3), Is.True);
+            Assert.That(CrossesBarrier(collider, below.transform.position, end - Vector3.up * 4), Is.True);
 
             double deadline = Time.realtimeSinceStartupAsDouble + 4;
             while ((air.Snapshot.moving || below.Snapshot.moving) && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
@@ -4716,13 +4755,29 @@ namespace TaskForce.Rts.Tests
             {
                 Assert.That(creature.Snapshot.moving, Is.False);
                 Assert.That(creature.Snapshot.anchor, Is.EqualTo(end));
-                Assert.That(creature.Transform.position.y, Is.EqualTo(creature.Snapshot.heightOffset));
-                Assert.That(encounter.RemoveNeutralCreature(creature.Id), Is.True);
-                Assert.That(creature.Transform.gameObject.activeSelf, Is.False);
-                Assert.That(encounter.RemoveNeutralCreature(creature.Id), Is.False);
+                Assert.That(creature.HasDestination, Is.False);
+                Assert.That(creature.transform.position.y, Is.EqualTo(end.y + creature.Snapshot.heightOffset));
+                Assert.That(encounter.RemoveNeutralCreature(creature.Snapshot.id), Is.True);
+                Assert.That(creature.transform.gameObject.activeSelf, Is.False);
+                Assert.That(encounter.RemoveNeutralCreature(creature.Snapshot.id), Is.False);
             }
             Assert.That(encounter.CaptureCheckpoint(out var empty), Is.EqualTo(CheckpointStatus.Ok));
             Assert.That(empty.entities.version, Is.EqualTo(WorldCheckpoint.LegacyVersion));
+
+            BoxCollider AddBarrier(Encounter owner, float fromX)
+            {
+                var barrier = new GameObject("Neutral movement geometry fixture");
+                barrier.transform.SetParent(owner.transform, false);
+                barrier.transform.position = new Vector3((fromX + end.x) * .5f, start.y, start.z);
+                barrier.layer = LayerMask.NameToLayer("Obstacle");
+                var shape = barrier.AddComponent<BoxCollider>();
+                shape.size = new Vector3(Mathf.Min(2, (end.x - fromX) * .5f), 16, 8);
+                Physics.SyncTransforms();
+                return shape;
+            }
+
+            static bool CrossesBarrier(BoxCollider obstacle, Vector3 from, Vector3 to) =>
+                obstacle.Raycast(new Ray(from, to - from), out _, Vector3.Distance(from, to));
         }
 
         [UnityTest]

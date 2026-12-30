@@ -14,7 +14,7 @@ namespace TaskForce.Rts
         public bool moving;
 
         internal bool Valid => Guid.TryParseExact(id, "N", out var instance) && instance != Guid.Empty &&
-            TryDesign(definition, out var design) && habitat == design.Habitat &&
+            TryDefinition(definition, out var entry) && habitat == entry.Habitat &&
             (habitat == MonsterHabitat.Air ? heightOffset > 0f : heightOffset < 0f) &&
             ValidPoint(anchor) && (moving ? ValidDestination(destination) && !anchor.Equals(destination) : destination.Equals(Vector3.zero));
 
@@ -27,77 +27,42 @@ namespace TaskForce.Rts
         internal bool Fits(Rect bounds) => bounds.Contains(MapRoute.Flat(anchor)) &&
             (!moving || bounds.Contains(MapRoute.Flat(destination)));
 
-        internal static bool TryDesign(string definition, out Map01MonsterDesign design)
+        internal static bool TryDefinition(string definition, out MonsterDefinition entry)
         {
-            design = Map01MonsterDesignCatalog.Find(definition);
-            return design != null && (design.Habitat is MonsterHabitat.Air or MonsterHabitat.Underground) &&
-                design.MovementStat is > 0;
-        }
-    }
-
-    internal sealed class NeutralCreature
-    {
-        private NeutralCreatureCheckpoint state;
-        private readonly float speed;
-
-        internal Transform Transform { get; }
-        internal NeutralCreatureCheckpoint Snapshot => state;
-        internal string Id => state.id;
-
-        internal NeutralCreature(Transform parent, NeutralCreatureCheckpoint saved, Map01MonsterDesign design)
-        {
-            state = saved;
-            speed = design.MovementStat.Value * Map01Layout.MetersPerSecondPerStat;
-            Transform = new GameObject(design.DisplayName).transform;
-            Transform.SetParent(parent, false);
-            Transform.position = state.PositionAt(state.anchor);
-        }
-
-        internal void MoveTo(Vector3 point)
-        {
-            state.moving = !state.anchor.Equals(point);
-            state.destination = state.moving ? point : Vector3.zero;
-        }
-
-        internal void Advance(float delta)
-        {
-            if (!state.moving) return;
-            state.anchor = Vector3.MoveTowards(state.anchor, state.destination, speed * delta);
-            Transform.position = state.PositionAt(state.anchor);
-            if (state.anchor.Equals(state.destination)) MoveTo(state.anchor);
+            entry = MonsterCatalog.Live.Find(definition);
+            return entry != null && (entry.Habitat is MonsterHabitat.Air or MonsterHabitat.Underground) &&
+                entry.MovementStat > 0;
         }
     }
 
     public sealed partial class Encounter
     {
-        private readonly Dictionary<string, NeutralCreature> neutralCreatures = new(StringComparer.Ordinal);
-        internal IReadOnlyDictionary<string, NeutralCreature> NeutralCreatures => neutralCreatures;
+        private readonly Dictionary<string, CreatureNavigation> neutralCreatures = new(StringComparer.Ordinal);
+        internal IReadOnlyDictionary<string, CreatureNavigation> NeutralCreatures => neutralCreatures;
 
-        internal NeutralCreature SpawnNeutralCreature(string definition, Vector3 anchor, float heightOffset)
+        internal CreatureNavigation SpawnNeutralCreature(string definition, Vector3 anchor, float heightOffset)
         {
             if (!CoreMatch || MatchEnded || supportMap == null ||
-                !NeutralCreatureCheckpoint.TryDesign(definition, out var design)) return null;
+                !NeutralCreatureCheckpoint.TryDefinition(definition, out var entry)) return null;
             var state = new NeutralCreatureCheckpoint
             {
-                id = Guid.NewGuid().ToString("N"), definition = definition, habitat = design.Habitat,
+                id = Guid.NewGuid().ToString("N"), definition = definition, habitat = entry.Habitat,
                 anchor = anchor, heightOffset = heightOffset
             };
-            return state.Valid && state.Fits(supportMap.Bounds) ? CreateNeutralCreature(state, design) : null;
+            return state.Valid && state.Fits(supportMap.Bounds) ? CreateNeutralCreature(state, entry) : null;
         }
 
         internal bool MoveNeutralCreature(string id, Vector3 point)
         {
-            if (MatchEnded || supportMap == null || id == null || !neutralCreatures.TryGetValue(id, out var creature) ||
-                !creature.Snapshot.ValidDestination(point) || !supportMap.Bounds.Contains(MapRoute.Flat(point))) return false;
-            creature.MoveTo(point);
-            return true;
+            return !MatchEnded && id != null && neutralCreatures.TryGetValue(id, out var creature) &&
+                creature.SetDestination(point);
         }
 
         internal bool RemoveNeutralCreature(string id)
         {
             if (id == null || !neutralCreatures.Remove(id, out var creature)) return false;
-            creature.Transform.gameObject.SetActive(false);
-            Destroy(creature.Transform.gameObject);
+            creature.gameObject.SetActive(false);
+            Destroy(creature.gameObject);
             return true;
         }
 
@@ -106,11 +71,13 @@ namespace TaskForce.Rts
             foreach (var creature in neutralCreatures.Values) creature.Advance(delta);
         }
 
-        private NeutralCreature CreateNeutralCreature(NeutralCreatureCheckpoint state, Map01MonsterDesign design)
+        private CreatureNavigation CreateNeutralCreature(NeutralCreatureCheckpoint state, MonsterDefinition entry)
         {
-            var creature = new NeutralCreature(transform, state, design);
-            neutralCreatures.Add(state.id, creature);
-            return creature;
+            var movement = CreateCreatureRoot(entry.Id);
+            movement.BindDirect(state, supportMap.Bounds, entry.Speed);
+            neutralCreatures.Add(state.id, movement);
+            movement.gameObject.SetActive(true);
+            return movement;
         }
     }
 }

@@ -1,0 +1,51 @@
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace TaskForce.Rts
+{
+    internal sealed class CreatureNavigation : MonoBehaviour
+    {
+        private NavMeshAgent groundAgent;
+        private Rect bounds;
+        private float speed;
+        private NeutralCreatureCheckpoint direct;
+
+        internal MonsterHabitat Habitat => direct.habitat;
+        internal NeutralCreatureCheckpoint Snapshot => direct;
+        internal bool HasDestination => groundAgent != null
+            ? groundAgent.isOnNavMesh && (groundAgent.hasPath || groundAgent.pathPending) && CheckpointNumber.Vector(groundAgent.destination)
+            : direct.moving;
+        internal Vector3 Destination => groundAgent != null ? groundAgent.destination : direct.destination;
+
+        internal void BindGround(NavMeshAgent agent) => groundAgent = agent;
+
+        internal void BindDirect(NeutralCreatureCheckpoint saved, Rect mapBounds, float metersPerSecond)
+        {
+            direct = saved;
+            bounds = mapBounds;
+            speed = metersPerSecond;
+            transform.position = direct.PositionAt(direct.anchor);
+        }
+
+        // The destination refers to the map anchor. Direct movement retains the creature's saved height offset.
+        internal bool SetDestination(Vector3 point)
+        {
+            if (groundAgent != null) return groundAgent.SetDestination(point);
+            if (!direct.ValidDestination(point) || !bounds.Contains(MapRoute.Flat(point))) return false;
+
+            direct.moving = !direct.anchor.Equals(point);
+            direct.destination = direct.moving ? point : Vector3.zero;
+            return true;
+        }
+
+        internal void Advance(float delta)
+        {
+            if (!direct.moving) return;
+            direct.anchor = Vector3.MoveTowards(direct.anchor, direct.destination, speed * delta);
+            transform.position = direct.PositionAt(direct.anchor);
+            if (!direct.anchor.Equals(direct.destination)) return;
+            direct.moving = false;
+            direct.destination = Vector3.zero;
+        }
+    }
+}

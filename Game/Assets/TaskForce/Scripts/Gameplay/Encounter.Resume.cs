@@ -143,7 +143,7 @@ namespace TaskForce.Rts
             RestoreSilenceEntity(saved.entities.silenceEntity);
             if (saved.entities.neutralCreatures != null)
                 foreach (var creature in saved.entities.neutralCreatures)
-                    CreateNeutralCreature(creature, Map01MonsterDesignCatalog.Find(creature.definition));
+                    CreateNeutralCreature(creature, MonsterCatalog.Live.Find(creature.definition));
             SyncRegionalWeather();
             return CheckpointStatus.Ok;
         }

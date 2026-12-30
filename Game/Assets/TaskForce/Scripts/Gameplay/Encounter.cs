@@ -623,14 +623,13 @@ namespace TaskForce.Rts
             Combatant enemy;
             if (!pool.TryPop(out enemy))
             {
-                var root = new GameObject(Config.infected.id);
-                root.SetActive(false);
-                root.transform.SetParent(transform);
+                var movement = CreateCreatureRoot(Config.infected.id);
+                var root = movement.gameObject;
                 var model = GameObject.CreatePrimitive(PrimitiveType.Capsule);
                 model.transform.SetParent(root.transform, false);
                 model.transform.localPosition = Vector3.up;
                 model.GetComponent<Renderer>().sharedMaterial = skin;
-                root.AddComponent<NavMeshAgent>();
+                movement.BindGround(root.AddComponent<NavMeshAgent>());
                 enemy = root.AddComponent<Combatant>();
                 enemy.Defeated += OnEnemyDefeated;
                 Actors.Add(enemy);
@@ -641,6 +640,14 @@ namespace TaskForce.Rts
             enemy.gameObject.name = monster?.Id ?? Config.infected.id;
             if (enemy.StealthDetectionRadius > 0) enemyDetectors.Add(enemy);
             return enemy;
+        }
+
+        private CreatureNavigation CreateCreatureRoot(string definitionId)
+        {
+            var root = new GameObject(definitionId);
+            root.SetActive(false);
+            root.transform.SetParent(transform);
+            return root.AddComponent<CreatureNavigation>();
         }
 
         private void OnEnemyDefeated(Combatant enemy, int generation)
