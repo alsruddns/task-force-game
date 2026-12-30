@@ -38,22 +38,23 @@ namespace TaskForce.Rts
                 IsTrainingGear(item.Id) || IsTrainingArmor(item.Id) ||
                 UnitCommand.DevelopmentSupportKit(item));
 
-        private static IEnumerable<LootCandidate> GearRequestChoices(double elapsed) =>
-            Catalog.Where(candidate => candidate.Tier <= ScheduledLootSession.MaximumTierAt(elapsed) &&
-                (IsTrainingArmor(candidate.Id) || candidate.Id is "gear.backpack" or "gear.energy"));
-
         internal static bool AllowsGearRequest(string id, double elapsed) =>
-            GearRequestChoices(elapsed).Any(candidate => candidate.Id == id);
+            Catalog.Any(candidate => candidate.Id == id && candidate.IsArmor &&
+                IsGearRequestGroup(candidate.Group) && candidate.Tier <= ScheduledLootSession.MaximumTierAt(elapsed));
 
-        internal static bool IsGearRequestGroup(LootGroup group) => group is LootGroup.Equipment or LootGroup.OtherEquipment;
+        // Old QA16 saves can contain these items from the former R delivery pool.
+        internal static bool IsLegacyGearRequestItem(string id, double elapsed) =>
+            (id is "gear.backpack" or "gear.energy") &&
+            Catalog.Any(candidate => candidate.Id == id && candidate.Group == LootGroup.OtherEquipment &&
+                candidate.Tier <= ScheduledLootSession.MaximumTierAt(elapsed));
+
+        internal static bool IsGearRequestGroup(LootGroup group) => group == LootGroup.Equipment;
 
         internal static string RollGearRequest(LootGroup group, double elapsed, System.Random random)
         {
             if (!IsGearRequestGroup(group) || !CheckpointNumber.Time(elapsed) || elapsed > int.MaxValue) return null;
             int tier = ScheduledLootSession.TierAt((long)elapsed, random.Next(100));
-            string id = group == LootGroup.Equipment
-                ? FarmSession.PickApprovedArmor(tier, random, FarmEquipmentVersion.CloseAndSupportDisplay).Id
-                : EquipmentContent.PickApprovedOtherGear(tier, random, _ => false, FarmOtherGearVersion.NightVision)?.Id;
+            string id = FarmSession.PickApprovedArmor(tier, random, FarmEquipmentVersion.CloseAndSupportDisplay).Id;
             return AllowsGearRequest(id, elapsed) ? id : null;
         }
 

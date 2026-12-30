@@ -184,9 +184,10 @@ namespace TaskForce.Rts
                     if (source == SupplySource.RadioSupport)
                     {
                         var definition = items[0].Definition;
-                        bool gear = DevelopmentSupplySchedule.AllowsGearRequest(definition.Id, environment.Elapsed);
-                        var expected = gear && definition.Kind == ItemKind.Armor ? SupplyStorage.Equipment : SupplyStorage.Loose;
-                        if (crate.storage != expected || (gear && items.Length != 1)) return false;
+                        bool armorDelivery = DevelopmentSupplySchedule.AllowsGearRequest(definition.Id, environment.Elapsed);
+                        bool legacyGear = DevelopmentSupplySchedule.IsLegacyGearRequestItem(definition.Id, environment.Elapsed);
+                        var expected = armorDelivery ? SupplyStorage.Equipment : SupplyStorage.Loose;
+                        if (crate.storage != expected || ((armorDelivery || legacyGear) && items.Length != 1)) return false;
                     }
                     if (survivingScheduled != null)
                     {

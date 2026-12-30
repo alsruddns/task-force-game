@@ -37,8 +37,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(DevelopmentSupplySchedule.RollGearRequest(LootGroup.Equipment, 1800, new GearDraw(70, 0)),
                 Is.EqualTo("armor.special-suit"));
             Assert.That(DevelopmentSupplySchedule.RollGearRequest(LootGroup.Equipment, 1800, new GearDraw(70, 2)), Is.Null);
-            Assert.That(DevelopmentSupplySchedule.RollGearRequest(LootGroup.OtherEquipment, 900, new GearDraw(70, 1)),
-                Is.EqualTo("gear.energy"));
+            Assert.That(DevelopmentSupplySchedule.RollGearRequest(LootGroup.OtherEquipment, 900, new GearDraw(70, 1)), Is.Null);
             Assert.That(DevelopmentSupplySchedule.RollGearRequest(LootGroup.OtherEquipment, 1800, new GearDraw(70, 0)), Is.Null);
 
             yield return SceneManager.LoadSceneAsync("Map01");
@@ -138,7 +137,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(command.ConfirmDevelopmentSupply(origin), Is.False);
             Assert.That(command.SelectDevelopmentGearRequest("invalid-gear"), Is.False);
             Assert.That(command.SelectDevelopmentGearRequest("gear.energy"), Is.False);
-            Assert.That(command.SelectDevelopmentGearRequest("gear.backpack"), Is.True);
+            Assert.That(command.SelectDevelopmentGearRequest("gear.backpack"), Is.False);
+            Assert.That(command.SelectDevelopmentGearRequest("armor.light"), Is.True);
             Assert.That(command.ConfirmDevelopmentSupply(origin + Vector3.forward * 301), Is.False);
             Assert.That(command.ConfirmDevelopmentSupply(origin), Is.True);
             Assert.That(command.ConfirmDevelopmentSupply(origin), Is.False);
@@ -149,7 +149,8 @@ namespace TaskForce.Rts.Tests
             panel.Roster.Advance(900.01 - environment.Elapsed);
             Assert.That(command.BeginDevelopmentSupply(GrowthSkill.R), Is.True);
             Assert.That(command.SelectDevelopmentGearRequest("armor.special-suit"), Is.False);
-            Assert.That(command.SelectDevelopmentGearRequest("gear.energy"), Is.True);
+            Assert.That(command.SelectDevelopmentGearRequest("gear.energy"), Is.False);
+            Assert.That(command.SelectDevelopmentGearRequest("armor.reinforced"), Is.True);
             Assert.That(command.CancelDevelopmentSupply(), Is.True);
 
             panel.Roster.Advance(1800.01 - environment.Elapsed);

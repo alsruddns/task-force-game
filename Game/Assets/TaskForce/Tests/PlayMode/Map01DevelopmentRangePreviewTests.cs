@@ -40,7 +40,7 @@ namespace TaskForce.Rts.Tests
 
             Assert.That(command.BeginDevelopmentSupply(GrowthSkill.R), Is.True);
             Assert.That(command.ReadDevelopmentRangePreview(), Is.Null);
-            Assert.That(command.SelectDevelopmentGearRequest("gear.backpack"), Is.True);
+            Assert.That(command.SelectDevelopmentGearRequest("armor.light"), Is.True);
             Assert.That(command.ReadDevelopmentRangePreview().Value.Distance, Is.EqualTo(300));
             command.SetDevelopmentTrainingPaused(true);
             Assert.That(command.ReadDevelopmentRangePreview(), Is.Null);

@@ -172,7 +172,9 @@ namespace TaskForce.Rts
                 (origin - requested).sqrMagnitude > SupplyRange * SupplyRange) return false;
 
             if (SupplyPreview(slot) is not SkillRankData skill || Energy < skill.Energy ||
-                (slot == GrowthSkill.R && !gearGroup.HasValue && !DevelopmentSupplySchedule.AllowsGearRequest(gearId, trainingElapsed))) return false;
+                (slot == GrowthSkill.R && (gearGroup is LootGroup group
+                    ? !DevelopmentSupplySchedule.IsGearRequestGroup(group)
+                    : !DevelopmentSupplySchedule.AllowsGearRequest(gearId, trainingElapsed)))) return false;
             Vector3? landing = resolveLanding(requested);
             if (!landing.HasValue || !CheckpointNumber.Vector(landing.Value)) return false;
             if (slot == GrowthSkill.R && gearGroup.HasValue)

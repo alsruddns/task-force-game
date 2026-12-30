@@ -66,8 +66,12 @@ namespace TaskForce.Rts
             if (order.Slot == GrowthSkill.R)
             {
                 if (order.Cooldown < 204 || order.Cooldown > 300 || order.Contents?.Length != 1 ||
-                    order.Contents[0].Quantity != 1 ||
-                    !DevelopmentSupplySchedule.AllowsGearRequest(order.Contents[0].Id, trainingElapsed)) return null;
+                    order.Contents[0].Quantity != 1) return null;
+
+                string id = order.Contents[0].Id;
+                // Pending deliveries have not spent MP or entered cooldown. Omit removed items on continue.
+                if (DevelopmentSupplySchedule.IsLegacyGearRequestItem(id, trainingElapsed)) return state;
+                if (!DevelopmentSupplySchedule.AllowsGearRequest(id, trainingElapsed)) return null;
             }
             else
             {

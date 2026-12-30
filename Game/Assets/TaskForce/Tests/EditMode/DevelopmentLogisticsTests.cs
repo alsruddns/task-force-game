@@ -10,6 +10,53 @@ namespace TaskForce.Rts.Tests
     public sealed class DevelopmentLogisticsTests
     {
         [Test]
+        public void GearRequestProjectsOnlyApprovedArmorAndKeepsLegacySavesReadable()
+        {
+            const double elapsed = 1800;
+            Assert.That(DevelopmentSupplySchedule.IsGearRequestGroup(LootGroup.Equipment), Is.True);
+            Assert.That(DevelopmentSupplySchedule.IsGearRequestGroup(LootGroup.OtherEquipment), Is.False);
+            Assert.That(DevelopmentSupplySchedule.IsGearRequestGroup(LootGroup.Parts), Is.False);
+            Assert.That(DevelopmentSupplySchedule.RollGearRequest(LootGroup.OtherEquipment, elapsed, new Random(1)), Is.Null);
+            var allowed = FarmPolicy.ApprovedArmors.Where(row => DevelopmentSupplySchedule.AllowsGearRequest(row.Id, elapsed)).ToArray();
+            Assert.That(allowed.Select(row => (row.Id, row.Tier)), Is.EquivalentTo(new[]
+            {
+                ("armor.light", 1), ("armor.reinforced", 2), ("armor.special-suit", 3), ("armor.heavy", 3)
+            }));
+            Assert.That(allowed.All(row => row.IsArmor && row.Group == LootGroup.Equipment &&
+                InventoryCatalog.FindPickup(row.Id).Kind == ItemKind.Armor), Is.True);
+
+            var member = new DevelopmentLogistics();
+            member.Progression.AwardExperience(100000);
+            Assert.That(member.Progression.InvestSkill(GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+            var saved = member.Capture(0);
+            saved.Pending = new DevelopmentSupplyOrderCheckpoint
+            {
+                Slot = GrowthSkill.R, Cost = 100, Cooldown = 300, Remaining = 2, Landing = Vector3.one
+            };
+
+            foreach (string id in new[] { "gear.backpack", "gear.energy" })
+            {
+                Assert.That(DevelopmentSupplySchedule.AllowsGearRequest(id, elapsed), Is.False);
+                Assert.That(DevelopmentSupplySchedule.IsLegacyGearRequestItem(id, elapsed), Is.True);
+                Assert.That(member.TryScheduleSupply(GrowthSkill.R, Vector3.zero, Vector3.one, 0, point => point,
+                    new Random(1), id, elapsed), Is.False);
+
+                saved.Pending.Contents = new[] { (id, 1) };
+                var restored = DevelopmentLogistics.Restore(saved, member.Progression, member.Inventory, _ => true,
+                    trainingElapsed: elapsed);
+                Assert.That(restored, Is.Not.Null);
+                Assert.That(restored.SupplyPending, Is.False);
+                Assert.That(restored.Energy, Is.EqualTo(saved.Energy));
+                Assert.That(restored.SupplyCooldown(GrowthSkill.R, 0), Is.Zero);
+            }
+
+            saved.Pending.Contents = new[] { ("armor.light", 1) };
+            var armor = DevelopmentLogistics.Restore(saved, member.Progression, member.Inventory, _ => true,
+                trainingElapsed: elapsed);
+            Assert.That(armor?.PendingGearId, Is.EqualTo("armor.light"));
+        }
+
+        [Test]
         public void SharedStorageWithdrawalUsesRecipientStackLimit()
         {
             var logistics = new DevelopmentLogistics();
