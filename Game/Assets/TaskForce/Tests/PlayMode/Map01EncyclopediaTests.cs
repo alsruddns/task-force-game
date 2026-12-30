@@ -15,6 +15,53 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01EncyclopediaTests
     {
         [UnityTest]
+        public IEnumerator MainMenusBrowsePreReleaseRolesWithoutCreatingPurchaseOrRosterActions()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var profile = new TraitProfile(10000);
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            string before = profile.Encode();
+
+            Click("Formation Encyclopedia");
+            Click("Encyclopedia Tab 2");
+            Assert.That(Map01Probe.TitleAt(0), Is.EqualTo(UiText.Role(ClassSkills.Rifleman, "Rifleman")));
+            Click("Encyclopedia Next");
+
+            int row = MatchCoreRules.RoleCount;
+            foreach (var role in MatchCoreRules.PreReleaseRoles)
+            {
+                string name = UiText.IsKorean ? role.Korean : role.English;
+                Assert.That(Map01Probe.TitleAt(row), Is.EqualTo(name));
+                Click("Encyclopedia Entry " + row++);
+                Assert.That(Map01Probe.DetailContains(UiText.Get("PreReleaseMainRoleStatus", role.ApprovedUnlockXp)), Is.True);
+                var stats = role.ApprovedBaseStats.Value;
+                Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaRoleStats", stats.Health, stats.Energy, stats.WalkSpeed)), Is.True);
+            }
+
+            Click("Encyclopedia Back");
+            Click("Formation Account Profile");
+            Click("Profile Tab 1");
+            var account = Map01Probe.AccountText("Account Profile Text");
+            foreach (var role in MatchCoreRules.PreReleaseRoles)
+            {
+                string name = UiText.IsKorean ? role.Korean : role.English;
+                Assert.That(account, Does.Contain(UiText.Get("AccountUnlockRow", name,
+                    UiText.Get("PreReleaseMainRoleStatus", role.ApprovedUnlockXp))));
+            }
+            Click("Account Back");
+
+            var buttons = Object.FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            foreach (var role in MatchCoreRules.PreReleaseRoles)
+                Assert.That(buttons.Any(button => button.name == "Unlock " + role.Id ||
+                    button.name.StartsWith("Add ", StringComparison.Ordinal) &&
+                    (button.name.Contains(role.English) || button.name.Contains(role.Korean))), Is.False, role.Id);
+            Assert.That(command.ActiveEncounter, Is.Null);
+            Assert.That(profile.Encode(), Is.EqualTo(before));
+        }
+
+        [UnityTest]
         public IEnumerator FormationGuideHidesUnknownsAndPauseGuideShowsRealDiscoveries()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

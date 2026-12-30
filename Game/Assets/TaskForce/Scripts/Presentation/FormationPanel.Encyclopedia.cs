@@ -185,7 +185,7 @@ namespace TaskForce.Rts
             {
                 case 0: return EncyclopediaItems();
                 case 1: return EncyclopediaMonsters();
-                case 2: return settings.roles.Where(role => MatchCoreRules.HasRole(role.id)).Select(EncyclopediaRole);
+                case 2: return EncyclopediaRoles();
                 case 3: return CommonTraits.Definitions.Select(EncyclopediaTrait);
                 case BasicsTab: return EncyclopediaBasics();
                 default: return new[] { new EncyclopediaEntry(UiText.Get("EncyclopediaAppearance"),
@@ -390,6 +390,27 @@ namespace TaskForce.Rts
                 detail += "\n" + UiText.Get("EncyclopediaMonsterSummonPending", monster.SummonInterval, monster.SummonCount);
             return detail;
         }
+
+        private IEnumerable<EncyclopediaEntry> EncyclopediaRoles()
+        {
+            foreach (var role in settings.roles.Where(role => MatchCoreRules.HasRole(role.id)))
+                yield return EncyclopediaRole(role);
+            if (command.QaRolePreview) yield break;
+            foreach (var role in MatchCoreRules.PreReleaseRoles)
+            {
+                var stats = role.ApprovedBaseStats;
+                var details = PreReleaseRoleSummary(role);
+                if (stats.HasValue)
+                    details += "\n" + UiText.Get("EncyclopediaRoleStats", stats.Value.Health,
+                        stats.Value.Energy, stats.Value.WalkSpeed);
+                yield return new EncyclopediaEntry(PreReleaseRoleName(role), details, role.Id);
+            }
+        }
+
+        private static string PreReleaseRoleName(DevelopmentRole role) => UiText.IsKorean ? role.Korean : role.English;
+
+        private static string PreReleaseRoleSummary(DevelopmentRole role) =>
+            UiText.Get("PreReleaseMainRoleStatus", role.ApprovedUnlockXp);
 
         private EncyclopediaEntry EncyclopediaRole(FormationSettings.Role role)
         {

@@ -505,6 +505,7 @@ namespace TaskForce.Rts
             ["ExtractionComplete"] = ("Extraction complete", "탈출 완료"),
             ["MissingRescue"] = ("Setup error: no valid rescue point", "설정 오류: 유효한 구조선 위치 없음"),
             ["Ready"] = ("Ready", "준비"),
+            ["PreReleaseMainRoleStatus"] = ("Coming soon · planned unlock {0} XP", "준비 중 · 정식 해금 비용 {0} XP"),
             ["PreReleaseUnlockXp"] = ("Release unlock cost: {0} XP. Purchase unavailable. QA16 selection is free.",
                 "정식 해금 비용 {0} XP · 구매 미지원 · QA16 무료 편성"),
             ["PlanTitle"] = ("Growth plan · {0}", "성장 계획 · {0}"),

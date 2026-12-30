@@ -118,6 +118,12 @@ namespace TaskForce.Rts
             {
                 foreach (var role in settings.roles)
                     text.AppendLine(UiText.Get("AccountUnlockRow", UiText.Role(role.id, role.label), UnlockLabel(traitProfile.HasRole(role))));
+                if (!command.QaRolePreview)
+                {
+                    text.AppendLine();
+                    foreach (var role in MatchCoreRules.PreReleaseRoles)
+                        text.AppendLine(UiText.Get("AccountUnlockRow", PreReleaseRoleName(role), PreReleaseRoleSummary(role)));
+                }
             }
             else if (profileTab == 2)
             {
