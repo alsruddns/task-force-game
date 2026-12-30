@@ -153,14 +153,15 @@ namespace TaskForce.Rts
         }
 
         internal static UnitInventory FromCheckpoint(InventoryCheckpoint data, string role, bool recover, bool bandolier,
-            Func<string, ItemDefinition> resolve, HashSet<Guid> ids, double now)
+            Func<string, ItemDefinition> resolve, HashSet<Guid> ids, double now, UnitProgression developmentLogistics = null)
         {
+            if (developmentLogistics != null && role != DevelopmentRoleCatalog.LogisticsRoleId) return null;
             if (data?.slots?.Length != SlotCount || data.pendingSlot is < -1 or >= SlotCount ||
                 data.detachingPart is < -1 or >= ItemInstance.PartSlotCount || (data.detachingPart >= 0 && data.pendingSlot != PrimarySlot) ||
                 (data.suppressedRecovery & ~RecoveryItem.All) != 0 ||
                 !CheckpointNumber.Time(data.useRemaining) ||
                 (data.pendingSlot < 0 && (data.useRemaining != 0 || data.automaticRecoveryPending != RecoveryItem.None))) return null;
-            var result = new UnitInventory(GeneralSlots, SlotCount, role, recover, bandolier);
+            var result = new UnitInventory(GeneralSlots, SlotCount, role, recover, bandolier, logisticsProgress: developmentLogistics);
             for (int slot = 0; slot < SlotCount; slot++)
             {
                 var saved = data.slots[slot]?.items;

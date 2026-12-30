@@ -1,0 +1,140 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    // Explicit development entry point, without a playable role, starting loadout or match UI binding.
+    internal sealed class DevelopmentLogistics
+    {
+        private const double TransferInterval = 1, SupplyDelay = 5;
+        private const float SupplyRange = 300;
+        private readonly double[] readyAt = new double[GrowthInvestment.SkillCount];
+        private double nextTransfer;
+        private PendingSupply pending;
+        private bool delivering;
+
+        internal UnitProgression Progression { get; } = MatchCoreRules.NewProgression();
+        internal UnitInventory Inventory { get; }
+        internal (int? Health, int? Energy, float? Move) ApprovedStats =>
+            DevelopmentRoleCatalog.Roles.First(role => role.Id == DevelopmentRoleCatalog.LogisticsRoleId).ApprovedStats;
+        internal double Energy { get; private set; }
+        internal bool AutoTransferEnabled { get; private set; }
+        internal (int Stamina, float Move) VeteranBonus => Progression.SkillRank(GrowthSkill.Training) >= 3 ? (20, .1f) : default;
+
+        internal DevelopmentLogistics()
+        {
+            Inventory = UnitInventory.CreateDevelopmentLogistics(Progression);
+            Energy = ApprovedStats.Energy.Value;
+        }
+
+        internal static int ReserveBonus(int rank) => rank switch { 1 => 5, 2 or 3 or 4 => 10, _ => 0 };
+
+        internal static int StackBonus(ItemDefinition item, int rank)
+        {
+            int bonus = rank switch { 3 => 1, 4 => 2, _ => 0 };
+            if (bonus == 0 || item.Kind is ItemKind.Magazine or ItemKind.MagazineBox) return 0;
+            foreach (var supply in FarmPolicy.ApprovedBasicSupplies)
+                if (supply.id == item.Id) return bonus;
+            return 0;
+        }
+
+        internal bool SetAutoTransfer(bool enabled, double now)
+        {
+            if (!double.IsFinite(now) || (enabled && Progression.SkillRank(GrowthSkill.Training) < 2)) return false;
+            if (AutoTransferEnabled == enabled) return true;
+            AutoTransferEnabled = enabled;
+            nextTransfer = enabled ? now + TransferInterval : 0;
+            return true;
+        }
+
+        // The caller supplies eligible allies and their current ordinary world floor.
+        internal bool AdvanceAutoTransfer(double now, Vector3 origin, int floor,
+            IReadOnlyList<(UnitInventory Inventory, Vector3 Position, int Floor)> allies)
+        {
+            if (!AutoTransferEnabled || !double.IsFinite(now) || now < nextTransfer) return false;
+            nextTransfer = now + TransferInterval;
+            if (Inventory.ReserveCount <= 3 || Inventory.IsUsing) return false;
+
+            UnitInventory recipient = null;
+            int lowestCount = 5;
+            bool tied = false;
+            foreach (var ally in allies)
+            {
+                var inventory = ally.Inventory;
+                if (inventory == null || inventory == Inventory || !inventory.HasEquipmentSlots || inventory.IsUsing ||
+                    ally.Floor != floor || !UnitInventory.InTransferRange(origin, ally.Position)) continue;
+                int count = inventory.StoredSupplyCount;
+                if (count >= 5 || count > lowestCount) continue;
+                if (count == lowestCount)
+                {
+                    tied |= inventory != recipient;
+                    continue;
+                }
+                recipient = inventory;
+                lowestCount = count;
+                tied = false;
+            }
+
+            // No tie-breaker is approved. Retry on the next interval if a unique recipient is available.
+            return !tied && recipient != null && Inventory.TransferTo(recipient, UnitInventory.ReserveSlot, 1);
+        }
+
+        private sealed class PendingSupply
+        {
+            internal GrowthSkill Slot;
+            internal int Cost;
+            internal double Cooldown, Due;
+            internal Vector3 Landing;
+            internal (string Id, int Quantity)[] Contents;
+        }
+
+        internal bool TryScheduleSupply(GrowthSkill slot, Vector3 origin, Vector3 requested, double now,
+            Func<Vector3, Vector3?> resolveLanding, System.Random random)
+        {
+            if (slot is not (GrowthSkill.W or GrowthSkill.E) || pending != null || delivering ||
+                !double.IsFinite(now) || now < readyAt[(int)slot] ||
+                !CheckpointNumber.Vector(origin) || !CheckpointNumber.Vector(requested) ||
+                (origin - requested).sqrMagnitude > SupplyRange * SupplyRange) return false;
+
+            int rank = Progression.SkillRank(slot);
+            int cost = slot == GrowthSkill.W ? 60 : 70;
+            if (rank == 0 || Energy < cost) return false;
+            Vector3? landing = resolveLanding(requested);
+            if (!landing.HasValue || !CheckpointNumber.Vector(landing.Value)) return false;
+            var pool = slot == GrowthSkill.W ? FarmPolicy.ApprovedBasicSupplies : FarmPolicy.ApprovedSpecialSupplies;
+            var contents = new (string Id, int Quantity)[slot == GrowthSkill.W ? 3 : 2];
+            for (int i = 0; i < contents.Length; i++)
+            {
+                var entry = FarmSession.Pick(pool, random);
+                contents[i] = (entry.id, entry.quantity);
+            }
+
+            double cooldown = 180 - (rank - 1) * 20;
+            if (Progression.SkillRank(GrowthSkill.Training) >= 4) cooldown *= .85;
+            pending = new PendingSupply { Slot = slot, Cost = cost, Cooldown = cooldown, Due = now + SupplyDelay,
+                Landing = landing.Value, Contents = contents };
+            return true;
+        }
+
+        internal void CancelSupply() => pending = null;
+
+        // The caller validates the destination again and accepts the whole payload as one operation.
+        internal bool AdvanceSupply(double now, Func<Vector3, IReadOnlyList<(string Id, int Quantity)>, bool> deliver)
+        {
+            var order = pending;
+            if (order == null || !double.IsFinite(now) || now < order.Due) return false;
+            pending = null;
+            delivering = true;
+            try
+            {
+                if (!deliver(order.Landing, order.Contents)) return false;
+                Energy -= order.Cost;
+                readyAt[(int)order.Slot] = now + order.Cooldown;
+                return true;
+            }
+            finally { delivering = false; }
+        }
+    }
+}

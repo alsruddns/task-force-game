@@ -8,10 +8,11 @@ namespace TaskForce.Rts
     {
         internal const int DesignRevision = 329;
         internal const int ItemDesignRevision = 16;
+        internal const string LogisticsRoleId = "logistics-specialist";
 
         internal static IReadOnlyList<DevelopmentRole> Roles { get; } = Array.AsReadOnly(new DevelopmentRole[]
         {
-            new("logistics-specialist", "보급병", "Logistics Specialist",
+            new(LogisticsRoleId, "보급병", "Logistics Specialist",
                 approved: (300, 250, 3f), suggested: default,
                 skills: new[] { "보급 전문훈련", "소모품 지원요청", "특수소모품 지원요청", "특수 장비 지원요청" },
                 training: new DevelopmentTraining[] { new("자가 응급치료"), new("탄창 보급"), new("특급전사"), new("보급망 숙련") }),

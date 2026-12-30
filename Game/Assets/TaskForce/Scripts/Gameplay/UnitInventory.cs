@@ -9,6 +9,7 @@ namespace TaskForce.Rts
         private const double UseSeconds = 1;
         private readonly List<ItemInstance>[] slots;
         private readonly string role;
+        private readonly UnitProgression developmentLogisticsProgress;
         private readonly int generalCount;
         private readonly bool recoverNewBoxes, bandolier;
         internal int MagazineCapacityBonus => bandolier ? 50 : 0;
@@ -83,6 +84,10 @@ namespace TaskForce.Rts
 
         internal UnitInventory(int capacity) : this(capacity, capacity, null) { }
 
+        internal static UnitInventory CreateDevelopmentLogistics(UnitProgression progression) =>
+            new(GeneralSlots, SlotCount, DevelopmentRoleCatalog.LogisticsRoleId,
+                logisticsProgress: progression ?? throw new ArgumentNullException(nameof(progression)));
+
         internal UnitInventory(string role, CombatArmor startingArmor, bool recoverNewBoxes = false, bool bandolier = false) :
             this(GeneralSlots, SlotCount, role ?? "rifleman")
         {
@@ -97,8 +102,10 @@ namespace TaskForce.Rts
             for (int i = 0; i < 8; i++) StoreAt(ReserveSlot, new ItemInstance(ItemDefinition.Magazine));
         }
 
-        private UnitInventory(int generalCount, int total, string role, bool recoverNewBoxes = false, bool bandolier = false, bool isStorage = false, bool sandboxPack = false, bool isCargo = false)
+        private UnitInventory(int generalCount, int total, string role, bool recoverNewBoxes = false, bool bandolier = false,
+            bool isStorage = false, bool sandboxPack = false, bool isCargo = false, UnitProgression logisticsProgress = null)
         {
+            developmentLogisticsProgress = logisticsProgress;
             this.isStorage = isStorage;
             this.sandboxPack = sandboxPack;
             this.isCargo = isCargo;

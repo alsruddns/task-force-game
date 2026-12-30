@@ -27,7 +27,8 @@ namespace TaskForce.Rts
         }
 
         internal int ReserveLimit => StandardReserveLimit +
-            Math.Max(bandolier ? BandolierReserveLimit - StandardReserveLimit : 0, (int)Passive(ItemEffect.Backpack));
+            Math.Max(bandolier ? BandolierReserveLimit - StandardReserveLimit : 0, (int)Passive(ItemEffect.Backpack)) +
+            DevelopmentLogistics.ReserveBonus(developmentLogisticsProgress?.SkillRank(GrowthSkill.Q) ?? 0);
         internal int Overload => Math.Max(0, ReserveCount - ReserveLimit);
 
         internal float Passive(ItemEffect effect) => ActivePassiveItem(effect)?.Definition.Magnitude ?? 0;
@@ -135,7 +136,7 @@ namespace TaskForce.Rts
             if (!HasEquipmentSlots || IsUsing) return false;
             var ordered = slots.Take(generalCount).SelectMany(items => items)
                 .OrderBy(item => item.Definition.Id, StringComparer.Ordinal).ToArray();
-            var planned = new UnitInventory(generalCount, slots.Length, role);
+            var planned = new UnitInventory(generalCount, slots.Length, role, logisticsProgress: developmentLogisticsProgress);
             foreach (var item in ordered)
             {
                 int slot = planned.FindSupplySpace(item.Definition);
@@ -235,7 +236,9 @@ namespace TaskForce.Rts
         }
 
         internal int GeneralStackLimit(ItemDefinition definition) =>
-            HasEquipmentSlots || isStorage || sandboxPack || isCargo ? definition.StackLimit : 1;
+            HasEquipmentSlots || isStorage || sandboxPack || isCargo
+                ? definition.StackLimit + DevelopmentLogistics.StackBonus(definition, developmentLogisticsProgress?.SkillRank(GrowthSkill.Q) ?? 0)
+                : 1;
 
         private void StoreMagazine(ItemInstance item)
         {

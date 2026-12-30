@@ -1,0 +1,134 @@
+using System;
+using System.Collections.Generic;
+using NUnit.Framework;
+using UnityEngine;
+using Random = System.Random;
+
+namespace TaskForce.Rts.Tests
+{
+    public sealed class DevelopmentLogisticsTests
+    {
+        [Test]
+        public void GeneralInventoryUsesLogisticsRankForStacksOverloadAndRestore()
+        {
+            var state = new DevelopmentLogistics();
+            var inventory = state.Inventory;
+            var energy = InventoryCatalog.FindPickup("energy");
+            var fuel = InventoryCatalog.FindPickup("fuel");
+            Assert.That(state.ApprovedStats.Health, Is.EqualTo(300));
+            Assert.That(state.Energy, Is.EqualTo(250));
+            Assert.That(state.ApprovedStats.Move, Is.EqualTo(3f));
+            state.Progression.AwardExperience(1000);
+
+            int[] reserves = { 20, 25, 25, 25 };
+            int[] stacks = { 3, 3, 4, 5 };
+            for (int rank = 0; rank < 4; rank++)
+            {
+                Assert.That(state.Progression.InvestSkill(GrowthSkill.Q, rank), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(inventory.ReserveLimit, Is.EqualTo(reserves[rank]));
+                Assert.That(inventory.GeneralStackLimit(energy), Is.EqualTo(stacks[rank]));
+                Assert.That(inventory.GeneralStackLimit(fuel), Is.EqualTo(2));
+            }
+
+            var ally = new UnitInventory("rifleman", new CombatArmor());
+            Assert.That(ally.ReserveLimit, Is.EqualTo(15));
+            Assert.That(ally.GeneralStackLimit(energy), Is.EqualTo(3));
+            var first = new ItemInstance(energy);
+            Assert.That(inventory.TryStore(first), Is.True);
+            for (int i = 0; i < 4; i++) Assert.That(inventory.TryStore(new ItemInstance(energy)), Is.True);
+            Assert.That(inventory.SortGeneral(), Is.True);
+            Assert.That(inventory.Quantity(0), Is.EqualTo(5));
+            var progress = UnitProgression.FromCheckpoint(state.Progression.CaptureProgress());
+            var restored = UnitInventory.FromCheckpoint(inventory.CaptureInventory(0), DevelopmentRoleCatalog.LogisticsRoleId,
+                false, false, InventoryCatalog.FindPickup, new HashSet<Guid>(), 10, progress);
+            Assert.That(restored.Quantity(0), Is.EqualTo(5));
+            Assert.That(restored.At(0).InstanceId, Is.EqualTo(first.InstanceId));
+            Assert.That(restored.TransferTo(ally, 0, 4), Is.True);
+            Assert.That(ally.Quantity(0), Is.EqualTo(3));
+            Assert.That(ally.Quantity(1), Is.EqualTo(1));
+            Assert.That(restored.Quantity(0), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void AutoTransferMovesOneOwnedItemOnlyWhenTheLowestEligibleAllyIsUnique()
+        {
+            var state = new DevelopmentLogistics();
+            var first = AllyWith(2);
+            var second = AllyWith(2);
+            var source = state.Inventory;
+            var item = new ItemInstance(ItemDefinition.Magazine);
+            Assert.That(source.TryStore(item), Is.True);
+            for (int i = 0; i < 3; i++) Assert.That(source.TryStore(new ItemInstance(ItemDefinition.Magazine)), Is.True);
+            Assert.That(state.SetAutoTransfer(true, 0), Is.False);
+            state.Progression.AwardExperience(100);
+            Assert.That(state.Progression.InvestSkill(GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(state.Progression.InvestSkill(GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(state.SetAutoTransfer(true, 0), Is.True);
+            var allies = new[] { (first, Vector3.right * 9, 1), (second, Vector3.left * 8, 1) };
+            Assert.That(state.AdvanceAutoTransfer(.99, Vector3.zero, 1, allies), Is.False);
+            Assert.That(state.AdvanceAutoTransfer(1, Vector3.zero, 1, allies), Is.False, "No approved tie-breaker.");
+            allies[1] = (second, Vector3.left * 8, 2);
+            Assert.That(state.AdvanceAutoTransfer(2, Vector3.zero, 1, allies), Is.True);
+            Assert.That(first.ItemsAt(UnitInventory.ReserveSlot), Does.Contain(item));
+            Assert.That((source.ReserveCount, first.ReserveCount, second.ReserveCount), Is.EqualTo((3, 3, 2)));
+            Assert.That(state.AdvanceAutoTransfer(3, Vector3.zero, 1, allies), Is.False);
+            Assert.That(state.SetAutoTransfer(false, 3), Is.True);
+            Assert.That(state.Energy, Is.EqualTo(250));
+
+            static UnitInventory AllyWith(int count)
+            {
+                var ally = new UnitInventory("rifleman", new CombatArmor());
+                Assert.That(ally.Drop(UnitInventory.ReserveSlot, 8 - count), Is.Not.Null);
+                return ally;
+            }
+        }
+
+        [Test]
+        public void SupplyPlansReusePoolQuantitiesAndChargeOnlyForAcceptedDeliveries()
+        {
+            var state = new DevelopmentLogistics();
+            state.Progression.AwardExperience(1000);
+            Assert.That(state.Progression.InvestSkill(GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(state.Progression.InvestSkill(GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+            for (int rank = 0; rank < 4; rank++)
+                Assert.That(state.Progression.InvestSkill(GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(state.VeteranBonus, Is.EqualTo((20, .1f)));
+
+            var random = new FirstChoice();
+            var point = Vector3.forward * 300;
+            Assert.That(state.TryScheduleSupply(GrowthSkill.W, Vector3.zero, point + Vector3.forward, 0, p => p, random), Is.False);
+            Assert.That(state.TryScheduleSupply(GrowthSkill.W, Vector3.zero, point, 0, _ => null, random), Is.False);
+            Assert.That(state.TryScheduleSupply(GrowthSkill.W, Vector3.zero, point, 0, p => p, random), Is.True);
+            state.CancelSupply();
+            Assert.That(state.AdvanceSupply(5, (_, _) => throw new InvalidOperationException()), Is.False);
+            Assert.That(state.TryScheduleSupply(GrowthSkill.W, Vector3.zero, point, 5, p => p, random), Is.True);
+            Assert.That(state.AdvanceSupply(9.99, (_, _) => throw new InvalidOperationException()), Is.False);
+            Assert.That(state.AdvanceSupply(10, (landing, rows) =>
+            {
+                Assert.That(landing, Is.EqualTo(point));
+                Assert.That(rows.Count, Is.EqualTo(3));
+                Assert.That(rows, Is.All.EqualTo(("ammo.common", 2)));
+                return true;
+            }), Is.True);
+            Assert.That(state.Energy, Is.EqualTo(190));
+            Assert.That(state.TryScheduleSupply(GrowthSkill.W, Vector3.zero, point, 162.99, p => p, random), Is.False);
+            Assert.That(state.TryScheduleSupply(GrowthSkill.W, Vector3.zero, point, 163, p => p, random), Is.True);
+            state.CancelSupply();
+            Assert.That(state.TryScheduleSupply(GrowthSkill.E, Vector3.zero, point, 163, p => p, random), Is.True);
+            Assert.That(state.AdvanceSupply(168, (_, rows) =>
+            {
+                Assert.That(rows.Count, Is.EqualTo(2));
+                var firstSpecial = FarmPolicy.ApprovedSpecialSupplies[0];
+                Assert.That(rows, Is.All.EqualTo((firstSpecial.id, firstSpecial.quantity)));
+                return false;
+            }), Is.False);
+            Assert.That(state.Energy, Is.EqualTo(190));
+            Assert.That(state.TryScheduleSupply(GrowthSkill.R, Vector3.zero, point, 169, p => p, random), Is.False);
+        }
+
+        private sealed class FirstChoice : Random
+        {
+            public override int Next(int maxValue) => 0;
+        }
+    }
+}

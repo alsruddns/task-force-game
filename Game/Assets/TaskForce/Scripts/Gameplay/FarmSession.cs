@@ -636,7 +636,7 @@ namespace TaskForce.Rts
         private static bool InArmorPool(LootCandidate item, FarmEquipmentVersion version) =>
             item.Id != InventoryCatalog.ShockGuardId || version >= FarmEquipmentVersion.ShockGuard;
 
-        private static FarmPolicy.Entry Pick(FarmPolicy.Entry[] entries, Random choices)
+        internal static FarmPolicy.Entry Pick(FarmPolicy.Entry[] entries, Random choices)
         {
             int choice = choices.Next(100);
             foreach (var entry in entries)
