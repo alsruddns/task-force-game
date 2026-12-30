@@ -5834,6 +5834,108 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SniperEModePickerUsesGenericSlowAndRestoresState()
+        {
+            const string team = "Sniper selectable status mode";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile(1000);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = team;
+            if (GameObject.Find("Unlock sniper")?.GetComponent<Button>()?.interactable == true)
+                Click("Unlock sniper");
+            Click("Add Sniper (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+            yield return null;
+
+            var unit = command.SquadMembers.Single();
+            var actor = unit.GetComponent<Combatant>();
+            var input = command.GetComponent<RtsInputController>();
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            input.PressSkill(GrowthSkill.E, append: false);
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Locked));
+            Assert.That(actor.SniperMode, Is.EqualTo(SniperSpecialMode.Off));
+            unit.Progression.AwardExperience(100000);
+            var hud = Object.FindFirstObjectByType<PrototypeHud>();
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            Click("Invest E");
+            Click("Invest R");
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            yield return new WaitForSecondsRealtime(.15f);
+
+            Click("Skill E");
+            Assert.That(input.ChoosingSniperMode, Is.True);
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(actor.SniperMode, Is.EqualTo(SniperSpecialMode.Off));
+            double mp = actor.Energy;
+            Click("Skill E");
+            yield return new WaitForSecondsRealtime(.15f);
+            Click("Sniper Mode Slow");
+            Assert.That(actor.SniperMode, Is.EqualTo(SniperSpecialMode.Slow));
+            Assert.That(actor.Energy, Is.EqualTo(mp));
+
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var origin), Is.True);
+            Assert.That(unit.Navigation.Agent.Warp(origin), Is.True);
+            var monster = encounter.SpawnMonster(origin + Vector3.forward * 16, "titan");
+            Assert.That(monster, Is.Not.Null);
+            monster.SetOrder(Order.Stop);
+            encounter.FlareVision.Add(monster.transform.position, Time.timeAsDouble,
+                new VisionSettings.FlareSettings { radius = 5, durationSeconds = 40 }, planar: true);
+            var id = monster.WorldEntityId;
+            double hp = monster.Health;
+            Assert.That(actor.TryApplySniperModeResult(monster, 0), Is.False);
+            Assert.That(actor.TryApplySniperModeResult(monster, -1), Is.False);
+            Assert.That(actor.Energy, Is.EqualTo(mp));
+            input.PressSkill(GrowthSkill.R, append: false);
+            Assert.That(input.SubmitAimedSkill(new SkillTarget(default, monster: monster)), Is.EqualTo(SkillResult.Applied));
+            Assert.That(actor.Energy, Is.EqualTo(mp - 35));
+            Assert.That(monster.Health, Is.EqualTo(hp - 4000));
+            yield return SaveGeneratorAndReturn(profile, team);
+
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, team);
+            unit = command.SquadMembers.Single();
+            actor = unit.GetComponent<Combatant>();
+            encounter = command.ActiveEncounter;
+            monster = encounter.Actors.Single(row => row.WorldEntityId == id);
+            var monsterSave = saved.entities.monsters.Single(row => row.id == id.ToString("N"));
+            Assert.That(monsterSave.suppressionFraction, Is.EqualTo(.10f));
+            Assert.That(monsterSave.suppression, Is.GreaterThan(0).And.LessThanOrEqualTo(3));
+            double now = Time.timeAsDouble;
+            Assert.That(monster.CaptureMonster(now, monsterSave.floor).suppressionFraction, Is.EqualTo(.10f));
+            Assert.That(monster.CaptureMonster(now + 3.01, monsterSave.floor).suppressionFraction, Is.Zero);
+            Assert.That(actor.SniperMode, Is.EqualTo(SniperSpecialMode.Slow));
+            Assert.That(actor.Energy, Is.EqualTo(saved.squad.members.Single().energy));
+            Assert.That(monster.Health, Is.EqualTo(hp - 4000));
+            Assert.That(actor.TrySpendEnergy(actor.Energy - 4), Is.True);
+            Assert.That(actor.TryApplySniperModeResult(monster, 100), Is.False);
+            Assert.That(actor.Energy, Is.EqualTo(4));
+
+            actor.ReceiveInstallationEnergy(10);
+            yield return new WaitForSeconds(.15f);
+            mp = actor.Energy;
+            input = command.GetComponent<RtsInputController>();
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            foreach (var mode in new[] { SniperSpecialMode.Secondary, SniperSpecialMode.Area, SniperSpecialMode.Off })
+            {
+                input.PressSkill(GrowthSkill.E, append: false);
+                Assert.That(input.ChoosingSniperMode, Is.True, $"Mode {mode}: {input.SkillInputResult}");
+                input.ChooseSniperMode(mode);
+                Assert.That(actor.SniperMode, Is.EqualTo(mode));
+                Assert.That(actor.TryApplySniperModeResult(monster, 100), Is.False);
+                Assert.That(actor.Energy, Is.EqualTo(mp));
+                Assert.That(monster.Health, Is.EqualTo(hp - 4000));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SniperRUsesVirtualFocusChargesAndRestoresTheUseLock()
         {
             const string team = "Sniper focused status";

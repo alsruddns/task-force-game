@@ -31,6 +31,8 @@ namespace TaskForce.Rts
         internal bool AimingSkill => aimedSkill != null;
         internal bool ChoosingEngineerCompanion => aimedSkill == ClassSkills.EngineerCompanion &&
             skillSource != null && skillSource == command.ActiveSkillUnit;
+        internal bool ChoosingSniperMode => aimedSkill == ClassSkills.SniperModeSelector &&
+            skillSource != null && skillSource == command.ActiveSkillUnit;
         internal bool AimingSupport => aimedSkill?.Target == SkillTargetKind.Support;
         internal SkillResult SkillInputResult { get; private set; }
         private SquadUnit companionFeedbackUnit;
@@ -45,11 +47,24 @@ namespace TaskForce.Rts
             bool selfCast = aimedSkill != null && aimedSkill == definition && definition.Target == SkillTargetKind.Support && skillSource == source;
             bool wasAppending = selfCast && appendSkill;
             bool closeCompanionPicker = definition == ClassSkills.EngineerCompanion && ChoosingEngineerCompanion;
+            bool closeSniperPicker = definition == ClassSkills.SniperModeSelector && ChoosingSniperMode;
             CancelGesture();
             EventSystem.current?.SetSelectedGameObject(null);
             if (command.AuxiliarySkills && slot == GrowthSkill.R)
             {
                 RequestMagazineAction(MagazineAction.Reload);
+                return;
+            }
+            if (definition == ClassSkills.SniperModeSelector && source != null)
+            {
+                CloseCompanionWorkPanel();
+                SkillInputResult = closeSniperPicker ? SkillResult.Cancelled
+                    : source.SkillOrders.Read(definition, Time.timeAsDouble).Status;
+                if (SkillInputResult == SkillResult.None && command.AcceptsWorldInput && Time.timeScale > 0)
+                {
+                    aimedSkill = definition;
+                    skillSource = source;
+                }
                 return;
             }
             if (definition == ClassSkills.EngineerCompanion && source != null)
@@ -80,6 +95,21 @@ namespace TaskForce.Rts
             skillSource = source;
             aimedSkill = definition;
             appendSkill = append;
+        }
+
+        internal void ChooseSniperMode(SniperSpecialMode mode)
+        {
+            if (!ChoosingSniperMode) return;
+            SubmitAimedSkill(new SkillTarget(default, specialMode: mode));
+            EventSystem.current?.SetSelectedGameObject(null);
+        }
+
+        internal void CancelSniperModeChoice()
+        {
+            if (!ChoosingSniperMode) return;
+            CancelGesture();
+            SkillInputResult = SkillResult.Cancelled;
+            EventSystem.current?.SetSelectedGameObject(null);
         }
 
         internal void ChooseEngineerCompanion(EngineerCompanionRole role)
@@ -137,7 +167,8 @@ namespace TaskForce.Rts
 
         internal SkillResult SubmitAimedSkill(SkillTarget target, bool append = false)
         {
-            if (aimedSkill == null || (aimedSkill == ClassSkills.EngineerCompanion && !ChoosingEngineerCompanion))
+            if (aimedSkill == null || (aimedSkill == ClassSkills.EngineerCompanion && !ChoosingEngineerCompanion) ||
+                (aimedSkill == ClassSkills.SniperModeSelector && !ChoosingSniperMode))
                 return SkillResult.InvalidTarget;
             if (aimedSkill.Id == ClassSkills.RadioSupplyId)
             {
@@ -152,6 +183,12 @@ namespace TaskForce.Rts
 
         internal void ConfirmAimedSkill(Vector2 position)
         {
+            if (aimedSkill == ClassSkills.SniperModeSelector)
+            {
+                CancelSniperModeChoice();
+                CancelGesture();
+                return;
+            }
             if (aimedSkill == ClassSkills.EngineerCompanion)
             {
                 CancelEngineerCompanionChoice();

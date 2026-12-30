@@ -82,13 +82,36 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal SniperSpecialMode SniperMode { get; private set; }
+
+        internal bool SelectSniperSpecialMode(SniperSpecialMode mode)
+        {
+            if (ClassRole != ClassSkills.Sniper || !CanUseSkill || ClassRank(GrowthSkill.E) == 0 ||
+                !Enum.IsDefined(typeof(SniperSpecialMode), mode)) return false;
+            SniperMode = mode;
+            return true;
+        }
+
+        internal bool TryApplySniperModeResult(Combatant target, double resolvedHealthLoss, int reservedEnergy = 0)
+        {
+            if (SniperMode != SniperSpecialMode.Slow || !CanUseSkill || !double.IsFinite(resolvedHealthLoss) ||
+                resolvedHealthLoss <= 0 || !IsValidMonsterStatusTarget(target) ||
+                reservedEnergy < 0 || Energy - reservedEnergy < ClassSkills.SniperModeEventMP ||
+                !ClassSkills.SniperModeSelector.TryRank(progression, out var rank) ||
+                !target.TryApplyMoveSlow(rank.SlowFraction, Time.timeAsDouble, rank.Duration)) return false;
+
+            return TrySpendEnergy(ClassSkills.SniperModeEventMP);
+        }
+
         internal bool TryApplySniperFocusedStatus(Combatant target, SkillRankData rank)
         {
             if (ClassRole != ClassSkills.Sniper || !CanUseSkill || !IsValidMonsterStatusTarget(target) ||
                 !encounter.SameSupportFloor(transform.position, target.transform.position) || !encounter.IsSpotted(target))
                 return false;
 
+            double health = target.Health;
             target.ReceiveDirectHealthDamage(rank.DirectHealthLoss, origin: MatchDamageOrigin.Status);
+            TryApplySniperModeResult(target, health - target.Health, SkillEnergyCost(rank.Energy, Time.timeAsDouble));
             return true;
         }
 

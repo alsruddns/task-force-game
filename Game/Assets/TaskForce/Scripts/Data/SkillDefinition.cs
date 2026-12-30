@@ -4,6 +4,7 @@ using UnityEngine;
 namespace TaskForce.Rts
 {
     internal enum SkillDelivery { Instant, VisualTravel, Delayed, Sustained }
+    internal enum SniperSpecialMode { Off, Slow, Secondary, Area }
     internal enum EngineerCompanionRole { None, Repair, Cargo }
     internal enum SkillTargetKind { Self, Point, Ally, Support, Corpse, Placement, Installation, MapPoint, Monster }
     internal enum SkillResult { None, Queued, Moving, Preparing, Active, Applied, Cancelled, Unsupported, Locked, Blocked, Energy, Cooldown, InvalidTarget, NoPath, NoBenefit, NoLoot, Silenced }
@@ -13,13 +14,13 @@ namespace TaskForce.Rts
         internal readonly int Energy, Charges, Healing, RevivalPercent, InstallationHealth, HealthRecovery, ContactHealthLoss, AreaHealthLoss, DirectHealthLoss;
         internal readonly double Cooldown, Preparation, Delay, Duration, Tick;
         internal readonly double AccuracyBonus, CriticalChanceBonus, CriticalDamageBonus, HealthVulnerability, SecondaryHealthFraction;
-        internal readonly float Range, VisualSpeed, MovementBonus, IntervalReduction, AreaRadius, CooldownReduction, AttackBonus;
+        internal readonly float Range, VisualSpeed, MovementBonus, IntervalReduction, AreaRadius, CooldownReduction, AttackBonus, SlowFraction;
 
         internal SkillRankData(int energy, double cooldown, int charges = 1, float range = 0, double preparation = 0,
             double delay = 0, double duration = 0, double tick = 0, float visualSpeed = 0,
             int healing = 0, float movementBonus = 0, float intervalReduction = 0, int revivalPercent = 0, float areaRadius = 0, float cooldownReduction = 0, float attackBonus = 0, int installationHealth = 0,
             double accuracyBonus = 0, double criticalChanceBonus = 0, double criticalDamageBonus = 0, int healthRecovery = 0, int contactHealthLoss = 0, double healthVulnerability = 0, int areaHealthLoss = 0,
-            double secondaryHealthFraction = 0, int directHealthLoss = 0)
+            double secondaryHealthFraction = 0, int directHealthLoss = 0, float slowFraction = 0)
         {
             Energy = energy;
             Cooldown = cooldown;
@@ -35,6 +36,7 @@ namespace TaskForce.Rts
             ContactHealthLoss = contactHealthLoss;
             AreaHealthLoss = areaHealthLoss;
             DirectHealthLoss = directHealthLoss;
+            SlowFraction = slowFraction;
             HealthVulnerability = healthVulnerability;
             SecondaryHealthFraction = secondaryHealthFraction;
             MovementBonus = movementBonus;
@@ -57,14 +59,17 @@ namespace TaskForce.Rts
         internal readonly float Yaw;
         internal readonly InstalledStructure Structure;
         internal readonly EngineerCompanionRole CompanionRole;
+        internal readonly SniperSpecialMode SpecialMode;
         private readonly int lifeGeneration;
         internal int CapturedLifeGeneration => lifeGeneration;
 
         internal SkillTarget(Vector3 point, Combatant ally = null, float yaw = 0, InstalledStructure structure = null,
-            Combatant monster = null, EngineerCompanionRole companionRole = EngineerCompanionRole.None)
+            Combatant monster = null, EngineerCompanionRole companionRole = EngineerCompanionRole.None,
+            SniperSpecialMode specialMode = SniperSpecialMode.Off)
         {
             Point = point;
             CompanionRole = companionRole;
+            SpecialMode = specialMode;
             Ally = ally;
             Yaw = yaw;
             Structure = structure;
@@ -135,6 +140,7 @@ namespace TaskForce.Rts
                     !Valid(rank.IntervalReduction) || rank.RevivalPercent is < 0 or > 100 ||
                     !Valid(rank.AreaRadius) || !Valid(rank.HealthVulnerability) || rank.HealthVulnerability > 1 ||
                     !Valid(rank.SecondaryHealthFraction) || rank.SecondaryHealthFraction > 1 ||
+                    !Valid(rank.SlowFraction) || rank.SlowFraction > 1 ||
                     !Valid(rank.CooldownReduction) || rank.CooldownReduction > 1 || !Valid(rank.AttackBonus) ||
                     !Valid(rank.AccuracyBonus) || rank.AccuracyBonus > 1 ||
                     !Valid(rank.CriticalChanceBonus) || rank.CriticalChanceBonus > 1 || !Valid(rank.CriticalDamageBonus) ||

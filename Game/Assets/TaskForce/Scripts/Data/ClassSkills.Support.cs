@@ -145,6 +145,25 @@ namespace TaskForce.Rts
             }, null, labelKey: "SkillSniperVulnerability",
             tryCommit: (actor, target, rank) => actor.TrySniperVulnerability(target.Monster, rank));
 
+        internal const int SniperModeEventMP = 5;
+        internal static readonly SkillDefinition SniperModeSelector = new("sniper-mode-selector", GrowthSkill.E, 1,
+            SkillDelivery.Instant, SkillTargetKind.Self, new SkillRankData[]
+            {
+                new(0, 0, duration: 3, secondaryHealthFraction: .50, slowFraction: .10f),
+                new(0, 0, duration: 3, secondaryHealthFraction: .50, slowFraction: .15f),
+                new(0, 0, duration: 3, secondaryHealthFraction: .50, slowFraction: .20f),
+                new(0, 0, duration: 3, secondaryHealthFraction: .50, slowFraction: .25f)
+            }, null, labelKey: "SkillSniperModeSelector",
+            tryCommit: (actor, target, _) => actor.SelectSniperSpecialMode(target.SpecialMode));
+
+        internal static string SniperModeLabel(SniperSpecialMode mode) => mode switch
+        {
+            SniperSpecialMode.Slow => "SniperModeSlow",
+            SniperSpecialMode.Secondary => "SniperModeSecondary",
+            SniperSpecialMode.Area => "SniperModeArea",
+            _ => "SkillRadarOff"
+        };
+
         internal static readonly SkillDefinition SniperFocusedStatus = new("sniper-focused-status", GrowthSkill.R, 1,
             SkillDelivery.Instant, SkillTargetKind.Monster, new SkillRankData[]
             {

@@ -20,7 +20,7 @@ namespace TaskForce.Rts.Tests
         [TestCase("javelin", "javelin-explosive-training,-,javelin-area-rocket,-", "self-aid,-,training-binoculars,-")]
         [TestCase("engineer", "engineer-barricade,-,-,engineer-support-companion", "self-aid,engineer-repair,-,-")]
         [TestCase("riot-control", "riot-suppression,riot-area-status,riot-stun-area,riot-breakthrough", "self-aid,-,-,-")]
-        [TestCase("sniper", "sniper-marksmanship,sniper-vulnerability,-,sniper-focused-status", "self-aid,-,training-binoculars,-")]
+        [TestCase("sniper", "sniper-marksmanship,sniper-vulnerability,sniper-mode-selector,sniper-focused-status", "self-aid,-,training-binoculars,-")]
         public void AuthoredRegistryPreservesEveryMappedAndEmptySlot(string role, string main, string auxiliary)
         {
             string[] Resolve(bool aux) => Enumerable.Range(0, 4)
@@ -28,6 +28,20 @@ namespace TaskForce.Rts.Tests
             CollectionAssert.AreEqual(main.Split(','), Resolve(false));
             CollectionAssert.AreEqual(auxiliary.Split(','), Resolve(true));
             Assert.That(SkillCatalog.Resolve(role, GrowthSkill.Q, true), Is.SameAs(SkillCatalog.SelfAid));
+        }
+
+        [TestCase(1, .10f)]
+        [TestCase(2, .15f)]
+        [TestCase(3, .20f)]
+        [TestCase(4, .25f)]
+        public void SniperEUsesApprovedGenericModeValues(int level, float slow)
+        {
+            var skill = ClassSkills.Resolve(ClassSkills.Sniper, GrowthSkill.E);
+            Assert.That(skill, Is.SameAs(ClassSkills.SniperModeSelector));
+            Assert.That(skill.TryGetRank(level, out var rank), Is.True);
+            Assert.That((rank.Energy, rank.Cooldown, rank.Duration, rank.SlowFraction, rank.SecondaryHealthFraction),
+                Is.EqualTo((0, 0d, 3d, slow, .50d)));
+            Assert.That(ClassSkills.SniperModeEventMP, Is.EqualTo(5));
         }
 
         [TestCase(1, 4000, 30)]

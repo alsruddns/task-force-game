@@ -35,12 +35,16 @@ namespace TaskForce.Rts
             RefreshEquipment();
         }
 
-        private void ApplySuppression(float fraction, double now)
+        private void ApplySuppression(float fraction, double now) =>
+            TryApplyMoveSlow(fraction, now, ClassSkills.SuppressionDuration(MonsterGrade));
+
+        private bool TryApplyMoveSlow(float fraction, double now, double duration)
         {
-            if (fraction < suppression && now < suppressionUntil) return;
+            if (fraction < suppression && now < suppressionUntil) return false;
             suppression = fraction;
-            suppressionUntil = now + ClassSkills.SuppressionDuration(MonsterGrade);
+            suppressionUntil = now + duration;
             agent.speed = EnemySpeed * (1 - fraction);
+            return true;
         }
 
         private void AdvanceSuppression(double now)

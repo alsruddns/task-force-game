@@ -40,6 +40,9 @@ namespace TaskForce.Rts
                     !KnownUnit(row.targetUnit) || row.deferred.Any(request => !KnownUnit(request.targetUnit)))
                     return false;
                 var progress = UnitProgression.FromCheckpoint(row.progress);
+                if (!Enum.IsDefined(typeof(SniperSpecialMode), row.sniperMode) ||
+                    (row.sniperMode != SniperSpecialMode.Off && (row.role != ClassSkills.Sniper ||
+                        (progress?.SkillRank(GrowthSkill.E) ?? 0) == 0))) return false;
                 var traitRun = TraitRun.FromCheckpoint(row.traits, row.role, now);
                 var injuries = InjuryState.FromCheckpoint(row.injuries, now);
                 if (progress == null || traitRun == null || injuries == null ||

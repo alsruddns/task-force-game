@@ -254,6 +254,13 @@ namespace TaskForce.Rts
 
         internal SkillResult Submit(SkillDefinition skill, SkillTarget target, bool append, double now, Func<Vector3, float, bool> move)
         {
+            if (skill == ClassSkills.SniperModeSelector)
+            {
+                var readiness = Read(skill, now).Status;
+                if (readiness != SkillResult.None) return Fail(readiness);
+                return actor.SelectSniperSpecialMode(target.SpecialMode) ? SkillResult.Applied : Fail(SkillResult.InvalidTarget);
+            }
+
             if (skill == ClassSkills.EngineerCompanion)
             {
                 var readiness = Read(skill, now).Status;

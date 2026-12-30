@@ -10,6 +10,9 @@ namespace TaskForce.Rts
     {
         private RectTransform skillPanel, companionPicker;
         private Text companionHeader, repairChoice, cargoChoice, cancelCompanionChoice;
+        private RectTransform sniperModePicker;
+        private Text sniperModeHeader;
+        private readonly Text[] sniperModeChoices = new Text[4];
         private Text skillMode, skillStatus, skillCue, magazineStatus, clearMalfunctionLabel;
         private Button clearMalfunction;
         private Text traitStatus, combatStats, trainingTooltip;
@@ -73,6 +76,20 @@ namespace TaskForce.Rts
             var cancel = CreateHudButton(companionPicker, "Cancel Companion Choice", 32, out cancelCompanionChoice, 332, 108);
             cancel.onClick.AddListener(input.CancelEngineerCompanionChoice);
             companionPicker.gameObject.SetActive(false);
+            sniperModePicker = CreatePanel("Sniper Mode Picker", skillPanel, new Vector2(.5f, 0),
+                new Vector2(0, -10), new Vector2(448, 70));
+            sniperModePicker.pivot = new Vector2(.5f, 1);
+            sniperModeHeader = CreateLabel("Sniper Mode Header", sniperModePicker, 10, 5, 428);
+            sniperModeHeader.fontSize = 13;
+            for (int i = 0; i < sniperModeChoices.Length; i++)
+            {
+                var mode = (SniperSpecialMode)i;
+                var choice = CreateHudButton(sniperModePicker, "Sniper Mode " + mode,
+                    32, out sniperModeChoices[i], 8 + 109 * i, 104);
+                sniperModeChoices[i].fontSize = 12;
+                choice.onClick.AddListener(() => input.ChooseSniperMode(mode));
+            }
+            sniperModePicker.gameObject.SetActive(false);
             skillCue = CreateLabel("Skill visual cue", (RectTransform)canvas, 0, 0, 30);
             skillCue.text = "•";
             skillCue.fontSize = 22;
@@ -162,6 +179,9 @@ namespace TaskForce.Rts
                         rank.Duration, rank.CooldownReduction * 100, rank.Energy, rank.Cooldown);
                 else if (definition == ClassSkills.ReconLeap)
                     details = UiText.Get("SkillReconLeapTooltip", label, rank.Range, rank.Energy, rank.Cooldown);
+                else if (definition == ClassSkills.SniperModeSelector)
+                    details = UiText.Get("SniperModeTooltip", rank.SlowFraction * 100, rank.Duration,
+                        ClassSkills.SniperModeEventMP);
                 else if (definition == ClassSkills.SniperFocusedStatus)
                 {
                     expandedDetails = true;
@@ -209,7 +229,7 @@ namespace TaskForce.Rts
                 else if (definition == ClassSkills.Firepower || definition.Id is "rifle-stimulant" or "medic-stimulant")
                     details = UiText.Get("SkillTimedBuffTooltip", label, rank.Duration, rank.Energy, rank.Cooldown);
             }
-            trainingTooltipPanel.gameObject.SetActive(details != null && !input.ChoosingEngineerCompanion && !companionWorkPanel.gameObject.activeSelf);
+            trainingTooltipPanel.gameObject.SetActive(details != null && !input.ChoosingEngineerCompanion && !input.ChoosingSniperMode && !companionWorkPanel.gameObject.activeSelf);
             if (details == null) return;
             trainingTooltipPanel.sizeDelta = new Vector2(448, expandedDetails ? 71 : 55);
             trainingTooltip.rectTransform.sizeDelta = new Vector2(426, expandedDetails ? 61 : 45);
@@ -267,6 +287,13 @@ namespace TaskForce.Rts
             skillMode.text = UiText.Get(command.AuxiliarySkills ? "SkillAux" : "SkillMain");
             var orders = unit.SkillOrders;
             var actor = unit.GetComponent<Combatant>();
+            sniperModePicker.gameObject.SetActive(input.ChoosingSniperMode);
+            if (input.ChoosingSniperMode)
+            {
+                sniperModeHeader.text = UiText.Get("SniperModeHeader", ClassSkills.SniperModeEventMP);
+                for (int i = 0; i < sniperModeChoices.Length; i++)
+                    sniperModeChoices[i].text = UiText.Get(ClassSkills.SniperModeLabel((SniperSpecialMode)i));
+            }
             companionPicker.gameObject.SetActive(input.ChoosingEngineerCompanion);
             if (input.ChoosingEngineerCompanion)
             {
@@ -325,7 +352,7 @@ namespace TaskForce.Rts
             double firepowerSeconds = actor.FirepowerSeconds(now);
             if (firepowerSeconds > 0) status += " · " + UiText.Get("SkillFirepowerRemaining", Math.Ceiling(firepowerSeconds));
             skillStatus.text = input.AimingSkill ? UiText.Get(input.ChoosingEngineerCompanion ? "SkillCompanionSelect" :
-                input.AimingSupport ? "SkillAimSupport" : "SkillAim") :
+                input.ChoosingSniperMode ? "SniperModeSelect" : input.AimingSupport ? "SkillAimSupport" : "SkillAim") :
                 UiText.Get("SkillStatus", UiText.Role(unit.DeploymentMember?.RoleId, unit.DeploymentMember?.RoleLabel ?? unit.name),
                     orders.Pending, status);
             for (int i = 0; i < skillSlots.Length; i++)
@@ -354,6 +381,8 @@ namespace TaskForce.Rts
                     skillSlots[i].text = $"{key} {label}\n{UiText.Get("SkillSilenced")}";
                 else if (definition == SkillCatalog.SelfAid)
                     skillSlots[i].text = $"{key} {label}\n{SelfAidStatus(actor, entry.Status, entry.Seconds)}";
+                else if (definition == ClassSkills.SniperModeSelector)
+                    skillSlots[i].text = $"{key} {label}\n{UiText.Get(ClassSkills.SniperModeLabel(actor.SniperMode))}";
                 else if (definition == ClassSkills.ReconStealth)
                 {
                     string state = !actor.StealthEnabled ? "SkillReconStealthOff" :

@@ -556,6 +556,11 @@ namespace TaskForce.Rts
                 CloseCompanionWorkPanel();
                 return true;
             }
+            if (ChoosingSniperMode)
+            {
+                CancelSniperModeChoice();
+                return true;
+            }
             if (ChoosingEngineerCompanion)
             {
                 CancelEngineerCompanionChoice();

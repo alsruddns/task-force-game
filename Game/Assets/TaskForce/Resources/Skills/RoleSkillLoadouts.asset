@@ -269,6 +269,11 @@ MonoBehaviour:
       investment: 1
       requiredRank: 1
     - auxiliary: 0
+      slot: 2
+      definitionId: sniper-mode-selector
+      investment: 2
+      requiredRank: 1
+    - auxiliary: 0
       slot: 3
       definitionId: sniper-focused-status
       investment: 3
