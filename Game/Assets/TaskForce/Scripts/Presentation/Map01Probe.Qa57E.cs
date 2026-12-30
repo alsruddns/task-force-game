@@ -69,10 +69,11 @@ namespace TaskForce.Rts
             if (!Check(transferBlocked && command.TransferInventory(source, recipient, 1, 1) == SupplyActionResult.ItemsTransferred &&
                 recipient.Inventory.At(0) == energy, "transfer recheck and instance identity")) yield break;
 
+            if (!Check(source.Navigation.TrySpawnPosition(source.transform.position + Vector3.right * .7f, .25f, out var inContact) &&
+                recipient.Navigation.Agent.Warp(inContact), "fictional recovery contact")) yield break;
             if (!Check(ally.TryApplyInjury(Injury.Infection, Time.timeAsDouble) &&
-                source.Progression.InvestSkill(GrowthSkill.W, 0) == InvestmentResult.Applied &&
-                source.Navigation.TrySpawnPosition(source.transform.position + Vector3.right * .7f, .25f, out var inContact) &&
-                recipient.Navigation.Agent.Warp(inContact), "fictional recovery fixture")) yield break;
+                source.Progression.InvestSkill(GrowthSkill.W, 0) == InvestmentResult.Applied,
+                "fictional recovery fixture")) yield break;
             double before = actor.Energy;
             wall = WallBetween(source.transform.position, inContact);
             bool recoveryBlocked = command.UseSkill(source, ClassSkills.InfectionTreatment,
