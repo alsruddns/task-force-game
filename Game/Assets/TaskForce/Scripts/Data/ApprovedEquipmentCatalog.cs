@@ -10,7 +10,7 @@ namespace TaskForce.Rts
         Optic, Grip, Magazine, Frame, Reload, AmmoCommon, AmmoShotgun, AmmoEnergy, AmmoFlame
     }
 
-    internal enum EquipmentCatalogStatus { Pending, QaPart, Future }
+    internal enum EquipmentCatalogStatus { Pending, QaPart, Future, QaPartPreview }
 
     // Approved game display values. Never used by the playable equipment or hit rules.
     internal readonly struct EquipmentDesignValues
@@ -39,10 +39,13 @@ namespace TaskForce.Rts
         internal readonly EquipmentCatalogCategory Category;
         internal readonly EquipmentCatalogStatus Status;
         internal readonly EquipmentDesignValues? DesignValues;
+        // Design targets for pending parts, independent of legacy item effects.
+        internal readonly (int Range, int CriticalPoints, int FrequencyPercent, double ReloadSeconds, int AttackPercent)? PartDesign;
 
         internal EquipmentCatalogEntry(string id, string english, string korean, int tier,
             EquipmentCatalogCategory category, EquipmentCatalogStatus status = EquipmentCatalogStatus.Pending,
-            EquipmentDesignValues? designValues = null)
+            EquipmentDesignValues? designValues = null,
+            (int Range, int CriticalPoints, int FrequencyPercent, double ReloadSeconds, int AttackPercent)? partDesign = null)
         {
             Id = id;
             English = english;
@@ -51,10 +54,18 @@ namespace TaskForce.Rts
             Category = category;
             Status = status;
             DesignValues = designValues;
+            PartDesign = partDesign;
         }
 
         internal bool IsPart => Category >= EquipmentCatalogCategory.Optic;
         internal IReadOnlyList<string> RoleIds => ApprovedEquipmentCatalog.RolesFor(Category);
+
+        internal EquipmentCatalogCategory? PartSlot => Category switch
+        {
+            EquipmentCatalogCategory.AmmoShotgun or EquipmentCatalogCategory.AmmoEnergy or
+                EquipmentCatalogCategory.AmmoFlame => EquipmentCatalogCategory.AmmoCommon,
+            _ => IsPart ? Category : null
+        };
     }
 
     // Design metadata is independent of playable inventory definitions and legacy save resolution.
@@ -104,14 +115,14 @@ namespace TaskForce.Rts
             new("primary.solstice", "Solstice", "Solstice", 3, EquipmentCatalogCategory.SemiAuto, EquipmentCatalogStatus.Future),
             new("optic.basic", "Sight", "조준경", 1, EquipmentCatalogCategory.Optic, EquipmentCatalogStatus.QaPart),
             new("optic.scope", "Scope", "배율 스코프", 2, EquipmentCatalogCategory.Optic, EquipmentCatalogStatus.QaPart),
-            new("optic.advanced", "Advanced sight", "고급 조준 장치", 3, EquipmentCatalogCategory.Optic),
-            new("grip.basic", "Grip", "손잡이", 1, EquipmentCatalogCategory.Grip),
-            new("grip.advanced", "Upgraded grip", "고급 손잡이", 2, EquipmentCatalogCategory.Grip),
+            new("optic.advanced", "Advanced sight", "고급 조준 장치", 3, EquipmentCatalogCategory.Optic, partDesign: (200, 10, 0, 0, 0)),
+            new("grip.basic", "Grip", "손잡이", 1, EquipmentCatalogCategory.Grip, partDesign: (0, 0, 10, 0, 0)),
+            new("grip.advanced", "Upgraded grip", "고급 손잡이", 2, EquipmentCatalogCategory.Grip, EquipmentCatalogStatus.QaPartPreview, partDesign: (0, 0, 20, 0, 0)),
             new("magazine.extended", "Extended magazine", "확장 탄창", 2, EquipmentCatalogCategory.Magazine, EquipmentCatalogStatus.QaPart),
             new("frame.light", "Light frame", "경량 프레임", 3, EquipmentCatalogCategory.Frame),
-            new("reload.quick", "Quick-load module", "신속 장전 모듈", 1, EquipmentCatalogCategory.Reload),
-            new("modifier.ammo-common", "Common ammunition modifier", "공통 탄환 파츠", 2, EquipmentCatalogCategory.AmmoCommon),
-            new("modifier.ammo-shotgun", "Shotgun ammunition modifier", "샷건용 탄환 파츠", 2, EquipmentCatalogCategory.AmmoShotgun),
+            new("reload.quick", "Quick-load module", "신속 장전 모듈", 1, EquipmentCatalogCategory.Reload, EquipmentCatalogStatus.QaPartPreview, partDesign: (0, 0, 0, -.5, 0)),
+            new("modifier.ammo-common", "Common ammunition modifier", "공통 탄환 파츠", 2, EquipmentCatalogCategory.AmmoCommon, EquipmentCatalogStatus.QaPartPreview, partDesign: (0, 0, 0, 0, 20)),
+            new("modifier.ammo-shotgun", "Shotgun ammunition modifier", "샷건용 탄환 파츠", 2, EquipmentCatalogCategory.AmmoShotgun, EquipmentCatalogStatus.QaPartPreview, partDesign: (0, 0, 0, 0, 20)),
             new("modifier.ammo-energy", "Energy ammunition modifier", "에너지무기용 탄환 파츠", 2, EquipmentCatalogCategory.AmmoEnergy, EquipmentCatalogStatus.Future),
             new("modifier.ammo-flame", "Flame ammunition modifier", "화염방사기용 탄환 파츠", 2, EquipmentCatalogCategory.AmmoFlame, EquipmentCatalogStatus.Future),
         });

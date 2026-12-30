@@ -2600,3 +2600,10 @@ GDD §7.1과 실제 Map01 레이아웃에서 기존 등록 지점당 일반 90%�
 - `grip.basic`과 `optic.advanced`는 기존 정의가 승인 데이터와 달라 보류했다. `grip.advanced`, `reload.quick`, `modifier.ammo-common`, `modifier.ammo-shotgun`은 런타임 아이템 정의가 없다. 후속 에너지·화염 파츠는 10종 집계에서 제외했다.
 - 정상 경기의 등급 추첨은 기존과 같고 해당 등급의 후보를 균등 선택한다. LV3 프레임이 두 번 배치되면 같은 분류의 하위 등급으로 대체하며, 새 경기의 구형 추가 추첨에서 승인 파츠를 중복 배치하지 않는다. 구형 경기 저장은 기록된 파츠 버전을 유지한다.
 - 숨김 BelowNormal Unity Edit Mode 7/7, Play Mode 2/2 통과. 시드 123, 31분 30초까지 55회 중 55개 배치, 경량 프레임 2개, 후보 없음 0회, 배치 지점 실패 0회였다. 일반 획득·양도·저장 복원, 동일 인스턴스 ID 및 이어하기 뒤 중복 배치 없음 확인. 로그는 `Game/Logs/TFCORE61G-EditMode.xml`과 `Game/Logs/TFCORE61G-PlayMode.xml`에 있다.
+
+## CORE61H 일반 파츠의 승인 데이터와 QA 인벤토리
+
+- 초기 10종 중 `grip.basic`과 `optic.advanced`의 승인 수치를 별도 도감 데이터에 기록했다. 기존 런타임 정의와 저장 ID는 유지하고 승인 추첨 후보에는 추가하지 않았다.
+- `grip.advanced`, `reload.quick`, `modifier.ammo-common`, `modifier.ammo-shotgun`을 안정 ID와 한영 이름·등급·분류·슬롯이 있는 QA 인벤토리 미리보기로 등록했다. 각 미리보기는 공용 인벤토리 한 칸을 사용하며 QA 저장에서만 복원할 수 있다. 공통·샷건 분류는 구분하되 장착 슬롯 메타데이터는 하나를 공유한다. 에너지·화염 분류는 후속 상태를 유지한다.
+- 정규 파츠 후보는 4/10이다. QA 미리보기에 장착 효과를 부여하지 않았으며 기존 정상·QA 추첨 및 구형 경기 저장 정책을 유지했다. 직전 55/55는 CORE61G 실측이다.
+- 숨김 BelowNormal Unity Edit Mode 10/10 통과. 보관·양도·동일 ID 복원 및 일반 저장에서의 미리보기 거절, 같은 슬롯의 중복 장착 저장 거절, 기존 등급 대체·LV3 상한 회귀를 확인했다. 로그는 `Game/Logs/TFCORE61H-EditMode.xml`이다.

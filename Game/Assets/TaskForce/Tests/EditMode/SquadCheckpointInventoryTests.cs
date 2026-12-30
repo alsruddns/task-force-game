@@ -70,7 +70,7 @@ namespace TaskForce.Rts.Tests
         public void PlannedEquipmentResolvesOnlyAsRoleRestrictedQaInventory()
         {
             var registered = ApprovedEquipmentCatalog.Entries
-                .Where(entry => InventoryCatalog.FindQaPreview(entry.Id) != null).ToArray();
+                .Where(entry => !entry.IsPart && InventoryCatalog.FindQaPreview(entry.Id) != null).ToArray();
             Assert.That(registered.Length, Is.EqualTo(14));
             foreach (var entry in registered)
             {
@@ -448,6 +448,93 @@ namespace TaskForce.Rts.Tests
                 Assert.That(definition.SameDefinition(ItemDefinition.ForSupply(asset.supplies.treatment)), Is.False);
             }
             finally { UnityEngine.Object.DestroyImmediate(asset); }
+        }
+
+
+        [TestCase("grip.advanced", "Grip", "Grip")]
+        [TestCase("reload.quick", "Reload", "Reload")]
+        [TestCase("modifier.ammo-common", "AmmoCommon", "AmmoCommon")]
+        [TestCase("modifier.ammo-shotgun", "AmmoShotgun", "AmmoCommon")]
+        public void PlannedPartPreviewUsesOneSlotAndOnlyRestoresThroughQaLookup(string id, string category, string slot)
+        {
+            Assert.That(ApprovedEquipmentCatalog.TryGet(id, out var entry), Is.True);
+            Assert.That(entry.Category.ToString(), Is.EqualTo(category));
+            Assert.That(entry.PartSlot.ToString(), Is.EqualTo(slot));
+            Assert.That(entry.Tier, Is.EqualTo(id == "reload.quick" ? 1 : 2));
+            Assert.That(entry.English, Is.Not.Empty);
+            Assert.That(entry.Korean, Is.Not.Empty);
+            var preview = InventoryCatalog.FindQaPreview(id);
+            Assert.That(preview, Is.Not.Null);
+            Assert.That(preview.Kind, Is.EqualTo(ItemKind.CatalogPreview));
+            Assert.That(preview.Level, Is.EqualTo(entry.Tier));
+            Assert.That(preview.StackLimit, Is.EqualTo(1));
+            Assert.That(preview.Part, Is.Null);
+            Assert.That(InventoryCatalog.FindPickup(id), Is.Null);
+
+            var donor = new UnitInventory("rifleman", new CombatArmor());
+            var recipient = new UnitInventory("rifleman", new CombatArmor());
+            var item = new ItemInstance(preview);
+            Assert.That(donor.TryStore(item), Is.True);
+            Assert.That(donor.TryStore(new ItemInstance(preview)), Is.True);
+            Assert.That(donor.Quantity(0), Is.EqualTo(1));
+            Assert.That(donor.Quantity(1), Is.EqualTo(1));
+            Assert.That(donor.TryEquip(item, out _), Is.False);
+            Assert.That(donor.TransferTo(recipient, 0, 1), Is.True);
+
+            var saved = recipient.CaptureInventory(12);
+            Assert.That(UnitInventory.FromCheckpoint(saved, "rifleman", false, false,
+                Find, new HashSet<Guid>(), 20), Is.Null);
+            var restored = UnitInventory.FromCheckpoint(saved, "rifleman", false, false,
+                QaLookup, new HashSet<Guid>(), 20);
+            Assert.That(restored, Is.Not.Null);
+            Assert.That(restored.At(0).InstanceId, Is.EqualTo(item.InstanceId));
+            Assert.That(restored.At(0).Definition, Is.SameAs(preview));
+
+            var host = saved.slots[UnitInventory.PrimarySlot].items.Single();
+            host.parts = new[] { saved.slots[0].items.Single() };
+            Assert.That(ItemInstance.FromCheckpoint(host, QaLookup, new HashSet<Guid>(), 20, 0), Is.Null);
+
+            ItemDefinition QaLookup(string definitionId) => Find(definitionId) ?? InventoryCatalog.FindQaPreview(definitionId);
+        }
+
+        [Test]
+        public void ApprovedPartMetadataKeepsLegacyAndFutureEntriesSeparateFromProduction()
+        {
+            Assert.That(ApprovedEquipmentCatalog.TryGet("grip.basic", out var grip), Is.True);
+            Assert.That(grip.PartDesign.Value.FrequencyPercent, Is.EqualTo(10));
+            Assert.That(ApprovedEquipmentCatalog.TryGet("optic.advanced", out var optic), Is.True);
+            Assert.That(optic.PartDesign.Value.CriticalPoints, Is.EqualTo(10));
+            Assert.That(ApprovedEquipmentCatalog.Entries.Count(entry => entry.PartDesign.HasValue), Is.EqualTo(6));
+            Assert.That(InventoryCatalog.FindPickup(grip.Id), Is.Not.Null);
+            Assert.That(InventoryCatalog.FindPickup(optic.Id), Is.Not.Null);
+            Assert.That(InventoryCatalog.FindQaPreview(grip.Id), Is.Null);
+            Assert.That(InventoryCatalog.FindQaPreview(optic.Id), Is.Null);
+
+            foreach (var id in new[] { "modifier.ammo-energy", "modifier.ammo-flame" })
+            {
+                Assert.That(ApprovedEquipmentCatalog.TryGet(id, out var entry), Is.True);
+                Assert.That(entry.Status, Is.EqualTo(EquipmentCatalogStatus.Future));
+                Assert.That(entry.PartSlot, Is.EqualTo(EquipmentCatalogCategory.AmmoCommon));
+                Assert.That(InventoryCatalog.FindPickup(id), Is.Null);
+                Assert.That(InventoryCatalog.FindQaPreview(id), Is.Null);
+            }
+            Assert.That(EquipmentContent.ApprovedParts.Select(part => part.Id),
+                Is.EquivalentTo(new[] { "optic.basic", "optic.scope", "magazine.extended", "frame.light" }));
+        }
+
+        [Test]
+        public void SavedPartsRejectTwoItemsInTheSameAttachmentSlot()
+        {
+            var inventory = new UnitInventory("rifleman", new CombatArmor());
+            var host = inventory.At(UnitInventory.PrimarySlot).CaptureItem(0);
+            var first = new ItemInstance(Find("optic.basic")).CaptureItem(0);
+            var second = new ItemInstance(Find("optic.scope")).CaptureItem(0);
+            host.parts = new[] { first, second };
+            Assert.That(ItemInstance.FromCheckpoint(host, Find, new HashSet<Guid>(), 0, 0), Is.Null);
+            host.parts = new[] { first };
+            var restored = ItemInstance.FromCheckpoint(host, Find, new HashSet<Guid>(), 0, 0);
+            Assert.That(restored, Is.Not.Null);
+            Assert.That(restored.Attached(PartClass.Optic).InstanceId.ToString("N"), Is.EqualTo(first.id));
         }
 
         [TestCase("optic.basic", 1)]

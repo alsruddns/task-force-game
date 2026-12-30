@@ -143,8 +143,9 @@ namespace TaskForce.Rts
         private static readonly ItemDefinition[] Equipment = { Rifle, LightRifle, Precision, Support, CloseRange, Light, Reinforced, Special, SpecialSuit };
 
         private static readonly IReadOnlyDictionary<string, ItemDefinition> QaPreviews = ApprovedEquipmentCatalog.Entries
-            .Where(entry => entry.Status == EquipmentCatalogStatus.Pending && entry.DesignValues.HasValue &&
-                Array.TrueForAll(Equipment, existing => existing.Id != entry.Id))
+            .Where(entry => entry.Status == EquipmentCatalogStatus.QaPartPreview ||
+                (entry.Status == EquipmentCatalogStatus.Pending && entry.DesignValues.HasValue &&
+                    Array.TrueForAll(Equipment, existing => existing.Id != entry.Id)))
             .ToDictionary(entry => entry.Id, ItemDefinition.Preview, StringComparer.Ordinal);
 
         internal static ItemDefinition FindQaPreview(string id) =>
