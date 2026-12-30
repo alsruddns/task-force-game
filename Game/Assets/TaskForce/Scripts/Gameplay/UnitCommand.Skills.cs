@@ -223,13 +223,15 @@ namespace TaskForce.Rts
             MoveFormation(target, queued: true);
         }
 
-        private bool TryQueuedMove(UnitNavigation navigation, Vector3 target, float range, bool requireContact = false, bool ordinaryTravel = false)
+        private bool TryQueuedMove(UnitNavigation navigation, Vector3 target, float range, bool requireContact = false, bool ordinaryTravel = false,
+            MapFloorRules movementFloors = null)
         {
             if (!navigation.IsReady) return false;
             var agent = navigation.Agent;
             var path = new NavMeshPath();
             var filters = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
             float snap = settings.MovementSettings.sampleRadius;
+            movementFloors ??= FloorRules;
             if (range > 0)
             {
                 var toward = navigation.transform.position - target;
@@ -248,7 +250,7 @@ namespace TaskForce.Rts
 
             bool TryCandidate(Vector3 location) =>
                 NavMesh.SamplePosition(location, out var hit, snap, filters) &&
-                (FloorRules == null || FloorRules.AllowsMoveSnap(target, hit.position)) &&
+                (movementFloors == null || movementFloors.AllowsMoveSnap(target, hit.position)) &&
                 (range <= 0 || (target - hit.position).sqrMagnitude <= range * range) &&
                 (!requireContact || (!NavMesh.Raycast(hit.position, target, out _, filters) &&
                     !Physics.Linecast(hit.position + Vector3.up * .45f, target + Vector3.up * .45f,

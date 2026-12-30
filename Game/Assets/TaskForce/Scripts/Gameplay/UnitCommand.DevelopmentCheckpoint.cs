@@ -52,6 +52,7 @@ namespace TaskForce.Rts
                     return false;
                 unit.SetSightFloor(DevelopmentSupplyFloors?.FloorAt(position) ?? 1);
                 movement.RestoreMovementState(new SquadMemberCheckpoint { stamina = row.Stamina, sprint = row.Sprint }, 0);
+                if (TrainingExpedition?.HasBoarded(row.Id) == true) HideBoardedDevelopmentUnit(unit);
             }
 
             for (int i = 0; i < trainingUnits.Count; i++)
@@ -60,7 +61,9 @@ namespace TaskForce.Rts
                 var row = saved.Members[i];
                 if (!row.Moving) continue;
                 var path = new NavMeshPath();
-                if (movement.TryPlan(row.Destination, path)) movement.TryApply(row.Destination, path);
+                if (movement.TryPlan(row.Destination, path))
+                    movement.TryApply(row.Destination, path, fromQueue: false,
+                        closeContact: TrainingExpedition?.IsApproaching(row.Id) == true);
             }
 
             selection.Clear();

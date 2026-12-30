@@ -34,7 +34,7 @@ namespace TaskForce.Rts
             Evacuation = new MapEvacuation(timeline, chosen.Point, chosen.Id);
         }
 
-        private static (string Id, Vector3? Point) SelectMapRescue(Map01Layout map, int seed)
+        internal static (string Id, Vector3? Point) SelectMapRescue(Map01Layout map, int seed)
         {
             var candidates = new List<(string Id, Vector3 Point)>();
             var unique = new HashSet<Vector3>();

@@ -21,7 +21,7 @@ namespace TaskForce.Rts
 
         internal void SetDevelopmentTrainingPaused(bool paused)
         {
-            if (DevelopmentTrainingActive) Time.timeScale = paused ? 0f : 1f;
+            if (DevelopmentTrainingActive) Time.timeScale = paused || TrainingExpedition?.Rescue.Result != null ? 0f : 1f;
         }
         private bool HasDevelopmentMap => DevelopmentMode && IsMapPreview;
         internal DevelopmentRosterMember DevelopmentSkillMember => selection.Selected.Count == 1
@@ -45,11 +45,18 @@ namespace TaskForce.Rts
             return developmentPanel;
         }
 
-        internal bool BeginDevelopmentTraining(DevelopmentRoster roster, bool? permanentNight = null)
+        internal bool BeginDevelopmentTraining(DevelopmentRoster roster, bool? permanentNight = null, bool expedition = false)
         {
             if (!DevelopmentMode || roster == null || !roster.Started || !HasDevelopmentMap ||
                 ActiveEncounter != null || SandboxMember != null || trainingRoster != null ||
                 roster.Formation.ValidateRoster() != FormationIssue.None) return false;
+
+            roster.Environment ??= new DevelopmentEnvironment(mapPreview, new System.Random().Next(), permanentNight ?? false);
+            if (expedition && roster.Expedition == null)
+            {
+                roster.Expedition = DevelopmentExpedition.Start(mapPreview, roster.Environment);
+                if (roster.Expedition == null) return false;
+            }
 
             foreach (var unit in selection.Units) trainingOriginals.Add(unit, unit.transform.position);
             if (!EnsureDeploymentSlots(roster.Formation.Members.Count))
@@ -69,7 +76,7 @@ namespace TaskForce.Rts
 
             selection.Clear();
             trainingRoster = roster;
-            roster.Environment ??= new DevelopmentEnvironment(mapPreview, new System.Random().Next(), permanentNight ?? false);
+            DevelopmentBoardingStatus = null;
             if (permanentNight.HasValue)
             {
                 var world = roster.Environment.World;
@@ -140,6 +147,7 @@ namespace TaskForce.Rts
                 trainingRoster.StateFor(unit.DeploymentMember)?.BindNavigation(null);
                 unit.DeploymentMember = null;
                 unit.IsLeader = false;
+                unit.HasExtracted = false;
                 unit.Progression = null;
                 unit.Inventory = null;
             }

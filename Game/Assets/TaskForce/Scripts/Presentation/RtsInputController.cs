@@ -286,6 +286,7 @@ namespace TaskForce.Rts
                 if (TryPickGround(position, out var point))
                 {
                     command.CancelSelectedDevelopmentItems();
+                    command.CancelDevelopmentBoarding(stop: false);
                     command.MoveSelected(point);
                 }
                 else command.RejectInvalidDestination();
@@ -637,7 +638,7 @@ namespace TaskForce.Rts
             (command.ReadDevelopmentSkillInput(Pressed(keys, ShortcutAction.SkillInvestment),
                 keys.escapeKey.wasPressedThisFrame, PressedSkillSlot(keys)) ||
                 (keys.escapeKey.wasPressedThisFrame && (command.CancelDevelopmentBioMarker() || command.CancelDevelopmentSupport() || command.CancelDevelopmentSupply() ||
-                    command.CancelDevelopmentItem())));
+                    command.CancelDevelopmentItem() || command.CancelDevelopmentBoarding(stop: true))));
 
         private static GrowthSkill? PressedSkillSlot(Keyboard keys) => keys.qKey.wasPressedThisFrame ? GrowthSkill.Q :
             keys.wKey.wasPressedThisFrame ? GrowthSkill.W : keys.eKey.wasPressedThisFrame ? GrowthSkill.E :

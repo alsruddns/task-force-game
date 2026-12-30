@@ -13,7 +13,7 @@ namespace TaskForce.Rts
         private string message;
         private Vector2 rolesScroll, detailScroll;
         private GUISkin skin;
-        private bool korean, permanentNight;
+        private bool korean, permanentNight, expeditionRequested;
         private static readonly GrowthSkill[] SkillSlots = { GrowthSkill.Q, GrowthSkill.W, GrowthSkill.E, GrowthSkill.R, GrowthSkill.Training };
 
         internal DevelopmentRoster Roster => roster;
@@ -41,12 +41,12 @@ namespace TaskForce.Rts
         private static float TrainingPanelWidth => Mathf.Clamp(Screen.width * .31f, 235, 410);
         internal bool ContainsPointer(Vector2 point) => Training && point.x >= Screen.width - TrainingPanelWidth;
 
-        internal bool TryStartTraining()
+        internal bool TryStartTraining(bool expedition = false)
         {
             var issue = roster.Start();
             Show(issue);
             if (issue != FormationIssue.None) return false;
-            if (command?.BeginDevelopmentTraining(roster, permanentNight) == true) return true;
+            if (command?.BeginDevelopmentTraining(roster, permanentNight, expedition) == true) return true;
             roster.ReturnToFormation();
             message = Local("기존 맵 시작 지점에 대원을 배치할 수 없습니다.", "Could not place the squad at the map start.");
             return false;
@@ -56,6 +56,7 @@ namespace TaskForce.Rts
         {
             investmentOwner = null;
             command.EndDevelopmentTraining();
+            roster.Expedition = null;
             roster.ReturnToFormation();
             message = null;
         }
@@ -66,7 +67,8 @@ namespace TaskForce.Rts
             if (Training && !command.DevelopmentTrainingPaused && Time.deltaTime > 0)
             {
                 roster.Advance(Time.deltaTime);
-                command.AdvanceDevelopmentSupply();
+                command.AdvanceDevelopmentExpedition();
+                if (!command.DevelopmentTrainingPaused) command.AdvanceDevelopmentSupply();
             }
         }
 
@@ -88,6 +90,7 @@ namespace TaskForce.Rts
             {
                 DrawSupplyWorld();
                 DrawBioExerciseWorld();
+                DrawExpeditionMarker();
             }
             var color = GUI.color;
             GUI.color = new Color(.055f, .08f, .105f);
@@ -98,6 +101,13 @@ namespace TaskForce.Rts
             DrawSessionCheckpointButtons();
             if (Training)
             {
+                if (DrawExpeditionStatus())
+                {
+                    if (GUILayout.Button(Local("훈련 명단으로 돌아가기", "Return to roster"))) ReturnToFormation();
+                    GUILayout.EndArea();
+                    GUI.skin = original;
+                    return;
+                }
                 DrawTrainingEnvironment();
                 GUILayout.Label(Local("QA16 일반 이동 훈련", "QA16 movement training"));
                 GUILayout.Label(Local("좌클릭 선택 · 우클릭 이동 · 기존 카메라 조작 · 저장 비활성",
@@ -178,10 +188,12 @@ namespace TaskForce.Rts
             else
             {
                 permanentNight = GUILayout.Toggle(permanentNight, Local("영구 야간 훈련", "Permanent-night training"));
+                expeditionRequested = GUILayout.Toggle(expeditionRequested,
+                    Local("비전투 탐사 · 구조선 목표", "Noncombat exploration · rescue objective"));
                 GUI.enabled = roster.Selected != null;
                 if (GUILayout.Button(Local("선택 대원 제거", "Remove selected"))) roster.RemoveSelected();
                 if (GUILayout.Button(Local("선택 대원을 리더로", "Make selected leader"))) roster.Formation.SetLeader(roster.Selected.Member);
-                if (GUILayout.Button(Local("훈련 맵 시작", "Start map training"))) TryStartTraining();
+                if (GUILayout.Button(Local("훈련 맵 시작", "Start map training"))) TryStartTraining(expeditionRequested);
                 GUI.enabled = true;
             }
             GUILayout.EndVertical();
@@ -210,11 +222,13 @@ namespace TaskForce.Rts
                     GUILayout.Label(Local("기본 장비 미정 · 개발 모드", "Starting gear pending · development mode"));
                 }
                 GUILayout.Label($"{Local("레벨", "Level")} {state.Progression.Level}   AP {state.Progression.AttributePoints}   SP {state.Progression.SkillPoints}");
-                GUI.enabled = roster.Started;
+                bool canGrow = roster.Started && (!Training ||
+                    (command.DevelopmentSkillMember == state && !command.DevelopmentTrainingPaused));
+                GUI.enabled = canGrow;
                 if (GUILayout.Button(Local("개발용 XP +100", "Add 100 development XP"))) state.Progression.AwardExperience(100);
                 foreach (var attribute in new[] { GrowthAttribute.Health, GrowthAttribute.Energy, GrowthAttribute.Mobility })
                 {
-                    GUI.enabled = roster.Started && state.SupportsAttribute(attribute);
+                    GUI.enabled = canGrow && state.SupportsAttribute(attribute);
                     if (GUILayout.Button($"AP · {attribute}  {state.Progression.AttributeRank(attribute)}/4"))
                         message = state.Invest(attribute).ToString();
                 }

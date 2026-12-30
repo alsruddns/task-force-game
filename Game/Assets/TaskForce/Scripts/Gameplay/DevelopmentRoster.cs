@@ -27,6 +27,7 @@ namespace TaskForce.Rts
         internal DevelopmentBioExercises BioExercises { get; private set; } = new();
         internal double Clock { get; private set; }
         internal DevelopmentEnvironment Environment { get; set; }
+        internal DevelopmentExpedition Expedition { get; set; }
 
         internal DevelopmentRoster(FormationSettings normal, float baseStamina)
         {
@@ -90,6 +91,11 @@ namespace TaskForce.Rts
         internal void Advance(double seconds)
         {
             if (!Started || !double.IsFinite(seconds) || seconds <= 0) return;
+            if (Expedition != null)
+            {
+                seconds = Expedition.Rescue.Advance(seconds);
+                if (seconds <= 0) return;
+            }
             Clock += seconds;
             if (Environment != null)
             {
@@ -99,7 +105,9 @@ namespace TaskForce.Rts
             Reveals.RemoveExpired(Clock);
             BurnExercise.Advance(seconds);
             BioExercises.Advance(seconds);
-            foreach (var state in states.Values) state.Advance(seconds);
+            foreach (var state in states.Values)
+                if (Expedition?.HasBoarded(state.Member.Id) != true) state.Advance(seconds);
+            Expedition?.Resolve(this);
         }
     }
 

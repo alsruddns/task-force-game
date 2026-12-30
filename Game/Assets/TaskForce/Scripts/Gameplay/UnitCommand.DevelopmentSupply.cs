@@ -83,11 +83,12 @@ namespace TaskForce.Rts
             var floors = DevelopmentSupplyFloors;
             if (!DevelopmentTrainingActive || floors == null) return;
             if (supplyAim.HasValue && !DevelopmentSupplyAiming) supplyAim = null;
-            var allies = trainingUnits.Select(unit => (Inventory: unit.Inventory, Position: unit.transform.position, Floor:
+            var active = trainingUnits.Where(unit => !unit.HasExtracted).ToArray();
+            var allies = active.Select(unit => (Inventory: unit.Inventory, Position: unit.transform.position, Floor:
                 floors.FloorAt(unit.transform.position))).ToArray();
-            for (int i = 0; i < trainingUnits.Count; i++)
+            for (int i = 0; i < active.Length; i++)
             {
-                var unit = trainingUnits[i];
+                var unit = active[i];
                 if (unit.SightFloor != allies[i].Floor) unit.SetSightFloor(allies[i].Floor);
                 var member = trainingRoster.StateFor(unit.DeploymentMember);
                 if (member.Logistics is not { } logistics) continue;
