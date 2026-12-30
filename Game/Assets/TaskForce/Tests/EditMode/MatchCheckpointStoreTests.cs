@@ -28,6 +28,31 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void InstallationHealthRoundTripsFractionalValueExactly()
+        {
+            const double health = 500.17282840196276;
+            var state = new InstallationCheckpoint { health = health, maximum = health, baseMaximum = health };
+            string json = JsonUtility.ToJson(state);
+            var restored = JsonUtility.FromJson<InstallationCheckpoint>(json);
+            long expected = BitConverter.DoubleToInt64Bits(health);
+            Assert.That(BitConverter.DoubleToInt64Bits(restored.health), Is.EqualTo(expected), json);
+            Assert.That(BitConverter.DoubleToInt64Bits(restored.maximum), Is.EqualTo(expected), json);
+            Assert.That(BitConverter.DoubleToInt64Bits(restored.baseMaximum), Is.EqualTo(expected), json);
+        }
+
+        [Test]
+        public void InstallationHealthReadsLegacyNumericValueAndRejectsConflictingEncoding()
+        {
+            var legacy = JsonUtility.FromJson<InstallationCheckpoint>("{\"health\":149.5}");
+            Assert.That(legacy.health, Is.EqualTo(149.5));
+
+            long differentHealth = BitConverter.DoubleToInt64Bits(300d);
+            var inconsistent = JsonUtility.FromJson<InstallationCheckpoint>(
+                "{\"health\":149.5,\"healthBits\":" + differentHealth + "}");
+            Assert.That(double.IsNaN(inconsistent.health), Is.True);
+        }
+
+        [Test]
         public void WorldClockLegacyFileIsAcceptedWithoutRewritingAndNewSaveKeepsMigratedTime()
         {
             var value = Example();

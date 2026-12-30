@@ -240,7 +240,7 @@ namespace TaskForce.Rts
     }
 
     [Serializable]
-    internal sealed class InstallationCheckpoint
+    internal sealed class InstallationCheckpoint : ISerializationCallbackReceiver
     {
         public string id, owner, occupant;
         public InstallationKind kind;
@@ -248,6 +248,7 @@ namespace TaskForce.Rts
         public Vector3 position;
         public float yaw;
         public double health, maximum, baseMaximum, energy, remaining;
+        [SerializeField] private long healthBits, maximumBits, baseMaximumBits;
         public float revealRadius;
         public bool lightOn, usesItem, stationRunning, recoveryPlanned;
         public ItemCheckpoint item;
@@ -264,6 +265,34 @@ namespace TaskForce.Rts
             TimerStateValid && StorageStateValid && SeatStateValid &&
             (!recoveryPlanned || (usesItem && InstalledStructure.SupportsRecoveryPlanning(kind))) &&
             (charging.Length == 0 || kind == InstallationKind.Generator) && charging.Distinct(StringComparer.Ordinal).Count() == charging.Length;
+
+        // Keep the numeric field readable by older saves and preserve the original double alongside it.
+        // Unity's JSON path can move the numeric value by one representable step.
+        void ISerializationCallbackReceiver.OnBeforeSerialize()
+        {
+            healthBits = EncodeHealth(health);
+            maximumBits = EncodeHealth(maximum);
+            baseMaximumBits = EncodeHealth(baseMaximum);
+        }
+
+        void ISerializationCallbackReceiver.OnAfterDeserialize()
+        {
+            health = DecodeHealth(health, healthBits);
+            maximum = DecodeHealth(maximum, maximumBits);
+            baseMaximum = DecodeHealth(baseMaximum, baseMaximumBits);
+        }
+
+        private static long EncodeHealth(double value) =>
+            double.IsFinite(value) && value > 0 ? BitConverter.DoubleToInt64Bits(value) : 0;
+
+        private static double DecodeHealth(double numeric, long bits)
+        {
+            if (bits == 0) return numeric;
+
+            double exact = BitConverter.Int64BitsToDouble(bits);
+            return CheckpointNumber.Time(numeric) && double.IsFinite(exact) && exact > 0 &&
+                Math.Abs(bits - EncodeHealth(numeric)) <= 1 ? exact : double.NaN;
+        }
 
         private bool SeatStateValid => kind == InstallationKind.OccupiedStation
             ? !stationRunning || (!string.IsNullOrEmpty(occupant) && energy > 0)
