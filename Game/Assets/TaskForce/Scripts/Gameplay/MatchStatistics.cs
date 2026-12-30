@@ -65,8 +65,12 @@ namespace TaskForce.Rts
         public MemberMatchStats team;
         public MemberMatchStats[] members;
         public MatchImpact[] environmentMonsters;
+        public string[] acquiredInstanceIds;
         internal bool Valid => version == 1 && team?.Valid == true && members is { Length: > 0 and <= 8 } &&
-            members.All(member => member?.Valid == true) && environmentMonsters?.Length == MatchStatistics.GradeBuckets;
+            members.All(member => member?.Valid == true) && environmentMonsters?.Length == MatchStatistics.GradeBuckets &&
+            (acquiredInstanceIds == null ||
+                acquiredInstanceIds.All(id => Guid.TryParseExact(id, "N", out var instance) && instance != Guid.Empty) &&
+                acquiredInstanceIds.Distinct(StringComparer.OrdinalIgnoreCase).Count() == acquiredInstanceIds.Length);
     }
 
     internal enum MatchDamageOrigin { Actor, Installation, Environment, Status }
@@ -96,6 +100,7 @@ namespace TaskForce.Rts
 
         private readonly Dictionary<SquadUnit, Member> byUnit = new();
         private readonly List<Member> roster = new();
+        private readonly HashSet<Guid> acquiredInstances = new();
         private MemberMatchStats team = new();
         private readonly MatchImpact[] environmentMonsters = new MatchImpact[GradeBuckets];
         private string frozen;
@@ -115,6 +120,9 @@ namespace TaskForce.Rts
         {
             team = Copy(snapshot.team);
             team.aliveSeconds = 0; // Capture derives this from the roster.
+            acquiredInstances.Clear();
+            foreach (string id in snapshot.acquiredInstanceIds ?? Array.Empty<string>())
+                acquiredInstances.Add(Guid.ParseExact(id, "N"));
             System.Array.Copy(snapshot.environmentMonsters, environmentMonsters, GradeBuckets);
             for (int i = 0; i < roster.Count; i++)
             {
@@ -248,11 +256,12 @@ namespace TaskForce.Rts
             MemberMatchStats.Count(skill ? team.skills : team.items, id);
         }
 
-        internal void CountAcquisition(SquadUnit owner, string id)
+        internal void CountAcquisition(SquadUnit owner, ItemInstance item)
         {
-            if (frozen != null || Find(owner)?.Stats is not MemberMatchStats member) return;
-            MemberMatchStats.Count(member.acquiredItems, id);
-            MemberMatchStats.Count(team.acquiredItems, id);
+            if (frozen != null || item == null || Find(owner)?.Stats is not MemberMatchStats member ||
+                !acquiredInstances.Add(item.InstanceId)) return;
+            MemberMatchStats.Count(member.acquiredItems, item.Definition.Id);
+            MemberMatchStats.Count(team.acquiredItems, item.Definition.Id);
         }
 
         internal string Freeze(double at) => frozen ??= Capture(at);
@@ -262,7 +271,8 @@ namespace TaskForce.Rts
             if (frozen != null) return frozen;
             var snapshot = new MatchStatisticsSnapshot
             {
-                team = Copy(team), members = new MemberMatchStats[roster.Count], environmentMonsters = environmentMonsters
+                team = Copy(team), members = new MemberMatchStats[roster.Count], environmentMonsters = environmentMonsters,
+                acquiredInstanceIds = acquiredInstances.Select(id => id.ToString("N")).OrderBy(id => id, StringComparer.Ordinal).ToArray()
             };
             decimal earned = 0, postCap = 0;
             for (int i = 0; i < roster.Count; i++)

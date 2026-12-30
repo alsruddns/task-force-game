@@ -92,7 +92,7 @@ namespace TaskForce.Rts
             : equipment != null || inventory.CanStoreItem(treatment, ignoreActiveUse: true);
 
         internal SupplyActionResult Take(UnitInventory inventory, bool alive, Vector3 origin,
-            System.Action<string> onCollected = null)
+            System.Action<ItemInstance> onCollected = null)
         {
             if (!alive || inventory == null) return SupplyActionResult.SelectOneLivingMember;
             if (!InRange(origin)) return SupplyActionResult.NoCrateInRange;
@@ -104,7 +104,7 @@ namespace TaskForce.Rts
                 equipment = replaced;
                 IsEmpty = replaced == null;
                 Revision++;
-                onCollected?.Invoke(picked.Definition.Id);
+                onCollected?.Invoke(picked);
                 return SupplyActionResult.Collected;
             }
             return TakeLoose(inventory, onCollected);
@@ -130,7 +130,7 @@ namespace TaskForce.Rts
             return SupplyActionResult.Collected;
         }
 
-        internal SupplyActionResult TakeLoose(UnitInventory inventory, System.Action<string> onCollected = null)
+        internal SupplyActionResult TakeLoose(UnitInventory inventory, System.Action<ItemInstance> onCollected = null)
         {
             if (IsEmpty || equipment != null) return SupplyActionResult.EmptyCrate;
             var bundle = items;
@@ -141,8 +141,8 @@ namespace TaskForce.Rts
             Revision++;
             if (onCollected != null)
             {
-                if (bundle == null) onCollected(treatment.Definition.Id);
-                else foreach (var item in bundle) onCollected(item.Definition.Id);
+                if (bundle == null) onCollected(treatment);
+                else foreach (var item in bundle) onCollected(item);
             }
             return SupplyActionResult.Collected;
         }

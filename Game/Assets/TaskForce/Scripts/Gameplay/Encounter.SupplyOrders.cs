@@ -156,7 +156,7 @@ namespace TaskForce.Rts
                 crate.Take(receiver.Inventory, receiver.GetComponent<Combatant>().Alive,
                     receiver.transform.position, RecordAcquisition);
 
-            void RecordAcquisition(string id) => Statistics?.CountAcquisition(receiver, id);
+            void RecordAcquisition(ItemInstance item) => Statistics?.CountAcquisition(receiver, item);
         }
     }
 }

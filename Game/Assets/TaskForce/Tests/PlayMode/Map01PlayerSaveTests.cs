@@ -13831,6 +13831,91 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SharedSupplyInstanceIsAcquiredOnlyOnceAndUseBelongsToItsFinalOwner()
+        {
+            const string scene = "Map01";
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var owner = command.SquadMembers[0];
+            var ally = command.SquadMembers[1];
+            string ownerId = owner.UnitId, allyId = ally.UnitId;
+            int ownerMember = owner.DeploymentMember.Id, allyMember = ally.DeploymentMember.Id;
+            var ownerActor = owner.GetComponent<Combatant>();
+            var allyActor = ally.GetComponent<Combatant>();
+            var pad = Map01Probe.CampfirePad;
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(owner, pad, Vector3.back), Is.True);
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(ally, pad, Vector3.forward), Is.True);
+            var lockerItem = new ItemInstance(InventoryCatalog.FindPickup("supply-storage"));
+            Assert.That(owner.Inventory.TryStore(lockerItem), Is.True);
+            double now = Time.timeAsDouble;
+            Assert.That(encounter.BeginItemInstallation(ownerActor, 0, lockerItem, pad, 0, now), Is.True);
+            encounter.AdvanceInstallations(now + lockerItem.Definition.Duration + .01, .01f);
+            var locker = encounter.Installations.Single();
+
+            var energy = new ItemInstance(InventoryCatalog.FindPickup("energy"));
+            var energyId = energy.InstanceId;
+            var original = new SupplyCrate(owner.transform.position, new[] { energy }, 3.5f);
+            ((List<SupplyCrate>)encounter.SupplyCrates).Add(original);
+            Assert.That(encounter.TakeTargetedSupply(owner, original, original.Revision), Is.EqualTo(SupplyActionResult.Collected));
+            Assert.That(encounter.TransferInventory(owner, ally, 0, 1), Is.EqualTo(SupplyActionResult.ItemsTransferred));
+            Assert.That(ally.Inventory.At(0), Is.SameAs(energy));
+            Assert.That(encounter.TransferInstallationStorage(allyActor, locker, deposit: true, slot: 0), Is.True);
+            Assert.That(locker.Storage.At(0), Is.SameAs(energy));
+            Assert.That(encounter.TransferInstallationStorage(ownerActor, locker, deposit: false, slot: 0), Is.True);
+            Assert.That(owner.Inventory.At(0), Is.SameAs(energy));
+            Assert.That(encounter.DropInventory(owner, 0, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+            var dropped = encounter.SupplyCrates.Single(crate => crate.MarkerItem?.InstanceId == energyId);
+
+            Assert.That(encounter.CaptureCheckpoint(out var checkpoint), Is.EqualTo(CheckpointStatus.Ok));
+            checkpoint.kind = MapMatchCheckpoint.PlayerKind;
+            checkpoint.slotName = "Shared item use";
+            var store = new MatchCheckpointStore(Path.Combine(folder, "Manual"));
+            string slot = Guid.NewGuid().ToString("N");
+            Assert.That(store.Write(slot, checkpoint), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(store.Read(slot, out var saved), Is.EqualTo(CheckpointStatus.Ok));
+
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(command.ResumePlayerCheckpoint(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+            encounter = command.ActiveEncounter;
+            owner = command.SquadMembers.Single(unit => unit.UnitId == ownerId);
+            ally = command.SquadMembers.Single(unit => unit.UnitId == allyId);
+            allyActor = ally.GetComponent<Combatant>();
+            var restoredDrop = encounter.SupplyCrates.Single(crate => crate.EntityId == dropped.EntityId);
+            if (!restoredDrop.InRange(ally.transform.position))
+                Assert.That(ally.Navigation.Agent.Warp(owner.transform.position), Is.True);
+            Assert.That(encounter.TakeTargetedSupply(ally, restoredDrop, restoredDrop.Revision), Is.EqualTo(SupplyActionResult.Collected));
+            Assert.That(ally.Inventory.At(0).InstanceId, Is.EqualTo(energyId));
+
+            yield return null;
+            command.GetComponent<UnitSelection>().SelectSingle(ally, false);
+            Assert.That(allyActor.TrySpendEnergy(40), Is.True);
+            Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.Treating));
+            ally.Inventory.AdvanceUse(allyActor, Time.timeAsDouble + 1);
+            var result = MatchStatistics.Read(encounter.Statistics.Freeze(encounter.Evacuation.Elapsed));
+            Assert.That(result.team.acquiredItems.Single().count, Is.EqualTo(1));
+            Assert.That(result.acquiredInstanceIds, Is.EqualTo(new[] { energyId.ToString("N") }));
+            Assert.That(result.members.Single(row => row.id == ownerMember).acquiredItems.Single().count, Is.EqualTo(1));
+            Assert.That(result.members.Single(row => row.id == ownerMember).items.Select(entry => entry.id),
+                Is.EqualTo(new[] { "supply-storage" }));
+            var allyStats = result.members.Single(row => row.id == allyMember);
+            Assert.That(allyStats.acquiredItems, Is.Empty);
+            Assert.That(allyStats.items.Single().id, Is.EqualTo("energy"));
+            Assert.That(allyStats.items.Single().count, Is.EqualTo(1));
+            Assert.That(result.team.items.Single(entry => entry.id == "energy").count, Is.EqualTo(1));
+        }
+
+        [UnityTest]
         public IEnumerator AcquiredItemsCountSuccessfulWorldPickupsAndSurviveContinue()
         {
             const string scene = "Map01";
