@@ -46,7 +46,7 @@ namespace TaskForce.Rts
             new("colossus", 4, 60000, 250, 300, 3f, 80, 30),
             new("leviathan", 4, 45000, 230, 280, 3f, 45, 25),
             new("mentalis", 4, 15000, 200, 240, 3f, 35, 20),
-            new("abyss-worm", 4, 30000, null, null, 3f, 50, null, habitat: Underground, size: Colossal, bodyLengthMeters: 25f)
+            new("abyss-worm", 4, 30000, null, null, 3f, 50, 30, habitat: Underground, size: Colossal, bodyLengthMeters: 25f)
         });
 
         internal static IEnumerable<Map01MonsterDesign> Definitions =>

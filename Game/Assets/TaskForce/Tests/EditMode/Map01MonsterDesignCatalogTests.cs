@@ -37,7 +37,7 @@ namespace TaskForce.Rts.Tests
         [TestCase("colossus", 4, 60000, 250, 300, 3f, 80, 30, 2f)]
         [TestCase("leviathan", 4, 45000, 230, 280, 3f, 45, 25, 2f)]
         [TestCase("mentalis", 4, 15000, 200, 240, 3f, 35, 20, 2f)]
-        [TestCase("abyss-worm", 4, 30000, null, null, 3f, 50, null, null)]
+        [TestCase("abyss-worm", 4, 30000, null, null, 3f, 50, 30, null)]
         public void DefinitionMatchesGdd96(string id, int grade, int health, int? attackMin, int? attackMax,
             float? movement, int? defense, int? criticalDefense, float? interval)
         {

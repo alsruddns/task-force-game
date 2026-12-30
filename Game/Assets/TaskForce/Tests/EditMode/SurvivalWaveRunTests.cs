@@ -431,6 +431,47 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void PreviewRequestsResolveNonGroundMarkerIdsAndBoundsWithoutActors()
+        {
+            var settings = new SurvivalWaveSettings
+            {
+                intervalSeconds = 300,
+                waves = Enumerable.Repeat(new WaveGradeCounts(15, 7, 7, 17), 9)
+                    .Append(new WaveGradeCounts(20, 0, 0, 0)).ToArray()
+            };
+            var plan = SurvivalWaveRun.CreateCompositionPreview(settings, 23, Points(), MonsterCatalog.Live);
+            var bounds = Rect.MinMaxRect(0, -1, 20, 1);
+            var ids = new HashSet<string>();
+            for (int wave = 1; wave <= 10; wave++)
+            {
+                foreach (var request in ReadWave(plan, wave))
+                {
+                    bool nonGround = request.Monster.Habitat != MonsterHabitat.Ground;
+                    Assert.That(request.TryGetNeutralPlacement(bounds, out var marker), Is.EqualTo(nonGround));
+                    if (!nonGround) continue;
+
+                    Assert.That(request.Monster.CanSpawn, Is.False);
+                    var saved = JsonUtility.FromJson<NeutralCreaturePlacement>(JsonUtility.ToJson(marker));
+                    Assert.That(saved.TryResolve(bounds, out var definition), Is.True);
+                    Assert.That((definition.Id, definition.Habitat, saved.position),
+                        Is.EqualTo((request.Monster.Id, request.Monster.Habitat, request.Point.Position)));
+                    ids.Add(definition.Id);
+
+                    saved.position.x = bounds.xMax;
+                    Assert.That(saved.TryResolve(bounds, out _), Is.False);
+                    saved.position = request.Point.Position;
+                    saved.position.y = float.NaN;
+                    Assert.That(saved.TryResolve(bounds, out _), Is.False);
+                    saved.position = request.Point.Position;
+                    saved.definitionId = "missing-id";
+                    Assert.That(saved.TryResolve(bounds, out _), Is.False);
+                }
+            }
+            Assert.That(ids, Is.EquivalentTo(new[]
+                { "infected-crow", "mutant-bat", "flying-experiment", "storm-wyvern", "abyss-worm" }));
+        }
+
+        [Test]
         public void ThirtySecondNoticeFollowsOnlyTheCurrentUnstartedWaveAcrossRestore()
         {
             var run = new SurvivalWaveRun(Settings, 52, Points(), MonsterCatalog.Live);

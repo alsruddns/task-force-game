@@ -90,6 +90,17 @@ namespace TaskForce.Rts
                 Point = point;
                 Monster = monster;
             }
+            internal bool TryGetNeutralPlacement(Rect bounds, out NeutralCreaturePlacement placement)
+            {
+                placement = default;
+                if (Monster == null || Monster.Grade != Grade ||
+                    Monster.Habitat is not (MonsterHabitat.Air or MonsterHabitat.Underground)) return false;
+
+                var candidate = new NeutralCreaturePlacement { definitionId = Monster.Id, position = Point.Position };
+                if (!candidate.TryResolve(bounds, out var design) || design.Habitat != Monster.Habitat) return false;
+                placement = candidate;
+                return true;
+            }
         }
 
         private static readonly HashSet<long> AirWaveSeconds = new() { 15 * 60, 25 * 60, 35 * 60, 45 * 60 };

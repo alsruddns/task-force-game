@@ -40,9 +40,10 @@ namespace TaskForce.Rts
         private bool SpawnSurvivalWaveMonster(SurvivalWaveRun.SpawnRequest request)
         {
             var enemy = SpawnResolved(request.Point.Position, monster: request.Monster);
+            if (enemy == null) return false;
             enemy.SpawnWave = request.Wave;
             enemy.SpawnPointId = request.Point.Id;
-            return enemy != null && survivalWaveActors.TryAdd(enemy, request.Grade);
+            return survivalWaveActors.TryAdd(enemy, request.Grade);
         }
     }
 }

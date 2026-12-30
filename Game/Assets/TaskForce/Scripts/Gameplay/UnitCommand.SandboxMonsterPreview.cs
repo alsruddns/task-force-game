@@ -3,6 +3,21 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
+    [Serializable]
+    internal struct NeutralCreaturePlacement
+    {
+        public string definitionId;
+        public Vector3 position;
+
+        internal bool TryResolve(Rect bounds, out Map01MonsterDesign design)
+        {
+            design = null;
+            if (!CheckpointNumber.Vector(position) || !bounds.Contains(MapRoute.Flat(position))) return false;
+            design = Map01MonsterDesignCatalog.Find(definitionId);
+            return design != null;
+        }
+    }
+
     public sealed partial class UnitCommand
     {
         private Map01MonsterDesign pendingMonsterPreview;
@@ -27,17 +42,19 @@ namespace TaskForce.Rts
         internal void ConfirmSandboxMonsterPreview(Vector3? point)
         {
             if (!AcceptsSandboxInput || !SandboxMonsterPreviewAiming) return;
-            if (point is not Vector3 position || SandboxPlacementFloors is not { } floors ||
-                floors.CheckPlacement(position, Time.timeAsDouble) != MapPlacementResult.Placed ||
-                (floors.FloorAt(SandboxMember.transform.position) == floors.FloorAt(position) &&
-                    (MapRoute.Flat(SandboxMember.transform.position) - MapRoute.Flat(position)).sqrMagnitude <
+            var placement = new NeutralCreaturePlacement
+                { definitionId = pendingMonsterPreview.Id, position = point.GetValueOrDefault() };
+            if (!point.HasValue || MinimapLayout == null || !placement.TryResolve(MinimapLayout.Bounds, out var design) ||
+                SandboxPlacementFloors is not { } floors ||
+                floors.CheckPlacement(placement.position, Time.timeAsDouble) != MapPlacementResult.Placed ||
+                (floors.FloorAt(SandboxMember.transform.position) == floors.FloorAt(placement.position) &&
+                    (MapRoute.Flat(SandboxMember.transform.position) - MapRoute.Flat(placement.position)).sqrMagnitude <
                     floors.PlacementWidth * floors.PlacementWidth))
             {
                 ReportSandboxMonsterPreview("SandboxMonsterInvalidPoint");
                 return;
             }
 
-            var design = pendingMonsterPreview;
             pendingMonsterPreview = null;
             var shape = design.Stationary ? PrimitiveType.Cylinder : design.Habitat switch
             {
@@ -47,7 +64,7 @@ namespace TaskForce.Rts
             };
             var preview = new GameObject("Sandbox Creature Preview");
             preview.transform.SetParent(transform, false);
-            preview.transform.position = position;
+            preview.transform.position = placement.position;
             var model = GameObject.CreatePrimitive(shape);
             var collider = model.GetComponent<Collider>();
             collider.enabled = false;
@@ -56,7 +73,7 @@ namespace TaskForce.Rts
             model.transform.localPosition = Vector3.up * model.GetComponent<Renderer>().localBounds.extents.y;
 
             SandboxMonsterPreview = preview;
-            SandboxMonsterPreviewId = design.Id;
+            SandboxMonsterPreviewId = placement.definitionId;
             ReportSandboxMonsterPreview(null);
         }
 

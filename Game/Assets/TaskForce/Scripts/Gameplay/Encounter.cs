@@ -613,6 +613,7 @@ namespace TaskForce.Rts
 
         internal Combatant SpawnResolved(Vector3 point, int miniBossHealth = 0, MonsterDefinition monster = null)
         {
+            if (monster != null && !monster.CanSpawn) return null;
             Combatant enemy;
             if (!pool.TryPop(out enemy))
             {

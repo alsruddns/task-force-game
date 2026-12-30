@@ -2815,6 +2815,47 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SandboxNonGroundPreviewsPlaceNeutralMarkersWithoutStartingAMatch()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(command.ActiveEncounter, Is.Null);
+            Click("Open Sandbox Mode");
+            Click("Enter Sandbox Session");
+            yield return null;
+            yield return null;
+
+            var ids = new[] { "infected-crow", "mutant-bat", "flying-experiment", "storm-wyvern", "abyss-worm" };
+            var pad = Map01Probe.CampfirePad;
+            foreach (var id in ids)
+            {
+                Assert.That(command.AimSandboxMonsterPreview(id), Is.True);
+                command.ConfirmSandboxMonsterPreview(new Vector3(99999, 0, 99999));
+                Assert.That(command.SandboxMonsterPreview, Is.Null);
+                command.ConfirmSandboxMonsterPreview(new Vector3(0, float.NaN, 0));
+                Assert.That(command.SandboxMonsterPreview, Is.Null);
+                command.ConfirmSandboxMonsterPreview(pad);
+                yield return null;
+                var marker = command.SandboxMonsterPreview;
+                Assert.That(marker, Is.Not.Null, command.SandboxMonsterPreviewNotice);
+                Assert.That(command.SandboxMonsterPreviewId, Is.EqualTo(id));
+                Assert.That(marker.transform.position, Is.EqualTo(pad));
+                Assert.That(marker.GetComponentInChildren<Collider>(), Is.Null);
+                Assert.That(marker.GetComponentInChildren<Combatant>(), Is.Null);
+                Assert.That(marker.GetComponentInChildren<NavMeshAgent>(), Is.Null);
+                Assert.That(command.ActiveEncounter, Is.Null);
+                command.ClearSandboxMonsterPreview();
+                Assert.That(marker.activeSelf, Is.False);
+            }
+            Click("Exit Sandbox Session");
+            Assert.That(command.ActiveEncounter, Is.Null);
+            Assert.That(command.SandboxMember, Is.Null);
+            Assert.That(!Directory.Exists(folder) || !Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Any(), Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator SandboxCreaturePreviewsUseTheCatalogAndLeaveStandardSavesUntouched()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
@@ -2865,8 +2906,8 @@ namespace TaskForce.Rts.Tests
             var menu = GameObject.Find("Save Menu Card");
             var labels = menu.GetComponentsInChildren<Text>().Select(label => label.text).ToArray();
             Assert.That(labels, Does.Contain(entryId));
-            Assert.That(labels, Does.Contain(UiText.Get("SandboxMonsterProvisionalHealth", 30000)));
-            Assert.That(labels, Does.Contain(UiText.Get("SandboxMonsterMovement", UiText.Get("SandboxMonsterPending"))));
+            Assert.That(labels, Does.Contain(UiText.Get("SandboxMonsterHealth", 30000)));
+            Assert.That(labels, Does.Contain(UiText.Get("SandboxMonsterMovement", "3")));
             Assert.That(labels.Any(label => label.Contains(UiText.Get("SandboxMonsterUnderground"))), Is.True);
 
             Click("Place Sandbox Creature Preview");
@@ -2879,6 +2920,9 @@ namespace TaskForce.Rts.Tests
             Click("Place Sandbox Creature Preview");
             yield return null;
             command.ConfirmSandboxMonsterPreview(new Vector3(99999, 0, 99999));
+            Assert.That(command.SandboxMonsterPreview, Is.Null);
+            Assert.That(command.SandboxMonsterPreviewAiming, Is.True);
+            command.ConfirmSandboxMonsterPreview(new Vector3(0, float.NaN, 0));
             Assert.That(command.SandboxMonsterPreview, Is.Null);
             Assert.That(command.SandboxMonsterPreviewAiming, Is.True);
 
