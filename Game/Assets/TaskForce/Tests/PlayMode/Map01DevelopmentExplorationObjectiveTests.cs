@@ -29,7 +29,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
                 Assert.That(panel.TryStartTraining(), Is.True);
                 var unit = command.DevelopmentTrainingUnits.Single();
-                var site = command.DevelopmentExplorationObjectives.Single();
+                var site = command.DevelopmentExplorationObjectives.Single(row => row.Id == SurvivalObjectiveRules.Research);
                 var authored = command.MinimapLayout.objectivePoints.Single(point => point.id == SurvivalObjectiveRules.Research);
                 Assert.That(site.Id, Is.EqualTo(authored.id));
                 Assert.That(site.Region, Is.EqualTo(authored.region));
@@ -75,7 +75,7 @@ namespace TaskForce.Rts.Tests
 
                 command.EndDevelopmentTraining();
                 Assert.That(panel.ImportTrainingCheckpoint(store, file), Is.True);
-                var restored = command.DevelopmentExplorationObjectives.Single();
+                var restored = command.DevelopmentExplorationObjectives.Single(row => row.Id == SurvivalObjectiveRules.Research);
                 Assert.That(restored.Id, Is.EqualTo(site.Id));
                 Assert.That(restored.Point, Is.EqualTo(site.Point));
                 Assert.That(restored.AvailableAt, Is.EqualTo(site.AvailableAt));

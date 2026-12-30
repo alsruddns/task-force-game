@@ -4,13 +4,16 @@ namespace TaskForce.Rts
 {
     internal sealed partial class DevelopmentRosterPanel
     {
+        private string DevelopmentObjectiveTitle(SurvivalObjectives.Site site) => site.Id == SurvivalObjectiveRules.Rescue
+            ? Local("알파팀 접촉", "Alpha Team contact") : UiText.Get(SurvivalObjectiveRules.Label(site.Id));
+
         private void DrawDevelopmentObjectives()
         {
             foreach (var site in command.DevelopmentExplorationObjectives)
             {
                 bool visible = command.DevelopmentObjectiveVisible(site);
                 if (!visible && !site.Completed) continue;
-                string title = UiText.Get(SurvivalObjectiveRules.Label(site.Id));
+                string title = DevelopmentObjectiveTitle(site);
                 GUILayout.Label(site.Completed ? $"{title} · {UiText.Get("ObjectiveCompleted")}" : title);
                 if (site.Completed) continue;
                 if (GUILayout.Button(Local("지도 위치 보기", "Focus map location")))
@@ -20,6 +23,8 @@ namespace TaskForce.Rts
                     command.RecordDevelopmentObjective(site);
                 GUI.enabled = true;
             }
+            GUILayout.Label(UiText.Get(SurvivalObjectiveRules.Label(SurvivalObjectiveRules.Facility)) + " · " +
+                Local("훈련용 상호작용 미등록", "Training interaction pending"));
         }
     }
 }

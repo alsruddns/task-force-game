@@ -11,9 +11,9 @@ namespace TaskForce.Rts
 
         internal void InitializeExplorationObjectives(Map01Layout map)
         {
-            // Keep the authored placement and schedule selection. Training only records research contact.
+            // Keep the authored placement and schedule selection for supported contact records.
             ExplorationObjectives ??= new SurvivalObjectives(SurvivalObjectives.FromMap(map, Environment.Capture().Seed)
-                .Sites.Where(site => site.Id == SurvivalObjectiveRules.Research));
+                .Sites.Where(site => site.Id is SurvivalObjectiveRules.Research or SurvivalObjectiveRules.Rescue));
         }
     }
 

@@ -58,7 +58,7 @@ namespace TaskForce.Rts
             }
             foreach (var site in command.DevelopmentExplorationObjectives)
                 if (command.DevelopmentObjectiveVisible(site))
-                    DrawDevelopmentMapMarker(map, bounds, site.Point, "□", UiText.Get(SurvivalObjectiveRules.Label(site.Id)));
+                    DrawDevelopmentMapMarker(map, bounds, site.Point, "□", DevelopmentObjectiveTitle(site));
             if (command.DevelopmentPublicRescuePoint is Vector3 rescue)
                 DrawDevelopmentMapMarker(map, bounds, rescue, "◇", Local("구조선", "Rescue boat"));
             foreach (var marker in command.DevelopmentReveals)
