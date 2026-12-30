@@ -42,7 +42,7 @@ namespace TaskForce.Rts
                 new SkillRankData(40, 15, preparation: 1.5, installationHealth: 750),
                 new SkillRankData(40, 15, preparation: 1.5, installationHealth: 1000),
                 new SkillRankData(40, 15, preparation: 1.5, installationHealth: 1250)
-            }, null, (actor, target, _) => actor.CanPlaceSkillBarricade(target.Point), labelKey: "SkillBarricade",
+            }, null, (actor, target, _) => actor.CanPlaceSkillBarricade(target.Point, target.Yaw), labelKey: "SkillBarricade",
             tryCommit: (actor, target, rank) => actor.PlaceSkillBarricade(target.Point, target.Yaw, rank.InstallationHealth));
 
         internal static readonly SkillDefinition EngineerCompanion = new("engineer-support-companion", GrowthSkill.R, 1,

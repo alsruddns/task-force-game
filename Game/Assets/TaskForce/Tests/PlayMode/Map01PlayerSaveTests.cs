@@ -11632,6 +11632,74 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator BarricadesUseOrdinaryMapSurfacesAndKeepPlacementRestrictions()
+        {
+            const string name = "Barricades outside annex";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile(1000);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = name;
+            if (GameObject.Find("Unlock engineer")?.GetComponent<Button>()?.interactable == true) Click("Unlock engineer");
+            Click("Add Engineer (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+            yield return null;
+
+            var unit = command.SquadMembers.Single();
+            var actor = unit.GetComponent<Combatant>();
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            Assert.That(unit.Progression.InvestSkill(GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+            var floors = encounter.PlacementFloors;
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var land), Is.True);
+            Assert.That(MapRoute.TryGround(new Vector2(-1420, -1200), out var road), Is.True);
+            double now = Time.timeAsDouble;
+            Assert.That(floors.CheckPlacement(land, now), Is.EqualTo(MapPlacementResult.ForbiddenTerrain),
+                "The old shared rule required an annex rectangle.");
+            Assert.That(floors.CheckBarricadePlacement(land, 0, now), Is.EqualTo(MapPlacementResult.Placed));
+            Assert.That(floors.CheckBarricadePlacement(road, 0, now), Is.EqualTo(MapPlacementResult.Placed));
+            Assert.That(floors.CheckBarricadePlacement(new Vector3(-1000, 0, 180), 0, now), Is.EqualTo(MapPlacementResult.ForbiddenTerrain));
+            Assert.That(floors.CheckBarricadePlacement(new Vector3(-1085, 0, -1165), 0, now), Is.EqualTo(MapPlacementResult.ForbiddenTerrain));
+            Assert.That(floors.CheckBarricadePlacement(new Vector3(1500, 0, -1200), 0, now), Is.EqualTo(MapPlacementResult.OutsideMap));
+            Assert.That(floors.CheckBarricadePlacement(land + Vector3.up * 3, 0, now), Is.EqualTo(MapPlacementResult.UnsupportedFloor));
+
+            Assert.That(unit.Navigation.Agent.Warp(land), Is.True);
+            Physics.SyncTransforms();
+            Assert.That(floors.CheckBarricadePlacement(land, 0, now), Is.EqualTo(MapPlacementResult.Occupied));
+            Assert.That(unit.Navigation.Agent.Warp(land + Vector3.back * .95f), Is.True);
+            Physics.SyncTransforms();
+            var item = new ItemInstance(InventoryCatalog.FindPickup("barricade"));
+            Assert.That(unit.Inventory.TryStore(item), Is.True);
+            Assert.That(command.PlaceInventoryFlare(unit, 0, item, land), Is.EqualTo(SupplyActionResult.Installing));
+            Assert.That(command.CancelSelectedTreatment(), Is.True);
+            Assert.That(unit.Inventory.At(0), Is.SameAs(item));
+            Assert.That(command.PlaceInventoryFlare(unit, 0, item, land), Is.EqualTo(SupplyActionResult.Installing));
+            encounter.AdvanceInstallations(Time.timeAsDouble + 2.01, .01f);
+            Assert.That(unit.Inventory.At(0), Is.Null);
+            Assert.That(floors.CheckBarricadePlacement(land, 0, now), Is.EqualTo(MapPlacementResult.Occupied));
+
+            Assert.That(unit.Navigation.Agent.Warp(road + Vector3.back * .95f), Is.True);
+            Physics.SyncTransforms();
+            Assert.That(actor.CanPlaceSkillBarricade(road, 0), Is.True);
+            Click("Skill Q");
+            var input = command.GetComponent<RtsInputController>();
+            Assert.That(input.SubmitAimedSkill(new SkillTarget(road)), Is.EqualTo(SkillResult.Preparing));
+            unit.SkillOrders.Advance(Time.timeAsDouble + 1.51);
+            Assert.That(encounter.Installations.Count, Is.EqualTo(2));
+            var ids = encounter.Installations.Select(value => value.EntityId).ToArray();
+
+            yield return SaveGeneratorAndReturn(profile, name);
+            (command, _) = ContinueGeneratorSave(profile, name);
+            Assert.That(command.ActiveEncounter.Installations.Select(value => value.EntityId), Is.EquivalentTo(ids));
+        }
+
+        [UnityTest]
         public IEnumerator EquippedCatalogCriticalStatMatchesTooltipAndContinue()
         {
             const string slotName = "Equipment critical stat";

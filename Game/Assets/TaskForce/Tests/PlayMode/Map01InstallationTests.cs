@@ -43,10 +43,25 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void BarricadeAcceptsTheLayeredMapRampAndIndoorFloor()
+        {
+            var floors = encounter.PlacementFloors;
+            foreach (string surfaceName in new[] { "F1 to F2", "F2 Deck" })
+            {
+                var surface = GameObject.Find(surfaceName).GetComponent<Collider>();
+                var ray = new Ray(surface.bounds.center + Vector3.up * 10, Vector3.down);
+                Assert.That(surface.Raycast(ray, out var hit, 20), Is.True, surfaceName);
+                Assert.That(floors.CheckBarricadePlacement(hit.point, 0, Time.timeAsDouble),
+                    Is.EqualTo(MapPlacementResult.Placed), surfaceName);
+            }
+        }
+
+        [Test]
         public void ItemPlacementCancellationRecoveryAndDestructionPreserveResources()
         {
             var item = new ItemInstance(InventoryCatalog.FindPickup("barricade"));
             Assert.That(engineer.Inventory.TryStore(item), Is.True);
+            WarpForBarricade(Pad, 90);
             double now = Time.timeAsDouble;
             Assert.That(command.PlaceInventoryFlare(engineer, 0, item, Pad, 90), Is.EqualTo(SupplyActionResult.Installing));
             encounter.AdvanceInstallations(now + 1.99, .01f);
@@ -91,6 +106,7 @@ namespace TaskForce.Rts.Tests
             for (int i = 0; i < 3; i++)
                 Assert.That(engineer.Progression.InvestSkill(GrowthSkill.Training, i), Is.EqualTo(InvestmentResult.Applied));
 
+            WarpForBarricade(Pad, 0);
             Press("Skill Q");
             Assert.That(input.SubmitAimedSkill(new SkillTarget(Pad)), Is.EqualTo(SkillResult.Preparing));
             double now = Time.timeAsDouble;
@@ -102,6 +118,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(encounter.Installations, Is.Empty);
             Assert.That(actor.Energy, Is.EqualTo(mp));
 
+            WarpForBarricade(Pad, 45);
             Press("Skill Q");
             Assert.That(input.SubmitAimedSkill(new SkillTarget(Pad, yaw: 45)), Is.EqualTo(SkillResult.Preparing));
             engineer.SkillOrders.Advance(now + 1.5);
@@ -115,13 +132,13 @@ namespace TaskForce.Rts.Tests
             Assert.That(engineer.SkillOrders.Read(ClassSkills.EngineerBarricade, now + 16.49).Charges, Is.Zero);
             Assert.That(engineer.SkillOrders.Read(ClassSkills.EngineerBarricade, now + 16.5).Charges, Is.EqualTo(1));
             Assert.That(!encounter.PlaceSkillBarricade(actor, Pad + Vector3.forward * 3, 0, 500), Is.True);
-            Assert.That(engineer.Navigation.Agent.Warp(Pad + Vector3.forward * 3 + Vector3.right * .8f), Is.True);
+            WarpForBarricade(Pad + Vector3.forward * 3, 0);
             Assert.That(encounter.PlaceSkillBarricade(actor, Pad + Vector3.forward * 3, 0, 500), Is.True);
-            Assert.That(engineer.Navigation.Agent.Warp(Pad + Vector3.back * 3 + Vector3.right * .8f), Is.True);
+            WarpForBarricade(Pad + Vector3.back * 3, 0);
             Assert.That(encounter.PlaceSkillBarricade(actor, Pad + Vector3.back * 3, 0, 500), Is.True);
             Assert.That(engineer.Navigation.Agent.Warp(Pad + Vector3.forward * 6 + Vector3.right * .8f), Is.True);
             Assert.That(encounter.CanPlaceSkillBarricade(actor, Pad + Vector3.forward * 6), Is.False);
-            Assert.That(engineer.Navigation.Agent.Warp(Pad + Vector3.back * .8f), Is.True);
+            WarpForBarricade(Pad, 0);
 
             built.Damage(100);
             Assert.That(command.UseSkill(engineer, ClassSkills.InstallationRepair,
@@ -254,12 +271,20 @@ namespace TaskForce.Rts.Tests
         private InstalledStructure Install(ItemInstance item, Vector3 point, float yaw)
         {
             int count = encounter.Installations.Count;
-            Assert.That(engineer.Navigation.Agent.Warp(point + Vector3.right * .8f), Is.True);
+            if (item.Definition.Installation == InstallationKind.Barricade) WarpForBarricade(point, yaw);
+            else Assert.That(engineer.Navigation.Agent.Warp(point + Vector3.right * .8f), Is.True);
             double now = Time.timeAsDouble;
             Assert.That(command.PlaceInventoryFlare(engineer, 0, item, point, yaw), Is.EqualTo(SupplyActionResult.Installing));
             encounter.AdvanceInstallations(now + item.Definition.Duration, .01f);
             Assert.That(encounter.Installations.Count, Is.EqualTo(count + 1));
             return encounter.Installations[count];
+        }
+
+        private void WarpForBarricade(Vector3 point, float yaw)
+        {
+            var offset = Quaternion.Euler(0, yaw, 0) * (Vector3.back * .95f);
+            Assert.That(engineer.Navigation.Agent.Warp(point + offset), Is.True);
+            Physics.SyncTransforms();
         }
 
         private static void Press(string name) => GameObject.Find(name).GetComponent<Button>().onClick.Invoke();

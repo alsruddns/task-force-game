@@ -258,7 +258,7 @@ namespace TaskForce.Rts
         internal bool PlaceEngineerFacility(InstallationKind kind, Vector3 point, float yaw, SkillRankData rank) =>
             encounter.PlaceEngineerFacility(this, kind, point, yaw, rank);
 
-        internal bool CanPlaceSkillBarricade(Vector3 point) => encounter.CanPlaceSkillBarricade(this, point);
+        internal bool CanPlaceSkillBarricade(Vector3 point, float yaw) => encounter.CanPlaceSkillBarricade(this, point, yaw);
         internal bool PlaceSkillBarricade(Vector3 point, float yaw, int life) => encounter.PlaceSkillBarricade(this, point, yaw, life);
         internal bool PlaceRadioSurvey(Vector3 point, SkillRankData rank) =>
             ClassRole == ClassSkills.Radio && CanUseSkill && encounter.PlaceRadioSurvey(InstallationOwner, point, rank);

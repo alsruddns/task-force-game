@@ -23,7 +23,7 @@ namespace TaskForce.Rts
         private MapFloorSurface[] surfaces;
         [SerializeField] internal GeneralJumpLink[] generalJumpLinks;
         internal bool HasGeneralJumpLinks => generalJumpLinks is { Length: > 0 };
-        private int groundMask;
+        private int groundMask, barricadeObstacles;
         private int displayedFloor;
         private int manualFloor;
 
@@ -39,6 +39,7 @@ namespace TaskForce.Rts
         private void Awake()
         {
             groundMask = LayerMask.GetMask("Ground");
+            barricadeObstacles = LayerMask.GetMask("Default", "Obstacle", "Unit", "Water");
             surfaces = FindObjectsByType<MapFloorSurface>(FindObjectsSortMode.None);
             SetDisplay(1);
         }
@@ -341,9 +342,10 @@ namespace TaskForce.Rts
         internal MapPlacementResult ReservePlacement(Vector3 point, double now, double expires) =>
             ReservePlacement(point, now, expires, out _);
 
-        internal MapPlacementResult ReservePlacement(Vector3 point, double now, double expires, out Footprint reservation)
+        internal MapPlacementResult ReservePlacement(Vector3 point, double now, double expires, out Footprint reservation,
+            bool barricade = false, float yaw = 0, bool restoring = false)
         {
-            var result = CheckPlacement(point, now, out reservation);
+            var result = CheckPlacement(point, now, out reservation, barricade, yaw, restoring);
             if (result != MapPlacementResult.Placed) return result;
             placements.RemoveAll(placed => now >= placed.Expires);
             reservation.Expires = expires;
@@ -355,7 +357,11 @@ namespace TaskForce.Rts
 
         internal MapPlacementResult CheckPlacement(Vector3 point, double now) => CheckPlacement(point, now, out _);
 
-        private MapPlacementResult CheckPlacement(Vector3 point, double now, out Footprint reservation)
+        internal MapPlacementResult CheckBarricadePlacement(Vector3 point, float yaw, double now) =>
+            CheckPlacement(point, now, out _, barricade: true, yaw: yaw);
+
+        private MapPlacementResult CheckPlacement(Vector3 point, double now, out Footprint reservation,
+            bool barricade = false, float yaw = 0, bool restoring = false)
         {
             reservation = null;
             if (!float.IsFinite(point.x) || !float.IsFinite(point.y) || !float.IsFinite(point.z))
@@ -365,15 +371,26 @@ namespace TaskForce.Rts
             Rect footprint = new(point.x - half, point.z - half, half * 2, half * 2);
             if (!Contains(layout.Bounds, footprint)) return MapPlacementResult.OutsideMap;
             int floor = FloorAt(point);
-            if (!AllowsPlacement(layout, floor, footprint)) return MapPlacementResult.ForbiddenTerrain;
+            if (!AllowsPlacement(layout, floor, footprint, barricade)) return MapPlacementResult.ForbiddenTerrain;
 
-            float y = point.y;
-            if (!Supported(point) ||
-                !Supported(new Vector3(footprint.xMin, y, footprint.yMin)) ||
-                !Supported(new Vector3(footprint.xMin, y, footprint.yMax)) ||
-                !Supported(new Vector3(footprint.xMax, y, footprint.yMin)) ||
-                !Supported(new Vector3(footprint.xMax, y, footprint.yMax)))
-                return MapPlacementResult.UnsupportedFloor;
+            if (barricade)
+            {
+                if (!float.IsFinite(yaw) || !HasBarricadeSurface(point, floor, yaw)) return MapPlacementResult.UnsupportedFloor;
+                var halfExtents = new Vector3(PlacementWidth * .45f, .5f, PlacementWidth * .2f);
+                if (!restoring && Physics.CheckBox(point + Vector3.up * .5f, halfExtents,
+                        Quaternion.Euler(0, yaw, 0), barricadeObstacles, QueryTriggerInteraction.Ignore))
+                    return MapPlacementResult.Occupied;
+            }
+            else
+            {
+                float y = point.y;
+                if (!Supported(point) ||
+                    !Supported(new Vector3(footprint.xMin, y, footprint.yMin)) ||
+                    !Supported(new Vector3(footprint.xMin, y, footprint.yMax)) ||
+                    !Supported(new Vector3(footprint.xMax, y, footprint.yMin)) ||
+                    !Supported(new Vector3(footprint.xMax, y, footprint.yMax)))
+                    return MapPlacementResult.UnsupportedFloor;
+            }
 
             foreach (var placed in placements)
                 if (now < placed.Expires && placed.Floor == floor && placed.Area.Overlaps(footprint))
@@ -388,7 +405,27 @@ namespace TaskForce.Rts
                 Mathf.Abs(hit.point.y - nav.position.y) <= .5f;
         }
 
-        internal static bool AllowsPlacement(Map01Layout map, int floor, Rect footprint)
+        private bool HasBarricadeSurface(Vector3 point, int floor, float yaw)
+        {
+            if (!TrySurface(point, out var center) || Mathf.Abs(point.y - center.point.y) > .25f ||
+                !OnNavMesh(center) || center.normal.y <= 0) return false;
+
+            var rotation = Quaternion.Euler(0, yaw, 0);
+            for (int x = -1; x <= 1; x += 2)
+                for (int z = -1; z <= 1; z += 2)
+                {
+                    Vector3 offset = rotation * new Vector3(x * PlacementWidth * .45f, 0, z * PlacementWidth * .2f);
+                    offset.y = -Vector3.Dot(offset, center.normal) / center.normal.y;
+                    if (!TrySurface(center.point + offset, out var hit) || !OnNavMesh(hit) ||
+                        (hit.collider != center.collider && SurfaceFloor(hit) != floor)) return false;
+                }
+            return true;
+
+            static bool OnNavMesh(RaycastHit hit) => NavMesh.SamplePosition(hit.point, out var nav, .5f, NavMesh.AllAreas) &&
+                Mathf.Abs(hit.point.y - nav.position.y) <= .5f;
+        }
+
+        internal static bool AllowsPlacement(Map01Layout map, int floor, Rect footprint, bool barricade = false)
         {
             bool allowed = false;
             foreach (var zone in map.terrainZones)
@@ -397,7 +434,11 @@ namespace TaskForce.Rts
                 if (!zone.allowsPlacement || !zone.walkable) return false;
                 if (Contains(zone.bounds, footprint)) allowed = true;
             }
-            return allowed;
+            if (!barricade) return allowed;
+            return floor > 1 || (map.GroundTraversable(footprint.center) &&
+                map.GroundTraversable(footprint.min) && map.GroundTraversable(footprint.max) &&
+                map.GroundTraversable(new Vector2(footprint.xMin, footprint.yMax)) &&
+                map.GroundTraversable(new Vector2(footprint.xMax, footprint.yMin)));
         }
 
         private static bool Contains(Rect outer, Rect inner) =>

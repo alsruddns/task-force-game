@@ -63,13 +63,15 @@ namespace TaskForce.Rts
             return 0;
         }
 
-        internal bool CanPlaceInstallation(Combatant actor, Vector3 point) => actor.CanUseSkill &&
-            CanPlaceInstallationAt(supportFloors, actor.transform.position, point, Time.timeAsDouble);
+        internal bool CanPlaceInstallation(Combatant actor, Vector3 point, InstallationKind? kind = null, float yaw = 0) =>
+            actor.CanUseSkill && CanPlaceInstallationAt(supportFloors, actor.transform.position, point, Time.timeAsDouble, kind, yaw);
 
-        internal static bool CanPlaceInstallationAt(MapFloorRules floors, Vector3 origin, Vector3 point, double now) =>
+        internal static bool CanPlaceInstallationAt(MapFloorRules floors, Vector3 origin, Vector3 point, double now,
+            InstallationKind? kind = null, float yaw = 0) =>
             floors != null && (point - origin).sqrMagnitude <= PlacementReach * PlacementReach &&
             floors.FloorAt(origin) == floors.FloorAt(point) &&
-            floors.CheckPlacement(point, now) == MapPlacementResult.Placed;
+            (kind == InstallationKind.Barricade ? floors.CheckBarricadePlacement(point, yaw, now) :
+                floors.CheckPlacement(point, now)) == MapPlacementResult.Placed;
 
         private sealed class RadioNetworkMarker
         {
@@ -200,17 +202,17 @@ namespace TaskForce.Rts
             CanPlaceEngineerFacility(actor, kind, point, rank) &&
             CreateInstallation(actor, kind, point, yaw, rank.InstallationHealth);
 
-        internal bool CanPlaceSkillBarricade(Combatant actor, Vector3 point) =>
-            CanPlaceInstallation(actor, point) && SkillBarricadesOwned(actor.InstallationOwner) < BarricadeLimit;
+        internal bool CanPlaceSkillBarricade(Combatant actor, Vector3 point, float yaw = 0) =>
+            CanPlaceInstallation(actor, point, InstallationKind.Barricade, yaw) && SkillBarricadesOwned(actor.InstallationOwner) < BarricadeLimit;
 
         internal bool PlaceSkillBarricade(Combatant actor, Vector3 point, float yaw, int life) =>
-            CanPlaceSkillBarricade(actor, point) && CreateInstallation(actor, InstallationKind.Barricade, point, yaw, life);
+            CanPlaceSkillBarricade(actor, point, yaw) && CreateInstallation(actor, InstallationKind.Barricade, point, yaw, life);
 
         internal bool BeginItemInstallation(Combatant actor, int slot, ItemInstance item, Vector3 point, float yaw, double now)
         {
             if (item?.Definition.Installation == null || actor.InstallationOwner?.Inventory?.At(slot) != item ||
                 (item.Definition.Installation == InstallationKind.OccupiedStation && !SupportsOccupiedStation) ||
-                !CanPlaceInstallation(actor, point) || !float.IsFinite(yaw)) return false;
+                !CanPlaceInstallation(actor, point, item.Definition.Installation, yaw) || !float.IsFinite(yaw)) return false;
             actor.SetOrder(Order.Stop);
             installationOrders[actor] = InstallationOrder.Place(slot, item, point, yaw, now);
             return true;
@@ -250,7 +252,8 @@ namespace TaskForce.Rts
                 : double.PositiveInfinity;
             if ((kind == InstallationKind.OccupiedStation && !SupportsOccupiedStation) ||
                 !float.IsFinite(yaw) || supportFloors.ReservePlacement(point, now, expiresAt,
-                    out var footprint) != MapPlacementResult.Placed) return false;
+                    out var footprint, barricade: kind == InstallationKind.Barricade, yaw: yaw, restoring: restored != null)
+                    != MapPlacementResult.Placed) return false;
             var root = new GameObject(kind.ToString());
             root.transform.SetParent(transform, false);
             root.transform.SetPositionAndRotation(point, Quaternion.Euler(0, yaw, 0));
@@ -453,7 +456,7 @@ namespace TaskForce.Rts
                 if (now < order.EndsAt) continue;
                 installationOrders.Remove(actor);
                 var result = InstallationWorkResult.Interrupted;
-                if (order.Action == InstallationAction.Place && CanPlaceInstallation(actor, order.Point))
+                if (order.Action == InstallationAction.Place && CanPlaceInstallation(actor, order.Point, order.Item.Definition.Installation, order.Yaw))
                 {
                     var item = order.Item;
                     if (actor.InstallationOwner.Inventory.TryUsePointItem(actor, order.Slot, item,

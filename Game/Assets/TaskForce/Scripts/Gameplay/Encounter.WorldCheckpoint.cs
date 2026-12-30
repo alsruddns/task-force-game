@@ -136,7 +136,7 @@ namespace TaskForce.Rts
             var facilityCounts = new Dictionary<(string Owner, InstallationKind Kind), int>();
             foreach (var placed in saved.installations)
             {
-                if (!CheckpointPoint(placed.position, placed.floor) || !ReservePreview(placed.position, placed.floor, occupied) ||
+                if (!CheckpointPoint(placed.position, placed.floor) || !ReservePreview(placed.position, placed.floor, occupied, placed.kind == InstallationKind.Barricade) ||
                     placed.charging.Any(unit => !owners.ContainsKey(unit)) ||
                     (placed.kind == InstallationKind.OccupiedStation &&
                         (!SupportsOccupiedStation || (placed.stationRunning && !StationResourceQaEnabled)))) return false;
@@ -247,12 +247,12 @@ namespace TaskForce.Rts
         private bool CheckpointPoint(Vector3 point, int floor) =>
             supportMap.Bounds.Contains(MapRoute.Flat(point)) && CheckpointFloor(point) == floor;
 
-        private bool ReservePreview(Vector3 point, int floor, List<(int Floor, Rect Footprint)> occupied)
+        private bool ReservePreview(Vector3 point, int floor, List<(int Floor, Rect Footprint)> occupied, bool barricade = false)
         {
             float width = supportMap.previewPlacementWidth;
             var footprint = new Rect(point.x - width / 2, point.z - width / 2, width, width);
             if (!supportMap.Bounds.Contains(footprint.min) || !supportMap.Bounds.Contains(footprint.max) ||
-                !MapFloorRules.AllowsPlacement(supportMap, floor, footprint) ||
+                !MapFloorRules.AllowsPlacement(supportMap, floor, footprint, barricade) ||
                 occupied.Any(other => other.Floor == floor && other.Footprint.Overlaps(footprint))) return false;
             occupied.Add((floor, footprint));
             return true;

@@ -97,7 +97,8 @@ namespace TaskForce.Rts
                 var inventory = actor.InstallationOwner.Inventory;
                 var item = inventory?.At(row.slot);
                 if (!SupportsInstallationCheckpoint(item?.Definition.Installation) || item.InstanceId.ToString("N") != row.reference ||
-                    row.remaining > item.Definition.Duration || inventory.IsUsing || !CanPlaceInstallation(actor, row.point))
+                    row.remaining > item.Definition.Duration || inventory.IsUsing ||
+                    !CanPlaceInstallation(actor, row.point, item.Definition.Installation, row.yaw))
                     return false;
                 order.Action = InstallationAction.Place;
                 order.Item = item;
