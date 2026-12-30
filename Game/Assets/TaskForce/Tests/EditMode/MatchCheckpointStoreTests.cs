@@ -174,6 +174,15 @@ namespace TaskForce.Rts.Tests
             Assert.That(row.Valid, Is.False);
             row.remaining = Encounter.InstallationRecoverySeconds;
             Assert.That(row.Valid, Is.True);
+            row.repair = true;
+            Assert.That(row.Valid, Is.False); // Recovery and repair are mutually exclusive.
+            row.recover = false;
+            Assert.That(row.Valid, Is.False); // Continuous repair has no saved countdown.
+            row.remaining = 0;
+            Assert.That(row.Valid, Is.True);
+            row.slot = 0;
+            Assert.That(row.Valid, Is.False);
+            row.slot = -1;
             row.reference = "";
             Assert.That(row.Valid, Is.False);
             value.diagnosticResumeVersion = 2;

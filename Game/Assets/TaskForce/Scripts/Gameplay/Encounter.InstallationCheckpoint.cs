@@ -9,14 +9,15 @@ namespace TaskForce.Rts
     {
         public string unit, reference;
         public int slot;
-        public bool recover;
+        public bool recover, repair;
         public Vector3 point;
         public float yaw;
         public double remaining;
 
         internal bool Valid => !string.IsNullOrEmpty(unit) && Guid.TryParseExact(reference, "N", out _) &&
             CheckpointNumber.Time(remaining) && CheckpointNumber.Vector(point) && float.IsFinite(yaw) &&
-            (recover ? slot == -1 && remaining <= Encounter.InstallationRecoverySeconds :
+            (repair ? !recover && slot == -1 && remaining == 0 :
+                recover ? slot == -1 && remaining <= Encounter.InstallationRecoverySeconds :
                 slot >= 0 && slot < UnitInventory.GeneralSlots);
     }
 
@@ -27,13 +28,18 @@ namespace TaskForce.Rts
             kind is InstallationKind.Light or InstallationKind.Barricade or InstallationKind.Campfire or InstallationKind.Generator or InstallationKind.SupplyStorage
                 or InstallationKind.RestSite or InstallationKind.FieldInfirmary or InstallationKind.OccupiedStation;
 
+        private static bool SupportsRepairCheckpoint(InstallationKind? kind) =>
+            kind is InstallationKind.Light or InstallationKind.Generator or InstallationKind.Campfire or
+                InstallationKind.SupplyStorage or InstallationKind.RestSite or InstallationKind.FieldInfirmary;
+
         internal bool HasUnrestorableInstallationOrder
         {
             get
             {
                 foreach (var order in installationOrders.Values)
                     if (!(order.Action == InstallationAction.Place && SupportsInstallationCheckpoint(order.Item?.Definition.Installation)) &&
-                        !(order.Action == InstallationAction.Recover && SupportsInstallationCheckpoint(order.Target?.Kind)))
+                        !(order.Action == InstallationAction.Recover && SupportsInstallationCheckpoint(order.Target?.Kind)) &&
+                        !(order.Action == InstallationAction.Repair && SupportsRepairCheckpoint(order.Target?.Kind)))
                         return true;
                 return false;
             }
@@ -46,14 +52,17 @@ namespace TaskForce.Rts
             {
                 if (!CanContinueInstallation(actor)) continue;
                 bool recover = order.Action == InstallationAction.Recover;
+                bool repair = order.Action == InstallationAction.Repair;
                 if (recover && !CanInteractWithInstallation(actor, order.Target)) continue;
+                if (repair && !CanRepairInstallation(actor, order.Target)) continue;
                 rows.Add(new InstallationOrderCheckpoint
                 {
                     unit = actor.InstallationOwner.UnitId,
-                    reference = (recover ? order.Target.EntityId : order.Item.InstanceId).ToString("N"),
-                    slot = recover ? -1 : order.Slot,
+                    reference = (recover || repair ? order.Target.EntityId : order.Item.InstanceId).ToString("N"),
+                    slot = recover || repair ? -1 : order.Slot,
                     recover = recover,
-                    remaining = CheckpointNumber.Remaining(order.EndsAt, now),
+                    repair = repair,
+                    remaining = repair ? 0 : CheckpointNumber.Remaining(order.EndsAt, now),
                     point = order.Point,
                     yaw = order.Yaw
                 });
@@ -66,7 +75,14 @@ namespace TaskForce.Rts
         {
             if (!CanContinueInstallation(actor)) return false;
             var order = new InstallationOrder { EndsAt = now + row.remaining };
-            if (row.recover)
+            if (row.repair)
+            {
+                var target = Find(structures, row.reference);
+                if (!SupportsRepairCheckpoint(target?.Kind) || !CanRepairInstallation(actor, target)) return false;
+                order.Action = InstallationAction.Repair;
+                order.Target = target;
+            }
+            else if (row.recover)
             {
                 var target = Find(structures, row.reference);
                 if (!SupportsInstallationCheckpoint(target?.Kind) || !CanInteractWithInstallation(actor, target) || !target.Recoverable)

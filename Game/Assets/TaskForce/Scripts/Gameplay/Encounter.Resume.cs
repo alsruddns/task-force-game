@@ -129,7 +129,7 @@ namespace TaskForce.Rts
             if (saved.installationOrders != null)
                 foreach (var row in saved.installationOrders)
                     if (!RestoreInstallationOrder(row, allies[row.unit], structures, now))
-                        command.ReportSkippedCheckpointOrder(row.unit, row.recover ? "installation recovery" : "installation placement");
+                        command.ReportSkippedCheckpointOrder(row.unit, row.repair ? "installation repair" : row.recover ? "installation recovery" : "installation placement");
 
             checkpointSelection.RestoreGroups(saved.squad.groups, allies);
             checkpointSelection.Clear();

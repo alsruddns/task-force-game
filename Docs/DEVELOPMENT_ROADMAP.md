@@ -2474,3 +2474,8 @@ GDD §7.1과 실제 Map01 레이아웃에서 기존 등록 지점당 일반 90%�
 
 - 조명기구가 299.5 MP에서 충전 중인데 상세창에 300/300으로 보이던 문제를 수정했다. 실제 최대치에 도달하면 300/300을 표시한다. 기존 낮 180초·밤 420초 주기와 조명 충전·소비·자동 꺼짐은 그대로 적용된다.
 - Windows 숨김 BelowNormal에서 수정 전 재현 1건 실패, 수정 후 Edit Mode 2/2 및 Play Mode 2/2 통과. 격리 Map01에서 낮→밤 경계의 조명 표시, 야간 이어하기, 두 설치물의 개별 상태·MP와 설치/휴대 중첩 복원을 확인했다. 사용자 화면과 물리 입력은 확인하지 않았다. 로그는 `Game/Logs/TFCORE58B-{baseline-PlayMode,EditMode,PlayMode}.xml`에 있다.
+
+## CORE59A 공병의 일반 지원 설치물 수리 이어하기
+
+- 공병 군사훈련 2단계 B→W의 진행 중 저장을 발전기·조명기구·모닥불·물자 보관함·간이 휴식 지점·야전 의료소에 연결했다. 수리 중인 대원과 설치물 ID를 기록하고, 이어하기에서 기존 훈련·거리·층·HP·MP 조건을 다시 검사한다. 저장 시점의 HP·MP로 계속하며 초당 설치물 HP +50과 대원 MP −1을 적용한다.
+- Windows 숨김 BelowNormal Edit Mode 1/1, Play Mode 3/3. 격리 Map01에서 공병의 투자 전 잠김, B→W 발전기 수리, 수리 중 복구 저장, 수동 저장 뒤 Continue의 대원·설치물 ID와 HP·MP 이어짐, Esc 취소 후 자연재생만 유지, 1인·8인 발전기 설치·충전·회수 회귀를 확인했다. 첫 Play 실행에서 Continue 직후 입력 차단 프레임에 Esc를 호출해 실패했으며, 입력이 열린 프레임에서 재검증했다. 로그는 `Game/Logs/TFCORE59A-EditMode.xml`, `Game/Logs/TFCORE59A-Verified-PlayMode.xml`에 있다.

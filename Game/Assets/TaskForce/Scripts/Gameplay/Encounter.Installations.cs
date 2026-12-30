@@ -311,10 +311,13 @@ namespace TaskForce.Rts
             return true;
         }
 
+        private bool CanRepairInstallation(Combatant actor, InstalledStructure value) =>
+            CanUseInstallation(actor, value) && actor.CanRepairInstallations &&
+            actor.Energy > 0 && value.Health < value.MaximumHealth;
+
         internal bool BeginRepair(Combatant actor, InstalledStructure value)
         {
-            if (!CanUseInstallation(actor, value) || !actor.CanRepairInstallations || value.Health >= value.MaximumHealth)
-                return false;
+            if (!CanRepairInstallation(actor, value)) return false;
             installationOrders[actor] = new InstallationOrder { Action = InstallationAction.Repair, Target = value };
             return true;
         }
@@ -390,7 +393,7 @@ namespace TaskForce.Rts
                 bool canContinue = order.Action switch
                 {
                     InstallationAction.Recover => CanInteractWithInstallation(actor, order.Target),
-                    InstallationAction.Repair => CanUseInstallation(actor, order.Target),
+                    InstallationAction.Repair => CanRepairInstallation(actor, order.Target),
                     _ => true
                 };
                 if (!CanContinueInstallation(actor) || !canContinue)

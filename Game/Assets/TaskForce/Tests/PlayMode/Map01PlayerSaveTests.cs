@@ -10400,7 +10400,7 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator UnsafeGeneratorRepairPreservesRecoveryAndShowsTheSaveWarning()
+        public IEnumerator EngineerSupportRepairContinuesFromMatchSave()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
@@ -10414,45 +10414,73 @@ namespace TaskForce.Rts.Tests
             Click("Add Engineer (4 max)");
             Click("Leader 1");
             Click("Start combat");
-            yield return null;
-            yield return null;
             var encounter = command.ActiveEncounter;
-            var actor = encounter.SquadCombatants[0];
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var actor = encounter.SquadCombatants.Single();
             var unit = actor.InstallationOwner;
-            var map = Resources.FindObjectsOfTypeAll<Map01Layout>()[0];
-            var candidate = map.terrainZones.Where(zone => zone.floor == 1 && zone.allowsPlacement)
-                .Select(zone => new Vector3(zone.bounds.center.x, 0, zone.bounds.center.y))
-                .First(point => encounter.PlacementFloors.CheckPlacement(point, Time.timeAsDouble) == MapPlacementResult.Placed);
-            Assert.That(unit.Navigation.Agent.Warp(candidate + Vector3.right * .8f), Is.True);
-            var item = new ItemInstance(InventoryCatalog.FindPickup("generator"));
+            var point = Map01Probe.CampfirePad;
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, point, Vector3.back), Is.True);
+            var item = new ItemInstance(InventoryCatalog.FindPickup("generator"))
+            {
+                InstallationHealth = 300,
+                InstallationMaximum = 400
+            };
             Assert.That(unit.Inventory.TryStore(item), Is.True);
+            double now = Time.timeAsDouble;
+            Assert.That(encounter.BeginItemInstallation(actor, 0, item, point, 0, now - item.Definition.Duration), Is.True);
+            encounter.AdvanceInstallations(now, .01f);
+            var generator = encounter.Installations.Single();
+            var entityId = generator.EntityId;
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            command.ToggleAuxiliarySkills();
+            var repair = command.ActiveDefinition(GrowthSkill.W);
+            var target = new SkillTarget(generator.transform.position, structure: generator);
+            Assert.That(repair, Is.SameAs(ClassSkills.InstallationRepair));
+            Assert.That(command.UseSkill(unit, repair, target, append: false), Is.EqualTo(SkillResult.Locked));
             unit.Progression.AwardExperience(450);
             Assert.That(unit.Progression.InvestSkill(GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
             Assert.That(unit.Progression.InvestSkill(GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
-            double now = Time.timeAsDouble;
-            Assert.That(encounter.BeginItemInstallation(actor, 0, item, candidate, 0, now - item.Definition.Duration), Is.True);
-            encounter.AdvanceInstallations(now, .01f);
-            var generator = encounter.Installations.Single();
-            generator.Damage(50);
-            var saves = command.PlayerSaves;
-            Assert.That(saves.Save(encounter, MatchSaveType.Recovery, "Safe"), Is.EqualTo(CheckpointStatus.Ok));
-            string file = Path.Combine(folder, "Recovery", encounter.RunId + ".checkpoint");
-            byte[] original = File.ReadAllBytes(file);
-            Assert.That(encounter.BeginRepair(actor, generator), Is.True);
-            Click("Pause Match");
-            Assert.That(Time.timeScale, Is.Zero);
-            Assert.That(saves.Save(encounter, MatchSaveType.Manual, "Blocked"), Is.EqualTo(CheckpointStatus.Unsafe));
-            Assert.That(saves.Save(encounter, MatchSaveType.Recovery, "Blocked"), Is.EqualTo(CheckpointStatus.Unsafe));
-            Click("Create Match Save");
-            Click("Confirm Match Save");
-            Assert.That(GameObject.Find("Save Menu Card").GetComponentsInChildren<Text>()
-                .Any(label => label.text == UiText.Get("SaveStatusUnsafe")), Is.True);
-            Assert.That(saves.List(MatchSaveType.Manual, out var slots), Is.EqualTo(CheckpointStatus.Ok));
-            Assert.That(slots, Is.Empty);
-            Assert.That(File.ReadAllBytes(file), Is.EqualTo(original));
+            Assert.That(command.UseSkill(unit, repair, target, append: false), Is.EqualTo(SkillResult.Applied));
+            double beforeSave = generator.Health;
+            double energy = actor.Energy;
+            encounter.AdvanceInstallations(now, .5f);
+            Assert.That(generator.Health, Is.EqualTo(beforeSave + 25.5).Within(.001));
+            Assert.That(actor.Energy, Is.EqualTo(energy - .5).Within(.001));
+            Assert.That(command.PlayerSaves.Save(encounter, MatchSaveType.Recovery, "Repair recovery"),
+                Is.EqualTo(CheckpointStatus.Ok));
+
+            const string name = "Engineer support repair";
+            yield return SaveGeneratorAndReturn(profile, name);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, name);
+            encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            actor = encounter.SquadCombatants.Single();
+            generator = encounter.Installations.Single();
+            var row = saved.installationOrders.Single();
+            Assert.That(row.repair && !row.recover, Is.True);
+            Assert.That(row.reference, Is.EqualTo(entityId.ToString("N")));
+            Assert.That(row.unit, Is.EqualTo(actor.InstallationOwner.UnitId));
+            Assert.That(generator.EntityId, Is.EqualTo(entityId));
+            Assert.That(generator.Item.InstanceId, Is.EqualTo(item.InstanceId));
             Assert.That(encounter.InstallationActionLabel(actor), Is.EqualTo("InstallationRepairing"));
-            Click("Resume Match");
-            Assert.That(Time.timeScale, Is.EqualTo(1));
+            double beforeResume = generator.Health;
+            energy = actor.Energy;
+            encounter.AdvanceInstallations(Time.timeAsDouble, .5f);
+            Assert.That(generator.Health, Is.EqualTo(beforeResume + 25.5).Within(.001));
+            Assert.That(actor.Energy, Is.EqualTo(energy - .5).Within(.001));
+
+            yield return null; // Continue suppresses world input during the deployment frame.
+            Assert.That(command.AcceptsWorldInput, Is.True);
+            Assert.That(command.GetComponent<RtsInputController>().HandleEscape(), Is.True);
+            Assert.That(encounter.InstallationActionLabel(actor), Is.Null);
+            double afterCancel = generator.Health;
+            energy = actor.Energy;
+            encounter.AdvanceInstallations(Time.timeAsDouble, .5f);
+            Assert.That(generator.Health, Is.EqualTo(afterCancel + .5).Within(.001));
+            Assert.That(actor.Energy, Is.EqualTo(energy));
         }
 
         [UnityTest]
