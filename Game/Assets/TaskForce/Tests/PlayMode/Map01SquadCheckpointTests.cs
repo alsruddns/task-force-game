@@ -30,6 +30,81 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ContinuingPreservesIndependentGrowthAcrossMultipleLevels()
+        {
+            const string scene = "Map01";
+            string path = Path.Combine(Path.GetTempPath(), "TaskForce-Growth-" + Guid.NewGuid().ToString("N"));
+            var profile = new TraitProfile();
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(path);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Use default squad").GetComponent<Button>().onClick.Invoke();
+            yield return null;
+
+            var first = command.SquadMembers[0];
+            var second = command.SquadMembers[1];
+            string firstId = first.UnitId;
+            string secondId = second.UnitId;
+            var selection = command.GetComponent<UnitSelection>();
+            first.Progression.AwardExperience(1037.5m);
+            second.Progression.AwardExperience(99.5m);
+            selection.SelectSingle(first, false);
+            for (int rank = 0; rank < 4; rank++)
+            {
+                Assert.That(command.InvestAttribute(first, GrowthAttribute.Health, rank), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(first, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+            }
+            Assert.That(command.InvestAttribute(first, GrowthAttribute.Health, 4), Is.EqualTo(InvestmentResult.MaximumRank));
+            Assert.That(command.InvestSkill(first, GrowthSkill.Training, 4), Is.EqualTo(InvestmentResult.MaximumRank));
+            selection.SelectSingle(second, false);
+            Assert.That(command.InvestAttribute(second, GrowthAttribute.Energy, 0), Is.EqualTo(InvestmentResult.Applied));
+
+            Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var saved), Is.EqualTo(CheckpointStatus.Ok));
+            saved.kind = MapMatchCheckpoint.PlayerKind;
+            saved.slotName = "Independent growth";
+            saved = JsonUtility.FromJson<MapMatchCheckpoint>(JsonUtility.ToJson(saved));
+
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(path);
+            Assert.That(command.ResumePlayerCheckpoint(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+
+            first = command.SquadMembers[0];
+            second = command.SquadMembers[1];
+            Assert.That(first.UnitId, Is.EqualTo(firstId));
+            Assert.That(second.UnitId, Is.EqualTo(secondId));
+            Assert.That(first.Progression.Level, Is.EqualTo(6));
+            Assert.That(first.Progression.Experience, Is.EqualTo(37.5m));
+            Assert.That(first.Progression.AttributePoints, Is.EqualTo(2));
+            Assert.That(first.Progression.SkillPoints, Is.EqualTo(2));
+            Assert.That(first.Progression.AttributeRank(GrowthAttribute.Health), Is.EqualTo(4));
+            Assert.That(first.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(4));
+            Assert.That(second.Progression.Level, Is.EqualTo(1));
+            Assert.That(second.Progression.Experience, Is.EqualTo(99.5m));
+            Assert.That(second.Progression.AttributePoints, Is.Zero);
+            Assert.That(second.Progression.SkillPoints, Is.EqualTo(1));
+            Assert.That(second.Progression.AttributeRank(GrowthAttribute.Energy), Is.EqualTo(1));
+            Assert.That(second.Progression.SkillRank(GrowthSkill.Training), Is.Zero);
+
+            first.Progression.AwardExperience(100000m);
+            second.Progression.AwardExperience(.5m);
+            Assert.That(first.Progression.Level, Is.EqualTo(20));
+            Assert.That(first.Progression.Experience, Is.Zero);
+            Assert.That(first.Progression.PostCapExperience, Is.GreaterThan(0));
+            Assert.That(first.Progression.AttributePoints, Is.EqualTo(16));
+            Assert.That(first.Progression.SkillPoints, Is.EqualTo(16));
+            Assert.That(second.Progression.Level, Is.EqualTo(2));
+            Assert.That(second.Progression.Experience, Is.Zero);
+            Assert.That(second.Progression.PostCapExperience, Is.Zero);
+            Assert.That(second.Progression.AttributePoints, Is.EqualTo(1));
+            Assert.That(second.Progression.SkillPoints, Is.EqualTo(2));
+        }
+
+        [UnityTest]
         public IEnumerator RoundTripKeepsSeparateSquadLivesSkillAndTransferredItems()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
