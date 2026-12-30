@@ -237,6 +237,8 @@ namespace TaskForce.Rts
             ["InventoryAutomaticDesignMovement"] = ("Game movement stat +{0:0.##}", "게임 이동 스탯 +{0:0.##}"),
             ["InventoryAutomaticDesignCritical"] = ("Game critical +{0}% (unit pending)", "게임 치명타 +{0}% (단위 미확정)"),
             ["EncyclopediaEquipmentDesign"] = ("Approved design values · may differ in play\nGame attack {0}–{1} · interval {2:0.##} s\nRange {3} m · capacity {4} · reload {5:0.##} s", "승인된 기획 수치 · 실제 플레이와 다를 수 있음\n게임 공격력 {0}–{1} · 간격 {2:0.##}초\n사거리 {3}m · 용량 {4} · 재장전 {5:0.##}초"),
+            ["DetailsEquipmentCritical"] = ("Equipment critical stat +{0:0.#}%p", "장비 치명타 확률 스탯 +{0:0.#}%p"),
+            ["InventoryOpticRange"] = ("Range stat +{0} m", "사거리 스탯 +{0}m"),
             ["EncyclopediaDesignCritical"] = ("Critical chance +{0}%p", "치명타 확률 +{0}%p"),
             ["EncyclopediaDesignMovement"] = ("Movement stat +{0:0.##}", "이동 스탯 +{0:0.##}"),
             ["EncyclopediaPage"] = ("{0} / {1}", "{0} / {1}"),
@@ -1463,9 +1465,14 @@ namespace TaskForce.Rts
 
         internal static string DisplayPartEffect(ItemDefinition item)
         {
-            if (item?.Part is not PartStats part ||
-                !ApprovedEquipmentCatalog.TryGet(item.Id, out var entry) || !entry.PartDesign.HasValue)
-                return null;
+            if (item?.Part is not PartStats part) return null;
+            if (part.Class == PartClass.Optic)
+            {
+                string range = part.Range > 0 ? Get("InventoryOpticRange", part.Range) : null;
+                string critical = part.Critical > 0 ? Get("EncyclopediaDesignCritical", Math.Round(part.Critical * 100d, 4)) : null;
+                return range == null ? critical : critical == null ? range : range + "\n" + critical;
+            }
+            if (!ApprovedEquipmentCatalog.TryGet(item.Id, out var entry) || !entry.PartDesign.HasValue) return null;
 
             var design = entry.PartDesign.Value;
             return part.Class switch

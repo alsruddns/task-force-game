@@ -337,7 +337,7 @@ namespace TaskForce.Rts
 
         private Text itemEnhancementText;
         private int itemEnhancementRows;
-        private (int HpSeconds, int MoveSeconds, float HpBonus, float MoveBonus, int MaxHp, float Walk, bool Korean)? shownItemEnhancements;
+        private (int HpSeconds, int MoveSeconds, float HpBonus, float MoveBonus, int MaxHp, float Walk, double CriticalPoints, bool Korean)? shownItemEnhancements;
 
         private int RefreshItemEnhancementStatus()
         {
@@ -348,18 +348,22 @@ namespace TaskForce.Rts
             var mobility = actor?.ReadItemEffect(ItemEffect.Mobility, now) ?? default;
             int hpSeconds = (int)System.Math.Ceiling(health.Remaining);
             int moveSeconds = (int)System.Math.Ceiling(mobility.Remaining);
-            int rows = (hpSeconds > 0 ? 1 : 0) + (moveSeconds > 0 ? 1 : 0);
+            double criticalPoints = actor?.EquipmentCriticalStatPoints ?? 0;
+            int rows = (hpSeconds > 0 ? 1 : 0) + (moveSeconds > 0 ? 1 : 0) + (criticalPoints > 0 ? 1 : 0);
             itemEnhancementText.gameObject.SetActive(rows > 0);
             if (rows == 0) return 0;
 
-            var state = (hpSeconds, moveSeconds, health.Bonus, mobility.Bonus, actor.Maximum, actor.WalkSpeed, UiText.IsKorean);
+            var state = (hpSeconds, moveSeconds, health.Bonus, mobility.Bonus, actor.Maximum, actor.WalkSpeed, criticalPoints, UiText.IsKorean);
             if (shownItemEnhancements == state) return rows;
             shownItemEnhancements = state;
             string hp = hpSeconds > 0
                 ? UiText.Get("ActiveHealthEnhancement", UiText.Get("ItemHealthUp"), hpSeconds, actor.Maximum, health.Bonus) : "";
             string move = moveSeconds > 0
                 ? UiText.Get("ActiveMobilityEnhancement", UiText.Get("ItemMobilityUp"), moveSeconds, actor.WalkSpeed, mobility.Bonus) : "";
-            itemEnhancementText.text = rows == 2 ? hp + "\n" + move : hp + move;
+            if (hpSeconds > 0 && moveSeconds > 0) hp += "\n";
+            string critical = criticalPoints > 0 ? UiText.Get("DetailsEquipmentCritical", criticalPoints) : "";
+            if (criticalPoints > 0 && (hpSeconds > 0 || moveSeconds > 0)) critical = "\n" + critical;
+            itemEnhancementText.text = hp + move + critical;
             return rows;
         }
 

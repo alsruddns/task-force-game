@@ -34,6 +34,10 @@ namespace TaskForce.Rts
 
         internal EquipmentDesignValues? EquippedCatalogStats => squadMember?.Inventory?.DisplayEquipment?.Definition.CatalogStats;
 
+        // Character-sheet points from the mounted F7 catalog item and the current optic.
+        internal double EquipmentCriticalStatPoints => (EquippedCatalogStats?.ApprovedCriticalPoints ?? 0) +
+            System.Math.Round((MountedPart(PartClass.Optic)?.Critical ?? 0) * 100d, 4);
+
         private float Buff(ItemEffect effect) => itemBuffs.TryGetValue(effect, out var buff) ? buff.Value : 0;
         internal double SkillCooldownFactorAt(double now) =>
             System.Math.Clamp(1d - Passive(ItemEffect.Communications) - Mathf.Max(RadioNetworkReductionAt(now), ActiveLeaderAura.CooldownReduction) -

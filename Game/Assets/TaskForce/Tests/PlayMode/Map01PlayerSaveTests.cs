@@ -11632,6 +11632,60 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator EquippedCatalogCriticalStatMatchesTooltipAndContinue()
+        {
+            const string slotName = "Equipment critical stat";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile(1000);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = slotName;
+            if (GameObject.Find("Unlock sniper")?.GetComponent<Button>()?.interactable == true) Click("Unlock sniper");
+            Click("Add Sniper (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+
+            var unit = command.SquadMembers.Single();
+            var actor = unit.GetComponent<Combatant>();
+            var selection = command.GetComponent<UnitSelection>();
+            selection.SelectSingle(unit, false);
+            Assert.That(actor.EquipmentCriticalStatPoints, Is.Zero);
+            foreach (string id in new[] { "primary.horizon", "primary.sentinel" })
+            {
+                var definition = InventoryCatalog.FindPickup(id);
+                Assert.That(UiText.DisplayEquipmentTooltip(definition), Does.Contain(UiText.Get("EncyclopediaDesignCritical", 15)));
+                Assert.That(unit.Inventory.TryStore(new ItemInstance(definition)), Is.True);
+                Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.DisplayEquipped));
+                Assert.That(actor.EquipmentCriticalStatPoints, Is.EqualTo(15));
+                if (id == "primary.horizon")
+                {
+                    Assert.That(command.UseInventorySlot(UnitInventory.PrimarySlot), Is.EqualTo(SupplyActionResult.DisplayUnequipped));
+                    Assert.That(actor.EquipmentCriticalStatPoints, Is.Zero);
+                    Assert.That(unit.Inventory.Drop(0, 1), Has.Length.EqualTo(1));
+                }
+            }
+            var pending = InventoryCatalog.FindPickup("primary.aegis");
+            Assert.That(pending.CatalogStats.Value.ApprovedCriticalPoints, Is.Null);
+            var optic = InventoryCatalog.FindPickup(EquipmentContent.AdvancedOpticId);
+            Assert.That(UiText.DisplayPartEffect(optic), Does.Contain(UiText.Get("EncyclopediaDesignCritical", 10)));
+            unit.Inventory.At(UnitInventory.PrimarySlot).ExchangePart(PartClass.Optic, new ItemInstance(optic));
+            Assert.That(actor.EquipmentCriticalStatPoints, Is.EqualTo(25));
+            Click("Unit Details Button");
+            yield return null;
+            Assert.That(GameObject.Find("Active item enhancements").GetComponent<Text>().text,
+                Does.Contain(UiText.Get("DetailsEquipmentCritical", 25)));
+
+            yield return SaveGeneratorAndReturn(profile, slotName);
+            (command, _) = ContinueGeneratorSave(profile, slotName);
+            Assert.That(command.SquadMembers.Single().GetComponent<Combatant>().EquipmentCriticalStatPoints, Is.EqualTo(25));
+        }
+
+        [UnityTest]
         public IEnumerator CatalogGearFarmsDisplaysMountsTransfersAndRestores(
             [Values("rifleman", "sniper", "engineer", "machine-gunner")] string role)
         {
