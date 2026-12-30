@@ -238,17 +238,42 @@ namespace TaskForce.Rts
             if (Training) command.SelectDevelopmentMember(member);
         }
 
+        internal DevelopmentRosterMember DetailMember => Training ? command.DevelopmentSkillMember : roster.Selected;
+
+        private void DrawTrainingSelectionSummary()
+        {
+            int selectedCount = command.DevelopmentSelectedUnits.Count;
+            if (selectedCount == 0)
+            {
+                GUILayout.Label(Local("선택된 대원이 없습니다.", "No squad member selected."));
+                return;
+            }
+
+            GUILayout.Label(Local("대원 선택", "Selected squad members") + $" ({selectedCount})");
+            foreach (var unit in command.DevelopmentSelectedUnits)
+                if (roster.StateFor(unit.DeploymentMember) is { } member)
+                    GUILayout.Label($"{member.Member.Name} · HP {member.Health:0.#}/{member.MaximumHealth} " +
+                        $"· MP {member.Energy:0.#}/{member.MaximumEnergy} " +
+                        $"· {Local("스태미나", "Stamina")} {member.Stamina:0.#}/{member.StaminaCapacity:0.#}");
+            GUILayout.Label(Local("스킬·장비 상세는 대원 한 명을 선택하세요.", "Select one squad member for skill and gear details."));
+        }
+
         private void DrawSelected()
         {
             detailScroll = GUILayout.BeginScrollView(detailScroll);
-            var state = roster.Selected;
-            if (state == null)
+            var state = DetailMember;
+            if (state == null && Training)
+            {
+                DrawTrainingSelectionSummary();
+                if (!string.IsNullOrEmpty(message)) GUILayout.Label(message);
+            }
+            else if (state == null)
             {
                 GUILayout.Label(Local("병과를 선택해 대원을 추가하세요.", "Select a class to add a squad member."));
             }
             else
             {
-                GUILayout.Label(state.Member.RoleId);
+                GUILayout.Label(Training ? $"{state.Member.Name} · {state.Member.RoleId}" : state.Member.RoleId);
                 GUILayout.Label($"HP {state.Health:0.#}/{state.MaximumHealth}   MP {state.Energy:0.#}/{state.MaximumEnergy}");
                 GUILayout.Label($"{Local("스태미나", "Stamina")} {state.Stamina:0.#}/{state.StaminaCapacity:0.#}   {Local("이동", "Move stat")} {state.Move:0.##}");
                 var design = state.Design;

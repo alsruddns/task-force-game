@@ -20,6 +20,7 @@ namespace TaskForce.Rts
         internal void OnTrainingSelectionChanged()
         {
             if (!InvestmentOpen) investmentOwner = null;
+            message = null;
             ResetTrainingExperienceInput();
             resonanceSelection.Clear();
         }

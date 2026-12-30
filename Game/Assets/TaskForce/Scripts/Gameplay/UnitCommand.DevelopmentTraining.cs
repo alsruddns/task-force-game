@@ -50,6 +50,7 @@ namespace TaskForce.Rts
         internal bool ReadDevelopmentSkillInput(bool investment, bool cancel, GrowthSkill? slot) =>
             developmentPanel?.HandleSkillInput(investment, cancel, slot) == true;
         internal IReadOnlyList<SquadUnit> DevelopmentTrainingUnits => trainingUnits;
+        internal IReadOnlyList<SquadUnit> DevelopmentSelectedUnits => selection.Selected;
         private static readonly ExperienceSharing DevelopmentExperienceSharing = new(MatchCoreRules.SharingRadius);
 
         internal List<UnitProgression> DevelopmentExperienceRecipients()
