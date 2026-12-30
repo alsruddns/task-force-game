@@ -190,13 +190,17 @@ namespace TaskForce.Rts
             {
                 var design = roster.Design(member.RoleId);
                 string label = design == null ? UiText.Role(member.RoleId, member.RoleLabel) : korean ? design.Korean : design.English;
-                string selected = roster.Selected?.Member == member ? "▸ " : "";
+                string selected = Training && command.IsDevelopmentMemberSelected(member) ? "✓ " :
+                    roster.Selected?.Member == member ? "▸ " : "";
                 string leader = roster.Formation.Leader == member ? Local(" (리더)", " (leader)") : "";
-                if (GUILayout.Button($"{selected}{member.Id}. {label}{leader}")) roster.Select(member);
+                if (GUILayout.Button($"{selected}{member.Id}. {label}{leader}")) SelectRosterMember(member);
             }
 
             if (roster.Started)
             {
+                GUI.enabled = !command.DevelopmentTrainingPaused;
+                if (GUILayout.Button(Local("분대 전체 선택", "Select entire squad"))) command.SelectDevelopmentSquad();
+                GUI.enabled = true;
                 if (GUILayout.Button(Local("새 편성", "New roster"))) ResetRoster();
             }
             else
@@ -211,6 +215,12 @@ namespace TaskForce.Rts
                 GUI.enabled = true;
             }
             GUILayout.EndVertical();
+        }
+
+        internal void SelectRosterMember(SquadFormation.Member member)
+        {
+            roster.Select(member);
+            if (Training) command.SelectDevelopmentMember(member);
         }
 
         private void DrawSelected()

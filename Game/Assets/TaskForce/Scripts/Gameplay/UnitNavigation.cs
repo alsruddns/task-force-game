@@ -41,6 +41,7 @@ namespace TaskForce.Rts
         internal bool ActionBlocked => developmentActionLocked || OccupiedStation != null ||
             (combatant != null && combatant.ActionBlocked);
 
+        internal float WalkSpeed => walkSpeed;
         internal float StaminaCapacity { get; private set; }
         internal float CheckpointStamina => sprintRemaining;
         internal void RestoreMovementState(SquadMemberCheckpoint saved, double now)

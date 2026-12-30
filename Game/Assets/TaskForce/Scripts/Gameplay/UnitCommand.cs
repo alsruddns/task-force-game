@@ -441,7 +441,8 @@ namespace TaskForce.Rts
         {
             IReadOnlyList<SquadUnit> units = selection.Selected;
             int count = units.Count;
-            if (ActiveEncounter?.MatchEnded == true) return Publish(MoveCommandStatus.InvalidDestination, 0, count);
+            if (ActiveEncounter?.MatchEnded == true || DevelopmentTrainingPaused)
+                return Publish(MoveCommandStatus.InvalidDestination, 0, count);
             if (count == 0)
                 return Publish(MoveCommandStatus.NoSelection, 0, 0);
 

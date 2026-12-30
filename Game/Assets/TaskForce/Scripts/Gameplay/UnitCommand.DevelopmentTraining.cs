@@ -9,7 +9,8 @@ namespace TaskForce.Rts
         private DevelopmentRosterPanel developmentPanel;
         private DevelopmentRoster trainingRoster;
         private readonly List<SquadUnit> trainingUnits = new();
-        private readonly Dictionary<SquadUnit, Vector3> trainingOriginals = new();
+        private readonly Dictionary<SquadUnit, (Vector3 Position, int Floor, float WalkSpeed, float StaminaBonus,
+            SquadMemberCheckpoint Movement)> trainingOriginals = new();
         private float previousTrainingTimeScale;
         internal bool DevelopmentMode => DevelopmentQaRequested || developmentPanel != null;
         internal bool DevelopmentTrainingActive => trainingRoster != null;
@@ -61,7 +62,16 @@ namespace TaskForce.Rts
                 if (roster.Expedition == null) return false;
             }
 
-            foreach (var unit in selection.Units) trainingOriginals.Add(unit, unit.transform.position);
+            foreach (var unit in selection.Units)
+            {
+                var movement = unit.Navigation;
+                trainingOriginals.Add(unit, (unit.transform.position, unit.SightFloor, movement.WalkSpeed,
+                    movement.StaminaCapacity - settings.MovementSettings.sprintCapacity, new SquadMemberCheckpoint
+                    {
+                        stamina = movement.CheckpointStamina, sprint = movement.SprintRequested,
+                        generalJumpRemaining = movement.GeneralJumpRemaining(Time.timeAsDouble)
+                    }));
+            }
             if (!EnsureDeploymentSlots(roster.Formation.Members.Count))
             {
                 trainingOriginals.Clear();
@@ -105,9 +115,10 @@ namespace TaskForce.Rts
                 unit.IsLeader = roster.Formation.Leader == state.Member;
                 unit.Progression = state.Progression;
                 unit.Inventory = state.Inventory;
-                unit.Navigation.ResetGeneralJumpCooldown();
+                unit.Navigation.Stop();
                 unit.Navigation.SetTrainingEnvironment(roster.Environment);
                 state.BindNavigation(unit.Navigation);
+                unit.Navigation.RestoreMovementState(new SquadMemberCheckpoint { stamina = state.StaminaCapacity }, 0);
                 trainingUnits.Add(unit);
             }
 
@@ -120,15 +131,23 @@ namespace TaskForce.Rts
         internal void SelectDevelopmentMember(SquadFormation.Member member, bool focusCamera = true)
         {
             var unit = trainingUnits.Find(candidate => candidate.DeploymentMember == member);
-            if (unit == null) return;
+            if (unit == null || !unit.isActiveAndEnabled || unit.HasExtracted) return;
             selection.SelectSingle(unit, false);
             if (focusCamera)
                 FindFirstObjectByType<RtsCameraController>()?.FocusMapPoint(unit.transform.position);
         }
 
+        internal void SelectDevelopmentSquad()
+        {
+            if (DevelopmentTrainingActive && !DevelopmentTrainingPaused) selection.SelectSquad();
+        }
+
+        internal bool IsDevelopmentMemberSelected(SquadFormation.Member member) =>
+            selection.Selected.Any(unit => unit.DeploymentMember == member);
+
         internal void ToggleDevelopmentSprint()
         {
-            if (!DevelopmentTrainingActive) return;
+            if (!DevelopmentTrainingActive || DevelopmentTrainingPaused) return;
             foreach (var unit in selection.Selected)
                 if (trainingRoster.StateFor(unit.DeploymentMember) is { DevelopmentFallInjuryRemaining: 0, DevelopmentActionLocked: false })
                     unit.Navigation.ToggleSprint();
@@ -170,7 +189,13 @@ namespace TaskForce.Rts
                 var unit = original.Key;
                 unit.gameObject.SetActive(true);
                 selection.Register(unit);
-                if (unit.Navigation.IsReady) unit.Navigation.Agent.Warp(original.Value);
+                var baseline = original.Value;
+                var movement = unit.Navigation;
+                if (movement.IsReady) movement.Agent.Warp(baseline.Position);
+                unit.SetSightFloor(baseline.Floor);
+                movement.SetWalkSpeed(baseline.WalkSpeed);
+                movement.SetStaminaBonus(baseline.StaminaBonus);
+                movement.RestoreMovementState(baseline.Movement, Time.timeAsDouble);
             }
             trainingOriginals.Clear();
             trainingUnits.Clear();
