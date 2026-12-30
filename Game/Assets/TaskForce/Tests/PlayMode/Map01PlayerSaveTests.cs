@@ -5159,29 +5159,44 @@ namespace TaskForce.Rts.Tests
             var id = encounter.SilenceEntityId;
             var marker = encounter.SilenceEntity;
             Assert.That(id, Is.Not.EqualTo(Guid.Empty));
-            Assert.That(marker.GetComponent<Combatant>(), Is.Null);
-            Assert.That(marker.GetComponentsInChildren<Collider>().Any(collider => collider.enabled), Is.False);
+            var creature = marker.GetComponent<Combatant>();
+            Assert.That(creature, Is.Not.Null);
+            Assert.That(creature.WorldEntityId, Is.EqualTo(id));
+            Assert.That(creature.Maximum, Is.EqualTo(20000));
+            Assert.That(creature.Monster.MovementStat, Is.EqualTo(3.1f));
+            Assert.That(creature.Monster.SizeTypeId, Is.EqualTo(CombatTypeId.Colossal));
+            Assert.That(creature.Current, Is.EqualTo(Order.Stop));
+            Assert.That(encounter.CreatureLives.Contains(id), Is.True);
+            Assert.That(encounter.SurvivalWaves.Generated.Total, Is.Zero);
             Assert.That(encounter.ActiveSkillSuppressedAt(marker.position), Is.True);
+            Assert.That(encounter.ActiveSkillSuppressedAt(marker.position + Vector3.right * 150), Is.True);
             Assert.That(encounter.ActiveSkillSuppressedAt(marker.position + Vector3.right * 151), Is.False);
             Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var home), Is.True);
             Assert.That(MapRoute.TryGround(new Vector2(-1050, -1000), out var away), Is.True);
             var actor = command.SquadMembers.Single().GetComponent<Combatant>();
             Assert.That(command.SquadMembers.Single().Navigation.Agent.Warp(home), Is.True);
-            marker.position = away;
+            var movement = marker.GetComponent<UnityEngine.AI.NavMeshAgent>();
+            Assert.That(movement.Warp(away), Is.True);
             Assert.That(actor.ActiveSkillSuppressed, Is.False);
-            marker.position = home;
+            Assert.That(movement.Warp(home), Is.True);
+            Assert.That(encounter.SpawnMonster(home, "silence"), Is.Null);
+            creature.ReceiveDirectHealthDamage(247.5, origin: MatchDamageOrigin.Status);
             Assert.That(actor.ActiveSkillSuppressed, Is.True);
             encounter.ObserveSilencePopulation(500, finalWave: false);
             Assert.That(encounter.SilenceEntity, Is.SameAs(marker));
 
-            const string save = "Neutral Silence event";
+            const string save = "Silence event creature";
             yield return SaveGeneratorAndReturn(profile, save);
             MapMatchCheckpoint saved;
             (command, saved) = ContinueGeneratorSave(profile, save);
             encounter = command.ActiveEncounter;
-            Assert.That(saved.entities.silenceEntity.id, Is.EqualTo(id.ToString("N")));
-            Assert.That(saved.entities.silenceEntity.definition, Is.EqualTo("silence"));
-            Assert.That(saved.entities.silenceEntity.sequence, Is.EqualTo(1));
+            Assert.That(saved.entities.silenceEntity.Present, Is.False);
+            var row = saved.entities.monsters.Single(value => value.source == MonsterSpawnSource.SilenceEvent);
+            Assert.That(row.id, Is.EqualTo(id.ToString("N")));
+            Assert.That(row.definition, Is.EqualTo("silence"));
+            Assert.That(row.silenceSequence, Is.EqualTo(1));
+            Assert.That(row.health, Is.EqualTo(19752.5));
+            Assert.That(encounter.SilenceEntity.GetComponent<Combatant>().CurrentHealth, Is.EqualTo(19752.5));
             Assert.That(saved.entities.silenceAura.active, Is.False);
             Assert.That(encounter.SilenceEntityId, Is.EqualTo(id));
             Assert.That(Vector3.Distance(encounter.SilenceEntity.position, home), Is.LessThan(.001));
@@ -5196,7 +5211,9 @@ namespace TaskForce.Rts.Tests
 
             Assert.That(encounter.RemoveSilenceEntity(Guid.NewGuid()), Is.False);
             Assert.That(actor.ActiveSkillSuppressed, Is.True);
-            Assert.That(encounter.RemoveSilenceEntity(id), Is.True);
+            creature = encounter.SilenceEntity.GetComponent<Combatant>();
+            creature.ReceiveDirectHealthDamage(creature.CurrentHealth, origin: MatchDamageOrigin.Status);
+            Assert.That(encounter.CreatureLives.Contains(id), Is.False);
             Assert.That(actor.ActiveSkillSuppressed, Is.False);
             encounter.ObserveSilencePopulation(550, finalWave: false);
             Assert.That(encounter.SilenceEntity, Is.Null);
@@ -5204,6 +5221,54 @@ namespace TaskForce.Rts.Tests
             encounter.ObserveSilencePopulation(401, finalWave: false);
             Assert.That(encounter.SilenceEntityId, Is.Not.EqualTo(Guid.Empty).And.Not.EqualTo(id));
             Assert.That(encounter.LastSilenceEventRequest, Is.EqualTo(("silence", 2L)));
+            var secondId = encounter.SilenceEntityId;
+            Assert.That(encounter.RemoveSilenceEntity(secondId), Is.True);
+            Assert.That(encounter.CreatureLives.Contains(secondId), Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator LegacySilenceMarkerRestoresAsOneEventCreature()
+        {
+            const string name = "Legacy Silence event";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+            encounter.ObserveSilencePopulation(401, finalWave: false);
+            var id = encounter.SilenceEntityId;
+            Assert.That(id, Is.Not.EqualTo(Guid.Empty));
+
+            yield return SaveGeneratorAndReturn(profile, name);
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(command.PlayerSaves.List(MatchSaveType.Manual, out var slots), Is.EqualTo(CheckpointStatus.Ok));
+            var slot = slots.Single(value => value.Name == name);
+            Assert.That(command.PlayerSaves.Read(MatchSaveType.Manual, slot.Id, false, profile, out var legacy),
+                Is.EqualTo(CheckpointStatus.Ok));
+            var row = legacy.entities.monsters.Single(value => value.source == MonsterSpawnSource.SilenceEvent);
+            legacy.entities.monsters = legacy.entities.monsters.Where(value => value != row).ToArray();
+            legacy.entities.silenceEntity = new SilenceEntityCheckpoint
+            {
+                id = row.id, definition = row.definition, sequence = row.silenceSequence,
+                position = row.position, floor = row.floor
+            };
+            var store = new MatchCheckpointStore(Path.Combine(folder, "Manual"));
+            Assert.That(store.Write(slot.Id, legacy), Is.EqualTo(CheckpointStatus.Ok));
+
+            (command, _) = ContinueGeneratorSave(profile, name);
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter.SilenceEntityId, Is.EqualTo(id));
+            Assert.That(encounter.Actors.Count(creature => creature.Alive && creature.WorldEntityId == id), Is.EqualTo(1));
+            Assert.That(encounter.SilenceEntity.GetComponent<Combatant>().CurrentHealth, Is.EqualTo(20000));
+            Assert.That(encounter.ActiveSkillSuppressedAt(encounter.SilenceEntity.position), Is.True);
+            Assert.That(encounter.CaptureCheckpoint(out var migrated), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(migrated.entities.silenceEntity.Present, Is.False);
+            Assert.That(migrated.entities.monsters.Single(value => value.source == MonsterSpawnSource.SilenceEvent).id,
+                Is.EqualTo(id.ToString("N")));
         }
 
         [UnityTest]

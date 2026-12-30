@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
-    internal enum MonsterSpawnSource { Independent, Wave, Roaming, IndependentDirect, HiveSummon }
+    internal enum MonsterSpawnSource { Independent, Wave, Roaming, IndependentDirect, HiveSummon, SilenceEvent }
     internal enum SupplySource { Fixed, Farm, Dropped, RadioSupport, ScheduledFarmQa }
     internal enum SupplyStorage { Treatment, Equipment, Loose }
 
@@ -54,11 +54,16 @@ namespace TaskForce.Rts
 
             WaveGradeCounts aliveWave = default;
             int aliveRoam = 0;
-            bool hasDirect = false, hasDirectWave = false;
+            bool hasDirect = false, hasDirectWave = false, hasSilence = silenceEntity.Present;
             foreach (var row in monsters)
             {
                 if (row?.Valid != true || !WorldIdentity.Add(row.id, ids) ||
                     (!string.IsNullOrEmpty(row.targetUnit) && !units.Contains(row.targetUnit))) return false;
+                if (row.source == MonsterSpawnSource.SilenceEvent)
+                {
+                    if (hasSilence || silenceAura.active || row.silenceSequence != match.silenceEvent.requests) return false;
+                    hasSilence = true;
+                }
                 hasDirect |= row.source == MonsterSpawnSource.IndependentDirect;
                 hasDirectWave |= row.UsesDirectWaveMovement;
                 if (row.source == MonsterSpawnSource.Wave)
@@ -172,6 +177,7 @@ namespace TaskForce.Rts
         public int floor, grade, generation, targetGeneration, miniBossHealth, wave;
         public string spawnPoint, hiveSummonOwner;
         public bool usesCatalog, hiveSummonArmed;
+        public long silenceSequence;
         public double hiveSummonRemaining;
         public Vector3 position, facing, destination;
         public bool hasDestination, stopped;
@@ -197,7 +203,8 @@ namespace TaskForce.Rts
             wave == 0 && string.IsNullOrEmpty(spawnPoint) && string.IsNullOrEmpty(region) &&
             string.IsNullOrEmpty(targetUnit) && targetGeneration == 0 && order == Order.Stop &&
             shield == 0 && shieldMaximum == 0 && vulnerability == 0 && vulnerabilityRemaining == 0 &&
-            healthLossMoveRemaining == 0 && creatureIdleSeconds == 0 && ValidHiveSummon && !stopped && DirectMovement.Valid &&
+            healthLossMoveRemaining == 0 && creatureIdleSeconds == 0 && ValidHiveSummon && ValidSilenceEvent &&
+            !stopped && DirectMovement.Valid &&
             NeutralCreatureCheckpoint.TryDefinition(definition, out var entry) &&
             grade == entry.Grade && maximum == entry.Health && double.IsFinite(health) && health > 0 && health <= maximum;
 
@@ -221,7 +228,13 @@ namespace TaskForce.Rts
             (source == MonsterSpawnSource.HiveSummon ? usesCatalog && grade == 2 && hiveSummonOwner != id &&
                 Guid.TryParseExact(hiveSummonOwner, "N", out var owner) && owner != Guid.Empty : string.IsNullOrEmpty(hiveSummonOwner));
 
-        private bool ValidMatchCreature => ValidHiveSummon && floor > 0 && grade is >= 1 and <= 4 && generation > 0 && targetGeneration >= 0 && miniBossHealth >= 0 &&
+        private bool ValidSilenceEvent => source == MonsterSpawnSource.SilenceEvent
+            ? usesCatalog && definition == Map01MonsterDesignCatalog.SilenceId && grade == 4 &&
+                silenceSequence > 0 && miniBossHealth == 0 && (order is Order.Stop or Order.Move) &&
+                string.IsNullOrEmpty(targetUnit) && targetGeneration == 0
+            : silenceSequence == 0 && definition != Map01MonsterDesignCatalog.SilenceId;
+
+        private bool ValidMatchCreature => ValidHiveSummon && ValidSilenceEvent && floor > 0 && grade is >= 1 and <= 4 && generation > 0 && targetGeneration >= 0 && miniBossHealth >= 0 &&
             !string.IsNullOrWhiteSpace(definition) && Enum.IsDefined(typeof(Order), order) &&
             Enum.IsDefined(typeof(MonsterSpawnSource), source) && CheckpointNumber.Vector(position) &&
             CheckpointNumber.Vector(facing) && CheckpointNumber.Vector(destination) && CheckpointNumber.Time(maximum) &&

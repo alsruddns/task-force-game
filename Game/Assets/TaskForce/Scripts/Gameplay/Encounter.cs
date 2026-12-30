@@ -628,9 +628,10 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal Combatant SpawnResolved(Vector3 point, int miniBossHealth = 0, MonsterDefinition monster = null)
+        internal Combatant SpawnResolved(Vector3 point, int miniBossHealth = 0, MonsterDefinition monster = null,
+            bool specialEvent = false)
         {
-            if (monster != null && !monster.CanSpawn) return null;
+            if (specialEvent ? monster?.CanSpawnSpecialEvent != true : monster != null && !monster.CanSpawn) return null;
             Combatant enemy;
             if (!pool.TryPop(out enemy))
             {
@@ -721,6 +722,11 @@ namespace TaskForce.Rts
         {
             spottedEnemies.Remove(enemy);
             enemyDetectors.Remove(enemy);
+            if (enemy == silenceActor)
+            {
+                CreatureLives.Remove(enemy.WorldEntityId, SurvivalWaves);
+                silenceActor = null;
+            }
             if (enemy.Monster?.NearbyAura.Radius > 0) monsterAuraSources.Remove(enemy);
             if (enemy.Monster?.IlluminationSuppressionRadius > 0) illuminationSuppressors.Remove(enemy);
             WaveDemo?.Remove(enemy);

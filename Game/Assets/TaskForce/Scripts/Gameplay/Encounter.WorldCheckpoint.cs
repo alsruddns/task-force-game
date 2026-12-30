@@ -45,7 +45,7 @@ namespace TaskForce.Rts
                 environmentParts = CaptureEnvironmentParts(),
                 treeVariants = CaptureTreeVariants(),
                 monsterDefeatFields = CaptureMonsterDefeatFields(now),
-                silenceAura = silenceAura, silenceEntity = CaptureSilenceEntity(),
+                silenceAura = silenceAura,
                 farm = Farming.Capture(positionRandom), scheduledLoot = CaptureScheduledLoot()
             };
         }
@@ -85,6 +85,16 @@ namespace TaskForce.Rts
             {
                 if (!TryRestoreMonster(monster, result, checkpoint.waves, now)) return false;
             }
+            // Older checkpoints represented Silence as a separate marker with no HP state.
+            if (saved.silenceEntity.Present)
+            {
+                var marker = saved.silenceEntity;
+                if (!TryResolveSpawnPoint(marker.position, out var resolved) || !CheckpointPoint(resolved, marker.floor))
+                    return false;
+                marker.position = resolved;
+                if (!TryRestoreMonster(SilenceMonsterCheckpoint(marker), result, checkpoint.waves, now)) return false;
+            }
+
             // v2 used a separate list. Normalize it into the same validated loader as current monster records.
             if (saved.neutralCreatures != null)
                 foreach (var move in saved.neutralCreatures)
@@ -197,7 +207,8 @@ namespace TaskForce.Rts
 
         private bool TryRestoreMonster(MonsterCheckpoint row, RestoredWorld restored, SurvivalWaveState waves, double now)
         {
-            var definition = row.usesCatalog ? MonsterCatalog.Live.Find(row.definition) : null;
+            var definition = row.source == MonsterSpawnSource.SilenceEvent ? MonsterDefinition.SilenceEventCreature :
+                row.usesCatalog ? MonsterCatalog.Live.Find(row.definition) : null;
             if (row.source == MonsterSpawnSource.IndependentDirect)
             {
                 if (!row.DirectMovement.Fits(supportMap.Bounds)) return false;
@@ -209,7 +220,8 @@ namespace TaskForce.Rts
                 (row.hasDestination && !supportMap.Bounds.Contains(MapRoute.Flat(row.destination)))) return false;
             if (row.usesCatalog ? definition == null || definition.Grade != row.grade ||
                 (row.UsesDirectWaveMovement ? !SurvivalWaves.AllowsDirectWaveCreature(waves, row.wave, definition) ||
-                    !row.DirectMovement.Fits(supportMap.Bounds) : !definition.CanSpawn) :
+                    !row.DirectMovement.Fits(supportMap.Bounds) :
+                    row.source == MonsterSpawnSource.SilenceEvent ? !definition.CanSpawnSpecialEvent : !definition.CanSpawn) :
                 row.definition != Config.infected.id || row.grade != Config.infected.monsterGrade ||
                 row.source != MonsterSpawnSource.Independent) return false;
             double maximum = row.miniBossHealth > 0 ? row.miniBossHealth : definition?.Health ?? Config.infected.health;

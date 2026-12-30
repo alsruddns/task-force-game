@@ -62,6 +62,23 @@ namespace TaskForce.Rts
         internal readonly double InjuryChance;
         internal readonly bool ExcludedFromLegacyPools;
         internal bool CanSpawn => Habitat == MonsterHabitat.Ground && Attack.HasValue;
+        internal bool CanSpawnSpecialEvent => Id == Map01MonsterDesignCatalog.SilenceId;
+        internal static readonly MonsterDefinition SilenceEventCreature = CreateSilenceEventCreature();
+
+        private static MonsterDefinition CreateSilenceEventCreature()
+        {
+            var design = Map01MonsterDesignCatalog.Silence;
+            var entry = new MonsterCatalogAsset.Entry
+            {
+                id = design.Id, habitat = design.Habitat, grade = design.Grade,
+                health = design.Health, movementStat = design.MovementStat.Value,
+                sizeTypeId = design.SizeTypeId, defenseTypeId = design.DefenseTypeId
+            };
+            return new MonsterDefinition(entry, new MonsterCatalogAsset.Grade
+            {
+                level = design.Grade, xpHundredths = design.Experience.Value * 100
+            }, design);
+        }
         internal bool CanSpawnDirectWave => MovementStat > 0 && (Habitat, Grade, Id) is
             (MonsterHabitat.Air, 1, "infected-crow") or (MonsterHabitat.Air, 2, "mutant-bat") or
             (MonsterHabitat.Air, 3, "flying-experiment") or (MonsterHabitat.Air, 4, "storm-wyvern") or
@@ -101,7 +118,7 @@ namespace TaskForce.Rts
             Defense = design != null ? design.Defense : Habitat == MonsterHabitat.Ground ? (int?)entry.defense : null;
             CriticalDefense = design != null ? design.CriticalDefensePercent / 100f :
                 Habitat == MonsterHabitat.Ground ? (float?)entry.criticalDefensePercent / 100f : null;
-            if (Habitat == MonsterHabitat.Ground)
+            if (Habitat == MonsterHabitat.Ground && !CanSpawnSpecialEvent)
             {
                 Attack = new AttackProfile(entry.attackMin, entry.attackMax, grade.accuracyPercent / 100d,
                     grade.criticalPercent / 100d, grade.criticalDamagePercent / 100d);

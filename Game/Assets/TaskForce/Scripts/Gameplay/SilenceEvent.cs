@@ -64,22 +64,20 @@ namespace TaskForce.Rts
     {
         private SilenceEventState silenceEvent = SilenceEventState.Start();
         private SilenceAuraMarker silenceAura;
-        private GameObject silenceEntity;
-        private Guid silenceEntityId;
-        private long silenceEntitySequence;
-        internal Transform SilenceEntity => silenceEntity != null ? silenceEntity.transform : null;
-        internal Guid SilenceEntityId => silenceEntity != null ? silenceEntityId : Guid.Empty;
+        private Combatant silenceActor;
+        private bool HasLiveSilence => silenceActor != null && silenceActor.Alive;
+        internal Transform SilenceEntity => HasLiveSilence ? silenceActor.transform : null;
+        internal Guid SilenceEntityId => HasLiveSilence ? silenceActor.WorldEntityId : Guid.Empty;
 
         internal bool ActiveSkillSuppressedAt(Vector3 point)
         {
-            if (silenceEntity == null) return silenceAura.Covers(point);
-            return silenceEntity.activeInHierarchy &&
-                new SilenceAuraMarker { active = true, center = silenceEntity.transform.position }.Covers(point);
+            if (!HasLiveSilence) return silenceAura.Covers(point);
+            return new SilenceAuraMarker { active = true, center = silenceActor.transform.position }.Covers(point);
         }
 
         internal bool SetSilenceAuraMarker(Vector3? center)
         {
-            if (silenceEntity != null) return false;
+            if (HasLiveSilence) return false;
             var marker = center.HasValue ? new SilenceAuraMarker { active = true, center = center.Value } : default;
             if (!ValidSilenceAura(marker)) return false;
             silenceAura = marker;
@@ -104,7 +102,8 @@ namespace TaskForce.Rts
                     actor.IsRoaming && actor.MonsterGrade >= 2);
             }
             var waves = SurvivalWaves.Active;
-            return (long)waves.level2 + waves.level3 + waves.level4 + activeHigherGradeRoaming + CreatureLives.ActiveHiveSummons;
+            return (long)waves.level2 + waves.level3 + waves.level4 + activeHigherGradeRoaming +
+                CreatureLives.ActiveHiveSummons + (HasLiveSilence ? 1 : 0);
         }
 
         private void ObserveSilenceEvent()
@@ -115,53 +114,54 @@ namespace TaskForce.Rts
 
         internal void ObserveSilencePopulation(long active, bool finalWave)
         {
-            if (MatchEnded || !silenceEvent.Observe(active, finalWave, hasActiveSilence: silenceEntity != null)) return;
-            // Use existing authored ground anchors without enqueuing a regular wave or creating a combat actor.
+            if (MatchEnded || !silenceEvent.Observe(active, finalWave, hasActiveSilence: HasLiveSilence)) return;
+            // Reuse the existing event anchors and ground factory without consuming a regular wave slot.
             if (supportMap == null) return;
             foreach (var anchor in supportMap.wavePoints)
             {
                 if (!supportMap.Bounds.Contains(MapRoute.Flat(anchor)) || !MapRoute.TryGround(anchor, out var point) ||
-                    !supportMap.Bounds.Contains(MapRoute.Flat(point))) continue;
-                CreateSilenceEntity(Guid.NewGuid(), silenceEvent.requests, point);
+                    !TryResolveSpawnPoint(point, out var resolved) ||
+                    !supportMap.Bounds.Contains(MapRoute.Flat(resolved))) continue;
+                var creature = SpawnResolved(resolved, monster: MonsterDefinition.SilenceEventCreature, specialEvent: true);
+                if (creature != null) RegisterSilenceActor(creature, silenceEvent.requests);
                 break;
             }
         }
 
-        private void CreateSilenceEntity(Guid id, long sequence, Vector3 point)
+        private bool RegisterSilenceActor(Combatant actor, long sequence)
         {
-            var design = Map01MonsterDesignCatalog.Silence;
-            silenceEntity = NeutralCreaturePlacement.CreateMarker(transform, design.DisplayName, point, design);
-            silenceEntityId = id;
-            silenceEntitySequence = sequence;
+            if (HasLiveSilence || actor.Monster?.CanSpawnSpecialEvent != true || sequence <= 0 ||
+                !CreatureLives.TryRegister(actor.WorldEntityId, actor.MonsterGrade, actor.CurrentHealth, MonsterSpawnSource.SilenceEvent))
+                return false;
+
+            actor.SilenceEventSequence = sequence;
+            silenceActor = actor;
             silenceAura = default;
+            return true;
         }
 
         internal bool RemoveSilenceEntity(Guid id)
         {
-            if (silenceEntity == null || id != silenceEntityId) return false;
-            silenceEntity.SetActive(false);
-            Destroy(silenceEntity);
-            silenceEntity = null;
-            silenceEntityId = Guid.Empty;
-            silenceEntitySequence = 0;
+            if (!HasLiveSilence || id != silenceActor.WorldEntityId) return false;
+            var creature = silenceActor;
+            creature.gameObject.SetActive(false);
+            Recycle(creature);
             return true;
         }
 
-        private SilenceEntityCheckpoint CaptureSilenceEntity()
+        private static MonsterCheckpoint SilenceMonsterCheckpoint(SilenceEntityCheckpoint marker)
         {
-            if (silenceEntity == null) return default;
-            var position = silenceEntity.transform.position;
-            return new SilenceEntityCheckpoint
+            var definition = MonsterDefinition.SilenceEventCreature;
+            return new MonsterCheckpoint
             {
-                id = silenceEntityId.ToString("N"), definition = Map01MonsterDesignCatalog.SilenceId,
-                sequence = silenceEntitySequence, position = position, floor = CheckpointFloor(position)
+                id = marker.id, definition = definition.Id, silenceSequence = marker.sequence,
+                source = MonsterSpawnSource.SilenceEvent, usesCatalog = true,
+                habitat = definition.Habitat, floor = marker.floor, position = marker.position,
+                generation = 1, grade = definition.Grade, order = Order.Stop,
+                health = definition.Health, maximum = definition.Health
             };
         }
 
-        private void RestoreSilenceEntity(SilenceEntityCheckpoint saved)
-        {
-            if (saved.Present) CreateSilenceEntity(Guid.ParseExact(saved.id, "N"), saved.sequence, saved.position);
-        }
 
         private void RestoreSilenceEvent(SilenceEventState saved)
         {

@@ -10,6 +10,7 @@ namespace TaskForce.Rts
         internal Guid WorldEntityId { get; private set; }
         internal int SpawnWave { get; set; }
         internal string SpawnPointId { get; set; }
+        internal long SilenceEventSequence { get; set; }
         internal Guid HiveSummonOwnerId { get; set; }
         internal double? HiveSummonDueAt { get; set; }
 
@@ -20,6 +21,7 @@ namespace TaskForce.Rts
             WorldEntityId = Guid.ParseExact(saved.id, "N");
             SpawnWave = saved.wave;
             SpawnPointId = saved.spawnPoint;
+            SilenceEventSequence = saved.silenceSequence;
             HiveSummonOwnerId = saved.source == MonsterSpawnSource.HiveSummon ? Guid.ParseExact(saved.hiveSummonOwner, "N") : Guid.Empty;
             HiveSummonDueAt = saved.hiveSummonArmed ? now + saved.hiveSummonRemaining : null;
             generation = saved.generation;
@@ -70,7 +72,9 @@ namespace TaskForce.Rts
                 habitat = Monster?.Habitat ?? MonsterHabitat.Ground, heightOffset = direct.heightOffset,
                 facing = transform.eulerAngles,
                 source = IsRoaming ? MonsterSpawnSource.Roaming : SpawnWave > 0 ? MonsterSpawnSource.Wave :
-                    HiveSummonOwnerId != Guid.Empty ? MonsterSpawnSource.HiveSummon : MonsterSpawnSource.Independent,
+                    HiveSummonOwnerId != Guid.Empty ? MonsterSpawnSource.HiveSummon :
+                    SilenceEventSequence > 0 ? MonsterSpawnSource.SilenceEvent : MonsterSpawnSource.Independent,
+                silenceSequence = SilenceEventSequence,
                 hiveSummonOwner = HiveSummonOwnerId == Guid.Empty ? null : HiveSummonOwnerId.ToString("N"),
                 hiveSummonArmed = HiveSummonDueAt.HasValue,
                 hiveSummonRemaining = HiveSummonDueAt is double due ? CheckpointNumber.Remaining(due, now) : 0,

@@ -127,12 +127,15 @@ namespace TaskForce.Rts
                 }
                 var actor = row.UsesDirectWaveMovement
                     ? SpawnDirectWaveCreature(row.position, entry.Definition)
-                    : SpawnResolved(row.position, row.miniBossHealth, entry.Definition);
+                    : SpawnResolved(row.position, row.miniBossHealth, entry.Definition,
+                        specialEvent: row.source == MonsterSpawnSource.SilenceEvent);
                 if (actor == null || !actor.RestoreMonster(entry, now))
                     return ResumeGeometryError("monster", row.id, row.position);
                 if (row.source is MonsterSpawnSource.Wave or MonsterSpawnSource.HiveSummon &&
                     !CreatureLives.TryRegister(actor.WorldEntityId, row.grade, row.health, row.source))
                     return ResumeGeometryError("creature identity", row.id, row.position);
+                if (row.source == MonsterSpawnSource.SilenceEvent && !RegisterSilenceActor(actor, row.silenceSequence))
+                    return ResumeGeometryError("Silence", row.id, row.position);
                 monsters.Add(row.id, actor);
                 actor.RestoreTarget(Find(allies, row.targetUnit), row.targetGeneration);
             }
@@ -161,7 +164,6 @@ namespace TaskForce.Rts
                 Subtitles.ObserveSelection(checkpointSelection.Selected[0].UnitId, null, null, null, now, allow: false);
             ApplyTreeVariants(saved.entities.treeVariants);
             RestoreSilenceEvent(saved.silenceEvent);
-            RestoreSilenceEntity(saved.entities.silenceEntity);
             RestoreMonsterDefeatFields(saved.entities.monsterDefeatFields, now);
             SyncRegionalWeather();
             return CheckpointStatus.Ok;
