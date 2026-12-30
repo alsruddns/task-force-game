@@ -42,7 +42,7 @@ namespace TaskForce.Rts
 
             new("titan", 4, 30000, 200, 250, 3f, 70, 35, size: Colossal, armor: HeavyArmor),
             new("alpha-predator", 4, 18000, 220, 260, 3f, 40, 25),
-            new("hive-mother", 4, 35000, 200, 230, 3.1f, 50, 30),
+            new("hive-mother", 4, 35000, 200, 230, 3.1f, 50, 30, summonCount: 100, summonInterval: 60),
             new("storm-wyvern", 4, 20000, 220, 260, 3.1f, 35, 25, habitat: Air),
             new("colossus", 4, 60000, 250, 300, 3f, 80, 30),
             new("leviathan", 4, 45000, 230, 280, 3f, 45, 25),
@@ -145,6 +145,8 @@ namespace TaskForce.Rts
         internal MonsterDefeatEffect DefeatEffect { get; }
         internal double IdleConcealmentDelay { get; }
         internal float IlluminationSuppressionRadius { get; }
+        internal int SummonCount { get; }
+        internal double SummonInterval { get; }
         // Concept key only. It does not resolve or load a Unity art asset.
         internal string VisualConceptId => "cosmic-horror/" + Id;
 
@@ -154,7 +156,8 @@ namespace TaskForce.Rts
             bool provisionalHealth = false, float? bodyLengthMeters = null, string displayName = null, int? experience = null,
             float healthLossMoveBonus = 0, double healthLossMoveDuration = 0, double healthLossReduction = 0,
             double healthLossReductionThreshold = 1, MonsterAura nearbyAura = default, MonsterDefeatEffect defeatEffect = default,
-            double idleConcealmentDelay = 0, float illuminationSuppressionRadius = 0)
+            double idleConcealmentDelay = 0, float illuminationSuppressionRadius = 0,
+            int summonCount = 0, double summonInterval = 0)
         {
             Id = id;
             DisplayName = displayName;
@@ -168,6 +171,8 @@ namespace TaskForce.Rts
             DefeatEffect = defeatEffect;
             IdleConcealmentDelay = idleConcealmentDelay;
             IlluminationSuppressionRadius = illuminationSuppressionRadius;
+            SummonCount = summonCount;
+            SummonInterval = summonInterval;
             Grade = grade;
             Health = health;
             AttackMin = attackMin;

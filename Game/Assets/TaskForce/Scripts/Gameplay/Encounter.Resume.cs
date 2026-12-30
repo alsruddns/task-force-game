@@ -130,7 +130,7 @@ namespace TaskForce.Rts
                     : SpawnResolved(row.position, row.miniBossHealth, entry.Definition);
                 if (actor == null || !actor.RestoreMonster(entry, now))
                     return ResumeGeometryError("monster", row.id, row.position);
-                if (row.source == MonsterSpawnSource.Wave &&
+                if (row.source is MonsterSpawnSource.Wave or MonsterSpawnSource.HiveSummon &&
                     !CreatureLives.TryRegister(actor.WorldEntityId, row.grade, row.health, row.source))
                     return ResumeGeometryError("creature identity", row.id, row.position);
                 monsters.Add(row.id, actor);

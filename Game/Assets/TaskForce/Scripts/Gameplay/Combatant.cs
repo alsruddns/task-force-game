@@ -260,6 +260,8 @@ namespace TaskForce.Rts
                 WorldEntityId = System.Guid.NewGuid();
                 SpawnWave = 0;
                 SpawnPointId = null;
+                HiveSummonOwnerId = System.Guid.Empty;
+                HiveSummonDueAt = null;
                 reward.BeginLife(generation);
             }
             miniBossHealth = Enemy ? bossHealth : 0;

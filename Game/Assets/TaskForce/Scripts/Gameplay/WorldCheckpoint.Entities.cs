@@ -10,6 +10,8 @@ namespace TaskForce.Rts
         internal Guid WorldEntityId { get; private set; }
         internal int SpawnWave { get; set; }
         internal string SpawnPointId { get; set; }
+        internal Guid HiveSummonOwnerId { get; set; }
+        internal double? HiveSummonDueAt { get; set; }
 
         internal bool RestoreMonster(RestoredMonster restored, double now)
         {
@@ -18,6 +20,8 @@ namespace TaskForce.Rts
             WorldEntityId = Guid.ParseExact(saved.id, "N");
             SpawnWave = saved.wave;
             SpawnPointId = saved.spawnPoint;
+            HiveSummonOwnerId = saved.source == MonsterSpawnSource.HiveSummon ? Guid.ParseExact(saved.hiveSummonOwner, "N") : Guid.Empty;
+            HiveSummonDueAt = saved.hiveSummonArmed ? now + saved.hiveSummonRemaining : null;
             generation = saved.generation;
             reward.BeginLife(generation);
             health = saved.health;
@@ -65,7 +69,11 @@ namespace TaskForce.Rts
                 floor = floor, position = UsesDirectCreatureMovement ? direct.anchor : transform.position,
                 habitat = Monster?.Habitat ?? MonsterHabitat.Ground, heightOffset = direct.heightOffset,
                 facing = transform.eulerAngles,
-                source = IsRoaming ? MonsterSpawnSource.Roaming : SpawnWave > 0 ? MonsterSpawnSource.Wave : MonsterSpawnSource.Independent,
+                source = IsRoaming ? MonsterSpawnSource.Roaming : SpawnWave > 0 ? MonsterSpawnSource.Wave :
+                    HiveSummonOwnerId != Guid.Empty ? MonsterSpawnSource.HiveSummon : MonsterSpawnSource.Independent,
+                hiveSummonOwner = HiveSummonOwnerId == Guid.Empty ? null : HiveSummonOwnerId.ToString("N"),
+                hiveSummonArmed = HiveSummonDueAt.HasValue,
+                hiveSummonRemaining = HiveSummonDueAt is double due ? CheckpointNumber.Remaining(due, now) : 0,
                 wave = SpawnWave, spawnPoint = SpawnPointId, region = RoamingRegion, regionBounds = roamingRegionBounds,
                 hasDestination = destination, destination = destination ? movement.Destination : default,
                 stopped = onMesh && agent.isStopped, order = Current, targetUnit = Target?.InstallationOwner?.UnitId,

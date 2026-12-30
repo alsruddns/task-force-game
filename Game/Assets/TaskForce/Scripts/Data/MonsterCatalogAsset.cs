@@ -52,6 +52,8 @@ namespace TaskForce.Rts
         internal readonly MonsterDefeatEffect DefeatEffect;
         internal readonly double IdleConcealmentDelay;
         internal readonly float IlluminationSuppressionRadius;
+        internal readonly int SummonCount;
+        internal readonly double SummonInterval;
         internal readonly int? Defense;
         internal readonly float? BodyLengthMeters;
         internal readonly float? CriticalDefense;
@@ -90,6 +92,8 @@ namespace TaskForce.Rts
             DefeatEffect = design?.DefeatEffect ?? default;
             IdleConcealmentDelay = design?.IdleConcealmentDelay ?? 0;
             IlluminationSuppressionRadius = design?.IlluminationSuppressionRadius ?? 0;
+            SummonCount = design?.SummonCount ?? 0;
+            SummonInterval = design?.SummonInterval ?? 0;
             AttackInterval = design?.AttackInterval ?? grade.attackInterval;
             legacyCheckpointHealth = entry.legacyCheckpointHealth;
             InjuryChance = grade.injuryPercent / 100d;

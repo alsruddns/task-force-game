@@ -218,6 +218,7 @@ namespace TaskForce.Rts
                 ? definition.AcceptsCheckpointMaximum(row.maximum)
                 : row.maximum == maximum;
             if (!knownMaximum || row.shieldMaximum != shieldMaximum ||
+                (row.hiveSummonArmed && !(definition?.SummonCount > 0)) ||
                 row.healthLossMoveRemaining > (definition?.HealthLossMoveDuration ?? 0) ||
                 row.creatureIdleSeconds > (definition?.IdleConcealmentDelay ?? 0)) return false;
             if (row.source == MonsterSpawnSource.Roaming &&

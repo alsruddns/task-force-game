@@ -14148,6 +14148,104 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator HiveSummonFixtureKeepsExtraCreaturesSeparateAndRestoresOnce()
+        {
+            const string name = "Hive summons explicit plan";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var (wave, _) = SpawnRegularWaveFixture(command, "hive-mother");
+            var owner = encounter.Actors.First(creature => creature.Alive && creature.SpawnWave == wave &&
+                creature.Monster.Id == "hive-mother");
+            var ownerId = owner.WorldEntityId;
+            Assert.That(owner.HiveSummonDueAt, Is.Null, "An unapproved first deadline is not armed by a normal wave.");
+            Assert.That(owner.Monster.SummonCount, Is.EqualTo(100));
+            Assert.That(owner.Monster.SummonInterval, Is.EqualTo(60));
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var firstPoint), Is.True);
+            Assert.That(MapRoute.TryGround(new Vector2(-1030, -1200), out var secondPoint), Is.True);
+            // These explicit test placements and initial deadline do not define a match distribution.
+            var placement = Enumerable.Range(0, 100).Select(i => i < 50
+                ? (Definition: "mutant-hound", Point: firstPoint)
+                : (Definition: "infected-enhanced", Point: secondPoint)).ToArray();
+            var invalidPlan = placement.ToArray();
+            invalidPlan[^1].Point = new Vector3(100000, 0, 100000);
+
+            double now = Time.timeAsDouble;
+            var planned = encounter.SurvivalWaves.Planned;
+            var generated = encounter.SurvivalWaves.Generated;
+            var active = encounter.SurvivalWaves.Active;
+            long penaltyCount = encounter.CountActiveForSilence();
+            encounter.ReadDiagnosticPopulation(out _, out int population, out _);
+            Assert.That(encounter.TryFulfillHiveSummon(owner, now, placement), Is.False);
+            Assert.That(encounter.TryArmHiveSummon(owner, now, firstDelay: 0), Is.True);
+            Assert.That(encounter.TryArmHiveSummon(owner, now, firstDelay: 0), Is.False);
+            Assert.That(encounter.TryFulfillHiveSummon(owner, now - .01, placement), Is.False);
+            Assert.That(encounter.TryFulfillHiveSummon(owner, now, invalidPlan), Is.False);
+            Assert.That(encounter.CreatureLives.ActiveHiveSummons, Is.Zero);
+            Assert.That(encounter.TryFulfillHiveSummon(owner, now, placement), Is.True);
+            Assert.That(encounter.TryFulfillHiveSummon(owner, now, placement), Is.False);
+            var children = QuietChildren();
+            Assert.That(children.Length, Is.EqualTo(100));
+            Assert.That(children.All(creature => creature.MonsterGrade == 2 && creature.SpawnWave == 0), Is.True);
+            Assert.That(children.Select(creature => creature.WorldEntityId).Distinct().Count(), Is.EqualTo(100));
+            Assert.That(encounter.CreatureLives.ActiveHiveSummons, Is.EqualTo(100));
+            Assert.That(encounter.CountActiveForSilence(), Is.EqualTo(penaltyCount + 100));
+            encounter.ReadDiagnosticPopulation(out _, out int withSummons, out _);
+            Assert.That(withSummons, Is.EqualTo(population + 100));
+            Assert.That(encounter.SurvivalWaves.Planned, Is.EqualTo(planned));
+            Assert.That(encounter.SurvivalWaves.Generated, Is.EqualTo(generated));
+            Assert.That(encounter.SurvivalWaves.Active, Is.EqualTo(active));
+
+            var removed = children[0];
+            var removedId = removed.WorldEntityId;
+            removed.ReceiveDirectHealthDamage(removed.Maximum, origin: MatchDamageOrigin.Status);
+            var livingIds = children.Skip(1).Select(creature => creature.WorldEntityId).ToArray();
+            Assert.That(encounter.CreatureLives.Contains(removedId), Is.False);
+            Assert.That(encounter.CreatureLives.ActiveHiveSummons, Is.EqualTo(99));
+            Assert.That(encounter.CountActiveForSilence(), Is.EqualTo(penaltyCount + 99));
+            Assert.That(encounter.SurvivalWaves.Active, Is.EqualTo(active));
+
+            yield return SaveGeneratorAndReturn(profile, name);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, name);
+            encounter = command.ActiveEncounter;
+            owner = encounter.Actors.Single(creature => creature.WorldEntityId == ownerId);
+            Assert.That(QuietChildren().Select(creature => creature.WorldEntityId), Is.EquivalentTo(livingIds));
+            Assert.That(encounter.CreatureLives.ActiveHiveSummons, Is.EqualTo(99));
+            Assert.That(encounter.CountActiveForSilence(), Is.EqualTo(penaltyCount + 99));
+            Assert.That(saved.entities.monsters.Count(row => row.source == MonsterSpawnSource.HiveSummon), Is.EqualTo(99));
+            var savedOwner = saved.entities.monsters.Single(row => row.id == ownerId.ToString("N"));
+            Assert.That(savedOwner.hiveSummonRemaining, Is.InRange(59d, 60d));
+            Assert.That(owner.HiveSummonDueAt.Value - Time.timeAsDouble,
+                Is.EqualTo(savedOwner.hiveSummonRemaining).Within(.001));
+
+            double due = owner.HiveSummonDueAt.Value;
+            Assert.That(encounter.TryFulfillHiveSummon(owner, due - .01, placement), Is.False);
+            Assert.That(encounter.TryFulfillHiveSummon(owner, due, placement), Is.True);
+            Assert.That(QuietChildren().Length, Is.EqualTo(199));
+            Assert.That(owner.HiveSummonDueAt, Is.EqualTo(due + 60));
+            owner.ReceiveDirectHealthDamage(owner.Maximum, origin: MatchDamageOrigin.Status);
+            Assert.That(encounter.TryFulfillHiveSummon(owner, due + 60, placement), Is.False);
+            Assert.That(encounter.CreatureLives.ActiveHiveSummons, Is.EqualTo(199));
+            Assert.That(encounter.CaptureCheckpoint(out var afterOwnerRemoval), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(afterOwnerRemoval.entities.monsters.Count(row => row.source == MonsterSpawnSource.HiveSummon), Is.EqualTo(199));
+
+            Combatant[] QuietChildren()
+            {
+                var children = encounter.Actors.Where(creature => creature.Alive && creature.HiveSummonOwnerId == ownerId).ToArray();
+                foreach (var child in children) child.SetOrder(Order.Stop);
+                return children;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator FlyingExperimentSuspendsOnlyInventoryIlluminationAndPreservesExpiry()
         {
             const string name = "Inventory illumination status";

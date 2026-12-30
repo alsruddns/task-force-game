@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
-    internal enum MonsterSpawnSource { Independent, Wave, Roaming, IndependentDirect }
+    internal enum MonsterSpawnSource { Independent, Wave, Roaming, IndependentDirect, HiveSummon }
     internal enum SupplySource { Fixed, Farm, Dropped, RadioSupport, ScheduledFarmQa }
     internal enum SupplyStorage { Treatment, Equipment, Loose }
 
@@ -170,8 +170,9 @@ namespace TaskForce.Rts
         public MonsterHabitat habitat;
         public float heightOffset;
         public int floor, grade, generation, targetGeneration, miniBossHealth, wave;
-        public string spawnPoint;
-        public bool usesCatalog;
+        public string spawnPoint, hiveSummonOwner;
+        public bool usesCatalog, hiveSummonArmed;
+        public double hiveSummonRemaining;
         public Vector3 position, facing, destination;
         public bool hasDestination, stopped;
         public Order order;
@@ -196,7 +197,7 @@ namespace TaskForce.Rts
             wave == 0 && string.IsNullOrEmpty(spawnPoint) && string.IsNullOrEmpty(region) &&
             string.IsNullOrEmpty(targetUnit) && targetGeneration == 0 && order == Order.Stop &&
             shield == 0 && shieldMaximum == 0 && vulnerability == 0 && vulnerabilityRemaining == 0 &&
-            healthLossMoveRemaining == 0 && creatureIdleSeconds == 0 && !stopped && DirectMovement.Valid &&
+            healthLossMoveRemaining == 0 && creatureIdleSeconds == 0 && ValidHiveSummon && !stopped && DirectMovement.Valid &&
             NeutralCreatureCheckpoint.TryDefinition(definition, out var entry) &&
             grade == entry.Grade && maximum == entry.Health && double.IsFinite(health) && health > 0 && health <= maximum;
 
@@ -214,7 +215,13 @@ namespace TaskForce.Rts
             hasDestination = move.moving, health = health, maximum = entry.Health
         };
 
-        private bool ValidMatchCreature => floor > 0 && grade is >= 1 and <= 4 && generation > 0 && targetGeneration >= 0 && miniBossHealth >= 0 &&
+        private bool ValidHiveSummon =>
+            (hiveSummonArmed ? usesCatalog && source == MonsterSpawnSource.Wave && CheckpointNumber.Time(hiveSummonRemaining) :
+                hiveSummonRemaining == 0) &&
+            (source == MonsterSpawnSource.HiveSummon ? usesCatalog && grade == 2 && hiveSummonOwner != id &&
+                Guid.TryParseExact(hiveSummonOwner, "N", out var owner) && owner != Guid.Empty : string.IsNullOrEmpty(hiveSummonOwner));
+
+        private bool ValidMatchCreature => ValidHiveSummon && floor > 0 && grade is >= 1 and <= 4 && generation > 0 && targetGeneration >= 0 && miniBossHealth >= 0 &&
             !string.IsNullOrWhiteSpace(definition) && Enum.IsDefined(typeof(Order), order) &&
             Enum.IsDefined(typeof(MonsterSpawnSource), source) && CheckpointNumber.Vector(position) &&
             CheckpointNumber.Vector(facing) && CheckpointNumber.Vector(destination) && CheckpointNumber.Time(maximum) &&

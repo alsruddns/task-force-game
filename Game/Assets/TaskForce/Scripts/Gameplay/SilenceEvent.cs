@@ -92,7 +92,7 @@ namespace TaskForce.Rts
         private (int Created, int Defeated) observedRoamingCounts = (-1, -1);
         private int activeHigherGradeRoaming;
 
-        private long CountActiveForSilence()
+        internal long CountActiveForSilence()
         {
             if (Roaming == null) return 0;
             var counts = (Roaming.Created, Roaming.Defeated);
@@ -104,7 +104,7 @@ namespace TaskForce.Rts
                     actor.IsRoaming && actor.MonsterGrade >= 2);
             }
             var waves = SurvivalWaves.Active;
-            return (long)waves.level2 + waves.level3 + waves.level4 + activeHigherGradeRoaming;
+            return (long)waves.level2 + waves.level3 + waves.level4 + activeHigherGradeRoaming + CreatureLives.ActiveHiveSummons;
         }
 
         private void ObserveSilenceEvent()
