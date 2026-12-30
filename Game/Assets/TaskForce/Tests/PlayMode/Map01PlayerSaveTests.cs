@@ -15413,7 +15413,8 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator EngineerSupportRepairContinuesFromMatchSave()
+        public IEnumerator EngineerSupportRepairContinuesFromMatchSave(
+            [Values("generator", EquipmentContent.OccupiedStationId)] string definitionId)
         {
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
@@ -15422,7 +15423,7 @@ namespace TaskForce.Rts.Tests
             var profile = new TraitProfile(1000);
             command.ProbeProfile = profile;
             command.GetComponent<FormationPanel>().UseTraitProfile(profile);
-            GameObject.Find("Team Name").GetComponent<InputField>().text = "Generator repair";
+            GameObject.Find("Team Name").GetComponent<InputField>().text = "Installation repair";
             Click("Unlock engineer");
             Click("Add Engineer (4 max)");
             Click("Leader 1");
@@ -15435,64 +15436,65 @@ namespace TaskForce.Rts.Tests
             var unit = actor.InstallationOwner;
             var point = Map01Probe.CampfirePad;
             Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, point, Vector3.back), Is.True);
-            var item = new ItemInstance(InventoryCatalog.FindPickup("generator"))
+            var definition = InventoryCatalog.FindPickup(definitionId);
+            var item = new ItemInstance(definition)
             {
-                InstallationHealth = 300,
-                InstallationMaximum = 400
+                InstallationHealth = definition.Magnitude - 100,
+                InstallationMaximum = definition.Magnitude
             };
             Assert.That(unit.Inventory.TryStore(item), Is.True);
             double now = Time.timeAsDouble;
             Assert.That(encounter.BeginItemInstallation(actor, 0, item, point, 0, now), Is.True);
             encounter.AdvanceInstallations(now + item.Definition.Duration + .01, .01f);
-            var generator = encounter.Installations.Single();
-            var entityId = generator.EntityId;
+            var structure = encounter.Installations.Single();
+            var entityId = structure.EntityId;
             command.GetComponent<UnitSelection>().SelectSingle(unit, false);
             command.ToggleAuxiliarySkills();
             var repair = command.ActiveDefinition(GrowthSkill.W);
-            var target = new SkillTarget(generator.transform.position, structure: generator);
+            var target = new SkillTarget(structure.transform.position, structure: structure);
             Assert.That(repair, Is.SameAs(ClassSkills.InstallationRepair));
             Assert.That(command.UseSkill(unit, repair, target, append: false), Is.EqualTo(SkillResult.Locked));
             unit.Progression.AwardExperience(450);
             Assert.That(unit.Progression.InvestSkill(GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
             Assert.That(unit.Progression.InvestSkill(GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
             Assert.That(command.UseSkill(unit, repair, target, append: false), Is.EqualTo(SkillResult.Applied));
-            double beforeSave = generator.Health;
+            double beforeSave = structure.Health;
             double energy = actor.Energy;
             encounter.AdvanceInstallations(now, .5f);
-            Assert.That(generator.Health, Is.EqualTo(beforeSave + 25.5).Within(.001));
+            Assert.That(structure.Health, Is.EqualTo(beforeSave + 25.5).Within(.001));
             Assert.That(actor.Energy, Is.EqualTo(energy - .5).Within(.001));
             Assert.That(command.PlayerSaves.Save(encounter, MatchSaveType.Recovery, "Repair recovery"),
                 Is.EqualTo(CheckpointStatus.Ok));
 
-            const string name = "Engineer support repair";
+            string name = "Engineer support repair " + definitionId;
             yield return SaveGeneratorAndReturn(profile, name);
             MapMatchCheckpoint saved;
             (command, saved) = ContinueGeneratorSave(profile, name);
             encounter = command.ActiveEncounter;
             SkipRoamingFixture(encounter);
             actor = encounter.SquadCombatants.Single();
-            generator = encounter.Installations.Single();
+            structure = encounter.Installations.Single();
             var row = saved.installationOrders.Single();
             Assert.That(row.repair && !row.recover, Is.True);
             Assert.That(row.reference, Is.EqualTo(entityId.ToString("N")));
             Assert.That(row.unit, Is.EqualTo(actor.InstallationOwner.UnitId));
-            Assert.That(generator.EntityId, Is.EqualTo(entityId));
-            Assert.That(generator.Item.InstanceId, Is.EqualTo(item.InstanceId));
+            Assert.That(structure.EntityId, Is.EqualTo(entityId));
+            Assert.That(structure.Item.InstanceId, Is.EqualTo(item.InstanceId));
             Assert.That(encounter.InstallationActionLabel(actor), Is.EqualTo("InstallationRepairing"));
-            double beforeResume = generator.Health;
+            double beforeResume = structure.Health;
             energy = actor.Energy;
             encounter.AdvanceInstallations(Time.timeAsDouble, .5f);
-            Assert.That(generator.Health, Is.EqualTo(beforeResume + 25.5).Within(.001));
+            Assert.That(structure.Health, Is.EqualTo(beforeResume + 25.5).Within(.001));
             Assert.That(actor.Energy, Is.EqualTo(energy - .5).Within(.001));
 
             yield return null; // Continue suppresses world input during the deployment frame.
             Assert.That(command.AcceptsWorldInput, Is.True);
             Assert.That(command.GetComponent<RtsInputController>().HandleEscape(), Is.True);
             Assert.That(encounter.InstallationActionLabel(actor), Is.Null);
-            double afterCancel = generator.Health;
+            double afterCancel = structure.Health;
             energy = actor.Energy;
             encounter.AdvanceInstallations(Time.timeAsDouble, .5f);
-            Assert.That(generator.Health, Is.EqualTo(afterCancel + .5).Within(.001));
+            Assert.That(structure.Health, Is.EqualTo(afterCancel + .5).Within(.001));
             Assert.That(actor.Energy, Is.EqualTo(energy));
         }
 
