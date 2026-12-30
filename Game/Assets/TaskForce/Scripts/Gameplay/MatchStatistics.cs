@@ -38,10 +38,12 @@ namespace TaskForce.Rts
         public double installationMp, installationRepair, aliveSeconds;
         public int selfConditions, allyConditions, conditionsReceived, revivedOthers, revivalsReceived, deaths, installationsPlaced;
         public string earnedXp = "0", postCapXp = "0";
-        public List<MatchEventCount> skills = new(), items = new();
+        public List<MatchEventCount> skills = new(), items = new(), acquiredItems = new();
 
         internal bool Valid => direct?.Length == MatchStatistics.GradeBuckets &&
-            installation?.Length == MatchStatistics.GradeBuckets && skills != null && items != null;
+            installation?.Length == MatchStatistics.GradeBuckets && skills != null && items != null &&
+            (acquiredItems == null || acquiredItems.All(entry => entry != null &&
+                !string.IsNullOrWhiteSpace(entry.id) && entry.count > 0));
 
         internal static void Count(List<MatchEventCount> events, string id)
         {
@@ -246,6 +248,13 @@ namespace TaskForce.Rts
             MemberMatchStats.Count(skill ? team.skills : team.items, id);
         }
 
+        internal void CountAcquisition(SquadUnit owner, string id)
+        {
+            if (frozen != null || Find(owner)?.Stats is not MemberMatchStats member) return;
+            MemberMatchStats.Count(member.acquiredItems, id);
+            MemberMatchStats.Count(team.acquiredItems, id);
+        }
+
         internal string Freeze(double at) => frozen ??= Capture(at);
 
         internal string Capture(double at)
@@ -283,7 +292,10 @@ namespace TaskForce.Rts
             try
             {
                 var parsed = JsonUtility.FromJson<MatchStatisticsSnapshot>(saved);
-                return parsed?.Valid == true ? parsed : null;
+                if (parsed?.Valid != true) return null;
+                parsed.team.acquiredItems ??= new();
+                foreach (var member in parsed.members) member.acquiredItems ??= new();
+                return parsed;
             }
             catch (ArgumentException) { return null; }
         }

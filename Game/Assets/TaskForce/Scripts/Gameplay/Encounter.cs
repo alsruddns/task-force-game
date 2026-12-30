@@ -611,7 +611,7 @@ namespace TaskForce.Rts
             if (nearest != null)
             {
                 unit.Inventory?.CancelAutomaticRecovery();
-                return nearest.Take(unit.Inventory, unit.GetComponent<Combatant>().Alive, origin);
+                return CollectSquadSupply(unit, nearest);
             }
             return SupplyActionResult.NoCrateInRange;
         }

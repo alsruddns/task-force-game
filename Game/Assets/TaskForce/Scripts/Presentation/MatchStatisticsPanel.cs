@@ -156,6 +156,7 @@ namespace TaskForce.Rts
             text.AppendLine(UiText.Get("StatisticsInstalls", row.installationsPlaced, Number(row.installationRepair)));
             text.AppendLine(UiText.Get("StatisticsXp", row.earnedXp, row.postCapXp));
             text.AppendLine().AppendLine(UiText.Get("StatisticsSkills", Uses(row.skills, skill: true)));
+            text.AppendLine(UiText.Get("StatisticsItemsAcquired", Uses(row.acquiredItems, skill: false)));
             text.AppendLine(UiText.Get("StatisticsItems", Uses(row.items, skill: false)));
             return text.ToString().TrimEnd();
         }

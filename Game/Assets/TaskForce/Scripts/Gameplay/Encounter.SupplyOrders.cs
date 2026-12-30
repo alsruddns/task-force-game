@@ -117,7 +117,7 @@ namespace TaskForce.Rts
             }
             // The same atomic loose-bundle transfer used by manual pickup owns capacity,
             // stack limits, and IDs. A full bag leaves the pile and current route intact.
-            if (nearest?.TakeLoose(receiver.Inventory) == SupplyActionResult.InventoryFull)
+            if (nearest != null && CollectSquadSupply(receiver, nearest, alongRoute: true) == SupplyActionResult.InventoryFull)
                 receiver.Navigation.CancelAutomaticPickupTravel();
         }
 
@@ -147,7 +147,16 @@ namespace TaskForce.Rts
             if (!CanContactSupply(receiver, crate, position))
                 return SupplyActionResult.NoCrateInRange;
 
-            return crate.Take(receiver.Inventory, true, position);
+            return CollectSquadSupply(receiver, crate);
+        }
+
+        private SupplyActionResult CollectSquadSupply(SquadUnit receiver, SupplyCrate crate, bool alongRoute = false)
+        {
+            return alongRoute ? crate.TakeLoose(receiver.Inventory, RecordAcquisition) :
+                crate.Take(receiver.Inventory, receiver.GetComponent<Combatant>().Alive,
+                    receiver.transform.position, RecordAcquisition);
+
+            void RecordAcquisition(string id) => Statistics?.CountAcquisition(receiver, id);
         }
     }
 }

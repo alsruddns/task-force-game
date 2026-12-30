@@ -13831,6 +13831,83 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator AcquiredItemsCountSuccessfulWorldPickupsAndSurviveContinue()
+        {
+            const string scene = "Map01";
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+            var unit = command.SquadMembers.Single();
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            var ground = (List<SupplyCrate>)encounter.SupplyCrates;
+            var point = unit.transform.position;
+
+            var energy = AddBundle("energy", 2);
+            Assert.That(encounter.TakeTargetedSupply(unit, energy, energy.Revision), Is.EqualTo(SupplyActionResult.Collected));
+            Assert.That(encounter.TakeTargetedSupply(unit, energy, 0), Is.EqualTo(SupplyActionResult.EmptyCrate));
+
+            var stamina = AddBundle("stamina", 1);
+            Assert.That(command.TakeNearbySupply(), Is.EqualTo(SupplyActionResult.Collected));
+            Assert.That(stamina.IsEmpty, Is.True);
+
+            var mobility = AddBundle("mobility-up", 1);
+            int option = Array.FindIndex(AutomaticPickupOptions.Items, entry => entry.Id == "mobility-up");
+            Assert.That(option, Is.GreaterThanOrEqualTo(0));
+            encounter.CollectAlongRoute(unit, 1u << option);
+            Assert.That(mobility.IsEmpty, Is.True);
+
+            var overflow = AddBundle("health-up", 24);
+            Assert.That(encounter.TakeTargetedSupply(unit, overflow, overflow.Revision), Is.EqualTo(SupplyActionResult.InventoryFull));
+            Assert.That(overflow.ItemCount, Is.EqualTo(24));
+            ground.Remove(overflow);
+
+            Assert.That(encounter.CaptureCheckpoint(out var checkpoint), Is.EqualTo(CheckpointStatus.Ok));
+            AssertPickups(MatchStatistics.Read(checkpoint.statistics));
+            string oldStatistics = checkpoint.statistics.Replace("\"acquiredItems\"", "\"unrecognizedItems\"");
+            Assert.That(MatchStatistics.Read(oldStatistics).team.acquiredItems, Is.Empty);
+            checkpoint.kind = MapMatchCheckpoint.PlayerKind;
+            checkpoint.slotName = "World item totals";
+            var store = new MatchCheckpointStore(Path.Combine(folder, "Manual"));
+            string slot = Guid.NewGuid().ToString("N");
+            Assert.That(store.Write(slot, checkpoint), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(store.Read(slot, out var saved), Is.EqualTo(CheckpointStatus.Ok));
+
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(command.ResumePlayerCheckpoint(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+            AssertPickups(MatchStatistics.Read(command.ActiveEncounter.Statistics.Freeze(saved.elapsed)));
+
+            SupplyCrate AddBundle(string id, int count)
+            {
+                var definition = InventoryCatalog.FindPickup(id);
+                var items = Enumerable.Range(0, count).Select(_ => new ItemInstance(definition)).ToArray();
+                var crate = new SupplyCrate(point, items, 3.5f);
+                ground.Insert(0, crate);
+                return crate;
+            }
+
+            static void AssertPickups(MatchStatisticsSnapshot stats)
+            {
+                Assert.That(stats, Is.Not.Null);
+                foreach (var row in new[] { stats.team, stats.members.Single() })
+                {
+                    Assert.That(row.acquiredItems.Select(entry => entry.id),
+                        Is.EqualTo(new[] { "energy", "stamina", "mobility-up" }));
+                    Assert.That(row.acquiredItems.Select(entry => entry.count), Is.EqualTo(new[] { 2, 1, 1 }));
+                    Assert.That(row.items, Is.Empty);
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PassiveInventoryShortcutPreservesPendingAutomaticRecovery()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

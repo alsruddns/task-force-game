@@ -91,20 +91,23 @@ namespace TaskForce.Rts
             ? inventory.CanReceiveLoose(items, ignoreActiveUse: true)
             : equipment != null || inventory.CanStoreItem(treatment, ignoreActiveUse: true);
 
-        internal SupplyActionResult Take(UnitInventory inventory, bool alive, Vector3 origin)
+        internal SupplyActionResult Take(UnitInventory inventory, bool alive, Vector3 origin,
+            System.Action<string> onCollected = null)
         {
             if (!alive || inventory == null) return SupplyActionResult.SelectOneLivingMember;
             if (!InRange(origin)) return SupplyActionResult.NoCrateInRange;
             if (IsEmpty) return SupplyActionResult.EmptyCrate;
             if (equipment != null)
             {
-                if (!inventory.TryEquip(equipment, out var replaced)) return SupplyActionResult.EquipmentUnavailable;
+                var picked = equipment;
+                if (!inventory.TryEquip(picked, out var replaced)) return SupplyActionResult.EquipmentUnavailable;
                 equipment = replaced;
                 IsEmpty = replaced == null;
                 Revision++;
+                onCollected?.Invoke(picked.Definition.Id);
                 return SupplyActionResult.Collected;
             }
-            return TakeLoose(inventory);
+            return TakeLoose(inventory, onCollected);
         }
 
         internal bool MatchesAutomaticPickup(uint allowed)
@@ -127,14 +130,20 @@ namespace TaskForce.Rts
             return SupplyActionResult.Collected;
         }
 
-        internal SupplyActionResult TakeLoose(UnitInventory inventory)
+        internal SupplyActionResult TakeLoose(UnitInventory inventory, System.Action<string> onCollected = null)
         {
             if (IsEmpty || equipment != null) return SupplyActionResult.EmptyCrate;
-            bool stored = items == null ? inventory.TryStore(treatment) : inventory.TryReceiveLoose(items);
+            var bundle = items;
+            bool stored = bundle == null ? inventory.TryStore(treatment) : inventory.TryReceiveLoose(bundle);
             if (!stored) return SupplyActionResult.InventoryFull;
             items = null;
             IsEmpty = true;
             Revision++;
+            if (onCollected != null)
+            {
+                if (bundle == null) onCollected(treatment.Definition.Id);
+                else foreach (var item in bundle) onCollected(item.Definition.Id);
+            }
             return SupplyActionResult.Collected;
         }
     }

@@ -1416,6 +1416,7 @@ namespace TaskForce.Rts
             ["StatisticsInstalls"] = ("Installations placed {0} · HP repaired {1}", "설치물 배치 {0} · 수리 HP {1}"),
             ["StatisticsXp"] = ("Match XP {0} · XP beyond level cap {1}", "경기 XP {0} · 만렙 이후 XP {1}"),
             ["StatisticsSkills"] = ("Skills committed · {0}", "확정된 스킬 사용 · {0}"),
+            ["StatisticsItemsAcquired"] = ("Items picked up · {0}", "획득한 아이템 · {0}"),
             ["StatisticsItems"] = ("Items used · {0}", "사용한 아이템 · {0}"),
             ["SettlementHistory"] = ("Match history", "경기 이력"),
             ["SettlementHistoryEntry"] = ("Result {0}/{1} · {2}", "결과 {0}/{1} · {2}"),
