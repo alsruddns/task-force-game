@@ -193,6 +193,11 @@ MonoBehaviour:
       investment: 0
       requiredRank: 1
     - auxiliary: 0
+      slot: 1
+      definitionId: javelin-air-area-status
+      investment: 1
+      requiredRank: 1
+    - auxiliary: 0
       slot: 2
       definitionId: javelin-area-rocket
       investment: 2

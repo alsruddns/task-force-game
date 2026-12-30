@@ -17,7 +17,7 @@ namespace TaskForce.Rts.Tests
         [TestCase("scout", "rifle-marksmanship,recon-radar,scout-item-radar,recon-leap", "self-aid,recon-stealth,training-binoculars,-")]
         [TestCase("radio-operator", "rifle-marksmanship,radio-network,radio-map-survey,-", "self-aid,training-flare,training-supply-support,-")]
         [TestCase("machine-gunner", "rifle-marksmanship,machine-incendiary,machine-firepower,machine-timed-area", "self-aid,-,-,-")]
-        [TestCase("javelin", "javelin-explosive-training,-,javelin-area-rocket,javelin-heavy-area-status", "self-aid,-,training-binoculars,-")]
+        [TestCase("javelin", "javelin-explosive-training,javelin-air-area-status,javelin-area-rocket,javelin-heavy-area-status", "self-aid,-,training-binoculars,-")]
         [TestCase("engineer", "engineer-barricade,-,-,engineer-support-companion", "self-aid,engineer-repair,-,-")]
         [TestCase("riot-control", "riot-suppression,riot-area-status,riot-stun-area,riot-breakthrough", "self-aid,-,-,-")]
         [TestCase("sniper", "sniper-marksmanship,sniper-vulnerability,sniper-mode-selector,sniper-focused-status", "self-aid,-,training-binoculars,-")]
@@ -47,6 +47,37 @@ namespace TaskForce.Rts.Tests
             Assert.That(skill.PassiveEffectMultiplier(GameEffectCategory.Unclassified, level), Is.EqualTo(1));
             var other = ClassSkills.Resolve(ClassSkills.Rifleman, GrowthSkill.Q);
             Assert.That(other.PassiveEffectMultiplier(GameEffectCategory.Burst, level), Is.EqualTo(1));
+        }
+
+        [TestCase(1, 1250)]
+        [TestCase(2, 1750)]
+        [TestCase(3, 2000)]
+        [TestCase(4, 2500)]
+        public void JavelinWUsesApprovedPendingCategoryValues(int level, int hp)
+        {
+            var skill = ClassSkills.Resolve("javelin", GrowthSkill.W);
+            Assert.That(skill, Is.SameAs(ClassSkills.JavelinAirAreaStatus));
+            Assert.That(skill.Implemented, Is.False);
+            Assert.That(skill.Target, Is.EqualTo(SkillTargetKind.MapPoint));
+            Assert.That(skill.TryGetRank(level, out var rank), Is.True);
+            Assert.That((rank.AreaHealthLoss, rank.Energy, rank.Cooldown, rank.Range, rank.AreaRadius),
+                Is.EqualTo((hp, 40, 30d, 600f, 60f)));
+        }
+
+        [Test]
+        public void JavelinWCategoryRuleUsesCatalogAndExcludesUnclassifiedObjects()
+        {
+            var definitions = MonsterCatalog.Live.Definitions;
+            var air = definitions.Where(creature => creature.Habitat == MonsterHabitat.Air).ToArray();
+            Assert.That(air, Is.Not.Empty);
+            Assert.That(air.All(creature => !creature.CanSpawn), Is.True);
+            float limit = 60f * 60f;
+            foreach (var creature in definitions)
+                Assert.That(Combatant.IncludesMonsterAreaStatus(creature, MonsterHabitat.Air, limit, limit),
+                    Is.EqualTo(creature.Habitat == MonsterHabitat.Air), creature.Id);
+
+            Assert.That(Combatant.IncludesMonsterAreaStatus(air[0], MonsterHabitat.Air, limit + 1, limit), Is.False);
+            Assert.That(Combatant.IncludesMonsterAreaStatus(null, MonsterHabitat.Air, 0, limit), Is.False);
         }
 
         [TestCase(1, 2000)]

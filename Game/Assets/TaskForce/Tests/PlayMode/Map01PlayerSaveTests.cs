@@ -5834,6 +5834,69 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator JavelinWDisplaysPendingCategoryAndRestoresInvestmentWithoutCasting()
+        {
+            const string team = "Javelin pending air category";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile(1000);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = team;
+            if (GameObject.Find("Unlock javelin")?.GetComponent<Button>()?.interactable == true)
+                Click("Unlock javelin");
+            Click("Add Javelin (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+            yield return null;
+
+            var unit = command.SquadMembers.Single();
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            unit.Progression.AwardExperience(100000);
+            var hud = Object.FindFirstObjectByType<PrototypeHud>();
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            Click("Invest Q");
+            Click("Invest Q");
+            Click("Invest W");
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            Assert.That(unit.Progression.SkillRank(GrowthSkill.W), Is.EqualTo(1));
+            yield return new WaitForSecondsRealtime(.15f);
+
+            var trigger = GameObject.Find("Skill W").GetComponent<UnityEngine.EventSystems.EventTrigger>();
+            trigger.OnPointerEnter(null);
+            yield return new WaitForSecondsRealtime(.15f);
+            var tooltip = GameObject.Find("Training Tooltip").GetComponent<Text>();
+            var skill = ClassSkills.JavelinAirAreaStatus;
+            Assert.That(tooltip.text, Is.EqualTo(UiText.Get("SkillJavelinAirAreaPreview",
+                UiText.Get(skill.LabelKey), 60, 1375, 40, 30, 600)));
+            Assert.That(tooltip.preferredHeight, Is.LessThanOrEqualTo(tooltip.rectTransform.rect.height));
+            trigger.OnPointerExit(null);
+
+            var input = command.GetComponent<RtsInputController>();
+            var actor = unit.GetComponent<Combatant>();
+            double energy = actor.Energy;
+            Click("Skill W");
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Unsupported));
+            Assert.That(input.AimingSkill, Is.False);
+            Assert.That(actor.Energy, Is.EqualTo(energy));
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.Zero);
+
+            yield return SaveGeneratorAndReturn(profile, team);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, team);
+            unit = command.SquadMembers.Single();
+            Assert.That(unit.Progression.SkillRank(GrowthSkill.W), Is.EqualTo(1));
+            Assert.That(saved.squad.members.Single().skills.Any(row => row.id == skill.Id), Is.False);
+            Assert.That(saved.squad.members.Single().deferred, Is.Empty);
+            Assert.That(unit.GetComponent<Combatant>().Energy, Is.EqualTo(energy));
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Status, Is.EqualTo(SkillResult.Unsupported));
+        }
+
+        [UnityTest]
         public IEnumerator JavelinEAppliesCategoryBonusAtBoundaryAndRestoresState() =>
             CheckJavelinArea(GrowthSkill.E, 600, 60, 40, 5500);
 

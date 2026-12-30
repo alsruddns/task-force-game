@@ -92,6 +92,17 @@ namespace TaskForce.Rts
             }, null, passive: true, labelKey: "SkillJavelinExplosiveTraining",
             passiveEffectCategory: GameEffectCategory.Burst);
 
+        internal static readonly SkillDefinition JavelinAirAreaStatus = new("javelin-air-area-status", GrowthSkill.W, 1,
+            SkillDelivery.Instant, SkillTargetKind.MapPoint, new SkillRankData[]
+            {
+                new(40, 30, range: 600, areaRadius: 60, areaHealthLoss: 1250),
+                new(40, 30, range: 600, areaRadius: 60, areaHealthLoss: 1750),
+                new(40, 30, range: 600, areaRadius: 60, areaHealthLoss: 2000),
+                new(40, 30, range: 600, areaRadius: 60, areaHealthLoss: 2500)
+            }, null, labelKey: "SkillJavelinAirAreaStatus", implemented: false,
+            tryCommit: (actor, target, rank) => actor.TryApplyMonsterAreaHealthStatus(
+                target.Point, rank, GameEffectCategory.Burst, MonsterHabitat.Air));
+
         internal static readonly SkillDefinition JavelinAreaRocket = new("javelin-area-rocket", GrowthSkill.E, 1,
             SkillDelivery.Instant, SkillTargetKind.MapPoint, new SkillRankData[]
             {

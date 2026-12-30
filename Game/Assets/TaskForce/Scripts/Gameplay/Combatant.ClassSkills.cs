@@ -140,7 +140,7 @@ namespace TaskForce.Rts
         }
 
         internal bool TryApplyMonsterAreaHealthStatus(Vector3 center, SkillRankData rank,
-            GameEffectCategory category = GameEffectCategory.Unclassified)
+            GameEffectCategory category = GameEffectCategory.Unclassified, MonsterHabitat? habitat = null)
         {
             var floors = encounter.PlacementFloors;
             if (floors == null || (rank.Range > 0 && !WithinStatusSkillRange(center, rank)) ||
@@ -154,11 +154,17 @@ namespace TaskForce.Rts
             {
                 if (!IsValidMonsterStatusTarget(creature)) continue;
                 var position = creature.transform.position;
-                if ((MapRoute.Flat(position) - point).sqrMagnitude <= radiusSquared && floors.FloorAt(position) == floor)
+                if (IncludesMonsterAreaStatus(creature.Monster, habitat, (MapRoute.Flat(position) - point).sqrMagnitude,
+                    radiusSquared) && floors.FloorAt(position) == floor)
                     creature.ReceiveDirectHealthDamage(amount, origin: MatchDamageOrigin.Status);
             }
             return true;
         }
+
+        internal static bool IncludesMonsterAreaStatus(MonsterDefinition monster, MonsterHabitat? habitat,
+            float distanceSquared, float radiusSquared) =>
+            monster != null && (!habitat.HasValue || monster.Habitat == habitat.Value) &&
+            distanceSquared <= radiusSquared;
 
         internal bool TryRiotStunArea(Vector3 center, SkillRankData rank)
         {
