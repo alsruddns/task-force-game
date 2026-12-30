@@ -12,14 +12,15 @@ namespace TaskForce.Rts
         internal void OnTrainingSelectionChanged()
         {
             if (!InvestmentOpen) investmentOwner = null;
+            ResetTrainingExperienceInput();
         }
 
         internal bool HandleSkillInput(bool investment, bool cancel, GrowthSkill? slot)
         {
-            if (!Training || (!investment && !cancel && !slot.HasValue) || (cancel && !InvestmentOpen)) return false;
+            if (!Training || command.DevelopmentTrainingPaused || (!investment && !cancel && !slot.HasValue) || (cancel && !InvestmentOpen)) return false;
             if (lastSkillCommandFrame == Time.frameCount) return true;
             lastSkillCommandFrame = Time.frameCount;
-            var member = CurrentSkillMember;
+            var member = ActiveGrowthMember;
             if (cancel || (investment && InvestmentOpen))
                 investmentOwner = null;
             else if (member == null)
@@ -61,7 +62,7 @@ namespace TaskForce.Rts
 
         private void DrawTrainingSkills(DevelopmentRosterMember member)
         {
-            bool eligible = member == CurrentSkillMember;
+            bool eligible = member == ActiveGrowthMember;
             GUI.enabled = eligible;
             string binding = command.Display.Shortcuts.KeyLabel(ShortcutAction.SkillInvestment);
             if (GUILayout.Button(InvestmentOpen
@@ -73,11 +74,11 @@ namespace TaskForce.Rts
                 var info = member.Design?.Skill(slot);
                 string key = slot == GrowthSkill.Training ? "B" : slot.ToString();
                 string label = info == null ? key : korean ? info.Value.Korean : info.Value.Id;
-                string text = $"{key} · {label}  {member.Progression.SkillRank(slot)}/4";
+                string text = $"{key} · {label}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";
                 var preview = member.SkillPreview(slot);
                 string detail = preview.HasValue ? PreviewText(preview.Value) : "";
                 var status = member.ReadSkill(slot);
-                if (status.Action == DevelopmentAction.PyroExercise)
+                if (status.Action == DevelopmentAction.PyroExercise && preview.HasValue)
                 {
                     text += $" · {Local("충전", "Charges")} {member.PyroExerciseCharges}/{preview.Value.Charges}";
                     if (member.PyroExerciseRemaining > 0)
@@ -100,7 +101,9 @@ namespace TaskForce.Rts
                     if (status.Cooldown > 0) state += $" · {status.Cooldown:0.0}s";
                     text += $" · {state}";
                 }
-                GUI.enabled = eligible && (InvestmentOpen ? member.Progression.SkillPoints > 0 : status.Block == SkillResult.None);
+                GUI.enabled = eligible && (InvestmentOpen
+                    ? member.Progression.CheckSkill(slot, member.Progression.SkillRank(slot)) == InvestmentResult.Applied
+                    : status.Block == SkillResult.None);
                 if (GUILayout.Button(new GUIContent(text, detail))) HandleSkillInput(false, false, slot);
             }
             if (member.Member.RoleId is ("infiltration-specialist" or "designated-marksman" or DevelopmentRoleCatalog.LogisticsRoleId) &&

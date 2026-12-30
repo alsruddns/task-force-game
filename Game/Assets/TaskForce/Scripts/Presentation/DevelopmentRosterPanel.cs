@@ -32,6 +32,7 @@ namespace TaskForce.Rts
         private void ResetRoster()
         {
             investmentOwner = null;
+            ResetTrainingExperienceInput();
             roster = new DevelopmentRoster(formation, baseStamina);
             message = null;
             rolesScroll = detailScroll = Vector2.zero;
@@ -75,6 +76,7 @@ namespace TaskForce.Rts
         private void OnGUI()
         {
             if (roster == null) return;
+            experienceFieldFocused = false;
             GUI.depth = -1000;
             var original = GUI.skin;
             if (skin == null)
@@ -224,13 +226,14 @@ namespace TaskForce.Rts
                 GUILayout.Label($"{Local("레벨", "Level")} {state.Progression.Level}   AP {state.Progression.AttributePoints}   SP {state.Progression.SkillPoints}");
                 bool canGrow = roster.Started && (!Training ||
                     (command.DevelopmentSkillMember == state && !command.DevelopmentTrainingPaused));
-                GUI.enabled = canGrow;
-                if (GUILayout.Button(Local("개발용 XP +100", "Add 100 development XP"))) state.Progression.AwardExperience(100);
+                if (Training) DrawTrainingExperience(state);
                 foreach (var attribute in new[] { GrowthAttribute.Health, GrowthAttribute.Energy, GrowthAttribute.Mobility })
                 {
-                    GUI.enabled = canGrow && state.SupportsAttribute(attribute);
-                    if (GUILayout.Button($"AP · {attribute}  {state.Progression.AttributeRank(attribute)}/4"))
-                        message = state.Invest(attribute).ToString();
+                    int rank = state.Progression.AttributeRank(attribute);
+                    GUI.enabled = canGrow && state.SupportsAttribute(attribute) &&
+                        state.Progression.CheckAttribute(attribute, rank) == InvestmentResult.Applied;
+                    if (GUILayout.Button($"AP · {attribute}  {rank}/{GrowthInvestment.Limit}"))
+                        message = InvestTrainingAttribute(attribute, rank).ToString();
                 }
                 if (Training) DrawTrainingSkills(state);
                 else foreach (var slot in SkillSlots)

@@ -24,6 +24,7 @@ namespace TaskForce.Rts
             }
             roster = restored;
             investmentOwner = null;
+            ResetTrainingExperienceInput();
             message = Local("체크포인트를 복원했습니다.", "Checkpoint restored.");
             return true;
         }

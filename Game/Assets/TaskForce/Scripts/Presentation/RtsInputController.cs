@@ -221,6 +221,7 @@ namespace TaskForce.Rts
                 if (selecting) CancelGesture();
                 return;
             }
+            if (command.DevelopmentExperienceFocused) keys = null;
             if (ReadDevelopmentSkillKeys(keys))
             {
                 CancelGesture();
