@@ -10118,6 +10118,58 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator DamageClassificationBadgesAndKoreanTooltipsLeaveSupportSlotsClear()
+        {
+            string previousLanguage = UiText.IsKorean ? UiText.KoreanCode : UiText.EnglishCode;
+            try
+            {
+                UiText.SetLanguage(UiText.KoreanCode, persist: false);
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+                SkipRoamingFixture(command.ActiveEncounter);
+                yield return null;
+                command.GetComponent<UnitSelection>().SelectSingle(command.SquadMembers.Single(), false);
+                yield return new WaitForSecondsRealtime(.16f);
+
+                var weapon = GameObject.Find("Inventory F7");
+                var protection = GameObject.Find("Inventory F8");
+                var skill = GameObject.Find("Skill W");
+                Assert.That(Badge(weapon), Is.EqualTo(UiText.DamageGlyph(GameDamageType.Physical)));
+                Assert.That(Badge(protection), Is.Null);
+                Assert.That(Badge(skill), Is.EqualTo(UiText.DamageGlyph(GameDamageType.Explosive)));
+                GameObject.Find("Inventory F7").GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerEnter(null);
+                Assert.That(GameObject.Find("Inventory Damage Tooltip").GetComponent<Text>().text, Is.EqualTo("피해 유형: 일반"));
+                GameObject.Find("Inventory F7").GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerExit(null);
+                Assert.That(GameObject.Find("Inventory Damage Tooltip"), Is.Null);
+                GameObject.Find("Inventory F8").GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerEnter(null);
+                Assert.That(GameObject.Find("Inventory Damage Tooltip"), Is.Null);
+                GameObject.Find("Inventory F8").GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerExit(null);
+
+                skill.GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerEnter(null);
+                yield return new WaitForSecondsRealtime(.16f);
+                Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text, Does.Contain("피해 유형: 폭발"));
+                skill.GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerExit(null);
+                Click("Toggle Skills");
+                yield return new WaitForSecondsRealtime(.16f);
+                Assert.That(Badge(GameObject.Find("Skill Q")), Is.Null);
+            }
+            finally
+            {
+                UiText.SetLanguage(previousLanguage, persist: false);
+            }
+
+            static string Badge(GameObject slot)
+            {
+                Assert.That(slot, Is.Not.Null);
+                var badge = slot.transform.Find("Damage Type Badge").GetComponent<Text>();
+                return badge.gameObject.activeSelf ? badge.text : null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator FarmedShockGuardAppliesPassiveStatsThroughTransferAndContinue()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

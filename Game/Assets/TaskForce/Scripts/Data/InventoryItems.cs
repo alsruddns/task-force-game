@@ -12,6 +12,9 @@ namespace TaskForce.Rts
         internal string Id { get; }
         internal string LabelKey { get; }
         internal ItemKind Kind { get; }
+        internal GameDamageClassification DamageClassification => Kind == ItemKind.Primary
+            ? GameDamageClassification.BasicPhysical : Kind == ItemKind.CatalogPreview
+                ? default : GameDamageClassification.NonDamaging;
         internal int Level { get; }
         internal int StackLimit { get; }
         internal int CheckpointStackLimit { get; }

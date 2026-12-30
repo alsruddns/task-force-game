@@ -12,6 +12,31 @@ namespace TaskForce.Rts.Tests
             "rifleman", "medic", "scout", "radio-operator", "machine-gunner", "javelin", "engineer", "riot-control", "sniper"
         };
 
+        [Test]
+        public void DamageTypesRemainIndependentOfOriginPolicyAndSupportBindings()
+        {
+            var installation = ClassSkills.EngineerAirInstallation.DamageClassification;
+            var area = ClassSkills.RifleAreaStatus.DamageClassification;
+            Assert.That(installation.Type, Is.EqualTo(GameDamageType.Explosive));
+            Assert.That(installation.Source, Is.EqualTo(GameDamageSource.Installation));
+            Assert.That(installation.Policy, Is.EqualTo(GameDamagePolicy.Unspecified));
+            Assert.That(area.Type, Is.EqualTo(installation.Type));
+            Assert.That(area.Source, Is.EqualTo(GameDamageSource.Skill));
+            Assert.That(area.Shape, Is.EqualTo(GameDamageShape.Area));
+            Assert.That(area.Policy, Is.EqualTo(GameDamagePolicy.DirectHealth));
+            Assert.That(ClassSkills.RifleAreaStatus.ForBinding(GrowthSkill.Training, 2).DamageClassification,
+                Is.EqualTo(area));
+            Assert.That(ClassSkills.MachineTimedArea.DamageClassification.Type, Is.Null);
+            Assert.That(ClassSkills.MachineTimedArea.DamageClassification.Application, Is.EqualTo(GameDamageApplication.Sustained));
+            Assert.That(ClassSkills.RiotStunArea.DamageClassification.Type, Is.EqualTo(GameDamageType.None));
+            Assert.That(SkillCatalog.SelfAid.DamageClassification.Type, Is.EqualTo(GameDamageType.None));
+
+            var typed = Enum.GetValues(typeof(GameDamageType)).Cast<GameDamageType>()
+                .Where(type => type != GameDamageType.None).ToArray();
+            Assert.That(typed.Select(type => UiText.DamageGlyph(type)).Distinct().Count(), Is.EqualTo(7));
+            Assert.That(typed.All(type => !string.IsNullOrEmpty(UiText.DamageTooltip(type))), Is.True);
+        }
+
         [TestCase("rifleman", "rifle-marksmanship,rifle-area-status,rifle-stimulant,rifle-focus-preview", "self-aid,training-flare,-,-")]
         [TestCase("medic", "medic-first-aid,medic-infection-aid,medic-stimulant,medic-resurrection", "self-aid,group-first-aid,-,-")]
         [TestCase("scout", "rifle-marksmanship,recon-radar,scout-item-radar,recon-leap", "self-aid,recon-stealth,training-binoculars,-")]

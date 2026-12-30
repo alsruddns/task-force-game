@@ -15,8 +15,32 @@ namespace TaskForce.Rts
         private static bool checkedFont;
         private static GUIStyle markerStyle;
 
+        internal static string DamageTooltip(GameDamageType? type) => type is null or GameDamageType.None ? null :
+            Get("DamageTypeTooltip", Get("DamageType" + type.Value));
+
+        // Compact text placeholders for the seven eventual art assets.
+        internal static string DamageGlyph(GameDamageType? type) => type switch
+        {
+            GameDamageType.Physical => "P",
+            GameDamageType.Explosive => "X",
+            GameDamageType.Fire => "F",
+            GameDamageType.Energy => "E",
+            GameDamageType.Infection => "I",
+            GameDamageType.Bleeding => "B",
+            GameDamageType.Environmental => "W",
+            _ => null
+        };
+
         private static readonly Dictionary<string, (string English, string Korean)> Catalog = new()
         {
+            ["DamageTypeTooltip"] = ("Damage type: {0}", "피해 유형: {0}"),
+            ["DamageTypePhysical"] = ("Physical", "일반"),
+            ["DamageTypeExplosive"] = ("Explosive", "폭발"),
+            ["DamageTypeFire"] = ("Fire", "화염"),
+            ["DamageTypeEnergy"] = ("Energy", "에너지"),
+            ["DamageTypeInfection"] = ("Infection", "감염"),
+            ["DamageTypeBleeding"] = ("Bleeding", "출혈"),
+            ["DamageTypeEnvironmental"] = ("Environmental", "환경"),
             ["CameraSceneTitle"] = ("Camera and lighting", "카메라와 조명"),
             ["CameraScenePan"] = ("Pan sensitivity", "이동 감도"),
             ["CameraSceneTilt"] = ("Tilt sensitivity", "회전 감도"),

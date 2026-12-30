@@ -19,6 +19,7 @@ namespace TaskForce.Rts
         private RectTransform trainingTooltipPanel;
         private GrowthSkill? tooltipHovered, tooltipFocused;
         private readonly Text[] skillSlots = new Text[4];
+        private readonly Text[] skillDamageBadges = new Text[4];
         private double nextSkillRefresh;
 
         private void CreateSkillPanel(Transform canvas)
@@ -38,6 +39,7 @@ namespace TaskForce.Rts
                 PositionTop(skillSlots[i].rectTransform, 5, 3, 94, 36);
                 skillSlots[i].fontSize = 12;
                 skillSlots[i].horizontalOverflow = HorizontalWrapMode.Wrap;
+                skillDamageBadges[i] = CreateDamageBadge((RectTransform)button.transform);
                 AddSkillTooltipEvents(button.gameObject, slot);
                 button.onClick.AddListener(() =>
                 {
@@ -263,10 +265,13 @@ namespace TaskForce.Rts
                 else if (definition == ClassSkills.Firepower || definition.Id is "rifle-stimulant" or "medic-stimulant")
                     details = UiText.Get("SkillTimedBuffTooltip", label, rank.Duration, rank.Energy, rank.Cooldown);
             }
+            string damageTooltip = UiText.DamageTooltip(definition?.DamageClassification.Type);
+            int damageLine = damageTooltip == null || details == null ? 0 : 16;
+            if (damageTooltip != null) details = details == null ? damageTooltip : details + "\n" + damageTooltip;
             trainingTooltipPanel.gameObject.SetActive(details != null && !input.ChoosingEngineerCompanion && !input.ChoosingSniperMode && !companionWorkPanel.gameObject.activeSelf);
             if (details == null) return;
-            trainingTooltipPanel.sizeDelta = new Vector2(448, expandedDetails ? 71 : 55);
-            trainingTooltip.rectTransform.sizeDelta = new Vector2(426, expandedDetails ? 61 : 45);
+            trainingTooltipPanel.sizeDelta = new Vector2(448, (expandedDetails ? 71 : 55) + damageLine);
+            trainingTooltip.rectTransform.sizeDelta = new Vector2(426, (expandedDetails ? 61 : 45) + damageLine);
             trainingTooltip.text = details;
         }
 
@@ -396,10 +401,14 @@ namespace TaskForce.Rts
                 var key = (GrowthSkill)i;
                 if (key == GrowthSkill.R && command.AuxiliarySkills)
                 {
+                    RefreshDamageBadge(skillDamageBadges[i], null);
+                    skillSlots[i].rectTransform.sizeDelta = new Vector2(94, 36);
                     skillSlots[i].text = UiText.Get("MagazineReload");
                     continue;
                 }
                 var definition = command.ActiveDefinition(key);
+                RefreshDamageBadge(skillDamageBadges[i], definition?.DamageClassification.Type);
+                skillSlots[i].rectTransform.sizeDelta = new Vector2(skillDamageBadges[i].gameObject.activeSelf ? 81 : 94, 36);
                 var entry = orders.Read(definition, now);
                 if (definition == null)
                 {

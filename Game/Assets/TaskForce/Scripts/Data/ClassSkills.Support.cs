@@ -4,6 +4,9 @@ namespace TaskForce.Rts
     {
         internal const string Engineer = "engineer";
 
+        private static GameDamageClassification ExplosiveAreaClassification => new(GameDamageType.Explosive,
+            GameDamageSource.Skill, GameDamageApplication.Instant, GameDamageShape.Area, GameDamagePolicy.DirectHealth);
+
         internal const int EngineerFacilityHealth = 300, EngineerFacilityEnergy = 300;
         internal const float EngineerFacilityIdleRecovery = 1;
         internal static readonly SkillDefinition EngineerAirInstallation =
@@ -18,7 +21,8 @@ namespace TaskForce.Rts
                 new[] { EngineerInstallationRank(1), EngineerInstallationRank(2), EngineerInstallationRank(3),
                     EngineerInstallationRank(4) }, null,
                 (actor, target, rank) => actor.CanPlaceEngineerFacility(kind, target.Point, rank), labelKey: label,
-                tryCommit: (actor, target, rank) => actor.PlaceEngineerFacility(kind, target.Point, target.Yaw, rank));
+                tryCommit: (actor, target, rank) => actor.PlaceEngineerFacility(kind, target.Point, target.Yaw, rank),
+                damageClassification: new(GameDamageType.Explosive, GameDamageSource.Installation));
 
         private static SkillRankData EngineerInstallationRank(int limit) =>
             new(40, 60, range: Encounter.PlacementReach, preparation: 1.5, installationHealth: EngineerFacilityHealth,
@@ -64,7 +68,9 @@ namespace TaskForce.Rts
                 new(90, 90, duration: 7, tick: 1, areaRadius: 50, areaHealthLoss: 600)
             }, (actor, target, rank) => actor.TryApplyMonsterAreaHealthStatus(target.Point, rank),
             (actor, target, _) => actor.CanApplyMonsterAreaStatus(target.Point),
-            labelKey: "SkillMachineTimedArea", stopsOnMovement: true);
+            labelKey: "SkillMachineTimedArea", stopsOnMovement: true,
+            damageClassification: new(null, GameDamageSource.Skill, GameDamageApplication.Sustained,
+                GameDamageShape.Area, GameDamagePolicy.DirectHealth));
 
         internal const double SuppressionSeconds = 2;
         internal const float EliteStaminaBonus = 20, EliteMoveBonus = .1f, GuardShieldBonus = 20;
@@ -128,7 +134,8 @@ namespace TaskForce.Rts
                 new(40, 30, range: 600, areaRadius: 60, areaHealthLoss: 2500)
             }, null, labelKey: "SkillJavelinAirAreaStatus",
             tryCommit: (actor, target, rank) => actor.TryApplyMonsterAreaHealthStatus(
-                target.Point, rank, GameEffectCategory.Burst, MonsterHabitat.Air));
+                target.Point, rank, GameEffectCategory.Burst, MonsterHabitat.Air),
+            damageClassification: ExplosiveAreaClassification);
 
         internal static readonly SkillDefinition JavelinAreaRocket = new("javelin-area-rocket", GrowthSkill.E, 1,
             SkillDelivery.Instant, SkillTargetKind.MapPoint, new SkillRankData[]
@@ -138,7 +145,8 @@ namespace TaskForce.Rts
                 new(40, 30, range: 600, areaRadius: 60, areaHealthLoss: 4000),
                 new(40, 30, range: 600, areaRadius: 60, areaHealthLoss: 5000)
             }, null, labelKey: "SkillJavelinAreaRocket",
-            tryCommit: (actor, target, rank) => actor.TryApplyMonsterAreaHealthStatus(target.Point, rank, GameEffectCategory.Burst));
+            tryCommit: (actor, target, rank) => actor.TryApplyMonsterAreaHealthStatus(target.Point, rank, GameEffectCategory.Burst),
+            damageClassification: ExplosiveAreaClassification);
         internal static readonly SkillDefinition JavelinHeavyAreaStatus = new("javelin-heavy-area-status", GrowthSkill.R, 1,
             SkillDelivery.Instant, SkillTargetKind.MapPoint, new SkillRankData[]
             {
@@ -147,7 +155,8 @@ namespace TaskForce.Rts
                 new(80, 30, range: 900, areaRadius: 15, areaHealthLoss: 7000),
                 new(90, 30, range: 900, areaRadius: 15, areaHealthLoss: 8000)
             }, null, labelKey: "SkillJavelinHeavyAreaStatus",
-            tryCommit: (actor, target, rank) => actor.TryApplyMonsterAreaHealthStatus(target.Point, rank, GameEffectCategory.Burst));
+            tryCommit: (actor, target, rank) => actor.TryApplyMonsterAreaHealthStatus(target.Point, rank, GameEffectCategory.Burst),
+            damageClassification: ExplosiveAreaClassification);
 
         private static readonly SkillDefinition RiotTraining = CombatPassive("riot-suppression", GrowthSkill.Q, "SkillRiotTraining");
 
@@ -227,7 +236,9 @@ namespace TaskForce.Rts
                 new(40, 40, charges: 4, directHealthLoss: 7000),
                 new(45, 40, charges: 4, directHealthLoss: 8000)
             }, null, labelKey: "SkillSniperFocusedStatus",
-            tryCommit: (actor, target, rank) => actor.TryApplySniperFocusedStatus(target.Monster, rank), useLock: .1);
+            tryCommit: (actor, target, rank) => actor.TryApplySniperFocusedStatus(target.Monster, rank), useLock: .1,
+            damageClassification: new(GameDamageType.Physical, GameDamageSource.Skill, GameDamageApplication.Instant,
+                GameDamageShape.Single, GameDamagePolicy.DirectHealth));
 
         internal static bool IsSniperVulnerabilityFraction(double fraction)
         {
@@ -244,7 +255,8 @@ namespace TaskForce.Rts
                 new(30, 25, range: 400, areaRadius: 15, areaHealthLoss: 700),
                 new(30, 25, range: 400, areaRadius: 15, areaHealthLoss: 850)
             }, null, labelKey: "SkillRiotAreaStatus",
-            tryCommit: (actor, target, rank) => actor.TryApplyMonsterAreaHealthStatus(target.Point, rank));
+            tryCommit: (actor, target, rank) => actor.TryApplyMonsterAreaHealthStatus(target.Point, rank),
+            damageClassification: ExplosiveAreaClassification);
 
         internal const string RiotStunAreaId = "riot-stun-area";
         internal const float RiotStunAreaRange = 200;

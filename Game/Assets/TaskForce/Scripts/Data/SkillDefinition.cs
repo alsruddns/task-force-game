@@ -142,6 +142,7 @@ namespace TaskForce.Rts
         internal double UseLock { get; }
         private readonly SkillRankData[] ranks;
         internal GameEffectCategory PassiveEffectCategory { get; }
+        internal GameDamageClassification DamageClassification { get; }
 
         internal SkillDefinition(string id, GrowthSkill investment, int requiredRank, SkillDelivery delivery,
             SkillTargetKind target, SkillRankData[] ranks, Action<Combatant, SkillTarget, SkillRankData> apply,
@@ -149,7 +150,7 @@ namespace TaskForce.Rts
             Func<Combatant, SkillTarget, SkillRankData, bool> tryCommit = null, Sprite icon = null, bool marksmanship = false,
             bool implemented = true, Func<Combatant, SkillTarget, SkillRankData, bool> applyPresentedSupport = null,
             bool stopsOnMovement = false, double useLock = 0, GameEffectCategory passiveEffectCategory = GameEffectCategory.Unclassified,
-            bool detailsOnlyPreview = false)
+            bool detailsOnlyPreview = false, GameDamageClassification? damageClassification = null)
         {
             if (string.IsNullOrWhiteSpace(id) || requiredRank is < 1 or > 4 || ranks.Length is < 1 or > 4)
                 throw new ArgumentException("Invalid skill definition.");
@@ -208,6 +209,9 @@ namespace TaskForce.Rts
             IsMarksmanship = marksmanship;
             Implemented = implemented;
             DetailsOnlyPreview = detailsOnlyPreview;
+            DamageClassification = damageClassification ?? (Array.Exists(ranks, rank => rank.ContactHealthLoss > 0 ||
+                rank.AreaHealthLoss > 0 || rank.DirectHealthLoss > 0 || rank.SecondaryHealthFraction > 0)
+                ? new GameDamageClassification(null, GameDamageSource.Skill) : GameDamageClassification.NonDamaging);
             IsHealing = Array.Exists(ranks, rank => rank.Healing > 0 || rank.HealthRecovery > 0);
         }
 
@@ -234,6 +238,7 @@ namespace TaskForce.Rts
             IsMarksmanship = definition.IsMarksmanship;
             Implemented = definition.Implemented;
             DetailsOnlyPreview = definition.DetailsOnlyPreview;
+            DamageClassification = definition.DamageClassification;
             IsHealing = definition.IsHealing;
         }
 

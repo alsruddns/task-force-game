@@ -7,6 +7,30 @@ namespace TaskForce.Rts.Tests
     public sealed class InventorySlotTests
     {
         [Test]
+        public void DamageDisplayMetadataResolvesFromDefinitionAfterLegacyInventoryRoundTrip()
+        {
+            var original = new UnitInventory("rifleman", new CombatArmor());
+            var pack = new ItemInstance(InventoryCatalog.FindPickup("gear.energy"));
+            Assert.That(original.TryStore(pack), Is.True);
+            string json = JsonUtility.ToJson(original.CaptureInventory(15));
+            Assert.That(json, Does.Not.Contain("DamageClassification").And.Not.Contain("Physical"));
+            var restored = UnitInventory.FromCheckpoint(JsonUtility.FromJson<InventoryCheckpoint>(json),
+                "rifleman", false, false,
+                id => id == "armor.basic" ? InventoryCatalog.StartingArmor(new CombatArmor()) : InventoryCatalog.FindPickup(id),
+                new System.Collections.Generic.HashSet<System.Guid>(), 30);
+            Assert.That(restored, Is.Not.Null);
+
+            var classification = restored.At(UnitInventory.PrimarySlot).Definition.DamageClassification;
+            Assert.That((classification.Type, classification.Source, classification.Application,
+                classification.Shape, classification.Policy), Is.EqualTo(((GameDamageType?)GameDamageType.Physical,
+                GameDamageSource.BasicAttack, GameDamageApplication.Instant, GameDamageShape.Single, GameDamagePolicy.Standard)));
+            Assert.That(restored.At(0).InstanceId, Is.EqualTo(pack.InstanceId));
+            Assert.That(restored.At(0).Definition.DamageClassification.Type, Is.EqualTo(GameDamageType.None));
+            Assert.That(UiText.DamageTooltip(GameDamageType.None), Is.Null);
+            Assert.That(UiText.DamageGlyph(null), Is.Null);
+        }
+
+        [Test]
         public void LoadedRoundsAndMalfunctionFollowTheItemAndMagazineCapacity()
         {
             var original = new UnitInventory("rifleman", new CombatArmor());

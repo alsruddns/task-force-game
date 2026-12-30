@@ -40,7 +40,9 @@ namespace TaskForce.Rts
                 new(60, 140, virtualInventoryUnits: 1),
                 new(70, 120, virtualInventoryUnits: 2),
                 new(80, 90, virtualInventoryUnits: 2)
-            }, null, labelKey: "SkillRifleFocus", implemented: false);
+            }, null, labelKey: "SkillRifleFocus", implemented: false,
+            damageClassification: new(GameDamageType.Physical, GameDamageSource.Skill, GameDamageApplication.Unspecified,
+                GameDamageShape.Single, GameDamagePolicy.Standard));
 
         internal static readonly SkillDefinition RifleAreaStatus = new("rifle-area-status", GrowthSkill.W, 1,
             SkillDelivery.Instant, SkillTargetKind.MapPoint, new SkillRankData[]
@@ -50,7 +52,8 @@ namespace TaskForce.Rts
                 new(80, 25, areaRadius: 15, areaHealthLoss: 700),
                 new(90, 25, areaRadius: 15, areaHealthLoss: 800)
             }, null, labelKey: "SkillRifleAreaStatus",
-            tryCommit: (actor, target, rank) => actor.TryApplyMonsterAreaHealthStatus(target.Point, rank));
+            tryCommit: (actor, target, rank) => actor.TryApplyMonsterAreaHealthStatus(target.Point, rank),
+            damageClassification: ExplosiveAreaClassification);
 
         private static readonly SkillRankData[] StimulantRanks =
         {

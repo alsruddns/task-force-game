@@ -245,6 +245,27 @@ namespace TaskForce.Rts
             return label;
         }
 
+        private Text CreateDamageBadge(RectTransform slot)
+        {
+            var badge = CreateLabel("Damage Type Badge", slot, 0, 0, 15);
+            var rect = badge.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
+            rect.anchoredPosition = new Vector2(-2, -1);
+            rect.sizeDelta = new Vector2(15, 13);
+            badge.fontSize = 10;
+            badge.fontStyle = FontStyle.Bold;
+            badge.alignment = TextAnchor.MiddleCenter;
+            badge.gameObject.SetActive(false);
+            return badge;
+        }
+
+        private static void RefreshDamageBadge(Text badge, GameDamageType? type)
+        {
+            string glyph = UiText.DamageGlyph(type);
+            badge.text = glyph ?? "";
+            badge.gameObject.SetActive(glyph != null);
+        }
+
         private Button CreateHudButton(RectTransform panel, string name, float top, out Text label, float left = 12, float width = 312)
         {
             var control = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));

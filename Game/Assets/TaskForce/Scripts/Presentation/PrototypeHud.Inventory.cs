@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 namespace TaskForce.Rts
 {
@@ -23,6 +24,9 @@ namespace TaskForce.Rts
         private readonly int[] supportCooldowns = new int[UnitInventory.GeneralSlots];
         private readonly Button[] inventoryButtons = new Button[UnitInventory.SlotCount];
         private readonly Text[] inventoryLabels = new Text[UnitInventory.SlotCount];
+        private readonly Text[] inventoryDamageBadges = new Text[UnitInventory.SlotCount];
+        private Text inventoryDamageTooltip;
+        private int? hoveredDamageSlot;
 
         private void CreateInventoryPanel(Transform canvas)
         {
@@ -46,6 +50,8 @@ namespace TaskForce.Rts
                     if (lastDragFrame != Time.frameCount && inventoryDrag == null && pendingMove == null)
                         ShowSupplyResult(command.UseInventorySlot(slot));
                 });
+                inventoryDamageBadges[i] = CreateDamageBadge((RectTransform)button.transform);
+                AddInventoryDamageHover(button.gameObject, slot);
                 var drag = button.gameObject.AddComponent<InventoryDragSource>();
                 drag.Begin = () => BeginInventoryDrag(slot);
                 drag.End = EndInventoryDrag;
@@ -77,6 +83,12 @@ namespace TaskForce.Rts
             PositionTop(partsLabel.rectTransform, 12, 331, 330, 37);
             medicalKitEffectLabel = CreateLabel("Inventory Medical Kit Effect", inventoryPanel, 12, 371, 330);
             medicalKitEffectLabel.gameObject.SetActive(false);
+            var damageTooltip = CreatePanel("Inventory Damage Tooltip Panel", inventoryPanel, Vector2.one,
+                new Vector2(6, -73), new Vector2(175, 30));
+            damageTooltip.pivot = Vector2.up;
+            damageTooltip.GetComponent<Image>().raycastTarget = false;
+            inventoryDamageTooltip = CreateLabel("Inventory Damage Tooltip", damageTooltip, 8, 4, 160);
+            damageTooltip.gameObject.SetActive(false);
             CreateQuantityControls();
             inventoryPanel.gameObject.SetActive(false);
         }
@@ -165,11 +177,36 @@ namespace TaskForce.Rts
             cancelQuantity.onClick.AddListener(() => { pendingMove = null; RefreshInventoryPanel(); });
         }
 
+        private void AddInventoryDamageHover(GameObject button, int slot)
+        {
+            var trigger = button.AddComponent<EventTrigger>();
+            Bind(EventTriggerType.PointerEnter, () => hoveredDamageSlot = slot);
+            Bind(EventTriggerType.PointerExit, () => { if (hoveredDamageSlot == slot) hoveredDamageSlot = null; });
+
+            void Bind(EventTriggerType type, System.Action update)
+            {
+                var entry = new EventTrigger.Entry { eventID = type };
+                entry.callback.AddListener(_ => { update(); RefreshInventoryDamageTooltip(); });
+                trigger.triggers.Add(entry);
+            }
+        }
+
+        private void RefreshInventoryDamageTooltip()
+        {
+            var item = hoveredDamageSlot is int slot && inventoryPanel.gameObject.activeSelf && pendingMove == null &&
+                inventoryDrag == null && healthSubject?.Alive == true ? inventorySubject?.At(slot) : null;
+            string details = UiText.DamageTooltip(item?.Definition.DamageClassification.Type);
+            inventoryDamageTooltip.text = details ?? "";
+            inventoryDamageTooltip.transform.parent.gameObject.SetActive(details != null);
+        }
+
         private void RefreshInventoryVisibility()
         {
             if (inventoryPanel == null) return;
             bool show = selection.Selected.Count > 0 && command.AcceptsWorldInput && input.InventoryShown;
             if (inventoryPanel.gameObject.activeSelf != show) inventoryPanel.gameObject.SetActive(show);
+            if (!show) hoveredDamageSlot = null;
+            RefreshInventoryDamageTooltip();
             RefreshAutomaticPickup();
             if (show && applyQuantity.gameObject.activeSelf) RefreshTransferConfirmation();
         }
@@ -226,7 +263,14 @@ namespace TaskForce.Rts
             dropPrimary.interactable = canDrop && inventorySubject.At(UnitInventory.PrimarySlot) != null;
             dropArmor.interactable = canDrop && inventorySubject.At(UnitInventory.ArmorSlot) != null;
             for (int slot = 0; slot < inventoryLabels.Length; slot++)
+            {
+                var badge = inventoryDamageBadges[slot];
+                RefreshDamageBadge(badge, inventorySubject.At(slot)?.Definition.DamageClassification.Type);
+                var label = inventoryLabels[slot].rectTransform;
+                float buttonWidth = ((RectTransform)inventoryButtons[slot].transform).rect.width;
+                label.sizeDelta = new Vector2(buttonWidth - (badge.gameObject.activeSelf ? 25 : 16), label.sizeDelta.y);
                 inventoryLabels[slot].text = $"F{slot + 1}  {DescribeInventorySlot(slot)}";
+            }
 
             displayedPart = null;
             var primary = inventorySubject.At(UnitInventory.PrimarySlot);
