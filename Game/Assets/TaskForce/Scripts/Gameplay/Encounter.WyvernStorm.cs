@@ -66,7 +66,7 @@ namespace TaskForce.Rts
             if (!covered) return default;
             bool? indoors = MapEnvironmentExposure.IsIndoor(ReadMapExposure(point));
             var exposure = WyvernExposure.Read(areas, point, true, indoors, weatherContact);
-            exposure.Advance(seconds, actor.ReceiveTornadoDamage);
+            if (Time.timeScale > 0) exposure.Advance(seconds, actor.ReceiveTornadoDamage);
             return exposure;
         }
 
