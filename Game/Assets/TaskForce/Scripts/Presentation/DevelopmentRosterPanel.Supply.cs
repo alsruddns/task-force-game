@@ -66,7 +66,9 @@ namespace TaskForce.Rts
             {
                 GUI.enabled = eligible;
                 if (command.DevelopmentInstallationAiming)
-                    GUILayout.Label(Local("지도에서 1m 이내 설치 지점을 선택하세요.", "Choose a map point within 1 m."));
+                    GUILayout.Label(command.DevelopmentInventoryLightAiming
+                        ? Local("지도에서 공유 시야 위치를 선택하세요.", "Choose a shared-vision position on the map.")
+                        : Local("지도에서 1m 이내 설치 지점을 선택하세요.", "Choose a map point within 1 m."));
                 else
                 {
                     var (recovering, remaining) = command.DevelopmentInstallationProgress.Value;
@@ -88,6 +90,21 @@ namespace TaskForce.Rts
                     if (GUILayout.Button(Local("보관함 열기", "Open locker"))) selectedFieldLocker = site.EntityId;
                     if (site.EntityId == selectedFieldLocker) storage = site;
                 }
+                if (site.Kind == InstallationKind.Light)
+                {
+                    GUILayout.Label($"MP {site.Energy:0.#}/{site.MaximumEnergy:0}");
+                    GUI.enabled = site.CanToggleLight;
+                    if (GUILayout.Button(site.LightOn ? Local("조명 끄기", "Turn light off") : Local("조명 켜기", "Turn light on")))
+                        command.ToggleDevelopmentInstallationLight(site);
+                }
+                if (site.Kind == InstallationKind.Generator)
+                {
+                    GUILayout.Label($"MP {site.Energy:0.#}/{site.MaximumEnergy:0}");
+                    if (GUILayout.Button(command.DevelopmentIsChargingAt(site) ? Local("회복 중지", "Stop recovery") : Local("MP 회복", "Recover MP")))
+                        command.ToggleDevelopmentInstallationCharging(site);
+                }
+                if (site.Kind == InstallationKind.Campfire)
+                    GUILayout.Label($"{CheckpointNumber.Remaining(site.ExpiresAt, roster.Clock):0}s");
                 GUI.enabled = site.Recoverable && site.HasSupportRecoverySpace(command.DevelopmentSkillMember.Inventory);
                 if (GUILayout.Button(Local("회수", "Recover"))) command.BeginDevelopmentInstallationRecovery(site);
                 GUI.enabled = true;

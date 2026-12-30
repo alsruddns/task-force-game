@@ -303,7 +303,7 @@ namespace TaskForce.Rts
                     GUILayout.Label($"CD {cooldown:0.0}s");
                 GUI.enabled = eligible && !inventory.IsUsing && (UnitInventory.IsDevelopmentConsumable(item.Definition) || medical);
                 if (GUILayout.Button(Local("사용", "Use"))) command.UseDevelopmentItem(slot);
-                if (UnitCommand.DevelopmentSupportKit(item.Definition))
+                if (UnitCommand.DevelopmentSupportKit(item.Definition) || UnitCommand.DevelopmentLightItem(item.Definition))
                 {
                     GUI.enabled = eligible && !inventory.IsUsing && !command.DevelopmentInstallationProgress.HasValue;
                     if (GUILayout.Button(Local("설치", "Place"))) command.AimDevelopmentInstallation(slot);

@@ -109,9 +109,12 @@ namespace TaskForce.Rts
         {
             // Normal frames are already short. An accelerated advance must not charge several
             // minutes of exposure against a single capped recovery update.
+            double now = Clock - remaining;
             while (remaining > 0)
             {
-                double seconds = Environment?.ResourceStep(remaining) ?? remaining;
+                ExpireEnvironmentInstallations(now);
+                bool snow = Environment?.Weather.ActiveKind == WeatherKind.Snow;
+                double seconds = EnvironmentInstallationStep(Environment?.ResourceStep(remaining) ?? remaining, now);
                 if (seconds <= 0) break;
                 var exposure = Environment?.Advance(seconds) ?? default;
                 foreach (var state in states.Values)
@@ -119,10 +122,13 @@ namespace TaskForce.Rts
                     if (Expedition?.HasBoarded(state.Member.Id) == true) continue;
                     state.Advance(seconds);
                     state.ApplyWeatherExposure(exposure.HealthLoss, exposure.EnergyLoss);
-                    state.ApplySupportInstallationRecovery(this, seconds);
+                    state.ApplySupportInstallationRecovery(this, seconds, snow);
                 }
+                AdvanceEnvironmentInstallations(seconds);
                 remaining -= seconds;
+                now += seconds;
             }
+            ExpireEnvironmentInstallations(Clock);
         }
     }
 

@@ -240,7 +240,11 @@ namespace TaskForce.Rts
             {
                 if (moveOrder.WasPressedThisFrame()) command.CancelDevelopmentInstallation();
                 else if (!overPanel && select.WasPressedThisFrame() && TryPickGround(position, out var installationPoint))
-                    command.ConfirmDevelopmentInstallation(installationPoint);
+                {
+                    var right = cameraController.ViewCamera.transform.right;
+                    float yaw = Mathf.Atan2(-right.z, right.x) * Mathf.Rad2Deg;
+                    command.ConfirmDevelopmentInstallation(installationPoint, yaw);
+                }
                 return;
             }
             if (command.DevelopmentSupportAiming)

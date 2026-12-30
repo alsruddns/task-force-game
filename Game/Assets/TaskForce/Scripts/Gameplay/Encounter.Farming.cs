@@ -184,15 +184,16 @@ namespace TaskForce.Rts
         private bool ResolveFixedSupply(Vector3 requested, int floor, out Vector3 point) => farmPositions != null
             ? farmPositions.TryResolve(requested, floor, out point) : TryResolveSpawnPoint(requested, out point);
 
+        internal const float InventoryLightRange = 300;
+
         internal bool PlaceInventoryLight(Vector3 origin, Vector3 point, ItemDefinition item)
         {
-            const float placementRange = 300;
             var position = new Vector2(point.x, point.z);
             var offset = position - new Vector2(origin.x, origin.z);
             if (item.Effect is not (ItemEffect.Flare or ItemEffect.FlareTool) ||
                 squadVision == null || farmLayout == null ||
                 !float.IsFinite(point.x) || !float.IsFinite(point.y) || !float.IsFinite(point.z) ||
-                !farmLayout.Bounds.Contains(position) || offset.sqrMagnitude > placementRange * placementRange)
+                !farmLayout.Bounds.Contains(position) || offset.sqrMagnitude > InventoryLightRange * InventoryLightRange)
                 return false;
 
             AddPlanarReveal(point, item.Magnitude, item.Duration, RevealSource.InventoryIllumination);

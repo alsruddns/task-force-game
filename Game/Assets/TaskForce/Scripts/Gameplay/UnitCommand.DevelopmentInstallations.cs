@@ -11,6 +11,7 @@ namespace TaskForce.Rts
             trainingRoster?.Installations as IReadOnlyList<InstalledStructure> ?? Array.Empty<InstalledStructure>();
         internal bool DevelopmentInstallationAiming => installationAim.HasValue &&
             installationAim.Value.Owner == DevelopmentSkillMember?.Member.Id;
+        internal bool DevelopmentInventoryLightAiming => DevelopmentInstallationAiming && DevelopmentLightItem(installationAim.Value.Item.Definition);
         internal (bool Recovering, double Remaining)? DevelopmentInstallationProgress
         {
             get
@@ -23,7 +24,11 @@ namespace TaskForce.Rts
         }
 
         internal static bool DevelopmentSupportKit(ItemDefinition item) =>
-            item?.Installation is InstallationKind.RestSite or InstallationKind.FieldInfirmary or InstallationKind.SupplyStorage;
+            item?.Installation is InstallationKind.RestSite or InstallationKind.FieldInfirmary or InstallationKind.SupplyStorage
+                or InstallationKind.Light or InstallationKind.Generator or InstallationKind.Campfire;
+
+        internal static bool DevelopmentLightItem(ItemDefinition item) =>
+            item?.Effect is ItemEffect.Flare or ItemEffect.FlareTool;
 
         internal bool AimDevelopmentInstallation(int slot)
         {
@@ -32,24 +37,31 @@ namespace TaskForce.Rts
                 (uint)slot >= member.Inventory.Capacity ||
                 trainingRoster.InstallationOrders.ContainsKey(member.Member.Id)) return false;
             var item = member.Inventory.At(slot);
-            if (!DevelopmentSupportKit(item?.Definition)) return false;
+            if (!DevelopmentSupportKit(item?.Definition) && !DevelopmentLightItem(item?.Definition)) return false;
             ClearDevelopmentPointAim();
             installationAim = (member.Member.Id, slot, item);
             return true;
         }
 
-        internal bool ConfirmDevelopmentInstallation(Vector3 point)
+        internal bool ConfirmDevelopmentInstallation(Vector3 point, float yaw = 0)
         {
             if (DevelopmentTrainingPaused || !DevelopmentInstallationAiming) return false;
             var (owner, slot, item) = installationAim.Value;
             var unit = selection.Selected[0];
             double now = trainingRoster.Clock;
             if (unit.Inventory.IsUsing || unit.Inventory.At(slot) != item ||
-                !CanPlaceDevelopmentInstallation(unit, point, now) ||
-                trainingRoster.InstallationOrders.ContainsKey(owner)) return false;
+                trainingRoster.InstallationOrders.ContainsKey(owner) || !float.IsFinite(yaw)) return false;
+            if (DevelopmentLightItem(item.Definition))
+            {
+                if (!PlaceDevelopmentLightArea(unit, slot, item, point, now)) return false;
+                installationAim = null;
+                return true;
+            }
+            if (!CanPlaceDevelopmentInstallation(unit, point, now)) return false;
             installationAim = null;
             unit.Navigation.Stop();
-            trainingRoster.InstallationOrders.Add(owner, Encounter.InstallationOrder.Place(slot, item, point, 0, now));
+            trainingRoster.InstallationCharging.Remove(owner);
+            trainingRoster.InstallationOrders.Add(owner, Encounter.InstallationOrder.Place(slot, item, point, yaw, now));
             return true;
         }
 
@@ -63,7 +75,8 @@ namespace TaskForce.Rts
                 installationAim = null;
                 return true;
             }
-            return DevelopmentSkillMember is { } member && trainingRoster.InstallationOrders.Remove(member.Member.Id);
+            return DevelopmentSkillMember is { } member &&
+                (trainingRoster.InstallationOrders.Remove(member.Member.Id) | trainingRoster.InstallationCharging.Remove(member.Member.Id));
         }
 
         internal bool CanInteractDevelopmentInstallation(InstalledStructure site)
@@ -90,8 +103,9 @@ namespace TaskForce.Rts
                 !site.HasSupportRecoverySpace(DevelopmentSkillMember.Inventory)) return false;
             ClearDevelopmentPointAim();
             selection.Selected[0].Navigation.Stop();
-            trainingRoster.InstallationOrders.Add(DevelopmentSkillMember.Member.Id,
-                Encounter.InstallationOrder.Recover(site, trainingRoster.Clock));
+            int owner = DevelopmentSkillMember.Member.Id;
+            trainingRoster.InstallationCharging.Remove(owner);
+            trainingRoster.InstallationOrders.Add(owner, Encounter.InstallationOrder.Recover(site, trainingRoster.Clock));
             return true;
         }
 
@@ -121,30 +135,34 @@ namespace TaskForce.Rts
                 {
                     if (CanPlaceDevelopmentInstallation(unit, order.Point, now))
                         unit.Inventory.TryPlaceDevelopmentSupport(order.Slot, order.Item,
-                            item => CreateDevelopmentInstallation(unit, item, order.Point));
+                            item => CreateDevelopmentInstallation(unit, item, order.Point, order.Yaw));
                 }
                 else if (CanReachDevelopmentInstallation(unit, order.Target))
                     order.Target.TryRecoverTo(unit.Inventory);
             }
         }
 
-        private bool CreateDevelopmentInstallation(SquadUnit owner, ItemInstance item, Vector3 point,
+        private bool CreateDevelopmentInstallation(SquadUnit owner, ItemInstance item, Vector3 point, float yaw,
             InstallationCheckpoint restored = null, UnitInventory storage = null)
         {
             var floors = DevelopmentSupplyFloors;
+            double expiresAt = item.Definition.Installation == InstallationKind.Campfire
+                ? trainingRoster.Clock + (restored?.remaining ?? EquipmentContent.CampfireLifetime) : double.PositiveInfinity;
             if (floors == null || (restored != null && (!floors.TryResolveAreaFloor(point, out int floor) || floor != restored.floor)) ||
-                floors.ReservePlacement(point, trainingRoster.Clock, double.PositiveInfinity, out var footprint) != MapPlacementResult.Placed)
+                floors.ReservePlacement(point, trainingRoster.Clock, expiresAt, out var footprint) != MapPlacementResult.Placed)
                 return false;
             var root = new GameObject("QA16 " + item.Definition.LabelKey);
             root.transform.SetParent(transform, false);
-            root.transform.position = point;
+            root.transform.SetPositionAndRotation(point, Quaternion.Euler(0, yaw, 0));
             var site = root.AddComponent<InstalledStructure>();
             var roster = trainingRoster;
             site.Initialize(null, item.Definition.Installation.Value, owner, item, item.Definition.Magnitude, value =>
             {
                 floors.ReleasePlacement(footprint);
                 roster.Installations.Remove(value);
+                roster.RemoveInstallationCharging(value);
             }, storage);
+            site.SetExpiry(expiresAt);
             if (restored != null) site.RestoreInstallation(restored);
             roster.Installations.Add(site);
             return true;
@@ -154,6 +172,8 @@ namespace TaskForce.Rts
         {
             installationAim = null;
             trainingRoster.InstallationOrders.Clear();
+            trainingRoster.InstallationCharging.Clear();
+            trainingRoster.InstallationContactFloor = null;
             while (trainingRoster.Installations.Count > 0)
                 trainingRoster.Installations[^1].Remove();
         }
@@ -176,11 +196,13 @@ namespace TaskForce.Rts
 
     internal sealed partial class DevelopmentRosterMember
     {
-        internal void ApplySupportInstallationRecovery(DevelopmentRoster roster, double seconds)
+        internal void ApplySupportInstallationRecovery(DevelopmentRoster roster, double seconds, bool snow)
         {
             if (navigation == null || Health <= 0 || roster.Installations.Count == 0) return;
             var point = navigation.transform.position;
-            RestoreDevelopmentHealth(roster.InstallationRecoveryAt(InstallationKind.FieldInfirmary, point) * seconds);
+            double healthRate = roster.InstallationRecoveryAt(InstallationKind.FieldInfirmary, point);
+            if (snow) healthRate += roster.InstallationRecoveryAt(InstallationKind.Campfire, point);
+            RestoreDevelopmentHealth(healthRate * seconds);
             if (!navigation.IsSprinting)
                 navigation.RestoreStamina(roster.InstallationRecoveryAt(InstallationKind.RestSite, point) * (float)seconds);
         }

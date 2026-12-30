@@ -7,7 +7,7 @@ namespace TaskForce.Rts
 {
     internal sealed class DevelopmentTrainingCheckpoint
     {
-        internal const string Format = "qa16-training:12";
+        internal const string Format = "qa16-training:13";
         internal string Kind = Format, TeamName;
         internal int Leader, Inspected;
         internal DevelopmentMemberSnapshot[] Members;
@@ -148,9 +148,16 @@ namespace TaskForce.Rts
 
             foreach (var reveal in saved.Reveals)
             {
-                if (reveal?.Valid != true || reveal.source != RevealSource.General || !reveal.planar ||
-                    reveal.remaining > 5 || reveal.radius != 100 || !validPoint(reveal.point) ||
+                if (reveal?.Valid != true || !reveal.planar || !validPoint(reveal.point) ||
                     !UniqueId(reveal.id, ids)) return null;
+                if (reveal.source == RevealSource.General)
+                {
+                    if (reveal.remaining > 5 || reveal.radius != 100) return null;
+                }
+                else if (!MatchesInventoryLight("flare") && !MatchesInventoryLight("flare-tool")) return null;
+
+                bool MatchesInventoryLight(string id) => resolve(id) is ItemDefinition item &&
+                    reveal.radius == item.Magnitude && reveal.remaining <= item.Duration;
             }
             roster.Reveals.RestoreFrom(FlareVision.RestorePreview(saved.Reveals, 0));
             roster.BioExercises = DevelopmentBioExercises.Restore(saved.BioExercises, ids, validPoint);

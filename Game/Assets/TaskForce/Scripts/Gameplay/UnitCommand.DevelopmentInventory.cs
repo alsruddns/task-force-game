@@ -60,7 +60,7 @@ namespace TaskForce.Rts
         }
 
         internal static bool DevelopmentFixedItem(ItemDefinition definition) =>
-            UnitInventory.IsDevelopmentConsumable(definition) || DevelopmentSupportKit(definition) || definition?.Effect is ItemEffect.Backpack or ItemEffect.EnergyPack or ItemEffect.Medical or ItemEffect.NightVision;
+            UnitInventory.IsDevelopmentConsumable(definition) || DevelopmentSupportKit(definition) || DevelopmentLightItem(definition) || definition?.Effect is ItemEffect.Backpack or ItemEffect.EnergyPack or ItemEffect.Medical or ItemEffect.NightVision;
 
         internal bool DropDevelopmentArmor()
         {
@@ -91,7 +91,9 @@ namespace TaskForce.Rts
             foreach (var unit in selection.Selected)
             {
                 trainingRoster?.StateFor(unit.DeploymentMember)?.CancelDevelopmentItem();
-                if (unit.DeploymentMember != null) trainingRoster?.InstallationOrders.Remove(unit.DeploymentMember.Id);
+                if (unit.DeploymentMember == null) continue;
+                trainingRoster?.InstallationOrders.Remove(unit.DeploymentMember.Id);
+                trainingRoster?.InstallationCharging.Remove(unit.DeploymentMember.Id);
             }
         }
 
