@@ -19,7 +19,16 @@ namespace TaskForce.Rts
         internal UnitInventory Inventory { get; }
         internal (int? Health, int? Energy, float? Move) ApprovedStats =>
             DevelopmentRoleCatalog.Roles.First(role => role.Id == DevelopmentRoleCatalog.LogisticsRoleId).ApprovedStats;
+        private DevelopmentEnergyGear energyGear;
         internal double Energy { get; private set; }
+
+        internal void ApplyEnergyGear(DevelopmentEnergyGear gear)
+        {
+            energyGear = gear;
+            Energy = Math.Min(Energy, MaximumEnergy);
+        }
+        internal int MaximumEnergy => ApprovedStats.Energy.Value + energyGear.Capacity;
+        internal double EnergyRecovery => MatchCoreRules.RecoveryPerSecond + energyGear.Recovery;
         internal double SpendableEnergy => Energy - (pending?.Cost ?? 0);
         internal double Health { get; private set; }
         private int HealthEnhancement { get; set; }
@@ -29,7 +38,7 @@ namespace TaskForce.Rts
             Health = Math.Min(Health, MaximumHealth);
         }
         internal void RestoreHealth(double amount) => Health = Math.Min(MaximumHealth, Health + amount);
-        internal void RestoreEnergy(double amount) => Energy = Math.Min(ApprovedStats.Energy.Value, Energy + amount);
+        internal void RestoreEnergy(double amount) => Energy = Math.Min(MaximumEnergy, Energy + amount);
         internal int MaximumHealth => ApprovedStats.Health.Value + HealthEnhancement +
             Progression.AttributeRank(GrowthAttribute.Health) * GrowthInvestment.VitalPerRank;
         internal double HealthRecovery => MatchCoreRules.RecoveryPerSecond +
@@ -45,7 +54,7 @@ namespace TaskForce.Rts
         internal void RecoverResources(double seconds)
         {
             if (Health <= 0) return;
-            Energy = Math.Min(ApprovedStats.Energy.Value, Energy + seconds * MatchCoreRules.RecoveryPerSecond);
+            Energy = Math.Min(MaximumEnergy, Energy + seconds * EnergyRecovery);
             Health = Math.Min(MaximumHealth, Health + seconds * HealthRecovery);
         }
 

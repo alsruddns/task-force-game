@@ -25,7 +25,7 @@ namespace TaskForce.Rts
                 if (GUILayout.Button(Local("보급 취소", "Cancel delivery"))) command.CancelDevelopmentSupply();
             }
             if (command.DevelopmentSupplies.Count > 0 || command.DevelopmentFixedSupplies.Count > 0 ||
-                command.DevelopmentScheduledSupplies.Count > 0)
+                command.DevelopmentScheduledSupplies.Count > 0 || command.DevelopmentDroppedGear.Count > 0)
             {
                 GUILayout.Label(Local("같은 층에서 보급품 가까이 이동해 획득하세요.",
                     "Move near the supplies on the same floor to collect them."));
@@ -59,7 +59,7 @@ namespace TaskForce.Rts
                 }
             }
             foreach (var pile in command.DevelopmentSupplies.Concat(command.DevelopmentFixedSupplies)
-                .Concat(command.DevelopmentScheduledSupplies).GroupBy(crate => crate.Position))
+                .Concat(command.DevelopmentScheduledSupplies).Concat(command.DevelopmentDroppedGear).GroupBy(crate => crate.Position))
             {
                 var position = camera.WorldToScreenPoint(pile.Key);
                 if (position.z < camera.nearClipPlane || ContainsPointer(position)) continue;

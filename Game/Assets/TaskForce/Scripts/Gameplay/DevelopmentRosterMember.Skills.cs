@@ -32,8 +32,11 @@ namespace TaskForce.Rts
         internal int ShieldCapacityBonus => support?.ShieldCapacityBonus ?? 0;
         internal bool ImmuneToGameInfection => vitals?.ImmuneToGameInfection ?? false;
         internal bool Concealed => support?.Concealed ?? false;
-        internal double? EnergyRecovery => vitals?.EnergyRecovery ?? support?.EnergyRecovery ?? demolition?.EnergyRecovery;
-        internal double? HealthRecovery => vitals?.HealthRecovery ?? demolition?.HealthRecovery ?? logistics?.HealthRecovery;
+        internal double? EnergyRecovery => vitals?.EnergyRecovery ?? support?.EnergyRecovery ?? demolition?.EnergyRecovery ?? logistics?.EnergyRecovery;
+        internal double? HealthRecovery => CanExerciseRecovery
+            ? (vitals?.HealthRecovery ?? demolition?.HealthRecovery ?? logistics?.HealthRecovery ?? MatchCoreRules.RecoveryPerSecond) +
+                (MedicalRemaining > 0 ? MedicalKit.Magnitude : 0)
+            : null;
         internal int FocusRange => support?.RangeBonus ?? 0;
         internal float FocusActionRate => support?.ActionRateBonus ?? 0;
         private double floorMoveReadyAt;

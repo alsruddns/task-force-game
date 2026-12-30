@@ -31,9 +31,9 @@ namespace TaskForce.Rts
         }
 
         internal static DevelopmentLogistics Restore(DevelopmentLogisticsCheckpoint saved,
-            UnitProgression progress, UnitInventory inventory, Func<Vector3, bool> validPoint, int healthEnhancement = 0)
+            UnitProgression progress, UnitInventory inventory, Func<Vector3, bool> validPoint, int healthEnhancement = 0, DevelopmentEnergyGear gear = default)
         {
-            if (saved == null || !CheckpointNumber.Time(saved.Energy) || saved.Energy > 250 ||
+            if (saved == null || !CheckpointNumber.Time(saved.Energy) ||
                 !CheckpointNumber.Time(saved.TransferRemaining) || saved.TransferRemaining > TransferInterval ||
                 (!saved.Transfer && saved.TransferRemaining != 0) ||
                 (saved.Transfer && progress.SkillRank(GrowthSkill.Training) < 2) ||
@@ -44,10 +44,10 @@ namespace TaskForce.Rts
 
             var state = new DevelopmentLogistics(progress, inventory)
             {
-                Energy = saved.Energy, Health = saved.Health, HealthEnhancement = healthEnhancement,
+                Energy = saved.Energy, Health = saved.Health, HealthEnhancement = healthEnhancement, energyGear = gear,
                 AutoTransferEnabled = saved.Transfer, nextTransfer = saved.TransferRemaining
             };
-            if (!CheckpointNumber.Time(saved.Health) || saved.Health > state.MaximumHealth) return null;
+            if (!CheckpointNumber.Time(saved.Health) || saved.Health > state.MaximumHealth || saved.Energy > state.MaximumEnergy) return null;
             state.selfAid = saved.SelfAid is { maximum: 0, count: 0, remaining: 0, useLockRemaining: 0 }
                 ? new SkillRecharge() : saved.SelfAid?.maximum == 1 ? SkillRecharge.FromCheckpoint(saved.SelfAid, 0) : null;
             if (state.selfAid == null) return null;
@@ -57,7 +57,7 @@ namespace TaskForce.Rts
             if (order == null) return state;
             if (order.Slot is not (GrowthSkill.W or GrowthSkill.E) || progress.SkillRank(order.Slot) == 0 ||
                 state.readyAt[(int)order.Slot] > 0 || order.Cost != (order.Slot == GrowthSkill.W ? 60 : 70) ||
-                order.Cost > saved.Energy || !CheckpointNumber.Time(order.Remaining) || order.Remaining > SupplyDelay ||
+                !CheckpointNumber.Time(order.Remaining) || order.Remaining > SupplyDelay ||
                 !double.IsFinite(order.Cooldown) || order.Cooldown < 102 || order.Cooldown > 180 ||
                 !validPoint(order.Landing) || order.Contents?.Length != (order.Slot == GrowthSkill.W ? 3 : 2))
                 return null;

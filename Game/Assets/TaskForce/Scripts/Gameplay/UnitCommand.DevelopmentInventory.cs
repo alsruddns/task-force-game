@@ -10,6 +10,8 @@ namespace TaskForce.Rts
             ?? System.Array.Empty<SupplyCrate>();
         internal IReadOnlyList<SupplyCrate> DevelopmentScheduledSupplies => trainingRoster?.ScheduledSupplies as IReadOnlyList<SupplyCrate>
             ?? System.Array.Empty<SupplyCrate>();
+        internal IReadOnlyList<SupplyCrate> DevelopmentDroppedGear => trainingRoster?.DroppedGear as IReadOnlyList<SupplyCrate>
+            ?? System.Array.Empty<SupplyCrate>();
         internal UnitInventory DevelopmentLocker => trainingRoster?.Locker;
         internal bool DevelopmentLockerAvailable => DevelopmentSkillMember is { Health: > 0 } &&
             !DevelopmentTrainingPaused && trainingRoster.LockerPoint is Vector3 point &&
@@ -58,7 +60,20 @@ namespace TaskForce.Rts
         }
 
         internal static bool DevelopmentFixedItem(ItemDefinition definition) =>
-            UnitInventory.IsDevelopmentConsumable(definition) || definition?.Effect is ItemEffect.Backpack or ItemEffect.EnergyPack;
+            UnitInventory.IsDevelopmentConsumable(definition) || definition?.Effect is ItemEffect.Backpack or ItemEffect.EnergyPack or ItemEffect.Medical or ItemEffect.NightVision;
+
+        internal bool DropDevelopmentArmor()
+        {
+            var member = DevelopmentSkillMember;
+            if (DevelopmentTrainingPaused || member is not { Health: > 0 }) return false;
+            var point = selection.Selected[0].transform.position;
+            if (DevelopmentSupplyFloors?.TryResolveAreaFloor(point, out _) != true) return false;
+            if (!DevelopmentSupplySchedule.Allows(member.Inventory.At(UnitInventory.ArmorSlot)?.Definition)) return false;
+            var armor = member.Inventory.Unequip(UnitInventory.ArmorSlot);
+            if (armor == null) return false;
+            trainingRoster.DroppedGear.Add(new SupplyCrate(point, armor, settings.supplies.pickupDistance, SupplySource.Dropped));
+            return true;
+        }
 
         internal SupplyActionResult UseDevelopmentItem(int slot)
         {

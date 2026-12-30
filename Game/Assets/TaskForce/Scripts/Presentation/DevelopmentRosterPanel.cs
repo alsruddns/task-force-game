@@ -250,7 +250,15 @@ namespace TaskForce.Rts
             var inventory = member.Inventory;
             GUILayout.Label($"{Local("과적 기준", "Load threshold")} {inventory.ReserveLimit}");
             if (inventory.At(UnitInventory.ArmorSlot) is { } armor)
-                GUILayout.Label($"{Local("보호 장비", "Protective gear")} · {armor.Definition.Id}");
+            {
+                GUILayout.Label($"{Local("보호 장비", "Protective gear")} · {armor.Definition.Id} · " +
+                    $"{Local("쉴드 상한", "Shield rating")} {member.EquippedArmorShield:0.#}");
+                GUI.enabled = eligible && !inventory.IsUsing;
+                if (GUILayout.Button(Local("방어구 내려놓기", "Drop armor"))) command.DropDevelopmentArmor();
+            }
+            if (member.NightSightBonus > 0) GUILayout.Label($"{Local("야간 시야", "Night sight")} +{member.NightSightBonus:0.#}m");
+            if (member.MedicalRemaining > 0)
+                GUILayout.Label($"{Local("의료 키트 회복", "Medical kit recovery")} {member.MedicalRemaining:0.0}s");
             if (member.HealthEnhancementRemaining > 0)
                 GUILayout.Label($"{Local("체력 강화", "Health boost")} {member.HealthEnhancementRemaining:0.0}s");
             if (member.MobilityEnhancementRemaining > 0)
@@ -261,7 +269,10 @@ namespace TaskForce.Rts
                 if (item == null) continue;
                 GUILayout.Label($"{slot + 1}. {item.Definition.Id} ×{inventory.Quantity(slot)}");
                 GUILayout.BeginHorizontal();
-                GUI.enabled = eligible && !inventory.IsUsing && UnitInventory.IsDevelopmentConsumable(item.Definition);
+                bool medical = item.Definition.Effect == ItemEffect.Medical;
+                if (medical && member.MedicalKitCooldown(slot) is double cooldown && cooldown > 0)
+                    GUILayout.Label($"CD {cooldown:0.0}s");
+                GUI.enabled = eligible && !inventory.IsUsing && (UnitInventory.IsDevelopmentConsumable(item.Definition) || medical);
                 if (GUILayout.Button(Local("사용", "Use"))) command.UseDevelopmentItem(slot);
                 GUI.enabled = eligible && command.DevelopmentLockerAvailable && !inventory.IsUsing &&
                     UnitCommand.DevelopmentFixedItem(item.Definition);

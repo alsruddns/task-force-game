@@ -31,7 +31,7 @@ namespace TaskForce.Rts
         internal UnitProgression Progression { get; }
         private readonly int baseHealth;
         internal int MaximumHealth => baseHealth + HealthEnhancement;
-        internal int MaximumEnergy => baseEnergy + (!pyro && Training >= 2 ? 50 : 0);
+        internal int MaximumEnergy => baseEnergy + energyGear.Capacity + (!pyro && Training >= 2 ? 50 : 0);
         internal double Health { get; private set; }
         private int HealthEnhancement { get; set; }
         internal void SetHealthEnhancement(int value)
@@ -41,7 +41,14 @@ namespace TaskForce.Rts
         }
         internal void RestoreHealth(double amount) => Health = Math.Min(MaximumHealth, Health + amount);
         internal void RestoreEnergy(double amount) => Energy = Math.Min(MaximumEnergy, Energy + amount);
+        private DevelopmentEnergyGear energyGear;
         internal double Energy { get; private set; }
+
+        internal void ApplyEnergyGear(DevelopmentEnergyGear gear)
+        {
+            energyGear = gear;
+            Energy = Math.Min(Energy, MaximumEnergy);
+        }
         internal double Shield => clock < shieldUntil ? shield : 0;
         internal bool ProtectionActive => protectionActive;
         internal bool ImmuneToGameInfection => !pyro && Progression.SkillRank(GrowthSkill.Q) > 0;
@@ -56,7 +63,7 @@ namespace TaskForce.Rts
         internal bool RecoveryActive => clock < recoveryUntil;
         internal double HealthRecovery => MatchCoreRules.RecoveryPerSecond +
             (pyro ? 0 : RecoveryBonus[Progression.SkillRank(GrowthSkill.Q)]);
-        internal double EnergyRecovery => MatchCoreRules.RecoveryPerSecond + (!pyro && Training >= 2 ? .5 : 0);
+        internal double EnergyRecovery => MatchCoreRules.RecoveryPerSecond + energyGear.Recovery + (!pyro && Training >= 2 ? .5 : 0);
 
         internal DevelopmentVitals(string role, double now = 0) : this(role, MatchCoreRules.NewProgression(), now) { }
 
@@ -88,10 +95,18 @@ namespace TaskForce.Rts
                 if (protectionActive)
                 {
                     double netDrain = ProtectionDrain - EnergyRecovery;
-                    double untilEmpty = Energy / netDrain;
-                    protectedSeconds = Math.Min(seconds, untilEmpty);
-                    Energy = Math.Max(0, Energy - protectedSeconds * netDrain);
-                    if (seconds >= untilEmpty) protectionActive = false;
+                    if (netDrain > 0)
+                    {
+                        double untilEmpty = Energy / netDrain;
+                        protectedSeconds = Math.Min(seconds, untilEmpty);
+                        Energy = Math.Max(0, Energy - protectedSeconds * netDrain);
+                        if (seconds >= untilEmpty) protectionActive = false;
+                    }
+                    else
+                    {
+                        protectedSeconds = seconds;
+                        Energy = Math.Min(MaximumEnergy, Energy - seconds * netDrain);
+                    }
                 }
                 Energy = Math.Min(MaximumEnergy, Energy + EnergyRecovery * (seconds - protectedSeconds));
             }
@@ -209,7 +224,7 @@ namespace TaskForce.Rts
             pyroExercise = pyroExercise.Capture("pyro-exercise", clock)
         };
 
-        internal static DevelopmentVitals Restore(DevelopmentVitalsCheckpoint saved, double now, int healthEnhancement = 0)
+        internal static DevelopmentVitals Restore(DevelopmentVitalsCheckpoint saved, double now, int healthEnhancement = 0, DevelopmentEnergyGear gear = default)
         {
             if (saved == null || saved.role is not ("pyro-specialist" or "bio-enhanced-operative") ||
                 !CheckpointNumber.Time(now) || !CheckpointNumber.Time(saved.health) || !CheckpointNumber.Time(saved.energy) ||
@@ -218,7 +233,7 @@ namespace TaskForce.Rts
                 !CheckpointNumber.Time(saved.movementBonus) || !CheckpointNumber.Time(saved.movementRemaining)) return null;
             var progress = UnitProgression.FromCheckpoint(saved.progress);
             if (progress == null) return null;
-            var state = new DevelopmentVitals(saved.role, progress, now) { HealthEnhancement = healthEnhancement };
+            var state = new DevelopmentVitals(saved.role, progress, now) { HealthEnhancement = healthEnhancement, energyGear = gear };
             if (saved.health > state.MaximumHealth || saved.energy > state.MaximumEnergy ||
                 saved.shield > 1200 || saved.shieldRemaining > PlasmaDuration ||
                 saved.recoveryRate > 200 || saved.recoveryRemaining > RegenerationDuration ||

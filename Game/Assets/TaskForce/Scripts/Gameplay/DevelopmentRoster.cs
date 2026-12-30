@@ -17,6 +17,7 @@ namespace TaskForce.Rts
         internal List<SupplyCrate> TrainingSupplies { get; } = new();
         internal List<SupplyCrate> FixedSupplies { get; } = new();
         internal List<SupplyCrate> ScheduledSupplies { get; } = new();
+        internal List<SupplyCrate> DroppedGear { get; } = new();
         internal DevelopmentSupplySchedule SupplySchedule { get; set; }
         internal bool FixedSuppliesPopulated { get; set; }
         internal UnitInventory Locker { get; private set; } = UnitInventory.CreateStorage();
@@ -125,13 +126,14 @@ namespace TaskForce.Rts
             (slot == GrowthSkill.R ? vitals?.UltimatePreview() : null);
         internal int MaximumHealth => demolition?.MaximumHealth ?? vitals?.MaximumHealth ?? support?.MaximumHealth ?? logistics?.MaximumHealth ??
             (baseline.Health + Vital(GrowthAttribute.Health));
-        internal int MaximumEnergy => demolition?.MaximumEnergy ?? vitals?.MaximumEnergy ?? support?.MaximumEnergy ??
+        internal int MaximumEnergy => demolition?.MaximumEnergy ?? vitals?.MaximumEnergy ?? support?.MaximumEnergy ?? logistics?.MaximumEnergy ??
             (baseline.Energy + Vital(GrowthAttribute.Energy));
         internal double Health => demolition?.Health ?? vitals?.Health ?? support?.Health ?? logistics?.Health ?? MaximumHealth;
         internal double Energy => demolition?.Energy ?? vitals?.Energy ?? support?.Energy ?? logistics?.Energy ?? MaximumEnergy;
-        internal float Move => (demolition?.Move ?? vitals?.Move ?? support?.Move ??
+        internal float Move => UnitInventory.ApplyLoad((demolition?.Move ?? vitals?.Move ?? support?.Move ??
             (baseline.MoveStat + Progression.AttributeRank(GrowthAttribute.Mobility) * GrowthInvestment.MovementStatPerRank + VeteranMove)) +
-            (mobilityUntil > clock ? MobilityEnhancer.Magnitude : 0);
+            (mobilityUntil > clock ? MobilityEnhancer.Magnitude : 0) + EquippedArmorMove,
+            Inventory.ReserveCount, 1, blocked: false, reserveLimit: Inventory.ReserveLimit);
         internal float StaminaCapacity => baseStamina + (vitals?.StaminaBonus ?? support?.StaminaBonus ??
             (logistics != null ? (float?)logistics.VeteranBonus.Stamina : null) ??
             (ClassSkills.HasEliteTraining(Member.RoleId, Progression.SkillRank(GrowthSkill.Training)) ? ClassSkills.EliteStaminaBonus : 0f));
@@ -168,7 +170,7 @@ namespace TaskForce.Rts
                 baseline = new MatchCoreRules.RoleStats((approved.Health ?? suggested.Health).Value,
                     (approved.Energy ?? suggested.Energy).Value, (approved.Move ?? suggested.Move).Value);
             }
-            Inventory = logistics?.Inventory ?? UnitInventory.CreateDevelopmentPack(member.RoleId);
+            SetTrainingInventory(logistics?.Inventory ?? UnitInventory.CreateDevelopmentPack(member.RoleId));
         }
 
         internal InvestmentResult Invest(GrowthAttribute attribute)
@@ -207,11 +209,13 @@ namespace TaskForce.Rts
 
         private void AdvanceResources(double seconds)
         {
+            double medicalSeconds = System.Math.Clamp(medicalUntil - clock, 0, seconds);
             clock += seconds;
             logistics?.RecoverResources(seconds);
             vitals?.AdvanceTo(clock);
             support?.AdvanceTo(clock);
             demolition?.AdvanceTo(clock);
+            if (medicalSeconds > 0 && Health > 0) RestoreDevelopmentHealth(medicalSeconds * MedicalKit.Magnitude);
         }
 
         internal void BindNavigation(UnitNavigation value)

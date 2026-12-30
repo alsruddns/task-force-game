@@ -129,6 +129,7 @@ namespace TaskForce.Rts
                 return ReportDevelopmentPickup(SupplyActionResult.NoCrateInRange);
             var result = Take(trainingRoster.TrainingSupplies);
             if (result == SupplyActionResult.NoCrateInRange) result = Take(trainingRoster.FixedSupplies);
+            if (result == SupplyActionResult.NoCrateInRange) result = Take(trainingRoster.DroppedGear);
             if (result == SupplyActionResult.NoCrateInRange) result = Take(trainingRoster.ScheduledSupplies);
             return ReportDevelopmentPickup(result);
 

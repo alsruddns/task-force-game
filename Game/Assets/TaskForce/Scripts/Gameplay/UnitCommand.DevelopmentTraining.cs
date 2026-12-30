@@ -16,7 +16,8 @@ namespace TaskForce.Rts
         internal bool DevelopmentTrainingPaused => DevelopmentTrainingActive && Time.timeScale <= 0;
         internal DevelopmentEnvironment TrainingEnvironment => trainingRoster?.Environment;
         internal float DevelopmentExplorationRange => TrainingEnvironment?.ExplorationRange(
-            selection.Selected.Count == 1 ? selection.Selected[0].SightFloor : 1) ?? 0;
+            selection.Selected.Count == 1 ? selection.Selected[0].SightFloor : 1,
+            DevelopmentSkillMember?.NightSightBonus ?? 0) ?? 0;
 
         internal void SetDevelopmentTrainingPaused(bool paused)
         {

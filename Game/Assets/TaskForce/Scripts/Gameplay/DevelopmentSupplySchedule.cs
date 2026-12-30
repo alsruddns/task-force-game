@@ -28,7 +28,7 @@ namespace TaskForce.Rts
         internal int GeneratedTierThree(string id) => rolls.SuccessfulTierThree(id);
 
         private static bool IsTrainingArmor(string id) => id is "armor.light" or "armor.reinforced" or "armor.special-suit" or "armor.heavy";
-        private static bool IsTrainingGear(string id) => id is "gear.backpack" or "gear.energy";
+        private static bool IsTrainingGear(string id) => id is "gear.backpack" or "gear.energy" or "gear.medical";
 
         internal static bool Allows(ItemDefinition item) => item != null &&
             (UnitInventory.IsDevelopmentConsumable(item) || IsTrainingGear(item.Id) || IsTrainingArmor(item.Id));

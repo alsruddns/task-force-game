@@ -36,7 +36,8 @@ namespace TaskForce.Rts
         internal UnitProgression Progression { get; }
         private readonly int baseHealth;
         internal int MaximumHealth => baseHealth + HealthEnhancement;
-        internal int MaximumEnergy { get; }
+        private readonly int baseEnergy;
+        internal int MaximumEnergy => baseEnergy + energyGear.Capacity;
         internal double Health { get; private set; }
         private int HealthEnhancement { get; set; }
         internal void SetHealthEnhancement(int value)
@@ -46,7 +47,14 @@ namespace TaskForce.Rts
         }
         internal void RestoreHealth(double amount) => Health = Math.Min(MaximumHealth, Health + amount);
         internal void RestoreEnergy(double amount) => Energy = Math.Min(MaximumEnergy, Energy + amount);
+        private DevelopmentEnergyGear energyGear;
         internal double Energy { get; private set; }
+
+        internal void ApplyEnergyGear(DevelopmentEnergyGear gear)
+        {
+            energyGear = gear;
+            Energy = Math.Min(Energy, MaximumEnergy);
+        }
         internal bool ToggleActive => toggled;
         internal bool AuraActive => clock < auraUntil;
         internal double AuraRemaining => CheckpointNumber.Remaining(aura.ReadyAt, clock);
@@ -67,7 +75,7 @@ namespace TaskForce.Rts
         internal double FocusRemaining => CheckpointNumber.Remaining(focus.ReadyAt, clock);
         internal double SelfAidRemaining => CheckpointNumber.Remaining(selfAid.ReadyAt, clock);
         internal bool Concealed => role == Role.Infiltration && toggled;
-        internal double EnergyRecovery => MatchCoreRules.RecoveryPerSecond + (role == Role.Energy ? .5 * Q : 0);
+        internal double EnergyRecovery => MatchCoreRules.RecoveryPerSecond + energyGear.Recovery + (role == Role.Energy ? .5 * Q : 0);
         internal int ShieldCapacityBonus => role == Role.Energy && Training >= 2 ? 50 : 0;
         internal float StaminaBonus => role == Role.Marksman && Training >= 3 ? ClassSkills.EliteStaminaBonus : 0;
         internal float Move => baseMove + (StaminaBonus > 0 ? ClassSkills.EliteMoveBonus : 0) +
@@ -104,7 +112,7 @@ namespace TaskForce.Rts
             this.id = id;
             var stats = DevelopmentRoleCatalog.Roles.First(entry => entry.Id == id).SuggestedStats;
             baseHealth = stats.Health.Value;
-            MaximumEnergy = stats.Energy.Value;
+            baseEnergy = stats.Energy.Value;
             baseMove = stats.Move.Value;
             Progression = progress;
             clock = now;
@@ -283,7 +291,7 @@ namespace TaskForce.Rts
             overchargeExercise = overchargeExercise.Capture("overcharge-exercise", clock)
         };
 
-        internal static DevelopmentSupportState Restore(DevelopmentSupportCheckpoint saved, double now, int healthEnhancement = 0)
+        internal static DevelopmentSupportState Restore(DevelopmentSupportCheckpoint saved, double now, int healthEnhancement = 0, DevelopmentEnergyGear gear = default)
         {
             if (saved == null || saved.role is not (MarksmanId or EnergyId or InfiltrationId) ||
                 !CheckpointNumber.Time(now) || !CheckpointNumber.Time(saved.health) || !CheckpointNumber.Time(saved.energy) ||
@@ -296,7 +304,7 @@ namespace TaskForce.Rts
 
             var progress = UnitProgression.FromCheckpoint(saved.progress);
             if (progress == null) return null;
-            var state = new DevelopmentSupportState(saved.role, progress, now) { HealthEnhancement = healthEnhancement };
+            var state = new DevelopmentSupportState(saved.role, progress, now) { HealthEnhancement = healthEnhancement, energyGear = gear };
             if (saved.health > state.MaximumHealth || saved.energy > state.MaximumEnergy ||
                 (saved.toggled && (saved.health <= 0 || saved.energy <= 0 || (state.role == Role.Infiltration
                     ? state.Training < 2 : state.Rank(GrowthSkill.W) == 0))) ||

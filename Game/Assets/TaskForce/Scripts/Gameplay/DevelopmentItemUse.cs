@@ -38,7 +38,9 @@ namespace TaskForce.Rts
 
         internal SupplyActionResult BeginDevelopmentItem(int slot)
         {
-            var result = Inventory.BeginDevelopmentUse(slot, clock, CanApplyDevelopmentItem);
+            var item = (uint)slot < Inventory.Capacity ? Inventory.At(slot) : null;
+            var result = item?.Definition.Effect == ItemEffect.Medical
+                ? UseMedicalGear(item) : Inventory.BeginDevelopmentUse(slot, clock, CanApplyDevelopmentItem);
             if (result == SupplyActionResult.Treating) navigation?.Stop();
             ItemUseResult = result;
             return result;
