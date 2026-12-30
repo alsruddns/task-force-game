@@ -7,7 +7,7 @@ namespace TaskForce.Rts
 {
     public sealed partial class UnitCommand
     {
-        private (DevelopmentRosterMember Owner, DevelopmentAction Action)? supportAim;
+        private (DevelopmentRosterMember Owner, DevelopmentAction Action, GrowthSkill Slot)? supportAim;
         internal bool DevelopmentSupportAiming => supportAim.HasValue && supportAim.Value.Owner == DevelopmentSkillMember;
         internal IReadOnlyList<FlareVision.RevealArea> DevelopmentReveals => trainingRoster?.Reveals.Areas;
         internal bool HasDevelopmentReveal(Vector3 point) =>
@@ -37,12 +37,12 @@ namespace TaskForce.Rts
         internal bool BeginDevelopmentSupport(GrowthSkill slot)
         {
             var member = DevelopmentSkillMember;
-            if (member == null) return false;
+            if (DevelopmentTrainingPaused || member == null) return false;
             var status = member.ReadSkill(slot);
             if (status.Block != SkillResult.None || status.Action is not (DevelopmentAction.Binoculars or DevelopmentAction.FloorMove or DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise or DevelopmentAction.InfiltrationExercise))
                 return false;
             ClearDevelopmentPointAim();
-            supportAim = (member, status.Action);
+            supportAim = (member, status.Action, slot);
             return true;
         }
 
@@ -52,6 +52,7 @@ namespace TaskForce.Rts
             supportAim = null;
             bioMarkerAim = null;
             installationAim = null;
+            CancelDevelopmentRangeInspection();
         }
 
         internal bool CancelDevelopmentSupport()
@@ -66,7 +67,7 @@ namespace TaskForce.Rts
             var floors = DevelopmentSupplyFloors;
             if (Time.timeScale <= 0 || !DevelopmentSupportAiming || floors == null || !floors.TryResolveAreaFloor(point, out int floor))
                 return false;
-            var (member, action) = supportAim.Value;
+            var (member, action, _) = supportAim.Value;
             var unit = selection.Selected[0];
             var origin = unit.transform.position;
             bool accepted = action switch
@@ -76,7 +77,11 @@ namespace TaskForce.Rts
                 DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise or DevelopmentAction.InfiltrationExercise => TryDevelopmentAreaExercise(member, action, origin, point),
                 _ => false
             };
-            if (accepted) supportAim = null;
+            if (accepted)
+            {
+                supportAim = null;
+                if (action == DevelopmentAction.Binoculars) InspectLatestDevelopmentReveal();
+            }
             return accepted;
         }
 

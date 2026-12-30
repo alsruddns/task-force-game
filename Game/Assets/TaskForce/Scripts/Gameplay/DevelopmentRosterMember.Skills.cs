@@ -186,6 +186,13 @@ namespace TaskForce.Rts
             };
         }
 
+        internal double DevelopmentSkillEnergyCost(GrowthSkill slot)
+        {
+            var action = ActionFor(slot, selfAid: false);
+            return action == DevelopmentAction.SupplyRequest
+                ? DevelopmentLogistics.SupplyCost(slot) : ActionResources(action).Cost;
+        }
+
         private (double Cost, double Cooldown, bool Active) ActionResources(DevelopmentAction action) => action switch
         {
             DevelopmentAction.PyroShield => (90, vitals.WRemaining, Shield > 0),

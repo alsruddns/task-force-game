@@ -55,6 +55,7 @@ namespace TaskForce.Rts
             {
                 if (!PlaceDevelopmentLightArea(unit, slot, item, point, now)) return false;
                 installationAim = null;
+                InspectLatestDevelopmentReveal();
                 return true;
             }
             if (!CanPlaceDevelopmentInstallation(unit, point, now)) return false;

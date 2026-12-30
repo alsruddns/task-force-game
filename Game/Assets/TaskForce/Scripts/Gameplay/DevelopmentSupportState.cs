@@ -10,7 +10,7 @@ namespace TaskForce.Rts
         private const string MarksmanId = "designated-marksman";
         private const string EnergyId = "advanced-weapons-specialist";
         private const string InfiltrationId = "infiltration-specialist";
-        private const float AuraRadius = 60;
+        internal const float AuraRadius = 60;
         private const double SupportDuration = 15;
         private static readonly int[] FocusRange = { 0, 50, 100, 150, 200 };
         private static readonly float[] FocusRate = { 0, .10f, .15f, .20f, .25f };

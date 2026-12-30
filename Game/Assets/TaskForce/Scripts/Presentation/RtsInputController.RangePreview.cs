@@ -70,6 +70,33 @@ namespace TaskForce.Rts
             GUI.color = previous;
         }
 
+        private void DrawDevelopmentRangePreview()
+        {
+            var camera = cameraController.ViewCamera;
+            if (camera == null || command.ReadDevelopmentRangePreview() is not { } preview) return;
+            if (preview.Radius > 0 && !preview.EffectCenter.HasValue && pointer != null)
+            {
+                Vector2 screen = pointer.ReadValue<Vector2>();
+                if (!command.DevelopmentPointerOverPanel(screen) && TryPickGround(screen, out var point))
+                    preview = command.ReadDevelopmentRangePreview(point) ?? preview;
+            }
+
+            Color previous = GUI.color;
+            if (preview.Distance > 0)
+            {
+                GUI.color = new Color(.62f, .92f, 1);
+                DrawRangeRing(camera, preview.Origin, preview.Distance, dashed: false);
+                DrawRangeLabel(camera, preview.Origin, -30, preview.DistanceLabel, preview.Distance);
+            }
+            if (preview.EffectCenter is Vector3 center && preview.Radius > 0)
+            {
+                GUI.color = new Color(1, .88f, .53f);
+                DrawRangeRing(camera, center, preview.Radius, dashed: true);
+                DrawRangeLabel(camera, center, 8, "RangePreviewRadius", preview.Radius);
+            }
+            GUI.color = previous;
+        }
+
         private static void DrawRangeRing(Camera camera, Vector3 center, float radius, bool dashed)
         {
             const int segments = 64;

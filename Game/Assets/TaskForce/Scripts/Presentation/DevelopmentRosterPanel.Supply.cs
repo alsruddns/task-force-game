@@ -90,6 +90,9 @@ namespace TaskForce.Rts
                     if (GUILayout.Button(Local("보관함 열기", "Open locker"))) selectedFieldLocker = site.EntityId;
                     if (site.EntityId == selectedFieldLocker) storage = site;
                 }
+                if (site.Kind != InstallationKind.Light &&
+                    GUILayout.Button(Local("범위 표시", "Show range")))
+                    command.InspectDevelopmentInstallationRange(site);
                 if (site.Kind == InstallationKind.Light)
                 {
                     GUILayout.Label($"MP {site.Energy:0.#}/{site.MaximumEnergy:0}");

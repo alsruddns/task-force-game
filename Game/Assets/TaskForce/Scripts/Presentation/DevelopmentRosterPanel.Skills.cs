@@ -66,6 +66,7 @@ namespace TaskForce.Rts
         private void DrawTrainingSkills(DevelopmentRosterMember member)
         {
             bool eligible = member == ActiveGrowthMember;
+            GUILayout.Label($"{member.Member.Name} · MP {member.Energy:0.#}/{member.MaximumEnergy}");
             GUI.enabled = eligible;
             string binding = command.Display.Shortcuts.KeyLabel(ShortcutAction.SkillInvestment);
             if (GUILayout.Button(InvestmentOpen
@@ -81,6 +82,14 @@ namespace TaskForce.Rts
                 var preview = member.SkillPreview(slot);
                 string detail = preview.HasValue ? PreviewText(preview.Value) : "";
                 var status = member.ReadSkill(slot);
+                double cost = member.DevelopmentSkillEnergyCost(slot);
+                if (cost > 0) text += $" · MP {cost:0.#}";
+                if (status.Action == DevelopmentAction.Unavailable)
+                    detail += "\n" + Local("이 슬롯의 훈련 동작은 아직 연결되지 않았습니다.",
+                        "This slot's training action has not been connected.");
+                if (status.Action == DevelopmentAction.Binoculars &&
+                    ClassSkills.TrainingBinoculars.TryRank(member.Progression, out var binoculars))
+                    detail += PreviewText(binoculars);
                 if (status.Action == DevelopmentAction.PyroExercise && preview.HasValue)
                 {
                     text += $" · {Local("충전", "Charges")} {member.PyroExerciseCharges}/{preview.Value.Charges}";
@@ -93,7 +102,9 @@ namespace TaskForce.Rts
                     detail = Local($"선택한 중립 표식 1개 · HP −{preview.Value.AreaHealthLoss} · " +
                         $"MP{preview.Value.Energy} (훈련 전용 권고값) · CD {preview.Value.Cooldown:0}초",
                         $"One selected neutral marker · HP −{preview.Value.AreaHealthLoss} · " +
-                        $"MP{preview.Value.Energy} (provisional training cost) · CD {preview.Value.Cooldown:0}s");
+                        $"MP{preview.Value.Energy} (provisional training cost) · CD {preview.Value.Cooldown:0}s") +
+                        "\n" + Local("선택한 표식 1개에 적용됩니다. 거리·반경 판정은 연결 대기입니다.",
+                            "Applies to one selected marker. Distance and area checks are pending.");
                 if (status.Action == DevelopmentAction.InfiltrationExercise && preview.HasValue)
                     detail += "\n" + Local($"즉시 {preview.Value.DirectHealthLoss} HP · 초당 {preview.Value.AreaHealthLoss} HP",
                         $"Initial {preview.Value.DirectHealthLoss} HP · {preview.Value.AreaHealthLoss} HP/s");

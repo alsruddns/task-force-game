@@ -68,6 +68,11 @@ namespace TaskForce.Rts
         private void OnGUI()
         {
             if (Event.current.type != EventType.Repaint) return;
+            if (command.DevelopmentMode)
+            {
+                DrawDevelopmentRangePreview();
+                return;
+            }
             DrawSkillRangePreview();
             var rules = command.ActiveEncounter?.PlacementFloors;
             if (rules == null || !command.Display.Shows(HudDisplay.Placement) || !AimingInstallation || pointer == null ||
@@ -301,6 +306,7 @@ namespace TaskForce.Rts
             {
                 if (TryPickGround(position, out var point))
                 {
+                    command.ClearDevelopmentPointAim();
                     command.CancelSelectedDevelopmentItems();
                     command.CancelDevelopmentBoarding(stop: false);
                     command.MoveSelected(point);
@@ -651,10 +657,14 @@ namespace TaskForce.Rts
         }
 
         internal bool ReadDevelopmentSkillKeys(Keyboard keys) => keys != null &&
-            (command.ReadDevelopmentSkillInput(Pressed(keys, ShortcutAction.SkillInvestment),
-                keys.escapeKey.wasPressedThisFrame, PressedSkillSlot(keys)) ||
-                (keys.escapeKey.wasPressedThisFrame && (command.CancelDevelopmentInstallation() || command.CancelDevelopmentBioMarker() || command.CancelDevelopmentSupport() || command.CancelDevelopmentSupply() ||
-                    command.CancelDevelopmentItem() || command.CancelDevelopmentBoarding(stop: true))));
+            (keys.escapeKey.wasPressedThisFrame ? CancelDevelopmentTrainingGesture() :
+                command.ReadDevelopmentSkillInput(Pressed(keys, ShortcutAction.SkillInvestment), false, PressedSkillSlot(keys)));
+
+        internal bool CancelDevelopmentTrainingGesture() =>
+            command.ReadDevelopmentSkillInput(false, true, null) || command.CancelDevelopmentInstallation() ||
+            command.CancelDevelopmentBioMarker() || command.CancelDevelopmentSupport() ||
+            command.CancelDevelopmentSupply() || command.CancelDevelopmentRangeInspection() ||
+            command.CancelDevelopmentItem() || command.CancelDevelopmentBoarding(stop: true);
 
         private static GrowthSkill? PressedSkillSlot(Keyboard keys) => keys.qKey.wasPressedThisFrame ? GrowthSkill.Q :
             keys.wKey.wasPressedThisFrame ? GrowthSkill.W : keys.eKey.wasPressedThisFrame ? GrowthSkill.E :

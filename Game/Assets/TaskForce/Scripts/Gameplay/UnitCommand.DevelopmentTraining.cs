@@ -21,7 +21,9 @@ namespace TaskForce.Rts
 
         internal void SetDevelopmentTrainingPaused(bool paused)
         {
-            if (DevelopmentTrainingActive) Time.timeScale = paused || TrainingExpedition?.Rescue.Result != null ? 0f : 1f;
+            if (!DevelopmentTrainingActive) return;
+            if (paused) ClearDevelopmentPointAim();
+            Time.timeScale = paused || TrainingExpedition?.Rescue.Result != null ? 0f : 1f;
         }
         private bool HasDevelopmentMap => DevelopmentMode && IsMapPreview;
         internal DevelopmentRosterMember DevelopmentSkillMember => selection.Selected.Count == 1
@@ -130,6 +132,7 @@ namespace TaskForce.Rts
 
         private void SyncDevelopmentSelection()
         {
+            ClearDevelopmentPointAim();
             if (selection.Selected.Count > 0)
                 trainingRoster?.Select(selection.Selected[0].DeploymentMember);
             developmentPanel?.OnTrainingSelectionChanged();
