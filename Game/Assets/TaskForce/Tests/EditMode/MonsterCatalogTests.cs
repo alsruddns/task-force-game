@@ -39,15 +39,19 @@ namespace TaskForce.Rts.Tests
             Assert.That(definition.InjuryChance, Is.EqualTo(new[] { .10, .15, .20, .30 }[grade - 1]));
         }
 
-        [TestCase("infected-water-deer", 280)]
-        [TestCase("infected-rat-cluster", 150)]
-        public void NewLevelOneEntriesResolveFromStableWaveCheckpointIds(string id, int maximum)
+        [TestCase("infected-water-deer", 1, 280, 3.2f, 0, 0f, CombatTypeId.Small)]
+        [TestCase("infected-rat-cluster", 1, 150, 3.2f, 0, 0f, CombatTypeId.Small)]
+        [TestCase("infected-soldier-burst", 2, 500, 2.9f, 10, .1f, CombatTypeId.Small)]
+        [TestCase("infected-soldier-ranged", 2, 500, 2.9f, 10, .1f, CombatTypeId.Small)]
+        [TestCase("contaminated-mutant", 2, 550, 2.9f, 10, .1f, CombatTypeId.Medium)]
+        public void RegularWaveOnlyEntriesResolveFromStableCheckpointIds(string id, int grade, int maximum,
+            float movement, int defense, float criticalDefense, string size)
         {
             var catalog = MonsterCatalog.Live;
             var row = new MonsterCheckpoint
             {
                 id = Guid.NewGuid().ToString("N"), definition = id, usesCatalog = true,
-                floor = 1, grade = 1, generation = 1, source = MonsterSpawnSource.Wave, wave = 1,
+                floor = 1, grade = grade, generation = 1, source = MonsterSpawnSource.Wave, wave = grade,
                 spawnPoint = Map01Layout.WaveId(0), maximum = maximum, health = maximum
             };
             var saved = UnityEngine.JsonUtility.FromJson<MonsterCheckpoint>(UnityEngine.JsonUtility.ToJson(row));
@@ -59,8 +63,9 @@ namespace TaskForce.Rts.Tests
             Assert.That(definition.AcceptsCheckpointMaximum(saved.maximum + 1), Is.False);
             Assert.That((definition.CanSpawn, definition.RegularWaveOnly), Is.EqualTo((true, true)));
             Assert.That((definition.Grade, definition.Health, definition.MovementStat, definition.Defense.Value),
-                Is.EqualTo((1, maximum, 3.2f, 0)));
-            Assert.That(definition.SizeTypeId, Is.EqualTo(CombatTypeId.Small));
+                Is.EqualTo((grade, maximum, movement, defense)));
+            Assert.That(definition.CriticalDefense, Is.EqualTo(criticalDefense));
+            Assert.That(definition.SizeTypeId, Is.EqualTo(size));
             Assert.That(catalog.Find("infected-tree"), Is.Null);
         }
 
@@ -86,7 +91,7 @@ namespace TaskForce.Rts.Tests
         public void AirDefinitionsKeepOnlyApprovedCombatIndependentValues()
         {
             var catalog = MonsterCatalog.Live;
-            Assert.That(catalog.Definitions.Count(), Is.EqualTo(21));
+            Assert.That(catalog.Definitions.Count(), Is.EqualTo(24));
             var air = catalog.Definitions.Where(v => v.Habitat == MonsterHabitat.Air).OrderBy(v => v.Grade).ToArray();
             Assert.That(air.Select(v => v.Health), Is.EqualTo(new[] { 100, 400, 1200, 5000 }));
             Assert.That(air.Select(v => v.MovementStat), Is.EqualTo(new[] { 4f, 4.5f, 3.5f, 3f }));

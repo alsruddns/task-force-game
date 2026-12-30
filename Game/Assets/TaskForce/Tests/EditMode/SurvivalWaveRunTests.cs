@@ -117,6 +117,68 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void LevelTwoPoolResumesTheSameOrdinalUnderNewAndPreviousRules(bool previousRules)
+        {
+            var settings = Settings;
+            var catalog = MonsterCatalog.Live;
+            var run = new SurvivalWaveRun(settings, 320, Points(), catalog);
+            if (previousRules)
+            {
+                var oldSave = run.Snapshot;
+                oldSave.uniformLevelTwo = false;
+                Assert.That(run.TryRestore(oldSave), Is.True);
+            }
+
+            var issued = new List<string>();
+            run.Advance(2d * settings.intervalSeconds + settings.spreadSeconds, RecordUntilRetry);
+            int preparationFrames = 0;
+            while (issued.Count < 3 && preparationFrames++ < 128) run.Advance(.01, RecordUntilRetry);
+            Assert.That(issued.Count, Is.EqualTo(3));
+            var saved = JsonUtility.FromJson<SurvivalWaveState>(JsonUtility.ToJson(run.Snapshot));
+            Assert.That(saved.uniformLevelOne, Is.True);
+            Assert.That(saved.uniformLevelTwo, Is.EqualTo(!previousRules));
+
+            var restored = new SurvivalWaveRun(settings, 999, Points(), catalog);
+            Assert.That(restored.TryRestore(saved), Is.True);
+            var expected = ReadRestOfSecondWave(run);
+            var replay = ReadRestOfSecondWave(restored);
+            Assert.That(replay, Is.EqualTo(expected));
+            issued.AddRange(replay.Where(row => row.Grade == 2).Select(row => row.Definition));
+            Assert.That(issued.Count, Is.EqualTo(settings.waves[1].level2));
+
+            var original = new[] { "infected-enhanced", "mutant-hound", "infected-armored", "infected-toxic" };
+            var additions = new[] { "infected-soldier-burst", "infected-soldier-ranged", "contaminated-mutant" };
+            Assert.That(issued.Distinct(), Is.EquivalentTo(previousRules ? original : original.Concat(additions)));
+            if (previousRules)
+                Assert.That(issued.Skip(4), Is.EqualTo(issued.Take(issued.Count - 4)));
+            else
+                Assert.That(issued.Skip(1).Where((id, index) => id == issued[index]), Is.Not.Empty);
+
+            bool RecordUntilRetry(SurvivalWaveRun.SpawnRequest request)
+            {
+                if (request.Grade != 2) return true;
+                if (issued.Count == 3) return false;
+                issued.Add(request.Monster.Id);
+                return true;
+            }
+
+            List<(int Grade, string Point, string Definition)> ReadRestOfSecondWave(SurvivalWaveRun source)
+            {
+                var list = new List<(int, string, string)>();
+                int total = settings.waves[0].Total + settings.waves[1].Total;
+                for (int frames = 0; frames < 128 && source.Generated.Total < total; frames++)
+                    source.Advance(.01, request =>
+                    {
+                        list.Add((request.Grade, request.Point.Id, request.Monster.Id));
+                        return true;
+                    });
+                Assert.That(source.Generated.Total, Is.EqualTo(total));
+                return list;
+            }
+        }
+
         [Test]
         public void ThirtySecondNoticeFollowsOnlyTheCurrentUnstartedWaveAcrossRestore()
         {

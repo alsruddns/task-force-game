@@ -20,9 +20,9 @@ namespace TaskForce.Rts.Tests
         [TestCase("infected-armored", 2, 1200, 60, 80, 2.9f, 30, 15, 1.3f)]
         [TestCase("infected-toxic", 2, 400, 55, 75, 2.9f, 10, 10, 1.3f)]
         [TestCase("mutant-bat", 2, 400, 50, 60, 3f, null, null, 1.3f)]
-        [TestCase("infected-soldier-burst", 2, 500, 55, 70, 2.9f, 10, null, 1.3f)]
-        [TestCase("contaminated-mutant", 2, 550, 45, 60, 2.9f, 10, null, 1.3f)]
-        [TestCase("infected-soldier-ranged", 2, 500, 20, 30, 2.9f, 10, null, 0.8f)]
+        [TestCase("infected-soldier-burst", 2, 500, 55, 70, 2.9f, 10, 10, 1.3f)]
+        [TestCase("contaminated-mutant", 2, 550, 45, 60, 2.9f, 10, 10, 1.3f)]
+        [TestCase("infected-soldier-ranged", 2, 500, 20, 30, 2.9f, 10, 10, 0.8f)]
         [TestCase("experiment-giant", 3, 5500, 110, 140, 2.8f, 35, 20, 1.5f)]
         [TestCase("hunter", 3, 3500, 80, 110, 3f, 20, 15, 1f)]
         [TestCase("carrier", 3, 4500, 90, 120, 2.5f, 25, 20, 1.5f)]
@@ -90,8 +90,8 @@ namespace TaskForce.Rts.Tests
         public void ExistingResourceLookupRetainsLegacySavedIdsAndSpawnGate()
         {
             var live = MonsterCatalog.Live;
-            Assert.That(live.Definitions.Count(), Is.EqualTo(21));
-            Assert.That(live.Definitions.Count(entry => entry.CanSpawn), Is.EqualTo(17));
+            Assert.That(live.Definitions.Count(), Is.EqualTo(24));
+            Assert.That(live.Definitions.Count(entry => entry.CanSpawn), Is.EqualTo(20));
             foreach (var entry in live.Definitions)
             {
                 var definition = Map01MonsterDesignCatalog.Find(entry.Id);
@@ -102,7 +102,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(live.Find("infected-standard").AcceptsCheckpointMaximum(200), Is.True);
             Assert.That(live.Find("titan").AcceptsCheckpointMaximum(7000), Is.True);
             Assert.That(live.Find("titan").AcceptsCheckpointMaximum(7001), Is.False);
-            Assert.That(Map01MonsterDesignCatalog.Definitions.Count(entry => live.Find(entry.Id) == null), Is.EqualTo(11));
+            Assert.That(Map01MonsterDesignCatalog.Definitions.Count(entry => live.Find(entry.Id) == null), Is.EqualTo(8));
             Assert.That(live.Find("mutant-bat").CanSpawn, Is.False);
         }
 
