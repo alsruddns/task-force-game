@@ -81,7 +81,11 @@ namespace TaskForce.Rts
                 skin.label.wordWrap = true;
             }
             GUI.skin = skin;
-            if (Training) DrawSupplyWorld();
+            if (Training)
+            {
+                DrawSupplyWorld();
+                DrawBioExerciseWorld();
+            }
             var color = GUI.color;
             GUI.color = new Color(.055f, .08f, .105f);
             float left = Training ? Screen.width - TrainingPanelWidth : 0;

@@ -40,7 +40,7 @@ namespace TaskForce.Rts
             var status = member.ReadSkill(slot);
             if (status.Block != SkillResult.None || status.Action is not (DevelopmentAction.Binoculars or DevelopmentAction.FloorMove))
                 return false;
-            supplyAim = null;
+            ClearDevelopmentPointAim();
             supportAim = (member, status.Action);
             return true;
         }
@@ -49,6 +49,7 @@ namespace TaskForce.Rts
         {
             supplyAim = null;
             supportAim = null;
+            bioMarkerAim = null;
         }
 
         internal bool CancelDevelopmentSupport()

@@ -42,6 +42,12 @@ namespace TaskForce.Rts
             else if (member.ReadSkill(slot.Value) is { Block: SkillResult.None, Action: DevelopmentAction.Binoculars or DevelopmentAction.FloorMove })
                 message = command.BeginDevelopmentSupport(slot.Value)
                     ? Local("맵에서 위치를 선택하세요.", "Choose a map location.") : SkillMessage(SkillResult.Blocked);
+            else if (member.ReadSkill(slot.Value).Action == DevelopmentAction.BioExercise)
+            {
+                var result = command.UseDevelopmentBioExercise();
+                message = result == SkillResult.NoBenefit ? Local("범위 안의 연습 표식을 선택하세요.", "Select exercise markers within range.")
+                    : SkillMessage(result);
+            }
             else message = SkillMessage(member.UseSkill(slot.Value));
             return true;
         }
@@ -102,6 +108,7 @@ namespace TaskForce.Rts
             if (member.FocusActionRate > 0)
                 GUILayout.Label($"{Local("집중 태세", "Focus")} +{member.FocusRange}m / +{member.FocusActionRate:P0}");
             DrawTrainingSupply(member);
+            if (member.Member.RoleId == "bio-enhanced-operative") DrawBioExercise(eligible);
             if (member.Member.RoleId == "pyro-specialist")
             {
                 var exercise = roster.BurnExercise;

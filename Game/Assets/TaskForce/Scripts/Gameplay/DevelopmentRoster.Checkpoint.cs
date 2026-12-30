@@ -7,7 +7,7 @@ namespace TaskForce.Rts
 {
     internal sealed class DevelopmentTrainingCheckpoint
     {
-        internal const string Format = "qa16-training:3";
+        internal const string Format = "qa16-training:4";
         internal string Kind = Format, TeamName;
         internal int Leader, Inspected;
         internal DevelopmentMemberSnapshot[] Members;
@@ -15,6 +15,7 @@ namespace TaskForce.Rts
         internal SupplyCheckpoint[] Supplies;
         internal RevealCheckpoint[] Reveals;
         internal DevelopmentBurnExerciseCheckpoint BurnExercise;
+        internal DevelopmentBioExerciseCheckpoint BioExercises;
     }
 
     internal sealed class DevelopmentMemberSnapshot
@@ -46,7 +47,7 @@ namespace TaskForce.Rts
                 Members = units.Select(unit => StateFor(unit.DeploymentMember).CaptureMember(unit.Navigation)).ToArray(),
                 Supplies = TrainingSupplies.Where(crate => !crate.IsEmpty)
                     .Select(crate => crate.CaptureSupply(Clock, floor(crate.Position))).ToArray(),
-                Reveals = Reveals.CaptureReveal(Clock), BurnExercise = BurnExercise.Capture()
+                Reveals = Reveals.CaptureReveal(Clock), BurnExercise = BurnExercise.Capture(), BioExercises = BioExercises.Capture()
             };
         }
 
@@ -98,6 +99,8 @@ namespace TaskForce.Rts
                     !UniqueId(reveal.id, ids)) return null;
             }
             roster.Reveals.RestoreFrom(FlareVision.RestorePreview(saved.Reveals, 0));
+            roster.BioExercises = DevelopmentBioExercises.Restore(saved.BioExercises, ids, validPoint);
+            if (roster.BioExercises == null) return null;
             return roster.Start() == FormationIssue.None ? roster : null;
         }
 

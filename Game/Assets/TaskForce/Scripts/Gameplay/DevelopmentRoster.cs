@@ -17,6 +17,7 @@ namespace TaskForce.Rts
         internal List<SupplyCrate> TrainingSupplies { get; } = new();
         internal FlareVision Reveals { get; } = new();
         internal DevelopmentBurnExercise BurnExercise { get; private set; } = new();
+        internal DevelopmentBioExercises BioExercises { get; private set; } = new();
         internal double Clock { get; private set; }
 
         internal DevelopmentRoster(FormationSettings normal, float baseStamina)

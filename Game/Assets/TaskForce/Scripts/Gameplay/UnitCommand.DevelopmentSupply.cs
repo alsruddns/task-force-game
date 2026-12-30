@@ -39,7 +39,7 @@ namespace TaskForce.Rts
             var member = DevelopmentSkillMember;
             if (member?.Logistics == null || slot is not (GrowthSkill.W or GrowthSkill.E) ||
                 member.ReadSkill(slot).Block != SkillResult.None) return false;
-            supportAim = null;
+            ClearDevelopmentPointAim();
             supplyAim = (member, slot);
             return true;
         }

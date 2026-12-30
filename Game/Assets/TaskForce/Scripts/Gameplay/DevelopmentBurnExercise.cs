@@ -30,7 +30,7 @@ namespace TaskForce.Rts
                 double lastTick = Math.Min(end, clock + status.Remaining);
                 while (Health > 0 && nextTick <= lastTick)
                 {
-                    Health -= CombatDamage.Route(DamageKind.DirectHealth, status.ValuePerSecond, 0, Health).HealthLoss;
+                    Health = DevelopmentExerciseHealth.AfterLoss(Health, status.ValuePerSecond);
                     nextTick++;
                 }
             }

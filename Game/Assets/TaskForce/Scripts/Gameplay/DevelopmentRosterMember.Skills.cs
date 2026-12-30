@@ -5,7 +5,7 @@ namespace TaskForce.Rts
     internal enum DevelopmentAction
     {
         Unavailable, Passive, SelfAid, PyroShield, PyroMovement, BioRecovery, BioProtection,
-        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer, MarksmanAura, Binoculars, FloorMove
+        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer, MarksmanAura, Binoculars, FloorMove, BioExercise
     }
 
     internal readonly struct DevelopmentSkillStatus
@@ -65,6 +65,8 @@ namespace TaskForce.Rts
             floorMoveReadyAt = clock + definition.Cooldown;
             return true;
         }
+
+        internal bool CommitBioExercise() => vitals?.CommitBioExercise(clock) == true;
 
         internal bool ExerciseRecovery()
         {
@@ -147,6 +149,7 @@ namespace TaskForce.Rts
                 ("pyro-specialist", GrowthSkill.E) => DevelopmentAction.PyroMovement,
                 ("bio-enhanced-operative", GrowthSkill.W) => DevelopmentAction.BioRecovery,
                 ("bio-enhanced-operative", GrowthSkill.E) => DevelopmentAction.BioProtection,
+                ("bio-enhanced-operative", GrowthSkill.R) => DevelopmentAction.BioExercise,
                 ("advanced-weapons-specialist", GrowthSkill.W) => DevelopmentAction.EnergyToggle,
                 ("designated-marksman", GrowthSkill.E) => DevelopmentAction.MarksmanFocus,
                 ("designated-marksman", GrowthSkill.R) => DevelopmentAction.MarksmanAura,
@@ -162,6 +165,7 @@ namespace TaskForce.Rts
                 Progression.SkillRank(GrowthSkill.E), out var data) ? data.Energy : 0, vitals.ERemaining, vitals.MovementActive),
             DevelopmentAction.BioRecovery => (70, vitals.WRemaining, vitals.RecoveryActive),
             DevelopmentAction.BioProtection => (0, 0, vitals.ProtectionActive),
+            DevelopmentAction.BioExercise => (vitals.UltimatePreview()?.Energy ?? 0, vitals.BioExerciseRemaining, false),
             DevelopmentAction.EnergyToggle or DevelopmentAction.Concealment => (0, 0, support.ToggleActive),
             DevelopmentAction.MarksmanFocus => (40, support.FocusRemaining, FocusActionRate > 0),
             DevelopmentAction.MarksmanAura => (80, support.AuraRemaining, support.AuraActive),

@@ -18,7 +18,9 @@ namespace TaskForce.Rts
         private readonly bool pyro;
         private readonly int baseEnergy;
         private readonly float baseMove;
-        private SkillRecharge w = new(), e = new(), selfAid = new();
+        private SkillRecharge w = new(), e = new(), selfAid = new(), bioExercise = new();
+        internal static double BioExerciseHealth => BioUltimateValues[^1];
+        internal double BioExerciseRemaining => CheckpointNumber.Remaining(bioExercise.ReadyAt, clock);
         private double clock, shield, shieldUntil, recoveryUntil, recoveryRate, movementUntil;
         private float movementBonus;
         private bool protectionActive;
@@ -150,7 +152,13 @@ namespace TaskForce.Rts
                 target.RefreshOrAdd(BurnValues[rank - 1], Training >= 4 ? 20 : 15, statusClock ?? now);
         }
 
-        // Display-only values. No command creates an ultimate effect.
+        internal bool CommitBioExercise(double now)
+        {
+            return !pyro && AdvanceTo(now) && Health > 0 && UltimatePreview() is SkillRankData data &&
+                Spend(bioExercise, data.Energy, data.Cooldown);
+        }
+
+        // Shared definition for the preview and the neutral Bio exercise.
         internal SkillRankData? UltimatePreview()
         {
             int rank = Progression.SkillRank(GrowthSkill.R);
@@ -179,7 +187,8 @@ namespace TaskForce.Rts
             recoveryRemaining = CheckpointNumber.Remaining(recoveryUntil, clock),
             movementBonus = clock < movementUntil ? movementBonus : 0,
             movementRemaining = CheckpointNumber.Remaining(movementUntil, clock),
-            w = w.Capture("w", clock), e = e.Capture("e", clock), selfAid = selfAid.Capture("self-aid", clock)
+            w = w.Capture("w", clock), e = e.Capture("e", clock), selfAid = selfAid.Capture("self-aid", clock),
+            bioExercise = bioExercise.Capture("bio-exercise", clock)
         };
 
         internal static DevelopmentVitals Restore(DevelopmentVitalsCheckpoint saved, double now)
@@ -203,7 +212,9 @@ namespace TaskForce.Rts
             state.w = RestoreRecharge(saved.w, now);
             state.e = RestoreRecharge(saved.e, now);
             state.selfAid = RestoreRecharge(saved.selfAid, now);
-            if (state.w == null || state.e == null || state.selfAid == null) return null;
+            state.bioExercise = RestoreRecharge(saved.bioExercise, now);
+            if (state.w == null || state.e == null || state.selfAid == null || state.bioExercise == null ||
+                (state.pyro && state.bioExercise.Maximum != 0) || state.bioExercise.ReadyAt - now > 90) return null;
             state.Health = saved.health;
             state.Energy = saved.energy;
             state.protectionActive = saved.protection;
@@ -229,7 +240,7 @@ namespace TaskForce.Rts
         public double health, energy, shield, shieldRemaining, recoveryRate, recoveryRemaining, movementRemaining;
         public float movementBonus;
         public bool protection;
-        public RechargeCheckpoint w, e, selfAid;
+        public RechargeCheckpoint w, e, selfAid, bioExercise;
     }
 
     internal sealed class DevelopmentBurn
