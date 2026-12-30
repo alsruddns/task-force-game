@@ -8,14 +8,16 @@ namespace TaskForce.Rts
         private readonly VisionSettings settings;
         private readonly SightOcclusion occlusion = new();
         private readonly MapFloorRules floors;
-        internal FlareVision Flares { get; } = new();
+        internal FlareVision Flares { get; }
 
-        internal SquadVision(UnitSelection selection, VisionSettings settings, MapFloorRules floors = null)
+        internal SquadVision(UnitSelection selection, VisionSettings settings, MapFloorRules floors = null,
+            System.Func<Vector3, bool> suppressInventoryIllumination = null)
         {
             settings.Validate();
             this.selection = selection;
             this.settings = settings;
             this.floors = floors;
+            Flares = new FlareVision(suppressInventoryIllumination);
         }
 
         internal void AddFlare(Vector3 point, double now) =>

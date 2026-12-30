@@ -14148,6 +14148,107 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator FlyingExperimentSuspendsOnlyInventoryIlluminationAndPreservesExpiry()
+        {
+            const string name = "Inventory illumination status";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var unit = command.SquadMembers.Single();
+            var pad = Map01Probe.CampfirePad;
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, pad, Vector3.forward), Is.True);
+            var lampItem = new ItemInstance(InventoryCatalog.FindPickup("placed-light"));
+            Assert.That(unit.Inventory.TryStore(lampItem), Is.True);
+            double now = Time.timeAsDouble;
+            Assert.That(encounter.BeginItemInstallation(unit.GetComponent<Combatant>(), 0, lampItem, pad, 0, now), Is.True);
+            encounter.AdvanceInstallations(now + lampItem.Definition.Duration + .01, .01f);
+            var lamp = encounter.Installations.Single();
+            lamp.ToggleLight();
+            var lit = lamp.transform.position + lamp.transform.forward * 20;
+            Assert.That(lamp.Illuminates(lit), Is.True);
+
+            var (wave, _) = SpawnRegularWaveFixture(command, "flying-experiment");
+            var sources = encounter.Actors.Where(creature => creature.Alive && creature.SpawnWave == wave &&
+                creature.Monster.Id == "flying-experiment").ToArray();
+            Assert.That(sources.Length, Is.EqualTo(2));
+            var first = sources[0];
+            var second = sources[1];
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -600), out var center), Is.True);
+            MoveAnchor(first, lit);
+            MoveAnchor(second, center + Vector3.right * 100.25f);
+            Assert.That(lamp.Illuminates(lit), Is.True);
+            Assert.That(encounter.CanExploreMapPoint(lit), Is.True);
+
+            var flare = InventoryCatalog.FindPickup("flare");
+            var tool = InventoryCatalog.FindPickup("flare-tool");
+            Assert.That(encounter.PlaceInventoryLight(center, center, flare), Is.True);
+            Assert.That(encounter.PlaceInventoryLight(center, center, tool), Is.True);
+            var flares = encounter.FlareVision;
+            var areas = flares.Areas.ToArray();
+            Assert.That(areas.Select(area => area.Source), Is.All.EqualTo(RevealSource.InventoryIllumination));
+            Assert.That(flares.Covers(center, Time.timeAsDouble), Is.True);
+            MoveAnchor(first, center + Vector3.right * 100);
+            Assert.That(flares.Covers(center, Time.timeAsDouble), Is.False);
+            Assert.That(flares.IsActive(areas[0], Time.timeAsDouble), Is.False);
+            Assert.That(flares.IsActive(areas[1], Time.timeAsDouble), Is.False);
+            Assert.That(flares.Areas.Count, Is.EqualTo(2));
+
+            Assert.That(encounter.PlaceTrainingFlare(center, 100, 30), Is.True);
+            Assert.That(flares.Covers(center, Time.timeAsDouble), Is.True);
+            flares.Remove(flares.Areas.Single(area => area.Source == RevealSource.General).Id);
+            MoveAnchor(second, center + Vector3.left * 95);
+            MoveAnchor(first, center + Vector3.right * 100.25f);
+            Assert.That(flares.Covers(center, Time.timeAsDouble), Is.False);
+
+            var firstId = first.WorldEntityId;
+            var secondId = second.WorldEntityId;
+            yield return SaveGeneratorAndReturn(profile, name);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, name);
+            encounter = command.ActiveEncounter;
+            flares = encounter.FlareVision;
+            first = encounter.Actors.Single(creature => creature.WorldEntityId == firstId);
+            second = encounter.Actors.Single(creature => creature.WorldEntityId == secondId);
+            Assert.That(flares.Areas.Select(area => area.Id), Is.EquivalentTo(areas.Select(area => area.Id)));
+            Assert.That(flares.Covers(center, Time.timeAsDouble), Is.False);
+            foreach (var area in flares.Areas)
+            {
+                var row = saved.entities.flares.Single(item => item.id == area.Id.ToString("N"));
+                Assert.That(row.source, Is.EqualTo(RevealSource.InventoryIllumination));
+                Assert.That(area.ExpiresAt - Time.timeAsDouble, Is.EqualTo(row.remaining).Within(.001));
+            }
+
+            MoveAnchor(first, center + Vector3.right * 95);
+            second.ReceiveDirectHealthDamage(second.CurrentHealth, origin: MatchDamageOrigin.Status);
+            Assert.That(flares.Covers(center, Time.timeAsDouble), Is.False);
+            MoveAnchor(first, center + Vector3.right * 100.25f);
+            Assert.That(flares.Covers(center, Time.timeAsDouble), Is.True);
+            var shorter = flares.Areas.OrderBy(area => area.ExpiresAt).First();
+            Assert.That(flares.IsActive(shorter, shorter.ExpiresAt), Is.False);
+            Assert.That(flares.Covers(center, shorter.ExpiresAt), Is.True);
+            MoveAnchor(first, center + Vector3.right * 100);
+            flares.RemoveExpired(shorter.ExpiresAt);
+            MoveAnchor(first, center + Vector3.right * 100.25f);
+            Assert.That(flares.Areas.Count, Is.EqualTo(1));
+            Assert.That(flares.Areas.Single().Id, Is.Not.EqualTo(shorter.Id));
+
+            static void MoveAnchor(Combatant creature, Vector3 point)
+            {
+                var movement = creature.GetComponent<CreatureNavigation>();
+                var state = movement.Snapshot;
+                state.anchor = point;
+                movement.RestoreDirectMovement(state);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator CreeperPresentationConcealsAfterIdleClearsOnActivityAndContinues()
         {
             const string name = "Creeper visibility";

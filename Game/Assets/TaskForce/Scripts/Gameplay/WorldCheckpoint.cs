@@ -124,6 +124,7 @@ namespace TaskForce.Rts
                 if (cargoCompanions.GroupBy(row => row.owner, StringComparer.Ordinal)
                     .Any(group => group.Count() > Encounter.SupportCompanionRoleLimit)) return false;
             }
+            if (radar.Any(area => area?.source == RevealSource.InventoryIllumination)) return false;
             foreach (var area in flares.Concat(radar))
                 if (area?.Valid != true || !WorldIdentity.Add(area.id, ids) ||
                     (!string.IsNullOrEmpty(area.owner) && !units.Contains(area.owner))) return false;
@@ -132,7 +133,8 @@ namespace TaskForce.Rts
                     if (row?.Valid != true || !WorldIdentity.Add(row.id, ids) || !units.Contains(row.owner)) return false;
             if (radioSurveys != null)
                 foreach (var row in radioSurveys)
-                    if (row?.Valid != true || !row.planar || row.remaining > ClassSkills.RadioSurveyDuration ||
+                    if (row?.Valid != true || row.source != RevealSource.General || !row.planar ||
+                        row.remaining > ClassSkills.RadioSurveyDuration ||
                         string.IsNullOrEmpty(row.owner) || !units.Contains(row.owner) || !WorldIdentity.Add(row.id, ids))
                         return false;
             return true;
@@ -337,7 +339,9 @@ namespace TaskForce.Rts
         public float radius;
         public double remaining;
         public bool planar;
-        internal bool Valid => CheckpointNumber.Vector(point) && float.IsFinite(radius) && radius > 0 &&
+        public RevealSource source;
+        internal bool Valid => source is RevealSource.General or RevealSource.InventoryIllumination &&
+            (source != RevealSource.InventoryIllumination || planar) && CheckpointNumber.Vector(point) && float.IsFinite(radius) && radius > 0 &&
             CheckpointNumber.Time(remaining) && remaining > 0;
     }
 

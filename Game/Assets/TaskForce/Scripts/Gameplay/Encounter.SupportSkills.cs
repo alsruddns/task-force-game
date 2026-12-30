@@ -7,6 +7,20 @@ namespace TaskForce.Rts
     {
         private Map01Layout supportMap;
         private readonly FlareVision reconRadar = new();
+        private readonly List<Combatant> illuminationSuppressors = new();
+
+        private bool SuppressesInventoryIlluminationAt(Vector3 center)
+        {
+            var point = MapRoute.Flat(center);
+            foreach (var creature in illuminationSuppressors)
+            {
+                if (creature == null || !creature.CanReceiveMatchEffects) continue;
+
+                float radius = creature.Monster.IlluminationSuppressionRadius;
+                if ((MapRoute.Flat(creature.transform.position) - point).sqrMagnitude <= radius * radius) return true;
+            }
+            return false;
+        }
         private readonly HashSet<Combatant> enemyDetectors = new();
 
         internal bool EnemiesDetect(Vector3 point)
@@ -94,13 +108,13 @@ namespace TaskForce.Rts
             return true;
         }
 
-        private void AddPlanarReveal(Vector3 point, float radius, float seconds)
+        private void AddPlanarReveal(Vector3 point, float radius, float seconds, RevealSource source = RevealSource.General)
         {
             FlareVision.Add(point, Time.timeAsDouble, new VisionSettings.FlareSettings
             {
                 radius = radius,
                 durationSeconds = seconds
-            }, planar: true);
+            }, planar: true, source: source);
             nextMarkerScan = 0;
         }
     }

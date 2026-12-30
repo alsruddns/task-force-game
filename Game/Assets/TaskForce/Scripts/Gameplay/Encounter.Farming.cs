@@ -189,7 +189,7 @@ namespace TaskForce.Rts
                 !farmLayout.Bounds.Contains(position) || offset.sqrMagnitude > placementRange * placementRange)
                 return false;
 
-            AddPlanarReveal(point, item.Magnitude, item.Duration);
+            AddPlanarReveal(point, item.Magnitude, item.Duration, RevealSource.InventoryIllumination);
             return true;
         }
 

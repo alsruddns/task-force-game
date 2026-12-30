@@ -10,8 +10,8 @@ namespace TaskForce.Rts
             GUI.color = radar ? new Color(.45f, .86f, 1f) : new Color(1f, .83f, .35f);
             foreach (var area in flares.Areas)
             {
+                if (!flares.IsActive(area, now)) continue;
                 double remaining = area.ExpiresAt - now;
-                if (remaining <= 0) continue;
                 Vector3 point = camera.WorldToScreenPoint(area.Center + Vector3.up * .4f);
                 if (point.z <= 0 || point.x < 0 || point.x > Screen.width || point.y < 0 || point.y > Screen.height)
                     continue;

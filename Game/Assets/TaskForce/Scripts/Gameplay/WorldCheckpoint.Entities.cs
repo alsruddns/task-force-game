@@ -156,7 +156,7 @@ namespace TaskForce.Rts
             .Select(area => new RevealCheckpoint
             {
                 id = area.Id.ToString("N"), owner = area.Owner, point = area.Center, radius = area.Radius,
-                remaining = area.ExpiresAt - now, planar = area.Planar
+                remaining = area.ExpiresAt - now, planar = area.Planar, source = area.Source
             }).ToArray();
 
         internal static FlareVision RestorePreview(IEnumerable<RevealCheckpoint> saved, double now)
@@ -164,7 +164,7 @@ namespace TaskForce.Rts
             var vision = new FlareVision();
             foreach (var area in saved)
                 vision.active.Add(new RevealArea(area.point, area.radius, now + area.remaining, area.planar,
-                    area.owner, Guid.ParseExact(area.id, "N")));
+                    area.owner, Guid.ParseExact(area.id, "N"), area.source));
             return vision;
         }
     }

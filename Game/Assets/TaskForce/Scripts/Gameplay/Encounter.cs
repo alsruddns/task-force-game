@@ -402,7 +402,7 @@ namespace TaskForce.Rts
             Config = config;
             config.Validate();
             VisionSettings = coreMatch ? MatchCoreRules.ForMapVision(vision) : vision;
-            squadVision = new SquadVision(selection, VisionSettings, floors);
+            squadVision = new SquadVision(selection, VisionSettings, floors, SuppressesInventoryIlluminationAt);
             experienceSharing = new ExperienceSharing(coreMatch ? MatchCoreRules.SharingRadius : progression.sharingRadius);
             PrepareFarm(map, supplies);
             if (restoring == null) ConfigureSupplies(supplies);
@@ -683,6 +683,7 @@ namespace TaskForce.Rts
                 id = creature.WorldEntityId.ToString("N"), definition = definition.Id, habitat = definition.Habitat,
                 anchor = anchor, heightOffset = offset
             }, supportMap.Bounds, definition);
+            if (definition.IlluminationSuppressionRadius > 0) illuminationSuppressors.Add(creature);
             return creature;
         }
 
@@ -721,6 +722,7 @@ namespace TaskForce.Rts
             spottedEnemies.Remove(enemy);
             enemyDetectors.Remove(enemy);
             if (enemy.Monster?.NearbyAura.Radius > 0) monsterAuraSources.Remove(enemy);
+            if (enemy.Monster?.IlluminationSuppressionRadius > 0) illuminationSuppressors.Remove(enemy);
             WaveDemo?.Remove(enemy);
             if (enemy.UsesDirectCreatureMovement) DirectWavePool(enemy.Monster.Habitat).Push(enemy);
             else pool.Push(enemy);

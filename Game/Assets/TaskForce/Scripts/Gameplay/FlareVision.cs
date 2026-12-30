@@ -1,8 +1,11 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace TaskForce.Rts
 {
+    internal enum RevealSource { General, InventoryIllumination }
+
     internal sealed partial class FlareVision
     {
         internal readonly struct RevealArea
@@ -13,14 +16,17 @@ namespace TaskForce.Rts
             internal bool Planar { get; }
             internal System.Guid Id { get; }
             internal string Owner { get; }
+            internal RevealSource Source { get; }
 
-            internal RevealArea(Vector3 center, float radius, double expiresAt, bool planar, string owner = null, System.Guid? id = null)
+            internal RevealArea(Vector3 center, float radius, double expiresAt, bool planar, string owner = null, System.Guid? id = null,
+                RevealSource source = RevealSource.General)
             {
                 Center = center;
                 Radius = radius;
                 ExpiresAt = expiresAt;
                 Planar = planar;
                 Owner = owner;
+                Source = source;
                 Id = id ?? System.Guid.NewGuid();
             }
 
@@ -33,12 +39,20 @@ namespace TaskForce.Rts
         }
 
         private readonly List<RevealArea> active = new();
+        private readonly Func<Vector3, bool> suppressInventoryIllumination;
         internal IReadOnlyList<RevealArea> Areas => active;
 
-        internal void Add(Vector3 center, double now, VisionSettings.FlareSettings settings, bool planar = false, string owner = null)
+        internal FlareVision(Func<Vector3, bool> suppressInventoryIllumination = null) =>
+            this.suppressInventoryIllumination = suppressInventoryIllumination;
+
+        internal bool IsActive(RevealArea area, double now) => now < area.ExpiresAt &&
+            (area.Source != RevealSource.InventoryIllumination || suppressInventoryIllumination?.Invoke(area.Center) != true);
+
+        internal void Add(Vector3 center, double now, VisionSettings.FlareSettings settings, bool planar = false,
+            string owner = null, RevealSource source = RevealSource.General)
         {
             settings.Validate();
-            active.Add(new RevealArea(center, settings.radius, now + settings.durationSeconds, planar, owner));
+            active.Add(new RevealArea(center, settings.radius, now + settings.durationSeconds, planar, owner, source: source));
         }
 
         internal void Add(RevealArea area) => active.Add(area);
@@ -47,7 +61,7 @@ namespace TaskForce.Rts
         internal bool Covers(Vector3 point, double now)
         {
             foreach (var area in active)
-                if (area.Covers(point, now))
+                if (area.Covers(point, now) && IsActive(area, now))
                     return true;
             return false;
         }
