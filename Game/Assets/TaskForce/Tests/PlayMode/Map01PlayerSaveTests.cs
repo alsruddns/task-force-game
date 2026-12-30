@@ -5784,6 +5784,7 @@ namespace TaskForce.Rts.Tests
             if (GameObject.Find("Unlock sniper")?.GetComponent<Button>()?.interactable == true)
                 Click("Unlock sniper");
             Click("Add Sniper (4 max)");
+            Click("Add Sniper (4 max)");
             Click("Leader 1");
             Click("Start combat");
             var encounter = command.ActiveEncounter;
@@ -5791,12 +5792,15 @@ namespace TaskForce.Rts.Tests
             yield return null;
             yield return null;
 
-            var member = command.SquadMembers.Single();
+            var member = command.SquadMembers[0];
             var actor = member.GetComponent<Combatant>();
             command.GetComponent<UnitSelection>().SelectSingle(member, false);
             var input = command.GetComponent<RtsInputController>();
             var skill = command.ActiveDefinition(GrowthSkill.W);
             Assert.That(skill, Is.SameAs(ClassSkills.SniperVulnerability));
+            var second = command.SquadMembers[1];
+            second.Progression.AwardExperience(1000);
+            Assert.That(second.GetComponent<Combatant>().InvestSkill(GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
             input.PressSkill(GrowthSkill.W, append: false);
             Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Locked));
             member.Progression.AwardExperience(10000);
@@ -5825,6 +5829,17 @@ namespace TaskForce.Rts.Tests
             Assert.That(Cast(marked), Is.EqualTo(SkillResult.Energy));
             actor.ReceiveInstallationEnergy(energy);
 
+            encounter.FlareVision.Add(marked.transform.position, Time.timeAsDouble,
+                new VisionSettings.FlareSettings { radius = 5, durationSeconds = 40 }, planar: true);
+            Assert.That(encounter.IsSpotted(marked), Is.True);
+            var boundary = marked.transform.position + Vector3.right * 600;
+            Assert.That(member.Navigation.Agent.Warp(boundary + Vector3.right * .25f), Is.True);
+            Assert.That(Cast(marked), Is.EqualTo(SkillResult.InvalidTarget));
+            Assert.That(actor.Energy, Is.EqualTo(energy));
+            Assert.That(member.SkillOrders.Read(skill, Time.timeAsDouble).Status, Is.EqualTo(SkillResult.None));
+            Assert.That(member.Navigation.Agent.Warp(boundary), Is.True);
+            Assert.That(Vector3.Distance(member.transform.position, marked.transform.position), Is.EqualTo(600).Within(.001));
+
             var camera = Camera.main;
             var anchor = marked.transform.position + Vector3.up;
             camera.transform.SetPositionAndRotation(anchor + Vector3.up * 120, Quaternion.Euler(90, 0, 0));
@@ -5835,9 +5850,18 @@ namespace TaskForce.Rts.Tests
             Assert.That(actor.Energy, Is.EqualTo(energy - 50));
             Assert.That(member.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.EqualTo(60).Within(.01));
             Assert.That(Cast(other), Is.EqualTo(SkillResult.Cooldown));
-
-            Assert.That(skill.TryGetRank(1, out var weaker), Is.True);
-            Assert.That(actor.TrySniperVulnerability(marked, weaker), Is.True);
+            Assert.That(member.Navigation.Agent.Warp(origin), Is.True);
+            Assert.That(second.Navigation.Agent.Warp(origin + Vector3.right * 3), Is.True);
+            float scale = Time.timeScale;
+            try
+            {
+                Time.timeScale = 16;
+                yield return new WaitForSeconds(10);
+            }
+            finally { Time.timeScale = scale; }
+            command.GetComponent<UnitSelection>().SelectSingle(second, false);
+            Assert.That(Cast(marked), Is.EqualTo(SkillResult.Applied));
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
             CheckHealthChange(marked, 130);
             CheckHealthChange(other, 100);
 
@@ -5851,20 +5875,21 @@ namespace TaskForce.Rts.Tests
             (command, saved) = ContinueGeneratorSave(profile, saveName);
             encounter = command.ActiveEncounter;
             SkipRoamingFixture(encounter);
-            member = command.SquadMembers.Single();
+            member = command.SquadMembers[0];
             Assert.That(member.SkillOrders.CaptureDeferred(Time.timeAsDouble).Last().targetWorld, Is.EqualTo(otherId.ToString("N")));
             Assert.That(command.CancelSelectedSkills(), Is.True);
             var restored = encounter.Actors.Single(creature => creature.WorldEntityId == markedId);
             var record = saved.entities.monsters.Single(creature => creature.id == markedId.ToString("N"));
             Assert.That(record.vulnerability, Is.EqualTo(.30));
-            Assert.That(record.vulnerabilityRemaining, Is.GreaterThan(0).And.LessThanOrEqualTo(30));
+            Assert.That(record.vulnerabilityRemaining, Is.GreaterThan(28).And.LessThanOrEqualTo(30));
             Assert.That(member.SkillOrders.Read(skill, Time.timeAsDouble).Status, Is.EqualTo(SkillResult.Cooldown));
             CheckHealthChange(restored, 130);
-            float scale = Time.timeScale;
             try
             {
                 Time.timeScale = 20;
-                yield return new WaitForSeconds(31);
+                yield return new WaitForSeconds(21);
+                CheckHealthChange(restored, 130);
+                yield return new WaitForSeconds(10);
             }
             finally { Time.timeScale = scale; }
             CheckHealthChange(restored, 100);
@@ -5933,7 +5958,8 @@ namespace TaskForce.Rts.Tests
 
             Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var origin), Is.True);
             Assert.That(member.Navigation.Agent.Warp(origin), Is.True);
-            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1185), out var center), Is.True);
+            var center = member.transform.position + Vector3.forward * 200;
+            Assert.That(Vector3.Distance(member.transform.position, center), Is.EqualTo(200));
             var inside = SpawnStillCreature(center + Vector3.forward * 49.9f);
             var outside = SpawnStillCreature(center + Vector3.forward * 50.1f);
             var insideId = inside.WorldEntityId;
@@ -5945,7 +5971,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(input.AimingSkill, Is.True);
             Assert.That(input.HandleEscape(), Is.True);
             Assert.That(input.AimingSkill, Is.False);
-            Assert.That(Cast(center + Vector3.up * 20), Is.EqualTo(SkillResult.InvalidTarget));
+            Assert.That(Cast(center + Vector3.forward * .25f), Is.EqualTo(SkillResult.InvalidTarget));
+            Assert.That(Cast((origin + center) / 2 + Vector3.up * 20), Is.EqualTo(SkillResult.InvalidTarget));
             Assert.That(Cast(new Vector3(99999, 0, 99999)), Is.EqualTo(SkillResult.InvalidTarget));
             Assert.That(actor.Energy, Is.EqualTo(energy));
             Assert.That(member.SkillOrders.Read(skill, Time.timeAsDouble).Status, Is.EqualTo(SkillResult.None));

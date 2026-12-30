@@ -111,13 +111,14 @@ namespace TaskForce.Rts
 
         internal const string SniperVulnerabilityId = "sniper-vulnerability";
         internal const double SniperVulnerabilityDuration = 30;
+        internal const float SniperVulnerabilityRange = 600;
         internal static readonly SkillDefinition SniperVulnerability = new(SniperVulnerabilityId, GrowthSkill.W, 1,
             SkillDelivery.Instant, SkillTargetKind.Monster, new SkillRankData[]
             {
-                new(50, 60, duration: SniperVulnerabilityDuration, healthVulnerability: .15),
-                new(50, 60, duration: SniperVulnerabilityDuration, healthVulnerability: .20),
-                new(50, 60, duration: SniperVulnerabilityDuration, healthVulnerability: .25),
-                new(50, 60, duration: SniperVulnerabilityDuration, healthVulnerability: .30)
+                new(50, 60, range: SniperVulnerabilityRange, duration: SniperVulnerabilityDuration, healthVulnerability: .15),
+                new(50, 60, range: SniperVulnerabilityRange, duration: SniperVulnerabilityDuration, healthVulnerability: .20),
+                new(50, 60, range: SniperVulnerabilityRange, duration: SniperVulnerabilityDuration, healthVulnerability: .25),
+                new(50, 60, range: SniperVulnerabilityRange, duration: SniperVulnerabilityDuration, healthVulnerability: .30)
             }, null, labelKey: "SkillSniperVulnerability",
             tryCommit: (actor, target, rank) => actor.TrySniperVulnerability(target.Monster, rank));
 
@@ -129,13 +130,14 @@ namespace TaskForce.Rts
         }
 
         internal const string RiotStunAreaId = "riot-stun-area";
+        internal const float RiotStunAreaRange = 200;
         internal static readonly SkillDefinition RiotStunArea = new(RiotStunAreaId, GrowthSkill.E, 1,
             SkillDelivery.Instant, SkillTargetKind.MapPoint, new SkillRankData[]
             {
-                new(30, 45, duration: 2, areaRadius: 50),
-                new(30, 45, duration: 3, areaRadius: 50),
-                new(30, 45, duration: 4, areaRadius: 50),
-                new(30, 45, duration: 5, areaRadius: 50)
+                new(30, 45, range: RiotStunAreaRange, duration: 2, areaRadius: 50),
+                new(30, 45, range: RiotStunAreaRange, duration: 3, areaRadius: 50),
+                new(30, 45, range: RiotStunAreaRange, duration: 4, areaRadius: 50),
+                new(30, 45, range: RiotStunAreaRange, duration: 5, areaRadius: 50)
             }, null, labelKey: "SkillRiotStunArea",
             tryCommit: (actor, target, rank) => actor.TryRiotStunArea(target.Point, rank));
 

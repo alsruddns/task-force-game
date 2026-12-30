@@ -73,16 +73,17 @@ namespace TaskForce.Rts
         internal bool TrySniperVulnerability(Combatant target, SkillRankData rank)
         {
             if (ClassRole != ClassSkills.Sniper || !CanUseSkill || !IsValidMonsterStatusTarget(target) ||
-                !encounter.IsSpotted(target)) return false;
+                !WithinStatusSkillRange(target.transform.position, rank) || !encounter.IsSpotted(target)) return false;
 
             double now = Time.timeAsDouble;
-            if (rank.HealthVulnerability >= target.healthVulnerability || now >= target.healthVulnerabilityUntil)
-            {
+            if (rank.HealthVulnerability > target.healthVulnerability || now >= target.healthVulnerabilityUntil)
                 target.healthVulnerability = rank.HealthVulnerability;
-                target.healthVulnerabilityUntil = now + rank.Duration;
-            }
+            target.healthVulnerabilityUntil = now + rank.Duration;
             return true;
         }
+
+        private bool WithinStatusSkillRange(Vector3 point, SkillRankData rank) =>
+            (point - transform.position).sqrMagnitude <= rank.Range * rank.Range;
 
         private double ApplyHealthVulnerability(double healthLoss, double now) =>
             now < healthVulnerabilityUntil ? Math.Min(health, healthLoss * (1 + healthVulnerability)) : healthLoss;
@@ -91,7 +92,7 @@ namespace TaskForce.Rts
         {
             var floors = encounter.PlacementFloors;
             if (ClassRole != ClassSkills.Riot || !CanUseSkill || floors == null ||
-                !floors.TryResolveAreaFloor(center, out int floor)) return false;
+                !WithinStatusSkillRange(center, rank) || !floors.TryResolveAreaFloor(center, out int floor)) return false;
 
             var point = MapRoute.Flat(center);
             float radiusSquared = rank.AreaRadius * rank.AreaRadius;

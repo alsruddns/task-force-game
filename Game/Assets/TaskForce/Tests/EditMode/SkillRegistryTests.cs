@@ -41,8 +41,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(skill.Target, Is.EqualTo(SkillTargetKind.Monster));
             Assert.That(skill.Investment, Is.EqualTo(GrowthSkill.W));
             Assert.That(skill.TryGetRank(level, out var rank), Is.True);
-            Assert.That((rank.HealthVulnerability, rank.Duration, rank.Energy, rank.Cooldown),
-                Is.EqualTo((fraction, 30d, 50, 60d)));
+            Assert.That((rank.HealthVulnerability, rank.Duration, rank.Energy, rank.Cooldown, rank.Range),
+                Is.EqualTo((fraction, 30d, 50, 60d, 600f)));
         }
 
         [TestCase(1, 2)]
@@ -56,8 +56,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(skill.Investment, Is.EqualTo(GrowthSkill.E));
             Assert.That(skill.Target, Is.EqualTo(SkillTargetKind.MapPoint));
             Assert.That(skill.TryGetRank(level, out var rank), Is.True);
-            Assert.That((rank.AreaRadius, rank.Duration, rank.Energy, rank.Cooldown),
-                Is.EqualTo((50f, duration, 30, 45d)));
+            Assert.That((rank.AreaRadius, rank.Duration, rank.Energy, rank.Cooldown, rank.Range),
+                Is.EqualTo((50f, duration, 30, 45d, 200f)));
         }
 
         [TestCase(1, 50, 300)]
