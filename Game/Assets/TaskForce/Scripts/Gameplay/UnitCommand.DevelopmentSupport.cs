@@ -51,6 +51,7 @@ namespace TaskForce.Rts
             supplyAim = null;
             supportAim = null;
             bioMarkerAim = null;
+            installationAim = null;
         }
 
         internal bool CancelDevelopmentSupport()

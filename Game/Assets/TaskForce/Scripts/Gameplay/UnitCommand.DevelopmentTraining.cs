@@ -137,6 +137,7 @@ namespace TaskForce.Rts
         internal void EndDevelopmentTraining()
         {
             if (trainingRoster == null) return;
+            StopDevelopmentInstallations();
             StopDevelopmentSupply();
             selection.SelectionChanged -= SyncDevelopmentSelection;
             selection.Clear();

@@ -12,6 +12,8 @@ namespace TaskForce.Rts
         private static readonly LootCandidate[] Catalog = FarmPolicy.ApprovedBasicSupplies
             .Select(row => new LootCandidate(row.id, LootGroup.Basic, weight: row.weight, quantity: row.quantity))
             .Concat(FarmPolicy.ApprovedArmors.Where(row => IsTrainingArmor(row.Id)))
+            .Concat(FarmPolicy.ApprovedInstallationLoot.Where(row =>
+                UnitCommand.DevelopmentSupportKit(InventoryCatalog.FindPickup(row.Id))))
             .Concat(EquipmentContent.ApprovedOtherGear.Where(item => IsTrainingGear(item.Id))
                 .Select(item => new LootCandidate(item.Id, LootGroup.OtherEquipment, tier: item.Level)))
             .ToArray();
@@ -31,7 +33,8 @@ namespace TaskForce.Rts
         private static bool IsTrainingGear(string id) => id is "gear.backpack" or "gear.energy" or "gear.medical";
 
         internal static bool Allows(ItemDefinition item) => item != null &&
-            (UnitInventory.IsDevelopmentConsumable(item) || IsTrainingGear(item.Id) || IsTrainingArmor(item.Id));
+            (UnitInventory.IsDevelopmentConsumable(item) || IsTrainingGear(item.Id) || IsTrainingArmor(item.Id) ||
+                UnitCommand.DevelopmentSupportKit(item));
 
         internal static int MaximumTierAt(double elapsed) =>
             elapsed < ScheduledLootSession.TierTwoAt ? 1 : elapsed < ScheduledLootSession.TierThreeAt ? 2 : 3;

@@ -112,6 +112,15 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal bool TryPlaceDevelopmentSupport(int slot, ItemInstance expected, System.Func<ItemInstance, bool> place)
+        {
+            if (IsUsing || (uint)slot >= generalCount || At(slot) != expected ||
+                !UnitCommand.DevelopmentSupportKit(expected?.Definition) || !place(expected)) return false;
+            RemoveFrom(slot, expected);
+            Changed?.Invoke();
+            return true;
+        }
+
         internal bool TryUsePointItem(Combatant actor, int slot, ItemInstance expected, System.Func<ItemDefinition, bool> place)
         {
             if (!CanUseInventory(actor) || actor.ActionBlocked || IsUsing || (uint)slot >= generalCount ||

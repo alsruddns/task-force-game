@@ -7,7 +7,7 @@ namespace TaskForce.Rts
 {
     internal sealed class DevelopmentTrainingCheckpoint
     {
-        internal const string Format = "qa16-training:11";
+        internal const string Format = "qa16-training:12";
         internal string Kind = Format, TeamName;
         internal int Leader, Inspected;
         internal DevelopmentMemberSnapshot[] Members;
@@ -21,6 +21,8 @@ namespace TaskForce.Rts
         internal DevelopmentBioExerciseCheckpoint BioExercises;
         internal DevelopmentEnvironmentCheckpoint Environment;
         internal DevelopmentExpeditionCheckpoint Expedition;
+        internal DevelopmentInstallationSnapshot[] Installations;
+        internal DevelopmentInstallationOrderSnapshot[] InstallationOrders;
         internal bool Paused;
     }
 
@@ -50,6 +52,7 @@ namespace TaskForce.Rts
                 TeamName = Formation.TeamName, Leader = Formation.Leader.Id,
                 Environment = Environment.Capture(), Paused = paused, Expedition = Expedition?.Capture(),
                 Locker = Locker.CaptureInventory(Clock).slots, LockerPoint = LockerPoint,
+                Installations = CaptureInstallations(floor), InstallationOrders = CaptureInstallationOrders(),
                 FixedSupplies = CaptureCrates(FixedSupplies, floor),
                 ScheduledSupplies = CaptureCrates(ScheduledSupplies, floor), SupplySchedule = SupplySchedule.Capture(),
                 DroppedGear = CaptureCrates(DroppedGear, floor),
@@ -151,7 +154,7 @@ namespace TaskForce.Rts
             }
             roster.Reveals.RestoreFrom(FlareVision.RestorePreview(saved.Reveals, 0));
             roster.BioExercises = DevelopmentBioExercises.Restore(saved.BioExercises, ids, validPoint);
-            if (roster.BioExercises == null) return null;
+            if (roster.BioExercises == null || !roster.PrepareInstallationRestore(saved, resolve, validPoint, ids)) return null;
             if (saved.Expedition != null)
             {
                 roster.Expedition = DevelopmentExpedition.Restore(saved.Expedition, map, roster, saved.Members);

@@ -58,6 +58,44 @@ namespace TaskForce.Rts
             }
         }
 
+        private System.Guid selectedFieldLocker;
+
+        private InstalledStructure DrawDevelopmentInstallations(bool eligible)
+        {
+            if (command.DevelopmentInstallationAiming || command.DevelopmentInstallationProgress.HasValue)
+            {
+                GUI.enabled = eligible;
+                if (command.DevelopmentInstallationAiming)
+                    GUILayout.Label(Local("지도에서 1m 이내 설치 지점을 선택하세요.", "Choose a map point within 1 m."));
+                else
+                {
+                    var (recovering, remaining) = command.DevelopmentInstallationProgress.Value;
+                    GUILayout.Label($"{UiText.Get(recovering ? "InstallationRecovering" : "InventoryInstalling")} {remaining:0.0}s");
+                }
+                if (GUILayout.Button(Local("설치 작업 취소", "Cancel installation work"))) command.CancelDevelopmentInstallation();
+                GUI.enabled = true;
+            }
+
+            InstalledStructure storage = null;
+            // A recovery command only starts work, so it cannot mutate the list during this draw.
+            foreach (var site in command.DevelopmentInstallations)
+            {
+                if (!eligible || !command.CanInteractDevelopmentInstallation(site)) continue;
+                GUILayout.BeginHorizontal();
+                GUILayout.Label($"{UiText.Get(site.Item.Definition.LabelKey)} · HP {site.Health:0}/{site.MaximumHealth:0}");
+                if (site.Storage != null)
+                {
+                    if (GUILayout.Button(Local("보관함 열기", "Open locker"))) selectedFieldLocker = site.EntityId;
+                    if (site.EntityId == selectedFieldLocker) storage = site;
+                }
+                GUI.enabled = site.Recoverable && site.HasSupportRecoverySpace(command.DevelopmentSkillMember.Inventory);
+                if (GUILayout.Button(Local("회수", "Recover"))) command.BeginDevelopmentInstallationRecovery(site);
+                GUI.enabled = true;
+                GUILayout.EndHorizontal();
+            }
+            return storage;
+        }
+
         private static string GearRequestName(string id) =>
             InventoryCatalog.FindPickup(id) is ItemDefinition item ? UiText.Get(item.LabelKey) : id;
 
@@ -74,6 +112,13 @@ namespace TaskForce.Rts
                         GUI.Box(new Rect(screen.x - 60, Screen.height - screen.y - 26, 120, 26),
                             $"{Local("공유 시야", "Shared reveal")} {area.Radius:0}m");
                 }
+            }
+            foreach (var site in command.DevelopmentInstallations)
+            {
+                var screen = camera.WorldToScreenPoint(site.transform.position + Vector3.up);
+                if (screen.z >= camera.nearClipPlane && !ContainsPointer(screen))
+                    GUI.Box(new Rect(screen.x - 80, Screen.height - screen.y - 25, 160, 25),
+                        UiText.Get(site.Item.Definition.LabelKey));
             }
             foreach (var pile in command.DevelopmentSupplies.Concat(command.DevelopmentFixedSupplies)
                 .Concat(command.DevelopmentScheduledSupplies).Concat(command.DevelopmentDroppedGear).GroupBy(crate => crate.Position))

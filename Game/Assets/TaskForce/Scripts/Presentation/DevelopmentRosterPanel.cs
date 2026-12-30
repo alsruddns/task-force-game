@@ -69,7 +69,11 @@ namespace TaskForce.Rts
             {
                 roster.Advance(Time.deltaTime);
                 command.AdvanceDevelopmentExpedition();
-                if (!command.DevelopmentTrainingPaused) command.AdvanceDevelopmentSupply();
+                if (!command.DevelopmentTrainingPaused)
+                {
+                    command.AdvanceDevelopmentInstallations();
+                    command.AdvanceDevelopmentSupply();
+                }
             }
         }
 
@@ -271,6 +275,7 @@ namespace TaskForce.Rts
         {
             bool eligible = CurrentSkillMember == member && !command.DevelopmentTrainingPaused && !InvestmentOpen;
             var inventory = member.Inventory;
+            var fieldStorage = DrawDevelopmentInstallations(eligible);
             GUILayout.Label($"{Local("과적 기준", "Load threshold")} {inventory.ReserveLimit}");
             if (inventory.At(UnitInventory.ArmorSlot) is { } armor)
             {
@@ -298,9 +303,20 @@ namespace TaskForce.Rts
                     GUILayout.Label($"CD {cooldown:0.0}s");
                 GUI.enabled = eligible && !inventory.IsUsing && (UnitInventory.IsDevelopmentConsumable(item.Definition) || medical);
                 if (GUILayout.Button(Local("사용", "Use"))) command.UseDevelopmentItem(slot);
+                if (UnitCommand.DevelopmentSupportKit(item.Definition))
+                {
+                    GUI.enabled = eligible && !inventory.IsUsing && !command.DevelopmentInstallationProgress.HasValue;
+                    if (GUILayout.Button(Local("설치", "Place"))) command.AimDevelopmentInstallation(slot);
+                }
                 GUI.enabled = eligible && command.DevelopmentLockerAvailable && !inventory.IsUsing &&
                     UnitCommand.DevelopmentFixedItem(item.Definition);
                 if (GUILayout.Button(Local("보관", "Store"))) command.MoveDevelopmentLockerItem(slot, deposit: true);
+                if (fieldStorage != null && UnitCommand.DevelopmentFixedItem(item.Definition))
+                {
+                    GUI.enabled = eligible && !inventory.IsUsing;
+                    if (GUILayout.Button(Local("설치 보관함에 넣기", "Store in field locker")))
+                        command.TransferDevelopmentInstallationStorage(fieldStorage, slot, deposit: true);
+                }
                 GUILayout.EndHorizontal();
                 foreach (var recipient in roster.Formation.Members)
                 {
@@ -312,6 +328,14 @@ namespace TaskForce.Rts
             GUI.enabled = eligible;
             if (inventory.IsUsing && GUILayout.Button(Local("사용 취소", "Cancel item use"))) command.CancelDevelopmentItem();
             if (member.ItemUseResult.HasValue) GUILayout.Label(member.ItemUseResult.Value.ToString());
+            if (fieldStorage != null)
+            {
+                GUILayout.Label(Local("설치 보관함 물품", "Field locker contents"));
+                for (int slot = 0; slot < fieldStorage.Storage.Capacity; slot++)
+                    if (fieldStorage.Storage.At(slot) is ItemInstance item &&
+                        GUILayout.Button($"{Local("꺼내기", "Take")} · {UiText.Get(item.Definition.LabelKey)} ×{fieldStorage.Storage.Quantity(slot)}"))
+                        command.TransferDevelopmentInstallationStorage(fieldStorage, slot, deposit: false);
+            }
             if (command.DevelopmentLockerAvailable)
             {
                 GUILayout.Label(Local("공용 보관함", "Shared locker"));

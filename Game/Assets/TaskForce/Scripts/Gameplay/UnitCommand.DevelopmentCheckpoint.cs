@@ -22,11 +22,18 @@ namespace TaskForce.Rts
 
             var previous = trainingRoster;
             var previousSnapshot = CaptureDevelopmentCheckpoint();
+            if (previous != null)
+            {
+                previous.InstallationRestore = previous.Installations.Select((site, index) =>
+                    (previousSnapshot.Installations[index], site.Item, site.Storage)).ToArray();
+                previous.InstallationOrderRestore = previousSnapshot.InstallationOrders;
+            }
             EndDevelopmentTraining();
-            if (BeginDevelopmentTraining(restored) && ApplyDevelopmentPose(saved)) return restored;
+            if (BeginDevelopmentTraining(restored) && ApplyDevelopmentPose(saved) && ApplyDevelopmentInstallations()) return restored;
 
             EndDevelopmentTraining();
-            if (previous != null && BeginDevelopmentTraining(previous)) ApplyDevelopmentPose(previousSnapshot);
+            if (previous != null && BeginDevelopmentTraining(previous) && ApplyDevelopmentPose(previousSnapshot))
+                ApplyDevelopmentInstallations();
             return null;
         }
 

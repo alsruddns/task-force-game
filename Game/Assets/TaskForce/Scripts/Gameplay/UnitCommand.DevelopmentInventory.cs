@@ -60,7 +60,7 @@ namespace TaskForce.Rts
         }
 
         internal static bool DevelopmentFixedItem(ItemDefinition definition) =>
-            UnitInventory.IsDevelopmentConsumable(definition) || definition?.Effect is ItemEffect.Backpack or ItemEffect.EnergyPack or ItemEffect.Medical or ItemEffect.NightVision;
+            UnitInventory.IsDevelopmentConsumable(definition) || DevelopmentSupportKit(definition) || definition?.Effect is ItemEffect.Backpack or ItemEffect.EnergyPack or ItemEffect.Medical or ItemEffect.NightVision;
 
         internal bool DropDevelopmentArmor()
         {
@@ -80,7 +80,8 @@ namespace TaskForce.Rts
             if (DevelopmentTrainingPaused || DevelopmentSkillMember is not { Health: > 0 } member)
                 return SupplyActionResult.SelectOneLivingMember;
             ClearDevelopmentPointAim();
-            return member.BeginDevelopmentItem(slot);
+            return trainingRoster.InstallationOrders.ContainsKey(member.Member.Id)
+                ? SupplyActionResult.Treating : member.BeginDevelopmentItem(slot);
         }
 
         internal bool CancelDevelopmentItem() => DevelopmentSkillMember?.CancelDevelopmentItem() == true;
@@ -88,7 +89,10 @@ namespace TaskForce.Rts
         internal void CancelSelectedDevelopmentItems()
         {
             foreach (var unit in selection.Selected)
+            {
                 trainingRoster?.StateFor(unit.DeploymentMember)?.CancelDevelopmentItem();
+                if (unit.DeploymentMember != null) trainingRoster?.InstallationOrders.Remove(unit.DeploymentMember.Id);
+            }
         }
 
         internal bool CanShareDevelopmentItem(int slot, int recipientId)

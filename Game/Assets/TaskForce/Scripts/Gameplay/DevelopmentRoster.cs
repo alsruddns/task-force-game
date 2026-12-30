@@ -119,6 +119,7 @@ namespace TaskForce.Rts
                     if (Expedition?.HasBoarded(state.Member.Id) == true) continue;
                     state.Advance(seconds);
                     state.ApplyWeatherExposure(exposure.HealthLoss, exposure.EnergyLoss);
+                    state.ApplySupportInstallationRecovery(this, seconds);
                 }
                 remaining -= seconds;
             }

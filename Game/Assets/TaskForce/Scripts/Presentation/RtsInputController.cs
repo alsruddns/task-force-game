@@ -236,6 +236,13 @@ namespace TaskForce.Rts
                     command.ConfirmDevelopmentBioMarker(markerPoint);
                 return;
             }
+            if (command.DevelopmentInstallationAiming)
+            {
+                if (moveOrder.WasPressedThisFrame()) command.CancelDevelopmentInstallation();
+                else if (!overPanel && select.WasPressedThisFrame() && TryPickGround(position, out var installationPoint))
+                    command.ConfirmDevelopmentInstallation(installationPoint);
+                return;
+            }
             if (command.DevelopmentSupportAiming)
             {
                 if (moveOrder.WasPressedThisFrame()) command.CancelDevelopmentSupport();
@@ -642,7 +649,7 @@ namespace TaskForce.Rts
         internal bool ReadDevelopmentSkillKeys(Keyboard keys) => keys != null &&
             (command.ReadDevelopmentSkillInput(Pressed(keys, ShortcutAction.SkillInvestment),
                 keys.escapeKey.wasPressedThisFrame, PressedSkillSlot(keys)) ||
-                (keys.escapeKey.wasPressedThisFrame && (command.CancelDevelopmentBioMarker() || command.CancelDevelopmentSupport() || command.CancelDevelopmentSupply() ||
+                (keys.escapeKey.wasPressedThisFrame && (command.CancelDevelopmentInstallation() || command.CancelDevelopmentBioMarker() || command.CancelDevelopmentSupport() || command.CancelDevelopmentSupply() ||
                     command.CancelDevelopmentItem() || command.CancelDevelopmentBoarding(stop: true))));
 
         private static GrowthSkill? PressedSkillSlot(Keyboard keys) => keys.qKey.wasPressedThisFrame ? GrowthSkill.Q :
