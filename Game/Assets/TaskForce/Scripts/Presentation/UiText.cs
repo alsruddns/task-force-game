@@ -221,7 +221,7 @@ namespace TaskForce.Rts
             ["EncyclopediaItemPassive"] = ("Passive equipment", "패시브 장비"),
             ["EncyclopediaItemSupply"] = ("Supply", "물자"),
             ["EncyclopediaReusableGear"] = ("Reusable support gear", "재사용형 지원 장비"),
-            ["EncyclopediaMedicalKit"] = ("Self only. HP regeneration +{0}/s for {1} s. Cooldown: {2} s per kit. Reusable and cannot stack. Activation time is pending.", "본인 HP 자연회복 +{0}/초, {1}초 지속. 키트별 재사용 대기시간 {2}초. 소모되지 않으며 효과는 중첩되지 않습니다. 시전시간은 미정입니다."),
+            ["EncyclopediaMedicalKit"] = ("Self only. HP regeneration +{0}/s for {1} s. Cooldown: {2} s per kit. Reusable and cannot stack. Activates immediately.", "본인 HP 자연회복 +{0}/초, {1}초 지속. 키트별 재사용 대기시간 {2}초. 소모되지 않으며 효과는 중첩되지 않습니다. 즉시 사용합니다."),
             ["EncyclopediaEnergyPack"] = ("Max MP +{0}, MP regeneration +{1}/s. Raising the limit does not restore MP.", "최대 MP +{0}, MP 자연회복 +{1}/초. 최대치가 올라가도 현재 MP는 회복되지 않습니다."),
             ["EncyclopediaCommsGear"] = ("Skill cooldown −{0:0}%.", "스킬 재사용 대기시간 −{0:0}%."),
             ["EncyclopediaBackpackGear"] = ("Overload threshold +{0}.", "과적 기준 +{0}."),

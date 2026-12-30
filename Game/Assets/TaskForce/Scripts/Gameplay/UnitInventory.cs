@@ -232,8 +232,13 @@ namespace TaskForce.Rts
                 return At(PrimarySlot)?.Definition.Weapon?.Supports(definition.Part.Value.Class) == true
                     ? QueueUse(actor, slot, UseSeconds) : SupplyActionResult.EquipmentUnavailable;
             if (definition.Reusable)
-                return actor.CanReuseContent(item, UnityEngine.Time.timeAsDouble) ? QueueUse(actor, slot, definition.UseTime) :
-                    SupplyActionResult.ItemUnavailable;
+            {
+                double now = UnityEngine.Time.timeAsDouble;
+                if (!actor.CanReuseContent(item, now)) return SupplyActionResult.ItemUnavailable;
+                if (definition.UseTime > 0) return QueueUse(actor, slot, definition.UseTime);
+                actor.SetOrder(Order.Stop);
+                return CompleteActiveItem(actor, slot, now);
+            }
             if (definition.Kind == ItemKind.Active)
                 return actor.CanUseContent(definition) ? QueueUse(actor, slot, definition.UseTime) : SupplyActionResult.ItemUnavailable;
             if (item.Definition.Kind == ItemKind.MagazineBox)
@@ -274,19 +279,25 @@ namespace TaskForce.Rts
             }
             if (At(slot)?.Definition.Kind == ItemKind.Active)
             {
-                var item = At(slot);
-                bool reusable = item.Definition.Reusable;
-                bool applied = reusable ? actor.TryUseReusableContent(item, now) : actor.ApplyContent(item.Definition, now);
-                if (applied)
-                {
-                    if (!reusable) RemoveFrom(slot, item);
-                    actor.RecordUse(item.Definition.Id, skill: false);
-                }
-                Changed?.Invoke();
+                CompleteActiveItem(actor, slot, now);
                 return;
             }
             if (Complete(actor, slot) is not (SupplyActionResult.Healed or SupplyActionResult.InfectionCured))
                 Changed?.Invoke();
+        }
+
+        private SupplyActionResult CompleteActiveItem(Combatant actor, int slot, double now)
+        {
+            var item = At(slot);
+            bool reusable = item.Definition.Reusable;
+            bool applied = reusable ? actor.TryUseReusableContent(item, now) : actor.ApplyContent(item.Definition, now);
+            if (applied)
+            {
+                if (!reusable) RemoveFrom(slot, item);
+                actor.RecordUse(item.Definition.Id, skill: false);
+            }
+            Changed?.Invoke();
+            return applied ? SupplyActionResult.ItemApplied : SupplyActionResult.ItemUnavailable;
         }
 
         private bool TryFinishUse(double now, out int slot)

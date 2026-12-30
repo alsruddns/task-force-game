@@ -207,6 +207,8 @@ namespace TaskForce.Rts.Tests
             var gear = EquipmentContent.Find("gear.medical");
             Assert.That(gear.Level, Is.EqualTo(2));
             Assert.That(gear.Reusable, Is.True);
+            Assert.That(gear.UseTime, Is.Zero);
+            Assert.That((gear.Magnitude, gear.Duration, gear.Cooldown), Is.EqualTo((3f, 60f, 180f)));
             var source = new UnitInventory("rifleman", new CombatArmor());
             var recipient = new UnitInventory("rifleman", new CombatArmor());
             var used = new ItemInstance(gear) { ReuseReadyAt = 180 };
@@ -221,6 +223,15 @@ namespace TaskForce.Rts.Tests
             Assert.That(restored.At(0).ReuseReadyAt, Is.Zero);
             Assert.That(restored.At(1).InstanceId, Is.EqualTo(used.InstanceId));
             Assert.That(restored.At(1).ReuseReadyAt, Is.EqualTo(260));
+            // Existing saves may contain an unfinished .5-second use from before instant activation.
+            saved.pendingSlot = 0;
+            saved.useRemaining = .25;
+            var legacy = UnitInventory.FromCheckpoint(saved, "rifleman", false, false, Find, new HashSet<Guid>(), 100);
+            Assert.That(legacy.IsUsing, Is.True);
+            Assert.That(legacy.CaptureInventory(100).useRemaining, Is.EqualTo(.25));
+            Assert.That(legacy.At(0).InstanceId, Is.EqualTo(spare.InstanceId));
+            Assert.That(legacy.At(0).ReuseReadyAt, Is.Zero);
+
             saved.slots[1].items[0].reuseRemaining = 181;
             Assert.That(UnitInventory.FromCheckpoint(saved, "rifleman", false, false, Find,
                 new HashSet<Guid>(), 100), Is.Null);

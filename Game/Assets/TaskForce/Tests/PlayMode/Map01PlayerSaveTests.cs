@@ -4349,13 +4349,27 @@ namespace TaskForce.Rts.Tests
             yield return null;
             Assert.That(EffectLabel(), Is.Null);
 
-            Click("Inventory F1");
-            Assert.That(command.CancelSelectedTreatment(), Is.True);
-            Assert.That(kit.ReuseReadyAt, Is.Zero);
-            Assert.That(EffectLabel(), Is.Null);
-            Click("Inventory F1");
-            yield return new WaitForSeconds(.6f);
             var actor = patient.GetComponent<Combatant>();
+            double baseRecovery = actor.RecoveryRate(GrowthAttribute.Health);
+            actor.SetExternalVitalModifiers(20, 0);
+            double beforeUse = actor.CurrentHealth;
+            double activation = Time.timeAsDouble;
+            Click("Inventory F1");
+            Assert.That(patient.Inventory.IsUsing, Is.False);
+            Assert.That(command.CancelSelectedTreatment(), Is.False);
+            Assert.That(actor.CurrentHealth, Is.EqualTo(beforeUse));
+            Assert.That(actor.RecoveryRate(GrowthAttribute.Health), Is.EqualTo(baseRecovery + 3));
+            Assert.That(actor.MedicalKitRemainingAt(activation), Is.EqualTo(60).Within(.001));
+            Assert.That(kit.ReuseReadyAt - activation, Is.EqualTo(180).Within(.001));
+            Assert.That(patient.Inventory.At(0), Is.SameAs(kit));
+            Assert.That(actor.CanReuseContent(kit, activation + 179.99), Is.False);
+            Assert.That(actor.CanReuseContent(kit, activation + 180), Is.True);
+            actor.Recover(1);
+            Assert.That(actor.CurrentHealth, Is.EqualTo(beforeUse + baseRecovery + 3).Within(.001));
+            actor.Recover(60);
+            Assert.That(actor.CurrentHealth, Is.EqualTo(actor.Maximum));
+            actor.SetExternalVitalModifiers(0, 0);
+            yield return null;
             int before = AssertActiveEffect(actor);
             Assert.That(before, Is.InRange(59, 60));
             AssertCooldown(kit, "Inventory F1");
@@ -4406,6 +4420,7 @@ namespace TaskForce.Rts.Tests
             selection.SelectSingle(patient, false);
             actor.AdvanceItemEffects(Time.timeAsDouble + kit.Definition.Duration);
             yield return null;
+            Assert.That(actor.RecoveryRate(GrowthAttribute.Health), Is.EqualTo(baseRecovery));
             Assert.That(EffectLabel(), Is.Null);
 
             static GameObject EffectLabel() => GameObject.Find("Inventory Medical Kit Effect");
@@ -4442,6 +4457,7 @@ namespace TaskForce.Rts.Tests
             Click("Add Rifleman (3 max)");
             Click("Leader 2");
             Click("Start combat");
+            SkipRoamingFixture(command.ActiveEncounter);
             yield return null;
             yield return null;
 
@@ -4466,15 +4482,11 @@ namespace TaskForce.Rts.Tests
             Assert.That(actor.Energy, Is.EqualTo(mp));
             Assert.That(actor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(mpRate + 1.5));
 
-            var roaming = command.ActiveEncounter.Roaming;
-            for (int batch = 0; batch < 300 && roaming.Created + roaming.Skipped < roaming.Planned; batch++)
-                roaming.Advance(.00001, _ => RoamingBlock.Terrain);
             Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var legacy), Is.EqualTo(CheckpointStatus.Ok));
             legacy.squad.members[0].balanceRevision = 2;
             legacy.squad.members[0].maximumEnergy -= 100;
             Assert.That(command.ActiveEncounter.PreviewCheckpoint(legacy, out _), Is.EqualTo(CheckpointStatus.Ok));
 
-            actor.ReceiveDirectHealthDamage(150);
             double healthRate = actor.RecoveryRate(GrowthAttribute.Health);
             double otherHealthRate = other.RecoveryRate(GrowthAttribute.Health);
             command.GetComponent<UnitSelection>().SelectSingle(medic, false);
@@ -4483,12 +4495,8 @@ namespace TaskForce.Rts.Tests
             string itemName = UiText.Get(kit.Definition.LabelKey);
             Assert.That(button.text, Does.Contain(UiText.Get("InventorySupportReady", itemName)));
             Click("Inventory F1");
-            Assert.That(command.CancelSelectedTreatment(), Is.True);
-            Assert.That(inventory.At(0), Is.SameAs(kit));
-            Assert.That(kit.ReuseReadyAt, Is.Zero);
-            Click("Inventory F1");
-            Assert.That(inventory.IsUsing, Is.True);
-            yield return new WaitForSeconds(.6f);
+            Assert.That(inventory.IsUsing, Is.False);
+            Assert.That(command.CancelSelectedTreatment(), Is.False);
             Assert.That(inventory.At(0), Is.SameAs(kit));
             Assert.That(actor.RecoveryRate(GrowthAttribute.Health), Is.EqualTo(healthRate + 3));
             Assert.That(other.RecoveryRate(GrowthAttribute.Health), Is.EqualTo(otherHealthRate));
@@ -4511,11 +4519,13 @@ namespace TaskForce.Rts.Tests
             Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaMedicalKit", 3, 60, 180)), Is.True);
             Click("Encyclopedia Back");
 
+            actor.SetExternalVitalModifiers(20, 0);
             var input = command.GetComponent<RtsInputController>();
             input.PressSkill(GrowthSkill.Q, append: false);
             Assert.That(input.AimingSupport, Is.True);
             input.PressSkill(GrowthSkill.Q, append: false);
             Assert.That(medic.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
+            actor.SetExternalVitalModifiers(0, 0);
             Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var current), Is.EqualTo(CheckpointStatus.Ok));
             Assert.That(current.squad.members[0].skills.Single(row => row.id == "medic-first-aid").remaining,
                 Is.EqualTo(18d).Within(.001));
