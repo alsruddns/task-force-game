@@ -90,8 +90,8 @@ namespace TaskForce.Rts.Tests
         public void ExistingResourceLookupRetainsLegacySavedIdsAndSpawnGate()
         {
             var live = MonsterCatalog.Live;
-            Assert.That(live.Definitions.Count(), Is.EqualTo(24));
-            Assert.That(live.Definitions.Count(entry => entry.CanSpawn), Is.EqualTo(20));
+            Assert.That(live.Definitions.Count(), Is.EqualTo(27));
+            Assert.That(live.Definitions.Count(entry => entry.CanSpawn), Is.EqualTo(23));
             foreach (var entry in live.Definitions)
             {
                 var definition = Map01MonsterDesignCatalog.Find(entry.Id);
@@ -102,7 +102,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(live.Find("infected-standard").AcceptsCheckpointMaximum(200), Is.True);
             Assert.That(live.Find("titan").AcceptsCheckpointMaximum(7000), Is.True);
             Assert.That(live.Find("titan").AcceptsCheckpointMaximum(7001), Is.False);
-            Assert.That(Map01MonsterDesignCatalog.Definitions.Count(entry => live.Find(entry.Id) == null), Is.EqualTo(8));
+            Assert.That(Map01MonsterDesignCatalog.Definitions.Count(entry => live.Find(entry.Id) == null), Is.EqualTo(5));
             Assert.That(live.Find("mutant-bat").CanSpawn, Is.False);
         }
 

@@ -110,6 +110,18 @@ MonoBehaviour:
     grade: 3
     useMap01Design: 1
     legacyCheckpointHealth: 1500
+  - id: brute
+    grade: 3
+    useMap01Design: 1
+    regularWaveOnly: 1
+  - id: reaper
+    grade: 3
+    useMap01Design: 1
+    regularWaveOnly: 1
+  - id: creeper
+    grade: 3
+    useMap01Design: 1
+    regularWaveOnly: 1
   - id: titan
     grade: 4
     useMap01Design: 1

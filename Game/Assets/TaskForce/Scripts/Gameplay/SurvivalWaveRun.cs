@@ -58,7 +58,7 @@ namespace TaskForce.Rts
         internal const int CurrentVersion = 1;
         public int version, seed, nextRow, issued;
         public double elapsed;
-        public bool stopped, uniformLevelOne, uniformLevelTwo;
+        public bool stopped, uniformLevelOne, uniformLevelTwo, uniformLevelThree;
         public string scheduleId;
         public WaveGradeCounts generated, defeated;
     }
@@ -147,7 +147,8 @@ namespace TaskForce.Rts
             legacyGroundByGrade = groundByGrade.Select(grade => grade.Where(value => !value.RegularWaveOnly).ToArray()).ToArray();
             state = new SurvivalWaveState
             {
-                version = SurvivalWaveState.CurrentVersion, scheduleId = id, seed = seed, uniformLevelOne = true, uniformLevelTwo = true
+                version = SurvivalWaveState.CurrentVersion, scheduleId = id, seed = seed,
+                uniformLevelOne = true, uniformLevelTwo = true, uniformLevelThree = true
             };
         }
 
@@ -186,6 +187,7 @@ namespace TaskForce.Rts
             if (saved.version != SurvivalWaveState.CurrentVersion || saved.scheduleId != id ||
                 (!saved.uniformLevelOne && legacyGroundByGrade[0].Length == 0) ||
                 (!saved.uniformLevelTwo && prefixes[^1].level2 > 0 && legacyGroundByGrade[1].Length == 0) ||
+                (!saved.uniformLevelThree && prefixes[^1].level3 > 0 && legacyGroundByGrade[2].Length == 0) ||
                 !double.IsFinite(saved.elapsed) || saved.elapsed < 0 || saved.elapsed > LastSpawnAt ||
                 saved.nextRow < 0 || saved.nextRow > rows.Length || saved.issued < 0 ||
                 saved.nextRow > (int)(saved.elapsed / interval)) return false;
@@ -252,7 +254,13 @@ namespace TaskForce.Rts
         private MonsterDefinition ChooseGroundMonster(int wave, int grade, int ordinal)
         {
             var candidates = groundByGrade[grade - 1];
-            bool uniform = grade == 1 ? state.uniformLevelOne : grade == 2 && state.uniformLevelTwo;
+            bool uniform = grade switch
+            {
+                1 => state.uniformLevelOne,
+                2 => state.uniformLevelTwo,
+                3 => state.uniformLevelThree,
+                _ => false
+            };
             if (!uniform)
             {
                 var legacy = legacyGroundByGrade[grade - 1];
@@ -263,9 +271,10 @@ namespace TaskForce.Rts
             {
                 // Each grade has its own stream so adding another pool does not change earlier draws or spawn points.
                 uniformChoiceGrade = grade;
-                int salt = grade == 1 ? 0x4527d1 : 0x62cab9;
+                int salt = grade switch { 1 => 0x4527d1, 2 => 0x62cab9, _ => 0x41ad65 };
                 uniformGroundChoice = new System.Random(unchecked(state.seed ^ (wave * 0x2ae582d) ^ salt));
-                int firstOrdinal = grade == 1 ? 0 : rows[wave - 1].level1;
+                var row = rows[wave - 1];
+                int firstOrdinal = grade switch { 1 => 0, 2 => row.level1, _ => row.level1 + row.level2 };
                 for (int i = firstOrdinal; i < ordinal; i++) uniformGroundChoice.Next(candidates.Length);
             }
             return retryGroundChoice ??= candidates[uniformGroundChoice.Next(candidates.Length)];

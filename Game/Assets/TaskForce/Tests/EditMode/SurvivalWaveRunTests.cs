@@ -179,6 +179,77 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void LevelThreePoolPreservesPendingDrawAndTotalsAcrossRestore(bool previousRules)
+        {
+            var settings = Settings;
+            var catalog = MonsterCatalog.Live;
+            var run = new SurvivalWaveRun(settings, 320, Points(), catalog);
+            if (previousRules)
+            {
+                // Snapshots written before the LV3 rollout have no uniformLevelThree field.
+                var oldSave = run.Snapshot;
+                oldSave.uniformLevelThree = false;
+                Assert.That(run.TryRestore(oldSave), Is.True);
+            }
+
+            string first = null;
+            string pending = null;
+            run.Advance(settings.intervalSeconds + settings.spreadSeconds, AcceptFirstLevelThree);
+            for (int frames = 0; pending == null && frames < 64; frames++)
+                run.Advance(.01, AcceptFirstLevelThree);
+            Assert.That(first, Is.Not.Null);
+            Assert.That(pending, Is.Not.Null);
+
+            var saved = JsonUtility.FromJson<SurvivalWaveState>(JsonUtility.ToJson(run.Snapshot));
+            Assert.That(saved.uniformLevelOne && saved.uniformLevelTwo, Is.True);
+            Assert.That(saved.uniformLevelThree, Is.EqualTo(!previousRules));
+            var restored = new SurvivalWaveRun(settings, 99, Points(), catalog);
+            Assert.That(restored.TryRestore(saved), Is.True);
+
+            var remaining = ReadRemaining(run);
+            var replay = ReadRemaining(restored);
+            Assert.That(replay, Is.EqualTo(remaining));
+            Assert.That(replay[0].Definition, Is.EqualTo(pending));
+            var levelThree = replay.Where(row => row.Grade == 3).Select(row => row.Definition).Prepend(first).ToArray();
+            var legacy = new[] { "experiment-giant", "hunter", "carrier" };
+            var added = new[] { "brute", "reaper", "creeper" };
+            Assert.That(levelThree.Distinct(), Is.EquivalentTo(previousRules ? legacy : legacy.Concat(added)));
+            if (!previousRules)
+                Assert.That(levelThree.Skip(1).Where((id, index) => id == levelThree[index]), Is.Not.Empty);
+
+            bool AcceptFirstLevelThree(SurvivalWaveRun.SpawnRequest request)
+            {
+                if (request.Grade != 3) return true;
+                if (first == null)
+                {
+                    first = request.Monster.Id;
+                    return true;
+                }
+                pending = request.Monster.Id;
+                return false;
+            }
+
+            List<(int Wave, int Grade, string Point, string Definition)> ReadRemaining(SurvivalWaveRun source)
+            {
+                var list = new List<(int, int, string, string)>();
+                source.Advance(settings.waves.Length * (double)settings.intervalSeconds, Record);
+                for (int frames = 0; !source.Complete && frames < 1024; frames++)
+                    source.Advance(.01, Record);
+                Assert.That(source.Complete, Is.True);
+                Assert.That(source.Generated, Is.EqualTo(settings.waves.Aggregate(default(WaveGradeCounts),
+                    (total, counts) => total.Add(counts))));
+                return list;
+
+                bool Record(SurvivalWaveRun.SpawnRequest request)
+                {
+                    list.Add((request.Wave, request.Grade, request.Point.Id, request.Monster.Id));
+                    return true;
+                }
+            }
+        }
+
         [Test]
         public void ThirtySecondNoticeFollowsOnlyTheCurrentUnstartedWaveAcrossRestore()
         {
