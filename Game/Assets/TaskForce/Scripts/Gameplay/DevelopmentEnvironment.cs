@@ -68,6 +68,7 @@ namespace TaskForce.Rts
         }
     }
 
+    [Serializable]
     internal sealed class DevelopmentEnvironmentCheckpoint
     {
         internal int Seed;

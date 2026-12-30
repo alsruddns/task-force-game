@@ -33,7 +33,8 @@ namespace TaskForce.Rts
         internal bool ReadDevelopmentSkillInput(bool investment, bool cancel, GrowthSkill? slot) =>
             developmentPanel?.HandleSkillInput(investment, cancel, slot) == true;
         internal IReadOnlyList<SquadUnit> DevelopmentTrainingUnits => trainingUnits;
-        internal bool DevelopmentExperienceFocused => developmentPanel?.TrainingExperienceFocused == true;
+        internal bool DevelopmentExperienceFocused => developmentPanel is
+            { TrainingExperienceFocused: true } or { TrainingCheckpointFieldFocused: true };
         internal bool DevelopmentPointerOverPanel(Vector2 position) => developmentPanel?.ContainsPointer(position) == true;
 
         internal DevelopmentRosterPanel OpenDevelopmentRoster()

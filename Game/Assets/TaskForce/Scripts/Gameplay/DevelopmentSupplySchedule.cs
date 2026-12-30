@@ -133,6 +133,7 @@ namespace TaskForce.Rts
         }
     }
 
+    [Serializable]
     internal sealed class DevelopmentSupplyScheduleCheckpoint
     {
         internal ScheduledLootCheckpoint Rolls;

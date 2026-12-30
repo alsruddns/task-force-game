@@ -5,9 +5,10 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
+    [Serializable]
     internal sealed class DevelopmentTrainingCheckpoint
     {
-        internal const string Format = "qa16-training:17";
+        internal const string Format = "qa16-training:18";
         internal string Kind = Format, TeamName;
         internal int Leader, Inspected;
         internal DevelopmentMemberSnapshot[] Members;
@@ -27,6 +28,7 @@ namespace TaskForce.Rts
         internal bool Paused;
     }
 
+    [Serializable]
     internal sealed class DevelopmentMemberSnapshot
     {
         internal int Id;

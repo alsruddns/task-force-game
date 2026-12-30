@@ -81,10 +81,9 @@ namespace TaskForce.Rts
             return new DevelopmentBurnTicker { nextTick = tickRemaining, burn = state };
         }
 
-        internal DevelopmentBurnTicker Copy(double health) =>
-            Restore(Capture(out double tickRemaining), tickRemaining, health);
     }
 
+    [Serializable]
     internal sealed class DevelopmentBurnExerciseCheckpoint
     {
         internal double Health, TickRemaining;

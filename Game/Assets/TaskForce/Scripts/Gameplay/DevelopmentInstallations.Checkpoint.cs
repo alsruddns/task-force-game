@@ -5,12 +5,14 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
+    [Serializable]
     internal sealed class DevelopmentInstallationSnapshot
     {
         internal int Owner;
         internal InstallationCheckpoint Site;
     }
 
+    [Serializable]
     internal sealed class DevelopmentInstallationOrderSnapshot
     {
         internal int Owner, Slot;

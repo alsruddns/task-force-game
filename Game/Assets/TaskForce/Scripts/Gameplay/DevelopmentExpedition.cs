@@ -84,6 +84,7 @@ namespace TaskForce.Rts
         }
     }
 
+    [Serializable]
     internal sealed class DevelopmentExpeditionCheckpoint
     {
         internal MapEvacuationState Rescue;

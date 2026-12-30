@@ -85,6 +85,7 @@ namespace TaskForce.Rts
         }
     }
 
+    [Serializable]
     internal sealed class DevelopmentLogisticsCheckpoint
     {
         internal ProgressCheckpoint Progress;
@@ -94,6 +95,7 @@ namespace TaskForce.Rts
         internal DevelopmentSupplyOrderCheckpoint Pending;
     }
 
+    [Serializable]
     internal sealed class DevelopmentSupplyOrderCheckpoint
     {
         internal GrowthSkill Slot;

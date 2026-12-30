@@ -71,7 +71,7 @@ namespace TaskForce.Rts
 
         internal DevelopmentBioExerciseCheckpoint Capture() => new()
         {
-            Markers = markers.Select(marker => marker.Copy()).ToArray(),
+            Markers = markers.Select(marker => marker.Capture()).ToArray(),
             Selected = selected.ToArray()
         };
 
@@ -81,13 +81,13 @@ namespace TaskForce.Rts
             if (saved?.Markers == null || saved.Selected == null ||
                 saved.Selected.Distinct().Count() != saved.Selected.Length) return null;
             var exercise = new DevelopmentBioExercises();
-            foreach (var marker in saved.Markers)
+            foreach (var row in saved.Markers)
             {
-                if (marker == null || marker.Id == Guid.Empty || !allIds.Add(marker.Id) ||
-                    marker.Grade is < 1 or > 4 || !validPoint(marker.Point) ||
-                    !CheckpointNumber.Time(marker.Health) || marker.Health > marker.MaximumHealth ||
-                    !marker.ValidStatus()) return null;
-                exercise.markers.Add(marker.Copy());
+                if (row == null || row.Id == Guid.Empty || !allIds.Add(row.Id) ||
+                    row.Grade is < 1 or > 4 || !validPoint(row.Point)) return null;
+                var marker = DevelopmentBioMarker.Restore(row);
+                if (marker == null) return null;
+                exercise.markers.Add(marker);
             }
             foreach (var id in saved.Selected)
                 if (!exercise.Select(id, true)) return null;
@@ -194,17 +194,48 @@ namespace TaskForce.Rts
                 StormTicksLeft is >= 1 and <= 5 && CheckpointNumber.Time(nextStormTick) && nextStormTick > 0 &&
                 nextStormTick <= 1 && stormHealthLoss is 1000 or 1500 or 2000 or 2500 or 3000 or 3500);
 
-        internal DevelopmentBioMarker Copy() => new(Id, Point, Grade, sustained)
+        internal DevelopmentBioMarkerCheckpoint Capture()
         {
-            Health = Health, burn = burn?.Copy(Health),
-            ActionLockRemaining = ActionLockRemaining, StormTicksLeft = StormTicksLeft,
-            nextStormTick = nextStormTick, stormHealthLoss = stormHealthLoss
-        };
+            double tick = 0;
+            var status = burn?.Capture(out tick);
+            return new DevelopmentBioMarkerCheckpoint
+            {
+                Id = Id, Point = Point, Grade = Grade, Sustained = sustained, Health = Health, Burn = status, BurnTick = tick,
+                ActionLockRemaining = ActionLockRemaining, StormTicksLeft = StormTicksLeft,
+                StormTick = nextStormTick, StormHealthLoss = stormHealthLoss
+            };
+        }
+
+        internal static DevelopmentBioMarker Restore(DevelopmentBioMarkerCheckpoint row)
+        {
+            var marker = new DevelopmentBioMarker(row.Id, row.Point, row.Grade, row.Sustained)
+            {
+                Health = row.Health, ActionLockRemaining = row.ActionLockRemaining, StormTicksLeft = row.StormTicksLeft,
+                nextStormTick = row.StormTick, stormHealthLoss = row.StormHealthLoss
+            };
+            if (!CheckpointNumber.Time(marker.Health) || marker.Health > marker.MaximumHealth || !marker.ValidStatus())
+                return null;
+            if (row.Burn == null) return row.BurnTick == 0 ? marker : null;
+            marker.burn = DevelopmentBurnTicker.Restore(row.Burn, row.BurnTick, row.Health);
+            return marker.burn == null ? null : marker;
+        }
     }
 
+    [Serializable]
+    internal sealed class DevelopmentBioMarkerCheckpoint
+    {
+        internal Guid Id;
+        internal Vector3 Point;
+        internal int Grade, StormTicksLeft, StormHealthLoss;
+        internal bool Sustained;
+        internal double Health, BurnTick, ActionLockRemaining, StormTick;
+        internal DevelopmentBurnCheckpoint Burn;
+    }
+
+    [Serializable]
     internal sealed class DevelopmentBioExerciseCheckpoint
     {
-        internal DevelopmentBioMarker[] Markers;
+        internal DevelopmentBioMarkerCheckpoint[] Markers;
         internal Guid[] Selected;
     }
 }
