@@ -360,7 +360,7 @@ namespace TaskForce.Rts
         {
             foreach (var monster in MonsterCatalog.Live.Definitions.OrderBy(row => row.Grade).ThenBy(row => row.Id))
             {
-                bool hasPublishedStats = monster.CanSpawn || (monster.CanSpawnDirectWave && monster.ConcealmentRevealRadius > 0);
+                bool hasPublishedStats = monster.CanSpawnRegularWave;
                 if (!traitProfile.Encyclopedia.KnowsMonster(monster.Id) || !hasPublishedStats)
                 {
                     yield return new EncyclopediaEntry("?", UiText.Get(hasPublishedStats ? "EncyclopediaDiscoverMonster" : "EncyclopediaPending"));
@@ -372,10 +372,24 @@ namespace TaskForce.Rts
 
         internal static string MonsterEncyclopediaDetail(MonsterDefinition monster)
         {
+            string pending = UiText.Get("EncyclopediaPending");
+            string defense = monster.Defense?.ToString() ?? pending;
+            string critical = monster.CriticalDefense is float value ? $"{value * 100:0.#}%" : pending;
             string detail = UiText.Get("EncyclopediaMonsterStats", monster.Grade, monster.Health, monster.Speed,
-                monster.Defense, monster.CriticalDefense.GetValueOrDefault() * 100, monster.Experience);
+                defense, critical, monster.Experience);
+            detail += "\n" + UiText.Get("EncyclopediaMonsterClassification", UiText.Get("SandboxMonster" + monster.Habitat),
+                monster.SizeTypeId == null ? pending : UiText.Get("SandboxMonsterSize." + monster.SizeTypeId));
+            if (monster.BodyLengthMeters is float length)
+                detail += "\n" + UiText.Get("SandboxCreatureLength", length);
             if (monster.ConcealmentRevealRadius > 0)
                 detail += "\n" + UiText.Get("EncyclopediaConcealmentRevealRadius", monster.ConcealmentRevealRadius);
+            if (monster.IlluminationSuppressionRadius > 0)
+                detail += "\n" + UiText.Get("EncyclopediaMonsterIllumination", monster.IlluminationSuppressionRadius);
+            if (monster.Id == Map01MonsterDesignCatalog.StormWyvernId)
+                detail += "\n" + UiText.Get("EncyclopediaMonsterStorm", Map01MonsterDesignCatalog.StormWyvernAuraRadius,
+                    Map01MonsterDesignCatalog.StormWyvernHealthPerSecond);
+            if (monster.SummonCount > 0)
+                detail += "\n" + UiText.Get("EncyclopediaMonsterSummonPending", monster.SummonInterval, monster.SummonCount);
             return detail;
         }
 

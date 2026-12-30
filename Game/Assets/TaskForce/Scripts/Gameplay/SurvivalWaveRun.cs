@@ -90,8 +90,7 @@ namespace TaskForce.Rts
                 Point = point;
                 Monster = monster;
             }
-            internal bool CanDispatchToFactory => Monster != null && Monster.Grade == Grade &&
-                (Monster.CanSpawn || Monster.CanSpawnDirectWave);
+            internal bool CanDispatchToFactory => Monster != null && Monster.Grade == Grade && Monster.CanSpawnRegularWave;
 
             internal bool TryGetNeutralPlacement(Rect bounds, out NeutralCreaturePlacement placement)
             {
@@ -184,7 +183,7 @@ namespace TaskForce.Rts
                 throw new ArgumentException("The final wave must cover all points with grade-one monsters.");
 
             // Share the factory gate for all live habitats. Only the preview can use unready non-ground definitions.
-            var eligible = catalog.Definitions.Where(value => value.CanSpawn || value.CanSpawnDirectWave ||
+            var eligible = catalog.Definitions.Where(value => value.CanSpawnRegularWave ||
                 (compositionPreview && value.Habitat != MonsterHabitat.Ground)).ToArray();
             groundByGrade = Enumerable.Range(1, 4).Select(grade => eligible
                 .Where(value => value.Grade == grade && value.Habitat == MonsterHabitat.Ground)

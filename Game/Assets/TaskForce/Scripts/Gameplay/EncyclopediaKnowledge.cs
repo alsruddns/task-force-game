@@ -29,7 +29,7 @@ namespace TaskForce.Rts
 
         internal void DiscoverMonster(string id)
         {
-            if (!monsters.Contains(id) && MonsterCatalog.Live.Find(id)?.CanSpawn == true)
+            if (!monsters.Contains(id) && MonsterCatalog.Live.Find(id)?.CanSpawnRegularWave == true)
                 dirty |= monsters.Add(id);
         }
 

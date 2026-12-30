@@ -62,6 +62,7 @@ namespace TaskForce.Rts
         internal readonly double InjuryChance;
         internal readonly bool ExcludedFromLegacyPools;
         internal bool CanSpawn => Habitat == MonsterHabitat.Ground && Attack.HasValue;
+        internal bool CanSpawnRegularWave => CanSpawn || CanSpawnDirectWave;
         internal bool CanSpawnSpecialEvent => Id == Map01MonsterDesignCatalog.SilenceId;
         internal bool CanSpawnFixedTree => Id == "infected-tree";
         internal static readonly MonsterDefinition SilenceEventCreature = CreateExclusiveCreature(Map01MonsterDesignCatalog.Silence);

@@ -61,7 +61,7 @@ namespace TaskForce.Rts
             new("alpha-predator", 4, 18000, 220, 260, 3f, 40, 25),
             new("hive-mother", 4, 35000, 200, 230, 3.1f, 50, 30, summonCount: 100, summonInterval: 60),
             new(StormWyvernId, 4, 20000, 220, 260, 3.1f, 35, 25, habitat: Air),
-            new(ColossusId, 4, 60000, 250, 300, 3f, 80, 30),
+            new(ColossusId, 4, 60000, 250, 300, 3f, 80, 30, size: Colossal),
             new("leviathan", 4, 45000, 230, 280, 3f, 45, 25),
             new("mentalis", 4, 15000, 200, 240, 3f, 35, 20),
             new("abyss-worm", 4, 30000, null, null, 3f, 50, 30, habitat: Underground, size: Colossal, bodyLengthMeters: 25f)
