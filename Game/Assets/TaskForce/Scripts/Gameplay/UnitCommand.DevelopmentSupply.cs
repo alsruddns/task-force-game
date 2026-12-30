@@ -159,6 +159,7 @@ namespace TaskForce.Rts
             var member = DevelopmentSkillMember;
             if (member == null || member.Health <= 0 || DevelopmentTrainingPaused)
                 return ReportDevelopmentPickup(SupplyActionResult.SelectOneLivingMember);
+            if (member.DevelopmentActionLocked) return ReportDevelopmentPickup(SupplyActionResult.ActionBlocked);
             var unit = selection.Selected[0];
             var origin = unit.transform.position;
             var floors = DevelopmentSupplyFloors;

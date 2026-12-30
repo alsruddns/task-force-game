@@ -148,6 +148,7 @@ namespace TaskForce.Rts
             if (member.Concealed) GUILayout.Label(Local("은신 상태 활성", "Concealment active"));
             if (member.FocusActionRate > 0)
                 GUILayout.Label($"{Local("집중 태세", "Focus")} +{member.FocusRange}m / +{member.FocusActionRate:P0}");
+            DrawDevelopmentStatuses(member, eligible);
             DrawTrainingSupply(member);
             if (member.Member.RoleId is "bio-enhanced-operative" or "infiltration-specialist" or "advanced-weapons-specialist" or "pyro-specialist")
                 DrawBioExercise(eligible);

@@ -47,7 +47,7 @@ namespace TaskForce.Rts
         {
             var member = DevelopmentSkillMember;
             if (!DevelopmentTrainingActive || DevelopmentTrainingPaused || developmentPanel?.InvestmentOpen == true ||
-                member is not { Health: > 0 } || selection.Selected[0].HasExtracted) return null;
+                member is not { Health: > 0, DevelopmentActionLocked: false } || selection.Selected[0].HasExtracted) return null;
 
             Vector3 origin = selection.Selected[0].transform.position;
             if (DevelopmentSupplyFloors is { } floors && floors.FloorAt(origin) > floors.DisplayedFloor) return null;

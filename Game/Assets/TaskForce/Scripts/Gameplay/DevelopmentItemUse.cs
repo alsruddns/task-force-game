@@ -3,7 +3,7 @@ namespace TaskForce.Rts
     internal sealed partial class UnitInventory
     {
         internal static bool IsDevelopmentConsumable(ItemDefinition item) =>
-            item != null && (item.Kind == ItemKind.Treatment ||
+            item != null && (item.Kind is ItemKind.Treatment or ItemKind.InfectionCure ||
                 (item.Kind == ItemKind.Active && !item.Reusable &&
                     item.Effect is ItemEffect.Energy or ItemEffect.Stamina or ItemEffect.HealthUp or ItemEffect.Mobility));
 
@@ -38,6 +38,7 @@ namespace TaskForce.Rts
 
         internal SupplyActionResult BeginDevelopmentItem(int slot)
         {
+            if (DevelopmentActionLocked) return SupplyActionResult.ActionBlocked;
             var item = (uint)slot < Inventory.Capacity ? Inventory.At(slot) : null;
             var result = item?.Definition.Effect == ItemEffect.Medical
                 ? UseMedicalGear(item) : Inventory.BeginDevelopmentUse(slot, clock, CanApplyDevelopmentItem);
@@ -57,7 +58,10 @@ namespace TaskForce.Rts
         {
             if (Health <= 0) return false;
             if (definition.Kind == ItemKind.Treatment)
-                return CanExerciseRecovery && definition.TreatmentHealing > 0 && Health < MaximumHealth;
+                return developmentInjuries.CanTreat(InjuryTreatment.FirstAidItem) ||
+                    (CanExerciseRecovery && definition.TreatmentHealing > 0 && Health < MaximumHealth);
+            if (definition.Kind == ItemKind.InfectionCure)
+                return developmentInjuries.CanTreat(InjuryTreatment.InfectionCure);
             return definition.Effect switch
             {
                 ItemEffect.Energy => CanExerciseRecovery && Energy < MaximumEnergy,
@@ -73,9 +77,12 @@ namespace TaskForce.Rts
             if (!CanApplyDevelopmentItem(definition)) return false;
             if (definition.Kind == ItemKind.Treatment)
             {
+                developmentInjuries.Treat(InjuryTreatment.FirstAidItem);
                 RestoreDevelopmentHealth(definition.TreatmentHealing);
                 return true;
             }
+            if (definition.Kind == ItemKind.InfectionCure)
+                return developmentInjuries.Treat(InjuryTreatment.InfectionCure);
             switch (definition.Effect)
             {
                 case ItemEffect.Energy: RestoreDevelopmentEnergy(definition.Magnitude); break;

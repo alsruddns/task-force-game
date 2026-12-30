@@ -246,6 +246,7 @@ namespace TaskForce.Rts
             support?.AdvanceTo(clock);
             demolition?.AdvanceTo(clock);
             if (medicalSeconds > 0 && Health > 0) RestoreDevelopmentHealth(medicalSeconds * MedicalKit.Magnitude);
+            AdvanceDevelopmentInjuries();
         }
 
         internal void BindNavigation(UnitNavigation value)
@@ -258,6 +259,7 @@ namespace TaskForce.Rts
         private void ApplyNavigationStats()
         {
             if (navigation == null) return;
+            navigation.SetDevelopmentActionLocked(DevelopmentActionLocked);
             float speed = Move * Map01Layout.MetersPerSecondPerStat;
             if (speed != lastWalkSpeed)
             {

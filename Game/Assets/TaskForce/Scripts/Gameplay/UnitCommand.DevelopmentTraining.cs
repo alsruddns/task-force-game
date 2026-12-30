@@ -130,7 +130,7 @@ namespace TaskForce.Rts
         {
             if (!DevelopmentTrainingActive) return;
             foreach (var unit in selection.Selected)
-                if (trainingRoster.StateFor(unit.DeploymentMember) is { DevelopmentFallInjuryRemaining: 0 })
+                if (trainingRoster.StateFor(unit.DeploymentMember) is { DevelopmentFallInjuryRemaining: 0, DevelopmentActionLocked: false })
                     unit.Navigation.ToggleSprint();
         }
 

@@ -61,9 +61,9 @@ namespace TaskForce.Rts
 
     internal sealed partial class DevelopmentRosterMember
     {
-        private double fallInjuryUntil;
-        internal double DevelopmentFallInjuryRemaining => CheckpointNumber.Remaining(fallInjuryUntil, clock);
-        internal bool CanDevelopmentJump => Health > 0 && !Inventory.IsUsing && DevelopmentFallInjuryRemaining == 0;
+        internal double DevelopmentFallInjuryRemaining => DevelopmentInjuryRemaining(Injury.LegFracture);
+        internal bool CanDevelopmentJump => Health > 0 && !Inventory.IsUsing && !DevelopmentActionLocked &&
+            DevelopmentFallInjuryRemaining == 0;
 
         internal void ApplyDevelopmentFall(long healthLoss, int fracturePercent, Func<int> rollPercent)
         {
@@ -71,7 +71,7 @@ namespace TaskForce.Rts
             ApplyDevelopmentDirectHealthLoss(healthLoss);
             if (Health > 0 && (rollPercent?.Invoke() ?? UnityEngine.Random.Range(0, 100)) < fracturePercent)
             {
-                fallInjuryUntil = clock + InjuryRules.Seconds(Injury.LegFracture);
+                developmentInjuries.Apply(Injury.LegFracture, clock);
                 navigation?.CancelSprint();
             }
             ApplyNavigationStats();

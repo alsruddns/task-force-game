@@ -26,15 +26,20 @@ namespace TaskForce.Rts
             System.Math.Min(GeneralJumpCooldownSeconds, CheckpointNumber.Remaining(nextGeneralJump, now));
         private DevelopmentEnvironment trainingEnvironment;
         private Combatant combatant;
+        private bool developmentActionLocked;
+
+        internal void SetDevelopmentActionLocked(bool locked) => developmentActionLocked = locked;
 
         internal void SetTrainingEnvironment(DevelopmentEnvironment environment)
         {
             trainingEnvironment = environment;
+            if (environment == null) developmentActionLocked = false;
             if (IsReady) RefreshAgentSpeed();
         }
         internal void BindCombatant(Combatant actor) => combatant = actor;
         internal InstalledStructure OccupiedStation { get; set; }
-        internal bool ActionBlocked => OccupiedStation != null || (combatant != null && combatant.ActionBlocked);
+        internal bool ActionBlocked => developmentActionLocked || OccupiedStation != null ||
+            (combatant != null && combatant.ActionBlocked);
 
         internal float StaminaCapacity { get; private set; }
         internal float CheckpointStamina => sprintRemaining;

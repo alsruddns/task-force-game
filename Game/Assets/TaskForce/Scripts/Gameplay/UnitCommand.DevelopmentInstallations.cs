@@ -33,7 +33,7 @@ namespace TaskForce.Rts
         internal bool AimDevelopmentInstallation(int slot)
         {
             var member = DevelopmentSkillMember;
-            if (DevelopmentTrainingPaused || member is not { Health: > 0 } || member.Inventory.IsUsing ||
+            if (DevelopmentTrainingPaused || member is not { Health: > 0, DevelopmentActionLocked: false } || member.Inventory.IsUsing ||
                 (uint)slot >= member.Inventory.Capacity ||
                 trainingRoster.InstallationOrders.ContainsKey(member.Member.Id)) return false;
             var item = member.Inventory.At(slot);
@@ -83,7 +83,7 @@ namespace TaskForce.Rts
         internal bool CanInteractDevelopmentInstallation(InstalledStructure site)
         {
             var member = DevelopmentSkillMember;
-            return !DevelopmentTrainingPaused && member is { Health: > 0 } && !member.Inventory.IsUsing &&
+            return !DevelopmentTrainingPaused && member is { Health: > 0, DevelopmentActionLocked: false } && !member.Inventory.IsUsing &&
                 !trainingRoster.InstallationOrders.ContainsKey(member.Member.Id) &&
                 CanReachDevelopmentInstallation(selection.Selected[0], site);
         }

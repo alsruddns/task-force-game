@@ -11,6 +11,7 @@ namespace TaskForce.Rts
         private const string EnergyId = "advanced-weapons-specialist";
         private const string InfiltrationId = "infiltration-specialist";
         internal const float AuraRadius = 60;
+        internal const double TrainingActionLockSeconds = 2;
         private const double SupportDuration = 15;
         private static readonly int[] FocusRange = { 0, 50, 100, 150, 200 };
         private static readonly float[] FocusRate = { 0, .10f, .15f, .20f, .25f };
@@ -262,7 +263,7 @@ namespace TaskForce.Rts
                 (Role.Energy, GrowthSkill.R) => new(100, 180, range: 300 + 50 * index, areaRadius: 50,
                     duration: 3, tick: 1, areaHealthLoss: new[] { 2000, 2500, 3000, 3500 }[index]),
                 (Role.Infiltration, GrowthSkill.W) => new(40, 30, range: 300, areaRadius: 30,
-                    duration: 2, areaHealthLoss: new[] { 1000, 1500, 2000, 2500 }[index]),
+                    duration: TrainingActionLockSeconds, areaHealthLoss: new[] { 1000, 1500, 2000, 2500 }[index]),
                 (Role.Infiltration, GrowthSkill.E) => new(40, 45, range: MoveRange[rank]),
                 (Role.Infiltration, GrowthSkill.R) => new(120, InfiltrationCooldown, range: 600, areaRadius: 50,
                     duration: InfiltrationDuration, tick: 1, directHealthLoss: InfiltrationInitial[index],

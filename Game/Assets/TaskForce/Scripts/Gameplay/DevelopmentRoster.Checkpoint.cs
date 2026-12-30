@@ -7,7 +7,7 @@ namespace TaskForce.Rts
 {
     internal sealed class DevelopmentTrainingCheckpoint
     {
-        internal const string Format = "qa16-training:15";
+        internal const string Format = "qa16-training:16";
         internal string Kind = Format, TeamName;
         internal int Leader, Inspected;
         internal DevelopmentMemberSnapshot[] Members;
@@ -38,7 +38,8 @@ namespace TaskForce.Rts
         internal ProgressCheckpoint Progress;
         internal InventoryCheckpoint Inventory;
         internal double FloorMoveRemaining, HealthEnhancementRemaining, MobilityEnhancementRemaining, MedicalRemaining;
-        internal double GeneralJumpRemaining, FallInjuryRemaining;
+        internal double GeneralJumpRemaining, ActionLockRemaining;
+        internal InjuryCheckpoint[] Injuries;
         internal float Stamina;
         internal bool Sprint, Moving;
         internal Vector3 Position, Destination;
@@ -192,7 +193,8 @@ namespace TaskForce.Rts
             FloorMoveRemaining = CheckpointNumber.Remaining(floorMoveReadyAt, clock),
             HealthEnhancementRemaining = HealthEnhancementRemaining, MobilityEnhancementRemaining = MobilityEnhancementRemaining,
             MedicalRemaining = MedicalRemaining,
-            GeneralJumpRemaining = movement.GeneralJumpRemaining(clock), FallInjuryRemaining = DevelopmentFallInjuryRemaining,
+            GeneralJumpRemaining = movement.GeneralJumpRemaining(clock), ActionLockRemaining = DevelopmentActionLockRemaining,
+            Injuries = developmentInjuries.CaptureInjuries(clock),
             Position = movement.transform.position, Destination = movement.Destination,
             Moving = movement.HasDestination, Sprint = movement.SprintRequested, Stamina = Stamina
         };
@@ -202,10 +204,7 @@ namespace TaskForce.Rts
             Func<Vector3, bool> validPoint, double trainingElapsed)
         {
             if (!CheckpointNumber.Time(row.GeneralJumpRemaining) ||
-                row.GeneralJumpRemaining > UnitNavigation.GeneralJumpCooldownSeconds ||
-                !CheckpointNumber.Time(row.FallInjuryRemaining) ||
-                row.FallInjuryRemaining > InjuryRules.Seconds(Injury.LegFracture) ||
-                (row.FallInjuryRemaining > 0 && (design == null || row.Sprint))) return null;
+                row.GeneralJumpRemaining > UnitNavigation.GeneralJumpCooldownSeconds) return null;
             if (!float.IsFinite(row.Stamina) || row.Stamina < 0 || !CheckpointNumber.Time(row.FloorMoveRemaining) ||
                 row.FloorMoveRemaining > 45 || (row.FloorMoveRemaining > 0 && row.Role != "infiltration-specialist"))
                 return null;
@@ -217,7 +216,7 @@ namespace TaskForce.Rts
             var state = new DevelopmentRosterMember(member, design, stamina)
             {
                 healthUntil = row.HealthEnhancementRemaining, mobilityUntil = row.MobilityEnhancementRemaining,
-                medicalUntil = row.MedicalRemaining, fallInjuryUntil = row.FallInjuryRemaining
+                medicalUntil = row.MedicalRemaining
             };
             // Exactly one role's state is allowed in each member snapshot.
             if ((row.Vitals != null) != (state.vitals != null) || (row.Support != null) != (state.support != null) ||
@@ -244,7 +243,7 @@ namespace TaskForce.Rts
                 logisticsProgress ?? UnitProgression.FromCheckpoint(row.Progress);
             if (state.Progression == null) return null;
             state.SetTrainingInventory(inventory);
-            if (row.Stamina > state.StaminaCapacity) return null;
+            if (row.Stamina > state.StaminaCapacity || !state.RestoreDevelopmentStatuses(row)) return null;
             state.floorMoveReadyAt = row.FloorMoveRemaining;
             return state;
         }

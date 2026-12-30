@@ -281,7 +281,8 @@ namespace TaskForce.Rts
 
         private void DrawTrainingInventory(DevelopmentRosterMember member)
         {
-            bool eligible = CurrentSkillMember == member && !command.DevelopmentTrainingPaused && !InvestmentOpen;
+            bool eligible = CurrentSkillMember == member && !command.DevelopmentTrainingPaused &&
+                !InvestmentOpen && !member.DevelopmentActionLocked;
             var inventory = member.Inventory;
             var fieldStorage = DrawDevelopmentInstallations(eligible);
             GUILayout.Label($"{Local("과적 기준", "Load threshold")} {inventory.ReserveLimit}");

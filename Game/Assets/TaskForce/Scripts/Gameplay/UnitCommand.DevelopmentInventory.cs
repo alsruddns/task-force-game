@@ -13,7 +13,7 @@ namespace TaskForce.Rts
         internal IReadOnlyList<SupplyCrate> DevelopmentDroppedGear => trainingRoster?.DroppedGear as IReadOnlyList<SupplyCrate>
             ?? System.Array.Empty<SupplyCrate>();
         internal UnitInventory DevelopmentLocker => trainingRoster?.Locker;
-        internal bool DevelopmentLockerAvailable => DevelopmentSkillMember is { Health: > 0 } &&
+        internal bool DevelopmentLockerAvailable => DevelopmentSkillMember is { Health: > 0, DevelopmentActionLocked: false } &&
             !DevelopmentTrainingPaused && trainingRoster.LockerPoint is Vector3 point &&
             UnitInventory.InTransferRange(selection.Selected[0].transform.position, point) &&
             SameDevelopmentInventoryFloor(selection.Selected[0].transform.position, point);
@@ -79,6 +79,7 @@ namespace TaskForce.Rts
         {
             if (DevelopmentTrainingPaused || DevelopmentSkillMember is not { Health: > 0 } member)
                 return SupplyActionResult.SelectOneLivingMember;
+            if (member.DevelopmentActionLocked) return SupplyActionResult.ActionBlocked;
             ClearDevelopmentPointAim();
             return trainingRoster.InstallationOrders.ContainsKey(member.Member.Id)
                 ? SupplyActionResult.Treating : member.BeginDevelopmentItem(slot);
@@ -100,7 +101,7 @@ namespace TaskForce.Rts
         internal bool CanShareDevelopmentItem(int slot, int recipientId)
         {
             var source = DevelopmentSkillMember;
-            if (source is not { Health: > 0 } || DevelopmentTrainingPaused ||
+            if (source is not { Health: > 0, DevelopmentActionLocked: false } || DevelopmentTrainingPaused ||
                 !DevelopmentFixedItem(source.Inventory.At(slot)?.Definition)) return false;
             var recipient = trainingUnits.Find(unit => unit.DeploymentMember.Id == recipientId);
             if (recipient == null || recipient.DeploymentMember == source.Member ||

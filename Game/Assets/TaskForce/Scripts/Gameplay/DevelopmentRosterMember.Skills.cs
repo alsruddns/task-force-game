@@ -115,7 +115,7 @@ namespace TaskForce.Rts
             if (action == DevelopmentAction.PyroExercise && Progression.SkillRank(GrowthSkill.Q) == 0)
                 return new(action, SkillResult.Locked);
             if (action == DevelopmentAction.Passive) return new(action, SkillResult.Unsupported);
-            if (Health <= 0) return new(action, SkillResult.Blocked);
+            if (Health <= 0 || DevelopmentActionLocked) return new(action, SkillResult.Blocked);
             if (action == DevelopmentAction.SupplyRequest)
             {
                 double cooldown = logistics.SupplyCooldown(slot, clock);
