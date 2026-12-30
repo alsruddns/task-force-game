@@ -23,6 +23,7 @@ namespace TaskForce.Rts
         internal DevelopmentEnvironmentCheckpoint Environment;
         internal DevelopmentExpeditionCheckpoint Expedition;
         internal EnvironmentPartCheckpoint[] EnvironmentParts;
+        [System.Runtime.Serialization.OptionalField] internal bool IncludesPassageStates;
         internal DevelopmentInstallationSnapshot[] Installations;
         internal DevelopmentInstallationOrderSnapshot[] InstallationOrders;
         internal bool Paused;
@@ -82,7 +83,7 @@ namespace TaskForce.Rts
             {
                 TeamName = Formation.TeamName, Leader = Formation.Leader.Id,
                 Environment = Environment.Capture(), Paused = paused, Expedition = Expedition?.Capture(),
-                EnvironmentParts = environmentParts,
+                EnvironmentParts = environmentParts, IncludesPassageStates = true,
                 DiscoveredRegions = DiscoveredRegions.OrderBy(id => id, StringComparer.Ordinal).ToArray(),
                 CompletedExplorationObjectives = ExplorationObjectives?.Capture(),
                 Locker = Locker.CaptureInventory(Clock).slots, LockerPoint = LockerPoint,

@@ -18,6 +18,57 @@ namespace TaskForce.Rts.Tests
         private static readonly Vector3 Origin = new(-1050, 36, -1200);
 
         [UnityTest]
+        public IEnumerator AuthoredTrainingPassagesPreserveVisibilityAndLegacyOpenDefaults()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+            var panel = command.OpenDevelopmentRoster();
+
+            try
+            {
+                Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var doors = command.DevelopmentEnvironmentParts.Where(part => part.kind == EnvironmentPartKind.PassageDoor).ToArray();
+                Assert.That(doors, Has.Length.EqualTo(2));
+                var clinic = doors.Single(door => door.partId == "363eb983e1874f45b892318b49dd057a");
+                var warehouse = doors.Single(door => door != clinic);
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(clinic.transform.position + Vector3.back * 4), out var outside), Is.True);
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(clinic.transform.position + Vector3.forward * 8), out var inside), Is.True);
+                Assert.That(command.DevelopmentTrainingUnits[0].Navigation.Agent.Warp(outside), Is.True);
+                Assert.That(command.DevelopmentExplorationBlocked(outside, inside), Is.False);
+                Assert.That(command.SetDevelopmentEnvironmentPartState(clinic.partId, EnvironmentPartState.Closed), Is.True);
+                Assert.That(command.DevelopmentExplorationBlocked(outside, inside), Is.True);
+                yield return WaitFor(() => !command.DevelopmentTrainingUnits[0].Navigation.TryPlan(inside, new NavMeshPath()));
+
+                Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+                Assert.That(command.SetDevelopmentEnvironmentPartState(clinic.partId, EnvironmentPartState.Open), Is.True);
+                Assert.That(command.SetDevelopmentEnvironmentPartState(warehouse.partId, EnvironmentPartState.Closed), Is.True);
+                Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+                Assert.That(clinic.PassageClosed, Is.True);
+                Assert.That(warehouse.PassageClosed, Is.False);
+                Assert.That(command.DevelopmentExplorationBlocked(outside, inside), Is.True);
+
+                var legacy = command.CaptureDevelopmentCheckpoint();
+                legacy.EnvironmentParts = legacy.EnvironmentParts.Where(row => row.kind != EnvironmentPartKind.PassageDoor).ToArray();
+                Assert.That(command.CanResumeDevelopmentCheckpoint(legacy), Is.False, "A current checkpoint cannot omit either door.");
+                legacy.IncludesPassageStates = false;
+                Assert.That(command.RestoreDevelopmentCheckpoint(legacy), Is.Not.Null);
+                Assert.That(doors.All(door => !door.PassageClosed), Is.True);
+                Assert.That(command.DevelopmentExplorationBlocked(outside, inside), Is.False);
+                yield return WaitFor(() => command.DevelopmentTrainingUnits[0].Navigation.TryPlan(inside, new NavMeshPath()));
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator TrainingPartControlsRestoreIndependentMapPassageAndLeaveTheSceneBaseline()
         {
             float timeScale = Time.timeScale;
@@ -51,7 +102,8 @@ namespace TaskForce.Rts.Tests
                 panel = command.OpenDevelopmentRoster();
                 Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
                 Assert.That(panel.TryStartTraining(), Is.True);
-                Assert.That(command.DevelopmentEnvironmentParts.Select(part => part.partId), Is.EqualTo(new[] { WallId, WindowId }));
+                Assert.That(command.DevelopmentEnvironmentParts.Where(part => part.kind != EnvironmentPartKind.PassageDoor)
+                    .Select(part => part.partId), Is.EqualTo(new[] { WallId, WindowId }));
                 Assert.That(command.SetDevelopmentEnvironmentPartState(WallId, EnvironmentPartState.Closed), Is.False);
 
                 Vector3 start = Origin + Vector3.left * 6;

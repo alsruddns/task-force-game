@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -18,6 +19,31 @@ namespace TaskForce.Rts
         internal bool Valid => ValidDefinition(id, kind, maximum, damagedAt) &&
             (kind == EnvironmentPartKind.PassageDoor ? durability == 0 :
                 !passageClosed && durability >= 0 && durability <= maximum);
+
+        internal static bool Matches(EnvironmentPartCheckpoint[] saved, IReadOnlyDictionary<string, EnvironmentPart> parts,
+            Func<EnvironmentPart, bool> canDefault)
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var row in saved)
+                if (row == null || string.IsNullOrEmpty(row.id) || !seen.Add(row.id) ||
+                    !parts.TryGetValue(row.id, out var part) || part == null || !part.Accepts(row)) return false;
+            foreach (var pair in parts)
+                if (!seen.Contains(pair.Key) && !canDefault(pair.Value)) return false;
+            return true;
+        }
+
+        internal static void Apply(EnvironmentPartCheckpoint[] saved, IReadOnlyDictionary<string, EnvironmentPart> parts)
+        {
+            var restored = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var row in saved ?? Array.Empty<EnvironmentPartCheckpoint>())
+            {
+                parts[row.id].Restore(row);
+                restored.Add(row.id);
+            }
+            foreach (var pair in parts)
+                if (!restored.Contains(pair.Key)) pair.Value.ResetToAuthored();
+            if (parts.Count > 0) Physics.SyncTransforms();
+        }
 
         internal static bool ValidDefinition(string id, EnvironmentPartKind kind, int maximum, int damagedAt) =>
             Guid.TryParseExact(id, "N", out var key) && key != Guid.Empty &&

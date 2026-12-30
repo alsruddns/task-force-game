@@ -17,6 +17,16 @@ namespace TaskForce.Rts
             foreach (var part in parts)
             {
                 if (part == null || !part.isActiveAndEnabled) continue;
+                if (part.kind == EnvironmentPartKind.PassageDoor)
+                {
+                    GUILayout.Label(new GUIContent(part.name, part.partId));
+                    GUILayout.BeginHorizontal();
+                    DrawEnvironmentPartState(part, EnvironmentPartState.Open, Local("열기", "Open"));
+                    DrawEnvironmentPartState(part, EnvironmentPartState.Closed, Local("닫기", "Close"));
+                    GUILayout.EndHorizontal();
+                    continue;
+                }
+
                 string kind = part.kind switch
                 {
                     EnvironmentPartKind.Wall => Local("벽", "Wall"),

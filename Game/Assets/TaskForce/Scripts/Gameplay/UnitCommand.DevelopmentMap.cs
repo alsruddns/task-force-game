@@ -56,11 +56,15 @@ namespace TaskForce.Rts
                 int observerFloor = floors?.FloorAt(origin) ?? unit.SightFloor;
                 float range = TrainingEnvironment.ExplorationRange(observerFloor, member.NightSightBonus, member.DevelopmentLeaderAura.Sight);
                 if (floor <= observerFloor && (point - origin).sqrMagnitude <= range * range &&
-                    !developmentMapOcclusion.Blocks(origin, point, includeGround: floors != null) &&
-                    floors?.BlocksSight(origin, point) != true) return true;
+                    !DevelopmentExplorationBlocked(origin, point)) return true;
             }
             return false;
         }
+
+        internal bool DevelopmentExplorationBlocked(Vector3 origin, Vector3 point) =>
+            developmentMapOcclusion.Blocks(origin, point, includeGround: DevelopmentSupplyFloors != null,
+                additionalBlocker: developmentEnvironmentParts?.PassageBlocker) ||
+            DevelopmentSupplyFloors?.BlocksSight(origin, point) == true;
 
         internal bool MoveFromDevelopmentMap(Vector2 world)
         {

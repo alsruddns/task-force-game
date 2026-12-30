@@ -12,6 +12,7 @@ namespace TaskForce.Rts
         private readonly Dictionary<string, EnvironmentPart> parts;
         private readonly EnvironmentPartCheckpoint[] baseline;
         internal IReadOnlyList<EnvironmentPart> Parts { get; }
+        internal Func<Ray, float, bool> PassageBlocker { get; }
 
         internal DevelopmentEnvironmentPartSession(Scene scene)
         {
@@ -20,11 +21,12 @@ namespace TaskForce.Rts
                 .GroupBy(part => part.partId, StringComparer.OrdinalIgnoreCase)
                 .Where(group => group.Count() == 1)
                 .Select(group => group.First())
-                .Where(part => part.kind != EnvironmentPartKind.PassageDoor && part.ValidDefinition)
+                .Where(part => part.ValidDefinition)
                 .OrderBy(part => part.partId, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
             parts = Parts.ToDictionary(part => part.partId, StringComparer.OrdinalIgnoreCase);
             baseline = Capture();
+            PassageBlocker = BlocksPassageExploration;
         }
 
         internal EnvironmentPartCheckpoint[] Capture() => Parts.Select(part => part.Capture()).ToArray();
@@ -33,6 +35,10 @@ namespace TaskForce.Rts
         {
             if (string.IsNullOrEmpty(id) || !parts.TryGetValue(id, out var part) ||
                 part == null || !part.isActiveAndEnabled) return false;
+            if (part.kind == EnvironmentPartKind.PassageDoor)
+                return state is EnvironmentPartState.Open or EnvironmentPartState.Closed &&
+                    part.TrySetPassageClosed(state == EnvironmentPartState.Closed);
+
             int durability = state switch
             {
                 EnvironmentPartState.Intact => part.maximumDurability,
@@ -45,22 +51,22 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal bool Matches(EnvironmentPartCheckpoint[] saved)
+        private bool BlocksPassageExploration(Ray ray, float distance)
         {
-            if (saved == null || saved.Length != parts.Count) return false;
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var row in saved)
-                if (row == null || string.IsNullOrEmpty(row.id) || !seen.Add(row.id) ||
-                    !parts.TryGetValue(row.id, out var part) || part == null || !part.isActiveAndEnabled || !part.ValidDefinition || !part.Accepts(row))
-                    return false;
-            return true;
+            foreach (var part in Parts)
+                if (part != null && part.BlocksExploration(ray, distance)) return true;
+            return false;
         }
 
-        internal bool Restore(EnvironmentPartCheckpoint[] saved)
+        internal bool Matches(EnvironmentPartCheckpoint[] saved, bool includesPassages) =>
+            saved != null && Parts.All(part => part != null && part.isActiveAndEnabled && part.ValidDefinition) &&
+            (includesPassages || saved.All(row => row?.kind != EnvironmentPartKind.PassageDoor)) &&
+            EnvironmentPartCheckpoint.Matches(saved, parts, part => !includesPassages && part.kind == EnvironmentPartKind.PassageDoor);
+
+        internal bool Restore(EnvironmentPartCheckpoint[] saved, bool includesPassages)
         {
-            if (!Matches(saved)) return false;
-            foreach (var row in saved) parts[row.id].Restore(row);
-            if (saved.Length > 0) Physics.SyncTransforms();
+            if (!Matches(saved, includesPassages)) return false;
+            EnvironmentPartCheckpoint.Apply(saved, parts);
             return true;
         }
 

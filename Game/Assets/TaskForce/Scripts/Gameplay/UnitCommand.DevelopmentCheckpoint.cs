@@ -19,7 +19,7 @@ namespace TaskForce.Rts
         {
             if (!HasDevelopmentMap || ActiveEncounter != null) return null;
             var parts = developmentEnvironmentParts ?? new DevelopmentEnvironmentPartSession(gameObject.scene);
-            if (!parts.Matches(saved?.EnvironmentParts)) return null;
+            if (!parts.Matches(saved?.EnvironmentParts, saved?.IncludesPassageStates == true)) return null;
             var restored = DevelopmentRoster.RestoreTraining(saved, settings.formation, settings.MovementSettings.sprintCapacity,
                 ResolveDevelopmentItem, DevelopmentPointInMap, mapPreview, settings.supplies.pickupDistance);
             var template = selection.Units.FirstOrDefault();
@@ -41,12 +41,12 @@ namespace TaskForce.Rts
                 previous.InstallationOrderRestore = previousSnapshot.InstallationOrders;
             }
             EndDevelopmentTraining();
-            if (BeginDevelopmentTraining(restored) && developmentEnvironmentParts.Restore(saved.EnvironmentParts) &&
+            if (BeginDevelopmentTraining(restored) && developmentEnvironmentParts.Restore(saved.EnvironmentParts, saved.IncludesPassageStates) &&
                 ApplyDevelopmentPose(saved) && ApplyDevelopmentInstallations() && RestoreDevelopmentScoutMarkers()) return restored;
 
             EndDevelopmentTraining();
             if (previous != null && BeginDevelopmentTraining(previous) &&
-                developmentEnvironmentParts.Restore(previousSnapshot.EnvironmentParts) && ApplyDevelopmentPose(previousSnapshot) &&
+                developmentEnvironmentParts.Restore(previousSnapshot.EnvironmentParts, previousSnapshot.IncludesPassageStates) && ApplyDevelopmentPose(previousSnapshot) &&
                 ApplyDevelopmentInstallations()) RestoreDevelopmentScoutMarkers();
             return null;
         }
