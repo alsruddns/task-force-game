@@ -5593,6 +5593,148 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator EngineeringTrainingAppliesOnceToRecoveredSupportAndGuardShieldRestores()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile(1000);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = "Support training";
+            Click("Unlock engineer");
+            if (GameObject.Find("Unlock riot-control")?.GetComponent<Button>()?.interactable == true)
+                Click("Unlock riot-control");
+            Click("Add Engineer (4 max)");
+            Click("Add Rifleman (3 max)");
+            Click("Add Riot Control (4 max)");
+            Click("Unlock machine-gunner");
+            Click("Add Machine Gunner (4 max)");
+            Click("Unlock javelin");
+            Click("Add Javelin (4 max)");
+            Click("Leader 2");
+            Click("Start combat");
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+            yield return null;
+
+            var engineer = command.SquadMembers[0].GetComponent<Combatant>();
+            var rifleman = command.SquadMembers[1].GetComponent<Combatant>();
+            var riot = command.SquadMembers[2].GetComponent<Combatant>();
+            Assert.That((engineer.ClassRole, rifleman.ClassRole, riot.ClassRole),
+                Is.EqualTo((ClassSkills.Engineer, ClassSkills.Rifleman, ClassSkills.Riot)));
+            engineer.InstallationOwner.Progression.AwardExperience(450);
+            riot.InstallationOwner.Progression.AwardExperience(450);
+            Train(engineer, 0);
+            Train(engineer, 1);
+            double shieldBase = riot.MaximumShield;
+            Train(riot, 0);
+            Assert.That(riot.MaximumShield, Is.EqualTo(shieldBase));
+            double currentShield = riot.Shield;
+            Train(riot, 1);
+            Assert.That(riot.MaximumShield, Is.EqualTo(shieldBase + 20));
+            Assert.That(riot.Shield, Is.EqualTo(currentShield));
+            var trainees = command.SquadMembers.Skip(2).Select(member => member.GetComponent<Combatant>()).ToArray();
+            Assert.That(trainees.Select(actor => actor.ClassRole), Is.EqualTo(new[] { ClassSkills.Riot, ClassSkills.MachineGunner, "javelin" }));
+            var originalMobility = trainees.Select(actor =>
+                (actor.WalkSpeed, actor.InstallationOwner.Navigation.StaminaCapacity)).ToArray();
+            for (int index = 0; index < trainees.Length; index++)
+            {
+                var trainee = trainees[index];
+                if (trainee != riot)
+                {
+                    trainee.InstallationOwner.Progression.AwardExperience(450);
+                    Train(trainee, 0);
+                    Train(trainee, 1);
+                }
+                AssertMobility(trainee, originalMobility[index], trained: false);
+                Train(trainee, 2);
+                AssertMobility(trainee, originalMobility[index], trained: true);
+                Train(trainee, 3);
+                AssertMobility(trainee, originalMobility[index], trained: true);
+            }
+            Assert.That(riot.MaximumShield, Is.EqualTo(shieldBase + 20));
+
+            var point = Map01Probe.CampfirePad;
+            var restSite = InventoryCatalog.FindPickup("rest-site");
+            double baseline = restSite.Magnitude;
+            var item = new ItemInstance(restSite) { InstallationMaximum = baseline, InstallationHealth = baseline - 5 };
+            var itemId = item.InstanceId;
+            Assert.That(engineer.InstallationOwner.Inventory.TryStore(item), Is.True);
+            var placed = Place(engineer, item);
+            Assert.That(placed.BaseMaximumHealth, Is.EqualTo(baseline));
+            Recover(engineer, placed);
+            double carriedHealth = item.InstallationHealth.Value;
+
+            Train(engineer, 2);
+            placed = Place(engineer, item);
+            Assert.That(placed.BaseMaximumHealth, Is.EqualTo(baseline * 1.2));
+            Assert.That(placed.Health, Is.InRange(carriedHealth, carriedHealth + .05));
+            var installedId = placed.EntityId;
+            const string saveName = "Engineer support training";
+            yield return SaveGeneratorAndReturn(profile, saveName);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, saveName);
+            encounter = command.ActiveEncounter;
+            engineer = command.SquadMembers[0].GetComponent<Combatant>();
+            rifleman = command.SquadMembers[1].GetComponent<Combatant>();
+            riot = command.SquadMembers[2].GetComponent<Combatant>();
+            placed = encounter.Installations.Single();
+            Assert.That(placed.EntityId, Is.EqualTo(installedId));
+            Assert.That(placed.Item.InstanceId, Is.EqualTo(itemId));
+            Assert.That(placed.BaseMaximumHealth, Is.EqualTo(baseline * 1.2));
+            Assert.That(placed.Health, Is.EqualTo(saved.entities.installations.Single().health));
+            Assert.That(riot.MaximumShield, Is.EqualTo(shieldBase + 20));
+            Assert.That(riot.Shield, Is.EqualTo(saved.squad.members[2].shield));
+            for (int index = 0; index < originalMobility.Length; index++)
+                AssertMobility(command.SquadMembers[index + 2].GetComponent<Combatant>(), originalMobility[index], trained: true);
+
+            Train(engineer, 3);
+            Assert.That(placed.BaseMaximumHealth, Is.EqualTo(baseline * 1.2));
+            encounter.AdvanceInstallations(Time.timeAsDouble, 100);
+            item = placed.Item;
+            Recover(engineer, placed);
+            Assert.That(item.InstallationMaximum, Is.EqualTo(baseline * 1.2));
+
+            Assert.That(engineer.InstallationOwner.Inventory.TransferTo(rifleman.InstallationOwner.Inventory, 0, 1), Is.True);
+            placed = Place(rifleman, item);
+            Assert.That(placed.BaseMaximumHealth, Is.EqualTo(baseline));
+            Assert.That(placed.Health, Is.EqualTo(baseline));
+            Recover(rifleman, placed);
+            Assert.That(rifleman.InstallationOwner.Inventory.TransferTo(engineer.InstallationOwner.Inventory, 0, 1), Is.True);
+            placed = Place(engineer, item);
+            Assert.That(placed.BaseMaximumHealth, Is.EqualTo(baseline * 1.2));
+            Assert.That(placed.Item.InstanceId, Is.EqualTo(itemId));
+
+            static void Train(Combatant actor, int rank) =>
+                Assert.That(actor.InvestSkill(GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+
+            static void AssertMobility(Combatant actor, (float WalkSpeed, float StaminaCapacity) baseline, bool trained)
+            {
+                Assert.That(actor.WalkSpeed, Is.EqualTo(baseline.WalkSpeed + (trained ? 1 : 0)).Within(.001));
+                Assert.That(actor.InstallationOwner.Navigation.StaminaCapacity,
+                    Is.EqualTo(baseline.StaminaCapacity + (trained ? 20 : 0)));
+            }
+
+            InstalledStructure Place(Combatant actor, ItemInstance carried)
+            {
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(actor.InstallationOwner, point, Vector3.back), Is.True);
+                double now = Time.timeAsDouble;
+                Assert.That(encounter.BeginItemInstallation(actor, 0, carried, point, 0, now), Is.True);
+                encounter.AdvanceInstallations(now + carried.Definition.Duration + .1, .01f);
+                return encounter.Installations.Single();
+            }
+
+            void Recover(Combatant actor, InstalledStructure installation)
+            {
+                Assert.That(installation.TryRecoverTo(actor.InstallationOwner.Inventory), Is.True);
+                Assert.That(encounter.Installations, Is.Empty);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EnergyTrainingShowsLiveRecoveryAndSurvivesMap01Continue()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

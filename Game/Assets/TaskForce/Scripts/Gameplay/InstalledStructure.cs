@@ -56,7 +56,8 @@ namespace TaskForce.Rts
             Owner = owner;
             Item = item;
             Storage = kind == InstallationKind.SupplyStorage ? storage ?? UnitInventory.CreateStorage() : null;
-            BaseMaximumHealth = item?.InstallationMaximum ?? maximumHealth;
+            // The caller supplies the installed capacity. A recovered item retains its condition, not its previous installer's bonus.
+            BaseMaximumHealth = maximumHealth;
             health = Math.Min(item?.InstallationHealth ?? BaseMaximumHealth, BaseMaximumHealth);
             Energy = item?.InstallationEnergy ?? (kind == InstallationKind.Generator ? 100 : MaximumEnergy);
             this.remove = remove;

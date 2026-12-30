@@ -296,7 +296,7 @@ namespace TaskForce.Rts
             body.transform.localScale = new Vector3(width, 1, width);
             body.GetComponent<BoxCollider>().enabled = false;
             SandboxInstallation = root.AddComponent<InstalledStructure>();
-            SandboxInstallation.Initialize(null, kind, SandboxMember, item, item.Definition.Magnitude,
+            SandboxInstallation.Initialize(null, kind, SandboxMember, item, item.InstallationMaximum ?? item.Definition.Magnitude,
                 _ =>
                 {
                     floors.ReleasePlacement(footprint);

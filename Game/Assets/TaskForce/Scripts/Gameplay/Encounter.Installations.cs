@@ -256,7 +256,7 @@ namespace TaskForce.Rts
 
             var built = root.AddComponent<InstalledStructure>();
             built.Initialize(this, kind, actor.InstallationOwner, item,
-                radar ? maximumHealth : maximumHealth * actor.InstallationHealthMultiplier,
+                restored?.baseMaximum ?? (radar ? maximumHealth : maximumHealth * actor.InstallationHealthMultiplier),
                 value =>
                 {
                     if (value.WasDestroyed && item == null && kind == InstallationKind.Barricade &&

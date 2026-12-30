@@ -2700,3 +2700,9 @@ GDD §7.1과 실제 Map01 레이아웃에서 기존 등록 지점당 일반 90%�
 - `MonsterCatalogAsset.cs`의 `MonsterDefinition.CanSpawn`은 지상형과 기존 실행 정의를 요구한다. `Encounter.SurvivalWaves.cs`의 `SpawnSurvivalWaveMonster`는 이 조건을 통과한 경우에만 `Encounter.cs`의 지상형 `SpawnResolved`를 호출한다. 그 팩토리가 붙이는 `Combatant`의 `Initialize` 및 `WorldCheckpoint.Entities.cs`의 복원은 Native NavMeshAgent를 사용한다.
 - `Encounter.NeutralCreatures.cs`의 `CreateDirectCreature`는 공통 루트와 직접 이동·수명 등록을 제공한다. `WorldCheckpoint.cs`의 v3 직접 이동 레코드는 `IndependentDirect`로 저장하며 웨이브 번호·생성점 ID를 받지 않는다. 정규 개체 팩토리에 필요한 실제 출현 높이/깊이 데이터, 플레이어가 확인할 개체 표시, 일반 게임 내 제거 후 웨이브 수량·정산 처리의 연결은 남아 있다. GDD가 확정한 어비스 웜의 몸길이 25m는 생성 깊이 값으로 사용할 수 없으며 샌드박스의 ±2m는 검증용이다.
 - 격리 테스트에서 다섯 정의의 정규 생성 요청을 거절하고 개체·수량·저장 상태가 그대로임을 확인했다. 정상 저장 로더는 직접 이동 기록에 웨이브 이력을 덧붙이거나 구형 지상 레코드로 바꿔 넣는 경우도 거절했다. 숨김 BelowNormal Unity EditMode 31/31, PlayMode 2/2 통과. 실제 전투·고유 능력·전용 외형·정규 공중/지하 등장률은 미검증이다. 로그는 `Game/Logs/TFCORE63H-EditMode.xml`, `Game/Logs/TFCORE63H-PlayMode.xml`이다.
+
+## CORE64A 일반 군사훈련 패시브 및 회수품 재설치
+
+- 회수품이 직전 설치 최대 HP를 가지고 있을 때 새 설치자의 공학 숙련 계산을 덮어쓰던 문제를 수정했다. 정상 새 설치는 설치물 정의값에 현재 설치자의 공병 훈련 3단계 배율을 한 번 적용한다. 회수품의 현재 HP는 유지하며 새 최대치가 더 낮으면 해당 최대치로 제한한다. 이미 설치된 구조물의 이어하기는 저장된 최대·현재 HP와 ID를 그대로 복원한다.
+- 실제 적용 및 복원을 확인한 조합은 8병과의 9건이다. 특급전사는 소총수·기관총병·재블린·진압병 훈련 3과 정찰병 훈련 4에서 최대 스태미나 +20 및 이동스탯 +0.1을 한 번 적용한다. 의무장교 훈련 3은 최대 MP +100·자연 MP +0.5/s이며 투자 순간 현재 MP는 그대로다. 통신병 훈련 3은 자연 MP +0.5/s다. 진압병 훈련 2는 최대 쉴드 +20, 공병 훈련 3은 일반 지원 설치물 최대 HP +20%다. 저격수는 이 감사의 다섯 패시브 적용 대상에 포함되지 않는다.
+- 숨김 BelowNormal Unity EditMode 16/16, PlayMode 3/3 통과. 휴식처의 훈련 전 200·훈련 후 240, 회수·양도·재설치, 설치물 ID·현재 HP 복원과 각 병과 고유 적용을 확인했다. 고유 전투 스킬·피해 판정은 미검증이다. 로그는 `Game/Logs/TFCORE64A-EditMode.xml`, `Game/Logs/TFCORE64A-PlayMode.xml`이다.
