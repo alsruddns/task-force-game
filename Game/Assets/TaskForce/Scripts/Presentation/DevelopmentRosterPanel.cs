@@ -140,6 +140,13 @@ namespace TaskForce.Rts
 
         private void DrawTrainingEnvironment()
         {
+            if (command.DevelopmentJumpAiming)
+                GUILayout.Label(Local("도약 지점을 선택하세요. Esc 또는 우클릭으로 취소합니다.",
+                    "Choose a jump destination. Press Esc or right-click to cancel."));
+            else if (command.DevelopmentSkillMember is { DevelopmentFallInjuryRemaining: > 0 } member)
+                GUILayout.Label($"{UiText.Get("InjuryLegFracture")} {member.DevelopmentFallInjuryRemaining:0.0}s");
+            else if (command.DevelopmentJumpRemaining > 0)
+                GUILayout.Label($"{Local("도약 재사용", "Jump recharge")} {command.DevelopmentJumpRemaining:0.0}s");
             var environment = command.TrainingEnvironment;
             int minute = environment.World.MinuteOfDay;
             string phase = environment.World.Snapshot.permanentNight ? Local("영구 야간", "Permanent night") :

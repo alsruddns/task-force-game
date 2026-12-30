@@ -28,6 +28,136 @@ namespace TaskForce.Rts.Tests
         [UnityTest]
         public IEnumerator TaggedSecondFloorAllowsSameFloorJumpWithoutAnAuthoredLink() => VerifyJump(2, sameFloor: true, resume: false);
 
+        [UnityTest]
+        public IEnumerator DevelopmentJumpUsesAuthoredFloorsAndRestoresTrainingFallStatus()
+        {
+            float scale = Time.timeScale;
+            NavMeshData data = null;
+            NavMeshDataInstance nav = default;
+            GameObject fixture = null;
+            DevelopmentRosterPanel panel = null;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var normal = command.GetComponent<FormationPanel>();
+                if (normal != null) Object.Destroy(normal);
+                yield return null;
+
+                var input = command.GetComponent<RtsInputController>();
+                panel = command.OpenDevelopmentRoster();
+                Assert.That(panel.Roster.Add(GeneralJumpFallRules.InfiltrationRole), Is.EqualTo(FormationIssue.None));
+                var member = panel.Roster.Selected;
+                member.Progression.AwardExperience(3000);
+                for (int rank = 0; rank < 3; rank++)
+                    Assert.That(member.Invest(GrowthSkill.Training), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                command.SelectDevelopmentMember(member.Member);
+                var unit = command.DevelopmentTrainingUnits[0];
+                Vector3 ground = unit.transform.position;
+                Vector3 sideways = input.CameraController.ViewCamera.transform.right;
+                var floors = command.FloorRules ?? command.GetComponent<MapFloorRules>();
+                var weather = command.TrainingEnvironment.Weather.Snapshot;
+                weather.options.fixedKind = WeatherKind.Clear;
+                weather.options.fixedLevel = 0;
+                Assert.That(command.TrainingEnvironment.Weather.TryRestore(weather), Is.True);
+
+                var layout = Resources.FindObjectsOfTypeAll<Map01Layout>()[0];
+                Vector3 direction = (layout.timingEnd - layout.timingStart).normalized;
+                Assert.That(Map01Probe.TryCalibrationGround(unit.Navigation, layout.timingStart, out var start), Is.True);
+                Assert.That(Map01Probe.TryCalibrationGround(unit.Navigation, layout.timingStart + direction * 5,
+                    out var landing), Is.True);
+                Assert.That(unit.Navigation.Agent.Warp(start), Is.True);
+                double fullHealth = member.Health;
+                float stamina = member.Stamina;
+                Assert.That(command.BeginDevelopmentJump(), Is.True);
+                Assert.That(input.CancelDevelopmentTrainingGesture(), Is.True);
+                Assert.That(command.ConfirmDevelopmentJump(landing), Is.False);
+                Assert.That(command.BeginDevelopmentJump(), Is.True);
+                command.SetDevelopmentTrainingPaused(true);
+                Assert.That(command.ConfirmDevelopmentJump(landing), Is.False);
+                Assert.That(command.BeginDevelopmentJump(), Is.False);
+                Assert.That(Vector3.Distance(unit.transform.position, start), Is.LessThan(.2f));
+                Assert.That(member.Health, Is.EqualTo(fullHealth));
+                command.SetDevelopmentTrainingPaused(false);
+
+                Assert.That(command.BeginDevelopmentJump(), Is.True);
+                Assert.That(command.ConfirmDevelopmentJump(landing + direction * 10), Is.False);
+                Assert.That(command.DevelopmentJumpRemaining, Is.Zero);
+                Assert.That(command.BeginDevelopmentJump(), Is.True);
+                Assert.That(command.ConfirmDevelopmentJump(landing, () => throw new InvalidOperationException("Same floor.")), Is.True);
+                Assert.That(Vector3.Distance(unit.transform.position, landing), Is.LessThan(.2f));
+                Assert.That(member.Health, Is.EqualTo(fullHealth));
+                Assert.That(member.Stamina, Is.EqualTo(stamina));
+                Assert.That(command.DevelopmentJumpRemaining, Is.EqualTo(2.5).Within(.001));
+                panel.Roster.Advance(2.5);
+
+                fixture = new GameObject("QA16 jump test geometry");
+                Vector3 departure = ground - sideways * 7 + Vector3.up * 3;
+                Vector3 clicked = ground + Vector3.up * .025f;
+                var upper = Surface(fixture.transform, departure, 3, new Vector3(5, 1, 5));
+                var link = fixture.AddComponent<GeneralJumpLink>();
+                link.departureSurface = upper;
+                link.landingSurface = Surface(fixture.transform, clicked, 1, new Vector3(3, .02f, 3));
+                link.departure = Endpoint(fixture.transform, departure);
+                link.landing = Endpoint(fixture.transform, clicked);
+                var upperSource = new NavMeshBuildSource
+                {
+                    shape = NavMeshBuildSourceShape.Box,
+                    size = upper.GetComponent<BoxCollider>().size,
+                    transform = upper.transform.localToWorldMatrix
+                };
+                data = NavMeshBuilder.BuildNavMeshData(NavMesh.GetSettingsByID(unit.Navigation.Agent.agentTypeID),
+                    new List<NavMeshBuildSource> { upperSource }, new Bounds(departure, new Vector3(20, 8, 20)),
+                    Vector3.zero, Quaternion.identity);
+                Assert.That(data, Is.Not.Null);
+                nav = NavMesh.AddNavMeshData(data);
+                Physics.SyncTransforms();
+                Assert.That(unit.Navigation.TrySpawnPosition(departure, .2f, out var takeoff), Is.True);
+                Assert.That(unit.Navigation.Agent.Warp(takeoff), Is.True);
+                Assert.That(command.BeginDevelopmentJump(), Is.True);
+                Assert.That(command.ConfirmDevelopmentJump(clicked), Is.False, "No authored floor link.");
+                Assert.That(member.Health, Is.EqualTo(fullHealth));
+
+                floors.generalJumpLinks = new[] { link };
+                Assert.That(link.TryGetConnection(out var connection), Is.True);
+                Assert.That(GeneralJumpFallRules.TryEvaluateForMember(connection, GeneralJumpFallRules.InfiltrationRole, 2,
+                    out var beforeB3), Is.True);
+                Assert.That(beforeB3, Is.EqualTo((100L, 40)));
+                Assert.That(floors.TryResolveGeneralJump(unit.Navigation, clicked, out _, out _, out _), Is.True,
+                    "The authored test corridor must be navigable.");
+                Assert.That(command.BeginDevelopmentJump(), Is.True);
+                Assert.That(command.ConfirmDevelopmentJump(clicked, () => 20), Is.True);
+                Assert.That(member.Health, Is.EqualTo(fullHealth - 50));
+                Assert.That(member.DevelopmentFallInjuryRemaining, Is.Zero);
+                panel.Roster.Advance(2.5);
+
+                Assert.That(unit.Navigation.Agent.Warp(takeoff), Is.True);
+                double before = member.Health;
+                Assert.That(command.BeginDevelopmentJump(), Is.True);
+                Assert.That(command.ConfirmDevelopmentJump(clicked, () => 19), Is.True);
+                Assert.That(member.Health, Is.EqualTo(before - 50));
+                Assert.That(member.DevelopmentFallInjuryRemaining, Is.EqualTo(InjuryRules.Seconds(Injury.LegFracture)));
+                Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+                Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+                member = command.DevelopmentSkillMember;
+                Assert.That(member.Health, Is.EqualTo(before - 50));
+                Assert.That(command.DevelopmentJumpRemaining, Is.EqualTo(2.5).Within(.001));
+                panel.Roster.Advance(2.5);
+                Assert.That(command.BeginDevelopmentJump(), Is.False);
+                Assert.That(command.ActiveEncounter, Is.Null);
+            }
+            finally
+            {
+                if (panel != null) Object.DestroyImmediate(panel);
+                if (nav.valid) nav.Remove();
+                if (data != null) Object.DestroyImmediate(data);
+                if (fixture != null) Object.DestroyImmediate(fixture);
+                Time.timeScale = scale;
+            }
+        }
+
         private static IEnumerator VerifyJump(int floor, bool sameFloor, bool resume)
         {
             var behavior = InputSystem.settings.backgroundBehavior;

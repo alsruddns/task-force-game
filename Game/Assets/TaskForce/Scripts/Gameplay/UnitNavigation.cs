@@ -21,6 +21,7 @@ namespace TaskForce.Rts
         internal const double GeneralJumpCooldownSeconds = 2.5;
         internal bool GeneralJumpReady(double now) => now >= nextGeneralJump;
         internal void StartGeneralJumpCooldown(double now) => nextGeneralJump = now + GeneralJumpCooldownSeconds;
+        internal void ResetGeneralJumpCooldown() => nextGeneralJump = 0;
         internal double GeneralJumpRemaining(double now) =>
             System.Math.Min(GeneralJumpCooldownSeconds, CheckpointNumber.Remaining(nextGeneralJump, now));
         private DevelopmentEnvironment trainingEnvironment;

@@ -88,11 +88,9 @@ namespace TaskForce.Rts
                 !unit.Navigation.GeneralJumpReady(now) || !unit.TryGetComponent<Combatant>(out var member) ||
                 !member.CanReceiveMatchEffects || !member.CanSprintOrJump) return false;
 
-            Vector3 from = unit.transform.position;
             GeneralJumpLanding completion = null;
-            bool sameFloor = TrySameFloorDirectMove(unit.Navigation, from, clicked, GeneralJumpLink.Range, out var landing, out int floor);
-            if (!sameFloor && !TryLinkedDrop(member, unit.Navigation, from, clicked, out landing, out floor, out completion))
-                return false;
+            if (!TryResolveGeneralJump(unit.Navigation, clicked, out var landing, out int floor, out var connection) ||
+                (connection.HasValue && !GeneralJumpLanding.TryPrepare(member, connection, out completion))) return false;
             if (!unit.Navigation.Agent.Warp(landing)) return false;
 
             member.ApplyOrder(Order.Stop, null, replaceSkillOrders: true);
@@ -230,15 +228,26 @@ namespace TaskForce.Rts
 
         private bool InMap(Vector3 point) => layout.Bounds.Contains(new Vector2(point.x, point.z));
 
-        private bool TryLinkedDrop(Combatant member, UnitNavigation navigation, Vector3 from, Vector3 clicked,
-            out Vector3 landing, out int floor, out GeneralJumpLanding completion)
+        internal bool TryResolveGeneralJump(UnitNavigation navigation, Vector3 clicked,
+            out Vector3 landing, out int floor, out GeneralJumpFallRules.FloorConnection? connection)
+        {
+            connection = null;
+            Vector3 from = navigation.transform.position;
+            if (TrySameFloorDirectMove(navigation, from, clicked, GeneralJumpLink.Range, out landing, out floor))
+                return true;
+            if (!TryLinkedDrop(navigation, from, clicked, out landing, out var drop)) return false;
+            floor = drop.LandingFloor.Value;
+            connection = drop;
+            return true;
+        }
+
+        private bool TryLinkedDrop(UnitNavigation navigation, Vector3 from, Vector3 clicked,
+            out Vector3 landing, out GeneralJumpFallRules.FloorConnection connection)
         {
             landing = default;
-            floor = 0;
-            completion = null;
+            connection = default;
             if (!HasGeneralJumpLinks || !InMap(from)) return false;
             GeneralJumpLink chosen = null;
-            GeneralJumpFallRules.FloorConnection connection = default;
             foreach (var link in generalJumpLinks)
             {
                 if (link == null || !link.TryGetConnection(out var candidate) || !link.Matches(from, clicked)) continue;
@@ -249,10 +258,8 @@ namespace TaskForce.Rts
             if (chosen == null || !navigation.TrySpawnPosition(chosen.landing.position, .2f, out landing) ||
                 !InMap(landing) || landing.y >= from.y || !GeneralJumpLink.WithinRange(from, landing) ||
                 !GeneralJumpLink.Supports(chosen.landingSurface, landing) ||
-                !HasJumpClearance(navigation.Agent, from, landing) ||
-                !GeneralJumpLanding.TryPrepare(member, connection, out completion)) return false;
+                !HasJumpClearance(navigation.Agent, from, landing)) return false;
 
-            floor = connection.LandingFloor.Value;
             return true;
         }
 

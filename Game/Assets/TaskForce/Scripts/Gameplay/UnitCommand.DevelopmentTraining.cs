@@ -105,6 +105,7 @@ namespace TaskForce.Rts
                 unit.IsLeader = roster.Formation.Leader == state.Member;
                 unit.Progression = state.Progression;
                 unit.Inventory = state.Inventory;
+                unit.Navigation.ResetGeneralJumpCooldown();
                 unit.Navigation.SetTrainingEnvironment(roster.Environment);
                 state.BindNavigation(unit.Navigation);
                 trainingUnits.Add(unit);
@@ -128,7 +129,9 @@ namespace TaskForce.Rts
         internal void ToggleDevelopmentSprint()
         {
             if (!DevelopmentTrainingActive) return;
-            foreach (var unit in selection.Selected) unit.Navigation.ToggleSprint();
+            foreach (var unit in selection.Selected)
+                if (trainingRoster.StateFor(unit.DeploymentMember) is { DevelopmentFallInjuryRemaining: 0 })
+                    unit.Navigation.ToggleSprint();
         }
 
         private void SyncDevelopmentSelection()
@@ -152,6 +155,7 @@ namespace TaskForce.Rts
             {
                 unit.Navigation.Stop();
                 unit.Navigation.CancelSprint();
+                unit.Navigation.ResetGeneralJumpCooldown();
                 unit.Navigation.SetTrainingEnvironment(null);
                 trainingRoster.StateFor(unit.DeploymentMember)?.BindNavigation(null);
                 unit.DeploymentMember = null;

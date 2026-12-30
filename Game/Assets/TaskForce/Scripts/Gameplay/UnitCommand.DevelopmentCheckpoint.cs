@@ -63,7 +63,10 @@ namespace TaskForce.Rts
                 if (!movement.TrySpawnPosition(row.Position, .35f, out var position) || !movement.Agent.Warp(position))
                     return false;
                 unit.SetSightFloor(DevelopmentSupplyFloors?.FloorAt(position) ?? 1);
-                movement.RestoreMovementState(new SquadMemberCheckpoint { stamina = row.Stamina, sprint = row.Sprint }, 0);
+                movement.RestoreMovementState(new SquadMemberCheckpoint
+                {
+                    stamina = row.Stamina, sprint = row.Sprint, generalJumpRemaining = row.GeneralJumpRemaining
+                }, 0);
                 if (TrainingExpedition?.HasBoarded(row.Id) == true) HideBoardedDevelopmentUnit(unit);
             }
 

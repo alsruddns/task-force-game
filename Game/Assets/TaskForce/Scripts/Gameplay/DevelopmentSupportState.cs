@@ -236,9 +236,10 @@ namespace TaskForce.Rts
             out (double HealthLoss, double InjuryChancePercent) result)
         {
             result = default;
-            if (role != Role.Infiltration || !GeneralJumpFallRules.TryEvaluate(connection, out var fall)) return false;
-            double multiplier = Training >= 3 ? .5 : 1;
-            result = (fall.BaseHpPenalty * multiplier, fall.LegFracturePercent * multiplier);
+            if (role != Role.Infiltration ||
+                !GeneralJumpFallRules.TryEvaluateForMember(connection, GeneralJumpFallRules.InfiltrationRole, Training, out var fall))
+                return false;
+            result = (fall.BaseHpPenalty, fall.LegFracturePercent);
             return true;
         }
 

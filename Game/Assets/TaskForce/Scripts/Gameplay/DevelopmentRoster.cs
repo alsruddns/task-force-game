@@ -162,7 +162,8 @@ namespace TaskForce.Rts
         internal float Move => UnitInventory.ApplyLoad((demolition?.Move ?? vitals?.Move ?? support?.Move ??
             (baseline.MoveStat + Progression.AttributeRank(GrowthAttribute.Mobility) * GrowthInvestment.MovementStatPerRank + VeteranMove)) +
             (mobilityUntil > clock ? MobilityEnhancer.Magnitude : 0) + EquippedArmorMove,
-            Inventory.ReserveCount, 1, blocked: false, reserveLimit: Inventory.ReserveLimit);
+            Inventory.ReserveCount, DevelopmentFallInjuryRemaining > 0 ? InjuryRules.LegSpeed : 1,
+            blocked: false, reserveLimit: Inventory.ReserveLimit);
         internal float StaminaCapacity => baseStamina + (vitals?.StaminaBonus ?? support?.StaminaBonus ??
             (logistics != null ? (float?)logistics.VeteranBonus.Stamina : null) ??
             (ClassSkills.HasEliteTraining(Member.RoleId, Progression.SkillRank(GrowthSkill.Training)) ? ClassSkills.EliteStaminaBonus : 0f));

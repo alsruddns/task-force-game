@@ -52,6 +52,7 @@ namespace TaskForce.Rts
             supportAim = null;
             bioMarkerAim = null;
             installationAim = null;
+            developmentJumpOwner = null;
             CancelDevelopmentRangeInspection();
         }
 

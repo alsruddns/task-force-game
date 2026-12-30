@@ -234,6 +234,22 @@ namespace TaskForce.Rts
             }
             Vector2 position = pointer.ReadValue<Vector2>();
             bool overPanel = command.DevelopmentPointerOverPanel(position);
+            if (!overPanel && keys?.fKey.wasPressedThisFrame == true && command.Display.Shortcuts.JumpKeyAvailable)
+            {
+                if (!command.CancelDevelopmentJump()) command.BeginDevelopmentJump();
+                CancelGesture();
+                return;
+            }
+            if (command.DevelopmentJumpAiming)
+            {
+                if (moveOrder.WasPressedThisFrame()) command.CancelDevelopmentJump();
+                else if (!overPanel && select.WasPressedThisFrame())
+                {
+                    if (TryPickGround(position, out var landing)) command.ConfirmDevelopmentJump(landing);
+                    else command.CancelDevelopmentJump();
+                }
+                return;
+            }
             if (command.DevelopmentBioMarkerAiming)
             {
                 if (moveOrder.WasPressedThisFrame()) command.CancelDevelopmentBioMarker();
@@ -661,7 +677,7 @@ namespace TaskForce.Rts
                 command.ReadDevelopmentSkillInput(Pressed(keys, ShortcutAction.SkillInvestment), false, PressedSkillSlot(keys)));
 
         internal bool CancelDevelopmentTrainingGesture() =>
-            command.ReadDevelopmentSkillInput(false, true, null) || command.CancelDevelopmentInstallation() ||
+            command.ReadDevelopmentSkillInput(false, true, null) || command.CancelDevelopmentJump() || command.CancelDevelopmentInstallation() ||
             command.CancelDevelopmentBioMarker() || command.CancelDevelopmentSupport() ||
             command.CancelDevelopmentSupply() || command.CancelDevelopmentRangeInspection() ||
             command.CancelDevelopmentItem() || command.CancelDevelopmentBoarding(stop: true);

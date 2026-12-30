@@ -23,7 +23,8 @@ namespace TaskForce.Rts
             landing = null;
             if (member == null || member.InstallationOwner == null || !member.CanReceiveMatchEffects ||
                 !member.CanSprintOrJump || connection is not GeneralJumpFallRules.FloorConnection floors ||
-                !GeneralJumpFallRules.TryEvaluate(floors, out var effect) ||
+                !GeneralJumpFallRules.TryEvaluateForMember(floors, member.InstallationOwner.DeploymentMember?.RoleId,
+                    member.InstallationOwner.Progression?.SkillRank(GrowthSkill.Training) ?? 0, out var effect) ||
                 floors.DepartureFloor <= floors.LandingFloor) return false;
 
             landing = new GeneralJumpLanding(member, effect.BaseHpPenalty, effect.LegFracturePercent);

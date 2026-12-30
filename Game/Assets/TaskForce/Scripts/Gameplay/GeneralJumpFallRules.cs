@@ -4,6 +4,17 @@ namespace TaskForce.Rts
 {
     internal static class GeneralJumpFallRules
     {
+        internal const string InfiltrationRole = "infiltration-specialist";
+
+        internal static bool TryEvaluateForMember(FloorConnection? connection, string role, int trainingRank,
+            out (long BaseHpPenalty, int LegFracturePercent) result)
+        {
+            if (!TryEvaluate(connection, out result)) return false;
+            if (role == InfiltrationRole && trainingRank >= 3)
+                result = (result.BaseHpPenalty / 2, result.LegFracturePercent / 2);
+            return true;
+        }
+
         // The caller supplies an authored connection between its two logical floor tags.
         internal readonly struct FloorConnection
         {

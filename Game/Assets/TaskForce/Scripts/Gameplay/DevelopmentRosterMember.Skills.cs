@@ -90,14 +90,20 @@ namespace TaskForce.Rts
         internal void ApplyWeatherExposure(double healthLoss, double energyLoss)
         {
             if (Design == null || Health <= 0 || (healthLoss <= 0 && energyLoss <= 0)) return;
+            ApplyDevelopmentDirectHealthLoss(healthLoss);
+            if (Health > 0 && energyLoss > 0 && Energy > 0)
+                RestoreDevelopmentEnergy(-Math.Min(Energy, energyLoss));
+            ApplyNavigationStats();
+        }
+
+        private void ApplyDevelopmentDirectHealthLoss(double healthLoss)
+        {
             double directLoss = CombatDamage.Route(DamageKind.DirectHealth, healthLoss, Shield, Health).HealthLoss;
+            if (directLoss <= 0) return;
             vitals?.ApplyDirectHealthLoss(directLoss);
             support?.ApplyResolvedHealthLoss(directLoss, clock);
             demolition?.ApplyResolvedHealthLoss(directLoss, clock);
             logistics?.ApplyResolvedHealthLoss(directLoss);
-            if (Health > 0 && energyLoss > 0 && Energy > 0)
-                RestoreDevelopmentEnergy(-Math.Min(Energy, energyLoss));
-            ApplyNavigationStats();
         }
 
         internal DevelopmentSkillStatus ReadSkill(GrowthSkill slot, bool selfAid = false)
