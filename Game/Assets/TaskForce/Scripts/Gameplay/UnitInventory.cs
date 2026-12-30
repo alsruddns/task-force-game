@@ -217,10 +217,10 @@ namespace TaskForce.Rts
         {
             if (!CanUseInventory(actor)) return SupplyActionResult.SelectOneLivingMember;
             if (actor.ActionBlocked) return SupplyActionResult.ActionBlocked;
-            if (IsUsing) return SupplyActionResult.Treating;
             for (int i = 0; i < generalCount; i++)
-                if (At(i)?.Definition.Id == itemId && itemId != null) return UseSlot(actor, i);
-            return SupplyActionResult.NoTreatment;
+                if (itemId != null && At(i)?.Definition.Id == itemId)
+                    return UseSlot(actor, i, replaceAutomaticRecovery: true);
+            return IsUsing ? SupplyActionResult.Treating : SupplyActionResult.NoTreatment;
         }
 
         private bool CanUseInventory(Combatant actor) =>
@@ -238,9 +238,10 @@ namespace TaskForce.Rts
                 if (carried.Kind == ItemKind.InventoryOnly) return SupplyActionResult.ItemUnavailable;
                 if (carried.Kind == ItemKind.Passive || carried.Effect == ItemEffect.Fuel)
                     return SupplyActionResult.EquipmentPassive;
-                if (replaceAutomaticRecovery) CancelAutomaticRecovery();
             }
-            if (IsUsing) return SupplyActionResult.Treating;
+            bool canReplaceRecovery = replaceAutomaticRecovery && automaticRecoveryPending != RecoveryItem.None &&
+                (uint)slot < generalCount && item != null;
+            if (IsUsing && !canReplaceRecovery) return SupplyActionResult.Treating;
             if (slot == PrimarySlot && DisplayEquipment is ItemInstance mounted)
                 return ReturnDisplayEquipment(FindSupplySpace(mounted.Definition));
             if (item == null) return SupplyActionResult.EmptyInventorySlot;
@@ -253,27 +254,53 @@ namespace TaskForce.Rts
                     ? SupplyActionResult.ArmorStunActivated : SupplyActionResult.ItemUnavailable;
             if ((uint)slot >= generalCount) return SupplyActionResult.EquipmentPassive;
             if (definition.Kind == ItemKind.CatalogPreview)
-                return definition.IsDisplayEquipment ? EquipDisplayEquipment(slot) : SupplyActionResult.ItemUnavailable;
-            if (definition.NeedsPoint) return SupplyActionResult.AimItem;
+            {
+                if (!definition.IsDisplayEquipment) return SupplyActionResult.ItemUnavailable;
+                ReplaceRecovery();
+                return EquipDisplayEquipment(slot);
+            }
+            if (definition.NeedsPoint)
+            {
+                ReplaceRecovery();
+                return SupplyActionResult.AimItem;
+            }
             if (definition.Kind == ItemKind.Part)
                 return HostForPart(definition.Part.Value.Class)?.Definition.SupportsInventoryPart(definition) == true
-                    ? QueueUse(actor, slot, UseSeconds) : SupplyActionResult.EquipmentUnavailable;
+                    ? StartUse(UseSeconds) : SupplyActionResult.EquipmentUnavailable;
             if (definition.Reusable)
             {
                 double now = UnityEngine.Time.timeAsDouble;
                 if (!actor.CanReuseContent(item, now)) return SupplyActionResult.ItemUnavailable;
-                if (definition.UseTime > 0) return QueueUse(actor, slot, definition.UseTime);
+                if (definition.UseTime > 0) return StartUse(definition.UseTime);
+                ReplaceRecovery();
                 actor.SetOrder(Order.Stop);
                 return CompleteActiveItem(actor, slot, now);
             }
             if (definition.Kind == ItemKind.Active)
-                return actor.CanUseContent(definition) ? QueueUse(actor, slot, definition.UseTime) : SupplyActionResult.ItemUnavailable;
-            if (item.Definition.Kind == ItemKind.MagazineBox)
+                return actor.CanUseContent(definition) ? StartUse(definition.UseTime) : SupplyActionResult.ItemUnavailable;
+            if (definition.Kind == ItemKind.MagazineBox)
+            {
+                ReplaceRecovery();
                 return EmptyMagazineBox(slot) ? SupplyActionResult.BoxEmptied : SupplyActionResult.BoxEmpty;
-            if (!actor.UsesInjuries) return Complete(actor, slot);
-            var availability = item.Definition.CanUse(actor);
-            if (availability != SupplyActionResult.Treating) return availability;
-            return QueueUse(actor, slot, definition.UseTime);
+            }
+            if (!actor.UsesInjuries)
+            {
+                ReplaceRecovery();
+                return Complete(actor, slot);
+            }
+            var availability = definition.CanUse(actor);
+            return availability == SupplyActionResult.Treating ? StartUse(definition.UseTime) : availability;
+
+            SupplyActionResult StartUse(double seconds)
+            {
+                ReplaceRecovery();
+                return QueueUse(actor, slot, seconds);
+            }
+
+            void ReplaceRecovery()
+            {
+                if (canReplaceRecovery) CancelAutomaticRecovery();
+            }
         }
 
         private SupplyActionResult QueueUse(Combatant actor, int slot, double seconds)

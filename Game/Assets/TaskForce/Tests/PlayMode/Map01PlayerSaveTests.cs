@@ -13639,6 +13639,62 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator RejectedConsumablesPreservePendingAutomaticRecovery()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+            Assert.That(command.AcceptsWorldInput, Is.True);
+
+            var unit = command.SquadMembers.Single();
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            var actor = unit.GetComponent<Combatant>();
+            var inventory = unit.Inventory;
+            var energy = new ItemInstance(InventoryCatalog.FindPickup("energy"));
+            var stamina = new ItemInstance(InventoryCatalog.FindPickup("stamina"));
+            var reusable = new ItemInstance(InventoryCatalog.FindPickup("gear.medical"))
+            {
+                ReuseReadyAt = Time.timeAsDouble + 30
+            };
+            var cure = new ItemInstance(ItemDefinition.ForSupply(command.EncyclopediaEquipment.Supplies.infectionCure));
+            Assert.That(inventory.TryStore(energy), Is.True);
+            Assert.That(inventory.TryStore(stamina), Is.True);
+            Assert.That(inventory.TryStore(reusable), Is.True);
+            Assert.That(inventory.TryStore(cure), Is.True);
+            Assert.That(actor.TrySpendEnergy(actor.Energy * .9), Is.True);
+            Assert.That(inventory.TryUseAutomaticRecovery(actor, RecoveryItem.Mp), Is.True);
+
+            double originalEnergy = actor.Energy;
+            double reusableReadyAt = reusable.ReuseReadyAt;
+            int energySlot = Slot(energy);
+            Assert.That(command.UseInventorySlot(Slot(reusable)), Is.EqualTo(SupplyActionResult.ItemUnavailable));
+            AssertPending();
+            Assert.That(command.UseInventorySlot(Slot(stamina)), Is.EqualTo(SupplyActionResult.ItemUnavailable));
+            AssertPending();
+            Assert.That(command.UseInfectionCure(), Is.EqualTo(SupplyActionResult.NotInfected));
+            AssertPending();
+
+            Assert.That(reusable.ReuseReadyAt, Is.EqualTo(reusableReadyAt));
+            Assert.That(inventory.At(Slot(stamina)), Is.SameAs(stamina));
+            Assert.That(inventory.At(Slot(cure)), Is.SameAs(cure));
+
+            int Slot(ItemInstance item) =>
+                Enumerable.Range(0, inventory.Capacity).Single(index => inventory.At(index) == item);
+
+            void AssertPending()
+            {
+                Assert.That(inventory.AutomaticRecoveryPending, Is.EqualTo(RecoveryItem.Mp));
+                Assert.That(inventory.PendingUseSlot, Is.EqualTo(energySlot));
+                Assert.That(inventory.At(energySlot), Is.SameAs(energy));
+                Assert.That(actor.Energy, Is.EqualTo(originalEnergy));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PendingAutomaticRecoveryRestoresItsTimerAndConsumesOnlyOneStoredItem()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

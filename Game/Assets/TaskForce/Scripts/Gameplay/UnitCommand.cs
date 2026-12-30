@@ -302,7 +302,6 @@ namespace TaskForce.Rts
         {
             if (!TryGetSingleLivingMember(out var unit, out var actor) || unit.Inventory == null)
                 return SupplyActionResult.SelectOneLivingMember;
-            if (itemId != null && unit.Inventory.Count(itemId) > 0) unit.Inventory.CancelAutomaticRecovery();
             return unit.Inventory.UseItem(actor, itemId);
         }
 
