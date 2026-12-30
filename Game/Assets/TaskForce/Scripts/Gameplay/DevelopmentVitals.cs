@@ -1,0 +1,281 @@
+using System;
+using System.Linq;
+
+namespace TaskForce.Rts
+{
+    // Isolated RPG resources for the two development roles, with no match actor or weapon bindings.
+    internal sealed class DevelopmentVitals
+    {
+        private static readonly int[] PlasmaShield = { 500, 700, 900, 1200 };
+        private static readonly int[] Regeneration = { 200, 300, 400, 500 };
+        private static readonly double[] RecoveryBonus = { 0, .5, .75, 1, 1.5 };
+        private static readonly double[] Protection = { 0, .50, .60, .70, .70 };
+        private static readonly int[] BurnValues = { 20, 25, 30, 40 };
+        private static readonly int[] PyroUltimateValues = { 1000, 1500, 2000, 2500 };
+        private static readonly int[] BioUltimateValues = { 2000, 3000, 4000, 5000 };
+        private static readonly int[] BioUltimateCounts = { 5, 7, 9, 12 };
+        private const double PlasmaDuration = 8, RegenerationDuration = 3, ProtectionDrain = 1.5;
+        private readonly bool pyro;
+        private readonly int baseEnergy;
+        private readonly float baseMove;
+        private SkillRecharge w = new(), e = new(), selfAid = new();
+        private double clock, shield, shieldUntil, recoveryUntil, recoveryRate, movementUntil;
+        private float movementBonus;
+        private bool protectionActive;
+
+        internal UnitProgression Progression { get; }
+        internal int MaximumHealth { get; }
+        internal int MaximumEnergy => baseEnergy + (!pyro && Training >= 2 ? 50 : 0);
+        internal double Health { get; private set; }
+        internal double Energy { get; private set; }
+        internal double Shield => clock < shieldUntil ? shield : 0;
+        internal bool ProtectionActive => protectionActive;
+        internal bool ImmuneToGameInfection => !pyro && Progression.SkillRank(GrowthSkill.Q) > 0;
+        internal float StaminaBonus => pyro && Training >= 3 ? ClassSkills.EliteStaminaBonus : 0;
+        internal float Move => (baseMove + (StaminaBonus > 0 ? ClassSkills.EliteMoveBonus : 0) +
+            (clock < movementUntil ? movementBonus : 0)) * (protectionActive ? .5f : 1);
+        private int Training => Progression.SkillRank(GrowthSkill.Training);
+        private double EnergyRecovery => MatchCoreRules.RecoveryPerSecond + (!pyro && Training >= 2 ? .5 : 0);
+
+        internal DevelopmentVitals(string role, double now = 0) : this(role, MatchCoreRules.NewProgression(), now) { }
+
+        private DevelopmentVitals(string role, UnitProgression progression, double now)
+        {
+            if (role is not ("pyro-specialist" or "bio-enhanced-operative") || !CheckpointNumber.Time(now))
+                throw new ArgumentOutOfRangeException(nameof(role));
+            pyro = role == "pyro-specialist";
+            var design = DevelopmentRoleCatalog.Roles.First(row => row.Id == role);
+            MaximumHealth = (design.ApprovedStats.Health ?? design.SuggestedStats.Health).Value;
+            baseEnergy = (design.ApprovedStats.Energy ?? design.SuggestedStats.Energy).Value;
+            baseMove = design.ApprovedStats.Move.Value;
+            Progression = progression;
+            clock = now;
+            Health = MaximumHealth;
+            Energy = MaximumEnergy;
+        }
+
+        internal bool AdvanceTo(double now)
+        {
+            if (!double.IsFinite(now) || now < clock) return false;
+            double seconds = now - clock;
+            if (Health > 0)
+            {
+                double recoverySeconds = Math.Clamp(recoveryUntil - clock, 0, seconds);
+                double naturalRecovery = MatchCoreRules.RecoveryPerSecond +
+                    (pyro ? 0 : RecoveryBonus[Progression.SkillRank(GrowthSkill.Q)]);
+                Health = Math.Min(MaximumHealth, Health + naturalRecovery * seconds + recoveryRate * recoverySeconds);
+
+                double protectedSeconds = 0;
+                if (protectionActive)
+                {
+                    double netDrain = ProtectionDrain - EnergyRecovery;
+                    double untilEmpty = Energy / netDrain;
+                    protectedSeconds = Math.Min(seconds, untilEmpty);
+                    Energy = Math.Max(0, Energy - protectedSeconds * netDrain);
+                    if (seconds >= untilEmpty) protectionActive = false;
+                }
+                Energy = Math.Min(MaximumEnergy, Energy + EnergyRecovery * (seconds - protectedSeconds));
+            }
+            clock = now;
+            return true;
+        }
+
+        internal bool TryUseW(double now)
+        {
+            int rank = Progression.SkillRank(GrowthSkill.W);
+            if (!AdvanceTo(now) || rank == 0 || Health <= 0 || (!pyro && Health >= MaximumHealth)) return false;
+            int energy = pyro ? 90 : 70;
+            int cooldown = pyro ? 90 : 120;
+            if (!Spend(w, energy, cooldown)) return false;
+            if (pyro)
+            {
+                shield = PlasmaShield[rank - 1];
+                shieldUntil = clock + PlasmaDuration;
+            }
+            else
+            {
+                recoveryRate = Regeneration[rank - 1] * (Training >= 3 ? 1.2 : 1) / RegenerationDuration;
+                recoveryUntil = clock + RegenerationDuration;
+            }
+            return true;
+        }
+
+        internal bool TryUseE(double now)
+        {
+            int rank = Progression.SkillRank(GrowthSkill.E);
+            if (!AdvanceTo(now) || rank == 0 || Health <= 0) return false;
+            if (!pyro)
+            {
+                if (!protectionActive && Energy <= 0) return false;
+                protectionActive = !protectionActive;
+                return true;
+            }
+
+            if (!SkillCatalog.Find("rifle-stimulant").TryGetRank(rank, out var stimulant) ||
+                !Spend(e, stimulant.Energy, stimulant.Cooldown)) return false;
+            movementBonus = stimulant.MovementBonus;
+            movementUntil = clock + stimulant.Duration;
+            return true;
+        }
+
+        internal bool TryUseSelfAid(double now)
+        {
+            if (!AdvanceTo(now) || !pyro || Training < 1 || Health <= 0 || Health >= MaximumHealth ||
+                !SkillCatalog.SelfAid.TryGetRank(1, out var aid) || !Spend(selfAid, aid.Energy, aid.Cooldown)) return false;
+            Health = Math.Min(MaximumHealth, Health + aid.Healing);
+            return true;
+        }
+
+        internal void ApplyResolvedHealthLoss(double amount, double now)
+        {
+            if (!double.IsFinite(amount) || amount <= 0 || !AdvanceTo(now) || Health <= 0) return;
+            if (protectionActive) amount *= 1 - Protection[Progression.SkillRank(GrowthSkill.E)];
+            double absorbed = Math.Min(Shield, amount);
+            shield -= absorbed;
+            Health = Math.Max(0, Health - (amount - absorbed));
+            if (Health == 0) protectionActive = false;
+        }
+
+        internal double ActionLockDuration(double duration) => !pyro && Training >= 1 ? duration * .5 : duration;
+
+        internal bool ApplyBurnState(DevelopmentBurn target, double now)
+        {
+            int rank = Progression.SkillRank(GrowthSkill.Q);
+            return target != null && pyro && rank > 0 && AdvanceTo(now) && Health > 0 &&
+                target.RefreshOrAdd(BurnValues[rank - 1], Training >= 4 ? 20 : 15, now);
+        }
+
+        // Display-only values. No command creates an ultimate effect.
+        internal SkillRankData? UltimatePreview()
+        {
+            int rank = Progression.SkillRank(GrowthSkill.R);
+            if (rank == 0) return null;
+            return pyro
+                ? new SkillRankData(50 + rank * 10, 60, charges: 2, range: 30, areaHealthLoss: PyroUltimateValues[rank - 1])
+                : new SkillRankData(100, Training >= 4 ? 75 : 90, range: 100,
+                    areaHealthLoss: BioUltimateValues[rank - 1], areaEventCount: BioUltimateCounts[rank - 1]);
+        }
+
+        private bool Spend(SkillRecharge recharge, int cost, double cooldown)
+        {
+            recharge.Update(clock, 1, cooldown);
+            if (Energy < cost || !recharge.CanSpend(clock)) return false;
+            Energy -= cost;
+            recharge.Spend(clock, cooldown);
+            return true;
+        }
+
+        internal DevelopmentVitalsCheckpoint Capture() => new()
+        {
+            role = pyro ? "pyro-specialist" : "bio-enhanced-operative", progress = Progression.CaptureProgress(),
+            health = Health, energy = Energy, protection = protectionActive, shield = Shield,
+            shieldRemaining = CheckpointNumber.Remaining(shieldUntil, clock),
+            recoveryRate = clock < recoveryUntil ? recoveryRate : 0,
+            recoveryRemaining = CheckpointNumber.Remaining(recoveryUntil, clock),
+            movementBonus = clock < movementUntil ? movementBonus : 0,
+            movementRemaining = CheckpointNumber.Remaining(movementUntil, clock),
+            w = w.Capture("w", clock), e = e.Capture("e", clock), selfAid = selfAid.Capture("self-aid", clock)
+        };
+
+        internal static DevelopmentVitals Restore(DevelopmentVitalsCheckpoint saved, double now)
+        {
+            if (saved == null || saved.role is not ("pyro-specialist" or "bio-enhanced-operative") ||
+                !CheckpointNumber.Time(now) || !CheckpointNumber.Time(saved.health) || !CheckpointNumber.Time(saved.energy) ||
+                !CheckpointNumber.Time(saved.shield) || !CheckpointNumber.Time(saved.shieldRemaining) ||
+                !CheckpointNumber.Time(saved.recoveryRate) || !CheckpointNumber.Time(saved.recoveryRemaining) ||
+                !CheckpointNumber.Time(saved.movementBonus) || !CheckpointNumber.Time(saved.movementRemaining)) return null;
+            var progress = UnitProgression.FromCheckpoint(saved.progress);
+            if (progress == null) return null;
+            var state = new DevelopmentVitals(saved.role, progress, now);
+            if (saved.health > state.MaximumHealth || saved.energy > state.MaximumEnergy ||
+                saved.shield > 1200 || saved.shieldRemaining > PlasmaDuration ||
+                saved.recoveryRate > 200 || saved.recoveryRemaining > RegenerationDuration ||
+                saved.movementBonus > .2f || saved.movementRemaining > 7 ||
+                (state.pyro ? saved.protection || saved.recoveryRemaining > 0 :
+                    saved.shieldRemaining > 0 || saved.movementRemaining > 0) ||
+                (saved.protection && (saved.health <= 0 || saved.energy <= 0 || progress.SkillRank(GrowthSkill.E) == 0))) return null;
+
+            state.w = RestoreRecharge(saved.w, now);
+            state.e = RestoreRecharge(saved.e, now);
+            state.selfAid = RestoreRecharge(saved.selfAid, now);
+            if (state.w == null || state.e == null || state.selfAid == null) return null;
+            state.Health = saved.health;
+            state.Energy = saved.energy;
+            state.protectionActive = saved.protection;
+            state.shield = saved.shield;
+            state.shieldUntil = CheckpointNumber.Deadline(saved.shieldRemaining, now);
+            state.recoveryRate = saved.recoveryRate;
+            state.recoveryUntil = CheckpointNumber.Deadline(saved.recoveryRemaining, now);
+            state.movementBonus = saved.movementBonus;
+            state.movementUntil = CheckpointNumber.Deadline(saved.movementRemaining, now);
+            return state;
+        }
+
+        private static SkillRecharge RestoreRecharge(RechargeCheckpoint saved, double now) =>
+            saved is { maximum: 0, count: 0, remaining: 0, useLockRemaining: 0 } ? new SkillRecharge() :
+            saved?.maximum == 1 ? SkillRecharge.FromCheckpoint(saved, now) : null;
+    }
+
+    [Serializable]
+    internal sealed class DevelopmentVitalsCheckpoint
+    {
+        public string role;
+        public ProgressCheckpoint progress;
+        public double health, energy, shield, shieldRemaining, recoveryRate, recoveryRemaining, movementRemaining;
+        public float movementBonus;
+        public bool protection;
+        public RechargeCheckpoint w, e, selfAid;
+    }
+
+    internal sealed class DevelopmentBurn
+    {
+        private const int MaximumStacks = 9;
+        private readonly int[] values = new int[MaximumStacks];
+        private int count;
+        private double expires;
+        private double lastApplied;
+
+        internal bool RefreshOrAdd(int value, double duration, double now)
+        {
+            if (!double.IsFinite(now) || now < lastApplied) return false;
+            if (now >= expires) count = 0;
+            if (count < MaximumStacks) values[count++] = value;
+            expires = now + duration;
+            lastApplied = now;
+            return true;
+        }
+
+        internal DevelopmentBurnCheckpoint Capture(double now)
+        {
+            var current = Read(now);
+            return new DevelopmentBurnCheckpoint { values = values.Take(current.Stacks).ToArray(), remaining = current.Remaining };
+        }
+
+        internal static DevelopmentBurn Restore(DevelopmentBurnCheckpoint saved, double now)
+        {
+            if (saved?.values == null || saved.values.Length > MaximumStacks || !CheckpointNumber.Time(now) ||
+                !CheckpointNumber.Time(saved.remaining) || saved.remaining > 20 ||
+                (saved.remaining > 0) != (saved.values.Length > 0) ||
+                saved.values.Any(value => value is not (20 or 25 or 30 or 40))) return null;
+            var state = new DevelopmentBurn { count = saved.values.Length, lastApplied = now,
+                expires = CheckpointNumber.Deadline(saved.remaining, now) };
+            saved.values.CopyTo(state.values, 0);
+            return state;
+        }
+
+        internal (int Stacks, int ValuePerSecond, double Remaining) Read(double now)
+        {
+            if (!double.IsFinite(now) || now < lastApplied || now >= expires) return default;
+            int total = 0;
+            for (int i = 0; i < count; i++) total += values[i];
+            return (count, total, expires - now);
+        }
+    }
+
+    [Serializable]
+    internal sealed class DevelopmentBurnCheckpoint
+    {
+        public int[] values;
+        public double remaining;
+    }
+}

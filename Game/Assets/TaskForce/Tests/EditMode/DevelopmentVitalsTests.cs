@@ -1,0 +1,100 @@
+using NUnit.Framework;
+using UnityEngine;
+
+namespace TaskForce.Rts.Tests
+{
+    public sealed class DevelopmentVitalsTests
+    {
+        [Test]
+        public void PyroShieldAndMovementExpireAtTheirRestoredDeadlines()
+        {
+            var state = new DevelopmentVitals("pyro-specialist");
+            Train(state, GrowthSkill.W, 1);
+            Train(state, GrowthSkill.E, 1);
+            Train(state, GrowthSkill.Training, 3);
+
+            Assert.That(state.TryUseW(0), Is.True);
+            Assert.That(state.Shield, Is.EqualTo(500));
+            Assert.That(state.Energy, Is.EqualTo(90));
+            state.ApplyResolvedHealthLoss(100, 0);
+            Assert.That(state.Health, Is.EqualTo(350));
+            Assert.That(state.TryUseE(0), Is.True);
+            Assert.That(state.Move, Is.EqualTo(3.05).Within(.0001));
+            Assert.That(state.StaminaBonus, Is.EqualTo(20));
+
+            state.AdvanceTo(2);
+            var saved = JsonUtility.FromJson<DevelopmentVitalsCheckpoint>(JsonUtility.ToJson(state.Capture()));
+            state = DevelopmentVitals.Restore(saved, 100);
+            Assert.That(state, Is.Not.Null);
+            Assert.That(state.TryUseW(100), Is.False);
+            Assert.That(state.Shield, Is.EqualTo(400));
+            state.AdvanceTo(105);
+            Assert.That(state.Move, Is.EqualTo(3).Within(.0001));
+            Assert.That(state.Shield, Is.EqualTo(400));
+            state.AdvanceTo(106);
+            Assert.That(state.Shield, Is.Zero);
+        }
+
+        [Test]
+        public void PyroBurnCapsStacksRefreshesTheWholeTimerAndRestores()
+        {
+            var state = new DevelopmentVitals("pyro-specialist");
+            Train(state, GrowthSkill.Q, 4);
+            var burn = new DevelopmentBurn();
+            Assert.That(state.ApplyBurnState(burn, 0), Is.True);
+            Assert.That(burn.Read(0), Is.EqualTo((1, 40, 15d)));
+            Train(state, GrowthSkill.Training, 4);
+            for (int i = 1; i <= 10; i++) Assert.That(state.ApplyBurnState(burn, i), Is.True);
+            Assert.That(burn.Read(10), Is.EqualTo((9, 360, 20d)));
+
+            burn = DevelopmentBurn.Restore(JsonUtility.FromJson<DevelopmentBurnCheckpoint>(
+                JsonUtility.ToJson(burn.Capture(15))), 100);
+            Assert.That(burn, Is.Not.Null);
+            Assert.That(burn.Read(100), Is.EqualTo((9, 360, 15d)));
+            Assert.That(burn.Read(115).Stacks, Is.Zero);
+        }
+
+        [Test]
+        public void BioPreservesRemainingRecoveryAndProtectionWithoutGrantingTrainingMp()
+        {
+            var state = new DevelopmentVitals("bio-enhanced-operative");
+            Train(state, GrowthSkill.Q, 1);
+            Train(state, GrowthSkill.W, 1);
+            Train(state, GrowthSkill.E, 1);
+            Train(state, GrowthSkill.R, 1);
+            Train(state, GrowthSkill.Training, 4);
+            Assert.That(state.MaximumEnergy, Is.EqualTo(300));
+            Assert.That(state.Energy, Is.EqualTo(250));
+            Assert.That(state.ImmuneToGameInfection, Is.True);
+            Assert.That(state.ActionLockDuration(16), Is.EqualTo(8));
+            Assert.That(state.UltimatePreview().Value.Cooldown, Is.EqualTo(75));
+
+            state.ApplyResolvedHealthLoss(300, 0);
+            Assert.That(state.TryUseW(0), Is.True);
+            Assert.That(state.TryUseE(0), Is.True);
+            Assert.That(state.Move, Is.EqualTo(1.55).Within(.0001));
+            state.ApplyResolvedHealthLoss(20, 1);
+            Assert.That(state.Health, Is.EqualTo(171).Within(.0001));
+            Assert.That(state.Energy, Is.EqualTo(179.5).Within(.0001));
+
+            var saved = JsonUtility.FromJson<DevelopmentVitalsCheckpoint>(JsonUtility.ToJson(state.Capture()));
+            state = DevelopmentVitals.Restore(saved, 100);
+            Assert.That(state, Is.Not.Null);
+            Assert.That(state.TryUseW(100), Is.False);
+            Assert.That(state.ProtectionActive, Is.True);
+            state.AdvanceTo(102);
+            Assert.That(state.Health, Is.EqualTo(333).Within(.0001));
+            Assert.That(state.TryUseE(102), Is.True);
+            Assert.That(state.Move, Is.EqualTo(3.1).Within(.0001));
+            state.AdvanceTo(103);
+            Assert.That(state.Health, Is.EqualTo(334).Within(.0001));
+        }
+
+        private static void Train(DevelopmentVitals state, GrowthSkill skill, int rank)
+        {
+            state.Progression.AwardExperience(100000);
+            for (int i = 0; i < rank; i++)
+                Assert.That(state.Progression.InvestSkill(skill, i), Is.EqualTo(InvestmentResult.Applied));
+        }
+    }
+}
