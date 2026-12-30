@@ -363,6 +363,11 @@ namespace TaskForce.Rts
                 ClearStimulant();
                 RefreshInventoryWalkSpeed();
             }
+            if (titanSlowUntil > 0 && now >= titanSlowUntil)
+            {
+                titanSlowUntil = 0;
+                RefreshInventoryWalkSpeed();
+            }
             if (!ItemRadarActive) itemRadarEnabled = false;
             if (!StealthEnabled) stealthRequested = false;
             if (!MachineSecondaryHealthActive) machineSecondaryHealthEnabled = false;

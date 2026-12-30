@@ -6,6 +6,8 @@ namespace TaskForce.Rts
     {
         private double firepowerUntil, suppressionUntil, healthLossMoveUntil;
         private double hunterMobilityUntil, hunterMobilityReadyAt;
+        internal const string TitanSlowEffectId = "titan-slow";
+        private double titanSlowUntil, titanSlowReadyAt;
         private float nearbyMonsterMoveSpeedBonus;
         private float firepowerBonus, suppression;
         private int trainingRank;
@@ -63,6 +65,27 @@ namespace TaskForce.Rts
             return true;
         }
 
+        // Called by an explicit game state event; automatic timing is not defined.
+        internal bool TryActivateTitanSlow(double now)
+        {
+            if (Monster?.Id != Map01MonsterDesignCatalog.TitanId || encounter == null ||
+                !isActiveAndEnabled || !CanReceiveMatchEffects || Time.timeScale <= 0 ||
+                !CheckpointNumber.Time(now) || !CheckpointNumber.Time(now + Map01MonsterDesignCatalog.TitanSlowCooldown) ||
+                now < titanSlowReadyAt) return false;
+
+            double until = now + Map01MonsterDesignCatalog.TitanSlowDuration;
+            bool delivered = false;
+            foreach (var unit in encounter.SupportUnits(this, Map01MonsterDesignCatalog.TitanSlowRadius))
+            {
+                if (!unit.isActiveAndEnabled || !unit.CanReceiveMatchEffects) continue;
+                unit.titanSlowUntil = System.Math.Max(unit.titanSlowUntil, until);
+                unit.RefreshInventoryWalkSpeed();
+                delivered = true;
+            }
+            if (delivered) titanSlowReadyAt = now + Map01MonsterDesignCatalog.TitanSlowCooldown;
+            return delivered;
+        }
+
         internal void AdvanceEnemyMovementStatuses(double now)
         {
             bool slowExpired = suppression > 0 && now >= suppressionUntil;
@@ -98,6 +121,7 @@ namespace TaskForce.Rts
             suppression = 0;
             suppressionUntil = healthLossMoveUntil = 0;
             hunterMobilityUntil = hunterMobilityReadyAt = 0;
+            titanSlowUntil = titanSlowReadyAt = 0;
             nearbyMonsterMoveSpeedBonus = 0;
             RefreshEnemyMovementSpeed(Time.timeAsDouble);
         }

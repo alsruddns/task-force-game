@@ -10,6 +10,9 @@ namespace TaskForce.Rts
     internal static class Map01MonsterDesignCatalog
     {
         internal const string ReaperId = "reaper", ColossusId = "colossus", HunterId = "hunter";
+        internal const string TitanId = "titan";
+        internal const float TitanSlowRadius = 100, TitanSlowPenalty = .3f;
+        internal const double TitanSlowDuration = 10, TitanSlowCooldown = 60;
         internal const float HunterMobilityBonus = .2f;
         internal const double HunterMobilityDuration = 10, HunterMobilityCooldown = 60;
 
@@ -51,7 +54,7 @@ namespace TaskForce.Rts
             new(ReaperId, 3, 3500, 100, 130, 3.8f, 20, 15, 1.2f),
             new("creeper", 3, 3000, 90, 120, 2.7f, 20, 15, 1.3f, idleConcealmentDelay: 3),
 
-            new("titan", 4, 30000, 200, 250, 3f, 70, 35, size: Colossal, armor: HeavyArmor),
+            new(TitanId, 4, 30000, 200, 250, 3f, 70, 35, size: Colossal, armor: HeavyArmor),
             new("alpha-predator", 4, 18000, 220, 260, 3f, 40, 25),
             new("hive-mother", 4, 35000, 200, 230, 3.1f, 50, 30, summonCount: 100, summonInterval: 60),
             new("storm-wyvern", 4, 20000, 220, 260, 3.1f, 35, 25, habitat: Air),

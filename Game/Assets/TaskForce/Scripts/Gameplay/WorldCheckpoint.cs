@@ -187,7 +187,7 @@ namespace TaskForce.Rts
         public double vulnerability, vulnerabilityRemaining, healthLossMoveRemaining, creatureIdleSeconds;
         // Older saves stored this state only for Reapers.
         public double creatureLeapRemaining, reaperLeapRemaining;
-        public double hunterMobilityRemaining, hunterMobilityCooldown;
+        public double hunterMobilityRemaining, hunterMobilityCooldown, titanSlowCooldown;
         internal double RemainingCreatureLeap => creatureLeapRemaining > 0 ? creatureLeapRemaining : reaperLeapRemaining;
         public float suppressionFraction;
         public Rect regionBounds;
@@ -207,7 +207,7 @@ namespace TaskForce.Rts
             wave == 0 && string.IsNullOrEmpty(spawnPoint) && string.IsNullOrEmpty(region) &&
             string.IsNullOrEmpty(targetUnit) && targetGeneration == 0 && order == Order.Stop &&
             shield == 0 && shieldMaximum == 0 && vulnerability == 0 && vulnerabilityRemaining == 0 &&
-            healthLossMoveRemaining == 0 && creatureIdleSeconds == 0 && ValidHiveSummon && ValidSilenceEvent && ValidHunterMobility &&
+            healthLossMoveRemaining == 0 && creatureIdleSeconds == 0 && ValidHiveSummon && ValidSilenceEvent && ValidHunterMobility && titanSlowCooldown == 0 &&
             !stopped && DirectMovement.Valid &&
             NeutralCreatureCheckpoint.TryDefinition(definition, out var entry) &&
             grade == entry.Grade && maximum == entry.Health && double.IsFinite(health) && health > 0 && health <= maximum;
@@ -263,7 +263,9 @@ namespace TaskForce.Rts
             (vulnerabilityRemaining == 0 ? vulnerability == 0 : usesCatalog && CheckpointNumber.Time(vulnerabilityRemaining) &&
                 vulnerabilityRemaining <= ClassSkills.SniperVulnerabilityDuration && ClassSkills.IsSniperVulnerabilityFraction(vulnerability)) &&
             CheckpointNumber.Time(healthLossMoveRemaining) && CheckpointNumber.Time(creatureIdleSeconds) &&
-            ValidCreatureLeap && ValidHunterMobility &&
+            ValidCreatureLeap && ValidHunterMobility && CheckpointNumber.Time(titanSlowCooldown) &&
+            (titanSlowCooldown == 0 || (usesCatalog && definition == Map01MonsterDesignCatalog.TitanId &&
+                habitat == MonsterHabitat.Ground && titanSlowCooldown <= Map01MonsterDesignCatalog.TitanSlowCooldown + .000001)) &&
             (usesCatalog || (healthLossMoveRemaining == 0 && creatureIdleSeconds == 0)) &&
             float.IsFinite(suppressionFraction) && suppressionFraction is >= 0 and <= 1 &&
             (source == MonsterSpawnSource.Wave ? wave > 0 && !string.IsNullOrEmpty(spawnPoint) :

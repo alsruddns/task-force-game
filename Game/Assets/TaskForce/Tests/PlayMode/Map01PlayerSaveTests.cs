@@ -16039,6 +16039,105 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator TitanMovementSlowUsesOrdinarySquadMovementAndRestoresTimers()
+        {
+            const string name = "Titan movement state";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 3), Is.True);
+            yield return null;
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+
+            var titan = SpawnStill(Map01MonsterDesignCatalog.TitanId, -1050);
+            var peer = SpawnStill(Map01MonsterDesignCatalog.TitanId, -1040);
+            var hunter = SpawnStill(Map01MonsterDesignCatalog.HunterId, -1045);
+            var id = titan.WorldEntityId;
+
+            var squad = command.SquadMembers.ToArray();
+            var affected = squad[0].GetComponent<Combatant>();
+            var boundary = squad[1].GetComponent<Combatant>();
+            var outside = squad[2].GetComponent<Combatant>();
+            Warp(squad[0], -1060);
+            Warp(squad[1], -1150);
+            Warp(squad[2], -1151);
+            Assert.That(Vector3.Distance(titan.transform.position, boundary.transform.position), Is.EqualTo(100).Within(.0001));
+            Assert.That(Vector3.Distance(titan.transform.position, outside.transform.position), Is.GreaterThan(100));
+            float speed = affected.WalkSpeed, boundarySpeed = boundary.WalkSpeed, outsideSpeed = outside.WalkSpeed;
+            double health = affected.CurrentHealth;
+
+            double now = Time.timeAsDouble;
+            Assert.That(hunter.TryActivateTitanSlow(now), Is.False);
+            Assert.That(affected.WalkSpeed, Is.EqualTo(speed).Within(.001));
+            Assert.That(titan.TryActivateTitanSlow(now), Is.True);
+            Assert.That(titan.TryActivateTitanSlow(now), Is.False);
+            Assert.That(peer.TryActivateTitanSlow(now), Is.True);
+            Assert.That(affected.WalkSpeed, Is.EqualTo(speed - 3).Within(.001));
+            Assert.That(squad[0].Navigation.Agent.speed, Is.EqualTo(speed - 3).Within(.001));
+            Assert.That(boundary.WalkSpeed, Is.EqualTo(boundarySpeed - 3).Within(.001));
+            Assert.That(outside.WalkSpeed, Is.EqualTo(outsideSpeed).Within(.001));
+            Assert.That(affected.CurrentHealth, Is.EqualTo(health));
+
+            float previousScale = Time.timeScale;
+            try
+            {
+                Time.timeScale = 0;
+                var before = titan.CaptureMonster(Time.timeAsDouble, 1);
+                yield return new WaitForSecondsRealtime(.05f);
+                Assert.That(titan.CaptureMonster(Time.timeAsDouble, 1).titanSlowCooldown,
+                    Is.EqualTo(before.titanSlowCooldown).Within(.001));
+                Assert.That(affected.WalkSpeed, Is.EqualTo(speed - 3).Within(.001));
+            }
+            finally { Time.timeScale = previousScale; }
+
+            string unitId = squad[0].UnitId;
+            yield return SaveGeneratorAndReturn(profile, name);
+            MapMatchCheckpoint save;
+            (command, save) = ContinueGeneratorSave(profile, name);
+            encounter = command.ActiveEncounter;
+            titan = encounter.Actors.Single(actor => actor.WorldEntityId == id);
+            affected = command.SquadMembers.Single(unit => unit.UnitId == unitId).GetComponent<Combatant>();
+            var effect = save.squad.members.Single(row => row.unitId == unitId).effects
+                .Single(row => row.id == Combatant.TitanSlowEffectId);
+            double cooldown = save.entities.monsters.Single(row => row.id == id.ToString("N")).titanSlowCooldown;
+            Assert.That(effect.remaining, Is.InRange(9d, 10d));
+            Assert.That(cooldown, Is.EqualTo(effect.remaining + 50).Within(.001));
+            Assert.That(affected.WalkSpeed, Is.EqualTo(speed - 3).Within(.001));
+
+            now = Time.timeAsDouble;
+            affected.AdvanceClassSkills(now + effect.remaining - .01, 0);
+            Assert.That(affected.WalkSpeed, Is.EqualTo(speed - 3).Within(.001));
+            affected.AdvanceClassSkills(now + effect.remaining + .001, 0);
+            Assert.That(affected.WalkSpeed, Is.EqualTo(speed).Within(.001));
+            Assert.That(titan.TryActivateTitanSlow(now + cooldown - .01), Is.False);
+            Assert.That(titan.TryActivateTitanSlow(now + cooldown + .001), Is.True);
+            Assert.That(affected.WalkSpeed, Is.EqualTo(speed - 3).Within(.001));
+            Assert.That(affected.CurrentHealth, Is.EqualTo(health));
+            titan.gameObject.SetActive(false);
+            Assert.That(titan.TryActivateTitanSlow(now + cooldown + 61), Is.False);
+            Assert.That(titan.CaptureMonster(now, 1).titanSlowCooldown, Is.Zero);
+
+            Combatant SpawnStill(string definition, float x)
+            {
+                Assert.That(MapRoute.TryGround(new Vector2(x, -1200), out var point), Is.True);
+                var creature = encounter.SpawnMonster(point, definition);
+                Assert.That(creature, Is.Not.Null);
+                creature.SetOrder(Order.Stop);
+                return creature;
+            }
+
+            void Warp(SquadUnit unit, float x)
+            {
+                Assert.That(MapRoute.TryGround(new Vector2(x, -1200), out var point), Is.True);
+                Assert.That(unit.Navigation.Agent.Warp(point), Is.True);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator HunterMobilityUsesExplicitStateAndRestoresItsCooldown()
         {
             const string saveName = "Hunter mobility state";

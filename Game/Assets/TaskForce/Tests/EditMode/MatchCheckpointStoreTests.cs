@@ -77,6 +77,31 @@ namespace TaskForce.Rts.Tests
             Assert.That(row.Valid, Is.False);
         }
 
+        [Test]
+        public void TitanMovementStateValidatesLegacyAndApprovedTimers()
+        {
+            var monster = JsonUtility.FromJson<MonsterCheckpoint>(
+                "{\"definition\":\"titan\",\"usesCatalog\":true,\"floor\":1,\"grade\":4,\"generation\":1,\"health\":30000,\"maximum\":30000}");
+            Assert.That(monster.Valid, Is.True);
+            Assert.That(monster.titanSlowCooldown, Is.Zero);
+            monster.titanSlowCooldown = 60;
+            monster = JsonUtility.FromJson<MonsterCheckpoint>(JsonUtility.ToJson(monster));
+            Assert.That(monster.Valid, Is.True);
+            monster.titanSlowCooldown = 60.01;
+            Assert.That(monster.Valid, Is.False);
+            monster.titanSlowCooldown = 50;
+            monster.definition = "hunter";
+            Assert.That(monster.Valid, Is.False);
+
+            var effect = new TimedSquadEffect { id = Combatant.TitanSlowEffectId, remaining = 10, magnitude = .3f };
+            Assert.That(JsonUtility.FromJson<TimedSquadEffect>(JsonUtility.ToJson(effect)).Valid, Is.True);
+            effect.remaining = 10.01;
+            Assert.That(effect.Valid, Is.False);
+            effect.remaining = 10;
+            effect.magnitude = .2f;
+            Assert.That(effect.Valid, Is.False);
+        }
+
         [SetUp]
         public void Setup()
         {

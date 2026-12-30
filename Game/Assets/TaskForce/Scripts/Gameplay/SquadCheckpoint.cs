@@ -205,7 +205,9 @@ namespace TaskForce.Rts
         public double remaining;
         public float magnitude, secondary;
         internal bool Valid => !string.IsNullOrEmpty(id) && CheckpointNumber.Time(remaining) &&
-            float.IsFinite(magnitude) && float.IsFinite(secondary);
+            float.IsFinite(magnitude) && float.IsFinite(secondary) &&
+            (id != Combatant.TitanSlowEffectId || (magnitude == Map01MonsterDesignCatalog.TitanSlowPenalty &&
+                remaining > 0 && remaining <= Map01MonsterDesignCatalog.TitanSlowDuration + .000001 && secondary == 0));
     }
 
     // Rehydrated in isolation: no agents, callbacks, accounts, or world targets are attached.

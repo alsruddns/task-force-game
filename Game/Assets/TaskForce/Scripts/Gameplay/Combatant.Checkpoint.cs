@@ -103,6 +103,7 @@ namespace TaskForce.Rts
                     case "radio-network": radioNetworkReduction = effect.magnitude; radioNetworkUntil = until; break;
                     case "firepower": firepowerBonus = effect.magnitude; firepowerUntil = until; break;
                     case "suppression": suppression = effect.magnitude; suppressionUntil = until; break;
+                    case TitanSlowEffectId: titanSlowUntil = until; break;
                     default:
                         if (!effect.id.StartsWith("item:", StringComparison.Ordinal) ||
                             !Enum.TryParse<ItemEffect>(effect.id.Substring(5), out var item) ||
@@ -137,6 +138,7 @@ namespace TaskForce.Rts
             Add("radio-network", radioNetworkUntil, radioNetworkReduction);
             Add("firepower", firepowerUntil, firepowerBonus);
             Add("suppression", suppressionUntil, suppression);
+            Add(TitanSlowEffectId, titanSlowUntil, Map01MonsterDesignCatalog.TitanSlowPenalty);
             if (medicRecoveryUntil != null)
                 for (int index = 0; index < medicRecoveryUntil.Length; index++)
                     Add(MedicRecoveryEffectIds[index], medicRecoveryUntil[index], index + 2);
