@@ -7,6 +7,7 @@ namespace TaskForce.Rts
 {
     public sealed partial class UnitCommand
     {
+        private const int GearRequestGustMetersPerLevel = 5;
         private (DevelopmentRosterMember Owner, GrowthSkill Slot, string GearId)? supplyAim;
         private MapFloorRules ownedDevelopmentSupplyFloors;
         private MapSupplyPlacement developmentSupplyPlacement;
@@ -72,7 +73,7 @@ namespace TaskForce.Rts
             var environment = TrainingEnvironment;
             if (slot == GrowthSkill.Training)
             {
-                var landing = ResolveDevelopmentGearLanding(unit, point, environment, yaw);
+                var landing = ResolveWeatherAdjustedDevelopmentSupplyLanding(unit, point, environment, yaw, GrowthSkill.Training);
                 if (!landing.HasValue || !member.BeginRadioPreparation(slot, landing.Value)) return false;
                 unit.Navigation.Stop();
                 unit.Navigation.CancelSprint();
@@ -80,14 +81,15 @@ namespace TaskForce.Rts
                 return true;
             }
             if (!member.Logistics.TryScheduleSupply(slot, unit.transform.position, point, member.Clock,
-                requested => slot == GrowthSkill.R ? ResolveDevelopmentGearLanding(unit, requested, environment, yaw)
-                    : ResolveDevelopmentSupplyLanding(unit, requested),
+                requested => slot == GrowthSkill.E ? ResolveDevelopmentSupplyLanding(unit, requested)
+                    : ResolveWeatherAdjustedDevelopmentSupplyLanding(unit, requested, environment, yaw, slot),
                 random ?? trainingSupplyRandom, gearId, environment.Elapsed)) return false;
             supplyAim = null;
             return true;
         }
 
-        private Vector3? ResolveDevelopmentGearLanding(SquadUnit unit, Vector3 point, DevelopmentEnvironment environment, float yaw)
+        private Vector3? ResolveWeatherAdjustedDevelopmentSupplyLanding(SquadUnit unit, Vector3 point,
+            DevelopmentEnvironment environment, float yaw, GrowthSkill slot)
         {
             var floors = DevelopmentSupplyFloors;
             var landing = ResolveDevelopmentSupplyLanding(unit, point);
@@ -95,7 +97,9 @@ namespace TaskForce.Rts
             var weather = environment.Weather.Active;
             if (weather.Kind != WeatherKind.Gust || weather.Level is < 1 or > 4) return landing;
             int orderSeed = environment.Capture().Seed ^ BitConverter.SingleToInt32Bits((float)environment.Elapsed);
-            var shifted = ResolveDevelopmentSupplyLanding(unit, point + Encounter.SupplyGustOffset(orderSeed, weather, point, yaw));
+            int metersPerLevel = slot == GrowthSkill.R ? GearRequestGustMetersPerLevel : Encounter.ConsumableSupplyGustMetersPerLevel;
+            var offset = Encounter.SupplyGustOffset(orderSeed, weather, point, yaw, metersPerLevel);
+            var shifted = ResolveDevelopmentSupplyLanding(unit, point + offset);
             return shifted.HasValue && floors.FloorAt(landing.Value) == floors.FloorAt(shifted.Value) ? shifted : null;
         }
 

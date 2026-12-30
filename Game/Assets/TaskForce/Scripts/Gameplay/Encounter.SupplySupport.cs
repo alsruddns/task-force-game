@@ -4,9 +4,16 @@ namespace TaskForce.Rts
 {
     public sealed partial class Encounter
     {
-        internal static Vector3 SupplyGustOffset(int matchSeed, WeatherCycle.WeatherEvent weather, Vector3 point, float yaw)
+        internal const int ConsumableSupplyGustMetersPerLevel = 15;
+
+        internal static int SupplyGustDistance(WeatherCycle.WeatherEvent weather, int metersPerLevel = ConsumableSupplyGustMetersPerLevel) =>
+            weather.Kind == WeatherKind.Gust && weather.Level is >= 1 and <= 4 ? metersPerLevel * weather.Level : 0;
+
+        internal static Vector3 SupplyGustOffset(int matchSeed, WeatherCycle.WeatherEvent weather, Vector3 point, float yaw,
+            int metersPerLevel = ConsumableSupplyGustMetersPerLevel)
         {
-            if (weather.Kind != WeatherKind.Gust || weather.Level is < 1 or > 4) return Vector3.zero;
+            int distance = SupplyGustDistance(weather, metersPerLevel);
+            if (distance == 0) return Vector3.zero;
 
             int seed = unchecked(matchSeed ^ weather.PathSeed ^ (System.BitConverter.SingleToInt32Bits(point.x) * 397)
                 ^ System.BitConverter.SingleToInt32Bits(point.z));
@@ -17,7 +24,7 @@ namespace TaskForce.Rts
                 2 => Vector3.left,
                 _ => Vector3.right
             };
-            return Quaternion.Euler(0, yaw, 0) * direction * (5 * weather.Level);
+            return Quaternion.Euler(0, yaw, 0) * direction * distance;
         }
 
         internal bool TryAimSupply(SkillTarget target, out SkillTarget landing)

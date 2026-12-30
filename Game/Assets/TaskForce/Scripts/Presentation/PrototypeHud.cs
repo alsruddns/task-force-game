@@ -838,7 +838,6 @@ namespace TaskForce.Rts
                 return;
             }
             weatherLabel.text = FormatActiveWeatherStatus(active, UiText.IsKorean);
-            if (active.Kind == WeatherKind.Gust) weatherLabel.text += "\n" + UiText.Get("WeatherSupplyGust");
         }
 
         internal static string FormatActiveWeatherStatus(WeatherCycle.WeatherEvent active, bool korean)
@@ -848,6 +847,8 @@ namespace TaskForce.Rts
             var loss = WeatherCycle.ResourceLossPerSecond(active.Kind);
             if (loss.Health > 0) status += "\n" + UiText.Format("WeatherHealthDrain", korean, loss.Health);
             if (loss.Energy > 0) status += "\n" + UiText.Format("WeatherEnergyDrain", korean, loss.Energy);
+            int supplyOffset = Encounter.SupplyGustDistance(active);
+            if (supplyOffset > 0) status += "\n" + UiText.Format("WeatherSupplyGust", korean, supplyOffset);
             return status;
         }
 

@@ -31,12 +31,19 @@ namespace TaskForce.Rts
             return encounter.RestoreWeather(state);
         }
 
-        internal static SkillResult AimSupplyFixture(UnitCommand command, Vector3 point)
+        internal static bool TryFindSupplyFixtureYaw(Encounter encounter, Vector3 point, out float yaw)
+        {
+            for (yaw = 0; yaw < 360; yaw += 90)
+                if (encounter.TryAimSupply(new SkillTarget(point, yaw: yaw), out _)) return true;
+            return false;
+        }
+
+        internal static SkillResult AimSupplyFixture(UnitCommand command, Vector3 point, float yaw = 0)
         {
             if (!command.AuxiliarySkills && !Press("Toggle Skills")) return SkillResult.Unsupported;
             if (!Press("Skill E")) return SkillResult.Unsupported;
             var input = command.GetComponent<RtsInputController>();
-            return input.AimingSkill ? input.SubmitAimedSkill(new SkillTarget(point)) : input.SkillInputResult;
+            return input.AimingSkill ? input.SubmitAimedSkill(new SkillTarget(point, yaw: yaw)) : input.SkillInputResult;
         }
 
         private IEnumerator VerifySupplySupportPlayer()
@@ -62,10 +69,11 @@ namespace TaskForce.Rts
             member.Progression.AwardExperience(1000);
             bool trained = Train(member, 4);
             bool weather = SetSupplyWeather(encounter, WeatherKind.Gust, 4);
-            bool preparation = AimSupplyFixture(command, CampfirePad) == SkillResult.Preparing;
+            bool preparation = TryFindSupplyFixtureYaw(encounter, CampfirePad, out float yaw) &&
+                AimSupplyFixture(command, CampfirePad, yaw) == SkillResult.Preparing;
             double now = Time.timeAsDouble;
             bool preview = member.SkillOrders.TrySupplyPreview(now, out var landing, out double remaining) &&
-                Math.Abs(remaining - 5) < .01 && Math.Abs(Vector3.Distance(CampfirePad, landing) - 20) < .8;
+                Math.Abs(remaining - 5) < .01 && Math.Abs(Vector3.Distance(CampfirePad, landing) - 60) < .8;
             double energy = actor.Energy;
             member.SkillOrders.Advance(now + 4.99);
             bool waiting = encounter.SupplyCrates.All(crate => crate.Source != SupplySource.RadioSupport) && actor.Energy == energy;

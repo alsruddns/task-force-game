@@ -5,10 +5,10 @@ namespace TaskForce.Rts.Tests
 {
     public sealed class SupplySupportTests
     {
-        [TestCase(1, 5)]
-        [TestCase(2, 10)]
-        [TestCase(3, 15)]
-        [TestCase(4, 20)]
+        [TestCase(1, 15)]
+        [TestCase(2, 30)]
+        [TestCase(3, 45)]
+        [TestCase(4, 60)]
         public void GustOffsetIsReproducibleAndAlignedWithTheView(int level, int distance)
         {
             var weather = new WeatherCycle.WeatherEvent(WeatherKind.Gust, level, "", 100, 10, 1234);

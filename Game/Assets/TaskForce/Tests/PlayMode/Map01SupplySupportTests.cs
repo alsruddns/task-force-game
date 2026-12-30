@@ -44,13 +44,21 @@ namespace TaskForce.Rts.Tests
                 Assert.That(Map01Probe.SetSupplyWeather(encounter, WeatherKind.Gust, 4), Is.True);
                 double energy = actor.Energy;
                 Assert.That(AimSupply(new Vector3(9999, 0, 9999)), Is.EqualTo(SkillResult.InvalidTarget));
-                Assert.That(AimSupply(Map01Probe.CampfirePad), Is.EqualTo(SkillResult.Preparing));
+                for (int level = 1; level <= 4; level++)
+                {
+                    var gust = new WeatherCycle.WeatherEvent(WeatherKind.Gust, level, "", 100, 10, 1234);
+                    int expectedOffset = 15 * level;
+                    Assert.That(Encounter.SupplyGustOffset(2026, gust, Map01Probe.CampfirePad, 0).magnitude, Is.EqualTo(expectedOffset));
+                    Assert.That(PrototypeHud.FormatActiveWeatherStatus(gust, korean: true), Does.Contain($"{expectedOffset}m"));
+                }
+                Assert.That(Map01Probe.TryFindSupplyFixtureYaw(encounter, Map01Probe.CampfirePad, out float yaw), Is.True);
+                Assert.That(AimSupply(Map01Probe.CampfirePad, yaw), Is.EqualTo(SkillResult.Preparing));
                 Assert.That(member.SkillOrders.Cancel(), Is.True);
                 Assert.That(actor.Energy, Is.EqualTo(energy));
                 Assert.That(encounter.SupplyCrates.Any(crate => crate.Source == SupplySource.RadioSupport), Is.False);
-                Assert.That(AimSupply(Map01Probe.CampfirePad), Is.EqualTo(SkillResult.Preparing));
+                Assert.That(AimSupply(Map01Probe.CampfirePad, yaw), Is.EqualTo(SkillResult.Preparing));
                 Assert.That(member.SkillOrders.TrySupplyPreview(Time.timeAsDouble, out var landing, out var remaining), Is.True);
-                Assert.That(Vector3.Distance(Map01Probe.CampfirePad, landing), Is.EqualTo(20).Within(.8));
+                Assert.That(Vector3.Distance(Map01Probe.CampfirePad, landing), Is.EqualTo(60).Within(.8));
                 Assert.That(remaining, Is.EqualTo(5).Within(.01));
                 Assert.That(Map01Probe.SetSupplyWeather(encounter, WeatherKind.Clear, 0), Is.True);
 
@@ -134,13 +142,13 @@ namespace TaskForce.Rts.Tests
                 var stillCooling = member.SkillOrders.Read(ClassSkills.RadioSupply, Time.timeAsDouble);
                 Assert.That(stillCooling.Status, Is.EqualTo(SkillResult.Cooldown));
 
-                SkillResult AimSupply(Vector3 point)
+                SkillResult AimSupply(Vector3 point, float aimYaw = 0)
                 {
                     var input = command.GetComponent<RtsInputController>();
                     if (!command.AuxiliarySkills) input.ToggleSkillPanel();
                     Assert.That(command.ActiveDefinition(GrowthSkill.E), Is.SameAs(ClassSkills.RadioSupply));
                     input.PressSkill(GrowthSkill.E, append: false);
-                    return input.AimingSkill ? input.SubmitAimedSkill(new SkillTarget(point)) : input.SkillInputResult;
+                    return input.AimingSkill ? input.SubmitAimedSkill(new SkillTarget(point, yaw: aimYaw)) : input.SkillInputResult;
                 }
 
                 IEnumerator SaveAndContinue(string slotName)
