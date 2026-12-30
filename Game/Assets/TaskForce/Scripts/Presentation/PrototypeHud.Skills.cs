@@ -165,6 +165,12 @@ namespace TaskForce.Rts
                 else if (definition.Id == ClassSkills.SniperVulnerabilityId)
                     details = UiText.Get("SkillSniperVulnerabilityTooltip", label, rank.HealthVulnerability * 100,
                         rank.Duration, rank.Energy, rank.Cooldown, rank.Range);
+                else if (definition == ClassSkills.MachineTimedArea)
+                {
+                    expandedDetails = true;
+                    details = UiText.Get("SkillMachineTimedAreaTooltip", label, rank.AreaRadius, rank.Duration,
+                        rank.AreaHealthLoss, rank.Energy, rank.Cooldown);
+                }
                 else if (definition.Id == ClassSkills.RiotStunAreaId)
                     details = UiText.Get("SkillRiotStunAreaTooltip", label, rank.AreaRadius, rank.Duration,
                         rank.Energy, rank.Cooldown, rank.Range);

@@ -589,6 +589,8 @@ namespace TaskForce.Rts
             }
             if (timing != null)
             {
+                if (skill.StopsOnMovement && timing.HasMoved(actor.transform.position))
+                    return RejectCurrent(SkillResult.Cancelled);
                 timing.Advance(now, () =>
                 {
                     if (skill.ApplyPresentedSupport == null) skill.Apply?.Invoke(actor, current.Target, preparedRank);

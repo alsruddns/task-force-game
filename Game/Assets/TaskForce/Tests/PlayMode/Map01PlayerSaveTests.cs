@@ -5981,6 +5981,128 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator MachineTimedAreaUsesOrdinaryInvestmentTicksAndRestoresOnce()
+        {
+            const string team = "Timed area state";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile(1000);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = team;
+            Click("Unlock machine-gunner");
+            Click("Add Machine Gunner (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+            yield return null;
+
+            var unit = command.SquadMembers.Single();
+            var actor = unit.GetComponent<Combatant>();
+            var input = command.GetComponent<RtsInputController>();
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            var skill = ClassSkills.MachineTimedArea;
+            Assert.That(command.ActiveDefinition(GrowthSkill.R), Is.SameAs(skill));
+            input.PressSkill(GrowthSkill.R, append: false);
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Locked));
+            unit.Progression.AwardExperience(100000);
+            var hud = Object.FindFirstObjectByType<PrototypeHud>();
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            Click("Invest R");
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            Assert.That(unit.Progression.SkillRank(GrowthSkill.R), Is.EqualTo(1));
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var origin), Is.True);
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1160), out var center), Is.True);
+            Assert.That(unit.Navigation.Agent.Warp(origin), Is.True);
+
+            var near = SpawnStill(center + Vector3.forward * 49.9f);
+            var far = SpawnStill(center + Vector3.forward * 50.1f);
+            double initialNear = near.Health, initialFar = far.Health, initialMP = actor.Energy;
+            var nearId = near.WorldEntityId;
+            var farId = far.WorldEntityId;
+            input.PressSkill(GrowthSkill.R, append: false);
+            Assert.That(input.AimingSkill, Is.True);
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(input.AimingSkill, Is.False);
+            Assert.That(Cast(center + Vector3.up * 20), Is.EqualTo(SkillResult.NoBenefit));
+            Assert.That(actor.Energy, Is.EqualTo(initialMP));
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.Zero);
+
+            double start = Time.timeAsDouble;
+            Assert.That(Cast(center), Is.EqualTo(SkillResult.Active));
+            Assert.That(actor.Energy, Is.EqualTo(initialMP - 60));
+            Assert.That(unit.SkillOrders.Read(skill, start).Seconds, Is.EqualTo(90).Within(.001));
+            unit.SkillOrders.Advance(start + .99);
+            Assert.That(near.Health, Is.EqualTo(initialNear));
+            unit.SkillOrders.Advance(start + 1);
+            Assert.That(near.Health, Is.EqualTo(initialNear - 300));
+            Assert.That(far.Health, Is.EqualTo(initialFar));
+            Assert.That(unit.Navigation.Agent.Warp(origin + Vector3.back * 2), Is.True);
+            unit.SkillOrders.Advance(start + 2);
+            Assert.That(unit.SkillOrders.Result, Is.EqualTo(SkillResult.Cancelled));
+            Assert.That(near.Health, Is.EqualTo(initialNear - 300));
+            Assert.That(unit.SkillOrders.Read(skill, start + 2).Charges, Is.Zero);
+
+            for (int rank = 1; rank < 4; rank++)
+                Assert.That(actor.InvestSkill(GrowthSkill.R, rank), Is.EqualTo(InvestmentResult.Applied));
+            unit.SkillOrders.ReduceRemainingCooldown(skill, Time.timeAsDouble, 0);
+            actor.ReceiveInstallationEnergy(initialMP);
+            double baseNear = near.Health;
+            var camera = Camera.main;
+            camera.transform.SetPositionAndRotation(center + Vector3.up * 120, Quaternion.Euler(90, 0, 0));
+            input.PressSkill(GrowthSkill.R, append: false);
+            input.ConfirmAimedSkill(camera.WorldToScreenPoint(center));
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Active));
+            Assert.That(actor.Energy, Is.EqualTo(initialMP - 90));
+            double deadline = Time.realtimeSinceStartupAsDouble + 4;
+            while (near.Health == baseNear && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+            Assert.That(near.Health, Is.EqualTo(baseNear - 600));
+            yield return SaveGeneratorAndReturn(profile, team);
+
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, team);
+            encounter = command.ActiveEncounter;
+            unit = command.SquadMembers.Single();
+            actor = unit.GetComponent<Combatant>();
+            near = encounter.Actors.Single(row => row.WorldEntityId == nearId);
+            far = encounter.Actors.Single(row => row.WorldEntityId == farId);
+            var deferred = saved.squad.members.Single().deferred.Single();
+            Assert.That(deferred.stage, Is.EqualTo(3));
+            Assert.That(deferred.effectEnd, Is.InRange(5.8, 6.01));
+            Assert.That(near.Health, Is.EqualTo(baseNear - 600));
+            double now = Time.timeAsDouble, savedMP = actor.Energy;
+            double next = now + deferred.nextTick;
+            unit.SkillOrders.Advance(next - .001);
+            Assert.That(near.Health, Is.EqualTo(baseNear - 600));
+            unit.SkillOrders.Advance(next + .001);
+            Assert.That(near.Health, Is.EqualTo(baseNear - 1200));
+            unit.SkillOrders.Advance(now + deferred.effectEnd + .001);
+            Assert.That(near.Health, Is.EqualTo(baseNear - 7 * 600));
+            Assert.That(far.Health, Is.EqualTo(initialFar));
+            Assert.That(actor.Energy, Is.EqualTo(savedMP));
+            Assert.That(unit.SkillOrders.Pending, Is.Zero);
+            Assert.That(unit.SkillOrders.Read(skill, now + deferred.effectEnd + .001).Charges, Is.Zero);
+
+            Combatant SpawnStill(Vector3 position)
+            {
+                var creature = encounter.SpawnMonster(position, "titan");
+                Assert.That(creature, Is.Not.Null);
+                creature.SetOrder(Order.Stop);
+                return creature;
+            }
+
+            SkillResult Cast(Vector3 point)
+            {
+                input.PressSkill(GrowthSkill.R, append: false);
+                return input.SubmitAimedSkill(new SkillTarget(point));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RiotStunAreaUsesSelectedGroundAndRestoresMonsterState()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

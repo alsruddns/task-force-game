@@ -57,6 +57,7 @@ namespace TaskForce.Rts
         private readonly double end;
         private double next;
         internal bool Complete { get; private set; }
+        internal bool HasMoved(Vector3 position) => position != origin;
         internal Vector3 VisualPosition(double now) => delivery == SkillDelivery.VisualTravel
             ? Vector3.MoveTowards(origin, destination, (float)Math.Max(0, now - started) * rank.VisualSpeed) : destination;
 

@@ -28,6 +28,17 @@ namespace TaskForce.Rts
             null, labelKey: "SkillInstallationRepair", tryCommit: (actor, target, _) => actor.StartInstallationRepair(target.Structure));
 
         internal const string MachineGunner = "machine-gunner", Sniper = "sniper", Riot = "riot-control";
+        internal static readonly SkillDefinition MachineTimedArea = new("machine-timed-area", GrowthSkill.R, 1,
+            SkillDelivery.Sustained, SkillTargetKind.MapPoint, new SkillRankData[]
+            {
+                new(60, 90, duration: 4, tick: 1, areaRadius: 50, areaHealthLoss: 300),
+                new(70, 90, duration: 5, tick: 1, areaRadius: 50, areaHealthLoss: 400),
+                new(80, 90, duration: 6, tick: 1, areaRadius: 50, areaHealthLoss: 500),
+                new(90, 90, duration: 7, tick: 1, areaRadius: 50, areaHealthLoss: 600)
+            }, (actor, target, rank) => actor.ApplyMonsterAreaHealthStatus(target.Point, rank),
+            (actor, target, _) => actor.CanApplyMonsterAreaStatus(target.Point),
+            labelKey: "SkillMachineTimedArea", stopsOnMovement: true);
+
         internal const double SuppressionSeconds = 2;
         internal const float EliteStaminaBonus = 20, EliteMoveBonus = .1f, GuardShieldBonus = 20;
         internal const float VeteranReloadReduction = .3f;

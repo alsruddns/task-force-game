@@ -16,7 +16,7 @@ namespace TaskForce.Rts.Tests
         [TestCase("medic", "medic-first-aid,medic-infection-aid,medic-stimulant,medic-resurrection", "self-aid,group-first-aid,-,-")]
         [TestCase("scout", "rifle-marksmanship,recon-radar,scout-item-radar,recon-leap", "self-aid,recon-stealth,training-binoculars,-")]
         [TestCase("radio-operator", "rifle-marksmanship,radio-network,radio-map-survey,-", "self-aid,training-flare,training-supply-support,-")]
-        [TestCase("machine-gunner", "rifle-marksmanship,machine-incendiary,machine-firepower,-", "self-aid,-,-,-")]
+        [TestCase("machine-gunner", "rifle-marksmanship,machine-incendiary,machine-firepower,machine-timed-area", "self-aid,-,-,-")]
         [TestCase("javelin", "javelin-explosive-training,-,javelin-area-rocket,-", "self-aid,-,training-binoculars,-")]
         [TestCase("engineer", "engineer-barricade,-,-,engineer-support-companion", "self-aid,engineer-repair,-,-")]
         [TestCase("riot-control", "riot-suppression,-,riot-stun-area,riot-breakthrough", "self-aid,-,-,-")]
@@ -28,6 +28,28 @@ namespace TaskForce.Rts.Tests
             CollectionAssert.AreEqual(main.Split(','), Resolve(false));
             CollectionAssert.AreEqual(auxiliary.Split(','), Resolve(true));
             Assert.That(SkillCatalog.Resolve(role, GrowthSkill.Q, true), Is.SameAs(SkillCatalog.SelfAid));
+        }
+
+        [TestCase(1, 4, 300, 60)]
+        [TestCase(2, 5, 400, 70)]
+        [TestCase(3, 6, 500, 80)]
+        [TestCase(4, 7, 600, 90)]
+        public void MachineTimedAreaUsesApprovedVirtualStatusValues(int level, double duration, int hp, int energy)
+        {
+            var skill = SkillCatalog.Resolve(ClassSkills.MachineGunner, GrowthSkill.R, auxiliary: false);
+            Assert.That(skill, Is.SameAs(ClassSkills.MachineTimedArea));
+            Assert.That(skill.Delivery, Is.EqualTo(SkillDelivery.Sustained));
+            Assert.That(skill.StopsOnMovement, Is.True);
+            Assert.That(skill.TryGetRank(level, out var rank), Is.True);
+            Assert.That((rank.AreaRadius, rank.Duration, rank.Tick, rank.AreaHealthLoss, rank.Energy, rank.Cooldown),
+                Is.EqualTo((50f, duration, 1d, hp, energy, 90d)));
+            var timing = new SkillTiming(skill.Delivery, rank, 10, Vector3.zero, Vector3.one);
+            int ticks = 0;
+            timing.Advance(10.99, () => ticks++);
+            Assert.That(ticks, Is.Zero);
+            timing.Advance(11 + duration, () => ticks++);
+            Assert.That(ticks, Is.EqualTo((int)duration));
+            Assert.That(timing.Complete, Is.True);
         }
 
         [TestCase(1, .15)]

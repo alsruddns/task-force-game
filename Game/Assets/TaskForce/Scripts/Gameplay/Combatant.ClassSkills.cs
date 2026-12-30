@@ -88,6 +88,26 @@ namespace TaskForce.Rts
         private double ApplyHealthVulnerability(double healthLoss, double now) =>
             now < healthVulnerabilityUntil ? Math.Min(health, healthLoss * (1 + healthVulnerability)) : healthLoss;
 
+        internal bool CanApplyMonsterAreaStatus(Vector3 center) =>
+            encounter.PlacementFloors?.TryResolveAreaFloor(center, out _) == true;
+
+        internal void ApplyMonsterAreaHealthStatus(Vector3 center, SkillRankData rank)
+        {
+            var floors = encounter.PlacementFloors;
+            if (floors == null || !floors.TryResolveAreaFloor(center, out int floor)) return;
+
+            var point = MapRoute.Flat(center);
+            float radiusSquared = rank.AreaRadius * rank.AreaRadius;
+            // A status tick can remove a creature from the encounter.
+            foreach (var creature in encounter.Actors.ToArray())
+            {
+                if (!IsValidMonsterStatusTarget(creature)) continue;
+                var position = creature.transform.position;
+                if ((MapRoute.Flat(position) - point).sqrMagnitude <= radiusSquared && floors.FloorAt(position) == floor)
+                    creature.ReceiveDirectHealthDamage(rank.AreaHealthLoss, origin: MatchDamageOrigin.Status);
+            }
+        }
+
         internal bool TryRiotStunArea(Vector3 center, SkillRankData rank)
         {
             var floors = encounter.PlacementFloors;
