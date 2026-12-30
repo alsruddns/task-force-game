@@ -109,6 +109,17 @@ namespace TaskForce.Rts
             }, null, labelKey: "SkillReconRadar",
             tryCommit: (actor, target, rank) => actor.InstallReconRadar(target.Point, target.Yaw, rank));
 
+        internal const string RiotStunAreaId = "riot-stun-area";
+        internal static readonly SkillDefinition RiotStunArea = new(RiotStunAreaId, GrowthSkill.E, 1,
+            SkillDelivery.Instant, SkillTargetKind.MapPoint, new SkillRankData[]
+            {
+                new(30, 45, duration: 2, areaRadius: 50),
+                new(30, 45, duration: 3, areaRadius: 50),
+                new(30, 45, duration: 4, areaRadius: 50),
+                new(30, 45, duration: 5, areaRadius: 50)
+            }, null, labelKey: "SkillRiotStunArea",
+            tryCommit: (actor, target, rank) => actor.TryRiotStunArea(target.Point, rank));
+
         internal const string RiotBreakthroughId = "riot-breakthrough";
         internal const float RiotBreakthroughDistance = 100, RiotBreakthroughWidth = 3, RiotBreakthroughPush = 3;
         internal const double RiotBreakthroughStun = 2;

@@ -144,6 +144,8 @@ namespace TaskForce.Rts
                         rank.Duration, rank.CooldownReduction * 100, rank.Energy, rank.Cooldown);
                 else if (definition == ClassSkills.ReconLeap)
                     details = UiText.Get("SkillReconLeapTooltip", label, rank.Range, rank.Energy, rank.Cooldown);
+                else if (definition.Id == ClassSkills.RiotStunAreaId)
+                    details = UiText.Get("SkillRiotStunAreaTooltip", label, rank.AreaRadius, rank.Duration, rank.Energy, rank.Cooldown);
                 else if (definition.Id == ClassSkills.RiotBreakthroughId)
                     details = UiText.Get("SkillRiotBreakthroughTooltip", label, rank.Range, rank.Energy, rank.Cooldown,
                         ClassSkills.RiotBreakthroughWidth, rank.ContactHealthLoss, ClassSkills.RiotBreakthroughStun,

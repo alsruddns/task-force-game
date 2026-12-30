@@ -65,6 +65,27 @@ namespace TaskForce.Rts
         internal bool CanStartReconLeap(Vector3 point, float range) => CanSprintOrJump &&
             (point - transform.position).sqrMagnitude <= range * range;
 
+        internal bool TryRiotStunArea(Vector3 center, SkillRankData rank)
+        {
+            var floors = encounter.PlacementFloors;
+            if (ClassRole != ClassSkills.Riot || !CanUseSkill || floors == null ||
+                !floors.TryResolveAreaFloor(center, out int floor)) return false;
+
+            var point = MapRoute.Flat(center);
+            float radiusSquared = rank.AreaRadius * rank.AreaRadius;
+            double now = Time.timeAsDouble;
+            foreach (var creature in encounter.Actors)
+            {
+                if (creature == null || !creature.Enemy || creature.Monster == null || !creature.CanReceiveMatchEffects)
+                    continue;
+
+                var position = creature.transform.position;
+                if ((MapRoute.Flat(position) - point).sqrMagnitude <= radiusSquared && floors.FloorAt(position) == floor)
+                    creature.ApplyGameStun(now, rank.Duration);
+            }
+            return true;
+        }
+
         internal bool TryRiotBreakthrough(Vector3 directionPoint, SkillRankData rank)
         {
             var floorRules = encounter.PlacementFloors;

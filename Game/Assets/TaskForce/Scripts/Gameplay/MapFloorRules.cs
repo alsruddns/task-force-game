@@ -63,13 +63,20 @@ namespace TaskForce.Rts
             foreach (var surface in surfaces) surface.Display(floor);
         }
 
-        internal int FloorAt(Vector3 point)
+        internal int FloorAt(Vector3 point) =>
+            TrySurface(point, out var hit) ? SurfaceFloor(hit) : 1;
+
+        internal bool TryResolveAreaFloor(Vector3 point, out int floor)
         {
-            if (TrySurface(point, out var hit))
-                return hit.collider.TryGetComponent<MapFloorSurface>(out var surface)
-                    ? surface.FloorAt(hit.point, layout.floorHeight) : 1;
-            return 1;
+            floor = 0;
+            if (!CheckpointNumber.Vector(point) || !InMap(point) || !TrySurface(point, out var hit)) return false;
+            floor = SurfaceFloor(hit);
+            return true;
         }
+
+        private int SurfaceFloor(RaycastHit hit) =>
+            hit.collider.TryGetComponent<MapFloorSurface>(out var surface)
+                ? surface.FloorAt(hit.point, layout.floorHeight) : 1;
 
         private bool TrySurface(Vector3 point, out RaycastHit hit) =>
             Physics.Raycast(point + Vector3.up * .75f, Vector3.down, out hit, 1.5f, groundMask, QueryTriggerInteraction.Ignore);
