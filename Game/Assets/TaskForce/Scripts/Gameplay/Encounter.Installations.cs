@@ -209,7 +209,7 @@ namespace TaskForce.Rts
         internal bool BeginItemInstallation(Combatant actor, int slot, ItemInstance item, Vector3 point, float yaw, double now)
         {
             if (item?.Definition.Installation == null || actor.InstallationOwner?.Inventory?.At(slot) != item ||
-                (item.Definition.Installation == InstallationKind.OccupiedStation && !scheduledSeatQa) ||
+                (item.Definition.Installation == InstallationKind.OccupiedStation && !SupportsOccupiedStation) ||
                 !CanPlaceInstallation(actor, point) || !float.IsFinite(yaw)) return false;
             actor.SetOrder(Order.Stop);
             installationOrders[actor] = InstallationOrder.Place(slot, item, point, yaw, now);
@@ -248,7 +248,7 @@ namespace TaskForce.Rts
             double expiresAt = radar || campfire
                 ? now + (restored?.remaining ?? (campfire ? EquipmentContent.CampfireLifetime : remaining))
                 : double.PositiveInfinity;
-            if ((kind == InstallationKind.OccupiedStation && !scheduledSeatQa) ||
+            if ((kind == InstallationKind.OccupiedStation && !SupportsOccupiedStation) ||
                 !float.IsFinite(yaw) || supportFloors.ReservePlacement(point, now, expiresAt,
                     out var footprint) != MapPlacementResult.Placed) return false;
             var root = new GameObject(kind.ToString());

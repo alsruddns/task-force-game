@@ -138,7 +138,8 @@ namespace TaskForce.Rts
             {
                 if (!CheckpointPoint(placed.position, placed.floor) || !ReservePreview(placed.position, placed.floor, occupied) ||
                     placed.charging.Any(unit => !owners.ContainsKey(unit)) ||
-                    (placed.kind == InstallationKind.OccupiedStation && !scheduledSeatQa)) return false;
+                    (placed.kind == InstallationKind.OccupiedStation &&
+                        (!SupportsOccupiedStation || (placed.stationRunning && !StationResourceQaEnabled)))) return false;
                 if (!string.IsNullOrEmpty(placed.occupant))
                 {
                     if (!seated.Add(placed.occupant) || !owners.TryGetValue(placed.occupant, out var seatedMember)) return false;

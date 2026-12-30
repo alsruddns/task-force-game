@@ -696,7 +696,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(rerolls.Length, Is.EqualTo(85));
 
             var policy = new FarmPolicy();
-            var fresh = new FarmSession(policy, 7, 123, fixedGenerators: 2, approvedInstallations: true);
+            var fresh = new FarmSession(policy, 7, 123, fixedGenerators: 2, installationVersion: FarmInstallationVersion.ReservedStation);
             var placed = new List<string>();
             fresh.Advance(0, Resolve, Place);
             Assert.That(fresh.GeneratorCount, Is.EqualTo(2));
@@ -707,6 +707,20 @@ namespace TaskForce.Rts.Tests
             var restored = fresh.RestorePreview(fresh.Capture(new CheckpointRandom(3)));
             Assert.That(restored.Advance(0, Resolve, Place), Is.False);
             Assert.That(restored.InstallationPlaced, Is.EqualTo(4));
+
+            var active = new FarmSession(policy, 7, 123, fixedGenerators: 2,
+                installationVersion: FarmInstallationVersion.OccupiedStation);
+            var reservedPlacements = placed.ToArray();
+            placed.Clear();
+            active.Advance(0, Resolve, Place);
+            Assert.That(active.InstallationSkippedReserved, Is.Zero);
+            Assert.That(active.InstallationPlaced, Is.EqualTo(5));
+            Assert.That(placed.Count(id => id == EquipmentContent.OccupiedStationId), Is.EqualTo(1));
+            Assert.That(placed.Where(id => id != EquipmentContent.OccupiedStationId), Is.EqualTo(reservedPlacements));
+            var activeState = active.Capture(new CheckpointRandom(3));
+            Assert.That(active.RestorePreview(activeState), Is.Not.Null);
+            activeState.installationSkippedReserved = 1;
+            Assert.That(active.RestorePreview(activeState), Is.Null);
 
             var old = new FarmSession(policy, 7, 123);
             old.Advance(0, Resolve, Place);

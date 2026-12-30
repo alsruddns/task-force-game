@@ -6,6 +6,7 @@ namespace TaskForce.Rts
 {
     internal enum FarmPlacement { Spawned, Unsupported, NoPosition }
     internal enum FarmEquipmentVersion { Legacy, Approved, ShockGuard, AutomaticDisplay, PrecisionDisplay, CloseAndSupportDisplay }
+    internal enum FarmInstallationVersion { Legacy, ReservedStation, OccupiedStation }
     internal enum FarmOtherGearVersion { Legacy, Approved, Enhancement }
     internal enum FarmPartsVersion { Legacy, Reservations, FrameOnly, Approved, AdvancedOptic, ApprovedGrips, DisplayUtilityParts, ShotgunAmmoPart }
 
@@ -48,7 +49,9 @@ namespace TaskForce.Rts
         private readonly int regions;
         private CheckpointRandom random;
         private int next;
-        private bool approvedBasicSupply, approvedInstallations;
+        private bool approvedBasicSupply;
+        private FarmInstallationVersion installationVersion;
+        private bool HasApprovedInstallations => installationVersion != FarmInstallationVersion.Legacy;
         private FarmOtherGearVersion otherGearVersion;
         private bool HasApprovedOtherGear => otherGearVersion != FarmOtherGearVersion.Legacy;
         // Version 1 reserved fuel tickets. Version 2 places fuel without changing the draw table.
@@ -97,7 +100,7 @@ namespace TaskForce.Rts
 
         internal string DiagnosticRoundTag(int seconds)
         {
-            if (!(approvedBasicSupply && approvedInstallations && HasApprovedOtherGear && specialSupplyVersion > 0 &&
+            if (!(approvedBasicSupply && HasApprovedInstallations && HasApprovedOtherGear && specialSupplyVersion > 0 &&
                 HasApprovedEquipment && UsesPartsReservationLedger)) return "legacy_or_partial";
             if (seconds < ScheduledLootSession.TierThreeAt) return "approved_115";
             return seconds - policy.intervalSeconds < ScheduledLootSession.TierThreeAt
@@ -148,7 +151,7 @@ namespace TaskForce.Rts
         };
 
         internal FarmSession(FarmPolicy policy, int regions, int seed, int fixedGenerators = 0,
-            bool approvedBasicSupply = false, bool approvedInstallations = false,
+            bool approvedBasicSupply = false, FarmInstallationVersion installationVersion = FarmInstallationVersion.Legacy,
             FarmOtherGearVersion otherGearVersion = FarmOtherGearVersion.Legacy,
             bool approvedSpecialSupplies = false, FarmEquipmentVersion equipmentVersion = FarmEquipmentVersion.Legacy,
             FarmPartsVersion partsVersion = FarmPartsVersion.Legacy)
@@ -157,7 +160,7 @@ namespace TaskForce.Rts
             this.policy = policy;
             this.regions = regions;
             this.approvedBasicSupply = approvedBasicSupply;
-            this.approvedInstallations = approvedInstallations;
+            this.installationVersion = installationVersion;
             this.otherGearVersion = otherGearVersion;
             specialSupplyVersion = approvedSpecialSupplies ? 2 : 0;
             this.equipmentVersion = equipmentVersion;
@@ -173,7 +176,7 @@ namespace TaskForce.Rts
             cycles = Cycles, next = next, levelThree = LevelThreeCount, generators = GeneratorCount,
             guaranteed = GuaranteedRolls, spawned = Spawned, consumables = SpawnedConsumables,
             missing = MissingDefinitions, unplaced = Unplaced, basicSupplyVersion = approvedBasicSupply ? 1 : 0,
-            installationVersion = approvedInstallations ? 1 : 0, installationPlaced = InstallationPlaced,
+            installationVersion = (int)this.installationVersion, installationPlaced = InstallationPlaced,
             installationSkippedReserved = InstallationSkippedReserved, otherEquipmentVersion = (int)otherGearVersion,
             otherEquipmentPlaced = OtherEquipmentPlaced, otherEquipmentTierThree = otherEquipmentTierThree
                 .OrderBy(entry => entry.Key, StringComparer.Ordinal)
@@ -211,9 +214,11 @@ namespace TaskForce.Rts
                 saved.guaranteed != (saved.basicSupplyVersion == 1
                     ? (long)saved.cycles * ScheduledLootSession.SlotCount(LootGroup.Basic, 0)
                     : saved.cycles == 0 ? 0 : policy.startingRolls + (long)(saved.cycles - 1) * policy.repeatRolls) ||
-                saved.installationVersion is < 0 or > 1 || saved.installationPlaced < 0 || saved.installationSkippedReserved < 0 ||
+                saved.installationVersion is < 0 or > (int)FarmInstallationVersion.OccupiedStation ||
+                saved.installationPlaced < 0 || saved.installationSkippedReserved < 0 ||
+                (saved.installationVersion == (int)FarmInstallationVersion.OccupiedStation && saved.installationSkippedReserved != 0) ||
                 (long)saved.installationPlaced + saved.installationSkippedReserved >
-                    (saved.installationVersion == 1 ? (long)saved.cycles * ScheduledLootSession.SlotCount(LootGroup.Installation, 0) : 0) ||
+                    (saved.installationVersion > 0 ? (long)saved.cycles * ScheduledLootSession.SlotCount(LootGroup.Installation, 0) : 0) ||
                 saved.installationPlaced > saved.spawned - saved.consumables ||
                 saved.otherEquipmentVersion is < 0 or > (int)FarmOtherGearVersion.Enhancement || saved.otherEquipmentPlaced < 0 ||
                 saved.otherEquipmentPlaced > (saved.otherEquipmentVersion > 0
@@ -250,7 +255,7 @@ namespace TaskForce.Rts
             restored.next = saved.next;
             restored.Cycles = saved.cycles;
             restored.approvedBasicSupply = saved.basicSupplyVersion == 1;
-            restored.approvedInstallations = saved.installationVersion == 1;
+            restored.installationVersion = (FarmInstallationVersion)saved.installationVersion;
             restored.otherGearVersion = (FarmOtherGearVersion)saved.otherEquipmentVersion;
             restored.OtherEquipmentPlaced = saved.otherEquipmentPlaced;
             restored.specialSupplyVersion = saved.specialSupplyVersion;
@@ -297,7 +302,7 @@ namespace TaskForce.Rts
                 return false;
 
             bool[] active = { saved.basicSupplyVersion == 1, saved.specialSupplyVersion > 0, saved.equipmentVersion > 0,
-                saved.partsReservationVersion > 0, saved.otherEquipmentVersion > 0, saved.installationVersion == 1 };
+                saved.partsReservationVersion > 0, saved.otherEquipmentVersion > 0, saved.installationVersion > 0 };
             long placed = ledger.legacy.piles;
             for (int i = 0; i < ledger.scheduled.Length; i++)
             {
@@ -383,7 +388,7 @@ namespace TaskForce.Rts
                         i < regional ? i / policy.minimumPerRegion : -1, seconds, level), resolve, place);
                 foreach (var group in policy.extraGroups)
                 {
-                    if (approvedInstallations && group.id == "deployables") continue;
+                    if (HasApprovedInstallations && group.id == "deployables") continue;
                     int chance = level == 3 ? group.lateChance : group.earlyChance;
                     for (int i = 0; i < policy.groupAttempts; i++)
                     {
@@ -394,7 +399,7 @@ namespace TaskForce.Rts
                         Generate(new Roll(group.id, entry, -1, seconds, level), resolve, place);
                     }
                 }
-                if (approvedInstallations) GenerateInstallations(seconds, level, resolve, place);
+                if (HasApprovedInstallations) GenerateInstallations(seconds, level, resolve, place);
                 else if (placeSupport != null) Spawned += placeSupport(seconds);
                 if (HasApprovedOtherGear) GenerateOtherEquipment(seconds, place);
                 if (specialSupplyVersion > 0) GenerateSpecialSupplies(seconds, place);
@@ -412,7 +417,7 @@ namespace TaskForce.Rts
             for (int draw = 0; draw < ScheduledLootSession.SlotCount(LootGroup.Installation, seconds); draw++)
             {
                 var candidate = PickInstallation(FarmPolicy.ApprovedInstallationLoot, choices.Next(100));
-                if (candidate.Id == EquipmentContent.OccupiedStationId)
+                if (candidate.Id == EquipmentContent.OccupiedStationId && installationVersion == FarmInstallationVersion.ReservedStation)
                 {
                     InstallationSkippedReserved++;
                     RecordLoot(LootGroup.Installation, FarmPlacement.Unsupported);

@@ -44,9 +44,13 @@ namespace TaskForce.Rts
 
     public sealed partial class Encounter
     {
+        private bool SupportsOccupiedStation => scheduledSeatQa || (IsProductionSurvival && ScheduledLoot == null);
+        internal bool StationResourceQaEnabled => scheduledSeatQa;
+
         internal bool CanBoardStation(Combatant actor, InstalledStructure value)
         {
-            if (value?.Kind != InstallationKind.OccupiedStation || value.Occupant != null || !CanUseInstallation(actor, value))
+            if (!SupportsOccupiedStation || value?.Kind != InstallationKind.OccupiedStation ||
+                value.Occupant != null || !CanUseInstallation(actor, value))
                 return false;
             return actor.InstallationOwner.Navigation.IsReady && actor.InstallationOwner.Navigation.OccupiedStation == null &&
                 (actor.transform.position - value.transform.position).sqrMagnitude <= PlacementReach * PlacementReach &&
@@ -67,7 +71,8 @@ namespace TaskForce.Rts
 
         internal bool ToggleStationResource(Combatant actor, InstalledStructure value)
         {
-            if (actor == null || value == null || value.Occupant != actor || !value.Active || !actor.CanReceiveMatchEffects)
+            if (!StationResourceQaEnabled || actor == null || value == null || value.Occupant != actor ||
+                !value.Active || !actor.CanReceiveMatchEffects)
                 return false;
             value.SetStationRunning(!value.StationRunning);
             return true;

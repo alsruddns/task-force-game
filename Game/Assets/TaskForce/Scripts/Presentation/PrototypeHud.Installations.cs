@@ -159,10 +159,11 @@ namespace TaskForce.Rts
             RefreshStoragePanel();
             installationRecover.gameObject.SetActive(selected && value.Kind != InstallationKind.Campfire);
             bool station = selected && value.Kind == InstallationKind.OccupiedStation;
-            if (stationResource.gameObject.activeSelf != station)
+            bool resourceControl = station && encounter.StationResourceQaEnabled;
+            if (stationResource.gameObject.activeSelf != resourceControl)
             {
-                stationResource.gameObject.SetActive(station);
-                PositionTop((RectTransform)installationCancel.transform, 8, 95, station ? 140 : 284, 28);
+                stationResource.gameObject.SetActive(resourceControl);
+                PositionTop((RectTransform)installationCancel.transform, 8, 95, resourceControl ? 140 : 284, 28);
             }
             installationToggle.gameObject.SetActive(selected &&
                 value.Kind is InstallationKind.Light or InstallationKind.Generator or InstallationKind.SupplyStorage or InstallationKind.OccupiedStation);

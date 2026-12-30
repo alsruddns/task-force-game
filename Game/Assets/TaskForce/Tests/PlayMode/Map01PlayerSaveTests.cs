@@ -9626,6 +9626,105 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ProductionMountedInstallationFarmsCancelsSeatsRecoversAndRestores()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            yield return null;
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var member = command.SquadMembers[0];
+            var companion = command.SquadMembers[1];
+            var actor = member.GetComponent<Combatant>();
+            var pad = Map01Probe.CampfirePad;
+            encounter.AdvanceFarm(2100);
+            var crate = encounter.SupplyCrates.FirstOrDefault(value => value.Source == SupplySource.Farm &&
+                !value.IsEmpty && value.Equipment?.Id == EquipmentContent.OccupiedStationId);
+            Assert.That(crate, Is.Not.Null);
+            Assert.That(crate.ItemCount, Is.EqualTo(1));
+            Assert.That(member.Navigation.Agent.Warp(crate.Position), Is.True);
+            Assert.That(encounter.TakeTargetedSupply(member, crate, crate.Revision), Is.EqualTo(SupplyActionResult.Collected));
+            var item = member.Inventory.At(0);
+            Assert.That(item.Definition.StackLimit, Is.EqualTo(1));
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, pad, Vector3.back), Is.True);
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(companion, pad, Vector3.forward), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+
+            Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.AimItem));
+            Assert.That(command.PlaceInventoryFlare(member, 0, item, pad), Is.EqualTo(SupplyActionResult.Installing));
+            double started = Time.timeAsDouble;
+            encounter.AdvanceInstallations(started + 2.49, .01f);
+            Assert.That(encounter.Installations, Is.Empty);
+            Assert.That(command.CancelSelectedTreatment(), Is.True);
+            Assert.That(member.Inventory.At(0), Is.SameAs(item));
+            Assert.That(command.PlaceInventoryFlare(member, 0, item, pad), Is.EqualTo(SupplyActionResult.Installing));
+            encounter.AdvanceInstallations(Time.timeAsDouble + 2.51, .01f);
+            var station = encounter.Installations.Single();
+            var stationId = station.EntityId;
+            Assert.That(station.Owner, Is.SameAs(member));
+            Assert.That(station.BaseMaximumHealth, Is.EqualTo(300));
+            Assert.That(station.Energy, Is.EqualTo(300));
+            Assert.That(member.Inventory.At(0), Is.Null);
+            station.Damage(20);
+            double damagedHealth = station.Health;
+            Assert.That(damagedHealth, Is.LessThan(station.MaximumHealth));
+
+            command.GetComponent<RtsInputController>().SelectInstallation(station);
+            yield return null;
+            Click("Operate installation");
+            Assert.That(station.Occupant, Is.SameAs(actor));
+            Assert.That(encounter.ToggleStationSeat(companion.GetComponent<Combatant>(), station), Is.False);
+            Assert.That(encounter.BeginRecovery(actor, station, Time.timeAsDouble), Is.False);
+            Assert.That(GameObject.Find("Station resource cycle"), Is.Null);
+            Assert.That(encounter.ToggleStationResource(actor, station), Is.False);
+
+            const string save = "Production mounted installation";
+            yield return SaveGeneratorAndReturn(profile, save);
+            (command, _) = ContinueGeneratorSave(profile, save);
+            yield return null;
+            encounter = command.ActiveEncounter;
+            member = command.SquadMembers[0];
+            actor = member.GetComponent<Combatant>();
+            station = encounter.Installations.Single();
+            Assert.That(station.EntityId, Is.EqualTo(stationId));
+            Assert.That(station.Item.InstanceId, Is.EqualTo(item.InstanceId));
+            Assert.That(station.Owner, Is.SameAs(member));
+            Assert.That(station.Occupant, Is.SameAs(actor));
+            Assert.That(station.Health, Is.InRange(damagedHealth, damagedHealth + 2));
+            Assert.That(station.Energy, Is.EqualTo(300));
+            Assert.That(station.StationRunning, Is.False);
+
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            command.GetComponent<RtsInputController>().SelectInstallation(station);
+            yield return null;
+            Click("Operate installation");
+            Assert.That(station.Occupant, Is.Null);
+            yield return null;
+            Click("Recover installation");
+            encounter.AdvanceInstallations(Time.timeAsDouble + 2.1, .01f);
+            Assert.That(encounter.Installations, Is.Empty);
+            var recovered = member.Inventory.At(0);
+            Assert.That(recovered.InstanceId, Is.EqualTo(item.InstanceId));
+            Assert.That(recovered.InstallationHealth, Is.EqualTo(station.Health));
+            Assert.That(recovered.InstallationEnergy, Is.EqualTo(300));
+            Assert.That(command.PlaceInventoryFlare(member, 0, recovered, pad), Is.EqualTo(SupplyActionResult.Installing));
+            encounter.AdvanceInstallations(Time.timeAsDouble + 2.51, .01f);
+            station = encounter.Installations.Single();
+            station.Damage(10000);
+            Assert.That(station.WasDestroyed, Is.True);
+            Assert.That(encounter.Installations, Is.Empty);
+            Assert.That(member.Inventory.At(0), Is.Null);
+            Assert.That(encounter.CaptureCheckpoint(out var afterRemoval), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(afterRemoval.entities.installations, Is.Empty);
+        }
+
+        [UnityTest]
         public IEnumerator OccupiedInstallationLootUiAndSaveKeepOneSeatAndResourceState()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
@@ -10993,7 +11092,7 @@ namespace TaskForce.Rts.Tests
             yield return null;
             encounter = command.ActiveEncounter;
             Assert.That(encounter, Is.Not.Null);
-            Assert.That(saved.entities.farm.installationVersion, Is.EqualTo(1));
+            Assert.That(saved.entities.farm.installationVersion, Is.EqualTo((int)FarmInstallationVersion.OccupiedStation));
             Assert.That(encounter.Farming.InstallationPlaced, Is.EqualTo(initial.Length));
             Assert.That(encounter.Farming.InstallationSkippedReserved, Is.EqualTo(startReserved));
             Assert.That(command.SquadMembers.Single().Inventory.At(0).InstanceId, Is.EqualTo(item.InstanceId));
@@ -11012,7 +11111,7 @@ namespace TaskForce.Rts.Tests
             encounter.AdvanceFarm(420);
             Assert.That(encounter.Farming.GeneratorCount, Is.LessThanOrEqualTo(2));
             Assert.That(InstallationsOnGround().Count(crate => crate.Equipment.Id == "generator"), Is.EqualTo(encounter.Farming.GeneratorCount));
-            Assert.That(InstallationsOnGround().Sum(crate => crate.Equipment.Id == "mounted" ? 1 : 0), Is.Zero);
+            Assert.That(encounter.Farming.InstallationSkippedReserved, Is.Zero);
             Debug.Log($"TFCORE38E: start={initial.Length}/5; next={next.Length}/5; afterThird={encounter.Farming.InstallationPlaced}/15; reserved={encounter.Farming.InstallationSkippedReserved}; generators={encounter.Farming.GeneratorCount}; pickup={item.Definition.Id}.");
 
             SupplyCrate[] InstallationsOnGround() => encounter.SupplyCrates.Where(crate =>
@@ -11022,7 +11121,6 @@ namespace TaskForce.Rts.Tests
             {
                 foreach (var crate in crates)
                 {
-                    Assert.That(crate.Equipment.Id, Is.Not.EqualTo("mounted"));
                     var row = crate.CaptureSupply(Time.timeAsDouble, 1);
                     Assert.That(row.items.Length, Is.EqualTo(crate.Equipment.Id == "barricade" ? 2 : 1));
                 }
