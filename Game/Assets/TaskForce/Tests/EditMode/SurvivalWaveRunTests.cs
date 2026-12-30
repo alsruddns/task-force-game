@@ -362,7 +362,11 @@ namespace TaskForce.Rts.Tests
                 Assert.That(levelFour.GroupBy(value => value).Select(group => group.Count()), Is.All.EqualTo(2));
                 Assert.That(previewRows.Count(request => request.Grade == 3), Is.EqualTo(settings.waves[wave - 1].level4 - levelFour.Length));
                 Assert.That(previewRows.Select(request => request.Point.Id), Is.EqualTo(liveRows.Select(request => request.Point.Id)));
-                Assert.That(liveRows.All(request => request.Monster.Habitat == MonsterHabitat.Ground), Is.True);
+                Assert.That(liveRows.All(request => request.Monster.Habitat == MonsterHabitat.Ground &&
+                    request.CanDispatchToFactory), Is.True);
+                Assert.That(previewRows.Where(request => request.Monster.Habitat != MonsterHabitat.Ground)
+                    .All(request => !request.CanDispatchToFactory), Is.True);
+                Assert.That(liveRows.Count, Is.EqualTo(settings.waves[wave - 1].Total));
             }
         }
 

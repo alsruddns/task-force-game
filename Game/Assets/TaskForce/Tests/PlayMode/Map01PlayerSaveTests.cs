@@ -4633,6 +4633,45 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator RegularWaveFactoryRejectsDefinitionsWithoutALiveCreatureAndKeepsSaveCounts()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var map = command.MinimapLayout;
+            Assert.That(MapRoute.TryGround(map.wavePoints[0], out var ground), Is.True);
+            var point = new SurvivalWaveRun.SpawnPoint(Map01Layout.WaveId(0), ground);
+            var catalog = MonsterCatalog.Live;
+            var ids = new[] { "infected-crow", "mutant-bat", "flying-experiment", "storm-wyvern", "abyss-worm" };
+            int actorCount = encounter.Actors.Count;
+            foreach (var id in ids)
+            {
+                var definition = catalog.Find(id);
+                Assert.That(definition, Is.Not.Null, id);
+                var request = new SurvivalWaveRun.SpawnRequest(5, definition.Grade, point, definition);
+                Assert.That(encounter.SpawnSurvivalWaveMonster(request), Is.False, id);
+            }
+
+            var draft = catalog.Find("infected-dog");
+            Assert.That(encounter.SpawnSurvivalWaveMonster(
+                new SurvivalWaveRun.SpawnRequest(5, draft.Grade + 1, point, draft)), Is.False);
+            Assert.That(encounter.Actors.Count, Is.EqualTo(actorCount));
+            Assert.That(encounter.NeutralCreatures, Is.Empty);
+            Assert.That(encounter.SurvivalWaves.Generated.Total, Is.Zero);
+            Assert.That(encounter.SurvivalWaves.Active.Total, Is.Zero);
+            Assert.That(encounter.CaptureCheckpoint(out var saved), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(saved.entities.monsters, Is.Empty);
+            Assert.That(saved.entities.version, Is.EqualTo(WorldCheckpoint.LegacyVersion));
+            Assert.That(encounter.PreviewCheckpoint(saved, out _), Is.EqualTo(CheckpointStatus.Ok));
+        }
+
+        [UnityTest]
         public IEnumerator CreatureNavigationLeavesGroundDestinationWithTheNativeAgent()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

@@ -37,8 +37,9 @@ namespace TaskForce.Rts
 
         internal void AdvanceSurvivalWaves(double seconds) => SurvivalWaves?.Advance(seconds, survivalSpawn);
 
-        private bool SpawnSurvivalWaveMonster(SurvivalWaveRun.SpawnRequest request)
+        internal bool SpawnSurvivalWaveMonster(SurvivalWaveRun.SpawnRequest request)
         {
+            if (!request.CanDispatchToFactory) return false;
             var enemy = SpawnResolved(request.Point.Position, monster: request.Monster);
             if (enemy == null) return false;
             enemy.SpawnWave = request.Wave;

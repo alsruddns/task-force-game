@@ -90,6 +90,8 @@ namespace TaskForce.Rts
                 Point = point;
                 Monster = monster;
             }
+            internal bool CanDispatchToFactory => Monster?.CanSpawn == true && Monster.Grade == Grade;
+
             internal bool TryGetNeutralPlacement(Rect bounds, out NeutralCreaturePlacement placement)
             {
                 placement = default;
@@ -125,7 +127,7 @@ namespace TaskForce.Rts
         internal SurvivalWaveRun(SurvivalWaveSettings settings, int seed, SpawnPoint[] points, MonsterCatalog catalog)
             : this(settings, seed, points, catalog, compositionPreview: false) { }
 
-        // Sends IDs to a preview sink only. The live constructor remains ground-only.
+        // The preview can include definitions that do not yet have a regular creature factory.
         internal static SurvivalWaveRun CreateCompositionPreview(SurvivalWaveSettings settings, int seed,
             SpawnPoint[] points, MonsterCatalog catalog) => new(settings, seed, points, catalog, compositionPreview: true);
 
@@ -164,14 +166,17 @@ namespace TaskForce.Rts
             if (rows[^1].level1 != rows[^1].Total || rows[^1].Total < CandidateCount)
                 throw new ArgumentException("The final wave must cover all points with grade-one monsters.");
 
-            groundByGrade = Enumerable.Range(1, 4).Select(grade => catalog.Definitions
-                .Where(value => value.Grade == grade && value.CanSpawn && value.Habitat == MonsterHabitat.Ground)
+            // Share the factory gate for all live habitats. Only the preview can use unready non-ground definitions.
+            var eligible = catalog.Definitions.Where(value => value.CanSpawn ||
+                (compositionPreview && value.Habitat != MonsterHabitat.Ground)).ToArray();
+            groundByGrade = Enumerable.Range(1, 4).Select(grade => eligible
+                .Where(value => value.Grade == grade && value.Habitat == MonsterHabitat.Ground)
                 .OrderBy(value => value.Id, StringComparer.Ordinal).ToArray()).ToArray();
-            airByGrade = Enumerable.Range(1, 3).Select(grade => catalog.Definitions
-                .Where(value => compositionPreview && value.Grade == grade && value.Habitat == MonsterHabitat.Air)
+            airByGrade = Enumerable.Range(1, 3).Select(grade => eligible
+                .Where(value => value.Grade == grade && value.Habitat == MonsterHabitat.Air)
                 .OrderBy(value => value.Id, StringComparer.Ordinal).ToArray()).ToArray();
-            var wyvern = catalog.Find("storm-wyvern");
-            var worm = catalog.Find("abyss-worm");
+            var wyvern = Array.Find(eligible, value => value.Id == "storm-wyvern");
+            var worm = Array.Find(eligible, value => value.Id == "abyss-worm");
             levelFourByWave = new MonsterDefinition[rows.Length][];
             cappedRows = new WaveGradeCounts[rows.Length];
             cappedPrefixes = new WaveGradeCounts[rows.Length + 1];
@@ -180,7 +185,7 @@ namespace TaskForce.Rts
                 var row = rows[i];
                 long start = (i + 1L) * interval;
                 var levelFourPool = groundByGrade[3].AsEnumerable();
-                if (compositionPreview && row.level4 > 0)
+                if (row.level4 > 0)
                 {
                     if (AirWaveSeconds.Contains(start) && wyvern is { Grade: 4, Habitat: MonsterHabitat.Air })
                         levelFourPool = levelFourPool.Append(wyvern);
