@@ -46,7 +46,7 @@ namespace TaskForce.Rts
         {
             if (version != CurrentVersion || rules != CurrentRules || kind is not (DevelopmentKind or PlayerKind) ||
                 gameVersion != Application.version || mapId != SurvivalMatchRecord.MapId ||
-                modeId != SurvivalMatchRecord.ModeId || world.version != WorldTimeState.CurrentVersion ||
+                modeId != SurvivalMatchRecord.ModeId || !world.SupportedVersion ||
                 weather.version != WeatherState.CurrentVersion || (wind.version != 0 && wind.version != WindState.CurrentVersion) ||
                 waves.version != SurvivalWaveState.CurrentVersion ||
                 roaming.version != RoamingState.CurrentVersion || evacuation.version != MapEvacuationState.CurrentVersion)
@@ -63,7 +63,7 @@ namespace TaskForce.Rts
                 !double.IsFinite(elapsed) || elapsed < 0 || elapsed != evacuation.elapsed ||
                 (wind.version != 0 && !wind.Matches(new WindCycle(matchSeed).At(elapsed))) ||
                 !SurvivalObjectiveRules.ValidCompleted(completedObjectives) || !WithinRun(weather.elapsed) || !WithinRun(waves.elapsed) || !WithinRun(roaming.elapsed) ||
-                !double.IsFinite(world.cycleSeconds) || world.cycleSeconds < 0 ||
+                !world.ValidOffset ||
                 evacuation.settings?.Valid != true || modifierIds == null || !modifierIds.SequenceEqual(Modifiers(world, weather)) ||
                 !weather.options.IsValid || !weather.hasPlans || weather.plannedSeed != weather.seed ||
                 !weather.plannedOptions.Equals(weather.options) || weather.plannedIntervalSeconds <= 0 ||

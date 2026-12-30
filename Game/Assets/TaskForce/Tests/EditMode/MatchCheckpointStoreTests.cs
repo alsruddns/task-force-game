@@ -28,6 +28,27 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void WorldClockLegacyFileIsAcceptedWithoutRewritingAndNewSaveKeepsMigratedTime()
+        {
+            var value = Example();
+            value.world = new WorldTimeState(495);
+            Assert.That(store.Write(Slot, value), Is.EqualTo(CheckpointStatus.Ok));
+            string original = File.ReadAllText(PathToSlot);
+            Assert.That(store.Read(Slot, out var read), Is.EqualTo(CheckpointStatus.Ok));
+            var clock = new WorldClock(new System.Random(1));
+            Assert.That(clock.TryRestore(read.world), Is.True);
+            Assert.That(clock.MinuteOfDay, Is.EqualTo(180));
+            Assert.That(File.ReadAllText(PathToSlot), Is.EqualTo(original));
+            read.world = clock.Snapshot;
+            Assert.That(store.Write(Slot, read), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(store.Read(Slot, out var converted), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(converted.world.version, Is.EqualTo(WorldTimeState.CurrentVersion));
+            Assert.That(clock.TryRestore(converted.world), Is.True);
+            Assert.That(clock.MinuteOfDay, Is.EqualTo(180));
+            Assert.That(File.ReadAllText(PathToSlot + ".bak"), Is.EqualTo(original));
+        }
+
+        [Test]
         public void AtomicReplacementListsCurrentMetadataAndRetainsPriorVersion()
         {
             var value = Example();

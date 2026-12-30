@@ -74,7 +74,7 @@ namespace TaskForce.Rts
             catch (Exception error) { Stop(2, error.Message); }
         }
 
-        private WorldClock NewWorld() => new(layout.worldTime, new System.Random(Seed ^ 0x3a6d19));
+        private WorldClock NewWorld() => new(new System.Random(Seed ^ 0x3a6d19));
 
         private void Update()
         {

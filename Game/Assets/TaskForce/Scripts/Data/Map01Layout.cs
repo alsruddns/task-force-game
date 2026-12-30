@@ -5,7 +5,6 @@ namespace TaskForce.Rts
 {
     public sealed class Map01Layout : ScriptableObject
     {
-        public WorldTimeSettings worldTime = new();
         public WeatherSettings weather = new();
         public RegionalWeatherSettings regionalWeather = new();
         public SurvivalWaveSettings survivalWaves = new();

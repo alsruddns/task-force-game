@@ -77,7 +77,7 @@ namespace TaskForce.Rts
         private Text worldTimeLabel, weatherLabel, windLabel, windCountdown;
         private (bool Korean, WindDirection Direction, int Speed, int? Seconds)? shownWind;
         private (bool Korean, WeatherKind Kind, int Level, string Region, int Remaining)? shownWeather;
-        private (bool Korean, bool Night, int Current, int Remaining)? shownWorldTime;
+        private (bool Korean, bool Night, bool Permanent, int Minute)? shownWorldTime;
 
         private DisplayCanvasScale hudScaling;
         internal Canvas GameplayCanvas => objectivePanel.GetComponentInParent<Canvas>();
@@ -774,17 +774,13 @@ namespace TaskForce.Rts
         {
             var clock = command.ActiveEncounter?.WorldTime;
             if (worldTimeLabel == null || clock == null) return;
-            var stamp = (UiText.IsKorean, clock.IsNight, (int)clock.Snapshot.cycleSeconds,
-                (int)System.Math.Ceiling(clock.SecondsToTransition ?? -1));
+            var stamp = (UiText.IsKorean, clock.IsNight, clock.Snapshot.permanentNight, clock.MinuteOfDay);
             if (shownWorldTime == stamp) return;
             shownWorldTime = stamp;
-            var (_, night, current, remaining) = stamp;
+            var (_, night, permanent, minute) = stamp;
             worldTimeLabel.transform.parent.gameObject.SetActive(true);
-            if (remaining < 0)
-                worldTimeLabel.text = UiText.Get("WorldClockPermanent", UiText.Get("WorldPermanentNight"), current / 60, current % 60);
-            else
-                worldTimeLabel.text = UiText.Get("WorldClock", UiText.Get(night ? "WorldNight" : "WorldDay"),
-                    current / 60, current % 60, remaining / 60, remaining % 60, UiText.Get(night ? "WorldDay" : "WorldNight"));
+            string phase = permanent ? "WorldPermanentNight" : night ? "WorldNight" : "WorldDay";
+            worldTimeLabel.text = UiText.Get("WorldClockPermanent", UiText.Get(phase), minute / 60, minute % 60);
         }
 
         private void RefreshWeatherStatus()

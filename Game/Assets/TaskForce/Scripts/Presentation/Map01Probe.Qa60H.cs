@@ -88,7 +88,7 @@ namespace TaskForce.Rts
                 if (!Check60H(unit.Inventory.TryReceiveLoose(items) && unit.Inventory.MoveGeneral(0, 2, 1) &&
                     Press("Inventory Sort") && unit.Inventory.ItemsAt(0).Count == 2, "inventory sort")) yield break;
 
-                if (!Check60H(encounter.WorldTime.TryRestore(new WorldTimeState(179.9)) &&
+                if (!Check60H(encounter.WorldTime.TryRestore(WorldTimeState.At(WorldClock.AtHour(18) - .1)) &&
                     !encounter.WorldTime.IsNight, "day clock")) yield break;
                 encounter.WorldTime.Advance(.2);
                 if (!Check60H(encounter.WorldTime.IsNight && Press("Pause Match") && Press("Open Display Options") &&

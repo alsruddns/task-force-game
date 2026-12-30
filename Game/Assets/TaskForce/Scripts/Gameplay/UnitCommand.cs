@@ -393,6 +393,7 @@ namespace TaskForce.Rts
 
         private void LateUpdate()
         {
+            ApplySceneLighting();
             var encounter = ActiveEncounter;
             uint allowed = Display.AutomaticPickupEnabled ? Display.AutomaticPickupItems : 0;
             double now = Time.timeAsDouble;

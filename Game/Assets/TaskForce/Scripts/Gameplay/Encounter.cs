@@ -355,7 +355,7 @@ namespace TaskForce.Rts
                     ? SurvivalMatchRecord.CurrentBalanceVersion : null;
                 wind = new WindCycle(matchSeed);
                 // An independent stream keeps the existing farming sequence stable.
-                WorldTime = new WorldClock(map?.worldTime ?? new WorldTimeSettings(), new System.Random(matchSeed ^ 0x3a6d19));
+                WorldTime = new WorldClock(new System.Random(matchSeed ^ 0x3a6d19));
                 var registered = map?.regions ?? System.Array.Empty<Map01Layout.Region>();
                 var regionalSettings = map?.regionalWeather ?? new RegionalWeatherSettings();
                 if (map != null)

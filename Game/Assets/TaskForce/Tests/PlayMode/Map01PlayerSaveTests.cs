@@ -10371,6 +10371,109 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01WorldTimeLightsTheActualSceneAndContinuesALegacyClock()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(command.HasEnvironmentSun, Is.True);
+            Assert.That(Object.FindFirstObjectByType<RtsCameraController>().ViewCamera, Is.Not.Null);
+            command.Display = new GameDisplayOptions();
+            var cameraSettings = command.Display.CameraScene;
+            var normalSettings = cameraSettings;
+            normalSettings.daylight = SceneLightLevel.Normal;
+            command.Display.SetCameraScene(normalSettings);
+            command.ApplySceneLighting();
+            float authoredSun = command.DiagnosticSunIntensity;
+            float authoredSky = RenderSettings.ambientSkyColor.r;
+            Assert.That(authoredSky, Is.GreaterThan(0));
+
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var clock = encounter.WorldTime;
+            var weather = encounter.Weather.Snapshot;
+            var wind = encounter.Wind;
+            var waves = encounter.SurvivalWaves.Snapshot;
+            double elapsed = encounter.Evacuation.Elapsed;
+            Click("Pause Match");
+            Assert.That(Time.timeScale, Is.Zero);
+            Assert.That(clock.TryRestore(WorldTimeState.At(WorldClock.AtHour(5))), Is.True);
+            yield return null;
+            Assert.That(command.DiagnosticSunIntensity, Is.EqualTo(authoredSun * .15f).Within(.001f));
+            Assert.That(RenderSettings.ambientSkyColor.r, Is.EqualTo(authoredSky * .35f).Within(.001f));
+            Assert.That(clock.MinuteOfDay, Is.EqualTo(300));
+
+            clock.Advance(37.5);
+            yield return null;
+            Assert.That(command.DiagnosticSunIntensity, Is.EqualTo(authoredSun * .575f).Within(.001f));
+            Assert.That(RenderSettings.ambientSkyColor.r, Is.EqualTo(authoredSky * .675f).Within(.001f));
+            Assert.That(GameObject.Find("World Clock").GetComponent<Text>().text,
+                Is.EqualTo(UiText.Get("WorldClockPermanent", UiText.Get("WorldDay"), 6, 0)));
+            yield return new WaitForSecondsRealtime(.1f);
+            Assert.That(clock.MinuteOfDay, Is.EqualTo(360));
+            Assert.That(encounter.Weather.Snapshot.elapsed, Is.EqualTo(weather.elapsed));
+            Assert.That(encounter.Wind, Is.EqualTo(wind));
+            Assert.That(encounter.SurvivalWaves.Snapshot.elapsed, Is.EqualTo(waves.elapsed));
+            Assert.That(encounter.Evacuation.Elapsed, Is.EqualTo(elapsed));
+
+            var brightSettings = normalSettings;
+            brightSettings.daylight = SceneLightLevel.Bright;
+            command.Display.SetCameraScene(brightSettings);
+            Assert.That(clock.TryRestore(WorldTimeState.At(WorldClock.AtHour(7))), Is.True);
+            yield return null;
+            Assert.That(command.DiagnosticSunIntensity, Is.EqualTo(authoredSun * 1.25f).Within(.001f));
+            Assert.That(RenderSettings.ambientSkyColor.r, Is.EqualTo(authoredSky * 1.25f).Within(.001f));
+            Assert.That(clock.TryRestore(WorldTimeState.At(WorldClock.AtHour(18))), Is.True);
+            yield return null;
+            Assert.That(command.DiagnosticSunIntensity, Is.EqualTo(authoredSun * .575f * 1.25f).Within(.001f));
+            Assert.That(clock.IsNight, Is.True);
+            Assert.That(clock.TryRestore(WorldTimeState.At(WorldClock.AtHour(19))), Is.True);
+            yield return null;
+            Assert.That(command.DiagnosticSunIntensity, Is.EqualTo(authoredSun * .15f * 1.25f).Within(.001f));
+
+            Assert.That(encounter.CaptureCheckpoint(out var legacy), Is.EqualTo(CheckpointStatus.Ok));
+            const string legacyName = "Legacy evening clock";
+            legacy.kind = MapMatchCheckpoint.PlayerKind;
+            legacy.slotName = legacyName;
+            legacy.world = new WorldTimeState(285);
+            var store = new MatchCheckpointStore(Path.Combine(folder, "Manual"));
+            string legacySlot = Guid.NewGuid().ToString("N");
+            Assert.That(store.Write(legacySlot, legacy), Is.EqualTo(CheckpointStatus.Ok));
+            string path = Path.Combine(folder, "Manual", legacySlot + ".checkpoint");
+            string original = File.ReadAllText(path);
+            command.Display.SetCameraScene(cameraSettings);
+            Click("Resume Match");
+            yield return null;
+
+            const string modernName = "Current evening clock";
+            yield return SaveGeneratorAndReturn(profile, modernName);
+            (command, _) = ContinueGeneratorSave(profile, legacyName);
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter, Is.Not.Null);
+            SkipRoamingFixture(encounter);
+            Assert.That(encounter.WorldTime.MinuteOfDay, Is.EqualTo(21 * 60));
+            Assert.That(encounter.WorldTime.IsNight, Is.True);
+            Assert.That(encounter.WorldTime.Snapshot.version, Is.EqualTo(WorldTimeState.CurrentVersion));
+            Assert.That(encounter.Weather.Snapshot.elapsed, Is.EqualTo(legacy.weather.elapsed));
+            Assert.That(encounter.Evacuation.Elapsed, Is.EqualTo(legacy.elapsed));
+            Assert.That(File.ReadAllText(path), Is.EqualTo(original));
+
+            yield return null;
+            const string migratedName = "Migrated evening clock";
+            yield return SaveGeneratorAndReturn(profile, migratedName);
+            MapMatchCheckpoint converted;
+            (command, converted) = ContinueGeneratorSave(profile, migratedName);
+            Assert.That(converted.world.version, Is.EqualTo(WorldTimeState.CurrentVersion));
+            Assert.That(command.ActiveEncounter.WorldTime.Snapshot.cycleSeconds, Is.EqualTo(converted.world.cycleSeconds));
+            Assert.That(File.ReadAllText(path), Is.EqualTo(original));
+        }
+
+        [UnityTest]
         public IEnumerator Map01FieldLightPanelTracksDepletionAndIndependentRestoredStates()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
@@ -10410,7 +10513,7 @@ namespace TaskForce.Rts.Tests
             Select(second);
             AssertStatus(second, "InstallationLightIdle");
             var clock = command.ActiveEncounter.WorldTime;
-            Assert.That(clock.TryRestore(new WorldTimeState(179.75)), Is.True);
+            Assert.That(clock.TryRestore(WorldTimeState.At(WorldClock.AtHour(18) - .25)), Is.True);
             AssertClock("WorldDay");
             Click("Operate installation");
             second.Advance(.5f);
