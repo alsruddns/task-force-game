@@ -11700,6 +11700,58 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator AegisAndSwiftUseApprovedCriticalPointsAcrossTransferAndContinue()
+        {
+            const string name = "Aegis and Swift stats";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+            yield return null;
+
+            var donor = command.SquadMembers[0];
+            var recipient = command.SquadMembers[1];
+            var donorActor = donor.GetComponent<Combatant>();
+            var recipientActor = recipient.GetComponent<Combatant>();
+            var selection = command.GetComponent<UnitSelection>();
+            selection.SelectSingle(donor, false);
+            foreach (string id in new[] { "primary.aegis", "primary.swift" })
+            {
+                var definition = InventoryCatalog.FindPickup(id);
+                Assert.That(definition.CatalogStats.Value.ApprovedCriticalPoints, Is.EqualTo(10));
+                Assert.That(UiText.DisplayEquipmentTooltip(definition),
+                    Does.Contain(UiText.Get("EncyclopediaDesignCritical", 10)));
+                Assert.That(donor.Inventory.TryStore(new ItemInstance(definition)), Is.True);
+                Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.DisplayEquipped));
+                Assert.That(donorActor.EquipmentCriticalStatPoints, Is.EqualTo(10));
+            }
+            Click("Unit Details Button");
+            yield return null;
+            Assert.That(GameObject.Find("Active item enhancements").GetComponent<Text>().text,
+                Does.Contain(UiText.Get("DetailsEquipmentCritical", 10)));
+
+            var swift = donor.Inventory.DisplayEquipment;
+            Assert.That(recipient.Navigation.Agent.Warp(donor.transform.position), Is.True);
+            Assert.That(command.TransferInventory(donor, recipient, UnitInventory.PrimarySlot, 1),
+                Is.EqualTo(SupplyActionResult.ItemsTransferred));
+            Assert.That(donorActor.EquipmentCriticalStatPoints, Is.Zero);
+            Assert.That(recipientActor.EquipmentCriticalStatPoints, Is.Zero);
+            selection.SelectSingle(recipient, false);
+            Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.DisplayEquipped));
+            Assert.That(recipientActor.EquipmentCriticalStatPoints, Is.EqualTo(10));
+
+            yield return SaveGeneratorAndReturn(profile, name);
+            (command, _) = ContinueGeneratorSave(profile, name);
+            recipient = command.SquadMembers[1];
+            Assert.That(recipient.Inventory.DisplayEquipment.InstanceId, Is.EqualTo(swift.InstanceId));
+            Assert.That(recipient.GetComponent<Combatant>().EquipmentCriticalStatPoints, Is.EqualTo(10));
+        }
+
+        [UnityTest]
         public IEnumerator EquippedCatalogCriticalStatMatchesTooltipAndContinue()
         {
             const string slotName = "Equipment critical stat";
@@ -11737,8 +11789,6 @@ namespace TaskForce.Rts.Tests
                     Assert.That(unit.Inventory.Drop(0, 1), Has.Length.EqualTo(1));
                 }
             }
-            var pending = InventoryCatalog.FindPickup("primary.aegis");
-            Assert.That(pending.CatalogStats.Value.ApprovedCriticalPoints, Is.Null);
             var optic = InventoryCatalog.FindPickup(EquipmentContent.AdvancedOpticId);
             Assert.That(UiText.DisplayPartEffect(optic), Does.Contain(UiText.Get("EncyclopediaDesignCritical", 10)));
             unit.Inventory.At(UnitInventory.PrimarySlot).ExchangePart(PartClass.Optic, new ItemInstance(optic));

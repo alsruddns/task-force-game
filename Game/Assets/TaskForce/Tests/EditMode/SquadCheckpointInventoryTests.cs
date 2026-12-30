@@ -41,7 +41,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(display, Has.Length.EqualTo(14));
             Assert.That(display.Where(entry => entry.DesignValues.Value.Move != 0).Select(entry => entry.Id),
                 Is.EquivalentTo(new[] { "primary.rook", "primary.tempest" }));
-            Assert.That(display.Where(entry => entry.DesignValues.Value.ApprovedCriticalPoints == null).Select(entry => entry.Id),
+            Assert.That(display.Where(entry => entry.DesignValues.Value.ApprovedCriticalPoints == 10).Select(entry => entry.Id),
                 Is.EquivalentTo(new[] { "primary.aegis", "primary.swift" }));
             Assert.That(entries.Count(entry => !entry.IsPart && entry.Status != EquipmentCatalogStatus.Future), Is.EqualTo(19));
             Assert.That(entries.Count(entry => !entry.IsPart && entry.Status == EquipmentCatalogStatus.Future), Is.EqualTo(5));
