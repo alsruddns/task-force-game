@@ -85,6 +85,7 @@ namespace TaskForce.Rts
                     ItemEffect.Medical => UiText.Get("EncyclopediaMedicalKit", item.Magnitude, item.Duration, item.Cooldown),
                     ItemEffect.EnergyPack => UiText.Get("EncyclopediaEnergyPack", item.BonusCapacity, item.Magnitude),
                     ItemEffect.Backpack => UiText.Get("EncyclopediaBackpackGear", item.Magnitude),
+                    ItemEffect.Fuel => UiText.Get("EncyclopediaFuel"),
                     _ => null
                 }
             };

@@ -167,6 +167,7 @@ namespace TaskForce.Rts.Tests
         [TestCase("gear.backpack")]
         [TestCase("gear.medical")]
         [TestCase("gear.energy")]
+        [TestCase("fuel")]
         public void SupportPickupPreviewUsesRegisteredGearDefinition(string id)
         {
             var item = EquipmentContent.Find(id);
@@ -175,6 +176,7 @@ namespace TaskForce.Rts.Tests
             {
                 "gear.backpack" => UiText.Get("EncyclopediaBackpackGear", item.Magnitude),
                 "gear.medical" => UiText.Get("EncyclopediaMedicalKit", item.Magnitude, item.Duration, item.Cooldown),
+                "fuel" => UiText.Get("EncyclopediaFuel"),
                 _ => UiText.Get("EncyclopediaEnergyPack", item.BonusCapacity, item.Magnitude)
             };
             Assert.That(SupplyMarkers.DescribeSupportPickup(pile, Create()), Does.Contain(effect)

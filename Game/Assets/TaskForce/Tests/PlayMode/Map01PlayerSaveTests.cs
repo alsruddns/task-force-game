@@ -10295,6 +10295,7 @@ namespace TaskForce.Rts.Tests
             CheckRound(210, start, second, new[] { 70, 20, 10, 5, 5, 5 });
             encounter.AdvanceFarm(1680);
             var beforeGate = encounter.Farming.LootLedgerSnapshot();
+            Assert.That(Ground(SupplySource.Farm).Any(crate => crate.MarkerItem.Definition.Level == 3), Is.False);
             var groundBefore = CountGround();
             encounter.ReadDiagnosticPopulation(out _, out int npcBefore, out _);
             encounter.AdvanceFarm(1890);
@@ -10305,6 +10306,12 @@ namespace TaskForce.Rts.Tests
             CheckRound(1890, beforeGate, late, new[] { 70, 20, 15, 10, 5, 5 });
 
             var farmCrates = Ground(SupplySource.Farm);
+            var tierThreeCounts = farmCrates.Where(crate => crate.MarkerItem.Definition.Level == 3)
+                .GroupBy(crate => crate.MarkerItem.Definition.Id)
+                .ToDictionary(group => group.Key, group => group.Sum(crate => crate.ItemCount));
+            Assert.That(tierThreeCounts.Values.All(count => count <= ScheduledLootSession.TierThreePerId), Is.True);
+            Debug.Log("TFCORE78F LV3 copies at first eligible cycle: " +
+                string.Join(", ", tierThreeCounts.Select(row => $"{row.Key}={row.Value}")));
             long scheduledPiles = late.scheduled.Sum(row => row.piles);
             long scheduledUnits = late.scheduled.Sum(row => row.units);
             Assert.That(scheduledPiles + late.legacy.piles, Is.EqualTo(farmCrates.Length));
@@ -10836,6 +10843,8 @@ namespace TaskForce.Rts.Tests
                     crate.Equipment?.Id == "fuel");
                 Assert.That(randomFuel.ItemCount, Is.EqualTo(1));
                 Assert.That(donor.Navigation.Agent.Warp(randomFuel.Position), Is.True);
+                Assert.That(encounter.DescribeSupportPickup(donor, randomFuel), Does.Contain(UiText.Get("EncyclopediaFuel"))
+                    .And.Contain(UiText.Get("SupplyPreviewCounts", 1, 2, 2)).And.Contain(UiText.Get("SupplyPreviewFits")));
                 command.PickupSupply(randomFuel, append: false);
                 Assert.That(randomFuel.IsEmpty, Is.True);
                 var randomId = donor.Inventory.At(1).InstanceId;
