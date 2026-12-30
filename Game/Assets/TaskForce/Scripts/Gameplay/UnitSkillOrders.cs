@@ -243,6 +243,17 @@ namespace TaskForce.Rts
 
         internal SkillResult Submit(SkillDefinition skill, SkillTarget target, bool append, double now, Func<Vector3, float, bool> move)
         {
+            if (skill?.Id == SkillCatalog.GroupFirstAidId)
+            {
+                if (!skill.TryRank(unit.Progression, out var rank)) return Fail(SkillResult.Locked);
+                if (!append)
+                {
+                    var readiness = Read(skill, now).Status;
+                    if (readiness != SkillResult.None) return Fail(readiness);
+                    if (skill.HasBenefit?.Invoke(actor, target, rank) == false) return Fail(SkillResult.NoBenefit);
+                }
+            }
+
             // These support actions must be learned before accepting a command.
             if (skill != null && (skill == SkillCatalog.SelfAid || skill.Target == SkillTargetKind.MapPoint) &&
                 !skill.TryRank(unit.Progression, out _))

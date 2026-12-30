@@ -1605,23 +1605,52 @@ namespace TaskForce.Rts.Tests
             Click("Add Medic (2 max)");
             Click("Leader 1");
             Click("Start combat");
+            SkipRoamingFixture(command.ActiveEncounter);
             yield return null;
             yield return null;
 
             var medic = command.SquadMembers.Single();
             var actor = medic.GetComponent<Combatant>();
+            command.GetComponent<UnitSelection>().SelectSingle(medic, false);
+            var input = command.GetComponent<RtsInputController>();
+            Vector3 origin = new(-1050, 0, -1200);
+            if (group)
+            {
+                Assert.That(medic.Navigation.TrySpawnPosition(origin, .5f, out origin), Is.True);
+                Assert.That(medic.Navigation.Agent.Warp(origin), Is.True);
+                input.ToggleSkillPanel();
+                Assert.That(command.MoveSelected(origin + Vector3.forward * 40).Status, Is.EqualTo(MoveCommandStatus.Success));
+                input.PressSkill(GrowthSkill.W, append: true);
+                Assert.That(medic.SkillOrders.Result, Is.EqualTo(SkillResult.Locked));
+                Assert.That(medic.SkillOrders.Pending, Is.Zero);
+            }
+
             medic.Progression.AwardExperience(450);
             for (int rank = 0; rank < (group ? 4 : 1); rank++)
                 Assert.That(medic.Progression.InvestSkill(group ? GrowthSkill.Training : GrowthSkill.Q, rank),
                     Is.EqualTo(InvestmentResult.Applied));
-            actor.ReceiveDirectHealthDamage(90);
-            command.GetComponent<UnitSelection>().SelectSingle(medic, false);
-            yield return null;
-            var input = command.GetComponent<RtsInputController>();
             if (group)
             {
-                input.ToggleSkillPanel();
+                double fullEnergy = actor.Energy;
+                Vector3 destination = medic.Navigation.Destination;
                 input.PressSkill(GrowthSkill.W, append: false);
+                Assert.That(medic.SkillOrders.Result, Is.EqualTo(SkillResult.NoBenefit));
+                Assert.That(medic.Navigation.HasDestination, Is.True);
+                Assert.That(medic.Navigation.Destination, Is.EqualTo(destination));
+                Assert.That(actor.Energy, Is.EqualTo(fullEnergy));
+                Assert.That(medic.SkillOrders.Read(command.ActiveDefinition(GrowthSkill.W), Time.timeAsDouble).Seconds, Is.Zero);
+            }
+
+            actor.ReceiveDirectHealthDamage(90);
+            double beforeAid = actor.CurrentHealth;
+            double beforeCost = actor.Energy;
+            if (group)
+            {
+                Assert.That(actor.TryApplyInjury(Injury.Minor, Time.timeAsDouble), Is.True);
+                input.PressSkill(GrowthSkill.W, append: false);
+                Assert.That(actor.CurrentHealth - beforeAid, Is.EqualTo(48));
+                Assert.That(actor.Energy, Is.EqualTo(beforeCost - 60));
+                Assert.That(actor.HasInjury(Injury.Minor), Is.False);
             }
             else
             {
@@ -1631,6 +1660,16 @@ namespace TaskForce.Rts.Tests
             }
             Assert.That(medic.SkillOrders.Result, Is.EqualTo(SkillResult.Applied));
             double energy = actor.Energy;
+            if (group)
+            {
+                Assert.That(command.MoveSelected(origin + Vector3.forward * 40).Status, Is.EqualTo(MoveCommandStatus.Success));
+                Vector3 destination = medic.Navigation.Destination;
+                input.PressSkill(GrowthSkill.W, append: false);
+                Assert.That(medic.SkillOrders.Result, Is.EqualTo(SkillResult.Cooldown));
+                Assert.That(medic.Navigation.HasDestination, Is.True);
+                Assert.That(medic.Navigation.Destination, Is.EqualTo(destination));
+                Assert.That(actor.Energy, Is.EqualTo(energy));
+            }
             Click("Pause Match");
             Click("Save and End Match Session");
             Click("Confirm Match Save");
@@ -1651,6 +1690,11 @@ namespace TaskForce.Rts.Tests
             Click("Continue Slot 0");
 
             var restored = command.SquadMembers.Single();
+            if (group)
+            {
+                Assert.That(restored.Progression.SkillRank(GrowthSkill.Training), Is.EqualTo(4));
+                Assert.That(restored.Navigation.HasDestination, Is.True);
+            }
             var definition = SkillCatalog.Assigned("medic", id);
             var recovery = restored.SkillOrders.Read(definition, Time.timeAsDouble);
             Assert.That(recovery.Status, Is.EqualTo(SkillResult.Cooldown));

@@ -179,6 +179,7 @@ namespace TaskForce.Rts
         internal const string LoadoutsPath = "Skills/RoleSkillLoadouts";
         private static readonly Lazy<SkillRegistry> Catalog = new(Load);
         internal static SkillDefinition SelfAid => Find("self-aid");
+        internal const string GroupFirstAidId = "group-first-aid";
         internal static SkillDefinition Find(string id) => Catalog.Value.Find(id);
 
         private static SkillRegistry Load()
