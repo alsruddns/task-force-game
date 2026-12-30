@@ -8341,6 +8341,11 @@ namespace TaskForce.Rts.Tests
             Assert.That(doctor.Energy, Is.EqualTo(medicBase + 100));
             Assert.That(doctor.MaximumEnergy, Is.EqualTo(medicBase + 100));
             Assert.That(doctor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(1));
+            Assert.That(medic.Inventory.Count("gear.energy"), Is.Zero);
+            var droppedPackIds = command.ActiveEncounter.SupplyCrates
+                .Where(crate => crate.Source == SupplySource.Dropped && crate.MarkerItem?.Definition.Id == "gear.energy")
+                .Select(crate => crate.MarkerItem.InstanceId);
+            Assert.That(droppedPackIds, Is.EquivalentTo(packIds));
             AssertEnergyText(medicBase + 100, 1);
             Assert.That(GameObject.Find("Selected Treatment Status").GetComponent<Text>().text,
                 Is.EqualTo(UiText.Get("CoreHealthSupply", doctor.Health, doctor.Maximum,
@@ -14121,8 +14126,9 @@ namespace TaskForce.Rts.Tests
             Assert.That(encounter.InstallationActionLabel(actor), Is.Null);
             Assert.That(locker.Active, Is.True);
 
-            Assert.That(command.DropInventory(ally, 3, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
-            Assert.That(command.DropInventory(ally, 4, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+            var recoveryFillerBag = new UnitInventory("rifleman", new CombatArmor());
+            Assert.That(ally.Inventory.TransferTo(recoveryFillerBag, 3, 1), Is.True);
+            Assert.That(ally.Inventory.TransferTo(recoveryFillerBag, 4, 1), Is.True);
             yield return null;
             Assert.That(recover.interactable, Is.True);
             Click("Recover installation");
@@ -14140,6 +14146,28 @@ namespace TaskForce.Rts.Tests
                 Assert.That(encounter.BeginRecovery(actor, locker, Time.timeAsDouble), Is.False);
             }
             finally { Object.DestroyImmediate(recoveryWall); }
+            yield return null;
+
+            // Capacity is checked again when a valid recovery finishes.
+            Click("Recover installation");
+            Assert.That(encounter.InstallationActionLabel(actor), Is.EqualTo("InstallationRecovering"));
+            var lateFirst = new ItemInstance(filler);
+            var lateSecond = new ItemInstance(filler);
+            Assert.That(ally.Inventory.TryStore(lateFirst), Is.True);
+            Assert.That(ally.Inventory.TryStore(lateSecond), Is.True);
+            double healthBeforeBlockedRecovery = locker.Health;
+            encounter.AdvanceInstallations(Time.timeAsDouble + 2.1, .01f);
+            Assert.That(encounter.InstallationActionLabel(actor), Is.Null);
+            Assert.That(encounter.Installations.Single(), Is.SameAs(locker));
+            Assert.That(locker.Item.InstanceId, Is.EqualTo(lockerItem.InstanceId));
+            Assert.That(locker.Health, Is.EqualTo(healthBeforeBlockedRecovery + .01).Within(.001));
+            Assert.That(ally.Inventory.At(3), Is.SameAs(lateFirst));
+            Assert.That(ally.Inventory.At(4), Is.SameAs(lateSecond));
+            Assert.That(ally.Inventory.Count(lockerItem.Definition.Id), Is.Zero);
+
+            var lateFillerBag = new UnitInventory("rifleman", new CombatArmor());
+            Assert.That(ally.Inventory.TransferTo(lateFillerBag, 3, 1), Is.True);
+            Assert.That(ally.Inventory.TransferTo(lateFillerBag, 4, 1), Is.True);
             yield return null;
             Click("Recover installation");
             double recovery = Time.timeAsDouble;
