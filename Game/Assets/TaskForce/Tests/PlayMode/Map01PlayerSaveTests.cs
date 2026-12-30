@@ -1641,6 +1641,21 @@ namespace TaskForce.Rts.Tests
                 Assert.That(medic.SkillOrders.Read(command.ActiveDefinition(GrowthSkill.W), Time.timeAsDouble).Seconds, Is.Zero);
             }
 
+            if (!group)
+            {
+                var comms = new ItemInstance(EquipmentContent.Find("gear.communications"));
+                Assert.That(medic.Inventory.TryStore(comms), Is.True);
+                cooldown = 18;
+                yield return new WaitForSecondsRealtime(.16f);
+                var skillButton = GameObject.Find("Skill Q");
+                Assert.That(skillButton, Is.Not.Null);
+                skillButton.GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerEnter(null);
+                yield return new WaitForSecondsRealtime(.16f);
+                Assert.That(GameObject.Find("Training Tooltip").GetComponent<Text>().text,
+                    Does.Contain(UiText.IsKorean ? "쿨타임 18초" : "CD 18s")
+                        .And.Not.Contain(UiText.IsKorean ? "기본 쿨타임" : "Base CD"));
+            }
+
             actor.ReceiveDirectHealthDamage(90);
             double beforeAid = actor.CurrentHealth;
             double beforeCost = actor.Energy;
@@ -4899,9 +4914,10 @@ namespace TaskForce.Rts.Tests
                 if (member.Progression.SkillRank(GrowthSkill.Training) == 0)
                 {
                     var hud = Object.FindFirstObjectByType<PrototypeHud>();
-                    Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                    yield return null;
+                    if (!hud.SkillInvestmentOpen) Assert.That(hud.ToggleSkillInvestment(), Is.True);
                     Click("Invest Training");
-                    Assert.That(hud.ToggleSkillInvestment(), Is.True);
+                    Assert.That(hud.SkillInvestmentOpen, Is.False);
                 }
                 yield return new WaitForSecondsRealtime(.16f);
                 if (!command.AuxiliarySkills) Click("Toggle Skills");
