@@ -82,6 +82,28 @@ namespace TaskForce.Rts
             return true;
         }
 
+        private void DrawShieldCapacityExercise(DevelopmentRosterMember member, bool eligible)
+        {
+            if (member.ShieldCapacityBonus <= 0) return;
+            string title = Local("B2 독립 쉴드 연습", "B2 standalone shield exercise");
+            if (member.ShieldCapacityExercise is double current)
+            {
+                GUILayout.Label($"{title} {current:0.#}/{member.ShieldCapacityBonus}");
+                GUI.enabled = eligible && current > 0;
+                if (GUILayout.Button(Local("연습 쉴드 비우기", "Empty exercise shield")))
+                    member.ReduceShieldCapacityExercise(current);
+                GUI.enabled = eligible;
+                if (GUILayout.Button(Local("쉴드 연습 종료", "End shield exercise"))) member.ClearShieldCapacityExercise();
+            }
+            else
+            {
+                GUILayout.Label($"{title} · {Local("최대치", "Capacity")} {member.ShieldCapacityBonus}");
+                GUI.enabled = eligible && member.CanStartShieldCapacityExercise;
+                if (GUILayout.Button(Local("쉴드 연습 시작", "Start shield exercise"))) member.StartShieldCapacityExercise();
+            }
+            GUI.enabled = true;
+        }
+
         private void DrawTrainingSkills(DevelopmentRosterMember member)
         {
             bool eligible = member == ActiveGrowthMember;
@@ -318,8 +340,8 @@ namespace TaskForce.Rts
                 member.ExerciseRecovery();
             }
             GUI.enabled = true;
-            if (member.Shield > 0 || member.ShieldCapacityBonus > 0)
-                GUILayout.Label($"{Local("쉴드", "Shield")} {member.Shield:0.#}   +{member.ShieldCapacityBonus} {Local("최대치", "capacity")}");
+            if (member.Shield > 0) GUILayout.Label($"{Local("쉴드", "Shield")} {member.Shield:0.#}");
+            DrawShieldCapacityExercise(member, eligible && !InvestmentOpen);
             if (member.EnergyRecovery is double mp) GUILayout.Label($"MP +{mp:0.##}/s");
             if (member.HealthRecovery is double hp) GUILayout.Label($"HP +{hp:0.##}/s");
             if (member.ImmuneToGameInfection) GUILayout.Label(Local("가상 감염 면역", "Game infection immunity"));

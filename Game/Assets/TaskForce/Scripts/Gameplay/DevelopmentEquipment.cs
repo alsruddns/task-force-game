@@ -17,6 +17,35 @@ namespace TaskForce.Rts
         private static readonly ItemDefinition MedicalKit = InventoryCatalog.FindPickup("gear.medical");
         private double medicalUntil;
         private CombatShield armorShield;
+        private double? shieldCapacityExercise;
+        internal bool CanStartShieldCapacityExercise => Health > 0 && !PracticeInactive &&
+            ShieldCapacityBonus > 0 && Inventory.At(UnitInventory.ArmorSlot) == null && Shield == 0;
+        internal double? ShieldCapacityExercise => CanStartShieldCapacityExercise ? shieldCapacityExercise : null;
+
+        internal bool StartShieldCapacityExercise()
+        {
+            if (!CanStartShieldCapacityExercise || shieldCapacityExercise.HasValue) return false;
+            shieldCapacityExercise = ShieldCapacityBonus;
+            return true;
+        }
+
+        internal bool ReduceShieldCapacityExercise(double amount)
+        {
+            if (ShieldCapacityExercise is not > 0 || !double.IsFinite(amount) || amount <= 0) return false;
+            shieldCapacityExercise = System.Math.Max(0, shieldCapacityExercise.Value - amount);
+            return true;
+        }
+
+        internal void ClearShieldCapacityExercise() => shieldCapacityExercise = null;
+
+        private bool RestoreShieldCapacityExercise(double? saved)
+        {
+            if (!saved.HasValue) return true;
+            if (!CanStartShieldCapacityExercise || !CheckpointNumber.Time(saved.Value) || saved.Value > ShieldCapacityBonus)
+                return false;
+            shieldCapacityExercise = saved;
+            return true;
+        }
         internal double ArmorShield => armorShield.Current;
         internal double MaximumArmorShield => armorShield.Maximum;
 
@@ -85,6 +114,7 @@ namespace TaskForce.Rts
         private void RefreshDevelopmentEquipment()
         {
             if (movementPracticeFrame?.Owner != Inventory) movementPracticeFrame = null;
+            if (!CanStartShieldCapacityExercise) ClearShieldCapacityExercise();
             if (HasLegacySupportResources && legacyEnergy.HasValue) legacyEnergy = System.Math.Min(Energy, MaximumEnergy);
             if (armorShield.Maximum != EquippedArmorShield) armorShield.SetMaximum(EquippedArmorShield, clock);
             var gear = new DevelopmentEnergyGear(Inventory);

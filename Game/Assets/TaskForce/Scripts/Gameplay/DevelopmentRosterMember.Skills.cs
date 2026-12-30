@@ -120,6 +120,7 @@ namespace TaskForce.Rts
             support?.ApplyResolvedHealthLoss(directLoss, clock);
             demolition?.ApplyResolvedHealthLoss(directLoss, clock);
             logistics?.ApplyResolvedHealthLoss(directLoss);
+            if (Health <= 0) ClearShieldCapacityExercise();
             ObserveDevelopmentTraitHealth();
         }
 

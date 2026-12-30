@@ -50,6 +50,7 @@ namespace TaskForce.Rts
         internal InventoryCheckpoint Inventory;
         [System.Runtime.Serialization.OptionalField]
         internal DevelopmentArmorShieldCheckpoint ArmorShield;
+        [System.Runtime.Serialization.OptionalField] internal double? ShieldCapacityExercise;
         [System.Runtime.Serialization.OptionalField] internal Guid? MovementPracticeFrameId;
         [System.Runtime.Serialization.OptionalField]
         internal DevelopmentLegacySupportCheckpoint LegacySupport;
@@ -258,6 +259,7 @@ namespace TaskForce.Rts
             Progress = Design == null ? Progression.CaptureProgress() : null,
             Inventory = Inventory.CaptureInventory(clock),
             ArmorShield = CaptureArmorShield(),
+            ShieldCapacityExercise = ShieldCapacityExercise,
             MovementPracticeFrameId = MovementPracticeFrame?.InstanceId,
             LegacySupport = CaptureLegacySupport(),
             Radio = CaptureRadio(),
@@ -324,7 +326,8 @@ namespace TaskForce.Rts
             if (!state.RestoreMovementPracticeFrame(row.MovementPracticeFrameId) ||
                 row.Stamina > state.StaminaCapacity || !state.RestoreArmorShield(row.ArmorShield) ||
                 !state.RestoreLegacySupport(row.LegacySupport) || !state.RestoreDevelopmentStatuses(row) ||
-                !state.RestoreRevival(row) || !state.RestoreRadio(row.Radio, validPoint) ||
+                !state.RestoreRevival(row) || !state.RestoreShieldCapacityExercise(row.ShieldCapacityExercise) ||
+                !state.RestoreRadio(row.Radio, validPoint) ||
                 !state.RestoreMedicEffects(row.MedicEffects) || !state.RestoreBarricadeRecharge(row.BarricadeRecharge) ||
                 !state.RestoreScoutSupport(row) || !state.RestoreDevelopmentTraits(row.DevelopmentTraits)) return null;
             state.floorMoveReadyAt = row.FloorMoveRemaining;
