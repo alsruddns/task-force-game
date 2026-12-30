@@ -334,8 +334,6 @@ namespace TaskForce.Rts
                 if (TryPickGround(position, out var point))
                 {
                     command.ClearDevelopmentPointAim();
-                    command.CancelSelectedDevelopmentItems();
-                    command.CancelDevelopmentBoarding(stop: false);
                     command.MoveSelected(point);
                 }
                 else command.RejectInvalidDestination();

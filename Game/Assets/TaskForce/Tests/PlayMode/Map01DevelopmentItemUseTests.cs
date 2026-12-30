@@ -78,6 +78,48 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator RejectedMapMovePreservesPendingItemUntilRouteIsAccepted()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+
+            var panel = command.OpenDevelopmentRoster();
+            try
+            {
+                Assert.That(panel.Roster.Add(ClassSkills.Rifleman), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var member = command.DevelopmentSkillMember;
+                var unit = command.DevelopmentTrainingUnits.Single();
+                var item = new ItemInstance(InventoryCatalog.FindPickup("health-up"));
+                Assert.That(member.Inventory.TryStore(item), Is.True);
+                int slot = Enumerable.Range(0, member.Inventory.Capacity).Single(index => member.Inventory.At(index) == item);
+                var destination = MapRoute.Flat(unit.transform.position + Vector3.forward * 10);
+                Assert.That(MapRoute.TryGround(destination, out _), Is.True);
+                Assert.That(command.UseDevelopmentItem(slot), Is.EqualTo(SupplyActionResult.Treating));
+
+                unit.Navigation.Agent.enabled = false;
+                Assert.That(command.MoveFromDevelopmentMap(destination), Is.False);
+                Assert.That(member.Inventory.IsUsing, Is.True);
+                Assert.That(member.Inventory.At(slot), Is.SameAs(item));
+
+                unit.Navigation.Agent.enabled = true;
+                Assert.That(command.MoveFromDevelopmentMap(destination), Is.True);
+                Assert.That(unit.Navigation.HasDestination, Is.True);
+                Assert.That(member.Inventory.IsUsing, Is.False);
+                Assert.That(member.Inventory.At(slot), Is.SameAs(item));
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ExistingRoleHealthEnhancerRefreshesAcrossCheckpointAndClampsAtExpiry()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

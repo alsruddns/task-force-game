@@ -66,8 +66,6 @@ namespace TaskForce.Rts
                 RejectInvalidDestination();
                 return false;
             }
-            CancelSelectedDevelopmentItems();
-            CancelDevelopmentBoarding(stop: false);
             return MoveSelected(point).MovedCount > 0;
         }
     }

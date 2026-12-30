@@ -92,16 +92,19 @@ namespace TaskForce.Rts
 
         internal void CancelSelectedDevelopmentItems()
         {
-            foreach (var unit in selection.Selected)
-            {
-                trainingRoster?.StateFor(unit.DeploymentMember)?.CancelDevelopmentItem();
-                if (unit.DeploymentMember == null) continue;
-                var state = trainingRoster?.StateFor(unit.DeploymentMember);
-                state?.CancelRevival();
-                state?.CancelRadioPreparation();
-                trainingRoster?.InstallationOrders.Remove(unit.DeploymentMember.Id);
-                trainingRoster?.InstallationCharging.Remove(unit.DeploymentMember.Id);
-            }
+            foreach (var unit in selection.Selected) CancelDevelopmentItems(unit);
+        }
+
+        private void CancelDevelopmentItems(SquadUnit unit)
+        {
+            if (trainingRoster == null || unit.DeploymentMember == null) return;
+            var member = unit.DeploymentMember;
+            var state = trainingRoster.StateFor(member);
+            state?.CancelDevelopmentItem();
+            state?.CancelRevival();
+            state?.CancelRadioPreparation();
+            trainingRoster.InstallationOrders.Remove(member.Id);
+            trainingRoster.InstallationCharging.Remove(member.Id);
         }
 
         internal bool CanTakeDevelopmentMovementFrame => !DevelopmentTrainingPaused &&
