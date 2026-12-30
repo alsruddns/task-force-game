@@ -263,7 +263,12 @@ namespace TaskForce.Rts
                 else if (definition.Id == ClassSkills.ResurrectionId)
                     details = UiText.Get("SkillMedicReviveTooltip", label, rank.RevivalPercent, rank.Preparation,
                         rank.Energy, cooldown);
-                else if (definition == ClassSkills.Firepower || definition.Id is "rifle-stimulant" or "medic-stimulant")
+                else if (definition.Id is "rifle-stimulant" or ClassSkills.MedicStimulantId or ClassSkills.RadioSupplyId)
+                {
+                    expandedDetails = definition.Id == ClassSkills.RadioSupplyId;
+                    details = FormatRoutineSupportTooltip(actor, definition, rank, now);
+                }
+                else if (definition == ClassSkills.Firepower)
                     details = UiText.Get("SkillTimedBuffTooltip", label, rank.Duration, rank.Energy, rank.Cooldown);
 
                 if (actor.ActiveSkillSuppressed && definition != SkillCatalog.SelfAid && definition.Implemented && !definition.Passive &&
@@ -281,6 +286,27 @@ namespace TaskForce.Rts
             trainingTooltipPanel.sizeDelta = new Vector2(448, (expandedDetails ? 71 : 55) + damageLine + silenceLine);
             trainingTooltip.rectTransform.sizeDelta = new Vector2(426, (expandedDetails ? 61 : 45) + damageLine + silenceLine);
             trainingTooltip.text = details;
+        }
+
+        internal static string FormatRoutineSupportTooltip(Combatant actor, SkillDefinition definition,
+            SkillRankData rank, double now)
+        {
+            string label = UiText.Get(definition.LabelKey);
+            var orders = actor.InstallationOwner.SkillOrders;
+            int energy = actor.SkillEnergyCost(rank.Energy, now);
+            double cooldown = orders.CooldownFor(definition, rank, now);
+            if (definition.Id == ClassSkills.RadioSupplyId)
+            {
+                string detail = UiText.Get("SkillRadioSupplyTooltip", label, rank.Preparation, energy, cooldown);
+                if (orders.TrySupplyPreview(now, out _, out double remaining))
+                    detail += "\n" + UiText.Get("SkillRadioSupplyCountdown", remaining);
+                return detail;
+            }
+
+            string movement = UiText.Get("SkillMovementBuffTooltip", label, rank.MovementBonus,
+                rank.Duration, energy, cooldown);
+            return definition.Id == ClassSkills.MedicStimulantId
+                ? movement + " · " + UiText.Get("SkillMovementBuffContact", rank.Range) : movement;
         }
 
         private void RefreshTraitStatus(TraitRun run, double now)
