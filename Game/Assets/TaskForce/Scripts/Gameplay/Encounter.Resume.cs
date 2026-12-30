@@ -21,6 +21,7 @@ namespace TaskForce.Rts
             }
 
             ApplyEnvironmentParts(saved.entities.environmentParts);
+            silenceAura = saved.entities.silenceAura;
             // Squad restoration reads the current weather when it initializes NavMesh walking speed.
             Weather = resume.Weather;
             double now = Time.timeAsDouble;

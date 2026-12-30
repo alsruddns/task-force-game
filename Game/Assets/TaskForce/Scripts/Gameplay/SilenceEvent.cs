@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using UnityEngine;
 
 namespace TaskForce.Rts
 {
@@ -33,9 +34,35 @@ namespace TaskForce.Rts
         }
     }
 
+    [Serializable]
+    internal struct SilenceAuraMarker
+    {
+        internal const float Radius = 150f;
+        public bool active;
+        public Vector3 center;
+
+        internal bool Valid => active ? CheckpointNumber.Vector(center) : center.Equals(Vector3.zero);
+
+        internal bool Covers(Vector3 point) => active && (point - center).sqrMagnitude <= Radius * Radius;
+    }
+
     public sealed partial class Encounter
     {
         private SilenceEventState silenceEvent = SilenceEventState.Start();
+        private SilenceAuraMarker silenceAura;
+
+        internal bool ActiveSkillSuppressedAt(Vector3 point) => silenceAura.Covers(point);
+
+        internal bool SetSilenceAuraMarker(Vector3? center)
+        {
+            var marker = center.HasValue ? new SilenceAuraMarker { active = true, center = center.Value } : default;
+            if (!ValidSilenceAura(marker)) return false;
+            silenceAura = marker;
+            return true;
+        }
+
+        private bool ValidSilenceAura(SilenceAuraMarker marker) => marker.Valid &&
+            (!marker.active || (supportMap != null && supportMap.Bounds.Contains(new Vector2(marker.center.x, marker.center.z))));
         internal (string DefinitionId, long Sequence)? LastSilenceEventRequest => silenceEvent.LastRequest;
         private (int Created, int Defeated) observedRoamingCounts = (-1, -1);
         private int activeHigherGradeRoaming;

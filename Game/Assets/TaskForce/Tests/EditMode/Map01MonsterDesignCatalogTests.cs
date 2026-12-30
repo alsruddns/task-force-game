@@ -7,6 +7,20 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01MonsterDesignCatalogTests
     {
         [Test]
+        public void SilenceMarkerIncludesItsBoundaryAndHasNoEffectWhenInactive()
+        {
+            var center = new UnityEngine.Vector3(10, 20, 30);
+            var marker = new SilenceAuraMarker { active = true, center = center };
+            Assert.That(marker.Valid, Is.True);
+            Assert.That(marker.Covers(center + 150 * UnityEngine.Vector3.right), Is.True);
+            Assert.That(marker.Covers(center + 150.01f * UnityEngine.Vector3.right), Is.False);
+            Assert.That(marker.Covers(center + 150.01f * UnityEngine.Vector3.up), Is.False);
+            Assert.That(default(SilenceAuraMarker).Covers(center), Is.False);
+            marker.center.x = float.NaN;
+            Assert.That(marker.Valid, Is.False);
+        }
+
+        [Test]
         public void SilenceDesignIsSeparateFromBothRegularCatalogs()
         {
             var design = Map01MonsterDesignCatalog.Silence;

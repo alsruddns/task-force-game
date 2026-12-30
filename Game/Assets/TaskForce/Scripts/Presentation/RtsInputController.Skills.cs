@@ -29,6 +29,12 @@ namespace TaskForce.Rts
                 RequestMagazineAction(MagazineAction.Reload);
                 return;
             }
+            if (definition?.Implemented == true && !definition.Passive &&
+                source != null && source.GetComponent<Combatant>().ActiveSkillSuppressed)
+            {
+                SkillInputResult = SkillResult.Silenced;
+                return;
+            }
             if (definition?.Implemented != true || definition.Target == SkillTargetKind.Self || selfCast || source == null ||
                 source.SkillOrders.Read(definition, Time.timeAsDouble).Status == SkillResult.Locked)
             {

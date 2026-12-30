@@ -21,13 +21,14 @@ namespace TaskForce.Rts
         public TreeVariantCheckpoint[] treeVariants;
         public RevealCheckpoint[] flares, radar, radioSurveys;
         public RadioNetworkCheckpoint[] radioNetworks;
+        public SilenceAuraMarker silenceAura;
         public FarmCheckpoint farm;
         public ScheduledLootCheckpoint scheduledLoot;
 
         internal bool Valid(MapMatchCheckpoint match)
         {
             if (!match.includesSquad || monsters == null || supplies == null || installations == null ||
-                flares == null || radar == null || farm?.Valid != true) return false;
+                flares == null || radar == null || farm?.Valid != true || !silenceAura.Valid) return false;
             var units = new HashSet<string>(match.squad.members.Select(member => member.unitId), StringComparer.Ordinal);
             var ids = new HashSet<Guid>();
             if (!match.squad.RegisterItemIds(ids)) return false;

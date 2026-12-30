@@ -5,7 +5,7 @@ namespace TaskForce.Rts
 {
     internal enum SkillDelivery { Instant, VisualTravel, Delayed, Sustained }
     internal enum SkillTargetKind { Self, Point, Ally, Support, Corpse, Placement, Installation, MapPoint }
-    internal enum SkillResult { None, Queued, Moving, Preparing, Active, Applied, Cancelled, Unsupported, Locked, Blocked, Energy, Cooldown, InvalidTarget, NoPath, NoBenefit, NoLoot }
+    internal enum SkillResult { None, Queued, Moving, Preparing, Active, Applied, Cancelled, Unsupported, Locked, Blocked, Energy, Cooldown, InvalidTarget, NoPath, NoBenefit, NoLoot, Silenced }
 
     internal readonly struct SkillRankData
     {

@@ -4454,6 +4454,116 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SilenceAllowsPreparedRecoveryAndItemsButRejectsQueuedAndNewSkills()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            command.GetComponent<FormationPanel>().UseTraitProfile(new TraitProfile());
+            Assert.That(Map01Probe.DeployAutoMedicalProbe(1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var member = command.SquadMembers.Single();
+            var actor = member.GetComponent<Combatant>();
+            var orders = member.SkillOrders;
+            float baselineMaximum = actor.MaximumEnergy;
+            var pack = new ItemInstance(InventoryCatalog.FindPickup("gear.energy"));
+            var kit = new ItemInstance(InventoryCatalog.FindPickup("gear.medical"));
+            Assert.That(member.Inventory.TryStore(kit), Is.True);
+            Assert.That(member.Inventory.TryStore(pack), Is.True);
+            actor.SetExternalVitalModifiers(100, 0);
+            Assert.That(member.Progression.InvestSkill(GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(actor.TryApplyInjury(Injury.Minor, Time.timeAsDouble), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+
+            var skill = new SkillDefinition("fixture-recovery", GrowthSkill.Q, 1, SkillDelivery.Instant,
+                SkillTargetKind.Self, new[] { new SkillRankData(5, 10, preparation: 1, healing: 10) },
+                (user, _, rank) => user.TryHeal(rank.Healing));
+            double now = Time.timeAsDouble;
+            var rankEnergy = actor.SkillEnergyCost(5, now);
+            double energy = actor.Energy;
+            Assert.That(orders.Submit(skill, default, false, now, null), Is.EqualTo(SkillResult.Preparing));
+            orders.Submit(ClassSkills.FirstAid, default, true, now, null);
+            Assert.That(orders.Pending, Is.EqualTo(2));
+            Assert.That(encounter.SetSilenceAuraMarker(actor.transform.position), Is.True);
+            Assert.That(actor.ActiveSkillSuppressed, Is.True);
+            Assert.That(orders.Read(ClassSkills.FirstAid, now).Status, Is.EqualTo(SkillResult.Silenced));
+            command.GetComponent<RtsInputController>().PressSkill(GrowthSkill.Q, false);
+            Assert.That(command.GetComponent<RtsInputController>().AimingSkill, Is.False);
+            Assert.That(command.GetComponent<RtsInputController>().SkillInputResult, Is.EqualTo(SkillResult.Silenced));
+            Assert.That(orders.Pending, Is.EqualTo(2));
+            Assert.That(actor.Energy, Is.EqualTo(energy));
+
+            double health = actor.CurrentHealth;
+            orders.Advance(now + 1.01);
+            Assert.That(actor.CurrentHealth, Is.EqualTo(health + 10));
+            Assert.That(actor.Energy, Is.EqualTo(energy - rankEnergy));
+            Assert.That(orders.Pending, Is.Zero);
+            Assert.That(orders.LastFailure, Is.EqualTo(SkillResult.Silenced));
+            Assert.That(orders.Read(ClassSkills.FirstAid, now + 1.01).Charges, Is.EqualTo(1));
+
+            double baseRecovery = actor.RecoveryRate(GrowthAttribute.Health);
+            command.UseInventorySlot(0);
+            Assert.That(member.Inventory.IsUsing, Is.False);
+            Assert.That(member.Inventory.At(0), Is.SameAs(kit));
+            Assert.That(actor.RecoveryRate(GrowthAttribute.Health), Is.EqualTo(baseRecovery + 3));
+            Assert.That(actor.MaximumEnergy, Is.EqualTo(baselineMaximum + 100));
+            Assert.That(actor.CanUseSkill, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator SilenceMarkerRestoresThroughMenuAndReleasesSkillsImmediatelyOutside()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            Assert.That(Map01Probe.DeployAutoMedicalProbe(1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+            var member = command.SquadMembers.Single();
+            var actor = member.GetComponent<Combatant>();
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var home), Is.True);
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1000), out var outside), Is.True);
+            Assert.That(member.Navigation.Agent.Warp(home), Is.True);
+            Assert.That(member.Progression.InvestSkill(GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(actor.TryApplyInjury(Injury.Minor, Time.timeAsDouble), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            Assert.That(encounter.SetSilenceAuraMarker(home), Is.True);
+            yield return new WaitForSecondsRealtime(.15f);
+            Assert.That(GameObject.Find("Skill Status").GetComponent<Text>().text, Does.Contain(UiText.Get("SkillSilenced")));
+            Assert.That(command.MoveSelected(home + Vector3.forward * 8).Status, Is.EqualTo(MoveCommandStatus.Success));
+            command.Issue(Order.Stop);
+
+            const string save = "Silence marker";
+            yield return SaveGeneratorAndReturn(profile, save);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, save);
+            encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            Assert.That(saved.entities.silenceAura.active, Is.True);
+            Assert.That(saved.entities.silenceAura.center, Is.EqualTo(home));
+            Assert.That(encounter.LastSilenceEventRequest, Is.Null);
+            yield return null;
+            member = command.SquadMembers.Single();
+            actor = member.GetComponent<Combatant>();
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            Assert.That(actor.ActiveSkillSuppressed, Is.True);
+            Assert.That(command.UseSkill(member, ClassSkills.FirstAid, default, false), Is.EqualTo(SkillResult.Silenced));
+            Assert.That(member.Navigation.Agent.Warp(outside), Is.True);
+            Assert.That(actor.ActiveSkillSuppressed, Is.False);
+            Assert.That(member.SkillOrders.Read(ClassSkills.FirstAid, Time.timeAsDouble).Status, Is.EqualTo(SkillResult.None));
+            Assert.That(command.UseSkill(member, ClassSkills.FirstAid, default, false), Is.EqualTo(SkillResult.Applied));
+            Assert.That(actor.HasInjury(Injury.Minor), Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator MedicalKitHudSeparatesRecipientEffectFromTransferredCooldown()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

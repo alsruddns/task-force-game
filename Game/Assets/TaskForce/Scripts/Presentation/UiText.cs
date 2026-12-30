@@ -834,6 +834,7 @@ namespace TaskForce.Rts
             ["SkillCancelled"] = ("Cancelled", "취소됨"),
             ["SkillUnsupported"] = ("Unavailable", "미구현"),
             ["SkillLocked"] = ("Training required", "해금 필요"),
+            ["SkillSilenced"] = ("New skills blocked by Silence", "Silence 상태 · 새 스킬 사용 불가"),
             ["SkillBlocked"] = ("Cannot act", "행동 불가"),
             ["SkillEnergy"] = ("Not enough MP", "MP 부족"),
             ["SkillCooldown"] = ("Recharging", "쿨타임"),

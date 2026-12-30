@@ -175,7 +175,8 @@ namespace TaskForce.Rts
             if (skill.Passive) return (SkillResult.None, 0, 0, 0, 0);
             var state = Recharge(skill, data, now);
             int energy = actor.SkillEnergyCost(data.Energy, now);
-            return (!CanAct ? SkillResult.Blocked : state.Count == 0 ? SkillResult.Cooldown :
+            return (!CanAct ? SkillResult.Blocked : actor.ActiveSkillSuppressed ? SkillResult.Silenced :
+                state.Count == 0 ? SkillResult.Cooldown :
                 actor.Energy < energy ? SkillResult.Energy : SkillResult.None, energy,
                 state.Count, state.Maximum, Math.Max(0, state.ReadyAt - now));
         }
@@ -262,6 +263,7 @@ namespace TaskForce.Rts
             if (skill?.Implemented != true) return Fail(SkillResult.Unsupported);
             if (skill.Passive) return skill.TryRank(unit.Progression, out _) ? SkillResult.None : Fail(SkillResult.Locked);
             if (!CanAct) return Fail(SkillResult.Blocked);
+            if (actor.ActiveSkillSuppressed) return Fail(SkillResult.Silenced);
             if (!append)
             {
                 LastFailure = SkillResult.None;
@@ -296,7 +298,8 @@ namespace TaskForce.Rts
         internal bool TryApplyAutomaticMedicine(SkillDefinition skill, SkillTarget target, MedicalReserve reserve, double now)
         {
             if ((skill != ClassSkills.FirstAid && skill != ClassSkills.InfectionTreatment && skill != SkillCatalog.SelfAid) ||
-                skill?.Apply == null || skill.Delivery != SkillDelivery.Instant || Time.timeScale <= 0 || !CanAct || Pending != 0 ||
+                skill?.Apply == null || skill.Delivery != SkillDelivery.Instant || Time.timeScale <= 0 || !CanAct ||
+                actor.ActiveSkillSuppressed || Pending != 0 ||
                 HandledManualOrderThisFrame || (skill == ClassSkills.InfectionTreatment && target.Ally?.IsInfected != true) ||
                 !skill.TryRank(unit.Progression, out var rank) || rank.Preparation != 0 ||
                 !CanReachSkillNow(skill, target, rank) || skill.HasBenefit?.Invoke(actor, target, rank) != true ||
@@ -550,6 +553,9 @@ namespace TaskForce.Rts
                 else Result = SkillResult.Applied;
                 return true;
             }
+
+            // Approaching is still a reservation. An action already preparing or running may finish.
+            if (!preparing && timing == null && actor.ActiveSkillSuppressed) return RejectCurrent(SkillResult.Silenced);
 
             SkillRankData rank = default;
             if (timing == null && !skill.TryRank(unit.Progression, out rank)) return RejectCurrent(SkillResult.Locked);

@@ -112,6 +112,7 @@ namespace TaskForce.Rts
         internal bool CanSprintOrJump => !ActionBlocked && navigation?.OccupiedStation == null && !HasInjury(Injury.LegFracture);
         internal bool CanReceiveMatchEffects => Alive && squadMember?.HasExtracted != true && encounter?.MatchEnded != true;
         internal bool CanUseSkill => CanReceiveMatchEffects && !ActionBlocked;
+        internal bool ActiveSkillSuppressed => encounter?.ActiveSkillSuppressedAt(transform.position) == true;
         internal float SightRange(float baseline) =>
             HasInjury(Injury.Concussion) ? InjuryRules.ConcussionVisionMeters :
                 Mathf.Max(0, baseline + ActiveLeaderAura.Sight + (AtNight ? Passive(ItemEffect.NightVision) : 0));

@@ -228,12 +228,16 @@ namespace TaskForce.Rts
             clearMalfunctionLabel.text = UiText.Get("MagazineClear");
 
             var result = orders.Result == SkillResult.None ? input.SkillInputResult : orders.Result;
+            if (!actor.ActiveSkillSuppressed && result == SkillResult.Silenced) result = SkillResult.None;
             string status = UiText.Get("Skill" + result);
+            if (actor.ActiveSkillSuppressed && result != SkillResult.Silenced)
+                status += " · " + UiText.Get("SkillSilenced");
             double surveyRemaining = actor.ClassRole == ClassSkills.Radio ?
                 command.ActiveEncounter.RadioSurveyRemaining(unit, now) : 0;
             if (surveyRemaining > 0)
                 status += " · " + UiText.Get("SkillRadioSurveyRemaining", Math.Ceiling(surveyRemaining));
-            if (orders.LastFailure != SkillResult.None && orders.LastFailure != result)
+            if (orders.LastFailure != SkillResult.None && orders.LastFailure != result &&
+                orders.LastFailure != SkillResult.Silenced)
                 status += " · " + UiText.Get("SkillLastFailure", UiText.Get("Skill" + orders.LastFailure));
             var network = actor.RadioNetworkEffectAt(now);
             var leaderAura = actor.ActiveLeaderAura;
@@ -280,6 +284,8 @@ namespace TaskForce.Rts
                         entry.Status == SkillResult.Locked ? "SkillLocked" : "SkillPassive");
                     skillSlots[i].text = $"{key} {label}\n{state}";
                 }
+                else if (entry.Status == SkillResult.Silenced)
+                    skillSlots[i].text = $"{key} {label}\n{UiText.Get("SkillSilenced")}";
                 else if (definition == SkillCatalog.SelfAid)
                     skillSlots[i].text = $"{key} {label}\n{SelfAidStatus(actor, entry.Status, entry.Seconds)}";
                 else if (definition == ClassSkills.ReconStealth)
