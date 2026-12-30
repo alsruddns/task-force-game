@@ -16132,6 +16132,87 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator CarrierStrengthQueryFollowsTheSameAuraAsOrdinaryMovement()
+        {
+            const string name = "Carrier strength query";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var source = SpawnStill("carrier", -1050);
+            var recipient = SpawnStill("infected-enhanced", -1000);
+            var outside = SpawnStill("infected-enhanced", -999.75f);
+            var ally = command.SquadMembers.Single().GetComponent<Combatant>();
+            Assert.That(ally.GetComponent<NavMeshAgent>().Warp(Point(-1042)), Is.True);
+            var descriptor = new GameDamageClassification(GameDamageType.Energy, GameDamageSource.Status);
+            Assert.That(source.NearbyMonsterStrengthStatModifier, Is.EqualTo((1d, 0d)));
+            Assert.That(ally.ReadGameStatModifiers(descriptor), Is.EqualTo((1d, 0d)));
+            Assert.That(outside.ReadGameStatModifiers(descriptor), Is.EqualTo((1d, 0d)));
+            AssertBoosted(recipient);
+            yield return null;
+            float baseSpeed = recipient.Monster.Speed;
+            float auraSpeed = baseSpeed + .1f * Map01Layout.MetersPerSecondPerStat;
+            Assert.That(recipient.GetComponent<NavMeshAgent>().speed, Is.EqualTo(auraSpeed).Within(.001));
+
+            var second = SpawnStill("carrier", -1045);
+            AssertBoosted(recipient);
+            var sourceId = source.WorldEntityId;
+            var secondId = second.WorldEntityId;
+            var recipientId = recipient.WorldEntityId;
+
+            yield return SaveGeneratorAndReturn(profile, name);
+            (command, _) = ContinueGeneratorSave(profile, name);
+            encounter = command.ActiveEncounter;
+            source = encounter.Actors.Single(actor => actor.WorldEntityId == sourceId);
+            second = encounter.Actors.Single(actor => actor.WorldEntityId == secondId);
+            recipient = encounter.Actors.Single(actor => actor.WorldEntityId == recipientId);
+            var agent = recipient.GetComponent<NavMeshAgent>();
+            AssertBoosted(recipient);
+            Assert.That(agent.speed, Is.EqualTo(auraSpeed).Within(.001));
+
+            Assert.That(source.GetComponent<NavMeshAgent>().Warp(Point(-1051)), Is.True);
+            AssertBoosted(recipient);
+            second.gameObject.SetActive(false);
+            Assert.That(recipient.ReadGameStatModifiers(descriptor), Is.EqualTo((1d, 0d)));
+            yield return null;
+            Assert.That(agent.speed, Is.EqualTo(baseSpeed).Within(.001));
+            Assert.That(source.GetComponent<NavMeshAgent>().Warp(Point(-1050)), Is.True);
+            AssertBoosted(recipient);
+            yield return null;
+            Assert.That(agent.speed, Is.EqualTo(auraSpeed).Within(.001));
+
+            void AssertBoosted(Combatant actor)
+            {
+                Assert.That(actor.NearbyMonsterStrengthStatModifier.Multiplier, Is.EqualTo(1.2).Within(.00001));
+                var value = actor.ReadGameStatModifiers(descriptor);
+                Assert.That(value.Multiplier, Is.EqualTo(1.2).Within(.00001));
+                Assert.That(value.Additive, Is.Zero);
+                Assert.That(actor.ReadGameStatModifiers(GameDamageClassification.NonDamaging), Is.EqualTo((1d, 0d)));
+                Assert.That(actor.ReadGameStatModifiers(new GameDamageClassification(null)), Is.EqualTo((1d, 0d)));
+            }
+
+            static Vector3 Point(float x)
+            {
+                Assert.That(MapRoute.TryGround(new Vector2(x, -1200), out var point), Is.True);
+                return point;
+            }
+
+            Combatant SpawnStill(string id, float x)
+            {
+                var actor = encounter.SpawnMonster(Point(x), id);
+                Assert.That(actor, Is.Not.Null);
+                actor.SetOrder(Order.Stop);
+                return actor;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator BruteAndCarrierPassivesRespectGameBoundariesAndRestore()
         {
             const string name = "Level three creature passives";

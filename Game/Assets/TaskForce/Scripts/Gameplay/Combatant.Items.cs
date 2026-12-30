@@ -11,8 +11,16 @@ namespace TaskForce.Rts
         private PartStats? MountedPart(PartClass part) => PrimaryItem?.Attached(part)?.Definition.Part;
         internal float Passive(ItemEffect effect) => squadMember?.Inventory?.Passive(effect) ?? 0;
 
-        internal (double Multiplier, double Additive) ReadGameStatModifiers(GameDamageClassification definition) =>
-            GameStatModifierRegistry.Approved.Resolve(definition, squadMember?.Inventory, traits);
+        internal (double Multiplier, double Additive) NearbyMonsterStrengthStatModifier =>
+            (1d + (encounter?.NearbyMonsterAuraFor(this).EffectStrengthBonus ?? 0), 0);
+
+        internal (double Multiplier, double Additive) ReadGameStatModifiers(GameDamageClassification definition)
+        {
+            var typed = GameStatModifierRegistry.Approved.Resolve(definition, squadMember?.Inventory, traits);
+            if (definition.Type is null or GameDamageType.None) return typed;
+            var aura = NearbyMonsterStrengthStatModifier;
+            return (typed.Multiplier * aura.Multiplier, typed.Additive + aura.Additive);
+        }
 
         // Read-only character stat. Resolve from the first carried passive so duplicate items do not stack.
         internal (double Percent, double Multiplier) CarriedAttackStatModifier
