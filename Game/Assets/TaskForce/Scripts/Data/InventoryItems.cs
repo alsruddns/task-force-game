@@ -26,6 +26,7 @@ namespace TaskForce.Rts
         internal PrimaryClass Category { get; }
         internal (int Defense, float CriticalDefense, float Shield, float MoveStat, float FixedAreaReduction) Armor { get; }
         internal bool HasTemporaryShield { get; }
+        internal bool HasShockGuardEffect => Id == InventoryCatalog.ShockGuardId;
         internal WeaponStats? Weapon { get; }
         internal PartStats? Part { get; }
         internal ItemEffect Effect { get; }
@@ -94,8 +95,10 @@ namespace TaskForce.Rts
         };
 
         internal static ItemDefinition Protective(string id, string key, int level,
-            int defense, float criticalDefense, float shield, float move, float fixedAreaReduction = 0, bool temporaryShield = false) =>
-            new(id, key, ItemKind.Armor, level, armor: (defense, criticalDefense, shield, move, fixedAreaReduction), temporaryShield: temporaryShield);
+            int defense, float criticalDefense, float shield, float move, float fixedAreaReduction = 0,
+            bool temporaryShield = false, float cooldown = 0) =>
+            new(id, key, ItemKind.Armor, level, armor: (defense, criticalDefense, shield, move, fixedAreaReduction),
+                temporaryShield: temporaryShield, cooldown: cooldown);
 
         internal static ItemDefinition Primary(string id, string key, PrimaryClass category, params string[] roles) =>
             new(id, key, ItemKind.Primary, category: category, roles: roles);
@@ -140,8 +143,9 @@ namespace TaskForce.Rts
         internal static readonly ItemDefinition HeavyArmor = ItemDefinition.Protective("armor.heavy", "ItemArmorHeavy", 3, 90, .2f, 50, -.1f);
 
         internal const string ShockGuardId = "armor.shock-guard";
+        internal const float ShockGuardRadius = 5, ShockGuardDuration = 2, ShockGuardCooldown = 180;
         internal static readonly ItemDefinition ShockGuard = ItemDefinition.Protective(
-            ShockGuardId, "ItemArmorShockGuard", 3, 40, .1f, 50, 0);
+            ShockGuardId, "ItemArmorShockGuard", 3, 40, .1f, 50, 0, cooldown: ShockGuardCooldown);
 
         private static readonly ItemDefinition[] Equipment = { Rifle, LightRifle, Precision, Support, CloseRange, Light, Reinforced, Special, SpecialSuit };
 

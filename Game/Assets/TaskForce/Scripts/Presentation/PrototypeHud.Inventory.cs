@@ -372,9 +372,14 @@ namespace TaskForce.Rts
         {
             if (inventoryPanel == null || !inventoryPanel.gameObject.activeSelf || healthSubject?.Alive != true) return;
             var item = inventorySubject?.At(UnitInventory.ArmorSlot);
-            if (item?.Definition.HasTemporaryShield != true) { armorStatus = default; return; }
+            if (item == null || (!item.Definition.HasTemporaryShield && !item.Definition.HasShockGuardEffect))
+            {
+                armorStatus = default;
+                return;
+            }
+            double readyAt = item.Definition.HasShockGuardEffect ? item.ReuseReadyAt : item.ShieldReadyAt;
             var status = (item, (int)System.Math.Ceiling(healthSubject.TemporaryShield),
-                (int)System.Math.Ceiling(System.Math.Max(0, item.ShieldReadyAt - Time.timeAsDouble)));
+                (int)System.Math.Ceiling(CheckpointNumber.Remaining(readyAt, Time.timeAsDouble)));
             if (status != armorStatus) inventoryLabels[UnitInventory.ArmorSlot].text = "F8  " + DescribeInventorySlot(UnitInventory.ArmorSlot);
             armorStatus = status;
         }
@@ -400,6 +405,10 @@ namespace TaskForce.Rts
                 ItemKind.Primary => UiText.Get("InventoryLoaded", name, item.LoadedRounds, item.MagazineCapacity),
                 ItemKind.MagazineBox => UiText.Get("InventoryBoxContents", name, item.BoxCount, UnitInventory.BoxCapacity),
                 ItemKind.Armor when item.Definition.HasTemporaryShield => DescribeSpecialArmor(item),
+                ItemKind.Armor when item.Definition.HasShockGuardEffect => item.ReuseReadyAt > Time.timeAsDouble
+                    ? UiText.Get("InventoryShockGuardCooldown", name,
+                        System.Math.Ceiling(CheckpointNumber.Remaining(item.ReuseReadyAt, Time.timeAsDouble)))
+                    : UiText.Get("InventoryShockGuardReady", name),
                 ItemKind.Passive when item.Definition.Effect == ItemEffect.EnergyPack =>
                     UiText.Get(inventorySubject.ActivePassiveItem(ItemEffect.EnergyPack) == item
                         ? "InventoryEnergyPackActive" : "InventoryEnergyPackSpare", name),

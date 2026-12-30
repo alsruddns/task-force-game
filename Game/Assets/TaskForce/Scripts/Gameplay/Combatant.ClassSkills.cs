@@ -179,9 +179,15 @@ namespace TaskForce.Rts
             if (ClassRole != ClassSkills.Riot || !CanUseSkill || floors == null ||
                 !WithinStatusSkillRange(center, rank) || !floors.TryResolveAreaFloor(center, out int floor)) return false;
 
+            ApplyMonsterAreaStun(center, floor, rank.AreaRadius, rank.Duration, Time.timeAsDouble);
+            return true;
+        }
+
+        private void ApplyMonsterAreaStun(Vector3 center, int floor, float radius, double duration, double now)
+        {
+            var floors = encounter.PlacementFloors;
             var point = MapRoute.Flat(center);
-            float radiusSquared = rank.AreaRadius * rank.AreaRadius;
-            double now = Time.timeAsDouble;
+            float radiusSquared = radius * radius;
             foreach (var creature in encounter.Actors)
             {
                 if (creature == null || !creature.Enemy || creature.Monster == null || !creature.CanReceiveMatchEffects)
@@ -189,9 +195,8 @@ namespace TaskForce.Rts
 
                 var position = creature.transform.position;
                 if ((MapRoute.Flat(position) - point).sqrMagnitude <= radiusSquared && floors.FloorAt(position) == floor)
-                    creature.ApplyGameStun(now, rank.Duration);
+                    creature.ApplyGameStun(now, duration);
             }
-            return true;
         }
 
         internal bool TryRiotBreakthrough(Vector3 directionPoint, SkillRankData rank)

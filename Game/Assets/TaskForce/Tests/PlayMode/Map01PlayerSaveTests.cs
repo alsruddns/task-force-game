@@ -10170,6 +10170,102 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ShockGuardF8AppliesOnlyTemporaryGameStateAndKeepsItemCooldownThroughContinue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            yield return null;
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var wearer = command.SquadMembers[0];
+            var recipient = command.SquadMembers[1];
+            var actor = wearer.GetComponent<Combatant>();
+            var selection = command.GetComponent<UnitSelection>();
+            selection.SelectSingle(wearer, false);
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var origin), Is.True);
+            Assert.That(wearer.Navigation.Agent.Warp(origin), Is.True);
+            Assert.That(recipient.Navigation.Agent.Warp(origin + Vector3.left), Is.True);
+            var center = wearer.transform.position;
+            var atBoundary = SpawnStillCreature(center + Vector3.forward * 5);
+            var outside = SpawnStillCreature(center + Vector3.forward * 5.25f);
+            var insideId = atBoundary.WorldEntityId;
+            var health = atBoundary.CurrentHealth;
+            Assert.That(command.UseInventorySlot(UnitInventory.ArmorSlot), Is.EqualTo(SupplyActionResult.EquipmentPassive));
+            Assert.That(atBoundary.IsStunned(Time.timeAsDouble), Is.False);
+
+            var armor = new ItemInstance(InventoryCatalog.ShockGuard);
+            Assert.That(wearer.Inventory.TryEquip(armor, out _), Is.True);
+            yield return null;
+            var caption = GameObject.Find("Inventory F8").GetComponentInChildren<Text>();
+            string label = UiText.Get(armor.Definition.LabelKey);
+            Assert.That(caption.text, Does.Contain(UiText.Get("InventoryShockGuardReady", label)));
+
+            var energy = actor.Energy;
+            double activated = Time.timeAsDouble;
+            Click("Inventory F8");
+            Assert.That(armor.ReuseReadyAt, Is.EqualTo(activated + 180).Within(.001));
+            Assert.That(atBoundary.IsStunned(activated + 1.999), Is.True);
+            Assert.That(atBoundary.IsStunned(activated + 2), Is.False);
+            Assert.That(outside.IsStunned(activated), Is.False);
+            Assert.That(recipient.GetComponent<Combatant>().IsStunned(activated), Is.False);
+            Assert.That(atBoundary.CurrentHealth, Is.EqualTo(health));
+            Assert.That(actor.Energy, Is.EqualTo(energy));
+            Assert.That(command.UseInventorySlot(UnitInventory.ArmorSlot), Is.EqualTo(SupplyActionResult.ItemUnavailable));
+            Assert.That(command.CancelSelectedTreatment(), Is.False);
+            Assert.That(armor.ReuseReadyAt, Is.EqualTo(activated + 180).Within(.001));
+
+            selection.SelectSingle(recipient, false);
+            Assert.That(command.DropInventory(recipient, UnitInventory.ArmorSlot, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+            selection.SelectSingle(wearer, false);
+            Assert.That(command.TransferInventory(wearer, recipient, UnitInventory.ArmorSlot, 1),
+                Is.EqualTo(SupplyActionResult.ItemsTransferred));
+            Assert.That(recipient.Inventory.At(UnitInventory.ArmorSlot), Is.SameAs(armor));
+            Assert.That(actor.TryActivateShockGuard(activated), Is.False);
+            Assert.That(atBoundary.IsStunned(activated + 1), Is.True);
+
+            const string saveName = "Shock guard status and cooldown";
+            yield return SaveGeneratorAndReturn(profile, saveName);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, saveName);
+            encounter = command.ActiveEncounter;
+            recipient = command.SquadMembers[1];
+            var restored = recipient.Inventory.At(UnitInventory.ArmorSlot);
+            var recipientActor = recipient.GetComponent<Combatant>();
+            var restoredCreature = encounter.Actors.Single(creature => creature.WorldEntityId == insideId);
+            Assert.That(restored.InstanceId, Is.EqualTo(armor.InstanceId));
+            Assert.That(restoredCreature.CurrentHealth, Is.EqualTo(health));
+            var row = saved.entities.monsters.Single(creature => creature.id == insideId.ToString("N"));
+            Assert.That(row.stun, Is.GreaterThan(0).And.LessThanOrEqualTo(2));
+            Assert.That(restoredCreature.IsStunned(Time.timeAsDouble), Is.True);
+            Assert.That(restoredCreature.IsStunned(Time.timeAsDouble + 2), Is.False);
+            Assert.That(restored.ReuseReadyAt - Time.timeAsDouble, Is.InRange(175, 180));
+            command.GetComponent<UnitSelection>().SelectSingle(recipient, false);
+            yield return null;
+            yield return null;
+            var restoredSlot = GameObject.Find("Inventory F8");
+            Assert.That(restoredSlot, Is.Not.Null);
+            caption = restoredSlot.GetComponentInChildren<Text>();
+            int seconds = (int)Math.Ceiling(restored.ReuseReadyAt - Time.timeAsDouble);
+            Assert.That(caption.text, Does.Contain(UiText.Get("InventoryShockGuardCooldown", label, seconds)));
+            Assert.That(command.UseInventorySlot(UnitInventory.ArmorSlot), Is.EqualTo(SupplyActionResult.ItemUnavailable));
+            Assert.That(recipientActor.TryActivateShockGuard(restored.ReuseReadyAt - .01), Is.False);
+            Assert.That(recipientActor.TryActivateShockGuard(restored.ReuseReadyAt), Is.True);
+
+            Combatant SpawnStillCreature(Vector3 point)
+            {
+                var creature = encounter.SpawnMonster(point, "titan");
+                Assert.That(creature, Is.Not.Null);
+                creature.SetOrder(Order.Stop);
+                return creature;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator FarmedShockGuardAppliesPassiveStatsThroughTransferAndContinue()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
@@ -10207,7 +10303,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(donorActor.Shield, Is.EqualTo(donorShield));
             CheckGuard(donorActor, donorDefense, donorSpeed);
             command.GetComponent<UnitSelection>().SelectSingle(donor, false);
-            Assert.That(command.UseInventorySlot(UnitInventory.ArmorSlot), Is.EqualTo(SupplyActionResult.EquipmentPassive));
+            Assert.That(donor.Inventory.At(UnitInventory.ArmorSlot).ReuseReadyAt, Is.Zero);
 
             command.GetComponent<UnitSelection>().SelectSingle(recipient, false);
             Assert.That(command.DropInventory(recipient, UnitInventory.ArmorSlot, 1),

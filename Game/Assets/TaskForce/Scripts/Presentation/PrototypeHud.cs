@@ -715,6 +715,7 @@ namespace TaskForce.Rts
                     ? "Ready" : "InventoryInstalling",
                 SupplyActionResult.ItemUnavailable => "InventoryItemUnavailable",
                 SupplyActionResult.ShieldActivated => "InventoryShieldActive",
+                SupplyActionResult.ArmorStunActivated => "InventoryShockGuardUsed",
                 SupplyActionResult.AimItem => "InventoryAimItem",
                 SupplyActionResult.BoxEmpty => "InventoryBoxEmpty",
                 SupplyActionResult.BoxEmptied => "InventoryBoxUsed",

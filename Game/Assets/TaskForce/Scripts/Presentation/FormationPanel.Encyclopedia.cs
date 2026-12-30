@@ -253,8 +253,9 @@ namespace TaskForce.Rts
                 {
                     detail += "\n\n" + UiText.Get("EncyclopediaArmorStats", item.Armor.Defense, item.Armor.Shield,
                         item.Armor.CriticalDefense, item.Armor.MoveStat);
-                    if (item == InventoryCatalog.ShockGuard)
-                        detail += "\n" + UiText.Get("EncyclopediaArmorActivePending");
+                    if (item.HasShockGuardEffect)
+                        detail += "\n" + UiText.Get("EncyclopediaShockGuard", InventoryCatalog.ShockGuardRadius,
+                            InventoryCatalog.ShockGuardDuration, item.Cooldown);
                 }
                 else if (item.Kind == ItemKind.Treatment)
                     detail += "\n\n" + UiText.Get("EncyclopediaTreatment", item.TreatmentHealing);

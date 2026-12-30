@@ -33,6 +33,19 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal bool TryActivateShockGuard(double now)
+        {
+            var item = squadMember?.Inventory?.At(UnitInventory.ArmorSlot);
+            var floors = encounter?.PlacementFloors;
+            var center = transform.position;
+            if (!CanReceiveMatchEffects || ActionBlocked || item?.Definition.HasShockGuardEffect != true ||
+                now < item.ReuseReadyAt || floors == null || !floors.TryResolveAreaFloor(center, out int floor)) return false;
+
+            ApplyMonsterAreaStun(center, floor, InventoryCatalog.ShockGuardRadius, InventoryCatalog.ShockGuardDuration, now);
+            item.ReuseReadyAt = now + item.Definition.Cooldown;
+            return true;
+        }
+
         private void SpendProtection(double amount)
         {
             double temporary = System.Math.Min(TemporaryShield, amount);

@@ -226,6 +226,9 @@ namespace TaskForce.Rts
             if (slot == ArmorSlot && definition.HasTemporaryShield)
                 return actor.ActivateTemporaryShield(UnityEngine.Time.timeAsDouble)
                     ? SupplyActionResult.ShieldActivated : SupplyActionResult.ItemUnavailable;
+            if (slot == ArmorSlot && definition.HasShockGuardEffect)
+                return actor.TryActivateShockGuard(UnityEngine.Time.timeAsDouble)
+                    ? SupplyActionResult.ArmorStunActivated : SupplyActionResult.ItemUnavailable;
             if ((uint)slot >= generalCount) return SupplyActionResult.EquipmentPassive;
             if (definition.Kind == ItemKind.CatalogPreview) return SupplyActionResult.ItemUnavailable;
             if (definition.Kind == ItemKind.Passive || definition.Effect == ItemEffect.Fuel)

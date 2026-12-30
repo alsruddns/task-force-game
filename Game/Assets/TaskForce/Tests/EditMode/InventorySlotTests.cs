@@ -7,6 +7,26 @@ namespace TaskForce.Rts.Tests
     public sealed class InventorySlotTests
     {
         [Test]
+        public void ShockGuardUsesExistingReuseCheckpointAndRejectsOutOfRangeCooldown()
+        {
+            var armor = new ItemInstance(InventoryCatalog.ShockGuard) { ReuseReadyAt = 180 };
+            var checkpoint = armor.CaptureItem(1);
+            Assert.That(checkpoint.reuseRemaining, Is.EqualTo(179));
+            Assert.That(checkpoint.shieldReady, Is.Zero);
+            var restored = ItemInstance.FromCheckpoint(checkpoint, InventoryCatalog.FindPickup,
+                new System.Collections.Generic.HashSet<System.Guid>(), 100, 0);
+            Assert.That(restored.InstanceId, Is.EqualTo(armor.InstanceId));
+            Assert.That(restored.ReuseReadyAt, Is.EqualTo(279));
+            checkpoint.reuseRemaining = 181;
+            Assert.That(ItemInstance.FromCheckpoint(checkpoint, InventoryCatalog.FindPickup,
+                new System.Collections.Generic.HashSet<System.Guid>(), 100, 0), Is.Null);
+            checkpoint.reuseRemaining = 0;
+            restored = ItemInstance.FromCheckpoint(checkpoint, InventoryCatalog.FindPickup,
+                new System.Collections.Generic.HashSet<System.Guid>(), 100, 0);
+            Assert.That(restored.ReuseReadyAt, Is.Zero);
+        }
+
+        [Test]
         public void DamageDisplayMetadataResolvesFromDefinitionAfterLegacyInventoryRoundTrip()
         {
             var original = new UnitInventory("rifleman", new CombatArmor());
