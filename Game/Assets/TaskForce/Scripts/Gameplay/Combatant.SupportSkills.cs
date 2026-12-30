@@ -51,28 +51,29 @@ namespace TaskForce.Rts
             return true;
         }
 
-        // Explicit status request. No automatic trigger is defined for this creature.
-        internal bool TryActivateHunterMobility(double now)
+        internal void AdvanceAutomaticCreatureMovementEffects(double now)
         {
-            if (Monster?.Id != Map01MonsterDesignCatalog.HunterId || !isActiveAndEnabled ||
-                !CanReceiveMatchEffects || Time.timeScale <= 0 || !CheckpointNumber.Time(now) ||
-                !CheckpointNumber.Time(now + Map01MonsterDesignCatalog.HunterMobilityCooldown) ||
-                now < hunterMobilityReadyAt) return false;
+            string species = Monster?.Id;
+            if (species is not (Map01MonsterDesignCatalog.HunterId or Map01MonsterDesignCatalog.TitanId) ||
+                !isActiveAndEnabled || !CanReceiveMatchEffects || Time.timeScale <= 0 ||
+                !CheckpointNumber.Time(now)) return;
 
-            hunterMobilityUntil = now + Map01MonsterDesignCatalog.HunterMobilityDuration;
-            hunterMobilityReadyAt = now + Map01MonsterDesignCatalog.HunterMobilityCooldown;
-            RefreshEnemyMovementSpeed(now);
-            return true;
+            if (species == Map01MonsterDesignCatalog.HunterId)
+            {
+                if (now < hunterMobilityReadyAt) return;
+                const double cycle = Map01MonsterDesignCatalog.HunterMobilityCooldown;
+                // Use the scheduled start even when the frame arrives after the boundary.
+                double start = hunterMobilityReadyAt == 0 ? now : now - (now - hunterMobilityReadyAt) % cycle;
+                hunterMobilityUntil = start + Map01MonsterDesignCatalog.HunterMobilityDuration;
+                hunterMobilityReadyAt = start + cycle;
+                RefreshEnemyMovementSpeed(now);
+            }
+            else if (now >= titanSlowReadyAt)
+                ApplyTitanSlowInRange(now);
         }
 
-        // Called by an explicit game state event; automatic timing is not defined.
-        internal bool TryActivateTitanSlow(double now)
+        private void ApplyTitanSlowInRange(double now)
         {
-            if (Monster?.Id != Map01MonsterDesignCatalog.TitanId || encounter == null ||
-                !isActiveAndEnabled || !CanReceiveMatchEffects || Time.timeScale <= 0 ||
-                !CheckpointNumber.Time(now) || !CheckpointNumber.Time(now + Map01MonsterDesignCatalog.TitanSlowCooldown) ||
-                now < titanSlowReadyAt) return false;
-
             double until = now + Map01MonsterDesignCatalog.TitanSlowDuration;
             bool delivered = false;
             foreach (var unit in encounter.SupportUnits(this, Map01MonsterDesignCatalog.TitanSlowRadius))
@@ -83,7 +84,6 @@ namespace TaskForce.Rts
                 delivered = true;
             }
             if (delivered) titanSlowReadyAt = now + Map01MonsterDesignCatalog.TitanSlowCooldown;
-            return delivered;
         }
 
         internal void AdvanceEnemyMovementStatuses(double now)

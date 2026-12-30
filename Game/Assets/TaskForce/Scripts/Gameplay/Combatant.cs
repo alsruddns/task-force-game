@@ -656,6 +656,7 @@ namespace TaskForce.Rts
                 if (Enemy)
                 {
                     double movementNow = Time.timeAsDouble;
+                    AdvanceAutomaticCreatureMovementEffects(movementNow);
                     AdvanceEnemyMovementStatuses(movementNow);
                     AdvanceCreatureVisibility(movementNow);
                 }

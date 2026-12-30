@@ -128,7 +128,7 @@ namespace TaskForce.Rts
                 var actor = row.UsesDirectWaveMovement
                     ? SpawnDirectWaveCreature(row.position, entry.Definition)
                     : SpawnResolved(row.position, row.miniBossHealth, entry.Definition,
-                        specialEvent: row.source == MonsterSpawnSource.SilenceEvent);
+                        specialEvent: row.source == MonsterSpawnSource.SilenceEvent, restoring: true);
                 if (actor == null || !actor.RestoreMonster(entry, now))
                     return ResumeGeometryError("monster", row.id, row.position);
                 if (row.source is MonsterSpawnSource.Wave or MonsterSpawnSource.HiveSummon &&

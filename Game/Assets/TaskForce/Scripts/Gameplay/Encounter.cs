@@ -632,7 +632,7 @@ namespace TaskForce.Rts
         }
 
         internal Combatant SpawnResolved(Vector3 point, int miniBossHealth = 0, MonsterDefinition monster = null,
-            bool specialEvent = false)
+            bool specialEvent = false, bool restoring = false)
         {
             if (specialEvent ? monster?.CanSpawnSpecialEvent != true : monster != null && !monster.CanSpawn) return null;
             Combatant enemy;
@@ -655,6 +655,8 @@ namespace TaskForce.Rts
             enemy.gameObject.name = monster?.Id ?? Config.infected.id;
             if (enemy.StealthDetectionRadius > 0) enemyDetectors.Add(enemy);
             if (monster?.NearbyAura.Radius > 0) monsterAuraSources.Add(enemy);
+            if (!restoring && monster?.Id == Map01MonsterDesignCatalog.HunterId)
+                enemy.AdvanceAutomaticCreatureMovementEffects(Time.timeAsDouble);
             return enemy;
         }
 

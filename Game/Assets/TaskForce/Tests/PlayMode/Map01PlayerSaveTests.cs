@@ -16039,7 +16039,7 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator TitanMovementSlowUsesOrdinarySquadMovementAndRestoresTimers()
+        public IEnumerator TitanMovementSlowFollowsRangeEntryAndRestoresTimers()
         {
             const string name = "Titan movement state";
             yield return SceneManager.LoadSceneAsync("Map01");
@@ -16062,20 +16062,26 @@ namespace TaskForce.Rts.Tests
             var affected = squad[0].GetComponent<Combatant>();
             var boundary = squad[1].GetComponent<Combatant>();
             var outside = squad[2].GetComponent<Combatant>();
+            Warp(squad[0], -1154);
+            Warp(squad[1], -1153);
+            Warp(squad[2], -1151);
+            yield return null;
+            Assert.That(titan.CaptureMonster(Time.timeAsDouble, 1).titanSlowCooldown, Is.Zero);
+
             Warp(squad[0], -1060);
             Warp(squad[1], -1150);
-            Warp(squad[2], -1151);
             Assert.That(Vector3.Distance(titan.transform.position, boundary.transform.position), Is.EqualTo(100).Within(.0001));
             Assert.That(Vector3.Distance(titan.transform.position, outside.transform.position), Is.GreaterThan(100));
             float speed = affected.WalkSpeed, boundarySpeed = boundary.WalkSpeed, outsideSpeed = outside.WalkSpeed;
             double health = affected.CurrentHealth;
 
-            double now = Time.timeAsDouble;
-            Assert.That(hunter.TryActivateTitanSlow(now), Is.False);
             Assert.That(affected.WalkSpeed, Is.EqualTo(speed).Within(.001));
-            Assert.That(titan.TryActivateTitanSlow(now), Is.True);
-            Assert.That(titan.TryActivateTitanSlow(now), Is.False);
-            Assert.That(peer.TryActivateTitanSlow(now), Is.True);
+            yield return null;
+            double now = Time.timeAsDouble;
+            Assert.That(titan.CaptureMonster(now, 1).titanSlowCooldown, Is.InRange(59d, 60d));
+            Assert.That(peer.CaptureMonster(now, 1).titanSlowCooldown, Is.InRange(59d, 60d));
+            Assert.That(hunter.CaptureMonster(now, 1).titanSlowCooldown, Is.Zero);
+            titan.AdvanceAutomaticCreatureMovementEffects(now + .01);
             Assert.That(affected.WalkSpeed, Is.EqualTo(speed - 3).Within(.001));
             Assert.That(squad[0].Navigation.Agent.speed, Is.EqualTo(speed - 3).Within(.001));
             Assert.That(boundary.WalkSpeed, Is.EqualTo(boundarySpeed - 3).Within(.001));
@@ -16113,13 +16119,27 @@ namespace TaskForce.Rts.Tests
             Assert.That(affected.WalkSpeed, Is.EqualTo(speed - 3).Within(.001));
             affected.AdvanceClassSkills(now + effect.remaining + .001, 0);
             Assert.That(affected.WalkSpeed, Is.EqualTo(speed).Within(.001));
-            Assert.That(titan.TryActivateTitanSlow(now + cooldown - .01), Is.False);
-            Assert.That(titan.TryActivateTitanSlow(now + cooldown + .001), Is.True);
+            double ready = now + cooldown;
+            titan.AdvanceAutomaticCreatureMovementEffects(ready - .01);
+            Assert.That(affected.WalkSpeed, Is.EqualTo(speed).Within(.001));
+            titan.AdvanceAutomaticCreatureMovementEffects(ready);
+            Assert.That(affected.WalkSpeed, Is.EqualTo(speed - 3).Within(.001));
+            Assert.That(titan.CaptureMonster(ready, 1).titanSlowCooldown, Is.EqualTo(60).Within(.001));
+
+            var restoredSquad = command.SquadMembers.ToArray();
+            for (int i = 0; i < restoredSquad.Length; i++)
+                Warp(restoredSquad[i], -1152 - i);
+            affected.AdvanceClassSkills(ready + 10.001, 0);
+            Assert.That(affected.WalkSpeed, Is.EqualTo(speed).Within(.001));
+            titan.AdvanceAutomaticCreatureMovementEffects(ready + 60);
+            Assert.That(titan.CaptureMonster(ready + 60, 1).titanSlowCooldown, Is.Zero);
+            Warp(affected.InstallationOwner, -1060);
+            titan.AdvanceAutomaticCreatureMovementEffects(ready + 61);
             Assert.That(affected.WalkSpeed, Is.EqualTo(speed - 3).Within(.001));
             Assert.That(affected.CurrentHealth, Is.EqualTo(health));
             titan.gameObject.SetActive(false);
-            Assert.That(titan.TryActivateTitanSlow(now + cooldown + 61), Is.False);
-            Assert.That(titan.CaptureMonster(now, 1).titanSlowCooldown, Is.Zero);
+            titan.AdvanceAutomaticCreatureMovementEffects(ready + 122);
+            Assert.That(titan.CaptureMonster(ready + 122, 1).titanSlowCooldown, Is.Zero);
 
             Combatant SpawnStill(string definition, float x)
             {
@@ -16138,7 +16158,7 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator HunterMobilityUsesExplicitStateAndRestoresItsCooldown()
+        public IEnumerator HunterMobilityStartsOnSpawnAndRepeatsAfterRestore()
         {
             const string saveName = "Hunter mobility state";
             yield return SceneManager.LoadSceneAsync("Map01");
@@ -16159,13 +16179,15 @@ namespace TaskForce.Rts.Tests
             var agent = hunter.GetComponent<NavMeshAgent>();
             float baseSpeed = hunter.Monster.Speed;
             double health = hunter.CurrentHealth;
-            Assert.That(agent.speed, Is.EqualTo(baseSpeed).Within(.001));
             double now = Time.timeAsDouble;
-            Assert.That(other.TryActivateHunterMobility(now), Is.False);
-            Assert.That(hunter.TryActivateHunterMobility(now), Is.True);
-            Assert.That(hunter.TryActivateHunterMobility(now + .01), Is.False);
             Assert.That(agent.speed, Is.EqualTo(baseSpeed + 2).Within(.001));
-            Assert.That(peer.GetComponent<NavMeshAgent>().speed, Is.EqualTo(baseSpeed).Within(.001));
+            var first = hunter.CaptureMonster(now, 1);
+            Assert.That(first.hunterMobilityRemaining, Is.EqualTo(10).Within(.001));
+            Assert.That(first.hunterMobilityCooldown, Is.EqualTo(60).Within(.001));
+            hunter.AdvanceAutomaticCreatureMovementEffects(now + .01);
+            Assert.That(hunter.CaptureMonster(now, 1).hunterMobilityCooldown, Is.EqualTo(first.hunterMobilityCooldown));
+            Assert.That(peer.GetComponent<NavMeshAgent>().speed, Is.EqualTo(baseSpeed + 2).Within(.001));
+            Assert.That(other.CaptureMonster(now, 1).hunterMobilityRemaining, Is.Zero);
             Assert.That(hunter.CurrentHealth, Is.EqualTo(health));
 
             float previousScale = Time.timeScale;
@@ -16173,7 +16195,8 @@ namespace TaskForce.Rts.Tests
             {
                 Time.timeScale = 0;
                 var beforePause = hunter.CaptureMonster(Time.timeAsDouble, 1);
-                Assert.That(peer.TryActivateHunterMobility(Time.timeAsDouble), Is.False);
+                peer.AdvanceAutomaticCreatureMovementEffects(Time.timeAsDouble + 60);
+                Assert.That(peer.CaptureMonster(Time.timeAsDouble, 1).hunterMobilityCooldown, Is.EqualTo(60).Within(.001));
                 yield return new WaitForSecondsRealtime(.05f);
                 var afterPause = hunter.CaptureMonster(Time.timeAsDouble, 1);
                 Assert.That(afterPause.hunterMobilityRemaining, Is.EqualTo(beforePause.hunterMobilityRemaining).Within(.001));
@@ -16202,13 +16225,17 @@ namespace TaskForce.Rts.Tests
             Assert.That(agent.speed, Is.EqualTo(baseSpeed + 2).Within(.001));
             hunter.AdvanceEnemyMovementStatuses(expiry);
             Assert.That(agent.speed, Is.EqualTo(baseSpeed).Within(.001));
-            Assert.That(hunter.TryActivateHunterMobility(ready - .01), Is.False);
-            Assert.That(hunter.TryActivateHunterMobility(ready + .001), Is.True);
+            hunter.AdvanceAutomaticCreatureMovementEffects(ready - .01);
+            Assert.That(agent.speed, Is.EqualTo(baseSpeed).Within(.001));
+            hunter.AdvanceAutomaticCreatureMovementEffects(ready + .1);
             Assert.That(agent.speed, Is.EqualTo(baseSpeed + 2).Within(.001));
+            var repeated = hunter.CaptureMonster(ready + .1, 1);
+            Assert.That(repeated.hunterMobilityRemaining, Is.EqualTo(9.9).Within(.001));
+            Assert.That(repeated.hunterMobilityCooldown, Is.EqualTo(59.9).Within(.001));
             Assert.That(hunter.CurrentHealth, Is.EqualTo(health));
 
             hunter.gameObject.SetActive(false);
-            Assert.That(hunter.TryActivateHunterMobility(ready + 61), Is.False);
+            hunter.AdvanceAutomaticCreatureMovementEffects(ready + 61);
             var removed = hunter.CaptureMonster(ready + .001, 1);
             Assert.That(removed.hunterMobilityRemaining, Is.Zero);
             Assert.That(removed.hunterMobilityCooldown, Is.Zero);
