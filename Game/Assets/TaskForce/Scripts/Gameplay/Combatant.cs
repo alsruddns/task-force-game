@@ -318,8 +318,8 @@ namespace TaskForce.Rts
         internal void ApplyOrder(Order order, Combatant target, bool replaceSkillOrders = false,
             bool preserveAutomaticRecovery = false)
         {
-            if (!Alive || (order != Order.Stop && (!CanUseSkill || UsesDirectCreatureMovement ||
-                Monster?.CanSpawnFixedTree == true)) ||
+            if (!Alive || (order != Order.Stop && (!CanUseSkill || Monster?.CanSpawnFixedTree == true ||
+                (UsesDirectCreatureMovement && (order != Order.Hunt || SpawnWave <= 0)))) ||
                 (Monster?.CanSpawnSpecialEvent == true && order is not (Order.Stop or Order.Move))) return;
             if (!Enemy && order == Order.Attack &&
                 (target == null || !target.Enemy || !target.Alive || !InRange(target) || !encounter.IsSpotted(target)))
@@ -665,7 +665,7 @@ namespace TaskForce.Rts
             if (UsesDirectCreatureMovement)
             {
                 if (!ActionBlocked && !IsStunned(Time.timeAsDouble))
-                    creatureNavigation.Advance(Time.deltaTime * (1 - suppression), nearbyMonsterMoveSpeedBonus);
+                    AdvanceDirectWaveMovement(Time.timeAsDouble);
                 return;
             }
             if (!Alive || ActionBlocked || Time.deltaTime <= 0 || Current == Order.Stop || Current == Order.Move) return;

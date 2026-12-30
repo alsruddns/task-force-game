@@ -14757,6 +14757,90 @@ namespace TaskForce.Rts.Tests
         public IEnumerator RegularWaveWormUsesLiveUndergroundLifecycleAndRestoresDestination() =>
             CheckRegularDirectWaveLifecycle(underground: true);
 
+        [UnityTest]
+        public IEnumerator RegularNonGroundWaveUsesAutomaticMapDestinations([Values(false, true)] bool underground)
+        {
+            const string saveName = "Automatic creature movement";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = saveName;
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            yield return null;
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            string requiredId = underground ? "abyss-worm" : "storm-wyvern";
+            var (wave, _) = SpawnRegularWaveFixture(command, requiredId);
+            var population = encounter.Actors.Where(actor => actor.Enemy && actor.Alive && actor.SpawnWave == wave).ToArray();
+            var movers = population.Where(actor => actor.UsesDirectCreatureMovement)
+                .GroupBy(actor => actor.Monster.Id).Select(group => group.First()).ToArray();
+            Assert.That(movers.Select(actor => actor.Monster.Id), Does.Contain(requiredId));
+            if (!underground) Assert.That(movers.Length, Is.EqualTo(4));
+            foreach (var actor in encounter.Actors.Where(actor => !movers.Contains(actor))) actor.SetOrder(Order.Stop);
+            var ground = population.First(actor => !actor.UsesDirectCreatureMovement);
+            var groundId = ground.WorldEntityId;
+            Assert.That(ground.GetComponent<UnityEngine.AI.NavMeshAgent>().isOnNavMesh, Is.True);
+
+            var player = encounter.SquadCombatants.Single();
+            var playerPoint = player.transform.position;
+            var ids = movers.Select(actor => actor.WorldEntityId).ToArray();
+            var motors = movers.Select(actor => actor.GetComponent<CreatureNavigation>()).ToArray();
+            var starts = motors.Select(motor => motor.Snapshot.anchor).ToArray();
+            Assert.That(movers.All(actor => actor.Current == Order.Hunt), Is.True);
+            yield return WaitForMovement(() => movers.All(actor => actor.Target == player && actor.Requests > 0) &&
+                motors.Select((motor, index) => motor.HasDestination && motor.Destination == playerPoint &&
+                    motor.Snapshot.anchor != starts[index]).All(changed => changed));
+
+            yield return SaveGeneratorAndReturn(profile, saveName);
+            MapMatchCheckpoint save;
+            (command, save) = ContinueGeneratorSave(profile, saveName);
+            encounter = command.ActiveEncounter;
+            player = encounter.SquadCombatants.Single();
+            movers = ids.Select(id => encounter.Actors.Single(actor => actor.WorldEntityId == id)).ToArray();
+            motors = movers.Select(actor => actor.GetComponent<CreatureNavigation>()).ToArray();
+            Assert.That(encounter.Actors.Single(actor => actor.WorldEntityId == groundId)
+                .GetComponent<UnityEngine.AI.NavMeshAgent>().isOnNavMesh, Is.True);
+            for (int i = 0; i < movers.Length; i++)
+            {
+                var saved = save.entities.monsters.Single(monster => monster.id == ids[i].ToString("N"));
+                Assert.That(saved.order, Is.EqualTo(Order.Hunt));
+                Assert.That(movers[i].Target, Is.SameAs(player));
+                Assert.That(motors[i].Destination, Is.EqualTo(saved.destination));
+                Assert.That(motors[i].Snapshot.anchor, Is.EqualTo(saved.position));
+            }
+
+            Assert.That(UnityEngine.AI.NavMesh.SamplePosition(playerPoint + Vector3.right * 15, out var moved, 10,
+                UnityEngine.AI.NavMesh.AllAreas), Is.True);
+            Assert.That(moved.position, Is.Not.EqualTo(playerPoint));
+            Assert.That(player.GetComponent<UnityEngine.AI.NavMeshAgent>().Warp(moved.position), Is.True);
+            var newPoint = player.transform.position;
+            yield return WaitForMovement(() => motors.All(motor => motor.HasDestination && motor.Destination == newPoint));
+
+            foreach (var mover in movers) mover.SetOrder(Order.Stop);
+            var stopped = motors.Select(motor => motor.Snapshot.anchor).ToArray();
+            yield return new WaitForSeconds(.5f);
+            for (int i = 0; i < movers.Length; i++)
+            {
+                Assert.That(motors[i].HasDestination, Is.False);
+                Assert.That(motors[i].Snapshot.anchor, Is.EqualTo(stopped[i]));
+                movers[i].ReceiveDirectHealthDamage(movers[i].CurrentHealth, origin: MatchDamageOrigin.Status);
+                Assert.That(encounter.CreatureLives.Contains(ids[i]), Is.False);
+            }
+            Assert.That(encounter.SurvivalWaves.Active.Total, Is.EqualTo(population.Length - movers.Length));
+
+            static IEnumerator WaitForMovement(Func<bool> ready)
+            {
+                float expires = Time.realtimeSinceStartup + 5;
+                while (!ready() && Time.realtimeSinceStartup < expires) yield return null;
+                Assert.That(ready(), Is.True, "Regular wave should update the game destination.");
+            }
+        }
+
         private IEnumerator CheckRegularDirectWaveLifecycle(bool underground)
         {
             string name = underground ? "Regular worm lifecycle" : "Regular flying creature lifecycle";

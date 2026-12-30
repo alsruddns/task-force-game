@@ -47,6 +47,7 @@ namespace TaskForce.Rts
             if (enemy == null) return false;
             enemy.SpawnWave = request.Wave;
             enemy.SpawnPointId = request.Point.Id;
+            if (enemy.UsesDirectCreatureMovement) enemy.SetOrder(Order.Hunt);
             return CreatureLives.TryRegister(enemy.WorldEntityId, request.Grade, enemy.CurrentHealth, MonsterSpawnSource.Wave);
         }
     }

@@ -195,8 +195,8 @@ namespace TaskForce.Rts
         internal bool Valid => UsesDirectWaveMovement ? ValidDirectWave :
             UsesDirectMovement ? ValidDirect : habitat == MonsterHabitat.Ground && heightOffset == 0 && ValidMatchCreature;
 
-        private bool ValidDirectWave => usesCatalog && order == Order.Stop && !stopped && miniBossHealth == 0 &&
-            string.IsNullOrEmpty(targetUnit) && targetGeneration == 0 &&
+        private bool ValidDirectWave => usesCatalog && (order is Order.Stop or Order.Hunt) && !stopped && miniBossHealth == 0 &&
+            (string.IsNullOrEmpty(targetUnit) ? targetGeneration == 0 : order == Order.Hunt && targetGeneration > 0) &&
             heightOffset == SandboxCreatureCheckpoint.HeightOffset(habitat) && DirectMovement.Valid && ValidMatchCreature;
 
         private bool ValidDirect => usesCatalog && floor == 0 && generation == 1 && miniBossHealth == 0 &&

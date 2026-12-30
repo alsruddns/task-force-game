@@ -152,6 +152,25 @@ namespace TaskForce.Rts
             waveDetectionFrame = -1;
         }
 
+        private void AdvanceDirectWaveMovement(double now)
+        {
+            if (Time.deltaTime <= 0) return;
+            if (Current == Order.Hunt)
+            {
+                float radius = Mathf.Max(encounter.Config.detection, StealthDetectionRadius);
+                if (RefreshWavePursuit(now, wave: true, radius * radius) && now >= nextPath)
+                {
+                    nextPath = (float)(now + encounter.Config.repath);
+                    RequestWaveDestination(now);
+                    Requests++;
+                }
+            }
+            creatureNavigation.Advance(Time.deltaTime * (1 - suppression), nearbyMonsterMoveSpeedBonus);
+        }
+
+        private bool HasWaveMovement => UsesDirectCreatureMovement ? creatureNavigation.HasDestination :
+            agent.isOnNavMesh && (agent.hasPath || agent.pathPending);
+
         private bool RefreshWavePursuit(double now, bool wave, float limit)
         {
             if (targetGeneration != 0 && (Target == null || Target.generation != targetGeneration || !IsPursuitUnitAvailable(Target, now, wave)))
@@ -192,7 +211,7 @@ namespace TaskForce.Rts
                 }
                 if (nearest != Target) SetWaveDestinationUnit(nearest);
             }
-            if (Target == null && !IsRoaming && agent.isOnNavMesh && (agent.hasPath || agent.pathPending)) Halt();
+            if (Target == null && !IsRoaming && HasWaveMovement) Halt();
             return Target != null;
         }
 
@@ -202,7 +221,7 @@ namespace TaskForce.Rts
 
         private void SetWaveDestinationUnit(Combatant next)
         {
-            if (agent.isOnNavMesh && (agent.hasPath || agent.pathPending)) Halt();
+            if (HasWaveMovement) Halt();
             Target = next;
             targetGeneration = next != null ? next.generation : 0;
             wavePathRequestedFor = null;
@@ -213,11 +232,12 @@ namespace TaskForce.Rts
         private void RequestWaveDestination(double now)
         {
             wavePathGoal = Target.transform.position;
-            if (!agent.SetDestination(wavePathGoal))
+            if (!creatureNavigation.SetDestination(wavePathGoal))
             {
                 DelayWavePathRetry(Target, now);
                 return;
             }
+            if (UsesDirectCreatureMovement) return;
             wavePathRequestedFor = Target;
             wavePathRequestFrame = Time.frameCount;
         }
