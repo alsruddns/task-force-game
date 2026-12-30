@@ -76,6 +76,23 @@ namespace TaskForce.Rts
             _ => null
         };
 
+        internal static readonly GameDamageClassification InstallationClassification = new(GameDamageType.Explosive,
+            GameDamageSource.Installation, shape: GameDamageShape.Area);
+
+        internal GameDamageClassification DamageClassification(GrowthSkill slot) => (Id, slot) switch
+        {
+            ("pyro-specialist", GrowthSkill.Q) => new(GameDamageType.Fire, GameDamageSource.Skill,
+                GameDamageApplication.Sustained, GameDamageShape.Area),
+            ("advanced-weapons-specialist", GrowthSkill.W) => new(GameDamageType.Energy, GameDamageSource.Skill),
+            ("infiltration-specialist", GrowthSkill.R) => new(GameDamageType.Energy, GameDamageSource.Skill,
+                shape: GameDamageShape.Area),
+            ("demolition-specialist", GrowthSkill.W or GrowthSkill.E) => InstallationClassification,
+            ("designated-marksman", GrowthSkill.W) or ("pyro-specialist", GrowthSkill.R) or
+            ("advanced-weapons-specialist", GrowthSkill.E or GrowthSkill.R) or ("infiltration-specialist", GrowthSkill.W) or
+            ("demolition-specialist" or "bio-enhanced-operative", GrowthSkill.R) => new(null, GameDamageSource.Skill),
+            _ => new(GameDamageType.None, GameDamageSource.Skill)
+        };
+
         internal static int RankLimit => GrowthInvestment.Limit;
         internal static int RequiredLevel(GrowthSkill slot, int rank) => GrowthInvestment.RequiredLevel(slot, rank - 1);
     }

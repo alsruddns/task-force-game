@@ -104,7 +104,8 @@ namespace TaskForce.Rts
                 GUI.enabled = eligible && (InvestmentOpen
                     ? member.Progression.CheckSkill(slot, member.Progression.SkillRank(slot)) == InvestmentResult.Applied
                     : status.Block == SkillResult.None);
-                if (GUILayout.Button(new GUIContent(text, detail))) HandleSkillInput(false, false, slot);
+                var classification = member.Design?.DamageClassification(slot);
+                if (GUILayout.Button(EffectSlotContent(text, detail, classification?.Type, korean))) HandleSkillInput(false, false, slot);
             }
             if (member.Member.RoleId is ("infiltration-specialist" or "designated-marksman" or DevelopmentRoleCatalog.LogisticsRoleId) &&
                 member.Progression.SkillRank(GrowthSkill.Training) >= 2 && !InvestmentOpen)

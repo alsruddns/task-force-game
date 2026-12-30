@@ -18,6 +18,9 @@ namespace TaskForce.Rts
         internal static string DamageTooltip(GameDamageType? type) => type is null or GameDamageType.None ? null :
             Get("DamageTypeTooltip", Get("DamageType" + type.Value));
 
+        internal static string DamageTooltip(GameDamageType? type, bool korean) => type is null or GameDamageType.None ? null :
+            Format("DamageTypeTooltip", korean, Format("DamageType" + type.Value, korean));
+
         // Compact text placeholders for the seven eventual art assets.
         internal static string DamageGlyph(GameDamageType? type) => type switch
         {

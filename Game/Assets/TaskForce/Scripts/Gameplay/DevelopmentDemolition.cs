@@ -115,8 +115,8 @@ namespace TaskForce.Rts
             return skill switch
             {
                 GrowthSkill.Q => (new SkillRankData(0, 0, passiveEffectBonus: AreaEffectBonusPercent / 100d), 0, null),
-                GrowthSkill.W => (InstallationRank(WValues[rank - 1]), 2, GameDamageType.Explosive),
-                GrowthSkill.E => (InstallationRank(EValues[rank - 1]), 2, GameDamageType.Explosive),
+                GrowthSkill.W => (InstallationRank(WValues[rank - 1]), 2, DevelopmentRole.InstallationClassification.Type),
+                GrowthSkill.E => (InstallationRank(EValues[rank - 1]), 2, DevelopmentRole.InstallationClassification.Type),
                 GrowthSkill.R => (new SkillRankData(100, 300, areaRadius: 70, areaHealthLoss: RValues[rank - 1]), 0, null),
                 _ => null
             };

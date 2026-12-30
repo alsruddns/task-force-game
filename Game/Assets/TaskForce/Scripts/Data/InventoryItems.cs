@@ -66,6 +66,11 @@ namespace TaskForce.Rts
             {
                 ItemKind.Primary => GameDamageClassification.BasicPhysical,
                 ItemKind.CatalogPreview => default,
+                ItemKind.Treatment or ItemKind.InfectionCure or ItemKind.Armor => new(GameDamageType.None, GameDamageSource.Item),
+                ItemKind.Active when effect is ItemEffect.Energy or ItemEffect.HealthUp or ItemEffect.Mobility or
+                    ItemEffect.Stamina or ItemEffect.Medical => new(GameDamageType.None, GameDamageSource.Item),
+                ItemKind.Passive when effect is ItemEffect.Backpack or ItemEffect.EnergyPack or ItemEffect.NightVision =>
+                    new(GameDamageType.None, GameDamageSource.Item),
                 _ => GameDamageClassification.NonDamaging
             });
             Level = level;

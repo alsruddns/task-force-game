@@ -243,8 +243,9 @@ namespace TaskForce.Rts
                     string label = info == null ? slotLabel : korean ? info.Value.Korean : info.Value.Id;
                     var preview = state.SkillPreview(slot);
                     string detail = preview.HasValue ? PreviewText(preview.Value) : "";
-                    if (GUILayout.Button(new GUIContent($"{slotLabel} · {label}  {state.Progression.SkillRank(slot)}/4",
-                        Local("SP 투자 전용. 스킬 발동은 비활성입니다.", "SP investment only. Skill activation is disabled.") + detail)))
+                    if (GUILayout.Button(EffectSlotContent($"{slotLabel} · {label}  {state.Progression.SkillRank(slot)}/4",
+                        Local("SP 투자 전용. 스킬 발동은 비활성입니다.", "SP investment only. Skill activation is disabled.") + detail,
+                        design?.DamageClassification(slot).Type, korean)))
                         message = state.Invest(slot).ToString();
                 }
                 GUI.enabled = true;
@@ -253,8 +254,13 @@ namespace TaskForce.Rts
                 else for (int i = 0; i < state.Inventory.TotalSlots; i++)
                 {
                     var item = state.Inventory.At(i);
-                    GUILayout.Label(item == null ? $"{i + 1}. {Local("비어 있음", "Empty")}" :
-                        $"{i + 1}. {item.Definition.Id}  ×{state.Inventory.Quantity(i)}");
+                    if (item != null)
+                    {
+                        GUILayout.Label(EffectSlotContent($"{i + 1}. {item.Definition.Id} ×{state.Inventory.Quantity(i)}",
+                            "", item.Definition.DamageClassification.Type, korean));
+                        continue;
+                    }
+                    GUILayout.Label($"{i + 1}. {Local("비어 있음", "Empty")}");
                 }
                 if (!string.IsNullOrEmpty(GUI.tooltip)) GUILayout.Label(GUI.tooltip);
             }
@@ -284,7 +290,8 @@ namespace TaskForce.Rts
             {
                 var item = inventory.At(slot);
                 if (item == null) continue;
-                GUILayout.Label($"{slot + 1}. {item.Definition.Id} ×{inventory.Quantity(slot)}");
+                GUILayout.Label(EffectSlotContent($"{slot + 1}. {item.Definition.Id} ×{inventory.Quantity(slot)}",
+                    "", item.Definition.DamageClassification.Type, korean));
                 GUILayout.BeginHorizontal();
                 bool medical = item.Definition.Effect == ItemEffect.Medical;
                 if (medical && member.MedicalKitCooldown(slot) is double cooldown && cooldown > 0)
@@ -312,11 +319,20 @@ namespace TaskForce.Rts
                 for (int slot = 0; slot < locker.Capacity; slot++)
                 {
                     var item = locker.At(slot);
-                    if (item != null && GUILayout.Button($"{Local("꺼내기", "Take")} · {item.Definition.Id} ×{locker.Quantity(slot)}"))
+                    if (item != null && GUILayout.Button(EffectSlotContent($"{Local("꺼내기", "Take")} · {item.Definition.Id} ×{locker.Quantity(slot)}",
+                        "", item.Definition.DamageClassification.Type, korean)))
                         command.MoveDevelopmentLockerItem(slot, deposit: false);
                 }
             }
             GUI.enabled = true;
+        }
+
+        internal static GUIContent EffectSlotContent(string title, string detail, GameDamageType? type, bool korean)
+        {
+            var glyph = UiText.DamageGlyph(type);
+            if (glyph == null) return new GUIContent(title, detail);
+            var tooltip = UiText.DamageTooltip(type, korean);
+            return new GUIContent($"{title}  [{glyph}]", string.IsNullOrEmpty(detail) ? tooltip : $"{detail}\n{tooltip}");
         }
 
         private static string PreviewText(SkillRankData data)
