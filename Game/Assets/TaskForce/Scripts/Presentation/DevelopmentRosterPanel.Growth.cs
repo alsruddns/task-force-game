@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 
 namespace TaskForce.Rts
@@ -17,18 +18,33 @@ namespace TaskForce.Rts
             experienceFieldFocused = false;
         }
 
-        internal bool TryGrantTrainingExperience(string input)
+        internal bool TryGrantTrainingExperience(string input, bool shareWithSquad = false)
         {
             if (ActiveGrowthMember is not { } member || lastSkillCommandFrame == Time.frameCount ||
                 !CheckpointNumber.Xp(input?.Trim(), out decimal amount) || amount <= 0) return false;
-            var progress = member.Progression;
-            decimal total = progress.TotalEarnedExperience;
-            if (amount > decimal.MaxValue - total || total + amount <= total) return false;
-
-            lastSkillCommandFrame = Time.frameCount;
-            progress.AwardExperience(amount);
+            if (shareWithSquad)
+            {
+                var recipients = command.DevelopmentExperienceRecipients();
+                if (recipients.Count == 0) return false;
+                decimal award = ExperienceSharing.MatchAward(amount, recipients);
+                if (recipients.Any(progress => !CanGrantTrainingXp(progress, award))) return false;
+                lastSkillCommandFrame = Time.frameCount;
+                foreach (var progress in recipients) progress.AwardExperience(award);
+            }
+            else
+            {
+                if (!CanGrantTrainingXp(member.Progression, amount)) return false;
+                lastSkillCommandFrame = Time.frameCount;
+                member.Progression.AwardExperience(amount);
+            }
             ResetTrainingExperienceInput();
             return true;
+        }
+
+        private static bool CanGrantTrainingXp(UnitProgression progress, decimal amount)
+        {
+            decimal total = progress.TotalEarnedExperience;
+            return amount > 0 && amount <= decimal.MaxValue - total && total + amount > total;
         }
 
         internal InvestmentResult InvestTrainingAttribute(GrowthAttribute attribute, int observedRank)
@@ -69,6 +85,16 @@ namespace TaskForce.Rts
                     message = Local("선택 대원에게 훈련 XP를 부여했습니다.", "Training XP granted to the selected member.");
                 }
                 else message = Local("양수의 XP 값을 입력하세요.", "Enter a positive XP amount.");
+            }
+            if (GUILayout.Button(Local($"분대 공유 · 선택 대원 반경 {MatchCoreRules.SharingRadius:0}m",
+                $"Share with squad · {MatchCoreRules.SharingRadius:0}m around selected member")))
+            {
+                if (TryGrantTrainingExperience(experienceInput, shareWithSquad: true))
+                {
+                    GUI.FocusControl(null);
+                    message = Local("범위 안의 적격 대원에게 훈련 XP를 공유했습니다.", "Training XP shared with eligible squad members in range.");
+                }
+                else message = Local("훈련 XP를 공유할 수 없습니다.", "Could not share training XP.");
             }
         }
     }

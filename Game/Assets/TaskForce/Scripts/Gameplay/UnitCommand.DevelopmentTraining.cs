@@ -50,6 +50,23 @@ namespace TaskForce.Rts
         internal bool ReadDevelopmentSkillInput(bool investment, bool cancel, GrowthSkill? slot) =>
             developmentPanel?.HandleSkillInput(investment, cancel, slot) == true;
         internal IReadOnlyList<SquadUnit> DevelopmentTrainingUnits => trainingUnits;
+        private static readonly ExperienceSharing DevelopmentExperienceSharing = new(MatchCoreRules.SharingRadius);
+
+        internal List<UnitProgression> DevelopmentExperienceRecipients()
+        {
+            var recipients = new List<UnitProgression>(trainingUnits.Count);
+            if (DevelopmentTrainingPaused || DevelopmentSkillMember is not { Health: > 0, PracticeInactive: false } ||
+                selection.Selected[0].HasExtracted || !selection.Selected[0].isActiveAndEnabled) return recipients;
+            var center = selection.Selected[0].transform.position;
+            foreach (var unit in trainingUnits)
+            {
+                var state = trainingRoster.StateFor(unit.DeploymentMember);
+                if (unit.isActiveAndEnabled && DevelopmentExperienceSharing.IsEligible(
+                    state is { Health: > 0, PracticeInactive: false }, unit.transform.position, center, unit.HasExtracted))
+                    recipients.Add(state.Progression);
+            }
+            return recipients;
+        }
         internal bool DevelopmentExperienceFocused => developmentPanel is
             { TrainingExperienceFocused: true } or { TrainingCheckpointFieldFocused: true };
         internal bool DevelopmentPointerOverPanel(Vector2 position) =>

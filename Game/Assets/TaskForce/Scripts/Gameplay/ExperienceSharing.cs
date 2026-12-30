@@ -22,12 +22,17 @@ namespace TaskForce.Rts
         internal void DistributeMatch(decimal reward, IReadOnlyList<UnitProgression> recipients)
         {
             if (reward <= 0 || recipients.Count == 0) return;
+            decimal amount = MatchAward(reward, recipients);
+            foreach (var member in recipients)
+                member.AwardExperience(amount);
+        }
+
+        internal static decimal MatchAward(decimal reward, IReadOnlyList<UnitProgression> recipients)
+        {
             int growing = 0;
             foreach (var member in recipients)
                 if (!member.AtMaximumLevel) growing++;
-            decimal amount = reward * MatchCoreRules.Multiplier(growing);
-            foreach (var member in recipients)
-                member.AwardExperience(amount);
+            return reward * MatchCoreRules.Multiplier(growing);
         }
 
         internal void Distribute(int total, IReadOnlyList<UnitProgression> recipients)
