@@ -253,6 +253,12 @@ namespace TaskForce.Rts
             }
         }
 
+        internal void ClearRevivalEffects()
+        {
+            toggled = false;
+            focusUntil = auraUntil = binocularUntil = 0;
+        }
+
         private static bool Finite(Vector3 point) =>
             float.IsFinite(point.x) && float.IsFinite(point.y) && float.IsFinite(point.z);
 

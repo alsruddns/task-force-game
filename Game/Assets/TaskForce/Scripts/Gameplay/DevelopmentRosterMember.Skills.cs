@@ -5,7 +5,7 @@ namespace TaskForce.Rts
     internal enum DevelopmentAction
     {
         Unavailable, Passive, SelfAid, PyroShield, PyroMovement, BioRecovery, BioProtection,
-        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer, MarksmanAura, Binoculars, FloorMove, BioExercise, PhaseExercise, StormExercise, PyroExercise, InfiltrationExercise, OverchargeExercise, MedicAid
+        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer, MarksmanAura, Binoculars, FloorMove, BioExercise, PhaseExercise, StormExercise, PyroExercise, InfiltrationExercise, OverchargeExercise, MedicAid, Revival
     }
 
     internal readonly struct DevelopmentSkillStatus
@@ -133,6 +133,9 @@ namespace TaskForce.Rts
                 return new(action, SkillResult.Locked);
             if (action == DevelopmentAction.Passive) return new(action, SkillResult.Unsupported);
             if (Health <= 0 || DevelopmentActionLocked) return new(action, SkillResult.Blocked);
+            if (RevivalTarget.HasValue) return new(action, action == DevelopmentAction.Revival ? SkillResult.Preparing : SkillResult.Blocked);
+            if (action == DevelopmentAction.Revival && !ClassSkills.Resurrection.TryRank(Progression, out _))
+                return new(action, SkillResult.Locked);
             if (action == DevelopmentAction.SupplyRequest)
             {
                 double cooldown = logistics.SupplyCooldown(slot, clock);
@@ -180,6 +183,7 @@ namespace TaskForce.Rts
             if (Design == null) return (role, slot) switch
             {
                 (ClassSkills.Medic, GrowthSkill.Q) => DevelopmentAction.MedicAid,
+                (ClassSkills.Medic, GrowthSkill.R) => DevelopmentAction.Revival,
                 (ClassSkills.Scout, GrowthSkill.Training) => DevelopmentAction.Binoculars,
                 _ => DevelopmentAction.Unavailable
             };
@@ -253,6 +257,8 @@ namespace TaskForce.Rts
             DevelopmentAction.MarksmanAura => (AuraPreview?.Energy ?? 0, support.AuraRemaining, support.AuraActive),
             DevelopmentAction.Binoculars => (BinocularSkill.TryRank(Progression, out var binocular)
                 ? binocular.Energy : 0, support?.BinocularRemaining ?? LegacySupportCooldown, support?.BinocularArea.HasValue == true),
+            DevelopmentAction.Revival => (ClassSkills.Resurrection.TryRank(Progression, out var revival)
+                ? revival.Energy : 0, RevivalCooldown, false),
             DevelopmentAction.MedicAid => (ClassSkills.FirstAid.TryRank(Progression, out var aidRank)
                 ? aidRank.Energy : 0, LegacySupportCooldown, false),
             DevelopmentAction.FloorMove => (support.SkillPreview(GrowthSkill.E)?.Energy ?? 0,

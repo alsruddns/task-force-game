@@ -72,7 +72,8 @@ namespace TaskForce.Rts
                 else
                 {
                     var (recovering, remaining) = command.DevelopmentInstallationProgress.Value;
-                    GUILayout.Label($"{UiText.Get(recovering ? "InstallationRecovering" : "InventoryInstalling")} {remaining:0.0}s");
+                    if (command.DevelopmentInstallationRepairing) GUILayout.Label(UiText.Get("InstallationRepairing"));
+                    else GUILayout.Label($"{UiText.Get(recovering ? "InstallationRecovering" : "InventoryInstalling")} {remaining:0.0}s");
                 }
                 if (GUILayout.Button(Local("설치 작업 취소", "Cancel installation work"))) command.CancelDevelopmentInstallation();
                 GUI.enabled = true;
@@ -85,6 +86,14 @@ namespace TaskForce.Rts
                 if (!eligible || !command.CanInteractDevelopmentInstallation(site)) continue;
                 GUILayout.BeginHorizontal();
                 GUILayout.Label($"{UiText.Get(site.Item.Definition.LabelKey)} · HP {site.Health:0}/{site.MaximumHealth:0}");
+                if (command.DevelopmentSkillMember?.Member.RoleId == ClassSkills.Engineer)
+                {
+                    if (command.CanBeginDevelopmentRepair(site) &&
+                        GUILayout.Button(Local("시설 수리", "Repair facility"))) command.BeginDevelopmentRepair(site);
+                    if (site.Kind != InstallationKind.Campfire && site.Health > site.MaximumHealth * .5 &&
+                        GUILayout.Button(Local("수리 연습 상태 설정", "Set repair practice state")))
+                        command.PrepareDevelopmentRepairFixture(site);
+                }
                 if (site.Storage != null)
                 {
                     if (GUILayout.Button(Local("보관함 열기", "Open locker"))) selectedFieldLocker = site.EntityId;

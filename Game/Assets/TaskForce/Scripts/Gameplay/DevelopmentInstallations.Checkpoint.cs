@@ -20,6 +20,7 @@ namespace TaskForce.Rts
         internal Vector3 Point;
         internal float Yaw;
         internal double Remaining;
+        [System.Runtime.Serialization.OptionalField] internal bool Repair;
     }
 
     internal sealed partial class DevelopmentRoster
@@ -43,7 +44,8 @@ namespace TaskForce.Rts
             {
                 Owner = entry.Key, Slot = entry.Value.Slot, Point = entry.Value.Point, Yaw = entry.Value.Yaw,
                 Item = entry.Value.Item?.InstanceId ?? Guid.Empty, Target = entry.Value.Target?.EntityId ?? Guid.Empty,
-                Remaining = CheckpointNumber.Remaining(entry.Value.EndsAt, Clock)
+                Remaining = CheckpointNumber.Remaining(entry.Value.EndsAt, Clock),
+                Repair = entry.Value.Action == Encounter.InstallationAction.Repair
             }).ToArray();
 
         private bool PrepareInstallationRestore(DevelopmentTrainingCheckpoint saved, Func<string, ItemDefinition> resolve,
@@ -78,10 +80,14 @@ namespace TaskForce.Rts
                 InstallationRestore[i] = (row, item, storage);
             }
 
+            var repaired = new HashSet<Guid>();
             foreach (var order in saved.InstallationOrders)
             {
                 if (order == null || !owners.Add(order.Owner) || !states.TryGetValue(order.Owner, out var state) ||
                     state.Health <= 0 || state.Inventory.IsUsing || !CheckpointNumber.Time(order.Remaining)) return false;
+                if (order.Repair && (order.Target == Guid.Empty || !repaired.Add(order.Target) ||
+                    state.Member.RoleId != ClassSkills.Engineer || !ClassSkills.InstallationRepair.TryRank(state.Progression, out _) ||
+                    order.Remaining != 0 || state.Energy <= 0)) return false;
                 if (order.Target != Guid.Empty)
                 {
                     if (order.Item != Guid.Empty || order.Remaining > Encounter.InstallationRecoverySeconds ||
@@ -119,6 +125,7 @@ namespace TaskForce.Rts
                 var order = row.Target == Guid.Empty
                     ? Encounter.InstallationOrder.Place(row.Slot, owner.Inventory.At(row.Slot), row.Point, row.Yaw, roster.Clock)
                     : Encounter.InstallationOrder.Recover(roster.Installations.Find(site => site.EntityId == row.Target), roster.Clock);
+                if (row.Repair) order.Action = Encounter.InstallationAction.Repair;
                 order.EndsAt = roster.Clock + row.Remaining;
                 roster.InstallationOrders.Add(row.Owner, order);
             }

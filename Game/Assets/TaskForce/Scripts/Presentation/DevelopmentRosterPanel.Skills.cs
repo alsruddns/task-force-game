@@ -53,7 +53,7 @@ namespace TaskForce.Rts
                         ? Local("훈련용 장비를 먼저 선택하세요.", "Choose a training item first.")
                         : Local("맵에서 보급 위치를 선택하세요.", "Choose a supply location on the map.")
                     : SkillMessage(SkillResult.Blocked);
-            else if (member.ReadSkill(slot.Value) is { Block: SkillResult.None, Action: DevelopmentAction.MedicAid })
+            else if (member.ReadSkill(slot.Value) is { Block: SkillResult.None, Action: DevelopmentAction.MedicAid or DevelopmentAction.Revival })
                 message = command.BeginDevelopmentSupport(slot.Value)
                     ? Local("접촉 거리 안의 훈련 대원을 선택하세요.", "Choose a training member within contact range.")
                     : SkillMessage(SkillResult.Blocked);
@@ -106,6 +106,13 @@ namespace TaskForce.Rts
                         detail = UiText.Get("SkillMedicAidTooltip", UiText.Get(ClassSkills.FirstAid.LabelKey),
                             System.Math.Round(firstAid.Healing * ClassSkills.HealingMultiplier(member.Member.RoleId,
                                 member.Progression.SkillRank(GrowthSkill.Training))), firstAid.Energy, firstAid.Cooldown);
+                }
+                if (status.Action == DevelopmentAction.Revival)
+                {
+                    text = $"{key} · {UiText.Get(ClassSkills.Resurrection.LabelKey)}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";
+                    if (ClassSkills.Resurrection.TryRank(member.Progression, out var revival))
+                        detail = UiText.Get("SkillMedicReviveTooltip", UiText.Get(ClassSkills.Resurrection.LabelKey),
+                            revival.RevivalPercent, revival.Preparation, revival.Energy, revival.Cooldown);
                 }
                 double cost = member.DevelopmentSkillEnergyCost(slot);
                 if (cost > 0) text += $" · MP {cost:0.#}";
@@ -180,7 +187,29 @@ namespace TaskForce.Rts
                         break;
                     }
             }
+            if (eligible && command.DevelopmentRevivalAiming)
+            {
+                GUI.enabled = true;
+                foreach (var recipient in roster.Formation.Members)
+                {
+                    if (!roster.StateFor(recipient).PracticeInactive) continue;
+                    if (GUILayout.Button(recipient.Name))
+                    {
+                        var result = command.ConfirmDevelopmentRevival(recipient.Id);
+                        message = result == SkillResult.Preparing ? null : SkillMessage(result);
+                        break;
+                    }
+                }
+            }
+            if (member.RevivalTarget.HasValue)
+            {
+                GUILayout.Label(Local($"소생 준비 {member.RevivalRemaining:0.0}초", $"Revival preparation {member.RevivalRemaining:0.0}s"));
+                GUI.enabled = eligible;
+                if (GUILayout.Button(Local("소생 취소", "Cancel revival"))) command.CancelSelectedDevelopmentRevival();
+            }
             GUI.enabled = eligible && (member.CanExerciseRecovery || member.HasLegacySupportResources) && !InvestmentOpen;
+            if (GUILayout.Button(Local("소생 연습용 비활성 대원으로 설정", "Mark as inactive for revival practice")))
+                command.MarkSelectedDevelopmentInactive();
             if (GUILayout.Button(Local("회복 연습용 HP 감소", "Set a recovery exercise HP deficit")) &&
                 lastSkillCommandFrame != Time.frameCount)
             {

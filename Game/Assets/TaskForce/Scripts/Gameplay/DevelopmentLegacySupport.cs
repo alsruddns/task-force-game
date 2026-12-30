@@ -13,7 +13,7 @@ namespace TaskForce.Rts
     {
         private double? legacyHealth, legacyEnergy;
         private double legacySupportReadyAt;
-        internal bool HasLegacySupportResources => Member.RoleId is ClassSkills.Medic or ClassSkills.Scout;
+        internal bool HasLegacySupportResources => Member.RoleId is ClassSkills.Medic or ClassSkills.Scout or ClassSkills.Engineer;
         internal SkillDefinition BinocularSkill => Member.RoleId == ClassSkills.Scout
             ? ClassSkills.ReconBinoculars : ClassSkills.TrainingBinoculars;
 
@@ -33,9 +33,14 @@ namespace TaskForce.Rts
         private void SpendLegacySupport(SkillRankData rank)
         {
             RestoreDevelopmentEnergy(-rank.Energy);
+            legacySupportReadyAt = clock + LegacySupportCooldownDuration(rank);
+        }
+
+        private double LegacySupportCooldownDuration(SkillRankData rank)
+        {
             double reduction = Inventory.Passive(ItemEffect.Communications) +
                 GrowthInvestment.CooldownReductionAt(Progression.AttributeRank(GrowthAttribute.Mastery));
-            legacySupportReadyAt = clock + rank.Cooldown * Math.Clamp(1 - reduction, 0, 1);
+            return rank.Cooldown * Math.Clamp(1 - reduction, 0, 1);
         }
 
         private double LegacySupportCooldown => CheckpointNumber.Remaining(legacySupportReadyAt, clock);
@@ -68,11 +73,12 @@ namespace TaskForce.Rts
         {
             // Earlier files stored the growth data with full baseline resources and no support cooldown.
             if (saved == null) return true;
-            var skill = Member.RoleId == ClassSkills.Medic ? ClassSkills.FirstAid : BinocularSkill;
+            var skill = Member.RoleId == ClassSkills.Medic ? ClassSkills.FirstAid :
+                Member.RoleId == ClassSkills.Scout ? BinocularSkill : null;
             if (!HasLegacySupportResources || !CheckpointNumber.Time(saved.Health) || saved.Health > MaximumHealth ||
                 !CheckpointNumber.Time(saved.Energy) || saved.Energy > MaximumEnergy ||
                 !CheckpointNumber.Time(saved.Cooldown) ||
-                (saved.Cooldown > 0 && (!skill.TryRank(Progression, out var rank) || saved.Cooldown > rank.Cooldown))) return false;
+                (saved.Cooldown > 0 && (skill == null || !skill.TryRank(Progression, out var rank) || saved.Cooldown > rank.Cooldown))) return false;
             legacyHealth = saved.Health;
             legacyEnergy = saved.Energy;
             legacySupportReadyAt = clock + saved.Cooldown;

@@ -287,7 +287,7 @@ namespace TaskForce.Rts
                         if (PickUnit(position)?.DeploymentMember is { } target)
                             command.ConfirmDevelopmentFirstAid(target.Id);
                     }
-                    else if (TryPickGround(position, out var supportPoint))
+                    else if (!command.DevelopmentRevivalAiming && TryPickGround(position, out var supportPoint))
                         command.ConfirmDevelopmentSupport(supportPoint);
                 }
                 return;
@@ -689,7 +689,7 @@ namespace TaskForce.Rts
 
         internal bool CancelDevelopmentTrainingGesture() =>
             command.ReadDevelopmentSkillInput(false, true, null) || command.CancelDevelopmentJump() || command.CancelDevelopmentInstallation() ||
-            command.CancelDevelopmentBioMarker() || command.CancelDevelopmentSupport() ||
+            command.CancelDevelopmentBioMarker() || command.CancelDevelopmentSupport() || command.CancelSelectedDevelopmentRevival() ||
             command.CancelDevelopmentSupply() || command.CancelDevelopmentRangeInspection() ||
             command.CancelDevelopmentItem() || command.CancelDevelopmentBoarding(stop: true);
 

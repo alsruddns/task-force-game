@@ -77,6 +77,7 @@ namespace TaskForce.Rts
                     stamina = row.Stamina, sprint = row.Sprint, generalJumpRemaining = row.GeneralJumpRemaining
                 }, 0);
                 if (TrainingExpedition?.HasBoarded(row.Id) == true) HideBoardedDevelopmentUnit(unit);
+                else if (row.PracticeInactive) unit.gameObject.SetActive(false);
             }
 
             for (int i = 0; i < trainingUnits.Count; i++)

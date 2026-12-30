@@ -51,6 +51,10 @@ namespace TaskForce.Rts
         internal DevelopmentArmorShieldCheckpoint ArmorShield;
         [System.Runtime.Serialization.OptionalField]
         internal DevelopmentLegacySupportCheckpoint LegacySupport;
+        [System.Runtime.Serialization.OptionalField] internal bool PracticeInactive;
+        [System.Runtime.Serialization.OptionalField] internal int? RevivalTarget;
+        [System.Runtime.Serialization.OptionalField] internal int RevivalRank;
+        [System.Runtime.Serialization.OptionalField] internal double RevivalCooldown, RevivalRemaining;
         internal double FloorMoveRemaining, HealthEnhancementRemaining, MobilityEnhancementRemaining, MedicalRemaining;
         internal double GeneralJumpRemaining, ActionLockRemaining;
         internal InjuryCheckpoint[] Injuries;
@@ -116,7 +120,11 @@ namespace TaskForce.Rts
                 roster.states.Add(row.Id, state);
             }
 
-            if (saved.Selected.Any(id => !roster.states.ContainsKey(id)) ||
+            var revivalTargets = new HashSet<int>();
+            foreach (var state in roster.states.Values)
+                if (state.RevivalTarget is int target && (!revivalTargets.Add(target) ||
+                    !roster.states.TryGetValue(target, out var inactive) || !inactive.PracticeInactive)) return null;
+            if (saved.Selected.Any(id => !roster.states.TryGetValue(id, out var selected) || selected.PracticeInactive) ||
                 !roster.states.TryGetValue(saved.Inspected, out var inspected) ||
                 !roster.states.TryGetValue(saved.Leader, out var leader)) return null;
             roster.Formation.TeamName = saved.TeamName;
@@ -209,6 +217,8 @@ namespace TaskForce.Rts
             Inventory = Inventory.CaptureInventory(clock),
             ArmorShield = CaptureArmorShield(),
             LegacySupport = CaptureLegacySupport(),
+            PracticeInactive = PracticeInactive, RevivalTarget = RevivalTarget,
+            RevivalCooldown = RevivalCooldown, RevivalRemaining = RevivalRemaining, RevivalRank = revivalRank,
             FloorMoveRemaining = CheckpointNumber.Remaining(floorMoveReadyAt, clock),
             HealthEnhancementRemaining = HealthEnhancementRemaining, MobilityEnhancementRemaining = MobilityEnhancementRemaining,
             MedicalRemaining = MedicalRemaining,
@@ -263,7 +273,7 @@ namespace TaskForce.Rts
             if (state.Progression == null) return null;
             state.SetTrainingInventory(inventory);
             if (row.Stamina > state.StaminaCapacity || !state.RestoreArmorShield(row.ArmorShield) ||
-                !state.RestoreLegacySupport(row.LegacySupport) || !state.RestoreDevelopmentStatuses(row)) return null;
+                !state.RestoreLegacySupport(row.LegacySupport) || !state.RestoreDevelopmentStatuses(row) || !state.RestoreRevival(row)) return null;
             state.floorMoveReadyAt = row.FloorMoveRemaining;
             return state;
         }

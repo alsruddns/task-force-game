@@ -46,6 +46,7 @@ namespace TaskForce.Rts
             excludedNpcDestinationTypes.Contains(item.Item?.Definition.Id);
         internal const double InstallationRecoverySeconds = 2;
         private const float InstallationContact = UnitInventory.TransferDistance;
+        internal const double InstallationRepairHealthPerSecond = 50;
         internal const int BarricadeLimit = 3;
         internal const float PlacementReach = 1f;
         internal const int ReconRadarLimit = 2;
@@ -442,12 +443,12 @@ namespace TaskForce.Rts
 
                 if (order.Action == InstallationAction.Repair)
                 {
-                    double duration = Math.Min(seconds, Math.Min(actor.Energy, (order.Target.MaximumHealth - order.Target.Health) / 50));
+                    double duration = Math.Min(seconds, Math.Min(actor.Energy, (order.Target.MaximumHealth - order.Target.Health) / InstallationRepairHealthPerSecond));
                     if (duration <= 0 || !actor.TrySpendEnergy(duration)) installationOrders.Remove(actor);
                     else
                     {
                         double before = order.Target.Health;
-                        order.Target.Heal(50 * duration);
+                        order.Target.Heal(InstallationRepairHealthPerSecond * duration);
                         Statistics?.InstallationWork(actor.InstallationOwner, placed: false, repaired: order.Target.Health - before);
                     }
                     continue;

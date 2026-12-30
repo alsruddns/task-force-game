@@ -201,6 +201,12 @@ namespace TaskForce.Rts
             if (Health == 0) protectionActive = false;
         }
 
+        internal void ClearRevivalEffects()
+        {
+            shield = shieldUntil = recoveryUntil = recoveryRate = movementUntil = 0;
+            protectionActive = false;
+        }
+
         internal double ActionLockDuration(double duration) => !pyro && Training >= 1 ? duration * .5 : duration;
 
         internal bool ApplyBurnState(DevelopmentBurn target, double now, double? statusClock = null, int stacks = 1)

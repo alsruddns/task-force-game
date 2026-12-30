@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace TaskForce.Rts
@@ -119,7 +120,38 @@ namespace TaskForce.Rts
                 source.TransferStorageItem(deposit ? site.Storage : pack, slot);
         }
 
-        internal void AdvanceDevelopmentInstallations()
+        internal bool DevelopmentInstallationRepairing => DevelopmentSkillMember is { } state &&
+            trainingRoster.InstallationOrders.TryGetValue(state.Member.Id, out var order) &&
+            order.Action == Encounter.InstallationAction.Repair;
+
+        internal bool CanBeginDevelopmentRepair(InstalledStructure site) =>
+            DevelopmentSkillMember is { Member: { RoleId: ClassSkills.Engineer } } member &&
+            ClassSkills.InstallationRepair.TryRank(member.Progression, out _) && !member.NewSkillsSuppressed &&
+            member.Energy > 0 && CanInteractDevelopmentInstallation(site) && site.Health < site.MaximumHealth &&
+            !trainingRoster.InstallationOrders.Values.Any(order =>
+                order.Action == Encounter.InstallationAction.Repair && order.Target == site);
+
+        internal bool BeginDevelopmentRepair(InstalledStructure site)
+        {
+            if (!CanBeginDevelopmentRepair(site)) return false;
+            ClearDevelopmentPointAim();
+            selection.Selected[0].Navigation.Stop();
+            int owner = DevelopmentSkillMember.Member.Id;
+            trainingRoster.InstallationCharging.Remove(owner);
+            trainingRoster.InstallationOrders.Add(owner, new Encounter.InstallationOrder
+            {
+                Action = Encounter.InstallationAction.Repair, Target = site
+            });
+            return true;
+        }
+
+        internal bool PrepareDevelopmentRepairFixture(InstalledStructure site)
+        {
+            return DevelopmentSkillMember?.Member.RoleId == ClassSkills.Engineer &&
+                CanInteractDevelopmentInstallation(site) && site.SetDevelopmentRepairFixture();
+        }
+
+        internal void AdvanceDevelopmentInstallations(double seconds = 0)
         {
             if (!DevelopmentTrainingActive || DevelopmentTrainingPaused || trainingRoster.InstallationOrders.Count == 0) return;
             double now = trainingRoster.Clock;
@@ -127,8 +159,16 @@ namespace TaskForce.Rts
             {
                 int owner = unit.DeploymentMember.Id;
                 if (!trainingRoster.InstallationOrders.TryGetValue(owner, out var order)) continue;
-                bool eligible = !unit.HasExtracted && trainingRoster.StateFor(unit.DeploymentMember).Health > 0 &&
+                var state = trainingRoster.StateFor(unit.DeploymentMember);
+                bool eligible = !unit.HasExtracted && state.Health > 0 && !state.DevelopmentActionLocked &&
                     !unit.Navigation.HasDestination && !unit.Inventory.IsUsing;
+                if (order.Action == Encounter.InstallationAction.Repair)
+                {
+                    if (!eligible || !CanReachDevelopmentInstallation(unit, order.Target) ||
+                        !state.AdvanceDevelopmentRepair(order.Target, seconds))
+                        trainingRoster.InstallationOrders.Remove(owner);
+                    continue;
+                }
                 if (eligible && now < order.EndsAt) continue;
                 trainingRoster.InstallationOrders.Remove(owner);
                 if (!eligible) continue;
@@ -197,6 +237,19 @@ namespace TaskForce.Rts
 
     internal sealed partial class DevelopmentRosterMember
     {
+        internal bool AdvanceDevelopmentRepair(InstalledStructure site, double seconds)
+        {
+            double missing = site.MaximumHealth - site.Health;
+            if (missing <= 0 || Energy <= 0) return false;
+            double duration = Math.Min(seconds, Math.Min(Energy, missing / Encounter.InstallationRepairHealthPerSecond));
+            if (duration > 0)
+            {
+                RestoreDevelopmentEnergy(-duration);
+                site.Heal(Encounter.InstallationRepairHealthPerSecond * duration);
+            }
+            return site.Health < site.MaximumHealth && Energy > 0;
+        }
+
         internal void ApplySupportInstallationRecovery(DevelopmentRoster roster, double seconds, bool snow)
         {
             if (navigation == null || Health <= 0 || roster.Installations.Count == 0) return;

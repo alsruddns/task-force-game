@@ -121,6 +121,14 @@ namespace TaskForce.Rts
 
         internal void Heal(double amount) => health = Math.Min(MaximumHealth, Health + amount);
 
+        internal bool SetDevelopmentRepairFixture()
+        {
+            if (encounter != null || !Active || Kind == InstallationKind.Campfire || Health <= MaximumHealth * .5)
+                return false;
+            health = MaximumHealth * .5;
+            return true;
+        }
+
         internal void Damage(double amount)
         {
             if (!Active || Kind == InstallationKind.Campfire || amount <= 0 || !double.IsFinite(amount)) return;
