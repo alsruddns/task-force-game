@@ -97,17 +97,31 @@ namespace TaskForce.Rts
                 if (seconds <= 0) return;
             }
             Clock += seconds;
-            if (Environment != null)
-            {
-                Environment.Advance(seconds);
-                SupplySchedule?.Advance(Environment.Elapsed, ScheduledSupplies);
-            }
+            AdvanceMemberResources(seconds);
+            if (Environment != null) SupplySchedule?.Advance(Environment.Elapsed, ScheduledSupplies);
             Reveals.RemoveExpired(Clock);
             BurnExercise.Advance(seconds);
             BioExercises.Advance(seconds);
-            foreach (var state in states.Values)
-                if (Expedition?.HasBoarded(state.Member.Id) != true) state.Advance(seconds);
             Expedition?.Resolve(this);
+        }
+
+        private void AdvanceMemberResources(double remaining)
+        {
+            // Normal frames are already short. An accelerated advance must not charge several
+            // minutes of exposure against a single capped recovery update.
+            while (remaining > 0)
+            {
+                double seconds = Environment?.ResourceStep(remaining) ?? remaining;
+                if (seconds <= 0) break;
+                var exposure = Environment?.Advance(seconds) ?? default;
+                foreach (var state in states.Values)
+                {
+                    if (Expedition?.HasBoarded(state.Member.Id) == true) continue;
+                    state.Advance(seconds);
+                    state.ApplyWeatherExposure(exposure.HealthLoss, exposure.EnergyLoss);
+                }
+                remaining -= seconds;
+            }
         }
     }
 

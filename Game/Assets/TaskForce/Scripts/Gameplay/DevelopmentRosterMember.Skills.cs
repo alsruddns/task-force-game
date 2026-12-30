@@ -87,6 +87,19 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal void ApplyWeatherExposure(double healthLoss, double energyLoss)
+        {
+            if (Design == null || Health <= 0 || (healthLoss <= 0 && energyLoss <= 0)) return;
+            double directLoss = CombatDamage.Route(DamageKind.DirectHealth, healthLoss, Shield, Health).HealthLoss;
+            vitals?.ApplyDirectHealthLoss(directLoss);
+            support?.ApplyResolvedHealthLoss(directLoss, clock);
+            demolition?.ApplyResolvedHealthLoss(directLoss, clock);
+            logistics?.ApplyResolvedHealthLoss(directLoss);
+            if (Health > 0 && energyLoss > 0 && Energy > 0)
+                RestoreDevelopmentEnergy(-Math.Min(Energy, energyLoss));
+            ApplyNavigationStats();
+        }
+
         internal DevelopmentSkillStatus ReadSkill(GrowthSkill slot, bool selfAid = false)
         {
             var action = ActionFor(slot, selfAid);

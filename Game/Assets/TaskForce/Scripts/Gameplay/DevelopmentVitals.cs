@@ -40,7 +40,11 @@ namespace TaskForce.Rts
             Health = Math.Min(Health, MaximumHealth);
         }
         internal void RestoreHealth(double amount) => Health = Math.Min(MaximumHealth, Health + amount);
-        internal void RestoreEnergy(double amount) => Energy = Math.Min(MaximumEnergy, Energy + amount);
+        internal void RestoreEnergy(double amount)
+        {
+            Energy = Math.Clamp(Energy + amount, 0, MaximumEnergy);
+            if (Energy == 0) protectionActive = false;
+        }
         private DevelopmentEnergyGear energyGear;
         internal double Energy { get; private set; }
 
@@ -167,7 +171,12 @@ namespace TaskForce.Rts
             if (protectionActive) amount *= 1 - Protection[Progression.SkillRank(GrowthSkill.E)];
             double absorbed = Math.Min(Shield, amount);
             shield -= absorbed;
-            Health = Math.Max(0, Health - (amount - absorbed));
+            ApplyDirectHealthLoss(amount - absorbed);
+        }
+
+        internal void ApplyDirectHealthLoss(double amount)
+        {
+            Health = Math.Max(0, Health - amount);
             if (Health == 0) protectionActive = false;
         }
 

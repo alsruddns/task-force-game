@@ -46,7 +46,11 @@ namespace TaskForce.Rts
             Health = Math.Min(Health, MaximumHealth);
         }
         internal void RestoreHealth(double amount) => Health = Math.Min(MaximumHealth, Health + amount);
-        internal void RestoreEnergy(double amount) => Energy = Math.Min(MaximumEnergy, Energy + amount);
+        internal void RestoreEnergy(double amount)
+        {
+            Energy = Math.Clamp(Energy + amount, 0, MaximumEnergy);
+            if (Energy == 0) toggled = false;
+        }
         private DevelopmentEnergyGear energyGear;
         internal double Energy { get; private set; }
 

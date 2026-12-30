@@ -29,11 +29,18 @@ namespace TaskForce.Rts
             wind = new WindCycle(seed);
         }
 
-        internal void Advance(double seconds)
+        internal double ResourceStep(double seconds)
+        {
+            var weather = Weather.Active;
+            if (weather.Kind is WeatherKind.Snow or WeatherKind.Thunderstorm)
+                return Math.Min(seconds, Math.Min(1, weather.Remaining));
+            return Math.Min(seconds, Weather.ToNextRoll);
+        }
+
+        internal (double HealthLoss, double EnergyLoss) Advance(double seconds)
         {
             World.Advance(seconds);
-            // Only the weather timeline advances; the encounter owns resource and hazard effects.
-            Weather.Advance(seconds);
+            return Weather.Advance(seconds);
         }
 
         internal float ExplorationRange(int floor, float nightSightBonus = 0) =>
