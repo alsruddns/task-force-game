@@ -1836,10 +1836,11 @@ namespace TaskForce.Rts.Tests
             var survivorId = survivor.EntityId;
             var oldRevision = direct.Revision;
             var affected = new HashSet<Guid> { area.EntityId, held.InstanceId, armorId, installationId };
-            Assert.That(encounter.NotifyDirectGroundSupplyDamage(null, direct.EntityId, 1), Is.False);
-            Assert.That(encounter.NotifyDirectGroundSupplyDamage(member, direct.EntityId, 0), Is.False);
-            Assert.That(encounter.NotifyAreaGroundSupplyDamage(affected, -1), Is.Zero);
-            Assert.That(encounter.NotifyAreaGroundSupplyDamage(affected, double.PositiveInfinity), Is.Zero);
+            Assert.That(encounter.RequestGroundSupplyEffect(null, direct), Is.Null);
+            Assert.That(encounter.DeliverGroundSupplyEffect(Guid.NewGuid(), member, direct.EntityId, Result(1)), Is.False);
+            Assert.That(encounter.DeliverGroundSupplyArea(affected, Result(-1)), Is.Zero);
+            Assert.That(encounter.DeliverGroundSupplyArea(affected, Result(double.PositiveInfinity)), Is.Zero);
+            Assert.That(encounter.DeliverGroundSupplyArea(affected, Result(1, hit: false)), Is.Zero);
             Assert.That(direct.ItemCount, Is.EqualTo(2));
             Assert.That(area.ItemCount, Is.EqualTo(2));
 
@@ -1854,14 +1855,14 @@ namespace TaskForce.Rts.Tests
             Assert.That(input.SelectGroundSupplyEffectTarget(pointer), Is.Not.Null);
             var cancelled = input.SelectGroundSupplyEffectTarget(pointer).Value;
             Assert.That(input.HandleEscape(), Is.True);
-            Assert.That(input.ResolveGroundSupplyEffect(cancelled, 1), Is.False);
+            Assert.That(encounter.DeliverGroundSupplyEffect(cancelled, member, direct.EntityId, Result(1)), Is.False);
             Assert.That(direct.ItemCount, Is.EqualTo(2));
 
             var miss = input.SelectGroundSupplyEffectTarget(pointer).Value;
-            Assert.That(input.ResolveGroundSupplyEffect(miss, 0), Is.False);
+            Assert.That(encounter.DeliverGroundSupplyEffect(miss, member, direct.EntityId, Result(10, hit: false)), Is.False);
             Assert.That(direct.ItemCount, Is.EqualTo(2));
             Guid requestToken = Guid.Empty;
-            input.GroundSupplyEffectRequested += (token, source, targetId) =>
+            encounter.GroundSupplyEffectRequested += (token, source, targetId) =>
             {
                 Assert.That(source, Is.SameAs(member));
                 Assert.That(targetId, Is.EqualTo(direct.EntityId));
@@ -1870,14 +1871,13 @@ namespace TaskForce.Rts.Tests
             var confirmed = input.SelectGroundSupplyEffectTarget(pointer).Value;
             Assert.That(requestToken, Is.EqualTo(confirmed));
             Assert.That(input.SelectedGroundSupply, Is.SameAs(direct));
-            Assert.That(input.ResolveGroundSupplyEffect(cancelled, 1), Is.False);
-            Assert.That(input.ResolveGroundSupplyEffect(confirmed, .01), Is.True);
-            Assert.That(input.ResolveGroundSupplyEffect(confirmed, .01), Is.False);
-            var areaOrigin = MapRoute.Flat(area.Position);
-            Assert.That(encounter.NotifyGroundSupplyArea(position =>
-                (MapRoute.Flat(position) - areaOrigin).sqrMagnitude <= 1 ? 1 : 0), Is.EqualTo(1));
-            Assert.That(encounter.NotifyDirectGroundSupplyDamage(member, direct.EntityId, 1), Is.False);
-            Assert.That(encounter.NotifyAreaGroundSupplyDamage(affected, 1), Is.Zero);
+            Assert.That(encounter.DeliverGroundSupplyEffect(cancelled, member, direct.EntityId, Result(1)), Is.False);
+            Assert.That(encounter.DeliverGroundSupplyEffect(confirmed, member, survivorId, Result(1)), Is.False);
+            Assert.That(encounter.DeliverGroundSupplyEffect(confirmed, null, direct.EntityId, Result(1)), Is.False);
+            Assert.That(encounter.DeliverGroundSupplyEffect(confirmed, member, direct.EntityId, Result(.01)), Is.True);
+            Assert.That(encounter.DeliverGroundSupplyEffect(confirmed, member, direct.EntityId, Result(.01)), Is.False);
+            Assert.That(encounter.DeliverGroundSupplyArea(affected, Result(1)), Is.EqualTo(1));
+            Assert.That(encounter.DeliverGroundSupplyArea(affected, Result(1)), Is.Zero);
             Assert.That(direct.Revision, Is.EqualTo(oldRevision + 1));
             Assert.That(direct.ItemCount + area.ItemCount, Is.Zero);
             Assert.That(encounter.SupplyVisibility(direct), Is.EqualTo(SupplyMarkerVisibility.Hidden));
@@ -1893,6 +1893,7 @@ namespace TaskForce.Rts.Tests
             encounter = command.ActiveEncounter;
             SkipRoamingFixture(encounter);
             var resumed = command.SquadMembers.Single();
+            Assert.That(encounter.DeliverGroundSupplyEffect(confirmed, resumed, direct.EntityId, Result(1)), Is.False);
             Assert.That(encounter.SupplyCrates.Any(crate => crate.EntityId == direct.EntityId || crate.EntityId == area.EntityId),
                 Is.False);
             Assert.That(saved.entities.supplies.Any(crate => crate.id == direct.EntityId.ToString("N") ||
@@ -1903,6 +1904,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(resumed.Inventory.At(UnitInventory.ArmorSlot).InstanceId, Is.EqualTo(armorId));
             Assert.That(encounter.Installations.Single(value => value.EntityId == installationId).Health,
                 Is.EqualTo(installationHealth));
+
+            static DamageResult Result(double amount, bool hit = true) => new(hit, false, amount, 0, 0);
 
             SupplyCrate AddBundle(Vector3 position)
             {

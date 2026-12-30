@@ -7,39 +7,31 @@ namespace TaskForce.Rts
 {
     public sealed partial class RtsInputController
     {
-        private (System.Guid Token, Encounter Encounter, SquadUnit Source, SupplyCrate Crate, int Revision)? groundSupplySelection;
-
-        internal event System.Action<System.Guid, SquadUnit, System.Guid> GroundSupplyEffectRequested;
+        private (System.Guid Token, Encounter Encounter)? groundSupplySelection;
 
         internal SupplyCrate SelectedGroundSupply => groundSupplySelection is { } selected &&
-            selected.Encounter == command.ActiveEncounter && selected.Source == command.ActiveSkillUnit &&
-            selected.Crate.Revision == selected.Revision && !selected.Crate.IsEmpty ? selected.Crate : null;
+            selected.Encounter == command.ActiveEncounter
+                ? selected.Encounter.GroundSupplyEffectTarget(selected.Token, command.ActiveSkillUnit) : null;
 
         internal System.Guid? SelectGroundSupplyEffectTarget(Vector2 position)
         {
-            groundSupplySelection = null;
+            ClearGroundSupplySelection();
             var encounter = command.ActiveEncounter;
             var source = command.ActiveSkillUnit;
             if (!command.AcceptsWorldInput || Time.timeScale <= 0 || IsOverUi(position) ||
                 encounter?.CoreMatch != true || source == null) return null;
-            var supply = encounter.PickSupply(cameraController.ViewCamera, position);
-            if (supply == null || supply.IsEmpty || encounter.SupplyVisibility(supply) != SupplyMarkerVisibility.Normal)
-                return null;
 
-            var token = System.Guid.NewGuid();
-            groundSupplySelection = (token, encounter, source, supply, supply.Revision);
-            GroundSupplyEffectRequested?.Invoke(token, source, supply.EntityId);
+            var supply = encounter.PickSupply(cameraController.ViewCamera, position);
+            var token = encounter.RequestGroundSupplyEffect(source, supply);
+            if (token.HasValue) groundSupplySelection = (token.Value, encounter);
             return token;
         }
 
-        private void ClearGroundSupplySelection() => groundSupplySelection = null;
-
-        internal bool ResolveGroundSupplyEffect(System.Guid token, double resolvedDamage)
+        private void ClearGroundSupplySelection()
         {
-            if (groundSupplySelection is not { } selected || selected.Token != token) return false;
-            bool valid = command.AcceptsWorldInput && Time.timeScale > 0 && SelectedGroundSupply != null;
+            if (groundSupplySelection is { } selected && selected.Encounter != null)
+                selected.Encounter.CancelGroundSupplyEffect(selected.Token);
             groundSupplySelection = null;
-            return valid && selected.Encounter.NotifyDirectGroundSupplyDamage(selected.Source, selected.Crate.EntityId, resolvedDamage);
         }
 
         private SkillDefinition aimedSkill;

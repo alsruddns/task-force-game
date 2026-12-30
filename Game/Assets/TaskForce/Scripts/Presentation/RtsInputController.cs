@@ -233,7 +233,7 @@ namespace TaskForce.Rts
             if (!command.AcceptsWorldInput || Time.timeScale <= 0)
             {
                 CancelJumpPreparation();
-                groundSupplySelection = null;
+                ClearGroundSupplySelection();
                 return;
             }
             Vector2 position = pointer.ReadValue<Vector2>();
@@ -312,7 +312,7 @@ namespace TaskForce.Rts
                     return;
                 }
                 targeting = false;
-                groundSupplySelection = null;
+                ClearGroundSupplySelection();
                 placingMarker = false;
                 CancelTestFlarePlacement();
             }
@@ -545,7 +545,7 @@ namespace TaskForce.Rts
                 return true;
             }
             if (PreparingJump || aimedItem != null || aimedSkill != null || placingMarker || placingTestFlare ||
-                selecting || targeting || groundSupplySelection != null)
+                selecting || targeting || SelectedGroundSupply != null)
             {
                 CancelGesture();
                 return true;
@@ -636,7 +636,7 @@ namespace TaskForce.Rts
 
         internal void IssueWorldMove(Vector2 position)
         {
-            groundSupplySelection = null;
+            ClearGroundSupplySelection();
             if (cameraHud?.MapNotesOpen == true || command.GetComponent<FormationPanel>()?.BlocksWorldInput == true) return;
             if (command.SandboxMember != null)
             {
@@ -798,7 +798,7 @@ namespace TaskForce.Rts
             aimedSkill = null;
             skillSource = null;
             targeting = false;
-            groundSupplySelection = null;
+            ClearGroundSupplySelection();
             selecting = false;
             if (selectionBox != null)
                 selectionBox.Hide();

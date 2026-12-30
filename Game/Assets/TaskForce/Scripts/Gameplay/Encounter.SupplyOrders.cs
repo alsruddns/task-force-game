@@ -39,19 +39,47 @@ namespace TaskForce.Rts
             return false;
         }
 
-        internal bool NotifyDirectGroundSupplyDamage(SquadUnit source, Guid targetId, double amount)
+        private (Guid Token, SquadUnit Source, SupplyCrate Crate, int Revision)? groundSupplyEffect;
+        internal event Action<Guid, SquadUnit, Guid> GroundSupplyEffectRequested;
+
+        internal Guid? RequestGroundSupplyEffect(SquadUnit source, SupplyCrate crate)
         {
-            if (!AcceptsGroundSupplyDamage(amount) || !CanHandleInventory(source)) return false;
-            return supplyCrates.Find(crate => crate.EntityId == targetId)?.TryDestroy() == true;
+            if (!CoreMatch || MatchEnded || !CanHandleInventory(source) || crate == null || crate.IsEmpty ||
+                !supplyCrates.Contains(crate) || SupplyVisibility(crate) != SupplyMarkerVisibility.Normal) return null;
+
+            var token = Guid.NewGuid();
+            groundSupplyEffect = (token, source, crate, crate.Revision);
+            GroundSupplyEffectRequested?.Invoke(token, source, crate.EntityId);
+            return token;
+        }
+
+        internal SupplyCrate GroundSupplyEffectTarget(Guid token, SquadUnit source) =>
+            groundSupplyEffect is { } pending && pending.Token == token && pending.Source == source &&
+            pending.Crate.Revision == pending.Revision && !pending.Crate.IsEmpty ? pending.Crate : null;
+
+        internal void CancelGroundSupplyEffect(Guid token)
+        {
+            if (groundSupplyEffect?.Token == token) groundSupplyEffect = null;
+        }
+
+        internal bool DeliverGroundSupplyEffect(Guid token, SquadUnit source, Guid targetId, DamageResult result)
+        {
+            if (groundSupplyEffect is not { } pending || pending.Token != token ||
+                pending.Source != source || pending.Crate.EntityId != targetId) return false;
+
+            var crate = GroundSupplyEffectTarget(token, source);
+            groundSupplyEffect = null;
+            return CoreMatch && !MatchEnded && Time.timeScale > 0 && CanHandleInventory(source) &&
+                crate?.ReceiveResolvedDamage(result) == true;
         }
 
         // The caller supplies only the IDs already included in a resolved game effect.
-        internal int NotifyAreaGroundSupplyDamage(ISet<Guid> affectedIds, double amount)
+        internal int DeliverGroundSupplyArea(ISet<Guid> affectedIds, DamageResult result)
         {
-            if (!AcceptsGroundSupplyDamage(amount) || affectedIds == null || affectedIds.Count == 0) return 0;
+            if (!CoreMatch || MatchEnded || affectedIds == null || affectedIds.Count == 0) return 0;
             int removed = 0;
             foreach (var crate in supplyCrates)
-                if (affectedIds.Contains(crate.EntityId) && crate.TryDestroy()) removed++;
+                if (affectedIds.Contains(crate.EntityId) && crate.ReceiveResolvedDamage(result)) removed++;
             return removed;
         }
 
@@ -60,14 +88,13 @@ namespace TaskForce.Rts
             if (resolvedDamageAt == null || !CoreMatch || MatchEnded) return 0;
             int removed = 0;
             foreach (var crate in supplyCrates)
-                if (!crate.IsEmpty && PositiveGroundSupplyDamage(resolvedDamageAt(crate.Position)) && crate.TryDestroy()) removed++;
+            {
+                if (crate.IsEmpty) continue;
+                var result = new DamageResult(true, false, resolvedDamageAt(crate.Position), 0, 0);
+                if (crate.ReceiveResolvedDamage(result)) removed++;
+            }
             return removed;
         }
-
-        private bool AcceptsGroundSupplyDamage(double amount) =>
-            CoreMatch && !MatchEnded && PositiveGroundSupplyDamage(amount);
-
-        private static bool PositiveGroundSupplyDamage(double amount) => double.IsFinite(amount) && amount > 0;
 
         internal SupplyMarkerVisibility SupplyVisibility(SupplyCrate crate)
         {

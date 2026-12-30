@@ -66,9 +66,9 @@ namespace TaskForce.Rts
             Source = source;
         }
 
-        internal bool TryDestroy()
+        internal bool ReceiveResolvedDamage(DamageResult result)
         {
-            if (ItemCount == 0) return false;
+            if (!result.Hit || !double.IsFinite(result.Amount) || result.Amount <= 0 || ItemCount == 0) return false;
             treatment = null;
             equipment = null;
             items = null;
