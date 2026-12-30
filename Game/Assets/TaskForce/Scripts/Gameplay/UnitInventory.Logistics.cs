@@ -33,6 +33,16 @@ namespace TaskForce.Rts
         internal float Passive(ItemEffect effect) => ActivePassiveItem(effect)?.Definition.Magnitude ?? 0;
         internal int PassiveCapacity(ItemEffect effect) => ActivePassiveItem(effect)?.Definition.BonusCapacity ?? 0;
 
+        internal bool OwnsModifierItem(string id, bool requireEquipped)
+        {
+            if (!HasEquipmentSlots) return false;
+            if (requireEquipped)
+                return ItemForInventoryUi(PrimarySlot)?.Definition.Id == id || At(ArmorSlot)?.Definition.Id == id;
+            for (int slot = 0; slot < generalCount; slot++)
+                if (At(slot)?.Definition.Id == id) return true;
+            return false;
+        }
+
         internal ItemInstance ActivePassiveItem(ItemEffect effect)
         {
             for (int slot = 0; slot < generalCount; slot++)

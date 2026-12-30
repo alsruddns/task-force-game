@@ -11,6 +11,9 @@ namespace TaskForce.Rts
         private PartStats? MountedPart(PartClass part) => PrimaryItem?.Attached(part)?.Definition.Part;
         internal float Passive(ItemEffect effect) => squadMember?.Inventory?.Passive(effect) ?? 0;
 
+        internal (double Multiplier, double Additive) ReadGameStatModifiers(GameDamageClassification definition) =>
+            GameStatModifierRegistry.Approved.Resolve(definition, squadMember?.Inventory, traits);
+
         // Read-only character stat. Resolve from the first carried passive so duplicate items do not stack.
         internal (double Percent, double Multiplier) CarriedAttackStatModifier
         {
