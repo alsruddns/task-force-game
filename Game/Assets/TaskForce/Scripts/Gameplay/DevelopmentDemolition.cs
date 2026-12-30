@@ -11,7 +11,12 @@ namespace TaskForce.Rts
         private static readonly int[] RValues = { 9000, 12000, 15000, 17000 };
         private readonly int baseHealth, baseEnergy;
         private readonly float baseMove;
+        private const int ChargeCapacity = 2;
+        private const int ChargeEnergyCost = 40;
+        private const double BaseRechargeSeconds = 60;
+        private const string ResourceExerciseId = "qa16-resource-exercise";
         private SkillRecharge selfAid = new();
+        private SkillRecharge resourceExercise = new();
         private double clock;
 
         internal UnitProgression Progression { get; }
@@ -43,7 +48,23 @@ namespace TaskForce.Rts
         }
         internal int AreaEffectBonusPercent => Progression.SkillRank(GrowthSkill.Q) * 5;
         internal int InstallationEffectBonus => Training >= 3 ? 500 : 0;
-        internal double InstallationRechargeSeconds => Training >= 2 ? 45 : 60;
+        internal double InstallationRechargeSeconds => Training >= 2 ? 45 : BaseRechargeSeconds;
+
+        internal (int Charges, int Maximum, int EnergyCost, double Recharge, double Remaining, SkillResult Block) ResourceExerciseStatus =>
+            (resourceExercise.Count, ChargeCapacity, ChargeEnergyCost, InstallationRechargeSeconds,
+                CheckpointNumber.Remaining(resourceExercise.ReadyAt, clock),
+                Health <= 0 ? SkillResult.Blocked :
+                Energy < ChargeEnergyCost ? SkillResult.Energy :
+                resourceExercise.CanSpend(clock) ? SkillResult.None : SkillResult.Cooldown);
+
+        internal SkillResult TryResourceExercise()
+        {
+            var block = ResourceExerciseStatus.Block;
+            if (block != SkillResult.None) return block;
+            resourceExercise.Spend(clock, InstallationRechargeSeconds);
+            Energy -= ChargeEnergyCost;
+            return SkillResult.Applied;
+        }
         internal static (bool AvailableByDesign, bool RequiresSkillPoint) RecoveryPreview(string role) =>
             (role is RoleId or "engineer", false);
         private int Training => Progression.SkillRank(GrowthSkill.Training);
@@ -61,6 +82,7 @@ namespace TaskForce.Rts
             clock = now;
             Health = MaximumHealth;
             Energy = MaximumEnergy;
+            resourceExercise.Update(clock, ChargeCapacity, InstallationRechargeSeconds);
         }
 
         internal bool AdvanceTo(double now)
@@ -72,6 +94,7 @@ namespace TaskForce.Rts
                 Energy = Math.Min(MaximumEnergy, Energy + (now - clock) * EnergyRecovery);
             }
             clock = now;
+            resourceExercise.Update(clock, ChargeCapacity, InstallationRechargeSeconds);
             return true;
         }
 
@@ -115,19 +138,20 @@ namespace TaskForce.Rts
             return skill switch
             {
                 GrowthSkill.Q => (new SkillRankData(0, 0, passiveEffectBonus: AreaEffectBonusPercent / 100d), 0, null),
-                GrowthSkill.W => (InstallationRank(WValues[rank - 1]), 2, DevelopmentRole.InstallationClassification.Type),
-                GrowthSkill.E => (InstallationRank(EValues[rank - 1]), 2, DevelopmentRole.InstallationClassification.Type),
+                GrowthSkill.W => (InstallationRank(WValues[rank - 1]), ChargeCapacity, DevelopmentRole.InstallationClassification.Type),
+                GrowthSkill.E => (InstallationRank(EValues[rank - 1]), ChargeCapacity, DevelopmentRole.InstallationClassification.Type),
                 GrowthSkill.R => (new SkillRankData(100, 300, areaRadius: 70, areaHealthLoss: RValues[rank - 1]), 0, null),
                 _ => null
             };
         }
 
         private SkillRankData InstallationRank(int hpValue) =>
-            new(40, InstallationRechargeSeconds, charges: 2, areaHealthLoss: hpValue);
+            new(ChargeEnergyCost, InstallationRechargeSeconds, charges: ChargeCapacity, areaHealthLoss: hpValue);
 
         internal DevelopmentDemolitionCheckpoint Capture() => new()
         {
-            Progress = Progression.CaptureProgress(), Health = Health, Energy = Energy, SelfAid = selfAid.Capture("self-aid", clock)
+            Progress = Progression.CaptureProgress(), Health = Health, Energy = Energy,
+            SelfAid = selfAid.Capture("self-aid", clock), ResourceExercise = resourceExercise.Capture(ResourceExerciseId, clock)
         };
 
         internal static DevelopmentDemolition Restore(DevelopmentDemolitionCheckpoint saved, double now, int healthEnhancement = 0, DevelopmentEnergyGear gear = default)
@@ -140,7 +164,11 @@ namespace TaskForce.Rts
             if (saved.Health > state.MaximumHealth || saved.Energy > state.MaximumEnergy) return null;
             state.selfAid = saved.SelfAid is { maximum: 0, count: 0, remaining: 0, useLockRemaining: 0 }
                 ? new SkillRecharge() : saved.SelfAid?.maximum == 1 ? SkillRecharge.FromCheckpoint(saved.SelfAid, now) : null;
-            if (state.selfAid == null) return null;
+            if (state.selfAid == null || saved.ResourceExercise is not
+                { id: ResourceExerciseId, maximum: ChargeCapacity, useLockRemaining: 0, remaining: <= BaseRechargeSeconds })
+                return null;
+            state.resourceExercise = SkillRecharge.FromCheckpoint(saved.ResourceExercise, now);
+            if (state.resourceExercise == null) return null;
             state.Health = saved.Health;
             state.Energy = saved.Energy;
             return state;
@@ -152,6 +180,6 @@ namespace TaskForce.Rts
     {
         public ProgressCheckpoint Progress;
         public double Health, Energy;
-        public RechargeCheckpoint SelfAid;
+        public RechargeCheckpoint SelfAid, ResourceExercise;
     }
 }

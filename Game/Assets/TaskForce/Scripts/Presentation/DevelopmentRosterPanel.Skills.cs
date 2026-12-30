@@ -9,6 +9,14 @@ namespace TaskForce.Rts
         internal bool InvestmentOpen => investmentOwner != null && CurrentSkillMember == investmentOwner;
         private DevelopmentRosterMember CurrentSkillMember => Training ? command.DevelopmentSkillMember : null;
 
+        internal SkillResult UseTrainingResourceExercise()
+        {
+            if (ActiveGrowthMember is not { } member || InvestmentOpen || lastSkillCommandFrame == Time.frameCount)
+                return SkillResult.Blocked;
+            lastSkillCommandFrame = Time.frameCount;
+            return member.UseResourceExercise();
+        }
+
         internal void OnTrainingSelectionChanged()
         {
             if (!InvestmentOpen) investmentOwner = null;
@@ -131,6 +139,19 @@ namespace TaskForce.Rts
                     lastSkillCommandFrame = Time.frameCount;
                     message = SkillMessage(member.UseSkill(GrowthSkill.Training, selfAid: true));
                 }
+            }
+            if (member.ResourceExerciseStatus is { } resource)
+            {
+                string timing = $"↻ {resource.Charges}/{resource.Maximum} · MP {resource.EnergyCost} · " +
+                    Local($"충전당 {resource.Recharge:0}초", $"{resource.Recharge:0}s per charge");
+                if (resource.Remaining > 0)
+                    timing += " · " + Local($"다음 회복 {resource.Remaining:0.0}초", $"Next charge {resource.Remaining:0.0}s");
+                GUILayout.Label(timing);
+                GUI.enabled = eligible && !InvestmentOpen && !member.DevelopmentActionLocked && resource.Block == SkillResult.None;
+                if (GUILayout.Button(new GUIContent(Local("자원 연습", "Resource exercise"),
+                    Local("QA16 전용 MP·충전 연습. 기존 슬롯 효과는 미연결입니다.",
+                        "QA16 MP and charge exercise. Slot effects remain disconnected."))))
+                    message = SkillMessage(UseTrainingResourceExercise());
             }
             GUI.enabled = eligible && member.CanExerciseRecovery && !InvestmentOpen;
             if (GUILayout.Button(Local("회복 연습용 HP 감소", "Set a recovery exercise HP deficit")) &&

@@ -69,6 +69,12 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal (int Charges, int Maximum, int EnergyCost, double Recharge, double Remaining, SkillResult Block)? ResourceExerciseStatus =>
+            demolition?.ResourceExerciseStatus;
+
+        internal SkillResult UseResourceExercise() => DevelopmentActionLocked ? SkillResult.Blocked :
+            demolition?.TryResourceExercise() ?? SkillResult.Unsupported;
+
         internal int PyroExerciseCharges => vitals?.PyroExerciseCharges ?? 0;
         internal double PyroExerciseRemaining => vitals?.PyroExerciseRemaining ?? 0;
         internal bool CommitPyroExercise() => vitals?.CommitPyroExercise(clock) == true;
