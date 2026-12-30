@@ -121,6 +121,25 @@ namespace TaskForce.Rts
         public FarmPolicy farming = new();
         [Min(1)] public float farmingRegionRadius = 180;
 
+        internal bool TryGetRegion(string id, out Region region)
+        {
+            region = default;
+            if (string.IsNullOrWhiteSpace(id) || regions == null) return false;
+            bool found = false;
+            foreach (var candidate in regions)
+            {
+                if (!string.Equals(candidate.id, id, StringComparison.Ordinal)) continue;
+                if (found || candidate.floors < 1 || !Bounds.Contains(candidate.center))
+                {
+                    region = default;
+                    return false;
+                }
+                region = candidate;
+                found = true;
+            }
+            return found;
+        }
+
         public bool GroundTraversable(Vector2 point)
         {
             foreach (var zone in terrainZones)

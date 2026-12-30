@@ -69,7 +69,7 @@ namespace TaskForce.Rts
 
         internal static bool ValidPoint(Map01Layout map, Map01Layout.ObjectivePoint point) =>
             SurvivalObjectiveRules.IsPlayable(point.id) && point.floor >= 1 &&
-            map.regions.Any(region => region.id == point.region && point.floor <= region.floors) &&
+            map != null && map.TryGetRegion(point.region, out var region) && point.floor <= region.floors &&
             CheckpointNumber.Vector(point.position) && map.Bounds.Contains(MapRoute.Flat(point.position));
 
         internal static SurvivalObjectives FromMap(Map01Layout map, int seed)

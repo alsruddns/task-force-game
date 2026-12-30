@@ -39,12 +39,25 @@ namespace TaskForce.Rts
                     if (!command.AcceptsWorldInput || encounter == null ||
                         site?.Available(encounter.StatisticsTime) != true) return;
                     if (command.InteractWithObjective(site)) RefreshSideObjectiveHud();
-                    else if (encounter.ObjectiveVisible(site)) cameraController.FocusMapPoint(site.Point);
-                    else if (encounter.RegionalWeather.TryBounds(site.Region, out var region))
-                        cameraController.FocusMapPoint(new Vector3(region.center.x, 0f, region.center.y));
+                    else if (TryObjectiveMapFocus(command.MinimapLayout, site, encounter.ObjectiveVisible(site), out var point))
+                        cameraController.FocusMapPoint(point);
                 });
             }
             sideObjectivePanel.gameObject.SetActive(false);
+        }
+
+        internal static bool TryObjectiveMapFocus(Map01Layout map, SurvivalObjectives.Site site, bool visible, out Vector3 point)
+        {
+            point = default;
+            if (map == null || site == null) return false;
+            if (visible)
+            {
+                point = site.Point;
+                return true;
+            }
+            if (!map.TryGetRegion(site.Region, out var region)) return false;
+            point = new Vector3(region.center.x, 0f, region.center.y);
+            return true;
         }
 
         private void ShowObjectiveResult(string id, SkillResult result)
@@ -78,18 +91,18 @@ namespace TaskForce.Rts
             var encounter = command.ActiveEncounter;
             var objectives = encounter?.SideObjectives;
             bool any = false;
-            var map = encounter?.RegionalWeather;
+            var map = command.MinimapLayout;
             for (int index = 0; index < objectiveButtons.Length; index++)
             {
                 var site = objectives != null && index < objectives.Sites.Count ? objectives.Sites[index] : null;
                 displayedObjectives[index] = site;
-                bool active = map != null && encounter.MatchEnded == false && site != null &&
+                bool active = map != null && encounter?.MatchEnded == false && site != null &&
                     (site.Completed || site.Available(encounter.StatisticsTime));
                 any |= active;
                 objectiveButtons[index].gameObject.SetActive(active);
                 bool visible = active && encounter.ObjectiveVisible(site);
                 objectiveMarkers[index].gameObject.SetActive(visible && command.Display.Shows(HudDisplay.MapObjectives));
-                if (visible) SetMapMarker(objectiveMarkers[index], MapCoordinates(map.MapBounds, MapRoute.Flat(site.Point)), 8);
+                if (visible) SetMapMarker(objectiveMarkers[index], MapCoordinates(map.Bounds, MapRoute.Flat(site.Point)), 8);
                 if (!active) continue;
 
                 var activeUnit = command.ActiveSkillUnit;
