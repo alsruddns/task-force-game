@@ -82,6 +82,45 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator MovingWaypointsKeepAnActiveGroundPathUntilAReplacementIsReady()
+        {
+            wave.SetOrder(Order.Stop);
+            var movement = wave.GetComponent<CreatureNavigation>();
+            var nav = wave.GetComponent<NavMeshAgent>();
+            nav.isStopped = false;
+            Assert.That(movement.SetDestination(Origin + Vector3.right * 40), Is.True);
+            yield return WaitFor(() => nav.hasPath && !nav.pathPending && nav.velocity.x > .5f,
+                "establish active walking toward the first waypoint");
+
+            float startX = wave.transform.position.x;
+            int pendingFrames = 0, missingPaths = 0, stoppedFrames = 0;
+            const int refreshes = 8;
+            for (int i = 0; i < refreshes; i++)
+            {
+                Vector3 waypoint = Origin + Vector3.right * (41 + i);
+                Assert.That(movement.SetDestination(waypoint), Is.True);
+                if (nav.pathPending) pendingFrames++;
+                if (!nav.hasPath || nav.isStopped) missingPaths++;
+                yield return null;
+                if (nav.velocity.x <= .01f) stoppedFrames++;
+                Assert.That(Vector3.Distance(nav.destination, waypoint), Is.LessThan(1f));
+            }
+            float distance = wave.transform.position.x - startX;
+            Debug.Log($"TFCORE79D route refreshes={refreshes}; pending={pendingFrames}; missing={missingPaths}; stopped={stoppedFrames}; moved={distance:F3}m.");
+            Assert.That(pendingFrames, Is.Zero, "A replacement should be ready when it becomes the active route.");
+            Assert.That(missingPaths, Is.Zero);
+            Assert.That(stoppedFrames, Is.Zero);
+            Assert.That(distance, Is.GreaterThan(0));
+
+            var retained = nav.destination;
+            Assert.That(movement.SetDestination(Island), Is.False);
+            Assert.That(nav.destination, Is.EqualTo(retained));
+            Assert.That(nav.hasPath && !nav.pathPending, Is.True);
+            wave.SetOrder(Order.Stop);
+            Assert.That(nav.hasPath || nav.pathPending, Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator WaveTracksTheNearestActiveSquadMemberBeyondLocalDetection()
         {
             var local = encounter.SpawnResolved(Origin + Vector3.back * 3);

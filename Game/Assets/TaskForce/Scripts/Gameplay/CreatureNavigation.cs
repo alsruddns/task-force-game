@@ -6,6 +6,7 @@ namespace TaskForce.Rts
     internal sealed class CreatureNavigation : MonoBehaviour
     {
         private NavMeshAgent groundAgent;
+        private NavMeshPath groundRefreshPath;
         private Rect bounds;
         private float speed;
         private NeutralCreatureCheckpoint direct;
@@ -48,7 +49,7 @@ namespace TaskForce.Rts
         // The destination refers to the map anchor. Direct movement retains the creature's saved height offset.
         internal bool SetDestination(Vector3 point)
         {
-            if (groundAgent != null) return groundAgent.SetDestination(point);
+            if (groundAgent != null) return SetGroundDestination(point);
             if (!direct.ValidDestination(point) || !bounds.Contains(MapRoute.Flat(point))) return false;
 
             direct.moving = !direct.anchor.Equals(point);
@@ -56,7 +57,21 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal bool HasLeapPath => groundAgent != null && groundAgent.isOnNavMesh && !groundAgent.isStopped &&
+        private bool SetGroundDestination(Vector3 point)
+        {
+            if (!HasCompleteGroundPath || groundAgent.isPathStale) return groundAgent.SetDestination(point);
+            if (groundAgent.destination.Equals(point)) return true;
+
+            // Keep walking the current route while computing its replacement.
+            groundRefreshPath ??= new NavMeshPath();
+            if (!groundAgent.CalculatePath(point, groundRefreshPath) ||
+                groundRefreshPath.status != NavMeshPathStatus.PathComplete) return false;
+            return groundAgent.SetPath(groundRefreshPath);
+        }
+
+        internal bool HasLeapPath => HasCompleteGroundPath;
+
+        private bool HasCompleteGroundPath => groundAgent != null && groundAgent.isOnNavMesh && !groundAgent.isStopped &&
             !groundAgent.pathPending && groundAgent.hasPath && groundAgent.pathStatus == NavMeshPathStatus.PathComplete;
 
         internal bool TryLeapAlongPath(MapFloorRules floors, float range)
