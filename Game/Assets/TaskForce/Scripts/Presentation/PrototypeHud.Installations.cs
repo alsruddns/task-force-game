@@ -181,9 +181,13 @@ namespace TaskForce.Rts
             }
 
             var owner = value.Owner?.DeploymentMember;
+            int displayedEnergy = Mathf.CeilToInt((float)value.Energy);
+            if (value.Kind == InstallationKind.Light && value.Energy < value.MaximumEnergy &&
+                displayedEnergy == value.MaximumEnergy)
+                displayedEnergy--;
             installationStatus.text = UiText.Get("InstallationStatus", UiText.Get("Installation" + value.Kind),
                 UiText.Role(owner?.RoleId, owner?.RoleLabel ?? ""), Mathf.CeilToInt((float)value.Health), value.MaximumHealth,
-                Mathf.CeilToInt((float)value.Energy), value.MaximumEnergy);
+                displayedEnergy, value.MaximumEnergy);
             if (value.Kind == InstallationKind.Light)
             {
                 string state = value.LightOn ? "InstallationLightRunning" :

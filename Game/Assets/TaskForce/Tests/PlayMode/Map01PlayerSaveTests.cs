@@ -10024,6 +10024,24 @@ namespace TaskForce.Rts.Tests
             command.GetComponent<UnitSelection>().SelectSingle(second.Owner, false);
             Select(second);
             AssertStatus(second, "InstallationLightIdle");
+            var clock = command.ActiveEncounter.WorldTime;
+            Assert.That(clock.TryRestore(new WorldTimeState(179.75)), Is.True);
+            AssertClock("WorldDay");
+            Click("Operate installation");
+            second.Advance(.5f);
+            Select(second);
+            AssertStatus(second, "InstallationLightRunning", 299);
+            Click("Operate installation");
+            Assert.That(second.Energy, Is.EqualTo(299.5));
+            Select(second);
+            AssertStatus(second, "InstallationLightRecharging", 299);
+
+            clock.Advance(.25);
+            AssertClock("WorldNight");
+            AssertStatus(second, "InstallationLightRecharging", 299);
+            second.Advance(1);
+            Select(second);
+            AssertStatus(second, "InstallationLightIdle", 300);
             Click("Operate installation");
             second.Advance(25);
             Select(second);
@@ -10038,6 +10056,7 @@ namespace TaskForce.Rts.Tests
             yield return null;
             hud = Object.FindFirstObjectByType<PrototypeHud>();
             input = command.GetComponent<RtsInputController>();
+            AssertClock("WorldNight");
             first = command.ActiveEncounter.Installations.Single(light => light.EntityId == firstId);
             second = command.ActiveEncounter.Installations.Single(light => light.EntityId == secondId);
             Assert.That(first.Owner.UnitId, Is.EqualTo(firstOwner));
@@ -10075,10 +10094,16 @@ namespace TaskForce.Rts.Tests
                 hud.SendMessage("RefreshInstallationPanel");
             }
 
-            static void AssertStatus(InstalledStructure light, string key)
+            void AssertClock(string phase)
+            {
+                hud.SendMessage("RefreshWorldTime");
+                Assert.That(GameObject.Find("World Clock").GetComponent<Text>().text, Does.StartWith(UiText.Get(phase) + " "));
+            }
+
+            static void AssertStatus(InstalledStructure light, string key, int? shownEnergy = null)
             {
                 string status = GameObject.Find("Installation status").GetComponent<Text>().text;
-                Assert.That(status, Does.Contain($"MP {Mathf.CeilToInt((float)light.Energy)}/{light.MaximumEnergy} · {UiText.Get(key)}"));
+                Assert.That(status, Does.Contain($"MP {shownEnergy ?? Mathf.CeilToInt((float)light.Energy)}/{light.MaximumEnergy} · {UiText.Get(key)}"));
             }
         }
 
