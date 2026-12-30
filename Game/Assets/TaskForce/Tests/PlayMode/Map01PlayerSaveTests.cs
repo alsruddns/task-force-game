@@ -6003,9 +6003,9 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator JavelinWDisplaysPendingCategoryAndRestoresInvestmentWithoutCasting()
+        public IEnumerator JavelinWAppliesOnlyToRegularAirCreaturesAndRestoresCooldown()
         {
-            const string team = "Javelin pending air category";
+            const string team = "Javelin flying category";
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
             var command = Object.FindFirstObjectByType<UnitCommand>();
@@ -6017,13 +6017,16 @@ namespace TaskForce.Rts.Tests
             if (GameObject.Find("Unlock javelin")?.GetComponent<Button>()?.interactable == true)
                 Click("Unlock javelin");
             Click("Add Javelin (4 max)");
+            if (GameObject.Find("Unlock engineer")?.GetComponent<Button>()?.interactable == true)
+                Click("Unlock engineer");
+            Click("Add Engineer (4 max)");
             Click("Leader 1");
             Click("Start combat");
             SkipRoamingFixture(command.ActiveEncounter);
             yield return null;
             yield return null;
 
-            var unit = command.SquadMembers.Single();
+            var unit = command.SquadMembers[0];
             command.GetComponent<UnitSelection>().SelectSingle(unit, false);
             unit.Progression.AwardExperience(100000);
             var hud = Object.FindFirstObjectByType<PrototypeHud>();
@@ -6040,29 +6043,100 @@ namespace TaskForce.Rts.Tests
             yield return new WaitForSecondsRealtime(.15f);
             var tooltip = GameObject.Find("Training Tooltip").GetComponent<Text>();
             var skill = ClassSkills.JavelinAirAreaStatus;
-            Assert.That(tooltip.text, Is.EqualTo(UiText.Get("SkillJavelinAirAreaPreview",
+            Assert.That(tooltip.text, Is.EqualTo(UiText.Get("SkillJavelinAirAreaTooltip",
                 UiText.Get(skill.LabelKey), 60, 1375, 40, 30, 600)));
             Assert.That(tooltip.preferredHeight, Is.LessThanOrEqualTo(tooltip.rectTransform.rect.height));
             trigger.OnPointerExit(null);
 
             var input = command.GetComponent<RtsInputController>();
             var actor = unit.GetComponent<Combatant>();
-            double energy = actor.Energy;
-            Click("Skill W");
-            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Unsupported));
-            Assert.That(input.AimingSkill, Is.False);
-            Assert.That(actor.Energy, Is.EqualTo(energy));
-            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.Zero);
+            var encounter = command.ActiveEncounter;
+            var engineer = command.SquadMembers[1];
+            engineer.Progression.AwardExperience(100000);
+            Assert.That(engineer.Progression.InvestSkill(GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var origin), Is.True);
+            Assert.That(unit.Navigation.Agent.Warp(origin), Is.True);
+            var center = unit.transform.position + Vector3.forward * 600;
+            Assert.That(encounter.PlacementFloors.TryResolveAreaFloor(center, out _), Is.True);
 
+            var (wave, _) = SpawnRegularWaveFixture(command, "abyss-worm");
+            var population = encounter.Actors.Where(creature => creature.Enemy && creature.Alive && creature.SpawnWave == wave).ToArray();
+            var flyers = population.Where(creature => creature.Monster.Id == "flying-experiment").Take(2).ToArray();
+            Assert.That(flyers.Length, Is.EqualTo(2));
+            var edge = flyers[0];
+            var outside = flyers[1];
+            MoveAnchor(edge, center + Vector3.right * 60);
+            MoveAnchor(outside, center + Vector3.right * 60.25f);
+            var worm = population.First(creature => creature.Monster.Id == "abyss-worm");
+            MoveAnchor(worm, center + Vector3.right * 10);
+
+            Assert.That(MapRoute.TryGround(MapRoute.Flat(center), out var ground), Is.True);
+            var groundCreature = encounter.SpawnMonster(ground, "titan");
+            Assert.That(groundCreature, Is.Not.Null);
+            groundCreature.SetOrder(Order.Stop);
+            var neutral = encounter.SpawnNeutralCreature("flying-experiment", center, SandboxCreatureCheckpoint.PreviewOffset);
+            Assert.That(neutral, Is.Not.Null);
+            var repair = encounter.RegisterRepairCompanion(engineer, center, RepairCompanion.MaximumEnergy);
+            Assert.That(repair, Is.Not.Null);
+
+            double energy = actor.Energy, edgeHealth = edge.Health, outsideHealth = outside.Health;
+            double wormHealth = worm.Health, groundHealth = groundCreature.Health, neutralHealth = neutral.Health, repairHealth = repair.Health;
+            Click("Skill W");
+            Assert.That(input.AimingSkill, Is.True);
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(Cast(center + Vector3.forward * .25f), Is.EqualTo(SkillResult.InvalidTarget));
+            Assert.That(actor.Energy, Is.EqualTo(energy));
+            Assert.That(edge.Health, Is.EqualTo(edgeHealth));
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.Zero);
+            Assert.That(actor.TrySpendEnergy(energy), Is.True);
+            Assert.That(Cast(center), Is.EqualTo(SkillResult.Energy));
+            Assert.That(edge.Health, Is.EqualTo(edgeHealth));
+            actor.ReceiveInstallationEnergy(energy);
+
+            Assert.That(Cast(center), Is.EqualTo(SkillResult.Applied));
+            Assert.That(actor.Energy, Is.EqualTo(energy - 40));
+            Assert.That(edge.Health, Is.EqualTo(edgeHealth - 1375).Within(.001));
+            Assert.That(outside.Health, Is.EqualTo(outsideHealth));
+            Assert.That(worm.Health, Is.EqualTo(wormHealth));
+            Assert.That(groundCreature.Health, Is.EqualTo(groundHealth));
+            Assert.That(neutral.Health, Is.EqualTo(neutralHealth));
+            Assert.That(repair.Health, Is.EqualTo(repairHealth));
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.EqualTo(30).Within(.001));
+            Assert.That(Cast(center), Is.EqualTo(SkillResult.Cooldown));
+
+            var edgeId = edge.WorldEntityId;
+            var outsideId = outside.WorldEntityId;
             yield return SaveGeneratorAndReturn(profile, team);
             MapMatchCheckpoint saved;
             (command, saved) = ContinueGeneratorSave(profile, team);
-            unit = command.SquadMembers.Single();
+            encounter = command.ActiveEncounter;
+            unit = command.SquadMembers[0];
+            var member = saved.squad.members[0];
+            Assert.That(member.deferred, Is.Empty);
             Assert.That(unit.Progression.SkillRank(GrowthSkill.W), Is.EqualTo(1));
-            Assert.That(saved.squad.members.Single().skills.Any(row => row.id == skill.Id), Is.False);
-            Assert.That(saved.squad.members.Single().deferred, Is.Empty);
-            Assert.That(unit.GetComponent<Combatant>().Energy, Is.EqualTo(energy));
-            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Status, Is.EqualTo(SkillResult.Unsupported));
+            Assert.That(unit.Progression.SkillRank(GrowthSkill.Q), Is.EqualTo(2));
+            Assert.That(unit.GetComponent<Combatant>().Energy, Is.EqualTo(member.energy));
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Seconds,
+                Is.EqualTo(member.skills.Single(row => row.id == skill.Id).remaining).Within(.001));
+            unit.SkillOrders.Advance(Time.timeAsDouble + 30);
+            Assert.That(encounter.Actors.Single(creature => creature.WorldEntityId == edgeId).Health,
+                Is.EqualTo(edgeHealth - 1375).Within(.001));
+            Assert.That(encounter.Actors.Single(creature => creature.WorldEntityId == outsideId).Health, Is.EqualTo(outsideHealth));
+
+            void MoveAnchor(Combatant creature, Vector3 point)
+            {
+                var movement = creature.GetComponent<CreatureNavigation>();
+                var state = movement.Snapshot;
+                state.anchor = point;
+                movement.RestoreDirectMovement(state);
+            }
+
+            SkillResult Cast(Vector3 point)
+            {
+                input.PressSkill(GrowthSkill.W, append: false);
+                if (!input.AimingSkill) return input.SkillInputResult;
+                return input.SubmitAimedSkill(new SkillTarget(point));
+            }
         }
 
         [UnityTest]
@@ -14099,34 +14173,8 @@ namespace TaskForce.Rts.Tests
             SkipRoamingFixture(encounter);
             var waves = encounter.SurvivalWaves;
             var settings = command.MinimapLayout.survivalWaves;
-            var plan = waves.PreviewCopy();
-            Assert.That(plan.Snapshot.extendedLiveAirEnabled, Is.True);
-            Assert.That(plan.Snapshot.liveUndergroundEnabled, Is.True);
             string requiredId = underground ? "abyss-worm" : "storm-wyvern";
-
-            var before = plan.Snapshot;
-            var selected = new List<SurvivalWaveRun.SpawnRequest>();
-            int wave = 0;
-            double finish = 0;
-            for (int current = 1; current < settings.waves.Length; current++)
-            {
-                before = plan.Snapshot;
-                selected.Clear();
-                finish = current * settings.intervalSeconds + settings.spreadSeconds + .1;
-                plan.Advance(finish - before.elapsed, Record);
-                for (int frame = 0; frame < 300 && plan.Snapshot.nextRow < current; frame++) plan.Advance(.001, Record);
-                Assert.That(plan.Snapshot.nextRow, Is.EqualTo(current));
-                if (!selected.Any(row => row.Monster.Id == requiredId)) continue;
-                wave = current;
-                break;
-            }
-            Assert.That(wave, Is.GreaterThan(0), "Fixture must select the scheduled creature without changing wave data.");
-            before.defeated = before.generated;
-            Assert.That(waves.TryRestore(before), Is.True);
-            encounter.Evacuation.Advance(finish + 1 - encounter.StatisticsTime);
-            encounter.AdvanceSurvivalWaves(finish - waves.Snapshot.elapsed);
-            for (int frame = 0; frame < 300 && waves.Snapshot.nextRow < wave; frame++) encounter.AdvanceSurvivalWaves(.001);
-            Assert.That(waves.Snapshot.nextRow, Is.EqualTo(wave));
+            var (wave, selected) = SpawnRegularWaveFixture(command, requiredId);
 
             var creatures = encounter.Actors.Where(actor => actor.Enemy && actor.Alive).ToArray();
             foreach (var actor in creatures) actor.SetOrder(Order.Stop);
@@ -14226,6 +14274,42 @@ namespace TaskForce.Rts.Tests
             Assert.That(ground.GetComponent<UnityEngine.AI.NavMeshAgent>().isOnNavMesh, Is.True);
             Assert.That(encounter.NeutralCreatures, Is.Empty);
             Assert.That(encounter.SurvivalWaves.Active.Total, Is.EqualTo(population.Length - expected.Length));
+        }
+
+        private static (int Wave, List<SurvivalWaveRun.SpawnRequest> Selected) SpawnRegularWaveFixture(UnitCommand command, string requiredId)
+        {
+            var encounter = command.ActiveEncounter;
+            var waves = encounter.SurvivalWaves;
+            var settings = command.MinimapLayout.survivalWaves;
+            var plan = waves.PreviewCopy();
+            Assert.That(plan.Snapshot.extendedLiveAirEnabled, Is.True);
+            Assert.That(plan.Snapshot.liveUndergroundEnabled, Is.True);
+
+            var before = plan.Snapshot;
+            var selected = new List<SurvivalWaveRun.SpawnRequest>();
+            int wave = 0;
+            double finish = 0;
+            for (int current = 1; current < settings.waves.Length; current++)
+            {
+                before = plan.Snapshot;
+                selected.Clear();
+                finish = current * settings.intervalSeconds + settings.spreadSeconds + .1;
+                plan.Advance(finish - before.elapsed, Record);
+                for (int frame = 0; frame < 300 && plan.Snapshot.nextRow < current; frame++) plan.Advance(.001, Record);
+                Assert.That(plan.Snapshot.nextRow, Is.EqualTo(current));
+                if (!selected.Any(row => row.Monster.Id == requiredId)) continue;
+                wave = current;
+                break;
+            }
+            Assert.That(wave, Is.GreaterThan(0), "Fixture must select the scheduled creature without changing wave data.");
+            before.defeated = before.generated;
+            Assert.That(waves.TryRestore(before), Is.True);
+            encounter.Evacuation.Advance(finish + 1 - encounter.StatisticsTime);
+            encounter.AdvanceSurvivalWaves(finish - waves.Snapshot.elapsed);
+            for (int frame = 0; frame < 300 && waves.Snapshot.nextRow < wave; frame++) encounter.AdvanceSurvivalWaves(.001);
+            Assert.That(waves.Snapshot.nextRow, Is.EqualTo(wave));
+
+            return (wave, selected);
 
             bool Record(SurvivalWaveRun.SpawnRequest request)
             {

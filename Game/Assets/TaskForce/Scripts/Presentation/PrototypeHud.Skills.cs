@@ -223,7 +223,7 @@ namespace TaskForce.Rts
                 else if (definition == ClassSkills.JavelinAirAreaStatus)
                 {
                     expandedDetails = true;
-                    details = UiText.Get("SkillJavelinAirAreaPreview", label, rank.AreaRadius,
+                    details = UiText.Get("SkillJavelinAirAreaTooltip", label, rank.AreaRadius,
                         actor.AreaHealthStatusAmount(rank, GameEffectCategory.Burst), rank.Energy, rank.Cooldown, rank.Range);
                 }
                 else if (definition == ClassSkills.RifleAreaStatus || definition == ClassSkills.RiotAreaStatus ||

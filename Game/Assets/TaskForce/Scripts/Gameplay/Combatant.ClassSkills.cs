@@ -158,7 +158,9 @@ namespace TaskForce.Rts
             foreach (var creature in encounter.Actors.ToArray())
             {
                 if (!IsValidMonsterStatusTarget(creature)) continue;
-                var position = creature.transform.position;
+                // Category-specific areas use the creature's map anchor for layer checks.
+                var position = habitat.HasValue && creature.UsesDirectCreatureMovement
+                    ? creature.GetComponent<CreatureNavigation>().Snapshot.anchor : creature.transform.position;
                 if (IncludesMonsterAreaStatus(creature.Monster, habitat, (MapRoute.Flat(position) - point).sqrMagnitude,
                     radiusSquared) && floors.FloorAt(position) == floor)
                     creature.ReceiveDirectHealthDamage(amount, origin: MatchDamageOrigin.Status);

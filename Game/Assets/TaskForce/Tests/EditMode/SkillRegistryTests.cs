@@ -111,11 +111,11 @@ namespace TaskForce.Rts.Tests
         [TestCase(2, 1750)]
         [TestCase(3, 2000)]
         [TestCase(4, 2500)]
-        public void JavelinWUsesApprovedPendingCategoryValues(int level, int hp)
+        public void JavelinWUsesApprovedCategoryValues(int level, int hp)
         {
             var skill = ClassSkills.Resolve("javelin", GrowthSkill.W);
             Assert.That(skill, Is.SameAs(ClassSkills.JavelinAirAreaStatus));
-            Assert.That(skill.Implemented, Is.False);
+            Assert.That(skill.Implemented, Is.True);
             Assert.That(skill.Target, Is.EqualTo(SkillTargetKind.MapPoint));
             Assert.That(skill.TryGetRank(level, out var rank), Is.True);
             Assert.That((rank.AreaHealthLoss, rank.Energy, rank.Cooldown, rank.Range, rank.AreaRadius),
@@ -128,7 +128,7 @@ namespace TaskForce.Rts.Tests
             var definitions = MonsterCatalog.Live.Definitions;
             var air = definitions.Where(creature => creature.Habitat == MonsterHabitat.Air).ToArray();
             Assert.That(air, Is.Not.Empty);
-            Assert.That(air.All(creature => !creature.CanSpawn), Is.True);
+            Assert.That(air.Count(creature => creature.CanSpawnDirectWave), Is.EqualTo(4));
             float limit = 60f * 60f;
             foreach (var creature in definitions)
                 Assert.That(Combatant.IncludesMonsterAreaStatus(creature, MonsterHabitat.Air, limit, limit),

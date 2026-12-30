@@ -126,7 +126,7 @@ namespace TaskForce.Rts
                 new(40, 30, range: 600, areaRadius: 60, areaHealthLoss: 1750),
                 new(40, 30, range: 600, areaRadius: 60, areaHealthLoss: 2000),
                 new(40, 30, range: 600, areaRadius: 60, areaHealthLoss: 2500)
-            }, null, labelKey: "SkillJavelinAirAreaStatus", implemented: false,
+            }, null, labelKey: "SkillJavelinAirAreaStatus",
             tryCommit: (actor, target, rank) => actor.TryApplyMonsterAreaHealthStatus(
                 target.Point, rank, GameEffectCategory.Burst, MonsterHabitat.Air));
 
