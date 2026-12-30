@@ -5,7 +5,7 @@ namespace TaskForce.Rts
 {
     public sealed partial class Encounter
     {
-        private const int WeatherSeedSalt = 0x48cbe6, WaveSeedSalt = 0x103ba5, RoamingSeedSalt = 0x59b2d1;
+        private const int WaveSeedSalt = 0x103ba5, RoamingSeedSalt = 0x59b2d1;
         private const int RescueSeedSalt = 0x2c71aa2;
         private string balanceVersion;
 
@@ -59,12 +59,10 @@ namespace TaskForce.Rts
             if (status != CheckpointStatus.Ok) return status;
             if (WorldTime == null || Weather == null || SurvivalWaves == null || Roaming == null || supportMap == null)
                 return CheckpointStatus.Unavailable;
-            if (saved.weather.seed != (saved.matchSeed ^ WeatherSeedSalt) || saved.waves.seed != (saved.matchSeed ^ WaveSeedSalt) ||
-                saved.roaming.seed != (saved.matchSeed ^ RoamingSeedSalt)) return CheckpointStatus.Corrupt;
+            if (saved.waves.seed != (saved.matchSeed ^ WaveSeedSalt) || saved.roaming.seed != (saved.matchSeed ^ RoamingSeedSalt) ||
+                !environmentTime.TryPreview(saved.world, saved.weather, out var world, out var weather)) return CheckpointStatus.Corrupt;
 
             var regional = new RegionalWeather(supportMap.regionalWeather, supportMap.Bounds, supportMap.regions);
-            var world = WorldTime.PreviewCopy();
-            var weather = Weather.PreviewCopy();
             var waves = SurvivalWaves.PreviewCopy();
             var roaming = Roaming.PreviewCopy();
             var expected = SelectMapRescue(supportMap, saved.matchSeed);
@@ -72,7 +70,6 @@ namespace TaskForce.Rts
                 !string.Equals(saved.evacuation.siteId ?? "", expected.Id ?? "", StringComparison.Ordinal) ||
                 (expected.Point.HasValue && (saved.evacuation.site - expected.Point.Value).sqrMagnitude > .000001f) ||
                 !float.IsFinite(saved.evacuation.site.x) || !float.IsFinite(saved.evacuation.site.y) || !float.IsFinite(saved.evacuation.site.z) ||
-                !world.TryRestore(saved.world) || !weather.TryRestore(saved.weather) ||
                 !waves.TryRestore(saved.waves) || !roaming.TryRestore(saved.roaming) ||
                 !TryRestoreSquad(saved.includesSquad ? saved.squad : null, out var restoredSquad) ||
                 !TryRestoreWorld(saved, restoredSquad, out var restoredWorld))

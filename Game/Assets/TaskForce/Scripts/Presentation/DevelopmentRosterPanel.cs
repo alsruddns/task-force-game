@@ -153,10 +153,8 @@ namespace TaskForce.Rts
             else if (command.DevelopmentJumpRemaining > 0)
                 GUILayout.Label($"{Local("도약 재사용", "Jump recharge")} {command.DevelopmentJumpRemaining:0.0}s");
             var environment = command.TrainingEnvironment;
-            int minute = environment.World.MinuteOfDay;
-            string phase = environment.World.Snapshot.permanentNight ? Local("영구 야간", "Permanent night") :
-                environment.World.IsNight ? Local("야간", "Night") : Local("주간", "Day");
-            GUILayout.Label($"{minute / 60:00}:{minute % 60:00} · {phase} · {Local("시야", "Sight")} {command.DevelopmentExplorationRange:0.#}m");
+            string time = PrototypeHud.FormatWorldTime(environment.World, korean);
+            GUILayout.Label($"{time} · {Local("시야", "Sight")} {command.DevelopmentExplorationRange:0.#}m");
 
             GUILayout.Label(FormatTrainingElapsed(environment.Elapsed, korean));
             string notice = FormatTrainingWeatherNotice(environment, korean);
@@ -169,8 +167,8 @@ namespace TaskForce.Rts
             GUILayout.Label(UiText.Get("WeatherWaiting", nextWeather / 60, nextWeather % 60));
 
             var wind = environment.Wind;
-            GUILayout.Label(UiText.Get("WindStatus", UiText.Get("Wind" + wind.direction), wind.speed, UiText.Get("Wind" + wind.Tier)));
-            GUILayout.Label(UiText.Get("WindNextChange", UiText.MinutesSeconds((int)Math.Ceiling(environment.WindRemaining))));
+            GUILayout.Label(PrototypeHud.FormatWindStatus(wind, korean));
+            GUILayout.Label(PrototypeHud.FormatWindCountdown(wind, (int)Math.Ceiling(environment.WindRemaining), korean));
             string key = command.Display.Shortcuts.KeyLabel(ShortcutAction.Pause);
             string pause = command.DevelopmentTrainingPaused ? Local("훈련 재개", "Resume training") : Local("훈련 일시정지", "Pause training");
             if (GUILayout.Button($"{pause} ({key})")) command.SetDevelopmentTrainingPaused(!command.DevelopmentTrainingPaused);

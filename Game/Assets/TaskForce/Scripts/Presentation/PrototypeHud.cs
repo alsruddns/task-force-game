@@ -817,10 +817,15 @@ namespace TaskForce.Rts
             var stamp = (UiText.IsKorean, clock.IsNight, clock.Snapshot.permanentNight, clock.MinuteOfDay);
             if (shownWorldTime == stamp) return;
             shownWorldTime = stamp;
-            var (_, night, permanent, minute) = stamp;
             worldTimeLabel.transform.parent.gameObject.SetActive(true);
-            string phase = permanent ? "WorldPermanentNight" : night ? "WorldNight" : "WorldDay";
-            worldTimeLabel.text = UiText.Get("WorldClockPermanent", UiText.Get(phase), minute / 60, minute % 60);
+            worldTimeLabel.text = FormatWorldTime(clock, UiText.IsKorean);
+        }
+
+        internal static string FormatWorldTime(WorldClock clock, bool korean)
+        {
+            string phase = clock.Snapshot.permanentNight ? "WorldPermanentNight" : clock.IsNight ? "WorldNight" : "WorldDay";
+            int minute = clock.MinuteOfDay;
+            return UiText.Format("WorldClockPermanent", korean, UiText.Format(phase, korean), minute / 60, minute % 60);
         }
 
         private void RefreshWeatherStatus()
@@ -860,14 +865,22 @@ namespace TaskForce.Rts
             var stamp = (UiText.IsKorean, wind.direction, wind.speed, seconds);
             if (shownWind == stamp) return;
             shownWind = stamp;
-            windLabel.text = UiText.Get("WindStatus", UiText.Get("Wind" + wind.direction), wind.speed,
-                UiText.Get("Wind" + wind.Tier));
-            string timing = seconds.HasValue ? UiText.Get("WindNextChange", UiText.MinutesSeconds(seconds.Value)) :
-                UiText.Get("WindNoChangeBeforeClose");
+            windLabel.text = FormatWindStatus(wind, UiText.IsKorean);
+            windCountdown.text = FormatWindCountdown(wind, seconds, UiText.IsKorean);
+        }
+
+        internal static string FormatWindStatus(WindState wind, bool korean) =>
+            UiText.Format("WindStatus", korean, UiText.Format("Wind" + wind.direction, korean), wind.speed,
+                UiText.Format("Wind" + wind.Tier, korean));
+
+        internal static string FormatWindCountdown(WindState wind, int? seconds, bool korean)
+        {
+            string timing = seconds.HasValue ? UiText.Format("WindNextChange", korean, UiText.MinutesSeconds(seconds.Value)) :
+                UiText.Format("WindNoChangeBeforeClose", korean);
             string walking = wind.HeadwindWalkPenalty > 0
-                ? UiText.Get("WindWalkPenalty", UiText.Get("Wind" + wind.direction), wind.HeadwindWalkPenalty)
-                : UiText.Get("WindWalkUnchanged");
-            windCountdown.text = timing + " · " + walking;
+                ? UiText.Format("WindWalkPenalty", korean, UiText.Format("Wind" + wind.direction, korean), wind.HeadwindWalkPenalty)
+                : UiText.Format("WindWalkUnchanged", korean);
+            return timing + " · " + walking;
         }
 
         private (Graphic Graphic, Outline Outline, Color DefaultColor)[] statusEmphasisOutlines;

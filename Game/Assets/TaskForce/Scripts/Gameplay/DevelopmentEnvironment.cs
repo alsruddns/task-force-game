@@ -6,33 +6,25 @@ namespace TaskForce.Rts
     // QA16 uses the map's ordinary environment rules without creating an encounter.
     internal sealed class DevelopmentEnvironment
     {
-        private const int WorldSeedSalt = 0x3a6d19, WeatherSeedSalt = 0x48cbe6;
-        private static readonly VisionSettings TrainingVision = new()
-        {
-            groundFloorRange = MatchCoreRules.GroundVision,
-            extraRangePerFloor = MatchCoreRules.VisionPerFloor
-        };
+        private static readonly VisionSettings TrainingVision = MatchCoreRules.ForMapVision(new VisionSettings());
         private readonly int seed;
-        private readonly WindCycle wind;
+        private readonly MapEnvironmentTime time;
         private SilenceAuraMarker silence;
         internal bool HasSilenceMarker => silence.active;
         internal bool SuppressesNewSkillsAt(Vector3 point) => silence.Covers(point);
 
         internal void SetSilenceMarker(Vector3? center) =>
             silence = center is Vector3 point ? new SilenceAuraMarker { active = true, center = point } : default;
-        internal WorldClock World { get; }
-        internal WeatherCycle Weather { get; }
+        internal WorldClock World => time.World;
+        internal WeatherCycle Weather => time.Weather;
         internal double Elapsed => Weather.Snapshot.elapsed;
-        internal WindState Wind => wind.At(Elapsed);
-        internal double WindRemaining => WindCycle.SecondsUntilChange(Elapsed);
+        internal WindState Wind => time.WindAt(Elapsed);
+        internal double WindRemaining => time.WindRemaining(Elapsed);
 
         internal DevelopmentEnvironment(Map01Layout map, int seed, bool permanentNight)
         {
             this.seed = seed;
-            World = new WorldClock(new System.Random(seed ^ WorldSeedSalt), permanentNight);
-            Weather = new WeatherCycle(map.weather, seed ^ WeatherSeedSalt, map.regions,
-                map.regionalWeather.warningSeconds);
-            wind = new WindCycle(seed);
+            time = new MapEnvironmentTime(seed, map.weather, map.regions, map.regionalWeather.warningSeconds, permanentNight);
         }
 
         internal double ResourceStep(double seconds)
@@ -67,14 +59,16 @@ namespace TaskForce.Rts
         internal static DevelopmentEnvironment Restore(Map01Layout map, DevelopmentEnvironmentCheckpoint saved)
         {
             if (saved == null || map == null || saved.Weather.ended ||
-                saved.Weather.seed != (saved.Seed ^ WeatherSeedSalt) || !saved.Silence.Valid ||
+                !saved.Silence.Valid ||
                 (saved.Silence.active && !map.Bounds.Contains(MapRoute.Flat(saved.Silence.center)))) return null;
             var environment = new DevelopmentEnvironment(map, saved.Seed, saved.World.permanentNight)
             {
                 silence = saved.Silence
             };
-            return environment.World.TryRestore(saved.World) && environment.Weather.TryRestore(saved.Weather)
-                ? environment : null;
+            if (!environment.time.TryPreview(saved.World, saved.Weather, out var world, out var weather)) return null;
+            environment.time.World = world;
+            environment.time.Weather = weather;
+            return environment;
         }
     }
 

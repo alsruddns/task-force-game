@@ -14,6 +14,62 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void MatchAndTrainingUseTheSameEnvironmentClockAndCheckpointInputs()
+        {
+            var map = ScriptableObject.CreateInstance<Map01Layout>();
+            try
+            {
+                const int seed = 3103;
+                map.weather.options.fixedKind = WeatherKind.Clear;
+                var match = new MapEnvironmentTime(seed, map.weather, map.regions, map.regionalWeather.warningSeconds,
+                    difficulty: WeatherDifficulty.Normal);
+                var training = new DevelopmentEnvironment(map, seed, permanentNight: false);
+                Assert.That(match.World.MinuteOfDay, Is.EqualTo(training.World.MinuteOfDay));
+                Assert.That(training.Weather.Radio.Kind, Is.EqualTo(WeatherCycle.RadioMessageKind.Current));
+                Assert.That(PrototypeHud.FormatWeatherRadio(match.Weather.Radio, true),
+                    Is.EqualTo(DevelopmentRosterPanel.FormatTrainingWeatherNotice(training, true)));
+
+                Assert.That(training.World.TryRestore(WorldTimeState.At(WorldClock.AtHour(21))), Is.True);
+                Assert.That(training.ExplorationRange(1), Is.EqualTo(150 + training.Weather.Sight).Within(.001));
+                var permanent = new DevelopmentEnvironment(map, seed, permanentNight: true);
+                Assert.That(permanent.ExplorationRange(1), Is.EqualTo(100 + permanent.Weather.Sight));
+                Assert.That(PrototypeHud.FormatWorldTime(permanent.World, true), Does.Contain("영구 야간"));
+
+                training.Advance(539.75);
+                Assert.That(training.Weather.Radio.Kind, Is.EqualTo(WeatherCycle.RadioMessageKind.None));
+                Assert.That(training.WindRemaining, Is.EqualTo(.25));
+                training.Advance(.25);
+                var checkpoint = training.Capture();
+                Assert.That(training.Weather.Radio.Kind, Is.EqualTo(WeatherCycle.RadioMessageKind.Forecast));
+                Assert.That(training.Weather.Radio.Weather.Remaining, Is.EqualTo(60));
+                Assert.That(training.Wind.interval, Is.EqualTo(3));
+                Assert.That(training.WindRemaining, Is.EqualTo(180));
+                Assert.That(match.TryPreview(checkpoint.World, checkpoint.Weather, out var world, out var weather), Is.True);
+                var restored = DevelopmentEnvironment.Restore(map, checkpoint);
+                Assert.That(restored, Is.Not.Null);
+                Assert.That(PrototypeHud.FormatWorldTime(world, false),
+                    Is.EqualTo(PrototypeHud.FormatWorldTime(restored.World, false)));
+                Assert.That(PrototypeHud.FormatWindStatus(match.WindAt(checkpoint.Weather.elapsed), false),
+                    Is.EqualTo(PrototypeHud.FormatWindStatus(restored.Wind, false)));
+                Assert.That(weather.Radio.Interval, Is.EqualTo(restored.Weather.Radio.Interval));
+                Assert.That(restored.WalkSpeed(30, restored.Wind.IncomingDirection),
+                    Is.EqualTo(30 - restored.Wind.HeadwindWalkPenalty * Map01Layout.MetersPerSecondPerStat).Within(.001));
+                restored.Advance(60);
+                Assert.That(restored.Weather.Active.Kind, Is.EqualTo(weather.Radio.Weather.Kind));
+                Assert.That(restored.Weather.Radio.Kind, Is.EqualTo(WeatherCycle.RadioMessageKind.None));
+
+                checkpoint.Weather.seed++;
+                Assert.That(match.TryPreview(checkpoint.World, checkpoint.Weather, out _, out _), Is.False);
+                Assert.That(DevelopmentEnvironment.Restore(map, checkpoint), Is.Null);
+                Assert.That(match.Weather.Snapshot.elapsed, Is.Zero);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(map);
+            }
+        }
+
+        [Test]
         public void SeedReproducesInitialTimeAndMidnightWrapsIn900Seconds()
         {
             var clock = new WorldClock(new System.Random(3103));

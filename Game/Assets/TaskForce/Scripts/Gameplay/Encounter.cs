@@ -7,18 +7,18 @@ namespace TaskForce.Rts
     public sealed partial class Encounter : MonoBehaviour
     {
         public CombatSettings Config { get; private set; }
-        internal WorldClock WorldTime { get; private set; }
-        internal WeatherCycle Weather { get; private set; }
-        private WindCycle wind;
+        private MapEnvironmentTime environmentTime;
+        internal WorldClock WorldTime => environmentTime?.World;
+        internal WeatherCycle Weather => environmentTime?.Weather;
         private double windElapsed;
         private double WindClock => Evacuation?.Elapsed ?? windElapsed;
-        internal WindState? Wind => wind?.At(WindClock);
+        internal WindState? Wind => environmentTime?.WindAt(WindClock);
         internal double? WindSecondsUntilChange
         {
             get
             {
-                if (wind == null || MatchEnded) return null;
-                double remaining = WindCycle.SecondsUntilChange(WindClock);
+                if (environmentTime == null || MatchEnded) return null;
+                double remaining = environmentTime.WindRemaining(WindClock);
                 return Evacuation != null && remaining >= Evacuation.TimeUntilClose ? null : remaining;
             }
         }
@@ -383,9 +383,6 @@ namespace TaskForce.Rts
                 matchSeed = restoring?.matchSeed ?? ReadMatchSeed();
                 balanceVersion = restoring == null || restoring.balanceVersion == SurvivalMatchRecord.CurrentBalanceVersion
                     ? SurvivalMatchRecord.CurrentBalanceVersion : null;
-                wind = new WindCycle(matchSeed);
-                // An independent stream keeps the existing farming sequence stable.
-                WorldTime = new WorldClock(new System.Random(matchSeed ^ 0x3a6d19));
                 var registered = map?.regions ?? System.Array.Empty<Map01Layout.Region>();
                 var regionalSettings = map?.regionalWeather ?? new RegionalWeatherSettings();
                 if (map != null)
@@ -394,8 +391,8 @@ namespace TaskForce.Rts
                     registered = System.Array.FindAll(registered, region => RegionalWeather.TryBounds(region.id, out _));
                     applyRegionalDamage = ApplyRegionalDamage;
                 }
-                Weather = new WeatherCycle(map?.weather ?? new WeatherSettings(), matchSeed ^ WeatherSeedSalt, registered,
-                    regionalSettings.warningSeconds, Difficulty);
+                environmentTime = new MapEnvironmentTime(matchSeed, map?.weather ?? new WeatherSettings(), registered,
+                    regionalSettings.warningSeconds, difficulty: Difficulty);
                 SyncRegionalWeather();
             }
             supportFloors = floors;

@@ -23,7 +23,7 @@ namespace TaskForce.Rts
             ApplyEnvironmentParts(saved.entities.environmentParts);
             silenceAura = saved.entities.silenceAura;
             // Squad restoration reads the current weather when it initializes NavMesh walking speed.
-            Weather = resume.Weather;
+            environmentTime.Weather = resume.Weather;
             double now = Time.timeAsDouble;
             var allies = new Dictionary<string, Combatant>(StringComparer.Ordinal);
             foreach (var restored in resume.Squad)
@@ -59,7 +59,7 @@ namespace TaskForce.Rts
                 pair.Value.gameObject.SetActive(false);
             }
 
-            WorldTime = resume.World;
+            environmentTime.World = resume.World;
             RegionalWeather = resume.Regional;
             SurvivalWaves = resume.Waves;
             Roaming = resume.Roaming;
