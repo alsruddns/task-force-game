@@ -1,0 +1,111 @@
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    internal sealed partial class DevelopmentRosterPanel
+    {
+        private DevelopmentRosterMember investmentOwner;
+        private int lastSkillCommandFrame = -1;
+        internal bool InvestmentOpen => investmentOwner != null && CurrentSkillMember == investmentOwner;
+        private DevelopmentRosterMember CurrentSkillMember => Training ? command.DevelopmentSkillMember : null;
+
+        internal void OnTrainingSelectionChanged()
+        {
+            if (!InvestmentOpen) investmentOwner = null;
+        }
+
+        internal bool HandleSkillInput(bool investment, bool cancel, GrowthSkill? slot)
+        {
+            if (!Training || (!investment && !cancel && !slot.HasValue) || (cancel && !InvestmentOpen)) return false;
+            if (lastSkillCommandFrame == Time.frameCount) return true;
+            lastSkillCommandFrame = Time.frameCount;
+            var member = CurrentSkillMember;
+            if (cancel || (investment && InvestmentOpen))
+                investmentOwner = null;
+            else if (member == null)
+                message = Local("대원 한 명을 선택하세요.", "Select one squad member.");
+            else if (investment)
+            {
+                if (member.Progression.SkillPoints > 0) investmentOwner = member;
+                else message = Local("사용 가능한 SP가 없습니다.", "No skill points available.");
+            }
+            else if (InvestmentOpen)
+            {
+                var result = member.Invest(slot.Value);
+                message = result.ToString();
+                if (result == InvestmentResult.Applied && member.Progression.SkillPoints == 0) investmentOwner = null;
+            }
+            else message = SkillMessage(member.UseSkill(slot.Value));
+            return true;
+        }
+
+        private void DrawTrainingSkills(DevelopmentRosterMember member)
+        {
+            bool eligible = member == CurrentSkillMember;
+            GUI.enabled = eligible;
+            string binding = command.Display.Shortcuts.KeyLabel(ShortcutAction.SkillInvestment);
+            if (GUILayout.Button(InvestmentOpen
+                ? Local($"투자 닫기 ({binding} / Esc)", $"Close investment ({binding} / Esc)")
+                : Local($"SP 투자 ({binding})", $"Invest SP ({binding})")))
+                HandleSkillInput(true, false, null);
+            foreach (var slot in SkillSlots)
+            {
+                var info = member.Design?.Skill(slot);
+                string key = slot == GrowthSkill.Training ? "B" : slot.ToString();
+                string label = info == null ? key : korean ? info.Value.Korean : info.Value.Id;
+                string text = $"{key} · {label}  {member.Progression.SkillRank(slot)}/4";
+                var preview = member.SkillPreview(slot);
+                string detail = preview.HasValue ? PreviewText(preview.Value) : "";
+                var status = member.ReadSkill(slot);
+                if (!InvestmentOpen)
+                {
+                    string state = status.Action == DevelopmentAction.Passive && status.Block != SkillResult.Locked
+                        ? Local("패시브", "Passive") : status.Active ? Local("활성", "Active") : SkillMessage(status.Block);
+                    if (status.Cooldown > 0) state += $" · {status.Cooldown:0.0}s";
+                    text += $" · {state}";
+                }
+                GUI.enabled = eligible && (InvestmentOpen ? member.Progression.SkillPoints > 0 : status.Block == SkillResult.None);
+                if (GUILayout.Button(new GUIContent(text, detail))) HandleSkillInput(false, false, slot);
+            }
+            if (member.Member.RoleId == "infiltration-specialist" && member.Progression.SkillRank(GrowthSkill.Training) >= 2 && !InvestmentOpen)
+            {
+                var aid = member.ReadSkill(GrowthSkill.Training, selfAid: true);
+                GUI.enabled = eligible && aid.Block == SkillResult.None;
+                if (GUILayout.Button(Local("B1 자가회복", "B1 self aid")) && lastSkillCommandFrame != Time.frameCount)
+                {
+                    lastSkillCommandFrame = Time.frameCount;
+                    message = SkillMessage(member.UseSkill(GrowthSkill.Training, selfAid: true));
+                }
+            }
+            GUI.enabled = eligible && member.CanExerciseRecovery && !InvestmentOpen;
+            if (GUILayout.Button(Local("회복 연습용 HP 감소", "Set a recovery exercise HP deficit")) &&
+                lastSkillCommandFrame != Time.frameCount)
+            {
+                lastSkillCommandFrame = Time.frameCount;
+                member.ExerciseRecovery();
+            }
+            GUI.enabled = true;
+            if (member.Shield > 0 || member.ShieldCapacityBonus > 0)
+                GUILayout.Label($"{Local("쉴드", "Shield")} {member.Shield:0.#}   +{member.ShieldCapacityBonus} {Local("최대치", "capacity")}");
+            if (member.EnergyRecovery is double mp) GUILayout.Label($"MP +{mp:0.##}/s");
+            if (member.HealthRecovery is double hp) GUILayout.Label($"HP +{hp:0.##}/s");
+            if (member.ImmuneToGameInfection) GUILayout.Label(Local("가상 감염 면역", "Game infection immunity"));
+            if (member.Concealed) GUILayout.Label(Local("은신 상태 활성", "Concealment active"));
+            if (member.FocusActionRate > 0)
+                GUILayout.Label($"{Local("집중 태세", "Focus")} +{member.FocusRange}m / +{member.FocusActionRate:P0}");
+            if (!string.IsNullOrEmpty(message)) GUILayout.Label(message);
+        }
+
+        private string SkillMessage(SkillResult result) => result switch
+        {
+            SkillResult.None => Local("사용 가능", "Ready"),
+            SkillResult.Applied => Local("적용됨", "Applied"),
+            SkillResult.Locked => Local("훈련 또는 스킬 투자가 필요합니다", "Requires investment"),
+            SkillResult.Unsupported => Local("훈련에서 미연결", "Unavailable in training"),
+            SkillResult.NoBenefit => Local("현재 HP가 가득 찼습니다", "HP is full"),
+            SkillResult.Energy => Local("MP 부족", "Not enough MP"),
+            SkillResult.Cooldown => Local("재사용 대기", "Recharging"),
+            _ => Local("현재 사용할 수 없습니다", "Unavailable now")
+        };
+    }
+}

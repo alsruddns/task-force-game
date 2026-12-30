@@ -13,6 +13,11 @@ namespace TaskForce.Rts
         private float previousTrainingTimeScale;
         internal bool DevelopmentMode => DevelopmentQaRequested || developmentPanel != null;
         internal bool DevelopmentTrainingActive => trainingRoster != null;
+        internal DevelopmentRosterMember DevelopmentSkillMember => selection.Selected.Count == 1
+            ? trainingRoster?.StateFor(selection.Selected[0].DeploymentMember) : null;
+
+        internal bool ReadDevelopmentSkillInput(bool investment, bool cancel, GrowthSkill? slot) =>
+            developmentPanel?.HandleSkillInput(investment, cancel, slot) == true;
         internal IReadOnlyList<SquadUnit> DevelopmentTrainingUnits => trainingUnits;
         internal bool DevelopmentPointerOverPanel(Vector2 position) => developmentPanel?.ContainsPointer(position) == true;
 
@@ -97,6 +102,7 @@ namespace TaskForce.Rts
         {
             if (selection.Selected.Count > 0)
                 trainingRoster?.Select(selection.Selected[0].DeploymentMember);
+            developmentPanel?.OnTrainingSelectionChanged();
         }
 
         internal void EndDevelopmentTraining()

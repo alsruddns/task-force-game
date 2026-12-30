@@ -33,6 +33,8 @@ namespace TaskForce.Rts
         internal double Health { get; private set; }
         internal double Energy { get; private set; }
         internal bool ToggleActive => toggled;
+        internal double FocusRemaining => CheckpointNumber.Remaining(focus.ReadyAt, clock);
+        internal double SelfAidRemaining => CheckpointNumber.Remaining(selfAid.ReadyAt, clock);
         internal bool Concealed => role == Role.Infiltration && toggled;
         internal double EnergyRecovery => MatchCoreRules.RecoveryPerSecond + (role == Role.Energy ? .5 * Q : 0);
         internal int ShieldCapacityBonus => role == Role.Energy && Training >= 2 ? 50 : 0;

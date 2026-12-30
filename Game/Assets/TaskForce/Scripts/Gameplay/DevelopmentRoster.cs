@@ -81,7 +81,7 @@ namespace TaskForce.Rts
         }
     }
 
-    internal sealed class DevelopmentRosterMember
+    internal sealed partial class DevelopmentRosterMember
     {
         private readonly DevelopmentLogistics logistics;
         private readonly DevelopmentVitals vitals;

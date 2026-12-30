@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
-    internal sealed class DevelopmentRosterPanel : MonoBehaviour
+    internal sealed partial class DevelopmentRosterPanel : MonoBehaviour
     {
         internal const string LaunchArgument = "-tfQa16";
         private DevelopmentRoster roster;
@@ -14,6 +14,7 @@ namespace TaskForce.Rts
         private Vector2 rolesScroll, detailScroll;
         private GUISkin skin;
         private bool korean;
+        private static readonly GrowthSkill[] SkillSlots = { GrowthSkill.Q, GrowthSkill.W, GrowthSkill.E, GrowthSkill.R, GrowthSkill.Training };
 
         internal DevelopmentRoster Roster => roster;
 
@@ -30,6 +31,7 @@ namespace TaskForce.Rts
 
         private void ResetRoster()
         {
+            investmentOwner = null;
             roster = new DevelopmentRoster(formation, baseStamina);
             message = null;
             rolesScroll = detailScroll = Vector2.zero;
@@ -52,12 +54,17 @@ namespace TaskForce.Rts
 
         private void ReturnToFormation()
         {
+            investmentOwner = null;
             command.EndDevelopmentTraining();
             roster.ReturnToFormation();
             message = null;
         }
 
-        private void Update() => roster?.Advance(Time.deltaTime);
+        private void Update()
+        {
+            if (investmentOwner != null && !InvestmentOpen) investmentOwner = null;
+            roster?.Advance(Time.deltaTime);
+        }
 
         private void OnGUI()
         {
@@ -174,8 +181,8 @@ namespace TaskForce.Rts
                     if (GUILayout.Button($"AP · {attribute}  {state.Progression.AttributeRank(attribute)}/4"))
                         message = state.Invest(attribute).ToString();
                 }
-                GUI.enabled = roster.Started;
-                foreach (var slot in new[] { GrowthSkill.Q, GrowthSkill.W, GrowthSkill.E, GrowthSkill.R, GrowthSkill.Training })
+                if (Training) DrawTrainingSkills(state);
+                else foreach (var slot in SkillSlots)
                 {
                     var info = design?.Skill(slot);
                     string slotLabel = slot == GrowthSkill.Training ? "B" : slot.ToString();

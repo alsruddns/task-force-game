@@ -215,6 +215,11 @@ namespace TaskForce.Rts
                 if (selecting) CancelGesture();
                 return;
             }
+            if (ReadDevelopmentSkillKeys(keys))
+            {
+                CancelGesture();
+                return;
+            }
             Vector2 position = pointer.ReadValue<Vector2>();
             bool overPanel = command.DevelopmentPointerOverPanel(position);
             if (!overPanel)
@@ -592,14 +597,18 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal bool ReadDevelopmentSkillKeys(Keyboard keys) => keys != null &&
+            command.ReadDevelopmentSkillInput(Pressed(keys, ShortcutAction.SkillInvestment),
+                keys.escapeKey.wasPressedThisFrame, PressedSkillSlot(keys));
+
+        private static GrowthSkill? PressedSkillSlot(Keyboard keys) => keys.qKey.wasPressedThisFrame ? GrowthSkill.Q :
+            keys.wKey.wasPressedThisFrame ? GrowthSkill.W : keys.eKey.wasPressedThisFrame ? GrowthSkill.E :
+            keys.rKey.wasPressedThisFrame ? GrowthSkill.R : keys.bKey.wasPressedThisFrame ? GrowthSkill.Training : null;
+
         private bool ReadSkillInvestmentKeys(Keyboard keys)
         {
             if (cameraHud?.SkillInvestmentOpen != true) return false;
-            GrowthSkill? skill = keys.qKey.wasPressedThisFrame ? GrowthSkill.Q :
-                keys.wKey.wasPressedThisFrame ? GrowthSkill.W :
-                keys.eKey.wasPressedThisFrame ? GrowthSkill.E :
-                keys.rKey.wasPressedThisFrame ? GrowthSkill.R :
-                keys.bKey.wasPressedThisFrame ? GrowthSkill.Training : null;
+            GrowthSkill? skill = PressedSkillSlot(keys);
             if (!skill.HasValue) return false;
             cameraHud.InvestFromSkillPanel(skill.Value);
             return true;

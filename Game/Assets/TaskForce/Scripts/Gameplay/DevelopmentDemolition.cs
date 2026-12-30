@@ -23,6 +23,7 @@ namespace TaskForce.Rts
             Progression.AttributeRank(GrowthAttribute.Health) * GrowthInvestment.RecoveryPerRank;
         internal double EnergyRecovery => MatchCoreRules.RecoveryPerSecond +
             Progression.AttributeRank(GrowthAttribute.Energy) * GrowthInvestment.RecoveryPerRank + (Training >= 4 ? .5 : 0);
+        internal double SelfAidRemaining => CheckpointNumber.Remaining(selfAid.ReadyAt, clock);
         internal double Health { get; private set; }
         internal double Energy { get; private set; }
         internal int AreaEffectBonusPercent => Progression.SkillRank(GrowthSkill.Q) * 5;
