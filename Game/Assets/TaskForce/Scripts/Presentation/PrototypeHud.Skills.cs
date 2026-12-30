@@ -171,6 +171,12 @@ namespace TaskForce.Rts
                     details = UiText.Get("SkillMachineSecondaryHealthTooltip", label, rank.AreaRadius,
                         rank.SecondaryHealthFraction * 100, ClassSkills.MachineSecondaryHealthEnergyPerSecond);
                 }
+                else if (definition == ClassSkills.RifleAreaStatus)
+                {
+                    expandedDetails = true;
+                    details = UiText.Get("SkillRifleAreaStatusTooltip", label, rank.AreaRadius,
+                        rank.AreaHealthLoss, rank.Energy, rank.Cooldown);
+                }
                 else if (definition == ClassSkills.MachineTimedArea)
                 {
                     expandedDetails = true;

@@ -5981,6 +5981,115 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator RifleWAppliesOneOrdinaryAreaStatusAndRestoresWithoutRepeating()
+        {
+            const string team = "Rifle W area state";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = team;
+            Click("Add Rifleman (3 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+            yield return null;
+
+            var unit = command.SquadMembers.Single();
+            var actor = unit.GetComponent<Combatant>();
+            var input = command.GetComponent<RtsInputController>();
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            var skill = ClassSkills.RifleAreaStatus;
+            Assert.That(command.ActiveDefinition(GrowthSkill.W), Is.SameAs(skill));
+            input.PressSkill(GrowthSkill.W, append: false);
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Locked));
+
+            unit.Progression.AwardExperience(100000);
+            var hud = Object.FindFirstObjectByType<PrototypeHud>();
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            Click("Invest W");
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            Assert.That(unit.Progression.SkillRank(GrowthSkill.W), Is.EqualTo(1));
+            for (int rank = 1; rank < 4; rank++)
+                Assert.That(actor.InvestSkill(GrowthSkill.W, rank), Is.EqualTo(InvestmentResult.Applied));
+
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1160), out var center), Is.True);
+            Assert.That(unit.Navigation.Agent.Warp(center + Vector3.back * 4), Is.True);
+            var near = SpawnStill(center + Vector3.forward * 14.9f);
+            var far = SpawnStill(center + Vector3.forward * 15.1f);
+            var nearId = near.WorldEntityId;
+            var farId = far.WorldEntityId;
+            double initialNear = near.Health, initialFar = far.Health, ownHP = actor.Health, mp = actor.Energy;
+
+            input.PressSkill(GrowthSkill.W, append: false);
+            Assert.That(input.AimingSkill, Is.True);
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(input.AimingSkill, Is.False);
+            Assert.That(Cast(center + Vector3.up * 20), Is.EqualTo(SkillResult.InvalidTarget));
+            Assert.That(near.Health, Is.EqualTo(initialNear));
+            Assert.That(actor.Energy, Is.EqualTo(mp));
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.Zero);
+            Assert.That(actor.TrySpendEnergy(mp), Is.True);
+            Assert.That(Cast(center), Is.EqualTo(SkillResult.Energy));
+            Assert.That(near.Health, Is.EqualTo(initialNear));
+            actor.ReceiveInstallationEnergy(mp);
+
+            var camera = Camera.main;
+            camera.transform.SetPositionAndRotation(center + Vector3.up * 120, Quaternion.Euler(90, 0, 0));
+            Physics.SyncTransforms();
+            input.PressSkill(GrowthSkill.W, append: false);
+            input.ConfirmAimedSkill(camera.WorldToScreenPoint(center));
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+            Assert.That(actor.Energy, Is.EqualTo(mp - 90));
+            Assert.That(near.Health, Is.EqualTo(initialNear - 800));
+            Assert.That(far.Health, Is.EqualTo(initialFar));
+            Assert.That(actor.Health, Is.EqualTo(ownHP));
+            Assert.That(unit.SkillOrders.Pending, Is.Zero);
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.EqualTo(25).Within(.001));
+            Assert.That(Cast(center), Is.EqualTo(SkillResult.Cooldown));
+            Assert.That(near.Health, Is.EqualTo(initialNear - 800));
+            Assert.That(actor.Energy, Is.EqualTo(mp - 90));
+
+            yield return SaveGeneratorAndReturn(profile, team);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, team);
+            encounter = command.ActiveEncounter;
+            unit = command.SquadMembers.Single();
+            actor = unit.GetComponent<Combatant>();
+            near = encounter.Actors.Single(row => row.WorldEntityId == nearId);
+            far = encounter.Actors.Single(row => row.WorldEntityId == farId);
+            var member = saved.squad.members.Single();
+            Assert.That(member.deferred, Is.Empty);
+            Assert.That(unit.Progression.SkillRank(GrowthSkill.W), Is.EqualTo(4));
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Seconds,
+                Is.EqualTo(member.skills.Single(row => row.id == skill.Id).remaining).Within(.001));
+            unit.SkillOrders.Advance(Time.timeAsDouble + 30);
+            Assert.That(near.Health, Is.EqualTo(initialNear - 800));
+            Assert.That(far.Health, Is.EqualTo(initialFar));
+            Assert.That(actor.Energy, Is.EqualTo(member.energy));
+
+            Combatant SpawnStill(Vector3 position)
+            {
+                var creature = encounter.SpawnMonster(position, "titan");
+                Assert.That(creature, Is.Not.Null);
+                creature.SetOrder(Order.Stop);
+                return creature;
+            }
+
+            SkillResult Cast(Vector3 point)
+            {
+                input.PressSkill(GrowthSkill.W, append: false);
+                Assert.That(input.AimingSkill, Is.True);
+                return input.SubmitAimedSkill(new SkillTarget(point));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MachineWUsesOrdinaryToggleAndConsumesOnlyResolvedVirtualResults()
         {
             const string team = "Machine W virtual status";

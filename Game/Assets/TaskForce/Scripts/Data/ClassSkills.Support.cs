@@ -35,7 +35,7 @@ namespace TaskForce.Rts
                 new(70, 90, duration: 5, tick: 1, areaRadius: 50, areaHealthLoss: 400),
                 new(80, 90, duration: 6, tick: 1, areaRadius: 50, areaHealthLoss: 500),
                 new(90, 90, duration: 7, tick: 1, areaRadius: 50, areaHealthLoss: 600)
-            }, (actor, target, rank) => actor.ApplyMonsterAreaHealthStatus(target.Point, rank),
+            }, (actor, target, rank) => actor.TryApplyMonsterAreaHealthStatus(target.Point, rank),
             (actor, target, _) => actor.CanApplyMonsterAreaStatus(target.Point),
             labelKey: "SkillMachineTimedArea", stopsOnMovement: true);
 

@@ -91,10 +91,10 @@ namespace TaskForce.Rts
         internal bool CanApplyMonsterAreaStatus(Vector3 center) =>
             encounter.PlacementFloors?.TryResolveAreaFloor(center, out _) == true;
 
-        internal void ApplyMonsterAreaHealthStatus(Vector3 center, SkillRankData rank)
+        internal bool TryApplyMonsterAreaHealthStatus(Vector3 center, SkillRankData rank)
         {
             var floors = encounter.PlacementFloors;
-            if (floors == null || !floors.TryResolveAreaFloor(center, out int floor)) return;
+            if (floors == null || !floors.TryResolveAreaFloor(center, out int floor)) return false;
 
             var point = MapRoute.Flat(center);
             float radiusSquared = rank.AreaRadius * rank.AreaRadius;
@@ -106,6 +106,7 @@ namespace TaskForce.Rts
                 if ((MapRoute.Flat(position) - point).sqrMagnitude <= radiusSquared && floors.FloorAt(position) == floor)
                     creature.ReceiveDirectHealthDamage(rank.AreaHealthLoss, origin: MatchDamageOrigin.Status);
             }
+            return true;
         }
 
         internal bool TryRiotStunArea(Vector3 center, SkillRankData rank)

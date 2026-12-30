@@ -33,6 +33,16 @@ namespace TaskForce.Rts
                 _ => 0
             };
 
+        internal static readonly SkillDefinition RifleAreaStatus = new("rifle-area-status", GrowthSkill.W, 1,
+            SkillDelivery.Instant, SkillTargetKind.MapPoint, new SkillRankData[]
+            {
+                new(60, 25, areaRadius: 15, areaHealthLoss: 500),
+                new(70, 25, areaRadius: 15, areaHealthLoss: 600),
+                new(80, 25, areaRadius: 15, areaHealthLoss: 700),
+                new(90, 25, areaRadius: 15, areaHealthLoss: 800)
+            }, null, labelKey: "SkillRifleAreaStatus",
+            tryCommit: (actor, target, rank) => actor.TryApplyMonsterAreaHealthStatus(target.Point, rank));
+
         private static readonly SkillRankData[] StimulantRanks =
         {
             new(30, 45, range: MedicContactRange, duration: 7, movementBonus: .05f, intervalReduction: .05f),
@@ -84,7 +94,7 @@ namespace TaskForce.Rts
         internal static System.Collections.Generic.IEnumerable<SkillDefinition> BuiltInDefinitions =>
             new[]
             {
-                RifleStimulant, MedicStimulant,
+                RifleAreaStatus, RifleStimulant, MedicStimulant,
                 ReconRadar, ItemRadar, ReconLeap, RadioNetwork, RadioSurvey,
                 MachineIncendiary, Firepower, MachineTimedArea, RiotTraining, RiotStunArea, RiotBreakthrough, SniperVulnerability, EngineerBarricade, EngineerCompanion, JavelinExplosiveTraining, JavelinAreaRocket,
                 TrainingFlare, TrainingBinoculars, ReconStealth, InstallationRepair, RadioSupply
