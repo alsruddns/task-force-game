@@ -215,13 +215,13 @@ namespace TaskForce.Rts.Tests
             Assert.That(owner.TryStore(active), Is.True);
             Assert.That(owner.TryStore(spare), Is.True);
             Assert.That(owner.ActivePassiveItem(ItemEffect.EnergyPack), Is.SameAs(active));
-            Assert.That(owner.PassiveCapacity(ItemEffect.EnergyPack), Is.EqualTo(100));
+            Assert.That(owner.EnergyPackBonuses.Capacity, Is.EqualTo(100));
             Assert.That(owner.Passive(ItemEffect.EnergyPack), Is.EqualTo(1.5f));
 
             Assert.That(owner.TransferTo(recipient, 0, 1), Is.True);
             Assert.That(owner.ActivePassiveItem(ItemEffect.EnergyPack), Is.SameAs(spare));
             Assert.That(recipient.ActivePassiveItem(ItemEffect.EnergyPack), Is.SameAs(active));
-            Assert.That(recipient.PassiveCapacity(ItemEffect.EnergyPack), Is.EqualTo(100));
+            Assert.That(recipient.EnergyPackBonuses.Capacity, Is.EqualTo(100));
             Assert.That(recipient.Passive(ItemEffect.EnergyPack), Is.EqualTo(1.5f));
         }
 

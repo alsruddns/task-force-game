@@ -53,7 +53,6 @@ namespace TaskForce.Rts
         internal int Overload => Math.Max(0, ReserveCount - ReserveLimit);
 
         internal float Passive(ItemEffect effect) => ActivePassiveItem(effect)?.Definition.Magnitude ?? 0;
-        internal int PassiveCapacity(ItemEffect effect) => ActivePassiveItem(effect)?.Definition.BonusCapacity ?? 0;
 
         internal bool OwnsModifierItem(string id, bool requireEquipped)
         {
@@ -63,6 +62,15 @@ namespace TaskForce.Rts
             for (int slot = 0; slot < generalCount; slot++)
                 if (At(slot)?.Definition.Id == id) return true;
             return false;
+        }
+
+        internal (int Capacity, float Recovery) EnergyPackBonuses
+        {
+            get
+            {
+                var pack = ActivePassiveItem(ItemEffect.EnergyPack)?.Definition;
+                return pack == null ? default : (pack.BonusCapacity, pack.Magnitude);
+            }
         }
 
         internal ItemInstance ActivePassiveItem(ItemEffect effect)
@@ -87,19 +95,25 @@ namespace TaskForce.Rts
         internal IReadOnlyList<ItemInstance> ItemsAt(int slot) => slots[slot].AsReadOnly();
 
         private bool CanRemove(int slot, int quantity) =>
-            HasEquipmentSlots && !IsUsing && quantity > 0 && quantity <= Quantity(slot);
+            HasEquipmentSlots && !IsUsing && (uint)slot < slots.Length && quantity > 0 && quantity <= Quantity(slot);
 
-        internal bool TransferTo(UnitInventory target, int slot, int quantity)
+        internal bool CanTransferTo(UnitInventory target, int slot, int quantity)
         {
             if (target == null || target == this) return false;
             if (slot == PrimarySlot && DisplayEquipment is ItemInstance displayed)
+                return !IsUsing && quantity == 1 && target.CanReceive(displayed.Definition, 1);
+            return CanRemove(slot, quantity) && target.CanReceive(At(slot).Definition, quantity, allowEquipment: true);
+        }
+
+        internal bool TransferTo(UnitInventory target, int slot, int quantity)
+        {
+            if (!CanTransferTo(target, slot, quantity)) return false;
+            if (slot == PrimarySlot && DisplayEquipment != null)
             {
-                if (IsUsing || quantity != 1 || !target.CanReceive(displayed.Definition, 1)) return false;
                 target.Receive(new[] { ClearDisplayEquipment() });
                 Changed?.Invoke();
                 return true;
             }
-            if (!CanRemove(slot, quantity) || !target.CanReceive(At(slot).Definition, quantity, allowEquipment: true)) return false;
             target.Receive(RemoveBatch(slot, quantity));
             NotifyMoved(slot);
             return true;

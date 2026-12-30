@@ -7,8 +7,7 @@ namespace TaskForce.Rts
 
         internal DevelopmentEnergyGear(UnitInventory inventory)
         {
-            Capacity = inventory.PassiveCapacity(ItemEffect.EnergyPack);
-            Recovery = inventory.Passive(ItemEffect.EnergyPack);
+            (Capacity, Recovery) = inventory.EnergyPackBonuses;
         }
     }
 

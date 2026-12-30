@@ -27,7 +27,7 @@ namespace TaskForce.Rts
 
         private double LegacyEnergyRecovery => MatchCoreRules.RecoveryPerSecond +
             Progression.AttributeRank(GrowthAttribute.Energy) * GrowthInvestment.RecoveryPerRank +
-            Inventory.Passive(ItemEffect.EnergyPack) +
+            Inventory.EnergyPackBonuses.Recovery +
             ClassSkills.RecoveryBonus(Member.RoleId, Progression.SkillRank(GrowthSkill.Training));
 
         private void AdvanceLegacySupport(double seconds)

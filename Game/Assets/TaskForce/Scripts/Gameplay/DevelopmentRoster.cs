@@ -158,7 +158,7 @@ namespace TaskForce.Rts
                 (HasLegacySupportResources && healthUntil > clock ? (int)HealthEnhancer.Magnitude : 0));
         internal int MaximumEnergy => demolition?.MaximumEnergy ?? vitals?.MaximumEnergy ?? support?.MaximumEnergy ?? logistics?.MaximumEnergy ??
             (baseline.Energy + Vital(GrowthAttribute.Energy) + (HasLegacySupportResources
-                ? Inventory.PassiveCapacity(ItemEffect.EnergyPack) +
+                ? Inventory.EnergyPackBonuses.Capacity +
                     ClassSkills.TrainingEnergyCapacity(Member.RoleId, Progression.SkillRank(GrowthSkill.Training)) : 0));
         internal double Health => demolition?.Health ?? vitals?.Health ?? support?.Health ?? logistics?.Health ?? legacyHealth ?? MaximumHealth;
         internal double Energy => demolition?.Energy ?? vitals?.Energy ?? support?.Energy ?? logistics?.Energy ?? legacyEnergy ?? MaximumEnergy;

@@ -10,6 +10,99 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentEquipmentTests
     {
         [UnityTest]
+        public IEnumerator EquipmentTransferRejectsBlockedRecipientsAndRestoresPassiveOwnership()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+
+            var panel = command.OpenDevelopmentRoster();
+            Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
+            var source = panel.Roster.Selected;
+            Assert.That(panel.Roster.Add("bio-enhanced-operative"), Is.EqualTo(FormationIssue.None));
+            var recipient = panel.Roster.Selected;
+            Assert.That(panel.TryStartTraining(), Is.True);
+            command.SelectDevelopmentMember(source.Member);
+
+            var from = command.DevelopmentTrainingUnits[0];
+            var to = command.DevelopmentTrainingUnits[1];
+            Vector3 origin = from.transform.position;
+            Assert.That(to.Navigation.TrySpawnPosition(origin + Vector3.right * 2, .3f, out var nearby), Is.True);
+            Assert.That(to.Navigation.Agent.Warp(nearby), Is.True);
+            Assert.That(from.Navigation.CanReachDirectly(nearby), Is.True);
+            int sourceBaseEnergy = source.MaximumEnergy;
+            int recipientBaseEnergy = recipient.MaximumEnergy;
+            double sourceBaseRecovery = source.EnergyRecovery.Value;
+            double recipientBaseRecovery = recipient.EnergyRecovery.Value;
+            float recipientBaseMove = recipient.Move;
+            var comms = new ItemInstance(InventoryCatalog.FindPickup("gear.communications"));
+            var pack = new ItemInstance(InventoryCatalog.FindPickup("gear.energy"));
+            var spare = new ItemInstance(pack.Definition);
+            Assert.That(source.Inventory.TryStore(comms), Is.True);
+            Assert.That(source.Inventory.TryStore(pack), Is.True);
+            Assert.That(source.Inventory.TryStore(spare), Is.True);
+            Assert.That(source.Inventory.EnergyPackBonuses, Is.EqualTo((100, 1.5f)));
+            Assert.That(source.MaximumEnergy, Is.EqualTo(sourceBaseEnergy + 100));
+            Assert.That(source.EnergyRecovery, Is.EqualTo(sourceBaseRecovery + 1.5));
+
+            int commsSlot = FindSlot(source.Inventory, comms.Definition.Id);
+            var obstacle = new GameObject("Equipment transfer path fixture") { layer = LayerMask.NameToLayer("Obstacle") };
+            try
+            {
+                obstacle.transform.position = (origin + nearby) * .5f + Vector3.up * .45f;
+                obstacle.AddComponent<BoxCollider>().size = new Vector3(.3f, 1, 1.5f);
+                Physics.SyncTransforms();
+                Assert.That(command.CanShareDevelopmentItem(commsSlot, recipient.Member.Id), Is.False);
+                Assert.That(comms.Owner, Is.SameAs(source.Inventory));
+            }
+            finally
+            {
+                Object.DestroyImmediate(obstacle);
+                Physics.SyncTransforms();
+            }
+
+            Assert.That(command.ShareDevelopmentItem(commsSlot, recipient.Member.Id), Is.True);
+            Assert.That(source.SupportCooldownFactor, Is.EqualTo(1));
+            Assert.That(recipient.SupportCooldownFactor, Is.EqualTo(.9).Within(.0001));
+            Assert.That(command.ShareDevelopmentItem(FindSlot(source.Inventory, pack.Definition.Id), recipient.Member.Id), Is.True);
+            Assert.That(source.MaximumEnergy, Is.EqualTo(sourceBaseEnergy + 100));
+            Assert.That(recipient.MaximumEnergy, Is.EqualTo(recipientBaseEnergy + 100));
+            Assert.That(recipient.EnergyRecovery, Is.EqualTo(recipientBaseRecovery + 1.5));
+            Assert.That(recipient.Energy, Is.EqualTo(recipientBaseEnergy));
+
+            var light = new ItemInstance(InventoryCatalog.FindPickup("armor.light"));
+            var bulky = new ItemInstance(InventoryCatalog.FindPickup("armor.heavy"));
+            Assert.That(source.Inventory.TryEquip(light, out _), Is.True);
+            Assert.That(recipient.Inventory.TryEquip(bulky, out _), Is.True);
+            Assert.That(command.CanShareDevelopmentItem(UnitInventory.ArmorSlot, recipient.Member.Id), Is.False);
+            command.SelectDevelopmentMember(recipient.Member);
+            Assert.That(command.DropDevelopmentArmor(), Is.True);
+            command.SelectDevelopmentMember(source.Member);
+            Assert.That(command.ShareDevelopmentItem(UnitInventory.ArmorSlot, recipient.Member.Id), Is.True);
+            Assert.That(recipient.Move, Is.EqualTo(recipientBaseMove + light.Definition.Armor.MoveStat).Within(.001));
+
+            command.SelectDevelopmentMember(recipient.Member);
+            panel.Roster.LockerPoint = nearby;
+            Assert.That(command.MoveDevelopmentLockerItem(FindSlot(recipient.Inventory, comms.Definition.Id), deposit: true), Is.True);
+            Assert.That(recipient.SupportCooldownFactor, Is.EqualTo(1));
+            Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+            Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+
+            recipient = command.DevelopmentSkillMember;
+            Assert.That(recipient.Inventory.At(UnitInventory.ArmorSlot).InstanceId, Is.EqualTo(light.InstanceId));
+            Assert.That(recipient.MaximumEnergy, Is.EqualTo(recipientBaseEnergy + 100));
+            Assert.That(recipient.EnergyRecovery, Is.EqualTo(recipientBaseRecovery + 1.5));
+            Assert.That(recipient.Move, Is.EqualTo(recipientBaseMove + light.Definition.Armor.MoveStat).Within(.001));
+            int storedSlot = FindSlot(command.DevelopmentLocker, comms.Definition.Id);
+            Assert.That(command.DevelopmentLocker.At(storedSlot).InstanceId, Is.EqualTo(comms.InstanceId));
+            Assert.That(command.MoveDevelopmentLockerItem(storedSlot, deposit: false), Is.True);
+            Assert.That(recipient.SupportCooldownFactor, Is.EqualTo(.9).Within(.0001));
+        }
+
+        [UnityTest]
         public IEnumerator GearFollowsInventoryAndMedicalTimerSurvivesTransferAndRestore()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

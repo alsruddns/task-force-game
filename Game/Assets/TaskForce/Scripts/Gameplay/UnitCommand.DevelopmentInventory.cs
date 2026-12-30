@@ -59,12 +59,13 @@ namespace TaskForce.Rts
         }
 
         internal static bool DevelopmentFixedItem(ItemDefinition definition) =>
-            UnitInventory.IsDevelopmentConsumable(definition) || DevelopmentSupportKit(definition) || DevelopmentLightItem(definition) || definition?.Effect is ItemEffect.Backpack or ItemEffect.EnergyPack or ItemEffect.Medical or ItemEffect.NightVision;
+            UnitInventory.IsDevelopmentConsumable(definition) || DevelopmentSupportKit(definition) || DevelopmentLightItem(definition) ||
+            definition?.Effect is ItemEffect.Backpack or ItemEffect.EnergyPack or ItemEffect.Medical or ItemEffect.NightVision or ItemEffect.Communications;
 
         internal bool DropDevelopmentArmor()
         {
             var member = DevelopmentSkillMember;
-            if (DevelopmentTrainingPaused || member is not { Health: > 0 }) return false;
+            if (DevelopmentTrainingPaused || member == null || !CanHandleDevelopmentInventory(selection.Selected[0])) return false;
             var point = selection.Selected[0].transform.position;
             if (DevelopmentSupplyFloors?.TryResolveAreaFloor(point, out _) != true) return false;
             if (!DevelopmentSupplySchedule.Allows(member.Inventory.At(UnitInventory.ArmorSlot)?.Definition)) return false;
@@ -120,21 +121,21 @@ namespace TaskForce.Rts
 
         internal bool CanShareDevelopmentItem(int slot, int recipientId)
         {
-            var source = DevelopmentSkillMember;
-            if (source is not { Health: > 0, DevelopmentActionLocked: false } || DevelopmentTrainingPaused) return false;
+            var selected = DevelopmentSkillMember;
+            if (selected == null || DevelopmentTrainingPaused) return false;
+            var source = selection.Selected[0];
+            var recipient = trainingUnits.Find(unit => unit.DeploymentMember.Id == recipientId);
+            if (!CanHandleDevelopmentInventory(source) || !CanHandleDevelopmentInventory(recipient) ||
+                !source.Inventory.CanTransferTo(recipient.Inventory, slot, 1)) return false;
+
             var item = source.Inventory.At(slot)?.Definition;
             bool armor = slot == UnitInventory.ArmorSlot && item?.Kind == ItemKind.Armor && DevelopmentSupplySchedule.Allows(item);
-            bool movementFrame = DevelopmentRosterMember.IsMovementPracticeFrame(item);
-            if (!armor && !movementFrame && !DevelopmentFixedItem(item)) return false;
-            var recipient = trainingUnits.Find(unit => unit.DeploymentMember.Id == recipientId);
-            if (recipient == null || recipient.DeploymentMember == source.Member ||
-                trainingRoster.StateFor(recipient.DeploymentMember).Health <= 0 ||
-                (movementFrame && (source.Inventory.IsUsing || recipient.HasExtracted || recipient.Inventory.IsUsing)) ||
-                (armor && (source.Inventory.IsUsing || recipient.HasExtracted || recipient.Inventory.IsUsing ||
-                    recipient.Inventory.At(UnitInventory.ArmorSlot) != null))) return false;
-            var origin = selection.Selected[0].transform.position;
+            if (!armor && !DevelopmentRosterMember.IsMovementPracticeFrame(item) && !DevelopmentFixedItem(item)) return false;
+
+            var origin = source.transform.position;
             var target = recipient.transform.position;
-            return UnitInventory.InTransferRange(origin, target) && SameDevelopmentInventoryFloor(origin, target);
+            return UnitInventory.InTransferRange(origin, target) && SameDevelopmentInventoryFloor(origin, target) &&
+                (!Encounter.NeedsSupportTransferPath(slot, item) || source.Navigation.CanReachDirectly(target));
         }
 
         internal bool ShareDevelopmentItem(int slot, int recipientId) =>
@@ -150,6 +151,10 @@ namespace TaskForce.Rts
             var target = deposit ? DevelopmentLocker : pack;
             return DevelopmentFixedItem(source.At(slot)?.Definition) && source.TransferStorageItem(target, slot);
         }
+
+        private bool CanHandleDevelopmentInventory(SquadUnit unit) =>
+            unit != null && unit.isActiveAndEnabled && !unit.HasExtracted && unit.Inventory?.HasEquipmentSlots == true &&
+            trainingRoster.StateFor(unit.DeploymentMember) is { Health: > 0, PracticeInactive: false, DevelopmentActionLocked: false };
 
         private bool SameDevelopmentInventoryFloor(Vector3 a, Vector3 b) =>
             DevelopmentSupplyFloors is { } floors && floors.TryResolveAreaFloor(a, out int first) &&

@@ -88,7 +88,7 @@ namespace TaskForce.Rts
                     row.externalEnergy + (int)inventory.Passive(ItemEffect.VitalModule);
                 if (row.balanceRevision >= 2)
                     mp += ClassSkills.TrainingEnergyCapacity(row.role, progress.SkillRank(GrowthSkill.Training));
-                if (row.balanceRevision >= 3) mp += inventory.PassiveCapacity(ItemEffect.EnergyPack);
+                if (row.balanceRevision >= 3) mp += inventory.EnergyPackBonuses.Capacity;
                 double shield = (inventory.At(UnitInventory.ArmorSlot)?.Definition.Armor.Shield ?? 0) +
                     (row.role == ClassSkills.Riot && progress.SkillRank(GrowthSkill.Training) >= 2 ? ClassSkills.GuardShieldBonus : 0);
                 if (row.maximumHealth != Math.Clamp(hp + previous.Health, 1, int.MaxValue) ||
