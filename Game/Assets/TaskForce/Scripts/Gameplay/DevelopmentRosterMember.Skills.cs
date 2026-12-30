@@ -160,7 +160,7 @@ namespace TaskForce.Rts
             double available = action == DevelopmentAction.SelfAid && logistics != null ? logistics.SpendableEnergy : Energy;
             var block = remaining > 0 ? SkillResult.Cooldown : available < cost ? SkillResult.Energy :
                 (action is DevelopmentAction.SelfAid or DevelopmentAction.BioRecovery) && Health >= MaximumHealth &&
-                    !(action == DevelopmentAction.SelfAid && HasLegacySelfAid && NeedsLegacySelfAid)
+                    !(action == DevelopmentAction.SelfAid && developmentInjuries.CanTreat(InjuryTreatment.SelfAid))
                     ? SkillResult.NoBenefit : SkillResult.None;
             if (!active && Energy <= 0 &&
                 action is DevelopmentAction.BioProtection or DevelopmentAction.EnergyToggle or DevelopmentAction.Concealment)
@@ -176,8 +176,7 @@ namespace TaskForce.Rts
             if (status.Block != SkillResult.None) return status.Block;
             bool used = status.Action switch
             {
-                DevelopmentAction.SelfAid => vitals?.TryUseSelfAid(clock) ?? support?.TrySelfAid(clock) ??
-                    demolition?.TrySelfAid(clock) ?? logistics?.TrySelfAid(clock) ?? UseLegacySelfAid(),
+                DevelopmentAction.SelfAid => UseDevelopmentSelfAid(),
                 DevelopmentAction.RifleMovement => UseRifleMovement(),
                 DevelopmentAction.PyroShield or DevelopmentAction.BioRecovery => vitals.TryUseW(clock),
                 DevelopmentAction.PyroMovement or DevelopmentAction.BioProtection => vitals.TryUseE(clock),
@@ -189,6 +188,16 @@ namespace TaskForce.Rts
             };
             if (used) ApplyNavigationStats();
             return used ? SkillResult.Applied : SkillResult.Blocked;
+        }
+
+        private bool UseDevelopmentSelfAid()
+        {
+            if (HasLegacySelfAid) return UseLegacySelfAid();
+            bool clearsStatus = developmentInjuries.CanTreat(InjuryTreatment.SelfAid);
+            bool used = vitals?.TryUseSelfAid(clock, clearsStatus) ?? support?.TrySelfAid(clock, clearsStatus) ??
+                demolition?.TrySelfAid(clock, clearsStatus) ?? logistics?.TrySelfAid(clock, clearsStatus) ?? false;
+            if (used && clearsStatus) developmentInjuries.Treat(InjuryTreatment.SelfAid);
+            return used;
         }
 
         private DevelopmentAction ActionFor(GrowthSkill slot, bool selfAid)

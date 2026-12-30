@@ -7,6 +7,40 @@ namespace TaskForce.Rts.Tests
     public sealed class DevelopmentRosterTests
     {
         [Test]
+        public void NewRolesWithSelfAidCanClearTheTrainingStatusAtFullHealth()
+        {
+            var normal = new FormationSettings
+            {
+                maxSquadSize = 8, maxNameLength = 24,
+                roles = new[] { new FormationSettings.Role { id = "rifleman", label = "Rifleman", limit = 1 } }
+            };
+            var roster = new DevelopmentRoster(normal, 100);
+            foreach (var role in DevelopmentRoleCatalog.Roles.Where(role => role.Id != "bio-enhanced-operative"))
+            {
+                Assert.That(roster.Add(role.Id), Is.EqualTo(FormationIssue.None));
+                var member = roster.Selected;
+                Assert.That(member.Invest(GrowthSkill.Training), Is.EqualTo(InvestmentResult.Applied), role.Id);
+                Assert.That(member.ReadSkill(GrowthSkill.Training, selfAid: true).Block,
+                    Is.EqualTo(SkillResult.NoBenefit), role.Id);
+                Assert.That(member.TryApplyDevelopmentInjury(Injury.Bleeding), Is.True, role.Id);
+                Assert.That(member.Health, Is.EqualTo(member.MaximumHealth), role.Id);
+                double energy = member.Energy;
+                Assert.That(member.ReadSkill(GrowthSkill.Training, selfAid: true).Block,
+                    Is.EqualTo(SkillResult.None), role.Id);
+                Assert.That(member.UseSkill(GrowthSkill.Training, selfAid: true), Is.EqualTo(SkillResult.Applied), role.Id);
+                Assert.That(member.DevelopmentInjuryRemaining(Injury.Bleeding), Is.Zero, role.Id);
+                Assert.That(member.Health, Is.EqualTo(member.MaximumHealth), role.Id);
+                Assert.That(member.Energy, Is.EqualTo(energy - 20), role.Id);
+                Assert.That(member.ReadSkill(GrowthSkill.Training, selfAid: true).Cooldown, Is.EqualTo(30), role.Id);
+
+                Assert.That(member.TryApplyDevelopmentInjury(Injury.AdvancedBleeding), Is.True, role.Id);
+                Assert.That(member.UseSkill(GrowthSkill.Training, selfAid: true), Is.EqualTo(SkillResult.Cooldown), role.Id);
+                Assert.That(member.DevelopmentInjuryRemaining(Injury.AdvancedBleeding), Is.GreaterThan(0), role.Id);
+                Assert.That(member.Energy, Is.EqualTo(energy - 20), role.Id);
+            }
+        }
+
+        [Test]
         public void Qa16PanelUsesSeparateFormationAndExistingRoleState()
         {
             var ids = new[] { "rifleman", "medic", "scout", "radio-operator", "machine-gunner",

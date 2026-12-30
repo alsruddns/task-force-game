@@ -120,9 +120,9 @@ namespace TaskForce.Rts
 
         internal Func<float> RadioCooldownReduction { get; set; }
 
-        internal bool TrySelfAid(double now)
+        internal bool TrySelfAid(double now, bool clearsStatus = false)
         {
-            if (!AdvanceTo(now) || Training < 1 || Health <= 0 || Health >= MaximumHealth ||
+            if (!AdvanceTo(now) || Training < 1 || Health <= 0 || (Health >= MaximumHealth && !clearsStatus) ||
                 !SkillCatalog.SelfAid.TryRank(Progression, out var data)) return false;
             double cooldown = data.Cooldown * (1d - (RadioCooldownReduction?.Invoke() ?? 0));
             selfAid.Update(clock, 1, cooldown);
