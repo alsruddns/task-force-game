@@ -109,17 +109,19 @@ namespace TaskForce.Rts.Tests
             }
         }
 
-        [Test]
-        public void MixedBatchResumesNextIdAndSeedWithBothAcceptedAndBlockedRequests()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void MixedBatchResumesNextIdAndSeedWithBothAcceptedAndBlockedRequests(bool nearSquad)
         {
             var settings = Layout.roaming;
             var catalog = MonsterCatalog.Live;
             var run = new RoamingRun(settings, 444, catalog);
+            var block = nearSquad ? RoamingBlock.NearSquad : RoamingBlock.Unreachable;
             run.Advance(959.1, _ => RoamingBlock.None);
             for (int i = 0; i < 130 && run.Created < run.Planned; i++) run.Advance(.001, _ => RoamingBlock.None);
             Assert.That(run.Created, Is.EqualTo(1000));
             run.Advance(960 - run.Elapsed + .01, request =>
-                request.Monster.Grade == 1 ? RoamingBlock.None : RoamingBlock.Unreachable);
+                request.Monster.Grade == 1 ? RoamingBlock.None : block);
             Assert.That(run.Created, Is.EqualTo(1004));
             Assert.That(run.Skipped, Is.EqualTo(4));
 
@@ -132,7 +134,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(expected.Count(entry => entry.Grade == 2), Is.EqualTo(46));
             Assert.That(restored.Created, Is.EqualTo(1050));
             Assert.That(restored.Skipped, Is.EqualTo(50));
-            Assert.That(restored.Blocked(RoamingBlock.Unreachable), Is.EqualTo(50));
+            Assert.That(restored.Blocked(block), Is.EqualTo(50));
 
             List<(int Grade, string Region, int Seed, string Id)> Finish(RoamingRun source)
             {
@@ -141,7 +143,7 @@ namespace TaskForce.Rts.Tests
                     source.Advance(.01, request =>
                     {
                         list.Add((request.Monster.Grade, request.Region, request.SiteSeed, request.Monster.Id));
-                        return request.Monster.Grade == 1 ? RoamingBlock.None : RoamingBlock.Unreachable;
+                        return request.Monster.Grade == 1 ? RoamingBlock.None : block;
                     });
                 Assert.That(list.Count, Is.EqualTo(92));
                 return list;

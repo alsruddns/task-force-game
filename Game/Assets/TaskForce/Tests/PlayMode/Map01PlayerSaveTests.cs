@@ -8225,6 +8225,41 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator RoamingPlacementExcludesBothSquadMembersThroughFiftyMeters()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 2), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            Assert.That(encounter.Roaming.Created, Is.Zero);
+            Assert.That(Map01Probe.SetEnvironmentFixture(encounter, true, WeatherKind.Fog), Is.True);
+
+            var rect = new Rect(-1300, -1400, 1300, 1000);
+            var candidate = new Vector2(-850, -1020);
+            var distant = new Vector3(-1050, 0, -1200);
+            foreach (var member in command.SquadMembers)
+                Assert.That(member.Navigation.Agent.Warp(distant), Is.True);
+            Assert.That(encounter.CheckRoamingSpawn(candidate, rect, out _), Is.EqualTo(RoamingBlock.None));
+            Assert.That(Map01Probe.SetEnvironmentFixture(encounter, false, WeatherKind.Clear), Is.True);
+
+            foreach (var member in command.SquadMembers)
+            {
+                var agent = member.Navigation.Agent;
+                Assert.That(agent.Warp(new Vector3(candidate.x - 49, 0, candidate.y)), Is.True);
+                Assert.That(encounter.CheckRoamingSpawn(candidate, rect, out _), Is.EqualTo(RoamingBlock.NearSquad));
+                Assert.That(agent.Warp(new Vector3(candidate.x - 50, 0, candidate.y)), Is.True);
+                Assert.That(encounter.CheckRoamingSpawn(candidate, rect, out _), Is.EqualTo(RoamingBlock.NearSquad));
+                Assert.That(agent.Warp(new Vector3(candidate.x - 51, 0, candidate.y)), Is.True);
+                Assert.That(encounter.CheckRoamingSpawn(candidate, rect, out _), Is.EqualTo(RoamingBlock.Visible));
+                Assert.That(agent.Warp(distant), Is.True);
+            }
+            Assert.That(encounter.Roaming.Created, Is.Zero);
+        }
+
+        [UnityTest]
         public IEnumerator MapWindAffectsCardinalMoveAndContinuesWithoutResampling()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

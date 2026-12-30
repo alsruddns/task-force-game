@@ -120,7 +120,7 @@ MonoBehaviour:
     slotsPerFrame: 8
     attemptsPerSlot: 8
     regionWidth: 500
-    minimumSquadDistance: 30
+    minimumSquadDistance: 50
     levelTwoUnlockSeconds: 900
     levelTwoPercent: 50
     weights:
