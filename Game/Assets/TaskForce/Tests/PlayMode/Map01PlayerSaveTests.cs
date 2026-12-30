@@ -1002,20 +1002,48 @@ namespace TaskForce.Rts.Tests
                 yield return null;
                 AssertRescueRoster(1, squadSize - 1, 0, firstMemberId);
 
+                run.Advance(3285 - run.Elapsed);
+                var second = command.SquadMembers.Single(member => member.UnitId != firstId);
+                Assert.That(second.Navigation.Agent.Warp(nearby), Is.True);
+                var secondActor = second.GetComponent<Combatant>();
+                secondActor.ReceiveDirectHealthDamage(15);
+                double health = secondActor.CurrentHealth;
+                var aid = new ItemInstance(ItemDefinition.ForSupply(command.EncyclopediaEquipment.Supplies.treatment));
+                Assert.That(second.Inventory.TryStore(aid), Is.True);
+                Assert.That(encounter.BoardRescue(second), Is.EqualTo(SkillResult.Moving),
+                    "The waiting member is outside boarding range.");
+                yield return null;
+                AssertRescueRoster(1, 1, 0, firstMemberId);
+
                 if (boardEveryone)
                 {
-                    var second = command.SquadMembers.Single(member => member.UnitId != firstId);
-                    Assert.That(second.Navigation.Agent.Warp(boat), Is.True);
                     command.GetComponent<UnitSelection>().SelectSingle(second, false);
+                    Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.Treating));
+                    double recoveryDeadline = Time.realtimeSinceStartupAsDouble + 3;
+                    while (second.Inventory.IsUsing && Time.realtimeSinceStartupAsDouble < recoveryDeadline)
+                        yield return null;
+                    Assert.That(secondActor.CurrentHealth, Is.GreaterThan(health));
+                    Assert.That(second.Inventory.At(0), Is.Null);
+
                     camera = Object.FindFirstObjectByType<RtsCameraController>();
                     camera.FocusMapPoint(boat);
                     yield return null;
-                    command.GetComponent<RtsInputController>().IssueWorldMove(camera.ViewCamera.WorldToScreenPoint(boat + Vector3.up));
+                    input = command.GetComponent<RtsInputController>();
+                    input.IssueWorldMove(camera.ViewCamera.WorldToScreenPoint(boat + Vector3.up));
+                    Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Moving));
+                    yield return null;
+                    AssertRescueRoster(1, 0, 1, firstMemberId);
+                    double boardingDeadline = Time.realtimeSinceStartupAsDouble + 6;
+                    while (!second.HasExtracted && Time.realtimeSinceStartupAsDouble < boardingDeadline) yield return null;
+                    Assert.That(second.HasExtracted, Is.True);
+                    Assert.That(run.Elapsed, Is.LessThan(3300));
                 }
                 else
                 {
                     run.Advance(3300 - run.Elapsed);
                     encounter.ResolveMapEvacuation();
+                    Assert.That(second.HasExtracted, Is.False);
+                    Assert.That(second.Inventory.At(0), Is.SameAs(aid));
                 }
             }
 
@@ -9499,6 +9527,10 @@ namespace TaskForce.Rts.Tests
             var id = installation.EntityId;
             const string name = "Clear support retrieval";
             yield return SaveGeneratorAndReturn(profile, name);
+            double returnDeadline = Time.realtimeSinceStartupAsDouble + 4;
+            while (Time.realtimeSinceStartupAsDouble < returnDeadline &&
+                (Object.FindFirstObjectByType<UnitCommand>() is not { } menuCommand || menuCommand.ActiveEncounter != null))
+                yield return null;
             (command, _) = ContinueGeneratorSave(profile, name);
             encounter = command.ActiveEncounter;
             Assert.That(encounter.Installations.Single().EntityId, Is.EqualTo(id));
