@@ -7,6 +7,48 @@ namespace TaskForce.Rts.Tests
     public sealed class DevelopmentRoleCatalogTests
     {
         [Test]
+        public void PreReleaseRegistryResolvesAllTrainingBaselinesWithoutOpeningNormalFormation()
+        {
+            var normal = new FormationSettings
+            {
+                maxSquadSize = 8, maxNameLength = 32,
+                roles = new[] { new FormationSettings.Role { id = "rifleman", label = "Rifleman", limit = 1 } }
+            };
+            var liveFormation = new SquadFormation(normal);
+            var training = new DevelopmentRoster(normal, 100);
+            Assert.That(training.Add("rifleman", 40), Is.EqualTo(FormationIssue.None));
+            var expected = new (int Health, int Energy, float Move, bool FullyApproved)[]
+            {
+                (300, 250, 3f, true), (300, 220, 3f, false), (350, 180, 2.9f, false),
+                (280, 280, 3f, false), (260, 250, 3.3f, false), (300, 250, 3f, true),
+                (400, 250, 3.1f, true)
+            };
+
+            Assert.That(MatchCoreRules.PreReleaseRoles.Count, Is.EqualTo(expected.Length));
+            for (int i = 0; i < expected.Length; i++)
+            {
+                var definition = MatchCoreRules.PreReleaseRoles[i];
+                Assert.That(MatchCoreRules.FindPreReleaseRole(definition.Id), Is.SameAs(definition));
+                Assert.That(definition.ApprovedBaseStats.HasValue, Is.EqualTo(expected[i].FullyApproved), definition.Id);
+                Assert.That(liveFormation.TryAdd(definition.Id), Is.EqualTo(FormationIssue.UnknownRole));
+                Assert.That(MatchCoreRules.HasRole(definition.Id), Is.False);
+                Assert.That(training.Add(definition.Id, 41 + i), Is.EqualTo(FormationIssue.None));
+                var member = training.Selected;
+                Assert.That(member.Member.Id, Is.EqualTo(41 + i));
+                Assert.That(member.Design, Is.SameAs(definition));
+                Assert.That(member.MaximumHealth, Is.EqualTo(expected[i].Health));
+                Assert.That(member.MaximumEnergy, Is.EqualTo(expected[i].Energy));
+                Assert.That(member.Move, Is.EqualTo(expected[i].Move).Within(.00001));
+            }
+
+            Assert.That(MatchCoreRules.FindPreReleaseRole("rifleman"), Is.Null);
+            Assert.That(MatchCoreRules.RoleCount, Is.EqualTo(9));
+            Assert.That(training.Start(), Is.EqualTo(FormationIssue.None));
+            Assert.That(training.Formation.Members.Count, Is.EqualTo(8));
+            Assert.That(training.Formation.Leader.Id, Is.EqualTo(40));
+        }
+
+        [Test]
         public void SevenDevelopmentRolesRetainGrowthMetadataOutsidePlayableRegistry()
         {
             Assert.That(MatchCoreRules.RoleCount, Is.EqualTo(9));

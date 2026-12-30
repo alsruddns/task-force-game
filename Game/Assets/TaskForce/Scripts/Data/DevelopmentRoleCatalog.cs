@@ -1,9 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace TaskForce.Rts
 {
-    // Development reference data. Playable roles, loadouts, and saves use MatchCoreRules and SkillCatalog.
+    // Pre-release role definitions are discoverable through MatchCoreRules, separately from playable roles.
     internal static class DevelopmentRoleCatalog
     {
         internal const int DesignRevision = 329;
@@ -43,6 +44,12 @@ namespace TaskForce.Rts
                 skills: new[] { "변이 적응", "초재생", "변이 보호막", "변이 폭주" },
                 training: new DevelopmentTraining[] { new("신경 안정화"), new("변이 안정화"), new("재생 촉진"), new("변이 숙련") })
         });
+
+        private static readonly IReadOnlyDictionary<string, DevelopmentRole> ById =
+            Roles.ToDictionary(role => role.Id, StringComparer.Ordinal);
+
+        internal static DevelopmentRole Find(string id) =>
+            id != null && ById.TryGetValue(id, out var role) ? role : null;
     }
 
     internal sealed class DevelopmentRole
@@ -52,6 +59,10 @@ namespace TaskForce.Rts
         internal string English { get; }
         internal (int? Health, int? Energy, float? Move) ApprovedStats { get; }
         internal (int? Health, int? Energy, float? Move) SuggestedStats { get; }
+        internal MatchCoreRules.RoleStats? ApprovedBaseStats =>
+            ApprovedStats.Health is int health && ApprovedStats.Energy is int energy && ApprovedStats.Move is float move
+                ? new MatchCoreRules.RoleStats(health, energy, move) : null;
+        internal MatchCoreRules.RoleStats TrainingBaseStats { get; }
         internal IReadOnlyList<DevelopmentTraining> Training { get; }
         private readonly string[] skills;
 
@@ -65,6 +76,8 @@ namespace TaskForce.Rts
             English = english;
             ApprovedStats = approved;
             SuggestedStats = suggested;
+            TrainingBaseStats = ApprovedBaseStats ?? new MatchCoreRules.RoleStats((approved.Health ?? suggested.Health).Value,
+                (approved.Energy ?? suggested.Energy).Value, (approved.Move ?? suggested.Move).Value);
             this.skills = (string[])skills.Clone();
             Training = Array.AsReadOnly((DevelopmentTraining[])training.Clone());
         }

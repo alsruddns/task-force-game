@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using UnityEngine;
 
 namespace TaskForce.Rts
@@ -117,10 +116,10 @@ namespace TaskForce.Rts
                 _ => throw new ArgumentOutOfRangeException(nameof(id))
             };
             this.id = id;
-            var stats = DevelopmentRoleCatalog.Roles.First(entry => entry.Id == id).SuggestedStats;
-            baseHealth = stats.Health.Value;
-            baseEnergy = stats.Energy.Value;
-            baseMove = stats.Move.Value;
+            var stats = MatchCoreRules.FindPreReleaseRole(id).TrainingBaseStats;
+            baseHealth = stats.Health;
+            baseEnergy = stats.Energy;
+            baseMove = stats.MoveStat;
             Progression = progress;
             clock = now;
             Health = MaximumHealth;

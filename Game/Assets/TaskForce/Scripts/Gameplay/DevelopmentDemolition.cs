@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 
 namespace TaskForce.Rts
 {
@@ -74,10 +73,10 @@ namespace TaskForce.Rts
         private DevelopmentDemolition(UnitProgression progress, double now)
         {
             if (!CheckpointNumber.Time(now)) throw new ArgumentOutOfRangeException(nameof(now));
-            var stats = DevelopmentRoleCatalog.Roles.First(entry => entry.Id == RoleId).ApprovedStats;
-            baseHealth = stats.Health.Value;
-            baseEnergy = stats.Energy.Value;
-            baseMove = stats.Move.Value;
+            var stats = MatchCoreRules.FindPreReleaseRole(RoleId).TrainingBaseStats;
+            baseHealth = stats.Health;
+            baseEnergy = stats.Energy;
+            baseMove = stats.MoveStat;
             Progression = progress;
             clock = now;
             Health = MaximumHealth;

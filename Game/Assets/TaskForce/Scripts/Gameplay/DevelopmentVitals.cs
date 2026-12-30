@@ -80,10 +80,10 @@ namespace TaskForce.Rts
             if (role is not ("pyro-specialist" or "bio-enhanced-operative") || !CheckpointNumber.Time(now))
                 throw new ArgumentOutOfRangeException(nameof(role));
             pyro = role == "pyro-specialist";
-            var design = DevelopmentRoleCatalog.Roles.First(row => row.Id == role);
-            baseHealth = (design.ApprovedStats.Health ?? design.SuggestedStats.Health).Value;
-            baseEnergy = (design.ApprovedStats.Energy ?? design.SuggestedStats.Energy).Value;
-            baseMove = design.ApprovedStats.Move.Value;
+            var stats = MatchCoreRules.FindPreReleaseRole(role).TrainingBaseStats;
+            baseHealth = stats.Health;
+            baseEnergy = stats.Energy;
+            baseMove = stats.MoveStat;
             Progression = progression;
             clock = now;
             Health = MaximumHealth;

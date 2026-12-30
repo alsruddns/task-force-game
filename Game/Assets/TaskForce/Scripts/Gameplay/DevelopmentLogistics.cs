@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 
 namespace TaskForce.Rts
@@ -17,8 +16,9 @@ namespace TaskForce.Rts
 
         internal UnitProgression Progression { get; } = MatchCoreRules.NewProgression();
         internal UnitInventory Inventory { get; }
-        internal (int? Health, int? Energy, float? Move) ApprovedStats =>
-            DevelopmentRoleCatalog.Roles.First(role => role.Id == DevelopmentRoleCatalog.LogisticsRoleId).ApprovedStats;
+        private static readonly DevelopmentRole RoleDefinition =
+            MatchCoreRules.FindPreReleaseRole(DevelopmentRoleCatalog.LogisticsRoleId);
+        internal (int? Health, int? Energy, float? Move) ApprovedStats => RoleDefinition.ApprovedStats;
         private DevelopmentEnergyGear energyGear;
         internal double Energy { get; private set; }
 
@@ -27,7 +27,7 @@ namespace TaskForce.Rts
             energyGear = gear;
             Energy = Math.Min(Energy, MaximumEnergy);
         }
-        internal int MaximumEnergy => ApprovedStats.Energy.Value + energyGear.Capacity;
+        internal int MaximumEnergy => RoleDefinition.TrainingBaseStats.Energy + energyGear.Capacity;
         internal double EnergyRecovery => MatchCoreRules.RecoveryPerSecond + energyGear.Recovery;
         internal double SpendableEnergy => Energy - (pending?.Cost ?? 0);
         internal double Health { get; private set; }
@@ -39,7 +39,7 @@ namespace TaskForce.Rts
         }
         internal void RestoreHealth(double amount) => Health = Math.Min(MaximumHealth, Health + amount);
         internal void RestoreEnergy(double amount) => Energy = Math.Min(MaximumEnergy, Energy + amount);
-        internal int MaximumHealth => ApprovedStats.Health.Value + HealthEnhancement +
+        internal int MaximumHealth => RoleDefinition.TrainingBaseStats.Health + HealthEnhancement +
             Progression.AttributeRank(GrowthAttribute.Health) * GrowthInvestment.VitalPerRank;
         internal double HealthRecovery => MatchCoreRules.RecoveryPerSecond +
             Progression.AttributeRank(GrowthAttribute.Health) * GrowthInvestment.RecoveryPerRank;
@@ -106,7 +106,7 @@ namespace TaskForce.Rts
         internal DevelopmentLogistics()
         {
             Inventory = UnitInventory.CreateDevelopmentLogistics(Progression);
-            Energy = ApprovedStats.Energy.Value;
+            Energy = RoleDefinition.TrainingBaseStats.Energy;
             Health = MaximumHealth;
         }
 

@@ -7,8 +7,7 @@ namespace TaskForce.Rts
     internal sealed partial class DevelopmentRoster
     {
         private readonly Dictionary<int, DevelopmentRosterMember> states = new();
-        private readonly Dictionary<string, DevelopmentRole> development =
-            DevelopmentRoleCatalog.Roles.ToDictionary(role => role.Id, StringComparer.Ordinal);
+
         private readonly float baseStamina;
         internal SquadFormation Formation { get; }
         internal IReadOnlyList<FormationSettings.Role> Roles { get; }
@@ -37,7 +36,7 @@ namespace TaskForce.Rts
             {
                 maxSquadSize = normal.maxSquadSize,
                 maxNameLength = normal.maxNameLength,
-                roles = normal.roles.Concat(DevelopmentRoleCatalog.Roles.Select(role => new FormationSettings.Role
+                roles = normal.roles.Concat(MatchCoreRules.PreReleaseRoles.Select(role => new FormationSettings.Role
                 {
                     id = role.Id, label = role.Korean, defaultName = role.Korean, limit = normal.maxSquadSize
                 })).ToArray()
@@ -46,7 +45,7 @@ namespace TaskForce.Rts
             Roles = Array.AsReadOnly(catalog.roles);
         }
 
-        internal DevelopmentRole Design(string id) => development.TryGetValue(id, out var role) ? role : null;
+        internal DevelopmentRole Design(string id) => MatchCoreRules.FindPreReleaseRole(id);
 
         internal FormationIssue Add(string role, int? presetId = null)
         {
@@ -204,15 +203,7 @@ namespace TaskForce.Rts
             }
             Progression = logistics?.Progression ?? vitals?.Progression ?? support?.Progression ?? demolition?.Progression ??
                 MatchCoreRules.NewProgression();
-            if (design == null)
-                baseline = MatchCoreRules.ForRole(member.RoleId);
-            else
-            {
-                var approved = design.ApprovedStats;
-                var suggested = design.SuggestedStats;
-                baseline = new MatchCoreRules.RoleStats((approved.Health ?? suggested.Health).Value,
-                    (approved.Energy ?? suggested.Energy).Value, (approved.Move ?? suggested.Move).Value);
-            }
+            baseline = design?.TrainingBaseStats ?? MatchCoreRules.ForRole(member.RoleId);
             SetTrainingInventory(logistics?.Inventory ?? UnitInventory.CreateDevelopmentPack(member.RoleId));
         }
 
