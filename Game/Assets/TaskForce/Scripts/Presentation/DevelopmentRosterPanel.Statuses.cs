@@ -11,6 +11,23 @@ namespace TaskForce.Rts
 
         private bool showDevelopmentStatuses;
 
+        private void DrawDevelopmentSilence(DevelopmentRosterMember member, bool eligible)
+        {
+            if (member.NewSkillsSuppressed) GUILayout.Label(UiText.Get("SkillSilenced"));
+            bool placed = command.TrainingEnvironment?.HasSilenceMarker == true;
+            if (placed)
+                GUILayout.Label(Local("훈련 봉쇄 지점 · 반경 150m", "Training Silence marker · 150m radius"));
+            GUI.enabled = !command.DevelopmentTrainingPaused && !InvestmentOpen && (placed || (eligible && member.Health > 0));
+            if (placed)
+            {
+                if (GUILayout.Button(Local("훈련 봉쇄 지점 해제", "Remove training Silence marker")))
+                    command.RemoveDevelopmentSilenceMarker();
+            }
+            else if (GUILayout.Button(Local("현재 대원 위치에 훈련 봉쇄 지점 배치", "Place training Silence marker at selected member")))
+                command.PlaceDevelopmentSilenceMarker();
+            GUI.enabled = true;
+        }
+
         private void DrawDevelopmentStatuses(DevelopmentRosterMember member, bool eligible)
         {
             if (!member.CanExerciseRecovery) return;

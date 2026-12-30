@@ -62,6 +62,7 @@ namespace TaskForce.Rts
         {
             if (!DevelopmentSupplyAiming || DevelopmentGearRequestChoosing || DevelopmentTrainingPaused) return false;
             var (member, slot, gearId) = supplyAim.Value;
+            if (member.ReadSkill(slot).Block != SkillResult.None) return false;
             var unit = selection.Selected[0];
             var environment = TrainingEnvironment;
             if (!member.Logistics.TryScheduleSupply(slot, unit.transform.position, point, member.Clock,

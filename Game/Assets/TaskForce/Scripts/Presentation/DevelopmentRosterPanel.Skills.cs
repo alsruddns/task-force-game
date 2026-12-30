@@ -45,6 +45,8 @@ namespace TaskForce.Rts
                 message = result.ToString();
                 if (result == InvestmentResult.Applied && member.Progression.SkillPoints == 0) investmentOwner = null;
             }
+            else if (member.ReadSkill(slot.Value).Block == SkillResult.Silenced)
+                message = null;
             else if (member.ReadSkill(slot.Value) is { Action: DevelopmentAction.SupplyRequest, Block: SkillResult.None })
                 message = command.BeginDevelopmentSupply(slot.Value)
                     ? slot == GrowthSkill.R
@@ -74,6 +76,7 @@ namespace TaskForce.Rts
         private void DrawTrainingSkills(DevelopmentRosterMember member)
         {
             bool eligible = member == ActiveGrowthMember;
+            DrawDevelopmentSilence(member, eligible);
             GUILayout.Label($"{member.Member.Name} · MP {member.Energy:0.#}/{member.MaximumEnergy}");
             GUI.enabled = eligible;
             string binding = command.Display.Shortcuts.KeyLabel(ShortcutAction.SkillInvestment);
@@ -253,6 +256,7 @@ namespace TaskForce.Rts
             SkillResult.Unsupported => Local("훈련에서 미연결", "Unavailable in training"),
             SkillResult.NoBenefit => Local("현재 HP가 가득 찼습니다", "HP is full"),
             SkillResult.Energy => Local("MP 부족", "Not enough MP"),
+            SkillResult.Silenced => UiText.Get("SkillSilenced"),
             SkillResult.Preparing => Local("보급 도착 대기", "Delivery pending"),
             SkillResult.Cooldown => Local("재사용 대기", "Recharging"),
             _ => Local("현재 사용할 수 없습니다", "Unavailable now")

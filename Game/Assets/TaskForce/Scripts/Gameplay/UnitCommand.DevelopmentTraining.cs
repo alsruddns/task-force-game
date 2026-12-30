@@ -16,6 +16,23 @@ namespace TaskForce.Rts
         internal bool DevelopmentTrainingActive => trainingRoster != null;
         internal bool DevelopmentTrainingPaused => DevelopmentTrainingActive && Time.timeScale <= 0;
         internal DevelopmentEnvironment TrainingEnvironment => trainingRoster?.Environment;
+
+        internal bool PlaceDevelopmentSilenceMarker()
+        {
+            if (DevelopmentTrainingPaused || DevelopmentSkillMember is not { Health: > 0 } ||
+                TrainingEnvironment is not { HasSilenceMarker: false } environment) return false;
+            Vector3 point = selection.Selected[0].transform.position;
+            if (!DevelopmentPointInMap(point)) return false;
+            environment.SetSilenceMarker(point);
+            return true;
+        }
+
+        internal bool RemoveDevelopmentSilenceMarker()
+        {
+            if (DevelopmentTrainingPaused || TrainingEnvironment is not { HasSilenceMarker: true } environment) return false;
+            environment.SetSilenceMarker(null);
+            return true;
+        }
         internal float DevelopmentExplorationRange => TrainingEnvironment?.ExplorationRange(
             selection.Selected.Count == 1 ? selection.Selected[0].SightFloor : 1,
             DevelopmentSkillMember?.NightSightBonus ?? 0) ?? 0;

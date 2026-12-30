@@ -14,6 +14,12 @@ namespace TaskForce.Rts
         };
         private readonly int seed;
         private readonly WindCycle wind;
+        private SilenceAuraMarker silence;
+        internal bool HasSilenceMarker => silence.active;
+        internal bool SuppressesNewSkillsAt(Vector3 point) => silence.Covers(point);
+
+        internal void SetSilenceMarker(Vector3? center) =>
+            silence = center is Vector3 point ? new SilenceAuraMarker { active = true, center = point } : default;
         internal WorldClock World { get; }
         internal WeatherCycle Weather { get; }
         internal double Elapsed => Weather.Snapshot.elapsed;
@@ -55,14 +61,18 @@ namespace TaskForce.Rts
 
         internal DevelopmentEnvironmentCheckpoint Capture() => new()
         {
-            Seed = seed, World = World.Snapshot, Weather = Weather.Snapshot
+            Seed = seed, World = World.Snapshot, Weather = Weather.Snapshot, Silence = silence
         };
 
         internal static DevelopmentEnvironment Restore(Map01Layout map, DevelopmentEnvironmentCheckpoint saved)
         {
             if (saved == null || map == null || saved.Weather.ended ||
-                saved.Weather.seed != (saved.Seed ^ WeatherSeedSalt)) return null;
-            var environment = new DevelopmentEnvironment(map, saved.Seed, saved.World.permanentNight);
+                saved.Weather.seed != (saved.Seed ^ WeatherSeedSalt) || !saved.Silence.Valid ||
+                (saved.Silence.active && !map.Bounds.Contains(MapRoute.Flat(saved.Silence.center)))) return null;
+            var environment = new DevelopmentEnvironment(map, saved.Seed, saved.World.permanentNight)
+            {
+                silence = saved.Silence
+            };
             return environment.World.TryRestore(saved.World) && environment.Weather.TryRestore(saved.Weather)
                 ? environment : null;
         }
@@ -74,5 +84,7 @@ namespace TaskForce.Rts
         internal int Seed;
         internal WorldTimeState World;
         internal WeatherState Weather;
+        [System.Runtime.Serialization.OptionalField]
+        internal SilenceAuraMarker Silence;
     }
 }

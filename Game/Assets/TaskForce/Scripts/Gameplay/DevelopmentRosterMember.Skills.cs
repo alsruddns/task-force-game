@@ -112,6 +112,8 @@ namespace TaskForce.Rts
             logistics?.ApplyResolvedHealthLoss(directLoss);
         }
 
+        internal bool NewSkillsSuppressed => navigation?.TrainingSkillsSuppressed == true;
+
         internal DevelopmentSkillStatus ReadSkill(GrowthSkill slot, bool selfAid = false)
         {
             var action = ActionFor(slot, selfAid);
@@ -126,6 +128,7 @@ namespace TaskForce.Rts
             {
                 double cooldown = logistics.SupplyCooldown(slot, clock);
                 return new(action, logistics.SupplyPending ? SkillResult.Preparing :
+                    NewSkillsSuppressed ? SkillResult.Silenced :
                     cooldown > 0 ? SkillResult.Cooldown : Energy < DevelopmentLogistics.SupplyCost(slot)
                     ? SkillResult.Energy : SkillResult.None, cooldown);
             }
@@ -137,7 +140,9 @@ namespace TaskForce.Rts
             if (!active && Energy <= 0 &&
                 action is DevelopmentAction.BioProtection or DevelopmentAction.EnergyToggle or DevelopmentAction.Concealment)
                 block = SkillResult.Energy;
-            return new(action, block, remaining, active);
+            bool turningOff = active && action is (DevelopmentAction.BioProtection or DevelopmentAction.EnergyToggle or
+                DevelopmentAction.Concealment or DevelopmentAction.SupplyTransfer);
+            return new(action, NewSkillsSuppressed && !turningOff ? SkillResult.Silenced : block, remaining, active);
         }
 
         internal SkillResult UseSkill(GrowthSkill slot, bool selfAid = false)

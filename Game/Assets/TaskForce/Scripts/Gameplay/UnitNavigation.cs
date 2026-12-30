@@ -25,6 +25,7 @@ namespace TaskForce.Rts
         internal double GeneralJumpRemaining(double now) =>
             System.Math.Min(GeneralJumpCooldownSeconds, CheckpointNumber.Remaining(nextGeneralJump, now));
         private DevelopmentEnvironment trainingEnvironment;
+        internal bool TrainingSkillsSuppressed => trainingEnvironment?.SuppressesNewSkillsAt(transform.position) == true;
         private Combatant combatant;
         private bool developmentActionLocked;
 
