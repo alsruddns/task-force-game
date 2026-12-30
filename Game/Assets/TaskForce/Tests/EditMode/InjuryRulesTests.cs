@@ -76,6 +76,46 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void CreeperBleedingUsesApprovedSplitAndRejectsInvalidRolls()
+        {
+            int lower = 0, higher = 0;
+            for (int ticket = 0; ticket < 100; ticket++)
+            {
+                var injury = InjuryRules.RollCreeperBleeding(ticket / 100d);
+                if (injury == Injury.Bleeding) lower++;
+                if (injury == Injury.AdvancedBleeding) higher++;
+            }
+            Assert.That((lower, higher), Is.EqualTo((70, 30)));
+            Assert.That(InjuryRules.RollCreeperBleeding(.6999), Is.EqualTo(Injury.Bleeding));
+            Assert.That(InjuryRules.RollCreeperBleeding(.70), Is.EqualTo(Injury.AdvancedBleeding));
+            Assert.That(InjuryRules.RollCreeperBleeding(1), Is.EqualTo(Injury.AdvancedBleeding));
+            foreach (double invalid in new[] { -.001, 1.001, double.NaN, double.PositiveInfinity })
+                Assert.That(InjuryRules.RollCreeperBleeding(invalid), Is.Null);
+        }
+
+        [Test]
+        public void CreeperBleedingUsesSharedPriorityAndExpiresAfterRestore()
+        {
+            var state = new InjuryState();
+            var lower = InjuryRules.RollCreeperBleeding(.69).Value;
+            var higher = InjuryRules.RollCreeperBleeding(.70).Value;
+            Assert.That(state.Apply(lower, 0), Is.True);
+            Assert.That(state.Apply(lower, 5), Is.True);
+            Assert.That(state.ActiveCount, Is.EqualTo(1));
+            Assert.That(state.Remaining(lower, 5), Is.EqualTo(60));
+            Assert.That(state.Apply(higher, 10), Is.True);
+            Assert.That(state.Apply(lower, 20), Is.False);
+
+            var restored = InjuryState.FromCheckpoint(state.CaptureInjuries(20), 100);
+            Assert.That(restored.ActiveCount, Is.EqualTo(1));
+            Assert.That(restored.Remaining(higher, 100), Is.EqualTo(290));
+            Assert.That(restored.Treat(InjuryTreatment.SelfAid), Is.False);
+            Assert.That(restored.Advance(389.99).Changed, Is.False);
+            Assert.That(restored.Advance(390).Changed, Is.True);
+            Assert.That(restored.HasAny, Is.False);
+        }
+
+        [Test]
         public void LowerBleedingDoesNotExtendAdvancedBleeding()
         {
             var state = new InjuryState();

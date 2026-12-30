@@ -10,7 +10,7 @@ namespace TaskForce.Rts
     internal static class Map01MonsterDesignCatalog
     {
         internal const string ReaperId = "reaper", ColossusId = "colossus", HunterId = "hunter";
-        internal const string TitanId = "titan";
+        internal const string TitanId = "titan", CreeperId = "creeper";
         internal const float TitanSlowRadius = 100, TitanSlowPenalty = .3f;
         internal const double TitanSlowDuration = 10, TitanSlowCooldown = 60;
         internal const float HunterMobilityBonus = .2f;
@@ -52,7 +52,7 @@ namespace TaskForce.Rts
             new("brute", 3, 6000, 120, 150, 2f, 45, 20, 1.8f, size: Large, armor: HardenedHide,
                 healthLossReduction: .30, healthLossReductionThreshold: .50),
             new(ReaperId, 3, 3500, 100, 130, 3.8f, 20, 15, 1.2f),
-            new("creeper", 3, 3000, 90, 120, 2.7f, 20, 15, 1.3f, idleConcealmentDelay: 3),
+            new(CreeperId, 3, 3000, 90, 120, 2.7f, 20, 15, 1.3f, idleConcealmentDelay: 3),
 
             new(TitanId, 4, 30000, 200, 250, 3f, 70, 35, size: Colossal, armor: HeavyArmor),
             new("alpha-predator", 4, 18000, 220, 260, 3f, 40, 25),

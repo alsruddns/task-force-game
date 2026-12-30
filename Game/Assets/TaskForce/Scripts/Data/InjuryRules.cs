@@ -41,6 +41,11 @@ namespace TaskForce.Rts
         internal static int Seconds(Injury injury) => Duration[(int)injury];
         internal static bool Ticks(Injury injury) => injury <= Injury.AdvancedBleeding;
 
+        internal static Injury? RollCreeperBleeding(double severityRoll) =>
+            severityRoll is >= 0 and <= 1
+                ? severityRoll < .70 ? Injury.Bleeding : Injury.AdvancedBleeding
+                : null;
+
         internal static Injury? Roll(int grade, InjuryProfile profile, double chanceRoll, double weightRoll, float reduction,
             double? gradeChance = null)
         {

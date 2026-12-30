@@ -51,6 +51,16 @@ namespace TaskForce.Rts
             return true;
         }
 
+        // Called when a game event explicitly requests this status.
+        internal bool TryApplyCreeperBleeding(Combatant recipient, double severityRoll)
+        {
+            if (Monster?.Id != Map01MonsterDesignCatalog.CreeperId || encounter == null ||
+                !isActiveAndEnabled || !CanReceiveMatchEffects || Time.timeScale <= 0 ||
+                recipient == null || !recipient.isActiveAndEnabled || recipient.encounter != encounter ||
+                InjuryRules.RollCreeperBleeding(severityRoll) is not { } injury) return false;
+            return recipient.TryApplyInjury(injury, Time.timeAsDouble);
+        }
+
         internal void AdvanceAutomaticCreatureMovementEffects(double now)
         {
             string species = Monster?.Id;

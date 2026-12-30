@@ -15863,6 +15863,72 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator CreeperBleedingRequestUsesCommonStatusAndRestoresIt()
+        {
+            const string name = "Creeper status";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var ally = command.SquadMembers.Single().GetComponent<Combatant>();
+            var creeper = SpawnStill(Map01MonsterDesignCatalog.CreeperId, -1050);
+            var other = SpawnStill(Map01MonsterDesignCatalog.HunterId, -1045);
+            var id = creeper.WorldEntityId;
+            Assert.That(other.TryApplyCreeperBleeding(ally, .5), Is.False);
+            Assert.That(creeper.TryApplyCreeperBleeding(other, .5), Is.False);
+            Assert.That(creeper.TryApplyCreeperBleeding(ally, double.NaN), Is.False);
+            Assert.That(creeper.TryApplyCreeperBleeding(ally, .6999), Is.True);
+            Assert.That(ally.InjuryRemaining(Injury.Bleeding), Is.EqualTo(60).Within(.001));
+            Assert.That(creeper.TryApplyCreeperBleeding(ally, .5), Is.True);
+            Assert.That(ally.InjuryRemaining(Injury.Bleeding), Is.EqualTo(60).Within(.001));
+            Assert.That(creeper.TryApplyCreeperBleeding(ally, .70), Is.True);
+            Assert.That(ally.HasInjury(Injury.Bleeding), Is.False);
+            Assert.That(ally.InjuryRemaining(Injury.AdvancedBleeding), Is.EqualTo(300).Within(.001));
+            Assert.That(creeper.TryApplyCreeperBleeding(ally, .5), Is.False);
+            Assert.That(ally.TreatInjuries(InjuryTreatment.SelfAid), Is.False);
+
+            float scale = Time.timeScale;
+            try
+            {
+                var before = ally.InjuryRemaining(Injury.AdvancedBleeding);
+                Time.timeScale = 0;
+                Assert.That(creeper.TryApplyCreeperBleeding(ally, .8), Is.False);
+                yield return new WaitForSecondsRealtime(.05f);
+                Assert.That(ally.InjuryRemaining(Injury.AdvancedBleeding), Is.EqualTo(before).Within(.001));
+            }
+            finally { Time.timeScale = scale; }
+
+            yield return SaveGeneratorAndReturn(profile, name);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, name);
+            ally = command.SquadMembers.Single().GetComponent<Combatant>();
+            creeper = command.ActiveEncounter.Actors.Single(actor => actor.WorldEntityId == id);
+            var row = saved.squad.members.Single().injuries.Single();
+            Assert.That(row.kind, Is.EqualTo(Injury.AdvancedBleeding));
+            Assert.That(ally.InjuryRemaining(Injury.AdvancedBleeding), Is.EqualTo(row.remaining).Within(.001));
+            Assert.That(ally.HasInjury(Injury.Bleeding), Is.False);
+            Assert.That(ally.TreatInjuries(InjuryTreatment.MedicAid), Is.True);
+            Assert.That(ally.HasInjury(Injury.AdvancedBleeding), Is.False);
+            creeper.gameObject.SetActive(false);
+            Assert.That(creeper.TryApplyCreeperBleeding(ally, .8), Is.False);
+
+            Combatant SpawnStill(string definition, float x)
+            {
+                Assert.That(MapRoute.TryGround(new Vector2(x, -1200), out var point), Is.True);
+                var creature = encounter.SpawnMonster(point, definition);
+                Assert.That(creature, Is.Not.Null);
+                creature.SetOrder(Order.Stop);
+                return creature;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator CreeperPresentationConcealsAfterIdleClearsOnActivityAndContinues()
         {
             const string name = "Creeper visibility";
