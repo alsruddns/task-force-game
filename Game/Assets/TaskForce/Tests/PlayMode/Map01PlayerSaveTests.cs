@@ -4515,6 +4515,80 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator SilenceEventEntityFollowsItsPositionAndRestoresOnceThroughMapMenu()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            encounter.ObserveSilencePopulation(399, finalWave: false);
+            encounter.ObserveSilencePopulation(400, finalWave: false);
+            Assert.That(encounter.SilenceEntity, Is.Null);
+            encounter.ObserveSilencePopulation(401, finalWave: true);
+            Assert.That(encounter.SilenceEntity, Is.Null);
+            Assert.That(encounter.LastSilenceEventRequest, Is.Null);
+            encounter.ObserveSilencePopulation(400, finalWave: false);
+            encounter.ObserveSilencePopulation(401, finalWave: false);
+            Assert.That(encounter.SilenceEntity, Is.Not.Null);
+            Assert.That(encounter.LastSilenceEventRequest, Is.EqualTo(("silence", 1L)));
+
+            var id = encounter.SilenceEntityId;
+            var marker = encounter.SilenceEntity;
+            Assert.That(id, Is.Not.EqualTo(Guid.Empty));
+            Assert.That(marker.GetComponent<Combatant>(), Is.Null);
+            Assert.That(marker.GetComponentsInChildren<Collider>().Any(collider => collider.enabled), Is.False);
+            Assert.That(encounter.ActiveSkillSuppressedAt(marker.position), Is.True);
+            Assert.That(encounter.ActiveSkillSuppressedAt(marker.position + Vector3.right * 151), Is.False);
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var home), Is.True);
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1000), out var away), Is.True);
+            var actor = command.SquadMembers.Single().GetComponent<Combatant>();
+            Assert.That(command.SquadMembers.Single().Navigation.Agent.Warp(home), Is.True);
+            marker.position = away;
+            Assert.That(actor.ActiveSkillSuppressed, Is.False);
+            marker.position = home;
+            Assert.That(actor.ActiveSkillSuppressed, Is.True);
+            encounter.ObserveSilencePopulation(500, finalWave: false);
+            Assert.That(encounter.SilenceEntity, Is.SameAs(marker));
+
+            const string save = "Neutral Silence event";
+            yield return SaveGeneratorAndReturn(profile, save);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, save);
+            encounter = command.ActiveEncounter;
+            Assert.That(saved.entities.silenceEntity.id, Is.EqualTo(id.ToString("N")));
+            Assert.That(saved.entities.silenceEntity.definition, Is.EqualTo("silence"));
+            Assert.That(saved.entities.silenceEntity.sequence, Is.EqualTo(1));
+            Assert.That(saved.entities.silenceAura.active, Is.False);
+            Assert.That(encounter.SilenceEntityId, Is.EqualTo(id));
+            Assert.That(Vector3.Distance(encounter.SilenceEntity.position, home), Is.LessThan(.001));
+            actor = command.SquadMembers.Single().GetComponent<Combatant>();
+            Assert.That(actor.ActiveSkillSuppressed, Is.True);
+            encounter.ObserveSilencePopulation(401, finalWave: false);
+            Assert.That(encounter.LastSilenceEventRequest, Is.EqualTo(("silence", 1L)));
+            encounter.ObserveSilencePopulation(400, finalWave: false);
+            encounter.ObserveSilencePopulation(401, finalWave: false);
+            Assert.That(encounter.SilenceEntityId, Is.EqualTo(id));
+            Assert.That(encounter.LastSilenceEventRequest, Is.EqualTo(("silence", 1L)));
+
+            Assert.That(encounter.RemoveSilenceEntity(Guid.NewGuid()), Is.False);
+            Assert.That(actor.ActiveSkillSuppressed, Is.True);
+            Assert.That(encounter.RemoveSilenceEntity(id), Is.True);
+            Assert.That(actor.ActiveSkillSuppressed, Is.False);
+            encounter.ObserveSilencePopulation(550, finalWave: false);
+            Assert.That(encounter.SilenceEntity, Is.Null);
+            encounter.ObserveSilencePopulation(400, finalWave: false);
+            encounter.ObserveSilencePopulation(401, finalWave: false);
+            Assert.That(encounter.SilenceEntityId, Is.Not.EqualTo(Guid.Empty).And.Not.EqualTo(id));
+            Assert.That(encounter.LastSilenceEventRequest, Is.EqualTo(("silence", 2L)));
+        }
+
+        [UnityTest]
         public IEnumerator SilenceMarkerRestoresThroughMenuAndReleasesSkillsImmediatelyOutside()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

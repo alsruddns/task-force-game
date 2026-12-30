@@ -140,6 +140,7 @@ namespace TaskForce.Rts
                 Subtitles.ObserveSelection(checkpointSelection.Selected[0].UnitId, null, null, null, now, allow: false);
             ApplyTreeVariants(saved.entities.treeVariants);
             RestoreSilenceEvent(saved.silenceEvent);
+            RestoreSilenceEntity(saved.entities.silenceEntity);
             SyncRegionalWeather();
             return CheckpointStatus.Ok;
         }

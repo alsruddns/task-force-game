@@ -22,16 +22,19 @@ namespace TaskForce.Rts
         public RevealCheckpoint[] flares, radar, radioSurveys;
         public RadioNetworkCheckpoint[] radioNetworks;
         public SilenceAuraMarker silenceAura;
+        public SilenceEntityCheckpoint silenceEntity;
         public FarmCheckpoint farm;
         public ScheduledLootCheckpoint scheduledLoot;
 
         internal bool Valid(MapMatchCheckpoint match)
         {
             if (!match.includesSquad || monsters == null || supplies == null || installations == null ||
-                flares == null || radar == null || farm?.Valid != true || !silenceAura.Valid) return false;
+                flares == null || radar == null || farm?.Valid != true || !silenceAura.Valid || !silenceEntity.Valid) return false;
             var units = new HashSet<string>(match.squad.members.Select(member => member.unitId), StringComparer.Ordinal);
             var ids = new HashSet<Guid>();
             if (!match.squad.RegisterItemIds(ids)) return false;
+            if (silenceEntity.Present && (silenceAura.active || silenceEntity.sequence != match.silenceEvent.requests ||
+                !WorldIdentity.Add(silenceEntity.id, ids))) return false;
             if (environmentParts != null)
                 foreach (var part in environmentParts)
                     if (part?.Valid != true || !WorldIdentity.Add(part.id, ids)) return false;

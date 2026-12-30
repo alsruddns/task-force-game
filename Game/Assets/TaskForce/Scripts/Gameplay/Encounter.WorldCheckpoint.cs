@@ -36,7 +36,7 @@ namespace TaskForce.Rts
                 radioSurveys = radioSurveys.CaptureReveal(now),
                 environmentParts = CaptureEnvironmentParts(),
                 treeVariants = CaptureTreeVariants(),
-                silenceAura = silenceAura,
+                silenceAura = silenceAura, silenceEntity = CaptureSilenceEntity(),
                 farm = Farming.Capture(positionRandom), scheduledLoot = CaptureScheduledLoot()
             };
         }
@@ -49,7 +49,8 @@ namespace TaskForce.Rts
             if (!checkpoint.includesWorld) return true;
             var saved = checkpoint.entities;
             if (!MatchesEnvironmentParts(saved.environmentParts) || !MatchesTreeVariants(saved.treeVariants) ||
-                !ValidSilenceAura(saved.silenceAura)) return false;
+                !ValidSilenceAura(saved.silenceAura) ||
+                (saved.silenceEntity.Present && !CheckpointPoint(saved.silenceEntity.position, saved.silenceEntity.floor))) return false;
             if (Farming == null || saved.farm.choice.seed != checkpoint.matchSeed ||
                 saved.farm.position.seed != (checkpoint.matchSeed ^ FarmPositionSeedSalt)) return false;
             var result = new RestoredWorld

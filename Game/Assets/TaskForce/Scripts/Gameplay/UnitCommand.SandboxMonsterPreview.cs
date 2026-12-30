@@ -16,6 +16,26 @@ namespace TaskForce.Rts
             design = Map01MonsterDesignCatalog.Find(definitionId);
             return design != null;
         }
+
+        internal static GameObject CreateMarker(Transform parent, string name, Vector3 position, Map01MonsterDesign design)
+        {
+            var shape = design.Stationary ? PrimitiveType.Cylinder : design.Habitat switch
+            {
+                MonsterHabitat.Air => PrimitiveType.Sphere,
+                MonsterHabitat.Underground => PrimitiveType.Cube,
+                _ => PrimitiveType.Capsule
+            };
+            var marker = new GameObject(name);
+            marker.transform.SetParent(parent, false);
+            marker.transform.position = position;
+            var model = GameObject.CreatePrimitive(shape);
+            var collider = model.GetComponent<Collider>();
+            collider.enabled = false;
+            UnityEngine.Object.Destroy(collider);
+            model.transform.SetParent(marker.transform, false);
+            model.transform.localPosition = Vector3.up * model.GetComponent<Renderer>().localBounds.extents.y;
+            return marker;
+        }
     }
 
     public sealed partial class UnitCommand
@@ -56,23 +76,7 @@ namespace TaskForce.Rts
             }
 
             pendingMonsterPreview = null;
-            var shape = design.Stationary ? PrimitiveType.Cylinder : design.Habitat switch
-            {
-                MonsterHabitat.Air => PrimitiveType.Sphere,
-                MonsterHabitat.Underground => PrimitiveType.Cube,
-                _ => PrimitiveType.Capsule
-            };
-            var preview = new GameObject("Sandbox Creature Preview");
-            preview.transform.SetParent(transform, false);
-            preview.transform.position = placement.position;
-            var model = GameObject.CreatePrimitive(shape);
-            var collider = model.GetComponent<Collider>();
-            collider.enabled = false;
-            Destroy(collider);
-            model.transform.SetParent(preview.transform, false);
-            model.transform.localPosition = Vector3.up * model.GetComponent<Renderer>().localBounds.extents.y;
-
-            SandboxMonsterPreview = preview;
+            SandboxMonsterPreview = NeutralCreaturePlacement.CreateMarker(transform, "Sandbox Creature Preview", placement.position, design);
             SandboxMonsterPreviewId = placement.definitionId;
             ReportSandboxMonsterPreview(null);
         }

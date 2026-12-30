@@ -7,6 +7,25 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01MonsterDesignCatalogTests
     {
         [Test]
+        public void SilenceEntityCheckpointRequiresItsExclusiveDefinitionAndRequest()
+        {
+            var saved = new SilenceEntityCheckpoint
+            {
+                id = System.Guid.NewGuid().ToString("N"), definition = Map01MonsterDesignCatalog.SilenceId,
+                sequence = 1, floor = 1, position = UnityEngine.Vector3.one
+            };
+            Assert.That(default(SilenceEntityCheckpoint).Valid, Is.True);
+            Assert.That(saved.Valid, Is.True);
+            saved.definition = "titan";
+            Assert.That(saved.Valid, Is.False);
+            saved.definition = Map01MonsterDesignCatalog.SilenceId;
+            saved.sequence = 0;
+            Assert.That(saved.Valid, Is.False);
+            saved.id = null;
+            Assert.That(saved.Valid, Is.False);
+        }
+
+        [Test]
         public void SilenceMarkerIncludesItsBoundaryAndHasNoEffectWhenInactive()
         {
             var center = new UnityEngine.Vector3(10, 20, 30);

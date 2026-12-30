@@ -46,15 +46,40 @@ namespace TaskForce.Rts
         internal bool Covers(Vector3 point) => active && (point - center).sqrMagnitude <= Radius * Radius;
     }
 
+    [Serializable]
+    internal struct SilenceEntityCheckpoint
+    {
+        public string id, definition;
+        public long sequence;
+        public int floor;
+        public Vector3 position;
+
+        internal bool Present => !string.IsNullOrEmpty(id);
+        internal bool Valid => Present
+            ? definition == Map01MonsterDesignCatalog.SilenceId && sequence > 0 && floor > 0 && CheckpointNumber.Vector(position)
+            : string.IsNullOrEmpty(definition) && sequence == 0 && floor == 0 && position.Equals(Vector3.zero);
+    }
+
     public sealed partial class Encounter
     {
         private SilenceEventState silenceEvent = SilenceEventState.Start();
         private SilenceAuraMarker silenceAura;
+        private GameObject silenceEntity;
+        private Guid silenceEntityId;
+        private long silenceEntitySequence;
+        internal Transform SilenceEntity => silenceEntity != null ? silenceEntity.transform : null;
+        internal Guid SilenceEntityId => silenceEntity != null ? silenceEntityId : Guid.Empty;
 
-        internal bool ActiveSkillSuppressedAt(Vector3 point) => silenceAura.Covers(point);
+        internal bool ActiveSkillSuppressedAt(Vector3 point)
+        {
+            if (silenceEntity == null) return silenceAura.Covers(point);
+            return silenceEntity.activeInHierarchy &&
+                new SilenceAuraMarker { active = true, center = silenceEntity.transform.position }.Covers(point);
+        }
 
         internal bool SetSilenceAuraMarker(Vector3? center)
         {
+            if (silenceEntity != null) return false;
             var marker = center.HasValue ? new SilenceAuraMarker { active = true, center = center.Value } : default;
             if (!ValidSilenceAura(marker)) return false;
             silenceAura = marker;
@@ -85,11 +110,57 @@ namespace TaskForce.Rts
         private void ObserveSilenceEvent()
         {
             if (SurvivalWaves == null || Roaming == null) return;
-            long active = CountActiveForSilence();
-            bool finalWave = SurvivalWaves.Wave == SurvivalWaves.WaveCount;
-            bool hasActiveSilence = !silenceEvent.aboveThreshold && active > SilenceEventState.Threshold &&
-                Actors.Any(actor => actor != null && actor.Alive && actor.Monster?.Id == Map01MonsterDesignCatalog.SilenceId);
-            silenceEvent.Observe(active, finalWave, hasActiveSilence);
+            ObserveSilencePopulation(CountActiveForSilence(), SurvivalWaves.Wave == SurvivalWaves.WaveCount);
+        }
+
+        internal void ObserveSilencePopulation(long active, bool finalWave)
+        {
+            if (MatchEnded || !silenceEvent.Observe(active, finalWave, hasActiveSilence: silenceEntity != null)) return;
+            // Use existing authored ground anchors without enqueuing a regular wave or creating a combat actor.
+            if (supportMap == null) return;
+            foreach (var anchor in supportMap.wavePoints)
+            {
+                if (!supportMap.Bounds.Contains(MapRoute.Flat(anchor)) || !MapRoute.TryGround(anchor, out var point) ||
+                    !supportMap.Bounds.Contains(MapRoute.Flat(point))) continue;
+                CreateSilenceEntity(Guid.NewGuid(), silenceEvent.requests, point);
+                break;
+            }
+        }
+
+        private void CreateSilenceEntity(Guid id, long sequence, Vector3 point)
+        {
+            var design = Map01MonsterDesignCatalog.Silence;
+            silenceEntity = NeutralCreaturePlacement.CreateMarker(transform, design.DisplayName, point, design);
+            silenceEntityId = id;
+            silenceEntitySequence = sequence;
+            silenceAura = default;
+        }
+
+        internal bool RemoveSilenceEntity(Guid id)
+        {
+            if (silenceEntity == null || id != silenceEntityId) return false;
+            silenceEntity.SetActive(false);
+            Destroy(silenceEntity);
+            silenceEntity = null;
+            silenceEntityId = Guid.Empty;
+            silenceEntitySequence = 0;
+            return true;
+        }
+
+        private SilenceEntityCheckpoint CaptureSilenceEntity()
+        {
+            if (silenceEntity == null) return default;
+            var position = silenceEntity.transform.position;
+            return new SilenceEntityCheckpoint
+            {
+                id = silenceEntityId.ToString("N"), definition = Map01MonsterDesignCatalog.SilenceId,
+                sequence = silenceEntitySequence, position = position, floor = CheckpointFloor(position)
+            };
+        }
+
+        private void RestoreSilenceEntity(SilenceEntityCheckpoint saved)
+        {
+            if (saved.Present) CreateSilenceEntity(Guid.ParseExact(saved.id, "N"), saved.sequence, saved.position);
         }
 
         private void RestoreSilenceEvent(SilenceEventState saved)
