@@ -38,7 +38,9 @@ namespace TaskForce.Rts
     public sealed partial class Encounter
     {
         private readonly Dictionary<string, CreatureNavigation> neutralCreatures = new(StringComparer.Ordinal);
+        private readonly List<CreatureNavigation> movingNeutralCreatures = new();
         internal IReadOnlyDictionary<string, CreatureNavigation> NeutralCreatures => neutralCreatures;
+        internal int MovingNeutralCreatureCount => movingNeutralCreatures.Count;
 
         internal CreatureNavigation SpawnNeutralCreature(string definition, Vector3 anchor, float heightOffset)
         {
@@ -56,8 +58,15 @@ namespace TaskForce.Rts
 
         internal bool MoveNeutralCreature(string id, Vector3 point)
         {
-            return !MatchEnded && id != null && neutralCreatures.TryGetValue(id, out var creature) &&
-                creature.SetDestination(point);
+            if (MatchEnded || id == null || !neutralCreatures.TryGetValue(id, out var creature)) return false;
+            bool wasMoving = creature.HasDestination;
+            if ((wasMoving ? creature.Destination : creature.Snapshot.anchor).Equals(point)) return true;
+
+            // Direct neutral routes commit only after the existing destination validation succeeds.
+            if (!creature.SetDestination(point)) return false;
+            if (!wasMoving && creature.HasDestination) movingNeutralCreatures.Add(creature);
+            else if (wasMoving && !creature.HasDestination) movingNeutralCreatures.Remove(creature);
+            return true;
         }
 
         internal bool RemoveNeutralCreature(string id)
@@ -66,14 +75,24 @@ namespace TaskForce.Rts
                 !neutralCreatures.TryGetValue(id, out var creature) || !CreatureLives.Remove(identity, SurvivalWaves))
                 return false;
             neutralCreatures.Remove(id);
+            if (creature.HasDestination) movingNeutralCreatures.Remove(creature);
             creature.gameObject.SetActive(false);
             Destroy(creature.gameObject);
             return true;
         }
 
-        private void AdvanceNeutralCreatures(float delta)
+        internal void AdvanceNeutralCreatures(float delta)
         {
-            foreach (var creature in neutralCreatures.Values) creature.Advance(delta);
+            // Each neutral follows its own fixed destination. A completed route can be removed without preserving queue order.
+            for (int index = movingNeutralCreatures.Count - 1; index >= 0; index--)
+            {
+                var creature = movingNeutralCreatures[index];
+                creature.Advance(delta);
+                if (creature.HasDestination) continue;
+                int last = movingNeutralCreatures.Count - 1;
+                movingNeutralCreatures[index] = movingNeutralCreatures[last];
+                movingNeutralCreatures.RemoveAt(last);
+            }
         }
 
         private CreatureNavigation CreateDirectCreature(MonsterCheckpoint state, MonsterDefinition entry)
@@ -84,6 +103,7 @@ namespace TaskForce.Rts
             var movement = CreateCreatureRoot(entry.Id);
             movement.BindDirect(state, supportMap.Bounds, entry);
             neutralCreatures.Add(state.id, movement);
+            if (movement.HasDestination) movingNeutralCreatures.Add(movement);
             movement.gameObject.SetActive(true);
             return movement;
         }
