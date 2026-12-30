@@ -27,7 +27,9 @@ QA16 훈련과 탐사는 개발 모드에서 열리고 진행은 전용 메모�
 
 CORE83Y에서 월드와 미니맵 이동은 새 경로가 승인된 대원의 진행 중 작업만 취소한다. 격리 PlayMode `RejectedMapMovePreservesPendingItemUntilRouteIsAccepted` 1/1 통과. 지점은 유효하지만 이동 경로를 받을 수 없는 동안 준비 중인 물품과 인스턴스가 유지됐고, 뒤이어 같은 지점으로 이동이 승인되자 준비만 취소되고 물품은 유지됐다.
 
-CORE83U–Y의 위 수치는 변경별 격리 PlayMode 기록이다. 물리 입력, 사용자 화면, 실제 사용자 저장, 전수 회귀, 새 빌드 검증은 포함하지 않는다.
+CORE83Z에서 QA16을 일시정지하면 열려 있던 스킬 투자창을 닫는다. 격리 PlayMode `PauseClosesSkillInvestmentAndResumeDoesNotSpendPointsOnRegularInput` 1/1 통과. 재개한 뒤 일반 Q 입력은 SP를 유지하고 O로 다시 투자창을 연 뒤의 Q만 SP 1점을 소비했다. 실제 키 입력은 미검증이다.
+
+CORE83U–Z의 위 수치는 변경별 격리 PlayMode 기록이다. 물리 입력, 사용자 화면, 실제 사용자 저장, 전수 회귀, 새 빌드 검증은 포함하지 않는다.
 
 최신 슬롯별 집계는 [CORE83S 연결 현황](#core83s-신규-7병과-qwerb-연결-현황)을 참조한다.
 

@@ -10,6 +10,52 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentGrowthInputTests
     {
         [UnityTest]
+        public IEnumerator PauseClosesSkillInvestmentAndResumeDoesNotSpendPointsOnRegularInput()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+
+            var panel = command.OpenDevelopmentRoster();
+            try
+            {
+                Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var member = command.DevelopmentSkillMember;
+                long points = member.Progression.SkillPoints;
+                Assert.That(points, Is.GreaterThan(0));
+                Assert.That(command.ReadDevelopmentSkillInput(true, false, null), Is.True);
+                Assert.That(panel.InvestmentOpen, Is.True);
+
+                command.SetDevelopmentTrainingPaused(true);
+                Assert.That(panel.InvestmentOpen, Is.False);
+                Assert.That(command.ReadDevelopmentSkillInput(false, false, GrowthSkill.Q), Is.False);
+                command.SetDevelopmentTrainingPaused(false);
+                yield return null;
+
+                Assert.That(command.ReadDevelopmentSkillInput(false, false, GrowthSkill.Q), Is.True);
+                Assert.That(member.Progression.SkillPoints, Is.EqualTo(points));
+                Assert.That(member.Progression.SkillRank(GrowthSkill.Q), Is.Zero);
+
+                yield return null;
+                Assert.That(command.ReadDevelopmentSkillInput(true, false, null), Is.True);
+                Assert.That(panel.InvestmentOpen, Is.True);
+                yield return null;
+                Assert.That(command.ReadDevelopmentSkillInput(false, false, GrowthSkill.Q), Is.True);
+                Assert.That(member.Progression.SkillPoints, Is.EqualTo(points - 1));
+                Assert.That(member.Progression.SkillRank(GrowthSkill.Q), Is.EqualTo(1));
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EnteredTrainingXpAndInvestmentsStayWithTheSelectedMember()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

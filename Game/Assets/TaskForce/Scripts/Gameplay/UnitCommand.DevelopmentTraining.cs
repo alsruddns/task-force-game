@@ -40,7 +40,11 @@ namespace TaskForce.Rts
         internal void SetDevelopmentTrainingPaused(bool paused)
         {
             if (!DevelopmentTrainingActive) return;
-            if (paused) ClearDevelopmentPointAim();
+            if (paused)
+            {
+                ClearDevelopmentPointAim();
+                developmentPanel?.CloseSkillInvestment();
+            }
             Time.timeScale = paused || TrainingExpedition?.Rescue.Result != null ? 0f : 1f;
         }
         private bool HasDevelopmentMap => DevelopmentMode && IsMapPreview;

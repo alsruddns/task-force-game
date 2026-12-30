@@ -8,6 +8,7 @@ namespace TaskForce.Rts
         private int lastSkillCommandFrame = -1;
         internal bool InvestmentOpen => investmentOwner != null && CurrentSkillMember == investmentOwner;
         private DevelopmentRosterMember CurrentSkillMember => Training ? command.DevelopmentSkillMember : null;
+        internal void CloseSkillInvestment() => investmentOwner = null;
 
         internal SkillResult UseTrainingResourceExercise()
         {
