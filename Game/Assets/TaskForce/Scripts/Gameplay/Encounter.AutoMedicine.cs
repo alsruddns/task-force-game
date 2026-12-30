@@ -164,7 +164,7 @@ namespace TaskForce.Rts
                 }
 
                 if (eligible == RecoveryItem.None || unit.Inventory.IsUsing || unit.SkillOrders.Pending != 0 ||
-                    unit.SkillOrders.HandledManualOrderThisFrame || installationOrders.ContainsKey(actor) ||
+                    unit.SkillOrders.HandledManualOrderThisFrame || InstallationActionLabel(actor) != null ||
                     actor.CurrentMagazineAction != MagazineAction.None ||
                     unit.Navigation.OccupiedStation != null || input?.HasManualAimFor(unit) == true ||
                     !(actor.Current == Order.Stop ||

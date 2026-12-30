@@ -477,15 +477,19 @@ namespace TaskForce.Rts
             foreach (var companion in repairCompanions.Values) companion.Advance(seconds);
         }
 
+        private bool CanContinueCharging(Combatant actor, InstalledStructure value) =>
+            CanUseInstallation(actor, value) && actor.Current == Order.Stop &&
+            !actor.InstallationOwner.Inventory.IsUsing && actor.Energy < actor.MaximumEnergy;
+
         private void AdvanceCharging(InstalledStructure value, float seconds)
         {
-            value.Charging.RemoveAll(actor => !CanUseInstallation(actor, value) || actor.InstallationOwner.HasExtracted ||
-                actor.Current != Order.Stop || actor.Energy >= actor.MaximumEnergy);
+            value.Charging.RemoveAll(actor => !CanContinueCharging(actor, value));
             if (value.Charging.Count == 0) return;
             double share = value.GeneratorChargeShare(seconds, value.Charging.Count);
             foreach (var actor in value.Charging)
                 actor.ReceiveInstallationEnergy(value.TransferEnergy(Math.Min(share, actor.MaximumEnergy - actor.Energy)), value.Owner);
             if (value.Energy <= 0) value.Charging.Clear();
+            else value.Charging.RemoveAll(actor => actor.Energy >= actor.MaximumEnergy);
         }
 
         private static bool CompleteRecovery(Combatant actor, InstalledStructure value) =>

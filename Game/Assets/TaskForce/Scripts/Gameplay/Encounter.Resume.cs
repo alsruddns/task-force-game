@@ -96,7 +96,8 @@ namespace TaskForce.Rts
                     structure.SetStationRunning(row.stationRunning);
                 }
                 foreach (var charger in row.charging)
-                    if (CanUseInstallation(allies[charger], structure)) structure.Charging.Add(allies[charger]);
+                    if (structure.Energy > 0 && CanContinueCharging(allies[charger], structure))
+                        structure.Charging.Add(allies[charger]);
             }
             if (saved.entities.repairCompanions != null)
                 foreach (var row in saved.entities.repairCompanions)

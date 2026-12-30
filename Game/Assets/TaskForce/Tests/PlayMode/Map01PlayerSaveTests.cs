@@ -14885,6 +14885,77 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator FacilityRecoveryBlocksAutomaticItemsThroughContinueAndEndsAtFullEnergy()
+        {
+            const string scene = "Map01";
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var unit = command.SquadMembers.Single();
+            var actor = unit.GetComponent<Combatant>();
+            var point = new Vector3(-1096, 0, -1165);
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, point, Vector3.back), Is.True);
+            var facility = new ItemInstance(InventoryCatalog.FindPickup("generator"));
+            Assert.That(unit.Inventory.TryStore(facility), Is.True);
+            double now = Time.timeAsDouble;
+            Assert.That(encounter.BeginItemInstallation(actor, 0, facility, point, 0, now), Is.True);
+            encounter.AdvanceInstallations(now + facility.Definition.Duration + .01, .01f);
+            var installed = encounter.Installations.Single();
+            var installId = installed.EntityId;
+            var energyItem = new ItemInstance(InventoryCatalog.FindPickup("energy"));
+            Assert.That(unit.Inventory.TryStore(energyItem), Is.True);
+            Assert.That(actor.TrySpendEnergy(actor.Energy * .9), Is.True);
+            unit.AutomaticRecoveryItems = new AutomaticRecoveryItems
+            {
+                enabled = RecoveryItem.Mp, mp = RecoveryThreshold.Quarter
+            };
+            Assert.That(encounter.BeginCharging(actor, installed), Is.True);
+            yield return null;
+            encounter.AdvanceAutomaticRecoveryItems(Time.timeAsDouble + 1);
+            Assert.That(unit.Inventory.IsUsing, Is.False);
+            Assert.That(installed.Charging, Is.EqualTo(new[] { actor }));
+
+            Assert.That(encounter.CaptureCheckpoint(out var checkpoint), Is.EqualTo(CheckpointStatus.Ok));
+            checkpoint.kind = MapMatchCheckpoint.PlayerKind;
+            checkpoint.slotName = "Facility recovery interaction";
+            var store = new MatchCheckpointStore(Path.Combine(folder, "Manual"));
+            string slot = Guid.NewGuid().ToString("N");
+            Assert.That(store.Write(slot, checkpoint), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(store.Read(slot, out var saved), Is.EqualTo(CheckpointStatus.Ok));
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(command.ResumePlayerCheckpoint(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+            encounter = command.ActiveEncounter;
+            unit = command.SquadMembers.Single();
+            actor = unit.GetComponent<Combatant>();
+            installed = encounter.Installations.Single();
+            Assert.That(installed.EntityId, Is.EqualTo(installId));
+            Assert.That(installed.Charging, Is.EqualTo(new[] { actor }));
+            yield return null;
+            encounter.AdvanceAutomaticRecoveryItems(Time.timeAsDouble + 1);
+            Assert.That(unit.Inventory.IsUsing, Is.False);
+            Assert.That(installed.Charging, Is.EqualTo(new[] { actor }));
+
+            actor.ReceiveInstallationEnergy(actor.MaximumEnergy - actor.Energy - 1);
+            encounter.AdvanceInstallations(Time.timeAsDouble + 1, 1);
+            Assert.That(actor.Energy, Is.EqualTo(actor.MaximumEnergy));
+            Assert.That(encounter.InstallationActionLabel(actor), Is.Null);
+            Assert.That(installed.Charging, Is.Empty);
+            Assert.That(unit.Inventory.At(0).InstanceId, Is.EqualTo(energyItem.InstanceId));
+            Assert.That(encounter.CaptureCheckpoint(out var complete), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(complete.entities.installations.Single().charging, Is.Empty);
+        }
+
+        [UnityTest]
         public IEnumerator SoloGeneratorPreservesPlacementChargeAndRecovery() => GeneratorRoundTrip(1);
 
         [UnityTest]
