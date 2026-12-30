@@ -79,6 +79,7 @@ namespace TaskForce.Rts
 
             selection.Clear();
             trainingRoster = roster;
+            developmentEnvironmentParts = new DevelopmentEnvironmentPartSession(gameObject.scene);
             DevelopmentBoardingStatus = null;
             if (permanentNight.HasValue)
             {
@@ -143,6 +144,8 @@ namespace TaskForce.Rts
             if (trainingRoster == null) return;
             StopDevelopmentInstallations();
             StopDevelopmentSupply();
+            developmentEnvironmentParts.ReturnToBaseline();
+            developmentEnvironmentParts = null;
             selection.SelectionChanged -= SyncDevelopmentSelection;
             selection.Clear();
             foreach (var unit in trainingUnits)

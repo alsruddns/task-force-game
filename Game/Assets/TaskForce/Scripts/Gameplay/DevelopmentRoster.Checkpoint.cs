@@ -7,7 +7,7 @@ namespace TaskForce.Rts
 {
     internal sealed class DevelopmentTrainingCheckpoint
     {
-        internal const string Format = "qa16-training:13";
+        internal const string Format = "qa16-training:14";
         internal string Kind = Format, TeamName;
         internal int Leader, Inspected;
         internal DevelopmentMemberSnapshot[] Members;
@@ -21,6 +21,7 @@ namespace TaskForce.Rts
         internal DevelopmentBioExerciseCheckpoint BioExercises;
         internal DevelopmentEnvironmentCheckpoint Environment;
         internal DevelopmentExpeditionCheckpoint Expedition;
+        internal EnvironmentPartCheckpoint[] EnvironmentParts;
         internal DevelopmentInstallationSnapshot[] Installations;
         internal DevelopmentInstallationOrderSnapshot[] InstallationOrders;
         internal bool Paused;
@@ -45,12 +46,13 @@ namespace TaskForce.Rts
     internal sealed partial class DevelopmentRoster
     {
         internal DevelopmentTrainingCheckpoint CaptureTraining(IReadOnlyList<SquadUnit> units,
-            IReadOnlyList<SquadUnit> selected, Func<Vector3, int> floor, bool paused)
+            IReadOnlyList<SquadUnit> selected, Func<Vector3, int> floor, bool paused, EnvironmentPartCheckpoint[] environmentParts)
         {
             return new DevelopmentTrainingCheckpoint
             {
                 TeamName = Formation.TeamName, Leader = Formation.Leader.Id,
                 Environment = Environment.Capture(), Paused = paused, Expedition = Expedition?.Capture(),
+                EnvironmentParts = environmentParts,
                 Locker = Locker.CaptureInventory(Clock).slots, LockerPoint = LockerPoint,
                 Installations = CaptureInstallations(floor), InstallationOrders = CaptureInstallationOrders(),
                 FixedSupplies = CaptureCrates(FixedSupplies, floor),
@@ -80,6 +82,9 @@ namespace TaskForce.Rts
             if (exercise == null || environment == null) return null;
             var roster = new DevelopmentRoster(formation, stamina) { BurnExercise = exercise, Environment = environment };
             var ids = new HashSet<Guid>();
+            if (saved.EnvironmentParts == null) return null;
+            foreach (var part in saved.EnvironmentParts)
+                if (part?.Valid != true || !UniqueId(part.id, ids)) return null;
             foreach (var row in saved.Members)
             {
                 if (row == null || !validPoint(row.Position) || (row.Moving && !validPoint(row.Destination)) ||

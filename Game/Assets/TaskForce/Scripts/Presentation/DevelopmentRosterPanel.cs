@@ -115,6 +115,7 @@ namespace TaskForce.Rts
                     return;
                 }
                 DrawTrainingEnvironment();
+                DrawEnvironmentPartControls();
                 GUILayout.Label(Local("QA16 일반 이동 훈련", "QA16 movement training"));
                 GUILayout.Label(Local("좌클릭 선택 · 우클릭 이동 · 기존 카메라 조작 · 저장 비활성",
                     "Left click select · right click move · standard camera controls · saves disabled"));

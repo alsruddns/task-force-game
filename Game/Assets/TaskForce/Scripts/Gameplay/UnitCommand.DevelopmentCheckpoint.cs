@@ -9,11 +9,14 @@ namespace TaskForce.Rts
     {
         internal DevelopmentTrainingCheckpoint CaptureDevelopmentCheckpoint() =>
             DevelopmentTrainingActive ? trainingRoster.CaptureTraining(trainingUnits, selection.Selected,
-                point => DevelopmentSupplyFloors?.FloorAt(point) ?? 1, DevelopmentTrainingPaused) : null;
+                point => DevelopmentSupplyFloors?.FloorAt(point) ?? 1, DevelopmentTrainingPaused,
+                developmentEnvironmentParts.Capture()) : null;
 
         internal DevelopmentRoster RestoreDevelopmentCheckpoint(DevelopmentTrainingCheckpoint saved)
         {
             if (!HasDevelopmentMap || ActiveEncounter != null) return null;
+            var parts = developmentEnvironmentParts ?? new DevelopmentEnvironmentPartSession(gameObject.scene);
+            if (!parts.Matches(saved?.EnvironmentParts)) return null;
             var restored = DevelopmentRoster.RestoreTraining(saved, settings.formation, settings.MovementSettings.sprintCapacity,
                 ResolveDevelopmentItem, DevelopmentPointInMap, mapPreview, settings.supplies.pickupDistance);
             var template = selection.Units.FirstOrDefault();
@@ -29,10 +32,12 @@ namespace TaskForce.Rts
                 previous.InstallationOrderRestore = previousSnapshot.InstallationOrders;
             }
             EndDevelopmentTraining();
-            if (BeginDevelopmentTraining(restored) && ApplyDevelopmentPose(saved) && ApplyDevelopmentInstallations()) return restored;
+            if (BeginDevelopmentTraining(restored) && developmentEnvironmentParts.Restore(saved.EnvironmentParts) &&
+                ApplyDevelopmentPose(saved) && ApplyDevelopmentInstallations()) return restored;
 
             EndDevelopmentTraining();
-            if (previous != null && BeginDevelopmentTraining(previous) && ApplyDevelopmentPose(previousSnapshot))
+            if (previous != null && BeginDevelopmentTraining(previous) &&
+                developmentEnvironmentParts.Restore(previousSnapshot.EnvironmentParts) && ApplyDevelopmentPose(previousSnapshot))
                 ApplyDevelopmentInstallations();
             return null;
         }
