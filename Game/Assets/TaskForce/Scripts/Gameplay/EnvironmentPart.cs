@@ -74,9 +74,14 @@ namespace TaskForce.Rts
         {
             if (!IsPassage || !ValidDefinition || closed == PassageClosed || (closed && PassageOccupied())) return false;
             Apply(0, closed);
+            Physics.SyncTransforms();
             StateChanged?.Invoke(this);
             return true;
         }
+
+        internal bool BlocksExploration(Ray ray, float distance) =>
+            IsPassage && PassageClosed && isActiveAndEnabled && passageBlocker != null && passageBlocker.enabled &&
+            passageBlocker.gameObject.activeInHierarchy && passageBlocker.Raycast(ray, out _, distance);
 
         private bool PassageOccupied()
         {

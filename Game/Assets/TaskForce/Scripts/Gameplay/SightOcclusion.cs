@@ -8,14 +8,17 @@ namespace TaskForce.Rts
         private readonly int layeredCandidates = LayerMask.GetMask("Obstacle", "Ground");
         private readonly RaycastHit[] hits = new RaycastHit[8];
 
-        internal bool Blocks(Vector3 source, Vector3 point, bool includeGround = false)
+        internal bool Blocks(Vector3 source, Vector3 point, bool includeGround = false,
+            System.Func<Ray, float, bool> additionalBlocker = null)
         {
             Vector3 delta = point - source;
             float distance = delta.magnitude;
             if (distance <= Mathf.Epsilon) return false;
 
-            // The fixed buffer handles the usual case without allocating.
             Ray ray = new(source + Vector3.up, delta / distance);
+            if (additionalBlocker?.Invoke(ray, distance) == true) return true;
+
+            // The fixed buffer handles the usual case without allocating.
             int mask = includeGround ? layeredCandidates : obstacleCandidates;
             int count = Physics.RaycastNonAlloc(ray, hits, distance, mask, QueryTriggerInteraction.Ignore);
             if (count == hits.Length)

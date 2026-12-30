@@ -415,7 +415,8 @@ namespace TaskForce.Rts
             Config = config;
             config.Validate();
             VisionSettings = coreMatch ? MatchCoreRules.ForMapVision(vision) : vision;
-            squadVision = new SquadVision(selection, VisionSettings, floors, SuppressesInventoryIlluminationAt);
+            squadVision = new SquadVision(selection, VisionSettings, floors, SuppressesInventoryIlluminationAt,
+                BlocksPassageExploration);
             experienceSharing = new ExperienceSharing(coreMatch ? MatchCoreRules.SharingRadius : progression.sharingRadius);
             PrepareFarm(map, supplies);
             if (restoring == null) ConfigureSupplies(supplies);

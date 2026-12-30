@@ -8,15 +8,18 @@ namespace TaskForce.Rts
         private readonly VisionSettings settings;
         private readonly SightOcclusion occlusion = new();
         private readonly MapFloorRules floors;
+        private readonly System.Func<Ray, float, bool> blocksExploration;
         internal FlareVision Flares { get; }
 
         internal SquadVision(UnitSelection selection, VisionSettings settings, MapFloorRules floors = null,
-            System.Func<Vector3, bool> suppressInventoryIllumination = null)
+            System.Func<Vector3, bool> suppressInventoryIllumination = null,
+            System.Func<Ray, float, bool> blocksExploration = null)
         {
             settings.Validate();
             this.selection = selection;
             this.settings = settings;
             this.floors = floors;
+            this.blocksExploration = blocksExploration;
             Flares = new FlareVision(suppressInventoryIllumination);
         }
 
@@ -40,7 +43,8 @@ namespace TaskForce.Rts
                     settings.ExplorationRangeAtFloor(floor, explorationClock);
                 float range = observer.SightRange(baseRange + weatherSight);
                 if (targetFloor > floor || (point - origin).sqrMagnitude > range * range) continue;
-                if (!occlusion.Blocks(origin, point, includeGround: floors != null) &&
+                if (!occlusion.Blocks(origin, point, includeGround: floors != null,
+                        additionalBlocker: explorationClock != null ? blocksExploration : null) &&
                     (floors == null || !floors.BlocksSight(origin, point))) return true;
             }
 

@@ -2871,6 +2871,77 @@ namespace TaskForce.Rts.Tests
         public IEnumerator AuthoredWarehouseDoorAndWalkContinueOnMap01() =>
             VerifyAuthoredPassage(WarehousePassageId, ClinicPassageId, "Warehouse door control", legacy: false);
 
+        [UnityTest]
+        public IEnumerator AuthoredPassagesRestoreNeutralExplorationAndNavigation()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            Assert.That(Map01Probe.SetEnvironmentFixture(encounter, false, WeatherKind.Clear), Is.True);
+            yield return null;
+
+            var clinic = FindDoor(ClinicPassageId);
+            var warehouse = FindDoor(WarehousePassageId);
+            var unit = command.SquadMembers.Single();
+            var (clinicOutside, clinicInside) = Waypoints(clinic);
+            var (warehouseOutside, warehouseInside) = Waypoints(warehouse);
+            Assert.That(unit.Navigation.Agent.Warp(clinicOutside), Is.True);
+            Assert.That(encounter.CanExploreMapPoint(clinicInside), Is.True);
+            Assert.That(clinic.TrySetPassageClosed(true), Is.True);
+            Assert.That(encounter.CanExploreMapPoint(clinicInside), Is.False);
+            yield return Until(() => !unit.Navigation.TryPlan(clinicInside, new NavMeshPath()), "Closed clinic blocks navigation.");
+            Assert.That(unit.Navigation.Agent.Warp(warehouseOutside), Is.True);
+            Assert.That(encounter.CanExploreMapPoint(warehouseInside), Is.True);
+            Assert.That(unit.Navigation.TryPlan(warehouseInside, new NavMeshPath()), Is.True);
+
+            Assert.That(unit.Navigation.Agent.Warp(clinicOutside), Is.True);
+            const string name = "Passage exploration round trip";
+            yield return SaveGeneratorAndReturn(profile, name);
+            clinic = FindDoor(ClinicPassageId);
+            warehouse = FindDoor(WarehousePassageId);
+            Assert.That(clinic.PassageClosed, Is.False);
+            Assert.That(warehouse.TrySetPassageClosed(true), Is.True);
+            yield return Until(() => NavMesh.Raycast(warehouseOutside, warehouseInside, out _, NavMesh.AllAreas),
+                "The reloaded warehouse initially has closed geometry.");
+
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, name);
+            Assert.That(saved.entities.environmentParts.Length, Is.EqualTo(2));
+            Assert.That(saved.entities.environmentParts.Single(part => part.id == ClinicPassageId).passageClosed, Is.True);
+            Assert.That(saved.entities.environmentParts.Single(part => part.id == WarehousePassageId).passageClosed, Is.False);
+            Assert.That(clinic.PassageClosed, Is.True);
+            Assert.That(warehouse.PassageClosed, Is.False);
+            encounter = command.ActiveEncounter;
+            unit = command.SquadMembers.Single();
+            Assert.That(encounter.CanExploreMapPoint(clinicInside), Is.False);
+            yield return Until(() => !unit.Navigation.TryPlan(clinicInside, new NavMeshPath()), "Restored clinic blocks navigation.");
+
+            Assert.That(unit.Navigation.Agent.Warp(warehouseOutside), Is.True);
+            Assert.That(encounter.CanExploreMapPoint(warehouseInside), Is.True);
+            yield return Until(() => unit.Navigation.TryPlan(warehouseInside, new NavMeshPath()), "Restored warehouse permits navigation.");
+            Assert.That(warehouse.TrySetPassageClosed(true), Is.True);
+            Assert.That(encounter.CanExploreMapPoint(warehouseInside), Is.False);
+            Assert.That(unit.Navigation.Agent.Warp(clinicOutside), Is.True);
+            Assert.That(clinic.TrySetPassageClosed(false), Is.True);
+            Assert.That(encounter.CanExploreMapPoint(clinicInside), Is.True);
+
+            static EnvironmentPart FindDoor(string id) =>
+                Object.FindObjectsByType<EnvironmentPart>(FindObjectsSortMode.None).Single(part => part.partId == id);
+
+            static (Vector3 Outside, Vector3 Inside) Waypoints(EnvironmentPart part)
+            {
+                Vector3 threshold = part.transform.position;
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(threshold + Vector3.back * 4), out var outside), Is.True);
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(threshold + Vector3.forward * 8), out var inside), Is.True);
+                return (outside, inside);
+            }
+        }
+
         private IEnumerator VerifyAuthoredPassage(string partId, string otherId, string control, bool legacy)
         {
             yield return SceneManager.LoadSceneAsync("Map01");
@@ -2999,12 +3070,13 @@ namespace TaskForce.Rts.Tests
                 command.GetComponent<RtsInputController>().IssueWorldMove(camera.WorldToScreenPoint(point));
             }
 
-            static IEnumerator Until(Func<bool> condition, string description)
-            {
-                double deadline = Time.realtimeSinceStartupAsDouble + 6;
-                while (!condition() && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
-                Assert.That(condition(), Is.True, description);
-            }
+        }
+
+        private static IEnumerator Until(Func<bool> condition, string description)
+        {
+            double deadline = Time.realtimeSinceStartupAsDouble + 6;
+            while (!condition() && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+            Assert.That(condition(), Is.True, description);
         }
 
         [UnityTest]
