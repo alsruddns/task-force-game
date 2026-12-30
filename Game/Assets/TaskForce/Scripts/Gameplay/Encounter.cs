@@ -168,6 +168,8 @@ namespace TaskForce.Rts
                     double amount = RegionalWeather.ContactDamage(new Vector2(point.x, point.z), bounds, step);
                     if (amount > 0) actor.ReceiveTornadoDamage(amount);
                 }
+                if (weather.Kind == WeatherKind.Tornado)
+                    NotifyGroundSupplyArea(point => RegionalWeather.ContactDamage(MapRoute.Flat(point), bounds, step));
                 remaining -= step;
             }
         }
@@ -316,7 +318,8 @@ namespace TaskForce.Rts
             Vector2 pointer = new(cursor.x, Screen.height - cursor.y);
             var receiver = IsProductionSurvival && command?.AcceptsWorldInput == true ? command.ActiveSkillUnit : null;
             var (markers, hoveredSupply) = SupplyMarkers.Draw(view, supplyCrates, supplyMarkerLayout, SupplyVisibility,
-                CapturePickupMarkers, receiver != null && Application.isFocused ? pointer : null);
+                CapturePickupMarkers, receiver != null && Application.isFocused ? pointer : null,
+                command?.GetComponent<RtsInputController>()?.SelectedGroundSupply);
             if (CapturePickupMarkers)
             {
                 drawnPickupMarkers = markers;

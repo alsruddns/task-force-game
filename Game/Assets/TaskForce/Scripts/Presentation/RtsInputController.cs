@@ -162,6 +162,7 @@ namespace TaskForce.Rts
             activeActions.Enable();
             selection.SelectionChanged += CancelJumpPreparation;
             selection.SelectionChanged += ClearGroupTap;
+            selection.SelectionChanged += ClearGroundSupplySelection;
             if (command != null) command.ItemAimRequested += BeginItemAim;
         }
 
@@ -180,6 +181,7 @@ namespace TaskForce.Rts
             {
                 selection.SelectionChanged -= CancelJumpPreparation;
                 selection.SelectionChanged -= ClearGroupTap;
+                selection.SelectionChanged -= ClearGroundSupplySelection;
             }
             ClearGroupTap();
             if (activeActions != null)
@@ -231,6 +233,7 @@ namespace TaskForce.Rts
             if (!command.AcceptsWorldInput || Time.timeScale <= 0)
             {
                 CancelJumpPreparation();
+                groundSupplySelection = null;
                 return;
             }
             Vector2 position = pointer.ReadValue<Vector2>();
@@ -309,6 +312,7 @@ namespace TaskForce.Rts
                     return;
                 }
                 targeting = false;
+                groundSupplySelection = null;
                 placingMarker = false;
                 CancelTestFlarePlacement();
             }
@@ -347,7 +351,8 @@ namespace TaskForce.Rts
             if (targeting && select.WasPressedThisFrame())
             {
                 targeting = false;
-                if (!IsOverUi(position) && Physics.Raycast(cameraController.ViewCamera.ScreenPointToRay(position), out var hit))
+                if (overUi || SelectGroundSupplyEffectTarget(position) != null) return;
+                if (Physics.Raycast(cameraController.ViewCamera.ScreenPointToRay(position), out var hit))
                 {
                     var target = hit.collider.GetComponentInParent<Combatant>();
                     if (target != null && target.Enemy && target.Alive) command.Issue(Order.Attack, target);
@@ -512,7 +517,10 @@ namespace TaskForce.Rts
             if (menu?.SaveMenuOpen == true) menu.ResumeByShortcut();
             else if (menu?.BlocksWorldInput != true && command.SandboxMember == null && command.AcceptsWorldInput &&
                 cameraHud?.LiveGrowthPlanOpen != true && menu?.TogglePause() == true)
+            {
+                ClearGroundSupplySelection();
                 menuWasOpen = true;
+            }
             return true;
         }
 
@@ -537,7 +545,7 @@ namespace TaskForce.Rts
                 return true;
             }
             if (PreparingJump || aimedItem != null || aimedSkill != null || placingMarker || placingTestFlare ||
-                selecting || targeting)
+                selecting || targeting || groundSupplySelection != null)
             {
                 CancelGesture();
                 return true;
@@ -628,6 +636,7 @@ namespace TaskForce.Rts
 
         internal void IssueWorldMove(Vector2 position)
         {
+            groundSupplySelection = null;
             if (cameraHud?.MapNotesOpen == true || command.GetComponent<FormationPanel>()?.BlocksWorldInput == true) return;
             if (command.SandboxMember != null)
             {
@@ -789,6 +798,7 @@ namespace TaskForce.Rts
             aimedSkill = null;
             skillSource = null;
             targeting = false;
+            groundSupplySelection = null;
             selecting = false;
             if (selectionBox != null)
                 selectionBox.Hide();

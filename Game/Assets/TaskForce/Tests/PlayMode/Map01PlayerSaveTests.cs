@@ -1846,8 +1846,36 @@ namespace TaskForce.Rts.Tests
             command.PickupSupply(direct, append: false);
             command.PickupSupply(area, append: true);
             Assert.That(member.SkillOrders.Pending, Is.EqualTo(2));
-            Assert.That(encounter.NotifyDirectGroundSupplyDamage(member, direct.EntityId, .01), Is.True);
-            Assert.That(encounter.NotifyAreaGroundSupplyDamage(affected, 1), Is.EqualTo(1));
+            var input = command.GetComponent<RtsInputController>();
+            var camera = Camera.main;
+            var anchor = direct.Position + Vector3.up * .5f;
+            camera.transform.SetPositionAndRotation(anchor + Vector3.up * 120, Quaternion.Euler(90, 0, 0));
+            Vector2 pointer = camera.WorldToScreenPoint(anchor);
+            Assert.That(input.SelectGroundSupplyEffectTarget(pointer), Is.Not.Null);
+            var cancelled = input.SelectGroundSupplyEffectTarget(pointer).Value;
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(input.ResolveGroundSupplyEffect(cancelled, 1), Is.False);
+            Assert.That(direct.ItemCount, Is.EqualTo(2));
+
+            var miss = input.SelectGroundSupplyEffectTarget(pointer).Value;
+            Assert.That(input.ResolveGroundSupplyEffect(miss, 0), Is.False);
+            Assert.That(direct.ItemCount, Is.EqualTo(2));
+            Guid requestToken = Guid.Empty;
+            input.GroundSupplyEffectRequested += (token, source, targetId) =>
+            {
+                Assert.That(source, Is.SameAs(member));
+                Assert.That(targetId, Is.EqualTo(direct.EntityId));
+                requestToken = token;
+            };
+            var confirmed = input.SelectGroundSupplyEffectTarget(pointer).Value;
+            Assert.That(requestToken, Is.EqualTo(confirmed));
+            Assert.That(input.SelectedGroundSupply, Is.SameAs(direct));
+            Assert.That(input.ResolveGroundSupplyEffect(cancelled, 1), Is.False);
+            Assert.That(input.ResolveGroundSupplyEffect(confirmed, .01), Is.True);
+            Assert.That(input.ResolveGroundSupplyEffect(confirmed, .01), Is.False);
+            var areaOrigin = MapRoute.Flat(area.Position);
+            Assert.That(encounter.NotifyGroundSupplyArea(position =>
+                (MapRoute.Flat(position) - areaOrigin).sqrMagnitude <= 1 ? 1 : 0), Is.EqualTo(1));
             Assert.That(encounter.NotifyDirectGroundSupplyDamage(member, direct.EntityId, 1), Is.False);
             Assert.That(encounter.NotifyAreaGroundSupplyDamage(affected, 1), Is.Zero);
             Assert.That(direct.Revision, Is.EqualTo(oldRevision + 1));
@@ -1884,6 +1912,43 @@ namespace TaskForce.Rts.Tests
                     3.5f, SupplySource.Dropped);
                 ((List<SupplyCrate>)encounter.SupplyCrates).Insert(0, crate);
                 return crate;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Map01TornadoUsesItsExistingContactAreaForGroundBundles()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            Map01WeatherTests.SetWeather(encounter, WeatherKind.Tornado, 10, 1);
+            var weather = encounter.Weather.Active;
+            Assert.That(encounter.RegionalWeather.TryBounds(weather.RegionId, out var bounds), Is.True);
+            var center = encounter.RegionalWeather.Positions[0];
+            var outside = new[] { bounds.min + Vector2.one, bounds.max - Vector2.one }
+                .OrderByDescending(point => (point - center).sqrMagnitude).First();
+            Assert.That(encounter.RegionalWeather.ContactDamage(center, bounds, .05), Is.Positive);
+            Assert.That(encounter.RegionalWeather.ContactDamage(outside, bounds, .05), Is.Zero);
+            var covered = AddBundle(center);
+            var untouched = AddBundle(outside);
+            yield return null;
+            Assert.That(covered.IsDestroyed, Is.True);
+            Assert.That(covered.ItemCount, Is.Zero);
+            Assert.That(untouched.ItemCount, Is.EqualTo(2));
+
+            SupplyCrate AddBundle(Vector2 point)
+            {
+                var energy = InventoryCatalog.FindPickup("energy");
+                var bundle = new SupplyCrate(new Vector3(point.x, 0, point.y),
+                    new[] { new ItemInstance(energy), new ItemInstance(energy) }, 3.5f, SupplySource.Dropped);
+                ((List<SupplyCrate>)encounter.SupplyCrates).Insert(0, bundle);
+                return bundle;
             }
         }
 

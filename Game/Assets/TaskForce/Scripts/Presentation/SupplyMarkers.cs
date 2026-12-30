@@ -11,7 +11,8 @@ namespace TaskForce.Rts
         private static GUIStyle supportPreviewStyle;
 
         internal static (int Pickups, SupplyCrate Hovered) Draw(Camera camera, IReadOnlyList<SupplyCrate> crates, Layout layout,
-            Func<SupplyCrate, SupplyMarkerVisibility> visibility, bool countPickups = false, Vector2? pointer = null)
+            Func<SupplyCrate, SupplyMarkerVisibility> visibility, bool countPickups = false, Vector2? pointer = null,
+            SupplyCrate selected = null)
         {
             int pickups = 0;
             SupplyCrate hovered = null;
@@ -39,7 +40,7 @@ namespace TaskForce.Rts
                     }
                 }
                 GUI.color = radarOnly ? new Color(.35f, .85f, 1f) :
-                    crate.IsEmpty ? Color.gray : new Color(1f, .71f, .26f);
+                    crate == selected ? Color.white : crate.IsEmpty ? Color.gray : new Color(1f, .71f, .26f);
                 float y = screenHeight - point.y;
                 GUI.DrawTexture(Icon(new Vector2(point.x, y)), Texture2D.whiteTexture);
                 UiText.DrawMarker(Label(new Vector2(point.x, y)),

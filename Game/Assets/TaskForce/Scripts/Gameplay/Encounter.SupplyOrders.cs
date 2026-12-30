@@ -55,8 +55,19 @@ namespace TaskForce.Rts
             return removed;
         }
 
+        internal int NotifyGroundSupplyArea(Func<Vector3, double> resolvedDamageAt)
+        {
+            if (resolvedDamageAt == null || !CoreMatch || MatchEnded) return 0;
+            int removed = 0;
+            foreach (var crate in supplyCrates)
+                if (!crate.IsEmpty && PositiveGroundSupplyDamage(resolvedDamageAt(crate.Position)) && crate.TryDestroy()) removed++;
+            return removed;
+        }
+
         private bool AcceptsGroundSupplyDamage(double amount) =>
-            CoreMatch && !MatchEnded && double.IsFinite(amount) && amount > 0;
+            CoreMatch && !MatchEnded && PositiveGroundSupplyDamage(amount);
+
+        private static bool PositiveGroundSupplyDamage(double amount) => double.IsFinite(amount) && amount > 0;
 
         internal SupplyMarkerVisibility SupplyVisibility(SupplyCrate crate)
         {
