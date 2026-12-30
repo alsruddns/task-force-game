@@ -209,6 +209,7 @@ namespace TaskForce.Rts
                 floors.ReleasePlacement(footprint);
                 roster.Installations.Remove(value);
                 roster.RemoveInstallationCharging(value);
+                OnDevelopmentInstallationRemoved(roster, value);
             }, storage);
             site.SetExpiry(expiresAt);
             if (restored != null) site.RestoreInstallation(restored);

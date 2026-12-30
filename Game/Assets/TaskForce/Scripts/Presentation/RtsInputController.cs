@@ -688,7 +688,7 @@ namespace TaskForce.Rts
                 command.ReadDevelopmentSkillInput(Pressed(keys, ShortcutAction.SkillInvestment), false, PressedSkillSlot(keys)));
 
         internal bool CancelDevelopmentTrainingGesture() =>
-            command.ReadDevelopmentSkillInput(false, true, null) || command.CancelDevelopmentJump() || command.CancelDevelopmentInstallation() ||
+            command.ReadDevelopmentSkillInput(false, true, null) || command.CancelDevelopmentJump() || command.CancelDevelopmentRemoval() || command.CancelDevelopmentInstallation() ||
             command.CancelDevelopmentBioMarker() || command.CancelDevelopmentSupport() || command.CancelSelectedDevelopmentRevival() ||
             command.CancelDevelopmentSupply() || command.CancelDevelopmentRangeInspection() ||
             command.CancelDevelopmentItem() || command.CancelDevelopmentBoarding(stop: true);

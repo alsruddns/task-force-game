@@ -70,7 +70,12 @@ namespace TaskForce.Rts
 
         internal bool ReceiveResolvedDamage(DamageResult result)
         {
-            if (!result.Hit || !double.IsFinite(result.Amount) || result.Amount <= 0 || ItemCount == 0) return false;
+            return result.Hit && double.IsFinite(result.Amount) && result.Amount > 0 && RemoveContents();
+        }
+
+        internal bool RemoveContents()
+        {
+            if (ItemCount == 0) return false;
             treatment = null;
             equipment = null;
             items = null;

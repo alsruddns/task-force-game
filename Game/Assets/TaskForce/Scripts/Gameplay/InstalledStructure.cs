@@ -129,6 +129,15 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal bool SetDevelopmentLockerRemoved()
+        {
+            if (encounter != null || !Active || Kind != InstallationKind.SupplyStorage) return false;
+            health = 0;
+            WasDestroyed = true;
+            Remove();
+            return true;
+        }
+
         internal void Damage(double amount)
         {
             if (!Active || Kind == InstallationKind.Campfire || amount <= 0 || !double.IsFinite(amount)) return;

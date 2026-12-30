@@ -176,9 +176,15 @@ namespace TaskForce.Rts
                         (!DevelopmentSupplySchedule.Allows(items[0].Definition) || !roster.SupplySchedule.IsStation(crate.position) ||
                          crate.storage != (items[0].Definition.Kind == ItemKind.Armor ? SupplyStorage.Equipment : SupplyStorage.Loose)))
                         return false;
-                    if (source == SupplySource.Dropped &&
-                        (crate.storage != SupplyStorage.Equipment || !DevelopmentSupplySchedule.Allows(items[0].Definition) ||
-                         items[0].Definition.Kind != ItemKind.Armor)) return false;
+                    if (source == SupplySource.Dropped)
+                    {
+                        var definition = items[0].Definition;
+                        bool armor = crate.storage == SupplyStorage.Equipment && definition.Kind == ItemKind.Armor &&
+                            DevelopmentSupplySchedule.Allows(definition);
+                        bool lockerContents = crate.storage == SupplyStorage.Loose && UnitCommand.DevelopmentFixedItem(definition) &&
+                            items.Length <= definition.CheckpointStackLimit;
+                        if (!armor && !lockerContents) return false;
+                    }
                     crates.Add(SupplyCrate.RestorePreview(crate, items));
                 }
                 return true;

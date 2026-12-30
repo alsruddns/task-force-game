@@ -53,6 +53,7 @@ namespace TaskForce.Rts
         {
             supplyAim = null;
             supportAim = null;
+            developmentRemoval = null;
             bioMarkerAim = null;
             installationAim = null;
             developmentJumpOwner = null;

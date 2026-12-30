@@ -57,6 +57,7 @@ namespace TaskForce.Rts
                 if (GUILayout.Button(Local("근처 보급품 획득", "Take nearby supplies"))) command.TakeDevelopmentSupply();
                 GUI.enabled = true;
             }
+            DrawDevelopmentObjectRemoval();
             if (command.DevelopmentPickupResult is SupplyActionResult result)
             {
                 GUILayout.Label(result switch
@@ -66,6 +67,28 @@ namespace TaskForce.Rts
                     _ => Local("같은 층의 가까운 보급품과 대원 한 명이 필요합니다.", "Select one squad member near supplies on the same floor.")
                 });
             }
+        }
+
+        private void DrawDevelopmentObjectRemoval()
+        {
+            if (InvestmentOpen || command.DevelopmentTrainingPaused) return;
+            if (command.DevelopmentRemovalPending)
+            {
+                GUILayout.Label(Local("선택한 훈련 오브젝트를 제거할까요?", "Remove the selected training object?"));
+                if (GUILayout.Button(Local("제거 확인", "Confirm removal")))
+                    message = command.ConfirmDevelopmentRemoval()
+                        ? Local("훈련 오브젝트 제거 완료", "Training object removed")
+                        : Local("선택한 오브젝트의 상태가 바뀌었습니다.", "The selected object is no longer available.");
+                if (GUILayout.Button(Local("제거 취소", "Cancel removal"))) command.CancelDevelopmentRemoval();
+                return;
+            }
+            foreach (var crate in command.DevelopmentRemovableGroundSupplies())
+                if (GUILayout.Button(Local($"제거 선택 · {UiText.Get(crate.MarkerItem.Definition.LabelKey)} ×{crate.ItemCount}",
+                    $"Select removal · {UiText.Get(crate.MarkerItem.Definition.LabelKey)} ×{crate.ItemCount}")))
+                    command.ChooseDevelopmentGroundRemoval(crate.EntityId);
+            foreach (var locker in command.DevelopmentRemovableLockers())
+                if (GUILayout.Button(Local($"보관함 제거 선택 · {locker.Health:0} HP", $"Select locker removal · {locker.Health:0} HP")))
+                    command.ChooseDevelopmentLockerRemoval(locker.EntityId);
         }
 
         private System.Guid selectedFieldLocker;
