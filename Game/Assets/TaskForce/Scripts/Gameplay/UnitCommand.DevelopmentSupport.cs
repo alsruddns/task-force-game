@@ -39,7 +39,7 @@ namespace TaskForce.Rts
             var member = DevelopmentSkillMember;
             if (member == null) return false;
             var status = member.ReadSkill(slot);
-            if (status.Block != SkillResult.None || status.Action is not (DevelopmentAction.Binoculars or DevelopmentAction.FloorMove or DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise))
+            if (status.Block != SkillResult.None || status.Action is not (DevelopmentAction.Binoculars or DevelopmentAction.FloorMove or DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise or DevelopmentAction.InfiltrationExercise))
                 return false;
             ClearDevelopmentPointAim();
             supportAim = (member, status.Action);
@@ -72,7 +72,7 @@ namespace TaskForce.Rts
             {
                 DevelopmentAction.Binoculars => member.UseBinoculars(origin, point, trainingRoster.Reveals, trainingRoster.Clock),
                 DevelopmentAction.FloorMove => member.UseFloorMove(() => TryDevelopmentFloorMove(unit, point, floor, member.FloorMoveRange)),
-                DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise => TryDevelopmentAreaExercise(member, action, origin, point),
+                DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise or DevelopmentAction.InfiltrationExercise => TryDevelopmentAreaExercise(member, action, origin, point),
                 _ => false
             };
             if (accepted) supportAim = null;

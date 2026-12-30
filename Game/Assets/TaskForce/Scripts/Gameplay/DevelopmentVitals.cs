@@ -18,7 +18,10 @@ namespace TaskForce.Rts
         private readonly bool pyro;
         private readonly int baseEnergy;
         private readonly float baseMove;
-        private SkillRecharge w = new(), e = new(), selfAid = new(), bioExercise = new();
+        private SkillRecharge w = new(), e = new(), selfAid = new(), bioExercise = new(), pyroExercise = new();
+        internal int PyroExerciseCharges => pyroExercise.Maximum == 0 ? PyroCharges : pyroExercise.Count;
+        internal double PyroExerciseRemaining => CheckpointNumber.Remaining(pyroExercise.ReadyAt, clock);
+        private const int PyroCharges = 2, PyroRechargeSeconds = 60;
         internal static double BioExerciseHealth => BioUltimateValues[^1];
         internal double BioExerciseRemaining => CheckpointNumber.Remaining(bioExercise.ReadyAt, clock);
         private double clock, shield, shieldUntil, recoveryUntil, recoveryRate, movementUntil;
@@ -84,6 +87,7 @@ namespace TaskForce.Rts
                 Energy = Math.Min(MaximumEnergy, Energy + EnergyRecovery * (seconds - protectedSeconds));
             }
             clock = now;
+            if (pyroExercise.Maximum > 0) pyroExercise.Update(clock, PyroCharges, PyroRechargeSeconds);
             return true;
         }
 
@@ -145,11 +149,11 @@ namespace TaskForce.Rts
 
         internal double ActionLockDuration(double duration) => !pyro && Training >= 1 ? duration * .5 : duration;
 
-        internal bool ApplyBurnState(DevelopmentBurn target, double now, double? statusClock = null)
+        internal bool ApplyBurnState(DevelopmentBurn target, double now, double? statusClock = null, int stacks = 1)
         {
             int rank = Progression.SkillRank(GrowthSkill.Q);
             return target != null && pyro && rank > 0 && AdvanceTo(now) && Health > 0 &&
-                target.RefreshOrAdd(BurnValues[rank - 1], Training >= 4 ? 20 : 15, statusClock ?? now);
+                target.RefreshOrAdd(BurnValues[rank - 1], Training >= 4 ? 20 : 15, statusClock ?? now, stacks);
         }
 
         internal bool CommitBioExercise(double now)
@@ -158,20 +162,24 @@ namespace TaskForce.Rts
                 Spend(bioExercise, data.Energy, data.Cooldown);
         }
 
-        // Shared definition for the preview and the neutral Bio exercise.
+        internal bool CommitPyroExercise(double now) =>
+            pyro && AdvanceTo(now) && Health > 0 && Progression.SkillRank(GrowthSkill.Q) > 0 &&
+            UltimatePreview() is SkillRankData data && Spend(pyroExercise, data.Energy, data.Cooldown, data.Charges);
+
+        // Shared definition for the neutral exercises and their previews.
         internal SkillRankData? UltimatePreview()
         {
             int rank = Progression.SkillRank(GrowthSkill.R);
             if (rank == 0) return null;
             return pyro
-                ? new SkillRankData(50 + rank * 10, 60, charges: 2, range: 30, areaHealthLoss: PyroUltimateValues[rank - 1])
+                ? new SkillRankData(50 + rank * 10, PyroRechargeSeconds, charges: PyroCharges, range: 30, areaHealthLoss: PyroUltimateValues[rank - 1])
                 : new SkillRankData(100, Training >= 4 ? 75 : 90, range: 100,
                     areaHealthLoss: BioUltimateValues[rank - 1], areaEventCount: BioUltimateCounts[rank - 1]);
         }
 
-        private bool Spend(SkillRecharge recharge, int cost, double cooldown)
+        private bool Spend(SkillRecharge recharge, int cost, double cooldown, int maximum = 1)
         {
-            recharge.Update(clock, 1, cooldown);
+            recharge.Update(clock, maximum, cooldown);
             if (Energy < cost || !recharge.CanSpend(clock)) return false;
             Energy -= cost;
             recharge.Spend(clock, cooldown);
@@ -188,7 +196,8 @@ namespace TaskForce.Rts
             movementBonus = clock < movementUntil ? movementBonus : 0,
             movementRemaining = CheckpointNumber.Remaining(movementUntil, clock),
             w = w.Capture("w", clock), e = e.Capture("e", clock), selfAid = selfAid.Capture("self-aid", clock),
-            bioExercise = bioExercise.Capture("bio-exercise", clock)
+            bioExercise = bioExercise.Capture("bio-exercise", clock),
+            pyroExercise = pyroExercise.Capture("pyro-exercise", clock)
         };
 
         internal static DevelopmentVitals Restore(DevelopmentVitalsCheckpoint saved, double now)
@@ -213,6 +222,9 @@ namespace TaskForce.Rts
             state.e = RestoreRecharge(saved.e, now);
             state.selfAid = RestoreRecharge(saved.selfAid, now);
             state.bioExercise = RestoreRecharge(saved.bioExercise, now);
+            state.pyroExercise = RestoreRecharge(saved.pyroExercise, now, PyroCharges);
+            if (state.pyroExercise == null || (!state.pyro && state.pyroExercise.Maximum != 0) ||
+                saved.pyroExercise.useLockRemaining != 0 || state.PyroExerciseRemaining > PyroRechargeSeconds) return null;
             if (state.w == null || state.e == null || state.selfAid == null || state.bioExercise == null ||
                 (state.pyro && state.bioExercise.Maximum != 0) || state.bioExercise.ReadyAt - now > 90) return null;
             state.Health = saved.health;
@@ -227,9 +239,9 @@ namespace TaskForce.Rts
             return state;
         }
 
-        private static SkillRecharge RestoreRecharge(RechargeCheckpoint saved, double now) =>
+        private static SkillRecharge RestoreRecharge(RechargeCheckpoint saved, double now, int maximum = 1) =>
             saved is { maximum: 0, count: 0, remaining: 0, useLockRemaining: 0 } ? new SkillRecharge() :
-            saved?.maximum == 1 ? SkillRecharge.FromCheckpoint(saved, now) : null;
+            saved?.maximum == maximum ? SkillRecharge.FromCheckpoint(saved, now) : null;
     }
 
     [Serializable]
@@ -240,22 +252,24 @@ namespace TaskForce.Rts
         public double health, energy, shield, shieldRemaining, recoveryRate, recoveryRemaining, movementRemaining;
         public float movementBonus;
         public bool protection;
-        public RechargeCheckpoint w, e, selfAid, bioExercise;
+        public RechargeCheckpoint w, e, selfAid, bioExercise, pyroExercise;
     }
 
     internal sealed class DevelopmentBurn
     {
-        private const int MaximumStacks = 9;
+        internal const int MaximumStacks = 9;
         private readonly int[] values = new int[MaximumStacks];
         private int count;
         private double expires;
         private double lastApplied;
 
-        internal bool RefreshOrAdd(int value, double duration, double now)
+        internal bool RefreshOrAdd(int value, double duration, double now, int stacks = 1)
         {
             if (!double.IsFinite(now) || now < lastApplied) return false;
             if (now >= expires) count = 0;
-            if (count < MaximumStacks) values[count++] = value;
+            int added = Math.Min(stacks, MaximumStacks - count);
+            Array.Fill(values, value, count, added);
+            count += added;
             expires = now + duration;
             lastApplied = now;
             return true;

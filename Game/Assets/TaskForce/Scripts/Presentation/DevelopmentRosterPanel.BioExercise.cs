@@ -5,6 +5,7 @@ namespace TaskForce.Rts
     internal sealed partial class DevelopmentRosterPanel
     {
         private int bioExerciseGrade = 1;
+        private bool sustainedExerciseMarker;
 
         private void DrawBioExercise(bool eligible)
         {
@@ -17,8 +18,10 @@ namespace TaskForce.Rts
                     bioExerciseGrade = grade;
             }
             GUILayout.EndHorizontal();
+            sustainedExerciseMarker = GUILayout.Toggle(sustainedExerciseMarker,
+                Local("지속 효과 검증용 HP", "Extra HP for sustained-effect testing"));
             if (GUILayout.Button(Local("맵에 연습 표식 등록", "Register a map exercise marker")))
-                command.BeginDevelopmentBioMarker(bioExerciseGrade);
+                command.BeginDevelopmentBioMarker(bioExerciseGrade, sustainedExerciseMarker);
             if (command.DevelopmentBioMarkerAiming)
                 GUILayout.Label(Local("맵 좌클릭 등록 · 우클릭 또는 Esc 취소", "Left click to register · right click or Esc to cancel"));
             GUILayout.Label(Local($"선택 {command.DevelopmentBioSelectedCount}개", $"{command.DevelopmentBioSelectedCount} selected"));
@@ -30,6 +33,9 @@ namespace TaskForce.Rts
                 string status = marker.ActionLockRemaining > 0
                     ? Local($" · 행동불가 {marker.ActionLockRemaining:0.0}s", $" · Action lock {marker.ActionLockRemaining:0.0}s") : "";
                 if (marker.StormRemaining > 0) status += Local($" · 폭풍 {marker.StormRemaining:0.0}s", $" · Storm {marker.StormRemaining:0.0}s");
+                var burn = marker.BurnStatus;
+                if (burn.Stacks > 0) status += Local($" · 화상 {burn.Stacks}/9 {burn.Remaining:0.0}s",
+                    $" · Burn {burn.Stacks}/9 {burn.Remaining:0.0}s");
                 bool toggle = GUILayout.Toggle(selected, $"#{index + 1} LV{marker.Grade}  HP {marker.Health:0.#}{status}");
                 if (toggle != selected) command.SelectDevelopmentBioMarker(marker.Id, toggle);
             }

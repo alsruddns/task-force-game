@@ -1,24 +1,25 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace TaskForce.Rts
 {
     public sealed partial class UnitCommand
     {
-        private (DevelopmentRosterMember Owner, int Grade)? bioMarkerAim;
+        private (DevelopmentRosterMember Owner, int Grade, bool Sustained)? bioMarkerAim;
         internal bool DevelopmentBioMarkerAiming => bioMarkerAim?.Owner != null && bioMarkerAim.Value.Owner == DevelopmentSkillMember;
         internal IReadOnlyList<DevelopmentBioMarker> DevelopmentBioMarkers =>
             trainingRoster?.BioExercises.Markers ?? Array.Empty<DevelopmentBioMarker>();
         internal int DevelopmentBioSelectedCount => trainingRoster?.BioExercises.SelectedCount ?? 0;
         internal bool CanEditDevelopmentMarkers => DevelopmentSkillMember?.Member.RoleId is
-            "bio-enhanced-operative" or "infiltration-specialist" or "advanced-weapons-specialist";
+            "bio-enhanced-operative" or "infiltration-specialist" or "advanced-weapons-specialist" or "pyro-specialist";
 
-        internal bool BeginDevelopmentBioMarker(int grade)
+        internal bool BeginDevelopmentBioMarker(int grade, bool sustained = false)
         {
             if (Time.timeScale <= 0 || !CanEditDevelopmentMarkers || grade is < 1 or > 4) return false;
             ClearDevelopmentPointAim();
-            bioMarkerAim = (DevelopmentSkillMember, grade);
+            bioMarkerAim = (DevelopmentSkillMember, grade, sustained);
             return true;
         }
 
@@ -26,7 +27,7 @@ namespace TaskForce.Rts
         {
             if (Time.timeScale <= 0 || !DevelopmentBioMarkerAiming ||
                 DevelopmentSupplyFloors?.TryResolveAreaFloor(point, out _) != true ||
-                !trainingRoster.BioExercises.Register(point, bioMarkerAim.Value.Grade)) return false;
+                !trainingRoster.BioExercises.Register(point, bioMarkerAim.Value.Grade, bioMarkerAim.Value.Sustained)) return false;
             bioMarkerAim = null;
             return true;
         }
@@ -43,6 +44,21 @@ namespace TaskForce.Rts
         internal bool SelectDevelopmentBioMarker(Guid id, bool enabled) =>
             Time.timeScale > 0 && CanEditDevelopmentMarkers &&
             trainingRoster?.BioExercises.Select(id, enabled) == true;
+
+        internal SkillResult UseDevelopmentPyroExercise()
+        {
+            var member = DevelopmentSkillMember;
+            if (Time.timeScale <= 0 || member?.Member.RoleId != "pyro-specialist") return SkillResult.Blocked;
+            var status = member.ReadSkill(GrowthSkill.R);
+            if (status.Block != SkillResult.None) return status.Block;
+            var data = member.SkillPreview(GrowthSkill.R).Value;
+            var unit = selection.Selected[0].transform;
+            var markers = trainingRoster.BioExercises.InFan(unit.position, unit.forward, data.Range).ToArray();
+            if (markers.Length == 0) return SkillResult.NoBenefit;
+            if (!member.CommitPyroExercise()) return SkillResult.Blocked;
+            foreach (var marker in markers) marker.ApplyPyro(member, data);
+            return SkillResult.Applied;
+        }
 
         internal SkillResult UseDevelopmentBioExercise()
         {

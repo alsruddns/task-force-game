@@ -5,7 +5,7 @@ namespace TaskForce.Rts
     internal enum DevelopmentAction
     {
         Unavailable, Passive, SelfAid, PyroShield, PyroMovement, BioRecovery, BioProtection,
-        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer, MarksmanAura, Binoculars, FloorMove, BioExercise, PhaseExercise, StormExercise
+        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer, MarksmanAura, Binoculars, FloorMove, BioExercise, PhaseExercise, StormExercise, PyroExercise, InfiltrationExercise
     }
 
     internal readonly struct DevelopmentSkillStatus
@@ -66,6 +66,9 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal int PyroExerciseCharges => vitals?.PyroExerciseCharges ?? 0;
+        internal double PyroExerciseRemaining => vitals?.PyroExerciseRemaining ?? 0;
+        internal bool CommitPyroExercise() => vitals?.CommitPyroExercise(clock) == true;
         internal bool CommitBioExercise() => vitals?.CommitBioExercise(clock) == true;
         internal bool CommitAreaExercise(GrowthSkill slot) => support?.CommitAreaExercise(slot, clock) == true;
 
@@ -86,6 +89,8 @@ namespace TaskForce.Rts
             int required = action is DevelopmentAction.Concealment or DevelopmentAction.SupplyTransfer or DevelopmentAction.Binoculars ? 2 : 1;
             if (action == DevelopmentAction.Unavailable) return new(action, SkillResult.Unsupported);
             if (Progression.SkillRank(slot) < required) return new(action, SkillResult.Locked);
+            if (action == DevelopmentAction.PyroExercise && Progression.SkillRank(GrowthSkill.Q) == 0)
+                return new(action, SkillResult.Locked);
             if (action == DevelopmentAction.Passive) return new(action, SkillResult.Unsupported);
             if (Health <= 0) return new(action, SkillResult.Blocked);
             if (action == DevelopmentAction.SupplyRequest)
@@ -148,6 +153,7 @@ namespace TaskForce.Rts
             {
                 ("pyro-specialist", GrowthSkill.W) => DevelopmentAction.PyroShield,
                 ("pyro-specialist", GrowthSkill.E) => DevelopmentAction.PyroMovement,
+                ("pyro-specialist", GrowthSkill.R) => DevelopmentAction.PyroExercise,
                 ("bio-enhanced-operative", GrowthSkill.W) => DevelopmentAction.BioRecovery,
                 ("bio-enhanced-operative", GrowthSkill.E) => DevelopmentAction.BioProtection,
                 ("bio-enhanced-operative", GrowthSkill.R) => DevelopmentAction.BioExercise,
@@ -156,6 +162,7 @@ namespace TaskForce.Rts
                 ("designated-marksman", GrowthSkill.R) => DevelopmentAction.MarksmanAura,
                 ("infiltration-specialist", GrowthSkill.E) => DevelopmentAction.FloorMove,
                 ("infiltration-specialist", GrowthSkill.W) => DevelopmentAction.PhaseExercise,
+                ("infiltration-specialist", GrowthSkill.R) => DevelopmentAction.InfiltrationExercise,
                 ("advanced-weapons-specialist", GrowthSkill.R) => DevelopmentAction.StormExercise,
                 _ => DevelopmentAction.Unavailable
             };
@@ -168,6 +175,10 @@ namespace TaskForce.Rts
                 Progression.SkillRank(GrowthSkill.E), out var data) ? data.Energy : 0, vitals.ERemaining, vitals.MovementActive),
             DevelopmentAction.BioRecovery => (70, vitals.WRemaining, vitals.RecoveryActive),
             DevelopmentAction.BioProtection => (0, 0, vitals.ProtectionActive),
+            DevelopmentAction.PyroExercise => (vitals.UltimatePreview()?.Energy ?? 0,
+                PyroExerciseCharges == 0 ? PyroExerciseRemaining : 0, false),
+            DevelopmentAction.InfiltrationExercise => (support.SkillPreview(GrowthSkill.R)?.Energy ?? 0,
+                support.InfiltrationExerciseRemaining, false),
             DevelopmentAction.BioExercise => (vitals.UltimatePreview()?.Energy ?? 0, vitals.BioExerciseRemaining, false),
             DevelopmentAction.PhaseExercise => (support.SkillPreview(GrowthSkill.W)?.Energy ?? 0, support.AreaExerciseRemaining, false),
             DevelopmentAction.StormExercise => (support.SkillPreview(GrowthSkill.R)?.Energy ?? 0, support.AreaExerciseRemaining, false),

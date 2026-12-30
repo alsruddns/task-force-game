@@ -21,7 +21,12 @@ namespace TaskForce.Rts
         private readonly string id;
         private readonly Role role;
         private readonly float baseMove;
-        private SkillRecharge focus = new(), aura = new(), binoculars = new(), selfAid = new(), areaExercise = new();
+        private SkillRecharge focus = new(), aura = new(), binoculars = new(), selfAid = new(), areaExercise = new(), infiltrationExercise = new();
+        private const int InfiltrationDuration = 5, InfiltrationCooldown = 300;
+        private static readonly int[] InfiltrationInitial = { 5000, 6000, 7000, 8000 };
+        private static readonly int[] InfiltrationPerTick = { 1000, 1500, 2000, 2500 };
+        internal static double SustainedExerciseHealth => InfiltrationInitial[^1] + InfiltrationDuration * InfiltrationPerTick[^1];
+        internal double InfiltrationExerciseRemaining => CheckpointNumber.Remaining(infiltrationExercise.ReadyAt, clock);
         private double clock, focusUntil, auraUntil, binocularUntil;
         private int focusRank, auraRank;
         private Vector3 binocularPoint;
@@ -39,9 +44,10 @@ namespace TaskForce.Rts
         internal double AreaExerciseRemaining => CheckpointNumber.Remaining(areaExercise.ReadyAt, clock);
 
         internal bool CommitAreaExercise(GrowthSkill slot, double now) =>
-            ((role, slot) is (Role.Energy, GrowthSkill.R) or (Role.Infiltration, GrowthSkill.W)) &&
+            ((role, slot) is (Role.Energy, GrowthSkill.R) or (Role.Infiltration, GrowthSkill.W or GrowthSkill.R)) &&
             AdvanceTo(now) && Health > 0 && SkillPreview(slot) is SkillRankData data &&
-            Spend(areaExercise, data.Energy, data.Cooldown);
+            Spend(role == Role.Infiltration && slot == GrowthSkill.R ? infiltrationExercise : areaExercise,
+                data.Energy, data.Cooldown);
 
         internal double FocusRemaining => CheckpointNumber.Remaining(focus.ReadyAt, clock);
         internal double SelfAidRemaining => CheckpointNumber.Remaining(selfAid.ReadyAt, clock);
@@ -230,9 +236,9 @@ namespace TaskForce.Rts
                 (Role.Infiltration, GrowthSkill.W) => new(40, 30, range: 300, areaRadius: 30,
                     duration: 2, areaHealthLoss: new[] { 1000, 1500, 2000, 2500 }[index]),
                 (Role.Infiltration, GrowthSkill.E) => new(40, 45, range: MoveRange[rank]),
-                (Role.Infiltration, GrowthSkill.R) => new(120, 300, range: 600, areaRadius: 50, duration: 5, tick: 1,
-                    directHealthLoss: new[] { 5000, 6000, 7000, 8000 }[index],
-                    areaHealthLoss: new[] { 1000, 1500, 2000, 2500 }[index]),
+                (Role.Infiltration, GrowthSkill.R) => new(120, InfiltrationCooldown, range: 600, areaRadius: 50,
+                    duration: InfiltrationDuration, tick: 1, directHealthLoss: InfiltrationInitial[index],
+                    areaHealthLoss: InfiltrationPerTick[index]),
                 _ => null
             };
         }
@@ -257,7 +263,8 @@ namespace TaskForce.Rts
             binocularRemaining = CheckpointNumber.Remaining(binocularUntil, clock),
             focus = focus.Capture("focus", clock), aura = aura.Capture("aura", clock),
             binoculars = binoculars.Capture("binoculars", clock), selfAid = selfAid.Capture("self-aid", clock),
-            areaExercise = areaExercise.Capture("area-exercise", clock)
+            areaExercise = areaExercise.Capture("area-exercise", clock),
+            infiltrationExercise = infiltrationExercise.Capture("infiltration-exercise", clock)
         };
 
         internal static DevelopmentSupportState Restore(DevelopmentSupportCheckpoint saved, double now)
@@ -285,6 +292,10 @@ namespace TaskForce.Rts
             state.binoculars = RestoreRecharge(saved.binoculars, now);
             state.selfAid = RestoreRecharge(saved.selfAid, now);
             state.areaExercise = RestoreRecharge(saved.areaExercise, now);
+            state.infiltrationExercise = RestoreRecharge(saved.infiltrationExercise, now);
+            if (state.infiltrationExercise == null || saved.infiltrationExercise.useLockRemaining != 0 ||
+                (state.role != Role.Infiltration && state.infiltrationExercise.Maximum != 0) ||
+                state.InfiltrationExerciseRemaining > InfiltrationCooldown) return null;
             if (state.focus == null || state.aura == null || state.binoculars == null || state.selfAid == null ||
                 state.areaExercise == null || state.AreaExerciseRemaining > (state.role == Role.Energy ? 180 :
                     state.role == Role.Infiltration ? 30 : 0)) return null;
@@ -314,6 +325,6 @@ namespace TaskForce.Rts
         public int focusRank, auraRank;
         public bool toggled;
         public Vector3 binocularPoint;
-        public RechargeCheckpoint focus, aura, binoculars, selfAid, areaExercise;
+        public RechargeCheckpoint focus, aura, binoculars, selfAid, areaExercise, infiltrationExercise;
     }
 }

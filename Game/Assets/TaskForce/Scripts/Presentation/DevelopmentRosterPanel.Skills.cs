@@ -39,12 +39,13 @@ namespace TaskForce.Rts
             else if (member.ReadSkill(slot.Value) is { Action: DevelopmentAction.SupplyRequest, Block: SkillResult.None })
                 message = command.BeginDevelopmentSupply(slot.Value) ? Local("맵에서 보급 위치를 선택하세요.", "Choose a supply location on the map.")
                     : SkillMessage(SkillResult.Blocked);
-            else if (member.ReadSkill(slot.Value) is { Block: SkillResult.None, Action: DevelopmentAction.Binoculars or DevelopmentAction.FloorMove or DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise })
+            else if (member.ReadSkill(slot.Value) is { Block: SkillResult.None, Action: DevelopmentAction.Binoculars or DevelopmentAction.FloorMove or DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise or DevelopmentAction.InfiltrationExercise })
                 message = command.BeginDevelopmentSupport(slot.Value)
                     ? Local("맵에서 위치를 선택하세요.", "Choose a map location.") : SkillMessage(SkillResult.Blocked);
-            else if (member.ReadSkill(slot.Value).Action == DevelopmentAction.BioExercise)
+            else if (member.ReadSkill(slot.Value).Action is DevelopmentAction.BioExercise or DevelopmentAction.PyroExercise)
             {
-                var result = command.UseDevelopmentBioExercise();
+                var result = member.ReadSkill(slot.Value).Action == DevelopmentAction.PyroExercise
+                    ? command.UseDevelopmentPyroExercise() : command.UseDevelopmentBioExercise();
                 message = result == SkillResult.NoBenefit ? Local("범위 안의 연습 표식을 선택하세요.", "Select exercise markers within range.")
                     : SkillMessage(result);
             }
@@ -70,6 +71,17 @@ namespace TaskForce.Rts
                 var preview = member.SkillPreview(slot);
                 string detail = preview.HasValue ? PreviewText(preview.Value) : "";
                 var status = member.ReadSkill(slot);
+                if (status.Action == DevelopmentAction.PyroExercise)
+                {
+                    text += $" · {Local("충전", "Charges")} {member.PyroExerciseCharges}/{preview.Value.Charges}";
+                    if (member.PyroExerciseRemaining > 0)
+                        text += $" · {Local("다음 충전", "Next charge")} {member.PyroExerciseRemaining:0.0}s";
+                    detail += "\n" + Local($"전방 {DevelopmentBioExercises.PyroFanAngle}° · Q 투자 필요",
+                        $"Forward {DevelopmentBioExercises.PyroFanAngle}° · requires Q investment");
+                }
+                if (status.Action == DevelopmentAction.InfiltrationExercise && preview.HasValue)
+                    detail += "\n" + Local($"즉시 {preview.Value.DirectHealthLoss} HP · 초당 {preview.Value.AreaHealthLoss} HP",
+                        $"Initial {preview.Value.DirectHealthLoss} HP · {preview.Value.AreaHealthLoss} HP/s");
                 if (!InvestmentOpen)
                 {
                     string state = status.Action == DevelopmentAction.Passive && status.Block != SkillResult.Locked
@@ -108,7 +120,7 @@ namespace TaskForce.Rts
             if (member.FocusActionRate > 0)
                 GUILayout.Label($"{Local("집중 태세", "Focus")} +{member.FocusRange}m / +{member.FocusActionRate:P0}");
             DrawTrainingSupply(member);
-            if (member.Member.RoleId is "bio-enhanced-operative" or "infiltration-specialist" or "advanced-weapons-specialist")
+            if (member.Member.RoleId is "bio-enhanced-operative" or "infiltration-specialist" or "advanced-weapons-specialist" or "pyro-specialist")
                 DrawBioExercise(eligible);
             if (member.Member.RoleId == "pyro-specialist")
             {

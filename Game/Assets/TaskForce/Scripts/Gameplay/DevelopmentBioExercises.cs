@@ -13,15 +13,16 @@ namespace TaskForce.Rts
 
     internal sealed class DevelopmentBioExercises
     {
+        internal const int PyroFanAngle = 60;
         private readonly List<DevelopmentBioMarker> markers = new();
         private readonly List<Guid> selected = new();
         internal IReadOnlyList<DevelopmentBioMarker> Markers => markers;
         internal int SelectedCount => selected.Count;
 
-        internal bool Register(Vector3 point, int grade)
+        internal bool Register(Vector3 point, int grade, bool sustained = false)
         {
             if (!CheckpointNumber.Vector(point) || grade is < 1 or > 4) return false;
-            markers.Add(new DevelopmentBioMarker(Guid.NewGuid(), point, grade, DevelopmentVitals.BioExerciseHealth));
+            markers.Add(new DevelopmentBioMarker(Guid.NewGuid(), point, grade, sustained));
             return true;
         }
 
@@ -46,6 +47,20 @@ namespace TaskForce.Rts
                 .Where(marker => marker != null && marker.Health > 0 &&
                     (marker.Point - origin).sqrMagnitude <= radius * radius);
 
+        internal IEnumerable<DevelopmentBioMarker> InFan(Vector3 origin, Vector3 forward, float radius)
+        {
+            Vector2 direction = MapRoute.Flat(forward).normalized;
+            float minimumDot = Mathf.Cos(PyroFanAngle * .5f * Mathf.Deg2Rad);
+            var flatOrigin = MapRoute.Flat(origin);
+            return selected.Select(id => markers.Find(marker => marker.Id == id)).Where(marker =>
+            {
+                if (marker == null || marker.Health <= 0) return false;
+                Vector2 offset = MapRoute.Flat(marker.Point) - flatOrigin;
+                return offset.sqrMagnitude <= radius * radius &&
+                    Vector2.Dot(direction, offset) >= minimumDot * offset.magnitude;
+            });
+        }
+
         internal void Advance(double seconds)
         {
             foreach (var marker in markers) marker.Advance(seconds);
@@ -67,7 +82,7 @@ namespace TaskForce.Rts
             {
                 if (marker == null || marker.Id == Guid.Empty || !allIds.Add(marker.Id) ||
                     marker.Grade is < 1 or > 4 || !validPoint(marker.Point) ||
-                    !CheckpointNumber.Time(marker.Health) || marker.Health > DevelopmentVitals.BioExerciseHealth ||
+                    !CheckpointNumber.Time(marker.Health) || marker.Health > marker.MaximumHealth ||
                     !marker.ValidStatus()) return null;
                 exercise.markers.Add(marker.Copy());
             }
@@ -82,26 +97,37 @@ namespace TaskForce.Rts
         internal Guid Id { get; }
         internal Vector3 Point { get; }
         internal int Grade { get; }
+        private readonly bool sustained;
+        private DevelopmentBurnTicker burn;
+        internal double MaximumHealth => sustained ? DevelopmentSupportState.SustainedExerciseHealth : DevelopmentVitals.BioExerciseHealth;
         internal double Health { get; private set; }
+        internal (int Stacks, int PerSecond, double Remaining) BurnStatus => burn?.Status ?? default;
         internal double ActionLockRemaining { get; private set; }
         internal int StormTicksLeft { get; private set; }
         private double nextStormTick;
         private int stormHealthLoss;
         internal double StormRemaining => StormTicksLeft > 0 ? nextStormTick + StormTicksLeft - 1 : 0;
 
-        internal DevelopmentBioMarker(Guid id, Vector3 point, int grade, double health)
+        internal DevelopmentBioMarker(Guid id, Vector3 point, int grade, bool sustained)
         {
             Id = id;
             Point = point;
             Grade = grade;
-            Health = health;
+            this.sustained = sustained;
+            Health = MaximumHealth;
         }
 
         internal void Apply(double amount)
         {
             Health = DevelopmentExerciseHealth.AfterLoss(Health, amount);
+            ClearEffectsIfDepleted();
+        }
+
+        private void ClearEffectsIfDepleted()
+        {
             if (Health <= 0)
             {
+                burn = null;
                 ActionLockRemaining = 0;
                 StormTicksLeft = 0;
                 nextStormTick = 0;
@@ -115,8 +141,20 @@ namespace TaskForce.Rts
             if (Health > 0) ActionLockRemaining = data.Duration;
         }
 
+        internal void ApplyPyro(DevelopmentRosterMember source, SkillRankData data)
+        {
+            Apply(data.AreaHealthLoss);
+            if (Health > 0)
+            {
+                burn ??= new DevelopmentBurnTicker();
+                burn.Attach(source, DevelopmentBurn.MaximumStacks);
+            }
+        }
+
         internal void ApplyStorm(SkillRankData data)
         {
+            if (data.DirectHealthLoss > 0) Apply(data.DirectHealthLoss);
+            if (Health <= 0) return;
             StormTicksLeft = (int)(data.Duration / data.Tick);
             nextStormTick = data.Tick;
             stormHealthLoss = data.AreaHealthLoss;
@@ -125,6 +163,12 @@ namespace TaskForce.Rts
         internal void Advance(double seconds)
         {
             ActionLockRemaining = Math.Max(0, ActionLockRemaining - seconds);
+            if (burn != null)
+            {
+                Health = burn.Advance(seconds, Health);
+                ClearEffectsIfDepleted();
+                if (BurnStatus.Stacks == 0) burn = null;
+            }
             if (StormTicksLeft == 0) return;
             nextStormTick -= seconds;
             while (StormTicksLeft > 0 && nextStormTick <= 0)
@@ -144,11 +188,12 @@ namespace TaskForce.Rts
             CheckpointNumber.Time(ActionLockRemaining) && ActionLockRemaining <= 2 &&
             (Health > 0 || (ActionLockRemaining == 0 && StormTicksLeft == 0)) &&
             (StormTicksLeft == 0 ? nextStormTick == 0 && stormHealthLoss == 0 :
-                StormTicksLeft is >= 1 and <= 3 && CheckpointNumber.Time(nextStormTick) && nextStormTick > 0 &&
-                nextStormTick <= 1 && stormHealthLoss is 2000 or 2500 or 3000 or 3500);
+                StormTicksLeft is >= 1 and <= 5 && CheckpointNumber.Time(nextStormTick) && nextStormTick > 0 &&
+                nextStormTick <= 1 && stormHealthLoss is 1000 or 1500 or 2000 or 2500 or 3000 or 3500);
 
-        internal DevelopmentBioMarker Copy() => new(Id, Point, Grade, Health)
+        internal DevelopmentBioMarker Copy() => new(Id, Point, Grade, sustained)
         {
+            Health = Health, burn = burn?.Copy(Health),
             ActionLockRemaining = ActionLockRemaining, StormTicksLeft = StormTicksLeft,
             nextStormTick = nextStormTick, stormHealthLoss = stormHealthLoss
         };
