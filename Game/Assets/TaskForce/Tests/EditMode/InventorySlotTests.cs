@@ -164,6 +164,26 @@ namespace TaskForce.Rts.Tests
             Assert.That(crate.Revision, Is.Zero);
         }
 
+        [Test]
+        public void SupportPickupShowsTheRecipientsLimitAndPreservesRejectedBundles()
+        {
+            var fuel = EquipmentContent.Find("fuel");
+            var first = new ItemInstance(fuel);
+            var second = new ItemInstance(fuel);
+            var bundle = new SupplyCrate(Vector3.zero, new[] { first, second }, 1);
+            var singleItemPack = new UnitInventory(1);
+            Assert.That(SupplyMarkers.DescribeSupportPickup(bundle, singleItemPack),
+                Does.Contain(UiText.Get("SupplyPreviewCounts", 2, 0, 1)).And.Contain(UiText.Get("InventoryFull")));
+            Assert.That(bundle.Take(singleItemPack, true, Vector3.zero), Is.EqualTo(SupplyActionResult.InventoryFull));
+            Assert.That(bundle.ItemCount, Is.EqualTo(2));
+
+            var member = Create();
+            Assert.That(SupplyMarkers.DescribeSupportPickup(bundle, member),
+                Does.Contain(UiText.Get("SupplyPreviewCounts", 2, 0, 2)).And.Contain(UiText.Get("SupplyPreviewFits")));
+            Assert.That(bundle.Take(member, true, Vector3.zero), Is.EqualTo(SupplyActionResult.Collected));
+            Assert.That(member.Drop(0, 2), Is.EqualTo(new[] { first, second }));
+        }
+
         [TestCase("gear.backpack")]
         [TestCase("gear.medical")]
         [TestCase("gear.energy")]

@@ -428,7 +428,7 @@ namespace TaskForce.Rts
                 if (definition != null && (AutomaticRecoveryItems.Classify(definition) != RecoveryItem.None ||
                     definition.Kind == ItemKind.InfectionCure || definition.Effect is ItemEffect.HealthUp or ItemEffect.Mobility))
                 {
-                    string stack = UiText.Get("InventoryCappedStack", text, row.Item2, definition.StackLimit);
+                    string stack = UiText.Get("InventoryCappedStack", text, row.Item2, inventory.GeneralStackLimit(definition));
                     storageLabels[index].text = UiText.Get(deposit ? "StorageDepositStack" : "StorageWithdrawStack", slot + 1, stack);
                 }
                 else

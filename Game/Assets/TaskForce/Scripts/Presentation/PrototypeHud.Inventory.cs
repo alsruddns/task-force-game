@@ -444,12 +444,13 @@ namespace TaskForce.Rts
                 ItemKind.Passive when item.Definition.Effect == ItemEffect.EnergyPack =>
                     UiText.Get(inventorySubject.ActivePassiveItem(ItemEffect.EnergyPack) == item
                         ? "InventoryEnergyPackActive" : "InventoryEnergyPackSpare", name),
-                ItemKind.InventoryOnly => UiText.Get("InventoryOnlyStack", name, inventorySubject.Quantity(slot), item.Definition.StackLimit),
+                ItemKind.InventoryOnly => UiText.Get("InventoryOnlyStack", name, inventorySubject.Quantity(slot),
+                    inventorySubject.GeneralStackLimit(item.Definition)),
                 ItemKind.Active when item.Definition.Reusable => DescribeReusableSupport(item, name),
                 ItemKind.Active when item.Definition.Effect == ItemEffect.FlareTool => $"{name} ({item.Charges}/{EquipmentContent.LightToolCharges})",
                 ItemKind.Armor => UiText.Get("InventoryArmor", name, item.Definition.Level),
                 _ when item.Definition.HasRevisedStackLimit => UiText.Get("InventoryCappedStack", name,
-                    inventorySubject.Quantity(slot), item.Definition.StackLimit),
+                    inventorySubject.Quantity(slot), inventorySubject.GeneralStackLimit(item.Definition)),
                 _ => UiText.Get("InventoryStack", name, inventorySubject.Quantity(slot))
             };
         }

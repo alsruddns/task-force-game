@@ -116,7 +116,7 @@ namespace TaskForce.Rts
             var definition = At(source).Definition;
             var destination = At(target);
             if (destination != null && !destination.Definition.SameDefinition(definition)) return false;
-            if (quantity > StackLimit(definition) - Quantity(target)) return false;
+            if (quantity > GeneralStackLimit(definition) - Quantity(target)) return false;
             foreach (var item in RemoveBatch(source, quantity)) StoreAt(target, item);
             Changed?.Invoke();
             return true;
@@ -194,7 +194,7 @@ namespace TaskForce.Rts
                 }
             }
             long space = 0;
-            int limit = StackLimit(definition);
+            int limit = GeneralStackLimit(definition);
             for (int slot = 0; slot < generalCount; slot++)
             {
                 var existing = At(slot)?.Definition;
@@ -234,7 +234,8 @@ namespace TaskForce.Rts
             Changed?.Invoke();
         }
 
-        private int StackLimit(ItemDefinition definition) => HasEquipmentSlots || isStorage || sandboxPack || isCargo ? definition.StackLimit : 1;
+        internal int GeneralStackLimit(ItemDefinition definition) =>
+            HasEquipmentSlots || isStorage || sandboxPack || isCargo ? definition.StackLimit : 1;
 
         private void StoreMagazine(ItemInstance item)
         {

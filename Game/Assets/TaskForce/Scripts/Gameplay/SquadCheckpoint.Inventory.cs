@@ -144,7 +144,7 @@ namespace TaskForce.Rts
                 {
                     var item = ItemInstance.FromCheckpoint(row, resolve, ids, now, storage.isCargo ? 50 : 0);
                     if (item == null || (!storage.isCargo && !CanStoreInContainer(item.Definition)) ||
-                        saved.Length > item.Definition.StackLimit ||
+                        saved.Length > storage.GeneralStackLimit(item.Definition) ||
                         (storage.At(slot) is ItemInstance first && !first.Definition.SameDefinition(item.Definition))) return null;
                     storage.StoreAt(slot, item);
                 }
@@ -165,6 +165,7 @@ namespace TaskForce.Rts
             {
                 var saved = data.slots[slot]?.items;
                 if (saved == null || (slot >= PrimarySlot && saved.Length > 1)) return null;
+                // Preserve member stacks saved before their item limits were reduced.
                 foreach (var itemData in saved)
                 {
                     var item = ItemInstance.FromCheckpoint(itemData, resolve, ids, now,
@@ -175,8 +176,8 @@ namespace TaskForce.Rts
                         slot == PrimarySlot ? definition.Kind != ItemKind.Primary :
                         slot == ArmorSlot ? definition.Kind != ItemKind.Armor :
                         (definition.Kind is ItemKind.Primary or ItemKind.Armor or ItemKind.Magazine) ||
-                        saved.Length > definition.CheckpointStackLimit || (result.At(slot) is ItemInstance first &&
-                            !first.Definition.SameDefinition(definition))) return null;
+                        saved.Length > Math.Max(result.GeneralStackLimit(definition), definition.CheckpointStackLimit) ||
+                        (result.At(slot) is ItemInstance first && !first.Definition.SameDefinition(definition))) return null;
                     result.StoreAt(slot, item);
                 }
             }

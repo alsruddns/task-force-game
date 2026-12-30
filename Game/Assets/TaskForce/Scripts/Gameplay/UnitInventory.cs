@@ -24,7 +24,7 @@ namespace TaskForce.Rts
             {
                 var definition = resolve(item.id);
                 if (!IsSandboxRecovery(definition) || (uint)item.slot >= pack.Capacity || pack.At(item.slot) != null ||
-                    item.quantity <= 0 || item.quantity > definition.StackLimit) return null;
+                    item.quantity <= 0 || item.quantity > pack.GeneralStackLimit(definition)) return null;
                 for (int i = 0; i < item.quantity; i++) pack.StoreAt(item.slot, new ItemInstance(definition));
             }
             return pack;
@@ -162,7 +162,7 @@ namespace TaskForce.Rts
                 }
                 if (current.Id != definition.Id) continue;
                 if (!current.SameDefinition(definition)) return -1;
-                if (stack < 0 && slots[i].Count < StackLimit(definition)) stack = i;
+                if (stack < 0 && slots[i].Count < GeneralStackLimit(definition)) stack = i;
             }
             return stack >= 0 ? stack : open;
         }
