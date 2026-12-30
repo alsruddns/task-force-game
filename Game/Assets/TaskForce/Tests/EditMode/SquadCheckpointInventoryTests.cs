@@ -237,6 +237,58 @@ namespace TaskForce.Rts.Tests
                 new HashSet<Guid>(), 100), Is.Null);
         }
 
+        [Test]
+        public void FuelCargoKeepsTwoPerNewStackAndRestoresExistingIds()
+        {
+            var definition = InventoryCatalog.FindPickup("fuel");
+            Assert.That(definition.Effect, Is.EqualTo(ItemEffect.Fuel));
+            Assert.That(definition.StackLimit, Is.EqualTo(2));
+            Assert.That(definition.Installation, Is.Null);
+            Assert.That(definition.NeedsPoint, Is.False);
+            Assert.That(definition.Reusable, Is.False);
+
+            var source = new UnitInventory("rifleman", new CombatArmor());
+            var recipient = new UnitInventory("rifleman", new CombatArmor());
+            var items = Enumerable.Range(0, 3).Select(_ => new ItemInstance(definition)).ToArray();
+            foreach (var item in items)
+            {
+                var pile = new SupplyCrate(Vector3.zero, new[] { item }, 1, SupplySource.Farm);
+                Assert.That(pile.Take(source, true, Vector3.zero), Is.EqualTo(SupplyActionResult.Collected));
+                Assert.That(pile.ItemCount, Is.Zero);
+            }
+            Assert.That(source.ItemsAt(0), Is.EqualTo(items.Take(2)));
+            Assert.That(source.At(1), Is.SameAs(items[2]));
+            Assert.That(source.MoveGeneral(1, 0, 1), Is.False);
+            Assert.That(source.TransferTo(recipient, 0, 2), Is.True);
+            var dropped = recipient.Drop(0, 1);
+            var ground = new SupplyCrate(Vector3.zero, dropped, 1, SupplySource.Dropped);
+            var savedGround = JsonUtility.FromJson<SupplyCheckpoint>(JsonUtility.ToJson(ground.CaptureSupply(20, 1)));
+            Assert.That(savedGround.Valid, Is.True);
+            var groundItem = ItemInstance.FromCheckpoint(savedGround.items.Single(), Find, new HashSet<Guid>(), 100, 0);
+            var restoredGround = SupplyCrate.RestorePreview(savedGround, new[] { groundItem });
+            Assert.That(restoredGround.EntityId, Is.EqualTo(ground.EntityId));
+            Assert.That(groundItem.InstanceId, Is.EqualTo(dropped[0].InstanceId));
+            Assert.That(restoredGround.Take(source, true, Vector3.zero), Is.EqualTo(SupplyActionResult.Collected));
+            Assert.That(source.Count("fuel"), Is.EqualTo(2));
+            Assert.That(recipient.Count("fuel"), Is.EqualTo(1));
+
+            var saved = source.CaptureInventory(20);
+            var restored = UnitInventory.FromCheckpoint(saved, "rifleman", false, false, Find, new HashSet<Guid>(), 100);
+            Assert.That(restored.Count("fuel"), Is.EqualTo(2));
+            for (int slot = 0; slot < UnitInventory.GeneralSlots; slot++)
+                Assert.That(restored.ItemsAt(slot).Select(item => item.InstanceId),
+                    Is.EqualTo(source.ItemsAt(slot).Select(item => item.InstanceId)));
+
+            var olderStack = Enumerable.Range(0, 5).Select(_ => new ItemInstance(definition).CaptureItem(20)).ToArray();
+            saved.slots[0].items = olderStack;
+            saved.slots[1].items = Array.Empty<ItemCheckpoint>();
+            var older = UnitInventory.FromCheckpoint(saved, "rifleman", false, false, Find, new HashSet<Guid>(), 100);
+            Assert.That(older.ItemsAt(0).Select(item => item.InstanceId.ToString("N")), Is.EqualTo(olderStack.Select(item => item.id)));
+            Assert.That(older.TryStore(new ItemInstance(definition)), Is.True);
+            Assert.That(older.Quantity(0), Is.EqualTo(5));
+            Assert.That(older.Quantity(1), Is.EqualTo(1));
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void FieldLightStacksRetainEachIdentityAndStateInLegacyAndCurrentRows(bool distinctState)

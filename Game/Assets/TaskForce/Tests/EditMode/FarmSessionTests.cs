@@ -177,6 +177,62 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void FuelUsesItsExistingSpecialTicketsWithoutChangingLegacyReplay()
+        {
+            const int seed = 123;
+            var entry = FarmPolicy.ApprovedSpecialSupplies.Single(candidate => candidate.id == "fuel");
+            Assert.That((entry.weight, entry.quantity), Is.EqualTo((10, 1)));
+            Assert.That(FarmPolicy.ApprovedSpecialSupplies.Sum(candidate => candidate.weight), Is.EqualTo(100));
+
+            var policy = new FarmPolicy();
+            var current = new FarmSession(policy, 7, seed, approvedSpecialSupplies: true);
+            current.BeginLootLedger(true, 0, 0);
+            var original = current.Capture(new CheckpointRandom(seed));
+            Assert.That(original.specialSupplyVersion, Is.EqualTo(2));
+            original.specialSupplyVersion = 1;
+            var legacy = current.RestorePreview(original);
+            Assert.That(legacy, Is.Not.Null);
+
+            var currentIds = new List<string>();
+            var legacyIds = new List<string>();
+            Assert.That(current.Advance(0, (_, _, _) => null, Record(currentIds)), Is.True);
+            Assert.That(legacy.Advance(0, (_, _, _) => null, Record(legacyIds)), Is.True);
+            int fuel = currentIds.Count(id => id == "fuel");
+            Assert.That(fuel, Is.GreaterThan(0));
+            Assert.That(currentIds.Where(id => id != "fuel"), Is.EqualTo(legacyIds));
+            Assert.That(legacy.SpecialSkippedFuel, Is.EqualTo(fuel));
+            Assert.That(current.SpecialSkippedFuel, Is.Zero);
+            Assert.That(current.SpecialSkippedUnavailable, Is.EqualTo(legacy.SpecialSkippedUnavailable));
+            Assert.That(current.SpecialPlaced + current.SpecialSkippedUnavailable, Is.EqualTo(20));
+
+            var reopened = legacy.RestorePreview(current.Capture(new CheckpointRandom(seed)));
+            Assert.That(reopened, Is.Not.Null);
+            var resumed = new List<string>();
+            var continuous = new List<string>();
+            Assert.That(reopened.Advance(209.99, (_, _, _) => null, Record(resumed)), Is.False);
+            Assert.That(reopened.Advance(210, (_, _, _) => null, Record(resumed)), Is.True);
+            Assert.That(current.Advance(210, (_, _, _) => null, Record(continuous)), Is.True);
+            Assert.That(resumed, Is.EqualTo(continuous));
+            Assert.That(reopened.SpecialPlaced + reopened.SpecialSkippedUnavailable, Is.EqualTo(40));
+            var specialLedger = reopened.LootLedgerSnapshot().scheduled[(int)LootGroup.Special];
+            Assert.That(specialLedger.Attempts, Is.EqualTo(40));
+            Assert.That(specialLedger.piles, Is.EqualTo(reopened.SpecialPlaced));
+
+            static Func<FarmSession.Roll, FarmSession.Candidate, FarmPlacement> Record(List<string> ids) =>
+                (roll, candidate) =>
+                {
+                    Assert.That(roll.Group, Is.EqualTo("special-supplies"));
+                    if (roll.Category == "fuel")
+                    {
+                        Assert.That(roll.Quantity, Is.EqualTo(1));
+                        Assert.That(candidate.Definition, Is.SameAs(InventoryCatalog.FindPickup("fuel")));
+                    }
+                    ids.Add(roll.Category);
+                    return FarmPlacement.Spawned;
+                };
+        }
+
+        [Test]
         public void ApprovedOtherEquipmentReplacesLegacyDrawsAndRestoresItsOwnPolicy()
         {
             var policy = new FarmPolicy();

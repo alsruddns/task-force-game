@@ -43,7 +43,9 @@ namespace TaskForce.Rts
         private readonly int regions;
         private CheckpointRandom random;
         private int next;
-        private bool approvedBasicSupply, approvedInstallations, approvedOtherEquipment, approvedSpecialSupplies;
+        private bool approvedBasicSupply, approvedInstallations, approvedOtherEquipment;
+        // Version 1 reserved fuel tickets. Version 2 places fuel without changing the draw table.
+        private int specialSupplyVersion;
         private bool approvedEquipment, reserveApprovedParts;
         private FarmLootLedger lootLedger;
         private Dictionary<string, int> armorTierThree = new(StringComparer.Ordinal);
@@ -79,7 +81,7 @@ namespace TaskForce.Rts
 
         internal string DiagnosticRoundTag(int seconds)
         {
-            if (!(approvedBasicSupply && approvedInstallations && approvedOtherEquipment && approvedSpecialSupplies &&
+            if (!(approvedBasicSupply && approvedInstallations && approvedOtherEquipment && specialSupplyVersion > 0 &&
                 approvedEquipment && reserveApprovedParts)) return "legacy_or_partial";
             if (seconds < ScheduledLootSession.TierThreeAt) return "approved_115";
             return seconds - policy.intervalSeconds < ScheduledLootSession.TierThreeAt
@@ -138,7 +140,7 @@ namespace TaskForce.Rts
             this.approvedBasicSupply = approvedBasicSupply;
             this.approvedInstallations = approvedInstallations;
             this.approvedOtherEquipment = approvedOtherEquipment;
-            this.approvedSpecialSupplies = approvedSpecialSupplies;
+            specialSupplyVersion = approvedSpecialSupplies ? 2 : 0;
             this.approvedEquipment = approvedEquipment;
             this.reserveApprovedParts = reserveApprovedParts;
             if (fixedGenerators < 0 || fixedGenerators > policy.generatorLimit)
@@ -157,7 +159,7 @@ namespace TaskForce.Rts
             otherEquipmentPlaced = OtherEquipmentPlaced, otherEquipmentTierThree = otherEquipmentTierThree
                 .OrderBy(entry => entry.Key, StringComparer.Ordinal)
                 .Select(entry => new ScheduledLootCheckpoint.ItemSuccess { id = entry.Key, count = entry.Value }).ToArray(),
-            specialSupplyVersion = approvedSpecialSupplies ? 1 : 0, specialPlaced = SpecialPlaced,
+            specialSupplyVersion = this.specialSupplyVersion, specialPlaced = SpecialPlaced,
             specialSkippedUnavailable = SpecialSkippedUnavailable, specialSkippedFuel = SpecialSkippedFuel,
             specialUnplaced = SpecialUnplaced,
             equipmentVersion = approvedEquipment ? 1 : 0, armorPlaced = ArmorPlaced,
@@ -174,11 +176,12 @@ namespace TaskForce.Rts
             var ledger = saved?.lootLedger;
             // JsonUtility gives saves written before the ledger a default, empty nested object.
             if (ledger?.IsEmptySerializationPlaceholder == true) ledger = null;
-            if (saved?.Valid != true || !ValidLootLedger(saved, ledger) || !ValidEquipmentCounts(saved) || !ValidPartsReservations(saved) || saved.specialSupplyVersion is < 0 or > 1 ||
+            if (saved?.Valid != true || !ValidLootLedger(saved, ledger) || !ValidEquipmentCounts(saved) || !ValidPartsReservations(saved) || saved.specialSupplyVersion is < 0 or > 2 ||
                 saved.specialPlaced < 0 || saved.specialSkippedUnavailable < 0 || saved.specialSkippedFuel < 0 ||
+                (saved.specialSupplyVersion == 2 && saved.specialSkippedFuel != 0) ||
                 saved.specialUnplaced < 0 || saved.specialUnplaced > saved.unplaced ||
                 (long)saved.specialPlaced + saved.specialSkippedUnavailable + saved.specialSkippedFuel + saved.specialUnplaced !=
-                    (saved.specialSupplyVersion == 1 ? (long)saved.cycles * ScheduledLootSession.SlotCount(LootGroup.Special, 0) : 0) ||
+                    (saved.specialSupplyVersion > 0 ? (long)saved.cycles * ScheduledLootSession.SlotCount(LootGroup.Special, 0) : 0) ||
                 saved.basicSupplyVersion is < 0 or > 1 ||
                 saved.next != (long)saved.cycles * policy.intervalSeconds ||
                 saved.guaranteed != (saved.basicSupplyVersion == 1
@@ -217,7 +220,7 @@ namespace TaskForce.Rts
             restored.approvedInstallations = saved.installationVersion == 1;
             restored.approvedOtherEquipment = saved.otherEquipmentVersion == 1;
             restored.OtherEquipmentPlaced = saved.otherEquipmentPlaced;
-            restored.approvedSpecialSupplies = saved.specialSupplyVersion == 1;
+            restored.specialSupplyVersion = saved.specialSupplyVersion;
             restored.SpecialPlaced = saved.specialPlaced;
             restored.SpecialSkippedUnavailable = saved.specialSkippedUnavailable;
             restored.SpecialSkippedFuel = saved.specialSkippedFuel;
@@ -253,7 +256,7 @@ namespace TaskForce.Rts
                 (!ledger.fixedKnown && ledger.fixedSupplies.piles != 0))
                 return false;
 
-            bool[] active = { saved.basicSupplyVersion == 1, saved.specialSupplyVersion == 1, saved.equipmentVersion == 1,
+            bool[] active = { saved.basicSupplyVersion == 1, saved.specialSupplyVersion > 0, saved.equipmentVersion == 1,
                 saved.partsReservationVersion == 1, saved.otherEquipmentVersion == 1, saved.installationVersion == 1 };
             long placed = ledger.legacy.piles;
             for (int i = 0; i < ledger.scheduled.Length; i++)
@@ -338,7 +341,7 @@ namespace TaskForce.Rts
                 if (approvedInstallations) GenerateInstallations(seconds, level, resolve, place);
                 else if (placeSupport != null) Spawned += placeSupport(seconds);
                 if (approvedOtherEquipment) GenerateOtherEquipment(seconds, place);
-                if (approvedSpecialSupplies) GenerateSpecialSupplies(seconds, place);
+                if (specialSupplyVersion > 0) GenerateSpecialSupplies(seconds, place);
                 if (approvedEquipment) GenerateApprovedArmor(seconds, resolve, place);
                 if (reserveApprovedParts) RecordPartsReservations(seconds);
                 RoundBoundary?.Invoke(seconds, true);
@@ -402,14 +405,14 @@ namespace TaskForce.Rts
             for (int draw = 0; draw < ScheduledLootSession.SlotCount(LootGroup.Special, seconds); draw++)
             {
                 var entry = Pick(FarmPolicy.ApprovedSpecialSupplies, choices);
-                if (entry.id == "fuel")
+                if (entry.id == "fuel" && specialSupplyVersion == 1)
                 {
                     SpecialSkippedFuel++;
                     RecordLoot(LootGroup.Special, FarmPlacement.Unsupported);
                     continue;
                 }
-                // Only the two functional inventory lights are eligible in this release.
-                var item = entry.id is "flare" or "flare-tool" ? EquipmentContent.Find(entry.id) : null;
+                // Fuel is eligible as inventory cargo; the other reserved tickets stay unchanged.
+                var item = entry.id is "flare" or "flare-tool" or "fuel" ? EquipmentContent.Find(entry.id) : null;
                 if (item == null)
                 {
                     SpecialSkippedUnavailable++;
