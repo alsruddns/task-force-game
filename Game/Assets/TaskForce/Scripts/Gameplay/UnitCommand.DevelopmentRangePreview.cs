@@ -71,6 +71,11 @@ namespace TaskForce.Rts
             {
                 var (_, action, slot) = supportAim.Value;
                 if (member.ReadSkill(slot).Block != SkillResult.None) return null;
+                if (action is DevelopmentAction.ScoutMarker or DevelopmentAction.ScoutLeap &&
+                    DevelopmentRosterMember.ScoutSupportSkill(slot).TryRank(member.Progression, out var scout))
+                    return action == DevelopmentAction.ScoutMarker
+                        ? MapPointPreview(origin, cursor, scout.Range, scout.AreaRadius, requireFloor: true)
+                        : new DevelopmentRangePreview(origin, scout.Range, null, 0, "RangePreviewTravel");
                 if (action == DevelopmentAction.RadioNetwork &&
                     ClassSkills.RadioNetwork.TryRank(member.Progression, out var radio))
                     return MapPointPreview(origin, cursor, radio.Range, radio.AreaRadius, requireFloor: true);

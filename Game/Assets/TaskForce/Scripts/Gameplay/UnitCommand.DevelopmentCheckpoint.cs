@@ -42,12 +42,12 @@ namespace TaskForce.Rts
             }
             EndDevelopmentTraining();
             if (BeginDevelopmentTraining(restored) && developmentEnvironmentParts.Restore(saved.EnvironmentParts) &&
-                ApplyDevelopmentPose(saved) && ApplyDevelopmentInstallations()) return restored;
+                ApplyDevelopmentPose(saved) && ApplyDevelopmentInstallations() && RestoreDevelopmentScoutMarkers()) return restored;
 
             EndDevelopmentTraining();
             if (previous != null && BeginDevelopmentTraining(previous) &&
-                developmentEnvironmentParts.Restore(previousSnapshot.EnvironmentParts) && ApplyDevelopmentPose(previousSnapshot))
-                ApplyDevelopmentInstallations();
+                developmentEnvironmentParts.Restore(previousSnapshot.EnvironmentParts) && ApplyDevelopmentPose(previousSnapshot) &&
+                ApplyDevelopmentInstallations()) RestoreDevelopmentScoutMarkers();
             return null;
         }
 

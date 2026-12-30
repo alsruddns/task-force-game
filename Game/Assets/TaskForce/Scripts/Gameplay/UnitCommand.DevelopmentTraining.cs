@@ -191,6 +191,7 @@ namespace TaskForce.Rts
         internal void EndDevelopmentTraining()
         {
             if (trainingRoster == null) return;
+            StopDevelopmentScoutMarkers();
             StopDevelopmentInstallations();
             StopDevelopmentSupply();
             developmentEnvironmentParts.ReturnToBaseline();

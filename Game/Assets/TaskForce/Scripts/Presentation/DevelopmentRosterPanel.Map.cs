@@ -29,6 +29,9 @@ namespace TaskForce.Rts
 
             SquadUnit nearest = null;
             float distance = 7f * 7f;
+            foreach (var marker in command.DevelopmentReveals)
+                if (UnitCommand.IsDevelopmentScoutMarker(marker.Owner))
+                    DrawDevelopmentMapMarker(map, bounds, marker.Center, "○", UiText.Get("InstallationReconRadar"));
             foreach (var unit in command.DevelopmentTrainingUnits)
             {
                 if (!unit.isActiveAndEnabled || unit.HasExtracted) continue;
@@ -55,6 +58,9 @@ namespace TaskForce.Rts
             }
             if (command.DevelopmentPublicRescuePoint is Vector3 rescue)
                 DrawDevelopmentMapMarker(map, bounds, rescue, "◇", Local("구조선", "Rescue boat"));
+            foreach (var marker in command.DevelopmentReveals)
+                if (UnitCommand.IsDevelopmentScoutMarker(marker.Owner))
+                    DrawDevelopmentMapMarker(map, bounds, marker.Center, "○", UiText.Get("InstallationReconRadar"));
             foreach (var unit in command.DevelopmentTrainingUnits)
             {
                 if (!unit.isActiveAndEnabled || unit.HasExtracted) continue;

@@ -60,7 +60,7 @@ namespace TaskForce.Rts
                 message = command.BeginDevelopmentSupport(slot.Value)
                     ? Local("접촉 거리 안의 훈련 대원을 선택하세요.", "Choose a training member within contact range.")
                     : SkillMessage(SkillResult.Blocked);
-            else if (member.ReadSkill(slot.Value) is { Block: SkillResult.None, Action: DevelopmentAction.RadioNetwork or DevelopmentAction.Binoculars or DevelopmentAction.FloorMove or DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise or DevelopmentAction.InfiltrationExercise })
+            else if (member.ReadSkill(slot.Value) is { Block: SkillResult.None, Action: DevelopmentAction.ScoutMarker or DevelopmentAction.ScoutLeap or DevelopmentAction.RadioNetwork or DevelopmentAction.Binoculars or DevelopmentAction.FloorMove or DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise or DevelopmentAction.InfiltrationExercise })
                 message = command.BeginDevelopmentSupport(slot.Value)
                     ? Local("맵에서 위치를 선택하세요.", "Choose a map location.") : SkillMessage(SkillResult.Blocked);
             else if (member.ReadSkill(slot.Value).Action == DevelopmentAction.OverchargeExercise)
@@ -104,6 +104,24 @@ namespace TaskForce.Rts
                 var status = member.ReadSkill(slot);
                 if (member.HasLegacySupportResources && status.Action == DevelopmentAction.Binoculars)
                     text = $"{key} · {UiText.Get(member.BinocularSkill.LabelKey)}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";
+                if (status.Action is DevelopmentAction.ScoutMarker or DevelopmentAction.ScoutLeap)
+                {
+                    var skill = DevelopmentRosterMember.ScoutSupportSkill(slot);
+                    string title = UiText.Get(skill.LabelKey);
+                    text = $"{key} · {title}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";
+                    if (skill.TryRank(member.Progression, out var scout))
+                    {
+                        if (status.Action == DevelopmentAction.ScoutLeap)
+                            detail = UiText.Get("SkillReconLeapTooltip", title, scout.Range, scout.Energy, scout.Cooldown);
+                        else
+                        {
+                            var (active, next) = command.DevelopmentScoutMarkers(member.Member.Id);
+                            detail = $"{title} · {scout.Range:0}m · {scout.AreaRadius:0}m / {scout.Duration:0}s · MP {scout.Energy} · {scout.Cooldown:0}s CD" +
+                                "\n" + UiText.Get("SkillReconRadarActive", active, Encounter.ReconRadarLimit);
+                            if (next > 0) detail += "\n" + UiText.Get("SkillReconRadarNextExpiry", System.Math.Ceiling(next));
+                        }
+                    }
+                }
                 if (status.Action == DevelopmentAction.Barricade)
                 {
                     text = $"{key} · {UiText.Get(ClassSkills.EngineerBarricade.LabelKey)}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";

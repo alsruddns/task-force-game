@@ -5,7 +5,7 @@ namespace TaskForce.Rts
     internal enum DevelopmentAction
     {
         Unavailable, Passive, SelfAid, PyroShield, PyroMovement, BioRecovery, BioProtection,
-        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer, MarksmanAura, Binoculars, FloorMove, BioExercise, PhaseExercise, StormExercise, PyroExercise, InfiltrationExercise, OverchargeExercise, MedicAid, Revival, RadioNetwork, RadioSupply, MedicRecovery, MedicMovement, Barricade
+        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer, MarksmanAura, Binoculars, FloorMove, BioExercise, PhaseExercise, StormExercise, PyroExercise, InfiltrationExercise, OverchargeExercise, MedicAid, Revival, RadioNetwork, RadioSupply, MedicRecovery, MedicMovement, Barricade, ScoutMarker, ScoutLeap
     }
 
     internal readonly struct DevelopmentSkillStatus
@@ -125,6 +125,7 @@ namespace TaskForce.Rts
         internal DevelopmentSkillStatus ReadSkill(GrowthSkill slot, bool selfAid = false)
         {
             var action = ActionFor(slot, selfAid);
+            if (action is DevelopmentAction.ScoutMarker or DevelopmentAction.ScoutLeap) return ReadScoutSupport(slot, action);
             if (action == DevelopmentAction.Barricade) return ReadBarricadeSkill();
             if (action is DevelopmentAction.RadioNetwork or DevelopmentAction.RadioSupply)
                 return ReadRadioSkill(slot, action);
@@ -195,6 +196,8 @@ namespace TaskForce.Rts
                 (ClassSkills.Medic, GrowthSkill.R) => DevelopmentAction.Revival,
                 (ClassSkills.Radio, GrowthSkill.W) => DevelopmentAction.RadioNetwork,
                 (ClassSkills.Radio, GrowthSkill.Training) => DevelopmentAction.RadioSupply,
+                (ClassSkills.Scout, GrowthSkill.W) => DevelopmentAction.ScoutMarker,
+                (ClassSkills.Scout, GrowthSkill.R) => DevelopmentAction.ScoutLeap,
                 (ClassSkills.Scout, GrowthSkill.Training) => DevelopmentAction.Binoculars,
                 _ => DevelopmentAction.Unavailable
             };

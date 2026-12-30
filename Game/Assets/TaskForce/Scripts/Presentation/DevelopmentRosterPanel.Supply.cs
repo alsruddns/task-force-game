@@ -95,7 +95,7 @@ namespace TaskForce.Rts
             {
                 if (!eligible || !command.CanInteractDevelopmentInstallation(site)) continue;
                 GUILayout.BeginHorizontal();
-                GUILayout.Label($"{UiText.Get(site.Item.Definition.LabelKey)} · HP {site.Health:0}/{site.MaximumHealth:0}");
+                GUILayout.Label($"{UiText.Get(site.Item?.Definition.LabelKey ?? ClassSkills.EngineerBarricade.LabelKey)} · HP {site.Health:0}/{site.MaximumHealth:0}");
                 if (command.DevelopmentSkillMember?.Member.RoleId == ClassSkills.Engineer)
                 {
                     if (command.CanBeginDevelopmentRepair(site) &&
@@ -158,7 +158,7 @@ namespace TaskForce.Rts
                 var screen = camera.WorldToScreenPoint(site.transform.position + Vector3.up);
                 if (screen.z >= camera.nearClipPlane && !ContainsPointer(screen))
                     GUI.Box(new Rect(screen.x - 80, Screen.height - screen.y - 25, 160, 25),
-                        UiText.Get(site.Item.Definition.LabelKey));
+                        UiText.Get(site.Item?.Definition.LabelKey ?? ClassSkills.EngineerBarricade.LabelKey));
             }
             foreach (var pile in command.DevelopmentSupplies.Concat(command.DevelopmentFixedSupplies)
                 .Concat(command.DevelopmentScheduledSupplies).Concat(command.DevelopmentDroppedGear).GroupBy(crate => crate.Position))

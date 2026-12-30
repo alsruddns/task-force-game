@@ -40,8 +40,10 @@ namespace TaskForce.Rts
             if (DevelopmentTrainingPaused || member == null) return false;
             var status = member.ReadSkill(slot);
             if (status.Block != SkillResult.None || status.Action is not (DevelopmentAction.MedicAid or DevelopmentAction.MedicRecovery or DevelopmentAction.MedicMovement or
-                DevelopmentAction.Revival or DevelopmentAction.RadioNetwork or DevelopmentAction.Binoculars or DevelopmentAction.FloorMove or DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise or DevelopmentAction.InfiltrationExercise))
+                DevelopmentAction.Revival or DevelopmentAction.ScoutMarker or DevelopmentAction.ScoutLeap or DevelopmentAction.RadioNetwork or DevelopmentAction.Binoculars or DevelopmentAction.FloorMove or DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise or DevelopmentAction.InfiltrationExercise))
                 return false;
+            if (status.Action == DevelopmentAction.ScoutMarker &&
+                DevelopmentScoutMarkers(member.Member.Id).Active >= Encounter.ReconRadarLimit) return false;
             ClearDevelopmentPointAim();
             supportAim = (member, status.Action, slot);
             return true;
@@ -76,6 +78,8 @@ namespace TaskForce.Rts
             bool accepted = action switch
             {
                 DevelopmentAction.RadioNetwork => PrepareDevelopmentRadioNetwork(member, unit, point),
+                DevelopmentAction.ScoutMarker => TryPlaceDevelopmentScoutMarker(member, unit, point),
+                DevelopmentAction.ScoutLeap => TryDevelopmentScoutLeap(member, unit, point),
                 DevelopmentAction.Binoculars => member.UseBinoculars(origin, point, trainingRoster.Reveals, trainingRoster.Clock),
                 DevelopmentAction.FloorMove => member.UseFloorMove(() => TryDevelopmentFloorMove(unit, point, floor, member.FloorMoveRange)),
                 DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise or DevelopmentAction.InfiltrationExercise => TryDevelopmentAreaExercise(member, action, origin, point),
@@ -84,7 +88,7 @@ namespace TaskForce.Rts
             if (accepted)
             {
                 supportAim = null;
-                if (action == DevelopmentAction.Binoculars) InspectLatestDevelopmentReveal();
+                if (action is DevelopmentAction.Binoculars or DevelopmentAction.ScoutMarker) InspectLatestDevelopmentReveal();
             }
             return accepted;
         }

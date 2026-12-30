@@ -56,6 +56,7 @@ namespace TaskForce.Rts
         [System.Runtime.Serialization.OptionalField]
         internal DevelopmentMedicEffectsCheckpoint MedicEffects;
         [System.Runtime.Serialization.OptionalField] internal RechargeCheckpoint BarricadeRecharge;
+        [System.Runtime.Serialization.OptionalField] internal double ScoutMarkerRemaining, ScoutLeapRemaining;
         [System.Runtime.Serialization.OptionalField] internal bool PracticeInactive;
         [System.Runtime.Serialization.OptionalField] internal int? RevivalTarget;
         [System.Runtime.Serialization.OptionalField] internal int RevivalRank;
@@ -183,13 +184,23 @@ namespace TaskForce.Rts
                 return true;
             }
 
+            var scoutMarkerCounts = new Dictionary<int, int>();
             foreach (var reveal in saved.Reveals)
             {
                 if (reveal?.Valid != true || !reveal.planar || !validPoint(reveal.point) ||
                     !UniqueId(reveal.id, ids)) return null;
                 if (reveal.source == RevealSource.General)
                 {
-                    if (reveal.remaining > 5 || reveal.radius != 100) return null;
+                    if (UnitCommand.IsDevelopmentScoutMarker(reveal.owner))
+                    {
+                        if (!UnitCommand.TryReadDevelopmentScoutMarkerOwner(reveal.owner, out int owner) ||
+                            !roster.states.TryGetValue(owner, out var scout) || scout.Member.RoleId != ClassSkills.Scout ||
+                            !MatchesScoutMarker(scout, reveal)) return null;
+                        scoutMarkerCounts.TryGetValue(owner, out int markers);
+                        if (markers >= Encounter.ReconRadarLimit) return null;
+                        scoutMarkerCounts[owner] = markers + 1;
+                    }
+                    else if (reveal.remaining > 5 || reveal.radius != 100) return null;
                 }
                 else if (!MatchesInventoryLight("flare") && !MatchesInventoryLight("flare-tool")) return null;
 
@@ -205,6 +216,14 @@ namespace TaskForce.Rts
                 if (roster.Expedition == null || saved.Selected.Any(roster.Expedition.HasBoarded)) return null;
             }
             return roster.Start() == FormationIssue.None ? roster : null;
+        }
+
+        private static bool MatchesScoutMarker(DevelopmentRosterMember owner, RevealCheckpoint reveal)
+        {
+            for (int rank = 1; rank <= owner.Progression.SkillRank(GrowthSkill.W); rank++)
+                if (ClassSkills.ReconRadar.TryGetRank(rank, out var data) && reveal.radius == data.AreaRadius &&
+                    reveal.remaining <= data.Duration) return true;
+            return false;
         }
 
         private static bool UniqueId(string id, HashSet<Guid> ids) =>
@@ -225,6 +244,7 @@ namespace TaskForce.Rts
             Radio = CaptureRadio(),
             MedicEffects = CaptureMedicEffects(),
             BarricadeRecharge = CaptureBarricadeRecharge(),
+            ScoutMarkerRemaining = ScoutSupportCooldown(GrowthSkill.W), ScoutLeapRemaining = ScoutSupportCooldown(GrowthSkill.R),
             PracticeInactive = PracticeInactive, RevivalTarget = RevivalTarget,
             RevivalCooldown = RevivalCooldown, RevivalRemaining = RevivalRemaining, RevivalRank = revivalRank,
             FloorMoveRemaining = CheckpointNumber.Remaining(floorMoveReadyAt, clock),
@@ -283,7 +303,8 @@ namespace TaskForce.Rts
             if (row.Stamina > state.StaminaCapacity || !state.RestoreArmorShield(row.ArmorShield) ||
                 !state.RestoreLegacySupport(row.LegacySupport) || !state.RestoreDevelopmentStatuses(row) ||
                 !state.RestoreRevival(row) || !state.RestoreRadio(row.Radio, validPoint) ||
-                !state.RestoreMedicEffects(row.MedicEffects) || !state.RestoreBarricadeRecharge(row.BarricadeRecharge)) return null;
+                !state.RestoreMedicEffects(row.MedicEffects) || !state.RestoreBarricadeRecharge(row.BarricadeRecharge) ||
+                !state.RestoreScoutSupport(row)) return null;
             state.floorMoveReadyAt = row.FloorMoveRemaining;
             return state;
         }
