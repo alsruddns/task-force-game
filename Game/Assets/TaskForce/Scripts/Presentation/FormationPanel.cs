@@ -219,7 +219,9 @@ namespace TaskForce.Rts
             if (memberNames != null)
                 foreach (var name in memberNames) name.textComponent.font = UiText.UserInputFont;
             ((Text)teamName.placeholder).text = UiText.Get("TeamName");
-            title.text = UiText.Get(command.QaRolePreview ? "FormationQaAllRoles" : "FormationTitle");
+            title.text = command.QaRolePreview
+                ? UiText.Get("FormationQaAllRoles", settings.roles.Length)
+                : UiText.Get("FormationTitle");
             RefreshMatchHistory();
             capacity.text = UiText.Get("TrainingMap", settings.maxSquadSize);
             language.GetComponentInChildren<Text>().text = UiText.LanguageButtonLabel;

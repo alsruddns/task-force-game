@@ -156,7 +156,7 @@ namespace TaskForce.Rts
             ["QaSkillsLevelGate"] = ("{0} rank {1}+ · Level {2}+", "{0} {1}단계 이상 · 레벨 {2} 이상"),
             ["QaSkillsActive"] = ("Active", "직접 사용"),
             ["QaSkillsUseNote"] = ("Active skills retain their MP, cooldown and target requirements.", "직접 사용 스킬에는 기존 MP·재사용·대상 조건이 적용됩니다."),
-            ["FormationQaAllRoles"] = ("QA · All 9 classes", "QA · 9병과 선택"),
+            ["FormationQaAllRoles"] = ("QA · All {0} classes", "QA · {0}병과 선택"),
             ["FormationTitle"] = ("Squad formation", "분대 편성"),
             ["FormationEmptySlot"] = ("#{0} Empty", "#{0} 빈 슬롯"),
             ["FormationUnlockRole"] = ("{0} · {1} XP", "{0} · {1} XP"),

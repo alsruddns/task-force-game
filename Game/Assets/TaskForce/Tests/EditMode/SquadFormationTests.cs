@@ -40,6 +40,9 @@ namespace TaskForce.Tests.EditMode
             var roster = new SquadFormation(setup) { TeamName = "QA roster" };
             var profile = new TraitProfile(300);
             string before = profile.Encode();
+            Assert.That(setup.FindRole(engineer.id), Is.SameAs(engineer));
+            Assert.That(setup.FindRole("Engineer"), Is.Null);
+            Assert.That(roster.TryAdd("Engineer"), Is.EqualTo(FormationIssue.UnknownRole));
             Assert.That(roster.TryAdd(engineer.id), Is.EqualTo(FormationIssue.None));
             Assert.That(roster.SetLeader(roster.Members[0]), Is.True);
             Assert.That(roster.RolesAvailable(profile, setup), Is.False);

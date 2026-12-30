@@ -57,7 +57,7 @@ namespace TaskForce.Rts
             string id;
             Func<bool> pin;
             if (encyclopediaTab == 2 &&
-                Array.Find(settings.roles, candidate => candidate != null && candidate.id == entryId && candidate.unlockExperience > 0) is FormationSettings.Role role)
+                settings.FindRole(entryId) is { unlockExperience: > 0 } role)
             {
                 id = TraitProfile.RoleGoalPrefix + role.id;
                 pin = () => traitProfile.PinRoleGoal(role);

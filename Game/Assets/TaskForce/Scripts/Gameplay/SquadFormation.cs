@@ -86,7 +86,7 @@ namespace TaskForce.Rts
 
         internal FormationIssue TryAdd(string roleId, int? presetId = null)
         {
-            var role = Array.Find(settings.roles, candidate => candidate.id == roleId);
+            var role = settings.FindRole(roleId);
             if (role == null) return FormationIssue.UnknownRole;
             if (members.Count >= settings.maxSquadSize) return FormationIssue.MapFull;
             if (members.Count(member => member.RoleId == roleId) >= role.limit) return FormationIssue.RoleLimit;
@@ -106,7 +106,7 @@ namespace TaskForce.Rts
             if (members.Count > current.maxSquadSize) return false;
             foreach (var group in members.GroupBy(member => member.RoleId))
             {
-                var role = Array.Find(current.roles, candidate => candidate.id == group.Key);
+                var role = current.FindRole(group.Key);
                 if (role == null || group.Count() > role.limit ||
                     (!qaRolePreview && role.unlockExperience > 0 && profile?.HasRole(role) != true)) return false;
             }

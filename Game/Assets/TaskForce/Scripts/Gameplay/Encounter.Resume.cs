@@ -16,7 +16,7 @@ namespace TaskForce.Rts
             foreach (var member in resume.Squad)
             {
                 if (!existing.ContainsKey(member.State.unitId) ||
-                    !formation.roles.Any(role => role.id == member.State.role) ||
+                    formation.FindRole(member.State.role) == null ||
                     member.State.deferred.Skip(1).Any(order => order.stage != 0)) return CheckpointStatus.Corrupt;
             }
 

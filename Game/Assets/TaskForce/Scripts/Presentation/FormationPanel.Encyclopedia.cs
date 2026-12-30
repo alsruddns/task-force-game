@@ -412,7 +412,7 @@ namespace TaskForce.Rts
         {
             string method = definition.RequiresHellClear
                 ? UiText.Get("EncyclopediaHell", UiText.Role(definition.RequiredRole,
-                    settings.roles.FirstOrDefault(role => role.id == definition.RequiredRole)?.label ?? definition.RequiredRole))
+                    settings.FindRole(definition.RequiredRole)?.label ?? definition.RequiredRole))
                 : UiText.Get("EncyclopediaXpUnlock", definition.UnlockExperience);
             string status = UiText.Get(traitProfile.IsUnlocked(definition.Trait) ? "EncyclopediaOwned" : "EncyclopediaLocked");
             string pending = definition.RuntimeAvailable ? "" : "\n" + UiText.Get("EncyclopediaPending");

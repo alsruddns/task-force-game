@@ -23,5 +23,11 @@ namespace TaskForce.Rts
         [Min(1)] public int maxSquadSize;
         [Min(1)] public int maxNameLength;
         public Role[] roles = Array.Empty<Role>();
+
+        internal Role FindRole(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            return Array.Find(roles, role => role != null && string.Equals(role.id, id, StringComparison.Ordinal));
+        }
     }
 }
