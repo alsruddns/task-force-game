@@ -109,6 +109,17 @@ namespace TaskForce.Rts
             return items.Length != 0;
         }
 
+        internal SupplyActionResult TakeCargo(UnitInventory inventory)
+        {
+            if (IsEmpty) return SupplyActionResult.EmptyCrate;
+            if (equipment == null) return TakeLoose(inventory);
+            if (!inventory.TryStore(equipment)) return SupplyActionResult.InventoryFull;
+            equipment = null;
+            IsEmpty = true;
+            Revision++;
+            return SupplyActionResult.Collected;
+        }
+
         internal SupplyActionResult TakeLoose(UnitInventory inventory)
         {
             if (IsEmpty || equipment != null) return SupplyActionResult.EmptyCrate;

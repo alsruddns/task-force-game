@@ -35,6 +35,8 @@ namespace TaskForce.Rts
                 flares = FlareVision.CaptureReveal(now), radar = reconRadar.CaptureReveal(now, installedRadars),
                 repairCompanions = repairCompanions.Count == 0 ? null :
                     repairCompanions.Values.Select(companion => companion.Capture()).ToArray(),
+                cargoCompanions = cargoCompanions.Count == 0 ? null :
+                    cargoCompanions.Values.Select(companion => companion.Capture(now)).ToArray(),
                 radioNetworks = CaptureRadioNetworks(now),
                 radioSurveys = radioSurveys.CaptureReveal(now),
                 environmentParts = CaptureEnvironmentParts(),
@@ -151,12 +153,22 @@ namespace TaskForce.Rts
                         !owners.TryGetValue(area.owner, out var owner) || owner.State.role != ClassSkills.Radio ||
                         !ValidRadioSurveyRadius(area.radius, owner.Progress.SkillRank(GrowthSkill.E))) return false;
 
-            if (saved.repairCompanions != null)
-                foreach (var group in saved.repairCompanions.GroupBy(row => row.owner, StringComparer.Ordinal))
+            var companions = (saved.repairCompanions ?? Array.Empty<RepairCompanionCheckpoint>())
+                .Select(row => (row.owner, row.position))
+                .Concat((saved.cargoCompanions ?? Array.Empty<CargoCompanionCheckpoint>())
+                    .Select(row => (row.owner, row.position)));
+            foreach (var group in companions.GroupBy(row => row.owner, StringComparer.Ordinal))
+            {
+                if (!owners.TryGetValue(group.Key, out var owner) || owner.State.role != ClassSkills.Engineer ||
+                    group.Count() > owner.Progress.SkillRank(GrowthSkill.R) ||
+                    group.Any(row => !supportMap.Bounds.Contains(MapRoute.Flat(row.position)))) return false;
+            }
+            if (saved.cargoCompanions != null)
+                foreach (var row in saved.cargoCompanions)
                 {
-                    if (!owners.TryGetValue(group.Key, out var owner) || owner.State.role != ClassSkills.Engineer ||
-                        group.Count() > owner.Progress.SkillRank(GrowthSkill.R) ||
-                        group.Any(row => !supportMap.Bounds.Contains(MapRoute.Flat(row.position)))) return false;
+                    var inventory = UnitInventory.RestoreCargoPack(row.slots, resolve, itemIds, now);
+                    if (inventory == null) return false;
+                    result.CargoCompanions.Add((row, inventory));
                 }
 
             result.RadioSurveys = FlareVision.RestorePreview(saved.radioSurveys ?? Array.Empty<RevealCheckpoint>(), now);

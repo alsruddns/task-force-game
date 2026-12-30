@@ -24,6 +24,7 @@ namespace TaskForce.Rts
         public RevealCheckpoint[] flares, radar, radioSurveys;
         public RadioNetworkCheckpoint[] radioNetworks;
         public RepairCompanionCheckpoint[] repairCompanions;
+        public CargoCompanionCheckpoint[] cargoCompanions;
         public SilenceAuraMarker silenceAura;
         public SilenceEntityCheckpoint silenceEntity;
         public FarmCheckpoint farm;
@@ -98,7 +99,22 @@ namespace TaskForce.Rts
                     if (row?.Valid != true || !WorldIdentity.Add(row.id, ids) || !units.Contains(row.owner) ||
                         (!string.IsNullOrEmpty(row.installation) && !placedIds.Contains(row.installation))) return false;
                 if (repairCompanions.GroupBy(row => row.owner, StringComparer.Ordinal)
-                    .Any(group => group.Count() > Encounter.RepairCompanionRoleLimit)) return false;
+                    .Any(group => group.Count() > Encounter.SupportCompanionRoleLimit)) return false;
+            }
+            if (cargoCompanions != null)
+            {
+                foreach (var row in cargoCompanions)
+                {
+                    if (row?.Valid != true || !WorldIdentity.Add(row.id, ids) || !units.Contains(row.owner)) return false;
+                    foreach (var slot in row.slots)
+                    {
+                        if (slot?.items == null) return false;
+                        foreach (var item in slot.items)
+                            if (!ItemCheckpoint.RegisterIds(item, ids)) return false;
+                    }
+                }
+                if (cargoCompanions.GroupBy(row => row.owner, StringComparer.Ordinal)
+                    .Any(group => group.Count() > Encounter.SupportCompanionRoleLimit)) return false;
             }
             foreach (var area in flares.Concat(radar))
                 if (area?.Valid != true || !WorldIdentity.Add(area.id, ids) ||
@@ -301,6 +317,7 @@ namespace TaskForce.Rts
         internal readonly Dictionary<string, RestoredMonster> Monsters = new(StringComparer.Ordinal);
         internal readonly Dictionary<string, SupplyCrate> Supplies = new(StringComparer.Ordinal);
         internal readonly Dictionary<string, RestoredInstallation> Installations = new(StringComparer.Ordinal);
+        internal readonly List<(CargoCompanionCheckpoint State, UnitInventory Inventory)> CargoCompanions = new();
         internal FlareVision Flares, Radar, RadioSurveys;
         internal FarmSession Farm;
         internal ScheduledLootSession ScheduledLoot;

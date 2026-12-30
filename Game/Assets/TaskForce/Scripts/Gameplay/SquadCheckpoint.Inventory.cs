@@ -122,18 +122,25 @@ namespace TaskForce.Rts
         };
 
         internal static UnitInventory RestoreStorage(InventorySlotCheckpoint[] rows,
+            Func<string, ItemDefinition> resolve, HashSet<Guid> ids, double now) =>
+            RestoreContainer(CreateStorage(), rows, resolve, ids, now);
+
+        internal static UnitInventory RestoreCargoPack(InventorySlotCheckpoint[] rows,
+            Func<string, ItemDefinition> resolve, HashSet<Guid> ids, double now) =>
+            RestoreContainer(CreateCargoPack(), rows, resolve, ids, now);
+
+        private static UnitInventory RestoreContainer(UnitInventory storage, InventorySlotCheckpoint[] rows,
             Func<string, ItemDefinition> resolve, HashSet<Guid> ids, double now)
         {
-            if (rows?.Length != StorageSlots) return null;
-            var storage = CreateStorage();
+            if (rows?.Length != storage.Capacity) return null;
             for (int slot = 0; slot < rows.Length; slot++)
             {
                 var saved = rows[slot]?.items;
                 if (saved == null) return null;
                 foreach (var row in saved)
                 {
-                    var item = ItemInstance.FromCheckpoint(row, resolve, ids, now, 0);
-                    if (item == null || !CanStoreInContainer(item.Definition) ||
+                    var item = ItemInstance.FromCheckpoint(row, resolve, ids, now, storage.isCargo ? 50 : 0);
+                    if (item == null || (!storage.isCargo && !CanStoreInContainer(item.Definition)) ||
                         saved.Length > item.Definition.StackLimit ||
                         (storage.At(slot) is ItemInstance first && !first.Definition.SameDefinition(item.Definition))) return null;
                     storage.StoreAt(slot, item);

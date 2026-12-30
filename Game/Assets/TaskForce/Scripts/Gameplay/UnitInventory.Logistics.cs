@@ -84,7 +84,7 @@ namespace TaskForce.Rts
 
         internal IEnumerable<ItemInstance[]> DrainStorage()
         {
-            if (!isStorage) yield break;
+            if (!isStorage && !isCargo) yield break;
             for (int slot = 0; slot < generalCount; slot++)
             {
                 int count = Quantity(slot);
@@ -150,17 +150,31 @@ namespace TaskForce.Rts
                 CanReceive(definition, items.Length, ignoreActiveUse: ignoreActiveUse);
         }
 
+        internal bool TransferCargoTo(UnitInventory target, int slot, int quantity)
+        {
+            if (!isCargo || target?.HasEquipmentSlots != true || quantity <= 0 || quantity > Quantity(slot)) return false;
+            var definition = At(slot).Definition;
+            if ((definition.Kind is ItemKind.Primary or ItemKind.Armor) && quantity != 1) return false;
+            if (!target.CanReceive(definition, quantity, allowEquipment: true)) return false;
+            target.Receive(RemoveBatch(slot, quantity));
+            Changed?.Invoke();
+            return true;
+        }
+
         private bool CanReceive(ItemDefinition definition, int quantity, bool allowEquipment = false, bool ignoreActiveUse = false)
         {
-            if (!definition.Compatible(role) || (!ignoreActiveUse && IsUsing)) return false;
-            switch (definition.Kind)
+            if ((!isCargo && !definition.Compatible(role)) || (!ignoreActiveUse && IsUsing)) return false;
+            if (!isCargo)
             {
-                case ItemKind.Magazine: return HasEquipmentSlots;
-                case ItemKind.Primary: return allowEquipment && HasEquipmentSlots && At(PrimarySlot) == null;
-                case ItemKind.Armor: return allowEquipment && HasEquipmentSlots && At(ArmorSlot) == null;
-                case ItemKind.MagazineBox:
-                    if (!HasEquipmentSlots && !isStorage) return false;
-                    break;
+                switch (definition.Kind)
+                {
+                    case ItemKind.Magazine: return HasEquipmentSlots;
+                    case ItemKind.Primary: return allowEquipment && HasEquipmentSlots && At(PrimarySlot) == null;
+                    case ItemKind.Armor: return allowEquipment && HasEquipmentSlots && At(ArmorSlot) == null;
+                    case ItemKind.MagazineBox:
+                        if (!HasEquipmentSlots && !isStorage) return false;
+                        break;
+                }
             }
             long space = 0;
             int limit = StackLimit(definition);
@@ -182,6 +196,11 @@ namespace TaskForce.Rts
             var kind = items[0].Definition.Kind;
             foreach (var item in items)
             {
+                if (isCargo)
+                {
+                    StoreAt(FindSupplySpace(item.Definition), item);
+                    continue;
+                }
                 switch (kind)
                 {
                     case ItemKind.Magazine: StoreMagazine(item); break;
@@ -194,11 +213,11 @@ namespace TaskForce.Rts
                     default: StoreAt(FindSupplySpace(item.Definition), item); break;
                 }
             }
-            if (kind is ItemKind.Primary or ItemKind.Armor) EquipmentChanged?.Invoke();
+            if (!isCargo && (kind is ItemKind.Primary or ItemKind.Armor)) EquipmentChanged?.Invoke();
             Changed?.Invoke();
         }
 
-        private int StackLimit(ItemDefinition definition) => HasEquipmentSlots || isStorage || sandboxPack ? definition.StackLimit : 1;
+        private int StackLimit(ItemDefinition definition) => HasEquipmentSlots || isStorage || sandboxPack || isCargo ? definition.StackLimit : 1;
 
         private void StoreMagazine(ItemInstance item)
         {

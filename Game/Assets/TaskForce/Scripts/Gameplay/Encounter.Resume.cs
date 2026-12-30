@@ -103,6 +103,9 @@ namespace TaskForce.Rts
                     CreateRepairCompanion(row, allies[row.owner].InstallationOwner,
                         string.IsNullOrEmpty(row.installation) ? null : structures[row.installation]);
 
+            foreach (var (row, inventory) in resume.Entities.CargoCompanions)
+                CreateCargoCompanion(row, allies[row.owner].InstallationOwner, inventory);
+
             foreach (var area in saved.entities.radar)
                 if (supportFloors == null || supportFloors.ReservePlacement(area.point, now, now + area.remaining) !=
                     MapPlacementResult.Placed) return ResumeGeometryError("legacy reveal", area.id, area.point);

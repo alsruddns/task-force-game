@@ -77,18 +77,14 @@ namespace TaskForce.Rts
 
     public sealed partial class Encounter
     {
-        internal const int RepairCompanionRoleLimit = 2;
+        internal const int SupportCompanionRoleLimit = 2;
         private readonly Dictionary<string, RepairCompanion> repairCompanions = new(StringComparer.Ordinal);
         internal IReadOnlyDictionary<string, RepairCompanion> RepairCompanions => repairCompanions;
 
         internal RepairCompanion RegisterRepairCompanion(SquadUnit owner, Vector3 position, double energy)
         {
-            if (!CoreMatch || MatchEnded || owner == null || !squad.Contains(owner) ||
-                !owner.TryGetComponent<Combatant>(out var actor) || !actor.CanUseSkill ||
-                actor.ClassRole != ClassSkills.Engineer || supportMap == null ||
-                !supportMap.Bounds.Contains(MapRoute.Flat(position))) return null;
-            int limit = Math.Min(RepairCompanionRoleLimit, owner.Progression.SkillRank(GrowthSkill.R));
-            if (repairCompanions.Values.Count(unit => unit.Owner == owner) >= limit) return null;
+            int ownedRepairs = repairCompanions.Values.Count(unit => unit.Owner == owner);
+            if (!CanRegisterSupportCompanion(owner, position, ownedRepairs)) return null;
 
             // Energy is supplied by the caller. Registering a world object does not initialize an R skill charge.
             var state = new RepairCompanionCheckpoint

@@ -12355,6 +12355,92 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator EngineerCargoStoresAndDropsStableItemsAfterContinue()
+        {
+            const string team = "Engineer cargo";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile(1000);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = team;
+            Click("Unlock engineer");
+            Click("Add Engineer (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var unit = command.SquadMembers.Single();
+            var position = Map01Probe.CampfirePad;
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, position, Vector3.back), Is.True);
+            unit.Progression.AwardExperience(100000);
+            Assert.That(unit.Progression.InvestSkill(GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+            var cargo = encounter.RegisterCargoCompanion(unit, position);
+            Assert.That(cargo, Is.Not.Null);
+            Assert.That(cargo.Health, Is.EqualTo(300));
+            Assert.That(cargo.Inventory.Capacity, Is.EqualTo(2));
+            Assert.That(encounter.RegisterRepairCompanion(unit, position, 0), Is.Null);
+            for (int rank = 1; rank < 4; rank++)
+                Assert.That(unit.Progression.InvestSkill(GrowthSkill.R, rank), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(encounter.RegisterCargoCompanion(unit, position), Is.Not.Null);
+            Assert.That(encounter.RegisterCargoCompanion(unit, position), Is.Null);
+            Assert.That(encounter.RegisterRepairCompanion(unit, position, 0), Is.Not.Null);
+            Assert.That(encounter.RegisterRepairCompanion(unit, position, 0), Is.Not.Null);
+
+            var energy = InventoryCatalog.FindPickup("energy");
+            var cells = Enumerable.Range(0, energy.StackLimit).Select(_ => new ItemInstance(energy)).ToArray();
+            var bundle = new SupplyCrate(position, cells, 12);
+            var armor = new ItemInstance(InventoryCatalog.Light);
+            var armorCrate = new SupplyCrate(position, armor, 3.5f);
+            var overflow = new SupplyCrate(position, new[] { new ItemInstance(energy) }, 3.5f);
+            ((List<SupplyCrate>)encounter.SupplyCrates).AddRange(new[] { bundle, armorCrate, overflow });
+            cargo.transform.position = position + Vector3.right * 9.25f;
+            Assert.That(encounter.CompleteCargoPickup(cargo, bundle, bundle.Revision), Is.EqualTo(SupplyActionResult.NoCrateInRange));
+            Assert.That(encounter.TransferCargo(cargo, unit, 0, 1), Is.EqualTo(SupplyActionResult.TransferTooFar));
+            cargo.transform.position = position;
+            Assert.That(encounter.CompleteCargoPickup(cargo, bundle, bundle.Revision + 1), Is.EqualTo(SupplyActionResult.EmptyCrate));
+            Assert.That(encounter.CompleteCargoPickup(cargo, bundle, bundle.Revision), Is.EqualTo(SupplyActionResult.Collected));
+            Assert.That(encounter.CompleteCargoPickup(cargo, armorCrate, armorCrate.Revision), Is.EqualTo(SupplyActionResult.Collected));
+            Assert.That(encounter.CompleteCargoPickup(cargo, overflow, overflow.Revision), Is.EqualTo(SupplyActionResult.InventoryFull));
+            Assert.That(overflow.IsEmpty, Is.False);
+            Assert.That(cargo.Inventory.ItemsAt(0), Is.EqualTo(cells));
+            Assert.That(cargo.Inventory.At(1), Is.SameAs(armor));
+            Assert.That(cargo.Inventory.HasEquipmentSlots, Is.False);
+
+            var id = cargo.Id;
+            var armorId = armor.InstanceId;
+            var cellIds = cells.Select(cell => cell.InstanceId).ToArray();
+            yield return SaveGeneratorAndReturn(profile, team);
+            (command, _) = ContinueGeneratorSave(profile, team);
+            encounter = command.ActiveEncounter;
+            unit = command.SquadMembers.Single();
+            cargo = encounter.CargoCompanions[id];
+            Assert.That(cargo.Owner, Is.SameAs(unit));
+            Assert.That(encounter.RepairCompanions.Count + encounter.CargoCompanions.Count, Is.EqualTo(4));
+            Assert.That(cargo.Inventory.At(1).InstanceId, Is.EqualTo(armorId));
+            Assert.That(cargo.Inventory.ItemsAt(0).Select(cell => cell.InstanceId), Is.EqualTo(cellIds));
+            Assert.That(encounter.TransferCargo(cargo, unit, 0, 1), Is.EqualTo(SupplyActionResult.ItemsTransferred));
+            Assert.That(unit.Inventory.At(0).InstanceId, Is.EqualTo(cellIds[0]));
+            Assert.That(encounter.RemoveCargoCompanion(id), Is.True);
+            Assert.That(encounter.RemoveCargoCompanion(id), Is.False);
+            Assert.That(encounter.RegisterCargoCompanion(unit, position), Is.Not.Null);
+
+            yield return null; // The continue path rebuilds the pause button on the next frame.
+            const string dropped = "Engineer cargo dropped";
+            yield return SaveGeneratorAndReturn(profile, dropped);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, dropped);
+            var droppedIds = saved.entities.supplies.Where(row => row.source == SupplySource.Dropped)
+                .SelectMany(row => row.items).Select(item => item.id);
+            Assert.That(droppedIds, Is.EquivalentTo(cellIds.Skip(1).Append(armorId).Select(item => item.ToString("N"))));
+            Assert.That(command.ActiveEncounter.CargoCompanions.ContainsKey(id), Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator EngineerRepairCompanionsRespectLimitsAndResumeNeutralSupport()
         {
             const string team = "Repair companions";
