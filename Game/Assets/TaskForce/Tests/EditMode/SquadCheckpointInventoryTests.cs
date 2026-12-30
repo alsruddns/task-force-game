@@ -450,6 +450,31 @@ namespace TaskForce.Rts.Tests
             finally { UnityEngine.Object.DestroyImmediate(asset); }
         }
 
+        [TestCase("optic.basic", 1)]
+        [TestCase("optic.scope", 2)]
+        [TestCase("magazine.extended", 2)]
+        [TestCase("frame.light", 3)]
+        public void ApprovedPartRetainsSingleInventorySlotAndIdentityOnTransferAndRestore(string id, int tier)
+        {
+            var definition = EquipmentContent.ApprovedParts.Single(item => item.Id == id);
+            Assert.That(definition.Level, Is.EqualTo(tier));
+            Assert.That(definition.StackLimit, Is.EqualTo(1));
+            var source = new UnitInventory("rifleman", new CombatArmor());
+            var target = new UnitInventory("rifleman", new CombatArmor());
+            var first = new ItemInstance(definition);
+            var second = new ItemInstance(definition);
+            Assert.That(source.TryStore(first), Is.True);
+            Assert.That(source.TryStore(second), Is.True);
+            Assert.That(source.At(1), Is.SameAs(second));
+            Assert.That(source.TransferTo(target, 0, 1), Is.True);
+            Assert.That(source.Count(id), Is.EqualTo(1));
+            var restored = UnitInventory.FromCheckpoint(target.CaptureInventory(12), "rifleman", false, false,
+                Find, new HashSet<Guid>(), 20);
+            Assert.That(restored, Is.Not.Null);
+            Assert.That(restored.At(0).Definition, Is.SameAs(definition));
+            Assert.That(restored.At(0).InstanceId, Is.EqualTo(first.InstanceId));
+        }
+
         [Test]
         public void BoxAndMountedPartPreserveIdentityWithoutStarterRegrant()
         {

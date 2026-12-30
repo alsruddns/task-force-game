@@ -7025,7 +7025,7 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator ProductionPartsReservationsAppearInPauseAndSurviveMenuContinue()
+        public IEnumerator ProductionPartsAppearInPauseAndSurviveMenuContinue()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
@@ -7039,38 +7039,34 @@ namespace TaskForce.Rts.Tests
             var encounter = command.ActiveEncounter;
             SkipRoamingFixture(encounter);
             Assert.That(encounter.ScheduledLoot, Is.Null);
-            Assert.That(encounter.Farming.PartsReserved, Is.EqualTo(5));
+            Assert.That(encounter.Farming.LootLedgerSnapshot().scheduled[(int)LootGroup.Parts].Attempts, Is.EqualTo(5));
             encounter.AdvanceFarm(1800);
-            Assert.That(encounter.Farming.PartsReserved, Is.EqualTo(45));
+            Assert.That(encounter.Farming.LootLedgerSnapshot().scheduled[(int)LootGroup.Parts].Attempts, Is.EqualTo(45));
             encounter.AdvanceFarm(1890);
             int reserved = encounter.Farming.PartsReserved;
             var parts = encounter.Farming.LootLedgerSnapshot().scheduled[(int)LootGroup.Parts];
             Assert.That(parts.Attempts, Is.EqualTo(55));
-            Assert.That(parts.piles, Is.InRange(0, 2));
-            var args = Environment.GetCommandLineArgs();
-            int seedIndex = Array.IndexOf(args, "-tfFarmSeed") + 1;
-            if (seedIndex > 0 && seedIndex < args.Length && args[seedIndex] == "123")
-                Assert.That(parts.piles, Is.EqualTo(2));
+            Assert.That(parts.piles, Is.InRange(1, 55));
+            Assert.That(reserved, Is.Zero);
             Assert.That(parts.units, Is.EqualTo(parts.piles));
             Assert.That(reserved + parts.piles + parts.noPosition, Is.EqualTo(55));
-            Assert.That(encounter.SupplyCrates.Count(crate => !crate.IsEmpty && crate.Source == SupplySource.Farm &&
-                crate.Equipment?.Id == EquipmentContent.LightFrameId), Is.EqualTo(parts.piles));
-            Debug.Log($"TFCORE61F: parts={parts.Attempts}, light frames={parts.piles}, " +
+            var ids = EquipmentContent.ApprovedParts.Select(item => item.Id).ToHashSet();
+            var crates = encounter.SupplyCrates.Where(crate => !crate.IsEmpty && crate.Source == SupplySource.Farm &&
+                crate.Equipment != null && ids.Contains(crate.Equipment.Id)).ToArray();
+            Assert.That(crates.Length, Is.EqualTo(parts.piles));
+            int frames = crates.Count(crate => crate.Equipment.Id == EquipmentContent.LightFrameId);
+            Assert.That(frames, Is.InRange(0, 2));
+            Debug.Log($"TFCORE61G: parts={parts.Attempts}, placed={parts.piles}, light frames={frames}, " +
                 $"reserved={reserved}, no position={parts.noPosition}.");
-
-            var toolCrate = encounter.SupplyCrates.FirstOrDefault(crate => crate.Source == SupplySource.Farm &&
-                !crate.IsEmpty && crate.Equipment?.Id == "flare-tool");
-            if (toolCrate == null && !Environment.GetCommandLineArgs().Contains("-tfFarmSeed"))
-                Assert.Ignore("No light tool in the unseeded run; use the documented test seed.");
-            Assert.That(toolCrate, Is.Not.Null);
+            var partCrate = crates.First(crate => crate.Equipment.Id == "optic.basic");
             var unit = command.SquadMembers.Single();
-            Assert.That(unit.Navigation.Agent.Warp(toolCrate.Position), Is.True);
+            Assert.That(unit.Navigation.Agent.Warp(partCrate.Position), Is.True);
             Click("Select member 1");
             yield return null;
             Click("Take Treatment Button");
-            Assert.That(toolCrate.IsEmpty, Is.True);
-            var tool = unit.Inventory.At(0);
-            Assert.That(tool.Definition.Id, Is.EqualTo("flare-tool"));
+            Assert.That(partCrate.IsEmpty, Is.True);
+            var part = unit.Inventory.At(0);
+            Assert.That(part.Definition.Id, Is.EqualTo("optic.basic"));
             var groundIds = GroundIds();
 
             Click("Pause Match");
@@ -7085,7 +7081,7 @@ namespace TaskForce.Rts.Tests
             yield return null;
             encounter = command.ActiveEncounter;
             Assert.That(encounter, Is.Not.Null);
-            Assert.That(command.SquadMembers.Single().Inventory.At(0).InstanceId, Is.EqualTo(tool.InstanceId));
+            Assert.That(command.SquadMembers.Single().Inventory.At(0).InstanceId, Is.EqualTo(part.InstanceId));
             encounter.AdvanceFarm(1890);
             Assert.That(encounter.Farming.PartsReserved, Is.EqualTo(reserved));
             Assert.That(GroundIds(), Is.EquivalentTo(groundIds));

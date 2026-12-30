@@ -2593,3 +2593,10 @@ GDD §7.1과 실제 Map01 레이아웃에서 기존 등록 지점당 일반 90%�
 - ITEM_DESIGN v6에 따라 `frame.light`의 인벤토리 등급을 LV2에서 LV3로 맞췄다. ID, 전용 장착 칸 하나, 인벤토리 한 칸당 1개, 장착 중 소유자의 게임 이동 스탯 +0.1(기본 보행 +1.0 m/s)을 유지한다.
 - 새 정상 경기에서 시작과 3분 30초마다 기존 파츠 추첨 5회(30분 이후 10회)를 그대로 진행한다. 프레임은 LV3 추첨에서 한 번에 1개씩 배치하며, 같은 경기에서 성공한 배치는 최대 2개다. 빈 등급과 상한 이후의 추첨은 예약 건수로, 배치 지점 실패는 별도로 센다. 구형 경기 저장은 기존 파츠 규칙을 이어가며, 새 경기에서 프레임은 별도 구형 추첨으로 중복 배치되지 않는다.
 - 숨김 BelowNormal Unity 검증에서 Edit Mode 3/3과 Play Mode 2/2가 통과했다. 시드 123에서 31분 30초 누적 파츠 추첨 55회 중 프레임 2개 배치, 53회 예약, 배치 지점 실패 0회를 확인했다. 장착·해제·양도에 따른 소유자별 보행 보정과 이어하기 시 인스턴스 ID 복원, 동일 시각 재개 시 추가 배치 없음도 확인했다. 로그는 `Game/Logs/TFCORE61F-EditMode.xml`과 `Game/Logs/TFCORE61F-PlayMode.xml`에 있다.
+
+## CORE61G Map01 일반 파츠 후보 확대
+
+- ITEM_DESIGN v6 초기 파츠 10종 중 런타임 정의와 승인 데이터가 일치하는 4종을 새 정상 경기 파츠 풀에 연결했다. LV1 `optic.basic`, LV2 `optic.scope`와 `magazine.extended`, LV3 `frame.light`다. 기존 ID와 슬롯당 1개를 유지한다.
+- `grip.basic`과 `optic.advanced`는 기존 정의가 승인 데이터와 달라 보류했다. `grip.advanced`, `reload.quick`, `modifier.ammo-common`, `modifier.ammo-shotgun`은 런타임 아이템 정의가 없다. 후속 에너지·화염 파츠는 10종 집계에서 제외했다.
+- 정상 경기의 등급 추첨은 기존과 같고 해당 등급의 후보를 균등 선택한다. LV3 프레임이 두 번 배치되면 같은 분류의 하위 등급으로 대체하며, 새 경기의 구형 추가 추첨에서 승인 파츠를 중복 배치하지 않는다. 구형 경기 저장은 기록된 파츠 버전을 유지한다.
+- 숨김 BelowNormal Unity Edit Mode 7/7, Play Mode 2/2 통과. 시드 123, 31분 30초까지 55회 중 55개 배치, 경량 프레임 2개, 후보 없음 0회, 배치 지점 실패 0회였다. 일반 획득·양도·저장 복원, 동일 인스턴스 ID 및 이어하기 뒤 중복 배치 없음 확인. 로그는 `Game/Logs/TFCORE61G-EditMode.xml`과 `Game/Logs/TFCORE61G-PlayMode.xml`에 있다.

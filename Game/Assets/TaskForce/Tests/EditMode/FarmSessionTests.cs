@@ -53,10 +53,59 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void ApprovedPartsFillAvailableTiersAndFallBackAfterFrameCap()
+        {
+            var policy = new FarmPolicy();
+            var session = new FarmSession(policy, 7, 123, partsVersion: FarmPartsVersion.Approved);
+            var positions = new CheckpointRandom(321);
+            session.BeginLootLedger(true, 0, 0);
+            var placements = new List<(int Seconds, int Requested, int Tier, string Id)>();
+
+            session.Advance(1800, Resolve, Place);
+            Assert.That(placements.Count, Is.EqualTo(45));
+            Assert.That(placements.Where(row => row.Seconds < 900).All(row => row.Id == "optic.basic"), Is.True);
+            Assert.That(placements.Where(row => row.Requested == 2).Select(row => row.Id).Distinct(),
+                Is.EquivalentTo(new[] { "optic.scope", "magazine.extended" }));
+            Assert.That(session.PartsReserved, Is.Zero);
+
+            session.Advance(1890, Resolve, Place);
+            var checkpoint = session.Capture(positions);
+            Assert.That(checkpoint.lightFramesPlaced, Is.EqualTo(2));
+            Assert.That(checkpoint.otherPartsPlaced, Is.EqualTo(53));
+            var resumed = session.RestorePreview(checkpoint);
+            Assert.That(resumed, Is.Not.Null);
+            Assert.That(resumed.Advance(1890, Resolve, Place), Is.False);
+            resumed.Advance(2100, Resolve, Place);
+            Assert.That(placements.Count, Is.EqualTo(65));
+            Assert.That(placements.Count(row => row.Tier == 3), Is.EqualTo(2));
+            Assert.That(placements.Any(row => row.Seconds == 2100 && row.Requested == 3 && row.Tier == 2), Is.True);
+            Assert.That(resumed.PartsReserved, Is.Zero);
+            Assert.That(resumed.LootLedgerSnapshot().scheduled[(int)LootGroup.Parts].units, Is.EqualTo(65));
+            checkpoint.otherPartsPlaced++;
+            Assert.That(session.RestorePreview(checkpoint), Is.Null);
+
+            static FarmSession.Candidate? Resolve(FarmSession.Roll roll, int level, Random _)
+            {
+                var id = roll.Category == "optic" ? "optic.basic" :
+                    roll.Category == "magazine-part" && level >= 2 ? "magazine.extended" : null;
+                return id == null ? null : new FarmSession.Candidate(EquipmentContent.Find(id), id == "optic.basic" ? 1 : 2);
+            }
+
+            FarmPlacement Place(FarmSession.Roll roll, FarmSession.Candidate candidate)
+            {
+                Assert.That(roll.Group, Is.EqualTo("approved-parts"));
+                Assert.That(roll.Quantity, Is.EqualTo(1));
+                Assert.That(candidate.Level, Is.LessThanOrEqualTo(roll.Level));
+                placements.Add((roll.Seconds, roll.Level, candidate.Level, candidate.Definition.Id));
+                return FarmPlacement.Spawned;
+            }
+        }
+
+        [Test]
         public void ApprovedLightFrameCountsOnlySuccessfulTierThreePlacementsAcrossResume()
         {
             var policy = new FarmPolicy();
-            var session = new FarmSession(policy, 7, 123, approvedLightFrame: true);
+            var session = new FarmSession(policy, 7, 123, partsVersion: FarmPartsVersion.FrameOnly);
             var positions = new CheckpointRandom(321);
             session.BeginLootLedger(true, 0, 0);
             int frameRequests = 0;
@@ -110,7 +159,7 @@ namespace TaskForce.Rts.Tests
         {
             var policy = new FarmPolicy();
             var legacy = new FarmSession(policy, 7, 123);
-            var fresh = new FarmSession(policy, 7, 123, reserveApprovedParts: true);
+            var fresh = new FarmSession(policy, 7, 123, partsVersion: FarmPartsVersion.Reservations);
             var legacyRolls = new List<string>();
             var freshRolls = new List<string>();
             legacy.Advance(1890, (roll, _, _) => Observe(roll, legacyRolls), (_, _) => FarmPlacement.Unsupported);

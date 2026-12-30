@@ -109,6 +109,9 @@ namespace TaskForce.Rts
             ItemDefinition.Passive("gear.night-vision", "ItemNightVision", 0, ItemEffect.NightVision, NightVisionSight)
         };
 
+        internal static readonly IReadOnlyList<ItemDefinition> ApprovedParts = Array.AsReadOnly(Parts
+            .Where(item => item.Id is "optic.basic" or "optic.scope" or "magazine.extended" or LightFrameId).ToArray());
+
         internal static readonly IReadOnlyList<ItemDefinition> ApprovedOtherGear = Array.AsReadOnly(CarriedGear
             .Where(item => item.Id is "gear.backpack" or "gear.energy" or "gear.medical" or "gear.communications")
             .ToArray());
