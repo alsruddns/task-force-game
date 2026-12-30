@@ -5,7 +5,7 @@ namespace TaskForce.Rts
     internal enum DevelopmentAction
     {
         Unavailable, Passive, SelfAid, PyroShield, PyroMovement, BioRecovery, BioProtection,
-        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer
+        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer, MarksmanAura, Binoculars, FloorMove
     }
 
     internal readonly struct DevelopmentSkillStatus
@@ -36,6 +36,35 @@ namespace TaskForce.Rts
         internal double? HealthRecovery => vitals?.HealthRecovery ?? demolition?.HealthRecovery;
         internal int FocusRange => support?.RangeBonus ?? 0;
         internal float FocusActionRate => support?.ActionRateBonus ?? 0;
+        private double floorMoveReadyAt;
+        internal float FloorMoveRange => support?.SkillPreview(GrowthSkill.E)?.Range ?? 0;
+        internal double AuraAt(UnityEngine.Vector3 source, UnityEngine.Vector3 target) => support?.AuraBonusAt(source, target) ?? 0;
+        internal double BaseCriticalChance => GrowthInvestment.CriticalChanceAt(Progression.AttributeRank(GrowthAttribute.CriticalChance)) +
+            (Member.RoleId == "designated-marksman"
+                ? ClassSkills.Marksmanship(ClassSkills.Rifleman, Progression.SkillRank(GrowthSkill.Q)).Critical +
+                    (Progression.SkillRank(GrowthSkill.Training) >= 4 ? .05 : 0)
+                : 0);
+
+        internal bool UseBinoculars(UnityEngine.Vector3 origin, UnityEngine.Vector3 point, FlareVision reveals, double worldClock)
+        {
+            if (ReadSkill(GrowthSkill.Training).Block != SkillResult.None ||
+                !ClassSkills.TrainingBinoculars.TryRank(Progression, out var definition) ||
+                support?.TryBinoculars(origin, point, clock) != true) return false;
+            reveals.Add(point, worldClock, new VisionSettings.FlareSettings
+            {
+                radius = definition.AreaRadius, durationSeconds = (float)definition.Duration
+            }, planar: true);
+            return true;
+        }
+
+        internal bool UseFloorMove(Func<bool> move)
+        {
+            if (Member.RoleId != "infiltration-specialist" || ReadSkill(GrowthSkill.E).Block != SkillResult.None ||
+                support?.SkillPreview(GrowthSkill.E) is not SkillRankData definition ||
+                !support.TryUseMovement(clock, definition, move)) return false;
+            floorMoveReadyAt = clock + definition.Cooldown;
+            return true;
+        }
 
         internal bool ExerciseRecovery()
         {
@@ -50,7 +79,7 @@ namespace TaskForce.Rts
         internal DevelopmentSkillStatus ReadSkill(GrowthSkill slot, bool selfAid = false)
         {
             var action = ActionFor(slot, selfAid);
-            int required = action is DevelopmentAction.Concealment or DevelopmentAction.SupplyTransfer ? 2 : 1;
+            int required = action is DevelopmentAction.Concealment or DevelopmentAction.SupplyTransfer or DevelopmentAction.Binoculars ? 2 : 1;
             if (action == DevelopmentAction.Unavailable) return new(action, SkillResult.Unsupported);
             if (Progression.SkillRank(slot) < required) return new(action, SkillResult.Locked);
             if (action == DevelopmentAction.Passive) return new(action, SkillResult.Unsupported);
@@ -84,6 +113,7 @@ namespace TaskForce.Rts
                 DevelopmentAction.PyroMovement or DevelopmentAction.BioProtection => vitals.TryUseE(clock),
                 DevelopmentAction.EnergyToggle or DevelopmentAction.Concealment => support.Toggle(clock),
                 DevelopmentAction.MarksmanFocus => support.TryFocus(clock),
+                DevelopmentAction.MarksmanAura => support.TryAura(clock),
                 DevelopmentAction.SupplyTransfer => logistics.SetAutoTransfer(!logistics.AutoTransferEnabled, clock),
                 _ => false
             };
@@ -98,6 +128,8 @@ namespace TaskForce.Rts
             if (slot == GrowthSkill.Training)
             {
                 if (logistics != null) return DevelopmentAction.SupplyTransfer;
+                if (!selfAid && role == "designated-marksman" && Progression.SkillRank(slot) >= 2)
+                    return DevelopmentAction.Binoculars;
                 if (!selfAid && role == "infiltration-specialist" && Progression.SkillRank(slot) >= 2)
                     return DevelopmentAction.Concealment;
                 if (role != "bio-enhanced-operative" && (vitals != null || support != null || demolition != null))
@@ -114,6 +146,8 @@ namespace TaskForce.Rts
                 ("bio-enhanced-operative", GrowthSkill.E) => DevelopmentAction.BioProtection,
                 ("advanced-weapons-specialist", GrowthSkill.W) => DevelopmentAction.EnergyToggle,
                 ("designated-marksman", GrowthSkill.E) => DevelopmentAction.MarksmanFocus,
+                ("designated-marksman", GrowthSkill.R) => DevelopmentAction.MarksmanAura,
+                ("infiltration-specialist", GrowthSkill.E) => DevelopmentAction.FloorMove,
                 _ => DevelopmentAction.Unavailable
             };
         }
@@ -127,6 +161,11 @@ namespace TaskForce.Rts
             DevelopmentAction.BioProtection => (0, 0, vitals.ProtectionActive),
             DevelopmentAction.EnergyToggle or DevelopmentAction.Concealment => (0, 0, support.ToggleActive),
             DevelopmentAction.MarksmanFocus => (40, support.FocusRemaining, FocusActionRate > 0),
+            DevelopmentAction.MarksmanAura => (80, support.AuraRemaining, support.AuraActive),
+            DevelopmentAction.Binoculars => (ClassSkills.TrainingBinoculars.TryRank(Progression, out var binocular)
+                ? binocular.Energy : 0, support.BinocularRemaining, support.BinocularArea.HasValue),
+            DevelopmentAction.FloorMove => (support.SkillPreview(GrowthSkill.E)?.Energy ?? 0,
+                CheckpointNumber.Remaining(floorMoveReadyAt, clock), false),
             DevelopmentAction.SupplyTransfer => (0, 0, logistics.AutoTransferEnabled),
             DevelopmentAction.SelfAid => (SkillCatalog.SelfAid.TryRank(Progression, out var aid) ? aid.Energy : 0,
                 vitals?.SelfAidRemaining ?? support?.SelfAidRemaining ?? demolition?.SelfAidRemaining ?? 0, false),

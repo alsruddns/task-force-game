@@ -26,6 +26,7 @@ namespace TaskForce.Rts
                 message = Local("대원 한 명을 선택하세요.", "Select one squad member.");
             else if (investment)
             {
+                command.ClearDevelopmentPointAim();
                 if (member.Progression.SkillPoints > 0) investmentOwner = member;
                 else message = Local("사용 가능한 SP가 없습니다.", "No skill points available.");
             }
@@ -38,6 +39,9 @@ namespace TaskForce.Rts
             else if (member.ReadSkill(slot.Value) is { Action: DevelopmentAction.SupplyRequest, Block: SkillResult.None })
                 message = command.BeginDevelopmentSupply(slot.Value) ? Local("맵에서 보급 위치를 선택하세요.", "Choose a supply location on the map.")
                     : SkillMessage(SkillResult.Blocked);
+            else if (member.ReadSkill(slot.Value) is { Block: SkillResult.None, Action: DevelopmentAction.Binoculars or DevelopmentAction.FloorMove })
+                message = command.BeginDevelopmentSupport(slot.Value)
+                    ? Local("맵에서 위치를 선택하세요.", "Choose a map location.") : SkillMessage(SkillResult.Blocked);
             else message = SkillMessage(member.UseSkill(slot.Value));
             return true;
         }
@@ -70,7 +74,8 @@ namespace TaskForce.Rts
                 GUI.enabled = eligible && (InvestmentOpen ? member.Progression.SkillPoints > 0 : status.Block == SkillResult.None);
                 if (GUILayout.Button(new GUIContent(text, detail))) HandleSkillInput(false, false, slot);
             }
-            if (member.Member.RoleId == "infiltration-specialist" && member.Progression.SkillRank(GrowthSkill.Training) >= 2 && !InvestmentOpen)
+            if (member.Member.RoleId is ("infiltration-specialist" or "designated-marksman") &&
+                member.Progression.SkillRank(GrowthSkill.Training) >= 2 && !InvestmentOpen)
             {
                 var aid = member.ReadSkill(GrowthSkill.Training, selfAid: true);
                 GUI.enabled = eligible && aid.Block == SkillResult.None;
@@ -97,6 +102,13 @@ namespace TaskForce.Rts
             if (member.FocusActionRate > 0)
                 GUILayout.Label($"{Local("집중 태세", "Focus")} +{member.FocusRange}m / +{member.FocusActionRate:P0}");
             DrawTrainingSupply(member);
+            var (sources, bonus) = command.DevelopmentAura(member);
+            if (!bonus.HasValue) GUILayout.Label(Local($"오라 {sources}개 중첩 · 합산 미정", $"{sources} overlapping auras · combination pending"));
+            else if (sources > 0) GUILayout.Label($"{Local("분대 오라 치명타 보정", "Squad aura critical bonus")} +{bonus.Value * 100:0.#}%p");
+            var critical = command.DevelopmentCriticalChance(member);
+            GUILayout.Label($"{Local("치명타 스탯", "Critical chance stat")} {(critical.HasValue ? critical.Value.ToString("P1") : Local("합산 미정", "pending"))}");
+            if (command.DevelopmentSupportAiming)
+                GUILayout.Label(Local("맵 좌클릭 위치 지정 · 우클릭 또는 Esc 취소", "Left click a map position · right click or Esc to cancel"));
             if (!string.IsNullOrEmpty(message)) GUILayout.Label(message);
         }
 

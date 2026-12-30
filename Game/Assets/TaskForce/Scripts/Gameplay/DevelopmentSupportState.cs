@@ -33,6 +33,9 @@ namespace TaskForce.Rts
         internal double Health { get; private set; }
         internal double Energy { get; private set; }
         internal bool ToggleActive => toggled;
+        internal bool AuraActive => clock < auraUntil;
+        internal double AuraRemaining => CheckpointNumber.Remaining(aura.ReadyAt, clock);
+        internal double BinocularRemaining => CheckpointNumber.Remaining(binoculars.ReadyAt, clock);
         internal double FocusRemaining => CheckpointNumber.Remaining(focus.ReadyAt, clock);
         internal double SelfAidRemaining => CheckpointNumber.Remaining(selfAid.ReadyAt, clock);
         internal bool Concealed => role == Role.Infiltration && toggled;
@@ -118,6 +121,14 @@ namespace TaskForce.Rts
             if (!AdvanceTo(now) || Health <= 0 || (role == Role.Infiltration ? Training < 2 : Rank(GrowthSkill.W) == 0) ||
                 (!toggled && Energy <= 0)) return false;
             toggled = !toggled;
+            return true;
+        }
+
+        internal bool TryUseMovement(double now, SkillRankData definition, Func<bool> move)
+        {
+            if (role != Role.Infiltration || !AdvanceTo(now) || Health <= 0 || Energy < definition.Energy ||
+                !move()) return false;
+            Energy -= definition.Energy;
             return true;
         }
 

@@ -38,9 +38,18 @@ namespace TaskForce.Rts
 
         private void DrawSupplyWorld()
         {
-            if (command.DevelopmentSupplies.Count == 0) return;
             var camera = Camera.main;
             if (camera == null) return;
+            if (command.DevelopmentReveals is { } reveals)
+            {
+                foreach (var area in reveals)
+                {
+                    var screen = camera.WorldToScreenPoint(area.Center);
+                    if (screen.z >= camera.nearClipPlane && !ContainsPointer(screen))
+                        GUI.Box(new Rect(screen.x - 60, Screen.height - screen.y - 26, 120, 26),
+                            $"{Local("공유 시야", "Shared reveal")} {area.Radius:0}m");
+                }
+            }
             foreach (var pile in command.DevelopmentSupplies.GroupBy(crate => crate.Position))
             {
                 var position = camera.WorldToScreenPoint(pile.Key);

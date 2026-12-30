@@ -1,0 +1,91 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace TaskForce.Rts
+{
+    public sealed partial class UnitCommand
+    {
+        private (DevelopmentRosterMember Owner, DevelopmentAction Action)? supportAim;
+        internal bool DevelopmentSupportAiming => supportAim.HasValue && supportAim.Value.Owner == DevelopmentSkillMember;
+        internal IReadOnlyList<FlareVision.RevealArea> DevelopmentReveals => trainingRoster?.Reveals.Areas;
+        internal bool HasDevelopmentReveal(Vector3 point) =>
+            trainingRoster?.Reveals.Covers(point, trainingRoster.Clock) == true;
+
+        internal (int Sources, double? Bonus) DevelopmentAura(DevelopmentRosterMember target)
+        {
+            if (!DevelopmentTrainingActive || target == null) return (0, 0);
+            var recipient = trainingUnits.Find(unit => unit.DeploymentMember == target.Member);
+            if (recipient == null) return (0, 0);
+            int sources = 0;
+            double bonus = 0;
+            foreach (var unit in trainingUnits)
+            {
+                var source = trainingRoster.StateFor(unit.DeploymentMember);
+                double effect = source.AuraAt(unit.transform.position, recipient.transform.position);
+                if (effect <= 0) continue;
+                sources++;
+                bonus = effect;
+            }
+            return sources > 1 ? (sources, null) : (sources, bonus);
+        }
+
+        internal double? DevelopmentCriticalChance(DevelopmentRosterMember target) =>
+            target?.BaseCriticalChance + DevelopmentAura(target).Bonus;
+
+        internal bool BeginDevelopmentSupport(GrowthSkill slot)
+        {
+            var member = DevelopmentSkillMember;
+            if (member == null) return false;
+            var status = member.ReadSkill(slot);
+            if (status.Block != SkillResult.None || status.Action is not (DevelopmentAction.Binoculars or DevelopmentAction.FloorMove))
+                return false;
+            supplyAim = null;
+            supportAim = (member, status.Action);
+            return true;
+        }
+
+        internal void ClearDevelopmentPointAim()
+        {
+            supplyAim = null;
+            supportAim = null;
+        }
+
+        internal bool CancelDevelopmentSupport()
+        {
+            if (!DevelopmentSupportAiming) return false;
+            supportAim = null;
+            return true;
+        }
+
+        internal bool ConfirmDevelopmentSupport(Vector3 point)
+        {
+            var floors = DevelopmentSupplyFloors;
+            if (!DevelopmentSupportAiming || floors == null || !floors.TryResolveAreaFloor(point, out int floor))
+                return false;
+            var (member, action) = supportAim.Value;
+            var unit = selection.Selected[0];
+            var origin = unit.transform.position;
+            bool accepted = action == DevelopmentAction.Binoculars
+                ? member.UseBinoculars(origin, point, trainingRoster.Reveals, trainingRoster.Clock)
+                : member.UseFloorMove(() => TryDevelopmentFloorMove(unit, point, floor, member.FloorMoveRange));
+            if (accepted) supportAim = null;
+            return accepted;
+        }
+
+        private bool TryDevelopmentFloorMove(SquadUnit unit, Vector3 point, int floor, float range)
+        {
+            var floors = DevelopmentSupplyFloors;
+            var navigation = unit.Navigation;
+            var origin = unit.transform.position;
+            if (range <= 0 || (point - origin).sqrMagnitude > range * range ||
+                floor < floors.FloorAt(origin) || !navigation.TrySpawnPosition(point, .3f, out var landing) ||
+                !floors.AllowsMoveSnap(point, landing) || (landing - origin).sqrMagnitude > range * range ||
+                (landing - origin).sqrMagnitude < .0001f) return false;
+
+            var path = new NavMeshPath();
+            // Use authored walkable links. Unconnected floors remain unavailable.
+            return navigation.TryPlan(landing, path) && navigation.TryApply(landing, path);
+        }
+    }
+}

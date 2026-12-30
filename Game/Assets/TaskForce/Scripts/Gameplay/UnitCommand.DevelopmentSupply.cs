@@ -26,7 +26,7 @@ namespace TaskForce.Rts
 
         private void StopDevelopmentSupply()
         {
-            supplyAim = null;
+            ClearDevelopmentPointAim();
             DevelopmentPickupResult = null;
             if (ownedDevelopmentSupplyFloors == null) return;
             ownedDevelopmentSupplyFloors.enabled = false;
@@ -39,6 +39,7 @@ namespace TaskForce.Rts
             var member = DevelopmentSkillMember;
             if (member?.Logistics == null || slot is not (GrowthSkill.W or GrowthSkill.E) ||
                 member.ReadSkill(slot).Block != SkillResult.None) return false;
+            supportAim = null;
             supplyAim = (member, slot);
             return true;
         }

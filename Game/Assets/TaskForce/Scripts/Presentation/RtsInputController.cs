@@ -222,6 +222,13 @@ namespace TaskForce.Rts
             }
             Vector2 position = pointer.ReadValue<Vector2>();
             bool overPanel = command.DevelopmentPointerOverPanel(position);
+            if (command.DevelopmentSupportAiming)
+            {
+                if (moveOrder.WasPressedThisFrame()) command.CancelDevelopmentSupport();
+                else if (!overPanel && select.WasPressedThisFrame() && TryPickGround(position, out var supportPoint))
+                    command.ConfirmDevelopmentSupport(supportPoint);
+                return;
+            }
             if (command.DevelopmentSupplyAiming)
             {
                 if (moveOrder.WasPressedThisFrame()) command.CancelDevelopmentSupply();
@@ -612,7 +619,7 @@ namespace TaskForce.Rts
         internal bool ReadDevelopmentSkillKeys(Keyboard keys) => keys != null &&
             (command.ReadDevelopmentSkillInput(Pressed(keys, ShortcutAction.SkillInvestment),
                 keys.escapeKey.wasPressedThisFrame, PressedSkillSlot(keys)) ||
-                (keys.escapeKey.wasPressedThisFrame && command.CancelDevelopmentSupply()));
+                (keys.escapeKey.wasPressedThisFrame && (command.CancelDevelopmentSupport() || command.CancelDevelopmentSupply())));
 
         private static GrowthSkill? PressedSkillSlot(Keyboard keys) => keys.qKey.wasPressedThisFrame ? GrowthSkill.Q :
             keys.wKey.wasPressedThisFrame ? GrowthSkill.W : keys.eKey.wasPressedThisFrame ? GrowthSkill.E :

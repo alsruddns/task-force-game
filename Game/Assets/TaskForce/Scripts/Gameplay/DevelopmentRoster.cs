@@ -15,6 +15,8 @@ namespace TaskForce.Rts
         internal DevelopmentRosterMember Selected { get; private set; }
         internal bool Started { get; private set; }
         internal List<SupplyCrate> TrainingSupplies { get; } = new();
+        internal FlareVision Reveals { get; } = new();
+        internal double Clock { get; private set; }
 
         internal DevelopmentRoster(FormationSettings normal, float baseStamina)
         {
@@ -78,6 +80,8 @@ namespace TaskForce.Rts
         internal void Advance(double seconds)
         {
             if (!Started || !double.IsFinite(seconds) || seconds <= 0) return;
+            Clock += seconds;
+            Reveals.RemoveExpired(Clock);
             foreach (var state in states.Values) state.Advance(seconds);
         }
     }
