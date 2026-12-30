@@ -107,7 +107,7 @@ namespace TaskForce.Rts.Tests
                 yield return null;
             Assert.That(medic.SkillOrders.Result, Is.EqualTo(SkillResult.Preparing));
             energy = healer.Energy;
-            command.Issue(Order.Stop);
+            Assert.That(command.GetComponent<RtsInputController>().HandleEscape(), Is.True);
             Assert.That(medic.SkillOrders.Pending, Is.Zero);
             Assert.That(healer.Energy, Is.EqualTo(energy));
             Assert.That(medic.SkillOrders.Read(ClassSkills.Resurrection, Time.timeAsDouble).Seconds, Is.Zero);
@@ -119,6 +119,17 @@ namespace TaskForce.Rts.Tests
             Assert.That(saved.squad.members[0].deferred.Single().stage, Is.EqualTo(2));
             Assert.That(saved.squad.members[0].deferred[0].remaining, Is.InRange(0.01, 4));
             Assert.That(saved.squad.members[0].deferred[0].skill, Is.EqualTo("medic-resurrection"));
+            var preparation = saved.squad.members[0].deferred[0];
+            double savedPreparation = preparation.remaining;
+            preparation.remaining = 4.01;
+            Assert.That(active.PreviewCheckpoint(saved, out _), Is.EqualTo(CheckpointStatus.Corrupt));
+            preparation.remaining = savedPreparation;
+            preparation.preparedRank = 2;
+            Assert.That(active.PreviewCheckpoint(saved, out _), Is.EqualTo(CheckpointStatus.Corrupt));
+            preparation.preparedRank = 1;
+            preparation.stage = 3;
+            Assert.That(active.PreviewCheckpoint(saved, out _), Is.EqualTo(CheckpointStatus.Corrupt));
+            preparation.stage = 2;
             Assert.That(saved.squad.members[0].skills.Single(row => row.id == "medic-infection-aid").remaining, Is.Positive);
             Assert.That(saved.squad.members[0].effects.Single().id, Is.EqualTo("medic-recovery-2"));
             string unitId = fallen.UnitId;

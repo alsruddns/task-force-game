@@ -48,6 +48,11 @@ namespace TaskForce.Rts
                 if (progress == null || traitRun == null || injuries == null ||
                     row.spentAp.Skip((int)progress.Level).Any(value => value) ||
                     row.spentSp.Skip((int)progress.Level).Any(value => value)) return false;
+                if (row.deferred.Any(request => request.skill == ClassSkills.ResurrectionId && request.stage >= 2 &&
+                    (request.stage != 2 || request.preparedRank > progress.SkillRank(GrowthSkill.R) ||
+                     !ClassSkills.Resurrection.TryGetRank(request.preparedRank, out var rank) ||
+                     request.remaining > rank.Preparation + .000001)))
+                    return false;
                 var inventory = UnitInventory.FromCheckpoint(row.inventory, row.role, traitRun.Equipped(CommonTrait.ResourceRecovery),
                     traitRun.Equipped(CommonTrait.Bandolier), resolve, ids, now);
                 if (inventory == null) return false;
