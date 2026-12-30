@@ -2750,3 +2750,7 @@ GDD §7.1과 실제 Map01 레이아웃에서 기존 등록 지점당 일반 90%�
 - `RtsInputController`에서 보급 표식을 고르면 `Encounter.RequestGroundSupplyEffect`가 요청 ID·대원·묶음 ID를 내보낸다. 기준 `779e984`에서 이 요청을 구독하는 코드는 격리 PlayMode의 모의 생산자뿐이다. 기존 `UnitCommand.Issue(Order, Combatant)`와 `Combatant.ApplyOrder`는 캐릭터 참조를 보유한다. `Combatant.UpdatePlayerAttack`은 살아 있는 캐릭터 대상이 없으면 명령을 종료하고, `Strike` 및 `ReceiveAttack`에서 해당 캐릭터의 결과를 계산한다. 대상 선택 이전에 만들어진 명령 단위의 공용 결과는 없다.
 - 현재 일반 공격 결과를 바닥 묶음에서 생성하려면 해당 묶음을 결과 계산 대상으로 처리할 게임 규칙과 생산 경로가 필요하다. 다른 캐릭터의 결과를 옮기면 그 결과가 실제로 적용된 개체와 묶음 ID가 어긋난다. 이번 범위는 결과 전달이므로 생산자 연결은 보류한다. 새 수신 API나 임시 피해는 추가하지 않았다.
 - 기존 토네이도 접촉 결과의 묶음 통지와 UI 선택·모의 결과·저장 복원 경로는 CORE64G의 격리 PlayMode 5/5에서 검증됐다. 이번 변경은 소스 호출자 감사 기록이며 Unity 검사를 재실행하지 않았다.
+
+## QA65A Windows x64 독립 검수판
+
+- `Game/Builds/TFQA65A`에 별도 검수판을 생성했다. EditMode 56/56, PlayMode 11/11, 패키지 스모크 5/5, 기록 검토 1/1. SHA256 목록에 기재된 신규 파일 176개와 이전 QA 17개의 파일 3,009개를 대조했다. [검증 기록](QA/TFQA65A/VERIFICATION.md)
