@@ -111,6 +111,11 @@ namespace TaskForce.Rts
             foreach (var entry in resume.Entities.Monsters.Values)
             {
                 var row = entry.State;
+                if (row.UsesDirectMovement)
+                {
+                    CreateDirectCreature(row, entry.Definition);
+                    continue;
+                }
                 var actor = SpawnResolved(row.position, row.miniBossHealth, entry.Definition);
                 if (!actor.RestoreMonster(entry, now))
                     return ResumeGeometryError("monster", row.id, row.position);
@@ -141,9 +146,6 @@ namespace TaskForce.Rts
             ApplyTreeVariants(saved.entities.treeVariants);
             RestoreSilenceEvent(saved.silenceEvent);
             RestoreSilenceEntity(saved.entities.silenceEntity);
-            if (saved.entities.neutralCreatures != null)
-                foreach (var creature in saved.entities.neutralCreatures)
-                    CreateNeutralCreature(creature, MonsterCatalog.Live.Find(creature.definition));
             SyncRegionalWeather();
             return CheckpointStatus.Ok;
         }

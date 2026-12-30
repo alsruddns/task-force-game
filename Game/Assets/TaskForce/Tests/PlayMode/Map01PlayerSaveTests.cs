@@ -4737,6 +4737,10 @@ namespace TaskForce.Rts.Tests
             var below = encounter.SpawnNeutralCreature("abyss-worm", start, -4);
             Assert.That(air, Is.Not.Null);
             Assert.That(below, Is.Not.Null);
+            foreach (string id in new[] { "mutant-bat", "flying-experiment", "storm-wyvern" })
+                Assert.That(encounter.SpawnNeutralCreature(id, start, 3), Is.Not.Null, id);
+            var ids = encounter.NeutralCreatures.Keys.ToArray();
+            Assert.That(ids, Has.Length.EqualTo(5));
             Assert.That(encounter.MoveNeutralCreature(air.Snapshot.id, new Vector3(float.NaN, 0, 0)), Is.False);
             foreach (var creature in new[] { air, below })
             {
@@ -4754,13 +4758,26 @@ namespace TaskForce.Rts.Tests
 
             Assert.That(encounter.CaptureCheckpoint(out var current), Is.EqualTo(CheckpointStatus.Ok));
             Assert.That(current.entities.version, Is.EqualTo(WorldCheckpoint.CurrentVersion));
-            var rows = current.entities.neutralCreatures;
-            var original = rows[0];
+            var rows = current.entities.monsters;
+            Assert.That(rows.Length, Is.EqualTo(5));
+            Assert.That(rows.All(row => row.UsesDirectMovement), Is.True);
+            string originalId = rows[0].id;
             rows[0].id = rows[1].id;
             Assert.That(current.Validate(), Is.EqualTo(CheckpointStatus.Corrupt));
-            rows[0] = original;
+            rows[0].id = originalId;
+            var destination = rows[0].destination;
             rows[0].destination.x = command.MinimapLayout.Bounds.xMax + 1;
             Assert.That(encounter.PreviewCheckpoint(current, out _), Is.EqualTo(CheckpointStatus.Corrupt));
+            rows[0].destination = destination;
+
+            const string v2Name = "Legacy neutral array";
+            current.kind = MapMatchCheckpoint.PlayerKind;
+            current.slotName = v2Name;
+            current.entities.version = WorldCheckpoint.NeutralArrayVersion;
+            current.entities.neutralCreatures = rows.Select(row => row.DirectMovement).ToArray();
+            current.entities.monsters = Array.Empty<MonsterCheckpoint>();
+            var store = new MatchCheckpointStore(Path.Combine(folder, "Manual"));
+            Assert.That(store.Write(Guid.NewGuid().ToString("N"), current), Is.EqualTo(CheckpointStatus.Ok));
 
             string airId = air.Snapshot.id, belowId = below.Snapshot.id;
             const string saveName = "Neutral movement";
@@ -4768,22 +4785,25 @@ namespace TaskForce.Rts.Tests
             MapMatchCheckpoint saved;
             (command, saved) = ContinueGeneratorSave(profile, saveName);
             encounter = command.ActiveEncounter;
-            Assert.That(encounter.NeutralCreatures.Keys, Is.EquivalentTo(new[] { airId, belowId }));
+            Assert.That(encounter.NeutralCreatures.Keys, Is.EquivalentTo(ids));
             air = encounter.NeutralCreatures[airId];
             below = encounter.NeutralCreatures[belowId];
             Assert.That(air.Snapshot.habitat, Is.EqualTo(MonsterHabitat.Air));
             Assert.That(below.Snapshot.habitat, Is.EqualTo(MonsterHabitat.Underground));
             foreach (var creature in new[] { air, below })
             {
-                var row = saved.entities.neutralCreatures.Single(entry => entry.id == creature.Snapshot.id);
-                Assert.That(creature.Snapshot.anchor, Is.EqualTo(row.anchor));
+                var row = saved.entities.monsters.Single(entry => entry.id == creature.Snapshot.id);
+                Assert.That(creature.Snapshot.anchor, Is.EqualTo(row.position));
+                Assert.That(creature.Health, Is.EqualTo(row.health));
+                Assert.That(creature.MaximumHealth, Is.EqualTo(MonsterCatalog.Live.Find(row.definition).Health));
                 Assert.That(creature.Snapshot.destination, Is.EqualTo(end));
                 Assert.That(creature.Snapshot.moving, Is.True);
-                Assert.That(creature.transform.position, Is.EqualTo(row.PositionAt(row.anchor)));
+                Assert.That(creature.transform.position, Is.EqualTo(row.DirectMovement.PositionAt(row.position)));
             }
             Assert.That(encounter.SurvivalWaves.Generated.Total, Is.Zero);
             Assert.That(encounter.Roaming.Created, Is.Zero);
-            Assert.That(saved.entities.monsters, Is.Empty);
+            Assert.That(saved.entities.monsters.All(row => row.UsesDirectMovement), Is.True);
+            Assert.That(saved.entities.neutralCreatures == null || saved.entities.neutralCreatures.Length == 0, Is.True);
             collider = AddBarrier(encounter, Mathf.Max(air.transform.position.x, below.transform.position.x));
             Assert.That(CrossesBarrier(collider, air.transform.position, end + Vector3.up * 3), Is.True);
             Assert.That(CrossesBarrier(collider, below.transform.position, end - Vector3.up * 4), Is.True);
@@ -4800,8 +4820,26 @@ namespace TaskForce.Rts.Tests
                 Assert.That(creature.transform.gameObject.activeSelf, Is.False);
                 Assert.That(encounter.RemoveNeutralCreature(creature.Snapshot.id), Is.False);
             }
+            foreach (string id in ids.Where(id => id != airId && id != belowId))
+                Assert.That(encounter.RemoveNeutralCreature(id), Is.True);
             Assert.That(encounter.CaptureCheckpoint(out var empty), Is.EqualTo(CheckpointStatus.Ok));
             Assert.That(empty.entities.version, Is.EqualTo(WorldCheckpoint.LegacyVersion));
+
+            yield return SaveGeneratorAndReturn(profile, "After removal");
+            (command, saved) = ContinueGeneratorSave(profile, v2Name);
+            encounter = command.ActiveEncounter;
+            Assert.That(saved.entities.version, Is.EqualTo(WorldCheckpoint.NeutralArrayVersion));
+            Assert.That(encounter.NeutralCreatures.Keys, Is.EquivalentTo(ids));
+            foreach (var row in rows)
+            {
+                var creature = encounter.NeutralCreatures[row.id];
+                Assert.That(creature.Snapshot.anchor, Is.EqualTo(row.position));
+                Assert.That(creature.Snapshot.destination, Is.EqualTo(row.destination));
+                Assert.That(creature.Health, Is.EqualTo(row.maximum));
+            }
+            Assert.That(encounter.CaptureCheckpoint(out var migrated), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(migrated.entities.version, Is.EqualTo(WorldCheckpoint.CurrentVersion));
+            Assert.That(migrated.entities.monsters.Select(row => row.id), Is.EquivalentTo(ids));
 
             BoxCollider AddBarrier(Encounter owner, float fromX)
             {

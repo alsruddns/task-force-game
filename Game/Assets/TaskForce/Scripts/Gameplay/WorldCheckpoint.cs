@@ -5,18 +5,18 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
-    internal enum MonsterSpawnSource { Independent, Wave, Roaming }
+    internal enum MonsterSpawnSource { Independent, Wave, Roaming, IndependentDirect }
     internal enum SupplySource { Fixed, Farm, Dropped, RadioSupport, ScheduledFarmQa }
     internal enum SupplyStorage { Treatment, Equipment, Loose }
 
     [Serializable]
     internal sealed class WorldCheckpoint
     {
-        internal const int LegacyVersion = 1, CurrentVersion = 2;
+        internal const int LegacyVersion = 1, NeutralArrayVersion = 2, CurrentVersion = 3;
         public int version;
         public MonsterCheckpoint[] monsters;
         public NeutralCreatureCheckpoint[] neutralCreatures;
-        internal bool SupportedVersion => version is LegacyVersion or CurrentVersion;
+        internal bool SupportedVersion => version is LegacyVersion or NeutralArrayVersion or CurrentVersion;
         public SupplyCheckpoint[] supplies;
         public InstallationCheckpoint[] installations;
         public EnvironmentPartCheckpoint[] environmentParts;
@@ -35,7 +35,7 @@ namespace TaskForce.Rts
             var units = new HashSet<string>(match.squad.members.Select(member => member.unitId), StringComparer.Ordinal);
             var ids = new HashSet<Guid>();
             if (!match.squad.RegisterItemIds(ids)) return false;
-            if ((version == CurrentVersion) != (neutralCreatures is { Length: > 0 })) return false;
+            if ((version == NeutralArrayVersion) != (neutralCreatures is { Length: > 0 })) return false;
             if (neutralCreatures != null)
                 foreach (var creature in neutralCreatures)
                     if (!creature.Valid || !WorldIdentity.Add(creature.id, ids)) return false;
@@ -51,10 +51,12 @@ namespace TaskForce.Rts
 
             WaveGradeCounts aliveWave = default;
             int aliveRoam = 0;
+            bool hasDirect = false;
             foreach (var row in monsters)
             {
                 if (row?.Valid != true || !WorldIdentity.Add(row.id, ids) ||
                     (!string.IsNullOrEmpty(row.targetUnit) && !units.Contains(row.targetUnit))) return false;
+                hasDirect |= row.UsesDirectMovement;
                 if (row.source == MonsterSpawnSource.Wave)
                 {
                     switch (row.grade)
@@ -67,7 +69,8 @@ namespace TaskForce.Rts
                 }
                 if (row.source == MonsterSpawnSource.Roaming) aliveRoam++;
             }
-            if (!aliveWave.Equals(match.waves.generated.Subtract(match.waves.defeated)) ||
+            if ((version == CurrentVersion) != hasDirect ||
+                !aliveWave.Equals(match.waves.generated.Subtract(match.waves.defeated)) ||
                 aliveRoam != match.roaming.spawned - match.roaming.defeated) return false;
 
             foreach (var row in supplies)
@@ -128,6 +131,8 @@ namespace TaskForce.Rts
     {
         public string id, definition, region, targetUnit;
         public MonsterSpawnSource source;
+        public MonsterHabitat habitat;
+        public float heightOffset;
         public int floor, grade, generation, targetGeneration, miniBossHealth, wave;
         public string spawnPoint;
         public bool usesCatalog;
@@ -139,7 +144,33 @@ namespace TaskForce.Rts
         public float suppressionFraction;
         public Rect regionBounds;
         public RandomCheckpoint patrolRandom;
-        internal bool Valid => floor > 0 && grade is >= 1 and <= 4 && generation > 0 && targetGeneration >= 0 && miniBossHealth >= 0 &&
+        internal bool UsesDirectMovement => source == MonsterSpawnSource.IndependentDirect;
+
+        internal bool Valid => UsesDirectMovement ? ValidDirect : ValidGround;
+
+        private bool ValidDirect => usesCatalog && floor == 0 && generation == 1 && miniBossHealth == 0 &&
+            wave == 0 && string.IsNullOrEmpty(spawnPoint) && string.IsNullOrEmpty(region) &&
+            string.IsNullOrEmpty(targetUnit) && targetGeneration == 0 && order == Order.Stop &&
+            shield == 0 && shieldMaximum == 0 && !stopped && DirectMovement.Valid &&
+            NeutralCreatureCheckpoint.TryDefinition(definition, out var entry) &&
+            grade == entry.Grade && maximum == entry.Health && double.IsFinite(health) && health > 0 && health <= maximum;
+
+        internal NeutralCreatureCheckpoint DirectMovement => new()
+        {
+            id = id, definition = definition, habitat = habitat, anchor = position, destination = destination,
+            heightOffset = heightOffset, moving = hasDestination
+        };
+
+        internal static MonsterCheckpoint FromDirectMovement(NeutralCreatureCheckpoint move, MonsterDefinition entry, double health) => new()
+        {
+            id = move.id, definition = move.definition, source = MonsterSpawnSource.IndependentDirect,
+            usesCatalog = true, habitat = move.habitat, grade = entry.Grade, generation = 1,
+            position = move.anchor, destination = move.destination, heightOffset = move.heightOffset,
+            hasDestination = move.moving, health = health, maximum = entry.Health
+        };
+
+        private bool ValidGround => habitat == MonsterHabitat.Ground && heightOffset == 0 &&
+            floor > 0 && grade is >= 1 and <= 4 && generation > 0 && targetGeneration >= 0 && miniBossHealth >= 0 &&
             !string.IsNullOrWhiteSpace(definition) && Enum.IsDefined(typeof(Order), order) &&
             Enum.IsDefined(typeof(MonsterSpawnSource), source) && CheckpointNumber.Vector(position) &&
             CheckpointNumber.Vector(facing) && CheckpointNumber.Vector(destination) && CheckpointNumber.Time(maximum) &&
@@ -273,6 +304,7 @@ namespace TaskForce.Rts
         {
             State = state;
             Definition = definition;
+            if (state.UsesDirectMovement) return;
             Shield = CombatShield.FromCheckpoint(state.shieldMaximum, state.shield, state.shieldDelay, now);
             if (state.source == MonsterSpawnSource.Roaming) PatrolRandom = CheckpointRandom.FromCheckpoint(state.patrolRandom);
         }

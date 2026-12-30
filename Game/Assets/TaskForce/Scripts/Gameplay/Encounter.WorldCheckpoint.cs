@@ -24,10 +24,9 @@ namespace TaskForce.Rts
             return new WorldCheckpoint
             {
                 version = neutralCreatures.Count == 0 ? WorldCheckpoint.LegacyVersion : WorldCheckpoint.CurrentVersion,
-                neutralCreatures = neutralCreatures.Count == 0 ? null :
-                    neutralCreatures.Values.Select(creature => creature.Snapshot).ToArray(),
                 monsters = Actors.Where(actor => actor != null && actor.Enemy && actor.Alive)
-                    .Select(actor => actor.CaptureMonster(now, CheckpointFloor(actor.transform.position))).ToArray(),
+                    .Select(actor => actor.CaptureMonster(now, CheckpointFloor(actor.transform.position)))
+                    .Concat(neutralCreatures.Values.Select(creature => creature.CaptureDirectMonster())).ToArray(),
                 supplies = supplyCrates.Where(crate => !crate.IsEmpty)
                     .Select(crate => crate.CaptureSupply(now, CheckpointFloor(crate.Position))).ToArray(),
                 installations = installations.Where(value => value != null && value.Active && !value.WasDestroyed &&
@@ -52,7 +51,6 @@ namespace TaskForce.Rts
             var saved = checkpoint.entities;
             if (!MatchesEnvironmentParts(saved.environmentParts) || !MatchesTreeVariants(saved.treeVariants) ||
                 !ValidSilenceAura(saved.silenceAura) ||
-                (saved.neutralCreatures != null && saved.neutralCreatures.Any(creature => !creature.Fits(supportMap.Bounds))) ||
                 (saved.silenceEntity.Present && !CheckpointPoint(saved.silenceEntity.position, saved.silenceEntity.floor))) return false;
             if (Farming == null || saved.farm.choice.seed != checkpoint.matchSeed ||
                 saved.farm.position.seed != (checkpoint.matchSeed ^ FarmPositionSeedSalt)) return false;
@@ -77,6 +75,14 @@ namespace TaskForce.Rts
             {
                 if (!TryRestoreMonster(monster, result, checkpoint.waves, now)) return false;
             }
+            // v2 used a separate list. Normalize it into the same validated loader as current monster records.
+            if (saved.neutralCreatures != null)
+                foreach (var move in saved.neutralCreatures)
+                {
+                    if (!NeutralCreatureCheckpoint.TryDefinition(move.definition, out var definition) ||
+                        !TryRestoreMonster(MonsterCheckpoint.FromDirectMovement(move, definition, definition.Health),
+                            result, checkpoint.waves, now)) return false;
+                }
             var survivingScheduled = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (var supply in saved.supplies)
             {
@@ -152,9 +158,16 @@ namespace TaskForce.Rts
 
         private bool TryRestoreMonster(MonsterCheckpoint row, RestoredWorld restored, SurvivalWaveState waves, double now)
         {
+            var definition = row.usesCatalog ? MonsterCatalog.Live.Find(row.definition) : null;
+            if (row.UsesDirectMovement)
+            {
+                if (!row.DirectMovement.Fits(supportMap.Bounds)) return false;
+                restored.Monsters.Add(row.id, new RestoredMonster(row, definition, now));
+                return true;
+            }
+
             if (!CheckpointPoint(row.position, row.floor) ||
                 (row.hasDestination && !supportMap.Bounds.Contains(MapRoute.Flat(row.destination)))) return false;
-            var definition = row.usesCatalog ? MonsterCatalog.Live.Find(row.definition) : null;
             if (row.usesCatalog ? definition?.CanSpawn != true || definition.Grade != row.grade :
                 row.definition != Config.infected.id || row.grade != Config.infected.monsterGrade ||
                 row.source != MonsterSpawnSource.Independent) return false;

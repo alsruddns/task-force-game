@@ -49,7 +49,9 @@ namespace TaskForce.Rts
                 id = Guid.NewGuid().ToString("N"), definition = definition, habitat = entry.Habitat,
                 anchor = anchor, heightOffset = heightOffset
             };
-            return state.Valid && state.Fits(supportMap.Bounds) ? CreateNeutralCreature(state, entry) : null;
+            return state.Valid && state.Fits(supportMap.Bounds)
+                ? CreateDirectCreature(MonsterCheckpoint.FromDirectMovement(state, entry, entry.Health), entry)
+                : null;
         }
 
         internal bool MoveNeutralCreature(string id, Vector3 point)
@@ -71,10 +73,10 @@ namespace TaskForce.Rts
             foreach (var creature in neutralCreatures.Values) creature.Advance(delta);
         }
 
-        private CreatureNavigation CreateNeutralCreature(NeutralCreatureCheckpoint state, MonsterDefinition entry)
+        private CreatureNavigation CreateDirectCreature(MonsterCheckpoint state, MonsterDefinition entry)
         {
             var movement = CreateCreatureRoot(entry.Id);
-            movement.BindDirect(state, supportMap.Bounds, entry.Speed);
+            movement.BindDirect(state, supportMap.Bounds, entry);
             neutralCreatures.Add(state.id, movement);
             movement.gameObject.SetActive(true);
             return movement;
