@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace TaskForce.Rts
 {
-    internal enum ItemEffect { None, Energy, HealthUp, Mobility, Guard, Stamina, Flare, FlareTool, Fuel, Backpack, Medical, EnergyPack, Communications, VitalModule, Barricade, PlacedLight, Generator, Campfire, NightVision, SupplyStorage, RestSite, FieldInfirmary, OccupiedStation }
+    internal enum ItemEffect { None, Energy, HealthUp, Mobility, Guard, Stamina, Flare, FlareTool, Fuel, Backpack, Medical, EnergyPack, Communications, VitalModule, Barricade, PlacedLight, Generator, Campfire, NightVision, SupplyStorage, RestSite, FieldInfirmary, OccupiedStation, EnhancementModule }
     internal enum PartClass { Optic, Grip, Magazine, Frame }
 
     [Flags]
@@ -123,11 +123,19 @@ namespace TaskForce.Rts
             .Where(item => item.Id is "gear.backpack" or "gear.energy" or "gear.medical" or "gear.communications")
             .ToArray());
 
-        internal static ItemDefinition PickApprovedOtherGear(int requestedLevel, Random choices, Func<string, bool> capped)
+        internal const string EnhancementModuleId = "gear.enhancement";
+        private static readonly ItemDefinition EnhancementModule =
+            ItemDefinition.Passive(EnhancementModuleId, "ItemEnhancementModule", 3, ItemEffect.EnhancementModule, 20);
+        private static readonly IReadOnlyList<ItemDefinition> OtherGearWithEnhancement =
+            Array.AsReadOnly(ApprovedOtherGear.Append(EnhancementModule).ToArray());
+
+        internal static ItemDefinition PickApprovedOtherGear(int requestedLevel, Random choices, Func<string, bool> capped,
+            bool includeEnhancement = false)
         {
+            var pool = includeEnhancement ? OtherGearWithEnhancement : ApprovedOtherGear;
             for (int level = requestedLevel; level >= 1; level--)
             {
-                var eligible = ApprovedOtherGear.Where(item => item.Level == level && (level != 3 || !capped(item.Id))).ToArray();
+                var eligible = pool.Where(item => item.Level == level && (level != 3 || !capped(item.Id))).ToArray();
                 if (eligible.Length > 0) return eligible[choices.Next(eligible.Length)];
             }
             return null;
@@ -153,11 +161,12 @@ namespace TaskForce.Rts
         internal static bool IsProductionSupportInstallation(string id) =>
             id is "campfire" or "rest-site" or "field-infirmary" or "supply-storage";
 
-        internal static IEnumerable<ItemDefinition> Definitions => Supplies.Concat(Parts).Concat(CarriedGear);
+        internal static IEnumerable<ItemDefinition> Definitions => Supplies.Concat(Parts).Concat(CarriedGear).Append(EnhancementModule);
 
         internal static ItemDefinition Find(string id) =>
             Array.Find(Supplies, item => item.Id == id) ?? Array.Find(Parts, item => item.Id == id) ??
-            Array.Find(CarriedGear, item => item.Id == id) ?? (id == OccupiedStationId ? OccupiedStation : null);
+            Array.Find(CarriedGear, item => item.Id == id) ?? (id == EnhancementModuleId ? EnhancementModule :
+                id == OccupiedStationId ? OccupiedStation : null);
 
         internal static IEnumerable<ItemDefinition> Candidates(string category) => category switch
         {

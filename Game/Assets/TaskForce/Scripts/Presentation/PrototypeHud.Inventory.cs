@@ -419,6 +419,10 @@ namespace TaskForce.Rts
                     ? UiText.Get("InventoryShockGuardCooldown", name,
                         System.Math.Ceiling(CheckpointNumber.Remaining(item.ReuseReadyAt, Time.timeAsDouble)))
                     : UiText.Get("InventoryShockGuardReady", name),
+                ItemKind.Passive when item.Definition.Effect == ItemEffect.EnhancementModule =>
+                    inventorySubject.ActivePassiveItem(ItemEffect.EnhancementModule) == item
+                        ? UiText.Get("InventoryEnhancementActive", name, inventorySubject.Passive(ItemEffect.EnhancementModule))
+                        : UiText.Get("InventoryEnhancementSpare", name),
                 ItemKind.Passive when item.Definition.Effect == ItemEffect.EnergyPack =>
                     UiText.Get(inventorySubject.ActivePassiveItem(ItemEffect.EnergyPack) == item
                         ? "InventoryEnergyPackActive" : "InventoryEnergyPackSpare", name),

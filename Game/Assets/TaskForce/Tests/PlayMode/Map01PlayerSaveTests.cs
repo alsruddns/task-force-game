@@ -10613,6 +10613,79 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator EnhancementModuleKeepsCarriedDisplayAndBothInstancesAcrossDropAndContinue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            yield return null;
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var donor = command.SquadMembers[0];
+            var recipient = command.SquadMembers[1];
+            var selection = command.GetComponent<UnitSelection>();
+            Assert.That(command.Display.Shortcuts.Bind(ShortcutAction.Inventory, Key.None, out _),
+                Is.EqualTo(ShortcutBindResult.Applied));
+            selection.SelectSingle(donor, false);
+
+            encounter.AdvanceFarm(1799);
+            Assert.That(ModulesOnGround(), Is.Empty);
+            encounter.AdvanceFarm(2520);
+            var spawned = ModulesOnGround();
+            Assert.That(spawned, Has.Length.EqualTo(2));
+            for (int slot = 0; slot < spawned.Length; slot++)
+            {
+                var crate = spawned[slot];
+                Assert.That(donor.Navigation.Agent.Warp(crate.Position), Is.True);
+                Assert.That(encounter.TakeTargetedSupply(donor, crate, crate.Revision), Is.EqualTo(SupplyActionResult.Collected));
+                Assert.That(donor.Inventory.Quantity(slot), Is.EqualTo(1));
+            }
+            var first = donor.Inventory.At(0);
+            var second = donor.Inventory.At(1);
+            Assert.That(first.Definition.Level, Is.EqualTo(3));
+            Assert.That(donor.Inventory.Passive(ItemEffect.EnhancementModule), Is.EqualTo(20));
+            Assert.That(donor.Inventory.ActivePassiveItem(ItemEffect.EnhancementModule), Is.SameAs(first));
+            yield return null;
+            Assert.That(GameObject.Find("Inventory F1").GetComponentInChildren<Text>().text, Does.Contain("+20%"));
+            Assert.That(GameObject.Find("Inventory F2").GetComponentInChildren<Text>().text, Does.Not.Contain("+20%"));
+
+            Assert.That(recipient.Navigation.Agent.Warp(donor.transform.position), Is.True);
+            Assert.That(command.TransferInventory(donor, recipient, 0, 1), Is.EqualTo(SupplyActionResult.ItemsTransferred));
+            Assert.That(donor.Inventory.ActivePassiveItem(ItemEffect.EnhancementModule), Is.SameAs(second));
+            Assert.That(recipient.Inventory.ActivePassiveItem(ItemEffect.EnhancementModule), Is.SameAs(first));
+            Assert.That(command.DropInventory(donor, 1, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+            Assert.That(donor.Inventory.Passive(ItemEffect.EnhancementModule), Is.Zero);
+            var dropped = ModulesOnGround().Single();
+            Assert.That(dropped.Source, Is.EqualTo(SupplySource.Dropped));
+
+            const string saveName = "Enhancement module identity";
+            yield return SaveGeneratorAndReturn(profile, saveName);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, saveName);
+            yield return null;
+            Assert.That(saved.entities.farm.otherEquipmentVersion, Is.EqualTo((int)FarmOtherGearVersion.Enhancement));
+            Assert.That(saved.entities.farm.otherEquipmentTierThree.Single().count, Is.EqualTo(2));
+            encounter = command.ActiveEncounter;
+            donor = command.SquadMembers[0];
+            recipient = command.SquadMembers[1];
+            Assert.That(recipient.Inventory.ActivePassiveItem(ItemEffect.EnhancementModule).InstanceId, Is.EqualTo(first.InstanceId));
+            encounter.AdvanceFarm(2730);
+            var restored = ModulesOnGround().Single();
+            Assert.That(restored.EntityId, Is.EqualTo(dropped.EntityId));
+            Assert.That(donor.Navigation.Agent.Warp(restored.Position), Is.True);
+            Assert.That(encounter.TakeTargetedSupply(donor, restored, restored.Revision), Is.EqualTo(SupplyActionResult.Collected));
+            Assert.That(donor.Inventory.ActivePassiveItem(ItemEffect.EnhancementModule).InstanceId, Is.EqualTo(second.InstanceId));
+            Assert.That(donor.Inventory.Passive(ItemEffect.EnhancementModule), Is.EqualTo(20));
+
+            SupplyCrate[] ModulesOnGround() => encounter.SupplyCrates.Where(crate =>
+                !crate.IsEmpty && crate.Equipment?.Id == EquipmentContent.EnhancementModuleId).ToArray();
+        }
+
+        [UnityTest]
         public IEnumerator ProductionCarriedGearCanBePickedUpAndReusedAfterMenuContinue()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

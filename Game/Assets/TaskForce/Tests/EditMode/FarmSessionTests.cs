@@ -368,7 +368,7 @@ namespace TaskForce.Rts.Tests
             var legacy = new FarmSession(policy, 7, 123);
             legacy.Advance(0, Resolve, Place);
             Assert.That(legacyAttempts, Is.EqualTo(10));
-            var fresh = new FarmSession(policy, 7, 123, approvedOtherEquipment: true);
+            var fresh = new FarmSession(policy, 7, 123, otherGearVersion: FarmOtherGearVersion.Approved);
             var old = fresh.RestorePreview(legacy.Capture(new CheckpointRandom(1)));
             Assert.That(old.Advance(210, Resolve, Place), Is.True);
             Assert.That(legacyAttempts, Is.EqualTo(20));
@@ -402,7 +402,7 @@ namespace TaskForce.Rts.Tests
         public void ApprovedOtherGearKeepsRegisteredIdsAndReplayAcrossThirtyMinutes()
         {
             var policy = new FarmPolicy();
-            var farm = new FarmSession(policy, 7, 123, approvedOtherEquipment: true);
+            var farm = new FarmSession(policy, 7, 123, otherGearVersion: FarmOtherGearVersion.Approved);
             var first = new List<(int Seconds, int Tier, string Id)>();
             Assert.That(farm.Advance(1680, (_, _, _) => null, Record(first)), Is.True);
             Assert.That(first.Count, Is.EqualTo(45));
@@ -410,7 +410,8 @@ namespace TaskForce.Rts.Tests
                 Is.EquivalentTo(new[] { "gear.backpack" }));
 
             var saved = farm.Capture(new CheckpointRandom(1));
-            var resumed = new FarmSession(policy, 7, 99).RestorePreview(saved);
+            var resumed = new FarmSession(policy, 7, 99,
+                otherGearVersion: FarmOtherGearVersion.Enhancement).RestorePreview(saved);
             Assert.That(resumed, Is.Not.Null);
             var later = new List<(int Seconds, int Tier, string Id)>();
             Assert.That(resumed.Advance(1680, (_, _, _) => null, Record(later)), Is.False);
@@ -434,6 +435,58 @@ namespace TaskForce.Rts.Tests
                     list.Add((roll.Seconds, roll.Level, item.Definition.Id));
                     return FarmPlacement.Spawned;
                 };
+        }
+
+        [Test]
+        public void EnhancementModulesRespectTierAndSuccessfulPlacementCapAfterRestore()
+        {
+            const string module = EquipmentContent.EnhancementModuleId;
+            var policy = new FarmPolicy();
+            var farm = new FarmSession(policy, 7, 123, otherGearVersion: FarmOtherGearVersion.Enhancement);
+            bool failOne = true;
+            int modules = 0, cappedFallbacks = 0;
+            farm.Advance(1799, (_, _, _) => null, Place);
+            Assert.That(modules, Is.Zero);
+            farm.Advance(2520, (_, _, _) => null, Place);
+            Assert.That(failOne, Is.False);
+            Assert.That(modules, Is.EqualTo(2));
+            var saved = farm.Capture(new CheckpointRandom(1));
+            Assert.That(saved.otherEquipmentTierThree.Single().id, Is.EqualTo(module));
+            Assert.That(saved.otherEquipmentTierThree.Single().count, Is.EqualTo(2));
+
+            var restored = farm.RestorePreview(saved);
+            Assert.That(restored, Is.Not.Null);
+            cappedFallbacks = 0;
+            restored.Advance(3360, (_, _, _) => null, Place);
+            Assert.That(modules, Is.EqualTo(2));
+            Assert.That(cappedFallbacks, Is.GreaterThan(0));
+            saved.otherEquipmentTierThree[0].count = 3;
+            Assert.That(farm.RestorePreview(saved), Is.Null);
+            saved.otherEquipmentTierThree[0].count = 2;
+            saved.otherEquipmentVersion = (int)FarmOtherGearVersion.Approved;
+            Assert.That(farm.RestorePreview(saved), Is.Null);
+
+            FarmPlacement Place(FarmSession.Roll roll, FarmSession.Candidate item)
+            {
+                if (roll.Group != "other-equipment") return FarmPlacement.Unsupported;
+                if (item.Definition.Id == module)
+                {
+                    Assert.That(roll.Seconds, Is.GreaterThanOrEqualTo(1800));
+                    Assert.That(roll.Level, Is.EqualTo(3));
+                    if (failOne)
+                    {
+                        failOne = false;
+                        return FarmPlacement.NoPosition;
+                    }
+                    modules++;
+                }
+                else if (roll.Level == 3)
+                {
+                    Assert.That(item.Level, Is.EqualTo(2));
+                    cappedFallbacks++;
+                }
+                return FarmPlacement.Spawned;
+            }
         }
 
         [TestCase(899, 99, 1, .99, "gear.backpack")]
