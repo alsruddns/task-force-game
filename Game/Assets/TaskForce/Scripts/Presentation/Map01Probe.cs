@@ -61,6 +61,11 @@ namespace TaskForce.Rts
         private void Start()
         {
 #if TF_INTERNAL_QA
+            if (Application.isBatchMode && Array.IndexOf(Environment.GetCommandLineArgs(), "-tfQa62BClockCapture") >= 0)
+            {
+                StartCoroutine(CaptureQa62BClock());
+                return;
+            }
             if (Application.isBatchMode && Array.IndexOf(Environment.GetCommandLineArgs(), "-tfQa60HGameSmoke") >= 0)
             {
                 StartCoroutine(VerifyQa60H());

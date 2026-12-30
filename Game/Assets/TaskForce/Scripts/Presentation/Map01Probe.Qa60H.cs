@@ -111,6 +111,54 @@ namespace TaskForce.Rts
             Application.Quit(0);
         }
 
+        private IEnumerator CaptureQa62BClock()
+        {
+            yield return null;
+            var command = GetComponent<UnitCommand>();
+            var args = Environment.GetCommandLineArgs();
+            int option = Array.IndexOf(args, "-tfQa62BClockCapture");
+            if (TraitProfile.RegularProfileAllowed || command.PlayerSaves != null || command.QaRolePreview ||
+                SystemInfo.graphicsDeviceType != GraphicsDeviceType.Direct3D11 || option + 1 >= args.Length ||
+                !Path.IsPathFullyQualified(args[option + 1]) || !Directory.Exists(args[option + 1]))
+            {
+                Debug.LogError("TFQA62B_CLOCK capture requires isolated D3D11 batch mode and a dedicated directory.");
+                Application.Quit(2);
+                yield break;
+            }
+
+            if (!DeployRosterForProbe(command, new TraitProfile(), 1) ||
+                !SkipQaSmokeRoaming(command.ActiveEncounter.Roaming))
+            {
+                Debug.LogError("TFQA62B_CLOCK could not initialize the quiet Map01 fixture.");
+                Application.Quit(2);
+                yield break;
+            }
+
+            Time.timeScale = 0;
+            yield return null;
+            var camera = FindFirstObjectByType<RtsCameraController>();
+            var hud = FindFirstObjectByType<PrototypeHud>();
+            var clock = command.ActiveEncounter.WorldTime;
+            var moments = new[] { (12d, "01-day"), (17.5, "02-sunset"), (0d, "03-night"), (5.5, "04-sunrise") };
+            foreach (var (hour, name) in moments)
+            {
+                clock.TryRestore(WorldTimeState.At(WorldClock.AtHour(hour)));
+                yield return null;
+                string phase = clock.IsNight ? "WorldNight" : "WorldDay";
+                var label = GameObject.Find("World Clock")?.GetComponent<Text>();
+                var expected = UiText.Get("WorldClockPermanent", UiText.Get(phase), clock.MinuteOfDay / 60, clock.MinuteOfDay % 60);
+                if (label?.text != expected || !Capture52E(Path.Combine(args[option + 1], name + ".png"),
+                    camera.ViewCamera, hud.GameplayCanvas))
+                {
+                    Debug.LogError("TFQA62B_CLOCK capture failed at " + name);
+                    Application.Quit(2);
+                    yield break;
+                }
+                Debug.Log($"TFQA62B_CLOCK {name} minute={clock.MinuteOfDay} sun={command.DiagnosticSunIntensity:F3} ambient={RenderSettings.ambientSkyColor.r:F3}");
+            }
+            Application.Quit(0);
+        }
+
         private static bool Check60H(bool passed, string step)
         {
             if (!passed)
