@@ -63,9 +63,21 @@ namespace TaskForce.Rts
         {
             var from = transform.position;
             var goal = groundAgent.destination;
-            var requested = from + Vector3.ClampMagnitude(groundAgent.steeringTarget - from, range);
+            // The next walking corner may still be downstairs even when the assigned goal is just above.
+            if (!floors.TryPrepareCreatureLeap(groundAgent, from, goal, range, out var landing, requireFloorChange: true))
+            {
+                var requested = from + Vector3.ClampMagnitude(groundAgent.steeringTarget - from, range);
+                if (!floors.TryPrepareCreatureLeap(groundAgent, from, requested, range, out landing)) return false;
+            }
+
+            if ((goal - landing).sqrMagnitude < .0001f)
+            {
+                if (!groundAgent.Warp(landing)) return false;
+                groundAgent.ResetPath();
+                return true;
+            }
+
             var filter = new NavMeshQueryFilter { agentTypeID = groundAgent.agentTypeID, areaMask = groundAgent.areaMask };
-            if (!floors.TryPrepareCreatureLeap(groundAgent, from, requested, range, out var landing)) return false;
             var remainingPath = new NavMeshPath();
             if (!NavMesh.CalculatePath(landing, goal, filter, remainingPath) ||
                 remainingPath.status != NavMeshPathStatus.PathComplete || !groundAgent.Warp(landing)) return false;

@@ -180,17 +180,24 @@ namespace TaskForce.Rts
             return HasSameFloorJumpCorridor(navigation.Agent, from, landing, floor);
         }
 
-        internal bool TryPrepareCreatureLeap(NavMeshAgent agent, Vector3 from, Vector3 requested, float range, out Vector3 landing)
+        internal bool TryPrepareCreatureLeap(NavMeshAgent agent, Vector3 from, Vector3 requested, float range,
+            out Vector3 landing, bool requireFloorChange = false)
         {
             landing = default;
-            if (!InMap(from) || !InMap(requested) || !TryJumpFloor(from, out int floor) ||
-                !TryJumpFloor(requested, out int requestedFloor) || requestedFloor != floor) return false;
+            if (!InMap(from) || !InMap(requested) || !TryJumpFloor(from, out int floor) || !TryJumpFloor(requested, out int requestedFloor)) return false;
 
+            bool sameFloor = floor == requestedFloor;
+            if (requireFloorChange && sameFloor) return false;
             var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
             if (!NavMesh.SamplePosition(requested, out var hit, .3f, filter) || !InMap(hit.position) ||
-                (hit.position - from).sqrMagnitude < .0001f || (hit.position - from).sqrMagnitude > range * range ||
-                NavMesh.Raycast(from, hit.position, out _, filter) ||
-                !HasSameFloorJumpCorridor(agent, from, hit.position, floor)) return false;
+                !TryJumpFloor(hit.position, out int landingFloor) || landingFloor != requestedFloor ||
+                (hit.position - from).sqrMagnitude < .0001f || (hit.position - from).sqrMagnitude > range * range)
+                return false;
+
+            bool clear = sameFloor
+                ? !NavMesh.Raycast(from, hit.position, out _, filter) && HasSameFloorJumpCorridor(agent, from, hit.position, floor)
+                : SupportsLanding(hit.position) && HasJumpClearance(agent, from, hit.position);
+            if (!clear) return false;
 
             landing = hit.position;
             return true;
@@ -255,8 +262,9 @@ namespace TaskForce.Rts
             float offset = .05f; // Keep the sweep clear of the supporting ground at each endpoint.
             Vector3 bottom = Vector3.up * (radius + offset);
             Vector3 top = Vector3.up * (Mathf.Max(radius, agent.height - radius) + offset);
-            Vector3 aboveLanding = new(landing.x, from.y, landing.z);
-            bool blocked = sameFloor ? Blocked(from, landing) : Blocked(from, aboveLanding) || Blocked(aboveLanding, landing);
+            // Move across at the higher endpoint's elevation so the sweep can clear a deck edge.
+            Vector3 corner = landing.y > from.y ? new(from.x, landing.y, from.z) : new(landing.x, from.y, landing.z);
+            bool blocked = sameFloor ? Blocked(from, landing) : Blocked(from, corner) || Blocked(corner, landing);
             if (blocked) return false;
             foreach (var collider in Physics.OverlapCapsule(landing + bottom, landing + top, radius, mask, QueryTriggerInteraction.Ignore))
                 if (!collider.transform.IsChildOf(agent.transform)) return false;

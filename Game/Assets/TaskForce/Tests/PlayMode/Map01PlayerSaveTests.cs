@@ -15438,6 +15438,110 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator RegularWaveReaperLeapsUpAndDownAcrossLayeredAnnexAndContinuesCooldown()
+        {
+            float previousDelta = Time.captureDeltaTime;
+            GameObject wall = null;
+            RtsPrototypeSettings matchSettings = null;
+            var settingsField = typeof(UnitCommand).GetField("settings",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            void UseNormalMatchSettings(Scene scene, LoadSceneMode mode)
+            {
+                if (scene.name == "Map01Floors")
+                    settingsField.SetValue(Object.FindFirstObjectByType<UnitCommand>(), matchSettings);
+            }
+
+            try
+            {
+                Time.captureDeltaTime = .01f;
+                yield return SceneManager.LoadSceneAsync("Map01");
+                matchSettings = (RtsPrototypeSettings)settingsField.GetValue(Object.FindFirstObjectByType<UnitCommand>());
+                // The authored annex preview predates regular matches; use the normal match settings in the fixture.
+                SceneManager.sceneLoaded += UseNormalMatchSettings;
+                yield return SceneManager.LoadSceneAsync("Map01Floors");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                var profile = new TraitProfile();
+                Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+                yield return null;
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                SkipRoamingFixture(encounter);
+                var (wave, _) = SpawnRegularWaveFixture(command, Map01MonsterDesignCatalog.ReaperId);
+                foreach (var actor in encounter.Actors) actor.SetOrder(Order.Stop);
+                var reaper = encounter.Actors.First(actor => actor.SpawnWave == wave &&
+                    actor.Monster?.Id == Map01MonsterDesignCatalog.ReaperId);
+                var id = reaper.WorldEntityId;
+                var agent = reaper.GetComponent<NavMeshAgent>();
+                var motor = reaper.GetComponent<CreatureNavigation>();
+                var floors = encounter.PlacementFloors;
+                var layout = Resources.FindObjectsOfTypeAll<Map01Layout>()[0];
+                var annex = layout.AnnexOrigin;
+                var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
+                Assert.That(NavMesh.SamplePosition(annex + new Vector3(2, 0, 22), out var ground, .3f, filter), Is.True);
+                Assert.That(NavMesh.SamplePosition(annex + new Vector3(2, layout.floorHeight, 12), out var deck, .3f, filter), Is.True);
+                Assert.That(floors.FloorAt(ground.position), Is.EqualTo(1));
+                Assert.That(floors.FloorAt(deck.position), Is.EqualTo(2));
+                Assert.That(agent.Warp(ground.position), Is.True);
+                double health = reaper.CurrentHealth;
+                Assert.That(floors.TryPrepareCreatureLeap(agent, ground.position, deck.position, 15, out _), Is.True);
+                Assert.That(floors.TryPrepareCreatureLeap(agent, ground.position, deck.position, 5, out _), Is.False);
+
+                wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                wall.layer = LayerMask.NameToLayer("Obstacle");
+                wall.transform.position = new Vector3(ground.position.x, deck.position.y + 1, annex.z + 18);
+                wall.transform.localScale = new Vector3(5, 3, 1);
+                Physics.SyncTransforms();
+                Assert.That(floors.TryPrepareCreatureLeap(agent, ground.position, deck.position, 15, out _), Is.False);
+                wall.SetActive(false);
+                Physics.SyncTransforms();
+
+                reaper.SetOrder(Order.Move);
+                Assert.That(motor.SetDestination(deck.position), Is.True);
+                float limit = Time.realtimeSinceStartup + 5;
+                while (reaper.CaptureMonster(Time.timeAsDouble, 1).reaperLeapRemaining == 0 &&
+                    Time.realtimeSinceStartup < limit) yield return null;
+                Assert.That(floors.FloorAt(reaper.transform.position), Is.EqualTo(2));
+                Assert.That(Vector3.Distance(reaper.transform.position, deck.position), Is.LessThan(.05f));
+                Assert.That(reaper.CurrentHealth, Is.EqualTo(health));
+                Assert.That(reaper.CaptureMonster(Time.timeAsDouble, 2).reaperLeapRemaining, Is.EqualTo(45).Within(.05));
+
+                const string saveName = "Reaper layered annex";
+                yield return SaveGeneratorAndReturn(profile, saveName);
+                MapMatchCheckpoint saved;
+                (command, saved) = ContinueGeneratorSave(profile, saveName);
+                encounter = command.ActiveEncounter;
+                Assert.That(encounter, Is.Not.Null);
+                reaper = encounter.Actors.Single(actor => actor.WorldEntityId == id);
+                motor = reaper.GetComponent<CreatureNavigation>();
+                floors = encounter.PlacementFloors;
+                var restored = saved.entities.monsters.Single(row => row.id == id.ToString("N"));
+                Assert.That(restored.floor, Is.EqualTo(2));
+                Assert.That(floors.FloorAt(reaper.transform.position), Is.EqualTo(2));
+                Assert.That(restored.reaperLeapRemaining, Is.InRange(44, 45));
+
+                double readyAt = Time.timeAsDouble + restored.reaperLeapRemaining;
+                reaper.SetOrder(Order.Move);
+                Assert.That(motor.SetDestination(ground.position), Is.True);
+                limit = Time.realtimeSinceStartup + 5;
+                while (!motor.HasLeapPath && Time.realtimeSinceStartup < limit) yield return null;
+                Assert.That(motor.HasLeapPath, Is.True);
+                Assert.That(reaper.TryAdvanceReaperLeap(readyAt - .01), Is.False);
+                Assert.That(reaper.TryAdvanceReaperLeap(readyAt), Is.True);
+                Assert.That(floors.FloorAt(reaper.transform.position), Is.EqualTo(1));
+                Assert.That(Vector3.Distance(reaper.transform.position, ground.position), Is.LessThan(.05f));
+                Assert.That(reaper.CurrentHealth, Is.EqualTo(health));
+            }
+            finally
+            {
+                SceneManager.sceneLoaded -= UseNormalMatchSettings;
+                if (wall != null) Object.Destroy(wall);
+                Time.captureDeltaTime = previousDelta;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RegularWaveAirCreaturesUseLiveLifecycleAcrossAllFourGrades() =>
             CheckRegularDirectWaveLifecycle(underground: false);
 
