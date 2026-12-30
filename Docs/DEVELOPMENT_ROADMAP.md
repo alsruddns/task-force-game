@@ -2693,3 +2693,10 @@ GDD §7.1과 실제 Map01 레이아웃에서 기존 등록 지점당 일반 90%�
 - 지상형은 기존 제거 통지를 유지하면서 GUID로 집계한다. v1 지상 웨이브 개체 복원과 v2/v3 직접 이동형 복원에 동일한 등록을 적용했다. 기존 저장 형식과 후보 수량·시간·대체 규칙은 유지했다.
 - 숨김 BelowNormal Unity EditMode 31/31, PlayMode 2/2 통과. 합성 정규 웨이브에서 복원 후 중복 등록·중복 제거와 등급별 수량을 확인했다. 격리 정상 월드에서 공중·지하 독립 개체의 생성·v2/v3 복원·제거 후 웨이브 수량이 그대로임을 확인했다.
 - 실제 정규 후보는 지상형 26종을 유지한다. 공중·지하형의 독립 이동과 수명 등록은 준비됐지만 정규 팩토리는 여전히 지상형 `Combatant` 초기화를 선택한다. 공중·지하형의 고유 기능·전용 외형·적대 행동·전투는 미검증이다. 로그는 `Game/Logs/TFCORE63G-EditMode.xml`, `Game/Logs/TFCORE63G-PlayMode.xml`이다.
+
+## CORE63H 정규 공중·지하 후보 투입 판정
+
+- 정규 웨이브 후보는 지상 26종, 공중·지하 신규 0종이다. 등록된 까마귀·박쥐·비행 실험체·폭풍 와이번·어비스 웜은 독립 개체로 생성·이동·수명 등록·복원할 수 있다. 정규 후보 투입과 미리보기 범위는 이번 작업에서 변경하지 않았다.
+- `MonsterCatalogAsset.cs`의 `MonsterDefinition.CanSpawn`은 지상형과 기존 실행 정의를 요구한다. `Encounter.SurvivalWaves.cs`의 `SpawnSurvivalWaveMonster`는 이 조건을 통과한 경우에만 `Encounter.cs`의 지상형 `SpawnResolved`를 호출한다. 그 팩토리가 붙이는 `Combatant`의 `Initialize` 및 `WorldCheckpoint.Entities.cs`의 복원은 Native NavMeshAgent를 사용한다.
+- `Encounter.NeutralCreatures.cs`의 `CreateDirectCreature`는 공통 루트와 직접 이동·수명 등록을 제공한다. `WorldCheckpoint.cs`의 v3 직접 이동 레코드는 `IndependentDirect`로 저장하며 웨이브 번호·생성점 ID를 받지 않는다. 정규 개체 팩토리에 필요한 실제 출현 높이/깊이 데이터, 플레이어가 확인할 개체 표시, 일반 게임 내 제거 후 웨이브 수량·정산 처리의 연결은 남아 있다. GDD가 확정한 어비스 웜의 몸길이 25m는 생성 깊이 값으로 사용할 수 없으며 샌드박스의 ±2m는 검증용이다.
+- 격리 테스트에서 다섯 정의의 정규 생성 요청을 거절하고 개체·수량·저장 상태가 그대로임을 확인했다. 정상 저장 로더는 직접 이동 기록에 웨이브 이력을 덧붙이거나 구형 지상 레코드로 바꿔 넣는 경우도 거절했다. 숨김 BelowNormal Unity EditMode 31/31, PlayMode 2/2 통과. 실제 전투·고유 능력·전용 외형·정규 공중/지하 등장률은 미검증이다. 로그는 `Game/Logs/TFCORE63H-EditMode.xml`, `Game/Logs/TFCORE63H-PlayMode.xml`이다.

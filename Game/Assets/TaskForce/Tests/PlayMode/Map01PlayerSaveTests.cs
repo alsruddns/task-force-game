@@ -4771,6 +4771,27 @@ namespace TaskForce.Rts.Tests
             Assert.That(encounter.PreviewCheckpoint(current, out _), Is.EqualTo(CheckpointStatus.Corrupt));
             rows[0].destination = destination;
 
+            // A direct-movement record cannot gain regular wave membership through provenance fields alone.
+            rows[0].wave = 5;
+            rows[0].spawnPoint = Map01Layout.WaveId(0);
+            Assert.That(current.Validate(), Is.EqualTo(CheckpointStatus.Corrupt));
+            rows[0].wave = 0;
+            rows[0].spawnPoint = null;
+
+            // An otherwise valid ground-format record still needs a definition supported by the live factory.
+            var direct = rows[0];
+            var groundPosition = new Vector3(-1050, 0, -1200);
+            Assert.That(MapRoute.TryGround(MapRoute.Flat(groundPosition), out var ground), Is.True);
+            rows[0] = new MonsterCheckpoint
+            {
+                id = direct.id, definition = direct.definition, usesCatalog = true,
+                source = MonsterSpawnSource.Independent, habitat = MonsterHabitat.Ground, floor = 1,
+                generation = 1, grade = direct.grade, health = direct.health, maximum = direct.maximum, position = ground
+            };
+            Assert.That(current.Validate(), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(encounter.PreviewCheckpoint(current, out _), Is.EqualTo(CheckpointStatus.Corrupt));
+            rows[0] = direct;
+
             const string v2Name = "Legacy neutral array";
             current.kind = MapMatchCheckpoint.PlayerKind;
             current.slotName = v2Name;
