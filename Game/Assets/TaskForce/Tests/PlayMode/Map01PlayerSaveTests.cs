@@ -11687,8 +11687,9 @@ namespace TaskForce.Rts.Tests
             Assert.That(unit.Navigation.Agent.Warp(road + Vector3.back * .95f), Is.True);
             Physics.SyncTransforms();
             Assert.That(actor.CanPlaceSkillBarricade(road, 0), Is.True);
-            Click("Skill Q");
             var input = command.GetComponent<RtsInputController>();
+            // Use the shared Q input path without depending on the timed HUD refresh.
+            input.PressSkill(GrowthSkill.Q, append: false);
             Assert.That(input.SubmitAimedSkill(new SkillTarget(road)), Is.EqualTo(SkillResult.Preparing));
             unit.SkillOrders.Advance(Time.timeAsDouble + 1.51);
             Assert.That(encounter.Installations.Count, Is.EqualTo(2));

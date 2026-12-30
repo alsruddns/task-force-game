@@ -29,3 +29,9 @@ PC가 유휴 상태이고 게임과 Unity가 종료된 시점에 숨김 BelowNor
 | 79L `33c5363` | `Map01InstallationTests.BarricadeAcceptsTheLayeredMapRampAndIndoorFloor` | 기존 별관 경사면 및 실내 바닥 |
 | 79L `33c5363` | `Map01PlayerSaveTests.BarricadesUseOrdinaryMapSurfacesAndKeepPlacementRestrictions` | 일반 육상·도로·물가·금지 지형·경계·유효 바닥·겹침, 아이템 취소, Q/아이템 배치 및 복원 |
 | 80A `b30ac2d` | `Map01PlayerSaveTests.AegisAndSwiftUseApprovedCriticalPointsAcrossTransferAndContinue` | 확정 +10%p, 툴팁·캐릭터 상세, 장착·양도·Continue |
+
+### CORE81I 실행 결과
+
+PlayMode 세션 1회에서 3건 중 2건 통과, 1건 실패. 별관 경사면·실내 바닥 및 Aegis/Swift +10%p 툴팁·캐릭터 상세·장착·양도·Continue는 통과했다. 일반 지형 배치 테스트는 육상·도로 허용, 물가·금지 구역·맵 경계·바닥 부재·겹침 제외, 아이템 배치 및 취소 보존을 통과한 뒤 Q 입력 단계에서 멈췄다.
+
+실패 위치는 배치 판정 이후의 HUD 버튼 검색이다. 실패 시 `GameObject.Find("Skill Q")`가 null이었다. 스킬 패널의 활성화는 0.1초 단위의 UI 갱신에 의존한다. 해당 테스트는 실제 버튼도 호출하는 공통 `PressSkill(Q)` 경로를 직접 호출하도록 수정했다. 실패 직후 반복 실행하지 않아 수정 후 Q 배치 완료와 바리케이드 Continue는 미검증 상태다.
