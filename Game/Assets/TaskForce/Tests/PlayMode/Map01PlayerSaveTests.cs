@@ -2893,6 +2893,87 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator WaveCompositionRequestsCreateOnlyPersistableSandboxEntities()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var map = command.MinimapLayout;
+            var points = new List<SurvivalWaveRun.SpawnPoint>();
+            for (int i = 0; i < map.wavePoints.Length; i++)
+            {
+                Assert.That(MapRoute.TryGround(map.wavePoints[i], out var ground), Is.True);
+                points.Add(new SurvivalWaveRun.SpawnPoint(Map01Layout.WaveId(i), ground));
+            }
+
+            var plan = SurvivalWaveRun.CreateCompositionPreview(map.survivalWaves, 23, points.ToArray(), MonsterCatalog.Live);
+            var requests = new List<SurvivalWaveRun.SpawnRequest>();
+            for (int step = 0; step < 1000 && !plan.Complete; step++)
+                plan.Advance(step == 0 ? map.survivalWaves.intervalSeconds * plan.WaveCount + map.survivalWaves.spreadSeconds : .01,
+                    request => { requests.Add(request); return true; });
+            Assert.That(plan.Complete, Is.True);
+            Assert.That(requests.Count, Is.EqualTo(map.survivalWaves.waves.Sum(wave => wave.Total)));
+            var groups = requests.Where(request => request.Monster.Habitat != MonsterHabitat.Ground)
+                .ToLookup(request => request.Monster.Id);
+            Assert.That(groups.Select(group => group.Key), Is.EquivalentTo(new[]
+                { "infected-crow", "mutant-bat", "flying-experiment", "storm-wyvern", "abyss-worm" }));
+            Assert.That(command.TryPlaceSandboxWaveCreature(groups.First().First()), Is.False);
+
+            Click("Open Sandbox Mode");
+            Click("Enter Sandbox Session");
+            yield return null;
+            yield return null;
+            Assert.That(command.TryPlaceSandboxWaveCreature(requests.First(request =>
+                request.Monster.Habitat == MonsterHabitat.Ground)), Is.False);
+            var camera = Object.FindFirstObjectByType<RtsCameraController>();
+            var instanceIds = new HashSet<string>();
+            foreach (var group in groups)
+            {
+                var sample = group.First();
+                var outside = new SurvivalWaveRun.SpawnRequest(sample.Wave, sample.Grade,
+                    new SurvivalWaveRun.SpawnPoint(sample.Point.Id, new Vector3(map.Bounds.xMax + 1, 0, 0)), sample.Monster);
+                Assert.That(command.TryPlaceSandboxWaveCreature(outside), Is.False);
+                var otherPoint = points.First(point => point.Id != sample.Point.Id);
+                var wrongAnchor = new SurvivalWaveRun.SpawnRequest(sample.Wave, sample.Grade,
+                    new SurvivalWaveRun.SpawnPoint(sample.Point.Id, otherPoint.Position), sample.Monster);
+                Assert.That(command.TryPlaceSandboxWaveCreature(wrongAnchor), Is.False);
+                var request = sample;
+                Assert.That(command.TryPlaceSandboxWaveCreature(request), Is.True, group.Key);
+                Assert.That(request.Monster.CanSpawn, Is.False);
+                Assert.That(command.TryPlaceSandboxWaveCreature(request), Is.False);
+
+                var state = command.SandboxCreature;
+                Assert.That(instanceIds.Add(state.id), Is.True);
+                Assert.That((state.definitionId, state.ground), Is.EqualTo((request.Monster.Id, request.Point.Position)));
+                var marker = command.SandboxMonsterPreview;
+                Assert.That(marker.GetComponent<Combatant>(), Is.Null);
+                Assert.That(marker.GetComponent<NavMeshAgent>(), Is.Null);
+
+                var preset = JsonUtility.FromJson<SandboxPreset>(JsonUtility.ToJson(command.CaptureSandboxPreset(camera.CaptureMatchPose())));
+                Assert.That(command.ApplySandboxPreset(preset), Is.True);
+                Assert.That(marker.activeSelf, Is.False);
+                Assert.That(command.SandboxCreature.id, Is.EqualTo(state.id));
+                Assert.That(command.SandboxCreature.definitionId, Is.EqualTo(state.definitionId));
+                Assert.That(command.SandboxCreature.ground, Is.EqualTo(state.ground));
+                var design = Map01MonsterDesignCatalog.Find(state.definitionId);
+                Assert.That(design.Habitat, Is.EqualTo(request.Monster.Habitat));
+                Assert.That(command.SandboxMonsterPreview.transform.position,
+                    Is.EqualTo(state.ground + Vector3.up * SandboxCreatureCheckpoint.HeightOffset(design)));
+                Assert.That(command.ActiveEncounter, Is.Null);
+                command.ClearSandboxMonsterPreview();
+                Assert.That(command.SandboxCreature.Present, Is.False);
+                Assert.That(command.TryPlaceSandboxWaveCreature(request), Is.False);
+                yield return null;
+            }
+
+            Click("Exit Sandbox Session");
+            Assert.That(command.ActiveEncounter, Is.Null);
+            Assert.That(!Directory.Exists(folder) || !Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Any(),
+                Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator SandboxCreaturePreviewsUseTheCatalogAndLeaveStandardSavesUntouched()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

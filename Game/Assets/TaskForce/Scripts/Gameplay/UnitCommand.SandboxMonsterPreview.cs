@@ -136,8 +136,7 @@ namespace TaskForce.Rts
 
             pendingMonsterPreview = null;
             if (SandboxCreatureCheckpoint.SupportsMovement(design))
-                RestoreSandboxCreature(new SandboxCreatureCheckpoint
-                    { id = Guid.NewGuid().ToString("N"), definitionId = placement.definitionId, ground = placement.position });
+                CreateSandboxCreature(placement);
             else
             {
                 SandboxMonsterPreview = NeutralCreaturePlacement.CreateMarker(transform, "Sandbox Creature Preview", placement.position, design);
@@ -145,6 +144,34 @@ namespace TaskForce.Rts
                 ReportSandboxMonsterPreview(null);
             }
         }
+
+        // A composition preview request may create one neutral sandbox entity without entering regular wave accounting.
+        internal bool TryPlaceSandboxWaveCreature(SurvivalWaveRun.SpawnRequest request)
+        {
+            if (!CanAimSandboxMonsterPreview || ActiveEncounter != null || MinimapLayout == null ||
+                !request.TryGetNeutralPlacement(MinimapLayout.Bounds, out var placement) ||
+                !SandboxCreatureCheckpoint.SupportsMovement(Map01MonsterDesignCatalog.Find(placement.definitionId)) ||
+                !IsAuthoredSandboxWavePoint(request.Point)) return false;
+
+            CreateSandboxCreature(placement);
+            return true;
+        }
+
+        private bool IsAuthoredSandboxWavePoint(SurvivalWaveRun.SpawnPoint point)
+        {
+            var map = MinimapLayout;
+            for (int index = 0; index < map.wavePoints.Length; index++)
+            {
+                if (Map01Layout.WaveId(index) != point.Id) continue;
+                var anchor = map.wavePoints[index];
+                return map.Bounds.Contains(anchor) && MapRoute.TryGround(anchor, out var ground) && ground.Equals(point.Position);
+            }
+            return false;
+        }
+
+        private void CreateSandboxCreature(NeutralCreaturePlacement placement) =>
+            RestoreSandboxCreature(new SandboxCreatureCheckpoint
+                { id = Guid.NewGuid().ToString("N"), definitionId = placement.definitionId, ground = placement.position });
 
         private void RestoreSandboxCreature(SandboxCreatureCheckpoint saved)
         {
