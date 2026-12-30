@@ -338,7 +338,8 @@ namespace TaskForce.Rts
 
         internal bool BeginRecovery(Combatant actor, InstalledStructure value, double now)
         {
-            if (!CanInteractWithInstallation(actor, value) || !value.Recoverable) return false;
+            if (!CanInteractWithInstallation(actor, value) || !value.Recoverable ||
+                !value.HasSupportRecoverySpace(actor.InstallationOwner.Inventory)) return false;
             actor.SetOrder(Order.Stop);
             installationOrders[actor] = InstallationOrder.Recover(value, now);
             return true;

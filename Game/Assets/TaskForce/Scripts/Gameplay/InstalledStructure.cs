@@ -52,6 +52,10 @@ namespace TaskForce.Rts
             InstallationKind.Generator or InstallationKind.SupplyStorage or InstallationKind.RestSite or InstallationKind.FieldInfirmary;
         internal bool Recoverable => Active && !Timed && Occupant == null &&
             (Storage == null || Storage.StorageEmpty) && (Item == null || Health >= MaximumHealth * RecoveryHealthFraction);
+        internal bool HasSupportRecoverySpace(UnitInventory inventory) =>
+            Kind is not (InstallationKind.RestSite or InstallationKind.FieldInfirmary or InstallationKind.SupplyStorage) ||
+            Item == null || inventory?.CanStoreItem(Item, ignoreActiveUse: true) == true;
+
         internal readonly List<Combatant> Charging = new();
         private Action<InstalledStructure> remove;
 

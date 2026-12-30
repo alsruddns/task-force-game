@@ -14111,7 +14111,20 @@ namespace TaskForce.Rts.Tests
             Assert.That(encounter.BeginRecovery(actor, locker, Time.timeAsDouble), Is.False);
             state.health = 360;
             locker.RestoreInstallation(state);
+            Assert.That(ally.Inventory.TryStore(new ItemInstance(filler)), Is.True);
+            Assert.That(ally.Inventory.TryStore(new ItemInstance(filler)), Is.True);
             yield return null;
+            var recover = GameObject.Find("Recover installation").GetComponent<Button>();
+            Assert.That(recover.interactable, Is.False);
+            recover.onClick.Invoke();
+            Assert.That(encounter.BeginRecovery(actor, locker, Time.timeAsDouble), Is.False);
+            Assert.That(encounter.InstallationActionLabel(actor), Is.Null);
+            Assert.That(locker.Active, Is.True);
+
+            Assert.That(command.DropInventory(ally, 3, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+            Assert.That(command.DropInventory(ally, 4, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+            yield return null;
+            Assert.That(recover.interactable, Is.True);
             Click("Recover installation");
             Assert.That(encounter.InstallationActionLabel(actor), Is.EqualTo("InstallationRecovering"));
             Assert.That(command.CancelSelectedTreatment(), Is.True);

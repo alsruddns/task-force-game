@@ -231,13 +231,16 @@ namespace TaskForce.Rts
                 InstallationKind.OccupiedStation => seated ? "StationExit" : "StationBoard",
                 _ => value.LightOn ? "InstallationLightOff" : "InstallationLightOn"
             });
-            installationRecover.interactable = available && value.Recoverable;
+            bool recoveryFits = available && value.HasSupportRecoverySpace(actor.InstallationOwner.Inventory);
+            installationRecover.interactable = recoveryFits && value.Recoverable;
             installationRecoverLabel.text = UiText.Get("InstallationRecover");
             if (value.Storage != null && !value.Storage.StorageEmpty)
                 installationStatus.text += "\n" + UiText.Get("StorageMustBeEmpty");
             else if (value.Item != null && !value.Timed && !value.Recoverable && (!station || value.Occupant == null))
                 installationStatus.text += "\n" + UiText.Get("InstallationMinimumRecovery",
                     InstalledStructure.RecoveryHealthFraction * 100);
+            else if (available && value.Recoverable && !recoveryFits)
+                installationStatus.text += "\n" + UiText.Get("InventoryFull");
         }
 
         private const int SupplyRowsPerPage = 5;
