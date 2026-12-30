@@ -164,6 +164,7 @@ namespace TaskForce.Rts
             if (!AcceptsSandboxInput) return;
             double now = Time.timeAsDouble;
             AdvanceSandboxInstallations(now, Time.deltaTime);
+            AdvanceSandboxCreature(Time.deltaTime);
             if (SandboxMember.Inventory is not { IsUsing: true } pack) return;
             var result = pack.AdvanceSandboxRecovery(Time.timeAsDouble, definition =>
             {
@@ -208,7 +209,7 @@ namespace TaskForce.Rts
             {
                 position = position, yaw = member.transform.eulerAngles.y, camera = camera,
                 health = health, energy = energy, stamina = stamina, affected = affected,
-                weather = SandboxWeather, supplies = items.ToArray()
+                weather = SandboxWeather, supplies = items.ToArray(), creature = sandboxCreature
             };
         }
 
@@ -218,10 +219,12 @@ namespace TaskForce.Rts
             var maximum = SandboxRecoveryMaximum;
             if (preset.health > maximum.Health || preset.energy > maximum.Energy || preset.stamina > maximum.Stamina)
                 return false;
-            if (!TrySandboxPresetPosition(preset.position, out var target)) return false;
+            if (!TrySandboxPresetPosition(preset.position, out var target) || !preset.creature.Fits(mapPreview.Bounds)) return false;
             var pack = UnitInventory.RestoreSandboxPack(preset.supplies, FindSandboxSupply);
-            return pack != null && RestartSandboxAt(new Pose(target, Quaternion.Euler(0f, preset.yaw, 0f)), pack,
-                (preset.health, preset.energy, preset.stamina, preset.affected), preset.weather);
+            if (pack == null || !RestartSandboxAt(new Pose(target, Quaternion.Euler(0f, preset.yaw, 0f)), pack,
+                (preset.health, preset.energy, preset.stamina, preset.affected), preset.weather)) return false;
+            RestoreSandboxCreature(preset.creature);
+            return true;
 
             ItemDefinition FindSandboxSupply(string id)
             {

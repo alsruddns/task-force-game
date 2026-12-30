@@ -69,6 +69,35 @@ namespace TaskForce.Rts.Tests
             Assert.That(unsupported, Does.Contain($"\"weather\":{(int)WeatherKind.Fog},"));
         }
 
+        [Test]
+        public void CreaturePresetRoundTripsIdentityAndMovementAndRejectsGroundAndMissingIds()
+        {
+            string json = "";
+            var library = new SandboxPresetLibrary(persist: value => json = value);
+            var setup = Setup();
+            Assert.That(library.Add("Legacy", setup), Is.EqualTo(SandboxPresetResult.Saved));
+            string old = json.Replace(",\"creature\":" + JsonUtility.ToJson(default(SandboxCreatureCheckpoint)), "");
+            Assert.That(old, Does.Not.Contain("\"creature\""));
+            Assert.That(new SandboxPresetLibrary(old).Entries[0].settings.creature.Present, Is.False);
+
+            setup = Setup();
+            setup.creature = new SandboxCreatureCheckpoint
+            {
+                id = System.Guid.NewGuid().ToString("N"), definitionId = "abyss-worm",
+                ground = Vector3.one, destination = new Vector3(3, 1, 1), moving = true
+            };
+            Assert.That(library.Add("Worm", setup), Is.EqualTo(SandboxPresetResult.Saved));
+            var restored = new SandboxPresetLibrary(json).Entries[1].settings.creature;
+            Assert.That(restored, Is.EqualTo(setup.creature));
+            Assert.That(Map01MonsterDesignCatalog.Find(restored.definitionId).BodyLengthMeters, Is.EqualTo(25));
+            Assert.That(restored.Fits(new Rect(0, 0, 2, 2)), Is.False);
+            setup.creature.definitionId = "infected-dog";
+            Assert.That(library.Add("Ground", setup), Is.EqualTo(SandboxPresetResult.Unavailable));
+            setup.creature.definitionId = "mutant-bat";
+            setup.creature.id = null;
+            Assert.That(library.Add("No identity", setup), Is.EqualTo(SandboxPresetResult.Unavailable));
+        }
+
         private static SandboxPreset Setup() => new()
         {
             position = new Vector3(-1050, 0, -1200), yaw = 30,

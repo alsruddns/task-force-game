@@ -22,6 +22,7 @@ namespace TaskForce.Rts
         // Presets saved before weather support omit this field and default to None.
         public WeatherKind weather;
         public Supply[] supplies;
+        public SandboxCreatureCheckpoint creature;
 
         internal bool Valid
         {
@@ -31,7 +32,7 @@ namespace TaskForce.Rts
                     (camera.hasYaw && !float.IsFinite(camera.yaw)) ||
                     !CheckpointNumber.Time(health) || !CheckpointNumber.Time(energy) || !CheckpointNumber.Time(stamina) ||
                     weather is not (WeatherKind.None or WeatherKind.Snow) ||
-                    supplies == null || supplies.Length > UnitInventory.GeneralSlots) return false;
+                    supplies == null || supplies.Length > UnitInventory.GeneralSlots || !creature.Valid) return false;
                 int occupied = 0;
                 foreach (var item in supplies)
                 {

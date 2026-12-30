@@ -2815,7 +2815,7 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator SandboxNonGroundPreviewsPlaceNeutralMarkersWithoutStartingAMatch()
+        public IEnumerator SandboxNonGroundCreaturesMoveAndRestoreTheirWaypointWithoutStartingAMatch()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
@@ -2829,6 +2829,7 @@ namespace TaskForce.Rts.Tests
 
             var ids = new[] { "infected-crow", "mutant-bat", "flying-experiment", "storm-wyvern", "abyss-worm" };
             var pad = Map01Probe.CampfirePad;
+            Assert.That(MapRoute.TryGround(MapRoute.Flat(pad + Vector3.right * 45), out var destination), Is.True);
             foreach (var id in ids)
             {
                 Assert.That(command.AimSandboxMonsterPreview(id), Is.True);
@@ -2841,12 +2842,48 @@ namespace TaskForce.Rts.Tests
                 var marker = command.SandboxMonsterPreview;
                 Assert.That(marker, Is.Not.Null, command.SandboxMonsterPreviewNotice);
                 Assert.That(command.SandboxMonsterPreviewId, Is.EqualTo(id));
-                Assert.That(marker.transform.position, Is.EqualTo(pad));
+                var design = Map01MonsterDesignCatalog.Find(id);
+                float height = SandboxCreatureCheckpoint.HeightOffset(design);
+                Assert.That(marker.transform.position, Is.EqualTo(pad + Vector3.up * height));
+                Assert.That(height, Is.EqualTo(id == "abyss-worm" ? -2 : 2));
                 Assert.That(marker.GetComponentInChildren<Collider>(), Is.Null);
                 Assert.That(marker.GetComponentInChildren<Combatant>(), Is.Null);
                 Assert.That(marker.GetComponentInChildren<NavMeshAgent>(), Is.Null);
                 Assert.That(command.ActiveEncounter, Is.Null);
+
+                Click("Open Sandbox Creature Catalog");
+                Click("Move Sandbox Creature");
+                yield return null;
+                command.ConfirmSandboxMonsterPreview(new Vector3(99999, 0, 99999));
+                Assert.That(command.SandboxCreature.moving, Is.False);
+                command.ConfirmSandboxMonsterPreview(destination);
+                var instanceId = command.SandboxCreature.id;
+                Assert.That(instanceId, Is.Not.Empty);
+                Assert.That(command.SandboxCreature.moving, Is.True);
+                yield return new WaitForSeconds(.12f);
+                var camera = Object.FindFirstObjectByType<RtsCameraController>();
+                var preset = command.CaptureSandboxPreset(camera.CaptureMatchPose());
+                Assert.That(Vector3.Distance(preset.creature.ground, pad), Is.GreaterThan(0));
+                Assert.That(Vector3.Distance(preset.creature.ground, destination),
+                    Is.LessThan(Vector3.Distance(pad, destination)));
+                Assert.That(Vector3.Distance(preset.creature.destination, destination), Is.LessThan(.02f));
+                var saved = JsonUtility.FromJson<SandboxPreset>(JsonUtility.ToJson(preset));
+                Assert.That(command.ApplySandboxPreset(saved), Is.True);
+                Assert.That(marker.activeSelf, Is.False);
+                marker = command.SandboxMonsterPreview;
+                Assert.That(command.SandboxCreature.id, Is.EqualTo(instanceId));
+                Assert.That(command.SandboxCreature.definitionId, Is.EqualTo(id));
+                Assert.That(marker.transform.position, Is.EqualTo(saved.creature.ground + Vector3.up * height));
+                Assert.That(command.SandboxCreature.moving, Is.True);
+
+                double deadline = Time.realtimeSinceStartupAsDouble + 4;
+                while (command.SandboxCreature.moving && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+                Assert.That(command.SandboxCreature.moving, Is.False);
+                Assert.That(Vector3.Distance(marker.transform.position, saved.creature.destination + Vector3.up * height),
+                    Is.LessThan(.001f));
+                Assert.That(command.ActiveEncounter, Is.Null);
                 command.ClearSandboxMonsterPreview();
+                Assert.That(command.SandboxCreature.Present, Is.False);
                 Assert.That(marker.activeSelf, Is.False);
             }
             Click("Exit Sandbox Session");
@@ -2937,8 +2974,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(model, Is.Not.Null, command.SandboxMonsterPreviewNotice);
             Assert.That(command.SandboxMonsterPreviewId, Is.EqualTo(entryId));
             Assert.That(Vector2.Distance(MapRoute.Flat(model.transform.position), MapRoute.Flat(pad)), Is.LessThan(.02f));
-            Assert.That(command.SandboxPlacementFloors.CheckPlacement(model.transform.position, Time.timeAsDouble),
-                Is.EqualTo(MapPlacementResult.Placed), "The preview uses the clicked terrain surface.");
+            Assert.That(command.SandboxPlacementFloors.CheckPlacement(command.SandboxCreature.ground, Time.timeAsDouble),
+                Is.EqualTo(MapPlacementResult.Placed), "The creature retains the clicked terrain surface as its height reference.");
             yield return null;
             Assert.That(model.GetComponentsInChildren<Renderer>(), Has.Length.EqualTo(1));
             Assert.That(model.GetComponentInChildren<Collider>(), Is.Null);

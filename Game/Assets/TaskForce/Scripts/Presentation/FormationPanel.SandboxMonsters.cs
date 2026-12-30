@@ -37,7 +37,14 @@ namespace TaskForce.Rts
             if (sandboxMonsterStatus == null) return;
             SetCaption(sandboxMonsterOpen, "SandboxMonsterCatalog");
             var preview = command.SandboxMonsterPreview;
-            if (preview != null)
+            if (command.SandboxMonsterPreviewAiming)
+                sandboxMonsterStatus.text = UiText.Get(command.SandboxMonsterPreviewNotice);
+            else if (preview != null && command.SandboxCreature.Present)
+            {
+                sandboxMonsterStatus.text = UiText.Get(command.SandboxCreature.moving ? "SandboxCreatureMoving" : "SandboxCreatureHeight",
+                    UiText.Get("Monster." + command.SandboxMonsterPreviewId), preview.transform.position.y);
+            }
+            else if (preview != null)
             {
                 var point = preview.transform.position;
                 sandboxMonsterStatus.text = UiText.Get("SandboxMonsterPosition", UiText.Get("Monster." + command.SandboxMonsterPreviewId),
@@ -99,6 +106,8 @@ namespace TaskForce.Rts
                 selected.Health), 330, 230, 322, 30, 16);
             Label(saveCard, UiText.Get("SandboxMonsterMovement", selected.MovementStat.HasValue
                 ? selected.MovementStat.Value.ToString("0.##") : UiText.Get("SandboxMonsterPending")), 330, 263, 322, 30, 16);
+            if (selected.BodyLengthMeters is float length)
+                Label(saveCard, UiText.Get("SandboxCreatureLength", length), 330, 289, 322, 21, 14);
             SaveButton(saveCard, "Place Sandbox Creature Preview", "SandboxMonsterPlace", 330, 313, 255, () =>
             {
                 if (!command.AimSandboxMonsterPreview(selected.Id)) return;
@@ -111,7 +120,12 @@ namespace TaskForce.Rts
                     command.ClearSandboxMonsterPreview();
                     DrawSandboxMonsterCatalog();
                 });
-                Label(saveCard, UiText.Get("SandboxMonsterLimit"), 330, 393, 322, 49, 15);
+                if (command.SandboxCreature.Present)
+                    SaveButton(saveCard, "Move Sandbox Creature", "SandboxCreatureMove", 330, 393, 255, () =>
+                    {
+                        if (command.AimSandboxCreatureDestination()) CloseSaveMenu();
+                    }).interactable = command.CanMoveSandboxCreature;
+                else Label(saveCard, UiText.Get("SandboxMonsterLimit"), 330, 393, 322, 49, 15);
             }
             SaveButton(saveCard, "Close Sandbox Creature Catalog", "SaveBack", 24, 448, 156, CloseSaveMenu);
         }
