@@ -53,6 +53,8 @@ namespace TaskForce.Rts
         internal DevelopmentLegacySupportCheckpoint LegacySupport;
         [System.Runtime.Serialization.OptionalField]
         internal DevelopmentRadioCheckpoint Radio;
+        [System.Runtime.Serialization.OptionalField]
+        internal DevelopmentMedicEffectsCheckpoint MedicEffects;
         [System.Runtime.Serialization.OptionalField] internal bool PracticeInactive;
         [System.Runtime.Serialization.OptionalField] internal int? RevivalTarget;
         [System.Runtime.Serialization.OptionalField] internal int RevivalRank;
@@ -220,6 +222,7 @@ namespace TaskForce.Rts
             ArmorShield = CaptureArmorShield(),
             LegacySupport = CaptureLegacySupport(),
             Radio = CaptureRadio(),
+            MedicEffects = CaptureMedicEffects(),
             PracticeInactive = PracticeInactive, RevivalTarget = RevivalTarget,
             RevivalCooldown = RevivalCooldown, RevivalRemaining = RevivalRemaining, RevivalRank = revivalRank,
             FloorMoveRemaining = CheckpointNumber.Remaining(floorMoveReadyAt, clock),
@@ -277,7 +280,8 @@ namespace TaskForce.Rts
             state.SetTrainingInventory(inventory);
             if (row.Stamina > state.StaminaCapacity || !state.RestoreArmorShield(row.ArmorShield) ||
                 !state.RestoreLegacySupport(row.LegacySupport) || !state.RestoreDevelopmentStatuses(row) ||
-                !state.RestoreRevival(row) || !state.RestoreRadio(row.Radio, validPoint)) return null;
+                !state.RestoreRevival(row) || !state.RestoreRadio(row.Radio, validPoint) ||
+                !state.RestoreMedicEffects(row.MedicEffects)) return null;
             state.floorMoveReadyAt = row.FloorMoveRemaining;
             return state;
         }

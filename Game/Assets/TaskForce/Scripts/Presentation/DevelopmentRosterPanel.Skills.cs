@@ -53,7 +53,8 @@ namespace TaskForce.Rts
                         ? Local("훈련용 장비를 먼저 선택하세요.", "Choose a training item first.")
                         : Local("맵에서 보급 위치를 선택하세요.", "Choose a supply location on the map.")
                     : SkillMessage(SkillResult.Blocked);
-            else if (member.ReadSkill(slot.Value) is { Block: SkillResult.None, Action: DevelopmentAction.MedicAid or DevelopmentAction.Revival })
+            else if (member.ReadSkill(slot.Value) is { Block: SkillResult.None, Action: DevelopmentAction.MedicAid or DevelopmentAction.MedicRecovery or
+                DevelopmentAction.MedicMovement or DevelopmentAction.Revival })
                 message = command.BeginDevelopmentSupport(slot.Value)
                     ? Local("접촉 거리 안의 훈련 대원을 선택하세요.", "Choose a training member within contact range.")
                     : SkillMessage(SkillResult.Blocked);
@@ -108,6 +109,19 @@ namespace TaskForce.Rts
                         detail = UiText.Get("SkillMedicAidTooltip", UiText.Get(ClassSkills.FirstAid.LabelKey),
                             System.Math.Round(firstAid.Healing * ClassSkills.HealingMultiplier(member.Member.RoleId,
                                 member.Progression.SkillRank(GrowthSkill.Training))), firstAid.Energy, firstAid.Cooldown);
+                }
+                if (status.Action is DevelopmentAction.MedicRecovery or DevelopmentAction.MedicMovement)
+                {
+                    var skill = DevelopmentRosterMember.MedicSupportSkill(slot);
+                    string title = UiText.Get(skill.LabelKey);
+                    text = $"{key} · {title}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";
+                    if (skill.TryRank(member.Progression, out var rank))
+                    {
+                        detail = slot == GrowthSkill.W
+                            ? UiText.Get("SkillMedicRecoveryTooltip", title, rank.HealthRecovery, rank.Duration, rank.Energy, rank.Cooldown)
+                            : UiText.Get("SkillMovementBuffTooltip", title, rank.MovementBonus, rank.Duration, rank.Energy, rank.Cooldown);
+                        detail += "\n" + UiText.Get("SkillMovementBuffContact", rank.Range);
+                    }
                 }
                 if (status.Action == DevelopmentAction.Revival)
                 {
@@ -188,13 +202,16 @@ namespace TaskForce.Rts
                         "QA16 MP and charge exercise. Slot effects remain disconnected."))))
                     message = SkillMessage(UseTrainingResourceExercise());
             }
-            if (eligible && command.DevelopmentFirstAidAiming)
+            if (eligible && command.DevelopmentMedicSupportAiming)
             {
                 GUI.enabled = true;
                 foreach (var recipient in roster.Formation.Members)
                     if (GUILayout.Button(recipient.Name))
                     {
-                        message = SkillMessage(command.ConfirmDevelopmentFirstAid(recipient.Id));
+                        var result = command.ConfirmDevelopmentMedicSupport(recipient.Id);
+                        message = result == SkillResult.NoBenefit
+                            ? Local("대상 상태를 갱신할 수 없습니다.", "The target's status would not be refreshed.")
+                            : SkillMessage(result);
                         break;
                     }
             }
@@ -212,6 +229,15 @@ namespace TaskForce.Rts
                     }
                 }
             }
+            if (member.DevelopmentMedicRecovery is { Rate: > 0 } recoveryEffect)
+                GUILayout.Label(Local($"의무장교 지원 HP +{recoveryEffect.Rate}/초 · {recoveryEffect.Remaining:0.0}초",
+                    $"Medic support HP +{recoveryEffect.Rate}/s · {recoveryEffect.Remaining:0.0}s"));
+            if (member.DevelopmentMedicMovement is { Remaining: > 0 } movementEffect)
+                GUILayout.Label(Local($"의무장교 이동 +{movementEffect.Bonus:0.##} · {movementEffect.Remaining:0.0}초",
+                    $"Medic move +{movementEffect.Bonus:0.##} · {movementEffect.Remaining:0.0}s"));
+            if (member.Member.RoleId is "bio-enhanced-operative" or "pyro-specialist")
+                GUILayout.Label(Local("같은 종류의 의무장교·자가 시간 효과 중첩은 보류입니다.",
+                    "Overlapping medic and personal timed effects of the same kind are pending."));
             if (member.RevivalTarget.HasValue)
             {
                 GUILayout.Label(Local($"소생 준비 {member.RevivalRemaining:0.0}초", $"Revival preparation {member.RevivalRemaining:0.0}s"));

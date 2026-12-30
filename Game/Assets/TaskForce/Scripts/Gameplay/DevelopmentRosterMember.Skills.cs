@@ -5,7 +5,7 @@ namespace TaskForce.Rts
     internal enum DevelopmentAction
     {
         Unavailable, Passive, SelfAid, PyroShield, PyroMovement, BioRecovery, BioProtection,
-        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer, MarksmanAura, Binoculars, FloorMove, BioExercise, PhaseExercise, StormExercise, PyroExercise, InfiltrationExercise, OverchargeExercise, MedicAid, Revival, RadioNetwork, RadioSupply
+        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer, MarksmanAura, Binoculars, FloorMove, BioExercise, PhaseExercise, StormExercise, PyroExercise, InfiltrationExercise, OverchargeExercise, MedicAid, Revival, RadioNetwork, RadioSupply, MedicRecovery, MedicMovement
     }
 
     internal readonly struct DevelopmentSkillStatus
@@ -36,7 +36,7 @@ namespace TaskForce.Rts
             (HasLegacySupportResources ? (double?)LegacyEnergyRecovery : null);
         internal double? HealthRecovery => CanExerciseRecovery
             ? (vitals?.HealthRecovery ?? demolition?.HealthRecovery ?? logistics?.HealthRecovery ?? MatchCoreRules.RecoveryPerSecond) +
-                (MedicalRemaining > 0 ? MedicalKit.Magnitude : 0)
+                (MedicalRemaining > 0 ? MedicalKit.Magnitude : 0) + DevelopmentMedicRecovery.Rate
             : null;
         internal int FocusRange => support?.RangeBonus ?? 0;
         internal float FocusActionRate => support?.ActionRateBonus ?? 0;
@@ -135,6 +135,9 @@ namespace TaskForce.Rts
                 return new(action, SkillResult.Locked);
             if (action == DevelopmentAction.Passive) return new(action, SkillResult.Unsupported);
             if (Health <= 0 || DevelopmentActionLocked) return new(action, SkillResult.Blocked);
+            if ((action == DevelopmentAction.BioRecovery && DevelopmentMedicRecovery.Rate > 0) ||
+                (action == DevelopmentAction.PyroMovement && DevelopmentMedicMovement.Remaining > 0))
+                return new(action, SkillResult.Blocked);
             if (RevivalTarget.HasValue) return new(action, action == DevelopmentAction.Revival ? SkillResult.Preparing : SkillResult.Blocked);
             if (action == DevelopmentAction.Revival && !ClassSkills.Resurrection.TryRank(Progression, out _))
                 return new(action, SkillResult.Locked);
@@ -185,6 +188,8 @@ namespace TaskForce.Rts
             if (Design == null) return (role, slot) switch
             {
                 (ClassSkills.Medic, GrowthSkill.Q) => DevelopmentAction.MedicAid,
+                (ClassSkills.Medic, GrowthSkill.W) => DevelopmentAction.MedicRecovery,
+                (ClassSkills.Medic, GrowthSkill.E) => DevelopmentAction.MedicMovement,
                 (ClassSkills.Medic, GrowthSkill.R) => DevelopmentAction.Revival,
                 (ClassSkills.Radio, GrowthSkill.W) => DevelopmentAction.RadioNetwork,
                 (ClassSkills.Radio, GrowthSkill.Training) => DevelopmentAction.RadioSupply,
@@ -265,6 +270,10 @@ namespace TaskForce.Rts
                 ? binocular.Energy : 0, support?.BinocularRemaining ?? LegacySupportCooldown, support?.BinocularArea.HasValue == true),
             DevelopmentAction.Revival => (ClassSkills.Resurrection.TryRank(Progression, out var revival)
                 ? revival.Energy : 0, RevivalCooldown, false),
+            DevelopmentAction.MedicRecovery => (MedicSupportSkill(GrowthSkill.W).TryRank(Progression, out var recovery)
+                ? recovery.Energy : 0, MedicRecoveryCooldown, false),
+            DevelopmentAction.MedicMovement => (MedicSupportSkill(GrowthSkill.E).TryRank(Progression, out var movement)
+                ? movement.Energy : 0, MedicMovementCooldown, false),
             DevelopmentAction.MedicAid => (ClassSkills.FirstAid.TryRank(Progression, out var aidRank)
                 ? aidRank.Energy : 0, LegacySupportCooldown, false),
             DevelopmentAction.FloorMove => (support.SkillPreview(GrowthSkill.E)?.Energy ?? 0,

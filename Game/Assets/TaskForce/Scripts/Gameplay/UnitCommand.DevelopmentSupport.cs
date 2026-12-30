@@ -39,7 +39,8 @@ namespace TaskForce.Rts
             var member = DevelopmentSkillMember;
             if (DevelopmentTrainingPaused || member == null) return false;
             var status = member.ReadSkill(slot);
-            if (status.Block != SkillResult.None || status.Action is not (DevelopmentAction.MedicAid or DevelopmentAction.Revival or DevelopmentAction.RadioNetwork or DevelopmentAction.Binoculars or DevelopmentAction.FloorMove or DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise or DevelopmentAction.InfiltrationExercise))
+            if (status.Block != SkillResult.None || status.Action is not (DevelopmentAction.MedicAid or DevelopmentAction.MedicRecovery or DevelopmentAction.MedicMovement or
+                DevelopmentAction.Revival or DevelopmentAction.RadioNetwork or DevelopmentAction.Binoculars or DevelopmentAction.FloorMove or DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise or DevelopmentAction.InfiltrationExercise))
                 return false;
             ClearDevelopmentPointAim();
             supportAim = (member, status.Action, slot);

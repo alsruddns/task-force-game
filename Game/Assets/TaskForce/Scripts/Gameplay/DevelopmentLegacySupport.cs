@@ -89,22 +89,29 @@ namespace TaskForce.Rts
     public sealed partial class UnitCommand
     {
         internal bool DevelopmentFirstAidAiming => DevelopmentSupportAiming && supportAim.Value.Action == DevelopmentAction.MedicAid;
+        internal bool DevelopmentMedicSupportAiming => DevelopmentSupportAiming &&
+            supportAim.Value.Action is DevelopmentAction.MedicAid or DevelopmentAction.MedicRecovery or DevelopmentAction.MedicMovement;
 
-        internal SkillResult ConfirmDevelopmentFirstAid(int targetId)
+        internal SkillResult ConfirmDevelopmentFirstAid(int targetId) => DevelopmentFirstAidAiming
+            ? ConfirmDevelopmentMedicSupport(targetId) : SkillResult.Blocked;
+
+        internal SkillResult ConfirmDevelopmentMedicSupport(int targetId)
         {
-            if (DevelopmentTrainingPaused || !DevelopmentFirstAidAiming) return SkillResult.Blocked;
-            var caster = supportAim.Value.Owner;
+            if (DevelopmentTrainingPaused || !DevelopmentMedicSupportAiming) return SkillResult.Blocked;
+            var (caster, _, slot) = supportAim.Value;
             var unit = selection.Selected[0];
             var target = trainingUnits.Find(candidate => candidate.DeploymentMember.Id == targetId);
             if (target == null || target.HasExtracted || !target.isActiveAndEnabled ||
-                !ClassSkills.FirstAid.TryRank(caster.Progression, out var rank))
+                !DevelopmentRosterMember.MedicSupportSkill(slot).TryRank(caster.Progression, out var rank))
                 return SkillResult.InvalidTarget;
             Vector3 origin = unit.transform.position, point = target.transform.position;
             if ((point - origin).sqrMagnitude > rank.Range * rank.Range ||
                 !SameDevelopmentInventoryFloor(origin, point) ||
                 (target != unit && !unit.Navigation.CanReachDirectly(point)))
                 return SkillResult.InvalidTarget;
-            var result = caster.UseDevelopmentFirstAid(trainingRoster.StateFor(target.DeploymentMember));
+            var recipient = trainingRoster.StateFor(target.DeploymentMember);
+            var result = slot == GrowthSkill.Q ? caster.UseDevelopmentFirstAid(recipient)
+                : caster.UseDevelopmentMedicEffect(slot, recipient);
             if (result == SkillResult.Applied) supportAim = null;
             return result;
         }

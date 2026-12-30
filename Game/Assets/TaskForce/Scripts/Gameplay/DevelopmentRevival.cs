@@ -23,6 +23,7 @@ namespace TaskForce.Rts
             CancelRadioPreparation();
             logistics?.CancelSupply();
             developmentInjuries.Clear();
+            ClearReceivedMedicEffects();
             developmentActionLockUntil = medicalUntil = mobilityUntil = healthUntil = 0;
             vitals?.ClearRevivalEffects();
             support?.ClearRevivalEffects();

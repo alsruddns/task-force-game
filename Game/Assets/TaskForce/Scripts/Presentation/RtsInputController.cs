@@ -282,10 +282,10 @@ namespace TaskForce.Rts
                 if (moveOrder.WasPressedThisFrame()) command.CancelDevelopmentSupport();
                 else if (select.WasPressedThisFrame())
                 {
-                    if (command.DevelopmentFirstAidAiming)
+                    if (command.DevelopmentMedicSupportAiming)
                     {
                         if (PickUnit(position)?.DeploymentMember is { } target)
-                            command.ConfirmDevelopmentFirstAid(target.Id);
+                            command.ConfirmDevelopmentMedicSupport(target.Id);
                     }
                     else if (!command.DevelopmentRevivalAiming && TryPickGround(position, out var supportPoint))
                         command.ConfirmDevelopmentSupport(supportPoint);

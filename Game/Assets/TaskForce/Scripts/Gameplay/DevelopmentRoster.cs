@@ -162,11 +162,20 @@ namespace TaskForce.Rts
                     ClassSkills.TrainingEnergyCapacity(Member.RoleId, Progression.SkillRank(GrowthSkill.Training)) : 0));
         internal double Health => demolition?.Health ?? vitals?.Health ?? support?.Health ?? logistics?.Health ?? legacyHealth ?? MaximumHealth;
         internal double Energy => demolition?.Energy ?? vitals?.Energy ?? support?.Energy ?? logistics?.Energy ?? legacyEnergy ?? MaximumEnergy;
-        internal float Move => UnitInventory.ApplyLoad((demolition?.Move ?? vitals?.Move ?? support?.Move ??
-            (baseline.MoveStat + Progression.AttributeRank(GrowthAttribute.Mobility) * GrowthInvestment.MovementStatPerRank + VeteranMove)) +
+        internal float Move => UnitInventory.ApplyLoad(MovementWithMedicSupport +
             (mobilityUntil > clock ? MobilityEnhancer.Magnitude : 0) + EquippedArmorMove,
             Inventory.ReserveCount, DevelopmentFallInjuryRemaining > 0 ? InjuryRules.LegSpeed : 1,
             blocked: false, reserveLimit: Inventory.ReserveLimit);
+        private float MovementWithMedicSupport
+        {
+            get
+            {
+                float bonus = DevelopmentMedicMovement.Bonus;
+                return vitals?.MoveWithBonus(bonus) ?? ((demolition?.Move ?? support?.Move ??
+                    (baseline.MoveStat + Progression.AttributeRank(GrowthAttribute.Mobility) *
+                        GrowthInvestment.MovementStatPerRank + VeteranMove)) + bonus);
+            }
+        }
         internal float StaminaCapacity => baseStamina + (vitals?.StaminaBonus ?? support?.StaminaBonus ??
             (logistics != null ? (float?)logistics.VeteranBonus.Stamina : null) ??
             (ClassSkills.HasEliteTraining(Member.RoleId, Progression.SkillRank(GrowthSkill.Training)) ? ClassSkills.EliteStaminaBonus : 0f));
@@ -243,15 +252,18 @@ namespace TaskForce.Rts
         private void AdvanceResources(double seconds)
         {
             double medicalSeconds = System.Math.Clamp(medicalUntil - clock, 0, seconds);
+            double medicRecovery = MedicRecoveryThrough(seconds);
             clock += seconds;
             AdvanceLegacySupport(seconds);
             logistics?.RecoverResources(seconds);
             vitals?.AdvanceTo(clock);
             support?.AdvanceTo(clock);
             demolition?.AdvanceTo(clock);
-            if (medicalSeconds > 0 && Health > 0) RestoreDevelopmentHealth(medicalSeconds * MedicalKit.Magnitude);
+            if (Health > 0 && (medicalSeconds > 0 || medicRecovery > 0))
+                RestoreDevelopmentHealth(medicalSeconds * MedicalKit.Magnitude + medicRecovery);
             if (Health > 0 && armorShield.Current < armorShield.Maximum) armorShield.Recover(clock, seconds);
             AdvanceDevelopmentInjuries();
+            if (Health <= 0) ClearReceivedMedicEffects();
         }
 
         internal void BindNavigation(UnitNavigation value)

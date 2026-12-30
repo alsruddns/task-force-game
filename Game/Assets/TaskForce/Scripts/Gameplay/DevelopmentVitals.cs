@@ -58,8 +58,9 @@ namespace TaskForce.Rts
         internal bool ProtectionActive => protectionActive;
         internal bool ImmuneToGameInfection => !pyro && Progression.SkillRank(GrowthSkill.Q) > 0;
         internal float StaminaBonus => pyro && Training >= 3 ? ClassSkills.EliteStaminaBonus : 0;
-        internal float Move => (baseMove + (StaminaBonus > 0 ? ClassSkills.EliteMoveBonus : 0) +
-            (clock < movementUntil ? movementBonus : 0)) * (protectionActive ? ProtectionMoveMultiplier : 1);
+        internal float Move => MoveWithBonus(0);
+        internal float MoveWithBonus(float bonus) => (baseMove + (StaminaBonus > 0 ? ClassSkills.EliteMoveBonus : 0) +
+            (clock < movementUntil ? movementBonus : 0) + bonus) * (protectionActive ? ProtectionMoveMultiplier : 1);
         private int Training => Progression.SkillRank(GrowthSkill.Training);
         internal double WRemaining => CheckpointNumber.Remaining(w.ReadyAt, clock);
         internal double ERemaining => CheckpointNumber.Remaining(e.ReadyAt, clock);
