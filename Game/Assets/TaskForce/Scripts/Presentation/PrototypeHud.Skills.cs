@@ -119,7 +119,7 @@ namespace TaskForce.Rts
             var profile = actor.AttackProfile;
             combatStats.text = UiText.Get(actor.AtNight ? "CombatStatsNight" : "CombatStatsDay",
                 Math.Clamp(profile.Accuracy, 0, 1), Math.Clamp(profile.CriticalChance, 0, 1), profile.CriticalMultiplier);
-            var slot = tooltipHovered ?? tooltipFocused;
+            var slot = input.PreviewingRadioSequence ? GrowthSkill.R : tooltipHovered ?? tooltipFocused;
             var definition = slot.HasValue ? command.ActiveDefinition(slot.Value) : null;
             string details = null;
             bool expandedDetails = false;
@@ -182,6 +182,12 @@ namespace TaskForce.Rts
                 else if (definition == ClassSkills.SniperModeSelector)
                     details = UiText.Get("SniperModeTooltip", rank.SlowFraction * 100, rank.Duration,
                         ClassSkills.SniperModeEventMP);
+                else if (definition == ClassSkills.RadioAreaSequencePreview)
+                {
+                    expandedDetails = true;
+                    details = UiText.Get("SkillRadioAreaSequenceTooltip", label, rank.AreaRadius, rank.AreaHealthLoss,
+                        rank.AreaEventCount, rank.Energy, rank.Cooldown);
+                }
                 else if (definition == ClassSkills.RifleFocusPreview)
                 {
                     expandedDetails = true;
@@ -369,6 +375,7 @@ namespace TaskForce.Rts
             if (firepowerSeconds > 0) status += " · " + UiText.Get("SkillFirepowerRemaining", Math.Ceiling(firepowerSeconds));
             skillStatus.text = input.AimingSkill ? UiText.Get(input.ChoosingEngineerCompanion ? "SkillCompanionSelect" :
                 input.ChoosingSniperMode ? "SniperModeSelect" : input.PreviewingRifleFocus ? "SkillRifleFocusSelect" :
+                input.PreviewingRadioSequence ? "SkillRadioAreaSequenceView" :
                 input.AimingSupport ? "SkillAimSupport" : "SkillAim") :
                 UiText.Get("SkillStatus", UiText.Role(unit.DeploymentMember?.RoleId, unit.DeploymentMember?.RoleLabel ?? unit.name),
                     orders.Pending, status);

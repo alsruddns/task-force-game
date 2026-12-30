@@ -569,7 +569,7 @@ namespace TaskForce.Rts
             if (PreparingJump || aimedItem != null || aimedSkill != null || placingMarker || placingTestFlare ||
                 selecting || targeting)
             {
-                if (PreviewingRifleFocus) SkillInputResult = SkillResult.Cancelled;
+                if (PreviewingRifleFocus || PreviewingRadioSequence) SkillInputResult = SkillResult.Cancelled;
                 CancelGesture();
                 return true;
             }

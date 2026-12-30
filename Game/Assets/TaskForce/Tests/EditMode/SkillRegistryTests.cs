@@ -15,7 +15,7 @@ namespace TaskForce.Rts.Tests
         [TestCase("rifleman", "rifle-marksmanship,rifle-area-status,rifle-stimulant,rifle-focus-preview", "self-aid,training-flare,-,-")]
         [TestCase("medic", "medic-first-aid,medic-infection-aid,medic-stimulant,medic-resurrection", "self-aid,group-first-aid,-,-")]
         [TestCase("scout", "rifle-marksmanship,recon-radar,scout-item-radar,recon-leap", "self-aid,recon-stealth,training-binoculars,-")]
-        [TestCase("radio-operator", "rifle-marksmanship,radio-network,radio-map-survey,-", "self-aid,training-flare,training-supply-support,-")]
+        [TestCase("radio-operator", "rifle-marksmanship,radio-network,radio-map-survey,radio-area-sequence-preview", "self-aid,training-flare,training-supply-support,-")]
         [TestCase("machine-gunner", "rifle-marksmanship,machine-incendiary,machine-firepower,machine-timed-area", "self-aid,-,-,-")]
         [TestCase("javelin", "javelin-explosive-training,javelin-air-area-status,javelin-area-rocket,javelin-heavy-area-status", "self-aid,-,training-binoculars,-")]
         [TestCase("engineer", "engineer-barricade,-,-,engineer-support-companion", "self-aid,engineer-repair,-,-")]
@@ -28,6 +28,22 @@ namespace TaskForce.Rts.Tests
             CollectionAssert.AreEqual(main.Split(','), Resolve(false));
             CollectionAssert.AreEqual(auxiliary.Split(','), Resolve(true));
             Assert.That(SkillCatalog.Resolve(role, GrowthSkill.Q, true), Is.SameAs(SkillCatalog.SelfAid));
+        }
+
+        [TestCase(1, 2000, 60)]
+        [TestCase(2, 2500, 70)]
+        [TestCase(3, 3000, 80)]
+        [TestCase(4, 4000, 90)]
+        public void RadioRUsesOnlyApprovedAreaSequenceMetadata(int level, int hp, int mp)
+        {
+            var skill = ClassSkills.Resolve(ClassSkills.Radio, GrowthSkill.R);
+            Assert.That(skill, Is.SameAs(ClassSkills.RadioAreaSequencePreview));
+            Assert.That(skill.Implemented, Is.False);
+            Assert.That(skill.Apply, Is.Null);
+            Assert.That(skill.TryCommit, Is.Null);
+            Assert.That(skill.TryGetRank(level, out var rank), Is.True);
+            Assert.That((rank.AreaRadius, rank.AreaHealthLoss, rank.AreaEventCount, rank.Energy, rank.Cooldown),
+                Is.EqualTo((50f, hp, level, mp, 120d)));
         }
 
         [TestCase(1, 1, 50, 160)]

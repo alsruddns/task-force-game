@@ -278,6 +278,15 @@ namespace TaskForce.Rts
             }, null, labelKey: "SkillRadioSurvey",
             tryCommit: (actor, target, rank) => actor.PlaceRadioSurvey(target.Point, rank));
 
+        internal static readonly SkillDefinition RadioAreaSequencePreview = new("radio-area-sequence-preview", GrowthSkill.R, 1,
+            SkillDelivery.Instant, SkillTargetKind.Self, new SkillRankData[]
+            {
+                new(60, 120, areaRadius: 50, areaHealthLoss: 2000, areaEventCount: 1),
+                new(70, 120, areaRadius: 50, areaHealthLoss: 2500, areaEventCount: 2),
+                new(80, 120, areaRadius: 50, areaHealthLoss: 3000, areaEventCount: 3),
+                new(90, 120, areaRadius: 50, areaHealthLoss: 4000, areaEventCount: 4)
+            }, null, labelKey: "SkillRadioAreaSequence", implemented: false);
+
         internal const string RadioSupplyId = "training-supply-support";
         internal static readonly SkillDefinition RadioSupply = new(RadioSupplyId, GrowthSkill.Training, 4,
             SkillDelivery.Instant, SkillTargetKind.Point, new[] { new SkillRankData(50, 120, preparation: 5) },

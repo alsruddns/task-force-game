@@ -33,6 +33,7 @@ namespace TaskForce.Rts
             skillSource != null && skillSource == command.ActiveSkillUnit;
         internal bool ChoosingSniperMode => aimedSkill == ClassSkills.SniperModeSelector &&
             skillSource != null && skillSource == command.ActiveSkillUnit;
+        internal bool PreviewingRadioSequence => aimedSkill == ClassSkills.RadioAreaSequencePreview;
         internal bool PreviewingRifleFocus => aimedSkill == ClassSkills.RifleFocusPreview;
         internal bool AimingSupport => aimedSkill?.Target == SkillTargetKind.Support;
         internal SkillResult SkillInputResult { get; private set; }
@@ -49,6 +50,7 @@ namespace TaskForce.Rts
             bool wasAppending = selfCast && appendSkill;
             bool closeCompanionPicker = definition == ClassSkills.EngineerCompanion && ChoosingEngineerCompanion;
             bool closeSniperPicker = definition == ClassSkills.SniperModeSelector && ChoosingSniperMode;
+            bool closeRadioPreview = definition == ClassSkills.RadioAreaSequencePreview && PreviewingRadioSequence;
             CancelGesture();
             EventSystem.current?.SetSelectedGameObject(null);
             if (command.AuxiliarySkills && slot == GrowthSkill.R)
@@ -56,10 +58,12 @@ namespace TaskForce.Rts
                 RequestMagazineAction(MagazineAction.Reload);
                 return;
             }
-            if (definition == ClassSkills.RifleFocusPreview && source != null)
+            if (source != null && (definition == ClassSkills.RifleFocusPreview || definition == ClassSkills.RadioAreaSequencePreview))
             {
                 var actor = source.GetComponent<Combatant>();
-                if (!definition.TryRank(source.Progression, out _))
+                if (closeRadioPreview)
+                    SkillInputResult = SkillResult.Cancelled;
+                else if (!definition.TryRank(source.Progression, out _))
                     SkillInputResult = SkillResult.Locked;
                 else if (!command.AcceptsWorldInput || Time.timeScale <= 0 || !actor.CanUseSkill)
                     SkillInputResult = SkillResult.Blocked;
@@ -188,6 +192,11 @@ namespace TaskForce.Rts
             if (aimedSkill == null || (aimedSkill == ClassSkills.EngineerCompanion && !ChoosingEngineerCompanion) ||
                 (aimedSkill == ClassSkills.SniperModeSelector && !ChoosingSniperMode))
                 return SkillResult.InvalidTarget;
+            if (PreviewingRadioSequence)
+            {
+                CancelGesture();
+                return SkillInputResult = SkillResult.Unsupported;
+            }
             if (PreviewingRifleFocus)
             {
                 bool valid = skillSource != null && command.ActiveSkillUnit == skillSource &&
@@ -211,6 +220,12 @@ namespace TaskForce.Rts
 
         internal void ConfirmAimedSkill(Vector2 position)
         {
+            if (PreviewingRadioSequence)
+            {
+                CancelGesture();
+                SkillInputResult = SkillResult.Cancelled;
+                return;
+            }
             if (aimedSkill == ClassSkills.SniperModeSelector)
             {
                 CancelSniperModeChoice();

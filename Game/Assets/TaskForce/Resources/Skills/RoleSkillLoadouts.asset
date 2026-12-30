@@ -148,6 +148,11 @@ MonoBehaviour:
       definitionId: radio-map-survey
       investment: 2
       requiredRank: 1
+    - auxiliary: 0
+      slot: 3
+      definitionId: radio-area-sequence-preview
+      investment: 3
+      requiredRank: 1
     - auxiliary: 1
       slot: 0
       definitionId: self-aid

@@ -3828,6 +3828,77 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator RadioRPreviewsApprovedSequenceWithoutSpendingAndRestoresInvestment()
+        {
+            const string team = "Radio R effect preview";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile(1000);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = team;
+            Click("Add Radio Operator (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+            yield return null;
+
+            var unit = command.SquadMembers.Single();
+            var actor = unit.GetComponent<Combatant>();
+            var input = command.GetComponent<RtsInputController>();
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            input.PressSkill(GrowthSkill.R, append: false);
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Locked));
+            Assert.That(input.PreviewingRadioSequence, Is.False);
+
+            unit.Progression.AwardExperience(100000);
+            var hud = Object.FindFirstObjectByType<PrototypeHud>();
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            for (int rank = 0; rank < 4; rank++) Click("Invest R");
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            Assert.That(unit.Progression.SkillRank(GrowthSkill.R), Is.EqualTo(4));
+            yield return new WaitForSecondsRealtime(.15f);
+
+            var skill = command.ActiveDefinition(GrowthSkill.R);
+            double energy = actor.Energy;
+            Click("Skill R");
+            Assert.That(input.PreviewingRadioSequence, Is.True);
+            yield return new WaitForSecondsRealtime(.15f);
+            var tooltip = GameObject.Find("Training Tooltip").GetComponent<Text>();
+            Assert.That(tooltip.text, Is.EqualTo(UiText.Get("SkillRadioAreaSequenceTooltip", UiText.Get(skill.LabelKey),
+                50, 4000, 4, 90, 120)));
+            Assert.That(tooltip.preferredHeight, Is.LessThanOrEqualTo(tooltip.rectTransform.rect.height));
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Cancelled));
+            Assert.That(input.PreviewingRadioSequence, Is.False);
+
+            Click("Skill R");
+            Assert.That(input.PreviewingRadioSequence, Is.True);
+            input.ConfirmAimedSkill(Vector2.zero);
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Cancelled));
+            Assert.That(input.PreviewingRadioSequence, Is.False);
+
+            Click("Skill R");
+            Assert.That(input.SubmitAimedSkill(new SkillTarget(actor.transform.position)), Is.EqualTo(SkillResult.Unsupported));
+            Assert.That(actor.Energy, Is.EqualTo(energy));
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.Zero);
+
+            yield return SaveGeneratorAndReturn(profile, team);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, team);
+            unit = command.SquadMembers.Single();
+            var member = saved.squad.members.Single();
+            Assert.That(member.skills.Any(record => record.id == skill.Id), Is.False);
+            Assert.That(member.deferred, Is.Empty);
+            Assert.That(unit.Progression.SkillRank(GrowthSkill.R), Is.EqualTo(4));
+            Assert.That(unit.GetComponent<Combatant>().Energy, Is.EqualTo(energy));
+            Assert.That(command.GetComponent<RtsInputController>().PreviewingRadioSequence, Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator RadioSurveyShowsOrdinarySuppliesAndRestoresItsRemainingTime()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
