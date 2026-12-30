@@ -84,6 +84,7 @@ namespace TaskForce.Rts
         internal int Seed;
         internal WorldTimeState World;
         internal WeatherState Weather;
+        // Earlier version 18 files omit this field. The default marker is inactive.
         [System.Runtime.Serialization.OptionalField]
         internal SilenceAuraMarker Silence;
     }

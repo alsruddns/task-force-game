@@ -7,6 +7,28 @@ using System.Xml;
 
 namespace TaskForce.Rts
 {
+    internal enum DevelopmentCheckpointFileStatus { Ready, Unsupported, Invalid }
+
+    internal readonly struct DevelopmentCheckpointFile
+    {
+        internal readonly string Id, Team;
+        internal readonly DateTime ModifiedUtc;
+        internal readonly int Members;
+        internal readonly double Elapsed;
+        internal readonly DevelopmentCheckpointFileStatus Status;
+
+        internal DevelopmentCheckpointFile(string id, DateTime modifiedUtc,
+            DevelopmentCheckpointFileStatus status, DevelopmentTrainingCheckpoint snapshot)
+        {
+            Id = id;
+            ModifiedUtc = modifiedUtc;
+            Status = status;
+            Team = snapshot?.TeamName;
+            Members = snapshot?.Members?.Length ?? 0;
+            Elapsed = snapshot?.Environment?.Weather.elapsed ?? 0;
+        }
+    }
+
     internal sealed class DevelopmentTrainingStore
     {
         private const int MaxBytes = 16 * 1024 * 1024, DigestLength = 32;
@@ -43,8 +65,11 @@ namespace TaskForce.Rts
             catch (InvalidDataContractException) { return null; }
         }
 
-        internal static DevelopmentTrainingCheckpoint Decode(byte[] bytes)
+        internal static DevelopmentTrainingCheckpoint Decode(byte[] bytes) => Decode(bytes, out _);
+
+        private static DevelopmentTrainingCheckpoint Decode(byte[] bytes, out DevelopmentCheckpointFileStatus status)
         {
+            status = DevelopmentCheckpointFileStatus.Invalid;
             if (bytes == null || bytes.Length <= DigestLength || bytes.Length > MaxBytes) return null;
             using var sha = SHA256.Create();
             if (!sha.ComputeHash(bytes, DigestLength, bytes.Length - DigestLength)
@@ -52,18 +77,52 @@ namespace TaskForce.Rts
 
             try
             {
-                using var reader = XmlDictionaryReader.CreateTextReader(bytes, DigestLength, bytes.Length - DigestLength,
-                    new XmlDictionaryReaderQuotas
-                    {
-                        MaxDepth = 64, MaxStringContentLength = 1 << 20, MaxArrayLength = 200000
-                    });
+                using var reader = OpenPayload(bytes);
                 var snapshot = (DevelopmentTrainingCheckpoint)Serializer().ReadObject(reader);
-                return snapshot?.Kind == DevelopmentTrainingCheckpoint.Format && reader.MoveToContent() == XmlNodeType.None
-                    ? snapshot : null;
+                if (reader.MoveToContent() != XmlNodeType.None || string.IsNullOrEmpty(snapshot?.Kind)) return null;
+                if (snapshot.Kind != DevelopmentTrainingCheckpoint.Format)
+                {
+                    if (snapshot.Kind.StartsWith("qa16-training:", StringComparison.Ordinal))
+                        status = DevelopmentCheckpointFileStatus.Unsupported;
+                    return null;
+                }
+                status = DevelopmentCheckpointFileStatus.Ready;
+                return snapshot;
             }
-            catch (SerializationException) { return null; }
+            catch (SerializationException)
+            {
+                if (HasDifferentVersion(bytes)) status = DevelopmentCheckpointFileStatus.Unsupported;
+                return null;
+            }
             catch (InvalidDataContractException) { return null; }
             catch (XmlException) { return null; }
+        }
+
+        private static XmlDictionaryReader OpenPayload(byte[] bytes) =>
+            XmlDictionaryReader.CreateTextReader(bytes, DigestLength, bytes.Length - DigestLength,
+                new XmlDictionaryReaderQuotas { MaxDepth = 64, MaxStringContentLength = 1 << 20, MaxArrayLength = 200000 });
+
+        private static bool HasDifferentVersion(byte[] bytes)
+        {
+            try
+            {
+                using var reader = OpenPayload(bytes);
+                if (!Serializer().IsStartObject(reader)) return false;
+                string contract = reader.NamespaceURI;
+                reader.ReadStartElement();
+                while (reader.MoveToContent() == XmlNodeType.Element && reader.Depth == 1)
+                {
+                    if (reader.IsStartElement("Kind", contract))
+                    {
+                        string kind = reader.ReadElementContentAsString();
+                        return kind.StartsWith("qa16-training:", StringComparison.Ordinal) &&
+                            kind != DevelopmentTrainingCheckpoint.Format;
+                    }
+                    reader.Skip();
+                }
+            }
+            catch (XmlException) { }
+            return false;
         }
 
         internal string Export(DevelopmentTrainingCheckpoint snapshot)
@@ -100,15 +159,59 @@ namespace TaskForce.Rts
             }
         }
 
+        private static bool IsFileId(string id) =>
+            Guid.TryParseExact(id, "N", out var key) && key != Guid.Empty && key.ToString("N") == id;
+
         internal DevelopmentTrainingCheckpoint Import(string id)
         {
-            if (!Guid.TryParseExact(id, "N", out var key) || key.ToString("N") != id) return null;
+            if (!IsFileId(id)) return null;
             try
             {
-                using var stream = File.OpenRead(Path.Combine(directory, id + Extension));
+                return (File.GetAttributes(directory) & FileAttributes.ReparsePoint) == 0
+                    ? Read(Path.Combine(directory, id + Extension), out _) : null;
+            }
+            catch (IOException) { return null; }
+            catch (UnauthorizedAccessException) { return null; }
+        }
+
+        internal DevelopmentCheckpointFile[] List(Func<DevelopmentTrainingCheckpoint, bool> canResume)
+        {
+            try
+            {
+                var root = new DirectoryInfo(directory);
+                if (!root.Exists || (root.Attributes & FileAttributes.ReparsePoint) != 0)
+                    return Array.Empty<DevelopmentCheckpointFile>();
+                return root.EnumerateFiles("*" + Extension, SearchOption.TopDirectoryOnly)
+                    .Where(file => file.Extension == Extension && IsFileId(Path.GetFileNameWithoutExtension(file.Name)) &&
+                        (file.Attributes & FileAttributes.ReparsePoint) == 0)
+                    .OrderByDescending(file => file.LastWriteTimeUtc)
+                    .ThenBy(file => file.Name, StringComparer.Ordinal)
+                    .Select(file =>
+                    {
+                        var snapshot = Read(file.FullName, out var status);
+                        if (snapshot != null && !canResume(snapshot))
+                        {
+                            status = DevelopmentCheckpointFileStatus.Invalid;
+                            snapshot = null;
+                        }
+                        return new DevelopmentCheckpointFile(Path.GetFileNameWithoutExtension(file.Name),
+                            file.LastWriteTimeUtc, status, snapshot);
+                    }).ToArray();
+            }
+            catch (IOException) { return null; }
+            catch (UnauthorizedAccessException) { return null; }
+        }
+
+        private static DevelopmentTrainingCheckpoint Read(string path, out DevelopmentCheckpointFileStatus status)
+        {
+            status = DevelopmentCheckpointFileStatus.Invalid;
+            try
+            {
+                if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) return null;
+                using var stream = File.OpenRead(path);
                 if (stream.Length <= DigestLength || stream.Length > MaxBytes) return null;
                 using var reader = new BinaryReader(stream);
-                return Decode(reader.ReadBytes((int)stream.Length));
+                return Decode(reader.ReadBytes((int)stream.Length), out status);
             }
             catch (IOException) { return null; }
             catch (UnauthorizedAccessException) { return null; }

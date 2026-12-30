@@ -12,7 +12,10 @@ namespace TaskForce.Rts
                 point => DevelopmentSupplyFloors?.FloorAt(point) ?? 1, DevelopmentTrainingPaused,
                 developmentEnvironmentParts.Capture()) : null;
 
-        internal DevelopmentRoster RestoreDevelopmentCheckpoint(DevelopmentTrainingCheckpoint saved)
+        internal bool CanResumeDevelopmentCheckpoint(DevelopmentTrainingCheckpoint saved) =>
+            ReadDevelopmentCheckpoint(saved) != null;
+
+        private DevelopmentRoster ReadDevelopmentCheckpoint(DevelopmentTrainingCheckpoint saved)
         {
             if (!HasDevelopmentMap || ActiveEncounter != null) return null;
             var parts = developmentEnvironmentParts ?? new DevelopmentEnvironmentPartSession(gameObject.scene);
@@ -22,7 +25,13 @@ namespace TaskForce.Rts
             var template = selection.Units.FirstOrDefault();
             if (restored == null || template == null || saved.Members.Any(row =>
                 !template.Navigation.TrySpawnPosition(row.Position, .35f, out _))) return null;
+            return restored;
+        }
 
+        internal DevelopmentRoster RestoreDevelopmentCheckpoint(DevelopmentTrainingCheckpoint saved)
+        {
+            var restored = ReadDevelopmentCheckpoint(saved);
+            if (restored == null) return null;
             var previous = trainingRoster;
             var previousSnapshot = CaptureDevelopmentCheckpoint();
             if (previous != null)
