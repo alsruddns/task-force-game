@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 
 namespace TaskForce.Rts.Tests
@@ -129,6 +130,49 @@ namespace TaskForce.Rts.Tests
             Assert.That(definition.Armor, Is.EqualTo((defense, critical, shield, speed, 0f)));
             Assert.That(definition.HasTemporaryShield, Is.EqualTo(id == "armor.special"));
             Assert.That(InventoryCatalog.FarmEquipment.Any(item => item.Id == "armor.heavy" || item.Id == "armor.shock-guard"), Is.False);
+        }
+
+        [TestCase("armor.basic", 1)]
+        [TestCase("armor.light", 1)]
+        [TestCase("armor.reinforced", 2)]
+        [TestCase("armor.special", 2)]
+        [TestCase("armor.special-suit", 3)]
+        [TestCase("armor.heavy", 3)]
+        public void ApprovedArmorRetainsDefinitionAndInstanceThroughEquipmentTransfer(string id, int tier)
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<RtsPrototypeSettings>("Assets/TaskForce/Data/Map01Settings.asset");
+            var starter = settings.combat.coreStartingArmor;
+            var basic = InventoryCatalog.StartingArmor(starter);
+            Assert.That(basic.Armor, Is.EqualTo((40, 0f, 40f, 0f, 0f)));
+            ItemDefinition Resolve(string key) => key == basic.Id ? basic : InventoryCatalog.FindPickup(key);
+
+            var definition = Resolve(id);
+            var candidate = FarmPolicy.ApprovedArmors.Single(row => row.Id == id);
+            Assert.That((candidate.Tier, candidate.IsArmor), Is.EqualTo((tier, true)));
+            Assert.That(definition.Kind, Is.EqualTo(ItemKind.Armor));
+            Assert.That(FarmPolicy.ApprovedArmors, Has.Length.EqualTo(6));
+            Assert.That(FarmPolicy.ApprovedArmors.Any(row => row.Id == InventoryCatalog.ShockGuardMetadata.Id), Is.False);
+            Assert.That(Resolve(InventoryCatalog.ShockGuardMetadata.Id), Is.Null);
+
+            var source = new UnitInventory("rifleman", starter);
+            var target = new UnitInventory("medic", starter);
+            var armor = new ItemInstance(definition);
+            Assert.That(source.TryEquip(armor, out var replaced), Is.True);
+            Assert.That(replaced.Definition.Id, Is.EqualTo(basic.Id));
+            Assert.That(source.Unequip(UnitInventory.ArmorSlot), Is.SameAs(armor));
+            Assert.That(source.TryEquip(armor, out replaced), Is.True);
+            Assert.That(replaced, Is.Null);
+            Assert.That(source.TransferTo(target, UnitInventory.ArmorSlot, 1), Is.False);
+            Assert.That(source.At(UnitInventory.ArmorSlot), Is.SameAs(armor));
+            Assert.That(target.Unequip(UnitInventory.ArmorSlot), Is.Not.Null);
+            Assert.That(source.TransferTo(target, UnitInventory.ArmorSlot, 1), Is.True);
+            Assert.That(source.At(UnitInventory.ArmorSlot), Is.Null);
+
+            var saved = JsonUtility.FromJson<InventoryCheckpoint>(JsonUtility.ToJson(target.CaptureInventory(10)));
+            var restored = UnitInventory.FromCheckpoint(saved, "medic", false, false, Resolve, new HashSet<Guid>(), 100);
+            var equipped = restored.At(UnitInventory.ArmorSlot);
+            Assert.That(equipped.InstanceId, Is.EqualTo(armor.InstanceId));
+            Assert.That(equipped.Definition, Is.SameAs(definition));
         }
 
         [TestCase("rest-site", "RestSite", 200, 2, 1, 10, 3)]

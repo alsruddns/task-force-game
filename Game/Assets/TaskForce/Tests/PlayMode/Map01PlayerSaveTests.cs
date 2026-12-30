@@ -4326,6 +4326,39 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator PassiveArmorUpdatesShieldCapacityAndMovementOnEquipAndTransfer()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 2), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+
+            var source = command.SquadMembers[0];
+            var target = command.SquadMembers[1];
+            var sourceActor = source.GetComponent<Combatant>();
+            var targetActor = target.GetComponent<Combatant>();
+            float sourceSpeed = sourceActor.WalkSpeed;
+            float targetSpeed = targetActor.WalkSpeed;
+            var armor = new ItemInstance(InventoryCatalog.SpecialSuit);
+            Assert.That(source.Inventory.TryEquip(armor, out var basic), Is.True);
+            Assert.That(sourceActor.MaximumShield, Is.EqualTo(100));
+            Assert.That(sourceActor.CriticalDefense, Is.EqualTo(.2f));
+            Assert.That(sourceActor.WalkSpeed, Is.EqualTo(sourceSpeed + 1.5f).Within(.001));
+            Assert.That(basic.Definition.Id, Is.EqualTo("armor.basic"));
+
+            Assert.That(target.Inventory.Unequip(UnitInventory.ArmorSlot), Is.Not.Null);
+            Assert.That(targetActor.MaximumShield, Is.Zero);
+            Assert.That(source.Inventory.TransferTo(target.Inventory, UnitInventory.ArmorSlot, 1), Is.True);
+            Assert.That(sourceActor.MaximumShield, Is.Zero);
+            Assert.That(sourceActor.WalkSpeed, Is.EqualTo(sourceSpeed).Within(.001));
+            Assert.That(targetActor.MaximumShield, Is.EqualTo(100));
+            Assert.That(targetActor.WalkSpeed, Is.EqualTo(targetSpeed + 1.5f).Within(.001));
+            Assert.That(target.Inventory.At(UnitInventory.ArmorSlot), Is.SameAs(armor));
+        }
+
+        [UnityTest]
         public IEnumerator InstantPointItemConsumesOnlyOneOnAcceptedInventoryCallback()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
