@@ -5594,6 +5594,69 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ItemRadarTooltipTracksInvestedRadiusAndRestoredToggle()
+        {
+            const string team = "Item radar readout";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = team;
+            Click("Add Scout (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            yield return null;
+            yield return null;
+            SkipRoamingFixture(command.ActiveEncounter);
+            var scout = command.SquadMembers.Single();
+            scout.Progression.AwardExperience(450);
+            command.GetComponent<UnitSelection>().SelectSingle(scout, false);
+            var hud = Object.FindFirstObjectByType<PrototypeHud>();
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            Click("Invest E");
+            Assert.That(scout.Progression.SkillRank(GrowthSkill.E), Is.EqualTo(1));
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            yield return InspectTooltip(250, false);
+
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            Click("Invest E");
+            Assert.That(scout.Progression.SkillRank(GrowthSkill.E), Is.EqualTo(2));
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            yield return null;
+            Click("Skill E");
+            Assert.That(scout.GetComponent<Combatant>().ItemRadarActive, Is.True);
+            yield return InspectTooltip(300, true);
+
+            yield return SaveGeneratorAndReturn(profile, team);
+            (command, _) = ContinueGeneratorSave(profile, team);
+            scout = command.SquadMembers.Single();
+            command.GetComponent<UnitSelection>().SelectSingle(scout, false);
+            Assert.That(scout.GetComponent<Combatant>().ItemRadarActive, Is.True);
+            yield return InspectTooltip(300, true);
+            Click("Skill E");
+            Assert.That(scout.GetComponent<Combatant>().ItemRadarActive, Is.False);
+            yield return InspectTooltip(300, false);
+
+            static IEnumerator InspectTooltip(float radius, bool active)
+            {
+                yield return new WaitForSecondsRealtime(.15f);
+                var slot = GameObject.Find("Skill E");
+                Assert.That(slot, Is.Not.Null);
+                var trigger = slot.GetComponent<UnityEngine.EventSystems.EventTrigger>();
+                trigger.OnPointerEnter(null);
+                yield return new WaitForSecondsRealtime(.15f);
+                var tooltip = GameObject.Find("Training Tooltip").GetComponent<Text>();
+                Assert.That(tooltip.text, Is.EqualTo(UiText.Get("SkillItemRadarTooltip",
+                    UiText.Get(ClassSkills.ItemRadar.LabelKey), radius,
+                    UiText.Get(active ? "SkillRadarOn" : "SkillRadarOff"), UiText.Get("SkillRadarRate", 1d))));
+                Assert.That(tooltip.preferredHeight, Is.LessThanOrEqualTo(tooltip.rectTransform.rect.height));
+                trigger.OnPointerExit(null);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EliteTrainingShowsActualMobilityAndSurvivesMap01Continue()
         {
             float priorDelta = Time.captureDeltaTime;

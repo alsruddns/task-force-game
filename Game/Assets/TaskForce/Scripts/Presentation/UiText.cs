@@ -823,6 +823,8 @@ namespace TaskForce.Rts
             ["SkillMedicInfection"] = ("Infection aid", "감염치료"),
             ["SkillMedicStimulant"] = ("Stimulant aid", "각성제 투약"),
             ["SkillItemRadar"] = ("Item radar", "아이템 레이더"),
+            ["SkillItemRadarTooltip"] = ("{0} · Item detection radius {1}m\n{2} · {3}",
+                "{0} · 아이템 탐색 반경 {1}m\n{2} · {3}"),
             ["SkillRadarOn"] = ("ON", "켜짐"),
             ["SkillRadarOff"] = ("OFF", "꺼짐"),
             ["SkillRadarRate"] = ("{0} MP/s", "초당 {0} MP"),

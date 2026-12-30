@@ -123,6 +123,10 @@ namespace TaskForce.Rts
                     if (active > 0)
                         details += " · " + UiText.Get("SkillReconRadarNextExpiry", Math.Ceiling(nextExpiry));
                 }
+                else if (definition == ClassSkills.ItemRadar)
+                    details = UiText.Get("SkillItemRadarTooltip", label, actor.ItemRadarRadius,
+                        UiText.Get(actor.ItemRadarActive ? "SkillRadarOn" : "SkillRadarOff"),
+                        UiText.Get("SkillRadarRate", actor.ItemRadarEnergyRate));
                 else if (definition == ClassSkills.EngineerBarricade)
                 {
                     expandedDetails = true;

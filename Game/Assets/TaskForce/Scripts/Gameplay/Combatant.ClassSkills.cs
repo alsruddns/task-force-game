@@ -214,8 +214,10 @@ namespace TaskForce.Rts
                 itemRadarEnabled = true;
         }
 
+        internal float ItemRadarRadius => ClassSkills.RadarRadius(ClassRank(GrowthSkill.E));
+
         internal bool DetectsItem(Vector3 point) => ItemRadarActive &&
-            (transform.position - point).sqrMagnitude <= Mathf.Pow(ClassSkills.RadarRadius(ClassRank(GrowthSkill.E)), 2);
+            (transform.position - point).sqrMagnitude <= Mathf.Pow(ItemRadarRadius, 2);
 
         internal void AdvanceClassSkills(double now, float delta)
         {
