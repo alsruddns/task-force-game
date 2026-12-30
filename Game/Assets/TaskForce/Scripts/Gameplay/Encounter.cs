@@ -219,6 +219,10 @@ namespace TaskForce.Rts
         internal FlareVision FlareVision => squadVision.Flares;
         internal bool CanSquadSee(Vector3 point) => InstallationLightCovers(point) || squadVision.CanSee(point, Time.timeAsDouble, PlayerCombatAtNight, Weather?.Sight ?? 0);
 
+        // Supplies and neutral map objectives opt into continuous exploration visibility.
+        internal bool CanExploreMapPoint(Vector3 point) => InstallationLightCovers(point) ||
+            squadVision.CanSee(point, Time.timeAsDouble, PlayerCombatAtNight, Weather?.Sight ?? 0, explorationClock: WorldTime);
+
         internal void AddTestFlare(Vector3 point)
         {
             squadVision.AddFlare(point, Time.timeAsDouble);

@@ -10592,6 +10592,84 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator Map01NeutralSupplyVisibilityFollowsTheClockAndKeepsSeparateReveal()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var member = command.SquadMembers.Single();
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var origin), Is.True);
+            Assert.That(member.Navigation.Agent.Warp(origin), Is.True);
+            var clock = encounter.WorldTime;
+            Map01WeatherTests.SetWeather(encounter, WeatherKind.Fog, 0);
+            Assert.That(encounter.Weather.Sight, Is.EqualTo(-50));
+            At(17.5);
+            Assert.That(clock.Daylight, Is.LessThan(1));
+
+            var direction = new[] { Vector3.right, Vector3.forward, Vector3.left, Vector3.back }.First(offset =>
+                encounter.CanExploreMapPoint(origin + offset * 120) && encounter.CanExploreMapPoint(origin + offset * 80) &&
+                encounter.CanExploreMapPoint(origin + offset * 45));
+            var near = CrateAt(45);
+            var middle = CrateAt(80);
+            var far = CrateAt(120);
+            Assert.That(encounter.SupplyVisibility(far), Is.EqualTo(SupplyMarkerVisibility.Normal));
+            At(5.5);
+            Assert.That(clock.IsNight, Is.True);
+            Assert.That(encounter.SupplyVisibility(far), Is.EqualTo(SupplyMarkerVisibility.Normal));
+            At(21);
+            Assert.That(encounter.SupplyVisibility(middle), Is.EqualTo(SupplyMarkerVisibility.Normal));
+            Assert.That(encounter.SupplyVisibility(far), Is.EqualTo(SupplyMarkerVisibility.Hidden));
+            At(0);
+            Assert.That(encounter.SupplyVisibility(near), Is.EqualTo(SupplyMarkerVisibility.Normal));
+            Assert.That(encounter.SupplyVisibility(middle), Is.EqualTo(SupplyMarkerVisibility.Hidden));
+            Assert.That(clock.TryRestore(WorldTimeState.At(0, permanentNight: true)), Is.True);
+            Assert.That(encounter.SupplyVisibility(middle), Is.EqualTo(SupplyMarkerVisibility.Normal));
+            At(0);
+            Map01WeatherTests.SetWeather(encounter, WeatherKind.Clear, 0);
+            Assert.That(encounter.Weather.Sight, Is.EqualTo(100));
+            Assert.That(encounter.SupplyVisibility(far), Is.EqualTo(SupplyMarkerVisibility.Normal));
+            Map01WeatherTests.SetWeather(encounter, WeatherKind.Fog, 0);
+
+            Click("Pause Match");
+            yield return new WaitForSecondsRealtime(.12f);
+            Assert.That(clock.Snapshot.cycleSeconds, Is.Zero);
+            Assert.That(encounter.SupplyVisibility(middle), Is.EqualTo(SupplyMarkerVisibility.Hidden));
+            Click("Resume Match");
+            yield return null;
+            const string name = "Night exploration";
+            yield return SaveGeneratorAndReturn(profile, name);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, name);
+            encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            Assert.That(encounter.WorldTime.Snapshot.cycleSeconds, Is.EqualTo(saved.world.cycleSeconds));
+            Assert.That(encounter.SupplyVisibility(middle), Is.EqualTo(SupplyMarkerVisibility.Hidden));
+
+            encounter.FlareVision.Add(far.Position, Time.timeAsDouble,
+                new VisionSettings.FlareSettings { radius = 10, durationSeconds = 15 }, planar: true);
+            Assert.That(encounter.SupplyVisibility(far), Is.EqualTo(SupplyMarkerVisibility.Normal));
+            Assert.That(encounter.SupplyVisibility(middle), Is.EqualTo(SupplyMarkerVisibility.Hidden));
+            Map01WeatherTests.SetWeather(encounter, WeatherKind.Clear, 0);
+            var actor = command.SquadMembers.Single().GetComponent<Combatant>();
+            Assert.That(actor.TryApplyInjury(Injury.Concussion, Time.timeAsDouble), Is.True);
+            Assert.That(encounter.SupplyVisibility(near), Is.EqualTo(SupplyMarkerVisibility.Normal));
+            Assert.That(encounter.SupplyVisibility(middle), Is.EqualTo(SupplyMarkerVisibility.Hidden));
+
+            void At(double hour) =>
+                Assert.That(clock.TryRestore(WorldTimeState.At(WorldClock.AtHour(hour))), Is.True);
+
+            SupplyCrate CrateAt(float distance) => new(origin + direction * distance,
+                new ItemInstance(InventoryCatalog.FindPickup("energy")), 1);
+        }
+
+        [UnityTest]
         public IEnumerator Map01WorldTimeLightsTheActualSceneAndContinuesALegacyClock()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

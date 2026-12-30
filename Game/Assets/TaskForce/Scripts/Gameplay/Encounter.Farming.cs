@@ -194,7 +194,7 @@ namespace TaskForce.Rts
         }
 
         private bool VisibleSupply(SupplyCrate crate) => squadVision == null ||
-            CanSquadSee(crate.Position);
+            CanExploreMapPoint(crate.Position);
 
         internal bool DetectsSupplyWithRadar(SupplyCrate crate)
         {

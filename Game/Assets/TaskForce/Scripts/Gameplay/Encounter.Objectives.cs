@@ -10,7 +10,7 @@ namespace TaskForce.Rts
 
         internal bool ObjectiveVisible(SurvivalObjectives.Site site) => !MatchEnded &&
             site.Available(StatisticsTime) && (supportFloors == null || site.Floor <= supportFloors.DisplayedFloor) &&
-            CanSquadSee(site.Point);
+            CanExploreMapPoint(site.Point);
 
         internal bool CanInteractWithObjective(SquadUnit member, SurvivalObjectives.Site site) =>
             !MatchEnded && Time.timeScale > 0 && site != null && CanHandleInventory(member) &&

@@ -32,6 +32,45 @@ namespace TaskForce.Rts.Tests
             Assert.That(clock.Snapshot.cycleSeconds, Is.Zero);
         }
 
+        [TestCase(0, 100, true)]
+        [TestCase(3, 150, true)]
+        [TestCase(5.5, 191.6666667, true)]
+        [TestCase(6, 200, false)]
+        [TestCase(12, 200, false)]
+        [TestCase(17.5, 200, false)]
+        [TestCase(18, 200, true)]
+        [TestCase(21, 150, true)]
+        public void ExplorationRangeUsesWorldTimeAndPreservesTheFloorBonus(double hour, double expected, bool night)
+        {
+            var clock = ClockAt(hour);
+            var vision = MatchCoreRules.ForMapVision(new VisionSettings());
+            Assert.That(clock.IsNight, Is.EqualTo(night));
+            Assert.That(vision.ExplorationRangeAtFloor(1, clock), Is.EqualTo(expected).Within(.001));
+            Assert.That(vision.ExplorationRangeAtFloor(3, clock), Is.EqualTo(expected + 100).Within(.001));
+            if (hour == 17.5) Assert.That(clock.Daylight, Is.LessThan(1));
+            if (hour == 5.5) Assert.That(clock.Daylight, Is.GreaterThan(0).And.LessThan(1));
+        }
+
+        [Test]
+        public void ExplorationRemainsContinuousAtMidnightAndKeepsThePermanentNightValue()
+        {
+            var clock = ClockAt(0);
+            var vision = MatchCoreRules.ForMapVision(new VisionSettings());
+            Assert.That(clock.TryRestore(WorldTimeState.At(899.875)), Is.True);
+            float before = vision.ExplorationRangeAtFloor(1, clock);
+            clock.Advance(.125);
+            Assert.That(clock.MinuteOfDay, Is.Zero);
+            Assert.That(vision.ExplorationRangeAtFloor(1, clock), Is.EqualTo(100));
+            clock.Advance(.125);
+            Assert.That(vision.ExplorationRangeAtFloor(1, clock), Is.EqualTo(before).Within(.001));
+
+            Assert.That(clock.TryRestore(WorldTimeState.At(0, permanentNight: true)), Is.True);
+            Assert.That(vision.ExplorationRangeAtFloor(1, clock), Is.EqualTo(150));
+            clock.Advance(450);
+            Assert.That(vision.ExplorationRangeAtFloor(1, clock), Is.EqualTo(150));
+            Assert.That(vision.ExplorationRangeAtFloor(3, clock), Is.EqualTo(250));
+        }
+
         [Test]
         public void DayAndNightEachLast450Seconds()
         {

@@ -33,6 +33,15 @@ namespace TaskForce.Rts
             return (isNight ? nightGroundFloorRange : groundFloorRange) + (floor - 1) * extraRangePerFloor;
         }
 
+        internal float ExplorationRangeAtFloor(int floor, WorldClock clock)
+        {
+            if (clock == null || clock.Snapshot.permanentNight) return RangeAtFloor(floor, clock?.IsNight == true);
+            double seconds = clock.Snapshot.cycleSeconds;
+            double distanceFromMidnight = Math.Min(seconds, WorldClock.CycleSeconds - seconds);
+            float dayFraction = (float)Math.Min(1, distanceFromMidnight / WorldClock.AtHour(6));
+            return RangeAtFloor(floor) - (groundFloorRange - MatchCoreRules.MidnightExplorationVision) * (1 - dayFraction);
+        }
+
         internal void Validate()
         {
             if (!float.IsFinite(groundFloorRange) || groundFloorRange <= 0 ||
