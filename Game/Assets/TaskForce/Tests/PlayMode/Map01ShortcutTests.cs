@@ -340,6 +340,7 @@ namespace TaskForce.Rts.Tests
                     Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
                     Assert.That(progress.SkillPoints, Is.EqualTo(points - 1));
                     Assert.That(progress.SkillRank(skill), Is.EqualTo(rank + 1));
+                    Assert.That(input.ReadRangePreview(), Is.Null);
                 }
                 Assert.That(GameObject.Find("Growth SP Tab"), Is.Null);
                 Assert.That(menu.BlocksWorldInput, Is.True);

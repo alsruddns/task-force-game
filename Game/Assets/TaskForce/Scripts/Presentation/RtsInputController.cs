@@ -67,8 +67,10 @@ namespace TaskForce.Rts
 
         private void OnGUI()
         {
+            if (Event.current.type != EventType.Repaint) return;
+            DrawSkillRangePreview();
             var rules = command.ActiveEncounter?.PlacementFloors;
-            if (rules == null || !command.Display.Shows(HudDisplay.Placement) || Event.current.type != EventType.Repaint || !AimingInstallation || pointer == null ||
+            if (rules == null || !command.Display.Shows(HudDisplay.Placement) || !AimingInstallation || pointer == null ||
                 !TryPickGround(pointer.ReadValue<Vector2>(), out var point)) return;
             var unit = skillSource ?? itemSource;
             if (unit == null) return;
@@ -165,6 +167,7 @@ namespace TaskForce.Rts
             activeActions.Enable();
             selection.SelectionChanged += CancelJumpPreparation;
             selection.SelectionChanged += ClearGroupTap;
+            selection.SelectionChanged += ClearRangePreview;
             if (command != null) command.ItemAimRequested += BeginItemAim;
         }
 
@@ -183,6 +186,7 @@ namespace TaskForce.Rts
             {
                 selection.SelectionChanged -= CancelJumpPreparation;
                 selection.SelectionChanged -= ClearGroupTap;
+                selection.SelectionChanged -= ClearRangePreview;
             }
             ClearGroupTap();
             if (activeActions != null)
@@ -289,10 +293,7 @@ namespace TaskForce.Rts
                     command.Issue(keys.sKey.wasPressedThisFrame ? Order.Stop : Order.Hold);
                 }
                 else if (keys.aKey.wasPressedThisFrame && selection.Selected.Count > 0)
-                {
-                    CancelGesture();
-                    targeting = true;
-                }
+                    BeginSelectionMode();
             }
             if (AimingCompanionWork)
             {
@@ -532,6 +533,7 @@ namespace TaskForce.Rts
                 cameraHud?.LiveGrowthPlanOpen != true && menu?.TogglePause() == true)
             {
                 menuWasOpen = true;
+                ClearRangePreview();
             }
             return true;
         }
@@ -835,6 +837,7 @@ namespace TaskForce.Rts
 
         private void CancelGesture()
         {
+            ClearRangePreview();
             CancelJumpPreparation();
             CancelCompanionTarget();
             CancelTestFlarePlacement();

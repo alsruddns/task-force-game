@@ -74,6 +74,7 @@ namespace TaskForce.Rts
                     SkillInputResult = SkillResult.None;
                     aimedSkill = definition;
                     skillSource = source;
+                    rangePreviewSource = source;
                 }
                 return;
             }
@@ -116,6 +117,7 @@ namespace TaskForce.Rts
             }
             skillSource = source;
             aimedSkill = definition;
+            rangePreviewSource = source;
             appendSkill = append;
         }
 

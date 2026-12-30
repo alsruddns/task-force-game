@@ -3899,6 +3899,72 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator RangePreviewShowsExistingSelectionAndSkillDimensionsAndClears()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile(1000);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = "Range preview QA";
+            if (GameObject.Find("Unlock riot-control")?.GetComponent<Button>()?.interactable == true)
+                Click("Unlock riot-control");
+            Click("Add Scout (4 max)");
+            Click("Add Radio Operator (4 max)");
+            Click("Add Riot Control (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+            var scout = command.SquadMembers.Single(unit => unit.DeploymentMember.RoleId == ClassSkills.Scout);
+            var radio = command.SquadMembers.Single(unit => unit.DeploymentMember.RoleId == ClassSkills.Radio);
+            var riot = command.SquadMembers.Single(unit => unit.DeploymentMember.RoleId == ClassSkills.Riot);
+            var selection = command.GetComponent<UnitSelection>();
+            var input = command.GetComponent<RtsInputController>();
+            var hud = Object.FindFirstObjectByType<PrototypeHud>();
+            selection.SelectSingle(scout, false);
+            var scoutActor = scout.GetComponent<Combatant>();
+
+            input.BeginSelectionMode();
+            Assert.That(input.ReadRangePreview(),
+                Is.EqualTo((scout.transform.position, scoutActor.AttackRange, 0f, 0f, true)));
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(input.ReadRangePreview(), Is.Null);
+
+            Assert.That(scout.Progression.InvestSkill(GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+            input.PressSkill(GrowthSkill.W, append: false);
+            Assert.That(input.ReadRangePreview(), Is.EqualTo((scout.transform.position, 1f, 300f, 0f, false)));
+            selection.SelectSingle(radio, false);
+            Assert.That(input.ReadRangePreview(), Is.Null);
+
+            Assert.That(radio.Progression.InvestSkill(GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+            input.PressSkill(GrowthSkill.E, append: false);
+            Assert.That(input.ReadRangePreview(), Is.EqualTo((radio.transform.position, 0f, 500f, 0f, false)));
+            Assert.That(input.SubmitAimedSkill(new SkillTarget(radio.transform.position)), Is.EqualTo(SkillResult.Applied));
+            Assert.That(input.ReadRangePreview(), Is.Null);
+
+            selection.SelectSingle(riot, false);
+            riot.Progression.AwardExperience(1000);
+            Assert.That(riot.Progression.InvestSkill(GrowthSkill.R, 0), Is.EqualTo(InvestmentResult.Applied));
+            input.PressSkill(GrowthSkill.R, append: false);
+            Vector3 origin = riot.transform.position;
+            Assert.That(input.ReadRangePreview(), Is.EqualTo((origin, 100f, 0f, 3f, false)));
+            Assert.That(RtsInputController.TryRangeCorridor(origin, origin + new Vector3(0, 6, 12), 100, 3,
+                out var end, out var side), Is.True);
+            Assert.That(end, Is.EqualTo(origin + Vector3.forward * 100));
+            Assert.That(side.magnitude * 2, Is.EqualTo(3).Within(.001));
+            Assert.That(RtsInputController.TryRangeCorridor(origin, origin + Vector3.up, 100, 3, out _, out _), Is.False);
+
+            yield return null;
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            Assert.That(input.ReadRangePreview(), Is.Null);
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(input.ReadRangePreview(), Is.Null);
+        }
+
+        [UnityTest]
         public IEnumerator RadioSurveyShowsOrdinarySuppliesAndRestoresItsRemainingTime()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

@@ -95,6 +95,7 @@ namespace TaskForce.Rts
             if (!SkillInvestmentOpen) return false;
             growthOpen = false;
             command.GetComponent<FormationPanel>()?.SuppressWorldInputForFrame();
+            command.GetComponent<RtsInputController>()?.ClearRangePreview();
             RefreshDetails();
             EventSystem.current?.SetSelectedGameObject(null);
             return true;
@@ -155,6 +156,7 @@ namespace TaskForce.Rts
             growthToggleLabel.text = UiText.Get(growthOpen ? "HideGrowth" : "Growth");
             growthPanel.gameObject.SetActive(active && detailsOpen && growthOpen);
             if (!growthPanel.gameObject.activeSelf) return;
+            if (growthSkills) command.GetComponent<RtsInputController>()?.ClearRangePreview();
 
             growthPanel.sizeDelta = new Vector2(520, growthSkills ? 238 : 340);
             growthPoints.text = UiText.Get("GrowthPoints", inspectedUnit.name, progress.Level,
