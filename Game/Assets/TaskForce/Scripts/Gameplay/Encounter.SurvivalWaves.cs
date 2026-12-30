@@ -8,7 +8,7 @@ namespace TaskForce.Rts
     {
         internal SurvivalWaveRun SurvivalWaves { get; private set; }
         internal int ValidSurvivalPoints { get; private set; }
-        private readonly Dictionary<Combatant, int> survivalWaveActors = new();
+        internal CreatureLifetimes CreatureLives { get; } = new();
         private Func<SurvivalWaveRun.SpawnRequest, bool> survivalSpawn;
 
         private void StartSurvivalWaves(Map01Layout map)
@@ -44,7 +44,7 @@ namespace TaskForce.Rts
             if (enemy == null) return false;
             enemy.SpawnWave = request.Wave;
             enemy.SpawnPointId = request.Point.Id;
-            return survivalWaveActors.TryAdd(enemy, request.Grade);
+            return CreatureLives.TryRegister(enemy.WorldEntityId, request.Grade, enemy.CurrentHealth, MonsterSpawnSource.Wave);
         }
     }
 }

@@ -15,6 +15,52 @@ namespace TaskForce.Rts.Tests
             .Select(i => new SurvivalWaveRun.SpawnPoint(Map01Layout.WaveId(i), new Vector3(i, 0, 0))).ToArray();
 
         [Test]
+        public void CreatureLifetimesRestoreWaveMembershipAndAccountForRemovalOnce()
+        {
+            var catalog = MonsterCatalog.Live;
+            var schedule = Settings;
+            var run = new SurvivalWaveRun(schedule, 318, Points(), catalog);
+            var initial = new CreatureLifetimes();
+            var rows = new List<(Guid Id, MonsterDefinition Definition)>();
+            run.Advance(375, request =>
+            {
+                var id = Guid.NewGuid();
+                if (!initial.TryRegister(id, request.Grade, request.Monster.Health, MonsterSpawnSource.Wave))
+                    return false;
+                rows.Add((id, request.Monster));
+                return true;
+            });
+            Assert.That(run.Active.Total, Is.EqualTo(rows.Count).And.GreaterThan(1));
+
+            var restored = new SurvivalWaveRun(schedule, 0, Points(), catalog);
+            Assert.That(restored.TryRestore(JsonUtility.FromJson<SurvivalWaveState>(JsonUtility.ToJson(run.Snapshot))), Is.True);
+            var lives = new CreatureLifetimes();
+            foreach (var row in rows)
+                Assert.That(lives.TryRegister(row.Id, row.Definition.Grade, row.Definition.Health, MonsterSpawnSource.Wave), Is.True);
+            var first = rows[0];
+            Assert.That(lives.TryRegister(first.Id, first.Definition.Grade, first.Definition.Health, MonsterSpawnSource.Wave), Is.False);
+            Assert.That(lives.TryRegister(Guid.Empty, 1, 1, MonsterSpawnSource.Wave), Is.False);
+            Assert.That(lives.TryRegister(Guid.NewGuid(), 1, 0, MonsterSpawnSource.Wave), Is.False);
+
+            foreach (string id in new[] { "infected-crow", "abyss-worm" })
+            {
+                var definition = catalog.Find(id);
+                var identity = Guid.NewGuid();
+                Assert.That(lives.TryRegister(identity, definition.Grade, definition.Health, MonsterSpawnSource.IndependentDirect), Is.True);
+                Assert.That(lives.Contains(identity), Is.True);
+                Assert.That(lives.Remove(identity, restored), Is.True);
+                Assert.That(lives.Remove(identity, restored), Is.False);
+            }
+            Assert.That(restored.Active.Total, Is.EqualTo(rows.Count));
+            Assert.That(restored.Defeated.Total, Is.Zero);
+            Assert.That(lives.Remove(first.Id, restored), Is.True);
+            Assert.That(lives.Remove(first.Id, restored), Is.False);
+            Assert.That(restored.Defeated.Get(first.Definition.Grade), Is.EqualTo(1));
+            Assert.That(restored.Active.Total, Is.EqualTo(rows.Count - 1));
+            Assert.That(restored.Generated.Total, Is.EqualTo(rows.Count));
+        }
+
+        [Test]
         public void ApprovedRowsAndAllTwentyFinalPointsHoldAcrossSimulatedSquadSizes()
         {
             var expected = new WaveGradeCounts[]

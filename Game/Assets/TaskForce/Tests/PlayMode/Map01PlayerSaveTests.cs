@@ -4741,6 +4741,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(encounter.SpawnNeutralCreature(id, start, 3), Is.Not.Null, id);
             var ids = encounter.NeutralCreatures.Keys.ToArray();
             Assert.That(ids, Has.Length.EqualTo(5));
+            Assert.That(ids.All(id => encounter.CreatureLives.Contains(Guid.ParseExact(id, "N"))), Is.True);
             Assert.That(encounter.MoveNeutralCreature(air.Snapshot.id, new Vector3(float.NaN, 0, 0)), Is.False);
             foreach (var creature in new[] { air, below })
             {
@@ -4786,6 +4787,7 @@ namespace TaskForce.Rts.Tests
             (command, saved) = ContinueGeneratorSave(profile, saveName);
             encounter = command.ActiveEncounter;
             Assert.That(encounter.NeutralCreatures.Keys, Is.EquivalentTo(ids));
+            Assert.That(ids.All(id => encounter.CreatureLives.Contains(Guid.ParseExact(id, "N"))), Is.True);
             air = encounter.NeutralCreatures[airId];
             below = encounter.NeutralCreatures[belowId];
             Assert.That(air.Snapshot.habitat, Is.EqualTo(MonsterHabitat.Air));
@@ -4824,12 +4826,15 @@ namespace TaskForce.Rts.Tests
                 Assert.That(encounter.RemoveNeutralCreature(id), Is.True);
             Assert.That(encounter.CaptureCheckpoint(out var empty), Is.EqualTo(CheckpointStatus.Ok));
             Assert.That(empty.entities.version, Is.EqualTo(WorldCheckpoint.LegacyVersion));
+            Assert.That(ids.Any(id => encounter.CreatureLives.Contains(Guid.ParseExact(id, "N"))), Is.False);
+            Assert.That(empty.waves.defeated.Total, Is.Zero);
 
             yield return SaveGeneratorAndReturn(profile, "After removal");
             (command, saved) = ContinueGeneratorSave(profile, v2Name);
             encounter = command.ActiveEncounter;
             Assert.That(saved.entities.version, Is.EqualTo(WorldCheckpoint.NeutralArrayVersion));
             Assert.That(encounter.NeutralCreatures.Keys, Is.EquivalentTo(ids));
+            Assert.That(ids.All(id => encounter.CreatureLives.Contains(Guid.ParseExact(id, "N"))), Is.True);
             foreach (var row in rows)
             {
                 var creature = encounter.NeutralCreatures[row.id];

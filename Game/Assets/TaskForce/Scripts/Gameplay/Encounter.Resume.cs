@@ -113,13 +113,16 @@ namespace TaskForce.Rts
                 var row = entry.State;
                 if (row.UsesDirectMovement)
                 {
-                    CreateDirectCreature(row, entry.Definition);
+                    if (CreateDirectCreature(row, entry.Definition) == null)
+                        return ResumeGeometryError("creature identity", row.id, row.position);
                     continue;
                 }
                 var actor = SpawnResolved(row.position, row.miniBossHealth, entry.Definition);
                 if (!actor.RestoreMonster(entry, now))
                     return ResumeGeometryError("monster", row.id, row.position);
-                if (row.source == MonsterSpawnSource.Wave) survivalWaveActors.Add(actor, row.grade);
+                if (row.source == MonsterSpawnSource.Wave &&
+                    !CreatureLives.TryRegister(actor.WorldEntityId, row.grade, row.health, row.source))
+                    return ResumeGeometryError("creature identity", row.id, row.position);
                 monsters.Add(row.id, actor);
                 actor.RestoreTarget(Find(allies, row.targetUnit), row.targetGeneration);
             }

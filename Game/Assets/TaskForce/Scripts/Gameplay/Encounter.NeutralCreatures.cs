@@ -62,7 +62,10 @@ namespace TaskForce.Rts
 
         internal bool RemoveNeutralCreature(string id)
         {
-            if (id == null || !neutralCreatures.Remove(id, out var creature)) return false;
+            if (!Guid.TryParseExact(id, "N", out var identity) ||
+                !neutralCreatures.TryGetValue(id, out var creature) || !CreatureLives.Remove(identity, SurvivalWaves))
+                return false;
+            neutralCreatures.Remove(id);
             creature.gameObject.SetActive(false);
             Destroy(creature.gameObject);
             return true;
@@ -75,6 +78,9 @@ namespace TaskForce.Rts
 
         private CreatureNavigation CreateDirectCreature(MonsterCheckpoint state, MonsterDefinition entry)
         {
+            if (!CreatureLives.TryRegister(Guid.ParseExact(state.id, "N"), state.grade, state.health, state.source))
+                return null;
+
             var movement = CreateCreatureRoot(entry.Id);
             movement.BindDirect(state, supportMap.Bounds, entry);
             neutralCreatures.Add(state.id, movement);

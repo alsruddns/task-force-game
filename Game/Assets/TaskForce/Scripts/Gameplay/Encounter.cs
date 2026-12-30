@@ -653,7 +653,7 @@ namespace TaskForce.Rts
         private void OnEnemyDefeated(Combatant enemy, int generation)
         {
             if (MatchEnded || !enemy.TryClaimDefeat(generation)) return;
-            if (survivalWaveActors.Remove(enemy, out int waveGrade)) SurvivalWaves?.RecordDefeat(waveGrade);
+            CreatureLives.Remove(enemy.WorldEntityId, SurvivalWaves);
             if (enemy.IsRoaming) Roaming?.RecordDefeat();
 
             var recipients = new List<UnitProgression>(squad.Count);
