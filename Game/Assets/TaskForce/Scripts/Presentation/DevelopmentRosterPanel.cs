@@ -284,6 +284,7 @@ namespace TaskForce.Rts
                     GUILayout.Label($"{Local("확정 기본값", "Approved base")}: {Stats(confirmed)}");
                     if (suggested.Health.HasValue || suggested.Energy.HasValue || suggested.Move.HasValue)
                         GUILayout.Label($"{Local("추천 기본값", "Suggested base")}: {Stats(suggested)}");
+                    GUILayout.Label(UiText.Format("PreReleaseUnlockXp", korean, design.ApprovedUnlockXp));
                     GUILayout.Label(Local("기본 장비 미정 · 개발 모드", "Starting gear pending · development mode"));
                 }
                 GUILayout.Label($"{Local("레벨", "Level")} {state.Progression.Level}   AP {state.Progression.AttributePoints}   SP {state.Progression.SkillPoints}");

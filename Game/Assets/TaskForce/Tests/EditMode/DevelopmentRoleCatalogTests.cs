@@ -1,11 +1,46 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 
 namespace TaskForce.Rts.Tests
 {
     public sealed class DevelopmentRoleCatalogTests
     {
+        [Test]
+        public void Gdd332UnlockPricesAreReferenceOnlyAndDoNotGateQa16Selection()
+        {
+            var ids = new[] { "rifleman", "medic", "scout", "radio-operator", "machine-gunner",
+                "javelin", "engineer", "riot-control", "sniper" };
+            var roles = Array.ConvertAll(ids, id => new FormationSettings.Role { id = id, label = id, limit = 1 });
+            var settings = new FormationSettings { maxSquadSize = 8, maxNameLength = 32, roles = roles };
+            var normal = new SquadFormation(settings);
+            var qa = new DevelopmentRoster(settings, 100);
+            var approved = new (string Id, int Xp)[]
+            {
+                ("logistics-specialist", 150), ("designated-marksman", 250),
+                ("pyro-specialist", 250), ("demolition-specialist", 300),
+                ("advanced-weapons-specialist", 350), ("infiltration-specialist", 400),
+                ("bio-enhanced-operative", 500)
+            };
+
+            Assert.That(MatchCoreRules.RoleCount, Is.EqualTo(9));
+            Assert.That(qa.Roles.Count, Is.EqualTo(16));
+            int total = 0;
+            foreach (var (id, xp) in approved)
+            {
+                var entry = MatchCoreRules.FindPreReleaseRole(id);
+                Assert.That(entry.ApprovedUnlockXp, Is.EqualTo(xp), id);
+                Assert.That(UiText.Format("PreReleaseUnlockXp", true, entry.ApprovedUnlockXp),
+                    Is.EqualTo($"정식 해금 비용 {xp} XP · 구매 미지원 · QA16 무료 편성"), id);
+                Assert.That(normal.TryAdd(id), Is.EqualTo(FormationIssue.UnknownRole), id);
+                Assert.That(qa.Roles.Single(role => role.id == id).unlockExperience, Is.Zero, id);
+                Assert.That(qa.Add(id), Is.EqualTo(FormationIssue.None), id);
+                total += entry.ApprovedUnlockXp;
+            }
+            Assert.That(total, Is.EqualTo(2200));
+        }
+
         [Test]
         public void Gdd331ApprovedBaselinesInitializeQa16AndRestoreWithoutOpeningNormalFormation()
         {
