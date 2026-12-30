@@ -1799,6 +1799,95 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator GroundSupplyDamageRemovesWholeBundlesAndInvalidatesSavedPickups()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+            yield return null;
+
+            var member = command.SquadMembers.Single();
+            var inventory = member.Inventory;
+            var held = new ItemInstance(InventoryCatalog.FindPickup("energy"));
+            Assert.That(inventory.TryStore(held), Is.True);
+            var armorId = inventory.At(UnitInventory.ArmorSlot).InstanceId;
+            var pad = Map01Probe.CampfirePad;
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, pad, Vector3.back), Is.True);
+            var rest = new ItemInstance(InventoryCatalog.FindPickup("rest-site"));
+            Assert.That(inventory.TryStore(rest), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            Assert.That(command.PlaceInventoryFlare(member, 1, rest, pad), Is.EqualTo(SupplyActionResult.Installing));
+            encounter.AdvanceInstallations(Time.timeAsDouble + rest.Definition.Duration + .1, .01f);
+            var installed = encounter.Installations.Single();
+            var installationId = installed.EntityId;
+            var installationHealth = installed.Health;
+
+            Assert.That(Map01Probe.TryCalibrationGround(member.Navigation, new Vector3(-1050, 0, -1190), out var point), Is.True);
+            Assert.That(member.Navigation.Agent.Warp(point + Vector3.back * 20), Is.True);
+            var direct = AddBundle(point);
+            var area = AddBundle(point + Vector3.right * 2);
+            var survivor = AddBundle(point + Vector3.right * 4);
+            var survivorId = survivor.EntityId;
+            var oldRevision = direct.Revision;
+            var affected = new HashSet<Guid> { area.EntityId, held.InstanceId, armorId, installationId };
+            Assert.That(encounter.NotifyDirectGroundSupplyDamage(null, direct.EntityId, 1), Is.False);
+            Assert.That(encounter.NotifyDirectGroundSupplyDamage(member, direct.EntityId, 0), Is.False);
+            Assert.That(encounter.NotifyAreaGroundSupplyDamage(affected, -1), Is.Zero);
+            Assert.That(encounter.NotifyAreaGroundSupplyDamage(affected, double.PositiveInfinity), Is.Zero);
+            Assert.That(direct.ItemCount, Is.EqualTo(2));
+            Assert.That(area.ItemCount, Is.EqualTo(2));
+
+            command.PickupSupply(direct, append: false);
+            command.PickupSupply(area, append: true);
+            Assert.That(member.SkillOrders.Pending, Is.EqualTo(2));
+            Assert.That(encounter.NotifyDirectGroundSupplyDamage(member, direct.EntityId, .01), Is.True);
+            Assert.That(encounter.NotifyAreaGroundSupplyDamage(affected, 1), Is.EqualTo(1));
+            Assert.That(encounter.NotifyDirectGroundSupplyDamage(member, direct.EntityId, 1), Is.False);
+            Assert.That(encounter.NotifyAreaGroundSupplyDamage(affected, 1), Is.Zero);
+            Assert.That(direct.Revision, Is.EqualTo(oldRevision + 1));
+            Assert.That(direct.ItemCount + area.ItemCount, Is.Zero);
+            Assert.That(encounter.SupplyVisibility(direct), Is.EqualTo(SupplyMarkerVisibility.Hidden));
+            Assert.That(SupplyMarkers.TryMarkerPoint(area, Vector2.zero, out _), Is.False);
+            Assert.That(encounter.TakeTargetedSupply(member, direct, oldRevision), Is.EqualTo(SupplyActionResult.EmptyCrate));
+            Assert.That(inventory.At(0), Is.SameAs(held));
+            Assert.That(installed.Health, Is.EqualTo(installationHealth));
+
+            const string name = "Ground bundles removed";
+            yield return SaveGeneratorAndReturn(profile, name);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, name);
+            encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var resumed = command.SquadMembers.Single();
+            Assert.That(encounter.SupplyCrates.Any(crate => crate.EntityId == direct.EntityId || crate.EntityId == area.EntityId),
+                Is.False);
+            Assert.That(saved.entities.supplies.Any(crate => crate.id == direct.EntityId.ToString("N") ||
+                crate.id == area.EntityId.ToString("N")), Is.False);
+            Assert.That(encounter.SupplyCrates.Single(crate => crate.EntityId == survivorId).ItemCount, Is.EqualTo(2));
+            Assert.That(resumed.SkillOrders.Pending, Is.Zero);
+            Assert.That(resumed.Inventory.At(0).InstanceId, Is.EqualTo(held.InstanceId));
+            Assert.That(resumed.Inventory.At(UnitInventory.ArmorSlot).InstanceId, Is.EqualTo(armorId));
+            Assert.That(encounter.Installations.Single(value => value.EntityId == installationId).Health,
+                Is.EqualTo(installationHealth));
+
+            SupplyCrate AddBundle(Vector3 position)
+            {
+                Assert.That(MapRoute.TryGround(MapRoute.Flat(position), out var grounded), Is.True);
+                var definition = InventoryCatalog.FindPickup("energy");
+                var crate = new SupplyCrate(grounded, new[] { new ItemInstance(definition), new ItemInstance(definition) },
+                    3.5f, SupplySource.Dropped);
+                ((List<SupplyCrate>)encounter.SupplyCrates).Insert(0, crate);
+                return crate;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SoloReportsMissingPickupOnContinue() => MissingPickupOnContinue(1);
 
         [UnityTest]

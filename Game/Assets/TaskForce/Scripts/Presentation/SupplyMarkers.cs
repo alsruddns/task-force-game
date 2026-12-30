@@ -137,6 +137,7 @@ namespace TaskForce.Rts
         internal static bool TryMarkerPoint(SupplyCrate crate, Vector2 screen, out Vector2 point)
         {
             point = screen;
+            if (crate.IsDestroyed) return false;
             if (crate.Source == SupplySource.RadioSupport)
             {
                 if (crate.IsEmpty) return false;

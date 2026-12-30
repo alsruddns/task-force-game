@@ -572,7 +572,7 @@ namespace TaskForce.Rts
             float distanceSquared = float.PositiveInfinity;
             foreach (var crate in supplyCrates)
             {
-                if (!CanContactSupply(unit, crate, origin)) continue;
+                if (crate.IsDestroyed || !CanContactSupply(unit, crate, origin)) continue;
                 if (crate.IsEmpty)
                 {
                     emptyNearby = true;

@@ -14,7 +14,7 @@ namespace TaskForce.Rts
 
     internal sealed partial class SupplyCrate
     {
-        private readonly ItemInstance treatment;
+        private ItemInstance treatment;
         private ItemInstance equipment;
         private ItemInstance[] items;
         internal System.Guid EntityId { get; private set; } = System.Guid.NewGuid();
@@ -24,6 +24,7 @@ namespace TaskForce.Rts
 
         internal Vector3 Position { get; }
         internal bool IsEmpty { get; private set; }
+        internal bool IsDestroyed { get; private set; }
         internal bool IsLooseSupply => equipment == null;
         internal ItemInstance MarkerItem => IsEmpty ? null : items is { Length: > 0 } ? items[0] : equipment ?? treatment;
         internal bool RequiresGroundContact => MarkerItem?.Definition is { } definition && (Source switch
@@ -63,6 +64,18 @@ namespace TaskForce.Rts
             this.items = items;
             PickupDistance = pickupDistance;
             Source = source;
+        }
+
+        internal bool TryDestroy()
+        {
+            if (ItemCount == 0) return false;
+            treatment = null;
+            equipment = null;
+            items = null;
+            IsDestroyed = true;
+            IsEmpty = true;
+            Revision++;
+            return true;
         }
 
         internal bool InRange(Vector3 origin) => (origin - Position).sqrMagnitude <= PickupDistance * PickupDistance;

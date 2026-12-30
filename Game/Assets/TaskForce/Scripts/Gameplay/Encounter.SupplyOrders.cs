@@ -39,8 +39,28 @@ namespace TaskForce.Rts
             return false;
         }
 
+        internal bool NotifyDirectGroundSupplyDamage(SquadUnit source, Guid targetId, double amount)
+        {
+            if (!AcceptsGroundSupplyDamage(amount) || !CanHandleInventory(source)) return false;
+            return supplyCrates.Find(crate => crate.EntityId == targetId)?.TryDestroy() == true;
+        }
+
+        // The caller supplies only the IDs already included in a resolved game effect.
+        internal int NotifyAreaGroundSupplyDamage(ISet<Guid> affectedIds, double amount)
+        {
+            if (!AcceptsGroundSupplyDamage(amount) || affectedIds == null || affectedIds.Count == 0) return 0;
+            int removed = 0;
+            foreach (var crate in supplyCrates)
+                if (affectedIds.Contains(crate.EntityId) && crate.TryDestroy()) removed++;
+            return removed;
+        }
+
+        private bool AcceptsGroundSupplyDamage(double amount) =>
+            CoreMatch && !MatchEnded && double.IsFinite(amount) && amount > 0;
+
         internal SupplyMarkerVisibility SupplyVisibility(SupplyCrate crate)
         {
+            if (crate.IsDestroyed) return SupplyMarkerVisibility.Hidden;
             if (supportFloors != null && supportFloors.FloorAt(crate.Position) > supportFloors.DisplayedFloor)
                 return SupplyMarkerVisibility.Hidden;
             if (!CoreMatch || VisibleSupply(crate)) return SupplyMarkerVisibility.Normal;
