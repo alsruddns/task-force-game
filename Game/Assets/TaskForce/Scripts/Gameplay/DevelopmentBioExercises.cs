@@ -27,7 +27,9 @@ namespace TaskForce.Rts
         }
 
         internal DevelopmentBioMarker SingleSelectedMarker => selected.Count == 1
-            ? markers.Find(marker => marker.Id == selected[0] && marker.Health > 0) : null;
+            ? FindLivingMarker(selected[0]) : null;
+
+        internal DevelopmentBioMarker FindLivingMarker(Guid id) => markers.Find(marker => marker.Id == id && marker.Health > 0);
 
         internal bool IsSelected(Guid id) => selected.Contains(id);
 

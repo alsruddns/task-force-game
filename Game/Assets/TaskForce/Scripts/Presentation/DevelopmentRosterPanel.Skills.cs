@@ -21,6 +21,7 @@ namespace TaskForce.Rts
         {
             if (!InvestmentOpen) investmentOwner = null;
             ResetTrainingExperienceInput();
+            resonanceSelection.Clear();
         }
 
         internal bool HandleSkillInput(bool investment, bool cancel, GrowthSkill? slot)

@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace TaskForce.Rts
@@ -6,6 +8,7 @@ namespace TaskForce.Rts
     {
         private int bioExerciseGrade = 1;
         private bool sustainedExerciseMarker;
+        private readonly HashSet<Guid> resonanceSelection = new();
 
         private void DrawBioExercise(bool eligible)
         {
@@ -38,6 +41,42 @@ namespace TaskForce.Rts
                     $" · Burn {burn.Stacks}/9 {burn.Remaining:0.0}s");
                 bool toggle = GUILayout.Toggle(selected, $"#{index + 1} LV{marker.Grade}  HP {marker.Health:0.#}{status}");
                 if (toggle != selected) command.SelectDevelopmentBioMarker(marker.Id, toggle);
+            }
+            GUI.enabled = true;
+            if (CurrentSkillMember is { } member && member.ResonanceExercise is { } exercise)
+                DrawResonanceExercise(member, exercise, eligible);
+        }
+
+        private void DrawResonanceExercise(DevelopmentRosterMember member, (int Limit, int Percent, bool Active) exercise, bool eligible)
+        {
+            GUILayout.Label(Local("W 공명 수치 연습 · QA16", "W resonance number exercise · QA16"));
+            int reference = DevelopmentRosterMember.ResonanceReferenceHp;
+            double drain = DevelopmentRosterMember.ResonanceEnergyPerSecond;
+            GUILayout.Label(Local($"연습 기준 HP {reference} × {exercise.Percent}% · 표식 최대 {exercise.Limit}개 · 켜짐 상태 MP {drain:0.#}/초",
+                $"Practice HP {reference} × {exercise.Percent}% · Up to {exercise.Limit} markers · {drain:0.#} MP/s while on"));
+            GUILayout.Label(exercise.Active ? Local("W 켜짐", "W on") : Local("W를 켜면 수치 연습을 할 수 있습니다.", "Turn on W to run the exercise."));
+            bool canEdit = eligible && !InvestmentOpen && !command.DevelopmentTrainingPaused;
+            for (int index = 0; index < command.DevelopmentBioMarkers.Count; index++)
+            {
+                var marker = command.DevelopmentBioMarkers[index];
+                if (marker.Health <= 0)
+                {
+                    resonanceSelection.Remove(marker.Id);
+                    continue;
+                }
+                bool selected = resonanceSelection.Contains(marker.Id);
+                GUI.enabled = canEdit && (selected || resonanceSelection.Count < exercise.Limit);
+                bool toggle = GUILayout.Toggle(selected, $"#{index + 1}  HP {marker.Health:0.#}");
+                if (toggle && !selected) resonanceSelection.Add(marker.Id);
+                else if (!toggle && selected) resonanceSelection.Remove(marker.Id);
+            }
+            GUI.enabled = canEdit && member.CanApplyResonanceExercise && resonanceSelection.Count > 0;
+            if (GUILayout.Button(Local("선택한 표식에 수치 적용", "Apply values to selected markers")) && lastSkillCommandFrame != Time.frameCount)
+            {
+                lastSkillCommandFrame = Time.frameCount;
+                var result = command.ApplyDevelopmentResonanceExercise(new List<Guid>(resonanceSelection));
+                message = SkillMessage(result);
+                if (result == SkillResult.Applied) resonanceSelection.Clear();
             }
             GUI.enabled = true;
         }

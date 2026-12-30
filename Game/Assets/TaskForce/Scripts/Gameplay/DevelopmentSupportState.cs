@@ -138,7 +138,8 @@ namespace TaskForce.Rts
             }
             double seconds = now - clock;
             double recovery = EnergyRecovery;
-            double drain = role == Role.Infiltration ? ClassSkills.ReconStealthEnergyPerSecond : 1;
+            double drain = role == Role.Infiltration ? ClassSkills.ReconStealthEnergyPerSecond :
+                DevelopmentRosterMember.ResonanceEnergyPerSecond;
             if (toggled)
             {
                 double net = recovery - drain;
