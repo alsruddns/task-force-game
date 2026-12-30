@@ -535,7 +535,7 @@ namespace TaskForce.Rts
         internal static bool NeedsSupportTransferPath(int slot, ItemDefinition definition) =>
             (uint)slot < UnitInventory.GeneralSlots && definition != null &&
             (AutomaticPickupOptions.Includes(AutomaticPickupOptions.ValidMask, definition.Id) ||
-                definition.Effect is ItemEffect.Backpack or ItemEffect.EnergyPack or ItemEffect.Communications);
+                definition.Effect is ItemEffect.Backpack or ItemEffect.EnergyPack or ItemEffect.Communications or ItemEffect.Fuel);
 
         internal SupplyActionResult TransferInventory(SquadUnit source, SquadUnit target, int slot, int quantity)
         {

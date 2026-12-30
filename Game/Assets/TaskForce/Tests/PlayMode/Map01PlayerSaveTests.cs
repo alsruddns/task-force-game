@@ -10345,6 +10345,123 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator FuelUsesGroundContactAndPreservesCargoThroughNormalPickupAndContinue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var settingsField = typeof(UnitCommand).GetField("settings",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var settings = Object.Instantiate((RtsPrototypeSettings)settingsField.GetValue(command));
+            // Use the authored harbor stamina site only in this fixture. A production fuel coordinate is pending.
+            var harbor = settings.supplies.equipment.Single(site => site.region == "port" && site.equipmentId == "stamina");
+            settings.supplies.equipment = settings.supplies.equipment.Select(site => site == harbor
+                ? new SupplySettings.EquipmentPlacement
+                {
+                    region = harbor.region, position = harbor.position, floor = harbor.floor, equipmentId = "fuel", quantity = 2
+                }
+                : site).ToArray();
+            settingsField.SetValue(command, settings);
+            try
+            {
+                var profile = new TraitProfile();
+                Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+                yield return null;
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                SkipRoamingFixture(encounter);
+                var donor = command.SquadMembers[0];
+                var recipient = command.SquadMembers[1];
+                command.GetComponent<UnitSelection>().SelectSingle(donor, false);
+
+                var fixedFuel = encounter.SupplyCrates.Single(crate => crate.Source == SupplySource.Fixed &&
+                    crate.Equipment?.Id == "fuel");
+                Assert.That(fixedFuel.ItemCount, Is.EqualTo(2));
+                Assert.That(donor.Navigation.Agent.Warp(fixedFuel.Position + Vector3.left * 2), Is.True);
+                Assert.That(donor.Navigation.CanReachDirectly(fixedFuel.Position), Is.True);
+                var pickupWall = FuelContactWall(donor.transform.position, fixedFuel.Position);
+                try
+                {
+                    Assert.That(donor.Navigation.CanReachDirectly(fixedFuel.Position), Is.False);
+                    Assert.That(encounter.TakeTargetedSupply(donor, fixedFuel, fixedFuel.Revision),
+                        Is.EqualTo(SupplyActionResult.NoCrateInRange));
+                    Assert.That(fixedFuel.ItemCount, Is.EqualTo(2));
+                }
+                finally { Object.DestroyImmediate(pickupWall); }
+                Physics.SyncTransforms();
+                command.PickupSupply(fixedFuel, append: false);
+                Assert.That(fixedFuel.IsEmpty, Is.True);
+                var fixedIds = donor.Inventory.ItemsAt(0).Select(item => item.InstanceId).ToArray();
+                Assert.That(fixedIds.Length, Is.EqualTo(2));
+                Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.EquipmentPassive));
+
+                encounter.AdvanceFarm(840);
+                var randomFuel = encounter.SupplyCrates.First(crate => crate.Source == SupplySource.Farm &&
+                    crate.Equipment?.Id == "fuel");
+                Assert.That(randomFuel.ItemCount, Is.EqualTo(1));
+                Assert.That(donor.Navigation.Agent.Warp(randomFuel.Position), Is.True);
+                command.PickupSupply(randomFuel, append: false);
+                Assert.That(randomFuel.IsEmpty, Is.True);
+                var randomId = donor.Inventory.At(1).InstanceId;
+                Assert.That(donor.Inventory.Quantity(0), Is.EqualTo(2));
+
+                var pad = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(donor, pad, Vector3.back), Is.True);
+                Assert.That(recipient.Navigation.Agent.Warp(donor.transform.position + Vector3.right * 2), Is.True);
+                var transferWall = FuelContactWall(donor.transform.position, recipient.transform.position);
+                try
+                {
+                    Assert.That(command.TransferInventory(donor, recipient, 0, 1),
+                        Is.EqualTo(SupplyActionResult.TransferPathBlocked));
+                    Assert.That(donor.Inventory.Quantity(0), Is.EqualTo(2));
+                    Assert.That(recipient.Inventory.Count("fuel"), Is.Zero);
+                }
+                finally { Object.DestroyImmediate(transferWall); }
+                Physics.SyncTransforms();
+                Assert.That(command.TransferInventory(donor, recipient, 0, 1), Is.EqualTo(SupplyActionResult.ItemsTransferred));
+                var lockerItem = new ItemInstance(InventoryCatalog.FindPickup("supply-storage"));
+                Assert.That(donor.Inventory.TryStore(lockerItem), Is.True);
+                int lockerSlot = Enumerable.Range(0, UnitInventory.GeneralSlots).Single(slot => donor.Inventory.At(slot) == lockerItem);
+                Assert.That(command.PlaceInventoryFlare(donor, lockerSlot, lockerItem, pad),
+                    Is.EqualTo(SupplyActionResult.Installing));
+                encounter.AdvanceInstallations(Time.timeAsDouble + 3.1, .01f);
+                var locker = encounter.Installations.Single();
+                Assert.That(encounter.TransferInstallationStorage(donor.GetComponent<Combatant>(), locker, deposit: true, slot: 0),
+                    Is.True);
+                Assert.That(locker.Storage.At(0).InstanceId, Is.EqualTo(fixedIds[1]));
+
+                const string saveName = "Fuel cargo storage";
+                yield return SaveGeneratorAndReturn(profile, saveName);
+                (command, _) = ContinueGeneratorSave(profile, saveName);
+                yield return null;
+                encounter = command.ActiveEncounter;
+                donor = command.SquadMembers[0];
+                recipient = command.SquadMembers[1];
+                locker = encounter.Installations.Single();
+                Assert.That(recipient.Inventory.At(0).InstanceId, Is.EqualTo(fixedIds[0]));
+                Assert.That(donor.Inventory.At(1).InstanceId, Is.EqualTo(randomId));
+                Assert.That(locker.Storage.At(0).InstanceId, Is.EqualTo(fixedIds[1]));
+                Assert.That(encounter.TransferInstallationStorage(donor.GetComponent<Combatant>(), locker, deposit: false, slot: 0),
+                    Is.True);
+                Assert.That(donor.Inventory.Count("fuel"), Is.EqualTo(2));
+                Assert.That(locker.Storage.StorageEmpty, Is.True);
+                Assert.That(encounter.SupplyCrates.Any(crate => crate.Source == SupplySource.Fixed &&
+                    crate.Equipment?.Id == "fuel"), Is.False);
+            }
+            finally { Object.Destroy(settings); }
+
+            static GameObject FuelContactWall(Vector3 first, Vector3 second)
+            {
+                var wall = new GameObject("Fuel access obstruction") { layer = LayerMask.NameToLayer("Obstacle") };
+                wall.transform.position = (first + second) * .5f + Vector3.up;
+                wall.AddComponent<BoxCollider>().size = new Vector3(.3f, 2, 2);
+                Physics.SyncTransforms();
+                return wall;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ProductionSpecialSuppliesPlaceLightsAndContinueWithoutDuplicateRounds()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
@@ -10360,19 +10477,19 @@ namespace TaskForce.Rts.Tests
             SkipRoamingFixture(encounter);
             Assert.That(encounter.ScheduledLoot, Is.Null);
             Assert.That(encounter.Farming.Cycles, Is.EqualTo(1));
-            var first = GroundLights();
+            var first = GroundSpecialSupplies();
             Assert.That(first, Has.Length.EqualTo(encounter.Farming.SpecialPlaced));
             Assert.That(Attempts(encounter.Farming), Is.EqualTo(20));
             encounter.AdvanceFarm(209.99);
-            Assert.That(GroundLights().Select(crate => crate.EntityId), Is.EqualTo(first.Select(crate => crate.EntityId)));
+            Assert.That(GroundSpecialSupplies().Select(crate => crate.EntityId), Is.EqualTo(first.Select(crate => crate.EntityId)));
             encounter.AdvanceFarm(210);
-            var both = GroundLights();
+            var both = GroundSpecialSupplies();
             Assert.That(Attempts(encounter.Farming), Is.EqualTo(40));
             Assert.That(both, Has.Length.EqualTo(encounter.Farming.SpecialPlaced));
             Assert.That(both.Select(crate => crate.Position).Distinct().Count(), Is.EqualTo(both.Length));
             foreach (var crate in both)
                 Assert.That(crate.CaptureSupply(Time.timeAsDouble, 1).items, Has.Length.EqualTo(crate.Equipment.Id == "flare" ? 2 : 1));
-            Debug.Log($"TFCORE38I: startPlaced={first.Length}; totalPlaced={both.Length}; markers={both.Count(c => c.Equipment.Id == "flare")}; tools={both.Count(c => c.Equipment.Id == "flare-tool")}; unavailable={encounter.Farming.SpecialSkippedUnavailable}; fuel={encounter.Farming.SpecialSkippedFuel}; unplaced={encounter.Farming.SpecialUnplaced}.");
+            Debug.Log($"TFCORE38I: startPlaced={first.Length}; totalPlaced={both.Length}; markers={both.Count(c => c.Equipment.Id == "flare")}; tools={both.Count(c => c.Equipment.Id == "flare-tool")}; unavailable={encounter.Farming.SpecialSkippedUnavailable}; fuel={both.Count(c => c.Equipment.Id == "fuel")}; fuelSkipped={encounter.Farming.SpecialSkippedFuel}; unplaced={encounter.Farming.SpecialUnplaced}.");
             var toolCrate = both.FirstOrDefault(crate => crate.Equipment.Id == "flare-tool");
             if (toolCrate == null && !Environment.GetCommandLineArgs().Contains("-tfFarmSeed"))
                 Assert.Ignore("No light tool in the unseeded run; use the documented test seed.");
@@ -10390,7 +10507,7 @@ namespace TaskForce.Rts.Tests
             Click("Inventory F1");
             Object.FindFirstObjectByType<RtsInputController>().ConfirmInventoryPoint(unit.transform.position);
             Assert.That(tool.Charges, Is.EqualTo(2));
-            var remaining = GroundLights().Select(crate => crate.EntityId).ToArray();
+            var remaining = GroundSpecialSupplies().Select(crate => crate.EntityId).ToArray();
 
             yield return SaveGeneratorAndReturn(profile, "Production special supplies");
             (command, _) = ContinueGeneratorSave(profile, "Production special supplies");
@@ -10403,10 +10520,10 @@ namespace TaskForce.Rts.Tests
             Assert.That(encounter.FlareVision.Areas, Has.Count.EqualTo(1));
             encounter.AdvanceFarm(210);
             Assert.That(Attempts(encounter.Farming), Is.EqualTo(40));
-            Assert.That(GroundLights().Select(crate => crate.EntityId), Is.EquivalentTo(remaining));
+            Assert.That(GroundSpecialSupplies().Select(crate => crate.EntityId), Is.EquivalentTo(remaining));
 
-            SupplyCrate[] GroundLights() => encounter.SupplyCrates.Where(crate => crate.Source == SupplySource.Farm &&
-                !crate.IsEmpty && crate.Equipment?.Id is ("flare" or "flare-tool")).ToArray();
+            SupplyCrate[] GroundSpecialSupplies() => encounter.SupplyCrates.Where(crate => crate.Source == SupplySource.Farm &&
+                !crate.IsEmpty && crate.Equipment?.Id is ("flare" or "flare-tool" or "fuel")).ToArray();
 
             static int Attempts(FarmSession farm) =>
                 farm.SpecialPlaced + farm.SpecialSkippedUnavailable + farm.SpecialSkippedFuel + farm.SpecialUnplaced;
