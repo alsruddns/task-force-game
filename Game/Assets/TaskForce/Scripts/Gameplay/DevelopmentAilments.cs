@@ -37,7 +37,8 @@ namespace TaskForce.Rts
                 injury is not (Injury.Infection or Injury.AdvancedInfection or Injury.Bleeding or Injury.AdvancedBleeding))
                 return false;
             if ((injury is Injury.Infection or Injury.AdvancedInfection) && ImmuneToGameInfection) return false;
-            if (developmentTraits?.TrySpend(CommonTrait.SurvivalInstinct, clock) == true) return false;
+            if (!developmentInjuries.CanApply(injury) ||
+                developmentTraits?.TrySpend(CommonTrait.SurvivalInstinct, clock) == true) return false;
             return developmentInjuries.Apply(injury, clock);
         }
 

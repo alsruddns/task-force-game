@@ -7,6 +7,37 @@ namespace TaskForce.Rts.Tests
     public sealed class DevelopmentRosterTests
     {
         [Test]
+        public void RejectedLowerStatusDoesNotSpendProtectionAgainstAnEligibleStatus()
+        {
+            var normal = new FormationSettings
+            {
+                maxSquadSize = 8, maxNameLength = 24,
+                roles = new[] { new FormationSettings.Role { id = "rifleman", label = "Rifleman", limit = 1 } }
+            };
+            var roster = new DevelopmentRoster(normal, 100);
+            Assert.That(roster.Add(ClassSkills.Rifleman), Is.EqualTo(FormationIssue.None));
+            var member = roster.Selected;
+
+            Assert.That(member.TryApplyDevelopmentInjury(Injury.Bleeding), Is.True);
+            Assert.That(member.TryApplyDevelopmentInjury(Injury.AdvancedBleeding), Is.True);
+            Assert.That(member.DevelopmentInjuryRemaining(Injury.Bleeding), Is.Zero);
+            double duration = InjuryRules.Seconds(Injury.AdvancedBleeding);
+            Assert.That(member.DevelopmentInjuryRemaining(Injury.AdvancedBleeding), Is.EqualTo(duration));
+
+            Assert.That(roster.SetDevelopmentTrait(member, 0, CommonTrait.SurvivalInstinct), Is.True);
+            member.Advance(.25);
+            Assert.That(member.TryApplyDevelopmentInjury(Injury.Bleeding), Is.False);
+            Assert.That(member.DevelopmentTraitCooldown(CommonTrait.SurvivalInstinct), Is.Zero);
+            Assert.That(member.DevelopmentInjuryRemaining(Injury.AdvancedBleeding), Is.EqualTo(duration - .25));
+
+            Assert.That(member.TryApplyDevelopmentInjury(Injury.Infection), Is.False);
+            Assert.That(member.DevelopmentInjuryRemaining(Injury.Infection), Is.Zero);
+            Assert.That(member.DevelopmentTraitCooldown(CommonTrait.SurvivalInstinct), Is.GreaterThan(0));
+            Assert.That(member.TryApplyDevelopmentInjury(Injury.AdvancedBleeding), Is.True);
+            Assert.That(member.DevelopmentInjuryRemaining(Injury.AdvancedBleeding), Is.EqualTo(duration));
+        }
+
+        [Test]
         public void NewRolesWithSelfAidCanClearTheTrainingStatusAtFullHealth()
         {
             var normal = new FormationSettings
