@@ -1,0 +1,295 @@
+using System;
+using System.Linq;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    internal sealed class DevelopmentSupportState
+    {
+        private enum Role { Marksman, Energy, Infiltration }
+        private const string MarksmanId = "designated-marksman";
+        private const string EnergyId = "advanced-weapons-specialist";
+        private const string InfiltrationId = "infiltration-specialist";
+        private const float AuraRadius = 60;
+        private const double SupportDuration = 15;
+        private static readonly int[] FocusRange = { 0, 50, 100, 150, 200 };
+        private static readonly float[] FocusRate = { 0, .10f, .15f, .20f, .25f };
+        private static readonly double[] AuraCritical = { 0, .10, .15, .20, .25 };
+        private static readonly double[] SideEffect = { 0, .50, .60, .70, .80 };
+        private static readonly float[] MoveBonus = { 0, .05f, .10f, .15f, .20f };
+        private static readonly int[] MoveRange = { 0, 150, 200, 250, 300 };
+        private readonly string id;
+        private readonly Role role;
+        private readonly float baseMove;
+        private SkillRecharge focus = new(), aura = new(), binoculars = new(), selfAid = new();
+        private double clock, focusUntil, auraUntil, binocularUntil;
+        private int focusRank, auraRank;
+        private Vector3 binocularPoint;
+        private bool toggled;
+
+        internal UnitProgression Progression { get; }
+        internal int MaximumHealth { get; }
+        internal int MaximumEnergy { get; }
+        internal double Health { get; private set; }
+        internal double Energy { get; private set; }
+        internal bool ToggleActive => toggled;
+        internal bool Concealed => role == Role.Infiltration && toggled;
+        internal double EnergyRecovery => MatchCoreRules.RecoveryPerSecond + (role == Role.Energy ? .5 * Q : 0);
+        internal int ShieldCapacityBonus => role == Role.Energy && Training >= 2 ? 50 : 0;
+        internal float StaminaBonus => role == Role.Marksman && Training >= 3 ? ClassSkills.EliteStaminaBonus : 0;
+        internal float Move => baseMove + (StaminaBonus > 0 ? ClassSkills.EliteMoveBonus : 0) +
+            (role == Role.Infiltration ? MoveBonus[Q] : 0);
+        internal int RangeBonus => role == Role.Marksman
+            ? (Training >= 4 ? 50 : 0) + (clock < focusUntil ? FocusRange[focusRank] : 0) : 0;
+        internal float ActionRateBonus => clock < focusUntil ? FocusRate[focusRank] : 0;
+        internal (double Accuracy, double Critical, double CriticalDamage) StatSheet
+        {
+            get
+            {
+                if (role != Role.Marksman) return default;
+                var (accuracy, critical, damage) = ClassSkills.Marksmanship(ClassSkills.Rifleman, Q);
+                return (accuracy, critical + (Training >= 4 ? .05 : 0) + AuraBonusAt(Vector3.zero, Vector3.zero), damage);
+            }
+        }
+
+        private int Q => Rank(GrowthSkill.Q);
+        private int Training => Rank(GrowthSkill.Training);
+        private int Rank(GrowthSkill slot) => Progression.SkillRank(slot);
+
+        internal DevelopmentSupportState(string id, double now = 0) : this(id, MatchCoreRules.NewProgression(), now) { }
+
+        private DevelopmentSupportState(string id, UnitProgression progress, double now)
+        {
+            if (!CheckpointNumber.Time(now)) throw new ArgumentOutOfRangeException(nameof(now));
+            role = id switch
+            {
+                MarksmanId => Role.Marksman,
+                EnergyId => Role.Energy,
+                InfiltrationId => Role.Infiltration,
+                _ => throw new ArgumentOutOfRangeException(nameof(id))
+            };
+            this.id = id;
+            var stats = DevelopmentRoleCatalog.Roles.First(entry => entry.Id == id).SuggestedStats;
+            MaximumHealth = stats.Health.Value;
+            MaximumEnergy = stats.Energy.Value;
+            baseMove = stats.Move.Value;
+            Progression = progress;
+            clock = now;
+            Health = MaximumHealth;
+            Energy = MaximumEnergy;
+        }
+
+        internal bool AdvanceTo(double now)
+        {
+            if (!CheckpointNumber.Time(now) || now < clock) return false;
+            if (Health <= 0)
+            {
+                clock = now;
+                return true;
+            }
+            double seconds = now - clock;
+            double recovery = EnergyRecovery;
+            double drain = role == Role.Infiltration ? ClassSkills.ReconStealthEnergyPerSecond : 1;
+            if (toggled)
+            {
+                double net = recovery - drain;
+                if (net < 0 && seconds >= Energy / -net)
+                {
+                    seconds -= Energy / -net;
+                    Energy = 0;
+                    toggled = false;
+                }
+                else
+                {
+                    Energy = Math.Clamp(Energy + net * seconds, 0, MaximumEnergy);
+                    seconds = 0;
+                }
+            }
+            Energy = Math.Min(MaximumEnergy, Energy + recovery * seconds);
+            Health = Math.Min(MaximumHealth, Health + MatchCoreRules.RecoveryPerSecond * (now - clock));
+            clock = now;
+            return true;
+        }
+
+        internal bool Toggle(double now)
+        {
+            if (!AdvanceTo(now) || Health <= 0 || (role == Role.Infiltration ? Training < 2 : Rank(GrowthSkill.W) == 0) ||
+                (!toggled && Energy <= 0)) return false;
+            toggled = !toggled;
+            return true;
+        }
+
+        internal bool TryFocus(double now)
+        {
+            if (role != Role.Marksman || !AdvanceTo(now) || Health <= 0 || Rank(GrowthSkill.E) == 0 || !Spend(focus, 40, 60))
+                return false;
+            focusRank = Rank(GrowthSkill.E);
+            focusUntil = clock + SupportDuration;
+            return true;
+        }
+
+        internal bool TryAura(double now)
+        {
+            if (role != Role.Marksman || !AdvanceTo(now) || Rank(GrowthSkill.R) == 0 || !Spend(aura, 80, 120))
+                return false;
+            auraRank = Rank(GrowthSkill.R);
+            auraUntil = clock + SupportDuration;
+            return true;
+        }
+
+        // Query one source for an ally already resolved by the caller. Cross-source stacking is undecided.
+        internal double AuraBonusAt(Vector3 source, Vector3 ally) =>
+            clock < auraUntil && (MapRoute.Flat(ally) - MapRoute.Flat(source)).sqrMagnitude <= AuraRadius * AuraRadius
+                ? AuraCritical[auraRank] : 0;
+
+        internal bool TryBinoculars(Vector3 origin, Vector3 validMapPoint, double now)
+        {
+            if (role != Role.Marksman || Training < 2 || !AdvanceTo(now) || Health <= 0 || !Finite(validMapPoint) ||
+                !ClassSkills.TrainingBinoculars.TryRank(Progression, out var data) ||
+                !((MapRoute.Flat(validMapPoint) - MapRoute.Flat(origin)).sqrMagnitude <= data.Range * data.Range) ||
+                !Spend(binoculars, data.Energy, data.Cooldown)) return false;
+            binocularPoint = validMapPoint;
+            binocularUntil = clock + data.Duration;
+            return true;
+        }
+
+        internal (Vector3 Point, float Radius)? BinocularArea =>
+            clock < binocularUntil && ClassSkills.TrainingBinoculars.TryRank(Progression, out var data)
+                ? (binocularPoint, data.AreaRadius) : null;
+
+        internal bool TrySelfAid(double now)
+        {
+            if (!AdvanceTo(now) || Training < 1 || Health <= 0 || Health >= MaximumHealth ||
+                !SkillCatalog.SelfAid.TryGetRank(1, out var data) || !Spend(selfAid, data.Energy, data.Cooldown)) return false;
+            Health = Math.Min(MaximumHealth, Health + data.Healing);
+            return true;
+        }
+
+        internal void ApplyResolvedHealthLoss(double amount, double now)
+        {
+            if (!double.IsFinite(amount) || amount <= 0 || !AdvanceTo(now)) return;
+            Health = Math.Max(0, Health - amount);
+            if (Health == 0)
+            {
+                toggled = false;
+                focusUntil = auraUntil = binocularUntil = 0;
+            }
+        }
+
+        private static bool Finite(Vector3 point) =>
+            float.IsFinite(point.x) && float.IsFinite(point.y) && float.IsFinite(point.z);
+
+        internal bool TryFallPreview(GeneralJumpFallRules.FloorConnection? connection,
+            out (double HealthLoss, double InjuryChancePercent) result)
+        {
+            result = default;
+            if (role != Role.Infiltration || !GeneralJumpFallRules.TryEvaluate(connection, out var fall)) return false;
+            double multiplier = Training >= 3 ? .5 : 1;
+            result = (fall.BaseHpPenalty * multiplier, fall.LegFracturePercent * multiplier);
+            return true;
+        }
+
+        internal (int Count, double Ratio, float Distance)? TogglePreview()
+        {
+            int rank = Rank(GrowthSkill.W);
+            if (rank == 0 || role == Role.Infiltration) return null;
+            return role == Role.Marksman ? (1, SideEffect[rank], 5f) : (rank, Training >= 4 ? .80 : .70, 5f);
+        }
+
+        internal SkillRankData? SkillPreview(GrowthSkill slot)
+        {
+            int rank = Rank(slot);
+            if (rank == 0) return null;
+            int index = rank - 1;
+            return (role, slot) switch
+            {
+                (Role.Energy, GrowthSkill.E) => new(60, Training >= 3 ? 110 : 120, range: 150,
+                    areaRadius: 5, areaHealthLoss: new[] { 1000, 1500, 2000, 3000 }[index]),
+                (Role.Energy, GrowthSkill.R) => new(100, 180, range: 300 + 50 * index, areaRadius: 50,
+                    duration: 3, tick: 1, areaHealthLoss: new[] { 2000, 2500, 3000, 3500 }[index]),
+                (Role.Infiltration, GrowthSkill.W) => new(40, 30, range: 300, areaRadius: 30,
+                    duration: 2, areaHealthLoss: new[] { 1000, 1500, 2000, 2500 }[index]),
+                (Role.Infiltration, GrowthSkill.E) => new(40, 45, range: MoveRange[rank]),
+                (Role.Infiltration, GrowthSkill.R) => new(120, 300, range: 600, areaRadius: 50, duration: 5, tick: 1,
+                    directHealthLoss: new[] { 5000, 6000, 7000, 8000 }[index],
+                    areaHealthLoss: new[] { 1000, 1500, 2000, 2500 }[index]),
+                _ => null
+            };
+        }
+
+        internal int ProposedMovementTrainingRangeBonus => role == Role.Infiltration && Training >= 4 ? 50 : 0;
+
+        private bool Spend(SkillRecharge cooldown, int energy, double interval)
+        {
+            cooldown.Update(clock, 1, interval);
+            if (Energy < energy || !cooldown.CanSpend(clock)) return false;
+            Energy -= energy;
+            cooldown.Spend(clock, interval);
+            return true;
+        }
+
+        internal DevelopmentSupportCheckpoint Capture() => new()
+        {
+            role = id, progress = Progression.CaptureProgress(), health = Health, energy = Energy, toggled = toggled,
+            focusRank = focusRank, auraRank = auraRank, binocularPoint = binocularPoint,
+            focusRemaining = CheckpointNumber.Remaining(focusUntil, clock),
+            auraRemaining = CheckpointNumber.Remaining(auraUntil, clock),
+            binocularRemaining = CheckpointNumber.Remaining(binocularUntil, clock),
+            focus = focus.Capture("focus", clock), aura = aura.Capture("aura", clock),
+            binoculars = binoculars.Capture("binoculars", clock), selfAid = selfAid.Capture("self-aid", clock)
+        };
+
+        internal static DevelopmentSupportState Restore(DevelopmentSupportCheckpoint saved, double now)
+        {
+            if (saved == null || saved.role is not (MarksmanId or EnergyId or InfiltrationId) ||
+                !CheckpointNumber.Time(now) || !CheckpointNumber.Time(saved.health) || !CheckpointNumber.Time(saved.energy) ||
+                !CheckpointNumber.Time(saved.focusRemaining) || saved.focusRemaining > SupportDuration ||
+                !CheckpointNumber.Time(saved.auraRemaining) || saved.auraRemaining > SupportDuration ||
+                !CheckpointNumber.Time(saved.binocularRemaining) || saved.binocularRemaining > 5 || !Finite(saved.binocularPoint) ||
+                saved.focusRank is < 0 or > 4 || saved.auraRank is < 0 or > 4 ||
+                (saved.focusRemaining > 0 && saved.focusRank == 0) || (saved.auraRemaining > 0 && saved.auraRank == 0))
+                return null;
+
+            var progress = UnitProgression.FromCheckpoint(saved.progress);
+            if (progress == null) return null;
+            var state = new DevelopmentSupportState(saved.role, progress, now);
+            if (saved.health > state.MaximumHealth || saved.energy > state.MaximumEnergy ||
+                (saved.toggled && (saved.health <= 0 || saved.energy <= 0 || (state.role == Role.Infiltration
+                    ? state.Training < 2 : state.Rank(GrowthSkill.W) == 0))) ||
+                (state.role != Role.Marksman && (saved.focusRemaining > 0 || saved.auraRemaining > 0 || saved.binocularRemaining > 0)))
+                return null;
+
+            state.focus = RestoreRecharge(saved.focus, now);
+            state.aura = RestoreRecharge(saved.aura, now);
+            state.binoculars = RestoreRecharge(saved.binoculars, now);
+            state.selfAid = RestoreRecharge(saved.selfAid, now);
+            if (state.focus == null || state.aura == null || state.binoculars == null || state.selfAid == null) return null;
+            state.Health = saved.health;
+            state.Energy = saved.energy;
+            state.toggled = saved.toggled;
+            state.focusRank = saved.focusRank;
+            state.auraRank = saved.auraRank;
+            state.binocularPoint = saved.binocularPoint;
+            state.focusUntil = CheckpointNumber.Deadline(saved.focusRemaining, now);
+            state.auraUntil = CheckpointNumber.Deadline(saved.auraRemaining, now);
+            state.binocularUntil = CheckpointNumber.Deadline(saved.binocularRemaining, now);
+            return state;
+        }
+
+        private static SkillRecharge RestoreRecharge(RechargeCheckpoint saved, double now) =>
+            saved is { maximum: 0, count: 0, remaining: 0, useLockRemaining: 0 } ? new SkillRecharge() :
+                saved?.maximum == 1 ? SkillRecharge.FromCheckpoint(saved, now) : null;
+    }
+
+    [Serializable]
+    internal sealed class DevelopmentSupportCheckpoint
+    {
+        public string role;
+        public ProgressCheckpoint progress;
+        public double health, energy, focusRemaining, auraRemaining, binocularRemaining;
+        public int focusRank, auraRank;
+        public bool toggled;
+        public Vector3 binocularPoint;
+        public RechargeCheckpoint focus, aura, binoculars, selfAid;
+    }
+}
