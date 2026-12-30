@@ -237,11 +237,9 @@ namespace TaskForce.Rts
             if (!IsMapPreview || !TryGetSingleLivingMember(out var unit, out var actor) || unit.Inventory == null)
                 return SupplyActionResult.SelectOneLivingMember;
             if (unit.HasExtracted) return SupplyActionResult.ActionBlocked;
-            if (slot >= 0 && slot < UnitInventory.GeneralSlots && unit.Inventory.At(slot) != null)
-                unit.Inventory.CancelAutomaticRecovery();
             if (scheduledGearQa && unit.Inventory.At(slot)?.Definition.IsDisplayEquipment == true)
                 return SupplyActionResult.ItemUnavailable;
-            var result = unit.Inventory.UseSlot(actor, slot);
+            var result = unit.Inventory.UseSlot(actor, slot, replaceAutomaticRecovery: true);
             if (result == SupplyActionResult.AimItem) ItemAimRequested?.Invoke(unit, slot, unit.Inventory.At(slot));
             return result;
         }

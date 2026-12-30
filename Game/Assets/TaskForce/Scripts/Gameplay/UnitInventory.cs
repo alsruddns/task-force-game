@@ -227,14 +227,22 @@ namespace TaskForce.Rts
             actor != null && actor.Alive && !actor.Enemy && actor.TryGetComponent<SquadUnit>(out var owner) &&
             !owner.HasExtracted && ReferenceEquals(owner.Inventory, this);
 
-        internal SupplyActionResult UseSlot(Combatant actor, int slot)
+        internal SupplyActionResult UseSlot(Combatant actor, int slot, bool replaceAutomaticRecovery = false)
         {
             if (!CanUseInventory(actor)) return SupplyActionResult.SelectOneLivingMember;
             if (actor.ActionBlocked) return SupplyActionResult.ActionBlocked;
+            var item = At(slot);
+            if ((uint)slot < generalCount && item != null)
+            {
+                var carried = item.Definition;
+                if (carried.Kind == ItemKind.InventoryOnly) return SupplyActionResult.ItemUnavailable;
+                if (carried.Kind == ItemKind.Passive || carried.Effect == ItemEffect.Fuel)
+                    return SupplyActionResult.EquipmentPassive;
+                if (replaceAutomaticRecovery) CancelAutomaticRecovery();
+            }
             if (IsUsing) return SupplyActionResult.Treating;
             if (slot == PrimarySlot && DisplayEquipment is ItemInstance mounted)
                 return ReturnDisplayEquipment(FindSupplySpace(mounted.Definition));
-            var item = At(slot);
             if (item == null) return SupplyActionResult.EmptyInventorySlot;
             var definition = item.Definition;
             if (slot == ArmorSlot && definition.HasTemporaryShield)
@@ -246,9 +254,6 @@ namespace TaskForce.Rts
             if ((uint)slot >= generalCount) return SupplyActionResult.EquipmentPassive;
             if (definition.Kind == ItemKind.CatalogPreview)
                 return definition.IsDisplayEquipment ? EquipDisplayEquipment(slot) : SupplyActionResult.ItemUnavailable;
-            if (definition.Kind == ItemKind.InventoryOnly) return SupplyActionResult.ItemUnavailable;
-            if (definition.Kind == ItemKind.Passive || definition.Effect == ItemEffect.Fuel)
-                return SupplyActionResult.EquipmentPassive;
             if (definition.NeedsPoint) return SupplyActionResult.AimItem;
             if (definition.Kind == ItemKind.Part)
                 return HostForPart(definition.Part.Value.Class)?.Definition.SupportsInventoryPart(definition) == true

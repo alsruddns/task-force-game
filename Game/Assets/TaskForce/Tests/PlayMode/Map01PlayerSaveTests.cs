@@ -13605,6 +13605,40 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator PassiveInventoryShortcutPreservesPendingAutomaticRecovery()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            var unit = command.SquadMembers.Single();
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            var actor = unit.GetComponent<Combatant>();
+            var energy = new ItemInstance(InventoryCatalog.FindPickup("energy"));
+            var passive = new ItemInstance(InventoryCatalog.FindPickup(EquipmentContent.NightVisionId));
+            Assert.That(unit.Inventory.TryStore(energy), Is.True);
+            Assert.That(unit.Inventory.TryStore(passive), Is.True);
+            int energySlot = Enumerable.Range(0, unit.Inventory.Capacity).Single(index => unit.Inventory.At(index) == energy);
+            int passiveSlot = Enumerable.Range(0, unit.Inventory.Capacity).Single(index => unit.Inventory.At(index) == passive);
+            yield return null;
+            Assert.That(command.AcceptsWorldInput, Is.True);
+            Assert.That(actor.TrySpendEnergy(actor.Energy * .9), Is.True);
+            Assert.That(unit.Inventory.TryUseAutomaticRecovery(actor, RecoveryItem.Mp), Is.True);
+
+            Assert.That(command.UseInventorySlot(passiveSlot), Is.EqualTo(SupplyActionResult.EquipmentPassive));
+            Assert.That(unit.Inventory.AutomaticRecoveryPending, Is.EqualTo(RecoveryItem.Mp));
+            Assert.That(unit.Inventory.PendingUseSlot, Is.EqualTo(energySlot));
+            Assert.That(unit.Inventory.At(energySlot), Is.SameAs(energy));
+            Assert.That(unit.Inventory.At(passiveSlot), Is.SameAs(passive));
+
+            Assert.That(command.UseInventorySlot(energySlot), Is.EqualTo(SupplyActionResult.Treating));
+            Assert.That(unit.Inventory.AutomaticRecoveryPending, Is.EqualTo(RecoveryItem.None));
+            Assert.That(unit.Inventory.PendingUseSlot, Is.EqualTo(energySlot));
+        }
+
+        [UnityTest]
         public IEnumerator PendingAutomaticRecoveryRestoresItsTimerAndConsumesOnlyOneStoredItem()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
