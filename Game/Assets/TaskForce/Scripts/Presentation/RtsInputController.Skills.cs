@@ -33,6 +33,7 @@ namespace TaskForce.Rts
             skillSource != null && skillSource == command.ActiveSkillUnit;
         internal bool ChoosingSniperMode => aimedSkill == ClassSkills.SniperModeSelector &&
             skillSource != null && skillSource == command.ActiveSkillUnit;
+        internal bool PreviewingRifleFocus => aimedSkill == ClassSkills.RifleFocusPreview;
         internal bool AimingSupport => aimedSkill?.Target == SkillTargetKind.Support;
         internal SkillResult SkillInputResult { get; private set; }
         private SquadUnit companionFeedbackUnit;
@@ -53,6 +54,23 @@ namespace TaskForce.Rts
             if (command.AuxiliarySkills && slot == GrowthSkill.R)
             {
                 RequestMagazineAction(MagazineAction.Reload);
+                return;
+            }
+            if (definition == ClassSkills.RifleFocusPreview && source != null)
+            {
+                var actor = source.GetComponent<Combatant>();
+                if (!definition.TryRank(source.Progression, out _))
+                    SkillInputResult = SkillResult.Locked;
+                else if (!command.AcceptsWorldInput || Time.timeScale <= 0 || !actor.CanUseSkill)
+                    SkillInputResult = SkillResult.Blocked;
+                else if (actor.ActiveSkillSuppressed)
+                    SkillInputResult = SkillResult.Silenced;
+                else
+                {
+                    SkillInputResult = SkillResult.None;
+                    aimedSkill = definition;
+                    skillSource = source;
+                }
                 return;
             }
             if (definition == ClassSkills.SniperModeSelector && source != null)
@@ -170,6 +188,16 @@ namespace TaskForce.Rts
             if (aimedSkill == null || (aimedSkill == ClassSkills.EngineerCompanion && !ChoosingEngineerCompanion) ||
                 (aimedSkill == ClassSkills.SniperModeSelector && !ChoosingSniperMode))
                 return SkillResult.InvalidTarget;
+            if (PreviewingRifleFocus)
+            {
+                bool valid = skillSource != null && command.ActiveSkillUnit == skillSource &&
+                    command.AcceptsWorldInput && Time.timeScale > 0 &&
+                    skillSource.TryGetComponent<Combatant>(out var actor) && actor.CanUseSkill && !actor.ActiveSkillSuppressed &&
+                    target.Resolve(SkillTargetKind.Monster, actor, out _) &&
+                    actor.CanSelectMonsterWithinGameRange(target.Monster);
+                CancelGesture();
+                return SkillInputResult = valid ? SkillResult.Unsupported : SkillResult.InvalidTarget;
+            }
             if (aimedSkill.Id == ClassSkills.RadioSupplyId)
             {
                 var right = cameraController.ViewCamera.transform.right;

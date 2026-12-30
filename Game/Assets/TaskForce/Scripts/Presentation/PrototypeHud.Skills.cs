@@ -182,6 +182,12 @@ namespace TaskForce.Rts
                 else if (definition == ClassSkills.SniperModeSelector)
                     details = UiText.Get("SniperModeTooltip", rank.SlowFraction * 100, rank.Duration,
                         ClassSkills.SniperModeEventMP);
+                else if (definition == ClassSkills.RifleFocusPreview)
+                {
+                    expandedDetails = true;
+                    details = UiText.Get("SkillRifleFocusTooltip", label, actor.AttackRange, rank.Energy, rank.Cooldown,
+                        rank.VirtualInventoryUnits, actor.InstallationOwner.Inventory.ReserveCount);
+                }
                 else if (definition == ClassSkills.SniperFocusedStatus)
                 {
                     expandedDetails = true;
@@ -362,7 +368,8 @@ namespace TaskForce.Rts
             double firepowerSeconds = actor.FirepowerSeconds(now);
             if (firepowerSeconds > 0) status += " · " + UiText.Get("SkillFirepowerRemaining", Math.Ceiling(firepowerSeconds));
             skillStatus.text = input.AimingSkill ? UiText.Get(input.ChoosingEngineerCompanion ? "SkillCompanionSelect" :
-                input.ChoosingSniperMode ? "SniperModeSelect" : input.AimingSupport ? "SkillAimSupport" : "SkillAim") :
+                input.ChoosingSniperMode ? "SniperModeSelect" : input.PreviewingRifleFocus ? "SkillRifleFocusSelect" :
+                input.AimingSupport ? "SkillAimSupport" : "SkillAim") :
                 UiText.Get("SkillStatus", UiText.Role(unit.DeploymentMember?.RoleId, unit.DeploymentMember?.RoleLabel ?? unit.name),
                     orders.Pending, status);
             for (int i = 0; i < skillSlots.Length; i++)

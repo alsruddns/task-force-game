@@ -105,18 +105,23 @@ namespace TaskForce.Rts
 
         internal bool TryApplySniperFocusedStatus(Combatant target, SkillRankData rank)
         {
-            if (ClassRole != ClassSkills.Sniper || !CanUseSkill || !IsValidMonsterStatusTarget(target)) return false;
-
-            Vector3 point = target.transform.position;
-            float range = AttackRange;
-            if ((point - transform.position).sqrMagnitude > range * range ||
-                !encounter.SameSupportFloor(transform.position, point) || !encounter.IsSpotted(target))
+            if (ClassRole != ClassSkills.Sniper || !CanUseSkill || !CanSelectMonsterWithinGameRange(target))
                 return false;
 
             double health = target.Health;
             target.ReceiveDirectHealthDamage(rank.DirectHealthLoss, origin: MatchDamageOrigin.Status);
             TryApplySniperModeResult(target, health - target.Health, SkillEnergyCost(rank.Energy, Time.timeAsDouble));
             return true;
+        }
+
+        internal bool CanSelectMonsterWithinGameRange(Combatant target)
+        {
+            if (!IsValidMonsterStatusTarget(target)) return false;
+
+            Vector3 point = target.transform.position;
+            float range = AttackRange;
+            return (point - transform.position).sqrMagnitude <= range * range &&
+                encounter.SameSupportFloor(transform.position, point) && encounter.IsSpotted(target);
         }
 
         private bool WithinStatusSkillRange(Vector3 point, SkillRankData rank) =>

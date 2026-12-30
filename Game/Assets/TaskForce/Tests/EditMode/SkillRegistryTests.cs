@@ -12,7 +12,7 @@ namespace TaskForce.Rts.Tests
             "rifleman", "medic", "scout", "radio-operator", "machine-gunner", "javelin", "engineer", "riot-control", "sniper"
         };
 
-        [TestCase("rifleman", "rifle-marksmanship,rifle-area-status,rifle-stimulant,-", "self-aid,training-flare,-,-")]
+        [TestCase("rifleman", "rifle-marksmanship,rifle-area-status,rifle-stimulant,rifle-focus-preview", "self-aid,training-flare,-,-")]
         [TestCase("medic", "medic-first-aid,medic-infection-aid,medic-stimulant,medic-resurrection", "self-aid,group-first-aid,-,-")]
         [TestCase("scout", "rifle-marksmanship,recon-radar,scout-item-radar,recon-leap", "self-aid,recon-stealth,training-binoculars,-")]
         [TestCase("radio-operator", "rifle-marksmanship,radio-network,radio-map-survey,-", "self-aid,training-flare,training-supply-support,-")]
@@ -28,6 +28,21 @@ namespace TaskForce.Rts.Tests
             CollectionAssert.AreEqual(main.Split(','), Resolve(false));
             CollectionAssert.AreEqual(auxiliary.Split(','), Resolve(true));
             Assert.That(SkillCatalog.Resolve(role, GrowthSkill.Q, true), Is.SameAs(SkillCatalog.SelfAid));
+        }
+
+        [TestCase(1, 1, 50, 160)]
+        [TestCase(2, 1, 60, 140)]
+        [TestCase(3, 2, 70, 120)]
+        [TestCase(4, 2, 80, 90)]
+        public void RiflemanRUsesApprovedPendingResourceRules(int level, int units, int mp, double seconds)
+        {
+            var skill = ClassSkills.Resolve(ClassSkills.Rifleman, GrowthSkill.R);
+            Assert.That(skill, Is.SameAs(ClassSkills.RifleFocusPreview));
+            Assert.That(skill.Target, Is.EqualTo(SkillTargetKind.Monster));
+            Assert.That(skill.Implemented, Is.False);
+            Assert.That(skill.TryGetRank(level, out var rank), Is.True);
+            Assert.That((rank.VirtualInventoryUnits, rank.Energy, rank.Cooldown), Is.EqualTo((units, mp, seconds)));
+            Assert.That(skill.TryCommit, Is.Null);
         }
 
         [TestCase(0, 100)]

@@ -47,6 +47,11 @@ MonoBehaviour:
       definitionId: rifle-area-status
       investment: 1
       requiredRank: 1
+    - auxiliary: 0
+      slot: 3
+      definitionId: rifle-focus-preview
+      investment: 3
+      requiredRank: 1
     - auxiliary: 1
       slot: 0
       definitionId: self-aid

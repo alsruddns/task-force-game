@@ -12,6 +12,7 @@ namespace TaskForce.Rts
 
     internal readonly struct SkillRankData
     {
+        internal readonly int VirtualInventoryUnits;
         internal readonly int Energy, Charges, Healing, RevivalPercent, InstallationHealth, HealthRecovery, ContactHealthLoss, AreaHealthLoss, DirectHealthLoss;
         internal readonly double Cooldown, Preparation, Delay, Duration, Tick;
         internal readonly double AccuracyBonus, CriticalChanceBonus, CriticalDamageBonus, HealthVulnerability, SecondaryHealthFraction, PassiveEffectBonus;
@@ -21,9 +22,11 @@ namespace TaskForce.Rts
             double delay = 0, double duration = 0, double tick = 0, float visualSpeed = 0,
             int healing = 0, float movementBonus = 0, float intervalReduction = 0, int revivalPercent = 0, float areaRadius = 0, float cooldownReduction = 0, float attackBonus = 0, int installationHealth = 0,
             double accuracyBonus = 0, double criticalChanceBonus = 0, double criticalDamageBonus = 0, int healthRecovery = 0, int contactHealthLoss = 0, double healthVulnerability = 0, int areaHealthLoss = 0,
-            double secondaryHealthFraction = 0, int directHealthLoss = 0, float slowFraction = 0, double passiveEffectBonus = 0)
+            double secondaryHealthFraction = 0, int directHealthLoss = 0, float slowFraction = 0, double passiveEffectBonus = 0,
+            int virtualInventoryUnits = 0)
         {
             Energy = energy;
+            VirtualInventoryUnits = virtualInventoryUnits;
             Cooldown = cooldown;
             Charges = charges;
             Range = range;
@@ -140,7 +143,7 @@ namespace TaskForce.Rts
                 throw new ArgumentException("Marksmanship requires four passive ranks.");
             foreach (var rank in ranks)
             {
-                if (rank.Energy < 0 || rank.Charges < 1 || !Valid(rank.Cooldown) || !Valid(rank.Preparation) ||
+                if (rank.Energy < 0 || rank.VirtualInventoryUnits < 0 || rank.Charges < 1 || !Valid(rank.Cooldown) || !Valid(rank.Preparation) ||
                     !Valid(rank.Range) || !Valid(rank.Delay) || !Valid(rank.Duration) || !Valid(rank.Tick) ||
                     !Valid(rank.VisualSpeed) || rank.Healing < 0 || rank.HealthRecovery < 0 || rank.ContactHealthLoss < 0 || rank.AreaHealthLoss < 0 || rank.DirectHealthLoss < 0 || rank.InstallationHealth < 0 || !Valid(rank.MovementBonus) ||
                     !Valid(rank.IntervalReduction) || rank.RevivalPercent is < 0 or > 100 ||

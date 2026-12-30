@@ -5834,6 +5834,104 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator RiflemanRPreviewsCreatureSelectionWithoutSpendingAndRestoresInvestment()
+        {
+            const string team = "Rifleman R resource preview";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile(1000);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = team;
+            Click("Add Rifleman (3 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+            yield return null;
+
+            var unit = command.SquadMembers.Single();
+            var actor = unit.GetComponent<Combatant>();
+            var input = command.GetComponent<RtsInputController>();
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            input.PressSkill(GrowthSkill.R, append: false);
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Locked));
+            Assert.That(input.AimingSkill, Is.False);
+
+            unit.Progression.AwardExperience(100000);
+            var hud = Object.FindFirstObjectByType<PrototypeHud>();
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            for (int i = 0; i < 4; i++) Click("Invest R");
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            Assert.That(unit.Progression.SkillRank(GrowthSkill.R), Is.EqualTo(4));
+            yield return new WaitForSecondsRealtime(.15f);
+            var skill = command.ActiveDefinition(GrowthSkill.R);
+            var trigger = GameObject.Find("Skill R").GetComponent<UnityEngine.EventSystems.EventTrigger>();
+            trigger.OnPointerEnter(null);
+            yield return new WaitForSecondsRealtime(.15f);
+            var tooltip = GameObject.Find("Training Tooltip").GetComponent<Text>();
+            int reserve = unit.Inventory.ReserveCount;
+            Assert.That(tooltip.text, Is.EqualTo(UiText.Get("SkillRifleFocusTooltip", UiText.Get(skill.LabelKey),
+                actor.AttackRange, 80, 90, 2, reserve)));
+            Assert.That(tooltip.preferredHeight, Is.LessThanOrEqualTo(tooltip.rectTransform.rect.height));
+            trigger.OnPointerExit(null);
+
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var origin), Is.True);
+            Assert.That(unit.Navigation.Agent.Warp(origin), Is.True);
+            var creature = encounter.SpawnMonster(origin + Vector3.forward * 16, "titan");
+            Assert.That(creature, Is.Not.Null);
+            creature.SetOrder(Order.Stop);
+            var originalPoint = creature.transform.position;
+            var agent = creature.GetComponent<UnityEngine.AI.NavMeshAgent>();
+            double hp = creature.Health, mp = actor.Energy;
+
+            Click("Skill R");
+            Assert.That(input.PreviewingRifleFocus, Is.True);
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Cancelled));
+            Assert.That(input.AimingSkill, Is.False);
+            agent.updatePosition = false;
+            try
+            {
+                Assert.That(PreviewAt(actor.AttackRange + .25f), Is.EqualTo(SkillResult.InvalidTarget));
+                Assert.That(PreviewAt(actor.AttackRange), Is.EqualTo(SkillResult.Unsupported));
+                Assert.That(creature.Health, Is.EqualTo(hp));
+            }
+            finally
+            {
+                creature.transform.position = originalPoint;
+                agent.updatePosition = true;
+            }
+            Assert.That(actor.Energy, Is.EqualTo(mp));
+            Assert.That(unit.Inventory.ReserveCount, Is.EqualTo(reserve));
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.Zero);
+
+            yield return SaveGeneratorAndReturn(profile, team);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, team);
+            unit = command.SquadMembers.Single();
+            var member = saved.squad.members.Single();
+            Assert.That(member.skills.Any(record => record.id == skill.Id), Is.False);
+            Assert.That(member.deferred, Is.Empty);
+            Assert.That(unit.Progression.SkillRank(GrowthSkill.R), Is.EqualTo(4));
+            Assert.That(unit.Inventory.ReserveCount, Is.EqualTo(reserve));
+            Assert.That(unit.GetComponent<Combatant>().Energy, Is.EqualTo(mp));
+
+            SkillResult PreviewAt(float distance)
+            {
+                creature.transform.position = actor.transform.position + Vector3.forward * distance;
+                encounter.FlareVision.Add(creature.transform.position, Time.timeAsDouble,
+                    new VisionSettings.FlareSettings { radius = 5, durationSeconds = 20 }, planar: true);
+                Click("Skill R");
+                Assert.That(input.PreviewingRifleFocus, Is.True);
+                return input.SubmitAimedSkill(new SkillTarget(default, monster: creature));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator JavelinWDisplaysPendingCategoryAndRestoresInvestmentWithoutCasting()
         {
             const string team = "Javelin pending air category";

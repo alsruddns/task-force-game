@@ -33,6 +33,15 @@ namespace TaskForce.Rts
                 _ => 0
             };
 
+        internal static readonly SkillDefinition RifleFocusPreview = new("rifle-focus-preview", GrowthSkill.R, 1,
+            SkillDelivery.Instant, SkillTargetKind.Monster, new SkillRankData[]
+            {
+                new(50, 160, virtualInventoryUnits: 1),
+                new(60, 140, virtualInventoryUnits: 1),
+                new(70, 120, virtualInventoryUnits: 2),
+                new(80, 90, virtualInventoryUnits: 2)
+            }, null, labelKey: "SkillRifleFocus", implemented: false);
+
         internal static readonly SkillDefinition RifleAreaStatus = new("rifle-area-status", GrowthSkill.W, 1,
             SkillDelivery.Instant, SkillTargetKind.MapPoint, new SkillRankData[]
             {
@@ -94,7 +103,7 @@ namespace TaskForce.Rts
         internal static System.Collections.Generic.IEnumerable<SkillDefinition> BuiltInDefinitions =>
             new[]
             {
-                RifleAreaStatus, RifleStimulant, MedicStimulant,
+                RifleAreaStatus, RifleStimulant, RifleFocusPreview, MedicStimulant,
                 ReconRadar, ItemRadar, ReconLeap, RadioNetwork, RadioSurvey,
                 MachineIncendiary, Firepower, MachineTimedArea, RiotTraining, RiotAreaStatus, RiotStunArea, RiotBreakthrough, SniperVulnerability, SniperModeSelector, SniperFocusedStatus, EngineerBarricade, EngineerCompanion, JavelinExplosiveTraining, JavelinAirAreaStatus, JavelinAreaRocket, JavelinHeavyAreaStatus,
                 TrainingFlare, TrainingBinoculars, ReconStealth, InstallationRepair, RadioSupply
