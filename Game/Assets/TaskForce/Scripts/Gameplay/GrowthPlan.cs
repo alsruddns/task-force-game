@@ -76,8 +76,9 @@ namespace TaskForce.Rts
             for (int step = 0; step < GrowthPlan.Levels && step < progress.Level; step++)
             {
                 int scheduled = Plan.Choice(skill, step);
-                if (completed[step] || scheduled == GrowthPlan.Skip) continue;
-                if (scheduled == choice + 1) completed[step] = true;
+                if (completed[step] || scheduled != choice + 1) continue;
+                // A manual point can cover a reached row while an earlier automatic row is held.
+                completed[step] = true;
                 break;
             }
             Apply();

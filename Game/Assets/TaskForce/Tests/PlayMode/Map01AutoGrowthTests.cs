@@ -12,6 +12,87 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01AutoGrowthTests
     {
         [UnityTest]
+        public IEnumerator ManualSkillCreditsLaterEligiblePresetCellAcrossMainMatchResume()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-85L-" + System.Guid.NewGuid().ToString("N"));
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var profile = new TraitProfile();
+                command.UseIsolatedSaves(folder);
+                Assert.That(Map01Probe.PrepareRosterProbe(command, profile, 1), Is.True);
+                Click("Start combat");
+                var roaming = command.ActiveEncounter.Roaming;
+                for (int slot = 0; slot < roaming.Planned && roaming.Skipped < roaming.Planned; slot++)
+                    roaming.Advance(.00001, _ => RoamingBlock.Terrain);
+                yield return null;
+                yield return null;
+
+                var unit = command.SquadMembers.Single();
+                var progress = unit.Progression;
+                var plan = new GrowthPlan { Enabled = true };
+                plan.SetChoice(true, 0, (int)GrowthSkill.R + 1);
+                plan.SetChoice(true, 1, (int)GrowthSkill.Q + 1);
+                plan.SetChoice(true, 2, (int)GrowthSkill.Q + 1);
+                Assert.That(unit.AutoGrowth.ApplyPreset(plan), Is.True);
+                progress.AwardExperience(100);
+                Assert.That(progress.Level, Is.EqualTo(2));
+                Assert.That(unit.AutoGrowth.SkillHold, Is.EqualTo((1, InvestmentResult.LevelLocked)));
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                Assert.That(Object.FindFirstObjectByType<PrototypeHud>().ToggleSkillInvestment(), Is.True);
+                yield return null;
+                Click("Invest Q");
+
+                Assert.That(progress.SkillRank(GrowthSkill.Q), Is.EqualTo(1));
+                Assert.That(progress.SkillPoints, Is.EqualTo(1));
+                Assert.That(unit.AutoGrowth.Spent(true, 0), Is.False);
+                Assert.That(unit.AutoGrowth.Spent(true, 1), Is.True);
+                Assert.That(unit.AutoGrowth.Spent(true, 2), Is.False, "A manual point only completes one reached row.");
+                Assert.That(unit.AutoGrowth.SkillHold, Is.EqualTo((1, InvestmentResult.LevelLocked)));
+
+                Click("Pause Match");
+                Click("Save and End Match Session");
+                Click("Confirm Match Save");
+                yield return null;
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+                yield return null;
+                Click("Match Save Browser");
+                if (Button("Open Manual Saves").interactable) Click("Open Manual Saves");
+                Click("Continue Slot 0");
+                yield return null;
+                yield return null;
+
+                unit = command.SquadMembers.Single();
+                progress = unit.Progression;
+                Assert.That(unit.AutoGrowth.Spent(true, 1), Is.True);
+                Assert.That(unit.AutoGrowth.SkillHold, Is.EqualTo((1, InvestmentResult.LevelLocked)));
+                progress.AwardExperience(900);
+                Assert.That(progress.Level, Is.EqualTo(6));
+                Assert.That(progress.SkillRank(GrowthSkill.R), Is.EqualTo(1));
+                Assert.That(progress.SkillRank(GrowthSkill.Q), Is.EqualTo(2));
+                Assert.That(progress.SkillPoints, Is.EqualTo(3));
+                Assert.That(unit.AutoGrowth.SkillHold, Is.Null);
+            }
+            finally
+            {
+                if (Directory.Exists(folder))
+                {
+                    foreach (var category in Directory.GetDirectories(folder))
+                    {
+                        foreach (var file in Directory.GetFiles(category)) File.Delete(file);
+                        Directory.Delete(category);
+                    }
+                    Directory.Delete(folder);
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator FormationPresetRestoresAndMatchEditsRemainIndependent()
         {
             string key = "taskforce.qa-tests." + System.Guid.NewGuid().ToString("N");
