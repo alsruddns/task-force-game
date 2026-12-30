@@ -164,7 +164,7 @@ namespace TaskForce.Rts
         internal double Health => demolition?.Health ?? vitals?.Health ?? support?.Health ?? logistics?.Health ?? legacyHealth ?? MaximumHealth;
         internal double Energy => demolition?.Energy ?? vitals?.Energy ?? support?.Energy ?? logistics?.Energy ?? legacyEnergy ?? MaximumEnergy;
         internal float Move => UnitInventory.ApplyLoad(MovementWithMedicSupport +
-            (mobilityUntil > clock ? MobilityEnhancer.Magnitude : 0) + EquippedArmorMove,
+            (mobilityUntil > clock ? MobilityEnhancer.Magnitude : 0) + EquippedArmorMove + MovementPracticeBonus,
             Inventory.ReserveCount, DevelopmentFallInjuryRemaining > 0 ? InjuryRules.LegSpeed : 1,
             blocked: false, reserveLimit: Inventory.ReserveLimit);
         private float MovementWithMedicSupport

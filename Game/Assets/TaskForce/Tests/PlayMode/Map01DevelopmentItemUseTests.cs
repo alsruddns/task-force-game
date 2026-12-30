@@ -10,6 +10,74 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentItemUseTests
     {
         [UnityTest]
+        public IEnumerator MovementPracticeFrameTransfersWithoutCarryingTheOldOwnersBonus()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+
+            var panel = command.OpenDevelopmentRoster();
+            try
+            {
+                Assert.That(panel.Roster.Add(ClassSkills.Rifleman), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var first = command.DevelopmentTrainingUnits[0];
+                var second = command.DevelopmentTrainingUnits[1];
+                Assert.That(second.Navigation.Agent.Warp(first.transform.position), Is.True);
+                command.SelectDevelopmentMember(first.DeploymentMember);
+                var owner = command.DevelopmentSkillMember;
+                float original = owner.Move;
+                Assert.That(command.TakeDevelopmentMovementFrame(), Is.True);
+                Assert.That(command.TakeDevelopmentMovementFrame(), Is.False);
+                int slot = FrameSlot(owner);
+                var id = owner.Inventory.At(slot).InstanceId;
+                Assert.That(owner.Inventory.At(slot).Definition.Level, Is.EqualTo(3));
+                Assert.That(owner.Move, Is.EqualTo(original));
+                Assert.That(command.ToggleDevelopmentMovementFrame(slot, System.Guid.Empty), Is.False);
+                Assert.That(command.ToggleDevelopmentMovementFrame(slot, id), Is.True);
+                Assert.That(owner.Move, Is.EqualTo(original + .1f).Within(.0001f));
+
+                Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+                var invalid = command.CaptureDevelopmentCheckpoint();
+                invalid.Members[1].MovementPracticeFrameId = id;
+                Assert.That(command.RestoreDevelopmentCheckpoint(invalid), Is.Null);
+                Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+                owner = command.DevelopmentSkillMember;
+                second = command.DevelopmentTrainingUnits[1];
+                Assert.That(owner.MovementPracticeFrame.InstanceId, Is.EqualTo(id));
+                Assert.That(owner.Move, Is.EqualTo(original + .1f).Within(.0001f));
+                Assert.That(command.ShareDevelopmentItem(FrameSlot(owner), second.DeploymentMember.Id), Is.True);
+                Assert.That(owner.MovementPracticeFrame, Is.Null);
+                Assert.That(owner.Move, Is.EqualTo(original));
+                Assert.That(command.TakeDevelopmentMovementFrame(), Is.False);
+
+                command.SelectDevelopmentMember(second.DeploymentMember);
+                var recipient = command.DevelopmentSkillMember;
+                float recipientMove = recipient.Move;
+                int received = FrameSlot(recipient);
+                Assert.That(recipient.Inventory.At(received).InstanceId, Is.EqualTo(id));
+                Assert.That(recipient.MovementPracticeFrame, Is.Null);
+                Assert.That(command.ToggleDevelopmentMovementFrame(received, id), Is.True);
+                Assert.That(recipient.Move, Is.EqualTo(recipientMove + .1f).Within(.0001f));
+                Assert.That(command.ToggleDevelopmentMovementFrame(received, id), Is.True);
+                Assert.That(recipient.Move, Is.EqualTo(recipientMove));
+                Assert.That(recipient.Inventory.At(received).InstanceId, Is.EqualTo(id));
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+            }
+
+            static int FrameSlot(DevelopmentRosterMember member) => Enumerable.Range(0, member.Inventory.Capacity)
+                .Single(slot => member.Inventory.At(slot)?.Definition.Id == EquipmentContent.LightFrameId);
+        }
+
+        [UnityTest]
         public IEnumerator ExistingRoleHealthEnhancerRefreshesAcrossCheckpointAndClampsAtExpiry()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

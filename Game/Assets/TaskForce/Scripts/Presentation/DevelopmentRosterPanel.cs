@@ -316,6 +316,19 @@ namespace TaskForce.Rts
             }
         }
 
+        private void DrawMovementPracticeFrame(DevelopmentRosterMember member, int slot, ItemInstance item, bool eligible)
+        {
+            bool active = member.MovementPracticeFrame == item;
+            string name = UiText.Format(item.Definition.LabelKey, korean);
+            GUILayout.Label($"{slot + 1}. {name} · LV{item.Definition.Level} · {Local("이동 연습", "Movement practice")} " +
+                $"+{item.Definition.Part.Value.Move:0.##} · {Local("현재 이동", "Current move")} {member.Move:0.##}");
+            GUI.enabled = eligible;
+            if (GUILayout.Button(active ? Local("이동 보정 해제", "Clear move bonus") : Local("이동 보정 적용", "Apply move bonus")))
+                command.ToggleDevelopmentMovementFrame(slot, item.InstanceId);
+            GUI.enabled = true;
+            DrawDevelopmentShare(slot, eligible);
+        }
+
         private void DrawTrainingInventory(DevelopmentRosterMember member)
         {
             bool eligible = CurrentSkillMember == member && !command.DevelopmentTrainingPaused &&
@@ -323,6 +336,9 @@ namespace TaskForce.Rts
             var inventory = member.Inventory;
             var fieldStorage = DrawDevelopmentInstallations(eligible);
             GUILayout.Label($"{Local("과적 기준", "Load threshold")} {inventory.ReserveLimit}");
+            if (eligible && command.CanTakeDevelopmentMovementFrame &&
+                GUILayout.Button(Local("이동 연습용 경량 프레임 받기", "Take a light frame for movement practice")))
+                command.TakeDevelopmentMovementFrame();
             if (inventory.At(UnitInventory.ArmorSlot) is { } armor)
             {
                 GUILayout.Label($"{Local("보호 장비", "Protective gear")} · {armor.Definition.Id} · " +
@@ -348,6 +364,11 @@ namespace TaskForce.Rts
             {
                 var item = inventory.At(slot);
                 if (item == null) continue;
+                if (DevelopmentRosterMember.IsMovementPracticeFrame(item.Definition))
+                {
+                    DrawMovementPracticeFrame(member, slot, item, eligible && !inventory.IsUsing);
+                    continue;
+                }
                 GUILayout.Label(EffectSlotContent($"{slot + 1}. {item.Definition.Id} ×{inventory.Quantity(slot)}",
                     "", item.Definition.DamageClassification.Type, korean));
                 GUILayout.BeginHorizontal();

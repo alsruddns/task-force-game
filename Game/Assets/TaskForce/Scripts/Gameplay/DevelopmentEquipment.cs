@@ -45,6 +45,34 @@ namespace TaskForce.Rts
         internal float EquippedArmorMove => Inventory.At(UnitInventory.ArmorSlot)?.Definition.Armor.MoveStat ?? 0;
         internal float EquippedArmorShield => Inventory.At(UnitInventory.ArmorSlot)?.Definition.Armor.Shield ?? 0;
         internal float NightSightBonus => Inventory.Passive(ItemEffect.NightVision);
+        private ItemInstance movementPracticeFrame;
+        internal ItemInstance MovementPracticeFrame => movementPracticeFrame?.Owner == Inventory ? movementPracticeFrame : null;
+        private float MovementPracticeBonus => MovementPracticeFrame?.Definition.Part?.Move ?? 0;
+
+        internal static bool IsMovementPracticeFrame(ItemDefinition definition) =>
+            definition?.Id == EquipmentContent.LightFrameId && definition.Part is { Class: PartClass.Frame, Move: > 0 };
+
+        internal bool ToggleMovementPracticeFrame(int slot, System.Guid expected)
+        {
+            if (Inventory.IsUsing || !Inventory.MatchesSlotItem(slot, expected) ||
+                Inventory.At(slot) is not { } item || !IsMovementPracticeFrame(item.Definition)) return false;
+            movementPracticeFrame = MovementPracticeFrame == item ? null : item;
+            ApplyNavigationStats();
+            return true;
+        }
+
+        private bool RestoreMovementPracticeFrame(System.Guid? saved)
+        {
+            if (!saved.HasValue) return true;
+            for (int slot = 0; slot < Inventory.Capacity; slot++)
+                if (Inventory.At(slot) is { } item && item.InstanceId == saved.Value &&
+                    IsMovementPracticeFrame(item.Definition))
+                {
+                    movementPracticeFrame = item;
+                    return true;
+                }
+            return false;
+        }
 
         private void SetTrainingInventory(UnitInventory pack)
         {
@@ -56,6 +84,7 @@ namespace TaskForce.Rts
 
         private void RefreshDevelopmentEquipment()
         {
+            if (movementPracticeFrame?.Owner != Inventory) movementPracticeFrame = null;
             if (HasLegacySupportResources && legacyEnergy.HasValue) legacyEnergy = System.Math.Min(Energy, MaximumEnergy);
             if (armorShield.Maximum != EquippedArmorShield) armorShield.SetMaximum(EquippedArmorShield, clock);
             var gear = new DevelopmentEnergyGear(Inventory);
