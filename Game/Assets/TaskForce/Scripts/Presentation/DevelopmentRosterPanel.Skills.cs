@@ -74,7 +74,7 @@ namespace TaskForce.Rts
                 GUI.enabled = eligible && (InvestmentOpen ? member.Progression.SkillPoints > 0 : status.Block == SkillResult.None);
                 if (GUILayout.Button(new GUIContent(text, detail))) HandleSkillInput(false, false, slot);
             }
-            if (member.Member.RoleId is ("infiltration-specialist" or "designated-marksman") &&
+            if (member.Member.RoleId is ("infiltration-specialist" or "designated-marksman" or DevelopmentRoleCatalog.LogisticsRoleId) &&
                 member.Progression.SkillRank(GrowthSkill.Training) >= 2 && !InvestmentOpen)
             {
                 var aid = member.ReadSkill(GrowthSkill.Training, selfAid: true);

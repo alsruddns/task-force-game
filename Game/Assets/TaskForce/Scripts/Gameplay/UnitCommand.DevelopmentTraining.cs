@@ -13,6 +13,7 @@ namespace TaskForce.Rts
         private float previousTrainingTimeScale;
         internal bool DevelopmentMode => DevelopmentQaRequested || developmentPanel != null;
         internal bool DevelopmentTrainingActive => trainingRoster != null;
+        private bool HasDevelopmentMap => DevelopmentMode && IsMapPreview;
         internal DevelopmentRosterMember DevelopmentSkillMember => selection.Selected.Count == 1
             ? trainingRoster?.StateFor(selection.Selected[0].DeploymentMember) : null;
 
@@ -36,7 +37,7 @@ namespace TaskForce.Rts
 
         internal bool BeginDevelopmentTraining(DevelopmentRoster roster)
         {
-            if (!DevelopmentMode || roster == null || !roster.Started || !HasMapSettlement ||
+            if (!DevelopmentMode || roster == null || !roster.Started || !HasDevelopmentMap ||
                 ActiveEncounter != null || SandboxMember != null || trainingRoster != null ||
                 roster.Formation.ValidateRoster() != FormationIssue.None) return false;
 

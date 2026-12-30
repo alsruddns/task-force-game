@@ -20,20 +20,54 @@ namespace TaskForce.Rts
         internal (int? Health, int? Energy, float? Move) ApprovedStats =>
             DevelopmentRoleCatalog.Roles.First(role => role.Id == DevelopmentRoleCatalog.LogisticsRoleId).ApprovedStats;
         internal double Energy { get; private set; }
+        internal double SpendableEnergy => Energy - (pending?.Cost ?? 0);
+        internal double Health { get; private set; }
+        internal int MaximumHealth => ApprovedStats.Health.Value +
+            Progression.AttributeRank(GrowthAttribute.Health) * GrowthInvestment.VitalPerRank;
+        internal double HealthRecovery => MatchCoreRules.RecoveryPerSecond +
+            Progression.AttributeRank(GrowthAttribute.Health) * GrowthInvestment.RecoveryPerRank;
+        private SkillRecharge selfAid = new();
+        internal double SelfAidRemaining(double now) => CheckpointNumber.Remaining(selfAid.ReadyAt, now);
         internal bool AutoTransferEnabled { get; private set; }
         internal bool SupplyPending => pending != null;
         internal double SupplyRemaining(double now) => pending == null ? 0 : CheckpointNumber.Remaining(pending.Due, now);
         internal double SupplyCooldown(GrowthSkill slot, double now) =>
             slot is GrowthSkill.W or GrowthSkill.E ? CheckpointNumber.Remaining(readyAt[(int)slot], now) : 0;
 
-        internal void RecoverEnergy(double seconds) =>
+        internal void RecoverResources(double seconds)
+        {
+            if (Health <= 0) return;
             Energy = Math.Min(ApprovedStats.Energy.Value, Energy + seconds * MatchCoreRules.RecoveryPerSecond);
+            Health = Math.Min(MaximumHealth, Health + seconds * HealthRecovery);
+        }
+
+        internal void ApplyResolvedHealthLoss(double amount)
+        {
+            if (!double.IsFinite(amount) || amount <= 0) return;
+            Health = Math.Max(0, Health - amount);
+        }
+
+        internal void ApplyHealthInvestment() =>
+            Health = Math.Min(MaximumHealth, Health + GrowthInvestment.VitalPerRank);
+
+        internal bool TrySelfAid(double now)
+        {
+            if (!CheckpointNumber.Time(now) || Health <= 0 || Health >= MaximumHealth ||
+                !SkillCatalog.SelfAid.TryRank(Progression, out var aid) || SpendableEnergy < aid.Energy) return false;
+            selfAid.Update(now, 1, aid.Cooldown);
+            if (!selfAid.CanSpend(now)) return false;
+            Energy -= aid.Energy;
+            selfAid.Spend(now, aid.Cooldown);
+            Health = Math.Min(MaximumHealth, Health + aid.Healing);
+            return true;
+        }
         internal (int Stamina, float Move) VeteranBonus => Progression.SkillRank(GrowthSkill.Training) >= 3 ? (20, .1f) : default;
 
         internal DevelopmentLogistics()
         {
             Inventory = UnitInventory.CreateDevelopmentLogistics(Progression);
             Energy = ApprovedStats.Energy.Value;
+            Health = MaximumHealth;
         }
 
         internal static int ReserveBonus(int rank) => rank switch { 1 => 5, 2 or 3 or 4 => 10, _ => 0 };
@@ -136,7 +170,7 @@ namespace TaskForce.Rts
             delivering = true;
             try
             {
-                if (!deliver(order.Landing, order.Contents)) return false;
+                if (Energy < order.Cost || !deliver(order.Landing, order.Contents)) return false;
                 Energy -= order.Cost;
                 readyAt[(int)order.Slot] = now + order.Cooldown;
                 return true;

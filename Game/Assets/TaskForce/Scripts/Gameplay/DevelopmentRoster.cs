@@ -113,7 +113,7 @@ namespace TaskForce.Rts
             (baseline.Health + Vital(GrowthAttribute.Health));
         internal int MaximumEnergy => demolition?.MaximumEnergy ?? vitals?.MaximumEnergy ?? support?.MaximumEnergy ??
             (baseline.Energy + Vital(GrowthAttribute.Energy));
-        internal double Health => demolition?.Health ?? vitals?.Health ?? support?.Health ?? MaximumHealth;
+        internal double Health => demolition?.Health ?? vitals?.Health ?? support?.Health ?? logistics?.Health ?? MaximumHealth;
         internal double Energy => demolition?.Energy ?? vitals?.Energy ?? support?.Energy ?? logistics?.Energy ?? MaximumEnergy;
         internal float Move => demolition?.Move ?? vitals?.Move ?? support?.Move ??
             (baseline.MoveStat + Progression.AttributeRank(GrowthAttribute.Mobility) * GrowthInvestment.MovementStatPerRank + VeteranMove);
@@ -162,7 +162,11 @@ namespace TaskForce.Rts
             int rank = Progression.AttributeRank(attribute);
             if (demolition != null) return demolition.InvestAttribute(attribute, rank, clock);
             var result = Progression.InvestAttribute(attribute, rank);
-            if (result == InvestmentResult.Applied) Progression.PublishInvestment();
+            if (result == InvestmentResult.Applied)
+            {
+                if (attribute == GrowthAttribute.Health) logistics?.ApplyHealthInvestment();
+                Progression.PublishInvestment();
+            }
             return result;
         }
 
@@ -175,7 +179,7 @@ namespace TaskForce.Rts
         internal void Advance(double seconds)
         {
             clock += seconds;
-            logistics?.RecoverEnergy(seconds);
+            logistics?.RecoverResources(seconds);
             vitals?.AdvanceTo(clock);
             support?.AdvanceTo(clock);
             demolition?.AdvanceTo(clock);

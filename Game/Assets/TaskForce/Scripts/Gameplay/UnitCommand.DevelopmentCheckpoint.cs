@@ -13,7 +13,7 @@ namespace TaskForce.Rts
 
         internal DevelopmentRoster RestoreDevelopmentCheckpoint(DevelopmentTrainingCheckpoint saved)
         {
-            if (!DevelopmentMode || !HasMapSettlement || ActiveEncounter != null) return null;
+            if (!HasDevelopmentMap || ActiveEncounter != null) return null;
             var restored = DevelopmentRoster.RestoreTraining(saved, settings.formation, settings.MovementSettings.sprintCapacity,
                 ResolveDevelopmentItem, DevelopmentPointInMap);
             var template = selection.Units.FirstOrDefault();

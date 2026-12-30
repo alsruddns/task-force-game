@@ -132,7 +132,7 @@ namespace TaskForce.Rts
         private bool EnsureDeploymentSlots(int count)
         {
             if (count <= selection.Units.Count) return true;
-            if (!HasMapSettlement || count > FormationCapacity || selection.Units.Count == 0) return false;
+            if ((!HasMapSettlement && !HasDevelopmentMap) || count > FormationCapacity || selection.Units.Count == 0) return false;
             var template = selection.Units[0];
             deploymentPositions.Clear();
             for (int index = selection.Units.Count; index < count; index++)

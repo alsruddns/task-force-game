@@ -27,13 +27,13 @@ namespace TaskForce.Rts
 
     internal sealed partial class DevelopmentRosterMember
     {
-        internal bool CanExerciseRecovery => vitals != null || support != null || demolition != null;
+        internal bool CanExerciseRecovery => vitals != null || support != null || demolition != null || logistics != null;
         internal double Shield => vitals?.Shield ?? 0;
         internal int ShieldCapacityBonus => support?.ShieldCapacityBonus ?? 0;
         internal bool ImmuneToGameInfection => vitals?.ImmuneToGameInfection ?? false;
         internal bool Concealed => support?.Concealed ?? false;
         internal double? EnergyRecovery => vitals?.EnergyRecovery ?? support?.EnergyRecovery ?? demolition?.EnergyRecovery;
-        internal double? HealthRecovery => vitals?.HealthRecovery ?? demolition?.HealthRecovery;
+        internal double? HealthRecovery => vitals?.HealthRecovery ?? demolition?.HealthRecovery ?? logistics?.HealthRecovery;
         internal int FocusRange => support?.RangeBonus ?? 0;
         internal float FocusActionRate => support?.ActionRateBonus ?? 0;
         private double floorMoveReadyAt;
@@ -73,6 +73,7 @@ namespace TaskForce.Rts
             vitals?.ApplyResolvedHealthLoss(loss, clock);
             support?.ApplyResolvedHealthLoss(loss, clock);
             demolition?.ApplyResolvedHealthLoss(loss, clock);
+            logistics?.ApplyResolvedHealthLoss(loss);
             return true;
         }
 
@@ -92,7 +93,8 @@ namespace TaskForce.Rts
                     ? SkillResult.Energy : SkillResult.None, cooldown);
             }
             var (cost, remaining, active) = ActionResources(action);
-            var block = remaining > 0 ? SkillResult.Cooldown : Energy < cost ? SkillResult.Energy :
+            double available = action == DevelopmentAction.SelfAid && logistics != null ? logistics.SpendableEnergy : Energy;
+            var block = remaining > 0 ? SkillResult.Cooldown : available < cost ? SkillResult.Energy :
                 (action is DevelopmentAction.SelfAid or DevelopmentAction.BioRecovery) && Health >= MaximumHealth
                     ? SkillResult.NoBenefit : SkillResult.None;
             if (!active && Energy <= 0 &&
@@ -108,7 +110,7 @@ namespace TaskForce.Rts
             bool used = status.Action switch
             {
                 DevelopmentAction.SelfAid => vitals?.TryUseSelfAid(clock) ?? support?.TrySelfAid(clock) ??
-                    demolition?.TrySelfAid(clock) ?? false,
+                    demolition?.TrySelfAid(clock) ?? logistics?.TrySelfAid(clock) ?? false,
                 DevelopmentAction.PyroShield or DevelopmentAction.BioRecovery => vitals.TryUseW(clock),
                 DevelopmentAction.PyroMovement or DevelopmentAction.BioProtection => vitals.TryUseE(clock),
                 DevelopmentAction.EnergyToggle or DevelopmentAction.Concealment => support.Toggle(clock),
@@ -127,7 +129,8 @@ namespace TaskForce.Rts
             if (Design == null) return DevelopmentAction.Unavailable;
             if (slot == GrowthSkill.Training)
             {
-                if (logistics != null) return DevelopmentAction.SupplyTransfer;
+                if (logistics != null) return !selfAid && Progression.SkillRank(slot) >= 2
+                    ? DevelopmentAction.SupplyTransfer : DevelopmentAction.SelfAid;
                 if (!selfAid && role == "designated-marksman" && Progression.SkillRank(slot) >= 2)
                     return DevelopmentAction.Binoculars;
                 if (!selfAid && role == "infiltration-specialist" && Progression.SkillRank(slot) >= 2)
@@ -168,7 +171,7 @@ namespace TaskForce.Rts
                 CheckpointNumber.Remaining(floorMoveReadyAt, clock), false),
             DevelopmentAction.SupplyTransfer => (0, 0, logistics.AutoTransferEnabled),
             DevelopmentAction.SelfAid => (SkillCatalog.SelfAid.TryRank(Progression, out var aid) ? aid.Energy : 0,
-                vitals?.SelfAidRemaining ?? support?.SelfAidRemaining ?? demolition?.SelfAidRemaining ?? 0, false),
+                vitals?.SelfAidRemaining ?? support?.SelfAidRemaining ?? demolition?.SelfAidRemaining ?? logistics?.SelfAidRemaining(clock) ?? 0, false),
             _ => default
         };
     }

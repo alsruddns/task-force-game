@@ -87,7 +87,9 @@ namespace TaskForce.Rts
                 floors.FloorAt(unit.transform.position))).ToArray();
             for (int i = 0; i < trainingUnits.Count; i++)
             {
-                var member = trainingRoster.StateFor(trainingUnits[i].DeploymentMember);
+                var unit = trainingUnits[i];
+                if (unit.SightFloor != allies[i].Floor) unit.SetSightFloor(allies[i].Floor);
+                var member = trainingRoster.StateFor(unit.DeploymentMember);
                 if (member.Logistics is not { } logistics) continue;
                 logistics.AdvanceSupply(member.Clock, AddDevelopmentSupply);
                 logistics.AdvanceAutoTransfer(member.Clock, allies[i].Position, allies[i].Floor, allies);

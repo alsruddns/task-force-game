@@ -11,7 +11,8 @@ namespace TaskForce.Rts
             var order = pending;
             return new DevelopmentLogisticsCheckpoint
             {
-                Progress = Progression.CaptureProgress(), Energy = Energy, Transfer = AutoTransferEnabled,
+                Progress = Progression.CaptureProgress(), Energy = Energy, Health = Health,
+                SelfAid = selfAid.Capture("self-aid", now), Transfer = AutoTransferEnabled,
                 TransferRemaining = CheckpointNumber.Remaining(nextTransfer, now),
                 WRemaining = SupplyCooldown(GrowthSkill.W, now), ERemaining = SupplyCooldown(GrowthSkill.E, now),
                 Pending = order == null ? null : new DevelopmentSupplyOrderCheckpoint
@@ -43,8 +44,12 @@ namespace TaskForce.Rts
 
             var state = new DevelopmentLogistics(progress, inventory)
             {
-                Energy = saved.Energy, AutoTransferEnabled = saved.Transfer, nextTransfer = saved.TransferRemaining
+                Energy = saved.Energy, Health = saved.Health, AutoTransferEnabled = saved.Transfer, nextTransfer = saved.TransferRemaining
             };
+            if (!CheckpointNumber.Time(saved.Health) || saved.Health > state.MaximumHealth) return null;
+            state.selfAid = saved.SelfAid is { maximum: 0, count: 0, remaining: 0, useLockRemaining: 0 }
+                ? new SkillRecharge() : saved.SelfAid?.maximum == 1 ? SkillRecharge.FromCheckpoint(saved.SelfAid, 0) : null;
+            if (state.selfAid == null) return null;
             state.readyAt[(int)GrowthSkill.W] = saved.WRemaining;
             state.readyAt[(int)GrowthSkill.E] = saved.ERemaining;
             var order = saved.Pending;
@@ -70,7 +75,8 @@ namespace TaskForce.Rts
     internal sealed class DevelopmentLogisticsCheckpoint
     {
         internal ProgressCheckpoint Progress;
-        internal double Energy, WRemaining, ERemaining, TransferRemaining;
+        internal double Energy, Health, WRemaining, ERemaining, TransferRemaining;
+        internal RechargeCheckpoint SelfAid;
         internal bool Transfer;
         internal DevelopmentSupplyOrderCheckpoint Pending;
     }
