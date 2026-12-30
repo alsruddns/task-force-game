@@ -165,6 +165,12 @@ namespace TaskForce.Rts
                 else if (definition.Id == ClassSkills.SniperVulnerabilityId)
                     details = UiText.Get("SkillSniperVulnerabilityTooltip", label, rank.HealthVulnerability * 100,
                         rank.Duration, rank.Energy, rank.Cooldown, rank.Range);
+                else if (definition == ClassSkills.MachineIncendiary)
+                {
+                    expandedDetails = true;
+                    details = UiText.Get("SkillMachineSecondaryHealthTooltip", label, rank.AreaRadius,
+                        rank.SecondaryHealthFraction * 100, ClassSkills.MachineSecondaryHealthEnergyPerSecond);
+                }
                 else if (definition == ClassSkills.MachineTimedArea)
                 {
                     expandedDetails = true;
@@ -342,6 +348,11 @@ namespace TaskForce.Rts
                         !actor.IsConcealed(now) ? "SkillReconStealthRecovering" :
                         actor.IsStealthDetected(now) ? "SkillReconStealthDetected" : "SkillReconStealthOn";
                     skillSlots[i].text = $"{key} {label}\n{UiText.Get(state)} · {UiText.Get("SkillRadarRate", ClassSkills.ReconStealthEnergyPerSecond)}";
+                }
+                else if (definition == ClassSkills.MachineIncendiary)
+                {
+                    string state = UiText.Get(actor.MachineSecondaryHealthActive ? "SkillRadarOn" : "SkillRadarOff");
+                    skillSlots[i].text = $"{key} {label}\n{state} · {UiText.Get("SkillRadarRate", ClassSkills.MachineSecondaryHealthEnergyPerSecond)}";
                 }
                 else if (definition == ClassSkills.ItemRadar)
                 {

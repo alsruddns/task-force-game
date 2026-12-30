@@ -33,7 +33,7 @@ namespace TaskForce.Rts
             itemBuffs.Clear();
             ClearStimulant();
             medicRecoveryUntil = null;
-            itemRadarEnabled = false;
+            itemRadarEnabled = machineSecondaryHealthEnabled = false;
             IsProne = false;
             health = Maximum * (double)healthPercent / 100;
             traits?.ResetHealthThreshold();

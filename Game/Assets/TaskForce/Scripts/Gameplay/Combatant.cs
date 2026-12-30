@@ -244,7 +244,7 @@ namespace TaskForce.Rts
             ClearRadioNetwork();
             ClearCombatPassives();
             ClearReconStealth();
-            itemRadarEnabled = false;
+            itemRadarEnabled = machineSecondaryHealthEnabled = false;
             if (roleStats.HasValue) navigation.SetWalkSpeed(WalkSpeed);
             hasRiflemanRange = !Enemy && owner.Config.riflemanRange.AppliesTo(GetComponent<SquadUnit>().DeploymentMember?.RoleId);
             infection.Clear();
@@ -466,7 +466,7 @@ namespace TaskForce.Rts
             ClearRadioNetwork();
             ClearCombatPassives();
             ClearReconStealth();
-            itemRadarEnabled = false;
+            itemRadarEnabled = machineSecondaryHealthEnabled = false;
             ClearInfection();
         }
 

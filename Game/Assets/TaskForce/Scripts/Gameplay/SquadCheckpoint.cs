@@ -83,6 +83,7 @@ namespace TaskForce.Rts
         public SquadLife life;
         public Vector3 position, facing, destination;
         public bool hasDestination, prone, sprint, itemRadar, stealth, automaticPickupTravel;
+        public bool machineSecondaryHealth;
         public Order order;
         public double health, energy, shield, maximumHealth, maximumEnergy, maximumShield, shieldDelay;
         public int externalHealth, externalEnergy;

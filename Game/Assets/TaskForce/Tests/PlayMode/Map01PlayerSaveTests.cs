@@ -5981,6 +5981,113 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator MachineWUsesOrdinaryToggleAndConsumesOnlyResolvedVirtualResults()
+        {
+            const string team = "Machine W virtual status";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile(1000);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = team;
+            Click("Unlock machine-gunner");
+            Click("Add Machine Gunner (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+            yield return null;
+
+            var unit = command.SquadMembers.Single();
+            var actor = unit.GetComponent<Combatant>();
+            var input = command.GetComponent<RtsInputController>();
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            var skill = ClassSkills.MachineIncendiary;
+            Assert.That(command.ActiveDefinition(GrowthSkill.W), Is.SameAs(skill));
+            input.PressSkill(GrowthSkill.W, append: false);
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Locked));
+
+            unit.Progression.AwardExperience(100000);
+            var hud = Object.FindFirstObjectByType<PrototypeHud>();
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            Click("Invest W");
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            Assert.That(unit.Progression.SkillRank(GrowthSkill.W), Is.EqualTo(1));
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1160), out var point), Is.True);
+            var primary = SpawnStill(point);
+            var neighbor = SpawnStill(point + Vector3.right * .8f);
+            var chainOnly = SpawnStill(point + Vector3.right * 1.5f);
+            var primaryId = primary.WorldEntityId;
+            var neighborId = neighbor.WorldEntityId;
+            double primaryHP = primary.Health, neighborHP = neighbor.Health, chainHP = chainOnly.Health;
+            Assert.That(actor.ApplyMachineSecondaryHealthResult(primary, 100), Is.Zero);
+
+            yield return new WaitForSecondsRealtime(.15f);
+            double mp = actor.Energy;
+            Click("Skill W");
+            Assert.That(actor.MachineSecondaryHealthActive, Is.True);
+            Assert.That(actor.Energy, Is.EqualTo(mp));
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.Zero);
+            actor.AdvanceClassSkills(Time.timeAsDouble, 2);
+            Assert.That(actor.Energy, Is.EqualTo(mp - 2));
+            Assert.That(actor.ApplyMachineSecondaryHealthResult(primary, 0), Is.Zero);
+            Assert.That(actor.ApplyMachineSecondaryHealthResult(primary, -100), Is.Zero);
+            Assert.That(actor.ApplyMachineSecondaryHealthResult(primary, double.NaN), Is.Zero);
+            Assert.That(actor.ApplyMachineSecondaryHealthResult(actor, 100), Is.Zero);
+            Assert.That(actor.ApplyMachineSecondaryHealthResult(primary, 100), Is.EqualTo(1));
+            Assert.That(primary.Health, Is.EqualTo(primaryHP));
+            Assert.That(neighbor.Health, Is.EqualTo(neighborHP - 40));
+            Assert.That(chainOnly.Health, Is.EqualTo(chainHP));
+            Click("Skill W");
+            Assert.That(actor.MachineSecondaryHealthActive, Is.False);
+            mp = actor.Energy;
+            actor.AdvanceClassSkills(Time.timeAsDouble, 2);
+            Assert.That(actor.Energy, Is.EqualTo(mp));
+            Assert.That(actor.ApplyMachineSecondaryHealthResult(primary, 100), Is.Zero);
+
+            for (int rank = 1; rank < 4; rank++)
+                Assert.That(actor.InvestSkill(GrowthSkill.W, rank), Is.EqualTo(InvestmentResult.Applied));
+            Click("Skill W");
+            Assert.That(actor.MachineSecondaryHealthActive, Is.True);
+            yield return SaveGeneratorAndReturn(profile, team);
+
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, team);
+            encounter = command.ActiveEncounter;
+            unit = command.SquadMembers.Single();
+            actor = unit.GetComponent<Combatant>();
+            input = command.GetComponent<RtsInputController>();
+            primary = encounter.Actors.Single(row => row.WorldEntityId == primaryId);
+            neighbor = encounter.Actors.Single(row => row.WorldEntityId == neighborId);
+            Assert.That(saved.squad.members.Single().machineSecondaryHealth, Is.True);
+            Assert.That(actor.MachineSecondaryHealthActive, Is.True);
+            Assert.That(actor.Energy, Is.EqualTo(saved.squad.members.Single().energy));
+            Assert.That(neighbor.Health, Is.EqualTo(neighborHP - 40));
+            Assert.That(actor.ApplyMachineSecondaryHealthResult(primary, 100), Is.EqualTo(1));
+            Assert.That(neighbor.Health, Is.EqualTo(neighborHP - 110));
+            Assert.That(actor.TrySpendEnergy(actor.Energy - .25), Is.True);
+            actor.AdvanceClassSkills(Time.timeAsDouble, .5f);
+            Assert.That(actor.Energy, Is.Zero);
+            Assert.That(actor.MachineSecondaryHealthActive, Is.False);
+            actor.ReceiveInstallationEnergy(5);
+            Assert.That(actor.MachineSecondaryHealthActive, Is.False);
+            Assert.That(actor.ApplyMachineSecondaryHealthResult(primary, 100), Is.Zero);
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.Zero);
+            Assert.That(input.AimingSkill, Is.False);
+
+            Combatant SpawnStill(Vector3 position)
+            {
+                var creature = encounter.SpawnMonster(position, "titan");
+                Assert.That(creature, Is.Not.Null);
+                creature.SetOrder(Order.Stop);
+                return creature;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MachineTimedAreaUsesOrdinaryInvestmentTicksAndRestoresOnce()
         {
             const string team = "Timed area state";

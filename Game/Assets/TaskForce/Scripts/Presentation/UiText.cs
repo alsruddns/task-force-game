@@ -632,6 +632,8 @@ namespace TaskForce.Rts
             ["SkillRiotBreakthroughTooltip"] = ("{0} · Move {1}m straight on clear ground\nBase {2} MP · Base CD {3}s\n{4}m path width · Monsters: {5} HP loss, {6}s stun, up to {7}m outward",  "{0} · 막힘 없는 지면을 {1}m 직선 이동\n기본 {2} MP · 기본 쿨타임 {3}초\n경로 폭 {4}m · 괴수 HP {5} 감소, {6}초 기절, 바깥쪽 최대 {7}m 이동"),
             ["SkillSniperVulnerability"] = ("Mark vulnerability", "타겟 지정"),
             ["SkillSniperVulnerabilityTooltip"] = ("{0} · Monster HP loss +{1:0}% for {2}s\nMax selection distance {5}m · Base {3} MP · Base CD {4}s", "{0} · {2}초간 괴수가 받는 HP 감소량 +{1:0}%\n최대 지정 거리 {5}m · 기본 {3} MP · 기본 쿨타임 {4}초"),
+            ["SkillMachineSecondaryHealthTooltip"] = ("{0} · {3} MP/s\nSecondary status {2}% in {1}m · Game result link pending",
+                "{0} · 초당 MP {3}\n반경 {1}m에 보조 효과 {2}% · 경기 결과 연결 대기"),
             ["SkillMachineTimedArea"] = ("Overwhelming force", "압도적 화력"),
             ["SkillMachineTimedAreaTooltip"] = ("{0} · {1}m for {2}s · {3} HP/s\n{4} MP · CD {5}s · Ends on movement",
                 "{0} · 반경 {1}m · {2}초간 초당 HP {3}\nMP {4} · 재사용 {5}초 · 이동 시 종료"),

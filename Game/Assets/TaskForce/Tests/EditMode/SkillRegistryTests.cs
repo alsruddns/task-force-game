@@ -30,6 +30,22 @@ namespace TaskForce.Rts.Tests
             Assert.That(SkillCatalog.Resolve(role, GrowthSkill.Q, true), Is.SameAs(SkillCatalog.SelfAid));
         }
 
+        [TestCase(1, .40)]
+        [TestCase(2, .50)]
+        [TestCase(3, .60)]
+        [TestCase(4, .70)]
+        public void MachineWDefinesVirtualSecondaryStatusValues(int level, double fraction)
+        {
+            var skill = SkillCatalog.Resolve(ClassSkills.MachineGunner, GrowthSkill.W, auxiliary: false);
+            Assert.That(skill, Is.SameAs(ClassSkills.MachineIncendiary));
+            Assert.That(skill.Implemented, Is.True);
+            Assert.That(skill.Target, Is.EqualTo(SkillTargetKind.Self));
+            Assert.That(skill.TryGetRank(level, out var rank), Is.True);
+            Assert.That((rank.AreaRadius, rank.SecondaryHealthFraction, rank.Energy, rank.Cooldown),
+                Is.EqualTo((1f, fraction, 0, 0d)));
+            Assert.That(ClassSkills.MachineSecondaryHealthEnergyPerSecond, Is.EqualTo(1d));
+        }
+
         [TestCase(1, 4, 300, 60)]
         [TestCase(2, 5, 400, 70)]
         [TestCase(3, 6, 500, 80)]

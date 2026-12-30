@@ -7,7 +7,7 @@ namespace TaskForce.Rts
     {
         private double stimulantUntil;
         private SkillRankData stimulant;
-        private bool itemRadarEnabled, stealthRequested;
+        private bool itemRadarEnabled, stealthRequested, machineSecondaryHealthEnabled;
         private double[] medicRecoveryUntil;
         private static readonly string[] MedicRecoveryEffectIds =
             { "medic-recovery-2", "medic-recovery-3", "medic-recovery-4", "medic-recovery-5" };
@@ -232,6 +232,41 @@ namespace TaskForce.Rts
         internal bool CreateEngineerCompanion(EngineerCompanionRole role) =>
             encounter.CreateSupportCompanion(InstallationOwner, role);
 
+        private bool CanEnableMachineSecondaryHealth => EligibleForSupport && CanUseSkill &&
+            ClassRole == ClassSkills.MachineGunner && ClassRank(GrowthSkill.W) > 0 && Energy > 0;
+
+        internal bool MachineSecondaryHealthActive => machineSecondaryHealthEnabled && CanEnableMachineSecondaryHealth;
+        internal bool CanToggleMachineSecondaryHealth => machineSecondaryHealthEnabled || CanEnableMachineSecondaryHealth;
+
+        internal void ToggleMachineSecondaryHealth()
+        {
+            if (CanToggleMachineSecondaryHealth) machineSecondaryHealthEnabled = !machineSecondaryHealthEnabled;
+        }
+
+        // Consumes one already finalized primary game-health result. The secondary changes do not publish another result.
+        internal int ApplyMachineSecondaryHealthResult(Combatant primary, double resolvedHealthLoss)
+        {
+            if (!MachineSecondaryHealthActive || !double.IsFinite(resolvedHealthLoss) || resolvedHealthLoss <= 0 ||
+                primary == null || primary.encounter != encounter || !primary.Enemy || primary.Monster == null ||
+                !ClassSkills.MachineIncendiary.TryRank(progression, out var rank)) return 0;
+
+            Vector3 center = primary.transform.position;
+            Vector2 point = MapRoute.Flat(center);
+            float radiusSquared = rank.AreaRadius * rank.AreaRadius;
+            double change = resolvedHealthLoss * rank.SecondaryHealthFraction;
+            int affected = 0;
+            foreach (var creature in encounter.Actors.ToArray())
+            {
+                if (creature == primary || !IsValidMonsterStatusTarget(creature)) continue;
+                Vector3 position = creature.transform.position;
+                if ((MapRoute.Flat(position) - point).sqrMagnitude > radiusSquared ||
+                    !encounter.SameSupportFloor(center, position)) continue;
+                creature.ReceiveDirectHealthDamage(change, origin: MatchDamageOrigin.Status);
+                affected++;
+            }
+            return affected;
+        }
+
         internal void ToggleItemRadar()
         {
             if (itemRadarEnabled) itemRadarEnabled = false;
@@ -254,12 +289,14 @@ namespace TaskForce.Rts
             }
             if (!ItemRadarActive) itemRadarEnabled = false;
             if (!StealthEnabled) stealthRequested = false;
-            if (delta <= 0 || (!itemRadarEnabled && !stealthRequested)) return;
+            if (!MachineSecondaryHealthActive) machineSecondaryHealthEnabled = false;
+            if (delta <= 0 || (!itemRadarEnabled && !stealthRequested && !machineSecondaryHealthEnabled)) return;
             double drain = (itemRadarEnabled ? ItemRadarEnergyRate : 0) +
-                (stealthRequested ? ClassSkills.ReconStealthEnergyPerSecond : 0);
+                (stealthRequested ? ClassSkills.ReconStealthEnergyPerSecond : 0) +
+                (machineSecondaryHealthEnabled ? ClassSkills.MachineSecondaryHealthEnergyPerSecond : 0);
             double visibleEnergy = Math.Ceiling(Energy);
             Energy = Math.Max(0, Energy - delta * drain);
-            if (Energy == 0) itemRadarEnabled = stealthRequested = false;
+            if (Energy == 0) itemRadarEnabled = stealthRequested = machineSecondaryHealthEnabled = false;
             if (Math.Ceiling(Energy) != visibleEnergy) HealthChanged?.Invoke();
         }
 

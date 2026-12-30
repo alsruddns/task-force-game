@@ -73,9 +73,16 @@ namespace TaskForce.Rts
             new(id, slot, 1, SkillDelivery.Instant, SkillTargetKind.Self,
                 new[] { new SkillRankData(0, 0) }, null, passive: true, labelKey: label);
 
-        private static readonly SkillDefinition MachineIncendiary = new("machine-incendiary", GrowthSkill.W, 1,
-            SkillDelivery.Instant, SkillTargetKind.Self, new[] { new SkillRankData(0, 0) }, null,
-            labelKey: "SkillMachineIncendiary", implemented: false);
+        internal const double MachineSecondaryHealthEnergyPerSecond = 1;
+        internal static readonly SkillDefinition MachineIncendiary = new("machine-incendiary", GrowthSkill.W, 1,
+            SkillDelivery.Instant, SkillTargetKind.Self, new SkillRankData[]
+            {
+                new(0, 0, areaRadius: 1, secondaryHealthFraction: .40),
+                new(0, 0, areaRadius: 1, secondaryHealthFraction: .50),
+                new(0, 0, areaRadius: 1, secondaryHealthFraction: .60),
+                new(0, 0, areaRadius: 1, secondaryHealthFraction: .70)
+            }, (actor, _, _) => actor.ToggleMachineSecondaryHealth(),
+            (actor, _, _) => actor.CanToggleMachineSecondaryHealth, labelKey: "SkillMachineIncendiary");
 
         private static readonly SkillDefinition JavelinExplosiveTraining = new("javelin-explosive-training", GrowthSkill.Q, 1,
             SkillDelivery.Instant, SkillTargetKind.Self, new[]

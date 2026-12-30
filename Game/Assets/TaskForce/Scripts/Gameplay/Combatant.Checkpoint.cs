@@ -29,6 +29,7 @@ namespace TaskForce.Rts
                 externalHealth = externalHealth, externalEnergy = externalEnergy,
                 stamina = navigation.CheckpointStamina, staminaCapacity = navigation.StaminaCapacity, sprint = navigation.SprintRequested,
                 prone = IsProne, itemRadar = itemRadarEnabled, stealth = stealthRequested,
+                machineSecondaryHealth = MachineSecondaryHealthActive,
                 generalJumpRemaining = navigation.GeneralJumpRemaining(now),
                 stealthRecovery = CheckpointNumber.Remaining(lastReconAttack + ClassSkills.ReconStealthRecoverySeconds, now),
                 attackRemaining = CheckpointNumber.Remaining(nextHit, now),
@@ -71,6 +72,7 @@ namespace TaskForce.Rts
             IsProne = saved.prone;
             itemRadarEnabled = saved.itemRadar;
             stealthRequested = saved.stealth;
+            machineSecondaryHealthEnabled = saved.machineSecondaryHealth && CanEnableMachineSecondaryHealth;
             lastReconAttack = now + saved.stealthRecovery - ClassSkills.ReconStealthRecoverySeconds;
             nextHit = (float)(now + saved.attackRemaining);
             Current = saved.order;
