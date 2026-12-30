@@ -119,9 +119,10 @@ namespace TaskForce.Rts
         internal bool CanReceiveMatchEffects => Alive && squadMember?.HasExtracted != true && encounter?.MatchEnded != true;
         internal bool CanUseSkill => CanReceiveMatchEffects && !ActionBlocked;
         internal bool ActiveSkillSuppressed => encounter?.ActiveSkillSuppressedAt(transform.position) == true;
+        internal float NightVisionSightBonus => AtNight && !HasInjury(Injury.Concussion) ? Passive(ItemEffect.NightVision) : 0;
         internal float SightRange(float baseline) =>
             HasInjury(Injury.Concussion) ? InjuryRules.ConcussionVisionMeters :
-                Mathf.Max(0, baseline + ActiveLeaderAura.Sight + (AtNight ? Passive(ItemEffect.NightVision) : 0));
+                Mathf.Max(0, baseline + ActiveLeaderAura.Sight + NightVisionSightBonus);
         private float AccuracyPenalty => (HasInjury(Injury.ArmFracture) ? InjuryRules.ArmAccuracyPenalty : 0) +
             (HasInjury(Injury.Concussion) ? InjuryRules.ConcussionAccuracyPenalty : 0);
         internal float AttackInterval => Mathf.Max(.1f, ((PrimaryItem?.Definition.Weapon?.Interval ?? Monster?.AttackInterval ?? stats.interval) -

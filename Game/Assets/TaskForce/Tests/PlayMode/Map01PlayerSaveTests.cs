@@ -14751,6 +14751,89 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator NightVisionLabelFollowsClockTransferAndContinue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            yield return null;
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var donor = command.SquadMembers[0];
+            var recipient = command.SquadMembers[1];
+            var donorActor = donor.GetComponent<Combatant>();
+            var recipientActor = recipient.GetComponent<Combatant>();
+            var definition = InventoryCatalog.FindPickup("gear.night-vision");
+            var goggles = new ItemInstance(definition);
+            Assert.That(donor.Inventory.TryStore(goggles), Is.True);
+            string name = UiText.Get(definition.LabelKey);
+            string active = UiText.Get("InventoryNightVisionActive", name, 100);
+            string inactive = UiText.Get("InventoryNightVisionInactive", name);
+            Inspect(command, donor);
+
+            SetClock(5.5);
+            yield return null;
+            Assert.That(donorActor.NightVisionSightBonus, Is.EqualTo(100));
+            Assert.That(ReadFirstSlot(), Does.Contain(active));
+            SetClock(6);
+            yield return null;
+            Assert.That(donorActor.NightVisionSightBonus, Is.Zero);
+            Assert.That(ReadFirstSlot(), Does.Contain(inactive));
+            SetClock(18);
+            yield return null;
+            Assert.That(donorActor.NightVisionSightBonus, Is.EqualTo(100));
+            Assert.That(ReadFirstSlot(), Does.Contain(active));
+            SetClock(0);
+            Assert.That(encounter.VisionSettings.ExplorationRangeAtFloor(1, encounter.WorldTime), Is.EqualTo(100));
+
+            Assert.That(recipient.Navigation.Agent.Warp(donor.transform.position), Is.True);
+            float donorSight = donorActor.SightRange(100);
+            float recipientSight = recipientActor.SightRange(100);
+            Assert.That(command.TransferInventory(donor, recipient, 0, 1), Is.EqualTo(SupplyActionResult.ItemsTransferred));
+            Assert.That(donorActor.SightRange(100), Is.EqualTo(donorSight - 100));
+            Assert.That(recipientActor.SightRange(100), Is.EqualTo(recipientSight + 100));
+            Inspect(command, recipient);
+            yield return null;
+            Assert.That(ReadFirstSlot(), Does.Contain(active));
+
+            SetClock(12, permanentNight: true);
+            const string slotName = "Night vision transfer";
+            yield return SaveGeneratorAndReturn(profile, slotName);
+            (command, _) = ContinueGeneratorSave(profile, slotName);
+            encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            donor = command.SquadMembers[0];
+            recipient = command.SquadMembers[1];
+            Assert.That(encounter.WorldTime.Snapshot.permanentNight, Is.True);
+            Assert.That(encounter.VisionSettings.ExplorationRangeAtFloor(1, encounter.WorldTime), Is.EqualTo(100));
+            Assert.That(donor.GetComponent<Combatant>().NightVisionSightBonus, Is.Zero);
+            Assert.That(recipient.GetComponent<Combatant>().NightVisionSightBonus, Is.EqualTo(100));
+            Assert.That(recipient.Inventory.At(0).InstanceId, Is.EqualTo(goggles.InstanceId));
+            yield return null;
+            Assert.That(command.AcceptsWorldInput, Is.True);
+            Inspect(command, recipient);
+            yield return null;
+            Assert.That(ReadFirstSlot(), Does.Contain(active));
+
+            void SetClock(double hour, bool permanentNight = false) => Assert.That(encounter.WorldTime.TryRestore(
+                WorldTimeState.At(WorldClock.AtHour(hour), permanentNight)), Is.True);
+
+            static string ReadFirstSlot() => GameObject.Find("Inventory F1").GetComponentInChildren<Text>().text;
+
+            static void Inspect(UnitCommand command, SquadUnit unit)
+            {
+                Assert.That(command.Display.Shortcuts.Bind(ShortcutAction.Inventory, Key.None, out _),
+                    Is.EqualTo(ShortcutBindResult.Applied));
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Map01WorldTimeLightsTheActualSceneAndContinuesALegacyClock()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

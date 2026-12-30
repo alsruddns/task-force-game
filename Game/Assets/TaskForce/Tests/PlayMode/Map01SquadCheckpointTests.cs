@@ -62,15 +62,18 @@ namespace TaskForce.Rts.Tests
             selection.SelectSingle(second, false);
             Assert.That(command.InvestAttribute(second, GrowthAttribute.Energy, 0), Is.EqualTo(InvestmentResult.Applied));
 
-            Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var saved), Is.EqualTo(CheckpointStatus.Ok));
-            saved.kind = MapMatchCheckpoint.PlayerKind;
-            saved.slotName = "Independent growth";
-            saved = JsonUtility.FromJson<MapMatchCheckpoint>(JsonUtility.ToJson(saved));
+            Assert.That(command.PlayerSaves.Save(command.ActiveEncounter, MatchSaveType.Manual, "Independent growth"),
+                Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(command.PlayerSaves.List(MatchSaveType.Manual, out var slots), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(slots, Has.Count.EqualTo(1));
+            string slot = slots[0].Id;
 
             yield return SceneManager.LoadSceneAsync(scene);
             yield return null;
             command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
             command.UseIsolatedSaves(path);
+            Assert.That(command.PlayerSaves.Read(MatchSaveType.Manual, slot, false, profile, out var saved),
+                Is.EqualTo(CheckpointStatus.Ok));
             Assert.That(command.ResumePlayerCheckpoint(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
 
             first = command.SquadMembers[0];

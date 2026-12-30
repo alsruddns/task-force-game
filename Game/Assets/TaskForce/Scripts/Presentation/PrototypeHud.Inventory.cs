@@ -22,6 +22,7 @@ namespace TaskForce.Rts
         private (ItemInstance Item, int Temporary, int Cooldown) armorStatus;
         private static readonly PartClass[] PartSlots = (PartClass[])System.Enum.GetValues(typeof(PartClass));
         private readonly int[] supportCooldowns = new int[UnitInventory.GeneralSlots];
+        private float shownNightVisionSight;
         private readonly Button[] inventoryButtons = new Button[UnitInventory.SlotCount];
         private readonly Text[] inventoryLabels = new Text[UnitInventory.SlotCount];
         private readonly Text[] inventoryDamageBadges = new Text[UnitInventory.SlotCount];
@@ -314,10 +315,19 @@ namespace TaskForce.Rts
             if (inventoryPanel == null || !inventoryPanel.gameObject.activeSelf || healthSubject?.Alive != true) return;
             double now = Time.timeAsDouble;
             RefreshMedicalKitEffect(active: true, now);
+            float nightVisionSight = healthSubject.NightVisionSightBonus;
+            bool nightVisionChanged = shownNightVisionSight != nightVisionSight;
+            shownNightVisionSight = nightVisionSight;
             for (int slot = 0; slot < supportCooldowns.Length; slot++)
             {
                 var item = inventorySubject?.At(slot);
-                if (item?.Definition.Reusable != true) { supportCooldowns[slot] = 0; continue; }
+                if (item?.Definition.Reusable != true)
+                {
+                    supportCooldowns[slot] = 0;
+                    if (nightVisionChanged && item?.Definition.Effect == ItemEffect.NightVision)
+                        inventoryLabels[slot].text = $"F{slot + 1}  {DescribeInventorySlot(slot)}";
+                    continue;
+                }
                 int seconds = SupportStatus(item, now);
                 if (seconds != supportCooldowns[slot])
                     inventoryLabels[slot].text = $"F{slot + 1}  {DescribeInventorySlot(slot)}";
@@ -414,6 +424,14 @@ namespace TaskForce.Rts
             return display == null ? name : $"{name} ({display})";
         }
 
+        private string DescribeNightVision(ItemInstance item, string name)
+        {
+            if (inventorySubject.ActivePassiveItem(ItemEffect.NightVision) != item)
+                return UiText.Get("InventoryNightVisionSpare", name);
+            float bonus = healthSubject.NightVisionSightBonus;
+            return bonus > 0 ? UiText.Get("InventoryNightVisionActive", name, bonus) : UiText.Get("InventoryNightVisionInactive", name);
+        }
+
         private string DescribeInventorySlot(int slot)
         {
             var item = inventorySubject.ItemForInventoryUi(slot);
@@ -441,6 +459,8 @@ namespace TaskForce.Rts
                     inventorySubject.ActivePassiveItem(ItemEffect.EnhancementModule) == item
                         ? UiText.Get("InventoryEnhancementActive", name, healthSubject.CarriedAttackStatModifier.Percent)
                         : UiText.Get("InventoryEnhancementSpare", name),
+                ItemKind.Passive when item.Definition.Effect == ItemEffect.NightVision =>
+                    DescribeNightVision(item, name),
                 ItemKind.Passive when item.Definition.Effect == ItemEffect.EnergyPack =>
                     UiText.Get(inventorySubject.ActivePassiveItem(ItemEffect.EnergyPack) == item
                         ? "InventoryEnergyPackActive" : "InventoryEnergyPackSpare", name),
