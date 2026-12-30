@@ -14074,9 +14074,9 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator RegularWaveCrowUsesCreatureLifecycleAndRestoresDirectMovement()
+        public IEnumerator RegularWaveAirCreaturesUseLiveLifecycleAcrossAllFourGrades()
         {
-            const string name = "Regular wave creature lifecycle";
+            const string name = "Regular flying creature lifecycle";
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
             var command = Object.FindFirstObjectByType<UnitCommand>();
@@ -14091,69 +14091,107 @@ namespace TaskForce.Rts.Tests
             var encounter = command.ActiveEncounter;
             SkipRoamingFixture(encounter);
             var waves = encounter.SurvivalWaves;
-            var earlier = waves.PreviewCopy();
-            earlier.Advance(899 - earlier.Snapshot.elapsed, _ => true);
-            for (int frame = 0; frame < 300 && earlier.Snapshot.nextRow < 2; frame++) earlier.Advance(.001, _ => true);
-            Assert.That(earlier.Snapshot.nextRow, Is.EqualTo(2));
-            var before = earlier.Snapshot;
+            var settings = command.MinimapLayout.survivalWaves;
+            var plan = waves.PreviewCopy();
+            Assert.That(plan.Snapshot.extendedLiveAirEnabled, Is.True);
+
+            var before = plan.Snapshot;
+            var selected = new List<SurvivalWaveRun.SpawnRequest>();
+            int wave = 0;
+            double finish = 0;
+            for (int current = 1; current < settings.waves.Length; current++)
+            {
+                before = plan.Snapshot;
+                selected.Clear();
+                finish = current * settings.intervalSeconds + settings.spreadSeconds + .1;
+                plan.Advance(finish - before.elapsed, Record);
+                for (int frame = 0; frame < 300 && plan.Snapshot.nextRow < current; frame++) plan.Advance(.001, Record);
+                Assert.That(plan.Snapshot.nextRow, Is.EqualTo(current));
+                if (!selected.Any(row => row.Monster.Id == "storm-wyvern")) continue;
+                wave = current;
+                break;
+            }
+            Assert.That(wave, Is.GreaterThan(0), "Fixture must select a scheduled wyvern without changing wave data.");
             before.defeated = before.generated;
-            Assert.That(before.liveAirEnabled, Is.True);
             Assert.That(waves.TryRestore(before), Is.True);
-            encounter.Evacuation.Advance(977 - encounter.StatisticsTime);
-            encounter.AdvanceSurvivalWaves(976 - waves.Snapshot.elapsed);
-            for (int frame = 0; frame < 300 && waves.Snapshot.nextRow < 3; frame++) encounter.AdvanceSurvivalWaves(.001);
-            Assert.That(waves.Snapshot.nextRow, Is.EqualTo(3));
+            encounter.Evacuation.Advance(finish + 1 - encounter.StatisticsTime);
+            encounter.AdvanceSurvivalWaves(finish - waves.Snapshot.elapsed);
+            for (int frame = 0; frame < 300 && waves.Snapshot.nextRow < wave; frame++) encounter.AdvanceSurvivalWaves(.001);
+            Assert.That(waves.Snapshot.nextRow, Is.EqualTo(wave));
+
             var creatures = encounter.Actors.Where(actor => actor.Enemy && actor.Alive).ToArray();
             foreach (var actor in creatures) actor.SetOrder(Order.Stop);
-            var crows = creatures.Where(actor => actor.Monster?.Id == "infected-crow").ToArray();
-            var ground = creatures.First(actor => actor.SpawnWave == 3 && actor.Monster.Habitat == MonsterHabitat.Ground);
-            int waveCreatureCount = creatures.Count(actor => actor.SpawnWave == 3);
-            Assert.That(crows.Length, Is.EqualTo(SurvivalWaveRun.AirReplacementCount(waves.Active.level1)).And.GreaterThan(1));
-            Assert.That(waveCreatureCount, Is.EqualTo(waves.Active.Total));
+            var population = creatures.Where(actor => actor.SpawnWave == wave).ToArray();
+            var flying = population.Where(actor => actor.Monster.Habitat == MonsterHabitat.Air).ToArray();
+            var ground = population.First(actor => actor.Monster.Habitat == MonsterHabitat.Ground);
+            Assert.That(population.Length, Is.EqualTo(waves.Active.Total));
+            Assert.That(flying.Select(actor => actor.Monster.Id), Is.EquivalentTo(selected.Where(row =>
+                row.Monster.Habitat == MonsterHabitat.Air).Select(row => row.Monster.Id)));
+            int[] airCounts = Enumerable.Range(1, 4).Select(grade => flying.Count(actor => actor.MonsterGrade == grade)).ToArray();
+            for (int grade = 1; grade <= 3; grade++)
+                Assert.That(airCounts[grade - 1], Is.EqualTo(SurvivalWaveRun.AirReplacementCount(settings.waves[wave - 1].Get(grade))));
+            Assert.That(airCounts[3], Is.InRange(1, 2));
+            Assert.That(flying.Select(actor => actor.Monster.Id).Distinct().Count(), Is.EqualTo(4));
             Assert.That(encounter.NeutralCreatures, Is.Empty);
-            var crow = crows[0];
-            var id = crow.WorldEntityId;
-            var groundId = ground.WorldEntityId;
-            var removedId = crows[1].WorldEntityId;
-            Assert.That(crow.SpawnWave, Is.EqualTo(3));
-            Assert.That(crow.GetComponent<UnityEngine.AI.NavMeshAgent>(), Is.Null);
-            Assert.That(encounter.CreatureLives.Contains(id), Is.True);
-            var locomotion = crow.GetComponent<CreatureNavigation>();
-            var anchor = locomotion.Snapshot.anchor;
-            var destination = anchor + Vector3.right * 20;
-            Assert.That(locomotion.SetDestination(destination), Is.True);
-            Assert.That(locomotion.SetDestination(new Vector3(100000, 0, 100000)), Is.False);
-            yield return null;
-            Assert.That(locomotion.Snapshot.anchor.x, Is.GreaterThan(anchor.x));
-            Assert.That(crow.transform.position.y - locomotion.Snapshot.anchor.y,
-                Is.EqualTo(SandboxCreatureCheckpoint.PreviewOffset).Within(.001));
+            TestContext.WriteLine($"Wave {wave}: {population.Length} regular creatures, flying counts {string.Join("/", airCounts)}.");
 
-            double expectedHealth = crow.Health - 1;
-            crow.ReceiveDirectHealthDamage(1, origin: MatchDamageOrigin.Status);
-            crows[1].ReceiveDirectHealthDamage(crows[1].Health, origin: MatchDamageOrigin.Status);
-            Assert.That(encounter.CreatureLives.Contains(removedId), Is.False);
-            Assert.That(waves.Active.Total, Is.EqualTo(waveCreatureCount - 1));
+            var tracked = new List<(Combatant Actor, CreatureNavigation Movement, Vector3 Start, Vector3 Destination, double Health)>();
+            foreach (var actor in flying.GroupBy(value => value.MonsterGrade).Select(group => group.First()))
+            {
+                Assert.That(actor.GetComponent<UnityEngine.AI.NavMeshAgent>(), Is.Null);
+                Assert.That(encounter.CreatureLives.Contains(actor.WorldEntityId), Is.True);
+                var movement = actor.GetComponent<CreatureNavigation>();
+                var start = movement.Snapshot.anchor;
+                var right = start + Vector3.right * 20;
+                var destination = command.MinimapLayout.Bounds.Contains(MapRoute.Flat(right)) ? right : start + Vector3.left * 20;
+                Assert.That(movement.SetDestination(destination), Is.True);
+                Assert.That(movement.SetDestination(new Vector3(100000, 0, 100000)), Is.False);
+                double health = actor.Health - 1;
+                actor.ReceiveDirectHealthDamage(1, origin: MatchDamageOrigin.Status);
+                tracked.Add((actor, movement, start, destination, health));
+            }
+            yield return null;
+            var expected = tracked.Select(row => (Id: row.Actor.WorldEntityId, row.Destination, row.Health)).ToArray();
+            foreach (var row in tracked)
+            {
+                Assert.That(row.Movement.Snapshot.anchor, Is.Not.EqualTo(row.Start));
+                Assert.That(row.Actor.transform.position.y - row.Movement.Snapshot.anchor.y,
+                    Is.EqualTo(SandboxCreatureCheckpoint.PreviewOffset).Within(.001));
+            }
+            var groundId = ground.WorldEntityId;
 
             yield return SaveGeneratorAndReturn(profile, name);
             MapMatchCheckpoint saved;
             (command, saved) = ContinueGeneratorSave(profile, name);
             encounter = command.ActiveEncounter;
             Assert.That(saved.entities.version, Is.EqualTo(WorldCheckpoint.DirectWaveVersion));
-            var savedCrow = saved.entities.monsters.Single(row => row.id == id.ToString("N"));
-            Assert.That(savedCrow.source, Is.EqualTo(MonsterSpawnSource.Wave));
-            Assert.That(savedCrow.UsesDirectWaveMovement, Is.True);
-            Assert.That(savedCrow.destination, Is.EqualTo(destination));
-            crow = encounter.Actors.Single(actor => actor.WorldEntityId == id);
-            locomotion = crow.GetComponent<CreatureNavigation>();
-            Assert.That(locomotion.Snapshot.anchor, Is.EqualTo(savedCrow.position));
-            Assert.That(locomotion.Destination, Is.EqualTo(destination));
-            Assert.That(crow.Health, Is.EqualTo(expectedHealth));
-            Assert.That(encounter.CreatureLives.Contains(id), Is.True);
-            Assert.That(encounter.Actors.Any(actor => actor.WorldEntityId == removedId), Is.False);
+            Assert.That(encounter.SurvivalWaves.Snapshot.extendedLiveAirEnabled, Is.True);
+            foreach (var row in expected)
+            {
+                var savedCreature = saved.entities.monsters.Single(creature => creature.id == row.Id.ToString("N"));
+                Assert.That(savedCreature.source, Is.EqualTo(MonsterSpawnSource.Wave));
+                Assert.That(savedCreature.wave, Is.EqualTo(wave));
+                Assert.That(savedCreature.UsesDirectWaveMovement, Is.True);
+                Assert.That(savedCreature.destination, Is.EqualTo(row.Destination));
+                var creature = encounter.Actors.Single(actor => actor.WorldEntityId == row.Id);
+                var movement = creature.GetComponent<CreatureNavigation>();
+                Assert.That(movement.Snapshot.anchor, Is.EqualTo(savedCreature.position));
+                Assert.That(movement.Destination, Is.EqualTo(row.Destination));
+                Assert.That(creature.Health, Is.EqualTo(row.Health));
+                Assert.That(encounter.CreatureLives.Contains(row.Id), Is.True);
+                creature.ReceiveDirectHealthDamage(creature.Health, origin: MatchDamageOrigin.Status);
+                Assert.That(encounter.CreatureLives.Contains(row.Id), Is.False);
+            }
             ground = encounter.Actors.Single(actor => actor.WorldEntityId == groundId);
             Assert.That(ground.GetComponent<UnityEngine.AI.NavMeshAgent>().isOnNavMesh, Is.True);
             Assert.That(encounter.NeutralCreatures, Is.Empty);
-            Assert.That(encounter.SurvivalWaves.Active.Total, Is.EqualTo(waveCreatureCount - 1));
+            Assert.That(encounter.SurvivalWaves.Active.Total, Is.EqualTo(population.Length - 4));
+
+            bool Record(SurvivalWaveRun.SpawnRequest request)
+            {
+                selected.Add(request);
+                return true;
+            }
         }
 
         [UnityTest]

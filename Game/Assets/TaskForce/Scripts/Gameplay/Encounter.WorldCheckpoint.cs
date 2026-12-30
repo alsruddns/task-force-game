@@ -205,8 +205,7 @@ namespace TaskForce.Rts
             if (!CheckpointPoint(row.position, row.floor) ||
                 (row.hasDestination && !supportMap.Bounds.Contains(MapRoute.Flat(row.destination)))) return false;
             if (row.usesCatalog ? definition == null || definition.Grade != row.grade ||
-                (row.UsesDirectWaveMovement ? !definition.CanSpawnDirectWave || !waves.liveAirEnabled ||
-                    !SurvivalWaves.IsAirSubstitutionWave(row.wave) ||
+                (row.UsesDirectWaveMovement ? !SurvivalWaves.AllowsDirectWaveCreature(waves, row.wave, definition) ||
                     !row.DirectMovement.Fits(supportMap.Bounds) : !definition.CanSpawn) :
                 row.definition != Config.infected.id || row.grade != Config.infected.monsterGrade ||
                 row.source != MonsterSpawnSource.Independent) return false;

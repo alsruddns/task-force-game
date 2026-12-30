@@ -411,7 +411,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(liveRows.All(request => request.Monster.Habitat == MonsterHabitat.Ground &&
                     request.CanDispatchToFactory), Is.True);
                 Assert.That(previewRows.Where(request => request.Monster.Habitat != MonsterHabitat.Ground)
-                    .All(request => request.CanDispatchToFactory == (request.Monster.Id == "infected-crow")), Is.True);
+                    .All(request => request.CanDispatchToFactory == (request.Monster.Habitat == MonsterHabitat.Air)), Is.True);
                 Assert.That(liveRows.Count, Is.EqualTo(settings.waves[wave - 1].Total));
             }
         }
@@ -506,6 +506,45 @@ namespace TaskForce.Rts.Tests
                 Assert.That(resumed.Select(row => row.Monster.Id), Is.EqualTo(previous.Select(row => row.Monster.Id)));
                 Assert.That(actual.Count(row => row.Monster.Id == "infected-crow"), Is.EqualTo(wave == 3 ? 5 : 0));
                 Assert.That(actual.All(row => row.CanDispatchToFactory), Is.True);
+            }
+        }
+
+        [Test]
+        public void ExpandedLiveAirPreservesCrowOnlySaveAndLevelFourFallback()
+        {
+            var settings = new SurvivalWaveSettings
+            {
+                intervalSeconds = 300,
+                waves = Enumerable.Repeat(new WaveGradeCounts(15, 7, 7, 17), 3)
+                    .Append(new WaveGradeCounts(20, 0, 0, 0)).ToArray()
+            };
+            var catalog = MonsterCatalog.Live;
+            var expanded = new SurvivalWaveRun(settings, 121, Points(), catalog, enableExtendedLiveAir: true);
+            var crowOnly = new SurvivalWaveRun(settings, 121, Points(), catalog, enableLiveAir: true);
+            var restored = new SurvivalWaveRun(settings, 121, Points(), catalog, enableExtendedLiveAir: true);
+            Assert.That(restored.TryRestore(crowOnly.Snapshot), Is.True);
+            Assert.That(restored.Snapshot.extendedLiveAirEnabled, Is.False);
+
+            for (int wave = 1; wave <= 4; wave++)
+            {
+                var old = ReadWave(crowOnly, wave);
+                var resumed = ReadWave(restored, wave);
+                var current = ReadWave(expanded, wave);
+                Assert.That(resumed.Select(row => row.Monster.Id), Is.EqualTo(old.Select(row => row.Monster.Id)));
+                Assert.That(current.Select(row => row.Point.Id), Is.EqualTo(old.Select(row => row.Point.Id)));
+                Assert.That(current.Count, Is.EqualTo(settings.waves[wave - 1].Total));
+                var air = current.Where(row => row.Monster.Habitat == MonsterHabitat.Air).ToArray();
+                if (wave != 3)
+                {
+                    Assert.That(air, Is.Empty);
+                    continue;
+                }
+                foreach (var (id, count) in new[] { ("infected-crow", 5), ("mutant-bat", 2), ("flying-experiment", 2), ("storm-wyvern", 2) })
+                    Assert.That(air.Count(row => row.Monster.Id == id), Is.EqualTo(count), id);
+                Assert.That(current.Where(row => row.Grade == 4).GroupBy(row => row.Monster.Id)
+                    .Select(group => group.Count()), Is.All.EqualTo(2));
+                Assert.That(current.Count(row => row.Grade == 3), Is.EqualTo(10));
+                Assert.That(old.Count(row => row.Grade == 3), Is.EqualTo(12));
             }
         }
 

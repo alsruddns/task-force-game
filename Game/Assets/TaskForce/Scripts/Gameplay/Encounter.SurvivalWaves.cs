@@ -26,7 +26,7 @@ namespace TaskForce.Rts
             try
             {
                 SurvivalWaves = new SurvivalWaveRun(map.survivalWaves, matchSeed ^ WaveSeedSalt,
-                    candidates.ToArray(), MonsterCatalog.Live, enableLiveAir: true);
+                    candidates.ToArray(), MonsterCatalog.Live, enableExtendedLiveAir: true);
                 survivalSpawn = SpawnSurvivalWaveMonster;
             }
             catch (ArgumentException error)
@@ -40,7 +40,7 @@ namespace TaskForce.Rts
         internal bool SpawnSurvivalWaveMonster(SurvivalWaveRun.SpawnRequest request)
         {
             if (!request.CanDispatchToFactory || (request.Monster.CanSpawnDirectWave &&
-                SurvivalWaves?.CanIssueDirectWaveCreature(request.Wave) != true)) return false;
+                SurvivalWaves?.CanIssueDirectWaveCreature(request.Wave, request.Monster) != true)) return false;
             var enemy = request.Monster.CanSpawnDirectWave
                 ? SpawnDirectWaveCreature(request.Point.Position, request.Monster)
                 : SpawnResolved(request.Point.Position, monster: request.Monster);
