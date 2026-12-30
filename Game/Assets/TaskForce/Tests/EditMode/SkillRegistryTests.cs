@@ -44,6 +44,7 @@ namespace TaskForce.Rts.Tests
                 Is.EqualTo((100f, energy, 60d, contactHealthLoss)));
             Assert.That(ClassSkills.RiotBreakthroughWidth, Is.EqualTo(3));
             Assert.That(ClassSkills.RiotBreakthroughStun, Is.EqualTo(2));
+            Assert.That(ClassSkills.RiotBreakthroughPush, Is.EqualTo(3));
         }
 
         [Test]

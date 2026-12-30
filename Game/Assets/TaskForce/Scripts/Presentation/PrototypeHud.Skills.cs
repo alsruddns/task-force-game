@@ -146,7 +146,8 @@ namespace TaskForce.Rts
                     details = UiText.Get("SkillReconLeapTooltip", label, rank.Range, rank.Energy, rank.Cooldown);
                 else if (definition.Id == ClassSkills.RiotBreakthroughId)
                     details = UiText.Get("SkillRiotBreakthroughTooltip", label, rank.Range, rank.Energy, rank.Cooldown,
-                        ClassSkills.RiotBreakthroughWidth, rank.ContactHealthLoss, ClassSkills.RiotBreakthroughStun);
+                        ClassSkills.RiotBreakthroughWidth, rank.ContactHealthLoss, ClassSkills.RiotBreakthroughStun,
+                        ClassSkills.RiotBreakthroughPush);
                 else if (definition.Id == ClassSkills.FirstAidId)
                     details = UiText.Get("SkillMedicAidTooltip", label,
                         Math.Round(rank.Healing * ClassSkills.HealingMultiplier(actor.ClassRole,

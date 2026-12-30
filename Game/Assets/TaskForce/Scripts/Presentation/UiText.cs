@@ -629,7 +629,7 @@ namespace TaskForce.Rts
             ["SkillReloadReduction"] = ("Reload time −{0}%", "재장전 시간 −{0}%"),
             ["SkillFirepower"] = ("Firepower", "화력 강화"),
             ["SkillFirepowerRemaining"] = ("Firepower {0}s", "화력 강화 {0}초"),
-            ["SkillRiotBreakthroughTooltip"] = ("{0} · Move {1}m straight on clear ground\nBase {2} MP · Base CD {3}s\n{4}m path width · Monsters: {5} HP loss, {6}s stun", "{0} · 막힘 없는 지면을 {1}m 직선 이동\n기본 {2} MP · 기본 쿨타임 {3}초\n경로 폭 {4}m · 괴수 HP {5} 감소, {6}초 기절"),
+            ["SkillRiotBreakthroughTooltip"] = ("{0} · Move {1}m straight on clear ground\nBase {2} MP · Base CD {3}s\n{4}m path width · Monsters: {5} HP loss, {6}s stun, up to {7}m outward",  "{0} · 막힘 없는 지면을 {1}m 직선 이동\n기본 {2} MP · 기본 쿨타임 {3}초\n경로 폭 {4}m · 괴수 HP {5} 감소, {6}초 기절, 바깥쪽 최대 {7}m 이동"),
             ["SkillRiotBreakthrough"] = ("Breakthrough", "전선 돌파"),
             ["SkillRiotTraining"] = ("Riot training", "진압훈련"),
             ["ReconRadarMarker"] = ("Radar {0}s", "레이더 {0}초"),

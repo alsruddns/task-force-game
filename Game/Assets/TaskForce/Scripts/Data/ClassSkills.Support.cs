@@ -110,7 +110,7 @@ namespace TaskForce.Rts
             tryCommit: (actor, target, rank) => actor.InstallReconRadar(target.Point, target.Yaw, rank));
 
         internal const string RiotBreakthroughId = "riot-breakthrough";
-        internal const float RiotBreakthroughDistance = 100, RiotBreakthroughWidth = 3;
+        internal const float RiotBreakthroughDistance = 100, RiotBreakthroughWidth = 3, RiotBreakthroughPush = 3;
         internal const double RiotBreakthroughStun = 2;
         internal static readonly SkillDefinition RiotBreakthrough = new(RiotBreakthroughId, GrowthSkill.R, 1,
             SkillDelivery.Instant, SkillTargetKind.MapPoint, new SkillRankData[]

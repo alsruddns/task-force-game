@@ -105,6 +105,59 @@ namespace TaskForce.Rts
                 navigation.Agent.Warp(landing);
         }
 
+        internal bool TryPushRiotContact(NavMeshAgent agent, Vector2 direction, int floor)
+        {
+            if (agent == null || !agent.isOnNavMesh) return false;
+            Vector3 origin = agent.transform.position;
+            if (!InMap(origin) || !TryJumpFloor(origin, out int originFloor) || originFloor != floor) return false;
+
+            var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
+            var vector = new Vector3(direction.x, 0, direction.y);
+            float limit = ClassSkills.RiotBreakthroughPush;
+            int steps = Mathf.CeilToInt(limit / .5f);
+            float clear = 0;
+            Vector3 destination = origin;
+            for (int step = 1; step <= steps; step++)
+            {
+                float distance = limit * step / steps;
+                if (CanLand(distance, out var landing))
+                {
+                    clear = distance;
+                    destination = landing;
+                    continue;
+                }
+
+                // Refine the last clear point without crossing the first obstruction.
+                float blocked = distance;
+                for (int attempt = 0; attempt < 6; attempt++)
+                {
+                    float probe = (clear + blocked) * .5f;
+                    if (CanLand(probe, out landing))
+                    {
+                        clear = probe;
+                        destination = landing;
+                    }
+                    else blocked = probe;
+                }
+                break;
+            }
+
+            return clear > 0 && agent.Warp(destination);
+
+            bool CanLand(float distance, out Vector3 landing)
+            {
+                landing = default;
+                var requested = origin + vector * distance;
+                if (!InMap(requested) || !NavMesh.SamplePosition(requested, out var hit, .3f, filter) ||
+                    !InMap(hit.position) || (MapRoute.Flat(hit.position) - MapRoute.Flat(requested)).sqrMagnitude > .0001f ||
+                    !TryJumpFloor(hit.position, out int landingFloor) || landingFloor != floor ||
+                    NavMesh.Raycast(origin, hit.position, out _, filter) ||
+                    !HasJumpClearance(agent, origin, hit.position, sameFloor: true)) return false;
+                landing = hit.position;
+                return true;
+            }
+        }
+
         private bool TrySameFloorDirectMove(UnitNavigation navigation, Vector3 from, Vector3 clicked, float range,
             out Vector3 landing, out int floor)
         {

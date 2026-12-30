@@ -80,6 +80,7 @@ namespace TaskForce.Rts
             int floor = floorRules.FloorAt(origin);
             double now = Time.timeAsDouble;
             float halfWidth = ClassSkills.RiotBreakthroughWidth * .5f;
+            var right = new Vector2(segment.y, -segment.x).normalized;
             var contacted = new System.Collections.Generic.HashSet<Guid>();
             foreach (var creature in encounter.Actors.ToArray())
             {
@@ -94,7 +95,10 @@ namespace TaskForce.Rts
 
                 creature.ApplyDamage(CombatDamage.Route(DamageKind.DirectHealth, rank.ContactHealthLoss,
                     creature.Shield, creature.health), source: squadMember, origin: MatchDamageOrigin.Actor);
-                if (creature.Alive) creature.ApplyGameStun(now, ClassSkills.RiotBreakthroughStun);
+                if (!creature.Alive) continue;
+                creature.ApplyGameStun(now, ClassSkills.RiotBreakthroughStun);
+                // An exact centerline contact consistently goes to the caster's right.
+                floorRules.TryPushRiotContact(creature.agent, Vector2.Dot(offset, right) < 0 ? -right : right, floor);
             }
             return true;
         }

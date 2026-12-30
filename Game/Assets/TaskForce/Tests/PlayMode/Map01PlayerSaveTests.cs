@@ -5810,6 +5810,17 @@ namespace TaskForce.Rts.Tests
             var inside = SpawnStillCreature(start + Vector3.forward * 20 + Vector3.right * 1.49f);
             var outside = SpawnStillCreature(start + Vector3.forward * 20 + Vector3.right * 1.51f);
             var beyond = SpawnStillCreature(start + Vector3.forward * 101);
+            var center = SpawnStillCreature(start + Vector3.forward * 40);
+            var left = SpawnStillCreature(start + Vector3.forward * 60 + Vector3.left);
+            float mapEdge = -Map01Layout.Width * .5f;
+            var edge = SpawnStillCreature(new Vector3(mapEdge + 1.5f, start.y, start.z));
+            float edgeStart = edge.transform.position.x;
+            Assert.That(encounter.PlacementFloors.TryPushRiotContact(edge.GetComponent<NavMeshAgent>(), Vector2.left, 1), Is.True);
+            Assert.That(edge.transform.position.x, Is.GreaterThanOrEqualTo(mapEdge).And.LessThan(edgeStart));
+            Assert.That(edgeStart - edge.transform.position.x, Is.LessThan(3));
+            var insideBefore = inside.transform.position;
+            var centerBefore = center.transform.position;
+            var leftBefore = left.transform.position;
             var insideId = inside.WorldEntityId;
             double initialHp = inside.Health;
             double energy = actor.Energy;
@@ -5840,12 +5851,30 @@ namespace TaskForce.Rts.Tests
 
             Assert.That(inside.Health, Is.EqualTo(initialHp));
             Assert.That(inside.IsStunned(Time.timeAsDouble), Is.False);
+            Assert.That(inside.transform.position, Is.EqualTo(insideBefore));
+            Assert.That(center.transform.position, Is.EqualTo(centerBefore));
+            Assert.That(left.transform.position, Is.EqualTo(leftBefore));
+            Assert.That(encounter.WorldTime.TryRestore(WorldTimeState.At(WorldClock.AtHour(3))), Is.True);
             int floor = encounter.PlacementFloors.FloorAt(start);
             double contactTime = Time.timeAsDouble;
             int duplicateIndex = encounter.Actors.Count;
             encounter.Actors.Add(inside);
+            var sideWall = new GameObject("Side displacement wall") { layer = LayerMask.NameToLayer("Obstacle") };
+            sideWall.transform.position = leftBefore + Vector3.left * 1.75f + Vector3.up;
+            sideWall.AddComponent<BoxCollider>().size = new Vector3(.2f, 2, 2);
+            Physics.SyncTransforms();
             try { Assert.That(Cast(direction), Is.EqualTo(SkillResult.Applied)); }
-            finally { encounter.Actors.RemoveAt(duplicateIndex); }
+            finally
+            {
+                encounter.Actors.RemoveAt(duplicateIndex);
+                Object.DestroyImmediate(sideWall);
+            }
+
+            Assert.That(inside.transform.position.x - insideBefore.x, Is.EqualTo(3).Within(.01));
+            Assert.That(center.transform.position.x - centerBefore.x, Is.EqualTo(3).Within(.01));
+            Assert.That(leftBefore.x - left.transform.position.x, Is.GreaterThan(0).And.LessThan(1.65));
+            Assert.That(left.transform.position.z, Is.EqualTo(leftBefore.z).Within(.01));
+            Assert.That(left.Health, Is.EqualTo(initialHp - 300));
             Assert.That(inside.Health, Is.EqualTo(initialHp - 300));
             Assert.That(inside.IsStunned(contactTime + 1.99), Is.True);
             Assert.That(inside.IsStunned(contactTime + 2), Is.False);
@@ -5862,6 +5891,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(actor.Energy, Is.EqualTo(energy - 50));
 
             var landed = member.transform.position;
+            var displaced = inside.transform.position;
             const string saveName = "Breakthrough position";
             yield return SaveGeneratorAndReturn(profile, saveName);
             MapMatchCheckpoint saved;
@@ -5876,6 +5906,9 @@ namespace TaskForce.Rts.Tests
             var restored = command.ActiveEncounter.Actors.Single(creature => creature.WorldEntityId == insideId);
             var savedCreature = saved.entities.monsters.Single(creature => creature.id == insideId.ToString("N"));
             Assert.That(restored.Health, Is.EqualTo(initialHp - 300));
+            Assert.That(restored.transform.position, Is.EqualTo(displaced));
+            Assert.That(command.ActiveEncounter.WorldTime.IsNight, Is.True);
+            Assert.That(command.ActiveEncounter.WorldTime.Snapshot.cycleSeconds, Is.EqualTo(saved.world.cycleSeconds));
             Assert.That(savedCreature.stun, Is.GreaterThan(0).And.LessThanOrEqualTo(2));
             Assert.That(restored.IsStunned(Time.timeAsDouble), Is.True);
 
