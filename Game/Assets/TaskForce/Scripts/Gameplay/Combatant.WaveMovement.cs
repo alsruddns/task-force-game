@@ -8,21 +8,23 @@ namespace TaskForce.Rts
     public sealed partial class Combatant
     {
         private double nextWaveSelection;
-        private double reaperLeapReadyAt, reaperLeapRetryAt;
+        private double creatureLeapReadyAt, creatureLeapRetryAt;
 
-        internal bool TryAdvanceReaperLeap(double now)
+        internal bool TryAdvanceCreatureLeap(double now)
         {
-            var floors = encounter?.PlacementFloors;
-            if (Monster?.Id != Map01MonsterDesignCatalog.ReaperId || !CanReceiveMatchEffects || ActionBlocked ||
-                IsStunned(now) || (Current is not (Order.Move or Order.Hunt)) || now < reaperLeapReadyAt ||
-                now < reaperLeapRetryAt || floors == null || !creatureNavigation.HasLeapPath) return false;
+            var id = Monster?.Id;
+            if (Map01MonsterDesignCatalog.LeapMovement(id) is not { } leap ||
+                !CanReceiveMatchEffects || ActionBlocked || IsStunned(now) ||
+                (Current != Order.Move && (id != Map01MonsterDesignCatalog.ReaperId || Current != Order.Hunt)) ||
+                now < creatureLeapReadyAt || now < creatureLeapRetryAt ||
+                encounter?.PlacementFloors is not MapFloorRules floors || !creatureNavigation.HasLeapPath) return false;
 
-            if (!creatureNavigation.TryLeapAlongPath(floors, Map01MonsterDesignCatalog.ReaperLeapRange))
+            if (!creatureNavigation.TryLeapAlongPath(floors, leap.Range))
             {
-                reaperLeapRetryAt = now + encounter.Config.repath;
+                creatureLeapRetryAt = now + encounter.Config.repath;
                 return false;
             }
-            reaperLeapReadyAt = now + Map01MonsterDesignCatalog.ReaperLeapCooldown;
+            creatureLeapReadyAt = now + leap.Cooldown;
             return true;
         }
         private Dictionary<Combatant, double> wavePathRetries;

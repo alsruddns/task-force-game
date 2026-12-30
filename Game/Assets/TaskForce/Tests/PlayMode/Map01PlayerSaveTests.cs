@@ -16019,8 +16019,10 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator RegularWaveReaperLeapsAlongAssignedPathAndContinuesCooldown()
+        public IEnumerator RegularWaveCreatureLeapsAlongAssignedPathAndContinuesCooldown(
+            [Values(Map01MonsterDesignCatalog.ReaperId, Map01MonsterDesignCatalog.ColossusId)] string definition)
         {
+            double cooldown = definition == Map01MonsterDesignCatalog.ReaperId ? 45 : 30;
             var previousDelta = Time.captureDeltaTime;
             try
             {
@@ -16035,18 +16037,18 @@ namespace TaskForce.Rts.Tests
                 yield return null;
                 var encounter = command.ActiveEncounter;
                 SkipRoamingFixture(encounter);
-                var (wave, _) = SpawnRegularWaveFixture(command, Map01MonsterDesignCatalog.ReaperId);
+                var (wave, _) = SpawnRegularWaveFixture(command, definition);
                 foreach (var actor in encounter.Actors) actor.SetOrder(Order.Stop);
-                var reaper = encounter.Actors.First(actor => actor.SpawnWave == wave &&
-                    actor.Monster?.Id == Map01MonsterDesignCatalog.ReaperId);
-                var id = reaper.WorldEntityId;
-                var agent = reaper.GetComponent<UnityEngine.AI.NavMeshAgent>();
-                var motor = reaper.GetComponent<CreatureNavigation>();
+                var creature = encounter.Actors.First(actor => actor.SpawnWave == wave &&
+                    actor.Monster?.Id == definition);
+                var id = creature.WorldEntityId;
+                var agent = creature.GetComponent<UnityEngine.AI.NavMeshAgent>();
+                var motor = creature.GetComponent<CreatureNavigation>();
                 Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var origin), Is.True);
                 Assert.That(agent.Warp(origin), Is.True);
-                origin = reaper.transform.position;
-                double health = reaper.CurrentHealth;
-                Assert.That(reaper.TryAdvanceReaperLeap(Time.timeAsDouble), Is.False);
+                origin = creature.transform.position;
+                double health = creature.CurrentHealth;
+                Assert.That(creature.TryAdvanceCreatureLeap(Time.timeAsDouble), Is.False);
                 Assert.That(encounter.PlacementFloors.TryPrepareCreatureLeap(agent, origin,
                     origin + Vector3.up * 20, 15, out _), Is.False);
                 Assert.That(encounter.PlacementFloors.TryPrepareCreatureLeap(agent, origin,
@@ -16070,48 +16072,48 @@ namespace TaskForce.Rts.Tests
                 }
 
                 var requested = origin + Vector3.forward * 42;
-                reaper.SetOrder(Order.Move);
+                creature.SetOrder(Order.Move);
                 Assert.That(motor.SetDestination(requested), Is.True);
-                Assert.That(reaper.Target, Is.Null);
-                var previous = reaper.transform.position;
+                Assert.That(creature.Target, Is.Null);
+                var previous = creature.transform.position;
                 float limit = Time.realtimeSinceStartup + 5;
-                while (reaper.CaptureMonster(Time.timeAsDouble, 1).reaperLeapRemaining == 0 &&
+                while (creature.CaptureMonster(Time.timeAsDouble, 1).creatureLeapRemaining == 0 &&
                     Time.realtimeSinceStartup < limit)
                 {
-                    previous = reaper.transform.position;
+                    previous = creature.transform.position;
                     yield return null;
                 }
-                var current = reaper.CaptureMonster(Time.timeAsDouble, 1);
-                Assert.That(current.reaperLeapRemaining, Is.EqualTo(45).Within(.05));
+                var current = creature.CaptureMonster(Time.timeAsDouble, 1);
+                Assert.That(current.creatureLeapRemaining, Is.EqualTo(cooldown).Within(.05));
                 Assert.That(current.hasDestination, Is.True, "The landing frame must already be saveable.");
-                Assert.That(Vector3.Distance(previous, reaper.transform.position), Is.InRange(10, 15.5));
+                Assert.That(Vector3.Distance(previous, creature.transform.position), Is.InRange(10, 15.5));
                 Assert.That(motor.Destination, Is.EqualTo(requested));
-                Assert.That(reaper.CurrentHealth, Is.EqualTo(health));
-                Assert.That(reaper.TryAdvanceReaperLeap(Time.timeAsDouble), Is.False);
+                Assert.That(creature.CurrentHealth, Is.EqualTo(health));
+                Assert.That(creature.TryAdvanceCreatureLeap(Time.timeAsDouble), Is.False);
 
-                const string saveName = "Reaper movement cooldown";
+                string saveName = definition + " movement cooldown";
                 yield return SaveGeneratorAndReturn(profile, saveName);
                 MapMatchCheckpoint saved;
                 (command, saved) = ContinueGeneratorSave(profile, saveName);
                 encounter = command.ActiveEncounter;
-                reaper = encounter.Actors.Single(actor => actor.WorldEntityId == id);
-                motor = reaper.GetComponent<CreatureNavigation>();
+                creature = encounter.Actors.Single(actor => actor.WorldEntityId == id);
+                motor = creature.GetComponent<CreatureNavigation>();
                 var restored = saved.entities.monsters.Single(row => row.id == id.ToString("N"));
                 Assert.That(restored.hasDestination, Is.True);
-                Assert.That(restored.reaperLeapRemaining, Is.InRange(44, 45));
-                Assert.That(reaper.CaptureMonster(Time.timeAsDouble, restored.floor).reaperLeapRemaining,
-                    Is.EqualTo(restored.reaperLeapRemaining).Within(.01));
+                Assert.That(restored.creatureLeapRemaining, Is.InRange(cooldown - 1, cooldown));
+                Assert.That(creature.CaptureMonster(Time.timeAsDouble, restored.floor).creatureLeapRemaining,
+                    Is.EqualTo(restored.creatureLeapRemaining).Within(.01));
                 Assert.That(motor.Destination, Is.EqualTo(restored.destination));
-                Assert.That(reaper.CurrentHealth, Is.EqualTo(health));
-                double readyAt = Time.timeAsDouble + restored.reaperLeapRemaining;
+                Assert.That(creature.CurrentHealth, Is.EqualTo(health));
+                double readyAt = Time.timeAsDouble + restored.creatureLeapRemaining;
                 limit = Time.realtimeSinceStartup + 5;
                 while (!motor.HasLeapPath && Time.realtimeSinceStartup < limit) yield return null;
                 Assert.That(motor.HasLeapPath, Is.True);
-                Assert.That(reaper.TryAdvanceReaperLeap(readyAt - .01), Is.False);
-                var beforeSecondLeap = reaper.transform.position;
-                Assert.That(reaper.TryAdvanceReaperLeap(readyAt), Is.True);
-                Assert.That(Vector3.Distance(beforeSecondLeap, reaper.transform.position), Is.GreaterThan(0).And.LessThanOrEqualTo(15));
-                Assert.That(reaper.CurrentHealth, Is.EqualTo(health));
+                Assert.That(creature.TryAdvanceCreatureLeap(readyAt - .01), Is.False);
+                var beforeSecondLeap = creature.transform.position;
+                Assert.That(creature.TryAdvanceCreatureLeap(readyAt), Is.True);
+                Assert.That(Vector3.Distance(beforeSecondLeap, creature.transform.position), Is.GreaterThan(0).And.LessThanOrEqualTo(15));
+                Assert.That(creature.CurrentHealth, Is.EqualTo(health));
             }
             finally
             {
@@ -16120,8 +16122,10 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator RegularWaveReaperLeapsUpAndDownAcrossLayeredAnnexAndContinuesCooldown()
+        public IEnumerator RegularWaveCreatureLeapsUpAndDownAcrossLayeredAnnexAndContinuesCooldown(
+            [Values(Map01MonsterDesignCatalog.ReaperId, Map01MonsterDesignCatalog.ColossusId)] string definition)
         {
+            double cooldown = definition == Map01MonsterDesignCatalog.ReaperId ? 45 : 30;
             float previousDelta = Time.captureDeltaTime;
             GameObject wall = null;
             RtsPrototypeSettings matchSettings = null;
@@ -16150,13 +16154,13 @@ namespace TaskForce.Rts.Tests
                 yield return null;
                 var encounter = command.ActiveEncounter;
                 SkipRoamingFixture(encounter);
-                var (wave, _) = SpawnRegularWaveFixture(command, Map01MonsterDesignCatalog.ReaperId);
+                var (wave, _) = SpawnRegularWaveFixture(command, definition);
                 foreach (var actor in encounter.Actors) actor.SetOrder(Order.Stop);
-                var reaper = encounter.Actors.First(actor => actor.SpawnWave == wave &&
-                    actor.Monster?.Id == Map01MonsterDesignCatalog.ReaperId);
-                var id = reaper.WorldEntityId;
-                var agent = reaper.GetComponent<NavMeshAgent>();
-                var motor = reaper.GetComponent<CreatureNavigation>();
+                var creature = encounter.Actors.First(actor => actor.SpawnWave == wave &&
+                    actor.Monster?.Id == definition);
+                var id = creature.WorldEntityId;
+                var agent = creature.GetComponent<NavMeshAgent>();
+                var motor = creature.GetComponent<CreatureNavigation>();
                 var floors = encounter.PlacementFloors;
                 var layout = Resources.FindObjectsOfTypeAll<Map01Layout>()[0];
                 var annex = layout.AnnexOrigin;
@@ -16166,7 +16170,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(floors.FloorAt(ground.position), Is.EqualTo(1));
                 Assert.That(floors.FloorAt(deck.position), Is.EqualTo(2));
                 Assert.That(agent.Warp(ground.position), Is.True);
-                double health = reaper.CurrentHealth;
+                double health = creature.CurrentHealth;
                 Assert.That(floors.TryPrepareCreatureLeap(agent, ground.position, deck.position, 15, out _), Is.True);
                 Assert.That(floors.TryPrepareCreatureLeap(agent, ground.position, deck.position, 5, out _), Is.False);
 
@@ -16179,41 +16183,41 @@ namespace TaskForce.Rts.Tests
                 wall.SetActive(false);
                 Physics.SyncTransforms();
 
-                reaper.SetOrder(Order.Move);
+                creature.SetOrder(Order.Move);
                 Assert.That(motor.SetDestination(deck.position), Is.True);
                 float limit = Time.realtimeSinceStartup + 5;
-                while (reaper.CaptureMonster(Time.timeAsDouble, 1).reaperLeapRemaining == 0 &&
+                while (creature.CaptureMonster(Time.timeAsDouble, 1).creatureLeapRemaining == 0 &&
                     Time.realtimeSinceStartup < limit) yield return null;
-                Assert.That(floors.FloorAt(reaper.transform.position), Is.EqualTo(2));
-                Assert.That(Vector3.Distance(reaper.transform.position, deck.position), Is.LessThan(.05f));
-                Assert.That(reaper.CurrentHealth, Is.EqualTo(health));
-                Assert.That(reaper.CaptureMonster(Time.timeAsDouble, 2).reaperLeapRemaining, Is.EqualTo(45).Within(.05));
+                Assert.That(floors.FloorAt(creature.transform.position), Is.EqualTo(2));
+                Assert.That(Vector3.Distance(creature.transform.position, deck.position), Is.LessThan(.05f));
+                Assert.That(creature.CurrentHealth, Is.EqualTo(health));
+                Assert.That(creature.CaptureMonster(Time.timeAsDouble, 2).creatureLeapRemaining, Is.EqualTo(cooldown).Within(.05));
 
-                const string saveName = "Reaper layered annex";
+                string saveName = definition + " layered annex";
                 yield return SaveGeneratorAndReturn(profile, saveName);
                 MapMatchCheckpoint saved;
                 (command, saved) = ContinueGeneratorSave(profile, saveName);
                 encounter = command.ActiveEncounter;
                 Assert.That(encounter, Is.Not.Null);
-                reaper = encounter.Actors.Single(actor => actor.WorldEntityId == id);
-                motor = reaper.GetComponent<CreatureNavigation>();
+                creature = encounter.Actors.Single(actor => actor.WorldEntityId == id);
+                motor = creature.GetComponent<CreatureNavigation>();
                 floors = encounter.PlacementFloors;
                 var restored = saved.entities.monsters.Single(row => row.id == id.ToString("N"));
                 Assert.That(restored.floor, Is.EqualTo(2));
-                Assert.That(floors.FloorAt(reaper.transform.position), Is.EqualTo(2));
-                Assert.That(restored.reaperLeapRemaining, Is.InRange(44, 45));
+                Assert.That(floors.FloorAt(creature.transform.position), Is.EqualTo(2));
+                Assert.That(restored.creatureLeapRemaining, Is.InRange(cooldown - 1, cooldown));
 
-                double readyAt = Time.timeAsDouble + restored.reaperLeapRemaining;
-                reaper.SetOrder(Order.Move);
+                double readyAt = Time.timeAsDouble + restored.creatureLeapRemaining;
+                creature.SetOrder(Order.Move);
                 Assert.That(motor.SetDestination(ground.position), Is.True);
                 limit = Time.realtimeSinceStartup + 5;
                 while (!motor.HasLeapPath && Time.realtimeSinceStartup < limit) yield return null;
                 Assert.That(motor.HasLeapPath, Is.True);
-                Assert.That(reaper.TryAdvanceReaperLeap(readyAt - .01), Is.False);
-                Assert.That(reaper.TryAdvanceReaperLeap(readyAt), Is.True);
-                Assert.That(floors.FloorAt(reaper.transform.position), Is.EqualTo(1));
-                Assert.That(Vector3.Distance(reaper.transform.position, ground.position), Is.LessThan(.05f));
-                Assert.That(reaper.CurrentHealth, Is.EqualTo(health));
+                Assert.That(creature.TryAdvanceCreatureLeap(readyAt - .01), Is.False);
+                Assert.That(creature.TryAdvanceCreatureLeap(readyAt), Is.True);
+                Assert.That(floors.FloorAt(creature.transform.position), Is.EqualTo(1));
+                Assert.That(Vector3.Distance(creature.transform.position, ground.position), Is.LessThan(.05f));
+                Assert.That(creature.CurrentHealth, Is.EqualTo(health));
             }
             finally
             {

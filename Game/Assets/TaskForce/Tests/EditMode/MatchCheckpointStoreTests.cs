@@ -18,14 +18,38 @@ namespace TaskForce.Rts.Tests
             const string legacy = "{\"definition\":\"reaper\",\"usesCatalog\":true,\"floor\":1," +
                 "\"grade\":3,\"generation\":1,\"health\":3500,\"maximum\":3500}";
             var row = JsonUtility.FromJson<MonsterCheckpoint>(legacy);
-            Assert.That(row.reaperLeapRemaining, Is.Zero);
+            Assert.That(row.creatureLeapRemaining, Is.Zero);
             Assert.That(row.Valid, Is.True);
-            row.reaperLeapRemaining = 45;
+            var legacyWithCooldown = legacy.Replace("}", ",\"reaperLeapRemaining\":19.5}");
+            row = JsonUtility.FromJson<MonsterCheckpoint>(legacyWithCooldown);
+            Assert.That(row.RemainingCreatureLeap, Is.EqualTo(19.5));
             Assert.That(row.Valid, Is.True);
-            row.reaperLeapRemaining = 46;
+            row.creatureLeapRemaining = 20;
+            Assert.That(row.Valid, Is.False, "The legacy and current cooldown cannot both be active.");
+            row.reaperLeapRemaining = 0;
+            row.creatureLeapRemaining = 45;
+            Assert.That(row.Valid, Is.True);
+            row.creatureLeapRemaining = 46;
             Assert.That(row.Valid, Is.False);
-            row.reaperLeapRemaining = 1;
+            row.creatureLeapRemaining = 1;
             row.definition = "titan";
+            Assert.That(row.Valid, Is.False);
+        }
+
+        [Test]
+        public void ColossusLeapCooldownUsesItsOwnLimitAndRestoresThroughJson()
+        {
+            const string data = "{\"definition\":\"colossus\",\"usesCatalog\":true,\"floor\":1," +
+                "\"grade\":4,\"generation\":1,\"health\":60000,\"maximum\":60000,\"creatureLeapRemaining\":30}";
+            var row = JsonUtility.FromJson<MonsterCheckpoint>(data);
+            Assert.That(row.Valid, Is.True);
+            Assert.That(row.creatureLeapRemaining, Is.EqualTo(30));
+            row = JsonUtility.FromJson<MonsterCheckpoint>(JsonUtility.ToJson(row));
+            Assert.That(row.creatureLeapRemaining, Is.EqualTo(30));
+            row.creatureLeapRemaining = 30.01;
+            Assert.That(row.Valid, Is.False);
+            row.creatureLeapRemaining = 0;
+            row.reaperLeapRemaining = 30;
             Assert.That(row.Valid, Is.False);
         }
 

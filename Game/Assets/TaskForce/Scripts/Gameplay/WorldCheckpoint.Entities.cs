@@ -47,7 +47,7 @@ namespace TaskForce.Rts
             nextPath = (float)(now + saved.repathRemaining);
             nextHoldScan = (float)(now + saved.holdRemaining);
             stunnedUntil = now + saved.stun;
-            reaperLeapReadyAt = CheckpointNumber.Deadline(saved.reaperLeapRemaining, now);
+            creatureLeapReadyAt = CheckpointNumber.Deadline(saved.RemainingCreatureLeap, now);
             healthVulnerability = saved.vulnerability;
             healthVulnerabilityUntil = now + saved.vulnerabilityRemaining;
             suppressionUntil = now + saved.suppression;
@@ -93,7 +93,7 @@ namespace TaskForce.Rts
                 attackRemaining = CheckpointNumber.Remaining(nextHit, now), repathRemaining = CheckpointNumber.Remaining(nextPath, now),
                 holdRemaining = CheckpointNumber.Remaining(nextHoldScan, now), stun = CheckpointNumber.Remaining(stunnedUntil, now),
                 creatureIdleSeconds = CaptureCreatureIdle(now),
-                reaperLeapRemaining = CheckpointNumber.Remaining(reaperLeapReadyAt, now),
+                creatureLeapRemaining = CheckpointNumber.Remaining(creatureLeapReadyAt, now),
                 suppression = CheckpointNumber.Remaining(suppressionUntil, now),
                 suppressionFraction = suppressionUntil > now ? suppression : 0,
                 vulnerability = healthVulnerabilityUntil > now ? healthVulnerability : 0,

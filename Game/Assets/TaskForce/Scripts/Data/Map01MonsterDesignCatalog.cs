@@ -9,9 +9,15 @@ namespace TaskForce.Rts
     // Approved design data. The live catalog selects which existing definitions to use.
     internal static class Map01MonsterDesignCatalog
     {
-        internal const string ReaperId = "reaper";
-        internal const float ReaperLeapRange = 15;
-        internal const double ReaperLeapCooldown = 45;
+        internal const string ReaperId = "reaper", ColossusId = "colossus";
+
+        internal static (float Range, double Cooldown)? LeapMovement(string id) => id switch
+        {
+            ReaperId => (15, 45),
+            ColossusId => (15, 30),
+            _ => null
+        };
+
         private static readonly float[] GradeIntervals = { 1.2f, 1.3f, 1.5f, 2f };
         private static readonly ReadOnlyDictionary<string, Map01MonsterDesign> ById = Index(new Map01MonsterDesign[]
         {
@@ -47,7 +53,7 @@ namespace TaskForce.Rts
             new("alpha-predator", 4, 18000, 220, 260, 3f, 40, 25),
             new("hive-mother", 4, 35000, 200, 230, 3.1f, 50, 30, summonCount: 100, summonInterval: 60),
             new("storm-wyvern", 4, 20000, 220, 260, 3.1f, 35, 25, habitat: Air),
-            new("colossus", 4, 60000, 250, 300, 3f, 80, 30),
+            new(ColossusId, 4, 60000, 250, 300, 3f, 80, 30),
             new("leviathan", 4, 45000, 230, 280, 3f, 45, 25),
             new("mentalis", 4, 15000, 200, 240, 3f, 35, 20),
             new("abyss-worm", 4, 30000, null, null, 3f, 50, 30, habitat: Underground, size: Colossal, bodyLengthMeters: 25f)
