@@ -1,0 +1,141 @@
+using System;
+using System.Linq;
+
+namespace TaskForce.Rts
+{
+    internal sealed class DevelopmentDemolition
+    {
+        internal const string RoleId = "demolition-specialist";
+        private static readonly int[] WValues = { 2000, 2500, 3000, 3500 };
+        private static readonly int[] EValues = { 1500, 2000, 2500, 3000 };
+        private static readonly int[] RValues = { 9000, 12000, 15000, 17000 };
+        private readonly int baseHealth, baseEnergy;
+        private readonly float baseMove;
+        private SkillRecharge selfAid = new();
+        private double clock;
+
+        internal UnitProgression Progression { get; }
+        internal int MaximumHealth => baseHealth + Progression.AttributeRank(GrowthAttribute.Health) * GrowthInvestment.VitalPerRank;
+        internal int MaximumEnergy => baseEnergy + Progression.AttributeRank(GrowthAttribute.Energy) * GrowthInvestment.VitalPerRank +
+            (Training >= 4 ? 50 : 0);
+        internal float Move => baseMove + Progression.AttributeRank(GrowthAttribute.Mobility) * GrowthInvestment.MovementStatPerRank;
+        internal double HealthRecovery => MatchCoreRules.RecoveryPerSecond +
+            Progression.AttributeRank(GrowthAttribute.Health) * GrowthInvestment.RecoveryPerRank;
+        internal double EnergyRecovery => MatchCoreRules.RecoveryPerSecond +
+            Progression.AttributeRank(GrowthAttribute.Energy) * GrowthInvestment.RecoveryPerRank + (Training >= 4 ? .5 : 0);
+        internal double Health { get; private set; }
+        internal double Energy { get; private set; }
+        internal int AreaEffectBonusPercent => Progression.SkillRank(GrowthSkill.Q) * 5;
+        internal int InstallationEffectBonus => Training >= 3 ? 500 : 0;
+        internal double InstallationRechargeSeconds => Training >= 2 ? 45 : 60;
+        internal static (bool AvailableByDesign, bool RequiresSkillPoint) RecoveryPreview(string role) =>
+            (role is RoleId or "engineer", false);
+        private int Training => Progression.SkillRank(GrowthSkill.Training);
+
+        internal DevelopmentDemolition(double now = 0) : this(MatchCoreRules.NewProgression(), now) { }
+
+        private DevelopmentDemolition(UnitProgression progress, double now)
+        {
+            if (!CheckpointNumber.Time(now)) throw new ArgumentOutOfRangeException(nameof(now));
+            var stats = DevelopmentRoleCatalog.Roles.First(entry => entry.Id == RoleId).ApprovedStats;
+            baseHealth = stats.Health.Value;
+            baseEnergy = stats.Energy.Value;
+            baseMove = stats.Move.Value;
+            Progression = progress;
+            clock = now;
+            Health = MaximumHealth;
+            Energy = MaximumEnergy;
+        }
+
+        internal bool AdvanceTo(double now)
+        {
+            if (!CheckpointNumber.Time(now) || now < clock) return false;
+            if (Health > 0)
+            {
+                Health = Math.Min(MaximumHealth, Health + (now - clock) * HealthRecovery);
+                Energy = Math.Min(MaximumEnergy, Energy + (now - clock) * EnergyRecovery);
+            }
+            clock = now;
+            return true;
+        }
+
+        internal InvestmentResult InvestSkill(GrowthSkill skill, int expectedRank, double now) =>
+            AdvanceTo(now) && Health > 0 ? Progression.InvestSkill(skill, expectedRank) : InvestmentResult.Inactive;
+
+        internal InvestmentResult InvestAttribute(GrowthAttribute attribute, int expectedRank, double now)
+        {
+            if (!AdvanceTo(now) || Health <= 0) return InvestmentResult.Inactive;
+            var result = Progression.InvestAttribute(attribute, expectedRank);
+            if (result != InvestmentResult.Applied) return result;
+            if (attribute == GrowthAttribute.Health) Health = Math.Min(MaximumHealth, Health + GrowthInvestment.VitalPerRank);
+            if (attribute == GrowthAttribute.Energy) Energy = Math.Min(MaximumEnergy, Energy + GrowthInvestment.VitalPerRank);
+            Progression.PublishInvestment();
+            return result;
+        }
+
+        internal void ApplyResolvedHealthLoss(double amount, double now)
+        {
+            if (double.IsFinite(amount) && amount > 0 && AdvanceTo(now))
+                Health = Math.Max(0, Health - amount);
+        }
+
+        internal bool TrySelfAid(double now)
+        {
+            if (!AdvanceTo(now) || Training < 1 || Health <= 0 || Health >= MaximumHealth ||
+                !SkillCatalog.SelfAid.TryRank(Progression, out var data)) return false;
+            selfAid.Update(clock, 1, data.Cooldown);
+            if (Energy < data.Energy || !selfAid.CanSpend(clock)) return false;
+            Energy -= data.Energy;
+            selfAid.Spend(clock, data.Cooldown);
+            Health = Math.Min(MaximumHealth, Health + data.Healing);
+            return true;
+        }
+
+        // Read-only game definitions. No placement, recovery, or effect command is registered.
+        internal (SkillRankData Rank, int InitialCharges, GameDamageType? Type)? Preview(GrowthSkill skill)
+        {
+            int rank = Progression.SkillRank(skill);
+            if (rank <= 0) return null;
+            return skill switch
+            {
+                GrowthSkill.Q => (new SkillRankData(0, 0, passiveEffectBonus: AreaEffectBonusPercent / 100d), 0, null),
+                GrowthSkill.W => (InstallationRank(WValues[rank - 1]), 2, GameDamageType.Explosive),
+                GrowthSkill.E => (InstallationRank(EValues[rank - 1]), 2, GameDamageType.Explosive),
+                GrowthSkill.R => (new SkillRankData(100, 300, areaRadius: 70, areaHealthLoss: RValues[rank - 1]), 0, null),
+                _ => null
+            };
+        }
+
+        private SkillRankData InstallationRank(int hpValue) =>
+            new(40, InstallationRechargeSeconds, charges: 2, areaHealthLoss: hpValue);
+
+        internal DevelopmentDemolitionCheckpoint Capture() => new()
+        {
+            Progress = Progression.CaptureProgress(), Health = Health, Energy = Energy, SelfAid = selfAid.Capture("self-aid", clock)
+        };
+
+        internal static DevelopmentDemolition Restore(DevelopmentDemolitionCheckpoint saved, double now)
+        {
+            if (saved == null || !CheckpointNumber.Time(now) || !CheckpointNumber.Time(saved.Health) ||
+                !CheckpointNumber.Time(saved.Energy)) return null;
+            var progress = UnitProgression.FromCheckpoint(saved.Progress);
+            if (progress == null) return null;
+            var state = new DevelopmentDemolition(progress, now);
+            if (saved.Health > state.MaximumHealth || saved.Energy > state.MaximumEnergy) return null;
+            state.selfAid = saved.SelfAid is { maximum: 0, count: 0, remaining: 0, useLockRemaining: 0 }
+                ? new SkillRecharge() : saved.SelfAid?.maximum == 1 ? SkillRecharge.FromCheckpoint(saved.SelfAid, now) : null;
+            if (state.selfAid == null) return null;
+            state.Health = saved.Health;
+            state.Energy = saved.Energy;
+            return state;
+        }
+    }
+
+    [Serializable]
+    internal sealed class DevelopmentDemolitionCheckpoint
+    {
+        public ProgressCheckpoint Progress;
+        public double Health, Energy;
+        public RechargeCheckpoint SelfAid;
+    }
+}
