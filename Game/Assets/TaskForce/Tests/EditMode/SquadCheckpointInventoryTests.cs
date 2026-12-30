@@ -75,7 +75,12 @@ namespace TaskForce.Rts.Tests
             foreach (var entry in registered)
             {
                 var preview = InventoryCatalog.FindQaPreview(entry.Id);
-                Assert.That(InventoryCatalog.FindPickup(entry.Id), Is.Null);
+                if (entry.Status == EquipmentCatalogStatus.FarmDisplay)
+                {
+                    Assert.That(InventoryCatalog.FindPickup(entry.Id), Is.SameAs(preview));
+                    Assert.That(preview.Category, Is.EqualTo(PrimaryClass.Rifle));
+                }
+                else Assert.That(InventoryCatalog.FindPickup(entry.Id), Is.Null);
                 Assert.That(preview.Level, Is.EqualTo(entry.Tier));
                 Assert.That(preview.Kind, Is.EqualTo(ItemKind.CatalogPreview));
                 Assert.That(preview.StackLimit, Is.EqualTo(1));

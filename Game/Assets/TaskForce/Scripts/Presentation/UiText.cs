@@ -223,6 +223,12 @@ namespace TaskForce.Rts
             ["EncyclopediaCatalogPending"] = ("{1} LV{0} · catalog entry, awaiting game implementation", "{1} LV{0} · 기획 등록, 게임 구현 대기"),
             ["EncyclopediaCatalogFuture"] = ("{1} LV{0} · future content", "{1} LV{0} · 후속 콘텐츠"),
             ["InventoryCatalogPreview"] = ("{0} (QA preview)", "{0} (QA 미리보기)"),
+            ["InventoryDisplayGear"] = ("{0} · LV{1}", "{0} · LV{1}"),
+            ["InventoryAutomaticDesign"] = ("Automatic equipment · catalog stats", "자동소총 분류 · 기획 표시값"),
+            ["InventoryAutomaticDesignStats"] = ("Game ATK {0}–{1} · interval {2:0.##} s · range {3}\nCapacity {4} · reload {5:0.##} s",
+                "게임 공격력 {0}–{1} · 간격 {2:0.##}초 · 거리 {3}\n용량 {4} · 재장전 {5:0.##}초"),
+            ["InventoryAutomaticDesignMovement"] = ("Game movement stat +{0:0.##}", "게임 이동 스탯 +{0:0.##}"),
+            ["InventoryAutomaticDesignCritical"] = ("Game critical +{0}% (unit pending)", "게임 치명타 +{0}% (단위 미확정)"),
             ["EncyclopediaEquipmentDesign"] = ("Approved design values · may differ in play\nGame attack {0}–{1} · interval {2:0.##} s\nRange {3} m · capacity {4} · reload {5:0.##} s", "승인된 기획 수치 · 실제 플레이와 다를 수 있음\n게임 공격력 {0}–{1} · 간격 {2:0.##}초\n사거리 {3}m · 용량 {4} · 재장전 {5:0.##}초"),
             ["EncyclopediaDesignCritical"] = ("Critical chance +{0}%p", "치명타 확률 +{0}%p"),
             ["EncyclopediaDesignMovement"] = ("Movement stat +{0:0.##}", "이동 스탯 +{0:0.##}"),
@@ -1428,6 +1434,20 @@ namespace TaskForce.Rts
 
         internal static string Get(string key, params object[] args) =>
             Format(key, IsKorean, args);
+
+        internal static string DisplayEquipmentTooltip(ItemDefinition item)
+        {
+            if (item?.Kind != ItemKind.CatalogPreview ||
+                !ApprovedEquipmentCatalog.TryGet(item.Id, out var entry) ||
+                entry.Status != EquipmentCatalogStatus.FarmDisplay || entry.DesignValues is not EquipmentDesignValues stats)
+                return null;
+
+            string details = Get("InventoryAutomaticDesign") + "\n" + Get("InventoryAutomaticDesignStats", stats.Minimum,
+                stats.Maximum, stats.Interval, stats.Range, stats.Quantity, stats.Reload);
+            if (stats.Move > 0) details += "\n" + Get("InventoryAutomaticDesignMovement", stats.Move);
+            if (stats.CriticalPoints > 0) details += "\n" + Get("InventoryAutomaticDesignCritical", stats.CriticalPoints);
+            return details;
+        }
 
         internal static string English(string key, params object[] args) =>
             Format(key, false, args);

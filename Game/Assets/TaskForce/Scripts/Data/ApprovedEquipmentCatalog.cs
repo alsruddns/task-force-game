@@ -10,7 +10,7 @@ namespace TaskForce.Rts
         Optic, Grip, Magazine, Frame, Reload, AmmoCommon, AmmoShotgun, AmmoEnergy, AmmoFlame
     }
 
-    internal enum EquipmentCatalogStatus { Pending, QaPart, Future, QaPartPreview, PlayablePart }
+    internal enum EquipmentCatalogStatus { Pending, QaPart, Future, QaPartPreview, PlayablePart, FarmDisplay }
 
     // Approved game display values. Never used by the playable equipment or hit rules.
     internal readonly struct EquipmentDesignValues
@@ -91,10 +91,10 @@ namespace TaskForce.Rts
         {
             new("primary.rifle", "Basic rifle", "기본 소총", 1, EquipmentCatalogCategory.Automatic, designValues: new EquipmentDesignValues(90, 100, .55f, 250, 40, 1.5f)),
             new("primary.rifle-light", "Light rifle", "기본 경량소총", 1, EquipmentCatalogCategory.Automatic, designValues: new EquipmentDesignValues(75, 90, .35f, 200, 40, 1.3f, move: .05f)),
-            new("primary.vesper", "Vesper", "Vesper", 2, EquipmentCatalogCategory.Automatic, designValues: new EquipmentDesignValues(115, 130, .45f, 250, 30, 1.8f)),
-            new("primary.rook", "Rook", "Rook", 2, EquipmentCatalogCategory.Automatic, designValues: new EquipmentDesignValues(95, 110, .4f, 250, 40, 1.4f, move: .05f)),
-            new("primary.aegis", "Aegis", "Aegis", 3, EquipmentCatalogCategory.Automatic, designValues: new EquipmentDesignValues(160, 180, .45f, 300, 40, 1.3f, criticalPoints: 10)),
-            new("primary.swift", "Swift", "Swift", 3, EquipmentCatalogCategory.Automatic, designValues: new EquipmentDesignValues(115, 130, .3f, 250, 50, 1.3f, criticalPoints: 10)),
+            new("primary.vesper", "Vesper", "Vesper", 2, EquipmentCatalogCategory.Automatic, EquipmentCatalogStatus.FarmDisplay, designValues: new EquipmentDesignValues(115, 130, .45f, 250, 30, 1.8f)),
+            new("primary.rook", "Rook", "Rook", 2, EquipmentCatalogCategory.Automatic, EquipmentCatalogStatus.FarmDisplay, designValues: new EquipmentDesignValues(95, 110, .4f, 250, 40, 1.4f, move: .05f)),
+            new("primary.aegis", "Aegis", "Aegis", 3, EquipmentCatalogCategory.Automatic, EquipmentCatalogStatus.FarmDisplay, designValues: new EquipmentDesignValues(160, 180, .45f, 300, 40, 1.3f, criticalPoints: 10)),
+            new("primary.swift", "Swift", "Swift", 3, EquipmentCatalogCategory.Automatic, EquipmentCatalogStatus.FarmDisplay, designValues: new EquipmentDesignValues(115, 130, .3f, 250, 50, 1.3f, criticalPoints: 10)),
             new("primary.precision", "Basic sniper rifle", "기본 저격소총", 1, EquipmentCatalogCategory.Sniper, designValues: new EquipmentDesignValues(250, 300, 1.5f, 600, 15, 1.5f)),
             new("primary.falcon", "Falcon", "Falcon", 2, EquipmentCatalogCategory.Sniper, designValues: new EquipmentDesignValues(350, 400, 1f, 650, 15, 1.5f)),
             new("primary.specter", "Specter", "Specter", 2, EquipmentCatalogCategory.Sniper, designValues: new EquipmentDesignValues(450, 550, 1.5f, 600, 15, 1.5f)),

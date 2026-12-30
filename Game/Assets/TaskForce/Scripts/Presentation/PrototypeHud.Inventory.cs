@@ -195,9 +195,13 @@ namespace TaskForce.Rts
         {
             var item = hoveredDamageSlot is int slot && inventoryPanel.gameObject.activeSelf && pendingMove == null &&
                 inventoryDrag == null && healthSubject?.Alive == true ? inventorySubject?.At(slot) : null;
-            string details = UiText.DamageTooltip(item?.Definition.DamageClassification.Type);
+            string catalog = UiText.DisplayEquipmentTooltip(item?.Definition);
+            string details = catalog ?? UiText.DamageTooltip(item?.Definition.DamageClassification.Type);
             inventoryDamageTooltip.text = details ?? "";
-            inventoryDamageTooltip.transform.parent.gameObject.SetActive(details != null);
+            var panel = (RectTransform)inventoryDamageTooltip.transform.parent;
+            panel.sizeDelta = catalog == null ? new Vector2(175, 30) : new Vector2(290, 102);
+            inventoryDamageTooltip.rectTransform.sizeDelta = catalog == null ? new Vector2(160, 22) : new Vector2(274, 88);
+            panel.gameObject.SetActive(details != null);
         }
 
         private void RefreshInventoryVisibility()
@@ -408,7 +412,12 @@ namespace TaskForce.Rts
             string name = UiText.Get(item.Definition.LabelKey);
             if (item.Definition.Kind == ItemKind.CatalogPreview &&
                 ApprovedEquipmentCatalog.TryGet(item.Definition.Id, out var entry))
-                return UiText.Get("InventoryCatalogPreview", UiText.IsKorean ? entry.Korean : entry.English);
+            {
+                string label = UiText.IsKorean ? entry.Korean : entry.English;
+                return entry.Status == EquipmentCatalogStatus.FarmDisplay && command.ActiveEncounter?.ScheduledLoot == null
+                    ? UiText.Get("InventoryDisplayGear", label, entry.Tier)
+                    : UiText.Get("InventoryCatalogPreview", label);
+            }
             return item.Definition.Kind switch
             {
                 ItemKind.Primary => UiText.Get("InventoryLoaded", name, item.LoadedRounds, item.MagazineCapacity),

@@ -268,6 +268,59 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void AutomaticCatalogLootPreservesOldArmorDrawsAndPerIdLimitAcrossContinue()
+        {
+            var policy = new FarmPolicy();
+            var prior = new FarmSession(policy, 7, 123, equipmentVersion: FarmEquipmentVersion.ShockGuard);
+            var latest = new FarmSession(policy, 7, 123, equipmentVersion: FarmEquipmentVersion.AutomaticDisplay);
+            var oldArmor = new List<(int Seconds, string Id)>();
+            var newArmor = new List<(int Seconds, string Id)>();
+            var first = new List<(int Seconds, string Id)>();
+            prior.Advance(8400, Resolve, RecordInto(new(), oldArmor));
+            latest.Advance(1799, Resolve, RecordInto(first, newArmor));
+            Assert.That(first, Is.Not.Empty);
+            Assert.That(first.All(row => row.Id is "primary.vesper" or "primary.rook"), Is.True);
+            Assert.That(first.All(row => row.Seconds >= 900), Is.True);
+            var saved = latest.Capture(new CheckpointRandom(1));
+            var restored = latest.RestorePreview(saved);
+            Assert.That(restored, Is.Not.Null);
+            var second = new List<(int Seconds, string Id)>();
+            restored.Advance(8400, Resolve, RecordInto(second, newArmor));
+            Assert.That(newArmor, Is.EqualTo(oldArmor));
+            Assert.That(first.Concat(second).Select(row => row.Id).Distinct(),
+                Is.EquivalentTo(new[] { "primary.vesper", "primary.rook", "primary.aegis", "primary.swift" }));
+            Assert.That(second.Count(row => row.Id == "primary.aegis"), Is.EqualTo(2));
+            Assert.That(second.Count(row => row.Id == "primary.swift"), Is.EqualTo(2));
+            Assert.That(second.All(row => row.Seconds >= 1800), Is.True);
+            var finished = restored.Capture(new CheckpointRandom(1));
+            Assert.That(latest.RestorePreview(finished), Is.Not.Null);
+            finished.displayEquipmentTierThree[0].count = 3;
+            Assert.That(latest.RestorePreview(finished), Is.Null);
+
+            var oldSave = latest.RestorePreview(prior.Capture(new CheckpointRandom(1)));
+            var oldAfterContinue = new List<(int Seconds, string Id)>();
+            Assert.That(oldSave.Advance(8820, Resolve, RecordInto(oldAfterContinue, new())), Is.True);
+            Assert.That(oldAfterContinue, Is.Empty);
+
+            static FarmSession.Candidate? Resolve(FarmSession.Roll roll, int level, Random _)
+            {
+                if (roll.Group != FarmSession.ApprovedArmorGroup) return null;
+                var item = roll.Category == "armor.basic" ? InventoryCatalog.StartingArmor(new CombatArmor()) :
+                    InventoryCatalog.FindPickup(roll.Category);
+                return new FarmSession.Candidate(item, item.Level);
+            }
+
+            static Func<FarmSession.Roll, FarmSession.Candidate, FarmPlacement> RecordInto(
+                List<(int Seconds, string Id)> displays, List<(int Seconds, string Id)> armors) =>
+                (roll, candidate) =>
+                {
+                    (candidate.Definition.Kind == ItemKind.CatalogPreview ? displays : armors)
+                        .Add((roll.Seconds, candidate.Definition.Id));
+                    return FarmPlacement.Spawned;
+                };
+        }
+
+        [Test]
         public void ApprovedSpecialSuppliesTrackEachSlotAndKeepLegacySavePolicy()
         {
             var policy = new FarmPolicy();

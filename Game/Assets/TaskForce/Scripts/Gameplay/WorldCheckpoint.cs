@@ -376,6 +376,8 @@ namespace TaskForce.Rts
         public int otherEquipmentVersion, otherEquipmentPlaced;
         public int specialSupplyVersion, specialPlaced, specialSkippedUnavailable, specialSkippedFuel, specialUnplaced;
         public int equipmentVersion, armorPlaced, equipmentReserved, armorUnplaced;
+        public int displayEquipmentPlaced, displayEquipmentUnplaced;
+        public ScheduledLootCheckpoint.ItemSuccess[] displayEquipmentTierThree;
         public int partsReservationVersion, partsTierOneReserved, partsTierTwoReserved, partsTierThreeReserved;
         public int lightFramesPlaced, advancedOpticsPlaced, partsUnplaced, otherPartsPlaced;
         public ScheduledLootCheckpoint.ItemSuccess[] armorTierThree;

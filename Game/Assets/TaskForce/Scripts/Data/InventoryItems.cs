@@ -109,8 +109,12 @@ namespace TaskForce.Rts
         internal static ItemDefinition WeaponItem(string id, string key, PrimaryClass category, WeaponStats data, params string[] roles) =>
             new(id, key, ItemKind.Primary, category: category, roles: roles, weapon: data);
 
-        internal static ItemDefinition Preview(EquipmentCatalogEntry entry) =>
-            new(entry.Id, "InventoryCatalogPreview", ItemKind.CatalogPreview, level: entry.Tier, roles: entry.RoleIds.ToArray());
+        internal static ItemDefinition Preview(EquipmentCatalogEntry entry)
+        {
+            bool farmDisplay = entry.Status == EquipmentCatalogStatus.FarmDisplay;
+            return new ItemDefinition(entry.Id, farmDisplay ? entry.English : "InventoryCatalogPreview", ItemKind.CatalogPreview,
+                level: entry.Tier, category: farmDisplay ? PrimaryClass.Rifle : PrimaryClass.None, roles: entry.RoleIds.ToArray());
+        }
 
         internal static ItemDefinition Attachment(string id, string key, int level, PartStats stats) =>
             new(id, key, ItemKind.Part, level, part: stats);
@@ -153,13 +157,16 @@ namespace TaskForce.Rts
         private static readonly ItemDefinition[] Equipment = { Rifle, LightRifle, Precision, Support, CloseRange, Light, Reinforced, Special, SpecialSuit };
 
         private static readonly IReadOnlyDictionary<string, ItemDefinition> QaPreviews = ApprovedEquipmentCatalog.Entries
-            .Where(entry => entry.Status == EquipmentCatalogStatus.QaPartPreview ||
+            .Where(entry => entry.Status is EquipmentCatalogStatus.QaPartPreview or EquipmentCatalogStatus.FarmDisplay ||
                 (entry.Status == EquipmentCatalogStatus.Pending && entry.DesignValues.HasValue &&
                     Array.TrueForAll(Equipment, existing => existing.Id != entry.Id)))
             .ToDictionary(entry => entry.Id, ItemDefinition.Preview, StringComparer.Ordinal);
 
         internal static ItemDefinition FindQaPreview(string id) =>
             id != null && QaPreviews.TryGetValue(id, out var definition) ? definition : null;
+
+        internal static readonly IReadOnlyList<ItemDefinition> FarmDisplayEquipment = Array.AsReadOnly(ApprovedEquipmentCatalog.Entries
+            .Where(entry => entry.Status == EquipmentCatalogStatus.FarmDisplay).Select(entry => QaPreviews[entry.Id]).ToArray());
 
         internal static IEnumerable<ItemDefinition> FarmEquipment => Array.AsReadOnly(Equipment);
 
@@ -169,7 +176,8 @@ namespace TaskForce.Rts
             "ammo.box" => ItemDefinition.MagazineBox,
             "armor.heavy" => HeavyArmor,
             ShockGuardId => ShockGuard,
-            _ => Array.Find(Equipment, item => item.Id == id) ?? EquipmentContent.Find(id)
+            _ => Array.Find(Equipment, item => item.Id == id) ?? EquipmentContent.Find(id) ??
+                FarmDisplayEquipment.FirstOrDefault(item => item.Id == id)
         };
 
         internal static ItemDefinition StartingPrimary(string role) => role switch
