@@ -60,7 +60,7 @@ namespace TaskForce.Rts
         public double elapsed;
         public bool stopped, uniformLevelOne, uniformLevelTwo, uniformLevelThree, uniformLevelFour;
         public string scheduleId;
-        public bool compositionPreview;
+        public bool compositionPreview, liveAirEnabled;
         public WaveGradeCounts generated, defeated;
     }
 
@@ -90,7 +90,8 @@ namespace TaskForce.Rts
                 Point = point;
                 Monster = monster;
             }
-            internal bool CanDispatchToFactory => Monster?.CanSpawn == true && Monster.Grade == Grade;
+            internal bool CanDispatchToFactory => Monster != null && Monster.Grade == Grade &&
+                (Monster.CanSpawn || Monster.CanSpawnDirectWave);
 
             internal bool TryGetNeutralPlacement(Rect bounds, out NeutralCreaturePlacement placement)
             {
@@ -124,15 +125,15 @@ namespace TaskForce.Rts
         private SpawnPoint[] selected;
         private SurvivalWaveState state;
 
-        internal SurvivalWaveRun(SurvivalWaveSettings settings, int seed, SpawnPoint[] points, MonsterCatalog catalog)
-            : this(settings, seed, points, catalog, compositionPreview: false) { }
+        internal SurvivalWaveRun(SurvivalWaveSettings settings, int seed, SpawnPoint[] points, MonsterCatalog catalog,
+            bool enableLiveAir = false) : this(settings, seed, points, catalog, compositionPreview: false, enableLiveAir) { }
 
         // The preview can include definitions that do not yet have a regular creature factory.
         internal static SurvivalWaveRun CreateCompositionPreview(SurvivalWaveSettings settings, int seed,
             SpawnPoint[] points, MonsterCatalog catalog) => new(settings, seed, points, catalog, compositionPreview: true);
 
         private SurvivalWaveRun(SurvivalWaveSettings settings, int seed, SpawnPoint[] points,
-            MonsterCatalog catalog, bool compositionPreview)
+            MonsterCatalog catalog, bool compositionPreview, bool enableLiveAir = false)
         {
             this.compositionPreview = compositionPreview;
             if (settings == null || string.IsNullOrWhiteSpace(settings.id) || settings.intervalSeconds <= 0 ||
@@ -167,7 +168,7 @@ namespace TaskForce.Rts
                 throw new ArgumentException("The final wave must cover all points with grade-one monsters.");
 
             // Share the factory gate for all live habitats. Only the preview can use unready non-ground definitions.
-            var eligible = catalog.Definitions.Where(value => value.CanSpawn ||
+            var eligible = catalog.Definitions.Where(value => value.CanSpawn || value.CanSpawnDirectWave ||
                 (compositionPreview && value.Habitat != MonsterHabitat.Ground)).ToArray();
             groundByGrade = Enumerable.Range(1, 4).Select(grade => eligible
                 .Where(value => value.Grade == grade && value.Habitat == MonsterHabitat.Ground)
@@ -208,6 +209,7 @@ namespace TaskForce.Rts
             state = new SurvivalWaveState
             {
                 version = SurvivalWaveState.CurrentVersion, scheduleId = id, seed = seed, compositionPreview = compositionPreview,
+                liveAirEnabled = enableLiveAir,
                 uniformLevelOne = true, uniformLevelTwo = true, uniformLevelThree = true, uniformLevelFour = true
             };
         }
@@ -242,6 +244,12 @@ namespace TaskForce.Rts
         internal WaveGradeCounts Generated => state.generated;
         internal WaveGradeCounts Defeated => state.defeated;
         internal WaveGradeCounts Active => Generated.Subtract(Defeated);
+
+        internal bool IsAirSubstitutionWave(int wave) => wave > 0 && wave < rows.Length &&
+            AirWaveSeconds.Contains((long)wave * interval);
+
+        internal bool CanIssueDirectWaveCreature(int wave) => state.liveAirEnabled && !Stopped &&
+            wave == state.nextRow + 1 && wave <= Wave && IsAirSubstitutionWave(wave);
 
         internal void Stop() => state.stopped = true;
 
@@ -355,7 +363,7 @@ namespace TaskForce.Rts
         {
             if (grade == 4) return levelFourByWave[wave - 1];
             var air = airByGrade[grade - 1];
-            if (air.Length == 0 || !AirWaveSeconds.Contains((long)wave * interval))
+            if ((!compositionPreview && !state.liveAirEnabled) || air.Length == 0 || !AirWaveSeconds.Contains((long)wave * interval))
                 return groundByGrade[grade - 1];
 
             // Keep the replacement share based on the original grade budget, including when LV4 falls back to LV3.

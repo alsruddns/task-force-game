@@ -55,6 +55,7 @@ namespace TaskForce.Rts
         internal readonly double InjuryChance;
         internal readonly bool ExcludedFromLegacyPools;
         internal bool CanSpawn => Habitat == MonsterHabitat.Ground && Attack.HasValue;
+        internal bool CanSpawnDirectWave => Id == "infected-crow" && Habitat == MonsterHabitat.Air && MovementStat > 0;
         internal float Speed => MovementStat * Map01Layout.MetersPerSecondPerStat;
 
         internal bool AcceptsCheckpointMaximum(double maximum) =>

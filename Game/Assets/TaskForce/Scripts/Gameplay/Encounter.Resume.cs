@@ -119,14 +119,16 @@ namespace TaskForce.Rts
             foreach (var entry in resume.Entities.Monsters.Values)
             {
                 var row = entry.State;
-                if (row.UsesDirectMovement)
+                if (row.source == MonsterSpawnSource.IndependentDirect)
                 {
                     if (CreateDirectCreature(row, entry.Definition) == null)
                         return ResumeGeometryError("creature identity", row.id, row.position);
                     continue;
                 }
-                var actor = SpawnResolved(row.position, row.miniBossHealth, entry.Definition);
-                if (!actor.RestoreMonster(entry, now))
+                var actor = row.UsesDirectWaveMovement
+                    ? SpawnDirectWaveCreature(row.position, entry.Definition)
+                    : SpawnResolved(row.position, row.miniBossHealth, entry.Definition);
+                if (actor == null || !actor.RestoreMonster(entry, now))
                     return ResumeGeometryError("monster", row.id, row.position);
                 if (row.source == MonsterSpawnSource.Wave &&
                     !CreatureLives.TryRegister(actor.WorldEntityId, row.grade, row.health, row.source))

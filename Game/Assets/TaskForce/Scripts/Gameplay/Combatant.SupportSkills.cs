@@ -43,7 +43,7 @@ namespace TaskForce.Rts
             if (fraction < suppression && now < suppressionUntil) return false;
             suppression = fraction;
             suppressionUntil = now + duration;
-            agent.speed = EnemySpeed * (1 - fraction);
+            if (agent != null) agent.speed = EnemySpeed * (1 - fraction);
             return true;
         }
 
@@ -54,7 +54,7 @@ namespace TaskForce.Rts
 
         private void ClearSuppression()
         {
-            if (suppression > 0) agent.speed = EnemySpeed;
+            if (suppression > 0 && agent != null) agent.speed = EnemySpeed;
             suppression = 0;
             suppressionUntil = 0;
         }

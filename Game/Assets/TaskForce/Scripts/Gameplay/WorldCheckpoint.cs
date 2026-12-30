@@ -12,11 +12,11 @@ namespace TaskForce.Rts
     [Serializable]
     internal sealed class WorldCheckpoint
     {
-        internal const int LegacyVersion = 1, NeutralArrayVersion = 2, CurrentVersion = 3;
+        internal const int LegacyVersion = 1, NeutralArrayVersion = 2, CurrentVersion = 3, DirectWaveVersion = 4;
         public int version;
         public MonsterCheckpoint[] monsters;
         public NeutralCreatureCheckpoint[] neutralCreatures;
-        internal bool SupportedVersion => version is LegacyVersion or NeutralArrayVersion or CurrentVersion;
+        internal bool SupportedVersion => version is LegacyVersion or NeutralArrayVersion or CurrentVersion or DirectWaveVersion;
         public SupplyCheckpoint[] supplies;
         public InstallationCheckpoint[] installations;
         public EnvironmentPartCheckpoint[] environmentParts;
@@ -53,12 +53,13 @@ namespace TaskForce.Rts
 
             WaveGradeCounts aliveWave = default;
             int aliveRoam = 0;
-            bool hasDirect = false;
+            bool hasDirect = false, hasDirectWave = false;
             foreach (var row in monsters)
             {
                 if (row?.Valid != true || !WorldIdentity.Add(row.id, ids) ||
                     (!string.IsNullOrEmpty(row.targetUnit) && !units.Contains(row.targetUnit))) return false;
-                hasDirect |= row.UsesDirectMovement;
+                hasDirect |= row.source == MonsterSpawnSource.IndependentDirect;
+                hasDirectWave |= row.UsesDirectWaveMovement;
                 if (row.source == MonsterSpawnSource.Wave)
                 {
                     switch (row.grade)
@@ -71,7 +72,9 @@ namespace TaskForce.Rts
                 }
                 if (row.source == MonsterSpawnSource.Roaming) aliveRoam++;
             }
-            if ((version == CurrentVersion) != hasDirect ||
+            if ((version == DirectWaveVersion) != hasDirectWave ||
+                (!hasDirectWave && (version == CurrentVersion) != hasDirect) ||
+                (hasDirectWave && !match.waves.liveAirEnabled) ||
                 !aliveWave.Equals(match.waves.generated.Subtract(match.waves.defeated)) ||
                 aliveRoam != match.roaming.spawned - match.roaming.defeated) return false;
 
@@ -171,9 +174,15 @@ namespace TaskForce.Rts
         public float suppressionFraction;
         public Rect regionBounds;
         public RandomCheckpoint patrolRandom;
-        internal bool UsesDirectMovement => source == MonsterSpawnSource.IndependentDirect;
+        internal bool UsesDirectWaveMovement => source == MonsterSpawnSource.Wave && habitat == MonsterHabitat.Air;
+        internal bool UsesDirectMovement => source == MonsterSpawnSource.IndependentDirect || UsesDirectWaveMovement;
 
-        internal bool Valid => UsesDirectMovement ? ValidDirect : ValidGround;
+        internal bool Valid => UsesDirectWaveMovement ? ValidDirectWave :
+            UsesDirectMovement ? ValidDirect : habitat == MonsterHabitat.Ground && heightOffset == 0 && ValidMatchCreature;
+
+        private bool ValidDirectWave => usesCatalog && order == Order.Stop && !stopped && miniBossHealth == 0 &&
+            string.IsNullOrEmpty(targetUnit) && targetGeneration == 0 &&
+            heightOffset == SandboxCreatureCheckpoint.PreviewOffset && DirectMovement.Valid && ValidMatchCreature;
 
         private bool ValidDirect => usesCatalog && floor == 0 && generation == 1 && miniBossHealth == 0 &&
             wave == 0 && string.IsNullOrEmpty(spawnPoint) && string.IsNullOrEmpty(region) &&
@@ -196,8 +205,7 @@ namespace TaskForce.Rts
             hasDestination = move.moving, health = health, maximum = entry.Health
         };
 
-        private bool ValidGround => habitat == MonsterHabitat.Ground && heightOffset == 0 &&
-            floor > 0 && grade is >= 1 and <= 4 && generation > 0 && targetGeneration >= 0 && miniBossHealth >= 0 &&
+        private bool ValidMatchCreature => floor > 0 && grade is >= 1 and <= 4 && generation > 0 && targetGeneration >= 0 && miniBossHealth >= 0 &&
             !string.IsNullOrWhiteSpace(definition) && Enum.IsDefined(typeof(Order), order) &&
             Enum.IsDefined(typeof(MonsterSpawnSource), source) && CheckpointNumber.Vector(position) &&
             CheckpointNumber.Vector(facing) && CheckpointNumber.Vector(destination) && CheckpointNumber.Time(maximum) &&
@@ -334,7 +342,7 @@ namespace TaskForce.Rts
         {
             State = state;
             Definition = definition;
-            if (state.UsesDirectMovement) return;
+            if (state.source == MonsterSpawnSource.IndependentDirect) return;
             Shield = CombatShield.FromCheckpoint(state.shieldMaximum, state.shield, state.shieldDelay, now);
             if (state.source == MonsterSpawnSource.Roaming) PatrolRandom = CheckpointRandom.FromCheckpoint(state.patrolRandom);
         }

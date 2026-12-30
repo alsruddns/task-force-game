@@ -206,6 +206,8 @@ namespace TaskForce.Rts
         private UnitNavigation navigation;
         private NavMeshAgent agent;
         private CombatSettings.Stats stats;
+        internal bool UsesDirectCreatureMovement => Monster?.CanSpawnDirectWave == true;
+        private CreatureNavigation creatureNavigation;
         private float nextHit, nextPath, nextHoldScan;
         private int generation, targetGeneration;
         private int obstacles;
@@ -220,7 +222,8 @@ namespace TaskForce.Rts
             stats = Enemy ? owner.Config.infected : owner.Config.soldier;
             Monster = Enemy ? monster : null;
             StealthDetectionRadius = Enemy && Monster == null ? stats.stealthDetectionRadius : 0;
-            if (Enemy) agent.speed = EnemySpeed;
+            creatureNavigation = Enemy ? GetComponent<CreatureNavigation>() : null;
+            if (Enemy && agent != null) agent.speed = EnemySpeed;
             squadMember = Enemy ? null : GetComponent<SquadUnit>();
             roleStats = !Enemy && owner.CoreMatch ? MatchCoreRules.ForRole(squadMember.DeploymentMember?.RoleId) : null;
             progression = roleStats.HasValue ? squadMember.Progression : null;
@@ -271,7 +274,7 @@ namespace TaskForce.Rts
                 squadMember.Inventory.Changed += OnSquadInventoryChanged;
             }
             nextHit = nextPath = Requests = 0;
-            ApplyOrder(Enemy ? Order.Hunt : Order.Stop, null, replaceSkillOrders: true,
+            ApplyOrder(Enemy && !UsesDirectCreatureMovement ? Order.Hunt : Order.Stop, null, replaceSkillOrders: true,
                 preserveAutomaticRecovery: restoringAutomaticRecovery);
         }
 
@@ -297,6 +300,7 @@ namespace TaskForce.Rts
         private void Halt()
         {
             if (navigation != null) navigation.Stop();
+            else if (UsesDirectCreatureMovement) creatureNavigation.StopDirect();
             else if (agent.isOnNavMesh)
             {
                 agent.ResetPath();
@@ -309,7 +313,7 @@ namespace TaskForce.Rts
         internal void ApplyOrder(Order order, Combatant target, bool replaceSkillOrders = false,
             bool preserveAutomaticRecovery = false)
         {
-            if (!Alive || (order != Order.Stop && !CanUseSkill)) return;
+            if (!Alive || (order != Order.Stop && (!CanUseSkill || UsesDirectCreatureMovement))) return;
             if (!Enemy && order == Order.Attack &&
                 (target == null || !target.Enemy || !target.Alive || !InRange(target) || !encounter.IsSpotted(target)))
                 return;
@@ -627,6 +631,12 @@ namespace TaskForce.Rts
                     AdvanceMagazineAction(Time.timeAsDouble);
                     squadMember?.SkillOrders?.Advance(Time.timeAsDouble);
                 }
+            }
+            if (UsesDirectCreatureMovement)
+            {
+                if (!ActionBlocked && !IsStunned(Time.timeAsDouble))
+                    creatureNavigation.Advance(Time.deltaTime * (1 - suppression));
+                return;
             }
             if (!Alive || ActionBlocked || Time.deltaTime <= 0 || Current == Order.Stop || Current == Order.Move) return;
             if (!Enemy)

@@ -251,7 +251,7 @@ namespace TaskForce.Rts
             encyclopedia?.Flush();
         }
         internal readonly List<Combatant> Actors = new();
-        private readonly Stack<Combatant> pool = new();
+        private readonly Stack<Combatant> pool = new(), directWavePool = new();
         private readonly List<SquadUnit> squad = new();
         private ExperienceSharing experienceSharing;
         private Material skin;
@@ -645,6 +645,35 @@ namespace TaskForce.Rts
             return enemy;
         }
 
+        private Combatant SpawnDirectWaveCreature(Vector3 anchor, MonsterDefinition definition)
+        {
+            if (supportMap == null || !definition.CanSpawnDirectWave ||
+                !CheckpointNumber.Vector(anchor) || !supportMap.Bounds.Contains(MapRoute.Flat(anchor))) return null;
+
+            if (!directWavePool.TryPop(out var creature))
+            {
+                var movement = CreateCreatureRoot(definition.Id);
+                var design = Map01MonsterDesignCatalog.Find(definition.Id);
+                if (design == null)
+                {
+                    Destroy(movement.gameObject);
+                    return null;
+                }
+                NeutralCreaturePlacement.CreateMarker(movement.transform, "Temporary creature model", Vector3.zero, design);
+                creature = movement.gameObject.AddComponent<Combatant>();
+                creature.Defeated += OnEnemyDefeated;
+                Actors.Add(creature);
+            }
+            creature.gameObject.SetActive(true);
+            creature.Initialize(this, null, monster: definition);
+            creature.GetComponent<CreatureNavigation>().BindDirectMovement(new NeutralCreatureCheckpoint
+            {
+                id = creature.WorldEntityId.ToString("N"), definition = definition.Id, habitat = definition.Habitat,
+                anchor = anchor, heightOffset = SandboxCreatureCheckpoint.PreviewOffset
+            }, supportMap.Bounds, definition);
+            return creature;
+        }
+
         private CreatureNavigation CreateCreatureRoot(string definitionId)
         {
             var root = new GameObject(definitionId);
@@ -676,7 +705,8 @@ namespace TaskForce.Rts
             spottedEnemies.Remove(enemy);
             enemyDetectors.Remove(enemy);
             WaveDemo?.Remove(enemy);
-            pool.Push(enemy);
+            if (enemy.UsesDirectCreatureMovement) directWavePool.Push(enemy);
+            else pool.Push(enemy);
         }
         private void OnDestroy()
         {

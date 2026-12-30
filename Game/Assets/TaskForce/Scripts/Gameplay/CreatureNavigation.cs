@@ -25,11 +25,21 @@ namespace TaskForce.Rts
 
         internal void BindDirect(MonsterCheckpoint saved, Rect mapBounds, MonsterDefinition definition)
         {
-            direct = saved.DirectMovement;
-            directDefinition = definition;
             Health = saved.health;
+            BindDirectMovement(saved.DirectMovement, mapBounds, definition);
+        }
+
+        internal void BindDirectMovement(NeutralCreatureCheckpoint state, Rect mapBounds, MonsterDefinition definition)
+        {
+            directDefinition = definition;
             bounds = mapBounds;
             speed = definition.Speed;
+            RestoreDirectMovement(state);
+        }
+
+        internal void RestoreDirectMovement(NeutralCreatureCheckpoint state)
+        {
+            direct = state;
             transform.position = direct.PositionAt(direct.anchor);
         }
 
@@ -45,6 +55,8 @@ namespace TaskForce.Rts
             direct.destination = direct.moving ? point : Vector3.zero;
             return true;
         }
+
+        internal void StopDirect() { direct.moving = false; direct.destination = Vector3.zero; }
 
         internal void Advance(float delta)
         {

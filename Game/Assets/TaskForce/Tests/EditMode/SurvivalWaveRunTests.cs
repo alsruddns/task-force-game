@@ -411,7 +411,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(liveRows.All(request => request.Monster.Habitat == MonsterHabitat.Ground &&
                     request.CanDispatchToFactory), Is.True);
                 Assert.That(previewRows.Where(request => request.Monster.Habitat != MonsterHabitat.Ground)
-                    .All(request => !request.CanDispatchToFactory), Is.True);
+                    .All(request => request.CanDispatchToFactory == (request.Monster.Id == "infected-crow")), Is.True);
                 Assert.That(liveRows.Count, Is.EqualTo(settings.waves[wave - 1].Total));
             }
         }
@@ -477,6 +477,35 @@ namespace TaskForce.Rts.Tests
                 Assert.That(request.Wave, Is.EqualTo(wave));
                 requests.Add(request);
                 return true;
+            }
+        }
+
+        [Test]
+        public void LiveCrowUsesApprovedAirReplacementAndOlderStateKeepsGroundSelection()
+        {
+            var settings = new SurvivalWaveSettings
+            {
+                intervalSeconds = 300,
+                waves = Enumerable.Repeat(new WaveGradeCounts(15, 7, 0, 0), 3)
+                    .Append(new WaveGradeCounts(20, 0, 0, 0)).ToArray()
+            };
+            var catalog = MonsterCatalog.Live;
+            var live = new SurvivalWaveRun(settings, 121, Points(), catalog, enableLiveAir: true);
+            var legacy = new SurvivalWaveRun(settings, 121, Points(), catalog);
+            var restored = new SurvivalWaveRun(settings, 121, Points(), catalog, enableLiveAir: true);
+            Assert.That(restored.TryRestore(legacy.Snapshot), Is.True);
+            Assert.That(restored.Snapshot.liveAirEnabled, Is.False);
+
+            for (int wave = 1; wave <= 4; wave++)
+            {
+                var actual = ReadWave(live, wave);
+                var previous = ReadWave(legacy, wave);
+                var resumed = ReadWave(restored, wave);
+                Assert.That(actual.Select(row => row.Point.Id), Is.EqualTo(previous.Select(row => row.Point.Id)));
+                Assert.That(actual.Select(row => row.Grade), Is.EqualTo(previous.Select(row => row.Grade)));
+                Assert.That(resumed.Select(row => row.Monster.Id), Is.EqualTo(previous.Select(row => row.Monster.Id)));
+                Assert.That(actual.Count(row => row.Monster.Id == "infected-crow"), Is.EqualTo(wave == 3 ? 5 : 0));
+                Assert.That(actual.All(row => row.CanDispatchToFactory), Is.True);
             }
         }
 

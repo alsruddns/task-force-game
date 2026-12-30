@@ -14,7 +14,7 @@ namespace TaskForce.Rts
         internal bool RestoreMonster(RestoredMonster restored, double now)
         {
             var saved = restored.State;
-            if (!agent.isOnNavMesh) return false;
+            if (!saved.UsesDirectWaveMovement && !agent.isOnNavMesh) return false;
             WorldEntityId = Guid.ParseExact(saved.id, "N");
             SpawnWave = saved.wave;
             SpawnPointId = saved.spawnPoint;
@@ -39,21 +39,29 @@ namespace TaskForce.Rts
             healthVulnerabilityUntil = now + saved.vulnerabilityRemaining;
             suppressionUntil = now + saved.suppression;
             suppression = saved.suppressionFraction;
-            if (saved.hasDestination && !GetComponent<CreatureNavigation>().SetDestination(saved.destination)) return false;
-            agent.isStopped = saved.stopped;
+            if (saved.UsesDirectWaveMovement)
+                creatureNavigation.RestoreDirectMovement(saved.DirectMovement);
+            else
+            {
+                if (saved.hasDestination && !creatureNavigation.SetDestination(saved.destination)) return false;
+                agent.isStopped = saved.stopped;
+            }
             return true;
         }
 
         internal MonsterCheckpoint CaptureMonster(double now, int floor)
         {
-            bool onMesh = agent.isOnNavMesh;
-            var movement = GetComponent<CreatureNavigation>();
+            bool onMesh = agent != null && agent.isOnNavMesh;
+            var movement = creatureNavigation;
             bool destination = movement.HasDestination;
+            var direct = UsesDirectCreatureMovement ? movement.Snapshot : default;
             return new MonsterCheckpoint
             {
                 id = WorldEntityId.ToString("N"), definition = Monster?.Id ?? stats.id, usesCatalog = Monster != null,
                 grade = MonsterGrade, generation = generation, miniBossHealth = miniBossHealth,
-                floor = floor, position = transform.position, facing = transform.eulerAngles,
+                floor = floor, position = UsesDirectCreatureMovement ? direct.anchor : transform.position,
+                habitat = Monster?.Habitat ?? MonsterHabitat.Ground, heightOffset = direct.heightOffset,
+                facing = transform.eulerAngles,
                 source = IsRoaming ? MonsterSpawnSource.Roaming : SpawnWave > 0 ? MonsterSpawnSource.Wave : MonsterSpawnSource.Independent,
                 wave = SpawnWave, spawnPoint = SpawnPointId, region = RoamingRegion, regionBounds = roamingRegionBounds,
                 hasDestination = destination, destination = destination ? movement.Destination : default,

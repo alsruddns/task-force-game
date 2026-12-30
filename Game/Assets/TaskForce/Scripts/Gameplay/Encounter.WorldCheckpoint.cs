@@ -21,12 +21,15 @@ namespace TaskForce.Rts
             double now = Time.timeAsDouble;
             var installedRadars = installations.Where(value => value.Kind == InstallationKind.ReconRadar)
                 .Select(value => value.EntityId).ToHashSet();
+            var monsters = Actors.Where(actor => actor != null && actor.Enemy && actor.Alive)
+                .Select(actor => actor.CaptureMonster(now, CheckpointFloor(actor.UsesDirectCreatureMovement
+                    ? actor.GetComponent<CreatureNavigation>().Snapshot.anchor : actor.transform.position)))
+                .Concat(neutralCreatures.Values.Select(creature => creature.CaptureDirectMonster())).ToArray();
             return new WorldCheckpoint
             {
-                version = neutralCreatures.Count == 0 ? WorldCheckpoint.LegacyVersion : WorldCheckpoint.CurrentVersion,
-                monsters = Actors.Where(actor => actor != null && actor.Enemy && actor.Alive)
-                    .Select(actor => actor.CaptureMonster(now, CheckpointFloor(actor.transform.position)))
-                    .Concat(neutralCreatures.Values.Select(creature => creature.CaptureDirectMonster())).ToArray(),
+                version = monsters.Any(monster => monster.UsesDirectWaveMovement) ? WorldCheckpoint.DirectWaveVersion :
+                    neutralCreatures.Count == 0 ? WorldCheckpoint.LegacyVersion : WorldCheckpoint.CurrentVersion,
+                monsters = monsters,
                 supplies = supplyCrates.Where(crate => !crate.IsEmpty)
                     .Select(crate => crate.CaptureSupply(now, CheckpointFloor(crate.Position))).ToArray(),
                 installations = installations.Where(value => value != null && value.Active && !value.WasDestroyed &&
@@ -181,7 +184,7 @@ namespace TaskForce.Rts
         private bool TryRestoreMonster(MonsterCheckpoint row, RestoredWorld restored, SurvivalWaveState waves, double now)
         {
             var definition = row.usesCatalog ? MonsterCatalog.Live.Find(row.definition) : null;
-            if (row.UsesDirectMovement)
+            if (row.source == MonsterSpawnSource.IndependentDirect)
             {
                 if (!row.DirectMovement.Fits(supportMap.Bounds)) return false;
                 restored.Monsters.Add(row.id, new RestoredMonster(row, definition, now));
@@ -190,7 +193,10 @@ namespace TaskForce.Rts
 
             if (!CheckpointPoint(row.position, row.floor) ||
                 (row.hasDestination && !supportMap.Bounds.Contains(MapRoute.Flat(row.destination)))) return false;
-            if (row.usesCatalog ? definition?.CanSpawn != true || definition.Grade != row.grade :
+            if (row.usesCatalog ? definition == null || definition.Grade != row.grade ||
+                (row.UsesDirectWaveMovement ? !definition.CanSpawnDirectWave || !waves.liveAirEnabled ||
+                    !SurvivalWaves.IsAirSubstitutionWave(row.wave) ||
+                    !row.DirectMovement.Fits(supportMap.Bounds) : !definition.CanSpawn) :
                 row.definition != Config.infected.id || row.grade != Config.infected.monsterGrade ||
                 row.source != MonsterSpawnSource.Independent) return false;
             double maximum = row.miniBossHealth > 0 ? row.miniBossHealth : definition?.Health ?? Config.infected.health;
