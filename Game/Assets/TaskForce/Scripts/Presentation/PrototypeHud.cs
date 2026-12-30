@@ -837,9 +837,18 @@ namespace TaskForce.Rts
                 weatherLabel.text = UiText.Get("WeatherWaiting", seconds / 60, seconds % 60);
                 return;
             }
-            string name = WeatherDisplayName(active, UiText.IsKorean);
-            weatherLabel.text = UiText.Get("WeatherActive", name, seconds / 60, seconds % 60);
+            weatherLabel.text = FormatActiveWeatherStatus(active, UiText.IsKorean);
             if (active.Kind == WeatherKind.Gust) weatherLabel.text += "\n" + UiText.Get("WeatherSupplyGust");
+        }
+
+        internal static string FormatActiveWeatherStatus(WeatherCycle.WeatherEvent active, bool korean)
+        {
+            int seconds = (int)System.Math.Ceiling(active.Remaining);
+            string status = UiText.Format("WeatherActive", korean, WeatherDisplayName(active, korean), seconds / 60, seconds % 60);
+            var loss = WeatherCycle.ResourceLossPerSecond(active.Kind);
+            if (loss.Health > 0) status += "\n" + UiText.Format("WeatherHealthDrain", korean, loss.Health);
+            if (loss.Energy > 0) status += "\n" + UiText.Format("WeatherEnergyDrain", korean, loss.Energy);
+            return status;
         }
 
         private void RefreshWindStatus()

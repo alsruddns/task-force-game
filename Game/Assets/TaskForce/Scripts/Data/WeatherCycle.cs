@@ -188,6 +188,11 @@ namespace TaskForce.Rts
         internal float Sight => Rules[(int)ActiveKind].Sight;
         internal float Movement => Rules[(int)ActiveKind].Move;
         internal double Accuracy => Rules[(int)ActiveKind].Accuracy;
+        internal static (double Health, double Energy) ResourceLossPerSecond(WeatherKind kind)
+        {
+            var rule = Rules[(int)kind];
+            return (rule.HealthLoss, rule.EnergyLoss);
+        }
         internal WeatherCycle PreviewCopy() => (WeatherCycle)MemberwiseClone();
         internal WeatherState Snapshot
         {

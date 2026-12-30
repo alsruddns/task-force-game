@@ -7,6 +7,28 @@ namespace TaskForce.Rts.Tests
 {
     public sealed class WeatherCycleTests
     {
+        [Test]
+        public void ActiveWeatherStatusShowsTheSharedResourceDrain()
+        {
+            var settings = new WeatherSettings { options = new WeatherOptions { fixedKind = WeatherKind.Thunderstorm } };
+            var cycle = new WeatherCycle(settings, 12, null);
+            Assert.That(PrototypeHud.FormatActiveWeatherStatus(cycle.Active, false), Does.Contain("MP −1/s"));
+            Assert.That(PrototypeHud.FormatActiveWeatherStatus(cycle.Active, true), Does.Contain("MP 초당 −1"));
+            Assert.That(cycle.Advance(1).EnergyLoss, Is.EqualTo(1));
+
+            settings.options.fixedKind = WeatherKind.Snow;
+            var snow = new WeatherCycle(settings, 12, null);
+            string snowStatus = PrototypeHud.FormatActiveWeatherStatus(snow.Active, false);
+            Assert.That(snowStatus, Does.Contain("HP −0.5/s"));
+            Assert.That(snowStatus, Does.Not.Contain("MP"));
+            Assert.That(snow.Advance(1).HealthLoss, Is.EqualTo(.5));
+
+            settings.options.fixedKind = WeatherKind.Clear;
+            var clear = new WeatherCycle(settings, 12, null);
+            string clearStatus = PrototypeHud.FormatActiveWeatherStatus(clear.Active, false);
+            Assert.That(clearStatus, Does.Not.Contain("HP").And.Not.Contain("MP"));
+        }
+
         [TestCase(0, "Normal", 0f)]
         [TestCase(14, "Normal", 0f)]
         [TestCase(15, "Advisory", .05f)]

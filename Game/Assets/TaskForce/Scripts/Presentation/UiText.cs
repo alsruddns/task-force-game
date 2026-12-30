@@ -941,6 +941,8 @@ namespace TaskForce.Rts
             ["TrainingElapsed"] = ("Training elapsed {0:00}:{1:00}", "훈련 경과 {0:00}:{1:00}"),
             ["WeatherWaiting"] = ("Next weather in {0:00}:{1:00}", "다음 기상까지 {0:00}:{1:00}"),
             ["WeatherActive"] = ("{0} · {1:00}:{2:00} left", "{0} · 남은 시간 {1:00}:{2:00}"),
+            ["WeatherHealthDrain"] = ("HP −{0:0.##}/s", "HP 초당 −{0:0.##}"),
+            ["WeatherEnergyDrain"] = ("MP −{0:0.##}/s", "MP 초당 −{0:0.##}"),
             ["WeatherRank"] = ("{0} Lv {1}", "{0} LV{1}"),
             ["WeatherLocation"] = ("{0} · {1}", "{0} · {1}"),
             ["WeatherRegionalWarning"] = ("{0} · {1}s", "{0} · {1}초 후"),

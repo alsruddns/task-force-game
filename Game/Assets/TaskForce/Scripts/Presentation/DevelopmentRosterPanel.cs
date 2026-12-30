@@ -165,10 +165,7 @@ namespace TaskForce.Rts
             var active = environment.Weather.Active;
             int nextWeather = (int)Math.Ceiling(environment.Weather.ToNextRoll);
             if (active.Kind != WeatherKind.None)
-            {
-                int duration = (int)Math.Ceiling(active.Remaining);
-                GUILayout.Label(UiText.Get("WeatherActive", PrototypeHud.WeatherDisplayName(active, korean), duration / 60, duration % 60));
-            }
+                GUILayout.Label(PrototypeHud.FormatActiveWeatherStatus(active, korean));
             GUILayout.Label(UiText.Get("WeatherWaiting", nextWeather / 60, nextWeather % 60));
 
             var wind = environment.Wind;
