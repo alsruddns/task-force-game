@@ -937,6 +937,7 @@ namespace TaskForce.Rts
             ["WindWarning"] = ("High wind warning", "강풍경보"),
             ["WindStorm"] = ("Storm warning", "폭풍경보"),
             ["WindExtreme"] = ("Extreme wind", "극한 강풍"),
+            ["TrainingElapsed"] = ("Training elapsed {0:00}:{1:00}", "훈련 경과 {0:00}:{1:00}"),
             ["WeatherWaiting"] = ("Next weather in {0:00}:{1:00}", "다음 기상까지 {0:00}:{1:00}"),
             ["WeatherActive"] = ("{0} · {1:00}:{2:00} left", "{0} · 남은 시간 {1:00}:{2:00}"),
             ["WeatherRank"] = ("{0} Lv {1}", "{0} LV{1}"),

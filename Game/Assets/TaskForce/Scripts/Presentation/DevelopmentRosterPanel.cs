@@ -153,6 +153,10 @@ namespace TaskForce.Rts
                 environment.World.IsNight ? Local("야간", "Night") : Local("주간", "Day");
             GUILayout.Label($"{minute / 60:00}:{minute % 60:00} · {phase} · {Local("시야", "Sight")} {command.DevelopmentExplorationRange:0.#}m");
 
+            GUILayout.Label(FormatTrainingElapsed(environment.Elapsed, korean));
+            string notice = FormatTrainingWeatherNotice(environment, korean);
+            if (notice != null) GUILayout.Label(notice);
+
             var active = environment.Weather.Active;
             int nextWeather = (int)Math.Ceiling(environment.Weather.ToNextRoll);
             if (active.Kind != WeatherKind.None)
@@ -169,6 +173,15 @@ namespace TaskForce.Rts
             string pause = command.DevelopmentTrainingPaused ? Local("훈련 재개", "Resume training") : Local("훈련 일시정지", "Pause training");
             if (GUILayout.Button($"{pause} ({key})")) command.SetDevelopmentTrainingPaused(!command.DevelopmentTrainingPaused);
         }
+
+        internal static string FormatTrainingWeatherNotice(DevelopmentEnvironment environment, bool korean)
+        {
+            var notice = environment.Weather.Radio;
+            return notice.Kind == WeatherCycle.RadioMessageKind.None ? null : PrototypeHud.FormatWeatherRadio(notice, korean);
+        }
+
+        internal static string FormatTrainingElapsed(double elapsed, bool korean) =>
+            UiText.Format("TrainingElapsed", korean, Math.Floor(elapsed / 60), Math.Floor(elapsed % 60));
 
         private void DrawRoster(float width)
         {
