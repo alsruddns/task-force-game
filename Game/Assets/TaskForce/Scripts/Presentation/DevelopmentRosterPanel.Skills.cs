@@ -88,7 +88,7 @@ namespace TaskForce.Rts
                 string label = info == null ? key : korean ? info.Value.Korean : info.Value.Id;
                 string text = $"{key} · {label}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";
                 var preview = member.SkillPreview(slot);
-                string detail = preview.HasValue ? PreviewText(preview.Value) : "";
+                string detail = DescribeTrainingRank(member, slot);
                 var status = member.ReadSkill(slot);
                 double cost = member.DevelopmentSkillEnergyCost(slot);
                 if (cost > 0) text += $" · MP {cost:0.#}";
@@ -197,6 +197,52 @@ namespace TaskForce.Rts
             if (command.DevelopmentSupportAiming)
                 GUILayout.Label(Local("맵 좌클릭 위치 지정 · 우클릭 또는 Esc 취소", "Left click a map position · right click or Esc to cancel"));
             if (!string.IsNullOrEmpty(message)) GUILayout.Label(message);
+        }
+
+        internal string DescribeTrainingRank(DevelopmentRosterMember member, GrowthSkill slot)
+        {
+            if (member.Progression.SkillRank(slot) == 0) return "";
+            if (slot == GrowthSkill.Q)
+            {
+                if (member.HealthTrainingBonus > 0)
+                    return $"\nHP +{member.HealthTrainingBonus:0.##}/s · " + Local("게임 감염 면역", "Game infection immunity");
+                if (member.EnergyTrainingBonus > 0) return $"\nMP +{member.EnergyTrainingBonus:0.##}/s";
+                if (member.MovementTrainingBonus > 0)
+                    return Local($"\n이동 +{member.MovementTrainingBonus:0.##}", $"\nMovement +{member.MovementTrainingBonus:0.##}");
+                if (member.Logistics != null)
+                {
+                    int rank = member.Progression.SkillRank(slot);
+                    int reserve = DevelopmentLogistics.ReserveBonus(rank), stack = DevelopmentLogistics.BasicStackBonus(rank);
+                    return Local($"\n과적 기준 +{reserve} · 기본 소모품 중첩 +{stack}",
+                        $"\nLoad threshold +{reserve} · Basic supply stack +{stack}");
+                }
+            }
+            if (slot == GrowthSkill.W && member.VitalWPreview is { } vital)
+            {
+                string effect = vital.Shield > 0 ? Local($"쉴드 {vital.Shield}", $"Shield {vital.Shield}") :
+                    Local($"HP 총 +{vital.Recovery}", $"HP +{vital.Recovery} total");
+                return $"\nMP {vital.Energy} · CD {vital.Cooldown}s · {effect} · {vital.Duration:0.##}s";
+            }
+            if (slot == GrowthSkill.E && member.VitalMovementPreview is SkillRankData movement)
+                return PreviewText(movement) + Local($" · 이동 +{movement.MovementBonus:0.##} · {movement.Duration:0.##}s",
+                    $" · Movement +{movement.MovementBonus:0.##} · {movement.Duration:0.##}s");
+            if (slot == GrowthSkill.E && member.VitalProtectionPreview is { } protection)
+            {
+                double speedReduction = (1 - protection.MoveMultiplier) * 100;
+                return $"\nMP {protection.Drain:0.##}/s · " +
+                    Local($"받는 효과 −{protection.Reduction * 100:0.#}% · 이동 −{speedReduction:0.#}%",
+                        $"Incoming loss −{protection.Reduction * 100:0.#}% · Movement −{speedReduction:0.#}%");
+            }
+            if (slot == GrowthSkill.E && member.FocusPreview is { } focus)
+                return $"\nMP {focus.Energy} · CD {focus.Cooldown}s · {focus.Duration:0.##}s · " +
+                    Local($"사거리 +{focus.RangeBonus}m · 행동 속도 +{focus.ActionBonus * 100:0.#}%",
+                        $"Range +{focus.RangeBonus}m · Action rate +{focus.ActionBonus * 100:0.#}%");
+            if (slot == GrowthSkill.R && member.AuraPreview is { } aura)
+                return $"\nMP {aura.Energy} · CD {aura.Cooldown}s · {aura.Duration:0.##}s · r {aura.Radius:0.##}m · " +
+                    Local($"치명타율 +{aura.CriticalBonus * 100:0.#}%p", $"Critical chance +{aura.CriticalBonus * 100:0.#} pp");
+            if (member.SkillPreview(slot) is not SkillRankData preview) return "";
+            return PreviewText(preview) + (preview.Delay > 0
+                ? Local($" · 도착 {preview.Delay:0.##}s", $" · Arrival {preview.Delay:0.##}s") : "");
         }
 
         private string SkillMessage(SkillResult result) => result switch

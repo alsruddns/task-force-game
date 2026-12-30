@@ -13,6 +13,7 @@ namespace TaskForce.Rts
         internal const float AuraRadius = 60;
         internal const double TrainingActionLockSeconds = 2;
         private const double SupportDuration = 15;
+        private const int FocusCost = 40, FocusCooldown = 60, AuraCost = 80, AuraCooldown = 120;
         private static readonly int[] FocusRange = { 0, 50, 100, 150, 200 };
         private static readonly float[] FocusRate = { 0, .10f, .15f, .20f, .25f };
         private static readonly double[] AuraCritical = { 0, .10, .15, .20, .25 };
@@ -80,11 +81,13 @@ namespace TaskForce.Rts
         internal double FocusRemaining => CheckpointNumber.Remaining(focus.ReadyAt, clock);
         internal double SelfAidRemaining => CheckpointNumber.Remaining(selfAid.ReadyAt, clock);
         internal bool Concealed => role == Role.Infiltration && toggled;
-        internal double EnergyRecovery => MatchCoreRules.RecoveryPerSecond + energyGear.Recovery + (role == Role.Energy ? .5 * Q : 0);
+        internal double EnergyTrainingBonus => role == Role.Energy ? .5 * Q : 0;
+        internal float MovementTrainingBonus => role == Role.Infiltration ? MoveBonus[Q] : 0;
+        internal double EnergyRecovery => MatchCoreRules.RecoveryPerSecond + energyGear.Recovery + EnergyTrainingBonus;
         internal int ShieldCapacityBonus => role == Role.Energy && Training >= 2 ? 50 : 0;
         internal float StaminaBonus => role == Role.Marksman && Training >= 3 ? ClassSkills.EliteStaminaBonus : 0;
         internal float Move => baseMove + (StaminaBonus > 0 ? ClassSkills.EliteMoveBonus : 0) +
-            (role == Role.Infiltration ? MoveBonus[Q] : 0);
+            MovementTrainingBonus;
         internal int RangeBonus => role == Role.Marksman
             ? (Training >= 4 ? 50 : 0) + (clock < focusUntil ? FocusRange[focusRank] : 0) : 0;
         internal float ActionRateBonus => clock < focusUntil ? FocusRate[focusRank] : 0;
@@ -173,21 +176,41 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal (int Energy, int Cooldown, double Duration, int RangeBonus, float ActionBonus)? FocusPreview
+        {
+            get
+            {
+                int rank = Rank(GrowthSkill.E);
+                return role == Role.Marksman && rank > 0 ?
+                    (FocusCost, FocusCooldown, SupportDuration, FocusRange[rank], FocusRate[rank]) : null;
+            }
+        }
+
+        internal (int Energy, int Cooldown, double Duration, float Radius, double CriticalBonus)? AuraPreview
+        {
+            get
+            {
+                int rank = Rank(GrowthSkill.R);
+                return role == Role.Marksman && rank > 0 ?
+                    (AuraCost, AuraCooldown, SupportDuration, AuraRadius, AuraCritical[rank]) : null;
+            }
+        }
+
         internal bool TryFocus(double now)
         {
-            if (role != Role.Marksman || !AdvanceTo(now) || Health <= 0 || Rank(GrowthSkill.E) == 0 || !Spend(focus, 40, 60))
+            if (!AdvanceTo(now) || Health <= 0 || FocusPreview is not { } focusData || !Spend(focus, focusData.Energy, focusData.Cooldown))
                 return false;
             focusRank = Rank(GrowthSkill.E);
-            focusUntil = clock + SupportDuration;
+            focusUntil = clock + focusData.Duration;
             return true;
         }
 
         internal bool TryAura(double now)
         {
-            if (role != Role.Marksman || !AdvanceTo(now) || Rank(GrowthSkill.R) == 0 || !Spend(aura, 80, 120))
+            if (!AdvanceTo(now) || AuraPreview is not { } auraData || !Spend(aura, auraData.Energy, auraData.Cooldown))
                 return false;
             auraRank = Rank(GrowthSkill.R);
-            auraUntil = clock + SupportDuration;
+            auraUntil = clock + auraData.Duration;
             return true;
         }
 

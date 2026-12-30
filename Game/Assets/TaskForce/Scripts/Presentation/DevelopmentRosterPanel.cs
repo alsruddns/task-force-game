@@ -263,8 +263,7 @@ namespace TaskForce.Rts
                     var info = design?.Skill(slot);
                     string slotLabel = slot == GrowthSkill.Training ? "B" : slot.ToString();
                     string label = info == null ? slotLabel : korean ? info.Value.Korean : info.Value.Id;
-                    var preview = state.SkillPreview(slot);
-                    string detail = preview.HasValue ? PreviewText(preview.Value) : "";
+                    string detail = DescribeTrainingRank(state, slot);
                     if (GUILayout.Button(EffectSlotContent($"{slotLabel} · {label}  {state.Progression.SkillRank(slot)}/4",
                         Local("SP 투자 전용. 스킬 발동은 비활성입니다.", "SP investment only. Skill activation is disabled.") + detail,
                         design?.DamageClassification(slot).Type, korean)))

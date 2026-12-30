@@ -15,6 +15,7 @@ namespace TaskForce.Rts
         private static readonly int[] BioUltimateValues = { 2000, 3000, 4000, 5000 };
         private static readonly int[] BioUltimateCounts = { 5, 7, 9, 12 };
         private const double PlasmaDuration = 8, RegenerationDuration = 3, ProtectionDrain = 1.5;
+        private const float ProtectionMoveMultiplier = .5f;
         private readonly bool pyro;
         private readonly int baseEnergy;
         private readonly float baseMove;
@@ -58,15 +59,15 @@ namespace TaskForce.Rts
         internal bool ImmuneToGameInfection => !pyro && Progression.SkillRank(GrowthSkill.Q) > 0;
         internal float StaminaBonus => pyro && Training >= 3 ? ClassSkills.EliteStaminaBonus : 0;
         internal float Move => (baseMove + (StaminaBonus > 0 ? ClassSkills.EliteMoveBonus : 0) +
-            (clock < movementUntil ? movementBonus : 0)) * (protectionActive ? .5f : 1);
+            (clock < movementUntil ? movementBonus : 0)) * (protectionActive ? ProtectionMoveMultiplier : 1);
         private int Training => Progression.SkillRank(GrowthSkill.Training);
         internal double WRemaining => CheckpointNumber.Remaining(w.ReadyAt, clock);
         internal double ERemaining => CheckpointNumber.Remaining(e.ReadyAt, clock);
         internal double SelfAidRemaining => CheckpointNumber.Remaining(selfAid.ReadyAt, clock);
         internal bool MovementActive => clock < movementUntil;
         internal bool RecoveryActive => clock < recoveryUntil;
-        internal double HealthRecovery => MatchCoreRules.RecoveryPerSecond +
-            (pyro ? 0 : RecoveryBonus[Progression.SkillRank(GrowthSkill.Q)]);
+        internal double HealthTrainingBonus => pyro ? 0 : RecoveryBonus[Progression.SkillRank(GrowthSkill.Q)];
+        internal double HealthRecovery => MatchCoreRules.RecoveryPerSecond + HealthTrainingBonus;
         internal double EnergyRecovery => MatchCoreRules.RecoveryPerSecond + energyGear.Recovery + (!pyro && Training >= 2 ? .5 : 0);
 
         internal DevelopmentVitals(string role, double now = 0) : this(role, MatchCoreRules.NewProgression(), now) { }
@@ -119,22 +120,42 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal (int Energy, int Cooldown, double Duration, int Shield, int Recovery)? WPreview
+        {
+            get
+            {
+                int rank = Progression.SkillRank(GrowthSkill.W);
+                if (rank == 0) return null;
+                return pyro ? (90, 90, PlasmaDuration, PlasmaShield[rank - 1], 0) :
+                    (70, 120, RegenerationDuration, 0, Regeneration[rank - 1] * (Training >= 3 ? 120 : 100) / 100);
+            }
+        }
+
+        internal SkillRankData? MovementPreview => pyro && SkillCatalog.Find("rifle-stimulant")
+            .TryGetRank(Progression.SkillRank(GrowthSkill.E), out var rank) ? rank : null;
+
+        internal (double Reduction, double Drain, float MoveMultiplier)? ProtectionPreview
+        {
+            get
+            {
+                int rank = Progression.SkillRank(GrowthSkill.E);
+                return !pyro && rank > 0 ? (Protection[rank], ProtectionDrain, ProtectionMoveMultiplier) : null;
+            }
+        }
+
         internal bool TryUseW(double now)
         {
-            int rank = Progression.SkillRank(GrowthSkill.W);
-            if (!AdvanceTo(now) || rank == 0 || Health <= 0 || (!pyro && Health >= MaximumHealth)) return false;
-            int energy = pyro ? 90 : 70;
-            int cooldown = pyro ? 90 : 120;
-            if (!Spend(w, energy, cooldown)) return false;
+            if (!AdvanceTo(now) || WPreview is not { } rank || Health <= 0 ||
+                (!pyro && Health >= MaximumHealth) || !Spend(w, rank.Energy, rank.Cooldown)) return false;
             if (pyro)
             {
-                shield = PlasmaShield[rank - 1];
-                shieldUntil = clock + PlasmaDuration;
+                shield = rank.Shield;
+                shieldUntil = clock + rank.Duration;
             }
             else
             {
-                recoveryRate = Regeneration[rank - 1] * (Training >= 3 ? 1.2 : 1) / RegenerationDuration;
-                recoveryUntil = clock + RegenerationDuration;
+                recoveryRate = rank.Recovery / rank.Duration;
+                recoveryUntil = clock + rank.Duration;
             }
             return true;
         }
@@ -150,8 +171,8 @@ namespace TaskForce.Rts
                 return true;
             }
 
-            if (!SkillCatalog.Find("rifle-stimulant").TryGetRank(rank, out var stimulant) ||
-                !Spend(e, stimulant.Energy, stimulant.Cooldown)) return false;
+            if (MovementPreview is not SkillRankData stimulant || !Spend(e, stimulant.Energy, stimulant.Cooldown))
+                return false;
             movementBonus = stimulant.MovementBonus;
             movementUntil = clock + stimulant.Duration;
             return true;
@@ -168,7 +189,7 @@ namespace TaskForce.Rts
         internal void ApplyResolvedHealthLoss(double amount, double now)
         {
             if (!double.IsFinite(amount) || amount <= 0 || !AdvanceTo(now) || Health <= 0) return;
-            if (protectionActive) amount *= 1 - Protection[Progression.SkillRank(GrowthSkill.E)];
+            if (protectionActive && ProtectionPreview is { } protection) amount *= 1 - protection.Reduction;
             double absorbed = Math.Min(Shield, amount);
             shield -= absorbed;
             ApplyDirectHealthLoss(amount - absorbed);

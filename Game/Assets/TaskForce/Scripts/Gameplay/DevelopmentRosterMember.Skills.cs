@@ -198,6 +198,15 @@ namespace TaskForce.Rts
             };
         }
 
+        internal (int Energy, int Cooldown, double Duration, int Shield, int Recovery)? VitalWPreview => vitals?.WPreview;
+        internal SkillRankData? VitalMovementPreview => vitals?.MovementPreview;
+        internal (double Reduction, double Drain, float MoveMultiplier)? VitalProtectionPreview => vitals?.ProtectionPreview;
+        internal (int Energy, int Cooldown, double Duration, int RangeBonus, float ActionBonus)? FocusPreview => support?.FocusPreview;
+        internal (int Energy, int Cooldown, double Duration, float Radius, double CriticalBonus)? AuraPreview => support?.AuraPreview;
+        internal double HealthTrainingBonus => vitals?.HealthTrainingBonus ?? 0;
+        internal double EnergyTrainingBonus => support?.EnergyTrainingBonus ?? 0;
+        internal float MovementTrainingBonus => support?.MovementTrainingBonus ?? 0;
+
         internal double DevelopmentSkillEnergyCost(GrowthSkill slot)
         {
             var action = ActionFor(slot, selfAid: false);
@@ -207,10 +216,9 @@ namespace TaskForce.Rts
 
         private (double Cost, double Cooldown, bool Active) ActionResources(DevelopmentAction action) => action switch
         {
-            DevelopmentAction.PyroShield => (90, vitals.WRemaining, Shield > 0),
-            DevelopmentAction.PyroMovement => (SkillCatalog.Find("rifle-stimulant").TryGetRank(
-                Progression.SkillRank(GrowthSkill.E), out var data) ? data.Energy : 0, vitals.ERemaining, vitals.MovementActive),
-            DevelopmentAction.BioRecovery => (70, vitals.WRemaining, vitals.RecoveryActive),
+            DevelopmentAction.PyroShield => (VitalWPreview?.Energy ?? 0, vitals.WRemaining, Shield > 0),
+            DevelopmentAction.PyroMovement => (VitalMovementPreview?.Energy ?? 0, vitals.ERemaining, vitals.MovementActive),
+            DevelopmentAction.BioRecovery => (VitalWPreview?.Energy ?? 0, vitals.WRemaining, vitals.RecoveryActive),
             DevelopmentAction.BioProtection => (0, 0, vitals.ProtectionActive),
             DevelopmentAction.PyroExercise => (vitals.UltimatePreview()?.Energy ?? 0,
                 PyroExerciseCharges == 0 ? PyroExerciseRemaining : 0, false),
@@ -222,8 +230,8 @@ namespace TaskForce.Rts
                 support.OverchargeRemaining, false),
             DevelopmentAction.StormExercise => (support.SkillPreview(GrowthSkill.R)?.Energy ?? 0, support.AreaExerciseRemaining, false),
             DevelopmentAction.EnergyToggle or DevelopmentAction.Concealment => (0, 0, support.ToggleActive),
-            DevelopmentAction.MarksmanFocus => (40, support.FocusRemaining, FocusActionRate > 0),
-            DevelopmentAction.MarksmanAura => (80, support.AuraRemaining, support.AuraActive),
+            DevelopmentAction.MarksmanFocus => (FocusPreview?.Energy ?? 0, support.FocusRemaining, FocusActionRate > 0),
+            DevelopmentAction.MarksmanAura => (AuraPreview?.Energy ?? 0, support.AuraRemaining, support.AuraActive),
             DevelopmentAction.Binoculars => (ClassSkills.TrainingBinoculars.TryRank(Progression, out var binocular)
                 ? binocular.Energy : 0, support.BinocularRemaining, support.BinocularArea.HasValue),
             DevelopmentAction.FloorMove => (support.SkillPreview(GrowthSkill.E)?.Energy ?? 0,

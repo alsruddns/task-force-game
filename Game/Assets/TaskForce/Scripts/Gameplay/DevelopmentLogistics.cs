@@ -109,9 +109,11 @@ namespace TaskForce.Rts
 
         internal static int ReserveBonus(int rank) => rank switch { 1 => 5, 2 or 3 or 4 => 10, _ => 0 };
 
+        internal static int BasicStackBonus(int rank) => rank switch { 3 => 1, 4 => 2, _ => 0 };
+
         internal static int StackBonus(ItemDefinition item, int rank)
         {
-            int bonus = rank switch { 3 => 1, 4 => 2, _ => 0 };
+            int bonus = BasicStackBonus(rank);
             if (bonus == 0 || item.Kind is ItemKind.Magazine or ItemKind.MagazineBox) return 0;
             foreach (var supply in FarmPolicy.ApprovedBasicSupplies)
                 if (supply.id == item.Id) return bonus;
