@@ -21,6 +21,13 @@ namespace TaskForce.Rts
             DevelopmentRoleCatalog.Roles.First(role => role.Id == DevelopmentRoleCatalog.LogisticsRoleId).ApprovedStats;
         internal double Energy { get; private set; }
         internal bool AutoTransferEnabled { get; private set; }
+        internal bool SupplyPending => pending != null;
+        internal double SupplyRemaining(double now) => pending == null ? 0 : CheckpointNumber.Remaining(pending.Due, now);
+        internal double SupplyCooldown(GrowthSkill slot, double now) =>
+            slot is GrowthSkill.W or GrowthSkill.E ? CheckpointNumber.Remaining(readyAt[(int)slot], now) : 0;
+
+        internal void RecoverEnergy(double seconds) =>
+            Energy = Math.Min(ApprovedStats.Energy.Value, Energy + seconds * MatchCoreRules.RecoveryPerSecond);
         internal (int Stamina, float Move) VeteranBonus => Progression.SkillRank(GrowthSkill.Training) >= 3 ? (20, .1f) : default;
 
         internal DevelopmentLogistics()

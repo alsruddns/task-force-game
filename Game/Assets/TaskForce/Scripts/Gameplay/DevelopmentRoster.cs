@@ -14,6 +14,7 @@ namespace TaskForce.Rts
         internal IReadOnlyList<FormationSettings.Role> Roles { get; }
         internal DevelopmentRosterMember Selected { get; private set; }
         internal bool Started { get; private set; }
+        internal List<SupplyCrate> TrainingSupplies { get; } = new();
 
         internal DevelopmentRoster(FormationSettings normal, float baseStamina)
         {
@@ -97,6 +98,8 @@ namespace TaskForce.Rts
         internal DevelopmentRole Design { get; }
         internal UnitInventory Inventory { get; }
         internal UnitProgression Progression { get; }
+        internal DevelopmentLogistics Logistics => logistics;
+        internal double Clock => clock;
         internal SkillRankData? SkillPreview(GrowthSkill slot) =>
             demolition?.Preview(slot)?.Rank ?? support?.SkillPreview(slot) ??
             (slot == GrowthSkill.R ? vitals?.UltimatePreview() : null);
@@ -144,7 +147,7 @@ namespace TaskForce.Rts
                 baseline = new MatchCoreRules.RoleStats((approved.Health ?? suggested.Health).Value,
                     (approved.Energy ?? suggested.Energy).Value, (approved.Move ?? suggested.Move).Value);
             }
-            Inventory = logistics?.Inventory ?? new UnitInventory(UnitInventory.GeneralSlots);
+            Inventory = logistics?.Inventory ?? UnitInventory.CreateDevelopmentPack(member.RoleId);
         }
 
         internal InvestmentResult Invest(GrowthAttribute attribute)
@@ -166,6 +169,7 @@ namespace TaskForce.Rts
         internal void Advance(double seconds)
         {
             clock += seconds;
+            logistics?.RecoverEnergy(seconds);
             vitals?.AdvanceTo(clock);
             support?.AdvanceTo(clock);
             demolition?.AdvanceTo(clock);

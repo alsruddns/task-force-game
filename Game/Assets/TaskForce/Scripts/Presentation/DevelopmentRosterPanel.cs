@@ -64,6 +64,7 @@ namespace TaskForce.Rts
         {
             if (investmentOwner != null && !InvestmentOpen) investmentOwner = null;
             roster?.Advance(Time.deltaTime);
+            if (Training) command.AdvanceDevelopmentSupply();
         }
 
         private void OnGUI()
@@ -80,6 +81,7 @@ namespace TaskForce.Rts
                 skin.label.wordWrap = true;
             }
             GUI.skin = skin;
+            if (Training) DrawSupplyWorld();
             var color = GUI.color;
             GUI.color = new Color(.055f, .08f, .105f);
             float left = Training ? Screen.width - TrainingPanelWidth : 0;

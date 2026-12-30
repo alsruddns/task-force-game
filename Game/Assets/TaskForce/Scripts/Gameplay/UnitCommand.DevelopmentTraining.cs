@@ -58,6 +58,7 @@ namespace TaskForce.Rts
 
             selection.Clear();
             trainingRoster = roster;
+            InitializeDevelopmentSupply();
             Time.timeScale = 1;
             for (int index = 0; index < sceneUnits.Length; index++)
             {
@@ -108,6 +109,7 @@ namespace TaskForce.Rts
         internal void EndDevelopmentTraining()
         {
             if (trainingRoster == null) return;
+            StopDevelopmentSupply();
             selection.SelectionChanged -= SyncDevelopmentSelection;
             selection.Clear();
             foreach (var unit in trainingUnits)

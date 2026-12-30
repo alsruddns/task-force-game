@@ -35,6 +35,9 @@ namespace TaskForce.Rts
                 message = result.ToString();
                 if (result == InvestmentResult.Applied && member.Progression.SkillPoints == 0) investmentOwner = null;
             }
+            else if (member.ReadSkill(slot.Value) is { Action: DevelopmentAction.SupplyRequest, Block: SkillResult.None })
+                message = command.BeginDevelopmentSupply(slot.Value) ? Local("맵에서 보급 위치를 선택하세요.", "Choose a supply location on the map.")
+                    : SkillMessage(SkillResult.Blocked);
             else message = SkillMessage(member.UseSkill(slot.Value));
             return true;
         }
@@ -93,6 +96,7 @@ namespace TaskForce.Rts
             if (member.Concealed) GUILayout.Label(Local("은신 상태 활성", "Concealment active"));
             if (member.FocusActionRate > 0)
                 GUILayout.Label($"{Local("집중 태세", "Focus")} +{member.FocusRange}m / +{member.FocusActionRate:P0}");
+            DrawTrainingSupply(member);
             if (!string.IsNullOrEmpty(message)) GUILayout.Label(message);
         }
 
@@ -104,6 +108,7 @@ namespace TaskForce.Rts
             SkillResult.Unsupported => Local("훈련에서 미연결", "Unavailable in training"),
             SkillResult.NoBenefit => Local("현재 HP가 가득 찼습니다", "HP is full"),
             SkillResult.Energy => Local("MP 부족", "Not enough MP"),
+            SkillResult.Preparing => Local("보급 도착 대기", "Delivery pending"),
             SkillResult.Cooldown => Local("재사용 대기", "Recharging"),
             _ => Local("현재 사용할 수 없습니다", "Unavailable now")
         };

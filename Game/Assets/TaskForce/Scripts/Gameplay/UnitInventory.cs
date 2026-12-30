@@ -84,6 +84,8 @@ namespace TaskForce.Rts
 
         internal UnitInventory(int capacity) : this(capacity, capacity, null) { }
 
+        internal static UnitInventory CreateDevelopmentPack(string role) => new(GeneralSlots, SlotCount, role);
+
         internal static UnitInventory CreateDevelopmentLogistics(UnitProgression progression) =>
             new(GeneralSlots, SlotCount, DevelopmentRoleCatalog.LogisticsRoleId,
                 logisticsProgress: progression ?? throw new ArgumentNullException(nameof(progression)));

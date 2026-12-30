@@ -1,0 +1,54 @@
+using System.Linq;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    internal sealed partial class DevelopmentRosterPanel
+    {
+        private void DrawTrainingSupply(DevelopmentRosterMember member)
+        {
+            if (command.DevelopmentSupplyAiming)
+            {
+                GUILayout.Label(Local("맵 좌클릭 위치 지정 · 우클릭 또는 Esc 취소", "Left click a map location · right click or Esc to cancel"));
+                if (GUILayout.Button(Local("지정 취소", "Cancel location"))) command.CancelDevelopmentSupply();
+            }
+            else if (member.Logistics?.SupplyPending == true)
+            {
+                GUILayout.Label($"{Local("보급 도착", "Supplies arrive in")} {member.Logistics.SupplyRemaining(member.Clock):0.0}s");
+                if (GUILayout.Button(Local("보급 취소", "Cancel delivery"))) command.CancelDevelopmentSupply();
+            }
+            if (command.DevelopmentSupplies.Count > 0)
+            {
+                GUILayout.Label(Local("같은 층에서 보급품 가까이 이동해 획득하세요.",
+                    "Move near the supplies on the same floor to collect them."));
+                GUI.enabled = command.DevelopmentSkillMember != null;
+                if (GUILayout.Button(Local("근처 보급품 획득", "Take nearby supplies"))) command.TakeDevelopmentSupply();
+                GUI.enabled = true;
+            }
+            if (command.DevelopmentPickupResult is SupplyActionResult result)
+            {
+                GUILayout.Label(result switch
+                {
+                    SupplyActionResult.Collected => Local("획득 완료", "Collected"),
+                    SupplyActionResult.InventoryFull => Local("인벤토리 공간 부족", "Inventory full"),
+                    _ => Local("같은 층의 가까운 보급품과 대원 한 명이 필요합니다.", "Select one squad member near supplies on the same floor.")
+                });
+            }
+        }
+
+        private void DrawSupplyWorld()
+        {
+            if (command.DevelopmentSupplies.Count == 0) return;
+            var camera = Camera.main;
+            if (camera == null) return;
+            foreach (var pile in command.DevelopmentSupplies.GroupBy(crate => crate.Position))
+            {
+                var position = camera.WorldToScreenPoint(pile.Key);
+                if (position.z < camera.nearClipPlane || ContainsPointer(position)) continue;
+                int count = pile.Sum(crate => crate.ItemCount);
+                GUI.Box(new Rect(position.x - 50, Screen.height - position.y - 25, 100, 25),
+                    $"{Local("보급품", "Supplies")} ×{count}");
+            }
+        }
+    }
+}
