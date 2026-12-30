@@ -50,12 +50,17 @@ namespace TaskForce.Rts
             return item;
         }
 
+        private static bool IsDisplayPart(PartClass part) => part is PartClass.Reload or PartClass.AmmoModifier;
+
+        private ItemInstance HostForPart(PartClass part) =>
+            IsDisplayPart(part) ? ItemForInventoryUi(PrimarySlot) : At(PrimarySlot);
+
         internal SupplyActionResult DetachPart(Combatant actor, PartClass part)
         {
             if (!CanUseInventory(actor)) return SupplyActionResult.SelectOneLivingMember;
             if (actor.ActionBlocked) return SupplyActionResult.ActionBlocked;
             if (IsUsing) return SupplyActionResult.Treating;
-            var item = At(PrimarySlot)?.Attached(part);
+            var item = HostForPart(part)?.Attached(part);
             if (item == null) return SupplyActionResult.EquipmentUnavailable;
             if (FindSupplySpace(item.Definition) < 0) return SupplyActionResult.InventoryFull;
             QueueUse(actor, PrimarySlot, UseSeconds);
@@ -65,9 +70,16 @@ namespace TaskForce.Rts
 
         private SupplyActionResult CompletePartChange(int slot)
         {
-            var primary = At(PrimarySlot);
-            if (primary?.Definition.Weapon == null) return SupplyActionResult.EquipmentUnavailable;
-            if (detaching is PartClass part)
+            var incoming = At(slot);
+            var selected = detaching ?? incoming?.Definition.Part?.Class;
+            if (selected is not PartClass part || HostForPart(part) is not ItemInstance primary ||
+                !primary.Definition.SupportsInventoryPart(part))
+            {
+                detaching = null;
+                return SupplyActionResult.EquipmentUnavailable;
+            }
+
+            if (detaching.HasValue)
             {
                 detaching = null;
                 var mounted = primary.Attached(part);
@@ -78,14 +90,11 @@ namespace TaskForce.Rts
             }
             else
             {
-                var incoming = At(slot);
-                if (incoming?.Definition.Part is not PartStats stats || !primary.Definition.Weapon.Value.Supports(stats.Class))
-                    return SupplyActionResult.EquipmentUnavailable;
                 RemoveFrom(slot, incoming);
-                var previous = primary.ExchangePart(stats.Class, incoming);
+                var previous = primary.ExchangePart(part, incoming);
                 if (previous != null) StoreAt(slot, previous);
             }
-            EquipmentChanged?.Invoke();
+            if (!IsDisplayPart(part)) EquipmentChanged?.Invoke();
             Changed?.Invoke();
             return SupplyActionResult.PartChanged;
         }

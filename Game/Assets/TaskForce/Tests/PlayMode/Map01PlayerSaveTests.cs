@@ -4851,6 +4851,97 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator FarmedUtilityPartsMountReplaceTransferAndRestore()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            yield return null;
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var donor = command.SquadMembers[0];
+            var recipient = command.SquadMembers[1];
+            var selection = command.GetComponent<UnitSelection>();
+            Assert.That(command.Display.Shortcuts.Bind(ShortcutAction.Inventory, Key.None, out _), Is.EqualTo(ShortcutBindResult.Applied));
+            selection.SelectSingle(donor, false);
+
+            encounter.AdvanceFarm(899);
+            Assert.That(FarmCrates(EquipmentContent.CommonAmmoPartId), Is.Empty);
+            Assert.That(FarmCrates(EquipmentContent.QuickReloadPartId), Is.Not.Empty);
+            encounter.AdvanceFarm(2520);
+            var collection = FarmCrates(EquipmentContent.QuickReloadPartId).Take(2)
+                .Concat(FarmCrates(EquipmentContent.CommonAmmoPartId).Take(1)).ToArray();
+            Assert.That(collection, Has.Length.EqualTo(3));
+            foreach (var crate in collection)
+            {
+                Assert.That(donor.Navigation.Agent.Warp(crate.Position), Is.True);
+                Assert.That(encounter.TakeTargetedSupply(donor, crate, crate.Revision), Is.EqualTo(SupplyActionResult.Collected));
+            }
+
+            var first = donor.Inventory.At(0);
+            var replacement = donor.Inventory.At(1);
+            var ammo = donor.Inventory.At(2);
+            var display = new ItemInstance(InventoryCatalog.FindPickup("primary.vesper"));
+            Assert.That(donor.Inventory.TryStore(display), Is.True);
+            Assert.That(command.UseInventorySlot(3), Is.EqualTo(SupplyActionResult.DisplayEquipped));
+            yield return null;
+            var slot = GameObject.Find("Inventory F1");
+            slot.GetComponent<EventTrigger>().OnPointerEnter(null);
+            Assert.That(GameObject.Find("Inventory Damage Tooltip").GetComponent<Text>().text, Does.Contain("-0.5"));
+            slot.GetComponent<EventTrigger>().OnPointerExit(null);
+            Click("Inventory F1");
+            CompletePartWork(donor);
+            Assert.That(display.Attached(PartClass.Reload), Is.SameAs(first));
+            Assert.That(command.MoveInventory(donor, 1, UnitInventory.PrimarySlot, 1), Is.EqualTo(SupplyActionResult.Treating));
+            CompletePartWork(donor);
+            Assert.That(display.Attached(PartClass.Reload), Is.SameAs(replacement));
+            Assert.That(donor.Inventory.At(1), Is.SameAs(first));
+            Assert.That(command.UseInventorySlot(2), Is.EqualTo(SupplyActionResult.Treating));
+            CompletePartWork(donor);
+            Assert.That(display.Attached(PartClass.AmmoModifier), Is.SameAs(ammo));
+            Assert.That(donor.Inventory.At(UnitInventory.PrimarySlot).Attached(PartClass.Reload), Is.Null);
+            yield return null;
+            Assert.That(GameObject.Find("Mounted parts").GetComponent<Text>().text,
+                Does.Contain("-0.5").And.Contain("+20%"));
+
+            Assert.That(recipient.Navigation.Agent.Warp(donor.transform.position), Is.True);
+            Assert.That(command.TransferInventory(donor, recipient, UnitInventory.PrimarySlot, 1), Is.EqualTo(SupplyActionResult.ItemsTransferred));
+            Assert.That(recipient.Inventory.At(0), Is.SameAs(display));
+            selection.SelectSingle(recipient, false);
+            Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.DisplayEquipped));
+            Assert.That(command.DetachPart(recipient, PartClass.Reload), Is.EqualTo(SupplyActionResult.Treating));
+
+            const string save = "Utility parts and pending detach";
+            yield return SaveGeneratorAndReturn(profile, save);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, save);
+            yield return null;
+            recipient = command.SquadMembers[1];
+            display = recipient.Inventory.DisplayEquipment;
+            var savedRecipient = saved.squad.members.Single(row => row.unitId == recipient.UnitId);
+            Assert.That(savedRecipient.inventory.detachingPart, Is.EqualTo((int)PartClass.Reload));
+            // The existing initial Stop cancels manual work on continue; the mounted item must remain owned.
+            Assert.That(recipient.Inventory.IsUsing, Is.False);
+            Assert.That(display.Attached(PartClass.AmmoModifier).InstanceId, Is.EqualTo(ammo.InstanceId));
+            Assert.That(display.Attached(PartClass.Reload).InstanceId, Is.EqualTo(replacement.InstanceId));
+            command.GetComponent<UnitSelection>().SelectSingle(recipient, false);
+            Assert.That(command.DetachPart(recipient, PartClass.Reload), Is.EqualTo(SupplyActionResult.Treating));
+            CompletePartWork(recipient);
+            Assert.That(display.Attached(PartClass.Reload), Is.Null);
+            Assert.That(recipient.Inventory.At(0).InstanceId, Is.EqualTo(replacement.InstanceId));
+            Assert.That(command.SquadMembers[0].Inventory.At(1).InstanceId, Is.EqualTo(first.InstanceId));
+
+            IEnumerable<SupplyCrate> FarmCrates(string id) => encounter.SupplyCrates.Where(row =>
+                !row.IsEmpty && row.Source == SupplySource.Farm && row.Equipment?.Id == id);
+            static void CompletePartWork(SquadUnit unit) =>
+                unit.Inventory.AdvanceUse(unit.GetComponent<Combatant>(), Time.timeAsDouble + 1.01);
+        }
+
+        [UnityTest]
         public IEnumerator FarmedGripsShareOneSlotAndRestoreTheirDisplayedBonuses()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
@@ -4908,7 +4999,7 @@ namespace TaskForce.Rts.Tests
             MapMatchCheckpoint saved;
             (command, saved) = ContinueGeneratorSave(profile, saveName);
             yield return null;
-            Assert.That(saved.entities.farm.partsReservationVersion, Is.EqualTo((int)FarmPartsVersion.ApprovedGrips));
+            Assert.That(saved.entities.farm.partsReservationVersion, Is.EqualTo((int)FarmPartsVersion.DisplayUtilityParts));
             donor = command.SquadMembers[0];
             recipient = command.SquadMembers[1];
             Assert.That(Mounted(donor), Is.Null);

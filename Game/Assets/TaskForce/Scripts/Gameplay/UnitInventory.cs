@@ -240,7 +240,7 @@ namespace TaskForce.Rts
                 return SupplyActionResult.EquipmentPassive;
             if (definition.NeedsPoint) return SupplyActionResult.AimItem;
             if (definition.Kind == ItemKind.Part)
-                return At(PrimarySlot)?.Definition.Weapon?.Supports(definition.Part.Value.Class) == true
+                return HostForPart(definition.Part.Value.Class)?.Definition.SupportsInventoryPart(definition.Part.Value.Class) == true
                     ? QueueUse(actor, slot, UseSeconds) : SupplyActionResult.EquipmentUnavailable;
             if (definition.Reusable)
             {

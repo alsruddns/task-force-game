@@ -80,6 +80,17 @@ namespace TaskForce.Rts
         }
 
         internal bool Compatible(string role) => roles.Length == 0 || Array.IndexOf(roles, role) >= 0;
+
+        internal bool SupportsInventoryPart(PartClass part)
+        {
+            if (Weapon == null && !IsDisplayEquipment) return false;
+            return part switch
+            {
+                PartClass.Reload => true,
+                PartClass.AmmoModifier => Category is PrimaryClass.Rifle or PrimaryClass.Precision or PrimaryClass.Support,
+                _ => Weapon?.Supports(part) == true
+            };
+        }
         internal bool IsSupply => Kind is ItemKind.Treatment or ItemKind.InfectionCure or ItemKind.Other;
         internal bool SameDefinition(ItemDefinition other) => ReferenceEquals(this, other) ||
             IsSupply && other.IsSupply && Id == other.Id && Kind == other.Kind && TreatmentHealing == other.TreatmentHealing;
@@ -225,7 +236,8 @@ namespace TaskForce.Rts
         internal double ReuseReadyAt { get; set; }
         internal double ShieldExpiresAt { get; set; }
         internal double ShieldRemaining { get; set; }
-        private readonly ItemInstance[] parts = new ItemInstance[4];
+        internal const int PartSlotCount = (int)PartClass.AmmoModifier + 1;
+        private readonly ItemInstance[] parts = new ItemInstance[PartSlotCount];
 
         internal IEnumerable<string> EncyclopediaItemIds()
         {

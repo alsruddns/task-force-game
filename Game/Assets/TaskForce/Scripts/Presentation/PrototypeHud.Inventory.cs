@@ -195,7 +195,7 @@ namespace TaskForce.Rts
         {
             var item = hoveredDamageSlot is int slot && inventoryPanel.gameObject.activeSelf && pendingMove == null &&
                 inventoryDrag == null && healthSubject?.Alive == true ? inventorySubject?.ItemForInventoryUi(slot) : null;
-            string catalog = UiText.DisplayEquipmentTooltip(item?.Definition);
+            string catalog = UiText.DisplayEquipmentTooltip(item?.Definition) ?? UiText.DisplayPartEffect(item?.Definition);
             string details = catalog ?? UiText.DamageTooltip(item?.Definition.DamageClassification.Type);
             inventoryDamageTooltip.text = details ?? "";
             var panel = (RectTransform)inventoryDamageTooltip.transform.parent;
@@ -291,6 +291,11 @@ namespace TaskForce.Rts
                 partsLabel.gameObject.SetActive(true);
                 partsLabel.text = UiText.Get("InventoryPrimaryDetail", healthSubject.GameMagazineCapacity,
                     names.Count == 0 ? UiText.Get("InventoryEmpty") : string.Join(" · ", names));
+            }
+            else if (primary?.Definition.IsDisplayEquipment == true && names.Count > 0)
+            {
+                partsLabel.gameObject.SetActive(true);
+                partsLabel.text = UiText.Get("InventoryDisplayMountedParts", string.Join(" · ", names));
             }
             if (names.Count > 0)
             {
@@ -401,8 +406,9 @@ namespace TaskForce.Rts
         {
             string name = UiText.Get(definition.LabelKey);
             int bonus = definition.DisplayActionFrequencyPercent;
-            if (bonus == 0) return name;
-            return compact ? $"{name} +{bonus}%" : UiText.Get("InventoryPartActionFrequency", name, bonus);
+            if (bonus > 0) return compact ? $"{name} +{bonus}%" : UiText.Get("InventoryPartActionFrequency", name, bonus);
+            string display = compact ? null : UiText.DisplayPartEffect(definition);
+            return display == null ? name : $"{name} ({display})";
         }
 
         private string DescribeInventorySlot(int slot)

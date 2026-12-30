@@ -7,7 +7,7 @@ namespace TaskForce.Rts
     internal enum FarmPlacement { Spawned, Unsupported, NoPosition }
     internal enum FarmEquipmentVersion { Legacy, Approved, ShockGuard, AutomaticDisplay, PrecisionDisplay, CloseAndSupportDisplay }
     internal enum FarmOtherGearVersion { Legacy, Approved, Enhancement }
-    internal enum FarmPartsVersion { Legacy, Reservations, FrameOnly, Approved, AdvancedOptic, ApprovedGrips }
+    internal enum FarmPartsVersion { Legacy, Reservations, FrameOnly, Approved, AdvancedOptic, ApprovedGrips, DisplayUtilityParts }
 
     internal sealed class FarmSession
     {
@@ -326,7 +326,7 @@ namespace TaskForce.Rts
 
         private bool ValidPartsReservations(FarmCheckpoint saved)
         {
-            if (saved.partsReservationVersion is < 0 or > (int)FarmPartsVersion.ApprovedGrips ||
+            if (saved.partsReservationVersion is < 0 or > (int)FarmPartsVersion.DisplayUtilityParts ||
                 saved.advancedOpticsPlaced is < 0 or > ScheduledLootSession.TierThreePerId ||
                 saved.advancedOpticsPlaced > saved.otherPartsPlaced ||
                 (saved.partsReservationVersion < (int)FarmPartsVersion.AdvancedOptic && saved.advancedOpticsPlaced != 0) ||
@@ -523,6 +523,7 @@ namespace TaskForce.Rts
         {
             EquipmentContent.AdvancedOpticId => partsVersion >= FarmPartsVersion.AdvancedOptic,
             EquipmentContent.BasicGripId or EquipmentContent.AdvancedGripId => partsVersion >= FarmPartsVersion.ApprovedGrips,
+            EquipmentContent.QuickReloadPartId or EquipmentContent.CommonAmmoPartId => partsVersion >= FarmPartsVersion.DisplayUtilityParts,
             _ => true
         };
 

@@ -5,7 +5,7 @@ using System.Linq;
 namespace TaskForce.Rts
 {
     internal enum ItemEffect { None, Energy, HealthUp, Mobility, Guard, Stamina, Flare, FlareTool, Fuel, Backpack, Medical, EnergyPack, Communications, VitalModule, Barricade, PlacedLight, Generator, Campfire, NightVision, SupplyStorage, RestSite, FieldInfirmary, OccupiedStation, EnhancementModule }
-    internal enum PartClass { Optic, Grip, Magazine, Frame }
+    internal enum PartClass { Optic, Grip, Magazine, Frame, Reload, AmmoModifier }
 
     [Flags]
     internal enum PartCompatibility
@@ -93,6 +93,8 @@ namespace TaskForce.Rts
         internal const string AdvancedOpticId = "optic.advanced";
         internal const string BasicGripId = "grip.basic";
         internal const string AdvancedGripId = "grip.advanced";
+        internal const string QuickReloadPartId = "reload.quick";
+        internal const string CommonAmmoPartId = "modifier.ammo-common";
 
         private static readonly ItemDefinition[] Parts =
         {
@@ -102,7 +104,9 @@ namespace TaskForce.Rts
             ItemDefinition.Attachment(BasicGripId, "PartGrip", 1, new PartStats(PartClass.Grip, critical: .05f)),
             ItemDefinition.Attachment(AdvancedGripId, "PartAdvancedGrip", 2, new PartStats(PartClass.Grip)),
             ItemDefinition.Attachment("magazine.extended", "PartMagazine", 2, new PartStats(PartClass.Magazine, capacity: 20)),
-            ItemDefinition.Attachment(LightFrameId, "PartFrame", 3, new PartStats(PartClass.Frame, move: .1f))
+            ItemDefinition.Attachment(LightFrameId, "PartFrame", 3, new PartStats(PartClass.Frame, move: .1f)),
+            ItemDefinition.Attachment(QuickReloadPartId, "PartQuickReload", 1, new PartStats(PartClass.Reload)),
+            ItemDefinition.Attachment(CommonAmmoPartId, "PartCommonAmmo", 2, new PartStats(PartClass.AmmoModifier))
         };
 
         private static readonly ItemDefinition[] CarriedGear =
@@ -117,7 +121,7 @@ namespace TaskForce.Rts
 
         internal static readonly IReadOnlyList<ItemDefinition> ApprovedParts = Array.AsReadOnly(Parts
             .Where(item => item.Id is "optic.basic" or "optic.scope" or "magazine.extended" or LightFrameId or AdvancedOpticId
-                or BasicGripId or AdvancedGripId).ToArray());
+                or BasicGripId or AdvancedGripId or QuickReloadPartId or CommonAmmoPartId).ToArray());
 
         internal static readonly IReadOnlyList<ItemDefinition> ApprovedOtherGear = Array.AsReadOnly(CarriedGear
             .Where(item => item.Id is "gear.backpack" or "gear.energy" or "gear.medical" or "gear.communications")

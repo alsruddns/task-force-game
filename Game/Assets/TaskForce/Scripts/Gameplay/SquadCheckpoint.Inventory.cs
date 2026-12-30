@@ -35,7 +35,7 @@ namespace TaskForce.Rts
             if (item == null || !WorldIdentity.Add(item.id, ids) || string.IsNullOrWhiteSpace(item.definition) ||
                 item.parts == null || item.contents == null) return false;
             if (nested) return item.parts.Length == 0 && item.contents.Length == 0;
-            return item.parts.Length <= 4 && item.contents.Length <= UnitInventory.BoxCapacity &&
+            return item.parts.Length <= ItemInstance.PartSlotCount && item.contents.Length <= UnitInventory.BoxCapacity &&
                 item.parts.All(part => RegisterIds(part, ids, nested: true)) &&
                 item.contents.All(content => RegisterIds(content, ids, nested: true));
         }
@@ -61,13 +61,14 @@ namespace TaskForce.Rts
         {
             if (data == null || string.IsNullOrEmpty(data.definition) || !Guid.TryParseExact(data.id, "N", out var id) ||
                 id == Guid.Empty || !ids.Add(id) || data.parts == null || data.contents == null ||
-                data.parts.Length > 4 || data.contents.Length > UnitInventory.BoxCapacity ||
+                data.parts.Length > PartSlotCount || data.contents.Length > UnitInventory.BoxCapacity ||
                 (nested && (data.parts.Length > 0 || data.contents.Length > 0))) return null;
             var definition = resolve(data.definition);
             if (definition == null) return null;
             bool primary = definition.Kind == ItemKind.Primary;
             bool box = definition.Kind == ItemKind.MagazineBox;
-            if ((!primary && (data.parts.Length != 0 || data.loaded != 0 || data.rounds != 0 || data.malfunction)) ||
+            if ((!primary && (data.loaded != 0 || data.rounds != 0 || data.malfunction)) ||
+                (!primary && !definition.IsDisplayEquipment && data.parts.Length != 0) ||
                 (!box && (data.boxAcquired || data.contents.Length != 0)) || data.loaded is < 0 or > 1 ||
                 data.rounds < 0 || (data.loaded == 0 && data.rounds != 0) ||
                 (definition.Effect == ItemEffect.FlareTool ? data.charges is < 1 or > EquipmentContent.LightToolCharges : data.charges != 0) ||
@@ -96,7 +97,7 @@ namespace TaskForce.Rts
             {
                 var part = FromCheckpoint(partData, resolve, ids, now, 0, nested: true);
                 if (part?.Definition.Part is not PartStats stats || item.Attached(stats.Class) != null ||
-                    item.Definition.Weapon?.Supports(stats.Class) != true) return null;
+                    !item.Definition.SupportsInventoryPart(stats.Class)) return null;
                 item.ExchangePart(stats.Class, part);
             }
             foreach (var magazineData in data.contents)
@@ -155,7 +156,7 @@ namespace TaskForce.Rts
             Func<string, ItemDefinition> resolve, HashSet<Guid> ids, double now)
         {
             if (data?.slots?.Length != SlotCount || data.pendingSlot is < -1 or >= SlotCount ||
-                data.detachingPart is < -1 or > 3 || (data.detachingPart >= 0 && data.pendingSlot != PrimarySlot) ||
+                data.detachingPart is < -1 or >= ItemInstance.PartSlotCount || (data.detachingPart >= 0 && data.pendingSlot != PrimarySlot) ||
                 (data.suppressedRecovery & ~RecoveryItem.All) != 0 ||
                 !CheckpointNumber.Time(data.useRemaining) ||
                 (data.pendingSlot < 0 && (data.useRemaining != 0 || data.automaticRecoveryPending != RecoveryItem.None))) return null;
@@ -190,7 +191,14 @@ namespace TaskForce.Rts
             result.suppressedRecovery = data.suppressedRecovery;
             if (data.pendingSlot >= 0)
             {
-                if (result.At(data.pendingSlot) is not ItemInstance pending || pending.Definition.Kind == ItemKind.CatalogPreview) return null;
+                var pending = result.At(data.pendingSlot);
+                if (data.detachingPart >= 0)
+                {
+                    var part = (PartClass)data.detachingPart;
+                    if (result.HostForPart(part)?.Attached(part) == null) return null;
+                }
+                else if (pending == null || pending.Definition.Kind == ItemKind.CatalogPreview)
+                    return null;
                 if (data.automaticRecoveryPending != RecoveryItem.None &&
                     (data.pendingSlot >= GeneralSlots || data.detachingPart >= 0 ||
                      AutomaticRecoveryItems.Classify(pending.Definition) != data.automaticRecoveryPending ||

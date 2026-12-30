@@ -499,8 +499,6 @@ namespace TaskForce.Rts.Tests
         }
 
 
-        [TestCase("reload.quick", "Reload", "Reload")]
-        [TestCase("modifier.ammo-common", "AmmoCommon", "AmmoCommon")]
         [TestCase("modifier.ammo-shotgun", "AmmoShotgun", "AmmoCommon")]
         public void PlannedPartPreviewUsesOneSlotAndOnlyRestoresThroughQaLookup(string id, string category, string slot)
         {
@@ -567,7 +565,51 @@ namespace TaskForce.Rts.Tests
             }
             Assert.That(EquipmentContent.ApprovedParts.Select(part => part.Id),
                 Is.EquivalentTo(new[] { "optic.basic", "optic.scope", "optic.advanced", "magazine.extended", "frame.light",
-                    EquipmentContent.BasicGripId, EquipmentContent.AdvancedGripId }));
+                    EquipmentContent.BasicGripId, EquipmentContent.AdvancedGripId,
+                    EquipmentContent.QuickReloadPartId, EquipmentContent.CommonAmmoPartId }));
+        }
+
+        [TestCase(EquipmentContent.QuickReloadPartId)]
+        [TestCase(EquipmentContent.CommonAmmoPartId)]
+        public void UtilityPartResolvesLegacyQaPreviewIdWithoutChangingInstanceIdentity(string id)
+        {
+            Assert.That(ApprovedEquipmentCatalog.TryGet(id, out var entry), Is.True);
+            var legacy = new ItemInstance(ItemDefinition.Preview(entry));
+            Assert.That(legacy.Definition.Kind, Is.EqualTo(ItemKind.CatalogPreview));
+            var restored = ItemInstance.FromCheckpoint(legacy.CaptureItem(0), Find, new HashSet<Guid>(), 0, 0);
+            Assert.That(restored, Is.Not.Null);
+            Assert.That(restored.InstanceId, Is.EqualTo(legacy.InstanceId));
+            Assert.That(restored.Definition.Kind, Is.EqualTo(ItemKind.Part));
+        }
+
+        [TestCase("primary.rifle", true)]
+        [TestCase("primary.precision", true)]
+        [TestCase("primary.support", true)]
+        [TestCase("primary.close", false)]
+        [TestCase("primary.vesper", true)]
+        [TestCase("primary.morrow", false)]
+        public void UtilityPartCompatibilityAndMountedIdentityFollowApprovedInventoryGroups(string hostId, bool common)
+        {
+            var definition = Find(hostId);
+            Assert.That(definition.SupportsInventoryPart(PartClass.Reload), Is.True);
+            Assert.That(definition.SupportsInventoryPart(PartClass.AmmoModifier), Is.EqualTo(common));
+            var host = new ItemInstance(definition);
+            var quick = new ItemInstance(Find(EquipmentContent.QuickReloadPartId));
+            var ammo = new ItemInstance(Find(EquipmentContent.CommonAmmoPartId));
+            host.ExchangePart(PartClass.Reload, quick);
+            if (common) host.ExchangePart(PartClass.AmmoModifier, ammo);
+            var row = host.CaptureItem(0);
+            var restored = ItemInstance.FromCheckpoint(row, Find, new HashSet<Guid>(), 0, 0);
+            Assert.That(restored, Is.Not.Null);
+            Assert.That(restored.Attached(PartClass.Reload).InstanceId, Is.EqualTo(quick.InstanceId));
+            Assert.That(restored.Attached(PartClass.AmmoModifier)?.InstanceId,
+                Is.EqualTo(common ? ammo.InstanceId : (Guid?)null));
+            Assert.That(UiText.DisplayPartEffect(quick.Definition), Does.Contain("-0.5"));
+            Assert.That(UiText.DisplayPartEffect(ammo.Definition), Does.Contain("+20%"));
+
+            var extra = new ItemInstance(Find(common ? EquipmentContent.QuickReloadPartId : EquipmentContent.CommonAmmoPartId));
+            row.parts = row.parts.Append(extra.CaptureItem(0)).ToArray();
+            Assert.That(ItemInstance.FromCheckpoint(row, Find, new HashSet<Guid>(), 0, 0), Is.Null);
         }
 
         [TestCase("optic.basic", "optic.scope", "Optic")]
@@ -593,6 +635,8 @@ namespace TaskForce.Rts.Tests
         [TestCase("frame.light", 3)]
         [TestCase(EquipmentContent.BasicGripId, 1)]
         [TestCase(EquipmentContent.AdvancedGripId, 2)]
+        [TestCase(EquipmentContent.QuickReloadPartId, 1)]
+        [TestCase(EquipmentContent.CommonAmmoPartId, 2)]
         public void ApprovedPartRetainsSingleInventorySlotAndIdentityOnTransferAndRestore(string id, int tier)
         {
             var definition = EquipmentContent.ApprovedParts.Single(item => item.Id == id);

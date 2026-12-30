@@ -585,6 +585,11 @@ namespace TaskForce.Rts
             ["PartScope"] = ("Scope", "배율 스코프"),
             ["PartAdvanced"] = ("Advanced sight", "고급 조준 장치"),
             ["PartGrip"] = ("Grip", "손잡이"),
+            ["PartQuickReload"] = ("Quick-load module", "신속 장전 모듈"),
+            ["PartCommonAmmo"] = ("Armor-piercing part", "철갑탄"),
+            ["InventoryPartReloadDisplay"] = ("Reload wait {0:+0.##;-0.##;0} s · catalog", "재장전 대기 {0:+0.##;-0.##;0}초 · 기획 표시"),
+            ["InventoryPartAttackDisplay"] = ("Game ATK +{0}% · catalog", "게임 공격력 +{0}% · 기획 표시"),
+            ["InventoryDisplayMountedParts"] = ("Mounted catalog parts: {0}", "표시 장착 파츠 {0}"),
             ["PartAdvancedGrip"] = ("Upgraded grip", "고급 손잡이"),
             ["InventoryPartActionFrequency"] = ("{0} (action frequency +{1}%)", "{0} (행동 빈도 +{1}%)"),
             ["PartMagazine"] = ("Extended capacity", "확장 탄창"),
@@ -1441,6 +1446,21 @@ namespace TaskForce.Rts
 
         internal static string Get(string key, params object[] args) =>
             Format(key, IsKorean, args);
+
+        internal static string DisplayPartEffect(ItemDefinition item)
+        {
+            if (item?.Part is not PartStats part ||
+                !ApprovedEquipmentCatalog.TryGet(item.Id, out var entry) || !entry.PartDesign.HasValue)
+                return null;
+
+            var design = entry.PartDesign.Value;
+            return part.Class switch
+            {
+                PartClass.Reload => Get("InventoryPartReloadDisplay", design.ReloadSeconds),
+                PartClass.AmmoModifier => Get("InventoryPartAttackDisplay", design.AttackPercent),
+                _ => null
+            };
+        }
 
         internal static string DisplayEquipmentTooltip(ItemDefinition item)
         {

@@ -113,6 +113,35 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void UtilityPartsAppearByTierWithoutChangingTheSavedLegacyPool()
+        {
+            var policy = new FarmPolicy();
+            var prior = new FarmSession(policy, 7, 123, partsVersion: FarmPartsVersion.ApprovedGrips);
+            var latest = new FarmSession(policy, 7, 123, partsVersion: FarmPartsVersion.DisplayUtilityParts);
+            var rows = new List<(int Seconds, string Id, int Tier)>();
+            latest.Advance(899, (_, _, _) => null, Record);
+            Assert.That(rows.Any(row => row.Id == EquipmentContent.QuickReloadPartId && row.Tier == 1), Is.True);
+            Assert.That(rows.Any(row => row.Id == EquipmentContent.CommonAmmoPartId), Is.False);
+            latest.Advance(2520, (_, _, _) => null, Record);
+            Assert.That(rows.Any(row => row.Id == EquipmentContent.CommonAmmoPartId && row.Tier == 2 && row.Seconds >= 900), Is.True);
+            Assert.That(rows.Any(row => row.Id is "modifier.ammo-shotgun" or "modifier.ammo-energy" or "modifier.ammo-flame"), Is.False);
+            Assert.That(latest.RestorePreview(latest.Capture(new CheckpointRandom(1))), Is.Not.Null);
+
+            prior.Advance(899, (_, _, _) => null, Record);
+            var restored = latest.RestorePreview(prior.Capture(new CheckpointRandom(1)));
+            Assert.That(restored, Is.Not.Null);
+            rows.Clear();
+            restored.Advance(2520, (_, _, _) => null, Record);
+            Assert.That(rows.Any(row => row.Id is EquipmentContent.QuickReloadPartId or EquipmentContent.CommonAmmoPartId), Is.False);
+
+            FarmPlacement Record(FarmSession.Roll roll, FarmSession.Candidate item)
+            {
+                rows.Add((roll.Seconds, item.Definition.Id, item.Level));
+                return FarmPlacement.Spawned;
+            }
+        }
+
+        [Test]
         public void ApprovedLightFrameCountsOnlySuccessfulTierThreePlacementsAcrossResume()
         {
             var policy = new FarmPolicy();
