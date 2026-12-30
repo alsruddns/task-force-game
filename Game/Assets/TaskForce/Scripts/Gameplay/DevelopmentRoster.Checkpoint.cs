@@ -7,7 +7,7 @@ namespace TaskForce.Rts
 {
     internal sealed class DevelopmentTrainingCheckpoint
     {
-        internal const string Format = "qa16-training:4";
+        internal const string Format = "qa16-training:5";
         internal string Kind = Format, TeamName;
         internal int Leader, Inspected;
         internal DevelopmentMemberSnapshot[] Members;

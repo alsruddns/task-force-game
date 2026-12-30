@@ -8,7 +8,7 @@ namespace TaskForce.Rts
 
         private void DrawBioExercise(bool eligible)
         {
-            GUILayout.Label(Local("변이 폭주 연습 표식", "Mutation surge exercise markers"));
+            GUILayout.Label(Local("중립 연습 표식", "Neutral exercise markers"));
             GUI.enabled = eligible && !InvestmentOpen;
             GUILayout.BeginHorizontal();
             for (int grade = 1; grade <= 4; grade++)
@@ -21,14 +21,16 @@ namespace TaskForce.Rts
                 command.BeginDevelopmentBioMarker(bioExerciseGrade);
             if (command.DevelopmentBioMarkerAiming)
                 GUILayout.Label(Local("맵 좌클릭 등록 · 우클릭 또는 Esc 취소", "Left click to register · right click or Esc to cancel"));
-            GUILayout.Label(Local($"선택 {command.DevelopmentBioSelectedCount}개 · 높은 LV 우선",
-                $"{command.DevelopmentBioSelectedCount} selected · higher LV first"));
+            GUILayout.Label(Local($"선택 {command.DevelopmentBioSelectedCount}개", $"{command.DevelopmentBioSelectedCount} selected"));
 
             for (int index = 0; index < command.DevelopmentBioMarkers.Count; index++)
             {
                 var marker = command.DevelopmentBioMarkers[index];
                 bool selected = command.DevelopmentBioMarkerSelected(marker.Id);
-                bool toggle = GUILayout.Toggle(selected, $"#{index + 1} LV{marker.Grade}  HP {marker.Health:0.#}");
+                string status = marker.ActionLockRemaining > 0
+                    ? Local($" · 행동불가 {marker.ActionLockRemaining:0.0}s", $" · Action lock {marker.ActionLockRemaining:0.0}s") : "";
+                if (marker.StormRemaining > 0) status += Local($" · 폭풍 {marker.StormRemaining:0.0}s", $" · Storm {marker.StormRemaining:0.0}s");
+                bool toggle = GUILayout.Toggle(selected, $"#{index + 1} LV{marker.Grade}  HP {marker.Health:0.#}{status}");
                 if (toggle != selected) command.SelectDevelopmentBioMarker(marker.Id, toggle);
             }
             GUI.enabled = true;

@@ -21,7 +21,7 @@ namespace TaskForce.Rts
         private readonly string id;
         private readonly Role role;
         private readonly float baseMove;
-        private SkillRecharge focus = new(), aura = new(), binoculars = new(), selfAid = new();
+        private SkillRecharge focus = new(), aura = new(), binoculars = new(), selfAid = new(), areaExercise = new();
         private double clock, focusUntil, auraUntil, binocularUntil;
         private int focusRank, auraRank;
         private Vector3 binocularPoint;
@@ -36,6 +36,13 @@ namespace TaskForce.Rts
         internal bool AuraActive => clock < auraUntil;
         internal double AuraRemaining => CheckpointNumber.Remaining(aura.ReadyAt, clock);
         internal double BinocularRemaining => CheckpointNumber.Remaining(binoculars.ReadyAt, clock);
+        internal double AreaExerciseRemaining => CheckpointNumber.Remaining(areaExercise.ReadyAt, clock);
+
+        internal bool CommitAreaExercise(GrowthSkill slot, double now) =>
+            ((role, slot) is (Role.Energy, GrowthSkill.R) or (Role.Infiltration, GrowthSkill.W)) &&
+            AdvanceTo(now) && Health > 0 && SkillPreview(slot) is SkillRankData data &&
+            Spend(areaExercise, data.Energy, data.Cooldown);
+
         internal double FocusRemaining => CheckpointNumber.Remaining(focus.ReadyAt, clock);
         internal double SelfAidRemaining => CheckpointNumber.Remaining(selfAid.ReadyAt, clock);
         internal bool Concealed => role == Role.Infiltration && toggled;
@@ -249,7 +256,8 @@ namespace TaskForce.Rts
             auraRemaining = CheckpointNumber.Remaining(auraUntil, clock),
             binocularRemaining = CheckpointNumber.Remaining(binocularUntil, clock),
             focus = focus.Capture("focus", clock), aura = aura.Capture("aura", clock),
-            binoculars = binoculars.Capture("binoculars", clock), selfAid = selfAid.Capture("self-aid", clock)
+            binoculars = binoculars.Capture("binoculars", clock), selfAid = selfAid.Capture("self-aid", clock),
+            areaExercise = areaExercise.Capture("area-exercise", clock)
         };
 
         internal static DevelopmentSupportState Restore(DevelopmentSupportCheckpoint saved, double now)
@@ -276,7 +284,10 @@ namespace TaskForce.Rts
             state.aura = RestoreRecharge(saved.aura, now);
             state.binoculars = RestoreRecharge(saved.binoculars, now);
             state.selfAid = RestoreRecharge(saved.selfAid, now);
-            if (state.focus == null || state.aura == null || state.binoculars == null || state.selfAid == null) return null;
+            state.areaExercise = RestoreRecharge(saved.areaExercise, now);
+            if (state.focus == null || state.aura == null || state.binoculars == null || state.selfAid == null ||
+                state.areaExercise == null || state.AreaExerciseRemaining > (state.role == Role.Energy ? 180 :
+                    state.role == Role.Infiltration ? 30 : 0)) return null;
             state.Health = saved.health;
             state.Energy = saved.energy;
             state.toggled = saved.toggled;
@@ -303,6 +314,6 @@ namespace TaskForce.Rts
         public int focusRank, auraRank;
         public bool toggled;
         public Vector3 binocularPoint;
-        public RechargeCheckpoint focus, aura, binoculars, selfAid;
+        public RechargeCheckpoint focus, aura, binoculars, selfAid, areaExercise;
     }
 }

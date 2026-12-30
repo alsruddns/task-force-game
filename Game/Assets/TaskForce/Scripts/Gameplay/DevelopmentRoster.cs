@@ -85,6 +85,7 @@ namespace TaskForce.Rts
             Clock += seconds;
             Reveals.RemoveExpired(Clock);
             BurnExercise.Advance(seconds);
+            BioExercises.Advance(seconds);
             foreach (var state in states.Values) state.Advance(seconds);
         }
     }

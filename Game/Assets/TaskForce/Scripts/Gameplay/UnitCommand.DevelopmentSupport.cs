@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -38,7 +39,7 @@ namespace TaskForce.Rts
             var member = DevelopmentSkillMember;
             if (member == null) return false;
             var status = member.ReadSkill(slot);
-            if (status.Block != SkillResult.None || status.Action is not (DevelopmentAction.Binoculars or DevelopmentAction.FloorMove))
+            if (status.Block != SkillResult.None || status.Action is not (DevelopmentAction.Binoculars or DevelopmentAction.FloorMove or DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise))
                 return false;
             ClearDevelopmentPointAim();
             supportAim = (member, status.Action);
@@ -62,16 +63,40 @@ namespace TaskForce.Rts
         internal bool ConfirmDevelopmentSupport(Vector3 point)
         {
             var floors = DevelopmentSupplyFloors;
-            if (!DevelopmentSupportAiming || floors == null || !floors.TryResolveAreaFloor(point, out int floor))
+            if (Time.timeScale <= 0 || !DevelopmentSupportAiming || floors == null || !floors.TryResolveAreaFloor(point, out int floor))
                 return false;
             var (member, action) = supportAim.Value;
             var unit = selection.Selected[0];
             var origin = unit.transform.position;
-            bool accepted = action == DevelopmentAction.Binoculars
-                ? member.UseBinoculars(origin, point, trainingRoster.Reveals, trainingRoster.Clock)
-                : member.UseFloorMove(() => TryDevelopmentFloorMove(unit, point, floor, member.FloorMoveRange));
+            bool accepted = action switch
+            {
+                DevelopmentAction.Binoculars => member.UseBinoculars(origin, point, trainingRoster.Reveals, trainingRoster.Clock),
+                DevelopmentAction.FloorMove => member.UseFloorMove(() => TryDevelopmentFloorMove(unit, point, floor, member.FloorMoveRange)),
+                DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise => TryDevelopmentAreaExercise(member, action, origin, point),
+                _ => false
+            };
             if (accepted) supportAim = null;
             return accepted;
+        }
+
+        private bool TryDevelopmentAreaExercise(DevelopmentRosterMember member, DevelopmentAction action, Vector3 origin, Vector3 point)
+        {
+            bool phase = action == DevelopmentAction.PhaseExercise;
+            var slot = phase ? GrowthSkill.W : GrowthSkill.R;
+            if (member.ReadSkill(slot).Block != SkillResult.None || member.SkillPreview(slot) is not SkillRankData data ||
+                (point - origin).sqrMagnitude > data.Range * data.Range) return false;
+
+            var markers = trainingRoster.BioExercises.InArea(point, data.AreaRadius).ToArray();
+            // Overlap policy for repeated effects on the same exercise marker is not approved.
+            if (markers.Length == 0 ||
+                markers.Any(marker => phase ? marker.ActionLockRemaining > 0 : marker.StormTicksLeft > 0) ||
+                !member.CommitAreaExercise(slot)) return false;
+            foreach (var marker in markers)
+            {
+                if (phase) marker.ApplyPhase(data);
+                else marker.ApplyStorm(data);
+            }
+            return true;
         }
 
         private bool TryDevelopmentFloorMove(SquadUnit unit, Vector3 point, int floor, float range)

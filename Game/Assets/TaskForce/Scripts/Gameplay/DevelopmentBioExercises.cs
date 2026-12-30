@@ -38,18 +38,22 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal DevelopmentBioMarker[] Eligible(Vector3 origin, SkillRankData data)
-        {
-            // Equal grades retain the user's selection order in this QA exercise.
-            return selected.Select(id => markers.Find(marker => marker.Id == id))
+        internal DevelopmentBioMarker[] Eligible(Vector3 origin, SkillRankData data) =>
+            InArea(origin, data.Range).OrderByDescending(marker => marker.Grade).Take(data.AreaEventCount).ToArray();
+
+        internal IEnumerable<DevelopmentBioMarker> InArea(Vector3 origin, float radius) =>
+            selected.Select(id => markers.Find(marker => marker.Id == id))
                 .Where(marker => marker != null && marker.Health > 0 &&
-                    (marker.Point - origin).sqrMagnitude <= data.Range * data.Range)
-                .OrderByDescending(marker => marker.Grade).Take(data.AreaEventCount).ToArray();
+                    (marker.Point - origin).sqrMagnitude <= radius * radius);
+
+        internal void Advance(double seconds)
+        {
+            foreach (var marker in markers) marker.Advance(seconds);
         }
 
         internal DevelopmentBioExerciseCheckpoint Capture() => new()
         {
-            Markers = markers.Select(marker => new DevelopmentBioMarker(marker.Id, marker.Point, marker.Grade, marker.Health)).ToArray(),
+            Markers = markers.Select(marker => marker.Copy()).ToArray(),
             Selected = selected.ToArray()
         };
 
@@ -63,8 +67,9 @@ namespace TaskForce.Rts
             {
                 if (marker == null || marker.Id == Guid.Empty || !allIds.Add(marker.Id) ||
                     marker.Grade is < 1 or > 4 || !validPoint(marker.Point) ||
-                    !CheckpointNumber.Time(marker.Health) || marker.Health > DevelopmentVitals.BioExerciseHealth) return null;
-                exercise.markers.Add(new DevelopmentBioMarker(marker.Id, marker.Point, marker.Grade, marker.Health));
+                    !CheckpointNumber.Time(marker.Health) || marker.Health > DevelopmentVitals.BioExerciseHealth ||
+                    !marker.ValidStatus()) return null;
+                exercise.markers.Add(marker.Copy());
             }
             foreach (var id in saved.Selected)
                 if (!exercise.Select(id, true)) return null;
@@ -78,6 +83,11 @@ namespace TaskForce.Rts
         internal Vector3 Point { get; }
         internal int Grade { get; }
         internal double Health { get; private set; }
+        internal double ActionLockRemaining { get; private set; }
+        internal int StormTicksLeft { get; private set; }
+        private double nextStormTick;
+        private int stormHealthLoss;
+        internal double StormRemaining => StormTicksLeft > 0 ? nextStormTick + StormTicksLeft - 1 : 0;
 
         internal DevelopmentBioMarker(Guid id, Vector3 point, int grade, double health)
         {
@@ -87,7 +97,61 @@ namespace TaskForce.Rts
             Health = health;
         }
 
-        internal void Apply(double amount) => Health = DevelopmentExerciseHealth.AfterLoss(Health, amount);
+        internal void Apply(double amount)
+        {
+            Health = DevelopmentExerciseHealth.AfterLoss(Health, amount);
+            if (Health <= 0)
+            {
+                ActionLockRemaining = 0;
+                StormTicksLeft = 0;
+                nextStormTick = 0;
+                stormHealthLoss = 0;
+            }
+        }
+
+        internal void ApplyPhase(SkillRankData data)
+        {
+            Apply(data.AreaHealthLoss);
+            if (Health > 0) ActionLockRemaining = data.Duration;
+        }
+
+        internal void ApplyStorm(SkillRankData data)
+        {
+            StormTicksLeft = (int)(data.Duration / data.Tick);
+            nextStormTick = data.Tick;
+            stormHealthLoss = data.AreaHealthLoss;
+        }
+
+        internal void Advance(double seconds)
+        {
+            ActionLockRemaining = Math.Max(0, ActionLockRemaining - seconds);
+            if (StormTicksLeft == 0) return;
+            nextStormTick -= seconds;
+            while (StormTicksLeft > 0 && nextStormTick <= 0)
+            {
+                StormTicksLeft--;
+                nextStormTick++;
+                Apply(stormHealthLoss);
+            }
+            if (StormTicksLeft == 0)
+            {
+                nextStormTick = 0;
+                stormHealthLoss = 0;
+            }
+        }
+
+        internal bool ValidStatus() =>
+            CheckpointNumber.Time(ActionLockRemaining) && ActionLockRemaining <= 2 &&
+            (Health > 0 || (ActionLockRemaining == 0 && StormTicksLeft == 0)) &&
+            (StormTicksLeft == 0 ? nextStormTick == 0 && stormHealthLoss == 0 :
+                StormTicksLeft is >= 1 and <= 3 && CheckpointNumber.Time(nextStormTick) && nextStormTick > 0 &&
+                nextStormTick <= 1 && stormHealthLoss is 2000 or 2500 or 3000 or 3500);
+
+        internal DevelopmentBioMarker Copy() => new(Id, Point, Grade, Health)
+        {
+            ActionLockRemaining = ActionLockRemaining, StormTicksLeft = StormTicksLeft,
+            nextStormTick = nextStormTick, stormHealthLoss = stormHealthLoss
+        };
     }
 
     internal sealed class DevelopmentBioExerciseCheckpoint

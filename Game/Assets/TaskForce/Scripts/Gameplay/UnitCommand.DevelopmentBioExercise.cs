@@ -11,13 +11,14 @@ namespace TaskForce.Rts
         internal IReadOnlyList<DevelopmentBioMarker> DevelopmentBioMarkers =>
             trainingRoster?.BioExercises.Markers ?? Array.Empty<DevelopmentBioMarker>();
         internal int DevelopmentBioSelectedCount => trainingRoster?.BioExercises.SelectedCount ?? 0;
+        internal bool CanEditDevelopmentMarkers => DevelopmentSkillMember?.Member.RoleId is
+            "bio-enhanced-operative" or "infiltration-specialist" or "advanced-weapons-specialist";
 
         internal bool BeginDevelopmentBioMarker(int grade)
         {
-            var member = DevelopmentSkillMember;
-            if (Time.timeScale <= 0 || member?.Member.RoleId != "bio-enhanced-operative" || grade is < 1 or > 4) return false;
+            if (Time.timeScale <= 0 || !CanEditDevelopmentMarkers || grade is < 1 or > 4) return false;
             ClearDevelopmentPointAim();
-            bioMarkerAim = (member, grade);
+            bioMarkerAim = (DevelopmentSkillMember, grade);
             return true;
         }
 
@@ -40,7 +41,7 @@ namespace TaskForce.Rts
         internal bool DevelopmentBioMarkerSelected(Guid id) => trainingRoster?.BioExercises.IsSelected(id) == true;
 
         internal bool SelectDevelopmentBioMarker(Guid id, bool enabled) =>
-            Time.timeScale > 0 && DevelopmentSkillMember?.Member.RoleId == "bio-enhanced-operative" &&
+            Time.timeScale > 0 && CanEditDevelopmentMarkers &&
             trainingRoster?.BioExercises.Select(id, enabled) == true;
 
         internal SkillResult UseDevelopmentBioExercise()
