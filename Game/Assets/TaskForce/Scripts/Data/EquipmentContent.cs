@@ -60,6 +60,7 @@ namespace TaskForce.Rts
         internal const double CampfireLifetime = 180;
         internal const double CampfireRecovery = 1.5;
         internal const int CampfireHealth = 150;
+        internal const int MedicalKitDuration = 60;
 
         internal static (float Radius, float Rate) InstallationRecovery(InstallationKind kind) => kind switch
         {
@@ -104,7 +105,7 @@ namespace TaskForce.Rts
         private static readonly ItemDefinition[] CarriedGear =
         {
             ItemDefinition.Passive("gear.backpack", "ItemBackpack", 1, ItemEffect.Backpack, 5),
-            ItemDefinition.Active("gear.medical", "ItemMedical", ItemEffect.Medical, 3, 60, stack: 1, level: 2, cooldown: 180, useTime: 0),
+            ItemDefinition.Active("gear.medical", "ItemMedical", ItemEffect.Medical, 3, MedicalKitDuration, stack: 1, level: 2, cooldown: 180, useTime: 0),
             ItemDefinition.Passive("gear.energy", "ItemEnergyPack", 2, ItemEffect.EnergyPack, 1.5f, bonusCapacity: 100),
             ItemDefinition.Passive("gear.communications", "ItemComms", 2, ItemEffect.Communications, .10f),
             ItemDefinition.Passive("gear.vitals", "ItemVitalModule", 3, ItemEffect.VitalModule, 50),

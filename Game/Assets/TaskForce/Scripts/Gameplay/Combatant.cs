@@ -29,10 +29,14 @@ namespace TaskForce.Rts
         internal double LeadershipSkillDamageMultiplier => 1d + ActiveLeaderAura.SkillDamage;
 
         internal double RecoveryRate(GrowthAttribute attribute) =>
+            RecoveryRateWithoutMedicalKit(attribute) +
+                (attribute == GrowthAttribute.Health ? MedicalKitRecoveryAt(Time.timeAsDouble) : 0);
+
+        private double RecoveryRateWithoutMedicalKit(GrowthAttribute attribute) =>
             MatchCoreRules.RecoveryPerSecond + AttributeRank(attribute) * GrowthInvestment.RecoveryPerRank +
             (attribute == GrowthAttribute.Energy
                 ? Passive(ItemEffect.EnergyPack) + ClassSkills.RecoveryBonus(ClassRole, ClassRank(GrowthSkill.Training))
-                : MedicalKitRecoveryAt(Time.timeAsDouble) + ActiveLeaderAura.HealthRecovery + MedicRecoveryAt(Time.timeAsDouble).Rate +
+                : ActiveLeaderAura.HealthRecovery + MedicRecoveryAt(Time.timeAsDouble).Rate +
                     (encounter?.CampfireRecoveryAt(transform.position, Time.timeAsDouble) ?? 0) +
                     (encounter?.InstallationRecoveryAt(InstallationKind.FieldInfirmary, transform.position, Time.timeAsDouble) ?? 0));
 
@@ -612,9 +616,16 @@ namespace TaskForce.Rts
 
         internal bool NaturalHealthRecoveryBlocked => HasInjury(Injury.AdvancedInfection);
 
-        internal void Recover(float seconds)
+        internal void AdvanceRecoveryFrame(double now, float seconds)
+        {
+            if (roleStats.HasValue && itemBuffs.Count > 0) AdvanceItemEffects(now, now - seconds);
+            Recover(seconds, now);
+        }
+
+        internal void Recover(float seconds, double? through = null)
         {
             if (!CanReceiveMatchEffects || !float.IsFinite(seconds) || seconds <= 0) return;
+            double now = through ?? Time.timeAsDouble;
             if (health >= Maximum && Energy >= MaximumEnergy && Shield >= MaximumShield) return;
             int visibleHealth = Health;
             int visibleEnergy = (int)System.Math.Ceiling(Energy);
@@ -623,11 +634,12 @@ namespace TaskForce.Rts
             {
                 double beforeHealth = health, beforeEnergy = Energy;
                 if (!NaturalHealthRecoveryBlocked)
-                    health = System.Math.Min(Maximum, health + seconds * RecoveryRate(GrowthAttribute.Health));
+                    health = System.Math.Min(Maximum, health + seconds * RecoveryRateWithoutMedicalKit(GrowthAttribute.Health) +
+                        MedicalKitRecoveryDuring(now - seconds, now));
                 Energy = System.Math.Min(MaximumEnergy, Energy + seconds * RecoveryRate(GrowthAttribute.Energy));
                 encounter.Statistics?.NaturalRecovery(squadMember, health - beforeHealth, Energy - beforeEnergy);
             }
-            if (Shield < MaximumShield) shield.Recover(Time.timeAsDouble, seconds);
+            if (Shield < MaximumShield) shield.Recover(now, seconds);
             if (Health != visibleHealth || (int)System.Math.Ceiling(Energy) != visibleEnergy ||
                 System.Math.Ceiling(Shield) != visibleShield)
                 HealthChanged?.Invoke();
@@ -644,8 +656,7 @@ namespace TaskForce.Rts
                     AdvanceEnemyMovementStatuses(movementNow);
                     AdvanceCreatureVisibility(movementNow);
                 }
-                if (roleStats.HasValue && itemBuffs.Count > 0) AdvanceItemEffects(Time.timeAsDouble);
-                Recover(Time.deltaTime);
+                AdvanceRecoveryFrame(Time.timeAsDouble, Time.deltaTime);
                 if (roleStats.HasValue) AdvanceClassSkills(Time.timeAsDouble, Time.deltaTime);
                 if (UsesInjuries) AdvanceInjuries(Time.timeAsDouble);
                 else if (wasInfected)

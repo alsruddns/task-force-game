@@ -43,6 +43,14 @@ namespace TaskForce.Rts
         private float MedicalKitRecoveryAt(double now) =>
             itemBuffs.TryGetValue(ItemEffect.Medical, out var buff) && now < buff.Until ? buff.Value : 0;
 
+        private double MedicalKitRecoveryDuring(double start, double end)
+        {
+            if (!itemBuffs.TryGetValue(ItemEffect.Medical, out var buff)) return 0;
+            double activeSeconds = System.Math.Min(end, buff.Until) -
+                System.Math.Max(start, buff.Until - EquipmentContent.MedicalKitDuration);
+            return System.Math.Max(0, activeSeconds) * buff.Value;
+        }
+
         internal (float Bonus, double Remaining) ReadItemEffect(ItemEffect effect, double now) =>
             itemBuffs.TryGetValue(effect, out var buff) && now < buff.Until
                 ? (buff.Value, CheckpointNumber.Remaining(buff.Until, now)) : default;
@@ -96,13 +104,14 @@ namespace TaskForce.Rts
             return true;
         }
 
-        internal void AdvanceItemEffects(double now)
+        internal void AdvanceItemEffects(double now, double? recoveryStart = null)
         {
-            bool changed = Expire(ItemEffect.HealthUp) | Expire(ItemEffect.Mobility) | Expire(ItemEffect.Guard) | Expire(ItemEffect.Medical);
-            if (changed) RefreshInventoryWalkSpeed();
+            bool changed = Expire(ItemEffect.HealthUp, now) | Expire(ItemEffect.Mobility, now) | Expire(ItemEffect.Guard, now);
+            // Keep the kit effect until recovery has accounted for the final partial interval.
+            if (Expire(ItemEffect.Medical, recoveryStart ?? now) | changed) RefreshInventoryWalkSpeed();
 
-            bool Expire(ItemEffect effect) => itemBuffs.TryGetValue(effect, out var buff) &&
-                now >= buff.Until && itemBuffs.Remove(effect);
+            bool Expire(ItemEffect effect, double at) => itemBuffs.TryGetValue(effect, out var buff) &&
+                at >= buff.Until && itemBuffs.Remove(effect);
         }
     }
 }

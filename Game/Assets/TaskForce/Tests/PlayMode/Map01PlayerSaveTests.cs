@@ -5506,6 +5506,64 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator FarmedMedicalKitOnlyRecoversDuringActivePartOfFrameAfterContinue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+            yield return null;
+
+            var member = command.SquadMembers.Single();
+            var actor = member.GetComponent<Combatant>();
+            encounter.AdvanceFarm(1890);
+            var crate = encounter.SupplyCrates.First(supply => supply.Source == SupplySource.Farm &&
+                supply.Equipment?.Id == "gear.medical");
+            Assert.That(member.Navigation.Agent.Warp(crate.Position), Is.True);
+            Assert.That(encounter.TakeTargetedSupply(member, crate, crate.Revision), Is.EqualTo(SupplyActionResult.Collected));
+            var kit = member.Inventory.At(0);
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            actor.ReceiveDirectHealthDamage(40, origin: MatchDamageOrigin.Status);
+            double before = actor.CurrentHealth;
+            double baseline = actor.RecoveryRate(GrowthAttribute.Health);
+            double started = Time.timeAsDouble;
+            Assert.That(command.UseInventorySlot(0), Is.EqualTo(SupplyActionResult.ItemApplied));
+            Assert.That(member.Inventory.At(0), Is.SameAs(kit));
+            Assert.That(actor.CurrentHealth, Is.EqualTo(before));
+
+            actor.AdvanceRecoveryFrame(started + .25, 1);
+            Assert.That(actor.CurrentHealth - before, Is.EqualTo(baseline + .75).Within(.001));
+
+            const string saveName = "Medical kit recovery boundary";
+            yield return SaveGeneratorAndReturn(profile, saveName);
+            MapMatchCheckpoint save;
+            (command, save) = ContinueGeneratorSave(profile, saveName);
+            member = command.SquadMembers.Single();
+            actor = member.GetComponent<Combatant>();
+            var loadedKit = member.Inventory.At(0);
+            Assert.That(loadedKit.InstanceId, Is.EqualTo(kit.InstanceId));
+            var row = save.squad.members.Single();
+            var effect = row.effects.Single(entry => entry.id == "item:Medical");
+            double now = Time.timeAsDouble;
+            Assert.That(actor.MedicalKitRemainingAt(now), Is.EqualTo(effect.remaining).Within(.01));
+            double ends = now + actor.MedicalKitRemainingAt(now);
+            Assert.That(loadedKit.ReuseReadyAt - ends, Is.EqualTo(120).Within(.01));
+
+            before = actor.CurrentHealth;
+            actor.AdvanceRecoveryFrame(ends + .25, 1);
+            Assert.That(actor.CurrentHealth - before, Is.EqualTo(baseline + 2.25).Within(.001));
+            before = actor.CurrentHealth;
+            actor.AdvanceRecoveryFrame(ends + 1.25, 1);
+            Assert.That(actor.CurrentHealth - before, Is.EqualTo(baseline).Within(.001));
+            Assert.That(actor.CanReuseContent(loadedKit, ends + 1.25), Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator MedicalKitHudSeparatesRecipientEffectFromTransferredCooldown()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
@@ -5544,9 +5602,9 @@ namespace TaskForce.Rts.Tests
             Assert.That(patient.Inventory.At(0), Is.SameAs(kit));
             Assert.That(actor.CanReuseContent(kit, activation + 179.99), Is.False);
             Assert.That(actor.CanReuseContent(kit, activation + 180), Is.True);
-            actor.Recover(1);
+            actor.Recover(1, activation + 1);
             Assert.That(actor.CurrentHealth, Is.EqualTo(beforeUse + baseRecovery + 3).Within(.001));
-            actor.Recover(60);
+            actor.Recover(60, activation + 60);
             Assert.That(actor.CurrentHealth, Is.EqualTo(actor.Maximum));
             actor.SetExternalVitalModifiers(0, 0);
             yield return null;
