@@ -65,9 +65,39 @@ namespace TaskForce.Rts
         internal bool CanStartReconLeap(Vector3 point, float range) => CanSprintOrJump &&
             (point - transform.position).sqrMagnitude <= range * range;
 
-        internal bool TryRiotBreakthrough(Vector3 directionPoint, float range) =>
-            CanSprintOrJump && encounter.PlacementFloors != null &&
-            encounter.PlacementFloors.TryRiotBreakthrough(navigation, directionPoint, range);
+        internal bool TryRiotBreakthrough(Vector3 directionPoint, SkillRankData rank)
+        {
+            var floorRules = encounter.PlacementFloors;
+            var origin = transform.position;
+            if (!CanSprintOrJump || floorRules == null ||
+                !floorRules.TryRiotBreakthrough(navigation, directionPoint, rank.Range)) return false;
+
+            var start = MapRoute.Flat(origin);
+            var segment = MapRoute.Flat(transform.position) - start;
+            float lengthSquared = segment.sqrMagnitude;
+            if (lengthSquared == 0) return true;
+
+            int floor = floorRules.FloorAt(origin);
+            double now = Time.timeAsDouble;
+            float halfWidth = ClassSkills.RiotBreakthroughWidth * .5f;
+            var contacted = new System.Collections.Generic.HashSet<Guid>();
+            foreach (var creature in encounter.Actors.ToArray())
+            {
+                if (creature == null || !creature.Enemy || creature.Monster == null || !creature.CanReceiveMatchEffects)
+                    continue;
+
+                var point = creature.transform.position;
+                var offset = MapRoute.Flat(point) - start;
+                float along = Vector2.Dot(offset, segment) / lengthSquared;
+                if (along < 0 || along > 1 || (offset - along * segment).sqrMagnitude > halfWidth * halfWidth ||
+                    floorRules.FloorAt(point) != floor || !contacted.Add(creature.WorldEntityId)) continue;
+
+                creature.ApplyDamage(CombatDamage.Route(DamageKind.DirectHealth, rank.ContactHealthLoss,
+                    creature.Shield, creature.health), source: squadMember, origin: MatchDamageOrigin.Actor);
+                if (creature.Alive) creature.ApplyGameStun(now, ClassSkills.RiotBreakthroughStun);
+            }
+            return true;
+        }
 
         internal bool TryReconLeap(Vector3 point, float range) =>
             CanStartReconLeap(point, range) && encounter.TryLandReconLeap(navigation, point, range);

@@ -30,17 +30,20 @@ namespace TaskForce.Rts.Tests
             Assert.That(SkillCatalog.Resolve(role, GrowthSkill.Q, true), Is.SameAs(SkillCatalog.SelfAid));
         }
 
-        [TestCase(1, 50)]
-        [TestCase(2, 60)]
-        [TestCase(3, 70)]
-        [TestCase(4, 80)]
-        public void RiotBreakthroughUsesApprovedMovementCostAndCooldown(int level, int energy)
+        [TestCase(1, 50, 300)]
+        [TestCase(2, 60, 450)]
+        [TestCase(3, 70, 600)]
+        [TestCase(4, 80, 800)]
+        public void RiotBreakthroughUsesApprovedMovementAndContactValues(int level, int energy, int contactHealthLoss)
         {
             var skill = SkillCatalog.Resolve(ClassSkills.Riot, GrowthSkill.R, false);
             Assert.That(skill.Id, Is.EqualTo(ClassSkills.RiotBreakthroughId));
             Assert.That(skill.Investment, Is.EqualTo(GrowthSkill.R));
             Assert.That(skill.TryGetRank(level, out var rank), Is.True);
-            Assert.That((rank.Range, rank.Energy, rank.Cooldown), Is.EqualTo((100f, energy, 60d)));
+            Assert.That((rank.Range, rank.Energy, rank.Cooldown, rank.ContactHealthLoss),
+                Is.EqualTo((100f, energy, 60d, contactHealthLoss)));
+            Assert.That(ClassSkills.RiotBreakthroughWidth, Is.EqualTo(3));
+            Assert.That(ClassSkills.RiotBreakthroughStun, Is.EqualTo(2));
         }
 
         [Test]

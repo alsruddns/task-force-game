@@ -5771,7 +5771,7 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator RiotBreakthroughMovesOnClearGroundAndRestoresCooldown()
+        public IEnumerator RiotBreakthroughMovesOnClearGroundAndRestoresContactAndCooldown()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
@@ -5807,6 +5807,11 @@ namespace TaskForce.Rts.Tests
             Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var start), Is.True);
             Assert.That(member.Navigation.Agent.Warp(start), Is.True);
             var direction = start + Vector3.forward * 10;
+            var inside = SpawnStillCreature(start + Vector3.forward * 20 + Vector3.right * 1.49f);
+            var outside = SpawnStillCreature(start + Vector3.forward * 20 + Vector3.right * 1.51f);
+            var beyond = SpawnStillCreature(start + Vector3.forward * 101);
+            var insideId = inside.WorldEntityId;
+            double initialHp = inside.Health;
             double energy = actor.Energy;
             input.PressSkill(GrowthSkill.R, append: false);
             Assert.That(input.AimingSkill, Is.True);
@@ -5833,8 +5838,22 @@ namespace TaskForce.Rts.Tests
                 Physics.SyncTransforms();
             }
 
+            Assert.That(inside.Health, Is.EqualTo(initialHp));
+            Assert.That(inside.IsStunned(Time.timeAsDouble), Is.False);
             int floor = encounter.PlacementFloors.FloorAt(start);
-            Assert.That(Cast(direction), Is.EqualTo(SkillResult.Applied));
+            double contactTime = Time.timeAsDouble;
+            int duplicateIndex = encounter.Actors.Count;
+            encounter.Actors.Add(inside);
+            try { Assert.That(Cast(direction), Is.EqualTo(SkillResult.Applied)); }
+            finally { encounter.Actors.RemoveAt(duplicateIndex); }
+            Assert.That(inside.Health, Is.EqualTo(initialHp - 300));
+            Assert.That(inside.IsStunned(contactTime + 1.99), Is.True);
+            Assert.That(inside.IsStunned(contactTime + 2), Is.False);
+            foreach (var unaffected in new[] { outside, beyond })
+            {
+                Assert.That(unaffected.Health, Is.EqualTo(initialHp));
+                Assert.That(unaffected.IsStunned(contactTime), Is.False);
+            }
             Assert.That(MapRoute.Flat(member.transform.position), Is.EqualTo(MapRoute.Flat(start + Vector3.forward * 100)));
             Assert.That(encounter.PlacementFloors.FloorAt(member.transform.position), Is.EqualTo(floor));
             Assert.That(actor.Energy, Is.EqualTo(energy - 50));
@@ -5854,6 +5873,19 @@ namespace TaskForce.Rts.Tests
             Assert.That(member.SkillOrders.Pending, Is.Zero);
             Assert.That(member.SkillOrders.Read(skill, Time.timeAsDouble).Status, Is.EqualTo(SkillResult.Cooldown));
             Assert.That(command.ActiveEncounter.Roaming.Created, Is.Zero);
+            var restored = command.ActiveEncounter.Actors.Single(creature => creature.WorldEntityId == insideId);
+            var savedCreature = saved.entities.monsters.Single(creature => creature.id == insideId.ToString("N"));
+            Assert.That(restored.Health, Is.EqualTo(initialHp - 300));
+            Assert.That(savedCreature.stun, Is.GreaterThan(0).And.LessThanOrEqualTo(2));
+            Assert.That(restored.IsStunned(Time.timeAsDouble), Is.True);
+
+            Combatant SpawnStillCreature(Vector3 point)
+            {
+                var creature = encounter.SpawnMonster(point, "titan");
+                Assert.That(creature, Is.Not.Null);
+                creature.SetOrder(Order.Stop);
+                return creature;
+            }
 
             SkillResult Cast(Vector3 point)
             {

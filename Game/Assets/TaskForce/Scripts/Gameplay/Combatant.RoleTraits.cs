@@ -18,9 +18,9 @@ namespace TaskForce.Rts
             else if (!target.Alive && result.HealthLoss > 0) traits?.RecordCombatInstinctDefeat(now);
         }
 
-        private void ApplyGameStun(double now)
+        private void ApplyGameStun(double now, double duration = .5)
         {
-            stunnedUntil = Math.Max(stunnedUntil, now + .5);
+            stunnedUntil = Math.Max(stunnedUntil, now + duration);
             Halt();
             nextPath = 0;
         }

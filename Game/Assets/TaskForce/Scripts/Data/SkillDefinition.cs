@@ -9,7 +9,7 @@ namespace TaskForce.Rts
 
     internal readonly struct SkillRankData
     {
-        internal readonly int Energy, Charges, Healing, RevivalPercent, InstallationHealth, HealthRecovery;
+        internal readonly int Energy, Charges, Healing, RevivalPercent, InstallationHealth, HealthRecovery, ContactHealthLoss;
         internal readonly double Cooldown, Preparation, Delay, Duration, Tick;
         internal readonly double AccuracyBonus, CriticalChanceBonus, CriticalDamageBonus;
         internal readonly float Range, VisualSpeed, MovementBonus, IntervalReduction, AreaRadius, CooldownReduction, AttackBonus;
@@ -17,7 +17,7 @@ namespace TaskForce.Rts
         internal SkillRankData(int energy, double cooldown, int charges = 1, float range = 0, double preparation = 0,
             double delay = 0, double duration = 0, double tick = 0, float visualSpeed = 0,
             int healing = 0, float movementBonus = 0, float intervalReduction = 0, int revivalPercent = 0, float areaRadius = 0, float cooldownReduction = 0, float attackBonus = 0, int installationHealth = 0,
-            double accuracyBonus = 0, double criticalChanceBonus = 0, double criticalDamageBonus = 0, int healthRecovery = 0)
+            double accuracyBonus = 0, double criticalChanceBonus = 0, double criticalDamageBonus = 0, int healthRecovery = 0, int contactHealthLoss = 0)
         {
             Energy = energy;
             Cooldown = cooldown;
@@ -30,6 +30,7 @@ namespace TaskForce.Rts
             VisualSpeed = visualSpeed;
             Healing = healing;
             HealthRecovery = healthRecovery;
+            ContactHealthLoss = contactHealthLoss;
             MovementBonus = movementBonus;
             IntervalReduction = intervalReduction;
             RevivalPercent = revivalPercent;
@@ -112,7 +113,7 @@ namespace TaskForce.Rts
             {
                 if (rank.Energy < 0 || rank.Charges < 1 || !Valid(rank.Cooldown) || !Valid(rank.Preparation) ||
                     !Valid(rank.Range) || !Valid(rank.Delay) || !Valid(rank.Duration) || !Valid(rank.Tick) ||
-                    !Valid(rank.VisualSpeed) || rank.Healing < 0 || rank.HealthRecovery < 0 || rank.InstallationHealth < 0 || !Valid(rank.MovementBonus) ||
+                    !Valid(rank.VisualSpeed) || rank.Healing < 0 || rank.HealthRecovery < 0 || rank.ContactHealthLoss < 0 || rank.InstallationHealth < 0 || !Valid(rank.MovementBonus) ||
                     !Valid(rank.IntervalReduction) || rank.RevivalPercent is < 0 or > 100 ||
                     !Valid(rank.AreaRadius) || !Valid(rank.CooldownReduction) || rank.CooldownReduction > 1 || !Valid(rank.AttackBonus) ||
                     !Valid(rank.AccuracyBonus) || rank.AccuracyBonus > 1 ||
