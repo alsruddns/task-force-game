@@ -23,7 +23,14 @@ namespace TaskForce.Rts
         internal void StartGeneralJumpCooldown(double now) => nextGeneralJump = now + GeneralJumpCooldownSeconds;
         internal double GeneralJumpRemaining(double now) =>
             System.Math.Min(GeneralJumpCooldownSeconds, CheckpointNumber.Remaining(nextGeneralJump, now));
+        private DevelopmentEnvironment trainingEnvironment;
         private Combatant combatant;
+
+        internal void SetTrainingEnvironment(DevelopmentEnvironment environment)
+        {
+            trainingEnvironment = environment;
+            if (IsReady) RefreshAgentSpeed();
+        }
         internal void BindCombatant(Combatant actor) => combatant = actor;
         internal InstalledStructure OccupiedStation { get; set; }
         internal bool ActionBlocked => OccupiedStation != null || (combatant != null && combatant.ActionBlocked);
@@ -55,11 +62,12 @@ namespace TaskForce.Rts
         {
             bool onPath = IsReady && !agent.isStopped && (starting || agent.hasPath || agent.pathPending);
             float speed = walkSpeed;
-            if (onPath && HasDestination && combatant != null)
-            {
-                var heading = starting ? plannedHeading : agent.steeringTarget - transform.position;
+            Vector3 heading = onPath && HasDestination
+                ? (starting ? plannedHeading : agent.steeringTarget - transform.position) : Vector3.zero;
+            if (trainingEnvironment != null)
+                speed = trainingEnvironment.WalkSpeed(speed, heading);
+            else if (onPath && HasDestination && combatant != null)
                 speed = combatant.WalkSpeedIntoWind(speed, heading);
-            }
             agent.speed = SprintRequested && onPath ? speed * config.sprintSpeedMultiplier : speed;
         }
 

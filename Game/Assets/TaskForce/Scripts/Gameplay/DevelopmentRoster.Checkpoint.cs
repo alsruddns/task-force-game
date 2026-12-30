@@ -7,7 +7,7 @@ namespace TaskForce.Rts
 {
     internal sealed class DevelopmentTrainingCheckpoint
     {
-        internal const string Format = "qa16-training:5";
+        internal const string Format = "qa16-training:6";
         internal string Kind = Format, TeamName;
         internal int Leader, Inspected;
         internal DevelopmentMemberSnapshot[] Members;
@@ -16,6 +16,8 @@ namespace TaskForce.Rts
         internal RevealCheckpoint[] Reveals;
         internal DevelopmentBurnExerciseCheckpoint BurnExercise;
         internal DevelopmentBioExerciseCheckpoint BioExercises;
+        internal DevelopmentEnvironmentCheckpoint Environment;
+        internal bool Paused;
     }
 
     internal sealed class DevelopmentMemberSnapshot
@@ -37,11 +39,12 @@ namespace TaskForce.Rts
     internal sealed partial class DevelopmentRoster
     {
         internal DevelopmentTrainingCheckpoint CaptureTraining(IReadOnlyList<SquadUnit> units,
-            IReadOnlyList<SquadUnit> selected, Func<Vector3, int> floor)
+            IReadOnlyList<SquadUnit> selected, Func<Vector3, int> floor, bool paused)
         {
             return new DevelopmentTrainingCheckpoint
             {
                 TeamName = Formation.TeamName, Leader = Formation.Leader.Id,
+                Environment = Environment.Capture(), Paused = paused,
                 Inspected = Selected?.Member.Id ?? Formation.Leader.Id,
                 Selected = selected.Select(unit => unit.DeploymentMember.Id).ToArray(),
                 Members = units.Select(unit => StateFor(unit.DeploymentMember).CaptureMember(unit.Navigation)).ToArray(),
@@ -52,7 +55,7 @@ namespace TaskForce.Rts
         }
 
         internal static DevelopmentRoster RestoreTraining(DevelopmentTrainingCheckpoint saved, FormationSettings formation,
-            float stamina, Func<string, ItemDefinition> resolve, Func<Vector3, bool> validPoint)
+            float stamina, Func<string, ItemDefinition> resolve, Func<Vector3, bool> validPoint, Map01Layout map)
         {
             if (saved?.Kind != DevelopmentTrainingCheckpoint.Format || saved.Members == null || saved.Members.Length == 0 ||
                 saved.Members.Length > formation.maxSquadSize || saved.Selected == null ||
@@ -60,8 +63,9 @@ namespace TaskForce.Rts
                 return null;
 
             var exercise = DevelopmentBurnExercise.Restore(saved.BurnExercise);
-            if (exercise == null) return null;
-            var roster = new DevelopmentRoster(formation, stamina) { BurnExercise = exercise };
+            var environment = DevelopmentEnvironment.Restore(map, saved.Environment);
+            if (exercise == null || environment == null) return null;
+            var roster = new DevelopmentRoster(formation, stamina) { BurnExercise = exercise, Environment = environment };
             var ids = new HashSet<Guid>();
             foreach (var row in saved.Members)
             {

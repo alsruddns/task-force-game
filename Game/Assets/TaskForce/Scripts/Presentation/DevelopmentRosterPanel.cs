@@ -13,7 +13,7 @@ namespace TaskForce.Rts
         private string message;
         private Vector2 rolesScroll, detailScroll;
         private GUISkin skin;
-        private bool korean;
+        private bool korean, permanentNight;
         private static readonly GrowthSkill[] SkillSlots = { GrowthSkill.Q, GrowthSkill.W, GrowthSkill.E, GrowthSkill.R, GrowthSkill.Training };
 
         internal DevelopmentRoster Roster => roster;
@@ -46,7 +46,7 @@ namespace TaskForce.Rts
             var issue = roster.Start();
             Show(issue);
             if (issue != FormationIssue.None) return false;
-            if (command?.BeginDevelopmentTraining(roster) == true) return true;
+            if (command?.BeginDevelopmentTraining(roster, permanentNight) == true) return true;
             roster.ReturnToFormation();
             message = Local("기존 맵 시작 지점에 대원을 배치할 수 없습니다.", "Could not place the squad at the map start.");
             return false;
@@ -63,8 +63,11 @@ namespace TaskForce.Rts
         private void Update()
         {
             if (investmentOwner != null && !InvestmentOpen) investmentOwner = null;
-            roster?.Advance(Time.deltaTime);
-            if (Training) command.AdvanceDevelopmentSupply();
+            if (Training && !command.DevelopmentTrainingPaused && Time.deltaTime > 0)
+            {
+                roster.Advance(Time.deltaTime);
+                command.AdvanceDevelopmentSupply();
+            }
         }
 
         private void OnGUI()
@@ -95,6 +98,7 @@ namespace TaskForce.Rts
             DrawSessionCheckpointButtons();
             if (Training)
             {
+                DrawTrainingEnvironment();
                 GUILayout.Label(Local("QA16 일반 이동 훈련", "QA16 movement training"));
                 GUILayout.Label(Local("좌클릭 선택 · 우클릭 이동 · 기존 카메라 조작 · 저장 비활성",
                     "Left click select · right click move · standard camera controls · saves disabled"));
@@ -115,6 +119,31 @@ namespace TaskForce.Rts
             if (GUILayout.Button(Local("종료", "Quit"), GUILayout.Width(120))) Application.Quit();
             GUILayout.EndArea();
             GUI.skin = original;
+        }
+
+        private void DrawTrainingEnvironment()
+        {
+            var environment = command.TrainingEnvironment;
+            int minute = environment.World.MinuteOfDay;
+            string phase = environment.World.Snapshot.permanentNight ? Local("영구 야간", "Permanent night") :
+                environment.World.IsNight ? Local("야간", "Night") : Local("주간", "Day");
+            GUILayout.Label($"{minute / 60:00}:{minute % 60:00} · {phase} · {Local("시야", "Sight")} {command.DevelopmentExplorationRange:0.#}m");
+
+            var active = environment.Weather.Active;
+            int nextWeather = (int)Math.Ceiling(environment.Weather.ToNextRoll);
+            if (active.Kind != WeatherKind.None)
+            {
+                int duration = (int)Math.Ceiling(active.Remaining);
+                GUILayout.Label(UiText.Get("WeatherActive", PrototypeHud.WeatherDisplayName(active, korean), duration / 60, duration % 60));
+            }
+            GUILayout.Label(UiText.Get("WeatherWaiting", nextWeather / 60, nextWeather % 60));
+
+            var wind = environment.Wind;
+            GUILayout.Label(UiText.Get("WindStatus", UiText.Get("Wind" + wind.direction), wind.speed, UiText.Get("Wind" + wind.Tier)));
+            GUILayout.Label(UiText.Get("WindNextChange", UiText.MinutesSeconds((int)Math.Ceiling(environment.WindRemaining))));
+            string key = command.Display.Shortcuts.KeyLabel(ShortcutAction.Pause);
+            string pause = command.DevelopmentTrainingPaused ? Local("훈련 재개", "Resume training") : Local("훈련 일시정지", "Pause training");
+            if (GUILayout.Button($"{pause} ({key})")) command.SetDevelopmentTrainingPaused(!command.DevelopmentTrainingPaused);
         }
 
         private void DrawRoster(float width)
@@ -148,6 +177,7 @@ namespace TaskForce.Rts
             }
             else
             {
+                permanentNight = GUILayout.Toggle(permanentNight, Local("영구 야간 훈련", "Permanent-night training"));
                 GUI.enabled = roster.Selected != null;
                 if (GUILayout.Button(Local("선택 대원 제거", "Remove selected"))) roster.RemoveSelected();
                 if (GUILayout.Button(Local("선택 대원을 리더로", "Make selected leader"))) roster.Formation.SetLeader(roster.Selected.Member);

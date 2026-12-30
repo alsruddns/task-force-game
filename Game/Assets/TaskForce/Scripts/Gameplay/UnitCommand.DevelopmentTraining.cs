@@ -13,6 +13,15 @@ namespace TaskForce.Rts
         private float previousTrainingTimeScale;
         internal bool DevelopmentMode => DevelopmentQaRequested || developmentPanel != null;
         internal bool DevelopmentTrainingActive => trainingRoster != null;
+        internal bool DevelopmentTrainingPaused => DevelopmentTrainingActive && Time.timeScale <= 0;
+        internal DevelopmentEnvironment TrainingEnvironment => trainingRoster?.Environment;
+        internal float DevelopmentExplorationRange => TrainingEnvironment?.ExplorationRange(
+            selection.Selected.Count == 1 ? selection.Selected[0].SightFloor : 1) ?? 0;
+
+        internal void SetDevelopmentTrainingPaused(bool paused)
+        {
+            if (DevelopmentTrainingActive) Time.timeScale = paused ? 0f : 1f;
+        }
         private bool HasDevelopmentMap => DevelopmentMode && IsMapPreview;
         internal DevelopmentRosterMember DevelopmentSkillMember => selection.Selected.Count == 1
             ? trainingRoster?.StateFor(selection.Selected[0].DeploymentMember) : null;
@@ -35,7 +44,7 @@ namespace TaskForce.Rts
             return developmentPanel;
         }
 
-        internal bool BeginDevelopmentTraining(DevelopmentRoster roster)
+        internal bool BeginDevelopmentTraining(DevelopmentRoster roster, bool? permanentNight = null)
         {
             if (!DevelopmentMode || roster == null || !roster.Started || !HasDevelopmentMap ||
                 ActiveEncounter != null || SandboxMember != null || trainingRoster != null ||
@@ -59,6 +68,12 @@ namespace TaskForce.Rts
 
             selection.Clear();
             trainingRoster = roster;
+            roster.Environment ??= new DevelopmentEnvironment(mapPreview, new System.Random().Next(), permanentNight ?? false);
+            if (permanentNight.HasValue)
+            {
+                var world = roster.Environment.World;
+                world.TryRestore(WorldTimeState.At(world.Snapshot.cycleSeconds, permanentNight.Value));
+            }
             InitializeDevelopmentSupply();
             Time.timeScale = 1;
             for (int index = 0; index < sceneUnits.Length; index++)
@@ -76,12 +91,14 @@ namespace TaskForce.Rts
                 unit.IsLeader = roster.Formation.Leader == state.Member;
                 unit.Progression = state.Progression;
                 unit.Inventory = state.Inventory;
+                unit.Navigation.SetTrainingEnvironment(roster.Environment);
                 state.BindNavigation(unit.Navigation);
                 trainingUnits.Add(unit);
             }
 
             selection.SelectionChanged += SyncDevelopmentSelection;
             SelectDevelopmentMember(roster.Selected?.Member ?? roster.Formation.Leader);
+            ApplySceneLighting();
             return true;
         }
 
@@ -117,6 +134,7 @@ namespace TaskForce.Rts
             {
                 unit.Navigation.Stop();
                 unit.Navigation.CancelSprint();
+                unit.Navigation.SetTrainingEnvironment(null);
                 trainingRoster.StateFor(unit.DeploymentMember)?.BindNavigation(null);
                 unit.DeploymentMember = null;
                 unit.IsLeader = false;
@@ -134,6 +152,7 @@ namespace TaskForce.Rts
             trainingOriginals.Clear();
             trainingUnits.Clear();
             trainingRoster = null;
+            ApplySceneLighting();
             Time.timeScale = 0;
         }
 

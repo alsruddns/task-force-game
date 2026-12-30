@@ -9,13 +9,13 @@ namespace TaskForce.Rts
     {
         internal DevelopmentTrainingCheckpoint CaptureDevelopmentCheckpoint() =>
             DevelopmentTrainingActive ? trainingRoster.CaptureTraining(trainingUnits, selection.Selected,
-                point => DevelopmentSupplyFloors?.FloorAt(point) ?? 1) : null;
+                point => DevelopmentSupplyFloors?.FloorAt(point) ?? 1, DevelopmentTrainingPaused) : null;
 
         internal DevelopmentRoster RestoreDevelopmentCheckpoint(DevelopmentTrainingCheckpoint saved)
         {
             if (!HasDevelopmentMap || ActiveEncounter != null) return null;
             var restored = DevelopmentRoster.RestoreTraining(saved, settings.formation, settings.MovementSettings.sprintCapacity,
-                ResolveDevelopmentItem, DevelopmentPointInMap);
+                ResolveDevelopmentItem, DevelopmentPointInMap, mapPreview);
             var template = selection.Units.FirstOrDefault();
             if (restored == null || template == null || saved.Members.Any(row =>
                 !template.Navigation.TrySpawnPosition(row.Position, .35f, out _))) return null;
@@ -72,6 +72,7 @@ namespace TaskForce.Rts
                 var inspected = trainingUnits.Find(unit => unit.DeploymentMember == trainingRoster.Selected.Member);
                 FindFirstObjectByType<RtsCameraController>()?.FocusMapPoint(inspected.transform.position);
             }
+            SetDevelopmentTrainingPaused(saved.Paused);
             return true;
         }
     }

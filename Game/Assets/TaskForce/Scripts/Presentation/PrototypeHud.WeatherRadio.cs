@@ -132,7 +132,7 @@ namespace TaskForce.Rts
                 : UiText.Format("WeatherRadioCurrent", korean, name);
         }
 
-        private static string WeatherDisplayName(WeatherCycle.WeatherEvent weather, bool korean)
+        internal static string WeatherDisplayName(WeatherCycle.WeatherEvent weather, bool korean)
         {
             string name = UiText.Format("Weather" + weather.Kind, korean);
             if (weather.Level > 0) name = UiText.Format("WeatherRank", korean, name, weather.Level);

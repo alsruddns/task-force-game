@@ -19,6 +19,7 @@ namespace TaskForce.Rts
         internal DevelopmentBurnExercise BurnExercise { get; private set; } = new();
         internal DevelopmentBioExercises BioExercises { get; private set; } = new();
         internal double Clock { get; private set; }
+        internal DevelopmentEnvironment Environment { get; set; }
 
         internal DevelopmentRoster(FormationSettings normal, float baseStamina)
         {
@@ -83,6 +84,7 @@ namespace TaskForce.Rts
         {
             if (!Started || !double.IsFinite(seconds) || seconds <= 0) return;
             Clock += seconds;
+            Environment?.Advance(seconds);
             Reveals.RemoveExpired(Clock);
             BurnExercise.Advance(seconds);
             BioExercises.Advance(seconds);

@@ -210,6 +210,12 @@ namespace TaskForce.Rts
 
         private void ReadDevelopmentTrainingInput(Keyboard keys)
         {
+            if (command.DevelopmentTrainingActive && Application.isFocused && Pressed(keys, ShortcutAction.Pause))
+            {
+                command.SetDevelopmentTrainingPaused(!command.DevelopmentTrainingPaused);
+                CancelGesture();
+                return;
+            }
             if (!command.DevelopmentTrainingActive || Time.timeScale <= 0 || !Application.isFocused)
             {
                 if (selecting) CancelGesture();

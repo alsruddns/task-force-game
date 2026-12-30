@@ -1,0 +1,68 @@
+using System;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    // QA16 uses the map's ordinary environment rules without creating an encounter.
+    internal sealed class DevelopmentEnvironment
+    {
+        private const int WorldSeedSalt = 0x3a6d19, WeatherSeedSalt = 0x48cbe6;
+        private static readonly VisionSettings TrainingVision = new()
+        {
+            groundFloorRange = MatchCoreRules.GroundVision,
+            extraRangePerFloor = MatchCoreRules.VisionPerFloor
+        };
+        private readonly int seed;
+        private readonly WindCycle wind;
+        internal WorldClock World { get; }
+        internal WeatherCycle Weather { get; }
+        internal WindState Wind => wind.At(Weather.Snapshot.elapsed);
+        internal double WindRemaining => WindCycle.SecondsUntilChange(Weather.Snapshot.elapsed);
+
+        internal DevelopmentEnvironment(Map01Layout map, int seed, bool permanentNight)
+        {
+            this.seed = seed;
+            World = new WorldClock(new System.Random(seed ^ WorldSeedSalt), permanentNight);
+            Weather = new WeatherCycle(map.weather, seed ^ WeatherSeedSalt, map.regions,
+                map.regionalWeather.warningSeconds);
+            wind = new WindCycle(seed);
+        }
+
+        internal void Advance(double seconds)
+        {
+            World.Advance(seconds);
+            // Only the weather timeline advances; the encounter owns resource and hazard effects.
+            Weather.Advance(seconds);
+        }
+
+        internal float ExplorationRange(int floor) =>
+            Mathf.Max(0, TrainingVision.ExplorationRangeAtFloor(floor, World) + Weather.Sight);
+
+        internal float WalkSpeed(float baseSpeed, Vector3 heading)
+        {
+            float scale = Map01Layout.MetersPerSecondPerStat;
+            return Mathf.Max(0, baseSpeed + (Weather.Movement - Wind.MovementPenalty(heading)) * scale);
+        }
+
+        internal DevelopmentEnvironmentCheckpoint Capture() => new()
+        {
+            Seed = seed, World = World.Snapshot, Weather = Weather.Snapshot
+        };
+
+        internal static DevelopmentEnvironment Restore(Map01Layout map, DevelopmentEnvironmentCheckpoint saved)
+        {
+            if (saved == null || map == null || saved.Weather.ended ||
+                saved.Weather.seed != (saved.Seed ^ WeatherSeedSalt)) return null;
+            var environment = new DevelopmentEnvironment(map, saved.Seed, saved.World.permanentNight);
+            return environment.World.TryRestore(saved.World) && environment.Weather.TryRestore(saved.Weather)
+                ? environment : null;
+        }
+    }
+
+    internal sealed class DevelopmentEnvironmentCheckpoint
+    {
+        internal int Seed;
+        internal WorldTimeState World;
+        internal WeatherState Weather;
+    }
+}

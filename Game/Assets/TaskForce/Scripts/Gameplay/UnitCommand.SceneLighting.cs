@@ -29,7 +29,7 @@ namespace TaskForce.Rts
         internal void ApplySceneLighting()
         {
             if (!HasEnvironmentSun) return;
-            var clock = ActiveEncounter?.WorldTime;
+            var clock = ActiveEncounter?.WorldTime ?? TrainingEnvironment?.World;
             var lighting = (Daylight: clock?.Daylight ?? 1f, Brightness: Display.CameraScene.LightMultiplier, Match: clock != null);
             if (appliedSceneLight == lighting) return;
 
