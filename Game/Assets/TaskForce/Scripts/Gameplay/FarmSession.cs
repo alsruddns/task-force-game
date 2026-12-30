@@ -5,7 +5,7 @@ using System.Linq;
 namespace TaskForce.Rts
 {
     internal enum FarmPlacement { Spawned, Unsupported, NoPosition }
-    internal enum FarmPartsVersion { Legacy, Reservations, FrameOnly, Approved }
+    internal enum FarmPartsVersion { Legacy, Reservations, FrameOnly, Approved, AdvancedOptic }
 
     internal sealed class FarmSession
     {
@@ -76,6 +76,7 @@ namespace TaskForce.Rts
 
         internal bool UsesPartsReservationLedger => partsVersion != FarmPartsVersion.Legacy;
         private int lightFramesPlaced;
+        private int advancedOpticsPlaced;
         private int otherPartsPlaced;
         private int partsUnplaced;
         internal int PartsTierOneReserved { get; private set; }
@@ -176,7 +177,8 @@ namespace TaskForce.Rts
                 .Select(entry => new ScheduledLootCheckpoint.ItemSuccess { id = entry.Key, count = entry.Value }).ToArray(),
             partsReservationVersion = (int)partsVersion, partsTierOneReserved = PartsTierOneReserved,
             partsTierTwoReserved = PartsTierTwoReserved, partsTierThreeReserved = PartsTierThreeReserved,
-            lightFramesPlaced = lightFramesPlaced, partsUnplaced = partsUnplaced, otherPartsPlaced = otherPartsPlaced,
+            lightFramesPlaced = lightFramesPlaced, advancedOpticsPlaced = advancedOpticsPlaced,
+            partsUnplaced = partsUnplaced, otherPartsPlaced = otherPartsPlaced,
             lootLedger = LootLedgerSnapshot(), choice = random.Snapshot, position = positions.Snapshot
         };
 
@@ -243,6 +245,7 @@ namespace TaskForce.Rts
             restored.partsVersion = (FarmPartsVersion)saved.partsReservationVersion;
             restored.otherPartsPlaced = saved.otherPartsPlaced;
             restored.lightFramesPlaced = saved.lightFramesPlaced;
+            restored.advancedOpticsPlaced = saved.advancedOpticsPlaced;
             restored.partsUnplaced = saved.partsUnplaced;
             restored.PartsTierOneReserved = saved.partsTierOneReserved;
             restored.PartsTierTwoReserved = saved.partsTierTwoReserved;
@@ -294,7 +297,10 @@ namespace TaskForce.Rts
 
         private bool ValidPartsReservations(FarmCheckpoint saved)
         {
-            if (saved.partsReservationVersion is < 0 or > (int)FarmPartsVersion.Approved ||
+            if (saved.partsReservationVersion is < 0 or > (int)FarmPartsVersion.AdvancedOptic ||
+                saved.advancedOpticsPlaced is < 0 or > ScheduledLootSession.TierThreePerId ||
+                saved.advancedOpticsPlaced > saved.otherPartsPlaced ||
+                (saved.partsReservationVersion < (int)FarmPartsVersion.AdvancedOptic && saved.advancedOpticsPlaced != 0) ||
                 saved.otherPartsPlaced < 0 ||
                 (saved.partsReservationVersion < (int)FarmPartsVersion.Approved && saved.otherPartsPlaced != 0) ||
                 saved.lightFramesPlaced is < 0 or > ScheduledLootSession.TierThreePerId ||
@@ -310,10 +316,11 @@ namespace TaskForce.Rts
 
             int earlyCycles = (ScheduledLootSession.TierTwoAt - 1) / policy.intervalSeconds + 1;
             int preTierThreeCycles = (ScheduledLootSession.TierThreeAt - 1) / policy.intervalSeconds + 1;
-            bool approved = saved.partsReservationVersion == (int)FarmPartsVersion.Approved;
+            bool approved = saved.partsReservationVersion >= (int)FarmPartsVersion.Approved;
             return (approved || saved.partsTierOneReserved >= (long)Math.Min(saved.cycles, earlyCycles) *
                     (saved.partsReservationVersion > 0 ? ScheduledLootSession.SlotCount(LootGroup.Parts, 0) : 0)) &&
-                (long)saved.partsTierThreeReserved + saved.lightFramesPlaced + (approved ? 0 : saved.partsUnplaced) <=
+                (long)saved.partsTierThreeReserved + saved.lightFramesPlaced + saved.advancedOpticsPlaced +
+                    (approved ? 0 : saved.partsUnplaced) <=
                     PlannedTieredAttempts(LootGroup.Parts, saved.cycles) -
                     PlannedTieredAttempts(LootGroup.Parts, Math.Min(saved.cycles, preTierThreeCycles));
         }
@@ -474,11 +481,16 @@ namespace TaskForce.Rts
             for (int level = tier; level >= 1; level--)
             {
                 var eligible = EquipmentContent.ApprovedParts
-                    .Where(item => item.Level == level && (level != 3 || frameEligible)).ToArray();
+                    .Where(item => item.Level == level && InApprovedPartPool(item) &&
+                        (level != 3 || (item.Id == EquipmentContent.LightFrameId ? frameEligible :
+                            advancedOpticsPlaced < ScheduledLootSession.TierThreePerId))).ToArray();
                 if (eligible.Length > 0) return eligible[choices.Next(eligible.Length)];
             }
             return null;
         }
+
+        private bool InApprovedPartPool(ItemDefinition item) =>
+            item.Id != EquipmentContent.AdvancedOpticId || partsVersion == FarmPartsVersion.AdvancedOptic;
 
         private void RecordPartsReservation(int tier)
         {
@@ -553,10 +565,10 @@ namespace TaskForce.Rts
             int maxLevel = roll.Quantity > policy.levelThreeLimit - LevelThreeCount ? Math.Min(2, roll.Level) : roll.Level;
             var candidate = resolve(roll, maxLevel, random);
             // Retain the legacy choice draw. The approved schedule owns placement of its IDs.
-            if ((partsVersion == FarmPartsVersion.FrameOnly || partsVersion == FarmPartsVersion.Approved) &&
-                roll.Category == "stock-frame") return;
-            if (partsVersion == FarmPartsVersion.Approved && candidate.HasValue &&
-                EquipmentContent.ApprovedParts.Any(part => part.Id == candidate.Value.Definition.Id)) return;
+            if (partsVersion >= FarmPartsVersion.FrameOnly && roll.Category == "stock-frame") return;
+            if (partsVersion >= FarmPartsVersion.Approved && candidate.HasValue &&
+                EquipmentContent.ApprovedParts.Any(part => part.Id == candidate.Value.Definition.Id && InApprovedPartPool(part)))
+                return;
             if (!candidate.HasValue)
             {
                 MissingDefinitions++;
@@ -600,7 +612,11 @@ namespace TaskForce.Rts
                     else if (roll.Group == ApprovedPartsGroup)
                     {
                         if (selected.Definition.Id == EquipmentContent.LightFrameId) lightFramesPlaced++;
-                        else otherPartsPlaced++;
+                        else
+                        {
+                            otherPartsPlaced++;
+                            if (selected.Definition.Id == EquipmentContent.AdvancedOpticId) advancedOpticsPlaced++;
+                        }
                     }
                     else if (selected.Level == 3) LevelThreeCount += roll.Quantity;
                     break;

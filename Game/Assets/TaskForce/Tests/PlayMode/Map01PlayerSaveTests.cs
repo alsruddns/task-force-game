@@ -4756,6 +4756,96 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator AdvancedOpticFromNormalFarmChangesResolvedStatsAndRestoresByIdentity()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            var donor = command.SquadMembers[0];
+            var recipient = command.SquadMembers[1];
+            var donorActor = donor.GetComponent<Combatant>();
+            var recipientActor = recipient.GetComponent<Combatant>();
+            var donorStats = Stats(donorActor);
+            var recipientStats = Stats(recipientActor);
+            string opticId = EquipmentContent.AdvancedOpticId;
+
+            encounter.AdvanceFarm(1800);
+            Assert.That(encounter.SupplyCrates.Any(crate => crate.Source == SupplySource.Farm &&
+                crate.Equipment?.Id == opticId), Is.False);
+            encounter.AdvanceFarm(2100);
+            var crates = encounter.SupplyCrates.Where(crate => crate.Source == SupplySource.Farm &&
+                crate.Equipment?.Id == opticId).ToArray();
+            Assert.That(crates.Length, Is.InRange(1, 2));
+            var supply = crates[0];
+            Assert.That(donor.Navigation.Agent.Warp(supply.Position), Is.True);
+            Assert.That(recipient.Navigation.Agent.Warp(supply.Position), Is.True);
+            Assert.That(encounter.TakeTargetedSupply(donor, supply, supply.Revision), Is.EqualTo(SupplyActionResult.Collected));
+            Assert.That(supply.IsEmpty, Is.True);
+            var optic = donor.Inventory.At(0);
+            Assert.That(optic.Definition.Id, Is.EqualTo(opticId));
+            var basic = new ItemInstance(InventoryCatalog.FindPickup("optic.basic"));
+            Assert.That(donor.Inventory.TryStore(basic), Is.True);
+            Attach(donor, donorActor, 1);
+            AssertStats(donorActor, donorStats, 100, 0);
+            Attach(donor, donorActor, 0);
+            Assert.That(Mounted(donor), Is.SameAs(optic));
+            Assert.That(donor.Inventory.At(0), Is.SameAs(basic));
+            AssertStats(donorActor, donorStats, 200, .10);
+
+            Assert.That(command.DetachPart(donor, PartClass.Optic), Is.EqualTo(SupplyActionResult.Treating));
+            donor.Inventory.AdvanceUse(donorActor, Time.timeAsDouble + 1.01);
+            AssertStats(donorActor, donorStats, 0, 0);
+            Assert.That(command.TransferInventory(donor, recipient, 1, 1), Is.EqualTo(SupplyActionResult.ItemsTransferred));
+            Assert.That(recipient.Inventory.At(0), Is.SameAs(optic));
+            AssertStats(recipientActor, recipientStats, 0, 0);
+            Attach(recipient, recipientActor, 0);
+            AssertStats(recipientActor, recipientStats, 200, .10);
+
+            for (int i = 0; i < UnitInventory.GeneralSlots; i++)
+                Assert.That(recipient.Inventory.TryStore(new ItemInstance(InventoryCatalog.FindPickup("gear.backpack"))), Is.True);
+            Assert.That(command.DetachPart(recipient, PartClass.Optic), Is.EqualTo(SupplyActionResult.InventoryFull));
+            Assert.That(Mounted(recipient), Is.SameAs(optic));
+
+            const string saveName = "Advanced optic ownership";
+            yield return SaveGeneratorAndReturn(profile, saveName);
+            (command, _) = ContinueGeneratorSave(profile, saveName);
+            yield return null;
+            donor = command.SquadMembers[0];
+            recipient = command.SquadMembers[1];
+            Assert.That(Mounted(recipient).InstanceId, Is.EqualTo(optic.InstanceId));
+            Assert.That(command.ActiveEncounter.Farming.Capture(new CheckpointRandom(321)).advancedOpticsPlaced,
+                Is.EqualTo(crates.Length));
+            AssertStats(donor.GetComponent<Combatant>(), donorStats, 0, 0);
+            AssertStats(recipient.GetComponent<Combatant>(), recipientStats, 200, .10);
+
+            void Attach(SquadUnit unit, Combatant actor, int slot)
+            {
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                Assert.That(command.UseInventorySlot(slot), Is.EqualTo(SupplyActionResult.Treating));
+                unit.Inventory.AdvanceUse(actor, Time.timeAsDouble + 1.01);
+            }
+
+            static ItemInstance Mounted(SquadUnit unit) =>
+                unit.Inventory.At(UnitInventory.PrimarySlot).Attached(PartClass.Optic);
+
+            static (float Range, double Critical) Stats(Combatant actor) =>
+                (actor.AttackRange, actor.AttackProfile.CriticalChance);
+
+            static void AssertStats(Combatant actor, (float Range, double Critical) baseline, float range, double critical)
+            {
+                Assert.That(actor.AttackRange, Is.EqualTo(baseline.Range + range).Within(.001));
+                Assert.That(actor.AttackProfile.CriticalChance, Is.EqualTo(baseline.Critical + critical).Within(.0001));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PassiveArmorUpdatesShieldCapacityAndMovementOnEquipAndTransfer()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

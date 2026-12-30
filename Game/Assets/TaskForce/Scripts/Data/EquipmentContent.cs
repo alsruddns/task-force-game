@@ -89,11 +89,13 @@ namespace TaskForce.Rts
             ItemDefinition.Active("supply-storage", "InstallationSupplyStorage", ItemEffect.SupplyStorage, 400, 3, stack: 1, level: 0)
         };
 
+        internal const string AdvancedOpticId = "optic.advanced";
+
         private static readonly ItemDefinition[] Parts =
         {
             ItemDefinition.Attachment("optic.basic", "PartSight", 1, new PartStats(PartClass.Optic, range: 100)),
             ItemDefinition.Attachment("optic.scope", "PartScope", 2, new PartStats(PartClass.Optic, critical: .10f)),
-            ItemDefinition.Attachment("optic.advanced", "PartAdvanced", 3, new PartStats(PartClass.Optic, range: 200, critical: .05f)),
+            ItemDefinition.Attachment(AdvancedOpticId, "PartAdvanced", 3, new PartStats(PartClass.Optic, range: 200, critical: .10f)),
             ItemDefinition.Attachment("grip.basic", "PartGrip", 1, new PartStats(PartClass.Grip, critical: .05f)),
             ItemDefinition.Attachment("magazine.extended", "PartMagazine", 2, new PartStats(PartClass.Magazine, capacity: 20)),
             ItemDefinition.Attachment(LightFrameId, "PartFrame", 3, new PartStats(PartClass.Frame, move: .1f))
@@ -110,7 +112,7 @@ namespace TaskForce.Rts
         };
 
         internal static readonly IReadOnlyList<ItemDefinition> ApprovedParts = Array.AsReadOnly(Parts
-            .Where(item => item.Id is "optic.basic" or "optic.scope" or "magazine.extended" or LightFrameId).ToArray());
+            .Where(item => item.Id is "optic.basic" or "optic.scope" or "magazine.extended" or LightFrameId or AdvancedOpticId).ToArray());
 
         internal static readonly IReadOnlyList<ItemDefinition> ApprovedOtherGear = Array.AsReadOnly(CarriedGear
             .Where(item => item.Id is "gear.backpack" or "gear.energy" or "gear.medical" or "gear.communications")

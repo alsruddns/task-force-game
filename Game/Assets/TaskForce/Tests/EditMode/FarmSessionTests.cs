@@ -52,11 +52,13 @@ namespace TaskForce.Rts.Tests
                 resolved == 1 ? FarmPlacement.Spawned : FarmPlacement.NoPosition;
         }
 
-        [Test]
-        public void ApprovedPartsFillAvailableTiersAndFallBackAfterFrameCap()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ApprovedPartsFillAvailableTiersAndFallBackAfterCaps(bool advancedOptic)
         {
             var policy = new FarmPolicy();
-            var session = new FarmSession(policy, 7, 123, partsVersion: FarmPartsVersion.Approved);
+            var version = advancedOptic ? FarmPartsVersion.AdvancedOptic : FarmPartsVersion.Approved;
+            var session = new FarmSession(policy, 7, 123, partsVersion: version);
             var positions = new CheckpointRandom(321);
             session.BeginLootLedger(true, 0, 0);
             var placements = new List<(int Seconds, int Requested, int Tier, string Id)>();
@@ -72,12 +74,19 @@ namespace TaskForce.Rts.Tests
             var checkpoint = session.Capture(positions);
             Assert.That(checkpoint.lightFramesPlaced, Is.EqualTo(2));
             Assert.That(checkpoint.otherPartsPlaced, Is.EqualTo(53));
-            var resumed = session.RestorePreview(checkpoint);
+            if (!advancedOptic) Assert.That(checkpoint.advancedOpticsPlaced, Is.Zero);
+            var latest = new FarmSession(policy, 7, 123, partsVersion: FarmPartsVersion.AdvancedOptic);
+            var resumed = latest.RestorePreview(checkpoint);
             Assert.That(resumed, Is.Not.Null);
             Assert.That(resumed.Advance(1890, Resolve, Place), Is.False);
             resumed.Advance(2100, Resolve, Place);
             Assert.That(placements.Count, Is.EqualTo(65));
-            Assert.That(placements.Count(row => row.Tier == 3), Is.EqualTo(2));
+            Assert.That(placements.Count(row => row.Tier == 3), Is.EqualTo(advancedOptic ? 4 : 2));
+            Assert.That(placements.Count(row => row.Id == EquipmentContent.AdvancedOpticId), Is.EqualTo(advancedOptic ? 2 : 0));
+            var finished = resumed.Capture(positions);
+            Assert.That(finished.advancedOpticsPlaced, Is.EqualTo(advancedOptic ? 2 : 0));
+            finished.advancedOpticsPlaced = 3;
+            Assert.That(latest.RestorePreview(finished), Is.Null);
             Assert.That(placements.Any(row => row.Seconds == 2100 && row.Requested == 3 && row.Tier == 2), Is.True);
             Assert.That(resumed.PartsReserved, Is.Zero);
             Assert.That(resumed.LootLedgerSnapshot().scheduled[(int)LootGroup.Parts].units, Is.EqualTo(65));

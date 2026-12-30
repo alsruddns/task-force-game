@@ -519,7 +519,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(InventoryCatalog.FindQaPreview(id), Is.Null);
             }
             Assert.That(EquipmentContent.ApprovedParts.Select(part => part.Id),
-                Is.EquivalentTo(new[] { "optic.basic", "optic.scope", "magazine.extended", "frame.light" }));
+                Is.EquivalentTo(new[] { "optic.basic", "optic.scope", "optic.advanced", "magazine.extended", "frame.light" }));
         }
 
         [Test]
@@ -539,6 +539,7 @@ namespace TaskForce.Rts.Tests
 
         [TestCase("optic.basic", 1)]
         [TestCase("optic.scope", 2)]
+        [TestCase("optic.advanced", 3)]
         [TestCase("magazine.extended", 2)]
         [TestCase("frame.light", 3)]
         public void ApprovedPartRetainsSingleInventorySlotAndIdentityOnTransferAndRestore(string id, int tier)

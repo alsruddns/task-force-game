@@ -40,7 +40,7 @@ namespace TaskForce.Rts
             Farming = new FarmSession(policy, farmLayout.regions.Length, matchSeed, fixedGenerators,
                 approvedBasicSupply: !scheduledLootQa, approvedInstallations: !scheduledLootQa,
                 approvedOtherEquipment: !scheduledLootQa, approvedSpecialSupplies: !scheduledLootQa,
-                approvedEquipment: !scheduledLootQa, partsVersion: scheduledLootQa ? FarmPartsVersion.Legacy : FarmPartsVersion.Approved);
+                approvedEquipment: !scheduledLootQa, partsVersion: scheduledLootQa ? FarmPartsVersion.Legacy : FarmPartsVersion.AdvancedOptic);
             if (!scheduledLootQa)
             {
                 var fixedCrates = supplyCrates.Where(crate => crate.Source == SupplySource.Fixed && crate.ItemCount > 0);
