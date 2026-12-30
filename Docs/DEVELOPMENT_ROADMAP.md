@@ -2479,3 +2479,8 @@ GDD §7.1과 실제 Map01 레이아웃에서 기존 등록 지점당 일반 90%�
 
 - 공병 군사훈련 2단계 B→W의 진행 중 저장을 발전기·조명기구·모닥불·물자 보관함·간이 휴식 지점·야전 의료소에 연결했다. 수리 중인 대원과 설치물 ID를 기록하고, 이어하기에서 기존 훈련·거리·층·HP·MP 조건을 다시 검사한다. 저장 시점의 HP·MP로 계속하며 초당 설치물 HP +50과 대원 MP −1을 적용한다.
 - Windows 숨김 BelowNormal Edit Mode 1/1, Play Mode 3/3. 격리 Map01에서 공병의 투자 전 잠김, B→W 발전기 수리, 수리 중 복구 저장, 수동 저장 뒤 Continue의 대원·설치물 ID와 HP·MP 이어짐, Esc 취소 후 자연재생만 유지, 1인·8인 발전기 설치·충전·회수 회귀를 확인했다. 첫 Play 실행에서 Continue 직후 입력 차단 프레임에 Esc를 호출해 실패했으며, 입력이 열린 프레임에서 재검증했다. 로그는 `Game/Logs/TFCORE59A-EditMode.xml`, `Game/Logs/TFCORE59A-Verified-PlayMode.xml`에 있다.
+
+## CORE59B 공통 자가 응급치료 해금 전 명령 차단
+
+- 9병과가 공유하는 B→Q 자가 응급치료는 군사훈련 1단계 투자 전 즉시 사용과 Shift 예약 모두를 잠김으로 돌려보낸다. 실행 중인 이동과 기존 예약을 유지하고 MP와 재사용 대기시간을 소모하지 않는다. 투자 후 기본 HP25·MP20·재사용 30초 및 저장 복원에는 기존 정의를 사용한다.
+- Windows 숨김 BelowNormal에서 수정 전 Play 테스트가 잠김 대신 예약됨으로 실패했다. 수정 후 Edit Mode 13/13, Play Mode 3/3 통과. 미해금 즉시 입력의 이동 유지, 미해금 Shift 입력의 예약 차단, 훈련 후 사용과 재사용 대기 복원, 기존 특급전사 이동·스태미나 및 의료 지식·통신 숙련 MP 회귀를 확인했다. 로그는 `Game/Logs/TFCORE59B-{baseline-PlayMode,EditMode,PlayMode}.xml`에 있다.

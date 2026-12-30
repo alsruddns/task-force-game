@@ -243,6 +243,9 @@ namespace TaskForce.Rts
 
         internal SkillResult Submit(SkillDefinition skill, SkillTarget target, bool append, double now, Func<Vector3, float, bool> move)
         {
+            // The shared training action cannot be queued before it is learned.
+            if (skill != null && skill == SkillCatalog.SelfAid && !skill.TryRank(unit.Progression, out _))
+                return Fail(SkillResult.Locked);
             MarkManualOrder();
             if (skill?.Implemented != true) return Fail(SkillResult.Unsupported);
             if (skill.Passive) return skill.TryRank(unit.Progression, out _) ? SkillResult.None : Fail(SkillResult.Locked);

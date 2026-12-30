@@ -3690,6 +3690,22 @@ namespace TaskForce.Rts.Tests
             yield return new WaitForSecondsRealtime(.12f);
             Assert.That(Caption(), Does.Contain(UiText.Get("SkillLocked")));
 
+            // An unlearned skill cannot become a deferred cast when training is purchased later.
+            var input = command.GetComponent<RtsInputController>();
+            var origin = new Vector3(-1050, 0, -1200);
+            Assert.That(member.Navigation.Agent.Warp(origin), Is.True);
+            Assert.That(command.MoveSelected(origin + Vector3.forward * 40).Status, Is.EqualTo(MoveCommandStatus.Success));
+            var movingTo = member.Navigation.Destination;
+            input.PressSkill(GrowthSkill.Q, append: true);
+            Assert.That(member.SkillOrders.Result, Is.EqualTo(SkillResult.Locked));
+            Assert.That(member.SkillOrders.Pending, Is.Zero);
+            input.PressSkill(GrowthSkill.Q, append: false);
+            Assert.That(member.SkillOrders.Result, Is.EqualTo(SkillResult.Locked));
+            Assert.That(actor.Current, Is.EqualTo(Order.Move));
+            Assert.That(member.Navigation.HasDestination, Is.True);
+            Assert.That(member.Navigation.Destination, Is.EqualTo(movingTo));
+            command.Issue(Order.Stop);
+
             Assert.That(Object.FindFirstObjectByType<PrototypeHud>().ToggleSkillInvestment(), Is.True);
             long points = member.Progression.SkillPoints;
             Click("Invest Training");
