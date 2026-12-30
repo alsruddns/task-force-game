@@ -175,7 +175,7 @@ namespace TaskForce.Rts
         public Order order;
         public double health, maximum, shield, shieldMaximum, shieldDelay;
         public double attackRemaining, repathRemaining, holdRemaining, stun, suppression, patrol;
-        public double vulnerability, vulnerabilityRemaining, healthLossMoveRemaining;
+        public double vulnerability, vulnerabilityRemaining, healthLossMoveRemaining, creatureIdleSeconds;
         public float suppressionFraction;
         public Rect regionBounds;
         public RandomCheckpoint patrolRandom;
@@ -194,7 +194,7 @@ namespace TaskForce.Rts
             wave == 0 && string.IsNullOrEmpty(spawnPoint) && string.IsNullOrEmpty(region) &&
             string.IsNullOrEmpty(targetUnit) && targetGeneration == 0 && order == Order.Stop &&
             shield == 0 && shieldMaximum == 0 && vulnerability == 0 && vulnerabilityRemaining == 0 &&
-            healthLossMoveRemaining == 0 && !stopped && DirectMovement.Valid &&
+            healthLossMoveRemaining == 0 && creatureIdleSeconds == 0 && !stopped && DirectMovement.Valid &&
             NeutralCreatureCheckpoint.TryDefinition(definition, out var entry) &&
             grade == entry.Grade && maximum == entry.Health && double.IsFinite(health) && health > 0 && health <= maximum;
 
@@ -223,7 +223,8 @@ namespace TaskForce.Rts
             CheckpointNumber.Time(stun) && CheckpointNumber.Time(suppression) && CheckpointNumber.Time(patrol) &&
             (vulnerabilityRemaining == 0 ? vulnerability == 0 : usesCatalog && CheckpointNumber.Time(vulnerabilityRemaining) &&
                 vulnerabilityRemaining <= ClassSkills.SniperVulnerabilityDuration && ClassSkills.IsSniperVulnerabilityFraction(vulnerability)) &&
-            CheckpointNumber.Time(healthLossMoveRemaining) && (usesCatalog || healthLossMoveRemaining == 0) &&
+            CheckpointNumber.Time(healthLossMoveRemaining) && CheckpointNumber.Time(creatureIdleSeconds) &&
+            (usesCatalog || (healthLossMoveRemaining == 0 && creatureIdleSeconds == 0)) &&
             float.IsFinite(suppressionFraction) && suppressionFraction is >= 0 and <= 1 &&
             (source == MonsterSpawnSource.Wave ? wave > 0 && !string.IsNullOrEmpty(spawnPoint) :
                 wave == 0 && string.IsNullOrEmpty(spawnPoint)) &&

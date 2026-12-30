@@ -48,6 +48,7 @@ namespace TaskForce.Rts
                 if (saved.hasDestination && !creatureNavigation.SetDestination(saved.destination)) return false;
                 agent.isStopped = saved.stopped;
             }
+            RestoreCreatureVisibility(saved.creatureIdleSeconds, now);
             return true;
         }
 
@@ -72,6 +73,7 @@ namespace TaskForce.Rts
                 health = health, maximum = Maximum, shield = Shield, shieldMaximum = MaximumShield, shieldDelay = shield.CaptureDelay(now),
                 attackRemaining = CheckpointNumber.Remaining(nextHit, now), repathRemaining = CheckpointNumber.Remaining(nextPath, now),
                 holdRemaining = CheckpointNumber.Remaining(nextHoldScan, now), stun = CheckpointNumber.Remaining(stunnedUntil, now),
+                creatureIdleSeconds = CaptureCreatureIdle(now),
                 suppression = CheckpointNumber.Remaining(suppressionUntil, now),
                 suppressionFraction = suppressionUntil > now ? suppression : 0,
                 vulnerability = healthVulnerabilityUntil > now ? healthVulnerability : 0,

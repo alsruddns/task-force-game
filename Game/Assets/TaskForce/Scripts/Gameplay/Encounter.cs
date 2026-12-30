@@ -219,6 +219,9 @@ namespace TaskForce.Rts
             return reconRadar.Covers(point, now) || CanSquadSee(point);
         }
 
+        internal bool IsCreaturePresented(Combatant enemy) =>
+            enemy != null && !enemy.CreatureConcealed && squadVision != null && IsSpotted(enemy);
+
         internal FlareVision FlareVision => squadVision.Flares;
         internal bool CanSquadSee(Vector3 point) => InstallationLightCovers(point) || squadVision.CanSee(point, Time.timeAsDouble, PlayerCombatAtNight, Weather?.Sight ?? 0);
 
@@ -244,11 +247,15 @@ namespace TaskForce.Rts
             reconRadar.RemoveExpired(Time.timeAsDouble);
             spottedEnemies.Clear();
             foreach (var actor in Actors)
-                if (IsSpotted(actor))
-                {
-                    spottedEnemies.Add(actor);
-                    if (actor.Monster != null) encyclopedia?.DiscoverMonster(actor.Monster.Id);
-                }
+            {
+                bool presented = IsCreaturePresented(actor);
+                if (actor != null && actor.Alive && actor.HasCreatureConcealment)
+                    actor.SetCreaturePresentationVisible(presented);
+                if (!presented) continue;
+
+                spottedEnemies.Add(actor);
+                if (actor.Monster != null) encyclopedia?.DiscoverMonster(actor.Monster.Id);
+            }
             encyclopedia?.Flush();
         }
         internal readonly List<Combatant> Actors = new();
@@ -270,7 +277,7 @@ namespace TaskForce.Rts
             bool contrast = display?.Shows(HudDisplay.Contrast) == true;
             foreach (var actor in Actors)
             {
-                if (!actor.Alive || (actor.Enemy && !spottedEnemies.Contains(actor))) continue;
+                if (!actor.Alive || (actor.Enemy && (actor.CreatureConcealed || !spottedEnemies.Contains(actor)))) continue;
                 if (actor.TrySupplyPreview(Time.timeAsDouble, out var landing, out double remaining))
                     SupplyMarkers.DrawIncoming(view, landing, remaining);
                 Vector3 p = view.WorldToScreenPoint(actor.transform.position + Vector3.up * 2.25f);

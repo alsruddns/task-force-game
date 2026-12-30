@@ -275,6 +275,7 @@ namespace TaskForce.Rts
             nextHit = nextPath = Requests = 0;
             ApplyOrder(Enemy && !UsesDirectCreatureMovement ? Order.Hunt : Order.Stop, null, replaceSkillOrders: true,
                 preserveAutomaticRecovery: restoringAutomaticRecovery);
+            InitializeCreatureVisibility(Time.timeAsDouble);
         }
 
         private void OnSquadInventoryChanged()
@@ -332,6 +333,7 @@ namespace TaskForce.Rts
             if (order == Order.Move) CancelMagazineAction();
             else Halt();
             Current = order;
+            if (order != Order.Stop) RecordCreatureActivity(Time.timeAsDouble);
             Target = target;
             targetGeneration = target != null ? target.generation : 0;
             nextPath = 0;
@@ -457,6 +459,7 @@ namespace TaskForce.Rts
 
         private void OnDisable()
         {
+            ResetCreatureVisibility();
             stunnedUntil = 0;
             healthVulnerability = healthVulnerabilityUntil = 0;
             traits?.ClearCombatInstinct();
@@ -550,6 +553,7 @@ namespace TaskForce.Rts
                     (result.Amount - result.ShieldLoss) * (1 - Monster.HealthLossReduction));
             }
             health -= ApplyHealthVulnerability(incomingHealthLoss, now);
+            if (health > 0 && health < beforeHp) RecordCreatureActivity(now);
             if (health > 0 && health < beforeHp && Monster?.HealthLossMoveDuration > 0)
             {
                 healthLossMoveUntil = now + Monster.HealthLossMoveDuration;
@@ -627,7 +631,12 @@ namespace TaskForce.Rts
             if (!CanReceiveMatchEffects || Time.timeScale <= 0) return;
             if (encounter != null && encounter.WaveDemo?.Status.Phase != WavePhase.Cleared)
             {
-                if (Enemy) AdvanceEnemyMovementStatuses(Time.timeAsDouble);
+                if (Enemy)
+                {
+                    double movementNow = Time.timeAsDouble;
+                    AdvanceEnemyMovementStatuses(movementNow);
+                    AdvanceCreatureVisibility(movementNow);
+                }
                 if (roleStats.HasValue && itemBuffs.Count > 0) AdvanceItemEffects(Time.timeAsDouble);
                 Recover(Time.deltaTime);
                 if (roleStats.HasValue) AdvanceClassSkills(Time.timeAsDouble, Time.deltaTime);

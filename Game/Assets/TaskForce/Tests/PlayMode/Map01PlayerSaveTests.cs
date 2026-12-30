@@ -14148,6 +14148,78 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator CreeperPresentationConcealsAfterIdleClearsOnActivityAndContinues()
+        {
+            const string name = "Creeper visibility";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -1200), out var point), Is.True);
+            var ally = command.SquadMembers.Single();
+            Assert.That(ally.Navigation.Agent.Warp(point), Is.True);
+            Assert.That(MapRoute.TryGround(new Vector2(-1040, -1200), out var creaturePoint), Is.True);
+            var creeper = encounter.SpawnMonster(creaturePoint, "creeper");
+            Assert.That(creeper, Is.Not.Null);
+            creeper.SetOrder(Order.Stop);
+            var renderer = creeper.GetComponentInChildren<Renderer>();
+            Assert.That(renderer, Is.Not.Null);
+            yield return new WaitForSeconds(2.5f);
+            Assert.That(encounter.IsSpotted(creeper), Is.True);
+            Assert.That(encounter.IsCreaturePresented(creeper), Is.True);
+            Assert.That(creeper.CreatureConcealed, Is.False);
+            Assert.That(renderer.forceRenderingOff, Is.False);
+
+            yield return new WaitForSeconds(.65f);
+            Assert.That(creeper.CreatureConcealed, Is.True);
+            Assert.That(encounter.IsSpotted(creeper), Is.True);
+            Assert.That(encounter.IsCreaturePresented(creeper), Is.False);
+            Assert.That(renderer.forceRenderingOff, Is.True);
+            creeper.ReceiveDirectHealthDamage(0, origin: MatchDamageOrigin.Status);
+            Assert.That(creeper.CreatureConcealed, Is.True);
+
+            var id = creeper.WorldEntityId;
+            yield return SaveGeneratorAndReturn(profile, name);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, name);
+            encounter = command.ActiveEncounter;
+            creeper = encounter.Actors.Single(actor => actor.WorldEntityId == id);
+            renderer = creeper.GetComponentInChildren<Renderer>();
+            var row = saved.entities.monsters.Single(actor => actor.id == id.ToString("N"));
+            Assert.That(row.creatureIdleSeconds, Is.EqualTo(3));
+            Assert.That(creeper.CreatureConcealed, Is.True);
+            Assert.That(renderer.forceRenderingOff, Is.True);
+            row.creatureIdleSeconds = 3.01;
+            Assert.That(encounter.PreviewCheckpoint(saved, out _), Is.EqualTo(CheckpointStatus.Corrupt));
+            row.creatureIdleSeconds = 3;
+
+            creeper.SetOrder(Order.Move);
+            Assert.That(creeper.CreatureConcealed, Is.False);
+            Assert.That(encounter.IsCreaturePresented(creeper), Is.True);
+            Assert.That(renderer.forceRenderingOff, Is.False);
+            creeper.SetOrder(Order.Stop);
+            yield return new WaitForSeconds(3.15f);
+            Assert.That(creeper.CreatureConcealed, Is.True);
+            creeper.ReceiveDirectHealthDamage(10, origin: MatchDamageOrigin.Status);
+            Assert.That(creeper.CreatureConcealed, Is.False);
+            Assert.That(encounter.IsCreaturePresented(creeper), Is.True);
+            Assert.That(renderer.forceRenderingOff, Is.False);
+
+            Assert.That(MapRoute.TryGround(new Vector2(-1050, -600), out var distant), Is.True);
+            Assert.That(command.SquadMembers.Single().Navigation.Agent.Warp(distant), Is.True);
+            yield return new WaitForSeconds(.25f);
+            Assert.That(creeper.CreatureConcealed, Is.False);
+            Assert.That(encounter.IsCreaturePresented(creeper), Is.False);
+            Assert.That(renderer.forceRenderingOff, Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator MonsterDefeatAreasOccurOnceAndRestoreOnlyLiveFields()
         {
             const string name = "Monster defeat fields";

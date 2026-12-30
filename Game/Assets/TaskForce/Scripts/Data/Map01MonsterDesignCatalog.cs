@@ -38,7 +38,7 @@ namespace TaskForce.Rts
             new("brute", 3, 6000, 120, 150, 2f, 45, 20, 1.8f, size: Large, armor: HardenedHide,
                 healthLossReduction: .30, healthLossReductionThreshold: .50),
             new("reaper", 3, 3500, 100, 130, 3.8f, 20, 15, 1.2f),
-            new("creeper", 3, 3000, 90, 120, 2.7f, 20, 15, 1.3f),
+            new("creeper", 3, 3000, 90, 120, 2.7f, 20, 15, 1.3f, idleConcealmentDelay: 3),
 
             new("titan", 4, 30000, 200, 250, 3f, 70, 35, size: Colossal, armor: HeavyArmor),
             new("alpha-predator", 4, 18000, 220, 260, 3f, 40, 25),
@@ -143,6 +143,7 @@ namespace TaskForce.Rts
         internal double HealthLossReductionThreshold { get; }
         internal MonsterAura NearbyAura { get; }
         internal MonsterDefeatEffect DefeatEffect { get; }
+        internal double IdleConcealmentDelay { get; }
         // Concept key only. It does not resolve or load a Unity art asset.
         internal string VisualConceptId => "cosmic-horror/" + Id;
 
@@ -151,7 +152,8 @@ namespace TaskForce.Rts
             MonsterHabitat habitat = Ground, string size = null, string armor = null, bool stationary = false,
             bool provisionalHealth = false, float? bodyLengthMeters = null, string displayName = null, int? experience = null,
             float healthLossMoveBonus = 0, double healthLossMoveDuration = 0, double healthLossReduction = 0,
-            double healthLossReductionThreshold = 1, MonsterAura nearbyAura = default, MonsterDefeatEffect defeatEffect = default)
+            double healthLossReductionThreshold = 1, MonsterAura nearbyAura = default, MonsterDefeatEffect defeatEffect = default,
+            double idleConcealmentDelay = 0)
         {
             Id = id;
             DisplayName = displayName;
@@ -163,6 +165,7 @@ namespace TaskForce.Rts
             HealthLossReductionThreshold = healthLossReductionThreshold;
             NearbyAura = nearbyAura;
             DefeatEffect = defeatEffect;
+            IdleConcealmentDelay = idleConcealmentDelay;
             Grade = grade;
             Health = health;
             AttackMin = attackMin;
