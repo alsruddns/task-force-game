@@ -1,0 +1,119 @@
+using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace TaskForce.Rts.Tests
+{
+    public sealed class Map01DevelopmentCheckpointTests
+    {
+        private sealed class FirstItem : System.Random
+        {
+            public override int Next(int maxValue) => 0;
+        }
+
+        [UnityTest]
+        public IEnumerator SessionCheckpointRestoresFormationInventoryPendingSupplyAndPersonalTimers()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+
+            var panel = command.OpenDevelopmentRoster();
+            var supply = Add(panel, DevelopmentRoleCatalog.LogisticsRoleId);
+            var pyro = Add(panel, "pyro-specialist");
+            var bio = Add(panel, "bio-enhanced-operative");
+            var marksman = Add(panel, "designated-marksman");
+            var infiltration = Add(panel, "infiltration-specialist");
+            var energy = Add(panel, "advanced-weapons-specialist");
+            var demolition = Add(panel, DevelopmentDemolition.RoleId);
+            Train(supply, GrowthSkill.W, GrowthSkill.Training, GrowthSkill.Training);
+            Train(pyro, GrowthSkill.W);
+            Train(bio, GrowthSkill.E);
+            Train(marksman, GrowthSkill.R);
+            Train(infiltration, GrowthSkill.Training, GrowthSkill.Training);
+            Train(energy, GrowthSkill.W);
+            Assert.That(demolition.Invest(GrowthAttribute.Energy), Is.EqualTo(InvestmentResult.Applied));
+            var item = new ItemInstance(ItemDefinition.Magazine);
+            Assert.That(supply.Inventory.TryStore(item), Is.True);
+            Assert.That(panel.Roster.Formation.SetLeader(marksman.Member), Is.True);
+            Assert.That(panel.TryStartTraining(), Is.True);
+
+            command.SelectDevelopmentMember(supply.Member);
+            Assert.That(command.BeginDevelopmentSupply(GrowthSkill.W), Is.True);
+            var landing = command.DevelopmentTrainingUnits[0].transform.position;
+            Assert.That(command.ConfirmDevelopmentSupply(landing, new FirstItem()), Is.True);
+            Assert.That(supply.UseSkill(GrowthSkill.Training), Is.EqualTo(SkillResult.Applied));
+            Assert.That(pyro.UseSkill(GrowthSkill.W), Is.EqualTo(SkillResult.Applied));
+            Assert.That(bio.UseSkill(GrowthSkill.E), Is.EqualTo(SkillResult.Applied));
+            Assert.That(marksman.UseSkill(GrowthSkill.R), Is.EqualTo(SkillResult.Applied));
+            Assert.That(infiltration.UseSkill(GrowthSkill.Training), Is.EqualTo(SkillResult.Applied));
+            Assert.That(energy.UseSkill(GrowthSkill.W), Is.EqualTo(SkillResult.Applied));
+            panel.Roster.Advance(1);
+            double remaining = supply.Logistics.SupplyRemaining(supply.Clock);
+            var invalid = command.CaptureDevelopmentCheckpoint();
+            invalid.Members[1].Id = invalid.Members[0].Id;
+            Assert.That(command.RestoreDevelopmentCheckpoint(invalid), Is.Null);
+            Assert.That(command.DevelopmentSkillMember, Is.SameAs(supply));
+            Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+
+            panel.Roster.Advance(9);
+            command.AdvanceDevelopmentSupply();
+            Assert.That(command.DevelopmentSupplies.Count, Is.EqualTo(3));
+            Assert.That(command.TakeDevelopmentSupply(), Is.EqualTo(SupplyActionResult.Collected));
+            Assert.That(pyro.Shield, Is.Zero);
+            Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+
+            var roster = panel.Roster;
+            DevelopmentRosterMember Restored(DevelopmentRosterMember before) =>
+                roster.StateFor(roster.Formation.Members.Single(member => member.Id == before.Member.Id));
+            Assert.That(roster.Formation.Leader.Id, Is.EqualTo(marksman.Member.Id));
+            Assert.That(roster.Formation.Members.Count, Is.EqualTo(7));
+            Assert.That(command.DevelopmentSkillMember, Is.SameAs(Restored(supply)));
+            Assert.That(Restored(supply).Inventory.ReserveCount, Is.EqualTo(1));
+            Assert.That(Restored(supply).Inventory.At(UnitInventory.ReserveSlot).InstanceId, Is.EqualTo(item.InstanceId));
+            Assert.That(Restored(supply).Logistics.AutoTransferEnabled, Is.True);
+            Assert.That(Restored(supply).Logistics.SupplyRemaining(0), Is.EqualTo(remaining).Within(.0001));
+            Assert.That(Restored(pyro).Shield, Is.EqualTo(500));
+            Assert.That(Restored(pyro).ReadSkill(GrowthSkill.W).Cooldown, Is.GreaterThan(80));
+            Assert.That(Restored(bio).ReadSkill(GrowthSkill.E).Active, Is.True);
+            Assert.That(Restored(infiltration).Concealed, Is.True);
+            Assert.That(Restored(energy).ReadSkill(GrowthSkill.W).Active, Is.True);
+            Assert.That(Restored(demolition).Energy, Is.EqualTo(275));
+            Assert.That(Restored(demolition).Progression.AttributePoints, Is.Zero);
+            Assert.That(command.DevelopmentSupplies, Is.Empty);
+            roster.Advance(remaining + .01);
+            command.AdvanceDevelopmentSupply();
+            command.AdvanceDevelopmentSupply();
+            Assert.That(command.DevelopmentSupplies.Count, Is.EqualTo(3));
+
+            Assert.That(command.TakeDevelopmentSupply(), Is.EqualTo(SupplyActionResult.Collected));
+            var remainingCrates = command.DevelopmentSupplies.Select(crate => crate.EntityId).ToArray();
+            Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+            Assert.That(command.TakeDevelopmentSupply(), Is.EqualTo(SupplyActionResult.Collected));
+            Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+            Assert.That(command.DevelopmentSupplies.Select(crate => crate.EntityId), Is.EqualTo(remainingCrates));
+            Assert.That(command.DevelopmentSkillMember.Inventory.ReserveCount, Is.EqualTo(3));
+
+            Object.Destroy(panel);
+            yield return null;
+        }
+
+        private static DevelopmentRosterMember Add(DevelopmentRosterPanel panel, string id)
+        {
+            Assert.That(panel.Roster.Add(id), Is.EqualTo(FormationIssue.None));
+            return panel.Roster.Selected;
+        }
+
+        private static void Train(DevelopmentRosterMember member, params GrowthSkill[] slots)
+        {
+            member.Progression.AwardExperience(3000);
+            foreach (var slot in slots) Assert.That(member.Invest(slot), Is.EqualTo(InvestmentResult.Applied));
+        }
+    }
+}

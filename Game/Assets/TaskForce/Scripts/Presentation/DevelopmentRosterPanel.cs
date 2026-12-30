@@ -88,6 +88,7 @@ namespace TaskForce.Rts
             GUI.DrawTexture(new Rect(left, 0, Screen.width - left, Screen.height), Texture2D.whiteTexture);
             GUI.color = color;
             GUILayout.BeginArea(new Rect(left + 12, 16, Screen.width - left - 24, Screen.height - 32));
+            DrawSessionCheckpointButtons();
             if (Training)
             {
                 GUILayout.Label(Local("QA16 일반 이동 훈련", "QA16 movement training"));

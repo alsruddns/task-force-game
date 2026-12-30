@@ -1,0 +1,78 @@
+using System;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace TaskForce.Rts
+{
+    public sealed partial class UnitCommand
+    {
+        internal DevelopmentTrainingCheckpoint CaptureDevelopmentCheckpoint() =>
+            DevelopmentTrainingActive ? trainingRoster.CaptureTraining(trainingUnits, selection.Selected,
+                point => DevelopmentSupplyFloors?.FloorAt(point) ?? 1) : null;
+
+        internal DevelopmentRoster RestoreDevelopmentCheckpoint(DevelopmentTrainingCheckpoint saved)
+        {
+            if (!DevelopmentMode || !HasMapSettlement || ActiveEncounter != null) return null;
+            var restored = DevelopmentRoster.RestoreTraining(saved, settings.formation, settings.MovementSettings.sprintCapacity,
+                ResolveDevelopmentItem, DevelopmentPointInMap);
+            var template = selection.Units.FirstOrDefault();
+            if (restored == null || template == null || saved.Members.Any(row =>
+                !template.Navigation.TrySpawnPosition(row.Position, .35f, out _))) return null;
+
+            var previous = trainingRoster;
+            var previousSnapshot = CaptureDevelopmentCheckpoint();
+            EndDevelopmentTraining();
+            if (BeginDevelopmentTraining(restored) && ApplyDevelopmentPose(saved)) return restored;
+
+            EndDevelopmentTraining();
+            if (previous != null && BeginDevelopmentTraining(previous)) ApplyDevelopmentPose(previousSnapshot);
+            return null;
+        }
+
+        private ItemDefinition ResolveDevelopmentItem(string id) => id switch
+        {
+            "treatment" => ItemDefinition.ForSupply(settings.supplies.treatment),
+            "infection-cure" => ItemDefinition.ForSupply(settings.supplies.infectionCure),
+            _ => InventoryCatalog.FindPickup(id)
+        };
+
+        private bool DevelopmentPointInMap(Vector3 point) =>
+            CheckpointNumber.Vector(point) && mapPreview.Bounds.Contains(MapRoute.Flat(point));
+
+        private bool ApplyDevelopmentPose(DevelopmentTrainingCheckpoint saved)
+        {
+            for (int i = 0; i < trainingUnits.Count; i++)
+            {
+                var unit = trainingUnits[i];
+                var movement = unit.Navigation;
+                var row = saved.Members[i];
+                movement.Stop();
+                if (!movement.TrySpawnPosition(row.Position, .35f, out var position) || !movement.Agent.Warp(position))
+                    return false;
+                unit.SetSightFloor(DevelopmentSupplyFloors?.FloorAt(position) ?? 1);
+                movement.RestoreMovementState(new SquadMemberCheckpoint { stamina = row.Stamina, sprint = row.Sprint }, 0);
+            }
+
+            for (int i = 0; i < trainingUnits.Count; i++)
+            {
+                var movement = trainingUnits[i].Navigation;
+                var row = saved.Members[i];
+                if (!row.Moving) continue;
+                var path = new NavMeshPath();
+                if (movement.TryPlan(row.Destination, path)) movement.TryApply(row.Destination, path);
+            }
+
+            selection.Clear();
+            foreach (var id in saved.Selected)
+                selection.SelectSingle(trainingUnits.Find(unit => unit.DeploymentMember.Id == id), true);
+            trainingRoster.Select(trainingUnits.Find(unit => unit.DeploymentMember.Id == saved.Inspected).DeploymentMember);
+            if (trainingRoster.Selected != null)
+            {
+                var inspected = trainingUnits.Find(unit => unit.DeploymentMember == trainingRoster.Selected.Member);
+                FindFirstObjectByType<RtsCameraController>()?.FocusMapPoint(inspected.transform.position);
+            }
+            return true;
+        }
+    }
+}

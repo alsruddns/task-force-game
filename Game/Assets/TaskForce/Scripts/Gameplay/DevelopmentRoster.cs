@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace TaskForce.Rts
 {
-    internal sealed class DevelopmentRoster
+    internal sealed partial class DevelopmentRoster
     {
         private readonly Dictionary<int, DevelopmentRosterMember> states = new();
         private readonly Dictionary<string, DevelopmentRole> development =
@@ -88,10 +88,10 @@ namespace TaskForce.Rts
 
     internal sealed partial class DevelopmentRosterMember
     {
-        private readonly DevelopmentLogistics logistics;
-        private readonly DevelopmentVitals vitals;
-        private readonly DevelopmentSupportState support;
-        private readonly DevelopmentDemolition demolition;
+        private DevelopmentLogistics logistics;
+        private DevelopmentVitals vitals;
+        private DevelopmentSupportState support;
+        private DevelopmentDemolition demolition;
         private readonly MatchCoreRules.RoleStats baseline;
         private readonly float baseStamina;
         private double clock;
@@ -100,8 +100,8 @@ namespace TaskForce.Rts
 
         internal SquadFormation.Member Member { get; }
         internal DevelopmentRole Design { get; }
-        internal UnitInventory Inventory { get; }
-        internal UnitProgression Progression { get; }
+        internal UnitInventory Inventory { get; private set; }
+        internal UnitProgression Progression { get; private set; }
         internal DevelopmentLogistics Logistics => logistics;
         internal double Clock => clock;
         internal SkillRankData? SkillPreview(GrowthSkill slot) =>

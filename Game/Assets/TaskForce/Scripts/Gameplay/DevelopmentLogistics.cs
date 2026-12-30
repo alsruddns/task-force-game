@@ -6,7 +6,7 @@ using UnityEngine;
 namespace TaskForce.Rts
 {
     // Explicit development entry point, without a playable role, starting loadout or match UI binding.
-    internal sealed class DevelopmentLogistics
+    internal sealed partial class DevelopmentLogistics
     {
         private const double TransferInterval = 1, SupplyDelay = 5;
         private const float SupplyRange = 300;
