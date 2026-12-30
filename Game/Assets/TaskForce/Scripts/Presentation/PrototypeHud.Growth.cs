@@ -265,14 +265,13 @@ namespace TaskForce.Rts
                 : fallback;
         }
 
-        private void RefreshGrowthMobility()
+        private void RefreshGrowthAttributeValue(GrowthAttribute attribute)
         {
             if (growthPanel == null || !growthPanel.gameObject.activeSelf || growthSkills ||
                 inspectedUnit?.Progression == null || healthSubject == null || !healthSubject.Alive) return;
-            const GrowthAttribute mobility = GrowthAttribute.Mobility;
-            int rank = inspectedUnit.Progression.AttributeRank(mobility);
-            attributeRows[(int)mobility].Description.text = UiText.Get("GrowthTrack", UiText.Get("GrowthMobility"), rank,
-                AttributeValues(healthSubject, mobility, rank));
+            int rank = inspectedUnit.Progression.AttributeRank(attribute);
+            attributeRows[(int)attribute].Description.text = UiText.Get("GrowthTrack",
+                UiText.Get("Growth" + attribute), rank, AttributeValues(healthSubject, attribute, rank));
         }
 
         private string AttributeValues(Combatant actor, GrowthAttribute attribute, int rank)

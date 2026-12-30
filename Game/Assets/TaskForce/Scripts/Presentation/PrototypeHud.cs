@@ -649,7 +649,7 @@ namespace TaskForce.Rts
                 healthSubject.HealthChanged -= RefreshSupplies;
                 healthSubject.InfectionChanged -= RefreshSupplies;
             }
-            if (inventorySubject != null) inventorySubject.Changed -= RefreshSupplies;
+            if (inventorySubject != null) inventorySubject.Changed -= OnInventoryHudChanged;
             healthSubject = unit != null ? unit.GetComponent<Combatant>() : null;
             inventorySubject = unit != null ? unit.Inventory : null;
             if (healthSubject != null)
@@ -657,8 +657,14 @@ namespace TaskForce.Rts
                 healthSubject.HealthChanged += RefreshSupplies;
                 healthSubject.InfectionChanged += RefreshSupplies;
             }
-            if (inventorySubject != null) inventorySubject.Changed += RefreshSupplies;
+            if (inventorySubject != null) inventorySubject.Changed += OnInventoryHudChanged;
             RefreshSupplies();
+        }
+
+        private void OnInventoryHudChanged()
+        {
+            RefreshSupplies();
+            RefreshGrowthAttributeValue(GrowthAttribute.Energy);
         }
 
         private void RefreshSupplies()
@@ -955,7 +961,7 @@ namespace TaskForce.Rts
             if (Time.unscaledTime >= nextSelectionFloorRefresh)
             {
                 RefreshSelectionLabel();
-                RefreshGrowthMobility();
+                RefreshGrowthAttributeValue(GrowthAttribute.Mobility);
                 if (detailsOpen && RefreshItemEnhancementStatus() != itemEnhancementRows) RefreshDetails();
             }
             if (floorRules != null)

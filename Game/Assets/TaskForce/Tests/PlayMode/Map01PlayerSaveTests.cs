@@ -8272,12 +8272,15 @@ namespace TaskForce.Rts.Tests
             Assert.That(untrained.Progression.SkillRank(GrowthSkill.Training), Is.Zero);
             Train(radio, operatorActor, "GrowthRadioProficiency", radioBase);
 
+            Inspect(medic);
+            AssertEnergyText(medicBase + 100, 1);
             var pack = new ItemInstance(EquipmentContent.Find("gear.energy"));
             var secondPack = new ItemInstance(pack.Definition);
             double energyBeforePack = doctor.Energy;
             Assert.That(medic.Inventory.TryStore(pack) && medic.Inventory.TryStore(secondPack), Is.True);
             Assert.That(doctor.Energy, Is.EqualTo(energyBeforePack));
             Assert.That(doctor.MaximumEnergy, Is.EqualTo(medicBase + 200));
+            AssertEnergyText(medicBase + 200, 2.5);
             MeasureRecovery(doctor, 2.5);
             MeasureRecovery(operatorActor, 1);
             MeasureRecovery(secondDoctor, .5);
@@ -8329,6 +8332,20 @@ namespace TaskForce.Rts.Tests
             Inspect(medic);
             Click("Growth AP Tab");
             AssertEnergyText(medicBase + 200, 2.5);
+
+            doctor.Recover(1000);
+            Assert.That(command.DropInventory(medic, 0, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+            Assert.That(doctor.Energy, Is.EqualTo(medicBase + 200));
+            AssertEnergyText(medicBase + 200, 2.5);
+            Assert.That(command.DropInventory(medic, 1, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+            Assert.That(doctor.Energy, Is.EqualTo(medicBase + 100));
+            Assert.That(doctor.MaximumEnergy, Is.EqualTo(medicBase + 100));
+            Assert.That(doctor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(1));
+            AssertEnergyText(medicBase + 100, 1);
+            Assert.That(GameObject.Find("Selected Treatment Status").GetComponent<Text>().text,
+                Is.EqualTo(UiText.Get("CoreHealthSupply", doctor.Health, doctor.Maximum,
+                    Math.Ceiling(doctor.Energy), doctor.MaximumEnergy, medic.Inventory.Count(command.TreatmentId),
+                    medic.Inventory.Capacity)));
 
             void Inspect(SquadUnit unit)
             {
