@@ -290,7 +290,11 @@ namespace TaskForce.Rts
                 bool canGrow = roster.Started && (!Training ||
                     (command.DevelopmentSkillMember == state && !command.DevelopmentTrainingPaused));
                 DrawDevelopmentTraits(state);
-                if (Training) DrawTrainingExperience(state);
+                if (Training)
+                {
+                    DrawTrainingExperience(state);
+                    DrawTrainingGrowthPreset(state);
+                }
                 foreach (var attribute in new[] { GrowthAttribute.Health, GrowthAttribute.Energy, GrowthAttribute.Mobility })
                 {
                     int rank = state.Progression.AttributeRank(attribute);

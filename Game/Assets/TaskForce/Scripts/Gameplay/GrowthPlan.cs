@@ -33,6 +33,7 @@ namespace TaskForce.Rts
     {
         private readonly UnitProgression progress;
         private readonly Func<bool, int, InvestmentResult> invest;
+        private readonly Func<bool, int, InvestmentResult> check;
         private readonly bool[][] spent = { new bool[GrowthPlan.Levels], new bool[GrowthPlan.Levels] };
         private bool applying;
 
@@ -42,16 +43,21 @@ namespace TaskForce.Rts
 
         internal AutoGrowth(GrowthPlan source, UnitProgression progress, Func<bool, int, InvestmentResult> invest,
             SquadMemberCheckpoint restored = null)
+            : this(source, progress, invest, restored?.spentAp, restored?.spentSp) { }
+
+        internal AutoGrowth(GrowthPlan source, UnitProgression progress, Func<bool, int, InvestmentResult> invest,
+            bool[] restoredAp, bool[] restoredSp, Func<bool, int, InvestmentResult> check = null)
         {
             Plan = source?.Copy() ?? new GrowthPlan();
             this.progress = progress;
             this.invest = invest;
+            this.check = check ?? CheckInvestment;
             progress.LevelAdvanced += Apply;
-            if (restored == null) Apply();
+            if (restoredAp == null) Apply();
             else
             {
-                Array.Copy(restored.spentAp, spent[0], GrowthPlan.Levels);
-                Array.Copy(restored.spentSp, spent[1], GrowthPlan.Levels);
+                Array.Copy(restoredAp, spent[0], GrowthPlan.Levels);
+                Array.Copy(restoredSp, spent[1], GrowthPlan.Levels);
                 if (Plan.Enabled)
                 {
                     AttributeHold = ApplyTrack(false, investPoints: false);
@@ -77,6 +83,19 @@ namespace TaskForce.Rts
             Apply();
         }
 
+        internal bool ApplyPreset(GrowthPlan preset)
+        {
+            if (preset?.IsValid != true) return false;
+            Plan.Enabled = preset.Enabled;
+            for (int step = 0; step < GrowthPlan.Levels; step++)
+            {
+                if (!Spent(false, step)) Plan.SetChoice(false, step, preset.Choice(false, step));
+                if (!Spent(true, step)) Plan.SetChoice(true, step, preset.Choice(true, step));
+            }
+            Apply();
+            return true;
+        }
+
         internal void Apply()
         {
             if (applying) return;
@@ -96,7 +115,7 @@ namespace TaskForce.Rts
             {
                 int choice = Plan.Choice(skill, step);
                 if (choice == GrowthPlan.Skip || completed[step]) continue;
-                var result = investPoints ? invest(skill, choice - 1) : CheckInvestment(skill, choice - 1);
+                var result = investPoints ? invest(skill, choice - 1) : check(skill, choice - 1);
                 if (result != InvestmentResult.Applied) return (step + 1, result);
                 if (!investPoints) return null;
                 completed[step] = true;

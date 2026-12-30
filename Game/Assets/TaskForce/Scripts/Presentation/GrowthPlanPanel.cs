@@ -149,18 +149,14 @@ namespace TaskForce.Rts
         private void ApplyEdits()
         {
             if (!Editable() || match == null) return;
-            match.Plan.Enabled = plan.Enabled;
-            CopyTrack(plan, match.Plan, false, match);
-            CopyTrack(plan, match.Plan, true, match);
-            match.Apply();
+            match.ApplyPreset(plan);
             changed?.Invoke();
             Refresh();
         }
 
-        private static void CopyTrack(GrowthPlan source, GrowthPlan target, bool skill, AutoGrowth active = null)
+        private static void CopyTrack(GrowthPlan source, GrowthPlan target, bool skill)
         {
-            for (int i = 0; i < GrowthPlan.Levels; i++)
-                if (active?.Spent(skill, i) != true) target.SetChoice(skill, i, source.Choice(skill, i));
+            for (int i = 0; i < GrowthPlan.Levels; i++) target.SetChoice(skill, i, source.Choice(skill, i));
         }
 
         private void LoadTemplate()

@@ -207,7 +207,32 @@ namespace TaskForce.Rts
             SetTrainingInventory(logistics?.Inventory ?? UnitInventory.CreateDevelopmentPack(member.RoleId));
         }
 
+        private AutoGrowth autoGrowth;
+        internal AutoGrowth Growth => autoGrowth ??= CreateGrowth(null);
+
+        private AutoGrowth CreateGrowth(GrowthPlan plan, bool[] spentAp = null, bool[] spentSp = null) =>
+            new(plan, Progression, (skill, choice) => skill ? InvestSkill((GrowthSkill)choice) : InvestAttribute((GrowthAttribute)choice),
+                spentAp, spentSp, (skill, choice) => skill
+                    ? Progression.CheckSkill((GrowthSkill)choice, Progression.SkillRank((GrowthSkill)choice))
+                    : SupportsAttribute((GrowthAttribute)choice)
+                        ? Progression.CheckAttribute((GrowthAttribute)choice, Progression.AttributeRank((GrowthAttribute)choice))
+                        : InvestmentResult.Inactive);
+
         internal InvestmentResult Invest(GrowthAttribute attribute)
+        {
+            var result = InvestAttribute(attribute);
+            if (result == InvestmentResult.Applied) Growth.RecordManual(false, (int)attribute);
+            return result;
+        }
+
+        internal InvestmentResult Invest(GrowthSkill slot)
+        {
+            var result = InvestSkill(slot);
+            if (result == InvestmentResult.Applied) Growth.RecordManual(true, (int)slot);
+            return result;
+        }
+
+        private InvestmentResult InvestAttribute(GrowthAttribute attribute)
         {
             if (!SupportsAttribute(attribute)) return InvestmentResult.Inactive;
             int rank = Progression.AttributeRank(attribute);
@@ -221,7 +246,7 @@ namespace TaskForce.Rts
             return result;
         }
 
-        internal InvestmentResult Invest(GrowthSkill slot)
+        private InvestmentResult InvestSkill(GrowthSkill slot)
         {
             int rank = Progression.SkillRank(slot);
             return demolition != null ? demolition.InvestSkill(slot, rank, clock) : Progression.InvestSkill(slot, rank);

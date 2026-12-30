@@ -48,6 +48,8 @@ namespace TaskForce.Rts
         internal DevelopmentDemolitionCheckpoint Demolition;
         internal DevelopmentLogisticsCheckpoint Logistics;
         internal ProgressCheckpoint Progress;
+        [System.Runtime.Serialization.OptionalField] internal GrowthPlan GrowthPreset;
+        [System.Runtime.Serialization.OptionalField] internal bool[] GrowthSpentAp, GrowthSpentSp;
         internal InventoryCheckpoint Inventory;
         [System.Runtime.Serialization.OptionalField]
         internal DevelopmentArmorShieldCheckpoint ArmorShield;
@@ -266,6 +268,7 @@ namespace TaskForce.Rts
             Vitals = vitals?.Capture(), Support = support?.Capture(), Demolition = demolition?.Capture(),
             Logistics = logistics?.Capture(clock),
             Progress = Design == null ? Progression.CaptureProgress() : null,
+            GrowthPreset = Growth.Plan.Copy(), GrowthSpentAp = Growth.CaptureSpent(false), GrowthSpentSp = Growth.CaptureSpent(true),
             Inventory = Inventory.CaptureInventory(clock),
             ArmorShield = CaptureArmorShield(),
             ShieldCapacityExercise = ShieldCapacityExercise,
@@ -340,8 +343,29 @@ namespace TaskForce.Rts
                 !state.RestoreRadio(row.Radio, validPoint) ||
                 !state.RestoreMedicEffects(row.MedicEffects) || !state.RestoreBarricadeRecharge(row.BarricadeRecharge) ||
                 !state.RestoreScoutSupport(row) || !state.RestoreDevelopmentTraits(row.DevelopmentTraits)) return null;
+            if (!state.TryRestoreGrowth(row)) return null;
             state.floorMoveReadyAt = row.FloorMoveRemaining;
             return state;
+        }
+
+        private bool TryRestoreGrowth(DevelopmentMemberSnapshot row)
+        {
+            if (row.GrowthPreset == null)
+                return row.GrowthSpentAp == null && row.GrowthSpentSp == null;
+            if (!row.GrowthPreset.IsValid ||
+                !ValidTrack(row.GrowthSpentAp, false) || !ValidTrack(row.GrowthSpentSp, true)) return false;
+            autoGrowth = CreateGrowth(row.GrowthPreset, row.GrowthSpentAp, row.GrowthSpentSp);
+            return true;
+
+            bool ValidTrack(bool[] spent, bool skill)
+            {
+                if (spent?.Length != GrowthPlan.Levels) return false;
+                // Earlier steps can be manually covered after the player edits a preset.
+                for (int step = 0; step < spent.Length; step++)
+                    if (spent[step] && (step >= Progression.Level || row.GrowthPreset.Choice(skill, step) == GrowthPlan.Skip))
+                        return false;
+                return true;
+            }
         }
     }
 }

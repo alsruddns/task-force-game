@@ -8,6 +8,9 @@ namespace TaskForce.Rts
         private const string ExperienceField = "QA16 training experience";
         private string experienceInput = "";
         private bool experienceFieldFocused;
+        private DevelopmentRosterMember presetOwner;
+        private GrowthPlan presetDraft;
+        private int presetLevel;
         internal bool TrainingExperienceFocused => experienceFieldFocused;
         private DevelopmentRosterMember ActiveGrowthMember => Training && !command.DevelopmentTrainingPaused &&
             command.TrainingExpedition?.Rescue.Result == null &&
@@ -55,6 +58,69 @@ namespace TaskForce.Rts
             lastSkillCommandFrame = Time.frameCount;
             return member.Progression.AttributeRank(attribute) == observedRank
                 ? member.Invest(attribute) : InvestmentResult.StaleRank;
+        }
+
+        internal bool TryApplyTrainingGrowthPreset(DevelopmentRosterMember member, GrowthPlan preset)
+        {
+            if (member != ActiveGrowthMember || member == null || InvestmentOpen ||
+                lastSkillCommandFrame == Time.frameCount || preset?.IsValid != true) return false;
+            lastSkillCommandFrame = Time.frameCount;
+            return member.Growth.ApplyPreset(preset);
+        }
+
+        private void DrawTrainingGrowthPreset(DevelopmentRosterMember member)
+        {
+            if (presetOwner != member)
+            {
+                presetOwner = member;
+                presetDraft = null;
+                presetLevel = 0;
+            }
+
+            var growth = member.Growth;
+            bool canEdit = ActiveGrowthMember == member && !InvestmentOpen;
+            GUI.enabled = canEdit;
+            if (GUILayout.Button(UiText.Get(growth.Plan.Enabled ? "PlanOn" : "PlanOff")))
+                presetDraft = presetDraft == null ? growth.Plan.Copy() : null;
+            if (presetDraft != null)
+            {
+                GUILayout.Label(Local("레벨별 AP·SP와 자동 투자 설정을 고른 뒤 적용하세요.",
+                    "Choose AP and SP by level, then apply the plan."));
+                if (GUILayout.Button(Local("자동 투자 설정 전환", "Toggle automatic investment in draft") + " · " +
+                    UiText.Get(presetDraft.Enabled ? "PlanOn" : "PlanOff"))) presetDraft.Enabled = !presetDraft.Enabled;
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("‹") && presetLevel > 0) presetLevel--;
+                GUILayout.Label($"Lv {presetLevel + 1}");
+                if (GUILayout.Button("›") && presetLevel + 1 < GrowthPlan.Levels) presetLevel++;
+                GUILayout.EndHorizontal();
+
+                DrawChoice(false);
+                DrawChoice(true);
+                GUI.enabled = canEdit;
+                if (GUILayout.Button(UiText.Get("PlanApply")) && TryApplyTrainingGrowthPreset(member, presetDraft))
+                    presetDraft = null;
+            }
+            GUI.enabled = true;
+
+            if (growth.AttributeHold is { } ap)
+                GUILayout.Label(UiText.Get("PlanHold", "AP", ap.Level, UiText.Get("Plan" + ap.Reason)));
+            if (growth.SkillHold is { } sp)
+                GUILayout.Label(UiText.Get("PlanHold", "SP", sp.Level, UiText.Get("Plan" + sp.Reason)));
+
+            void DrawChoice(bool skill)
+            {
+                bool spent = growth.Spent(skill, presetLevel);
+                int value = (spent ? growth.Plan : presetDraft).Choice(skill, presetLevel);
+                string choice = value == GrowthPlan.Skip ? "–" : skill
+                    ? (GrowthSkill)(value - 1) == GrowthSkill.Training ? "B" : ((GrowthSkill)(value - 1)).ToString()
+                    : UiText.Get("Plan" + (GrowthAttribute)(value - 1));
+                GUI.enabled = canEdit && !spent;
+                if (!GUILayout.Button($"{(skill ? "SP" : "AP")} {choice}")) return;
+                int count = skill ? GrowthInvestment.SkillCount : GrowthInvestment.AttributeCount;
+                do { value = (value + 1) % (count + 1); }
+                while (!skill && value != GrowthPlan.Skip && !member.SupportsAttribute((GrowthAttribute)(value - 1)));
+                presetDraft.SetChoice(skill, presetLevel, value);
+            }
         }
 
         private void DrawTrainingExperience(DevelopmentRosterMember member)
