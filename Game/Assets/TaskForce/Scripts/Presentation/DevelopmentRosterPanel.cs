@@ -307,7 +307,7 @@ namespace TaskForce.Rts
                     string detail = DescribeTrainingRank(state, slot);
                     if (GUILayout.Button(EffectSlotContent($"{slotLabel} · {label}  {state.Progression.SkillRank(slot)}/4",
                         Local("SP 투자 전용. 스킬 발동은 비활성입니다.", "SP investment only. Skill activation is disabled.") + detail,
-                        design?.DamageClassification(slot).Type, korean)))
+                        RosterSkillDamageType(state.Member.RoleId, design, slot), korean)))
                         message = state.Invest(slot).ToString();
                 }
                 GUI.enabled = true;
@@ -445,12 +445,15 @@ namespace TaskForce.Rts
             GUI.enabled = true;
         }
 
+        internal static GameDamageType? RosterSkillDamageType(string roleId, DevelopmentRole design, GrowthSkill slot) =>
+            design != null ? design.DamageClassification(slot).Type :
+            SkillCatalog.Resolve(roleId, slot, auxiliary: false)?.DamageClassification.Type;
+
         internal static GUIContent EffectSlotContent(string title, string detail, GameDamageType? type, bool korean)
         {
             var glyph = UiText.DamageGlyph(type);
             if (glyph == null) return new GUIContent(title, detail);
-            var tooltip = UiText.DamageTooltip(type, korean);
-            return new GUIContent($"{title}  [{glyph}]", string.IsNullOrEmpty(detail) ? tooltip : $"{detail}\n{tooltip}");
+            return new GUIContent($"{title}  [{glyph}]", UiText.AppendDamageTooltip(detail, UiText.DamageTooltip(type, korean)));
         }
 
         private static string PreviewText(SkillRankData data)

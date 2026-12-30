@@ -41,6 +41,16 @@ namespace TaskForce.Rts
         internal static int Seconds(Injury injury) => Duration[(int)injury];
         internal static bool Ticks(Injury injury) => injury <= Injury.AdvancedBleeding;
 
+        internal static GameDamageClassification DamageClassification(Injury injury) => injury switch
+        {
+            Injury.Infection or Injury.AdvancedInfection =>
+                new(GameDamageType.Infection, GameDamageSource.Status, GameDamageApplication.Sustained, GameDamageShape.Single),
+            Injury.Bleeding or Injury.AdvancedBleeding =>
+                new(GameDamageType.Bleeding, GameDamageSource.Status, GameDamageApplication.Sustained, GameDamageShape.Single),
+            Injury.Critical => new(null, GameDamageSource.Status),
+            _ => new(GameDamageType.None, GameDamageSource.Status)
+        };
+
         internal static Injury? RollCreeperBleeding(double severityRoll) =>
             severityRoll is >= 0 and <= 1
                 ? severityRoll < .70 ? Injury.Bleeding : Injury.AdvancedBleeding

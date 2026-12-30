@@ -261,8 +261,10 @@ namespace TaskForce.Rts
                 GUI.enabled = eligible && (InvestmentOpen
                     ? member.Progression.CheckSkill(slot, member.Progression.SkillRank(slot)) == InvestmentResult.Applied
                     : status.Block == SkillResult.None);
-                var classification = member.Design?.DamageClassification(slot);
-                if (GUILayout.Button(EffectSlotContent(text, detail, classification?.Type, korean))) HandleSkillInput(false, false, slot);
+                // A support action displayed in place of an original slot keeps its own metadata.
+                var type = member.Design != null || InvestmentOpen || status.Action == DevelopmentAction.Unavailable
+                    ? RosterSkillDamageType(member.Member.RoleId, member.Design, slot) : null;
+                if (GUILayout.Button(EffectSlotContent(text, detail, type, korean))) HandleSkillInput(false, false, slot);
             }
             if (!InvestmentOpen && (member.HasLegacySelfAid && member.ReadSkill(GrowthSkill.Training).Action != DevelopmentAction.SelfAid ||
                 member.Member.RoleId is ("infiltration-specialist" or "designated-marksman" or DevelopmentRoleCatalog.LogisticsRoleId) &&

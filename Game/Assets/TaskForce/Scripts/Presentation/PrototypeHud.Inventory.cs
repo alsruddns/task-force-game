@@ -199,12 +199,13 @@ namespace TaskForce.Rts
             string catalog = UiText.DisplayEquipmentTooltip(item?.Definition) ?? UiText.DisplayPartEffect(item?.Definition);
             var damage = UiText.DamageTooltip(item?.Definition.DamageClassification.Type);
             if (item?.Definition.Kind == ItemKind.InventoryOnly)
-                catalog = damage + "\n" + UiText.Get("InventoryOnlyDescription");
-            string details = catalog ?? damage;
+                catalog = UiText.Get("InventoryOnlyDescription");
+            string details = UiText.AppendDamageTooltip(catalog, damage);
             inventoryDamageTooltip.text = details ?? "";
             var panel = (RectTransform)inventoryDamageTooltip.transform.parent;
-            panel.sizeDelta = catalog == null ? new Vector2(175, 30) : new Vector2(290, 102);
-            inventoryDamageTooltip.rectTransform.sizeDelta = catalog == null ? new Vector2(160, 22) : new Vector2(274, 88);
+            int extraLine = catalog != null && damage != null ? 16 : 0;
+            panel.sizeDelta = catalog == null ? new Vector2(175, 30) : new Vector2(290, 102 + extraLine);
+            inventoryDamageTooltip.rectTransform.sizeDelta = catalog == null ? new Vector2(160, 22) : new Vector2(274, 88 + extraLine);
             panel.gameObject.SetActive(details != null);
         }
 

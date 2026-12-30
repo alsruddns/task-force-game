@@ -193,6 +193,13 @@ namespace TaskForce.Rts
             var rule = Rules[(int)kind];
             return (rule.HealthLoss, rule.EnergyLoss);
         }
+        internal static GameDamageClassification DamageClassification(WeatherKind kind) => kind switch
+        {
+            WeatherKind.Snow or WeatherKind.Tornado or WeatherKind.Earthquake =>
+                new(GameDamageType.Environmental, GameDamageSource.Environment, GameDamageApplication.Sustained, GameDamageShape.Area),
+            _ => new(GameDamageType.None, GameDamageSource.Environment)
+        };
+
         internal WeatherCycle PreviewCopy() => (WeatherCycle)MemberwiseClone();
         internal WeatherState Snapshot
         {

@@ -45,7 +45,7 @@ namespace TaskForce.Rts
             foreach (var injury in ManualDevelopmentInjuries)
             {
                 string label = UiText.Get("Injury" + injury);
-                if (GUILayout.Button(label))
+                if (GUILayout.Button(EffectSlotContent(label, "", InjuryRules.DamageClassification(injury).Type, korean)))
                 {
                     bool applied = command.ApplyDevelopmentInjury(injury);
                     bool immune = (injury is Injury.Infection or Injury.AdvancedInfection) && member.ImmuneToGameInfection;

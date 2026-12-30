@@ -280,7 +280,7 @@ namespace TaskForce.Rts
             }
             string damageTooltip = UiText.DamageTooltip(definition?.DamageClassification.Type);
             int damageLine = damageTooltip == null || details == null ? 0 : 16;
-            if (damageTooltip != null) details = details == null ? damageTooltip : details + "\n" + damageTooltip;
+            details = UiText.AppendDamageTooltip(details, damageTooltip);
             trainingTooltipPanel.gameObject.SetActive(details != null && !input.ChoosingEngineerCompanion && !input.ChoosingSniperMode && !companionWorkPanel.gameObject.activeSelf);
             if (details == null) return;
             trainingTooltipPanel.sizeDelta = new Vector2(448, (expandedDetails ? 71 : 55) + damageLine + silenceLine);

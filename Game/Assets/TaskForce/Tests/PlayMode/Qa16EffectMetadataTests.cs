@@ -53,6 +53,51 @@ namespace TaskForce.Rts.Tests
             Assert.That(unknownSlot.tooltip, Is.EqualTo("Detail"));
         }
 
+        [Test]
+        public void SharedMetadataCoversFarmGearLegacySlotsAndExistingStatusDefinitions()
+        {
+            Assert.That(InventoryCatalog.FarmDisplayEquipment.Count, Is.EqualTo(14));
+            foreach (var item in InventoryCatalog.FarmDisplayEquipment)
+            {
+                var classification = item.DamageClassification;
+                Assert.That(classification.Type, Is.EqualTo(GameDamageType.Physical), item.Id);
+                Assert.That(classification.Source, Is.EqualTo(GameDamageSource.Item), item.Id);
+                var tooltip = UiText.DamageTooltip(classification.Type, korean: true);
+                Assert.That(UiText.AppendDamageTooltip("상세", tooltip), Is.EqualTo("상세\n피해 유형: 일반"));
+                Assert.That(DevelopmentRosterPanel.EffectSlotContent(item.Id, "", classification.Type, true).text,
+                    Is.EqualTo($"{item.Id}  [P]"));
+            }
+
+            var type = DevelopmentRosterPanel.RosterSkillDamageType("engineer", null, GrowthSkill.W);
+            Assert.That(type, Is.EqualTo(GameDamageType.Explosive));
+            Assert.That(DevelopmentRosterPanel.RosterSkillDamageType("medic", null, GrowthSkill.Q), Is.EqualTo(GameDamageType.None));
+            Assert.That(DevelopmentRosterPanel.RosterSkillDamageType("machine-gunner", null, GrowthSkill.W), Is.Null);
+            var pyro = Role("pyro-specialist");
+            Assert.That(DevelopmentRosterPanel.RosterSkillDamageType(pyro.Id, pyro, GrowthSkill.Q), Is.EqualTo(GameDamageType.Fire));
+            Assert.That(DevelopmentRosterPanel.RosterSkillDamageType(pyro.Id, pyro, GrowthSkill.R), Is.Null);
+
+            foreach (var injury in new[] { Injury.Infection, Injury.AdvancedInfection, Injury.Bleeding, Injury.AdvancedBleeding })
+            {
+                var classification = InjuryRules.DamageClassification(injury);
+                bool infection = injury is Injury.Infection or Injury.AdvancedInfection;
+                Assert.That(classification.Source, Is.EqualTo(GameDamageSource.Status));
+                var content = DevelopmentRosterPanel.EffectSlotContent("상태", "", classification.Type, true);
+                Assert.That(content.text, Is.EqualTo(infection ? "상태  [I]" : "상태  [B]"));
+                Assert.That(content.tooltip, Is.EqualTo(infection ? "피해 유형: 감염" : "피해 유형: 출혈"));
+            }
+            Assert.That(InjuryRules.DamageClassification(Injury.Critical).Type, Is.Null);
+            Assert.That(InjuryRules.DamageClassification(Injury.LegFracture).Type, Is.EqualTo(GameDamageType.None));
+
+            foreach (var kind in new[] { WeatherKind.Snow, WeatherKind.Tornado, WeatherKind.Earthquake })
+            {
+                var classification = WeatherCycle.DamageClassification(kind);
+                Assert.That(classification.Type, Is.EqualTo(GameDamageType.Environmental));
+                Assert.That(classification.Source, Is.EqualTo(GameDamageSource.Environment));
+                Assert.That(UiText.DamageTooltip(classification.Type, true), Is.EqualTo("피해 유형: 환경"));
+            }
+            Assert.That(WeatherCycle.DamageClassification(WeatherKind.Thunderstorm).Type, Is.EqualTo(GameDamageType.None));
+        }
+
         private static DevelopmentRole Role(string id) => DevelopmentRoleCatalog.Roles.Single(role => role.Id == id);
     }
 }

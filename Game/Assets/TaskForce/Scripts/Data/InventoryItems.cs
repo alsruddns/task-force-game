@@ -151,6 +151,8 @@ namespace TaskForce.Rts
             };
             return new ItemDefinition(entry.Id, farmDisplay ? entry.English : "InventoryCatalogPreview", ItemKind.CatalogPreview,
                 level: entry.Tier, category: category, roles: entry.RoleIds.ToArray(),
+                damageClassification: category == PrimaryClass.None ? null :
+                    new GameDamageClassification(GameDamageType.Physical, GameDamageSource.Item),
                 catalogStats: farmDisplay ? entry.DesignValues : null);
         }
 
