@@ -5,7 +5,7 @@ using System.Linq;
 namespace TaskForce.Rts
 {
     internal enum FarmPlacement { Spawned, Unsupported, NoPosition }
-    internal enum FarmEquipmentVersion { Legacy, Approved, ShockGuard, AutomaticDisplay }
+    internal enum FarmEquipmentVersion { Legacy, Approved, ShockGuard, AutomaticDisplay, PrecisionDisplay }
     internal enum FarmOtherGearVersion { Legacy, Approved, Enhancement }
     internal enum FarmPartsVersion { Legacy, Reservations, FrameOnly, Approved, AdvancedOptic, ApprovedGrips }
 
@@ -238,8 +238,8 @@ namespace TaskForce.Rts
             var displayCounts = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (var entry in saved.displayEquipmentTierThree ?? Array.Empty<ScheduledLootCheckpoint.ItemSuccess>())
                 if (entry.count is < 1 or > ScheduledLootSession.TierThreePerId ||
-                    saved.equipmentVersion < (int)FarmEquipmentVersion.AutomaticDisplay ||
-                    !InventoryCatalog.FarmDisplayEquipment.Any(item => item.Id == entry.id && item.Level == 3) ||
+                    !InventoryCatalog.FarmDisplayEquipment.Any(item => item.Id == entry.id && item.Level == 3 &&
+                        InDisplayPool(item.Category, (FarmEquipmentVersion)saved.equipmentVersion)) ||
                     !displayCounts.TryAdd(entry.id, entry.count)) return null;
             if (displayCounts.Values.Sum(value => (long)value) > saved.displayEquipmentPlaced) return null;
 
@@ -313,7 +313,7 @@ namespace TaskForce.Rts
 
         private bool ValidEquipmentCounts(FarmCheckpoint saved)
         {
-            if (saved.equipmentVersion is < 0 or > (int)FarmEquipmentVersion.AutomaticDisplay || saved.armorPlaced < 0 ||
+            if (saved.equipmentVersion is < 0 or > (int)FarmEquipmentVersion.PrecisionDisplay || saved.armorPlaced < 0 ||
                 saved.equipmentReserved < 0 || saved.armorUnplaced < 0 || saved.displayEquipmentPlaced < 0 ||
                 saved.displayEquipmentUnplaced < 0 || (long)saved.armorUnplaced + saved.displayEquipmentUnplaced > saved.unplaced ||
                 (saved.equipmentVersion < (int)FarmEquipmentVersion.AutomaticDisplay &&
@@ -543,11 +543,14 @@ namespace TaskForce.Rts
             // Catalog-only picks use a separate stream so armor keeps its established ticket sequence.
             var displayChoices = equipmentVersion >= FarmEquipmentVersion.AutomaticDisplay
                 ? new CheckpointRandom(unchecked((random.Snapshot.seed ^ 0x38b33) + seconds)) : null;
+            // New precision candidates never consume a draw from the existing automatic selection stream.
+            var precisionChoices = equipmentVersion >= FarmEquipmentVersion.PrecisionDisplay
+                ? new CheckpointRandom(unchecked((random.Snapshot.seed ^ 0x38b34) + seconds)) : null;
             for (int draw = 0; draw < ScheduledLootSession.SlotCount(LootGroup.Equipment, seconds); draw++)
             {
                 if (choices.Next(100) >= ApprovedArmorWeight)
                 {
-                    var display = displayChoices == null ? null : PickDisplayEquipment(seconds, displayChoices);
+                    var display = displayChoices == null ? null : PickDisplayEquipment(seconds, displayChoices, precisionChoices);
                     if (display == null)
                     {
                         EquipmentReserved++;
@@ -576,18 +579,28 @@ namespace TaskForce.Rts
             }
         }
 
-        private ItemDefinition PickDisplayEquipment(int seconds, Random choices)
+        private ItemDefinition PickDisplayEquipment(int seconds, Random choices, Random precisionChoices)
         {
             var category = EquipmentContent.RollPrimaryClass(choices.Next(100));
             int requestedTier = ScheduledLootSession.TierAt(seconds, choices.Next(100));
+            if (!InDisplayPool(category, equipmentVersion)) return null;
+
+            var itemChoices = category == PrimaryClass.Precision ? precisionChoices : choices;
             for (int tier = requestedTier; tier >= 1; tier--)
             {
                 var eligible = InventoryCatalog.FarmDisplayEquipment.Where(item => item.Category == category && item.Level == tier &&
                     (tier != 3 || displayTierThree.GetValueOrDefault(item.Id) < ScheduledLootSession.TierThreePerId)).ToArray();
-                if (eligible.Length != 0) return eligible[choices.Next(eligible.Length)];
+                if (eligible.Length != 0) return eligible[itemChoices.Next(eligible.Length)];
             }
             return null;
         }
+
+        private static bool InDisplayPool(PrimaryClass category, FarmEquipmentVersion version) => category switch
+        {
+            PrimaryClass.Rifle => version >= FarmEquipmentVersion.AutomaticDisplay,
+            PrimaryClass.Precision => version >= FarmEquipmentVersion.PrecisionDisplay,
+            _ => false
+        };
 
         private LootCandidate PickApprovedArmor(int requestedTier, Random choices)
         {

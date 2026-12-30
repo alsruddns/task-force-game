@@ -15,7 +15,7 @@ namespace TaskForce.Rts
         internal GameDamageClassification DamageClassification => Kind == ItemKind.Primary
             ? GameDamageClassification.BasicPhysical : Kind == ItemKind.CatalogPreview
                 ? default : GameDamageClassification.NonDamaging;
-        internal bool IsDisplayEquipment => Kind == ItemKind.CatalogPreview && Category == PrimaryClass.Rifle;
+        internal bool IsDisplayEquipment => Kind == ItemKind.CatalogPreview && Category is PrimaryClass.Rifle or PrimaryClass.Precision;
         internal int Level { get; }
         internal int StackLimit { get; }
         internal int CheckpointStackLimit { get; }
@@ -113,8 +113,14 @@ namespace TaskForce.Rts
         internal static ItemDefinition Preview(EquipmentCatalogEntry entry)
         {
             bool farmDisplay = entry.Status == EquipmentCatalogStatus.FarmDisplay;
+            PrimaryClass category = !farmDisplay ? PrimaryClass.None : entry.Category switch
+            {
+                EquipmentCatalogCategory.Automatic => PrimaryClass.Rifle,
+                EquipmentCatalogCategory.Sniper => PrimaryClass.Precision,
+                _ => PrimaryClass.None
+            };
             return new ItemDefinition(entry.Id, farmDisplay ? entry.English : "InventoryCatalogPreview", ItemKind.CatalogPreview,
-                level: entry.Tier, category: farmDisplay ? PrimaryClass.Rifle : PrimaryClass.None, roles: entry.RoleIds.ToArray());
+                level: entry.Tier, category: category, roles: entry.RoleIds.ToArray());
         }
 
         internal static ItemDefinition Attachment(string id, string key, int level, PartStats stats) =>

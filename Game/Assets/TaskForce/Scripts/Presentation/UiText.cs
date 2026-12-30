@@ -229,6 +229,7 @@ namespace TaskForce.Rts
             ["InventoryDisplayUnequipped"] = ("Display equipment returned to inventory", "표시 장비를 가방으로 옮겼습니다"),
             ["InventoryDropDisplay"] = ("Drop display item", "표시 장비 버리기"),
             ["InventoryAutomaticDesign"] = ("Automatic equipment · catalog stats", "자동소총 분류 · 기획 표시값"),
+            ["InventoryPrecisionDesign"] = ("Precision equipment · catalog stats", "저격소총 분류 · 기획 표시값"),
             ["InventoryAutomaticDesignStats"] = ("Game ATK {0}–{1} · interval {2:0.##} s · range {3}\nCapacity {4} · reload {5:0.##} s",
                 "게임 공격력 {0}–{1} · 간격 {2:0.##}초 · 거리 {3}\n용량 {4} · 재장전 {5:0.##}초"),
             ["InventoryAutomaticDesignMovement"] = ("Game movement stat +{0:0.##}", "게임 이동 스탯 +{0:0.##}"),
@@ -1446,10 +1447,12 @@ namespace TaskForce.Rts
                 entry.Status != EquipmentCatalogStatus.FarmDisplay || entry.DesignValues is not EquipmentDesignValues stats)
                 return null;
 
-            string details = Get("InventoryAutomaticDesign") + "\n" + Get("InventoryAutomaticDesignStats", stats.Minimum,
-                stats.Maximum, stats.Interval, stats.Range, stats.Quantity, stats.Reload);
+            bool precision = item.Category == PrimaryClass.Precision;
+            string details = Get(precision ? "InventoryPrecisionDesign" : "InventoryAutomaticDesign") + "\n" +
+                Get("InventoryAutomaticDesignStats", stats.Minimum, stats.Maximum, stats.Interval, stats.Range, stats.Quantity, stats.Reload);
             if (stats.Move > 0) details += "\n" + Get("InventoryAutomaticDesignMovement", stats.Move);
-            if (stats.CriticalPoints > 0) details += "\n" + Get("InventoryAutomaticDesignCritical", stats.CriticalPoints);
+            if (stats.CriticalPoints > 0)
+                details += "\n" + Get(precision ? "EncyclopediaDesignCritical" : "InventoryAutomaticDesignCritical", stats.CriticalPoints);
             return details;
         }
 

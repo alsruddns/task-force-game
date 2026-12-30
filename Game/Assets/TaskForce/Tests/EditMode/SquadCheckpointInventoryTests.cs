@@ -78,7 +78,8 @@ namespace TaskForce.Rts.Tests
                 if (entry.Status == EquipmentCatalogStatus.FarmDisplay)
                 {
                     Assert.That(InventoryCatalog.FindPickup(entry.Id), Is.SameAs(preview));
-                    Assert.That(preview.Category, Is.EqualTo(PrimaryClass.Rifle));
+                    Assert.That(preview.Category, Is.EqualTo(entry.Category == EquipmentCatalogCategory.Sniper
+                        ? PrimaryClass.Precision : PrimaryClass.Rifle));
                 }
                 else Assert.That(InventoryCatalog.FindPickup(entry.Id), Is.Null);
                 Assert.That(preview.Level, Is.EqualTo(entry.Tier));
@@ -97,31 +98,38 @@ namespace TaskForce.Rts.Tests
             Assert.That(InventoryCatalog.FindQaPreview("primary.dusk"), Is.Null);
         }
 
-        [TestCase("primary.vesper")]
-        [TestCase("primary.rook")]
-        [TestCase("primary.aegis")]
-        [TestCase("primary.swift")]
-        public void DisplayMountRestoresDistinctIdentityAndRejectsOtherRoles(string id)
+        [TestCase("primary.vesper", "rifleman")]
+        [TestCase("primary.rook", "rifleman")]
+        [TestCase("primary.aegis", "rifleman")]
+        [TestCase("primary.swift", "rifleman")]
+        [TestCase("primary.falcon", "sniper")]
+        [TestCase("primary.specter", "sniper")]
+        [TestCase("primary.horizon", "sniper")]
+        [TestCase("primary.sentinel", "sniper")]
+        public void DisplayMountRestoresDistinctIdentityAndRejectsOtherRoles(string id, string role)
         {
-            var rifleman = new UnitInventory("rifleman", new CombatArmor());
+            var owner = new UnitInventory(role, new CombatArmor());
             var mounted = new ItemInstance(Find(id));
-            var saved = rifleman.CaptureInventory(0);
+            var saved = owner.CaptureInventory(0);
             saved.displayEquipment = new[] { mounted.CaptureItem(0) };
-            var restored = UnitInventory.FromCheckpoint(saved, "rifleman", false, false, Find, new HashSet<Guid>(), 0);
+            var restored = UnitInventory.FromCheckpoint(saved, role, false, false, Find, new HashSet<Guid>(), 0);
             Assert.That(restored, Is.Not.Null);
             Assert.That(restored.ItemForInventoryUi(UnitInventory.PrimarySlot).InstanceId, Is.EqualTo(mounted.InstanceId));
-            Assert.That(restored.At(UnitInventory.PrimarySlot).Definition.Id, Is.EqualTo("primary.rifle"));
+            Assert.That(restored.At(UnitInventory.PrimarySlot).Definition, Is.SameAs(InventoryCatalog.StartingPrimary(role)));
             Assert.That(restored.Count(id), Is.EqualTo(1));
+            if (id is "primary.horizon" or "primary.sentinel")
+                Assert.That(UiText.DisplayEquipmentTooltip(mounted.Definition), Does.Contain("+15%p"));
 
-            var sniper = new UnitInventory("sniper", new CombatArmor());
-            Assert.That(restored.TransferTo(sniper, UnitInventory.PrimarySlot, 1), Is.False);
+            string otherRole = role == "sniper" ? "rifleman" : "sniper";
+            var other = new UnitInventory(otherRole, new CombatArmor());
+            Assert.That(restored.TransferTo(other, UnitInventory.PrimarySlot, 1), Is.False);
             Assert.That(restored.DisplayEquipment.InstanceId, Is.EqualTo(mounted.InstanceId));
-            var incompatible = sniper.CaptureInventory(0);
+            var incompatible = other.CaptureInventory(0);
             incompatible.displayEquipment = saved.displayEquipment;
-            Assert.That(UnitInventory.FromCheckpoint(incompatible, "sniper", false, false, Find, new HashSet<Guid>(), 0), Is.Null);
+            Assert.That(UnitInventory.FromCheckpoint(incompatible, otherRole, false, false, Find, new HashSet<Guid>(), 0), Is.Null);
 
             saved.slots[0].items = saved.displayEquipment;
-            Assert.That(UnitInventory.FromCheckpoint(saved, "rifleman", false, false, Find, new HashSet<Guid>(), 0), Is.Null);
+            Assert.That(UnitInventory.FromCheckpoint(saved, role, false, false, Find, new HashSet<Guid>(), 0), Is.Null);
         }
 
         [TestCase("rifleman", "primary.rifle")]
