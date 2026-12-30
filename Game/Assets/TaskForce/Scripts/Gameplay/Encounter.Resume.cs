@@ -17,7 +17,7 @@ namespace TaskForce.Rts
             {
                 if (!existing.ContainsKey(member.State.unitId) ||
                     formation.FindRole(member.State.role) == null ||
-                    member.State.deferred.Skip(1).Any(order => order.stage != 0)) return CheckpointStatus.Corrupt;
+                    member.State.DeferredOrders.Skip(1).Any(order => order.stage != 0)) return CheckpointStatus.Corrupt;
             }
 
             ApplyEnvironmentParts(saved.entities.environmentParts);

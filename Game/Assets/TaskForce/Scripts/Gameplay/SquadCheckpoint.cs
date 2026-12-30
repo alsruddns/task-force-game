@@ -98,6 +98,7 @@ namespace TaskForce.Rts
         public TraitCheckpoint traits;
         public RechargeCheckpoint[] skills;
         public PendingSquadAction[] deferred;
+        internal PendingSquadAction[] DeferredOrders => deferred ?? Array.Empty<PendingSquadAction>();
         public InjuryCheckpoint[] injuries;
         public double infection, infectionTick, infectionPeriod;
         public int infectionDamage;
@@ -131,8 +132,8 @@ namespace TaskForce.Rts
             CheckpointNumber.Time(stealthRecovery) && progress != null && plan?.IsValid == true &&
             spentAp?.Length == GrowthPlan.Levels && spentSp?.Length == GrowthPlan.Levels &&
             effects != null && effects.All(effect => effect.Valid) && effects.Select(effect => effect.id).Distinct().Count() == effects.Length &&
-            traits != null && skills != null && injuries != null && inventory != null && deferred != null &&
-            deferred.All(request => request?.Valid == true);
+            traits != null && skills != null && injuries != null && inventory != null &&
+            DeferredOrders.All(request => request?.Valid == true);
     }
 
     [Serializable]

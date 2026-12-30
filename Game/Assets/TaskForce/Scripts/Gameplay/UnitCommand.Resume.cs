@@ -100,14 +100,22 @@ namespace TaskForce.Rts
             IReadOnlyDictionary<string, SupplyCrate> supplies, double now)
         {
             var queue = unit.SkillOrders;
-            if (saved.hasDestination && (saved.deferred.Length == 0 || saved.deferred[0].stage != 1) &&
-                !RestorePath(unit.Navigation, saved.destination, ordinaryTravel: saved.automaticPickupTravel))
+            var deferred = saved.DeferredOrders;
+            if (saved.hasDestination && (deferred.Length == 0 || deferred[0].stage != 1) &&
+                !RestorePath(unit.Navigation, saved.destination, ordinaryTravel: saved.automaticPickupTravel,
+                    validateMovePoint: saved.order == Order.Move))
             {
                 unit.GetComponent<Combatant>().ApplyOrder(Order.Stop, null);
                 skippedCheckpointOrders.Add($"{unit.UnitId}: move: NoPath");
             }
-            foreach (var row in saved.deferred)
+            foreach (var row in deferred)
             {
+                if (row.kind == "move" && !TryResolveMovePoint(unit.Navigation, row.point, out _))
+                {
+                    if (row.stage == 1) unit.GetComponent<Combatant>().ApplyOrder(Order.Stop, null);
+                    ReportSkippedCheckpointOrder(unit.UnitId, row.kind);
+                    continue;
+                }
                 var skill = SkillCatalog.Assigned(saved.role, row.skill);
                 if (row.kind == "skill" && skill == null)
                     throw new InvalidOperationException("Saved skill is not assigned to its caster.");
@@ -130,7 +138,8 @@ namespace TaskForce.Rts
                 bool resumedPath = row.stage == 1 && saved.hasDestination &&
                     (!groundPickupContact || unit.Navigation.CanReachDirectlyFrom(saved.destination, supply.Position)) &&
                     (!allySupportContact || CanResumeAllyApproach(encounter, unit, skill, ally, saved.destination)) &&
-                    RestorePath(unit.Navigation, saved.destination, contact, row.kind == "move" && saved.automaticPickupTravel);
+                    RestorePath(unit.Navigation, saved.destination, contact, row.kind == "move" && saved.automaticPickupTravel,
+                        validateMovePoint: row.kind == "move");
                 if (!queue.RestoreRequest(row, now, ally, monster, structure, supply,
                     (point, radius) => TryQueuedMove(unit.Navigation, point, radius, contact, ordinaryTravel: row.kind == "move"),
                     row.kind == "recovery" ? target => encounter.RecoverCorpseItem(unit, target) == SupplyActionResult.ItemsTransferred : null,
@@ -147,8 +156,19 @@ namespace TaskForce.Rts
                 }
             }
 
-            static bool RestorePath(UnitNavigation navigation, Vector3 destination, bool contact = false, bool ordinaryTravel = false)
+            bool TryResolveMovePoint(UnitNavigation navigation, Vector3 requested, out Vector3 destination)
             {
+                destination = default;
+                return mapPreview.Bounds.Contains(MapRoute.Flat(requested)) &&
+                    navigation.TrySpawnPosition(requested, settings.MovementSettings.sampleRadius, out destination) &&
+                    mapPreview.Bounds.Contains(MapRoute.Flat(destination)) &&
+                    (FloorRules == null || FloorRules.AllowsMoveSnap(requested, destination));
+            }
+
+            bool RestorePath(UnitNavigation navigation, Vector3 destination, bool contact = false,
+                bool ordinaryTravel = false, bool validateMovePoint = false)
+            {
+                if (validateMovePoint && !TryResolveMovePoint(navigation, destination, out destination)) return false;
                 var path = new UnityEngine.AI.NavMeshPath();
                 return navigation.TryPlan(destination, path) &&
                     navigation.TryApply(destination, path, fromQueue: true, closeContact: contact,

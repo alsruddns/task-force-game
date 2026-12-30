@@ -1718,6 +1718,76 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator MinimapCheckpointRestoresValidMovesAndSkipsInvalidOrMissingOrders()
+        {
+            const string scene = "Map01";
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+
+            var first = command.SquadMembers[0];
+            var second = command.SquadMembers[1];
+            var selection = command.GetComponent<UnitSelection>();
+            selection.SelectSingle(first, false);
+            var input = command.GetComponent<RtsInputController>();
+            var anchor = new Vector3(-1050, 0, -1200);
+            var firstId = first.UnitId;
+            var secondId = second.UnitId;
+            Assert.That(input.TryIssueMinimapMove(MapRoute.Flat(anchor + Vector3.forward * 30), append: false), Is.True);
+            var destination = first.Navigation.Destination;
+            Assert.That(input.TryIssueMinimapMove(MapRoute.Flat(anchor + Vector3.back * 10), append: true), Is.True);
+
+            Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var captured), Is.EqualTo(CheckpointStatus.Ok));
+            captured.kind = MapMatchCheckpoint.PlayerKind;
+            captured.slotName = "Minimap movement";
+            var firstRow = captured.squad.members.Single(row => row.unitId == firstId);
+            var secondRow = captured.squad.members.Single(row => row.unitId == secondId);
+            var valid = firstRow.deferred.Single();
+            Assert.That(firstRow.floor, Is.EqualTo(1));
+            var bounds = command.MinimapLayout.Bounds;
+            var outside = new Vector3(bounds.xMax + 10, 0, bounds.yMax + 10);
+            firstRow.deferred = new[]
+            {
+                new PendingSquadAction { kind = "move", point = outside },
+                new PendingSquadAction { kind = "move", point = anchor + Vector3.up * 50 },
+                valid
+            };
+            secondRow.deferred = null;
+            secondRow.order = Order.Move;
+            secondRow.hasDestination = true;
+            secondRow.destination = outside;
+
+            var store = new MatchCheckpointStore(Path.Combine(folder, "Manual"));
+            string slot = Guid.NewGuid().ToString("N");
+            Assert.That(store.Write(slot, captured), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(store.Read(slot, out var saved), Is.EqualTo(CheckpointStatus.Ok));
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(command.ResumePlayerCheckpoint(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+
+            first = command.SquadMembers.Single(unit => unit.UnitId == firstId);
+            second = command.SquadMembers.Single(unit => unit.UnitId == secondId);
+            Assert.That(first.SightFloor, Is.EqualTo(firstRow.floor));
+            Assert.That(first.Navigation.Destination, Is.EqualTo(destination));
+            var restored = first.SkillOrders.CaptureDeferred(Time.timeAsDouble).Single();
+            Assert.That(restored.point, Is.EqualTo(valid.point));
+            Assert.That(second.Navigation.HasDestination, Is.False);
+            Assert.That(second.SkillOrders.Pending, Is.Zero);
+            Assert.That(command.SkippedCheckpointOrders.Count(order => order.Contains(": move:")), Is.EqualTo(3));
+            yield return null;
+            Assert.That(command.GetComponent<RtsInputController>().HandleEscape(), Is.True);
+            Assert.That(first.Navigation.HasDestination, Is.False);
+            Assert.That(first.SkillOrders.Pending, Is.Zero);
+        }
+
+        [UnityTest]
         public IEnumerator SoloEscapeCancelsRestoredQueuedMovesBeforePausing() => EscapeCancelsRestoredMoves(1);
 
         [UnityTest]

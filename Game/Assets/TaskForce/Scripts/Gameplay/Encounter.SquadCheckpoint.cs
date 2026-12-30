@@ -37,7 +37,7 @@ namespace TaskForce.Rts
             {
                 if (!supportMap.Bounds.Contains(MapRoute.Flat(row.position)) ||
                     (supportFloors != null && supportFloors.FloorAt(row.position) != row.floor) ||
-                    !KnownUnit(row.targetUnit) || row.deferred.Any(request => !KnownUnit(request.targetUnit)))
+                    !KnownUnit(row.targetUnit) || row.DeferredOrders.Any(request => !KnownUnit(request.targetUnit)))
                     return false;
                 var progress = UnitProgression.FromCheckpoint(row.progress);
                 if (!Enum.IsDefined(typeof(SniperSpecialMode), row.sniperMode) ||
@@ -48,7 +48,7 @@ namespace TaskForce.Rts
                 if (progress == null || traitRun == null || injuries == null ||
                     row.spentAp.Skip((int)progress.Level).Any(value => value) ||
                     row.spentSp.Skip((int)progress.Level).Any(value => value)) return false;
-                if (row.deferred.Any(request => request.skill == ClassSkills.ResurrectionId && request.stage >= 2 &&
+                if (row.DeferredOrders.Any(request => request.skill == ClassSkills.ResurrectionId && request.stage >= 2 &&
                     (request.stage != 2 || request.preparedRank > progress.SkillRank(GrowthSkill.R) ||
                      !ClassSkills.Resurrection.TryGetRank(request.preparedRank, out var rank) ||
                      request.remaining > rank.Preparation + .000001)))
