@@ -62,6 +62,9 @@ namespace TaskForce.Rts
             UnitInventory.IsDevelopmentConsumable(definition) || DevelopmentSupportKit(definition) || DevelopmentLightItem(definition) ||
             definition?.Effect is ItemEffect.Backpack or ItemEffect.EnergyPack or ItemEffect.Medical or ItemEffect.NightVision or ItemEffect.Communications;
 
+        internal static bool DevelopmentStorageItem(ItemDefinition definition) =>
+            DevelopmentFixedItem(definition) || DevelopmentRosterMember.IsMovementPracticeFrame(definition);
+
         internal bool DropDevelopmentArmor()
         {
             var member = DevelopmentSkillMember;
@@ -109,8 +112,16 @@ namespace TaskForce.Rts
 
         internal bool CanTakeDevelopmentMovementFrame => !DevelopmentTrainingPaused &&
             DevelopmentSkillMember is { Health: > 0, DevelopmentActionLocked: false, Inventory: { IsUsing: false } } &&
-            trainingRoster.Formation.Members.All(member =>
-                trainingRoster.StateFor(member).Inventory.Count(EquipmentContent.LightFrameId) == 0);
+            !DevelopmentMovementFrameExists();
+
+        private bool DevelopmentMovementFrameExists()
+        {
+            const string id = EquipmentContent.LightFrameId;
+            return trainingRoster.Formation.Members.Any(member => trainingRoster.StateFor(member).Inventory.Count(id) > 0) ||
+                DevelopmentLocker.Count(id) > 0 ||
+                DevelopmentInstallations.Any(site => site.Storage is { } storage && storage.Count(id) > 0) ||
+                DevelopmentDroppedGear.Any(crate => crate.MarkerItem?.Definition.Id == id);
+        }
 
         internal bool TakeDevelopmentMovementFrame() => CanTakeDevelopmentMovementFrame &&
             DevelopmentSkillMember.Inventory.TryStore(new ItemInstance(InventoryCatalog.FindPickup(EquipmentContent.LightFrameId)));
@@ -149,7 +160,7 @@ namespace TaskForce.Rts
             var pack = DevelopmentSkillMember.Inventory;
             var source = deposit ? pack : DevelopmentLocker;
             var target = deposit ? DevelopmentLocker : pack;
-            return DevelopmentFixedItem(source.At(slot)?.Definition) && source.TransferStorageItem(target, slot);
+            return DevelopmentStorageItem(source.At(slot)?.Definition) && source.TransferStorageItem(target, slot);
         }
 
         private bool CanHandleDevelopmentInventory(SquadUnit unit) =>

@@ -81,7 +81,7 @@ namespace TaskForce.Rts
                     id =>
                     {
                         var stored = resolve(id);
-                        return UnitCommand.DevelopmentFixedItem(stored) ? stored : null;
+                        return UnitCommand.DevelopmentStorageItem(stored) ? stored : null;
                     }, ids, 0) : null;
                 if (site.kind == InstallationKind.SupplyStorage && storage == null) return false;
                 foreach (string id in site.charging)

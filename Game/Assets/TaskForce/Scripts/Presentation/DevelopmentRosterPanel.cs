@@ -342,7 +342,8 @@ namespace TaskForce.Rts
             }
         }
 
-        private void DrawMovementPracticeFrame(DevelopmentRosterMember member, int slot, ItemInstance item, bool eligible)
+        private void DrawMovementPracticeFrame(DevelopmentRosterMember member, int slot, ItemInstance item,
+            bool eligible, InstalledStructure fieldStorage)
         {
             bool active = member.MovementPracticeFrame == item;
             string name = UiText.Format(item.Definition.LabelKey, korean);
@@ -351,8 +352,19 @@ namespace TaskForce.Rts
             GUI.enabled = eligible;
             if (GUILayout.Button(active ? Local("이동 보정 해제", "Clear move bonus") : Local("이동 보정 적용", "Apply move bonus")))
                 command.ToggleDevelopmentMovementFrame(slot, item.InstanceId);
+            DrawDevelopmentStorageDeposit(slot, eligible, fieldStorage);
             GUI.enabled = true;
             DrawDevelopmentShare(slot, eligible);
+        }
+
+        private void DrawDevelopmentStorageDeposit(int slot, bool eligible, InstalledStructure fieldStorage)
+        {
+            GUI.enabled = eligible && command.DevelopmentLockerAvailable;
+            if (GUILayout.Button(Local("보관", "Store"))) command.MoveDevelopmentLockerItem(slot, deposit: true);
+            if (fieldStorage == null) return;
+            GUI.enabled = eligible;
+            if (GUILayout.Button(Local("설치 보관함에 넣기", "Store in field locker")))
+                command.TransferDevelopmentInstallationStorage(fieldStorage, slot, deposit: true);
         }
 
         private void DrawTrainingInventory(DevelopmentRosterMember member)
@@ -392,7 +404,7 @@ namespace TaskForce.Rts
                 if (item == null) continue;
                 if (DevelopmentRosterMember.IsMovementPracticeFrame(item.Definition))
                 {
-                    DrawMovementPracticeFrame(member, slot, item, eligible && !inventory.IsUsing);
+                    DrawMovementPracticeFrame(member, slot, item, eligible && !inventory.IsUsing, fieldStorage);
                     continue;
                 }
                 GUILayout.Label(EffectSlotContent($"{slot + 1}. {item.Definition.Id} ×{inventory.Quantity(slot)}",
@@ -408,15 +420,8 @@ namespace TaskForce.Rts
                     GUI.enabled = eligible && !inventory.IsUsing && !command.DevelopmentInstallationProgress.HasValue;
                     if (GUILayout.Button(Local("설치", "Place"))) command.AimDevelopmentInstallation(slot);
                 }
-                GUI.enabled = eligible && command.DevelopmentLockerAvailable && !inventory.IsUsing &&
-                    UnitCommand.DevelopmentFixedItem(item.Definition);
-                if (GUILayout.Button(Local("보관", "Store"))) command.MoveDevelopmentLockerItem(slot, deposit: true);
-                if (fieldStorage != null && UnitCommand.DevelopmentFixedItem(item.Definition))
-                {
-                    GUI.enabled = eligible && !inventory.IsUsing;
-                    if (GUILayout.Button(Local("설치 보관함에 넣기", "Store in field locker")))
-                        command.TransferDevelopmentInstallationStorage(fieldStorage, slot, deposit: true);
-                }
+                if (UnitCommand.DevelopmentStorageItem(item.Definition))
+                    DrawDevelopmentStorageDeposit(slot, eligible && !inventory.IsUsing, fieldStorage);
                 GUILayout.EndHorizontal();
                 DrawDevelopmentShare(slot, eligible && !inventory.IsUsing);
             }

@@ -129,7 +129,7 @@ namespace TaskForce.Rts
             if (site?.Storage == null || !CanInteractDevelopmentInstallation(site)) return false;
             var pack = DevelopmentSkillMember.Inventory;
             var source = deposit ? pack : site.Storage;
-            return DevelopmentFixedItem(source.At(slot)?.Definition) &&
+            return DevelopmentStorageItem(source.At(slot)?.Definition) &&
                 source.TransferStorageItem(deposit ? site.Storage : pack, slot);
         }
 

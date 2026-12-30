@@ -10,6 +10,83 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentItemUseTests
     {
         [UnityTest]
+        public IEnumerator MovementPracticeFrameRetainsOneIdentityThroughLockersRemovalAndResume()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+
+            var panel = command.OpenDevelopmentRoster();
+            try
+            {
+                Assert.That(panel.Roster.Add(ClassSkills.Engineer), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var unit = command.DevelopmentTrainingUnits.Single();
+                command.SelectDevelopmentMember(unit.DeploymentMember);
+                var member = command.DevelopmentSkillMember;
+                var point = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, point, Vector3.back), Is.True);
+                panel.Roster.LockerPoint = unit.transform.position;
+
+                const string frameId = EquipmentContent.LightFrameId;
+                float baseMove = member.Move;
+                Assert.That(command.TakeDevelopmentMovementFrame(), Is.True);
+                var frame = member.Inventory.At(Slot(member.Inventory, frameId));
+                Assert.That(command.ToggleDevelopmentMovementFrame(Slot(member.Inventory, frameId), frame.InstanceId), Is.True);
+                Assert.That(command.MoveDevelopmentLockerItem(Slot(member.Inventory, frameId), deposit: true), Is.True);
+                Assert.That(member.Move, Is.EqualTo(baseMove).Within(.001));
+                Assert.That(command.TakeDevelopmentMovementFrame(), Is.False);
+                Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+                Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+
+                member = command.DevelopmentSkillMember;
+                int stored = Slot(command.DevelopmentLocker, frameId);
+                Assert.That(command.DevelopmentLocker.At(stored).InstanceId, Is.EqualTo(frame.InstanceId));
+                Assert.That(command.MoveDevelopmentLockerItem(stored, deposit: false), Is.True);
+                Assert.That(member.MovementPracticeFrame, Is.Null);
+                Assert.That(member.Move, Is.EqualTo(baseMove).Within(.001));
+
+                const string lockerId = "supply-storage";
+                Assert.That(member.Inventory.TryStore(new ItemInstance(InventoryCatalog.FindPickup(lockerId))), Is.True);
+                Assert.That(command.AimDevelopmentInstallation(Slot(member.Inventory, lockerId)), Is.True);
+                Assert.That(command.ConfirmDevelopmentInstallation(point), Is.True);
+                panel.Roster.Advance(3);
+                command.AdvanceDevelopmentInstallations();
+                var locker = command.DevelopmentInstallations.Single();
+                Assert.That(command.TransferDevelopmentInstallationStorage(locker, Slot(member.Inventory, frameId), deposit: true), Is.True);
+                Assert.That(command.TakeDevelopmentMovementFrame(), Is.False);
+                Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+                Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+
+                locker = command.DevelopmentInstallations.Single();
+                Assert.That(locker.Storage.At(Slot(locker.Storage, frameId)).InstanceId, Is.EqualTo(frame.InstanceId));
+                Assert.That(command.ChooseDevelopmentLockerRemoval(locker.EntityId), Is.True);
+                Assert.That(command.ConfirmDevelopmentRemoval(), Is.True);
+                Assert.That(command.TakeDevelopmentMovementFrame(), Is.False);
+                Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+                Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+                Assert.That(command.TakeDevelopmentMovementFrame(), Is.False);
+                Assert.That(command.DevelopmentDroppedGear.Single().MarkerItem.InstanceId, Is.EqualTo(frame.InstanceId));
+                Assert.That(command.TakeDevelopmentSupply(), Is.EqualTo(SupplyActionResult.Collected));
+                member = command.DevelopmentSkillMember;
+                Assert.That(member.Inventory.At(Slot(member.Inventory, frameId)).InstanceId, Is.EqualTo(frame.InstanceId));
+                Assert.That(member.MovementPracticeFrame, Is.Null);
+                Assert.That(member.Move, Is.EqualTo(baseMove).Within(.001));
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+            }
+
+            static int Slot(UnitInventory inventory, string id) => Enumerable.Range(0, inventory.Capacity)
+                .Single(slot => inventory.At(slot)?.Definition.Id == id);
+        }
+
+        [UnityTest]
         public IEnumerator MovementPracticeFrameTransfersWithoutCarryingTheOldOwnersBonus()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

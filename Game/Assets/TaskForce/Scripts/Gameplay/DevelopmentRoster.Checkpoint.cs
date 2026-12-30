@@ -165,7 +165,7 @@ namespace TaskForce.Rts
             roster.Locker = UnitInventory.RestoreStorage(saved.Locker, id =>
             {
                 var definition = resolve(id);
-                return UnitCommand.DevelopmentFixedItem(definition) ? definition : null;
+                return UnitCommand.DevelopmentStorageItem(definition) ? definition : null;
             }, ids, 0);
             if (roster.Locker == null || (!roster.LockerPoint.HasValue && !roster.Locker.StorageEmpty)) return null;
 
@@ -203,7 +203,7 @@ namespace TaskForce.Rts
                         var definition = items[0].Definition;
                         bool armor = crate.storage == SupplyStorage.Equipment && definition.Kind == ItemKind.Armor &&
                             DevelopmentSupplySchedule.Allows(definition);
-                        bool lockerContents = crate.storage == SupplyStorage.Loose && UnitCommand.DevelopmentFixedItem(definition) &&
+                        bool lockerContents = crate.storage == SupplyStorage.Loose && UnitCommand.DevelopmentStorageItem(definition) &&
                             items.Length <= definition.CheckpointStackLimit;
                         if (!armor && !lockerContents) return false;
                     }
