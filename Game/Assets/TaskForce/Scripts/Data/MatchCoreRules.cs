@@ -26,6 +26,7 @@ namespace TaskForce.Rts
         internal const float GroundVision = 200f;
         internal const float NightGroundVision = 150f;
         internal const float MidnightExplorationVision = 100f;
+        internal const float PermanentNightExplorationVision = 100f;
         internal const float VisionPerFloor = 50f;
         private static readonly Dictionary<string, RoleStats> Roles = new(StringComparer.Ordinal)
         {

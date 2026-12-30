@@ -146,10 +146,31 @@ namespace TaskForce.Rts
             IsHealing = Array.Exists(ranks, rank => rank.Healing > 0 || rank.HealthRecovery > 0);
         }
 
+        private SkillDefinition(SkillDefinition definition, GrowthSkill investment, int requiredRank)
+        {
+            if (requiredRank is < 1 or > 4) throw new ArgumentException("Invalid skill definition.");
+
+            Id = definition.Id;
+            LabelKey = definition.LabelKey;
+            Icon = definition.Icon;
+            Investment = investment;
+            RequiredRank = requiredRank;
+            Delivery = definition.Delivery;
+            Target = definition.Target;
+            ranks = definition.ranks;
+            HasBenefit = definition.HasBenefit;
+            Apply = definition.Apply;
+            TryCommit = definition.TryCommit;
+            ApplyPresentedSupport = definition.ApplyPresentedSupport;
+            Passive = definition.Passive;
+            IsMarksmanship = definition.IsMarksmanship;
+            Implemented = definition.Implemented;
+            IsHealing = definition.IsHealing;
+        }
+
         internal SkillDefinition ForBinding(GrowthSkill investment, int requiredRank) =>
             investment == Investment && requiredRank == RequiredRank ? this :
-                new SkillDefinition(Id, investment, requiredRank, Delivery, Target, ranks, Apply,
-                    HasBenefit, Passive, LabelKey, TryCommit, Icon, IsMarksmanship, Implemented, ApplyPresentedSupport);
+                new SkillDefinition(this, investment, requiredRank);
 
         internal bool TryRank(UnitProgression progress, out SkillRankData data)
         {

@@ -11231,8 +11231,10 @@ namespace TaskForce.Rts.Tests
             At(0);
             Assert.That(encounter.SupplyVisibility(near), Is.EqualTo(SupplyMarkerVisibility.Normal));
             Assert.That(encounter.SupplyVisibility(middle), Is.EqualTo(SupplyMarkerVisibility.Hidden));
-            Assert.That(clock.TryRestore(WorldTimeState.At(0, permanentNight: true)), Is.True);
-            Assert.That(encounter.SupplyVisibility(middle), Is.EqualTo(SupplyMarkerVisibility.Normal));
+            Assert.That(clock.TryRestore(WorldTimeState.At(WorldClock.AtHour(12), permanentNight: true)), Is.True);
+            Assert.That(clock.IsNight, Is.True);
+            Assert.That(encounter.SupplyVisibility(near), Is.EqualTo(SupplyMarkerVisibility.Normal));
+            Assert.That(encounter.SupplyVisibility(middle), Is.EqualTo(SupplyMarkerVisibility.Hidden));
             At(0);
             Map01WeatherTests.SetWeather(encounter, WeatherKind.Clear, 0);
             Assert.That(encounter.Weather.Sight, Is.EqualTo(100));

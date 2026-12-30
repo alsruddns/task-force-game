@@ -65,10 +65,12 @@ namespace TaskForce.Rts.Tests
             Assert.That(vision.ExplorationRangeAtFloor(1, clock), Is.EqualTo(before).Within(.001));
 
             Assert.That(clock.TryRestore(WorldTimeState.At(0, permanentNight: true)), Is.True);
-            Assert.That(vision.ExplorationRangeAtFloor(1, clock), Is.EqualTo(150));
+            Assert.That(vision.ExplorationRangeAtFloor(1, clock), Is.EqualTo(100));
             clock.Advance(450);
-            Assert.That(vision.ExplorationRangeAtFloor(1, clock), Is.EqualTo(150));
-            Assert.That(vision.ExplorationRangeAtFloor(3, clock), Is.EqualTo(250));
+            Assert.That(clock.IsNight, Is.True);
+            Assert.That(clock.Daylight, Is.Zero);
+            Assert.That(vision.ExplorationRangeAtFloor(1, clock), Is.EqualTo(100));
+            Assert.That(vision.ExplorationRangeAtFloor(3, clock), Is.EqualTo(200));
         }
 
         [Test]

@@ -179,6 +179,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(medic, Is.SameAs(definition));
             Assert.That(scout.Id, Is.EqualTo(id));
             Assert.That(scout.Apply, Is.SameAs(medic.Apply));
+            Assert.That(scout.ApplyPresentedSupport, Is.Not.Null.And.SameAs(medic.ApplyPresentedSupport));
             Assert.That(scout.HasBenefit, Is.SameAs(medic.HasBenefit));
             Assert.That(scout.RequiresContact && scout.IsHealing, Is.True);
             var progress = MatchCoreRules.NewProgression();
