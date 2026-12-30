@@ -87,9 +87,10 @@ namespace TaskForce.Rts
         private static readonly SkillDefinition JavelinExplosiveTraining = new("javelin-explosive-training", GrowthSkill.Q, 1,
             SkillDelivery.Instant, SkillTargetKind.Self, new[]
             {
-                new SkillRankData(0, 0, attackBonus: .05f), new SkillRankData(0, 0, attackBonus: .10f),
-                new SkillRankData(0, 0, attackBonus: .15f), new SkillRankData(0, 0, attackBonus: .20f)
-            }, null, passive: true, labelKey: "SkillJavelinExplosiveTraining", implemented: false);
+                new SkillRankData(0, 0, passiveEffectBonus: .05), new SkillRankData(0, 0, passiveEffectBonus: .10),
+                new SkillRankData(0, 0, passiveEffectBonus: .15), new SkillRankData(0, 0, passiveEffectBonus: .20)
+            }, null, passive: true, labelKey: "SkillJavelinExplosiveTraining", implemented: false,
+            passiveEffectCategory: GameEffectCategory.Burst);
 
         private static readonly SkillDefinition JavelinAreaRocket = new("javelin-area-rocket", GrowthSkill.E, 1,
             SkillDelivery.Instant, SkillTargetKind.Point, new[] { new SkillRankData(40, 30, range: 600, areaRadius: 60) }, null,

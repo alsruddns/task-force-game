@@ -5834,6 +5834,56 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator JavelinQShowsPendingCategoryPreviewAndRestoresInvestment()
+        {
+            const string team = "Javelin passive preview";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile(1000);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            GameObject.Find("Team Name").GetComponent<InputField>().text = team;
+            if (GameObject.Find("Unlock javelin")?.GetComponent<Button>()?.interactable == true)
+                Click("Unlock javelin");
+            Click("Add Javelin (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+            yield return null;
+
+            var unit = command.SquadMembers.Single();
+            unit.Progression.AwardExperience(100000);
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            var hud = Object.FindFirstObjectByType<PrototypeHud>();
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            Assert.That(GameObject.Find("Growth Q").GetComponent<Text>().text,
+                Does.Contain(UiText.Get("GrowthEffectPreview", 0)).And.Contain(UiText.Get("GrowthEffectPreviewNext", 5)));
+            Click("Invest Q");
+            Click("Invest Q");
+            Assert.That(unit.Progression.SkillRank(GrowthSkill.Q), Is.EqualTo(2));
+            Assert.That(GameObject.Find("Growth Q").GetComponent<Text>().text,
+                Does.Contain(UiText.Get("GrowthEffectPreview", 10)).And.Contain(UiText.Get("GrowthEffectPreviewNext", 15)));
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            var skill = command.ActiveDefinition(GrowthSkill.Q);
+            Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Status, Is.EqualTo(SkillResult.Unsupported));
+
+            yield return SaveGeneratorAndReturn(profile, team);
+            (command, _) = ContinueGeneratorSave(profile, team);
+            yield return new WaitForSeconds(.15f);
+            unit = command.SquadMembers.Single();
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            Assert.That(unit.Progression.SkillRank(GrowthSkill.Q), Is.EqualTo(2));
+            Assert.That(command.ActiveDefinition(GrowthSkill.Q).PassiveEffectMultiplier(
+                GameEffectCategory.Burst, unit.Progression.SkillRank(GrowthSkill.Q)), Is.EqualTo(1.10).Within(.00001));
+            hud = Object.FindFirstObjectByType<PrototypeHud>();
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            Assert.That(GameObject.Find("Growth Q").GetComponent<Text>().text, Does.Contain(UiText.Get("GrowthEffectPreview", 10)));
+        }
+
+        [UnityTest]
         public IEnumerator SniperEModePickerUsesGenericSlowAndRestoresState()
         {
             const string team = "Sniper selectable status mode";

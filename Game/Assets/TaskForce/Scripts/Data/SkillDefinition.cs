@@ -3,6 +3,7 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
+    internal enum GameEffectCategory { Unclassified, Burst }
     internal enum SkillDelivery { Instant, VisualTravel, Delayed, Sustained }
     internal enum SniperSpecialMode { Off, Slow, Secondary, Area }
     internal enum EngineerCompanionRole { None, Repair, Cargo }
@@ -13,14 +14,14 @@ namespace TaskForce.Rts
     {
         internal readonly int Energy, Charges, Healing, RevivalPercent, InstallationHealth, HealthRecovery, ContactHealthLoss, AreaHealthLoss, DirectHealthLoss;
         internal readonly double Cooldown, Preparation, Delay, Duration, Tick;
-        internal readonly double AccuracyBonus, CriticalChanceBonus, CriticalDamageBonus, HealthVulnerability, SecondaryHealthFraction;
+        internal readonly double AccuracyBonus, CriticalChanceBonus, CriticalDamageBonus, HealthVulnerability, SecondaryHealthFraction, PassiveEffectBonus;
         internal readonly float Range, VisualSpeed, MovementBonus, IntervalReduction, AreaRadius, CooldownReduction, AttackBonus, SlowFraction;
 
         internal SkillRankData(int energy, double cooldown, int charges = 1, float range = 0, double preparation = 0,
             double delay = 0, double duration = 0, double tick = 0, float visualSpeed = 0,
             int healing = 0, float movementBonus = 0, float intervalReduction = 0, int revivalPercent = 0, float areaRadius = 0, float cooldownReduction = 0, float attackBonus = 0, int installationHealth = 0,
             double accuracyBonus = 0, double criticalChanceBonus = 0, double criticalDamageBonus = 0, int healthRecovery = 0, int contactHealthLoss = 0, double healthVulnerability = 0, int areaHealthLoss = 0,
-            double secondaryHealthFraction = 0, int directHealthLoss = 0, float slowFraction = 0)
+            double secondaryHealthFraction = 0, int directHealthLoss = 0, float slowFraction = 0, double passiveEffectBonus = 0)
         {
             Energy = energy;
             Cooldown = cooldown;
@@ -37,6 +38,7 @@ namespace TaskForce.Rts
             AreaHealthLoss = areaHealthLoss;
             DirectHealthLoss = directHealthLoss;
             SlowFraction = slowFraction;
+            PassiveEffectBonus = passiveEffectBonus;
             HealthVulnerability = healthVulnerability;
             SecondaryHealthFraction = secondaryHealthFraction;
             MovementBonus = movementBonus;
@@ -119,17 +121,21 @@ namespace TaskForce.Rts
         internal bool IsHealing { get; }
         internal double UseLock { get; }
         private readonly SkillRankData[] ranks;
+        internal GameEffectCategory PassiveEffectCategory { get; }
 
         internal SkillDefinition(string id, GrowthSkill investment, int requiredRank, SkillDelivery delivery,
             SkillTargetKind target, SkillRankData[] ranks, Action<Combatant, SkillTarget, SkillRankData> apply,
             Func<Combatant, SkillTarget, SkillRankData, bool> hasBenefit = null, bool passive = false, string labelKey = null,
             Func<Combatant, SkillTarget, SkillRankData, bool> tryCommit = null, Sprite icon = null, bool marksmanship = false,
             bool implemented = true, Func<Combatant, SkillTarget, SkillRankData, bool> applyPresentedSupport = null,
-            bool stopsOnMovement = false, double useLock = 0)
+            bool stopsOnMovement = false, double useLock = 0, GameEffectCategory passiveEffectCategory = GameEffectCategory.Unclassified)
         {
             if (string.IsNullOrWhiteSpace(id) || requiredRank is < 1 or > 4 || ranks.Length is < 1 or > 4)
                 throw new ArgumentException("Invalid skill definition.");
             if (!Valid(useLock)) throw new ArgumentException("Invalid skill use lock.");
+            if (!Enum.IsDefined(typeof(GameEffectCategory), passiveEffectCategory) ||
+                (passiveEffectCategory != GameEffectCategory.Unclassified && !passive))
+                throw new ArgumentException("Invalid passive game effect category.");
             if (marksmanship && (!passive || ranks.Length != GrowthInvestment.Limit))
                 throw new ArgumentException("Marksmanship requires four passive ranks.");
             foreach (var rank in ranks)
@@ -141,6 +147,8 @@ namespace TaskForce.Rts
                     !Valid(rank.AreaRadius) || !Valid(rank.HealthVulnerability) || rank.HealthVulnerability > 1 ||
                     !Valid(rank.SecondaryHealthFraction) || rank.SecondaryHealthFraction > 1 ||
                     !Valid(rank.SlowFraction) || rank.SlowFraction > 1 ||
+                    !Valid(rank.PassiveEffectBonus) ||
+                    (rank.PassiveEffectBonus > 0 && passiveEffectCategory == GameEffectCategory.Unclassified) ||
                     !Valid(rank.CooldownReduction) || rank.CooldownReduction > 1 || !Valid(rank.AttackBonus) ||
                     !Valid(rank.AccuracyBonus) || rank.AccuracyBonus > 1 ||
                     !Valid(rank.CriticalChanceBonus) || rank.CriticalChanceBonus > 1 || !Valid(rank.CriticalDamageBonus) ||
@@ -170,6 +178,7 @@ namespace TaskForce.Rts
             TryCommit = tryCommit;
             HasBenefit = hasBenefit;
             Passive = passive;
+            PassiveEffectCategory = passiveEffectCategory;
             IsMarksmanship = marksmanship;
             Implemented = implemented;
             IsHealing = Array.Exists(ranks, rank => rank.Healing > 0 || rank.HealthRecovery > 0);
@@ -194,6 +203,7 @@ namespace TaskForce.Rts
             TryCommit = definition.TryCommit;
             ApplyPresentedSupport = definition.ApplyPresentedSupport;
             Passive = definition.Passive;
+            PassiveEffectCategory = definition.PassiveEffectCategory;
             IsMarksmanship = definition.IsMarksmanship;
             Implemented = definition.Implemented;
             IsHealing = definition.IsHealing;
@@ -222,6 +232,11 @@ namespace TaskForce.Rts
             data = ranks[Math.Min(rank - 1, ranks.Length - 1)];
             return true;
         }
+
+        internal double PassiveEffectMultiplier(GameEffectCategory category, int rank) =>
+            category != GameEffectCategory.Unclassified && category == PassiveEffectCategory && TryGetRank(rank, out var data)
+                ? 1 + data.PassiveEffectBonus
+                : 1;
 
         private static bool Valid(double number) => double.IsFinite(number) && number >= 0;
     }

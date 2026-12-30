@@ -483,6 +483,8 @@ namespace TaskForce.Rts
             ["GrowthTrack"] = ("{0}  {1}/4  ·  {2}", "{0}  {1}/4  ·  {2}"),
             ["GrowthInvest"] = ("Invest", "투자"),
             ["GrowthMax"] = ("Max rank", "최고 단계"),
+            ["GrowthEffectPreview"] = ("Preview +{0:0}% · Match effect pending", "미리보기 +{0:0}% · 경기 효과 연결 대기"),
+            ["GrowthEffectPreviewNext"] = ("Next +{0:0}%", "다음 +{0:0}%"),
             ["GrowthNextRank"] = ("Next rank {0}", "다음 {0}단계"),
             ["GrowthMedicalKnowledge"] = ("Medical Knowledge", "의료 지식"),
             ["GrowthRadioProficiency"] = ("Radio Proficiency", "통신 숙련"),

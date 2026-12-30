@@ -30,6 +30,25 @@ namespace TaskForce.Rts.Tests
             Assert.That(SkillCatalog.Resolve(role, GrowthSkill.Q, true), Is.SameAs(SkillCatalog.SelfAid));
         }
 
+        [TestCase(0, 100)]
+        [TestCase(1, 105)]
+        [TestCase(2, 110)]
+        [TestCase(3, 115)]
+        [TestCase(4, 120)]
+        public void JavelinQPreviewsApprovedBurstCategoryOnly(int level, double value)
+        {
+            const double virtualAmount = 100;
+            var skill = ClassSkills.Resolve("javelin", GrowthSkill.Q);
+            Assert.That(skill.Id, Is.EqualTo("javelin-explosive-training"));
+            Assert.That(skill.Passive, Is.True);
+            Assert.That(skill.Implemented, Is.False);
+            Assert.That(virtualAmount * skill.PassiveEffectMultiplier(GameEffectCategory.Burst, level),
+                Is.EqualTo(value).Within(.00001));
+            Assert.That(skill.PassiveEffectMultiplier(GameEffectCategory.Unclassified, level), Is.EqualTo(1));
+            var other = ClassSkills.Resolve(ClassSkills.Rifleman, GrowthSkill.Q);
+            Assert.That(other.PassiveEffectMultiplier(GameEffectCategory.Burst, level), Is.EqualTo(1));
+        }
+
         [TestCase(1, .10f)]
         [TestCase(2, .15f)]
         [TestCase(3, .20f)]

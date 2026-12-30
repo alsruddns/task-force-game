@@ -178,7 +178,22 @@ namespace TaskForce.Rts
                 }
 
                 if (skill != GrowthSkill.Training)
-                    name = GrowthSkillSlotLabel(name, ClassSkills.Resolve(subject.ClassRole, skill));
+                {
+                    var definition = ClassSkills.Resolve(subject.ClassRole, skill);
+                    if (definition != null && definition.PassiveEffectCategory != GameEffectCategory.Unclassified)
+                    {
+                        name = $"{skill} {UiText.Get(definition.LabelKey)}";
+                        double bonus = (definition.PassiveEffectMultiplier(definition.PassiveEffectCategory, rank) - 1) * 100;
+                        values = UiText.Get("GrowthEffectPreview", bonus);
+                        if (rank < GrowthInvestment.Limit)
+                        {
+                            double nextBonus = (definition.PassiveEffectMultiplier(definition.PassiveEffectCategory, rank + 1) - 1) * 100;
+                            values += " · " + UiText.Get("GrowthEffectPreviewNext", nextBonus);
+                        }
+                    }
+                    else
+                        name = GrowthSkillSlotLabel(name, definition);
+                }
 
                 var availability = progress.CheckSkill(skill, rank);
                 SetRow(skillRows[i], growthSkills, rank, name, values, availability,
