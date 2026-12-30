@@ -16,7 +16,7 @@ namespace TaskForce.Rts
             ? VitalMaximum(roleStats.Value.Energy, GrowthAttribute.Energy,
                 externalEnergy + (int)Passive(ItemEffect.VitalModule) +
                     (squadMember?.Inventory?.PassiveCapacity(ItemEffect.EnergyPack) ?? 0) +
-                    ClassSkills.TrainingEnergyCapacity(ClassRole, ClassRank(GrowthSkill.Training)), 0) : 0;
+                    ClassSkills.TrainingEnergyCapacity(ClassRole, ClassRank(GrowthSkill.Training)) + RolePassives.EnergyCapacity, 0) : 0;
         private UnitProgression progression;
         private int externalHealth, externalEnergy;
 
@@ -25,6 +25,8 @@ namespace TaskForce.Rts
                 minimum, int.MaxValue);
 
         private int AttributeRank(GrowthAttribute attribute) => progression?.AttributeRank(attribute) ?? 0;
+        private (double HealthRecovery, double EnergyRecovery, float Move, int EnergyCapacity) RolePassives =>
+            MatchCoreRules.RolePassiveStats(ClassRole, ClassRank(GrowthSkill.Q), ClassRank(GrowthSkill.Training));
 
         internal LeaderAura ActiveLeaderAura => roleStats.HasValue && EligibleForSupport ? encounter.AuraFor(this) : default;
         internal double LeadershipSkillDamageMultiplier => 1d + ActiveLeaderAura.SkillDamage;
@@ -36,8 +38,9 @@ namespace TaskForce.Rts
         private double RecoveryRateWithoutMedicalKit(GrowthAttribute attribute) =>
             MatchCoreRules.RecoveryPerSecond + AttributeRank(attribute) * GrowthInvestment.RecoveryPerRank +
             (attribute == GrowthAttribute.Energy
-                ? Passive(ItemEffect.EnergyPack) + ClassSkills.RecoveryBonus(ClassRole, ClassRank(GrowthSkill.Training))
-                : ActiveLeaderAura.HealthRecovery + MedicRecoveryAt(Time.timeAsDouble).Rate +
+                ? Passive(ItemEffect.EnergyPack) + ClassSkills.RecoveryBonus(ClassRole, ClassRank(GrowthSkill.Training)) +
+                    RolePassives.EnergyRecovery
+                : ActiveLeaderAura.HealthRecovery + MedicRecoveryAt(Time.timeAsDouble).Rate + RolePassives.HealthRecovery +
                     (encounter?.CampfireRecoveryAt(transform.position, Time.timeAsDouble) ?? 0) +
                     (encounter?.InstallationRecoveryAt(InstallationKind.FieldInfirmary, transform.position, Time.timeAsDouble) ?? 0));
 
@@ -106,7 +109,7 @@ namespace TaskForce.Rts
         private float CalculateWalkSpeed(float penalty) => UnitInventory.ApplyLoad(
             roleStats.GetValueOrDefault().WalkSpeed / Map01Layout.MetersPerSecondPerStat +
                 AttributeRank(GrowthAttribute.Mobility) * GrowthInvestment.MovementStatPerRank +
-                (EliteTraining ? ClassSkills.EliteMoveBonus : 0) +
+                (EliteTraining ? ClassSkills.EliteMoveBonus : 0) + RolePassives.Move +
                 (EquippedArmor?.Armor.MoveStat ?? 0) + (MountedPart(PartClass.Frame)?.Move ?? 0) +
                 (EquippedCatalogStats?.Move ?? 0) + Buff(ItemEffect.Mobility) + stimulant.MovementBonus +
                 (encounter?.Weather?.Movement ?? 0) - penalty -

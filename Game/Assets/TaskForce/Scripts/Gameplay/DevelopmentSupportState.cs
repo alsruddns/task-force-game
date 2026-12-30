@@ -8,8 +8,8 @@ namespace TaskForce.Rts
     {
         private enum Role { Marksman, Energy, Infiltration }
         private const string MarksmanId = "designated-marksman";
-        private const string EnergyId = "advanced-weapons-specialist";
-        private const string InfiltrationId = "infiltration-specialist";
+        private const string EnergyId = MatchCoreRules.EnergySpecialistId;
+        private const string InfiltrationId = MatchCoreRules.InfiltrationSpecialistId;
         internal const float AuraRadius = 60;
         internal const double TrainingActionLockSeconds = 2;
         private const double SupportDuration = 15;
@@ -18,7 +18,6 @@ namespace TaskForce.Rts
         private static readonly float[] FocusRate = { 0, .10f, .15f, .20f, .25f };
         private static readonly double[] AuraCritical = { 0, .10, .15, .20, .25 };
         private static readonly double[] SideEffect = { 0, .50, .60, .70, .80 };
-        private static readonly float[] MoveBonus = { 0, .05f, .10f, .15f, .20f };
         private static readonly int[] MoveRange = { 0, 150, 200, 250, 300 };
         private readonly string id;
         private readonly Role role;
@@ -81,8 +80,8 @@ namespace TaskForce.Rts
         internal double FocusRemaining => CheckpointNumber.Remaining(focus.ReadyAt, clock);
         internal double SelfAidRemaining => CheckpointNumber.Remaining(selfAid.ReadyAt, clock);
         internal bool Concealed => role == Role.Infiltration && toggled;
-        internal double EnergyTrainingBonus => role == Role.Energy ? .5 * Q : 0;
-        internal float MovementTrainingBonus => role == Role.Infiltration ? MoveBonus[Q] : 0;
+        internal double EnergyTrainingBonus => MatchCoreRules.RolePassiveStats(id, Q, Training).EnergyRecovery;
+        internal float MovementTrainingBonus => MatchCoreRules.RolePassiveStats(id, Q, Training).Move;
         internal double EnergyRecovery => MatchCoreRules.RecoveryPerSecond + energyGear.Recovery + EnergyTrainingBonus;
         internal int ShieldCapacityBonus => role == Role.Energy && Training >= 2 ? 50 : 0;
         internal float StaminaBonus => role == Role.Marksman && Training >= 3 ? ClassSkills.EliteStaminaBonus : 0;

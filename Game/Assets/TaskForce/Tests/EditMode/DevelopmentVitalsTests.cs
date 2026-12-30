@@ -6,6 +6,49 @@ namespace TaskForce.Rts.Tests
     public sealed class DevelopmentVitalsTests
     {
         [Test]
+        public void SharedNoncombatPassivesDriveTrainingResourcesAndMovementWithoutRegisteringRoles()
+        {
+            var energy = new DevelopmentSupportState(MatchCoreRules.EnergySpecialistId);
+            var mobility = new DevelopmentSupportState(MatchCoreRules.InfiltrationSpecialistId);
+            var bio = new DevelopmentVitals(MatchCoreRules.BioEnhancedOperativeId);
+            var baselineMovement = mobility.Move;
+            var hpBonus = new[] { .5, .75, 1, 1.5 };
+            var moveBonus = new[] { .05f, .10f, .15f, .20f };
+            foreach (var progress in new[] { energy.Progression, mobility.Progression, bio.Progression })
+                progress.AwardExperience(1000);
+
+            for (int rank = 1; rank <= 4; rank++)
+            {
+                foreach (var progress in new[] { energy.Progression, mobility.Progression, bio.Progression })
+                    Assert.That(progress.InvestSkill(GrowthSkill.Q, rank - 1), Is.EqualTo(InvestmentResult.Applied));
+                energy.RestoreEnergy(-10);
+                bio.RestoreHealth(-10);
+                double mpBefore = energy.Energy;
+                double hpBefore = bio.Health;
+                Assert.That(energy.AdvanceTo(rank), Is.True);
+                Assert.That(bio.AdvanceTo(rank), Is.True);
+                Assert.That(energy.Energy - mpBefore, Is.EqualTo(.5 + .5 * rank));
+                Assert.That(bio.Health - hpBefore, Is.EqualTo(.5 + hpBonus[rank - 1]));
+                Assert.That(mobility.Move - baselineMovement, Is.EqualTo(moveBonus[rank - 1]).Within(.00001));
+            }
+
+            int oldCapacity = bio.MaximumEnergy;
+            double oldEnergy = bio.Energy;
+            Assert.That(bio.Progression.InvestSkill(GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(bio.Progression.InvestSkill(GrowthSkill.Training, 1), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(bio.MaximumEnergy, Is.EqualTo(oldCapacity + 50));
+            Assert.That(bio.Energy, Is.EqualTo(oldEnergy));
+            Assert.That(bio.AdvanceTo(5), Is.True);
+            Assert.That(bio.Energy, Is.EqualTo(oldEnergy + 1));
+
+            Assert.That(MatchCoreRules.RolePassiveStats("medic", 4, 4), Is.EqualTo((0d, 0d, 0f, 0)));
+            Assert.That(MatchCoreRules.HasRole(MatchCoreRules.EnergySpecialistId), Is.False);
+            Assert.That(MatchCoreRules.HasRole(MatchCoreRules.InfiltrationSpecialistId), Is.False);
+            Assert.That(MatchCoreRules.HasRole(MatchCoreRules.BioEnhancedOperativeId), Is.False);
+            Assert.That(MatchCoreRules.RoleCount, Is.EqualTo(9));
+        }
+
+        [Test]
         public void BioRecoveryRestoreKeepsTheCastRateAndRejectsUnapprovedRates()
         {
             var state = new DevelopmentVitals("bio-enhanced-operative");

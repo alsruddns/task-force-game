@@ -21,7 +21,30 @@ namespace TaskForce.Rts
             }
         }
 
+        internal const string EnergySpecialistId = "advanced-weapons-specialist";
+        internal const string InfiltrationSpecialistId = "infiltration-specialist";
+        internal const string BioEnhancedOperativeId = "bio-enhanced-operative";
         internal const float RecoveryPerSecond = .5f;
+
+        // This lookup supplies stat modifiers only. Playable roles are registered separately.
+        internal static (double HealthRecovery, double EnergyRecovery, float Move, int EnergyCapacity)
+            RolePassiveStats(string role, int rank, int trainingRank)
+        {
+            rank = Math.Clamp(rank, 0, GrowthInvestment.Limit);
+            switch (role)
+            {
+                case EnergySpecialistId:
+                    return (0, .5 * rank, 0, 0);
+                case InfiltrationSpecialistId:
+                    float movement = rank switch { 1 => .05f, 2 => .10f, 3 => .15f, 4 => .20f, _ => 0 };
+                    return (0, 0, movement, 0);
+                case BioEnhancedOperativeId:
+                    double recovery = rank switch { 1 => .5, 2 => .75, 3 => 1, 4 => 1.5, _ => 0 };
+                    return trainingRank >= 2 ? (recovery, .5, 0, 50) : (recovery, 0, 0, 0);
+                default:
+                    return default;
+            }
+        }
         internal const float SharingRadius = 300f;
         internal const float GroundVision = 200f;
         internal const float NightGroundVision = 150f;

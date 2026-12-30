@@ -8,7 +8,6 @@ namespace TaskForce.Rts
     {
         private static readonly int[] PlasmaShield = { 500, 700, 900, 1200 };
         private static readonly int[] Regeneration = { 200, 300, 400, 500 };
-        private static readonly double[] RecoveryBonus = { 0, .5, .75, 1, 1.5 };
         private static readonly double[] Protection = { 0, .50, .60, .70, .70 };
         private static readonly int[] BurnValues = { 20, 25, 30, 40 };
         private static readonly int[] PyroUltimateValues = { 1000, 1500, 2000, 2500 };
@@ -32,7 +31,7 @@ namespace TaskForce.Rts
         internal UnitProgression Progression { get; }
         private readonly int baseHealth;
         internal int MaximumHealth => baseHealth + HealthEnhancement;
-        internal int MaximumEnergy => baseEnergy + energyGear.Capacity + (!pyro && Training >= 2 ? 50 : 0);
+        internal int MaximumEnergy => baseEnergy + energyGear.Capacity + RolePassives.EnergyCapacity;
         internal double Health { get; private set; }
         private int HealthEnhancement { get; set; }
         internal void SetHealthEnhancement(int value)
@@ -67,9 +66,12 @@ namespace TaskForce.Rts
         internal double SelfAidRemaining => CheckpointNumber.Remaining(selfAid.ReadyAt, clock);
         internal bool MovementActive => clock < movementUntil;
         internal bool RecoveryActive => clock < recoveryUntil;
-        internal double HealthTrainingBonus => pyro ? 0 : RecoveryBonus[Progression.SkillRank(GrowthSkill.Q)];
+        private (double HealthRecovery, double EnergyRecovery, float Move, int EnergyCapacity) RolePassives =>
+            pyro ? default : MatchCoreRules.RolePassiveStats(MatchCoreRules.BioEnhancedOperativeId,
+                Progression.SkillRank(GrowthSkill.Q), Training);
+        internal double HealthTrainingBonus => RolePassives.HealthRecovery;
         internal double HealthRecovery => MatchCoreRules.RecoveryPerSecond + HealthTrainingBonus;
-        internal double EnergyRecovery => MatchCoreRules.RecoveryPerSecond + energyGear.Recovery + (!pyro && Training >= 2 ? .5 : 0);
+        internal double EnergyRecovery => MatchCoreRules.RecoveryPerSecond + energyGear.Recovery + RolePassives.EnergyRecovery;
 
         internal DevelopmentVitals(string role, double now = 0) : this(role, MatchCoreRules.NewProgression(), now) { }
 
