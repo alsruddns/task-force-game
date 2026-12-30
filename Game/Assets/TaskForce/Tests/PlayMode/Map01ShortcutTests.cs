@@ -193,9 +193,13 @@ namespace TaskForce.Rts.Tests
 
                 yield return KeyDown(Key.Escape);
                 Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
-                Assert.That(menu.SaveMenuOpen, Is.True);
+                Assert.That(menu.SaveMenuOpen, Is.False);
+                Assert.That(menu.BlocksWorldInput, Is.True);
+                Assert.That(Time.timeScale, Is.EqualTo(runningScale));
                 Assert.That(unit.Inventory.IsUsing, Is.True);
 
+                yield return KeyDown(Key.F10);
+                Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
                 Click("Open Camera Bookmarks");
                 var bookmarkField = GameObject.Find("Camera Bookmark Name");
                 Assert.That(bookmarkField, Is.Not.Null);
@@ -271,19 +275,77 @@ namespace TaskForce.Rts.Tests
                 Assert.That(GameObject.Find("Invest R").GetComponent<Button>().interactable, Is.False);
 
                 var progress = member.Progression;
-                var training = GameObject.Find("Invest Training").GetComponent<Button>();
-                long points = progress.SkillPoints;
-                int rank = progress.SkillRank(GrowthSkill.Training);
-                Assert.That(training.interactable, Is.True);
-                training.onClick.Invoke();
-                Assert.That(progress.SkillPoints, Is.EqualTo(points - 1));
-                Assert.That(progress.SkillRank(GrowthSkill.Training), Is.EqualTo(rank + 1));
+                Assert.That(progress.SkillPoints, Is.EqualTo(1));
+                yield return Press(Key.R);
+                Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
+                Assert.That(progress.SkillPoints, Is.EqualTo(1));
+                Assert.That(progress.SkillRank(GrowthSkill.R), Is.Zero);
+                Assert.That(GameObject.Find("Growth SP Tab"), Is.Not.Null);
 
+                yield return Press(Key.B);
+                Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
+                Assert.That(progress.SkillRank(GrowthSkill.Training), Is.EqualTo(1));
+                Assert.That(progress.SkillPoints, Is.Zero);
+                Assert.That(command.AuxiliarySkills, Is.False);
+                Assert.That(GameObject.Find("Growth SP Tab"), Is.Null);
+                Assert.That(menu.BlocksWorldInput, Is.True);
+
+                Assert.That(command.Display.Shortcuts.Bind(ShortcutAction.SkillInvestment, Key.F9, out _),
+                    Is.EqualTo(ShortcutBindResult.Applied));
                 yield return Press();
+                Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.False);
+                yield return Press(Key.F9);
+                Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
+                yield return Press(Key.Q);
+                Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
+                Assert.That(progress.SkillRank(GrowthSkill.Q), Is.Zero);
+                Assert.That(GameObject.Find("Growth SP Tab"), Is.Not.Null);
+
+                yield return Press(Key.Escape);
                 Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
                 Assert.That(GameObject.Find("Growth SP Tab"), Is.Null);
+                Assert.That(menu.BlocksWorldInput, Is.True);
+                Assert.That(menu.SaveMenuOpen, Is.False);
+
+                float running = Time.timeScale;
+                yield return Press(Key.F10);
+                Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
+                Assert.That(Time.timeScale, Is.Zero);
+                yield return Press(Key.Escape);
+                Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
+                Assert.That(menu.SaveMenuOpen, Is.False);
+                Assert.That(menu.BlocksWorldInput, Is.True);
+                Assert.That(Time.timeScale, Is.EqualTo(running));
+
+                progress.AwardExperience(100);
+                yield return Press(Key.F9);
+                Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
+                var buyQ = GameObject.Find("Invest Q").GetComponent<Button>();
+                Assert.That(buyQ.interactable, Is.True);
+                buyQ.onClick.Invoke();
+                Assert.That(progress.SkillRank(GrowthSkill.Q), Is.EqualTo(1));
+                Assert.That(progress.SkillPoints, Is.Zero);
+                Assert.That(GameObject.Find("Growth SP Tab"), Is.Null);
+                Assert.That(menu.BlocksWorldInput, Is.True);
+
+                progress.AwardExperience(900);
+                yield return Press(Key.F9);
+                Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
+                foreach (var (key, skill) in new[] { (Key.Q, GrowthSkill.Q), (Key.W, GrowthSkill.W),
+                    (Key.E, GrowthSkill.E), (Key.R, GrowthSkill.R) })
+                {
+                    long points = progress.SkillPoints;
+                    int rank = progress.SkillRank(skill);
+                    yield return Press(key);
+                    Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.True);
+                    Assert.That(progress.SkillPoints, Is.EqualTo(points - 1));
+                    Assert.That(progress.SkillRank(skill), Is.EqualTo(rank + 1));
+                }
+                Assert.That(GameObject.Find("Growth SP Tab"), Is.Null);
+                Assert.That(menu.BlocksWorldInput, Is.True);
+
                 selection.Clear();
-                yield return Press();
+                yield return Press(Key.F9);
                 Assert.That(input.ReadControlShortcuts(menu, keyboard, focused: true), Is.False);
             }
             finally
@@ -294,11 +356,11 @@ namespace TaskForce.Rts.Tests
                 settings.editorInputBehaviorInPlayMode = editor;
             }
 
-            IEnumerator Press()
+            IEnumerator Press(Key key = Key.O)
             {
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState());
                 yield return null;
-                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.O));
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));
                 yield return null;
             }
         }

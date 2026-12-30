@@ -167,7 +167,7 @@ namespace TaskForce.Rts
 
         private void ReadSkillKeys(Keyboard keys, bool overUi, Selectable focus)
         {
-            if (!command.IsMapPreview || keys == null || focus != null || overUi) return;
+            if (!command.IsMapPreview || keys == null || focus != null || overUi || cameraHud?.SkillInvestmentOpen == true) return;
             if (Pressed(keys, ShortcutAction.CycleUnit))
             {
                 CancelGesture();

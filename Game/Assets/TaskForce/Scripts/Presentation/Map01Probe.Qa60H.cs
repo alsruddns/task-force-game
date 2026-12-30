@@ -80,7 +80,7 @@ namespace TaskForce.Rts
                 yield return null;
                 var hud = FindFirstObjectByType<PrototypeHud>();
                 if (!Check60H(hud.ToggleSkillInvestment() && Press("Invest Q") &&
-                    unit.Progression.SkillRank(GrowthSkill.Q) == 1 && hud.ToggleSkillInvestment(),
+                    unit.Progression.SkillRank(GrowthSkill.Q) == 1 && !hud.SkillInvestmentOpen,
                     "skill investment window")) yield break;
 
                 var energy = InventoryCatalog.FindPickup("energy");

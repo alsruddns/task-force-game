@@ -79,7 +79,7 @@ namespace TaskForce.Rts
 
         internal SupplyMarkerVisibility SupplyVisibility(SupplyCrate crate)
         {
-            if (crate.IsDestroyed) return SupplyMarkerVisibility.Hidden;
+            if (crate.IsEmpty) return SupplyMarkerVisibility.Hidden;
             if (supportFloors != null && supportFloors.FloorAt(crate.Position) > supportFloors.DisplayedFloor)
                 return SupplyMarkerVisibility.Hidden;
             if (!CoreMatch || VisibleSupply(crate)) return SupplyMarkerVisibility.Normal;

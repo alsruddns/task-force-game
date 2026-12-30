@@ -10071,6 +10071,14 @@ namespace TaskForce.Rts.Tests
             Assert.That(restoredUnit.Inventory.ItemsAt(0).Select(item => item.InstanceId.ToString("N")), Is.EqualTo(expected));
             Assert.That(resumed.SkippedCheckpointOrders, Is.Empty);
             Assert.That(encounter.TakeTargetedSupply(restoredUnit, restored, revision), Is.EqualTo(SupplyActionResult.EmptyCrate));
+            Assert.That(encounter.SupplyVisibility(restored), Is.EqualTo(SupplyMarkerVisibility.Hidden));
+            Assert.That(SupplyMarkers.TryMarkerPoint(restored, pointer, out _), Is.False);
+
+            const string collectedSave = "Fixed treatment collected";
+            yield return SaveGeneratorAndReturn(profile, collectedSave);
+            var (afterCollection, collected) = ContinueGeneratorSave(profile, collectedSave);
+            Assert.That(collected.entities.supplies.Any(row => row.id == supplyId.ToString("N")), Is.False);
+            Assert.That(afterCollection.ActiveEncounter.SupplyCrates.Any(crate => crate.EntityId == supplyId), Is.False);
         }
 
         [UnityTest]

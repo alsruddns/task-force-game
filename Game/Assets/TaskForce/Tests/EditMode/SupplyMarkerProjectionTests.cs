@@ -193,9 +193,9 @@ namespace TaskForce.Rts.Tests
         {
             var screen = camera.WorldToScreenPoint(crate.Position + Vector3.up * .5f);
             point = screen;
+            if (crate.IsEmpty) return false;
             if (crate.Source == SupplySource.RadioSupport)
             {
-                if (crate.IsEmpty) return false;
                 point.y -= crate.Equipment?.Kind switch
                 {
                     ItemKind.Treatment => 25,

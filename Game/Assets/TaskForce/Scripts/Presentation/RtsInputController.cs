@@ -522,14 +522,30 @@ namespace TaskForce.Rts
             }
 
             if (!(keys.f10Key.wasPressedThisFrame || Pressed(keys, ShortcutAction.Pause)))
-                return Pressed(keys, ShortcutAction.SkillInvestment) && menu?.BlocksWorldInput != true &&
-                    command.SandboxMember == null && command.AcceptsWorldInput && cameraHud?.ToggleSkillInvestment() == true;
+            {
+                if (menu?.BlocksWorldInput == true || command.SandboxMember != null || !command.AcceptsWorldInput) return false;
+                if (Pressed(keys, ShortcutAction.SkillInvestment) && cameraHud?.ToggleSkillInvestment() == true) return true;
+                return ReadSkillInvestmentKeys(keys);
+            }
             if (menu?.SaveMenuOpen == true) menu.ResumeByShortcut();
             else if (menu?.BlocksWorldInput != true && command.SandboxMember == null && command.AcceptsWorldInput &&
                 cameraHud?.LiveGrowthPlanOpen != true && menu?.TogglePause() == true)
             {
                 menuWasOpen = true;
             }
+            return true;
+        }
+
+        private bool ReadSkillInvestmentKeys(Keyboard keys)
+        {
+            if (cameraHud?.SkillInvestmentOpen != true) return false;
+            GrowthSkill? skill = keys.qKey.wasPressedThisFrame ? GrowthSkill.Q :
+                keys.wKey.wasPressedThisFrame ? GrowthSkill.W :
+                keys.eKey.wasPressedThisFrame ? GrowthSkill.E :
+                keys.rKey.wasPressedThisFrame ? GrowthSkill.R :
+                keys.bKey.wasPressedThisFrame ? GrowthSkill.Training : null;
+            if (!skill.HasValue) return false;
+            cameraHud.InvestFromSkillPanel(skill.Value);
             return true;
         }
 
@@ -553,6 +569,7 @@ namespace TaskForce.Rts
                 menu?.SuppressWorldInputForFrame();
                 return true;
             }
+            if (cameraHud?.CloseSkillInvestment() == true) return true;
             if (AimingCompanionWork)
             {
                 CancelCompanionTarget();

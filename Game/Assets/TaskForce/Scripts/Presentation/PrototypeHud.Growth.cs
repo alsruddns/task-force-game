@@ -74,12 +74,7 @@ namespace TaskForce.Rts
             {
                 var skill = (GrowthSkill)i;
                 var row = skillRows[i] = CreateGrowthRow(skill.ToString(), i);
-                row.Action.onClick.AddListener(() =>
-                {
-                    command.InvestSkill(row.Unit, skill, row.Rank);
-                    RefreshGrowth();
-                    EventSystem.current?.SetSelectedGameObject(null);
-                });
+                row.Action.onClick.AddListener(() => InvestFromSkillPanel(skill));
             }
             growthPanel.gameObject.SetActive(false);
         }
@@ -93,18 +88,39 @@ namespace TaskForce.Rts
         }
 
         internal bool LiveGrowthPlanOpen => growthPlanPanel?.IsOpen == true;
+        internal bool SkillInvestmentOpen => growthSkills && growthPanel != null && growthPanel.gameObject.activeSelf;
+
+        internal bool CloseSkillInvestment()
+        {
+            if (!SkillInvestmentOpen) return false;
+            growthOpen = false;
+            command.GetComponent<FormationPanel>()?.SuppressWorldInputForFrame();
+            RefreshDetails();
+            EventSystem.current?.SetSelectedGameObject(null);
+            return true;
+        }
+
+        internal void InvestFromSkillPanel(GrowthSkill skill)
+        {
+            if (!SkillInvestmentOpen || LiveGrowthPlanOpen) return;
+            var row = skillRows[(int)skill];
+            var unit = row.Unit;
+            if (command.InvestSkill(unit, skill, row.Rank) == InvestmentResult.Applied &&
+                unit.Progression.SkillPoints == 0)
+                CloseSkillInvestment();
+            else
+                RefreshGrowth();
+            EventSystem.current?.SetSelectedGameObject(null);
+        }
 
         internal bool ToggleSkillInvestment()
         {
             if (growthPanel == null || LiveGrowthPlanOpen || !command.TryGetInvestmentTarget(inspectedUnit, out _))
                 return false;
-            if (detailsOpen && growthOpen && growthSkills) growthOpen = false;
-            else
-            {
-                detailsOpen = true;
-                growthOpen = true;
-                growthSkills = true;
-            }
+            if (CloseSkillInvestment()) return true;
+            detailsOpen = true;
+            growthOpen = true;
+            growthSkills = true;
             RefreshDetails();
             EventSystem.current?.SetSelectedGameObject(null);
             return true;

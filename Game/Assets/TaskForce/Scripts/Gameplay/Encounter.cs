@@ -582,16 +582,10 @@ namespace TaskForce.Rts
                 return SupplyActionResult.ActionBlocked;
             Vector3 origin = unit.transform.position;
             SupplyCrate nearest = null;
-            bool emptyNearby = false;
             float distanceSquared = float.PositiveInfinity;
             foreach (var crate in supplyCrates)
             {
-                if (crate.IsDestroyed || !CanContactSupply(unit, crate, origin)) continue;
-                if (crate.IsEmpty)
-                {
-                    emptyNearby = true;
-                    continue;
-                }
+                if (crate.IsEmpty || !CanContactSupply(unit, crate, origin)) continue;
 
                 float candidateDistance = (crate.Position - origin).sqrMagnitude;
                 if (candidateDistance >= distanceSquared) continue;
@@ -604,7 +598,7 @@ namespace TaskForce.Rts
                 unit.Inventory?.CancelAutomaticRecovery();
                 return nearest.Take(unit.Inventory, unit.GetComponent<Combatant>().Alive, origin);
             }
-            return emptyNearby ? SupplyActionResult.EmptyCrate : SupplyActionResult.NoCrateInRange;
+            return SupplyActionResult.NoCrateInRange;
         }
 
         public Combatant Spawn(Vector3 point)

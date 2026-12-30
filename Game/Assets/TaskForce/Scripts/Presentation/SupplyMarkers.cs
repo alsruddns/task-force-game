@@ -28,7 +28,7 @@ namespace TaskForce.Rts
                 SupplyMarkerVisibility kind = visibility(crate);
                 if (kind == SupplyMarkerVisibility.Hidden) continue;
 
-                if (countPickups && !crate.IsEmpty) pickups++;
+                if (countPickups) pickups++;
                 bool radarOnly = kind == SupplyMarkerVisibility.Radar;
                 if (pointer is Vector2 screen && HitsMarker(point, screen))
                 {
@@ -40,11 +40,11 @@ namespace TaskForce.Rts
                     }
                 }
                 GUI.color = radarOnly ? new Color(.35f, .85f, 1f) :
-                    crate == selected ? Color.white : crate.IsEmpty ? Color.gray : new Color(1f, .71f, .26f);
+                    crate == selected ? Color.white : new Color(1f, .71f, .26f);
                 float y = screenHeight - point.y;
                 GUI.DrawTexture(Icon(new Vector2(point.x, y)), Texture2D.whiteTexture);
                 UiText.DrawMarker(Label(new Vector2(point.x, y)),
-                    radarOnly ? "RadarItemMarker" : crate.IsEmpty ? "EmptyCrate" : crate.Equipment?.LabelKey ??
+                    radarOnly ? "RadarItemMarker" : crate.Equipment?.LabelKey ??
                         (crate.ContainsInfectionCure ? "CureCrate" : "SupplyCrate"));
             }
             GUI.color = previous;
@@ -138,10 +138,9 @@ namespace TaskForce.Rts
         internal static bool TryMarkerPoint(SupplyCrate crate, Vector2 screen, out Vector2 point)
         {
             point = screen;
-            if (crate.IsDestroyed) return false;
+            if (crate.IsEmpty) return false;
             if (crate.Source == SupplySource.RadioSupport)
             {
-                if (crate.IsEmpty) return false;
                 point.y -= crate.Equipment?.Kind switch
                 {
                     ItemKind.Treatment => 25,
@@ -153,7 +152,7 @@ namespace TaskForce.Rts
         }
 
         // Ground positions are immutable and each encounter only appends crates.
-        // Visibility, labels and empty radio markers are evaluated separately on every use.
+        // Visibility, labels and consumed crates are evaluated separately on every use.
         internal sealed class Layout
         {
             private readonly List<(SupplyCrate Crate, Vector2 Point)> candidates = new();

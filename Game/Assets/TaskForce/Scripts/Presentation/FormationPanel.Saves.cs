@@ -173,7 +173,7 @@ namespace TaskForce.Rts
             else if (optionsOpen) CloseDisplayOptions();
             else if (paused)
             {
-                if (pauseHome) return false;
+                if (pauseHome) return ResumeByShortcut();
                 DrawPause();
             }
             else CloseSaveMenu();
