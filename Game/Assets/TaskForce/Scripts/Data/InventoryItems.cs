@@ -81,14 +81,19 @@ namespace TaskForce.Rts
 
         internal bool Compatible(string role) => roles.Length == 0 || Array.IndexOf(roles, role) >= 0;
 
-        internal bool SupportsInventoryPart(PartClass part)
+        internal bool SupportsInventoryPart(ItemDefinition part)
         {
-            if (Weapon == null && !IsDisplayEquipment) return false;
-            return part switch
+            if ((Weapon == null && !IsDisplayEquipment) || part?.Part is not PartStats stats) return false;
+            return stats.Class switch
             {
                 PartClass.Reload => true,
-                PartClass.AmmoModifier => Category is PrimaryClass.Rifle or PrimaryClass.Precision or PrimaryClass.Support,
-                _ => Weapon?.Supports(part) == true
+                PartClass.AmmoModifier => part.Id switch
+                {
+                    EquipmentContent.CommonAmmoPartId => Category is PrimaryClass.Rifle or PrimaryClass.Precision or PrimaryClass.Support,
+                    EquipmentContent.ShotgunAmmoPartId => Category == PrimaryClass.CloseRange,
+                    _ => false
+                },
+                _ => Weapon?.Supports(stats.Class) == true
             };
         }
         internal bool IsSupply => Kind is ItemKind.Treatment or ItemKind.InfectionCure or ItemKind.Other;

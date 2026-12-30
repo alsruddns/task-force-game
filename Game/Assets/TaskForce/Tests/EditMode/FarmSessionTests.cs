@@ -117,14 +117,22 @@ namespace TaskForce.Rts.Tests
         {
             var policy = new FarmPolicy();
             var prior = new FarmSession(policy, 7, 123, partsVersion: FarmPartsVersion.ApprovedGrips);
-            var latest = new FarmSession(policy, 7, 123, partsVersion: FarmPartsVersion.DisplayUtilityParts);
+            var previous = new FarmSession(policy, 7, 123, partsVersion: FarmPartsVersion.DisplayUtilityParts);
+            var latest = new FarmSession(policy, 7, 123, partsVersion: FarmPartsVersion.ShotgunAmmoPart);
             var rows = new List<(int Seconds, string Id, int Tier)>();
             latest.Advance(899, (_, _, _) => null, Record);
             Assert.That(rows.Any(row => row.Id == EquipmentContent.QuickReloadPartId && row.Tier == 1), Is.True);
             Assert.That(rows.Any(row => row.Id == EquipmentContent.CommonAmmoPartId), Is.False);
             latest.Advance(2520, (_, _, _) => null, Record);
             Assert.That(rows.Any(row => row.Id == EquipmentContent.CommonAmmoPartId && row.Tier == 2 && row.Seconds >= 900), Is.True);
-            Assert.That(rows.Any(row => row.Id is "modifier.ammo-shotgun" or "modifier.ammo-energy" or "modifier.ammo-flame"), Is.False);
+            Assert.That(rows.Any(row => row.Id == EquipmentContent.ShotgunAmmoPartId && row.Tier == 2 && row.Seconds >= 900), Is.True);
+            Assert.That(rows.Any(row => row.Id is "modifier.ammo-energy" or "modifier.ammo-flame"), Is.False);
+            rows.Clear();
+            var previousRestored = latest.RestorePreview(previous.Capture(new CheckpointRandom(1)));
+            Assert.That(previousRestored, Is.Not.Null);
+            previousRestored.Advance(2520, (_, _, _) => null, Record);
+            Assert.That(rows.Any(row => row.Id == EquipmentContent.CommonAmmoPartId), Is.True);
+            Assert.That(rows.Any(row => row.Id == EquipmentContent.ShotgunAmmoPartId), Is.False);
             Assert.That(latest.RestorePreview(latest.Capture(new CheckpointRandom(1))), Is.Not.Null);
 
             prior.Advance(899, (_, _, _) => null, Record);

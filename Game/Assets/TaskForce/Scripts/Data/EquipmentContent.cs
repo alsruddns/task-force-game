@@ -95,6 +95,7 @@ namespace TaskForce.Rts
         internal const string AdvancedGripId = "grip.advanced";
         internal const string QuickReloadPartId = "reload.quick";
         internal const string CommonAmmoPartId = "modifier.ammo-common";
+        internal const string ShotgunAmmoPartId = "modifier.ammo-shotgun";
 
         private static readonly ItemDefinition[] Parts =
         {
@@ -106,7 +107,8 @@ namespace TaskForce.Rts
             ItemDefinition.Attachment("magazine.extended", "PartMagazine", 2, new PartStats(PartClass.Magazine, capacity: 20)),
             ItemDefinition.Attachment(LightFrameId, "PartFrame", 3, new PartStats(PartClass.Frame, move: .1f)),
             ItemDefinition.Attachment(QuickReloadPartId, "PartQuickReload", 1, new PartStats(PartClass.Reload)),
-            ItemDefinition.Attachment(CommonAmmoPartId, "PartCommonAmmo", 2, new PartStats(PartClass.AmmoModifier))
+            ItemDefinition.Attachment(CommonAmmoPartId, "PartCommonAmmo", 2, new PartStats(PartClass.AmmoModifier)),
+            ItemDefinition.Attachment(ShotgunAmmoPartId, "PartShotgunAmmo", 2, new PartStats(PartClass.AmmoModifier))
         };
 
         private static readonly ItemDefinition[] CarriedGear =
@@ -121,7 +123,7 @@ namespace TaskForce.Rts
 
         internal static readonly IReadOnlyList<ItemDefinition> ApprovedParts = Array.AsReadOnly(Parts
             .Where(item => item.Id is "optic.basic" or "optic.scope" or "magazine.extended" or LightFrameId or AdvancedOpticId
-                or BasicGripId or AdvancedGripId or QuickReloadPartId or CommonAmmoPartId).ToArray());
+                or BasicGripId or AdvancedGripId or QuickReloadPartId or CommonAmmoPartId or ShotgunAmmoPartId).ToArray());
 
         internal static readonly IReadOnlyList<ItemDefinition> ApprovedOtherGear = Array.AsReadOnly(CarriedGear
             .Where(item => item.Id is "gear.backpack" or "gear.energy" or "gear.medical" or "gear.communications")

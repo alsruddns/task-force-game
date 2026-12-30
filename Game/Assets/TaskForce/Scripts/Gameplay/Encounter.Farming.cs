@@ -42,7 +42,7 @@ namespace TaskForce.Rts
                 otherGearVersion: scheduledLootQa ? FarmOtherGearVersion.Legacy : FarmOtherGearVersion.Enhancement,
                 approvedSpecialSupplies: !scheduledLootQa,
                 equipmentVersion: scheduledLootQa ? FarmEquipmentVersion.Legacy : FarmEquipmentVersion.CloseAndSupportDisplay,
-                partsVersion: scheduledLootQa ? FarmPartsVersion.Legacy : FarmPartsVersion.DisplayUtilityParts);
+                partsVersion: scheduledLootQa ? FarmPartsVersion.Legacy : FarmPartsVersion.ShotgunAmmoPart);
             if (!scheduledLootQa)
             {
                 var fixedCrates = supplyCrates.Where(crate => crate.Source == SupplySource.Fixed && crate.ItemCount > 0);

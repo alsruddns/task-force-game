@@ -122,7 +122,7 @@ namespace TaskForce.Rts
             new("frame.light", "Light frame", "경량 프레임", 3, EquipmentCatalogCategory.Frame),
             new("reload.quick", "Quick-load module", "신속 장전 모듈", 1, EquipmentCatalogCategory.Reload, EquipmentCatalogStatus.PlayablePart, partDesign: (0, 0, 0, -.5, 0)),
             new("modifier.ammo-common", "Armor-piercing part", "철갑탄", 2, EquipmentCatalogCategory.AmmoCommon, EquipmentCatalogStatus.PlayablePart, partDesign: (0, 0, 0, 0, 20)),
-            new("modifier.ammo-shotgun", "Shotgun ammunition modifier", "샷건용 탄환 파츠", 2, EquipmentCatalogCategory.AmmoShotgun, EquipmentCatalogStatus.QaPartPreview, partDesign: (0, 0, 0, 0, 20)),
+            new(EquipmentContent.ShotgunAmmoPartId, "Shotgun ammunition modifier", "샷건용 탄환 파츠", 2, EquipmentCatalogCategory.AmmoShotgun, EquipmentCatalogStatus.PlayablePart, partDesign: (0, 0, 0, 0, 20)),
             new("modifier.ammo-energy", "Energy ammunition modifier", "에너지무기용 탄환 파츠", 2, EquipmentCatalogCategory.AmmoEnergy, EquipmentCatalogStatus.Future),
             new("modifier.ammo-flame", "Flame ammunition modifier", "화염방사기용 탄환 파츠", 2, EquipmentCatalogCategory.AmmoFlame, EquipmentCatalogStatus.Future),
         });

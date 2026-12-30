@@ -97,7 +97,7 @@ namespace TaskForce.Rts
             {
                 var part = FromCheckpoint(partData, resolve, ids, now, 0, nested: true);
                 if (part?.Definition.Part is not PartStats stats || item.Attached(stats.Class) != null ||
-                    !item.Definition.SupportsInventoryPart(stats.Class)) return null;
+                    !item.Definition.SupportsInventoryPart(part.Definition)) return null;
                 item.ExchangePart(stats.Class, part);
             }
             foreach (var magazineData in data.contents)

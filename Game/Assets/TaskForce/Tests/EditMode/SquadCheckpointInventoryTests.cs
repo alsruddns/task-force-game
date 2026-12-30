@@ -499,49 +499,6 @@ namespace TaskForce.Rts.Tests
         }
 
 
-        [TestCase("modifier.ammo-shotgun", "AmmoShotgun", "AmmoCommon")]
-        public void PlannedPartPreviewUsesOneSlotAndOnlyRestoresThroughQaLookup(string id, string category, string slot)
-        {
-            Assert.That(ApprovedEquipmentCatalog.TryGet(id, out var entry), Is.True);
-            Assert.That(entry.Category.ToString(), Is.EqualTo(category));
-            Assert.That(entry.PartSlot.ToString(), Is.EqualTo(slot));
-            Assert.That(entry.Tier, Is.EqualTo(id == "reload.quick" ? 1 : 2));
-            Assert.That(entry.English, Is.Not.Empty);
-            Assert.That(entry.Korean, Is.Not.Empty);
-            var preview = InventoryCatalog.FindQaPreview(id);
-            Assert.That(preview, Is.Not.Null);
-            Assert.That(preview.Kind, Is.EqualTo(ItemKind.CatalogPreview));
-            Assert.That(preview.Level, Is.EqualTo(entry.Tier));
-            Assert.That(preview.StackLimit, Is.EqualTo(1));
-            Assert.That(preview.Part, Is.Null);
-            Assert.That(InventoryCatalog.FindPickup(id), Is.Null);
-
-            var donor = new UnitInventory("rifleman", new CombatArmor());
-            var recipient = new UnitInventory("rifleman", new CombatArmor());
-            var item = new ItemInstance(preview);
-            Assert.That(donor.TryStore(item), Is.True);
-            Assert.That(donor.TryStore(new ItemInstance(preview)), Is.True);
-            Assert.That(donor.Quantity(0), Is.EqualTo(1));
-            Assert.That(donor.Quantity(1), Is.EqualTo(1));
-            Assert.That(donor.TryEquip(item, out _), Is.False);
-            Assert.That(donor.TransferTo(recipient, 0, 1), Is.True);
-
-            var saved = recipient.CaptureInventory(12);
-            Assert.That(UnitInventory.FromCheckpoint(saved, "rifleman", false, false,
-                Find, new HashSet<Guid>(), 20), Is.Null);
-            var restored = UnitInventory.FromCheckpoint(saved, "rifleman", false, false,
-                QaLookup, new HashSet<Guid>(), 20);
-            Assert.That(restored, Is.Not.Null);
-            Assert.That(restored.At(0).InstanceId, Is.EqualTo(item.InstanceId));
-            Assert.That(restored.At(0).Definition, Is.SameAs(preview));
-
-            var host = saved.slots[UnitInventory.PrimarySlot].items.Single();
-            host.parts = new[] { saved.slots[0].items.Single() };
-            Assert.That(ItemInstance.FromCheckpoint(host, QaLookup, new HashSet<Guid>(), 20, 0), Is.Null);
-
-            ItemDefinition QaLookup(string definitionId) => Find(definitionId) ?? InventoryCatalog.FindQaPreview(definitionId);
-        }
-
         [Test]
         public void ApprovedPartMetadataKeepsLegacyAndFutureEntriesSeparateFromProduction()
         {
@@ -566,11 +523,12 @@ namespace TaskForce.Rts.Tests
             Assert.That(EquipmentContent.ApprovedParts.Select(part => part.Id),
                 Is.EquivalentTo(new[] { "optic.basic", "optic.scope", "optic.advanced", "magazine.extended", "frame.light",
                     EquipmentContent.BasicGripId, EquipmentContent.AdvancedGripId,
-                    EquipmentContent.QuickReloadPartId, EquipmentContent.CommonAmmoPartId }));
+                    EquipmentContent.QuickReloadPartId, EquipmentContent.CommonAmmoPartId, EquipmentContent.ShotgunAmmoPartId }));
         }
 
         [TestCase(EquipmentContent.QuickReloadPartId)]
         [TestCase(EquipmentContent.CommonAmmoPartId)]
+        [TestCase(EquipmentContent.ShotgunAmmoPartId)]
         public void UtilityPartResolvesLegacyQaPreviewIdWithoutChangingInstanceIdentity(string id)
         {
             Assert.That(ApprovedEquipmentCatalog.TryGet(id, out var entry), Is.True);
@@ -591,24 +549,29 @@ namespace TaskForce.Rts.Tests
         public void UtilityPartCompatibilityAndMountedIdentityFollowApprovedInventoryGroups(string hostId, bool common)
         {
             var definition = Find(hostId);
-            Assert.That(definition.SupportsInventoryPart(PartClass.Reload), Is.True);
-            Assert.That(definition.SupportsInventoryPart(PartClass.AmmoModifier), Is.EqualTo(common));
             var host = new ItemInstance(definition);
             var quick = new ItemInstance(Find(EquipmentContent.QuickReloadPartId));
-            var ammo = new ItemInstance(Find(EquipmentContent.CommonAmmoPartId));
+            var commonAmmo = Find(EquipmentContent.CommonAmmoPartId);
+            var shotgunAmmo = Find(EquipmentContent.ShotgunAmmoPartId);
+            Assert.That(definition.SupportsInventoryPart(quick.Definition), Is.True);
+            Assert.That(definition.SupportsInventoryPart(commonAmmo), Is.EqualTo(common));
+            Assert.That(definition.SupportsInventoryPart(shotgunAmmo), Is.EqualTo(!common));
+            Assert.That(shotgunAmmo.Part.Value.Class, Is.EqualTo(commonAmmo.Part.Value.Class));
+            var ammo = new ItemInstance(common ? commonAmmo : shotgunAmmo);
             host.ExchangePart(PartClass.Reload, quick);
-            if (common) host.ExchangePart(PartClass.AmmoModifier, ammo);
+            host.ExchangePart(PartClass.AmmoModifier, ammo);
             var row = host.CaptureItem(0);
             var restored = ItemInstance.FromCheckpoint(row, Find, new HashSet<Guid>(), 0, 0);
             Assert.That(restored, Is.Not.Null);
             Assert.That(restored.Attached(PartClass.Reload).InstanceId, Is.EqualTo(quick.InstanceId));
-            Assert.That(restored.Attached(PartClass.AmmoModifier)?.InstanceId,
-                Is.EqualTo(common ? ammo.InstanceId : (Guid?)null));
+            Assert.That(restored.Attached(PartClass.AmmoModifier).InstanceId, Is.EqualTo(ammo.InstanceId));
             Assert.That(UiText.DisplayPartEffect(quick.Definition), Does.Contain("-0.5"));
             Assert.That(UiText.DisplayPartEffect(ammo.Definition), Does.Contain("+20%"));
 
-            var extra = new ItemInstance(Find(common ? EquipmentContent.QuickReloadPartId : EquipmentContent.CommonAmmoPartId));
-            row.parts = row.parts.Append(extra.CaptureItem(0)).ToArray();
+            var incompatible = new ItemInstance(common ? shotgunAmmo : commonAmmo).CaptureItem(0);
+            row.parts = new[] { incompatible };
+            Assert.That(ItemInstance.FromCheckpoint(row, Find, new HashSet<Guid>(), 0, 0), Is.Null);
+            row.parts = new[] { ammo.CaptureItem(0), incompatible };
             Assert.That(ItemInstance.FromCheckpoint(row, Find, new HashSet<Guid>(), 0, 0), Is.Null);
         }
 

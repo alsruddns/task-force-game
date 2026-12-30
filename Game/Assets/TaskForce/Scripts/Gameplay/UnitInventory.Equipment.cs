@@ -72,8 +72,7 @@ namespace TaskForce.Rts
         {
             var incoming = At(slot);
             var selected = detaching ?? incoming?.Definition.Part?.Class;
-            if (selected is not PartClass part || HostForPart(part) is not ItemInstance primary ||
-                !primary.Definition.SupportsInventoryPart(part))
+            if (selected is not PartClass part || HostForPart(part) is not ItemInstance primary)
             {
                 detaching = null;
                 return SupplyActionResult.EquipmentUnavailable;
@@ -90,6 +89,8 @@ namespace TaskForce.Rts
             }
             else
             {
+                if (!primary.Definition.SupportsInventoryPart(incoming?.Definition))
+                    return SupplyActionResult.EquipmentUnavailable;
                 RemoveFrom(slot, incoming);
                 var previous = primary.ExchangePart(part, incoming);
                 if (previous != null) StoreAt(slot, previous);

@@ -587,6 +587,7 @@ namespace TaskForce.Rts
             ["PartGrip"] = ("Grip", "손잡이"),
             ["PartQuickReload"] = ("Quick-load module", "신속 장전 모듈"),
             ["PartCommonAmmo"] = ("Armor-piercing part", "철갑탄"),
+            ["PartShotgunAmmo"] = ("Shotgun ammunition modifier", "샷건용 탄환 파츠"),
             ["InventoryPartReloadDisplay"] = ("Reload wait {0:+0.##;-0.##;0} s · catalog", "재장전 대기 {0:+0.##;-0.##;0}초 · 기획 표시"),
             ["InventoryPartAttackDisplay"] = ("Game ATK +{0}% · catalog", "게임 공격력 +{0}% · 기획 표시"),
             ["InventoryDisplayMountedParts"] = ("Mounted catalog parts: {0}", "표시 장착 파츠 {0}"),
