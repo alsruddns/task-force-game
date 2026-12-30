@@ -15863,6 +15863,52 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ExpiredMobilityItemEffectDoesNotReturnFromLegacyCheckpoint()
+        {
+            const string name = "Expired mobility item";
+            const string effectId = "item:Mobility";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+
+            var actor = command.SquadMembers.Single().GetComponent<Combatant>();
+            var mobility = InventoryCatalog.FindPickup("mobility-up");
+            float baseSpeed = actor.WalkSpeed;
+            double start = Time.timeAsDouble;
+            double expiry = start + mobility.Duration;
+            Assert.That(actor.ApplyContent(mobility, start), Is.True);
+            Assert.That(actor.WalkSpeed, Is.GreaterThan(baseSpeed));
+            Assert.That(actor.CaptureSquadMember(1, 1, expiry - .01).effects.Any(effect => effect.id == effectId), Is.True);
+
+            // Capture before the update loop has pruned the expired row.
+            var boundary = actor.CaptureSquadMember(1, 1, expiry);
+            Assert.That(boundary.effects.Any(effect => effect.id == effectId), Is.False);
+            actor.AdvanceItemEffects(expiry);
+            Assert.That(actor.WalkSpeed, Is.EqualTo(baseSpeed).Within(.001));
+            yield return SaveGeneratorAndReturn(profile, name);
+
+            command = Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(command.PlayerSaves.List(MatchSaveType.Manual, out var slots), Is.EqualTo(CheckpointStatus.Ok));
+            var slot = slots.Single(value => value.Name == name);
+            var store = new MatchCheckpointStore(Path.Combine(folder, "Manual"));
+            Assert.That(store.Read(slot.Id, out var legacy), Is.EqualTo(CheckpointStatus.Ok));
+            legacy.squad.members.Single().effects = new[]
+            {
+                new TimedSquadEffect { id = effectId, magnitude = mobility.Magnitude, remaining = 0 }
+            };
+            Assert.That(store.Write(slot.Id, legacy), Is.EqualTo(CheckpointStatus.Ok));
+            (command, _) = ContinueGeneratorSave(profile, name);
+            actor = command.SquadMembers.Single().GetComponent<Combatant>();
+            Assert.That(actor.WalkSpeed, Is.EqualTo(baseSpeed).Within(.001));
+            Assert.That(actor.ReadItemEffect(ItemEffect.Mobility, Time.timeAsDouble).Remaining, Is.Zero);
+        }
+
+        [UnityTest]
         public IEnumerator CreeperBleedingRequestUsesCommonStatusAndRestoresIt()
         {
             const string name = "Creeper status";

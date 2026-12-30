@@ -114,7 +114,9 @@ namespace TaskForce.Rts
                             if (effect.magnitude != kit.Magnitude || effect.remaining > kit.Duration + .000001 || effect.secondary != 0)
                                 return false;
                         }
-                        itemBuffs.Add(item, (until, effect.magnitude));
+                        // Legacy saves can contain an expired movement effect if captured before the frame update.
+                        if (item != ItemEffect.Mobility || effect.remaining > 0)
+                            itemBuffs.Add(item, (until, effect.magnitude));
                         break;
                 }
             }
@@ -143,8 +145,11 @@ namespace TaskForce.Rts
                 for (int index = 0; index < medicRecoveryUntil.Length; index++)
                     Add(MedicRecoveryEffectIds[index], medicRecoveryUntil[index], index + 2);
             foreach (var entry in itemBuffs)
+            {
+                if (entry.Key == ItemEffect.Mobility && entry.Value.Until <= now) continue;
                 result.Add(new TimedSquadEffect { id = "item:" + entry.Key,
                     remaining = CheckpointNumber.Remaining(entry.Value.Until, now), magnitude = entry.Value.Value });
+            }
             return result.ToArray();
 
             void Add(string id, double until, float magnitude, float secondary = 0)
