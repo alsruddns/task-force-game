@@ -26,7 +26,7 @@ namespace TaskForce.Rts
             new("mutant-hound", 2, 350, 45, 65, 3.3f, 5, 5),
             new("infected-armored", 2, 1200, 60, 80, 2.9f, 30, 15, size: Medium, armor: HeavyArmor),
             new("infected-toxic", 2, 400, 55, 75, 2.9f, 10, 10),
-            new("mutant-bat", 2, 400, 50, 60, 3f, 5, null, habitat: Air),
+            new("mutant-bat", 2, 400, 50, 60, 3f, 5, 0, habitat: Air, size: Medium),
             new("infected-soldier-burst", 2, 500, 55, 70, 2.9f, 10, 10, size: Small),
             new("contaminated-mutant", 2, 550, 45, 60, 2.9f, 10, 10, size: Medium),
             new("infected-soldier-ranged", 2, 500, 20, 30, 2.9f, 10, 10, 0.8f, size: Small),

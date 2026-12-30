@@ -30,7 +30,7 @@ namespace TaskForce.Rts
         internal const int CurrentVersion = 1;
         public int version, seed, processed, spawned, defeated;
         public double elapsed;
-        public bool stopped;
+        public bool stopped, mixedGroundPool;
         public int[] blocked;
     }
 
@@ -49,9 +49,10 @@ namespace TaskForce.Rts
             }
         }
 
-        private readonly int initial, interval, increase, lastAt, budget;
+        private readonly int initial, interval, increase, lastAt, budget, levelTwoUnlockSeconds;
+        private readonly bool mixedGroundEnabled;
         private readonly RoamingSettings.RegionWeight[] weights;
-        private readonly MonsterDefinition[] ground;
+        private readonly MonsterDefinition[] levelOneGround, levelTwoGround, legacyLevelOneGround;
         private RoamingState state;
 
         internal RoamingRun(RoamingSettings settings, int seed, MonsterCatalog catalog)
@@ -59,11 +60,12 @@ namespace TaskForce.Rts
             if (settings == null || settings.initialCount <= 0 || settings.intervalSeconds <= 0 ||
                 settings.periodicCount <= 0 || settings.lastAt < settings.intervalSeconds ||
                 settings.slotsPerFrame <= 0 || settings.attemptsPerSlot <= 0 ||
-                settings.levelTwoUnlockSeconds < 0 || settings.levelTwoPercent != 0 ||
+                settings.levelTwoUnlockSeconds < 0 || settings.levelTwoPercent is not (0 or 50) ||
+                (settings.levelTwoPercent == 50 && settings.periodicCount % 2 != 0) ||
                 !float.IsFinite(settings.regionWidth) || settings.regionWidth <= 0 ||
                 !float.IsFinite(settings.minimumSquadDistance) || settings.minimumSquadDistance < 0 ||
                 (long)(settings.lastAt / settings.intervalSeconds) * settings.periodicCount + settings.initialCount > int.MaxValue)
-                throw new ArgumentException("Invalid roaming schedule or unapproved grade-two fraction.");
+                throw new ArgumentException("Invalid roaming schedule or grade split.");
             if (settings.weights == null || settings.weights.Length == 0 ||
                 settings.weights.Any(row => string.IsNullOrWhiteSpace(row.id) || row.percent is < 0 or > 100 ||
                     (row.id == "forward-base" && row.percent != 0)) ||
@@ -77,11 +79,21 @@ namespace TaskForce.Rts
             lastAt = settings.lastAt;
             budget = settings.slotsPerFrame;
             weights = (RoamingSettings.RegionWeight[])settings.weights.Clone();
-            ground = catalog.Definitions.Where(monster => monster.Grade == 1 && monster.CanSpawn && !monster.RegularWaveOnly &&
-                monster.Habitat == MonsterHabitat.Ground).OrderBy(monster => monster.Id, StringComparer.Ordinal).ToArray();
-            if (ground.Length == 0) throw new ArgumentException("Roaming requires grade-one ground definitions.");
+            levelTwoUnlockSeconds = settings.levelTwoUnlockSeconds;
+            mixedGroundEnabled = settings.levelTwoPercent == 50;
+            var ground = catalog.Definitions.Where(monster => monster.CanSpawn && monster.Habitat == MonsterHabitat.Ground)
+                .OrderBy(monster => monster.Id, StringComparer.Ordinal).ToArray();
+            levelOneGround = ground.Where(monster => monster.Grade == 1).ToArray();
+            levelTwoGround = ground.Where(monster => monster.Grade == 2).ToArray();
+            legacyLevelOneGround = levelOneGround.Where(monster => !monster.ExcludedFromLegacyPools).ToArray();
+            if (legacyLevelOneGround.Length == 0 || (mixedGroundEnabled && levelTwoGround.Length == 0))
+                throw new ArgumentException("Roaming requires eligible ground definitions.");
 
-            state = new RoamingState { version = RoamingState.CurrentVersion, seed = seed, blocked = new int[(int)RoamingBlock.OutsideRegion + 1] };
+            state = new RoamingState
+            {
+                version = RoamingState.CurrentVersion, seed = seed, mixedGroundPool = mixedGroundEnabled,
+                blocked = new int[(int)RoamingBlock.OutsideRegion + 1]
+            };
         }
 
         private int DueAt(double time) => initial + (int)(time / interval) * increase;
@@ -113,7 +125,8 @@ namespace TaskForce.Rts
 
         internal bool TryRestore(RoamingState saved)
         {
-            if (saved.version != RoamingState.CurrentVersion || !double.IsFinite(saved.elapsed) ||
+            if (saved.version != RoamingState.CurrentVersion || (saved.mixedGroundPool && !mixedGroundEnabled) ||
+                !double.IsFinite(saved.elapsed) ||
                 saved.elapsed < 0 || saved.elapsed > lastAt || saved.processed < 0 ||
                 saved.processed > DueAt(saved.elapsed) || saved.spawned < 0 || saved.spawned > saved.processed ||
                 saved.defeated < 0 || saved.defeated > saved.spawned ||
@@ -134,11 +147,22 @@ namespace TaskForce.Rts
             {
                 var rng = new System.Random(unchecked(state.seed ^ (state.processed * 0x2ad68a9)));
                 string region = RegionForRoll(rng.Next(100));
-                var monster = ground[rng.Next(ground.Length)];
+                var pool = PoolForSlot(state.processed);
+                var monster = pool[rng.Next(pool.Length)];
                 var outcome = spawn(new Request(region, rng.Next(), monster));
                 if (outcome == RoamingBlock.None) state.spawned++;
                 else state.blocked[(int)outcome]++;
             }
+        }
+
+        private MonsterDefinition[] PoolForSlot(int slot)
+        {
+            if (!state.mixedGroundPool) return legacyLevelOneGround;
+            int periodicSlot = slot - initial;
+            if (periodicSlot < 0) return levelOneGround;
+            // Use the slot's scheduled batch, even when frame limits delay its placement.
+            long batchAt = (periodicSlot / increase + 1L) * interval;
+            return batchAt >= levelTwoUnlockSeconds && periodicSlot % 2 == 1 ? levelTwoGround : levelOneGround;
         }
 
         internal string RegionForRoll(int roll)

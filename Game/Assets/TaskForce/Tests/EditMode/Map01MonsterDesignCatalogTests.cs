@@ -19,7 +19,7 @@ namespace TaskForce.Rts.Tests
         [TestCase("mutant-hound", 2, 350, 45, 65, 3.3f, 5, 5, 1.3f)]
         [TestCase("infected-armored", 2, 1200, 60, 80, 2.9f, 30, 15, 1.3f)]
         [TestCase("infected-toxic", 2, 400, 55, 75, 2.9f, 10, 10, 1.3f)]
-        [TestCase("mutant-bat", 2, 400, 50, 60, 3f, 5, null, 1.3f)]
+        [TestCase("mutant-bat", 2, 400, 50, 60, 3f, 5, 0, 1.3f)]
         [TestCase("infected-soldier-burst", 2, 500, 55, 70, 2.9f, 10, 10, 1.3f)]
         [TestCase("contaminated-mutant", 2, 550, 45, 60, 2.9f, 10, 10, 1.3f)]
         [TestCase("infected-soldier-ranged", 2, 500, 20, 30, 2.9f, 10, 10, 0.8f)]
@@ -75,7 +75,7 @@ namespace TaskForce.Rts.Tests
             var bat = Map01MonsterDesignCatalog.Find("mutant-bat");
             Assert.That(bat.Habitat, Is.EqualTo(MonsterHabitat.Air));
             Assert.That(bat.Defense, Is.EqualTo(5));
-            Assert.That(bat.SizeTypeId, Is.Null);
+            Assert.That(bat.SizeTypeId, Is.EqualTo(CombatTypeId.Medium));
             Assert.That(bat.AttackIntervalOverride, Is.Null);
             var worm = Map01MonsterDesignCatalog.Find("abyss-worm");
             Assert.That(worm.Habitat, Is.EqualTo(MonsterHabitat.Underground));

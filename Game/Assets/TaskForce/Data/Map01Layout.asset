@@ -125,7 +125,7 @@ MonoBehaviour:
     regionWidth: 500
     minimumSquadDistance: 30
     levelTwoUnlockSeconds: 900
-    levelTwoPercent: 0
+    levelTwoPercent: 50
     weights:
     - id: forward-base
       percent: 0

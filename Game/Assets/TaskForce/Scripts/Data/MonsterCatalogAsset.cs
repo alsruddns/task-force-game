@@ -28,7 +28,9 @@ namespace TaskForce.Rts
             public MonsterHabitat habitat;
             public int grade, health, attackMin, attackMax, defense, criticalDefensePercent;
             public float movementStat;
-            public bool useMap01Design, regularWaveOnly;
+            public bool useMap01Design;
+            // Serialized flag from when the expanded roster was limited to new regular waves.
+            public bool regularWaveOnly;
             public int legacyCheckpointHealth;
         }
 
@@ -51,7 +53,7 @@ namespace TaskForce.Rts
         internal readonly AttackProfile? Attack;
         internal readonly decimal Experience;
         internal readonly double InjuryChance;
-        internal readonly bool RegularWaveOnly;
+        internal readonly bool ExcludedFromLegacyPools;
         internal bool CanSpawn => Habitat == MonsterHabitat.Ground && Attack.HasValue;
         internal float Speed => MovementStat * Map01Layout.MetersPerSecondPerStat;
 
@@ -68,7 +70,7 @@ namespace TaskForce.Rts
             Habitat = entry.habitat;
             BodyLengthMeters = design?.BodyLengthMeters;
             Grade = grade.level;
-            RegularWaveOnly = entry.regularWaveOnly;
+            ExcludedFromLegacyPools = entry.regularWaveOnly;
             Health = entry.health;
             MovementStat = entry.movementStat;
             AttackInterval = design?.AttackInterval ?? grade.attackInterval;

@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -23,9 +24,11 @@ namespace TaskForce.Rts.Tests
             Assert.That(weights["industry-logistics"].Count(), Is.EqualTo(15));
             Assert.That(weights["port"].Count(), Is.EqualTo(10));
 
+            var requests = new List<RoamingRun.Request>();
             RoamingBlock Spawn(RoamingRun.Request request)
             {
-                Assert.That(request.Monster.Grade, Is.EqualTo(1));
+                requests.Add(request);
+                Assert.That(request.Monster.Grade, Is.InRange(1, 2));
                 Assert.That(request.Monster.Habitat, Is.EqualTo(MonsterHabitat.Ground));
                 Assert.That(request.Region, Is.Not.EqualTo("forward-base"));
                 return RoamingBlock.None;
@@ -35,6 +38,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(run.Created, Is.Zero);
             for (int batch = 0; batch <= 25; batch++)
             {
+                int start = requests.Count;
                 if (batch > 0)
                 {
                     run.Advance(batch * 120 - .01 - run.Elapsed, Spawn);
@@ -43,10 +47,105 @@ namespace TaskForce.Rts.Tests
                 run.Advance(Math.Max(.01, batch * 120 - run.Elapsed), Spawn);
                 for (int i = 0; i < 40 && run.Created < run.Planned; i++) run.Advance(.01, Spawn);
                 Assert.That(run.Created, Is.EqualTo(300 + batch * 100));
+                Assert.That(requests.Skip(start).Count(request => request.Monster.Grade == 2),
+                    Is.EqualTo(batch < 8 ? 0 : 50));
             }
             run.Advance(120, Spawn);
             Assert.That(run.Planned, Is.EqualTo(2800));
             Assert.That(run.Active, Is.EqualTo(2800));
+            Assert.That(requests.Count(request => request.Monster.Grade == 1), Is.EqualTo(1900));
+            Assert.That(requests.Count(request => request.Monster.Grade == 2), Is.EqualTo(900));
+            var levelOneIds = new[] { "infected-sprinter", "infected-standard", "infected-hulking", "infected-dog",
+                "infected-boar", "infected-water-deer", "infected-rat-cluster" };
+            var levelTwoIds = new[] { "infected-enhanced", "mutant-hound", "infected-armored", "infected-toxic",
+                "infected-soldier-burst", "infected-soldier-ranged", "contaminated-mutant" };
+            foreach (var region in requests.GroupBy(request => request.Region))
+            {
+                Assert.That(region.Where(request => request.Monster.Grade == 1).Select(request => request.Monster.Id).Distinct(),
+                    Is.EquivalentTo(levelOneIds));
+                Assert.That(region.Where(request => request.Monster.Grade == 2).Select(request => request.Monster.Id).Distinct(),
+                    Is.EquivalentTo(levelTwoIds));
+            }
+        }
+
+        [Test]
+        public void LegacyCheckpointKeepsOldRequestSequenceAndRegionAndSiteDrawsMatchModernRun()
+        {
+            const int seed = 83;
+            var settings = Layout.roaming;
+            var catalog = MonsterCatalog.Live;
+            var current = new RoamingRun(settings, seed, catalog);
+            var legacy = new RoamingRun(settings, 999, catalog);
+            var oldJson = JsonUtility.ToJson(current.Snapshot).Replace(",\"mixedGroundPool\":true", "");
+            var oldState = JsonUtility.FromJson<RoamingState>(oldJson);
+            Assert.That(oldState.mixedGroundPool, Is.False);
+            Assert.That(legacy.TryRestore(oldState), Is.True);
+            var baseIds = new[] { "infected-boar", "infected-dog", "infected-hulking", "infected-sprinter", "infected-standard" };
+            var modernRequests = ReadThroughSixteenMinutes(current);
+            var oldRequests = ReadThroughSixteenMinutes(legacy);
+            for (int slot = 0; slot < oldRequests.Count; slot++)
+            {
+                var rng = new System.Random(unchecked(seed ^ (slot * 0x2ad68a9)));
+                var expectedRegion = legacy.RegionForRoll(rng.Next(100));
+                var expectedId = baseIds[rng.Next(baseIds.Length)];
+                Assert.That((oldRequests[slot].Region, oldRequests[slot].SiteSeed, oldRequests[slot].Monster.Id),
+                    Is.EqualTo((expectedRegion, rng.Next(), expectedId)));
+                Assert.That((modernRequests[slot].Region, modernRequests[slot].SiteSeed),
+                    Is.EqualTo((oldRequests[slot].Region, oldRequests[slot].SiteSeed)));
+                Assert.That(modernRequests[slot].Monster.Grade, Is.EqualTo(slot < 1000 || slot % 2 == 0 ? 1 : 2));
+            }
+
+            List<RoamingRun.Request> ReadThroughSixteenMinutes(RoamingRun source)
+            {
+                var result = new List<RoamingRun.Request>();
+                for (int frame = 0; frame < 160 && (frame == 0 || source.Created < source.Planned); frame++)
+                    source.Advance(frame == 0 ? 960 : .01, request =>
+                    {
+                        result.Add(request);
+                        return RoamingBlock.None;
+                    });
+                Assert.That(result.Count, Is.EqualTo(1100));
+                return result;
+            }
+        }
+
+        [Test]
+        public void MixedBatchResumesNextIdAndSeedWithBothAcceptedAndBlockedRequests()
+        {
+            var settings = Layout.roaming;
+            var catalog = MonsterCatalog.Live;
+            var run = new RoamingRun(settings, 444, catalog);
+            run.Advance(959.1, _ => RoamingBlock.None);
+            for (int i = 0; i < 130 && run.Created < run.Planned; i++) run.Advance(.001, _ => RoamingBlock.None);
+            Assert.That(run.Created, Is.EqualTo(1000));
+            run.Advance(960 - run.Elapsed + .01, request =>
+                request.Monster.Grade == 1 ? RoamingBlock.None : RoamingBlock.Unreachable);
+            Assert.That(run.Created, Is.EqualTo(1004));
+            Assert.That(run.Skipped, Is.EqualTo(4));
+
+            var restored = new RoamingRun(settings, -1, catalog);
+            var snapshot = JsonUtility.FromJson<RoamingState>(JsonUtility.ToJson(run.Snapshot));
+            Assert.That(snapshot.mixedGroundPool, Is.True);
+            Assert.That(restored.TryRestore(snapshot), Is.True);
+            var expected = Finish(run);
+            Assert.That(Finish(restored), Is.EqualTo(expected));
+            Assert.That(expected.Count(entry => entry.Grade == 2), Is.EqualTo(46));
+            Assert.That(restored.Created, Is.EqualTo(1050));
+            Assert.That(restored.Skipped, Is.EqualTo(50));
+            Assert.That(restored.Blocked(RoamingBlock.Unreachable), Is.EqualTo(50));
+
+            List<(int Grade, string Region, int Seed, string Id)> Finish(RoamingRun source)
+            {
+                var list = new List<(int, string, int, string)>();
+                for (int i = 0; i < 15 && source.Created + source.Skipped < source.Planned; i++)
+                    source.Advance(.01, request =>
+                    {
+                        list.Add((request.Monster.Grade, request.Region, request.SiteSeed, request.Monster.Id));
+                        return request.Monster.Grade == 1 ? RoamingBlock.None : RoamingBlock.Unreachable;
+                    });
+                Assert.That(list.Count, Is.EqualTo(92));
+                return list;
+            }
         }
 
         [Test]
@@ -85,7 +184,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(restored.Active, Is.EqualTo(7));
             Assert.That(restored.Defeated, Is.EqualTo(1));
 
-            var requests = new System.Collections.Generic.Queue<(string, int, string)>();
+            var requests = new Queue<(string, int, string)>();
             run.Advance(.2, r => { requests.Enqueue((r.Region, r.SiteSeed, r.Monster.Id)); return RoamingBlock.Unreachable; });
             restored.Advance(.2, r =>
             {

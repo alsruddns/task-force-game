@@ -50,7 +50,7 @@ namespace TaskForce.Rts.Tests
         [TestCase("colossus", 4, 60000, 3f, 80, .30f, null)]
         [TestCase("leviathan", 4, 45000, 3f, 45, .25f, null)]
         [TestCase("mentalis", 4, 15000, 3f, 35, .20f, null)]
-        public void RegularWaveOnlyEntriesResolveFromStableCheckpointIds(string id, int grade, int maximum,
+        public void ExcludedFromLegacyPoolsEntriesResolveFromStableCheckpointIds(string id, int grade, int maximum,
             float movement, int defense, float criticalDefense, string size)
         {
             var catalog = MonsterCatalog.Live;
@@ -67,7 +67,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(definition.Id, Is.EqualTo(id));
             Assert.That(definition.AcceptsCheckpointMaximum(saved.maximum), Is.True);
             Assert.That(definition.AcceptsCheckpointMaximum(saved.maximum + 1), Is.False);
-            Assert.That((definition.CanSpawn, definition.RegularWaveOnly), Is.EqualTo((true, true)));
+            Assert.That((definition.CanSpawn, definition.ExcludedFromLegacyPools), Is.EqualTo((true, true)));
             Assert.That((definition.Grade, definition.Health, definition.MovementStat, definition.Defense.Value),
                 Is.EqualTo((grade, maximum, movement, defense)));
             Assert.That(definition.CriticalDefense, Is.EqualTo(criticalDefense));
@@ -103,6 +103,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(air.Select(v => v.MovementStat), Is.EqualTo(new[] { 4f, 3f, 3.2f, 3.1f }));
             Assert.That(air.All(v => !v.CanSpawn && !v.Attack.HasValue), Is.True);
             Assert.That(air.Select(v => v.Defense), Is.EqualTo(new int?[] { 0, 5, 15, 35 }));
+            Assert.That(air[1].SizeTypeId, Is.EqualTo(CombatTypeId.Medium));
+            Assert.That(air[1].CriticalDefense, Is.Zero);
             Assert.That(catalog.Find("infected-dog").SizeTypeId, Is.EqualTo(CombatTypeId.Small));
             Assert.That(catalog.Find("infected-armored").DefenseTypeId, Is.EqualTo(CombatTypeId.HeavyArmor));
             Assert.That(catalog.Find("infected-toxic").SizeTypeId, Is.Null);

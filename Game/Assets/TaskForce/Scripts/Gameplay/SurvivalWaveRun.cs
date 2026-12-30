@@ -199,7 +199,7 @@ namespace TaskForce.Rts
                 if (cappedPrefixes[^1].Get(grade) > 0 && groundByGrade[grade - 1].Length == 0)
                     throw new ArgumentException($"No eligible ground definitions for grade {grade}.");
 
-            legacyGroundByGrade = groundByGrade.Select(grade => grade.Where(value => !value.RegularWaveOnly).ToArray()).ToArray();
+            legacyGroundByGrade = groundByGrade.Select(grade => grade.Where(value => !value.ExcludedFromLegacyPools).ToArray()).ToArray();
             state = new SurvivalWaveState
             {
                 version = SurvivalWaveState.CurrentVersion, scheduleId = id, seed = seed, compositionPreview = compositionPreview,
