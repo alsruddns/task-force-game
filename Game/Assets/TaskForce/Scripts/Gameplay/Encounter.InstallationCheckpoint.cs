@@ -46,7 +46,7 @@ namespace TaskForce.Rts
             {
                 if (!CanContinueInstallation(actor)) continue;
                 bool recover = order.Action == InstallationAction.Recover;
-                if (recover && !CanUseInstallation(actor, order.Target)) continue;
+                if (recover && !CanInteractWithInstallation(actor, order.Target)) continue;
                 rows.Add(new InstallationOrderCheckpoint
                 {
                     unit = actor.InstallationOwner.UnitId,
@@ -69,7 +69,7 @@ namespace TaskForce.Rts
             if (row.recover)
             {
                 var target = Find(structures, row.reference);
-                if (!SupportsInstallationCheckpoint(target?.Kind) || !CanUseInstallation(actor, target) || !target.Recoverable)
+                if (!SupportsInstallationCheckpoint(target?.Kind) || !CanInteractWithInstallation(actor, target) || !target.Recoverable)
                     return false;
                 order.Action = InstallationAction.Recover;
                 order.Target = target;

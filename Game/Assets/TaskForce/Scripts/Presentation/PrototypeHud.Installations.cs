@@ -104,7 +104,7 @@ namespace TaskForce.Rts
                     encounter.ToggleStationSeat(actor, value);
                     RefreshInstallationPanel();
                 }
-                else if (value.Storage != null && encounter.CanUseInstallation(actor, value))
+                else if (value.Storage != null && encounter.CanInteractWithInstallation(actor, value))
                 {
                     openStorage = value;
                     storageMember = unit;
@@ -207,7 +207,7 @@ namespace TaskForce.Rts
                 installationStatus.text += "\n" + UiText.Get("InstallationDamageReduction", value.DamageReduction);
             else if (value.MaximumHealth > value.BaseMaximumHealth)
                 installationStatus.text += "\n" + UiText.Get("LeaderAuraStatus", UiText.Get("Engineer"));
-            bool available = encounter.CanUseInstallation(actor, value);
+            bool available = encounter.CanInteractWithInstallation(actor, value);
             bool seated = station && actor != null && value.Occupant == actor;
             installationToggle.interactable = station
                 ? seated || encounter.CanBoardStation(actor, value)
@@ -382,7 +382,7 @@ namespace TaskForce.Rts
         {
             bool available = openStorage != null && input.SelectedInstallation == openStorage && storageMember != null &&
                 storageMember == command.ActiveSkillUnit && command.AcceptsWorldInput && Time.timeScale > 0 &&
-                command.ActiveEncounter.CanUseInstallation(storageMember.GetComponent<Combatant>(), openStorage);
+                command.ActiveEncounter.CanInteractWithInstallation(storageMember.GetComponent<Combatant>(), openStorage);
             storagePanel.gameObject.SetActive(available);
             if (!available)
             {

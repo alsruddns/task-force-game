@@ -275,9 +275,19 @@ namespace TaskForce.Rts
             value != null && value.Active && installations.Contains(value) && SameSupportFloor(actor.transform.position, value.transform.position) &&
             (actor.transform.position - value.transform.position).sqrMagnitude <= InstallationContact * InstallationContact;
 
+        internal bool CanInteractWithInstallation(Combatant actor, InstalledStructure value) =>
+            CanUseInstallation(actor, value) &&
+            (value.Kind is not (InstallationKind.SupplyStorage or InstallationKind.RestSite or InstallationKind.FieldInfirmary) ||
+                CanReachInstalledGround(actor.InstallationOwner.Navigation, value.transform.position));
+
+        private bool CanReachInstalledGround(UnitNavigation navigation, Vector3 point) =>
+            // Map01's baked walking surface can be .25 m above the authored ground.
+            navigation.TrySpawnPosition(point, .3f, out var contact) && SameSupportFloor(point, contact) &&
+            navigation.CanReachDirectly(contact);
+
         internal bool TransferInstallationStorage(Combatant actor, InstalledStructure value, bool deposit, int slot)
         {
-            if (MatchEnded || value?.Storage == null || !CanUseInstallation(actor, value)) return false;
+            if (MatchEnded || value?.Storage == null || !CanInteractWithInstallation(actor, value)) return false;
             var bag = actor.InstallationOwner.Inventory;
             return deposit ? bag.TransferStorageItem(value.Storage, slot) : value.Storage.TransferStorageItem(bag, slot);
         }
@@ -295,7 +305,7 @@ namespace TaskForce.Rts
 
         internal bool BeginRecovery(Combatant actor, InstalledStructure value, double now)
         {
-            if (!CanUseInstallation(actor, value) || !value.Recoverable) return false;
+            if (!CanInteractWithInstallation(actor, value) || !value.Recoverable) return false;
             actor.SetOrder(Order.Stop);
             installationOrders[actor] = InstallationOrder.Recover(value, now);
             return true;
@@ -377,8 +387,13 @@ namespace TaskForce.Rts
             foreach (var actor in installationActors)
             {
                 if (!installationOrders.TryGetValue(actor, out var order)) continue;
-                if (!CanContinueInstallation(actor) ||
-                    (order.Action != InstallationAction.Place && !CanUseInstallation(actor, order.Target)))
+                bool canContinue = order.Action switch
+                {
+                    InstallationAction.Recover => CanInteractWithInstallation(actor, order.Target),
+                    InstallationAction.Repair => CanUseInstallation(actor, order.Target),
+                    _ => true
+                };
+                if (!CanContinueInstallation(actor) || !canContinue)
                 {
                     installationOrders.Remove(actor);
                     ReportInstallationResult(actor, order, InstallationWorkResult.Interrupted);

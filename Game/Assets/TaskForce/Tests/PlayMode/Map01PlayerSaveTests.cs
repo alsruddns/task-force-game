@@ -9273,6 +9273,22 @@ namespace TaskForce.Rts.Tests
             command.GetComponent<RtsInputController>().SelectInstallation(locker);
             yield return null;
             Click("Operate installation");
+            var deposit = GameObject.Find("Supply storage deposit 1").GetComponent<Button>();
+            var accessWall = CreateInstallationContactFixture(owner, locker);
+            try
+            {
+                Assert.That(encounter.CanUseInstallation(actor, locker), Is.True, "The obstacle is inside the existing range.");
+                Assert.That(encounter.CanInteractWithInstallation(actor, locker), Is.False);
+                deposit.onClick.Invoke();
+                Assert.That(owner.Inventory.At(1), Is.SameAs(energy));
+                Assert.That(locker.Storage.StorageEmpty, Is.True);
+                Assert.That(GameObject.Find("Supply storage panel"), Is.Null);
+                yield return null;
+                Assert.That(GameObject.Find("Operate installation").GetComponent<Button>().interactable, Is.False);
+            }
+            finally { Object.DestroyImmediate(accessWall); }
+            yield return null;
+            Click("Operate installation");
             Click("Supply storage deposit 1");
             Click("Supply storage deposit 2");
             Click("Supply storage deposit 3");
@@ -9353,6 +9369,18 @@ namespace TaskForce.Rts.Tests
             Assert.That(command.CancelSelectedTreatment(), Is.True);
             Assert.That(locker.Active, Is.True);
             Click("Recover installation");
+            var recoveryWall = CreateInstallationContactFixture(ally, locker);
+            try
+            {
+                encounter.AdvanceInstallations(Time.timeAsDouble + 2.1, .01f);
+                Assert.That(encounter.InstallationActionLabel(actor), Is.Null);
+                Assert.That(locker.Active, Is.True);
+                Assert.That(ally.Inventory.At(3), Is.Null);
+                Assert.That(encounter.BeginRecovery(actor, locker, Time.timeAsDouble), Is.False);
+            }
+            finally { Object.DestroyImmediate(recoveryWall); }
+            yield return null;
+            Click("Recover installation");
             double recovery = Time.timeAsDouble;
             encounter.AdvanceInstallations(recovery + 1.9, .01f);
             Assert.That(locker.Active, Is.True);
@@ -9383,6 +9411,72 @@ namespace TaskForce.Rts.Tests
             Assert.That(ally.Inventory.At(1).InstanceId, Is.EqualTo(stamina.InstanceId));
             Assert.That(ally.Inventory.At(2), Is.SameAs(restoredKit));
             Assert.That(restoredKit.ReuseReadyAt - Time.timeAsDouble, Is.InRange(110d, 120d));
+        }
+
+        private static GameObject CreateInstallationContactFixture(SquadUnit member, InstalledStructure installation)
+        {
+            var wall = new GameObject("Support contact fixture") { layer = LayerMask.NameToLayer("Obstacle") };
+            var origin = member.transform.position;
+            var target = installation.transform.position;
+            wall.transform.SetPositionAndRotation((origin + target) * .5f + Vector3.up, Quaternion.LookRotation(target - origin));
+            wall.AddComponent<BoxCollider>().size = new Vector3(2, 2, .08f);
+            Physics.SyncTransforms();
+            return wall;
+        }
+
+        [UnityTest]
+        public IEnumerator RecoverySupportNeedsClearContactButKeepsItsRadius(
+            [Values("rest-site", "field-infirmary")] string itemId)
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+            yield return null;
+
+            var member = command.SquadMembers.Single();
+            var actor = member.GetComponent<Combatant>();
+            var point = Map01Probe.CampfirePad;
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(member, point, Vector3.back), Is.True);
+            var item = new ItemInstance(InventoryCatalog.FindPickup(itemId));
+            var kind = item.Definition.Installation.Value;
+            Assert.That(member.Inventory.TryStore(item), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            Assert.That(command.PlaceInventoryFlare(member, 0, item, point), Is.EqualTo(SupplyActionResult.Installing));
+            encounter.AdvanceInstallations(Time.timeAsDouble + item.Definition.Duration + .1, .01f);
+            var installation = encounter.Installations.Single();
+            command.GetComponent<RtsInputController>().SelectInstallation(installation);
+            yield return null;
+            var wall = CreateInstallationContactFixture(member, installation);
+            try
+            {
+                yield return null;
+                Assert.That(encounter.CanUseInstallation(actor, installation), Is.True);
+                Assert.That(GameObject.Find("Recover installation").GetComponent<Button>().interactable, Is.False);
+                Assert.That(encounter.BeginRecovery(actor, installation, Time.timeAsDouble), Is.False);
+                Assert.That(encounter.InstallationRecoveryAt(kind, member.transform.position, Time.timeAsDouble),
+                    Is.EqualTo(EquipmentContent.InstallationRecovery(kind).Rate));
+            }
+            finally { Object.DestroyImmediate(wall); }
+
+            yield return null;
+            Click("Recover installation");
+            var id = installation.EntityId;
+            const string name = "Clear support retrieval";
+            yield return SaveGeneratorAndReturn(profile, name);
+            (command, _) = ContinueGeneratorSave(profile, name);
+            encounter = command.ActiveEncounter;
+            Assert.That(encounter.Installations.Single().EntityId, Is.EqualTo(id));
+            member = command.SquadMembers.Single();
+            Assert.That(encounter.InstallationActionLabel(member.GetComponent<Combatant>()), Is.EqualTo("InstallationRecovering"));
+            encounter.AdvanceInstallations(Time.timeAsDouble + Encounter.InstallationRecoverySeconds + .1, .01f);
+            Assert.That(encounter.Installations, Is.Empty);
+            Assert.That(member.Inventory.At(0).InstanceId, Is.EqualTo(item.InstanceId));
         }
 
         [UnityTest]
