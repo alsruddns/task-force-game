@@ -23,6 +23,7 @@ namespace TaskForce.Rts
         internal UnitInventory Locker { get; private set; } = UnitInventory.CreateStorage();
         internal UnityEngine.Vector3? LockerPoint { get; set; }
         internal FlareVision Reveals { get; } = new();
+        internal HashSet<string> DiscoveredRegions { get; } = new(StringComparer.Ordinal);
         internal DevelopmentBurnExercise BurnExercise { get; private set; } = new();
         internal DevelopmentBioExercises BioExercises { get; private set; } = new();
         internal double Clock { get; private set; }

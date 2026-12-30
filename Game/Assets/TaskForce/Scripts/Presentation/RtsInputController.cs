@@ -213,6 +213,14 @@ namespace TaskForce.Rts
 
         internal event System.Action<SupplyActionResult> InventorySlotUsed;
 
+        internal bool ReadDevelopmentUiPointer(Vector2 position, bool selectPressed, bool movePressed)
+        {
+            if (!command.DevelopmentPointerOverPanel(position)) return false;
+            CancelGesture();
+            command.ReadDevelopmentMapClick(position, selectPressed, movePressed, cameraController);
+            return true;
+        }
+
         private void ReadDevelopmentTrainingInput(Keyboard keys)
         {
             if (command.DevelopmentTrainingActive && Application.isFocused && Pressed(keys, ShortcutAction.Pause))
@@ -233,8 +241,9 @@ namespace TaskForce.Rts
                 return;
             }
             Vector2 position = pointer.ReadValue<Vector2>();
-            bool overPanel = command.DevelopmentPointerOverPanel(position);
-            if (!overPanel && keys?.fKey.wasPressedThisFrame == true && command.Display.Shortcuts.JumpKeyAvailable)
+            if (ReadDevelopmentUiPointer(position, select.WasPressedThisFrame(), moveOrder.WasPressedThisFrame()))
+                return;
+            if (keys?.fKey.wasPressedThisFrame == true && command.Display.Shortcuts.JumpKeyAvailable)
             {
                 if (!command.CancelDevelopmentJump()) command.BeginDevelopmentJump();
                 CancelGesture();
@@ -243,7 +252,7 @@ namespace TaskForce.Rts
             if (command.DevelopmentJumpAiming)
             {
                 if (moveOrder.WasPressedThisFrame()) command.CancelDevelopmentJump();
-                else if (!overPanel && select.WasPressedThisFrame())
+                else if (select.WasPressedThisFrame())
                 {
                     if (TryPickGround(position, out var landing)) command.ConfirmDevelopmentJump(landing);
                     else command.CancelDevelopmentJump();
@@ -253,14 +262,14 @@ namespace TaskForce.Rts
             if (command.DevelopmentBioMarkerAiming)
             {
                 if (moveOrder.WasPressedThisFrame()) command.CancelDevelopmentBioMarker();
-                else if (!overPanel && select.WasPressedThisFrame() && TryPickGround(position, out var markerPoint))
+                else if (select.WasPressedThisFrame() && TryPickGround(position, out var markerPoint))
                     command.ConfirmDevelopmentBioMarker(markerPoint);
                 return;
             }
             if (command.DevelopmentInstallationAiming)
             {
                 if (moveOrder.WasPressedThisFrame()) command.CancelDevelopmentInstallation();
-                else if (!overPanel && select.WasPressedThisFrame() && TryPickGround(position, out var installationPoint))
+                else if (select.WasPressedThisFrame() && TryPickGround(position, out var installationPoint))
                 {
                     var right = cameraController.ViewCamera.transform.right;
                     float yaw = Mathf.Atan2(-right.z, right.x) * Mathf.Rad2Deg;
@@ -271,14 +280,14 @@ namespace TaskForce.Rts
             if (command.DevelopmentSupportAiming)
             {
                 if (moveOrder.WasPressedThisFrame()) command.CancelDevelopmentSupport();
-                else if (!overPanel && select.WasPressedThisFrame() && TryPickGround(position, out var supportPoint))
+                else if (select.WasPressedThisFrame() && TryPickGround(position, out var supportPoint))
                     command.ConfirmDevelopmentSupport(supportPoint);
                 return;
             }
             if (command.DevelopmentSupplyAiming)
             {
                 if (moveOrder.WasPressedThisFrame()) command.CancelDevelopmentSupply();
-                else if (!overPanel && select.WasPressedThisFrame() && TryPickGround(position, out var supplyPoint))
+                else if (select.WasPressedThisFrame() && TryPickGround(position, out var supplyPoint))
                 {
                     var right = cameraController.ViewCamera.transform.right;
                     float yaw = Mathf.Atan2(-right.z, right.x) * Mathf.Rad2Deg;
@@ -286,39 +295,33 @@ namespace TaskForce.Rts
                 }
                 return;
             }
-            if (!overPanel && Pressed(keys, ShortcutAction.Pickup))
+            if (Pressed(keys, ShortcutAction.Pickup))
             {
                 command.TakeDevelopmentSupply();
                 return;
             }
-            if (!overPanel)
-            {
-                cameraController.Tilt(tilt.ReadValue<float>());
-                int zoom = (ZoomPressed(keys, ShortcutAction.ZoomIn, zoomIn) ? 1 : 0) -
-                    (ZoomPressed(keys, ShortcutAction.ZoomOut, zoomOut) ? 1 : 0);
-                if (zoom != 0) cameraController.Zoom(zoom);
-                if (toggleSprint.WasPressedThisFrame()) command.ToggleDevelopmentSprint();
-            }
-            ReadCameraMotion(keys, position, null, overPanel);
+            cameraController.Tilt(tilt.ReadValue<float>());
+            int zoom = (ZoomPressed(keys, ShortcutAction.ZoomIn, zoomIn) ? 1 : 0) -
+                (ZoomPressed(keys, ShortcutAction.ZoomOut, zoomOut) ? 1 : 0);
+            if (zoom != 0) cameraController.Zoom(zoom);
+            if (toggleSprint.WasPressedThisFrame()) command.ToggleDevelopmentSprint();
+            ReadCameraMotion(keys, position, null, false);
             if (select.WasPressedThisFrame())
             {
-                selecting = !overPanel;
+                selecting = true;
                 start = position;
                 toggleSelection = QueueModifierHeld;
             }
             if (selecting && select.IsPressed() && IsDrag(position)) selectionBox.Show(start, position);
             if (selecting && select.WasReleasedThisFrame())
             {
-                if (!overPanel)
-                {
-                    if (IsDrag(position))
-                        selection.SelectRectangle(cameraController.ViewCamera, SelectionGeometry.ScreenRect(start, position), toggleSelection);
-                    else
-                        selection.SelectSingle(PickUnit(position), toggleSelection);
-                }
+                if (IsDrag(position))
+                    selection.SelectRectangle(cameraController.ViewCamera, SelectionGeometry.ScreenRect(start, position), toggleSelection);
+                else
+                    selection.SelectSingle(PickUnit(position), toggleSelection);
                 CancelGesture();
             }
-            if (!overPanel && moveOrder.WasPressedThisFrame())
+            if (moveOrder.WasPressedThisFrame())
             {
                 if (TryPickGround(position, out var point))
                 {

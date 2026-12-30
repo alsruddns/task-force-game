@@ -373,7 +373,7 @@ namespace TaskForce.Rts
         }
 
 
-        private static string WeatherRegionName(string id, bool korean)
+        internal static string WeatherRegionName(string id, bool korean)
         {
             string key = id switch
             {

@@ -52,7 +52,14 @@ namespace TaskForce.Rts
         internal IReadOnlyList<SquadUnit> DevelopmentTrainingUnits => trainingUnits;
         internal bool DevelopmentExperienceFocused => developmentPanel is
             { TrainingExperienceFocused: true } or { TrainingCheckpointFieldFocused: true };
-        internal bool DevelopmentPointerOverPanel(Vector2 position) => developmentPanel?.ContainsPointer(position) == true;
+        internal bool DevelopmentPointerOverPanel(Vector2 position) =>
+            developmentPanel?.ContainsPointer(position) == true || developmentPanel?.IsOverDevelopmentMap(position) == true;
+
+        internal void ReadDevelopmentMapClick(Vector2 position, bool select, bool move, RtsCameraController camera)
+        {
+            if (developmentPanel?.IsOverDevelopmentMap(position) == true)
+                developmentPanel.ReadDevelopmentMapClick(position, select, move, camera);
+        }
 
         internal DevelopmentRosterPanel OpenDevelopmentRoster()
         {
@@ -142,6 +149,7 @@ namespace TaskForce.Rts
 
             selection.SelectionChanged += SyncDevelopmentSelection;
             SelectDevelopmentMember(roster.Selected?.Member ?? roster.Formation.Leader);
+            InitializeDevelopmentMap();
             ApplySceneLighting();
             return true;
         }
@@ -217,6 +225,7 @@ namespace TaskForce.Rts
             }
             trainingOriginals.Clear();
             trainingUnits.Clear();
+            developmentMapRegions.Clear();
             trainingRoster = null;
             ApplySceneLighting();
             Time.timeScale = 0;

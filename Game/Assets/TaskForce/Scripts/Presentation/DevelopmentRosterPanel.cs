@@ -73,6 +73,7 @@ namespace TaskForce.Rts
                 {
                     command.AdvanceDevelopmentInstallations();
                     command.AdvanceDevelopmentSupply();
+                    command.UpdateDevelopmentDiscovery();
                 }
             }
         }
@@ -97,6 +98,7 @@ namespace TaskForce.Rts
                 DrawSupplyWorld();
                 DrawBioExerciseWorld();
                 DrawExpeditionMarker();
+                DrawDevelopmentMap();
             }
             var color = GUI.color;
             GUI.color = new Color(.055f, .08f, .105f);
