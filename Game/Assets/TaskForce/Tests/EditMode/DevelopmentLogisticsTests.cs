@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using Random = System.Random;
@@ -8,6 +9,47 @@ namespace TaskForce.Rts.Tests
 {
     public sealed class DevelopmentLogisticsTests
     {
+        [Test]
+        public void SharedStorageWithdrawalUsesRecipientStackLimit()
+        {
+            var logistics = new DevelopmentLogistics();
+            var ordinary = new UnitInventory("rifleman", new CombatArmor());
+            var locker = UnitInventory.CreateStorage();
+            var recovery = InventoryCatalog.FindPickup("energy");
+            logistics.Progression.AwardExperience(1000);
+            for (int rank = 0; rank < 3; rank++)
+                Assert.That(logistics.Progression.InvestSkill(GrowthSkill.Q, rank), Is.EqualTo(InvestmentResult.Applied));
+
+            for (int i = 0; i < recovery.StackLimit; i++)
+            {
+                Assert.That(logistics.Inventory.TryStore(new ItemInstance(recovery)), Is.True);
+                Assert.That(ordinary.TryStore(new ItemInstance(recovery)), Is.True);
+            }
+            var logisticsItem = new ItemInstance(recovery);
+            var ordinaryItem = new ItemInstance(recovery);
+            Assert.That(locker.TryStore(logisticsItem), Is.True);
+            Assert.That(locker.TryStore(ordinaryItem), Is.True);
+            Assert.That(locker.TransferStorageItem(logistics.Inventory, 0), Is.True);
+            Assert.That(locker.TransferStorageItem(ordinary, 0), Is.True);
+            Assert.That(locker.StorageEmpty, Is.True);
+            Assert.That(logistics.Inventory.Quantity(0), Is.EqualTo(recovery.StackLimit + 1));
+            Assert.That(logistics.Inventory.ItemsAt(0), Does.Contain(logisticsItem));
+            Assert.That(ordinary.Quantity(0), Is.EqualTo(recovery.StackLimit));
+            Assert.That(ordinary.At(1), Is.SameAs(ordinaryItem));
+            Assert.That(logistics.Inventory.ReserveLimit, Is.EqualTo(UnitInventory.StandardReserveLimit + 10));
+            Assert.That(ordinary.ReserveLimit, Is.EqualTo(UnitInventory.StandardReserveLimit));
+
+            var progress = UnitProgression.FromCheckpoint(logistics.Progression.CaptureProgress());
+            var resumed = UnitInventory.FromCheckpoint(logistics.Inventory.CaptureInventory(0),
+                DevelopmentRoleCatalog.LogisticsRoleId, false, false, InventoryCatalog.FindPickup, new HashSet<Guid>(), 20, progress);
+            Assert.That(resumed, Is.Not.Null);
+            Assert.That(resumed.TransferStorageItem(locker, 0), Is.True);
+            Assert.That(resumed.Quantity(0), Is.EqualTo(recovery.StackLimit));
+            Assert.That(locker.TransferStorageItem(resumed, 0), Is.True);
+            Assert.That(resumed.Quantity(0), Is.EqualTo(recovery.StackLimit + 1));
+            Assert.That(resumed.ItemsAt(0).Any(item => item.InstanceId == logisticsItem.InstanceId), Is.True);
+        }
+
         [Test]
         public void GeneralInventoryUsesLogisticsRankForStacksOverloadAndRestore()
         {

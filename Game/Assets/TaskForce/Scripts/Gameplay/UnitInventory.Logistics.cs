@@ -4,6 +4,27 @@ using System.Linq;
 
 namespace TaskForce.Rts
 {
+    internal static class SupplyTrainingRules
+    {
+        internal static (int Reserve, int BasicStack) Bonuses(int rank) => rank switch
+        {
+            1 => (5, 0),
+            2 => (10, 0),
+            3 => (10, 1),
+            4 => (10, 2),
+            _ => default
+        };
+
+        internal static int StackBonus(ItemDefinition item, int rank)
+        {
+            int bonus = Bonuses(rank).BasicStack;
+            if (bonus == 0 || item.Kind is ItemKind.Magazine or ItemKind.MagazineBox) return 0;
+            foreach (var supply in FarmPolicy.ApprovedBasicSupplies)
+                if (supply.id == item.Id) return bonus;
+            return 0;
+        }
+    }
+
     internal sealed partial class UnitInventory
     {
         internal const float TransferDistance = 9;
@@ -28,7 +49,7 @@ namespace TaskForce.Rts
 
         internal int ReserveLimit => StandardReserveLimit +
             Math.Max(bandolier ? BandolierReserveLimit - StandardReserveLimit : 0, (int)Passive(ItemEffect.Backpack)) +
-            DevelopmentLogistics.ReserveBonus(developmentLogisticsProgress?.SkillRank(GrowthSkill.Q) ?? 0);
+            SupplyTrainingRules.Bonuses(SupplyTrainingRank).Reserve;
         internal int Overload => Math.Max(0, ReserveCount - ReserveLimit);
 
         internal float Passive(ItemEffect effect) => ActivePassiveItem(effect)?.Definition.Magnitude ?? 0;
@@ -136,7 +157,7 @@ namespace TaskForce.Rts
             if (!HasEquipmentSlots || IsUsing) return false;
             var ordered = slots.Take(generalCount).SelectMany(items => items)
                 .OrderBy(item => item.Definition.Id, StringComparer.Ordinal).ToArray();
-            var planned = new UnitInventory(generalCount, slots.Length, role, logisticsProgress: developmentLogisticsProgress);
+            var planned = new UnitInventory(generalCount, slots.Length, role, supplyTraining: supplyTraining);
             foreach (var item in ordered)
             {
                 int slot = planned.FindSupplySpace(item.Definition);
@@ -237,7 +258,7 @@ namespace TaskForce.Rts
 
         internal int GeneralStackLimit(ItemDefinition definition) =>
             HasEquipmentSlots || isStorage || sandboxPack || isCargo
-                ? definition.StackLimit + DevelopmentLogistics.StackBonus(definition, developmentLogisticsProgress?.SkillRank(GrowthSkill.Q) ?? 0)
+                ? definition.StackLimit + SupplyTrainingRules.StackBonus(definition, SupplyTrainingRank)
                 : 1;
 
         private void StoreMagazine(ItemInstance item)

@@ -9,7 +9,8 @@ namespace TaskForce.Rts
         private const double UseSeconds = 1;
         private readonly List<ItemInstance>[] slots;
         private readonly string role;
-        private readonly UnitProgression developmentLogisticsProgress;
+        private readonly UnitProgression supplyTraining;
+        private int SupplyTrainingRank => supplyTraining?.SkillRank(GrowthSkill.Q) ?? 0;
         private readonly int generalCount;
         private readonly bool recoverNewBoxes, bandolier;
         internal int MagazineCapacityBonus => bandolier ? 50 : 0;
@@ -88,7 +89,7 @@ namespace TaskForce.Rts
 
         internal static UnitInventory CreateDevelopmentLogistics(UnitProgression progression) =>
             new(GeneralSlots, SlotCount, DevelopmentRoleCatalog.LogisticsRoleId,
-                logisticsProgress: progression ?? throw new ArgumentNullException(nameof(progression)));
+                supplyTraining: progression ?? throw new ArgumentNullException(nameof(progression)));
 
         internal UnitInventory(string role, CombatArmor startingArmor, bool recoverNewBoxes = false, bool bandolier = false) :
             this(GeneralSlots, SlotCount, role ?? "rifleman")
@@ -105,9 +106,9 @@ namespace TaskForce.Rts
         }
 
         private UnitInventory(int generalCount, int total, string role, bool recoverNewBoxes = false, bool bandolier = false,
-            bool isStorage = false, bool sandboxPack = false, bool isCargo = false, UnitProgression logisticsProgress = null)
+            bool isStorage = false, bool sandboxPack = false, bool isCargo = false, UnitProgression supplyTraining = null)
         {
-            developmentLogisticsProgress = logisticsProgress;
+            this.supplyTraining = supplyTraining;
             this.isStorage = isStorage;
             this.sandboxPack = sandboxPack;
             this.isCargo = isCargo;

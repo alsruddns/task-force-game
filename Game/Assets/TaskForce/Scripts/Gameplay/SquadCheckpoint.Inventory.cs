@@ -161,7 +161,7 @@ namespace TaskForce.Rts
                 (data.suppressedRecovery & ~RecoveryItem.All) != 0 ||
                 !CheckpointNumber.Time(data.useRemaining) ||
                 (data.pendingSlot < 0 && (data.useRemaining != 0 || data.automaticRecoveryPending != RecoveryItem.None))) return null;
-            var result = new UnitInventory(GeneralSlots, SlotCount, role, recover, bandolier, logisticsProgress: developmentLogistics);
+            var result = new UnitInventory(GeneralSlots, SlotCount, role, recover, bandolier, supplyTraining: developmentLogistics);
             for (int slot = 0; slot < SlotCount; slot++)
             {
                 var saved = data.slots[slot]?.items;

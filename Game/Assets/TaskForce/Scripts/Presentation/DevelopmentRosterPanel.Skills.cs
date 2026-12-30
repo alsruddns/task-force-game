@@ -394,7 +394,7 @@ namespace TaskForce.Rts
                 if (member.Logistics != null)
                 {
                     int rank = member.Progression.SkillRank(slot);
-                    int reserve = DevelopmentLogistics.ReserveBonus(rank), stack = DevelopmentLogistics.BasicStackBonus(rank);
+                    var (reserve, stack) = SupplyTrainingRules.Bonuses(rank);
                     return Local($"\n과적 기준 +{reserve} · 기본 소모품 중첩 +{stack}",
                         $"\nLoad threshold +{reserve} · Basic supply stack +{stack}");
                 }
