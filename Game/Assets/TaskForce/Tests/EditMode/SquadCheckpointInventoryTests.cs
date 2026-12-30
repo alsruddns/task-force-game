@@ -238,6 +238,33 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void InstantPointItemDefinitionsKeepOtherSavedUseTimers()
+        {
+            var marker = InventoryCatalog.FindPickup("flare");
+            var tool = InventoryCatalog.FindPickup("flare-tool");
+            var energy = InventoryCatalog.FindPickup("energy");
+            Assert.That(marker.UseTime, Is.Zero);
+            Assert.That(tool.UseTime, Is.Zero);
+            Assert.That(energy.UseTime, Is.EqualTo(.5f));
+
+            var inventory = new UnitInventory("rifleman", new CombatArmor());
+            var item = new ItemInstance(marker);
+            Assert.That(inventory.TryStore(item), Is.True);
+            Assert.That(inventory.TryStore(new ItemInstance(energy)), Is.True);
+            var saved = inventory.CaptureInventory(20);
+            saved.pendingSlot = 1;
+            saved.useRemaining = .25;
+            var restored = UnitInventory.FromCheckpoint(saved, "rifleman", false, false, Find, new HashSet<Guid>(), 100);
+            Assert.That(restored.At(0).InstanceId, Is.EqualTo(item.InstanceId));
+            var restoredTimer = restored.CaptureInventory(100);
+            Assert.That(restoredTimer.pendingSlot, Is.EqualTo(1));
+            Assert.That(restoredTimer.useRemaining, Is.EqualTo(.25));
+            Assert.That(restored.CancelUse(), Is.True);
+            Assert.That(restored.Count("energy"), Is.EqualTo(1));
+            Assert.That(restored.Count("flare"), Is.EqualTo(1));
+        }
+
+        [Test]
         public void FuelCargoKeepsTwoPerNewStackAndRestoresExistingIds()
         {
             var definition = InventoryCatalog.FindPickup("fuel");

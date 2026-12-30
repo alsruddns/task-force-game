@@ -4326,6 +4326,38 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator InstantPointItemConsumesOnlyOneOnAcceptedInventoryCallback()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+
+            var unit = command.SquadMembers.Single();
+            var actor = unit.GetComponent<Combatant>();
+            var inventory = unit.Inventory;
+            var marker = InventoryCatalog.FindPickup("flare");
+            var first = new ItemInstance(marker);
+            var second = new ItemInstance(marker);
+            Assert.That(inventory.TryStore(first), Is.True);
+            Assert.That(inventory.TryStore(second), Is.True);
+
+            // Reject and accept a neutral inventory callback. No world interaction is invoked.
+            Assert.That(inventory.TryUsePointItem(actor, 0, first, _ => false), Is.False);
+            Assert.That(inventory.ItemsAt(0), Is.EqualTo(new[] { first, second }));
+            Assert.That(inventory.IsUsing, Is.False);
+            Assert.That(inventory.TryUsePointItem(actor, 0, first, _ => true), Is.True);
+            Assert.That(inventory.ItemsAt(0), Is.EqualTo(new[] { second }));
+            Assert.That(inventory.IsUsing, Is.False);
+            Assert.That(inventory.CaptureInventory(Time.timeAsDouble).useRemaining, Is.Zero);
+            Assert.That(inventory.TryUsePointItem(actor, 0, first,
+                _ => throw new InvalidOperationException("The consumed item cannot be committed again.")), Is.False);
+            Assert.That(inventory.At(0), Is.SameAs(second));
+        }
+
+        [UnityTest]
         public IEnumerator MedicalKitHudSeparatesRecipientEffectFromTransferredCooldown()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
