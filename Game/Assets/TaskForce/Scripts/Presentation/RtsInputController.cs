@@ -247,7 +247,11 @@ namespace TaskForce.Rts
             {
                 if (moveOrder.WasPressedThisFrame()) command.CancelDevelopmentSupply();
                 else if (!overPanel && select.WasPressedThisFrame() && TryPickGround(position, out var supplyPoint))
-                    command.ConfirmDevelopmentSupply(supplyPoint);
+                {
+                    var right = cameraController.ViewCamera.transform.right;
+                    float yaw = Mathf.Atan2(-right.z, right.x) * Mathf.Rad2Deg;
+                    command.ConfirmDevelopmentSupply(supplyPoint, yaw: yaw);
+                }
                 return;
             }
             if (!overPanel && Pressed(keys, ShortcutAction.Pickup))

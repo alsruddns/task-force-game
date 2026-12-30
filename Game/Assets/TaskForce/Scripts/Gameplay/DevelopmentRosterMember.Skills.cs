@@ -101,7 +101,7 @@ namespace TaskForce.Rts
             {
                 double cooldown = logistics.SupplyCooldown(slot, clock);
                 return new(action, logistics.SupplyPending ? SkillResult.Preparing :
-                    cooldown > 0 ? SkillResult.Cooldown : Energy < (slot == GrowthSkill.W ? 60 : 70)
+                    cooldown > 0 ? SkillResult.Cooldown : Energy < DevelopmentLogistics.SupplyCost(slot)
                     ? SkillResult.Energy : SkillResult.None, cooldown);
             }
             var (cost, remaining, active) = ActionResources(action);
@@ -152,7 +152,7 @@ namespace TaskForce.Rts
                 return DevelopmentAction.Passive;
             }
             if (slot == GrowthSkill.Q) return DevelopmentAction.Passive;
-            if (logistics != null && slot is GrowthSkill.W or GrowthSkill.E) return DevelopmentAction.SupplyRequest;
+            if (logistics != null && DevelopmentLogistics.IsSupplySkill(slot)) return DevelopmentAction.SupplyRequest;
             return (role, slot) switch
             {
                 ("pyro-specialist", GrowthSkill.W) => DevelopmentAction.PyroShield,

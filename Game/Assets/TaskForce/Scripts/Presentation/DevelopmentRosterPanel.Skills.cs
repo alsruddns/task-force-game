@@ -38,7 +38,10 @@ namespace TaskForce.Rts
                 if (result == InvestmentResult.Applied && member.Progression.SkillPoints == 0) investmentOwner = null;
             }
             else if (member.ReadSkill(slot.Value) is { Action: DevelopmentAction.SupplyRequest, Block: SkillResult.None })
-                message = command.BeginDevelopmentSupply(slot.Value) ? Local("맵에서 보급 위치를 선택하세요.", "Choose a supply location on the map.")
+                message = command.BeginDevelopmentSupply(slot.Value)
+                    ? slot == GrowthSkill.R
+                        ? Local("훈련용 장비를 먼저 선택하세요.", "Choose a training item first.")
+                        : Local("맵에서 보급 위치를 선택하세요.", "Choose a supply location on the map.")
                     : SkillMessage(SkillResult.Blocked);
             else if (member.ReadSkill(slot.Value) is { Block: SkillResult.None, Action: DevelopmentAction.Binoculars or DevelopmentAction.FloorMove or DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise or DevelopmentAction.InfiltrationExercise })
                 message = command.BeginDevelopmentSupport(slot.Value)

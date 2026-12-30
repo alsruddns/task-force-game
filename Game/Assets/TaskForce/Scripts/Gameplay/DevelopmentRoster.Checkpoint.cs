@@ -7,7 +7,7 @@ namespace TaskForce.Rts
 {
     internal sealed class DevelopmentTrainingCheckpoint
     {
-        internal const string Format = "qa16-training:10";
+        internal const string Format = "qa16-training:11";
         internal string Kind = Format, TeamName;
         internal int Leader, Inspected;
         internal DevelopmentMemberSnapshot[] Members;
@@ -84,7 +84,7 @@ namespace TaskForce.Rts
                 var member = roster.Formation.Members[^1];
                 if (string.IsNullOrWhiteSpace(row.Name) || !member.TryRename(row.Name)) return null;
                 var state = DevelopmentRosterMember.RestoreMember(row, member, roster.Design(row.Role), stamina,
-                    resolve, ids, validPoint);
+                    resolve, ids, validPoint, environment.Elapsed);
                 if (state == null) return null;
                 roster.states.Add(row.Id, state);
             }
@@ -119,11 +119,18 @@ namespace TaskForce.Rts
                 foreach (var crate in snapshots)
                 {
                     if (crate?.Valid != true || crate.source != source ||
-                        (source is not (SupplySource.ScheduledFarmQa or SupplySource.Dropped) && crate.storage != SupplyStorage.Loose) ||
+                        (source == SupplySource.Fixed && crate.storage != SupplyStorage.Loose) ||
                         !validPoint(crate.position) || !UniqueId(crate.id, ids)) return false;
                     var items = crate.items.Select(item => ItemInstance.FromCheckpoint(item, resolve, ids, 0, 0)).ToArray();
                     if (items.Any(item => item == null || !item.Definition.SameDefinition(items[0].Definition)) ||
                         (source == SupplySource.Fixed && !UnitCommand.DevelopmentFixedItem(items[0].Definition))) return false;
+                    if (source == SupplySource.RadioSupport)
+                    {
+                        var definition = items[0].Definition;
+                        bool gear = DevelopmentSupplySchedule.AllowsGearRequest(definition.Id, environment.Elapsed);
+                        var expected = gear && definition.Kind == ItemKind.Armor ? SupplyStorage.Equipment : SupplyStorage.Loose;
+                        if (crate.storage != expected || (gear && items.Length != 1)) return false;
+                    }
                     if (source == SupplySource.ScheduledFarmQa &&
                         (!DevelopmentSupplySchedule.Allows(items[0].Definition) || !roster.SupplySchedule.IsStation(crate.position) ||
                          crate.storage != (items[0].Definition.Kind == ItemKind.Armor ? SupplyStorage.Equipment : SupplyStorage.Loose)))
@@ -175,7 +182,7 @@ namespace TaskForce.Rts
 
         internal static DevelopmentRosterMember RestoreMember(DevelopmentMemberSnapshot row, SquadFormation.Member member,
             DevelopmentRole design, float stamina, Func<string, ItemDefinition> resolve, HashSet<Guid> ids,
-            Func<Vector3, bool> validPoint)
+            Func<Vector3, bool> validPoint, double trainingElapsed)
         {
             if (!float.IsFinite(row.Stamina) || row.Stamina < 0 || !CheckpointNumber.Time(row.FloorMoveRemaining) ||
                 row.FloorMoveRemaining > 45 || (row.FloorMoveRemaining > 0 && row.Role != "infiltration-specialist"))
@@ -210,7 +217,7 @@ namespace TaskForce.Rts
             if (row.Support != null && (state.support = DevelopmentSupportState.Restore(row.Support, 0, healthBonus, gear)) == null) return null;
             if (row.Demolition != null && (state.demolition = DevelopmentDemolition.Restore(row.Demolition, 0, healthBonus, gear)) == null) return null;
             if (row.Logistics != null && (state.logistics = DevelopmentLogistics.Restore(row.Logistics,
-                logisticsProgress, inventory, validPoint, healthBonus, gear)) == null) return null;
+                logisticsProgress, inventory, validPoint, healthBonus, gear, trainingElapsed)) == null) return null;
             state.Progression = state.vitals?.Progression ?? state.support?.Progression ?? state.demolition?.Progression ??
                 logisticsProgress ?? UnitProgression.FromCheckpoint(row.Progress);
             if (state.Progression == null) return null;

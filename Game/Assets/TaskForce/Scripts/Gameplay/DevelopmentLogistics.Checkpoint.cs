@@ -15,6 +15,7 @@ namespace TaskForce.Rts
                 SelfAid = selfAid.Capture("self-aid", now), Transfer = AutoTransferEnabled,
                 TransferRemaining = CheckpointNumber.Remaining(nextTransfer, now),
                 WRemaining = SupplyCooldown(GrowthSkill.W, now), ERemaining = SupplyCooldown(GrowthSkill.E, now),
+                RRemaining = SupplyCooldown(GrowthSkill.R, now),
                 Pending = order == null ? null : new DevelopmentSupplyOrderCheckpoint
                 {
                     Slot = order.Slot, Cost = order.Cost, Cooldown = order.Cooldown,
@@ -31,7 +32,7 @@ namespace TaskForce.Rts
         }
 
         internal static DevelopmentLogistics Restore(DevelopmentLogisticsCheckpoint saved,
-            UnitProgression progress, UnitInventory inventory, Func<Vector3, bool> validPoint, int healthEnhancement = 0, DevelopmentEnergyGear gear = default)
+            UnitProgression progress, UnitInventory inventory, Func<Vector3, bool> validPoint, int healthEnhancement = 0, DevelopmentEnergyGear gear = default, double trainingElapsed = 0)
         {
             if (saved == null || !CheckpointNumber.Time(saved.Energy) ||
                 !CheckpointNumber.Time(saved.TransferRemaining) || saved.TransferRemaining > TransferInterval ||
@@ -40,7 +41,9 @@ namespace TaskForce.Rts
                 !CheckpointNumber.Time(saved.WRemaining) || saved.WRemaining > 180 ||
                 !CheckpointNumber.Time(saved.ERemaining) || saved.ERemaining > 180 ||
                 (saved.WRemaining > 0 && progress.SkillRank(GrowthSkill.W) == 0) ||
-                (saved.ERemaining > 0 && progress.SkillRank(GrowthSkill.E) == 0)) return null;
+                (saved.ERemaining > 0 && progress.SkillRank(GrowthSkill.E) == 0) ||
+                !CheckpointNumber.Time(saved.RRemaining) || saved.RRemaining > 300 ||
+                (saved.RRemaining > 0 && progress.SkillRank(GrowthSkill.R) == 0)) return null;
 
             var state = new DevelopmentLogistics(progress, inventory)
             {
@@ -53,17 +56,26 @@ namespace TaskForce.Rts
             if (state.selfAid == null) return null;
             state.readyAt[(int)GrowthSkill.W] = saved.WRemaining;
             state.readyAt[(int)GrowthSkill.E] = saved.ERemaining;
+            state.readyAt[(int)GrowthSkill.R] = saved.RRemaining;
             var order = saved.Pending;
             if (order == null) return state;
-            if (order.Slot is not (GrowthSkill.W or GrowthSkill.E) || progress.SkillRank(order.Slot) == 0 ||
-                state.readyAt[(int)order.Slot] > 0 || order.Cost != (order.Slot == GrowthSkill.W ? 60 : 70) ||
+            if (!IsSupplySkill(order.Slot) || progress.SkillRank(order.Slot) == 0 ||
+                state.readyAt[(int)order.Slot] > 0 || order.Cost != SupplyCost(order.Slot) ||
                 !CheckpointNumber.Time(order.Remaining) || order.Remaining > SupplyDelay ||
-                !double.IsFinite(order.Cooldown) || order.Cooldown < 102 || order.Cooldown > 180 ||
-                !validPoint(order.Landing) || order.Contents?.Length != (order.Slot == GrowthSkill.W ? 3 : 2))
-                return null;
-            var pool = order.Slot == GrowthSkill.W ? FarmPolicy.ApprovedBasicSupplies : FarmPolicy.ApprovedSpecialSupplies;
-            if (order.Contents.Any(item => !pool.Any(entry => entry.id == item.Id && entry.quantity == item.Quantity)))
-                return null;
+                !double.IsFinite(order.Cooldown) || !validPoint(order.Landing)) return null;
+            if (order.Slot == GrowthSkill.R)
+            {
+                if (order.Cooldown < 204 || order.Cooldown > 300 || order.Contents?.Length != 1 ||
+                    order.Contents[0].Quantity != 1 ||
+                    !DevelopmentSupplySchedule.AllowsGearRequest(order.Contents[0].Id, trainingElapsed)) return null;
+            }
+            else
+            {
+                var pool = order.Slot == GrowthSkill.W ? FarmPolicy.ApprovedBasicSupplies : FarmPolicy.ApprovedSpecialSupplies;
+                if (order.Cooldown < 102 || order.Cooldown > 180 ||
+                    order.Contents?.Length != (order.Slot == GrowthSkill.W ? 3 : 2) ||
+                    order.Contents.Any(item => !pool.Any(entry => entry.id == item.Id && entry.quantity == item.Quantity))) return null;
+            }
             state.pending = new PendingSupply
             {
                 Slot = order.Slot, Cost = order.Cost, Cooldown = order.Cooldown,
@@ -76,7 +88,7 @@ namespace TaskForce.Rts
     internal sealed class DevelopmentLogisticsCheckpoint
     {
         internal ProgressCheckpoint Progress;
-        internal double Energy, Health, WRemaining, ERemaining, TransferRemaining;
+        internal double Energy, Health, WRemaining, ERemaining, RRemaining, TransferRemaining;
         internal RechargeCheckpoint SelfAid;
         internal bool Transfer;
         internal DevelopmentSupplyOrderCheckpoint Pending;

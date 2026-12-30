@@ -9,18 +9,32 @@ namespace TaskForce.Rts
         {
             var schedule = roster.SupplySchedule;
             double elapsed = roster.Environment.Elapsed;
-            int tier = elapsed < ScheduledLootSession.TierTwoAt ? 1 : elapsed < ScheduledLootSession.TierThreeAt ? 2 : 3;
+            int tier = DevelopmentSupplySchedule.MaximumTierAt(elapsed);
             int remaining = (int)System.Math.Ceiling(schedule.NextSeconds - elapsed);
             GUILayout.Label($"{Local("훈련 정기 보급", "Training supply rotation")} · LV{tier} · " +
                 $"{Local("다음", "Next")} {UiText.MinutesSeconds(remaining)}");
             GUILayout.Label(Local("고정 지점에 허용 품목만 생성합니다.", "Only permitted items drop at fixed sites."));
-            if (command.DevelopmentSupplyAiming)
+            if (command.DevelopmentGearRequestChoosing)
             {
+                GUILayout.Label(Local("훈련용 장비 1개를 직접 선택하세요. 무작위 지급은 보류 중입니다.",
+                    "Choose one training item. Random delivery is pending."));
+                foreach (var choice in command.DevelopmentGearRequestChoices)
+                {
+                    if (GUILayout.Button($"LV{choice.Tier} · {GearRequestName(choice.Id)}"))
+                        command.SelectDevelopmentGearRequest(choice.Id);
+                }
+                if (GUILayout.Button(Local("장비 선택 취소", "Cancel gear selection"))) command.CancelDevelopmentSupply();
+            }
+            else if (command.DevelopmentSupplyAiming)
+            {
+                if (command.DevelopmentGearRequestSelected is string selected)
+                    GUILayout.Label(GearRequestName(selected));
                 GUILayout.Label(Local("맵 좌클릭 위치 지정 · 우클릭 또는 Esc 취소", "Left click a map location · right click or Esc to cancel"));
                 if (GUILayout.Button(Local("지정 취소", "Cancel location"))) command.CancelDevelopmentSupply();
             }
             else if (member.Logistics?.SupplyPending == true)
             {
+                if (member.Logistics.PendingGearId is string gearId) GUILayout.Label(GearRequestName(gearId));
                 GUILayout.Label($"{Local("보급 도착", "Supplies arrive in")} {member.Logistics.SupplyRemaining(member.Clock):0.0}s");
                 if (GUILayout.Button(Local("보급 취소", "Cancel delivery"))) command.CancelDevelopmentSupply();
             }
@@ -43,6 +57,9 @@ namespace TaskForce.Rts
                 });
             }
         }
+
+        private static string GearRequestName(string id) =>
+            InventoryCatalog.FindPickup(id) is ItemDefinition item ? UiText.Get(item.LabelKey) : id;
 
         private void DrawSupplyWorld()
         {

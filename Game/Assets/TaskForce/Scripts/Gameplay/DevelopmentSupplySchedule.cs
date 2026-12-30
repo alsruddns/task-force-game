@@ -33,6 +33,16 @@ namespace TaskForce.Rts
         internal static bool Allows(ItemDefinition item) => item != null &&
             (UnitInventory.IsDevelopmentConsumable(item) || IsTrainingGear(item.Id) || IsTrainingArmor(item.Id));
 
+        internal static int MaximumTierAt(double elapsed) =>
+            elapsed < ScheduledLootSession.TierTwoAt ? 1 : elapsed < ScheduledLootSession.TierThreeAt ? 2 : 3;
+
+        internal static IEnumerable<LootCandidate> GearRequestChoices(double elapsed) =>
+            Catalog.Where(candidate => candidate.Tier <= MaximumTierAt(elapsed) &&
+                (IsTrainingArmor(candidate.Id) || candidate.Id is "gear.backpack" or "gear.energy"));
+
+        internal static bool AllowsGearRequest(string id, double elapsed) =>
+            GearRequestChoices(elapsed).Any(candidate => candidate.Id == id);
+
         private static int Seed(DevelopmentEnvironment environment) => environment.Capture().Seed ^ SeedSalt;
 
         private DevelopmentSupplySchedule(ScheduledLootSession rolls, Map01Layout map, Vector3[] stations,

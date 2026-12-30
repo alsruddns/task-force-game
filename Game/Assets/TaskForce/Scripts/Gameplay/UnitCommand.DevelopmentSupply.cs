@@ -7,11 +7,17 @@ namespace TaskForce.Rts
 {
     public sealed partial class UnitCommand
     {
-        private (DevelopmentRosterMember Owner, GrowthSkill Slot)? supplyAim;
+        private (DevelopmentRosterMember Owner, GrowthSkill Slot, string GearId)? supplyAim;
         private MapFloorRules ownedDevelopmentSupplyFloors;
         private MapFloorRules DevelopmentSupplyFloors => FloorRules ?? ownedDevelopmentSupplyFloors;
         private readonly System.Random trainingSupplyRandom = new();
         internal bool DevelopmentSupplyAiming => supplyAim.HasValue && supplyAim.Value.Owner == DevelopmentSkillMember;
+        internal bool DevelopmentGearRequestChoosing => DevelopmentSupplyAiming &&
+            supplyAim.Value.Slot == GrowthSkill.R && supplyAim.Value.GearId == null;
+        internal string DevelopmentGearRequestSelected => DevelopmentSupplyAiming ? supplyAim.Value.GearId : null;
+        internal IEnumerable<LootCandidate> DevelopmentGearRequestChoices =>
+            DevelopmentSupplySchedule.GearRequestChoices(TrainingEnvironment?.Elapsed ?? 0);
+
         internal IReadOnlyList<SupplyCrate> DevelopmentSupplies => trainingRoster?.TrainingSupplies as IReadOnlyList<SupplyCrate>
             ?? Array.Empty<SupplyCrate>();
         internal SupplyActionResult? DevelopmentPickupResult { get; private set; }
@@ -37,22 +43,45 @@ namespace TaskForce.Rts
         internal bool BeginDevelopmentSupply(GrowthSkill slot)
         {
             var member = DevelopmentSkillMember;
-            if (member?.Logistics == null || slot is not (GrowthSkill.W or GrowthSkill.E) ||
+            if (DevelopmentTrainingPaused || member?.Logistics == null || !DevelopmentLogistics.IsSupplySkill(slot) ||
                 member.ReadSkill(slot).Block != SkillResult.None) return false;
             ClearDevelopmentPointAim();
-            supplyAim = (member, slot);
+            supplyAim = (member, slot, null);
             return true;
         }
 
-        internal bool ConfirmDevelopmentSupply(Vector3 point, System.Random random = null)
+        internal bool SelectDevelopmentGearRequest(string id)
         {
-            if (!DevelopmentSupplyAiming) return false;
-            var (member, slot) = supplyAim.Value;
+            if (DevelopmentTrainingPaused || !DevelopmentGearRequestChoosing ||
+                !DevelopmentSupplySchedule.AllowsGearRequest(id, TrainingEnvironment.Elapsed)) return false;
+            supplyAim = (supplyAim.Value.Owner, GrowthSkill.R, id);
+            return true;
+        }
+
+        internal bool ConfirmDevelopmentSupply(Vector3 point, System.Random random = null, float yaw = 0)
+        {
+            if (!DevelopmentSupplyAiming || DevelopmentGearRequestChoosing || DevelopmentTrainingPaused) return false;
+            var (member, slot, gearId) = supplyAim.Value;
             var unit = selection.Selected[0];
+            var environment = TrainingEnvironment;
             if (!member.Logistics.TryScheduleSupply(slot, unit.transform.position, point, member.Clock,
-                requested => ResolveDevelopmentSupplyLanding(unit, requested), random ?? trainingSupplyRandom)) return false;
+                requested => slot == GrowthSkill.R ? ResolveDevelopmentGearLanding(unit, requested, environment, yaw)
+                    : ResolveDevelopmentSupplyLanding(unit, requested),
+                random ?? trainingSupplyRandom, gearId, environment.Elapsed)) return false;
             supplyAim = null;
             return true;
+        }
+
+        private Vector3? ResolveDevelopmentGearLanding(SquadUnit unit, Vector3 point, DevelopmentEnvironment environment, float yaw)
+        {
+            var floors = DevelopmentSupplyFloors;
+            var landing = ResolveDevelopmentSupplyLanding(unit, point);
+            if (!landing.HasValue || !float.IsFinite(yaw)) return null;
+            var weather = environment.Weather.Active;
+            if (weather.Kind != WeatherKind.Gust || weather.Level is < 1 or > 4) return landing;
+            int orderSeed = environment.Capture().Seed ^ BitConverter.SingleToInt32Bits((float)environment.Elapsed);
+            var shifted = ResolveDevelopmentSupplyLanding(unit, point + Encounter.SupplyGustOffset(orderSeed, weather, point, yaw));
+            return shifted.HasValue && floors.FloorAt(landing.Value) == floors.FloorAt(shifted.Value) ? shifted : null;
         }
 
         private Vector3? ResolveDevelopmentSupplyLanding(SquadUnit unit, Vector3 point)
@@ -81,7 +110,7 @@ namespace TaskForce.Rts
         internal void AdvanceDevelopmentSupply()
         {
             var floors = DevelopmentSupplyFloors;
-            if (!DevelopmentTrainingActive || floors == null) return;
+            if (!DevelopmentTrainingActive || DevelopmentTrainingPaused || floors == null) return;
             if (supplyAim.HasValue && !DevelopmentSupplyAiming) supplyAim = null;
             var active = trainingUnits.Where(unit => !unit.HasExtracted).ToArray();
             var allies = active.Select(unit => (Inventory: unit.Inventory, Position: unit.transform.position, Floor:
@@ -110,6 +139,13 @@ namespace TaskForce.Rts
                     _ => InventoryCatalog.FindPickup(entry.Id)
                 };
                 if (definition == null || entry.Quantity < 1) return false;
+                if (definition.Kind == ItemKind.Armor)
+                {
+                    if (entry.Quantity != 1 || !DevelopmentSupplySchedule.AllowsGearRequest(entry.Id, TrainingEnvironment.Elapsed))
+                        return false;
+                    crates.Add(new SupplyCrate(landing, new ItemInstance(definition), settings.supplies.pickupDistance, SupplySource.RadioSupport));
+                    continue;
+                }
                 var items = new ItemInstance[entry.Quantity];
                 for (int i = 0; i < items.Length; i++) items[i] = new ItemInstance(definition);
                 crates.Add(new SupplyCrate(landing, items, settings.supplies.pickupDistance, SupplySource.RadioSupport));

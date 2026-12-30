@@ -49,7 +49,27 @@ namespace TaskForce.Rts
         internal bool SupplyPending => pending != null;
         internal double SupplyRemaining(double now) => pending == null ? 0 : CheckpointNumber.Remaining(pending.Due, now);
         internal double SupplyCooldown(GrowthSkill slot, double now) =>
-            slot is GrowthSkill.W or GrowthSkill.E ? CheckpointNumber.Remaining(readyAt[(int)slot], now) : 0;
+            IsSupplySkill(slot) ? CheckpointNumber.Remaining(readyAt[(int)slot], now) : 0;
+
+        internal string PendingGearId => pending?.Slot == GrowthSkill.R ? pending.Contents[0].Id : null;
+
+        internal static bool IsSupplySkill(GrowthSkill slot) => slot is GrowthSkill.W or GrowthSkill.E or GrowthSkill.R;
+
+        internal static int SupplyCost(GrowthSkill slot) => slot switch
+        {
+            GrowthSkill.W => 60,
+            GrowthSkill.E => 70,
+            GrowthSkill.R => 100,
+            _ => 0
+        };
+
+        internal SkillRankData? SupplyPreview(GrowthSkill slot)
+        {
+            if (!IsSupplySkill(slot) || Progression.SkillRank(slot) is not (> 0 and <= 4)) return null;
+            double cooldown = (slot == GrowthSkill.R ? 300 : 180) - (Progression.SkillRank(slot) - 1) * 20;
+            if (Progression.SkillRank(GrowthSkill.Training) >= 4) cooldown *= .85;
+            return new SkillRankData(SupplyCost(slot), cooldown, range: SupplyRange, delay: SupplyDelay);
+        }
 
         internal void RecoverResources(double seconds)
         {
@@ -149,18 +169,25 @@ namespace TaskForce.Rts
         }
 
         internal bool TryScheduleSupply(GrowthSkill slot, Vector3 origin, Vector3 requested, double now,
-            Func<Vector3, Vector3?> resolveLanding, System.Random random)
+            Func<Vector3, Vector3?> resolveLanding, System.Random random, string gearId = null, double trainingElapsed = 0)
         {
-            if (slot is not (GrowthSkill.W or GrowthSkill.E) || pending != null || delivering ||
+            if (!IsSupplySkill(slot) || pending != null || delivering ||
                 !double.IsFinite(now) || now < readyAt[(int)slot] ||
                 !CheckpointNumber.Vector(origin) || !CheckpointNumber.Vector(requested) ||
                 (origin - requested).sqrMagnitude > SupplyRange * SupplyRange) return false;
 
-            int rank = Progression.SkillRank(slot);
-            int cost = slot == GrowthSkill.W ? 60 : 70;
-            if (rank == 0 || Energy < cost) return false;
+            if (SupplyPreview(slot) is not SkillRankData skill || Energy < skill.Energy ||
+                (slot == GrowthSkill.R && !DevelopmentSupplySchedule.AllowsGearRequest(gearId, trainingElapsed))) return false;
             Vector3? landing = resolveLanding(requested);
             if (!landing.HasValue || !CheckpointNumber.Vector(landing.Value)) return false;
+            var contents = slot == GrowthSkill.R ? new[] { (Id: gearId, Quantity: 1) } : RollSupplies(slot, random);
+            pending = new PendingSupply { Slot = slot, Cost = skill.Energy, Cooldown = skill.Cooldown, Due = now + skill.Delay,
+                Landing = landing.Value, Contents = contents };
+            return true;
+        }
+
+        private static (string Id, int Quantity)[] RollSupplies(GrowthSkill slot, System.Random random)
+        {
             var pool = slot == GrowthSkill.W ? FarmPolicy.ApprovedBasicSupplies : FarmPolicy.ApprovedSpecialSupplies;
             var contents = new (string Id, int Quantity)[slot == GrowthSkill.W ? 3 : 2];
             for (int i = 0; i < contents.Length; i++)
@@ -168,12 +195,7 @@ namespace TaskForce.Rts
                 var entry = FarmSession.Pick(pool, random);
                 contents[i] = (entry.id, entry.quantity);
             }
-
-            double cooldown = 180 - (rank - 1) * 20;
-            if (Progression.SkillRank(GrowthSkill.Training) >= 4) cooldown *= .85;
-            pending = new PendingSupply { Slot = slot, Cost = cost, Cooldown = cooldown, Due = now + SupplyDelay,
-                Landing = landing.Value, Contents = contents };
-            return true;
+            return contents;
         }
 
         internal void CancelSupply() => pending = null;

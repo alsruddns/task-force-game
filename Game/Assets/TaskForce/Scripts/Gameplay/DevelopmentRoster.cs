@@ -130,7 +130,7 @@ namespace TaskForce.Rts
         internal DevelopmentLogistics Logistics => logistics;
         internal double Clock => clock;
         internal SkillRankData? SkillPreview(GrowthSkill slot) =>
-            demolition?.Preview(slot)?.Rank ?? support?.SkillPreview(slot) ??
+            demolition?.Preview(slot)?.Rank ?? support?.SkillPreview(slot) ?? logistics?.SupplyPreview(slot) ??
             (slot == GrowthSkill.R ? vitals?.UltimatePreview() : null);
         internal int MaximumHealth => demolition?.MaximumHealth ?? vitals?.MaximumHealth ?? support?.MaximumHealth ?? logistics?.MaximumHealth ??
             (baseline.Health + Vital(GrowthAttribute.Health));
