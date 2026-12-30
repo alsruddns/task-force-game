@@ -102,6 +102,22 @@ namespace TaskForce.Rts
             if (member.FocusActionRate > 0)
                 GUILayout.Label($"{Local("집중 태세", "Focus")} +{member.FocusRange}m / +{member.FocusActionRate:P0}");
             DrawTrainingSupply(member);
+            if (member.Member.RoleId == "pyro-specialist")
+            {
+                var exercise = roster.BurnExercise;
+                var (stacks, rate, remaining) = exercise.Status;
+                GUILayout.Label($"{Local("화상 상태 연습 개체", "Burn exercise target")} HP {exercise.Health:0.#}" +
+                    $" · {stacks}/9 · {rate} HP/s · {remaining:0.0}s");
+                GUI.enabled = eligible && !InvestmentOpen && exercise.Health > 0 &&
+                    member.Progression.SkillRank(GrowthSkill.Q) > 0;
+                if (GUILayout.Button(Local("연습 개체에 상태 추가", "Attach status to exercise target")) &&
+                    lastSkillCommandFrame != Time.frameCount)
+                {
+                    lastSkillCommandFrame = Time.frameCount;
+                    exercise.Attach(member);
+                }
+                GUI.enabled = true;
+            }
             var (sources, bonus) = command.DevelopmentAura(member);
             if (!bonus.HasValue) GUILayout.Label(Local($"오라 {sources}개 중첩 · 합산 미정", $"{sources} overlapping auras · combination pending"));
             else if (sources > 0) GUILayout.Label($"{Local("분대 오라 치명타 보정", "Squad aura critical bonus")} +{bonus.Value * 100:0.#}%p");

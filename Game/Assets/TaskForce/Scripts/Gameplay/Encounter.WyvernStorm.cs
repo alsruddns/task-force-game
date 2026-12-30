@@ -23,6 +23,20 @@ namespace TaskForce.Rts
 
     public sealed partial class Encounter
     {
+        // A caller with authoritative indoor classification can apply a single environmental source.
+        // Unknown interior state and source overlaps do not resolve to an HP change.
+        internal WyvernExposure AdvanceWyvernEnvironment(Combatant actor, bool? indoors, bool weatherContact, double seconds)
+        {
+            if (actor == null || actor.Enemy || !actor.CanReceiveMatchEffects || actor.InstallationOwner == null ||
+                actor.InstallationOwner.HasExtracted || !squad.Contains(actor.InstallationOwner)) return default;
+            CopyWyvernStormAreas(wyvernEnvironmentAreas);
+            var exposure = WyvernExposure.Read(wyvernEnvironmentAreas, actor.transform.position, true, indoors, weatherContact);
+            exposure.Advance(seconds, actor.ReceiveTornadoDamage);
+            return exposure;
+        }
+
+        private readonly List<WyvernStormArea> wyvernEnvironmentAreas = new();
+
         internal void CopyWyvernStormAreas(List<WyvernStormArea> destination)
         {
             destination.Clear();

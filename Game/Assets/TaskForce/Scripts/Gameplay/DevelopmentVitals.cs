@@ -143,11 +143,11 @@ namespace TaskForce.Rts
 
         internal double ActionLockDuration(double duration) => !pyro && Training >= 1 ? duration * .5 : duration;
 
-        internal bool ApplyBurnState(DevelopmentBurn target, double now)
+        internal bool ApplyBurnState(DevelopmentBurn target, double now, double? statusClock = null)
         {
             int rank = Progression.SkillRank(GrowthSkill.Q);
             return target != null && pyro && rank > 0 && AdvanceTo(now) && Health > 0 &&
-                target.RefreshOrAdd(BurnValues[rank - 1], Training >= 4 ? 20 : 15, now);
+                target.RefreshOrAdd(BurnValues[rank - 1], Training >= 4 ? 20 : 15, statusClock ?? now);
         }
 
         // Display-only values. No command creates an ultimate effect.

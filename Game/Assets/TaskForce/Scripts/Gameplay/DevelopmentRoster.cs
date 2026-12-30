@@ -16,6 +16,7 @@ namespace TaskForce.Rts
         internal bool Started { get; private set; }
         internal List<SupplyCrate> TrainingSupplies { get; } = new();
         internal FlareVision Reveals { get; } = new();
+        internal DevelopmentBurnExercise BurnExercise { get; private set; } = new();
         internal double Clock { get; private set; }
 
         internal DevelopmentRoster(FormationSettings normal, float baseStamina)
@@ -82,6 +83,7 @@ namespace TaskForce.Rts
             if (!Started || !double.IsFinite(seconds) || seconds <= 0) return;
             Clock += seconds;
             Reveals.RemoveExpired(Clock);
+            BurnExercise.Advance(seconds);
             foreach (var state in states.Values) state.Advance(seconds);
         }
     }

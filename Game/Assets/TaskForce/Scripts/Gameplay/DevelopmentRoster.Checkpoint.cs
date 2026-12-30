@@ -7,13 +7,14 @@ namespace TaskForce.Rts
 {
     internal sealed class DevelopmentTrainingCheckpoint
     {
-        internal const string Format = "qa16-training:1";
+        internal const string Format = "qa16-training:2";
         internal string Kind = Format, TeamName;
         internal int Leader, Inspected;
         internal DevelopmentMemberSnapshot[] Members;
         internal int[] Selected;
         internal SupplyCheckpoint[] Supplies;
         internal RevealCheckpoint[] Reveals;
+        internal DevelopmentBurnExerciseCheckpoint BurnExercise;
     }
 
     internal sealed class DevelopmentMemberSnapshot
@@ -45,7 +46,7 @@ namespace TaskForce.Rts
                 Members = units.Select(unit => StateFor(unit.DeploymentMember).CaptureMember(unit.Navigation)).ToArray(),
                 Supplies = TrainingSupplies.Where(crate => !crate.IsEmpty)
                     .Select(crate => crate.CaptureSupply(Clock, floor(crate.Position))).ToArray(),
-                Reveals = Reveals.CaptureReveal(Clock)
+                Reveals = Reveals.CaptureReveal(Clock), BurnExercise = BurnExercise.Capture()
             };
         }
 
@@ -57,7 +58,9 @@ namespace TaskForce.Rts
                 saved.Selected.Distinct().Count() != saved.Selected.Length || saved.Supplies == null || saved.Reveals == null)
                 return null;
 
-            var roster = new DevelopmentRoster(formation, stamina);
+            var exercise = DevelopmentBurnExercise.Restore(saved.BurnExercise);
+            if (exercise == null) return null;
+            var roster = new DevelopmentRoster(formation, stamina) { BurnExercise = exercise };
             var ids = new HashSet<Guid>();
             foreach (var row in saved.Members)
             {
