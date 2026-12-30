@@ -33,11 +33,11 @@ namespace TaskForce.Rts.Tests
         [TestCase("titan", 4, 30000, 200, 250, 3f, 70, 35, 2f)]
         [TestCase("alpha-predator", 4, 18000, 220, 260, 3f, 40, 25, 2f)]
         [TestCase("hive-mother", 4, 35000, 200, 230, 3.1f, 50, 30, 2f)]
-        [TestCase("storm-wyvern", 4, 20000, 220, 260, 3.1f, 35, null, 2f)]
+        [TestCase("storm-wyvern", 4, 20000, 220, 260, 3.1f, 35, 25, 2f)]
         [TestCase("colossus", 4, 60000, 250, 300, 3f, 80, 30, 2f)]
         [TestCase("leviathan", 4, 45000, 230, 280, 3f, 45, 25, 2f)]
         [TestCase("mentalis", 4, 15000, 200, 240, 3f, 35, 20, 2f)]
-        [TestCase("abyss-worm", 4, 30000, null, null, null, null, null, null)]
+        [TestCase("abyss-worm", 4, 30000, null, null, 3f, 50, null, null)]
         public void DefinitionMatchesGdd96(string id, int grade, int health, int? attackMin, int? attackMax,
             float? movement, int? defense, int? criticalDefense, float? interval)
         {
@@ -79,7 +79,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(bat.AttackIntervalOverride, Is.Null);
             var worm = Map01MonsterDesignCatalog.Find("abyss-worm");
             Assert.That(worm.Habitat, Is.EqualTo(MonsterHabitat.Underground));
-            Assert.That(worm.ProvisionalHealth, Is.True);
+            Assert.That(worm.ProvisionalHealth, Is.False);
             Assert.That(worm.Stationary, Is.False);
             Assert.That(worm.AttackInterval, Is.Null);
             Assert.That(Map01MonsterDesignCatalog.Find("infected-standard").SizeTypeId, Is.EqualTo(CombatTypeId.Small));
@@ -90,8 +90,8 @@ namespace TaskForce.Rts.Tests
         public void ExistingResourceLookupRetainsLegacySavedIdsAndSpawnGate()
         {
             var live = MonsterCatalog.Live;
-            Assert.That(live.Definitions.Count(), Is.EqualTo(27));
-            Assert.That(live.Definitions.Count(entry => entry.CanSpawn), Is.EqualTo(23));
+            Assert.That(live.Definitions.Count(), Is.EqualTo(31));
+            Assert.That(live.Definitions.Count(entry => entry.CanSpawn), Is.EqualTo(26));
             foreach (var entry in live.Definitions)
             {
                 var definition = Map01MonsterDesignCatalog.Find(entry.Id);
@@ -102,7 +102,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(live.Find("infected-standard").AcceptsCheckpointMaximum(200), Is.True);
             Assert.That(live.Find("titan").AcceptsCheckpointMaximum(7000), Is.True);
             Assert.That(live.Find("titan").AcceptsCheckpointMaximum(7001), Is.False);
-            Assert.That(Map01MonsterDesignCatalog.Definitions.Count(entry => live.Find(entry.Id) == null), Is.EqualTo(5));
+            Assert.That(Map01MonsterDesignCatalog.Definitions.Count(entry => live.Find(entry.Id) == null), Is.EqualTo(1));
             Assert.That(live.Find("mutant-bat").CanSpawn, Is.False);
         }
 

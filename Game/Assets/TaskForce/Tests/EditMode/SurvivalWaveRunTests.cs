@@ -43,6 +43,7 @@ namespace TaskForce.Rts.Tests
                 {
                     points.Clear();
                     int[] grades = new int[4];
+                    var levelFourById = new Dictionary<string, int>();
                     bool Sink(SurvivalWaveRun.SpawnRequest request)
                     {
                         Assert.That(request.Wave, Is.EqualTo(row + 1));
@@ -51,6 +52,11 @@ namespace TaskForce.Rts.Tests
                         points.Add(request.Point.Id);
                         touched[request.Wave % touched.Length]++;
                         grades[request.Grade - 1]++;
+                        if (request.Grade == 4)
+                        {
+                            levelFourById.TryGetValue(request.Monster.Id, out int count);
+                            levelFourById[request.Monster.Id] = count + 1;
+                        }
                         return true;
                     }
 
@@ -65,6 +71,7 @@ namespace TaskForce.Rts.Tests
                     while (run.Generated.Total < total.Total && frames++ < 128) run.Advance(.01, Sink);
                     Assert.That(new WaveGradeCounts(grades[0], grades[1], grades[2], grades[3]), Is.EqualTo(expected[row]));
                     Assert.That(points.Count, Is.EqualTo(row == expected.Length - 1 ? 20 : 5));
+                    Assert.That(levelFourById.Values, Is.All.LessThanOrEqualTo(2));
                     Assert.That(run.Active, Is.EqualTo(total));
                 }
                 Assert.That(touched.Sum(), Is.EqualTo(total.Total));
@@ -248,6 +255,75 @@ namespace TaskForce.Rts.Tests
                     return true;
                 }
             }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void LevelFourCapAndFallbackPreserveTotalsAndPendingDrawAfterRestore(bool previousRules)
+        {
+            var settings = new SurvivalWaveSettings { waves = new WaveGradeCounts[] { new(8, 0, 2, 15), new(20, 0, 0, 0) } };
+            var catalog = MonsterCatalog.Live;
+            var run = new SurvivalWaveRun(settings, 320, Points(), catalog);
+            if (previousRules)
+            {
+                var json = JsonUtility.ToJson(run.Snapshot).Replace(",\"uniformLevelFour\":true", "");
+                var legacy = JsonUtility.FromJson<SurvivalWaveState>(json);
+                Assert.That(legacy.uniformLevelFour, Is.False);
+                Assert.That(run.TryRestore(legacy), Is.True);
+            }
+
+            var first = new List<(int Grade, string Point, string Id)>();
+            (int Grade, string Point, string Id) pending = default;
+            run.Advance(settings.intervalSeconds + settings.spreadSeconds, request =>
+            {
+                if (first.Count(row => row.Grade == 4) < 4)
+                {
+                    first.Add(Key(request));
+                    return true;
+                }
+                pending = Key(request);
+                return false;
+            });
+            Assert.That(pending.Grade, Is.EqualTo(4));
+
+            var restored = new SurvivalWaveRun(settings, 123, Points(), catalog);
+            Assert.That(restored.TryRestore(JsonUtility.FromJson<SurvivalWaveState>(JsonUtility.ToJson(run.Snapshot))), Is.True);
+            var preview = run.PreviewCopy();
+            var expectedCounts = previousRules ? new WaveGradeCounts(8, 0, 2, 15) : new WaveGradeCounts(8, 0, 5, 12);
+            var remaining = FinishWave(run);
+            Assert.That(remaining[0], Is.EqualTo(pending));
+            Assert.That(FinishWave(restored), Is.EqualTo(remaining));
+            Assert.That(FinishWave(preview), Is.EqualTo(remaining));
+
+            var ids = first.Concat(remaining).Where(row => row.Grade == 4).Select(row => row.Id).ToArray();
+            var legacyIds = new[] { "titan", "alpha-predator", "hive-mother" };
+            if (previousRules)
+            {
+                Assert.That(ids.Distinct(), Is.EquivalentTo(legacyIds));
+                Assert.That(ids.Skip(3), Is.EqualTo(ids.Take(ids.Length - 3)));
+            }
+            else
+            {
+                var allIds = legacyIds.Concat(new[] { "colossus", "leviathan", "mentalis" });
+                Assert.That(ids.Distinct(), Is.EquivalentTo(allIds));
+                Assert.That(ids.GroupBy(id => id).Select(group => group.Count()), Is.All.EqualTo(2));
+            }
+
+            List<(int Grade, string Point, string Id)> FinishWave(SurvivalWaveRun source)
+            {
+                var list = new List<(int, string, string)>();
+                source.Advance(.01, request =>
+                {
+                    list.Add(Key(request));
+                    return true;
+                });
+                Assert.That(source.Generated, Is.EqualTo(expectedCounts));
+                Assert.That(source.Planned.Total, Is.EqualTo(25));
+                return list;
+            }
+
+            static (int Grade, string Point, string Id) Key(SurvivalWaveRun.SpawnRequest request) =>
+                (request.Grade, request.Point.Id, request.Monster.Id);
         }
 
         [Test]

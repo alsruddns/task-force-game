@@ -42,11 +42,11 @@ namespace TaskForce.Rts
             new("titan", 4, 30000, 200, 250, 3f, 70, 35, size: Colossal, armor: HeavyArmor),
             new("alpha-predator", 4, 18000, 220, 260, 3f, 40, 25),
             new("hive-mother", 4, 35000, 200, 230, 3.1f, 50, 30),
-            new("storm-wyvern", 4, 20000, 220, 260, 3.1f, 35, null, habitat: Air),
+            new("storm-wyvern", 4, 20000, 220, 260, 3.1f, 35, 25, habitat: Air),
             new("colossus", 4, 60000, 250, 300, 3f, 80, 30),
             new("leviathan", 4, 45000, 230, 280, 3f, 45, 25),
             new("mentalis", 4, 15000, 200, 240, 3f, 35, 20),
-            new("abyss-worm", 4, 30000, null, null, null, null, null, habitat: Underground, provisionalHealth: true)
+            new("abyss-worm", 4, 30000, null, null, 3f, 50, null, habitat: Underground)
         });
 
         internal static IEnumerable<Map01MonsterDesign> Definitions =>

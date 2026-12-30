@@ -58,7 +58,7 @@ namespace TaskForce.Rts
         internal const int CurrentVersion = 1;
         public int version, seed, nextRow, issued;
         public double elapsed;
-        public bool stopped, uniformLevelOne, uniformLevelTwo, uniformLevelThree;
+        public bool stopped, uniformLevelOne, uniformLevelTwo, uniformLevelThree, uniformLevelFour;
         public string scheduleId;
         public WaveGradeCounts generated, defeated;
     }
@@ -67,6 +67,7 @@ namespace TaskForce.Rts
     {
         internal const int CandidateCount = 20;
         private const int RegularPointCount = 5;
+        private const int LevelFourLimitPerId = 2;
 
         internal readonly struct SpawnPoint
         {
@@ -93,7 +94,7 @@ namespace TaskForce.Rts
         private readonly string id;
         private readonly int interval, budget;
         private readonly double spread;
-        private readonly WaveGradeCounts[] rows, prefixes;
+        private readonly WaveGradeCounts[] rows, prefixes, cappedRows, cappedPrefixes;
         private readonly SpawnPoint[] candidates;
         private readonly MonsterDefinition[][] groundByGrade;
         private readonly MonsterDefinition[][] legacyGroundByGrade;
@@ -101,6 +102,7 @@ namespace TaskForce.Rts
         private int uniformChoiceGrade;
         private MonsterDefinition retryGroundChoice;
         private int[] monsterOffsets = new int[4];
+        private int[] levelFourChoices;
         private SpawnPoint[] selected;
         private SurvivalWaveState state;
 
@@ -140,15 +142,26 @@ namespace TaskForce.Rts
             groundByGrade = Enumerable.Range(1, 4).Select(grade => catalog.Definitions
                 .Where(value => value.Grade == grade && value.CanSpawn && value.Habitat == MonsterHabitat.Ground)
                 .OrderBy(value => value.Id, StringComparer.Ordinal).ToArray()).ToArray();
+            levelFourChoices = new int[groundByGrade[3].Length];
+            cappedRows = new WaveGradeCounts[rows.Length];
+            cappedPrefixes = new WaveGradeCounts[rows.Length + 1];
+            for (int i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                int levelFour = (int)Math.Min(row.level4, (long)levelFourChoices.Length * LevelFourLimitPerId);
+                cappedRows[i] = new WaveGradeCounts(row.level1, row.level2, row.level3 + (row.level4 - levelFour), levelFour);
+                cappedPrefixes[i + 1] = cappedPrefixes[i].Add(cappedRows[i]);
+            }
+
             for (int grade = 1; grade <= 4; grade++)
-                if (prefixes[^1].Get(grade) > 0 && groundByGrade[grade - 1].Length == 0)
+                if (cappedPrefixes[^1].Get(grade) > 0 && groundByGrade[grade - 1].Length == 0)
                     throw new ArgumentException($"No eligible ground definitions for grade {grade}.");
 
             legacyGroundByGrade = groundByGrade.Select(grade => grade.Where(value => !value.RegularWaveOnly).ToArray()).ToArray();
             state = new SurvivalWaveState
             {
                 version = SurvivalWaveState.CurrentVersion, scheduleId = id, seed = seed,
-                uniformLevelOne = true, uniformLevelTwo = true, uniformLevelThree = true
+                uniformLevelOne = true, uniformLevelTwo = true, uniformLevelThree = true, uniformLevelFour = true
             };
         }
 
@@ -156,6 +169,7 @@ namespace TaskForce.Rts
         {
             var copy = (SurvivalWaveRun)MemberwiseClone();
             copy.monsterOffsets = (int[])monsterOffsets.Clone();
+            copy.levelFourChoices = new int[levelFourChoices.Length];
             copy.selected = null;
             copy.uniformGroundChoice = null;
             copy.retryGroundChoice = null;
@@ -175,7 +189,9 @@ namespace TaskForce.Rts
                 ? (Wave + 1, (int)Math.Ceiling(remaining), Wave + 1 == WaveCount)
                 : null;
 
-        internal WaveGradeCounts Planned => prefixes[Wave];
+        private WaveGradeCounts[] ActiveRows => state.uniformLevelFour ? cappedRows : rows;
+        private WaveGradeCounts[] ActivePrefixes => state.uniformLevelFour ? cappedPrefixes : prefixes;
+        internal WaveGradeCounts Planned => ActivePrefixes[Wave];
         internal WaveGradeCounts Generated => state.generated;
         internal WaveGradeCounts Defeated => state.defeated;
         internal WaveGradeCounts Active => Generated.Subtract(Defeated);
@@ -184,10 +200,13 @@ namespace TaskForce.Rts
 
         internal bool TryRestore(SurvivalWaveState saved)
         {
+            var savedRows = saved.uniformLevelFour ? cappedRows : rows;
+            var savedPrefixes = saved.uniformLevelFour ? cappedPrefixes : prefixes;
             if (saved.version != SurvivalWaveState.CurrentVersion || saved.scheduleId != id ||
                 (!saved.uniformLevelOne && legacyGroundByGrade[0].Length == 0) ||
                 (!saved.uniformLevelTwo && prefixes[^1].level2 > 0 && legacyGroundByGrade[1].Length == 0) ||
-                (!saved.uniformLevelThree && prefixes[^1].level3 > 0 && legacyGroundByGrade[2].Length == 0) ||
+                (!saved.uniformLevelThree && savedPrefixes[^1].level3 > 0 && legacyGroundByGrade[2].Length == 0) ||
+                (!saved.uniformLevelFour && savedPrefixes[^1].level4 > 0 && legacyGroundByGrade[3].Length == 0) ||
                 !double.IsFinite(saved.elapsed) || saved.elapsed < 0 || saved.elapsed > LastSpawnAt ||
                 saved.nextRow < 0 || saved.nextRow > rows.Length || saved.issued < 0 ||
                 saved.nextRow > (int)(saved.elapsed / interval)) return false;
@@ -197,8 +216,8 @@ namespace TaskForce.Rts
             if (saved.nextRow > 0 && saved.elapsed < saved.nextRow * (double)interval +
                 (rows[saved.nextRow - 1].Total > 1 ? spread : 0)) return false;
 
-            var expected = prefixes[saved.nextRow];
-            if (saved.issued > 0) expected = expected.Add(rows[saved.nextRow].Prefix(saved.issued));
+            var expected = savedPrefixes[saved.nextRow];
+            if (saved.issued > 0) expected = expected.Add(savedRows[saved.nextRow].Prefix(saved.issued));
             if (!expected.Equals(saved.generated) || !saved.defeated.Valid ||
                 !saved.generated.Subtract(saved.defeated).Valid) return false;
             state = saved;
@@ -215,7 +234,7 @@ namespace TaskForce.Rts
             for (int i = 0; i < budget && !Complete; i++)
             {
                 int wave = state.nextRow + 1;
-                var row = rows[state.nextRow];
+                var row = ActiveRows[state.nextRow];
                 if (state.issued >= DueCount(state.nextRow, state.elapsed)) return;
                 if (selected == null) PrepareWave(wave);
 
@@ -227,7 +246,7 @@ namespace TaskForce.Rts
                 if (!spawn(request)) return;
                 retryGroundChoice = null;
                 state.issued++;
-                state.generated = prefixes[state.nextRow].Add(row.Prefix(state.issued));
+                state.generated = ActivePrefixes[state.nextRow].Add(row.Prefix(state.issued));
                 if (state.issued == row.Total)
                 {
                     state.nextRow++;
@@ -259,6 +278,7 @@ namespace TaskForce.Rts
                 1 => state.uniformLevelOne,
                 2 => state.uniformLevelTwo,
                 3 => state.uniformLevelThree,
+                4 => state.uniformLevelFour,
                 _ => false
             };
             if (!uniform)
@@ -271,13 +291,31 @@ namespace TaskForce.Rts
             {
                 // Each grade has its own stream so adding another pool does not change earlier draws or spawn points.
                 uniformChoiceGrade = grade;
-                int salt = grade switch { 1 => 0x4527d1, 2 => 0x62cab9, _ => 0x41ad65 };
+                int salt = grade switch { 1 => 0x4527d1, 2 => 0x62cab9, 3 => 0x41ad65, _ => 0x5c19e3 };
                 uniformGroundChoice = new System.Random(unchecked(state.seed ^ (wave * 0x2ae582d) ^ salt));
-                var row = rows[wave - 1];
-                int firstOrdinal = grade switch { 1 => 0, 2 => row.level1, _ => row.level1 + row.level2 };
-                for (int i = firstOrdinal; i < ordinal; i++) uniformGroundChoice.Next(candidates.Length);
+                var row = ActiveRows[wave - 1];
+                int firstOrdinal = grade switch { 1 => 0, 2 => row.level1, 3 => row.level1 + row.level2, _ => row.Total - row.level4 };
+                for (int i = firstOrdinal; i < ordinal; i++) NextUniformIndex(grade, candidates.Length);
             }
-            return retryGroundChoice ??= candidates[uniformGroundChoice.Next(candidates.Length)];
+            return retryGroundChoice ??= candidates[NextUniformIndex(grade, candidates.Length)];
+        }
+
+        private int NextUniformIndex(int grade, int count)
+        {
+            if (grade != 4) return uniformGroundChoice.Next(count);
+            int eligible = 0;
+            foreach (int chosen in levelFourChoices)
+                if (chosen < LevelFourLimitPerId) eligible++;
+
+            int remaining = uniformGroundChoice.Next(eligible);
+            for (int i = 0; i < levelFourChoices.Length; i++)
+            {
+                if (levelFourChoices[i] >= LevelFourLimitPerId || remaining-- > 0) continue;
+                levelFourChoices[i]++;
+                return i;
+            }
+
+            throw new InvalidOperationException("The level-four wave exceeded its eligible budget.");
         }
 
         private void PrepareWave(int wave)
@@ -295,6 +333,7 @@ namespace TaskForce.Rts
 
             retryGroundChoice = null;
             uniformChoiceGrade = 0;
+            Array.Clear(levelFourChoices, 0, levelFourChoices.Length);
         }
     }
 }

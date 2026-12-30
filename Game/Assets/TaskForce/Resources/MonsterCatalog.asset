@@ -134,6 +134,18 @@ MonoBehaviour:
     grade: 4
     useMap01Design: 1
     legacyCheckpointHealth: 5500
+  - id: colossus
+    grade: 4
+    useMap01Design: 1
+    regularWaveOnly: 1
+  - id: leviathan
+    grade: 4
+    useMap01Design: 1
+    regularWaveOnly: 1
+  - id: mentalis
+    grade: 4
+    useMap01Design: 1
+    regularWaveOnly: 1
   - id: infected-crow
     sizeTypeId: 
     defenseTypeId: 
@@ -168,13 +180,11 @@ MonoBehaviour:
     criticalDefensePercent: 0
     movementStat: 3.5
   - id: storm-wyvern
-    sizeTypeId: 
-    defenseTypeId: 
     habitat: 1
     grade: 4
-    health: 5000
-    attackMin: 0
-    attackMax: 0
-    defense: 0
-    criticalDefensePercent: 0
-    movementStat: 3
+    useMap01Design: 1
+    legacyCheckpointHealth: 5000
+  - id: abyss-worm
+    habitat: 2
+    grade: 4
+    useMap01Design: 1

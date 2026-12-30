@@ -47,6 +47,9 @@ namespace TaskForce.Rts.Tests
         [TestCase("brute", 3, 6000, 2f, 45, .2f, CombatTypeId.Large)]
         [TestCase("reaper", 3, 3500, 3.8f, 20, .15f, null)]
         [TestCase("creeper", 3, 3000, 2.7f, 20, .15f, null)]
+        [TestCase("colossus", 4, 60000, 3f, 80, .30f, null)]
+        [TestCase("leviathan", 4, 45000, 3f, 45, .25f, null)]
+        [TestCase("mentalis", 4, 15000, 3f, 35, .20f, null)]
         public void RegularWaveOnlyEntriesResolveFromStableCheckpointIds(string id, int grade, int maximum,
             float movement, int defense, float criticalDefense, string size)
         {
@@ -94,15 +97,29 @@ namespace TaskForce.Rts.Tests
         public void AirDefinitionsKeepOnlyApprovedCombatIndependentValues()
         {
             var catalog = MonsterCatalog.Live;
-            Assert.That(catalog.Definitions.Count(), Is.EqualTo(27));
+            Assert.That(catalog.Definitions.Count(), Is.EqualTo(31));
             var air = catalog.Definitions.Where(v => v.Habitat == MonsterHabitat.Air).OrderBy(v => v.Grade).ToArray();
-            Assert.That(air.Select(v => v.Health), Is.EqualTo(new[] { 100, 400, 1200, 5000 }));
-            Assert.That(air.Select(v => v.MovementStat), Is.EqualTo(new[] { 4f, 4.5f, 3.5f, 3f }));
-            Assert.That(air.All(v => !v.CanSpawn && !v.Attack.HasValue && !v.Defense.HasValue), Is.True);
+            Assert.That(air.Select(v => v.Health), Is.EqualTo(new[] { 100, 400, 1200, 20000 }));
+            Assert.That(air.Select(v => v.MovementStat), Is.EqualTo(new[] { 4f, 4.5f, 3.5f, 3.1f }));
+            Assert.That(air.All(v => !v.CanSpawn && !v.Attack.HasValue), Is.True);
+            Assert.That(air.Take(3).All(v => !v.Defense.HasValue), Is.True);
             Assert.That(catalog.Find("infected-dog").SizeTypeId, Is.EqualTo(CombatTypeId.Small));
             Assert.That(catalog.Find("infected-armored").DefenseTypeId, Is.EqualTo(CombatTypeId.HeavyArmor));
             Assert.That(catalog.Find("infected-toxic").SizeTypeId, Is.Null);
             Assert.That(catalog.Find("missing"), Is.Null);
+        }
+
+        [TestCase("storm-wyvern", 1, 20000, 3.1f, 35, .25f)]
+        [TestCase("abyss-worm", 2, 30000, 3f, 50, null)]
+        public void LevelFourNonGroundMetadataIsRegisteredWithoutGroundEligibility(string id,
+            int habitat, int health, float movement, int defense, float? criticalDefense)
+        {
+            var definition = MonsterCatalog.Live.Find(id);
+            Assert.That(definition.CanSpawn, Is.False);
+            Assert.That((definition.Id, definition.Grade, definition.Habitat), Is.EqualTo((id, 4, (MonsterHabitat)habitat)));
+            Assert.That((definition.Health, definition.MovementStat, definition.Defense.Value),
+                Is.EqualTo((health, movement, defense)));
+            Assert.That(definition.CriticalDefense, Is.EqualTo(criticalDefense));
         }
 
         [Test]
