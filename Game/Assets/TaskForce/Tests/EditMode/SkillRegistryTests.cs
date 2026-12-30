@@ -18,7 +18,7 @@ namespace TaskForce.Rts.Tests
         [TestCase("radio-operator", "rifle-marksmanship,radio-network,radio-map-survey,radio-area-sequence-preview", "self-aid,training-flare,training-supply-support,-")]
         [TestCase("machine-gunner", "rifle-marksmanship,machine-incendiary,machine-firepower,machine-timed-area", "self-aid,-,-,-")]
         [TestCase("javelin", "javelin-explosive-training,javelin-air-area-status,javelin-area-rocket,javelin-heavy-area-status", "self-aid,-,training-binoculars,-")]
-        [TestCase("engineer", "engineer-barricade,-,-,engineer-support-companion", "self-aid,engineer-repair,-,-")]
+        [TestCase("engineer", "engineer-barricade,engineer-air-installation-preview,engineer-ground-installation-preview,engineer-support-companion", "self-aid,engineer-repair,-,-")]
         [TestCase("riot-control", "riot-suppression,riot-area-status,riot-stun-area,riot-breakthrough", "self-aid,-,-,-")]
         [TestCase("sniper", "sniper-marksmanship,sniper-vulnerability,sniper-mode-selector,sniper-focused-status", "self-aid,-,training-binoculars,-")]
         public void AuthoredRegistryPreservesEveryMappedAndEmptySlot(string role, string main, string auxiliary)
@@ -28,6 +28,31 @@ namespace TaskForce.Rts.Tests
             CollectionAssert.AreEqual(main.Split(','), Resolve(false));
             CollectionAssert.AreEqual(auxiliary.Split(','), Resolve(true));
             Assert.That(SkillCatalog.Resolve(role, GrowthSkill.Q, true), Is.SameAs(SkillCatalog.SelfAid));
+        }
+
+        [TestCase(GrowthSkill.W, 1)]
+        [TestCase(GrowthSkill.W, 2)]
+        [TestCase(GrowthSkill.W, 3)]
+        [TestCase(GrowthSkill.W, 4)]
+        [TestCase(GrowthSkill.E, 1)]
+        [TestCase(GrowthSkill.E, 2)]
+        [TestCase(GrowthSkill.E, 3)]
+        [TestCase(GrowthSkill.E, 4)]
+        public void EngineerInstallationsUseOnlyApprovedPreviewMetadata(GrowthSkill slot, int level)
+        {
+            var skill = ClassSkills.Resolve(ClassSkills.Engineer, slot);
+            Assert.That(skill, Is.SameAs(slot == GrowthSkill.W
+                ? ClassSkills.EngineerAirInstallationPreview : ClassSkills.EngineerGroundInstallationPreview));
+            Assert.That(skill.Implemented, Is.False);
+            Assert.That(skill.DetailsOnlyPreview, Is.True);
+            Assert.That(skill.Apply, Is.Null);
+            Assert.That(skill.TryCommit, Is.Null);
+            Assert.That(skill.TryGetRank(level, out var rank), Is.True);
+            Assert.That(rank.InstallationPreview.HasValue, Is.True);
+            var preview = rank.InstallationPreview.Value;
+            Assert.That((rank.Energy, rank.Cooldown, rank.Range), Is.EqualTo((40, 60d, Encounter.PlacementReach)));
+            Assert.That((preview.SimultaneousLimit, preview.ResourceCeiling, preview.PersistsUntilRemoved),
+                Is.EqualTo((level, 300, true)));
         }
 
         [TestCase(1, 2000, 60)]

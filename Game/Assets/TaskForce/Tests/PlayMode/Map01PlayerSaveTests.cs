@@ -3852,7 +3852,7 @@ namespace TaskForce.Rts.Tests
             command.GetComponent<UnitSelection>().SelectSingle(unit, false);
             input.PressSkill(GrowthSkill.R, append: false);
             Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Locked));
-            Assert.That(input.PreviewingRadioSequence, Is.False);
+            Assert.That(input.DetailsPreviewSkill, Is.Null);
 
             unit.Progression.AwardExperience(100000);
             var hud = Object.FindFirstObjectByType<PrototypeHud>();
@@ -3865,7 +3865,7 @@ namespace TaskForce.Rts.Tests
             var skill = command.ActiveDefinition(GrowthSkill.R);
             double energy = actor.Energy;
             Click("Skill R");
-            Assert.That(input.PreviewingRadioSequence, Is.True);
+            Assert.That(input.DetailsPreviewSkill, Is.SameAs(skill));
             yield return new WaitForSecondsRealtime(.15f);
             var tooltip = GameObject.Find("Training Tooltip").GetComponent<Text>();
             Assert.That(tooltip.text, Is.EqualTo(UiText.Get("SkillRadioAreaSequenceTooltip", UiText.Get(skill.LabelKey),
@@ -3873,13 +3873,13 @@ namespace TaskForce.Rts.Tests
             Assert.That(tooltip.preferredHeight, Is.LessThanOrEqualTo(tooltip.rectTransform.rect.height));
             Assert.That(input.HandleEscape(), Is.True);
             Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Cancelled));
-            Assert.That(input.PreviewingRadioSequence, Is.False);
+            Assert.That(input.DetailsPreviewSkill, Is.Null);
 
             Click("Skill R");
-            Assert.That(input.PreviewingRadioSequence, Is.True);
+            Assert.That(input.DetailsPreviewSkill, Is.SameAs(skill));
             input.ConfirmAimedSkill(Vector2.zero);
             Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Cancelled));
-            Assert.That(input.PreviewingRadioSequence, Is.False);
+            Assert.That(input.DetailsPreviewSkill, Is.Null);
 
             Click("Skill R");
             Assert.That(input.SubmitAimedSkill(new SkillTarget(actor.transform.position)), Is.EqualTo(SkillResult.Unsupported));
@@ -3895,7 +3895,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(member.deferred, Is.Empty);
             Assert.That(unit.Progression.SkillRank(GrowthSkill.R), Is.EqualTo(4));
             Assert.That(unit.GetComponent<Combatant>().Energy, Is.EqualTo(energy));
-            Assert.That(command.GetComponent<RtsInputController>().PreviewingRadioSequence, Is.False);
+            Assert.That(command.GetComponent<RtsInputController>().DetailsPreviewSkill, Is.Null);
         }
 
         [UnityTest]
@@ -8602,6 +8602,85 @@ namespace TaskForce.Rts.Tests
         public IEnumerator SoloPendingLightResumesFromPlayerMenu()
         {
             yield return ResumeInstallationFixture(1, false);
+        }
+
+        [UnityTest]
+        public IEnumerator EngineerInstallationPreviewsRestoreSeparateRanksWithoutPlacingObjects()
+        {
+            const string team = "Engineer installation previews";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile(1000);
+            command.ProbeProfile = profile;
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            if (GameObject.Find("Unlock engineer")?.GetComponent<Button>()?.interactable == true)
+                Click("Unlock engineer");
+            GameObject.Find("Team Name").GetComponent<InputField>().text = team;
+            Click("Add Engineer (4 max)");
+            Click("Leader 1");
+            Click("Start combat");
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+            yield return null;
+
+            var unit = command.SquadMembers.Single();
+            var actor = unit.GetComponent<Combatant>();
+            var input = command.GetComponent<RtsInputController>();
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            input.PressSkill(GrowthSkill.W, append: false);
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Locked));
+
+            unit.Progression.AwardExperience(100000);
+            var hud = Object.FindFirstObjectByType<PrototypeHud>();
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            for (int rank = 0; rank < 3; rank++) Click("Invest W");
+            for (int rank = 0; rank < 2; rank++) Click("Invest E");
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            yield return new WaitForSecondsRealtime(.15f);
+            int installations = command.ActiveEncounter.Installations.Count;
+            double energy = actor.Energy;
+
+            var air = ClassSkills.EngineerAirInstallationPreview;
+            var ground = ClassSkills.EngineerGroundInstallationPreview;
+            yield return Inspect(GrowthSkill.W, air, 3);
+            Click("Skill W");
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Cancelled));
+            Assert.That(input.DetailsPreviewSkill, Is.Null);
+            yield return Inspect(GrowthSkill.E, ground, 2);
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(input.DetailsPreviewSkill, Is.Null);
+            Click("Skill E");
+            Assert.That(input.SubmitAimedSkill(new SkillTarget(actor.transform.position)), Is.EqualTo(SkillResult.Unsupported));
+            Assert.That(actor.Energy, Is.EqualTo(energy));
+            Assert.That(command.ActiveEncounter.Installations.Count, Is.EqualTo(installations));
+            Assert.That(unit.SkillOrders.Read(air, Time.timeAsDouble).Seconds, Is.Zero);
+            Assert.That(unit.SkillOrders.Read(ground, Time.timeAsDouble).Seconds, Is.Zero);
+
+            yield return SaveGeneratorAndReturn(profile, team);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, team);
+            unit = command.SquadMembers.Single();
+            var member = saved.squad.members.Single();
+            Assert.That(unit.Progression.SkillRank(GrowthSkill.W), Is.EqualTo(3));
+            Assert.That(unit.Progression.SkillRank(GrowthSkill.E), Is.EqualTo(2));
+            Assert.That(member.skills.Any(record => record.id == air.Id || record.id == ground.Id), Is.False);
+            Assert.That(member.deferred, Is.Empty);
+            Assert.That(unit.GetComponent<Combatant>().Energy, Is.EqualTo(energy));
+            Assert.That(command.ActiveEncounter.Installations.Count, Is.EqualTo(installations));
+            Assert.That(command.GetComponent<RtsInputController>().DetailsPreviewSkill, Is.Null);
+
+            IEnumerator Inspect(GrowthSkill slot, SkillDefinition definition, int limit)
+            {
+                Click("Skill " + slot);
+                Assert.That(input.DetailsPreviewSkill, Is.SameAs(definition));
+                yield return new WaitForSecondsRealtime(.15f);
+                var tooltip = GameObject.Find("Training Tooltip").GetComponent<Text>();
+                Assert.That(tooltip.text, Is.EqualTo(UiText.Get("SkillInstallationPreview", UiText.Get(definition.LabelKey),
+                    limit, 300, Encounter.PlacementReach, 40, 60, UiText.Get("SkillInstallationUntilRemoved"))));
+                Assert.That(tooltip.preferredHeight, Is.LessThanOrEqualTo(tooltip.rectTransform.rect.height));
+            }
         }
 
         [UnityTest]

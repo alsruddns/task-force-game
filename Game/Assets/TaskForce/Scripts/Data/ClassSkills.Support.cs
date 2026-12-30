@@ -4,6 +4,19 @@ namespace TaskForce.Rts
     {
         internal const string Engineer = "engineer";
 
+        internal static readonly SkillDefinition EngineerAirInstallationPreview =
+            PendingEngineerInstallation("engineer-air-installation-preview", GrowthSkill.W, "SkillEngineerAirInstallation");
+        internal static readonly SkillDefinition EngineerGroundInstallationPreview =
+            PendingEngineerInstallation("engineer-ground-installation-preview", GrowthSkill.E, "SkillEngineerGroundInstallation");
+
+        private static SkillDefinition PendingEngineerInstallation(string id, GrowthSkill slot, string label) =>
+            new(id, slot, 1, SkillDelivery.Instant, SkillTargetKind.Self,
+                new[] { Rank(1), Rank(2), Rank(3), Rank(4) }, null, labelKey: label,
+                implemented: false, detailsOnlyPreview: true);
+
+        private static SkillRankData Rank(int limit) => new(40, 60, range: Encounter.PlacementReach,
+            installationPreview: new InstallationPreviewRules(limit, 300, persistsUntilRemoved: true));
+
         internal static readonly SkillDefinition EngineerBarricade = new("engineer-barricade", GrowthSkill.Q, 1,
             SkillDelivery.Instant, SkillTargetKind.Placement, new[]
             {
@@ -285,7 +298,7 @@ namespace TaskForce.Rts
                 new(70, 120, areaRadius: 50, areaHealthLoss: 2500, areaEventCount: 2),
                 new(80, 120, areaRadius: 50, areaHealthLoss: 3000, areaEventCount: 3),
                 new(90, 120, areaRadius: 50, areaHealthLoss: 4000, areaEventCount: 4)
-            }, null, labelKey: "SkillRadioAreaSequence", implemented: false);
+            }, null, labelKey: "SkillRadioAreaSequence", implemented: false, detailsOnlyPreview: true);
 
         internal const string RadioSupplyId = "training-supply-support";
         internal static readonly SkillDefinition RadioSupply = new(RadioSupplyId, GrowthSkill.Training, 4,

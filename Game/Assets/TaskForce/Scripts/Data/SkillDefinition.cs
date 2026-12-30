@@ -10,9 +10,23 @@ namespace TaskForce.Rts
     internal enum SkillTargetKind { Self, Point, Ally, Support, Corpse, Placement, Installation, MapPoint, Monster }
     internal enum SkillResult { None, Queued, Moving, Preparing, Active, Applied, Cancelled, Unsupported, Locked, Blocked, Energy, Cooldown, InvalidTarget, NoPath, NoBenefit, NoLoot, Silenced }
 
+    internal readonly struct InstallationPreviewRules
+    {
+        internal readonly int SimultaneousLimit, ResourceCeiling;
+        internal readonly bool PersistsUntilRemoved;
+
+        internal InstallationPreviewRules(int simultaneousLimit, int resourceCeiling, bool persistsUntilRemoved)
+        {
+            SimultaneousLimit = simultaneousLimit;
+            ResourceCeiling = resourceCeiling;
+            PersistsUntilRemoved = persistsUntilRemoved;
+        }
+    }
+
     internal readonly struct SkillRankData
     {
         internal readonly int VirtualInventoryUnits, AreaEventCount;
+        internal readonly InstallationPreviewRules? InstallationPreview;
         internal readonly int Energy, Charges, Healing, RevivalPercent, InstallationHealth, HealthRecovery, ContactHealthLoss, AreaHealthLoss, DirectHealthLoss;
         internal readonly double Cooldown, Preparation, Delay, Duration, Tick;
         internal readonly double AccuracyBonus, CriticalChanceBonus, CriticalDamageBonus, HealthVulnerability, SecondaryHealthFraction, PassiveEffectBonus;
@@ -23,11 +37,12 @@ namespace TaskForce.Rts
             int healing = 0, float movementBonus = 0, float intervalReduction = 0, int revivalPercent = 0, float areaRadius = 0, float cooldownReduction = 0, float attackBonus = 0, int installationHealth = 0,
             double accuracyBonus = 0, double criticalChanceBonus = 0, double criticalDamageBonus = 0, int healthRecovery = 0, int contactHealthLoss = 0, double healthVulnerability = 0, int areaHealthLoss = 0,
             double secondaryHealthFraction = 0, int directHealthLoss = 0, float slowFraction = 0, double passiveEffectBonus = 0,
-            int virtualInventoryUnits = 0, int areaEventCount = 0)
+            int virtualInventoryUnits = 0, int areaEventCount = 0, InstallationPreviewRules? installationPreview = null)
         {
             Energy = energy;
             VirtualInventoryUnits = virtualInventoryUnits;
             AreaEventCount = areaEventCount;
+            InstallationPreview = installationPreview;
             Cooldown = cooldown;
             Charges = charges;
             Range = range;
@@ -123,6 +138,7 @@ namespace TaskForce.Rts
         internal bool RequiresContact => Target is SkillTargetKind.Support or SkillTargetKind.Corpse;
         internal readonly bool Passive, IsMarksmanship, Implemented, StopsOnMovement;
         internal bool IsHealing { get; }
+        internal bool DetailsOnlyPreview { get; }
         internal double UseLock { get; }
         private readonly SkillRankData[] ranks;
         internal GameEffectCategory PassiveEffectCategory { get; }
@@ -132,11 +148,14 @@ namespace TaskForce.Rts
             Func<Combatant, SkillTarget, SkillRankData, bool> hasBenefit = null, bool passive = false, string labelKey = null,
             Func<Combatant, SkillTarget, SkillRankData, bool> tryCommit = null, Sprite icon = null, bool marksmanship = false,
             bool implemented = true, Func<Combatant, SkillTarget, SkillRankData, bool> applyPresentedSupport = null,
-            bool stopsOnMovement = false, double useLock = 0, GameEffectCategory passiveEffectCategory = GameEffectCategory.Unclassified)
+            bool stopsOnMovement = false, double useLock = 0, GameEffectCategory passiveEffectCategory = GameEffectCategory.Unclassified,
+            bool detailsOnlyPreview = false)
         {
             if (string.IsNullOrWhiteSpace(id) || requiredRank is < 1 or > 4 || ranks.Length is < 1 or > 4)
                 throw new ArgumentException("Invalid skill definition.");
             if (!Valid(useLock)) throw new ArgumentException("Invalid skill use lock.");
+            if (detailsOnlyPreview && (implemented || target != SkillTargetKind.Self || apply != null || tryCommit != null))
+                throw new ArgumentException("Skill details previews cannot execute a match effect.");
             if (!Enum.IsDefined(typeof(GameEffectCategory), passiveEffectCategory) ||
                 (passiveEffectCategory != GameEffectCategory.Unclassified && !passive))
                 throw new ArgumentException("Invalid passive game effect category.");
@@ -144,6 +163,9 @@ namespace TaskForce.Rts
                 throw new ArgumentException("Marksmanship requires four passive ranks.");
             foreach (var rank in ranks)
             {
+                if (rank.InstallationPreview is { } preview &&
+                    (!detailsOnlyPreview || preview.SimultaneousLimit <= 0 || preview.ResourceCeiling <= 0))
+                    throw new ArgumentException("Invalid installation preview metadata.");
                 if (rank.Energy < 0 || rank.VirtualInventoryUnits < 0 || rank.AreaEventCount < 0 || rank.Charges < 1 || !Valid(rank.Cooldown) || !Valid(rank.Preparation) ||
                     !Valid(rank.Range) || !Valid(rank.Delay) || !Valid(rank.Duration) || !Valid(rank.Tick) ||
                     !Valid(rank.VisualSpeed) || rank.Healing < 0 || rank.HealthRecovery < 0 || rank.ContactHealthLoss < 0 || rank.AreaHealthLoss < 0 || rank.DirectHealthLoss < 0 || rank.InstallationHealth < 0 || !Valid(rank.MovementBonus) ||
@@ -185,6 +207,7 @@ namespace TaskForce.Rts
             PassiveEffectCategory = passiveEffectCategory;
             IsMarksmanship = marksmanship;
             Implemented = implemented;
+            DetailsOnlyPreview = detailsOnlyPreview;
             IsHealing = Array.Exists(ranks, rank => rank.Healing > 0 || rank.HealthRecovery > 0);
         }
 
@@ -210,6 +233,7 @@ namespace TaskForce.Rts
             PassiveEffectCategory = definition.PassiveEffectCategory;
             IsMarksmanship = definition.IsMarksmanship;
             Implemented = definition.Implemented;
+            DetailsOnlyPreview = definition.DetailsOnlyPreview;
             IsHealing = definition.IsHealing;
         }
 
