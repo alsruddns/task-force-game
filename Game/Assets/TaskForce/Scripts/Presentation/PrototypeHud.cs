@@ -511,6 +511,7 @@ namespace TaskForce.Rts
             command.TargetedSupplyChanged += ShowSupplyResult;
             command.ObjectiveInteractionChanged += ShowObjectiveResult;
             input.RescueOrderIssued += ShowRescueOrderResult;
+            command.RescueApproachFailed += ShowRescueApproachFailure;
             input.MarkerPlacementResult += ShowMarkerResult;
             input.JumpPreparationChanged += RefreshStatusText;
             command.MoveIssued += ShowCommand;
@@ -544,6 +545,7 @@ namespace TaskForce.Rts
             command.TargetedSupplyChanged -= ShowSupplyResult;
             command.ObjectiveInteractionChanged -= ShowObjectiveResult;
             input.RescueOrderIssued -= ShowRescueOrderResult;
+            command.RescueApproachFailed -= ShowRescueApproachFailure;
             input.MarkerPlacementResult -= ShowMarkerResult;
             input.JumpPreparationChanged -= RefreshStatusText;
             Inspect(null);

@@ -136,7 +136,13 @@ namespace TaskForce.Rts
                 bool allySupportContact = row.kind == "skill" && skill?.RequiresContact == true && ally != null;
                 bool contact = row.kind is "boarding" or "recovery" or "objective" || skill?.RequiresContact == true ||
                     groundPickupContact;
+                float pointContactRadius = objective != null ? encounter.ObjectiveContactRange : evacuation.BoardingRadius;
+                bool pointApproach = row.kind is "boarding" or "objective";
                 bool resumedPath = row.stage == 1 && saved.hasDestination &&
+                    (!pointApproach || (pointContact != null &&
+                        (saved.destination - row.point).sqrMagnitude <= pointContactRadius * pointContactRadius &&
+                        encounter.SameSupportFloor(saved.destination, row.point) &&
+                        unit.Navigation.CanReachDirectlyFrom(saved.destination, row.point))) &&
                     (!groundPickupContact || unit.Navigation.CanReachDirectlyFrom(saved.destination, supply.Position)) &&
                     (!allySupportContact || CanResumeAllyApproach(encounter, unit, skill, ally, saved.destination)) &&
                     RestorePath(unit.Navigation, saved.destination, contact, row.kind == "move" && saved.automaticPickupTravel,
@@ -145,12 +151,13 @@ namespace TaskForce.Rts
                     (point, radius) => TryQueuedMove(unit.Navigation, point, radius, contact, ordinaryTravel: row.kind == "move",
                         movementFloors: row.kind == "move" ? movementFloors : null),
                     row.kind == "recovery" ? target => encounter.RecoverCorpseItem(unit, target) == SupplyActionResult.ItemsTransferred : null,
-                    pointContact, objective != null ? encounter.ObjectiveContactRange : evacuation.BoardingRadius,
+                    pointContact, pointContactRadius,
                     supply == null ? null : clearGroundSupply
                         ? () => encounter.CompleteGroundSupplyClear(unit, supply, row.targetRevision)
                         : () => encounter.TakeTargetedSupply(unit, supply, row.targetRevision),
                     result => TargetedSupplyChanged?.Invoke(result), resumedPath,
-                    objective != null ? result => ReportObjectiveResult(objective.Id, result) : null))
+                    objective != null ? result => ReportObjectiveResult(objective.Id, result) :
+                        validBoard ? ReportRescueApproach : null))
                 {
                     if (resumedPath) unit.GetComponent<Combatant>().ApplyOrder(Order.Stop, null);
                     ReportSkippedCheckpointOrder(unit.UnitId, row.kind);

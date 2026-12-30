@@ -156,6 +156,13 @@ namespace TaskForce.Rts
                 target => ActiveEncounter.RecoverCorpseItem(source, target) == SupplyActionResult.ItemsTransferred);
         }
 
+        internal event Action RescueApproachFailed;
+
+        private void ReportRescueApproach(SkillResult result)
+        {
+            if (result == SkillResult.NoPath) RescueApproachFailed?.Invoke();
+        }
+
         internal SkillResult BoardSelectedRescue(bool append)
         {
             var encounter = ActiveEncounter;
@@ -171,7 +178,7 @@ namespace TaskForce.Rts
                 var status = unit.SkillOrders.QueuePointContact(evacuation.VisibleSite.Value, evacuation.BoardingRadius,
                     append, Time.timeAsDouble,
                     (point, radius) => TryQueuedMove(unit.Navigation, point, radius, requireContact: true),
-                    () => encounter.BoardRescue(unit));
+                    () => encounter.BoardRescue(unit), report: ReportRescueApproach);
                 if (status != SkillResult.Blocked) result = status;
             }
             return result;

@@ -68,10 +68,11 @@ namespace TaskForce.Rts
             evacuationResultPanel.gameObject.SetActive(false);
         }
 
+        private void ShowRescueApproachFailure() => ShowStatus("EvacuationNoRoute");
+
         private void ShowRescueOrderResult(SkillResult result)
         {
-            if (result == SkillResult.NoPath) ShowStatus("EvacuationNoRoute");
-            else if (result == SkillResult.Blocked)
+            if (result == SkillResult.Blocked)
                 ShowStatus(command.ActiveEncounter?.Evacuation?.Phase == EvacuationPhase.Incoming
                     ? "EvacuationNotArrived" : "EvacuationSelectMember");
         }

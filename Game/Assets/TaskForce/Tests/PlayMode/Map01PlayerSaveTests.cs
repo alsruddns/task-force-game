@@ -1093,6 +1093,81 @@ namespace TaskForce.Rts.Tests
         public IEnumerator AlphaTeamApproachContinuesToOneContactConfirmation() =>
             WorldObjectiveApproachAndContinue(SurvivalObjectiveRules.Rescue, "ObjectiveConfirmed");
 
+        [UnityTest]
+        public IEnumerator BoardingReportsLostRoutesAndReplansAnInvalidSavedContactEndpoint()
+        {
+            const string slotName = "Boarding approach recovery";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var objective = encounter.SideObjectives.Sites.Single(site => site.Id == SurvivalObjectiveRules.Research);
+            encounter.Evacuation.Advance(objective.AvailableAt - encounter.Evacuation.Elapsed);
+            Assert.That(Map01Probe.ApproachObjective(command, objective), Is.True);
+            Assert.That(command.InteractWithObjective(objective), Is.True);
+            encounter.Evacuation.Advance(3000 - encounter.Evacuation.Elapsed);
+            Vector3 boat = encounter.Evacuation.VisibleSite.Value;
+            var unit = command.SquadMembers.Single();
+            Assert.That(MoveOutsideBoardingRange(unit, encounter, boat), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            int failures = 0;
+            command.RescueApproachFailed += () => failures++;
+            Assert.That(command.BoardSelectedRescue(append: false), Is.EqualTo(SkillResult.Moving));
+            unit.Navigation.Stop();
+            unit.SkillOrders.Advance(Time.timeAsDouble);
+            Assert.That(failures, Is.EqualTo(1));
+            Assert.That(HudStatus(), Is.EqualTo(UiText.Get("EvacuationNoRoute")));
+            Assert.That(unit.HasExtracted, Is.False);
+
+            Assert.That(command.BoardSelectedRescue(append: false), Is.EqualTo(SkillResult.Moving));
+            float boardingRadius = encounter.Evacuation.BoardingRadius;
+            yield return SaveGeneratorAndReturn(profile, slotName);
+            var store = new MatchCheckpointStore(Path.Combine(folder, "Manual"));
+            Assert.That(store.List(out var slots), Is.EqualTo(CheckpointStatus.Ok));
+            var slot = slots.Single(row => row.Name == slotName);
+            Assert.That(store.Read(slot.Id, out var saved), Is.EqualTo(CheckpointStatus.Ok));
+            var member = saved.squad.members.Single();
+            Assert.That(member.deferred.Single().kind, Is.EqualTo("boarding"));
+            Assert.That(member.deferred.Single().stage, Is.EqualTo(1));
+            Assert.That(Vector3.Distance(member.position, boat), Is.GreaterThan(boardingRadius));
+            member.destination = member.position;
+            Assert.That(store.Write(slot.Id, saved), Is.EqualTo(CheckpointStatus.Ok));
+
+            (command, _) = ContinueGeneratorSave(profile, slotName);
+            encounter = command.ActiveEncounter;
+            unit = command.SquadMembers.Single();
+            Assert.That(unit.SkillOrders.Result, Is.EqualTo(SkillResult.Queued));
+            Assert.That(unit.Navigation.HasDestination, Is.False);
+            Assert.That(encounter.SideObjectives.Completed(SurvivalObjectiveRules.Research), Is.True);
+            double deadline = Time.realtimeSinceStartupAsDouble + 6;
+            while (!unit.HasExtracted && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+
+            Assert.That(unit.HasExtracted, Is.True);
+            Assert.That(encounter.Evacuation.Result.Outcome, Is.EqualTo(EvacuationOutcome.All));
+            Assert.That(encounter.CompletedSurvival.completedObjectives, Is.EqualTo(new[] { SurvivalObjectiveRules.Research }));
+            encounter.ResolveMapEvacuation();
+            Assert.That(profile.MatchHistoryCount, Is.EqualTo(1));
+
+            static bool MoveOutsideBoardingRange(SquadUnit member, Encounter encounter, Vector3 boat)
+            {
+                for (int direction = 0; direction < 8; direction++)
+                {
+                    var offset = Quaternion.Euler(0, direction * 45, 0) * Vector3.forward *
+                        (encounter.Evacuation.BoardingRadius + 6);
+                    if (MapRoute.TryGround(MapRoute.Flat(boat + offset), out var point) &&
+                        encounter.SameSupportFloor(point, boat) && member.Navigation.CanReachDirectlyFrom(point, boat) &&
+                        member.Navigation.Agent.Warp(point)) return true;
+                }
+                return false;
+            }
+        }
+
         private IEnumerator WorldObjectiveApproachAndContinue(string objectiveId, string completionNotice)
         {
             yield return SceneManager.LoadSceneAsync("Map01");
