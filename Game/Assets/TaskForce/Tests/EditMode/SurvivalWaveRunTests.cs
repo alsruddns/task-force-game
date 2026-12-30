@@ -15,6 +15,50 @@ namespace TaskForce.Rts.Tests
             .Select(i => new SurvivalWaveRun.SpawnPoint(Map01Layout.WaveId(i), new Vector3(i, 0, 0))).ToArray();
 
         [Test]
+        public void SavedSpawnPointsRespectTheSeededSelectionAndIssuedCountPerPoint()
+        {
+            var settings = new SurvivalWaveSettings
+            {
+                intervalSeconds = 60, spreadSeconds = 15, spawnsPerFrame = 64,
+                waves = new[] { new WaveGradeCounts(7, 0, 0, 0), new WaveGradeCounts(20, 0, 0, 0) }
+            };
+            var points = Points();
+            var run = new SurvivalWaveRun(settings, 318, points, MonsterCatalog.Live);
+            var records = new List<MonsterCheckpoint>();
+            run.Advance(60, RecordSpawn);
+            var first = run.Snapshot;
+            var preview = new SurvivalWaveRun(settings, 17, points, MonsterCatalog.Live);
+            Assert.That(preview.TryRestore(first), Is.True);
+            Assert.That(preview.ValidSavedSpawnPoints(first, records), Is.True);
+            Assert.That(preview.ValidSavedSpawnPoints(first, records.Append(Row(1, records[0].spawnPoint))), Is.False);
+
+            run.Advance(15, RecordSpawn);
+            var regular = run.Snapshot;
+            var selected = records.Select(row => row.spawnPoint).ToHashSet();
+            var unselected = points.First(point => !selected.Contains(point.Id));
+            Assert.That(selected.Count, Is.EqualTo(5));
+            Assert.That(preview.TryRestore(regular), Is.True);
+            Assert.That(preview.ValidSavedSpawnPoints(regular, records.Skip(1)), Is.True, "Removed creatures leave room in a saved wave.");
+            Assert.That(preview.ValidSavedSpawnPoints(regular, records.Skip(1).Append(Row(1, unselected.Id))), Is.False);
+
+            run.Advance(60, RecordSpawn);
+            var final = run.Snapshot;
+            Assert.That(preview.TryRestore(final), Is.True);
+            Assert.That(records.Where(row => row.wave == 2).Select(row => row.spawnPoint).Distinct().Count(), Is.EqualTo(20));
+            Assert.That(preview.ValidSavedSpawnPoints(final, records), Is.True);
+            Assert.That(preview.ValidSavedSpawnPoints(final, records.Append(Row(2, unselected.Id))), Is.False);
+
+            bool RecordSpawn(SurvivalWaveRun.SpawnRequest request)
+            {
+                records.Add(Row(request.Wave, request.Point.Id));
+                return true;
+            }
+
+            static MonsterCheckpoint Row(int wave, string point) =>
+                new() { source = MonsterSpawnSource.Wave, wave = wave, spawnPoint = point };
+        }
+
+        [Test]
         public void CreatureLifetimesRestoreWaveMembershipAndAccountForRemovalOnce()
         {
             var catalog = MonsterCatalog.Live;

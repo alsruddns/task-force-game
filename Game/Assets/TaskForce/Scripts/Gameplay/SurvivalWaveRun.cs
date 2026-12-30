@@ -434,13 +434,48 @@ namespace TaskForce.Rts
             throw new InvalidOperationException("The level-four wave exceeded its eligible budget.");
         }
 
+        // The caller has already restored and validated the wave clock and issued count.
+        internal bool ValidSavedSpawnPoints(SurvivalWaveState saved, IEnumerable<MonsterCheckpoint> monsters)
+        {
+            var availableByWave = new Dictionary<int, Dictionary<string, int>>();
+            var savedRows = RowsFor(saved);
+            foreach (var monster in monsters)
+            {
+                if (monster.source != MonsterSpawnSource.Wave) continue;
+                int wave = monster.wave;
+                if (wave <= 0 || wave > rows.Length || wave > saved.nextRow + (saved.issued > 0 ? 1 : 0) ||
+                    string.IsNullOrEmpty(monster.spawnPoint)) return false;
+
+                if (!availableByWave.TryGetValue(wave, out var available))
+                {
+                    var points = SelectWavePoints(wave, WaveRandom(saved.seed, wave));
+                    int issued = wave <= saved.nextRow ? savedRows[wave - 1].Total : saved.issued;
+                    available = new Dictionary<string, int>(StringComparer.Ordinal);
+                    for (int i = 0; i < points.Length; i++)
+                        available.Add(points[i].Id, issued / points.Length + (i < issued % points.Length ? 1 : 0));
+                    availableByWave.Add(wave, available);
+                }
+                if (!available.TryGetValue(monster.spawnPoint, out int remaining) || remaining == 0) return false;
+                available[monster.spawnPoint] = remaining - 1;
+            }
+            return true;
+        }
+
+        private static System.Random WaveRandom(int seed, int wave) =>
+            new(unchecked(seed ^ (wave * 0x2ae582d)));
+
+        private SpawnPoint[] SelectWavePoints(int wave, System.Random rng)
+        {
+            var shuffled = (SpawnPoint[])candidates.Clone();
+            if (wave == rows.Length) return shuffled;
+            WaveSchedule.ShufflePrefix(shuffled, RegularPointCount, rng);
+            return shuffled.Take(RegularPointCount).ToArray();
+        }
+
         private void PrepareWave(int wave)
         {
-            var rng = new System.Random(unchecked(state.seed ^ (wave * 0x2ae582d)));
-            var shuffled = (SpawnPoint[])candidates.Clone();
-            int count = wave == rows.Length ? shuffled.Length : RegularPointCount;
-            if (wave != rows.Length) WaveSchedule.ShufflePrefix(shuffled, count, rng);
-            selected = shuffled.Take(count).ToArray();
+            var rng = WaveRandom(state.seed, wave);
+            selected = SelectWavePoints(wave, rng);
             for (int i = 0; i < monsterOffsets.Length; i++)
             {
                 int candidatesInGrade = legacyGroundByGrade[i].Length;

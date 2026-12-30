@@ -82,6 +82,7 @@ namespace TaskForce.Rts
             if (!checkpoint.squad.RegisterItemIds(itemIds)) return false;
             var resolve = CheckpointItemLookup();
             double now = Time.timeAsDouble;
+            if (!SurvivalWaves.ValidSavedSpawnPoints(checkpoint.waves, saved.monsters)) return false;
             foreach (var monster in saved.monsters)
             {
                 if (!TryRestoreMonster(monster, result, checkpoint.waves, now)) return false;
@@ -237,9 +238,6 @@ namespace TaskForce.Rts
                 row.creatureIdleSeconds > (definition?.IdleConcealmentDelay ?? 0)) return false;
             if (row.source == MonsterSpawnSource.Roaming &&
                 (!roamingRegions.TryGetValue(row.region, out var region) || region != row.regionBounds)) return false;
-            if (row.source == MonsterSpawnSource.Wave && (row.wave > waves.nextRow + (waves.issued > 0 ? 1 : 0) ||
-                !Enumerable.Range(0, supportMap.wavePoints.Length).Any(index => Map01Layout.WaveId(index) == row.spawnPoint)))
-                return false;
             restored.Monsters.Add(row.id, new RestoredMonster(row, definition, now));
             return true;
         }
