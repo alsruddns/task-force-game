@@ -14148,6 +14148,94 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator LevelTwoCreaturePassivesApplyOnceAndContinueOnOrdinaryMap01()
+        {
+            const string name = "Level two creature passives";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var enhanced = SpawnStill("infected-enhanced", -1050);
+            var peer = SpawnStill("infected-enhanced", -1045);
+            var armored = SpawnStill("infected-armored", -1040);
+            var agent = enhanced.GetComponent<UnityEngine.AI.NavMeshAgent>();
+            float baseSpeed = enhanced.Monster.Speed;
+            float boostedSpeed = baseSpeed + .3f * Map01Layout.MetersPerSecondPerStat;
+            Assert.That(agent.speed, Is.EqualTo(baseSpeed).Within(.001));
+
+            enhanced.ReceiveDirectHealthDamage(0, origin: MatchDamageOrigin.Status);
+            Assert.That(agent.speed, Is.EqualTo(baseSpeed).Within(.001));
+            enhanced.ReceiveDirectHealthDamage(20, origin: MatchDamageOrigin.Status);
+            Assert.That(enhanced.CurrentHealth, Is.EqualTo(480));
+            Assert.That(agent.speed, Is.EqualTo(boostedSpeed).Within(.001));
+            Assert.That(peer.GetComponent<UnityEngine.AI.NavMeshAgent>().speed, Is.EqualTo(baseSpeed).Within(.001));
+            yield return new WaitForSeconds(.15f);
+
+            double now = Time.timeAsDouble;
+            var beforeRefresh = enhanced.CaptureMonster(now, 1).healthLossMoveRemaining;
+            enhanced.ReceiveDirectHealthDamage(20, origin: MatchDamageOrigin.Status);
+            Assert.That(enhanced.CaptureMonster(now, 1).healthLossMoveRemaining, Is.EqualTo(10).Within(.001).And.GreaterThan(beforeRefresh));
+            Assert.That(enhanced.CurrentHealth, Is.EqualTo(460));
+            Assert.That(agent.speed, Is.EqualTo(boostedSpeed).Within(.001));
+
+            armored.ReceiveDirectHealthDamage(100, origin: MatchDamageOrigin.Status);
+            Assert.That(armored.CurrentHealth, Is.EqualTo(1120).Within(.001));
+            armored.ReceiveDirectHealthDamage(1375, origin: MatchDamageOrigin.Status);
+            Assert.That(armored.CurrentHealth, Is.EqualTo(20).Within(.001));
+            Assert.That(armored.MaximumShield, Is.Zero);
+
+            var enhancedId = enhanced.WorldEntityId;
+            var peerId = peer.WorldEntityId;
+            var armoredId = armored.WorldEntityId;
+            yield return SaveGeneratorAndReturn(profile, name);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, name);
+            encounter = command.ActiveEncounter;
+            enhanced = encounter.Actors.Single(actor => actor.WorldEntityId == enhancedId);
+            peer = encounter.Actors.Single(actor => actor.WorldEntityId == peerId);
+            armored = encounter.Actors.Single(actor => actor.WorldEntityId == armoredId);
+            agent = enhanced.GetComponent<UnityEngine.AI.NavMeshAgent>();
+            Assert.That(enhanced.CurrentHealth, Is.EqualTo(460));
+            Assert.That(armored.CurrentHealth, Is.EqualTo(20).Within(.001));
+            Assert.That(agent.speed, Is.EqualTo(boostedSpeed).Within(.001));
+            Assert.That(peer.GetComponent<UnityEngine.AI.NavMeshAgent>().speed, Is.EqualTo(baseSpeed).Within(.001));
+
+            var row = saved.entities.monsters.Single(creature => creature.id == enhancedId.ToString("N"));
+            Assert.That(row.healthLossMoveRemaining, Is.InRange(9, 10));
+            now = Time.timeAsDouble;
+            double remaining = enhanced.CaptureMonster(now, 1).healthLossMoveRemaining;
+            Assert.That(remaining, Is.EqualTo(row.healthLossMoveRemaining).Within(.001));
+            enhanced.AdvanceEnemyMovementStatuses(now + remaining - .01);
+            Assert.That(agent.speed, Is.EqualTo(boostedSpeed).Within(.001));
+            enhanced.AdvanceEnemyMovementStatuses(now + remaining);
+            Assert.That(agent.speed, Is.EqualTo(baseSpeed).Within(.001));
+
+            armored.ReceiveDirectHealthDamage(10, origin: MatchDamageOrigin.Status);
+            Assert.That(armored.CurrentHealth, Is.EqualTo(12).Within(.001));
+            enhanced.ReceiveDirectHealthDamage(1, origin: MatchDamageOrigin.Status);
+            enhanced.ReceiveDirectHealthDamage(500, origin: MatchDamageOrigin.Status);
+            var recycled = SpawnStill("infected-enhanced", -1050);
+            Assert.That(recycled, Is.SameAs(enhanced));
+            Assert.That(recycled.WorldEntityId, Is.Not.EqualTo(enhancedId));
+            Assert.That(recycled.GetComponent<UnityEngine.AI.NavMeshAgent>().speed, Is.EqualTo(baseSpeed).Within(.001));
+
+            Combatant SpawnStill(string id, float x)
+            {
+                Assert.That(MapRoute.TryGround(new Vector2(x, -1200), out var point), Is.True);
+                var creature = encounter.SpawnMonster(point, id);
+                Assert.That(creature, Is.Not.Null);
+                creature.SetOrder(Order.Stop);
+                return creature;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RegularWaveAirCreaturesUseLiveLifecycleAcrossAllFourGrades() =>
             CheckRegularDirectWaveLifecycle(underground: false);
 

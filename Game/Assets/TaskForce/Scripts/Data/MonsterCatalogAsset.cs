@@ -46,7 +46,8 @@ namespace TaskForce.Rts
         internal readonly MonsterHabitat Habitat;
         internal readonly int Grade, Health;
         private readonly int legacyCheckpointHealth;
-        internal readonly float MovementStat, AttackInterval;
+        internal readonly float MovementStat, AttackInterval, HealthLossMoveBonus;
+        internal readonly double HealthLossMoveDuration, HealthLossReduction;
         internal readonly int? Defense;
         internal readonly float? BodyLengthMeters;
         internal readonly float? CriticalDefense;
@@ -77,6 +78,9 @@ namespace TaskForce.Rts
             ExcludedFromLegacyPools = entry.regularWaveOnly;
             Health = entry.health;
             MovementStat = entry.movementStat;
+            HealthLossMoveBonus = design?.HealthLossMoveBonus ?? 0;
+            HealthLossMoveDuration = design?.HealthLossMoveDuration ?? 0;
+            HealthLossReduction = design?.HealthLossReduction ?? 0;
             AttackInterval = design?.AttackInterval ?? grade.attackInterval;
             legacyCheckpointHealth = entry.legacyCheckpointHealth;
             InjuryChance = grade.injuryPercent / 100d;

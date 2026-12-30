@@ -223,7 +223,6 @@ namespace TaskForce.Rts
             Monster = Enemy ? monster : null;
             StealthDetectionRadius = Enemy && Monster == null ? stats.stealthDetectionRadius : 0;
             creatureNavigation = Enemy ? GetComponent<CreatureNavigation>() : null;
-            if (Enemy && agent != null) agent.speed = EnemySpeed;
             squadMember = Enemy ? null : GetComponent<SquadUnit>();
             roleStats = !Enemy && owner.CoreMatch ? MatchCoreRules.ForRole(squadMember.DeploymentMember?.RoleId) : null;
             progression = roleStats.HasValue ? squadMember.Progression : null;
@@ -541,7 +540,20 @@ namespace TaskForce.Rts
             if (result.ShieldLoss <= 0 && result.HealthLoss <= 0) return;
             double beforeHp = health, beforeShield = Shield + TemporaryShield;
             SpendProtection(result.ShieldLoss);
-            health -= ApplyHealthVulnerability(result.HealthLoss, Time.timeAsDouble);
+            double now = Time.timeAsDouble;
+            double incomingHealthLoss = result.HealthLoss;
+            if (incomingHealthLoss > 0 && Monster?.HealthLossReduction > 0)
+            {
+                // Route clamps HealthLoss to current HP. Apply the passive before that clamp.
+                incomingHealthLoss = System.Math.Min(health,
+                    (result.Amount - result.ShieldLoss) * (1 - Monster.HealthLossReduction));
+            }
+            health -= ApplyHealthVulnerability(incomingHealthLoss, now);
+            if (health > 0 && health < beforeHp && Monster?.HealthLossMoveDuration > 0)
+            {
+                healthLossMoveUntil = now + Monster.HealthLossMoveDuration;
+                RefreshEnemyMovementSpeed(now);
+            }
             if (health <= 0 && allowLastStand && squadMember?.HasExtracted == false && traits?.TrySaveLife() == true)
                 health = 1;
             encounter.Statistics?.Damage(source, squadMember, Enemy, MonsterGrade, origin,
@@ -614,7 +626,7 @@ namespace TaskForce.Rts
             if (!CanReceiveMatchEffects || Time.timeScale <= 0) return;
             if (encounter != null && encounter.WaveDemo?.Status.Phase != WavePhase.Cleared)
             {
-                if (Enemy) AdvanceSuppression(Time.timeAsDouble);
+                if (Enemy) AdvanceEnemyMovementStatuses(Time.timeAsDouble);
                 if (roleStats.HasValue && itemBuffs.Count > 0) AdvanceItemEffects(Time.timeAsDouble);
                 Recover(Time.deltaTime);
                 if (roleStats.HasValue) AdvanceClassSkills(Time.timeAsDouble, Time.deltaTime);

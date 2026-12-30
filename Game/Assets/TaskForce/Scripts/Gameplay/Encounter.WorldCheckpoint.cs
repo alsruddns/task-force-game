@@ -214,7 +214,8 @@ namespace TaskForce.Rts
             bool knownMaximum = row.miniBossHealth == 0 && definition != null
                 ? definition.AcceptsCheckpointMaximum(row.maximum)
                 : row.maximum == maximum;
-            if (!knownMaximum || row.shieldMaximum != shieldMaximum) return false;
+            if (!knownMaximum || row.shieldMaximum != shieldMaximum ||
+                row.healthLossMoveRemaining > (definition?.HealthLossMoveDuration ?? 0)) return false;
             if (row.source == MonsterSpawnSource.Roaming &&
                 (!roamingRegions.TryGetValue(row.region, out var region) || region != row.regionBounds)) return false;
             if (row.source == MonsterSpawnSource.Wave && (row.wave > waves.nextRow + (waves.issued > 0 ? 1 : 0) ||

@@ -4,7 +4,7 @@ namespace TaskForce.Rts
 {
     public sealed partial class Combatant
     {
-        private double firepowerUntil, suppressionUntil;
+        private double firepowerUntil, suppressionUntil, healthLossMoveUntil;
         private float firepowerBonus, suppression;
         private int trainingRank;
 
@@ -43,27 +43,38 @@ namespace TaskForce.Rts
             if (fraction < suppression && now < suppressionUntil) return false;
             suppression = fraction;
             suppressionUntil = now + duration;
-            if (agent != null) agent.speed = EnemySpeed * (1 - fraction);
+            RefreshEnemyMovementSpeed(now);
             return true;
         }
 
-        private void AdvanceSuppression(double now)
+        internal void AdvanceEnemyMovementStatuses(double now)
         {
-            if (suppression > 0 && now >= suppressionUntil) ClearSuppression();
+            bool slowExpired = suppression > 0 && now >= suppressionUntil;
+            bool boostExpired = healthLossMoveUntil > 0 && now >= healthLossMoveUntil;
+            if (slowExpired)
+            {
+                suppression = 0;
+                suppressionUntil = 0;
+            }
+            if (boostExpired) healthLossMoveUntil = 0;
+            if (slowExpired || boostExpired) RefreshEnemyMovementSpeed(now);
         }
 
-        private void ClearSuppression()
+        private void RefreshEnemyMovementSpeed(double now)
         {
-            if (suppression > 0 && agent != null) agent.speed = EnemySpeed;
-            suppression = 0;
-            suppressionUntil = 0;
+            if (!Enemy || agent == null) return;
+            float bonus = now < healthLossMoveUntil ? Monster.HealthLossMoveBonus * Map01Layout.MetersPerSecondPerStat : 0;
+            float slow = now < suppressionUntil ? suppression : 0;
+            agent.speed = (EnemySpeed + bonus) * (1 - slow);
         }
 
         private void ClearCombatPassives()
         {
             firepowerBonus = 0;
             firepowerUntil = 0;
-            ClearSuppression();
+            suppression = 0;
+            suppressionUntil = healthLossMoveUntil = 0;
+            RefreshEnemyMovementSpeed(Time.timeAsDouble);
         }
 
         private double radioNetworkUntil;

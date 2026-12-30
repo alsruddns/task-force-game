@@ -22,9 +22,9 @@ namespace TaskForce.Rts
             new("infected-rat-cluster", 1, 150, 20, 30, 3.2f, 0, 0, 0.7f, size: Small),
             new("infected-tree", 1, 600, 100, 120, 0f, 10, 0, 2f, size: Medium, stationary: true),
 
-            new("infected-enhanced", 2, 500, 70, 90, 2.9f, 15, 10),
+            new("infected-enhanced", 2, 500, 70, 90, 2.9f, 15, 10, healthLossMoveBonus: .3f, healthLossMoveDuration: 10),
             new("mutant-hound", 2, 350, 45, 65, 3.3f, 5, 5),
-            new("infected-armored", 2, 1200, 60, 80, 2.9f, 30, 15, size: Medium, armor: HeavyArmor),
+            new("infected-armored", 2, 1200, 60, 80, 2.9f, 30, 15, size: Medium, armor: HeavyArmor, healthLossReduction: .20),
             new("infected-toxic", 2, 400, 55, 75, 2.9f, 10, 10),
             new("mutant-bat", 2, 400, 50, 60, 3f, 5, 0, habitat: Air, size: Medium),
             new("infected-soldier-burst", 2, 500, 55, 70, 2.9f, 10, 10, size: Small),
@@ -110,18 +110,25 @@ namespace TaskForce.Rts
         internal string DefenseTypeId { get; }
         internal bool Stationary { get; }
         internal float? BodyLengthMeters { get; }
+        internal float HealthLossMoveBonus { get; }
+        internal double HealthLossMoveDuration { get; }
+        internal double HealthLossReduction { get; }
         // Concept key only. It does not resolve or load a Unity art asset.
         internal string VisualConceptId => "cosmic-horror/" + Id;
 
         internal Map01MonsterDesign(string id, int grade, int health, int? attackMin, int? attackMax,
             float? movementStat, int? defense, int? criticalDefensePercent, float? interval = null,
             MonsterHabitat habitat = Ground, string size = null, string armor = null, bool stationary = false,
-            bool provisionalHealth = false, float? bodyLengthMeters = null, string displayName = null, int? experience = null)
+            bool provisionalHealth = false, float? bodyLengthMeters = null, string displayName = null, int? experience = null,
+            float healthLossMoveBonus = 0, double healthLossMoveDuration = 0, double healthLossReduction = 0)
         {
             Id = id;
             DisplayName = displayName;
             Experience = experience;
             BodyLengthMeters = bodyLengthMeters;
+            HealthLossMoveBonus = healthLossMoveBonus;
+            HealthLossMoveDuration = healthLossMoveDuration;
+            HealthLossReduction = healthLossReduction;
             Grade = grade;
             Health = health;
             AttackMin = attackMin;

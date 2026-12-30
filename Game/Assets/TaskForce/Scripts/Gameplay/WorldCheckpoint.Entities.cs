@@ -39,6 +39,8 @@ namespace TaskForce.Rts
             healthVulnerabilityUntil = now + saved.vulnerabilityRemaining;
             suppressionUntil = now + saved.suppression;
             suppression = saved.suppressionFraction;
+            healthLossMoveUntil = saved.healthLossMoveRemaining > 0 ? now + saved.healthLossMoveRemaining : 0;
+            RefreshEnemyMovementSpeed(now);
             if (saved.UsesDirectWaveMovement)
                 creatureNavigation.RestoreDirectMovement(saved.DirectMovement);
             else
@@ -74,6 +76,7 @@ namespace TaskForce.Rts
                 suppressionFraction = suppressionUntil > now ? suppression : 0,
                 vulnerability = healthVulnerabilityUntil > now ? healthVulnerability : 0,
                 vulnerabilityRemaining = CheckpointNumber.Remaining(healthVulnerabilityUntil, now),
+                healthLossMoveRemaining = Math.Min(Monster?.HealthLossMoveDuration ?? 0, CheckpointNumber.Remaining(healthLossMoveUntil, now)),
                 patrol = CheckpointNumber.Remaining(nextPatrol, now), patrolRandom = roamingRandom?.Snapshot ?? default
             };
         }
