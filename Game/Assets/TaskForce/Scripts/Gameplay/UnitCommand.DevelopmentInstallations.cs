@@ -12,7 +12,7 @@ namespace TaskForce.Rts
             trainingRoster?.Installations as IReadOnlyList<InstalledStructure> ?? Array.Empty<InstalledStructure>();
         internal bool DevelopmentInstallationAiming => installationAim.HasValue &&
             installationAim.Value.Owner == DevelopmentSkillMember?.Member.Id;
-        internal bool DevelopmentInventoryLightAiming => DevelopmentInstallationAiming && DevelopmentLightItem(installationAim.Value.Item.Definition);
+        internal bool DevelopmentInventoryLightAiming => DevelopmentInstallationAiming && DevelopmentLightItem(installationAim.Value.Item?.Definition);
         internal (bool Recovering, double Remaining)? DevelopmentInstallationProgress
         {
             get
@@ -50,8 +50,10 @@ namespace TaskForce.Rts
             var (owner, slot, item) = installationAim.Value;
             var unit = selection.Selected[0];
             double now = trainingRoster.Clock;
-            if (unit.Inventory.IsUsing || unit.Inventory.At(slot) != item ||
-                trainingRoster.InstallationOrders.ContainsKey(owner) || !float.IsFinite(yaw)) return false;
+            if (unit.Inventory.IsUsing || unit.HasExtracted || trainingRoster.InstallationOrders.ContainsKey(owner) ||
+                !float.IsFinite(yaw)) return false;
+            if (item == null) return PrepareDevelopmentBarricade(unit, point, yaw, now);
+            if (unit.Inventory.At(slot) != item) return false;
             if (DevelopmentLightItem(item.Definition))
             {
                 if (!PlaceDevelopmentLightArea(unit, slot, item, point, now)) return false;
@@ -101,7 +103,7 @@ namespace TaskForce.Rts
 
         internal bool BeginDevelopmentInstallationRecovery(InstalledStructure site)
         {
-            if (!CanInteractDevelopmentInstallation(site) || !site.Recoverable ||
+            if (!CanInteractDevelopmentInstallation(site) || !site.Recoverable || IsDevelopmentSkillBarricade(site) ||
                 !site.HasSupportRecoverySpace(DevelopmentSkillMember.Inventory)) return false;
             ClearDevelopmentPointAim();
             selection.Selected[0].Navigation.Stop();
@@ -174,7 +176,8 @@ namespace TaskForce.Rts
                 if (!eligible) continue;
                 if (order.Action == Encounter.InstallationAction.Place)
                 {
-                    if (CanPlaceDevelopmentInstallation(unit, order.Point, now))
+                    if (order.Item == null) CompleteDevelopmentBarricade(state, unit, order, now);
+                    else if (CanPlaceDevelopmentInstallation(unit, order.Point, now))
                         unit.Inventory.TryPlaceDevelopmentSupport(order.Slot, order.Item,
                             item => CreateDevelopmentInstallation(unit, item, order.Point, order.Yaw));
                 }
@@ -184,20 +187,24 @@ namespace TaskForce.Rts
         }
 
         private bool CreateDevelopmentInstallation(SquadUnit owner, ItemInstance item, Vector3 point, float yaw,
-            InstallationCheckpoint restored = null, UnitInventory storage = null)
+            InstallationCheckpoint restored = null, UnitInventory storage = null, double barricadeHealth = 0)
         {
             var floors = DevelopmentSupplyFloors;
-            double expiresAt = item.Definition.Installation == InstallationKind.Campfire
+            var kind = item?.Definition.Installation ?? InstallationKind.Barricade;
+            bool barricade = kind == InstallationKind.Barricade;
+            double expiresAt = kind == InstallationKind.Campfire
                 ? trainingRoster.Clock + (restored?.remaining ?? EquipmentContent.CampfireLifetime) : double.PositiveInfinity;
             if (floors == null || (restored != null && (!floors.TryResolveAreaFloor(point, out int floor) || floor != restored.floor)) ||
-                floors.ReservePlacement(point, trainingRoster.Clock, expiresAt, out var footprint) != MapPlacementResult.Placed)
+                floors.ReservePlacement(point, trainingRoster.Clock, expiresAt, out var footprint,
+                    barricade: barricade, yaw: yaw, restoring: barricade && restored != null) != MapPlacementResult.Placed)
                 return false;
-            var root = new GameObject("QA16 " + item.Definition.LabelKey);
+            var root = new GameObject("QA16 " + (item?.Definition.LabelKey ?? ClassSkills.EngineerBarricade.LabelKey));
             root.transform.SetParent(transform, false);
             root.transform.SetPositionAndRotation(point, Quaternion.Euler(0, yaw, 0));
+            if (barricade) AttachDevelopmentBarricadeBody(root, floors.PlacementWidth);
             var site = root.AddComponent<InstalledStructure>();
             var roster = trainingRoster;
-            site.Initialize(null, item.Definition.Installation.Value, owner, item, item.Definition.Magnitude, value =>
+            site.Initialize(null, kind, owner, item, restored?.baseMaximum ?? (item == null ? barricadeHealth : item.Definition.Magnitude), value =>
             {
                 floors.ReleasePlacement(footprint);
                 roster.Installations.Remove(value);

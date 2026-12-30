@@ -47,6 +47,8 @@ namespace TaskForce.Rts
             }
             else if (member.ReadSkill(slot.Value).Block == SkillResult.Silenced)
                 message = null;
+            else if (member.ReadSkill(slot.Value) is { Action: DevelopmentAction.Barricade, Block: SkillResult.None })
+                message = command.AimDevelopmentBarricade() ? UiText.Get("MapAimPlacement") : SkillMessage(SkillResult.Blocked);
             else if (member.ReadSkill(slot.Value) is { Action: DevelopmentAction.SupplyRequest or DevelopmentAction.RadioSupply, Block: SkillResult.None })
                 message = command.BeginDevelopmentSupply(slot.Value)
                     ? slot == GrowthSkill.R
@@ -102,6 +104,20 @@ namespace TaskForce.Rts
                 var status = member.ReadSkill(slot);
                 if (member.HasLegacySupportResources && status.Action == DevelopmentAction.Binoculars)
                     text = $"{key} · {UiText.Get(member.BinocularSkill.LabelKey)}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";
+                if (status.Action == DevelopmentAction.Barricade)
+                {
+                    text = $"{key} · {UiText.Get(ClassSkills.EngineerBarricade.LabelKey)}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";
+                    if (member.ReadDevelopmentBarricadeCharges() is { } charges &&
+                        ClassSkills.EngineerBarricade.TryRank(member.Progression, out var barricade))
+                    {
+                        int active = command.DevelopmentBarricadesOwned(member.Member.Id);
+                        detail = $"HP {member.DevelopmentBarricadeHealth(barricade):0} · {barricade.Preparation:0.0}s · {Encounter.PlacementReach:0}m\n" +
+                            UiText.Get("SkillBarricadeCharges", barricade.Energy, charges.Count, charges.Maximum) + "\n" +
+                            UiText.Get("SkillBarricadeActive", active, Encounter.BarricadeLimit);
+                        if (charges.Seconds > 0) detail += "\n" + UiText.Get("SkillBarricadeNextCharge", System.Math.Ceiling(charges.Seconds));
+                        if (active >= Encounter.BarricadeLimit) detail += " · " + UiText.Get("SkillBarricadeAtLimit");
+                    }
+                }
                 if (status.Action == DevelopmentAction.MedicAid)
                 {
                     text = $"{key} · {UiText.Get(ClassSkills.FirstAid.LabelKey)}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";

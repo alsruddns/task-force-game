@@ -54,15 +54,25 @@ namespace TaskForce.Rts
             if (saved.Installations == null || saved.InstallationOrders == null) return false;
             InstallationRestore = new (DevelopmentInstallationSnapshot, ItemInstance, UnitInventory)[saved.Installations.Length];
             var owners = new HashSet<int>();
+            var barricadeCounts = new Dictionary<int, int>();
             for (int i = 0; i < saved.Installations.Length; i++)
             {
                 var row = saved.Installations[i];
                 var site = row?.Site;
                 var definition = site?.item == null ? null : resolve(site.item.definition);
-                if (site?.Valid != true || !states.ContainsKey(row.Owner) || !validPoint(site.position) ||
-                    !UniqueId(site.id, ids) || !UnitCommand.DevelopmentSupportKit(definition) ||
-                    site.kind != definition.Installation || site.maximum != definition.Magnitude ||
-                    site.baseMaximum != site.maximum || !site.usesItem || site.recoveryPlanned) return false;
+                if (site?.Valid != true || !states.TryGetValue(row.Owner, out var ownerState) || !validPoint(site.position) ||
+                    !UniqueId(site.id, ids) || site.baseMaximum != site.maximum || site.recoveryPlanned) return false;
+                if (!site.usesItem)
+                {
+                    barricadeCounts.TryGetValue(row.Owner, out int count);
+                    if (site.item != null || site.kind != InstallationKind.Barricade || count >= Encounter.BarricadeLimit ||
+                        !ownerState.ValidBuiltBarricadeHealth(site.maximum)) return false;
+                    barricadeCounts[row.Owner] = count + 1;
+                    InstallationRestore[i] = (row, null, null);
+                    continue;
+                }
+                if (!UnitCommand.DevelopmentSupportKit(definition) || site.kind != definition.Installation ||
+                    site.maximum != definition.Magnitude) return false;
                 var item = ItemInstance.FromCheckpoint(site.item, resolve, ids, 0, 0);
                 if (item == null) return false;
                 var storage = site.kind == InstallationKind.SupplyStorage ? UnitInventory.RestoreStorage(site.storage,
@@ -95,7 +105,15 @@ namespace TaskForce.Rts
                 }
                 else
                 {
-                    if ((uint)order.Slot >= state.Inventory.Capacity || !validPoint(order.Point) || !float.IsFinite(order.Yaw)) return false;
+                    if (!validPoint(order.Point) || !float.IsFinite(order.Yaw)) return false;
+                    if (order.Slot < 0)
+                    {
+                        barricadeCounts.TryGetValue(order.Owner, out int count);
+                        if (order.Item != Guid.Empty || count >= Encounter.BarricadeLimit ||
+                            !state.ValidPendingBarricade(order.Slot, order.Remaining)) return false;
+                        continue;
+                    }
+                    if ((uint)order.Slot >= state.Inventory.Capacity) return false;
                     var reserved = state.Inventory.At(order.Slot);
                     if (!UnitCommand.DevelopmentSupportKit(reserved?.Definition) || reserved.InstanceId != order.Item ||
                         order.Remaining > reserved.Definition.Duration) return false;
@@ -122,9 +140,11 @@ namespace TaskForce.Rts
             foreach (var row in roster.InstallationOrderRestore)
             {
                 var owner = trainingUnits.Find(unit => unit.DeploymentMember.Id == row.Owner);
-                var order = row.Target == Guid.Empty
-                    ? Encounter.InstallationOrder.Place(row.Slot, owner.Inventory.At(row.Slot), row.Point, row.Yaw, roster.Clock)
-                    : Encounter.InstallationOrder.Recover(roster.Installations.Find(site => site.EntityId == row.Target), roster.Clock);
+                var order = row.Slot < 0 && row.Target == Guid.Empty
+                    ? DevelopmentBarricadeOrder(row.Slot, row.Point, row.Yaw, roster.Clock + row.Remaining)
+                    : row.Target == Guid.Empty
+                        ? Encounter.InstallationOrder.Place(row.Slot, owner.Inventory.At(row.Slot), row.Point, row.Yaw, roster.Clock)
+                        : Encounter.InstallationOrder.Recover(roster.Installations.Find(site => site.EntityId == row.Target), roster.Clock);
                 if (row.Repair) order.Action = Encounter.InstallationAction.Repair;
                 order.EndsAt = roster.Clock + row.Remaining;
                 roster.InstallationOrders.Add(row.Owner, order);

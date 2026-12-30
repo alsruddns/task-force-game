@@ -127,7 +127,8 @@ namespace TaskForce.Rts
                 }
                 if (site.Kind == InstallationKind.Campfire)
                     GUILayout.Label($"{CheckpointNumber.Remaining(site.ExpiresAt, roster.Clock):0}s");
-                GUI.enabled = site.Recoverable && site.HasSupportRecoverySpace(command.DevelopmentSkillMember.Inventory);
+                GUI.enabled = site.Recoverable && !UnitCommand.IsDevelopmentSkillBarricade(site) &&
+                    site.HasSupportRecoverySpace(command.DevelopmentSkillMember.Inventory);
                 if (GUILayout.Button(Local("회수", "Recover"))) command.BeginDevelopmentInstallationRecovery(site);
                 GUI.enabled = true;
                 GUILayout.EndHorizontal();

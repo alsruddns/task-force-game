@@ -62,7 +62,7 @@ namespace TaskForce.Rts
             if (DevelopmentInstallationAiming)
             {
                 var (_, slot, item) = installationAim.Value;
-                if (member.Inventory.IsUsing || member.Inventory.At(slot) != item) return null;
+                if (member.Inventory.IsUsing || (item != null && member.Inventory.At(slot) != item)) return null;
                 if (!DevelopmentInventoryLightAiming)
                     return new DevelopmentRangePreview(origin, Encounter.PlacementReach, null, 0);
                 return MapPointPreview(origin, cursor, Encounter.InventoryLightRange, item.Definition.Magnitude, planar: true);

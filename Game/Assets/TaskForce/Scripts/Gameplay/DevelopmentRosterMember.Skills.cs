@@ -5,7 +5,7 @@ namespace TaskForce.Rts
     internal enum DevelopmentAction
     {
         Unavailable, Passive, SelfAid, PyroShield, PyroMovement, BioRecovery, BioProtection,
-        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer, MarksmanAura, Binoculars, FloorMove, BioExercise, PhaseExercise, StormExercise, PyroExercise, InfiltrationExercise, OverchargeExercise, MedicAid, Revival, RadioNetwork, RadioSupply, MedicRecovery, MedicMovement
+        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer, MarksmanAura, Binoculars, FloorMove, BioExercise, PhaseExercise, StormExercise, PyroExercise, InfiltrationExercise, OverchargeExercise, MedicAid, Revival, RadioNetwork, RadioSupply, MedicRecovery, MedicMovement, Barricade
     }
 
     internal readonly struct DevelopmentSkillStatus
@@ -125,6 +125,7 @@ namespace TaskForce.Rts
         internal DevelopmentSkillStatus ReadSkill(GrowthSkill slot, bool selfAid = false)
         {
             var action = ActionFor(slot, selfAid);
+            if (action == DevelopmentAction.Barricade) return ReadBarricadeSkill();
             if (action is DevelopmentAction.RadioNetwork or DevelopmentAction.RadioSupply)
                 return ReadRadioSkill(slot, action);
             int required = action == DevelopmentAction.Binoculars ? BinocularSkill.RequiredRank :
@@ -188,6 +189,7 @@ namespace TaskForce.Rts
             if (Design == null) return (role, slot) switch
             {
                 (ClassSkills.Medic, GrowthSkill.Q) => DevelopmentAction.MedicAid,
+                (ClassSkills.Engineer, GrowthSkill.Q) => DevelopmentAction.Barricade,
                 (ClassSkills.Medic, GrowthSkill.W) => DevelopmentAction.MedicRecovery,
                 (ClassSkills.Medic, GrowthSkill.E) => DevelopmentAction.MedicMovement,
                 (ClassSkills.Medic, GrowthSkill.R) => DevelopmentAction.Revival,
