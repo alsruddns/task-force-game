@@ -69,6 +69,11 @@ namespace TaskForce.Rts
             return result;
         }
 
+        internal DevelopmentRosterMember StateFor(SquadFormation.Member member) =>
+            member != null && states.TryGetValue(member.Id, out var value) && value.Member == member ? value : null;
+
+        internal void ReturnToFormation() => Started = false;
+
         internal void Advance(double seconds)
         {
             if (!Started || !double.IsFinite(seconds) || seconds <= 0) return;
@@ -85,6 +90,8 @@ namespace TaskForce.Rts
         private readonly MatchCoreRules.RoleStats baseline;
         private readonly float baseStamina;
         private double clock;
+        private UnitNavigation navigation;
+        private float lastWalkSpeed, lastStaminaCapacity;
 
         internal SquadFormation.Member Member { get; }
         internal DevelopmentRole Design { get; }
@@ -104,7 +111,7 @@ namespace TaskForce.Rts
         internal float StaminaCapacity => baseStamina + (vitals?.StaminaBonus ?? support?.StaminaBonus ??
             (logistics != null ? (float?)logistics.VeteranBonus.Stamina : null) ??
             (ClassSkills.HasEliteTraining(Member.RoleId, Progression.SkillRank(GrowthSkill.Training)) ? ClassSkills.EliteStaminaBonus : 0f));
-        internal float Stamina { get; private set; }
+        internal float Stamina => navigation != null ? navigation.CheckpointStamina : StaminaCapacity;
         internal bool SupportsAttribute(GrowthAttribute attribute) => demolition != null ||
             ((vitals == null && support == null && logistics == null) && attribute is GrowthAttribute.Health or GrowthAttribute.Energy or GrowthAttribute.Mobility) ||
             (logistics != null && attribute is GrowthAttribute.Health or GrowthAttribute.Mobility);
@@ -138,7 +145,6 @@ namespace TaskForce.Rts
                     (approved.Energy ?? suggested.Energy).Value, (approved.Move ?? suggested.Move).Value);
             }
             Inventory = logistics?.Inventory ?? new UnitInventory(UnitInventory.GeneralSlots);
-            Stamina = StaminaCapacity;
         }
 
         internal InvestmentResult Invest(GrowthAttribute attribute)
@@ -163,8 +169,31 @@ namespace TaskForce.Rts
             vitals?.AdvanceTo(clock);
             support?.AdvanceTo(clock);
             demolition?.AdvanceTo(clock);
-            // The roster never creates a movement order, so members remain rested in this workspace.
-            Stamina = StaminaCapacity;
+            ApplyNavigationStats();
+        }
+
+        internal void BindNavigation(UnitNavigation value)
+        {
+            navigation = value;
+            lastWalkSpeed = lastStaminaCapacity = float.NaN;
+            ApplyNavigationStats();
+        }
+
+        private void ApplyNavigationStats()
+        {
+            if (navigation == null) return;
+            float speed = Move * Map01Layout.MetersPerSecondPerStat;
+            if (speed != lastWalkSpeed)
+            {
+                navigation.SetWalkSpeed(speed);
+                lastWalkSpeed = speed;
+            }
+            float maximum = StaminaCapacity;
+            if (maximum != lastStaminaCapacity)
+            {
+                navigation.SetStaminaBonus(maximum - baseStamina);
+                lastStaminaCapacity = maximum;
+            }
         }
 
         private int Vital(GrowthAttribute attribute) => Progression.AttributeRank(attribute) * GrowthInvestment.VitalPerRank;

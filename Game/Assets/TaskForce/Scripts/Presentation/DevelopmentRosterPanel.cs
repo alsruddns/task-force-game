@@ -7,6 +7,7 @@ namespace TaskForce.Rts
     {
         internal const string LaunchArgument = "-tfQa16";
         private DevelopmentRoster roster;
+        private UnitCommand command;
         private FormationSettings formation;
         private float baseStamina;
         private string message;
@@ -19,8 +20,9 @@ namespace TaskForce.Rts
         internal static bool Requested(string[] arguments) =>
             Array.IndexOf(arguments, LaunchArgument) >= 0;
 
-        internal void Open(FormationSettings settings, float stamina)
+        internal void Open(FormationSettings settings, float stamina, UnitCommand owner = null)
         {
+            command = owner;
             formation = settings;
             baseStamina = stamina;
             ResetRoster();
@@ -33,7 +35,29 @@ namespace TaskForce.Rts
             rolesScroll = detailScroll = Vector2.zero;
         }
 
-        private void Update() => roster?.Advance(Time.unscaledDeltaTime);
+        private bool Training => command?.DevelopmentTrainingActive == true;
+        private static float TrainingPanelWidth => Mathf.Clamp(Screen.width * .31f, 235, 410);
+        internal bool ContainsPointer(Vector2 point) => Training && point.x >= Screen.width - TrainingPanelWidth;
+
+        internal bool TryStartTraining()
+        {
+            var issue = roster.Start();
+            Show(issue);
+            if (issue != FormationIssue.None) return false;
+            if (command?.BeginDevelopmentTraining(roster) == true) return true;
+            roster.ReturnToFormation();
+            message = Local("기존 맵 시작 지점에 대원을 배치할 수 없습니다.", "Could not place the squad at the map start.");
+            return false;
+        }
+
+        private void ReturnToFormation()
+        {
+            command.EndDevelopmentTraining();
+            roster.ReturnToFormation();
+            message = null;
+        }
+
+        private void Update() => roster?.Advance(Time.deltaTime);
 
         private void OnGUI()
         {
@@ -51,12 +75,24 @@ namespace TaskForce.Rts
             GUI.skin = skin;
             var color = GUI.color;
             GUI.color = new Color(.055f, .08f, .105f);
-            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+            float left = Training ? Screen.width - TrainingPanelWidth : 0;
+            GUI.DrawTexture(new Rect(left, 0, Screen.width - left, Screen.height), Texture2D.whiteTexture);
             GUI.color = color;
-            GUILayout.BeginArea(new Rect(18, 16, Screen.width - 36, Screen.height - 32));
+            GUILayout.BeginArea(new Rect(left + 12, 16, Screen.width - left - 24, Screen.height - 32));
+            if (Training)
+            {
+                GUILayout.Label(Local("QA16 일반 이동 훈련", "QA16 movement training"));
+                GUILayout.Label(Local("좌클릭 선택 · 우클릭 이동 · 기존 카메라 조작 · 저장 비활성",
+                    "Left click select · right click move · standard camera controls · saves disabled"));
+                if (GUILayout.Button(Local("편성으로 돌아가기", "Return to roster"))) ReturnToFormation();
+                else DrawSelected();
+                GUILayout.EndArea();
+                GUI.skin = original;
+                return;
+            }
             GUILayout.Label(Local("QA16 개발 편성", "QA16 development roster"));
-            GUILayout.Label(Local("이 세션은 메모리에서만 실행됩니다. 계정·경기 저장과 맵 출격은 비활성입니다.",
-                "This session is memory-only. Account progress, match saves and map deployment are disabled."));
+            GUILayout.Label(Local("이 세션은 메모리에서만 실행됩니다. 계정·경기 저장과 전투는 비활성입니다.",
+                "This session is memory-only. Account progress, match saves and combat are disabled."));
             GUILayout.BeginHorizontal();
             DrawRoster(Mathf.Clamp(Screen.width * .37f, 190, 410));
             DrawSelected();
@@ -101,7 +137,7 @@ namespace TaskForce.Rts
                 GUI.enabled = roster.Selected != null;
                 if (GUILayout.Button(Local("선택 대원 제거", "Remove selected"))) roster.RemoveSelected();
                 if (GUILayout.Button(Local("선택 대원을 리더로", "Make selected leader"))) roster.Formation.SetLeader(roster.Selected.Member);
-                if (GUILayout.Button(Local("개발 세션 시작", "Start development session"))) Show(roster.Start());
+                if (GUILayout.Button(Local("훈련 맵 시작", "Start map training"))) TryStartTraining();
                 GUI.enabled = true;
             }
             GUILayout.EndVertical();
@@ -179,6 +215,7 @@ namespace TaskForce.Rts
 
         private void OnDestroy()
         {
+            if (command != null) command.CloseDevelopmentRoster();
             if (skin != null) Destroy(skin);
         }
     }

@@ -208,10 +208,58 @@ namespace TaskForce.Rts
 
         internal event System.Action<SupplyActionResult> InventorySlotUsed;
 
+        private void ReadDevelopmentTrainingInput(Keyboard keys)
+        {
+            if (!command.DevelopmentTrainingActive || Time.timeScale <= 0 || !Application.isFocused)
+            {
+                if (selecting) CancelGesture();
+                return;
+            }
+            Vector2 position = pointer.ReadValue<Vector2>();
+            bool overPanel = command.DevelopmentPointerOverPanel(position);
+            if (!overPanel)
+            {
+                cameraController.Tilt(tilt.ReadValue<float>());
+                int zoom = (ZoomPressed(keys, ShortcutAction.ZoomIn, zoomIn) ? 1 : 0) -
+                    (ZoomPressed(keys, ShortcutAction.ZoomOut, zoomOut) ? 1 : 0);
+                if (zoom != 0) cameraController.Zoom(zoom);
+                if (toggleSprint.WasPressedThisFrame()) command.ToggleDevelopmentSprint();
+            }
+            ReadCameraMotion(keys, position, null, overPanel);
+            if (select.WasPressedThisFrame())
+            {
+                selecting = !overPanel;
+                start = position;
+                toggleSelection = QueueModifierHeld;
+            }
+            if (selecting && select.IsPressed() && IsDrag(position)) selectionBox.Show(start, position);
+            if (selecting && select.WasReleasedThisFrame())
+            {
+                if (!overPanel)
+                {
+                    if (IsDrag(position))
+                        selection.SelectRectangle(cameraController.ViewCamera, SelectionGeometry.ScreenRect(start, position), toggleSelection);
+                    else
+                        selection.SelectSingle(PickUnit(position), toggleSelection);
+                }
+                CancelGesture();
+            }
+            if (!overPanel && moveOrder.WasPressedThisFrame())
+            {
+                if (TryPickGround(position, out var point)) command.MoveSelected(point);
+                else command.RejectInvalidDestination();
+            }
+        }
+
         private void Update()
         {
-            var menu = command.GetComponent<FormationPanel>();
             var keys = Keyboard.current;
+            if (command.DevelopmentMode)
+            {
+                ReadDevelopmentTrainingInput(keys);
+                return;
+            }
+            var menu = command.GetComponent<FormationPanel>();
             if (ReadControlShortcuts(menu, keys, Application.isFocused))
             {
                 ClearGroupTap();

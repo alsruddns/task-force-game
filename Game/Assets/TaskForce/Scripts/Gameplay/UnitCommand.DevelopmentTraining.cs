@@ -1,0 +1,149 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    public sealed partial class UnitCommand
+    {
+        private DevelopmentRosterPanel developmentPanel;
+        private DevelopmentRoster trainingRoster;
+        private readonly List<SquadUnit> trainingUnits = new();
+        private readonly Dictionary<SquadUnit, Vector3> trainingOriginals = new();
+        private float previousTrainingTimeScale;
+        internal bool DevelopmentMode => DevelopmentQaRequested || developmentPanel != null;
+        internal bool DevelopmentTrainingActive => trainingRoster != null;
+        internal IReadOnlyList<SquadUnit> DevelopmentTrainingUnits => trainingUnits;
+        internal bool DevelopmentPointerOverPanel(Vector2 position) => developmentPanel?.ContainsPointer(position) == true;
+
+        internal DevelopmentRosterPanel OpenDevelopmentRoster()
+        {
+            if (developmentPanel != null) return developmentPanel;
+            InitializeSceneLighting();
+            var hud = FindFirstObjectByType<PrototypeHud>();
+            if (hud != null) hud.GameplayCanvas.gameObject.SetActive(false);
+            previousTrainingTimeScale = Time.timeScale;
+            Time.timeScale = 0;
+            developmentPanel = gameObject.AddComponent<DevelopmentRosterPanel>();
+            developmentPanel.Open(settings.formation, settings.MovementSettings.sprintCapacity, this);
+            return developmentPanel;
+        }
+
+        internal bool BeginDevelopmentTraining(DevelopmentRoster roster)
+        {
+            if (!DevelopmentMode || roster == null || !roster.Started || !HasMapSettlement ||
+                ActiveEncounter != null || SandboxMember != null || trainingRoster != null ||
+                roster.Formation.ValidateRoster() != FormationIssue.None) return false;
+
+            foreach (var unit in selection.Units) trainingOriginals.Add(unit, unit.transform.position);
+            if (!EnsureDeploymentSlots(roster.Formation.Members.Count))
+            {
+                trainingOriginals.Clear();
+                return false;
+            }
+
+            var sceneUnits = selection.Units.ToArray();
+            if (sceneUnits.Take(roster.Formation.Members.Count).Any(unit => !unit.Navigation.IsReady ||
+                unit.GetComponent<Combatant>() != null))
+            {
+                RemoveTrainingClones(sceneUnits);
+                trainingOriginals.Clear();
+                return false;
+            }
+
+            selection.Clear();
+            trainingRoster = roster;
+            Time.timeScale = 1;
+            for (int index = 0; index < sceneUnits.Length; index++)
+            {
+                var unit = sceneUnits[index];
+                if (index >= roster.Formation.Members.Count)
+                {
+                    selection.Unregister(unit);
+                    unit.gameObject.SetActive(false);
+                    continue;
+                }
+
+                var state = roster.StateFor(roster.Formation.Members[index]);
+                unit.DeploymentMember = state.Member;
+                unit.IsLeader = roster.Formation.Leader == state.Member;
+                unit.Progression = state.Progression;
+                unit.Inventory = state.Inventory;
+                state.BindNavigation(unit.Navigation);
+                trainingUnits.Add(unit);
+            }
+
+            selection.SelectionChanged += SyncDevelopmentSelection;
+            SelectDevelopmentMember(roster.Selected?.Member ?? roster.Formation.Leader);
+            return true;
+        }
+
+        internal void SelectDevelopmentMember(SquadFormation.Member member, bool focusCamera = true)
+        {
+            var unit = trainingUnits.Find(candidate => candidate.DeploymentMember == member);
+            if (unit == null) return;
+            selection.SelectSingle(unit, false);
+            if (focusCamera)
+                FindFirstObjectByType<RtsCameraController>()?.FocusMapPoint(unit.transform.position);
+        }
+
+        internal void ToggleDevelopmentSprint()
+        {
+            if (!DevelopmentTrainingActive) return;
+            foreach (var unit in selection.Selected) unit.Navigation.ToggleSprint();
+        }
+
+        private void SyncDevelopmentSelection()
+        {
+            if (selection.Selected.Count > 0)
+                trainingRoster?.Select(selection.Selected[0].DeploymentMember);
+        }
+
+        internal void EndDevelopmentTraining()
+        {
+            if (trainingRoster == null) return;
+            selection.SelectionChanged -= SyncDevelopmentSelection;
+            selection.Clear();
+            foreach (var unit in trainingUnits)
+            {
+                unit.Navigation.Stop();
+                unit.Navigation.CancelSprint();
+                trainingRoster.StateFor(unit.DeploymentMember)?.BindNavigation(null);
+                unit.DeploymentMember = null;
+                unit.IsLeader = false;
+                unit.Progression = null;
+                unit.Inventory = null;
+            }
+            RemoveTrainingClones(trainingUnits);
+            foreach (var original in trainingOriginals)
+            {
+                var unit = original.Key;
+                unit.gameObject.SetActive(true);
+                selection.Register(unit);
+                if (unit.Navigation.IsReady) unit.Navigation.Agent.Warp(original.Value);
+            }
+            trainingOriginals.Clear();
+            trainingUnits.Clear();
+            trainingRoster = null;
+            Time.timeScale = 0;
+        }
+
+        private void RemoveTrainingClones(IEnumerable<SquadUnit> units)
+        {
+            foreach (var unit in units)
+            {
+                if (trainingOriginals.ContainsKey(unit)) continue;
+                selection.Unregister(unit);
+                unit.gameObject.SetActive(false);
+                Destroy(unit.gameObject);
+            }
+        }
+
+        internal void CloseDevelopmentRoster()
+        {
+            EndDevelopmentTraining();
+            Time.timeScale = previousTrainingTimeScale;
+            developmentPanel = null;
+        }
+    }
+}

@@ -109,8 +109,7 @@ namespace TaskForce.Rts
         {
             if (DevelopmentQaRequested)
             {
-                Time.timeScale = 0;
-                gameObject.AddComponent<DevelopmentRosterPanel>().Open(settings.formation, settings.MovementSettings.sprintCapacity);
+                OpenDevelopmentRoster();
                 return;
             }
             Display.ApplyWindow();
@@ -150,7 +149,7 @@ namespace TaskForce.Rts
         internal bool Deploy(SquadFormation formation, TraitProfile profile = null,
             WeatherDifficulty difficulty = WeatherDifficulty.Normal)
         {
-            if (DevelopmentQaRequested || encounterStarted || restoreAttempted || SandboxMember != null) return false;
+            if (DevelopmentMode || encounterStarted || restoreAttempted || SandboxMember != null) return false;
             bool isolated = !QaRolePreview && !TraitProfile.RegularProfileAllowed && ProbeProfile is { IsRegularProfile: false };
             var account = isolated ? ProbeProfile : profile;
             if (difficulty != WeatherDifficulty.Normal && (!HasMapSettlement ||
@@ -392,7 +391,7 @@ namespace TaskForce.Rts
 
         public void Issue(Order order, Combatant target = null)
         {
-            if (ActiveEncounter?.MatchEnded == true) return;
+            if (DevelopmentMode || ActiveEncounter?.MatchEnded == true) return;
             foreach (var unit in selection.Selected)
                 unit.GetComponent<Combatant>().SetOrder(order, target);
         }
