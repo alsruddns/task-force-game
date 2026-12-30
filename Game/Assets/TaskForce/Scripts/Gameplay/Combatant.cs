@@ -7,9 +7,10 @@ namespace TaskForce.Rts
 
     public sealed partial class Combatant : MonoBehaviour
     {
-        public int Maximum => roleStats.HasValue
+        public int Maximum => MaximumWithHealthEnhancement(Buff(ItemEffect.HealthUp));
+        private int MaximumWithHealthEnhancement(float healthBonus) => roleStats.HasValue
             ? VitalMaximum(roleStats.Value.Health, GrowthAttribute.Health,
-                externalHealth + (int)(Buff(ItemEffect.HealthUp) + Passive(ItemEffect.VitalModule)), 1)
+                externalHealth + (int)(healthBonus + Passive(ItemEffect.VitalModule)), 1)
             : miniBossHealth > 0 ? miniBossHealth : Monster?.Health ?? stats.health;
         public int MaximumEnergy => roleStats.HasValue
             ? VitalMaximum(roleStats.Value.Energy, GrowthAttribute.Energy,

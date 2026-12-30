@@ -30,6 +30,44 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator CheckpointAtHealthEnhancementExpiryCapsSavedHealthBeforeTheNextFrame()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            yield return null;
+
+            var actor = command.ActiveEncounter.SquadCombatants[0];
+            var health = InventoryCatalog.FindPickup("health-up");
+            var mobility = InventoryCatalog.FindPickup("mobility-up");
+            int baseMaximum = actor.Maximum;
+            double start = Time.timeAsDouble;
+            Assert.That(actor.ApplyContent(health, start), Is.True);
+            Assert.That(actor.CurrentHealth, Is.EqualTo(baseMaximum));
+            actor.Recover(40, start + 40);
+            double enhancedHealth = actor.CurrentHealth;
+            Assert.That(enhancedHealth, Is.GreaterThan(baseMaximum));
+            Assert.That(actor.ApplyContent(mobility, start + 30), Is.True);
+
+            double expires = start + health.Duration;
+            var active = actor.CaptureSquadMember(1, 1, expires - .5);
+            Assert.That(active.maximumHealth, Is.EqualTo(baseMaximum + 150));
+            Assert.That(active.health, Is.EqualTo(enhancedHealth));
+            Assert.That(Array.Exists(active.effects, effect => effect.id == "item:HealthUp"), Is.True);
+
+            var expired = actor.CaptureSquadMember(1, 1, expires);
+            Assert.That(expired.maximumHealth, Is.EqualTo(baseMaximum));
+            Assert.That(expired.health, Is.EqualTo(baseMaximum));
+            Assert.That(Array.Exists(expired.effects, effect => effect.id == "item:HealthUp"), Is.False);
+            Assert.That(Array.Find(expired.effects, effect => effect.id == "item:Mobility").remaining, Is.EqualTo(30));
+            Assert.That(actor.CurrentHealth, Is.EqualTo(enhancedHealth), "Capturing a checkpoint must not mutate the live actor.");
+            actor.AdvanceItemEffects(expires);
+            Assert.That(actor.CurrentHealth, Is.EqualTo(baseMaximum));
+        }
+
+        [UnityTest]
         public IEnumerator ContinuingPreservesIndependentGrowthAcrossMultipleLevels()
         {
             const string scene = "Map01";

@@ -9,6 +9,7 @@ namespace TaskForce.Rts
         internal SquadMemberCheckpoint CaptureSquadMember(int fallbackId, int floor, double now)
         {
             var member = squadMember.DeploymentMember;
+            int savedMaximumHealth = MaximumWithHealthEnhancement(ReadItemEffect(ItemEffect.HealthUp, now).Bonus);
             var state = new SquadMemberCheckpoint
             {
                 balanceRevision = SquadMemberCheckpoint.CurrentBalanceRevision,
@@ -24,7 +25,7 @@ namespace TaskForce.Rts
                 targetUnit = Target?.squadMember?.UnitId, targetGeneration = Target != null ? targetGeneration : 0,
                 worldTargetId = Target?.Enemy == true ? Target.WorldEntityId.ToString("N") : null,
                 worldTarget = Target != null && Target.squadMember == null, targetPoint = Target != null ? Target.transform.position : default,
-                health = Math.Max(0, health), energy = Energy, shield = Shield, maximumHealth = Maximum,
+                health = Math.Clamp(health, 0, savedMaximumHealth), energy = Energy, shield = Shield, maximumHealth = savedMaximumHealth,
                 maximumEnergy = MaximumEnergy, maximumShield = MaximumShield, shieldDelay = shield.CaptureDelay(now),
                 externalHealth = externalHealth, externalEnergy = externalEnergy,
                 stamina = navigation.CheckpointStamina, staminaCapacity = navigation.StaminaCapacity, sprint = navigation.SprintRequested,
@@ -114,8 +115,8 @@ namespace TaskForce.Rts
                             if (effect.magnitude != kit.Magnitude || effect.remaining > kit.Duration + .000001 || effect.secondary != 0)
                                 return false;
                         }
-                        // Legacy saves can contain an expired movement effect if captured before the frame update.
-                        if (item != ItemEffect.Mobility || effect.remaining > 0)
+                        // Older saves could capture an expired enhancement before the frame had removed it.
+                        if (item is not (ItemEffect.HealthUp or ItemEffect.Mobility) || effect.remaining > 0)
                             itemBuffs.Add(item, (until, effect.magnitude));
                         break;
                 }
@@ -146,7 +147,7 @@ namespace TaskForce.Rts
                     Add(MedicRecoveryEffectIds[index], medicRecoveryUntil[index], index + 2);
             foreach (var entry in itemBuffs)
             {
-                if (entry.Key == ItemEffect.Mobility && entry.Value.Until <= now) continue;
+                if ((entry.Key is ItemEffect.HealthUp or ItemEffect.Mobility) && entry.Value.Until <= now) continue;
                 result.Add(new TimedSquadEffect { id = "item:" + entry.Key,
                     remaining = CheckpointNumber.Remaining(entry.Value.Until, now), magnitude = entry.Value.Value });
             }
