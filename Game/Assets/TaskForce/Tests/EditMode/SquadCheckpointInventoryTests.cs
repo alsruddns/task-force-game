@@ -120,11 +120,6 @@ namespace TaskForce.Rts.Tests
             float shield, float speed)
         {
             var definition = InventoryCatalog.FindPickup(id);
-            if (id == "armor.shock-guard")
-            {
-                Assert.That(definition, Is.Null);
-                definition = InventoryCatalog.ShockGuardMetadata;
-            }
             Assert.That(definition.Id, Is.EqualTo(id));
             Assert.That(definition.Level, Is.EqualTo(level));
             Assert.That(definition.Armor, Is.EqualTo((defense, critical, shield, speed, 0f)));
@@ -138,6 +133,7 @@ namespace TaskForce.Rts.Tests
         [TestCase("armor.special", 2)]
         [TestCase("armor.special-suit", 3)]
         [TestCase("armor.heavy", 3)]
+        [TestCase(InventoryCatalog.ShockGuardId, 3)]
         public void ApprovedArmorRetainsDefinitionAndInstanceThroughEquipmentTransfer(string id, int tier)
         {
             var settings = AssetDatabase.LoadAssetAtPath<RtsPrototypeSettings>("Assets/TaskForce/Data/Map01Settings.asset");
@@ -150,9 +146,7 @@ namespace TaskForce.Rts.Tests
             var candidate = FarmPolicy.ApprovedArmors.Single(row => row.Id == id);
             Assert.That((candidate.Tier, candidate.IsArmor), Is.EqualTo((tier, true)));
             Assert.That(definition.Kind, Is.EqualTo(ItemKind.Armor));
-            Assert.That(FarmPolicy.ApprovedArmors, Has.Length.EqualTo(6));
-            Assert.That(FarmPolicy.ApprovedArmors.Any(row => row.Id == InventoryCatalog.ShockGuardMetadata.Id), Is.False);
-            Assert.That(Resolve(InventoryCatalog.ShockGuardMetadata.Id), Is.Null);
+            Assert.That(FarmPolicy.ApprovedArmors, Has.Length.EqualTo(7));
 
             var source = new UnitInventory("rifleman", starter);
             var target = new UnitInventory("medic", starter);

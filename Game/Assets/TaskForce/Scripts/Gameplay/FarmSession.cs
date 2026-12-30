@@ -5,6 +5,7 @@ using System.Linq;
 namespace TaskForce.Rts
 {
     internal enum FarmPlacement { Spawned, Unsupported, NoPosition }
+    internal enum FarmEquipmentVersion { Legacy, Approved, ShockGuard }
     internal enum FarmPartsVersion { Legacy, Reservations, FrameOnly, Approved, AdvancedOptic }
 
     internal sealed class FarmSession
@@ -48,7 +49,8 @@ namespace TaskForce.Rts
         private bool approvedBasicSupply, approvedInstallations, approvedOtherEquipment;
         // Version 1 reserved fuel tickets. Version 2 places fuel without changing the draw table.
         private int specialSupplyVersion;
-        private bool approvedEquipment;
+        private FarmEquipmentVersion equipmentVersion;
+        private bool HasApprovedEquipment => equipmentVersion != FarmEquipmentVersion.Legacy;
         private FarmPartsVersion partsVersion;
         private FarmLootLedger lootLedger;
         private Dictionary<string, int> armorTierThree = new(StringComparer.Ordinal);
@@ -89,7 +91,7 @@ namespace TaskForce.Rts
         internal string DiagnosticRoundTag(int seconds)
         {
             if (!(approvedBasicSupply && approvedInstallations && approvedOtherEquipment && specialSupplyVersion > 0 &&
-                approvedEquipment && UsesPartsReservationLedger)) return "legacy_or_partial";
+                HasApprovedEquipment && UsesPartsReservationLedger)) return "legacy_or_partial";
             if (seconds < ScheduledLootSession.TierThreeAt) return "approved_115";
             return seconds - policy.intervalSeconds < ScheduledLootSession.TierThreeAt
                 ? "approved_125_first" : "approved_125";
@@ -140,7 +142,7 @@ namespace TaskForce.Rts
 
         internal FarmSession(FarmPolicy policy, int regions, int seed, int fixedGenerators = 0,
             bool approvedBasicSupply = false, bool approvedInstallations = false, bool approvedOtherEquipment = false,
-            bool approvedSpecialSupplies = false, bool approvedEquipment = false,
+            bool approvedSpecialSupplies = false, FarmEquipmentVersion equipmentVersion = FarmEquipmentVersion.Legacy,
             FarmPartsVersion partsVersion = FarmPartsVersion.Legacy)
         {
             if (!policy.ValidFor(regions)) throw new ArgumentException("Invalid farming policy.", nameof(policy));
@@ -150,7 +152,7 @@ namespace TaskForce.Rts
             this.approvedInstallations = approvedInstallations;
             this.approvedOtherEquipment = approvedOtherEquipment;
             specialSupplyVersion = approvedSpecialSupplies ? 2 : 0;
-            this.approvedEquipment = approvedEquipment;
+            this.equipmentVersion = equipmentVersion;
             this.partsVersion = partsVersion;
             if (fixedGenerators < 0 || fixedGenerators > policy.generatorLimit)
                 throw new ArgumentOutOfRangeException(nameof(fixedGenerators));
@@ -171,7 +173,7 @@ namespace TaskForce.Rts
             specialSupplyVersion = this.specialSupplyVersion, specialPlaced = SpecialPlaced,
             specialSkippedUnavailable = SpecialSkippedUnavailable, specialSkippedFuel = SpecialSkippedFuel,
             specialUnplaced = SpecialUnplaced,
-            equipmentVersion = approvedEquipment ? 1 : 0, armorPlaced = ArmorPlaced,
+            equipmentVersion = (int)equipmentVersion, armorPlaced = ArmorPlaced,
             equipmentReserved = EquipmentReserved, armorUnplaced = ArmorUnplaced,
             armorTierThree = armorTierThree.OrderBy(entry => entry.Key, StringComparer.Ordinal)
                 .Select(entry => new ScheduledLootCheckpoint.ItemSuccess { id = entry.Key, count = entry.Value }).ToArray(),
@@ -217,7 +219,8 @@ namespace TaskForce.Rts
             var armorCounts = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (var entry in saved.armorTierThree ?? Array.Empty<ScheduledLootCheckpoint.ItemSuccess>())
                 if (entry.count is < 1 or > ScheduledLootSession.TierThreePerId ||
-                    !FarmPolicy.ApprovedArmors.Any(item => item.Id == entry.id && item.Tier == 3) ||
+                    !FarmPolicy.ApprovedArmors.Any(item => item.Id == entry.id && item.Tier == 3 &&
+                        InArmorPool(item, (FarmEquipmentVersion)saved.equipmentVersion)) ||
                     !armorCounts.TryAdd(entry.id, entry.count)) return null;
             if (armorCounts.Values.Sum(value => (long)value) > saved.armorPlaced) return null;
 
@@ -237,7 +240,7 @@ namespace TaskForce.Rts
             restored.SpecialSkippedFuel = saved.specialSkippedFuel;
             restored.SpecialUnplaced = saved.specialUnplaced;
             restored.otherEquipmentTierThree = otherTierThree;
-            restored.approvedEquipment = saved.equipmentVersion == 1;
+            restored.equipmentVersion = (FarmEquipmentVersion)saved.equipmentVersion;
             restored.ArmorPlaced = saved.armorPlaced;
             restored.EquipmentReserved = saved.equipmentReserved;
             restored.ArmorUnplaced = saved.armorUnplaced;
@@ -271,7 +274,7 @@ namespace TaskForce.Rts
                 (!ledger.fixedKnown && ledger.fixedSupplies.piles != 0))
                 return false;
 
-            bool[] active = { saved.basicSupplyVersion == 1, saved.specialSupplyVersion > 0, saved.equipmentVersion == 1,
+            bool[] active = { saved.basicSupplyVersion == 1, saved.specialSupplyVersion > 0, saved.equipmentVersion > 0,
                 saved.partsReservationVersion > 0, saved.otherEquipmentVersion == 1, saved.installationVersion == 1 };
             long placed = ledger.legacy.piles;
             for (int i = 0; i < ledger.scheduled.Length; i++)
@@ -288,11 +291,11 @@ namespace TaskForce.Rts
 
         private bool ValidEquipmentCounts(FarmCheckpoint saved)
         {
-            if (saved.equipmentVersion is < 0 or > 1 || saved.armorPlaced < 0 || saved.equipmentReserved < 0 ||
+            if (saved.equipmentVersion is < 0 or > (int)FarmEquipmentVersion.ShockGuard || saved.armorPlaced < 0 || saved.equipmentReserved < 0 ||
                 saved.armorUnplaced < 0 || saved.armorUnplaced > saved.unplaced) return false;
 
             return (long)saved.armorPlaced + saved.equipmentReserved + saved.armorUnplaced ==
-                (saved.equipmentVersion == 1 ? PlannedTieredAttempts(LootGroup.Equipment, saved.cycles) : 0);
+                (saved.equipmentVersion > 0 ? PlannedTieredAttempts(LootGroup.Equipment, saved.cycles) : 0);
         }
 
         private bool ValidPartsReservations(FarmCheckpoint saved)
@@ -361,7 +364,7 @@ namespace TaskForce.Rts
                         if (random.Next(100) >= chance) continue;
                         var entry = Pick(group.entries);
                         if ((approvedOtherEquipment && entry.id == "passive-gear") ||
-                            (approvedEquipment && (entry.id is "primary" or "armor"))) continue;
+                            (HasApprovedEquipment && (entry.id is "primary" or "armor"))) continue;
                         Generate(new Roll(group.id, entry, -1, seconds, level), resolve, place);
                     }
                 }
@@ -369,7 +372,7 @@ namespace TaskForce.Rts
                 else if (placeSupport != null) Spawned += placeSupport(seconds);
                 if (approvedOtherEquipment) GenerateOtherEquipment(seconds, place);
                 if (specialSupplyVersion > 0) GenerateSpecialSupplies(seconds, place);
-                if (approvedEquipment) GenerateApprovedArmor(seconds, resolve, place);
+                if (HasApprovedEquipment) GenerateApprovedArmor(seconds, resolve, place);
                 if (UsesPartsReservationLedger) GenerateApprovedParts(seconds, place);
                 RoundBoundary?.Invoke(seconds, true);
             } while (elapsed >= next);
@@ -533,7 +536,7 @@ namespace TaskForce.Rts
         {
             for (int tier = requestedTier; tier >= 1; tier--)
             {
-                var eligible = FarmPolicy.ApprovedArmors.Where(item => item.Tier == tier &&
+                var eligible = FarmPolicy.ApprovedArmors.Where(item => item.Tier == tier && InArmorPool(item, equipmentVersion) &&
                     (item.Tier != 3 || armorTierThree.GetValueOrDefault(item.Id) < ScheduledLootSession.TierThreePerId)).ToArray();
                 if (eligible.Length != 0) return eligible[choices.Next(eligible.Length)];
             }
@@ -541,6 +544,9 @@ namespace TaskForce.Rts
         }
 
         private FarmPolicy.Entry Pick(FarmPolicy.Entry[] entries) => Pick(entries, random);
+
+        private static bool InArmorPool(LootCandidate item, FarmEquipmentVersion version) =>
+            item.Id != InventoryCatalog.ShockGuardId || version == FarmEquipmentVersion.ShockGuard;
 
         private static FarmPolicy.Entry Pick(FarmPolicy.Entry[] entries, Random choices)
         {

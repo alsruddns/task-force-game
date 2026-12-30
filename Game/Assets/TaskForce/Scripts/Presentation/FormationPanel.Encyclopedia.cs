@@ -250,8 +250,12 @@ namespace TaskForce.Rts
                     detail += "\n" + UiText.Get("EncyclopediaLootGate",
                         UiText.MinutesSeconds(item.Level == 2 ? farm.levelTwoAt : farm.levelThreeAt));
                 if (item.Kind == ItemKind.Armor)
+                {
                     detail += "\n\n" + UiText.Get("EncyclopediaArmorStats", item.Armor.Defense, item.Armor.Shield,
                         item.Armor.CriticalDefense, item.Armor.MoveStat);
+                    if (item == InventoryCatalog.ShockGuard)
+                        detail += "\n" + UiText.Get("EncyclopediaArmorActivePending");
+                }
                 else if (item.Kind == ItemKind.Treatment)
                     detail += "\n\n" + UiText.Get("EncyclopediaTreatment", item.TreatmentHealing);
                 else if (item.Effect == ItemEffect.NightVision)

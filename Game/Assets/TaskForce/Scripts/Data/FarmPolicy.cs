@@ -61,7 +61,8 @@ namespace TaskForce.Rts
             new("armor.reinforced", LootGroup.Equipment, tier: 2, isArmor: true),
             new("armor.special", LootGroup.Equipment, tier: 2, isArmor: true),
             new("armor.special-suit", LootGroup.Equipment, tier: 3, isArmor: true),
-            new("armor.heavy", LootGroup.Equipment, tier: 3, isArmor: true)
+            new("armor.heavy", LootGroup.Equipment, tier: 3, isArmor: true),
+            new(InventoryCatalog.ShockGuardId, LootGroup.Equipment, tier: 3, isArmor: true)
         };
 
         internal static readonly LootCandidate[] ApprovedInstallationLoot =

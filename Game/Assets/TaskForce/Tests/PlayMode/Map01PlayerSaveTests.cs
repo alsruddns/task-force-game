@@ -10118,6 +10118,85 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator FarmedShockGuardAppliesPassiveStatsThroughTransferAndContinue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            yield return null;
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+
+            encounter.AdvanceFarm(1800);
+            Assert.That(encounter.SupplyCrates.Any(IsShockGuard), Is.False);
+            encounter.AdvanceFarm(4200);
+            var crates = encounter.SupplyCrates.Where(IsShockGuard).ToArray();
+            Assert.That(crates.Length, Is.InRange(1, 2));
+            var crate = crates[0];
+            var donor = command.SquadMembers[0];
+            var recipient = command.SquadMembers[1];
+            var donorActor = donor.GetComponent<Combatant>();
+            var recipientActor = recipient.GetComponent<Combatant>();
+            float donorSpeed = donorActor.WalkSpeed;
+            float recipientSpeed = recipientActor.WalkSpeed;
+            double donorShield = donorActor.Shield;
+            double donorDefense = donorActor.Defense;
+            Assert.That(donor.Navigation.Agent.Warp(crate.Position), Is.True);
+            Assert.That(recipient.Navigation.Agent.Warp(crate.Position), Is.True);
+            string id = crate.CaptureSupply(Time.timeAsDouble, 1).items.Single().id;
+            Assert.That(encounter.TakeTargetedSupply(donor, crate, crate.Revision), Is.EqualTo(SupplyActionResult.Collected));
+            var armor = donor.Inventory.At(UnitInventory.ArmorSlot);
+            Assert.That(armor.InstanceId.ToString("N"), Is.EqualTo(id));
+            Assert.That(donorActor.Defense, Is.EqualTo(donorDefense));
+            Assert.That(donorActor.Shield, Is.EqualTo(donorShield));
+            CheckGuard(donorActor, donorDefense, donorSpeed);
+            command.GetComponent<UnitSelection>().SelectSingle(donor, false);
+            Assert.That(command.UseInventorySlot(UnitInventory.ArmorSlot), Is.EqualTo(SupplyActionResult.EquipmentPassive));
+
+            command.GetComponent<UnitSelection>().SelectSingle(recipient, false);
+            Assert.That(command.DropInventory(recipient, UnitInventory.ArmorSlot, 1),
+                Is.EqualTo(SupplyActionResult.EquipmentDropped));
+            double recipientBaseDefense = recipientActor.Defense;
+            Assert.That(recipientActor.MaximumShield, Is.Zero);
+            command.GetComponent<UnitSelection>().SelectSingle(donor, false);
+            Assert.That(command.TransferInventory(donor, recipient, UnitInventory.ArmorSlot, 1),
+                Is.EqualTo(SupplyActionResult.ItemsTransferred));
+            Assert.That(donor.Inventory.At(UnitInventory.ArmorSlot), Is.Null);
+            Assert.That(donorActor.Defense, Is.EqualTo(donorDefense - 40));
+            Assert.That(donorActor.MaximumShield, Is.Zero);
+            Assert.That(recipient.Inventory.At(UnitInventory.ArmorSlot), Is.SameAs(armor));
+            CheckGuard(recipientActor, recipientBaseDefense + 40, recipientSpeed);
+            Assert.That(recipientActor.Shield, Is.Zero);
+
+            const string saveName = "Shock guard passive armor";
+            yield return SaveGeneratorAndReturn(profile, saveName);
+            (command, _) = ContinueGeneratorSave(profile, saveName);
+            yield return null;
+            recipient = command.SquadMembers[1];
+            CheckGuard(recipient.GetComponent<Combatant>(), recipientBaseDefense + 40, recipientSpeed);
+            Assert.That(recipient.Inventory.At(UnitInventory.ArmorSlot).InstanceId, Is.EqualTo(armor.InstanceId));
+            var ledger = command.ActiveEncounter.Farming.Capture(new CheckpointRandom(123));
+            Assert.That(ledger.armorTierThree.Single(row => row.id == InventoryCatalog.ShockGuardId).count,
+                Is.EqualTo(crates.Length));
+
+            static bool IsShockGuard(SupplyCrate supply) =>
+                supply.Source == SupplySource.Farm && supply.Equipment?.Id == InventoryCatalog.ShockGuardId;
+
+            static void CheckGuard(Combatant actor, double defense, float speed)
+            {
+                Assert.That(actor.InstallationOwner.Inventory.At(UnitInventory.ArmorSlot).Definition, Is.SameAs(InventoryCatalog.ShockGuard));
+                Assert.That(actor.Defense, Is.EqualTo(defense));
+                Assert.That(actor.CriticalDefense, Is.EqualTo(.10f));
+                Assert.That(actor.MaximumShield, Is.EqualTo(50));
+                Assert.That(actor.WalkSpeed, Is.EqualTo(speed).Within(.001));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ProductionSpecialSuppliesPlaceLightsAndContinueWithoutDuplicateRounds()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

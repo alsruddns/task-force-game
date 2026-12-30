@@ -32,7 +32,7 @@ namespace TaskForce.Rts
             scheduledGearQa = gearQa;
             scheduledCatalog = gearQa ? ApprovedBasicAndInstallationLoot
                 .Concat(EquipmentContent.ApprovedOtherGear.Select(item => new LootCandidate(item.Id, LootGroup.OtherEquipment, tier: item.Level)))
-                .Concat(FarmPolicy.ApprovedArmors)
+                .Concat(FarmPolicy.ApprovedArmors.Where(item => item.Id != InventoryCatalog.ShockGuardId))
                 .Concat(ApprovedEquipmentCatalog.Entries.Where(entry => entry.Status == EquipmentCatalogStatus.QaPart)
                     .Select(entry => new LootCandidate(entry.Id, LootGroup.Parts, tier: entry.Tier))).ToArray() : ApprovedBasicAndInstallationLoot;
             var resolve = CheckpointItemLookup();

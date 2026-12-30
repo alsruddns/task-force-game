@@ -201,11 +201,13 @@ namespace TaskForce.Rts.Tests
             }
         }
 
-        [Test]
-        public void ApprovedArmorUsesTimeTiersAndPersistsIndependentSuccessfulCaps()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ApprovedArmorUsesTimeTiersAndPersistsIndependentSuccessfulCaps(bool shockGuard)
         {
             var policy = new FarmPolicy();
-            var fresh = new FarmSession(policy, 7, 123, approvedEquipment: true);
+            var version = shockGuard ? FarmEquipmentVersion.ShockGuard : FarmEquipmentVersion.Approved;
+            var fresh = new FarmSession(policy, 7, 123, equipmentVersion: version);
             var placed = new List<(string Id, int Tier, int Seconds)>();
             bool denyFirst = true;
             fresh.Advance(2100, Resolve, Place);
@@ -221,12 +223,22 @@ namespace TaskForce.Rts.Tests
             Assert.That(restoredLegacy.Advance(210, (_, _, _) => null, Place), Is.True);
             Assert.That(restoredLegacy.EquipmentReserved + restoredLegacy.ArmorPlaced, Is.Zero);
 
-            var restored = legacy.RestorePreview(state);
+            var latest = new FarmSession(policy, 7, 123, equipmentVersion: FarmEquipmentVersion.ShockGuard);
+            var restored = latest.RestorePreview(state);
             Assert.That(restored, Is.Not.Null);
             Assert.That(restored.Advance(2100, Resolve, Place), Is.False);
             Assert.That(restored.Advance(8400, Resolve, Place), Is.True);
+            var expected = new List<(string Id, int Count)> { ("armor.special-suit", 2), ("armor.heavy", 2) };
+            if (shockGuard) expected.Add((InventoryCatalog.ShockGuardId, 2));
             Assert.That(placed.Where(row => row.Tier == 3).GroupBy(row => row.Id).Select(group => (group.Key, group.Count())),
-                Is.EquivalentTo(new[] { ("armor.special-suit", 2), ("armor.heavy", 2) }));
+                Is.EquivalentTo(expected));
+            var completed = restored.Capture(new CheckpointRandom(123));
+            Assert.That(completed.equipmentVersion, Is.EqualTo((int)version));
+            if (shockGuard)
+            {
+                completed.equipmentVersion = (int)FarmEquipmentVersion.Approved;
+                Assert.That(latest.RestorePreview(completed), Is.Null);
+            }
             Assert.That(placed.Any(row => row.Seconds >= 8190 && row.Tier < 3), Is.True);
             Assert.That(restored.LevelThreeCount, Is.Zero);
             state.armorPlaced++;
