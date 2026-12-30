@@ -187,6 +187,7 @@ namespace TaskForce.Rts
         public double vulnerability, vulnerabilityRemaining, healthLossMoveRemaining, creatureIdleSeconds;
         // Older saves stored this state only for Reapers.
         public double creatureLeapRemaining, reaperLeapRemaining;
+        public double hunterMobilityRemaining, hunterMobilityCooldown;
         internal double RemainingCreatureLeap => creatureLeapRemaining > 0 ? creatureLeapRemaining : reaperLeapRemaining;
         public float suppressionFraction;
         public Rect regionBounds;
@@ -206,7 +207,7 @@ namespace TaskForce.Rts
             wave == 0 && string.IsNullOrEmpty(spawnPoint) && string.IsNullOrEmpty(region) &&
             string.IsNullOrEmpty(targetUnit) && targetGeneration == 0 && order == Order.Stop &&
             shield == 0 && shieldMaximum == 0 && vulnerability == 0 && vulnerabilityRemaining == 0 &&
-            healthLossMoveRemaining == 0 && creatureIdleSeconds == 0 && ValidHiveSummon && ValidSilenceEvent &&
+            healthLossMoveRemaining == 0 && creatureIdleSeconds == 0 && ValidHiveSummon && ValidSilenceEvent && ValidHunterMobility &&
             !stopped && DirectMovement.Valid &&
             NeutralCreatureCheckpoint.TryDefinition(definition, out var entry) &&
             grade == entry.Grade && maximum == entry.Health && double.IsFinite(health) && health > 0 && health <= maximum;
@@ -243,6 +244,13 @@ namespace TaskForce.Rts
                 Map01MonsterDesignCatalog.LeapMovement(definition) is { } leap &&
                 RemainingCreatureLeap <= leap.Cooldown + .000001));
 
+        private bool ValidHunterMobility => CheckpointNumber.Time(hunterMobilityRemaining) && CheckpointNumber.Time(hunterMobilityCooldown) &&
+            (hunterMobilityCooldown == 0 ? hunterMobilityRemaining == 0 :
+                usesCatalog && definition == Map01MonsterDesignCatalog.HunterId && habitat == MonsterHabitat.Ground &&
+                hunterMobilityCooldown <= Map01MonsterDesignCatalog.HunterMobilityCooldown + .000001 &&
+                hunterMobilityRemaining <= Map01MonsterDesignCatalog.HunterMobilityDuration + .000001 &&
+                hunterMobilityRemaining <= hunterMobilityCooldown);
+
         private bool ValidMatchCreature => source != MonsterSpawnSource.FixedTree && ValidHiveSummon && ValidSilenceEvent && floor > 0 && grade is >= 1 and <= 4 && generation > 0 && targetGeneration >= 0 && miniBossHealth >= 0 &&
             !string.IsNullOrWhiteSpace(definition) && Enum.IsDefined(typeof(Order), order) &&
             Enum.IsDefined(typeof(MonsterSpawnSource), source) && CheckpointNumber.Vector(position) &&
@@ -255,7 +263,7 @@ namespace TaskForce.Rts
             (vulnerabilityRemaining == 0 ? vulnerability == 0 : usesCatalog && CheckpointNumber.Time(vulnerabilityRemaining) &&
                 vulnerabilityRemaining <= ClassSkills.SniperVulnerabilityDuration && ClassSkills.IsSniperVulnerabilityFraction(vulnerability)) &&
             CheckpointNumber.Time(healthLossMoveRemaining) && CheckpointNumber.Time(creatureIdleSeconds) &&
-            ValidCreatureLeap &&
+            ValidCreatureLeap && ValidHunterMobility &&
             (usesCatalog || (healthLossMoveRemaining == 0 && creatureIdleSeconds == 0)) &&
             float.IsFinite(suppressionFraction) && suppressionFraction is >= 0 and <= 1 &&
             (source == MonsterSpawnSource.Wave ? wave > 0 && !string.IsNullOrEmpty(spawnPoint) :

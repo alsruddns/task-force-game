@@ -5,6 +5,7 @@ namespace TaskForce.Rts
     public sealed partial class Combatant
     {
         private double firepowerUntil, suppressionUntil, healthLossMoveUntil;
+        private double hunterMobilityUntil, hunterMobilityReadyAt;
         private float nearbyMonsterMoveSpeedBonus;
         private float firepowerBonus, suppression;
         private int trainingRank;
@@ -48,26 +49,44 @@ namespace TaskForce.Rts
             return true;
         }
 
+        // Explicit status request. No automatic trigger is defined for this creature.
+        internal bool TryActivateHunterMobility(double now)
+        {
+            if (Monster?.Id != Map01MonsterDesignCatalog.HunterId || !isActiveAndEnabled ||
+                !CanReceiveMatchEffects || Time.timeScale <= 0 || !CheckpointNumber.Time(now) ||
+                !CheckpointNumber.Time(now + Map01MonsterDesignCatalog.HunterMobilityCooldown) ||
+                now < hunterMobilityReadyAt) return false;
+
+            hunterMobilityUntil = now + Map01MonsterDesignCatalog.HunterMobilityDuration;
+            hunterMobilityReadyAt = now + Map01MonsterDesignCatalog.HunterMobilityCooldown;
+            RefreshEnemyMovementSpeed(now);
+            return true;
+        }
+
         internal void AdvanceEnemyMovementStatuses(double now)
         {
             bool slowExpired = suppression > 0 && now >= suppressionUntil;
             bool boostExpired = healthLossMoveUntil > 0 && now >= healthLossMoveUntil;
+            bool hunterMobilityExpired = hunterMobilityUntil > 0 && now >= hunterMobilityUntil;
             if (slowExpired)
             {
                 suppression = 0;
                 suppressionUntil = 0;
             }
             if (boostExpired) healthLossMoveUntil = 0;
+            if (hunterMobilityExpired) hunterMobilityUntil = 0;
             float auraSpeed = encounter.NearbyMonsterAuraFor(this).MovementBonus * Map01Layout.MetersPerSecondPerStat;
             bool auraChanged = auraSpeed != nearbyMonsterMoveSpeedBonus;
             nearbyMonsterMoveSpeedBonus = auraSpeed;
-            if (slowExpired || boostExpired || auraChanged) RefreshEnemyMovementSpeed(now);
+            if (slowExpired || boostExpired || hunterMobilityExpired || auraChanged) RefreshEnemyMovementSpeed(now);
         }
 
         private void RefreshEnemyMovementSpeed(double now)
         {
             if (!Enemy || agent == null) return;
             float bonus = now < healthLossMoveUntil ? Monster.HealthLossMoveBonus * Map01Layout.MetersPerSecondPerStat : 0;
+            if (now < hunterMobilityUntil)
+                bonus += Map01MonsterDesignCatalog.HunterMobilityBonus * Map01Layout.MetersPerSecondPerStat;
             float slow = now < suppressionUntil ? suppression : 0;
             agent.speed = (EnemySpeed + bonus + nearbyMonsterMoveSpeedBonus) * (1 - slow);
         }
@@ -78,6 +97,7 @@ namespace TaskForce.Rts
             firepowerUntil = 0;
             suppression = 0;
             suppressionUntil = healthLossMoveUntil = 0;
+            hunterMobilityUntil = hunterMobilityReadyAt = 0;
             nearbyMonsterMoveSpeedBonus = 0;
             RefreshEnemyMovementSpeed(Time.timeAsDouble);
         }

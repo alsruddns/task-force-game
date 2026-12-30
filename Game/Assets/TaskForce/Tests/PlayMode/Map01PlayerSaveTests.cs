@@ -16039,6 +16039,92 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator HunterMobilityUsesExplicitStateAndRestoresItsCooldown()
+        {
+            const string saveName = "Hunter mobility state";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            var profile = new TraitProfile();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            yield return null;
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+
+            var hunter = SpawnStill(Map01MonsterDesignCatalog.HunterId, -1050);
+            var peer = SpawnStill(Map01MonsterDesignCatalog.HunterId, -1045);
+            var other = SpawnStill("reaper", -1040);
+            var id = hunter.WorldEntityId;
+            var agent = hunter.GetComponent<NavMeshAgent>();
+            float baseSpeed = hunter.Monster.Speed;
+            double health = hunter.CurrentHealth;
+            Assert.That(agent.speed, Is.EqualTo(baseSpeed).Within(.001));
+            double now = Time.timeAsDouble;
+            Assert.That(other.TryActivateHunterMobility(now), Is.False);
+            Assert.That(hunter.TryActivateHunterMobility(now), Is.True);
+            Assert.That(hunter.TryActivateHunterMobility(now + .01), Is.False);
+            Assert.That(agent.speed, Is.EqualTo(baseSpeed + 2).Within(.001));
+            Assert.That(peer.GetComponent<NavMeshAgent>().speed, Is.EqualTo(baseSpeed).Within(.001));
+            Assert.That(hunter.CurrentHealth, Is.EqualTo(health));
+
+            float previousScale = Time.timeScale;
+            try
+            {
+                Time.timeScale = 0;
+                var beforePause = hunter.CaptureMonster(Time.timeAsDouble, 1);
+                Assert.That(peer.TryActivateHunterMobility(Time.timeAsDouble), Is.False);
+                yield return new WaitForSecondsRealtime(.05f);
+                var afterPause = hunter.CaptureMonster(Time.timeAsDouble, 1);
+                Assert.That(afterPause.hunterMobilityRemaining, Is.EqualTo(beforePause.hunterMobilityRemaining).Within(.001));
+                Assert.That(afterPause.hunterMobilityCooldown, Is.EqualTo(beforePause.hunterMobilityCooldown).Within(.001));
+            }
+            finally { Time.timeScale = previousScale; }
+
+            yield return SaveGeneratorAndReturn(profile, saveName);
+            MapMatchCheckpoint saved;
+            (command, saved) = ContinueGeneratorSave(profile, saveName);
+            encounter = command.ActiveEncounter;
+            hunter = encounter.Actors.Single(actor => actor.WorldEntityId == id);
+            agent = hunter.GetComponent<NavMeshAgent>();
+            var row = saved.entities.monsters.Single(monster => monster.id == id.ToString("N"));
+            Assert.That(row.hunterMobilityRemaining, Is.InRange(9d, 10d));
+            Assert.That(row.hunterMobilityCooldown, Is.EqualTo(row.hunterMobilityRemaining + 50).Within(.001));
+            now = Time.timeAsDouble;
+            var restored = hunter.CaptureMonster(now, 1);
+            Assert.That(restored.hunterMobilityRemaining, Is.EqualTo(row.hunterMobilityRemaining).Within(.001));
+            Assert.That(restored.hunterMobilityCooldown, Is.EqualTo(row.hunterMobilityCooldown).Within(.001));
+            Assert.That(agent.speed, Is.EqualTo(baseSpeed + 2).Within(.001));
+
+            double expiry = now + restored.hunterMobilityRemaining;
+            double ready = now + restored.hunterMobilityCooldown;
+            hunter.AdvanceEnemyMovementStatuses(expiry - .01);
+            Assert.That(agent.speed, Is.EqualTo(baseSpeed + 2).Within(.001));
+            hunter.AdvanceEnemyMovementStatuses(expiry);
+            Assert.That(agent.speed, Is.EqualTo(baseSpeed).Within(.001));
+            Assert.That(hunter.TryActivateHunterMobility(ready - .01), Is.False);
+            Assert.That(hunter.TryActivateHunterMobility(ready + .001), Is.True);
+            Assert.That(agent.speed, Is.EqualTo(baseSpeed + 2).Within(.001));
+            Assert.That(hunter.CurrentHealth, Is.EqualTo(health));
+
+            hunter.gameObject.SetActive(false);
+            Assert.That(hunter.TryActivateHunterMobility(ready + 61), Is.False);
+            var removed = hunter.CaptureMonster(ready + .001, 1);
+            Assert.That(removed.hunterMobilityRemaining, Is.Zero);
+            Assert.That(removed.hunterMobilityCooldown, Is.Zero);
+
+            Combatant SpawnStill(string definition, float x)
+            {
+                Assert.That(MapRoute.TryGround(new Vector2(x, -1200), out var point), Is.True);
+                var creature = encounter.SpawnMonster(point, definition);
+                Assert.That(creature, Is.Not.Null);
+                creature.SetOrder(Order.Stop);
+                return creature;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator LevelTwoCreaturePassivesApplyOnceAndContinueOnOrdinaryMap01()
         {
             const string name = "Level two creature passives";

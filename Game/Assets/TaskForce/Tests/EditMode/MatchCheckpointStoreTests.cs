@@ -53,6 +53,30 @@ namespace TaskForce.Rts.Tests
             Assert.That(row.Valid, Is.False);
         }
 
+        [Test]
+        public void HunterMobilityCheckpointAcceptsLegacyAndRejectsInvalidTimers()
+        {
+            const string legacy = "{\"definition\":\"hunter\",\"usesCatalog\":true,\"floor\":1," +
+                "\"grade\":3,\"generation\":1,\"health\":3500,\"maximum\":3500}";
+            var row = JsonUtility.FromJson<MonsterCheckpoint>(legacy);
+            Assert.That(row.Valid, Is.True);
+            Assert.That(row.hunterMobilityRemaining, Is.Zero);
+            row.hunterMobilityRemaining = 10;
+            row.hunterMobilityCooldown = 60;
+            row = JsonUtility.FromJson<MonsterCheckpoint>(JsonUtility.ToJson(row));
+            Assert.That(row.Valid, Is.True);
+            row.hunterMobilityCooldown = 61;
+            Assert.That(row.Valid, Is.False);
+            row.hunterMobilityCooldown = 0;
+            Assert.That(row.Valid, Is.False);
+            row.hunterMobilityCooldown = 60;
+            row.hunterMobilityRemaining = 11;
+            Assert.That(row.Valid, Is.False);
+            row.hunterMobilityRemaining = 10;
+            row.definition = "reaper";
+            Assert.That(row.Valid, Is.False);
+        }
+
         [SetUp]
         public void Setup()
         {

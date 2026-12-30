@@ -9,7 +9,9 @@ namespace TaskForce.Rts
     // Approved design data. The live catalog selects which existing definitions to use.
     internal static class Map01MonsterDesignCatalog
     {
-        internal const string ReaperId = "reaper", ColossusId = "colossus";
+        internal const string ReaperId = "reaper", ColossusId = "colossus", HunterId = "hunter";
+        internal const float HunterMobilityBonus = .2f;
+        internal const double HunterMobilityDuration = 10, HunterMobilityCooldown = 60;
 
         internal static (float Range, double Cooldown)? LeapMovement(string id) => id switch
         {
@@ -41,7 +43,7 @@ namespace TaskForce.Rts
             new("infected-soldier-ranged", 2, 500, 20, 30, 2.9f, 10, 10, 0.8f, size: Small),
 
             new("experiment-giant", 3, 5500, 110, 140, 2.8f, 35, 20, 1.5f, size: Large, armor: ThickHide),
-            new("hunter", 3, 3500, 80, 110, 3f, 20, 15, 1f),
+            new(HunterId, 3, 3500, 80, 110, 3f, 20, 15, 1f),
             new("carrier", 3, 4500, 90, 120, 2.5f, 25, 20, 1.5f, nearbyAura: new(50, .1f, .20f)),
             new("flying-experiment", 3, 3500, 90, 120, 3.2f, 15, 15, 1.2f, Air, Large, illuminationSuppressionRadius: 100),
             new("brute", 3, 6000, 120, 150, 2f, 45, 20, 1.8f, size: Large, armor: HardenedHide,

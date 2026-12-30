@@ -53,6 +53,8 @@ namespace TaskForce.Rts
             suppressionUntil = now + saved.suppression;
             suppression = saved.suppressionFraction;
             healthLossMoveUntil = saved.healthLossMoveRemaining > 0 ? now + saved.healthLossMoveRemaining : 0;
+            hunterMobilityUntil = CheckpointNumber.Deadline(saved.hunterMobilityRemaining, now);
+            hunterMobilityReadyAt = CheckpointNumber.Deadline(saved.hunterMobilityCooldown, now);
             RefreshEnemyMovementSpeed(now);
             if (saved.UsesDirectWaveMovement)
                 creatureNavigation.RestoreDirectMovement(saved.DirectMovement);
@@ -94,6 +96,8 @@ namespace TaskForce.Rts
                 holdRemaining = CheckpointNumber.Remaining(nextHoldScan, now), stun = CheckpointNumber.Remaining(stunnedUntil, now),
                 creatureIdleSeconds = CaptureCreatureIdle(now),
                 creatureLeapRemaining = CheckpointNumber.Remaining(creatureLeapReadyAt, now),
+                hunterMobilityRemaining = CheckpointNumber.Remaining(hunterMobilityUntil, now),
+                hunterMobilityCooldown = CheckpointNumber.Remaining(hunterMobilityReadyAt, now),
                 suppression = CheckpointNumber.Remaining(suppressionUntil, now),
                 suppressionFraction = suppressionUntil > now ? suppression : 0,
                 vulnerability = healthVulnerabilityUntil > now ? healthVulnerability : 0,
