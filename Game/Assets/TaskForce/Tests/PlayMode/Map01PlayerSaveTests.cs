@@ -3312,7 +3312,7 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator MedicMovementSupportCancelsOrContinuesThroughTheExistingInput()
+        public IEnumerator MedicMovementSupportCancelsOrContinuesThroughTheExistingInput([Values(false, true)] bool blockedEndpoint)
         {
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
@@ -3350,11 +3350,40 @@ namespace TaskForce.Rts.Tests
 
             StartApproach();
             string actionId = medic.CurrentSupportAction.Value.ActionId;
+            Vector3 approach = medic.Navigation.Destination;
+            Vector3 allyPoint = ally.transform.position;
+            Assert.That(medic.Navigation.CanReachDirectlyFrom(approach, allyPoint), Is.True);
             yield return SaveGeneratorAndReturn(profile, "Medic support approach");
-            (command, _) = ContinueGeneratorSave(profile, "Medic support approach");
+            GameObject wall = null;
+            if (blockedEndpoint)
+            {
+                wall = new GameObject("Restored support endpoint obstruction") { layer = LayerMask.NameToLayer("Obstacle") };
+                wall.transform.SetPositionAndRotation((allyPoint + approach) * .5f + Vector3.up,
+                    Quaternion.LookRotation(allyPoint - approach));
+                wall.AddComponent<BoxCollider>().size = new Vector3(.65f, 2, .1f);
+                Physics.SyncTransforms();
+            }
+
+            MapMatchCheckpoint state;
+            (command, state) = ContinueGeneratorSave(profile, "Medic support approach");
+            var savedApproach = state.squad.members[0];
+            Assert.That(savedApproach.destination, Is.EqualTo(approach));
+            Assert.That(savedApproach.deferred.Single().stage, Is.EqualTo(1));
             medic = command.SquadMembers[0];
             ally = command.SquadMembers[2];
             recipient = ally.GetComponent<Combatant>();
+            if (blockedEndpoint)
+            {
+                Assert.That(medic.Navigation.CanReachDirectlyFrom(approach, ally.transform.position), Is.False);
+                Assert.That(medic.Navigation.HasDestination, Is.False, "A blocked saved endpoint must be replanned.");
+                Assert.That(recipient.StimulantActive, Is.False);
+                Assert.That(medic.GetComponent<Combatant>().Energy, Is.EqualTo(energy).Within(.5));
+                double restartDeadline = Time.realtimeSinceStartupAsDouble + 3;
+                while (!medic.CurrentSupportAction.HasValue && Time.realtimeSinceStartupAsDouble < restartDeadline)
+                    yield return null;
+                Assert.That(medic.Navigation.Destination, Is.Not.EqualTo(approach));
+            }
+
             Assert.That(medic.CurrentSupportAction.Value.ActionId, Is.EqualTo(actionId));
             Assert.That(medic.CurrentSupportAction.Value.Phase, Is.EqualTo(SupportActionPhase.Approaching));
             events.Clear();
@@ -3366,6 +3395,7 @@ namespace TaskForce.Rts.Tests
                 Is.EqualTo(new[] { SupportActionPhase.Preparing, SupportActionPhase.Completed }));
             Assert.That(events.All(value => value.ActionId == actionId && value.TargetUnitId == ally.UnitId), Is.True);
             Assert.That(recipient.StimulantActive, Is.True);
+            if (wall != null) Object.DestroyImmediate(wall);
 
             var secondMedic = command.SquadMembers[1];
             Assert.That(secondMedic.Progression.InvestSkill(GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));

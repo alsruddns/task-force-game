@@ -84,6 +84,16 @@ namespace TaskForce.Rts
             }
         }
 
+        private static bool CanResumeAllyApproach(Encounter encounter, SquadUnit unit, SkillDefinition skill,
+            Combatant ally, Vector3 approach)
+        {
+            Vector3 target = ally.transform.position;
+            return skill.TryRank(unit.Progression, out var rank) &&
+                (approach - target).sqrMagnitude <= rank.Range * rank.Range &&
+                encounter.SameSupportFloor(approach, target) &&
+                unit.Navigation.CanReachDirectlyFrom(approach, target);
+        }
+
         internal void RestoreOrders(Encounter encounter, SquadUnit unit, SquadMemberCheckpoint saved,
             IReadOnlyDictionary<string, Combatant> allies, IReadOnlyDictionary<string, InstalledStructure> structures,
             IReadOnlyDictionary<string, SupplyCrate> supplies, double now)
@@ -110,10 +120,12 @@ namespace TaskForce.Rts
                 Func<SkillResult> pointContact = validBoard ? () => encounter.BoardRescue(unit) :
                     objective != null ? () => encounter.TryObjectiveContact(unit, objective) : null;
                 bool fixedSupportContact = row.kind == "world" && supply?.RequiresGroundContact == true;
+                bool allySupportContact = row.kind == "skill" && skill?.RequiresContact == true && ally != null;
                 bool contact = row.kind is "boarding" or "recovery" or "objective" || skill?.RequiresContact == true ||
                     fixedSupportContact;
                 bool resumedPath = row.stage == 1 && saved.hasDestination &&
                     (!fixedSupportContact || unit.Navigation.CanReachDirectlyFrom(saved.destination, supply.Position)) &&
+                    (!allySupportContact || CanResumeAllyApproach(encounter, unit, skill, ally, saved.destination)) &&
                     RestorePath(unit.Navigation, saved.destination, contact, row.kind == "move" && saved.automaticPickupTravel);
                 if (!queue.RestoreRequest(row, now, ally, structure, supply,
                     (point, radius) => TryQueuedMove(unit.Navigation, point, radius, contact, ordinaryTravel: row.kind == "move"),
