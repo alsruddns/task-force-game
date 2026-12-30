@@ -78,8 +78,14 @@ namespace TaskForce.Rts.Tests
                 if (entry.Status == EquipmentCatalogStatus.FarmDisplay)
                 {
                     Assert.That(InventoryCatalog.FindPickup(entry.Id), Is.SameAs(preview));
-                    Assert.That(preview.Category, Is.EqualTo(entry.Category == EquipmentCatalogCategory.Sniper
-                        ? PrimaryClass.Precision : PrimaryClass.Rifle));
+                    var expected = entry.Category switch
+                    {
+                        EquipmentCatalogCategory.Sniper => PrimaryClass.Precision,
+                        EquipmentCatalogCategory.Shotgun => PrimaryClass.CloseRange,
+                        EquipmentCatalogCategory.Machine => PrimaryClass.Support,
+                        _ => PrimaryClass.Rifle
+                    };
+                    Assert.That(preview.Category, Is.EqualTo(expected));
                 }
                 else Assert.That(InventoryCatalog.FindPickup(entry.Id), Is.Null);
                 Assert.That(preview.Level, Is.EqualTo(entry.Tier));
@@ -106,6 +112,12 @@ namespace TaskForce.Rts.Tests
         [TestCase("primary.specter", "sniper")]
         [TestCase("primary.horizon", "sniper")]
         [TestCase("primary.sentinel", "sniper")]
+        [TestCase("primary.morrow", "engineer")]
+        [TestCase("primary.bastion", "riot-control")]
+        [TestCase("primary.reaver", "javelin")]
+        [TestCase("primary.rampart", "engineer")]
+        [TestCase("primary.tempest", "machine-gunner")]
+        [TestCase("primary.cyclone", "machine-gunner")]
         public void DisplayMountRestoresDistinctIdentityAndRejectsOtherRoles(string id, string role)
         {
             var owner = new UnitInventory(role, new CombatArmor());
@@ -119,6 +131,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(restored.Count(id), Is.EqualTo(1));
             if (id is "primary.horizon" or "primary.sentinel")
                 Assert.That(UiText.DisplayEquipmentTooltip(mounted.Definition), Does.Contain("+15%p"));
+            if (id is "primary.reaver" or "primary.rampart" or "primary.cyclone")
+                Assert.That(UiText.DisplayEquipmentTooltip(mounted.Definition), Does.Contain("+10%p"));
 
             string otherRole = role == "sniper" ? "rifleman" : "sniper";
             var other = new UnitInventory(otherRole, new CombatArmor());

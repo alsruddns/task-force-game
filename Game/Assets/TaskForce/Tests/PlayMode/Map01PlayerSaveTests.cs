@@ -11008,31 +11008,40 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
-        public IEnumerator CatalogGearFarmsDisplaysMountsTransfersAndRestores([Values(false, true)] bool precision)
+        public IEnumerator CatalogGearFarmsDisplaysMountsTransfersAndRestores(
+            [Values("rifleman", "sniper", "engineer", "machine-gunner")] string role)
         {
             yield return SceneManager.LoadSceneAsync("Map01");
             yield return null;
             var command = Object.FindFirstObjectByType<UnitCommand>();
             command.UseIsolatedSaves(folder);
-            var profile = new TraitProfile(precision ? 1000 : 0);
-            if (precision)
+            var profile = new TraitProfile(role == "rifleman" ? 0 : 1000);
+            var (category, addRole, ids, min, max, range) = role switch
+            {
+                "sniper" => (PrimaryClass.Precision, "Add Sniper (4 max)",
+                    new[] { "primary.falcon", "primary.specter", "primary.horizon", "primary.sentinel" }, "350", "400", "650"),
+                "engineer" => (PrimaryClass.CloseRange, "Add Engineer (4 max)",
+                    new[] { "primary.morrow", "primary.bastion", "primary.reaver", "primary.rampart" }, "190", "220", "120"),
+                "machine-gunner" => (PrimaryClass.Support, "Add Machine Gunner (4 max)",
+                    new[] { "primary.tempest", "primary.cyclone" }, "110", "130", "250"),
+                _ => (PrimaryClass.Rifle, "",
+                    new[] { "primary.vesper", "primary.rook", "primary.aegis", "primary.swift" }, "115", "130", "250")
+            };
+            if (role == "rifleman") Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
+            else
             {
                 command.ProbeProfile = profile;
                 command.GetComponent<FormationPanel>().UseTraitProfile(profile);
-                GameObject.Find("Team Name").GetComponent<InputField>().text = "Precision catalog";
-                if (GameObject.Find("Unlock sniper")?.GetComponent<Button>()?.interactable == true) Click("Unlock sniper");
-                Click("Add Sniper (4 max)");
-                Click("Add Sniper (4 max)");
+                GameObject.Find("Team Name").GetComponent<InputField>().text = "Display catalog";
+                if (GameObject.Find("Unlock " + role)?.GetComponent<Button>()?.interactable == true) Click("Unlock " + role);
+                Click(addRole);
+                Click(addRole);
                 Click("Leader 1");
                 Click("Start combat");
             }
-            else Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 2), Is.True);
-            var category = precision ? PrimaryClass.Precision : PrimaryClass.Rifle;
-            string baseline = precision ? "primary.precision" : "primary.rifle";
-            string firstLabel = precision ? "Falcon" : "Vesper";
-            string secondLabel = precision ? "Specter" : "Rook";
-            string[] ids = precision ? new[] { "primary.falcon", "primary.specter", "primary.horizon", "primary.sentinel" } :
-                new[] { "primary.vesper", "primary.rook", "primary.aegis", "primary.swift" };
+            string baseline = InventoryCatalog.StartingPrimary(role).Id;
+            string firstLabel = InventoryCatalog.FindPickup(ids[0]).LabelKey;
+            string secondLabel = InventoryCatalog.FindPickup(ids[1]).LabelKey;
             yield return null;
             yield return null;
             var encounter = command.ActiveEncounter;
@@ -11049,7 +11058,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(ItemsOnGround(), Is.Empty);
             encounter.AdvanceFarm(1799);
             Assert.That(ItemsOnGround().All(crate => crate.Equipment.Level == 2), Is.True);
-            encounter.AdvanceFarm(precision ? 6300 : 4620);
+            encounter.AdvanceFarm(role == "rifleman" ? 4620 : 6300);
             var crates = ItemsOnGround();
             Assert.That(crates.Select(crate => crate.Equipment.Id).Distinct(), Is.EquivalentTo(ids));
             Assert.That(crates.Where(crate => crate.Equipment.Level == 3).GroupBy(crate => crate.Equipment.Id)
@@ -11066,8 +11075,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(slot.GetComponentInChildren<Text>().text, Does.Contain(firstLabel).And.Contain("LV2"));
             slot.GetComponent<EventTrigger>().OnPointerEnter(null);
             Assert.That(GameObject.Find("Inventory Damage Tooltip").GetComponent<Text>().text,
-                Does.Contain(precision ? "350" : "115").And.Contain(precision ? "400" : "130")
-                    .And.Contain(precision ? "650" : "250"));
+                Does.Contain(min).And.Contain(max).And.Contain(range));
             slot.GetComponent<EventTrigger>().OnPointerExit(null);
             Click("Inventory F1");
             Assert.That(donor.Inventory.ItemForInventoryUi(UnitInventory.PrimarySlot), Is.SameAs(item));

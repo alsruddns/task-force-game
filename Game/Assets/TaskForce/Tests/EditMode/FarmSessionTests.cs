@@ -363,6 +363,47 @@ namespace TaskForce.Rts.Tests
         }
 
         [Test]
+        public void CloseAndSupportCatalogKeepsEarlierDrawsAndRestoresIndependentCaps()
+        {
+            var policy = new FarmPolicy();
+            var prior = new FarmSession(policy, 7, 123, equipmentVersion: FarmEquipmentVersion.PrecisionDisplay);
+            var latest = new FarmSession(policy, 7, 123, equipmentVersion: FarmEquipmentVersion.CloseAndSupportDisplay);
+            var priorRolls = new List<(int Seconds, ItemDefinition Definition)>();
+            var currentRolls = new List<(int Seconds, ItemDefinition Definition)>();
+            latest.Advance(1799, (_, _, _) => null, Record(currentRolls));
+            var resumed = latest.RestorePreview(latest.Capture(new CheckpointRandom(1)));
+            Assert.That(resumed, Is.Not.Null);
+            resumed.Advance(12000, (_, _, _) => null, Record(currentRolls));
+
+            prior.Advance(1799, (_, _, _) => null, Record(priorRolls));
+            var oldResume = latest.RestorePreview(prior.Capture(new CheckpointRandom(1)));
+            Assert.That(oldResume, Is.Not.Null);
+            oldResume.Advance(12000, (_, _, _) => null, Record(priorRolls));
+            Assert.That(currentRolls.Where(row => row.Definition.Category is PrimaryClass.Rifle or PrimaryClass.Precision),
+                Is.EqualTo(priorRolls));
+
+            var added = currentRolls.Where(row => row.Definition.Category is PrimaryClass.CloseRange or PrimaryClass.Support).ToArray();
+            Assert.That(added.Select(row => row.Definition.Id).Distinct(), Is.EquivalentTo(
+                new[] { "primary.morrow", "primary.bastion", "primary.reaver", "primary.rampart", "primary.tempest", "primary.cyclone" }));
+            Assert.That(added.All(row => row.Seconds >= 900), Is.True);
+            Assert.That(added.All(row => row.Seconds >= 1800 || row.Definition.Level == 2), Is.True);
+            Assert.That(added.Where(row => row.Definition.Level == 3).GroupBy(row => row.Definition.Id).Select(group => group.Count()),
+                Is.EquivalentTo(new[] { 2, 2, 2 }));
+
+            var finished = resumed.Capture(new CheckpointRandom(1));
+            Assert.That(latest.RestorePreview(finished), Is.Not.Null);
+            finished.equipmentVersion = (int)FarmEquipmentVersion.PrecisionDisplay;
+            Assert.That(latest.RestorePreview(finished), Is.Null);
+
+            static Func<FarmSession.Roll, FarmSession.Candidate, FarmPlacement> Record(
+                List<(int Seconds, ItemDefinition Definition)> rows) => (roll, item) =>
+            {
+                rows.Add((roll.Seconds, item.Definition));
+                return FarmPlacement.Spawned;
+            };
+        }
+
+        [Test]
         public void ApprovedSpecialSuppliesTrackEachSlotAndKeepLegacySavePolicy()
         {
             var policy = new FarmPolicy();

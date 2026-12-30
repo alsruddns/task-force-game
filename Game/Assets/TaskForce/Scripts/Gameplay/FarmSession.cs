@@ -5,7 +5,7 @@ using System.Linq;
 namespace TaskForce.Rts
 {
     internal enum FarmPlacement { Spawned, Unsupported, NoPosition }
-    internal enum FarmEquipmentVersion { Legacy, Approved, ShockGuard, AutomaticDisplay, PrecisionDisplay }
+    internal enum FarmEquipmentVersion { Legacy, Approved, ShockGuard, AutomaticDisplay, PrecisionDisplay, CloseAndSupportDisplay }
     internal enum FarmOtherGearVersion { Legacy, Approved, Enhancement }
     internal enum FarmPartsVersion { Legacy, Reservations, FrameOnly, Approved, AdvancedOptic, ApprovedGrips }
 
@@ -313,7 +313,7 @@ namespace TaskForce.Rts
 
         private bool ValidEquipmentCounts(FarmCheckpoint saved)
         {
-            if (saved.equipmentVersion is < 0 or > (int)FarmEquipmentVersion.PrecisionDisplay || saved.armorPlaced < 0 ||
+            if (saved.equipmentVersion is < 0 or > (int)FarmEquipmentVersion.CloseAndSupportDisplay || saved.armorPlaced < 0 ||
                 saved.equipmentReserved < 0 || saved.armorUnplaced < 0 || saved.displayEquipmentPlaced < 0 ||
                 saved.displayEquipmentUnplaced < 0 || (long)saved.armorUnplaced + saved.displayEquipmentUnplaced > saved.unplaced ||
                 (saved.equipmentVersion < (int)FarmEquipmentVersion.AutomaticDisplay &&
@@ -546,11 +546,14 @@ namespace TaskForce.Rts
             // New precision candidates never consume a draw from the existing automatic selection stream.
             var precisionChoices = equipmentVersion >= FarmEquipmentVersion.PrecisionDisplay
                 ? new CheckpointRandom(unchecked((random.Snapshot.seed ^ 0x38b34) + seconds)) : null;
+            var closeAndSupportChoices = equipmentVersion >= FarmEquipmentVersion.CloseAndSupportDisplay
+                ? new CheckpointRandom(unchecked((random.Snapshot.seed ^ 0x38b35) + seconds)) : null;
             for (int draw = 0; draw < ScheduledLootSession.SlotCount(LootGroup.Equipment, seconds); draw++)
             {
                 if (choices.Next(100) >= ApprovedArmorWeight)
                 {
-                    var display = displayChoices == null ? null : PickDisplayEquipment(seconds, displayChoices, precisionChoices);
+                    var display = displayChoices == null ? null :
+                        PickDisplayEquipment(seconds, displayChoices, precisionChoices, closeAndSupportChoices);
                     if (display == null)
                     {
                         EquipmentReserved++;
@@ -579,13 +582,18 @@ namespace TaskForce.Rts
             }
         }
 
-        private ItemDefinition PickDisplayEquipment(int seconds, Random choices, Random precisionChoices)
+        private ItemDefinition PickDisplayEquipment(int seconds, Random choices, Random precisionChoices, Random closeAndSupportChoices)
         {
             var category = EquipmentContent.RollPrimaryClass(choices.Next(100));
             int requestedTier = ScheduledLootSession.TierAt(seconds, choices.Next(100));
             if (!InDisplayPool(category, equipmentVersion)) return null;
 
-            var itemChoices = category == PrimaryClass.Precision ? precisionChoices : choices;
+            var itemChoices = category switch
+            {
+                PrimaryClass.Precision => precisionChoices,
+                PrimaryClass.CloseRange or PrimaryClass.Support => closeAndSupportChoices,
+                _ => choices
+            };
             for (int tier = requestedTier; tier >= 1; tier--)
             {
                 var eligible = InventoryCatalog.FarmDisplayEquipment.Where(item => item.Category == category && item.Level == tier &&
@@ -599,6 +607,7 @@ namespace TaskForce.Rts
         {
             PrimaryClass.Rifle => version >= FarmEquipmentVersion.AutomaticDisplay,
             PrimaryClass.Precision => version >= FarmEquipmentVersion.PrecisionDisplay,
+            PrimaryClass.CloseRange or PrimaryClass.Support => version >= FarmEquipmentVersion.CloseAndSupportDisplay,
             _ => false
         };
 

@@ -41,7 +41,7 @@ namespace TaskForce.Rts
                 approvedBasicSupply: !scheduledLootQa, approvedInstallations: !scheduledLootQa,
                 otherGearVersion: scheduledLootQa ? FarmOtherGearVersion.Legacy : FarmOtherGearVersion.Enhancement,
                 approvedSpecialSupplies: !scheduledLootQa,
-                equipmentVersion: scheduledLootQa ? FarmEquipmentVersion.Legacy : FarmEquipmentVersion.PrecisionDisplay,
+                equipmentVersion: scheduledLootQa ? FarmEquipmentVersion.Legacy : FarmEquipmentVersion.CloseAndSupportDisplay,
                 partsVersion: scheduledLootQa ? FarmPartsVersion.Legacy : FarmPartsVersion.ApprovedGrips);
             if (!scheduledLootQa)
             {
