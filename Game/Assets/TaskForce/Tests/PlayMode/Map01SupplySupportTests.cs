@@ -26,24 +26,29 @@ namespace TaskForce.Rts.Tests
                 command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
                 command.UseIsolatedSaves(folder);
                 Assert.That(Map01Probe.DeploySupplySupportFixture(command, profile), Is.True);
-                yield return null;
                 var encounter = command.ActiveEncounter;
+                var roaming = encounter.Roaming;
+                for (int batch = 0; batch < 300 && roaming.Created + roaming.Skipped < roaming.Planned; batch++)
+                    roaming.Advance(.00001, _ => RoamingBlock.Terrain);
+                Assert.That(roaming.Created, Is.Zero);
+                Assert.That(roaming.Skipped, Is.EqualTo(roaming.Planned));
+                yield return null;
                 var member = command.SquadMembers[0];
                 var actor = member.GetComponent<Combatant>();
                 command.GetComponent<UnitSelection>().SelectSingle(member, false);
                 yield return null;
-                Assert.That(Map01Probe.AimSupplyFixture(command, Map01Probe.CampfirePad), Is.EqualTo(SkillResult.Locked));
+                Assert.That(AimSupply(Map01Probe.CampfirePad), Is.EqualTo(SkillResult.Locked));
                 member.Progression.AwardExperience(1000);
                 for (int rank = 0; rank < 4; rank++)
                     Assert.That(member.Progression.InvestSkill(GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
                 Assert.That(Map01Probe.SetSupplyWeather(encounter, WeatherKind.Gust, 4), Is.True);
                 double energy = actor.Energy;
-                Assert.That(Map01Probe.AimSupplyFixture(command, new Vector3(9999, 0, 9999)), Is.EqualTo(SkillResult.InvalidTarget));
-                Assert.That(Map01Probe.AimSupplyFixture(command, Map01Probe.CampfirePad), Is.EqualTo(SkillResult.Preparing));
+                Assert.That(AimSupply(new Vector3(9999, 0, 9999)), Is.EqualTo(SkillResult.InvalidTarget));
+                Assert.That(AimSupply(Map01Probe.CampfirePad), Is.EqualTo(SkillResult.Preparing));
                 Assert.That(member.SkillOrders.Cancel(), Is.True);
                 Assert.That(actor.Energy, Is.EqualTo(energy));
                 Assert.That(encounter.SupplyCrates.Any(crate => crate.Source == SupplySource.RadioSupport), Is.False);
-                Assert.That(Map01Probe.AimSupplyFixture(command, Map01Probe.CampfirePad), Is.EqualTo(SkillResult.Preparing));
+                Assert.That(AimSupply(Map01Probe.CampfirePad), Is.EqualTo(SkillResult.Preparing));
                 Assert.That(member.SkillOrders.TrySupplyPreview(Time.timeAsDouble, out var landing, out var remaining), Is.True);
                 Assert.That(Vector3.Distance(Map01Probe.CampfirePad, landing), Is.EqualTo(20).Within(.8));
                 Assert.That(remaining, Is.EqualTo(5).Within(.01));
@@ -53,17 +58,7 @@ namespace TaskForce.Rts.Tests
                 var paused = Time.timeAsDouble;
                 yield return new WaitForSecondsRealtime(.1f);
                 Assert.That(Time.timeAsDouble, Is.EqualTo(paused));
-                Click("Save and End Match Session");
-                Click("Confirm Match Save");
-                yield return null;
-                yield return null;
-                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
-                command.UseIsolatedSaves(folder);
-                command.GetComponent<FormationPanel>().UseTraitProfile(profile);
-                yield return null;
-                Click("Match Save Browser");
-                Click("Continue Slot 0");
-                yield return null;
+                yield return SaveAndContinue("Pending radio delivery");
                 encounter = command.ActiveEncounter;
                 member = command.SquadMembers[0];
                 actor = member.GetComponent<Combatant>();
@@ -85,19 +80,89 @@ namespace TaskForce.Rts.Tests
                 Assert.That(recharge.Status, Is.EqualTo(SkillResult.Cooldown));
                 Assert.That(recharge.Seconds, Is.EqualTo(119.99).Within(.02));
 
-                Assert.That(member.Navigation.Agent.Warp(landing), Is.True);
-                int reserve = member.Inventory.ReserveCount;
-                foreach (var crate in supplies)
-                    Assert.That(encounter.TakeTargetedSupply(member, crate, crate.Revision), Is.EqualTo(SupplyActionResult.Collected));
-                Assert.That(member.Inventory.ReserveCount - reserve, Is.EqualTo(8));
-                foreach (var kind in new[] { ItemKind.Treatment, ItemKind.InfectionCure })
+                var treatment = supplies.Single(crate => crate.MarkerItem.Definition.Kind == ItemKind.Treatment);
+                var infectionCure = supplies.Single(crate => crate.MarkerItem.Definition.Kind == ItemKind.InfectionCure);
+                var reservedCrate = supplies.Single(crate => crate != treatment && crate != infectionCure);
+                Assert.That(treatment.ItemCount, Is.EqualTo(2));
+                Assert.That(infectionCure.ItemCount, Is.EqualTo(2));
+                Assert.That(reservedCrate.ItemCount, Is.EqualTo(8));
+                Assert.That(reservedCrate.MarkerItem.Definition.Id, Is.EqualTo(ItemDefinition.Magazine.Id));
+
+                var navigation = member.Navigation;
+                Assert.That(navigation.TrySpawnPosition(landing + Vector3.right * 2, .3f, out var nearby), Is.True);
+                Assert.That(navigation.Agent.Warp(nearby), Is.True);
+                Assert.That(treatment.InRange(navigation.transform.position), Is.True);
+                Assert.That(navigation.CanReachDirectly(landing), Is.True);
+                var obstacle = new GameObject("Radio recovery contact fixture") { layer = LayerMask.NameToLayer("Obstacle") };
+                try
                 {
-                    int qty = 0;
-                    for (int slot = 0; slot < UnitInventory.GeneralSlots; slot++)
-                        if (member.Inventory.At(slot)?.Definition.Kind == kind) qty += member.Inventory.Quantity(slot);
-                    Assert.That(qty, Is.EqualTo(2));
+                    obstacle.transform.position = (nearby + landing) * .5f + Vector3.up;
+                    obstacle.AddComponent<BoxCollider>().size = new Vector3(.3f, 2, 1.5f);
+                    Physics.SyncTransforms();
+                    Assert.That(navigation.CanReachDirectly(landing), Is.False);
+                    Assert.That(encounter.TakeTargetedSupply(member, treatment, treatment.Revision),
+                        Is.EqualTo(SupplyActionResult.NoCrateInRange));
+                    Assert.That(encounter.TakeTargetedSupply(member, infectionCure, infectionCure.Revision),
+                        Is.EqualTo(SupplyActionResult.NoCrateInRange));
+                    Assert.That(treatment.ItemCount, Is.EqualTo(2));
+                    Assert.That(treatment.Revision, Is.Zero);
                 }
-                Assert.That(encounter.TakeTargetedSupply(member, supplies[0], 0), Is.EqualTo(SupplyActionResult.EmptyCrate));
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(obstacle);
+                    Physics.SyncTransforms();
+                }
+
+                string treatmentId = treatment.MarkerItem.Definition.Id;
+                Assert.That(encounter.TakeTargetedSupply(member, treatment, treatment.Revision), Is.EqualTo(SupplyActionResult.Collected));
+                Assert.That(encounter.TakeTargetedSupply(member, treatment, 0), Is.EqualTo(SupplyActionResult.EmptyCrate));
+                var expected = new[] { infectionCure, reservedCrate }.ToDictionary(crate => crate.EntityId,
+                    crate => crate.CaptureSupply(Time.timeAsDouble, 1).items.Select(item => item.id).ToArray());
+                // The earlier boundary check advanced only the skill queue. Let the match clock catch up before saving.
+                yield return new WaitForSeconds((float)remaining + .05f);
+                Click("Pause Match");
+                yield return SaveAndContinue("Partially collected delivery");
+                encounter = command.ActiveEncounter;
+                member = command.SquadMembers[0];
+                Assert.That(member.SkillOrders.TrySupplyPreview(Time.timeAsDouble, out _, out _), Is.False);
+                var restoredCrates = encounter.SupplyCrates.Where(crate => crate.Source == SupplySource.RadioSupport).ToArray();
+                Assert.That(restoredCrates.Select(crate => crate.EntityId), Is.EquivalentTo(expected.Keys));
+                foreach (var crate in restoredCrates)
+                    Assert.That(crate.CaptureSupply(Time.timeAsDouble, 1).items.Select(item => item.id),
+                        Is.EqualTo(expected[crate.EntityId]));
+                Assert.That(member.Inventory.Count(treatmentId), Is.EqualTo(2));
+                var stillCooling = member.SkillOrders.Read(ClassSkills.RadioSupply, Time.timeAsDouble);
+                Assert.That(stillCooling.Status, Is.EqualTo(SkillResult.Cooldown));
+
+                SkillResult AimSupply(Vector3 point)
+                {
+                    var input = command.GetComponent<RtsInputController>();
+                    if (!command.AuxiliarySkills) input.ToggleSkillPanel();
+                    Assert.That(command.ActiveDefinition(GrowthSkill.E), Is.SameAs(ClassSkills.RadioSupply));
+                    input.PressSkill(GrowthSkill.E, append: false);
+                    return input.AimingSkill ? input.SubmitAimedSkill(new SkillTarget(point)) : input.SkillInputResult;
+                }
+
+                IEnumerator SaveAndContinue(string slotName)
+                {
+                    Click("Save and End Match Session");
+                    GameObject.Find("Match Slot Name").GetComponent<InputField>().text = slotName;
+                    Click("Confirm Match Save");
+                    yield return null;
+                    yield return null;
+                    command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                    command.UseIsolatedSaves(folder);
+                    command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+                    yield return null;
+                    Assert.That(command.PlayerSaves.List(MatchSaveType.Manual, out var slots), Is.EqualTo(CheckpointStatus.Ok));
+                    var slot = slots.Single(value => value.Name == slotName);
+                    Click("Match Save Browser");
+                    if (GameObject.Find("Open Manual Saves").GetComponent<Button>().interactable) Click("Open Manual Saves");
+                    Click("Continue Slot " + Array.IndexOf(slots.ToArray(), slot));
+                    yield return null;
+                    Assert.That(command.ActiveEncounter, Is.Not.Null);
+                    Assert.That(command.ActiveEncounter.Roaming.Created, Is.Zero);
+                }
             }
             finally
             {

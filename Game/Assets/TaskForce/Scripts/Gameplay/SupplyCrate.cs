@@ -26,11 +26,14 @@ namespace TaskForce.Rts
         internal bool IsEmpty { get; private set; }
         internal bool IsLooseSupply => equipment == null;
         internal ItemInstance MarkerItem => IsEmpty ? null : items is { Length: > 0 } ? items[0] : equipment ?? treatment;
-        internal bool RequiresGroundContact => Source == SupplySource.Fixed &&
-            MarkerItem?.Definition is { } definition &&
-            (UnitInventory.IsSandboxRecovery(definition) ||
+        internal bool RequiresGroundContact => MarkerItem?.Definition is { } definition && (Source switch
+        {
+            SupplySource.RadioSupport => definition.Kind is ItemKind.Treatment or ItemKind.InfectionCure,
+            SupplySource.Fixed => UnitInventory.IsSandboxRecovery(definition) ||
                 definition.Effect is ItemEffect.RestSite or ItemEffect.FieldInfirmary or ItemEffect.SupplyStorage or
-                    ItemEffect.Campfire or ItemEffect.PlacedLight);
+                    ItemEffect.Campfire or ItemEffect.PlacedLight,
+            _ => false
+        });
 
         internal int ItemCount => IsEmpty ? 0 : items?.Length ?? (equipment != null || treatment != null ? 1 : 0);
         internal static int BundleUnits(ItemDefinition definition, int quantity) =>
