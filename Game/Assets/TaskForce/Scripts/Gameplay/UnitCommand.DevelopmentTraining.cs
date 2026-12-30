@@ -35,7 +35,7 @@ namespace TaskForce.Rts
         }
         internal float DevelopmentExplorationRange => TrainingEnvironment?.ExplorationRange(
             selection.Selected.Count == 1 ? selection.Selected[0].SightFloor : 1,
-            DevelopmentSkillMember?.NightSightBonus ?? 0) ?? 0;
+            DevelopmentSkillMember?.NightSightBonus ?? 0, DevelopmentSkillMember?.DevelopmentLeaderAura.Sight ?? 0) ?? 0;
 
         internal void SetDevelopmentTrainingPaused(bool paused)
         {
@@ -144,6 +144,7 @@ namespace TaskForce.Rts
                 unit.Navigation.SetTrainingEnvironment(roster.Environment);
                 state.BindNavigation(unit.Navigation);
                 state.BindRadioCooldown(() => DevelopmentRadioReductionAt(unit.transform.position));
+                state.BindDevelopmentLeaderAura(() => ReadDevelopmentLeaderAura(unit));
                 unit.Navigation.RestoreMovementState(new SquadMemberCheckpoint { stamina = state.StaminaCapacity }, 0);
                 trainingUnits.Add(unit);
             }
@@ -206,6 +207,7 @@ namespace TaskForce.Rts
                 unit.Navigation.SetTrainingEnvironment(null);
                 var state = trainingRoster.StateFor(unit.DeploymentMember);
                 state?.BindRadioCooldown(null);
+                state?.BindDevelopmentLeaderAura(null);
                 state?.BindNavigation(null);
                 unit.DeploymentMember = null;
                 unit.IsLeader = false;

@@ -252,15 +252,15 @@ namespace TaskForce.Rts
         private void AdvanceResources(double seconds)
         {
             double medicalSeconds = System.Math.Clamp(medicalUntil - clock, 0, seconds);
-            double medicRecovery = MedicRecoveryThrough(seconds);
+            double supportRecovery = MedicRecoveryThrough(seconds) + DevelopmentLeaderAura.HealthRecovery * seconds;
             clock += seconds;
             AdvanceLegacySupport(seconds);
             logistics?.RecoverResources(seconds);
             vitals?.AdvanceTo(clock);
             support?.AdvanceTo(clock);
             demolition?.AdvanceTo(clock);
-            if (Health > 0 && (medicalSeconds > 0 || medicRecovery > 0))
-                RestoreDevelopmentHealth(medicalSeconds * MedicalKit.Magnitude + medicRecovery);
+            if (Health > 0 && (medicalSeconds > 0 || supportRecovery > 0))
+                RestoreDevelopmentHealth(medicalSeconds * MedicalKit.Magnitude + supportRecovery);
             if (Health > 0 && armorShield.Current < armorShield.Maximum) armorShield.Recover(clock, seconds);
             AdvanceDevelopmentInjuries();
             if (Health <= 0) ClearReceivedMedicEffects();

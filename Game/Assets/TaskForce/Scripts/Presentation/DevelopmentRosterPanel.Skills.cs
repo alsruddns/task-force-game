@@ -85,6 +85,15 @@ namespace TaskForce.Rts
         {
             bool eligible = member == ActiveGrowthMember;
             DrawDevelopmentSilence(member, eligible);
+            if (roster.Formation.Leader is { } leader)
+                GUILayout.Label($"{Local("분대장", "Squad leader")} · {leader.Name}");
+            if (command.CanMakeDevelopmentLeader && !InvestmentOpen &&
+                GUILayout.Button(Local("선택 대원을 분대장으로 지정", "Make selected member squad leader")))
+                command.MakeDevelopmentLeader();
+            var aura = member.DevelopmentLeaderAura;
+            if (aura.HealthRecovery > 0) GUILayout.Label(Local($"분대장 효과 · HP +{aura.HealthRecovery:0.#}/초",
+                $"Leader aura · HP +{aura.HealthRecovery:0.#}/s"));
+            if (aura.Sight > 0) GUILayout.Label(Local($"분대장 효과 · 시야 +{aura.Sight:0}m", $"Leader aura · Sight +{aura.Sight:0}m"));
             if (member.RadioCooldownReduction > 0)
                 GUILayout.Label(Local("통신 지원 범위 · 쿨타임 −10%", "Radio support area · cooldown −10%"));
             GUILayout.Label($"{member.Member.Name} · MP {member.Energy:0.#}/{member.MaximumEnergy}");
