@@ -108,7 +108,7 @@ namespace TaskForce.Rts.Editor
             Incline("F2 to F3", P(0, level, -45), P(0, level * 2, -16), 2);
 
             var roof = Box("Display roof", root, P(0, level * 2 + 2.9f, 0), new Vector3(24, .35f, 34), concrete, obstacle);
-            Tag(roof, 4, false);
+            Tag(roof, 4, false, MapExposure.Rooftop);
             roof.AddComponent<SightOccluder>();
             roof.AddComponent<NavMeshModifier>().ignoreFromBuild = true;
 
@@ -147,11 +147,12 @@ namespace TaskForce.Rts.Editor
                 layout.terrainZones = layout.terrainZones.Append(zone).ToArray();
             }
 
-            void Tag(GameObject obj, int floor, bool transition)
+            void Tag(GameObject obj, int floor, bool transition, MapExposure exposure = MapExposure.Unknown)
             {
                 var serial = new SerializedObject(obj.AddComponent<MapFloorSurface>());
                 serial.FindProperty("floor").intValue = floor;
                 serial.FindProperty("transition").boolValue = transition;
+                serial.FindProperty("exposure").enumValueIndex = (int)exposure;
                 serial.FindProperty("transparentMaterial").objectReferenceValue = ghost;
                 serial.ApplyModifiedPropertiesWithoutUndo();
             }
@@ -159,7 +160,7 @@ namespace TaskForce.Rts.Editor
             void Plate(string name, Vector3 top, float width, float depth, int floor, Material material, bool occludes = false)
             {
                 var obj = Box(name, root, top - Vector3.up * .2f, new Vector3(width, .4f, depth), material, ground);
-                Tag(obj, floor, false);
+                Tag(obj, floor, false, occludes ? MapExposure.Indoor : MapExposure.Unknown);
                 if (occludes) obj.AddComponent<SightOccluder>();
             }
 

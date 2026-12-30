@@ -8,6 +8,9 @@ namespace TaskForce.Rts
         [SerializeField] private bool transition;
         [SerializeField] private Material transparentMaterial;
 
+        [SerializeField] private MapExposure exposure;
+        internal MapExposure Exposure => exposure;
+
         private Renderer surface;
         private Material opaque;
         public int DisplayFloor => floor;

@@ -95,10 +95,13 @@ namespace TaskForce.Rts
                 AdvanceSurvivalWaves(delta);
                 AdvanceRoaming(delta);
                 ObserveSilenceEvent();
+                wyvernWeatherContacts.Clear();
                 AdvanceWeather(delta);
+                AdvanceWyvernEnvironment(delta);
                 return;
             }
             HideRegionalWeather();
+            wyvernExposureStates.Clear();
             SurvivalWaves?.Stop();
             Roaming?.Stop();
             Weather?.EndMatch();
@@ -166,7 +169,12 @@ namespace TaskForce.Rts
                     if (actor == null || !actor.Alive) continue;
                     Vector3 point = actor.transform.position;
                     double amount = RegionalWeather.ContactDamage(new Vector2(point.x, point.z), bounds, step);
-                    if (amount > 0) actor.ReceiveTornadoDamage(amount);
+                    if (amount > 0)
+                    {
+                        if (weather.Kind == WeatherKind.Tornado && actor.InstallationOwner != null)
+                            wyvernWeatherContacts.Add(actor.InstallationOwner);
+                        actor.ReceiveTornadoDamage(amount);
+                    }
                 }
                 if (weather.Kind == WeatherKind.Tornado)
                     NotifyGroundSupplyArea(point => RegionalWeather.ContactDamage(MapRoute.Flat(point), bounds, step));
@@ -311,6 +319,11 @@ namespace TaskForce.Rts
                 GUI.color = marker;
                 if (!string.IsNullOrEmpty(caption))
                     UiText.DrawMarker(new Rect(p.x - 66, Screen.height - p.y - 24, 170, 22), "DisplayWorldCaption", caption);
+                if (actor.InstallationOwner is { IsSelected: true } selected &&
+                    wyvernExposureStates.TryGetValue(selected, out var exposure) &&
+                    exposure is WyvernExposureState.OverlapPending or WyvernExposureState.IndoorStatePending)
+                    UiText.DrawMarker(new Rect(p.x - 80, Screen.height - p.y + 8, 180, 22),
+                        exposure == WyvernExposureState.OverlapPending ? "WyvernOverlapPending" : "WyvernExposureUnknown");
                 if (actor.ActionBlocked && display?.Shows(HudDisplay.Injuries) != false)
                 {
                     GUI.color = new Color(1f, .68f, .37f);
@@ -387,6 +400,7 @@ namespace TaskForce.Rts
             }
             supportFloors = floors;
             supportMap = map;
+            mapEnvironmentExposure = map != null ? new MapEnvironmentExposure(map, gameObject.scene) : null;
             ReadNpcDestinationExclusions(map);
             if (coreMatch)
             {

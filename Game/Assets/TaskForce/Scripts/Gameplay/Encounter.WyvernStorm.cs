@@ -23,19 +23,56 @@ namespace TaskForce.Rts
 
     public sealed partial class Encounter
     {
-        // A caller with authoritative indoor classification can apply a single environmental source.
-        // Unknown interior state and source overlaps do not resolve to an HP change.
-        internal WyvernExposure AdvanceWyvernEnvironment(Combatant actor, bool? indoors, bool weatherContact, double seconds)
+        private MapEnvironmentExposure mapEnvironmentExposure;
+        private readonly List<WyvernStormArea> wyvernEnvironmentAreas = new();
+        private readonly HashSet<SquadUnit> wyvernWeatherContacts = new();
+        private readonly Dictionary<SquadUnit, WyvernExposureState> wyvernExposureStates = new();
+
+        internal MapExposure ReadMapExposure(Vector3 point) => mapEnvironmentExposure?.Read(point) ?? MapExposure.Unknown;
+
+        private void AdvanceWyvernEnvironment(double seconds)
         {
-            if (actor == null || actor.Enemy || !actor.CanReceiveMatchEffects || actor.InstallationOwner == null ||
-                actor.InstallationOwner.HasExtracted || !squad.Contains(actor.InstallationOwner)) return default;
+            wyvernExposureStates.Clear();
             CopyWyvernStormAreas(wyvernEnvironmentAreas);
-            var exposure = WyvernExposure.Read(wyvernEnvironmentAreas, actor.transform.position, true, indoors, weatherContact);
+            if (wyvernEnvironmentAreas.Count == 0) return;
+
+            Rect bounds = default;
+            bool activeTornado = Weather != null && Weather.Active.Kind == WeatherKind.Tornado &&
+                RegionalWeather?.TryBounds(Weather.Active.RegionId, out bounds) == true;
+            foreach (var unit in squad)
+            {
+                if (unit == null || !unit.TryGetComponent<Combatant>(out var actor) ||
+                    !CanReceiveWyvernEnvironment(actor)) continue;
+                Vector3 point = unit.transform.position;
+                bool weatherContact = wyvernWeatherContacts.Contains(unit) ||
+                    (activeTornado && RegionalWeather.ContactDamage(MapRoute.Flat(point), bounds, 1) > 0);
+                var exposure = ApplyWyvernEnvironment(actor, wyvernEnvironmentAreas, weatherContact, seconds);
+                if (exposure.State != WyvernExposureState.None) wyvernExposureStates[unit] = exposure.State;
+            }
+        }
+
+        internal WyvernExposure ApplyWyvernEnvironment(Combatant actor, IReadOnlyList<WyvernStormArea> areas,
+            bool weatherContact, double seconds)
+        {
+            if (!CanReceiveWyvernEnvironment(actor)) return default;
+            Vector3 point = actor.transform.position;
+            bool covered = false;
+            foreach (var area in areas)
+            {
+                if (!area.ContainsHorizontalPoint(point)) continue;
+                covered = true;
+                break;
+            }
+            if (!covered) return default;
+            bool? indoors = MapEnvironmentExposure.IsIndoor(ReadMapExposure(point));
+            var exposure = WyvernExposure.Read(areas, point, true, indoors, weatherContact);
             exposure.Advance(seconds, actor.ReceiveTornadoDamage);
             return exposure;
         }
 
-        private readonly List<WyvernStormArea> wyvernEnvironmentAreas = new();
+        private bool CanReceiveWyvernEnvironment(Combatant actor) =>
+            actor != null && !actor.Enemy && actor.CanReceiveMatchEffects &&
+            actor.InstallationOwner is { isActiveAndEnabled: true, HasExtracted: false } member && squad.Contains(member);
 
         internal void CopyWyvernStormAreas(List<WyvernStormArea> destination)
         {

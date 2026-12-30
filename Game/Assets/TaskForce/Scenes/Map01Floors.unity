@@ -203,6 +203,7 @@ MonoBehaviour:
   floor: 4
   transition: 0
   transparentMaterial: {fileID: 2100000, guid: 373382a90caa6b74cb3d8ed0ea775a43, type: 2}
+  exposure: 3
 --- !u!23 &12645785
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -7988,6 +7989,7 @@ MonoBehaviour:
   floor: 3
   transition: 0
   transparentMaterial: {fileID: 2100000, guid: 373382a90caa6b74cb3d8ed0ea775a43, type: 2}
+  exposure: 1
 --- !u!23 &1198259323
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -11567,6 +11569,7 @@ MonoBehaviour:
   floor: 2
   transition: 0
   transparentMaterial: {fileID: 2100000, guid: 373382a90caa6b74cb3d8ed0ea775a43, type: 2}
+  exposure: 1
 --- !u!23 &1776497518
 MeshRenderer:
   m_ObjectHideFlags: 0

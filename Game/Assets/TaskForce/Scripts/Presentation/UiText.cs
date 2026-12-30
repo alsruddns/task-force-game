@@ -901,6 +901,8 @@ namespace TaskForce.Rts
             ["WeatherSnow"] = ("Snow", "눈"),
             ["WeatherThunderstorm"] = ("Thunderstorm", "뇌우"),
             ["WeatherTornado"] = ("Tornado", "토네이도"),
+            ["WyvernOverlapPending"] = ("Wyvern overlap pending", "와이번 중첩 판정 보류"),
+            ["WyvernExposureUnknown"] = ("Wyvern exposure unknown", "와이번 노출 위치 미상"),
             ["WeatherEarthquake"] = ("Earthquake", "지진"),
             ["WeatherGust"] = ("Gust", "돌풍"),
             ["WeatherRadioCurrent"] = ("Radio · Current battlefield weather: {0}.", "통신 · 현재 전장 기상은 {0}입니다."),
