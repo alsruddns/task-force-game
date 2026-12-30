@@ -3695,6 +3695,71 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator PauseClosesUnsubmittedWorldInputWithoutChangingMovementOrResources()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+            SkipRoamingFixture(command.ActiveEncounter);
+            yield return null;
+
+            var member = command.SquadMembers.Single();
+            command.GetComponent<UnitSelection>().SelectSingle(member, false);
+            var actor = member.GetComponent<Combatant>();
+            var input = command.GetComponent<RtsInputController>();
+            var menu = command.GetComponent<FormationPanel>();
+            var hud = Object.FindFirstObjectByType<PrototypeHud>();
+            var kit = new ItemInstance(InventoryCatalog.FindPickup("rest-site"));
+            Assert.That(member.Inventory.TryStore(kit), Is.True);
+            int slot = Enumerable.Range(0, member.Inventory.Capacity).Single(index => member.Inventory.At(index) == kit);
+            Assert.That(command.MoveSelected(new Vector3(-1050, 0, -1170)).MovedCount, Is.EqualTo(1));
+            Assert.That(command.QueueSelectedMove(new Vector3(-1050, 0, -1210)).MovedCount, Is.EqualTo(1));
+            var destination = member.Navigation.Destination;
+            long points = member.Progression.SkillPoints;
+            double energy = actor.Energy;
+
+            Assert.That(hud.ToggleSkillInvestment(), Is.True);
+            PauseMatch();
+            Assert.That(hud.SkillInvestmentOpen, Is.False);
+            Assert.That(input.HandleEscape(), Is.True);
+            Assert.That(menu.BlocksWorldInput, Is.True);
+            hud.InvestFromSkillPanel(GrowthSkill.Training);
+            AssertPreserved();
+
+            yield return null;
+            Assert.That(command.UseInventorySlot(slot), Is.EqualTo(SupplyActionResult.AimItem));
+            PauseMatch();
+            Assert.That(input.HandleEscape(), Is.True);
+            yield return null;
+            int confirmations = 0;
+            input.InventorySlotUsed += OnConfirm;
+            input.ConfirmInventoryPoint(null);
+            input.InventorySlotUsed -= OnConfirm;
+            Assert.That(confirmations, Is.Zero);
+            AssertPreserved();
+
+            void OnConfirm(SupplyActionResult result) => confirmations++;
+
+            void PauseMatch()
+            {
+                Click("Pause Match");
+                Assert.That(menu.SaveMenuOpen, Is.True);
+                Assert.That(Time.timeScale, Is.Zero);
+            }
+
+            void AssertPreserved()
+            {
+                Assert.That(member.Progression.SkillPoints, Is.EqualTo(points));
+                Assert.That(actor.Energy, Is.EqualTo(energy));
+                Assert.That(member.Inventory.At(slot), Is.SameAs(kit));
+                Assert.That(member.Navigation.Destination, Is.EqualTo(destination));
+                Assert.That(member.SkillOrders.Pending, Is.EqualTo(1));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SkillInvestmentSelectionChangeRejectsSameFrameInputAndRestoresSeparateBalances()
         {
             const string saveName = "Independent skill investment";

@@ -673,12 +673,16 @@ namespace TaskForce.Rts
             }
             if (menu?.SaveMenuOpen == true) menu.ResumeByShortcut();
             else if (menu?.BlocksWorldInput != true && command.SandboxMember == null && command.AcceptsWorldInput &&
-                cameraHud?.LiveGrowthPlanOpen != true && menu?.TogglePause() == true)
-            {
-                menuWasOpen = true;
-                ClearRangePreview();
-            }
+                cameraHud?.LiveGrowthPlanOpen != true)
+                menu?.TogglePause();
             return true;
+        }
+
+        internal void OnWorldPauseOpened()
+        {
+            menuWasOpen = true;
+            CancelGesture();
+            cameraHud?.CloseSkillInvestment();
         }
 
         internal bool ReadDevelopmentSkillKeys(Keyboard keys) => keys != null &&

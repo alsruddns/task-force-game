@@ -138,6 +138,7 @@ namespace TaskForce.Rts
                 paused = true;
                 previousScale = Time.timeScale;
                 Time.timeScale = 0;
+                command.GetComponent<RtsInputController>()?.OnWorldPauseOpened();
                 saveMessage = null;
                 DrawPause();
             }
