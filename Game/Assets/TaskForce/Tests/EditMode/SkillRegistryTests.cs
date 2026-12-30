@@ -19,7 +19,7 @@ namespace TaskForce.Rts.Tests
         [TestCase("machine-gunner", "rifle-marksmanship,machine-incendiary,machine-firepower,machine-timed-area", "self-aid,-,-,-")]
         [TestCase("javelin", "javelin-explosive-training,-,javelin-area-rocket,-", "self-aid,-,training-binoculars,-")]
         [TestCase("engineer", "engineer-barricade,-,-,engineer-support-companion", "self-aid,engineer-repair,-,-")]
-        [TestCase("riot-control", "riot-suppression,-,riot-stun-area,riot-breakthrough", "self-aid,-,-,-")]
+        [TestCase("riot-control", "riot-suppression,riot-area-status,riot-stun-area,riot-breakthrough", "self-aid,-,-,-")]
         [TestCase("sniper", "sniper-marksmanship,sniper-vulnerability,-,-", "self-aid,-,training-binoculars,-")]
         public void AuthoredRegistryPreservesEveryMappedAndEmptySlot(string role, string main, string auxiliary)
         {
@@ -28,6 +28,21 @@ namespace TaskForce.Rts.Tests
             CollectionAssert.AreEqual(main.Split(','), Resolve(false));
             CollectionAssert.AreEqual(auxiliary.Split(','), Resolve(true));
             Assert.That(SkillCatalog.Resolve(role, GrowthSkill.Q, true), Is.SameAs(SkillCatalog.SelfAid));
+        }
+
+        [TestCase(1, 400)]
+        [TestCase(2, 550)]
+        [TestCase(3, 700)]
+        [TestCase(4, 850)]
+        public void RiotWUsesApprovedSingleAreaStatusValues(int level, int hp)
+        {
+            var skill = ClassSkills.Resolve(ClassSkills.Riot, GrowthSkill.W);
+            Assert.That(skill, Is.SameAs(ClassSkills.RiotAreaStatus));
+            Assert.That(skill.Target, Is.EqualTo(SkillTargetKind.MapPoint));
+            Assert.That(skill.Delivery, Is.EqualTo(SkillDelivery.Instant));
+            Assert.That(skill.TryGetRank(level, out var rank), Is.True);
+            Assert.That((rank.Range, rank.AreaRadius, rank.AreaHealthLoss, rank.Energy, rank.Cooldown),
+                Is.EqualTo((400f, 15f, hp, 30, 25d)));
         }
 
         [TestCase(1, 500, 60)]

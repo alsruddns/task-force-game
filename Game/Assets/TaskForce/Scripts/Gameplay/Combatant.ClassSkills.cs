@@ -94,7 +94,8 @@ namespace TaskForce.Rts
         internal bool TryApplyMonsterAreaHealthStatus(Vector3 center, SkillRankData rank)
         {
             var floors = encounter.PlacementFloors;
-            if (floors == null || !floors.TryResolveAreaFloor(center, out int floor)) return false;
+            if (floors == null || (rank.Range > 0 && !WithinStatusSkillRange(center, rank)) ||
+                !floors.TryResolveAreaFloor(center, out int floor)) return false;
 
             var point = MapRoute.Flat(center);
             float radiusSquared = rank.AreaRadius * rank.AreaRadius;

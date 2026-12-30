@@ -237,6 +237,11 @@ MonoBehaviour:
       investment: 0
       requiredRank: 1
     - auxiliary: 0
+      slot: 1
+      definitionId: riot-area-status
+      investment: 1
+      requiredRank: 1
+    - auxiliary: 0
       slot: 2
       definitionId: riot-stun-area
       investment: 2

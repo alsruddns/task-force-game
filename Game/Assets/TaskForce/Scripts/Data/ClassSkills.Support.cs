@@ -152,6 +152,16 @@ namespace TaskForce.Rts
             return false;
         }
 
+        internal static readonly SkillDefinition RiotAreaStatus = new("riot-area-status", GrowthSkill.W, 1,
+            SkillDelivery.Instant, SkillTargetKind.MapPoint, new SkillRankData[]
+            {
+                new(30, 25, range: 400, areaRadius: 15, areaHealthLoss: 400),
+                new(30, 25, range: 400, areaRadius: 15, areaHealthLoss: 550),
+                new(30, 25, range: 400, areaRadius: 15, areaHealthLoss: 700),
+                new(30, 25, range: 400, areaRadius: 15, areaHealthLoss: 850)
+            }, null, labelKey: "SkillRiotAreaStatus",
+            tryCommit: (actor, target, rank) => actor.TryApplyMonsterAreaHealthStatus(target.Point, rank));
+
         internal const string RiotStunAreaId = "riot-stun-area";
         internal const float RiotStunAreaRange = 200;
         internal static readonly SkillDefinition RiotStunArea = new(RiotStunAreaId, GrowthSkill.E, 1,
