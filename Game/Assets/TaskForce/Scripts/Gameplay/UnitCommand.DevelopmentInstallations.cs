@@ -61,7 +61,7 @@ namespace TaskForce.Rts
                 InspectLatestDevelopmentReveal();
                 return true;
             }
-            if (!CanPlaceDevelopmentInstallation(unit, point, now)) return false;
+            if (!CanPlaceDevelopmentInstallation(unit, point, now, item.Definition.Installation)) return false;
             installationAim = null;
             unit.Navigation.Stop();
             trainingRoster.InstallationCharging.Remove(owner);
@@ -69,8 +69,18 @@ namespace TaskForce.Rts
             return true;
         }
 
-        private bool CanPlaceDevelopmentInstallation(SquadUnit unit, Vector3 point, double now) =>
-            Encounter.CanPlaceInstallationAt(DevelopmentSupplyFloors, unit.transform.position, point, now);
+        private static bool UsesTrainingLandSupport(InstallationKind? kind) =>
+            kind is InstallationKind.RestSite or InstallationKind.FieldInfirmary or InstallationKind.SupplyStorage;
+
+        private bool CanPlaceDevelopmentInstallation(SquadUnit unit, Vector3 point, double now, InstallationKind? kind = null)
+        {
+            var floors = DevelopmentSupplyFloors;
+            var origin = unit.transform.position;
+            if (!UsesTrainingLandSupport(kind)) return Encounter.CanPlaceInstallationAt(floors, origin, point, now);
+            return floors != null && (point - origin).sqrMagnitude <= Encounter.PlacementReach * Encounter.PlacementReach &&
+                floors.TryResolveAreaFloor(origin, out int originFloor) && floors.TryResolveAreaFloor(point, out int floor) &&
+                originFloor == floor && floors.CheckTrainingLandSupportPlacement(point, now) == MapPlacementResult.Placed;
+        }
 
         internal bool CancelDevelopmentInstallation()
         {
@@ -177,7 +187,7 @@ namespace TaskForce.Rts
                 if (order.Action == Encounter.InstallationAction.Place)
                 {
                     if (order.Item == null) CompleteDevelopmentBarricade(state, unit, order, now);
-                    else if (CanPlaceDevelopmentInstallation(unit, order.Point, now))
+                    else if (CanPlaceDevelopmentInstallation(unit, order.Point, now, order.Item.Definition.Installation))
                         unit.Inventory.TryPlaceDevelopmentSupport(order.Slot, order.Item,
                             item => CreateDevelopmentInstallation(unit, item, order.Point, order.Yaw));
                 }
@@ -196,7 +206,8 @@ namespace TaskForce.Rts
                 ? trainingRoster.Clock + (restored?.remaining ?? EquipmentContent.CampfireLifetime) : double.PositiveInfinity;
             if (floors == null || (restored != null && (!floors.TryResolveAreaFloor(point, out int floor) || floor != restored.floor)) ||
                 floors.ReservePlacement(point, trainingRoster.Clock, expiresAt, out var footprint,
-                    barricade: barricade, yaw: yaw, restoring: barricade && restored != null) != MapPlacementResult.Placed)
+                    barricade: barricade, yaw: yaw, restoring: barricade && restored != null,
+                    trainingLandSupport: UsesTrainingLandSupport(kind)) != MapPlacementResult.Placed)
                 return false;
             var root = new GameObject("QA16 " + (item?.Definition.LabelKey ?? ClassSkills.EngineerBarricade.LabelKey));
             root.transform.SetParent(transform, false);

@@ -350,9 +350,9 @@ namespace TaskForce.Rts
             ReservePlacement(point, now, expires, out _);
 
         internal MapPlacementResult ReservePlacement(Vector3 point, double now, double expires, out Footprint reservation,
-            bool barricade = false, float yaw = 0, bool restoring = false)
+            bool barricade = false, float yaw = 0, bool restoring = false, bool trainingLandSupport = false)
         {
-            var result = CheckPlacement(point, now, out reservation, barricade, yaw, restoring);
+            var result = CheckPlacement(point, now, out reservation, barricade, yaw, restoring, trainingLandSupport);
             if (result != MapPlacementResult.Placed) return result;
             placements.RemoveAll(placed => now >= placed.Expires);
             reservation.Expires = expires;
@@ -364,11 +364,14 @@ namespace TaskForce.Rts
 
         internal MapPlacementResult CheckPlacement(Vector3 point, double now) => CheckPlacement(point, now, out _);
 
+        internal MapPlacementResult CheckTrainingLandSupportPlacement(Vector3 point, double now) =>
+            CheckPlacement(point, now, out _, trainingLandSupport: true);
+
         internal MapPlacementResult CheckBarricadePlacement(Vector3 point, float yaw, double now) =>
             CheckPlacement(point, now, out _, barricade: true, yaw: yaw);
 
         private MapPlacementResult CheckPlacement(Vector3 point, double now, out Footprint reservation,
-            bool barricade = false, float yaw = 0, bool restoring = false)
+            bool barricade = false, float yaw = 0, bool restoring = false, bool trainingLandSupport = false)
         {
             reservation = null;
             if (!float.IsFinite(point.x) || !float.IsFinite(point.y) || !float.IsFinite(point.z))
@@ -378,15 +381,21 @@ namespace TaskForce.Rts
             Rect footprint = new(point.x - half, point.z - half, half * 2, half * 2);
             if (!Contains(layout.Bounds, footprint)) return MapPlacementResult.OutsideMap;
             int floor = FloorAt(point);
-            if (!AllowsPlacement(layout, floor, footprint, barricade)) return MapPlacementResult.ForbiddenTerrain;
+            if (!AllowsPlacement(layout, floor, footprint, barricade || trainingLandSupport))
+                return MapPlacementResult.ForbiddenTerrain;
 
             if (barricade)
             {
-                if (!float.IsFinite(yaw) || !HasBarricadeSurface(point, floor, yaw)) return MapPlacementResult.UnsupportedFloor;
+                if (!float.IsFinite(yaw) || !HasLandPlacementSurface(point, floor, yaw, PlacementWidth * .45f, PlacementWidth * .2f)) return MapPlacementResult.UnsupportedFloor;
                 var halfExtents = new Vector3(PlacementWidth * .45f, .5f, PlacementWidth * .2f);
                 if (!restoring && Physics.CheckBox(point + Vector3.up * .5f, halfExtents,
                         Quaternion.Euler(0, yaw, 0), barricadeObstacles, QueryTriggerInteraction.Ignore))
                     return MapPlacementResult.Occupied;
+            }
+            else if (trainingLandSupport)
+            {
+                if (!HasLandPlacementSurface(point, floor, 0, half, half))
+                    return MapPlacementResult.UnsupportedFloor;
             }
             else
             {
@@ -412,7 +421,7 @@ namespace TaskForce.Rts
                 Mathf.Abs(hit.point.y - nav.position.y) <= .5f;
         }
 
-        private bool HasBarricadeSurface(Vector3 point, int floor, float yaw)
+        private bool HasLandPlacementSurface(Vector3 point, int floor, float yaw, float halfWidth, float halfDepth)
         {
             if (!TrySurface(point, out var center) || Mathf.Abs(point.y - center.point.y) > .25f ||
                 !OnNavMesh(center) || center.normal.y <= 0) return false;
@@ -421,7 +430,7 @@ namespace TaskForce.Rts
             for (int x = -1; x <= 1; x += 2)
                 for (int z = -1; z <= 1; z += 2)
                 {
-                    Vector3 offset = rotation * new Vector3(x * PlacementWidth * .45f, 0, z * PlacementWidth * .2f);
+                    Vector3 offset = rotation * new Vector3(x * halfWidth, 0, z * halfDepth);
                     offset.y = -Vector3.Dot(offset, center.normal) / center.normal.y;
                     if (!TrySurface(center.point + offset, out var hit) || !OnNavMesh(hit) ||
                         (hit.collider != center.collider && SurfaceFloor(hit) != floor)) return false;
