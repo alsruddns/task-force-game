@@ -13,6 +13,68 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentExplorationObjectiveTests
     {
         [UnityTest]
+        public IEnumerator DiscoveringAnAuthoredObjectiveRecordsItsRegionThroughIndependentResume()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+
+            var panel = command.OpenDevelopmentRoster();
+            var folder = Path.Combine(Path.GetTempPath(), "tf-qa16-visited-region-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var site = command.DevelopmentExplorationObjectives.Single(row => row.Id == SurvivalObjectiveRules.Research);
+                var center = command.DevelopmentMapRegions.Single(row => row.Region.id == site.Region).Point;
+                Assert.That(Vector3.Distance(site.Point, center), Is.GreaterThan(5));
+                var weather = command.TrainingEnvironment.Weather.Snapshot;
+                weather.options.fixedKind = WeatherKind.Clear;
+                weather.options.fixedLevel = 0;
+                Assert.That(command.TrainingEnvironment.Weather.TryRestore(weather), Is.True);
+                panel.Roster.Advance(site.AvailableAt - .25);
+                panel.Roster.Reveals.Add(site.Point, panel.Roster.Clock,
+                    new VisionSettings.FlareSettings { radius = 5, durationSeconds = 3 }, planar: true);
+
+                command.UpdateDevelopmentDiscovery();
+                Assert.That(command.DevelopmentRegionDiscovered(site.Region), Is.False, "The objective has not opened.");
+                panel.Roster.Advance(.5);
+                command.SetDevelopmentTrainingPaused(true);
+                command.UpdateDevelopmentDiscovery();
+                Assert.That(command.DevelopmentRegionDiscovered(site.Region), Is.False);
+                command.SetDevelopmentTrainingPaused(false);
+                Assert.That(command.DevelopmentObjectiveVisible(site), Is.True);
+                Assert.That(command.HasDevelopmentReveal(center), Is.False);
+                command.UpdateDevelopmentDiscovery();
+                Assert.That(command.DevelopmentRegionDiscovered(site.Region), Is.True);
+                Assert.That(site.Completed, Is.False);
+
+                panel.Roster.Advance(4);
+                Assert.That(command.DevelopmentObjectiveVisible(site), Is.False);
+                var store = new DevelopmentTrainingStore(folder);
+                var file = panel.ExportTrainingCheckpoint(store);
+                Assert.That(file, Is.Not.Null);
+                command.EndDevelopmentTraining();
+
+                Assert.That(panel.ImportTrainingCheckpoint(store, file), Is.True);
+                var restored = command.DevelopmentExplorationObjectives.Single(row => row.Id == site.Id);
+                Assert.That(command.DevelopmentRegionDiscovered(restored.Region), Is.True);
+                Assert.That(command.DevelopmentObjectiveVisible(restored), Is.False);
+                Assert.That(restored.Completed, Is.False);
+                Assert.That(command.DevelopmentExplorationObjectives.Any(row => row.Id == SurvivalObjectiveRules.Facility), Is.False);
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator AuthoredResearchObjectiveRequiresTimedContactAndRestoresRecordedCompletion()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

@@ -32,6 +32,10 @@ namespace TaskForce.Rts
         internal void UpdateDevelopmentDiscovery()
         {
             if (!DevelopmentTrainingActive || DevelopmentTrainingPaused) return;
+            foreach (var site in DevelopmentExplorationObjectives)
+                if (!DevelopmentRegionDiscovered(site.Region) && DevelopmentObjectiveVisible(site))
+                    trainingRoster.DiscoveredRegions.Add(site.Region);
+
             foreach (var (region, point) in developmentMapRegions)
             {
                 if (DevelopmentRegionDiscovered(region.id)) continue;

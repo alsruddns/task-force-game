@@ -41,7 +41,11 @@ namespace TaskForce.Rts
                 SameDevelopmentInventoryFloor(origin, site.Point) && unit.Navigation.CanReachDirectly(site.Point);
         }
 
-        internal bool RecordDevelopmentObjective(SurvivalObjectives.Site site) =>
-            CanRecordDevelopmentObjective(site) && site.Complete(TrainingEnvironment.Elapsed);
+        internal bool RecordDevelopmentObjective(SurvivalObjectives.Site site)
+        {
+            if (!CanRecordDevelopmentObjective(site) || !site.Complete(TrainingEnvironment.Elapsed)) return false;
+            trainingRoster.DiscoveredRegions.Add(site.Region);
+            return true;
+        }
     }
 }
