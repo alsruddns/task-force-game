@@ -125,6 +125,7 @@ namespace TaskForce.Rts
             var definition = slot.HasValue ? command.ActiveDefinition(slot.Value) : null;
             string details = null;
             bool expandedDetails = false;
+            int silenceLine = 0;
             if (definition?.IsMarksmanship == true)
             {
                 var bonus = actor.MarksmanshipBonuses;
@@ -264,14 +265,21 @@ namespace TaskForce.Rts
                         rank.Energy, cooldown);
                 else if (definition == ClassSkills.Firepower || definition.Id is "rifle-stimulant" or "medic-stimulant")
                     details = UiText.Get("SkillTimedBuffTooltip", label, rank.Duration, rank.Energy, rank.Cooldown);
+
+                if (actor.ActiveSkillSuppressed && definition != SkillCatalog.SelfAid && definition.Implemented && !definition.Passive &&
+                    actor.InstallationOwner.SkillOrders.Read(definition, now).Status == SkillResult.Silenced)
+                {
+                    details = details == null ? UiText.Get("SkillSilenced") : details + "\n" + UiText.Get("SkillSilenced");
+                    silenceLine = 16;
+                }
             }
             string damageTooltip = UiText.DamageTooltip(definition?.DamageClassification.Type);
             int damageLine = damageTooltip == null || details == null ? 0 : 16;
             if (damageTooltip != null) details = details == null ? damageTooltip : details + "\n" + damageTooltip;
             trainingTooltipPanel.gameObject.SetActive(details != null && !input.ChoosingEngineerCompanion && !input.ChoosingSniperMode && !companionWorkPanel.gameObject.activeSelf);
             if (details == null) return;
-            trainingTooltipPanel.sizeDelta = new Vector2(448, (expandedDetails ? 71 : 55) + damageLine);
-            trainingTooltip.rectTransform.sizeDelta = new Vector2(426, (expandedDetails ? 61 : 45) + damageLine);
+            trainingTooltipPanel.sizeDelta = new Vector2(448, (expandedDetails ? 71 : 55) + damageLine + silenceLine);
+            trainingTooltip.rectTransform.sizeDelta = new Vector2(426, (expandedDetails ? 61 : 45) + damageLine + silenceLine);
             trainingTooltip.text = details;
         }
 

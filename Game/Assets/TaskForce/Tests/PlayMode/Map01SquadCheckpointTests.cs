@@ -65,7 +65,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(command.PlayerSaves.Save(command.ActiveEncounter, MatchSaveType.Manual, "Independent growth"),
                 Is.EqualTo(CheckpointStatus.Ok));
             Assert.That(command.PlayerSaves.List(MatchSaveType.Manual, out var slots), Is.EqualTo(CheckpointStatus.Ok));
-            Assert.That(slots, Has.Count.EqualTo(1));
+            Assert.That(slots.Count, Is.EqualTo(1));
             string slot = slots[0].Id;
 
             yield return SceneManager.LoadSceneAsync(scene);

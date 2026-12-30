@@ -5472,6 +5472,23 @@ namespace TaskForce.Rts.Tests
             Assert.That(actor.RecoveryRate(GrowthAttribute.Health), Is.EqualTo(baseRecovery + 3));
             Assert.That(actor.MaximumEnergy, Is.EqualTo(baselineMaximum + 100));
             Assert.That(actor.CanUseSkill, Is.True);
+
+            yield return new WaitForSecondsRealtime(.2f);
+            var skillButton = GameObject.Find("Skill Q");
+            Assert.That(skillButton, Is.Not.Null);
+            UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(skillButton);
+            yield return new WaitForSecondsRealtime(.2f);
+            string reason = UiText.Get("SkillSilenced");
+            var tooltip = GameObject.Find("Training Tooltip").GetComponent<Text>();
+            Assert.That(skillButton.GetComponentInChildren<Text>().text, Does.Contain(reason));
+            Assert.That(tooltip.text, Does.Contain(reason));
+
+            Assert.That(encounter.SetSilenceAuraMarker(null), Is.True);
+            yield return new WaitForSecondsRealtime(.2f);
+            Assert.That(orders.Read(ClassSkills.FirstAid, Time.timeAsDouble).Status, Is.Not.EqualTo(SkillResult.Silenced));
+            Assert.That(skillButton.GetComponentInChildren<Text>().text, Does.Not.Contain(reason));
+            Assert.That(tooltip.text, Does.Not.Contain(reason));
+            Assert.That(GameObject.Find("Skill Status").GetComponent<Text>().text, Does.Not.Contain(reason));
         }
 
         [UnityTest]
