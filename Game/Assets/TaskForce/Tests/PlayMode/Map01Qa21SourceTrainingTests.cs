@@ -90,8 +90,8 @@ namespace TaskForce.Rts.Tests
                 double energyBeforeRecovery = electronic.Energy;
                 electronic.Advance(1);
                 Assert.That(electronic.Energy, Is.EqualTo(energyBeforeRecovery + 1).Within(0.001));
-                Assert.That(electronic.CheckSkillInvestment(GrowthSkill.Training), Is.EqualTo(InvestmentResult.Inactive));
-                Assert.That(electronic.CheckSkillInvestment(GrowthSkill.Q), Is.EqualTo(InvestmentResult.Inactive));
+                Assert.That(electronic.CheckSkillInvestment(GrowthSkill.Training), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(electronic.CheckSkillInvestment(GrowthSkill.Q), Is.EqualTo(InvestmentResult.Applied));
 
                 foreach (var member in members.Where(state => state.Member.RoleId is "mortar-specialist" or "grenadier"))
                 {

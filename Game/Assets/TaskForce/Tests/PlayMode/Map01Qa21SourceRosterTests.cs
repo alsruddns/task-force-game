@@ -68,8 +68,13 @@ namespace TaskForce.Rts.Tests
                     Assert.That(member.MaximumArmorShield, Is.EqualTo(40));
                     foreach (var slot in new[] { GrowthSkill.Q, GrowthSkill.W, GrowthSkill.E, GrowthSkill.R })
                         Assert.That(member.ReadSkill(slot).Action,
-                            Is.EqualTo(id == "uav-operator" && slot == GrowthSkill.E
-                                ? DevelopmentAction.SupplyScan : DevelopmentAction.Unavailable));
+                            Is.EqualTo((id, slot) switch
+                            {
+                                ("uav-operator", GrowthSkill.E) => DevelopmentAction.SupplyScan,
+                                ("electronic-warfare-specialist", GrowthSkill.Q) => DevelopmentAction.Passive,
+                                ("electronic-warfare-specialist", GrowthSkill.W) => DevelopmentAction.TrainingSignal,
+                                _ => DevelopmentAction.Unavailable
+                            }));
                 }
 
                 var selected = panel.Roster.Selected;

@@ -41,6 +41,7 @@
       "id": "electronic-warfare-specialist",
       "ko": "전자전병",
       "en": "Electronic Warfare Specialist",
+      "signal": { "radius": [100, 150, 200, 250], "discountPercent": [5, 10, 15, 20], "health": 200, "preparation": 2, "reach": 3, "duration": 180, "energy": 30, "cooldown": 220, "b3CooldownReduction": 40 },
       "trainingBonus": { "rank": 2, "energyRecovery": 0.5 },
       "skills": ["전자전 전문훈련","신호 탐지","EMP","인지 교란"],
       "training": ["자가 응급치료","에너지 관리","탐지 장비 숙련","교란 범위 증폭"],

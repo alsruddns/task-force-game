@@ -82,6 +82,7 @@ namespace TaskForce.Rts
             public string[] skills, training;
             public DevelopmentTrainingBonus trainingBonus;
             public DevelopmentSupplyScanRules supplyScan;
+            public DevelopmentSignalRules signal;
             public int health, energy, unlockXp;
             public float move;
         }
@@ -101,6 +102,7 @@ namespace TaskForce.Rts
                     string.IsNullOrWhiteSpace(row.itemEn) || !ValidLabels(row.skills) || !ValidLabels(row.training) ||
                     row.trainingBonus is { IsEmpty: false, Valid: false } ||
                     (row.supplyScan?.radius is { Length: > 0 } && !row.supplyScan.Valid) ||
+                    (row.signal?.radius is { Length: > 0 } && !row.signal.Valid) ||
                     (!string.IsNullOrEmpty(row.itemId) &&
                         !ApprovedEquipmentCatalog.Entries.Any(entry => entry.Id == row.itemId)))
                     throw new InvalidOperationException($"Invalid QA21 source role '{row?.id}'.");
@@ -110,7 +112,8 @@ namespace TaskForce.Rts
                     startingItem: (row.itemKo, row.itemEn, string.IsNullOrEmpty(row.itemId) ? null : row.itemId),
                     skills: row.skills, training: row.training.Select(name => new DevelopmentTraining(name)).ToArray(),
                     resources: expansion.shared, trainingBonus: row.trainingBonus is { IsEmpty: false } ? row.trainingBonus : null,
-                    supplyScan: row.supplyScan?.radius is { Length: > 0 } ? row.supplyScan : null);
+                    supplyScan: row.supplyScan?.radius is { Length: > 0 } ? row.supplyScan : null,
+                    signal: row.signal?.radius is { Length: > 0 } ? row.signal : null);
             }
         }
 
@@ -161,14 +164,39 @@ namespace TaskForce.Rts
             energy >= 0;
     }
 
+    [Serializable]
+    internal sealed class DevelopmentSignalRules
+    {
+        public float[] radius;
+        public int[] discountPercent;
+        public float health, preparation, reach, duration, cooldown, b3CooldownReduction;
+        public int energy;
+
+        internal bool Valid => radius?.Length == GrowthInvestment.Limit && radius.All(Positive) &&
+            discountPercent?.Length == GrowthInvestment.Limit && discountPercent.All(value => value is >= 0 and <= 100) &&
+            Positive(health) && Positive(preparation) && Positive(reach) && Positive(duration) &&
+            Positive(cooldown) && float.IsFinite(b3CooldownReduction) && b3CooldownReduction >= 0 &&
+            b3CooldownReduction <= cooldown && energy >= 0;
+
+        private static bool Positive(float value) => float.IsFinite(value) && value > 0;
+    }
+
     internal sealed class DevelopmentRole
     {
         internal DevelopmentRoleResources Resources { get; }
         internal bool Qa21SourceOnly => Resources != null;
         internal DevelopmentTrainingBonus TrainingBonus { get; }
         // B1 is common. Only a connected consecutive rank can extend the investment path.
-        internal int Qa21TrainingRankLimit => TrainingBonus?.rank == 2 || SupplyScan != null ? 2 : 1;
+        internal int Qa21TrainingRankLimit => Signal != null ? 3 : TrainingBonus?.rank == 2 || SupplyScan != null ? 2 : 1;
         internal DevelopmentSupplyScanRules SupplyScan { get; }
+        internal DevelopmentSignalRules Signal { get; }
+        internal bool SupportsQa21Slot(GrowthSkill slot) => slot switch
+        {
+            GrowthSkill.Q or GrowthSkill.W => Signal != null,
+            GrowthSkill.E => SupplyScan != null,
+            GrowthSkill.Training => true,
+            _ => false
+        };
         internal string Id { get; }
         internal string Korean { get; }
         internal string English { get; }
@@ -190,11 +218,12 @@ namespace TaskForce.Rts
             (DevelopmentLeaderEffect Effect, float Amount) leaderAura,
             (string Korean, string English, string CatalogId) startingItem, string[] skills, DevelopmentTraining[] training,
             DevelopmentRoleResources resources = null, DevelopmentTrainingBonus trainingBonus = null,
-            DevelopmentSupplyScanRules supplyScan = null)
+            DevelopmentSupplyScanRules supplyScan = null, DevelopmentSignalRules signal = null)
         {
             Resources = resources;
             TrainingBonus = trainingBonus;
             SupplyScan = supplyScan;
+            Signal = signal;
             Id = id;
             Korean = korean;
             English = english;

@@ -19,10 +19,10 @@ namespace TaskForce.Rts
         internal IReadOnlyList<DevelopmentBioMarker> Markers => markers;
         internal int SelectedCount => selected.Count;
 
-        internal bool Register(Vector3 point, int grade, bool sustained = false)
+        internal bool Register(Vector3 point, int grade, bool sustained = false, bool signalPractice = false)
         {
             if (!CheckpointNumber.Vector(point) || grade is < 1 or > 4) return false;
-            markers.Add(new DevelopmentBioMarker(Guid.NewGuid(), point, grade, sustained));
+            markers.Add(new DevelopmentBioMarker(Guid.NewGuid(), point, grade, sustained, signalPractice));
             return true;
         }
 
@@ -35,7 +35,7 @@ namespace TaskForce.Rts
 
         internal bool Select(Guid id, bool enabled)
         {
-            if (!markers.Any(marker => marker.Id == id)) return false;
+            if (!markers.Any(marker => marker.Id == id && !marker.SignalPractice)) return false;
             if (enabled)
             {
                 if (!selected.Contains(id)) selected.Add(id);
@@ -78,7 +78,7 @@ namespace TaskForce.Rts
         };
 
         internal static DevelopmentBioExercises Restore(DevelopmentBioExerciseCheckpoint saved,
-            HashSet<Guid> allIds, Func<Vector3, bool> validPoint)
+            HashSet<Guid> allIds, Func<Vector3, bool> validPoint, bool expandedRoster = false)
         {
             if (saved?.Markers == null || saved.Selected == null ||
                 saved.Selected.Distinct().Count() != saved.Selected.Length) return null;
@@ -86,7 +86,7 @@ namespace TaskForce.Rts
             foreach (var row in saved.Markers)
             {
                 if (row == null || row.Id == Guid.Empty || !allIds.Add(row.Id) ||
-                    row.Grade is < 1 or > 4 || !validPoint(row.Point)) return null;
+                    row.Grade is < 1 or > 4 || !validPoint(row.Point) || (row.SignalPractice && !expandedRoster)) return null;
                 var marker = DevelopmentBioMarker.Restore(row);
                 if (marker == null) return null;
                 exercise.markers.Add(marker);
@@ -102,6 +102,7 @@ namespace TaskForce.Rts
         internal Guid Id { get; }
         internal Vector3 Point { get; }
         internal int Grade { get; }
+        internal bool SignalPractice { get; }
         private readonly bool sustained;
         private DevelopmentBurnTicker burn;
         internal double MaximumHealth => sustained ? DevelopmentSupportState.SustainedExerciseHealth : DevelopmentVitals.BioExerciseHealth;
@@ -113,8 +114,9 @@ namespace TaskForce.Rts
         private int stormHealthLoss;
         internal double StormRemaining => StormTicksLeft > 0 ? nextStormTick + StormTicksLeft - 1 : 0;
 
-        internal DevelopmentBioMarker(Guid id, Vector3 point, int grade, bool sustained)
+        internal DevelopmentBioMarker(Guid id, Vector3 point, int grade, bool sustained, bool signalPractice = false)
         {
+            SignalPractice = signalPractice;
             Id = id;
             Point = point;
             Grade = grade;
@@ -202,7 +204,7 @@ namespace TaskForce.Rts
             var status = burn?.Capture(out tick);
             return new DevelopmentBioMarkerCheckpoint
             {
-                Id = Id, Point = Point, Grade = Grade, Sustained = sustained, Health = Health, Burn = status, BurnTick = tick,
+                Id = Id, Point = Point, Grade = Grade, Sustained = sustained, SignalPractice = SignalPractice, Health = Health, Burn = status, BurnTick = tick,
                 ActionLockRemaining = ActionLockRemaining, StormTicksLeft = StormTicksLeft,
                 StormTick = nextStormTick, StormHealthLoss = stormHealthLoss
             };
@@ -210,7 +212,7 @@ namespace TaskForce.Rts
 
         internal static DevelopmentBioMarker Restore(DevelopmentBioMarkerCheckpoint row)
         {
-            var marker = new DevelopmentBioMarker(row.Id, row.Point, row.Grade, row.Sustained)
+            var marker = new DevelopmentBioMarker(row.Id, row.Point, row.Grade, row.Sustained, row.SignalPractice)
             {
                 Health = row.Health, ActionLockRemaining = row.ActionLockRemaining, StormTicksLeft = row.StormTicksLeft,
                 nextStormTick = row.StormTick, stormHealthLoss = row.StormHealthLoss
@@ -230,6 +232,7 @@ namespace TaskForce.Rts
         internal Vector3 Point;
         internal int Grade, StormTicksLeft, StormHealthLoss;
         internal bool Sustained;
+        [System.Runtime.Serialization.OptionalField] internal bool SignalPractice;
         internal double Health, BurnTick, ActionLockRemaining, StormTick;
         internal DevelopmentBurnCheckpoint Burn;
     }

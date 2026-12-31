@@ -319,7 +319,14 @@ namespace TaskForce.Rts
         public ItemCheckpoint item;
         public string[] charging;
         public InventorySlotCheckpoint[] storage;
-        internal bool Valid => floor > 0 && CheckpointNumber.Vector(position) && float.IsFinite(yaw) &&
+        internal bool Valid => ValidInstallation(TimerStateValid);
+
+        internal bool ValidTrainingSignal(DevelopmentSignalRules rules) => kind == InstallationKind.ReconRadar &&
+            !usesItem && item == null && baseMaximum == rules.health && maximum == rules.health &&
+            rules.radius.Contains(revealRadius) && CheckpointNumber.Time(remaining) && remaining > 0 &&
+            remaining <= rules.duration && ValidInstallation(timerValid: true);
+
+        private bool ValidInstallation(bool timerValid) => floor > 0 && CheckpointNumber.Vector(position) && float.IsFinite(yaw) &&
             !string.IsNullOrEmpty(owner) && Enum.IsDefined(typeof(InstallationKind), kind) &&
             HealthStateValid &&
             CheckpointNumber.Time(energy) && energy <= InstalledStructure.EnergyCapacity(kind) &&
@@ -327,7 +334,7 @@ namespace TaskForce.Rts
             (InstalledStructure.IsEngineerFacility(kind) ? !usesItem && baseMaximum == ClassSkills.EngineerFacilityHealth &&
                 maximum == ClassSkills.EngineerFacilityHealth : usesItem || kind is InstallationKind.Barricade or InstallationKind.ReconRadar) &&
             charging != null &&
-            TimerStateValid && StorageStateValid && SeatStateValid &&
+            timerValid && StorageStateValid && SeatStateValid &&
             (!recoveryPlanned || (usesItem && InstalledStructure.SupportsRecoveryPlanning(kind))) &&
             (charging.Length == 0 || kind == InstallationKind.Generator) && charging.Distinct(StringComparer.Ordinal).Count() == charging.Length;
 

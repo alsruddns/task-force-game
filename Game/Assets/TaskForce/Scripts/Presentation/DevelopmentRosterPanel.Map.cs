@@ -71,6 +71,12 @@ namespace TaskForce.Rts
                 DrawDevelopmentMapMarker(map, bounds, unit.transform.position,
                     command.IsDevelopmentMemberSelected(unit.DeploymentMember) ? "■" : "▪", null);
             }
+            foreach (var site in command.DevelopmentInstallations)
+                if (site.Kind == InstallationKind.ReconRadar && site.Active)
+                    DrawDevelopmentMapMarker(map, bounds, site.transform.position, "○", null);
+            foreach (var marker in command.DevelopmentBioMarkers)
+                if (command.DevelopmentSignalShowsMarker(marker))
+                    DrawDevelopmentMapMarker(map, bounds, marker.Point, "?", null);
             foreach (var crate in command.DevelopmentScannedSupplies())
                 DrawDevelopmentMapMarker(map, bounds, crate.Position, "+", null);
             GUILayout.BeginArea(new Rect(map.xMin, Screen.height - map.yMax - 22, map.width, 22));

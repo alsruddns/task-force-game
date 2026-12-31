@@ -53,7 +53,8 @@ namespace TaskForce.Rts
             double now = trainingRoster.Clock;
             if (unit.Inventory.IsUsing || unit.HasExtracted || trainingRoster.InstallationOrders.ContainsKey(owner) ||
                 !float.IsFinite(yaw)) return false;
-            if (item == null) return PrepareDevelopmentBarricade(unit, point, yaw, now);
+            if (item == null) return IsTrainingSignalSlot(slot)
+                ? PrepareDevelopmentTrainingSignal(unit, point, yaw, now) : PrepareDevelopmentBarricade(unit, point, yaw, now);
             if (unit.Inventory.At(slot) != item) return false;
             if (DevelopmentLightItem(item.Definition))
             {
@@ -186,7 +187,11 @@ namespace TaskForce.Rts
                 if (!eligible) continue;
                 if (order.Action == Encounter.InstallationAction.Place)
                 {
-                    if (order.Item == null) CompleteDevelopmentBarricade(state, unit, order, now);
+                    if (order.Item == null)
+                    {
+                        if (IsTrainingSignalSlot(order.Slot)) CompleteDevelopmentTrainingSignal(state, unit, order, now);
+                        else CompleteDevelopmentBarricade(state, unit, order, now);
+                    }
                     else if (CanPlaceDevelopmentInstallation(unit, order.Point, now, order.Item.Definition.Installation, order.Yaw))
                         unit.Inventory.TryPlaceDevelopmentSupport(order.Slot, order.Item,
                             item => CreateDevelopmentInstallation(unit, item, order.Point, order.Yaw));
@@ -197,32 +202,36 @@ namespace TaskForce.Rts
         }
 
         private bool CreateDevelopmentInstallation(SquadUnit owner, ItemInstance item, Vector3 point, float yaw,
-            InstallationCheckpoint restored = null, UnitInventory storage = null, double barricadeHealth = 0)
+            InstallationCheckpoint restored = null, UnitInventory storage = null, double barricadeHealth = 0, float signalRadius = 0)
         {
             var floors = DevelopmentSupplyFloors;
-            var kind = item?.Definition.Installation ?? InstallationKind.Barricade;
+            bool signal = signalRadius > 0 || restored?.kind == InstallationKind.ReconRadar;
+            var rules = signal ? trainingRoster.StateFor(owner.DeploymentMember).Design.Signal : null;
+            var kind = signal ? InstallationKind.ReconRadar : item?.Definition.Installation ?? InstallationKind.Barricade;
             bool barricade = kind == InstallationKind.Barricade;
             double expiresAt = kind == InstallationKind.Campfire
-                ? trainingRoster.Clock + (restored?.remaining ?? EquipmentContent.CampfireLifetime) : double.PositiveInfinity;
+                ? trainingRoster.Clock + (restored?.remaining ?? EquipmentContent.CampfireLifetime)
+                : signal ? trainingRoster.Clock + (restored?.remaining ?? rules.duration) : double.PositiveInfinity;
             if (floors == null || (restored != null && (!floors.TryResolveAreaFloor(point, out int floor) || floor != restored.floor)) ||
                 floors.ReservePlacement(point, trainingRoster.Clock, expiresAt, out var footprint,
                     barricade: barricade, yaw: yaw, restoring: barricade && restored != null,
-                    trainingLandSupport: Encounter.IsLandSupportKit(kind)) != MapPlacementResult.Placed)
+                    trainingLandSupport: signal || Encounter.IsLandSupportKit(kind)) != MapPlacementResult.Placed)
                 return false;
-            var root = new GameObject("QA16 " + (item?.Definition.LabelKey ?? ClassSkills.EngineerBarricade.LabelKey));
+            var root = new GameObject("QA16 " + (item?.Definition.LabelKey ?? (signal ? "Qa21TrainingSignal" : ClassSkills.EngineerBarricade.LabelKey)));
             root.transform.SetParent(transform, false);
             root.transform.SetPositionAndRotation(point, Quaternion.Euler(0, yaw, 0));
             if (barricade) AttachDevelopmentBarricadeBody(root, floors.PlacementWidth);
             var site = root.AddComponent<InstalledStructure>();
             var roster = trainingRoster;
-            site.Initialize(null, kind, owner, item, restored?.baseMaximum ?? (item == null ? barricadeHealth : item.Definition.Magnitude), value =>
+            site.Initialize(null, kind, owner, item, restored?.baseMaximum ?? (signal ? rules.health : item == null ? barricadeHealth : item.Definition.Magnitude), value =>
             {
                 floors.ReleasePlacement(footprint);
                 roster.Installations.Remove(value);
                 roster.RemoveInstallationCharging(value);
                 OnDevelopmentInstallationRemoved(roster, value);
             }, storage);
-            site.SetExpiry(expiresAt);
+            if (signal) site.SetReveal(restored?.revealRadius ?? signalRadius, expiresAt);
+            else site.SetExpiry(expiresAt);
             if (restored != null) site.RestoreInstallation(restored);
             roster.Installations.Add(site);
             return true;

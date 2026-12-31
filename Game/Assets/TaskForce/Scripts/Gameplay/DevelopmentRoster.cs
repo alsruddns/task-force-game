@@ -264,8 +264,8 @@ namespace TaskForce.Rts
         }
 
         private bool SupportsSkillInvestment(GrowthSkill slot) => Design?.Qa21SourceOnly != true ||
-            (slot == GrowthSkill.Training && Progression.SkillRank(slot) < Design.Qa21TrainingRankLimit) ||
-            (slot == GrowthSkill.E && Design.SupplyScan != null);
+            (Design.SupportsQa21Slot(slot) &&
+                (slot != GrowthSkill.Training || Progression.SkillRank(slot) < Design.Qa21TrainingRankLimit));
 
         private InvestmentResult InvestSkill(GrowthSkill slot)
         {

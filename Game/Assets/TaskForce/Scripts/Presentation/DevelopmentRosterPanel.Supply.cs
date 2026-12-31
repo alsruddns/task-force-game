@@ -106,7 +106,9 @@ namespace TaskForce.Rts
             {
                 GUI.enabled = eligible;
                 if (command.DevelopmentInstallationAiming)
-                    GUILayout.Label(command.DevelopmentInventoryLightAiming
+                    GUILayout.Label(command.DevelopmentSignalAiming
+                        ? UiText.Get("Qa21TrainingSignalPlacement", command.DevelopmentSkillMember.Design.Signal.reach)
+                        : command.DevelopmentInventoryLightAiming
                         ? Local("지도에서 공유 시야 위치를 선택하세요.", "Choose a shared-vision position on the map.")
                         : Local("지도에서 1m 이내 설치 지점을 선택하세요.", "Choose a map point within 1 m."));
                 else
@@ -120,12 +122,13 @@ namespace TaskForce.Rts
             }
 
             InstalledStructure storage = null;
+            InstalledStructure signalToRemove = null;
             // A recovery command only starts work, so it cannot mutate the list during this draw.
             foreach (var site in command.DevelopmentInstallations)
             {
                 if (!eligible || !command.CanInteractDevelopmentInstallation(site)) continue;
                 GUILayout.BeginHorizontal();
-                GUILayout.Label($"{UiText.Get(site.Item?.Definition.LabelKey ?? ClassSkills.EngineerBarricade.LabelKey)} · HP {site.Health:0}/{site.MaximumHealth:0}");
+                GUILayout.Label($"{UiText.Get(site.Item?.Definition.LabelKey ?? (site.Kind == InstallationKind.ReconRadar ? "Qa21TrainingSignal" : ClassSkills.EngineerBarricade.LabelKey))} · HP {site.Health:0}/{site.MaximumHealth:0}");
                 if (command.DevelopmentSkillMember?.Member.RoleId == ClassSkills.Engineer)
                 {
                     if (command.CanBeginDevelopmentRepair(site) &&
@@ -155,14 +158,17 @@ namespace TaskForce.Rts
                     if (GUILayout.Button(command.DevelopmentIsChargingAt(site) ? Local("회복 중지", "Stop recovery") : Local("MP 회복", "Recover MP")))
                         command.ToggleDevelopmentInstallationCharging(site);
                 }
-                if (site.Kind == InstallationKind.Campfire)
+                if (site.Timed)
                     GUILayout.Label($"{CheckpointNumber.Remaining(site.ExpiresAt, roster.Clock):0}s");
+                if (site.Kind == InstallationKind.ReconRadar && site.Owner.DeploymentMember == command.DevelopmentSkillMember.Member &&
+                    GUILayout.Button(UiText.Get("Qa21RemoveTrainingSignal"))) signalToRemove = site;
                 GUI.enabled = site.Recoverable && !UnitCommand.IsDevelopmentSkillBarricade(site) &&
                     site.HasSupportRecoverySpace(command.DevelopmentSkillMember.Inventory);
                 if (GUILayout.Button(Local("회수", "Recover"))) command.BeginDevelopmentInstallationRecovery(site);
                 GUI.enabled = true;
                 GUILayout.EndHorizontal();
             }
+            if (signalToRemove != null) command.RemoveDevelopmentTrainingSignal(signalToRemove);
             return storage;
         }
 
@@ -232,7 +238,7 @@ namespace TaskForce.Rts
                 var screen = camera.WorldToScreenPoint(site.transform.position + Vector3.up);
                 if (screen.z >= camera.nearClipPlane && !ContainsPointer(screen))
                     GUI.Box(new Rect(screen.x - 80, Screen.height - screen.y - 25, 160, 25),
-                        UiText.Get(site.Item?.Definition.LabelKey ?? ClassSkills.EngineerBarricade.LabelKey));
+                        UiText.Get(site.Item?.Definition.LabelKey ?? (site.Kind == InstallationKind.ReconRadar ? "Qa21TrainingSignal" : ClassSkills.EngineerBarricade.LabelKey)));
             }
             supplyMarkerCounts.RefreshVisible(command);
             var rows = supplyMarkerCounts.Rows;

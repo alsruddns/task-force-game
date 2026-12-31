@@ -129,6 +129,15 @@ namespace TaskForce.Rts
             return true;
         }
 
+        internal bool SetDevelopmentSignalRemoved()
+        {
+            if (encounter != null || !Active || Kind != InstallationKind.ReconRadar) return false;
+            health = 0;
+            WasDestroyed = true;
+            Remove();
+            return true;
+        }
+
         internal bool SetDevelopmentLockerRemoved()
         {
             if (encounter != null || !Active || Kind != InstallationKind.SupplyStorage) return false;

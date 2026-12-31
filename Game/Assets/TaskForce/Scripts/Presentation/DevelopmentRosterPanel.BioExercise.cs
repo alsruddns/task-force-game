@@ -32,6 +32,7 @@ namespace TaskForce.Rts
             for (int index = 0; index < command.DevelopmentBioMarkers.Count; index++)
             {
                 var marker = command.DevelopmentBioMarkers[index];
+                if (marker.SignalPractice) continue;
                 bool selected = command.DevelopmentBioMarkerSelected(marker.Id);
                 string status = marker.ActionLockRemaining > 0
                     ? Local($" · 행동불가 {marker.ActionLockRemaining:0.0}s", $" · Action lock {marker.ActionLockRemaining:0.0}s") : "";
@@ -59,7 +60,7 @@ namespace TaskForce.Rts
             for (int index = 0; index < command.DevelopmentBioMarkers.Count; index++)
             {
                 var marker = command.DevelopmentBioMarkers[index];
-                if (marker.Health <= 0)
+                if (marker.SignalPractice || marker.Health <= 0)
                 {
                     resonanceSelection.Remove(marker.Id);
                     continue;
@@ -87,10 +88,12 @@ namespace TaskForce.Rts
             for (int index = 0; index < command.DevelopmentBioMarkers.Count; index++)
             {
                 var marker = command.DevelopmentBioMarkers[index];
+                if (marker.SignalPractice && !command.DevelopmentSignalShowsMarker(marker)) continue;
                 var screen = camera.WorldToScreenPoint(marker.Point);
                 if (screen.z < camera.nearClipPlane || ContainsPointer(screen)) continue;
                 string selected = command.DevelopmentBioMarkerSelected(marker.Id) ? "✓ " : "";
-                GUI.Box(new Rect(screen.x - 48, Screen.height - screen.y - 25, 96, 25), $"{selected}#{index + 1} LV{marker.Grade}");
+                GUI.Box(new Rect(screen.x - 48, Screen.height - screen.y - 25, 96, 25), marker.SignalPractice
+                    ? UiText.Get("Qa21SignalPracticeMarker") : $"{selected}#{index + 1} LV{marker.Grade}");
             }
         }
     }

@@ -66,13 +66,25 @@ namespace TaskForce.Rts
             InstallationRestore = new (DevelopmentInstallationSnapshot, ItemInstance, UnitInventory)[saved.Installations.Length];
             var owners = new HashSet<int>();
             var barricadeCounts = new Dictionary<int, int>();
+            var signals = new HashSet<int>();
             for (int i = 0; i < saved.Installations.Length; i++)
             {
                 var row = saved.Installations[i];
                 var site = row?.Site;
                 var definition = site?.item == null ? null : resolve(site.item.definition);
-                if (site?.Valid != true || !states.TryGetValue(row.Owner, out var ownerState) || !validPoint(site.position) ||
+                if (site == null || !states.TryGetValue(row.Owner, out var ownerState) || !validPoint(site.position) ||
                     !UniqueId(site.id, ids) || site.baseMaximum != site.maximum || site.recoveryPlanned) return false;
+                if (site.kind == InstallationKind.ReconRadar)
+                {
+                    var rules = ownerState.Design?.Signal;
+                    int learned = ownerState.Progression.SkillRank(GrowthSkill.W);
+                    if (rules == null || learned == 0 || site.owner != row.Owner.ToString(System.Globalization.CultureInfo.InvariantCulture) ||
+                        !site.ValidTrainingSignal(rules) || !signals.Add(row.Owner) ||
+                        !rules.radius.Take(learned).Contains(site.revealRadius)) return false;
+                    InstallationRestore[i] = (row, null, null);
+                    continue;
+                }
+                if (!site.Valid) return false;
                 if (!site.usesItem)
                 {
                     barricadeCounts.TryGetValue(row.Owner, out int count);
@@ -116,6 +128,14 @@ namespace TaskForce.Rts
                 else
                 {
                     if (!validPoint(order.Point) || !float.IsFinite(order.Yaw)) return false;
+                    if (UnitCommand.IsTrainingSignalSlot(order.Slot))
+                    {
+                        var rules = state.Design?.Signal;
+                        int rank = -order.Slot - GrowthInvestment.Limit;
+                        if (rules == null || order.Item != Guid.Empty || signals.Contains(order.Owner) ||
+                            rank > state.Progression.SkillRank(GrowthSkill.W) || order.Remaining > rules.preparation) return false;
+                        continue;
+                    }
                     if (order.Slot < 0)
                     {
                         barricadeCounts.TryGetValue(order.Owner, out int count);
@@ -151,7 +171,8 @@ namespace TaskForce.Rts
             {
                 var owner = trainingUnits.Find(unit => unit.DeploymentMember.Id == row.Owner);
                 var order = row.Slot < 0 && row.Target == Guid.Empty
-                    ? DevelopmentBarricadeOrder(row.Slot, row.Point, row.Yaw, roster.Clock + row.Remaining)
+                    ? IsTrainingSignalSlot(row.Slot) ? TrainingSignalOrder(row.Slot, row.Point, row.Yaw, roster.Clock + row.Remaining)
+                        : DevelopmentBarricadeOrder(row.Slot, row.Point, row.Yaw, roster.Clock + row.Remaining)
                     : row.Target == Guid.Empty
                         ? Encounter.InstallationOrder.Place(row.Slot, owner.Inventory.At(row.Slot), row.Point, row.Yaw, roster.Clock)
                         : Encounter.InstallationOrder.Recover(roster.Installations.Find(site => site.EntityId == row.Target), roster.Clock);

@@ -67,6 +67,9 @@ namespace TaskForce.Rts
             else if (member.ReadSkill(slot.Value) is { Block: SkillResult.None, Action: DevelopmentAction.ScoutMarker or DevelopmentAction.ScoutLeap or DevelopmentAction.RadioNetwork or DevelopmentAction.Binoculars or DevelopmentAction.FloorMove or DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise or DevelopmentAction.InfiltrationExercise })
                 message = command.BeginDevelopmentSupport(slot.Value)
                     ? Local("맵에서 위치를 선택하세요.", "Choose a map location.") : SkillMessage(SkillResult.Blocked);
+            else if (member.ReadSkill(slot.Value).Action == DevelopmentAction.TrainingSignal)
+                message = command.AimDevelopmentTrainingSignal() ? UiText.Get("Qa21TrainingSignalPlacement", member.Design.Signal.reach)
+                    : SkillMessage(member.ReadSkill(slot.Value).Block is SkillResult.None ? SkillResult.Blocked : member.ReadSkill(slot.Value).Block);
             else if (member.ReadSkill(slot.Value).Action == DevelopmentAction.SupplyScan)
                 message = SkillMessage(command.UseDevelopmentSupplyScan());
             else if (member.ReadSkill(slot.Value).Action == DevelopmentAction.OverchargeExercise)
@@ -167,6 +170,9 @@ namespace TaskForce.Rts
                 string text = $"{key} · {label}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";
                 var preview = member.SkillPreview(slot);
                 string detail = DescribeTrainingRank(member, slot);
+                if (status.Action == DevelopmentAction.TrainingSignal)
+                    detail = UiText.Get("Qa21TrainingSignalTooltip", string.Join("/", member.Design.Signal.radius),
+                        member.Design.Signal.duration, member.SignalCooldownDuration);
                 if (status.Action == DevelopmentAction.SupplyScan)
                     detail = UiText.Get("Qa21SupplyScanTooltip", string.Join("/", member.Design.SupplyScan.radius),
                         member.SupplyScanDuration, member.Design.SupplyScan.energy, member.Design.SupplyScan.cooldown);
@@ -390,6 +396,13 @@ namespace TaskForce.Rts
                 GUILayout.Label($"{Local("집중 태세", "Focus")} +{member.FocusRange}m / +{member.FocusActionRate:P0}");
             DrawDevelopmentStatuses(member, eligible);
             DrawTrainingSupply(member);
+            if (member.Design?.Signal != null)
+            {
+                GUI.enabled = eligible && !InvestmentOpen && !command.DevelopmentTrainingPaused;
+                if (GUILayout.Button(UiText.Get("Qa21AddSignalPracticeMarker"))) command.BeginDevelopmentSignalPracticeMarker();
+                if (command.DevelopmentBioMarkerAiming) GUILayout.Label(UiText.Get("Qa21ChooseSignalPracticePoint"));
+                GUI.enabled = true;
+            }
             if (member.Member.RoleId is "bio-enhanced-operative" or "infiltration-specialist" or "advanced-weapons-specialist" or "pyro-specialist")
                 DrawBioExercise(eligible);
             if (member.Member.RoleId == "pyro-specialist")

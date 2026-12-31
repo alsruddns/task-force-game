@@ -6,7 +6,7 @@ namespace TaskForce.Rts
     internal enum DevelopmentAction
     {
         Unavailable, Passive, SelfAid, PyroShield, PyroMovement, BioRecovery, BioProtection,
-        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer, MarksmanAura, Binoculars, FloorMove, BioExercise, PhaseExercise, StormExercise, PyroExercise, InfiltrationExercise, OverchargeExercise, MedicAid, Revival, RadioNetwork, RadioSupply, MedicRecovery, MedicMovement, Barricade, ScoutMarker, ScoutLeap, RifleMovement, SupplyScan
+        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer, MarksmanAura, Binoculars, FloorMove, BioExercise, PhaseExercise, StormExercise, PyroExercise, InfiltrationExercise, OverchargeExercise, MedicAid, Revival, RadioNetwork, RadioSupply, MedicRecovery, MedicMovement, Barricade, ScoutMarker, ScoutLeap, RifleMovement, SupplyScan, TrainingSignal
     }
 
     internal readonly struct DevelopmentSkillStatus
@@ -144,6 +144,7 @@ namespace TaskForce.Rts
             if (action is DevelopmentAction.ScoutMarker or DevelopmentAction.ScoutLeap) return ReadScoutSupport(slot, action);
             if (action == DevelopmentAction.Barricade) return ReadBarricadeSkill();
             if (action == DevelopmentAction.SupplyScan) return ReadSupplyScan();
+            if (action == DevelopmentAction.TrainingSignal) return ReadTrainingSignal();
             if (action is DevelopmentAction.RadioNetwork or DevelopmentAction.RadioSupply)
                 return ReadRadioSkill(slot, action);
             int required = action == DevelopmentAction.Binoculars ? BinocularSkill.RequiredRank :
@@ -227,6 +228,8 @@ namespace TaskForce.Rts
                 {
                     GrowthSkill.Training => DevelopmentAction.SelfAid,
                     GrowthSkill.E when Design.SupplyScan != null => DevelopmentAction.SupplyScan,
+                    GrowthSkill.Q when Design.Signal != null => DevelopmentAction.Passive,
+                    GrowthSkill.W when Design.Signal != null => DevelopmentAction.TrainingSignal,
                     _ => DevelopmentAction.Unavailable
                 };
             string role = Member.RoleId;
@@ -298,6 +301,7 @@ namespace TaskForce.Rts
             if (action == DevelopmentAction.ScoutMarker && ScoutSupportSkill(slot).TryRank(Progression, out var marker))
                 return QuoteDevelopmentSupport(marker.Energy).Cost;
             if (action == DevelopmentAction.SupplyScan) return QuoteDevelopmentSupport(Design.SupplyScan.energy).Cost;
+            if (action == DevelopmentAction.TrainingSignal) return QuoteDevelopmentSupport(SignalBaseEnergy).Cost;
             return action == DevelopmentAction.SupplyRequest
                 ? QuoteDevelopmentSupport(DevelopmentLogistics.SupplyCost(slot)).Cost : ActionResources(action).Cost;
         }

@@ -71,6 +71,15 @@ namespace TaskForce.Rts
             {
                 var (_, slot, item) = installationAim.Value;
                 if (member.Inventory.IsUsing || (item != null && member.Inventory.At(slot) != item)) return null;
+                if (IsTrainingSignalSlot(slot))
+                {
+                    var rules = member.Design.Signal;
+                    int rank = member.Progression.SkillRank(GrowthSkill.W);
+                    Vector3? center = cursor is Vector3 signalPoint &&
+                        CanPlaceDevelopmentTrainingSignal(member, selection.Selected[0], signalPoint, trainingRoster.Clock)
+                        ? signalPoint : null;
+                    return new WorldRangePreview(origin, rules.reach, center, rules.radius[rank - 1]);
+                }
                 if (!DevelopmentInventoryLightAiming)
                 {
                     var kind = item?.Definition.Installation;
@@ -107,6 +116,8 @@ namespace TaskForce.Rts
             if (developmentRangeSite is { } site && CanInteractDevelopmentInstallation(site))
             {
                 var point = site.transform.position;
+                if (site.Kind == InstallationKind.ReconRadar)
+                    return new WorldRangePreview(point, 0, point, site.RevealRadius);
                 if (site.Kind is InstallationKind.Generator or InstallationKind.SupplyStorage)
                     return new WorldRangePreview(point, UnitInventory.TransferDistance, null, 0, "RangePreviewInteraction");
                 var (radius, _) = EquipmentContent.InstallationRecovery(site.Kind);

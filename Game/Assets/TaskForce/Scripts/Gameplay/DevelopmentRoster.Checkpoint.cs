@@ -64,6 +64,7 @@ namespace TaskForce.Rts
         [System.Runtime.Serialization.OptionalField]
         internal DevelopmentLegacySupportCheckpoint LegacySupport;
         [System.Runtime.Serialization.OptionalField] internal DevelopmentSupplyScanCheckpoint SupplyScan;
+        [System.Runtime.Serialization.OptionalField] internal double SignalCooldownRemaining;
         [System.Runtime.Serialization.OptionalField]
         internal DevelopmentRadioCheckpoint Radio;
         [System.Runtime.Serialization.OptionalField]
@@ -264,7 +265,7 @@ namespace TaskForce.Rts
                     reveal.radius == item.Magnitude && reveal.remaining <= item.Duration;
             }
             roster.Reveals.RestoreFrom(FlareVision.RestorePreview(saved.Reveals, 0));
-            roster.BioExercises = DevelopmentBioExercises.Restore(saved.BioExercises, ids, validPoint);
+            roster.BioExercises = DevelopmentBioExercises.Restore(saved.BioExercises, ids, validPoint, expandedRoster);
             if (roster.BioExercises == null || !roster.PrepareInstallationRestore(saved, resolve, validPoint, ids)) return null;
             if (saved.Expedition != null)
             {
@@ -302,7 +303,7 @@ namespace TaskForce.Rts
             ArmorShield = CaptureArmorShield(),
             ShieldCapacityExercise = ShieldCapacityExercise,
             MovementPracticeFrameId = MovementPracticeFrame?.InstanceId,
-            LegacySupport = CaptureLegacySupport(), SupplyScan = CaptureSupplyScan(),
+            LegacySupport = CaptureLegacySupport(), SupplyScan = CaptureSupplyScan(), SignalCooldownRemaining = SignalCooldown,
             Radio = CaptureRadio(),
             MedicEffects = CaptureMedicEffects(),
             DevelopmentTraits = CaptureDevelopmentTraits(),
@@ -373,7 +374,8 @@ namespace TaskForce.Rts
                 logisticsProgress ?? UnitProgression.FromCheckpoint(row.Progress);
             if (state.Progression == null || (design?.Qa21SourceOnly == true &&
                 (state.Progression.SkillRank(GrowthSkill.Training) > design.Qa21TrainingRankLimit ||
-                    state.Progression.SkillRank(GrowthSkill.Q) > 0 || state.Progression.SkillRank(GrowthSkill.W) > 0 ||
+                    (design.Signal == null && (state.Progression.SkillRank(GrowthSkill.Q) > 0 ||
+                        state.Progression.SkillRank(GrowthSkill.W) > 0)) ||
                     (design.SupplyScan == null && state.Progression.SkillRank(GrowthSkill.E) > 0) ||
                     state.Progression.SkillRank(GrowthSkill.R) > 0))) return null;
             state.startingArmorPending = false;
@@ -384,7 +386,8 @@ namespace TaskForce.Rts
                 !state.RestoreRevival(row) || !state.RestoreShieldCapacityExercise(row.ShieldCapacityExercise) ||
                 !state.RestoreRadio(row.Radio, validPoint) ||
                 !state.RestoreMedicEffects(row.MedicEffects) || !state.RestoreBarricadeRecharge(row.BarricadeRecharge) ||
-                !state.RestoreScoutSupport(row) || !state.RestoreSupplyScan(row.SupplyScan, validPoint)) return null;
+                !state.RestoreScoutSupport(row) || !state.RestoreSupplyScan(row.SupplyScan, validPoint) ||
+                !state.RestoreSignalCooldown(row.SignalCooldownRemaining)) return null;
             if (state.Health <= 0) state.developmentTraits?.ClearLastStandBuff();
             if (!state.TryRestoreGrowth(row)) return null;
             if (row.QueuedMoves != null)
