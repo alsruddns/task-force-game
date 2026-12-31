@@ -1384,6 +1384,95 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator PartialInitialSupplyBundleSurvivesContinueAndFreshDeploymentsUseNewIds()
+        {
+            var profile = new TraitProfile();
+            var reward = ApprovedCommonTraits.Find(CommonTrait.InitialSupplies);
+            const int treatmentQuantity = 2;
+            float approvedQuantity = reward.values[treatmentQuantity];
+            float previousScale = Time.timeScale;
+            try
+            {
+                // Exercise partial pickup by changing only the in-memory fixture's ordinary recovery quantity.
+                reward.values[treatmentQuantity] = 2;
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(DeployFixture(command), Is.True);
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                var recipient = command.SquadMembers[0];
+                var actor = command.SquadMembers[1].GetComponent<Combatant>();
+                Assert.That(actor.CurrentHealth, Is.EqualTo(actor.Maximum).Within(.001));
+                Assert.That(actor.Energy, Is.EqualTo(actor.MaximumEnergy).Within(.001));
+
+                var drops = InitialDrops(encounter);
+                Assert.That(drops, Has.Length.EqualTo(6));
+                var firstCrateIds = drops.Select(crate => crate.EntityId).ToArray();
+                var firstReserveIds = recipient.Inventory.ItemsAt(UnitInventory.ReserveSlot).Select(item => item.InstanceId).ToArray();
+                Assert.That(firstReserveIds, Has.Length.EqualTo(8));
+                var treatment = drops.Single(crate => crate.MarkerItem.Definition.Id == "treatment");
+                var definition = treatment.MarkerItem.Definition;
+                for (int i = 0; i < recipient.Inventory.Capacity * definition.StackLimit - 1; i++)
+                    Assert.That(recipient.Inventory.TryStore(new ItemInstance(definition)), Is.True);
+                var collected = treatment.MarkerItem.InstanceId;
+                Assert.That(encounter.TakeTargetedSupply(recipient, treatment, treatment.Revision), Is.EqualTo(SupplyActionResult.Collected));
+                Assert.That(treatment.ItemCount, Is.EqualTo(1));
+                Guid remaining = treatment.MarkerItem.InstanceId;
+                Guid crateId = treatment.EntityId;
+                actor.ApplyWeatherExposure(21, 32);
+                double health = actor.CurrentHealth, energy = actor.Energy;
+
+                Time.timeScale = 0;
+                Assert.That(encounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var saved = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(checkpoint));
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+                recipient = command.SquadMembers[0];
+                actor = command.SquadMembers[1].GetComponent<Combatant>();
+                var restored = InitialDrops(command.ActiveEncounter);
+                Assert.That(restored.Select(crate => crate.EntityId), Is.EquivalentTo(firstCrateIds));
+                treatment = restored.Single(crate => crate.EntityId == crateId);
+                Assert.That(treatment.ItemCount, Is.EqualTo(1));
+                Assert.That(treatment.MarkerItem.InstanceId, Is.EqualTo(remaining));
+                var owned = Enumerable.Range(0, recipient.Inventory.Capacity)
+                    .SelectMany(slot => recipient.Inventory.ItemsAt(slot)).Single(item => item.InstanceId == collected);
+                Assert.That(owned.Owner, Is.SameAs(recipient.Inventory));
+                Assert.That(recipient.Inventory.ItemsAt(UnitInventory.ReserveSlot).Select(item => item.InstanceId), Is.EqualTo(firstReserveIds));
+                Assert.That(actor.CurrentHealth, Is.EqualTo(health).Within(.001));
+                Assert.That(actor.Energy, Is.EqualTo(energy).Within(.001));
+
+                reward.values[treatmentQuantity] = approvedQuantity;
+                Time.timeScale = 1;
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(DeployFixture(command), Is.True);
+                var fresh = InitialDrops(command.ActiveEncounter);
+                Assert.That(fresh, Has.Length.EqualTo(6));
+                Assert.That(fresh.All(crate => crate.ItemCount == 1), Is.True);
+                Assert.That(fresh.Select(crate => crate.EntityId).Intersect(firstCrateIds), Is.Empty);
+                var newReserve = command.SquadMembers[0].Inventory.ItemsAt(UnitInventory.ReserveSlot).Select(item => item.InstanceId).ToArray();
+                Assert.That(newReserve, Has.Length.EqualTo(8));
+                Assert.That(newReserve.Intersect(firstReserveIds), Is.Empty);
+            }
+            finally
+            {
+                reward.values[treatmentQuantity] = approvedQuantity;
+                Time.timeScale = previousScale;
+            }
+
+            bool DeployFixture(UnitCommand command) => command.DeployIsolatedRoleRoster(
+                new[] { ClassSkills.Rifleman, ClassSkills.Rifleman }, 0, profile,
+                new[] { (CommonTrait.InitialSupplies, CommonTrait.None), (CommonTrait.Physical, CommonTrait.EnergyCirculation) });
+
+            static SupplyCrate[] InitialDrops(Encounter encounter) =>
+                encounter.SupplyCrates.Where(crate => crate.Source == SupplySource.InitialSuppliesQa).ToArray();
+        }
+
+        [UnityTest]
         public IEnumerator IsolatedInitialSuppliesAndSupportCooldownContinueWithoutReissue()
         {
             var profile = new TraitProfile();

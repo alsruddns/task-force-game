@@ -31,11 +31,11 @@ namespace TaskForce.Rts
 
         internal static bool ValidCrate(SupplyCheckpoint crate, ItemInstance[] items)
         {
-            if (crate.storage != SupplyStorage.Loose || crate.revision != 0) return false;
+            if (crate.storage != SupplyStorage.Loose) return false;
             string id = items[0].Definition.Id;
             foreach (var (candidate, quantityIndex) in InitialSupplyItems)
                 if (candidate == id)
-                    return items.Length == InitialSupplyQuantity(quantityIndex) &&
+                    return crate.MatchesGeneratedBundleSize(InitialSupplyQuantity(quantityIndex)) &&
                         (id != "ammo.box" || System.Linq.Enumerable.All(items, item => item.BoxCount == InitialSupplyBoxCount));
             return false;
         }
