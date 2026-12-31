@@ -435,7 +435,7 @@ namespace TaskForce.Rts
             if (action != MagazineAction.None)
                 magazine += " · " + UiText.Get(action == MagazineAction.Reload ? "MagazineReloading" : "MagazineRepairing",
                     actor.MagazineActionSeconds(now));
-            else if (actor.HasGameMalfunction) magazine += " · " + UiText.Get("MagazineMalfunction");
+            else if (actor.HasGameMalfunction) magazine += " · " + UiText.Get("MagazineRecoveryCountdown", actor.GameMalfunctionSeconds(now));
             if (matchInventoryDock == null) magazineStatus.text = magazine;
             else
             {

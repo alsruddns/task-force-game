@@ -69,7 +69,9 @@ namespace TaskForce.Rts
 
         internal void AdvanceMagazineAction(double now)
         {
-            if (CurrentMagazineAction == MagazineAction.None || Time.timeScale <= 0) return;
+            if (Time.timeScale <= 0) return;
+            if (PrimaryItem?.FinishGameMalfunction(now) == true) HealthChanged?.Invoke();
+            if (CurrentMagazineAction == MagazineAction.None) return;
             if (!MagazineActionStillValid)
             {
                 CancelMagazineAction();
@@ -82,7 +84,7 @@ namespace TaskForce.Rts
             CancelMagazineAction();
             if (action == MagazineAction.Repair)
             {
-                item.GameMalfunction = false;
+                item.ClearGameMalfunction();
                 HealthChanged?.Invoke();
             }
             else if (squadMember.Inventory.TryCommitMagazine(item)) RecordUse(ItemDefinition.Magazine.Id, skill: false);
@@ -103,8 +105,7 @@ namespace TaskForce.Rts
 
             if (malfunctionRoll < GameMalfunctionChance)
             {
-                item.GameMalfunction = true;
-                HealthChanged?.Invoke();
+                RegisterGameMalfunction(now);
                 return false;
             }
 
@@ -112,6 +113,16 @@ namespace TaskForce.Rts
             HealthChanged?.Invoke();
             return true;
         }
+
+        internal bool RegisterGameMalfunction(double now)
+        {
+            if (PrimaryItem?.BeginGameMalfunction(now) != true) return false;
+            encounter?.AnnounceGameMalfunction(squadMember);
+            HealthChanged?.Invoke();
+            return true;
+        }
+
+        internal double GameMalfunctionSeconds(double now) => PrimaryItem?.GameMalfunctionRemaining(now) ?? 0;
 
         private void CancelMagazineActionIfEquipmentChanged()
         {

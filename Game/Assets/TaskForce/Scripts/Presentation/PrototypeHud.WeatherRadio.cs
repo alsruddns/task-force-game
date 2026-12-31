@@ -53,7 +53,8 @@ namespace TaskForce.Rts
             dialogueLabel.gameObject.SetActive(subtitle.HasValue && !command.HasMapSettlement);
             if (subtitle is { } caption)
             {
-                string role = caption.Important ? UiText.Get("DialogueLeader") : UiText.Role(caption.RoleId, caption.RoleLabel);
+                string role = caption.RoleId == MissionDialogue.Leader
+                    ? UiText.Get("DialogueLeader") : UiText.Role(caption.RoleId, caption.RoleLabel);
                 dialogueLabel.text = UiText.Get("DialogueCaption", caption.Name, role, UiText.Get(caption.Key));
                 dialogueLabel.font = UiText.DisplayFont;
                 dialogueLabel.color = caption.Important ? new Color(1f, .88f, .6f) : Color.white;

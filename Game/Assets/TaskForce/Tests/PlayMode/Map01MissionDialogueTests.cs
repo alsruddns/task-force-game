@@ -13,6 +13,56 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01MissionDialogueTests
     {
         [UnityTest]
+        public IEnumerator SimulatedMalfunctionRecoversOnceAndKeepsRemainingTime()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(command.PlayerSaves, Is.Null);
+            Assert.That(Map01Probe.DeployDialogueFixture(command), Is.True);
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            var member = command.SquadMembers[0];
+            var actor = member.GetComponent<Combatant>();
+            var item = member.Inventory.At(UnitInventory.PrimarySlot);
+            double start = Time.timeAsDouble + 10;
+            encounter.Subtitles.Advance(start, false, false, false);
+
+            Assert.That(actor.RegisterGameMalfunction(start), Is.True);
+            Assert.That(actor.RegisterGameMalfunction(start + .5), Is.False);
+            Assert.That(actor.GameMalfunctionSeconds(start + .5), Is.EqualTo(1).Within(.000001));
+            var line = encounter.Subtitles.Advance(start, false, true, true);
+            Assert.That(line?.Key, Is.EqualTo("DialogueGameMalfunction"));
+            Assert.That(line?.Name, Is.EqualTo(member.name));
+            Assert.That(GameObject.Find("Mission Subtitle"), Is.Null);
+
+            var saved = item.CaptureItem(start + .5);
+            var restored = ItemInstance.FromCheckpoint(saved, _ => item.Definition,
+                new System.Collections.Generic.HashSet<Guid>(), 100, 0);
+            Assert.That(restored, Is.Not.Null);
+            Assert.That(restored.GameMalfunctionRemaining(100), Is.EqualTo(1).Within(.000001));
+            Assert.That(restored.FinishGameMalfunction(100.99), Is.False);
+            Assert.That(restored.FinishGameMalfunction(101), Is.True);
+
+            float scale = Time.timeScale;
+            try
+            {
+                Time.timeScale = 0;
+                actor.AdvanceMagazineAction(start + 2);
+                Assert.That(actor.HasGameMalfunction, Is.True);
+            }
+            finally { Time.timeScale = scale; }
+
+            actor.AdvanceMagazineAction(start + 1.49);
+            Assert.That(actor.HasGameMalfunction, Is.True);
+            actor.AdvanceMagazineAction(start + 1.5);
+            Assert.That(actor.HasGameMalfunction, Is.False);
+            Assert.That(encounter.Subtitles.Advance(start + 4.1, false, true, true), Is.Null);
+            Assert.That(actor.RegisterGameMalfunction(start + 4.2), Is.True);
+            Assert.That(encounter.Subtitles.Advance(start + 4.2, false, true, true)?.Key, Is.EqualTo("DialogueGameMalfunction"));
+        }
+
+        [UnityTest]
         public IEnumerator MissionEventsStayReadableWithoutHudAndDoNotReplayOnPlayerContinue()
         {
             string folder = Path.Combine(Path.GetTempPath(), "TaskForce-Dialogue-" + Guid.NewGuid().ToString("N"));

@@ -16,6 +16,14 @@ namespace TaskForce.Rts
             if (!ally.Enemy && ally != squadLeader) AnnounceMission(MissionDialogueEvent.AllyCritical);
         }
 
+        internal void AnnounceGameMalfunction(SquadUnit member)
+        {
+            if (member == null || MatchEnded) return;
+            var identity = member.DeploymentMember;
+            Subtitles.AddCharacterEvent(MissionDialogue.Line(identity?.RoleId, MissionDialogueEvent.GameMalfunction),
+                member.name, identity?.RoleId, identity?.RoleLabel);
+        }
+
         private void AnnounceRescueArrival()
         {
             if (rescueAnnouncementHandled || Evacuation?.CanBoard != true) return;

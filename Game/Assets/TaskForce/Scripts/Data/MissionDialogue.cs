@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace TaskForce.Rts
 {
-    internal enum MissionDialogueEvent { Start, AllyCritical, ObjectiveComplete, RescueArrival, AllReturned, PartialReturn, Selected }
+    internal enum MissionDialogueEvent { Start, AllyCritical, ObjectiveComplete, RescueArrival, AllReturned, PartialReturn, Selected, GameMalfunction }
 
     internal static class MissionDialogue
     {
@@ -21,7 +21,8 @@ namespace TaskForce.Rts
         };
 
         internal static string Line(string speaker, MissionDialogueEvent situation) =>
-            Lines.TryGetValue((speaker, situation), out var key) ? key : null;
+            situation == MissionDialogueEvent.GameMalfunction ? "DialogueGameMalfunction" :
+                Lines.TryGetValue((speaker, situation), out var key) ? key : null;
 
         internal static string ResultLine(SurvivalMatchRecord match)
         {
@@ -67,6 +68,9 @@ namespace TaskForce.Rts
             if (key == null || active?.Key == key || AlreadyQueued(key)) return;
             important.Enqueue(new Line(key, name, MissionDialogue.Leader, null, true));
         }
+
+        internal void AddCharacterEvent(string key, string name, string roleId, string roleLabel) =>
+            important.Enqueue(new Line(key, name, roleId, roleLabel, true));
 
         internal void ObserveSelection(string id, string role, string name, string roleLabel, double now, bool allow)
         {

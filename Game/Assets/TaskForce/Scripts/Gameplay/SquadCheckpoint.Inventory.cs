@@ -27,7 +27,7 @@ namespace TaskForce.Rts
         public int loaded, rounds, charges;
         public bool malfunction, boxAcquired, installationState;
         public double installationMaximum, installationHealth, installationEnergy;
-        public double shieldReady, shieldExpires, shieldRemaining, reuseRemaining;
+        public double shieldReady, shieldExpires, shieldRemaining, reuseRemaining, malfunctionRemaining;
         public ItemCheckpoint[] parts, contents;
 
         internal static bool RegisterIds(ItemCheckpoint item, HashSet<Guid> ids, bool nested = false)
@@ -46,7 +46,8 @@ namespace TaskForce.Rts
         internal ItemCheckpoint CaptureItem(double now) => new()
         {
             id = InstanceId.ToString("N"), definition = Definition.Id, loaded = LoadedMagazines, rounds = LoadedRounds,
-            charges = Charges, malfunction = GameMalfunction, boxAcquired = boxAcquired,
+            charges = Charges, malfunction = GameMalfunctionRemaining(now) > 0,
+            malfunctionRemaining = GameMalfunctionRemaining(now), boxAcquired = boxAcquired,
             installationState = InstallationMaximum.HasValue, installationMaximum = InstallationMaximum ?? 0,
             installationHealth = InstallationHealth ?? 0, installationEnergy = InstallationEnergy ?? 0,
             reuseRemaining = CheckpointNumber.Remaining(ReuseReadyAt, now),
@@ -68,6 +69,9 @@ namespace TaskForce.Rts
             bool primary = definition.Kind == ItemKind.Primary;
             bool box = definition.Kind == ItemKind.MagazineBox;
             if ((!primary && (data.loaded != 0 || data.rounds != 0 || data.malfunction)) ||
+                !CheckpointNumber.Time(data.malfunctionRemaining) ||
+                data.malfunctionRemaining > ItemInstance.GameMalfunctionRecoverySeconds + .000001 ||
+                (!data.malfunction && data.malfunctionRemaining != 0) ||
                 (!primary && !definition.IsDisplayEquipment && data.parts.Length != 0) ||
                 (!box && (data.boxAcquired || data.contents.Length != 0)) || data.loaded is < 0 or > 1 ||
                 data.rounds < 0 || (data.loaded == 0 && data.rounds != 0) ||
@@ -85,7 +89,7 @@ namespace TaskForce.Rts
 
             var item = new ItemInstance(definition, restoredId: id)
             {
-                Charges = data.charges, GameMalfunction = data.malfunction, boxAcquired = data.boxAcquired,
+                Charges = data.charges, boxAcquired = data.boxAcquired,
                 ReuseReadyAt = CheckpointNumber.Deadline(data.reuseRemaining, now),
                 ShieldReadyAt = CheckpointNumber.Deadline(data.shieldReady, now),
                 ShieldExpiresAt = CheckpointNumber.Deadline(data.shieldExpires, now), ShieldRemaining = data.shieldRemaining,
@@ -93,6 +97,9 @@ namespace TaskForce.Rts
                 InstallationHealth = data.installationState ? data.installationHealth : null,
                 InstallationEnergy = data.installationState ? data.installationEnergy : null
             };
+            if (data.malfunction)
+                item.RestoreGameMalfunction(now, data.malfunctionRemaining > 0
+                    ? data.malfunctionRemaining : GameMalfunctionRecoverySeconds);
             foreach (var partData in data.parts)
             {
                 var part = FromCheckpoint(partData, resolve, ids, now, 0, nested: true);

@@ -70,7 +70,7 @@ namespace TaskForce.Rts.Tests
             primary.ExchangePart(PartClass.Magazine, null);
             Assert.That(primary.LoadedRounds, Is.EqualTo(40));
             primary.SpendRound();
-            primary.GameMalfunction = true;
+            primary.BeginGameMalfunction(0);
             Assert.That(original.TryCommitMagazine(primary), Is.False);
 
             destination.Unequip(UnitInventory.PrimarySlot);

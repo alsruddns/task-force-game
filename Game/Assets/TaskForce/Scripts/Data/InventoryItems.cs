@@ -245,7 +245,39 @@ namespace TaskForce.Rts
         internal int MagazineCapacity => (Definition.Weapon?.Capacity ?? 0) +
             (Attached(PartClass.Magazine)?.Definition.Part?.Capacity ?? 0) + (Owner?.MagazineCapacityBonus ?? 0);
         internal int LoadedRounds { get; private set; }
-        internal bool GameMalfunction { get; set; }
+        internal const double GameMalfunctionRecoverySeconds = 1.5;
+        private double malfunctionEndsAt;
+        internal bool GameMalfunction { get; private set; }
+
+        internal bool BeginGameMalfunction(double now)
+        {
+            if (GameMalfunction) return false;
+            GameMalfunction = true;
+            malfunctionEndsAt = now + GameMalfunctionRecoverySeconds;
+            return true;
+        }
+
+        internal double GameMalfunctionRemaining(double now) =>
+            GameMalfunction ? System.Math.Max(0, malfunctionEndsAt - now) : 0;
+
+        internal bool FinishGameMalfunction(double now)
+        {
+            if (!GameMalfunction || now < malfunctionEndsAt) return false;
+            ClearGameMalfunction();
+            return true;
+        }
+
+        internal void ClearGameMalfunction()
+        {
+            GameMalfunction = false;
+            malfunctionEndsAt = 0;
+        }
+
+        internal void RestoreGameMalfunction(double now, double remaining)
+        {
+            GameMalfunction = true;
+            malfunctionEndsAt = now + remaining;
+        }
 
         internal void SpendRound() => LoadedRounds = Math.Max(0, LoadedRounds - 1);
 
