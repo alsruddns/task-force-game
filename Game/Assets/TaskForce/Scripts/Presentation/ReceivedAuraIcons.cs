@@ -1,0 +1,67 @@
+using System;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    [Flags]
+    internal enum ReceivedAura
+    {
+        None = 0, Health = 1, Energy = 2, Movement = 4, Sight = 8, Cooldown = 16, Stamina = 32, Defense = 64
+    }
+
+    // Icons describe effective grants, grouped by stat. Runtime sources retain their own priorities.
+    internal static class ReceivedAuraIcons
+    {
+        internal static readonly (ReceivedAura Effect, string Badge, string LabelKey)[] Badges =
+        {
+            (ReceivedAura.Health, "[HP+]", "ReceivedAuraHealth"),
+            (ReceivedAura.Energy, "[MP+]", "ReceivedAuraEnergy"),
+            (ReceivedAura.Movement, "[MOV+]", "ReceivedAuraMovement"),
+            (ReceivedAura.Sight, "[VIS+]", "ReceivedAuraSight"),
+            (ReceivedAura.Cooldown, "[CD−]", "ReceivedAuraCooldown"),
+            (ReceivedAura.Stamina, "[STA+]", "ReceivedAuraStamina"),
+            (ReceivedAura.Defense, "[DEF+]", "ReceivedAuraDefense")
+        };
+
+        internal static ReceivedAura ReadMatch(Combatant actor, UnitNavigation navigation, Encounter encounter, double now)
+        {
+            if (!actor.CanReceiveMatchEffects) return ReceivedAura.None;
+            var point = actor.transform.position;
+            bool healthArea = encounter != null && (encounter.CampfireRecoveryAt(point, now) > 0 ||
+                encounter.InstallationRecoveryAt(InstallationKind.FieldInfirmary, point, now) > 0);
+            var leader = actor.ActiveLeaderAura;
+            return Read(leader, actor.RadioNetworkEffectAt(now).Reduction,
+                healthArea, !actor.NaturalHealthRecoveryBlocked,
+                navigation != null && !navigation.IsSprinting && actor.RestSiteRecovery > 0,
+                actor.ReceivesLeaderDefense(leader));
+        }
+
+        internal static ReceivedAura ReadTraining(DevelopmentRoster roster, DevelopmentRosterMember member, SquadUnit unit)
+        {
+            if (member.Health <= 0 || member.PracticeInactive || unit == null || !unit.isActiveAndEnabled || unit.HasExtracted)
+                return ReceivedAura.None;
+
+            var point = unit.transform.position;
+            bool healthArea = roster.InstallationRecoveryAt(InstallationKind.FieldInfirmary, point) > 0 ||
+                (roster.Environment?.Weather.ActiveKind == WeatherKind.Snow &&
+                    roster.InstallationRecoveryAt(InstallationKind.Campfire, point) > 0);
+            return Read(member.DevelopmentLeaderAura, member.RadioCooldownReduction, healthArea, true,
+                unit.Navigation != null && !unit.Navigation.IsSprinting &&
+                    roster.InstallationRecoveryAt(InstallationKind.RestSite, point) > 0);
+        }
+
+        internal static ReceivedAura Read(LeaderAura leader, float networkReduction, bool healthArea = false,
+            bool healthAllowed = true, bool recoveringStamina = false, bool receivingDefense = false)
+        {
+            var result = ReceivedAura.None;
+            if (healthAllowed && (leader.HealthRecovery > 0 || healthArea)) result |= ReceivedAura.Health;
+            if (leader.EnergyRecovery > 0) result |= ReceivedAura.Energy;
+            if (leader.Movement > 0) result |= ReceivedAura.Movement;
+            if (leader.Sight > 0) result |= ReceivedAura.Sight;
+            if (leader.CooldownReduction > 0 || networkReduction > 0) result |= ReceivedAura.Cooldown;
+            if (recoveringStamina) result |= ReceivedAura.Stamina;
+            if (receivingDefense) result |= ReceivedAura.Defense;
+            return result;
+        }
+    }
+}

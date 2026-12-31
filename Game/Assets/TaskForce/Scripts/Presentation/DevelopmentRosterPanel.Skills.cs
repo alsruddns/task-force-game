@@ -105,10 +105,31 @@ namespace TaskForce.Rts
             GUI.enabled = true;
         }
 
+        private void DrawReceivedAuraIcons(DevelopmentRosterMember member)
+        {
+            var units = command.DevelopmentTrainingUnits;
+            for (int i = 0; i < units.Count; i++)
+            {
+                var unit = units[i];
+                if (unit == null || unit.DeploymentMember != member.Member) continue;
+                var state = ReceivedAuraIcons.ReadTraining(roster, member, unit);
+                if (state == ReceivedAura.None) return;
+                using (new GUILayout.HorizontalScope())
+                {
+                    foreach (var icon in ReceivedAuraIcons.Badges)
+                        if ((state & icon.Effect) != 0)
+                            GUILayout.Box(new GUIContent(icon.Badge, UiText.Format(icon.LabelKey, korean)),
+                                GUILayout.ExpandWidth(false));
+                }
+                return;
+            }
+        }
+
         private void DrawTrainingSkills(DevelopmentRosterMember member)
         {
             bool eligible = member == ActiveGrowthMember;
             DrawDevelopmentSilence(member, eligible);
+            DrawReceivedAuraIcons(member);
             if (roster.Formation.Leader is { } leader)
                 GUILayout.Label($"{Local("분대장", "Squad leader")} · {leader.Name}");
             if (command.CanMakeDevelopmentLeader && !InvestmentOpen &&

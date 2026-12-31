@@ -20,6 +20,7 @@ namespace TaskForce.Rts
         private GrowthSkill? tooltipHovered, tooltipFocused;
         private readonly Text[] skillSlots = new Text[4];
         private readonly Text[] skillDamageBadges = new Text[4];
+        private readonly Text[] receivedAuraBadges = new Text[ReceivedAuraIcons.Badges.Length];
         private double nextSkillRefresh;
 
         private void CreateSkillPanel(Transform canvas)
@@ -30,6 +31,18 @@ namespace TaskForce.Rts
             toggle.onClick.AddListener(input.ToggleSkillPanel);
             skillStatus = CreateLabel("Skill Status", skillPanel, 125, 8, 315);
             PositionTop(skillStatus.rectTransform, 125, 8, 315, 32);
+            for (int i = 0; i < receivedAuraBadges.Length; i++)
+            {
+                var icon = ReceivedAuraIcons.Badges[i];
+                var badge = CreateLabel(icon.LabelKey, skillPanel, 12, 137, 44);
+                badge.text = icon.Badge;
+                badge.fontSize = 10;
+                badge.fontStyle = FontStyle.Bold;
+                badge.alignment = TextAnchor.MiddleCenter;
+                badge.raycastTarget = false;
+                badge.gameObject.SetActive(false);
+                receivedAuraBadges[i] = badge;
+            }
             CreateCompanionWorkPanel();
             for (int i = 0; i < skillSlots.Length; i++)
             {
@@ -336,6 +349,27 @@ namespace TaskForce.Rts
             return UiText.Get("Skill" + status);
         }
 
+        private void RefreshReceivedAuraIcons(ReceivedAura state)
+        {
+            float left = 12;
+            for (int i = 0; i < receivedAuraBadges.Length; i++)
+            {
+                var badge = receivedAuraBadges[i];
+                bool visible = (state & ReceivedAuraIcons.Badges[i].Effect) != 0;
+                badge.gameObject.SetActive(visible);
+                if (!visible) continue;
+                PositionTop(badge.rectTransform, left, 137, 44, 14);
+                left += 44;
+            }
+            if (state == ReceivedAura.None)
+            {
+                PositionTop(traitStatus.rectTransform, 12, 139, 422, 20);
+                return;
+            }
+            PositionTop(traitStatus.rectTransform, 12, 154, 422, 20);
+            skillPanel.sizeDelta += new Vector2(0, 15);
+        }
+
         private void RefreshSkills()
         {
             if (skillPanel == null) return;
@@ -386,6 +420,7 @@ namespace TaskForce.Rts
             else if (actor.HasGameMalfunction) magazine += " · " + UiText.Get("MagazineMalfunction");
             magazineStatus.text = magazine;
             RefreshTraitStatus(actor.RunTraits, now);
+            RefreshReceivedAuraIcons(ReceivedAuraIcons.ReadMatch(actor, unit.Navigation, command.ActiveEncounter, now));
             RefreshCombatStats(actor, now);
             clearMalfunction.gameObject.SetActive(actor.HasGameMalfunction);
             clearMalfunction.interactable = actor.CanRequestMagazineAction(MagazineAction.Repair);

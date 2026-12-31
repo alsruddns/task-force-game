@@ -57,6 +57,9 @@ namespace TaskForce.Rts
         private CombatShield shield;
 
         private ItemDefinition EquippedArmor => squadMember?.Inventory?.At(UnitInventory.ArmorSlot)?.Definition;
+        internal bool ReceivesLeaderDefense(LeaderAura aura) =>
+            aura.Defense > 0 && aura.Defense >= Buff(ItemEffect.Guard);
+
         internal double Defense => roleStats.HasValue
             ? GrowthInvestment.BaseDefense + AttributeRank(GrowthAttribute.Defense) * GrowthInvestment.DefensePerRank +
                 (EquippedArmor?.Armor.Defense ?? 0) + Mathf.Max(Buff(ItemEffect.Guard), ActiveLeaderAura.Defense) : Monster?.Defense ?? armor?.defense ?? 0;

@@ -13,6 +13,90 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentLeaderAuraTests
     {
         [UnityTest]
+        public IEnumerator AuraIconsShowLiveGrantsOnceAndClearWhenTheirSourceStops()
+        {
+            var radio = LeaderAura.ForRole(ClassSkills.Radio);
+            Assert.That(ReceivedAuraIcons.Read(radio, .10f), Is.EqualTo(ReceivedAura.Cooldown));
+            Assert.That(ReceivedAuraIcons.Read(default, .10f), Is.EqualTo(ReceivedAura.Cooldown));
+            Assert.That(ReceivedAuraIcons.Read(default, 0), Is.EqualTo(ReceivedAura.None));
+            var medic = LeaderAura.ForRole(ClassSkills.Medic);
+            Assert.That(ReceivedAuraIcons.Read(medic, 0, healthArea: true), Is.EqualTo(ReceivedAura.Health));
+            Assert.That(ReceivedAuraIcons.Read(medic, 0, healthArea: true, healthAllowed: false), Is.EqualTo(ReceivedAura.None));
+            Assert.That(ReceivedAuraIcons.Badges.Select(icon => icon.Effect).Distinct().Count(),
+                Is.EqualTo(ReceivedAuraIcons.Badges.Length));
+
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+            var panel = command.OpenDevelopmentRoster();
+
+            try
+            {
+                string[] displayOnly = { DevelopmentRoleCatalog.LogisticsRoleId, "designated-marksman",
+                    "pyro-specialist", "demolition-specialist" };
+                var references = displayOnly.Select(Add).ToArray();
+                var energy = Add(MatchCoreRules.EnergySpecialistId);
+                var movement = Add(MatchCoreRules.InfiltrationSpecialistId);
+                var health = Add("bio-enhanced-operative");
+                var recipient = Add(ClassSkills.Medic);
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var recipientUnit = command.DevelopmentTrainingUnits.Single(unit => unit.DeploymentMember == recipient.Member);
+                Vector3 near = recipientUnit.transform.position;
+                foreach (var unit in command.DevelopmentTrainingUnits)
+                    Assert.That(unit.Navigation.Agent.Warp(near), Is.True);
+
+                foreach (var reference in references)
+                {
+                    command.SelectDevelopmentMember(reference.Member);
+                    if (!command.DevelopmentTrainingUnits.Any(unit => unit.IsLeader && unit.DeploymentMember == reference.Member))
+                        Assert.That(command.MakeDevelopmentLeader(), Is.True);
+                    Assert.That(Read(), Is.EqualTo(ReceivedAura.None), reference.Member.RoleId);
+                }
+                SetLeader(energy, ReceivedAura.Energy);
+                bool outside = false;
+                foreach (var direction in new[] { Vector3.left, Vector3.right, Vector3.forward, Vector3.back })
+                {
+                    if (!recipientUnit.Navigation.TrySpawnPosition(near + direction * 250, 10, out var far) ||
+                        LeaderAura.Covers(near, far) || !recipientUnit.Navigation.Agent.Warp(far)) continue;
+                    outside = true;
+                    break;
+                }
+                Assert.That(outside, Is.True);
+                Assert.That(Read(), Is.EqualTo(ReceivedAura.None));
+                Assert.That(recipientUnit.Navigation.Agent.Warp(near), Is.True);
+                Assert.That(Read(), Is.EqualTo(ReceivedAura.Energy));
+
+                SetLeader(movement, ReceivedAura.Movement);
+                SetLeader(health, ReceivedAura.Health);
+                Assert.That(command.MarkSelectedDevelopmentInactive(), Is.True);
+                Assert.That(Read(), Is.EqualTo(ReceivedAura.None));
+
+                DevelopmentRosterMember Add(string role)
+                {
+                    Assert.That(panel.Roster.Add(role), Is.EqualTo(FormationIssue.None));
+                    return panel.Roster.Selected;
+                }
+
+                ReceivedAura Read() => ReceivedAuraIcons.ReadTraining(panel.Roster, recipient, recipientUnit);
+
+                void SetLeader(DevelopmentRosterMember state, ReceivedAura expected)
+                {
+                    command.SelectDevelopmentMember(state.Member);
+                    Assert.That(command.MakeDevelopmentLeader(), Is.True);
+                    Assert.That(Read(), Is.EqualTo(expected));
+                }
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Gdd334PreReleaseLeaderAurasApplyOnlyTheThreeTrainingStats()
         {
             var expected = new (string Role, DevelopmentLeaderEffect Effect, float Amount, string Label, bool Active)[]
