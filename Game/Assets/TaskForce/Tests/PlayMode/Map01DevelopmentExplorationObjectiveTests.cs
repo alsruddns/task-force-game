@@ -13,6 +13,91 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentExplorationObjectiveTests
     {
         [UnityTest]
+        public IEnumerator MixedRosterRestoresGroupOrderActiveMemberAndIndependentQueuedMoves()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+
+            var panel = command.OpenDevelopmentRoster();
+            try
+            {
+                foreach (var role in MatchCoreRules.PreReleaseRoles.Select(role => role.Id).Append(ClassSkills.Medic))
+                    Assert.That(panel.Roster.Add(role), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var selection = command.GetComponent<UnitSelection>();
+                var first = command.DevelopmentTrainingUnits[0];
+                var other = command.DevelopmentTrainingUnits[7];
+                int firstId = first.DeploymentMember.Id, otherId = other.DeploymentMember.Id;
+                selection.SelectSingle(first, false);
+                selection.SelectSingle(other, true);
+                selection.SetGroup(9);
+                command.CycleDevelopmentActiveMember();
+                Assert.That(command.DevelopmentSelectedUnits.Select(unit => unit.DeploymentMember.Id),
+                    Is.EqualTo(new[] { otherId, firstId }));
+                Assert.That(command.DevelopmentSkillMember.Member.Id, Is.EqualTo(otherId));
+
+                Vector3 origin = first.transform.position;
+                var points = new[] { Vector3.forward, Vector3.right, Vector3.back, Vector3.left }
+                    .Select(direction => Ground(origin + direction * 18))
+                    .Where(point => point.HasValue).Select(point => point.Value).Take(3).ToArray();
+                Assert.That(points.Length, Is.EqualTo(3));
+                Assert.That(command.MoveSelected(points[0]).MovedCount, Is.EqualTo(2));
+                Assert.That(command.QueueSelectedMove(points[1]).MovedCount, Is.EqualTo(2));
+                Assert.That(command.QueueSelectedMove(points[2]).MovedCount, Is.EqualTo(2));
+                var savedFirst = panel.Roster.StateFor(first.DeploymentMember).QueuedMoves.ToArray();
+                var savedOther = panel.Roster.StateFor(other.DeploymentMember).QueuedMoves.ToArray();
+                Assert.That(savedFirst, Has.Length.EqualTo(2));
+                Assert.That(savedOther, Has.Length.EqualTo(2));
+                Assert.That(savedFirst[0], Is.Not.EqualTo(savedOther[0]));
+
+                command.SetDevelopmentTrainingPaused(true);
+                Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+                selection.ClearGroup(9);
+                Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+                Assert.That(command.DevelopmentTrainingPaused, Is.True);
+                Assert.That(command.DevelopmentSelectedUnits.Select(unit => unit.DeploymentMember.Id),
+                    Is.EqualTo(new[] { otherId, firstId }));
+                Assert.That(command.DevelopmentSkillMember.Member.Id, Is.EqualTo(otherId));
+
+                first = command.DevelopmentTrainingUnits.Single(unit => unit.DeploymentMember.Id == firstId);
+                other = command.DevelopmentTrainingUnits.Single(unit => unit.DeploymentMember.Id == otherId);
+                var firstQueue = panel.Roster.StateFor(first.DeploymentMember).QueuedMoves;
+                var otherQueue = panel.Roster.StateFor(other.DeploymentMember).QueuedMoves;
+                Assert.That(firstQueue, Is.EqualTo(savedFirst));
+                Assert.That(otherQueue, Is.EqualTo(savedOther));
+
+                command.SetDevelopmentTrainingPaused(false);
+                selection.SelectGroup(9);
+                Assert.That(command.DevelopmentSelectedUnits.Select(unit => unit.DeploymentMember.Id),
+                    Is.EqualTo(new[] { firstId, otherId }));
+                // Only the first member has finished their current segment.
+                Assert.That(first.Navigation.Agent.Warp(first.Navigation.Destination), Is.True);
+                command.AdvanceDevelopmentQueuedMoves();
+                Assert.That(firstQueue, Is.EqualTo(savedFirst.Skip(1)));
+                Assert.That(otherQueue, Is.EqualTo(savedOther));
+                Assert.That(Vector3.Distance(first.Navigation.Destination, savedFirst[0]), Is.LessThan(.35f));
+
+                selection.SelectSingle(other, false);
+                Assert.That(command.MoveSelected(points[0]).MovedCount, Is.EqualTo(1));
+                Assert.That(otherQueue, Is.Empty);
+                Assert.That(firstQueue, Is.EqualTo(savedFirst.Skip(1)));
+
+                Vector3? Ground(Vector3 target) =>
+                    first.Navigation.TrySpawnPosition(target, 1, out var point) &&
+                    first.Navigation.TryPlan(point, new UnityEngine.AI.NavMeshPath()) ? point : null;
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SharedIlluminationRevealsSupplyMarkersAndKeepsDiscoveryAfterExpiry()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

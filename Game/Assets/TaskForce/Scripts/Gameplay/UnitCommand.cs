@@ -490,7 +490,8 @@ namespace TaskForce.Rts
                 if (queued)
                 {
                     plan.Unit.Inventory?.CancelAutomaticRecovery();
-                    plan.Unit.SkillOrders.QueueMove(plan.Target, (point, range) => TryQueuedMove(navigation, point, range, ordinaryTravel: true));
+                    if (DevelopmentTrainingActive) trainingRoster.StateFor(plan.Unit.DeploymentMember).QueuedMoves.Enqueue(plan.Target);
+                    else plan.Unit.SkillOrders.QueueMove(plan.Target, (point, range) => TryQueuedMove(navigation, point, range, ordinaryTravel: true));
                     moved++;
                 }
                 else if (navigation.TryApply(plan.Target, plan.Path, fromQueue: false, ordinaryTravel: true))
@@ -509,7 +510,7 @@ namespace TaskForce.Rts
         private bool TryPlanUnit(SquadUnit unit, RtsPrototypeSettings.MovementConfiguration config, bool queued)
         {
             var navigation = unit.Navigation;
-            if (!navigation.IsReady || (queued && unit.SkillOrders == null)) return false;
+            if (!navigation.IsReady || (queued && !DevelopmentTrainingActive && unit.SkillOrders == null)) return false;
 
             NavMeshPath path = queued ? null : new NavMeshPath();
             foreach (Vector3 candidate in candidates)

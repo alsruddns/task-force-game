@@ -217,7 +217,7 @@ namespace TaskForce.Rts
         {
             if (!command.DevelopmentPointerOverPanel(position)) return false;
             CancelGesture();
-            command.ReadDevelopmentMapClick(position, selectPressed, movePressed, cameraController);
+            command.ReadDevelopmentMapClick(position, selectPressed, movePressed, cameraController, queued: QueueModifierHeld);
             return true;
         }
 
@@ -225,12 +225,14 @@ namespace TaskForce.Rts
         {
             if (command.DevelopmentTrainingActive && Application.isFocused && Pressed(keys, ShortcutAction.Pause))
             {
+                ClearGroupTap();
                 command.SetDevelopmentTrainingPaused(!command.DevelopmentTrainingPaused);
                 CancelGesture();
                 return;
             }
             if (!command.DevelopmentTrainingActive || Time.timeScale <= 0 || !Application.isFocused)
             {
+                ClearGroupTap();
                 if (selecting) CancelGesture();
                 return;
             }
@@ -241,6 +243,14 @@ namespace TaskForce.Rts
                 return;
             }
             Vector2 position = pointer.ReadValue<Vector2>();
+            bool overUi = command.DevelopmentPointerOverPanel(position);
+            if (ReadGroupShortcuts(keys, Application.isFocused, overUi, null, Time.unscaledTimeAsDouble)) return;
+            if (!overUi && command.DevelopmentMapOrdersAvailable && Pressed(keys, ShortcutAction.CycleUnit))
+            {
+                CancelGesture();
+                command.CycleDevelopmentActiveMember();
+                return;
+            }
             if (ReadDevelopmentUiPointer(position, select.WasPressedThisFrame(), moveOrder.WasPressedThisFrame()))
                 return;
             if (keys?.fKey.wasPressedThisFrame == true && command.Display.Shortcuts.JumpKeyAvailable)
@@ -334,7 +344,8 @@ namespace TaskForce.Rts
                 if (TryPickGround(position, out var point))
                 {
                     command.ClearDevelopmentPointAim();
-                    command.MoveSelected(point);
+                    if (QueueModifierHeld) command.QueueSelectedMove(point);
+                    else command.MoveSelected(point);
                 }
                 else command.RejectInvalidDestination();
             }
@@ -600,8 +611,9 @@ namespace TaskForce.Rts
 
         internal bool ReadGroupShortcuts(Keyboard keys, bool focused, bool overUi, Selectable focus, double now)
         {
-            if (!focused || overUi || focus != null || keys == null || !command.HasMapSettlement ||
-                !command.AcceptsWorldInput || command.GetComponent<FormationPanel>()?.BlocksWorldInput == true)
+            bool canUseGroups = command.DevelopmentTrainingActive ? command.DevelopmentMapOrdersAvailable :
+                command.AcceptsWorldInput && command.GetComponent<FormationPanel>()?.BlocksWorldInput != true;
+            if (!focused || overUi || focus != null || keys == null || !command.HasMapSettlement || !canUseGroups)
             {
                 ClearGroupTap();
                 return false;
@@ -693,7 +705,8 @@ namespace TaskForce.Rts
             command.ReadDevelopmentSkillInput(false, true, null) || command.CancelDevelopmentJump() || command.CancelDevelopmentRemoval() || command.CancelDevelopmentInstallation() ||
             command.CancelDevelopmentBioMarker() || command.CancelDevelopmentSupport() || command.CancelSelectedDevelopmentRevival() ||
             command.CancelDevelopmentSupply() || command.CancelDevelopmentRangeInspection() ||
-            command.CancelDevelopmentItem() || command.CancelDevelopmentBoarding(stop: true) || command.CancelSelectedAutomaticPickup();
+            command.CancelDevelopmentItem() || command.CancelDevelopmentBoarding(stop: true) ||
+            command.CancelSelectedQueuedMoves() || command.CancelSelectedAutomaticPickup();
 
         private static GrowthSkill? PressedSkillSlot(Keyboard keys) => keys.qKey.wasPressedThisFrame ? GrowthSkill.Q :
             keys.wKey.wasPressedThisFrame ? GrowthSkill.W : keys.eKey.wasPressedThisFrame ? GrowthSkill.E :

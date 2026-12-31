@@ -10,7 +10,8 @@ namespace TaskForce.Rts
         internal DevelopmentTrainingCheckpoint CaptureDevelopmentCheckpoint() =>
             DevelopmentTrainingActive ? trainingRoster.CaptureTraining(trainingUnits, selection.Selected,
                 point => DevelopmentSupplyFloors?.FloorAt(point) ?? 1, DevelopmentTrainingPaused,
-                developmentEnvironmentParts.Capture()) : null;
+                developmentEnvironmentParts.Capture(),
+                selection.CaptureGroups(unit => DevelopmentRoster.DevelopmentMemberKey(unit.DeploymentMember.Id))) : null;
 
         internal bool CanResumeDevelopmentCheckpoint(DevelopmentTrainingCheckpoint saved) =>
             ReadDevelopmentCheckpoint(saved) != null;
@@ -95,6 +96,8 @@ namespace TaskForce.Rts
                         ordinaryTravel: row.AutomaticPickupTravel);
             }
 
+            selection.RestoreGroups(saved.Groups, id => trainingUnits.Find(unit =>
+                DevelopmentRoster.DevelopmentMemberKey(unit.DeploymentMember.Id) == id));
             selection.Clear();
             foreach (var id in saved.Selected)
                 selection.SelectSingle(trainingUnits.Find(unit => unit.DeploymentMember.Id == id), true);

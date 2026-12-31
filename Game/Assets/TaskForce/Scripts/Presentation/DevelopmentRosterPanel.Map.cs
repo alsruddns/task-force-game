@@ -15,7 +15,7 @@ namespace TaskForce.Rts
 
         internal bool IsOverDevelopmentMap(Vector2 screen) => Training && DevelopmentMapScreenRect.Contains(screen);
 
-        internal void ReadDevelopmentMapClick(Vector2 screen, bool select, bool move, RtsCameraController camera)
+        internal void ReadDevelopmentMapClick(Vector2 screen, bool select, bool move, RtsCameraController camera, bool queued)
         {
             if (!command.DevelopmentMapOrdersAvailable || (!select && !move)) return;
             Rect map = DevelopmentMapScreenRect;
@@ -23,7 +23,7 @@ namespace TaskForce.Rts
             if (!PrototypeHud.TryMinimapWorldPoint(bounds, map, screen, out var world)) return;
             if (move)
             {
-                command.MoveFromDevelopmentMap(world);
+                command.MoveFromDevelopmentMap(world, queued);
                 return;
             }
 

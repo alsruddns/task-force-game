@@ -13,6 +13,7 @@ namespace TaskForce.Rts
         internal int Leader, Inspected;
         internal DevelopmentMemberSnapshot[] Members;
         internal int[] Selected;
+        [System.Runtime.Serialization.OptionalField] internal SquadGroupCheckpoint[] Groups;
         internal SupplyCheckpoint[] Supplies, FixedSupplies, ScheduledSupplies, DroppedGear;
         internal DevelopmentSupplyScheduleCheckpoint SupplySchedule;
         internal InventorySlotCheckpoint[] Locker;
@@ -78,12 +79,14 @@ namespace TaskForce.Rts
         internal float Stamina;
         internal bool Sprint, Moving;
         internal Vector3 Position, Destination;
+        [System.Runtime.Serialization.OptionalField] internal Vector3[] QueuedMoves;
     }
 
     internal sealed partial class DevelopmentRoster
     {
         internal DevelopmentTrainingCheckpoint CaptureTraining(IReadOnlyList<SquadUnit> units,
-            IReadOnlyList<SquadUnit> selected, Func<Vector3, int> floor, bool paused, EnvironmentPartCheckpoint[] environmentParts)
+            IReadOnlyList<SquadUnit> selected, Func<Vector3, int> floor, bool paused,
+            EnvironmentPartCheckpoint[] environmentParts, SquadGroupCheckpoint[] groups)
         {
             return new DevelopmentTrainingCheckpoint
             {
@@ -98,7 +101,7 @@ namespace TaskForce.Rts
                 ScheduledSupplies = CaptureCrates(ScheduledSupplies, floor), SupplySchedule = SupplySchedule.Capture(),
                 DroppedGear = CaptureCrates(DroppedGear, floor),
                 Inspected = Selected?.Member.Id ?? Formation.Leader.Id,
-                Selected = selected.Select(unit => unit.DeploymentMember.Id).ToArray(),
+                Selected = selected.Select(unit => unit.DeploymentMember.Id).ToArray(), Groups = groups,
                 Members = units.Select(unit => StateFor(unit.DeploymentMember).CaptureMember(unit.Navigation)).ToArray(),
                 Supplies = CaptureCrates(TrainingSupplies, floor),
                 Reveals = Reveals.CaptureReveal(Clock), BurnExercise = BurnExercise.Capture(), BioExercises = BioExercises.Capture()
@@ -153,6 +156,16 @@ namespace TaskForce.Rts
             if (saved.Selected.Any(id => !roster.states.TryGetValue(id, out var selected) || selected.PracticeInactive) ||
                 !roster.states.TryGetValue(saved.Inspected, out var inspected) ||
                 !roster.states.TryGetValue(saved.Leader, out var leader)) return null;
+            if (saved.Groups != null)
+            {
+                var validGroupIds = new HashSet<string>(roster.states.Keys.Select(DevelopmentMemberKey), StringComparer.Ordinal);
+                var slots = new HashSet<int>();
+                foreach (var group in saved.Groups)
+                    if (group == null || group.slot is < 0 or >= ShortcutBindings.GroupCount || !slots.Add(group.slot) ||
+                        group.members is not { Length: > 0 } ||
+                        group.members.Distinct(StringComparer.Ordinal).Count() != group.members.Length ||
+                        !group.members.All(validGroupIds.Contains)) return null;
+            }
             roster.Formation.TeamName = saved.TeamName;
             roster.Formation.SetLeader(leader.Member);
             roster.Selected = inspected;
@@ -259,6 +272,8 @@ namespace TaskForce.Rts
             return false;
         }
 
+        internal static string DevelopmentMemberKey(int id) => id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
         private static bool UniqueId(string id, HashSet<Guid> ids) =>
             Guid.TryParseExact(id, "N", out var key) && key != Guid.Empty && ids.Add(key);
     }
@@ -290,7 +305,7 @@ namespace TaskForce.Rts
             MedicalRemaining = MedicalRemaining,
             GeneralJumpRemaining = movement.GeneralJumpRemaining(clock), ActionLockRemaining = DevelopmentActionLockRemaining,
             Injuries = developmentInjuries.CaptureInjuries(clock), HealthLossByType = classifiedHealthLoss?.ToArray(),
-            Position = movement.transform.position, Destination = movement.Destination,
+            Position = movement.transform.position, Destination = movement.Destination, QueuedMoves = QueuedMoves.ToArray(),
             Moving = movement.HasDestination, Sprint = movement.SprintRequested, Stamina = Stamina
         };
 
@@ -298,7 +313,8 @@ namespace TaskForce.Rts
             DevelopmentRole design, float stamina, Func<string, ItemDefinition> resolve, HashSet<Guid> ids,
             Func<Vector3, bool> validPoint, double trainingElapsed)
         {
-            if (!row.AutomaticPickup.Valid || (row.AutomaticPickupTravel && !row.Moving) ||
+            if ((row.QueuedMoves != null && !row.QueuedMoves.All(validPoint)) ||
+                !row.AutomaticPickup.Valid || (row.AutomaticPickupTravel && !row.Moving) ||
                 !ClassifiedHealthLoss.Valid(row.HealthLossByType) || !CheckpointNumber.Time(row.GeneralJumpRemaining) ||
                 row.GeneralJumpRemaining > UnitNavigation.GeneralJumpCooldownSeconds) return null;
             if (!float.IsFinite(row.Stamina) || row.Stamina < 0 || !CheckpointNumber.Time(row.FloorMoveRemaining) ||
@@ -351,6 +367,8 @@ namespace TaskForce.Rts
                 !state.RestoreMedicEffects(row.MedicEffects) || !state.RestoreBarricadeRecharge(row.BarricadeRecharge) ||
                 !state.RestoreScoutSupport(row) || !state.RestoreDevelopmentTraits(row.DevelopmentTraits)) return null;
             if (!state.TryRestoreGrowth(row)) return null;
+            if (row.QueuedMoves != null)
+                foreach (var point in row.QueuedMoves) state.QueuedMoves.Enqueue(point);
             state.floorMoveReadyAt = row.FloorMoveRemaining;
             return state;
         }

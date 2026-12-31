@@ -107,6 +107,7 @@ namespace TaskForce.Rts
             if (DevelopmentTrainingPaused || DevelopmentSkillMember is not { } state) return false;
             var unit = selection.Selected[0];
             if (!state.MarkInactiveForPractice()) return false;
+            state.QueuedMoves.Clear();
             ClearDevelopmentPointAim();
             CancelSelectedDevelopmentItems();
             CancelDevelopmentBoarding(stop: true);

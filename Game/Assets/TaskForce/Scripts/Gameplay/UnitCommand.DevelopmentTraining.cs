@@ -12,6 +12,7 @@ namespace TaskForce.Rts
         private readonly Dictionary<SquadUnit, (Vector3 Position, int Floor, float WalkSpeed, float StaminaBonus,
             SquadMemberCheckpoint Movement)> trainingOriginals = new();
         private float previousTrainingTimeScale;
+        private SquadGroupCheckpoint[] preTrainingGroups;
         internal bool DevelopmentMode => DevelopmentQaRequested || developmentPanel != null;
         internal bool DevelopmentTrainingActive => trainingRoster != null;
         internal bool DevelopmentTrainingPaused => DevelopmentTrainingActive && Time.timeScale <= 0;
@@ -34,7 +35,7 @@ namespace TaskForce.Rts
             return true;
         }
         internal float DevelopmentExplorationRange => TrainingEnvironment?.ExplorationRange(
-            selection.Selected.Count == 1 ? selection.Selected[0].SightFloor : 1,
+            selection.Selected.Count > 0 ? selection.Selected[0].SightFloor : 1,
             DevelopmentSkillMember?.NightSightBonus ?? 0, DevelopmentSkillMember?.DevelopmentLeaderAura.Sight ?? 0) ?? 0;
 
         internal void SetDevelopmentTrainingPaused(bool paused)
@@ -48,8 +49,13 @@ namespace TaskForce.Rts
             Time.timeScale = paused || TrainingExpedition?.Rescue.Result != null ? 0f : 1f;
         }
         private bool HasDevelopmentMap => DevelopmentMode && IsMapPreview;
-        internal DevelopmentRosterMember DevelopmentSkillMember => selection.Selected.Count == 1
+        internal DevelopmentRosterMember DevelopmentSkillMember => selection.Selected.Count > 0
             ? trainingRoster?.StateFor(selection.Selected[0].DeploymentMember) : null;
+
+        internal void CycleDevelopmentActiveMember()
+        {
+            if (DevelopmentMapOrdersAvailable) selection.CycleSelectedFirst();
+        }
 
         internal bool ReadDevelopmentSkillInput(bool investment, bool cancel, GrowthSkill? slot) =>
             developmentPanel?.HandleSkillInput(investment, cancel, slot) == true;
@@ -77,10 +83,10 @@ namespace TaskForce.Rts
         internal bool DevelopmentPointerOverPanel(Vector2 position) =>
             developmentPanel?.ContainsPointer(position) == true || developmentPanel?.IsOverDevelopmentMap(position) == true;
 
-        internal void ReadDevelopmentMapClick(Vector2 position, bool select, bool move, RtsCameraController camera)
+        internal void ReadDevelopmentMapClick(Vector2 position, bool select, bool move, RtsCameraController camera, bool queued)
         {
             if (developmentPanel?.IsOverDevelopmentMap(position) == true)
-                developmentPanel.ReadDevelopmentMapClick(position, select, move, camera);
+                developmentPanel.ReadDevelopmentMapClick(position, select, move, camera, queued);
         }
 
         internal DevelopmentRosterPanel OpenDevelopmentRoster()
@@ -136,6 +142,8 @@ namespace TaskForce.Rts
             }
 
             selection.Clear();
+            preTrainingGroups = selection.CaptureGroups();
+            selection.ClearGroups();
             trainingRoster = roster;
             developmentEnvironmentParts = new DevelopmentEnvironmentPartSession(gameObject.scene);
             DevelopmentBoardingStatus = null;
@@ -197,6 +205,36 @@ namespace TaskForce.Rts
         internal bool IsDevelopmentMemberSelected(SquadFormation.Member member) =>
             selection.Selected.Any(unit => unit.DeploymentMember == member);
 
+        internal void AdvanceDevelopmentQueuedMoves()
+        {
+            if (!DevelopmentTrainingActive || DevelopmentTrainingPaused) return;
+            foreach (var unit in trainingUnits)
+            {
+                if (!unit.isActiveAndEnabled || unit.HasExtracted ||
+                    trainingRoster.StateFor(unit.DeploymentMember) is not { Health: > 0, PracticeInactive: false } member ||
+                    member.QueuedMoves.Count == 0 || member.Inventory.IsUsing ||
+                    !unit.Navigation.PathFinished(out _)) continue;
+                var point = member.QueuedMoves.Dequeue();
+                if (TryQueuedMove(unit.Navigation, point, 0, ordinaryTravel: true, movementFloors: DevelopmentSupplyFloors))
+                    OnDevelopmentMovementAccepted(unit, keepQueuedMoves: true);
+                else developmentPanel?.ReportDevelopmentQueuedMoveFailure(member.Member.Name);
+            }
+        }
+
+        private bool CancelSelectedDevelopmentQueuedMoves()
+        {
+            bool cancelled = false;
+            foreach (var unit in selection.Selected)
+            {
+                var queue = trainingRoster.StateFor(unit.DeploymentMember).QueuedMoves;
+                if (queue.Count == 0) continue;
+                queue.Clear();
+                unit.Navigation.Stop();
+                cancelled = true;
+            }
+            return cancelled;
+        }
+
         internal void ToggleDevelopmentSprint()
         {
             if (!DevelopmentTrainingActive || DevelopmentTrainingPaused) return;
@@ -253,6 +291,8 @@ namespace TaskForce.Rts
                 movement.SetStaminaBonus(baseline.StaminaBonus);
                 movement.RestoreMovementState(baseline.Movement, Time.timeAsDouble);
             }
+            selection.RestoreGroups(preTrainingGroups, id => selection.Units.First(unit => unit.UnitId == id));
+            preTrainingGroups = null;
             trainingOriginals.Clear();
             trainingUnits.Clear();
             developmentLeaderUnit = null;

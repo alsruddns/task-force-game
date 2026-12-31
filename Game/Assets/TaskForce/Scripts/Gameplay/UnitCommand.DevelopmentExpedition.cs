@@ -63,8 +63,9 @@ namespace TaskForce.Rts
             }
         }
 
-        private void OnDevelopmentMovementAccepted(SquadUnit unit)
+        private void OnDevelopmentMovementAccepted(SquadUnit unit, bool keepQueuedMoves = false)
         {
+            if (!keepQueuedMoves) trainingRoster.StateFor(unit.DeploymentMember).QueuedMoves.Clear();
             CancelDevelopmentItems(unit);
             if (TrainingExpedition?.CancelApproach(unit.DeploymentMember.Id) == true)
                 DevelopmentBoardingStatus = SkillResult.Cancelled;
@@ -96,6 +97,7 @@ namespace TaskForce.Rts
                 !SameDevelopmentInventoryFloor(unit.transform.position, site) || !unit.Navigation.CanReachDirectly(site) ||
                 !expedition.Board(unit.DeploymentMember.Id)) return false;
 
+            trainingRoster.StateFor(unit.DeploymentMember).QueuedMoves.Clear();
             HideBoardedDevelopmentUnit(unit);
             expedition.Resolve(trainingRoster);
             if (expedition.Rescue.Result != null) AdvanceDevelopmentExpedition();

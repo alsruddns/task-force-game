@@ -63,6 +63,9 @@ namespace TaskForce.Rts
             message = null;
         }
 
+        internal void ReportDevelopmentQueuedMoveFailure(string member) =>
+            message = $"{member} · {UiText.Get("NoRoute")}";
+
         private void Update()
         {
             if (investmentOwner != null && !InvestmentOpen) investmentOwner = null;
@@ -72,6 +75,7 @@ namespace TaskForce.Rts
                 command.AdvanceDevelopmentExpedition();
                 if (!command.DevelopmentTrainingPaused)
                 {
+                    command.AdvanceDevelopmentQueuedMoves();
                     command.AdvanceDevelopmentInstallations(Time.deltaTime);
                     command.AdvanceDevelopmentRevival();
                     command.AdvanceDevelopmentRadio();

@@ -69,7 +69,7 @@ namespace TaskForce.Rts
                 additionalBlocker: developmentEnvironmentParts?.PassageBlocker) ||
             DevelopmentSupplyFloors?.BlocksSight(origin, point) == true;
 
-        internal bool MoveFromDevelopmentMap(Vector2 world)
+        internal bool MoveFromDevelopmentMap(Vector2 world, bool queued = false)
         {
             if (!DevelopmentMapOrdersAvailable || selection.Selected.Count == 0) return false;
             if (!MapRoute.TryGround(world, out var point) || !DevelopmentPointInMap(point))
@@ -77,7 +77,7 @@ namespace TaskForce.Rts
                 RejectInvalidDestination();
                 return false;
             }
-            return MoveSelected(point).MovedCount > 0;
+            return (queued ? QueueSelectedMove(point) : MoveSelected(point)).MovedCount > 0;
         }
     }
 }

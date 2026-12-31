@@ -147,6 +147,7 @@ namespace TaskForce.Rts
         internal SquadFormation.Member Member { get; }
         internal DevelopmentRole Design { get; }
         internal UnitInventory Inventory { get; private set; }
+        internal Queue<UnityEngine.Vector3> QueuedMoves { get; } = new();
         internal UnitProgression Progression { get; private set; }
         internal DevelopmentLogistics Logistics => logistics;
         internal double Clock => clock;

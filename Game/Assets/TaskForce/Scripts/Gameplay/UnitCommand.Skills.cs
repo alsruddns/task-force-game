@@ -211,6 +211,7 @@ namespace TaskForce.Rts
 
         internal bool CancelSelectedQueuedMoves()
         {
+            if (DevelopmentTrainingActive) return CancelSelectedDevelopmentQueuedMoves();
             bool any = false;
             foreach (var unit in selection.Selected)
             {
@@ -226,7 +227,8 @@ namespace TaskForce.Rts
         }
 
         internal MoveCommandResult QueueSelectedMove(Vector3 target) =>
-            IsMapPreview && AcceptsWorldInput ? MoveFormation(target, queued: true) : default;
+            IsMapPreview && (DevelopmentTrainingActive ? DevelopmentMapOrdersAvailable : AcceptsWorldInput)
+                ? MoveFormation(target, queued: true) : default;
 
         private bool TryQueuedMove(UnitNavigation navigation, Vector3 target, float range, bool requireContact = false, bool ordinaryTravel = false,
             MapFloorRules movementFloors = null)
