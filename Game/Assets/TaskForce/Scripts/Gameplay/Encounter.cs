@@ -826,6 +826,7 @@ namespace TaskForce.Rts
         }
         private void OnDestroy()
         {
+            if (explorationShade != null) Destroy(explorationShade);
             Destroy(skin);
             Destroy(installationMaterial);
         }

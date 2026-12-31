@@ -170,6 +170,9 @@ namespace TaskForce.Rts
         [Min(1f)] public float floorHeight = 5f;
         [Min(.1f)] public float previewPlacementWidth = 2f;
 
+        [Range(24, 96)] public int explorationShadeCells = 64;
+        [Min(.2f)] public float explorationShadeRefreshSeconds = .5f;
+
         public Rect Bounds => new(-Width * .5f, -Width * .5f, Width, Width);
 
         public static string WaveId(int index) => $"wave-{index + 1:00}";

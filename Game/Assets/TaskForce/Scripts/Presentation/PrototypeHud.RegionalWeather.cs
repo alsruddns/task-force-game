@@ -13,15 +13,7 @@ namespace TaskForce.Rts
         private RectTransform disasterMap, mapDistrict, mapEvacuation, mapCameraArea, mapCameraDot;
         private Canvas mapCanvas;
         private RadioSurveyMapGraphic mapSurvey;
-        [SerializeField, Range(24, 96)] private int minimapSightCells = 64;
-        [SerializeField, Min(.2f)] private float minimapSightRefreshSeconds = .5f;
         private RawImage mapSight;
-        private Texture2D mapSightTexture;
-        private bool[] mapSightSamples;
-        private Color32[] mapSightPixels;
-        private Encounter mapSightEncounter;
-        private double nextMapSightRefresh;
-        private static readonly Color32 UnseenMapTint = new(8, 13, 17, 188);
         private Text mapTitle, regionalAlert;
         private bool mapTitleKorean;
         internal const float MinimapActiveMemberSize = 7f;
@@ -304,15 +296,12 @@ namespace TaskForce.Rts
             bool visible = encounter != null && !encounter.MatchEnded && command.Display.Shows(HudDisplay.Minimap);
             disasterMap.gameObject.SetActive(visible);
             if (!visible || !command.AcceptsWorldInput) CloseMapNotes();
-            if (!visible)
-            {
-                mapSightEncounter = null;
-                return;
-            }
+            if (!visible) return;
             RefreshMapNoteMarks();
 
             var bounds = command.MinimapLayout.Bounds;
-            RefreshMapSight(encounter, bounds);
+            var shade = encounter.ReadExplorationShade();
+            if (mapSight.texture != shade) mapSight.texture = shade;
             mapSurvey.Show(bounds, encounter.ActiveRadioSurveys(Time.timeAsDouble));
             var canvas = (RectTransform)disasterMap.parent;
             float size = MinimapSize(canvas.rect.width);
@@ -356,46 +345,6 @@ namespace TaskForce.Rts
             if (mapEvacuation.gameObject.activeSelf)
                 SetMapMarker(mapEvacuation, MapCoordinates(bounds, MapRoute.Flat(rescue.Value)), 8);
             RefreshMinimapCamera(bounds);
-        }
-
-        private void RefreshMapSight(Encounter encounter, Rect bounds)
-        {
-            int size = Mathf.Clamp(minimapSightCells, 24, 96);
-            bool resize = mapSightTexture == null || mapSightTexture.width != size;
-            bool rebuild = resize || mapSightEncounter != encounter;
-            double refreshClock = Time.unscaledTimeAsDouble;
-            if (!rebuild && refreshClock < nextMapSightRefresh) return;
-
-            nextMapSightRefresh = refreshClock + Mathf.Max(.2f, minimapSightRefreshSeconds);
-            mapSightEncounter = encounter;
-            if (resize)
-            {
-                if (mapSightTexture != null) Destroy(mapSightTexture);
-                mapSightTexture = new Texture2D(size, size, TextureFormat.RGBA32, mipChain: false)
-                {
-                    name = "Map01 ground exploration shade", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp
-                };
-                mapSight.texture = mapSightTexture;
-                mapSightSamples = new bool[size * size];
-                mapSightPixels = new Color32[size * size];
-            }
-
-            encounter.SampleGroundExploration(bounds, size, mapSightSamples, Time.timeAsDouble);
-            bool changed = rebuild;
-            for (int i = 0; i < mapSightSamples.Length; i++)
-            {
-                var color = mapSightSamples[i] ? new Color32(0, 0, 0, 0) : UnseenMapTint;
-                changed |= color.a != mapSightPixels[i].a;
-                mapSightPixels[i] = color;
-            }
-            if (!changed) return;
-            mapSightTexture.SetPixels32(mapSightPixels);
-            mapSightTexture.Apply(updateMipmaps: false);
-        }
-
-        private void OnDestroy()
-        {
-            if (mapSightTexture != null) Destroy(mapSightTexture);
         }
 
         private void RefreshMinimapCamera(Rect bounds)

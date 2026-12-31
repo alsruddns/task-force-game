@@ -64,6 +64,7 @@ namespace TaskForce.Rts
                 staged.MapNotes.Restore(saved.mapNotes);
                 TeamName = saved.squad.teamName;
                 ActiveEncounter = staged;
+                staged.BindExplorationCamera(GetComponent<RtsInputController>()?.CameraController?.ViewCamera);
                 staged.AttachEncyclopedia(profile, settings.supplies);
                 GetComponent<RtsInputController>()?.CameraController?.RestoreMatchPose(saved.cameraPose);
                 encounterStarted = true;

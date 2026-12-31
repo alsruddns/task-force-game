@@ -231,7 +231,11 @@ namespace TaskForce.Rts
                 enableRoaming: settings.enableRoaming, enableEvacuation: settings.enableEvacuation,
                 profile: account, isolatedSettlement: isolated, difficulty: difficulty, scheduledLootQa: scheduledLootQa,
                 scheduledGearQa: scheduledGearQa, scheduledSeatQa: scheduledSeatQa, isolatedRoleRoster: isolatedRoster);
-            if (HasMapSettlement) ActiveEncounter.AttachEncyclopedia(account, settings.supplies);
+            if (HasMapSettlement)
+            {
+                ActiveEncounter.BindExplorationCamera(GetComponent<RtsInputController>()?.CameraController?.ViewCamera);
+                ActiveEncounter.AttachEncyclopedia(account, settings.supplies);
+            }
             return true;
         }
 

@@ -13,6 +13,139 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01SquadCheckpointTests
     {
         [UnityTest]
+        public IEnumerator WorldAndMinimapShareRestoredLightSightShade()
+        {
+            const string scene = "Map01";
+            var profile = new TraitProfile();
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            Assert.That(Map01Probe.SetEnvironmentFixture(encounter, true, WeatherKind.Clear), Is.True);
+            var actor = command.SquadMembers.Single();
+            var pad = Map01Probe.CampfirePad;
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(actor, pad, Vector3.back), Is.True);
+            var item = new ItemInstance(InventoryCatalog.FindPickup("placed-light"));
+            Assert.That(actor.Inventory.TryStore(item), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(actor, false);
+            Assert.That(command.PlaceInventoryFlare(actor, 0, item, pad), Is.EqualTo(SupplyActionResult.Installing));
+            encounter.AdvanceInstallations(Time.timeAsDouble + 5, .01f);
+            var lamp = encounter.Installations.Single(site => site.Kind == InstallationKind.Light);
+            Guid lampId = lamp.EntityId;
+
+            float originalScale = Time.timeScale;
+            try
+            {
+                Time.timeScale = 0;
+                yield return new WaitForSecondsRealtime(.6f);
+                var before = encounter.ReadExplorationShade().GetPixels32();
+                Assert.That(lamp.LightOn, Is.False);
+                lamp.ToggleLight();
+                yield return new WaitForSecondsRealtime(.6f);
+                var shade = encounter.ReadExplorationShade();
+                var after = shade.GetPixels32();
+                int litCell = Array.FindIndex(after, color => color.a == 0);
+                var newlyLit = Enumerable.Range(0, after.Length).Where(i => before[i].a != 0 && after[i].a == 0).ToArray();
+                Assert.That(litCell, Is.GreaterThanOrEqualTo(0));
+                Assert.That(newlyLit, Is.Not.Empty);
+                var image = GameObject.Find("Minimap exploration shade").GetComponent<RawImage>();
+                Assert.That(image.texture, Is.SameAs(shade));
+                Assert.That(image.raycastTarget, Is.False);
+
+                var cameraController = command.GetComponent<RtsInputController>().CameraController;
+                var camera = cameraController.ViewCamera;
+                Assert.That(camera.GetComponent<Map01ExplorationCamera>().Encounter, Is.SameAs(encounter));
+                var pose = cameraController.CaptureMatchPose();
+                pose.focus = MapRoute.Flat(pad);
+                pose.zoom = 260;
+                cameraController.RestoreMatchPose(pose);
+                Assert.That(encounter.CaptureCheckpoint(out var checkpoint), Is.EqualTo(CheckpointStatus.Ok));
+                var saved = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(checkpoint));
+                yield return SceneManager.LoadSceneAsync(scene);
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeDiagnostic(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+                encounter = command.ActiveEncounter;
+                lamp = encounter.Installations.Single(site => site.EntityId == lampId);
+                Assert.That(lamp.LightOn, Is.True);
+                var restoredShade = encounter.ReadExplorationShade();
+                var restored = restoredShade.GetPixels32();
+                Assert.That(newlyLit.All(i => restored[i].a == 0), Is.True);
+                var restoredCamera = command.GetComponent<RtsInputController>().CameraController.ViewCamera;
+                var binding = restoredCamera.GetComponent<Map01ExplorationCamera>();
+                Assert.That(binding.Encounter, Is.SameAs(encounter));
+                yield return null;
+                Assert.That(GameObject.Find("Minimap exploration shade").GetComponent<RawImage>().texture,
+                    Is.SameAs(restoredShade));
+
+                if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
+                    VerifyWorldShadePixels(restoredCamera, binding);
+
+                lamp.ToggleLight();
+                yield return new WaitForSecondsRealtime(.6f);
+                var switchedOff = encounter.ReadExplorationShade().GetPixels32();
+                Assert.That(newlyLit.All(i => switchedOff[i].a != 0), Is.True);
+            }
+            finally
+            {
+                Time.timeScale = originalScale;
+            }
+        }
+
+        private static void VerifyWorldShadePixels(Camera camera, Map01ExplorationCamera binding)
+        {
+            const int width = 960, height = 540;
+            var renderTarget = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
+            var image = new Texture2D(width, height, TextureFormat.RGB24, mipChain: false);
+            var oldTarget = camera.targetTexture;
+            var previousActive = RenderTexture.active;
+            var encounter = binding.Encounter;
+            try
+            {
+                Assert.That(renderTarget.Create(), Is.True);
+                camera.targetTexture = renderTarget;
+                var request = new UnityEngine.Rendering.RenderPipeline.StandardRequest { destination = renderTarget };
+                Assert.That(UnityEngine.Rendering.RenderPipeline.SupportsRenderRequest(camera, request), Is.True);
+                binding.Encounter = null;
+                var unshaded = Capture();
+                binding.Encounter = encounter;
+                var shaded = Capture();
+                int unchanged = 0, darker = 0;
+                for (int i = 0; i < shaded.Length; i++)
+                {
+                    int oldValue = unshaded[i].r + unshaded[i].g + unshaded[i].b;
+                    int newValue = shaded[i].r + shaded[i].g + shaded[i].b;
+                    if (Math.Abs(oldValue - newValue) < 5 && oldValue > 30) unchanged++;
+                    if (oldValue - newValue > 20) darker++;
+                }
+                Assert.That(unchanged, Is.GreaterThan(shaded.Length / 20));
+                Assert.That(darker, Is.GreaterThan(shaded.Length / 20));
+                string evidence = Environment.GetEnvironmentVariable("TF_MAP01_SHADE_CAPTURE");
+                if (!string.IsNullOrEmpty(evidence)) File.WriteAllBytes(evidence, image.EncodeToPNG());
+
+                Color32[] Capture()
+                {
+                    UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(camera, request);
+                    RenderTexture.active = renderTarget;
+                    image.ReadPixels(new Rect(0, 0, width, height), 0, 0, recalculateMipMaps: false);
+                    return image.GetPixels32();
+                }
+            }
+            finally
+            {
+                binding.Encounter = encounter;
+                RenderTexture.active = previousActive;
+                camera.targetTexture = oldTarget;
+                renderTarget.Release();
+                UnityEngine.Object.Destroy(renderTarget);
+                UnityEngine.Object.Destroy(image);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MinimapUsesLiveGroundSightAndReplacesRemovedSupplyMarkers()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
