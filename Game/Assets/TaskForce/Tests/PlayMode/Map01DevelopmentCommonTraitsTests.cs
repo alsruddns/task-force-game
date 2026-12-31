@@ -13,6 +13,69 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentCommonTraitsTests
     {
         [UnityTest]
+        public IEnumerator IsolatedInitialSuppliesAndSupportCooldownContinueWithoutReissue()
+        {
+            var profile = new TraitProfile();
+            float previousScale = Time.timeScale;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.DeployIsolatedRoleRoster(new[] { ClassSkills.Rifleman, ClassSkills.Rifleman }, 0, profile,
+                    new[] { (CommonTrait.InitialSupplies, CommonTrait.CoolJudgment), (CommonTrait.None, CommonTrait.None) }), Is.True);
+                yield return null;
+                var recipient = command.SquadMembers[0];
+                var actor = recipient.GetComponent<Combatant>();
+                var encounter = command.ActiveEncounter;
+                var crates = encounter.SupplyCrates.Where(crate => crate.Source == SupplySource.InitialSuppliesQa).ToArray();
+                Assert.That(crates.Select(crate => crate.MarkerItem.Definition.Id), Is.EquivalentTo(
+                    new[] { "ammo.box", "treatment", "infection-cure", "flare", "energy", "barricade" }));
+                Assert.That(crates.All(crate => crate.Position == recipient.transform.position && crate.ItemCount == 1), Is.True);
+                Assert.That(crates.Single(crate => crate.MarkerItem.Definition.Id == "ammo.box").MarkerItem.BoxCount, Is.EqualTo(15));
+                Assert.That(recipient.Inventory.ItemsAt(0), Is.Empty);
+
+                var energyCrate = crates.Single(crate => crate.MarkerItem.Definition.Id == "energy");
+                var itemId = energyCrate.MarkerItem.InstanceId;
+                Assert.That(encounter.TakeTargetedSupply(recipient, energyCrate, energyCrate.Revision), Is.EqualTo(SupplyActionResult.Collected));
+                Assert.That(recipient.Inventory.At(0).InstanceId, Is.EqualTo(itemId));
+                command.GetComponent<UnitSelection>().SelectSingle(recipient, false);
+                Assert.That(recipient.Progression.InvestSkill(GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+                var skill = SkillCatalog.SelfAid;
+                double previousEnergy = actor.Energy;
+                Assert.That(command.UseSkill(recipient, skill, default, false), Is.EqualTo(SkillResult.NoBenefit));
+                Assert.That(actor.Energy, Is.EqualTo(previousEnergy));
+                Assert.That(actor.TryApplyInjury(Injury.Minor, Time.timeAsDouble), Is.True);
+                Assert.That(command.UseSkill(recipient, skill, default, false), Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.Energy, Is.EqualTo(previousEnergy - 20));
+                double cooldown = recipient.SkillOrders.Read(skill, Time.timeAsDouble).Seconds;
+                Assert.That(cooldown, Is.EqualTo(27).Within(.001));
+
+                Time.timeScale = 0;
+                yield return null;
+                Assert.That(recipient.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.EqualTo(cooldown));
+                Assert.That(encounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var saved = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(checkpoint));
+                var expectedGroundIds = crates.Where(crate => crate != energyCrate).Select(crate => crate.EntityId).ToArray();
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+                recipient = command.SquadMembers[0];
+                Assert.That(recipient.Inventory.At(0).InstanceId, Is.EqualTo(itemId));
+                Assert.That(recipient.Inventory.At(0).Owner, Is.SameAs(recipient.Inventory));
+                Assert.That(command.ActiveEncounter.SupplyCrates.Where(crate => crate.Source == SupplySource.InitialSuppliesQa)
+                    .Select(crate => crate.EntityId), Is.EquivalentTo(expectedGroundIds));
+                Assert.That(recipient.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.EqualTo(cooldown).Within(.001));
+                Assert.That(recipient.GetComponent<Combatant>().Energy, Is.EqualTo(previousEnergy - 20));
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator IsolatedSupplyAndResourceTraitsRestoreTheirOwnersAndCaps()
         {
             var profile = new TraitProfile();

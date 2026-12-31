@@ -106,10 +106,13 @@ namespace TaskForce.Rts
                             result, checkpoint.waves, now)) return false;
                 }
             var survivingScheduled = new Dictionary<string, int>(StringComparer.Ordinal);
+            var survivingInitial = new Dictionary<string, int>(StringComparer.Ordinal);
+            int initialRecipients = IsolatedRoleRoster
+                ? squadMembers.Count(member => member.Traits.Equipped(CommonTrait.InitialSupplies)) : 0;
             foreach (var supply in saved.supplies)
             {
-                if (supply.source == SupplySource.InitialSuppliesQa || !CheckpointPoint(supply.position, supply.floor))
-                    return false;
+                if (!CheckpointPoint(supply.position, supply.floor)) return false;
+                if (supply.source == SupplySource.InitialSuppliesQa && initialRecipients == 0) return false;
                 if (supply.source == SupplySource.ScheduledFarmQa)
                 {
                     if (result.ScheduledLoot == null || !ValidScheduledGroundBundle(supply)) return false;
@@ -126,6 +129,15 @@ namespace TaskForce.Rts
                     var item = items[i] = ItemInstance.FromCheckpoint(supply.items[i], resolve, itemIds, now, heldBonus);
                     if (item == null || (i > 0 && !items[0].Definition.SameDefinition(item.Definition))) return false;
                 }
+                if (supply.source == SupplySource.InitialSuppliesQa)
+                {
+                    if (!InitialSupplyReward.ValidCrate(supply, items)) return false;
+                    var id = items[0].Definition.Id;
+                    survivingInitial.TryGetValue(id, out int remaining);
+                    if (remaining >= initialRecipients) return false;
+                    survivingInitial[id] = remaining + 1;
+                }
+
                 var kind = items[0].Definition.Kind;
                 if (supply.storage == SupplyStorage.Equipment ? kind is not (ItemKind.Primary or ItemKind.Armor) :
                     supply.storage == SupplyStorage.Treatment ? !items[0].Definition.IsSupply :

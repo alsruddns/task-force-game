@@ -685,8 +685,16 @@ namespace TaskForce.Rts
         internal double CooldownFor(SkillDefinition skill, SkillRankData rank, double now)
         {
             if (skill == ClassSkills.EngineerCompanion) return rank.Cooldown;
-            return rank.Cooldown > 0 ? Math.Max(1, actor.EffectiveSkillCooldown(rank.Cooldown) * actor.SkillCooldownFactorAt(now)) : 0;
+            double traitFactor = UsesOrdinarySupportCooldown(skill.Id) ? actor.RunTraits?.SupportCooldownMultiplier ?? 1 : 1;
+            return rank.Cooldown > 0
+                ? Math.Max(1, actor.EffectiveSkillCooldown(rank.Cooldown) * actor.SkillCooldownFactorAt(now) * traitFactor)
+                : 0;
         }
+
+        private static bool UsesOrdinarySupportCooldown(string id) => id is
+            "self-aid" or SkillCatalog.GroupFirstAidId or ClassSkills.FirstAidId or "medic-infection-aid" or
+            ClassSkills.ResurrectionId or "engineer-barricade" or ClassSkills.RadioNetworkId or "radio-map-survey" or
+            ClassSkills.RadioSupplyId or "training-flare" or "training-binoculars";
 
         private SkillRecharge Recharge(SkillDefinition skill, SkillRankData data, double now)
         {

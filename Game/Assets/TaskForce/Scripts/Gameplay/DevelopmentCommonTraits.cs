@@ -1,10 +1,7 @@
 namespace TaskForce.Rts
 {
-    internal sealed partial class DevelopmentRoster
+    internal static class InitialSupplyReward
     {
-        internal bool CanEditDevelopmentTraits => !Started && Environment == null;
-        private bool initialSuppliesIssued;
-
         // These IDs resolve through the same catalog used by pickup and checkpoint restore.
         private static readonly (string Id, int QuantityIndex)[] InitialSupplyItems =
         {
@@ -16,29 +13,23 @@ namespace TaskForce.Rts
             (int)ApprovedCommonTraits.Value(CommonTrait.InitialSupplies, index);
         private static int InitialSupplyBoxCount => InitialSupplyQuantity(1);
 
-        internal void IssueInitialSupplies(System.Collections.Generic.IReadOnlyList<SquadUnit> units,
-            System.Func<string, ItemDefinition> resolve, float pickupDistance)
+        internal static SupplyCrate[] Create(UnityEngine.Vector3 position, System.Func<string, ItemDefinition> resolve, float pickupDistance)
         {
-            if (initialSuppliesIssued) return;
-            initialSuppliesIssued = true;
-            foreach (var unit in units)
+            var crates = new SupplyCrate[InitialSupplyItems.Length];
+            for (int i = 0; i < crates.Length; i++)
             {
-                if (StateFor(unit.DeploymentMember)?.HasDevelopmentTrait(CommonTrait.InitialSupplies) != true) continue;
-                var position = unit.transform.position;
-                foreach (var (id, quantityIndex) in InitialSupplyItems)
-                {
-                    var definition = resolve(id) ??
-                        throw new System.InvalidOperationException("Missing initial-supply item: " + id);
-                    var crate = SupplyCrate.CreateBundle(position, definition, InitialSupplyQuantity(quantityIndex),
-                        pickupDistance, SupplySource.InitialSuppliesQa);
-                    if (definition.Kind == ItemKind.MagazineBox)
-                        crate.FillInitialSupplyBoxes(InitialSupplyBoxCount);
-                    TrainingSupplies.Add(crate);
-                }
+                var (id, quantityIndex) = InitialSupplyItems[i];
+                var definition = resolve(id) ??
+                    throw new System.InvalidOperationException("Missing initial-supply item: " + id);
+                var crate = SupplyCrate.CreateBundle(position, definition, InitialSupplyQuantity(quantityIndex),
+                    pickupDistance, SupplySource.InitialSuppliesQa);
+                if (definition.Kind == ItemKind.MagazineBox) crate.FillInitialSupplyBoxes(InitialSupplyBoxCount);
+                crates[i] = crate;
             }
+            return crates;
         }
 
-        private static bool ValidInitialSupply(SupplyCheckpoint crate, ItemInstance[] items)
+        internal static bool ValidCrate(SupplyCheckpoint crate, ItemInstance[] items)
         {
             if (crate.storage != SupplyStorage.Loose || crate.revision != 0) return false;
             string id = items[0].Definition.Id;
@@ -47,6 +38,23 @@ namespace TaskForce.Rts
                     return items.Length == InitialSupplyQuantity(quantityIndex) &&
                         (id != "ammo.box" || System.Linq.Enumerable.All(items, item => item.BoxCount == InitialSupplyBoxCount));
             return false;
+        }
+
+    }
+
+    internal sealed partial class DevelopmentRoster
+    {
+        internal bool CanEditDevelopmentTraits => !Started && Environment == null;
+        private bool initialSuppliesIssued;
+
+        internal void IssueInitialSupplies(System.Collections.Generic.IReadOnlyList<SquadUnit> units,
+            System.Func<string, ItemDefinition> resolve, float pickupDistance)
+        {
+            if (initialSuppliesIssued) return;
+            initialSuppliesIssued = true;
+            foreach (var unit in units)
+                if (StateFor(unit.DeploymentMember)?.HasDevelopmentTrait(CommonTrait.InitialSupplies) == true)
+                    TrainingSupplies.AddRange(InitialSupplyReward.Create(unit.transform.position, resolve, pickupDistance));
         }
 
         internal bool SetDevelopmentTrait(DevelopmentRosterMember member, int slot, CommonTrait trait) =>

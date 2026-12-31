@@ -549,6 +549,13 @@ namespace TaskForce.Rts
                 }
             }
             if (restoring != null) return;
+            if (IsolatedRoleRoster)
+            {
+                var resolve = CheckpointItemLookup();
+                foreach (var actor in squadCombatants)
+                    if (actor.RunTraits.Equipped(CommonTrait.InitialSupplies))
+                        supplyCrates.AddRange(InitialSupplyReward.Create(actor.transform.position, resolve, equipmentPickupDistance));
+            }
             if (coreMatch && map != null) GenerateTreeVariants();
             int count = config.count;
             var args = System.Environment.GetCommandLineArgs();

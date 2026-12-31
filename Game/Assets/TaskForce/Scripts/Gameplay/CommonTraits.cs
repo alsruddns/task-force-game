@@ -120,7 +120,8 @@ namespace TaskForce.Rts
 
         internal static bool IsIsolatedMatchTrait(CommonTrait trait) => trait is
             CommonTrait.WeatherAdaptation or CommonTrait.NightOwl or CommonTrait.SupplyManagement or CommonTrait.Physical or
-            CommonTrait.EnergyCirculation or CommonTrait.LongMarch or CommonTrait.SteelHeart or CommonTrait.Vaccine;
+            CommonTrait.EnergyCirculation or CommonTrait.LongMarch or CommonTrait.SteelHeart or CommonTrait.Vaccine or
+            CommonTrait.CoolJudgment or CommonTrait.InitialSupplies;
 
         internal static string Id(CommonTrait trait) => Find(trait)?.Id ?? "";
 
@@ -356,6 +357,7 @@ namespace TaskForce.Rts
         internal float ShieldCapacityBonus => EquippedBalanceValue(CommonTrait.SteelHeart, 0);
         internal float StaminaCapacityBonus => EquippedBalanceValue(CommonTrait.LongMarch, 0);
         internal int SupplyStackBonus => (int)EquippedBalanceValue(CommonTrait.SupplyManagement, 0);
+        internal double SupportCooldownMultiplier => 1 - EquippedBalanceValue(CommonTrait.CoolJudgment, 0) / 100d;
 
         internal TraitRun(CommonTrait first, CommonTrait second)
         {

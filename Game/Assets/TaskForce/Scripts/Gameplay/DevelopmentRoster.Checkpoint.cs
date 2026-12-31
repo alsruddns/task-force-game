@@ -213,7 +213,7 @@ namespace TaskForce.Rts
                     var items = crate.items.Select(item => ItemInstance.FromCheckpoint(item, resolve, ids, 0, 0)).ToArray();
                     if (items.Any(item => item == null || !item.Definition.SameDefinition(items[0].Definition)) ||
                         (source == SupplySource.Fixed && !UnitCommand.DevelopmentFixedItem(items[0].Definition))) return false;
-                    if (crate.source == SupplySource.InitialSuppliesQa && !ValidInitialSupply(crate, items)) return false;
+                    if (crate.source == SupplySource.InitialSuppliesQa && !InitialSupplyReward.ValidCrate(crate, items)) return false;
                     if (crate.source == SupplySource.RadioSupport)
                     {
                         var definition = items[0].Definition;
