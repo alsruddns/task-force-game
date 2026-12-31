@@ -238,6 +238,7 @@ namespace TaskForce.Rts
                 if (selecting) CancelGesture();
                 return;
             }
+            if (keys?.escapeKey.wasPressedThisFrame == true && command.CancelDevelopmentInventoryDrop()) return;
             if (command.DevelopmentExperienceFocused) keys = null;
             if (ReadDevelopmentSkillKeys(keys))
             {
@@ -704,7 +705,7 @@ namespace TaskForce.Rts
                 command.ReadDevelopmentSkillInput(Pressed(keys, ShortcutAction.SkillInvestment), false, PressedSkillSlot(keys)));
 
         internal bool CancelDevelopmentTrainingGesture() =>
-            command.ReadDevelopmentSkillInput(false, true, null) || command.CancelDevelopmentJump() || command.CancelDevelopmentRemoval() || command.CancelDevelopmentInstallation() ||
+            command.CancelDevelopmentInventoryDrop() || command.ReadDevelopmentSkillInput(false, true, null) || command.CancelDevelopmentJump() || command.CancelDevelopmentRemoval() || command.CancelDevelopmentInstallation() ||
             command.CancelDevelopmentBioMarker() || command.CancelDevelopmentSupport() || command.CancelSelectedDevelopmentRevival() ||
             command.CancelDevelopmentSupply() || command.CancelDevelopmentRangeInspection() ||
             command.CancelDevelopmentItem() || command.CancelDevelopmentBoarding(stop: true) ||

@@ -13,6 +13,8 @@ namespace TaskForce.Rts
         private string message;
         private Vector2 rolesScroll, detailScroll;
         private bool showDevelopmentAutomaticPickup;
+        private (DevelopmentRosterMember Member, int Slot, Guid Item, bool Split)? trainingDrop;
+        private string trainingDropQuantity;
         private GUISkin skin;
         private bool korean, permanentNight, expeditionRequested;
         private static readonly GrowthSkill[] SkillSlots = { GrowthSkill.Q, GrowthSkill.W, GrowthSkill.E, GrowthSkill.R, GrowthSkill.Training };
@@ -33,6 +35,7 @@ namespace TaskForce.Rts
         private void ResetRoster()
         {
             investmentOwner = null;
+            CancelTrainingDrop();
             ResetTrainingExperienceInput();
             roster = new DevelopmentRoster(formation, baseStamina);
             message = null;
@@ -69,6 +72,10 @@ namespace TaskForce.Rts
         private void Update()
         {
             if (investmentOwner != null && !InvestmentOpen) investmentOwner = null;
+            if (trainingDrop is { } drop && (!Training || !Application.isFocused || command.DevelopmentTrainingPaused ||
+                InvestmentOpen || command.DevelopmentSkillMember != drop.Member || drop.Member.Inventory.IsUsing ||
+                !drop.Member.Inventory.MatchesSlotItem(drop.Slot, drop.Item)))
+                CancelTrainingDrop();
             if (Training && !command.DevelopmentTrainingPaused && Time.deltaTime > 0)
             {
                 roster.Advance(Time.deltaTime);
@@ -466,6 +473,7 @@ namespace TaskForce.Rts
                 GUILayout.Label($"{Local("체력 강화", "Health boost")} {member.HealthEnhancementRemaining:0.0}s");
             if (member.MobilityEnhancementRemaining > 0)
                 GUILayout.Label($"{Local("이동 강화", "Mobility boost")} {member.MobilityEnhancementRemaining:0.0}s");
+            DrawTrainingDropZone(member, eligible);
             for (int slot = 0; slot < inventory.Capacity; slot++)
             {
                 var item = inventory.At(slot);
@@ -475,8 +483,11 @@ namespace TaskForce.Rts
                     DrawMovementPracticeFrame(member, slot, item, eligible && !inventory.IsUsing, fieldStorage);
                     continue;
                 }
-                GUILayout.Label(EffectSlotContent($"{slot + 1}. {item.Definition.Id} ×{inventory.Quantity(slot)}",
-                    "", item.Definition.DamageClassification.Type, korean));
+                var slotLabel = EffectSlotContent($"{slot + 1}. {item.Definition.Id} ×{inventory.Quantity(slot)}",
+                    "", item.Definition.DamageClassification.Type, korean);
+                var slotRect = GUILayoutUtility.GetRect(slotLabel, GUI.skin.label);
+                GUI.Label(slotRect, slotLabel);
+                ReadTrainingDropSource(member, slot, item, eligible, slotRect);
                 GUILayout.BeginHorizontal();
                 bool medical = item.Definition.Effect == ItemEffect.Medical;
                 if (medical && member.MedicalKitCooldown(slot) is double cooldown && cooldown > 0)
@@ -494,6 +505,8 @@ namespace TaskForce.Rts
                 GUILayout.EndHorizontal();
                 DrawDevelopmentShare(slot, eligible && !inventory.IsUsing);
             }
+            if (trainingDropQuantity == null && Event.current.rawType == EventType.MouseUp)
+                CancelTrainingDrop();
             GUI.enabled = eligible;
             if (inventory.IsUsing && GUILayout.Button(Local("사용 취소", "Cancel item use"))) command.CancelDevelopmentItem();
             if (member.ItemUseResult.HasValue) GUILayout.Label(member.ItemUseResult.Value.ToString());
@@ -518,6 +531,66 @@ namespace TaskForce.Rts
                 }
             }
             GUI.enabled = true;
+        }
+
+        internal bool CancelTrainingDrop()
+        {
+            if (!trainingDrop.HasValue) return false;
+            trainingDrop = null;
+            trainingDropQuantity = null;
+            return true;
+        }
+
+        internal bool TrainingDropFieldFocused => trainingDropQuantity != null;
+
+        private void ReadTrainingDropSource(DevelopmentRosterMember member, int slot, ItemInstance item, bool eligible, Rect slotRect)
+        {
+            var inputEvent = Event.current;
+            if (!eligible || member.Inventory.IsUsing || (uint)slot >= UnitInventory.GeneralSlots ||
+                !UnitCommand.CanDropDevelopmentItem(item.Definition) || trainingDropQuantity != null ||
+                inputEvent.type != EventType.MouseDown || inputEvent.button != 0 ||
+                !slotRect.Contains(inputEvent.mousePosition))
+                return;
+            bool split = command.GetComponent<RtsInputController>().QueueModifierHeld;
+            trainingDrop = (member, slot, item.InstanceId, split);
+            inputEvent.Use();
+        }
+
+        private void DrawTrainingDropZone(DevelopmentRosterMember member, bool eligible)
+        {
+            GUILayout.Label(UiText.Get("InventoryDragHint", command.Display.Shortcuts.KeyLabel(ShortcutAction.QueueModifier)));
+            var label = new GUIContent(UiText.Get("InventoryDropStack"));
+            var area = GUILayoutUtility.GetRect(label, GUI.skin.box);
+            GUI.Box(area, label);
+            if (!eligible || trainingDrop is not { } drop || drop.Member != member) return;
+
+            var inputEvent = Event.current;
+            if (trainingDropQuantity == null && inputEvent.type == EventType.MouseUp && inputEvent.button == 0 &&
+                area.Contains(inputEvent.mousePosition))
+            {
+                int quantity = member.Inventory.Quantity(drop.Slot);
+                if (drop.Split && quantity > 1) trainingDropQuantity = "1";
+                else FinishTrainingDrop(quantity);
+                inputEvent.Use();
+                return;
+            }
+            if (trainingDropQuantity == null) return;
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(UiText.Get("InventoryQuantity"), GUILayout.ExpandWidth(false));
+            trainingDropQuantity = GUILayout.TextField(trainingDropQuantity, 3, GUILayout.Width(40));
+            if (GUILayout.Button(UiText.Get("InventoryConfirm")) && int.TryParse(trainingDropQuantity, out int amount))
+                FinishTrainingDrop(amount);
+            if (GUILayout.Button(UiText.Get("InventoryCancel"))) CancelTrainingDrop();
+            GUILayout.EndHorizontal();
+        }
+
+        private void FinishTrainingDrop(int quantity)
+        {
+            var drop = trainingDrop.Value;
+            CancelTrainingDrop();
+            message = UiText.Get(command.DropDevelopmentItem(drop.Slot, quantity, drop.Item)
+                ? "InventoryDropped" : "InventoryConfirmUnavailable");
         }
 
         internal static GameDamageType? RosterSkillDamageType(string roleId, DevelopmentRole design, GrowthSkill slot) =>

@@ -10,6 +10,47 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentEnvironmentInstallationTests
     {
         [UnityTest]
+        public IEnumerator SplitConsumableDropPreservesIdsThroughResumeAndPickup()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            Object.Destroy(command.GetComponent<FormationPanel>());
+            yield return null;
+
+            var panel = command.OpenDevelopmentRoster();
+            Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
+            Assert.That(panel.TryStartTraining(), Is.True);
+            var member = panel.Roster.Selected;
+            var unit = command.DevelopmentTrainingUnits[0];
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, Map01Probe.CampfirePad, Vector3.back), Is.True);
+
+            var definition = InventoryCatalog.FindPickup("energy");
+            var items = Enumerable.Range(0, 3).Select(_ => new ItemInstance(definition)).ToArray();
+            foreach (var item in items) Assert.That(member.Inventory.TryStore(item), Is.True);
+            var ids = items.Select(item => item.InstanceId).ToArray();
+
+            Assert.That(command.DropDevelopmentItem(0, 4, ids[0]), Is.False);
+            Assert.That(command.DropDevelopmentItem(0, 1, ids[1]), Is.False);
+            member.ApplyWeatherExposure(0, member.Energy);
+            Assert.That(command.UseDevelopmentItem(0), Is.EqualTo(SupplyActionResult.Treating));
+            Assert.That(command.DropDevelopmentItem(0, 2, ids[0]), Is.False);
+            Assert.That(command.CancelDevelopmentItem(), Is.True);
+            Assert.That(member.Inventory.ItemsAt(0).Select(item => item.InstanceId), Is.EqualTo(ids));
+
+            Assert.That(command.DropDevelopmentItem(0, 2, ids[0]), Is.True);
+            Assert.That(member.Inventory.At(0).InstanceId, Is.EqualTo(ids[2]));
+            var crate = command.DevelopmentDroppedGear.Single();
+            Assert.That(crate.ItemCount, Is.EqualTo(2));
+            Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+            Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+            Assert.That(command.DevelopmentDroppedGear.Single().EntityId, Is.EqualTo(crate.EntityId));
+            Assert.That(command.TakeDevelopmentSupply(), Is.EqualTo(SupplyActionResult.Collected));
+            Assert.That(command.DevelopmentDroppedGear, Is.Empty);
+            Assert.That(command.DevelopmentSkillMember.Inventory.ItemsAt(0).Select(item => item.InstanceId), Is.EquivalentTo(ids));
+        }
+
+        [UnityTest]
         public IEnumerator MovingReservedKitBeforeSavingDoesNotInvalidateTheCheckpoint()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

@@ -222,7 +222,8 @@ namespace TaskForce.Rts
                         bool armor = crate.storage == SupplyStorage.Equipment && definition.Kind == ItemKind.Armor &&
                             DevelopmentSupplySchedule.Allows(definition);
                         bool lockerContents = crate.storage == SupplyStorage.Loose && UnitCommand.DevelopmentStorageItem(definition) &&
-                            items.Length <= definition.CheckpointStackLimit;
+                            items.Length <= Math.Max(definition.CheckpointStackLimit, definition.StackLimit +
+                                SupplyTrainingRules.StackBonus(definition, GrowthInvestment.Limit));
                         if (!armor && !lockerContents) return false;
                     }
                     crates.Add(SupplyCrate.RestorePreview(crate, items));

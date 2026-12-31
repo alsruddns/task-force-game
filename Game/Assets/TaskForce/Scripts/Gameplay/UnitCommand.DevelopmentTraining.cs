@@ -79,7 +79,9 @@ namespace TaskForce.Rts
             return recipients;
         }
         internal bool DevelopmentExperienceFocused => developmentPanel is
-            { TrainingExperienceFocused: true } or { TrainingCheckpointFieldFocused: true };
+            { TrainingExperienceFocused: true } or { TrainingCheckpointFieldFocused: true } or { TrainingDropFieldFocused: true };
+
+        internal bool CancelDevelopmentInventoryDrop() => developmentPanel?.CancelTrainingDrop() == true;
         internal bool DevelopmentPointerOverPanel(Vector2 position) =>
             developmentPanel?.ContainsPointer(position) == true || developmentPanel?.IsOverDevelopmentMap(position) == true;
 

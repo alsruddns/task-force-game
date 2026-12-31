@@ -65,6 +65,34 @@ namespace TaskForce.Rts
         internal static bool DevelopmentStorageItem(ItemDefinition definition) =>
             DevelopmentFixedItem(definition) || DevelopmentRosterMember.IsMovementPracticeFrame(definition);
 
+        internal static bool CanDropDevelopmentItem(ItemDefinition definition) =>
+            DevelopmentFixedItem(definition) && !DevelopmentLightItem(definition);
+
+        internal bool DropDevelopmentItem(int slot, int quantity, System.Guid expectedItem)
+        {
+            var member = DevelopmentSkillMember;
+            if (DevelopmentTrainingPaused || developmentPanel?.InvestmentOpen == true || member == null ||
+                (uint)slot >= UnitInventory.GeneralSlots || !CanHandleDevelopmentInventory(selection.Selected[0]))
+                return false;
+
+            var inventory = member.Inventory;
+            var item = inventory.At(slot);
+            if (inventory.IsUsing || item?.InstanceId != expectedItem || !CanDropDevelopmentItem(item.Definition) ||
+                quantity <= 0 || quantity > inventory.Quantity(slot))
+                return false;
+
+            var unit = selection.Selected[0];
+            var origin = unit.transform.position;
+            if (!DevelopmentPointInMap(origin) || !unit.Navigation.TrySpawnPosition(origin, .35f, out var point) ||
+                !DevelopmentPointInMap(point) || !SameDevelopmentInventoryFloor(origin, point))
+                return false;
+
+            var items = inventory.Drop(slot, quantity);
+            if (items == null) return false;
+            trainingRoster.DroppedGear.Add(new SupplyCrate(point, items, settings.supplies.pickupDistance, SupplySource.Dropped));
+            return true;
+        }
+
         internal bool DropDevelopmentArmor()
         {
             var member = DevelopmentSkillMember;
