@@ -376,10 +376,14 @@ namespace TaskForce.Rts
                 (stealthRequested ? ClassSkills.ReconStealthEnergyPerSecond : 0) +
                 (machineSecondaryHealthEnabled ? ClassSkills.MachineSecondaryHealthEnergyPerSecond : 0);
             double visibleEnergy = Math.Ceiling(Energy);
-            Energy = Math.Max(0, Energy - delta * drain);
-            if (Energy == 0) itemRadarEnabled = stealthRequested = machineSecondaryHealthEnabled = false;
+            // Match recovery is already applied in AdvanceRecoveryFrame.
+            var upkeep = EnergyUpkeep.Advance(Energy, MaximumEnergy, 0, drain, delta, active: true);
+            Energy = upkeep.Energy;
+            if (!upkeep.Active) StopEnergyUpkeep();
             if (Math.Ceiling(Energy) != visibleEnergy) HealthChanged?.Invoke();
         }
+
+        private void StopEnergyUpkeep() => itemRadarEnabled = stealthRequested = machineSecondaryHealthEnabled = false;
 
         private void ClearStimulant()
         {

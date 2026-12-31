@@ -138,22 +138,7 @@ namespace TaskForce.Rts
             double recovery = EnergyRecovery + energyRecoveryBonus;
             double drain = role == Role.Infiltration ? ClassSkills.ReconStealthEnergyPerSecond :
                 DevelopmentRosterMember.ResonanceEnergyPerSecond;
-            if (toggled)
-            {
-                double net = recovery - drain;
-                if (net < 0 && seconds >= Energy / -net)
-                {
-                    seconds -= Energy / -net;
-                    Energy = 0;
-                    toggled = false;
-                }
-                else
-                {
-                    Energy = Math.Clamp(Energy + net * seconds, 0, MaximumEnergy);
-                    seconds = 0;
-                }
-            }
-            Energy = Math.Min(MaximumEnergy, Energy + recovery * seconds);
+            (Energy, toggled) = EnergyUpkeep.Advance(Energy, MaximumEnergy, recovery, drain, seconds, toggled);
             Health = Math.Min(MaximumHealth, Health + MatchCoreRules.RecoveryPerSecond * (now - clock));
             clock = now;
             return true;
@@ -171,7 +156,7 @@ namespace TaskForce.Rts
         {
             if (role != Role.Infiltration || !AdvanceTo(now) || Health <= 0 || Energy < definition.Energy ||
                 !move()) return false;
-            Energy -= definition.Energy;
+            RestoreEnergy(-definition.Energy);
             return true;
         }
 
@@ -311,7 +296,7 @@ namespace TaskForce.Rts
             interval *= ordinarySupport ? SupportCooldownFactor?.Invoke() ?? radioFactor : radioFactor;
             cooldown.Update(clock, 1, interval);
             if (Energy < energy || !cooldown.CanSpend(clock)) return false;
-            Energy -= energy;
+            RestoreEnergy(-energy);
             cooldown.Spend(clock, interval);
             return true;
         }

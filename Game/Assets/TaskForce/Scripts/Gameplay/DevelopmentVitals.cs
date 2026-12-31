@@ -101,24 +101,8 @@ namespace TaskForce.Rts
                 Health = Math.Min(MaximumHealth, Health + HealthRecovery * seconds + timedRecovery);
 
                 double energyRecovery = EnergyRecovery + energyRecoveryBonus;
-                double protectedSeconds = 0;
-                if (protectionActive)
-                {
-                    double netDrain = ProtectionDrain - energyRecovery;
-                    if (netDrain > 0)
-                    {
-                        double untilEmpty = Energy / netDrain;
-                        protectedSeconds = Math.Min(seconds, untilEmpty);
-                        Energy = Math.Max(0, Energy - protectedSeconds * netDrain);
-                        if (seconds >= untilEmpty) protectionActive = false;
-                    }
-                    else
-                    {
-                        protectedSeconds = seconds;
-                        Energy = Math.Min(MaximumEnergy, Energy - seconds * netDrain);
-                    }
-                }
-                Energy = Math.Min(MaximumEnergy, Energy + energyRecovery * (seconds - protectedSeconds));
+                (Energy, protectionActive) = EnergyUpkeep.Advance(Energy, MaximumEnergy, energyRecovery,
+                    ProtectionDrain, seconds, protectionActive);
             }
             clock = now;
             if (pyroExercise.Maximum > 0) pyroExercise.Update(clock, PyroCharges, PyroRechargeSeconds);
@@ -269,7 +253,7 @@ namespace TaskForce.Rts
             cooldown *= ordinarySupport ? SupportCooldownFactor?.Invoke() ?? radioFactor : radioFactor;
             recharge.Update(clock, maximum, cooldown);
             if (Energy < cost || !recharge.CanSpend(clock)) return false;
-            Energy -= cost;
+            RestoreEnergy(-cost);
             recharge.Spend(clock, cooldown);
             return true;
         }

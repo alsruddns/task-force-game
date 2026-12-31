@@ -623,6 +623,7 @@ namespace TaskForce.Rts
         {
             if (!CanReceiveMatchEffects || !double.IsFinite(amount) || amount <= 0 || amount > Energy) return false;
             Energy -= amount;
+            if (Energy == 0) StopEnergyUpkeep();
             HealthChanged?.Invoke();
             return true;
         }
