@@ -181,10 +181,10 @@ namespace TaskForce.Rts
                 float bonus = DevelopmentMedicMovement.Bonus + DevelopmentLeaderAura.Movement + DevelopmentTraitValue(CommonTrait.Physical, 1) + LastStandMove;
                 return vitals?.MoveWithBonus(bonus) ?? ((demolition?.Move ?? support?.Move ??
                     (baseline.MoveStat + Progression.AttributeRank(GrowthAttribute.Mobility) *
-                        GrowthInvestment.MovementStatPerRank + VeteranMove)) + bonus);
+                        GrowthInvestment.MovementStatPerRank + VeteranMove + (ActiveQa21TrainingBonus?.move ?? 0))) + bonus);
             }
         }
-        internal float StaminaCapacity => (Design?.Resources?.stamina ?? baseStamina) + DevelopmentTraitValue(CommonTrait.LongMarch, 0) + (vitals?.StaminaBonus ?? support?.StaminaBonus ??
+        internal float StaminaCapacity => (Design?.Resources?.stamina ?? baseStamina) + (ActiveQa21TrainingBonus?.stamina ?? 0) + DevelopmentTraitValue(CommonTrait.LongMarch, 0) + (vitals?.StaminaBonus ?? support?.StaminaBonus ??
             (logistics != null ? (float?)logistics.VeteranBonus.Stamina : null) ??
             (ClassSkills.HasEliteTraining(Member.RoleId, Progression.SkillRank(GrowthSkill.Training)) ? ClassSkills.EliteStaminaBonus : 0f));
         internal float Stamina => navigation != null ? navigation.CheckpointStamina : StaminaCapacity;
@@ -215,14 +215,16 @@ namespace TaskForce.Rts
             SetTrainingInventory(logistics?.Inventory ?? UnitInventory.CreateDevelopmentPack(member.RoleId));
         }
 
+        private DevelopmentTrainingBonus ActiveQa21TrainingBonus => Design?.TrainingBonus is { } bonus &&
+            bonus.rank <= Design.Qa21TrainingRankLimit && Progression.SkillRank(GrowthSkill.Training) >= bonus.rank ? bonus : null;
+
         private AutoGrowth autoGrowth;
         internal AutoGrowth Growth => autoGrowth ??= CreateGrowth(null);
 
         private AutoGrowth CreateGrowth(GrowthPlan plan, bool[] spentAp = null, bool[] spentSp = null) =>
             new(plan, Progression, (skill, choice) => skill ? InvestSkill((GrowthSkill)choice) : InvestAttribute((GrowthAttribute)choice),
                 spentAp, spentSp, (skill, choice) => skill
-                    ? Design?.Qa21SourceOnly == true ? InvestmentResult.Inactive :
-                        Progression.CheckSkill((GrowthSkill)choice, Progression.SkillRank((GrowthSkill)choice))
+                    ? CheckSkillInvestment((GrowthSkill)choice)
                     : SupportsAttribute((GrowthAttribute)choice)
                         ? Progression.CheckAttribute((GrowthAttribute)choice, Progression.AttributeRank((GrowthAttribute)choice))
                         : InvestmentResult.Inactive);
@@ -255,9 +257,18 @@ namespace TaskForce.Rts
             return result;
         }
 
+        internal InvestmentResult CheckSkillInvestment(GrowthSkill slot)
+        {
+            if (!SupportsSkillInvestment(slot)) return InvestmentResult.Inactive;
+            return Progression.CheckSkill(slot, Progression.SkillRank(slot));
+        }
+
+        private bool SupportsSkillInvestment(GrowthSkill slot) => Design?.Qa21SourceOnly != true ||
+            (slot == GrowthSkill.Training && Progression.SkillRank(slot) < Design.Qa21TrainingRankLimit);
+
         private InvestmentResult InvestSkill(GrowthSkill slot)
         {
-            if (Design?.Qa21SourceOnly == true) return InvestmentResult.Inactive;
+            if (!SupportsSkillInvestment(slot)) return InvestmentResult.Inactive;
             int rank = Progression.SkillRank(slot);
             return demolition != null ? demolition.InvestSkill(slot, rank, clock) : Progression.InvestSkill(slot, rank);
         }

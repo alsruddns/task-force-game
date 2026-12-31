@@ -31,10 +31,14 @@ namespace TaskForce.Rts
 
         internal bool SupportsDevelopmentInjuries => CanExerciseRecovery || HasLegacySupportResources;
 
+        private bool CanApplyManualDevelopmentInjury(Injury injury) =>
+            injury is Injury.Infection or Injury.AdvancedInfection or Injury.Bleeding or Injury.AdvancedBleeding ||
+            (injury == Injury.Minor && Design?.Qa21SourceOnly == true);
+
         internal bool TryApplyDevelopmentInjury(Injury injury)
         {
             if (!SupportsDevelopmentInjuries || Health <= 0 ||
-                injury is not (Injury.Infection or Injury.AdvancedInfection or Injury.Bleeding or Injury.AdvancedBleeding))
+                !CanApplyManualDevelopmentInjury(injury))
                 return false;
             if ((injury is Injury.Infection or Injury.AdvancedInfection) && ImmuneToGameInfection) return false;
             if (!developmentInjuries.CanApply(injury) ||
@@ -66,8 +70,7 @@ namespace TaskForce.Rts
                 (!SupportsDevelopmentInjuries && row.Injuries.Length > 0) ||
                 (!CanExerciseRecovery && row.ActionLockRemaining > 0) ||
                 (row.ActionLockRemaining > 0 && (row.Moving || row.Sprint || Inventory.IsUsing)) ||
-                row.Injuries.Any(value => value.kind is not
-                    (Injury.Infection or Injury.AdvancedInfection or Injury.Bleeding or Injury.AdvancedBleeding or Injury.LegFracture)))
+                row.Injuries.Any(value => value.kind != Injury.LegFracture && !CanApplyManualDevelopmentInjury(value.kind)))
                 return false;
             developmentInjuries = InjuryState.FromCheckpoint(row.Injuries, clock);
             if (developmentInjuries == null || (row.Sprint && developmentInjuries.Has(Injury.LegFracture))) return false;

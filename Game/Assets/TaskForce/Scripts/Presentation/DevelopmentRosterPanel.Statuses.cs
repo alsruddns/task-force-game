@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 
 namespace TaskForce.Rts
@@ -8,6 +9,9 @@ namespace TaskForce.Rts
         {
             Injury.Infection, Injury.AdvancedInfection, Injury.Bleeding, Injury.AdvancedBleeding
         };
+
+        private static readonly Injury[] Qa21ManualDevelopmentInjuries =
+            ManualDevelopmentInjuries.Append(Injury.Minor).ToArray();
 
         private bool showDevelopmentStatuses;
 
@@ -31,7 +35,8 @@ namespace TaskForce.Rts
         private void DrawDevelopmentStatuses(DevelopmentRosterMember member, bool eligible)
         {
             if (!member.SupportsDevelopmentInjuries) return;
-            foreach (var injury in ManualDevelopmentInjuries)
+            var injuries = member.Design?.Qa21SourceOnly == true ? Qa21ManualDevelopmentInjuries : ManualDevelopmentInjuries;
+            foreach (var injury in injuries)
             {
                 double remaining = member.DevelopmentInjuryRemaining(injury);
                 if (remaining > 0) GUILayout.Label($"{UiText.Get("Injury" + injury)} · {remaining:0.0}s");
@@ -42,7 +47,7 @@ namespace TaskForce.Rts
             if (!showDevelopmentStatuses) return;
 
             GUI.enabled = eligible && !InvestmentOpen && !command.DevelopmentTrainingPaused && member.Health > 0;
-            foreach (var injury in ManualDevelopmentInjuries)
+            foreach (var injury in injuries)
             {
                 string label = UiText.Get("Injury" + injury);
                 if (GUILayout.Button(EffectSlotContent(label, "", InjuryRules.DamageClassification(injury).Type, korean)))

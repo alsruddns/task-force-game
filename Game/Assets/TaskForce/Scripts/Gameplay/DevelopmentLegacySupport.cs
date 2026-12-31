@@ -16,8 +16,8 @@ namespace TaskForce.Rts
         private double legacySupportReadyAt, legacySelfAidReadyAt, rifleMovementReadyAt;
         internal bool HasLegacySupportResources => MatchCoreRules.HasRole(Member.RoleId);
         internal bool UsesBasicResources => HasLegacySupportResources || Design?.Qa21SourceOnly == true;
-        internal bool HasLegacySelfAid => HasLegacySupportResources &&
-            SkillCatalog.Resolve(Member.RoleId, GrowthSkill.Q, auxiliary: true)?.Id == SkillCatalog.SelfAid.Id;
+        internal bool HasBasicSelfAid => Design?.Qa21SourceOnly == true || (HasLegacySupportResources &&
+            SkillCatalog.Resolve(Member.RoleId, GrowthSkill.Q, auxiliary: true)?.Id == SkillCatalog.SelfAid.Id);
         internal static SkillDefinition RifleMovementSkill => ClassSkills.Resolve(ClassSkills.Rifleman, GrowthSkill.E);
         private double LegacySelfAidRemaining => CheckpointNumber.Remaining(legacySelfAidReadyAt, clock);
         private double RifleMovementCooldown => CheckpointNumber.Remaining(rifleMovementReadyAt, clock);
@@ -28,7 +28,7 @@ namespace TaskForce.Rts
 
         private double LegacyEnergyRecovery => (Design?.Resources?.energyRecovery ?? MatchCoreRules.RecoveryPerSecond) +
             Progression.AttributeRank(GrowthAttribute.Energy) * GrowthInvestment.RecoveryPerRank +
-            Inventory.EnergyPackBonuses.Recovery +
+            Inventory.EnergyPackBonuses.Recovery + (ActiveQa21TrainingBonus?.energyRecovery ?? 0) +
             ClassSkills.RecoveryBonus(Member.RoleId, Progression.SkillRank(GrowthSkill.Training));
 
         private void AdvanceLegacySupport(double seconds, double energyRecoveryBonus)
@@ -73,7 +73,7 @@ namespace TaskForce.Rts
 
         private bool UseLegacySelfAid()
         {
-            if (!HasLegacySelfAid || !SkillCatalog.SelfAid.TryRank(Progression, out var rank) || !NeedsLegacySelfAid) return false;
+            if (!HasBasicSelfAid || !SkillCatalog.SelfAid.TryRank(Progression, out var rank) || !NeedsLegacySelfAid) return false;
             double healing = SelfAidHealingOverride ??
                 (int)Math.Round(rank.Healing * ClassSkills.HealingMultiplier(Member.RoleId, Progression.SkillRank(GrowthSkill.Training)));
             RestoreDevelopmentHealth(healing);
@@ -107,7 +107,7 @@ namespace TaskForce.Rts
             if (!UsesBasicResources || !CheckpointNumber.Time(saved.Health) || saved.Health > MaximumHealth ||
                 !CheckpointNumber.Time(saved.Energy) || saved.Energy > MaximumEnergy ||
                 !ValidLegacyCooldown(skill, saved.Cooldown) ||
-                !ValidLegacyCooldown(HasLegacySelfAid ? SkillCatalog.SelfAid : null, saved.SelfAidRemaining) ||
+                !ValidLegacyCooldown(HasBasicSelfAid ? SkillCatalog.SelfAid : null, saved.SelfAidRemaining) ||
                 !ValidLegacyCooldown(Member.RoleId == ClassSkills.Rifleman ? RifleMovementSkill : null, saved.RifleMovementCooldown)) return false;
             legacyHealth = saved.Health;
             legacyEnergy = saved.Energy;

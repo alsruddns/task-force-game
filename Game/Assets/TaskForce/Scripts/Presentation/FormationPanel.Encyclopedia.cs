@@ -413,7 +413,8 @@ namespace TaskForce.Rts
                 details += "\n" + UiText.PreReleaseStartingArmor(command.DevelopmentStartingArmor, UiText.IsKorean);
                 details += "\n" + UiText.PreReleaseLeaderAura(role, UiText.IsKorean);
                 if (role.Resources is { } rules)
-                    details += "\n" + UiText.Qa21RoleDefaults(rules, UiText.IsKorean) + "\n" + UiText.Get("Qa21PendingSkills");
+                    details += "\n" + UiText.Qa21RoleDefaults(rules, UiText.IsKorean) + "\n" + UiText.Get("Qa21PendingSkills") +
+                        "\n" + UiText.Get("Qa21TrainingAvailableRanks", role.Qa21TrainingRankLimit);
                 yield return new EncyclopediaEntry(PreReleaseRoleName(role), details, role.Id);
             }
         }

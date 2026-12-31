@@ -153,7 +153,7 @@ namespace TaskForce.Rts
                 return new(action, SkillResult.Locked);
             if (action == DevelopmentAction.Passive) return new(action, SkillResult.Unsupported);
             if (Health <= 0 || DevelopmentActionLocked || ((action == DevelopmentAction.RifleMovement ||
-                (action == DevelopmentAction.SelfAid && HasLegacySelfAid)) && Inventory.DevelopmentManualItemPending)) return new(action, SkillResult.Blocked);
+                (action == DevelopmentAction.SelfAid && HasBasicSelfAid)) && Inventory.DevelopmentManualItemPending)) return new(action, SkillResult.Blocked);
             if ((action == DevelopmentAction.BioRecovery && DevelopmentMedicRecovery.Rate > 0) ||
                 (action == DevelopmentAction.PyroMovement && DevelopmentMedicMovement.Remaining > 0) ||
                 (action == DevelopmentAction.RifleMovement && RifleMovementOverlapPending))
@@ -209,7 +209,7 @@ namespace TaskForce.Rts
 
         private bool UseDevelopmentSelfAid()
         {
-            if (HasLegacySelfAid) return UseLegacySelfAid();
+            if (HasBasicSelfAid) return UseLegacySelfAid();
             var treatment = SelfAidTreatment;
             int? healing = SelfAidHealingOverride;
             bool clearsStatus = developmentInjuries.CanTreat(treatment);
@@ -221,7 +221,8 @@ namespace TaskForce.Rts
 
         private DevelopmentAction ActionFor(GrowthSkill slot, bool selfAid)
         {
-            if (Design?.Qa21SourceOnly == true) return DevelopmentAction.Unavailable;
+            if (Design?.Qa21SourceOnly == true)
+                return slot == GrowthSkill.Training ? DevelopmentAction.SelfAid : DevelopmentAction.Unavailable;
             string role = Member.RoleId;
             if (Design == null) return (role, slot) switch
             {
@@ -232,12 +233,12 @@ namespace TaskForce.Rts
                 (ClassSkills.Medic, GrowthSkill.E) => DevelopmentAction.MedicMovement,
                 (ClassSkills.Medic, GrowthSkill.R) => DevelopmentAction.Revival,
                 (ClassSkills.Radio, GrowthSkill.W) => DevelopmentAction.RadioNetwork,
-                (_, GrowthSkill.Training) when selfAid && HasLegacySelfAid => DevelopmentAction.SelfAid,
+                (_, GrowthSkill.Training) when selfAid && HasBasicSelfAid => DevelopmentAction.SelfAid,
                 (ClassSkills.Radio, GrowthSkill.Training) => DevelopmentAction.RadioSupply,
                 (ClassSkills.Scout, GrowthSkill.W) => DevelopmentAction.ScoutMarker,
                 (ClassSkills.Scout, GrowthSkill.R) => DevelopmentAction.ScoutLeap,
                 (ClassSkills.Scout, GrowthSkill.Training) => DevelopmentAction.Binoculars,
-                (_, GrowthSkill.Training) when HasLegacySelfAid => DevelopmentAction.SelfAid,
+                (_, GrowthSkill.Training) when HasBasicSelfAid => DevelopmentAction.SelfAid,
                 _ => DevelopmentAction.Unavailable
             };
             if (slot == GrowthSkill.Training)

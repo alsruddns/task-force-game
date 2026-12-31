@@ -370,7 +370,10 @@ namespace TaskForce.Rts
                 logisticsProgress, inventory, validPoint, healthBonus, gear, trainingElapsed)) == null) return null;
             state.Progression = state.vitals?.Progression ?? state.support?.Progression ?? state.demolition?.Progression ??
                 logisticsProgress ?? UnitProgression.FromCheckpoint(row.Progress);
-            if (state.Progression == null) return null;
+            if (state.Progression == null || (design?.Qa21SourceOnly == true &&
+                (state.Progression.SkillRank(GrowthSkill.Training) > design.Qa21TrainingRankLimit ||
+                    state.Progression.SkillRank(GrowthSkill.Q) > 0 || state.Progression.SkillRank(GrowthSkill.W) > 0 ||
+                    state.Progression.SkillRank(GrowthSkill.E) > 0 || state.Progression.SkillRank(GrowthSkill.R) > 0))) return null;
             state.startingArmorPending = false;
             state.SetTrainingInventory(inventory);
             if (!state.RestoreMovementPracticeFrame(row.MovementPracticeFrameId) ||

@@ -40,8 +40,7 @@ namespace TaskForce.Rts
             else if (investment)
             {
                 command.ClearDevelopmentPointAim();
-                if (member.Design?.Qa21SourceOnly == true) message = UiText.Get("Qa21PendingSkills");
-                else if (member.Progression.SkillPoints > 0) investmentOwner = member;
+                if (member.Progression.SkillPoints > 0) investmentOwner = member;
                 else message = Local("사용 가능한 SP가 없습니다.", "No skill points available.");
             }
             else if (InvestmentOpen)
@@ -158,14 +157,13 @@ namespace TaskForce.Rts
             {
                 var info = member.Design?.Skill(slot);
                 string key = slot == GrowthSkill.Training ? "B" : slot.ToString();
-                bool pending = member.Design?.Qa21SourceOnly == true;
+                bool sourceRole = member.Design?.Qa21SourceOnly == true;
+                bool pending = sourceRole && slot != GrowthSkill.Training;
                 string label = info == null ? key : korean ? info.Value.Korean : info.Value.Id;
                 if (pending) label += " · " + Local("미연결", "Unavailable");
                 string text = $"{key} · {label}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";
                 var preview = member.SkillPreview(slot);
-                string detail = pending && slot == GrowthSkill.Training && korean
-                    ? string.Join(" / ", member.Design.Training.Select(training => training.Korean))
-                    : DescribeTrainingRank(member, slot);
+                string detail = DescribeTrainingRank(member, slot);
                 var status = member.ReadSkill(slot);
                 if (member.HasLegacySupportResources && status.Action == DevelopmentAction.Binoculars)
                     text = $"{key} · {UiText.Get(member.BinocularSkill.LabelKey)}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";
@@ -178,7 +176,7 @@ namespace TaskForce.Rts
                     if (member.MobilityEnhancementRemaining > 0)
                         detail += "\n" + Local("기동 촉진제와의 중첩은 보류입니다.", "Overlap with the mobility item is pending.");
                 }
-                if (status.Action == DevelopmentAction.SelfAid && (member.HasLegacySelfAid || member.SelfAidHealingOverride.HasValue))
+                if (status.Action == DevelopmentAction.SelfAid && (member.HasBasicSelfAid || member.SelfAidHealingOverride.HasValue))
                 {
                     string title = UiText.Get(SkillCatalog.SelfAid.LabelKey);
                     text = $"{key} · {title}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";
@@ -187,6 +185,9 @@ namespace TaskForce.Rts
                             (int)System.Math.Round(aidRank.Healing * ClassSkills.HealingMultiplier(member.Member.RoleId, member.Progression.SkillRank(slot))),
                             aidRank.Energy, aidRank.Cooldown);
                 }
+                if (sourceRole && slot == GrowthSkill.Training)
+                    detail += "\n" + UiText.Get("Qa21TrainingAvailableRanks", member.Design.Qa21TrainingRankLimit) +
+                        (korean ? "\n" + string.Join(" / ", member.Design.Training.Select(training => training.Korean)) : "");
                 if (status.Action is DevelopmentAction.ScoutMarker or DevelopmentAction.ScoutLeap)
                 {
                     var skill = DevelopmentRosterMember.ScoutSupportSkill(slot);
@@ -290,14 +291,14 @@ namespace TaskForce.Rts
                     text += $" · {state}";
                 }
                 GUI.enabled = eligible && !pending && (InvestmentOpen
-                    ? member.Progression.CheckSkill(slot, member.Progression.SkillRank(slot)) == InvestmentResult.Applied
+                    ? member.CheckSkillInvestment(slot) == InvestmentResult.Applied
                     : status.Block == SkillResult.None);
                 // A support action displayed in place of an original slot keeps its own metadata.
                 var type = member.Design != null || InvestmentOpen || status.Action == DevelopmentAction.Unavailable
                     ? RosterSkillDamageType(member.Member.RoleId, member.Design, slot) : null;
                 if (GUILayout.Button(EffectSlotContent(text, detail, type, korean))) HandleSkillInput(false, false, slot);
             }
-            if (!InvestmentOpen && (member.HasLegacySelfAid && member.ReadSkill(GrowthSkill.Training).Action != DevelopmentAction.SelfAid ||
+            if (!InvestmentOpen && (member.HasBasicSelfAid && member.ReadSkill(GrowthSkill.Training).Action != DevelopmentAction.SelfAid ||
                 member.Member.RoleId is ("infiltration-specialist" or "designated-marksman" or DevelopmentRoleCatalog.LogisticsRoleId) &&
                     member.Progression.SkillRank(GrowthSkill.Training) >= 2))
             {

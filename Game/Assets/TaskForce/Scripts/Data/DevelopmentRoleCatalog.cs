@@ -80,6 +80,7 @@ namespace TaskForce.Rts
         {
             public string id, ko, en, itemKo, itemEn, itemId;
             public string[] skills, training;
+            public DevelopmentTrainingBonus trainingBonus;
             public int health, energy, unlockXp;
             public float move;
         }
@@ -97,15 +98,16 @@ namespace TaskForce.Rts
                     string.IsNullOrWhiteSpace(row.en) || row.health <= 0 || row.energy <= 0 || row.unlockXp < 0 ||
                     !float.IsFinite(row.move) || row.move <= 0 || string.IsNullOrWhiteSpace(row.itemKo) ||
                     string.IsNullOrWhiteSpace(row.itemEn) || !ValidLabels(row.skills) || !ValidLabels(row.training) ||
+                    row.trainingBonus is { IsEmpty: false, Valid: false } ||
                     (!string.IsNullOrEmpty(row.itemId) &&
                         !ApprovedEquipmentCatalog.Entries.Any(entry => entry.Id == row.itemId)))
-                    throw new InvalidOperationException("Invalid QA21 source role.");
+                    throw new InvalidOperationException($"Invalid QA21 source role '{row?.id}'.");
 
                 yield return new DevelopmentRole(row.id, row.ko, row.en, approved: (row.health, row.energy, row.move),
                     suggested: default, approvedUnlockXp: row.unlockXp, leaderAura: default,
                     startingItem: (row.itemKo, row.itemEn, string.IsNullOrEmpty(row.itemId) ? null : row.itemId),
                     skills: row.skills, training: row.training.Select(name => new DevelopmentTraining(name)).ToArray(),
-                    resources: expansion.shared);
+                    resources: expansion.shared, trainingBonus: row.trainingBonus is { IsEmpty: false } ? row.trainingBonus : null);
             }
         }
 
@@ -130,10 +132,26 @@ namespace TaskForce.Rts
             float.IsFinite(daySight) && daySight > 0;
     }
 
+    [Serializable]
+    internal sealed class DevelopmentTrainingBonus
+    {
+        public int rank;
+        public float stamina, move, energyRecovery;
+
+        // JsonUtility can construct an empty object for a missing inline bonus.
+        internal bool IsEmpty => rank == 0 && stamina == 0 && move == 0 && energyRecovery == 0;
+        internal bool Valid => rank is >= 2 and <= GrowthInvestment.Limit &&
+            float.IsFinite(stamina) && stamina >= 0 && float.IsFinite(move) && move >= 0 &&
+            float.IsFinite(energyRecovery) && energyRecovery >= 0;
+    }
+
     internal sealed class DevelopmentRole
     {
         internal DevelopmentRoleResources Resources { get; }
         internal bool Qa21SourceOnly => Resources != null;
+        internal DevelopmentTrainingBonus TrainingBonus { get; }
+        // B1 is common. Only a connected consecutive rank can extend the investment path.
+        internal int Qa21TrainingRankLimit => TrainingBonus?.rank == 2 ? 2 : 1;
         internal string Id { get; }
         internal string Korean { get; }
         internal string English { get; }
@@ -154,9 +172,10 @@ namespace TaskForce.Rts
             (int? Health, int? Energy, float? Move) suggested, int approvedUnlockXp,
             (DevelopmentLeaderEffect Effect, float Amount) leaderAura,
             (string Korean, string English, string CatalogId) startingItem, string[] skills, DevelopmentTraining[] training,
-            DevelopmentRoleResources resources = null)
+            DevelopmentRoleResources resources = null, DevelopmentTrainingBonus trainingBonus = null)
         {
             Resources = resources;
+            TrainingBonus = trainingBonus;
             Id = id;
             Korean = korean;
             English = english;
