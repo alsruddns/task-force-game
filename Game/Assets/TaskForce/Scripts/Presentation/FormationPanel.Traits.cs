@@ -104,7 +104,9 @@ namespace TaskForce.Rts
                     traitProfile.Experience >= definition.UnlockExperience;
                 traitPurchases[i].GetComponentInChildren<Text>().text = unlocked ? UiText.Get("TraitUnlocked") :
                     definition.RequiresHellClear ? UiText.Get("TraitHellClear") : UiText.Get("TraitUnlock", definition.UnlockExperience);
-                traitEquips[i].interactable = unlocked && (equipped || (definition.RuntimeAvailable && count < CommonTraits.Slots));
+                int emptySlot = traitMember.TraitAt(0) == CommonTrait.None ? 0 :
+                    traitMember.TraitAt(1) == CommonTrait.None ? 1 : -1;
+                traitEquips[i].interactable = equipped || traitMember.CanSetTrait(emptySlot, definition.Trait, traitProfile);
                 traitEquips[i].GetComponentInChildren<Text>().text = UiText.Get(
                     equipped ? "TraitUnequip" : definition.RuntimeAvailable ? "TraitEquip" : "TraitPending");
             }

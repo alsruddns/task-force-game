@@ -82,6 +82,16 @@ namespace TaskForce.Rts
             return null;
         }
 
+        internal static bool ValidLoadout(string role, CommonTrait first, CommonTrait second)
+        {
+            if (first != CommonTrait.None && first == second) return false;
+            var firstDefinition = Find(first);
+            var secondDefinition = Find(second);
+            return (first == CommonTrait.None || (firstDefinition?.RuntimeAvailable == true && firstDefinition.Fits(role))) &&
+                (second == CommonTrait.None || (secondDefinition?.RuntimeAvailable == true && secondDefinition.Fits(role))) &&
+                (firstDefinition?.RequiredRole == null || secondDefinition?.RequiredRole == null);
+        }
+
         internal static string Id(CommonTrait trait) => Find(trait)?.Id ?? "";
 
         internal static bool TryParse(string text, out CommonTrait trait)
@@ -296,7 +306,7 @@ namespace TaskForce.Rts
         {
             if (saved?.equipped?.Length != CommonTraits.Slots || saved.cooldowns?.Length != CommonTraits.Slots ||
                 !CommonTraits.TryParse(saved.equipped[0], out var first) || !CommonTraits.TryParse(saved.equipped[1], out var second) ||
-                (first != CommonTrait.None && first == second) || saved.instinctStacks is < 0 or > 50 ||
+                !CommonTraits.ValidLoadout(role, first, second) || saved.instinctStacks is < 0 or > 50 ||
                 !CheckpointNumber.Time(saved.instinctRemaining)) return null;
             var run = new TraitRun(first, second);
             if ((saved.lastStand && !run.Equipped(CommonTrait.LastStand)) ||
@@ -306,8 +316,7 @@ namespace TaskForce.Rts
                 var trait = slot == 0 ? first : second;
                 var definition = CommonTraits.Find(trait);
                 double cd = saved.cooldowns[slot];
-                if (!CheckpointNumber.Time(cd) || cd > (definition?.Cooldown ?? 0) ||
-                    (trait != CommonTrait.None && (definition?.RuntimeAvailable != true || !definition.Fits(role)))) return null;
+                if (!CheckpointNumber.Time(cd) || cd > (definition?.Cooldown ?? 0)) return null;
                 if (cd > 0) run.ready[trait] = now + cd;
             }
             run.savedLife = saved.lastStand;
@@ -316,6 +325,8 @@ namespace TaskForce.Rts
             run.combatInstinctExpires = CheckpointNumber.Deadline(saved.instinctRemaining, now);
             return run;
         }
+
+        internal CommonTrait At(int slot) => slot == 0 ? first : second;
 
         internal bool Equipped(CommonTrait trait) => trait != CommonTrait.None && (trait == first || trait == second);
         internal bool Ready(CommonTrait trait, double now) => Equipped(trait) && Seconds(trait, now) == 0;

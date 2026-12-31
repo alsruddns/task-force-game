@@ -6,7 +6,7 @@ namespace TaskForce.Rts
 {
     internal enum FormationIssue
     {
-        None, UnknownRole, MapFull, RoleLimit, EnterTeamName, TeamNameLength, AddMember, ChooseLeader, InvalidMemberId
+        None, UnknownRole, MapFull, RoleLimit, EnterTeamName, TeamNameLength, AddMember, ChooseLeader, InvalidMemberId, InvalidTraitLoadout
     }
 
     public sealed class SquadFormation
@@ -39,16 +39,29 @@ namespace TaskForce.Rts
             private readonly CommonTrait[] traits = new CommonTrait[CommonTraits.Slots];
             internal CommonTrait TraitAt(int slot) => traits[slot];
 
-            internal bool TrySetTrait(int slot, CommonTrait trait, TraitProfile profile)
+            internal bool ValidTraits => CommonTraits.ValidLoadout(RoleId, traits[0], traits[1]);
+
+            internal bool CanSetTraitSelection(int slot, CommonTrait trait) => (uint)slot < traits.Length &&
+                CommonTraits.ValidLoadout(RoleId, slot == 0 ? trait : traits[0], slot == 1 ? trait : traits[1]);
+
+            internal bool CanSetTrait(int slot, CommonTrait trait, TraitProfile profile) =>
+                (trait == CommonTrait.None || profile?.IsUnlocked(trait) == true) && CanSetTraitSelection(slot, trait);
+
+            internal bool TrySetTrait(int slot, CommonTrait trait, TraitProfile profile) =>
+                (trait == CommonTrait.None || profile?.IsUnlocked(trait) == true) && TrySetTraitSelection(slot, trait);
+
+            internal bool TrySetTraitSelection(int slot, CommonTrait trait)
             {
-                if ((uint)slot >= traits.Length) return false;
-                if (trait != CommonTrait.None)
-                {
-                    var definition = CommonTraits.Find(trait);
-                    if (profile?.IsUnlocked(trait) != true || definition?.RuntimeAvailable != true ||
-                        !definition.Fits(RoleId) || traits[1 - slot] == trait) return false;
-                }
+                if (!CanSetTraitSelection(slot, trait)) return false;
                 traits[slot] = trait;
+                return true;
+            }
+
+            internal bool TryRestoreTraits(TraitRun run)
+            {
+                if (run == null || !CommonTraits.ValidLoadout(RoleId, run.At(0), run.At(1))) return false;
+                traits[0] = run.At(0);
+                traits[1] = run.At(1);
                 return true;
             }
 
@@ -140,6 +153,7 @@ namespace TaskForce.Rts
                 return FormationIssue.TeamNameLength;
             if (members.Count == 0) return FormationIssue.AddMember;
             if (Leader == null) return FormationIssue.ChooseLeader;
+            if (members.Any(member => !member.ValidTraits)) return FormationIssue.InvalidTraitLoadout;
             return FormationIssue.None;
         }
     }

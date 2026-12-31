@@ -13,6 +13,73 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentCommonTraitsTests
     {
         [UnityTest]
+        public IEnumerator SharedTraitRulesKeepValidPairsAndRejectInvalidCheckpointLoadouts()
+        {
+            var profile = new TraitProfile(400);
+            Assert.That(profile.TryPurchase(CommonTrait.Escape), Is.True);
+            Assert.That(profile.TryPurchase(CommonTrait.SurvivalInstinct), Is.True);
+            Assert.That(profile.RecordRoleClear(new TraitClearResult(ClassSkills.Medic, TraitClearDifficulty.Hell, true)), Is.True);
+            Assert.That(profile.RecordRoleClear(new TraitClearResult(ClassSkills.Scout, TraitClearDifficulty.Hell, true)), Is.True);
+
+            var medic = new SquadFormation.Member(1, ClassSkills.Medic, "Medic", default);
+            Assert.That(medic.TrySetTrait(0, CommonTrait.Escape, profile), Is.True);
+            Assert.That(medic.TrySetTrait(1, CommonTrait.SurvivalInstinct, profile), Is.True);
+            Assert.That(Restore(CommonTrait.Escape, CommonTrait.SurvivalInstinct), Is.Not.Null);
+            Assert.That(medic.TrySetTrait(1, CommonTrait.HealingCharges, profile), Is.True);
+            var valid = Restore(CommonTrait.Escape, CommonTrait.HealingCharges);
+            Assert.That(valid, Is.Not.Null);
+            var resumed = new SquadFormation.Member(1, ClassSkills.Medic, "Medic", default);
+            Assert.That(resumed.TryRestoreTraits(valid), Is.True);
+            Assert.That(resumed.TraitAt(1), Is.EqualTo(CommonTrait.HealingCharges));
+            Assert.That(medic.CanSetTrait(0, CommonTrait.HealingCharges, profile), Is.False);
+            Assert.That(medic.CanSetTrait(0, CommonTrait.EfficientRadar, profile), Is.False);
+            Assert.That(Restore(CommonTrait.HealingCharges, CommonTrait.EfficientRadar), Is.Null);
+            Assert.That(Restore(CommonTrait.Escape, CommonTrait.EfficientRadar), Is.Null);
+            Assert.That(Restore(CommonTrait.Escape, CommonTrait.Escape), Is.Null);
+            Assert.That(Restore(CommonTrait.HealingCharges, CommonTrait.None).At(1), Is.EqualTo(CommonTrait.None));
+            Assert.That(Restore(CommonTrait.None, CommonTrait.None), Is.Not.Null);
+
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+            var panel = command.OpenDevelopmentRoster();
+            try
+            {
+                Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
+                var member = panel.Roster.Selected;
+                Assert.That(panel.Roster.SetDevelopmentTrait(member, 0, CommonTrait.Escape), Is.True);
+                Assert.That(member.CanSetDevelopmentTrait(1, CommonTrait.Escape), Is.False);
+                Assert.That(member.CanSetDevelopmentTrait(1, CommonTrait.HealingCharges), Is.False);
+                Assert.That(panel.Roster.SetDevelopmentTrait(member, 1, CommonTrait.SurvivalInstinct), Is.True);
+                Assert.That(panel.TryStartTraining(), Is.True);
+
+                var saved = command.CaptureDevelopmentCheckpoint();
+                var row = saved.Members.Single().DevelopmentTraits;
+                row.equipped[1] = row.equipped[0];
+                Assert.That(command.CanResumeDevelopmentCheckpoint(saved), Is.False);
+                Assert.That(command.RestoreDevelopmentCheckpoint(saved), Is.Null);
+                Assert.That(member.DevelopmentTraitAt(1), Is.EqualTo(CommonTrait.SurvivalInstinct));
+
+                row.equipped[1] = CommonTraits.Id(CommonTrait.SurvivalInstinct);
+                var restored = command.RestoreDevelopmentCheckpoint(saved);
+                Assert.That(restored, Is.Not.Null);
+                Assert.That(restored.Selected.Member.TraitAt(0), Is.EqualTo(CommonTrait.Escape));
+                Assert.That(restored.Selected.DevelopmentTraitAt(1), Is.EqualTo(CommonTrait.SurvivalInstinct));
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+            }
+
+            static TraitRun Restore(CommonTrait first, CommonTrait second) =>
+                TraitRun.FromCheckpoint(new TraitRun(first, second).CaptureTraits(0), ClassSkills.Medic, 0);
+        }
+
+        [UnityTest]
         public IEnumerator ExplicitTraitsKeepSeparateSlotsAndResourceStateThroughFileResume()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

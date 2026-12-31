@@ -451,6 +451,7 @@ namespace TaskForce.Rts
             ["TeamNameLength"] = ("Use up to {0} characters with no control characters.", "제어 문자 없이 {0}자까지 입력하세요."),
             ["AddMember"] = ("Add at least one member.", "대원을 한 명 이상 추가하세요."),
             ["ChooseLeader"] = ("Choose one leader from the roster.", "명단에서 팀장을 한 명 지정하세요."),
+            ["InvalidTraitLoadout"] = ("Use distinct traits and at most one trait for the member’s class.", "서로 다른 특성을 선택하고 해당 병과 전용 특성은 최대 1개만 장착하세요."),
             ["Rifleman"] = ("Rifleman", "소총수"),
             ["Medic"] = ("Medic", "의무병"),
             ["Officer"] = ("Officer", "장교"),

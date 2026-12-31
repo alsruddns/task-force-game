@@ -44,7 +44,7 @@ namespace TaskForce.Rts
                 squadCombatants.Add(actor);
                 Actors.Add(actor);
                 allies.Add(row.unitId, actor);
-                if (!actor.RestoreSquadState(restored, now))
+                if (!actor.RestoreSquadState(restored, now) || !unit.DeploymentMember.TryRestoreTraits(restored.Traits))
                     return ResumeGeometryError("squad member", row.unitId, row.position);
                 if (row.leader) squadLeader = actor;
                 var progress = restored.Progress;

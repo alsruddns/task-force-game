@@ -19,7 +19,7 @@ namespace TaskForce.Rts
                 foreach (var definition in CommonTraits.Definitions)
                 {
                     if (!DevelopmentRosterMember.IsDevelopmentTrait(definition.Trait)) continue;
-                    GUI.enabled = trait != definition.Trait && member.DevelopmentTraitAt(1 - slot) != definition.Trait;
+                    GUI.enabled = trait != definition.Trait && member.CanSetDevelopmentTrait(slot, definition.Trait);
                     if (GUILayout.Button(new GUIContent(UiText.Get(definition.LabelKey), UiText.Get(definition.LabelKey + "Info"))))
                         roster.SetDevelopmentTrait(member, slot, definition.Trait);
                 }

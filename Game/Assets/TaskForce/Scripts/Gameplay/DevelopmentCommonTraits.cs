@@ -11,24 +11,24 @@ namespace TaskForce.Rts
 
     internal sealed partial class DevelopmentRosterMember
     {
-        private CommonTrait firstDevelopmentTrait, secondDevelopmentTrait;
         private TraitRun developmentTraits;
 
         internal static bool IsDevelopmentTrait(CommonTrait trait) =>
             trait is CommonTrait.Escape or CommonTrait.SurvivalInstinct;
 
-        internal CommonTrait DevelopmentTraitAt(int slot) => slot == 0 ? firstDevelopmentTrait : secondDevelopmentTrait;
+        internal CommonTrait DevelopmentTraitAt(int slot) => Member.TraitAt(slot);
+        internal bool CanSetDevelopmentTrait(int slot, CommonTrait trait) =>
+            (trait == CommonTrait.None || IsDevelopmentTrait(trait)) && Member.CanSetTraitSelection(slot, trait);
         internal double DevelopmentTraitCooldown(CommonTrait trait) => developmentTraits?.Seconds(trait, clock) ?? 0;
 
         internal bool SetDevelopmentTrait(int slot, CommonTrait trait)
         {
-            if ((uint)slot >= CommonTraits.Slots || (trait != CommonTrait.None &&
-                (!IsDevelopmentTrait(trait) || DevelopmentTraitAt(1 - slot) == trait))) return false;
+            if ((trait != CommonTrait.None && !IsDevelopmentTrait(trait)) ||
+                !Member.TrySetTraitSelection(slot, trait)) return false;
 
-            if (slot == 0) firstDevelopmentTrait = trait;
-            else secondDevelopmentTrait = trait;
-            developmentTraits = firstDevelopmentTrait == CommonTrait.None && secondDevelopmentTrait == CommonTrait.None
-                ? null : new TraitRun(firstDevelopmentTrait, secondDevelopmentTrait);
+            var first = DevelopmentTraitAt(0);
+            var second = DevelopmentTraitAt(1);
+            developmentTraits = first == CommonTrait.None && second == CommonTrait.None ? null : new TraitRun(first, second);
             return true;
         }
 
@@ -37,17 +37,13 @@ namespace TaskForce.Rts
         private bool RestoreDevelopmentTraits(TraitCheckpoint saved)
         {
             if (saved == null) return true;
-            if (saved.equipped?.Length != CommonTraits.Slots || saved.lastStand ||
-                saved.instinctStacks != 0 || saved.instinctRemaining != 0 ||
-                !CommonTraits.TryParse(saved.equipped[0], out var first) ||
-                !CommonTraits.TryParse(saved.equipped[1], out var second) ||
-                (first != CommonTrait.None && !IsDevelopmentTrait(first)) ||
-                (second != CommonTrait.None && !IsDevelopmentTrait(second))) return false;
-
-            developmentTraits = TraitRun.FromCheckpoint(saved, Member.RoleId, clock);
-            if (developmentTraits == null) return false;
-            firstDevelopmentTrait = first;
-            secondDevelopmentTrait = second;
+            if (saved.lastStand || saved.instinctStacks != 0 || saved.instinctRemaining != 0) return false;
+            var restored = TraitRun.FromCheckpoint(saved, Member.RoleId, clock);
+            if (restored == null ||
+                (restored.At(0) != CommonTrait.None && !IsDevelopmentTrait(restored.At(0))) ||
+                (restored.At(1) != CommonTrait.None && !IsDevelopmentTrait(restored.At(1))) ||
+                !Member.TryRestoreTraits(restored)) return false;
+            developmentTraits = restored;
             return true;
         }
 
