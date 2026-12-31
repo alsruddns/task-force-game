@@ -41,8 +41,8 @@ namespace TaskForce.Rts
 
             if (!Require(Press("Open allied supplies") && Press("Open automatic pickup") && Press("Auto pickup energy") &&
                 Press("Toggle automatic pickup") && Press("Close automatic pickup") &&
-                command.Display.AutomaticPickupEnabled &&
-                AutomaticPickupOptions.Includes(command.Display.AutomaticPickupItems, "energy"), "pickup filter UI")) yield break;
+                source.AutomaticPickup.enabled && !command.PickupPreference(other).enabled &&
+                AutomaticPickupOptions.Includes(source.AutomaticPickup.items, "energy"), "pickup filter UI")) yield break;
             var actor = source.GetComponent<Combatant>();
             var energy = new ItemInstance(InventoryCatalog.FindPickup("energy"));
             if (!Require(source.Inventory.TryStore(energy) && actor.TrySpendEnergy(actor.Energy * .9),

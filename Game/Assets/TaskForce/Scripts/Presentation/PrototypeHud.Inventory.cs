@@ -109,9 +109,9 @@ namespace TaskForce.Rts
             var toggle = CreateHudButton(automaticPickupPanel, "Toggle automatic pickup", 8, out automaticPickupToggleLabel, 8, 230);
             toggle.onClick.AddListener(() =>
             {
-                if (!command.AcceptsWorldInput) return;
-                var display = command.Display;
-                display.SetAutomaticPickup(!display.AutomaticPickupEnabled, display.AutomaticPickupItems);
+                if (!command.AcceptsWorldInput || healthSubject?.InstallationOwner is not { } member) return;
+                var preference = command.PickupPreference(member);
+                member.AutomaticPickup = AutomaticPickupPreference.Create(!preference.enabled, preference.items);
                 RefreshAutomaticPickup();
             });
             var close = CreateHudButton(automaticPickupPanel, "Close automatic pickup", 8, out automaticPickupCloseLabel, 248, 124);
@@ -128,9 +128,9 @@ namespace TaskForce.Rts
                 automaticPickupLabels[index].resizeTextMinSize = 10;
                 button.onClick.AddListener(() =>
                 {
-                    if (!command.AcceptsWorldInput) return;
-                    var display = command.Display;
-                    display.SetAutomaticPickup(display.AutomaticPickupEnabled, display.AutomaticPickupItems ^ (1u << option));
+                    if (!command.AcceptsWorldInput || healthSubject?.InstallationOwner is not { } member) return;
+                    var preference = command.PickupPreference(member);
+                    member.AutomaticPickup = AutomaticPickupPreference.Create(preference.enabled, preference.items ^ (1u << option));
                     RefreshAutomaticPickup();
                 });
             }
@@ -143,8 +143,8 @@ namespace TaskForce.Rts
             bool allowed = command.AcceptsWorldInput && command.ActiveEncounter?.IsProductionSurvival == true && !command.QaRolePreview;
             automaticPickupOpen.gameObject.SetActive(allowed);
             if (!allowed || !inventoryPanel.gameObject.activeSelf) automaticPickupPanel.gameObject.SetActive(false);
-            var display = command.Display;
-            var state = (Enabled: display.AutomaticPickupEnabled, Items: display.AutomaticPickupItems, Korean: UiText.IsKorean);
+            var preference = command.PickupPreference(healthSubject?.InstallationOwner);
+            var state = (Enabled: preference.enabled, Items: preference.items, Korean: UiText.IsKorean);
             if (shownAutomaticPickup == state) return;
             shownAutomaticPickup = state;
             automaticPickupOpenLabel.text = UiText.Get("AutomaticPickupShort");

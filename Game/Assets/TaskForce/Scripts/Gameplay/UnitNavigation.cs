@@ -89,6 +89,8 @@ namespace TaskForce.Rts
         public bool HasDestination { get; private set; }
         public Vector3 Destination { get; private set; }
         internal bool AutomaticPickupTravel { get; private set; }
+        internal bool CanCollectAlongRoute => AutomaticPickupTravel && IsReady && !agent.isStopped &&
+            agent.hasPath && agent.velocity.sqrMagnitude > .0001f;
 
         internal bool CancelAutomaticPickupTravel()
         {

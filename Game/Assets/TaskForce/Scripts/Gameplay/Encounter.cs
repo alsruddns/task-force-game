@@ -427,6 +427,7 @@ namespace TaskForce.Rts
                 {
                     var deployment = unit.DeploymentMember;
                     unit.AutomaticRecoveryItems = deployment?.RecoveryOptions ?? default;
+                    unit.AutomaticPickup = default;
                     bool recoverBoxes = deployment?.TraitAt(0) == CommonTrait.ResourceRecovery ||
                         deployment?.TraitAt(1) == CommonTrait.ResourceRecovery;
                     bool bandolier = deployment?.TraitAt(0) == CommonTrait.Bandolier ||

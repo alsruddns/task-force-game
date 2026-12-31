@@ -52,6 +52,8 @@ namespace TaskForce.Rts
         [System.Runtime.Serialization.OptionalField] internal bool[] GrowthSpentAp, GrowthSpentSp;
         internal InventoryCheckpoint Inventory;
         [System.Runtime.Serialization.OptionalField] internal AutomaticRecoveryItems RecoveryOptions;
+        [System.Runtime.Serialization.OptionalField] internal AutomaticPickupPreference AutomaticPickup;
+        [System.Runtime.Serialization.OptionalField] internal bool AutomaticPickupTravel;
         [System.Runtime.Serialization.OptionalField]
         internal DevelopmentArmorShieldCheckpoint ArmorShield;
         [System.Runtime.Serialization.OptionalField] internal double? ShieldCapacityExercise;
@@ -271,6 +273,7 @@ namespace TaskForce.Rts
             Progress = Design == null ? Progression.CaptureProgress() : null,
             GrowthPreset = Growth.Plan.Copy(), GrowthSpentAp = Growth.CaptureSpent(false), GrowthSpentSp = Growth.CaptureSpent(true),
             Inventory = Inventory.CaptureInventory(clock), RecoveryOptions = RecoveryOptions,
+            AutomaticPickup = AutomaticPickup, AutomaticPickupTravel = movement.HasDestination && movement.AutomaticPickupTravel,
             ArmorShield = CaptureArmorShield(),
             ShieldCapacityExercise = ShieldCapacityExercise,
             MovementPracticeFrameId = MovementPracticeFrame?.InstanceId,
@@ -295,7 +298,8 @@ namespace TaskForce.Rts
             DevelopmentRole design, float stamina, Func<string, ItemDefinition> resolve, HashSet<Guid> ids,
             Func<Vector3, bool> validPoint, double trainingElapsed)
         {
-            if (!ClassifiedHealthLoss.Valid(row.HealthLossByType) || !CheckpointNumber.Time(row.GeneralJumpRemaining) ||
+            if (!row.AutomaticPickup.Valid || (row.AutomaticPickupTravel && !row.Moving) ||
+                !ClassifiedHealthLoss.Valid(row.HealthLossByType) || !CheckpointNumber.Time(row.GeneralJumpRemaining) ||
                 row.GeneralJumpRemaining > UnitNavigation.GeneralJumpCooldownSeconds) return null;
             if (!float.IsFinite(row.Stamina) || row.Stamina < 0 || !CheckpointNumber.Time(row.FloorMoveRemaining) ||
                 row.FloorMoveRemaining > 45 || (row.FloorMoveRemaining > 0 && row.Role != "infiltration-specialist"))
@@ -325,6 +329,7 @@ namespace TaskForce.Rts
                 (row.Inventory.automaticRecoveryPending & ~row.RecoveryOptions.enabled) != RecoveryItem.None)
                 return null;
             state.RecoveryOptions = row.RecoveryOptions;
+            state.AutomaticPickup = row.AutomaticPickup;
             if (inventory.IsUsing && (inventory.PendingUseSlot >= inventory.Capacity ||
                 !UnitInventory.IsDevelopmentConsumable(inventory.At(inventory.PendingUseSlot)?.Definition) ||
                 row.Inventory.useRemaining > inventory.At(inventory.PendingUseSlot).Definition.UseTime)) return null;

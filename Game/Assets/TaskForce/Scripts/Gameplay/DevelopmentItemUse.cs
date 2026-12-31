@@ -56,6 +56,7 @@ namespace TaskForce.Rts
         internal double MobilityEnhancementRemaining => CheckpointNumber.Remaining(mobilityUntil, clock);
         internal SupplyActionResult? ItemUseResult { get; private set; }
         internal AutomaticRecoveryItems RecoveryOptions { get; private set; }
+        internal AutomaticPickupPreference AutomaticPickup { get; set; }
         private double nextRecoveryScan;
 
         internal void ChangeDevelopmentRecoveryOption(RecoveryItem item, bool threshold)

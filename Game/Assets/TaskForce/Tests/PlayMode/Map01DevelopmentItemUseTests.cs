@@ -10,6 +10,101 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentItemUseTests
     {
         [UnityTest]
+        public IEnumerator Qa16AutoPickupRestoresExplicitMemberFilterAndStopsOnFullBag()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+            var panel = command.OpenDevelopmentRoster();
+            try
+            {
+                Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.Roster.Add(ClassSkills.Medic), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var unit = command.DevelopmentTrainingUnits[0];
+                int memberId = unit.DeploymentMember.Id;
+                command.SelectDevelopmentMember(unit.DeploymentMember);
+                var member = command.DevelopmentSkillMember;
+                Assert.That(member.AutomaticPickup.Allowed, Is.Zero);
+                var energy = InventoryCatalog.FindPickup("energy");
+                var stamina = InventoryCatalog.FindPickup("stamina");
+                int energyOption = System.Array.FindIndex(AutomaticPickupOptions.Items, entry => entry.Id == energy.Id);
+                Assert.That(energyOption, Is.GreaterThanOrEqualTo(0));
+                member.AutomaticPickup = AutomaticPickupPreference.Create(true, 1u << energyOption);
+                Assert.That(command.PickupPreference(command.DevelopmentTrainingUnits[1]).Allowed, Is.Zero);
+
+                var normalOptions = new SquadMemberCheckpoint { automaticPickup = member.AutomaticPickup };
+                var decoded = JsonUtility.FromJson<SquadMemberCheckpoint>(JsonUtility.ToJson(normalOptions));
+                Assert.That(decoded.automaticPickup, Is.EqualTo(member.AutomaticPickup));
+                Assert.That(JsonUtility.FromJson<SquadMemberCheckpoint>("{}").automaticPickup.configured, Is.False);
+
+                var route = FindRoute(unit);
+                var wanted = SupplyCrate.CreateBundle(route.Pass, energy, 1, 1, SupplySource.Dropped);
+                var skipped = SupplyCrate.CreateBundle(route.Pass, stamina, 1, 1, SupplySource.Dropped);
+                var itemId = wanted.MarkerItem.InstanceId;
+                panel.Roster.DroppedGear.Add(wanted);
+                panel.Roster.DroppedGear.Add(skipped);
+                Assert.That(command.MoveSelected(route.End).MovedCount, Is.EqualTo(1));
+                command.SetDevelopmentTrainingPaused(true);
+                Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+                Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+                unit = command.DevelopmentTrainingUnits.Single(candidate => candidate.DeploymentMember.Id == memberId);
+                member = command.DevelopmentSkillMember;
+                Assert.That(member.AutomaticPickup.Allowed, Is.EqualTo(1u << energyOption));
+                Assert.That(unit.Navigation.AutomaticPickupTravel, Is.True);
+                Assert.That(member.Inventory.Count(energy.Id), Is.Zero);
+                command.SetDevelopmentTrainingPaused(false);
+
+                float deadline = Time.realtimeSinceStartup + 4;
+                while (member.Inventory.Count(energy.Id) == 0 && Time.realtimeSinceStartup < deadline) yield return null;
+                Assert.That(member.Inventory.Count(energy.Id), Is.EqualTo(1));
+                Assert.That(Enumerable.Range(0, member.Inventory.Capacity).Select(i => member.Inventory.At(i))
+                    .Any(item => item?.InstanceId == itemId), Is.True);
+                Assert.That(member.Inventory.Count(stamina.Id), Is.Zero);
+                Assert.That(panel.Roster.DroppedGear.Single().MarkerItem.Definition.Id, Is.EqualTo(stamina.Id));
+
+                while (member.Inventory.TryStore(new ItemInstance(stamina))) { }
+                route = FindRoute(unit);
+                var leftOnGround = SupplyCrate.CreateBundle(route.Pass, energy, 1, 1, SupplySource.Dropped);
+                int added = 0;
+                // Fill spare MP stack space before checking a complete loose bundle against the bag.
+                while (member.Inventory.TryStore(new ItemInstance(energy))) added++;
+                panel.Roster.DroppedGear.Add(leftOnGround);
+                Assert.That(command.MoveSelected(route.End).MovedCount, Is.EqualTo(1));
+                deadline = Time.realtimeSinceStartup + 4;
+                while (command.DevelopmentPickupResult != SupplyActionResult.InventoryFull &&
+                    Time.realtimeSinceStartup < deadline) yield return null;
+                Assert.That(command.DevelopmentPickupResult, Is.EqualTo(SupplyActionResult.InventoryFull));
+                Assert.That(unit.Navigation.AutomaticPickupTravel, Is.False);
+                Assert.That(unit.Navigation.HasDestination, Is.True);
+                Assert.That(leftOnGround.IsEmpty, Is.False);
+                Assert.That(member.Inventory.Count(energy.Id), Is.EqualTo(1 + added));
+
+                (Vector3 End, Vector3 Pass) FindRoute(SquadUnit walker)
+                {
+                    Vector3 origin = walker.transform.position;
+                    foreach (var heading in new[] { Vector3.forward, Vector3.right, Vector3.back, Vector3.left })
+                    {
+                        if (!walker.Navigation.TrySpawnPosition(origin + heading * 26, .5f, out var end) ||
+                            !walker.Navigation.TrySpawnPosition(origin + heading * 8, .2f, out var pass) ||
+                            !walker.Navigation.CanReachDirectly(end) || !walker.Navigation.CanReachDirectly(pass)) continue;
+                        return (end, pass);
+                    }
+                    Assert.Fail("Training start needs a walkable pickup route.");
+                    return default;
+                }
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Qa16AutomaticRecoveryResumesAndYieldsToAValidManualItem()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

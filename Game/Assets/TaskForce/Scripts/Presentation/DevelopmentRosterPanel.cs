@@ -12,6 +12,7 @@ namespace TaskForce.Rts
         private float baseStamina;
         private string message;
         private Vector2 rolesScroll, detailScroll;
+        private bool showDevelopmentAutomaticPickup;
         private GUISkin skin;
         private bool korean, permanentNight, expeditionRequested;
         private static readonly GrowthSkill[] SkillSlots = { GrowthSkill.Q, GrowthSkill.W, GrowthSkill.E, GrowthSkill.R, GrowthSkill.Training };
@@ -406,12 +407,35 @@ namespace TaskForce.Rts
             GUI.enabled = true;
         }
 
+        private void DrawDevelopmentAutomaticPickup(DevelopmentRosterMember member, bool eligible)
+        {
+            if (GUILayout.Button(UiText.Get("AutomaticPickupShort")))
+                showDevelopmentAutomaticPickup = !showDevelopmentAutomaticPickup;
+            if (!showDevelopmentAutomaticPickup) return;
+            var previous = GUI.enabled;
+            GUI.enabled = previous && eligible;
+            var preference = member.AutomaticPickup;
+            bool enabled = GUILayout.Toggle(preference.enabled, UiText.Get("AutomaticPickupShort"));
+            uint items = preference.items;
+            for (int i = 0; i < AutomaticPickupOptions.Items.Length; i++)
+            {
+                uint bit = 1u << i;
+                if (GUILayout.Toggle((items & bit) != 0, UiText.Get(AutomaticPickupOptions.Items[i].Label))) items |= bit;
+                else items &= ~bit;
+            }
+            if (enabled != preference.enabled || items != preference.items)
+                member.AutomaticPickup = AutomaticPickupPreference.Create(enabled, items);
+            GUI.enabled = previous;
+            GUILayout.Label(UiText.Get("AutomaticPickupConditions"));
+        }
+
         private void DrawTrainingInventory(DevelopmentRosterMember member)
         {
             bool eligible = CurrentSkillMember == member && !command.DevelopmentTrainingPaused &&
                 !InvestmentOpen && !member.DevelopmentActionLocked;
             var inventory = member.Inventory;
             DrawDevelopmentRecoveryItems(member, eligible);
+            DrawDevelopmentAutomaticPickup(member, eligible);
             var fieldStorage = DrawDevelopmentInstallations(eligible);
             GUILayout.Label($"{Local("과적 기준", "Load threshold")} {inventory.ReserveLimit}");
             if (eligible && command.CanTakeDevelopmentMovementFrame &&

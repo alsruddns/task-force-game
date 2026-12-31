@@ -19,6 +19,23 @@ namespace TaskForce.Rts
     internal enum GameResolution { Current, HD, FHD, QHD }
     internal enum GameWindow { Current, Windowed, Borderless }
 
+    [Serializable]
+    internal struct AutomaticPickupPreference
+    {
+        public bool configured, enabled;
+        public uint items;
+
+        internal bool Valid => (items & ~AutomaticPickupOptions.ValidMask) == 0 &&
+            (configured || (!enabled && items == 0));
+
+        internal static AutomaticPickupPreference Create(bool enabled, uint items) => new()
+        {
+            configured = true, enabled = enabled, items = items & AutomaticPickupOptions.ValidMask
+        };
+
+        internal uint Allowed => enabled ? items : 0;
+    }
+
     internal static class AutomaticPickupOptions
     {
         // Saved bit positions are stable. Append new approved options at the end.

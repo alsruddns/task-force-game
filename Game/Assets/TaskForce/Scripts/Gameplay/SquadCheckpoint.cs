@@ -84,6 +84,7 @@ namespace TaskForce.Rts
         public MedicalReserve autoMedicalReserve;
         public bool automaticFacilityRepair;
         public AutomaticRecoveryItems automaticRecoveryItems;
+        public AutomaticPickupPreference automaticPickup;
         public SquadLife life;
         public Vector3 position, facing, destination;
         public bool hasDestination, prone, sprint, itemRadar, stealth, automaticPickupTravel;
@@ -115,7 +116,7 @@ namespace TaskForce.Rts
         internal bool Valid => balanceRevision is >= 0 and <= CurrentBalanceRevision && memberId > 0 && generation > 0 && floor > 0 && !string.IsNullOrWhiteSpace(unitId) &&
             !unitId.Any(char.IsControl) && !string.IsNullOrWhiteSpace(role) && MatchCoreRules.HasRole(role) && !string.IsNullOrWhiteSpace(label) &&
             (autoMedicalSkills & ~AutoMedicalSkill.All) == 0 && Enum.IsDefined(typeof(MedicalReserve), autoMedicalReserve) &&
-            (!automaticFacilityRepair || role == ClassSkills.Engineer) && automaticRecoveryItems.Valid &&
+            (!automaticFacilityRepair || role == ClassSkills.Engineer) && automaticRecoveryItems.Valid && automaticPickup.Valid &&
             !string.IsNullOrWhiteSpace(name) && Enum.IsDefined(typeof(SquadLife), life) && Enum.IsDefined(typeof(Rank), rank) &&
             Enum.IsDefined(typeof(Order), order) && Enum.IsDefined(typeof(MagazineAction), magazineAction) &&
             (life == SquadLife.Dead ? health == 0 : health > 0) && CheckpointNumber.Vector(position) &&

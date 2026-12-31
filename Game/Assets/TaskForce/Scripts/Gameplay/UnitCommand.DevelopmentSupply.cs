@@ -188,6 +188,57 @@ namespace TaskForce.Rts
             return true;
         }
 
+        private void ScanDevelopmentAutomaticPickup(double now)
+        {
+            if (!DevelopmentMapOrdersAvailable || now < nextAutomaticPickupScan) return;
+            nextAutomaticPickupScan = now + .12;
+            foreach (var unit in selection.Selected)
+            {
+                if (!unit.Navigation.CanCollectAlongRoute) continue;
+                var member = trainingRoster.StateFor(unit.DeploymentMember);
+                if (member is not { Health: > 0, PracticeInactive: false, DevelopmentActionLocked: false } ||
+                    unit.HasExtracted || member.Inventory.IsUsing || member.AutomaticPickup.Allowed == 0) continue;
+                CollectDevelopmentAlongRoute(unit, member);
+            }
+        }
+
+        private void CollectDevelopmentAlongRoute(SquadUnit unit, DevelopmentRosterMember member)
+        {
+            var origin = unit.transform.position;
+            var floors = DevelopmentSupplyFloors;
+            if (floors == null || !floors.TryResolveAreaFloor(origin, out int floor)) return;
+            uint allowed = member.AutomaticPickup.Allowed;
+            SupplyCrate nearest = null;
+            List<SupplyCrate> source = null;
+            float closest = float.PositiveInfinity;
+            FindNearest(trainingRoster.TrainingSupplies);
+            FindNearest(trainingRoster.FixedSupplies);
+            FindNearest(trainingRoster.DroppedGear);
+            FindNearest(trainingRoster.ScheduledSupplies);
+            if (nearest == null) return;
+
+            var result = nearest.TakeLoose(member.Inventory);
+            if (result == SupplyActionResult.Collected) source.Remove(nearest);
+            if (result == SupplyActionResult.InventoryFull) unit.Navigation.CancelAutomaticPickupTravel();
+            ReportDevelopmentPickup(result);
+
+            void FindNearest(List<SupplyCrate> crates)
+            {
+                foreach (var crate in crates)
+                {
+                    float distance = (origin - crate.Position).sqrMagnitude;
+                    if (distance >= closest || !Encounter.WithinAutomaticPickupRange(distance) ||
+                        !crate.MatchesAutomaticPickup(allowed) ||
+                        !floors.TryResolveAreaFloor(crate.Position, out int supplyFloor) || floor != supplyFloor ||
+                        !CanExploreDevelopmentMapPoint(crate.Position) || !unit.Navigation.CanReachDirectly(crate.Position))
+                        continue;
+                    nearest = crate;
+                    source = crates;
+                    closest = distance;
+                }
+            }
+        }
+
         internal SupplyActionResult TakeDevelopmentSupply()
         {
             var member = DevelopmentSkillMember;

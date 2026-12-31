@@ -37,6 +37,7 @@ namespace TaskForce.Rts
         internal MedicalReserve AutoMedicalReserve { get; set; }
         internal bool AutomaticFacilityRepair { get; set; }
         internal AutomaticRecoveryItems AutomaticRecoveryItems { get; set; }
+        internal AutomaticPickupPreference AutomaticPickup { get; set; }
         private UnitInventory inventory;
         private EquipmentAppearance appearance;
         internal UnitInventory Inventory

@@ -91,7 +91,8 @@ namespace TaskForce.Rts
                 var path = new NavMeshPath();
                 if (movement.TryPlan(row.Destination, path))
                     movement.TryApply(row.Destination, path, fromQueue: false,
-                        closeContact: TrainingExpedition?.IsApproaching(row.Id) == true);
+                        closeContact: TrainingExpedition?.IsApproaching(row.Id) == true,
+                        ordinaryTravel: row.AutomaticPickupTravel);
             }
 
             selection.Clear();
