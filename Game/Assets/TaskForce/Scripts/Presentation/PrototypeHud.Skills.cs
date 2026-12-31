@@ -220,6 +220,8 @@ namespace TaskForce.Rts
                 }
                 else if (definition == ClassSkills.RadioSurvey)
                     details = UiText.Get("SkillRadioSurveyTooltip", label, rank.AreaRadius, rank.Duration, rank.Energy, cooldown);
+                else if (definition.Id == ClassSkills.SupplyScanId)
+                    details = UiText.Get("SkillSupplyScanTooltip", rank.AreaRadius, rank.Duration, rank.Energy, cooldown);
                 else if (definition.Id == ClassSkills.RadioNetworkId)
                     details = UiText.Get("SkillRadioNetworkTooltip", label, rank.Range, rank.AreaRadius,
                         rank.Duration, rank.CooldownReduction * 100, rank.Energy, cooldown);
@@ -475,6 +477,9 @@ namespace TaskForce.Rts
                 command.ActiveEncounter.RadioSurveyRemaining(unit, now) : 0;
             if (surveyRemaining > 0)
                 status += " · " + UiText.Get("SkillRadioSurveyRemaining", Math.Ceiling(surveyRemaining));
+            double scanRemaining = command.ActiveEncounter.SupplyScanRemaining(unit, now);
+            if (scanRemaining > 0)
+                status += " · " + UiText.Get("SkillRadioSurveyRemaining", Math.Ceiling(scanRemaining));
             if (orders.LastFailure != SkillResult.None && orders.LastFailure != result &&
                 orders.LastFailure != SkillResult.Silenced)
                 status += " · " + UiText.Get("SkillLastFailure", UiText.Get("Skill" + orders.LastFailure));

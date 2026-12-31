@@ -22,7 +22,7 @@ namespace TaskForce.Rts
         public EnvironmentPartCheckpoint[] environmentParts;
         public TreeVariantCheckpoint[] treeVariants;
         public MonsterDefeatFieldCheckpoint[] monsterDefeatFields;
-        public RevealCheckpoint[] flares, radar, radioSurveys;
+        public RevealCheckpoint[] flares, radar, radioSurveys, supplyScans;
         public RadioNetworkCheckpoint[] radioNetworks;
         public RepairCompanionCheckpoint[] repairCompanions;
         public CargoCompanionCheckpoint[] cargoCompanions;
@@ -142,6 +142,14 @@ namespace TaskForce.Rts
                         row.remaining > ClassSkills.RadioSurveyDuration ||
                         string.IsNullOrEmpty(row.owner) || !units.Contains(row.owner) || !WorldIdentity.Add(row.id, ids))
                         return false;
+            if (supplyScans != null)
+            {
+                var scanOwners = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var row in supplyScans)
+                    if (row?.Valid != true || row.source != RevealSource.General || !row.planar || row.remaining <= 0 ||
+                        string.IsNullOrEmpty(row.owner) || !units.Contains(row.owner) || !scanOwners.Add(row.owner) ||
+                        !WorldIdentity.Add(row.id, ids)) return false;
+            }
             return true;
         }
     }
@@ -443,7 +451,7 @@ namespace TaskForce.Rts
         internal readonly Dictionary<string, SupplyCrate> Supplies = new(StringComparer.Ordinal);
         internal readonly Dictionary<string, RestoredInstallation> Installations = new(StringComparer.Ordinal);
         internal readonly List<(CargoCompanionCheckpoint State, UnitInventory Inventory)> CargoCompanions = new();
-        internal FlareVision Flares, Radar, RadioSurveys;
+        internal FlareVision Flares, Radar, RadioSurveys, SupplyScans;
         internal FarmSession Farm;
         internal ScheduledLootSession ScheduledLoot;
         internal CheckpointRandom FarmPosition;

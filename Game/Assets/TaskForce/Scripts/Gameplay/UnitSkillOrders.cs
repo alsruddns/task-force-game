@@ -704,7 +704,7 @@ namespace TaskForce.Rts
         private static bool UsesOrdinarySupportCooldown(string id) => id is
             "self-aid" or SkillCatalog.GroupFirstAidId or ClassSkills.FirstAidId or "medic-infection-aid" or
             ClassSkills.ResurrectionId or "engineer-barricade" or ClassSkills.RadioNetworkId or "radio-map-survey" or
-            ClassSkills.RadioSupplyId or "training-flare" or "training-binoculars";
+            ClassSkills.RadioSupplyId or ClassSkills.SupplyScanId or "training-flare" or "training-binoculars";
 
         private SkillRecharge Recharge(SkillDefinition skill, SkillRankData data, double now)
         {

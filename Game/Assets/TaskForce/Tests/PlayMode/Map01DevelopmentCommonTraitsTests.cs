@@ -13,6 +13,86 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentCommonTraitsTests
     {
         [UnityTest]
+        public IEnumerator IsolatedSupplyScanShowsOnlyTemporaryMinimapItemsAfterContinue()
+        {
+            float previousScale = Time.timeScale;
+            var profile = new TraitProfile();
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.DeployIsolatedRoleRoster(new[] { DevelopmentRoleCatalog.SupplyScanRoleId }, 0, profile), Is.True);
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                var unit = command.SquadMembers[0];
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+
+                var input = command.GetComponent<RtsInputController>();
+                var scan = command.ActiveDefinition(GrowthSkill.E);
+                Assert.That(scan, Is.SameAs(ClassSkills.SupplyScan));
+                input.PressSkill(GrowthSkill.E, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Locked));
+                unit.Progression.AwardExperience(450);
+                Assert.That(command.InvestSkill(unit, GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(unit, GrowthSkill.E, 1), Is.EqualTo(InvestmentResult.Applied));
+
+                var item = new ItemInstance(InventoryCatalog.FindPickup("energy"));
+                Assert.That(unit.Inventory.TryStore(item), Is.True);
+                Assert.That(command.DropInventory(unit, 0, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+                var crate = encounter.SupplyCrates.Single(row => row.Source == SupplySource.Dropped);
+                var center = unit.transform.position;
+                var actor = unit.GetComponent<Combatant>();
+                double mp = actor.Energy;
+                input.PressSkill(GrowthSkill.E, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.Energy, Is.EqualTo(mp - 40));
+                Assert.That(unit.SkillOrders.Read(scan, Time.timeAsDouble).Seconds, Is.EqualTo(60).Within(.02));
+                Assert.That(encounter.SupplyScanRemaining(unit, Time.timeAsDouble), Is.EqualTo(30).Within(.02));
+
+                Time.timeScale = 0;
+                Assert.That(encounter.CaptureCheckpoint(out var saved, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var decoded = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(saved));
+                var window = decoded.entities.supplyScans.Single();
+                Assert.That(window.point, Is.EqualTo(center));
+                Assert.That(window.radius, Is.EqualTo(150));
+                Assert.That(window.remaining, Is.EqualTo(30).Within(.02));
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(decoded, profile), Is.EqualTo(CheckpointStatus.Ok));
+                yield return null;
+                encounter = command.ActiveEncounter;
+                unit = command.SquadMembers[0];
+                var restored = encounter.SupplyCrates.Single(row => row.EntityId == crate.EntityId);
+                double now = Time.timeAsDouble;
+                Assert.That(unit.GetComponent<Combatant>().Energy, Is.EqualTo(mp - 40).Within(.01));
+                Assert.That(unit.SkillOrders.Read(scan, now).Seconds, Is.EqualTo(60).Within(.02));
+                var markers = new System.Collections.Generic.List<Vector3>();
+                encounter.ReadSupplyScanMarkers(markers, now);
+                Assert.That(markers, Does.Contain(restored.Position));
+                Assert.That(markers.All(point => Vector2.Distance(MapRoute.Flat(point), MapRoute.Flat(center)) <= 150), Is.True);
+                var map = Object.FindFirstObjectByType<SupplyScanMapGraphic>();
+                Assert.That(map, Is.Not.Null);
+                Assert.That(map.MarkerCount, Is.EqualTo(markers.Count));
+                Assert.That(map.raycastTarget, Is.False);
+
+                Time.timeScale = 1;
+                Assert.That(encounter.TakeTargetedSupply(unit, restored, restored.Revision), Is.EqualTo(SupplyActionResult.Collected));
+                map.Show(command.MinimapLayout.Bounds, encounter, now);
+                Assert.That(map.MarkerCount, Is.EqualTo(markers.Count - 1));
+                map.Show(command.MinimapLayout.Bounds, encounter, now + window.remaining);
+                Assert.That(map.MarkerCount, Is.Zero);
+                Assert.That(unit.SkillOrders.Read(scan, now + window.remaining).Seconds, Is.EqualTo(30).Within(.03));
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator IsolatedLogisticsDeliversReservedConsumablesAfterContinue()
         {
             float previousScale = Time.timeScale;

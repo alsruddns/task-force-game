@@ -16,6 +16,7 @@ namespace TaskForce.Rts
         internal const int DesignRevision = 336;
         internal const int ItemDesignRevision = 17;
         internal const string LogisticsRoleId = "logistics-specialist";
+        internal const string SupplyScanRoleId = "uav-operator";
 
         internal static IReadOnlyList<DevelopmentRole> Qa16Roles { get; } = Array.AsReadOnly(new DevelopmentRole[]
         {

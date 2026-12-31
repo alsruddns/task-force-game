@@ -84,6 +84,7 @@ namespace TaskForce.Rts
             FlareVision.RestoreFrom(resume.Entities.Flares);
             reconRadar.RestoreFrom(resume.Entities.Radar);
             radioSurveys.RestoreFrom(resume.Entities.RadioSurveys);
+            supplyScans.RestoreFrom(resume.Entities.SupplyScans);
             var structures = new Dictionary<string, InstalledStructure>(StringComparer.Ordinal);
             foreach (var entry in resume.Entities.Installations.Values)
             {

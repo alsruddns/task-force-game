@@ -13,6 +13,7 @@ namespace TaskForce.Rts
         private RectTransform disasterMap, mapDistrict, mapEvacuation, mapCameraArea, mapCameraDot;
         private Canvas mapCanvas;
         private RadioSurveyMapGraphic mapSurvey;
+        private SupplyScanMapGraphic mapSupplyScan;
         private RawImage mapSight, mapLayeredSight;
         private Text mapTitle, regionalAlert;
         private bool mapTitleKorean;
@@ -62,6 +63,13 @@ namespace TaskForce.Rts
             mapSurvey.raycastTarget = false;
             mapSurvey.color = new Color(.48f, .87f, .72f, .92f);
             SetMapRect(mapSurvey.rectTransform, Vector2.zero, Vector2.one);
+
+            var scan = new GameObject("Minimap scanned supplies", typeof(RectTransform), typeof(CanvasRenderer), typeof(SupplyScanMapGraphic));
+            scan.transform.SetParent(interior, false);
+            mapSupplyScan = scan.GetComponent<SupplyScanMapGraphic>();
+            mapSupplyScan.raycastTarget = false;
+            mapSupplyScan.color = new Color(.98f, .82f, .43f, .95f);
+            SetMapRect(mapSupplyScan.rectTransform, Vector2.zero, Vector2.one);
 
             var trigger = disasterMap.gameObject.AddComponent<EventTrigger>();
             var click = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
@@ -324,6 +332,7 @@ namespace TaskForce.Rts
                 }
             }
             mapSurvey.Show(bounds, encounter.ActiveRadioSurveys(Time.timeAsDouble));
+            mapSupplyScan.Show(bounds, encounter, Time.timeAsDouble);
             var canvas = (RectTransform)disasterMap.parent;
             float size = MinimapSize(canvas.rect.width);
             if (disasterMap.sizeDelta.x != size)
@@ -416,6 +425,51 @@ namespace TaskForce.Rts
                 _ => null
             };
             return key == null ? id : UiText.Format(key, korean);
+        }
+    }
+
+    internal sealed class SupplyScanMapGraphic : MaskableGraphic
+    {
+        private List<Vector3> markers = new(), buffer = new();
+        private Rect bounds;
+
+        internal int MarkerCount => markers.Count;
+
+        internal void Show(Rect mapBounds, Encounter encounter, double now)
+        {
+            encounter.ReadSupplyScanMarkers(buffer, now);
+            if (bounds == mapBounds && SameMarkers()) return;
+            bounds = mapBounds;
+            (markers, buffer) = (buffer, markers);
+            SetVerticesDirty();
+        }
+
+        private bool SameMarkers()
+        {
+            if (markers.Count != buffer.Count) return false;
+            for (int i = 0; i < markers.Count; i++)
+                if (markers[i] != buffer[i]) return false;
+            return true;
+        }
+
+        protected override void OnPopulateMesh(VertexHelper mesh)
+        {
+            mesh.Clear();
+            if (markers.Count == 0) return;
+            var rect = rectTransform.rect;
+            var scale = new Vector2(rect.width / bounds.width, rect.height / bounds.height);
+            const float halfSize = 2;
+            foreach (var point in markers)
+            {
+                var center = rect.min + Vector2.Scale(MapRoute.Flat(point) - bounds.min, scale);
+                int index = mesh.currentVertCount;
+                mesh.AddVert(center + Vector2.up * halfSize, color, Vector2.zero);
+                mesh.AddVert(center + Vector2.right * halfSize, color, Vector2.zero);
+                mesh.AddVert(center + Vector2.down * halfSize, color, Vector2.zero);
+                mesh.AddVert(center + Vector2.left * halfSize, color, Vector2.zero);
+                mesh.AddTriangle(index, index + 1, index + 2);
+                mesh.AddTriangle(index + 2, index + 3, index);
+            }
         }
     }
 

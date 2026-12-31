@@ -64,6 +64,7 @@ namespace TaskForce.Rts
             (DevelopmentRoleCatalog.LogisticsRoleId, GrowthSkill.Q) => LogisticsLoadTraining,
             (DevelopmentRoleCatalog.LogisticsRoleId, GrowthSkill.W) => LogisticsBasicSupply,
             (DevelopmentRoleCatalog.LogisticsRoleId, GrowthSkill.E) => LogisticsSpecialSupply,
+            (DevelopmentRoleCatalog.SupplyScanRoleId, GrowthSkill.E) => SupplyScan,
             _ => null
         };
 
@@ -392,6 +393,24 @@ namespace TaskForce.Rts
                 new(30, 60, range: Encounter.PlacementReach, preparation: RadioNetworkPreparation, duration: 60, areaRadius: 150, cooldownReduction: .1f, installationHealth: RadioNetworkHealth)
             }, null, (actor, target, _) => actor.CanPlaceRadioNetwork(target.Point),
             labelKey: "SkillRadioNetwork", tryCommit: (actor, target, _) => actor.PlaceRadioNetwork(target.Point));
+
+        internal const string SupplyScanId = "field-supply-scan";
+        internal static SkillDefinition SupplyScan => SupplyScanDefinition.Value;
+
+        private static class SupplyScanDefinition
+        {
+            internal static readonly SkillDefinition Value = Create();
+
+            private static SkillDefinition Create()
+            {
+                var rules = DevelopmentRoleCatalog.Find(DevelopmentRoleCatalog.SupplyScanRoleId).SupplyScan;
+                var ranks = System.Array.ConvertAll(rules.radius, radius =>
+                    new SkillRankData(rules.energy, rules.cooldown, duration: rules.duration, areaRadius: radius));
+                return new SkillDefinition(SupplyScanId, GrowthSkill.E, 1, SkillDelivery.Instant, SkillTargetKind.Self,
+                    ranks, null, labelKey: "SkillSupplyScan",
+                    tryCommit: (actor, _, rank) => actor.StartSupplyScan(rank));
+            }
+        }
 
         internal const double RadioSurveyDuration = 30;
         internal static readonly SkillDefinition RadioSurvey = new("radio-map-survey", GrowthSkill.E, 1,

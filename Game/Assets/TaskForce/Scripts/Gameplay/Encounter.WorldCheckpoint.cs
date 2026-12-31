@@ -43,6 +43,7 @@ namespace TaskForce.Rts
                     cargoCompanions.Values.Select(companion => companion.Capture(now)).ToArray(),
                 radioNetworks = CaptureRadioNetworks(now),
                 radioSurveys = radioSurveys.CaptureReveal(now),
+                supplyScans = supplyScans.Areas.Count == 0 ? null : supplyScans.CaptureReveal(now),
                 environmentParts = CaptureEnvironmentParts(),
                 treeVariants = CaptureTreeVariants(),
                 monsterDefeatFields = CaptureMonsterDefeatFields(now),
@@ -196,6 +197,12 @@ namespace TaskForce.Rts
                         !owners.TryGetValue(area.owner, out var owner) || owner.State.role != ClassSkills.Radio ||
                         !ValidRadioSurveyRadius(area.radius, owner.Progress.SkillRank(GrowthSkill.E))) return false;
 
+            if (saved.supplyScans != null)
+                foreach (var area in saved.supplyScans)
+                    if (!IsolatedRoleRoster || !supportMap.Bounds.Contains(MapRoute.Flat(area.point)) ||
+                        !owners.TryGetValue(area.owner, out var owner) || owner.State.role != DevelopmentRoleCatalog.SupplyScanRoleId ||
+                        !ValidSupplyScan(area, owner.Progress.SkillRank(GrowthSkill.E))) return false;
+
             var companions = (saved.repairCompanions ?? Array.Empty<RepairCompanionCheckpoint>())
                 .Select(row => (row.owner, row.position))
                 .Concat((saved.cargoCompanions ?? Array.Empty<CargoCompanionCheckpoint>())
@@ -215,6 +222,7 @@ namespace TaskForce.Rts
                 }
 
             result.RadioSurveys = FlareVision.RestorePreview(saved.radioSurveys ?? Array.Empty<RevealCheckpoint>(), now);
+            result.SupplyScans = FlareVision.RestorePreview(saved.supplyScans ?? Array.Empty<RevealCheckpoint>(), now);
             result.Flares = FlareVision.RestorePreview(saved.flares, now);
             result.Radar = FlareVision.RestorePreview(saved.radar, now);
             restored = result;

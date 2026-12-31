@@ -7,6 +7,47 @@ namespace TaskForce.Rts
     public sealed partial class Encounter
     {
         private readonly FlareVision radioSurveys = new();
+        private readonly FlareVision supplyScans = new();
+
+        internal bool StartSupplyScan(SquadUnit owner, SkillRankData rank)
+        {
+            if (!IsolatedRoleRoster || MatchEnded || owner == null || supportMap == null) return false;
+            var center = owner.transform.position;
+            if (!CheckpointNumber.Vector(center) || !supportMap.Bounds.Contains(MapRoute.Flat(center))) return false;
+            double now = Time.timeAsDouble;
+            supplyScans.RemoveExpired(now);
+            for (int i = supplyScans.Areas.Count - 1; i >= 0; i--)
+                if (supplyScans.Areas[i].Owner == owner.UnitId) supplyScans.Remove(supplyScans.Areas[i].Id);
+            supplyScans.Add(new FlareVision.RevealArea(center, rank.AreaRadius, now + rank.Duration,
+                planar: true, owner.UnitId));
+            return true;
+        }
+
+        internal void ReadSupplyScanMarkers(List<Vector3> markers, double now)
+        {
+            markers.Clear();
+            supplyScans.RemoveExpired(now);
+            if (supplyScans.Areas.Count == 0) return;
+            foreach (var crate in supplyCrates)
+                if (!crate.IsEmpty && supplyScans.Covers(crate.Position, now) &&
+                    (supportFloors == null || supportFloors.FloorAt(crate.Position) <= supportFloors.DisplayedFloor))
+                    markers.Add(crate.Position);
+        }
+
+        internal double SupplyScanRemaining(SquadUnit owner, double now)
+        {
+            foreach (var area in supplyScans.Areas)
+                if (area.Owner == owner.UnitId && area.ExpiresAt > now) return area.ExpiresAt - now;
+            return 0;
+        }
+
+        private static bool ValidSupplyScan(RevealCheckpoint row, int learnedRank)
+        {
+            for (int level = 1; level <= learnedRank; level++)
+                if (ClassSkills.SupplyScan.TryGetRank(level, out var data) &&
+                    data.AreaRadius == row.radius && row.remaining <= data.Duration) return true;
+            return false;
+        }
 
         internal bool PlaceRadioSurvey(SquadUnit owner, Vector3 point, SkillRankData rank)
         {
