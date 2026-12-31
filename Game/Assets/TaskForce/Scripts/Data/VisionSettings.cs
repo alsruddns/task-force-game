@@ -39,8 +39,8 @@ namespace TaskForce.Rts
             if (clock.Snapshot.permanentNight)
                 return MatchCoreRules.PermanentNightExplorationVision + (RangeAtFloor(floor) - groundFloorRange);
             double seconds = clock.Snapshot.cycleSeconds;
-            double distanceFromMidnight = Math.Min(seconds, WorldClock.CycleSeconds - seconds);
-            float dayFraction = (float)Math.Min(1, distanceFromMidnight / WorldClock.AtHour(6));
+            double distanceFromMidnight = Math.Min(seconds, clock.DayLengthSeconds - seconds);
+            float dayFraction = (float)Math.Min(1, distanceFromMidnight / clock.SecondsAtHour(6));
             return RangeAtFloor(floor) - (groundFloorRange - MatchCoreRules.MidnightExplorationVision) * (1 - dayFraction);
         }
 

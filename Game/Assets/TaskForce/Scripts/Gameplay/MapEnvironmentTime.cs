@@ -11,12 +11,13 @@ namespace TaskForce.Rts
         internal WeatherCycle Weather { get; set; }
 
         internal MapEnvironmentTime(int seed, WeatherSettings settings, Map01Layout.Region[] regions, double regionalWarningSeconds,
-            bool permanentNight = false, WeatherDifficulty? difficulty = null)
+            bool permanentNight = false, WeatherDifficulty? difficulty = null,
+            int windIntervalSeconds = WindCycle.IntervalSeconds, int worldDaySeconds = WorldClock.CycleSeconds)
         {
             weatherSeed = seed ^ WeatherSeedSalt;
-            World = new WorldClock(new Random(seed ^ WorldSeedSalt), permanentNight);
+            World = new WorldClock(new Random(seed ^ WorldSeedSalt), permanentNight, worldDaySeconds);
             Weather = new WeatherCycle(settings, weatherSeed, regions, regionalWarningSeconds, difficulty);
-            wind = new WindCycle(seed);
+            wind = new WindCycle(seed, windIntervalSeconds);
         }
 
         internal static float MovementAdjustment(float weather, float headwind, float resistance)
@@ -26,7 +27,7 @@ namespace TaskForce.Rts
         }
 
         internal WindState WindAt(double elapsed) => wind.At(elapsed);
-        internal double WindRemaining(double elapsed) => WindCycle.SecondsUntilChange(elapsed);
+        internal double WindRemaining(double elapsed) => wind.Remaining(elapsed);
 
         internal bool TryPreview(WorldTimeState savedWorld, WeatherState savedWeather, out WorldClock world, out WeatherCycle weather)
         {

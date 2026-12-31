@@ -22,11 +22,12 @@ namespace TaskForce.Rts
         internal WindState Wind => time.WindAt(Elapsed);
         internal double WindRemaining => time.WindRemaining(Elapsed);
 
-        internal DevelopmentEnvironment(Map01Layout map, int seed, bool permanentNight)
+        internal DevelopmentEnvironment(Map01Layout map, int seed, bool permanentNight, int? windIntervalSeconds = null)
         {
             this.seed = seed;
             Map = map;
-            time = new MapEnvironmentTime(seed, map.weather, map.regions, map.regionalWeather.warningSeconds, permanentNight);
+            time = new MapEnvironmentTime(seed, map.weather, map.regions, map.regionalWeather.warningSeconds, permanentNight,
+                windIntervalSeconds: windIntervalSeconds ?? map.WindPeriod, worldDaySeconds: map.WorldDayPeriod);
         }
 
         internal double ResourceStep(double seconds)
@@ -55,15 +56,15 @@ namespace TaskForce.Rts
 
         internal DevelopmentEnvironmentCheckpoint Capture() => new()
         {
-            Seed = seed, World = World.Snapshot, Weather = Weather.Snapshot, Silence = silence
+            Seed = seed, World = World.Snapshot, Weather = Weather.Snapshot, Wind = Wind, Silence = silence
         };
 
         internal static DevelopmentEnvironment Restore(Map01Layout map, DevelopmentEnvironmentCheckpoint saved)
         {
-            if (saved == null || map == null || saved.Weather.ended ||
+            if (saved == null || map == null || saved.Weather.ended || !saved.Wind.ValidFor(saved.Seed, saved.Weather.elapsed) ||
                 !saved.Silence.Valid ||
                 (saved.Silence.active && !map.Bounds.Contains(MapRoute.Flat(saved.Silence.center)))) return null;
-            var environment = new DevelopmentEnvironment(map, saved.Seed, saved.World.permanentNight)
+            var environment = new DevelopmentEnvironment(map, saved.Seed, saved.World.permanentNight, saved.Wind.IntervalSeconds)
             {
                 silence = saved.Silence
             };
@@ -80,6 +81,7 @@ namespace TaskForce.Rts
         internal int Seed;
         internal WorldTimeState World;
         internal WeatherState Weather;
+        [System.Runtime.Serialization.OptionalField] internal WindState Wind;
         // Earlier version 18 files omit this field. The default marker is inactive.
         [System.Runtime.Serialization.OptionalField]
         internal SilenceAuraMarker Silence;

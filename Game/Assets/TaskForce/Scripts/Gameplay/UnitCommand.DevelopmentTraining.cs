@@ -161,7 +161,9 @@ namespace TaskForce.Rts
             if (permanentNight.HasValue)
             {
                 var world = roster.Environment.World;
-                world.TryRestore(WorldTimeState.At(world.Snapshot.cycleSeconds, permanentNight.Value));
+                var state = world.Snapshot;
+                state.permanentNight = permanentNight.Value;
+                world.TryRestore(state);
             }
             InitializeDevelopmentSupply();
             roster.InstallationContactFloor = SameDevelopmentInventoryFloor;

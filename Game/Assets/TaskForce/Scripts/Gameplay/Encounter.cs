@@ -468,7 +468,9 @@ namespace TaskForce.Rts
                     applyRegionalDamage = ApplyRegionalDamage;
                 }
                 environmentTime = new MapEnvironmentTime(matchSeed, map?.weather ?? new WeatherSettings(), registered,
-                    regionalSettings.warningSeconds, difficulty: Difficulty);
+                    regionalSettings.warningSeconds, difficulty: Difficulty,
+                    windIntervalSeconds: restoring?.wind.IntervalSeconds ?? map?.WindPeriod ?? WindCycle.IntervalSeconds,
+                    worldDaySeconds: map?.WorldDayPeriod ?? WorldClock.CycleSeconds);
                 SyncRegionalWeather();
             }
             supportFloors = floors;

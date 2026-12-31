@@ -8,6 +8,8 @@ namespace TaskForce.Rts
         internal const int LegacyVersion = 1, CurrentVersion = 2;
         internal const double LegacyDaySeconds = 180, LegacyCycleSeconds = 600;
         public int version;
+        [System.Runtime.Serialization.OptionalField] public int dayLengthSeconds;
+        internal int DayLengthSeconds => dayLengthSeconds == 0 ? WorldClock.CycleSeconds : dayLengthSeconds;
         public double cycleSeconds;
         public bool permanentNight;
 
@@ -15,49 +17,57 @@ namespace TaskForce.Rts
         internal WorldTimeState(double legacyCycleSeconds, bool permanentNight = false)
         {
             version = LegacyVersion;
+            dayLengthSeconds = 0;
             cycleSeconds = legacyCycleSeconds;
             this.permanentNight = permanentNight;
         }
 
-        internal static WorldTimeState At(double cycleSeconds, bool permanentNight = false) =>
-            new() { version = CurrentVersion, cycleSeconds = cycleSeconds, permanentNight = permanentNight };
+        internal static WorldTimeState At(double cycleSeconds, bool permanentNight = false, int dayLengthSeconds = WorldClock.CycleSeconds) =>
+            new()
+            {
+                version = CurrentVersion, cycleSeconds = cycleSeconds, permanentNight = permanentNight,
+                dayLengthSeconds = dayLengthSeconds == WorldClock.CycleSeconds ? 0 : dayLengthSeconds
+            };
 
         internal bool SupportedVersion => version is LegacyVersion or CurrentVersion;
-        internal bool ValidOffset => double.IsFinite(cycleSeconds) && cycleSeconds >= 0 &&
-            cycleSeconds < (version == LegacyVersion ? LegacyCycleSeconds : WorldClock.CycleSeconds);
+        internal bool ValidOffset => double.IsFinite(cycleSeconds) && cycleSeconds >= 0 && dayLengthSeconds >= 0 &&
+            (version == LegacyVersion ? dayLengthSeconds == 0 && cycleSeconds < LegacyCycleSeconds : cycleSeconds < DayLengthSeconds);
     }
 
     internal sealed class WorldClock
     {
-        internal const double CycleSeconds = 900;
+        internal const int CycleSeconds = 900;
         internal const int MinutesPerDay = 24 * 60;
         private WorldTimeState state;
 
-        internal WorldClock(Random random, bool permanentNight = false)
+        internal WorldClock(Random random, bool permanentNight = false, int dayLengthSeconds = CycleSeconds)
         {
-            state = WorldTimeState.At(random.NextDouble() * CycleSeconds, permanentNight);
+            if (dayLengthSeconds <= 0) throw new ArgumentOutOfRangeException(nameof(dayLengthSeconds));
+            state = WorldTimeState.At(random.NextDouble() * dayLengthSeconds, permanentNight, dayLengthSeconds);
         }
 
-        internal static double AtHour(double hour) => hour * (CycleSeconds / 24);
+        internal static double AtHour(double hour) => hour * (CycleSeconds / 24d);
+        internal int DayLengthSeconds => state.DayLengthSeconds;
+        internal double SecondsAtHour(double hour) => hour * (DayLengthSeconds / 24d);
         internal WorldClock PreviewCopy() => (WorldClock)MemberwiseClone();
         internal WorldTimeState Snapshot => state;
-        internal int MinuteOfDay => Math.Min(MinutesPerDay - 1, (int)(state.cycleSeconds / (CycleSeconds / MinutesPerDay)));
-        internal bool IsNight => state.permanentNight || state.cycleSeconds < AtHour(6) || state.cycleSeconds >= AtHour(18);
+        internal int MinuteOfDay => Math.Min(MinutesPerDay - 1, (int)(state.cycleSeconds / (DayLengthSeconds / (double)MinutesPerDay)));
+        internal bool IsNight => state.permanentNight || state.cycleSeconds < SecondsAtHour(6) || state.cycleSeconds >= SecondsAtHour(18);
 
         internal float Daylight
         {
             get
             {
-                if (state.permanentNight || state.cycleSeconds < AtHour(5) || state.cycleSeconds >= AtHour(19)) return 0;
-                if (state.cycleSeconds < AtHour(7)) return SmoothTransition(state.cycleSeconds - AtHour(5));
-                if (state.cycleSeconds < AtHour(17)) return 1;
-                return SmoothTransition(AtHour(19) - state.cycleSeconds);
+                if (state.permanentNight || state.cycleSeconds < SecondsAtHour(5) || state.cycleSeconds >= SecondsAtHour(19)) return 0;
+                if (state.cycleSeconds < SecondsAtHour(7)) return SmoothTransition(state.cycleSeconds - SecondsAtHour(5));
+                if (state.cycleSeconds < SecondsAtHour(17)) return 1;
+                return SmoothTransition(SecondsAtHour(19) - state.cycleSeconds);
             }
         }
 
-        private static float SmoothTransition(double seconds)
+        private float SmoothTransition(double seconds)
         {
-            double t = seconds / AtHour(2);
+            double t = seconds / SecondsAtHour(2);
             return (float)(t * t * (3 - 2 * t));
         }
 
@@ -84,7 +94,7 @@ namespace TaskForce.Rts
         internal void Advance(double simulationSeconds)
         {
             if (double.IsFinite(simulationSeconds) && simulationSeconds > 0)
-                state.cycleSeconds = (state.cycleSeconds + simulationSeconds % CycleSeconds) % CycleSeconds;
+                state.cycleSeconds = (state.cycleSeconds + simulationSeconds % DayLengthSeconds) % DayLengthSeconds;
         }
     }
 }

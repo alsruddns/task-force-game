@@ -79,6 +79,11 @@ namespace TaskForce.Rts
     public sealed class Map01Layout : ScriptableObject
     {
         public WeatherSettings weather = new();
+        [Min(1)] public int windIntervalSeconds = WindCycle.IntervalSeconds;
+        [Min(1)] public int worldDaySeconds = WorldClock.CycleSeconds;
+
+        internal int WindPeriod => windIntervalSeconds > 0 ? windIntervalSeconds : WindCycle.IntervalSeconds;
+        internal int WorldDayPeriod => worldDaySeconds > 0 ? worldDaySeconds : WorldClock.CycleSeconds;
         public RegionalWeatherSettings regionalWeather = new();
         public SurvivalWaveSettings survivalWaves = new();
         public RoamingSettings roaming = new();
