@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -443,6 +444,117 @@ namespace TaskForce.Rts.Tests
             {
                 Time.timeScale = previousScale;
             }
+        }
+
+        [UnityTest]
+        public IEnumerator IsolatedFacilitiesKeepCreationResourcesAfterBalanceChanges()
+        {
+            var rules = ClassSkills.TankSupportRules;
+            var original = (rules.health, rules.mana, rules.manaRecovery);
+            var kit = InventoryCatalog.FindPickup("campfire");
+            var magnitude = typeof(ItemDefinition).GetField("<Magnitude>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
+            float oldKitHealth = kit.Magnitude;
+            float priorScale = Time.timeScale;
+            var profile = new TraitProfile();
+            var pad = Map01Probe.CampfirePad;
+            string role = DevelopmentRoleCatalog.TankSupportRoleId;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.DeployIsolatedRoleRoster(new[] { role, role }, 0, profile), Is.True);
+                yield return null;
+                var fire = Map01Probe.PlaceCampfireFixture(command, pad);
+                Assert.That(fire, Is.Not.Null);
+                var owner = command.SquadMembers[0];
+                SpawnSupport(command, owner, pad + Vector3.right * 8);
+                Time.timeScale = 0;
+                var encounter = command.ActiveEncounter;
+                var support = encounter.TankSupportFor(owner);
+                Assert.That(support, Is.Not.Null);
+                Assert.That(encounter.CaptureCheckpoint(out var saved, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var fireRow = saved.entities.installations.Single(site => site.id == fire.EntityId.ToString("N"));
+                var supportRow = saved.entities.installations.Single(site => site.id == support.EntityId.ToString("N"));
+                fireRow.health -= 20;
+                supportRow.health -= 100;
+                supportRow.energy -= 25;
+
+                rules.health -= 500;
+                rules.mana -= 50;
+                rules.manaRecovery += 1;
+                magnitude.SetValue(kit, oldKitHealth - 25);
+                Assert.That(support.MaximumEnergy, Is.EqualTo(original.mana));
+
+                var historical = supportRow.resources;
+                supportRow.resources = default;
+                Assert.That(supportRow.Valid, Is.False);
+                supportRow.resources = historical;
+                supportRow.resources.baseHealthBits++;
+                Assert.That(supportRow.Valid, Is.False);
+                supportRow.resources = historical;
+                supportRow.energy = original.mana + 1;
+                Assert.That(supportRow.Valid, Is.False);
+                supportRow.energy = original.mana - 25;
+                double remaining = fireRow.remaining;
+                fireRow.remaining = fireRow.resources.lifetime + 1;
+                Assert.That(fireRow.Valid, Is.False);
+                fireRow.remaining = remaining;
+
+                var decoded = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(saved));
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(decoded, profile), Is.EqualTo(CheckpointStatus.Ok));
+                Time.timeScale = 0;
+                yield return null;
+                encounter = command.ActiveEncounter;
+                owner = command.SquadMembers[0];
+                fire = encounter.Installations.Single(site => site.Kind == InstallationKind.Campfire);
+                support = encounter.TankSupportFor(owner);
+                Assert.That((fire.EntityId.ToString("N"), fire.Owner.UnitId, fire.Item.InstanceId.ToString("N")),
+                    Is.EqualTo((fireRow.id, fireRow.owner, fireRow.item.id)));
+                Assert.That((fire.Health, fire.MaximumHealth), Is.EqualTo((fireRow.health, fireRow.maximum)));
+                Assert.That(fire.ExpiresAt - Time.timeAsDouble, Is.EqualTo(remaining).Within(.01));
+                Assert.That((support.EntityId.ToString("N"), support.Owner.UnitId), Is.EqualTo((supportRow.id, supportRow.owner)));
+                Assert.That((support.Health, support.MaximumHealth, support.Energy, support.MaximumEnergy),
+                    Is.EqualTo((supportRow.health, (double)original.health, supportRow.energy, (double)original.mana)));
+                float seconds = 2;
+                encounter.AdvanceInstallations(Time.timeAsDouble + seconds, seconds);
+                Assert.That(support.Energy, Is.EqualTo(supportRow.energy + seconds * original.manaRecovery));
+
+                Vector3 supportPad = support.transform.position;
+                support.Remove();
+                Time.timeScale = 1;
+                var second = command.SquadMembers[1];
+                SpawnSupport(command, second, supportPad);
+                var fresh = encounter.TankSupportFor(second);
+                Assert.That(fresh.EntityId, Is.Not.EqualTo(support.EntityId));
+                Assert.That((fresh.MaximumHealth, fresh.MaximumEnergy, fresh.Energy),
+                    Is.EqualTo(((double)rules.health, (double)rules.mana, (double)rules.mana)));
+                fire.Remove();
+                var freshFire = Map01Probe.PlaceCampfireFixture(command, pad);
+                Assert.That(freshFire, Is.Not.Null);
+                Assert.That(freshFire.EntityId, Is.Not.EqualTo(fire.EntityId));
+                Assert.That(freshFire.MaximumHealth, Is.EqualTo(oldKitHealth - 25));
+            }
+            finally
+            {
+                (rules.health, rules.mana, rules.manaRecovery) = original;
+                magnitude.SetValue(kit, oldKitHealth);
+                Time.timeScale = priorScale;
+            }
+        }
+
+        private static void SpawnSupport(UnitCommand command, SquadUnit owner, Vector3 pad)
+        {
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(owner, pad, Vector3.back), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(owner, false);
+            owner.Progression.AwardExperience(3000);
+            Assert.That(command.InvestSkill(owner, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+            var input = command.GetComponent<RtsInputController>();
+            input.PressSkill(GrowthSkill.W, false);
+            Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
         }
 
         [UnityTest]

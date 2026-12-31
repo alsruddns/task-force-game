@@ -237,7 +237,8 @@ namespace TaskForce.Rts
                 OnDevelopmentInstallationRemoved(roster, value);
             }, storage, roster.FacilityRetrieval);
             if (signal) site.SetReveal(restored?.revealRadius ?? signalRadius, expiresAt);
-            else site.SetExpiry(expiresAt);
+            else site.SetExpiry(expiresAt, restored?.resources.Present == true ? restored.resources.lifetime :
+                kind == InstallationKind.Campfire ? EquipmentContent.CampfireLifetime : 0);
             if (tankRules != null)
             {
                 site.InitializeTrainingTankSupport(tankRules, roster.Clock, restored);

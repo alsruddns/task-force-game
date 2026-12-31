@@ -413,6 +413,38 @@ namespace TaskForce.Rts
     }
 
     [Serializable]
+    internal struct InstallationResourceCheckpoint
+    {
+        public int version;
+        public long baseHealthBits;
+        public double energyCapacity, lifetime, manaRecovery;
+
+        internal InstallationResourceCheckpoint(double baseHealth, double energyCapacity, double lifetime, double manaRecovery)
+        {
+            version = 1;
+            baseHealthBits = BitConverter.DoubleToInt64Bits(baseHealth);
+            this.energyCapacity = energyCapacity;
+            this.lifetime = lifetime;
+            this.manaRecovery = manaRecovery;
+        }
+
+        internal bool Present => version != 0 || baseHealthBits != 0 || energyCapacity != 0 || lifetime != 0 || manaRecovery != 0;
+
+        internal static bool Supports(InstallationKind kind) => Encounter.IsLandSupportKit(kind) ||
+            kind is InstallationKind.Light or InstallationKind.Generator or InstallationKind.Campfire or
+                InstallationKind.SurveyFacility or InstallationKind.TrainingTankSupport;
+
+        internal bool Valid(InstallationKind kind, double baseMaximum) =>
+            version == 1 && Supports(kind) && CheckpointNumber.Time(baseMaximum) && baseMaximum > 0 &&
+            baseHealthBits == BitConverter.DoubleToInt64Bits(baseMaximum) &&
+            CheckpointNumber.Time(energyCapacity) && CheckpointNumber.Time(lifetime) &&
+            (kind is InstallationKind.Campfire or InstallationKind.SurveyFacility ? lifetime > 0 : lifetime == 0) &&
+            (kind is InstallationKind.Light or InstallationKind.Generator or InstallationKind.TrainingTankSupport
+                ? energyCapacity > 0 : energyCapacity == 0) &&
+            (kind == InstallationKind.TrainingTankSupport ? CheckpointNumber.Time(manaRecovery) : manaRecovery == 0);
+    }
+
+    [Serializable]
     internal sealed class InstallationCheckpoint : ISerializationCallbackReceiver
     {
         public string id, owner, occupant;
@@ -421,6 +453,7 @@ namespace TaskForce.Rts
         public Vector3 position;
         public float yaw;
         public double health, maximum, baseMaximum, energy, remaining;
+        [System.Runtime.Serialization.OptionalField] public InstallationResourceCheckpoint resources;
         [SerializeField] private long healthBits, maximumBits, baseMaximumBits;
         public float revealRadius;
         [System.Runtime.Serialization.OptionalField] public int tankRepairRank;
@@ -439,15 +472,16 @@ namespace TaskForce.Rts
             remaining <= rules.duration && ValidInstallation(timerValid: true);
 
         internal bool ValidTrainingTankSupport(DevelopmentTankSupportRules rules, int learnedRepairRank) =>
-            kind == InstallationKind.TrainingTankSupport && !usesItem && string.IsNullOrEmpty(item?.id) && baseMaximum == rules.health &&
-            maximum == rules.health && CheckpointNumber.Time(tankRepairRemaining) && tankRepairRemaining <= rules.repairDuration &&
+            kind == InstallationKind.TrainingTankSupport && !usesItem && string.IsNullOrEmpty(item?.id) &&
+            (resources.Present ? maximum == baseMaximum : baseMaximum == rules.health && maximum == rules.health) && CheckpointNumber.Time(tankRepairRemaining) && tankRepairRemaining <= rules.repairDuration &&
             (tankRepairRemaining > 0 ? tankRepairRank >= 1 && tankRepairRank <= learnedRepairRank : tankRepairRank == 0) &&
             ValidInstallation(TimerStateValid, rules.mana);
 
         private bool ValidInstallation(bool timerValid, int? tankMana = null) => floor > 0 && CheckpointNumber.Vector(position) && float.IsFinite(yaw) &&
             !string.IsNullOrEmpty(owner) && Enum.IsDefined(typeof(InstallationKind), kind) &&
-            HealthStateValid &&
-            CheckpointNumber.Time(energy) && energy <= (tankMana ?? InstalledStructure.EnergyCapacity(kind)) &&
+            (!resources.Present || resources.Valid(kind, baseMaximum)) && HealthStateValid &&
+            CheckpointNumber.Time(energy) &&
+            energy <= (resources.Present ? resources.energyCapacity : tankMana ?? InstalledStructure.EnergyCapacity(kind)) &&
             (!lightOn || (kind == InstallationKind.Light && energy > 0)) &&
             (InstalledStructure.IsEngineerFacility(kind) ? !usesItem && baseMaximum == ClassSkills.EngineerFacilityHealth &&
                 maximum == ClassSkills.EngineerFacilityHealth : usesItem || kind is InstallationKind.Barricade or InstallationKind.ReconRadar ||
@@ -493,17 +527,18 @@ namespace TaskForce.Rts
             ? usesItem && storage?.Length == UnitInventory.StorageSlots && storage.All(slot => slot?.items != null)
             : storage == null || storage.Length == 0;
 
-        internal bool LegacyCampfireHealth => kind == InstallationKind.Campfire && usesItem &&
+        internal bool LegacyCampfireHealth => !resources.Present && kind == InstallationKind.Campfire && usesItem &&
             health == 0 && maximum == 0 && baseMaximum == 0;
 
         private bool HealthStateValid => LegacyCampfireHealth ||
             CheckpointNumber.Time(maximum) && CheckpointNumber.Time(baseMaximum) && baseMaximum > 0 &&
                 maximum >= baseMaximum && CheckpointNumber.Time(health) && health > 0 && health <= maximum &&
-                (kind != InstallationKind.Campfire || baseMaximum == EquipmentContent.CampfireHealth ||
+                (resources.Present || kind != InstallationKind.Campfire || baseMaximum == EquipmentContent.CampfireHealth ||
                     baseMaximum == EquipmentContent.CampfireHealth * ClassSkills.EngineerInstallationHealthMultiplier);
 
         private bool TimerStateValid => kind == InstallationKind.Campfire
-            ? revealRadius == 0 && CheckpointNumber.Time(remaining) && remaining > 0 && remaining <= EquipmentContent.CampfireLifetime + .000001
+            ? revealRadius == 0 && CheckpointNumber.Time(remaining) && remaining > 0 &&
+                remaining <= (resources.Present ? resources.lifetime : EquipmentContent.CampfireLifetime) + .000001
             : kind == InstallationKind.SurveyFacility ? SurveyFacilityStateValid : RadarStateValid;
 
         private bool SurveyFacilityStateValid
@@ -511,8 +546,10 @@ namespace TaskForce.Rts
             get
             {
                 var rules = ClassSkills.SurveyFacilityRules;
-                return !usesItem && baseMaximum == rules.health && maximum == rules.health && revealRadius == 0 &&
-                    CheckpointNumber.Time(remaining) && remaining > 0 && remaining <= rules.duration + .000001;
+                return !usesItem && revealRadius == 0 &&
+                    (resources.Present ? maximum == baseMaximum : baseMaximum == rules.health && maximum == rules.health) &&
+                    CheckpointNumber.Time(remaining) && remaining > 0 &&
+                    remaining <= (resources.Present ? resources.lifetime : rules.duration) + .000001;
             }
         }
 

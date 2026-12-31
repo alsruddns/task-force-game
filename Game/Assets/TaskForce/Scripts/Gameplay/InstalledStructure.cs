@@ -24,7 +24,12 @@ namespace TaskForce.Rts
         internal static bool FixedHealth(InstallationKind kind) =>
             kind is InstallationKind.ReconRadar or InstallationKind.SurveyFacility or InstallationKind.TrainingTankSupport ||
             IsEngineerFacility(kind);
-        internal void SetExpiry(double expiresAt) => ExpiresAt = expiresAt;
+        private double lifetime;
+        internal void SetExpiry(double expiresAt, double? lifetime = null)
+        {
+            ExpiresAt = expiresAt;
+            if (lifetime.HasValue) this.lifetime = lifetime.Value;
+        }
         internal void SetReveal(float radius, double expiresAt)
         {
             RevealRadius = radius;
@@ -37,7 +42,7 @@ namespace TaskForce.Rts
         private double health;
         private Encounter encounter;
         internal double Energy { get; private set; }
-        internal double MaximumEnergy => tankSupport?.mana ?? EnergyCapacity(Kind);
+        internal double MaximumEnergy { get; private set; }
         internal static bool IsEngineerFacility(InstallationKind kind) =>
             kind is InstallationKind.EngineerAirFacility or InstallationKind.EngineerGroundFacility;
 
@@ -77,6 +82,7 @@ namespace TaskForce.Rts
             // The caller supplies the installed capacity. A recovered item retains its condition, not its previous installer's bonus.
             BaseMaximumHealth = maximumHealth;
             health = Math.Min(item?.InstallationHealth ?? BaseMaximumHealth, BaseMaximumHealth);
+            MaximumEnergy = EnergyCapacity(kind);
             Energy = item?.InstallationEnergy ?? (kind == InstallationKind.Generator ? 100 : MaximumEnergy);
             this.remove = remove;
             Active = true;

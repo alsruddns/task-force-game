@@ -108,7 +108,7 @@ namespace TaskForce.Rts
                     continue;
                 }
                 if (!UnitCommand.DevelopmentSupportKit(definition) || site.kind != definition.Installation ||
-                    site.maximum != definition.Magnitude) return false;
+                    (!site.resources.Present && site.maximum != definition.Magnitude)) return false;
                 var item = ItemInstance.FromCheckpoint(site.item, resolve, ids, 0, 0);
                 if (item == null) return false;
                 var storage = site.kind == InstallationKind.SupplyStorage ? UnitInventory.RestoreStorage(site.storage,

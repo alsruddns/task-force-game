@@ -172,6 +172,11 @@ namespace TaskForce.Rts
             EntityId = Guid.ParseExact(saved.id, "N");
             BaseMaximumHealth = saved.LegacyCampfireHealth ? EquipmentContent.CampfireHealth : saved.baseMaximum;
             health = saved.LegacyCampfireHealth ? BaseMaximumHealth : saved.health;
+            if (saved.resources.Present)
+            {
+                MaximumEnergy = saved.resources.energyCapacity;
+                tankManaRecovery = saved.resources.manaRecovery;
+            }
             Energy = saved.energy;
             SetLightState(saved.lightOn);
             RecoveryPlanned = saved.recoveryPlanned;
@@ -182,6 +187,8 @@ namespace TaskForce.Rts
             id = EntityId.ToString("N"), kind = Kind, owner = Owner?.UnitId, floor = floor, position = transform.position,
             yaw = transform.eulerAngles.y, health = Health, maximum = MaximumHealth, baseMaximum = BaseMaximumHealth,
             energy = Energy, lightOn = LightOn, recoveryPlanned = RecoveryPlanned, usesItem = Item != null, item = Item?.CaptureItem(now),
+            resources = InstallationResourceCheckpoint.Supports(Kind)
+                ? new InstallationResourceCheckpoint(BaseMaximumHealth, MaximumEnergy, lifetime, tankManaRecovery) : default,
             storage = Storage?.CaptureInventory(now).slots,
             tankRepairRemaining = TrainingTankRepairRemaining(now),
             tankRepairRank = TrainingTankRepairRemaining(now) > 0 ? tankRepairRank : 0,

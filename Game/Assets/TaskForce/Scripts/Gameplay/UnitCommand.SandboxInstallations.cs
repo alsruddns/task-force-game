@@ -303,7 +303,7 @@ namespace TaskForce.Rts
                     SandboxInstallation = null;
                     sandboxLightPreview = null;
                 }, retrieval: FacilityRetrievalPolicy.Read(mapPreview));
-            SandboxInstallation.SetExpiry(expiresAt);
+            SandboxInstallation.SetExpiry(expiresAt, kind == InstallationKind.Campfire ? EquipmentContent.CampfireLifetime : 0);
             if (kind == InstallationKind.Light)
             {
                 var preview = new GameObject("Sandbox Field Light Preview");

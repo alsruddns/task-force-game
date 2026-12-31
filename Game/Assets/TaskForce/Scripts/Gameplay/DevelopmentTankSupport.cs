@@ -65,11 +65,14 @@ namespace TaskForce.Rts
         private DevelopmentTankSupportRules tankSupport;
         private SupportEffectWindow tankRepair;
         private int tankRepairRank;
+        private double tankManaRecovery;
 
         internal void InitializeTrainingTankSupport(DevelopmentTankSupportRules rules, double now, InstallationCheckpoint saved)
         {
             tankSupport = rules;
-            Energy = rules.mana;
+            MaximumEnergy = rules.mana;
+            tankManaRecovery = rules.manaRecovery;
+            Energy = MaximumEnergy;
             if (saved == null) return;
             tankRepairRank = saved.tankRepairRank;
             tankRepair = SupportEffectWindow.Restore(now, saved.tankRepairRemaining);
@@ -90,7 +93,7 @@ namespace TaskForce.Rts
 
         internal void AdvanceTrainingTankSupport(double now, double seconds, int trainingRank)
         {
-            Energy = Math.Min(MaximumEnergy, Energy + tankSupport.manaRecovery * seconds);
+            Energy = Math.Min(MaximumEnergy, Energy + tankManaRecovery * seconds);
             double recovery = trainingRank >= 2 ? tankSupport.b2HealthRecovery * seconds : 0;
             if (tankRepairRank > 0)
             {

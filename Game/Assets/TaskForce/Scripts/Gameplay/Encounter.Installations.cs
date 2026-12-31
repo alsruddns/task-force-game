@@ -376,7 +376,13 @@ namespace TaskForce.Rts
                     nextMarkerScan = 0;
                 }, storage);
             installations.Add(built);
-            if (campfire || surveyFacility) built.SetExpiry(expiresAt);
+            if (campfire || surveyFacility)
+            {
+                double lifetime = restored?.resources.Present == true ? restored.resources.lifetime :
+                    campfire ? EquipmentContent.CampfireLifetime :
+                    restored == null ? remaining : ClassSkills.SurveyFacilityRules.duration;
+                built.SetExpiry(expiresAt, lifetime);
+            }
             if (tankSupport) built.InitializeTrainingTankSupport(ClassSkills.TankSupportRules, now, restored);
             if (restored == null) Statistics?.InstallationWork(actor.InstallationOwner, placed: true);
             else built.RestoreInstallation(restored);

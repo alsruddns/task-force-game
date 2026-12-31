@@ -13550,6 +13550,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(actor.RecoveryRate(GrowthAttribute.Health), Is.EqualTo(baseHealthRecovery + 2).Within(.001));
 
             var legacyFire = fire.CaptureInstallation(now, 1);
+            legacyFire.resources = default;
             legacyFire.health = legacyFire.maximum = legacyFire.baseMaximum = 0;
             Assert.That(legacyFire.Valid, Is.True);
             fire.RestoreInstallation(legacyFire);
