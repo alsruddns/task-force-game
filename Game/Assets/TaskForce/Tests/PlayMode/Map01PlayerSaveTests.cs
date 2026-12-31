@@ -1168,6 +1168,35 @@ namespace TaskForce.Rts.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator ResearchApproachRequiresARevealedObjectiveBeforeQueueingContact()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            command.UseIsolatedSaves(folder);
+            Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+            var encounter = command.ActiveEncounter;
+            SkipRoamingFixture(encounter);
+            yield return null;
+
+            var unit = command.SquadMembers.Single();
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+            var site = encounter.SideObjectives.Sites.Single(value => value.Id == SurvivalObjectiveRules.Research);
+            encounter.Evacuation.Advance(site.AvailableAt - encounter.Evacuation.Elapsed);
+            Assert.That(site.Available(encounter.StatisticsTime), Is.True);
+            Assert.That(encounter.ObjectiveVisible(site), Is.False);
+            Assert.That(command.ApproachObjective(site, append: false), Is.EqualTo(SkillResult.InvalidTarget));
+            Assert.That(unit.SkillOrders.Pending, Is.Zero);
+            Assert.That(site.Completed, Is.False);
+
+            Assert.That(Map01Probe.ApproachObjective(command, site), Is.True);
+            Assert.That(encounter.ObjectiveVisible(site), Is.True);
+            Assert.That(command.ApproachObjective(site, append: false), Is.EqualTo(SkillResult.Applied));
+            Assert.That(site.Completed, Is.True);
+            Assert.That(encounter.SideObjectives.Capture(), Is.EqualTo(new[] { site.Id }));
+        }
+
         private IEnumerator WorldObjectiveApproachAndContinue(string objectiveId, string completionNotice)
         {
             yield return SceneManager.LoadSceneAsync("Map01");

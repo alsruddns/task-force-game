@@ -8,15 +8,17 @@ namespace TaskForce.Rts
         internal float ResearchPowerMultiplier => !MatchEnded && SideObjectives?.Completed(SurvivalObjectiveRules.Research) == true
             ? SurvivalObjectiveRules.ResearchPower : 1;
 
-        internal bool ObjectiveVisible(SurvivalObjectives.Site site) => !MatchEnded &&
-            site.Available(StatisticsTime) && (supportFloors == null || site.Floor <= supportFloors.DisplayedFloor) &&
-            CanExploreMapPoint(site.Point);
+        private bool ObjectiveRevealed(SurvivalObjectives.Site site) => !MatchEnded &&
+            site != null && site.Available(StatisticsTime) && CanExploreMapPoint(site.Point);
+
+        internal bool ObjectiveVisible(SurvivalObjectives.Site site) => ObjectiveRevealed(site) &&
+            (supportFloors == null || site.Floor <= supportFloors.DisplayedFloor);
 
         internal bool CanInteractWithObjective(SquadUnit member, SurvivalObjectives.Site site) =>
             !MatchEnded && Time.timeScale > 0 && site != null && CanHandleInventory(member) &&
             member.GetComponent<Combatant>().CanUseSkill && site.Available(StatisticsTime) &&
-            CanReachSupport(member.Navigation, site.Point) &&
-            (member.transform.position - site.Point).sqrMagnitude <= equipmentPickupDistance * equipmentPickupDistance;
+            (member.transform.position - site.Point).sqrMagnitude <= equipmentPickupDistance * equipmentPickupDistance &&
+            CanReachSupport(member.Navigation, site.Point) && ObjectiveRevealed(site);
 
         internal bool InteractWithObjective(SquadUnit member, SurvivalObjectives.Site site)
         {

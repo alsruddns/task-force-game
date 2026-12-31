@@ -80,9 +80,10 @@ namespace TaskForce.Rts
         {
             var encounter = ActiveEncounter;
             var unit = ActiveSkillUnit;
+            if (site == null) return SkillResult.InvalidTarget;
             if (!AcceptsWorldInput || Time.timeScale <= 0 || unit?.SkillOrders == null)
                 return ReportObjectiveResult(site.Id, SkillResult.Blocked);
-            if (encounter.ResolveObjectiveOrder(site.Id, site.Point) != site)
+            if (encounter.ResolveObjectiveOrder(site.Id, site.Point) != site || !encounter.ObjectiveVisible(site))
                 return ReportObjectiveResult(site.Id, SkillResult.InvalidTarget);
 
             return unit.SkillOrders.QueuePointContact(site.Point, encounter.ObjectiveContactRange, append,
