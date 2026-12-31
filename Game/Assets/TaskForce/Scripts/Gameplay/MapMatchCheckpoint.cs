@@ -79,7 +79,8 @@ namespace TaskForce.Rts
                 (wind.version != 0 && !wind.Matches(new WindCycle(matchSeed).At(elapsed))) ||
                 !SurvivalObjectiveRules.ValidCompleted(completedObjectives) || !WithinRun(weather.elapsed) || !WithinRun(waves.elapsed) || !WithinRun(roaming.elapsed) ||
                 !world.ValidOffset || !silenceEvent.Valid ||
-                evacuation.settings?.Valid != true || modifierIds == null || !modifierIds.SequenceEqual(Modifiers(world, weather)) ||
+                evacuation.settings?.Valid != true || (extracted > 0 && (!evacuation.hasSite || elapsed < evacuation.settings.arrivalSeconds)) ||
+                modifierIds == null || !modifierIds.SequenceEqual(Modifiers(world, weather)) ||
                 !weather.options.IsValid || !weather.hasPlans || weather.plannedSeed != weather.seed ||
                 !weather.plannedOptions.Equals(weather.options) || weather.plannedIntervalSeconds <= 0 ||
                 weather.plannedInterval != (int)(weather.elapsed / weather.plannedIntervalSeconds) ||

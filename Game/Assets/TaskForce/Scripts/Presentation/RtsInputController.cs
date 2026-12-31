@@ -965,7 +965,8 @@ namespace TaskForce.Rts
             }
             if (!command.AcceptsWorldInput || Time.timeScale <= 0) return;
             var evacuation = command.ActiveEncounter?.Evacuation;
-            if (evacuation?.VisibleSite is Vector3 site && RescueMarker.Contains(cameraController.ViewCamera, site, position))
+            if (evacuation?.CanBoard == true && evacuation.VisibleSite is Vector3 site &&
+                RescueMarker.Contains(cameraController.ViewCamera, site, position))
             {
                 IssueRescueOrder();
                 return;
@@ -1004,7 +1005,8 @@ namespace TaskForce.Rts
 
             if (TryPickGround(position, out var point))
             {
-                if (evacuation?.VisibleSite is Vector3 boat && ExtractionProgress.IsInside(point, boat, evacuation.BoardingRadius))
+                if (evacuation?.CanBoard == true && evacuation.VisibleSite is Vector3 boat &&
+                    ExtractionProgress.IsInside(point, boat, evacuation.BoardingRadius))
                     IssueRescueOrder();
                 else if (command.IsMapPreview && QueueModifierHeld) command.QueueSelectedMove(point);
                 else command.MoveSelected(point);
