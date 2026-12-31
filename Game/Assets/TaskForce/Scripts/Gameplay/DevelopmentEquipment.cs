@@ -16,6 +16,15 @@ namespace TaskForce.Rts
         private static readonly ItemDefinition MedicalKit = InventoryCatalog.FindPickup("gear.medical");
         private SupportEffectWindow medicalWindow;
         private CombatShield armorShield;
+        private bool startingArmorPending = true;
+
+        internal void IssueDevelopmentStartingArmor(ItemDefinition definition)
+        {
+            if (Design == null || !startingArmorPending) return;
+            startingArmorPending = false;
+            if (Inventory.At(UnitInventory.ArmorSlot) == null && Inventory.TryEquip(new ItemInstance(definition), out _))
+                armorShield.Reset(EquippedArmorShield);
+        }
         private double? shieldCapacityExercise;
         internal bool CanStartShieldCapacityExercise => Health > 0 && !PracticeInactive &&
             ShieldCapacityBonus > 0 && Inventory.At(UnitInventory.ArmorSlot) == null && Shield == 0;

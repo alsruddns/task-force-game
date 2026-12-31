@@ -101,13 +101,16 @@ namespace TaskForce.Rts
         internal bool SortDevelopmentInventory() =>
             CanSortDevelopmentInventory && DevelopmentSkillMember.Inventory.SortGeneral(CanDropDevelopmentItem);
 
+        internal static bool IsDevelopmentArmor(ItemDefinition definition) => definition?.Kind == ItemKind.Armor &&
+            (definition.Id == InventoryCatalog.StartingArmorId || DevelopmentSupplySchedule.Allows(definition));
+
         internal bool DropDevelopmentArmor()
         {
             var member = DevelopmentSkillMember;
             if (DevelopmentTrainingPaused || member == null || !CanHandleDevelopmentInventory(selection.Selected[0])) return false;
             var point = selection.Selected[0].transform.position;
             if (DevelopmentSupplyFloors?.TryResolveAreaFloor(point, out _) != true) return false;
-            if (!DevelopmentSupplySchedule.Allows(member.Inventory.At(UnitInventory.ArmorSlot)?.Definition)) return false;
+            if (!IsDevelopmentArmor(member.Inventory.At(UnitInventory.ArmorSlot)?.Definition)) return false;
             var armor = member.Inventory.Unequip(UnitInventory.ArmorSlot);
             if (armor == null) return false;
             trainingRoster.DroppedGear.Add(new SupplyCrate(point, armor, settings.supplies.pickupDistance, SupplySource.Dropped));
@@ -206,7 +209,7 @@ namespace TaskForce.Rts
                 !source.Inventory.CanTransferTo(recipient.Inventory, slot, 1)) return false;
 
             var item = source.Inventory.At(slot)?.Definition;
-            bool armor = slot == UnitInventory.ArmorSlot && item?.Kind == ItemKind.Armor && DevelopmentSupplySchedule.Allows(item);
+            bool armor = slot == UnitInventory.ArmorSlot && IsDevelopmentArmor(item);
             if (!armor && !DevelopmentRosterMember.IsMovementPracticeFrame(item) && !DevelopmentFixedItem(item)) return false;
 
             var origin = source.transform.position;

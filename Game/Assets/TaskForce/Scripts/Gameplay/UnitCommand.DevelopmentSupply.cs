@@ -264,7 +264,12 @@ namespace TaskForce.Rts
                     var crate = crates[i];
                     if (!crate.InRange(origin) || !floors.TryResolveAreaFloor(crate.Position, out int supplyFloor) ||
                         floor != supplyFloor) continue;
-                    status = crate.Take(member.Inventory, alive: true, origin);
+                    System.Action<ItemInstance> placeReplacement = null;
+                    if (crates != trainingRoster.DroppedGear && crate.MarkerItem?.Definition.Kind == ItemKind.Armor &&
+                        member.Inventory.At(UnitInventory.ArmorSlot)?.Definition.Id == InventoryCatalog.StartingArmorId)
+                        placeReplacement = armor => trainingRoster.DroppedGear.Add(new SupplyCrate(
+                            crate.Position, armor, settings.supplies.pickupDistance, SupplySource.Dropped));
+                    status = crate.Take(member.Inventory, alive: true, origin, placeReplacement: placeReplacement);
                     if (status != SupplyActionResult.Collected) continue;
                     if (crate.IsEmpty) crates.RemoveAt(i);
                     break;

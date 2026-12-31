@@ -9,6 +9,53 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentArmorShieldTests
     {
         [UnityTest]
+        public IEnumerator SevenNewRolesStartWithBasicArmorAndResumeSavedShieldWithoutReissuing()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            Object.Destroy(command.GetComponent<FormationPanel>());
+            yield return null;
+
+            var panel = command.OpenDevelopmentRoster();
+            foreach (var role in MatchCoreRules.PreReleaseRoles)
+                Assert.That(panel.Roster.Add(role.Id), Is.EqualTo(FormationIssue.None));
+            Assert.That(panel.Roster.Add(ClassSkills.Medic), Is.EqualTo(FormationIssue.None));
+            Assert.That(panel.TryStartTraining(), Is.True);
+
+            var armorIds = new System.Collections.Generic.HashSet<System.Guid>();
+            for (int i = 0; i < 7; i++)
+            {
+                var member = panel.Roster.StateFor(command.DevelopmentTrainingUnits[i].DeploymentMember);
+                var item = member.Inventory.At(UnitInventory.ArmorSlot);
+                Assert.That(item.Definition.Id, Is.EqualTo(InventoryCatalog.StartingArmorId));
+                Assert.That(item.Definition.Armor.Defense, Is.EqualTo(40));
+                Assert.That(member.MaximumArmorShield, Is.EqualTo(40));
+                Assert.That(member.ArmorShield, Is.EqualTo(40));
+                Assert.That(item.Owner, Is.SameAs(member.Inventory));
+                Assert.That(armorIds.Add(item.InstanceId), Is.True);
+                Assert.That(member.Inventory.At(UnitInventory.PrimarySlot), Is.Null);
+            }
+            var first = panel.Roster.StateFor(command.DevelopmentTrainingUnits[0].DeploymentMember);
+            var second = panel.Roster.StateFor(command.DevelopmentTrainingUnits[1].DeploymentMember);
+            var oldRole = panel.Roster.StateFor(command.DevelopmentTrainingUnits[7].DeploymentMember);
+            Assert.That(oldRole.Inventory.At(UnitInventory.ArmorSlot), Is.Null);
+            Assert.That(first.ReduceDevelopmentArmorShield(17), Is.True);
+            var savedItem = first.Inventory.At(UnitInventory.ArmorSlot).InstanceId;
+            // The old training format could legally contain a member without armor.
+            Assert.That(second.Inventory.Unequip(UnitInventory.ArmorSlot), Is.Not.Null);
+            Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+            Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+
+            first = panel.Roster.StateFor(command.DevelopmentTrainingUnits[0].DeploymentMember);
+            second = panel.Roster.StateFor(command.DevelopmentTrainingUnits[1].DeploymentMember);
+            Assert.That(first.Inventory.At(UnitInventory.ArmorSlot).InstanceId, Is.EqualTo(savedItem));
+            Assert.That(first.ArmorShield, Is.EqualTo(23));
+            Assert.That(second.Inventory.At(UnitInventory.ArmorSlot), Is.Null);
+            Assert.That(second.ArmorShield, Is.Zero);
+        }
+
+        [UnityTest]
         public IEnumerator ArmorShieldRecoversClampsAndRestoresWithoutChangingTheOwnersHealth()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
@@ -32,6 +79,8 @@ namespace TaskForce.Rts.Tests
                 weather.options.fixedLevel = 0;
                 Assert.That(command.TrainingEnvironment.Weather.TryRestore(weather), Is.True);
 
+                source.Inventory.Unequip(UnitInventory.ArmorSlot);
+                recipient.Inventory.Unequip(UnitInventory.ArmorSlot);
                 var high = new ItemInstance(InventoryCatalog.FindPickup("armor.special-suit"));
                 var light = new ItemInstance(InventoryCatalog.FindPickup("armor.light"));
                 Assert.That(source.Inventory.TryEquip(high, out _), Is.True);

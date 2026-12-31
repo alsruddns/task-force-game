@@ -33,6 +33,7 @@ namespace TaskForce.Rts.Tests
                 double energy = member.Energy;
                 Assert.That(member.ShieldCapacityBonus, Is.EqualTo(50));
                 Assert.That(member.ShieldCapacityExercise, Is.Null);
+                member.Inventory.Unequip(UnitInventory.ArmorSlot);
                 Assert.That(member.StartShieldCapacityExercise(), Is.True);
                 Assert.That(member.ShieldCapacityExercise, Is.EqualTo(50));
                 Assert.That(member.ReduceShieldCapacityExercise(17), Is.True);

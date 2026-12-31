@@ -24,6 +24,9 @@ namespace TaskForce.Rts
                 : Format("PreReleaseStartingItemWithId", korean, name, item.CatalogId);
         }
 
+        internal static string PreReleaseStartingArmor(ItemDefinition armor, bool korean) =>
+            Format("PreReleaseStartingArmor", korean, Format(armor.LabelKey, korean), armor.Armor.Defense, armor.Armor.Shield);
+
         internal static string PreReleaseLeaderAura(DevelopmentRole role, bool korean)
         {
             var (effect, amount) = role.ApprovedLeaderAura;
@@ -524,6 +527,8 @@ namespace TaskForce.Rts
             ["ExtractionComplete"] = ("Extraction complete", "탈출 완료"),
             ["MissingRescue"] = ("Setup error: no valid rescue point", "설정 오류: 유효한 구조선 위치 없음"),
             ["Ready"] = ("Ready", "준비"),
+            ["PreReleaseStartingArmor"] = ("QA16 starting armor: {0} / Defense +{1} / Shield {2}/{2}",
+                "QA16 시작 방어구 {0} / 일반방어 +{1} / 쉴드 {2}/{2}"),
             ["PreReleaseStartingItemWithId"] = ("Starting item: {0} ({1}) · issuance unavailable",
                 "시작 장비 {0} ({1}) · 지급 미연결"),
             ["PreReleaseStartingItemWithoutId"] = ("Starting item: {0} · no catalog ID · issuance unavailable",

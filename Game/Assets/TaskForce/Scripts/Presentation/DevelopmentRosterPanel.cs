@@ -299,6 +299,7 @@ namespace TaskForce.Rts
                         GUILayout.Label($"{Local("추천 기본값", "Suggested base")}: {Stats(suggested)}");
                     GUILayout.Label(UiText.Format("PreReleaseUnlockXp", korean, design.ApprovedUnlockXp));
                     GUILayout.Label(UiText.PreReleaseStartingItem(design, korean));
+                    GUILayout.Label(UiText.PreReleaseStartingArmor(command.DevelopmentStartingArmor, korean));
                     GUILayout.Label(UiText.PreReleaseLeaderAura(design, korean));
                 }
                 GUILayout.Label($"{Local("레벨", "Level")} {state.Progression.Level}   AP {state.Progression.AttributePoints}   SP {state.Progression.SkillPoints}");

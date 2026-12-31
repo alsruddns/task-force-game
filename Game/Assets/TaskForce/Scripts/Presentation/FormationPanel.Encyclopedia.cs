@@ -404,6 +404,7 @@ namespace TaskForce.Rts
                     details += "\n" + UiText.Get("EncyclopediaRoleStats", stats.Value.Health,
                         stats.Value.Energy, stats.Value.WalkSpeed);
                 details += "\n" + UiText.PreReleaseStartingItem(role, UiText.IsKorean);
+                details += "\n" + UiText.PreReleaseStartingArmor(command.DevelopmentStartingArmor, UiText.IsKorean);
                 details += "\n" + UiText.PreReleaseLeaderAura(role, UiText.IsKorean);
                 yield return new EncyclopediaEntry(PreReleaseRoleName(role), details, role.Id);
             }

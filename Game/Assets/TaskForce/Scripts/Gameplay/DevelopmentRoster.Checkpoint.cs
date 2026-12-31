@@ -219,8 +219,7 @@ namespace TaskForce.Rts
                     if (source == SupplySource.Dropped)
                     {
                         var definition = items[0].Definition;
-                        bool armor = crate.storage == SupplyStorage.Equipment && definition.Kind == ItemKind.Armor &&
-                            DevelopmentSupplySchedule.Allows(definition);
+                        bool armor = crate.storage == SupplyStorage.Equipment && UnitCommand.IsDevelopmentArmor(definition);
                         bool lockerContents = crate.storage == SupplyStorage.Loose && UnitCommand.DevelopmentStorageItem(definition) &&
                             items.Length <= Math.Max(definition.CheckpointStackLimit, definition.StackLimit +
                                 SupplyTrainingRules.StackBonus(definition, GrowthInvestment.Limit));
@@ -359,6 +358,7 @@ namespace TaskForce.Rts
             state.Progression = state.vitals?.Progression ?? state.support?.Progression ?? state.demolition?.Progression ??
                 logisticsProgress ?? UnitProgression.FromCheckpoint(row.Progress);
             if (state.Progression == null) return null;
+            state.startingArmorPending = false;
             state.SetTrainingInventory(inventory);
             if (!state.RestoreMovementPracticeFrame(row.MovementPracticeFrameId) ||
                 row.Stamina > state.StaminaCapacity || !state.RestoreArmorShield(row.ArmorShield) ||

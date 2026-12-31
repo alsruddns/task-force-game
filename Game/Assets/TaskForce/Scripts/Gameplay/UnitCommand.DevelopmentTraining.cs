@@ -17,6 +17,7 @@ namespace TaskForce.Rts
         internal bool DevelopmentTrainingActive => trainingRoster != null;
         internal bool DevelopmentTrainingPaused => DevelopmentTrainingActive && Time.timeScale <= 0;
         internal DevelopmentEnvironment TrainingEnvironment => trainingRoster?.Environment;
+        internal ItemDefinition DevelopmentStartingArmor => InventoryCatalog.StartingArmor(settings.combat.coreStartingArmor);
 
         internal bool PlaceDevelopmentSilenceMarker()
         {
@@ -158,6 +159,7 @@ namespace TaskForce.Rts
             roster.InstallationContactFloor = SameDevelopmentInventoryFloor;
             PopulateDevelopmentFixedSupplies(roster);
             Time.timeScale = 1;
+            var startingArmor = DevelopmentStartingArmor;
             for (int index = 0; index < sceneUnits.Length; index++)
             {
                 var unit = sceneUnits[index];
@@ -169,6 +171,7 @@ namespace TaskForce.Rts
                 }
 
                 var state = roster.StateFor(roster.Formation.Members[index]);
+                state.IssueDevelopmentStartingArmor(startingArmor);
                 unit.DeploymentMember = state.Member;
                 unit.Progression = state.Progression;
                 unit.Inventory = state.Inventory;

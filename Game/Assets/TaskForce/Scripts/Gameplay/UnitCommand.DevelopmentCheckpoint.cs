@@ -56,6 +56,7 @@ namespace TaskForce.Rts
         {
             "treatment" => ItemDefinition.ForSupply(settings.supplies.treatment),
             "infection-cure" => ItemDefinition.ForSupply(settings.supplies.infectionCure),
+            InventoryCatalog.StartingArmorId => DevelopmentStartingArmor,
             _ => InventoryCatalog.FindPickup(id)
         };
 

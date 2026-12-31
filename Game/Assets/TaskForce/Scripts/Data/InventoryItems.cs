@@ -230,8 +230,10 @@ namespace TaskForce.Rts
             _ => Array.Find(Equipment, item => item.Kind == ItemKind.Primary && item.Compatible(role))
         };
 
+        internal const string StartingArmorId = "armor.basic";
+
         internal static ItemDefinition StartingArmor(CombatArmor data) =>
-            ItemDefinition.Protective("armor.basic", "ItemArmorBasic", 1, data?.defense ?? 0,
+            ItemDefinition.Protective(StartingArmorId, "ItemArmorBasic", 1, data?.defense ?? 0,
                 data?.criticalDefense ?? 0, data?.shield ?? 0, 0, data?.fixedAreaReduction ?? 0);
     }
 

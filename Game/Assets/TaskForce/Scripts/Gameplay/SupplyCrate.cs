@@ -103,7 +103,7 @@ namespace TaskForce.Rts
             : equipment != null || inventory.CanStoreItem(treatment, ignoreActiveUse: true);
 
         internal SupplyActionResult Take(UnitInventory inventory, bool alive, Vector3 origin,
-            System.Action<ItemInstance> onCollected = null)
+            System.Action<ItemInstance> onCollected = null, System.Action<ItemInstance> placeReplacement = null)
         {
             if (!alive || inventory == null) return SupplyActionResult.SelectOneLivingMember;
             if (!InRange(origin)) return SupplyActionResult.NoCrateInRange;
@@ -112,8 +112,9 @@ namespace TaskForce.Rts
             {
                 var picked = equipment;
                 if (!inventory.TryEquip(picked, out var replaced)) return SupplyActionResult.EquipmentUnavailable;
-                equipment = replaced;
-                IsEmpty = replaced == null;
+                equipment = placeReplacement == null ? replaced : null;
+                IsEmpty = equipment == null;
+                if (replaced != null) placeReplacement?.Invoke(replaced);
                 Revision++;
                 onCollected?.Invoke(picked);
                 return SupplyActionResult.Collected;
