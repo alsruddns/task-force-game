@@ -410,6 +410,7 @@ namespace TaskForce.Rts
                 (from - doorway).sqrMagnitude > reach * reach)
                 return "PassageOutOfReach";
             if (!part.TrySetPassageClosed(!part.PassageClosed)) return "PassageOccupied";
+            ActiveEncounter.InvalidateExplorationShade();
             return part.PassageClosed ? "PassageClosed" : "PassageOpened";
         }
 

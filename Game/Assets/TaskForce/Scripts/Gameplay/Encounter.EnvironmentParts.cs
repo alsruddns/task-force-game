@@ -45,7 +45,9 @@ namespace TaskForce.Rts
 
         internal void ApplyEnvironmentParts(EnvironmentPartCheckpoint[] saved)
         {
-            if (MatchesEnvironmentParts(saved)) EnvironmentPartCheckpoint.Apply(saved, sceneParts);
+            if (!MatchesEnvironmentParts(saved)) return;
+            EnvironmentPartCheckpoint.Apply(saved, sceneParts);
+            InvalidateExplorationShade();
         }
     }
 }

@@ -17,6 +17,8 @@ namespace TaskForce.Rts
         internal Rect LayeredExplorationShadeBounds { get; private set; }
         internal Texture2D LayeredExplorationShade => layeredShade;
 
+        internal void InvalidateExplorationShade() => nextShadeRefresh = 0;
+
         internal void BindExplorationCamera(Camera camera)
         {
             if (camera == null || !CoreMatch || supportMap == null) return;

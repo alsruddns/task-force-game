@@ -13,6 +13,52 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01PassageTests
     {
         [UnityTest]
+        public IEnumerator ClinicDoorUpdatesSharedShadeWithoutWaitingForTheSamplingInterval()
+        {
+            const string clinicId = "363eb983e1874f45b892318b49dd057a";
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(Map01Probe.DeployRosterForProbe(command, new TraitProfile(), 1), Is.True);
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            var door = Object.FindObjectsByType<EnvironmentPart>(FindObjectsSortMode.None)
+                .Single(part => part.partId == clinicId);
+            var unit = command.SquadMembers.Single();
+            command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+
+            var bounds = encounter.ExplorationShadeBounds;
+            var texture = encounter.ReadExplorationShade();
+            int size = texture.width;
+            Vector3 threshold = door.transform.position;
+            var interior = MapRoute.Flat(threshold + Vector3.forward * 32);
+            var sample = (interior - bounds.min) / bounds.size * size;
+            int x = Mathf.FloorToInt(sample.x);
+            int y = Mathf.FloorToInt(sample.y);
+            var target = Encounter.GroundExplorationSamplePoint(bounds, size, x, y);
+            Vector3 approach = threshold - (target - threshold).normalized * 4;
+            Assert.That(MapRoute.TryGround(MapRoute.Flat(approach), out approach), Is.True);
+            Assert.That(unit.Navigation.Agent.Warp(approach), Is.True);
+
+            yield return new WaitForSecondsRealtime(Mathf.Max(.2f, command.MinimapLayout.explorationShadeRefreshSeconds) + .1f);
+            Assert.That(encounter.CanExploreMapPoint(target), Is.True);
+            Assert.That(encounter.ReadExplorationShade().GetPixel(x, y).a, Is.Zero);
+            Assert.That(GameObject.Find("Minimap exploration shade").GetComponent<RawImage>().texture, Is.SameAs(texture));
+            var camera = command.GetComponent<RtsInputController>().CameraController.ViewCamera;
+            Assert.That(camera.GetComponent<Map01ExplorationCamera>().Encounter, Is.SameAs(encounter));
+
+            Assert.That(command.TogglePassageDoor(door), Is.EqualTo("PassageClosed"));
+            Assert.That(encounter.CanExploreMapPoint(target), Is.False);
+            Assert.That(encounter.ReadExplorationShade().GetPixel(x, y).a, Is.GreaterThan(0));
+            var closed = encounter.CaptureEnvironmentParts();
+
+            Assert.That(command.TogglePassageDoor(door), Is.EqualTo("PassageOpened"));
+            Assert.That(encounter.ReadExplorationShade().GetPixel(x, y).a, Is.Zero);
+            encounter.ApplyEnvironmentParts(closed);
+            Assert.That(encounter.ReadExplorationShade().GetPixel(x, y).a, Is.GreaterThan(0));
+        }
+
+        [UnityTest]
         public IEnumerator ShiftClickAtAnnexPassageEdgeKeepsFourReachableDistinctDestinations()
         {
             yield return SceneManager.LoadSceneAsync("Map01Floors");
