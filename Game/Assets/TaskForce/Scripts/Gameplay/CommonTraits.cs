@@ -121,7 +121,8 @@ namespace TaskForce.Rts
         internal static bool IsIsolatedMatchTrait(CommonTrait trait) => trait is
             CommonTrait.WeatherAdaptation or CommonTrait.NightOwl or CommonTrait.SupplyManagement or CommonTrait.Physical or
             CommonTrait.EnergyCirculation or CommonTrait.LongMarch or CommonTrait.SteelHeart or CommonTrait.Vaccine or
-            CommonTrait.CoolJudgment or CommonTrait.InitialSupplies or CommonTrait.FieldMedic or CommonTrait.AirborneTraining;
+            CommonTrait.CoolJudgment or CommonTrait.InitialSupplies or CommonTrait.FieldMedic or CommonTrait.AirborneTraining or
+            CommonTrait.LastStand or CommonTrait.Escape or CommonTrait.EnergyCycle;
 
         internal static string Id(CommonTrait trait) => Find(trait)?.Id ?? "";
 
@@ -412,6 +413,7 @@ namespace TaskForce.Rts
         internal double Seconds(CommonTrait trait, double now) =>
             ready.TryGetValue(trait, out double remainingAt) ? Math.Max(0, remainingAt - now) : 0;
         internal bool LastStandUsed => savedLife;
+        internal double LastStandRemaining(double now) => lastStandBuff.Remaining(now);
 
         internal bool TrySpend(CommonTrait trait, double now)
         {

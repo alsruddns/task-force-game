@@ -93,6 +93,7 @@ namespace TaskForce.Rts
         internal CommonTrait DevelopmentTraitAt(int slot) => Member.TraitAt(slot);
         internal bool CanSetDevelopmentTrait(int slot, CommonTrait trait) =>
             (trait == CommonTrait.None || IsDevelopmentTrait(trait)) && Member.CanSetTraitSelection(slot, trait);
+        internal TraitRun DevelopmentRunTraits => developmentTraits;
         internal double DevelopmentTraitCooldown(CommonTrait trait) => developmentTraits?.Seconds(trait, clock) ?? 0;
 
         internal bool SetDevelopmentTrait(int slot, CommonTrait trait)

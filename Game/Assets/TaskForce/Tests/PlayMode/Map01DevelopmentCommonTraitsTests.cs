@@ -13,6 +13,115 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentCommonTraitsTests
     {
         [UnityTest]
+        public IEnumerator SurvivalTraitHudAndReservedSupportQuoteFollowTheRestoredMatch()
+        {
+            float previousScale = Time.timeScale;
+            var profile = new TraitProfile();
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var roles = new[] { ClassSkills.Rifleman, DevelopmentRoleCatalog.SupplyScanRoleId };
+                var traits = new[] { (CommonTrait.LastStand, CommonTrait.Escape), (CommonTrait.EnergyCycle, CommonTrait.None) };
+                Assert.That(command.DeployIsolatedRoleRoster(roles, 0, profile, traits), Is.True);
+                yield return null;
+
+                var survivor = command.SquadMembers[0];
+                var actor = survivor.GetComponent<Combatant>();
+                survivor.Navigation.RestoreStamina(-40);
+                actor.ReceiveDirectHealthDamage(actor.CurrentHealth - actor.Maximum * .2);
+                Assert.That(survivor.Navigation.SprintPercent, Is.EqualTo(100));
+                Assert.That(actor.RunTraits.Seconds(CommonTrait.Escape, Time.timeAsDouble), Is.EqualTo(120).Within(.02));
+                Assert.That(actor.TryApplyInjury(Injury.Critical, Time.timeAsDouble), Is.True);
+                survivor.Navigation.RestoreStamina(-40);
+                actor.ReceiveDirectHealthDamage(actor.CurrentHealth);
+                Assert.That(actor.CurrentHealth, Is.EqualTo(1));
+                Assert.That(actor.RunTraits.LastStandRemaining(Time.timeAsDouble), Is.EqualTo(30).Within(.02));
+                Assert.That(survivor.Navigation.SprintPercent, Is.LessThan(100));
+
+                var scout = command.SquadMembers[1];
+                var scoutActor = scout.GetComponent<Combatant>();
+                var pad = Map01Probe.CampfirePad;
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(scout, pad, Vector3.back), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(scout, false);
+                Assert.That(command.InvestSkill(scout, GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+                var input = command.GetComponent<RtsInputController>();
+                var scan = ClassSkills.SupplyScan;
+                double initialMp = scoutActor.Energy;
+                Assert.That(scoutActor.TrySpendEnergy(initialMp - 19), Is.True);
+                input.PressSkill(GrowthSkill.E, false);
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Energy));
+                Assert.That(scoutActor.Energy, Is.EqualTo(19));
+                Assert.That(scoutActor.RunTraits.Ready(CommonTrait.EnergyCycle, Time.timeAsDouble), Is.True);
+                scoutActor.ReceiveInstallationEnergy(initialMp - 19);
+
+                Assert.That(command.QueueSelectedMove(pad + Vector3.back * 10).MovedCount, Is.EqualTo(1));
+                input.PressSkill(GrowthSkill.E, true);
+                Assert.That(scout.SkillOrders.Pending, Is.GreaterThanOrEqualTo(2));
+                Assert.That(scout.SkillOrders.Read(scan, Time.timeAsDouble).Energy, Is.EqualTo(20));
+                Assert.That(scoutActor.Energy, Is.EqualTo(initialMp));
+
+                Time.timeScale = 0;
+                Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var snapshot, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var saved = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(snapshot));
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+                var selection = command.GetComponent<UnitSelection>();
+                input = command.GetComponent<RtsInputController>();
+                survivor = command.SquadMembers[0];
+                actor = survivor.GetComponent<Combatant>();
+                scout = command.SquadMembers[1];
+                scoutActor = scout.GetComponent<Combatant>();
+                Assert.That(actor.RunTraits.LastStandRemaining(Time.timeAsDouble), Is.EqualTo(30).Within(.02));
+                Assert.That(actor.RunTraits.Seconds(CommonTrait.Escape, Time.timeAsDouble), Is.EqualTo(120).Within(.02));
+                Assert.That(scout.SkillOrders.Pending, Is.GreaterThanOrEqualTo(2));
+                Assert.That(scout.SkillOrders.Read(scan, Time.timeAsDouble).Energy, Is.EqualTo(20));
+                Time.timeScale = 1;
+                selection.SelectSingle(scout, false);
+                yield return null;
+                Assert.That(input.HandleEscape(), Is.True);
+                Assert.That(scout.SkillOrders.Pending, Is.Zero);
+                Assert.That(scoutActor.Energy, Is.EqualTo(initialMp));
+                Assert.That(scoutActor.RunTraits.Ready(CommonTrait.EnergyCycle, Time.timeAsDouble), Is.True);
+
+                yield return new WaitForSecondsRealtime(.15f);
+                var e = GameObject.Find("Skill E");
+                Assert.That(e, Is.Not.Null);
+                e.GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerEnter(null);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(GameObject.Find("Training Tooltip").GetComponent<UnityEngine.UI.Text>().text,
+                    Does.Contain(UiText.Get("SkillSupplyScanTooltip", 100, 30, 20, 60)));
+                e.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+                Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(scoutActor.Energy, Is.EqualTo(initialMp - 20));
+                double now = Time.timeAsDouble;
+                Assert.That(scoutActor.RunTraits.Seconds(CommonTrait.EnergyCycle, now), Is.EqualTo(60).Within(.02));
+                Assert.That(scout.SkillOrders.Read(scan, now).Energy, Is.EqualTo(40));
+
+                selection.SelectSingle(survivor, false);
+                yield return new WaitForSecondsRealtime(.15f);
+                GameObject.Find("Command Traits tab").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+                yield return new WaitForSecondsRealtime(.15f);
+                string lastStand = ApprovedCommonTraits.Find(CommonTrait.LastStand).Title(UiText.IsKorean);
+                string escape = ApprovedCommonTraits.Find(CommonTrait.Escape).Title(UiText.IsKorean);
+                var captions = GameObject.Find("Current command traits").GetComponent<UnityEngine.UI.Text>();
+                Assert.That(captions.text, Does.Contain(UiText.Get("TraitLastStandActive", lastStand, 30)));
+                Assert.That(captions.text, Does.Contain(UiText.Get("TraitEscapeCritical", UiText.Get("TraitCooldown", escape, 120))));
+                actor.AdvanceRecoveryFrame(Time.timeAsDouble + 31, .01f);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(captions.text, Does.Contain(UiText.Get("TraitUsed", lastStand)));
+                Assert.That(captions.text, Does.Not.Contain(UiText.Get("TraitLastStandActive", lastStand, 30)));
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator IsolatedManaPracticeUsesApprovedRanksAndContinuesNeutralState()
         {
             float previousScale = Time.timeScale;

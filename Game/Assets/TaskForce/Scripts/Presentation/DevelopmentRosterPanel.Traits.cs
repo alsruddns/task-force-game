@@ -17,9 +17,11 @@ namespace TaskForce.Rts
                 bool equipped = trait != CommonTrait.None;
                 string title = approved?.Title(UiText.IsKorean) ??
                     (equipped ? UiText.Get(CommonTraits.Find(trait).LabelKey) : Local("빈 슬롯", "Empty"));
-                double remaining = member.DevelopmentTraitCooldown(trait);
+                if (equipped)
+                    title = UiText.TraitRuntimeCaption(member.DevelopmentRunTraits, trait, title, member.Clock,
+                        member.DevelopmentInjuryRemaining(Injury.Critical) > 0);
                 GUILayout.BeginHorizontal();
-                GUILayout.Label($"{slot + 1}. {title}" + (remaining > 0 ? $" · {remaining:0.0}s" : ""));
+                GUILayout.Label($"{slot + 1}. {title}");
                 if (canEdit && GUILayout.Button(Local("선택", "Choose")))
                     editingTraitSlot = editingTraitSlot == slot ? -1 : slot;
                 if (canEdit && equipped && GUILayout.Button(Local("해제", "Clear")))

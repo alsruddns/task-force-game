@@ -855,6 +855,8 @@ namespace TaskForce.Rts
             ["TraitRadioSupportEnergy"] = ("Support energy", "지원 에너지"),
             ["TraitRadioSupportEnergyInfo"] = ("Support skills restore {0} MP to allies", "지원 스킬 시 아군 MP {0} 회복"),
             ["TraitUsed"] = ("{0} used", "{0} 사용 완료"),
+            ["TraitLastStandActive"] = ("{0} used · effect {1}s", "{0} 사용 완료 · 효과 {1}초"),
+            ["TraitEscapeCritical"] = ("{0} · blocked by critical injury", "{0} · 중상으로 발동 불가"),
             ["TraitCooldown"] = ("{0} {1}s", "{0} {1}초"),
             ["LeaderAuraProvides"] = ("Providing leader aura", "대장 오라 제공 중"),
             ["ReceivedAuraHealth"] = ("Receiving health recovery aura", "HP 회복 오라 수신 중"),
@@ -1649,6 +1651,20 @@ namespace TaskForce.Rts
         };
 
         internal static event Action Changed;
+        internal static string TraitRuntimeCaption(TraitRun run, CommonTrait trait, string title, double now, bool critical)
+        {
+            if (run == null) return title;
+            if (trait == CommonTrait.LastStand && run.LastStandUsed)
+            {
+                double remaining = run.LastStandRemaining(now);
+                return remaining > 0 ? Get("TraitLastStandActive", title, Math.Ceiling(remaining)) : Get("TraitUsed", title);
+            }
+
+            double cooldown = run.Seconds(trait, now);
+            string caption = cooldown > 0 ? Get("TraitCooldown", title, Math.Ceiling(cooldown)) : title;
+            return trait == CommonTrait.Escape && critical ? Get("TraitEscapeCritical", caption) : caption;
+        }
+
         internal static bool KoreanAvailable => KoreanFont != null;
         internal static bool IsKorean => PreferredLanguage == KoreanCode && KoreanAvailable;
         internal static string PreferredLanguage => preferredLanguage ??= ReadLanguage();

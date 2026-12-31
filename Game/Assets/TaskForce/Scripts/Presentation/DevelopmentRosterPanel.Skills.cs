@@ -175,6 +175,7 @@ namespace TaskForce.Rts
                 if (pending) label += " · " + Local("미연결", "Unavailable");
                 string text = $"{key} · {label}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";
                 var preview = member.SkillPreview(slot);
+                double cost = member.DevelopmentSkillEnergyCost(slot);
                 string detail = DescribeTrainingRank(member, slot);
                 if (status.Action == DevelopmentAction.TrainingSignal)
                     detail = UiText.Get("Qa21TrainingSignalTooltip", string.Join("/", member.Design.Signal.radius),
@@ -191,7 +192,7 @@ namespace TaskForce.Rts
                 if (status.Action == DevelopmentAction.ManaExercise)
                 {
                     var rules = member.Design.Signal.manaExercise;
-                    detail = UiText.Get("Qa21ManaExerciseTooltip", rules.radius, string.Join("/", rules.drain), rules.energy, rules.cooldown);
+                    detail = UiText.Get("Qa21ManaExerciseTooltip", rules.radius, string.Join("/", rules.drain), cost, rules.cooldown);
                 }
                 if (slot == GrowthSkill.R && member.Design?.Signal?.disruptionPreview is { } previewRules)
                     detail = UiText.Get("Qa21DisruptionPreview", previewRules.radius, string.Join("/", previewRules.duration),
@@ -203,7 +204,7 @@ namespace TaskForce.Rts
                             string.Join("/", sourceBuff.qReference));
                     if (slot == GrowthSkill.E)
                         detail = UiText.Get(sourceBuff.UsesPracticeTimers ? "Qa21CooldownPracticeBuff" : "Qa21SpeedPracticeBuff",
-                            string.Join("/", sourceBuff.values), sourceBuff.duration, sourceBuff.cost, sourceBuff.cooldown);
+                            string.Join("/", sourceBuff.values), sourceBuff.duration, cost, sourceBuff.cooldown);
                 }
                 if (member.Design?.UavSupport is { } survey)
                 {
@@ -214,7 +215,7 @@ namespace TaskForce.Rts
                 }
                 if (status.Action == DevelopmentAction.SupplyScan)
                     detail = UiText.Get("Qa21SupplyScanTooltip", string.Join("/", member.Design.SupplyScan.radius),
-                        member.SupplyScanDuration, member.Design.SupplyScan.energy, member.Design.SupplyScan.cooldown);
+                        member.SupplyScanDuration, cost, member.Design.SupplyScan.cooldown);
                 if (member.HasLegacySupportResources && status.Action == DevelopmentAction.Binoculars)
                     text = $"{key} · {UiText.Get(member.BinocularSkill.LabelKey)}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";
                 if (status.Action == DevelopmentAction.RifleMovement)
@@ -308,7 +309,6 @@ namespace TaskForce.Rts
                             ? PreviewText(radioRank) + "\n" + Local("범위 내 쿨타임 −10%", "Cooldown −10% within the area")
                             : Local("훈련 보급: 치료제 2개, 감염치료제 2개.", "Training supply: two treatments and two infection cures.");
                 }
-                double cost = member.DevelopmentSkillEnergyCost(slot);
                 if (cost > 0) text += $" · MP {cost:0.#}";
                 if (status.Action == DevelopmentAction.Unavailable)
                     detail += "\n" + Local("이 슬롯의 훈련 동작은 아직 연결되지 않았습니다.",
