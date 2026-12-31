@@ -32,7 +32,7 @@ namespace TaskForce.Rts
                 externalHealth = externalHealth, externalEnergy = externalEnergy,
                 plasmaShield = PlasmaShieldAt(now), plasmaRemaining = plasmaWindow.Remaining(now),
                 bioRecoveryRate = bioRecoveryWindow.IsActive(now) ? bioRecoveryRate : 0,
-                bioRecoveryRemaining = bioRecoveryWindow.Remaining(now),
+                bioRecoveryRemaining = bioRecoveryWindow.Remaining(now), bioProtection = BioProtectionActive,
                 stamina = navigation.CheckpointStamina, staminaCapacity = navigation.StaminaCapacity, sprint = navigation.SprintRequested,
                 prone = IsProne, itemRadar = itemRadarEnabled, stealth = stealthRequested,
                 machineSecondaryHealth = MachineSecondaryHealthActive, sniperMode = SniperMode,
@@ -79,6 +79,7 @@ namespace TaskForce.Rts
             plasmaWindow = SupportEffectWindow.Restore(now, saved.plasmaRemaining);
             bioRecoveryRate = saved.bioRecoveryRate;
             bioRecoveryWindow = SupportEffectWindow.Restore(now, saved.bioRecoveryRemaining);
+            BioProtectionActive = saved.bioProtection;
             shield = restored.Shield;
             traits = restored.Traits;
             injuries = restored.Injuries;

@@ -137,7 +137,8 @@ namespace TaskForce.Rts
                 MapEnvironmentTime.MovementAdjustment(encounter?.Weather?.Movement ?? 0, penalty,
                     traits?.WeatherResistance ?? 0) -
                 (titanSlowUntil > 0 ? Map01MonsterDesignCatalog.TitanSlowPenalty : 0),
-            squadMember?.Inventory?.ReserveCount ?? 0, HasInjury(Injury.LegFracture) ? InjuryRules.LegSpeed : 1, ActionBlocked,
+            squadMember?.Inventory?.ReserveCount ?? 0, (HasInjury(Injury.LegFracture) ? InjuryRules.LegSpeed : 1) *
+                (BioProtectionActive ? ClassSkills.BioProtectionMoveMultiplier : 1), ActionBlocked,
             squadMember?.Inventory?.ReserveLimit ?? UnitInventory.StandardReserveLimit) *
             Map01Layout.MetersPerSecondPerStat;
         internal float SprintCost => HasInjury(Injury.Minor) ? InjuryRules.MinorSprintCost : 1;
@@ -593,12 +594,13 @@ namespace TaskForce.Rts
         {
             if (!CanReceiveMatchEffects) return;
             ApplyDamage(CombatDamage.Route(DamageKind.DirectHealth, amount, Shield, health), allowLastStand,
-                origin: origin, classification: classification);
+                origin: origin, classification: classification, bypassBioProtection: true);
             ObserveTraitHealth(Time.timeAsDouble);
         }
 
         private DamageResult ApplyDamage(DamageResult result, bool allowLastStand = true, SquadUnit source = null,
-            MatchDamageOrigin origin = MatchDamageOrigin.Environment, GameDamageClassification classification = default)
+            MatchDamageOrigin origin = MatchDamageOrigin.Environment, GameDamageClassification classification = default,
+            bool bypassBioProtection = false)
         {
             if (IsBuriedAbyssWorm)
             {
@@ -621,6 +623,13 @@ namespace TaskForce.Rts
                 // Route clamps HealthLoss to current HP. Apply the passive before that clamp.
                 incomingHealthLoss = System.Math.Min(health,
                     (result.Amount - result.ShieldLoss) * (1 - Monster.HealthLossReduction));
+            }
+            if (incomingHealthLoss > 0 && BioProtectionActive && !bypassBioProtection)
+            {
+                // The incoming result caps HP loss to current HP. Reduce the eligible overflow before clamping.
+                double reduction = ClassSkills.BioProtectionReduction(ClassRank(GrowthSkill.E));
+                incomingHealthLoss = System.Math.Min(beforeHp, (result.Amount - result.ShieldLoss) * (1 - reduction));
+                result = new DamageResult(result.Hit, result.Critical, result.Amount, result.ShieldLoss, incomingHealthLoss);
             }
             health -= ApplyHealthVulnerability(incomingHealthLoss, now);
             if (health > 0 && health < beforeHp)
@@ -715,7 +724,7 @@ namespace TaskForce.Rts
         {
             if (!CanReceiveMatchEffects || !float.IsFinite(seconds) || seconds <= 0) return;
             double now = through ?? Time.timeAsDouble;
-            if (health >= Maximum && Energy >= MaximumEnergy && Shield >= MaximumShield) return;
+            if (!BioProtectionActive && health >= Maximum && Energy >= MaximumEnergy && Shield >= MaximumShield) return;
             int visibleHealth = Health;
             int visibleEnergy = (int)System.Math.Ceiling(Energy);
             double visibleShield = System.Math.Ceiling(Shield);
@@ -727,8 +736,20 @@ namespace TaskForce.Rts
                         MedicalKitRecoveryDuring(now - seconds, now) + (traits?.LastStandRecoveryDuring(now - seconds, now) ?? 0));
                 health = System.Math.Min(Maximum, health + bioRecoveryWindow.RecoveryDuring(now - seconds, now,
                     ClassSkills.BioRecoveryDuration, bioRecoveryRate));
-                Energy = System.Math.Min(MaximumEnergy, Energy + seconds * RecoveryRate(GrowthAttribute.Energy));
-                encounter.Statistics?.NaturalRecovery(squadMember, health - beforeHealth, Energy - beforeEnergy);
+                double energyRecovery = RecoveryRate(GrowthAttribute.Energy);
+                double energySpent = 0;
+                if (BioProtectionActive)
+                {
+                    const double drain = ClassSkills.BioProtectionDrain;
+                    var upkeep = EnergyUpkeep.Advance(Energy, MaximumEnergy, energyRecovery, drain, seconds, active: true);
+                    double activeSeconds = upkeep.Active ? seconds : Energy > 0 ? Energy / (drain - energyRecovery) : 0;
+                    energySpent = drain * activeSeconds;
+                    Energy = upkeep.Energy;
+                    if (!upkeep.Active) SetBioProtection(false);
+                }
+                else Energy = System.Math.Min(MaximumEnergy, Energy + seconds * energyRecovery);
+                encounter.Statistics?.NaturalRecovery(squadMember, health - beforeHealth,
+                    System.Math.Max(0, Energy - beforeEnergy + energySpent));
             }
             if (Shield < MaximumShield) shield.Recover(now, seconds);
             if (Health != visibleHealth || (int)System.Math.Ceiling(Energy) != visibleEnergy ||

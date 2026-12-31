@@ -181,7 +181,8 @@ namespace TaskForce.Rts
             int energy = EnergyCost(skill, data, now);
             return (!CanAct ? SkillResult.Blocked : actor.ActiveSkillSuppressed ? SkillResult.Silenced :
                 !state.CanSpend(now) ? SkillResult.Cooldown :
-                actor.Energy < energy ? SkillResult.Energy : SkillResult.None, energy,
+                actor.Energy < energy || (skill == ClassSkills.BioProtection && !actor.BioProtectionActive && actor.Energy <= 0)
+                    ? SkillResult.Energy : SkillResult.None, energy,
                 state.Count, state.Maximum, Math.Max(0, state.ReadyAt - now));
         }
 
@@ -269,7 +270,7 @@ namespace TaskForce.Rts
                 append = false;
             }
 
-            if (skill == SkillCatalog.SelfAid || skill?.Id == SkillCatalog.GroupFirstAidId)
+            if (skill == SkillCatalog.SelfAid || skill?.Id == SkillCatalog.GroupFirstAidId || skill == ClassSkills.BioProtection)
             {
                 if (!skill.TryRank(unit.Progression, out var rank)) return Fail(SkillResult.Locked);
                 if (!append)

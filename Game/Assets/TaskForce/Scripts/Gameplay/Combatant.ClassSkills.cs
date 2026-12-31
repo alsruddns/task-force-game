@@ -7,6 +7,22 @@ namespace TaskForce.Rts
     {
         private SupportEffectWindow plasmaWindow, bioRecoveryWindow;
         private double plasmaShield, bioRecoveryRate;
+        internal bool BioProtectionActive { get; private set; }
+
+        internal bool CanToggleBioProtection => CanUseIsolatedVitalSkill(MatchCoreRules.BioEnhancedOperativeId) &&
+            ClassRank(GrowthSkill.E) > 0 && (BioProtectionActive || Energy > 0);
+
+        internal void ToggleBioProtection()
+        {
+            if (CanToggleBioProtection) SetBioProtection(!BioProtectionActive);
+        }
+
+        private void SetBioProtection(bool active)
+        {
+            if (BioProtectionActive == active) return;
+            BioProtectionActive = active;
+            RefreshInventoryWalkSpeed();
+        }
 
         internal bool CanUseIsolatedVitalSkill(string role) =>
             encounter?.IsolatedRoleRoster == true && ClassRole == role && CanUseSkill;
@@ -33,6 +49,7 @@ namespace TaskForce.Rts
 
         private void ClearIsolatedVitalEffects()
         {
+            BioProtectionActive = false;
             plasmaShield = bioRecoveryRate = 0;
             plasmaWindow = bioRecoveryWindow = default;
         }
@@ -42,6 +59,9 @@ namespace TaskForce.Rts
         {
             if (!CheckpointNumber.Time(saved.plasmaShield) || !CheckpointNumber.Time(saved.plasmaRemaining) ||
                 !CheckpointNumber.Time(saved.bioRecoveryRate) || !CheckpointNumber.Time(saved.bioRecoveryRemaining)) return false;
+            if (saved.bioProtection && (!isolatedFixture || saved.life != SquadLife.Active ||
+                saved.role != MatchCoreRules.BioEnhancedOperativeId || saved.energy <= 0 || progress.SkillRank(GrowthSkill.E) < 1))
+                return false;
             if (saved.plasmaRemaining > 0 || saved.plasmaShield > 0)
             {
                 if (!isolatedFixture || saved.life != SquadLife.Active || saved.role != MatchCoreRules.PyroSpecialistId ||
@@ -452,7 +472,11 @@ namespace TaskForce.Rts
             if (Math.Ceiling(Energy) != visibleEnergy) HealthChanged?.Invoke();
         }
 
-        private void StopEnergyUpkeep() => itemRadarEnabled = stealthRequested = machineSecondaryHealthEnabled = false;
+        private void StopEnergyUpkeep()
+        {
+            itemRadarEnabled = stealthRequested = machineSecondaryHealthEnabled = false;
+            SetBioProtection(false);
+        }
 
         private void ClearStimulant()
         {

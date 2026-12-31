@@ -99,6 +99,7 @@ namespace TaskForce.Rts
         public int externalHealth, externalEnergy;
         public float stamina, staminaCapacity;
         public double plasmaShield, plasmaRemaining, bioRecoveryRate, bioRecoveryRemaining;
+        public bool bioProtection;
         public ProgressCheckpoint progress;
         public GrowthPlan plan;
         public bool[] spentAp, spentSp;

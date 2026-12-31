@@ -5,6 +5,8 @@ namespace TaskForce.Rts
         internal const string Engineer = "engineer";
         internal const double PlasmaDuration = 8, BioRecoveryDuration = 3;
         internal const int PlasmaEnergy = 90, PlasmaCooldown = 90, BioRecoveryEnergy = 70, BioRecoveryCooldown = 120;
+        internal const double BioProtectionDrain = 1.5;
+        internal const float BioProtectionMoveMultiplier = .5f;
 
         internal static readonly SkillDefinition PlasmaProtection = new("pyro-plasma-protection", GrowthSkill.W, 1,
             SkillDelivery.Instant, SkillTargetKind.Self, new[]
@@ -28,11 +30,27 @@ namespace TaskForce.Rts
             }, (actor, _, rank) => actor.ApplyBioRegeneration(rank, UnityEngine.Time.timeAsDouble),
             (actor, _, _) => actor.CanStartBioRegeneration, labelKey: "SkillBioRegeneration");
 
+        internal static readonly SkillDefinition BioProtection = new("bio-mutation-protection", GrowthSkill.E, 1,
+            SkillDelivery.Instant, SkillTargetKind.Self, new[]
+            {
+                new SkillRankData(0, 0), new SkillRankData(0, 0), new SkillRankData(0, 0), new SkillRankData(0, 0)
+            }, (actor, _, _) => actor.ToggleBioProtection(),
+            (actor, _, _) => actor.CanToggleBioProtection, labelKey: "SkillBioProtection");
+
+        internal static double BioProtectionReduction(int rank) => rank switch
+        {
+            1 => .50,
+            2 => .60,
+            3 or 4 => .70,
+            _ => 0
+        };
+
         internal static SkillDefinition IsolatedVitalSkill(string role, GrowthSkill slot) => (role, slot) switch
         {
             (MatchCoreRules.PyroSpecialistId, GrowthSkill.W) => PlasmaProtection,
             (MatchCoreRules.PyroSpecialistId, GrowthSkill.E) => PyroMovement,
             (MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.W) => BioRegeneration,
+            (MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.E) => BioProtection,
             _ => null
         };
 

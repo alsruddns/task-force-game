@@ -8,13 +8,11 @@ namespace TaskForce.Rts
     {
         internal const int HeavyEquipmentAdaptationPercent = 10;
         internal int HeavyEquipmentAdaptation => pyro && Training >= 2 ? HeavyEquipmentAdaptationPercent : 0;
-        private static readonly double[] Protection = { 0, .50, .60, .70, .70 };
         private static readonly int[] BurnValues = { 20, 25, 30, 40 };
         private static readonly int[] PyroUltimateValues = { 1000, 1500, 2000, 2500 };
         private static readonly int[] BioUltimateValues = { 2000, 3000, 4000, 5000 };
         private static readonly int[] BioUltimateCounts = { 5, 7, 9, 12 };
-        private const double PlasmaDuration = ClassSkills.PlasmaDuration, RegenerationDuration = ClassSkills.BioRecoveryDuration, ProtectionDrain = 1.5;
-        private const float ProtectionMoveMultiplier = .5f;
+        private const double PlasmaDuration = ClassSkills.PlasmaDuration, RegenerationDuration = ClassSkills.BioRecoveryDuration;
         private readonly bool pyro;
         private readonly int baseEnergy;
         private readonly float baseMove;
@@ -60,7 +58,7 @@ namespace TaskForce.Rts
         internal float StaminaBonus => pyro && Training >= 3 ? ClassSkills.EliteStaminaBonus : 0;
         internal float Move => MoveWithBonus(0);
         internal float MoveWithBonus(float bonus) => (baseMove + (StaminaBonus > 0 ? ClassSkills.EliteMoveBonus : 0) +
-            (movementWindow.IsActive(clock) ? movementBonus : 0) + bonus) * (protectionActive ? ProtectionMoveMultiplier : 1);
+            (movementWindow.IsActive(clock) ? movementBonus : 0) + bonus) * (protectionActive ? ClassSkills.BioProtectionMoveMultiplier : 1);
         private int Training => Progression.SkillRank(GrowthSkill.Training);
         internal double WRemaining => CheckpointNumber.Remaining(w.ReadyAt, clock);
         internal double ERemaining => CheckpointNumber.Remaining(e.ReadyAt, clock);
@@ -102,7 +100,7 @@ namespace TaskForce.Rts
 
                 double energyRecovery = EnergyRecovery + energyRecoveryBonus;
                 (Energy, protectionActive) = EnergyUpkeep.Advance(Energy, MaximumEnergy, energyRecovery,
-                    ProtectionDrain, seconds, protectionActive);
+                    ClassSkills.BioProtectionDrain, seconds, protectionActive);
             }
             clock = now;
             if (pyroExercise.Maximum > 0) pyroExercise.Update(clock, PyroCharges, PyroRechargeSeconds);
@@ -145,7 +143,7 @@ namespace TaskForce.Rts
             get
             {
                 int rank = Progression.SkillRank(GrowthSkill.E);
-                return !pyro && rank > 0 ? (Protection[rank], ProtectionDrain, ProtectionMoveMultiplier) : null;
+                return !pyro && rank > 0 ? (ClassSkills.BioProtectionReduction(rank), ClassSkills.BioProtectionDrain, ClassSkills.BioProtectionMoveMultiplier) : null;
             }
         }
 

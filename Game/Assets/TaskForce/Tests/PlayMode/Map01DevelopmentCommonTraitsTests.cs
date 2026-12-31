@@ -13,6 +13,84 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentCommonTraitsTests
     {
         [UnityTest]
+        public IEnumerator MutationShieldTogglesAndRestoresWithOrdinaryEnvironmentHealthLoss()
+        {
+            float previousScale = Time.timeScale;
+            var profile = new TraitProfile();
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.DeployIsolatedRoleRoster(new[] { MatchCoreRules.BioEnhancedOperativeId }, 0, profile), Is.True);
+                yield return null;
+                var unit = command.SquadMembers[0];
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                var actor = unit.GetComponent<Combatant>();
+                var skill = command.ActiveDefinition(GrowthSkill.E);
+                Assert.That(skill, Is.SameAs(ClassSkills.BioProtection));
+                Assert.That(command.UseSkill(unit, skill, default, false), Is.EqualTo(SkillResult.Locked));
+                Assert.That(command.InvestSkill(unit, GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+
+                double initialMp = actor.Energy;
+                float walk = actor.WalkSpeed;
+                Assert.That(command.UseSkill(unit, skill, default, false), Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.BioProtectionActive, Is.True);
+                Assert.That(actor.Energy, Is.EqualTo(initialMp));
+                Assert.That(unit.Navigation.WalkSpeed, Is.EqualTo(walk * .5f).Within(.001f));
+
+                double hp = actor.CurrentHealth, shield = actor.Shield;
+                Assert.That(shield, Is.GreaterThan(0));
+                var received = actor.ReceiveFixedAreaDamage(shield + 60);
+                Assert.That(received.ShieldLoss, Is.EqualTo(shield));
+                Assert.That(received.HealthLoss, Is.EqualTo(30d));
+                Assert.That(actor.CurrentHealth, Is.EqualTo(hp - 30));
+                actor.ReceiveDirectHealthDamage(10);
+                Assert.That(actor.CurrentHealth, Is.EqualTo(hp - 40));
+                actor.Recover(2);
+                Assert.That(actor.Energy, Is.EqualTo(initialMp - 2).Within(.001d));
+
+                Assert.That(command.UseSkill(unit, skill, default, false), Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.BioProtectionActive, Is.False);
+                Assert.That(unit.Navigation.WalkSpeed, Is.EqualTo(walk).Within(.001f));
+                Assert.That(command.UseSkill(unit, skill, default, false), Is.EqualTo(SkillResult.Applied));
+                double savedMp = actor.Energy;
+                Time.timeScale = 0;
+                Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true),
+                    Is.EqualTo(CheckpointStatus.Ok));
+                var decoded = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(checkpoint));
+                Assert.That(decoded.squad.members[0].bioProtection, Is.True);
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(decoded, profile), Is.EqualTo(CheckpointStatus.Ok));
+                unit = command.SquadMembers[0];
+                actor = unit.GetComponent<Combatant>();
+                Assert.That(actor.BioProtectionActive, Is.True);
+                Assert.That(actor.Energy, Is.EqualTo(savedMp).Within(.001d));
+                Assert.That(unit.Navigation.WalkSpeed, Is.EqualTo(walk * .5f).Within(.001f));
+                hp = actor.CurrentHealth;
+                double overflow = hp + 20;
+                received = actor.ReceiveFixedAreaDamage(actor.Shield + overflow);
+                Assert.That(received.HealthLoss, Is.EqualTo(overflow * .5d).Within(.001d));
+                Assert.That(actor.CurrentHealth, Is.EqualTo(hp - overflow * .5d).Within(.001d));
+
+                Assert.That(actor.TrySpendEnergy(actor.Energy - .5), Is.True);
+                actor.Recover(1);
+                Assert.That(actor.BioProtectionActive, Is.False);
+                Assert.That(actor.Energy, Is.EqualTo(.25d).Within(.001d));
+                Assert.That(unit.Navigation.WalkSpeed, Is.EqualTo(walk).Within(.001f));
+                Assert.That(actor.TrySpendEnergy(actor.Energy), Is.True);
+                Assert.That(unit.SkillOrders.Read(skill, Time.timeAsDouble).Status, Is.EqualTo(SkillResult.Energy));
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator IsolatedVitalSkillsUseMapInputsAndRestoreSupportEffects()
         {
             var profile = new TraitProfile();
@@ -88,7 +166,6 @@ namespace TaskForce.Rts.Tests
                 pyroActor.AdvanceClassSkills(now + 8.01, 0);
                 Assert.That(pyroActor.TemporaryShield, Is.Zero);
                 Assert.That(pyroActor.WalkSpeed, Is.EqualTo(walk).Within(.001f));
-                Assert.That(SkillCatalog.Resolve(MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.E, false), Is.Null);
             }
             finally
             {
