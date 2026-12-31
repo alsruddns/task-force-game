@@ -15,6 +15,9 @@ namespace TaskForce.Rts
         internal double Remaining(double now) => effect.Remaining(now);
         internal double CooldownRemaining(double now) => CheckpointNumber.Remaining(readyAt, now);
 
+        internal bool OnHealthDecreased(ref MonsterMana mana, double now, double previousHealth, double currentHealth) =>
+            currentHealth > 0 && currentHealth < previousHealth && TryActivate(ref mana, now);
+
         internal bool TryActivate(ref MonsterMana mana, double now)
         {
             if (!CheckpointNumber.Time(now) || now < readyAt || effect.IsActive(now) || !mana.TrySpend()) return false;
@@ -42,6 +45,39 @@ namespace TaskForce.Rts
             readyAt = CheckpointNumber.Deadline(cooldown, now);
             return true;
         }
+    }
+
+    internal enum AbyssWormEmergencePhase { Underground, Warning, Exposed }
+
+    internal struct AbyssWormEmergence
+    {
+        internal const double WarningSeconds = 1;
+        internal const double ExposureSeconds = 1.5;
+        internal const double TotalSeconds = WarningSeconds + ExposureSeconds;
+        private SupportEffectWindow window;
+
+        internal bool TryStart(double now)
+        {
+            if (!CheckpointNumber.Time(now) || window.IsActive(now)) return false;
+            window = SupportEffectWindow.Start(now, TotalSeconds);
+            return true;
+        }
+
+        internal double Remaining(double now) => window.Remaining(now);
+
+        internal AbyssWormEmergencePhase PhaseAt(double now)
+        {
+            double remaining = Remaining(now);
+            if (remaining <= 0) return AbyssWormEmergencePhase.Underground;
+            return remaining > ExposureSeconds ? AbyssWormEmergencePhase.Warning : AbyssWormEmergencePhase.Exposed;
+        }
+
+        internal void Restore(double now, double remaining, bool legacySurfaced) =>
+            window = SupportEffectWindow.Restore(now, remaining == 0 && legacySurfaced ? ExposureSeconds : remaining);
+
+        internal static bool ValidSnapshot(double remaining, bool surfaced) =>
+            CheckpointNumber.Time(remaining) && remaining <= TotalSeconds &&
+            (remaining == 0 || surfaced == (remaining <= ExposureSeconds));
     }
 
     // The caller owns the game clock, effect magnitude, and activation rules.

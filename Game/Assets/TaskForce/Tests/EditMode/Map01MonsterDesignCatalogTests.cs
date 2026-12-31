@@ -7,6 +7,53 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01MonsterDesignCatalogTests
     {
         [Test]
+        public void CreatureStateEventsUseGameTimeChargeOnceAndResumeEachEmergencePhase()
+        {
+            var mana = new MonsterMana(MonsterManaProfile.For(Map01MonsterDesignCatalog.AlphaPredatorId));
+            var frenzy = new AlphaPredatorFrenzy();
+            Assert.That(frenzy.OnHealthDecreased(ref mana, 0, 100, 90), Is.False);
+            mana.Recover(70);
+            Assert.That(frenzy.OnHealthDecreased(ref mana, 10, 100, 100), Is.False);
+            Assert.That(frenzy.OnHealthDecreased(ref mana, 10, 90, 100), Is.False);
+            Assert.That(frenzy.OnHealthDecreased(ref mana, 10, 100, 0), Is.False);
+            Assert.That(mana.Current, Is.EqualTo(120));
+            Assert.That(frenzy.OnHealthDecreased(ref mana, 10, 100, 90), Is.True);
+            Assert.That(frenzy.OnHealthDecreased(ref mana, 10, 90, 80), Is.False);
+            Assert.That(frenzy.OnHealthDecreased(ref mana, 20, 80, 70), Is.False);
+            Assert.That(mana.Current, Is.EqualTo(60));
+            Assert.That(frenzy.OnHealthDecreased(ref mana, 70, 70, 60), Is.True);
+
+            var emergence = new AbyssWormEmergence();
+            Assert.That(emergence.TryStart(10), Is.True);
+            Assert.That(emergence.PhaseAt(10.99), Is.EqualTo(AbyssWormEmergencePhase.Warning));
+            Assert.That(emergence.TryStart(10.99), Is.False);
+            Assert.That(emergence.PhaseAt(11), Is.EqualTo(AbyssWormEmergencePhase.Exposed));
+            Assert.That(emergence.TryStart(11), Is.False);
+            Assert.That(emergence.PhaseAt(12.5), Is.EqualTo(AbyssWormEmergencePhase.Underground));
+
+            var saved = new MonsterCheckpoint
+            {
+                definition = Map01MonsterDesignCatalog.AbyssWormId, usesCatalog = true,
+                habitat = MonsterHabitat.Underground, source = MonsterSpawnSource.Wave,
+                abyssWormEmergenceRemaining = emergence.Remaining(10.5)
+            };
+            var restored = UnityEngine.JsonUtility.FromJson<MonsterCheckpoint>(UnityEngine.JsonUtility.ToJson(saved));
+            Assert.That(restored.ValidAbyssWormState, Is.True);
+            emergence.Restore(30, restored.abyssWormEmergenceRemaining, restored.abyssWormSurfaced);
+            Assert.That(emergence.PhaseAt(30), Is.EqualTo(AbyssWormEmergencePhase.Warning));
+            Assert.That(emergence.PhaseAt(30.5), Is.EqualTo(AbyssWormEmergencePhase.Exposed));
+            saved.abyssWormEmergenceRemaining = emergence.Remaining(31.5);
+            saved.abyssWormSurfaced = true;
+            restored = UnityEngine.JsonUtility.FromJson<MonsterCheckpoint>(UnityEngine.JsonUtility.ToJson(saved));
+            Assert.That(restored.ValidAbyssWormState, Is.True);
+            emergence.Restore(40, restored.abyssWormEmergenceRemaining, restored.abyssWormSurfaced);
+            Assert.That(emergence.PhaseAt(40), Is.EqualTo(AbyssWormEmergencePhase.Exposed));
+            Assert.That(emergence.PhaseAt(40.5), Is.EqualTo(AbyssWormEmergencePhase.Underground));
+            restored.abyssWormSurfaced = false;
+            Assert.That(restored.ValidAbyssWormState, Is.False);
+        }
+
+        [Test]
         public void AbyssWormCheckpointAndFlareMarkerUseApprovedDisplayState()
         {
             const string id = Map01MonsterDesignCatalog.AbyssWormId;

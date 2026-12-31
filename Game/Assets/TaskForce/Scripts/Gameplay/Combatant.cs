@@ -590,7 +590,11 @@ namespace TaskForce.Rts
                     (result.Amount - result.ShieldLoss) * (1 - Monster.HealthLossReduction));
             }
             health -= ApplyHealthVulnerability(incomingHealthLoss, now);
-            if (health > 0 && health < beforeHp) RecordCreatureActivity(now);
+            if (health > 0 && health < beforeHp)
+            {
+                RecordCreatureActivity(now);
+                TryActivateAlphaFrenzyAfterHealthLoss(now, beforeHp);
+            }
             if (health > 0 && health < beforeHp && Monster?.HealthLossMoveDuration > 0)
             {
                 healthLossMoveUntil = now + Monster.HealthLossMoveDuration;

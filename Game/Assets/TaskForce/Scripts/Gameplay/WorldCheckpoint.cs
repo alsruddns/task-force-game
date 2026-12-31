@@ -192,8 +192,11 @@ namespace TaskForce.Rts
         public double hunterMobilityRemaining, hunterMobilityCooldown, titanSlowCooldown;
         public double alphaFrenzyRemaining, alphaFrenzyCooldown;
         public bool abyssWormSurfaced;
-        internal bool ValidAbyssWormState => !abyssWormSurfaced || UsesDirectWaveMovement && usesCatalog &&
-            habitat == MonsterHabitat.Underground && definition == Map01MonsterDesignCatalog.AbyssWormId;
+        public double abyssWormEmergenceRemaining;
+        internal bool ValidAbyssWormState => (!abyssWormSurfaced && abyssWormEmergenceRemaining == 0) ||
+            (UsesDirectWaveMovement && usesCatalog && habitat == MonsterHabitat.Underground &&
+                definition == Map01MonsterDesignCatalog.AbyssWormId &&
+                AbyssWormEmergence.ValidSnapshot(abyssWormEmergenceRemaining, abyssWormSurfaced));
         internal bool ValidAlphaFrenzy => alphaFrenzyRemaining == 0 && alphaFrenzyCooldown == 0 ||
             (usesCatalog && definition == Map01MonsterDesignCatalog.AlphaPredatorId &&
                 AlphaPredatorFrenzy.ValidSnapshot(alphaFrenzyRemaining, alphaFrenzyCooldown));

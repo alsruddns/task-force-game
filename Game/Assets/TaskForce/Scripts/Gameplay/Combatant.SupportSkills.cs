@@ -8,12 +8,11 @@ namespace TaskForce.Rts
         private double hunterMobilityUntil, hunterMobilityReadyAt;
         private AlphaPredatorFrenzy alphaFrenzy;
 
-        internal bool TryActivateAlphaFrenzy(double now)
+        private void TryActivateAlphaFrenzyAfterHealthLoss(double now, double beforeHealth)
         {
-            if (Monster?.Id != Map01MonsterDesignCatalog.AlphaPredatorId || !isActiveAndEnabled ||
-                !CanReceiveMatchEffects || Time.timeScale <= 0 || !alphaFrenzy.TryActivate(ref monsterMana, now)) return false;
+            if (Monster?.Id != Map01MonsterDesignCatalog.AlphaPredatorId || !CanReceiveMatchEffects || Time.timeScale <= 0 ||
+                !alphaFrenzy.OnHealthDecreased(ref monsterMana, now, beforeHealth, health)) return;
             RefreshEnemyMovementSpeed(now);
-            return true;
         }
 
         internal float AlphaFrenzyAttackSpeedBonus(double now) => alphaFrenzy.AttackSpeedAt(now);

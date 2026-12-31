@@ -289,8 +289,10 @@ namespace TaskForce.Rts
             var command = GetComponent<UnitCommand>();
             var display = command?.Display;
             bool contrast = display?.Shows(HudDisplay.Contrast) == true;
+            double now = Time.timeAsDouble;
             foreach (var actor in Actors)
             {
+                actor.DrawAbyssWormEmergence(view, now);
                 if (!actor.Alive || (actor.Enemy && (actor.CreatureConcealed || !spottedEnemies.Contains(actor)))) continue;
                 if (actor.TrySupplyPreview(Time.timeAsDouble, out var landing, out double remaining))
                     SupplyMarkers.DrawIncoming(view, landing, remaining);

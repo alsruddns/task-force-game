@@ -14,18 +14,22 @@ namespace TaskForce.Rts
         internal bool CreatureConcealed { get; private set; }
         internal bool HasCreatureConcealment => Monster?.IdleConcealmentDelay > 0;
         internal bool IsAbyssWorm => Monster?.Id == Map01MonsterDesignCatalog.AbyssWormId;
-        internal bool AbyssWormSurfaced { get; private set; }
-        internal bool IsBuriedAbyssWorm => IsAbyssWorm && !AbyssWormSurfaced;
+        private AbyssWormEmergence abyssWormEmergence;
+        internal bool IsBuriedAbyssWorm => IsAbyssWorm &&
+            abyssWormEmergence.PhaseAt(Time.timeAsDouble) != AbyssWormEmergencePhase.Exposed;
         internal bool HasCreaturePresentationOverride => HasCreatureConcealment || IsAbyssWorm;
         internal Vector3 CreatureMarkerPosition => IsBuriedAbyssWorm ? creatureNavigation.Snapshot.anchor : transform.position;
 
-        // The emergence event owns both transitions. This flag leaves the movement path unchanged.
-        internal bool SetAbyssWormSurfaced(bool surfaced)
+        // A caller may request a presentation event; this entry point does not schedule one.
+        internal bool TryStartAbyssWormEmergence() =>
+            IsAbyssWorm && CanReceiveMatchEffects && Time.timeScale > 0 && abyssWormEmergence.TryStart(Time.timeAsDouble);
+
+        internal void DrawAbyssWormEmergence(Camera view, double now)
         {
-            if (!IsAbyssWorm || !Alive) return false;
-            AbyssWormSurfaced = surfaced;
-            SetCreaturePresentationVisible(surfaced && encounter.IsCreaturePresented(this));
-            return true;
+            if (!IsAbyssWorm || !Alive) return;
+            var phase = abyssWormEmergence.PhaseAt(now);
+            if (phase != AbyssWormEmergencePhase.Underground)
+                AbyssWormEmergenceVisual.Draw(view, creatureNavigation.Snapshot.anchor, phase, abyssWormEmergence.Remaining(now));
         }
 
         private void InitializeCreatureVisibility(double now)
@@ -46,7 +50,7 @@ namespace TaskForce.Rts
         private void ResetCreatureVisibility()
         {
             CreatureConcealed = false;
-            AbyssWormSurfaced = false;
+            abyssWormEmergence = default;
             if (HasCreaturePresentationOverride) SetCreaturePresentationVisible(true);
         }
 
