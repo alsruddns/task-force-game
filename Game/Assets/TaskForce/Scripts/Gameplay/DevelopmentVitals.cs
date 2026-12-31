@@ -6,16 +6,14 @@ namespace TaskForce.Rts
     // Isolated RPG resources for the two development roles, with no match actor or weapon bindings.
     internal sealed class DevelopmentVitals
     {
-        private static readonly int[] PlasmaShield = { 500, 700, 900, 1200 };
         internal const int HeavyEquipmentAdaptationPercent = 10;
         internal int HeavyEquipmentAdaptation => pyro && Training >= 2 ? HeavyEquipmentAdaptationPercent : 0;
-        private static readonly int[] Regeneration = { 200, 300, 400, 500 };
         private static readonly double[] Protection = { 0, .50, .60, .70, .70 };
         private static readonly int[] BurnValues = { 20, 25, 30, 40 };
         private static readonly int[] PyroUltimateValues = { 1000, 1500, 2000, 2500 };
         private static readonly int[] BioUltimateValues = { 2000, 3000, 4000, 5000 };
         private static readonly int[] BioUltimateCounts = { 5, 7, 9, 12 };
-        private const double PlasmaDuration = 8, RegenerationDuration = 3, ProtectionDrain = 1.5;
+        private const double PlasmaDuration = ClassSkills.PlasmaDuration, RegenerationDuration = ClassSkills.BioRecoveryDuration, ProtectionDrain = 1.5;
         private const float ProtectionMoveMultiplier = .5f;
         private readonly bool pyro;
         private readonly int baseEnergy;
@@ -115,15 +113,15 @@ namespace TaskForce.Rts
         {
             get
             {
-                int rank = Progression.SkillRank(GrowthSkill.W);
-                if (rank == 0) return null;
-                return pyro ? (90, 90, PlasmaDuration, PlasmaShield[rank - 1], 0) :
-                    (70, 120, RegenerationDuration, 0, RegenerationTotal(rank, Training >= 3));
+                var skill = pyro ? ClassSkills.PlasmaProtection : ClassSkills.BioRegeneration;
+                if (!skill.TryRank(Progression, out var rank)) return null;
+                return (rank.Energy, (int)rank.Cooldown, rank.Duration, rank.ShieldCapacity,
+                    ClassSkills.BioRecoveryTotal(rank, Training >= 3));
             }
         }
 
         private static int RegenerationTotal(int rank, bool trained) =>
-            Regeneration[rank - 1] * (trained ? 120 : 100) / 100;
+            ClassSkills.BioRegeneration.TryGetRank(rank, out var data) ? ClassSkills.BioRecoveryTotal(data, trained) : 0;
 
         private bool ValidSavedRecovery(double rate, double remaining)
         {

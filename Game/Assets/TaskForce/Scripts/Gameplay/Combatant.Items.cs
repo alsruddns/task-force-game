@@ -43,7 +43,8 @@ namespace TaskForce.Rts
             GrowthInvestment.SkillCooldownFactor(AttributeRank(GrowthAttribute.Mastery), Passive(ItemEffect.Communications),
                 RadioNetworkReductionAt(now), ActiveLeaderAura.CooldownReduction);
         internal int GameMagazineCapacity => PrimaryItem?.MagazineCapacity ?? 0;
-        internal double TemporaryShield => TemporaryShieldAt(Time.timeAsDouble);
+        internal double ArmorTemporaryShield => TemporaryShieldAt(Time.timeAsDouble);
+        internal double TemporaryShield => ArmorTemporaryShield + PlasmaShieldAt(Time.timeAsDouble);
         private double TemporaryShieldAt(double now)
         {
             var item = squadMember?.Inventory?.At(UnitInventory.ArmorSlot);
@@ -76,9 +77,13 @@ namespace TaskForce.Rts
 
         private void SpendProtection(double amount)
         {
-            double temporary = System.Math.Min(TemporaryShield, amount);
+            double now = Time.timeAsDouble;
+            double plasma = System.Math.Min(PlasmaShieldAt(now), amount);
+            plasmaShield -= plasma;
+            amount -= plasma;
+            double temporary = System.Math.Min(TemporaryShieldAt(now), amount);
             if (temporary > 0) squadMember.Inventory.At(UnitInventory.ArmorSlot).ShieldRemaining -= temporary;
-            shield.Reduce(amount - temporary, Time.timeAsDouble);
+            shield.Reduce(amount - temporary, now);
         }
 
         private float MedicalKitRecoveryAt(double now) =>

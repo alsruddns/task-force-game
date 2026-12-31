@@ -3,6 +3,59 @@ namespace TaskForce.Rts
     internal static partial class ClassSkills
     {
         internal const string Engineer = "engineer";
+        internal const double PlasmaDuration = 8, BioRecoveryDuration = 3;
+        internal const int PlasmaEnergy = 90, PlasmaCooldown = 90, BioRecoveryEnergy = 70, BioRecoveryCooldown = 120;
+
+        internal static readonly SkillDefinition PlasmaProtection = new("pyro-plasma-protection", GrowthSkill.W, 1,
+            SkillDelivery.Instant, SkillTargetKind.Self, new[]
+            {
+                PlasmaRank(500), PlasmaRank(700), PlasmaRank(900), PlasmaRank(1200)
+            }, (actor, _, rank) => actor.ApplyPlasmaProtection(rank, UnityEngine.Time.timeAsDouble),
+            (actor, _, _) => actor.CanUseIsolatedVitalSkill(MatchCoreRules.PyroSpecialistId),
+            labelKey: "SkillPyroPlasmaProtection");
+
+        private static readonly System.Lazy<SkillDefinition> IsolatedPyroMovement = new(() =>
+            new SkillDefinition("pyro-movement-support", GrowthSkill.E, 1, SkillDelivery.Instant, SkillTargetKind.Self,
+                PyroMovementRanks(), (actor, _, rank) => actor.ApplyStimulant(rank, UnityEngine.Time.timeAsDouble),
+                (actor, _, rank) => actor.CanUseIsolatedVitalSkill(MatchCoreRules.PyroSpecialistId) && actor.CanApplyStimulant(rank),
+                labelKey: "SkillStimulant"));
+        internal static SkillDefinition PyroMovement => IsolatedPyroMovement.Value;
+
+        internal static readonly SkillDefinition BioRegeneration = new("bio-self-regeneration", GrowthSkill.W, 1,
+            SkillDelivery.Instant, SkillTargetKind.Self, new[]
+            {
+                BioRecoveryRank(200), BioRecoveryRank(300), BioRecoveryRank(400), BioRecoveryRank(500)
+            }, (actor, _, rank) => actor.ApplyBioRegeneration(rank, UnityEngine.Time.timeAsDouble),
+            (actor, _, _) => actor.CanStartBioRegeneration, labelKey: "SkillBioRegeneration");
+
+        internal static SkillDefinition IsolatedVitalSkill(string role, GrowthSkill slot) => (role, slot) switch
+        {
+            (MatchCoreRules.PyroSpecialistId, GrowthSkill.W) => PlasmaProtection,
+            (MatchCoreRules.PyroSpecialistId, GrowthSkill.E) => PyroMovement,
+            (MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.W) => BioRegeneration,
+            _ => null
+        };
+
+        private static SkillRankData PlasmaRank(int capacity) =>
+            new(PlasmaEnergy, PlasmaCooldown, duration: PlasmaDuration, shieldCapacity: capacity);
+
+        private static SkillRankData BioRecoveryRank(int recovery) =>
+            new(BioRecoveryEnergy, BioRecoveryCooldown, duration: BioRecoveryDuration, healing: recovery);
+
+        internal static int BioRecoveryTotal(SkillRankData rank, bool trained) =>
+            rank.Healing * (trained ? 120 : 100) / 100;
+
+        private static SkillRankData[] PyroMovementRanks()
+        {
+            var ranks = RifleStimulantRanks();
+            for (int i = 0; i < ranks.Length; i++)
+            {
+                var rank = ranks[i];
+                ranks[i] = new SkillRankData(rank.Energy, rank.Cooldown, duration: rank.Duration,
+                    movementBonus: rank.MovementBonus);
+            }
+            return ranks;
+        }
 
         private static GameDamageClassification ExplosiveAreaClassification => new(GameDamageType.Explosive,
             GameDamageSource.Skill, GameDamageApplication.Instant, GameDamageShape.Area, GameDamagePolicy.DirectHealth);

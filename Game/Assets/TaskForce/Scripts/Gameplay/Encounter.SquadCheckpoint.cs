@@ -73,6 +73,7 @@ namespace TaskForce.Rts
             var traitRun = TraitRun.FromCheckpoint(row.traits, row.role, now, development: isolatedFixture);
             var injuries = InjuryState.FromCheckpoint(row.injuries, now);
             if (progress == null || traitRun == null || injuries == null ||
+                !Combatant.ValidIsolatedVitalEffects(row, progress, isolatedFixture) ||
                 !AllowedIsolatedTrait(traitRun.At(0)) || !AllowedIsolatedTrait(traitRun.At(1)) ||
                 row.spentAp.Skip((int)progress.Level).Any(value => value) ||
                 row.spentSp.Skip((int)progress.Level).Any(value => value)) return false;

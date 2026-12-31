@@ -30,6 +30,9 @@ namespace TaskForce.Rts
                 health = Math.Clamp(health, 0, savedMaximumHealth), energy = Energy, shield = Shield, maximumHealth = savedMaximumHealth,
                 maximumEnergy = MaximumEnergy, maximumShield = MaximumShield, shieldDelay = shield.CaptureDelay(now),
                 externalHealth = externalHealth, externalEnergy = externalEnergy,
+                plasmaShield = PlasmaShieldAt(now), plasmaRemaining = plasmaWindow.Remaining(now),
+                bioRecoveryRate = bioRecoveryWindow.IsActive(now) ? bioRecoveryRate : 0,
+                bioRecoveryRemaining = bioRecoveryWindow.Remaining(now),
                 stamina = navigation.CheckpointStamina, staminaCapacity = navigation.StaminaCapacity, sprint = navigation.SprintRequested,
                 prone = IsProne, itemRadar = itemRadarEnabled, stealth = stealthRequested,
                 machineSecondaryHealth = MachineSecondaryHealthActive, sniperMode = SniperMode,
@@ -72,6 +75,10 @@ namespace TaskForce.Rts
             squadMember.AutomaticPickup = saved.automaticPickup;
             health = saved.health;
             Energy = saved.energy;
+            plasmaShield = saved.plasmaShield;
+            plasmaWindow = SupportEffectWindow.Restore(now, saved.plasmaRemaining);
+            bioRecoveryRate = saved.bioRecoveryRate;
+            bioRecoveryWindow = SupportEffectWindow.Restore(now, saved.bioRecoveryRemaining);
             shield = restored.Shield;
             traits = restored.Traits;
             injuries = restored.Injuries;

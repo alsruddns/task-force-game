@@ -5,6 +5,63 @@ namespace TaskForce.Rts
 {
     public sealed partial class Combatant
     {
+        private SupportEffectWindow plasmaWindow, bioRecoveryWindow;
+        private double plasmaShield, bioRecoveryRate;
+
+        internal bool CanUseIsolatedVitalSkill(string role) =>
+            encounter?.IsolatedRoleRoster == true && ClassRole == role && CanUseSkill;
+
+        internal bool CanStartBioRegeneration => CanUseIsolatedVitalSkill(MatchCoreRules.BioEnhancedOperativeId) &&
+            !bioRecoveryWindow.IsActive(Time.timeAsDouble) && health < Maximum;
+
+        internal void ApplyPlasmaProtection(SkillRankData rank, double now)
+        {
+            if (!CanUseIsolatedVitalSkill(MatchCoreRules.PyroSpecialistId)) return;
+            plasmaShield = rank.ShieldCapacity;
+            plasmaWindow = SupportEffectWindow.Start(now, rank.Duration);
+            HealthChanged?.Invoke();
+        }
+
+        internal void ApplyBioRegeneration(SkillRankData rank, double now)
+        {
+            if (!CanStartBioRegeneration) return;
+            bioRecoveryRate = ClassSkills.BioRecoveryTotal(rank, ClassRank(GrowthSkill.Training) >= 3) / rank.Duration;
+            bioRecoveryWindow = SupportEffectWindow.Start(now, rank.Duration);
+        }
+
+        private double PlasmaShieldAt(double now) => plasmaWindow.IsActive(now) ? plasmaShield : 0;
+
+        private void ClearIsolatedVitalEffects()
+        {
+            plasmaShield = bioRecoveryRate = 0;
+            plasmaWindow = bioRecoveryWindow = default;
+        }
+
+        internal static bool ValidIsolatedVitalEffects(SquadMemberCheckpoint saved, UnitProgression progress,
+            bool isolatedFixture)
+        {
+            if (!CheckpointNumber.Time(saved.plasmaShield) || !CheckpointNumber.Time(saved.plasmaRemaining) ||
+                !CheckpointNumber.Time(saved.bioRecoveryRate) || !CheckpointNumber.Time(saved.bioRecoveryRemaining)) return false;
+            if (saved.plasmaRemaining > 0 || saved.plasmaShield > 0)
+            {
+                if (!isolatedFixture || saved.life != SquadLife.Active || saved.role != MatchCoreRules.PyroSpecialistId ||
+                    !ClassSkills.PlasmaProtection.TryRank(progress, out var rank) ||
+                    saved.plasmaRemaining <= 0 || saved.plasmaRemaining > rank.Duration ||
+                    saved.plasmaShield > rank.ShieldCapacity) return false;
+            }
+            if (saved.bioRecoveryRemaining == 0) return saved.bioRecoveryRate == 0;
+            if (!isolatedFixture || saved.life != SquadLife.Active || saved.role != MatchCoreRules.BioEnhancedOperativeId ||
+                saved.bioRecoveryRemaining > ClassSkills.BioRecoveryDuration) return false;
+            for (int level = 1; level <= progress.SkillRank(GrowthSkill.W); level++)
+            {
+                if (!ClassSkills.BioRegeneration.TryGetRank(level, out var rank)) continue;
+                if (saved.bioRecoveryRate == ClassSkills.BioRecoveryTotal(rank, false) / rank.Duration ||
+                    (progress.SkillRank(GrowthSkill.Training) >= 3 &&
+                        saved.bioRecoveryRate == ClassSkills.BioRecoveryTotal(rank, true) / rank.Duration)) return true;
+            }
+            return false;
+        }
+
         private SupportEffectWindow stimulantWindow;
         private SkillRankData stimulant;
         private bool itemRadarEnabled, stealthRequested, machineSecondaryHealthEnabled;

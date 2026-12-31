@@ -34,7 +34,8 @@ namespace TaskForce.Rts
         internal double RecoveryRate(GrowthAttribute attribute) =>
             RecoveryRateWithoutMedicalKit(attribute) +
                 (attribute == GrowthAttribute.Health
-                    ? MedicalKitRecoveryAt(Time.timeAsDouble) + (traits?.LastStandRecoveryRate(Time.timeAsDouble) ?? 0)
+                    ? MedicalKitRecoveryAt(Time.timeAsDouble) + (bioRecoveryWindow.IsActive(Time.timeAsDouble) ? bioRecoveryRate : 0) +
+                        (traits?.LastStandRecoveryRate(Time.timeAsDouble) ?? 0)
                     : 0);
 
         private double RecoveryRateWithoutMedicalKit(GrowthAttribute attribute) =>
@@ -289,6 +290,7 @@ namespace TaskForce.Rts
             externalHealth = externalEnergy = 0;
             itemBuffs.Clear();
             ClearStimulant();
+            ClearIsolatedVitalEffects();
             medicRecoveryUntil = null;
             ClearRadioNetwork();
             ClearCombatPassives();
@@ -524,6 +526,7 @@ namespace TaskForce.Rts
             if (squadMember != null) encounter.CancelInstallationOrder(this);
             injuries?.Clear();
             ClearStimulant();
+            ClearIsolatedVitalEffects();
             medicRecoveryUntil = null;
             ClearRadioNetwork();
             ClearCombatPassives();
@@ -698,6 +701,12 @@ namespace TaskForce.Rts
         {
             RefreshIsolatedLeaderMovement();
             if (roleStats.HasValue && itemBuffs.Count > 0) AdvanceItemEffects(now, now - seconds);
+            if (plasmaWindow.ExpiresAt > 0 && !plasmaWindow.IsActive(now))
+            {
+                plasmaWindow = default;
+                plasmaShield = 0;
+                HealthChanged?.Invoke();
+            }
             Recover(seconds, now);
             if (traits?.ExpireLastStand(now) == true) navigation.SetWalkSpeed(WalkSpeed);
         }
@@ -716,6 +725,8 @@ namespace TaskForce.Rts
                 if (!NaturalHealthRecoveryBlocked)
                     health = System.Math.Min(Maximum, health + seconds * RecoveryRateWithoutMedicalKit(GrowthAttribute.Health) +
                         MedicalKitRecoveryDuring(now - seconds, now) + (traits?.LastStandRecoveryDuring(now - seconds, now) ?? 0));
+                health = System.Math.Min(Maximum, health + bioRecoveryWindow.RecoveryDuring(now - seconds, now,
+                    ClassSkills.BioRecoveryDuration, bioRecoveryRate));
                 Energy = System.Math.Min(MaximumEnergy, Energy + seconds * RecoveryRate(GrowthAttribute.Energy));
                 encounter.Statistics?.NaturalRecovery(squadMember, health - beforeHealth, Energy - beforeEnergy);
             }

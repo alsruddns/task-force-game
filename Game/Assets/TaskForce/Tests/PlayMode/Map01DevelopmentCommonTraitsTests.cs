@@ -13,6 +13,90 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentCommonTraitsTests
     {
         [UnityTest]
+        public IEnumerator IsolatedVitalSkillsUseMapInputsAndRestoreSupportEffects()
+        {
+            var profile = new TraitProfile();
+            float previousScale = Time.timeScale;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var roles = new[] { MatchCoreRules.PyroSpecialistId, MatchCoreRules.BioEnhancedOperativeId };
+                Assert.That(command.DeployIsolatedRoleRoster(roles, 0, profile), Is.True);
+                yield return null;
+                var pyro = command.SquadMembers[0];
+                var bio = command.SquadMembers[1];
+                var pyroActor = pyro.GetComponent<Combatant>();
+                var bioActor = bio.GetComponent<Combatant>();
+                var selection = command.GetComponent<UnitSelection>();
+                selection.SelectSingle(pyro, false);
+                var shield = command.ActiveDefinition(GrowthSkill.W);
+                Assert.That(shield, Is.SameAs(ClassSkills.PlasmaProtection));
+                Assert.That(command.UseSkill(pyro, shield, default, false), Is.EqualTo(SkillResult.Locked));
+                pyro.Progression.AwardExperience(100);
+                Assert.That(command.InvestSkill(pyro, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.InvestSkill(pyro, GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+
+                double pyroMp = pyroActor.Energy;
+                float walk = pyroActor.WalkSpeed;
+                Assert.That(command.UseSkill(pyro, shield, default, false), Is.EqualTo(SkillResult.Applied));
+                Assert.That(pyroActor.Energy, Is.EqualTo(pyroMp - 90));
+                Assert.That(pyroActor.TemporaryShield, Is.EqualTo(500));
+                Assert.That(command.UseSkill(pyro, command.ActiveDefinition(GrowthSkill.E), default, false),
+                    Is.EqualTo(SkillResult.Applied));
+                Assert.That(pyroActor.WalkSpeed, Is.EqualTo(walk + .5f).Within(.001f));
+                Assert.That(pyroActor.Energy, Is.EqualTo(pyroMp - 170));
+
+                selection.SelectSingle(bio, false);
+                bio.Progression.AwardExperience(450);
+                Assert.That(command.InvestSkill(bio, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                for (int rank = 0; rank < 3; rank++)
+                    Assert.That(command.InvestSkill(bio, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+                var recovery = command.ActiveDefinition(GrowthSkill.W);
+                double bioMp = bioActor.Energy;
+                Assert.That(command.UseSkill(bio, recovery, default, false), Is.EqualTo(SkillResult.NoBenefit));
+                Assert.That(bioActor.Energy, Is.EqualTo(bioMp));
+                bioActor.SetExternalVitalModifiers(-300, 0);
+                bioActor.SetExternalVitalModifiers(0, 0);
+                double hp = bioActor.CurrentHealth;
+                Assert.That(command.UseSkill(bio, recovery, default, false), Is.EqualTo(SkillResult.Applied));
+                Assert.That(bioActor.Energy, Is.EqualTo(bioMp - 70));
+                Assert.That(bioActor.CurrentHealth, Is.EqualTo(hp));
+
+                Time.timeScale = 0;
+                Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true),
+                    Is.EqualTo(CheckpointStatus.Ok));
+                var saved = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(checkpoint));
+                Assert.That(saved.squad.members[1].bioRecoveryRate, Is.EqualTo(80));
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+                pyro = command.SquadMembers[0];
+                bio = command.SquadMembers[1];
+                pyroActor = pyro.GetComponent<Combatant>();
+                bioActor = bio.GetComponent<Combatant>();
+                Assert.That(pyroActor.TemporaryShield, Is.EqualTo(500));
+                Assert.That(pyroActor.WalkSpeed, Is.EqualTo(walk + .5f).Within(.001f));
+                double now = Time.timeAsDouble;
+                Assert.That(pyro.SkillOrders.Read(shield, now).Status, Is.EqualTo(SkillResult.Cooldown));
+                Assert.That(bio.SkillOrders.Read(recovery, now).Status, Is.EqualTo(SkillResult.Cooldown));
+                bioActor.Recover(1, now + 1);
+                Assert.That(bioActor.CurrentHealth, Is.EqualTo(hp + 80.5d).Within(.001d));
+                pyroActor.AdvanceRecoveryFrame(now + 8.01, 0);
+                pyroActor.AdvanceClassSkills(now + 8.01, 0);
+                Assert.That(pyroActor.TemporaryShield, Is.Zero);
+                Assert.That(pyroActor.WalkSpeed, Is.EqualTo(walk).Within(.001f));
+                Assert.That(SkillCatalog.Resolve(MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.E, false), Is.Null);
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator IsolatedInitialSuppliesAndSupportCooldownContinueWithoutReissue()
         {
             var profile = new TraitProfile();

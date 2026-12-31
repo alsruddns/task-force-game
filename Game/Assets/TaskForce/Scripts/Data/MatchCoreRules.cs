@@ -24,6 +24,7 @@ namespace TaskForce.Rts
         internal const string EnergySpecialistId = "advanced-weapons-specialist";
         internal const string InfiltrationSpecialistId = "infiltration-specialist";
         internal const string BioEnhancedOperativeId = "bio-enhanced-operative";
+        internal const string PyroSpecialistId = "pyro-specialist";
         internal const float RecoveryPerSecond = .5f;
 
         // This lookup supplies stat modifiers only. Playable roles are registered separately.

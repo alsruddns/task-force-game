@@ -408,7 +408,7 @@ namespace TaskForce.Rts
                 return;
             }
             double readyAt = item.Definition.HasShockGuardEffect ? item.ReuseReadyAt : item.ShieldReadyAt;
-            var status = (item, (int)System.Math.Ceiling(healthSubject.TemporaryShield),
+            var status = (item, (int)System.Math.Ceiling(healthSubject.ArmorTemporaryShield),
                 (int)System.Math.Ceiling(CheckpointNumber.Remaining(readyAt, Time.timeAsDouble)));
             if (status != armorStatus) inventoryLabels[UnitInventory.ArmorSlot].text = "F8  " + DescribeInventorySlot(UnitInventory.ArmorSlot);
             armorStatus = status;
@@ -416,8 +416,8 @@ namespace TaskForce.Rts
 
         private string DescribeSpecialArmor(ItemInstance item)
         {
-            if (healthSubject.TemporaryShield > 0)
-                return UiText.Get("InventoryArmorShield", System.Math.Ceiling(healthSubject.TemporaryShield));
+            if (healthSubject.ArmorTemporaryShield > 0)
+                return UiText.Get("InventoryArmorShield", System.Math.Ceiling(healthSubject.ArmorTemporaryShield));
             double cooldown = System.Math.Ceiling(item.ShieldReadyAt - Time.timeAsDouble);
             return cooldown > 0 ? UiText.Get("InventoryArmorCooldown", cooldown) : UiText.Get("InventoryArmorActive");
         }

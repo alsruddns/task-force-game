@@ -174,6 +174,13 @@ namespace TaskForce.Rts
                     if (state.Status == SkillResult.Blocked && state.Seconds > 0)
                         details += " · " + UiText.Get("SelfAidCooldown", Math.Ceiling(state.Seconds));
                 }
+                else if (definition == ClassSkills.PlasmaProtection)
+                    details = UiText.Get("SkillPlasmaShieldTooltip", label, rank.ShieldCapacity, rank.Duration, rank.Energy, cooldown);
+                else if (definition == ClassSkills.BioRegeneration)
+                    details = UiText.Get("SkillBioRegenerationTooltip", label, ClassSkills.BioRecoveryTotal(rank,
+                        actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Training) >= 3), rank.Duration, rank.Energy, cooldown);
+                else if (definition == ClassSkills.PyroMovement)
+                    details = UiText.Get("SkillPyroMovementTooltip", label, rank.MovementBonus, rank.Duration, rank.Energy, cooldown);
                 else if (definition.Id == ClassSkills.TrainingBinoculars.Id)
                     details = UiText.Get("SkillBinocularsTooltip", label, rank.Range, rank.AreaRadius,
                         rank.Duration, rank.Energy, cooldown);
