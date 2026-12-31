@@ -191,6 +191,27 @@ namespace TaskForce.Rts
     }
 
     [Serializable]
+    internal struct CreatureResourceCheckpoint
+    {
+        public int version, maximumHealth, maximumMana, manaRecoveryPerSecond;
+
+        internal CreatureResourceCheckpoint(int maximumHealth, MonsterManaProfile mana)
+        {
+            version = 1;
+            this.maximumHealth = maximumHealth;
+            maximumMana = mana.Maximum;
+            manaRecoveryPerSecond = mana.RecoveryPerSecond;
+        }
+
+        internal bool Present => version != 0 || maximumHealth != 0 || maximumMana != 0 || manaRecoveryPerSecond != 0;
+        internal bool Valid => version == 1 && maximumHealth > 0 && maximumMana >= 0 &&
+            manaRecoveryPerSecond >= 0 && (maximumMana > 0 || manaRecoveryPerSecond == 0);
+
+        internal MonsterManaProfile ApplyTo(MonsterManaProfile definition) =>
+            definition.WithResources(maximumMana, manaRecoveryPerSecond);
+    }
+
+    [Serializable]
     internal sealed class MonsterCheckpoint
     {
         public string id, definition, region, targetUnit;
@@ -204,6 +225,7 @@ namespace TaskForce.Rts
         public double hiveSummonRemaining;
         public bool monsterManaRecorded;
         public double monsterMana;
+        public CreatureResourceCheckpoint resources;
         public Vector3 position, facing, destination;
         public bool hasDestination, stopped;
         public Order order;
@@ -223,9 +245,21 @@ namespace TaskForce.Rts
         internal bool ValidAlphaFrenzy => alphaFrenzyRemaining == 0 && alphaFrenzyCooldown == 0 ||
             (usesCatalog && definition == Map01MonsterDesignCatalog.AlphaPredatorId &&
                 AlphaPredatorFrenzy.ValidSnapshot(alphaFrenzyRemaining, alphaFrenzyCooldown));
-        internal bool ValidMonsterMana => MonsterMana.ValidSnapshot(
-            usesCatalog ? MonsterCatalog.Live.FindEncounterDefinition(definition)?.ManaProfile ?? default : default,
-            monsterManaRecorded, monsterMana);
+        internal bool ValidMonsterMana
+        {
+            get
+            {
+                var entry = usesCatalog ? MonsterCatalog.Live.FindEncounterDefinition(definition) : null;
+                var profile = entry?.ManaProfile ?? default;
+                if (resources.Present)
+                {
+                    if (entry == null || !resources.Valid || resources.maximumHealth != maximum ||
+                        monsterManaRecorded != (resources.maximumMana > 0)) return false;
+                    profile = resources.ApplyTo(profile);
+                }
+                return MonsterMana.ValidSnapshot(profile, monsterManaRecorded, monsterMana);
+            }
+        }
         internal double RemainingCreatureLeap => creatureLeapRemaining > 0 ? creatureLeapRemaining : reaperLeapRemaining;
         public float suppressionFraction;
         public Rect regionBounds;
@@ -248,7 +282,10 @@ namespace TaskForce.Rts
             !monsterManaRecorded && monsterMana == 0 && alphaFrenzyRemaining == 0 && alphaFrenzyCooldown == 0 && healthLossMoveRemaining == 0 && creatureIdleSeconds == 0 && ValidHiveSummon && ValidSilenceEvent && ValidHunterMobility && titanSlowCooldown == 0 &&
             !stopped && DirectMovement.Valid &&
             NeutralCreatureCheckpoint.TryDefinition(definition, out var entry) &&
-            grade == entry.Grade && maximum == entry.Health && double.IsFinite(health) && health > 0 && health <= maximum;
+            grade == entry.Grade && (resources.Present
+                ? resources.Valid && resources.maximumHealth == maximum && resources.maximumMana == 0
+                : maximum == entry.Health) &&
+            double.IsFinite(health) && health > 0 && health <= maximum;
 
         internal NeutralCreatureCheckpoint DirectMovement => new()
         {
@@ -256,12 +293,14 @@ namespace TaskForce.Rts
             heightOffset = heightOffset, moving = hasDestination
         };
 
-        internal static MonsterCheckpoint FromDirectMovement(NeutralCreatureCheckpoint move, MonsterDefinition entry, double health) => new()
+        internal static MonsterCheckpoint FromDirectMovement(
+            NeutralCreatureCheckpoint move, MonsterDefinition entry, double health, int maximumHealth) => new()
         {
             id = move.id, definition = move.definition, source = MonsterSpawnSource.IndependentDirect,
             usesCatalog = true, habitat = move.habitat, grade = entry.Grade, generation = 1,
             position = move.anchor, destination = move.destination, heightOffset = move.heightOffset,
-            hasDestination = move.moving, health = health, maximum = entry.Health
+            hasDestination = move.moving, health = health, maximum = maximumHealth,
+            resources = new CreatureResourceCheckpoint(maximumHealth, default)
         };
 
         private bool ValidHiveSummon =>

@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -42,6 +43,7 @@ namespace TaskForce.Rts.Tests
                 string entityId = actor.WorldEntityId.ToString("N");
                 Assert.That(encounter.CaptureCheckpoint(out var saved), Is.EqualTo(CheckpointStatus.Ok));
                 var row = saved.entities.monsters.Single(monster => monster.id == entityId);
+                row.resources = default;
                 row.health = savedHealth;
                 row.maximum = oldMaximum + 1;
                 Assert.That(encounter.PreviewCheckpoint(saved, out _), Is.EqualTo(CheckpointStatus.Corrupt));
@@ -78,6 +80,132 @@ namespace TaskForce.Rts.Tests
             }
             finally
             {
+                Time.timeScale = priorScale;
+                string manual = Path.Combine(folder, "Manual");
+                if (Directory.Exists(manual))
+                {
+                    foreach (string file in Directory.GetFiles(manual)) File.Delete(file);
+                    Directory.Delete(manual);
+                }
+                if (Directory.Exists(folder)) Directory.Delete(folder);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ContinueKeepsCreatureResourceSnapshotsWhenCatalogChanges()
+        {
+            var origin = new Vector3(-1050, 0, -1200);
+            string folder = Path.Combine(Path.GetTempPath(), "TaskForce-CreatureResources-" + Guid.NewGuid().ToString("N"));
+            float priorScale = Time.timeScale;
+            var hunter = MonsterCatalog.Live.Find(Map01MonsterDesignCatalog.HunterId);
+            var crow = MonsterCatalog.Live.Find("infected-crow");
+            var tree = MonsterDefinition.FixedTreeCreature;
+            int hunterHealth = hunter.Health, crowHealth = crow.Health, treeHealth = tree.Health;
+            var mana = hunter.ManaProfile;
+            const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            var healthField = typeof(MonsterDefinition).GetField(nameof(MonsterDefinition.Health), fields);
+            var manaField = typeof(MonsterDefinition).GetField(nameof(MonsterDefinition.ManaProfile), fields);
+            var layoutField = typeof(UnitCommand).GetField("mapPreview", fields);
+            Map01Layout layout = null;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                layout = UnityEngine.Object.Instantiate((Map01Layout)layoutField.GetValue(command));
+                layout.infectedTreePercent = 100;
+                layoutField.SetValue(command, layout);
+                var profile = new TraitProfile();
+                Assert.That(Map01Probe.DeployRosterForProbe(command, profile, 1), Is.True);
+                Time.timeScale = 0;
+                var encounter = command.ActiveEncounter;
+                var actor = encounter.SpawnMonster(origin, hunter.Id);
+                Assert.That(actor, Is.Not.Null);
+                string hunterId = actor.WorldEntityId.ToString("N");
+                var neutral = encounter.SpawnNeutralCreature(crow.Id, origin + Vector3.right * 3, 8);
+                Assert.That(neutral, Is.Not.Null);
+                string crowId = neutral.Snapshot.id;
+
+                Assert.That(encounter.CaptureCheckpoint(out var saved), Is.EqualTo(CheckpointStatus.Ok));
+                var hunterRow = saved.entities.monsters.Single(row => row.id == hunterId);
+                var crowRow = saved.entities.monsters.Single(row => row.id == crowId);
+                var treeRow = saved.entities.treeVariants.Single();
+                Assert.That((hunterRow.resources.maximumHealth, hunterRow.resources.maximumMana,
+                    hunterRow.resources.manaRecoveryPerSecond),
+                    Is.EqualTo((hunterHealth, mana.Maximum, mana.RecoveryPerSecond)));
+                Assert.That(crowRow.resources.maximumHealth, Is.EqualTo(crowHealth));
+                Assert.That(treeRow.resources.maximumHealth, Is.EqualTo(treeHealth));
+                hunterRow.health -= 10;
+                hunterRow.monsterMana = 100;
+                treeRow.health -= 10;
+
+                healthField.SetValue(hunter, hunterHealth - 25);
+                healthField.SetValue(crow, crowHealth - 1);
+                healthField.SetValue(tree, treeHealth - 25);
+                manaField.SetValue(hunter, mana.WithResources(75, 2));
+                Assert.That(actor.Maximum, Is.EqualTo(hunterHealth));
+                Assert.That(neutral.MaximumHealth, Is.EqualTo(crowHealth));
+                hunterRow.resources.maximumHealth--;
+                Assert.That(encounter.PreviewCheckpoint(saved, out _), Is.EqualTo(CheckpointStatus.Corrupt));
+                hunterRow.resources.maximumHealth++;
+                hunterRow.monsterMana = mana.Maximum + 1;
+                Assert.That(encounter.PreviewCheckpoint(saved, out _), Is.EqualTo(CheckpointStatus.Corrupt));
+                hunterRow.monsterMana = 100;
+                var historical = hunterRow.resources;
+                hunterRow.resources = default;
+                Assert.That(encounter.PreviewCheckpoint(saved, out _), Is.EqualTo(CheckpointStatus.Corrupt));
+                hunterRow.resources = historical;
+
+                saved.kind = MapMatchCheckpoint.PlayerKind;
+                saved.slotName = "Creature resource snapshot";
+                var store = new MatchCheckpointStore(Path.Combine(folder, "Manual"));
+                Assert.That(store.Write(Guid.NewGuid().ToString("N"), saved), Is.EqualTo(CheckpointStatus.Ok));
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+                command.UseIsolatedSaves(folder);
+                command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+                yield return null;
+                GameObject.Find("Match Save Browser").GetComponent<Button>().onClick.Invoke();
+                GameObject.Find("Continue Slot 0").GetComponent<Button>().onClick.Invoke();
+                Time.timeScale = 0;
+
+                var resumed = command.ActiveEncounter;
+                Assert.That(resumed.RunId, Is.EqualTo(saved.runId));
+                var restored = resumed.Actors.Single(row => row.WorldEntityId.ToString("N") == hunterId);
+                Assert.That((restored.CurrentHealth, restored.Maximum), Is.EqualTo((hunterRow.health, hunterHealth)));
+                Assert.That(restored.MonsterManaStatus, Is.EqualTo((100d, mana.Maximum)));
+                Assert.That(resumed.NeutralCreatures[crowId].MaximumHealth, Is.EqualTo(crowHealth));
+                Assert.That(resumed.NeutralCreatures[crowId].Health, Is.EqualTo(crowRow.health));
+                var restoredTree = resumed.Actors.Single(row => row.WorldEntityId.ToString("N") == treeRow.id);
+                Assert.That((restoredTree.CurrentHealth, restoredTree.Maximum), Is.EqualTo((treeRow.health, treeHealth)));
+                restored.AdvanceMonsterMana(1);
+                Assert.That(restored.MonsterManaStatus.Current, Is.EqualTo(100));
+
+                var fresh = resumed.SpawnMonster(origin, hunter.Id);
+                Assert.That(fresh, Is.Not.Null);
+                Assert.That(fresh.WorldEntityId, Is.Not.EqualTo(restored.WorldEntityId));
+                Assert.That(fresh.Maximum, Is.EqualTo(hunterHealth - 25));
+                Assert.That(fresh.MonsterManaStatus, Is.EqualTo((50d, 75)));
+                Time.timeScale = 1;
+                restored.AdvanceMonsterMana(1);
+                fresh.AdvanceMonsterMana(1);
+                Time.timeScale = 0;
+                Assert.That(restored.MonsterManaStatus.Current, Is.EqualTo(100 + mana.RecoveryPerSecond));
+                Assert.That(fresh.MonsterManaStatus.Current, Is.EqualTo(52));
+                Assert.That(resumed.CaptureCheckpoint(out var recaptured), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(recaptured.entities.monsters.Single(row => row.id == hunterId).resources.maximumMana,
+                    Is.EqualTo(mana.Maximum));
+                Assert.That(recaptured.entities.treeVariants.Single().resources.maximumHealth, Is.EqualTo(treeHealth));
+            }
+            finally
+            {
+                healthField.SetValue(hunter, hunterHealth);
+                healthField.SetValue(crow, crowHealth);
+                healthField.SetValue(tree, treeHealth);
+                manaField.SetValue(hunter, mana);
+                if (layout != null) UnityEngine.Object.Destroy(layout);
                 Time.timeScale = priorScale;
                 string manual = Path.Combine(folder, "Manual");
                 if (Directory.Exists(manual))

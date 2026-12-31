@@ -92,6 +92,7 @@ namespace TaskForce.Rts.Tests
                     var variant = legacy.entities.treeVariants.Single();
                     variant.hasCreatureState = false;
                     variant.health = 0;
+                    variant.resources = default;
                     var store = new MatchCheckpointStore(Path.Combine(folder, "Manual"));
                     Assert.That(store.Write(slot.Id, legacy), Is.EqualTo(CheckpointStatus.Ok));
                 }

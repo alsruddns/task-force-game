@@ -13,7 +13,7 @@ namespace TaskForce.Rts
         private MonsterDefinition directDefinition;
 
         internal double Health { get; private set; }
-        internal int MaximumHealth => directDefinition?.Health ?? 0;
+        internal int MaximumHealth { get; private set; }
 
         internal MonsterHabitat Habitat => direct.habitat;
         internal NeutralCreatureCheckpoint Snapshot => direct;
@@ -27,6 +27,7 @@ namespace TaskForce.Rts
         internal void BindDirect(MonsterCheckpoint saved, Rect mapBounds, MonsterDefinition definition)
         {
             Health = saved.health;
+            MaximumHealth = (int)saved.maximum;
             BindDirectMovement(saved.DirectMovement, mapBounds, definition);
         }
 
@@ -44,7 +45,8 @@ namespace TaskForce.Rts
             transform.position = direct.PositionAt(direct.anchor);
         }
 
-        internal MonsterCheckpoint CaptureDirectMonster() => MonsterCheckpoint.FromDirectMovement(direct, directDefinition, Health);
+        internal MonsterCheckpoint CaptureDirectMonster() =>
+            MonsterCheckpoint.FromDirectMovement(direct, directDefinition, Health, MaximumHealth);
 
         // The destination refers to the map anchor. Direct movement retains the creature's saved height offset.
         internal bool SetDestination(Vector3 point)

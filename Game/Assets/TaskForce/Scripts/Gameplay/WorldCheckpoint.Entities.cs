@@ -14,15 +14,21 @@ namespace TaskForce.Rts
         internal Guid HiveSummonOwnerId { get; set; }
         internal double? HiveSummonDueAt { get; set; }
 
-        internal void RestoreFixedTreeIdentity(Guid id, double savedHealth)
+        internal void RestoreFixedTreeIdentity(Guid id, double savedHealth, CreatureResourceCheckpoint resources)
         {
             WorldEntityId = id;
+            if (resources.Present) creatureHealthMaximum = resources.maximumHealth;
             health = savedHealth;
         }
 
         internal bool RestoreMonster(RestoredMonster restored, double now)
         {
             var saved = restored.State;
+            if (saved.resources.Present)
+            {
+                creatureHealthMaximum = saved.resources.maximumHealth;
+                monsterMana = new MonsterMana(saved.resources.ApplyTo(monsterMana.Profile));
+            }
             if (!monsterMana.Restore(saved.monsterManaRecorded, saved.monsterMana) || !saved.ValidAlphaFrenzy ||
                 !alphaFrenzy.Restore(now, saved.alphaFrenzyRemaining, saved.alphaFrenzyCooldown)) return false;
             if (!saved.UsesDirectWaveMovement && !agent.isOnNavMesh) return false;
@@ -93,6 +99,7 @@ namespace TaskForce.Rts
                 hiveSummonArmed = HiveSummonDueAt.HasValue,
                 hiveSummonRemaining = HiveSummonDueAt is double due ? CheckpointNumber.Remaining(due, now) : 0,
                 monsterManaRecorded = monsterMana.Profile.Maximum > 0, monsterMana = monsterMana.Current,
+                resources = Monster != null ? new CreatureResourceCheckpoint(Maximum, monsterMana.Profile) : default,
                 wave = SpawnWave, spawnPoint = SpawnPointId, region = RoamingRegion, regionBounds = roamingRegionBounds,
                 hasDestination = destination, destination = destination ? movement.Destination : default,
                 stopped = onMesh && agent.isStopped, order = Current, targetUnit = Target?.InstallationOwner?.UnitId,

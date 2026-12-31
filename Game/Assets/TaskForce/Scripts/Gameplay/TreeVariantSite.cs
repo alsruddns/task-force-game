@@ -13,12 +13,15 @@ namespace TaskForce.Rts
         public TreeVariant variant;
         public bool hasCreatureState, removed;
         public double health;
+        public CreatureResourceCheckpoint resources;
 
         internal const float InfectedReactionRadius = 3f;
         internal bool Valid => CheckpointNumber.Vector(position) && (variant is TreeVariant.Normal or TreeVariant.Infected) &&
-            (hasCreatureState ? variant == TreeVariant.Infected && (removed ? health == 0 :
-                double.IsFinite(health) && health > 0 && health <= MonsterDefinition.FixedTreeCreature.Health) :
-                !removed && health == 0);
+            (hasCreatureState ? variant == TreeVariant.Infected &&
+                (!resources.Present || (resources.Valid && resources.maximumMana == 0)) &&
+                (removed ? health == 0 : double.IsFinite(health) && health > 0 &&
+                    health <= (resources.Present ? resources.maximumHealth : MonsterDefinition.FixedTreeCreature.Health)) :
+                !resources.Present && !removed && health == 0);
         internal bool IsInReactionRange(Vector3 point) => variant == TreeVariant.Infected && !removed &&
             (point - position).sqrMagnitude <= InfectedReactionRadius * InfectedReactionRadius;
     }

@@ -52,7 +52,7 @@ namespace TaskForce.Rts
                 anchor = anchor, heightOffset = heightOffset
             };
             return state.Valid && state.Fits(supportMap.Bounds)
-                ? CreateDirectCreature(MonsterCheckpoint.FromDirectMovement(state, entry, entry.Health), entry)
+                ? CreateDirectCreature(MonsterCheckpoint.FromDirectMovement(state, entry, entry.Health, entry.Health), entry)
                 : null;
         }
 

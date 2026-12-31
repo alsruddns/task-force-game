@@ -10,14 +10,18 @@ namespace TaskForce.Rts
     {
         internal readonly int Maximum, Cost, Cooldown;
         internal int Initial => Math.Min(50, Maximum);
-        internal int RecoveryPerSecond => Maximum > 0 ? 1 : 0;
+        internal readonly int RecoveryPerSecond;
 
-        private MonsterManaProfile(int maximum, int cost, int cooldown)
+        private MonsterManaProfile(int maximum, int cost, int cooldown, int recoveryPerSecond = 1)
         {
             Maximum = maximum;
             Cost = cost;
             Cooldown = cooldown;
+            RecoveryPerSecond = maximum > 0 ? recoveryPerSecond : 0;
         }
+
+        internal MonsterManaProfile WithResources(int maximum, int recoveryPerSecond) =>
+            new(maximum, Cost, Cooldown, recoveryPerSecond);
 
         internal static bool IsPracticeProfile(string id) => id is
             Map01MonsterDesignCatalog.HunterId or Map01MonsterDesignCatalog.TitanId or Map01MonsterDesignCatalog.CreeperId;

@@ -105,7 +105,7 @@ namespace TaskForce.Rts
                 foreach (var move in saved.neutralCreatures)
                 {
                     if (!NeutralCreatureCheckpoint.TryDefinition(move.definition, out var definition) ||
-                        !TryRestoreMonster(MonsterCheckpoint.FromDirectMovement(move, definition, definition.Health),
+                        !TryRestoreMonster(MonsterCheckpoint.FromDirectMovement(move, definition, definition.Health, definition.Health),
                             result, checkpoint.waves, now)) return false;
                 }
             var survivingScheduled = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -276,7 +276,7 @@ namespace TaskForce.Rts
             double maximum = row.miniBossHealth > 0 ? row.miniBossHealth : definition?.Health ?? Config.infected.health;
             double shieldMaximum = definition != null ? 0 : Config.infected.armor?.shield ?? 0;
             bool knownMaximum = row.miniBossHealth == 0 && definition != null
-                ? definition.AcceptsCheckpointMaximum(row.maximum)
+                ? row.resources.Present || definition.AcceptsCheckpointMaximum(row.maximum)
                 : row.maximum == maximum;
             if (!knownMaximum || row.shieldMaximum != shieldMaximum ||
                 (row.hiveSummonArmed && !(definition?.SummonCount > 0)) ||

@@ -41,6 +41,7 @@ namespace TaskForce.Rts
                 saved.hasCreatureState = true;
                 saved.removed = !actor.Alive;
                 saved.health = saved.removed ? 0 : actor.CurrentHealth;
+                saved.resources = new CreatureResourceCheckpoint(actor.Maximum, default);
             }
             return saved;
         }
@@ -48,7 +49,7 @@ namespace TaskForce.Rts
         private static TreeVariantCheckpoint CopyTreeVariant(TreeVariantCheckpoint row) => new()
         {
             id = row.id, position = row.position, variant = row.variant,
-            hasCreatureState = row.hasCreatureState, removed = row.removed, health = row.health
+            hasCreatureState = row.hasCreatureState, removed = row.removed, health = row.health, resources = row.resources
         };
 
         private bool MatchesTreeVariants(TreeVariantCheckpoint[] saved) => saved == null || saved.Length == 0 ||
@@ -84,11 +85,11 @@ namespace TaskForce.Rts
                 var site = treeSites[id.ToString("N")];
                 site.Show(row.variant, row.removed);
                 if (row.variant == TreeVariant.Infected && !row.removed && !fixedTreeActors.ContainsKey(id))
-                    SpawnFixedTree(site, id, row.hasCreatureState ? row.health : MonsterDefinition.FixedTreeCreature.Health);
+                    SpawnFixedTree(site, id, row.hasCreatureState ? row.health : MonsterDefinition.FixedTreeCreature.Health, row.resources);
             }
         }
 
-        private void SpawnFixedTree(TreeVariantSite site, Guid id, double health)
+        private void SpawnFixedTree(TreeVariantSite site, Guid id, double health, CreatureResourceCheckpoint resources)
         {
             var definition = MonsterDefinition.FixedTreeCreature;
             if (!CreatureLives.TryRegister(id, definition.Grade, health, MonsterSpawnSource.FixedTree)) return;
@@ -100,7 +101,7 @@ namespace TaskForce.Rts
             actor.Defeated += OnEnemyDefeated;
             actor.gameObject.SetActive(true);
             actor.Initialize(this, null, monster: definition);
-            actor.RestoreFixedTreeIdentity(id, health);
+            actor.RestoreFixedTreeIdentity(id, health, resources);
             Actors.Add(actor);
             fixedTreeActors.Add(id, actor);
         }

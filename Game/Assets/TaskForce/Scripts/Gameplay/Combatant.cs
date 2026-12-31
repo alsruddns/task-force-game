@@ -11,7 +11,7 @@ namespace TaskForce.Rts
         private int MaximumWithHealthEnhancement(float healthBonus) => roleStats.HasValue
             ? VitalMaximum(roleStats.Value.Health, GrowthAttribute.Health,
                 externalHealth + (traits?.HealthCapacityBonus ?? 0) + (int)(healthBonus + Passive(ItemEffect.VitalModule)), 1)
-            : miniBossHealth > 0 ? miniBossHealth : Monster?.Health ?? stats.health;
+            : miniBossHealth > 0 ? miniBossHealth : Monster != null ? creatureHealthMaximum : stats.health;
         public int MaximumEnergy => roleStats.HasValue
             ? VitalMaximum(roleStats.Value.Energy, GrowthAttribute.Energy,
                 externalEnergy + (traits?.EnergyCapacityBonus ?? 0) + (int)Passive(ItemEffect.VitalModule) +
@@ -63,6 +63,7 @@ namespace TaskForce.Rts
         public double MaximumShield => shield.Maximum;
         internal MonsterDefinition Monster { get; private set; }
         private MonsterMana monsterMana;
+        private int creatureHealthMaximum;
         internal (double Current, int Maximum) MonsterManaStatus => Alive && Enemy
             ? (monsterMana.Current, monsterMana.Profile.Maximum) : default;
 
@@ -272,6 +273,7 @@ namespace TaskForce.Rts
             agent = GetComponent<NavMeshAgent>();
             stats = Enemy ? owner.Config.infected : owner.Config.soldier;
             Monster = Enemy ? monster : null;
+            creatureHealthMaximum = Monster?.Health ?? 0;
             monsterMana = new MonsterMana(Monster?.ManaProfile ?? default);
             StealthDetectionRadius = Enemy && Monster == null ? stats.stealthDetectionRadius : 0;
             creatureNavigation = Enemy ? GetComponent<CreatureNavigation>() : null;
