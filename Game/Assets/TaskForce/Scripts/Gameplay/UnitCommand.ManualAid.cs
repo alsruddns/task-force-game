@@ -19,6 +19,15 @@ namespace TaskForce.Rts
         internal bool Valid => !string.IsNullOrEmpty(source) && !string.IsNullOrEmpty(target) &&
             Guid.TryParseExact(item, "N", out var id) && id != Guid.Empty && (uint)slot < UnitInventory.GeneralSlots &&
             CheckpointNumber.Time(remaining) && remaining <= .5 && (preparing || remaining == 0);
+
+        internal bool MatchesSquad(SquadCheckpoint squad)
+        {
+            var giver = squad.members.FirstOrDefault(member => member.unitId == source);
+            var recipient = squad.members.FirstOrDefault(member => member.unitId == target);
+            if (giver is not { life: SquadLife.Active } || recipient is not { life: SquadLife.Active }) return false;
+            var reserved = giver.inventory.slots[slot].items.FirstOrDefault();
+            return reserved?.id == item && UnitCommand.IsManualAidItemId(reserved.definition);
+        }
     }
 
     public sealed partial class UnitCommand
@@ -37,7 +46,9 @@ namespace TaskForce.Rts
 
         private ManualAidOrder manualAid;
 
-        internal static bool UsesManualAidTarget(ItemDefinition item) => item?.Id is "treatment" or "infection-cure";
+        internal static bool IsManualAidItemId(string id) => id is "treatment" or "infection-cure";
+
+        internal static bool UsesManualAidTarget(ItemDefinition item) => IsManualAidItemId(item?.Id);
 
         internal SupplyActionResult SelectManualInventorySlot(int slot)
         {
@@ -211,7 +222,8 @@ namespace TaskForce.Rts
             DevelopmentTrainingActive ? DevelopmentRoster.DevelopmentMemberKey(unit.DeploymentMember.Id) : unit.UnitId;
 
         internal ManualAidCheckpoint CaptureManualAid() => manualAid is { } order &&
-            order.Source.Inventory.HasManualAidReservation(order.Item) ? new ManualAidCheckpoint
+            order.Source.Inventory.HasManualAidReservation(order.Item) && CanProvideManualAid(order.Source, restoring: true) &&
+            CanReceiveManualAid(order.Target, order.Item.Definition) && SameManualAidFloor(order.Source, order.Target) ? new ManualAidCheckpoint
             {
                 source = ManualAidMemberKey(order.Source), target = ManualAidMemberKey(order.Target),
                 item = order.Item.InstanceId.ToString("N"), slot = order.Slot, preparing = order.ReadyAt.HasValue,
@@ -229,7 +241,6 @@ namespace TaskForce.Rts
             if (item?.InstanceId.ToString("N") != saved.item || !UsesManualAidTarget(item.Definition) ||
                 !CanProvideManualAid(source, restoring: true) || !CanReceiveManualAid(target, item.Definition) || !SameManualAidFloor(source, target))
                 return;
-            if (selection.Selected.Count == 0 || selection.Selected[0] != source) selection.SelectSingle(source, false);
             BeginManualAid(source, saved.slot, item, target, saved);
         }
     }

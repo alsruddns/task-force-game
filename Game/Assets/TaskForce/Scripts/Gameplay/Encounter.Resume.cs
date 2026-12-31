@@ -48,7 +48,7 @@ namespace TaskForce.Rts
                 allies.Add(row.unitId, actor);
                 if (!actor.RestoreSquadState(restored, now) || !unit.DeploymentMember.TryRestoreTraits(restored.Traits))
                     return ResumeGeometryError("squad member", row.unitId, row.position);
-                if (row.leader) squadLeader = actor;
+                if (row.leader) SetSquadLeader(actor);
                 var progress = restored.Progress;
                 unit.AutoGrowth = new AutoGrowth(row.plan, progress, (skill, choice) => skill
                     ? actor.InvestSkill((GrowthSkill)choice, progress.SkillRank((GrowthSkill)choice))
@@ -160,6 +160,7 @@ namespace TaskForce.Rts
             if (monsterAuraSources.Count > 0)
                 foreach (var monster in monsters.Values) monster.AdvanceEnemyMovementStatuses(now);
 
+            RefreshIsolatedLeaderMovement();
             checkpointSelection.RestoreGroups(saved.squad.groups, allies);
             checkpointSelection.Clear();
             foreach (var id in saved.squad.selection) checkpointSelection.SelectSingle(allies[id].InstallationOwner, true);

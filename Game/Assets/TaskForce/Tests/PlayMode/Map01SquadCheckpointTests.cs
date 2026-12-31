@@ -13,6 +13,116 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01SquadCheckpointTests
     {
         [UnityTest]
+        public IEnumerator IsolatedRosterRebuildsLeaderSupportAndResumesOneRecoveryReservation()
+        {
+            const string scene = "Map01";
+            var roles = new[] { "rifleman", MatchCoreRules.EnergySpecialistId,
+                MatchCoreRules.BioEnhancedOperativeId, MatchCoreRules.InfiltrationSpecialistId,
+                DevelopmentRoleCatalog.LogisticsRoleId };
+            var profile = new TraitProfile();
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(command.DeployIsolatedRoleRoster(roles, 1, profile), Is.True);
+            yield return null;
+
+            var encounter = command.ActiveEncounter;
+            var units = command.SquadMembers;
+            var receiver = encounter.SquadCombatants[0];
+            Assert.That(receiver.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(1));
+            Assert.That(receiver.TrySpendEnergy(10), Is.True);
+            double energyBefore = receiver.Energy;
+            receiver.Recover(2);
+            Assert.That(receiver.Energy, Is.EqualTo(energyBefore + 2));
+            Assert.That(ReceivedAuraIcons.ReadMatch(receiver, units[0].Navigation, encounter, Time.timeAsDouble), Is.EqualTo(ReceivedAura.Energy));
+            Assert.That(encounter.SquadCombatants[1].ActiveLeaderAura.Role, Is.Null);
+
+            Assert.That(encounter.TryChangeIsolatedRosterLeader(units[2]), Is.True);
+            receiver.SetExternalVitalModifiers(-50, 0);
+            receiver.SetExternalVitalModifiers(0, 0);
+            double healthBefore = receiver.CurrentHealth;
+            receiver.Recover(2);
+            Assert.That(receiver.CurrentHealth, Is.EqualTo(healthBefore + 3));
+            Assert.That(ReceivedAuraIcons.ReadMatch(receiver, units[0].Navigation, encounter, Time.timeAsDouble), Is.EqualTo(ReceivedAura.Health));
+
+            Assert.That(encounter.TryChangeIsolatedRosterLeader(units[4]), Is.True);
+            Assert.That(receiver.ActiveLeaderAura.Role, Is.Null);
+            float baseSpeed = units[0].Navigation.WalkSpeed;
+            Assert.That(encounter.TryChangeIsolatedRosterLeader(units[3]), Is.True);
+            Assert.That(units[0].Navigation.WalkSpeed,
+                Is.EqualTo(baseSpeed + .1f * Map01Layout.MetersPerSecondPerStat).Within(.0001));
+
+            var priorPosition = units[3].transform.position;
+            units[3].transform.position = units[0].transform.position + Vector3.right * (LeaderAura.Radius + 1);
+            receiver.AdvanceRecoveryFrame(Time.timeAsDouble, 0);
+            Assert.That(units[0].Navigation.WalkSpeed, Is.EqualTo(baseSpeed).Within(.0001));
+            units[3].transform.position = priorPosition;
+            units[3].gameObject.SetActive(false);
+            Assert.That(receiver.ActiveLeaderAura.Role, Is.Null);
+            Assert.That(encounter.TryChangeIsolatedRosterLeader(units[3]), Is.False);
+            units[3].gameObject.SetActive(true);
+            receiver.AdvanceRecoveryFrame(Time.timeAsDouble, 0);
+            Assert.That(ReceivedAuraIcons.ReadMatch(receiver, units[0].Navigation, encounter, Time.timeAsDouble), Is.EqualTo(ReceivedAura.Movement));
+
+            var source = units[1];
+            var target = units[0];
+            Assert.That(source.Navigation.Agent.Warp(target.transform.position), Is.True);
+            var treatment = ItemDefinition.ForSupply(command.EncyclopediaEquipment.Supplies.treatment);
+            var item = new ItemInstance(treatment);
+            Assert.That(source.Inventory.TryStore(item), Is.True);
+            var selection = command.GetComponent<UnitSelection>();
+            selection.SelectSingle(source, false);
+            Assert.That(command.SelectManualInventorySlot(0), Is.EqualTo(SupplyActionResult.AimItem));
+            Assert.That(command.ConfirmManualAid(source, 0, item, target), Is.EqualTo(SupplyActionResult.Treating));
+            Assert.That(command.CaptureManualAid().remaining, Is.EqualTo(.5).Within(.001));
+
+            selection.SelectSingle(target, false);
+            Assert.That(command.CaptureManualAid(), Is.Null);
+            Assert.That(source.Inventory.At(0), Is.SameAs(item));
+            Assert.That(source.Inventory.IsUsing, Is.False);
+            selection.SelectSingle(source, false);
+            Assert.That(command.ConfirmManualAid(source, 0, item, target), Is.EqualTo(SupplyActionResult.Treating));
+
+            Assert.That(encounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+            string serialized = JsonUtility.ToJson(checkpoint);
+            var saved = MapMatchCheckpoint.DecodePayload(serialized);
+            var badReservation = MapMatchCheckpoint.DecodePayload(serialized);
+            badReservation.manualAid.source = target.UnitId;
+            Assert.That(badReservation.Validate(isolatedRoster: true), Is.EqualTo(CheckpointStatus.Corrupt));
+            string sourceId = source.UnitId, targetId = target.UnitId;
+            Guid reservedId = item.InstanceId;
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(command.ResumeIsolatedRoleRoster(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+            encounter = command.ActiveEncounter;
+            units = command.SquadMembers;
+            source = units.Single(unit => unit.UnitId == sourceId);
+            target = units.Single(unit => unit.UnitId == targetId);
+            receiver = target.GetComponent<Combatant>();
+            Assert.That(units[3].IsLeader, Is.True);
+            Assert.That(target.Navigation.WalkSpeed,
+                Is.EqualTo(baseSpeed + .1f * Map01Layout.MetersPerSecondPerStat).Within(.0001));
+            Assert.That(command.GetComponent<UnitSelection>().Selected.Single(), Is.SameAs(source));
+            Assert.That(command.CaptureManualAid()?.item, Is.EqualTo(reservedId.ToString("N")));
+            Assert.That(source.Inventory.At(0).InstanceId, Is.EqualTo(reservedId));
+            yield return new WaitForSeconds(.65f);
+            Assert.That(command.CaptureManualAid(), Is.Null);
+            Assert.That(source.Inventory.At(0), Is.Null);
+            Assert.That(receiver.CurrentHealth, Is.EqualTo(receiver.Maximum));
+
+            var cure = new ItemInstance(ItemDefinition.ForSupply(command.EncyclopediaEquipment.Supplies.infectionCure));
+            Assert.That(source.Inventory.TryStore(cure), Is.True);
+            Assert.That(receiver.TryApplyInjury(Injury.Infection, Time.timeAsDouble), Is.True);
+            command.GetComponent<UnitSelection>().SelectSingle(source, false);
+            Assert.That(command.ConfirmManualAid(source, 0, cure, target), Is.EqualTo(SupplyActionResult.Treating));
+            Assert.That(command.CancelManualAid(), Is.True);
+            Assert.That(source.Inventory.At(0), Is.SameAs(cure));
+            Assert.That(source.Inventory.IsUsing, Is.False);
+            Assert.That(receiver.IsInfected, Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator IsolatedMixedSquadDeploysAndResumesWithIndependentState()
         {
             const string scene = "Map01";

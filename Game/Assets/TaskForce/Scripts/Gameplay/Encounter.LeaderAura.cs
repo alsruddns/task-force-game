@@ -6,6 +6,33 @@ namespace TaskForce.Rts
     public sealed partial class Encounter
     {
         private Combatant squadLeader;
+        private LeaderAura isolatedLeaderAura;
+
+        private void SetSquadLeader(Combatant leader)
+        {
+            squadLeader = leader;
+            if (IsolatedRoleRoster)
+                isolatedLeaderAura = LeaderAura.ForDevelopmentRole(leader?.ClassRole);
+        }
+
+        internal bool TryChangeIsolatedRosterLeader(SquadUnit member)
+        {
+            if (!IsolatedRoleRoster || MatchEnded || member == null || member.HasExtracted ||
+                !member.TryGetComponent<Combatant>(out var actor) || !actor.Alive ||
+                actor == squadLeader || !squadCombatants.Contains(actor)) return false;
+
+            if (squadLeader != null) squadLeader.InstallationOwner.IsLeader = false;
+            member.IsLeader = true;
+            SetSquadLeader(actor);
+            RefreshIsolatedLeaderMovement();
+            return true;
+        }
+
+        private void RefreshIsolatedLeaderMovement()
+        {
+            if (!IsolatedRoleRoster) return;
+            foreach (var actor in squadCombatants) actor.RefreshIsolatedLeaderMovement();
+        }
         private readonly List<Combatant> monsterAuraSources = new();
 
         internal MonsterAura NearbyMonsterAuraFor(Combatant recipient)
@@ -35,9 +62,10 @@ namespace TaskForce.Rts
         internal LeaderAura AuraAt(Vector3 point)
         {
             if (squadLeader == null || !squadLeader.Alive || squadLeader.InstallationOwner.HasExtracted ||
+                (IsolatedRoleRoster && MatchEnded) ||
                 WaveDemo?.Status.Phase == WavePhase.Cleared || !LeaderAura.Covers(squadLeader.transform.position, point))
                 return default;
-            return LeaderAura.ForRole(squadLeader.ClassRole);
+            return IsolatedRoleRoster ? isolatedLeaderAura : LeaderAura.ForRole(squadLeader.ClassRole);
         }
     }
 }

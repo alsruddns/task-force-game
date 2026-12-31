@@ -41,7 +41,7 @@ namespace TaskForce.Rts
             MatchCoreRules.RecoveryPerSecond + AttributeRank(attribute) * GrowthInvestment.RecoveryPerRank +
             (attribute == GrowthAttribute.Energy
                 ? (squadMember?.Inventory?.EnergyPackBonuses.Recovery ?? 0) + ClassSkills.RecoveryBonus(ClassRole, ClassRank(GrowthSkill.Training)) +
-                    RolePassives.EnergyRecovery
+                    RolePassives.EnergyRecovery + ActiveLeaderAura.EnergyRecovery
                 : ActiveLeaderAura.HealthRecovery + MedicRecoveryAt(Time.timeAsDouble).Rate + RolePassives.HealthRecovery +
                     (encounter?.CampfireRecoveryAt(transform.position, Time.timeAsDouble) ?? 0) +
                     (encounter?.InstallationRecoveryAt(InstallationKind.FieldInfirmary, transform.position, Time.timeAsDouble) ?? 0));
@@ -117,7 +117,7 @@ namespace TaskForce.Rts
         private float CalculateWalkSpeed(float penalty) => UnitInventory.ApplyLoad(
             roleStats.GetValueOrDefault().WalkSpeed / Map01Layout.MetersPerSecondPerStat +
                 AttributeRank(GrowthAttribute.Mobility) * GrowthInvestment.MovementStatPerRank +
-                (EliteTraining ? ClassSkills.EliteMoveBonus : 0) + RolePassives.Move +
+                (EliteTraining ? ClassSkills.EliteMoveBonus : 0) + RolePassives.Move + isolatedLeaderMovement +
                 (EquippedArmor?.Armor.MoveStat ?? 0) + (MountedPart(PartClass.Frame)?.Move ?? 0) +
                 (EquippedCatalogStats?.Move ?? 0) + Buff(ItemEffect.Mobility) + stimulant.MovementBonus +
                 (traits?.LastStandMove(Time.timeAsDouble) ?? 0) +
@@ -261,6 +261,7 @@ namespace TaskForce.Rts
                 ? new TraitRun(deployment?.TraitAt(0) ?? CommonTrait.None, deployment?.TraitAt(1) ?? CommonTrait.None)
                 : null;
             trainingRank = ClassRank(GrowthSkill.Training);
+            isolatedLeaderMovement = 0;
             if (roleStats.HasValue)
             {
                 squadMember.InitializeSkills(this);
@@ -665,8 +666,20 @@ namespace TaskForce.Rts
 
         internal bool NaturalHealthRecoveryBlocked => HasInjury(Injury.AdvancedInfection);
 
+        private float isolatedLeaderMovement;
+
+        internal void RefreshIsolatedLeaderMovement()
+        {
+            if (encounter?.IsolatedRoleRoster != true || !roleStats.HasValue) return;
+            float movement = ActiveLeaderAura.Movement;
+            if (isolatedLeaderMovement == movement) return;
+            isolatedLeaderMovement = movement;
+            navigation.SetWalkSpeed(WalkSpeed);
+        }
+
         internal void AdvanceRecoveryFrame(double now, float seconds)
         {
+            RefreshIsolatedLeaderMovement();
             if (roleStats.HasValue && itemBuffs.Count > 0) AdvanceItemEffects(now, now - seconds);
             Recover(seconds, now);
             if (traits?.ExpireLastStand(now) == true) navigation.SetWalkSpeed(WalkSpeed);

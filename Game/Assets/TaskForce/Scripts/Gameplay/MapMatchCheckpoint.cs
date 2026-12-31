@@ -92,7 +92,7 @@ namespace TaskForce.Rts
                     !squad.members.Select(member => member.memberId).SequenceEqual(detail.members.Select(member => member.id)))) ||
                 detail.members.Select(member => member.id).Distinct().Count() != detail.members.Length ||
                 (includesWorld && !entities.Valid(this)) || !ValidInstallationOrders() || !MatchCameraBookmarks.Valid(cameraBookmarks) || !MatchMapNotes.Valid(mapNotes) ||
-                (manualAid != null && !manualAid.Valid))
+                (manualAid != null && (!manualAid.Valid || !includesSquad || !manualAid.MatchesSquad(squad))))
                 return CheckpointStatus.Corrupt;
             return CheckpointStatus.Ok;
         }

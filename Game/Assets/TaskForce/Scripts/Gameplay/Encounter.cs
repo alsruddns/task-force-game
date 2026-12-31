@@ -462,7 +462,7 @@ namespace TaskForce.Rts
                 squad.Add(unit);
                 var actor = unit.gameObject.AddComponent<Combatant>();
                 actor.Initialize(this, unit.Navigation, isolatedRoleFixture: IsolatedRoleRoster);
-                if (coreMatch && unit.IsLeader) squadLeader = actor;
+                if (coreMatch && unit.IsLeader) SetSquadLeader(actor);
                 Actors.Add(actor);
                 squadCombatants.Add(actor);
                 if (coreMatch)
@@ -474,6 +474,7 @@ namespace TaskForce.Rts
                 }
             }
 
+            RefreshIsolatedLeaderMovement();
             StartFarm(restoring != null, scheduledLootQa && isolatedSettlement && Application.isBatchMode, scheduledGearQa);
             skin = new Material(selection.Units[0].GetComponentInChildren<MeshRenderer>().sharedMaterial);
             skin.color = new Color(.85f, .14f, .06f);
