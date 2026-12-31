@@ -96,7 +96,7 @@ namespace TaskForce.Rts
                 DiscoveredRegions = DiscoveredRegions.OrderBy(id => id, StringComparer.Ordinal).ToArray(),
                 CompletedExplorationObjectives = ExplorationObjectives?.Capture(),
                 Locker = Locker.CaptureInventory(Clock).slots, LockerPoint = LockerPoint,
-                Installations = CaptureInstallations(floor), InstallationOrders = CaptureInstallationOrders(),
+                Installations = CaptureInstallations(floor), InstallationOrders = CaptureInstallationOrders(units),
                 FixedSupplies = CaptureCrates(FixedSupplies, floor),
                 ScheduledSupplies = CaptureCrates(ScheduledSupplies, floor), SupplySchedule = SupplySchedule.Capture(),
                 DroppedGear = CaptureCrates(DroppedGear, floor),

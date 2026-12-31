@@ -39,16 +39,25 @@ namespace TaskForce.Rts
                 return new DevelopmentInstallationSnapshot { Owner = owner, Site = snapshot };
             }).ToArray();
 
-        internal DevelopmentInstallationOrderSnapshot[] CaptureInstallationOrders() =>
-            InstallationOrders.Where(entry => entry.Value.Action != Encounter.InstallationAction.Repair ||
-                (entry.Value.Target is { Active: true } target && target.Health < target.MaximumHealth &&
-                    states[entry.Key].Energy > 0)).Select(entry => new DevelopmentInstallationOrderSnapshot
-            {
-                Owner = entry.Key, Slot = entry.Value.Slot, Point = entry.Value.Point, Yaw = entry.Value.Yaw,
-                Item = entry.Value.Item?.InstanceId ?? Guid.Empty, Target = entry.Value.Target?.EntityId ?? Guid.Empty,
-                Remaining = CheckpointNumber.Remaining(entry.Value.EndsAt, Clock),
-                Repair = entry.Value.Action == Encounter.InstallationAction.Repair
-            }).ToArray();
+        internal DevelopmentInstallationOrderSnapshot[] CaptureInstallationOrders(IReadOnlyList<SquadUnit> units) =>
+            InstallationOrders.Where(entry => KeepInstallationOrder(entry.Key, entry.Value, units))
+                .Select(entry => new DevelopmentInstallationOrderSnapshot
+                {
+                    Owner = entry.Key, Slot = entry.Value.Slot, Point = entry.Value.Point, Yaw = entry.Value.Yaw,
+                    Item = entry.Value.Item?.InstanceId ?? Guid.Empty, Target = entry.Value.Target?.EntityId ?? Guid.Empty,
+                    Remaining = CheckpointNumber.Remaining(entry.Value.EndsAt, Clock),
+                    Repair = entry.Value.Action == Encounter.InstallationAction.Repair
+                }).ToArray();
+
+        private bool KeepInstallationOrder(int owner, Encounter.InstallationOrder order, IReadOnlyList<SquadUnit> units)
+        {
+            if (order.Action == Encounter.InstallationAction.Repair)
+                return order.Target is { Active: true } target && target.Health < target.MaximumHealth && states[owner].Energy > 0;
+            if (order.Action != Encounter.InstallationAction.Place || !Encounter.IsLandSupportKit(order.Item?.Definition.Installation))
+                return true;
+            return units.Any(unit => unit.DeploymentMember.Id == owner && !unit.HasExtracted &&
+                Encounter.CanContinueSupportKitPlacement(unit.Inventory, unit.transform.position, order));
+        }
 
         private bool PrepareInstallationRestore(DevelopmentTrainingCheckpoint saved, Func<string, ItemDefinition> resolve,
             Func<Vector3, bool> validPoint, HashSet<Guid> ids)

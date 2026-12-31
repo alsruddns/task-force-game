@@ -10,6 +10,35 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentEnvironmentInstallationTests
     {
         [UnityTest]
+        public IEnumerator MovingReservedKitBeforeSavingDoesNotInvalidateTheCheckpoint()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            Object.Destroy(command.GetComponent<FormationPanel>());
+            yield return null;
+
+            var panel = command.OpenDevelopmentRoster();
+            Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
+            Assert.That(panel.TryStartTraining(), Is.True);
+            var member = panel.Roster.Selected;
+            var unit = command.DevelopmentTrainingUnits[0];
+            var kit = new ItemInstance(InventoryCatalog.FindPickup("rest-site"));
+            Assert.That(member.Inventory.TryStore(kit), Is.True);
+            var pad = Map01Probe.CampfirePad;
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, pad, Vector3.back), Is.True);
+            Assert.That(command.AimDevelopmentInstallation(0), Is.True);
+            Assert.That(command.ConfirmDevelopmentInstallation(pad), Is.True);
+            Assert.That(command.CaptureDevelopmentCheckpoint().InstallationOrders, Has.Length.EqualTo(1));
+
+            Assert.That(member.Inventory.MoveGeneral(0, 1, 1), Is.True);
+            Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+            Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+            Assert.That(command.CaptureDevelopmentCheckpoint().InstallationOrders, Is.Empty);
+            Assert.That(command.DevelopmentSkillMember.Inventory.At(1).InstanceId, Is.EqualTo(kit.InstanceId));
+        }
+
+        [UnityTest]
         public IEnumerator EnvironmentKitsRestoreTheirVirtualResourcesAndLifetimes()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

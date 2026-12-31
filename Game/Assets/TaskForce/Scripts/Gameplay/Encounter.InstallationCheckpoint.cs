@@ -53,6 +53,8 @@ namespace TaskForce.Rts
             foreach (var (actor, order) in installationOrders)
             {
                 if (!CanContinueInstallation(actor)) continue;
+                if (order.Action == InstallationAction.Place && IsLandSupportKit(order.Item?.Definition.Installation) &&
+                    !CanContinueSupportKitPlacement(actor.InstallationOwner.Inventory, actor.transform.position, order)) continue;
                 bool recover = order.Action == InstallationAction.Recover;
                 bool repair = order.Action == InstallationAction.Repair;
                 if (recover && !CanInteractWithInstallation(actor, order.Target)) continue;
