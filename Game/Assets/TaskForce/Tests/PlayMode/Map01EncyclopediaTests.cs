@@ -15,6 +15,84 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01EncyclopediaTests
     {
         [UnityTest]
+        public IEnumerator DiscoveredFixedAndEventCreaturesUseTheirSavedWorldDefinitionsInTheGuide()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var profile = new TraitProfile();
+            command.GetComponent<FormationPanel>().UseTraitProfile(profile);
+            var catalog = MonsterCatalog.Live;
+            var tree = MonsterDefinition.FixedTreeCreature;
+            var silence = MonsterDefinition.SilenceEventCreature;
+            var hunter = catalog.Find(Map01MonsterDesignCatalog.HunterId);
+            Assert.That(catalog.Find(tree.Id), Is.Null);
+            Assert.That(catalog.Find(silence.Id), Is.Null);
+            Assert.That(catalog.FindEncounterDefinition(tree.Id), Is.SameAs(tree));
+            Assert.That(catalog.FindEncounterDefinition(silence.Id), Is.SameAs(silence));
+
+            var rows = catalog.EncyclopediaDefinitions().OrderBy(row => row.Grade).ThenBy(row => row.Id).ToArray();
+            Assert.That(rows.Count(row => row.Id == tree.Id), Is.EqualTo(1));
+            Assert.That(rows.Count(row => row.Id == silence.Id), Is.EqualTo(1));
+            Click("Formation Encyclopedia");
+            Click("Encyclopedia Tab 1");
+            Inspect(tree, "?");
+            Inspect(silence, "?");
+            Click("Encyclopedia Back");
+
+            // Simulate knowledge gained from a world observation without running creature behavior.
+            foreach (var creature in new[] { tree, silence, hunter })
+                profile.Encyclopedia.DiscoverMonster(creature.Id);
+            Assert.That(profile.Encyclopedia.KnowsMonster(tree.Id), Is.True);
+            Assert.That(profile.Encyclopedia.KnowsMonster(silence.Id), Is.True);
+
+            var treeRow = new TreeVariantCheckpoint
+            {
+                id = Guid.NewGuid().ToString("N"), variant = TreeVariant.Infected, hasCreatureState = true, health = tree.Health
+            };
+            Assert.That(JsonUtility.FromJson<TreeVariantCheckpoint>(JsonUtility.ToJson(treeRow)).Valid, Is.True);
+            Click("Formation Encyclopedia");
+            Click("Encyclopedia Tab 1");
+            Inspect(tree, UiText.Get(tree.LabelKey));
+            Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaMonsterFixed")), Is.True);
+            Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaMonsterNoMana")), Is.True);
+            Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaMonsterVitals", 1, 600, 0)), Is.True);
+
+            Inspect(silence, UiText.Get(silence.LabelKey));
+            Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaMonsterSpecial")), Is.True);
+            Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaMonsterNoMana")), Is.True);
+            Assert.That(Map01Probe.DetailContains(UiText.Get("EncyclopediaMonsterVitals", 4, 20000, silence.Speed)), Is.True);
+            var manaRow = new MonsterCheckpoint { usesCatalog = true, definition = silence.Id, monsterManaRecorded = true, monsterMana = 1 };
+            Assert.That(manaRow.ValidMonsterMana, Is.False);
+            manaRow.definition = hunter.Id;
+            manaRow.monsterMana = 150;
+            Assert.That(manaRow.ValidMonsterMana, Is.True);
+            Assert.That(new MonsterMana(hunter.ManaProfile).Current, Is.EqualTo(50));
+            Assert.That(hunter.ManaProfile.RecoveryPerSecond, Is.EqualTo(1));
+
+            void Inspect(MonsterDefinition definition, string expectedTitle)
+            {
+                int index = Array.IndexOf(rows, definition);
+                while (Map01Probe.TitleAt(index) == null)
+                {
+                    var next = GameObject.Find("Encyclopedia Next").GetComponent<Button>();
+                    if (next.interactable && index > CurrentPageStart()) Click("Encyclopedia Next");
+                    else Click("Encyclopedia Previous");
+                }
+                Assert.That(Map01Probe.TitleAt(index), Is.EqualTo(expectedTitle));
+                var button = GameObject.Find("Encyclopedia Entry " + index).GetComponent<Button>();
+                if (button.interactable) Click(button.name);
+            }
+
+            int CurrentPageStart()
+            {
+                for (int i = 0; i < rows.Length; i++)
+                    if (GameObject.Find("Encyclopedia Entry " + i) != null) return i;
+                throw new InvalidOperationException("Encyclopedia page unavailable.");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MainMenusBrowsePreReleaseRolesWithoutCreatingPurchaseOrRosterActions()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

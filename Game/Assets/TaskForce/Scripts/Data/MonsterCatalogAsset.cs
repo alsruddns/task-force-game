@@ -44,6 +44,7 @@ namespace TaskForce.Rts
     {
         internal readonly string Id, SizeTypeId, DefenseTypeId, LabelKey;
         internal readonly MonsterHabitat Habitat;
+        internal readonly MonsterManaProfile ManaProfile;
         internal readonly int Grade, Health;
         private readonly int legacyCheckpointHealth;
         internal readonly float MovementStat, AttackInterval, HealthLossMoveBonus;
@@ -64,9 +65,11 @@ namespace TaskForce.Rts
         internal bool CanSpawn => Habitat == MonsterHabitat.Ground && Attack.HasValue;
         internal bool CanSpawnRegularWave => CanSpawn || CanSpawnDirectWave;
         internal bool CanSpawnSpecialEvent => Id == Map01MonsterDesignCatalog.SilenceId;
-        internal bool CanSpawnFixedTree => Id == "infected-tree";
+        internal bool CanSpawnFixedTree => Id == Map01MonsterDesignCatalog.InfectedTreeId;
+        internal bool HasEncyclopediaStats => CanSpawnRegularWave || CanSpawnSpecialEvent || CanSpawnFixedTree;
         internal static readonly MonsterDefinition SilenceEventCreature = CreateExclusiveCreature(Map01MonsterDesignCatalog.Silence);
-        internal static readonly MonsterDefinition FixedTreeCreature = CreateExclusiveCreature(Map01MonsterDesignCatalog.Find("infected-tree"));
+        internal static readonly MonsterDefinition FixedTreeCreature =
+            CreateExclusiveCreature(Map01MonsterDesignCatalog.Find(Map01MonsterDesignCatalog.InfectedTreeId));
 
         private static MonsterDefinition CreateExclusiveCreature(Map01MonsterDesign design)
         {
@@ -95,6 +98,7 @@ namespace TaskForce.Rts
         {
             Id = entry.id;
             LabelKey = "Monster." + Id;
+            ManaProfile = MonsterManaProfile.For(Id);
             SizeTypeId = string.IsNullOrWhiteSpace(entry.sizeTypeId) ? null : entry.sizeTypeId;
             DefenseTypeId = string.IsNullOrWhiteSpace(entry.defenseTypeId) ? null : entry.defenseTypeId;
             Habitat = entry.habitat;
@@ -144,6 +148,22 @@ namespace TaskForce.Rts
         internal static MonsterCatalog Live => Source.Value;
         internal IEnumerable<MonsterDefinition> Definitions => byId.Values;
         internal MonsterDefinition Find(string id) => id != null && byId.TryGetValue(id, out var value) ? value : null;
+
+        internal MonsterDefinition FindEncounterDefinition(string id) => id switch
+        {
+            Map01MonsterDesignCatalog.InfectedTreeId => MonsterDefinition.FixedTreeCreature,
+            Map01MonsterDesignCatalog.SilenceId => MonsterDefinition.SilenceEventCreature,
+            _ => Find(id)
+        };
+
+        // Discovery includes authored encounter types that are deliberately outside the wave pool.
+        internal IEnumerable<MonsterDefinition> EncyclopediaDefinitions()
+        {
+            foreach (var definition in Definitions)
+                if (!definition.CanSpawnFixedTree && !definition.CanSpawnSpecialEvent) yield return definition;
+            yield return MonsterDefinition.FixedTreeCreature;
+            yield return MonsterDefinition.SilenceEventCreature;
+        }
 
         internal MonsterCatalog(MonsterCatalogAsset.Grade[] grades, MonsterCatalogAsset.Entry[] entries)
         {

@@ -223,7 +223,8 @@ namespace TaskForce.Rts
         internal bool ValidAlphaFrenzy => alphaFrenzyRemaining == 0 && alphaFrenzyCooldown == 0 ||
             (usesCatalog && definition == Map01MonsterDesignCatalog.AlphaPredatorId &&
                 AlphaPredatorFrenzy.ValidSnapshot(alphaFrenzyRemaining, alphaFrenzyCooldown));
-        internal bool ValidMonsterMana => MonsterMana.ValidSnapshot(MonsterManaProfile.For(usesCatalog ? definition : null),
+        internal bool ValidMonsterMana => MonsterMana.ValidSnapshot(
+            usesCatalog ? MonsterCatalog.Live.FindEncounterDefinition(definition)?.ManaProfile ?? default : default,
             monsterManaRecorded, monsterMana);
         internal double RemainingCreatureLeap => creatureLeapRemaining > 0 ? creatureLeapRemaining : reaperLeapRemaining;
         public float suppressionFraction;

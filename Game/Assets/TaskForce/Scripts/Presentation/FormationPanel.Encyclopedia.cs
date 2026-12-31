@@ -361,9 +361,9 @@ namespace TaskForce.Rts
 
         private IEnumerable<EncyclopediaEntry> EncyclopediaMonsters()
         {
-            foreach (var monster in MonsterCatalog.Live.Definitions.OrderBy(row => row.Grade).ThenBy(row => row.Id))
+            foreach (var monster in MonsterCatalog.Live.EncyclopediaDefinitions().OrderBy(row => row.Grade).ThenBy(row => row.Id))
             {
-                bool hasPublishedStats = monster.CanSpawnRegularWave;
+                bool hasPublishedStats = monster.HasEncyclopediaStats;
                 if (!traitProfile.Encyclopedia.KnowsMonster(monster.Id) || !hasPublishedStats)
                 {
                     yield return new EncyclopediaEntry("?", UiText.Get(hasPublishedStats ? "EncyclopediaDiscoverMonster" : "EncyclopediaPending"));
@@ -378,14 +378,19 @@ namespace TaskForce.Rts
             string pending = UiText.Get("EncyclopediaPending");
             string defense = monster.Defense?.ToString() ?? pending;
             string critical = monster.CriticalDefense is float value ? $"{value * 100:0.#}%" : pending;
-            string detail = UiText.Get("EncyclopediaMonsterStats", monster.Grade, monster.Health, monster.Speed,
-                defense, critical, monster.Experience);
+            string detail = monster.CanSpawnFixedTree || monster.CanSpawnSpecialEvent
+                ? UiText.Get("EncyclopediaMonsterVitals", monster.Grade, monster.Health, monster.Speed)
+                : UiText.Get("EncyclopediaMonsterStats", monster.Grade, monster.Health, monster.Speed,
+                    defense, critical, monster.Experience);
             detail += "\n" + UiText.Get("EncyclopediaMonsterClassification", UiText.Get("SandboxMonster" + monster.Habitat),
                 monster.SizeTypeId == null ? pending : UiText.Get("SandboxMonsterSize." + monster.SizeTypeId));
-            var mana = MonsterManaProfile.For(monster.Id);
+            if (monster.CanSpawnFixedTree) detail += "\n" + UiText.Get("EncyclopediaMonsterFixed");
+            if (monster.CanSpawnSpecialEvent) detail += "\n" + UiText.Get("EncyclopediaMonsterSpecial");
+            var mana = monster.ManaProfile;
             if (mana.Maximum > 0)
                 detail += "\n" + UiText.Get("EncyclopediaMonsterMana", mana.Maximum, mana.Initial,
                     mana.RecoveryPerSecond, mana.Cost, mana.Cooldown);
+            else detail += "\n" + UiText.Get("EncyclopediaMonsterNoMana");
             if (monster.BodyLengthMeters is float length)
                 detail += "\n" + UiText.Get("SandboxCreatureLength", length);
             if (monster.ConcealmentRevealRadius > 0)

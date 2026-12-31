@@ -108,7 +108,7 @@ namespace TaskForce.Rts
             new("infected-crow", 1, 200, 30, 40, 4f, 0, null, 0.6f, Air, Small),
             new("infected-water-deer", 1, 280, 40, 50, 3.2f, 0, 0, 0.9f, size: Small),
             new("infected-rat-cluster", 1, 150, 20, 30, 3.2f, 0, 0, 0.7f, size: Small),
-            new("infected-tree", 1, 600, 100, 120, 0f, 10, 0, 2f, size: Medium, stationary: true),
+            new(InfectedTreeId, 1, 600, 100, 120, 0f, 10, 0, 2f, size: Medium, stationary: true),
 
             new("infected-enhanced", 2, 500, 70, 90, 2.9f, 15, 10, healthLossMoveBonus: .3f, healthLossMoveDuration: 10),
             new("mutant-hound", 2, 350, 45, 65, 3.3f, 5, 5, concealmentRevealRadius: 50),
@@ -138,7 +138,7 @@ namespace TaskForce.Rts
             new(AbyssWormId, 4, 30000, 200, 250, 3.2f, 50, 30, 3f, Underground, Colossal, bodyLengthMeters: 25f)
         });
 
-        internal const string SilenceId = "silence";
+        internal const string SilenceId = "silence", InfectedTreeId = "infected-tree";
         // Special event metadata is deliberately absent from the regular design lookup and spawn pools.
         internal static readonly Map01MonsterDesign Silence = new(SilenceId, 4, 20000, 200, 250, 3.1f, 50, 0,
             interval: 1.5f, size: Colossal, displayName: "Silence", experience: 30);
