@@ -31,8 +31,7 @@ namespace TaskForce.Rts
             RefreshDevelopmentEquipment();
         }
         private ItemDefinition DevelopmentStartingItemDefinition(string id) =>
-            !string.IsNullOrEmpty(id) && id == Design?.ApprovedStartingItem.CatalogId &&
-            ApprovedEquipmentCatalog.TryGet(id, out var entry) ? ItemDefinition.ForTrainingStarter(entry) : null;
+            UnitInventory.StartingItemRecordDefinition(Design, id);
 
         private bool RestoreDevelopmentStartingItem(ItemCheckpoint saved, System.Collections.Generic.HashSet<System.Guid> ids)
         {

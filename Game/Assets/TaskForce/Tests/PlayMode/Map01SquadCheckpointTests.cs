@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -11,6 +12,97 @@ namespace TaskForce.Rts.Tests
 {
     public sealed class Map01SquadCheckpointTests
     {
+        [UnityTest]
+        public IEnumerator IsolatedMixedSquadDeploysAndResumesWithIndependentState()
+        {
+            const string scene = "Map01";
+            var roles = new[] { "rifleman", "medic", MatchCoreRules.EnergySpecialistId,
+                MatchCoreRules.BioEnhancedOperativeId, MatchCoreRules.InfiltrationSpecialistId,
+                DevelopmentRoleCatalog.LogisticsRoleId, "mortar-specialist", "tank-crew" };
+            var profile = new TraitProfile();
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            var command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(command.DeployIsolatedRoleRoster(new[] { "unknown-role" }, 0, profile), Is.False);
+            Assert.That(command.DeployIsolatedRoleRoster(Enumerable.Repeat("rifleman", 9).ToArray(), 0, profile), Is.False);
+            Assert.That(command.DeployIsolatedRoleRoster(roles, 4, profile), Is.True);
+            var selection = command.GetComponent<UnitSelection>();
+            var members = command.SquadMembers;
+            var actors = command.ActiveEncounter.SquadCombatants;
+            Assert.That(members.Count, Is.EqualTo(8));
+            Assert.That(members.Select(unit => unit.DeploymentMember.RoleId), Is.EqualTo(roles));
+            Assert.That(members.Select(unit => unit.UnitId).Distinct().Count(), Is.EqualTo(8));
+            Assert.That(members[4].IsLeader, Is.True);
+            Assert.That(members[0].Inventory.At(UnitInventory.PrimarySlot), Is.Not.Null);
+            for (int index = 2; index < members.Count; index++)
+            {
+                var unit = members[index];
+                var design = MatchCoreRules.FindPreReleaseRole(roles[index]);
+                Assert.That(actors[index].Maximum, Is.EqualTo(design.ApprovedStats.Health));
+                Assert.That(actors[index].MaximumEnergy, Is.EqualTo(design.ApprovedStats.Energy));
+                Assert.That(unit.Inventory.At(UnitInventory.ArmorSlot).Definition.Id, Is.EqualTo(InventoryCatalog.StartingArmorId));
+                Assert.That(unit.Inventory.At(UnitInventory.PrimarySlot), Is.Null);
+                Assert.That(unit.Inventory.DevelopmentStartingItem.Definition.Id, Is.EqualTo(design.ApprovedStartingItem.CatalogId));
+                Assert.That(unit.Inventory.DevelopmentStartingItem.Owner, Is.SameAs(unit.Inventory));
+                unit.Progression.AwardExperience(1600 + index * 23);
+                Assert.That(actors[index].InvestAttribute(GrowthAttribute.Health, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(actors[index].InvestSkill(GrowthSkill.Q, 0), Is.EqualTo(InvestmentResult.Applied));
+                actors[index].SetExternalVitalModifiers(-index, 0);
+                actors[index].SetExternalVitalModifiers(0, 0);
+                Assert.That(actors[index].TrySpendEnergy(index), Is.True);
+                unit.Navigation.RestoreMovementState(new SquadMemberCheckpoint { stamina = 70 + index }, Time.timeAsDouble);
+            }
+            selection.SelectSingle(members[6], false);
+            selection.SelectSingle(members[2], true);
+            selection.SetGroup(3);
+            Assert.That(command.ActiveEncounter.CaptureCheckpoint(out _), Is.EqualTo(CheckpointStatus.Unavailable));
+            Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var captured, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+            string serialized = JsonUtility.ToJson(captured);
+            var saved = MapMatchCheckpoint.DecodePayload(serialized);
+            Assert.That(saved.Validate(), Is.EqualTo(CheckpointStatus.Incompatible));
+            Assert.That(saved.CanResume, Is.False);
+            foreach (var row in saved.squad.members)
+                Assert.That(row.ValidForRuntimeRole(isolatedFixture: true), Is.True, $"Serialized {row.role} member");
+            Assert.That(saved.squad.ValidForRoster(isolatedRoster: true), Is.True, "Serialized squad validation");
+            Assert.That(saved.entities.Valid(saved), Is.True, "Serialized world validation");
+            Assert.That(saved.manualAid, Is.Null);
+            Assert.That(saved.entities.scheduledLoot, Is.Null);
+            Assert.That(saved.Validate(isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok), "Serialized fixture validation");
+
+            var badItems = MapMatchCheckpoint.DecodePayload(serialized);
+            badItems.squad.members[3].inventory.slots[UnitInventory.ArmorSlot].items[0].id =
+                badItems.squad.members[2].StartingItemRecord.id;
+            Assert.That(badItems.Validate(isolatedRoster: true), Is.EqualTo(CheckpointStatus.Corrupt));
+            var badMembers = MapMatchCheckpoint.DecodePayload(serialized);
+            badMembers.squad.members[3].memberId = badMembers.squad.members[2].memberId;
+            Assert.That(badMembers.Validate(isolatedRoster: true), Is.EqualTo(CheckpointStatus.Corrupt));
+
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            command = UnityEngine.Object.FindFirstObjectByType<UnitCommand>();
+            Assert.That(command.ResumeDiagnostic(saved, profile), Is.EqualTo(CheckpointStatus.Unavailable));
+            Assert.That(command.ResumeIsolatedRoleRoster(badItems, profile), Is.EqualTo(CheckpointStatus.Corrupt));
+            Assert.That(command.ActiveEncounter, Is.Null);
+            Assert.That(command.ResumeIsolatedRoleRoster(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var restored, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+            Assert.That(restored.squad.members.Select(row => row.memberId), Is.EqualTo(saved.squad.members.Select(row => row.memberId)));
+            Assert.That(restored.squad.selection, Is.EqualTo(saved.squad.selection));
+            Assert.That(restored.squad.groups.Single().members, Is.EqualTo(saved.squad.groups.Single().members));
+            for (int index = 0; index < 8; index++)
+            {
+                var expected = saved.squad.members[index];
+                var actual = restored.squad.members[index];
+                Assert.That((actual.unitId, actual.role, actual.leader), Is.EqualTo((expected.unitId, expected.role, expected.leader)));
+                Assert.That((actual.health, actual.energy, actual.stamina, actual.shield),
+                    Is.EqualTo((expected.health, expected.energy, expected.stamina, expected.shield)));
+                Assert.That((actual.progress.ap, actual.progress.sp, actual.progress.total),
+                    Is.EqualTo((expected.progress.ap, expected.progress.sp, expected.progress.total)));
+                Assert.That(actual.inventory.slots[UnitInventory.ArmorSlot].items[0].id,
+                    Is.EqualTo(expected.inventory.slots[UnitInventory.ArmorSlot].items[0].id));
+                Assert.That(actual.StartingItemRecord?.id, Is.EqualTo(expected.StartingItemRecord?.id));
+            }
+        }
+
         [UnityTest]
         public IEnumerator IsolatedMapRuntimeUsesApprovedRoleVitalsAndRestoresNormalMemberPayloads()
         {

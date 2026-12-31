@@ -23,12 +23,12 @@ namespace TaskForce.Rts
             };
         }
 
-        private bool TryRestoreSquad(SquadCheckpoint saved, out IReadOnlyList<RestoredSquadMember> restored)
+        private bool TryRestoreSquad(SquadCheckpoint saved, bool isolatedRoster, out IReadOnlyList<RestoredSquadMember> restored)
         {
             restored = Array.Empty<RestoredSquadMember>();
             // 08A files remain readable and have no squad payload.
             if (saved == null) return true;
-            if (!saved.StructurallyValid) return false;
+            if (!saved.ValidForRoster(isolatedRoster)) return false;
             var ids = new HashSet<Guid>();
             var members = new List<RestoredSquadMember>(saved.members.Length);
             var resolve = CheckpointItemLookup();
@@ -39,7 +39,7 @@ namespace TaskForce.Rts
                     (supportFloors != null && supportFloors.FloorAt(row.position) != row.floor) ||
                     !KnownUnit(row.targetUnit) || row.DeferredOrders.Any(request => !KnownUnit(request.targetUnit)))
                     return false;
-                if (!TryReadSquadMember(row, resolve, ids, now, isolatedFixture: false, out var member)) return false;
+                if (!TryReadSquadMember(row, resolve, ids, now, isolatedFixture: isolatedRoster, out var member)) return false;
                 members.Add(member);
             }
             restored = members.AsReadOnly();
@@ -82,6 +82,15 @@ namespace TaskForce.Rts
             var inventory = UnitInventory.FromCheckpoint(row.inventory, row.role, traitRun.Equipped(CommonTrait.ResourceRecovery),
                 traitRun.Equipped(CommonTrait.Bandolier), resolve, ids, now);
             if (inventory == null) return false;
+            if (row.StartingItemRecord != null)
+            {
+                var design = MatchCoreRules.FindPreReleaseRole(row.role);
+                var starter = ItemInstance.FromCheckpoint(row.StartingItemRecord,
+                    id => UnitInventory.StartingItemRecordDefinition(design, id), ids, now, 0);
+                if (!inventory.RecordDevelopmentStartingItem(starter)) return false;
+            }
+            if (isolatedFixture && !MatchCoreRules.HasRole(row.role) &&
+                (inventory.At(UnitInventory.PrimarySlot) != null || inventory.DisplayEquipment != null)) return false;
             var magazines = inventory.At(UnitInventory.PrimarySlot);
             if (row.magazineAction != MagazineAction.None &&
                 (magazines == null || magazines.InstanceId.ToString("N") != row.magazineItem || magazines.MagazineCapacity != row.magazineCapacity))

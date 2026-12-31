@@ -168,30 +168,69 @@ namespace TaskForce.Rts
             {
                 if (formation.ValidateRoster() != FormationIssue.None || !formation.RolesAvailable(account, settings.formation, QaRolePreview) ||
                     !EnsureDeploymentSlots(formation.Members.Count)) return false;
-                TeamName = formation.TeamName.Trim();
-                for (int index = selection.Units.Count - 1; index >= 0; index--)
+                AssignDeployment(formation.Members, formation.Leader, formation.TeamName.Trim());
+            }
+            return BeginDeployment(account, isolated, difficulty);
+        }
+
+        internal bool DeployIsolatedRoleRoster(IReadOnlyList<string> roles, int leaderIndex, TraitProfile profile)
+        {
+            if (!CanUseIsolatedRoleRoster(profile) || DevelopmentMode || encounterStarted || restoreAttempted || SandboxMember != null ||
+                roles == null || roles.Count is < 1 or > 8 || (uint)leaderIndex >= roles.Count) return false;
+            var members = new List<SquadFormation.Member>(roles.Count);
+            for (int index = 0; index < roles.Count; index++)
+            {
+                string id = roles[index];
+                if (string.IsNullOrEmpty(id)) return false;
+                var normal = settings.formation.FindRole(id);
+                var design = MatchCoreRules.FindPreReleaseRole(id);
+                if (normal == null && design?.ApprovedBaseStats.HasValue != true) return false;
+                var member = normal != null ? new SquadFormation.Member(index + 1, normal)
+                    : new SquadFormation.Member(index + 1, id, design.English, Rank.Unspecified);
+                member.SetDefaultName($"Fixture {index + 1}");
+                members.Add(member);
+            }
+
+            if (!EnsureDeploymentSlots(members.Count)) return false;
+            AssignDeployment(members, members[leaderIndex], "Map01 isolated roster");
+            bool started = BeginDeployment(profile, isolated: true, difficulty: WeatherDifficulty.Normal, isolatedRoster: true);
+            if (started) GetComponent<FormationPanel>()?.CloseDeploymentPanel();
+            return started;
+        }
+
+        private bool CanUseIsolatedRoleRoster(TraitProfile profile) =>
+            Application.isEditor && HasMapSettlement && profile is { IsRegularProfile: false };
+
+        private void AssignDeployment(IReadOnlyList<SquadFormation.Member> members, SquadFormation.Member leader, string name)
+        {
+            TeamName = name;
+            for (int index = selection.Units.Count - 1; index >= 0; index--)
+            {
+                var unit = selection.Units[index];
+                if (index < members.Count)
                 {
-                    var unit = selection.Units[index];
-                    if (index < formation.Members.Count)
-                    {
-                        unit.DeploymentMember = formation.Members[index];
-                        if (HasMapSettlement) unit.name = unit.DeploymentMember.Name;
-                        unit.IsLeader = unit.DeploymentMember == formation.Leader;
-                    }
-                    else
-                    {
-                        selection.Unregister(unit);
-                        unit.gameObject.SetActive(false);
-                    }
+                    unit.DeploymentMember = members[index];
+                    if (HasMapSettlement) unit.name = unit.DeploymentMember.Name;
+                    unit.IsLeader = unit.DeploymentMember == leader;
+                }
+                else
+                {
+                    selection.Unregister(unit);
+                    unit.gameObject.SetActive(false);
                 }
             }
+        }
+
+        private bool BeginDeployment(TraitProfile account, bool isolated, WeatherDifficulty difficulty, bool isolatedRoster = false)
+        {
             deploymentFrame = Time.frameCount;
             encounterStarted = true;
             ActiveEncounter = gameObject.AddComponent<Encounter>();
             ActiveEncounter.Begin(selection, settings.combat, settings.progression, settings.vision, settings.supplies,
                 settings.infection, FloorRules, coreMatch: IsMapPreview, map: mapPreview,
                 enableRoaming: settings.enableRoaming, enableEvacuation: settings.enableEvacuation,
-                profile: account, isolatedSettlement: isolated, difficulty: difficulty, scheduledLootQa: scheduledLootQa, scheduledGearQa: scheduledGearQa, scheduledSeatQa: scheduledSeatQa);
+                profile: account, isolatedSettlement: isolated, difficulty: difficulty, scheduledLootQa: scheduledLootQa,
+                scheduledGearQa: scheduledGearQa, scheduledSeatQa: scheduledSeatQa, isolatedRoleRoster: isolatedRoster);
             if (HasMapSettlement) ActiveEncounter.AttachEncyclopedia(account, settings.supplies);
             return true;
         }

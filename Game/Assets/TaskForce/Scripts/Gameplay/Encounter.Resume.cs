@@ -16,7 +16,8 @@ namespace TaskForce.Rts
             foreach (var member in resume.Squad)
             {
                 if (!existing.ContainsKey(member.State.unitId) ||
-                    formation.FindRole(member.State.role) == null ||
+                    (formation.FindRole(member.State.role) == null && !(IsolatedRoleRoster &&
+                        MatchCoreRules.FindPreReleaseRole(member.State.role)?.ApprovedBaseStats.HasValue == true)) ||
                     member.State.DeferredOrders.Skip(1).Any(order => order.stage != 0)) return CheckpointStatus.Corrupt;
             }
 
@@ -40,7 +41,8 @@ namespace TaskForce.Rts
                 var actor = unit.gameObject.AddComponent<Combatant>();
                 // This initial Stop must not cancel the checkpoint's validated recovery timer.
                 actor.Initialize(this, unit.Navigation,
-                    restoringAutomaticRecovery: restored.Inventory.AutomaticRecoveryPending != RecoveryItem.None);
+                    restoringAutomaticRecovery: restored.Inventory.AutomaticRecoveryPending != RecoveryItem.None,
+                    isolatedRoleFixture: IsolatedRoleRoster);
                 squadCombatants.Add(actor);
                 Actors.Add(actor);
                 allies.Add(row.unitId, actor);

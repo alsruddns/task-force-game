@@ -13,6 +13,7 @@ namespace TaskForce.Rts
         internal const int CurrentVersion = 1;
         internal const string CurrentRules = "map01-survival-1", DevelopmentKind = "diagnostic-partial";
         internal const string PlayerKind = "map01-player";
+        internal const string IsolatedRosterKind = "map01-isolated-roster";
         public int version;
         public string kind, rules, gameVersion, runId, mapId, modeId, slotName, balanceVersion;
         public WeatherDifficulty difficulty;
@@ -44,9 +45,21 @@ namespace TaskForce.Rts
         internal bool HasResumeState => diagnosticResumeVersion is 1 or 2 && includesSquad && includesWorld &&
             CheckpointNumber.Time(farmElapsed);
 
-        internal CheckpointStatus Validate()
+        internal static MapMatchCheckpoint DecodePayload(string payload)
         {
-            if (version != CurrentVersion || rules != CurrentRules || kind is not (DevelopmentKind or PlayerKind) ||
+            var decoded = JsonUtility.FromJson<MapMatchCheckpoint>(payload);
+            if (decoded?.entities?.scheduledLoot?.IsEmptySerializationPlaceholder == true)
+                decoded.entities.scheduledLoot = null;
+            if (decoded?.manualAid is { } aid && aid.IsEmptySerializationPlaceholder)
+                decoded.manualAid = null;
+            return decoded;
+        }
+
+        internal CheckpointStatus Validate(bool isolatedRoster = false)
+        {
+            bool knownKind = isolatedRoster ? kind == IsolatedRosterKind && HasResumeState
+                : kind is DevelopmentKind or PlayerKind;
+            if (version != CurrentVersion || rules != CurrentRules || !knownKind ||
                 gameVersion != Application.version || mapId != SurvivalMatchRecord.MapId ||
                 modeId != SurvivalMatchRecord.ModeId || !world.SupportedVersion ||
                 weather.version != WeatherState.CurrentVersion || (wind.version != 0 && wind.version != WindState.CurrentVersion) ||
@@ -73,7 +86,7 @@ namespace TaskForce.Rts
                 string.IsNullOrEmpty(waves.scheduleId) || !waves.generated.Valid || !waves.defeated.Valid ||
                 !waves.generated.Subtract(waves.defeated).Valid || roaming.blocked == null ||
                 MatchStatistics.Read(statistics) is not MatchStatisticsSnapshot detail ||
-                surviving + extracted > detail.members.Length || (includesSquad && (!squad.StructurallyValid ||
+                surviving + extracted > detail.members.Length || (includesSquad && (!squad.ValidForRoster(isolatedRoster) ||
                     squad.members.Length != detail.members.Length || squad.members.Count(member => member.life == SquadLife.Active) != surviving ||
                     squad.members.Count(member => member.life == SquadLife.Extracted) != extracted ||
                     !squad.members.Select(member => member.memberId).SequenceEqual(detail.members.Select(member => member.id)))) ||

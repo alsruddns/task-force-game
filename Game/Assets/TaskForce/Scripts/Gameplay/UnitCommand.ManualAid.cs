@@ -13,6 +13,9 @@ namespace TaskForce.Rts
         public bool preparing;
         public double remaining;
 
+        internal bool IsEmptySerializationPlaceholder => string.IsNullOrEmpty(source) && string.IsNullOrEmpty(target) &&
+            string.IsNullOrEmpty(item) && slot == 0 && !preparing && remaining == 0;
+
         internal bool Valid => !string.IsNullOrEmpty(source) && !string.IsNullOrEmpty(target) &&
             Guid.TryParseExact(item, "N", out var id) && id != Guid.Empty && (uint)slot < UnitInventory.GeneralSlots &&
             CheckpointNumber.Time(remaining) && remaining <= .5 && (preparing || remaining == 0);

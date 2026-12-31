@@ -26,9 +26,12 @@ namespace TaskForce.Rts
         public string[] selection;
         public SquadMemberCheckpoint[] members;
         public SquadGroupCheckpoint[] groups;
-        internal bool StructurallyValid => version == CurrentVersion && teamName != null && !teamName.Any(char.IsControl) &&
+        internal bool StructurallyValid => ValidForRoster(isolatedRoster: false);
+
+        internal bool ValidForRoster(bool isolatedRoster) => version == CurrentVersion && teamName != null && !teamName.Any(char.IsControl) &&
             selection != null && selection.Distinct(StringComparer.Ordinal).Count() == selection.Length &&
-            members is { Length: > 0 and <= 8 } && members.All(member => member?.Valid == true) &&
+            members is { Length: > 0 and <= 8 } &&
+            members.All(member => member?.ValidForRuntimeRole(isolatedRoster) == true) &&
             members.Select(member => member.unitId).Distinct(StringComparer.Ordinal).Count() == members.Length &&
             members.Select(member => member.memberId).Distinct().Count() == members.Length &&
             members.Count(member => member.leader) <= 1 &&
@@ -47,6 +50,7 @@ namespace TaskForce.Rts
         {
             foreach (var member in members)
             {
+                if (member.StartingItemRecord != null && !ItemCheckpoint.RegisterIds(member.StartingItemRecord, ids)) return false;
                 if (member.inventory.slots?.Length != UnitInventory.SlotCount ||
                     member.inventory.displayEquipment is { Length: > 1 }) return false;
                 if (member.inventory.displayEquipment is { Length: 1 } &&
@@ -112,6 +116,8 @@ namespace TaskForce.Rts
         public Vector3 targetPoint;
         public double magazineRemaining, attackRemaining, stealthRecovery, generalJumpRemaining;
         public InventoryCheckpoint inventory;
+        public ItemCheckpoint[] startingItemRecords;
+        internal ItemCheckpoint StartingItemRecord => startingItemRecords is { Length: 1 } ? startingItemRecords[0] : null;
 
         internal bool Valid => ValidForRuntimeRole(isolatedFixture: false);
 
@@ -140,6 +146,8 @@ namespace TaskForce.Rts
             spentAp?.Length == GrowthPlan.Levels && spentSp?.Length == GrowthPlan.Levels &&
             effects != null && effects.All(effect => effect.Valid) && effects.Select(effect => effect.id).Distinct().Count() == effects.Length &&
             traits != null && skills != null && injuries != null && inventory != null &&
+            (startingItemRecords == null || startingItemRecords.Length == 0 ||
+                (isolatedFixture && !MatchCoreRules.HasRole(role) && StartingItemRecord != null)) &&
             DeferredOrders.All(request => request?.Valid == true);
     }
 

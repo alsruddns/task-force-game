@@ -166,9 +166,7 @@ namespace TaskForce.Rts
                 if (wrapper.version != EnvelopeVersion) return CheckpointStatus.Incompatible;
                 if (string.IsNullOrEmpty(wrapper.payload) || wrapper.digest != Digest(wrapper.payload)) return CheckpointStatus.Corrupt;
 
-                var decoded = JsonUtility.FromJson<MapMatchCheckpoint>(wrapper.payload);
-                if (decoded?.entities?.scheduledLoot?.IsEmptySerializationPlaceholder == true)
-                    decoded.entities.scheduledLoot = null;
+                var decoded = MapMatchCheckpoint.DecodePayload(wrapper.payload);
                 var status = decoded?.Validate() ?? CheckpointStatus.Corrupt;
                 if (status == CheckpointStatus.Ok) checkpoint = decoded;
                 return status;

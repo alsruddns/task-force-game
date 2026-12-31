@@ -9,9 +9,10 @@ namespace TaskForce.Rts
         private const int RescueSeedSalt = 0x2c71aa2;
         private string balanceVersion;
 
-        internal CheckpointStatus CaptureCheckpoint(out MapMatchCheckpoint checkpoint)
+        internal CheckpointStatus CaptureCheckpoint(out MapMatchCheckpoint checkpoint, bool isolatedRoster = false)
         {
             checkpoint = null;
+            if (IsolatedRoleRoster != isolatedRoster) return CheckpointStatus.Unavailable;
             if (MatchEnded || Evacuation?.DeadlineReached == true) return CheckpointStatus.Ended;
             if (!validEnvironmentParts) return CheckpointStatus.Unsafe;
             if (runId == null || WorldTime == null || Weather == null || SurvivalWaves == null || Roaming == null ||
@@ -29,7 +30,8 @@ namespace TaskForce.Rts
                 ? CaptureInstallationOrders(Time.timeAsDouble) : null;
             var captured = new MapMatchCheckpoint
             {
-                version = MapMatchCheckpoint.CurrentVersion, kind = MapMatchCheckpoint.DevelopmentKind, rules = MapMatchCheckpoint.CurrentRules,
+                version = MapMatchCheckpoint.CurrentVersion, rules = MapMatchCheckpoint.CurrentRules,
+                kind = isolatedRoster ? MapMatchCheckpoint.IsolatedRosterKind : MapMatchCheckpoint.DevelopmentKind,
                 gameVersion = Application.version, runId = runId, mapId = SurvivalMatchRecord.MapId, modeId = SurvivalMatchRecord.ModeId,
                 difficulty = Difficulty, savedUtcTicks = DateTime.UtcNow.Ticks, surviving = surviving, extracted = extracted,
                 balanceVersion = balanceVersion,
@@ -48,7 +50,7 @@ namespace TaskForce.Rts
                 farmElapsed = Math.Max(0, Time.timeAsDouble - farmStarted)
             };
             captured.modifierIds = MapMatchCheckpoint.Modifiers(captured.world, captured.weather);
-            var status = captured.Validate();
+            var status = captured.Validate(isolatedRoster);
             if (status == CheckpointStatus.Ok) checkpoint = captured;
             return status;
         }
@@ -56,7 +58,7 @@ namespace TaskForce.Rts
         internal CheckpointStatus PreviewCheckpoint(MapMatchCheckpoint saved, out MatchCheckpointPreview preview)
         {
             preview = null;
-            var status = saved?.Validate() ?? CheckpointStatus.Unavailable;
+            var status = saved?.Validate(IsolatedRoleRoster) ?? CheckpointStatus.Unavailable;
             if (status != CheckpointStatus.Ok) return status;
             if (WorldTime == null || Weather == null || SurvivalWaves == null || Roaming == null || supportMap == null)
                 return CheckpointStatus.Unavailable;
@@ -72,7 +74,7 @@ namespace TaskForce.Rts
                 (expected.Point.HasValue && (saved.evacuation.site - expected.Point.Value).sqrMagnitude > .000001f) ||
                 !float.IsFinite(saved.evacuation.site.x) || !float.IsFinite(saved.evacuation.site.y) || !float.IsFinite(saved.evacuation.site.z) ||
                 !waves.TryRestore(saved.waves) || !roaming.TryRestore(saved.roaming) ||
-                !TryRestoreSquad(saved.includesSquad ? saved.squad : null, out var restoredSquad) ||
+                !TryRestoreSquad(saved.includesSquad ? saved.squad : null, IsolatedRoleRoster, out var restoredSquad) ||
                 !TryRestoreWorld(saved, restoredSquad, out var restoredWorld))
                 return CheckpointStatus.Corrupt;
 

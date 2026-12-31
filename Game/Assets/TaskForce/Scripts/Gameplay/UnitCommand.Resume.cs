@@ -26,10 +26,15 @@ namespace TaskForce.Rts
             !PlayerSaves.IsClosed(saved.runId, profile)
                 ? ResumeCheckpoint(saved, profile, isolated: !profile.IsRegularProfile) : CheckpointStatus.Unavailable;
 
-        private CheckpointStatus ResumeCheckpoint(MapMatchCheckpoint saved, TraitProfile profile, bool isolated)
+        internal CheckpointStatus ResumeIsolatedRoleRoster(MapMatchCheckpoint saved, TraitProfile profile) =>
+            CanUseIsolatedRoleRoster(profile) && saved?.kind == MapMatchCheckpoint.IsolatedRosterKind
+                ? ResumeCheckpoint(saved, profile, isolated: true, isolatedRoster: true) : CheckpointStatus.Unavailable;
+
+        private CheckpointStatus ResumeCheckpoint(MapMatchCheckpoint saved, TraitProfile profile, bool isolated,
+            bool isolatedRoster = false)
         {
             if (!HasMapSettlement || encounterStarted || restoreAttempted || SandboxMember != null) return CheckpointStatus.Unavailable;
-            var status = saved?.Validate() ?? CheckpointStatus.Unavailable;
+            var status = saved?.Validate(isolatedRoster) ?? CheckpointStatus.Unavailable;
             if (status != CheckpointStatus.Ok) return status;
             if (!saved.HasResumeState || (saved.entities?.scheduledLoot != null) != scheduledLootQa ||
                 (saved.entities?.scheduledLoot?.splitEquipment == true) != scheduledGearQa ||
@@ -50,7 +55,8 @@ namespace TaskForce.Rts
                 staged.Begin(selection, settings.combat, settings.progression, settings.vision, settings.supplies,
                     settings.infection, FloorRules, coreMatch: true, map: mapPreview,
                     enableRoaming: settings.enableRoaming, enableEvacuation: settings.enableEvacuation,
-                    profile: profile, isolatedSettlement: isolated, restoring: saved, scheduledLootQa: scheduledLootQa, scheduledGearQa: scheduledGearQa, scheduledSeatQa: scheduledSeatQa);
+                    profile: profile, isolatedSettlement: isolated, restoring: saved, scheduledLootQa: scheduledLootQa,
+                    scheduledGearQa: scheduledGearQa, scheduledSeatQa: scheduledSeatQa, isolatedRoleRoster: isolatedRoster);
                 previousParts = staged.CaptureEnvironmentParts();
                 status = staged.Resume(saved, this, settings.formation);
                 if (status != CheckpointStatus.Ok) return status;

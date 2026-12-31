@@ -7,6 +7,19 @@ namespace TaskForce.Rts
         internal ItemInstance DisplayEquipment { get; private set; }
         internal ItemInstance DevelopmentStartingItem { get; private set; }
 
+        internal static ItemDefinition StartingItemRecordDefinition(DevelopmentRole design, string id) =>
+            !string.IsNullOrEmpty(id) && id == design?.ApprovedStartingItem.CatalogId &&
+            ApprovedEquipmentCatalog.TryGet(id, out var entry) ? ItemDefinition.ForTrainingStarter(entry) : null;
+
+        internal static UnitInventory CreateIsolatedRoleInventory(DevelopmentRole design, CombatArmor armor)
+        {
+            var inventory = CreateDevelopmentPack(design.Id);
+            inventory.TryEquip(new ItemInstance(InventoryCatalog.StartingArmor(armor)), out _);
+            if (StartingItemRecordDefinition(design, design.ApprovedStartingItem.CatalogId) is { } starter)
+                inventory.RecordDevelopmentStartingItem(new ItemInstance(starter));
+            return inventory;
+        }
+
         internal bool RecordDevelopmentStartingItem(ItemInstance item)
         {
             if (DevelopmentStartingItem != null || item?.Definition.Kind != ItemKind.InventoryOnly || item.Owner != null) return false;

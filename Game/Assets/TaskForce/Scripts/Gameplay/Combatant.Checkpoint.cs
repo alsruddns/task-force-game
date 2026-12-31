@@ -44,7 +44,8 @@ namespace TaskForce.Rts
                 magazineAction = CurrentMagazineAction, magazineItem = magazineActionItem?.InstanceId.ToString("N"),
                 magazineCapacity = CurrentMagazineAction == MagazineAction.None ? 0 : magazineActionCapacity,
                 magazineRemaining = MagazineActionSeconds(now),
-                inventory = squadMember.Inventory.CaptureInventory(now)
+                inventory = squadMember.Inventory.CaptureInventory(now),
+                startingItemRecords = squadMember.Inventory.DevelopmentStartingItem is { } record ? new[] { record.CaptureItem(now) } : null
             };
             infection.Capture(state, now);
             return state;

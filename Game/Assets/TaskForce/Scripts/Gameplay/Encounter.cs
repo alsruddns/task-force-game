@@ -384,11 +384,16 @@ namespace TaskForce.Rts
         }
 
         internal WeatherDifficulty Difficulty { get; private set; } = WeatherDifficulty.Normal;
+        internal bool IsolatedRoleRoster { get; private set; }
 
         internal void Begin(UnitSelection selection, CombatSettings config, ProgressionSettings progression, VisionSettings vision, SupplySettings supplies, InfectionSettings infection, MapFloorRules floors = null, bool coreMatch = false, Map01Layout map = null, bool enableRoaming = false, bool enableEvacuation = false,
             TraitProfile profile = null, bool isolatedSettlement = false, MapMatchCheckpoint restoring = null,
-            WeatherDifficulty difficulty = WeatherDifficulty.Normal, bool scheduledLootQa = false, bool scheduledGearQa = false, bool scheduledSeatQa = false)
+            WeatherDifficulty difficulty = WeatherDifficulty.Normal, bool scheduledLootQa = false, bool scheduledGearQa = false,
+            bool scheduledSeatQa = false, bool isolatedRoleRoster = false)
         {
+            if (isolatedRoleRoster && (!Application.isEditor || !coreMatch || !isolatedSettlement || profile is not { IsRegularProfile: false }))
+                throw new System.InvalidOperationException("An isolated roster requires an Editor match and an in-memory profile.");
+            IsolatedRoleRoster = isolatedRoleRoster;
             checkpointSelection = selection;
             InfectionSettings = infection;
             infection.Validate();
@@ -447,13 +452,16 @@ namespace TaskForce.Rts
                         deployment?.TraitAt(1) == CommonTrait.ResourceRecovery;
                     bool bandolier = deployment?.TraitAt(0) == CommonTrait.Bandolier ||
                         deployment?.TraitAt(1) == CommonTrait.Bandolier;
-                    unit.Inventory = new UnitInventory(deployment?.RoleId, config.coreStartingArmor, recoverBoxes, bandolier);
+                    var design = IsolatedRoleRoster ? MatchCoreRules.FindPreReleaseRole(deployment?.RoleId) : null;
+                    unit.Inventory = design == null
+                        ? new UnitInventory(deployment?.RoleId, config.coreStartingArmor, recoverBoxes, bandolier)
+                        : UnitInventory.CreateIsolatedRoleInventory(design, config.coreStartingArmor);
                 }
                 else if (supplies != null && supplies.IsValid)
                     unit.Inventory = new UnitInventory(supplies.generalSlots);
                 squad.Add(unit);
                 var actor = unit.gameObject.AddComponent<Combatant>();
-                actor.Initialize(this, unit.Navigation);
+                actor.Initialize(this, unit.Navigation, isolatedRoleFixture: IsolatedRoleRoster);
                 if (coreMatch && unit.IsLeader) squadLeader = actor;
                 Actors.Add(actor);
                 squadCombatants.Add(actor);
