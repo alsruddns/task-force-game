@@ -8,7 +8,9 @@ namespace TaskForce.Rts
     public sealed partial class PrototypeHud
     {
         private RectTransform survivalWavesPanel;
-        private Text survivalWaveTimer, survivalWaveCounts, roamingCounts;
+        private Text survivalWaveTimer, survivalWaveCounts, roamingCounts, currentCreatureCounts;
+        private (int, int, int, int)? shownCreatureCounts;
+        private float nextCreatureCountRefresh;
         private (bool Korean, int Planned, int Created, int Defeated, int Skipped)? shownRoaming;
         private float RoamingHudExtension => roamingCounts != null && roamingCounts.gameObject.activeSelf ? 43 : 0;
         private readonly StringBuilder waveLines = new();
@@ -16,6 +18,13 @@ namespace TaskForce.Rts
 
         private void CreateSurvivalWavePanel()
         {
+            if (command.HasMapSettlement)
+            {
+                currentCreatureCounts = CreateLabel("Current monster counts", objectivePanel, 12, 0, 310);
+                currentCreatureCounts.raycastTarget = false;
+                currentCreatureCounts.gameObject.SetActive(false);
+                return;
+            }
             survivalWavesPanel = CreatePanel("Survival Wave Panel", objectivePanel, Vector2.zero,
                 new Vector2(0, -82 - WindRowHeight), new Vector2(336, 113));
             survivalWavesPanel.pivot = new Vector2(0, 1);
@@ -48,9 +57,38 @@ namespace TaskForce.Rts
                 roaming.Defeated, roaming.Skipped);
         }
 
+        private void RefreshCurrentCreatureCounts(Encounter encounter)
+        {
+            if (encounter == null || Time.unscaledTime < nextCreatureCountRefresh) return;
+            nextCreatureCountRefresh = Time.unscaledTime + .25f;
+            int first = 0, second = 0, third = 0, fourth = 0;
+            foreach (var actor in encounter.Actors)
+            {
+                if (actor == null || !actor.Alive) continue;
+                switch (actor.MonsterGrade)
+                {
+                    case 1: first++; break;
+                    case 2: second++; break;
+                    case 3: third++; break;
+                    case 4: fourth++; break;
+                }
+            }
+            var counts = (first, second, third, fourth);
+            if (shownCreatureCounts == counts) return;
+            shownCreatureCounts = counts;
+            currentCreatureCounts.text = $"{first} / {second} / {third} / {fourth}";
+            currentCreatureCounts.gameObject.SetActive(true);
+            RefreshRadioLayout();
+        }
+
         private void RefreshSurvivalWaves()
         {
             var encounter = command.ActiveEncounter;
+            if (currentCreatureCounts != null)
+            {
+                RefreshCurrentCreatureCounts(encounter);
+                return;
+            }
             if (survivalWavesPanel == null || encounter == null) return;
             if (!survivalWavesPanel.gameObject.activeSelf) survivalWavesPanel.gameObject.SetActive(true);
             RefreshRoamingCounts(encounter.Roaming);

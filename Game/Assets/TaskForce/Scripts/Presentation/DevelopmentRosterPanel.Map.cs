@@ -8,8 +8,9 @@ namespace TaskForce.Rts
         {
             get
             {
-                float size = Mathf.Min(180f, Screen.width * .25f, Screen.height * .35f);
-                return new Rect(12, 12, size, size);
+                float scale = TrainingDockScale;
+                float size = 180 * scale;
+                return new Rect((Screen.width - 1280 * scale) * .5f + 12 * scale, 12 * scale, size, size);
             }
         }
 

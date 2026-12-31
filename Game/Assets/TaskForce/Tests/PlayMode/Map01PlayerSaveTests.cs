@@ -87,7 +87,8 @@ namespace TaskForce.Rts.Tests
             yield return null;
             string site = encounter.Evacuation.Snapshot.siteId;
             Assert.That(GameObject.Find("Rescue ship marker"), Is.Null);
-            Assert.That(GameObject.Find("Wave Radio Message").GetComponent<Text>().text, Does.Contain("28"));
+            Assert.That(encounter.SurvivalWaves.Notice?.Seconds, Is.EqualTo(28));
+            Assert.That(GameObject.Find("Wave Radio Message"), Is.Null);
             Click("Pause Match");
             Click("Save and End Match Session");
             GameObject.Find("Match Slot Name").GetComponent<InputField>().text = "Alert window";
@@ -108,7 +109,7 @@ namespace TaskForce.Rts.Tests
             command.GetComponent<UnitSelection>().SelectSingle(command.SquadMembers[0], false);
             Assert.That(GameObject.Find("Selected").GetComponent<Text>().text, Is.EqualTo(UiText.Get("SelectionFloor", 1, 1, 1)));
             Assert.That(encounter.SurvivalWaves.Notice?.Wave, Is.EqualTo(1));
-            Assert.That(GameObject.Find("Wave Radio Message"), Is.Not.Null);
+            Assert.That(GameObject.Find("Wave Radio Message"), Is.Null);
             Assert.That(GameObject.Find("Rescue ship marker"), Is.Null);
             encounter.Evacuation.Advance(2700 - encounter.Evacuation.Elapsed);
             yield return null;
@@ -120,7 +121,8 @@ namespace TaskForce.Rts.Tests
             Assert.That(GameObject.Find("Wave Radio Message"), Is.Null);
             Assert.That(GameObject.Find("Rescue ship marker"), Is.Null);
             Assert.That(GameObject.Find("Evacuation Timing"), Is.Not.Null);
-            Assert.That(GameObject.Find("Survival Wave Timer"), Is.Not.Null);
+            Assert.That(GameObject.Find("Survival Wave Timer"), Is.Null);
+            Assert.That(GameObject.Find("Current monster counts"), Is.Not.Null);
         }
 
         [UnityTest]
@@ -14605,8 +14607,9 @@ namespace TaskForce.Rts.Tests
             command.GetComponent<UnitSelection>().SelectSingle(member, false);
             yield return null;
             yield return null;
-            Assert.That(GameObject.Find("Weather Radio Message"), Is.Not.Null);
+            Assert.That(GameObject.Find("Weather Radio Message"), Is.Null);
             Assert.That(options.SeenHelp.HasFlag(HelpTopic.Unspent), Is.False);
+            Click("Unit Details Button");
 
             options.Toggle(HudDisplay.Radio);
             options.Toggle(HudDisplay.Dialogue);

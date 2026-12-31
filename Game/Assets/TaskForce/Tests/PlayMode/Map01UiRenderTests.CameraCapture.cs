@@ -17,6 +17,86 @@ namespace TaskForce.Rts.Tests
     public sealed partial class Map01UiRenderTests
     {
         [UnityTest]
+        public IEnumerator RenderRevisedCommandDockToTextures()
+        {
+            var args = Environment.GetCommandLineArgs();
+            int option = Array.IndexOf(args, "-tfCommandDockCapture");
+            if (option < 0) Assert.Ignore("Run with -tfCommandDockCapture and a fresh output directory.");
+            Assert.That(Application.isBatchMode && !TraitProfile.RegularProfileAllowed, Is.True);
+            Assert.That(SystemInfo.graphicsDeviceType, Is.EqualTo(GraphicsDeviceType.Direct3D11));
+            Assert.That(option + 1, Is.LessThan(args.Length));
+            var directory = args[option + 1];
+            Assert.That(Path.IsPathFullyQualified(directory) && !Directory.Exists(directory), Is.True);
+            Directory.CreateDirectory(directory);
+            var rows = new List<string>();
+            var measures = new List<string>();
+            string language = UiText.PreferredLanguage;
+            try
+            {
+                UiText.SetLanguage(UiText.KoreanAvailable ? UiText.KoreanCode : UiText.EnglishCode, persist: false);
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = StartCaptureMatch(1);
+                var unit = command.SquadMembers[0];
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                var input = command.GetComponent<RtsInputController>();
+                yield return null;
+                yield return null;
+
+                Assert.That(GameObject.Find("Survival Wave Timer"), Is.Null);
+                Assert.That(GameObject.Find("Wave Radio Message"), Is.Null);
+                Assert.That(GameObject.Find("Camera and Training Tools"), Is.Null);
+                var counts = GameObject.Find("Current monster counts").GetComponent<Text>();
+                Assert.That(counts.text, Does.Match(@"^\d+ / \d+ / \d+ / \d+$"));
+                var panels = new[] { "Map01 Minimap", "Squad HUD", "Combat Inventory Dock", "Skills Panel",
+                    "World Clock Panel", "World Weather Panel" };
+                foreach (var size in new[] { new Vector2Int(1280, 720), new(1920, 1080), new(2560, 1440) })
+                {
+                    CaptureCameraFrame(directory, $"task-force-hud-{size.x}x{size.y}", size, command,
+                        input.CameraController, unit, false, panels, measures, rows, view =>
+                        {
+                            var boxes = panels.Select(name => ScreenBounds(GameObject.Find(name).GetComponent<RectTransform>(), view)).ToArray();
+                            for (int i = 0; i < boxes.Length; i++)
+                            {
+                                var rect = boxes[i];
+                                Assert.That(rect.xMin >= -.5f && rect.yMin >= -.5f && rect.xMax <= size.x + .5f &&
+                                    rect.yMax <= size.y + .5f, Is.True, panels[i]);
+                                for (int previous = 0; previous < i; previous++)
+                                    Assert.That(rect.Overlaps(boxes[previous]), Is.False, $"{panels[i]} / {panels[previous]}");
+                            }
+                            for (int i = 1; i < 4; i++) Assert.That(boxes[i].xMin, Is.GreaterThan(boxes[i - 1].xMax));
+                            Assert.That(Object.FindFirstObjectByType<PrototypeHud>().PointerOverMinimap(boxes[0].center), Is.True);
+                        });
+                }
+                Assert.That(GameObject.Find("Inventory Panel"), Is.Null);
+                Click("Combat Inventory Details");
+                yield return null;
+                Assert.That(GameObject.Find("Inventory Panel"), Is.Not.Null);
+                Click("Combat Inventory Details");
+                yield return null;
+                Assert.That(GameObject.Find("Inventory Panel"), Is.Null);
+                var practiceItem = new ItemInstance(InventoryCatalog.FindPickup("placed-light"));
+                Assert.That(unit.Inventory.TryStore(practiceItem), Is.True);
+                var drag = GameObject.Find("Inventory F1").GetComponent<InventoryDragSource>();
+                var pointer = new PointerEventData(EventSystem.current) { position = new Vector2(-100, -100) };
+                drag.OnBeginDrag(pointer);
+                Assert.That(GameObject.Find("Inventory Panel"), Is.Not.Null);
+                drag.OnEndDrag(pointer);
+                Assert.That(unit.Inventory.ItemForInventoryUi(0), Is.SameAs(practiceItem));
+                Click("Combat Inventory Details");
+                Click("Command Traits tab");
+                Assert.That(GameObject.Find("Read-only command traits"), Is.Not.Null);
+                Click("Command Use tab");
+                Assert.That(GameObject.Find("Read-only command traits"), Is.Null);
+            }
+            finally
+            {
+                UiText.SetLanguage(language, persist: false);
+                File.WriteAllLines(Path.Combine(directory, "layout.tsv"), rows);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RenderMap01CameraAndHudToTextures()
         {
             var args = Environment.GetCommandLineArgs();
@@ -56,13 +136,13 @@ namespace TaskForce.Rts.Tests
                 Assert.That(initial.pitch, Is.EqualTo(60));
                 yield return null;
                 yield return null;
-                Render("01-solo-rts-fhd", fhd, command, camera, solo, true, "Map01 Minimap", "Squad Roster HUD", "Inventory Panel");
+                Render("01-solo-rts-fhd", fhd, command, camera, solo, true, "Map01 Minimap", "Squad Roster HUD", "Combat Inventory Dock");
 
                 // Hold the new framing fixed to isolate the effect of the previous zoom.
                 var previous = initial;
                 previous.zoom = 65;
                 camera.RestoreMatchPose(previous);
-                Render("00-solo-previous-zoom-fhd", fhd, command, camera, solo, true, "Map01 Minimap", "Squad Roster HUD", "Inventory Panel");
+                Render("00-solo-previous-zoom-fhd", fhd, command, camera, solo, true, "Map01 Minimap", "Squad Roster HUD", "Combat Inventory Dock");
                 camera.RestoreMatchPose(initial);
                 camera.FocusMapPoint(solo.transform.position);
 
@@ -71,8 +151,8 @@ namespace TaskForce.Rts.Tests
                 camera.StepPose(10);
                 Assert.That(camera.Pitch, Is.EqualTo(8));
                 Assert.That(camera.ZoomSize, Is.EqualTo(12));
-                Render("02-solo-close-fhd", fhd, command, camera, solo, true, "Map01 Minimap", "Squad Roster HUD", "Inventory Panel");
-                Render("03-solo-close-qhd", qhd, command, camera, solo, true, "Map01 Minimap", "Squad Roster HUD", "Inventory Panel");
+                Render("02-solo-close-fhd", fhd, command, camera, solo, true, "Map01 Minimap", "Squad Roster HUD", "Combat Inventory Dock");
+                Render("03-solo-close-qhd", qhd, command, camera, solo, true, "Map01 Minimap", "Squad Roster HUD", "Combat Inventory Dock");
 
                 yield return SceneManager.LoadSceneAsync("Map01");
                 yield return null;
@@ -135,7 +215,7 @@ namespace TaskForce.Rts.Tests
                 yield return null;
                 Assert.That(GameObject.Find("Minimap friendly 8"), Is.Not.Null);
                 Render("04-eight-group-support-qhd", qhd, command, camera, lead, true,
-                    "Map01 Minimap", "Squad Roster HUD", "Installation panel", "Inventory Panel");
+                    "Map01 Minimap", "Squad Roster HUD", "Installation panel", "Combat Inventory Dock");
 
                 input.SelectInstallation(null);
                 selection.SelectSingle(lead, false);
@@ -230,8 +310,8 @@ namespace TaskForce.Rts.Tests
                         {
                             if (baseline && size.x == 1280) continue;
                             var name = $"{count}-{size.x}-{(emphasis ? "emphasis" : "default")}";
-                            var panels = new[] { "Map01 Evacuation", "Weather Radio Panel", "Map01 Minimap",
-                                "Minimap caption", "Squad Roster HUD", "Inventory Panel", "Installation panel" };
+                            var panels = new[] { "Map01 Evacuation", "Map01 Minimap",
+                                "Minimap caption", "Squad Roster HUD", "Combat Inventory Dock", "Installation panel" };
                             CaptureCameraFrame(directory, name, size, command, camera, lead, false, panels, measures, rows,
                                 view => AssertInstallationHud(view, input, size, panels, baseline));
                         }
@@ -239,8 +319,8 @@ namespace TaskForce.Rts.Tests
                     if (baseline) continue;
                     Click("Open allied supplies");
                     yield return null;
-                    var suppliesPanels = new[] { "Map01 Evacuation", "Weather Radio Panel", "Map01 Minimap",
-                        "Squad Roster HUD", "Inventory Panel", "Installation panel", "Allied supplies panel" };
+                    var suppliesPanels = new[] { "Map01 Evacuation", "Map01 Minimap",
+                        "Squad Roster HUD", "Combat Inventory Dock", "Installation panel", "Allied supplies panel" };
                     CaptureCameraFrame(directory, $"{count}-1920-supplies", new Vector2Int(1920, 1080), command, camera,
                         lead, false, suppliesPanels, measures, rows, view =>
                         {
@@ -267,7 +347,8 @@ namespace TaskForce.Rts.Tests
         {
             var detail = Bounds("Installation panel");
             Assert.That(detail.Overlaps(Bounds("Map01 Evacuation")), Is.EqualTo(baseline));
-            Assert.That(detail.Overlaps(Bounds("Weather Radio Panel")), Is.EqualTo(baseline));
+            if (GameObject.Find("Weather Radio Panel") != null)
+                Assert.That(detail.Overlaps(Bounds("Weather Radio Panel")), Is.EqualTo(baseline));
             if (baseline) return;
 
             foreach (string panel in panels)

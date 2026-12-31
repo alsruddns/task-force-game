@@ -28,7 +28,11 @@ namespace TaskForce.Rts
             if (!command.IsMapPreview) return;
             skillPanel = CreatePanel("Skills Panel", canvas, new Vector2(.5f, 1), new Vector2(0, -13), new Vector2(448, 142));
             var toggle = CreateHudButton(skillPanel, "Toggle Skills", 6, out skillMode, 8, 110);
-            toggle.onClick.AddListener(input.ToggleSkillPanel);
+            toggle.onClick.AddListener(() =>
+            {
+                if (SkillInvestmentOpen) InvestFromSkillPanel(GrowthSkill.Training);
+                else input.ToggleSkillPanel();
+            });
             skillStatus = CreateLabel("Skill Status", skillPanel, 125, 8, 315);
             PositionTop(skillStatus.rectTransform, 125, 8, 315, 32);
             for (int i = 0; i < receivedAuraBadges.Length; i++)
@@ -57,6 +61,7 @@ namespace TaskForce.Rts
                 AddSkillTooltipEvents(button.gameObject, slot);
                 button.onClick.AddListener(() =>
                 {
+                    if (SkillInvestmentOpen) { InvestFromSkillPanel(slot); return; }
                     var keys = Keyboard.current;
                     input.PressSkill(slot, keys != null && (keys.leftShiftKey.isPressed || keys.rightShiftKey.isPressed));
                 });
@@ -349,7 +354,7 @@ namespace TaskForce.Rts
                 }
             traitStatus.text = display;
             traitStatus.gameObject.SetActive(display.Length > 0);
-            skillPanel.sizeDelta = new Vector2(448, display.Length > 0 ? 168 : 142);
+            if (matchInventoryDock == null) skillPanel.sizeDelta = new Vector2(448, display.Length > 0 ? 168 : 142);
         }
 
         private static string SelfAidStatus(Combatant actor, SkillResult status, double seconds)
@@ -362,16 +367,18 @@ namespace TaskForce.Rts
 
         private void RefreshReceivedAuraIcons(ReceivedAura state)
         {
-            float left = 12;
+            float left = matchInventoryDock == null ? 12 : 226;
             for (int i = 0; i < receivedAuraBadges.Length; i++)
             {
                 var badge = receivedAuraBadges[i];
                 bool visible = (state & ReceivedAuraIcons.Badges[i].Effect) != 0;
                 badge.gameObject.SetActive(visible);
                 if (!visible) continue;
-                PositionTop(badge.rectTransform, left, 137, 44, 14);
-                left += 44;
+                PositionTop(badge.rectTransform, left, matchInventoryDock == null ? 137 : 80,
+                    matchInventoryDock == null ? 44 : 21, 14);
+                left += matchInventoryDock == null ? 44 : 21;
             }
+            if (matchInventoryDock != null) return;
             if (state == ReceivedAura.None)
             {
                 PositionTop(traitStatus.rectTransform, 12, 139, 422, 20);
@@ -429,7 +436,12 @@ namespace TaskForce.Rts
                 magazine += " · " + UiText.Get(action == MagazineAction.Reload ? "MagazineReloading" : "MagazineRepairing",
                     actor.MagazineActionSeconds(now));
             else if (actor.HasGameMalfunction) magazine += " · " + UiText.Get("MagazineMalfunction");
-            magazineStatus.text = magazine;
+            if (matchInventoryDock == null) magazineStatus.text = magazine;
+            else
+            {
+                magazineStatus.text = UiText.Get("HudDockAmmo", actor.LoadedRounds, actor.SpareMagazines);
+                dockMagazineDetail.text = magazine;
+            }
             RefreshTraitStatus(actor.RunTraits, now);
             RefreshReceivedAuraIcons(ReceivedAuraIcons.ReadMatch(actor, unit.Navigation, command.ActiveEncounter, now));
             RefreshCombatStats(actor, now);
@@ -482,13 +494,19 @@ namespace TaskForce.Rts
                 if (key == GrowthSkill.R && command.AuxiliarySkills)
                 {
                     RefreshDamageBadge(skillDamageBadges[i], null);
-                    skillSlots[i].rectTransform.sizeDelta = new Vector2(94, 36);
+                    if (matchInventoryDock == null) skillSlots[i].rectTransform.sizeDelta = new Vector2(94, 36);
                     skillSlots[i].text = UiText.Get("MagazineReload");
                     continue;
                 }
                 var definition = command.ActiveDefinition(key);
                 RefreshDamageBadge(skillDamageBadges[i], definition?.DamageClassification.Type);
-                skillSlots[i].rectTransform.sizeDelta = new Vector2(skillDamageBadges[i].gameObject.activeSelf ? 81 : 94, 36);
+                if (matchInventoryDock == null)
+                    skillSlots[i].rectTransform.sizeDelta = new Vector2(skillDamageBadges[i].gameObject.activeSelf ? 81 : 94, 36);
+                else
+                {
+                    bool badge = skillDamageBadges[i].gameObject.activeSelf;
+                    PositionTop(skillSlots[i].rectTransform, 4, badge ? 13 : 3, 54, badge ? 42 : 52);
+                }
                 var entry = orders.Read(definition, now);
                 if (definition == null)
                 {

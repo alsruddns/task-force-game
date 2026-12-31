@@ -48,7 +48,15 @@ namespace TaskForce.Rts
         private bool inventoryShown = true;
         private bool menuWasOpen;
         private (int Slot, Key Key, double Time)? previousGroupTap;
-        internal bool InventoryShown => inventoryShown || command.Display.Shortcuts[ShortcutAction.Inventory] == Key.None;
+        internal bool InventoryShown => inventoryShown || (!command.HasMapSettlement &&
+            command.Display.Shortcuts[ShortcutAction.Inventory] == Key.None);
+        internal void CloseDetailedInventoryByDefault() => inventoryShown = false;
+        internal void OpenDetailedInventory() => inventoryShown = true;
+        internal void ToggleInventory()
+        {
+            inventoryShown = !inventoryShown;
+            UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
+        }
         internal bool QueueModifierHeld => command.Display.Shortcuts.IsDefault(ShortcutAction.QueueModifier)
             ? shift?.IsPressed() == true : Held(Keyboard.current, ShortcutAction.QueueModifier);
 
@@ -226,7 +234,7 @@ namespace TaskForce.Rts
         internal bool ReadDevelopmentUiPointer(Vector2 position, bool selectPressed, bool movePressed)
         {
             if (!command.DevelopmentPointerOverPanel(position)) return false;
-            CancelGesture();
+            if (!AimingManualAid || movePressed) CancelGesture();
             command.ReadDevelopmentMapClick(position, selectPressed, movePressed, cameraController, queued: QueueModifierHeld);
             return true;
         }
@@ -431,7 +439,7 @@ namespace TaskForce.Rts
             ReadCameraMotion(keys, position, focus, overUi);
             if (command.IsMapPreview && !overUi && focus == null)
             {
-                if (Pressed(keys, ShortcutAction.Inventory)) inventoryShown = !inventoryShown;
+                if (Pressed(keys, ShortcutAction.Inventory)) ToggleInventory();
                 if (Pressed(keys, ShortcutAction.Pickup)) InventorySlotUsed?.Invoke(command.TakeNearbySupply());
             }
             if (command.IsMapPreview && !overUi && focus == null && keys?.fKey.wasPressedThisFrame == true &&

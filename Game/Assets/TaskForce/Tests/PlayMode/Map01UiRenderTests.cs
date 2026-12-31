@@ -64,8 +64,9 @@ namespace TaskForce.Rts.Tests
                     Assert.That(command.SquadMembers.Count, Is.EqualTo(8));
                     Click("Select member 8");
                     yield return null;
-                    Assert.That(GameObject.Find("Inventory Panel"), Is.Not.Null);
+                    Assert.That(GameObject.Find("Combat Inventory Dock"), Is.Not.Null);
                     CapturePage(directory, language, "roster-inventory", "Squad Roster HUD", command.Display.Scale);
+                    Click("Unit Details Button");
                     foreach (int scale in new[] { 80, 90, 100, 110, 120 })
                         CapturePage(directory, language, $"camera-menu-{scale}", "Camera and Training Tools", scale);
                 }
@@ -147,7 +148,7 @@ namespace TaskForce.Rts.Tests
 
             foreach (var rect in new[] { menu, guide, helpBounds, reset })
                 Assert.That(rect.xMin >= 0 && rect.yMin >= 0 && rect.xMax <= size.x && rect.yMax <= size.y, Is.True, caseName);
-            Assert.That(menu.xMin, Is.GreaterThan(guide.xMax), caseName);
+            Assert.That(menu.yMin > guide.yMax || menu.xMin > guide.xMax, Is.True, caseName);
             Assert.That(helpBounds.Overlaps(reset), Is.False, caseName);
             var caption = menuButton.GetComponentInChildren<Text>();
             var captionBounds = ScreenBounds(caption.rectTransform, camera);
@@ -179,7 +180,7 @@ namespace TaskForce.Rts.Tests
             var rows = panel.GetComponentsInChildren<Text>().Where(text => !string.IsNullOrEmpty(text.text)).ToList();
             if (panel.name == "Camera and Training Tools")
                 rows.Add(GameObject.Find("Pause Match").GetComponentInChildren<Text>());
-            var inventory = GameObject.Find("Inventory Panel");
+            var inventory = GameObject.Find("Combat Inventory Dock");
             if (inventory != null) rows.AddRange(inventory.GetComponentsInChildren<Text>().Where(text => !string.IsNullOrEmpty(text.text)));
             var lines = rows.Select(text =>
             {

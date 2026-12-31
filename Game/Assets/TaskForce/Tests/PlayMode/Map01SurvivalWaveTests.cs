@@ -24,8 +24,7 @@ namespace TaskForce.Rts.Tests
             var run = encounter.SurvivalWaves;
             Assert.That(run, Is.Not.Null);
             Assert.That(run.Generated.Total, Is.Zero);
-            Assert.That(GameObject.Find("Survival Wave Timer").GetComponent<Text>().text, Is.EqualTo(
-                UiText.Get("SurvivalWavesNext", 1, 5, 0)));
+            Assert.That(GameObject.Find("Survival Wave Timer"), Is.Null);
 
             float previousScale = Time.timeScale;
             Time.timeScale = 0;
@@ -54,9 +53,11 @@ namespace TaskForce.Rts.Tests
             Time.timeScale = 0;
             try
             {
-                yield return null;
-                Assert.That(GameObject.Find("Survival Wave Counts").GetComponent<Text>().text, Does.Contain(
-                    UiText.Get("SurvivalWavesGrade", 1, 300, 2, 1, 1)));
+                yield return new WaitForSecondsRealtime(.3f);
+                var counts = Enumerable.Range(1, 4).Select(grade => encounter.Actors.Count(actor =>
+                    actor != null && actor.Alive && actor.MonsterGrade == grade));
+                Assert.That(GameObject.Find("Current monster counts").GetComponent<Text>().text,
+                    Is.EqualTo(string.Join(" / ", counts)));
             }
             finally { Time.timeScale = previousScale; }
 

@@ -95,15 +95,18 @@ namespace TaskForce.Rts
             languageButton.onClick.AddListener(ToggleLanguage);
             if (command.IsMapPreview)
             {
-                var clockPanel = CreatePanel("World Clock Panel", objectivePanel, Vector2.zero,
-                    new Vector2(0, -5), new Vector2(336, 72 + WindRowHeight));
-                clockPanel.pivot = new Vector2(0, 1);
+                var clockPanel = CreatePanel("World Clock Panel", canvas, new Vector2(.5f, 1),
+                    new Vector2(0, -12), new Vector2(190, 30));
                 clockPanel.GetComponent<Image>().raycastTarget = false;
-                worldTimeLabel = CreateLabel("World Clock", clockPanel, 12, 3, 310);
-                weatherLabel = CreateLabel("Weather Status", clockPanel, 12, 25, 310);
-                PositionTop(weatherLabel.rectTransform, 12, 25, 310, 44);
-                windLabel = CreateLabel("Wind Status", clockPanel, 12, 69, 310);
-                windCountdown = CreateLabel("Wind Update Timing", clockPanel, 12, 89, 310);
+                worldTimeLabel = CreateLabel("World Clock", clockPanel, 8, 3, 174);
+                worldTimeLabel.alignment = TextAnchor.MiddleCenter;
+                var weatherPanel = CreatePanel("World Weather Panel", canvas, Vector2.one,
+                    new Vector2(-12, -57), new Vector2(336, 108));
+                weatherPanel.GetComponent<Image>().raycastTarget = false;
+                weatherLabel = CreateLabel("Weather Status", weatherPanel, 12, 5, 312);
+                PositionTop(weatherLabel.rectTransform, 12, 5, 312, 44);
+                windLabel = CreateLabel("Wind Status", weatherPanel, 12, 51, 312);
+                windCountdown = CreateLabel("Wind Update Timing", weatherPanel, 12, 75, 312);
                 clockPanel.gameObject.SetActive(false);
                 CreateSurvivalWavePanel();
                 CreateRegionalWeatherMap(canvas);
@@ -189,6 +192,7 @@ namespace TaskForce.Rts
             CreateAutoMedicalControls();
             CreateAutomaticRecoveryControls(canvas);
             if (command.HasMapSettlement) itemEnhancementText = CreateLabel("Active item enhancements", detailsPanel, 8, 48, 480);
+            CreateMatchDock(canvas);
             CreateStatusEmphasis();
             hudLabels = canvas.GetComponentsInChildren<Text>(true);
             RefreshDetails();
@@ -198,9 +202,9 @@ namespace TaskForce.Rts
         {
             const float gap = 12;
             button.SetParent(cameraTools.parent, false);
-            button.anchoredPosition = cameraTools.anchoredPosition;
+            button.anchoredPosition = command.HasMapSettlement ? new Vector2(-12, -12) : cameraTools.anchoredPosition;
             button.sizeDelta = new Vector2(146, 40);
-            cameraTools.anchoredPosition += Vector2.left * (button.rect.width + gap);
+            if (!command.HasMapSettlement) cameraTools.anchoredPosition += Vector2.left * (button.rect.width + gap);
         }
 
         private static RectTransform CreatePanel(string name, Transform parent, Vector2 anchor, Vector2 position, Vector2 size)
@@ -627,7 +631,7 @@ namespace TaskForce.Rts
             detailsButton.gameObject.SetActive(hasMember);
             detailsButtonText.text = UiText.Get(detailsOpen ? "HideDetails" : "Details");
             detailsPanel.gameObject.SetActive(hasMember && detailsOpen);
-            PositionTop(quickActions, 0, hasMember ? 86 : 36, 520, 32);
+            PositionTop(quickActions, 0, command.HasMapSettlement ? 125 : hasMember ? 86 : 36, 520, 32);
             int idleHeight = growthSelectionHint != null && selection.Selected.Count > 1 ? 96 : 74;
             bool medical = RefreshAutoMedicalControls();
             bool recovery = PositionAutomaticRecoveryButton(medical);
@@ -639,8 +643,28 @@ namespace TaskForce.Rts
                 PositionTop(itemEnhancementText.rectTransform, 8, detailsHeight, 480, enhancementHeight);
             if (growthPanel != null)
                 growthPanel.anchoredPosition = new Vector2(0, command.HasMapSettlement ? 312 + controlsOffset + enhancementHeight : 196);
-            detailsPanel.sizeDelta = new Vector2(496, detailsHeight + enhancementHeight);
-            squadPanel.sizeDelta = new Vector2(520, hasMember ? (detailsOpen ? 130 + detailsHeight + enhancementHeight : 122) : idleHeight);
+            if (command.HasMapSettlement)
+            {
+                quickActions.gameObject.SetActive(hasMember && detailsOpen);
+                cameraTools.gameObject.SetActive(detailsOpen);
+
+                detailsPanel.anchorMin = detailsPanel.anchorMax = Vector2.up;
+                detailsPanel.anchoredPosition = new Vector2(0, 126 + detailsHeight + enhancementHeight + 38);
+                detailsPanel.sizeDelta = new Vector2(496, detailsHeight + enhancementHeight + 38);
+                squadPanel.sizeDelta = new Vector2(360, 166);
+                if (rosterPanel != null) rosterPanel.anchoredPosition = new Vector2(80, 4);
+                if (itemEnhancementText != null && enhancementHeight > 0)
+                    PositionTop(itemEnhancementText.rectTransform, 8, detailsHeight + 38, 480, enhancementHeight);
+                if (combatStats != null)
+                    PositionTop(combatStats.rectTransform, 8, detailsHeight, 480, 18);
+                if (traitStatus != null)
+                    PositionTop(traitStatus.rectTransform, 8, detailsHeight + 18, 480, 18);
+            }
+            else
+            {
+                detailsPanel.sizeDelta = new Vector2(496, detailsHeight + enhancementHeight);
+                squadPanel.sizeDelta = new Vector2(520, hasMember ? (detailsOpen ? 130 + detailsHeight + enhancementHeight : 122) : idleHeight);
+            }
             RefreshGrowth();
         }
 
@@ -820,7 +844,7 @@ namespace TaskForce.Rts
             if (shownWorldTime == stamp) return;
             shownWorldTime = stamp;
             worldTimeLabel.transform.parent.gameObject.SetActive(true);
-            worldTimeLabel.text = FormatWorldTime(clock, UiText.IsKorean);
+            worldTimeLabel.text = DockClockText(clock, UiText.IsKorean);
         }
 
         internal static string FormatWorldTime(WorldClock clock, bool korean)
@@ -981,6 +1005,7 @@ namespace TaskForce.Rts
             RefreshSupportCooldowns();
             RefreshArmorStatus();
             RefreshSkills();
+            RefreshMatchDock();
             RefreshInstallationPanel();
             RefreshRosterStrip();
             if (Time.unscaledTime >= nextSelectionFloorRefresh)

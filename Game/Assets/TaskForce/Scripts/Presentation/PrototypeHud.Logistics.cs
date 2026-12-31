@@ -66,6 +66,11 @@ namespace TaskForce.Rts
             if (item == null || pendingMove != null || healthSubject.ActionBlocked || inventorySubject.IsUsing) return;
             bool split = input.QueueModifierHeld;
             inventoryDrag = new InventoryMove { Source = inspectedUnit, Item = item, Slot = slot, SelectQuantity = split };
+            if (matchInventoryDock != null && !input.InventoryShown)
+            {
+                input.OpenDetailedInventory();
+                RefreshInventoryVisibility();
+            }
         }
 
         private void EndInventoryDrag(Vector2 position)
@@ -101,6 +106,7 @@ namespace TaskForce.Rts
         }
 
         private static bool Contains(Button button, Vector2 point) =>
+            button.gameObject.activeInHierarchy &&
             RectTransformUtility.RectangleContainsScreenPoint((RectTransform)button.transform, point);
 
         private void RefreshTransferConfirmation()

@@ -214,7 +214,9 @@ namespace TaskForce.Rts
             if (inventoryPanel == null) return;
             bool show = selection.Selected.Count > 0 && command.AcceptsWorldInput && input.InventoryShown;
             if (inventoryPanel.gameObject.activeSelf != show) inventoryPanel.gameObject.SetActive(show);
-            if (!show) hoveredDamageSlot = null;
+            if (matchInventoryDock != null)
+                matchInventoryDock.gameObject.SetActive(inspectedUnit != null && command.AcceptsWorldInput);
+            if (!show && matchInventoryDock?.gameObject.activeSelf != true) hoveredDamageSlot = null;
             RefreshInventoryDamageTooltip();
             RefreshAutomaticPickup();
             if (show && applyQuantity.gameObject.activeSelf) RefreshTransferConfirmation();

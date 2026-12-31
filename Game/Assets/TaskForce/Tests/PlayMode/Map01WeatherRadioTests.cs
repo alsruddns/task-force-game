@@ -43,7 +43,8 @@ namespace TaskForce.Rts.Tests
                 yield return null;
                 Assert.That(command.SquadMembers.Count, Is.EqualTo(squadSize));
                 Assert.That(encounter.Weather.Radio.Kind, Is.EqualTo(WeatherCycle.RadioMessageKind.Current));
-                Assert.That(HudText("Weather Radio Message"), Does.Contain("Current battlefield weather"));
+                Assert.That(GameObject.Find("Weather Radio Message"), Is.Null);
+                Assert.That(HudText("Weather Status"), Is.Not.Empty);
 
                 Click("Pause Match");
                 Map01WeatherTests.SetWeather(encounter, WeatherKind.Earthquake, 539.9, 4);

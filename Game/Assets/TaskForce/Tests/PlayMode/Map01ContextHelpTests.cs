@@ -27,10 +27,11 @@ namespace TaskForce.Rts.Tests
                 var selection = command.GetComponent<UnitSelection>();
                 selection.SelectSingle(command.SquadMembers[0], false);
                 yield return null;
-                Assert.That(GameObject.Find("Weather Radio Message"), Is.Not.Null);
+                Assert.That(GameObject.Find("Weather Radio Message"), Is.Null);
                 Assert.That(Map01Probe.HelpCaption(), Is.Null);
                 Assert.That(command.Display.SeenHelp, Is.EqualTo(HelpTopic.None));
 
+                Click("Unit Details Button");
                 command.Display.Toggle(HudDisplay.Radio);
                 command.Display.Toggle(HudDisplay.ImportantDialogue);
                 command.Display.Toggle(HudDisplay.Dialogue);

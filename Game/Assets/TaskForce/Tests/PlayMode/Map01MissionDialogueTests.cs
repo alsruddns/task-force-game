@@ -36,8 +36,8 @@ namespace TaskForce.Rts.Tests
                 yield return null;
                 yield return null;
                 var encounter = command.ActiveEncounter;
-                Assert.That(GameObject.Find("Weather Radio Message"), Is.Not.Null);
-                Assert.That(Map01Probe.HasCaption("DialogueStart"), Is.False);
+                Assert.That(GameObject.Find("Weather Radio Message"), Is.Null);
+                Assert.That(GameObject.Find("Weather Status"), Is.Not.Null);
                 command.Display.Toggle(HudDisplay.Radio);
                 yield return null;
                 yield return null;

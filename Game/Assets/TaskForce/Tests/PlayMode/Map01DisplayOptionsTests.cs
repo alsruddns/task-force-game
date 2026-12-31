@@ -36,6 +36,10 @@ namespace TaskForce.Rts.Tests
                 yield return null;
                 Assert.That(command.SquadMembers.Count, Is.EqualTo(8));
                 Assert.That(GameObject.Find("Member cards"), Is.Null);
+                command.GetComponent<UnitSelection>().SelectSingle(command.SquadMembers[0], false);
+                yield return null;
+                Assert.That(GameObject.Find("Camera and Training Tools"), Is.Null);
+                Click("Unit Details Button");
                 var tools = GameObject.Find("Camera and Training Tools").transform;
                 Assert.That(tools.Find("Controls").gameObject.activeSelf, Is.False);
                 Assert.That(GameObject.Find("Reset Camera"), Is.Not.Null);

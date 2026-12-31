@@ -45,8 +45,9 @@ namespace TaskForce.Rts
             var message = encounter?.Weather?.Radio ?? default;
             var wave = encounter?.SurvivalWaves?.Notice;
             bool regionalWarning = encounter?.Weather?.Warning.RegionId != null;
-            bool showWeather = command.Display.Shows(HudDisplay.Radio) && message.Kind != WeatherCycle.RadioMessageKind.None;
-            bool showWave = wave.HasValue && command.Display.Shows(HudDisplay.WaveRadio) &&
+            bool showWeather = command.Display.Shows(HudDisplay.Radio) && message.Kind != WeatherCycle.RadioMessageKind.None &&
+                (!command.HasMapSettlement || message.Kind != WeatherCycle.RadioMessageKind.Current);
+            bool showWave = !command.HasMapSettlement && wave.HasValue && command.Display.Shows(HudDisplay.WaveRadio) &&
                 !regionalWarning && !(showWeather && message.Kind == WeatherCycle.RadioMessageKind.Current);
             var subtitle = RefreshMissionSubtitle(encounter, showWave || showWeather || regionalWarning);
             dialogueLabel.gameObject.SetActive(subtitle.HasValue);
@@ -57,7 +58,8 @@ namespace TaskForce.Rts
                 dialogueLabel.font = UiText.DisplayFont;
                 dialogueLabel.color = caption.Important ? new Color(1f, .88f, .6f) : Color.white;
             }
-            bool help = RefreshContextHelp(encounter, showWave || showWeather || regionalWarning || subtitle.HasValue);
+            bool help = RefreshContextHelp(encounter, showWave || showWeather || regionalWarning || subtitle.HasValue ||
+                (command.HasMapSettlement && !detailsOpen));
             bool visible = showWave || showWeather || subtitle.HasValue || help;
             float height = help ? HelpPanelHeight : RadioPanelHeight;
             waveRadioLabel.gameObject.SetActive(showWave);
@@ -107,7 +109,7 @@ namespace TaskForce.Rts
 
         private void RefreshRadioLayout()
         {
-            float top = MinimapTop - RoamingHudExtension;
+            float top = command.HasMapSettlement ? -8 : MinimapTop - RoamingHudExtension;
             if (evacuationPanel != null && evacuationPanel.gameObject.activeSelf)
             {
                 evacuationPanel.anchoredPosition = new Vector2(0, top);
@@ -117,8 +119,14 @@ namespace TaskForce.Rts
             if (weatherRadioPanel != null && weatherRadioPanel.gameObject.activeSelf)
                 top -= weatherRadioPanel.sizeDelta.y + 5;
             if (regionalAlert != null) regionalAlert.rectTransform.anchoredPosition = new Vector2(0, top);
+            if (regionalAlert?.gameObject.activeSelf == true) top -= 24;
             if (sideObjectivePanel != null)
-                sideObjectivePanel.anchoredPosition = new Vector2(0, top - (regionalAlert?.gameObject.activeSelf == true ? 24 : 0));
+            {
+                sideObjectivePanel.anchoredPosition = new Vector2(0, top);
+                if (sideObjectivePanel.gameObject.activeSelf) top -= sideObjectivePanel.rect.height + 5;
+            }
+            if (currentCreatureCounts != null)
+                currentCreatureCounts.rectTransform.anchoredPosition = new Vector2(12, top);
         }
 
         private static int ForecastSeconds(WeatherCycle.RadioMessage message) =>

@@ -44,7 +44,7 @@ namespace TaskForce.Rts
 
         private bool Training => command?.DevelopmentTrainingActive == true;
         private static float TrainingPanelWidth => Mathf.Clamp(Screen.width * .31f, 235, 410);
-        internal bool ContainsPointer(Vector2 point) => Training && point.x >= Screen.width - TrainingPanelWidth;
+        internal bool ContainsPointer(Vector2 point) => Training && TrainingDockContains(new Vector2(point.x, Screen.height - point.y));
 
         internal bool TryStartTraining(bool expedition = false)
         {
@@ -114,13 +114,17 @@ namespace TaskForce.Rts
                 DrawBioExerciseWorld();
                 DrawExpeditionMarker();
                 DrawDevelopmentMap();
+                DrawTrainingDock();
+                DrawTrainingEnvironmentPlacement();
+                if (!trainingDetailsOpen) { GUI.skin = original; return; }
             }
             var color = GUI.color;
             GUI.color = new Color(.055f, .08f, .105f);
             float left = Training ? Screen.width - TrainingPanelWidth : 0;
-            GUI.DrawTexture(new Rect(left, 0, Screen.width - left, Screen.height), Texture2D.whiteTexture);
+            Rect contentArea = Training ? TrainingDetailsRect : new Rect(left + 12, 16, Screen.width - left - 24, Screen.height - 32);
+            GUI.DrawTexture(Training ? contentArea : new Rect(left, 0, Screen.width - left, Screen.height), Texture2D.whiteTexture);
             GUI.color = color;
-            GUILayout.BeginArea(new Rect(left + 12, 16, Screen.width - left - 24, Screen.height - 32));
+            GUILayout.BeginArea(contentArea);
             DrawSessionCheckpointButtons();
             if (Training)
             {
@@ -154,6 +158,27 @@ namespace TaskForce.Rts
             if (GUILayout.Button(Local("종료", "Quit"), GUILayout.Width(120))) Application.Quit();
             GUILayout.EndArea();
             GUI.skin = original;
+        }
+
+        private void DrawTrainingEnvironmentPlacement()
+        {
+            var environment = command.TrainingEnvironment;
+            float width = Mathf.Min(320, Screen.width * .32f);
+            GUI.Box(new Rect(Screen.width * .5f - 95, 12, 190, 29), PrototypeHud.DockClockText(environment.World, korean));
+            var weather = environment.Weather.Active;
+            int remaining = (int)Math.Ceiling(environment.Weather.ToNextRoll);
+            string status = weather.Kind == WeatherKind.None
+                ? UiText.Get("WeatherWaiting", remaining / 60, remaining % 60)
+                : PrototypeHud.FormatActiveWeatherStatus(weather, korean);
+            GUI.Box(new Rect(Screen.width - width - 12, 12, width, 125), GUIContent.none);
+            GUI.Label(new Rect(Screen.width - width, 18, width - 24, 58), status);
+            GUI.Label(new Rect(Screen.width - width, 75, width - 24, 24),
+                PrototypeHud.FormatWindStatus(environment.Wind, korean));
+            GUI.Label(new Rect(Screen.width - width, 97, width - 24, 36),
+                PrototypeHud.FormatWindCountdown(environment.Wind, (int)Math.Ceiling(environment.WindRemaining), korean));
+            string notice = FormatTrainingWeatherNotice(environment, korean);
+            if (notice != null)
+                GUI.Label(new Rect(12, 14, Mathf.Min(300, Screen.width * .29f), 50), notice);
         }
 
         private void DrawTrainingEnvironment()
