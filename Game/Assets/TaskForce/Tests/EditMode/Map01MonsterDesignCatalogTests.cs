@@ -7,6 +7,47 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01MonsterDesignCatalogTests
     {
         [Test]
+        public void AlphaFrenzyPaysOnceAndKeepsBuffAndCooldownAcrossCheckpoint()
+        {
+            string id = Map01MonsterDesignCatalog.AlphaPredatorId;
+            var mana = new MonsterMana(MonsterManaProfile.For(id));
+            var frenzy = new AlphaPredatorFrenzy();
+            Assert.That((mana.Profile.Maximum, mana.Current, mana.Profile.Cost, mana.Profile.Cooldown),
+                Is.EqualTo((250, 50d, 60, 60)));
+            Assert.That(frenzy.TryActivate(ref mana, 0), Is.False);
+            mana.Recover(10);
+            Assert.That(frenzy.TryActivate(ref mana, 10), Is.True);
+            Assert.That(mana.Current, Is.Zero);
+            mana.Recover(60);
+            Assert.That(frenzy.TryActivate(ref mana, 13), Is.False);
+            Assert.That(mana.Current, Is.EqualTo(60));
+
+            var record = new MonsterCheckpoint
+            {
+                usesCatalog = true, definition = id, monsterManaRecorded = true, monsterMana = mana.Current,
+                alphaFrenzyRemaining = frenzy.Remaining(13), alphaFrenzyCooldown = frenzy.CooldownRemaining(13)
+            };
+            var saved = UnityEngine.JsonUtility.FromJson<MonsterCheckpoint>(UnityEngine.JsonUtility.ToJson(record));
+            Assert.That(saved.ValidAlphaFrenzy, Is.True);
+            Assert.That((saved.alphaFrenzyRemaining, saved.alphaFrenzyCooldown), Is.EqualTo((7d, 57d)));
+            frenzy = default;
+            Assert.That(frenzy.Restore(100, saved.alphaFrenzyRemaining, saved.alphaFrenzyCooldown), Is.True);
+            Assert.That(mana.Restore(saved.monsterManaRecorded, saved.monsterMana), Is.True);
+            Assert.That(frenzy.MovementAt(106), Is.EqualTo(.2f));
+            Assert.That(frenzy.AttackSpeedAt(106), Is.EqualTo(.30f));
+            Assert.That(frenzy.Advance(106), Is.False);
+            Assert.That(frenzy.Advance(107), Is.True);
+            Assert.That(frenzy.MovementAt(107), Is.Zero);
+            Assert.That(frenzy.AttackSpeedAt(107), Is.Zero);
+            Assert.That(frenzy.TryActivate(ref mana, 156.9), Is.False);
+            Assert.That(frenzy.TryActivate(ref mana, 157), Is.True);
+            Assert.That(mana.Current, Is.Zero);
+            saved.definition = Map01MonsterDesignCatalog.TitanId;
+            Assert.That(saved.ValidAlphaFrenzy, Is.False);
+            Assert.That(default(AlphaPredatorFrenzy).Remaining(100), Is.Zero);
+        }
+
+        [Test]
         public void MonsterManaUsesApprovedCostsAndPreservesZeroAcrossCheckpoint()
         {
             foreach (var (id, maximum, cost, cooldown) in new[]

@@ -2,6 +2,48 @@ using System;
 
 namespace TaskForce.Rts
 {
+    internal struct AlphaPredatorFrenzy
+    {
+        internal const double Duration = 10;
+        internal const float MovementBonus = .2f, AttackSpeedBonus = .30f;
+
+        private SupportEffectWindow effect;
+        private double readyAt;
+
+        internal float MovementAt(double now) => effect.IsActive(now) ? MovementBonus : 0;
+        internal float AttackSpeedAt(double now) => effect.IsActive(now) ? AttackSpeedBonus : 0;
+        internal double Remaining(double now) => effect.Remaining(now);
+        internal double CooldownRemaining(double now) => CheckpointNumber.Remaining(readyAt, now);
+
+        internal bool TryActivate(ref MonsterMana mana, double now)
+        {
+            if (!CheckpointNumber.Time(now) || now < readyAt || effect.IsActive(now) || !mana.TrySpend()) return false;
+            effect = SupportEffectWindow.Start(now, Duration);
+            readyAt = now + mana.Profile.Cooldown;
+            return true;
+        }
+
+        internal bool Advance(double now)
+        {
+            if (effect.ExpiresAt == 0 || effect.IsActive(now)) return false;
+            effect = default;
+            return true;
+        }
+
+        internal static bool ValidSnapshot(double remaining, double cooldown) =>
+            CheckpointNumber.Time(remaining) && CheckpointNumber.Time(cooldown) && remaining <= Duration + .000001 &&
+            cooldown <= MonsterManaProfile.For(Map01MonsterDesignCatalog.AlphaPredatorId).Cooldown + .000001 &&
+            remaining <= cooldown;
+
+        internal bool Restore(double now, double remaining, double cooldown)
+        {
+            if (!ValidSnapshot(remaining, cooldown)) return false;
+            effect = SupportEffectWindow.Restore(now, remaining);
+            readyAt = CheckpointNumber.Deadline(cooldown, now);
+            return true;
+        }
+    }
+
     // The caller owns the game clock, effect magnitude, and activation rules.
     internal readonly struct SupportEffectWindow
     {

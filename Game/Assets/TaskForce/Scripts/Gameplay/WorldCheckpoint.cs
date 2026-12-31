@@ -190,6 +190,10 @@ namespace TaskForce.Rts
         // Older saves stored this state only for Reapers.
         public double creatureLeapRemaining, reaperLeapRemaining;
         public double hunterMobilityRemaining, hunterMobilityCooldown, titanSlowCooldown;
+        public double alphaFrenzyRemaining, alphaFrenzyCooldown;
+        internal bool ValidAlphaFrenzy => alphaFrenzyRemaining == 0 && alphaFrenzyCooldown == 0 ||
+            (usesCatalog && definition == Map01MonsterDesignCatalog.AlphaPredatorId &&
+                AlphaPredatorFrenzy.ValidSnapshot(alphaFrenzyRemaining, alphaFrenzyCooldown));
         internal bool ValidMonsterMana => MonsterMana.ValidSnapshot(MonsterManaProfile.For(usesCatalog ? definition : null),
             monsterManaRecorded, monsterMana);
         internal double RemainingCreatureLeap => creatureLeapRemaining > 0 ? creatureLeapRemaining : reaperLeapRemaining;
@@ -211,7 +215,7 @@ namespace TaskForce.Rts
             wave == 0 && string.IsNullOrEmpty(spawnPoint) && string.IsNullOrEmpty(region) &&
             string.IsNullOrEmpty(targetUnit) && targetGeneration == 0 && order == Order.Stop &&
             shield == 0 && shieldMaximum == 0 && vulnerability == 0 && vulnerabilityRemaining == 0 &&
-            !monsterManaRecorded && monsterMana == 0 && healthLossMoveRemaining == 0 && creatureIdleSeconds == 0 && ValidHiveSummon && ValidSilenceEvent && ValidHunterMobility && titanSlowCooldown == 0 &&
+            !monsterManaRecorded && monsterMana == 0 && alphaFrenzyRemaining == 0 && alphaFrenzyCooldown == 0 && healthLossMoveRemaining == 0 && creatureIdleSeconds == 0 && ValidHiveSummon && ValidSilenceEvent && ValidHunterMobility && titanSlowCooldown == 0 &&
             !stopped && DirectMovement.Valid &&
             NeutralCreatureCheckpoint.TryDefinition(definition, out var entry) &&
             grade == entry.Grade && maximum == entry.Health && double.IsFinite(health) && health > 0 && health <= maximum;
@@ -267,7 +271,7 @@ namespace TaskForce.Rts
             (vulnerabilityRemaining == 0 ? vulnerability == 0 : usesCatalog && CheckpointNumber.Time(vulnerabilityRemaining) &&
                 vulnerabilityRemaining <= ClassSkills.SniperVulnerabilityDuration && ClassSkills.IsSniperVulnerabilityFraction(vulnerability)) &&
             CheckpointNumber.Time(healthLossMoveRemaining) && CheckpointNumber.Time(creatureIdleSeconds) &&
-            ValidMonsterMana && ValidCreatureLeap && ValidHunterMobility && CheckpointNumber.Time(titanSlowCooldown) &&
+            ValidMonsterMana && ValidAlphaFrenzy && ValidCreatureLeap && ValidHunterMobility && CheckpointNumber.Time(titanSlowCooldown) &&
             (titanSlowCooldown == 0 || (usesCatalog && definition == Map01MonsterDesignCatalog.TitanId &&
                 habitat == MonsterHabitat.Ground && titanSlowCooldown <= Map01MonsterDesignCatalog.TitanSlowCooldown + .000001)) &&
             (usesCatalog || (healthLossMoveRemaining == 0 && creatureIdleSeconds == 0)) &&

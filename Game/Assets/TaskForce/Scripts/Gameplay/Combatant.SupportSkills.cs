@@ -6,6 +6,17 @@ namespace TaskForce.Rts
     {
         private double firepowerUntil, suppressionUntil, healthLossMoveUntil;
         private double hunterMobilityUntil, hunterMobilityReadyAt;
+        private AlphaPredatorFrenzy alphaFrenzy;
+
+        internal bool TryActivateAlphaFrenzy(double now)
+        {
+            if (Monster?.Id != Map01MonsterDesignCatalog.AlphaPredatorId || !isActiveAndEnabled ||
+                !CanReceiveMatchEffects || Time.timeScale <= 0 || !alphaFrenzy.TryActivate(ref monsterMana, now)) return false;
+            RefreshEnemyMovementSpeed(now);
+            return true;
+        }
+
+        internal float AlphaFrenzyAttackSpeedBonus(double now) => alphaFrenzy.AttackSpeedAt(now);
         internal const string TitanSlowEffectId = "titan-slow";
         private double titanSlowUntil, titanSlowReadyAt;
         private float nearbyMonsterMoveSpeedBonus;
@@ -108,7 +119,8 @@ namespace TaskForce.Rts
             float auraSpeed = encounter.NearbyMonsterAuraFor(this).MovementBonus * Map01Layout.MetersPerSecondPerStat;
             bool auraChanged = auraSpeed != nearbyMonsterMoveSpeedBonus;
             nearbyMonsterMoveSpeedBonus = auraSpeed;
-            if (slowExpired || boostExpired || hunterMobilityExpired || auraChanged) RefreshEnemyMovementSpeed(now);
+            bool frenzyExpired = alphaFrenzy.Advance(now);
+            if (slowExpired || boostExpired || hunterMobilityExpired || frenzyExpired || auraChanged) RefreshEnemyMovementSpeed(now);
         }
 
         private void RefreshEnemyMovementSpeed(double now)
@@ -117,6 +129,7 @@ namespace TaskForce.Rts
             float bonus = now < healthLossMoveUntil ? Monster.HealthLossMoveBonus * Map01Layout.MetersPerSecondPerStat : 0;
             if (now < hunterMobilityUntil)
                 bonus += Map01MonsterDesignCatalog.HunterMobilityBonus * Map01Layout.MetersPerSecondPerStat;
+            bonus += alphaFrenzy.MovementAt(now) * Map01Layout.MetersPerSecondPerStat;
             float slow = now < suppressionUntil ? suppression : 0;
             agent.speed = (EnemySpeed + bonus + nearbyMonsterMoveSpeedBonus) * (1 - slow);
         }
@@ -129,6 +142,7 @@ namespace TaskForce.Rts
             suppressionUntil = healthLossMoveUntil = 0;
             hunterMobilityUntil = hunterMobilityReadyAt = 0;
             titanSlowUntil = titanSlowReadyAt = 0;
+            alphaFrenzy = default;
             nearbyMonsterMoveSpeedBonus = 0;
             RefreshEnemyMovementSpeed(Time.timeAsDouble);
         }

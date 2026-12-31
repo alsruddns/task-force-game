@@ -21,7 +21,7 @@ namespace TaskForce.Rts
         {
             Map01MonsterDesignCatalog.HunterId or Map01MonsterDesignCatalog.ReaperId => new(150, 60, 60),
             Map01MonsterDesignCatalog.TitanId => new(250, 80, 80),
-            "hive-mother" or Map01MonsterDesignCatalog.ColossusId => new(250, 60, 60),
+            "hive-mother" or Map01MonsterDesignCatalog.ColossusId or Map01MonsterDesignCatalog.AlphaPredatorId => new(250, 60, 60),
             "leviathan" or "mentalis" => new(250, 90, 90),
             _ => default
         };
@@ -67,7 +67,7 @@ namespace TaskForce.Rts
     internal static class Map01MonsterDesignCatalog
     {
         internal const string ReaperId = "reaper", ColossusId = "colossus", HunterId = "hunter";
-        internal const string TitanId = "titan", CreeperId = "creeper";
+        internal const string TitanId = "titan", CreeperId = "creeper", AlphaPredatorId = "alpha-predator";
         internal const string StormWyvernId = "storm-wyvern";
         internal const float StormWyvernAuraRadius = 100;
         internal const int StormWyvernHealthPerSecond = 30;
@@ -114,7 +114,7 @@ namespace TaskForce.Rts
             new(CreeperId, 3, 3000, 90, 120, 2.7f, 20, 15, 1.3f, idleConcealmentDelay: 3),
 
             new(TitanId, 4, 30000, 200, 250, 3f, 70, 35, size: Colossal, armor: HeavyArmor),
-            new("alpha-predator", 4, 18000, 220, 260, 3f, 40, 25),
+            new(AlphaPredatorId, 4, 18000, 220, 260, 3f, 40, 25),
             new("hive-mother", 4, 35000, 200, 230, 3.1f, 50, 30, summonCount: 100, summonInterval: 60),
             new(StormWyvernId, 4, 20000, 220, 260, 3.1f, 35, 25, habitat: Air),
             new(ColossusId, 4, 60000, 250, 300, 3f, 80, 30, size: Colossal),

@@ -23,7 +23,8 @@ namespace TaskForce.Rts
         internal bool RestoreMonster(RestoredMonster restored, double now)
         {
             var saved = restored.State;
-            if (!monsterMana.Restore(saved.monsterManaRecorded, saved.monsterMana)) return false;
+            if (!monsterMana.Restore(saved.monsterManaRecorded, saved.monsterMana) || !saved.ValidAlphaFrenzy ||
+                !alphaFrenzy.Restore(now, saved.alphaFrenzyRemaining, saved.alphaFrenzyCooldown)) return false;
             if (!saved.UsesDirectWaveMovement && !agent.isOnNavMesh) return false;
             WorldEntityId = Guid.ParseExact(saved.id, "N");
             SpawnWave = saved.wave;
@@ -102,6 +103,7 @@ namespace TaskForce.Rts
                 hunterMobilityRemaining = CheckpointNumber.Remaining(hunterMobilityUntil, now),
                 hunterMobilityCooldown = CheckpointNumber.Remaining(hunterMobilityReadyAt, now),
                 titanSlowCooldown = CheckpointNumber.Remaining(titanSlowReadyAt, now),
+                alphaFrenzyRemaining = alphaFrenzy.Remaining(now), alphaFrenzyCooldown = alphaFrenzy.CooldownRemaining(now),
                 suppression = CheckpointNumber.Remaining(suppressionUntil, now),
                 suppressionFraction = suppressionUntil > now ? suppression : 0,
                 vulnerability = healthVulnerabilityUntil > now ? healthVulnerability : 0,
