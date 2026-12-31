@@ -763,7 +763,8 @@ namespace TaskForce.Rts
             command.CancelDevelopmentInventoryDrop() || CancelManualAidAim() || command.CancelManualAid() || command.ReadDevelopmentSkillInput(false, true, null) || command.CancelDevelopmentJump() || command.CancelDevelopmentRemoval() || command.CancelDevelopmentInstallation() ||
             command.CancelDevelopmentBioMarker() || command.CancelDevelopmentSupport() || command.CancelSelectedDevelopmentRevival() ||
             command.CancelDevelopmentSupply() || command.CancelDevelopmentRangeInspection() ||
-            command.CancelDevelopmentItem() || command.CancelDevelopmentBoarding(stop: true) ||
+            command.CancelDevelopmentItem() || command.CancelSelectedDevelopmentResearch() ||
+            command.CancelDevelopmentBoarding(stop: true) ||
             command.CancelSelectedQueuedMoves() || command.CancelSelectedAutomaticPickup();
 
         private static GrowthSkill? PressedSkillSlot(Keyboard keys) => keys.qKey.wasPressedThisFrame ? GrowthSkill.Q :

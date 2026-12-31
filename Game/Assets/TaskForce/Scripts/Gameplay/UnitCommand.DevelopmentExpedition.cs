@@ -28,6 +28,7 @@ namespace TaskForce.Rts
                     expedition.Rescue.BoardingRadius, requireContact: true, ordinaryTravel: true,
                     movementFloors: DevelopmentSupplyFloors))
                 {
+                    CancelDevelopmentResearch(unit, stop: false);
                     expedition.TrackApproach(unit.DeploymentMember.Id);
                     accepted = true;
                     DevelopmentBoardingStatus = SkillResult.Moving;
@@ -67,6 +68,7 @@ namespace TaskForce.Rts
         {
             if (!keepQueuedMoves) trainingRoster.StateFor(unit.DeploymentMember).QueuedMoves.Clear();
             CancelDevelopmentItems(unit);
+            CancelDevelopmentResearch(unit, stop: false);
             if (TrainingExpedition?.CancelApproach(unit.DeploymentMember.Id) == true)
                 DevelopmentBoardingStatus = SkillResult.Cancelled;
         }
@@ -98,6 +100,7 @@ namespace TaskForce.Rts
                 !expedition.Board(unit.DeploymentMember.Id)) return false;
 
             trainingRoster.StateFor(unit.DeploymentMember).QueuedMoves.Clear();
+            CancelDevelopmentResearch(unit, stop: false);
             HideBoardedDevelopmentUnit(unit);
             expedition.Resolve(trainingRoster);
             if (expedition.Rescue.Result != null) AdvanceDevelopmentExpedition();

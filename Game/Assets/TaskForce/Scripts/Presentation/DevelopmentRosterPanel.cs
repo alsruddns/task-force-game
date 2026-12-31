@@ -96,6 +96,7 @@ namespace TaskForce.Rts
                 command.AdvanceDevelopmentExpedition();
                 if (!command.DevelopmentTrainingPaused)
                 {
+                    command.AdvanceDevelopmentResearch();
                     command.AdvanceDevelopmentQueuedMoves();
                     command.AdvanceDevelopmentInstallations(Time.deltaTime);
                     command.AdvanceDevelopmentRevival();

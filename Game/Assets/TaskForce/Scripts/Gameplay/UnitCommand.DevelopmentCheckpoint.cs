@@ -14,6 +14,10 @@ namespace TaskForce.Rts
                 developmentEnvironmentParts.Capture(),
                 selection.CaptureGroups(unit => DevelopmentRoster.DevelopmentMemberKey(unit.DeploymentMember.Id)));
             checkpoint.ManualAid = CaptureManualAid();
+            if (trainingRoster.ResearchApproach is { } research &&
+                checkpoint.Members.Any(row => row.Id == research.OwnerId &&
+                    (!row.Moving || row.Destination == research.Destination)))
+                checkpoint.ResearchApproach = research;
             return checkpoint;
         }
 
@@ -118,15 +122,53 @@ namespace TaskForce.Rts
         private void RestoreDevelopmentMovement(DevelopmentTrainingCheckpoint saved)
         {
             skippedCheckpointMoves.Clear();
+            trainingRoster.ResearchApproach = null;
+            trainingRoster.ResearchStatus = null;
             for (int i = 0; i < trainingUnits.Count; i++)
             {
                 var row = saved.Members[i];
+                if (saved.ResearchApproach is { } research && research.OwnerId == row.Id)
+                {
+                    RestoreDevelopmentResearch(trainingUnits[i], row, research);
+                    continue;
+                }
                 if (!row.Moving) continue;
                 var unit = trainingUnits[i];
                 var issue = RestoreCheckpointMove(unit.Navigation, row.Destination, DevelopmentSupplyFloors,
                     row.AutomaticPickupTravel, closeContact: TrainingExpedition?.IsApproaching(row.Id) == true);
                 if (issue != CheckpointMoveIssue.None) ReportSkippedCheckpointMove(unit, issue);
             }
+        }
+
+        private void RestoreDevelopmentResearch(SquadUnit unit, DevelopmentMemberSnapshot row, DevelopmentResearchApproach research)
+        {
+            var site = DevelopmentExplorationObjectives.FirstOrDefault(candidate =>
+                candidate.Id == SurvivalObjectiveRules.Research && candidate.Id == research.ObjectiveId);
+            if (!CanApproachDevelopmentObjective(unit) || site?.Available(TrainingEnvironment.Elapsed) != true)
+            {
+                trainingRoster.ResearchStatus = SkillResult.Cancelled;
+                return;
+            }
+
+            if (!HasDevelopmentObjectiveContact(unit, site))
+            {
+                var issue = row.Moving && row.Destination == research.Destination &&
+                    IsDevelopmentObjectiveContactPoint(row.Destination, site)
+                    ? RestoreCheckpointMove(unit.Navigation, row.Destination, DevelopmentSupplyFloors,
+                        ordinaryTravel: false, closeContact: true)
+                    : CheckpointMoveIssue.InvalidDestination;
+                if (issue != CheckpointMoveIssue.None)
+                {
+                    ReportSkippedCheckpointMove(unit, issue);
+                    trainingRoster.ResearchStatus = SkillResult.NoPath;
+                    return;
+                }
+            }
+            trainingRoster.ResearchApproach = new DevelopmentResearchApproach
+            {
+                OwnerId = row.Id, ObjectiveId = site.Id, Destination = unit.Navigation.Destination
+            };
+            trainingRoster.ResearchStatus = SkillResult.Moving;
         }
     }
 }

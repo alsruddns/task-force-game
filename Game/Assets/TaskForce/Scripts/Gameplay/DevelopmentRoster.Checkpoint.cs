@@ -37,6 +37,7 @@ namespace TaskForce.Rts
         [System.Runtime.Serialization.OptionalField]
         internal string[] DiscoveredRegions;
         [System.Runtime.Serialization.OptionalField] internal string[] CompletedExplorationObjectives;
+        [System.Runtime.Serialization.OptionalField] internal DevelopmentResearchApproach ResearchApproach;
     }
 
     [Serializable]

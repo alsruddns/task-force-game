@@ -323,6 +323,109 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ResearchInteractionKeepsItsOwnerThroughCancelAndContinue()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            Object.Destroy(command.GetComponent<FormationPanel>());
+            yield return null;
+            var panel = command.OpenDevelopmentRoster();
+            var folder = Path.Combine(Path.GetTempPath(), "tf-qa-research-order-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.Roster.Add(ClassSkills.Rifleman), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var owner = command.DevelopmentTrainingUnits[0];
+                var teammate = command.DevelopmentTrainingUnits[1];
+                var site = command.DevelopmentExplorationObjectives.Single(row => row.Id == SurvivalObjectiveRules.Research);
+                var weather = command.TrainingEnvironment.Weather.Snapshot;
+                weather.options.fixedKind = WeatherKind.Clear;
+                weather.options.fixedLevel = 0;
+                Assert.That(command.TrainingEnvironment.Weather.TryRestore(weather), Is.True);
+                panel.Roster.Advance(site.AvailableAt + .25);
+                panel.Roster.Reveals.Add(site.Point, panel.Roster.Clock,
+                    new VisionSettings.FlareSettings { radius = 100, durationSeconds = 5 }, planar: true);
+                command.SelectDevelopmentMember(owner.DeploymentMember, focusCamera: false);
+
+                Vector3 start = default;
+                for (int i = 0; i < 8; i++)
+                {
+                    var offset = Quaternion.Euler(0, 45 * i, 0) * (12 * Vector3.forward);
+                    if (owner.Navigation.TrySpawnPosition(site.Point + offset, .35f, out start) &&
+                        owner.Navigation.Agent.Warp(start) && !command.CanRecordDevelopmentObjective(site) &&
+                        command.RequestDevelopmentResearch(site))
+                        break;
+                }
+
+                Assert.That(command.DevelopmentResearchStatus, Is.EqualTo(SkillResult.Moving));
+                var input = Object.FindFirstObjectByType<RtsInputController>();
+                Assert.That(input.CancelDevelopmentTrainingGesture(), Is.True);
+                Assert.That(command.DevelopmentResearchStatus, Is.EqualTo(SkillResult.Cancelled));
+                Assert.That(owner.Navigation.HasDestination, Is.False);
+                Assert.That(site.Completed, Is.False);
+                Assert.That(command.RequestDevelopmentResearch(site), Is.True);
+                Assert.That(command.RequestDevelopmentResearch(site), Is.False);
+
+                int ownerId = owner.DeploymentMember.Id;
+                int teammateId = teammate.DeploymentMember.Id;
+                decimal experience = command.DevelopmentSkillMember.Progression.TotalEarnedExperience;
+                command.SelectDevelopmentMember(teammate.DeploymentMember, focusCamera: false);
+                var store = new DevelopmentTrainingStore(folder);
+                command.SetDevelopmentTrainingPaused(true);
+                var checkpoint = command.CaptureDevelopmentCheckpoint();
+                Assert.That(checkpoint.ResearchApproach.OwnerId, Is.EqualTo(ownerId));
+                Assert.That(checkpoint.ResearchApproach.ObjectiveId, Is.EqualTo(site.Id));
+                var file = panel.ExportTrainingCheckpoint(store);
+                Assert.That(file, Is.Not.Null);
+
+                var invalidOrder = store.Import(file);
+                Assert.That(invalidOrder, Is.Not.Null);
+                var invalidOwner = invalidOrder.Members.Single(row => row.Id == ownerId);
+                invalidOwner.Destination += 10 * Vector3.up;
+                invalidOrder.ResearchApproach.Destination = invalidOwner.Destination;
+                Assert.That(panel.RestoreTrainingCheckpoint(invalidOrder), Is.True);
+                Assert.That(command.DevelopmentResearchStatus, Is.EqualTo(SkillResult.NoPath));
+                Assert.That(command.CaptureDevelopmentCheckpoint().ResearchApproach, Is.Null);
+                Assert.That(command.DevelopmentExplorationObjectives.Single(row => row.Id == site.Id).Completed, Is.False);
+
+                command.EndDevelopmentTraining();
+                Assert.That(panel.ImportTrainingCheckpoint(store, file), Is.True);
+                var resumed = command.DevelopmentExplorationObjectives.Single(row => row.Id == site.Id);
+                owner = command.DevelopmentTrainingUnits.Single(unit => unit.DeploymentMember.Id == ownerId);
+                teammate = command.DevelopmentTrainingUnits.Single(unit => unit.DeploymentMember.Id == teammateId);
+                Assert.That(command.DevelopmentTrainingPaused, Is.True);
+                Assert.That(command.DevelopmentSkillMember.Member.Id, Is.EqualTo(teammateId));
+                Assert.That(command.DevelopmentResearchStatus, Is.EqualTo(SkillResult.Moving));
+                Assert.That(teammate.Navigation.Agent.Warp(resumed.Point + Vector3.right), Is.True);
+                command.AdvanceDevelopmentResearch();
+                Assert.That(resumed.Completed, Is.False);
+                command.SetDevelopmentTrainingPaused(false);
+                command.AdvanceDevelopmentResearch();
+                Assert.That(resumed.Completed, Is.False, "The selected teammate cannot finish the reserved order.");
+
+                float deadline = Time.realtimeSinceStartup + 20;
+                while (!resumed.Completed && Time.realtimeSinceStartup < deadline) yield return null;
+
+                Assert.That(resumed.Completed, Is.True, command.DevelopmentResearchStatus.ToString());
+                Assert.That(command.DevelopmentResearchStatus, Is.EqualTo(SkillResult.Applied));
+                Assert.That(command.RequestDevelopmentResearch(resumed), Is.False);
+                var completed = command.CaptureDevelopmentCheckpoint();
+                Assert.That(completed.ResearchApproach, Is.Null);
+                Assert.That(completed.CompletedExplorationObjectives, Is.EqualTo(new[] { site.Id }));
+                command.SelectDevelopmentMember(owner.DeploymentMember, focusCamera: false);
+                Assert.That(command.DevelopmentSkillMember.Progression.TotalEarnedExperience, Is.EqualTo(experience));
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator AuthoredResearchObjectiveRequiresTimedContactAndRestoresRecordedCompletion()
         {
             yield return SceneManager.LoadSceneAsync("Map01");
