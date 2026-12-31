@@ -515,12 +515,16 @@ namespace TaskForce.Rts
             if (partsVersion == FarmPartsVersion.FrameOnly)
                 return tier == 3 && frameEligible ? EquipmentContent.Find(EquipmentContent.LightFrameId) : null;
 
+            return PickApprovedLoosePart(tier, choices, item => InApprovedPartPool(item) &&
+                (item.Level != 3 || (item.Id == EquipmentContent.LightFrameId ? frameEligible :
+                    advancedOpticsPlaced < ScheduledLootSession.TierThreePerId)));
+        }
+
+        internal static ItemDefinition PickApprovedLoosePart(int tier, Random choices, Func<ItemDefinition, bool> eligiblePart)
+        {
             for (int level = tier; level >= 1; level--)
             {
-                var eligible = EquipmentContent.ApprovedParts
-                    .Where(item => item.Level == level && InApprovedPartPool(item) &&
-                        (level != 3 || (item.Id == EquipmentContent.LightFrameId ? frameEligible :
-                            advancedOpticsPlaced < ScheduledLootSession.TierThreePerId))).ToArray();
+                var eligible = EquipmentContent.ApprovedParts.Where(item => item.Level == level && eligiblePart(item)).ToArray();
                 if (eligible.Length > 0) return eligible[choices.Next(eligible.Length)];
             }
             return null;

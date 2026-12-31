@@ -28,7 +28,11 @@ namespace TaskForce.Rts
         private long placementCycle = -1;
         internal int Cycles => rolls.Cycles;
         internal long NextSeconds => rolls.NextSeconds;
-        internal int GeneratedTierThree(string id) => rolls.SuccessfulTierThree(id);
+        internal int GeneratedTierThree(string id) => rolls.CombinedTierThree(id);
+        internal bool TryDeliverTierThree(string id, Func<bool> deliver) => rolls.TryDeliverTierThree(id, deliver);
+
+        internal static bool IsLooseRequestPart(ItemDefinition item) => item?.Kind == ItemKind.Part &&
+            EquipmentContent.ApprovedParts.Any(part => part.Id == item.Id);
 
         private static bool IsTrainingArmor(string id) => id is "armor.light" or "armor.reinforced" or "armor.special-suit" or "armor.heavy";
         private static bool IsTrainingGear(string id) => id is "gear.backpack" or "gear.energy" or "gear.medical";
@@ -38,9 +42,20 @@ namespace TaskForce.Rts
                 IsTrainingGear(item.Id) || IsTrainingArmor(item.Id) ||
                 UnitCommand.DevelopmentSupportKit(item));
 
-        internal static bool AllowsGearRequest(string id, double elapsed) =>
-            Catalog.Any(candidate => candidate.Id == id && candidate.IsArmor &&
-                IsGearRequestGroup(candidate.Group) && candidate.Tier <= ScheduledLootSession.MaximumTierAt(elapsed));
+        internal static bool AllowsGearRequest(string id, double elapsed)
+        {
+            int tier = RequestTier(id);
+            return tier > 0 && tier <= ScheduledLootSession.MaximumTierAt(elapsed);
+        }
+
+        internal static int RequestTier(string id)
+        {
+            foreach (var part in EquipmentContent.ApprovedParts)
+                if (part.Id == id) return part.Level;
+            foreach (var candidate in Catalog)
+                if (candidate.Id == id && candidate.IsArmor) return candidate.Tier;
+            return 0;
+        }
 
         // Old QA16 saves can contain these items from the former R delivery pool.
         internal static bool IsLegacyGearRequestItem(string id, double elapsed) =>
@@ -48,13 +63,15 @@ namespace TaskForce.Rts
             Catalog.Any(candidate => candidate.Id == id && candidate.Group == LootGroup.OtherEquipment &&
                 candidate.Tier <= ScheduledLootSession.MaximumTierAt(elapsed));
 
-        internal static bool IsGearRequestGroup(LootGroup group) => group == LootGroup.Equipment;
+        internal static bool IsGearRequestGroup(LootGroup group) => group is LootGroup.Equipment or LootGroup.Parts;
 
-        internal static string RollGearRequest(LootGroup group, double elapsed, System.Random random)
+        internal static string RollGearRequest(LootGroup group, double elapsed, System.Random random, Func<string, bool> capped = null)
         {
             if (!IsGearRequestGroup(group) || !CheckpointNumber.Time(elapsed) || elapsed > int.MaxValue) return null;
             int tier = ScheduledLootSession.TierAt((long)elapsed, random.Next(100));
-            string id = FarmSession.PickApprovedArmor(tier, random, FarmEquipmentVersion.CloseAndSupportDisplay).Id;
+            string id = group == LootGroup.Parts
+                ? FarmSession.PickApprovedLoosePart(tier, random, item => item.Level != 3 || capped?.Invoke(item.Id) != true)?.Id
+                : FarmSession.PickApprovedArmor(tier, random, FarmEquipmentVersion.CloseAndSupportDisplay, capped).Id;
             return AllowsGearRequest(id, elapsed) ? id : null;
         }
 
@@ -145,7 +162,8 @@ namespace TaskForce.Rts
                 !state.splitEquipment || state.occupiedSeatQa || state.fixedGenerators != 0 ||
                 state.cycles != 1 + (long)(environment.Elapsed / ScheduledLootSession.IntervalSeconds))
                 return null;
-            var rolls = ScheduledLootSession.Restore(state, Catalog);
+            var rolls = ScheduledLootSession.Restore(state, Catalog, id =>
+                environment.Elapsed >= ScheduledLootSession.TierThreeAt && RequestTier(id) == 3);
             if (rolls == null || state.successful.Any(row => !Allows(resolve(row.id)))) return null;
             return new DevelopmentSupplySchedule(rolls, map, (Vector3[])stations.Clone(), resolve, pickupDistance);
         }

@@ -10,12 +10,49 @@ namespace TaskForce.Rts.Tests
     public sealed class DevelopmentLogisticsTests
     {
         [Test]
-        public void GearRequestProjectsOnlyApprovedArmorAndKeepsLegacySavesReadable()
+        public void CombinedTierThreeLedgerCountsOnlySuccessfulWorldPlacementAndLooseDelivery()
+        {
+            const string id = "qa-part.unique";
+            var catalog = new[] { new LootCandidate(id, LootGroup.Parts, tier: 3) };
+            var rolls = new ScheduledLootSession(catalog, 1, 1, seed: 19);
+            int world = 0;
+            rolls.Advance(2310, (_, candidate) => candidate.Id == id && world++ == 0
+                ? FarmPlacement.Spawned : FarmPlacement.NoPosition);
+            Assert.That(rolls.SuccessfulTierThree(id), Is.EqualTo(1));
+
+            var inventory = new UnitInventory(2);
+            var part = new ItemInstance(ItemDefinition.Attachment(id, "Test part", 3, new PartStats(PartClass.Frame)));
+            Assert.That(rolls.TryDeliverTierThree(id, () => false), Is.False);
+            Assert.That(rolls.CombinedTierThree(id), Is.EqualTo(1));
+            Assert.That(rolls.TryDeliverTierThree(id, () => inventory.TryStore(part)), Is.True);
+            Assert.That(part.Owner, Is.SameAs(inventory));
+            Assert.That(inventory.Quantity(0), Is.EqualTo(1));
+            Assert.That(rolls.CombinedTierThree(id), Is.EqualTo(2));
+            Assert.That(rolls.TryDeliverTierThree(id, () => throw new AssertionException("Already capped")), Is.False);
+
+            var snapshot = JsonUtility.FromJson<ScheduledLootCheckpoint>(JsonUtility.ToJson(rolls.Capture()));
+            var restored = ScheduledLootSession.Restore(snapshot, catalog, value => value == id);
+            Assert.That(restored, Is.Not.Null);
+            Assert.That(restored.CombinedTierThree(id), Is.EqualTo(2));
+            restored.Advance(2520, (_, _) => throw new AssertionException("World chooses only eligible items"));
+            Assert.That(restored.TryDeliverTierThree(id, () => true), Is.False);
+
+            var savedPart = ItemInstance.FromCheckpoint(part.CaptureItem(0), _ => part.Definition, new HashSet<Guid>(), 0, 0);
+            Assert.That(savedPart?.InstanceId, Is.EqualTo(part.InstanceId));
+            Assert.That(savedPart?.Definition.Level, Is.EqualTo(3));
+            Assert.That(EquipmentContent.ApprovedParts.Count, Is.EqualTo(10));
+            Assert.That(EquipmentContent.ApprovedParts.All(DevelopmentSupplySchedule.IsLooseRequestPart), Is.True);
+            foreach (var candidate in EquipmentContent.ApprovedParts)
+                Assert.That(DevelopmentSupplySchedule.AllowsGearRequest(candidate.Id, 0), Is.EqualTo(candidate.Level == 1));
+        }
+
+        [Test]
+        public void GearRequestIncludesApprovedCategoriesAndKeepsLegacySavesReadable()
         {
             const double elapsed = 1800;
             Assert.That(DevelopmentSupplySchedule.IsGearRequestGroup(LootGroup.Equipment), Is.True);
             Assert.That(DevelopmentSupplySchedule.IsGearRequestGroup(LootGroup.OtherEquipment), Is.False);
-            Assert.That(DevelopmentSupplySchedule.IsGearRequestGroup(LootGroup.Parts), Is.False);
+            Assert.That(DevelopmentSupplySchedule.IsGearRequestGroup(LootGroup.Parts), Is.True);
             Assert.That(DevelopmentSupplySchedule.RollGearRequest(LootGroup.OtherEquipment, elapsed, new Random(1)), Is.Null);
             var allowed = FarmPolicy.ApprovedArmors.Where(row => DevelopmentSupplySchedule.AllowsGearRequest(row.Id, elapsed)).ToArray();
             Assert.That(allowed.Select(row => (row.Id, row.Tier)), Is.EquivalentTo(new[]

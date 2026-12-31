@@ -59,7 +59,7 @@ namespace TaskForce.Rts
         internal bool SelectDevelopmentGearRequest(string id)
         {
             if (DevelopmentTrainingPaused || !DevelopmentGearRequestChoosing ||
-                !DevelopmentSupplySchedule.AllowsGearRequest(id, TrainingEnvironment.Elapsed)) return false;
+                !DevelopmentSupplySchedule.AllowsGearRequest(id, TrainingEnvironment.Elapsed) || GearRequestCapped(id)) return false;
             supplyAim = (supplyAim.Value.Owner, GrowthSkill.R, id, null);
             return true;
         }
@@ -92,7 +92,7 @@ namespace TaskForce.Rts
             if (!member.Logistics.TryScheduleSupply(slot, unit.transform.position, point, member.Clock,
                 requested => slot == GrowthSkill.E ? ResolveDevelopmentSupplyLanding(unit, requested)
                     : ResolveWeatherAdjustedDevelopmentSupplyLanding(unit, requested, environment, yaw),
-                random ?? trainingSupplyRandom, gearId, environment.Elapsed, gearGroup))
+                random ?? trainingSupplyRandom, gearId, environment.Elapsed, gearGroup, GearRequestCapped))
             {
                 DevelopmentGearRollUnavailable = member.Logistics.GearRollUnavailable;
                 return false;
@@ -100,6 +100,10 @@ namespace TaskForce.Rts
             supplyAim = null;
             return true;
         }
+
+        private bool GearRequestCapped(string id) => DevelopmentSupplySchedule.RequestTier(id) == 3 &&
+            trainingRoster.SupplySchedule.GeneratedTierThree(id) + trainingRoster.Formation.Members.Count(member =>
+                trainingRoster.StateFor(member)?.Logistics?.PendingGearId == id) >= ScheduledLootSession.TierThreePerId;
 
         private Vector3? ResolveWeatherAdjustedDevelopmentSupplyLanding(SquadUnit unit, Vector3 point,
             DevelopmentEnvironment environment, float yaw)
@@ -164,6 +168,7 @@ namespace TaskForce.Rts
         {
             if (developmentSupplyPlacement?.TryResolveLanding(landing, out _) != true) return false;
             var crates = new List<SupplyCrate>(contents.Count);
+            string tierThree = null;
             foreach (var entry in contents)
             {
                 var definition = entry.Id switch
@@ -173,19 +178,28 @@ namespace TaskForce.Rts
                     _ => InventoryCatalog.FindPickup(entry.Id)
                 };
                 if (definition == null || entry.Quantity < 1) return false;
-                if (definition.Kind == ItemKind.Armor)
+                if (definition.Kind is ItemKind.Armor or ItemKind.Part)
                 {
-                    if (entry.Quantity != 1 || !DevelopmentSupplySchedule.AllowsGearRequest(entry.Id, TrainingEnvironment.Elapsed))
-                        return false;
-                    crates.Add(new SupplyCrate(landing, new ItemInstance(definition), settings.supplies.pickupDistance, SupplySource.RadioSupport));
-                    continue;
+                    if (contents.Count != 1 || entry.Quantity != 1 ||
+                        !DevelopmentSupplySchedule.AllowsGearRequest(entry.Id, TrainingEnvironment.Elapsed)) return false;
+                    if (definition.Level == 3) tierThree = entry.Id;
+                    if (definition.Kind == ItemKind.Armor)
+                    {
+                        crates.Add(new SupplyCrate(landing, new ItemInstance(definition), settings.supplies.pickupDistance, SupplySource.RadioSupport));
+                        continue;
+                    }
                 }
                 var items = new ItemInstance[entry.Quantity];
                 for (int i = 0; i < items.Length; i++) items[i] = new ItemInstance(definition);
                 crates.Add(new SupplyCrate(landing, items, settings.supplies.pickupDistance, SupplySource.RadioSupport));
             }
-            trainingRoster.TrainingSupplies.AddRange(crates);
-            return true;
+            return tierThree == null ? Publish() : trainingRoster.SupplySchedule.TryDeliverTierThree(tierThree, Publish);
+
+            bool Publish()
+            {
+                trainingRoster.TrainingSupplies.AddRange(crates);
+                return true;
+            }
         }
 
         private void ScanDevelopmentAutomaticPickup(double now)

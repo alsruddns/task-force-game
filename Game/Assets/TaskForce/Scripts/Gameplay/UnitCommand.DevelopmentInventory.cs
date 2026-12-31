@@ -63,10 +63,10 @@ namespace TaskForce.Rts
             definition?.Effect is ItemEffect.Backpack or ItemEffect.EnergyPack or ItemEffect.Medical or ItemEffect.NightVision or ItemEffect.Communications;
 
         internal static bool DevelopmentStorageItem(ItemDefinition definition) =>
-            DevelopmentFixedItem(definition) || DevelopmentRosterMember.IsMovementPracticeFrame(definition);
+            DevelopmentFixedItem(definition) || DevelopmentSupplySchedule.IsLooseRequestPart(definition);
 
         internal static bool CanDropDevelopmentItem(ItemDefinition definition) =>
-            DevelopmentFixedItem(definition) && !DevelopmentLightItem(definition);
+            DevelopmentStorageItem(definition) && !DevelopmentLightItem(definition);
 
         internal bool DropDevelopmentItem(int slot, int quantity, System.Guid expectedItem)
         {
@@ -210,7 +210,7 @@ namespace TaskForce.Rts
 
             var item = source.Inventory.At(slot)?.Definition;
             bool armor = slot == UnitInventory.ArmorSlot && IsDevelopmentArmor(item);
-            if (!armor && !DevelopmentRosterMember.IsMovementPracticeFrame(item) && !DevelopmentFixedItem(item)) return false;
+            if (!armor && !DevelopmentStorageItem(item)) return false;
 
             var origin = source.transform.position;
             var target = recipient.transform.position;

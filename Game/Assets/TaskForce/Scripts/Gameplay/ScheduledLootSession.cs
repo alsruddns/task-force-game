@@ -66,7 +66,7 @@ namespace TaskForce.Rts
         public int version, cycles, regions, minimumPerRegion, fixedGenerators, randomGenerators;
         public bool splitEquipment, occupiedSeatQa;
         public RandomCheckpoint choice;
-        public ItemSuccess[] tierThree, successful;
+        public ItemSuccess[] tierThree, successful, deliveredTierThree;
         public LootGroupTally[] groups;
 
         // JsonUtility writes a null inline object as an empty serialized record.
@@ -75,7 +75,7 @@ namespace TaskForce.Rts
             fixedGenerators == 0 && randomGenerators == 0 && !splitEquipment && !occupiedSeatQa &&
             choice.seed == 0 && choice.draws == 0 &&
             (tierThree == null || tierThree.Length == 0) && (successful == null || successful.Length == 0) &&
-            (groups == null || groups.Length == 0);
+            (deliveredTierThree == null || deliveredTierThree.Length == 0) && (groups == null || groups.Length == 0);
     }
 
     // The fixed-bundle contract is independent of the legacy live FarmSession.
@@ -91,16 +91,31 @@ namespace TaskForce.Rts
         private readonly LootCandidate[][] candidates;
         private readonly LootGroupTally[] groups = new LootGroupTally[GroupCount];
         private readonly Dictionary<string, int> tierThree = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> deliveredTierThree = new(StringComparer.Ordinal);
         private readonly Dictionary<string, int> successful = new(StringComparer.Ordinal);
         private CheckpointRandom random;
         private int randomGenerators;
-        private bool advancing, faulted;
+        private bool advancing, delivering, faulted;
         internal int Cycles { get; private set; }
         internal long NextSeconds => (long)Cycles * IntervalSeconds;
         internal int GeneratorCount => fixedGenerators + randomGenerators;
         internal LootGroupTally Tally(LootGroup group) => groups[(int)group];
         internal int SuccessfulItems(string id) => successful.TryGetValue(id, out int count) ? count : 0;
         internal int SuccessfulTierThree(string id) => tierThree.TryGetValue(id, out int count) ? count : 0;
+        internal int CombinedTierThree(string id) => SuccessfulTierThree(id) + deliveredTierThree.GetValueOrDefault(id);
+
+        internal bool TryDeliverTierThree(string id, Func<bool> deliver)
+        {
+            if (advancing || delivering || faulted || CombinedTierThree(id) >= TierThreePerId) return false;
+            delivering = true;
+            try
+            {
+                if (!deliver()) return false;
+                deliveredTierThree[id] = deliveredTierThree.GetValueOrDefault(id) + 1;
+                return true;
+            }
+            finally { delivering = false; }
+        }
 
         internal ScheduledLootSession(IEnumerable<LootCandidate> catalog, int regions, int minimumPerRegion,
             int seed, int fixedGenerators = 0, bool splitEquipment = false)
@@ -158,7 +173,7 @@ namespace TaskForce.Rts
 
         internal bool Advance(double elapsed, Func<LootSlot, LootCandidate, FarmPlacement> place)
         {
-            if (advancing || faulted) throw new InvalidOperationException("Loot cannot advance during placement or after a placement error.");
+            if (advancing || delivering || faulted) throw new InvalidOperationException("Loot cannot advance during placement or after a placement error.");
             if (!double.IsFinite(elapsed) || elapsed < 0 || elapsed > int.MaxValue)
                 throw new ArgumentOutOfRangeException(nameof(elapsed));
             if (place == null) throw new ArgumentNullException(nameof(place));
@@ -245,11 +260,11 @@ namespace TaskForce.Rts
 
         private bool Capped(LootCandidate entry) =>
             (entry.IsGenerator && GeneratorCount >= GeneratorLimit) ||
-            (entry.Tier == 3 && entry.Quantity > TierThreePerId - SuccessfulTierThree(entry.Id));
+            (entry.Tier == 3 && entry.Quantity > TierThreePerId - CombinedTierThree(entry.Id));
 
         internal ScheduledLootCheckpoint Capture()
         {
-            if (advancing || faulted) throw new InvalidOperationException("Capture loot only after a complete bundle.");
+            if (advancing || delivering || faulted) throw new InvalidOperationException("Capture loot only after a complete bundle.");
             return new ScheduledLootCheckpoint
             {
                 version = Version, cycles = Cycles, regions = regions, minimumPerRegion = minimumPerRegion,
@@ -259,11 +274,14 @@ namespace TaskForce.Rts
                     .Select(entry => new ScheduledLootCheckpoint.ItemSuccess { id = entry.Key, count = entry.Value }).ToArray(),
                 successful = successful.OrderBy(entry => entry.Key, StringComparer.Ordinal)
                     .Select(entry => new ScheduledLootCheckpoint.ItemSuccess { id = entry.Key, count = entry.Value }).ToArray(),
+                deliveredTierThree = deliveredTierThree.OrderBy(entry => entry.Key, StringComparer.Ordinal)
+                    .Select(entry => new ScheduledLootCheckpoint.ItemSuccess { id = entry.Key, count = entry.Value }).ToArray(),
                 groups = (LootGroupTally[])groups.Clone()
             };
         }
 
-        internal static ScheduledLootSession Restore(ScheduledLootCheckpoint saved, IEnumerable<LootCandidate> catalog)
+        internal static ScheduledLootSession Restore(ScheduledLootCheckpoint saved, IEnumerable<LootCandidate> catalog,
+            Func<string, bool> deliverableTierThree = null)
         {
             const int earlyBundles = (TierThreeAt + IntervalSeconds - 1) / IntervalSeconds;
             if (saved == null || saved.version != Version || saved.cycles < 0 || saved.tierThree == null || saved.successful == null ||
@@ -319,6 +337,11 @@ namespace TaskForce.Rts
             if (tierThreeIds != result.tierThree.Count || generatorSuccesses != saved.randomGenerators ||
                 Enumerable.Range(0, GroupCount).Any(index => recordedBundles[index] != saved.groups[index].succeeded))
                 return null;
+
+            foreach (var row in saved.deliveredTierThree ?? Array.Empty<ScheduledLootCheckpoint.ItemSuccess>())
+                if (string.IsNullOrWhiteSpace(row.id) || deliverableTierThree?.Invoke(row.id) != true ||
+                    row.count < 1 || row.count > TierThreePerId - result.SuccessfulTierThree(row.id) ||
+                    !result.deliveredTierThree.TryAdd(row.id, row.count)) return null;
 
             result.Cycles = saved.cycles;
             result.randomGenerators = saved.randomGenerators;

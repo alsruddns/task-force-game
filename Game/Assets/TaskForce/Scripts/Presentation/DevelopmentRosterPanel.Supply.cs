@@ -16,16 +16,20 @@ namespace TaskForce.Rts
             GUILayout.Label(Local("고정 지점에 허용 품목만 생성합니다.", "Only permitted items drop at fixed sites."));
             if (command.DevelopmentGearRequestChoosing)
             {
-                GUILayout.Label(Local("Map01 규칙으로 방어구를 추첨합니다. 무기·파츠 보급은 미연결 상태입니다.",
-                    "Armor uses the Map01 draw. Weapon and part delivery are not connected."));
+                GUILayout.Label(Local("방어구와 파츠는 선택한 분류의 Map01 규칙으로 추첨합니다.",
+                    "Armor and loose parts use the Map01 draw for the chosen category."));
                 if (GUILayout.Button(ArmorRequestLabel))
                     command.SelectDevelopmentGearRequestGroup(LootGroup.Equipment);
+                if (GUILayout.Button(PartRequestLabel))
+                    command.SelectDevelopmentGearRequestGroup(LootGroup.Parts);
                 if (GUILayout.Button(Local("장비 선택 취소", "Cancel gear selection"))) command.CancelDevelopmentSupply();
             }
             else if (command.DevelopmentSupplyAiming)
             {
                 if (command.DevelopmentGearRequestGroup == LootGroup.Equipment)
                     GUILayout.Label(ArmorRequestLabel);
+                else if (command.DevelopmentGearRequestGroup == LootGroup.Parts)
+                    GUILayout.Label(PartRequestLabel);
                 if (command.DevelopmentGearRollUnavailable)
                     GUILayout.Label(Local("추첨 품목은 QA16 보급 대상에서 제외됩니다. 보급 비용은 소비되지 않았습니다.",
                         "The drawn item is outside the QA16 delivery pool. No supply cost was spent."));
@@ -69,6 +73,7 @@ namespace TaskForce.Rts
             }
         }
 
+        private string PartRequestLabel => Local("파츠 보급 추첨", "Loose part supply draw");
         private string ArmorRequestLabel => Local("방어구 보급 추첨", "Armor supply draw");
 
         private void DrawDevelopmentObjectRemoval()

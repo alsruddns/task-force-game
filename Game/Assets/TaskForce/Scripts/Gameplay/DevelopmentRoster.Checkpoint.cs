@@ -204,10 +204,11 @@ namespace TaskForce.Rts
                     if (source == SupplySource.RadioSupport)
                     {
                         var definition = items[0].Definition;
-                        bool armorDelivery = DevelopmentSupplySchedule.AllowsGearRequest(definition.Id, environment.Elapsed);
+                        bool gearDelivery = DevelopmentSupplySchedule.AllowsGearRequest(definition.Id, environment.Elapsed);
                         bool legacyGear = DevelopmentSupplySchedule.IsLegacyGearRequestItem(definition.Id, environment.Elapsed);
-                        var expected = armorDelivery ? SupplyStorage.Equipment : SupplyStorage.Loose;
-                        if (crate.storage != expected || ((armorDelivery || legacyGear) && items.Length != 1)) return false;
+                        var expected = gearDelivery && definition.Kind == ItemKind.Armor ? SupplyStorage.Equipment : SupplyStorage.Loose;
+                        if (crate.storage != expected || ((gearDelivery || legacyGear) && items.Length != 1) ||
+                            ((definition.Kind is ItemKind.Armor or ItemKind.Part) && !gearDelivery)) return false;
                     }
                     if (survivingScheduled != null)
                     {
