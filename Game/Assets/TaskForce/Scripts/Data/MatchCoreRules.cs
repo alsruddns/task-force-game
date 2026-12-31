@@ -27,6 +27,13 @@ namespace TaskForce.Rts
         internal const string PyroSpecialistId = "pyro-specialist";
         internal const float RecoveryPerSecond = .5f;
 
+        internal static bool HasGameInfectionImmunity(string role, int qRank, bool vaccine) =>
+            vaccine || (role == BioEnhancedOperativeId && qRank > 0);
+
+        internal static double GameActionLockDuration(string role, int trainingRank,
+            double duration = DevelopmentSupportState.TrainingActionLockSeconds) =>
+            duration * (role == BioEnhancedOperativeId && trainingRank >= 1 ? .5 : 1);
+
         // This lookup supplies stat modifiers only. Playable roles are registered separately.
         internal static (double HealthRecovery, double EnergyRecovery, float Move, int EnergyCapacity)
             RolePassiveStats(string role, int rank, int trainingRank)

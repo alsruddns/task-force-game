@@ -187,6 +187,8 @@ namespace TaskForce.Rts
                     details = UiText.Get("SkillBioProtectionTooltip", label, actor.BioProtectionActive ? "ON" : "OFF",
                         ClassSkills.BioProtectionReduction(actor.InstallationOwner.Progression.SkillRank(GrowthSkill.E)) * 100,
                         ClassSkills.BioProtectionDrain);
+                else if (definition == ClassSkills.BioAdaptation)
+                    details = UiText.Get("SkillBioAdaptationTooltip", label, actor.BioAdaptationRecovery);
                 else if (definition == ClassSkills.BioRegeneration)
                     details = UiText.Get("SkillBioRegenerationTooltip", label, ClassSkills.BioRecoveryTotal(rank,
                         actor.InstallationOwner.Progression.SkillRank(GrowthSkill.Training) >= 3), rank.Duration, SupportEnergy(), cooldown);
@@ -549,6 +551,9 @@ namespace TaskForce.Rts
                 status += " · " + UiText.Get("LeaderAuraProvides");
             if (actor.ReloadReduction > 0)
                 status += " · " + UiText.Get("SkillVeteran", Math.Round(actor.ReloadReduction * 100));
+            double actionLock = actor.GameActionLockRemaining(now);
+            if (actionLock > 0) status += " · " + UiText.Get("SkillGameActionLock", actionLock);
+            if (actor.ImmuneToGameInfection) status += " · " + UiText.Get("SkillGameInfectionImmunity");
             var medicRecovery = actor.MedicRecoveryAt(now);
             if (medicRecovery.Rate > 0)
                 status += " · " + UiText.Get(actor.NaturalHealthRecoveryBlocked ? "SkillMedicRecoveryPaused" : "SkillMedicRecoveryActive",

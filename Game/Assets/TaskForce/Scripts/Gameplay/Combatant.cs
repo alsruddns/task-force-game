@@ -150,7 +150,7 @@ namespace TaskForce.Rts
             squadMember?.Inventory?.ReserveLimit ?? UnitInventory.StandardReserveLimit) *
             Map01Layout.MetersPerSecondPerStat;
         internal float SprintCost => HasInjury(Injury.Minor) ? InjuryRules.MinorSprintCost : 1;
-        internal bool ActionBlocked => HasInjury(Injury.Critical);
+        internal bool ActionBlocked => HasInjury(Injury.Critical) || GameActionLockRemaining(Time.timeAsDouble) > 0;
         internal bool CanSprintOrJump => !ActionBlocked && navigation?.OccupiedStation == null && !HasInjury(Injury.LegFracture);
         internal bool CanReceiveMatchEffects => Alive && squadMember?.HasExtracted != true && encounter?.MatchEnded != true;
         internal bool CanUseSkill => CanReceiveMatchEffects && !ActionBlocked;
@@ -475,7 +475,7 @@ namespace TaskForce.Rts
         internal bool TryApplyInjury(Injury injury, double now)
         {
             if (!CanReceiveMatchEffects || !UsesInjuries ||
-                ((injury is Injury.Infection or Injury.AdvancedInfection) && traits?.Equipped(CommonTrait.Vaccine) == true) ||
+                ((injury is Injury.Infection or Injury.AdvancedInfection) && ImmuneToGameInfection) ||
                 !injuries.CanApply(injury) || traits?.TrySpend(CommonTrait.SurvivalInstinct, now) == true || !injuries.Apply(injury, now)) return false;
             RefreshInjuries();
             if (injury == Injury.Critical) encounter?.AnnounceAllyCritical(this);

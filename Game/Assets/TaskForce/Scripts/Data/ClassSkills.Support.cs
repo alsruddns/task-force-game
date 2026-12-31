@@ -23,6 +23,12 @@ namespace TaskForce.Rts
                 labelKey: "SkillStimulant"));
         internal static SkillDefinition PyroMovement => IsolatedPyroMovement.Value;
 
+        internal static readonly SkillDefinition BioAdaptation = new("bio-adaptation", GrowthSkill.Q, 1,
+            SkillDelivery.Instant, SkillTargetKind.Self, new[]
+            {
+                new SkillRankData(0, 0), new SkillRankData(0, 0), new SkillRankData(0, 0), new SkillRankData(0, 0)
+            }, null, passive: true, labelKey: "SkillBioAdaptation");
+
         internal static readonly SkillDefinition BioRegeneration = new("bio-self-regeneration", GrowthSkill.W, 1,
             SkillDelivery.Instant, SkillTargetKind.Self, new[]
             {
@@ -58,6 +64,7 @@ namespace TaskForce.Rts
         {
             (MatchCoreRules.PyroSpecialistId, GrowthSkill.W) => PlasmaProtection,
             (MatchCoreRules.PyroSpecialistId, GrowthSkill.E) => PyroMovement,
+            (MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.Q) => BioAdaptation,
             (MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.W) => BioRegeneration,
             (MatchCoreRules.BioEnhancedOperativeId, GrowthSkill.E) => BioProtection,
             (MatchCoreRules.InfiltrationSpecialistId, GrowthSkill.E) => InfiltrationFloorMove,

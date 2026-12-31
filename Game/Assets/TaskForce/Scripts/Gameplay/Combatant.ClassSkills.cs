@@ -8,6 +8,24 @@ namespace TaskForce.Rts
         private SupportEffectWindow plasmaWindow, bioRecoveryWindow;
         private double plasmaShield, bioRecoveryRate, bioRecoveryDuration;
         internal bool BioProtectionActive { get; private set; }
+        private double gameActionLockUntil;
+        internal double GameActionLockRemaining(double now) => CheckpointNumber.Remaining(gameActionLockUntil, now);
+        internal double BioAdaptationRecovery => ClassRole == MatchCoreRules.BioEnhancedOperativeId ? RolePassives.HealthRecovery : 0;
+        internal bool ImmuneToGameInfection => MatchCoreRules.HasGameInfectionImmunity(
+            ClassRole, ClassRank(GrowthSkill.Q), traits?.Equipped(CommonTrait.Vaccine) == true);
+
+        internal bool TryApplyIsolatedGameActionLock(double now)
+        {
+            if (encounter?.IsolatedRoleRoster != true || !CanReceiveMatchEffects ||
+                !CheckpointNumber.Time(now) || HasInjury(Injury.Critical) || navigation.OccupiedStation != null) return false;
+
+            double duration = MatchCoreRules.GameActionLockDuration(ClassRole, ClassRank(GrowthSkill.Training));
+            if (now + duration <= gameActionLockUntil) return false;
+            gameActionLockUntil = now + duration;
+            SetOrder(Order.Stop);
+            navigation.CancelSprint();
+            return true;
+        }
 
         internal bool CanToggleBioProtection => CanUseIsolatedVitalSkill(MatchCoreRules.BioEnhancedOperativeId) &&
             ClassRank(GrowthSkill.E) > 0 && (BioProtectionActive || Energy > 0);
@@ -64,6 +82,7 @@ namespace TaskForce.Rts
         private void ClearIsolatedVitalEffects()
         {
             BioProtectionActive = false;
+            gameActionLockUntil = 0;
             plasmaShield = bioRecoveryRate = bioRecoveryDuration = 0;
             plasmaWindow = bioRecoveryWindow = default;
         }
@@ -73,6 +92,11 @@ namespace TaskForce.Rts
         {
             if (!CheckpointNumber.Time(saved.plasmaShield) || !CheckpointNumber.Time(saved.plasmaRemaining) ||
                 !CheckpointNumber.Time(saved.bioRecoveryRate) || !CheckpointNumber.Time(saved.bioRecoveryRemaining)) return false;
+            if (!CheckpointNumber.Time(saved.gameActionLockRemaining) ||
+                (saved.gameActionLockRemaining > 0 && (!isolatedFixture || saved.life != SquadLife.Active ||
+                    saved.gameActionLockRemaining > DevelopmentSupportState.TrainingActionLockSeconds + .000001 ||
+                    saved.order != Order.Stop || saved.hasDestination || saved.sprint || saved.DeferredOrders.Length != 0)))
+                return false;
             if (saved.bioProtection && (!isolatedFixture || saved.life != SquadLife.Active ||
                 saved.role != MatchCoreRules.BioEnhancedOperativeId || saved.energy <= 0 || progress.SkillRank(GrowthSkill.E) < 1))
                 return false;

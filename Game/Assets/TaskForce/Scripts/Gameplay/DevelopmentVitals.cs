@@ -54,7 +54,12 @@ namespace TaskForce.Rts
         }
         internal double Shield => shieldWindow.IsActive(clock) ? shield : 0;
         internal bool ProtectionActive => protectionActive;
-        internal bool ImmuneToGameInfection => !pyro && Progression.SkillRank(GrowthSkill.Q) > 0;
+        internal bool ImmuneToGameInfection => MatchCoreRules.HasGameInfectionImmunity(
+            pyro ? MatchCoreRules.PyroSpecialistId : MatchCoreRules.BioEnhancedOperativeId,
+            Progression.SkillRank(GrowthSkill.Q), vaccine: false);
+
+        internal double ActionLockDuration(double duration) => MatchCoreRules.GameActionLockDuration(
+            pyro ? MatchCoreRules.PyroSpecialistId : MatchCoreRules.BioEnhancedOperativeId, Training, duration);
         internal float StaminaBonus => pyro && Training >= 3 ? ClassSkills.EliteStaminaBonus : 0;
         internal float Move => MoveWithBonus(0);
         internal float MoveWithBonus(float bonus) => (baseMove + (StaminaBonus > 0 ? ClassSkills.EliteMoveBonus : 0) +
@@ -212,7 +217,6 @@ namespace TaskForce.Rts
             protectionActive = false;
         }
 
-        internal double ActionLockDuration(double duration) => !pyro && Training >= 1 ? duration * .5 : duration;
 
         internal bool ApplyBurnState(DevelopmentBurn target, double now, double? statusClock = null, int stacks = 1)
         {

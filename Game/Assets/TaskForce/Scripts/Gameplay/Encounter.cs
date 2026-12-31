@@ -397,7 +397,7 @@ namespace TaskForce.Rts
                     exposure is WyvernExposureState.OverlapPending or WyvernExposureState.IndoorStatePending)
                     UiText.DrawMarker(new Rect(p.x - 80, Screen.height - p.y + 8, 180, 22),
                         exposure == WyvernExposureState.OverlapPending ? "WyvernOverlapPending" : "WyvernExposureUnknown");
-                if (actor.ActionBlocked && display?.Shows(HudDisplay.Injuries) != false)
+                if (actor.HasInjury(Injury.Critical) && display?.Shows(HudDisplay.Injuries) != false)
                 {
                     GUI.color = new Color(1f, .68f, .37f);
                     int offset = string.IsNullOrEmpty(caption) ? 23 : 43;

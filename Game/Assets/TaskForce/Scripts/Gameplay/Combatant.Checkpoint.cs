@@ -35,6 +35,7 @@ namespace TaskForce.Rts
                 bioRecoveryRemaining = bioRecoveryWindow.Remaining(now),
                 bioRecoveryDuration = bioRecoveryWindow.IsActive(now) ? bioRecoveryDuration : 0,
                 bioProtection = BioProtectionActive,
+                gameActionLockRemaining = CanReceiveMatchEffects ? GameActionLockRemaining(now) : 0,
                 stamina = navigation.CheckpointStamina, staminaCapacity = navigation.StaminaCapacity, sprint = navigation.SprintRequested,
                 prone = IsProne, itemRadar = itemRadarEnabled, stealth = stealthRequested,
                 machineSecondaryHealth = MachineSecondaryHealthActive, sniperMode = SniperMode,
@@ -83,6 +84,7 @@ namespace TaskForce.Rts
             bioRecoveryDuration = saved.bioRecoveryDuration == 0 ? ClassSkills.BioRecoveryDuration : saved.bioRecoveryDuration;
             bioRecoveryWindow = SupportEffectWindow.Restore(now, saved.bioRecoveryRemaining);
             BioProtectionActive = saved.bioProtection;
+            gameActionLockUntil = CheckpointNumber.Deadline(saved.gameActionLockRemaining, now);
             shield = restored.Shield;
             traits = restored.Traits;
             injuries = restored.Injuries;

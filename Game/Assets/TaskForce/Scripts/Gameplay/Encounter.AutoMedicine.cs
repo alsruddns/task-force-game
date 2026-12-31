@@ -192,7 +192,7 @@ namespace TaskForce.Rts
 
                 double healthRatio = patient.CurrentHealth / patient.Maximum;
                 var priority = infection ? (0, healthRatio) :
-                    AutoMedicineRules.FirstAidPriority(patient.ActionBlocked, patient.CanTreat(InjuryTreatment.MedicAid), healthRatio);
+                    AutoMedicineRules.FirstAidPriority(patient.HasInjury(Injury.Critical), patient.CanTreat(InjuryTreatment.MedicAid), healthRatio);
                 if (priority.CompareTo(bestPriority) >= 0) continue;
                 best = patient;
                 bestPriority = priority;

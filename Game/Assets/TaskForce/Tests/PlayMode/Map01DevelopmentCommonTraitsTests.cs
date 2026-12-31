@@ -14,6 +14,94 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentCommonTraitsTests
     {
         [UnityTest]
+        public IEnumerator IsolatedGameStatusUsesMutationAdaptationVaccineAndNeuralStabilization()
+        {
+            float previousScale = Time.timeScale;
+            var profile = new TraitProfile();
+            string bioRole = MatchCoreRules.BioEnhancedOperativeId;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var roles = new[] { bioRole, ClassSkills.Rifleman, ClassSkills.Rifleman };
+                var traits = new[] { (CommonTrait.None, CommonTrait.None), (CommonTrait.Vaccine, CommonTrait.None),
+                    (CommonTrait.None, CommonTrait.None) };
+                Assert.That(command.DeployIsolatedRoleRoster(roles, 0, profile, traits), Is.True);
+                yield return null;
+                var selection = command.GetComponent<UnitSelection>();
+                var member = command.SquadMembers[0];
+                var adapted = member.GetComponent<Combatant>();
+                var vaccinated = command.SquadMembers[1].GetComponent<Combatant>();
+                var ordinary = command.SquadMembers[2].GetComponent<Combatant>();
+                Assert.That(adapted.ImmuneToGameInfection, Is.False);
+                Assert.That(vaccinated.ImmuneToGameInfection, Is.True);
+                Assert.That(ordinary.ImmuneToGameInfection, Is.False);
+
+                selection.SelectSingle(member, false);
+                Assert.That(command.ActiveDefinition(GrowthSkill.Q), Is.SameAs(ClassSkills.BioAdaptation));
+                Assert.That(ClassSkills.BioAdaptation.Passive, Is.True);
+                double baseline = adapted.RecoveryRate(GrowthAttribute.Health);
+                member.Progression.AwardExperience(100000);
+                double[] expected = { .5, .75, 1, 1.5 };
+                for (int i = 0; i < expected.Length; i++)
+                {
+                    Assert.That(command.InvestSkill(member, GrowthSkill.Q, i), Is.EqualTo(InvestmentResult.Applied));
+                    Assert.That(adapted.RecoveryRate(GrowthAttribute.Health) - baseline, Is.EqualTo(expected[i]).Within(.00001));
+                }
+                Assert.That(command.InvestSkill(member, GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(adapted.ImmuneToGameInfection, Is.True);
+                double now = Time.timeAsDouble;
+                foreach (var tag in new[] { Injury.Infection, Injury.AdvancedInfection })
+                {
+                    Assert.That(adapted.TryApplyInjury(tag, now), Is.False);
+                    Assert.That(vaccinated.TryApplyInjury(tag, now), Is.False);
+                }
+                Assert.That(ordinary.TryApplyInjury(Injury.Infection, now), Is.True);
+                Assert.That(adapted.TryApplyInjury(Injury.Minor, now), Is.True);
+
+                Assert.That(command.ApplyDevelopmentActionLock(), Is.True);
+                Assert.That(adapted.GameActionLockRemaining(now), Is.EqualTo(1).Within(.01));
+                Assert.That(adapted.CanUseSkill, Is.False);
+                Assert.That(adapted.HasInjury(Injury.Critical), Is.False);
+                selection.SelectSingle(command.SquadMembers[1], false);
+                Assert.That(command.ApplyDevelopmentActionLock(), Is.True);
+                Assert.That(vaccinated.GameActionLockRemaining(now), Is.EqualTo(2).Within(.01));
+                Time.timeScale = 0;
+
+                var encounter = command.ActiveEncounter;
+                Assert.That(encounter.CaptureCheckpoint(out var saved, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var row = saved.squad.members[0];
+                double remaining = row.gameActionLockRemaining;
+                row.gameActionLockRemaining = 3;
+                Assert.That(encounter.PreviewCheckpoint(saved, out _), Is.EqualTo(CheckpointStatus.Corrupt));
+                row.gameActionLockRemaining = remaining;
+                var decoded = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(saved));
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(decoded, profile), Is.EqualTo(CheckpointStatus.Ok));
+                Time.timeScale = 0;
+                yield return null;
+
+                adapted = command.SquadMembers[0].GetComponent<Combatant>();
+                vaccinated = command.SquadMembers[1].GetComponent<Combatant>();
+                ordinary = command.SquadMembers[2].GetComponent<Combatant>();
+                now = Time.timeAsDouble;
+                Assert.That(adapted.BioAdaptationRecovery, Is.EqualTo(1.5));
+                Assert.That(adapted.ImmuneToGameInfection && vaccinated.ImmuneToGameInfection && !ordinary.ImmuneToGameInfection, Is.True);
+                Assert.That(adapted.GameActionLockRemaining(now), Is.EqualTo(remaining).Within(.01));
+                Assert.That(adapted.GameActionLockRemaining(now + remaining + .01), Is.Zero);
+                Assert.That(adapted.ActionBlocked && vaccinated.ActionBlocked && !ordinary.ActionBlocked, Is.True);
+                Assert.That(adapted.HasInjury(Injury.Minor), Is.True);
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SurvivalTraitHudAndReservedSupportQuoteFollowTheRestoredMatch()
         {
             float previousScale = Time.timeScale;

@@ -11,6 +11,8 @@ namespace TaskForce.Rts
 
         internal bool ApplyDevelopmentActionLock()
         {
+            if (ActiveEncounter?.IsolatedRoleRoster == true && AcceptsWorldInput && ActiveSkillUnit != null)
+                return ActiveSkillUnit.GetComponent<Combatant>().TryApplyIsolatedGameActionLock(UnityEngine.Time.timeAsDouble);
             if (!DevelopmentTrainingActive || DevelopmentTrainingPaused || ActiveEncounter != null ||
                 DevelopmentSkillMember is not { Health: > 0, CanExerciseRecovery: true } member) return false;
             ClearDevelopmentPointAim();
