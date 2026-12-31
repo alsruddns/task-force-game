@@ -416,6 +416,8 @@ namespace TaskForce.Rts
             ["ObjectiveKnownFloor"] = ("{0} · F{1}", "{0} · {1}층"),
             ["ObjectiveLocate"] = ("Locate", "위치 보기"),
             ["ObjectiveAlphaContact"] = ("Contact confirmed", "접촉 확인"),
+            ["ObjectiveRescueMemberPending"] = ("Temporary member pending · Aid Lv{0}: +{1} HP / {2} MP / {3}s / {4} m",
+                "임시 대원 합류 대기 · 응급지원 Lv{0}: HP +{1} / MP {2} / {3}초 / {4}m"),
             ["ObjectiveAlphaShipIncoming"] = ("Ship en route", "구조선 접근 중"),
             ["ObjectiveAlphaBoarding"] = ("Boarding open", "구조선 탑승 가능"),
             ["ObjectiveCompleted"] = ("Completed", "완료"),

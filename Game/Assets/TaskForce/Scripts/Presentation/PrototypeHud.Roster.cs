@@ -12,7 +12,8 @@ namespace TaskForce.Rts
         private Button[] groupTabs;
         private Button groupAssign, groupClear;
         private int editingGroup;
-        private Text rosterToggleText, rosterAllText;
+        private Text rosterToggleText, rosterAllText, pendingRescueMember;
+        private bool pendingRescueKorean;
         private Button[] rosterButtons;
         private Text[] rosterNames, rosterStates, rosterGroupLabels;
         private RectTransform[] rosterHealth;
@@ -71,6 +72,10 @@ namespace TaskForce.Rts
             rosterCards = new GameObject("Member cards", typeof(RectTransform)).GetComponent<RectTransform>();
             rosterCards.SetParent(rosterPanel, false);
             PositionTop(rosterCards, 2, 35, 516, 40);
+            pendingRescueMember = CreateLabel("Pending temporary rescue member", rosterPanel, 5, 77, 510);
+            pendingRescueMember.fontSize = 12;
+            pendingRescueMember.raycastTarget = false;
+            pendingRescueMember.gameObject.SetActive(false);
             int capacity = command.FormationCapacity;
             rosterButtons = new Button[capacity];
             rosterNames = new Text[capacity];
@@ -228,7 +233,16 @@ namespace TaskForce.Rts
             rosterAllText.text = UiText.Get("RosterAll");
             openGroupsLabel.text = UiText.Get("GroupManager");
             rosterCards.gameObject.SetActive(showRoster);
-            rosterPanel.sizeDelta = new Vector2(520, showRoster ? 78 : 33);
+            bool showPendingRescue = showRoster && command.ActiveEncounter?.PendingRescueMemberId != null;
+            pendingRescueMember.gameObject.SetActive(showPendingRescue);
+            if (showPendingRescue && (string.IsNullOrEmpty(pendingRescueMember.text) || pendingRescueKorean != UiText.IsKorean))
+            {
+                pendingRescueKorean = UiText.IsKorean;
+                pendingRescueMember.text = UiText.Get("ObjectiveRescueMemberPending", SurvivalObjectiveRules.RescueAidLevel,
+                    SurvivalObjectiveRules.RescueAidHealth, SurvivalObjectiveRules.RescueAidEnergy,
+                    SurvivalObjectiveRules.RescueAidCooldown, SurvivalObjectiveRules.RescueAidRange);
+            }
+            rosterPanel.sizeDelta = new Vector2(520, showPendingRescue ? 100 : showRoster ? 78 : 33);
             for (int index = 0; index < rosterGroupLabels.Length; index++)
             {
                 int count = selection.GroupCount(index);

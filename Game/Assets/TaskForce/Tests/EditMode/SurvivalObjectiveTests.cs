@@ -7,6 +7,31 @@ namespace TaskForce.Rts.Tests
     public sealed class SurvivalObjectiveTests
     {
         [Test]
+        public void RescueMemberReservationIsScopedToTheRunAndRecreatedFromCompletedObjectives()
+        {
+            static SurvivalObjectives Objectives() => new(new[]
+            {
+                new SurvivalObjectives.Site(SurvivalObjectiveRules.Rescue, "forest-checkpoint", Vector3.zero, 1, 420)
+            });
+
+            string run = Guid.NewGuid().ToString("N");
+            var original = Objectives();
+            Assert.That(original.PendingRescueMemberId(run, false), Is.Null);
+            Assert.That(original.Sites[0].Complete(420), Is.True);
+            string member = original.PendingRescueMemberId(run, false);
+            Assert.That(member, Is.Not.Null);
+            Assert.That(original.PendingRescueMemberId(run, false), Is.EqualTo(member));
+            Assert.That(original.PendingRescueMemberId(run, true), Is.Null);
+            Assert.That(original.PendingRescueMemberId("invalid", false), Is.Null);
+
+            var resumed = Objectives();
+            Assert.That(resumed.TryRestore(original.Capture(), 420), Is.True);
+            Assert.That(resumed.PendingRescueMemberId(run, false), Is.EqualTo(member));
+            Assert.That(resumed.PendingRescueMemberId(Guid.NewGuid().ToString("N"), false), Is.Not.EqualTo(member));
+            Assert.That(SurvivalObjectiveRules.ExperienceFor(resumed.Capture()), Is.EqualTo(30));
+        }
+
+        [Test]
         public void CannotCompleteBeforeAvailabilityOrRestoreUnknownAndDuplicateIds()
         {
             var site = new SurvivalObjectives.Site(SurvivalObjectiveRules.Rescue, "forest-checkpoint", Vector3.zero, 1, 420);

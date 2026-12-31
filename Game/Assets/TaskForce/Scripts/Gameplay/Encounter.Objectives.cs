@@ -5,6 +5,7 @@ namespace TaskForce.Rts
     public sealed partial class Encounter
     {
         internal SurvivalObjectives SideObjectives { get; private set; }
+        internal string PendingRescueMemberId => SideObjectives?.PendingRescueMemberId(RunId, MatchEnded);
         internal float ResearchPowerMultiplier => !MatchEnded && SideObjectives?.Completed(SurvivalObjectiveRules.Research) == true
             ? SurvivalObjectiveRules.ResearchPower : 1;
 

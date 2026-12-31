@@ -10,6 +10,8 @@ namespace TaskForce.Rts
         internal const string Rescue = "alpha-team-rescue", Research = "research-recovery", Facility = "facility-objective";
         internal const int StartSecond = 300, LastStartSecond = 2100, RequiredForNextMap = 3;
         internal const float ResearchPower = 1.10f;
+        internal const int RescueAidLevel = 1, RescueAidHealth = 150, RescueAidEnergy = 30, RescueAidCooldown = 45;
+        internal const float RescueAidRange = 1f;
         internal static bool IsKnown(string id) => id is Rescue or Research or Facility;
         internal static bool IsPlayable(string id) => id is Rescue or Research;
         internal static bool ValidCompleted(string[] ids) => ids == null ||
@@ -55,6 +57,19 @@ namespace TaskForce.Rts
 
         internal bool Completed(string id) => Sites.Any(site => site.Id == id && site.Completed);
         internal string[] Capture() => Sites.Where(site => site.Completed).Select(site => site.Id).ToArray();
+
+        private string reservedRun, reservedMember;
+
+        // The existing checkpoint already preserves the run ID and completed objective IDs.
+        internal string PendingRescueMemberId(string runId, bool matchEnded)
+        {
+            if (matchEnded || string.IsNullOrEmpty(runId)) return null;
+            if (runId == reservedRun) return reservedMember;
+            if (!Guid.TryParseExact(runId, "N", out var id) || id == Guid.Empty ||
+                !Completed(SurvivalObjectiveRules.Rescue)) return null;
+            reservedRun = runId;
+            return reservedMember = $"{id:N}:{SurvivalObjectiveRules.Rescue}";
+        }
 
         internal bool TryRestore(string[] ids, double elapsed)
         {
