@@ -22,6 +22,9 @@ Shader "Hidden/TaskForce/Map01WorldExplorationShade"
             TEXTURE2D(_ExplorationShade);
             SAMPLER(sampler_ExplorationShade);
             float4 _ExplorationBounds;
+            TEXTURE2D(_LayeredExplorationShade);
+            SAMPLER(sampler_LayeredExplorationShade);
+            float4 _LayeredExplorationBounds;
 
             half4 Shade(Varyings input) : SV_Target
             {
@@ -39,6 +42,9 @@ Shader "Hidden/TaskForce/Map01WorldExplorationShade"
                 float2 uv = (world - _ExplorationBounds.xy) * _ExplorationBounds.zw;
                 if (any(uv < 0) || any(uv > 1)) return 0;
                 half alpha = SAMPLE_TEXTURE2D(_ExplorationShade, sampler_ExplorationShade, uv).a;
+                float2 localUV = (world - _LayeredExplorationBounds.xy) * _LayeredExplorationBounds.zw;
+                if (_LayeredExplorationBounds.z > 0 && all(localUV >= 0) && all(localUV < 1))
+                    alpha = SAMPLE_TEXTURE2D(_LayeredExplorationShade, sampler_LayeredExplorationShade, localUV).a;
                 return half4(0, 0, 0, alpha);
             }
             ENDHLSL

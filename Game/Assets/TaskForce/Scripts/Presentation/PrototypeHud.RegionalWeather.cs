@@ -13,7 +13,7 @@ namespace TaskForce.Rts
         private RectTransform disasterMap, mapDistrict, mapEvacuation, mapCameraArea, mapCameraDot;
         private Canvas mapCanvas;
         private RadioSurveyMapGraphic mapSurvey;
-        private RawImage mapSight;
+        private RawImage mapSight, mapLayeredSight;
         private Text mapTitle, regionalAlert;
         private bool mapTitleKorean;
         internal const float MinimapActiveMemberSize = 7f;
@@ -35,7 +35,7 @@ namespace TaskForce.Rts
             regionalAlert.raycastTarget = false;
             regionalAlert.gameObject.SetActive(false);
 
-            if (!command.HasMapSettlement || command.MinimapLayout == null) return;
+            if (command.MinimapLayout == null || (!command.HasMapSettlement && command.FloorRules == null)) return;
             mapCanvas = canvas.GetComponentInParent<Canvas>();
             disasterMap = CreatePanel("Map01 Minimap", canvas, new Vector2(1, 0),
                 new Vector2(-MinimapRightMargin, MinimapBottomMargin), new Vector2(MinimapMaximumSize, MinimapMaximumSize));
@@ -50,6 +50,12 @@ namespace TaskForce.Rts
             mapSight = sight.GetComponent<RawImage>();
             mapSight.raycastTarget = false;
             SetMapRect(mapSight.rectTransform, Vector2.zero, Vector2.one);
+            var layeredSight = new GameObject("Minimap floor exploration shade", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(RawImage));
+            layeredSight.transform.SetParent(sight.transform, false);
+            mapLayeredSight = layeredSight.GetComponent<RawImage>();
+            mapLayeredSight.raycastTarget = false;
+            layeredSight.SetActive(false);
             var survey = new GameObject("Minimap supply survey", typeof(RectTransform), typeof(CanvasRenderer), typeof(RadioSurveyMapGraphic));
             survey.transform.SetParent(interior, false);
             mapSurvey = survey.GetComponent<RadioSurveyMapGraphic>();
@@ -88,8 +94,11 @@ namespace TaskForce.Rts
                 mapHazards[i] = CreateBarPart("Tornado " + (i + 1), disasterMap, new Color(1f, .65f, .26f));
             mapEvacuation = CreateBarPart("Rescue ship marker", disasterMap, new Color(.33f, .94f, .53f));
             disasterMap.gameObject.SetActive(false);
-            CreateSideObjectiveHud();
-            CreateMapNotes(canvas);
+            if (command.HasMapSettlement)
+            {
+                CreateSideObjectiveHud();
+                CreateMapNotes(canvas);
+            }
         }
 
         private static void CreateMapTerrain(RectTransform terrain, Map01Layout layout)
@@ -302,6 +311,18 @@ namespace TaskForce.Rts
             var bounds = command.MinimapLayout.Bounds;
             var shade = encounter.ReadExplorationShade();
             if (mapSight.texture != shade) mapSight.texture = shade;
+            var layered = encounter.LayeredExplorationShade;
+            if (mapLayeredSight.texture != layered || mapLayeredSight.gameObject.activeSelf != (layered != null))
+            {
+                mapLayeredSight.texture = layered;
+                mapLayeredSight.gameObject.SetActive(layered != null);
+                if (layered != null)
+                {
+                    var area = encounter.LayeredExplorationShadeBounds;
+                    SetMapRect(mapLayeredSight.rectTransform,
+                        (area.min - bounds.min) / bounds.size, (area.max - bounds.min) / bounds.size);
+                }
+            }
             mapSurvey.Show(bounds, encounter.ActiveRadioSurveys(Time.timeAsDouble));
             var canvas = (RectTransform)disasterMap.parent;
             float size = MinimapSize(canvas.rect.width);

@@ -954,7 +954,7 @@ namespace TaskForce.Rts
 
         private void CreateStatusEmphasis()
         {
-            if (mapEvacuation == null) return;
+            if (!command.HasMapSettlement || mapEvacuation == null) return;
             statusEmphasisOutlines = new[]
             {
                 MakeOutline(weatherLabel), MakeOutline(weatherRadioLabel), MakeOutline(regionalAlert),

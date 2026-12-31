@@ -6,11 +6,16 @@ namespace TaskForce.Rts
     {
         private static readonly Color32 UnseenMapTint = new(8, 13, 17, 188);
         private Texture2D explorationShade;
-        private bool[] shadeSamples;
-        private Color32[] shadePixels;
+        private Texture2D layeredShade;
+        private bool[] shadeSamples, layeredSamples;
+        private Color32[] shadePixels, layeredPixels;
+        private Vector3[] layeredPoints;
+        private int sampledDisplayFloor;
         private double nextShadeRefresh;
 
         internal Rect ExplorationShadeBounds => supportMap.Bounds;
+        internal Rect LayeredExplorationShadeBounds { get; private set; }
+        internal Texture2D LayeredExplorationShade => layeredShade;
 
         internal void BindExplorationCamera(Camera camera)
         {
@@ -26,35 +31,82 @@ namespace TaskForce.Rts
 
             int size = Mathf.Clamp(supportMap.explorationShadeCells, 24, 96);
             bool resize = explorationShade == null || explorationShade.width != size;
+            int displayFloor = supportFloors?.DisplayedFloor ?? 1;
+            bool floorChanged = displayFloor != sampledDisplayFloor;
             double refreshClock = Time.unscaledTimeAsDouble;
-            if (!resize && refreshClock < nextShadeRefresh) return explorationShade;
+            if (!resize && !floorChanged && refreshClock < nextShadeRefresh) return explorationShade;
 
             nextShadeRefresh = refreshClock + Mathf.Max(.2f, supportMap.explorationShadeRefreshSeconds);
             if (resize)
             {
                 if (explorationShade != null) Destroy(explorationShade);
-                explorationShade = new Texture2D(size, size, TextureFormat.RGBA32, mipChain: false)
-                {
-                    name = "Map01 ground exploration shade", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp
-                };
+                explorationShade = CreateShade(size, "Map01 ground exploration shade");
                 shadeSamples = new bool[size * size];
                 shadePixels = new Color32[size * size];
+                InitializeLayeredShade(size);
             }
 
-            SampleGroundExploration(ExplorationShadeBounds, size, shadeSamples, Time.timeAsDouble);
-            bool changed = resize;
-            for (int i = 0; i < shadeSamples.Length; i++)
-            {
-                var color = shadeSamples[i] ? new Color32(0, 0, 0, 0) : UnseenMapTint;
-                changed |= color.a != shadePixels[i].a;
-                shadePixels[i] = color;
-            }
-            if (changed)
-            {
-                explorationShade.SetPixels32(shadePixels);
-                explorationShade.Apply(updateMipmaps: false);
-            }
+            if (layeredPoints != null && (resize || floorChanged))
+                for (int i = 0; i < layeredPoints.Length; i++)
+                    layeredPoints[i] = supportFloors.DisplayedExplorationPoint(
+                        GroundExplorationSamplePoint(LayeredExplorationShadeBounds, size, i % size, i / size));
+
+            sampledDisplayFloor = displayFloor;
+            SampleExploration(ExplorationShadeBounds, size, shadeSamples, LayeredExplorationShadeBounds,
+                layeredPoints, layeredSamples, Time.timeAsDouble);
+            UploadShade(explorationShade, shadeSamples, shadePixels, resize);
+            if (layeredShade != null) UploadShade(layeredShade, layeredSamples, layeredPixels, resize);
             return explorationShade;
+        }
+
+        private void InitializeLayeredShade(int size)
+        {
+            if (layeredShade != null) Destroy(layeredShade);
+            layeredShade = null;
+            layeredPoints = null;
+            layeredSamples = null;
+            layeredPixels = null;
+            LayeredExplorationShadeBounds = default;
+            if (supportFloors == null || !supportFloors.TryGetLayeredExplorationArea(out var area)) return;
+
+            // Align the detail patch to whole coarse cells so the two minimap images never overlap.
+            var map = ExplorationShadeBounds;
+            Vector2 cell = map.size / size;
+            var min = area.min - map.min;
+            var max = area.max - map.min;
+            var lower = new Vector2(Mathf.Floor(min.x / cell.x), Mathf.Floor(min.y / cell.y));
+            var upper = new Vector2(Mathf.Ceil(max.x / cell.x), Mathf.Ceil(max.y / cell.y));
+            lower = Vector2.Max(Vector2.zero, lower);
+            upper = Vector2.Min(Vector2.one * size, upper);
+            if (lower.x >= upper.x || lower.y >= upper.y) return;
+
+            LayeredExplorationShadeBounds = new Rect(map.min + Vector2.Scale(lower, cell),
+                Vector2.Scale(upper - lower, cell));
+            layeredShade = CreateShade(size, "Map01 displayed floor exploration shade");
+            layeredSamples = new bool[size * size];
+            layeredPixels = new Color32[size * size];
+            layeredPoints = new Vector3[size * size];
+        }
+
+        private static Texture2D CreateShade(int size, string label) =>
+            new(size, size, TextureFormat.RGBA32, mipChain: false)
+            {
+                name = label, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp
+            };
+
+        private static void UploadShade(Texture2D texture, bool[] samples, Color32[] pixels, bool fresh)
+        {
+            bool changed = fresh;
+            for (int i = 0; i < samples.Length; i++)
+            {
+                var color = samples[i] ? new Color32(0, 0, 0, 0) : UnseenMapTint;
+                changed |= color.a != pixels[i].a;
+                pixels[i] = color;
+            }
+
+            if (!changed) return;
+            texture.SetPixels32(pixels);
+            texture.Apply(updateMipmaps: false);
         }
     }
 }

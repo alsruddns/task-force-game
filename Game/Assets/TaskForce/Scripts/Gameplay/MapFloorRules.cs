@@ -64,6 +64,32 @@ namespace TaskForce.Rts
             foreach (var surface in surfaces) surface.Display(floor);
         }
 
+        internal bool TryGetLayeredExplorationArea(out Rect area)
+        {
+            area = default;
+            bool found = false;
+            foreach (var surface in surfaces)
+            {
+                if ((surface.DisplayFloor == 1 && surface.LogicalFloorTag.HasValue) ||
+                    (groundMask & (1 << surface.gameObject.layer)) == 0 ||
+                    !surface.TryGetComponent<Collider>(out var collider) || !collider.enabled) continue;
+
+                var bounds = collider.bounds;
+                var next = Rect.MinMaxRect(bounds.min.x, bounds.min.z, bounds.max.x, bounds.max.z);
+                area = found ? Rect.MinMaxRect(Mathf.Min(area.xMin, next.xMin), Mathf.Min(area.yMin, next.yMin),
+                    Mathf.Max(area.xMax, next.xMax), Mathf.Max(area.yMax, next.yMax)) : next;
+                found = true;
+            }
+            return found;
+        }
+
+        internal Vector3 DisplayedExplorationPoint(Vector3 point)
+        {
+            float height = layout.floorHeight * (DisplayedFloor + 1);
+            var ray = new Ray(point + Vector3.up * height, Vector3.down);
+            return Pick(ray, height + layout.floorHeight, groundMask, out var hit) ? hit.point : point;
+        }
+
         internal int FloorAt(Vector3 point) =>
             TrySurface(point, out var hit) ? SurfaceFloor(hit) : 1;
 

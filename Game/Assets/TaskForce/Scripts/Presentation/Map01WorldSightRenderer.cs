@@ -7,6 +7,8 @@ namespace TaskForce.Rts
     {
         private static readonly int Shade = Shader.PropertyToID("_ExplorationShade");
         private static readonly int Bounds = Shader.PropertyToID("_ExplorationBounds");
+        private static readonly int LayeredShade = Shader.PropertyToID("_LayeredExplorationShade");
+        private static readonly int LayeredBounds = Shader.PropertyToID("_LayeredExplorationBounds");
         private Material runtimeMaterial;
 
         public override void Create()
@@ -32,12 +34,18 @@ namespace TaskForce.Rts
                 runtimeMaterial = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
             }
 
-            var bounds = encounter.ExplorationShadeBounds;
             runtimeMaterial.SetTexture(Shade, texture);
-            runtimeMaterial.SetVector(Bounds, new Vector4(bounds.xMin, bounds.yMin, 1 / bounds.width, 1 / bounds.height));
+            runtimeMaterial.SetVector(Bounds, ShadeCoordinates(encounter.ExplorationShadeBounds));
+            var detail = encounter.LayeredExplorationShade;
+            runtimeMaterial.SetTexture(LayeredShade, detail);
+            runtimeMaterial.SetVector(LayeredBounds, detail != null
+                ? ShadeCoordinates(encounter.LayeredExplorationShadeBounds) : Vector4.zero);
             passMaterial = runtimeMaterial;
             base.AddRenderPasses(renderer, ref renderingData);
         }
+
+        private static Vector4 ShadeCoordinates(Rect bounds) =>
+            new(bounds.xMin, bounds.yMin, 1 / bounds.width, 1 / bounds.height);
 
         protected override void Dispose(bool disposing)
         {

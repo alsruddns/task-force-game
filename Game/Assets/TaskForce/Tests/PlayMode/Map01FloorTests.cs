@@ -35,6 +35,55 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ExplorationShadeFollowsTheDisplayedAnnexFloor()
+        {
+            Assert.That(unit.Navigation.Agent.Warp(Anchor), Is.True);
+            yield return null;
+            var encounter = command.ActiveEncounter;
+            var view = GameObject.Find("Floor View Button").GetComponent<Button>();
+            var camera = command.GetComponent<RtsInputController>().CameraController;
+
+            Assert.That(floors.DisplayedFloor, Is.EqualTo(1));
+            Assert.That(floors.DisplayedExplorationPoint(Anchor).y, Is.EqualTo(0).Within(.01));
+            encounter.ReadExplorationShade();
+            var detail = encounter.LayeredExplorationShade;
+            Assert.That(detail, Is.Not.Null);
+            var rect = encounter.LayeredExplorationShadeBounds;
+            var uv = (MapRoute.Flat(Anchor) - rect.min) / rect.size;
+            int x = Mathf.FloorToInt(uv.x * detail.width);
+            int y = Mathf.FloorToInt(uv.y * detail.height);
+            byte ShadeAtAnnex() => detail.GetPixels32()[y * detail.width + x].a;
+
+            Assert.That(ShadeAtAnnex(), Is.Zero);
+            var shadeObject = GameObject.Find("Minimap floor exploration shade");
+            Assert.That(shadeObject, Is.Not.Null);
+            var image = shadeObject.GetComponent<RawImage>();
+            Assert.That(image.rectTransform.anchorMin, Is.EqualTo((rect.min - command.MinimapLayout.Bounds.min) /
+                command.MinimapLayout.Bounds.size));
+            Assert.That(image.texture, Is.SameAs(detail));
+            Assert.That(image.raycastTarget, Is.False);
+            Assert.That(camera.ViewCamera.GetComponent<Map01ExplorationCamera>().Encounter, Is.SameAs(encounter));
+
+            view.onClick.Invoke(); // Manual ground floor.
+            view.onClick.Invoke(); // Manual upper floor.
+            Assert.That(floors.DisplayedFloor, Is.EqualTo(2));
+            Assert.That(floors.DisplayedExplorationPoint(Anchor).y, Is.EqualTo(5).Within(.01));
+            encounter.ReadExplorationShade();
+            Assert.That(ShadeAtAnnex(), Is.GreaterThan(0));
+            camera.ResetViewAngleAndZoom();
+            Assert.That(floors.DisplayedFloor, Is.EqualTo(2));
+
+            Assert.That(unit.Navigation.Agent.Warp(Anchor + Vector3.up * 5), Is.True);
+            view.onClick.Invoke(); // Manual third floor.
+            view.onClick.Invoke(); // Automatic, following the selected member on the upper floor.
+            Assert.That(floors.AutomaticDisplay, Is.True);
+            Assert.That(floors.DisplayedFloor, Is.EqualTo(2));
+            yield return new WaitForSecondsRealtime(.6f);
+            Assert.That(ShadeAtAnnex(), Is.Zero);
+            Assert.That(image.texture, Is.SameAs(detail));
+        }
+
+        [UnityTest]
         public IEnumerator GroundOrdersTraverseBothRampsAndTheConnectingPassage()
         {
             Assert.That(command.AcceptsWorldInput, Is.True);

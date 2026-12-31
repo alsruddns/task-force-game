@@ -247,7 +247,8 @@ namespace TaskForce.Rts
         private readonly List<FlareVision.RevealArea> explorationReveals = new();
         private readonly List<InstalledStructure> explorationLights = new();
 
-        internal void SampleGroundExploration(Rect bounds, int size, bool[] samples, double now)
+        private void SampleExploration(Rect bounds, int size, bool[] samples, Rect detail, Vector3[] detailPoints,
+            bool[] detailSamples, double now)
         {
             squadVision.CopyExplorationObservers(explorationObservers, Weather?.Sight ?? 0, WorldTime);
             explorationReveals.Clear();
@@ -261,9 +262,15 @@ namespace TaskForce.Rts
                 for (int x = 0; x < size; x++)
                 {
                     var point = GroundExplorationSamplePoint(bounds, size, x, y);
-                    samples[y * size + x] = Revealed(point) ||
-                        squadVision.CanSeeExplorationSample(point, explorationObservers);
+                    samples[y * size + x] = detail.Contains(MapRoute.Flat(point)) || IsVisible(point);
                 }
+
+            if (detailPoints != null)
+                for (int i = 0; i < detailPoints.Length; i++)
+                    detailSamples[i] = IsVisible(detailPoints[i]);
+
+            bool IsVisible(Vector3 point) =>
+                Revealed(point) || squadVision.CanSeeExplorationSample(point, explorationObservers);
 
             bool Revealed(Vector3 point)
             {
@@ -827,6 +834,7 @@ namespace TaskForce.Rts
         private void OnDestroy()
         {
             if (explorationShade != null) Destroy(explorationShade);
+            if (layeredShade != null) Destroy(layeredShade);
             Destroy(skin);
             Destroy(installationMaterial);
         }
