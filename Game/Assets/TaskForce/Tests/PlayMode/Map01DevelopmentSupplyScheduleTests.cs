@@ -10,6 +10,83 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentSupplyScheduleTests
     {
         [UnityTest]
+        public IEnumerator ScheduledSupportGearUsesApprovedTierAndRestoresGroundAndOwnedInstances()
+        {
+            float previousScale = Time.timeScale;
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var map = Object.Instantiate(command.MinimapLayout);
+            map.farming = new FarmPolicy { levelTwoAt = 420, levelThreeAt = 1800, levelTwoChance = 100 };
+            var field = typeof(UnitCommand).GetField("mapPreview",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+            field.SetValue(command, map);
+            var panel = command.OpenDevelopmentRoster(expandedRoster: true);
+            try
+            {
+                Assert.That(panel.Roster.Add(ClassSkills.Radio), Is.EqualTo(FormationIssue.None));
+                panel.Roster.Environment = new DevelopmentEnvironment(map, 123, permanentNight: true);
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var before = command.CaptureDevelopmentCheckpoint();
+                before.SupplySchedule.GearCatalog = 0;
+                var legacy = DevelopmentTrainingStore.Decode(DevelopmentTrainingStore.Encode(before));
+                Assert.That(command.CanResumeDevelopmentCheckpoint(legacy), Is.True);
+
+                panel.Roster.Advance(210);
+                Assert.That(command.DevelopmentScheduledSupplies.Any(IsNewGear), Is.False);
+                for (int cycle = 2; cycle <= 6 && command.DevelopmentScheduledSupplies.Where(IsNewGear)
+                    .Select(crate => crate.MarkerItem.Definition.Id).Distinct().Count() < 2; cycle++)
+                    panel.Roster.Advance(210);
+
+                var comms = command.DevelopmentScheduledSupplies.FirstOrDefault(crate =>
+                    crate.MarkerItem?.Definition.Id == "gear.communications");
+                var vision = command.DevelopmentScheduledSupplies.FirstOrDefault(crate =>
+                    crate.MarkerItem?.Definition.Id == EquipmentContent.NightVisionId);
+                Assert.That(comms, Is.Not.Null);
+                Assert.That(vision, Is.Not.Null);
+                Assert.That(comms.MarkerItem.Definition.Level, Is.EqualTo(2));
+                Assert.That(vision.MarkerItem.Definition.Level, Is.EqualTo(2));
+                var member = command.DevelopmentSkillMember;
+                var unit = command.DevelopmentTrainingUnits[0];
+                var commsId = comms.MarkerItem.InstanceId;
+                var visionId = vision.MarkerItem.InstanceId;
+                var visionCrateId = vision.EntityId;
+                Assert.That(unit.Navigation.Agent.Warp(comms.Position), Is.True);
+                Assert.That(comms.Take(member.Inventory, true, unit.transform.position), Is.EqualTo(SupplyActionResult.Collected));
+                Assert.That(member.SupportCooldownFactor, Is.EqualTo(.90d).Within(.0001));
+
+                var snapshot = command.CaptureDevelopmentCheckpoint();
+                var restored = DevelopmentTrainingStore.Decode(DevelopmentTrainingStore.Encode(snapshot));
+                Assert.That(command.CanResumeDevelopmentCheckpoint(restored), Is.True);
+                restored.SupplySchedule.GearCatalog = 0;
+                Assert.That(command.CanResumeDevelopmentCheckpoint(restored), Is.False);
+                Assert.That(command.RestoreDevelopmentCheckpoint(snapshot), Is.Not.Null);
+                member = command.DevelopmentSkillMember;
+                Assert.That(member.Inventory.ActivePassiveItem(ItemEffect.Communications).InstanceId, Is.EqualTo(commsId));
+                Assert.That(member.SupportCooldownFactor, Is.EqualTo(.90d).Within(.0001));
+                var groundVision = command.DevelopmentScheduledSupplies.Single(crate => crate.EntityId == visionCrateId);
+                Assert.That(groundVision.MarkerItem.InstanceId, Is.EqualTo(visionId));
+                unit = command.DevelopmentTrainingUnits[0];
+                Assert.That(unit.Navigation.Agent.Warp(groundVision.Position), Is.True);
+                Assert.That(groundVision.Take(member.Inventory, true, unit.transform.position), Is.EqualTo(SupplyActionResult.Collected));
+                Assert.That(member.NightSightBonus, Is.EqualTo(100f));
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+                Object.Destroy(map);
+                Time.timeScale = previousScale;
+            }
+
+            static bool IsNewGear(SupplyCrate crate) =>
+                crate.MarkerItem?.Definition.Id is "gear.communications" or EquipmentContent.NightVisionId;
+        }
+
+        [UnityTest]
         public IEnumerator ConfiguredTierGatesDriveSupplyAndFarmAndSurviveContinue()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

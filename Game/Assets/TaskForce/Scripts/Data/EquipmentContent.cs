@@ -133,15 +133,17 @@ namespace TaskForce.Rts
         private static readonly IReadOnlyList<ItemDefinition> OtherGearWithNightVision =
             Array.AsReadOnly(OtherGearWithEnhancement.Append(CarriedGear.Single(item => item.Id == NightVisionId)).ToArray());
 
+        internal static IReadOnlyList<ItemDefinition> OtherGearPool(FarmOtherGearVersion version) => version switch
+        {
+            FarmOtherGearVersion.NightVision => OtherGearWithNightVision,
+            FarmOtherGearVersion.Enhancement => OtherGearWithEnhancement,
+            _ => ApprovedOtherGear
+        };
+
         internal static ItemDefinition PickApprovedOtherGear(int requestedLevel, Random choices, Func<string, bool> capped,
             FarmOtherGearVersion version = FarmOtherGearVersion.Approved)
         {
-            var pool = version switch
-            {
-                FarmOtherGearVersion.NightVision => OtherGearWithNightVision,
-                FarmOtherGearVersion.Enhancement => OtherGearWithEnhancement,
-                _ => ApprovedOtherGear
-            };
+            var pool = OtherGearPool(version);
             for (int level = requestedLevel; level >= 1; level--)
             {
                 var eligible = pool.Where(item => item.Level == level && (level != 3 || !capped(item.Id))).ToArray();
