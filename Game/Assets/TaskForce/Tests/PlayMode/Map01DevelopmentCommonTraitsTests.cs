@@ -13,6 +13,109 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentCommonTraitsTests
     {
         [UnityTest]
+        public IEnumerator IsolatedStaticSupportEnergyAuraUsesHighestSourceAndUpdatesHud()
+        {
+            float previousScale = Time.timeScale;
+            var profile = new TraitProfile();
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                string supportRole = DevelopmentRoleCatalog.SupplyScanRoleId;
+                var roles = new[] { MatchCoreRules.EnergySpecialistId, supportRole, supportRole, ClassSkills.Rifleman,
+                    MatchCoreRules.BioEnhancedOperativeId };
+                Assert.That(command.DeployIsolatedRoleRoster(roles, 0, profile), Is.True);
+                yield return null;
+                var encounter = command.ActiveEncounter;
+                var selection = command.GetComponent<UnitSelection>();
+                var input = command.GetComponent<RtsInputController>();
+                var units = command.SquadMembers;
+                var pad = Map01Probe.CampfirePad;
+                for (int i = 0; i < units.Count; i++)
+                    Warp(units[i], pad + Vector3.right * (i * 3));
+                var receiver = units[3];
+                var actor = receiver.GetComponent<Combatant>();
+                double withLeader = actor.RecoveryRate(GrowthAttribute.Energy);
+                Assert.That(actor.ReceivedEnergyAuraAt(Time.timeAsDouble), Is.EqualTo(.5));
+
+                for (int index = 1; index <= 2; index++)
+                {
+                    var source = units[index];
+                    selection.SelectSingle(source, false);
+                    source.Progression.AwardExperience(3000);
+                    for (int rank = 0; rank < 3; rank++)
+                        Assert.That(command.InvestSkill(source, GrowthSkill.Training, rank), Is.EqualTo(InvestmentResult.Applied));
+                    Assert.That(command.InvestSkill(source, GrowthSkill.W, 0), Is.EqualTo(InvestmentResult.Applied));
+                    input.PressSkill(GrowthSkill.W, false);
+                    Assert.That(input.SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                    if (index == 1)
+                        Assert.That(encounter.StaticSupportEnergyRecoveryAt(source, Time.timeAsDouble), Is.Zero);
+                }
+                Assert.That(encounter.StaticSupportEnergyRecoveryAt(receiver, Time.timeAsDouble), Is.EqualTo(.5));
+                Assert.That(actor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(withLeader));
+                Assert.That(actor.TrySpendEnergy(20), Is.True);
+                double beforeRecovery = actor.Energy;
+                actor.Recover(2);
+                Assert.That(actor.Energy, Is.EqualTo(beforeRecovery + 2 * withLeader).Within(.001));
+
+                Assert.That(encounter.TryChangeIsolatedRosterLeader(units[4]), Is.True);
+                selection.SelectSingle(receiver, false);
+                yield return new WaitForSecondsRealtime(.12f);
+                Assert.That(GameObject.Find("ReceivedAuraEnergy"), Is.Not.Null);
+                Assert.That(GameObject.Find("ReceivedAuraHealth"), Is.Not.Null);
+
+                for (int index = 1; index <= 2; index++)
+                    Warp(units[index], pad + Vector3.right * (45 + index * 3));
+                yield return new WaitForSecondsRealtime(.12f);
+                Assert.That(GameObject.Find("ReceivedAuraEnergy"), Is.Null);
+                Assert.That(GameObject.Find("ReceivedAuraHealth"), Is.Not.Null);
+
+                Warp(units[1], pad + Vector3.right * 3);
+                yield return new WaitForSecondsRealtime(.12f);
+                Assert.That(GameObject.Find("ReceivedAuraEnergy"), Is.Not.Null);
+                units[1].gameObject.SetActive(false);
+                yield return new WaitForSecondsRealtime(.12f);
+                Assert.That(GameObject.Find("ReceivedAuraEnergy"), Is.Null);
+                units[1].gameObject.SetActive(true);
+                Warp(units[1], pad + Vector3.right * 3);
+
+                Time.timeScale = 0;
+                Assert.That(encounter.CaptureCheckpoint(out var saved, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(saved)), profile),
+                    Is.EqualTo(CheckpointStatus.Ok));
+                yield return null;
+                encounter = command.ActiveEncounter;
+                receiver = command.SquadMembers[3];
+                actor = receiver.GetComponent<Combatant>();
+                Time.timeScale = 1;
+                command.GetComponent<UnitSelection>().SelectSingle(receiver, false);
+                yield return new WaitForSecondsRealtime(.12f);
+                Assert.That(GameObject.Find("ReceivedAuraEnergy"), Is.Not.Null);
+                double now = Time.timeAsDouble;
+                double end = now + encounter.StaticSupportRemaining(command.SquadMembers[1], now);
+                encounter.AdvanceStaticSupport(end + .01);
+                yield return new WaitForSecondsRealtime(.12f);
+                Assert.That(GameObject.Find("ReceivedAuraEnergy"), Is.Null);
+                Assert.That(GameObject.Find("ReceivedAuraHealth"), Is.Not.Null);
+                Assert.That(actor.RecoveryRate(GrowthAttribute.Energy), Is.EqualTo(withLeader - .5));
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+
+            static void Warp(SquadUnit unit, Vector3 point)
+            {
+                Assert.That(unit.Navigation.TrySpawnPosition(point, 2, out var landing), Is.True);
+                Assert.That(unit.Navigation.Agent.Warp(landing), Is.True);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator IsolatedStaticSupportAndOwnerHudContinueAcrossSelectionAndExpiry()
         {
             float previousScale = Time.timeScale;

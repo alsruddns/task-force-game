@@ -27,7 +27,7 @@ namespace TaskForce.Rts
 
         internal static ReceivedAura ReadMatch(Combatant actor, UnitNavigation navigation, Encounter encounter, double now)
         {
-            if (!actor.CanReceiveMatchEffects) return ReceivedAura.None;
+            if (!actor.isActiveAndEnabled || !actor.CanReceiveMatchEffects) return ReceivedAura.None;
             var point = actor.transform.position;
             bool healthArea = encounter != null && (encounter.CampfireRecoveryAt(point, now) > 0 ||
                 encounter.InstallationRecoveryAt(InstallationKind.FieldInfirmary, point, now) > 0);
@@ -35,7 +35,8 @@ namespace TaskForce.Rts
             return Read(leader, actor.RadioNetworkEffectAt(now).Reduction,
                 healthArea, !actor.NaturalHealthRecoveryBlocked,
                 navigation != null && !navigation.IsSprinting && actor.RestSiteRecovery > 0,
-                actor.ReceivesLeaderDefense(leader), silenced: actor.ActiveSkillSuppressed);
+                actor.ReceivesLeaderDefense(leader), silenced: actor.ActiveSkillSuppressed,
+                receivingEnergy: actor.ReceivedEnergyAuraAt(now) > 0);
         }
 
         internal static ReceivedAura ReadTraining(DevelopmentRoster roster, DevelopmentRosterMember member, SquadUnit unit)
@@ -50,15 +51,16 @@ namespace TaskForce.Rts
             return Read(member.DevelopmentLeaderAura, member.RadioCooldownReduction, healthArea, true,
                 unit.Navigation != null && !unit.Navigation.IsSprinting &&
                     roster.InstallationRecoveryAt(InstallationKind.RestSite, point) > 0,
-                silenced: member.NewSkillsSuppressed);
+                silenced: member.NewSkillsSuppressed, receivingEnergy: roster.UavSupportRecoveryAt(member, roster.Clock) > 0);
         }
 
         internal static ReceivedAura Read(LeaderAura leader, float networkReduction, bool healthArea = false,
-            bool healthAllowed = true, bool recoveringStamina = false, bool receivingDefense = false, bool silenced = false)
+            bool healthAllowed = true, bool recoveringStamina = false, bool receivingDefense = false, bool silenced = false,
+            bool receivingEnergy = false)
         {
             var result = ReceivedAura.None;
             if (healthAllowed && (leader.HealthRecovery > 0 || healthArea)) result |= ReceivedAura.Health;
-            if (leader.EnergyRecovery > 0) result |= ReceivedAura.Energy;
+            if (leader.EnergyRecovery > 0 || receivingEnergy) result |= ReceivedAura.Energy;
             if (leader.Movement > 0) result |= ReceivedAura.Movement;
             if (leader.Sight > 0) result |= ReceivedAura.Sight;
             if (leader.CooldownReduction > 0 || networkReduction > 0) result |= ReceivedAura.Cooldown;

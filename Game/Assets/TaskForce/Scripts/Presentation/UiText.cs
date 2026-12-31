@@ -597,6 +597,8 @@ namespace TaskForce.Rts
             ["SkillStaticSupportTooltip"] = ("One marker · {0:0}s · MP {1} · CD {2:0}s after expiry",
                 "표식 최대 1개 · 지속 {0:0}초 · MP {1} · 종료 후 재사용 {2:0}초"),
             ["SkillStaticSupportDurationTooltip"] = ("W marker duration +{0:0}s", "W 표식 지속시간 +{0:0}초"),
+            ["GrowthStaticSupportB3"] = ("B3 support aura: {0:0}m · MP +{1:0.##}/s",
+                "B3 지원 오라: {0:0}m · MP 자연회복 +{1:0.##}/초"),
             ["GrowthStaticSupportB4"] = ("B4 W cooldown −{0:0}s", "B4 W 재사용 대기 −{0:0}초"),
             ["SkillStaticSupportRemaining"] = ("Support marker {0:0}s", "지원 표식 {0:0}초"),
             ["InstallationTankSupportOwnerVitals"] = ("{0} support · HP {1:0}/{2:0} · MP {3:0}/{4:0}",

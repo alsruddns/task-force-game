@@ -136,10 +136,9 @@ namespace TaskForce.Rts
             foreach (var source in states.Values)
             {
                 if (source == recipient || source.Design?.UavSupport is not { } rules ||
-                    !source.ActiveUavSurvey(now).HasValue || source.Progression.SkillRank(GrowthSkill.Training) < 3 ||
-                    !CanReceiveUavSupport(source)) continue;
-                if ((source.TrainingSupportUnit.transform.position - point).sqrMagnitude <= rules.b3Radius * rules.b3Radius)
-                    best = Math.Max(best, rules.b3EnergyRecovery);
+                    !source.ActiveUavSurvey(now).HasValue || !CanReceiveUavSupport(source)) continue;
+                best = Math.Max(best, rules.EnergyRecoveryAt(source.Progression.SkillRank(GrowthSkill.Training),
+                    source.TrainingSupportUnit.transform.position, point));
             }
             return best;
         }

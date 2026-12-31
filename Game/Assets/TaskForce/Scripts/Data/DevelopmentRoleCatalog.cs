@@ -264,6 +264,9 @@ namespace TaskForce.Rts
 
         internal int CooldownAtTrainingRank(int rank) => cooldown - (rank >= 4 ? b4CooldownReduction : 0);
 
+        internal double EnergyRecoveryAt(int trainingRank, Vector3 center, Vector3 recipient) =>
+            trainingRank >= 3 && (center - recipient).sqrMagnitude <= b3Radius * b3Radius ? b3EnergyRecovery : 0;
+
         internal bool Valid => radius?.Length == GrowthInvestment.Limit && radius.All(value => float.IsFinite(value) && value > 0) &&
             qDurationBonus?.Length == GrowthInvestment.Limit && qDurationBonus.All(value => value >= 0) && duration > 0 &&
             cost >= 0 && cooldown > 0 && b4CooldownReduction >= 0 && b4CooldownReduction <= cooldown &&

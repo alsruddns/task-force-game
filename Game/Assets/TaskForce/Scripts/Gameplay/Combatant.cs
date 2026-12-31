@@ -35,18 +35,21 @@ namespace TaskForce.Rts
         internal LeaderAura ActiveLeaderAura => roleStats.HasValue && EligibleForSupport ? encounter.AuraFor(this) : default;
         internal double LeadershipSkillDamageMultiplier => 1d + ActiveLeaderAura.SkillDamage;
 
-        internal double RecoveryRate(GrowthAttribute attribute) =>
-            RecoveryRateWithoutMedicalKit(attribute) +
+        internal double ReceivedEnergyAuraAt(double now) => EligibleForSupport && isActiveAndEnabled
+            ? System.Math.Max(ActiveLeaderAura.EnergyRecovery, encounter.StaticSupportEnergyRecoveryAt(squadMember, now)) : 0;
+
+        internal double RecoveryRate(GrowthAttribute attribute, double? through = null) =>
+            RecoveryRateWithoutMedicalKit(attribute, through) +
                 (attribute == GrowthAttribute.Health
                     ? MedicalKitRecoveryAt(Time.timeAsDouble) + (bioRecoveryWindow.IsActive(Time.timeAsDouble) ? bioRecoveryRate : 0) +
                         (traits?.LastStandRecoveryRate(Time.timeAsDouble) ?? 0)
                     : 0);
 
-        private double RecoveryRateWithoutMedicalKit(GrowthAttribute attribute) =>
+        private double RecoveryRateWithoutMedicalKit(GrowthAttribute attribute, double? through = null) =>
             MatchCoreRules.RecoveryPerSecond + (progression?.RecoveryBonus(attribute) ?? 0) +
             (attribute == GrowthAttribute.Energy
                 ? (squadMember?.Inventory?.EnergyPackBonuses.Recovery ?? 0) + ClassSkills.RecoveryBonus(ClassRole, ClassRank(GrowthSkill.Training)) +
-                    RolePassives.EnergyRecovery + IsolatedTrainingEnergyRecovery + ActiveLeaderAura.EnergyRecovery +
+                    RolePassives.EnergyRecovery + IsolatedTrainingEnergyRecovery + ReceivedEnergyAuraAt(through ?? Time.timeAsDouble) +
                     (traits?.EquippedBalanceValue(CommonTrait.EnergyCirculation, 0) ?? 0)
                 : ActiveLeaderAura.HealthRecovery + MedicRecoveryAt(Time.timeAsDouble).Rate + RolePassives.HealthRecovery +
                     (traits?.EquippedBalanceValue(CommonTrait.SteelHeart, 2) ?? 0) +
@@ -742,7 +745,7 @@ namespace TaskForce.Rts
                         MedicalKitRecoveryDuring(now - seconds, now) + (traits?.LastStandRecoveryDuring(now - seconds, now) ?? 0));
                 health = System.Math.Min(Maximum, health + bioRecoveryWindow.RecoveryDuring(now - seconds, now,
                     ClassSkills.BioRecoveryDuration, bioRecoveryRate));
-                double energyRecovery = RecoveryRate(GrowthAttribute.Energy);
+                double energyRecovery = RecoveryRate(GrowthAttribute.Energy, now);
                 double energySpent = 0;
                 if (BioProtectionActive)
                 {

@@ -46,6 +46,23 @@ namespace TaskForce.Rts
             return 0;
         }
 
+        internal double StaticSupportEnergyRecoveryAt(SquadUnit recipient, double now)
+        {
+            if (!IsolatedRoleRoster || MatchEnded || staticSupport.Count == 0 ||
+                recipient == null || !recipient.isActiveAndEnabled || recipient.HasExtracted) return 0;
+            var rules = ClassSkills.StaticSupportRules;
+            double best = 0;
+            foreach (var marker in staticSupport)
+            {
+                var owner = marker.Owner;
+                if (marker.ExpiresAt <= now || owner == null || owner == recipient || !owner.isActiveAndEnabled ||
+                    owner.HasExtracted || !owner.TryGetComponent<Combatant>(out var source) || !source.Alive) continue;
+                best = Math.Max(best, rules.EnergyRecoveryAt(owner.Progression.SkillRank(GrowthSkill.Training),
+                    owner.transform.position, recipient.transform.position));
+            }
+            return best;
+        }
+
         internal void ReadStaticSupportMarkers(List<Vector3> points, double now)
         {
             points.Clear();
