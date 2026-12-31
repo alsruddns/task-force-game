@@ -172,6 +172,12 @@ namespace TaskForce.Rts
             ["SaveSlotDetails"] = ("Map01  |  {0}  |  {1}  |  {2} alive  |  {3}", "Map01  |  {0}  |  {1}  |  생존 {2}명  |  {3}"),
             ["SaveLoadBackup"] = ("Use backup", "백업 사용"),
             ["SaveResumedFromBackup"] = ("Resumed from backup.", "백업 저장으로 이어했습니다."),
+            ["SaveResumedMovementNotice"] = ("Resumed. {0}", "이어하기 · {0}"),
+            ["SaveBackupMovementNotice"] = ("Backup resumed. {0}", "백업으로 이어하기 · {0}"),
+            ["CheckpointMoveInvalidDestination"] = ("{0} stopped: destination unavailable.", "{0} 이동 취소 · 목적지 이용 불가"),
+            ["CheckpointMoveNoRoute"] = ("{0} stopped: no walkable route.", "{0} 이동 취소 · 이동 가능한 경로 없음"),
+            ["CheckpointMoveBlocked"] = ("{0} stopped: unable to move.", "{0} 이동 취소 · 현재 상태에서 이동 불가"),
+            ["CheckpointMoveOtherMembers"] = (" +{0} other members stopped.", " · 외 {0}명 이동 취소"),
             ["SaveResumedFromBackupPickupSkipped"] = ("Backup resumed. Pickup skipped.", "백업으로 이어하기 · 습득 예약 취소"),
             ["SaveLoad"] = ("Continue", "이어하기"),
             ["SavePrevious"] = ("Previous", "이전"),
@@ -1663,6 +1669,20 @@ namespace TaskForce.Rts
             double cooldown = run.Seconds(trait, now);
             string caption = cooldown > 0 ? Get("TraitCooldown", title, Math.Ceiling(cooldown)) : title;
             return trait == CommonTrait.Escape && critical ? Get("TraitEscapeCritical", caption) : caption;
+        }
+
+        internal static string CheckpointMoveNotice(IReadOnlyList<(string Id, string Name, CheckpointMoveIssue Issue)> moves)
+        {
+            if (moves.Count == 0) return "";
+            var first = moves[0];
+            string key = first.Issue switch
+            {
+                CheckpointMoveIssue.InvalidDestination => "CheckpointMoveInvalidDestination",
+                CheckpointMoveIssue.Blocked => "CheckpointMoveBlocked",
+                _ => "CheckpointMoveNoRoute"
+            };
+            string notice = Get(key, first.Name);
+            return moves.Count > 1 ? notice + Get("CheckpointMoveOtherMembers", moves.Count - 1) : notice;
         }
 
         internal static bool KoreanAvailable => KoreanFont != null;

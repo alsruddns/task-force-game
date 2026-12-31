@@ -367,8 +367,16 @@ namespace TaskForce.Rts
 
         internal void ShowPassageStatus(string key) => ShowStatus(key);
 
+        internal void ShowSkippedCheckpointMoves()
+        {
+            bool pickupSkipped = statusKey == "SupplyRestoreSkipped";
+            ShowStatus("SaveResumedMovementNotice", pickupSkipped);
+        }
+
         internal void ShowBackupResumeStatus() =>
-            ShowStatus(statusKey == "PickupRestoreSkipped" ? "SaveResumedFromBackupPickupSkipped" : "SaveResumedFromBackup");
+            ShowStatus(statusKey == "SaveResumedMovementNotice" ? "SaveBackupMovementNotice" :
+                statusKey == "SupplyRestoreSkipped" ? "SaveResumedFromBackupPickupSkipped" : "SaveResumedFromBackup",
+                statusArguments);
 
         internal void ShowGeneralJumpResult(bool landed, bool coolingDown) =>
             ShowStatus(landed ? "JumpCompleted" : coolingDown ? "JumpNotReady" : "JumpLandingUnavailable");
@@ -402,7 +410,11 @@ namespace TaskForce.Rts
                 if (!TryShowInstallationWork(force || shownSupport.HasValue))
                 {
                     if (force || shownSupport.HasValue || shownInstallationWork.HasValue)
-                        statusText.text = UiText.Get(statusKey, statusArguments);
+                        statusText.text = statusKey is "SaveResumedMovementNotice" or "SaveBackupMovementNotice"
+                            ? UiText.Get(statusKey, UiText.CheckpointMoveNotice(command.SkippedCheckpointMoves)) +
+                                (statusArguments is { Length: > 0 } && statusArguments[0] is true
+                                    ? " · " + UiText.Get("SupplyRestoreSkipped") : "")
+                            : UiText.Get(statusKey, statusArguments);
                     shownInstallationWork = null;
                 }
                 shownSupport = null;

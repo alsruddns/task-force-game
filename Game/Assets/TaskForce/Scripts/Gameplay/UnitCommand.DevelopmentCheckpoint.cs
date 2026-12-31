@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using UnityEngine;
-using UnityEngine.AI;
 
 namespace TaskForce.Rts
 {
@@ -51,6 +50,7 @@ namespace TaskForce.Rts
             if (BeginDevelopmentTraining(restored) && developmentEnvironmentParts.Restore(saved.EnvironmentParts, saved.IncludesPassageStates) &&
                 ApplyDevelopmentPose(saved) && ApplyDevelopmentInstallations() && RestoreDevelopmentScoutMarkers())
             {
+                RestoreDevelopmentMovement(saved);
                 RestoreManualAid(saved.ManualAid);
                 return restored;
             }
@@ -61,6 +61,7 @@ namespace TaskForce.Rts
                 ApplyDevelopmentInstallations())
             {
                 RestoreDevelopmentScoutMarkers();
+                RestoreDevelopmentMovement(previousSnapshot);
                 RestoreManualAid(previousSnapshot.ManualAid);
             }
             return null;
@@ -99,18 +100,6 @@ namespace TaskForce.Rts
             // Recompute proximity-dependent stats from the restored poses before replaying movement.
             RefreshDevelopmentNavigationStats();
 
-            for (int i = 0; i < trainingUnits.Count; i++)
-            {
-                var movement = trainingUnits[i].Navigation;
-                var row = saved.Members[i];
-                if (!row.Moving) continue;
-                var path = new NavMeshPath();
-                if (movement.TryPlan(row.Destination, path))
-                    movement.TryApply(row.Destination, path, fromQueue: false,
-                        closeContact: TrainingExpedition?.IsApproaching(row.Id) == true,
-                        ordinaryTravel: row.AutomaticPickupTravel);
-            }
-
             selection.RestoreGroups(saved.Groups, id => trainingUnits.Find(unit =>
                 DevelopmentRoster.DevelopmentMemberKey(unit.DeploymentMember.Id) == id));
             selection.Clear();
@@ -124,6 +113,20 @@ namespace TaskForce.Rts
             }
             SetDevelopmentTrainingPaused(saved.Paused);
             return true;
+        }
+
+        private void RestoreDevelopmentMovement(DevelopmentTrainingCheckpoint saved)
+        {
+            skippedCheckpointMoves.Clear();
+            for (int i = 0; i < trainingUnits.Count; i++)
+            {
+                var row = saved.Members[i];
+                if (!row.Moving) continue;
+                var unit = trainingUnits[i];
+                var issue = RestoreCheckpointMove(unit.Navigation, row.Destination, DevelopmentSupplyFloors,
+                    row.AutomaticPickupTravel, closeContact: TrainingExpedition?.IsApproaching(row.Id) == true);
+                if (issue != CheckpointMoveIssue.None) ReportSkippedCheckpointMove(unit, issue);
+            }
         }
     }
 }

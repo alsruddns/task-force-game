@@ -27,6 +27,7 @@ namespace TaskForce.Rts
         internal bool ResumeSelectedTrainingCheckpoint(DevelopmentTrainingStore store) =>
             ImportTrainingCheckpoint(store, checkpointFileId);
         internal bool TrainingCheckpointFieldFocused { get; private set; }
+        internal string TrainingCheckpointMessage => message;
 
         internal bool SaveSessionCheckpoint()
         {
@@ -48,7 +49,7 @@ namespace TaskForce.Rts
         internal bool ImportTrainingCheckpoint(DevelopmentTrainingStore store, string id) =>
             RestoreTrainingCheckpoint(store?.Import(id));
 
-        private bool RestoreTrainingCheckpoint(DevelopmentTrainingCheckpoint checkpoint)
+        internal bool RestoreTrainingCheckpoint(DevelopmentTrainingCheckpoint checkpoint)
         {
             if (checkpoint == null)
             {
@@ -64,7 +65,9 @@ namespace TaskForce.Rts
             roster = restored;
             investmentOwner = null;
             ResetTrainingExperienceInput();
-            message = Local("체크포인트를 복원했습니다.", "Checkpoint restored.");
+            message = command.SkippedCheckpointMoves.Count == 0
+                ? Local("체크포인트를 복원했습니다.", "Checkpoint restored.")
+                : UiText.Get("SaveResumedMovementNotice", UiText.CheckpointMoveNotice(command.SkippedCheckpointMoves));
             return true;
         }
 

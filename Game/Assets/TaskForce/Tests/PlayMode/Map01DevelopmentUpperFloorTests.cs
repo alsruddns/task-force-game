@@ -10,6 +10,183 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentUpperFloorTests
     {
         [UnityTest]
+        public IEnumerator IsolatedResumeExplainsInvalidPaidMoveWithoutCancellingOtherMembers()
+        {
+            var profile = new TraitProfile();
+            float previousScale = Time.timeScale;
+            RtsPrototypeSettings fixture = null;
+            var settingsField = typeof(UnitCommand).GetField("settings",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01Floors");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                fixture = Object.Instantiate((RtsPrototypeSettings)settingsField.GetValue(command));
+                fixture.enableRoaming = fixture.enableEvacuation = true;
+                settingsField.SetValue(command, fixture);
+                Assert.That(command.DeployIsolatedRoleRoster(
+                    new[] { MatchCoreRules.InfiltrationSpecialistId, ClassSkills.Rifleman }, 0, profile), Is.True);
+                yield return null;
+
+                var traveler = command.SquadMembers[0];
+                var teammate = command.SquadMembers[1];
+                var actor = traveler.GetComponent<Combatant>();
+                var ramp = GameObject.Find("F1 to F2").GetComponent<BoxCollider>();
+                Vector3 a = RampEnd(ramp, -1), b = RampEnd(ramp, 1);
+                var deck = GameObject.Find("F2 Deck").GetComponent<Collider>();
+                var upper = new Vector3(deck.bounds.center.x, deck.bounds.max.y, deck.bounds.center.z);
+                Assert.That(traveler.Navigation.TrySpawnPosition(a.y < b.y ? a : b, 2, out var origin), Is.True);
+                Assert.That(traveler.Navigation.Agent.Warp(origin), Is.True);
+                Assert.That(teammate.Navigation.Agent.Warp(upper + Vector3.right * 5), Is.True);
+                var selection = command.GetComponent<UnitSelection>();
+                selection.SelectSingle(teammate, false);
+                Assert.That(command.MoveSelected(upper).MovedCount, Is.EqualTo(1));
+                var teammateDestination = teammate.Navigation.Destination;
+                selection.SelectSingle(traveler, false);
+                var skill = command.ActiveDefinition(GrowthSkill.E);
+                Assert.That(command.InvestSkill(traveler, GrowthSkill.E, 0), Is.EqualTo(InvestmentResult.Applied));
+                var input = command.GetComponent<RtsInputController>();
+                double startingMp = actor.Energy;
+                input.PressSkill(GrowthSkill.E, false);
+                Assert.That(input.SubmitAimedSkill(new SkillTarget(upper)), Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.Energy, Is.EqualTo(startingMp - 40));
+                selection.SelectSingle(teammate, true);
+
+                Time.timeScale = 0;
+                Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var saved, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var fixtureSave = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(saved));
+                fixtureSave.squad.members[0].destination += Vector3.up * 20;
+                Vector3 teammatePosition = teammate.transform.position;
+                yield return SceneManager.LoadSceneAsync("Map01Floors");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                settingsField.SetValue(command, fixture);
+                Assert.That(command.ResumeIsolatedRoleRoster(fixtureSave, profile), Is.EqualTo(CheckpointStatus.Ok));
+
+                traveler = command.SquadMembers[0];
+                teammate = command.SquadMembers[1];
+                actor = traveler.GetComponent<Combatant>();
+                Assert.That(traveler.Navigation.HasDestination, Is.False);
+                Assert.That(actor.Current, Is.EqualTo(Order.Stop));
+                Assert.That(actor.Energy, Is.EqualTo(startingMp - 40));
+                Assert.That(traveler.SkillOrders.Read(skill, Time.timeAsDouble).Seconds, Is.EqualTo(45).Within(.02));
+                Assert.That(command.SkippedCheckpointMoves.Count, Is.EqualTo(1));
+                Assert.That(command.SkippedCheckpointMoves[0].Issue, Is.EqualTo(CheckpointMoveIssue.InvalidDestination));
+                Assert.That(traveler.transform.position, Is.EqualTo(origin));
+                Assert.That(Vector3.Distance(teammate.transform.position, teammatePosition), Is.LessThan(.05f));
+                Assert.That(command.FloorRules.FloorAt(traveler.transform.position), Is.EqualTo(1));
+                Assert.That(command.FloorRules.FloorAt(teammate.transform.position), Is.EqualTo(2));
+                Assert.That(teammate.Navigation.HasDestination, Is.True);
+                Assert.That(teammate.Navigation.Destination, Is.EqualTo(teammateDestination));
+                Assert.That(command.GetComponent<UnitSelection>().Selected.Count, Is.EqualTo(2));
+                string notice = UiText.CheckpointMoveNotice(command.SkippedCheckpointMoves);
+                Assert.That(GameObject.Find("Status").GetComponent<UnityEngine.UI.Text>().text, Does.Contain(notice));
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+                if (fixture != null) Object.Destroy(fixture);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator QaResumeReportsUnavailableRouteAndKeepsOtherMoveAndSelection()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01Floors");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            Object.Destroy(command.GetComponent<FormationPanel>());
+            yield return null;
+            var panel = command.OpenDevelopmentRoster();
+            NavMeshDataInstance isolatedSurface = default;
+            NavMeshData surfaceData = null;
+            GameObject surfaceObject = null;
+            try
+            {
+                Assert.That(panel.Roster.Add(MatchCoreRules.InfiltrationSpecialistId), Is.EqualTo(FormationIssue.None));
+                var member = panel.Roster.Selected;
+                Assert.That(member.Invest(GrowthSkill.E), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(panel.Roster.Add(ClassSkills.Rifleman), Is.EqualTo(FormationIssue.None));
+                Assert.That(panel.TryStartTraining(), Is.True);
+
+                var traveler = command.DevelopmentTrainingUnits[0];
+                var teammate = command.DevelopmentTrainingUnits[1];
+                var ramp = GameObject.Find("F1 to F2").GetComponent<BoxCollider>();
+                Vector3 a = RampEnd(ramp, -1), b = RampEnd(ramp, 1);
+                var deck = GameObject.Find("F2 Deck").GetComponent<Collider>();
+                var upper = new Vector3(deck.bounds.center.x, deck.bounds.max.y, deck.bounds.center.z);
+                Assert.That(traveler.Navigation.TrySpawnPosition(a.y < b.y ? a : b, 2, out var origin), Is.True);
+                Assert.That(traveler.Navigation.Agent.Warp(origin), Is.True);
+                Assert.That(teammate.Navigation.Agent.Warp(upper + Vector3.right * 5), Is.True);
+                command.SelectDevelopmentMember(teammate.DeploymentMember);
+                Assert.That(command.MoveSelected(upper).MovedCount, Is.EqualTo(1));
+                var teammateDestination = teammate.Navigation.Destination;
+                var teammatePosition = teammate.transform.position;
+
+                command.SelectDevelopmentMember(traveler.DeploymentMember);
+                double startingMp = member.Energy;
+                Assert.That(command.BeginDevelopmentSupport(GrowthSkill.E), Is.True);
+                Assert.That(command.ConfirmDevelopmentSupport(upper), Is.True);
+                Assert.That(member.Energy, Is.EqualTo(startingMp - 40));
+                command.GetComponent<UnitSelection>().SelectSingle(teammate, true);
+
+                var islandCenter = upper + Vector3.up * 20;
+                surfaceObject = new GameObject("Disconnected test floor") { layer = LayerMask.NameToLayer("Ground") };
+                surfaceObject.transform.position = islandCenter - Vector3.up * .5f;
+                var size = new Vector3(12, 1, 12);
+                surfaceObject.AddComponent<BoxCollider>().size = size;
+                JsonUtility.FromJsonOverwrite("{\"floor\":2}", surfaceObject.AddComponent<MapFloorSurface>());
+                Physics.SyncTransforms();
+                var source = new NavMeshBuildSource
+                {
+                    shape = NavMeshBuildSourceShape.Box,
+                    size = size,
+                    transform = surfaceObject.transform.localToWorldMatrix
+                };
+                var buildSettings = NavMesh.GetSettingsByID(traveler.Navigation.Agent.agentTypeID);
+                surfaceData = NavMeshBuilder.BuildNavMeshData(buildSettings,
+                    new System.Collections.Generic.List<NavMeshBuildSource> { source },
+                    new Bounds(Vector3.zero, new Vector3(20, 8, 20)), islandCenter, Quaternion.identity);
+                Assert.That(surfaceData, Is.Not.Null);
+                isolatedSurface = NavMesh.AddNavMeshData(surfaceData);
+                Assert.That(traveler.Navigation.TrySpawnPosition(islandCenter, .35f, out var isolatedDestination), Is.True);
+                Assert.That(command.FloorRules.FloorAt(isolatedDestination), Is.EqualTo(2));
+                Assert.That(traveler.Navigation.TryPlan(isolatedDestination, new NavMeshPath()), Is.False);
+
+                var saved = command.CaptureDevelopmentCheckpoint();
+                saved.Members[0].Destination = isolatedDestination;
+                Assert.That(panel.RestoreTrainingCheckpoint(saved), Is.True);
+
+                traveler = command.DevelopmentTrainingUnits[0];
+                teammate = command.DevelopmentTrainingUnits[1];
+                member = panel.Roster.StateFor(traveler.DeploymentMember);
+                Assert.That(traveler.Navigation.HasDestination, Is.False);
+                Assert.That(member.Energy, Is.EqualTo(startingMp - 40));
+                Assert.That(member.ReadSkill(GrowthSkill.E).Cooldown, Is.EqualTo(45).Within(.02));
+                Assert.That(command.SkippedCheckpointMoves.Count, Is.EqualTo(1));
+                Assert.That(command.SkippedCheckpointMoves[0].Issue, Is.EqualTo(CheckpointMoveIssue.NoRoute));
+                Assert.That(panel.TrainingCheckpointMessage, Does.Contain(UiText.CheckpointMoveNotice(command.SkippedCheckpointMoves)));
+                Assert.That(traveler.transform.position, Is.EqualTo(origin));
+                Assert.That(Vector3.Distance(teammate.transform.position, teammatePosition), Is.LessThan(.05f));
+                Assert.That(command.FloorRules.FloorAt(traveler.transform.position), Is.EqualTo(1));
+                Assert.That(command.FloorRules.FloorAt(teammate.transform.position), Is.EqualTo(2));
+                Assert.That(teammate.Navigation.HasDestination, Is.True);
+                Assert.That(teammate.Navigation.Destination, Is.EqualTo(teammateDestination));
+                Assert.That(command.GetComponent<UnitSelection>().Selected.Count, Is.EqualTo(2));
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                if (isolatedSurface.valid) isolatedSurface.Remove();
+                if (surfaceData != null) Object.Destroy(surfaceData);
+                if (surfaceObject != null) Object.Destroy(surfaceObject);
+                Object.Destroy(panel);
+                Time.timeScale = 1;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator IsolatedFloorSkillUsesMapInputAndResumesPaidAuthoredRoute()
         {
             var profile = new TraitProfile();

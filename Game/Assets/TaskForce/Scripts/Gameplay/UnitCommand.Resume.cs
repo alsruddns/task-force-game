@@ -4,12 +4,16 @@ using UnityEngine;
 
 namespace TaskForce.Rts
 {
+    internal enum CheckpointMoveIssue { None, InvalidDestination, NoRoute, Blocked }
+
     public sealed partial class UnitCommand
     {
         private bool restoreAttempted;
         private bool skippedPickupDuringRestore;
         private readonly List<string> skippedCheckpointOrders = new();
         internal IReadOnlyList<string> SkippedCheckpointOrders => skippedCheckpointOrders;
+        private readonly List<(string Id, string Name, CheckpointMoveIssue Issue)> skippedCheckpointMoves = new();
+        internal IReadOnlyList<(string Id, string Name, CheckpointMoveIssue Issue)> SkippedCheckpointMoves => skippedCheckpointMoves;
 
         internal void ReportSkippedCheckpointOrder(string unit, string kind) =>
             skippedCheckpointOrders.Add($"{unit}: {kind}: InvalidTarget");
@@ -74,6 +78,7 @@ namespace TaskForce.Rts
                 RestoreManualAid(saved.manualAid);
                 if (skippedPickupDuringRestore)
                     TargetedSupplyChanged?.Invoke(SupplyActionResult.PickupRestoreSkipped);
+                if (skippedCheckpointMoves.Count > 0) FindFirstObjectByType<PrototypeHud>()?.ShowSkippedCheckpointMoves();
                 return CheckpointStatus.Ok;
             }
             catch (InvalidOperationException error)
@@ -110,20 +115,41 @@ namespace TaskForce.Rts
             var queue = unit.SkillOrders;
             var movementFloors = FloorRules ?? encounter.PlacementFloors;
             var deferred = saved.DeferredOrders;
-            if (saved.hasDestination && (deferred.Length == 0 || deferred[0].stage != 1) &&
-                !RestorePath(unit.Navigation, saved.destination, ordinaryTravel: saved.automaticPickupTravel,
-                    validateMovePoint: saved.order == Order.Move))
+            if (saved.hasDestination && (deferred.Length == 0 || deferred[0].stage != 1))
             {
-                unit.GetComponent<Combatant>().ApplyOrder(Order.Stop, null);
-                skippedCheckpointOrders.Add($"{unit.UnitId}: move: NoPath");
+                if (saved.order == Order.Move)
+                {
+                    var issue = RestoreCheckpointMove(unit.Navigation, saved.destination, movementFloors, saved.automaticPickupTravel);
+                    if (issue != CheckpointMoveIssue.None)
+                    {
+                        unit.GetComponent<Combatant>().ApplyOrder(Order.Stop, null);
+                        ReportSkippedCheckpointMove(unit, issue);
+                    }
+                }
+                else if (!RestorePath(unit.Navigation, saved.destination))
+                {
+                    unit.GetComponent<Combatant>().ApplyOrder(Order.Stop, null);
+                    skippedCheckpointOrders.Add($"{unit.UnitId}: move: NoPath");
+                }
             }
             foreach (var row in deferred)
             {
-                if (row.kind == "move" && !TryResolveMovePoint(unit.Navigation, row.point, out _))
+                bool ordinaryMove = row.kind == "move";
+                bool restoredMove = false;
+                if (ordinaryMove)
                 {
-                    if (row.stage == 1) unit.GetComponent<Combatant>().ApplyOrder(Order.Stop, null);
-                    ReportSkippedCheckpointOrder(unit.UnitId, row.kind);
-                    continue;
+                    var issue = !TryResolveCheckpointMovePoint(unit.Navigation, row.point, movementFloors, out _)
+                        ? CheckpointMoveIssue.InvalidDestination
+                        : row.stage != 1 ? CheckpointMoveIssue.None
+                        : !saved.hasDestination ? CheckpointMoveIssue.NoRoute
+                        : RestoreCheckpointMove(unit.Navigation, saved.destination, movementFloors, saved.automaticPickupTravel);
+                    if (issue != CheckpointMoveIssue.None)
+                    {
+                        if (row.stage == 1) unit.GetComponent<Combatant>().ApplyOrder(Order.Stop, null);
+                        ReportSkippedCheckpointMove(unit, issue);
+                        continue;
+                    }
+                    restoredMove = row.stage == 1;
                 }
                 var skill = SkillCatalog.Assigned(saved.role, row.skill);
                 if (row.kind == "skill" && skill == null)
@@ -146,15 +172,14 @@ namespace TaskForce.Rts
                     groundPickupContact;
                 float pointContactRadius = objective != null ? encounter.ObjectiveContactRange : evacuation.BoardingRadius;
                 bool pointApproach = row.kind is "boarding" or "objective";
-                bool resumedPath = row.stage == 1 && saved.hasDestination &&
+                bool resumedPath = restoredMove || (!ordinaryMove && row.stage == 1 && saved.hasDestination &&
                     (!pointApproach || (pointContact != null &&
                         (saved.destination - row.point).sqrMagnitude <= pointContactRadius * pointContactRadius &&
                         encounter.SameSupportFloor(saved.destination, row.point) &&
                         unit.Navigation.CanReachDirectlyFrom(saved.destination, row.point))) &&
                     (!groundPickupContact || unit.Navigation.CanReachDirectlyFrom(saved.destination, supply.Position)) &&
                     (!allySupportContact || CanResumeAllyApproach(encounter, unit, skill, ally, saved.destination)) &&
-                    RestorePath(unit.Navigation, saved.destination, contact, row.kind == "move" && saved.automaticPickupTravel,
-                        validateMovePoint: row.kind == "move");
+                    RestorePath(unit.Navigation, saved.destination, contact));
                 if (!queue.RestoreRequest(row, now, ally, monster, structure, supply,
                     (point, radius) => TryQueuedMove(unit.Navigation, point, radius, contact, ordinaryTravel: row.kind == "move",
                         movementFloors: row.kind == "move" ? movementFloors : null),
@@ -173,24 +198,45 @@ namespace TaskForce.Rts
                 }
             }
 
-            bool TryResolveMovePoint(UnitNavigation navigation, Vector3 requested, out Vector3 destination)
+            static bool RestorePath(UnitNavigation navigation, Vector3 destination, bool contact = false)
             {
-                destination = default;
-                return mapPreview.Bounds.Contains(MapRoute.Flat(requested)) &&
-                    navigation.TrySpawnPosition(requested, settings.MovementSettings.sampleRadius, out destination) &&
-                    mapPreview.Bounds.Contains(MapRoute.Flat(destination)) &&
-                    (movementFloors == null || movementFloors.AllowsMoveSnap(requested, destination));
-            }
-
-            bool RestorePath(UnitNavigation navigation, Vector3 destination, bool contact = false,
-                bool ordinaryTravel = false, bool validateMovePoint = false)
-            {
-                if (validateMovePoint && !TryResolveMovePoint(navigation, destination, out destination)) return false;
                 var path = new UnityEngine.AI.NavMeshPath();
                 return navigation.TryPlan(destination, path) &&
-                    navigation.TryApply(destination, path, fromQueue: true, closeContact: contact,
-                        restoring: true, ordinaryTravel: ordinaryTravel);
+                    navigation.TryApply(destination, path, fromQueue: true, closeContact: contact, restoring: true);
             }
+        }
+
+        private bool TryResolveCheckpointMovePoint(UnitNavigation navigation, Vector3 requested, MapFloorRules floors,
+            out Vector3 destination)
+        {
+            destination = default;
+            return mapPreview.Bounds.Contains(MapRoute.Flat(requested)) &&
+                navigation.TrySpawnPosition(requested, settings.MovementSettings.sampleRadius, out destination) &&
+                mapPreview.Bounds.Contains(MapRoute.Flat(destination)) &&
+                (floors == null || floors.AllowsMoveSnap(requested, destination));
+        }
+
+        private CheckpointMoveIssue RestoreCheckpointMove(UnitNavigation navigation, Vector3 requested, MapFloorRules floors,
+            bool ordinaryTravel, bool closeContact = false)
+        {
+            if (navigation.ActionBlocked) return CheckpointMoveIssue.Blocked;
+            if (!TryResolveCheckpointMovePoint(navigation, requested, floors, out var destination))
+                return CheckpointMoveIssue.InvalidDestination;
+            var path = new UnityEngine.AI.NavMeshPath();
+            if (!navigation.TryPlan(destination, path) ||
+                !navigation.TryApply(destination, path, fromQueue: true, closeContact: closeContact,
+                    restoring: true, ordinaryTravel: ordinaryTravel)) return CheckpointMoveIssue.NoRoute;
+            return CheckpointMoveIssue.None;
+        }
+
+        private void ReportSkippedCheckpointMove(SquadUnit unit, CheckpointMoveIssue issue)
+        {
+            if (!DevelopmentTrainingActive)
+                skippedCheckpointOrders.Add($"{unit.UnitId}: move: {issue}");
+            string id = DevelopmentTrainingActive
+                ? DevelopmentRoster.DevelopmentMemberKey(unit.DeploymentMember.Id) : unit.UnitId;
+            if (!skippedCheckpointMoves.Exists(row => row.Id == id))
+                skippedCheckpointMoves.Add((id, unit.DeploymentMember?.Name ?? unit.name, issue));
         }
     }
 }
