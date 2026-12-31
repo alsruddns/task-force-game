@@ -7,6 +7,51 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01MonsterDesignCatalogTests
     {
         [Test]
+        public void MonsterManaUsesApprovedCostsAndPreservesZeroAcrossCheckpoint()
+        {
+            foreach (var (id, maximum, cost, cooldown) in new[]
+            {
+                ("hunter", 150, 60, 60), ("reaper", 150, 60, 60), ("titan", 250, 80, 80),
+                ("hive-mother", 250, 60, 60), ("colossus", 250, 60, 60),
+                ("leviathan", 250, 90, 90), ("mentalis", 250, 90, 90)
+            })
+            {
+                var profile = MonsterManaProfile.For(id);
+                Assert.That((profile.Maximum, profile.Cost, profile.Cooldown), Is.EqualTo((maximum, cost, cooldown)), id);
+                var mana = new MonsterMana(profile);
+                Assert.That(mana.Current, Is.EqualTo(50), id);
+                mana.Recover(cost - 51);
+                Assert.That(mana.TrySpend(), Is.False, id);
+                mana.Recover(0);
+                Assert.That(mana.Current, Is.EqualTo(cost - 1), id);
+                mana.Recover(1);
+                Assert.That(mana.TrySpend(), Is.True, id);
+                Assert.That(mana.TrySpend(), Is.False, id);
+
+                var saved = new MonsterCheckpoint
+                {
+                    usesCatalog = true, definition = id, monsterManaRecorded = true, monsterMana = mana.Current
+                };
+                var resumed = UnityEngine.JsonUtility.FromJson<MonsterCheckpoint>(UnityEngine.JsonUtility.ToJson(saved));
+                Assert.That(resumed.ValidMonsterMana, Is.True, id);
+                Assert.That(mana.Restore(resumed.monsterManaRecorded, resumed.monsterMana), Is.True, id);
+                Assert.That(mana.Current, Is.Zero, id);
+                mana.Recover(maximum + 1);
+                Assert.That(mana.Current, Is.EqualTo(maximum), id);
+                Assert.That(mana.Restore(true, maximum + 1), Is.False, id);
+                Assert.That(mana.Restore(false, 0), Is.True, id);
+                Assert.That(mana.Current, Is.EqualTo(50), id);
+            }
+
+            var passive = new MonsterMana(MonsterManaProfile.For(Map01MonsterDesignCatalog.StormWyvernId));
+            passive.Recover(120);
+            Assert.That(passive.Current, Is.Zero);
+            Assert.That(passive.TrySpend(), Is.False);
+            Assert.That(Map01MonsterDesignCatalog.LeapMovement("reaper")?.Cooldown, Is.EqualTo(60));
+            Assert.That(Map01MonsterDesignCatalog.LeapMovement("colossus")?.Cooldown, Is.EqualTo(60));
+        }
+
+        [Test]
         public void ConcealmentRevealRadiusIsPublishedOnlyForTheTwoApprovedCreatureIds()
         {
             var expected = new[] { "mutant-hound", "mutant-bat" };

@@ -50,6 +50,9 @@ namespace TaskForce.Rts
         public double Shield => shield.Current;
         public double MaximumShield => shield.Maximum;
         internal MonsterDefinition Monster { get; private set; }
+        private MonsterMana monsterMana;
+        internal bool CanSpendMonsterMana => monsterMana.CanSpend;
+        internal bool TrySpendMonsterMana() => monsterMana.TrySpend();
         internal string SizeTypeId => Monster == null ? stats.sizeTypeId : Monster.SizeTypeId;
         internal string DefenseTypeId => Monster == null ? stats.defenseTypeId : Monster.DefenseTypeId;
         private float EnemySpeed => Monster?.Speed ?? encounter.Config.speed;
@@ -235,6 +238,7 @@ namespace TaskForce.Rts
             agent = GetComponent<NavMeshAgent>();
             stats = Enemy ? owner.Config.infected : owner.Config.soldier;
             Monster = Enemy ? monster : null;
+            monsterMana = new MonsterMana(MonsterManaProfile.For(Monster?.Id));
             StealthDetectionRadius = Enemy && Monster == null ? stats.stealthDetectionRadius : 0;
             creatureNavigation = Enemy ? GetComponent<CreatureNavigation>() : null;
             squadMember = Enemy ? null : GetComponent<SquadUnit>();
@@ -667,6 +671,7 @@ namespace TaskForce.Rts
                 if (Enemy)
                 {
                     double movementNow = Time.timeAsDouble;
+                    monsterMana.Recover(Time.deltaTime);
                     AdvanceAutomaticCreatureMovementEffects(movementNow);
                     AdvanceEnemyMovementStatuses(movementNow);
                     AdvanceCreatureVisibility(movementNow);

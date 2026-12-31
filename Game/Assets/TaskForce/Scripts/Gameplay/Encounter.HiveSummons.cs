@@ -55,7 +55,8 @@ namespace TaskForce.Rts
 
         internal bool TryFulfillHiveSummon(Combatant owner, double now, IReadOnlyList<string> definitionIds)
         {
-            if (!HiveSummonIsDue(owner, now) || definitionIds?.Count != owner.Monster.SummonCount) return false;
+            if (!HiveSummonIsDue(owner, now) || !owner.CanSpendMonsterMana ||
+                definitionIds?.Count != owner.Monster.SummonCount) return false;
 
             // A caller must supply the full approved roster before any locations reach the factory.
             var definitions = new MonsterDefinition[definitionIds.Count];
@@ -73,6 +74,7 @@ namespace TaskForce.Rts
                 child.HiveSummonOwnerId = owner.WorldEntityId;
                 CreatureLives.TryRegister(child.WorldEntityId, child.MonsterGrade, child.CurrentHealth, MonsterSpawnSource.HiveSummon);
             }
+            owner.TrySpendMonsterMana();
             owner.HiveSummonDueAt = now + owner.Monster.SummonInterval;
             return true;
         }

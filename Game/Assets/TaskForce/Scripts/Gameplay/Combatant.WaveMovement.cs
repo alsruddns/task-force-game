@@ -14,7 +14,7 @@ namespace TaskForce.Rts
         {
             var id = Monster?.Id;
             if (Map01MonsterDesignCatalog.LeapMovement(id) is not { } leap ||
-                !CanReceiveMatchEffects || ActionBlocked || IsStunned(now) ||
+                !CanReceiveMatchEffects || !CanSpendMonsterMana || ActionBlocked || IsStunned(now) ||
                 (Current != Order.Move && (id != Map01MonsterDesignCatalog.ReaperId || Current != Order.Hunt)) ||
                 now < creatureLeapReadyAt || now < creatureLeapRetryAt ||
                 encounter?.PlacementFloors is not MapFloorRules floors || !creatureNavigation.HasLeapPath) return false;
@@ -24,6 +24,7 @@ namespace TaskForce.Rts
                 creatureLeapRetryAt = now + encounter.Config.repath;
                 return false;
             }
+            TrySpendMonsterMana();
             creatureLeapReadyAt = now + leap.Cooldown;
             return true;
         }

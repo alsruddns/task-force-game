@@ -23,6 +23,7 @@ namespace TaskForce.Rts
         internal bool RestoreMonster(RestoredMonster restored, double now)
         {
             var saved = restored.State;
+            if (!monsterMana.Restore(saved.monsterManaRecorded, saved.monsterMana)) return false;
             if (!saved.UsesDirectWaveMovement && !agent.isOnNavMesh) return false;
             WorldEntityId = Guid.ParseExact(saved.id, "N");
             SpawnWave = saved.wave;
@@ -88,6 +89,7 @@ namespace TaskForce.Rts
                 hiveSummonOwner = HiveSummonOwnerId == Guid.Empty ? null : HiveSummonOwnerId.ToString("N"),
                 hiveSummonArmed = HiveSummonDueAt.HasValue,
                 hiveSummonRemaining = HiveSummonDueAt is double due ? CheckpointNumber.Remaining(due, now) : 0,
+                monsterManaRecorded = monsterMana.Profile.Maximum > 0, monsterMana = monsterMana.Current,
                 wave = SpawnWave, spawnPoint = SpawnPointId, region = RoamingRegion, regionBounds = roamingRegionBounds,
                 hasDestination = destination, destination = destination ? movement.Destination : default,
                 stopped = onMesh && agent.isStopped, order = Current, targetUnit = Target?.InstallationOwner?.UnitId,

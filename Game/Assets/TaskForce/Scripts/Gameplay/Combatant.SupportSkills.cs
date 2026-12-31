@@ -66,16 +66,13 @@ namespace TaskForce.Rts
             string species = Monster?.Id;
             if (species is not (Map01MonsterDesignCatalog.HunterId or Map01MonsterDesignCatalog.TitanId) ||
                 !isActiveAndEnabled || !CanReceiveMatchEffects || Time.timeScale <= 0 ||
-                !CheckpointNumber.Time(now)) return;
+                !CheckpointNumber.Time(now) || !CanSpendMonsterMana) return;
 
             if (species == Map01MonsterDesignCatalog.HunterId)
             {
-                if (now < hunterMobilityReadyAt) return;
-                const double cycle = Map01MonsterDesignCatalog.HunterMobilityCooldown;
-                // Use the scheduled start even when the frame arrives after the boundary.
-                double start = hunterMobilityReadyAt == 0 ? now : now - (now - hunterMobilityReadyAt) % cycle;
-                hunterMobilityUntil = start + Map01MonsterDesignCatalog.HunterMobilityDuration;
-                hunterMobilityReadyAt = start + cycle;
+                if (now < hunterMobilityReadyAt || !TrySpendMonsterMana()) return;
+                hunterMobilityUntil = now + Map01MonsterDesignCatalog.HunterMobilityDuration;
+                hunterMobilityReadyAt = now + monsterMana.Profile.Cooldown;
                 RefreshEnemyMovementSpeed(now);
             }
             else if (now >= titanSlowReadyAt)
@@ -93,7 +90,7 @@ namespace TaskForce.Rts
                 unit.RefreshInventoryWalkSpeed();
                 delivered = true;
             }
-            if (delivered) titanSlowReadyAt = now + Map01MonsterDesignCatalog.TitanSlowCooldown;
+            if (delivered && TrySpendMonsterMana()) titanSlowReadyAt = now + monsterMana.Profile.Cooldown;
         }
 
         internal void AdvanceEnemyMovementStatuses(double now)

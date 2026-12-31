@@ -6,6 +6,63 @@ using static TaskForce.Rts.MonsterHabitat;
 
 namespace TaskForce.Rts
 {
+    internal readonly struct MonsterManaProfile
+    {
+        internal readonly int Maximum, Cost, Cooldown;
+
+        private MonsterManaProfile(int maximum, int cost, int cooldown)
+        {
+            Maximum = maximum;
+            Cost = cost;
+            Cooldown = cooldown;
+        }
+
+        internal static MonsterManaProfile For(string id) => id switch
+        {
+            Map01MonsterDesignCatalog.HunterId or Map01MonsterDesignCatalog.ReaperId => new(150, 60, 60),
+            Map01MonsterDesignCatalog.TitanId => new(250, 80, 80),
+            "hive-mother" or Map01MonsterDesignCatalog.ColossusId => new(250, 60, 60),
+            "leviathan" or "mentalis" => new(250, 90, 90),
+            _ => default
+        };
+    }
+
+    internal struct MonsterMana
+    {
+        internal readonly MonsterManaProfile Profile;
+        internal double Current { get; private set; }
+        internal bool CanSpend => Profile.Cost > 0 && Current >= Profile.Cost;
+
+        internal MonsterMana(MonsterManaProfile profile)
+        {
+            Profile = profile;
+            Current = Math.Min(50, profile.Maximum);
+        }
+
+        internal void Recover(double gameSeconds)
+        {
+            if (double.IsFinite(gameSeconds) && gameSeconds > 0 && Profile.Maximum > 0)
+                Current = Math.Min(Profile.Maximum, Current + gameSeconds);
+        }
+
+        internal bool TrySpend()
+        {
+            if (!CanSpend) return false;
+            Current -= Profile.Cost;
+            return true;
+        }
+
+        internal static bool ValidSnapshot(MonsterManaProfile profile, bool recorded, double current) =>
+            recorded ? double.IsFinite(current) && current >= 0 && current <= profile.Maximum : current == 0;
+
+        internal bool Restore(bool recorded, double current)
+        {
+            if (!ValidSnapshot(Profile, recorded, current)) return false;
+            Current = recorded ? current : Math.Min(50, Profile.Maximum);
+            return true;
+        }
+    }
+
     // Approved design data. The live catalog selects which existing definitions to use.
     internal static class Map01MonsterDesignCatalog
     {
@@ -15,14 +72,13 @@ namespace TaskForce.Rts
         internal const float StormWyvernAuraRadius = 100;
         internal const int StormWyvernHealthPerSecond = 30;
         internal const float TitanSlowRadius = 100, TitanSlowPenalty = .3f;
-        internal const double TitanSlowDuration = 10, TitanSlowCooldown = 60;
+        internal const double TitanSlowDuration = 10, TitanSlowCooldown = 80;
         internal const float HunterMobilityBonus = .2f;
         internal const double HunterMobilityDuration = 10, HunterMobilityCooldown = 60;
 
         internal static (float Range, double Cooldown)? LeapMovement(string id) => id switch
         {
-            ReaperId => (15, 45),
-            ColossusId => (15, 30),
+            ReaperId or ColossusId => (15, MonsterManaProfile.For(id).Cooldown),
             _ => null
         };
 
