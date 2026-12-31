@@ -40,7 +40,11 @@ namespace TaskForce.Rts
             HealthEnhancement = value;
             Health = Math.Min(Health, MaximumHealth);
         }
-        internal void RestoreHealth(double amount) => Health = Math.Min(MaximumHealth, Health + amount);
+        internal void RestoreHealth(double amount)
+        {
+            Health = Math.Clamp(Health + amount, 0, MaximumHealth);
+            if (Health <= 0) CancelSupply();
+        }
         internal void RestoreEnergy(double amount) => Energy = Math.Min(MaximumEnergy, Energy + amount);
         internal int MaximumHealth => RoleDefinition.TrainingBaseStats.Health + HealthEnhancement +
             Progression.AttributeRank(GrowthAttribute.Health) * GrowthInvestment.VitalPerRank;
@@ -85,7 +89,7 @@ namespace TaskForce.Rts
         internal void ApplyResolvedHealthLoss(double amount)
         {
             if (!double.IsFinite(amount) || amount <= 0) return;
-            Health = Math.Max(0, Health - amount);
+            RestoreHealth(-amount);
         }
 
         internal void ApplyHealthInvestment() =>
@@ -172,7 +176,7 @@ namespace TaskForce.Rts
             DevelopmentGearGroup? gearGroup = null, Func<string, bool> capped = null)
         {
             GearRollUnavailable = false;
-            if (!IsSupplySkill(slot) || pending != null || delivering ||
+            if (!IsSupplySkill(slot) || Health <= 0 || pending != null || delivering ||
                 !double.IsFinite(now) || now < readyAt[(int)slot] ||
                 !CheckpointNumber.Vector(origin) || !CheckpointNumber.Vector(requested) ||
                 (origin - requested).sqrMagnitude > SupplyRange * SupplyRange) return false;

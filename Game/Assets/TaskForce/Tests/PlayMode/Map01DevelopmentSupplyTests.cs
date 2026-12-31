@@ -70,6 +70,103 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator InactiveSupplierCannotDeliverAStoredOrderWhileAnotherDeliveryContinues()
+        {
+            float previousScale = Time.timeScale;
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var normal = command.GetComponent<FormationPanel>();
+            if (normal != null) Object.Destroy(normal);
+            yield return null;
+            var panel = command.OpenDevelopmentRoster();
+            try
+            {
+                var supplier = AddSupplier();
+                var other = AddSupplier();
+                Assert.That(panel.TryStartTraining(), Is.True);
+                var weather = command.TrainingEnvironment.Weather.Snapshot;
+                weather.options.fixedKind = WeatherKind.Gust;
+                weather.options.fixedLevel = 1;
+                Assert.That(command.TrainingEnvironment.Weather.TryRestore(weather), Is.True);
+                Request(supplier, 45); // Treatment.
+                Request(other, 65); // Infection-cure item.
+
+                double energy = supplier.Energy;
+                int supplierId = supplier.Member.Id;
+                int otherId = other.Member.Id;
+                var beforeLoss = command.CaptureDevelopmentCheckpoint();
+                var valid = beforeLoss.Members.Single(row => row.Id == otherId).Logistics.Pending;
+                Assert.That(valid.Contents, Is.EqualTo(new[] { ("infection-cure", 2), ("infection-cure", 2), ("infection-cure", 2) }));
+
+                supplier.Logistics.ApplyResolvedHealthLoss(supplier.Health);
+                Assert.That(supplier.Logistics.SupplyPending, Is.False);
+                Assert.That(supplier.Logistics.SpendableEnergy, Is.EqualTo(energy));
+                Assert.That(command.CaptureDevelopmentCheckpoint().Members.Single(row => row.Id == supplierId).Logistics.Pending, Is.Null);
+
+                // Earlier builds could save the original order alongside an inactive owner.
+                beforeLoss.Members.Single(row => row.Id == supplierId).Logistics.Health = 0;
+                beforeLoss.Paused = true;
+                var restored = command.RestoreDevelopmentCheckpoint(beforeLoss);
+                Assert.That(restored, Is.Not.Null);
+                supplier = restored.StateFor(restored.Formation.Members.Single(member => member.Id == supplierId));
+                other = restored.StateFor(restored.Formation.Members.Single(member => member.Id == otherId));
+                Assert.That(supplier.Logistics.SupplyPending, Is.False);
+                Assert.That(supplier.Logistics.SupplyCooldown(GrowthSkill.W, supplier.Clock), Is.Zero);
+                weather = command.TrainingEnvironment.Weather.Snapshot;
+                weather.options.fixedKind = WeatherKind.Clear;
+                weather.options.fixedLevel = 0;
+                Assert.That(command.TrainingEnvironment.Weather.TryRestore(weather), Is.True);
+                command.AdvanceDevelopmentSupply();
+                var pending = other.Logistics.Capture(other.Clock).Pending;
+                Assert.That(pending.Landing, Is.EqualTo(valid.Landing));
+                Assert.That(pending.Contents, Is.EqualTo(valid.Contents));
+                Assert.That(pending.Remaining, Is.EqualTo(valid.Remaining));
+                Assert.That(command.DevelopmentSupplies, Is.Empty);
+
+                Time.timeScale = previousScale;
+                restored.Advance(valid.Remaining - .01);
+                command.AdvanceDevelopmentSupply();
+                Assert.That(command.DevelopmentSupplies, Is.Empty);
+                restored.Advance(.02);
+                command.AdvanceDevelopmentSupply();
+                command.AdvanceDevelopmentSupply();
+                Assert.That(command.DevelopmentSupplies.Count, Is.EqualTo(3));
+                Assert.That(command.DevelopmentSupplies.All(crate => crate.Position == valid.Landing &&
+                    crate.MarkerItem.Definition.Id == "infection-cure" && crate.ItemCount == 2), Is.True);
+                Assert.That(supplier.Energy, Is.EqualTo(energy));
+                Assert.That(other.Energy, Is.EqualTo(other.MaximumEnergy - 60));
+                Assert.That(other.Logistics.SupplyCooldown(GrowthSkill.W, other.Clock), Is.EqualTo(180));
+
+                DevelopmentRosterMember AddSupplier()
+                {
+                    Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
+                    var member = panel.Roster.Selected;
+                    Assert.That(member.Invest(GrowthSkill.W), Is.EqualTo(InvestmentResult.Applied));
+                    return member;
+                }
+
+                void Request(DevelopmentRosterMember member, int ticket)
+                {
+                    var unit = command.DevelopmentTrainingUnits.Single(candidate => candidate.DeploymentMember == member.Member);
+                    Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, Map01Probe.CampfirePad, Vector3.back), Is.True);
+                    command.SelectDevelopmentMember(member.Member, focusCamera: false);
+                    Assert.That(command.BeginDevelopmentSupply(GrowthSkill.W), Is.True);
+                    bool accepted = false;
+                    for (int yaw = 0; yaw < 360 && !accepted; yaw += 90)
+                        accepted = command.ConfirmDevelopmentSupply(Map01Probe.CampfirePad, new FixedPick(ticket), yaw);
+                    Assert.That(accepted, Is.True);
+                }
+            }
+            finally
+            {
+                command.EndDevelopmentTraining();
+                Object.Destroy(panel);
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SupplyCommandsDeliverAndTransferExistingInventoryAfterValidation()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

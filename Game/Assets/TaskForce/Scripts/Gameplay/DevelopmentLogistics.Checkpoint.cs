@@ -80,6 +80,8 @@ namespace TaskForce.Rts
                     order.Contents?.Length != (order.Slot == GrowthSkill.W ? 3 : 2) ||
                     order.Contents.Any(item => !pool.Any(entry => entry.id == item.Id && entry.quantity == item.Quantity))) return null;
             }
+            // Earlier checkpoints may contain an unspent order for a supplier at zero HP.
+            if (state.Health <= 0) return state;
             state.pending = new PendingSupply
             {
                 Slot = order.Slot, Cost = order.Cost, Cooldown = order.Cooldown,
