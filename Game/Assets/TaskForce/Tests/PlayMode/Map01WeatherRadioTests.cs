@@ -137,6 +137,67 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator ContinuingWhilePausedShowsRegionalWarningBeforeTheFirstTick()
+        {
+            var profile = new TraitProfile();
+            float scale = Time.timeScale;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                command.Display = GameDisplayOptions.Open("taskforce.test.paused-regional-warning", persist: false, migrateRoster: false);
+                Assert.That(command.DeployIsolatedRoleRoster(new[] { ClassSkills.Rifleman }, 0, profile), Is.True);
+                yield return null;
+
+                var encounter = command.ActiveEncounter;
+                Time.timeScale = 0;
+                encounter.Evacuation.Advance(590 - encounter.StatisticsTime);
+                Map01WeatherTests.SetWeather(encounter, WeatherKind.Earthquake, 590, 4);
+                var forecast = encounter.Weather.Radio;
+                Assert.That(forecast.Weather.Remaining, Is.EqualTo(10));
+                Assert.That(encounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var payload = JsonUtility.ToJson(checkpoint);
+
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                command.Display = GameDisplayOptions.Open("taskforce.test.paused-regional-warning", persist: false, migrateRoster: false);
+                var saved = MapMatchCheckpoint.DecodePayload(payload);
+                Assert.That(command.ResumeIsolatedRoleRoster(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+                encounter = command.ActiveEncounter;
+                yield return null;
+                yield return null;
+
+                Assert.That(Time.timeScale, Is.Zero);
+                Assert.That(encounter.StatisticsTime, Is.EqualTo(590));
+                Assert.That(encounter.Weather.Snapshot.elapsed, Is.EqualTo(590));
+                Assert.That(encounter.WorldTime.Snapshot, Is.EqualTo(checkpoint.world));
+                Assert.That(encounter.Wind.Value.Matches(checkpoint.wind), Is.True);
+                Assert.That(encounter.Wind.Value.interval, Is.EqualTo(3));
+                Assert.That(encounter.Weather.Radio.Interval, Is.EqualTo(forecast.Interval));
+                Assert.That(HudText("Weather Radio Message"), Is.EqualTo(PrototypeHud.FormatWeatherRadio(forecast, UiText.IsKorean)));
+                Assert.That(HudText("Regional Weather Alert"), Does.Contain(UiText.Get("WeatherEarthquake")));
+                Assert.That(Object.FindObjectsByType<Text>(FindObjectsSortMode.None)
+                    .Count(label => label.name == "Regional Weather Alert"), Is.EqualTo(1));
+
+                // Observe the boundary without running regional gameplay effects.
+                encounter.Evacuation.Advance(10);
+                encounter.Weather.Advance(10);
+                yield return null;
+                Assert.That(encounter.Weather.Active.PathSeed, Is.EqualTo(forecast.Weather.PathSeed));
+                Assert.That(encounter.Wind.Value.Matches(checkpoint.wind), Is.True);
+                Assert.That(GameObject.Find("Weather Radio Message"), Is.Null);
+                Assert.That(GameObject.Find("Regional Weather Alert"), Is.Null);
+                Assert.That(GameObject.Find("Regional Weather Extent"), Is.Not.Null);
+            }
+            finally
+            {
+                Time.timeScale = scale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RadioAndMinimapUseSeparateLeadTimesAndRetainTheForecastOnRestore()
         {
             yield return SceneManager.LoadSceneAsync("Map01Floors");
