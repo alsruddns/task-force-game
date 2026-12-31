@@ -74,6 +74,8 @@ namespace TaskForce.Rts
                 message = SkillMessage(command.UseDevelopmentTankSupport(slot.Value));
             else if (member.ReadSkill(slot.Value).Action == DevelopmentAction.ManaExercise)
                 message = SkillMessage(command.UseDevelopmentManaExercise());
+            else if (member.ReadSkill(slot.Value).Action == DevelopmentAction.SourceBuff)
+                message = SkillMessage(command.UseDevelopmentSourceBuff());
             else if (member.ReadSkill(slot.Value).Action == DevelopmentAction.UavSurvey)
                 message = SkillMessage(command.UseDevelopmentUavSupport());
             else if (member.ReadSkill(slot.Value).Action == DevelopmentAction.SupplyScan)
@@ -93,6 +95,26 @@ namespace TaskForce.Rts
             }
             else message = SkillMessage(member.UseSkill(slot.Value));
             return true;
+        }
+
+        private void DrawDevelopmentSourceBuff(DevelopmentRosterMember member, bool eligible)
+        {
+            if (member.Design?.SourceBuff is not { } rules) return;
+            if (member.SourceBuffPercent > 0)
+                GUILayout.Label(UiText.Get(rules.UsesPracticeTimers ? "Qa21CooldownPracticeActive" : "Qa21SpeedPracticeActive",
+                    member.SourceBuffPercent, member.SourceBuffRemaining));
+            if (!rules.UsesPracticeTimers) return;
+            GUILayout.Label(UiText.Get("Qa21PracticeTimers", member.PracticeTimerW, member.PracticeTimerR));
+            bool canEdit = eligible && !InvestmentOpen && !command.DevelopmentTrainingPaused;
+            GUILayout.BeginHorizontal();
+            GUI.enabled = canEdit && member.PracticeTimerW == 0;
+            if (GUILayout.Button(UiText.Get("Qa21StartPracticeTimer", "W"))) command.ChangeDevelopmentPracticeTimers(GrowthSkill.W);
+            GUI.enabled = canEdit && member.PracticeTimerR == 0;
+            if (GUILayout.Button(UiText.Get("Qa21StartPracticeTimer", "R"))) command.ChangeDevelopmentPracticeTimers(GrowthSkill.R);
+            GUI.enabled = canEdit && (member.PracticeTimerW > 0 || member.PracticeTimerR > 0);
+            if (GUILayout.Button(UiText.Get("Qa21ResetPracticeTimers"))) command.ChangeDevelopmentPracticeTimers(null);
+            GUI.enabled = true;
+            GUILayout.EndHorizontal();
         }
 
         private void DrawShieldCapacityExercise(DevelopmentRosterMember member, bool eligible)
@@ -196,6 +218,15 @@ namespace TaskForce.Rts
                 if (slot == GrowthSkill.R && member.Design?.Signal?.disruptionPreview is { } previewRules)
                     detail = UiText.Get("Qa21DisruptionPreview", previewRules.radius, string.Join("/", previewRules.duration),
                         string.Join("/", previewRules.speedPercent), previewRules.energy, previewRules.cooldown);
+                if (member.Design?.SourceBuff is { } sourceBuff)
+                {
+                    if (slot == GrowthSkill.Q)
+                        detail = UiText.Get(sourceBuff.UsesPracticeTimers ? "Qa21AreaReference" : "Qa21DamageReference",
+                            string.Join("/", sourceBuff.qReference));
+                    if (slot == GrowthSkill.E)
+                        detail = UiText.Get(sourceBuff.UsesPracticeTimers ? "Qa21CooldownPracticeBuff" : "Qa21SpeedPracticeBuff",
+                            string.Join("/", sourceBuff.values), sourceBuff.duration, sourceBuff.cost, sourceBuff.cooldown);
+                }
                 if (member.Design?.UavSupport is { } survey)
                 {
                     if (slot == GrowthSkill.Q) detail = UiText.Get("Qa21UavDurationTraining", string.Join("/", survey.qDurationBonus));
@@ -433,6 +464,7 @@ namespace TaskForce.Rts
                 GUILayout.Label($"{Local("집중 태세", "Focus")} +{member.FocusRange}m / +{member.FocusActionRate:P0}");
             DrawDevelopmentStatuses(member, eligible);
             DrawTrainingSupply(member);
+            DrawDevelopmentSourceBuff(member, eligible);
             if (member.TrainingTankSupport is { Active: true } tankSite)
             {
                 GUILayout.Label(UiText.Get("Qa21TankSupportStatus", tankSite.Health, tankSite.MaximumHealth,

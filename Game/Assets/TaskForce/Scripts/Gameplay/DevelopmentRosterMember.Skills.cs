@@ -6,7 +6,7 @@ namespace TaskForce.Rts
     internal enum DevelopmentAction
     {
         Unavailable, Passive, SelfAid, PyroShield, PyroMovement, BioRecovery, BioProtection,
-        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer, MarksmanAura, Binoculars, FloorMove, BioExercise, PhaseExercise, StormExercise, PyroExercise, InfiltrationExercise, OverchargeExercise, MedicAid, Revival, RadioNetwork, RadioSupply, MedicRecovery, MedicMovement, Barricade, ScoutMarker, ScoutLeap, RifleMovement, SupplyScan, TrainingSignal, ManaExercise, TankSupportSummon, TankSupportRepair, UavSurvey
+        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer, MarksmanAura, Binoculars, FloorMove, BioExercise, PhaseExercise, StormExercise, PyroExercise, InfiltrationExercise, OverchargeExercise, MedicAid, Revival, RadioNetwork, RadioSupply, MedicRecovery, MedicMovement, Barricade, ScoutMarker, ScoutLeap, RifleMovement, SupplyScan, TrainingSignal, ManaExercise, TankSupportSummon, TankSupportRepair, UavSurvey, SourceBuff
     }
 
     internal readonly struct DevelopmentSkillStatus
@@ -147,6 +147,7 @@ namespace TaskForce.Rts
             if (action == DevelopmentAction.TrainingSignal) return ReadTrainingSignal();
             if (action == DevelopmentAction.ManaExercise) return ReadManaExercise();
             if (action == DevelopmentAction.UavSurvey) return ReadUavSurvey();
+            if (action == DevelopmentAction.SourceBuff) return ReadSourceBuff();
             if (action is DevelopmentAction.TankSupportSummon or DevelopmentAction.TankSupportRepair)
                 return ReadTankSupportSkill(slot, action);
             if (action is DevelopmentAction.RadioNetwork or DevelopmentAction.RadioSupply)
@@ -238,6 +239,7 @@ namespace TaskForce.Rts
                     GrowthSkill.W when Design.Signal != null => DevelopmentAction.TrainingSignal,
                     GrowthSkill.W when Design.TankSupport != null => DevelopmentAction.TankSupportSummon,
                     GrowthSkill.E when Design.TankSupport != null => DevelopmentAction.TankSupportRepair,
+                    GrowthSkill.E when Design.SourceBuff != null => DevelopmentAction.SourceBuff,
                     _ => DevelopmentAction.Unavailable
                 };
             string role = Member.RoleId;
@@ -312,6 +314,7 @@ namespace TaskForce.Rts
             if (action == DevelopmentAction.TrainingSignal) return QuoteDevelopmentSupport(SignalBaseEnergy).Cost;
             if (action == DevelopmentAction.ManaExercise) return QuoteDevelopmentSupport(ManaExerciseBaseEnergy).Cost;
             if (action == DevelopmentAction.UavSurvey) return QuoteDevelopmentSupport(Design.UavSupport.cost).Cost;
+            if (action == DevelopmentAction.SourceBuff) return QuoteDevelopmentSupport(Design.SourceBuff.cost).Cost;
             if (action is DevelopmentAction.TankSupportSummon or DevelopmentAction.TankSupportRepair)
                 return QuoteDevelopmentSupport(TankSupportCost(slot)).Cost;
             return action == DevelopmentAction.SupplyRequest

@@ -65,6 +65,7 @@ namespace TaskForce.Rts
         internal DevelopmentLegacySupportCheckpoint LegacySupport;
         [System.Runtime.Serialization.OptionalField] internal DevelopmentSupplyScanCheckpoint SupplyScan;
         [System.Runtime.Serialization.OptionalField] internal DevelopmentUavSupportCheckpoint UavSupport;
+        [System.Runtime.Serialization.OptionalField] internal DevelopmentSourceBuffCheckpoint SourceBuff;
         [System.Runtime.Serialization.OptionalField] internal double SignalCooldownRemaining, ManaExerciseCooldownRemaining;
         [System.Runtime.Serialization.OptionalField] internal double TankSummonRemaining, TankRepairRemaining;
         [System.Runtime.Serialization.OptionalField]
@@ -306,6 +307,7 @@ namespace TaskForce.Rts
             ShieldCapacityExercise = ShieldCapacityExercise,
             MovementPracticeFrameId = MovementPracticeFrame?.InstanceId,
             LegacySupport = CaptureLegacySupport(), UavSupport = CaptureUavSupport(trainingNow ?? clock),
+            SourceBuff = CaptureSourceBuff(),
             SupplyScan = CaptureSupplyScan(), SignalCooldownRemaining = SignalCooldown,
             ManaExerciseCooldownRemaining = ManaExerciseCooldown,
             TankSummonRemaining = TankSummonCooldown, TankRepairRemaining = TankRepairCooldown,
@@ -395,7 +397,7 @@ namespace TaskForce.Rts
                 !state.RestoreSignalCooldown(row.SignalCooldownRemaining) ||
                 !state.RestoreManaExerciseCooldown(row.ManaExerciseCooldownRemaining) ||
                 !state.RestoreTankSupportCooldowns(row.TankSummonRemaining, row.TankRepairRemaining) ||
-                !state.RestoreUavSupport(row.UavSupport, ids, validPoint)) return null;
+                !state.RestoreUavSupport(row.UavSupport, ids, validPoint) || !state.RestoreSourceBuff(row.SourceBuff)) return null;
             if (state.Health <= 0) state.developmentTraits?.ClearLastStandBuff();
             if (!state.TryRestoreGrowth(row)) return null;
             if (row.QueuedMoves != null)

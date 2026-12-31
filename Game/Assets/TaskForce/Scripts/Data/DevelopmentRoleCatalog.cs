@@ -85,6 +85,7 @@ namespace TaskForce.Rts
             public DevelopmentSignalRules signal;
             public DevelopmentTankSupportRules tankSupport;
             public DevelopmentUavSupportRules uavSupport;
+            public DevelopmentSourceBuffRules sourceBuff;
             public int health, energy, unlockXp;
             public float move;
         }
@@ -107,6 +108,7 @@ namespace TaskForce.Rts
                     (row.signal?.radius is { Length: > 0 } && !row.signal.Valid) ||
                     (row.tankSupport?.repair is { Length: > 0 } && !row.tankSupport.Valid) ||
                     (row.uavSupport?.radius is { Length: > 0 } && !row.uavSupport.Valid) ||
+                    (row.sourceBuff?.values is { Length: > 0 } && !row.sourceBuff.Valid) ||
                     (!string.IsNullOrEmpty(row.itemId) &&
                         !ApprovedEquipmentCatalog.Entries.Any(entry => entry.Id == row.itemId)))
                     throw new InvalidOperationException($"Invalid QA21 source role '{row?.id}'.");
@@ -119,7 +121,8 @@ namespace TaskForce.Rts
                     supplyScan: row.supplyScan?.radius is { Length: > 0 } ? row.supplyScan : null,
                     signal: row.signal?.radius is { Length: > 0 } ? row.signal : null,
                     tankSupport: row.tankSupport?.repair is { Length: > 0 } ? row.tankSupport : null,
-                    uavSupport: row.uavSupport?.radius is { Length: > 0 } ? row.uavSupport : null);
+                    uavSupport: row.uavSupport?.radius is { Length: > 0 } ? row.uavSupport : null,
+                    sourceBuff: row.sourceBuff?.values is { Length: > 0 } ? row.sourceBuff : null);
             }
         }
 
@@ -244,6 +247,18 @@ namespace TaskForce.Rts
             specializations.All(value => !string.IsNullOrWhiteSpace(value));
     }
 
+    [Serializable]
+    internal sealed class DevelopmentSourceBuffRules
+    {
+        public int[] values, qReference;
+        public int duration, cost, cooldown, practiceW, practiceR;
+
+        internal bool UsesPracticeTimers => practiceW > 0 && practiceR > 0;
+        internal bool Valid => values?.Length == GrowthInvestment.Limit && values.All(value => value > 0) &&
+            qReference?.Length == GrowthInvestment.Limit && qReference.All(value => value >= 0) &&
+            duration > 0 && cost >= 0 && cooldown > 0 && (UsesPracticeTimers || (practiceW == 0 && practiceR == 0));
+    }
+
     internal sealed class DevelopmentRole
     {
         internal DevelopmentRoleResources Resources { get; }
@@ -255,11 +270,12 @@ namespace TaskForce.Rts
         internal DevelopmentSignalRules Signal { get; }
         internal DevelopmentTankSupportRules TankSupport { get; }
         internal DevelopmentUavSupportRules UavSupport { get; }
+        internal DevelopmentSourceBuffRules SourceBuff { get; }
         internal bool SupportsQa21Slot(GrowthSkill slot) => slot switch
         {
             GrowthSkill.Q => Signal != null || UavSupport != null,
             GrowthSkill.W => Signal != null || TankSupport != null || UavSupport != null,
-            GrowthSkill.E => SupplyScan != null || Signal?.manaExercise != null || TankSupport != null,
+            GrowthSkill.E => SupplyScan != null || Signal?.manaExercise != null || TankSupport != null || SourceBuff != null,
             GrowthSkill.Training => true,
             _ => false
         };
@@ -285,7 +301,8 @@ namespace TaskForce.Rts
             (string Korean, string English, string CatalogId) startingItem, string[] skills, DevelopmentTraining[] training,
             DevelopmentRoleResources resources = null, DevelopmentTrainingBonus trainingBonus = null,
             DevelopmentSupplyScanRules supplyScan = null, DevelopmentSignalRules signal = null,
-            DevelopmentTankSupportRules tankSupport = null, DevelopmentUavSupportRules uavSupport = null)
+            DevelopmentTankSupportRules tankSupport = null, DevelopmentUavSupportRules uavSupport = null,
+            DevelopmentSourceBuffRules sourceBuff = null)
         {
             Resources = resources;
             TrainingBonus = trainingBonus;
@@ -293,6 +310,7 @@ namespace TaskForce.Rts
             Signal = signal;
             TankSupport = tankSupport;
             UavSupport = uavSupport;
+            SourceBuff = sourceBuff;
             Id = id;
             Korean = korean;
             English = english;

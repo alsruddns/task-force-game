@@ -297,6 +297,7 @@ namespace TaskForce.Rts
             var aura = DevelopmentLeaderAura;
             double supportRecovery = MedicRecoveryThrough(seconds) + LastStandRecovery(seconds) +
                 (aura.HealthRecovery + DevelopmentTraitValue(CommonTrait.SteelHeart, 2)) * seconds;
+            AdvanceSourceBuff(seconds);
             clock += seconds;
             double auraRecovery = Math.Max(aura.EnergyRecovery, uavRecovery);
             AdvanceLegacySupport(seconds, auraRecovery + DevelopmentTraitValue(CommonTrait.EnergyCirculation, 0));
