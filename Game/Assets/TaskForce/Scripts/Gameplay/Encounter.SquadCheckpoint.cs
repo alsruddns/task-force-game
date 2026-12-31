@@ -66,7 +66,7 @@ namespace TaskForce.Rts
             member = null;
             var progress = UnitProgression.FromCheckpoint(row.progress);
             bool AllowedIsolatedTrait(CommonTrait trait) => trait == CommonTrait.None ||
-                CommonTraits.Find(trait)?.RuntimeAvailable == true || (isolatedFixture && CommonTraits.IsEnvironmentTrait(trait));
+                CommonTraits.Find(trait)?.RuntimeAvailable == true || (isolatedFixture && CommonTraits.IsIsolatedMatchTrait(trait));
             if (!Enum.IsDefined(typeof(SniperSpecialMode), row.sniperMode) ||
                 (row.sniperMode != SniperSpecialMode.Off && (row.role != ClassSkills.Sniper ||
                     (progress?.SkillRank(GrowthSkill.E) ?? 0) == 0))) return false;
@@ -83,7 +83,7 @@ namespace TaskForce.Rts
                  request.remaining > rank.Preparation + .000001)))
                 return false;
             var inventory = UnitInventory.FromCheckpoint(row.inventory, row.role, traitRun.Equipped(CommonTrait.ResourceRecovery),
-                traitRun.Equipped(CommonTrait.Bandolier), resolve, ids, now);
+                traitRun.Equipped(CommonTrait.Bandolier), resolve, ids, now, supplyManagementStackBonus: traitRun.SupplyStackBonus);
             if (inventory == null) return false;
             if (row.StartingItemRecord != null)
             {
@@ -121,15 +121,15 @@ namespace TaskForce.Rts
             } : default;
             float healthBuff = row.effects.FirstOrDefault(effect => effect.id == "item:HealthUp").magnitude;
             long hp = (long)stats.Health + progress.AttributeRank(GrowthAttribute.Health) * GrowthInvestment.VitalPerRank +
-                row.externalHealth + (int)(healthBuff + inventory.Passive(ItemEffect.VitalModule));
+                row.externalHealth + traitRun.HealthCapacityBonus + (int)(healthBuff + inventory.Passive(ItemEffect.VitalModule));
             long mp = (long)stats.Energy + progress.AttributeRank(GrowthAttribute.Energy) * GrowthInvestment.VitalPerRank +
-                row.externalEnergy + (int)inventory.Passive(ItemEffect.VitalModule);
+                row.externalEnergy + traitRun.EnergyCapacityBonus + (int)inventory.Passive(ItemEffect.VitalModule);
             if (row.balanceRevision >= 2)
                 mp += MatchCoreRules.RuntimeTrainingEnergyCapacity(row.role, progress.SkillRank(GrowthSkill.Q),
                     progress.SkillRank(GrowthSkill.Training));
             if (row.balanceRevision >= 3) mp += inventory.EnergyPackBonuses.Capacity;
             double shield = MatchCoreRules.RuntimeShieldCapacity(row.role, progress.SkillRank(GrowthSkill.Training),
-                inventory.At(UnitInventory.ArmorSlot)?.Definition.Armor.Shield ?? 0);
+                inventory.At(UnitInventory.ArmorSlot)?.Definition.Armor.Shield ?? 0) + traitRun.ShieldCapacityBonus;
             if (row.maximumHealth != Math.Clamp(hp + previous.Health, 1, int.MaxValue) ||
                 row.maximumEnergy != Math.Clamp(mp + previous.Energy, 0, int.MaxValue) ||
                 row.maximumShield != shield) return false;

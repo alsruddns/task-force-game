@@ -131,6 +131,7 @@ namespace TaskForce.Rts
                         break;
                 }
             }
+            RefreshStaminaCapacity();
             navigation.RestoreMovementState(saved, now);
             RefreshInventoryWalkSpeed();
             squadMember.SkillOrders.RestoreRecharges(restored.Skills);

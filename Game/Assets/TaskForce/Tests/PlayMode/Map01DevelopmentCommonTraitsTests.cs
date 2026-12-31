@@ -13,6 +13,118 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentCommonTraitsTests
     {
         [UnityTest]
+        public IEnumerator IsolatedSupplyAndResourceTraitsRestoreTheirOwnersAndCaps()
+        {
+            var profile = new TraitProfile();
+            float previousScale = Time.timeScale;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var loadouts = new[]
+                {
+                    (CommonTrait.SupplyManagement, CommonTrait.Physical),
+                    (CommonTrait.EnergyCirculation, CommonTrait.SteelHeart),
+                    (CommonTrait.LongMarch, CommonTrait.Vaccine),
+                    (CommonTrait.None, CommonTrait.None)
+                };
+                Assert.That(command.DeployIsolatedRoleRoster(Enumerable.Repeat(ClassSkills.Rifleman, 4).ToArray(),
+                    0, profile, loadouts), Is.True);
+                yield return null;
+                Assert.That(command.AcceptsWorldInput, Is.True);
+                var encounter = command.ActiveEncounter;
+                Assert.That(Map01Probe.SetEnvironmentFixture(encounter, false, WeatherKind.Clear), Is.True);
+                var squad = command.SquadMembers;
+                var bearer = squad[0];
+                var ordinary = squad[3];
+                Place(bearer, new Vector3(-1050, 0, -1200));
+                Place(ordinary, new Vector3(-1053, 0, -1200));
+                var selection = command.GetComponent<UnitSelection>();
+
+                var energy = InventoryCatalog.FindPickup("energy");
+                var flare = InventoryCatalog.FindPickup("flare");
+                var barricade = InventoryCatalog.FindPickup("barricade");
+                var box = InventoryCatalog.FindPickup("ammo.box");
+                Assert.That(bearer.Inventory.GeneralStackLimit(energy), Is.EqualTo(energy.StackLimit + 1));
+                Assert.That(bearer.Inventory.GeneralStackLimit(flare), Is.EqualTo(flare.StackLimit + 1));
+                Assert.That(bearer.Inventory.GeneralStackLimit(barricade), Is.EqualTo(barricade.StackLimit));
+                Assert.That(bearer.Inventory.GeneralStackLimit(box), Is.EqualTo(box.StackLimit));
+
+                var doses = Enumerable.Range(0, energy.StackLimit + 1).Select(_ => new ItemInstance(energy)).ToArray();
+                foreach (var dose in doses) Assert.That(bearer.Inventory.TryStore(dose), Is.True);
+                selection.SelectSingle(bearer, false);
+                Assert.That(command.TransferInventory(bearer, ordinary, 0, doses.Length), Is.EqualTo(SupplyActionResult.ItemsTransferred));
+                Assert.That(ordinary.Inventory.Quantity(0), Is.EqualTo(energy.StackLimit));
+                Assert.That(ordinary.Inventory.Quantity(1), Is.EqualTo(1));
+                selection.SelectSingle(ordinary, false);
+                Assert.That(command.TransferInventory(ordinary, bearer, 0, energy.StackLimit), Is.EqualTo(SupplyActionResult.ItemsTransferred));
+                Assert.That(command.DropInventory(ordinary, 1, 1), Is.EqualTo(SupplyActionResult.EquipmentDropped));
+                var crate = encounter.SupplyCrates.Single(row => row.Source == SupplySource.Dropped);
+                Assert.That(encounter.TakeTargetedSupply(bearer, crate, crate.Revision), Is.EqualTo(SupplyActionResult.Collected));
+                var storage = UnitInventory.CreateStorage();
+                Assert.That(bearer.Inventory.TransferStorageItem(storage, 0), Is.True);
+                Assert.That(storage.At(0).Owner, Is.SameAs(storage));
+                Assert.That(storage.TransferStorageItem(bearer.Inventory, 0), Is.True);
+                var ids = doses.Select(item => item.InstanceId).ToArray();
+                Assert.That(bearer.Inventory.ItemsAt(0).Select(item => item.InstanceId), Is.EquivalentTo(ids));
+
+                Time.timeScale = 0;
+                var control = ordinary.GetComponent<Combatant>();
+                var physical = bearer.GetComponent<Combatant>();
+                var resources = squad[1].GetComponent<Combatant>();
+                var runner = squad[2].GetComponent<Combatant>();
+                Assert.That(physical.Maximum - control.Maximum, Is.EqualTo(50));
+                Assert.That(physical.WalkSpeed - control.WalkSpeed, Is.EqualTo(.75).Within(.001));
+                Assert.That(resources.Maximum - control.Maximum, Is.EqualTo(30));
+                Assert.That(resources.MaximumShield - control.MaximumShield, Is.EqualTo(30));
+                Assert.That(resources.MaximumEnergy - control.MaximumEnergy, Is.EqualTo(100));
+                Assert.That(resources.RecoveryRate(GrowthAttribute.Energy) - control.RecoveryRate(GrowthAttribute.Energy),
+                    Is.EqualTo(.5).Within(.001));
+                Assert.That(resources.RecoveryRate(GrowthAttribute.Health) - control.RecoveryRate(GrowthAttribute.Health),
+                    Is.EqualTo(.5).Within(.001));
+                Assert.That(resources.TrySpendEnergy(20), Is.True);
+                double savedEnergy = resources.Energy;
+                var runnerNav = squad[2].Navigation;
+                var ordinaryNav = ordinary.Navigation;
+                Assert.That(runnerNav.StaminaCapacity - ordinaryNav.StaminaCapacity, Is.EqualTo(30));
+                runnerNav.RestoreMovementState(new SquadMemberCheckpoint { stamina = 20 }, 0);
+                ordinaryNav.RestoreMovementState(new SquadMemberCheckpoint { stamina = 20 }, 0);
+                runnerNav.RecoverStamina(2);
+                ordinaryNav.RecoverStamina(2);
+                Assert.That(runnerNav.CheckpointStamina - ordinaryNav.CheckpointStamina, Is.EqualTo(1).Within(.001));
+                Assert.That(runner.TryApplyInjury(Injury.Infection, Time.timeAsDouble), Is.False);
+                Assert.That(runner.TryApplyInjury(Injury.AdvancedInfection, Time.timeAsDouble), Is.False);
+                Assert.That(control.TryApplyInjury(Injury.Infection, Time.timeAsDouble), Is.True);
+
+                Assert.That(encounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var saved = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(checkpoint));
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+                squad = command.SquadMembers;
+                var restoredInventory = squad[0].Inventory;
+                Assert.That(restoredInventory.GeneralStackLimit(energy), Is.EqualTo(energy.StackLimit + 1));
+                Assert.That(restoredInventory.ItemsAt(0).Select(item => item.InstanceId), Is.EquivalentTo(ids));
+                Assert.That(restoredInventory.ItemsAt(0).All(item => item.Owner == restoredInventory), Is.True);
+                Assert.That(squad[1].GetComponent<Combatant>().Energy, Is.EqualTo(savedEnergy));
+                Assert.That(squad[2].Navigation.StaminaCapacity, Is.EqualTo(saved.squad.members[2].staminaCapacity));
+                Assert.That(squad[2].GetComponent<Combatant>().TryApplyInjury(Injury.Infection, Time.timeAsDouble), Is.False);
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+
+            static void Place(SquadUnit unit, Vector3 point)
+            {
+                Assert.That(unit.Navigation.TrySpawnPosition(point, 1, out var snapped), Is.True);
+                Assert.That(unit.Navigation.Agent.Warp(snapped), Is.True);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EnvironmentTraitsFollowTheMemberInMapExplorationAndResume()
         {
             var profile = new TraitProfile();
@@ -23,7 +135,7 @@ namespace TaskForce.Rts.Tests
                 yield return null;
                 var command = Object.FindFirstObjectByType<UnitCommand>();
                 Assert.That(command.DeployIsolatedRoleRoster(new[] { ClassSkills.Rifleman, ClassSkills.Rifleman }, 0,
-                    profile, CommonTrait.NightOwl, CommonTrait.WeatherAdaptation), Is.True);
+                    profile, new[] { (CommonTrait.NightOwl, CommonTrait.WeatherAdaptation), (CommonTrait.None, CommonTrait.None) }), Is.True);
                 Time.timeScale = 0;
                 var encounter = command.ActiveEncounter;
                 var bearer = command.SquadMembers[0].GetComponent<Combatant>();

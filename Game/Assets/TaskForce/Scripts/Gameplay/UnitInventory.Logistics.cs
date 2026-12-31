@@ -172,7 +172,8 @@ namespace TaskForce.Rts
             var sortable = new List<ItemInstance>();
             var planned = new UnitInventory(generalCount, slots.Length, role, supplyTraining: supplyTraining)
             {
-                DevelopmentStackBonus = DevelopmentStackBonus
+                DevelopmentStackBonus = DevelopmentStackBonus,
+                SupplyManagementStackBonus = SupplyManagementStackBonus
             };
             for (int slot = 0; slot < generalCount; slot++)
             {
@@ -292,10 +293,22 @@ namespace TaskForce.Rts
         internal int GeneralStackLimit(ItemDefinition definition) =>
             HasEquipmentSlots || isStorage || sandboxPack || isCargo
                 ? definition.StackLimit + SupplyTrainingRules.StackBonus(definition, SupplyTrainingRank) +
-                    (DevelopmentStackBonus > 0 && !definition.Reusable &&
-                        (IsDevelopmentConsumable(definition) || UnitCommand.DevelopmentSupportKit(definition) ||
-                            UnitCommand.DevelopmentLightItem(definition)) ? DevelopmentStackBonus : 0)
+                    SupplyManagementBonus(definition)
                 : 1;
+
+        private int SupplyManagementBonus(ItemDefinition definition)
+        {
+            if (definition.Reusable || definition.Kind is ItemKind.Magazine or ItemKind.MagazineBox) return 0;
+            if (SupplyManagementStackBonus > 0 && (IsDevelopmentConsumable(definition) ||
+                FarmPolicy.ApprovedBasicSupplies.Any(item => item.id == definition.Id) ||
+                FarmPolicy.ApprovedSpecialSupplies.Any(item => item.id == definition.Id)))
+                return SupplyManagementStackBonus;
+
+            // Preserve existing training-only item limits and their saved sizes.
+            return DevelopmentStackBonus > 0 && (IsDevelopmentConsumable(definition) ||
+                UnitCommand.DevelopmentSupportKit(definition) || UnitCommand.DevelopmentLightItem(definition))
+                ? DevelopmentStackBonus : 0;
+        }
 
         private void StoreMagazine(ItemInstance item)
         {

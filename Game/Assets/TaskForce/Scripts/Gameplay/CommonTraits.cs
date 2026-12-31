@@ -118,8 +118,9 @@ namespace TaskForce.Rts
                     (development && ApprovedCommonTraits.Find(trait)?.active == true)));
         }
 
-        internal static bool IsEnvironmentTrait(CommonTrait trait) =>
-            trait is CommonTrait.WeatherAdaptation or CommonTrait.NightOwl;
+        internal static bool IsIsolatedMatchTrait(CommonTrait trait) => trait is
+            CommonTrait.WeatherAdaptation or CommonTrait.NightOwl or CommonTrait.SupplyManagement or CommonTrait.Physical or
+            CommonTrait.EnergyCirculation or CommonTrait.LongMarch or CommonTrait.SteelHeart or CommonTrait.Vaccine;
 
         internal static string Id(CommonTrait trait) => Find(trait)?.Id ?? "";
 
@@ -344,10 +345,17 @@ namespace TaskForce.Rts
         private double combatInstinctExpires;
         private bool wasLow;
 
-        internal float WeatherResistance => Equipped(CommonTrait.WeatherAdaptation)
-            ? ApprovedCommonTraits.Value(CommonTrait.WeatherAdaptation, 0) / 100 : 0;
-        internal float NightExplorationSight => Equipped(CommonTrait.NightOwl)
-            ? ApprovedCommonTraits.Value(CommonTrait.NightOwl, 0) : 0;
+        internal float EquippedBalanceValue(CommonTrait trait, int index) =>
+            Equipped(trait) ? ApprovedCommonTraits.Value(trait, index) : 0;
+
+        internal float WeatherResistance => EquippedBalanceValue(CommonTrait.WeatherAdaptation, 0) / 100;
+        internal float NightExplorationSight => EquippedBalanceValue(CommonTrait.NightOwl, 0);
+        internal int HealthCapacityBonus => (int)(EquippedBalanceValue(CommonTrait.Physical, 0) +
+            EquippedBalanceValue(CommonTrait.SteelHeart, 1));
+        internal int EnergyCapacityBonus => (int)EquippedBalanceValue(CommonTrait.EnergyCirculation, 1);
+        internal float ShieldCapacityBonus => EquippedBalanceValue(CommonTrait.SteelHeart, 0);
+        internal float StaminaCapacityBonus => EquippedBalanceValue(CommonTrait.LongMarch, 0);
+        internal int SupplyStackBonus => (int)EquippedBalanceValue(CommonTrait.SupplyManagement, 0);
 
         internal TraitRun(CommonTrait first, CommonTrait second)
         {

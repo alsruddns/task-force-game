@@ -32,7 +32,10 @@ namespace TaskForce.Rts
         private float ActiveFirepowerBonus => FirepowerSeconds(Time.timeAsDouble) > 0 ? firepowerBonus : 0;
         private bool EliteTraining => ClassSkills.HasEliteTraining(ClassRole, trainingRank);
         private float TrainedShieldCapacity => MatchCoreRules.RuntimeShieldCapacity(ClassRole, trainingRank,
-            EquippedArmor?.Armor.Shield ?? 0);
+            EquippedArmor?.Armor.Shield ?? 0) + (traits?.ShieldCapacityBonus ?? 0);
+
+        private void RefreshStaminaCapacity() => navigation.SetStaminaBonus(
+            (EliteTraining ? ClassSkills.EliteStaminaBonus : 0) + (traits?.StaminaCapacityBonus ?? 0));
 
         internal void ApplyFirepower(SkillRankData rank, double now)
         {
@@ -45,7 +48,7 @@ namespace TaskForce.Rts
             int rank = ClassRank(GrowthSkill.Training);
             if (rank == trainingRank) return;
             trainingRank = rank;
-            navigation.SetStaminaBonus(EliteTraining ? ClassSkills.EliteStaminaBonus : 0);
+            RefreshStaminaCapacity();
             RefreshEquipment();
         }
 

@@ -511,6 +511,8 @@ namespace TaskForce.Rts
                     unit.Inventory = design == null
                         ? new UnitInventory(deployment?.RoleId, config.coreStartingArmor, recoverBoxes, bandolier)
                         : UnitInventory.CreateIsolatedRoleInventory(design, config.coreStartingArmor);
+                    if (deployment?.TraitAt(0) == CommonTrait.SupplyManagement || deployment?.TraitAt(1) == CommonTrait.SupplyManagement)
+                        unit.Inventory.SupplyManagementStackBonus = (int)ApprovedCommonTraits.Value(CommonTrait.SupplyManagement, 0);
                 }
                 else if (supplies != null && supplies.IsValid)
                     unit.Inventory = new UnitInventory(supplies.generalSlots);

@@ -174,12 +174,11 @@ namespace TaskForce.Rts
         }
 
         internal bool DeployIsolatedRoleRoster(IReadOnlyList<string> roles, int leaderIndex, TraitProfile profile,
-            CommonTrait leaderFirstTrait = CommonTrait.None, CommonTrait leaderSecondTrait = CommonTrait.None)
+            IReadOnlyList<(CommonTrait First, CommonTrait Second)> loadouts = null)
         {
             if (!CanUseIsolatedRoleRoster(profile) || DevelopmentMode || encounterStarted || restoreAttempted || SandboxMember != null ||
                 roles == null || roles.Count is < 1 or > 8 || (uint)leaderIndex >= roles.Count ||
-                (leaderFirstTrait != CommonTrait.None && !CommonTraits.IsEnvironmentTrait(leaderFirstTrait)) ||
-                (leaderSecondTrait != CommonTrait.None && !CommonTraits.IsEnvironmentTrait(leaderSecondTrait))) return false;
+                (loadouts != null && loadouts.Count != roles.Count)) return false;
             var members = new List<SquadFormation.Member>(roles.Count);
             for (int index = 0; index < roles.Count; index++)
             {
@@ -190,8 +189,12 @@ namespace TaskForce.Rts
                 if (normal == null && design?.ApprovedBaseStats.HasValue != true) return false;
                 var member = normal != null ? new SquadFormation.Member(index + 1, normal, developmentTraits: true)
                     : new SquadFormation.Member(index + 1, id, design.English, Rank.Unspecified, developmentTraits: true);
-                if (index == leaderIndex && (!member.TrySetTraitSelection(0, leaderFirstTrait) ||
-                    !member.TrySetTraitSelection(1, leaderSecondTrait))) return false;
+                if (loadouts != null)
+                {
+                    var (first, second) = loadouts[index];
+                    if (!CanEquip(first) || !CanEquip(second) || !member.TrySetTraitSelection(0, first) ||
+                        !member.TrySetTraitSelection(1, second)) return false;
+                }
                 member.SetDefaultName($"Fixture {index + 1}");
                 members.Add(member);
             }
@@ -201,6 +204,8 @@ namespace TaskForce.Rts
             bool started = BeginDeployment(profile, isolated: true, difficulty: WeatherDifficulty.Normal, isolatedRoster: true);
             if (started) GetComponent<FormationPanel>()?.CloseDeploymentPanel();
             return started;
+
+            static bool CanEquip(CommonTrait trait) => trait == CommonTrait.None || CommonTraits.IsIsolatedMatchTrait(trait);
         }
 
         private bool CanUseIsolatedRoleRoster(TraitProfile profile) =>

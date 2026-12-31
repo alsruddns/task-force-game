@@ -187,7 +187,7 @@ namespace TaskForce.Rts
                         GrowthInvestment.MovementStatPerRank + VeteranMove + (ActiveQa21TrainingBonus?.move ?? 0))) + bonus);
             }
         }
-        internal float StaminaCapacity => (Design?.Resources?.stamina ?? baseStamina) + (ActiveQa21TrainingBonus?.stamina ?? 0) + DevelopmentTraitValue(CommonTrait.LongMarch, 0) + (vitals?.StaminaBonus ?? support?.StaminaBonus ??
+        internal float StaminaCapacity => (Design?.Resources?.stamina ?? baseStamina) + (ActiveQa21TrainingBonus?.stamina ?? 0) + (developmentTraits?.StaminaCapacityBonus ?? 0) + (vitals?.StaminaBonus ?? support?.StaminaBonus ??
             (logistics != null ? (float?)logistics.VeteranBonus.Stamina : null) ??
             (ClassSkills.HasEliteTraining(Member.RoleId, Progression.SkillRank(GrowthSkill.Training)) ? ClassSkills.EliteStaminaBonus : 0f));
         internal float Stamina => navigation != null ? navigation.CheckpointStamina : StaminaCapacity;

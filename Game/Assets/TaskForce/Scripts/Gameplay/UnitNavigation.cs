@@ -256,7 +256,9 @@ namespace TaskForce.Rts
         internal void RecoverStamina(float seconds)
         {
             if (!CanRestoreStamina || seconds <= 0) return;
-            RestoreStamina((config.sprintRecoveryPerSecond + (combatant?.RestSiteRecovery ?? 0) + DevelopmentStaminaRecovery) * seconds);
+            float traitRecovery = trainingEnvironment != null ? DevelopmentStaminaRecovery :
+                combatant?.RunTraits?.EquippedBalanceValue(CommonTrait.LongMarch, 1) ?? 0;
+            RestoreStamina((config.sprintRecoveryPerSecond + (combatant?.RestSiteRecovery ?? 0) + traitRecovery) * seconds);
         }
 
         public void Stop()

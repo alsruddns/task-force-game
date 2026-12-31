@@ -68,12 +68,11 @@ namespace TaskForce.Rts
             CommonTrait.WeatherAdaptation or CommonTrait.SteelHeart or CommonTrait.CoolJudgment or CommonTrait.FieldMedic or
             CommonTrait.SupplyManagement or CommonTrait.AirborneTraining or CommonTrait.InitialSupplies;
         internal float DevelopmentTraitValue(CommonTrait trait, int index) =>
-            HasDevelopmentTrait(trait) ? ApprovedCommonTraits.Value(trait, index) : 0;
+            developmentTraits?.EquippedBalanceValue(trait, index) ?? 0;
 
-        private int TraitHealthCapacity => (int)(DevelopmentTraitValue(CommonTrait.Physical, 0) +
-            DevelopmentTraitValue(CommonTrait.SteelHeart, 1));
-        private int TraitEnergyCapacity => (int)DevelopmentTraitValue(CommonTrait.EnergyCirculation, 1);
-        private int TraitStackBonus => (int)DevelopmentTraitValue(CommonTrait.SupplyManagement, 0);
+        private int TraitHealthCapacity => developmentTraits?.HealthCapacityBonus ?? 0;
+        private int TraitEnergyCapacity => developmentTraits?.EnergyCapacityBonus ?? 0;
+        private int TraitStackBonus => developmentTraits?.SupplyStackBonus ?? 0;
 
         internal SupportEnergyQuote QuoteDevelopmentSupport(int cost) => new(cost, developmentTraits, clock);
         private void SpendDevelopmentSupport(int normalCost)

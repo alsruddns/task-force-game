@@ -10,11 +10,11 @@ namespace TaskForce.Rts
         public int Maximum => MaximumWithHealthEnhancement(Buff(ItemEffect.HealthUp));
         private int MaximumWithHealthEnhancement(float healthBonus) => roleStats.HasValue
             ? VitalMaximum(roleStats.Value.Health, GrowthAttribute.Health,
-                externalHealth + (int)(healthBonus + Passive(ItemEffect.VitalModule)), 1)
+                externalHealth + (traits?.HealthCapacityBonus ?? 0) + (int)(healthBonus + Passive(ItemEffect.VitalModule)), 1)
             : miniBossHealth > 0 ? miniBossHealth : Monster?.Health ?? stats.health;
         public int MaximumEnergy => roleStats.HasValue
             ? VitalMaximum(roleStats.Value.Energy, GrowthAttribute.Energy,
-                externalEnergy + (int)Passive(ItemEffect.VitalModule) +
+                externalEnergy + (traits?.EnergyCapacityBonus ?? 0) + (int)Passive(ItemEffect.VitalModule) +
                     (squadMember?.Inventory?.EnergyPackBonuses.Capacity ?? 0) +
                     MatchCoreRules.RuntimeTrainingEnergyCapacity(ClassRole, ClassRank(GrowthSkill.Q), ClassRank(GrowthSkill.Training)), 0) : 0;
         private UnitProgression progression;
@@ -41,8 +41,10 @@ namespace TaskForce.Rts
             MatchCoreRules.RecoveryPerSecond + AttributeRank(attribute) * GrowthInvestment.RecoveryPerRank +
             (attribute == GrowthAttribute.Energy
                 ? (squadMember?.Inventory?.EnergyPackBonuses.Recovery ?? 0) + ClassSkills.RecoveryBonus(ClassRole, ClassRank(GrowthSkill.Training)) +
-                    RolePassives.EnergyRecovery + ActiveLeaderAura.EnergyRecovery
+                    RolePassives.EnergyRecovery + ActiveLeaderAura.EnergyRecovery +
+                    (traits?.EquippedBalanceValue(CommonTrait.EnergyCirculation, 0) ?? 0)
                 : ActiveLeaderAura.HealthRecovery + MedicRecoveryAt(Time.timeAsDouble).Rate + RolePassives.HealthRecovery +
+                    (traits?.EquippedBalanceValue(CommonTrait.SteelHeart, 2) ?? 0) +
                     (encounter?.CampfireRecoveryAt(transform.position, Time.timeAsDouble) ?? 0) +
                     (encounter?.InstallationRecoveryAt(InstallationKind.FieldInfirmary, transform.position, Time.timeAsDouble) ?? 0));
 
@@ -128,6 +130,7 @@ namespace TaskForce.Rts
                 (EliteTraining ? ClassSkills.EliteMoveBonus : 0) + RolePassives.Move + isolatedLeaderMovement +
                 (EquippedArmor?.Armor.MoveStat ?? 0) + (MountedPart(PartClass.Frame)?.Move ?? 0) +
                 (EquippedCatalogStats?.Move ?? 0) + Buff(ItemEffect.Mobility) + stimulant.MovementBonus +
+                (traits?.EquippedBalanceValue(CommonTrait.Physical, 1) ?? 0) +
                 (traits?.LastStandMove(Time.timeAsDouble) ?? 0) +
                 MapEnvironmentTime.MovementAdjustment(encounter?.Weather?.Movement ?? 0, penalty,
                     traits?.WeatherResistance ?? 0) -
@@ -276,7 +279,7 @@ namespace TaskForce.Rts
             {
                 squadMember.InitializeSkills(this);
                 progression.Changed += RefreshTrainingStats;
-                navigation.SetStaminaBonus(EliteTraining ? ClassSkills.EliteStaminaBonus : 0);
+                RefreshStaminaCapacity();
             }
             injuries = roleStats.HasValue ? new InjuryState() : null;
             if (navigation != null) navigation.BindCombatant(this);
@@ -454,8 +457,9 @@ namespace TaskForce.Rts
 
         internal bool TryApplyInjury(Injury injury, double now)
         {
-            if (!CanReceiveMatchEffects || !UsesInjuries || !injuries.CanApply(injury) ||
-                traits?.TrySpend(CommonTrait.SurvivalInstinct, now) == true || !injuries.Apply(injury, now)) return false;
+            if (!CanReceiveMatchEffects || !UsesInjuries ||
+                ((injury is Injury.Infection or Injury.AdvancedInfection) && traits?.Equipped(CommonTrait.Vaccine) == true) ||
+                !injuries.CanApply(injury) || traits?.TrySpend(CommonTrait.SurvivalInstinct, now) == true || !injuries.Apply(injury, now)) return false;
             RefreshInjuries();
             if (injury == Injury.Critical) encounter?.AnnounceAllyCritical(this);
             return true;

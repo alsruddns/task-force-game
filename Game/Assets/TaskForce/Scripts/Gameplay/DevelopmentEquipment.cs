@@ -77,7 +77,7 @@ namespace TaskForce.Rts
         internal double MedicalRemaining => medicalWindow.Remaining(clock);
         internal float EquippedArmorMove => Inventory.At(UnitInventory.ArmorSlot)?.Definition.Armor.MoveStat ?? 0;
         internal float EquippedArmorShield => (Inventory.At(UnitInventory.ArmorSlot)?.Definition.Armor.Shield ?? 0) +
-            DevelopmentTraitValue(CommonTrait.SteelHeart, 0) + ShieldCapacityBonus;
+            (developmentTraits?.ShieldCapacityBonus ?? 0) + ShieldCapacityBonus;
         internal float NightSightBonus => Inventory.Passive(ItemEffect.NightVision) + (developmentTraits?.NightExplorationSight ?? 0);
         private ItemInstance movementPracticeFrame;
         internal ItemInstance MovementPracticeFrame => movementPracticeFrame?.Owner == Inventory ? movementPracticeFrame : null;

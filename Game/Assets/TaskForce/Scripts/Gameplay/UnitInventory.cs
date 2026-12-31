@@ -7,6 +7,7 @@ namespace TaskForce.Rts
     {
         internal const int GeneralSlots = 5, ReserveSlot = 5, PrimarySlot = 6, ArmorSlot = 7, SlotCount = 8;
         internal int DevelopmentStackBonus { get; set; }
+        internal int SupplyManagementStackBonus { get; set; }
         private const double UseSeconds = 1;
         private readonly List<ItemInstance>[] slots;
         private readonly string role;
