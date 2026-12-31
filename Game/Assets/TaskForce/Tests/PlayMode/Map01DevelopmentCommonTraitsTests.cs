@@ -141,7 +141,7 @@ namespace TaskForce.Rts.Tests
                 Assert.That(ally.Inventory.At(0).InstanceId, Is.EqualTo(energy.InstanceId));
                 now = Time.timeAsDouble;
                 Assert.That(encounter.BeginRecovery(actor, locker, now), Is.True);
-                encounter.AdvanceInstallations(now + Encounter.InstallationRecoverySeconds + .01, .01f);
+                encounter.AdvanceInstallations(now + FacilityRetrievalPolicy.Default.preparationSeconds + .01, .01f);
                 Assert.That(encounter.Installations, Is.Empty);
                 Assert.That(owner.Inventory.ItemsAt(0).Select(item => item.InstanceId), Is.EqualTo(new[] { lockerItem.InstanceId }));
                 Assert.That(owner.Inventory.At(0).Owner, Is.SameAs(owner.Inventory));

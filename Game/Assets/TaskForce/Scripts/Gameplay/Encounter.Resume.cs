@@ -21,6 +21,8 @@ namespace TaskForce.Rts
                     member.State.DeferredOrders.Skip(1).Any(order => order.stage != 0)) return CheckpointStatus.Corrupt;
             }
 
+            saved.facilityRetrieval.TryRestore(out var retrieval);
+            FacilityRetrieval = retrieval;
             ApplyEnvironmentParts(saved.entities.environmentParts);
             silenceAura = saved.entities.silenceAura;
             // Squad restoration reads the current weather when it initializes NavMesh walking speed.

@@ -120,6 +120,7 @@ namespace TaskForce.Rts
 
             roster.Environment ??= new DevelopmentEnvironment(mapPreview, new System.Random().Next(), permanentNight ?? false);
             roster.InitializeExplorationObjectives(mapPreview);
+            if (!roster.FacilityRetrieval.Valid) roster.FacilityRetrieval = FacilityRetrievalPolicy.Read(mapPreview);
             if (expedition && roster.Expedition == null)
             {
                 roster.Expedition = DevelopmentExpedition.Start(mapPreview, roster.Environment);

@@ -27,6 +27,7 @@ namespace TaskForce.Rts
     {
         internal (DevelopmentInstallationSnapshot Snapshot, ItemInstance Item, UnitInventory Storage)[] InstallationRestore;
         internal DevelopmentInstallationOrderSnapshot[] InstallationOrderRestore;
+        internal FacilityRetrievalPolicy FacilityRetrieval { get; set; }
 
         internal DevelopmentInstallationSnapshot[] CaptureInstallations(Func<Vector3, int> floor) =>
             Installations.Select(site =>
@@ -53,6 +54,7 @@ namespace TaskForce.Rts
         {
             if (order.Action == Encounter.InstallationAction.Repair)
                 return order.Target is { Active: true } target && target.Health < target.MaximumHealth && states[owner].Energy > 0;
+            if (order.Action == Encounter.InstallationAction.Recover) return order.Target?.Recoverable == true;
             if (order.Action != Encounter.InstallationAction.Place || !Encounter.IsLandSupportKit(order.Item?.Definition.Installation))
                 return true;
             return units.Any(unit => unit.DeploymentMember.Id == owner && !unit.HasExtracted &&
@@ -132,8 +134,9 @@ namespace TaskForce.Rts
                     order.Remaining != 0 || state.Energy <= 0)) return false;
                 if (order.Target != Guid.Empty)
                 {
-                    if (order.Item != Guid.Empty || order.Remaining > Encounter.InstallationRecoverySeconds ||
-                        !saved.Installations.Any(row => row.Site.id == order.Target.ToString("N"))) return false;
+                    var target = Array.Find(saved.Installations, row => row.Site.id == order.Target.ToString("N"));
+                    if (order.Item != Guid.Empty || target == null ||
+                        (!order.Repair && !FacilityRetrieval.For(target.Site.kind).AllowsRemaining(order.Remaining))) return false;
                 }
                 else
                 {
@@ -187,6 +190,7 @@ namespace TaskForce.Rts
                         ? Encounter.InstallationOrder.Place(row.Slot, owner.Inventory.At(row.Slot), row.Point, row.Yaw, roster.Clock)
                         : Encounter.InstallationOrder.Recover(roster.Installations.Find(site => site.EntityId == row.Target), roster.Clock);
                 if (row.Repair) order.Action = Encounter.InstallationAction.Repair;
+                else if (order.Action == Encounter.InstallationAction.Recover && !order.Target.Recoverable) continue;
                 order.EndsAt = roster.Clock + row.Remaining;
                 roster.InstallationOrders.Add(row.Owner, order);
             }

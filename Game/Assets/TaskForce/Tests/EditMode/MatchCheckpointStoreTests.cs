@@ -324,9 +324,9 @@ namespace TaskForce.Rts.Tests
             Assert.That(row.Valid, Is.False);
             row.slot = -1;
             row.recover = true;
-            row.remaining = Encounter.InstallationRecoverySeconds + .01;
+            row.remaining = FacilityRetrievalPolicy.Default.preparationSeconds + .01;
             Assert.That(row.Valid, Is.False);
-            row.remaining = Encounter.InstallationRecoverySeconds;
+            row.remaining = FacilityRetrievalPolicy.Default.preparationSeconds;
             Assert.That(row.Valid, Is.True);
             row.repair = true;
             Assert.That(row.Valid, Is.False); // Recovery and repair are mutually exclusive.

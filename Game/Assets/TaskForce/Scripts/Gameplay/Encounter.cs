@@ -473,6 +473,7 @@ namespace TaskForce.Rts
             }
             supportFloors = floors;
             supportMap = map;
+            FacilityRetrieval = FacilityRetrievalPolicy.Read(map);
             mapEnvironmentExposure = map != null ? new MapEnvironmentExposure(map, gameObject.scene) : null;
             ReadNpcDestinationExclusions(map);
             if (coreMatch)

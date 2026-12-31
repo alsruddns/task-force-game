@@ -302,7 +302,7 @@ namespace TaskForce.Rts
                     floors.ReleasePlacement(footprint);
                     SandboxInstallation = null;
                     sandboxLightPreview = null;
-                });
+                }, retrieval: FacilityRetrievalPolicy.Read(mapPreview));
             SandboxInstallation.SetExpiry(expiresAt);
             if (kind == InstallationKind.Light)
             {

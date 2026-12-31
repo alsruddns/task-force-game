@@ -276,7 +276,10 @@ namespace TaskForce.Rts
                     }
                     if (item.Installation == InstallationKind.SupplyStorage)
                         detail += "\n" + UiText.Get("StorageGuide", UnitInventory.StorageSlots, UnitInventory.TransferDistance,
-                            InstalledStructure.RecoveryHealthFraction * 100);
+                            command.DisplayedFacilityRetrieval.minimumHealthFraction * 100);
+                    if (item.Installation is { } facility && InstalledStructure.SupportsRecoveryPlanning(facility))
+                        detail += "\n" + UiText.Get("InstallationRecoveryPreparation",
+                            command.DisplayedFacilityRetrieval.preparationSeconds);
                 }
                 else if (item.Kind == ItemKind.Primary)
                     detail += "\n\n" + UiText.Get("EncyclopediaCompatible", string.Join(", ", settings.roles

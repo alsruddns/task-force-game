@@ -43,6 +43,7 @@ namespace TaskForce.Rts
                 includesWorld = true, entities = CaptureWorld(),
                 diagnosticResumeVersion = !resumable ? 0 : pendingInstallations?.Length > 0 ? 2 : 1,
                 installationOrders = pendingInstallations,
+                facilityRetrieval = FacilityRetrieval,
                 cameraPose = GetComponent<RtsInputController>()?.CameraController?.CaptureMatchPose() ?? default,
                 cameraBookmarks = CameraBookmarks.Capture(),
                 mapNotes = MapNotes.Capture(),

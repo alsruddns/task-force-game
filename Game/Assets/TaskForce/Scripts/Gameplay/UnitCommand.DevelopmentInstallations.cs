@@ -182,6 +182,8 @@ namespace TaskForce.Rts
                 if (eligible && order.Action == Encounter.InstallationAction.Place &&
                     Encounter.IsLandSupportKit(order.Item?.Definition.Installation))
                     eligible = Encounter.CanContinueSupportKitPlacement(unit.Inventory, unit.transform.position, order);
+                if (eligible && order.Action == Encounter.InstallationAction.Recover)
+                    eligible = order.Target?.Recoverable == true;
                 if (eligible && now < order.EndsAt) continue;
                 trainingRoster.InstallationOrders.Remove(owner);
                 if (!eligible) continue;
@@ -233,7 +235,7 @@ namespace TaskForce.Rts
                 roster.RemoveInstallationCharging(value);
                 if (tankRules != null) ownerState.ReleaseTrainingTankSupport(value);
                 OnDevelopmentInstallationRemoved(roster, value);
-            }, storage);
+            }, storage, roster.FacilityRetrieval);
             if (signal) site.SetReveal(restored?.revealRadius ?? signalRadius, expiresAt);
             else site.SetExpiry(expiresAt);
             if (tankRules != null)

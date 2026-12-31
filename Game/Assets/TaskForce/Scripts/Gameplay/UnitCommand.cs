@@ -249,6 +249,9 @@ namespace TaskForce.Rts
 
         internal (SupplySettings Supplies, CombatArmor Armor) EncyclopediaEquipment =>
             (settings.supplies, settings.combat.coreStartingArmor);
+        internal FacilityRetrievalPolicy DisplayedFacilityRetrieval => ActiveEncounter?.FacilityRetrieval ??
+            (DevelopmentTrainingActive ? trainingRoster.FacilityRetrieval : FacilityRetrievalPolicy.Read(mapPreview));
+
         internal FarmTierPolicy? EncyclopediaFarmTiers => ActiveEncounter?.ScheduledLoot?.TierPolicy ??
             ActiveEncounter?.Farming?.TierPolicy ?? trainingRoster?.SupplySchedule?.TierPolicy ?? mapPreview?.farming?.TierPolicy;
         internal Encounter ActiveEncounter { get; private set; }

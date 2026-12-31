@@ -169,6 +169,8 @@ namespace TaskForce.Rts
                     GUILayout.Button(UiText.Get("Qa21RemoveTrainingSignal"))) signalToRemove = site;
                 GUI.enabled = site.Recoverable && !UnitCommand.IsDevelopmentSkillBarricade(site) &&
                     site.HasSupportRecoverySpace(command.DevelopmentSkillMember.Inventory);
+                if (!site.Recoverable && !site.Timed && site.Item != null && site.Storage?.StorageEmpty != false)
+                    GUILayout.Label(UiText.Get("InstallationMinimumRecovery", site.RetrievalPolicy.minimumHealthFraction * 100));
                 if (GUILayout.Button(Local("회수", "Recover"))) command.BeginDevelopmentInstallationRecovery(site);
                 GUI.enabled = true;
                 GUILayout.EndHorizontal();

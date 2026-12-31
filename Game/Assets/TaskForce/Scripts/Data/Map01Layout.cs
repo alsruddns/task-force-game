@@ -44,6 +44,38 @@ namespace TaskForce.Rts
         }
     }
 
+    [Serializable]
+    public struct FacilityRetrievalPolicy
+    {
+        [Range(.01f, 1)] public double minimumHealthFraction;
+        [Min(.01f)] public double preparationSeconds;
+
+        internal static FacilityRetrievalPolicy Default => new()
+        {
+            minimumHealthFraction = .9,
+            preparationSeconds = 2
+        };
+
+        internal bool Valid => minimumHealthFraction > 0 && minimumHealthFraction <= 1 &&
+            preparationSeconds > 0 && double.IsFinite(preparationSeconds);
+
+        internal static FacilityRetrievalPolicy Read(Map01Layout map) =>
+            map?.facilityRetrieval is { Valid: true } rules ? rules : Default;
+
+        internal bool TryRestore(out FacilityRetrievalPolicy rules)
+        {
+            rules = minimumHealthFraction == 0 && preparationSeconds == 0 ? Default : this;
+            return rules.Valid;
+        }
+
+        internal FacilityRetrievalPolicy For(InstallationKind? kind) =>
+            kind is { } value && (value == InstallationKind.Barricade || InstalledStructure.SupportsRecoveryPlanning(value))
+                ? this : Default;
+
+        internal bool AllowsRemaining(double remaining) =>
+            CheckpointNumber.Time(remaining) && remaining <= preparationSeconds + .000001;
+    }
+
     public sealed class Map01Layout : ScriptableObject
     {
         public WeatherSettings weather = new();
@@ -161,6 +193,7 @@ namespace TaskForce.Rts
         public TerrainZone[] terrainZones = Array.Empty<TerrainZone>();
         public FarmPolicy farming = new();
         public FacilityRecoverySettings facilityRecovery = new();
+        public FacilityRetrievalPolicy facilityRetrieval = FacilityRetrievalPolicy.Default;
         [Min(1)] public float farmingRegionRadius = 180;
 
         internal bool TryGetRegion(string id, out Region region)

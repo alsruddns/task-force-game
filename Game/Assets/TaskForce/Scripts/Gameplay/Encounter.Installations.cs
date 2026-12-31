@@ -26,7 +26,7 @@ namespace TaskForce.Rts
                     EndsAt = now + item.Definition.Duration };
 
             internal static InstallationOrder Recover(InstalledStructure target, double now) =>
-                new() { Action = InstallationAction.Recover, Target = target, EndsAt = now + InstallationRecoverySeconds };
+                new() { Action = InstallationAction.Recover, Target = target, EndsAt = now + target.RetrievalPolicy.preparationSeconds };
         }
 
         private readonly List<InstalledStructure> installations = new();
@@ -45,7 +45,7 @@ namespace TaskForce.Rts
         internal bool IsNpcDestinationExcluded(InstalledStructure item) =>
             excludedNpcDestinationTypes.Contains(item.DestinationTypeId) ||
             excludedNpcDestinationTypes.Contains(item.Item?.Definition.Id);
-        internal const double InstallationRecoverySeconds = 2;
+        internal FacilityRetrievalPolicy FacilityRetrieval { get; private set; } = FacilityRetrievalPolicy.Default;
         private const float InstallationContact = UnitInventory.TransferDistance;
         internal const double InstallationRepairHealthPerSecond = 50;
 

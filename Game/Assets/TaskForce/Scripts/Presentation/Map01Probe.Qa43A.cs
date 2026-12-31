@@ -233,7 +233,7 @@ namespace TaskForce.Rts
                 chest.Storage.Count("energy") == 1 && Press("Retrieve Sandbox Storage") && !command.SandboxInstallationWorking &&
                 Press("Withdraw Sandbox Storage") && chest.Storage.StorageEmpty && Press("Retrieve Sandbox Storage"),
                 "storage placement, transfer and blocked recovery")) yield break;
-            yield return new WaitForSeconds((float)Encounter.InstallationRecoverySeconds + .05f);
+            yield return new WaitForSeconds((float)FacilityRetrievalPolicy.Default.preparationSeconds + .05f);
             if (!Check(command.SandboxInstallation == null && command.SandboxHasInstallationItem &&
                 Press("Exit Sandbox Session") && Press("Close Sandbox Mode") && command.SandboxMember == null &&
                 command.ActiveEncounter == null && priorProfile == profile.Encode(), "recovery and sandbox exit")) yield break;
@@ -336,7 +336,7 @@ namespace TaskForce.Rts
                             yield break;
                         command.AdvanceSandboxInstallations(Time.timeAsDouble, 50);
                         if (!Check44G(Press("Retrieve Sandbox Storage"), "light recovery start")) yield break;
-                        yield return new WaitForSeconds((float)Encounter.InstallationRecoverySeconds + .05f);
+                        yield return new WaitForSeconds((float)FacilityRetrievalPolicy.Default.preparationSeconds + .05f);
                         var stack = member.Inventory.ItemsAt(0);
                         if (!Check44G(stack.Count == 2 && stack[0] == spare && stack[1] == original &&
                             spare.InstallationEnergy == null && original.InstallationEnergy is > 245 and <= 250,

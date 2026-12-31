@@ -206,6 +206,13 @@ namespace TaskForce.Rts
                 UiText.Get("SandboxStorageState", installation.Health, installation.MaximumHealth, installation.Storage != null
                     ? UiText.Get(installation.Storage.StorageEmpty ? "SandboxStorageEmpty" : "SandboxStorageOccupied")
                     : guide);
+            if (installation is { Active: true, Timed: false, Item: not null })
+            {
+                sandboxInstallationStatus.text += "\n" + UiText.Get("InstallationRecoveryPreparation", installation.RetrievalPolicy.preparationSeconds);
+                if (!installation.Recoverable && installation.Storage?.StorageEmpty != false)
+                    sandboxInstallationStatus.text += "\n" + UiText.Get("InstallationMinimumRecovery",
+                        installation.RetrievalPolicy.minimumHealthFraction * 100);
+            }
             RefreshSandboxInstallationResources();
             sandboxPickup.interactable = pileExists && !inventory.IsUsing;
             sandboxCancelUse.interactable = inventory.IsUsing;

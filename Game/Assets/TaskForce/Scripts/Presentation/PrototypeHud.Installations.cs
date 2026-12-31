@@ -238,7 +238,7 @@ namespace TaskForce.Rts
                 installationStatus.text += "\n" + UiText.Get("StorageMustBeEmpty");
             else if (value.Item != null && !value.Timed && !value.Recoverable && (!station || value.Occupant == null))
                 installationStatus.text += "\n" + UiText.Get("InstallationMinimumRecovery",
-                    InstalledStructure.RecoveryHealthFraction * 100);
+                    value.RetrievalPolicy.minimumHealthFraction * 100);
             else if (available && value.Recoverable && !recoveryFits)
                 installationStatus.text += "\n" + UiText.Get("InventoryFull");
         }

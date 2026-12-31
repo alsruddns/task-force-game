@@ -28,6 +28,7 @@ namespace TaskForce.Rts
         internal DevelopmentInstallationSnapshot[] Installations;
         internal DevelopmentInstallationOrderSnapshot[] InstallationOrders;
         internal bool Paused;
+        [System.Runtime.Serialization.OptionalField] internal FacilityRetrievalPolicy FacilityRetrieval;
         [System.Runtime.Serialization.OptionalField] internal bool ExpandedRoster;
         [System.Runtime.Serialization.OptionalField] internal ManualAidCheckpoint ManualAid;
         [System.Runtime.Serialization.OptionalField]
@@ -105,6 +106,7 @@ namespace TaskForce.Rts
                 CompletedExplorationObjectives = ExplorationObjectives?.Capture(),
                 Locker = Locker.CaptureInventory(Clock).slots, LockerPoint = LockerPoint,
                 Installations = CaptureInstallations(floor), InstallationOrders = CaptureInstallationOrders(units),
+                FacilityRetrieval = FacilityRetrieval,
                 FixedSupplies = CaptureCrates(FixedSupplies, floor),
                 ScheduledSupplies = CaptureCrates(ScheduledSupplies, floor), SupplySchedule = SupplySchedule.Capture(),
                 DroppedGear = CaptureCrates(DroppedGear, floor),
@@ -131,8 +133,11 @@ namespace TaskForce.Rts
 
             var exercise = DevelopmentBurnExercise.Restore(saved.BurnExercise);
             var environment = DevelopmentEnvironment.Restore(map, saved.Environment);
-            if (exercise == null || environment == null) return null;
-            var roster = new DevelopmentRoster(formation, stamina, expandedRoster) { BurnExercise = exercise, Environment = environment };
+            if (exercise == null || environment == null || !saved.FacilityRetrieval.TryRestore(out var retrieval)) return null;
+            var roster = new DevelopmentRoster(formation, stamina, expandedRoster)
+            {
+                BurnExercise = exercise, Environment = environment, FacilityRetrieval = retrieval
+            };
             roster.InitializeExplorationObjectives(map);
             if (!roster.ExplorationObjectives.TryRestore(saved.CompletedExplorationObjectives, environment.Elapsed)) return null;
             roster.SupplySchedule = DevelopmentSupplySchedule.Restore(saved.SupplySchedule, map, environment, resolve, validPoint, pickupDistance);

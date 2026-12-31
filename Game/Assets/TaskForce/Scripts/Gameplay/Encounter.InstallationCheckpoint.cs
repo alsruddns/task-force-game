@@ -14,10 +14,12 @@ namespace TaskForce.Rts
         public float yaw;
         public double remaining;
 
-        internal bool Valid => !string.IsNullOrEmpty(unit) && Guid.TryParseExact(reference, "N", out _) &&
+        internal bool Valid => ValidFor(FacilityRetrievalPolicy.Default);
+
+        internal bool ValidFor(FacilityRetrievalPolicy retrieval) => !string.IsNullOrEmpty(unit) && Guid.TryParseExact(reference, "N", out _) &&
             CheckpointNumber.Time(remaining) && CheckpointNumber.Vector(point) && float.IsFinite(yaw) &&
             (!automaticRepair || repair) && (repair ? !recover && slot == -1 && remaining == 0 :
-                recover ? slot == -1 && remaining <= Encounter.InstallationRecoverySeconds :
+                recover ? slot == -1 && retrieval.AllowsRemaining(remaining) :
                 slot >= 0 && slot < UnitInventory.GeneralSlots);
     }
 

@@ -14,7 +14,7 @@ namespace TaskForce.Rts
         internal SquadUnit Owner { get; private set; }
         internal ItemInstance Item { get; private set; }
         internal UnitInventory Storage { get; private set; }
-        internal const double RecoveryHealthFraction = .9;
+        internal FacilityRetrievalPolicy RetrievalPolicy { get; private set; }
         internal double BaseMaximumHealth { get; private set; }
         internal double MaximumHealth => Kind == InstallationKind.ReconRadar || IsEngineerFacility(Kind) ? BaseMaximumHealth :
             BaseMaximumHealth * (1 + (encounter?.AuraAt(transform.position).InstallationHealth ?? 0));
@@ -51,7 +51,7 @@ namespace TaskForce.Rts
         internal static bool SupportsRecoveryPlanning(InstallationKind kind) => kind is InstallationKind.Light or
             InstallationKind.Generator or InstallationKind.SupplyStorage or InstallationKind.RestSite or InstallationKind.FieldInfirmary;
         internal bool Recoverable => Active && !Timed && Kind != InstallationKind.TrainingTankSupport && Occupant == null &&
-            (Storage == null || Storage.StorageEmpty) && (Item == null || Health >= MaximumHealth * RecoveryHealthFraction);
+            (Storage == null || Storage.StorageEmpty) && (Item == null || Health >= MaximumHealth * RetrievalPolicy.minimumHealthFraction);
         internal bool HasSupportRecoverySpace(UnitInventory inventory) =>
             Kind is not (InstallationKind.RestSite or InstallationKind.FieldInfirmary or InstallationKind.SupplyStorage or InstallationKind.Barricade) ||
             Item == null || inventory?.CanStoreItem(Item, ignoreActiveUse: true) == true;
@@ -60,10 +60,11 @@ namespace TaskForce.Rts
         private Action<InstalledStructure> remove;
 
         internal void Initialize(Encounter encounter, InstallationKind kind, SquadUnit owner, ItemInstance item, double maximumHealth,
-            Action<InstalledStructure> remove, UnitInventory storage = null)
+            Action<InstalledStructure> remove, UnitInventory storage = null, FacilityRetrievalPolicy? retrieval = null)
         {
             this.encounter = encounter;
             Kind = kind;
+            RetrievalPolicy = (retrieval ?? encounter?.FacilityRetrieval ?? FacilityRetrievalPolicy.Default).For(kind);
             DestinationTypeId = kind.ToString();
             Owner = owner;
             Item = item;

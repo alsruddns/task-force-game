@@ -37,6 +37,7 @@ namespace TaskForce.Rts
         public int diagnosticResumeVersion;
         public double farmElapsed;
         public InstallationOrderCheckpoint[] installationOrders;
+        public FacilityRetrievalPolicy facilityRetrieval;
         public MatchCameraPose cameraPose;
         public MatchCameraBookmark[] cameraBookmarks;
         public MatchMapNote[] mapNotes;
@@ -98,11 +99,22 @@ namespace TaskForce.Rts
             return CheckpointStatus.Ok;
         }
 
-        private bool ValidInstallationOrders() => diagnosticResumeVersion == 2
-            ? HasResumeState && installationOrders is { Length: > 0 and <= 8 } &&
-                installationOrders.All(row => row?.Valid == true && squad.members.Any(member => member.unitId == row.unit)) &&
-                installationOrders.Select(row => row.unit).Distinct(StringComparer.Ordinal).Count() == installationOrders.Length
-            : diagnosticResumeVersion is 0 or 1 && (installationOrders == null || installationOrders.Length == 0);
+        private bool ValidInstallationOrders()
+        {
+            if (!facilityRetrieval.TryRestore(out var retrieval)) return false;
+            if (diagnosticResumeVersion != 2)
+                return diagnosticResumeVersion is 0 or 1 && (installationOrders == null || installationOrders.Length == 0);
+            return HasResumeState && installationOrders is { Length: > 0 and <= 8 } &&
+                installationOrders.All(ValidOrder) &&
+                installationOrders.Select(row => row.unit).Distinct(StringComparer.Ordinal).Count() == installationOrders.Length;
+
+            bool ValidOrder(InstallationOrderCheckpoint row)
+            {
+                if (row == null || !squad.members.Any(member => member.unitId == row.unit)) return false;
+                var kind = row.recover ? entities.installations?.FirstOrDefault(site => site?.id == row.reference)?.kind : null;
+                return row.ValidFor(retrieval.For(kind));
+            }
+        }
 
         private bool WithinRun(double seconds) => double.IsFinite(seconds) && seconds >= 0 && seconds <= elapsed + .001;
 

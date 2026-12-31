@@ -357,7 +357,7 @@ namespace TaskForce.Rts.Tests
             Click("Cancel Sandbox Storage");
             Assert.That(command.SandboxInstallation, Is.SameAs(chest));
             Click("Retrieve Sandbox Storage");
-            yield return new WaitForSeconds((float)Encounter.InstallationRecoverySeconds + .05f);
+            yield return new WaitForSeconds((float)FacilityRetrievalPolicy.Default.preparationSeconds + .05f);
             Assert.That(command.SandboxInstallation, Is.Null);
             Assert.That(preview.Inventory.Count("supply-storage"), Is.EqualTo(1));
             Assert.That(Enumerable.Range(0, preview.Inventory.Capacity).Select(preview.Inventory.At), Does.Contain(chestItem));
@@ -1395,6 +1395,85 @@ namespace TaskForce.Rts.Tests
             Assert.That(profile.Settle(encounter.CompletedSurvival), Is.SameAs(encounter.Settlement));
             Assert.That(profile.ExactExperience, Is.EqualTo(350m));
             Assert.That(PlayerPrefs.GetString(TraitProfile.SaveKey), Is.EqualTo(regular));
+        }
+
+        [UnityTest]
+        public IEnumerator ConfiguredFacilityRetrievalKeepsItsPolicyAndTimerWhenContinuing()
+        {
+            var profile = new TraitProfile();
+            float previousScale = Time.timeScale;
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            var map = Object.Instantiate(command.MinimapLayout);
+            var layoutField = typeof(UnitCommand).GetField("mapPreview",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            try
+            {
+                Assert.That(FacilityRetrievalPolicy.Read(map).minimumHealthFraction, Is.EqualTo(.9));
+                Assert.That(FacilityRetrievalPolicy.Read(map).preparationSeconds, Is.EqualTo(2));
+                map.facilityRetrieval = new FacilityRetrievalPolicy { minimumHealthFraction = 1.1, preparationSeconds = -1 };
+                Assert.That(FacilityRetrievalPolicy.Read(map), Is.EqualTo(FacilityRetrievalPolicy.Default));
+                map.facilityRetrieval = new FacilityRetrievalPolicy { minimumHealthFraction = .8, preparationSeconds = 4 };
+                layoutField.SetValue(command, map);
+                Assert.That(command.DeployIsolatedRoleRoster(new[] { ClassSkills.Rifleman }, 0, profile), Is.True);
+                yield return null;
+                yield return null;
+
+                var unit = command.SquadMembers.Single();
+                var pad = Map01Probe.CampfirePad;
+                var item = new ItemInstance(InventoryCatalog.FindPickup("rest-site"));
+                Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(unit, pad, Vector3.back), Is.True);
+                Assert.That(unit.Inventory.TryStore(item), Is.True);
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                Assert.That(command.PlaceInventoryFlare(unit, 0, item, pad), Is.EqualTo(SupplyActionResult.Installing));
+                var encounter = command.ActiveEncounter;
+                encounter.AdvanceInstallations(Time.timeAsDouble + 2.1, .01f);
+                var site = encounter.Installations.Single();
+                var condition = site.CaptureInstallation(Time.timeAsDouble, 1);
+                condition.health = 150;
+                site.RestoreInstallation(condition);
+                command.GetComponent<RtsInputController>().SelectInstallation(site);
+                yield return null;
+                Assert.That(GameObject.Find("Installation status").GetComponent<Text>().text,
+                    Does.Contain(UiText.Get("InstallationMinimumRecovery", 80)));
+                Assert.That(GameObject.Find("Recover installation").GetComponent<Button>().interactable, Is.False);
+
+                site.Heal(10);
+                yield return null;
+                Click("Recover installation");
+                Time.timeScale = 0;
+                Assert.That(encounter.CaptureCheckpoint(out var checkpoint, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                Assert.That(checkpoint.installationOrders.Single().remaining, Is.EqualTo(4).Within(.01));
+                var payload = JsonUtility.ToJson(checkpoint);
+                var siteId = site.EntityId;
+
+                map.facilityRetrieval = FacilityRetrievalPolicy.Default;
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                layoutField.SetValue(command, map);
+                var saved = MapMatchCheckpoint.DecodePayload(payload);
+                Assert.That(command.ResumeIsolatedRoleRoster(saved, profile), Is.EqualTo(CheckpointStatus.Ok));
+                encounter = command.ActiveEncounter;
+                unit = command.SquadMembers.Single();
+                site = encounter.Installations.Single();
+                Assert.That(site.EntityId, Is.EqualTo(siteId));
+                Assert.That(site.RetrievalPolicy.minimumHealthFraction, Is.EqualTo(.8));
+                Assert.That(site.RetrievalPolicy.preparationSeconds, Is.EqualTo(4));
+                double now = Time.timeAsDouble;
+                double remaining = saved.installationOrders.Single().remaining;
+                encounter.AdvanceInstallations(now + remaining - .01, .01f);
+                Assert.That(encounter.Installations.Single(), Is.SameAs(site));
+                encounter.AdvanceInstallations(now + remaining + .01, .01f);
+                Assert.That(encounter.Installations, Is.Empty);
+                Assert.That(unit.Inventory.At(0).InstanceId, Is.EqualTo(item.InstanceId));
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+                Object.Destroy(map);
+            }
         }
 
         [UnityTest]
@@ -2720,7 +2799,7 @@ namespace TaskForce.Rts.Tests
 
             Click("Retrieve Sandbox Storage");
             double retrievedEnergy = generator.Energy;
-            command.AdvanceSandboxInstallations(Time.timeAsDouble + Encounter.InstallationRecoverySeconds + .05, 0);
+            command.AdvanceSandboxInstallations(Time.timeAsDouble + FacilityRetrievalPolicy.Default.preparationSeconds + .05, 0);
             Assert.That(member.Inventory.At(0), Is.SameAs(kit));
             Assert.That(kit.InstallationEnergy, Is.EqualTo(retrievedEnergy));
             AssertCleanup();
@@ -2881,7 +2960,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(SandboxPreview(), Is.SameAs(preview.gameObject));
             Assert.That(light.LightOn, Is.True);
             Click("Retrieve Sandbox Storage");
-            yield return new WaitForSeconds((float)Encounter.InstallationRecoverySeconds + .05f);
+            yield return new WaitForSeconds((float)FacilityRetrievalPolicy.Default.preparationSeconds + .05f);
             Assert.That(command.SandboxInstallation, Is.Null);
             Assert.That(SandboxPreview(), Is.Null);
             Assert.That(member.Inventory.ItemsAt(0), Is.EqualTo(new[] { spare, kit }));
@@ -3209,7 +3288,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(command.SandboxInstallation, Is.SameAs(value));
             Assert.That(member.Inventory.Count(id), Is.Zero);
             Click("Retrieve Sandbox Storage");
-            yield return new WaitForSeconds((float)Encounter.InstallationRecoverySeconds + .05f);
+            yield return new WaitForSeconds((float)FacilityRetrievalPolicy.Default.preparationSeconds + .05f);
             Assert.That(command.SandboxInstallation, Is.Null);
             Assert.That(Enumerable.Range(0, member.Inventory.Capacity).Select(member.Inventory.At), Does.Contain(kit));
             Assert.That(kit.InstallationHealth, Is.EqualTo(hp));
@@ -10167,7 +10246,7 @@ namespace TaskForce.Rts.Tests
             command.GetComponent<UnitSelection>().SelectSingle(unit, false);
             StandNear(pads[0]);
             Assert.That(encounter.BeginRecovery(actor, airObject, Time.timeAsDouble), Is.True);
-            encounter.AdvanceInstallations(Time.timeAsDouble + Encounter.InstallationRecoverySeconds, .01f);
+            encounter.AdvanceInstallations(Time.timeAsDouble + FacilityRetrievalPolicy.Default.preparationSeconds, .01f);
             Assert.That(encounter.EngineerFacilitiesOwned(unit, InstallationKind.EngineerAirFacility), Is.Zero);
             Assert.That(encounter.EngineerFacilitiesOwned(unit, InstallationKind.EngineerGroundFacility), Is.EqualTo(1));
             StandNear(pads[2]);
@@ -14905,7 +14984,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(member.Inventory.TryStore(energy), Is.True);
             yield return null;
             Assert.That(encounter.CanUseInstallation(member.GetComponent<Combatant>(), locker), Is.True);
-            Assert.That(locker.Health, Is.LessThan(locker.MaximumHealth * InstalledStructure.RecoveryHealthFraction));
+            Assert.That(locker.Health, Is.LessThan(locker.MaximumHealth * locker.RetrievalPolicy.minimumHealthFraction));
             Assert.That(GameObject.Find("Recover installation").GetComponent<Button>().interactable, Is.False);
             locker.Heal(locker.MaximumHealth);
             yield return null;
@@ -15368,7 +15447,7 @@ namespace TaskForce.Rts.Tests
             Assert.That(encounter.Installations.Single().EntityId, Is.EqualTo(id));
             member = command.SquadMembers.Single();
             Assert.That(encounter.InstallationActionLabel(member.GetComponent<Combatant>()), Is.EqualTo("InstallationRecovering"));
-            encounter.AdvanceInstallations(Time.timeAsDouble + Encounter.InstallationRecoverySeconds + .1, .01f);
+            encounter.AdvanceInstallations(Time.timeAsDouble + FacilityRetrievalPolicy.Default.preparationSeconds + .1, .01f);
             Assert.That(encounter.Installations, Is.Empty);
             Assert.That(member.Inventory.At(0).InstanceId, Is.EqualTo(item.InstanceId));
         }
