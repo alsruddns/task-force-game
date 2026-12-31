@@ -81,6 +81,7 @@ namespace TaskForce.Rts
             public string id, ko, en, itemKo, itemEn, itemId;
             public string[] skills, training;
             public DevelopmentTrainingBonus trainingBonus;
+            public DevelopmentSupplyScanRules supplyScan;
             public int health, energy, unlockXp;
             public float move;
         }
@@ -99,6 +100,7 @@ namespace TaskForce.Rts
                     !float.IsFinite(row.move) || row.move <= 0 || string.IsNullOrWhiteSpace(row.itemKo) ||
                     string.IsNullOrWhiteSpace(row.itemEn) || !ValidLabels(row.skills) || !ValidLabels(row.training) ||
                     row.trainingBonus is { IsEmpty: false, Valid: false } ||
+                    (row.supplyScan?.radius is { Length: > 0 } && !row.supplyScan.Valid) ||
                     (!string.IsNullOrEmpty(row.itemId) &&
                         !ApprovedEquipmentCatalog.Entries.Any(entry => entry.Id == row.itemId)))
                     throw new InvalidOperationException($"Invalid QA21 source role '{row?.id}'.");
@@ -107,7 +109,8 @@ namespace TaskForce.Rts
                     suggested: default, approvedUnlockXp: row.unlockXp, leaderAura: default,
                     startingItem: (row.itemKo, row.itemEn, string.IsNullOrEmpty(row.itemId) ? null : row.itemId),
                     skills: row.skills, training: row.training.Select(name => new DevelopmentTraining(name)).ToArray(),
-                    resources: expansion.shared, trainingBonus: row.trainingBonus is { IsEmpty: false } ? row.trainingBonus : null);
+                    resources: expansion.shared, trainingBonus: row.trainingBonus is { IsEmpty: false } ? row.trainingBonus : null,
+                    supplyScan: row.supplyScan?.radius is { Length: > 0 } ? row.supplyScan : null);
             }
         }
 
@@ -145,13 +148,27 @@ namespace TaskForce.Rts
             float.IsFinite(energyRecovery) && energyRecovery >= 0;
     }
 
+    [Serializable]
+    internal sealed class DevelopmentSupplyScanRules
+    {
+        public float[] radius;
+        public float duration, b2DurationBonus, cooldown;
+        public int energy;
+
+        internal bool Valid => radius?.Length == GrowthInvestment.Limit &&
+            radius.All(value => float.IsFinite(value) && value > 0) && float.IsFinite(duration) && duration > 0 &&
+            float.IsFinite(b2DurationBonus) && b2DurationBonus >= 0 && float.IsFinite(cooldown) && cooldown >= duration + b2DurationBonus &&
+            energy >= 0;
+    }
+
     internal sealed class DevelopmentRole
     {
         internal DevelopmentRoleResources Resources { get; }
         internal bool Qa21SourceOnly => Resources != null;
         internal DevelopmentTrainingBonus TrainingBonus { get; }
         // B1 is common. Only a connected consecutive rank can extend the investment path.
-        internal int Qa21TrainingRankLimit => TrainingBonus?.rank == 2 ? 2 : 1;
+        internal int Qa21TrainingRankLimit => TrainingBonus?.rank == 2 || SupplyScan != null ? 2 : 1;
+        internal DevelopmentSupplyScanRules SupplyScan { get; }
         internal string Id { get; }
         internal string Korean { get; }
         internal string English { get; }
@@ -172,10 +189,12 @@ namespace TaskForce.Rts
             (int? Health, int? Energy, float? Move) suggested, int approvedUnlockXp,
             (DevelopmentLeaderEffect Effect, float Amount) leaderAura,
             (string Korean, string English, string CatalogId) startingItem, string[] skills, DevelopmentTraining[] training,
-            DevelopmentRoleResources resources = null, DevelopmentTrainingBonus trainingBonus = null)
+            DevelopmentRoleResources resources = null, DevelopmentTrainingBonus trainingBonus = null,
+            DevelopmentSupplyScanRules supplyScan = null)
         {
             Resources = resources;
             TrainingBonus = trainingBonus;
+            SupplyScan = supplyScan;
             Id = id;
             Korean = korean;
             English = english;

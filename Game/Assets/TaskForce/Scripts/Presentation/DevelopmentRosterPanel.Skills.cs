@@ -67,6 +67,8 @@ namespace TaskForce.Rts
             else if (member.ReadSkill(slot.Value) is { Block: SkillResult.None, Action: DevelopmentAction.ScoutMarker or DevelopmentAction.ScoutLeap or DevelopmentAction.RadioNetwork or DevelopmentAction.Binoculars or DevelopmentAction.FloorMove or DevelopmentAction.PhaseExercise or DevelopmentAction.StormExercise or DevelopmentAction.InfiltrationExercise })
                 message = command.BeginDevelopmentSupport(slot.Value)
                     ? Local("맵에서 위치를 선택하세요.", "Choose a map location.") : SkillMessage(SkillResult.Blocked);
+            else if (member.ReadSkill(slot.Value).Action == DevelopmentAction.SupplyScan)
+                message = SkillMessage(command.UseDevelopmentSupplyScan());
             else if (member.ReadSkill(slot.Value).Action == DevelopmentAction.OverchargeExercise)
             {
                 var result = command.UseDevelopmentOverchargeExercise();
@@ -158,13 +160,16 @@ namespace TaskForce.Rts
                 var info = member.Design?.Skill(slot);
                 string key = slot == GrowthSkill.Training ? "B" : slot.ToString();
                 bool sourceRole = member.Design?.Qa21SourceOnly == true;
-                bool pending = sourceRole && slot != GrowthSkill.Training;
+                var status = member.ReadSkill(slot);
+                bool pending = sourceRole && status.Action == DevelopmentAction.Unavailable;
                 string label = info == null ? key : korean ? info.Value.Korean : info.Value.Id;
                 if (pending) label += " · " + Local("미연결", "Unavailable");
                 string text = $"{key} · {label}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";
                 var preview = member.SkillPreview(slot);
                 string detail = DescribeTrainingRank(member, slot);
-                var status = member.ReadSkill(slot);
+                if (status.Action == DevelopmentAction.SupplyScan)
+                    detail = UiText.Get("Qa21SupplyScanTooltip", string.Join("/", member.Design.SupplyScan.radius),
+                        member.SupplyScanDuration, member.Design.SupplyScan.energy, member.Design.SupplyScan.cooldown);
                 if (member.HasLegacySupportResources && status.Action == DevelopmentAction.Binoculars)
                     text = $"{key} · {UiText.Get(member.BinocularSkill.LabelKey)}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";
                 if (status.Action == DevelopmentAction.RifleMovement)

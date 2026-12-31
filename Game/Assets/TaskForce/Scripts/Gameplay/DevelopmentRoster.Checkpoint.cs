@@ -63,6 +63,7 @@ namespace TaskForce.Rts
         [System.Runtime.Serialization.OptionalField] internal Guid? MovementPracticeFrameId;
         [System.Runtime.Serialization.OptionalField]
         internal DevelopmentLegacySupportCheckpoint LegacySupport;
+        [System.Runtime.Serialization.OptionalField] internal DevelopmentSupplyScanCheckpoint SupplyScan;
         [System.Runtime.Serialization.OptionalField]
         internal DevelopmentRadioCheckpoint Radio;
         [System.Runtime.Serialization.OptionalField]
@@ -301,7 +302,7 @@ namespace TaskForce.Rts
             ArmorShield = CaptureArmorShield(),
             ShieldCapacityExercise = ShieldCapacityExercise,
             MovementPracticeFrameId = MovementPracticeFrame?.InstanceId,
-            LegacySupport = CaptureLegacySupport(),
+            LegacySupport = CaptureLegacySupport(), SupplyScan = CaptureSupplyScan(),
             Radio = CaptureRadio(),
             MedicEffects = CaptureMedicEffects(),
             DevelopmentTraits = CaptureDevelopmentTraits(),
@@ -373,7 +374,8 @@ namespace TaskForce.Rts
             if (state.Progression == null || (design?.Qa21SourceOnly == true &&
                 (state.Progression.SkillRank(GrowthSkill.Training) > design.Qa21TrainingRankLimit ||
                     state.Progression.SkillRank(GrowthSkill.Q) > 0 || state.Progression.SkillRank(GrowthSkill.W) > 0 ||
-                    state.Progression.SkillRank(GrowthSkill.E) > 0 || state.Progression.SkillRank(GrowthSkill.R) > 0))) return null;
+                    (design.SupplyScan == null && state.Progression.SkillRank(GrowthSkill.E) > 0) ||
+                    state.Progression.SkillRank(GrowthSkill.R) > 0))) return null;
             state.startingArmorPending = false;
             state.SetTrainingInventory(inventory);
             if (!state.RestoreMovementPracticeFrame(row.MovementPracticeFrameId) ||
@@ -382,7 +384,7 @@ namespace TaskForce.Rts
                 !state.RestoreRevival(row) || !state.RestoreShieldCapacityExercise(row.ShieldCapacityExercise) ||
                 !state.RestoreRadio(row.Radio, validPoint) ||
                 !state.RestoreMedicEffects(row.MedicEffects) || !state.RestoreBarricadeRecharge(row.BarricadeRecharge) ||
-                !state.RestoreScoutSupport(row)) return null;
+                !state.RestoreScoutSupport(row) || !state.RestoreSupplyScan(row.SupplyScan, validPoint)) return null;
             if (state.Health <= 0) state.developmentTraits?.ClearLastStandBuff();
             if (!state.TryRestoreGrowth(row)) return null;
             if (row.QueuedMoves != null)

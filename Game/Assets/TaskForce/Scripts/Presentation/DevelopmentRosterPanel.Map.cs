@@ -71,6 +71,8 @@ namespace TaskForce.Rts
                 DrawDevelopmentMapMarker(map, bounds, unit.transform.position,
                     command.IsDevelopmentMemberSelected(unit.DeploymentMember) ? "■" : "▪", null);
             }
+            foreach (var crate in command.DevelopmentScannedSupplies())
+                DrawDevelopmentMapMarker(map, bounds, crate.Position, "+", null);
             GUILayout.BeginArea(new Rect(map.xMin, Screen.height - map.yMax - 22, map.width, 22));
             GUILayout.Label(UiText.Get("MinimapTitle"));
             GUILayout.EndArea();

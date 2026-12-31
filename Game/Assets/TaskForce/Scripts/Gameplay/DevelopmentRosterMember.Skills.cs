@@ -6,7 +6,7 @@ namespace TaskForce.Rts
     internal enum DevelopmentAction
     {
         Unavailable, Passive, SelfAid, PyroShield, PyroMovement, BioRecovery, BioProtection,
-        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer, MarksmanAura, Binoculars, FloorMove, BioExercise, PhaseExercise, StormExercise, PyroExercise, InfiltrationExercise, OverchargeExercise, MedicAid, Revival, RadioNetwork, RadioSupply, MedicRecovery, MedicMovement, Barricade, ScoutMarker, ScoutLeap, RifleMovement
+        EnergyToggle, Concealment, MarksmanFocus, SupplyRequest, SupplyTransfer, MarksmanAura, Binoculars, FloorMove, BioExercise, PhaseExercise, StormExercise, PyroExercise, InfiltrationExercise, OverchargeExercise, MedicAid, Revival, RadioNetwork, RadioSupply, MedicRecovery, MedicMovement, Barricade, ScoutMarker, ScoutLeap, RifleMovement, SupplyScan
     }
 
     internal readonly struct DevelopmentSkillStatus
@@ -143,6 +143,7 @@ namespace TaskForce.Rts
             var action = ActionFor(slot, selfAid);
             if (action is DevelopmentAction.ScoutMarker or DevelopmentAction.ScoutLeap) return ReadScoutSupport(slot, action);
             if (action == DevelopmentAction.Barricade) return ReadBarricadeSkill();
+            if (action == DevelopmentAction.SupplyScan) return ReadSupplyScan();
             if (action is DevelopmentAction.RadioNetwork or DevelopmentAction.RadioSupply)
                 return ReadRadioSkill(slot, action);
             int required = action == DevelopmentAction.Binoculars ? BinocularSkill.RequiredRank :
@@ -222,7 +223,12 @@ namespace TaskForce.Rts
         private DevelopmentAction ActionFor(GrowthSkill slot, bool selfAid)
         {
             if (Design?.Qa21SourceOnly == true)
-                return slot == GrowthSkill.Training ? DevelopmentAction.SelfAid : DevelopmentAction.Unavailable;
+                return slot switch
+                {
+                    GrowthSkill.Training => DevelopmentAction.SelfAid,
+                    GrowthSkill.E when Design.SupplyScan != null => DevelopmentAction.SupplyScan,
+                    _ => DevelopmentAction.Unavailable
+                };
             string role = Member.RoleId;
             if (Design == null) return (role, slot) switch
             {
@@ -291,6 +297,7 @@ namespace TaskForce.Rts
                 RadioSkill(slot).TryRank(Progression, out var radio)) return QuoteDevelopmentSupport(radio.Energy).Cost;
             if (action == DevelopmentAction.ScoutMarker && ScoutSupportSkill(slot).TryRank(Progression, out var marker))
                 return QuoteDevelopmentSupport(marker.Energy).Cost;
+            if (action == DevelopmentAction.SupplyScan) return QuoteDevelopmentSupport(Design.SupplyScan.energy).Cost;
             return action == DevelopmentAction.SupplyRequest
                 ? QuoteDevelopmentSupport(DevelopmentLogistics.SupplyCost(slot)).Cost : ActionResources(action).Cost;
         }
