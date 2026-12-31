@@ -161,6 +161,7 @@ namespace TaskForce.Rts
 
         private void Update()
         {
+            AdvanceManualAid();
             if (!AcceptsSandboxInput) return;
             double now = Time.timeAsDouble;
             AdvanceSandboxInstallations(now, Time.deltaTime);

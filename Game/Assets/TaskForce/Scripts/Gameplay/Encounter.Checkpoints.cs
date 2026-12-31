@@ -44,6 +44,7 @@ namespace TaskForce.Rts
                 cameraPose = GetComponent<RtsInputController>()?.CameraController?.CaptureMatchPose() ?? default,
                 cameraBookmarks = CameraBookmarks.Capture(),
                 mapNotes = MapNotes.Capture(),
+                manualAid = GetComponent<UnitCommand>()?.CaptureManualAid(),
                 farmElapsed = Math.Max(0, Time.timeAsDouble - farmStarted)
             };
             captured.modifierIds = MapMatchCheckpoint.Modifiers(captured.world, captured.weather);

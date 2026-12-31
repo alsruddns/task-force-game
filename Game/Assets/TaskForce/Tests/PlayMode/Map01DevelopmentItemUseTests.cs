@@ -10,6 +10,61 @@ namespace TaskForce.Rts.Tests
     public sealed class Map01DevelopmentItemUseTests
     {
         [UnityTest]
+        public IEnumerator ManualAidApproachesAnAllyAndPreservesTheSourceItemAcrossCancelAndResume()
+        {
+            yield return SceneManager.LoadSceneAsync("Map01");
+            yield return null;
+            var command = Object.FindFirstObjectByType<UnitCommand>();
+            Object.Destroy(command.GetComponent<FormationPanel>());
+            yield return null;
+
+            var panel = command.OpenDevelopmentRoster();
+            Assert.That(panel.Roster.Add(DevelopmentRoleCatalog.LogisticsRoleId), Is.EqualTo(FormationIssue.None));
+            var source = panel.Roster.Selected;
+            Assert.That(panel.Roster.Add("bio-enhanced-operative"), Is.EqualTo(FormationIssue.None));
+            var target = panel.Roster.Selected;
+            Assert.That(panel.TryStartTraining(), Is.True);
+            command.SelectDevelopmentMember(source.Member);
+            var sourceUnit = command.DevelopmentTrainingUnits[0];
+            var targetUnit = command.DevelopmentTrainingUnits[1];
+
+            var pad = Map01Probe.CampfirePad;
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(targetUnit, pad, Vector3.back), Is.True);
+            Assert.That(Map01Probe.InstallationResumeFixture.WarpForPlacement(sourceUnit, pad + Vector3.back * 4, Vector3.back), Is.True);
+            var definition = ItemDefinition.ForSupply(new TreatmentDefinition { id = "treatment", healthRestored = 200 });
+            var item = new ItemInstance(definition);
+            Assert.That(source.Inventory.TryStore(item), Is.True);
+            target.ApplyWeatherExposure(240, 0);
+            double initialHealth = target.Health;
+            Assert.That(command.SelectManualInventorySlot(0), Is.EqualTo(SupplyActionResult.AimItem));
+            Assert.That(command.ConfirmManualAid(sourceUnit, 0, item, targetUnit), Is.EqualTo(SupplyActionResult.Treating));
+            Assert.That(sourceUnit.Navigation.HasDestination, Is.True);
+            Assert.That(source.Inventory.Drop(0, 1), Is.Null);
+            Assert.That(command.CancelManualAid(), Is.True);
+            Assert.That(source.Inventory.At(0), Is.SameAs(item));
+            Assert.That(target.Health, Is.EqualTo(initialHealth));
+
+            Assert.That(command.ConfirmManualAid(sourceUnit, 0, item, targetUnit), Is.EqualTo(SupplyActionResult.Treating));
+            Assert.That(sourceUnit.Navigation.Agent.Warp(sourceUnit.Navigation.Destination), Is.True);
+            command.AdvanceManualAid();
+            Assert.That(command.CaptureManualAid()?.preparing, Is.True);
+            command.SetDevelopmentTrainingPaused(true);
+            Assert.That(panel.SaveSessionCheckpoint(), Is.True);
+            Assert.That(panel.LoadSessionCheckpoint(), Is.True);
+            command.SetDevelopmentTrainingPaused(false);
+            source = panel.Roster.StateFor(command.DevelopmentTrainingUnits[0].DeploymentMember);
+            target = panel.Roster.StateFor(command.DevelopmentTrainingUnits[1].DeploymentMember);
+            Assert.That(source.Inventory.At(0).InstanceId, Is.EqualTo(item.InstanceId));
+            panel.Roster.Advance(.5);
+            double before = target.Health;
+            command.AdvanceManualAid();
+            Assert.That(target.Health, Is.EqualTo(before + 200).Within(.001));
+            Assert.That(source.Inventory.At(0), Is.Null);
+            command.AdvanceManualAid();
+            Assert.That(target.Health, Is.EqualTo(before + 200).Within(.001));
+        }
+
+        [UnityTest]
         public IEnumerator Qa16AutoPickupRestoresExplicitMemberFilterAndStopsOnFullBag()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

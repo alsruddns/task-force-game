@@ -119,7 +119,7 @@ namespace TaskForce.Rts
         {
             slots = slots.Select(slot => new InventorySlotCheckpoint { items = slot.Select(item => item.CaptureItem(now)).ToArray() }).ToArray(),
             displayEquipment = DisplayEquipment == null ? null : new[] { DisplayEquipment.CaptureItem(now) },
-            pendingSlot = pendingSlot, useRemaining = IsUsing ? CheckpointNumber.Remaining(completesAt, now) : 0,
+            pendingSlot = pendingSlot, useRemaining = pendingSlot >= 0 ? CheckpointNumber.Remaining(completesAt, now) : 0,
             detachingPart = detaching.HasValue ? (int)detaching.Value : -1,
             automaticRecoveryPending = automaticRecoveryPending, suppressedRecovery = suppressedRecovery
         };

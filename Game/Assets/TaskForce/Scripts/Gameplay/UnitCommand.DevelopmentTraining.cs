@@ -259,6 +259,7 @@ namespace TaskForce.Rts
         internal void EndDevelopmentTraining()
         {
             if (trainingRoster == null) return;
+            CancelManualAid();
             StopDevelopmentScoutMarkers();
             StopDevelopmentInstallations();
             StopDevelopmentSupply();

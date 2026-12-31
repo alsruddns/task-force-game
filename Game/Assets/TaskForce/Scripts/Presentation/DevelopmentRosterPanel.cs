@@ -479,6 +479,8 @@ namespace TaskForce.Rts
                 message = UiText.Get(command.SortDevelopmentInventory() ? "InventorySorted" : "InventoryConfirmUnavailable");
             GUI.enabled = true;
             DrawTrainingDropZone(member, eligible);
+            if (command.GetComponent<RtsInputController>().AimingManualAid)
+                GUILayout.Label(UiText.Get("InventoryAimAid"));
             for (int slot = 0; slot < inventory.Capacity; slot++)
             {
                 var item = inventory.At(slot);
@@ -499,7 +501,7 @@ namespace TaskForce.Rts
                     GUILayout.Label($"CD {cooldown:0.0}s");
                 GUI.enabled = eligible && !inventory.DevelopmentManualItemPending &&
                     (UnitInventory.IsDevelopmentConsumable(item.Definition) || medical);
-                if (GUILayout.Button(Local("사용", "Use"))) command.UseDevelopmentItem(slot);
+                if (GUILayout.Button(Local("사용", "Use"))) command.SelectManualInventorySlot(slot);
                 if (UnitCommand.DevelopmentSupportKit(item.Definition) || UnitCommand.DevelopmentLightItem(item.Definition))
                 {
                     GUI.enabled = eligible && !inventory.DevelopmentManualItemPending && !command.DevelopmentInstallationProgress.HasValue;

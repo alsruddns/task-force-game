@@ -1,0 +1,233 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace TaskForce.Rts
+{
+    [Serializable]
+    internal sealed class ManualAidCheckpoint
+    {
+        public string source, target, item;
+        public int slot;
+        public bool preparing;
+        public double remaining;
+
+        internal bool Valid => !string.IsNullOrEmpty(source) && !string.IsNullOrEmpty(target) &&
+            Guid.TryParseExact(item, "N", out var id) && id != Guid.Empty && (uint)slot < UnitInventory.GeneralSlots &&
+            CheckpointNumber.Time(remaining) && remaining <= .5 && (preparing || remaining == 0);
+    }
+
+    public sealed partial class UnitCommand
+    {
+        private const float ManualAidRange = 1;
+        private sealed class ManualAidOrder
+        {
+            internal SquadUnit Source, Target;
+            internal ItemInstance Item;
+            internal int Slot;
+            internal double? ReadyAt;
+            internal Vector3 Anchor, Destination;
+            internal double ApproachProgressAt;
+            internal float ApproachRemaining = float.PositiveInfinity;
+        }
+
+        private ManualAidOrder manualAid;
+
+        internal static bool UsesManualAidTarget(ItemDefinition item) => item?.Id is "treatment" or "infection-cure";
+
+        internal SupplyActionResult SelectManualInventorySlot(int slot)
+        {
+            bool training = DevelopmentTrainingActive;
+            if (!training && (!IsMapPreview || !AcceptsWorldInput)) return SupplyActionResult.ActionBlocked;
+            var source = training ? (selection.Selected.Count > 0 ? selection.Selected[0] : null) :
+                TryGetSingleLivingMember(out var unit, out _) ? unit : null;
+            var item = source?.Inventory?.At(slot);
+            if (!UsesManualAidTarget(item?.Definition))
+                return training ? UseDevelopmentItem(slot) : UseInventorySlot(slot);
+
+            if ((uint)slot >= UnitInventory.GeneralSlots || !CanProvideManualAid(source) ||
+                (source.Inventory.IsUsing && source.Inventory.AutomaticRecoveryPending == RecoveryItem.None))
+                return SupplyActionResult.ActionBlocked;
+
+            ItemAimRequested?.Invoke(source, slot, item);
+            return SupplyActionResult.AimItem;
+        }
+
+        private bool CanProvideManualAid(SquadUnit unit, bool restoring = false) =>
+            unit != null && !unit.HasExtracted && unit.isActiveAndEnabled &&
+            (DevelopmentTrainingActive ? (restoring || !DevelopmentTrainingPaused) && CanHandleDevelopmentInventory(unit) :
+                ActiveEncounter is { MatchEnded: false } && SquadMembers.Contains(unit) &&
+                unit.GetComponent<Combatant>() is { Alive: true, CanUseSkill: true, ActionBlocked: false });
+
+        private bool CanReceiveManualAid(SquadUnit unit, ItemDefinition definition)
+        {
+            if (unit == null || unit.HasExtracted || !unit.isActiveAndEnabled) return false;
+            if (DevelopmentTrainingActive)
+                return trainingRoster.StateFor(unit.DeploymentMember) is { Health: > 0, PracticeInactive: false } state &&
+                    state.CanApplyDevelopmentItem(definition);
+            return SquadMembers.Contains(unit) && unit.GetComponent<Combatant>() is { Alive: true } actor &&
+                definition.CanUse(actor) == SupplyActionResult.Treating;
+        }
+
+        private bool SameManualAidFloor(SquadUnit source, SquadUnit target) =>
+            DevelopmentTrainingActive ? SameDevelopmentInventoryFloor(source.transform.position, target.transform.position) :
+                ActiveEncounter?.SameSupportFloor(source.transform.position, target.transform.position) == true;
+
+        private static bool IsManualAidInRange(SquadUnit source, SquadUnit target) =>
+            source == target || ((source.transform.position - target.transform.position).sqrMagnitude <=
+                ManualAidRange * ManualAidRange && source.Navigation.CanReachDirectly(target.transform.position));
+
+        private double ManualAidClock => DevelopmentTrainingActive ? trainingRoster.Clock : Time.timeAsDouble;
+
+        internal SupplyActionResult ConfirmManualAid(SquadUnit source, int slot, ItemInstance item, SquadUnit target)
+        {
+            if (selection.Selected.Count == 0 || selection.Selected[0] != source ||
+                !CanProvideManualAid(source) || (uint)slot >= UnitInventory.GeneralSlots ||
+                source.Inventory.At(slot) != item || !UsesManualAidTarget(item?.Definition) ||
+                !CanReceiveManualAid(target, item.Definition) || !SameManualAidFloor(source, target) ||
+                (source.Inventory.IsUsing && source.Inventory.AutomaticRecoveryPending == RecoveryItem.None))
+                return SupplyActionResult.ItemUnavailable;
+
+            return BeginManualAid(source, slot, item, target, null)
+                ? SupplyActionResult.Treating : SupplyActionResult.ItemUnavailable;
+        }
+
+        private bool BeginManualAid(SquadUnit source, int slot, ItemInstance item, SquadUnit target, ManualAidCheckpoint saved)
+        {
+            bool inRange = IsManualAidInRange(source, target);
+            if (!inRange && (saved?.preparing == true || !TryQueuedMove(source.Navigation, target.transform.position,
+                    ManualAidRange, requireContact: true, movementFloors: DevelopmentTrainingActive
+                        ? DevelopmentSupplyFloors : ActiveEncounter.PlacementFloors)))
+                return false;
+
+            if (DevelopmentTrainingActive) OnDevelopmentMovementAccepted(source);
+            else if (inRange) source.GetComponent<Combatant>().SetOrder(Order.Stop);
+            else source.SkillOrders?.Cancel();
+
+            if (inRange) source.Navigation.Stop();
+            if (!source.Inventory.ReserveManualAid(slot, item)) return false;
+            manualAid = new ManualAidOrder
+            {
+                Source = source, Target = target, Slot = slot, Item = item,
+                ReadyAt = inRange ? ManualAidClock + (saved?.preparing == true ? saved.remaining : item.Definition.UseTime) : null,
+                Anchor = target.transform.position, Destination = source.Navigation.Destination, ApproachProgressAt = ManualAidClock
+            };
+            return true;
+        }
+
+        internal bool CancelManualAid()
+        {
+            if (manualAid is not { } order) return false;
+            manualAid = null;
+            var navigation = order.Source.Navigation;
+            var inventory = order.Source.Inventory;
+            if (inventory?.HasManualAidReservation(order.Item) == true)
+            {
+                if (!order.ReadyAt.HasValue && navigation.HasDestination && navigation.Destination == order.Destination)
+                    navigation.Stop();
+                inventory.CancelUse();
+            }
+            return true;
+        }
+
+        internal void AdvanceManualAid()
+        {
+            if (Time.timeScale <= 0 || manualAid is not { } order) return;
+            var (source, target) = (order.Source, order.Target);
+            if (!CanProvideManualAid(source) || !source.Inventory.HasManualAidReservation(order.Item) ||
+                !CanReceiveManualAid(target, order.Item.Definition) || !SameManualAidFloor(source, target))
+            {
+                CancelManualAid();
+                return;
+            }
+
+            bool inRange = IsManualAidInRange(source, target);
+            if (!order.ReadyAt.HasValue)
+            {
+                if (inRange)
+                {
+                    source.Navigation.Stop();
+                    order.ReadyAt = ManualAidClock + order.Item.Definition.UseTime;
+                }
+                else if ((target.transform.position - order.Anchor).sqrMagnitude > .25f)
+                {
+                    if (!TryQueuedMove(source.Navigation, target.transform.position, ManualAidRange, requireContact: true,
+                        movementFloors: DevelopmentTrainingActive ? DevelopmentSupplyFloors : ActiveEncounter.PlacementFloors))
+                    {
+                        CancelManualAid();
+                        return;
+                    }
+                    if (!source.Inventory.ReserveManualAid(order.Slot, order.Item))
+                    {
+                        CancelManualAid();
+                        return;
+                    }
+                    order.Anchor = target.transform.position;
+                    order.Destination = source.Navigation.Destination;
+                    order.ApproachProgressAt = ManualAidClock;
+                    order.ApproachRemaining = float.PositiveInfinity;
+                }
+                else if (source.Navigation.PathFinished(out _) || !HasManualAidApproachProgress(order))
+                    CancelManualAid();
+                return;
+            }
+
+            if (!inRange)
+            {
+                CancelManualAid();
+                return;
+            }
+            if (ManualAidClock < order.ReadyAt.Value) return;
+            manualAid = null;
+            source.Inventory.CommitManualAid(order.Slot, order.Item, definition =>
+            {
+                if (DevelopmentTrainingActive)
+                    return trainingRoster.StateFor(target.DeploymentMember).ApplyDevelopmentItem(definition);
+
+                var applied = definition.Use(target.GetComponent<Combatant>());
+                if (applied is not (SupplyActionResult.Healed or SupplyActionResult.InfectionCured)) return false;
+                source.GetComponent<Combatant>().RecordUse(definition.Id, skill: false);
+                return true;
+            });
+        }
+
+        private bool HasManualAidApproachProgress(ManualAidOrder order)
+        {
+            var agent = order.Source.Navigation.Agent;
+            float remaining = agent.remainingDistance;
+            if (agent.pathPending || remaining < order.ApproachRemaining - .02f)
+            {
+                order.ApproachRemaining = remaining;
+                order.ApproachProgressAt = ManualAidClock;
+            }
+            return ManualAidClock - order.ApproachProgressAt < UnitSkillOrders.ApproachStallSeconds;
+        }
+
+        private string ManualAidMemberKey(SquadUnit unit) =>
+            DevelopmentTrainingActive ? DevelopmentRoster.DevelopmentMemberKey(unit.DeploymentMember.Id) : unit.UnitId;
+
+        internal ManualAidCheckpoint CaptureManualAid() => manualAid is { } order &&
+            order.Source.Inventory.HasManualAidReservation(order.Item) ? new ManualAidCheckpoint
+            {
+                source = ManualAidMemberKey(order.Source), target = ManualAidMemberKey(order.Target),
+                item = order.Item.InstanceId.ToString("N"), slot = order.Slot, preparing = order.ReadyAt.HasValue,
+                remaining = order.ReadyAt.HasValue ? Math.Min(order.Item.Definition.UseTime,
+                    CheckpointNumber.Remaining(order.ReadyAt.Value, ManualAidClock)) : 0
+            } : null;
+
+        private void RestoreManualAid(ManualAidCheckpoint saved)
+        {
+            if (saved?.Valid != true) return;
+            var units = DevelopmentTrainingActive ? (IReadOnlyList<SquadUnit>)trainingUnits : SquadMembers;
+            var source = units.FirstOrDefault(unit => ManualAidMemberKey(unit) == saved.source);
+            var target = units.FirstOrDefault(unit => ManualAidMemberKey(unit) == saved.target);
+            var item = source?.Inventory?.At(saved.slot);
+            if (item?.InstanceId.ToString("N") != saved.item || !UsesManualAidTarget(item.Definition) ||
+                !CanProvideManualAid(source, restoring: true) || !CanReceiveManualAid(target, item.Definition) || !SameManualAidFloor(source, target))
+                return;
+            if (selection.Selected.Count == 0 || selection.Selected[0] != source) selection.SelectSingle(source, false);
+            BeginManualAid(source, saved.slot, item, target, saved);
+        }
+    }
+}

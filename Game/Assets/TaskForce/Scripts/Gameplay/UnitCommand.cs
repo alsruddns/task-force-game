@@ -217,7 +217,7 @@ namespace TaskForce.Rts
 
         internal bool CancelSelectedTreatment()
         {
-            bool cancelled = false;
+            bool cancelled = CancelManualAid();
             foreach (var unit in selection.Selected)
             {
                 cancelled |= unit.Inventory?.CancelUse() == true;

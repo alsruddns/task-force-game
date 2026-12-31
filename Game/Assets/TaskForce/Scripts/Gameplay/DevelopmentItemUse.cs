@@ -125,7 +125,7 @@ namespace TaskForce.Rts
             return true;
         }
 
-        private bool CanApplyDevelopmentItem(ItemDefinition definition)
+        internal bool CanApplyDevelopmentItem(ItemDefinition definition)
         {
             if (Health <= 0) return false;
             if (definition.Kind == ItemKind.Treatment)
@@ -143,7 +143,7 @@ namespace TaskForce.Rts
             };
         }
 
-        private bool ApplyDevelopmentItem(ItemDefinition definition)
+        internal bool ApplyDevelopmentItem(ItemDefinition definition)
         {
             if (!CanApplyDevelopmentItem(definition)) return false;
             if (definition.Kind == ItemKind.Treatment)

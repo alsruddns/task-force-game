@@ -28,6 +28,7 @@ namespace TaskForce.Rts
         internal DevelopmentInstallationSnapshot[] Installations;
         internal DevelopmentInstallationOrderSnapshot[] InstallationOrders;
         internal bool Paused;
+        [System.Runtime.Serialization.OptionalField] internal ManualAidCheckpoint ManualAid;
         [System.Runtime.Serialization.OptionalField]
         internal string[] DiscoveredRegions;
         [System.Runtime.Serialization.OptionalField] internal string[] CompletedExplorationObjectives;

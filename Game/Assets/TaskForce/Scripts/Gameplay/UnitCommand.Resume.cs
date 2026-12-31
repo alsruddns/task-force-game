@@ -64,6 +64,7 @@ namespace TaskForce.Rts
                 deploymentFrame = Time.frameCount;
                 GetComponent<FormationPanel>()?.CloseDeploymentPanel();
                 staged.enabled = true;
+                RestoreManualAid(saved.manualAid);
                 if (skippedPickupDuringRestore)
                     TargetedSupplyChanged?.Invoke(SupplyActionResult.PickupRestoreSkipped);
                 return CheckpointStatus.Ok;

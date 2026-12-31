@@ -74,7 +74,27 @@ namespace TaskForce.Rts
             return false;
         }
 
-        internal bool IsUsing => pendingSlot >= 0;
+        private ItemInstance manualAidReservation;
+
+        internal bool IsUsing => pendingSlot >= 0 || manualAidReservation != null;
+
+        internal bool HasManualAidReservation(ItemInstance item) => item != null && manualAidReservation == item;
+
+        internal bool ReserveManualAid(int slot, ItemInstance item)
+        {
+            if (pendingSlot >= 0 || item == null || At(slot) != item ||
+                (manualAidReservation != null && manualAidReservation != item)) return false;
+            manualAidReservation = item;
+            return true;
+        }
+
+        internal void CommitManualAid(int slot, ItemInstance item, Func<ItemDefinition, bool> apply)
+        {
+            if (!HasManualAidReservation(item) || At(slot) != item) return;
+            if (apply(item.Definition)) RemoveFrom(slot, item);
+            manualAidReservation = null;
+            Changed?.Invoke();
+        }
         internal int PendingUseSlot => pendingSlot;
         internal bool IsTreating => IsUsing && At(pendingSlot)?.Definition.Kind is ItemKind.Treatment or ItemKind.InfectionCure;
         internal int Capacity => generalCount;
@@ -320,7 +340,7 @@ namespace TaskForce.Rts
 
         internal void AdvanceUse(Combatant actor, double now)
         {
-            if (!IsUsing) return;
+            if (pendingSlot < 0) return;
             if (!CanUseInventory(actor) || actor.ActionBlocked || actor.Current != Order.Stop)
             {
                 CancelUse();
@@ -394,6 +414,7 @@ namespace TaskForce.Rts
             suppressedRecovery |= automaticRecoveryPending;
             automaticRecoveryPending = RecoveryItem.None;
             pendingSlot = -1;
+            manualAidReservation = null;
             detaching = null;
             Changed?.Invoke();
             return true;

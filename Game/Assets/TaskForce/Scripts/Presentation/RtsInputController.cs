@@ -175,7 +175,14 @@ namespace TaskForce.Rts
             selection.SelectionChanged += CancelJumpPreparation;
             selection.SelectionChanged += ClearGroupTap;
             selection.SelectionChanged += ClearRangePreview;
+            selection.SelectionChanged += CancelInventoryTargetOnSelection;
             if (command != null) command.ItemAimRequested += BeginItemAim;
+        }
+
+        private void CancelInventoryTargetOnSelection()
+        {
+            command.CancelManualAid();
+            if (UnitCommand.UsesManualAidTarget(aimedItem?.Definition)) CancelGesture();
         }
 
         private void BeginItemAim(SquadUnit source, int slot, ItemInstance item)
@@ -195,6 +202,7 @@ namespace TaskForce.Rts
                 selection.SelectionChanged -= CancelJumpPreparation;
                 selection.SelectionChanged -= ClearGroupTap;
                 selection.SelectionChanged -= ClearRangePreview;
+                selection.SelectionChanged -= CancelInventoryTargetOnSelection;
             }
             ClearGroupTap();
             if (activeActions != null)
@@ -256,6 +264,21 @@ namespace TaskForce.Rts
             }
             if (ReadDevelopmentUiPointer(position, select.WasPressedThisFrame(), moveOrder.WasPressedThisFrame()))
                 return;
+            if (keys != null && !overUi)
+            {
+                for (int slot = 0; slot < UnitInventory.GeneralSlots; slot++)
+                {
+                    if (!keys[(Key)((int)Key.F1 + slot)].wasPressedThisFrame) continue;
+                    InventorySlotUsed?.Invoke(command.SelectManualInventorySlot(slot));
+                    return;
+                }
+            }
+            if (UnitCommand.UsesManualAidTarget(aimedItem?.Definition))
+            {
+                if (moveOrder.WasPressedThisFrame()) CancelGesture();
+                else if (select.WasPressedThisFrame()) ConfirmManualAidTarget(position);
+                return;
+            }
             if (keys?.fKey.wasPressedThisFrame == true && command.Display.Shortcuts.JumpKeyAvailable)
             {
                 if (!command.CancelDevelopmentJump()) command.BeginDevelopmentJump();
@@ -438,7 +461,7 @@ namespace TaskForce.Rts
                 for (int slot = 0; slot < UnitInventory.SlotCount; slot++)
                 {
                     if (!keys[(Key)((int)Key.F1 + slot)].wasPressedThisFrame) continue;
-                    InventorySlotUsed?.Invoke(command.UseInventorySlot(slot));
+                    InventorySlotUsed?.Invoke(command.SelectManualInventorySlot(slot));
                     break;
                 }
             }
@@ -492,7 +515,11 @@ namespace TaskForce.Rts
             }
             if (aimedItem != null && select.WasPressedThisFrame())
             {
-                if (!overUi) ConfirmInventoryPoint(TryPickGround(position, out var itemPoint) ? itemPoint : null);
+                if (!overUi)
+                {
+                    if (UnitCommand.UsesManualAidTarget(aimedItem.Definition)) ConfirmManualAidTarget(position);
+                    else ConfirmInventoryPoint(TryPickGround(position, out var itemPoint) ? itemPoint : null);
+                }
                 return;
             }
 
@@ -563,6 +590,22 @@ namespace TaskForce.Rts
 
             if (worldOrderPressed && !IsOverUi(position))
                 IssueWorldMove(position);
+        }
+
+        internal bool AimingManualAid => UnitCommand.UsesManualAidTarget(aimedItem?.Definition);
+
+        private bool CancelManualAidAim()
+        {
+            if (!UnitCommand.UsesManualAidTarget(aimedItem?.Definition)) return false;
+            CancelGesture();
+            return true;
+        }
+
+        private void ConfirmManualAidTarget(Vector2 position)
+        {
+            var result = command.ConfirmManualAid(itemSource, itemSlot, aimedItem, PickUnit(position));
+            InventorySlotUsed?.Invoke(result);
+            CancelGesture();
         }
 
         internal void ConfirmInventoryPoint(Vector3? point)
@@ -705,7 +748,7 @@ namespace TaskForce.Rts
                 command.ReadDevelopmentSkillInput(Pressed(keys, ShortcutAction.SkillInvestment), false, PressedSkillSlot(keys)));
 
         internal bool CancelDevelopmentTrainingGesture() =>
-            command.CancelDevelopmentInventoryDrop() || command.ReadDevelopmentSkillInput(false, true, null) || command.CancelDevelopmentJump() || command.CancelDevelopmentRemoval() || command.CancelDevelopmentInstallation() ||
+            command.CancelDevelopmentInventoryDrop() || CancelManualAidAim() || command.CancelManualAid() || command.ReadDevelopmentSkillInput(false, true, null) || command.CancelDevelopmentJump() || command.CancelDevelopmentRemoval() || command.CancelDevelopmentInstallation() ||
             command.CancelDevelopmentBioMarker() || command.CancelDevelopmentSupport() || command.CancelSelectedDevelopmentRevival() ||
             command.CancelDevelopmentSupply() || command.CancelDevelopmentRangeInspection() ||
             command.CancelDevelopmentItem() || command.CancelDevelopmentBoarding(stop: true) ||

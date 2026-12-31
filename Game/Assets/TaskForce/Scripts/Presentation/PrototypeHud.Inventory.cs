@@ -49,7 +49,7 @@ namespace TaskForce.Rts
                 button.onClick.AddListener(() =>
                 {
                     if (lastDragFrame != Time.frameCount && inventoryDrag == null && pendingMove == null)
-                        ShowSupplyResult(command.UseInventorySlot(slot));
+                        ShowSupplyResult(command.SelectManualInventorySlot(slot));
                 });
                 inventoryDamageBadges[i] = CreateDamageBadge((RectTransform)button.transform);
                 AddInventoryDamageHover(button.gameObject, slot);

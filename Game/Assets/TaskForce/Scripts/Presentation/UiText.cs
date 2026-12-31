@@ -1070,6 +1070,8 @@ namespace TaskForce.Rts
             ["SkillLastFailure"] = ("Last failure · {0}", "최근 실패 · {0}"),
             ["InventoryItemUnavailable"] = ("Item unavailable here", "지금 사용할 수 없습니다"),
             ["InventoryShieldActive"] = ("Temporary shield active", "임시 쉴드 발동"),
+            ["InventoryAimAid"] = ("Select yourself or a squad member / Esc cancels",
+                "본인 또는 아군 대원을 클릭하세요 / Esc 취소"),
             ["InventoryAimItem"] = ("Select ground for shared vision · Esc cancels", "공유 시야 지점을 클릭하세요 · Esc 취소"),
             ["InventoryPartDetach"] = ("Remove {0}", "{0} 해제"),
             ["InventoryPrimaryDetail"] = ("Capacity {0} · Parts {1}", "탄창 용량 {0} · 장착 파츠 {1}"),

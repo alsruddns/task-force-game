@@ -18,7 +18,7 @@ namespace TaskForce.Rts
         private Vector3 approachAnchor;
         private float approachRemaining;
         private double approachProgressAt;
-        private const double ApproachStallSeconds = 2;
+        internal const double ApproachStallSeconds = 2;
         private SkillTiming timing;
         private SupportActionPresentation? supportPresentation;
         private bool pumping;

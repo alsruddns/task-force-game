@@ -39,6 +39,7 @@ namespace TaskForce.Rts
         public MatchCameraPose cameraPose;
         public MatchCameraBookmark[] cameraBookmarks;
         public MatchMapNote[] mapNotes;
+        public ManualAidCheckpoint manualAid;
         internal bool CanResume => kind == PlayerKind && HasResumeState;
         internal bool HasResumeState => diagnosticResumeVersion is 1 or 2 && includesSquad && includesWorld &&
             CheckpointNumber.Time(farmElapsed);
@@ -77,7 +78,8 @@ namespace TaskForce.Rts
                     squad.members.Count(member => member.life == SquadLife.Extracted) != extracted ||
                     !squad.members.Select(member => member.memberId).SequenceEqual(detail.members.Select(member => member.id)))) ||
                 detail.members.Select(member => member.id).Distinct().Count() != detail.members.Length ||
-                (includesWorld && !entities.Valid(this)) || !ValidInstallationOrders() || !MatchCameraBookmarks.Valid(cameraBookmarks) || !MatchMapNotes.Valid(mapNotes))
+                (includesWorld && !entities.Valid(this)) || !ValidInstallationOrders() || !MatchCameraBookmarks.Valid(cameraBookmarks) || !MatchMapNotes.Valid(mapNotes) ||
+                (manualAid != null && !manualAid.Valid))
                 return CheckpointStatus.Corrupt;
             return CheckpointStatus.Ok;
         }

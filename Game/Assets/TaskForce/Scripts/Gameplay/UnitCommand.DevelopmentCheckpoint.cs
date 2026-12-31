@@ -7,18 +7,23 @@ namespace TaskForce.Rts
 {
     public sealed partial class UnitCommand
     {
-        internal DevelopmentTrainingCheckpoint CaptureDevelopmentCheckpoint() =>
-            DevelopmentTrainingActive ? trainingRoster.CaptureTraining(trainingUnits, selection.Selected,
+        internal DevelopmentTrainingCheckpoint CaptureDevelopmentCheckpoint()
+        {
+            if (!DevelopmentTrainingActive) return null;
+            var checkpoint = trainingRoster.CaptureTraining(trainingUnits, selection.Selected,
                 point => DevelopmentSupplyFloors?.FloorAt(point) ?? 1, DevelopmentTrainingPaused,
                 developmentEnvironmentParts.Capture(),
-                selection.CaptureGroups(unit => DevelopmentRoster.DevelopmentMemberKey(unit.DeploymentMember.Id))) : null;
+                selection.CaptureGroups(unit => DevelopmentRoster.DevelopmentMemberKey(unit.DeploymentMember.Id)));
+            checkpoint.ManualAid = CaptureManualAid();
+            return checkpoint;
+        }
 
         internal bool CanResumeDevelopmentCheckpoint(DevelopmentTrainingCheckpoint saved) =>
             ReadDevelopmentCheckpoint(saved) != null;
 
         private DevelopmentRoster ReadDevelopmentCheckpoint(DevelopmentTrainingCheckpoint saved)
         {
-            if (!HasDevelopmentMap || ActiveEncounter != null) return null;
+            if (!HasDevelopmentMap || ActiveEncounter != null || (saved?.ManualAid != null && !saved.ManualAid.Valid)) return null;
             var parts = developmentEnvironmentParts ?? new DevelopmentEnvironmentPartSession(gameObject.scene);
             if (!parts.Matches(saved?.EnvironmentParts, saved?.IncludesPassageStates == true)) return null;
             var restored = DevelopmentRoster.RestoreTraining(saved, settings.formation, settings.MovementSettings.sprintCapacity,
@@ -43,12 +48,20 @@ namespace TaskForce.Rts
             }
             EndDevelopmentTraining();
             if (BeginDevelopmentTraining(restored) && developmentEnvironmentParts.Restore(saved.EnvironmentParts, saved.IncludesPassageStates) &&
-                ApplyDevelopmentPose(saved) && ApplyDevelopmentInstallations() && RestoreDevelopmentScoutMarkers()) return restored;
+                ApplyDevelopmentPose(saved) && ApplyDevelopmentInstallations() && RestoreDevelopmentScoutMarkers())
+            {
+                RestoreManualAid(saved.ManualAid);
+                return restored;
+            }
 
             EndDevelopmentTraining();
             if (previous != null && BeginDevelopmentTraining(previous) &&
                 developmentEnvironmentParts.Restore(previousSnapshot.EnvironmentParts, previousSnapshot.IncludesPassageStates) && ApplyDevelopmentPose(previousSnapshot) &&
-                ApplyDevelopmentInstallations()) RestoreDevelopmentScoutMarkers();
+                ApplyDevelopmentInstallations())
+            {
+                RestoreDevelopmentScoutMarkers();
+                RestoreManualAid(previousSnapshot.ManualAid);
+            }
             return null;
         }
 
