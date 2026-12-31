@@ -170,7 +170,9 @@ namespace TaskForce.Rts
                 {
                     expandedDetails = true;
                     var state = actor.InstallationOwner.SkillOrders.Read(definition, now);
-                    details = UiText.Get("SelfAidTooltip", label, rank.Healing, state.Energy, cooldown) + "\n" +
+                    var healing = actor.SelfAidHealingOverride;
+                    details = UiText.Get(healing.HasValue ? "FieldMedicSelfAidTooltip" : "SelfAidTooltip",
+                        label, healing ?? rank.Healing, state.Energy, cooldown) + "\n" +
                         SelfAidStatus(actor, state.Status, state.Seconds);
                     if (state.Status == SkillResult.Blocked && state.Seconds > 0)
                         details += " · " + UiText.Get("SelfAidCooldown", Math.Ceiling(state.Seconds));
@@ -392,11 +394,12 @@ namespace TaskForce.Rts
         {
             string display = "";
             if (run != null)
-                foreach (var definition in CommonTraits.Definitions)
+                for (int slot = 0; slot < CommonTraits.Slots; slot++)
                 {
-                    var trait = definition.Trait;
-                    if (!run.Equipped(trait)) continue;
-                    string name = UiText.Get(definition.LabelKey);
+                    var trait = run.At(slot);
+                    if (trait == CommonTrait.None) continue;
+                    string name = ApprovedCommonTraits.Find(trait)?.Title(UiText.IsKorean) ??
+                        UiText.Get(CommonTraits.Find(trait).LabelKey);
                     double seconds = run.Seconds(trait, now);
                     string state = trait == CommonTrait.LastStand && run.LastStandUsed ? UiText.Get("TraitUsed", name) :
                         seconds > 0 ? UiText.Get("TraitCooldown", name, Math.Ceiling(seconds)) : name;
@@ -410,7 +413,7 @@ namespace TaskForce.Rts
         private static string SelfAidStatus(Combatant actor, SkillResult status, double seconds)
         {
             if (status == SkillResult.Cooldown) return UiText.Get("SelfAidCooldown", Math.Ceiling(seconds));
-            if (status == SkillResult.None && !actor.NeedsSkillTreatment(InjuryTreatment.SelfAid))
+            if (status == SkillResult.None && !actor.NeedsSkillTreatment(actor.SelfAidTreatment))
                 return UiText.Get("SelfAidNotNeeded");
             return UiText.Get("Skill" + status);
         }

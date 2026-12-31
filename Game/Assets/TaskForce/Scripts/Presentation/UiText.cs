@@ -788,6 +788,8 @@ namespace TaskForce.Rts
             ["SkillMain"] = ("B · Class", "B · 병과"),
             ["SelfAidTooltip"] = ("{0} · Base HP +{1} · {2} MP · CD {3:0}s\nClears minor injuries and minor bleeding on the user.",
                 "{0} · 기본 HP +{1} · MP {2} · 재사용 {3:0}초\n본인의 하급 출혈과 경상을 해제합니다."),
+            ["FieldMedicSelfAidTooltip"] = ("{0} · HP +{1} · {2} MP · CD {3:0}s\nClears minor injuries, minor bleeding and fractures on the user.",
+                "{0} · HP +{1} · MP {2} · 대기 {3:0}초\n본인의 하급 출혈, 경상 및 골절을 해제합니다."),
             ["SelfAidCooldown"] = ("CD {0:0}s", "대기 {0:0}초"),
             ["SelfAidNotNeeded"] = ("No aid needed", "회복 불필요"),
             ["SkillSelfAid"] = ("Self first aid", "자가 응급치료"),

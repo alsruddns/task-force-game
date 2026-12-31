@@ -370,12 +370,15 @@ namespace TaskForce.Rts
         internal bool NeedsSkillTreatment(InjuryTreatment treatment) => EligibleForSupport &&
             (CanTreat(treatment) || (treatment != InjuryTreatment.InfectionCure && CurrentHealth < Maximum));
 
-        internal InjuryTreatment SelfAidTreatment =>
-            ApprovedCommonTraits.SelfAid(traits?.Equipped(CommonTrait.FieldMedic) == true).Treatment;
+        private (InjuryTreatment Treatment, int? Healing) SelfAidEffect =>
+            ApprovedCommonTraits.SelfAid(traits?.Equipped(CommonTrait.FieldMedic) == true);
+
+        internal InjuryTreatment SelfAidTreatment => SelfAidEffect.Treatment;
+        internal int? SelfAidHealingOverride => SelfAidEffect.Healing;
 
         internal bool ApplySelfAid(int healing)
         {
-            var aid = ApprovedCommonTraits.SelfAid(traits?.Equipped(CommonTrait.FieldMedic) == true);
+            var aid = SelfAidEffect;
             return ApplySkillTreatment(this, aid.Treatment, aid.Healing ?? healing, applyTrainingMultiplier: !aid.Healing.HasValue);
         }
 

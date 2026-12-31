@@ -1610,6 +1610,85 @@ namespace TaskForce.Rts.Tests
         }
 
         [UnityTest]
+        public IEnumerator IsolatedFieldMedicAndAirborneLoadoutContinuesWithLiveSupportHud()
+        {
+            float previousScale = Time.timeScale;
+            var profile = new TraitProfile();
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                var command = Object.FindFirstObjectByType<UnitCommand>();
+                var loadouts = new[] { (CommonTrait.FieldMedic, CommonTrait.AirborneTraining) };
+                Assert.That(command.DeployIsolatedRoleRoster(new[] { "mortar-specialist" }, 0, profile, loadouts), Is.True);
+                yield return null;
+
+                var unit = command.SquadMembers[0];
+                var actor = unit.GetComponent<Combatant>();
+                command.GetComponent<UnitSelection>().SelectSingle(unit, false);
+                command.ToggleAuxiliarySkills();
+                unit.Progression.AwardExperience(450);
+                Assert.That(command.InvestSkill(unit, GrowthSkill.Training, 0), Is.EqualTo(InvestmentResult.Applied));
+                Assert.That(command.ActiveDefinition(GrowthSkill.Q), Is.SameAs(SkillCatalog.SelfAid));
+                Assert.That(actor.TryApplyInjury(Injury.LegFracture, Time.timeAsDouble), Is.True);
+
+                yield return new WaitForSecondsRealtime(.15f);
+                var q = GameObject.Find("Skill Q");
+                Assert.That(q, Is.Not.Null);
+                var tooltipEvents = q.GetComponent<UnityEngine.EventSystems.EventTrigger>();
+                tooltipEvents.triggers.Single(entry => entry.eventID == UnityEngine.EventSystems.EventTriggerType.PointerEnter)
+                    .callback.Invoke(null);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(actor.CurrentHealth, Is.EqualTo(actor.Maximum));
+                Assert.That(q.GetComponentInChildren<UnityEngine.UI.Text>().text, Does.Not.Contain(UiText.Get("SelfAidNotNeeded")));
+                Assert.That(GameObject.Find("Training Tooltip").GetComponent<UnityEngine.UI.Text>().text,
+                    Does.Contain(UiText.Get("FieldMedicSelfAidTooltip", UiText.Get(SkillCatalog.SelfAid.LabelKey), 50, 20, 30)));
+                GameObject.Find("Command Traits tab").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+                yield return new WaitForSecondsRealtime(.15f);
+                string traits = GameObject.Find("Current command traits").GetComponent<UnityEngine.UI.Text>().text;
+                Assert.That(traits, Does.Contain(ApprovedCommonTraits.Find(CommonTrait.FieldMedic).Title(UiText.IsKorean)));
+                Assert.That(traits, Does.Contain(ApprovedCommonTraits.Find(CommonTrait.AirborneTraining).Title(UiText.IsKorean)));
+                GameObject.Find("Command Use tab").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+
+                actor.SetExternalVitalModifiers(-70, 0);
+                actor.SetExternalVitalModifiers(0, 0);
+                Assert.That(actor.TryApplyInjury(Injury.Bleeding, Time.timeAsDouble), Is.True);
+                Assert.That(actor.TryApplyInjury(Injury.AdvancedInfection, Time.timeAsDouble), Is.True);
+                double beforeHealth = actor.CurrentHealth;
+                double beforeEnergy = actor.Energy;
+                q.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+                Assert.That(command.GetComponent<RtsInputController>().SkillInputResult, Is.EqualTo(SkillResult.Applied));
+                Assert.That(actor.CurrentHealth, Is.EqualTo(beforeHealth + 50));
+                Assert.That(actor.Energy, Is.EqualTo(beforeEnergy - 20));
+                Assert.That(actor.HasInjury(Injury.LegFracture), Is.False);
+                Assert.That(actor.HasInjury(Injury.Bleeding), Is.False);
+                Assert.That(actor.HasInjury(Injury.AdvancedInfection), Is.True);
+
+                Time.timeScale = 0;
+                Assert.That(command.ActiveEncounter.CaptureCheckpoint(out var saved, isolatedRoster: true), Is.EqualTo(CheckpointStatus.Ok));
+                var decoded = MapMatchCheckpoint.DecodePayload(JsonUtility.ToJson(saved));
+                yield return SceneManager.LoadSceneAsync("Map01");
+                yield return null;
+                command = Object.FindFirstObjectByType<UnitCommand>();
+                Assert.That(command.ResumeIsolatedRoleRoster(decoded, profile), Is.EqualTo(CheckpointStatus.Ok));
+                unit = command.SquadMembers[0];
+                actor = unit.GetComponent<Combatant>();
+                Assert.That(actor.RunTraits.Equipped(CommonTrait.FieldMedic), Is.True);
+                Assert.That(unit.SkillOrders.Read(SkillCatalog.SelfAid, Time.timeAsDouble).Seconds, Is.EqualTo(30).Within(.02));
+                Assert.That(actor.HasInjury(Injury.AdvancedInfection), Is.True);
+                Assert.That(GeneralJumpLanding.TryPrepare(actor, new GeneralJumpFallRules.FloorConnection(3, 1), out var landing), Is.True);
+                beforeHealth = actor.CurrentHealth;
+                Assert.That(landing.TryComplete(() => 0), Is.True);
+                Assert.That(actor.CurrentHealth, Is.EqualTo(beforeHealth));
+                Assert.That(actor.HasInjury(Injury.LegFracture), Is.False);
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator FieldMedicUpgradesExistingTrainingSelfAidAndKeepsOtherStatuses()
         {
             yield return SceneManager.LoadSceneAsync("Map01");

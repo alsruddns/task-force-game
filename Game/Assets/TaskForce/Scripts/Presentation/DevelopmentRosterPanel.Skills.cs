@@ -231,7 +231,8 @@ namespace TaskForce.Rts
                     string title = UiText.Get(SkillCatalog.SelfAid.LabelKey);
                     text = $"{key} · {title}  {member.Progression.SkillRank(slot)}/{GrowthInvestment.Limit}";
                     if (SkillCatalog.SelfAid.TryRank(member.Progression, out var aidRank))
-                        detail = UiText.Get("SelfAidTooltip", title, member.SelfAidHealingOverride ??
+                        detail = UiText.Get(member.SelfAidHealingOverride.HasValue ? "FieldMedicSelfAidTooltip" : "SelfAidTooltip",
+                            title, member.SelfAidHealingOverride ??
                             (int)System.Math.Round(aidRank.Healing * ClassSkills.HealingMultiplier(member.Member.RoleId, member.Progression.SkillRank(slot))),
                             aidRank.Energy, aidRank.Cooldown);
                 }
