@@ -162,7 +162,7 @@ namespace TaskForce.Rts
                 double cooldown = logistics.SupplyCooldown(slot, clock);
                 return new(action, logistics.SupplyPending ? SkillResult.Preparing :
                     NewSkillsSuppressed ? SkillResult.Silenced :
-                    cooldown > 0 ? SkillResult.Cooldown : Energy < DevelopmentLogistics.SupplyCost(slot)
+                    cooldown > 0 ? SkillResult.Cooldown : Energy < QuoteDevelopmentSupport(DevelopmentLogistics.SupplyCost(slot)).Cost
                     ? SkillResult.Energy : SkillResult.None, cooldown);
             }
             var (cost, remaining, active) = ActionResources(action);
@@ -280,12 +280,25 @@ namespace TaskForce.Rts
         {
             var action = ActionFor(slot, selfAid: false);
             if (action is DevelopmentAction.RadioNetwork or DevelopmentAction.RadioSupply &&
-                RadioSkill(slot).TryRank(Progression, out var radio)) return radio.Energy;
+                RadioSkill(slot).TryRank(Progression, out var radio)) return QuoteDevelopmentSupport(radio.Energy).Cost;
+            if (action == DevelopmentAction.ScoutMarker && ScoutSupportSkill(slot).TryRank(Progression, out var marker))
+                return QuoteDevelopmentSupport(marker.Energy).Cost;
             return action == DevelopmentAction.SupplyRequest
-                ? DevelopmentLogistics.SupplyCost(slot) : ActionResources(action).Cost;
+                ? QuoteDevelopmentSupport(DevelopmentLogistics.SupplyCost(slot)).Cost : ActionResources(action).Cost;
         }
 
-        private (double Cost, double Cooldown, bool Active) ActionResources(DevelopmentAction action) => action switch
+        private (double Cost, double Cooldown, bool Active) ActionResources(DevelopmentAction action)
+        {
+            var result = BaseActionResources(action);
+            if (action is DevelopmentAction.PyroShield or DevelopmentAction.PyroMovement or DevelopmentAction.BioRecovery or
+                DevelopmentAction.SelfAid or DevelopmentAction.MedicAid or DevelopmentAction.MedicRecovery or
+                DevelopmentAction.MedicMovement or DevelopmentAction.RifleMovement or DevelopmentAction.Revival or
+                DevelopmentAction.Binoculars)
+                result.Cost = QuoteDevelopmentSupport((int)result.Cost).Cost;
+            return result;
+        }
+
+        private (double Cost, double Cooldown, bool Active) BaseActionResources(DevelopmentAction action) => action switch
         {
             DevelopmentAction.PyroShield => (VitalWPreview?.Energy ?? 0, vitals.WRemaining, Shield > 0),
             DevelopmentAction.PyroMovement => (VitalMovementPreview?.Energy ?? 0, vitals.ERemaining, vitals.MovementActive),

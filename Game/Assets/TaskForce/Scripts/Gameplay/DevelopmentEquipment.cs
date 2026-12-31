@@ -124,6 +124,10 @@ namespace TaskForce.Rts
             if (Inventory != null) Inventory.Changed -= RefreshDevelopmentEquipment;
             Inventory = pack;
             Inventory.Changed += RefreshDevelopmentEquipment;
+            if (vitals != null) vitals.QuoteSupportEnergy = QuoteDevelopmentSupport;
+            if (support != null) support.QuoteSupportEnergy = QuoteDevelopmentSupport;
+            if (logistics != null) logistics.QuoteSupportEnergy = QuoteDevelopmentSupport;
+            if (demolition != null) demolition.QuoteSupportEnergy = QuoteDevelopmentSupport;
             RefreshDevelopmentEquipment();
         }
 

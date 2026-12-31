@@ -7,27 +7,25 @@ namespace TaskForce.Rts
 
         internal int SkillEnergyCost(int normalCost, double now)
         {
-            int baseCost = EffectiveSkillEnergy(normalCost);
-            return baseCost > 0 && traits?.Ready(CommonTrait.EnergyCycle, now) == true
-                ? baseCost / 2 + baseCost % 2 : baseCost;
+            return new SupportEnergyQuote(EffectiveSkillEnergy(normalCost), traits, now).Cost;
         }
 
         internal bool PaySkillEnergy(int normalCost, double now)
         {
             if (normalCost <= 0) return true;
-            int cost = SkillEnergyCost(normalCost, now);
-            if (cost == 0) return true;
-            if (!TrySpendEnergy(cost)) return false;
-            traits?.TrySpend(CommonTrait.EnergyCycle, now);
+            var quote = new SupportEnergyQuote(EffectiveSkillEnergy(normalCost), traits, now);
+            if (quote.Cost == 0) return true;
+            if (!TrySpendEnergy(quote.Cost)) return false;
+            quote.Commit();
             return true;
         }
 
         internal void ObserveTraitHealth(double now)
         {
             if (traits == null || !EligibleForSupport) return;
-            bool low = health <= Maximum * .20;
+            bool low = health <= Maximum * ApprovedCommonTraits.Value(CommonTrait.Escape, 0) / 100d;
             if (traits.ObserveLowHealth(low, !ActionBlocked && navigation.CanRestoreStamina, now))
-                navigation.RestoreStamina(navigation.StaminaCapacity);
+                navigation.RestoreStamina(navigation.StaminaCapacity * ApprovedCommonTraits.Value(CommonTrait.Escape, 1) / 100);
         }
     }
 }

@@ -19,7 +19,8 @@ namespace TaskForce.Rts
             var block = (slot == GrowthSkill.R && !CanDevelopmentJump) || Health <= 0 ||
                 Inventory.IsUsing || DevelopmentActionLocked ? SkillResult.Blocked :
                 NewSkillsSuppressed ? SkillResult.Silenced : remaining > 0 ? SkillResult.Cooldown :
-                Energy < rank.Energy ? SkillResult.Energy : SkillResult.None;
+                Energy < (slot == GrowthSkill.W ? QuoteDevelopmentSupport(rank.Energy).Cost : rank.Energy)
+                    ? SkillResult.Energy : SkillResult.None;
             return new(action, block, remaining);
         }
 
@@ -28,7 +29,8 @@ namespace TaskForce.Rts
 
         internal void SpendScoutSupport(GrowthSkill slot, SkillRankData rank)
         {
-            RestoreDevelopmentEnergy(-rank.Energy);
+            if (slot == GrowthSkill.W) SpendDevelopmentSupport(rank.Energy);
+            else RestoreDevelopmentEnergy(-rank.Energy);
             double readyAt = clock + LegacySupportCooldownDuration(rank);
             if (slot == GrowthSkill.W) scoutMarkerReadyAt = readyAt;
             else scoutLeapReadyAt = readyAt;

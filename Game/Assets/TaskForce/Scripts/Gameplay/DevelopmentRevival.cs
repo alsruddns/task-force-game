@@ -65,7 +65,7 @@ namespace TaskForce.Rts
 
         internal void CompleteRevival(SkillRankData rank)
         {
-            RestoreDevelopmentEnergy(-rank.Energy);
+            SpendDevelopmentSupport(rank.Energy);
             revivalReadyAt = clock + LegacySupportCooldownDuration(rank);
             CancelRevival();
         }
@@ -159,7 +159,7 @@ namespace TaskForce.Rts
                 var target = trainingUnits.Find(candidate => candidate.DeploymentMember.Id == targetId);
                 if (!unit.isActiveAndEnabled || unit.HasExtracted || caster.Health <= 0 || caster.DevelopmentActionLocked ||
                     unit.Navigation.HasDestination || unit.Inventory.IsUsing ||
-                    !caster.TryPendingRevival(out var rank) || caster.Energy < rank.Energy ||
+                    !caster.TryPendingRevival(out var rank) || caster.Energy < caster.QuoteDevelopmentSupport(rank.Energy).Cost ||
                     !CanRestoreDevelopmentUnit(unit, target, rank.Range, out var spawn))
                 {
                     caster.CancelRevival();

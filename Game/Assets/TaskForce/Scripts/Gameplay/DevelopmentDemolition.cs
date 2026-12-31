@@ -119,15 +119,19 @@ namespace TaskForce.Rts
 
         internal Func<double> SupportCooldownFactor { get; set; }
 
+        internal Func<int, SupportEnergyQuote> QuoteSupportEnergy { get; set; }
+
         internal bool TrySelfAid(double now, bool clearsStatus = false)
         {
             if (!AdvanceTo(now) || Training < 1 || Health <= 0 || (Health >= MaximumHealth && !clearsStatus) ||
                 !SkillCatalog.SelfAid.TryRank(Progression, out var data)) return false;
             double cooldown = data.Cooldown * (SupportCooldownFactor?.Invoke() ?? 1d);
             selfAid.Update(clock, 1, cooldown);
-            if (Energy < data.Energy || !selfAid.CanSpend(clock)) return false;
-            Energy -= data.Energy;
+            var quote = QuoteSupportEnergy?.Invoke(data.Energy) ?? new SupportEnergyQuote(data.Energy);
+            if (Energy < quote.Cost || !selfAid.CanSpend(clock)) return false;
+            Energy -= quote.Cost;
             selfAid.Spend(clock, cooldown);
+            quote.Commit();
             Health = Math.Min(MaximumHealth, Health + data.Healing);
             return true;
         }

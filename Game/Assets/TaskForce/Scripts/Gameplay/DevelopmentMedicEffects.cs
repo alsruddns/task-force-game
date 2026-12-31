@@ -74,7 +74,7 @@ namespace TaskForce.Rts
                 : target.ReceiveDevelopmentMovementBoost(learnedRank, rank);
             if (result != SkillResult.Applied) return result;
 
-            RestoreDevelopmentEnergy(-rank.Energy);
+            SpendDevelopmentSupport(rank.Energy);
             double readyAt = clock + LegacySupportCooldownDuration(rank);
             if (slot == GrowthSkill.W) medicRecoveryReadyAt = readyAt;
             else medicMovementReadyAt = readyAt;

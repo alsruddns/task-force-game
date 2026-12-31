@@ -48,7 +48,7 @@ namespace TaskForce.Rts
                 Health <= 0 || DevelopmentActionLocked || PendingRadioSlot.HasValue ? SkillResult.Blocked :
                 NewSkillsSuppressed ? SkillResult.Silenced :
                 cooldown > 0 ? SkillResult.Cooldown :
-                Energy < rank.Energy ? SkillResult.Energy :
+                Energy < QuoteDevelopmentSupport(rank.Energy).Cost ? SkillResult.Energy :
                 slot == GrowthSkill.W && ActiveRadioNetwork.HasValue ? SkillResult.Blocked : SkillResult.None;
             return new(action, state, cooldown);
         }
@@ -72,10 +72,12 @@ namespace TaskForce.Rts
         {
             if (radioPending is not { } pending || RadioPreparationRemaining > 0) return false;
             radioPending = null;
-            if (!RadioSkill(pending.Slot).TryGetRank(pending.Rank, out var rank) || Energy < rank.Energy) return false;
-            if (!(pending.Slot == GrowthSkill.W ? place(pending.Point) : deliver(pending.Point))) return false;
+            if (!RadioSkill(pending.Slot).TryGetRank(pending.Rank, out var rank)) return false;
+            var quote = QuoteDevelopmentSupport(rank.Energy);
+            if (Energy < quote.Cost || !(pending.Slot == GrowthSkill.W ? place(pending.Point) : deliver(pending.Point))) return false;
 
-            RestoreDevelopmentEnergy(-rank.Energy);
+            RestoreDevelopmentEnergy(-quote.Cost);
+            quote.Commit();
             double readyAt = clock + LegacySupportCooldownDuration(rank);
             if (pending.Slot == GrowthSkill.W)
             {

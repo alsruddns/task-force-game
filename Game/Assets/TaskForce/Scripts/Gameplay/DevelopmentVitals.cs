@@ -247,14 +247,18 @@ namespace TaskForce.Rts
         internal Func<float> RadioCooldownReduction { get; set; }
         internal Func<double> SupportCooldownFactor { get; set; }
 
+        internal Func<int, SupportEnergyQuote> QuoteSupportEnergy { get; set; }
+
         private bool Spend(SkillRecharge recharge, int cost, double cooldown, int maximum = 1, bool ordinarySupport = true)
         {
             double radioFactor = 1d - (RadioCooldownReduction?.Invoke() ?? 0);
             cooldown *= ordinarySupport ? SupportCooldownFactor?.Invoke() ?? radioFactor : radioFactor;
             recharge.Update(clock, maximum, cooldown);
-            if (Energy < cost || !recharge.CanSpend(clock)) return false;
-            RestoreEnergy(-cost);
+            var quote = (ordinarySupport ? QuoteSupportEnergy?.Invoke(cost) : null) ?? new SupportEnergyQuote(cost);
+            if (Energy < quote.Cost || !recharge.CanSpend(clock)) return false;
+            RestoreEnergy(-quote.Cost);
             recharge.Spend(clock, cooldown);
+            quote.Commit();
             return true;
         }
 

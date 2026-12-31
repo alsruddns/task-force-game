@@ -29,6 +29,9 @@ namespace TaskForce.Rts
         }
         internal int MaximumEnergy => RoleDefinition.TrainingBaseStats.Energy + energyGear.Capacity;
         internal double EnergyRecovery => MatchCoreRules.RecoveryPerSecond + energyGear.Recovery;
+        internal Func<int, SupportEnergyQuote> QuoteSupportEnergy { get; set; }
+        private SupportEnergyQuote Quote(int cost) => QuoteSupportEnergy?.Invoke(cost) ?? new SupportEnergyQuote(cost);
+        // Self aid can consume the discount, so a pending order retains its full reservation.
         internal double SpendableEnergy => Energy - (pending?.Cost ?? 0);
         internal double Health { get; private set; }
         private int HealthEnhancement { get; set; }
@@ -93,12 +96,15 @@ namespace TaskForce.Rts
         internal bool TrySelfAid(double now, bool clearsStatus = false)
         {
             if (!CheckpointNumber.Time(now) || Health <= 0 || (Health >= MaximumHealth && !clearsStatus) ||
-                !SkillCatalog.SelfAid.TryRank(Progression, out var aid) || SpendableEnergy < aid.Energy) return false;
+                !SkillCatalog.SelfAid.TryRank(Progression, out var aid)) return false;
+            var quote = Quote(aid.Energy);
+            if (SpendableEnergy < quote.Cost) return false;
             double cooldown = aid.Cooldown * (SupportCooldownFactor?.Invoke() ?? 1d);
             selfAid.Update(now, 1, cooldown);
             if (!selfAid.CanSpend(now)) return false;
-            Energy -= aid.Energy;
+            Energy -= quote.Cost;
             selfAid.Spend(now, cooldown);
+            quote.Commit();
             Health = Math.Min(MaximumHealth, Health + aid.Healing);
             return true;
         }
@@ -171,7 +177,7 @@ namespace TaskForce.Rts
                 !CheckpointNumber.Vector(origin) || !CheckpointNumber.Vector(requested) ||
                 (origin - requested).sqrMagnitude > SupplyRange * SupplyRange) return false;
 
-            if (SupplyPreview(slot) is not SkillRankData skill || Energy < skill.Energy ||
+            if (SupplyPreview(slot) is not SkillRankData skill || Energy < Quote(skill.Energy).Cost ||
                 (slot == GrowthSkill.R && (gearGroup is LootGroup group
                     ? !DevelopmentSupplySchedule.IsGearRequestGroup(group)
                     : !DevelopmentSupplySchedule.AllowsGearRequest(gearId, trainingElapsed) || capped?.Invoke(gearId) == true))) return false;
@@ -215,8 +221,10 @@ namespace TaskForce.Rts
             delivering = true;
             try
             {
-                if (Energy < order.Cost || !deliver(order.Landing, order.Contents)) return false;
-                Energy -= order.Cost;
+                var quote = Quote(order.Cost);
+                if (Energy < quote.Cost || !deliver(order.Landing, order.Contents)) return false;
+                Energy -= quote.Cost;
+                quote.Commit();
                 readyAt[(int)order.Slot] = now + order.Cooldown * (SupportCooldownFactor?.Invoke() ?? 1d);
                 return true;
             }

@@ -18,7 +18,7 @@ namespace TaskForce.Rts
 
         internal bool HasDevelopmentTrait(CommonTrait trait) => developmentTraits?.Equipped(trait) == true;
         internal static bool HasDevelopmentTraitEffect(CommonTrait trait) => trait is
-            CommonTrait.LastStand or CommonTrait.Escape or CommonTrait.SurvivalInstinct or CommonTrait.Vaccine or
+            CommonTrait.LastStand or CommonTrait.Escape or CommonTrait.EnergyCycle or CommonTrait.SurvivalInstinct or CommonTrait.Vaccine or
             CommonTrait.Physical or CommonTrait.EnergyCirculation or CommonTrait.LongMarch or CommonTrait.NightOwl or
             CommonTrait.WeatherAdaptation or CommonTrait.SteelHeart or CommonTrait.CoolJudgment or CommonTrait.FieldMedic or
             CommonTrait.SupplyManagement or CommonTrait.AirborneTraining;
@@ -29,6 +29,14 @@ namespace TaskForce.Rts
             DevelopmentTraitValue(CommonTrait.SteelHeart, 1));
         private int TraitEnergyCapacity => (int)DevelopmentTraitValue(CommonTrait.EnergyCirculation, 1);
         private int TraitStackBonus => (int)DevelopmentTraitValue(CommonTrait.SupplyManagement, 0);
+
+        internal SupportEnergyQuote QuoteDevelopmentSupport(int cost) => new(cost, developmentTraits, clock);
+        private void SpendDevelopmentSupport(int normalCost)
+        {
+            var quote = QuoteDevelopmentSupport(normalCost);
+            RestoreDevelopmentEnergy(-quote.Cost);
+            quote.Commit();
+        }
 
         internal CommonTrait DevelopmentTraitAt(int slot) => Member.TraitAt(slot);
         internal bool CanSetDevelopmentTrait(int slot, CommonTrait trait) =>

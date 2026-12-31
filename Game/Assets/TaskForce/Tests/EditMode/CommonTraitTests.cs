@@ -5,6 +5,70 @@ namespace TaskForce.Rts.Tests
     public sealed class CommonTraitTests
     {
         [Test]
+        public void SupportDiscountIsCommittedOnlyAfterSuccessfulRadioPreparationAndSurvivesResume()
+        {
+            var role = ClassSkills.Radio;
+            var settings = new FormationSettings { maxSquadSize = 2, maxNameLength = 24,
+                roles = new[] { new FormationSettings.Role { id = role, label = "Radio", limit = 2 } } };
+            var roster = new DevelopmentRoster(settings, 100);
+            Assert.That(roster.Add(role), Is.EqualTo(FormationIssue.None));
+            var actor = roster.Selected;
+            Assert.That(roster.SetDevelopmentTrait(actor, 0, CommonTrait.EnergyCycle), Is.True);
+            actor.Progression.AwardExperience(3000);
+            Assert.That(actor.Invest(GrowthSkill.W), Is.EqualTo(InvestmentResult.Applied));
+            Assert.That(roster.Start(), Is.EqualTo(FormationIssue.None));
+
+            var point = UnityEngine.Vector3.one;
+            Assert.That(actor.DevelopmentSkillEnergyCost(GrowthSkill.W), Is.EqualTo(15));
+            Assert.That(actor.BeginRadioPreparation(GrowthSkill.W, point), Is.True);
+            Assert.That(actor.CancelRadioPreparation(), Is.True);
+            Assert.That(actor.DevelopmentTraitCooldown(CommonTrait.EnergyCycle), Is.Zero);
+            double startingEnergy = actor.Energy;
+            Assert.That(actor.BeginRadioPreparation(GrowthSkill.W, point), Is.True);
+            roster.Advance(2);
+            Assert.That(actor.AdvanceRadioPreparation(_ => false, _ => false), Is.False);
+            Assert.That(actor.Energy, Is.EqualTo(startingEnergy));
+            Assert.That(actor.DevelopmentTraitCooldown(CommonTrait.EnergyCycle), Is.Zero);
+
+            var host = new UnityEngine.GameObject("Isolated support resource checkpoint");
+            try
+            {
+                host.SetActive(false);
+                var nav = host.AddComponent<UnitNavigation>();
+                Assert.That(actor.BeginRadioPreparation(GrowthSkill.W, point), Is.True);
+                var resumed = Restore(actor);
+                Assert.That(resumed.RadioPreparationRemaining, Is.EqualTo(actor.RadioPreparationRemaining));
+                resumed.Advance(2);
+                int deliveries = 0;
+                Assert.That(resumed.AdvanceRadioPreparation(placed => { deliveries++; return placed == point; }, _ => false), Is.True);
+                Assert.That(resumed.Energy, Is.EqualTo(startingEnergy - 15));
+                Assert.That(resumed.AdvanceRadioPreparation(_ => true, _ => true), Is.False);
+                Assert.That(deliveries, Is.EqualTo(1));
+                Assert.That(resumed.DevelopmentTraitCooldown(CommonTrait.EnergyCycle), Is.EqualTo(60));
+
+                resumed = Restore(resumed);
+                Assert.That(resumed.DevelopmentSkillEnergyCost(GrowthSkill.W), Is.EqualTo(30));
+                resumed.Advance(59);
+                Assert.That(resumed.DevelopmentTraitCooldown(CommonTrait.EnergyCycle), Is.EqualTo(1));
+                resumed.Advance(1);
+                Assert.That(resumed.DevelopmentSkillEnergyCost(GrowthSkill.W), Is.EqualTo(15));
+
+                DevelopmentRosterMember Restore(DevelopmentRosterMember source)
+                {
+                    var row = source.CaptureMember(nav);
+                    var bytes = DevelopmentTrainingStore.Encode(new DevelopmentTrainingCheckpoint { Members = new[] { row } });
+                    return DevelopmentRosterMember.RestoreMember(DevelopmentTrainingStore.Decode(bytes).Members[0],
+                        actor.Member, actor.Design, 100, InventoryCatalog.FindPickup,
+                        new System.Collections.Generic.HashSet<System.Guid>(), _ => true, 1);
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(host);
+            }
+        }
+
+        [Test]
         public void ApprovedTraitsUseQaFormationResourcesAndCheckpointWithoutAccountUnlocks()
         {
             Assert.That(System.Linq.Enumerable.Count(ApprovedCommonTraits.Entries, item => item.active), Is.EqualTo(23));

@@ -312,6 +312,23 @@ namespace TaskForce.Rts
         }
     }
 
+    internal readonly struct SupportEnergyQuote
+    {
+        private readonly TraitRun discountedRun;
+        private readonly double now;
+        internal int Cost { get; }
+
+        internal SupportEnergyQuote(int cost, TraitRun run = null, double now = 0)
+        {
+            this.now = now;
+            discountedRun = cost > 0 && run?.Ready(CommonTrait.EnergyCycle, now) == true ? run : null;
+            Cost = discountedRun == null ? cost :
+                (int)Math.Ceiling(cost * (double)ApprovedCommonTraits.Value(CommonTrait.EnergyCycle, 0) / 100);
+        }
+
+        internal void Commit() => discountedRun?.TrySpend(CommonTrait.EnergyCycle, now);
+    }
+
     internal sealed class TraitRun
     {
         private readonly CommonTrait first, second;
@@ -350,7 +367,9 @@ namespace TaskForce.Rts
                 var trait = slot == 0 ? first : second;
                 var definition = CommonTraits.Find(trait);
                 double cd = saved.cooldowns[slot];
-                if (!CheckpointNumber.Time(cd) || cd > (definition?.Cooldown ?? 0)) return null;
+                double limit = definition?.Cooldown ?? 0;
+                if (trait == CommonTrait.EnergyCycle) limit = Math.Max(limit, ApprovedCommonTraits.Value(trait, 1));
+                if (!CheckpointNumber.Time(cd) || cd > limit) return null;
                 if (cd > 0) run.ready[trait] = now + cd;
             }
             run.savedLife = saved.lastStand;
@@ -370,7 +389,8 @@ namespace TaskForce.Rts
 
         internal bool TrySpend(CommonTrait trait, double now)
         {
-            double cooldown = CommonTraits.Find(trait)?.Cooldown ?? 0;
+            double cooldown = trait == CommonTrait.EnergyCycle ? ApprovedCommonTraits.Value(trait, 1) :
+                CommonTraits.Find(trait)?.Cooldown ?? 0;
             if (cooldown <= 0 || !Ready(trait, now)) return false;
             ready[trait] = now + cooldown;
             return true;

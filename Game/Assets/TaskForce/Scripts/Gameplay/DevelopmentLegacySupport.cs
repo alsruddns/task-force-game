@@ -39,7 +39,7 @@ namespace TaskForce.Rts
 
         private void SpendLegacySupport(SkillRankData rank)
         {
-            RestoreDevelopmentEnergy(-rank.Energy);
+            SpendDevelopmentSupport(rank.Energy);
             legacySupportReadyAt = clock + LegacySupportCooldownDuration(rank);
         }
 
@@ -77,7 +77,7 @@ namespace TaskForce.Rts
                 Math.Round(rank.Healing * ClassSkills.HealingMultiplier(Member.RoleId, Progression.SkillRank(GrowthSkill.Training)));
             RestoreDevelopmentHealth(healing);
             developmentInjuries.Treat(SelfAidTreatment);
-            RestoreDevelopmentEnergy(-rank.Energy);
+            SpendDevelopmentSupport(rank.Energy);
             legacySelfAidReadyAt = clock + LegacySupportCooldownDuration(rank);
             return true;
         }
@@ -86,7 +86,7 @@ namespace TaskForce.Rts
         {
             if (!RifleMovementSkill.TryRank(Progression, out var rank) ||
                 ReceiveDevelopmentMovementBoost(Progression.SkillRank(GrowthSkill.E), rank) != SkillResult.Applied) return false;
-            RestoreDevelopmentEnergy(-rank.Energy);
+            SpendDevelopmentSupport(rank.Energy);
             rifleMovementReadyAt = clock + LegacySupportCooldownDuration(rank);
             return true;
         }
